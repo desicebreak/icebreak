@@ -11996,6 +11996,7 @@ dependencies = [
  "webrtc-sys-build",
  "windows 0.62.2",
  "windows-core 0.62.2",
+ "winnow 1.0.5",
  "x264-src",
  "yapfast-discord",
  "yapfast-plugin-api",

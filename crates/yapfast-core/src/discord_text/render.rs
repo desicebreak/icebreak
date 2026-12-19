@@ -1,8 +1,9 @@
 //! Discord's messages, profiles, embeds and members as Yapfast's chat shows
 //! them.
 
+use super::rendered::{Rendered, rendered};
 use super::{channels::SharedPreviews, *};
-use yapfast_discord::message::MentionTarget;
+use crate::discord_markdown;
 use yapfast_discord::ready::Access;
 
 /// A new Discord message as a notification: who wrote it, by their name in the server,
@@ -106,7 +107,12 @@ pub(super) fn found(
     let (author, avatar) = discord.message_author(guild, message);
     let ordinary = message.system.is_none();
     let timestamp = message.timestamp();
-    let (body, mentions) = rendered(discord, server, &message.content);
+    let Rendered {
+        body,
+        mentions,
+        marks,
+        ..
+    } = rendered(discord, server, &message.content);
     let notice = chat_notice(discord, guild, server, message);
     let body = match notice
         .as_ref()
@@ -165,6 +171,7 @@ pub(super) fn found(
             })
             .collect(),
         mentions,
+        marks,
         emoji: custom_emoji(message),
         left_out: message.left_out.clone().unwrap_or_default(),
         // Shown, not voted in: its author can't end it from here either.
@@ -592,24 +599,31 @@ fn reply_snippet_with(
     crate::chat::reply_snippet(&render(&hidden), emoji_in(&hidden))
 }
 
-/// The custom emoji in Discord's markup.
-fn emoji_in(content: &str) -> Vec<CustomEmoji> {
-    yapfast_discord::message::custom_emoji(content)
-        .into_iter()
-        .map(|emoji| CustomEmoji {
-            text: format!(":{}:", emoji.name),
+/// The custom emoji in Discord's markup, each once, in order, outside code.
+pub(super) fn emoji_in(content: &str) -> Vec<CustomEmoji> {
+    let mut found: Vec<CustomEmoji> = Vec::new();
+    for (_, tag) in discord_markdown::tags(content) {
+        let discord_markdown::Tag::Emoji { name, id, animated } = tag else {
+            continue;
+        };
+        if found.iter().any(|known| known.id == id) {
+            continue;
+        }
+        found.push(CustomEmoji {
+            text: format!(":{name}:"),
             // Its address says whether it moves, which is how its frames come:
             // Discord serves an animated emoji as a GIF and a still one as a PNG.
             picture: yapfast_discord::ready::custom_emoji(
-                &emoji.id,
-                emoji.animated,
+                id,
+                animated,
                 crate::chat::EMOJI_PICTURE_SIZE,
             ),
-            id: emoji.id,
-            animated: emoji.animated,
+            id: id.to_owned(),
+            animated,
             usable: true,
-        })
-        .collect()
+        });
+    }
+    found
 }
 
 /// Sends the open server channel's topic, as [`Event::Topic`], when it
@@ -660,11 +674,17 @@ fn topic(
     server: Option<&yapfast_discord::ready::Server>,
     raw: &str,
 ) -> Arc<Topic> {
-    let (body, mentions) = rendered(discord, server, raw);
+    let Rendered {
+        body,
+        mentions,
+        marks,
+        emoji,
+    } = rendered(discord, server, raw);
     Arc::new(Topic {
         body,
         mentions,
-        emoji: emoji_in(raw),
+        marks,
+        emoji,
     })
 }
 
@@ -674,44 +694,6 @@ pub(super) fn forum_topic(discord: &Discord, guild: &str, forum: &str) -> Option
     let server = snapshot.servers.iter().find(|server| server.id == guild)?;
     let raw = server.channel(forum)?.topic.clone()?;
     Some(topic(discord, Some(server), &raw))
-}
-
-/// A message's body as Yapfast shows it, and who and what it mentions there.
-pub(super) fn rendered(
-    discord: &Discord,
-    server: Option<&yapfast_discord::ready::Server>,
-    content: &str,
-) -> (String, Vec<Mentioned>) {
-    let (body, mentions) = discord.render_mentions(server, content);
-    let mentions = mentions
-        .into_iter()
-        .map(|mention| {
-            // Only a role's mention has a colour of its own, as in Discord's
-            // client. A member's, like @everyone's and @here's, takes the
-            // colour of mentions, not that of the member's highest role.
-            let (target, color) = match mention.target {
-                MentionTarget::User(id) => (Target::User(id), None),
-                MentionTarget::Role(id) => {
-                    let color = server
-                        .and_then(|server| server.role_colors.get(&id))
-                        .map(|(_, color)| *color);
-                    (Target::Role(id), color)
-                }
-                MentionTarget::Channel(id) => {
-                    let guild = server.map_or("", |server| server.id.as_str());
-                    (Target::Channel(discord::room_id(guild, &id)), None)
-                }
-                MentionTarget::Everyone => (Target::Everyone, None),
-            };
-            Mentioned {
-                text: mention.text,
-                target,
-                color,
-                at: mention.at,
-            }
-        })
-        .collect();
-    (body, mentions)
 }
 
 /// The roles a message in a server channel may mention, after @everyone and @here

@@ -16,7 +16,6 @@ mod audio_io;
 pub use audio_io::initialize_android;
 pub use audio_io::{set_windows_effects, silence_audio};
 pub mod backend;
-pub mod blocks;
 pub mod call_details;
 #[cfg(feature = "matrix")]
 pub mod calls;
@@ -28,6 +27,7 @@ pub mod clip;
 pub mod clock;
 pub mod clock_format;
 mod data_directory;
+pub mod discord_markdown;
 pub use data_directory::{default_directory, pictures_directory, set_default_directory};
 #[cfg(feature = "discord")]
 mod declick;
@@ -57,7 +57,7 @@ pub mod encode;
 pub mod experiment;
 pub mod frames;
 pub mod i18n;
-pub mod inline;
+
 pub mod keybinds;
 pub mod layout_file;
 pub mod leveling;
@@ -67,6 +67,7 @@ pub mod logging;
 mod lottie;
 #[cfg(feature = "matrix")]
 mod matrix_chat;
+pub mod matrix_markdown;
 #[cfg(feature = "matrix")]
 mod matrix_media;
 #[cfg(feature = "matrix")]
@@ -84,6 +85,7 @@ pub mod playback;
 #[cfg(feature = "plugins")]
 pub mod plugins;
 pub mod push_to_talk;
+pub mod rich;
 #[cfg(feature = "discord")]
 pub mod ring;
 pub mod runtime;

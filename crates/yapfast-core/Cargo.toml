@@ -93,8 +93,10 @@ matrix-rtc-livekit = { workspace = true, optional = true }
 matrix-rtc-core = { workspace = true, optional = true }
 matrix-rtc-media = { workspace = true, optional = true }
 mime = { version = "0.3", optional = true }
-# Plain-text reply snippets from Markdown; the SDK already uses it to format messages.
+# Plain-text reply snippets and Matrix's CommonMark; the SDK already uses it to format messages.
 pulldown-cmark = { version = "0.13", default-features = false }
+# The parser combinators Discord's Markdown rules are written with.
+winnow = { version = "1", default-features = false, features = ["std"] }
 rustls.workspace = true
 serde.workspace = true
 # The wire types the plugin helper speaks, and the ones plugin code behind the

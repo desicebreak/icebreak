@@ -192,7 +192,9 @@ place leads to the page and no further.
   while link previews are off." where a card was the whole message),
   Discord's Show user avatars (`display_compact_avatars`, off), which
   only Compact uses, so in Default it rests on with Discord's note saying
-  where Compact is, long messages folding and boost gems in the member
+  where Compact is, long messages folding, extra formatting (`extra_formatting`,
+  on: tables, task lists and colour swatches in messages, which Discord's own
+  app shows as typed) and boost gems in the member
   list. Sending: sharing
   that this account types (off, the core's typing commands go nowhere),
   mentioning those replied to and tracking taken out of links. Shortcuts:

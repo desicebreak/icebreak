@@ -1,4 +1,4 @@
-use super::{open_channel::*, render::*, *};
+use super::{open_channel::*, render::*, rendered::rendered, *};
 use crate::chat::{self, ForwardFailure};
 use yapfast_discord::ready::Deletes;
 
@@ -1874,7 +1874,7 @@ async fn a_members_mention_has_no_colour_of_its_own_but_a_roles_has() {
     let mods = "1400000000000000110";
     // Bob's name is in the Mods colour, which his mention doesn't take.
     assert_eq!(discord.color(server, bob), Some(0x3498db), "Bob is a Mod");
-    let (_, mentions) = rendered(&discord, Some(server), &format!("<@{bob}> and <@&{mods}>"));
+    let mentions = rendered(&discord, Some(server), &format!("<> and <@&{mods}>")).mentions;
     let colour = |target: &Target| {
         mentions
             .iter()

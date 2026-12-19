@@ -294,9 +294,13 @@ slash command, where one may write, is written in the composer
   blocked messages hidden in Settings, the core leaves them out.
   Messages from ignored accounts show as "Ignored message." with Show.
 - A masked link (words that aren't where they go) asks first: Go back,
-  or Visit site. The text, and its embeds', is laid out once per message (`markdown.rs`):
-the core's blocks (headings, subtext, quotes, fenced code) apart, and in
-each the inline styles as runs from the shared [inline parser](../../crates/yapfast-core/src/inline.rs), with mentions of people, roles and
+  or Visit site. The text, and its embeds', is read once per message by the core's
+[Discord Markdown parser](../../crates/yapfast-core/src/discord_markdown/mod.rs)
+(Matrix's by `matrix_markdown.rs`) and laid out by `markdown.rs` and
+`rich_text.rs`: its blocks (headings, subtext, quotes, lists, fenced code)
+apart, and in each the inline styles as runs, with a table in its own
+sideways scroll (`message_table.rs`), a task's box read only, a swatch beside
+a colour's code, mentions of people, roles and
 everyone on pills of their colour (a channel's and a notice's coloured text
 in its colour alone),
 links, and spoilers covered until clicked. A web address opens the browser; a

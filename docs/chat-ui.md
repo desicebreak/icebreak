@@ -5,11 +5,15 @@ For the client modules and UI tests, start with
 [the client guide](client/README.md).
 
 The chat window for Matrix and Discord, laid out after Discord's client.
-Matrix messages are sent through the SDK's Markdown feature, and the window
-lays formatted text out itself (`crates/yapfast-rune/src/view/markdown.rs`).
-`pulldown-cmark` reads Markdown there, and in `yapfast-core` for links,
-spoilers, reply snippets and notification text (`links.rs`, `spoiler.rs`,
-`chat.rs`). `image` decodes pictures within bounds, and the native file
+Matrix messages are sent through the SDK's Markdown feature. Each message is
+read once into the neutral `RichText` of `crates/yapfast-core/src/rich.rs`:
+Discord's Markdown by the `winnow` parser in `discord_markdown/` (one pass,
+its text borrowing the message), Matrix's CommonMark by `matrix_markdown.rs`
+on `pulldown-cmark`. The window draws `RichText` itself
+(`crates/yapfast-rune/src/view/markdown.rs`, `rich_text.rs`,
+`message_table.rs`). `pulldown-cmark` is also read for reply snippets and
+notification text (`chat.rs`); `links.rs` holds the address rules.
+`image` decodes pictures within bounds, and the native file
 dialogs are Rune's (`crates/yapfast-rune/src/dialogs.rs`).
 
 ## Try it
@@ -133,9 +137,9 @@ errors make it taller than the minimum window. SSO and OAuth are still pending.
   plaintext rooms are read-only.
 - Write Markdown. Messages with formatting render bold, italic, strikethrough,
   inline code, lists and links as runs of styled text, and headings, subtext,
-  quotes and fenced code as blocks that `crates/yapfast-core/src/blocks.rs`
-  splits out by Discord's rules (`crates/yapfast-rune/src/view/markdown.rs` lays
-  both out); see [Discord](discord/README.md) for the details. Message text,
+  quotes and fenced code as blocks, all read by one parser built on Discord's
+  rules (`crates/yapfast-core/src/discord_markdown/`; `view/markdown.rs` lays
+  them out); see [Discord](discord/README.md) for the details. Message text,
   authors and times are selectable across messages: Rune keeps the
   selection; Ctrl+C or the menu's Copy
   selection copies it, with `[Picture]` on a line for each picture it runs

@@ -472,20 +472,63 @@ Yapfast is back, rather than showing an error.
   time and waveform bars, uploads `voice-message.ogg`, and sends it with
   `IS_VOICE_MESSAGE` (`1 << 13`), `duration_secs`, and a 256-point base64
   `waveform`.
-- Markdown shows as Discord's client shows it. Bold, italics, strikethrough,
-  inline code, lists and links are runs of styled text
-  (`crates/yapfast-rune/src/view/markdown.rs`). Headings (`#` to `###`),
-  subtext (`-# `), quotes (`> ` lines, or `>>> ` and the rest) and code fenced
-  by three backticks are blocks that `blocks.rs` in `yapfast-core` splits out
-  by Discord's rules, read from its web client, before anything else changes
-  the text. Each is then drawn apart, spaced as Discord's client spaces them,
-  with its mentions, emoji and spoilers. Code shows as typed, in the system's
-  monospace font, without highlighting. Discord shows headings and lists only
-  in messages from 22 March 2023; Yapfast shows them in older ones too. Rules
-  (`---`) and lines under a line (`===`), which Discord doesn't have, show as
-  typed. Embeds' descriptions and field values, pinned messages and search
+- Markdown shows as Discord's client shows it, which is not CommonMark.
+  One parser reads a message once, in one pass, into the neutral `RichText`
+  of `crates/yapfast-core/src/rich.rs`: `discord_markdown/` in `yapfast-core`
+  (built on `winnow`; `mod.rs` has the rules, `block.rs`, `inline.rs`,
+  `rules.rs`, `table.rs` and `tag.rs` the parts), kept apart from the window
+  and from other networks so it can move to `yapfast-discord`. Each piece of
+  text in `RichText` borrows the message, so a parse allocates its lists and
+  nothing for the text. The window draws it (`view/markdown.rs`,
+  `rich_text.rs`, `message_table.rs` in `yapfast-rune`).
+  The rules are Discord's web client's, which is Khan Academy's
+  `simple-markdown`: each rule is tried in order at the leftmost place it
+  matches, and what matches nothing is text.
+  - Inline: `||spoiler||`; `` `code` `` (a run of backticks closes by one of
+    the same length; one space is trimmed only where it touches a backtick,
+    and nothing inside is read); `\` before a symbol, as in `\*` (before a
+    letter, a digit or a space it is a backslash); `**bold**` (closes at the
+    last `**` of a run), `__underline__`, `*italic*` and `_italic_` (the
+    underscore one only where the text around it is not a letter or digit of
+    ASCII; where two meet, the longest wins), `~~strike~~`; links
+    `[text](address)` with an optional title, `<https://…>`, bare
+    `http(s)://` addresses without the punctuation after them, and email
+    and phone addresses in `<…>`. Every line break is a break: there are no
+    paragraphs. There are no entities (`&copy;` is typed), no HTML, no
+    reference links (`[a]: b` stays as typed) and no images (`![a](b)` is a
+    `!` and a link). A link's brackets, an emphasis's stars and a tag
+    inside code or after a backslash are not read.
+  - Blocks start a line: headings `#` to `###` (up to three leading spaces
+    are not part of the line) and subtext `-# `, which Discord shows only in
+    messages from 22 March 2023 and Yapfast shows in older ones too; lists
+    of `-` or `*` and `1.`, nested by two spaces; quotes of `> ` lines, or
+    `>>> ` and the rest of the message, which don't nest; and code fenced by
+    three backticks, anywhere in a line (`~~~` and indented lines are not
+    code). Code shows as typed, in the system's monospace font, with the
+    language the fence names; the highlighting is the code block's own.
+    Rules (`---`) and lines under a line (`===`) show as typed.
+  - Tags: `<>`, `<@!1>`, `<@&1>`, `<#1>`, `<:name:1>`, `<a:name:1>`,
+    `<t:1700000000:R>`, `</command:1>` (up to three words), `<id:customize>`
+    and the other places (`browse`, `guide`, `home`, `linked-roles`),
+    `@everyone` and `@here`. The core finds them in the text as Discord sent
+    it, outside code and not after a backslash
+    (`discord_markdown::tags`), writes each as the text it shows and keeps
+    each as a `Mark`: a place the second parse takes as one piece, so a
+    name that is `**x**` styles nothing, and two emoji of one name stay two.
+  - Beyond Discord, in Yapfast's window only, and shown as typed in Discord's
+    own app: GFM tables (up to 50 rows and 12 columns, past that they stay
+    text), task lists (`- [ ]`, `- [x]`, read only boxes) and a swatch of the
+    colour beside `#rgb` and `#rrggbb` in inline code. Settings > Messages >
+    Extra formatting turns them off (`extra_formatting` in `layout.json`, on
+    by default), and the window then shows them as Discord does. While the
+    draft in a Discord conversation uses one, a small note under the
+    composer says it shows as plain text in Discord's app. Images,
+    raw HTML, footnotes and reference links are not added.
+  Discord's lists and headings are drawn apart, spaced as Discord's client
+  spaces them, with mentions, emoji and spoilers. Embeds' descriptions and field values, pinned messages and search
   results show blocks too, a found message's up to 8 lines each. A reply's
-  quote of the message above shows it on one line.
+  quote of the message above shows it on one line. A Matrix message is read
+  as CommonMark by `matrix_markdown.rs` into the same `RichText`.
 - Spoilers, `||like this||`, show under an opaque cover that a click lifts.
   A covered run is drawn blank on a ground of its own colour. A spoiler in
   a reply
@@ -499,9 +542,9 @@ Yapfast is back, rather than showing an error.
   does. Matrix has no spoiler for a file, so its rooms don't offer the eye.
 - Custom emoji show as pictures: in messages, as reactions and in the emoji
   picker, which lists them by server after the frequently used ones, the open
-  server's first. In a message each is a run of its own in the text, which
-  keeps the picture's room on the line, so the text wraps round it; a copy
-  gives back its `:name:`. A message's Unicode emoji are text, drawn in
+  server's first. In a message each is a box set in the line at its mark, which
+  keeps the picture's room, so the text wraps round it; until the picture
+  loads, its `:name:` shows. Selecting and copying pass the picture by. A message's Unicode emoji are text, drawn in
   the Twemoji font. A
   `:shortcode:` sent without taking its completion draws as its emoji. A
   picture is 22px in the 16px text, and 48px in the large text a message of

@@ -281,7 +281,7 @@ Saved by Settings and not read by the Rune window yet, with why:
   `animate_emoji`, `animate_other_images`): `pictures.rs` doesn't know a
   picture's kind.
 - Compact display's avatars (`display_compact_avatars`), long messages
-  folded (`collapse_long`), reaction counts as digits (`reaction_digits`),
+  folded (`collapse_long`), extra formatting (`extra_formatting`), reaction counts as digits (`reaction_digits`),
   Discord's boost gems (`boost_gems`), peeking at channels
   (`peek_channels`), the DM search in the switcher (`dm_search_switcher`),
   readable text and text glow

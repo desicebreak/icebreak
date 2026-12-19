@@ -135,6 +135,9 @@ catalog! {
     // Messages.
     LinkPreviews in MessageDisplay: later("Show link previews"),
         later("Cards for links, videos and bots under messages. Linked pictures still show."), "", "embeds";
+    ExtraFormatting in MessageDisplay: later("Extra formatting"),
+        later("Tables, task lists and colour swatches in messages."),
+        later("Discord's own app shows these as typed. Off shows them as it does."), "markdown table checkbox";
     CompactAvatars in MessageDisplay: later("Show user avatars"),
         later("Small avatars before names in the Compact message display."), "", "pictures";
     CollapseLong in MessageDisplay: later("Collapse long messages"),
