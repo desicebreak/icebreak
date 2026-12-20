@@ -42,7 +42,8 @@
   from the `fast` ones everyday work replaces.
 - Discord's API, as its own apps use it: https://docs.discord.food. Look up
   an endpoint, payload or gateway event there before adding or changing one,
-  and give the fake the same shape. How Icebreak does each Discord feature,
+  and give the fake the same shape (its code is in `testing/fake_discord/`, laid
+  out in `docs/discord/fake.md`). How Icebreak does each Discord feature,
   one doc per area: `docs/discord/`; adding a feature, layer by layer:
   `docs/discord/adding-a-feature.md`.
 - Discord service tests on Linux: `scripts/test-fake-discord [FILTER]`. While

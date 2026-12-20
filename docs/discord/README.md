@@ -307,7 +307,8 @@ channel on screen. Measure settled idle and a Discord call with the method in
 
 ## Testing
 
-`testing/fake_discord.ts` is a local Discord: the gateway, the parts of the
+`testing/fake_discord.ts` is a local Discord (its code is in
+`testing/fake_discord/`, laid out in [the fake](fake.md)): the gateway, the parts of the
 HTTP API Icebreak uses, a voice server that answers the handshake without DAVE,
 Go Live signalling, and the remote login gateway. Set
 `ICEBREAK_DISCORD_TEST_SERVER` to it, and Icebreak uses a test token instead of
