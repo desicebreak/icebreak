@@ -43,9 +43,9 @@ fn adds_friends_by_username_and_sets_the_custom_status() {
         app.dispatch(Action::AddFriend("erin".into())).is_empty(),
         "one request at a time"
     );
-    app.apply(Event::FriendAdded(Err(
+    app.apply(Event::People(PeopleEvent::FriendAdded(Err(
         "Discord has nobody by that username.".into(),
-    )));
+    ))));
     let dialog = app.state.add_friend.as_ref().expect("still open");
     assert!(!dialog.sending);
     assert!(matches!(&dialog.outcome, Some(Err(_))));
@@ -81,7 +81,7 @@ fn adds_friends_by_username_and_sets_the_custom_status() {
     assert_eq!(status.emoji.as_deref(), Some("🔧"));
     let left = status.expires_at_ms.unwrap() as i64 - chrono::Local::now().timestamp_millis();
     assert!((29 * 60_000..=30 * 60_000).contains(&left));
-    app.apply(Event::CustomStatusSet(Ok(())));
+    app.apply(Event::Account(AccountEvent::CustomStatusSet(Ok(()))));
     assert!(app.state.status_editor.is_none());
 
     // Nothing to say clears it.
@@ -203,7 +203,9 @@ fn shares_the_game_as_the_account_settings_say() {
         )))]
     ));
     assert!(!app.state.discord_show_game, "the switch moves at once");
-    app.apply(Event::ShowGameSet(Err("Discord said no.".into())));
+    app.apply(Event::Account(AccountEvent::ShowGameSet(Err(
+        "Discord said no.".into(),
+    ))));
     assert!(app.state.discord_show_game, "and back when Discord refuses");
     assert!(app.state.notice.is_some());
     app.apply(discord_event(snapshot(false, None)));
@@ -236,7 +238,7 @@ fn sets_the_status_and_holds_notifications_while_busy() {
             AccountCommand::SetStatus(AccountPresence::DoNotDisturb)
         ))]
     ));
-    app.apply(Event::StatusSet(Ok(())));
+    app.apply(Event::Account(AccountEvent::StatusSet(Ok(()))));
     app.apply(discord_event(snapshot("dnd")));
     assert_eq!(
         app.state.discord_presence,
@@ -258,7 +260,9 @@ fn sets_the_status_and_holds_notifications_while_busy() {
     );
     app.apply(discord_event(snapshot("idle")));
     assert_eq!(notify(&mut app).len(), 1);
-    app.apply(Event::StatusSet(Err("Discord said no.".into())));
+    app.apply(Event::Account(AccountEvent::StatusSet(Err(
+        "Discord said no.".into(),
+    ))));
     assert_eq!(
         app.state.notice.as_deref(),
         Some("Couldn't change your status: Discord said no.")
@@ -288,16 +292,16 @@ fn says_a_pasted_tokens_session_stays_signed_in_until_linking_again() {
     let mut app = connected();
     app.state.discord_linked = true;
     app.dispatch(Action::UnlinkDiscord);
-    app.apply(Event::DiscordUnlinked);
-    app.apply(Event::DiscordSessionKept);
+    app.apply(Event::Account(AccountEvent::Unlinked));
+    app.apply(Event::Account(AccountEvent::SessionKept));
     assert!(app.state.discord_session_kept);
     app.dispatch(Action::LinkDiscordToken("abc.def.ghi".into()));
     assert!(!app.state.discord_session_kept);
 
     // Signing out of a build without Matrix: the screen it resets to says so.
     let mut app = connected();
-    app.apply(Event::LoggedOut);
-    app.apply(Event::DiscordSessionKept);
+    app.apply(Event::Account(AccountEvent::LoggedOut));
+    app.apply(Event::Account(AccountEvent::SessionKept));
     assert!(app.state.discord_session_kept);
     app.dispatch(Action::LinkDiscord);
     assert!(!app.state.discord_session_kept);
@@ -309,17 +313,20 @@ fn api_captcha_opens_browser_and_clears_notice_when_done() {
     let mut app = connected();
     let page = "http://127.0.0.1:9/captcha/42".to_owned();
     assert!(matches!(
-        app.apply(Event::Captcha(Some(page.clone()))).as_slice(),
+        app.apply(Event::Account(AccountEvent::Captcha(Some(page.clone())))).as_slice(),
         [Effect::OpenPage(opened)] if *opened == page
     ));
     assert!(app.state.notice.is_some());
-    assert!(app.apply(Event::Captcha(None)).is_empty());
+    assert!(
+        app.apply(Event::Account(AccountEvent::Captcha(None)))
+            .is_empty()
+    );
     assert_eq!(app.state.notice, None);
 
     // Don't clear an unrelated notice that replaced the captcha banner.
-    app.apply(Event::Captcha(Some(page)));
+    app.apply(Event::Account(AccountEvent::Captcha(Some(page))));
     app.state.notice = Some("Something else".into());
-    app.apply(Event::Captcha(None));
+    app.apply(Event::Account(AccountEvent::Captcha(None)));
     assert_eq!(app.state.notice.as_deref(), Some("Something else"));
 }
 

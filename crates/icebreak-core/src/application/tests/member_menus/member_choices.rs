@@ -197,7 +197,7 @@ fn moderation_asks_first_with_a_reason() {
         }
     );
     assert!(app.state.person_dialog.as_ref().unwrap().saving);
-    app.apply(Event::PersonSaved(Ok(())));
+    app.apply(Event::People(PeopleEvent::PersonSaved(Ok(()))));
     assert!(app.state.person_dialog.is_none());
 
     app.dispatch(Action::AskMember {
@@ -213,7 +213,9 @@ fn moderation_asks_first_with_a_reason() {
             reason: String::new()
         }
     );
-    app.apply(Event::PersonSaved(Err("Could not ban them: 403".into())));
+    app.apply(Event::People(PeopleEvent::PersonSaved(Err(
+        "Could not ban them: 403".into(),
+    ))));
     let dialog = app.state.person_dialog.as_ref().unwrap();
     assert!(
         !dialog.saving && dialog.error.is_some(),

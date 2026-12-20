@@ -114,10 +114,10 @@ fn navigating_to_a_server_needing_onboarding_opens_the_flow_and_submits() {
     ));
     assert!(app.state.onboarding().is_some_and(|s| s.loading));
 
-    app.apply(Event::OnboardingLoaded {
+    app.apply(Event::Server(ServerEvent::OnboardingLoaded {
         server: "discord:10".into(),
         result: Ok(sample_data(true)),
-    });
+    }));
     let screen = app.state.onboarding().expect("onboarding open");
     assert!(!screen.loading);
     assert_eq!(screen.total_steps(), 3);
@@ -188,10 +188,10 @@ fn navigating_to_a_server_needing_onboarding_opens_the_flow_and_submits() {
         Some(VerificationAnswer::Terms(true))
     );
 
-    app.apply(Event::OnboardingSubmitted {
+    app.apply(Event::Server(ServerEvent::OnboardingSubmitted {
         server: "discord:10".into(),
         result: Ok(()),
-    });
+    }));
     assert!(app.state.onboarding().is_none());
 }
 
@@ -235,10 +235,10 @@ fn editing_completed_onboarding_uses_put_and_keeps_all_prompts() {
     let mut data = sample_data(false);
     data.prompts[0].in_onboarding = false;
     data.responses = vec!["o2".into()];
-    app.apply(Event::OnboardingLoaded {
+    app.apply(Event::Server(ServerEvent::OnboardingLoaded {
         server: "discord:10".into(),
         result: Ok(data),
-    });
+    }));
     let screen = app.state.onboarding().expect("editing open");
     assert!(screen.editing);
     assert_eq!(
@@ -257,10 +257,10 @@ fn nothing_to_ask_does_not_load_again() {
     for prompt in &mut data.prompts {
         prompt.in_onboarding = false;
     }
-    app.apply(Event::OnboardingLoaded {
+    app.apply(Event::Server(ServerEvent::OnboardingLoaded {
         server: "discord:10".into(),
         result: Ok(data),
-    });
+    }));
     assert!(app.state.onboarding().is_none());
 
     app.dispatch(Action::Navigate(Navigation::DirectMessages));

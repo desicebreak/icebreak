@@ -8,11 +8,11 @@ pub enum History {
     /// so the timeline follows live messages. Without `present` it's a
     /// window of older messages, which live ones don't go in.
     Loaded { start: bool, present: bool },
-    /// It failed, and [`Event::RoomError`] said why.
+    /// It failed, and [`RoomEvent::RoomError`] said why.
     Failed,
 }
 
-/// Which history a page loaded; see [`Event::HistoryLoaded`].
+/// Which history a page loaded; see [`RoomEvent::HistoryLoaded`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Direction {
     /// [`RoomCommand::Earlier`].

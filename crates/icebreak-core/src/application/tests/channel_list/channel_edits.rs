@@ -122,9 +122,9 @@ fn discord_channels_and_categories_are_made_changed_and_deleted_from_their_menus
         .is_empty(),
         "one save at a time"
     );
-    app.apply(Event::ChannelSaved(Err(
-        "Couldn't make the channel: no".into()
-    )));
+    app.apply(Event::Server(ServerEvent::ChannelSaved(Err(
+        "Couldn't make the channel: no".into(),
+    ))));
     let dialog = app.state.channel_dialog.clone().unwrap();
     assert!(!dialog.saving);
     assert_eq!(
@@ -137,7 +137,9 @@ fn discord_channels_and_categories_are_made_changed_and_deleted_from_their_menus
             kind: ChannelKind::Voice, settings, ..
         }))] if settings.name == "Hang Out"
     ));
-    app.apply(Event::ChannelSaved(Ok(Some("discord:10:15".into()))));
+    app.apply(Event::Server(ServerEvent::ChannelSaved(Ok(Some(
+        "discord:10:15".into(),
+    )))));
     assert!(app.state.channel_dialog.is_none());
 
     // From a channel: one like it, in its category.
@@ -192,16 +194,16 @@ fn discord_channels_and_categories_are_made_changed_and_deleted_from_their_menus
         nsfw: false,
         ..Default::default()
     };
-    app.apply(Event::ChannelLoaded {
+    app.apply(Event::Server(ServerEvent::ChannelLoaded {
         room: "discord:10:12".into(),
         result: Ok(ChannelSettings::default()),
-    });
+    }));
     let screen = |app: &Application| app.state.channel_settings.clone().unwrap();
     assert!(screen(&app).overview.is_none(), "another channel's");
-    app.apply(Event::ChannelLoaded {
+    app.apply(Event::Server(ServerEvent::ChannelLoaded {
         room: general.clone(),
         result: Ok(loaded.clone()),
-    });
+    }));
     assert_eq!(screen(&app).overview.unwrap().1, loaded);
     input(&mut app, ChannelInput::Slowmode(7));
     assert!(!screen(&app).changed(), "only Discord's slowmodes");
@@ -219,7 +221,7 @@ fn discord_channels_and_categories_are_made_changed_and_deleted_from_their_menus
         }))] if *room == general && settings.slowmode == 30 && settings.topic == "Say hi"
             && settings.name == "general-chat"
     ));
-    app.apply(Event::ChannelSaved(Ok(None)));
+    app.apply(Event::Server(ServerEvent::ChannelSaved(Ok(None))));
     assert!(!screen(&app).saving && !screen(&app).changed());
     input(&mut app, ChannelInput::Close);
     assert!(app.state.channel_settings.is_none());
@@ -259,7 +261,7 @@ fn discord_channels_and_categories_are_made_changed_and_deleted_from_their_menus
         app.dispatch(Action::SaveChannel { kind: ChannelKind::Text, settings: ChannelSettings::default() }).as_slice(),
         [Effect::Backend(Command::Server(ServerCommand::DeleteChannel { room }))] if room == "discord:10:4"
     ));
-    app.apply(Event::ChannelSaved(Ok(None)));
+    app.apply(Event::Server(ServerEvent::ChannelSaved(Ok(None))));
     assert!(app.state.channel_dialog.is_none());
 
     // Discord takes no changes while it's away.

@@ -88,11 +88,11 @@ fn server_profile_saves_what_changed_and_waits_for_reset_or_save_to_leave() {
     app.state.discord_online = true;
     app.dispatch(Action::OpenServerSettings("discord:10".into()));
     // A page from another server, or another page, is dropped.
-    app.apply(Event::ServerSettingsLoaded {
+    app.apply(Event::Server(ServerEvent::ServerSettingsLoaded {
         server: "discord:11".into(),
         section: SettingsSection::Profile,
         result: Ok(ServerSettingsPage::Profile(profile("Other"))),
-    });
+    }));
     assert!(app.state.server_settings.as_ref().unwrap().loading());
     loaded(&mut app, "Test");
     let settings = app.state.server_settings.as_ref().unwrap();
@@ -137,10 +137,10 @@ fn server_profile_saves_what_changed_and_waits_for_reset_or_save_to_leave() {
     assert!(app.state.server_settings.as_ref().unwrap().changed());
 
     // A refusal keeps the draft to try again.
-    app.apply(Event::ServerSettingsSaved {
+    app.apply(Event::Server(ServerEvent::ServerSettingsSaved {
         server: "discord:10".into(),
         result: Err("Couldn't save the changes: no".into()),
-    });
+    }));
     let settings = app.state.server_settings.as_ref().unwrap();
     assert!(!settings.saving && settings.changed());
     assert!(settings.error.as_deref().unwrap().contains("no"));
@@ -149,10 +149,10 @@ fn server_profile_saves_what_changed_and_waits_for_reset_or_save_to_leave() {
     saved(app.dispatch(Action::SaveServerSettings));
     let mut now = profile("Test");
     now.description = "Where we talk".into();
-    app.apply(Event::ServerSettingsSaved {
+    app.apply(Event::Server(ServerEvent::ServerSettingsSaved {
         server: "discord:10".into(),
         result: Ok(ServerSettingsPage::Profile(now)),
-    });
+    }));
     let settings = app.state.server_settings.as_ref().unwrap();
     assert!(!settings.saving && !settings.changed() && settings.error.is_none());
     app.dispatch(Action::CloseServerSettings);
@@ -209,11 +209,11 @@ fn an_icon_is_read_then_saved_and_an_animated_one_takes_level_1() {
                 ServerCommand::ServerPicture { .. }
             ))]
         ));
-        app.apply(Event::ServerPicture {
+        app.apply(Event::Server(ServerEvent::ServerPicture {
             kind: ServerPicture::Icon,
             path: "icon.png".into(),
             result: Ok(picked(mime)),
-        });
+        }));
     };
     read(&mut app, "image/gif");
     let settings = app.state.server_settings.as_ref().unwrap();
@@ -275,14 +275,14 @@ fn engagement_picks_channels_and_system_messages_as_discords_page_does() {
         afk_timeout: 900,
         ..Default::default()
     };
-    app.apply(Event::ServerSettingsSaved {
+    app.apply(Event::Server(ServerEvent::ServerSettingsSaved {
         server: "discord:10".into(),
         result: Ok(ServerSettingsPage::Guild(settings.clone())),
-    });
-    app.apply(Event::ServerSettingsChanged {
+    }));
+    app.apply(Event::Server(ServerEvent::ServerSettingsChanged {
         server: "discord:10".into(),
         settings: Box::new(settings),
-    });
+    }));
     assert!(!app.state.server_settings.as_ref().unwrap().changed());
     assert!(matches!(
         app.dispatch(Action::ServerSettingsSection(SettingsSection::BoostPerks))
@@ -305,14 +305,14 @@ fn a_change_elsewhere_reaches_an_open_page_but_not_its_draft() {
     app.dispatch(Action::ChooseServerSetting(SettingsChoice::Notifications(
         1,
     )));
-    app.apply(Event::ServerSettingsChanged {
+    app.apply(Event::Server(ServerEvent::ServerSettingsChanged {
         server: "discord:10".into(),
         settings: Box::new(GuildSettings {
             system_channel: Some("12".into()),
             default_notifications: 0,
             ..Default::default()
         }),
-    });
+    }));
     let Some(SettingsPage::Engagement(page)) = &app.state.server_settings.as_ref().unwrap().page
     else {
         panic!("Engagement");
@@ -351,11 +351,11 @@ fn boost_perks_unlock_each_picture_at_its_level() {
         data: Arc::from(&b"picture"[..]),
         preview: Arc::new(Picture::default()),
     };
-    app.apply(Event::ServerPicture {
+    app.apply(Event::Server(ServerEvent::ServerPicture {
         kind: ServerPicture::Splash,
         path: "splash.gif".into(),
         result: Ok(picked("image/gif")),
-    });
+    }));
     let settings = app.state.server_settings.as_ref().unwrap();
     assert!(settings.error.is_some() && !settings.changed());
 
@@ -367,11 +367,11 @@ fn boost_perks_unlock_each_picture_at_its_level() {
         app.dispatch(Action::SaveServerSettings).is_empty(),
         "while it's read"
     );
-    app.apply(Event::ServerPicture {
+    app.apply(Event::Server(ServerEvent::ServerPicture {
         kind: ServerPicture::Splash,
         path: "splash.png".into(),
         result: Ok(picked("image/png")),
-    });
+    }));
     app.dispatch(Action::ToggleServerSetting(SettingsToggle::ProgressBar));
     let ServerSettingsChange::Guild {
         splash,
@@ -393,7 +393,10 @@ fn boost_perks_unlock_each_picture_at_its_level() {
 fn a_held_back_request_asks_for_two_factor_authentication() {
     let mut app = discord_server();
     let methods = vec![MfaMethod::Passkey, MfaMethod::App, MfaMethod::Sms];
-    assert!(app.apply(Event::MfaRequired { id: 7, methods }).is_empty());
+    assert!(
+        app.apply(Event::Account(AccountEvent::MfaRequired { id: 7, methods }))
+            .is_empty()
+    );
     let prompt = app.mfa_prompt().unwrap();
     assert_eq!(
         prompt.method,
@@ -411,10 +414,10 @@ fn a_held_back_request_asks_for_two_factor_authentication() {
             if code == "123456"
     ));
     assert!(app.mfa_prompt().unwrap().busy);
-    app.apply(Event::MfaFinished {
+    app.apply(Event::Account(AccountEvent::MfaFinished {
         id: 7,
         result: Err("That didn't work. Check it and try again.".into()),
-    });
+    }));
     let prompt = app.mfa_prompt().unwrap();
     assert!(!prompt.busy && prompt.error.is_some());
 
@@ -426,10 +429,10 @@ fn a_held_back_request_asks_for_two_factor_authentication() {
             7
         )))]
     ));
-    app.apply(Event::MfaTexted {
+    app.apply(Event::Account(AccountEvent::MfaTexted {
         id: 7,
         result: Ok("******1234".into()),
-    });
+    }));
     assert_eq!(
         app.mfa_prompt().unwrap().phone.as_deref(),
         Some("******1234")
@@ -441,15 +444,15 @@ fn a_held_back_request_asks_for_two_factor_authentication() {
     );
 
     // Another held at once waits its turn; taking one shows the next.
-    app.apply(Event::MfaRequired {
+    app.apply(Event::Account(AccountEvent::MfaRequired {
         id: 8,
         methods: vec![MfaMethod::Backup, MfaMethod::Password],
-    });
+    }));
     assert_eq!(app.mfa_prompt().unwrap().id, 7);
-    app.apply(Event::MfaFinished {
+    app.apply(Event::Account(AccountEvent::MfaFinished {
         id: 7,
         result: Ok(()),
-    });
+    }));
     let prompt = app.mfa_prompt().unwrap();
     assert_eq!((prompt.id, prompt.method), (8, Some(MfaMethod::Backup)));
     // Discord's warning first, each time a backup code is chosen.

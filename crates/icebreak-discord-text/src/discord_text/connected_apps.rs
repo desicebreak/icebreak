@@ -32,7 +32,9 @@ pub(super) fn command(
     match command {
         AppsCommand::LoadConnectedApps => {
             let Ok(discord) = discord else {
-                let _ = events.send(Event::ConnectedAppsLoaded(Err(why(discord))));
+                let _ = events.send(Event::Apps(AppsEvent::ConnectedAppsLoaded(Err(why(
+                    discord,
+                )))));
                 return None;
             };
             tokio::spawn(async move {
@@ -50,7 +52,7 @@ pub(super) fn command(
                         );
                         format!("Couldn't load your connections: {error}")
                     });
-                let _ = events.send(Event::ConnectedAppsLoaded(result));
+                let _ = events.send(Event::Apps(AppsEvent::ConnectedAppsLoaded(result)));
             });
         }
         AppsCommand::SetLinkedAccount {
@@ -61,7 +63,11 @@ pub(super) fn command(
         } => {
             let Ok(discord) = discord else {
                 let result = Err(why(discord));
-                let _ = events.send(Event::LinkedAccountChanged { kind, id, result });
+                let _ = events.send(Event::Apps(AppsEvent::LinkedAccountChanged {
+                    kind,
+                    id,
+                    result,
+                }));
                 return None;
             };
             tokio::spawn(async move {
@@ -70,13 +76,21 @@ pub(super) fn command(
                     .await
                     .map(|connection| Some(linked_account(connection)))
                     .map_err(|error| format!("Couldn't change that connection: {error}"));
-                let _ = events.send(Event::LinkedAccountChanged { kind, id, result });
+                let _ = events.send(Event::Apps(AppsEvent::LinkedAccountChanged {
+                    kind,
+                    id,
+                    result,
+                }));
             });
         }
         AppsCommand::RemoveLinkedAccount { kind, id } => {
             let Ok(discord) = discord else {
                 let result = Err(why(discord));
-                let _ = events.send(Event::LinkedAccountChanged { kind, id, result });
+                let _ = events.send(Event::Apps(AppsEvent::LinkedAccountChanged {
+                    kind,
+                    id,
+                    result,
+                }));
                 return None;
             };
             tokio::spawn(async move {
@@ -85,13 +99,17 @@ pub(super) fn command(
                     .await
                     .map(|()| None)
                     .map_err(|error| format!("Couldn't remove that connection: {error}"));
-                let _ = events.send(Event::LinkedAccountChanged { kind, id, result });
+                let _ = events.send(Event::Apps(AppsEvent::LinkedAccountChanged {
+                    kind,
+                    id,
+                    result,
+                }));
             });
         }
         AppsCommand::LinkAccount { kind } => {
             let Ok(discord) = discord else {
                 let result = Err(why(discord));
-                let _ = events.send(Event::LinkAccountAt { kind, result });
+                let _ = events.send(Event::Apps(AppsEvent::LinkAccountAt { kind, result }));
                 return None;
             };
             tokio::spawn(async move {
@@ -99,13 +117,13 @@ pub(super) fn command(
                     .authorize_connection(&kind)
                     .await
                     .map_err(|error| format!("Couldn't start linking: {error}"));
-                let _ = events.send(Event::LinkAccountAt { kind, result });
+                let _ = events.send(Event::Apps(AppsEvent::LinkAccountAt { kind, result }));
             });
         }
         AppsCommand::Deauthorize { id } => {
             let Ok(discord) = discord else {
                 let result = Err(why(discord));
-                let _ = events.send(Event::Deauthorized { id, result });
+                let _ = events.send(Event::Apps(AppsEvent::Deauthorized { id, result }));
                 return None;
             };
             tokio::spawn(async move {
@@ -113,7 +131,7 @@ pub(super) fn command(
                     .deauthorize(&id)
                     .await
                     .map_err(|error| format!("Couldn't deauthorise that app: {error}"));
-                let _ = events.send(Event::Deauthorized { id, result });
+                let _ = events.send(Event::Apps(AppsEvent::Deauthorized { id, result }));
             });
         }
         other => return Some(Command::Apps(other)),

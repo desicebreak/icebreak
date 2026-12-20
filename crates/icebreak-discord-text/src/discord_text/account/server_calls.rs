@@ -16,7 +16,7 @@ pub(super) fn from_dialog(change: &MemberChange) -> bool {
 
 /// Carries out a choice from a Discord server's, category's or channel's
 /// menu that makes, reads, changes or deletes a channel, and says how it went.
-/// Leaves a Discord server or group DM, answering with [`Event::Left`].
+/// Leaves a Discord server or group DM, answering with [`ServerEvent::Left`].
 pub(super) fn leave(
     command: Command,
     discord: Result<&Discord, &str>,
@@ -38,10 +38,10 @@ pub(super) fn leave(
     let (discord, (id, silent)) = match (discord, target) {
         (Ok(discord), Some(target)) => (discord.clone(), target),
         (discord, _) => {
-            let _ = events.send(Event::Left {
+            let _ = events.send(Event::Server(ServerEvent::Left {
                 place,
                 result: Err(discord.err().unwrap_or(NOT_DISCORD).into()),
-            });
+            }));
             return;
         }
     };
@@ -55,12 +55,12 @@ pub(super) fn leave(
             tracing::warn!(error = format!("{error:#}"), what, "could not leave");
             format!("Couldn't leave the {what}: {error}")
         });
-        let _ = events.send(Event::Left { place, result });
+        let _ = events.send(Event::Server(ServerEvent::Left { place, result }));
     });
 }
 
 /// Saves a Discord server's privacy settings, answering with
-/// [`Event::ServerPrivacySaved`].
+/// [`ServerEvent::ServerPrivacySaved`].
 pub(super) fn set_server_privacy(
     server: String,
     privacy: icebreak_model::chat::ServerPrivacy,
@@ -71,10 +71,10 @@ pub(super) fn set_server_privacy(
     let (discord, guild) = match (discord, guild) {
         (Ok(discord), Some(guild)) => (discord.clone(), guild),
         (discord, _) => {
-            let _ = events.send(Event::ServerPrivacySaved {
+            let _ = events.send(Event::Server(ServerEvent::ServerPrivacySaved {
                 server,
                 result: Err(discord.err().unwrap_or(NOT_DISCORD).into()),
-            });
+            }));
             return;
         }
     };
@@ -97,7 +97,10 @@ pub(super) fn set_server_privacy(
                 );
                 format!("Couldn't save privacy settings: {error}")
             });
-        let _ = events.send(Event::ServerPrivacySaved { server, result });
+        let _ = events.send(Event::Server(ServerEvent::ServerPrivacySaved {
+            server,
+            result,
+        }));
     });
 }
 
@@ -124,12 +127,12 @@ pub(super) fn manage_channel(
         Err(why) => {
             let _ = events.send(match command {
                 Command::Server(ServerCommand::ChannelSettings { room, .. }) => {
-                    Event::ChannelLoaded {
+                    Event::Server(ServerEvent::ChannelLoaded {
                         room,
                         result: Err(why.into()),
-                    }
+                    })
                 }
-                _ => Event::ChannelSaved(Err(why.into())),
+                _ => Event::Server(ServerEvent::ChannelSaved(Err(why.into()))),
             });
             return;
         }
@@ -172,7 +175,7 @@ pub(super) fn manage_channel(
                     .map_err(|error| format!("Couldn't load the channel: {error}")),
                     None => Err(NOT_DISCORD.into()),
                 };
-                let _ = events.send(Event::ChannelLoaded { room, result });
+                let _ = events.send(Event::Server(ServerEvent::ChannelLoaded { room, result }));
                 return;
             }
             Command::Server(ServerCommand::CreateChannel {
@@ -262,7 +265,7 @@ pub(super) fn manage_channel(
             tracing::warn!(error = format!("{error:#}"), "could not {what}");
             format!("Couldn't {what}: {error}")
         });
-        let _ = events.send(Event::ChannelSaved(result));
+        let _ = events.send(Event::Server(ServerEvent::ChannelSaved(result)));
     });
 }
 

@@ -128,10 +128,10 @@ fn the_sticker_picker_opens_sends_and_lists_the_servers_stickers() {
     }));
     app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
     app.dispatch(Action::SelectRoom("discord:10:21".into()));
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "discord:10:21".into(),
         messages: timeline(vec![]),
-    });
+    }));
     let backend = |effects: Vec<Effect>| -> Vec<Command> {
         effects
             .into_iter()
@@ -213,7 +213,11 @@ fn the_sticker_picker_opens_sends_and_lists_the_servers_stickers() {
     }];
     // The packs a start kept show at once, and their pictures are fetched
     // ahead then too; Discord's answer asks for none again.
-    let kept = backend(app.apply(Event::KeptStickerPacks(packs.clone())));
+    let kept = backend(
+        app.apply(Event::Expressions(ExpressionEvent::KeptStickerPacks(
+            packs.clone(),
+        ))),
+    );
     assert!(
         matches!(
             kept.as_slice(),
@@ -222,7 +226,7 @@ fn the_sticker_picker_opens_sends_and_lists_the_servers_stickers() {
         ),
         "a start fetches the kept packs' pictures ahead"
     );
-    let fetched = backend(app.apply(Event::StickerPacks(Ok(packs))));
+    let fetched = backend(app.apply(Event::Expressions(ExpressionEvent::StickerPacks(Ok(packs)))));
     assert!(
         fetched.is_empty(),
         "every picture was fetched ahead already"
@@ -280,10 +284,10 @@ fn the_sticker_picker_opens_sends_and_lists_the_servers_stickers() {
         [Command::Expressions(ExpressionCommand::StickerPicture { url })] if url == wave
     ));
     assert!(backend(app.dispatch(Action::StickersShown(vec![wave.to_owned()]))).is_empty());
-    app.apply(Event::StickerPicture {
+    app.apply(Event::Expressions(ExpressionEvent::StickerPicture {
         url: wave.to_owned(),
         picture: None,
-    });
+    }));
     assert!(matches!(
         app.state.stickers.pictures.get(wave),
         Some(StickerPicture::Failed)
@@ -293,10 +297,10 @@ fn the_sticker_picker_opens_sends_and_lists_the_servers_stickers() {
     // closes, letting go of its pictures and its lists. While the composer
     // replies, it goes as the reply, without the ping when that's off, as
     // Discord's client sends it.
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "discord:10:21".into(),
         messages: timeline(vec![message("d:3", false)]),
-    });
+    }));
     app.dispatch(Action::Reply("d:3".into()));
     app.dispatch(Action::ReplyPing(false));
     let sent = backend(app.dispatch(Action::PickSticker("5".into())));
@@ -315,10 +319,10 @@ fn the_sticker_picker_opens_sends_and_lists_the_servers_stickers() {
     app.dispatch(Action::OpenStickers);
 
     // A sticker that couldn't be sent says why in the room.
-    app.apply(Event::StickerSent {
+    app.apply(Event::Expressions(ExpressionEvent::StickerSent {
         room: "discord:10:21".into(),
         result: Err("Couldn't send the sticker: no".into()),
-    });
+    }));
     assert_eq!(
         app.state.notice.as_deref(),
         Some("Couldn't send the sticker: no")
@@ -327,10 +331,10 @@ fn the_sticker_picker_opens_sends_and_lists_the_servers_stickers() {
         app.state.compose().is_some(),
         "a failed one keeps the reply"
     );
-    app.apply(Event::StickerSent {
+    app.apply(Event::Expressions(ExpressionEvent::StickerSent {
         room: "discord:10:21".into(),
         result: Ok(()),
-    });
+    }));
     assert!(app.state.compose().is_none(), "the reply was sent");
 
     // Sending a sticker counts it, and Frequently Used lists it first.

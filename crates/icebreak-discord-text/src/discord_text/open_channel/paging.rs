@@ -88,7 +88,7 @@ impl OpenChannel {
     }
 
     /// How the shown messages reach the channel's ends, for
-    /// [`Event::HistoryLoaded`].
+    /// [`RoomEvent::HistoryLoaded`].
     pub(in super::super) fn history(&self) -> History {
         History::Loaded {
             start: self.shown.complete,

@@ -7,25 +7,25 @@ use super::*;
 #[derive(Clone)]
 pub enum ExpressionCommand {
     /// The GIF picker's home: trending terms with a GIF each, and a GIF for
-    /// "Trending GIFs"; [`Event::GifCategories`] follows.
+    /// "Trending GIFs"; [`ExpressionEvent::GifCategories`] follows.
     GifCategories,
     /// Fetches ahead the favourite GIFs at these addresses that are cheap to
     /// keep, videos and small files; a tile makes the others'
     /// thumbnails when it first shows. The list is the whole set: what's kept
     /// of a GIF no longer favourited goes.
     PrefetchFavorites(Vec<String>),
-    /// GIFs for a search, or with `None` those trending; [`Event::Gifs`]
+    /// GIFs for a search, or with `None` those trending; [`ExpressionEvent::Gifs`]
     /// follows.
     Gifs(Option<String>),
-    /// Terms to search for instead of one; [`Event::GifSuggestions`] follows.
+    /// Terms to search for instead of one; [`ExpressionEvent::GifSuggestions`] follows.
     GifSuggestions(String),
     /// Tell Discord's GIF provider a search for `query` led to the GIF `id`.
     GifPicked { id: String, query: String },
-    /// Fetch the account's favourite GIFs; [`Event::FavoriteGifs`] follows,
-    /// after [`Event::DiscordEmojis`], from the same settings.
+    /// Fetch the account's favourite GIFs; [`ExpressionEvent::FavoriteGifs`] follows,
+    /// after [`ExpressionEvent::DiscordEmojis`], from the same settings.
     FavoriteGifs,
     /// Fetch which servers and channels the account used, and when, as
-    /// Discord's clients count them; [`Event::PlacesUsed`] follows.
+    /// Discord's clients count them; [`ExpressionEvent::PlacesUsed`] follows.
     PlacesUsed,
     /// Keep these as the account's favourite GIFs, in place of the old.
     SetFavoriteGifs(Vec<FavoriteGif>),
@@ -36,7 +36,7 @@ pub enum ExpressionCommand {
     /// by id.
     SetFavoriteStickers(Vec<String>),
     /// Download a GIF's picture and decode it to fit `width` by `height`;
-    /// [`Event::GifPicture`] follows. A favourite's comes from a thumbnail
+    /// [`ExpressionEvent::GifPicture`] follows. A favourite's comes from a thumbnail
     /// kept on disk, made the first time.
     GifPicture {
         url: String,
@@ -46,11 +46,11 @@ pub enum ExpressionCommand {
         cancelled: tokio::sync::watch::Receiver<bool>,
     },
     /// Discord's default sticker packs, as its own client offers them;
-    /// [`Event::StickerPacks`] follows, and [`Event::KeptStickerPacks`] first
+    /// [`ExpressionEvent::StickerPacks`] follows, and [`ExpressionEvent::KeptStickerPacks`] first
     /// when Icebreak kept them.
     StickerPacks,
     /// Download a sticker's picture and decode it for the picker's tile, a
-    /// Lottie one drawn as it animates; [`Event::StickerPicture`] follows.
+    /// Lottie one drawn as it animates; [`ExpressionEvent::StickerPicture`] follows.
     StickerPicture { url: String },
     /// Post sticker `id` in `room` as a message of its own, as Discord's
     /// client does, as a reply to timeline item `reply` when the composer
@@ -63,15 +63,15 @@ pub enum ExpressionCommand {
         quiet_reply: bool,
     },
     /// Set how loud the soundboard plays, as Discord keeps it, from 0 to
-    /// 100; [`Event::SoundboardVolumeSet`] follows.
+    /// 100; [`ExpressionEvent::SoundboardVolumeSet`] follows.
     SoundboardVolume(f32),
     /// List every sound the account may join calls with;
-    /// [`Event::SoundCatalog`] follows.
+    /// [`ExpressionEvent::SoundCatalog`] follows.
     SoundCatalog,
     /// Set the sound that plays as the account joins a voice channel of
     /// `server`, or of every server without one of its own, or take it
     /// away; `sound` is its id and its own server's, none for Discord's
-    /// own. [`Event::JoinSoundSet`] follows.
+    /// own. [`ExpressionEvent::JoinSoundSet`] follows.
     SetJoinSound {
         server: Option<String>,
         sound: Option<(String, Option<String>)>,

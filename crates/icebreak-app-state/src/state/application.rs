@@ -248,7 +248,7 @@ pub struct Application {
     pub pending_call: bool,
     /// What [`Action::MessageFromProfile`] sends once its DM opens.
     pub pending_message: Option<PendingMessage>,
-    /// The composer text of the message being sent, which `Event::SendResult` clears
+    /// The composer text of the message being sent, which `RoomEvent::SendResult` clears
     /// once sent; the backend has it with its mentions in the network's form.
     pub sent_draft: Option<SentDraft>,
     pub sent_reply: Option<String>,

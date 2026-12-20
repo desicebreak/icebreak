@@ -16,6 +16,11 @@ pub use icebreak_protocol::chat::{
     AccountCommand, AppsCommand, Command, Event, ExpressionCommand, ForwardFailure, MediaCommand,
     PeopleCommand, RoomCommand, ServerCommand,
 };
+pub use icebreak_protocol::chat::{
+    AccountEvent, AppsEvent, ExpressionEvent, MediaEvent, PeopleEvent, RoomEvent, ServerEvent,
+};
+#[cfg(feature = "plugins")]
+pub use icebreak_protocol::chat::{PluginCommand, PluginEvent};
 pub use icebreak_text::mention::{self, Candidate, Target};
 pub use std::{
     collections::{HashMap, HashSet},

@@ -174,12 +174,14 @@ fn a_picked_file_is_held_up_to_its_cap_and_typed() {
 fn a_server_sign_in_waits_in_its_dialog_until_it_ends() {
     let mut app = connected();
     let plugin = icebreak_plugin_api::PluginId::parse("dev.local.review").expect("an id");
-    let effects = app.apply(Event::Plugin(News::Notice(Notice::SignIn {
-        plugin: plugin.clone(),
-        provider: "reviewdb".into(),
-        url: "https://discord.com/oauth2/authorize?client_id=1".into(),
-        paste: true,
-    })));
+    let effects = app.apply(Event::Plugin(PluginEvent::News(News::Notice(
+        Notice::SignIn {
+            plugin: plugin.clone(),
+            provider: "reviewdb".into(),
+            url: "https://discord.com/oauth2/authorize?client_id=1".into(),
+            paste: true,
+        },
+    ))));
     assert!(
         effects
             .iter()
@@ -191,11 +193,15 @@ fn a_server_sign_in_waits_in_its_dialog_until_it_ends() {
         (ask.plugin.as_str(), ask.provider.as_str()),
         ("dev.local.review", "reviewdb")
     );
-    app.apply(Event::Plugin(News::Notice(Notice::SignInEnded {
-        plugin: icebreak_plugin_api::PluginId::parse("dev.local.other").expect("an id"),
-    })));
+    app.apply(Event::Plugin(PluginEvent::News(News::Notice(
+        Notice::SignInEnded {
+            plugin: icebreak_plugin_api::PluginId::parse("dev.local.other").expect("an id"),
+        },
+    ))));
     assert!(app.state.plugin_sign_in.is_some(), "another plugin's end");
-    app.apply(Event::Plugin(News::Notice(Notice::SignInEnded { plugin })));
+    app.apply(Event::Plugin(PluginEvent::News(News::Notice(
+        Notice::SignInEnded { plugin },
+    ))));
     assert!(app.state.plugin_sign_in.is_none());
 }
 
@@ -207,10 +213,10 @@ fn the_title_the_switcher_and_a_links_offers_keep_to_what_is_on_screen() {
     let one = icebreak_plugin_api::PluginId::parse("dev.local.one").expect("an id");
     let two = icebreak_plugin_api::PluginId::parse("dev.local.two").expect("an id");
     let title = |plugin: &icebreak_plugin_api::PluginId, suffix: Option<&str>| {
-        Event::Plugin(News::Notice(Notice::WindowTitle {
+        Event::Plugin(PluginEvent::News(News::Notice(Notice::WindowTitle {
             plugin: plugin.clone(),
             suffix: suffix.map(str::to_owned),
-        }))
+        })))
     };
     app.apply(title(&one, Some("3 unread")));
     app.apply(title(&two, Some("mine")));
@@ -226,17 +232,21 @@ fn the_title_the_switcher_and_a_links_offers_keep_to_what_is_on_screen() {
     assert!(app.state.plugin_title.is_none());
 
     app.state.switcher = Some("ge".into());
-    app.apply(Event::Plugin(News::Notice(Notice::SwitcherRanked {
-        plugin: one.clone(),
-        query: "old".into(),
-        order: vec!["a".into()],
-    })));
+    app.apply(Event::Plugin(PluginEvent::News(News::Notice(
+        Notice::SwitcherRanked {
+            plugin: one.clone(),
+            query: "old".into(),
+            order: vec!["a".into()],
+        },
+    ))));
     assert!(app.state.plugin_switcher.is_none(), "about another search");
-    app.apply(Event::Plugin(News::Notice(Notice::SwitcherRanked {
-        plugin: one.clone(),
-        query: "ge".into(),
-        order: vec!["a".into()],
-    })));
+    app.apply(Event::Plugin(PluginEvent::News(News::Notice(
+        Notice::SwitcherRanked {
+            plugin: one.clone(),
+            query: "ge".into(),
+            order: vec!["a".into()],
+        },
+    ))));
     assert_eq!(
         app.state
             .plugin_switcher
@@ -245,12 +255,14 @@ fn the_title_the_switcher_and_a_links_offers_keep_to_what_is_on_screen() {
         Some(vec!["a".to_owned()])
     );
 
-    app.apply(Event::Plugin(News::Notice(Notice::LinkOffer {
-        id: 4,
-        plugin: one.clone(),
-        label: "Open in Spotify".into(),
-        uri: "spotify:track:1".into(),
-    })));
+    app.apply(Event::Plugin(PluginEvent::News(News::Notice(
+        Notice::LinkOffer {
+            id: 4,
+            plugin: one.clone(),
+            label: "Open in Spotify".into(),
+            uri: "spotify:track:1".into(),
+        },
+    ))));
     assert!(app.state.plugin_link.is_none(), "no dialog is asking");
     app.state.plugin_link = Some(LinkAsk {
         url: "https://open.spotify.com/track/1".into(),
@@ -258,12 +270,14 @@ fn the_title_the_switcher_and_a_links_offers_keep_to_what_is_on_screen() {
         offers: Vec::new(),
     });
     for id in [5, 4] {
-        app.apply(Event::Plugin(News::Notice(Notice::LinkOffer {
-            id,
-            plugin: one.clone(),
-            label: "Open in Spotify".into(),
-            uri: "spotify:track:1".into(),
-        })));
+        app.apply(Event::Plugin(PluginEvent::News(News::Notice(
+            Notice::LinkOffer {
+                id,
+                plugin: one.clone(),
+                label: "Open in Spotify".into(),
+                uri: "spotify:track:1".into(),
+            },
+        ))));
     }
     let offers = &app.state.plugin_link.as_ref().expect("asking").offers;
     assert_eq!(offers.len(), 1, "only the question this dialog asked");

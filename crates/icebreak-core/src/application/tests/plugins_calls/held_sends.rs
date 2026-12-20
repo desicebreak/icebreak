@@ -40,16 +40,18 @@ fn a_held_send_goes_when_the_chain_answers() {
         app.dispatch(AppAction::Send).is_empty(),
         "one send at a time"
     );
-    let effects = app.apply(Event::Plugin(News::Notice(Notice::SendReady {
-        id: 1,
-        draft: draft("hello there"),
-    })));
+    let effects = app.apply(Event::Plugin(PluginEvent::News(News::Notice(
+        Notice::SendReady {
+            id: 1,
+            draft: draft("hello there"),
+        },
+    ))));
     assert_eq!(sent(&effects).as_deref(), Some("hello there"));
-    app.apply(Event::SendResult {
+    app.apply(Event::Room(RoomEvent::SendResult {
         room: "dm".into(),
         body: "hello there".into(),
         result: Ok(()),
-    });
+    }));
     assert_eq!(app.state.draft(), "");
     assert!(app.state.sending.is_none());
 }
@@ -59,10 +61,12 @@ fn a_blocked_send_does_not_send_and_says_why() {
     let mut app = connected();
     app.dispatch(AppAction::SetDraft("hello".into()));
     app.plugins_answer("dm", PreSend::Held { id: 2 });
-    let effects = app.apply(Event::Plugin(News::Notice(Notice::SendBlocked {
-        id: 2,
-        reason: "That word isn't allowed here.".into(),
-    })));
+    let effects = app.apply(Event::Plugin(PluginEvent::News(News::Notice(
+        Notice::SendBlocked {
+            id: 2,
+            reason: "That word isn't allowed here.".into(),
+        },
+    ))));
     assert!(sent(&effects).is_none());
     assert_eq!(
         app.state.notice.as_deref(),
@@ -78,10 +82,12 @@ fn a_send_the_person_typed_over_keeps_their_text() {
     app.dispatch(AppAction::SetDraft("hello".into()));
     app.plugins_answer("dm", PreSend::Held { id: 3 });
     app.dispatch(AppAction::SetDraft("what I said next".into()));
-    let effects = app.apply(Event::Plugin(News::Notice(Notice::SendReady {
-        id: 3,
-        draft: draft("hello"),
-    })));
+    let effects = app.apply(Event::Plugin(PluginEvent::News(News::Notice(
+        Notice::SendReady {
+            id: 3,
+            draft: draft("hello"),
+        },
+    ))));
     assert_eq!(sent(&effects).as_deref(), Some("hello"));
     assert_eq!(app.state.draft(), "what I said next");
 }
@@ -113,24 +119,28 @@ fn a_cancelled_edit_never_becomes_a_send_or_replaces_a_new_edit() {
     app.dispatch(AppAction::CancelEdit);
     assert!(app.state.sending.is_none());
     let late = || {
-        Event::Plugin(News::Notice(Notice::SendReady {
+        Event::Plugin(PluginEvent::News(News::Notice(Notice::SendReady {
             id: 11,
             draft: draft("cancelled"),
-        }))
+        })))
     };
     assert!(app.apply(late()).is_empty());
     app.dispatch(AppAction::Edit("m1".into()));
     app.plugins_edit_answer(PreSend::Held { id: 12 });
     assert!(app.apply(late()).is_empty());
-    app.apply(Event::Plugin(News::Notice(Notice::SendBlocked {
-        id: 11,
-        reason: "stale".into(),
-    })));
+    app.apply(Event::Plugin(PluginEvent::News(News::Notice(
+        Notice::SendBlocked {
+            id: 11,
+            reason: "stale".into(),
+        },
+    ))));
     assert!(app.state.sending.is_some());
-    let effects = app.apply(Event::Plugin(News::Notice(Notice::SendReady {
-        id: 12,
-        draft: draft("new edit"),
-    })));
+    let effects = app.apply(Event::Plugin(PluginEvent::News(News::Notice(
+        Notice::SendReady {
+            id: 12,
+            draft: draft("new edit"),
+        },
+    ))));
     assert_eq!(edited(&effects).as_deref(), Some("new edit"));
 }
 
@@ -150,13 +160,13 @@ fn a_held_send_keeps_its_original_destination_files_and_reply() {
         }],
     );
     let ready = || {
-        Event::Plugin(News::Notice(Notice::SendReady {
+        Event::Plugin(PluginEvent::News(News::Notice(Notice::SendReady {
             id: 13,
             draft: Draft {
                 room: "elsewhere".into(),
                 ..draft("hello")
             },
-        }))
+        })))
     };
     let effects = app.apply(ready());
     assert!(effects.iter().any(|effect| matches!(effect,
@@ -164,11 +174,11 @@ fn a_held_send_keeps_its_original_destination_files_and_reply() {
             if room == "dm" && files.is_empty()
     )));
     assert!(app.apply(ready()).is_empty());
-    app.apply(Event::SendResult {
+    app.apply(Event::Room(RoomEvent::SendResult {
         room: "dm".into(),
         body: "hello".into(),
         result: Ok(()),
-    });
+    }));
     assert!(app.state.compose.contains_key("dm"));
     assert_eq!(app.state.staged["dm"].len(), 1);
 }
@@ -193,10 +203,12 @@ fn a_held_send_never_resolves_mentions_against_another_room() {
     let mut other = a_message("m2");
     other.sender = "@second:test".into();
     app.state.messages = Arc::new(vec![Arc::new(other)]);
-    let effects = app.apply(Event::Plugin(News::Notice(Notice::SendReady {
-        id: 21,
-        draft: draft("hi @Bob"),
-    })));
+    let effects = app.apply(Event::Plugin(PluginEvent::News(News::Notice(
+        Notice::SendReady {
+            id: 21,
+            draft: draft("hi @Bob"),
+        },
+    ))));
     assert!(effects.iter().any(|effect| matches!(effect,
         AppEffect::Backend(Command::Room(RoomCommand::Send { room, body, .. })) if room == "dm" && body == &expected
     )));
@@ -208,10 +220,12 @@ fn leaving_the_destination_while_a_send_is_held_restores_the_draft() {
     app.state.drafts.insert("dm".into(), "original".into());
     app.plugins_answer("dm", PreSend::Held { id: 22 });
     app.state.selected = Some("elsewhere".into());
-    let effects = app.apply(Event::Plugin(News::Notice(Notice::SendReady {
-        id: 22,
-        draft: draft("changed"),
-    })));
+    let effects = app.apply(Event::Plugin(PluginEvent::News(News::Notice(
+        Notice::SendReady {
+            id: 22,
+            draft: draft("changed"),
+        },
+    ))));
     assert!(effects.is_empty());
     assert_eq!(app.state.drafts["dm"], "original");
     assert!(app.state.sending.is_none());
@@ -224,10 +238,12 @@ fn typing_again_cancels_the_held_version_of_an_edit() {
     app.plugins_edit_answer(PreSend::Held { id: 14 });
     app.dispatch(AppAction::SetEditText("new version".into()));
     assert!(
-        app.apply(Event::Plugin(News::Notice(Notice::SendReady {
-            id: 14,
-            draft: draft("old version"),
-        })))
+        app.apply(Event::Plugin(PluginEvent::News(News::Notice(
+            Notice::SendReady {
+                id: 14,
+                draft: draft("old version"),
+            }
+        ))))
         .is_empty()
     );
     assert_eq!(
@@ -242,18 +258,20 @@ fn a_failed_held_send_recovers_the_original_text_and_success_keeps_a_retyped_dra
     for success in [false, true] {
         app.dispatch(AppAction::SetDraft("original".into()));
         app.plugins_answer("dm", PreSend::Held { id: 15 });
-        app.apply(Event::Plugin(News::Notice(Notice::SendReady {
-            id: 15,
-            draft: draft("filtered"),
-        })));
+        app.apply(Event::Plugin(PluginEvent::News(News::Notice(
+            Notice::SendReady {
+                id: 15,
+                draft: draft("filtered"),
+            },
+        ))));
         if success {
             app.dispatch(AppAction::SetDraft("filtered".into()));
         }
-        app.apply(Event::SendResult {
+        app.apply(Event::Room(RoomEvent::SendResult {
             room: "dm".into(),
             body: "filtered".into(),
             result: if success { Ok(()) } else { Err("offline") },
-        });
+        }));
         assert_eq!(
             app.state.draft(),
             if success { "filtered" } else { "original" }
@@ -276,18 +294,20 @@ fn a_held_edit_goes_when_the_chain_answers() {
         app.dispatch(AppAction::SaveEdit).is_empty(),
         "one save at a time"
     );
-    let effects = app.apply(Event::Plugin(News::Notice(Notice::SendReady {
-        id: 4,
-        draft: draft("something else"),
-    })));
+    let effects = app.apply(Event::Plugin(PluginEvent::News(News::Notice(
+        Notice::SendReady {
+            id: 4,
+            draft: draft("something else"),
+        },
+    ))));
     assert_eq!(edited(&effects).as_deref(), Some("something else"));
     assert!(app.state.sending.is_some(), "the network has it now");
     assert_eq!(app.state.draft(), "", "the room's own draft is untouched");
-    app.apply(Event::EditResult {
+    app.apply(Event::Room(RoomEvent::EditResult {
         room: "dm".into(),
         item: "m1".into(),
         result: Ok(()),
-    });
+    }));
     assert!(app.state.edit().is_none(), "the saved edit closes");
     assert!(app.state.sending.is_none());
 }
@@ -297,10 +317,12 @@ fn a_blocked_edit_stays_open_and_says_why() {
     let mut app = with_message(a_message("m1"));
     app.dispatch(AppAction::Edit("m1".into()));
     app.plugins_edit_answer(PreSend::Held { id: 5 });
-    let effects = app.apply(Event::Plugin(News::Notice(Notice::SendBlocked {
-        id: 5,
-        reason: "That word isn't allowed here.".into(),
-    })));
+    let effects = app.apply(Event::Plugin(PluginEvent::News(News::Notice(
+        Notice::SendBlocked {
+            id: 5,
+            reason: "That word isn't allowed here.".into(),
+        },
+    ))));
     assert!(effects.is_empty());
     assert_eq!(
         app.state.notice.as_deref(),

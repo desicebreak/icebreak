@@ -125,10 +125,10 @@ pub struct Profile {
     /// How they draw their name.
     pub style: Option<Arc<NameStyle>>,
     /// The SKU of the profile effect they equip, which
-    /// [`Event::ProfileEffect`] describes.
+    /// [`PeopleEvent::ProfileEffect`] describes.
     pub effect: Option<String>,
     /// The layers of the frame around their card, the back ones first; none
-    /// without one, or until [`Event::ProfileFrame`] says what it is.
+    /// without one, or until [`PeopleEvent::ProfileFrame`] says what it is.
     pub frame: Arc<[ProfileFrameLayer]>,
     /// The two colours of their profile's theme, when they set one.
     pub theme: Option<[u32; 2]>,

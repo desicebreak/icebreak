@@ -40,7 +40,12 @@ pub use command::{
     AccountCommand, AppsCommand, Command, Direction, ExpressionCommand, History, MediaCommand,
     PeopleCommand, RoomCommand, Route, SendOptions, ServerCommand, Start,
 };
-pub use event::Event;
+#[cfg(feature = "plugins")]
+pub use event::PluginEvent;
+pub use event::{
+    AccountEvent, AppsEvent, Event, ExpressionEvent, MediaEvent, PeopleEvent, RoomEvent,
+    ServerEvent,
+};
 pub use profile::{
     MemberChange, OwnProfile, PickedPicture, ProfileChange, ProfilePicture, RelationshipChange,
 };

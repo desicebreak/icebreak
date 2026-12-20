@@ -25,7 +25,7 @@ fn videos_play_in_the_open_room_until_it_closes() {
         url: None,
         description: None,
     };
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![ChatMessage {
             id: "m".into(),
@@ -37,7 +37,7 @@ fn videos_play_in_the_open_room_until_it_closes() {
             ],
             ..Default::default()
         }]),
-    });
+    }));
     let play = |index| Action::PlayVideo {
         item: "e:m".into(),
         index,
@@ -76,12 +76,12 @@ fn videos_play_in_the_open_room_until_it_closes() {
         volume: 1.0,
         error: None,
     };
-    app.apply(Event::Video(Some(video("elsewhere"))));
+    app.apply(Event::Media(MediaEvent::Video(Some(video("elsewhere")))));
     assert!(
         app.state.video.is_none(),
         "another room's video doesn't show"
     );
-    app.apply(Event::Video(Some(video("dm"))));
+    app.apply(Event::Media(MediaEvent::Video(Some(video("dm")))));
     assert!(app.state.video.as_ref().is_some_and(|video| video.playing));
     assert!(matches!(
         app.dispatch(Action::Video(VideoCommand::Pause)).as_slice(),
@@ -93,7 +93,7 @@ fn videos_play_in_the_open_room_until_it_closes() {
         room: "thread".into(),
         ..Default::default()
     });
-    app.apply(Event::Video(Some(video("thread"))));
+    app.apply(Event::Media(MediaEvent::Video(Some(video("thread")))));
     assert!(
         app.state
             .video
@@ -119,14 +119,14 @@ fn a_voice_message_plays_and_pauses_one_at_a_time() {
             ..Default::default()
         })
     };
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: vec![
             recorded("1", true),
             recorded("2", true),
             recorded("3", false),
         ],
-    });
+    }));
     let toggle =
         |app: &mut Application, item: &str| app.dispatch(Action::ToggleVoiceMessage(item.into()));
     assert!(toggle(&mut app, "d:3").is_empty(), "not a voice message");
@@ -136,11 +136,13 @@ fn a_voice_message_plays_and_pauses_one_at_a_time() {
     ));
     let playing = app.state.voice_message.clone().unwrap();
     assert!(playing.playing && playing.loading);
-    app.apply(Event::VoiceMessage(Some(VoicePlayback {
-        loading: false,
-        position_ms: 1200,
-        ..playing
-    })));
+    app.apply(Event::Media(MediaEvent::VoiceMessage(Some(
+        VoicePlayback {
+            loading: false,
+            position_ms: 1200,
+            ..playing
+        },
+    ))));
     assert!(matches!(
         toggle(&mut app, "d:1").as_slice(),
         [Effect::Backend(Command::Media(
@@ -206,10 +208,12 @@ fn a_voice_message_plays_and_pauses_one_at_a_time() {
     assert_eq!(app.state.voice_tuning.speed, 2.0);
     app.dispatch(Action::CycleVoiceMessageSpeed);
     assert_eq!(app.state.voice_tuning.speed, 1.0);
-    app.apply(Event::VoiceMessage(Some(VoicePlayback {
-        room: "elsewhere".into(),
-        ..other
-    })));
+    app.apply(Event::Media(MediaEvent::VoiceMessage(Some(
+        VoicePlayback {
+            room: "elsewhere".into(),
+            ..other
+        },
+    ))));
     assert!(
         app.state.voice_message.is_none(),
         "another room's voice message doesn't show"
@@ -235,7 +239,7 @@ fn the_viewer_steps_through_a_messages_images() {
         url: None,
         description: None,
     };
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![ChatMessage {
             id: "m".into(),
@@ -247,7 +251,7 @@ fn the_viewer_steps_through_a_messages_images() {
             ],
             ..Default::default()
         }]),
-    });
+    }));
     let viewed = |effects: Vec<Effect>| -> Vec<usize> {
         effects
             .into_iter()
@@ -288,13 +292,13 @@ fn the_viewer_steps_through_a_messages_images() {
         Some(2),
         "and around backwards"
     );
-    app.apply(Event::Image {
+    app.apply(Event::Media(MediaEvent::Image {
         request: 1,
         room: "dm".into(),
         item: "e:m".into(),
         index: 2,
         picture: Err("gone"),
-    });
+    }));
     assert_eq!(
         app.state.viewer.as_ref().unwrap().pictures[&2],
         Some(Err("gone"))
@@ -322,7 +326,7 @@ fn a_picture_with_an_address_is_copied_to_the_clipboard() {
         url: url.map(Into::into),
         description: None,
     };
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![ChatMessage {
             id: "m".into(),
@@ -330,7 +334,7 @@ fn a_picture_with_an_address_is_copied_to_the_clipboard() {
             attachments: vec![file(None), file(Some("https://cdn.example/cat.png"))],
             ..Default::default()
         }]),
-    });
+    }));
     let copy = |index| Action::CopyAttachment {
         item: "e:m".into(),
         index,
@@ -344,12 +348,12 @@ fn a_picture_with_an_address_is_copied_to_the_clipboard() {
         [Effect::Backend(Command::Media(MediaCommand::CopyAttachment { room, index: 1, .. }))] if room == "dm"
     ));
     assert!(matches!(
-        app.apply(Event::Copied(Ok(b"png".to_vec()))).as_slice(),
+        app.apply(Event::Media(MediaEvent::Copied(Ok(b"png".to_vec())))).as_slice(),
         [Effect::CopyPicture(picture)] if picture == b"png"
     ));
-    app.apply(Event::Copied(Err(
+    app.apply(Event::Media(MediaEvent::Copied(Err(
         "Icebreak couldn't copy this picture. Save it instead.",
-    )));
+    ))));
     assert_eq!(
         app.state.notice.as_deref(),
         Some("Icebreak couldn't copy this picture. Save it instead.")
@@ -424,7 +428,7 @@ fn asks_once_for_the_pictures_on_screen() {
         asked(app.dispatch(Action::LoadPictures(vec!["icon.png".into()]))),
         ["icon.png"]
     );
-    app.apply(Event::Picture {
+    app.apply(Event::Media(MediaEvent::Picture {
         url: "icon.png".into(),
         picture: Arc::new(Picture {
             width: 1,
@@ -432,7 +436,7 @@ fn asks_once_for_the_pictures_on_screen() {
             rgba: icebreak_model::chat::Pixels::new(1, 1, vec![0; 4]),
             ..Default::default()
         }),
-    });
+    }));
     assert!(app.state.pictures.contains_key("icon.png"));
     assert!(asked(app.dispatch(Action::LoadPictures(vec!["icon.png".into()]))).is_empty());
 }
@@ -450,9 +454,11 @@ fn a_closed_avatar_viewer_releases_its_picture_and_ignores_late_downloads() {
         rgba: Pixels::new(1, 1, vec![0; 4]),
         ..Default::default()
     });
-    let result = || Event::Picture {
-        url: url.clone(),
-        picture: picture.clone(),
+    let result = || {
+        Event::Media(MediaEvent::Picture {
+            url: url.clone(),
+            picture: picture.clone(),
+        })
     };
     app.dispatch(Action::LoadPicturesFirst(vec![url.clone()]));
     app.apply(result());
@@ -485,19 +491,21 @@ fn voice_recording_starts_tracks_progress_cancels_and_sends() {
     }))
     .unwrap();
     let mut app = new_application();
-    app.apply(Event::Discord(Arc::new(Snapshot {
-        status: Status::Online,
-        user_id: Some("1".into()),
-        servers: vec![MarkedServer::from(server)],
-        ..Default::default()
-    })));
+    app.apply(Event::Account(AccountEvent::DiscordSnapshot(Arc::new(
+        Snapshot {
+            status: Status::Online,
+            user_id: Some("1".into()),
+            servers: vec![MarkedServer::from(server)],
+            ..Default::default()
+        },
+    ))));
     app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
     let open = |app: &mut Application, room: &str| {
         app.dispatch(Action::SelectRoom(room.into()));
-        app.apply(Event::Timeline {
+        app.apply(Event::Room(RoomEvent::Timeline {
             room: room.into(),
             messages: timeline(vec![]),
-        });
+        }));
     };
     open(&mut app, "discord:10:14");
     assert!(
@@ -517,11 +525,11 @@ fn voice_recording_starts_tracks_progress_cancels_and_sends() {
     ));
     assert!(app.state.voice_recording.is_some());
 
-    app.apply(Event::VoiceRecordingProgress {
+    app.apply(Event::Media(MediaEvent::VoiceRecordingProgress {
         room: room.clone(),
         duration_ms: 1400,
         levels: vec![10, 120, 200],
-    });
+    }));
     let rec = app.state.voice_recording.as_ref().unwrap();
     assert_eq!(rec.duration_ms, 1400);
     assert_eq!(rec.levels, vec![10, 120, 200]);
@@ -541,7 +549,7 @@ fn voice_recording_starts_tracks_progress_cancels_and_sends() {
             if *r == room
     ));
     assert!(app.state.voice_recording.as_ref().unwrap().sending);
-    app.apply(Event::VoiceRecordingEnded(Ok(())));
+    app.apply(Event::Media(MediaEvent::VoiceRecordingEnded(Ok(()))));
     assert!(app.state.voice_recording.is_none());
 
     // Leaving the account lets go of the microphone too.
@@ -555,6 +563,6 @@ fn voice_recording_starts_tracks_progress_cancels_and_sends() {
             )
         })
     };
-    assert!(cancels(&app.apply(Event::DiscordUnlinked)));
+    assert!(cancels(&app.apply(Event::Account(AccountEvent::Unlinked))));
     assert!(app.state.voice_recording.is_none());
 }

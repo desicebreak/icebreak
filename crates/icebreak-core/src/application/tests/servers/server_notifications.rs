@@ -271,10 +271,10 @@ fn recent_mentions_come_newest_first_for_their_filter_up_to_a_hundred() {
     };
     let room = "discord:10:11".to_owned();
     let came = |app: &mut Application, query: &MentionsQuery, ids: &[u64]| {
-        app.apply(Event::RecentMentions {
+        app.apply(Event::Room(RoomEvent::RecentMentions {
             query: query.clone(),
             result: Ok(ids.iter().map(|&id| (room.clone(), said(id, id))).collect()),
-        });
+        }));
     };
     let listed = |app: &Application| {
         app.state
@@ -371,30 +371,30 @@ fn the_open_channel_keeps_its_topic_till_another_opens() {
         body: "Plans, and **rules**".into(),
         ..Default::default()
     });
-    app.apply(Event::Topic {
+    app.apply(Event::Room(RoomEvent::Topic {
         room: "discord:10:13".into(),
         topic: Some(topic.clone()),
-    });
+    }));
     assert!(app.state.topic.is_none(), "another channel's");
-    app.apply(Event::Topic {
+    app.apply(Event::Room(RoomEvent::Topic {
         room: "discord:10:11".into(),
         topic: Some(topic.clone()),
-    });
+    }));
     assert!(
         app.state
             .topic
             .as_ref()
             .is_some_and(|shown| Arc::ptr_eq(shown, &topic))
     );
-    app.apply(Event::Topic {
+    app.apply(Event::Room(RoomEvent::Topic {
         room: "discord:10:11".into(),
         topic: None,
-    });
+    }));
     assert!(app.state.topic.is_none(), "taken away");
-    app.apply(Event::Topic {
+    app.apply(Event::Room(RoomEvent::Topic {
         room: "discord:10:11".into(),
         topic: Some(topic),
-    });
+    }));
     app.dispatch(Action::SelectRoom("discord:10:13".into()));
     assert!(app.state.topic.is_none());
 }

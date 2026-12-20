@@ -26,10 +26,10 @@ pub(super) fn command(
             let target = discord::parse_room(&room).map(|(_, channel)| channel.to_owned());
             let (Ok(discord), Some(channel)) = (discord, target) else {
                 let why = discord.err().unwrap_or(NOT_DISCORD).to_owned();
-                let _ = events.send(Event::OverwritesChanged {
+                let _ = events.send(Event::Server(ServerEvent::OverwritesChanged {
                     room,
                     result: Err(why),
-                });
+                }));
                 return None;
             };
             let discord = discord.clone();
@@ -40,7 +40,10 @@ pub(super) fn command(
                         tracing::warn!(error = format!("{error:#}"), "could not change overwrites");
                         format!("That didn't work: {error}")
                     });
-                let _ = events.send(Event::OverwritesChanged { room, result });
+                let _ = events.send(Event::Server(ServerEvent::OverwritesChanged {
+                    room,
+                    result,
+                }));
             });
         }
         ServerCommand::OverwriteNames { room, members } => {
@@ -59,7 +62,7 @@ pub(super) fn command(
                         id: user,
                     })
                     .collect();
-                let _ = events.send(Event::OverwriteNames { room, members });
+                let _ = events.send(Event::Server(ServerEvent::OverwriteNames { room, members }));
             });
         }
         _ => {}

@@ -39,11 +39,11 @@ fn files_wait_in_the_composer_until_sent() {
         (body.as_str(), files),
         ("", vec![picture.clone().into(), notes.clone().into()])
     );
-    app.apply(Event::SendResult {
+    app.apply(Event::Room(RoomEvent::SendResult {
         room: "dm".into(),
         body,
         result: Ok(()),
-    });
+    }));
     assert!(
         app.state.staged().is_empty(),
         "sent files leave the composer"
@@ -72,11 +72,11 @@ fn files_wait_in_the_composer_until_sent() {
     };
     let spoilers: Vec<_> = files.iter().map(|file| file.spoiler).collect();
     assert_eq!(spoilers, [true, false]);
-    app.apply(Event::SendResult {
+    app.apply(Event::Room(RoomEvent::SendResult {
         room: "dm".into(),
         body: String::new(),
         result: Ok(()),
-    });
+    }));
     app.dispatch(Action::Stage(vec![picture.clone(); MAX_FILES + 1]));
     assert_eq!(app.state.staged().len(), MAX_FILES);
     assert_eq!(
@@ -203,19 +203,19 @@ fn attaching_files_respects_attach_files_permission() {
     }));
     app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
     app.dispatch(Action::SelectRoom("discord:10:21".into()));
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "discord:10:21".into(),
         messages: timeline(vec![]),
-    });
+    }));
     assert!(app.state.can_attach());
     app.dispatch(Action::Stage(vec![image.clone()]));
     assert_eq!(app.state.staged().len(), 1);
 
     app.dispatch(Action::SelectRoom("discord:10:22".into()));
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "discord:10:22".into(),
         messages: timeline(vec![]),
-    });
+    }));
     assert!(app.state.can_write(), "text messages still allowed");
     assert!(
         !app.state.can_attach(),
@@ -245,11 +245,11 @@ fn a_slowmode_waits_after_a_message_and_holds_one_sent_too_soon() {
     let sent = |app: &mut Application| {
         app.dispatch(Action::SetDraft("Hi".into()));
         send_command(app.dispatch(Action::Send));
-        app.apply(Event::SendResult {
+        app.apply(Event::Room(RoomEvent::SendResult {
             room: "dm".into(),
             body: "Hi".into(),
             result: Ok(()),
-        });
+        }));
     };
     let now = icebreak_text::clock::now_ms();
     // One who may bypass it doesn't wait.
@@ -336,10 +336,10 @@ fn an_edit_keeps_mentions_of_people_no_longer_suggested() {
         color: None,
         at: vec![3],
     }];
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: room.into(),
         messages: timeline(vec![mine]),
-    });
+    }));
     app.dispatch(Action::Edit("d:5".into()));
     app.dispatch(Action::SetEditText("hi @Gone and @Gonzo".into()));
     assert_eq!(
@@ -370,10 +370,10 @@ fn an_edit_leaves_a_name_two_mentioned_people_share_as_text() {
             at: vec![at],
         })
         .collect();
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: room.into(),
         messages: timeline(vec![mine]),
-    });
+    }));
     app.dispatch(Action::Edit("d:6".into()));
     app.dispatch(Action::SetEditText(
         "@Discord user and @Discord user!".into(),

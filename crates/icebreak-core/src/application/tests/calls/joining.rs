@@ -274,10 +274,10 @@ fn a_discord_voice_channels_chat_opens_without_joining_it() {
             .any(|effect| matches!(effect, Effect::Backend(Command::Voice(_))))
     );
     assert!(app.state.voice_chat && !app.state.can_join_voice(id));
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: id.into(),
         messages: timeline(vec![]),
-    });
+    }));
     assert!(app.state.can_write());
     app.dispatch(Action::SetDraft("Hello from voice chat".into()));
     assert!(matches!(

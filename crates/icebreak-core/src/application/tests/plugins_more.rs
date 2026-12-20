@@ -26,10 +26,10 @@ fn discord_channel() -> Application {
     }));
     app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
     app.dispatch(Action::SelectRoom("discord:10:21".into()));
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "discord:10:21".into(),
         messages: timeline(vec![]),
-    });
+    }));
     app.state.plugin_slots = Some(Box::new(Slots::new(vec![PluginName {
         id: "com.example.picky".into(),
         name: "Picky".into(),
@@ -255,7 +255,7 @@ fn a_gating_plugin_may_show_a_notification_without_its_sound() {
 fn a_plugins_voice_loop_plays_a_voice_message_again() {
     use icebreak_plugins_ui::prefs::{MediaOptions, Pref};
     let mut app = discord_channel();
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "discord:10:21".into(),
         messages: vec![Arc::new(ChatMessage {
             id: "1".into(),
@@ -266,21 +266,25 @@ fn a_plugins_voice_loop_plays_a_voice_message_again() {
             }),
             ..Default::default()
         })],
-    });
+    }));
     let play_to_the_end = |app: &mut Application| {
         app.dispatch(Action::ToggleVoiceMessage("d:1".into()));
         let playing = app.state.voice_message.clone().expect("playing");
-        app.apply(Event::VoiceMessage(Some(VoicePlayback {
-            loading: false,
-            position_ms: 4900,
-            ..playing.clone()
-        })));
-        app.apply(Event::VoiceMessage(Some(VoicePlayback {
-            loading: false,
-            playing: false,
-            position_ms: 0,
-            ..playing
-        })))
+        app.apply(Event::Media(MediaEvent::VoiceMessage(Some(
+            VoicePlayback {
+                loading: false,
+                position_ms: 4900,
+                ..playing.clone()
+            },
+        ))));
+        app.apply(Event::Media(MediaEvent::VoiceMessage(Some(
+            VoicePlayback {
+                loading: false,
+                playing: false,
+                position_ms: 0,
+                ..playing
+            },
+        ))))
     };
     let again = |effects: &[Effect]| {
         effects.iter().any(|effect| {
@@ -302,12 +306,14 @@ fn a_plugins_voice_loop_plays_a_voice_message_again() {
     // Paused part way: no end.
     let playing = app.state.voice_message.clone().expect("playing again");
     app.dispatch(Action::ToggleVoiceMessage("d:1".into()));
-    let effects = app.apply(Event::VoiceMessage(Some(VoicePlayback {
-        loading: false,
-        playing: false,
-        position_ms: 1200,
-        ..playing
-    })));
+    let effects = app.apply(Event::Media(MediaEvent::VoiceMessage(Some(
+        VoicePlayback {
+            loading: false,
+            playing: false,
+            position_ms: 1200,
+            ..playing
+        },
+    ))));
     assert!(!again(&effects));
 }
 
@@ -446,10 +452,10 @@ fn a_plugin_has_locked_emoji_and_stickers_offered_and_named_to_its_hook() {
     }));
     app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
     app.dispatch(Action::SelectRoom("discord:10:21".into()));
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "discord:10:21".into(),
         messages: timeline(vec![]),
-    });
+    }));
     app.state.plugin_slots = Some(Box::new(Slots::new(vec![PluginName {
         id: "com.example.picky".into(),
         name: "Picky".into(),
@@ -524,11 +530,11 @@ fn a_plugin_has_locked_emoji_and_stickers_offered_and_named_to_its_hook() {
     app.dispatch(Action::OpenStickers);
     assert!(backend(app.dispatch(Action::PickSticker("7".into()))).is_empty());
     assert!(app.state.stickers.open, "the pending send keeps its slot");
-    app.apply(Event::SendResult {
+    app.apply(Event::Room(RoomEvent::SendResult {
         room: "discord:10:21".into(),
         body: "hi <:wave:5> <:pog:4>".into(),
         result: Ok(()),
-    });
+    }));
 
     // A locked sticker is offered, and with no chain to run it goes as it
     // was picked, as a chain that fails lets it.
@@ -556,21 +562,21 @@ fn a_plugin_has_locked_emoji_and_stickers_offered_and_named_to_its_hook() {
     app.dispatch(Action::OpenStickers);
     assert!(backend(app.dispatch(Action::PickSticker("7".into()))).is_empty());
     assert!(app.state.stickers.open, "the pending send keeps its slot");
-    let sent = backend(app.apply(Event::Plugin(icebreak_app_plugins::News::Notice(
-        icebreak_app_state::plugins::state::Notice::SendReady {
+    let sent = backend(app.apply(Event::Plugin(PluginEvent::News(
+        icebreak_app_plugins::News::Notice(icebreak_app_state::plugins::state::Notice::SendReady {
             id: 1,
             draft: answered(Vec::new()),
-        },
+        }),
     ))));
     assert_eq!(text_sent(&sent), [link]);
     assert!(stickers_sent(&sent).is_empty());
     assert_eq!(app.state.draft(), "still typing");
     app.dispatch(Action::SetDraft(link.into()));
-    app.apply(Event::SendResult {
+    app.apply(Event::Room(RoomEvent::SendResult {
         room: "discord:10:21".into(),
         body: link.into(),
         result: Ok(()),
-    });
+    }));
     assert_eq!(app.state.draft(), link, "even an identical draft stays");
     app.dispatch(Action::SetDraft("still typing".into()));
     // One that keeps the sticker sends it.
@@ -579,14 +585,14 @@ fn a_plugin_has_locked_emoji_and_stickers_offered_and_named_to_its_hook() {
         icebreak_app_state::plugins::state::PreSend::Held { id: 2 },
     );
     assert_eq!(app.state.draft(), "still typing");
-    let sent = backend(app.apply(Event::Plugin(icebreak_app_plugins::News::Notice(
-        icebreak_app_state::plugins::state::Notice::SendReady {
+    let sent = backend(app.apply(Event::Plugin(PluginEvent::News(
+        icebreak_app_plugins::News::Notice(icebreak_app_state::plugins::state::Notice::SendReady {
             id: 2,
             draft: icebreak_plugin_api::hook::Draft {
                 body: String::new(),
                 ..answered(vec!["7".into()])
             },
-        },
+        }),
     ))));
     assert_eq!(stickers_sent(&sent), ["7"]);
     assert!(text_sent(&sent).is_empty());

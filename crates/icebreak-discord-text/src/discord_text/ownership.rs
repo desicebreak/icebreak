@@ -70,9 +70,11 @@ enum Work {
 impl Work {
     fn answer(&self, server: String, result: Result<(), String>) -> Event {
         match self {
-            Work::Delete => Event::ServerDeleted { server, result },
-            Work::Transfer { .. } => Event::ServerTransferred { server, result },
-            Work::Pincode => Event::ServerPincodeSent { server, result },
+            Work::Delete => Event::Server(ServerEvent::ServerDeleted { server, result }),
+            Work::Transfer { .. } => {
+                Event::Server(ServerEvent::ServerTransferred { server, result })
+            }
+            Work::Pincode => Event::Server(ServerEvent::ServerPincodeSent { server, result }),
         }
     }
 }

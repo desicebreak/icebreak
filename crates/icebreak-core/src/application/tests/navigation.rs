@@ -17,7 +17,10 @@ fn the_requests_screen_stands_in_for_a_conversation() {
     // The lists changing doesn't pick a conversation over it.
     let rooms = owned(&app.state.rooms);
     let servers = owned(&app.state.servers);
-    app.apply(Event::Rooms(RoomIndex { rooms, servers }));
+    app.apply(Event::Account(AccountEvent::Rooms(RoomIndex {
+        rooms,
+        servers,
+    })));
     assert_eq!(app.state.dm_screen, Some(DmScreen::Requests));
     assert_eq!(app.state.selected, None);
     // The friends list takes its place, with no conversation to close.
@@ -42,12 +45,12 @@ fn the_requests_screen_stands_in_for_a_conversation() {
 #[test]
 fn locked_channels_show_without_asking_for_their_messages() {
     let mut app = new_application();
-    app.apply(Event::Connected {
+    app.apply(Event::Account(AccountEvent::Connected {
         user: "@alice:test".into(),
         trusted: true,
         storage: "test",
-    });
-    app.apply(Event::Rooms(RoomIndex {
+    }));
+    app.apply(Event::Account(AccountEvent::Rooms(RoomIndex {
         rooms: vec![
             preview_room("general", "general", false, 3),
             ChatRoom {
@@ -69,7 +72,7 @@ fn locked_channels_show_without_asking_for_their_messages() {
             pinned: Vec::new(),
             ..Default::default()
         }],
-    }));
+    })));
     app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
     assert!(matches!(
         app.dispatch(Action::SelectRoom("secret".into())).as_slice(),
@@ -234,13 +237,16 @@ fn room_membership_loss_moves_selection_and_server_loss_returns_to_dms() {
         .map(|room| (**room).clone())
         .collect();
     let servers = owned(&app.state.servers);
-    app.apply(Event::Rooms(RoomIndex { rooms, servers }));
+    app.apply(Event::Account(AccountEvent::Rooms(RoomIndex {
+        rooms,
+        servers,
+    })));
     assert_eq!(app.state.selected.as_deref(), Some("general"));
     let rooms = owned(&app.state.rooms);
-    app.apply(Event::Rooms(RoomIndex {
+    app.apply(Event::Account(AccountEvent::Rooms(RoomIndex {
         rooms,
         servers: vec![],
-    }));
+    })));
     assert_eq!(app.state.navigation, Navigation::DirectMessages);
     assert_eq!(app.state.selected.as_deref(), Some("dm"));
 }

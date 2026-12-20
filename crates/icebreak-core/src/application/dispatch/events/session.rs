@@ -16,23 +16,29 @@ pub(super) trait EventsSession {
 impl EventsSession for Application {
     fn events_session(&mut self, event: Event) -> Vec<Effect> {
         match event {
-            Event::InteractionModal(modal) => self.open_interaction_modal(modal),
-            Event::InteractionFailed { nonce, reason } => {
+            Event::Apps(AppsEvent::InteractionModal(modal)) => self.open_interaction_modal(modal),
+            Event::Apps(AppsEvent::InteractionFailed { nonce, reason }) => {
                 self.interaction_answered(&nonce, Some(reason), false);
             }
             #[cfg(feature = "plugins")]
-            Event::PluginSlot(output) => {
+            Event::Plugin(PluginEvent::Slot(output)) => {
                 if let Some(slots) = &mut self.state.plugin_slots {
                     slots.apply(output);
                 }
             }
-            Event::InteractionSucceeded(nonce) => self.interaction_answered(&nonce, None, false),
-            Event::InteractionSettled(nonce) => self.interaction_answered(&nonce, None, true),
+            Event::Apps(AppsEvent::InteractionSucceeded(nonce)) => {
+                self.interaction_answered(&nonce, None, false);
+            }
+            Event::Apps(AppsEvent::InteractionSettled(nonce)) => {
+                self.interaction_answered(&nonce, None, true);
+            }
             // Phase 1 of the bot commands: application/commands.rs.
-            Event::InteractionCreated { .. }
-            | Event::CommandIndex { .. }
-            | Event::CommandIndexChanged { .. }
-            | Event::AutocompleteChoices { .. } => return self.command_event(event),
+            Event::Apps(AppsEvent::InteractionCreated { .. })
+            | Event::Apps(AppsEvent::CommandIndex { .. })
+            | Event::Apps(AppsEvent::CommandIndexChanged { .. })
+            | Event::Apps(AppsEvent::AutocompleteChoices { .. }) => {
+                return self.command_event(event);
+            }
             Event::Voice(state) => {
                 let sounds = call_sounds(&self.state.voice, &state);
                 // Someone moved the call to another channel, as a bot does
@@ -73,11 +79,11 @@ impl EventsSession for Application {
                 effects.extend(self.film_when_connected());
                 return effects;
             }
-            Event::Connected {
+            Event::Account(AccountEvent::Connected {
                 user,
                 trusted,
                 storage,
-            } => {
+            }) => {
                 #[cfg(feature = "plugins")]
                 let told = user.clone();
                 self.state.account = Some(user);
@@ -88,19 +94,19 @@ impl EventsSession for Application {
                 self.state.busy = false;
                 self.state.notice = None;
             }
-            Event::Rooms(index) => {
+            Event::Account(AccountEvent::Rooms(index)) => {
                 // Those that didn't change stay shared with the state's.
                 share_list(&mut self.matrix_rooms, index.rooms);
                 share_list(&mut self.matrix_servers, index.servers);
                 return self.show_lists();
             }
-            Event::Image {
+            Event::Media(MediaEvent::Image {
                 request,
                 room,
                 item,
                 index,
                 picture,
-            } => {
+            }) => {
                 // The room it came from: the selected one, or the thread
                 // beside it.
                 if self.state.room_of(&item) == Some(&room)
@@ -111,15 +117,15 @@ impl EventsSession for Application {
                     viewer.pictures.insert(index, Some(picture));
                 }
             }
-            Event::Picture { url, picture } => {
+            Event::Media(MediaEvent::Picture { url, picture }) => {
                 if self.requested_pictures.contains(&url) {
                     self.keep_picture(url, picture);
                 }
             }
-            Event::Video(video) => {
+            Event::Media(MediaEvent::Video(video)) => {
                 self.state.video = video.filter(|video| self.state.shows_room(&video.room));
             }
-            Event::VoiceMessage(playback) => {
+            Event::Media(MediaEvent::VoiceMessage(playback)) => {
                 // One that played to its end, for a plugin's loop: it was
                 // playing, and comes back stopped at its start.
                 #[cfg(feature = "plugins")]
@@ -154,7 +160,7 @@ impl EventsSession for Application {
             // A plugin that gates notifications hears of it first, even in
             // Do Not Disturb, which it may show through.
             #[cfg(feature = "plugins")]
-            Event::PluginPresence { id, activities } => {
+            Event::Plugin(PluginEvent::Presence { id, activities }) => {
                 return self.plugins_activities(id, activities);
             }
             #[cfg(feature = "plugins")]
@@ -163,7 +169,7 @@ impl EventsSession for Application {
             }
             Event::Notify(_) if self.state.do_not_disturb() => {}
             Event::Notify(notification) => return vec![Effect::Notify(self.alert(notification))],
-            Event::Typing { room, names } => {
+            Event::Room(RoomEvent::Typing { room, names }) => {
                 // A Discord DM's id names it; a Matrix room says it's one,
                 // and counts only while it's open: Matrix says who types
                 // only there, so a late word for a room closed since would
@@ -191,8 +197,10 @@ impl EventsSession for Application {
                 }
             }
             #[cfg(feature = "discord")]
-            Event::Discord(snapshot) => return self.show_snapshot(snapshot),
-            Event::Timeline { room, messages }
+            Event::Account(AccountEvent::DiscordSnapshot(snapshot)) => {
+                return self.show_snapshot(snapshot);
+            }
+            Event::Room(RoomEvent::Timeline { room, messages })
                 if self
                     .state
                     .aside
@@ -201,7 +209,7 @@ impl EventsSession for Application {
             {
                 return self.aside_timeline(messages);
             }
-            Event::Timeline { room, messages } => {
+            Event::Room(RoomEvent::Timeline { room, messages }) => {
                 // A window on its way replaces what showed before.
                 if self.state.selected.as_ref() == Some(&room) && !self.focusing {
                     // A backend can drop its oldest messages, as Discord does
@@ -255,7 +263,7 @@ impl EventsSession for Application {
                     return effects;
                 }
             }
-            Event::RoomError { room, message } => {
+            Event::Room(RoomEvent::RoomError { room, message }) => {
                 if self.state.selected.as_ref() == Some(&room)
                     || self
                         .state

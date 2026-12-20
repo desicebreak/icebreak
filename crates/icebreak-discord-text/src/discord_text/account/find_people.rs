@@ -24,11 +24,11 @@ pub(super) fn find_people(
                     discord: true,
                 })
                 .collect();
-            let _ = events.send(Event::People {
+            let _ = events.send(Event::People(PeopleEvent::People {
                 query: query.clone(),
                 discord: true,
                 people,
-            });
+            }));
         }
         return None;
     }
@@ -36,7 +36,7 @@ pub(super) fn find_people(
         let discord = match discord {
             Ok(discord) => discord,
             Err(why) => {
-                let _ = events.send(Event::DmStarted(Err(why.into())));
+                let _ = events.send(Event::People(PeopleEvent::DmStarted(Err(why.into()))));
                 return None;
             }
         };
@@ -47,7 +47,7 @@ pub(super) fn find_people(
                 .await
                 .map(|channel| discord::room_id(icebreak_discord_proto::ready::PRIVATE, &channel))
                 .map_err(|error| format!("Could not start the DM: {error}"));
-            let _ = events.send(Event::DmStarted(result));
+            let _ = events.send(Event::People(PeopleEvent::DmStarted(result)));
         });
         return None;
     }
@@ -83,7 +83,7 @@ pub(super) fn find_people(
                 })
                 .collect();
             members.sort_by_key(|member| member.name.to_lowercase());
-            let _ = events.send(Event::RoleMembers {
+            let _ = events.send(Event::People(PeopleEvent::RoleMembers {
                 name: server
                     .and_then(|server| server.role_names.get(&role))
                     .cloned()
@@ -94,7 +94,7 @@ pub(super) fn find_people(
                 room,
                 role,
                 members,
-            });
+            }));
         }
         return None;
     }
@@ -146,11 +146,11 @@ pub(super) fn find_people(
                         color_end: None,
                     })
                     .collect();
-                let _ = events.send(Event::MemberMatches {
+                let _ = events.send(Event::People(PeopleEvent::MemberMatches {
                     room,
                     query,
                     members,
-                });
+                }));
             });
         }
         return None;
@@ -167,7 +167,7 @@ pub(super) fn find_people(
                 tokio::spawn(activity_feed(discord.clone(), events.clone()));
             }
             Err(_) => {
-                let _ = events.send(Event::ActivityFeed(Arc::default()));
+                let _ = events.send(Event::People(PeopleEvent::ActivityFeed(Arc::default())));
             }
         }
         return None;
@@ -178,10 +178,10 @@ pub(super) fn find_people(
             let (guild, channel) = (guild.to_owned(), channel.to_owned());
             tokio::spawn(async move {
                 let people = discord.activity_people(&guild, &channel, &users).await;
-                let _ = events.send(Event::ActivityPeople {
+                let _ = events.send(Event::People(PeopleEvent::ActivityPeople {
                     room,
                     people: people.into(),
-                });
+                }));
             });
         }
         return None;

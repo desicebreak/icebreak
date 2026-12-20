@@ -1,7 +1,7 @@
 //! What a plugin asks of the Discord account that Discord or Spotify answers:
 //! its own activity, the bio and pronouns, a search, the signed-in devices,
 //! and the linked Spotify's player. Each runs on a task of its own and its
-//! answer comes back as [`Event::PluginAnswered`] under the plugin's call, so
+//! answer comes back as [`PluginEvent::Answered`] under the plugin's call, so
 //! nothing waits on the network but the plugin that asked.
 
 use super::{commands::NOT_DISCORD, render::hits_in, *};
@@ -54,11 +54,11 @@ pub(super) fn command(
     let answered = {
         let events = events.clone();
         move |answer: HostReturn| {
-            let _ = events.send(Event::PluginAnswered {
+            let _ = events.send(Event::Plugin(PluginEvent::Answered {
                 plugin,
                 call,
                 answer,
-            });
+            }));
         }
     };
     let discord = match discord {

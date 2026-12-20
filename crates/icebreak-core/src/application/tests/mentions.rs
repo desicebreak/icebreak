@@ -6,7 +6,7 @@ use super::*;
 fn clicked_mentions_show_people_and_roles() {
     use icebreak_text::mention::{Mentioned, Target};
     let mut app = connected();
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![ChatMessage {
             body: "@Riley ask @Mods".into(),
@@ -26,7 +26,7 @@ fn clicked_mentions_show_people_and_roles() {
             ],
             ..message("e:$bob", false)
         }]),
-    });
+    }));
     // Riley isn't listed, but the mention names them.
     app.dispatch(Action::ShowProfile {
         user: "@riley:test".into(),
@@ -41,13 +41,13 @@ fn clicked_mentions_show_people_and_roles() {
     assert!(app.dispatch(Action::ShowRole("30".into())).is_empty());
     let role = app.state.role.clone().expect("a role card");
     assert_eq!((role.name.as_str(), role.members), ("Mods", None));
-    app.apply(Event::RoleMembers {
+    app.apply(Event::People(PeopleEvent::RoleMembers {
         room: "dm".into(),
         role: "30".into(),
         name: "Mods".into(),
         color: Some(0x3498db),
         members: vec![member("@sam:test", "Sam")],
-    });
+    }));
     assert_eq!(
         app.state
             .role
@@ -73,10 +73,10 @@ fn clicked_mentions_show_people_and_roles() {
 #[test]
 fn matrix_mentions_link_to_the_person() {
     let mut app = connected();
-    app.apply(Event::Members {
+    app.apply(Event::People(PeopleEvent::Members {
         room: "dm".into(),
         members: Ok(vec![member("@sam:test", "Sam")]),
-    });
+    }));
     // Matrix lists every member, so nothing is searched for.
     assert!(
         app.dispatch(Action::MentionQuery(Some(('@', "s".into()))))
@@ -96,11 +96,11 @@ fn matrix_mentions_link_to_the_person() {
     };
     assert_eq!(body, "[Sam](https://matrix.to/#/@sam:test) are you in?");
     assert_eq!(app.state.mention_query, None);
-    app.apply(Event::SendResult {
+    app.apply(Event::Room(RoomEvent::SendResult {
         room: "dm".into(),
         body,
         result: Ok(()),
-    });
+    }));
     assert_eq!(app.state.draft(), "", "the sent draft is cleared");
 }
 
@@ -110,12 +110,12 @@ fn local_substrings_leave_room_for_server_prefixes() {
     let mut app = connected();
     let room = "discord:10:21".to_owned();
     app.state.selected = Some(room.clone());
-    app.apply(Event::Members {
+    app.apply(Event::People(PeopleEvent::Members {
         room: room.clone(),
         members: Ok((0..MENTION_SUGGESTIONS)
             .map(|i| member(&i.to_string(), &format!("Rainbow{i}")))
             .collect()),
-    });
+    }));
     assert!(matches!(
         app.dispatch(Action::MentionQuery(Some(('@', "bo".into()))))
             .as_slice(),
@@ -124,11 +124,11 @@ fn local_substrings_leave_room_for_server_prefixes() {
         ))]
     ));
     assert_eq!(app.state.mention_suggestions().len(), MENTION_SUGGESTIONS);
-    app.apply(Event::MemberMatches {
+    app.apply(Event::People(PeopleEvent::MemberMatches {
         room,
         query: "bo".into(),
         members: vec![member("99", "Bob")],
-    });
+    }));
     assert_eq!(app.state.mention_suggestions()[0].name, "Bob");
     assert!(
         app.dispatch(Action::MentionQuery(Some(('@', "rain".into()))))
@@ -180,11 +180,11 @@ fn discord_mentions_search_the_server_and_name_roles() {
     app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
     app.dispatch(Action::SelectRoom("discord:10:21".into()));
     let room = "discord:10:21".to_owned();
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: room.clone(),
         messages: timeline(vec![]),
-    });
-    app.apply(Event::Members {
+    }));
+    app.apply(Event::People(PeopleEvent::Members {
         room: room.clone(),
         members: Ok(vec![
             ChatMember {
@@ -194,8 +194,8 @@ fn discord_mentions_search_the_server_and_name_roles() {
             },
             member("1", "Alice"),
         ]),
-    });
-    app.apply(Event::MentionGroups {
+    }));
+    app.apply(Event::Room(RoomEvent::MentionGroups {
         room: room.clone(),
         groups: vec![
             MentionGroup {
@@ -213,7 +213,7 @@ fn discord_mentions_search_the_server_and_name_roles() {
                 voice: false,
             },
         ],
-    });
+    }));
     // People with their usernames, this account too, then roles; not
     // channels, which `#` mentions.
     app.dispatch(Action::MentionQuery(Some(('@', String::new()))));
@@ -240,11 +240,11 @@ fn discord_mentions_search_the_server_and_name_roles() {
         app.dispatch(Action::MentionQuery(Some(('@', "bo".into()))))
             .is_empty()
     );
-    app.apply(Event::MemberMatches {
+    app.apply(Event::People(PeopleEvent::MemberMatches {
         room: room.clone(),
         query: "bo".into(),
         members: vec![member("2", "Bob"), member("9", "Bobby")],
-    });
+    }));
     let names: Vec<_> = app
         .state
         .mention_suggestions()
@@ -273,11 +273,11 @@ fn discord_mentions_search_the_server_and_name_roles() {
         unreachable!()
     };
     assert_eq!(body, "<@9> and <@&30>, look in <#11> <:talk:5> <a:party:6>");
-    app.apply(Event::SendResult {
+    app.apply(Event::Room(RoomEvent::SendResult {
         room,
         body,
         result: Ok(()),
-    });
+    }));
     // `@silent` sends a message that notifies nobody, and links lose their
     // tracking.
     app.dispatch(Action::StripTracking(true));

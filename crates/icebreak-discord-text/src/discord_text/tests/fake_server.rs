@@ -83,7 +83,7 @@ pub(super) async fn until<T>(
                 if let Some(found) = found(&event) {
                     return found;
                 }
-                if let Event::RoomError { message, .. } = event {
+                if let Event::Room(RoomEvent::RoomError { message, .. }) = event {
                     panic!("{message}");
                 }
             }
@@ -95,7 +95,7 @@ pub(super) async fn until<T>(
                 if let Some(found) = found(&event) {
                     return found;
                 }
-                if let Event::RoomError { message, .. } = event {
+                if let Event::Room(RoomEvent::RoomError { message, .. }) = event {
                     panic!("{message}");
                 }
             }
@@ -127,7 +127,7 @@ async fn earlier_history_loads_a_page_at_a_time_until_the_first_message() {
         &mut finished,
         &mut received,
         |event| match event {
-            Event::Timeline { messages, .. } => Some(messages.len()),
+            Event::Room(RoomEvent::Timeline { messages, .. }) => Some(messages.len()),
             _ => None,
         },
     )
@@ -157,11 +157,11 @@ async fn earlier_history_loads_a_page_at_a_time_until_the_first_message() {
             &mut finished,
             &mut received,
             |event| match event {
-                Event::HistoryLoaded {
+                Event::Room(RoomEvent::HistoryLoaded {
                     direction: Direction::Earlier,
                     history,
                     ..
-                } => Some(*history),
+                }) => Some(*history),
                 _ => None,
             },
         )
@@ -217,7 +217,7 @@ async fn earlier_history_loads_a_page_at_a_time_until_the_first_message() {
     );
     assert!(matches!(
         received.try_recv(),
-        Ok(Event::HistoryLoaded { history, .. }) if history == start
+        Ok(Event::Room(RoomEvent::HistoryLoaded { history, .. })) if history == start
     ));
 }
 
@@ -243,10 +243,10 @@ async fn a_channel_reopened_in_step_with_live_events_asks_for_nothing() {
         &mut finished,
         &mut received,
         |event| match event {
-            Event::HistoryLoaded {
+            Event::Room(RoomEvent::HistoryLoaded {
                 direction: Direction::Latest,
                 ..
-            } => Some(()),
+            }) => Some(()),
             _ => None,
         },
     )
@@ -260,11 +260,11 @@ async fn a_channel_reopened_in_step_with_live_events_asks_for_nothing() {
         std::iter::from_fn(|| received.try_recv().ok()).any(|event| {
             matches!(
                 event,
-                Event::HistoryLoaded {
+                Event::Room(RoomEvent::HistoryLoaded {
                     direction: Direction::Latest,
                     history: History::Loaded { present: true, .. },
                     ..
-                }
+                })
             )
         })
     };
@@ -356,7 +356,7 @@ async fn a_thread_beside_the_open_channel_loads_its_page_and_owns_its_video() {
         &mut chat.finished,
         &mut received,
         |event| match event {
-            Event::Timeline { room, messages } if *room == plans => {
+            Event::Room(RoomEvent::Timeline { room, messages }) if *room == plans => {
                 messages.iter().find_map(|message| {
                     let index = message
                         .attachments
@@ -387,7 +387,7 @@ async fn a_thread_beside_the_open_channel_loads_its_page_and_owns_its_video() {
     );
     let playing = std::iter::from_fn(|| received.try_recv().ok())
         .find_map(|event| match event {
-            Event::Video(video) => video,
+            Event::Media(MediaEvent::Video(video)) => video,
             _ => None,
         })
         .expect("the video state was published");
@@ -408,7 +408,7 @@ async fn a_thread_beside_the_open_channel_loads_its_page_and_owns_its_video() {
     assert!(chat.video.is_none());
     assert!(
         std::iter::from_fn(|| received.try_recv().ok())
-            .any(|event| matches!(event, Event::Video(None)))
+            .any(|event| matches!(event, Event::Media(MediaEvent::Video(None))))
     );
 }
 
@@ -450,11 +450,11 @@ async fn a_jump_shows_the_messages_around_one_then_newer_pages_to_the_present() 
         &mut finished,
         &mut received,
         |event| match event {
-            Event::HistoryLoaded {
+            Event::Room(RoomEvent::HistoryLoaded {
                 direction: Direction::Around,
                 history,
                 ..
-            } => {
+            }) => {
                 // The window starts at the first message, which Discord
                 // tells by sending less than half a page from before it.
                 assert_eq!(
@@ -467,7 +467,7 @@ async fn a_jump_shows_the_messages_around_one_then_newer_pages_to_the_present() 
                 said.set(true);
                 None
             }
-            Event::Timeline { messages, .. } => {
+            Event::Room(RoomEvent::Timeline { messages, .. }) => {
                 assert!(said.get(), "the window comes after it's said");
                 Some(messages.clone())
             }
@@ -495,11 +495,11 @@ async fn a_jump_shows_the_messages_around_one_then_newer_pages_to_the_present() 
             &mut finished,
             &mut received,
             |event| match event {
-                Event::HistoryLoaded {
+                Event::Room(RoomEvent::HistoryLoaded {
                     direction: Direction::Later,
                     history,
                     ..
-                } => Some(*history),
+                }) => Some(*history),
                 _ => None,
             },
         )
@@ -532,11 +532,11 @@ async fn a_jump_shows_the_messages_around_one_then_newer_pages_to_the_present() 
     assert!(
         std::iter::from_fn(|| received.try_recv().ok()).any(|event| matches!(
             event,
-            Event::HistoryLoaded {
+            Event::Room(RoomEvent::HistoryLoaded {
                 direction: Direction::Later,
                 history: History::Loaded { present: true, .. },
                 ..
-            }
+            })
         ))
     );
 }

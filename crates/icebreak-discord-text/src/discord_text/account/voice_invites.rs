@@ -13,9 +13,9 @@ pub(super) fn voice_invites(
                 error = format!("{error:#}"),
                 "could not start voice recording"
             );
-            let _ = events.send(Event::VoiceRecordingEnded(Err(format!(
+            let _ = events.send(Event::Media(MediaEvent::VoiceRecordingEnded(Err(format!(
                 "Could not start recording: {error}"
-            ))));
+            )))));
         }
         return None;
     }
@@ -33,7 +33,9 @@ pub(super) fn voice_invites(
             Ok(discord) => discord.clone(),
             Err(why) => {
                 tokio::task::spawn_blocking(icebreak_discord_voice::voice_recorder::cancel);
-                let _ = events.send(Event::VoiceRecordingEnded(Err(why.into())));
+                let _ = events.send(Event::Media(MediaEvent::VoiceRecordingEnded(Err(
+                    why.into()
+                ))));
                 return None;
             }
         };
@@ -80,7 +82,7 @@ pub(super) fn voice_invites(
                 (None, _) => Err(NOT_DISCORD.to_owned()),
                 (_, Err(error)) => Err(error),
             };
-            let _ = events.send(Event::VoiceRecordingEnded(result));
+            let _ = events.send(Event::Media(MediaEvent::VoiceRecordingEnded(result)));
         });
         return None;
     }
@@ -88,7 +90,7 @@ pub(super) fn voice_invites(
         let discord = match discord {
             Ok(discord) => discord.clone(),
             Err(why) => {
-                let _ = events.send(Event::PersonSaved(Err(why.into())));
+                let _ = events.send(Event::People(PeopleEvent::PersonSaved(Err(why.into()))));
                 return None;
             }
         };
@@ -109,7 +111,7 @@ pub(super) fn voice_invites(
                 }
                 None => Err(NOT_DISCORD.to_owned()),
             };
-            let _ = events.send(Event::PersonSaved(result));
+            let _ = events.send(Event::People(PeopleEvent::PersonSaved(result)));
         });
         return None;
     }
@@ -117,7 +119,7 @@ pub(super) fn voice_invites(
         let discord = match discord {
             Ok(discord) => discord.clone(),
             Err(why) => {
-                let _ = events.send(Event::PersonSaved(Err(why.into())));
+                let _ = events.send(Event::People(PeopleEvent::PersonSaved(Err(why.into()))));
                 return None;
             }
         };
@@ -136,7 +138,7 @@ pub(super) fn voice_invites(
                     }),
                 None => Err(NOT_DISCORD.to_owned()),
             };
-            let _ = events.send(Event::PersonSaved(result));
+            let _ = events.send(Event::People(PeopleEvent::PersonSaved(result)));
         });
         return None;
     }
@@ -161,14 +163,14 @@ pub(super) fn voice_invites(
                             );
                             format!("Could not make an invite: {error}")
                         });
-                    let _ = events.send(Event::InviteMade { room, result });
+                    let _ = events.send(Event::Server(ServerEvent::InviteMade { room, result }));
                 });
             }
             (discord, _) => {
-                let _ = events.send(Event::InviteMade {
+                let _ = events.send(Event::Server(ServerEvent::InviteMade {
                     room,
                     result: Err(discord.err().unwrap_or(NOT_DISCORD).into()),
-                });
+                }));
             }
         }
         return None;
@@ -183,15 +185,19 @@ pub(super) fn voice_invites(
                         tracing::warn!(error = format!("{error:#}"), "could not send an invite");
                         format!("Couldn't send the invite: {error}")
                     });
-                    let _ = events.send(Event::InviteSent { user, room, result });
+                    let _ = events.send(Event::Server(ServerEvent::InviteSent {
+                        user,
+                        room,
+                        result,
+                    }));
                 });
             }
             (discord, _) => {
-                let _ = events.send(Event::InviteSent {
+                let _ = events.send(Event::Server(ServerEvent::InviteSent {
                     user,
                     room,
                     result: Err(discord.err().unwrap_or(NOT_DISCORD).into()),
-                });
+                }));
             }
         }
         return None;
@@ -212,14 +218,15 @@ pub(super) fn voice_invites(
                             );
                             error.to_string()
                         });
-                    let _ = events.send(Event::InviteResolved { code, result });
+                    let _ =
+                        events.send(Event::Server(ServerEvent::InviteResolved { code, result }));
                 });
             }
             Err(error) => {
-                let _ = events.send(Event::InviteResolved {
+                let _ = events.send(Event::Server(ServerEvent::InviteResolved {
                     code,
                     result: Err(error.into()),
-                });
+                }));
             }
         }
         return None;

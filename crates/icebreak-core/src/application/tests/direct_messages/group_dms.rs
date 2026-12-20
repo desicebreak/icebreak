@@ -40,7 +40,9 @@ fn friends_added_to_a_dm_make_a_group_that_opens() {
     );
 
     // The group opens once Discord lists it.
-    app.apply(Event::GroupChanged(Ok("discord:@me:50".into())));
+    app.apply(Event::People(PeopleEvent::GroupChanged(Ok(
+        "discord:@me:50".into(),
+    ))));
     assert!(app.state.add_people.is_none());
     let group = Conversation {
         id: "50".into(),
@@ -50,7 +52,7 @@ fn friends_added_to_a_dm_make_a_group_that_opens() {
         ..Default::default()
     };
     let snapshot = discord_dms(vec![group]).discord.unwrap();
-    app.apply(Event::Discord(snapshot));
+    app.apply(Event::Account(AccountEvent::DiscordSnapshot(snapshot)));
     assert_eq!(app.state.selected.as_deref(), Some("discord:@me:50"));
 }
 
@@ -67,12 +69,14 @@ fn friends_added_to_a_group_fill_it_to_ten() {
         [Effect::Backend(Command::People(PeopleCommand::AddToGroup { room: Some(room), users }))]
             if *room == group && users == &["4"]
     ));
-    app.apply(Event::GroupChanged(Err("Could not add them: no.".into())));
+    app.apply(Event::People(PeopleEvent::GroupChanged(Err(
+        "Could not add them: no.".into(),
+    ))));
     let picker = app.state.add_people.as_ref().unwrap();
     assert!(!picker.adding);
     assert_eq!(picker.error.as_deref(), Some("Could not add them: no."));
     app.dispatch(Action::AddPeople);
-    app.apply(Event::GroupChanged(Ok(group.clone())));
+    app.apply(Event::People(PeopleEvent::GroupChanged(Ok(group.clone()))));
     assert!(app.state.add_people.is_none());
     assert_eq!(
         app.state.selected.as_ref(),
@@ -128,7 +132,9 @@ fn editing_a_group_dm_sends_only_changed_fields_and_closes_on_success() {
             animation: None,
         }),
     };
-    app.apply(Event::GroupIconRead(Ok(picked.clone())));
+    app.apply(Event::People(PeopleEvent::GroupIconRead(
+        Ok(picked.clone()),
+    )));
     assert!(!app.state.group_edit.as_ref().unwrap().reading_icon);
     assert!(matches!(
         app.dispatch(Action::SaveGroupEdit).as_slice(),
@@ -144,14 +150,14 @@ fn editing_a_group_dm_sends_only_changed_fields_and_closes_on_success() {
     assert!(app.state.group_edit.as_ref().unwrap().saving);
 
     // An error keeps the editor open and surfaces the message.
-    app.apply(Event::GroupEdited(Err("nope".into())));
+    app.apply(Event::People(PeopleEvent::GroupEdited(Err("nope".into()))));
     let edit = app.state.group_edit.as_ref().unwrap();
     assert!(!edit.saving);
     assert_eq!(edit.error.as_deref(), Some("nope"));
 
     // A successful save closes the editor.
     app.dispatch(Action::SaveGroupEdit);
-    app.apply(Event::GroupEdited(Ok(())));
+    app.apply(Event::People(PeopleEvent::GroupEdited(Ok(()))));
     assert!(app.state.group_edit.is_none());
 }
 
@@ -243,10 +249,10 @@ fn group_dm_owner_can_remove_members_and_transfer_ownership() {
     }]);
     let group = "discord:@me:32".to_owned();
     app.dispatch(Action::SelectRoom(group.clone()));
-    app.apply(Event::Members {
+    app.apply(Event::People(PeopleEvent::Members {
         room: group.clone(),
         members: Ok(vec![member("1", "Me"), member("2", "Bob")]),
-    });
+    }));
 
     // As owner, Bob's menu includes RemoveFromGroup and TransferGroupOwnership,
     // while my own menu does not.
@@ -275,9 +281,9 @@ fn group_dm_owner_can_remove_members_and_transfer_ownership() {
             if *room == group && user == "2"
     ));
     assert!(app.state.person_dialog.is_none());
-    app.apply(Event::PersonSaved(Err(
+    app.apply(Event::People(PeopleEvent::PersonSaved(Err(
         "Could not remove them from the group: 403".into(),
-    )));
+    ))));
     assert_eq!(
         app.state.notice.as_deref(),
         Some("Could not remove them from the group: 403")
@@ -295,7 +301,7 @@ fn group_dm_owner_can_remove_members_and_transfer_ownership() {
         [Effect::Backend(Command::People(PeopleCommand::TransferGroupOwnership { room, user }))]
             if *room == group && user == "2"
     ));
-    app.apply(Event::PersonSaved(Ok(())));
+    app.apply(Event::People(PeopleEvent::PersonSaved(Ok(()))));
     assert!(app.state.person_dialog.is_none());
 
     // In a group owned by someone else, those choices are hidden.

@@ -280,7 +280,7 @@ pub struct CommandRun {
 }
 
 /// What a plugin asks of the linked Discord account that is answered later,
-/// once Discord or Spotify has: [`Event::PluginAnswered`] carries the answer
+/// once Discord or Spotify has: [`PluginEvent::Answered`] carries the answer
 /// back under the plugin's own call.
 #[cfg(feature = "plugins")]
 #[derive(Clone, Debug)]

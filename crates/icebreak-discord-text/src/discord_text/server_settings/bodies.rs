@@ -140,7 +140,10 @@ pub(super) async fn extra(
         );
         format!("Discord refused the change: {error}")
     });
-    let _ = events.send(Event::ServerSettingsExtraDone { server, result });
+    let _ = events.send(Event::Server(ServerEvent::ServerSettingsExtraDone {
+        server,
+        result,
+    }));
 }
 
 pub(super) fn webhook(value: icebreak_discord_proto::server_settings::Webhook) -> ServerWebhook {

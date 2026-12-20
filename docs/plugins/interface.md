@@ -1106,7 +1106,7 @@ button staying.
 
 [`plugins/slots.rs`](../../crates/icebreak-plugins-ui/src/slots/mod.rs) keeps what
 plugins draw, in `AppState::plugins`, which is `None` with no plugin enabled.
-The plugin runtime changes it by sending `Event::PluginSlot` with an `Output`:
+The plugin runtime changes it by sending `PluginEvent::Slot` with an `Output`:
 `SetSlot` and `ClearSlot` for a slot, and `Decorate` for what a plugin draws
 under a message. The same tree again changes nothing. `Reach::of` sends that
 event to the slots alone, which are built again only when their

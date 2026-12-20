@@ -11,10 +11,10 @@ fn jumping_shows_a_loaded_message_or_a_window_of_the_messages_around_it() {
         ..Default::default()
     };
     let show = |app: &mut Application, items: &[&str]| {
-        app.apply(Event::Timeline {
+        app.apply(Event::Room(RoomEvent::Timeline {
             room: "dm".into(),
             messages: timeline(items.iter().map(|item| message(item)).collect()),
-        })
+        }))
     };
     show(&mut app, &["e:20", "e:30"]);
     assert!(app.dispatch(Action::Jump("e:30".into())).is_empty());
@@ -54,11 +54,11 @@ fn jumping_shows_a_loaded_message_or_a_window_of_the_messages_around_it() {
     };
     assert!(later(&mut app));
     assert!(!later(&mut app), "one page at a time");
-    app.apply(Event::HistoryLoaded {
+    app.apply(Event::Room(RoomEvent::HistoryLoaded {
         room: "dm".into(),
         direction: Direction::Later,
         history: History::Failed,
-    });
+    }));
     assert!(app.state.later_failed);
     assert!(later(&mut app), "asking again retries");
     app.apply(window("dm", Direction::Later, false));
@@ -107,11 +107,11 @@ fn jumping_shows_a_loaded_message_or_a_window_of_the_messages_around_it() {
     // A window that failed to load leaves what showed.
     let jumped = app.state.jump.clone();
     app.dispatch(Action::Jump("e:7".into()));
-    app.apply(Event::HistoryLoaded {
+    app.apply(Event::Room(RoomEvent::HistoryLoaded {
         room: "dm".into(),
         direction: Direction::Around,
         history: History::Failed,
-    });
+    }));
     show(&mut app, &["e:4", "e:6"]);
     assert_eq!(app.state.jump, jumped);
     assert_eq!(app.state.messages.len(), 2);
@@ -143,16 +143,16 @@ fn jumping_into_another_room_opens_it_on_the_message() {
     );
     assert!(open < around && around.is_some(), "opened, then focused");
     // What the room shows at first isn't the window, which it waits for.
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "games".into(),
         messages: timeline(vec![message("e:50", false)]),
-    });
+    }));
     assert!(!app.state.room_ready);
     app.apply(window("games", Direction::Around, false));
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "games".into(),
         messages: timeline(vec![message("e:1", false), message("e:2", false)]),
-    });
+    }));
     assert!(app.state.room_ready && app.state.detached);
     assert_eq!(app.state.jump, Some(("e:1".into(), 0)));
     // In the open room it's an ordinary jump.
@@ -172,7 +172,7 @@ fn stale_timeline_and_history_events_do_not_replace_the_selected_room() {
     app.apply(more("other"));
     assert!(app.state.loading_history);
     let messages = app.state.messages.clone();
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "other".into(),
         messages: timeline(vec![ChatMessage {
             id: "other-0".into(),
@@ -181,14 +181,14 @@ fn stale_timeline_and_history_events_do_not_replace_the_selected_room() {
             time: "now".into(),
             ..Default::default()
         }]),
-    });
+    }));
     assert!(Arc::ptr_eq(&messages, &app.state.messages));
     app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
     assert!(!app.state.room_ready);
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![]),
-    });
+    }));
     assert!(!app.state.room_ready);
     app.apply(more("dm"));
     assert!(!app.state.loading_history);
@@ -208,11 +208,11 @@ fn history_loads_a_page_at_a_time_until_the_first_message() {
     app.apply(more("dm"));
     assert!(earlier(&mut app));
     // A page that fails stops loading until asked again.
-    app.apply(Event::HistoryLoaded {
+    app.apply(Event::Room(RoomEvent::HistoryLoaded {
         room: "dm".into(),
         direction: Direction::Earlier,
         history: History::Failed,
-    });
+    }));
     assert!(app.state.history_failed);
     assert!(earlier(&mut app), "asking again retries");
     assert!(!app.state.history_failed);
@@ -224,10 +224,10 @@ fn history_loads_a_page_at_a_time_until_the_first_message() {
     assert!(!app.state.history_start);
     app.dispatch(Action::SelectRoom("dm".into()));
     app.dispatch(Action::Navigate(Navigation::DirectMessages));
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![]),
-    });
+    }));
     assert!(!app.state.history_start);
     assert!(earlier(&mut app));
 }
@@ -240,22 +240,22 @@ fn a_timeline_that_drops_its_oldest_messages_has_history_to_load_again() {
         item: item.into(),
         ..Default::default()
     };
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![message("d:1"), message("d:2")]),
-    });
+    }));
     app.dispatch(Action::Earlier);
     app.apply(start("dm"));
     // A new message keeps the first one loaded.
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![message("d:1"), message("d:2"), message("d:3")]),
-    });
+    }));
     assert!(app.state.history_start);
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![message("d:9")]),
-    });
+    }));
     assert!(!app.state.history_start);
 }
 
@@ -284,10 +284,10 @@ fn a_reactions_tooltip_and_window_ask_for_who_reacted() {
         mine: false,
     };
     reacted.reactions = vec![reaction("👍", 2), reaction("🎉", 5)];
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![reacted]),
-    });
+    }));
     let person = |id: &str, me| Reactor {
         id: id.into(),
         name: id.to_uppercase(),
@@ -307,7 +307,7 @@ fn a_reactions_tooltip_and_window_ask_for_who_reacted() {
         app.state.reaction_tip().is_none(),
         "nothing shows until they come"
     );
-    app.apply(Event::Reactors {
+    app.apply(Event::Room(RoomEvent::Reactors {
         room: "dm".into(),
         item: "e:$bob".into(),
         key: "🎉".into(),
@@ -318,7 +318,7 @@ fn a_reactions_tooltip_and_window_ask_for_who_reacted() {
             person("b", false),
             person("c", false),
         ]),
-    });
+    }));
     let (tip, shown) = app.state.reaction_tip().unwrap();
     assert_eq!(
         tip.names.as_deref(),
@@ -345,23 +345,23 @@ fn a_reactions_tooltip_and_window_ask_for_who_reacted() {
         .collect();
     assert_eq!(keys, ["🎉", "👍"]);
     // The tooltip's page doesn't fill it.
-    app.apply(Event::Reactors {
+    app.apply(Event::Room(RoomEvent::Reactors {
         room: "dm".into(),
         item: "e:$bob".into(),
         key: "🎉".into(),
         after: None,
         limit: TIP_PEOPLE,
         result: Ok(vec![person("a", true)]),
-    });
+    }));
     assert!(app.state.reactions.as_ref().unwrap().people.is_empty());
-    app.apply(Event::Reactors {
+    app.apply(Event::Room(RoomEvent::Reactors {
         room: "dm".into(),
         item: "e:$bob".into(),
         key: "🎉".into(),
         after: None,
         limit: 100,
         result: Ok(vec![person("a", true), person("b", false)]),
-    });
+    }));
     // Fewer than a page: no one's after them, whatever the count.
     assert!(!app.state.more_reactors());
     assert!(app.dispatch(Action::MoreReactors).is_empty());

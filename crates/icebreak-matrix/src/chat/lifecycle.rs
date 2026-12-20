@@ -7,14 +7,14 @@ impl Matrix {
     pub async fn connect(session: Session, events: &UnboundedSender<Event>) -> Self {
         let client = session.client.clone();
         let trusted = session.device_is_trusted().await.unwrap_or(false);
-        let _ = events.send(Event::Connected {
+        let _ = events.send(Event::Account(AccountEvent::Connected {
             user: client
                 .user_id()
                 .map(ToString::to_string)
                 .unwrap_or_default(),
             trusted,
             storage: session.storage_notice(),
-        });
+        }));
         // Messages queued before Icebreak closed are sent again from the encrypted store.
         client.send_queue().set_enabled(true).await;
         client
@@ -74,7 +74,9 @@ impl Matrix {
             .await;
         let (media_sender, media) = tokio::sync::mpsc::unbounded_channel();
         let mut powers = Powers::watch(&client);
-        let _ = events.send(Event::Rooms(room_index(&client, &mut powers).await));
+        let _ = events.send(Event::Account(AccountEvent::Rooms(
+            room_index(&client, &mut powers).await,
+        )));
         Self {
             session,
             client,
@@ -115,7 +117,7 @@ impl Matrix {
                 self.sync = Some(service);
             }
             Err(_) => {
-                let _ = events.send(Event::Sync(false));
+                let _ = events.send(Event::Account(AccountEvent::Sync(false)));
             }
         }
     }
@@ -147,11 +149,15 @@ impl Matrix {
         let client = &self.client;
         match wake {
             Wake::Rooms => {
-                let _ = events.send(Event::Rooms(room_index(client, &mut self.powers).await));
+                let _ = events.send(Event::Account(AccountEvent::Rooms(
+                    room_index(client, &mut self.powers).await,
+                )));
             }
             Wake::Powers(room) => {
                 self.powers.forget(&room);
-                let _ = events.send(Event::Rooms(room_index(client, &mut self.powers).await));
+                let _ = events.send(Event::Account(AccountEvent::Rooms(
+                    room_index(client, &mut self.powers).await,
+                )));
             }
             Wake::Members(room) => {
                 if let Some(active) = &mut self.open
@@ -201,7 +207,7 @@ impl Matrix {
             }
             Wake::Sync(state) => {
                 self.online = matches!(state, State::Running);
-                let _ = events.send(Event::Sync(self.online));
+                let _ = events.send(Event::Account(AccountEvent::Sync(self.online)));
                 if self.online {
                     // Sync is back, so messages paused by a connection problem can go out.
                     client.send_queue().set_enabled(true).await;
@@ -222,10 +228,10 @@ impl Matrix {
                             voice.command(voice::Command::Leave);
                         }
                         self.trusted = refreshed;
-                        let _ = events.send(Event::Trust {
+                        let _ = events.send(Event::Account(AccountEvent::Trust {
                             trusted: refreshed,
                             error: None,
-                        });
+                        }));
                     }
                 }
             }

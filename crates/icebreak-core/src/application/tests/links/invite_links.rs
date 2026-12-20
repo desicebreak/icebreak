@@ -68,15 +68,15 @@ fn join_a_server_shows_the_invite_and_joins_on_the_click() {
     let join = app.state.join.clone().unwrap();
     assert!(join.resolving && join.error.is_none());
     // An answer about another invite, typed before, changes nothing.
-    app.apply(Event::InviteResolved {
+    app.apply(Event::Server(ServerEvent::InviteResolved {
         code: "old".into(),
         result: Ok(invite_to("old", "30", "31")),
-    });
+    }));
     assert!(app.state.join.as_ref().unwrap().preview.is_none());
-    app.apply(Event::InviteResolved {
+    app.apply(Event::Server(ServerEvent::InviteResolved {
         code: "abc".into(),
         result: Ok(invite_to("abc", "20", "21")),
-    });
+    }));
     let join = app.state.join.clone().unwrap();
     assert!(!join.resolving && !join.member);
     assert_eq!(join.preview.unwrap().name, "Builders");
@@ -119,19 +119,19 @@ fn an_invite_link_opens_the_server_or_the_dialog() {
             ServerCommand::ResolveInvite { typed: None, .. }
         ))]
     ));
-    app.apply(Event::InviteResolved {
+    app.apply(Event::Server(ServerEvent::InviteResolved {
         code: "in".into(),
         result: Ok(invite_to("in", "10", "13")),
-    });
+    }));
     assert!(app.state.join.is_none());
     assert_eq!(app.state.selected.as_deref(), Some("discord:10:13"));
 
     // One she isn't in shows it, and Join opens the browser to accept it.
     app.dispatch(Action::OpenInviteLink("new".into()));
-    app.apply(Event::InviteResolved {
+    app.apply(Event::Server(ServerEvent::InviteResolved {
         code: "new".into(),
         result: Ok(invite_to("new", "30", "31")),
-    });
+    }));
     let effects = app.dispatch(Action::JoinServer);
     assert!(matches!(
         effects.as_slice(),
@@ -145,10 +145,10 @@ fn an_unknown_invite_says_so() {
     let mut app = discord_server();
     app.dispatch(Action::OpenJoinServer);
     app.dispatch(Action::FindInvite("gone".into()));
-    app.apply(Event::InviteResolved {
+    app.apply(Event::Server(ServerEvent::InviteResolved {
         code: "gone".into(),
         result: Err("This invite is invalid or has expired.".into()),
-    });
+    }));
     let join = app.state.join.clone().unwrap();
     assert!(join.preview.is_none() && !join.resolving);
     assert_eq!(
@@ -177,7 +177,7 @@ fn server_discovery_loads_filters_paginates_and_opens_servers() {
         })) if query.is_empty()
     )));
 
-    app.apply(Event::DiscoverLoaded {
+    app.apply(Event::Server(ServerEvent::DiscoverLoaded {
         category: None,
         query: String::new(),
         offset: 0,
@@ -194,7 +194,7 @@ fn server_discovery_loads_filters_paginates_and_opens_servers() {
                 ..Default::default()
             }],
         }),
-    });
+    }));
     let discover = app.state.discover.as_ref().unwrap();
     assert!(!discover.loading);
     assert_eq!(discover.guilds.len(), 1);
@@ -211,7 +211,7 @@ fn server_discovery_loads_filters_paginates_and_opens_servers() {
             offset: 1,
         }))] if query.is_empty()
     ));
-    app.apply(Event::DiscoverLoaded {
+    app.apply(Event::Server(ServerEvent::DiscoverLoaded {
         category: None,
         query: String::new(),
         offset: 1,
@@ -223,7 +223,7 @@ fn server_discovery_loads_filters_paginates_and_opens_servers() {
                 ..Default::default()
             }],
         }),
-    });
+    }));
     let discover = app.state.discover.as_ref().unwrap();
     assert!(!discover.loading);
     assert_eq!(discover.guilds.len(), 2);
@@ -236,7 +236,7 @@ fn server_discovery_loads_filters_paginates_and_opens_servers() {
             ..
         }))] if query == "chess"
     ));
-    app.apply(Event::DiscoverLoaded {
+    app.apply(Event::Server(ServerEvent::DiscoverLoaded {
         category: None,
         query: "chess".into(),
         offset: 0,
@@ -249,7 +249,7 @@ fn server_discovery_loads_filters_paginates_and_opens_servers() {
                 ..Default::default()
             }],
         }),
-    });
+    }));
 
     // Clicking Join opens the vanity invite in browser.
     assert!(matches!(
@@ -314,14 +314,14 @@ fn creating_a_server_validates_name_reads_icon_and_dispatches_create() {
             animation: None,
         }),
     };
-    app.apply(Event::ServerCreateIconRead(Ok(picked)));
+    app.apply(Event::Server(ServerEvent::ServerCreateIconRead(Ok(picked))));
     assert!(matches!(
         app.dispatch(Action::CreateServer).as_slice(),
         [Effect::Backend(Command::Server(ServerCommand::CreateServer { name, icon: Some(_) }))]
             if name == "My New Guild"
     ));
     assert!(app.state.create_server.as_ref().unwrap().creating);
-    app.apply(Event::ServerCreated(Ok("999".into())));
+    app.apply(Event::Server(ServerEvent::ServerCreated(Ok("999".into()))));
     assert!(app.state.create_server.is_none());
 
     // The new server opens once Discord's GUILD_CREATE lists it.
@@ -378,10 +378,10 @@ fn inline_invite_cards_extract_deduplicate_cache_and_join() {
 
     // Resolving caches the preview without opening JoinDialog.
     let preview = invite_to("abc123", "99", "999");
-    app.apply(Event::InviteResolved {
+    app.apply(Event::Server(ServerEvent::InviteResolved {
         code: "abc123".into(),
         result: Ok(preview.clone()),
-    });
+    }));
     assert!(app.state.join.is_none());
     assert_eq!(
         app.state.inline_invites.get("abc123"),
@@ -396,10 +396,10 @@ fn inline_invite_cards_extract_deduplicate_cache_and_join() {
 
     // Invalid invite caches as Invalid.
     app.dispatch(Action::ResolveInlineInvite("dead".into()));
-    app.apply(Event::InviteResolved {
+    app.apply(Event::Server(ServerEvent::InviteResolved {
         code: "dead".into(),
         result: Err("expired".into()),
-    });
+    }));
     assert_eq!(
         app.state.inline_invites.get("dead"),
         Some(&InlineInvite::Invalid)
@@ -407,10 +407,10 @@ fn inline_invite_cards_extract_deduplicate_cache_and_join() {
 
     // A friend's invite gets no card, rather than an Invalid Invite one.
     app.dispatch(Action::ResolveInlineInvite("friend".into()));
-    app.apply(Event::InviteResolved {
+    app.apply(Event::Server(ServerEvent::InviteResolved {
         code: "friend".into(),
         result: Err(icebreak_discord_proto::invite::NOT_A_SERVER.into()),
-    });
+    }));
     assert_eq!(
         app.state.inline_invites.get("friend"),
         Some(&InlineInvite::NotAServer)

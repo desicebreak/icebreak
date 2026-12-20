@@ -28,7 +28,7 @@ model crate depends on no Discord crate: `cargo tree -p icebreak-model -e normal
 names none.
 [`crates/icebreak-protocol`](../crates/icebreak-protocol) is what the window and the
 networks say to each other: `Command` and `Event` with their payloads
-(`chat/`: `command.rs` with a sub-enum per area in `command/`, `event.rs` and the payloads by area), the `Desktop` trait the window asks the desktop through, the
+(`chat/`: `command.rs` and `event.rs`, each with an enum per area in `command/` and `event/`, and the payloads by area), the `Desktop` trait the window asks the desktop through, the
 keybinds both read and the background runtime. It changes with every
 feature, which is why the model it carries is the crate below it.
 [`crates/icebreak-plugin-types`](../crates/icebreak-plugin-types) is what the chat
@@ -160,7 +160,7 @@ friends and settings current from gateway events, `publisher.rs` sends out
 snapshots of it, and `member_lists.rs` keeps the member lists beside
 channels. The service publishes an `Arc<Snapshot>` on a watch channel;
 `crates/icebreak-discord-text/src/discord_text.rs` receives it and passes it on as
-`Event::Discord`, which `show_snapshot` in `application/discord_account/snapshot.rs`
+`AccountEvent::DiscordSnapshot`, which `show_snapshot` in `application/discord_account/snapshot.rs`
 applies. `discord.rs` turns a snapshot into rooms and servers, making again
 only those that changed. `ids.rs` holds the room, server and sender id helpers
 (`room_id`, `parse_room`, `DM_GUILD`…) that the other modules share; `discord.rs`
@@ -247,10 +247,10 @@ loaded history. The timeline ends at the newest message, or is a window of
 older messages that doesn't reach it (`AppState::detached`): `Action::Jump`
 to a message that isn't loaded sends `RoomCommand::Around`, and the backend
 shows the messages around it in place of the timeline, answering with
-`Event::HistoryLoaded` before the window's `Event::Timeline`, so the
+`RoomEvent::HistoryLoaded` before the window's `RoomEvent::Timeline`, so the
 application can leave timelines meant for what showed before.
 `RoomCommand::Earlier` and `RoomCommand::Later` add a page at either end, and each
-`Event::HistoryLoaded` says whether the timeline reaches the room's first
+`RoomEvent::HistoryLoaded` says whether the timeline reaches the room's first
 message and its newest. `RoomCommand::Present` shows the newest again: Discord
 keeps them beside the window, following live events, and Matrix rebuilds
 its live timeline from the SDK's event cache. Neither loads them again. The UI reports visible item ids, with six rows of margin on

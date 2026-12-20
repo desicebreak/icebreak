@@ -7,21 +7,23 @@ use super::*;
 fn a_room_shows_beside_the_friends_list() {
     use icebreak_app_state::plugins::state::AppCall;
     let mut app = unread_and_a_discord_dm();
-    app.apply(Event::Rooms(icebreak_model::chat::RoomIndex {
-        rooms: vec![
-            icebreak_model::chat::ChatRoom {
-                network: icebreak_model::network::Network::Discord,
-                person: Some("7".into()),
-                ..preview_room("discord:@me:7", "Sam", true, 2)
-            },
-            icebreak_model::chat::ChatRoom {
-                network: icebreak_model::network::Network::Discord,
-                person: Some("8".into()),
-                ..preview_room("discord:@me:8", "Kai", true, 2)
-            },
-        ],
-        servers: vec![],
-    }));
+    app.apply(Event::Account(AccountEvent::Rooms(
+        icebreak_model::chat::RoomIndex {
+            rooms: vec![
+                icebreak_model::chat::ChatRoom {
+                    network: icebreak_model::network::Network::Discord,
+                    person: Some("7".into()),
+                    ..preview_room("discord:@me:7", "Sam", true, 2)
+                },
+                icebreak_model::chat::ChatRoom {
+                    network: icebreak_model::network::Network::Discord,
+                    person: Some("8".into()),
+                    ..preview_room("discord:@me:8", "Kai", true, 2)
+                },
+            ],
+            servers: vec![],
+        },
+    )));
     app.dispatch(AppAction::SelectRoom("discord:@me:8".into()));
     let (_, answer) = app.plugins_call(
         &plugin(),
@@ -197,15 +199,17 @@ fn a_plugin_reads_the_reactions_the_open_timeline_holds() {
 #[test]
 fn a_plugin_changes_a_server_only_where_the_person_may() {
     let mut app = connected();
-    app.apply(Event::Rooms(icebreak_model::chat::RoomIndex {
-        rooms: vec![preview_room("dm", "DM", true, 2)],
-        servers: vec![icebreak_model::chat::ChatServer {
-            id: "discord:10".into(),
-            name: "Friends".into(),
-            discord: true,
-            ..Default::default()
-        }],
-    }));
+    app.apply(Event::Account(AccountEvent::Rooms(
+        icebreak_model::chat::RoomIndex {
+            rooms: vec![preview_room("dm", "DM", true, 2)],
+            servers: vec![icebreak_model::chat::ChatServer {
+                id: "discord:10".into(),
+                name: "Friends".into(),
+                discord: true,
+                ..Default::default()
+            }],
+        },
+    )));
     for request in [
         icebreak_app_state::plugins::state::AppCall::PauseInvites {
             server: "discord:10".into(),
@@ -264,11 +268,11 @@ fn a_decorator_is_told_the_author_by_id() {
 #[test]
 fn a_plugin_is_given_the_accounts_own_id() {
     let mut app = new_application();
-    app.apply(Event::Connected {
+    app.apply(Event::Account(AccountEvent::Connected {
         user: "Discord".into(),
         trusted: true,
         storage: "test",
-    });
+    }));
     assert_eq!(
         icebreak_app_plugins::events::plugin_account(&app.state),
         None
@@ -345,15 +349,17 @@ fn a_reaction_takes_every_shape_and_adds_only_when_asked() {
 #[test]
 fn a_server_is_reached_by_its_bare_id() {
     let mut app = connected();
-    app.apply(Event::Rooms(icebreak_model::chat::RoomIndex {
-        rooms: vec![preview_room("dm", "DM", true, 2)],
-        servers: vec![icebreak_model::chat::ChatServer {
-            id: "discord:10".into(),
-            name: "Friends".into(),
-            discord: true,
-            ..Default::default()
-        }],
-    }));
+    app.apply(Event::Account(AccountEvent::Rooms(
+        icebreak_model::chat::RoomIndex {
+            rooms: vec![preview_room("dm", "DM", true, 2)],
+            servers: vec![icebreak_model::chat::ChatServer {
+                id: "discord:10".into(),
+                name: "Friends".into(),
+                discord: true,
+                ..Default::default()
+            }],
+        },
+    )));
     for place in ["10", "discord:10"] {
         let (_, answer) = app.plugins_call(
             &plugin(),

@@ -40,11 +40,11 @@ fn profile(name: &str) -> ServerProfile {
 
 /// The page Discord sends as Server Profile opens.
 fn loaded(app: &mut Application, name: &str) {
-    app.apply(Event::ServerSettingsLoaded {
+    app.apply(Event::Server(ServerEvent::ServerSettingsLoaded {
         server: "discord:10".into(),
         section: SettingsSection::Profile,
         result: Ok(ServerSettingsPage::Profile(profile(name))),
-    });
+    }));
 }
 
 fn saved(effects: Vec<Effect>) -> ServerSettingsChange {
@@ -70,11 +70,11 @@ fn guild_page(section: SettingsSection, settings: GuildSettings) -> Application 
         [Effect::Backend(Command::Server(ServerCommand::ServerSettings { section: asked, .. }))]
             if *asked == section
     ));
-    app.apply(Event::ServerSettingsLoaded {
+    app.apply(Event::Server(ServerEvent::ServerSettingsLoaded {
         server: "discord:10".into(),
         section,
         result: Ok(ServerSettingsPage::Guild(settings)),
-    });
+    }));
     app
 }
 
@@ -156,11 +156,11 @@ fn roles_page_with(roles: ServerRoles) -> Application {
             }
         ))]
     ));
-    app.apply(Event::ServerSettingsLoaded {
+    app.apply(Event::Server(ServerEvent::ServerSettingsLoaded {
         server: "discord:10".into(),
         section: SettingsSection::Roles,
         result: Ok(ServerSettingsPage::Roles(roles)),
-    });
+    }));
     app
 }
 

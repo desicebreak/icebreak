@@ -110,10 +110,10 @@ fn permissions_change_as_discords_client_lets_them_and_save_one_at_a_time() {
         change(&saving),
         Some(&OverwriteChange::Put(vec![everyone.clone()]))
     );
-    app.apply(Event::OverwritesChanged {
+    app.apply(Event::Server(ServerEvent::OverwritesChanged {
         room: NEWS.into(),
         result: Ok(()),
-    });
+    }));
     assert!(!screen(&app).changed() && !screen(&app).saving);
     assert_eq!(app.listed_overwrites(), std::slice::from_ref(&everyone));
 
@@ -144,10 +144,10 @@ fn roles_and_members_are_added_and_removed_at_once() {
         change(&adding),
         Some(&OverwriteChange::Put(vec![overwrite("30", 0, 0)]))
     );
-    app.apply(Event::OverwritesChanged {
+    app.apply(Event::Server(ServerEvent::OverwritesChanged {
         room: NEWS.into(),
         result: Ok(()),
-    });
+    }));
     assert_eq!(screen(&app).permissions.selected, "30");
     let listed = app.listed_overwrites();
     let names: Vec<String> = listed
@@ -165,10 +165,10 @@ fn roles_and_members_are_added_and_removed_at_once() {
         avatar: String::new(),
     };
     input(&mut app, ChannelInput::Add("5".into(), Some(found)));
-    app.apply(Event::OverwritesChanged {
+    app.apply(Event::Server(ServerEvent::OverwritesChanged {
         room: NEWS.into(),
         result: Ok(()),
-    });
+    }));
     let listed = app.listed_overwrites();
     assert_eq!(app.overwrite_name(NEWS, &listed[2]), "Erin");
 
@@ -182,10 +182,10 @@ fn roles_and_members_are_added_and_removed_at_once() {
         change(&input(&mut app, ChannelInput::Confirm)),
         Some(&OverwriteChange::Delete("30".into()))
     );
-    app.apply(Event::OverwritesChanged {
+    app.apply(Event::Server(ServerEvent::OverwritesChanged {
         room: NEWS.into(),
         result: Err("no".into()),
-    });
+    }));
     assert_eq!(screen(&app).error.as_deref(), Some("no"));
     assert_eq!(app.listed_overwrites().len(), 3, "a refusal keeps it");
 }
@@ -218,10 +218,10 @@ fn private_and_sync_work_as_discords_do() {
         _ => vec![],
     };
     assert_eq!(order(&input(&mut app, ChannelInput::Save)), ["1", "10"]);
-    app.apply(Event::OverwritesChanged {
+    app.apply(Event::Server(ServerEvent::OverwritesChanged {
         room: NEWS.into(),
         result: Err("no".into()),
-    });
+    }));
 
     // Syncing waits for the draft, then takes the category's.
     input(&mut app, ChannelInput::Sync);
@@ -309,10 +309,10 @@ fn a_draft_waits_while_discord_reconnects() {
     let back = snapshot(&app, icebreak_discord_api::service::Status::Online);
     app.apply(back);
     assert!(change(&input(&mut app, ChannelInput::Save)).is_some());
-    app.apply(Event::OverwritesChanged {
+    app.apply(Event::Server(ServerEvent::OverwritesChanged {
         room: NEWS.into(),
         result: Err("no".into()),
-    });
+    }));
 
     // A question asked before Discord went away waits for it too.
     input(&mut app, ChannelInput::Undo);

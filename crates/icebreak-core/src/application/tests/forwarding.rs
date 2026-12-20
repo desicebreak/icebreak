@@ -46,10 +46,10 @@ fn forwarding_sends_a_message_to_the_conversations_chosen() {
     let mut sent = message("e:$bob", false);
     sent.can_forward = true;
     sent.body = "Hello there".into();
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![sent]),
-    });
+    }));
     app.dispatch(Action::StartForward("e:$bob".into()));
     assert_eq!(app.state.forwarding.as_ref().unwrap().quote, "Hello there");
     // Up to five, within the message's network, and nothing goes until Send.
@@ -100,17 +100,17 @@ fn forwarding_sends_a_message_to_the_conversations_chosen() {
     assert_eq!(app.state.selected.as_deref(), Some("dm"), "two stay closed");
     // Once both answer, the dialog opens again for where it failed, with
     // the message added and why.
-    app.apply(Event::Forwarded {
+    app.apply(Event::Room(RoomEvent::Forwarded {
         request: 1,
         room: "general".into(),
         result: Err(ForwardFailure::Forward("refused".into())),
-    });
+    }));
     assert!(app.state.forwarding.is_none());
-    app.apply(Event::Forwarded {
+    app.apply(Event::Room(RoomEvent::Forwarded {
         request: 1,
         room: "c1".into(),
         result: Ok(()),
-    });
+    }));
     let forwarding = app.state.forwarding.as_ref().unwrap();
     assert_eq!(forwarding.chosen, ["general"]);
     assert_eq!(forwarding.note, "look");
@@ -128,11 +128,11 @@ fn forwarding_sends_a_message_to_the_conversations_chosen() {
         ]
     ));
     assert_eq!(app.state.selected.as_deref(), Some("general"));
-    app.apply(Event::Forwarded {
+    app.apply(Event::Room(RoomEvent::Forwarded {
         request: 2,
         room: "general".into(),
         result: Err(ForwardFailure::Note("too fast".into())),
-    });
+    }));
     assert!(app.state.forwarding.is_none());
     assert_eq!(
         app.state.notice.as_deref(),
@@ -156,11 +156,11 @@ fn forward_results_match_their_own_request_even_in_the_same_room() {
         notes_unsent: vec![],
     };
     app.forwards = vec![forward("first", 1), forward("second", 2)];
-    app.apply(Event::Forwarded {
+    app.apply(Event::Room(RoomEvent::Forwarded {
         request: 2,
         room: "general".into(),
         result: Err(ForwardFailure::Forward("refused".into())),
-    });
+    }));
     assert_eq!(app.state.forwarding.as_ref().unwrap().item, "second");
     assert_eq!(app.forwards[0].forwarding.item, "first");
 }
@@ -255,11 +255,11 @@ fn discord_forwards_list_places_as_discords_dialog_does() {
         total,
         recent: days.iter().map(|days| now - days * 86_400_000).collect(),
     };
-    app.apply(Event::PlacesUsed(Ok(vec![
+    app.apply(Event::Expressions(ExpressionEvent::PlacesUsed(Ok(vec![
         ("11".into(), used(50, &[0, 0, 0, 0, 0])),
         ("20".into(), used(1, &[0])),
         ("13".into(), used(2, &[30])),
-    ])));
+    ]))));
     let listed = |app: &Application| -> Vec<String> {
         app.state
             .forward_places()

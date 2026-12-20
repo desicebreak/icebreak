@@ -31,21 +31,21 @@ impl Matrix {
                     Err(_) => return true,
                 });
                 let Some(room) = room else {
-                    let _ = events.send(Event::RoomError {
+                    let _ = events.send(Event::Room(RoomEvent::RoomError {
                         room: id,
                         message: "This room is no longer joined. Select another conversation."
                             .into(),
-                    });
+                    }));
                     return true;
                 };
                 if let Ok(Some(draft)) = room.load_composer_draft(None).await
                     && matches!(draft.draft_type, ComposerDraftType::NewMessage)
                     && !draft.plain_text.trim().is_empty()
                 {
-                    let _ = events.send(Event::Draft {
+                    let _ = events.send(Event::Room(RoomEvent::Draft {
                         room: id.clone(),
                         body: draft.plain_text,
-                    });
+                    }));
                 }
                 match TimelineBuilder::new(&room).build().await {
                     Ok(active) => {
@@ -76,11 +76,11 @@ impl Matrix {
                         *open = Some(active);
                     }
                     Err(_) => {
-                        let _ = events.send(Event::RoomError {
+                        let _ = events.send(Event::Room(RoomEvent::RoomError {
                             room: id,
                             message: "Could not open this conversation. Select it again to retry."
                                 .into(),
-                        });
+                        }));
                     }
                 }
             }
@@ -114,13 +114,13 @@ impl Matrix {
                     let reply = reply.as_deref().map(|item| (item, !options.quiet_reply));
                     result = send(session, open.as_ref(), &room, &body, reply).await;
                 }
-                let _ = events.send(Event::SendResult { room, body, result });
+                let _ = events.send(Event::Room(RoomEvent::SendResult { room, body, result }));
             }
             Command::Room(RoomCommand::Edit { room, item, body }) => {
                 let result = edit(session, open.as_ref(), &room, &item, &body)
                     .await
                     .map_err(Into::into);
-                let _ = events.send(Event::EditResult { room, item, result });
+                let _ = events.send(Event::Room(RoomEvent::EditResult { room, item, result }));
             }
             Command::Room(RoomCommand::Forward {
                 request,
@@ -131,11 +131,11 @@ impl Matrix {
                 ..
             }) => {
                 let result = forward(session, open.as_ref(), &room, &item, &target, note).await;
-                let _ = events.send(Event::Forwarded {
+                let _ = events.send(Event::Room(RoomEvent::Forwarded {
                     request,
                     room: target,
                     result,
-                });
+                }));
             }
             Command::Room(RoomCommand::React { room, item, key }) => {
                 let result = match (active_timeline(open.as_ref(), &room), parse_item(&item)) {
@@ -147,12 +147,12 @@ impl Matrix {
                     _ => Err(()),
                 };
                 if result.is_err() {
-                    let _ = events.send(Event::RoomError {
+                    let _ = events.send(Event::Room(RoomEvent::RoomError {
                         room,
                         message:
                             "Could not change the reaction. Check your connection and try again."
                                 .into(),
-                    });
+                    }));
                 }
             }
             Command::Room(RoomCommand::Reactors {
@@ -168,14 +168,14 @@ impl Matrix {
                     }
                     None => Err("Open this conversation again, then retry.".into()),
                 };
-                let _ = events.send(Event::Reactors {
+                let _ = events.send(Event::Room(RoomEvent::Reactors {
                     room,
                     item,
                     key,
                     after,
                     limit,
                     result,
-                });
+                }));
             }
             // Icebreak removes others' Matrix reactions only as Discord's.
             Command::Room(RoomCommand::RemoveReactor { .. }) => {}
@@ -195,12 +195,12 @@ impl Matrix {
                     _ => Err(()),
                 };
                 if result.is_err() {
-                    let _ = events.send(Event::RoomError {
+                    let _ = events.send(Event::Room(RoomEvent::RoomError {
                         room,
                         message:
                             "Could not delete the message. Check your connection and try again."
                                 .into(),
-                    });
+                    }));
                 }
             }
             Command::Room(RoomCommand::Retry { room, item }) => {
@@ -221,11 +221,11 @@ impl Matrix {
                     _ => Err(()),
                 };
                 if !matches!(result, Ok(true)) {
-                    let _ = events.send(Event::RoomError {
+                    let _ = events.send(Event::Room(RoomEvent::RoomError {
                         room,
                         message: "That message was already sent, so it could not be cancelled."
                             .into(),
-                    });
+                    }));
                 }
             }
             // Matrix messages carry one attachment.
@@ -237,7 +237,7 @@ impl Matrix {
                     .map(|name| name.to_string_lossy().into_owned())
                     .unwrap_or_default();
                 let result = save_attachment(client, open.as_ref(), &room, &item, &path).await;
-                let _ = events.send(Event::Saved { room, name, result });
+                let _ = events.send(Event::Media(MediaEvent::Saved { room, name, result }));
             }
             Command::Media(MediaCommand::ViewImage {
                 request,
@@ -278,17 +278,17 @@ impl Matrix {
                             active.history()
                         }
                         Err(_) => {
-                            let _ = events.send(Event::RoomError { room: id.clone(), message: "Could not load older messages. Check your connection and try again.".into() });
+                            let _ = events.send(Event::Room(RoomEvent::RoomError { room: id.clone(), message: "Could not load older messages. Check your connection and try again.".into() }));
                             History::Failed
                         }
                     },
                     None => History::Failed,
                 };
-                let _ = events.send(Event::HistoryLoaded {
+                let _ = events.send(Event::Room(RoomEvent::HistoryLoaded {
                     room: id,
                     direction: Direction::Earlier,
                     history,
-                });
+                }));
             }
             Command::Room(RoomCommand::Later(id)) => {
                 let history = match open.as_mut().filter(|active| active.id() == id) {
@@ -336,10 +336,10 @@ impl Matrix {
                                 active.history()
                             }
                             Err(_) => {
-                                let _ = events.send(Event::RoomError {
+                                let _ = events.send(Event::Room(RoomEvent::RoomError {
                                     room: id.clone(),
                                     message: "Could not load newer messages. Check your connection and try again.".into(),
-                                });
+                                }));
                                 History::Failed
                             }
                         }
@@ -347,19 +347,19 @@ impl Matrix {
                     Some(active) => active.history(),
                     None => History::Failed,
                 };
-                let _ = events.send(Event::HistoryLoaded {
+                let _ = events.send(Event::Room(RoomEvent::HistoryLoaded {
                     room: id,
                     direction: Direction::Later,
                     history,
-                });
+                }));
             }
             Command::Room(RoomCommand::Around { room, item }) => {
                 let Some(active) = open.as_mut().filter(|active| active.id() == room) else {
-                    let _ = events.send(Event::HistoryLoaded {
+                    let _ = events.send(Event::Room(RoomEvent::HistoryLoaded {
                         room,
                         direction: Direction::Around,
                         history: History::Failed,
-                    });
+                    }));
                     return true;
                 };
                 let event = match parse_item(&item) {
@@ -371,13 +371,13 @@ impl Matrix {
                     None => false,
                 };
                 if !found {
-                    let _ = events.send(Event::RoomError {
+                    let _ = events.send(Event::Room(RoomEvent::RoomError {
                         room: room.clone(),
                         message: "Icebreak couldn't find that message.".into(),
-                    });
+                    }));
                 }
                 // Said before the window is published; see RoomCommand::Around.
-                let _ = events.send(Event::HistoryLoaded {
+                let _ = events.send(Event::Room(RoomEvent::HistoryLoaded {
                     room,
                     direction: Direction::Around,
                     history: if found {
@@ -385,7 +385,7 @@ impl Matrix {
                     } else {
                         History::Failed
                     },
-                });
+                }));
                 publish_timeline(active, client, &self.media_sender, events).await;
             }
             Command::Room(RoomCommand::Present(room)) => {
@@ -418,12 +418,12 @@ impl Matrix {
                 }
                 let result = session.recover(&key).await;
                 self.trusted = session.device_is_trusted().await.unwrap_or(false);
-                let _ = events.send(Event::Trust {
+                let _ = events.send(Event::Account(AccountEvent::Trust {
                     trusted: self.trusted,
                     error: result.err().map(
                         |_| "Recovery failed. Check your recovery key and connection, then retry.",
                     ),
-                });
+                }));
                 self.restart_sync = true;
             }
             Command::Account(AccountCommand::RefreshTrust) => {
@@ -435,12 +435,12 @@ impl Matrix {
                 if !self.trusted {
                     voice.command(voice::Command::Leave);
                 }
-                let _ = events.send(Event::Trust {
+                let _ = events.send(Event::Account(AccountEvent::Trust {
                     trusted: result.as_ref().copied().unwrap_or(false),
                     error: result.err().map(
                         |_| "Could not check device verification. Check your connection and retry.",
                     ),
-                });
+                }));
             }
             Command::Account(AccountCommand::RetrySync) => self.restart_sync = true,
             Command::Account(AccountCommand::Logout) => {
@@ -450,7 +450,7 @@ impl Matrix {
                 }
                 match session.logout().await {
                     Ok(()) => {
-                        let _ = events.send(Event::LoggedOut);
+                        let _ = events.send(Event::Account(AccountEvent::LoggedOut));
                         return false;
                     }
                     Err(_) => {

@@ -82,8 +82,12 @@ fn a_start_asks_for_the_gif_pickers_home_and_favourites_once() {
     assert_eq!(asks(&app.apply(snapshot())), 2);
     // Discord failing doesn't make every later snapshot ask again; opening the
     // picker does.
-    app.apply(Event::GifCategories(Err("down".into())));
-    app.apply(Event::FavoriteGifs(Err("down".into())));
+    app.apply(Event::Expressions(ExpressionEvent::GifCategories(Err(
+        "down".into(),
+    ))));
+    app.apply(Event::Expressions(ExpressionEvent::FavoriteGifs(Err(
+        "down".into(),
+    ))));
     assert_eq!(asks(&app.apply(snapshot())), 0);
 }
 
@@ -98,15 +102,17 @@ fn discords_list_of_favourite_gifs_is_what_is_fetched_ahead() {
     };
     let favorite = |name: &str, src: &str| FavoriteGif::of(&gif(name, src), &[]);
     // The list kept on disk may be out of date, and fetches nothing.
-    let kept = app.apply(Event::KeptFavoriteGifs(vec![favorite("old", "old.webp")]));
+    let kept = app.apply(Event::Expressions(ExpressionEvent::KeptFavoriteGifs(vec![
+        favorite("old", "old.webp"),
+    ])));
     assert!(kept.is_empty());
     // Each picture once.
-    let effects = app.apply(Event::FavoriteGifs(Ok(vec![
+    let effects = app.apply(Event::Expressions(ExpressionEvent::FavoriteGifs(Ok(vec![
         favorite("one", "one.webp"),
         favorite("again", "one.webp"),
         favorite("two", "two.webp"),
         favorite("none", ""),
-    ])));
+    ]))));
     assert!(matches!(
         effects.as_slice(),
         [Effect::Backend(Command::Expressions(ExpressionCommand::PrefetchFavorites(urls)))]
@@ -117,7 +123,9 @@ fn discords_list_of_favourite_gifs_is_what_is_fetched_ahead() {
 #[test]
 fn no_favourite_gifs_left_still_lets_go_of_those_kept() {
     let mut app = new_application();
-    let effects = app.apply(Event::FavoriteGifs(Ok(vec![])));
+    let effects = app.apply(Event::Expressions(ExpressionEvent::FavoriteGifs(Ok(
+        vec![],
+    ))));
     assert!(matches!(
         effects.as_slice(),
         [Effect::Backend(Command::Expressions(ExpressionCommand::PrefetchFavorites(urls)))]
@@ -172,10 +180,10 @@ fn favourite_gifs_show_from_disk_and_stars_wait_for_discords() {
     }));
     app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
     app.dispatch(Action::SelectRoom("discord:10:21".into()));
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "discord:10:21".into(),
         messages: timeline(vec![with_gif]),
-    });
+    }));
     assert!(app.state.message("e:$1").is_some());
     let backend = |effects: Vec<Effect>| -> Vec<Command> {
         effects
@@ -197,7 +205,9 @@ fn favourite_gifs_show_from_disk_and_stars_wait_for_discords() {
         ..gif.clone()
     };
     let old = FavoriteGif::of(&other("old"), &[]);
-    app.apply(Event::KeptFavoriteGifs(vec![old.clone()]));
+    app.apply(Event::Expressions(ExpressionEvent::KeptFavoriteGifs(vec![
+        old.clone(),
+    ])));
     assert!(app.state.is_favorite_gif(&old.url));
     // A click meanwhile shows at once, and waits for Discord's favourites,
     // so what another client changed meanwhile stays.
@@ -210,7 +220,11 @@ fn favourite_gifs_show_from_disk_and_stars_wait_for_discords() {
     assert!(app.state.is_favorite_gif(&gif.url));
     assert!(app.state.favorite_gifs_changed > changed);
     let elsewhere = FavoriteGif::of(&other("new"), &[]);
-    let saved = backend(app.apply(Event::FavoriteGifs(Ok(vec![elsewhere.clone()]))));
+    let saved = backend(
+        app.apply(Event::Expressions(ExpressionEvent::FavoriteGifs(Ok(vec![
+            elsewhere.clone(),
+        ])))),
+    );
     // Their pictures are fetched ahead as well, which
     // `discords_list_of_favourite_gifs_is_what_is_fetched_ahead` covers; what
     // Discord is told is the set of favourites.
@@ -230,7 +244,9 @@ fn favourite_gifs_show_from_disk_and_stars_wait_for_discords() {
     );
     assert!(app.state.is_favorite_gif(&gif.url) && !app.state.is_favorite_gif(&old.url));
     // Those kept on disk don't replace Discord's.
-    app.apply(Event::KeptFavoriteGifs(vec![old]));
+    app.apply(Event::Expressions(ExpressionEvent::KeptFavoriteGifs(vec![
+        old,
+    ])));
     assert!(app.state.is_favorite_gif(&elsewhere.url));
 
     // Its star again takes it out.
@@ -264,10 +280,10 @@ fn the_gif_picker_searches_sends_and_keeps_favorites() {
     }));
     app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
     app.dispatch(Action::SelectRoom("discord:10:21".into()));
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "discord:10:21".into(),
         messages: timeline(vec![]),
-    });
+    }));
     assert!(app.state.can_pick_gifs());
     let gif = |name: &str| Gif {
         id: Some(format!("id-{name}")),
@@ -294,14 +310,16 @@ fn the_gif_picker_searches_sends_and_keeps_favorites() {
         asked.is_empty(),
         "the start asked for the home and the favourites"
     );
-    app.apply(Event::GifCategories(Ok((
+    app.apply(Event::Expressions(ExpressionEvent::GifCategories(Ok((
         vec![GifCategory {
             name: "happy".into(),
             src: "https://static.klipy.com/happy.webp".into(),
         }],
         Some(gif("trend")),
+    )))));
+    app.apply(Event::Expressions(ExpressionEvent::FavoriteGifs(Ok(
+        vec![],
     ))));
-    app.apply(Event::FavoriteGifs(Ok(vec![])));
     app.dispatch(Action::CloseGifs);
     assert!(backend(app.dispatch(Action::OpenGifs)).is_empty());
 
@@ -313,10 +331,10 @@ fn the_gif_picker_searches_sends_and_keeps_favorites() {
         [Command::Expressions(ExpressionCommand::Gifs(Some(query)))] if query == "happy"
     ));
     assert_eq!(app.state.gifs.view, GifView::Search);
-    app.apply(Event::Gifs {
+    app.apply(Event::Expressions(ExpressionEvent::Gifs {
         query: Some("happy".into()),
         result: Ok(vec![gif("cat"), gif("dog")]),
-    });
+    }));
     let shown = |names: &[&str]| -> Vec<(String, u32, u32)> {
         names
             .iter()
@@ -351,7 +369,7 @@ fn the_gif_picker_searches_sends_and_keeps_favorites() {
     // fetched again larger, once; the smaller one shows until it comes.
     let src = gif("dog").src;
     let came = |app: &mut Application, width: u32, picture: bool| {
-        app.apply(Event::GifPicture {
+        app.apply(Event::Expressions(ExpressionEvent::GifPicture {
             url: src.clone(),
             picture: picture.then(|| {
                 Arc::new(Picture {
@@ -360,7 +378,7 @@ fn the_gif_picker_searches_sends_and_keeps_favorites() {
                     ..Default::default()
                 })
             }),
-        });
+        }));
     };
     let shown_width = |app: &Application| match &app.state.gifs.pictures[&src].picture {
         GifPicture::Shown(picture) => picture.width,
@@ -445,13 +463,13 @@ fn the_gif_picker_searches_sends_and_keeps_favorites() {
 
     // Favourites changed elsewhere replace these; starring one again takes
     // it out.
-    app.apply(Event::FavoriteGifs(Ok(vec![
+    app.apply(Event::Expressions(ExpressionEvent::FavoriteGifs(Ok(vec![
         FavoriteGif::of(&gif("dog"), &[]),
         FavoriteGif {
             order: 7,
             ..FavoriteGif::of(&gif("wave"), &[])
         },
-    ])));
+    ]))));
     app.dispatch(Action::ShowGifs(GifView::Favorites));
     let shown: Vec<&str> = app
         .state

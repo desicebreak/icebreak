@@ -65,10 +65,10 @@ fn interact(
     let discord = match discord {
         Ok(discord) => discord.clone(),
         Err(why) => {
-            let _ = events.send(Event::InteractionFailed {
+            let _ = events.send(Event::Apps(AppsEvent::InteractionFailed {
                 nonce,
                 reason: why.to_owned(),
-            });
+            }));
             return;
         }
     };
@@ -83,13 +83,13 @@ fn interact(
         match sent {
             Ok(true) => {}
             Ok(false) => {
-                let _ = events.send(Event::InteractionSettled(nonce));
+                let _ = events.send(Event::Apps(AppsEvent::InteractionSettled(nonce)));
             }
             Err(error) => {
-                let _ = events.send(Event::InteractionFailed {
+                let _ = events.send(Event::Apps(AppsEvent::InteractionFailed {
                     nonce,
                     reason: refused(&error),
-                });
+                }));
             }
         }
     });
@@ -99,9 +99,11 @@ fn interact(
 /// or missing answer as [`interact`] does.
 fn run_command(run: CommandRun, discord: Result<&Discord, &str>, events: &UnboundedSender<Event>) {
     let nonce = run.nonce.clone();
-    let failed = |reason: String| Event::InteractionFailed {
-        nonce: nonce.clone(),
-        reason,
+    let failed = |reason: String| {
+        Event::Apps(AppsEvent::InteractionFailed {
+            nonce: nonce.clone(),
+            reason,
+        })
     };
     let discord = match discord {
         Ok(discord) => discord.clone(),
@@ -122,13 +124,13 @@ fn run_command(run: CommandRun, discord: Result<&Discord, &str>, events: &Unboun
         match discord.run_command(command, paths).await {
             Ok(true) => {}
             Ok(false) => {
-                let _ = events.send(Event::InteractionSettled(nonce));
+                let _ = events.send(Event::Apps(AppsEvent::InteractionSettled(nonce)));
             }
             Err(error) => {
-                let _ = events.send(Event::InteractionFailed {
+                let _ = events.send(Event::Apps(AppsEvent::InteractionFailed {
                     nonce,
                     reason: refused(&error),
-                });
+                }));
             }
         }
     });
@@ -149,7 +151,10 @@ fn autocomplete(run: CommandRun, discord: Result<&Discord, &str>, events: &Unbou
         let nonce = command.nonce.clone();
         match discord.autocomplete(command).await {
             Ok(Some(choices)) => {
-                let _ = events.send(Event::AutocompleteChoices { nonce, choices });
+                let _ = events.send(Event::Apps(AppsEvent::AutocompleteChoices {
+                    nonce,
+                    choices,
+                }));
             }
             Ok(None) => {}
             Err(error) => tracing::debug!("an autocomplete failed: {error:#}"),
@@ -260,26 +265,28 @@ fn for_discord(interaction: Interaction) -> (DiscordInteraction, Vec<PathBuf>) {
 /// event, or gives back any other live event.
 pub(super) fn live(live: Live, events: &UnboundedSender<Event>) -> Option<Live> {
     let event = match live {
-        Live::InteractionCreated { nonce, id } => Event::InteractionCreated { nonce, id },
-        Live::InteractionSuccess { nonce } => Event::InteractionSucceeded(nonce),
-        Live::InteractionFailure { nonce, reason } => Event::InteractionFailed {
+        Live::InteractionCreated { nonce, id } => {
+            Event::Apps(AppsEvent::InteractionCreated { nonce, id })
+        }
+        Live::InteractionSuccess { nonce } => Event::Apps(AppsEvent::InteractionSucceeded(nonce)),
+        Live::InteractionFailure { nonce, reason } => Event::Apps(AppsEvent::InteractionFailed {
             nonce,
             reason: interactions::failure_reason(reason).into(),
-        },
-        Live::InteractionModal(form) => Event::InteractionModal(form),
-        Live::InteractionPage(page) => Event::InteractionFailed {
+        }),
+        Live::InteractionModal(form) => Event::Apps(AppsEvent::InteractionModal(form)),
+        Live::InteractionPage(page) => Event::Apps(AppsEvent::InteractionFailed {
             nonce: page["nonce"].as_str().unwrap_or_default().to_owned(),
             reason: "This app opens a page Icebreak can't show. Use it in Discord.".into(),
-        },
+        }),
         // Only the newest autocomplete's, which [`autocomplete`] passes on.
         Live::AutocompleteChoices { .. } => return None,
-        Live::CommandIndexStale(stale) => Event::CommandIndexChanged {
+        Live::CommandIndexStale(stale) => Event::Apps(AppsEvent::CommandIndexChanged {
             guild: match stale {
                 icebreak_discord_api::commands::Stale::Guild { guild, .. } => Some(guild),
                 icebreak_discord_api::commands::Stale::All
                 | icebreak_discord_api::commands::Stale::User => None,
             },
-        },
+        }),
         other => return Some(other),
     };
     let _ = events.send(event);

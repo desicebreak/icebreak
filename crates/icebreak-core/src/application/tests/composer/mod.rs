@@ -7,10 +7,10 @@ use super::*;
 /// draft and its reply.
 fn editing_app() -> Application {
     let mut app = connected();
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![message("e:$bob", false), message("e:$mine", true)]),
-    });
+    }));
     app
 }
 

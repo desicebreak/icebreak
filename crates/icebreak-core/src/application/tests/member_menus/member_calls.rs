@@ -19,7 +19,7 @@ fn calling_someone_starts_the_dm_and_then_its_call() {
         [Effect::Backend(Command::People(PeopleCommand::StartDm { id, discord: true }))] if id == "4"
     ));
     assert!(app.pending_call);
-    app.apply(Event::DmStarted(Err("no".into())));
+    app.apply(Event::People(PeopleEvent::DmStarted(Err("no".into()))));
     assert!(!app.pending_call, "nothing to call once it failed");
     assert!(
         matches!(
@@ -28,7 +28,7 @@ fn calling_someone_starts_the_dm_and_then_its_call() {
         ),
         "Cara isn't a friend, and can be called all the same"
     );
-    app.apply(Event::DmStarted(Err("no".into())));
+    app.apply(Event::People(PeopleEvent::DmStarted(Err("no".into()))));
     assert!(
         app.dispatch(Action::CallPerson("1".into())).is_empty(),
         "not oneself"
@@ -61,7 +61,7 @@ fn a_call_from_a_menu_asks_first_unless_told_not_to() {
         [Effect::Backend(Command::People(PeopleCommand::StartDm { id, discord: true }))] if id == "4"
     ));
     assert!(app.state.person_dialog.is_none());
-    app.apply(Event::DmStarted(Err("no".into())));
+    app.apply(Event::People(PeopleEvent::DmStarted(Err("no".into()))));
     app.dispatch(Action::SkipCallPrompt(true));
     assert!(matches!(
         app.dispatch(ask()).as_slice(),
@@ -144,11 +144,11 @@ fn inviting_someone_sends_them_a_link_to_the_first_channel_by_position() {
         invite(&mut app, SERVER).is_empty(),
         "Cara is shown as its member"
     );
-    app.apply(Event::InviteSent {
+    app.apply(Event::Server(ServerEvent::InviteSent {
         user: "3".into(),
         room: "discord:50:54".into(),
         result: Err("Couldn't send the invite: no".into()),
-    });
+    }));
     assert_eq!(
         app.state.notice.as_deref(),
         Some("Couldn't send the invite: no")

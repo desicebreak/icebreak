@@ -111,10 +111,10 @@ fn the_owner_reorders_roles_and_saves_the_order_first() {
     moved.roles[0].position = 2;
     moved.roles[1].position = 1;
     moved.roles.sort_by_key(|role| -role.position);
-    app.apply(Event::ServerSettingsSaved {
+    app.apply(Event::Server(ServerEvent::ServerSettingsSaved {
         server: "discord:10".into(),
         result: Ok(ServerSettingsPage::Roles(moved)),
-    });
+    }));
     assert!(!app.state.server_settings.as_ref().unwrap().changed());
     assert_eq!(roles_of(&app).order, ["30", "40", "20"]);
 }
@@ -124,21 +124,21 @@ fn a_role_changed_elsewhere_reaches_the_open_role_but_not_its_draft() {
     let mut app = roles_page();
     app.dispatch(Action::Roles(RoleInput::Open(Some("30".into()))));
     app.dispatch(Action::Roles(RoleInput::Name("Mine".into())));
-    app.apply(Event::ServerRoleChanged {
+    app.apply(Event::Server(ServerEvent::ServerRoleChanged {
         server: "discord:10".into(),
         role: Box::new(RoleDetail {
             hoist: true,
             ..detail("30", "Theirs", 1, 0)
         }),
-    });
+    }));
     let page = roles_of(&app);
     let draft = page.open.as_ref().unwrap();
     assert_eq!((draft.name.as_str(), draft.hoist), ("Mine", true));
     assert_eq!(page.role("30").unwrap().members, 1, "the count stays");
-    app.apply(Event::ServerRoleDeleted {
+    app.apply(Event::Server(ServerEvent::ServerRoleDeleted {
         server: "discord:10".into(),
         role: "30".into(),
-    });
+    }));
     assert!(roles_of(&app).open.is_none());
 }
 
@@ -156,10 +156,10 @@ fn making_copying_and_deleting_go_at_once_and_open_what_they_made() {
         role.members = 0;
     }
     made.open = Some("50".into());
-    app.apply(Event::ServerSettingsSaved {
+    app.apply(Event::Server(ServerEvent::ServerSettingsSaved {
         server: "discord:10".into(),
         result: Ok(ServerSettingsPage::Roles(made)),
-    });
+    }));
     assert_eq!(roles_of(&app).open.as_ref().unwrap().id, "50");
     assert!(!app.state.server_settings.as_ref().unwrap().saving);
     assert_eq!(roles_of(&app).role("30").unwrap().members, 1);
@@ -172,10 +172,10 @@ fn making_copying_and_deleting_go_at_once_and_open_what_they_made() {
         panic!("a copy");
     };
     assert_eq!((role.id.as_str(), name.as_str()), ("30", "Helpers copy"));
-    app.apply(Event::ServerSettingsSaved {
+    app.apply(Event::Server(ServerEvent::ServerSettingsSaved {
         server: "discord:10".into(),
         result: Err("no".into()),
-    });
+    }));
     assert!(
         app.dispatch(Action::Roles(RoleInput::Duplicate("40".into())))
             .is_empty()
@@ -210,11 +210,11 @@ fn manage_members_lists_adds_and_removes_members() {
         username: Some(name.to_lowercase()),
         avatar: format!("https://cdn/{id}.png"),
     };
-    app.apply(Event::RoleHolders {
+    app.apply(Event::Server(ServerEvent::RoleHolders {
         server: "discord:10".into(),
         role: "30".into(),
         result: Ok(vec![member("2", "Bob"), member("3", "Carol")]),
-    });
+    }));
     app.dispatch(Action::Roles(RoleInput::MemberSearch("car".into())));
     assert_eq!(roles_of(&app).shown_members().len(), 1);
 
@@ -224,27 +224,27 @@ fn manage_members_lists_adds_and_removes_members() {
         role_action(app.dispatch(Action::Roles(RoleInput::Confirm))),
         RoleAction::RemoveMember { role, member } if role == "30" && member == "3"
     ));
-    app.apply(Event::RoleHolders {
+    app.apply(Event::Server(ServerEvent::RoleHolders {
         server: "discord:10".into(),
         role: "30".into(),
         result: Ok(vec![member("2", "Bob")]),
-    });
-    app.apply(Event::RoleCount {
+    }));
+    app.apply(Event::Server(ServerEvent::RoleCount {
         server: "discord:10".into(),
         role: "30".into(),
         count: 1,
-    });
+    }));
 
     // Add Members finds those without the role.
     assert!(matches!(
         role_action(app.dispatch(Action::Roles(RoleInput::AddMembers))),
         RoleAction::FindMembers(query) if query.is_empty()
     ));
-    app.apply(Event::RoleCandidates {
+    app.apply(Event::Server(ServerEvent::RoleCandidates {
         server: "discord:10".into(),
         query: String::new(),
         members: vec![member("2", "Bob"), member("4", "Dave")],
-    });
+    }));
     let found: Vec<String> = roles_of(&app)
         .adding
         .as_ref()
@@ -325,14 +325,14 @@ fn integrations_makes_webhooks_and_asks_before_deleting_one() {
         name: "Deploy Bot".into(),
         token: Some("tok".into()),
     };
-    app.apply(Event::ServerSettingsLoaded {
+    app.apply(Event::Server(ServerEvent::ServerSettingsLoaded {
         server: "discord:10".into(),
         section: SettingsSection::Integrations,
         result: Ok(ServerSettingsPage::Integrations {
             webhooks: Some(vec![hook.clone()]),
             integrations: None,
         }),
-    });
+    }));
 
     // No name typed: Discord's client names it itself.
     let effects = app.dispatch(Action::ServerExtra(ServerExtraInput::CreateWebhook));
@@ -340,14 +340,14 @@ fn integrations_makes_webhooks_and_asks_before_deleting_one() {
         extra_action(&effects),
         Some(ServerSettingsExtraAction::CreateWebhook { name, .. }) if name == "Captain Hook"
     ));
-    app.apply(Event::ServerSettingsExtraDone {
+    app.apply(Event::Server(ServerEvent::ServerSettingsExtraDone {
         server: "discord:10".into(),
         result: Ok(ServerSettingsExtraOutcome::WebhookCreated(ServerWebhook {
             id: "wh2".into(),
             name: "Captain Hook".into(),
             ..hook
         })),
-    });
+    }));
 
     // Delete asks first; Cancel keeps it, Delete in the question sends.
     let effects = app.dispatch(Action::ServerExtra(ServerExtraInput::DeleteWebhook(
@@ -367,10 +367,10 @@ fn integrations_makes_webhooks_and_asks_before_deleting_one() {
         extra_action(&effects),
         Some(ServerSettingsExtraAction::DeleteWebhook { id }) if id == "wh1"
     ));
-    app.apply(Event::ServerSettingsExtraDone {
+    app.apply(Event::Server(ServerEvent::ServerSettingsExtraDone {
         server: "discord:10".into(),
         result: Ok(ServerSettingsExtraOutcome::WebhookDeleted("wh1".into())),
-    });
+    }));
     let Some(SettingsPage::Integrations(page)) = &app.state.server_settings.as_ref().unwrap().page
     else {
         panic!("expected Integrations");
@@ -395,11 +395,11 @@ fn server_template_makes_syncs_and_asks_before_deleting() {
     app.state.discord_online = true;
     app.dispatch(Action::OpenServerSettings("discord:10".into()));
     app.dispatch(Action::ServerSettingsSection(SettingsSection::Template));
-    app.apply(Event::ServerSettingsLoaded {
+    app.apply(Event::Server(ServerEvent::ServerSettingsLoaded {
         server: "discord:10".into(),
         section: SettingsSection::Template,
         result: Ok(ServerSettingsPage::Template(None)),
-    });
+    }));
 
     // A title takes 2 characters, as in Discord's client.
     app.dispatch(Action::ServerExtra(ServerExtraInput::TemplateName(
@@ -425,19 +425,19 @@ fn server_template_makes_syncs_and_asks_before_deleting() {
         creator_name: "Alice".into(),
         is_dirty: false,
     };
-    app.apply(Event::ServerSettingsExtraDone {
+    app.apply(Event::Server(ServerEvent::ServerSettingsExtraDone {
         server: "discord:10".into(),
         result: Ok(ServerSettingsExtraOutcome::TemplateChanged(Some(
             template.clone(),
         ))),
-    });
+    }));
 
     // Sync only while the template is behind the server.
     assert!(
         app.dispatch(Action::ServerExtra(ServerExtraInput::SyncTemplate))
             .is_empty()
     );
-    app.apply(Event::ServerSettingsExtraDone {
+    app.apply(Event::Server(ServerEvent::ServerSettingsExtraDone {
         server: "discord:10".into(),
         result: Ok(ServerSettingsExtraOutcome::TemplateChanged(Some(
             ServerTemplate {
@@ -445,16 +445,16 @@ fn server_template_makes_syncs_and_asks_before_deleting() {
                 ..template
             },
         ))),
-    });
+    }));
     let effects = app.dispatch(Action::ServerExtra(ServerExtraInput::SyncTemplate));
     assert!(matches!(
         extra_action(&effects),
         Some(ServerSettingsExtraAction::SyncTemplate { code }) if code == "tpl123"
     ));
-    app.apply(Event::ServerSettingsExtraDone {
+    app.apply(Event::Server(ServerEvent::ServerSettingsExtraDone {
         server: "discord:10".into(),
         result: Err("Discord refused the change".into()),
-    });
+    }));
 
     // Delete asks first.
     assert!(

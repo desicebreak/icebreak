@@ -50,10 +50,10 @@ pub(super) fn command(
             let discord = match discord {
                 Ok(discord) => discord.clone(),
                 Err(why) => {
-                    let _ = events.send(Event::MfaFinished {
+                    let _ = events.send(Event::Account(AccountEvent::MfaFinished {
                         id,
                         result: Err(why.into()),
-                    });
+                    }));
                     return None;
                 }
             };
@@ -68,17 +68,17 @@ pub(super) fn command(
                         );
                         error.to_string()
                     });
-                let _ = events.send(Event::MfaFinished { id, result });
+                let _ = events.send(Event::Account(AccountEvent::MfaFinished { id, result }));
             });
         }
         Command::Account(AccountCommand::TextMfa(id)) => {
             let discord = match discord {
                 Ok(discord) => discord.clone(),
                 Err(why) => {
-                    let _ = events.send(Event::MfaTexted {
+                    let _ = events.send(Event::Account(AccountEvent::MfaTexted {
                         id,
                         result: Err(why.into()),
-                    });
+                    }));
                     return None;
                 }
             };
@@ -87,7 +87,7 @@ pub(super) fn command(
                     .send_mfa_sms(id)
                     .await
                     .map_err(|error| format!("Discord didn't send a code: {error}"));
-                let _ = events.send(Event::MfaTexted { id, result });
+                let _ = events.send(Event::Account(AccountEvent::MfaTexted { id, result }));
             });
         }
         Command::Account(AccountCommand::CancelMfa(id)) => {
@@ -98,11 +98,11 @@ pub(super) fn command(
         Command::Server(ServerCommand::ServerSettings { server, section }) => {
             let (Ok(discord), Some(guild)) = (discord, discord::parse_server(&server)) else {
                 let why = discord.err().unwrap_or(NOT_DISCORD);
-                let _ = events.send(Event::ServerSettingsLoaded {
+                let _ = events.send(Event::Server(ServerEvent::ServerSettingsLoaded {
                     server,
                     section,
                     result: Err(why.into()),
-                });
+                }));
                 return None;
             };
             let (discord, guild) = (discord.clone(), guild.to_owned());
@@ -205,11 +205,11 @@ pub(super) fn command(
                     );
                     format!("Discord didn't send the server's settings: {error}")
                 });
-                let _ = events.send(Event::ServerSettingsLoaded {
+                let _ = events.send(Event::Server(ServerEvent::ServerSettingsLoaded {
                     server,
                     section,
                     result,
-                });
+                }));
             });
         }
         Command::Server(ServerCommand::ServerPicture { kind, path }) => {
@@ -231,16 +231,20 @@ pub(super) fn command(
                     ServerPicture::Emoji => super::expressions::read_emoji(&path),
                     ServerPicture::Sticker => super::expressions::read_sticker(&path),
                 };
-                let _ = events.send(Event::ServerPicture { kind, path, result });
+                let _ = events.send(Event::Server(ServerEvent::ServerPicture {
+                    kind,
+                    path,
+                    result,
+                }));
             });
         }
         Command::Server(ServerCommand::SaveServerSettings { server, change }) => {
             let (Ok(discord), Some(guild)) = (discord, discord::parse_server(&server)) else {
                 let why = discord.err().unwrap_or(NOT_DISCORD);
-                let _ = events.send(Event::ServerSettingsSaved {
+                let _ = events.send(Event::Server(ServerEvent::ServerSettingsSaved {
                     server,
                     result: Err(why.into()),
-                });
+                }));
                 return None;
             };
             let (discord, guild) = (discord.clone(), guild.to_owned());
@@ -277,23 +281,28 @@ pub(super) fn command(
                     );
                     format!("Couldn't save the changes: {error}")
                 });
-                let _ = events.send(Event::ServerSettingsSaved { server, result });
+                let _ = events.send(Event::Server(ServerEvent::ServerSettingsSaved {
+                    server,
+                    result,
+                }));
             });
         }
         Command::Server(ServerCommand::Bans { server, action }) => {
             let (Ok(discord), Some(guild)) = (discord, discord::parse_server(&server)) else {
                 let why = discord.err().unwrap_or(NOT_DISCORD).to_owned();
                 let _ = events.send(match action {
-                    BansAction::Unban(user) => Event::Unbanned {
+                    BansAction::Unban(user) => Event::Server(ServerEvent::Unbanned {
                         server,
                         user,
                         result: Err(why),
-                    },
-                    BansAction::More(_) | BansAction::Search(_) => Event::BansLoaded {
-                        server,
-                        searched: matches!(action, BansAction::Search(_)),
-                        result: Err(why),
-                    },
+                    }),
+                    BansAction::More(_) | BansAction::Search(_) => {
+                        Event::Server(ServerEvent::BansLoaded {
+                            server,
+                            searched: matches!(action, BansAction::Search(_)),
+                            result: Err(why),
+                        })
+                    }
                 });
                 return None;
             };
@@ -308,11 +317,11 @@ pub(super) fn command(
             let section = SettingsSection::Integrations;
             let (Ok(discord), Some(guild)) = (discord, discord::parse_server(&server)) else {
                 let why = discord.err().unwrap_or(NOT_DISCORD);
-                let _ = events.send(Event::ServerSettingsLoaded {
+                let _ = events.send(Event::Server(ServerEvent::ServerSettingsLoaded {
                     server,
                     section,
                     result: Err(why.into()),
-                });
+                }));
                 return None;
             };
             let (discord, guild) = (discord.clone(), guild.to_owned());
@@ -326,20 +335,20 @@ pub(super) fn command(
                         );
                         format!("Discord didn't send the server's settings: {error}")
                     });
-                let _ = events.send(Event::ServerSettingsLoaded {
+                let _ = events.send(Event::Server(ServerEvent::ServerSettingsLoaded {
                     server,
                     section,
                     result,
-                });
+                }));
             });
         }
         Command::Server(ServerCommand::ServerSettingsExtra { server, action }) => {
             let (Ok(discord), Some(guild)) = (discord, discord::parse_server(&server)) else {
                 let why = discord.err().unwrap_or(NOT_DISCORD).to_owned();
-                let _ = events.send(Event::ServerSettingsExtraDone {
+                let _ = events.send(Event::Server(ServerEvent::ServerSettingsExtraDone {
                     server,
                     result: Err(why),
-                });
+                }));
                 return None;
             };
             let (discord, guild) = (discord.clone(), guild.to_owned());
@@ -369,11 +378,11 @@ async fn bans(
                     tracing::info!(error = format!("{error:#}"), "Discord kept a ban");
                     format!("Couldn't revoke the ban: {error}")
                 });
-            let _ = events.send(Event::Unbanned {
+            let _ = events.send(Event::Server(ServerEvent::Unbanned {
                 server,
                 user,
                 result,
-            });
+            }));
             return;
         }
         BansAction::More(after) => (false, discord.bans(guild, Some(&after)).await),
@@ -385,11 +394,11 @@ async fn bans(
             tracing::warn!(error = format!("{error:#}"), "could not fetch bans");
             format!("Discord didn't send the bans: {error}")
         });
-    let _ = events.send(Event::BansLoaded {
+    let _ = events.send(Event::Server(ServerEvent::BansLoaded {
         server,
         searched,
         result,
-    });
+    }));
 }
 
 /// A ban as Bans shows it: the user's display name, with their username

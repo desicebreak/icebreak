@@ -244,7 +244,7 @@ threads](servers.md#a-channels-list-of-threads).
   CHANNEL_UPDATE changes. Icebreak keeps it with the channel, shared between the
   server's snapshots (`Option<Arc<str>>`), and when a channel opens, renders
   its Discord markup as a message's: mentions by name, custom emoji,
-  Markdown and links. It sends the result (`Event::Topic`) again only when
+  Markdown and links. It sends the result (`RoomEvent::Topic`) again only when
   the topic changes, or when it mentions someone and the names Icebreak knows
   change. The header shows it on one line, after a rule, cut at the last
   word that fits; clicking it shows it in full under the header, with its
@@ -609,7 +609,7 @@ person is ("1.816 Stunden gespielt"). That comes from `GET
 than the profile, so the card doesn't wait for it: `Discord::profile` returns
 at once, and `Discord::badge_levels` asks afterwards, only when a badge has a
 `simple_icon_url` or a link, and gives the card its levels as
-`Event::BadgeLevels`. It also puts them in the kept and saved copy of the
+`PeopleEvent::BadgeLevels`. It also puts them in the kept and saved copy of the
 profile, so the next opening has them from the start, and asks once for each
 kept profile, as Discord's client keeps its answer. Each of its `badges` has a `name` (the kind), an `info_label` (the
 progress), a `current_tier` naming one of its `tiers`, whose `name` is the
@@ -875,7 +875,7 @@ The layers are APNGs on the CDN, 450 by 880 pixels, scaled to the card; each
 picture decodes at no more than `EFFECT_SIZE`, and a layer's is asked for when
 it first plays. An effect's pictures are the size of the card, so they go as
 soon as its card closes (`let_go_of_effect_pictures`) rather than waiting for
-the trim. The backend keeps the last eight effects (`Event::ProfileEffect`);
+the trim. The backend keeps the last eight effects (`PeopleEvent::ProfileEffect`);
 each card's profile points to one by SKU. A layer plays as many times as its
 APNG's `acTL` says, then holds its last frame, as a browser does, and stops
 asking for frames; a file that says 0 plays for as long as its layer shows.
@@ -890,7 +890,7 @@ of type 3 (`profile_frame` in some answers), in `guild_member_profile` before
 `/media/v1/collectibles-shop/{sku}/{id}/static`; the client has no moving
 version of these. `Discord::profile_frame` keeps each SKU's layers, a few
 addresses, for as long as the session runs, so a frame seen once comes with
-its card; the first time, `Event::ProfileFrame` brings it after the card.
+its card; the first time, `PeopleEvent::ProfileFrame` brings it after the card.
 
 The card draws the layers as Discord's stylesheet does, from 12px past each
 side of a small card and 16px past a full one's: a `staple` once past the

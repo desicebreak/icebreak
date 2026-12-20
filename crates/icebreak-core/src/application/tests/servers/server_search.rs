@@ -11,7 +11,7 @@ fn a_server_search_stays_open_in_its_channels_and_jumps_into_them() {
         message: message(item, false),
         thread: None,
     };
-    app.apply(Event::Found {
+    app.apply(Event::Room(RoomEvent::Found {
         place: "discord:10".into(),
         query: "plan".into(),
         sort: icebreak_model::chat::SearchSort::Newest,
@@ -22,14 +22,14 @@ fn a_server_search_stays_open_in_its_channels_and_jumps_into_them() {
             words: "plan".into(),
             indexing_older: false,
         }),
-    });
+    }));
     assert_eq!(app.state.search_shown().unwrap().results.len(), 2);
 
     // A result in #general, open, jumps there at once.
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "discord:10:11".into(),
         messages: vec![message("d:5", false).into()],
-    });
+    }));
     app.dispatch(Action::JumpInRoom {
         room: "discord:10:11".into(),
         item: "d:5".into(),
@@ -63,10 +63,10 @@ fn a_server_search_stays_open_in_its_channels_and_jumps_into_them() {
             false,
         ));
         let messages = items.iter().map(|item| message(item, false)).collect();
-        app.apply(Event::Timeline {
+        app.apply(Event::Room(RoomEvent::Timeline {
             room: "discord:10:13".into(),
             messages: timeline(messages),
-        })
+        }))
     };
     // A window that doesn't reach the last read message stays: the result
     // shows rather than the messages around "d:3".
@@ -305,18 +305,18 @@ fn discord_invites_go_to_a_channel_this_account_may_invite_to() {
         .is_empty(),
         "one link at a time"
     );
-    app.apply(Event::InviteMade {
+    app.apply(Event::Server(ServerEvent::InviteMade {
         room: "discord:10:11".into(),
         result: Ok("elsewhere".into()),
-    });
+    }));
     assert!(
         app.state.invite.as_ref().unwrap().link.is_none(),
         "another channel's"
     );
-    app.apply(Event::InviteMade {
+    app.apply(Event::Server(ServerEvent::InviteMade {
         room: "discord:10:12".into(),
         result: Ok("abc123".into()),
-    });
+    }));
     let invite = app.state.invite.clone().unwrap();
     assert_eq!(invite.link.as_deref(), Some("https://discord.gg/abc123"));
     assert!(!invite.making);
@@ -343,10 +343,10 @@ fn discord_invites_go_to_a_channel_this_account_may_invite_to() {
             }
         ))]
     ));
-    app.apply(Event::InviteMade {
+    app.apply(Event::Server(ServerEvent::InviteMade {
         room: "discord:10:12".into(),
         result: Err("Could not make an invite: no".into()),
-    });
+    }));
     let invite = app.state.invite.clone().unwrap();
     assert_eq!(
         invite.error.as_deref(),
@@ -381,10 +381,10 @@ fn leaving_a_discord_server_asks_first_and_is_not_for_its_owner() {
         [Effect::Backend(Command::Server(ServerCommand::LeaveServer { server }))] if server == "discord:10"
     ));
     assert!(app.dispatch(Action::Leave).is_empty(), "once");
-    app.apply(Event::Left {
+    app.apply(Event::Server(ServerEvent::Left {
         place: server.clone(),
         result: Err("Couldn't leave the server: no".into()),
-    });
+    }));
     let dialog = app.state.leave.clone().unwrap();
     assert!(!dialog.leaving);
     assert_eq!(
@@ -392,10 +392,10 @@ fn leaving_a_discord_server_asks_first_and_is_not_for_its_owner() {
         Some("Couldn't leave the server: no")
     );
     app.dispatch(Action::Leave);
-    app.apply(Event::Left {
+    app.apply(Event::Server(ServerEvent::Left {
         place: server.clone(),
         result: Ok(()),
-    });
+    }));
     assert!(app.state.leave.is_none());
     // Its GUILD_DELETE takes it out of the list, and Icebreak back to the DMs.
     app.apply(discord_event(icebreak_discord_api::service::Snapshot {
@@ -455,10 +455,10 @@ fn server_privacy_reads_saves_and_reverts_on_failure() {
     assert!(app.state.server_privacy.as_ref().unwrap().saving);
 
     // A failure reverts the dialog to the snapshot's values and records the error.
-    app.apply(Event::ServerPrivacySaved {
+    app.apply(Event::Server(ServerEvent::ServerPrivacySaved {
         server,
         result: Err("Couldn't save privacy settings: nope".into()),
-    });
+    }));
     let dialog = app.state.server_privacy.as_ref().unwrap();
     assert!(!dialog.saving);
     assert!(!dialog.privacy.direct_messages);

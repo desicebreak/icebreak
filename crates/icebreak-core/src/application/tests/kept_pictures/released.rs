@@ -14,9 +14,11 @@ fn released_discover_pictures_ignore_late_results_until_requested_again() {
         ));
     }
     assert!(app.requested_pictures.is_empty());
-    let late = || Event::Picture {
-        url: icon(0),
-        picture: Arc::new(Picture::default()),
+    let late = || {
+        Event::Media(MediaEvent::Picture {
+            url: icon(0),
+            picture: Arc::new(Picture::default()),
+        })
     };
     app.apply(late());
     app.apply(late());
@@ -51,10 +53,10 @@ fn custom_emoji_are_requested_only_for_nearby_messages_and_stale_views_are_ignor
         })
         .collect();
     assert!(
-        asked(app.apply(Event::Timeline {
+        asked(app.apply(Event::Room(RoomEvent::Timeline {
             room: "dm".into(),
             messages: timeline(messages)
-        }))
+        })))
         .is_empty()
     );
     let view = |room: &str, from, until| Action::VisibleMessages {
@@ -115,18 +117,18 @@ fn closed_channels_keep_metadata_without_pinning_previews() {
 #[test]
 fn pictures_off_screen_go_once_many_have_arrived() {
     let mut app = connected();
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![ChatMessage {
             avatar: Some("ann.png".into()),
             ..message("e:$ann", false)
         }]),
-    });
+    }));
     let arrive = |app: &mut Application, url: String| {
-        app.apply(Event::Picture {
+        app.apply(Event::Media(MediaEvent::Picture {
             url,
             picture: Arc::new(Picture::default()),
-        });
+        }));
     };
     app.dispatch(Action::LoadPictures(vec!["ann.png".into()]));
     arrive(&mut app, "ann.png".into());
@@ -157,14 +159,14 @@ fn pictures_off_screen_go_once_many_have_arrived() {
 #[test]
 fn decorations_and_nameplates_stay_while_their_people_show() {
     let mut app = connected();
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![ChatMessage {
             avatar: Some("ann.png".into()),
             decoration: Some("ring.png".into()),
             ..message("e:$ann", false)
         }]),
-    });
+    }));
     app.state.members = Some(Ok(Arc::new(vec![ChatMember {
         bot: false,
         decoration: Some("bobs-ring.png".into()),
@@ -180,10 +182,10 @@ fn decorations_and_nameplates_stay_while_their_people_show() {
         .chain((0..=KEPT_PICTURES).map(|index| format!("{index}.png")))
     {
         app.requested_pictures.insert(url.clone());
-        app.apply(Event::Picture {
+        app.apply(Event::Media(MediaEvent::Picture {
             url,
             picture: Arc::new(Picture::default()),
-        });
+        }));
     }
     for shown in ["ring.png", "bobs-ring.png", "plate.png"] {
         assert!(app.state.pictures.contains_key(shown), "{shown} stays");
@@ -209,10 +211,10 @@ fn hidden_nameplates_are_not_kept_with_the_pictures_on_screen() {
         .chain((0..=KEPT_PICTURES).map(|index| format!("{index}.png")))
     {
         app.requested_pictures.insert(url.clone());
-        app.apply(Event::Picture {
+        app.apply(Event::Media(MediaEvent::Picture {
             url,
             picture: Arc::new(Picture::default()),
-        });
+        }));
     }
     assert!(app.state.pictures.contains_key("bobs-ring.png"));
     assert!(!app.state.pictures.contains_key("plate.png"));
@@ -243,7 +245,9 @@ fn profile_effects_are_kept_a_few_at_a_time_and_their_pictures_go_with_the_card(
         ..Cosmetics::default()
     }));
     for sku in 0..10 {
-        app.apply(Event::ProfileEffect(effect(&sku.to_string())));
+        app.apply(Event::People(PeopleEvent::ProfileEffect(effect(
+            &sku.to_string(),
+        ))));
     }
     let kept: Vec<_> = app
         .state
@@ -257,7 +261,7 @@ fn profile_effects_are_kept_a_few_at_a_time_and_their_pictures_go_with_the_card(
         "the last eight"
     );
     // The same one again replaces it rather than adding another.
-    app.apply(Event::ProfileEffect(effect("5")));
+    app.apply(Event::People(PeopleEvent::ProfileEffect(effect("5"))));
     assert_eq!(app.state.profile_effects.len(), 8);
     assert_eq!(app.state.profile_effects.last().unwrap().sku, "5");
     // Open on a profile naming effect 9, only its still picture is asked for.
@@ -284,10 +288,10 @@ fn profile_effects_are_kept_a_few_at_a_time_and_their_pictures_go_with_the_card(
         .chain((0..=KEPT_PICTURES).map(|index| format!("{index}.png")))
     {
         app.requested_pictures.insert(url.clone());
-        app.apply(Event::Picture {
+        app.apply(Event::Media(MediaEvent::Picture {
             url,
             picture: Arc::new(Picture::default()),
-        });
+        }));
     }
     for shown in ["9-still.png#effect", "9-layer.png#effect"] {
         assert!(app.state.pictures.contains_key(shown), "{shown} stays");
@@ -331,10 +335,10 @@ fn a_cards_frame_and_both_banner_pictures_go_with_it() {
     }));
     for url in [layer, banner, moving].into_iter().map(String::from) {
         app.requested_pictures.insert(url.clone());
-        app.apply(Event::Picture {
+        app.apply(Event::Media(MediaEvent::Picture {
             url,
             picture: Arc::new(Picture::default()),
-        });
+        }));
     }
     // They stay while the card shows, and go as it closes, though the trim
     // is far off: each is about the card's size.

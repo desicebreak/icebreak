@@ -39,11 +39,11 @@ pub(super) fn command(
     let (Ok(discord), Some(guild)) = (discord, discord::parse_server(&server)) else {
         let why = discord.err().unwrap_or(NOT_DISCORD).to_owned();
         let _ = events.send(match work {
-            Ok(query) => Event::MembersFound {
+            Ok(query) => Event::Server(ServerEvent::MembersFound {
                 server,
                 query,
                 result: Err(why),
-            },
+            }),
             Err(action) => refused(server, action, why),
         });
         return None;
@@ -53,11 +53,11 @@ pub(super) fn command(
         match work {
             Ok(query) => {
                 let result = members(&discord, &guild, &server, &query, &events).await;
-                let _ = events.send(Event::MembersFound {
+                let _ = events.send(Event::Server(ServerEvent::MembersFound {
                     server,
                     query,
                     result,
-                });
+                }));
             }
             Err(action) => {
                 let event = invites(&discord, &guild, server, action).await;
@@ -71,28 +71,28 @@ pub(super) fn command(
 /// What an invites action answers when it fails.
 fn refused(server: String, action: InvitesAction, why: String) -> Event {
     match action {
-        InvitesAction::Reload => Event::InvitesLoaded {
+        InvitesAction::Reload => Event::Server(ServerEvent::InvitesLoaded {
             server,
             result: Err(why),
-        },
-        InvitesAction::Revoke(code) => Event::InviteRevoked {
+        }),
+        InvitesAction::Revoke(code) => Event::Server(ServerEvent::InviteRevoked {
             server,
             code,
             result: Err(why),
-        },
-        InvitesAction::Pause { .. } => Event::ServerPaused {
+        }),
+        InvitesAction::Pause { .. } => Event::Server(ServerEvent::ServerPaused {
             server,
             result: Err(why),
-        },
+        }),
     }
 }
 
 async fn invites(discord: &Discord, guild: &str, server: String, action: InvitesAction) -> Event {
     match action {
-        InvitesAction::Reload => Event::InvitesLoaded {
+        InvitesAction::Reload => Event::Server(ServerEvent::InvitesLoaded {
             server,
             result: list(discord, guild).await,
-        },
+        }),
         InvitesAction::Revoke(code) => {
             let result = discord
                 .stepping_up(|| discord.revoke_invite(&code))
@@ -101,11 +101,11 @@ async fn invites(discord: &Discord, guild: &str, server: String, action: Invites
                     tracing::info!(error = format!("{error:#}"), "Discord kept an invite");
                     format!("Couldn't revoke the invite: {error}")
                 });
-            Event::InviteRevoked {
+            Event::Server(ServerEvent::InviteRevoked {
                 server,
                 code,
                 result,
-            }
+            })
         }
         InvitesAction::Pause {
             invites,
@@ -119,7 +119,7 @@ async fn invites(discord: &Discord, guild: &str, server: String, action: Invites
                     tracing::info!(error = format!("{error:#}"), "Discord didn't pause");
                     format!("Couldn't save the security actions: {error}")
                 });
-            Event::ServerPaused { server, result }
+            Event::Server(ServerEvent::ServerPaused { server, result })
         }
     }
 }
@@ -189,10 +189,10 @@ pub(super) async fn members(
                 ));
             }
             MembersSearch::Indexing(wait) if attempt < INDEXING_RETRIES => {
-                let _ = events.send(Event::MembersIndexing {
+                let _ = events.send(Event::Server(ServerEvent::MembersIndexing {
                     server: server.to_owned(),
                     query: query.clone(),
-                });
+                }));
                 tokio::time::sleep(Duration::from_secs_f64(wait.clamp(0.0, 60.0))).await;
             }
             MembersSearch::Indexing(_) => break,

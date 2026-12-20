@@ -10,17 +10,17 @@ fn the_new_divider_waits_for_the_newest_page_when_kept_messages_show_first() {
         app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
         app.dispatch(Action::SelectRoom(general.into()));
         app.apply(window(general, Direction::Kept, true));
-        app.apply(Event::Timeline {
+        app.apply(Event::Room(RoomEvent::Timeline {
             room: general.into(),
             messages: timeline(discord_messages(95..=106, &[])),
-        });
+        }));
         app
     };
     let newest = |app: &mut Application, ids: std::ops::RangeInclusive<u64>| {
-        app.apply(Event::Timeline {
+        app.apply(Event::Room(RoomEvent::Timeline {
             room: general.into(),
             messages: timeline(discord_messages(ids, &[])),
-        })
+        }))
     };
     // What was kept holds unread messages, and shows at once, but newer ones
     // may be missing: no divider yet, and the view at its end reads nothing.
@@ -46,11 +46,11 @@ fn the_new_divider_waits_for_the_newest_page_when_kept_messages_show_first() {
 
     // Without the newest page, it goes in from what's kept.
     let mut app = open();
-    app.apply(Event::HistoryLoaded {
+    app.apply(Event::Room(RoomEvent::HistoryLoaded {
         room: general.into(),
         direction: Direction::Latest,
         history: History::Failed,
-    });
+    }));
     assert_eq!(app.state.first_unread.as_deref(), Some("d:104"));
 
     // A newest page that no longer reaches the last read message asks for the
@@ -67,10 +67,10 @@ fn the_new_divider_waits_for_the_newest_page_when_kept_messages_show_first() {
     );
     assert_eq!(app.state.first_unread, None);
     app.apply(window(general, Direction::Around, false));
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: general.into(),
         messages: timeline(discord_messages(90..=115, &[])),
-    });
+    }));
     assert_eq!(app.state.first_unread.as_deref(), Some("d:104"));
 }
 
@@ -82,10 +82,10 @@ fn mark_as_read_on_the_unread_banner_reads_the_channel_and_takes_the_banner_away
     app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
     app.dispatch(Action::SelectRoom(general.into()));
     app.apply(window(general, Direction::Around, true));
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: general.into(),
         messages: timeline(discord_messages(95..=110, &[104])),
-    });
+    }));
     assert!(!app.state.caught_up, "the banner shows");
     assert!(matches!(
         app.dispatch(Action::MarkRead(general.into())).as_slice(),
@@ -113,10 +113,10 @@ fn the_new_divider_marks_the_first_unread_message_until_the_channel_is_left() {
     // The view still at the end of what showed before reads nothing: the
     // divider isn't placed yet.
     assert!(app.dispatch(Action::Reading(true)).is_empty());
-    let effects = app.apply(Event::Timeline {
+    let effects = app.apply(Event::Room(RoomEvent::Timeline {
         room: general.into(),
         messages: timeline(discord_messages(95..=110, &[104])),
-    });
+    }));
     assert!(
         effects.is_empty(),
         "the last read message is loaded, so no earlier history is, and \
@@ -147,10 +147,10 @@ fn the_new_divider_marks_the_first_unread_message_until_the_channel_is_left() {
 
     // Reading the channel and newer messages leave the divider where it is.
     app.apply(unread_channel(false, 110));
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: general.into(),
         messages: timeline(discord_messages(95..=111, &[104])),
-    });
+    }));
     assert_eq!(app.state.first_unread.as_deref(), Some("d:105"));
     assert_eq!(app.state.unread_jump, 1);
     assert!(app.dispatch(Action::JumpToUnread).is_empty());
@@ -165,10 +165,10 @@ fn the_new_divider_marks_the_first_unread_message_until_the_channel_is_left() {
     // The backend answers the messages around the last read one from
     // what it kept, which reaches it.
     app.apply(window(general, Direction::Around, true));
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: general.into(),
         messages: timeline(discord_messages(95..=111, &[104])),
-    });
+    }));
     assert_eq!(app.state.first_unread, None);
     assert!(app.dispatch(Action::JumpToUnread).is_empty());
     assert_eq!(app.state.unread_jump, 2);
@@ -185,10 +185,10 @@ fn mark_unread_reads_up_to_the_message_before_and_holds_until_the_channel_is_lef
     let mut messages = discord_messages(95..=110, &[104]);
     // One later message mentions Alice.
     messages[14].mentions_me = true;
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: general.into(),
         messages: timeline(messages),
-    });
+    }));
     app.dispatch(Action::Reading(true));
     assert!(app.marks_unread("d:107"));
     assert!(!app.marks_unread("d:999"), "not loaded");
@@ -231,10 +231,12 @@ fn mark_unread_reads_up_to_the_message_before_and_holds_until_the_channel_is_lef
 #[test]
 fn a_channel_whose_new_messages_dont_show_reads_once_its_newest_came() {
     let general = "discord:10:21";
-    let latest = |history| Event::HistoryLoaded {
-        room: general.into(),
-        direction: Direction::Latest,
-        history,
+    let latest = |history| {
+        Event::Room(RoomEvent::HistoryLoaded {
+            room: general.into(),
+            direction: Direction::Latest,
+            history,
+        })
     };
     let reads = |effects: &[Effect]| {
         effects
@@ -253,19 +255,19 @@ fn a_channel_whose_new_messages_dont_show_reads_once_its_newest_came() {
     app.dispatch(Action::Reading(true));
     // What was kept on disk shows first; newer messages may come with the
     // newest page.
-    let effects = app.apply(Event::Timeline {
+    let effects = app.apply(Event::Room(RoomEvent::Timeline {
         room: general.into(),
         messages: timeline(discord_messages(95..=103, &[])),
-    });
+    }));
     assert!(!reads(&effects));
     assert!(!reads(&app.apply(latest(History::Failed))));
     assert!(!reads(&app.dispatch(Action::Reading(true))));
 
     // The newest page came with nothing new: no divider, and the channel reads.
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: general.into(),
         messages: timeline(discord_messages(95..=103, &[])),
-    });
+    }));
     let effects = app.apply(latest(History::Loaded {
         start: false,
         present: true,
@@ -283,10 +285,10 @@ fn a_channel_whose_new_messages_dont_show_reads_once_its_newest_came() {
     // what it kept, which reaches it.
     app.apply(window(general, Direction::Around, true));
     app.dispatch(Action::Reading(true));
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: general.into(),
         messages: timeline(discord_messages(95..=106, &[])),
-    });
+    }));
     let effects = app.apply(latest(History::Loaded {
         start: false,
         present: true,

@@ -48,7 +48,7 @@ pub enum RoomCommand {
         key: String,
     },
     /// Who reacted to an item with `key`: up to `limit` of them, after the
-    /// one with id `after`. [`Event::Reactors`] follows.
+    /// one with id `after`. [`RoomEvent::Reactors`] follows.
     Reactors {
         room: String,
         item: String,
@@ -63,7 +63,7 @@ pub enum RoomCommand {
         item: String,
         answers: Vec<u64>,
     },
-    /// Post a poll in a Discord conversation. [`Event::PollPosted`] follows.
+    /// Post a poll in a Discord conversation. [`RoomEvent::PollPosted`] follows.
     SendPoll {
         room: String,
         poll: NewPoll,
@@ -74,7 +74,7 @@ pub enum RoomCommand {
         item: String,
     },
     /// Who voted for `answer` of a Discord poll, as [`RoomCommand::Reactors`]
-    /// asks who reacted. [`Event::Reactors`] follows, with the answer's id
+    /// asks who reacted. [`RoomEvent::Reactors`] follows, with the answer's id
     /// as its key.
     Voters {
         room: String,
@@ -131,16 +131,16 @@ pub enum RoomCommand {
         body: String,
     },
     /// Load the page of history before the room's oldest loaded message;
-    /// [`Event::HistoryLoaded`] follows. A backend loads one page at a time
+    /// [`RoomEvent::HistoryLoaded`] follows. A backend loads one page at a time
     /// per room, and answers at once when the first message is loaded.
     Earlier(String),
     /// Load the page after the newest message of a window of older
-    /// messages, which [`RoomCommand::Around`] opened; [`Event::HistoryLoaded`]
+    /// messages, which [`RoomCommand::Around`] opened; [`RoomEvent::HistoryLoaded`]
     /// follows, and says when the window reached the newest message.
     Later(String),
     /// Show the messages around an item of the open room in place of its
     /// timeline: a window of older messages, unless it reaches the newest.
-    /// [`Event::HistoryLoaded`] answers first; the timeline follows, the
+    /// [`RoomEvent::HistoryLoaded`] answers first; the timeline follows, the
     /// window or, when loading it failed, what was shown. Any page of
     /// history on its way is dropped.
     Around {
@@ -161,18 +161,18 @@ pub enum RoomCommand {
     },
     /// Learn of a Discord thread, by room id, so it lists while it's open,
     /// in place of the open room or `beside` it: Discord tells a user
-    /// account only of the threads it's in. [`Event::ThreadOpened`] follows.
+    /// account only of the threads it's in. [`RoomEvent::ThreadOpened`] follows.
     OpenThread {
         room: String,
         beside: bool,
     },
-    /// A Discord DM's or server channel's pinned messages; [`Event::Pins`]
+    /// A Discord DM's or server channel's pinned messages; [`RoomEvent::Pins`]
     /// follows.
     Pins {
         room: String,
     },
     /// A Discord DM's or channel's newest [`PEEK_MESSAGES`], to peek at
-    /// without opening or reading it; [`Event::Peeked`] follows. A channel
+    /// without opening or reading it; [`RoomEvent::Peeked`] follows. A channel
     /// kept in memory and up to date answers from there; any other is asked
     /// for that many once, and nothing of them is kept.
     Peek {
@@ -181,20 +181,20 @@ pub enum RoomCommand {
     /// A Discord DM's or channel's unread messages, for the inbox's
     /// Unreads tab: the oldest [`INBOX_UNREADS`] after `after`, the last
     /// item read there, or its newest that many without one;
-    /// [`Event::Unreads`] follows. Nothing is opened, read or kept.
+    /// [`RoomEvent::Unreads`] follows. Nothing is opened, read or kept.
     Unreads {
         room: String,
         after: Option<String>,
     },
     /// This account's recent mentions, the newest first, of the kinds and
     /// from the server the query asks for: Discord's Mentions inbox;
-    /// [`Event::RecentMentions`] follows.
+    /// [`RoomEvent::RecentMentions`] follows.
     RecentMentions(MentionsQuery),
     /// A page of a Discord server channel's threads, by its room id, as its
     /// list of threads or forum shows them: the archived ones from the
     /// `offset`th, or with a `query`, those of any kind whose name it finds;
     /// in a forum, those with some of its `tags`, or all with `match_all`.
-    /// [`Event::Threads`] follows.
+    /// [`RoomEvent::Threads`] follows.
     Threads {
         room: String,
         query: Option<String>,
@@ -210,7 +210,7 @@ pub enum RoomCommand {
         room: String,
     },
     /// The first messages of a Discord forum's posts, by room id, as their
-    /// cards show them, at most ten; [`Event::Posts`] follows.
+    /// cards show them, at most ten; [`RoomEvent::Posts`] follows.
     Posts {
         room: String,
         posts: Vec<String>,
@@ -218,7 +218,7 @@ pub enum RoomCommand {
     /// Start a thread in a Discord server channel, by its room id: from its
     /// `message`, by item, or from none, a `private` one or not, from
     /// `location` in Discord's client, such as "Message".
-    /// [`Event::ThreadStarted`] follows.
+    /// [`RoomEvent::ThreadStarted`] follows.
     StartThread {
         room: String,
         message: Option<String>,
@@ -228,7 +228,7 @@ pub enum RoomCommand {
     },
     /// Post in a Discord forum, by its room id: a post named `title` with
     /// the forum's tags by id, and a first message of `body` and `files`.
-    /// [`Event::ForumPosted`] follows.
+    /// [`RoomEvent::ForumPosted`] follows.
     PostInForum {
         room: String,
         title: String,
@@ -238,7 +238,7 @@ pub enum RoomCommand {
     },
     /// Look for messages a search box's `query`, filters and all, finds: in
     /// a Discord DM, by its room id, or a server, by its server id; a page
-    /// in `sort`'s order from the `offset`th found. [`Event::Found`]
+    /// in `sort`'s order from the `offset`th found. [`RoomEvent::Found`]
     /// follows, more than once while Discord indexes what's searched.
     Search {
         place: String,
@@ -266,7 +266,7 @@ pub enum RoomCommand {
         location: &'static str,
     },
     /// Change a Discord channel's or category's settings, or delete it;
-    /// [`Event::ChannelSaved`] follows.
+    /// [`ServerEvent::ChannelSaved`] follows.
     EditThread {
         room: String,
         edit: ThreadEdit,
@@ -320,7 +320,7 @@ pub enum RoomCommand {
         flags: u64,
     },
     /// Adds a Discord channel, DM or group DM to the account's Favorites, or
-    /// takes it off; [`Event::ChannelFavorited`] follows.
+    /// takes it off; [`RoomEvent::ChannelFavorited`] follows.
     FavoriteChannel {
         room: String,
         favorite: bool,

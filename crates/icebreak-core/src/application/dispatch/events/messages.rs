@@ -14,11 +14,11 @@ pub(super) trait EventsMessages {
 impl EventsMessages for Application {
     fn events_messages(&mut self, event: Event) -> Vec<Effect> {
         match event {
-            Event::HistoryLoaded {
+            Event::Room(RoomEvent::HistoryLoaded {
                 room,
                 direction,
                 history,
-            } => {
+            }) => {
                 if self
                     .state
                     .aside
@@ -30,7 +30,7 @@ impl EventsMessages for Application {
                     return self.history_loaded(direction, history);
                 }
             }
-            Event::SendResult { room, body, result } => {
+            Event::Room(RoomEvent::SendResult { room, body, result }) => {
                 if self.state.sending.as_ref() == Some(&room) {
                     self.state.sending = None;
                 }
@@ -64,7 +64,7 @@ impl EventsMessages for Application {
                     }
                 }
             }
-            Event::EditResult { room, item, result } => {
+            Event::Room(RoomEvent::EditResult { room, item, result }) => {
                 if self.state.sending.as_ref() == Some(&room) {
                     self.state.sending = None;
                 }
@@ -83,13 +83,13 @@ impl EventsMessages for Application {
                     Err(error) => self.state.notice = Some(error),
                 }
             }
-            Event::Forwarded {
+            Event::Room(RoomEvent::Forwarded {
                 request,
                 room,
                 result,
-            } => self.forwarded(request, room, result),
-            Event::PollPosted { room, result } => self.poll_posted(room, result),
-            Event::Draft { room, body } => {
+            }) => self.forwarded(request, room, result),
+            Event::Room(RoomEvent::PollPosted { room, result }) => self.poll_posted(room, result),
+            Event::Room(RoomEvent::Draft { room, body }) => {
                 // Text typed since opening the room wins over the saved draft.
                 if self.state.drafts.get(&room).is_none_or(String::is_empty)
                     && !self.state.compose.contains_key(&room)
@@ -97,7 +97,7 @@ impl EventsMessages for Application {
                     self.state.drafts.insert(room, body);
                 }
             }
-            Event::Saved { room, name, result } => {
+            Event::Media(MediaEvent::Saved { room, name, result }) => {
                 if self.state.selected.as_ref() == Some(&room) {
                     self.state.notice = Some(match result {
                         Ok(()) => format!("Saved {name}."),
@@ -106,18 +106,18 @@ impl EventsMessages for Application {
                 }
             }
             // Asked for just now, from the conversation or the thread beside it.
-            Event::Copied(picture) => match picture {
+            Event::Media(MediaEvent::Copied(picture)) => match picture {
                 Ok(picture) => return vec![Effect::CopyPicture(picture)],
                 Err(error) => self.state.notice = Some(error.into()),
             },
-            Event::Trust { trusted, error } => {
+            Event::Account(AccountEvent::Trust { trusted, error }) => {
                 self.state.busy = false;
                 self.state.trusted = trusted;
                 self.state.notice = error.map(str::to_owned).or_else(|| {
                     (!trusted).then(|| "This device is still unverified. Verify it in another client or enter your recovery key.".into())
                 });
             }
-            Event::Sync(online) => self.state.online = online,
+            Event::Account(AccountEvent::Sync(online)) => self.state.online = online,
             Event::Error(error) => {
                 self.state.busy = false;
                 self.state.notice = Some(error);
@@ -125,18 +125,18 @@ impl EventsMessages for Application {
             // The plugin system tells the application what a hook answered and
             // what a tap saw here, on the path every other event takes.
             #[cfg(feature = "plugins")]
-            Event::Plugin(news) => return self.plugins_news_watched(news),
+            Event::Plugin(PluginEvent::News(news)) => return self.plugins_news_watched(news),
             #[cfg(feature = "plugins")]
-            Event::PluginAnswered {
+            Event::Plugin(PluginEvent::Answered {
                 plugin,
                 call,
                 answer,
-            } => self.plugins_answered(&plugin, call, answer),
+            }) => self.plugins_answered(&plugin, call, answer),
             #[cfg(feature = "plugins")]
-            Event::PluginRate { plugin, note } => self.plugins_rate(&plugin, &note),
+            Event::Plugin(PluginEvent::Rate { plugin, note }) => self.plugins_rate(&plugin, &note),
             #[cfg(feature = "plugins")]
-            Event::SpotifyShared(now) => self.plugins_spotify_shared(now),
-            Event::LoggedOut => {
+            Event::Plugin(PluginEvent::SpotifyShared(now)) => self.plugins_spotify_shared(now),
+            Event::Account(AccountEvent::LoggedOut) => {
                 // Signing out stops the helper too: what it was granted names
                 // the account, and the state reset takes the plugin system
                 // with it. A plugin runs again once Icebreak reopens plugins.

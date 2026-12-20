@@ -7,59 +7,59 @@ use super::*;
 #[derive(Clone)]
 pub enum AppsCommand {
     /// Uses a bot's button or select menu, or submits the form it opened,
-    /// as the person just did. [`Event::InteractionSucceeded`],
-    /// [`Event::InteractionFailed`], [`Event::InteractionModal`] or, with no
-    /// word from Discord, [`Event::InteractionSettled`] follows, by its nonce.
+    /// as the person just did. [`AppsEvent::InteractionSucceeded`],
+    /// [`AppsEvent::InteractionFailed`], [`AppsEvent::InteractionModal`] or, with no
+    /// word from Discord, [`AppsEvent::InteractionSettled`] follows, by its nonce.
     /// See `discord_text/interactions.rs`.
     Interact(Box<Interaction>),
     /// The commands of `room`: its server's command index, or its DM's,
     /// with the user-installed apps'. Sent only once the person types `/`,
     /// never ahead; the service keeps each index until Discord says it
-    /// changed. [`Event::CommandIndex`] follows. See
+    /// changed. [`AppsEvent::CommandIndex`] follows. See
     /// `discord_text/app_commands.rs`.
     CommandIndex { room: String },
     /// Runs an app's command in `room`, as typed or chosen from a menu.
-    /// [`Event::InteractionCreated`] follows once Discord passed it to the
-    /// app, then [`Event::InteractionSucceeded`],
-    /// [`Event::InteractionFailed`], [`Event::InteractionModal`] or
-    /// [`Event::InteractionSettled`], by its nonce. See
+    /// [`AppsEvent::InteractionCreated`] follows once Discord passed it to the
+    /// app, then [`AppsEvent::InteractionSucceeded`],
+    /// [`AppsEvent::InteractionFailed`], [`AppsEvent::InteractionModal`] or
+    /// [`AppsEvent::InteractionSettled`], by its nonce. See
     /// `discord_text/interactions.rs`.
     RunCommand(Box<CommandRun>),
     /// Asks an app for its choices for the option being typed, on a
     /// keystroke in it, once typing pauses for 300 ms.
-    /// [`Event::AutocompleteChoices`] follows for the newest alone; an
+    /// [`AppsEvent::AutocompleteChoices`] follows for the newest alone; an
     /// older one, or one the app didn't answer, gets nothing.
     Autocomplete(Box<CommandRun>),
     /// Hides the ephemeral message `item` in `room`, as Discord's "Dismiss
     /// message" does: only here, with no request, for good.
     DismissEphemeral { room: String, item: String },
     /// Look up what authorizing a Discord application from the link
-    /// whose query this is would do. [`Event::OAuthResolved`] follows.
+    /// whose query this is would do. [`AppsEvent::OAuthResolved`] follows.
     ResolveOAuth { query: String },
     /// Authorize the application the link whose query this is names,
     /// in the server by its Discord id when it installs to one.
-    /// [`Event::OAuthAuthorized`] follows.
+    /// [`AppsEvent::OAuthAuthorized`] follows.
     AuthorizeOAuth {
         query: String,
         guild: Option<String>,
     },
     /// List the accounts linked to the Discord account and the apps it
-    /// authorized; [`Event::ConnectedAppsLoaded`] follows.
+    /// authorized; [`AppsEvent::ConnectedAppsLoaded`] follows.
     LoadConnectedApps,
     /// Show a linked account on the profile or not, or what it does as the
-    /// status or not; [`Event::LinkedAccountChanged`] follows.
+    /// status or not; [`AppsEvent::LinkedAccountChanged`] follows.
     SetLinkedAccount {
         kind: String,
         id: String,
         on_profile: Option<bool>,
         show_activity: Option<bool>,
     },
-    /// Unlink an account; [`Event::LinkedAccountChanged`] follows.
+    /// Unlink an account; [`AppsEvent::LinkedAccountChanged`] follows.
     RemoveLinkedAccount { kind: String, id: String },
     /// Ask where to sign in to link an account of `kind`;
-    /// [`Event::LinkAccountAt`] follows.
+    /// [`AppsEvent::LinkAccountAt`] follows.
     LinkAccount { kind: String },
-    /// Take back an app's authorization, by its id; [`Event::Deauthorized`]
+    /// Take back an app's authorization, by its id; [`AppsEvent::Deauthorized`]
     /// follows.
     Deauthorize { id: String },
 }

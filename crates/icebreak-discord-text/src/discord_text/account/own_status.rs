@@ -32,19 +32,19 @@ pub(super) fn own_status(
                         shown
                     };
                     let kept = |profile| {
-                        let _ = events.send(Event::KeptProfile {
+                        let _ = events.send(Event::People(PeopleEvent::KeptProfile {
                             user: user.clone(),
-                            profile: framed(profile),
-                        });
+                            profile: Box::new(framed(profile)),
+                        }));
                     };
                     let profile = match discord.profile(&guild, &user, kept).await {
                         Ok(profile) => profile,
                         Err(error) => {
                             tracing::warn!(%error, "could not fetch a Discord profile");
-                            let _ = events.send(Event::Profile {
+                            let _ = events.send(Event::People(PeopleEvent::Profile {
                                 user,
                                 result: Err(error.to_string()),
-                            });
+                            }));
                             return;
                         }
                     };
@@ -58,10 +58,10 @@ pub(super) fn own_status(
                         .clone()
                         .filter(|sku| frame && discord.kept_frame(sku).is_none());
                     let mut badges = profile.badges.clone();
-                    let _ = events.send(Event::Profile {
+                    let _ = events.send(Event::People(PeopleEvent::Profile {
                         user: user.clone(),
-                        result: Ok(framed(profile)),
-                    });
+                        result: Ok(Box::new(framed(profile))),
+                    }));
                     // The effect and the badges' levels come after the card is
                     // on screen, and together, as neither waits for the other.
                     let effect_events = events.clone();
@@ -70,8 +70,9 @@ pub(super) fn own_status(
                         let Some(sku) = effect else { return };
                         match effect_discord.profile_effect(&sku).await {
                             Ok(Some(effect)) => {
-                                let _ = effect_events
-                                    .send(Event::ProfileEffect(Arc::new((&*effect).into())));
+                                let _ = effect_events.send(Event::People(
+                                    PeopleEvent::ProfileEffect(Arc::new((&*effect).into())),
+                                ));
                             }
                             Ok(None) => {}
                             Err(error) => {
@@ -84,29 +85,29 @@ pub(super) fn own_status(
                             return;
                         }
                         if discord.badge_levels(&guild, &user, &mut badges).await {
-                            let _ = events.send(Event::BadgeLevels {
+                            let _ = events.send(Event::People(PeopleEvent::BadgeLevels {
                                 user: user.clone(),
                                 badges: chat_badges(std::mem::take(&mut badges)),
-                            });
+                            }));
                         }
                     };
                     // The note this account keeps on them fills the full profile's.
                     let note_task = async {
                         if let Ok(note) = discord.note(&user).await {
-                            let _ = events.send(Event::Note {
+                            let _ = events.send(Event::People(PeopleEvent::Note {
                                 user: user.clone(),
                                 result: Ok(note),
-                            });
+                            }));
                         }
                     };
                     let frame_task = async {
                         let Some(sku) = frame_sku else { return };
                         match discord.profile_frame(&sku).await {
                             Ok(Some(layers)) => {
-                                let _ = events.send(Event::ProfileFrame {
+                                let _ = events.send(Event::People(PeopleEvent::ProfileFrame {
                                     user: user.clone(),
                                     frame: layers.iter().map(Into::into).collect(),
-                                });
+                                }));
                             }
                             Ok(None) => {}
                             Err(error) => {
@@ -118,12 +119,12 @@ pub(super) fn own_status(
                     // for the rows it has loaded, as Discord's client asks.
                     let presence_task = async {
                         if let Some(found) = discord.member_presence(&guild, &user).await {
-                            let _ = events.send(Event::ProfilePresence {
+                            let _ = events.send(Event::People(PeopleEvent::ProfilePresence {
                                 user: user.clone(),
                                 presence: discord::presence(found.presence),
                                 activity: found.activity,
                                 activities: found.activities,
-                            });
+                            }));
                         }
                     };
                     tokio::join!(
@@ -136,10 +137,10 @@ pub(super) fn own_status(
                 });
             }
             (discord, _) => {
-                let _ = events.send(Event::Profile {
+                let _ = events.send(Event::People(PeopleEvent::Profile {
                     user,
                     result: Err(discord.err().unwrap_or(NOT_DISCORD).into()),
-                });
+                }));
             }
         }
         return None;
@@ -189,11 +190,11 @@ pub(super) fn own_status(
                             );
                             error.to_string()
                         });
-                    let _ = events.send(Event::FriendAdded(result));
+                    let _ = events.send(Event::People(PeopleEvent::FriendAdded(result)));
                 });
             }
             Err(why) => {
-                let _ = events.send(Event::FriendAdded(Err(why.into())));
+                let _ = events.send(Event::People(PeopleEvent::FriendAdded(Err(why.into()))));
             }
         }
         return None;
@@ -208,11 +209,13 @@ pub(super) fn own_status(
                         .await
                         .map(places_used)
                         .map_err(|error| error.to_string());
-                    let _ = events.send(Event::PlacesUsed(result));
+                    let _ = events.send(Event::Expressions(ExpressionEvent::PlacesUsed(result)));
                 });
             }
             Err(why) => {
-                let _ = events.send(Event::PlacesUsed(Err(why.into())));
+                let _ = events.send(Event::Expressions(ExpressionEvent::PlacesUsed(Err(
+                    why.into()
+                ))));
             }
         }
         return None;
@@ -237,11 +240,13 @@ pub(super) fn own_status(
                         );
                         error.to_string()
                     });
-                    let _ = events.send(Event::CustomStatusSet(result));
+                    let _ = events.send(Event::Account(AccountEvent::CustomStatusSet(result)));
                 });
             }
             Err(why) => {
-                let _ = events.send(Event::CustomStatusSet(Err(why.into())));
+                let _ = events.send(Event::Account(AccountEvent::CustomStatusSet(Err(
+                    why.into()
+                ))));
             }
         }
         return None;
@@ -272,11 +277,15 @@ pub(super) fn own_status(
                             );
                             error.to_string()
                         });
-                    let _ = events.send(Event::SoundboardVolumeSet(result));
+                    let _ = events.send(Event::Expressions(ExpressionEvent::SoundboardVolumeSet(
+                        result,
+                    )));
                 });
             }
             Err(why) => {
-                let _ = events.send(Event::SoundboardVolumeSet(Err(why.into())));
+                let _ = events.send(Event::Expressions(ExpressionEvent::SoundboardVolumeSet(
+                    Err(why.into()),
+                )));
             }
         }
         return None;
@@ -297,11 +306,13 @@ pub(super) fn own_status(
                                 Err(error.to_string())
                             }
                         };
-                    let _ = events.send(Event::SoundCatalog(result));
+                    let _ = events.send(Event::Expressions(ExpressionEvent::SoundCatalog(result)));
                 });
             }
             Err(why) => {
-                let _ = events.send(Event::SoundCatalog(Err(why.into())));
+                let _ = events.send(Event::Expressions(ExpressionEvent::SoundCatalog(Err(
+                    why.into()
+                ))));
             }
         }
         return None;
@@ -324,11 +335,13 @@ pub(super) fn own_status(
                             );
                             error.to_string()
                         });
-                    let _ = events.send(Event::JoinSoundSet(result));
+                    let _ = events.send(Event::Expressions(ExpressionEvent::JoinSoundSet(result)));
                 });
             }
             Err(why) => {
-                let _ = events.send(Event::JoinSoundSet(Err(why.into())));
+                let _ = events.send(Event::Expressions(ExpressionEvent::JoinSoundSet(Err(
+                    why.into()
+                ))));
             }
         }
         return None;
@@ -346,11 +359,11 @@ pub(super) fn own_status(
                         );
                         error.to_string()
                     });
-                    let _ = events.send(Event::ShowGameSet(result));
+                    let _ = events.send(Event::Account(AccountEvent::ShowGameSet(result)));
                 });
             }
             Err(why) => {
-                let _ = events.send(Event::ShowGameSet(Err(why.into())));
+                let _ = events.send(Event::Account(AccountEvent::ShowGameSet(Err(why.into()))));
             }
         }
         return None;
@@ -371,11 +384,11 @@ pub(super) fn own_status(
                         .file_server(&server, source_folder, &target, folder, before)
                         .await
                         .map_err(|error| error.to_string());
-                    let _ = events.send(Event::ServerFiled(result));
+                    let _ = events.send(Event::Server(ServerEvent::ServerFiled(result)));
                 });
             }
             Err(why) => {
-                let _ = events.send(Event::ServerFiled(Err(why.into())));
+                let _ = events.send(Event::Server(ServerEvent::ServerFiled(Err(why.into()))));
             }
         }
         return None;
@@ -392,11 +405,11 @@ pub(super) fn own_status(
                             .map_err(|error| error.to_string()),
                         None => Err("Invalid Discord channel".into()),
                     };
-                    let _ = events.send(Event::ChannelFavorited(result));
+                    let _ = events.send(Event::Room(RoomEvent::ChannelFavorited(result)));
                 });
             }
             Err(why) => {
-                let _ = events.send(Event::ChannelFavorited(Err(why.into())));
+                let _ = events.send(Event::Room(RoomEvent::ChannelFavorited(Err(why.into()))));
             }
         }
         return None;
@@ -411,11 +424,11 @@ pub(super) fn own_status(
                         tracing::warn!(error = format!("{error:#}"), "could not set the status");
                         error.to_string()
                     });
-                    let _ = events.send(Event::StatusSet(result));
+                    let _ = events.send(Event::Account(AccountEvent::StatusSet(result)));
                 });
             }
             Err(why) => {
-                let _ = events.send(Event::StatusSet(Err(why.into())));
+                let _ = events.send(Event::Account(AccountEvent::StatusSet(Err(why.into()))));
             }
         }
         return None;

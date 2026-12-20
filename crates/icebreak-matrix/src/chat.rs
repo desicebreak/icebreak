@@ -65,8 +65,8 @@ use icebreak_model::{
     voice,
 };
 use icebreak_protocol::chat::{
-    AccountCommand, Command, Direction, Event, ForwardFailure, History, MediaCommand, Notification,
-    PeopleCommand, RoomCommand, Start,
+    AccountCommand, AccountEvent, Command, Direction, Event, ForwardFailure, History, MediaCommand,
+    MediaEvent, Notification, PeopleCommand, PeopleEvent, RoomCommand, RoomEvent, Start,
 };
 
 use crate::{
@@ -118,7 +118,7 @@ impl OpenRoom {
         self.timeline.room().room_id().as_str()
     }
 
-    /// How the timeline reaches the room's ends, for [`Event::HistoryLoaded`].
+    /// How the timeline reaches the room's ends, for [`RoomEvent::HistoryLoaded`].
     fn history(&self) -> History {
         History::Loaded {
             start: self.start,

@@ -6,16 +6,16 @@ use super::*;
 /// What the UI asks of a server, its channels and its settings.
 #[derive(Clone)]
 pub enum ServerCommand {
-    /// Fetch public servers for Server Discovery; [`Event::DiscoverLoaded`] follows.
+    /// Fetch public servers for Server Discovery; [`ServerEvent::DiscoverLoaded`] follows.
     DiscoverServers {
         category: Option<u32>,
         query: String,
         offset: u32,
     },
     /// Read and shape an icon file chosen for a new server;
-    /// [`Event::ServerCreateIconRead`] follows.
+    /// [`ServerEvent::ServerCreateIconRead`] follows.
     ReadServerCreateIcon(std::path::PathBuf),
-    /// Create a new Discord server (`POST /guilds`); [`Event::ServerCreated`] follows.
+    /// Create a new Discord server (`POST /guilds`); [`ServerEvent::ServerCreated`] follows.
     CreateServer {
         name: String,
         icon: Option<PickedPicture>,
@@ -45,7 +45,7 @@ pub enum ServerCommand {
     },
     /// Make an invite to a Discord server's channel, by its room id, that
     /// lasts `max_age` seconds, 0 for good, and works `max_uses` times, 0
-    /// for any number; [`Event::InviteMade`] follows.
+    /// for any number; [`ServerEvent::InviteMade`] follows.
     CreateInvite {
         room: String,
         max_age: u32,
@@ -54,22 +54,22 @@ pub enum ServerCommand {
     /// Invite a Discord user to a server: make an invite to its channel,
     /// by its room id, that works once and lasts a day, and send its link
     /// in a message to their DM, opening the DM if need be;
-    /// [`Event::InviteSent`] follows.
+    /// [`ServerEvent::InviteSent`] follows.
     SendInvite {
         user: String,
         room: String,
     },
     /// Look up an invite to a Discord server by its code, before joining
     /// by it; `typed` is what someone typed into Join a Server, if they
-    /// did. [`Event::InviteResolved`] follows.
+    /// did. [`ServerEvent::InviteResolved`] follows.
     ResolveInvite {
         code: String,
         typed: Option<String>,
     },
     /// Join a Discord server by the invite `preview` shows, from Join a
     /// Server, or from a clicked invite link with `from_link`.
-    /// [`Event::JoinCaptcha`] follows for each captcha Discord asks for
-    /// first, and then [`Event::ServerJoined`].
+    /// [`ServerEvent::JoinCaptcha`] follows for each captcha Discord asks for
+    /// first, and then [`ServerEvent::ServerJoined`].
     JoinServer {
         // Boxed: it's the largest command by far.
         preview: Box<InvitePreview>,
@@ -77,14 +77,14 @@ pub enum ServerCommand {
     },
     /// Look up a Discord server's scheduled event by its server and
     /// event ids, with whether this account is interested in it.
-    /// [`Event::EventResolved`] follows.
+    /// [`ServerEvent::EventResolved`] follows.
     ResolveEvent {
         guild: String,
         event: String,
     },
     /// Mark this account interested in the scheduled event `preview`
     /// shows, or no longer interested in it.
-    /// [`Event::EventInterestSet`] follows.
+    /// [`ServerEvent::EventInterestSet`] follows.
     SetEventInterest {
         preview: Box<EventPreview>,
         interested: bool,
@@ -92,7 +92,7 @@ pub enum ServerCommand {
     /// Make a channel or category in a Discord server, by its server id,
     /// inside the category `parent` names by its room id, or a copy of
     /// `copy_of`'s channel, by its room id, with these settings;
-    /// [`Event::ChannelSaved`] follows with the new one's room id.
+    /// [`ServerEvent::ChannelSaved`] follows with the new one's room id.
     CreateChannel {
         server: String,
         kind: ChannelKind,
@@ -101,7 +101,7 @@ pub enum ServerCommand {
         settings: Box<ChannelSettings>,
     },
     /// A Discord channel's or category's settings, by its room id, for its
-    /// dialog; [`Event::ChannelLoaded`] follows.
+    /// dialog; [`ServerEvent::ChannelLoaded`] follows.
     ChannelSettings {
         room: String,
         voice: bool,
@@ -116,36 +116,36 @@ pub enum ServerCommand {
         room: String,
     },
     /// Change a Discord channel's or category's overwrites, by its room id;
-    /// [`Event::OverwritesChanged`] follows.
+    /// [`ServerEvent::OverwritesChanged`] follows.
     ChangeOverwrites {
         room: String,
         change: OverwriteChange,
     },
     /// The names of members a channel's overwrites are for, by their user
-    /// ids; [`Event::OverwriteNames`] follows.
+    /// ids; [`ServerEvent::OverwriteNames`] follows.
     OverwriteNames {
         room: String,
         members: Vec<String>,
     },
-    /// Leave a Discord server, by its server id; [`Event::Left`] follows.
+    /// Leave a Discord server, by its server id; [`ServerEvent::Left`] follows.
     LeaveServer {
         server: String,
     },
     /// Save a Discord server's privacy settings (DMs, message requests,
-    /// activity status, activity joining); [`Event::ServerPrivacySaved`] follows.
+    /// activity status, activity joining); [`ServerEvent::ServerPrivacySaved`] follows.
     SetServerPrivacy {
         server: String,
         privacy: ServerPrivacy,
     },
     /// Delete a Discord server this account owns, confirming with
-    /// two-factor authentication if Discord asks; [`Event::ServerDeleted`]
+    /// two-factor authentication if Discord asks; [`ServerEvent::ServerDeleted`]
     /// follows.
     DeleteServer {
         server: String,
     },
     /// Give a Discord server this account owns to a member, by user id,
     /// with the code Discord emailed or none, confirming with two-factor
-    /// authentication if Discord asks; [`Event::ServerTransferred`]
+    /// authentication if Discord asks; [`ServerEvent::ServerTransferred`]
     /// follows.
     TransferServer {
         server: String,
@@ -153,7 +153,7 @@ pub enum ServerCommand {
         code: Option<String>,
     },
     /// Have Discord email the code that gives a server away;
-    /// [`Event::ServerPincodeSent`] follows.
+    /// [`ServerEvent::ServerPincodeSent`] follows.
     SendServerPincode {
         server: String,
     },
@@ -166,19 +166,19 @@ pub enum ServerCommand {
         before: Option<bool>,
     },
     /// A page of a Discord server's settings, by its server id, as it
-    /// opens; [`Event::ServerSettingsLoaded`] follows.
+    /// opens; [`ServerEvent::ServerSettingsLoaded`] follows.
     ServerSettings {
         server: String,
         section: SettingsSection,
     },
     /// Read the picture at `path` for a server, as Discord takes it, with a
-    /// preview; [`Event::ServerPicture`] follows.
+    /// preview; [`ServerEvent::ServerPicture`] follows.
     ServerPicture {
         kind: ServerPicture,
         path: PathBuf,
     },
     /// Save what changed on a page of a Discord server's settings;
-    /// [`Event::ServerSettingsSaved`] follows.
+    /// [`ServerEvent::ServerSettingsSaved`] follows.
     SaveServerSettings {
         server: String,
         change: Box<ServerSettingsChange>,
@@ -194,42 +194,42 @@ pub enum ServerCommand {
         server: String,
         action: BansAction,
     },
-    /// A page of a Discord server's audit log; [`Event::AuditLogLoaded`]
+    /// A page of a Discord server's audit log; [`ServerEvent::AuditLogLoaded`]
     /// follows.
     AuditLog {
         server: String,
         query: AuditQuery,
     },
     /// A chunk of a Discord server's members, as Members searches them;
-    /// [`Event::MembersFound`] follows, after [`Event::MembersIndexing`]
+    /// [`ServerEvent::MembersFound`] follows, after [`ServerEvent::MembersIndexing`]
     /// while Discord indexes the server.
     Members {
         server: String,
         query: MembersQuery,
     },
-    /// What Invites asks of Discord; [`Event::InvitesLoaded`],
-    /// [`Event::InviteRevoked`] or [`Event::ServerPaused`] follows.
+    /// What Invites asks of Discord; [`ServerEvent::InvitesLoaded`],
+    /// [`ServerEvent::InviteRevoked`] or [`ServerEvent::ServerPaused`] follows.
     Invites {
         server: String,
         action: InvitesAction,
     },
-    /// What Emoji asks of Discord; [`Event::EmojisChanged`] follows.
+    /// What Emoji asks of Discord; [`ServerEvent::EmojisChanged`] follows.
     Emoji {
         server: String,
         action: EmojiAction,
     },
     /// A server's preview, for the card that an emoji of it opens: how many of
     /// its members are online, and whether Discover lists it.
-    /// [`Event::ServerPreview`] follows.
+    /// [`ServerEvent::ServerPreview`] follows.
     ServerPreview {
         server: String,
     },
     /// The profile of the server a server tag is from, for the tag's card.
-    /// [`Event::TagServer`] follows.
+    /// [`ServerEvent::TagServer`] follows.
     TagServer {
         server: String,
     },
-    /// What Stickers asks of Discord; [`Event::StickersChanged`] follows.
+    /// What Stickers asks of Discord; [`ServerEvent::StickersChanged`] follows.
     Stickers {
         server: String,
         /// Boxed: a new sticker's form and file would make every command
@@ -237,39 +237,39 @@ pub enum ServerCommand {
         action: Box<StickerAction>,
     },
     /// What Soundboard in Server Settings asks of Discord;
-    /// [`Event::SoundboardChanged`] follows.
+    /// [`ServerEvent::SoundboardChanged`] follows.
     SoundboardAdmin {
         server: String,
         action: Box<SoundAction>,
     },
     /// Read an MP3 or OGG file chosen for a new server soundboard sound;
-    /// [`Event::ServerSoundFile`] follows.
+    /// [`ServerEvent::ServerSoundFile`] follows.
     ServerSoundFile {
         path: PathBuf,
     },
     /// Ask Discord for Integrations: the server's webhooks when `webhooks`,
     /// its bots and apps when `integrations`;
-    /// [`Event::ServerSettingsLoaded`] follows.
+    /// [`ServerEvent::ServerSettingsLoaded`] follows.
     ServerIntegrations {
         server: String,
         webhooks: bool,
         integrations: bool,
     },
     /// What Integrations or Server Template in Server Settings asks of
-    /// Discord; [`Event::ServerSettingsExtraDone`] follows.
+    /// Discord; [`ServerEvent::ServerSettingsExtraDone`] follows.
     ServerSettingsExtra {
         server: String,
         action: Box<ServerSettingsExtraAction>,
     },
     /// Load a Discord server's onboarding prompts and/or membership
-    /// verification form; [`Event::OnboardingLoaded`] follows.
+    /// verification form; [`ServerEvent::OnboardingLoaded`] follows.
     LoadOnboarding {
         server: String,
         prompts: bool,
         verification: bool,
     },
     /// Submit onboarding answers and/or membership verification form for a
-    /// Discord server; [`Event::OnboardingSubmitted`] follows.
+    /// Discord server; [`ServerEvent::OnboardingSubmitted`] follows.
     SubmitOnboarding {
         server: String,
         onboarding: Option<Box<OnboardingSubmission>>,

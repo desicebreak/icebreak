@@ -117,11 +117,11 @@ pub async fn run(
     #[cfg(feature = "discord")]
     send_discord_accounts(&events);
     #[cfg(not(feature = "matrix"))]
-    let _ = events.send(Event::Connected {
+    let _ = events.send(Event::Account(AccountEvent::Connected {
         user: "Discord".into(),
         trusted: true,
         storage: icebreak_discord_text::discord_link::login_storage(),
-    });
+    }));
 
     // The actor waits on network events rather than polling the account or the UI.
     loop {
@@ -174,7 +174,7 @@ pub async fn run(
                         let replacing = discord.is_some();
                         connect_discord(&mut discord, &mut discord_error, &linked, &voice, &events);
                         if replacing {
-                            let _ = events.send(Event::DiscordSwitched);
+                            let _ = events.send(Event::Account(AccountEvent::Switched));
                         }
                         send_discord_accounts(&events);
                     }
@@ -188,7 +188,7 @@ pub async fn run(
                                     &voice,
                                     &events,
                                 );
-                                let _ = events.send(Event::DiscordSwitched);
+                                let _ = events.send(Event::Account(AccountEvent::Switched));
                             }
                             Err(error) => {
                                 tracing::warn!(%error, "could not switch the Discord account");
@@ -217,13 +217,14 @@ pub async fn run(
                                         &voice,
                                         &events,
                                     );
-                                    let _ = events.send(Event::DiscordSwitched);
+                                    let _ = events.send(Event::Account(AccountEvent::Switched));
                                 }
                                 Ok(None) => {
                                     discord_error = None;
-                                    let _ = events.send(Event::DiscordUnlinked);
+                                    let _ = events.send(Event::Account(AccountEvent::Unlinked));
                                     if kept {
-                                        let _ = events.send(Event::DiscordSessionKept);
+                                        let _ =
+                                            events.send(Event::Account(AccountEvent::SessionKept));
                                     }
                                 }
                                 Err(error) => {
@@ -247,9 +248,9 @@ pub async fn run(
                     Command::Account(AccountCommand::Unlink) => {
                         let kept = unlink_discord(&mut discord, &linked, &voice);
                         discord_error = None;
-                        let _ = events.send(Event::DiscordUnlinked);
+                        let _ = events.send(Event::Account(AccountEvent::Unlinked));
                         if kept {
-                            let _ = events.send(Event::DiscordSessionKept);
+                            let _ = events.send(Event::Account(AccountEvent::SessionKept));
                         }
                         send_discord_accounts(&events);
                     }
@@ -295,17 +296,17 @@ pub async fn run(
                                         &voice,
                                         &events,
                                     );
-                                    let _ = events.send(Event::DiscordSwitched);
+                                    let _ = events.send(Event::Account(AccountEvent::Switched));
                                     send_discord_accounts(&events);
                                     continue;
                                 }
                             }
                         }
-                        let _ = events.send(Event::LoggedOut);
+                        let _ = events.send(Event::Account(AccountEvent::LoggedOut));
                         // After the reset, for the sign-in screen to say.
                         #[cfg(feature = "discord")]
                         if kept {
-                            let _ = events.send(Event::DiscordSessionKept);
+                            let _ = events.send(Event::Account(AccountEvent::SessionKept));
                         }
                         break;
                     }
@@ -397,10 +398,10 @@ fn send_discord_accounts(events: &UnboundedSender<Event>) {
             username: account.username,
         })
         .collect();
-    let _ = events.send(Event::DiscordAccounts {
+    let _ = events.send(Event::Account(AccountEvent::Accounts {
         accounts,
         active: listing.active.unwrap_or_default(),
-    });
+    }));
 }
 
 /// Stops the running Discord account, the active one: leaves its call and,

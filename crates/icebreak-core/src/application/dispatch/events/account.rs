@@ -13,15 +13,15 @@ pub(super) trait EventsAccount {
 impl EventsAccount for Application {
     fn events_account(&mut self, event: Event) -> Vec<Effect> {
         match event {
-            Event::FriendAdded(outcome) => {
+            Event::People(PeopleEvent::FriendAdded(outcome)) => {
                 if let Some(dialog) = &mut self.state.add_friend {
                     dialog.sending = false;
                     dialog.outcome = Some(outcome);
                 }
             }
-            Event::DiscordUnlinked => return self.forget_discord(),
-            Event::DiscordSwitched => return self.switched_discord(),
-            Event::DiscordAccounts { accounts, active } => {
+            Event::Account(AccountEvent::Unlinked) => return self.forget_discord(),
+            Event::Account(AccountEvent::Switched) => return self.switched_discord(),
+            Event::Account(AccountEvent::Accounts { accounts, active }) => {
                 // An account no longer linked takes its drafts with it; the
                 // active one's come back.
                 self.discord_composers
@@ -52,8 +52,8 @@ impl EventsAccount for Application {
                     self.state.manage_accounts = None;
                 }
             }
-            Event::DiscordSessionKept => self.state.discord_session_kept = true,
-            Event::Note { user, result } => {
+            Event::Account(AccountEvent::SessionKept) => self.state.discord_session_kept = true,
+            Event::People(PeopleEvent::Note { user, result }) => {
                 if let Ok(note) = &result {
                     for view in [&mut self.state.profile, &mut self.state.panel_profile]
                         .into_iter()
@@ -79,7 +79,7 @@ impl EventsAccount for Application {
                     }
                 }
             }
-            Event::PersonSaved(result) => {
+            Event::People(PeopleEvent::PersonSaved(result)) => {
                 if let Some(dialog) = &mut self.state.person_dialog {
                     match result {
                         // Members shows the change.
@@ -98,38 +98,39 @@ impl EventsAccount for Application {
                     self.state.notice = Some(error);
                 }
             }
-            Event::CustomStatusSet(Ok(())) => {
+            Event::Account(AccountEvent::CustomStatusSet(Ok(()))) => {
                 self.state.status_editor = None;
             }
-            Event::CustomStatusSet(Err(error)) => {
+            Event::Account(AccountEvent::CustomStatusSet(Err(error))) => {
                 if let Some(editor) = &mut self.state.status_editor {
                     editor.saving = false;
                     editor.error = Some(error);
                 }
             }
-            Event::ChannelFavorited(result) => {
+            Event::Room(RoomEvent::ChannelFavorited(result)) => {
                 if let Err(error) = result {
                     self.state.notice = Some(format!("Couldn't save your Favorites: {error}"));
                 }
             }
-            Event::ServerFiled(result) => {
+            Event::Server(ServerEvent::ServerFiled(result)) => {
                 if let Err(error) = result {
                     self.state.notice = Some(format!("Couldn't save your server folders: {error}"));
                 }
             }
-            Event::StatusSet(result) => {
+            Event::Account(AccountEvent::StatusSet(result)) => {
                 if let Err(error) = result {
                     self.state.notice = Some(format!("Couldn't change your status: {error}"));
                 }
             }
-            Event::SoundboardVolumeSet(Err(error)) => {
+            Event::Expressions(ExpressionEvent::SoundboardVolumeSet(Err(error))) => {
                 self.state.notice = Some(format!("Couldn't change the soundboard volume: {error}"));
             }
-            Event::JoinSoundSet(Err(error)) => {
+            Event::Expressions(ExpressionEvent::JoinSoundSet(Err(error))) => {
                 self.state.notice = Some(format!("Couldn't change your entrance sound: {error}"));
             }
-            Event::SoundboardVolumeSet(Ok(())) | Event::JoinSoundSet(Ok(())) => {}
-            Event::SoundCatalog(result) => match result {
+            Event::Expressions(ExpressionEvent::SoundboardVolumeSet(Ok(())))
+            | Event::Expressions(ExpressionEvent::JoinSoundSet(Ok(()))) => {}
+            Event::Expressions(ExpressionEvent::SoundCatalog(result)) => match result {
                 Ok(groups) => {
                     // The sounds' custom emoji, for the chooser.
                     let pictures = groups
@@ -145,7 +146,7 @@ impl EventsAccount for Application {
                         Some(format!("Couldn't list the soundboard's sounds: {error}"));
                 }
             },
-            Event::ShowGameSet(result) => {
+            Event::Account(AccountEvent::ShowGameSet(result)) => {
                 if let Err(error) = result {
                     self.state.discord_show_game = !self.state.discord_show_game;
                     self.state.notice = Some(format!(
@@ -153,13 +154,13 @@ impl EventsAccount for Application {
                     ));
                 }
             }
-            Event::RoleMembers {
+            Event::People(PeopleEvent::RoleMembers {
                 room,
                 role,
                 name,
                 color,
                 members,
-            } => {
+            }) => {
                 if self.state.selected.as_ref() == Some(&room)
                     && let Some(view) = self.state.role.as_mut().filter(|view| view.id == role)
                 {
@@ -168,16 +169,16 @@ impl EventsAccount for Application {
                     view.members = Some(members);
                 }
             }
-            Event::MentionGroups { room, groups } => {
+            Event::Room(RoomEvent::MentionGroups { room, groups }) => {
                 if self.state.selected.as_ref() == Some(&room) {
                     self.state.mention_groups = groups;
                 }
             }
-            Event::MemberMatches {
+            Event::People(PeopleEvent::MemberMatches {
                 room,
                 query,
                 members,
-            } => {
+            }) => {
                 self.select_member_matches(&room, &query, &members);
                 if self.state.selected.as_ref() == Some(&room) {
                     for member in members {

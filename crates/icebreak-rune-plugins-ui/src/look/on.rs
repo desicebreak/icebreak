@@ -224,8 +224,9 @@ impl WindowPluginsLookOn for Window {
         );
         self.plugins_ui.look.version += 1;
         for output in previews {
-            self.client
-                .apply(icebreak_protocol::chat::Event::PluginSlot(output));
+            self.client.apply(icebreak_protocol::chat::Event::Plugin(
+                icebreak_protocol::chat::PluginEvent::Slot(output),
+            ));
         }
     }
 

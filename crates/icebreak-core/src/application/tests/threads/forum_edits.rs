@@ -35,7 +35,7 @@ fn forum_post_edits_validate_permissions_and_only_change_the_selected_field() {
     app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
     app.dispatch(Action::SelectRoom("discord:10:15".into()));
     app.dispatch(Action::SearchPosts("Old".into()));
-    app.apply(Event::Threads {
+    app.apply(Event::Room(RoomEvent::Threads {
         room: "discord:10:15".into(),
         query: Some("Old".into()),
         tags: vec![],
@@ -48,7 +48,7 @@ fn forum_post_edits_validate_permissions_and_only_change_the_selected_field() {
             false,
         )),
         starters: vec![],
-    });
+    }));
     app.dispatch(ask(ChannelAsk::EditThread(POST.into())));
     assert_eq!(app.state.channel_dialog.as_ref().unwrap().name, "Old title");
     assert!(matches!(
@@ -60,7 +60,7 @@ fn forum_post_edits_validate_permissions_and_only_change_the_selected_field() {
             room, edit: ThreadEdit::Name(name),
         }))] if room == POST && name == "Keep My Case"
     ));
-    let effects = app.apply(Event::ChannelSaved(Ok(None)));
+    let effects = app.apply(Event::Server(ServerEvent::ChannelSaved(Ok(None))));
     assert!(effects.iter().any(|effect| matches!(
         effect,
         Effect::Backend(Command::Room(RoomCommand::Threads {
@@ -74,7 +74,7 @@ fn forum_post_edits_validate_permissions_and_only_change_the_selected_field() {
             room, edit: ThreadEdit::Tags(tags),
         }))] if room == POST && tags == &["8", "9"]
     ));
-    app.apply(Event::ChannelSaved(Ok(None)));
+    app.apply(Event::Server(ServerEvent::ChannelSaved(Ok(None))));
     assert!(app.menu_choices(POST).contains(&MenuChoice::CloseThread));
     assert!(!app.menu_choices(POST).contains(&MenuChoice::DeleteChannel));
     app.apply(snapshot("2", false));
@@ -106,7 +106,7 @@ fn forum_post_edits_validate_permissions_and_only_change_the_selected_field() {
         kind: icebreak_model::chat::ChannelKind::Text,
         settings: icebreak_model::chat::ChannelSettings::default(),
     });
-    app.apply(Event::ChannelSaved(Ok(None)));
+    app.apply(Event::Server(ServerEvent::ChannelSaved(Ok(None))));
     let forum = app.state.forum.as_ref().unwrap();
     assert!(forum.list.archived.is_empty());
     assert!(!forum.starters.contains_key(POST));
@@ -298,20 +298,20 @@ fn a_forum_shows_its_posts_as_discords_client_does() {
         text: text.into(),
         ..Default::default()
     };
-    let effects = app.apply(Event::Posts {
+    let effects = app.apply(Event::Room(RoomEvent::Posts {
         room: ideas.clone(),
         result: Ok(vec![
             (room("40"), Some(starter("Hello"))),
             (room("45"), Some(starter("Idea"))),
         ]),
-    });
+    }));
     assert!(effects.is_empty());
     let shown = app.forum_posts().unwrap();
     assert_eq!(shown.active[0].starter, Some(Some(starter("Hello"))));
     assert_eq!(shown.active[2].starter, Some(None));
 
     // Older posts come with their own first messages.
-    app.apply(Event::Threads {
+    app.apply(Event::Room(RoomEvent::Threads {
         room: ideas.clone(),
         query: None,
         tags: vec![],
@@ -327,7 +327,7 @@ fn a_forum_shows_its_posts_as_discords_client_does() {
             true,
         )),
         starters: vec![(room("30"), Some(starter("Long ago")))],
-    });
+    }));
     let shown = app.forum_posts().unwrap();
     assert_eq!(shown.older.len(), 1);
     assert_eq!(shown.older[0].starter, Some(Some(starter("Long ago"))));
@@ -352,7 +352,7 @@ fn a_forum_shows_its_posts_as_discords_client_does() {
 
     // Search pages have no marks of their own, so use the live read state.
     app.dispatch(Action::SearchPosts("Joined".into()));
-    app.apply(Event::Threads {
+    app.apply(Event::Room(RoomEvent::Threads {
         room: ideas,
         query: Some("Joined".into()),
         tags: vec![],
@@ -367,7 +367,7 @@ fn a_forum_shows_its_posts_as_discords_client_does() {
             false,
         )),
         starters: vec![],
-    });
+    }));
     let found = app.forum_posts().unwrap().found.unwrap().unwrap().unwrap();
     assert!(found[0].thread.opened);
     assert!(!found[0].thread.unread);

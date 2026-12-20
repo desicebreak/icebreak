@@ -29,7 +29,7 @@ use icebreak_model::{
     chat::{ChatRoom, ChatServer, Permissions, Reacts, VoicePerson},
     network::Network,
 };
-use icebreak_protocol::chat::Event;
+use icebreak_protocol::chat::{Event, MediaEvent};
 
 // The ids moved to `ids`; these keep the old path working.
 use icebreak_model::ids::FOLDER_PREFIX;

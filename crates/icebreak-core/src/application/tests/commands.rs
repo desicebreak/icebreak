@@ -57,10 +57,10 @@ fn a_slash_asks_for_the_index_once_until_discord_says_it_changed() {
     // Typing on while it comes asks nothing more.
     let effects = app.dispatch(Action::SlashQuery("no".into()));
     assert_eq!(asked(&effects), None);
-    app.apply(Event::CommandIndex {
+    app.apply(Event::Apps(AppsEvent::CommandIndex {
         room: GENERAL.into(),
         index: Ok(index()),
-    });
+    }));
     let offered: Vec<_> = app
         .slash_commands(GENERAL, "no")
         .into_iter()
@@ -72,20 +72,20 @@ fn a_slash_asks_for_the_index_once_until_discord_says_it_changed() {
     let effects = app.dispatch(Action::SlashQuery(String::new()));
     assert_eq!(asked(&effects), None, "kept");
     // Another server's change keeps it; its own drops it.
-    app.apply(Event::CommandIndexChanged {
+    app.apply(Event::Apps(AppsEvent::CommandIndexChanged {
         guild: Some("20".into()),
-    });
+    }));
     assert!(app.state.app_commands.index(GENERAL).is_some());
-    app.apply(Event::CommandIndexChanged {
+    app.apply(Event::Apps(AppsEvent::CommandIndexChanged {
         guild: Some("10".into()),
-    });
+    }));
     assert!(app.state.app_commands.index(GENERAL).is_none());
     let effects = app.dispatch(Action::SlashQuery(String::new()));
     assert_eq!(asked(&effects), Some(GENERAL));
-    app.apply(Event::CommandIndex {
+    app.apply(Event::Apps(AppsEvent::CommandIndex {
         room: GENERAL.into(),
         index: Err("Discord said no".into()),
-    });
+    }));
     assert_eq!(
         app.state.app_commands.error.as_deref(),
         Some("Discord said no")
@@ -103,10 +103,10 @@ fn a_commands_name_and_a_space_picks_it_and_a_slash_waits_for_the_commands() {
     // Up is the picker's.
     assert!(app.dispatch(Action::Send).is_empty());
     assert!(app.dispatch(Action::EditLast).is_empty());
-    app.apply(Event::CommandIndex {
+    app.apply(Event::Apps(AppsEvent::CommandIndex {
         room: GENERAL.into(),
         index: Ok(index()),
-    });
+    }));
     // A whole name and a space picks it, as in Discord's client.
     app.dispatch(Action::SetDraft("/note ".into()));
     let draft = app.state.command_draft().expect("/note picked");

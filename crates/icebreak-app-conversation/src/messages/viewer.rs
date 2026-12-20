@@ -15,13 +15,13 @@ pub trait MessagesViewerActions {
     fn play_video(&mut self, item: String, index: usize, _: (u32, u32)) -> Vec<Effect>;
     /// Plays a voice message, from where it paused, or pauses it while it
     /// plays. The button changes at once; the backend's
-    /// [`Event::VoiceMessage`] follows.
+    /// [`MediaEvent::VoiceMessage`] follows.
     fn toggle_voice_message(&mut self, item: String) -> Vec<Effect>;
     /// Moves a voice message `fraction` of the way through, from 0 to 1, as
     /// its waveform is clicked or dragged: the one playing or paused goes on
     /// from there as it was, and another waits there paused in its place, as
     /// in Discord. Its waveform and time follow at once; the backend's
-    /// [`Event::VoiceMessage`] follows.
+    /// [`MediaEvent::VoiceMessage`] follows.
     fn move_voice_message(&mut self, item: String, fraction: f32) -> Vec<Effect>;
     /// Plays the voice message playing, if one is, as fast and loud as now
     /// chosen.

@@ -7,10 +7,10 @@ fn a_chosen_server_tag_saves_and_the_account_profile_is_fetched_again() {
     let mut app = discord_server();
     app.state.discord_user = Some("1".into());
     app.dispatch(Action::EditProfile);
-    app.apply(Event::OwnProfile {
+    app.apply(Event::Account(AccountEvent::OwnProfile {
         server: None,
-        result: Ok(OwnProfile::default()),
-    });
+        result: Ok(Box::new(OwnProfile::default())),
+    }));
     assert!(
         app.state
             .profile_editor
@@ -34,10 +34,10 @@ fn a_chosen_server_tag_saves_and_the_account_profile_is_fetched_again() {
         saved(app.dispatch(Action::SaveProfile)),
         Some(Some("9".into()))
     );
-    let effects = app.apply(Event::ProfileSaved {
+    let effects = app.apply(Event::Account(AccountEvent::ProfileSaved {
         server: None,
         result: Ok(()),
-    });
+    }));
     let editor = app.state.profile_editor.as_ref().unwrap();
     assert!(editor.change().is_none(), "it stays open, saved");
     assert_eq!(
@@ -46,10 +46,10 @@ fn a_chosen_server_tag_saves_and_the_account_profile_is_fetched_again() {
         "the tag stays shown"
     );
     let profile = editor.profile.clone().unwrap();
-    app.apply(Event::OwnProfile {
+    app.apply(Event::Account(AccountEvent::OwnProfile {
         server: None,
-        result: Ok(profile),
-    });
+        result: Ok(Box::new(profile)),
+    }));
     let editor = app.state.profile_editor.as_ref().unwrap();
     assert!(!editor.refreshing);
     assert!(
@@ -77,16 +77,16 @@ fn a_chosen_server_tag_saves_and_the_account_profile_is_fetched_again() {
 
     // An empty id takes the tag off; a refusal stays on screen.
     app.dispatch(Action::EditProfile);
-    app.apply(Event::OwnProfile {
+    app.apply(Event::Account(AccountEvent::OwnProfile {
         server: None,
-        result: Ok(OwnProfile::default()),
-    });
+        result: Ok(Box::new(OwnProfile::default())),
+    }));
     app.dispatch(Action::ChooseServerTag(String::new()));
     assert_eq!(saved(app.dispatch(Action::SaveProfile)), Some(None));
-    let effects = app.apply(Event::ProfileSaved {
+    let effects = app.apply(Event::Account(AccountEvent::ProfileSaved {
         server: None,
         result: Err("no".into()),
-    });
+    }));
     // Requests before the one refused went through, so what Discord has is
     // asked for again, once; the popout asks as it next opens.
     assert!(matches!(
@@ -98,10 +98,10 @@ fn a_chosen_server_tag_saves_and_the_account_profile_is_fetched_again() {
     let editor = app.state.profile_editor.as_ref().unwrap();
     assert_eq!(editor.error.as_deref(), Some("no"));
     assert!(!editor.saving);
-    app.apply(Event::OwnProfile {
+    app.apply(Event::Account(AccountEvent::OwnProfile {
         server: None,
-        result: Ok(OwnProfile::default()),
-    });
+        result: Ok(Box::new(OwnProfile::default())),
+    }));
     let editor = app.state.profile_editor.as_ref().unwrap();
     assert_eq!(editor.error.as_deref(), Some("no"), "the refusal stays");
     assert_eq!(
@@ -123,10 +123,10 @@ fn what_is_written_while_a_save_is_read_back_stays() {
         bio: bio.into(),
         ..Default::default()
     };
-    app.apply(Event::OwnProfile {
+    app.apply(Event::Account(AccountEvent::OwnProfile {
         server: None,
-        result: Ok(profile("Ann", "old")),
-    });
+        result: Ok(Box::new(profile("Ann", "old"))),
+    }));
     app.dispatch(Action::WriteProfile {
         field: ProfileText::Name,
         text: "Annie".into(),
@@ -141,19 +141,19 @@ fn what_is_written_while_a_save_is_read_back_stays() {
         field: ProfileText::Bio,
         text: "newer".into(),
     });
-    app.apply(Event::ProfileSaved {
+    app.apply(Event::Account(AccountEvent::ProfileSaved {
         server: None,
         result: Ok(()),
-    });
+    }));
     app.dispatch(Action::WriteProfile {
         field: ProfileText::Pronouns,
         text: "she/her".into(),
     });
     // Discord's answer, with what it now has and a name it changed.
-    app.apply(Event::OwnProfile {
+    app.apply(Event::Account(AccountEvent::OwnProfile {
         server: None,
-        result: Ok(profile("Annie!", "new")),
-    });
+        result: Ok(Box::new(profile("Annie!", "new"))),
+    }));
     let editor = app.state.profile_editor.as_ref().unwrap();
     assert!(!editor.refreshing);
     assert_eq!(
@@ -175,13 +175,13 @@ fn a_save_that_fails_part_way_keeps_what_was_written_and_reads_back_the_rest() {
     let mut app = discord_server();
     app.state.discord_user = Some("1".into());
     app.dispatch(Action::EditProfile);
-    app.apply(Event::OwnProfile {
+    app.apply(Event::Account(AccountEvent::OwnProfile {
         server: None,
-        result: Ok(OwnProfile {
+        result: Ok(Box::new(OwnProfile {
             name: "Ann".into(),
             ..Default::default()
-        }),
-    });
+        })),
+    }));
     app.dispatch(Action::WriteProfile {
         field: ProfileText::Name,
         text: "Annie".into(),
@@ -192,10 +192,10 @@ fn a_save_that_fails_part_way_keeps_what_was_written_and_reads_back_the_rest() {
     });
     app.dispatch(Action::SaveProfile);
     // The name went through; the bio was refused.
-    app.apply(Event::ProfileSaved {
+    app.apply(Event::Account(AccountEvent::ProfileSaved {
         server: None,
         result: Err("too long".into()),
-    });
+    }));
     assert!(
         app.state
             .profile_editor
@@ -204,13 +204,13 @@ fn a_save_that_fails_part_way_keeps_what_was_written_and_reads_back_the_rest() {
             .change()
             .is_none()
     );
-    app.apply(Event::OwnProfile {
+    app.apply(Event::Account(AccountEvent::OwnProfile {
         server: None,
-        result: Ok(OwnProfile {
+        result: Ok(Box::new(OwnProfile {
             name: "Annie".into(),
             ..Default::default()
-        }),
-    });
+        })),
+    }));
     let editor = app.state.profile_editor.as_ref().unwrap();
     assert_eq!((editor.name.as_str(), editor.bio.as_str()), ("Annie", "hi"));
     assert_eq!(editor.error.as_deref(), Some("too long"));
@@ -256,10 +256,10 @@ fn the_profile_editor_names_its_boards_games_once() {
         },
         ..Default::default()
     };
-    let effects = app.apply(Event::OwnProfile {
+    let effects = app.apply(Event::Account(AccountEvent::OwnProfile {
         server: None,
-        result: Ok(profile.clone()),
-    });
+        result: Ok(Box::new(profile.clone())),
+    }));
     let asked = |effects: &[Effect]| {
         effects
             .iter()
@@ -278,10 +278,10 @@ fn the_profile_editor_names_its_boards_games_once() {
 
     let mut named = widgets;
     named[0].games[0].name = "Celeste".into();
-    app.apply(Event::ProfileBoard {
+    app.apply(Event::People(PeopleEvent::ProfileBoard {
         user: "1".into(),
         widgets: named.clone(),
-    });
+    }));
     let fallback = &app
         .state
         .profile_editor
@@ -296,14 +296,14 @@ fn the_profile_editor_names_its_boards_games_once() {
     // Read back after a save, it keeps its names and isn't asked for again.
     app.dispatch(Action::ChooseServerTag("9".into()));
     app.dispatch(Action::SaveProfile);
-    app.apply(Event::ProfileSaved {
+    app.apply(Event::Account(AccountEvent::ProfileSaved {
         server: None,
         result: Ok(()),
-    });
-    let effects = app.apply(Event::OwnProfile {
+    }));
+    let effects = app.apply(Event::Account(AccountEvent::OwnProfile {
         server: None,
-        result: Ok(profile),
-    });
+        result: Ok(Box::new(profile)),
+    }));
     assert_eq!(asked(&effects), 0);
     let fallback = &app
         .state
@@ -323,9 +323,9 @@ fn settings_profiles_keep_their_editor_where_the_cards_closes_when_nothing_chang
     use icebreak_protocol::chat::OwnProfile;
     let mut app = discord_server();
     let loaded = |app: &mut Application, server: Option<&str>| {
-        app.apply(Event::OwnProfile {
+        app.apply(Event::Account(AccountEvent::OwnProfile {
             server: server.map(str::to_owned),
-            result: Ok(OwnProfile {
+            result: Ok(Box::new(OwnProfile {
                 name: String::new(),
                 pronouns: String::new(),
                 bio: String::new(),
@@ -336,8 +336,8 @@ fn settings_profiles_keep_their_editor_where_the_cards_closes_when_nothing_chang
                     name: "Alice".into(),
                     ..Default::default()
                 },
-            }),
-        });
+            })),
+        }));
     };
     // A server's profile is edited in Settings, from its menu.
     app.dispatch(Action::EditServerProfile("discord:10".into()));
@@ -422,9 +422,9 @@ fn changing_username_validates_dispatches_and_updates_account_state() {
     ));
 
     // Error stops saving and surfaces the message.
-    app.apply(Event::UsernameChanged(Err(
-        "Password does not match.".into()
-    )));
+    app.apply(Event::Account(AccountEvent::UsernameChanged(Err(
+        "Password does not match.".into(),
+    ))));
     assert!(!app.state.username_saving);
     assert_eq!(
         app.state.username_error.as_deref(),
@@ -432,7 +432,9 @@ fn changing_username_validates_dispatches_and_updates_account_state() {
     );
 
     // Success updates account_username and clears error.
-    app.apply(Event::UsernameChanged(Ok("alice_2".into())));
+    app.apply(Event::Account(AccountEvent::UsernameChanged(Ok(
+        "alice_2".into()
+    ))));
     assert!(!app.state.username_saving);
     assert_eq!(app.state.username_error, None);
     assert_eq!(app.state.account_username.as_deref(), Some("alice_2"));

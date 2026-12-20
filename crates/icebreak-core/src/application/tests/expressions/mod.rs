@@ -66,11 +66,11 @@ fn settings(tier: u8, features: &[&str]) -> GuildSettings {
 fn open(app: &mut Application, section: SettingsSection, page: ServerSettingsPage) {
     app.dispatch(Action::OpenServerSettings(SERVER.into()));
     app.dispatch(Action::ServerSettingsSection(section));
-    app.apply(Event::ServerSettingsLoaded {
+    app.apply(Event::Server(ServerEvent::ServerSettingsLoaded {
         server: SERVER.into(),
         section,
         result: Ok(page),
-    });
+    }));
 }
 
 fn emojis(app: &Application) -> &EmojiPage {
@@ -111,12 +111,12 @@ fn sticker_asked(effects: Vec<Effect>) -> Option<StickerAction> {
 
 /// Discord's answer to Emoji, with the list as it now stands.
 fn emojis_now(app: &mut Application, upload: bool, list: Vec<ServerEmoji>) {
-    app.apply(Event::EmojisChanged {
+    app.apply(Event::Server(ServerEvent::EmojisChanged {
         server: SERVER.into(),
         upload,
         result: Ok(()),
         emojis: Some(list),
-    });
+    }));
 }
 
 mod emoji_pages;

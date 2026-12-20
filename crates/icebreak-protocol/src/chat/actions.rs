@@ -126,17 +126,17 @@ pub enum InvitesAction {
 /// What Bans asks of Discord.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum BansAction {
-    /// The next batch, after a user's id; [`Event::BansLoaded`] follows.
+    /// The next batch, after a user's id; [`ServerEvent::BansLoaded`] follows.
     More(String),
     /// Bans of users named, or by id, as Discord's search finds them;
-    /// [`Event::BansLoaded`] follows.
+    /// [`ServerEvent::BansLoaded`] follows.
     Search(String),
-    /// Lift a user's ban; [`Event::Unbanned`] follows.
+    /// Lift a user's ban; [`ServerEvent::Unbanned`] follows.
     Unban(String),
 }
 
 /// What Roles does at once: each but [`RoleAction::Members`] and
-/// [`RoleAction::FindMembers`] is followed by [`Event::ServerSettingsSaved`]
+/// [`RoleAction::FindMembers`] is followed by [`ServerEvent::ServerSettingsSaved`]
 /// with the roles as they then stand.
 #[derive(Clone, Debug)]
 pub enum RoleAction {
@@ -149,10 +149,10 @@ pub enum RoleAction {
         name: String,
     },
     Delete(String),
-    /// The members holding a role; [`Event::RoleHolders`] follows.
+    /// The members holding a role; [`ServerEvent::RoleHolders`] follows.
     Members(String),
     /// Members whose names start with a text, for Add Members;
-    /// [`Event::RoleCandidates`] follows.
+    /// [`ServerEvent::RoleCandidates`] follows.
     FindMembers(String),
     AddMembers {
         role: String,

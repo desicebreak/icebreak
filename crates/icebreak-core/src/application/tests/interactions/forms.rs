@@ -48,10 +48,10 @@ fn failed_modal_submission_keeps_values_and_can_be_retried() {
     app.dispatch(Action::CloseModal);
     assert!(app.state.interaction_modal.is_some());
     let nonce = only_pending(&app);
-    app.apply(Event::InteractionFailed {
+    app.apply(Event::Apps(AppsEvent::InteractionFailed {
         nonce,
         reason: "Offline".into(),
-    });
+    }));
     let modal = app.state.interaction_modal.as_ref().unwrap();
     assert!(!modal.saving());
     assert_eq!(modal.fields[0].value, "Keep this answer");
@@ -59,7 +59,7 @@ fn failed_modal_submission_keeps_values_and_can_be_retried() {
     assert!(app.state.interactions.pending.is_empty());
     app.dispatch(Action::SubmitModal);
     let nonce = only_pending(&app);
-    app.apply(Event::InteractionSucceeded(nonce));
+    app.apply(Event::Apps(AppsEvent::InteractionSucceeded(nonce)));
     assert!(app.state.interaction_modal.is_none());
 }
 
@@ -71,7 +71,7 @@ fn unconfirmed_modal_submission_keeps_the_form() {
     })));
     app.dispatch(Action::SubmitModal);
     let nonce = only_pending(&app);
-    app.apply(Event::InteractionSettled(nonce));
+    app.apply(Event::Apps(AppsEvent::InteractionSettled(nonce)));
     let modal = app.state.interaction_modal.as_ref().unwrap();
     assert!(!modal.saving());
     assert_eq!(modal.error.as_deref(), Some(NO_ANSWER));
@@ -151,9 +151,9 @@ fn a_form_icebreak_cant_read_says_so() {
         custom_id: "form".into(),
     });
     let nonce = only_pending(&app);
-    app.apply(Event::InteractionModal(
+    app.apply(Event::Apps(AppsEvent::InteractionModal(
         json!({"nonce": nonce, "title": "No id"}),
-    ));
+    )));
     assert!(app.state.interaction_modal.is_none());
     assert_eq!(
         app.state.notice.as_deref(),
@@ -204,7 +204,7 @@ fn a_waiting_control_holds_back_only_its_own_message() {
     assert!(click(&mut app, "d:2").is_some());
     assert!(app.state.interactions.busy("d:1"));
     assert_eq!(app.state.interactions.newest_busy(), Some("d:2"));
-    app.apply(Event::InteractionSucceeded(first));
+    app.apply(Event::Apps(AppsEvent::InteractionSucceeded(first)));
     assert!(!app.state.interactions.busy("d:1"));
     assert!(app.state.interactions.busy("d:2"));
     assert!(click(&mut app, "d:1").is_some());
@@ -214,17 +214,17 @@ fn a_waiting_control_holds_back_only_its_own_message() {
 fn a_failed_control_says_why_under_its_message() {
     let mut app = with_messages(vec![bot_message("d:1", None)]);
     let nonce = nonce_of(click(&mut app, "d:1"));
-    app.apply(Event::InteractionFailed {
+    app.apply(Event::Apps(AppsEvent::InteractionFailed {
         nonce: nonce.clone(),
         reason: "This interaction failed".into(),
-    });
+    }));
     assert_eq!(
         app.state.interaction_failed,
         Some(("d:1".into(), "This interaction failed".into()))
     );
     assert!(app.state.notice.is_none());
     // What comes after for the same nonce changes nothing.
-    app.apply(Event::InteractionSettled(nonce));
+    app.apply(Event::Apps(AppsEvent::InteractionSettled(nonce)));
     assert_eq!(
         app.state
             .interaction_failed
@@ -236,7 +236,7 @@ fn a_failed_control_says_why_under_its_message() {
     let nonce = nonce_of(click(&mut app, "d:1"));
     assert!(app.state.interaction_failed.is_none());
     // A bot that never answers: Discord's client says so.
-    app.apply(Event::InteractionSettled(nonce));
+    app.apply(Event::Apps(AppsEvent::InteractionSettled(nonce)));
     assert_eq!(
         app.state.interaction_failed,
         Some(("d:1".into(), NO_ANSWER.into()))
@@ -255,7 +255,7 @@ fn a_form_takes_the_server_of_the_control_that_asked_for_it() {
             "components": [{"type": 18, "label": "Why", "component": {"type": 4, "custom_id": "why", "style": 2}}]
         })
     };
-    app.apply(Event::InteractionModal(form(&nonce)));
+    app.apply(Event::Apps(AppsEvent::InteractionModal(form(&nonce))));
     assert!(!app.state.interactions.busy("d:1"));
     let modal = app.state.interaction_modal.as_ref().unwrap();
     assert_eq!(modal.guild_id.as_deref(), Some("10"));
@@ -304,12 +304,12 @@ fn a_form_takes_the_server_of_the_control_that_asked_for_it() {
         json!([{"type": 18, "component": {"type": 4, "custom_id": "why", "value": "Broke the login"}}])
     );
     assert!(app.state.interaction_modal.as_ref().unwrap().saving());
-    app.apply(Event::InteractionSucceeded(nonce.clone()));
+    app.apply(Event::Apps(AppsEvent::InteractionSucceeded(nonce.clone())));
     assert!(app.state.interaction_modal.is_none());
     // One that comes after its control stopped waiting still opens,
     // in the server of its channel.
     app.state.rooms = vec![Arc::new(preview_room("discord:10:7", "general", false, 0))];
-    app.apply(Event::InteractionModal(form("long gone")));
+    app.apply(Event::Apps(AppsEvent::InteractionModal(form("long gone"))));
     let modal = app.state.interaction_modal.as_ref().unwrap();
     assert_eq!(modal.guild_id.as_deref(), Some("10"));
 }

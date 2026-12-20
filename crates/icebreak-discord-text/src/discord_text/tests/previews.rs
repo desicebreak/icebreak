@@ -28,7 +28,7 @@ async fn a_file_marked_as_a_spoiler_arrives_as_one() {
         &done,
         &mut finished,
         &mut received,
-        |event| matches!(event, Event::Timeline { .. }).then_some(()),
+        |event| matches!(event, Event::Room(RoomEvent::Timeline { .. })).then_some(()),
     )
     .await;
     let folder = tempfile::tempdir().unwrap();
@@ -54,7 +54,7 @@ async fn a_file_marked_as_a_spoiler_arrives_as_one() {
     // Covered while it sends, and once Discord has it.
     let spoiler = |delivery: Delivery| {
         move |event: &Event| match event {
-            Event::Timeline { messages, .. } => messages
+            Event::Room(RoomEvent::Timeline { messages, .. }) => messages
                 .iter()
                 .find(|message| {
                     message.delivery == delivery
@@ -120,7 +120,7 @@ async fn a_sent_picture_has_a_link_and_downloads_to_copy() {
         &done,
         &mut finished,
         &mut received,
-        |event| matches!(event, Event::Timeline { .. }).then_some(()),
+        |event| matches!(event, Event::Room(RoomEvent::Timeline { .. })).then_some(()),
     )
     .await;
     let folder = tempfile::tempdir().unwrap();
@@ -147,7 +147,7 @@ async fn a_sent_picture_has_a_link_and_downloads_to_copy() {
         &mut finished,
         &mut received,
         |event| match event {
-            Event::Timeline { messages, .. } => messages
+            Event::Room(RoomEvent::Timeline { messages, .. }) => messages
                 .iter()
                 .find(|message| {
                     message.delivery == Delivery::Sent
@@ -180,7 +180,7 @@ async fn a_sent_picture_has_a_link_and_downloads_to_copy() {
         &mut finished,
         &mut received,
         |event| match event {
-            Event::Copied(copied) => Some(copied.clone()),
+            Event::Media(MediaEvent::Copied(copied)) => Some(copied.clone()),
             _ => None,
         },
     )

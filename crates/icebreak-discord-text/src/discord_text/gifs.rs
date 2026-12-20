@@ -61,18 +61,22 @@ pub(super) fn command(
             Ok(discord),
         ) => discord.clone(),
         (ExpressionCommand::GifCategories, Err(why)) => {
-            let _ = events.send(Event::GifCategories(Err(why.into())));
+            let _ = events.send(Event::Expressions(ExpressionEvent::GifCategories(Err(
+                why.into()
+            ))));
             return None;
         }
         (ExpressionCommand::Gifs(query), Err(why)) => {
-            let _ = events.send(Event::Gifs {
+            let _ = events.send(Event::Expressions(ExpressionEvent::Gifs {
                 query: query.clone(),
                 result: Err(why.into()),
-            });
+            }));
             return None;
         }
         (ExpressionCommand::FavoriteGifs, Err(why)) => {
-            let _ = events.send(Event::FavoriteGifs(Err(why.into())));
+            let _ = events.send(Event::Expressions(ExpressionEvent::FavoriteGifs(Err(
+                why.into()
+            ))));
             return None;
         }
         (
@@ -101,7 +105,9 @@ pub(super) fn command(
                         .flatten();
                 if let Some(home) = &kept {
                     let (categories, preview) = kept_home(home);
-                    let _ = events.send(Event::GifCategories(Ok((categories, preview))));
+                    let _ = events.send(Event::Expressions(ExpressionEvent::GifCategories(Ok((
+                        categories, preview,
+                    )))));
                     if icebreak_discord_api::cache::gif_home_is_fresh(home.fetched) {
                         let urls = home.terms.iter().map(|term| term.src.clone()).collect();
                         keep_home_pictures(&discord, urls).await;
@@ -135,7 +141,9 @@ pub(super) fn command(
                         })
                         .await;
                         let preview = trending.preview.map(gif);
-                        let _ = events.send(Event::GifCategories(Ok((categories, preview))));
+                        let _ = events.send(Event::Expressions(ExpressionEvent::GifCategories(
+                            Ok((categories, preview)),
+                        )));
                         let urls = trending
                             .categories
                             .into_iter()
@@ -148,9 +156,9 @@ pub(super) fn command(
                         tracing::debug!(%error, "could not refresh the GIF picker's home");
                     }
                     Err(error) => {
-                        let _ = events.send(Event::GifCategories(Err(format!(
-                            "Couldn't load GIFs: {error}"
-                        ))));
+                        let _ = events.send(Event::Expressions(ExpressionEvent::GifCategories(
+                            Err(format!("Couldn't load GIFs: {error}")),
+                        )));
                     }
                 }
             });
@@ -164,7 +172,7 @@ pub(super) fn command(
                 let result = found
                     .map(|gifs| gifs.into_iter().map(gif).collect())
                     .map_err(|error| format!("Couldn't load GIFs: {error}"));
-                let _ = events.send(Event::Gifs { query, result });
+                let _ = events.send(Event::Expressions(ExpressionEvent::Gifs { query, result }));
             });
         }
         ExpressionCommand::GifSuggestions(query) => {
@@ -172,7 +180,10 @@ pub(super) fn command(
                 // As Discord's client asks: five, which show under the results.
                 match discord.gifs_suggest(&query, 5).await {
                     Ok(terms) => {
-                        let _ = events.send(Event::GifSuggestions { query, terms });
+                        let _ = events.send(Event::Expressions(ExpressionEvent::GifSuggestions {
+                            query,
+                            terms,
+                        }));
                     }
                     Err(error) => tracing::debug!(%error, "could not suggest GIF searches"),
                 }
@@ -189,16 +200,19 @@ pub(super) fn command(
             tokio::spawn(async move {
                 if let Some(kept) = discord.kept_favorite_gifs().await {
                     let kept = kept.into_iter().map(favorite).collect();
-                    let _ = events.send(Event::KeptFavoriteGifs(kept));
+                    let _ =
+                        events.send(Event::Expressions(ExpressionEvent::KeptFavoriteGifs(kept)));
                 }
                 let result = match discord.favorite_gifs_and_emojis().await {
                     Ok((favorites, emojis)) => {
-                        let _ = events.send(Event::DiscordEmojis(super::account::emojis(emojis)));
+                        let _ = events.send(Event::Expressions(ExpressionEvent::DiscordEmojis(
+                            super::account::emojis(emojis),
+                        )));
                         Ok(favorites.into_iter().map(favorite).collect())
                     }
                     Err(error) => Err(format!("Couldn't load your favourite GIFs: {error}")),
                 };
-                let _ = events.send(Event::FavoriteGifs(result));
+                let _ = events.send(Event::Expressions(ExpressionEvent::FavoriteGifs(result)));
             });
         }
         ExpressionCommand::SetFavoriteGifs(favorites) => {
@@ -325,10 +339,10 @@ pub(super) fn command(
                 if *cancelled.borrow() {
                     return;
                 }
-                let _ = events.send(Event::GifPicture {
+                let _ = events.send(Event::Expressions(ExpressionEvent::GifPicture {
                     url,
                     picture: picture.map(Arc::new),
-                });
+                }));
             });
         }
         _ => {}

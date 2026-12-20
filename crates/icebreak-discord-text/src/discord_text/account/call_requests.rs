@@ -15,11 +15,13 @@ pub(super) fn call_requests(
                         .voice_regions(None)
                         .await
                         .map_err(|error| error.to_string());
-                    let _ = events.send(Event::CallRegions(result.map(voice_regions)));
+                    let _ = events.send(Event::Room(RoomEvent::CallRegions(
+                        result.map(voice_regions),
+                    )));
                 });
             }
             Err(why) => {
-                let _ = events.send(Event::CallRegions(Err(why.into())));
+                let _ = events.send(Event::Room(RoomEvent::CallRegions(Err(why.into()))));
             }
         }
         return None;
@@ -31,10 +33,10 @@ pub(super) fn call_requests(
             let (discord, events, channel) = (discord.clone(), events.clone(), channel.to_owned());
             tokio::spawn(async move {
                 if let Err(error) = discord.set_call_region(&channel, &region).await {
-                    let _ = events.send(Event::RoomError {
+                    let _ = events.send(Event::Room(RoomEvent::RoomError {
                         room,
                         message: format!("Could not change the call region: {error}"),
-                    });
+                    }));
                 }
             });
         }
@@ -46,10 +48,10 @@ pub(super) fn call_requests(
             // The call stops ringing when Discord confirms it.
             tokio::spawn(async move {
                 if let Err(error) = discord.decline(&channel).await {
-                    let _ = events.send(Event::RoomError {
+                    let _ = events.send(Event::Room(RoomEvent::RoomError {
                         room,
                         message: format!("Could not decline the call: {error}"),
-                    });
+                    }));
                 }
             });
         }
@@ -63,21 +65,21 @@ pub(super) fn call_requests(
                 // The DM list changes when Discord confirms it.
                 tokio::spawn(async move {
                     if let Err(error) = discord.answer_request(&channel, accept).await {
-                        let _ = events.send(Event::RoomError {
+                        let _ = events.send(Event::Room(RoomEvent::RoomError {
                             room,
                             message: format!(
                                 "Could not {} the message request: {error}",
                                 if accept { "accept" } else { "ignore" }
                             ),
-                        });
+                        }));
                     }
                 });
             }
             (discord, _) => {
-                let _ = events.send(Event::RoomError {
+                let _ = events.send(Event::Room(RoomEvent::RoomError {
                     room,
                     message: discord.err().unwrap_or(NOT_DISCORD).into(),
-                });
+                }));
             }
         }
         return None;
@@ -95,28 +97,28 @@ pub(super) fn call_requests(
                         Err(error) => {
                             tracing::warn!(error = format!("{error:#}"), "could not list pins");
                             let result = Err(error.to_string());
-                            let _ = events.send(Event::Pins { room, result });
+                            let _ = events.send(Event::Room(RoomEvent::Pins { room, result }));
                             return;
                         }
                     };
                     // The list shows at once, its pictures as they come.
                     let mut found = found_in(&discord, &room, &pins);
-                    let _ = events.send(Event::Pins {
+                    let _ = events.send(Event::Room(RoomEvent::Pins {
                         room: room.clone(),
                         result: Ok(found.clone()),
-                    });
+                    }));
                     with_previews(&discord, &previews, &pins, &mut found).await;
-                    let _ = events.send(Event::Pins {
+                    let _ = events.send(Event::Room(RoomEvent::Pins {
                         room,
                         result: Ok(found),
-                    });
+                    }));
                 });
             }
             (discord, _) => {
-                let _ = events.send(Event::Pins {
+                let _ = events.send(Event::Room(RoomEvent::Pins {
                     room,
                     result: Err(discord.err().unwrap_or(NOT_DISCORD).into()),
-                });
+                }));
             }
         }
         return None;
@@ -139,14 +141,14 @@ pub(super) fn call_requests(
                             Err(error.to_string())
                         }
                     };
-                    let _ = events.send(Event::RecentMentions { query, result });
+                    let _ = events.send(Event::Room(RoomEvent::RecentMentions { query, result }));
                 });
             }
             Err(why) => {
-                let _ = events.send(Event::RecentMentions {
+                let _ = events.send(Event::Room(RoomEvent::RecentMentions {
                     query,
                     result: Err(why.into()),
-                });
+                }));
             }
         }
         return None;

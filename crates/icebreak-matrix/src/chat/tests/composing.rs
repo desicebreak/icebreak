@@ -22,7 +22,7 @@ fn markdown_replies_reactions_edits_attachments_and_drafts() {
         let room = encrypted.to_string();
         let (commands, mut events, actor) = start(&data).await;
         receive(&mut events, |event| match event {
-            Event::Sync(true) => Some(()),
+            Event::Account(AccountEvent::Sync(true)) => Some(()),
             _ => None,
         })
         .await;
@@ -119,7 +119,7 @@ fn markdown_replies_reactions_edits_attachments_and_drafts() {
             }))
             .unwrap();
         receive(&mut events, |event| match event {
-            Event::EditResult { result, .. } => {
+            Event::Room(RoomEvent::EditResult { result, .. }) => {
                 assert!(result.is_ok());
                 Some(())
             }
@@ -161,7 +161,7 @@ fn markdown_replies_reactions_edits_attachments_and_drafts() {
             }))
             .unwrap();
         receive(&mut events, |event| match event {
-            Event::SendResult { result, .. } => {
+            Event::Room(RoomEvent::SendResult { result, .. }) => {
                 assert!(result.is_ok());
                 Some(())
             }
@@ -221,7 +221,7 @@ fn markdown_replies_reactions_edits_attachments_and_drafts() {
             }))
             .unwrap();
         receive(&mut events, |event| match event {
-            Event::Saved { result, .. } => {
+            Event::Media(MediaEvent::Saved { result, .. }) => {
                 assert!(result.is_ok());
                 Some(())
             }
@@ -246,7 +246,7 @@ fn markdown_replies_reactions_edits_attachments_and_drafts() {
             }))
             .unwrap();
         receive(&mut events, |event| match event {
-            Event::Forwarded { result, .. } => {
+            Event::Room(RoomEvent::Forwarded { result, .. }) => {
                 assert_eq!(
                     result,
                     Err(ForwardFailure::Forward(
@@ -270,7 +270,9 @@ fn markdown_replies_reactions_edits_attachments_and_drafts() {
                 }))
                 .unwrap();
             receive(&mut events, |event| match event {
-                Event::Forwarded { room, result, .. } if room == other.as_str() => {
+                Event::Room(RoomEvent::Forwarded { room, result, .. })
+                    if room == other.as_str() =>
+                {
                     assert_eq!(result, Ok(()));
                     Some(())
                 }
@@ -378,8 +380,10 @@ fn markdown_replies_reactions_edits_attachments_and_drafts() {
             .send(Command::Room(RoomCommand::Open(room.clone())))
             .unwrap();
         let draft = receive(&mut events, |event| match event {
-            Event::Draft { body, .. } => Some(body),
-            Event::Timeline { .. } => panic!("the draft must arrive before the timeline"),
+            Event::Room(RoomEvent::Draft { body, .. }) => Some(body),
+            Event::Room(RoomEvent::Timeline { .. }) => {
+                panic!("the draft must arrive before the timeline")
+            }
             _ => None,
         })
         .await;
@@ -400,7 +404,7 @@ fn markdown_replies_reactions_edits_attachments_and_drafts() {
             }))
             .unwrap();
         receive(&mut events, |event| match event {
-            Event::SendResult { result, .. } => {
+            Event::Room(RoomEvent::SendResult { result, .. }) => {
                 assert!(result.is_ok());
                 Some(())
             }

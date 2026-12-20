@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use icebreak_app_state::{Action, Navigation};
 use icebreak_model::chat::{CommandIndex, VoiceMessage};
-use icebreak_protocol::chat::Event;
+use icebreak_protocol::chat::{AccountEvent, AppsEvent, Event, RoomEvent};
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::{press, preview};
@@ -19,25 +19,30 @@ fn in_discord_channel() -> (Runtime<Window>, String) {
     rt.state.client.app.state.preview = false;
     rt.state.client.app.state.busy = false;
     rt.state.client.app.state.room_ready = true;
-    rt.state.client.app.apply(Event::Discord(Arc::new(Snapshot {
-        status: Status::Online,
-        user_id: Some("1".into()),
-        servers: vec![
-            Server {
-                id: "10".into(),
-                name: "Test".into(),
-                owner_id: Some("1".into()),
-                text_channels: vec![Channel {
-                    id: "21".into(),
-                    name: "general".into(),
-                    ..Default::default()
-                }],
+    rt.state
+        .client
+        .app
+        .apply(Event::Account(AccountEvent::DiscordSnapshot(Arc::new(
+            Snapshot {
+                status: Status::Online,
+                user_id: Some("1".into()),
+                servers: vec![
+                    Server {
+                        id: "10".into(),
+                        name: "Test".into(),
+                        owner_id: Some("1".into()),
+                        text_channels: vec![Channel {
+                            id: "21".into(),
+                            name: "general".into(),
+                            ..Default::default()
+                        }],
+                        ..Default::default()
+                    }
+                    .into(),
+                ],
                 ..Default::default()
-            }
-            .into(),
-        ],
-        ..Default::default()
-    })));
+            },
+        ))));
     rt.state
         .client
         .app
@@ -46,10 +51,10 @@ fn in_discord_channel() -> (Runtime<Window>, String) {
         .client
         .app
         .dispatch(Action::SelectRoom(room.clone()));
-    rt.state.client.app.apply(Event::Timeline {
+    rt.state.client.app.apply(Event::Room(RoomEvent::Timeline {
         room: room.clone(),
         messages: vec![],
-    });
+    }));
     rt.invalidate();
     rt.frame(1.0 / 60.0);
     (rt, room)
@@ -61,7 +66,7 @@ fn slash_commands_list_picks_cycles_options_and_cancels() {
     press(&mut rt, "composer");
     rt.paste("/");
     rt.frame(1.0 / 60.0);
-    rt.state.client.app.apply(Event::CommandIndex {
+    rt.state.client.app.apply(Event::Apps(AppsEvent::CommandIndex {
         room,
         index: Ok(Arc::new(CommandIndex::parse(
             &serde_json::json!({
@@ -80,7 +85,7 @@ fn slash_commands_list_picks_cycles_options_and_cancels() {
             }),
             false,
         ))),
-    });
+    }));
     rt.invalidate();
     rt.frame(1.0 / 60.0);
     assert!(rt.find("commands/list").is_some());

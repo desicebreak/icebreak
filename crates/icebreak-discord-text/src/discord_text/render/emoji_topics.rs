@@ -89,7 +89,7 @@ pub(in super::super) fn emoji_in(content: &str) -> Vec<CustomEmoji> {
     found
 }
 
-/// Sends the open server channel's topic, as [`Event::Topic`], when it
+/// Sends the open server channel's topic, as [`RoomEvent::Topic`], when it
 /// opens (`opened`), and after that when the topic changes, or the names
 /// of people it mentions do.
 pub(in super::super) fn send_topic(
@@ -125,10 +125,10 @@ pub(in super::super) fn send_topic(
     }
     let topic = sent.0.as_deref().map(|raw| topic(discord, server, raw));
     channel.topic_sent = Some(sent);
-    let _ = events.send(Event::Topic {
+    let _ = events.send(Event::Room(RoomEvent::Topic {
         room: channel.room.clone(),
         topic,
-    });
+    }));
 }
 
 /// A channel's topic, from Discord's markup, as Icebreak shows it.

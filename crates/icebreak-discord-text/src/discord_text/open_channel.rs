@@ -217,7 +217,7 @@ pub struct OpenChannel {
     /// changes, and all leave when what they were rendered with changes.
     pub(super) rendered: HashMap<u64, Arc<ChatMessage>>,
     rendered_with: Rendering,
-    /// The topic last sent with [`Event::Topic`], and the version of the
+    /// The topic last sent with [`RoomEvent::Topic`], and the version of the
     /// names it was rendered with when it mentions someone.
     pub(super) topic_sent: Option<(Option<Arc<str>>, u64)>,
     // Loading goes on after the channel closes, and dropping the set when

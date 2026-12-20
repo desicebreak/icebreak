@@ -78,11 +78,11 @@ fn an_emoji_is_uploaded_from_a_file_and_named_after_it() {
             ServerCommand::ServerPicture { .. }
         ))]
     ));
-    app.apply(Event::ServerPicture {
+    app.apply(Event::Server(ServerEvent::ServerPicture {
         kind: ServerPicture::Emoji,
         path: "/tmp/party parrot!.gif".into(),
         result: Ok(picked("image/gif")),
-    });
+    }));
     let upload = emojis(&app).upload.as_ref().unwrap();
     assert_eq!(upload.name, "partyparrot");
     assert!(upload.animated());
@@ -100,12 +100,12 @@ fn an_emoji_is_uploaded_from_a_file_and_named_after_it() {
     assert!(emoji_asked(app.dispatch(Action::Emoji(EmojiInput::Finish))).is_none());
 
     // Refused: the dialog stays, saying why.
-    app.apply(Event::EmojisChanged {
+    app.apply(Event::Server(ServerEvent::EmojisChanged {
         server: SERVER.into(),
         upload: true,
         result: Err("This server does not have any open emoji slots!".into()),
         emojis: Some(vec![emoji("1", false, "2")]),
-    });
+    }));
     let upload = emojis(&app).upload.as_ref().unwrap();
     assert!(!upload.saving && upload.error.as_deref().unwrap().contains("slots"));
 
@@ -136,11 +136,11 @@ fn emoji_without_slots_isnt_sent() {
         kind: ServerPicture::Emoji,
         path: "smile.png".into(),
     });
-    app.apply(Event::ServerPicture {
+    app.apply(Event::Server(ServerEvent::ServerPicture {
         kind: ServerPicture::Emoji,
         path: "smile.png".into(),
         result: Ok(picked("image/png")),
-    });
+    }));
     assert!(emoji_asked(app.dispatch(Action::Emoji(EmojiInput::Finish))).is_none());
     let upload = emojis(&app).upload.as_ref().unwrap();
     assert_eq!(
@@ -200,12 +200,12 @@ fn emoji_change_at_once_and_create_only_changes_its_own() {
         ],
     );
     assert_eq!(emojis(&app).emojis.len(), 2);
-    app.apply(Event::EmojisChanged {
+    app.apply(Event::Server(ServerEvent::EmojisChanged {
         server: SERVER.into(),
         upload: false,
         result: Err("Oh no! Something went wrong.".into()),
         emojis: Some(vec![emoji("5", false, "2"), emoji("7", false, "1")]),
-    });
+    }));
     let ids: Vec<_> = emojis(&app).emojis.iter().map(|e| e.id.as_str()).collect();
     assert_eq!(ids, ["5", "7"]);
     assert!(app.state.server_settings.as_ref().unwrap().error.is_some());

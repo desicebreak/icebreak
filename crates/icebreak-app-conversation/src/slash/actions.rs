@@ -13,7 +13,7 @@ pub trait SlashActions {
     fn slash_open_in(&self, room: &str) -> bool;
     /// [`Action::SlashQuery`]: as typing `/` and `query` would.
     fn slash_query_action(&mut self, query: String) -> Vec<Effect>;
-    /// [`Event::AutocompleteChoices`]: the app's suggestions for the focused
+    /// [`AppsEvent::AutocompleteChoices`]: the app's suggestions for the focused
     /// option, if they answer the newest keystroke.
     fn slash_autocomplete(&mut self, nonce: &str, choices: &Value) -> Vec<Effect>;
     /// [`Action::PickCommand`]: a command the picker offers, which the
@@ -45,7 +45,7 @@ pub trait SlashActions {
     fn retry_command(&mut self, item: &str) -> Vec<Effect>;
     /// Cancel on a command that failed: its row goes.
     fn cancel_command(&mut self, item: &str);
-    /// [`Event::InteractionCreated`]: the id its answer will name.
+    /// [`AppsEvent::InteractionCreated`]: the id its answer will name.
     fn command_created(&mut self, nonce: &str, id: String);
     /// Discord's word on the command `nonce`: answered, when its row goes,
     /// or failed with `failure`, or neither in time when `settled`.

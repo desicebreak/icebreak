@@ -7,12 +7,12 @@ use super::*;
 #[derive(Clone)]
 pub enum PeopleCommand {
     /// Look for people to start a DM with; each network answers with
-    /// [`Event::People`].
+    /// [`PeopleEvent::People`].
     FindPeople {
         query: String,
     },
-    /// Open the DM with someone [`Event::People`] found, starting it if there's none;
-    /// [`Event::DmStarted`] follows.
+    /// Open the DM with someone [`PeopleEvent::People`] found, starting it if there's none;
+    /// [`PeopleEvent::DmStarted`] follows.
     StartDm {
         id: String,
         discord: bool,
@@ -24,7 +24,7 @@ pub enum PeopleCommand {
         add: bool,
     },
     /// Send a friend request to whoever has this Discord username;
-    /// [`Event::FriendAdded`] follows.
+    /// [`PeopleEvent::FriendAdded`] follows.
     AddFriend {
         username: String,
     },
@@ -37,12 +37,12 @@ pub enum PeopleCommand {
         change: RelationshipChange,
         location: &'static str,
     },
-    /// Fetch this account's note on a Discord user; [`Event::Note`] follows.
+    /// Fetch this account's note on a Discord user; [`PeopleEvent::Note`] follows.
     Note {
         user: String,
     },
     /// Set this account's note on a Discord user, or the nickname it gives a
-    /// friend; empty clears it. [`Event::PersonSaved`] follows.
+    /// friend; empty clears it. [`PeopleEvent::PersonSaved`] follows.
     SetNote {
         user: String,
         note: String,
@@ -61,42 +61,42 @@ pub enum PeopleCommand {
         accept: bool,
     },
     /// Make a Discord group DM with these users, or with `room`, add them to
-    /// that group; [`Event::GroupChanged`] follows.
+    /// that group; [`PeopleEvent::GroupChanged`] follows.
     AddToGroup {
         room: Option<String>,
         users: Vec<String>,
     },
     /// Read and shape a chosen group DM icon file off the UI thread;
-    /// [`Event::GroupIconRead`] follows.
+    /// [`PeopleEvent::GroupIconRead`] follows.
     ReadGroupIcon(std::path::PathBuf),
     /// Rename a Discord group DM and/or change or remove its icon;
-    /// [`Event::GroupEdited`] follows.
+    /// [`PeopleEvent::GroupEdited`] follows.
     EditGroupDm {
         room: String,
         name: Option<String>,
         icon: Option<Option<PickedPicture>>,
     },
     /// Remove a member from a Discord group DM owned by this account;
-    /// [`Event::PersonSaved`] follows.
+    /// [`PeopleEvent::PersonSaved`] follows.
     RemoveFromGroup {
         room: String,
         user: String,
     },
     /// Transfer ownership of a Discord group DM to another member;
-    /// [`Event::PersonSaved`] follows.
+    /// [`PeopleEvent::PersonSaved`] follows.
     TransferGroupOwnership {
         room: String,
         user: String,
     },
     /// Leave a Discord group DM, by its room id, telling its other members
-    /// or not; [`Event::Left`] follows, and its CHANNEL_DELETE takes it out
+    /// or not; [`ServerEvent::Left`] follows, and its CHANNEL_DELETE takes it out
     /// of the DM list.
     LeaveGroup {
         room: String,
         silent: bool,
     },
     /// Change a member of a Discord server, by its server id; a nickname,
-    /// a timeout, a kick or a ban answers with [`Event::PersonSaved`], and
+    /// a timeout, a kick or a ban answers with [`PeopleEvent::PersonSaved`], and
     /// a role with [`Event::Error`] when it fails.
     Member {
         server: String,
@@ -104,12 +104,12 @@ pub enum PeopleCommand {
         change: MemberChange,
     },
     /// Fetch a Discord user's profile, as a member of a room's server or as
-    /// the other person in a DM. It comes back as [`Event::Profile`], and
-    /// the effect it names as [`Event::ProfileEffect`] when `effect` asks
+    /// the other person in a DM. It comes back as [`PeopleEvent::Profile`], and
+    /// the effect it names as [`PeopleEvent::ProfileEffect`] when `effect` asks
     /// for it; without, the shop isn't asked what the effect is made of.
-    /// Its frame comes with it, or as [`Event::ProfileFrame`] the first time,
+    /// Its frame comes with it, or as [`PeopleEvent::ProfileFrame`] the first time,
     /// when `frame` asks for it. The levels of its badges come as
-    /// [`Event::BadgeLevels`] when `badges` asks for them; without, they
+    /// [`PeopleEvent::BadgeLevels`] when `badges` asks for them; without, they
     /// aren't asked for.
     Profile {
         room: String,
@@ -118,33 +118,33 @@ pub enum PeopleCommand {
         frame: bool,
         badges: bool,
     },
-    /// A Discord wishlist by its id; [`Event::Wishlist`] follows.
+    /// A Discord wishlist by its id; [`PeopleEvent::Wishlist`] follows.
     Wishlist {
         id: String,
     },
     /// Name the games and applications on someone's board, read-only;
-    /// [`Event::ProfileBoard`] follows.
+    /// [`PeopleEvent::ProfileBoard`] follows.
     ProfileBoard {
         user: String,
         widgets: Vec<ProfileWidget>,
     },
-    /// What someone did lately, read-only; [`Event::ProfileRecent`] follows.
+    /// What someone did lately, read-only; [`PeopleEvent::ProfileRecent`] follows.
     ProfileRecent {
         user: String,
     },
     /// The addresses of someone's Rich Presence buttons, by the activity's
     /// session and application, read-only, as a click on one that came
-    /// without its address asks; [`Event::ActivityLinks`] follows.
+    /// without its address asks; [`PeopleEvent::ActivityLinks`] follows.
     ActivityLinks {
         user: String,
         session: String,
         application: String,
     },
-    /// Fetches the Activity panel's feed; [`Event::ActivityFeed`] follows,
-    /// and [`Event::ActivityFeedDue`] when it's time to ask again.
+    /// Fetches the Activity panel's feed; [`PeopleEvent::ActivityFeed`] follows,
+    /// and [`PeopleEvent::ActivityFeedDue`] when it's time to ask again.
     ActivityFeed,
     /// Who of these people a channel's Activity panel may show;
-    /// [`Event::ActivityPeople`] follows.
+    /// [`PeopleEvent::ActivityPeople`] follows.
     ActivityPeople {
         room: String,
         users: Vec<Arc<str>>,
@@ -158,13 +158,13 @@ pub enum PeopleCommand {
         last: usize,
     },
     /// Look for the room's members whose names start with `query`, beyond those
-    /// listed; they arrive as [`Event::MemberMatches`]. Only Discord servers need it.
+    /// listed; they arrive as [`PeopleEvent::MemberMatches`]. Only Discord servers need it.
     SearchMembers {
         room: String,
         query: String,
     },
     /// The members of a Discord role in the room's server, as far as they're known;
-    /// [`Event::RoleMembers`] follows.
+    /// [`PeopleEvent::RoleMembers`] follows.
     RoleMembers {
         room: String,
         role: String,

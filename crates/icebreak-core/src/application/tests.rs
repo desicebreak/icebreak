@@ -18,7 +18,7 @@ use icebreak_protocol::chat::{Direction, History};
 
 #[cfg(feature = "discord")]
 fn discord_event(snapshot: icebreak_discord_api::service::Snapshot) -> Event {
-    Event::Discord(Arc::new(snapshot))
+    Event::Account(AccountEvent::DiscordSnapshot(Arc::new(snapshot)))
 }
 
 /// Copies of the rooms or servers a list shares, as a network sends them.
@@ -28,13 +28,13 @@ fn owned<T: Clone>(list: &[Arc<T>]) -> Vec<T> {
 
 fn connected() -> Application {
     let mut app = new_application();
-    app.apply(Event::Connected {
+    app.apply(Event::Account(AccountEvent::Connected {
         user: "@alice:test".into(),
         trusted: true,
         storage: "test",
-    });
-    app.apply(Event::Sync(true));
-    app.apply(Event::Rooms(RoomIndex {
+    }));
+    app.apply(Event::Account(AccountEvent::Sync(true)));
+    app.apply(Event::Account(AccountEvent::Rooms(RoomIndex {
         rooms: vec![
             preview_room("dm", "DM", true, 2),
             preview_room("general", "general", false, 3),
@@ -67,11 +67,11 @@ fn connected() -> Application {
             pinned: Vec::new(),
             ..Default::default()
         }],
-    }));
-    app.apply(Event::Timeline {
+    })));
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![]),
-    });
+    }));
     app
 }
 
@@ -104,26 +104,26 @@ fn message(item: &str, own: bool) -> ChatMessage {
 
 /// Messages in `direction` arrived; with `present` they reach the newest.
 fn window(room: &str, direction: Direction, present: bool) -> Event {
-    Event::HistoryLoaded {
+    Event::Room(RoomEvent::HistoryLoaded {
         room: room.into(),
         direction,
         history: History::Loaded {
             start: false,
             present,
         },
-    }
+    })
 }
 
 /// The first page of history arrived.
 fn start(room: &str) -> Event {
-    Event::HistoryLoaded {
+    Event::Room(RoomEvent::HistoryLoaded {
         room: room.into(),
         direction: Direction::Earlier,
         history: History::Loaded {
             start: true,
             present: true,
         },
-    }
+    })
 }
 
 fn member(id: &str, name: &str) -> ChatMember {

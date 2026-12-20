@@ -1,7 +1,7 @@
 //! A plugin's calls about the account itself that Discord or Spotify answer:
 //! its own activity, the profile, a search, the signed-in devices and the
 //! linked Spotify. Each becomes a [`PluginCommand::Ask`] and its answer
-//! comes back as [`Event::PluginAnswered`]; the drafts are read here and now.
+//! comes back as [`PluginEvent::Answered`]; the drafts are read here and now.
 //!
 //! [`PluginCommand::Ask`]: icebreak_protocol::chat::PluginCommand::Ask
 

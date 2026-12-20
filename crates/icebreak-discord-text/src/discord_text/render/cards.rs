@@ -342,10 +342,10 @@ pub(in super::super) fn publish(
         return;
     }
     let messages = channel.publish(discord, done);
-    let _ = events.send(Event::Timeline {
+    let _ = events.send(Event::Room(RoomEvent::Timeline {
         room: channel.room.clone(),
         messages,
-    });
+    }));
 }
 
 /// The Discord message id of a sent message's timeline item.

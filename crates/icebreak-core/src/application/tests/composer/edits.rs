@@ -17,43 +17,43 @@ fn failed_sends_keep_the_draft_and_newer_drafts_survive_confirmation() {
         Command::Room(RoomCommand::Send { reply: None, .. })
     ));
     assert!(app.dispatch(Action::Send).is_empty(), "one send at a time");
-    app.apply(Event::SendResult {
+    app.apply(Event::Room(RoomEvent::SendResult {
         room: "dm".into(),
         body: "First".into(),
         result: Err("offline"),
-    });
+    }));
     assert_eq!(app.state.draft(), "First");
     assert_eq!(app.state.notice.as_deref(), Some("offline"));
     send_command(app.dispatch(Action::Send));
     app.dispatch(Action::SetDraft("Next message".into()));
-    app.apply(Event::SendResult {
+    app.apply(Event::Room(RoomEvent::SendResult {
         room: "dm".into(),
         body: "First".into(),
         result: Ok(()),
-    });
+    }));
     assert_eq!(app.state.draft(), "Next message");
     assert!(app.state.sending.is_none());
     app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
     app.dispatch(Action::SetDraft("Other room draft".into()));
-    app.apply(Event::SendResult {
+    app.apply(Event::Room(RoomEvent::SendResult {
         room: "dm".into(),
         body: "Next message".into(),
         result: Ok(()),
-    });
+    }));
     assert_eq!(app.state.draft(), "Other room draft");
 }
 
 #[test]
 fn up_in_an_empty_composer_edits_the_newest_own_message() {
     let mut app = connected();
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![
             message("e:$old", true),
             message("e:$mine", true),
             message("e:$bob", false),
         ]),
-    });
+    }));
     app.dispatch(Action::EditLast);
     let editing = app.state.edit().expect("editing");
     assert_eq!(editing.item, "e:$mine");
@@ -64,10 +64,10 @@ fn up_in_an_empty_composer_edits_the_newest_own_message() {
 #[test]
 fn a_reply_mentions_its_author_unless_switched_off() {
     let mut app = connected();
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![message("e:$bob", false)]),
-    });
+    }));
     app.dispatch(Action::ReplyPing(true));
     app.dispatch(Action::Reply("e:$bob".into()));
     assert!(matches!(
@@ -94,20 +94,20 @@ fn a_reply_mentions_its_author_unless_switched_off() {
 #[test]
 fn replies_and_saved_drafts_share_one_composer() {
     let mut app = connected();
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![message("e:$bob", false), message("e:$mine", true)]),
-    });
-    app.apply(Event::Draft {
+    }));
+    app.apply(Event::Room(RoomEvent::Draft {
         room: "dm".into(),
         body: "Saved earlier".into(),
-    });
+    }));
     assert_eq!(app.state.draft(), "Saved earlier");
     app.dispatch(Action::SetDraft("Typed now".into()));
-    app.apply(Event::Draft {
+    app.apply(Event::Room(RoomEvent::Draft {
         room: "dm".into(),
         body: "Stale".into(),
-    });
+    }));
     assert_eq!(app.state.draft(), "Typed now");
 
     assert!(app.dispatch(Action::Edit("e:$bob".into())).is_empty());
@@ -118,11 +118,11 @@ fn replies_and_saved_drafts_share_one_composer() {
         send_command(app.dispatch(Action::Send)),
         Command::Room(RoomCommand::Send { reply: Some(item), body, .. }) if item == "e:$bob" && body == "Typed now"
     ));
-    app.apply(Event::SendResult {
+    app.apply(Event::Room(RoomEvent::SendResult {
         room: "dm".into(),
         body: "Typed now".into(),
         result: Ok(()),
-    });
+    }));
     assert!(app.state.compose().is_none() && app.state.draft().is_empty());
 }
 
@@ -154,19 +154,19 @@ fn an_edit_is_its_own_field_and_leaves_the_composer_alone() {
         edit_command(app.dispatch(Action::SaveEdit)),
         ("e:$mine".into(), "Corrected".into())
     );
-    app.apply(Event::EditResult {
+    app.apply(Event::Room(RoomEvent::EditResult {
         room: "dm".into(),
         item: "e:$mine".into(),
         result: Err("refused".into()),
-    });
+    }));
     assert_eq!(app.state.edit().expect("still open").text, "Corrected");
     assert_eq!(app.state.draft(), "Unsent too");
     app.dispatch(Action::SaveEdit);
-    app.apply(Event::EditResult {
+    app.apply(Event::Room(RoomEvent::EditResult {
         room: "dm".into(),
         item: "e:$mine".into(),
         result: Ok(()),
-    });
+    }));
     assert!(app.state.edit().is_none());
     assert_eq!(app.state.draft(), "Unsent too", "the draft is still there");
 }
@@ -207,10 +207,10 @@ fn a_reply_and_an_edit_are_open_together() {
 #[test]
 fn only_one_message_is_edited_at_a_time_in_a_room() {
     let mut app = editing_app();
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![message("e:$one", true), message("e:$two", true)]),
-    });
+    }));
     app.dispatch(Action::Edit("e:$one".into()));
     app.dispatch(Action::SetEditText("half".into()));
     app.dispatch(Action::Edit("e:$two".into()));
@@ -274,10 +274,10 @@ fn an_empty_edit_of_a_message_with_files_is_saved_not_deleted() {
         audio: false,
         url: None,
     });
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![with_file]),
-    });
+    }));
     app.dispatch(Action::Edit("e:$file".into()));
     app.dispatch(Action::SetEditText(String::new()));
     assert_eq!(

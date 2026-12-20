@@ -95,19 +95,19 @@ fn a_forum_post_needs_a_title_a_message_and_a_tag_the_forum_requires() {
     // Nothing changes while it's on its way, and a refusal says why.
     app.dispatch(Action::TogglePostTag("8".into()));
     assert_eq!(app.state.new_post().unwrap().tags, ["7"]);
-    app.apply(Event::ForumPosted {
+    app.apply(Event::Room(RoomEvent::ForumPosted {
         room: ideas.clone(),
         result: Err("Couldn't create the post: Missing Access".into()),
-    });
+    }));
     assert!(!app.state.new_post().unwrap().posting);
     assert!(error(&app).is_some_and(|error| error.contains("Missing Access")));
 
     // Once made, the form and its files go.
     assert_eq!(backend(app.dispatch(Action::CreatePost)).len(), 1);
-    app.apply(Event::ForumPosted {
+    app.apply(Event::Room(RoomEvent::ForumPosted {
         room: ideas.clone(),
         result: Ok("discord:10:70".into()),
-    });
+    }));
     assert!(app.state.new_post.is_none());
     assert!(app.state.staged().is_empty());
 

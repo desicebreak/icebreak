@@ -25,8 +25,8 @@ use icebreak_plugin_api::hook::{AttachmentPending, Draft, LockedEmoji, LockedSti
 use icebreak_plugin_api::manifest::{CommandDecl, OptionKind};
 pub use icebreak_plugin_types::News;
 pub use icebreak_plugin_types::{content_type, envelope};
-use icebreak_protocol::chat::Event;
 use icebreak_protocol::chat::{Command, RoomCommand};
+use icebreak_protocol::chat::{Event, PluginEvent};
 use serde_json::Value;
 use std::path::Path;
 use std::sync::Arc;

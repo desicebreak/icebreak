@@ -34,8 +34,8 @@ async fn timeline_where(
     mut check: impl FnMut(&[Arc<ChatMessage>]) -> bool,
 ) -> Vec<Arc<ChatMessage>> {
     receive(events, |event| match event {
-        Event::Timeline { messages, .. } if check(&messages) => Some(messages),
-        Event::RoomError { message, .. } => panic!("{message}"),
+        Event::Room(RoomEvent::Timeline { messages, .. }) if check(&messages) => Some(messages),
+        Event::Room(RoomEvent::RoomError { message, .. }) => panic!("{message}"),
         _ => None,
     })
     .await
@@ -53,7 +53,7 @@ async fn start(
     let (sender, mut events) = tokio::sync::mpsc::unbounded_channel();
     let actor = tokio::spawn(run(root.to_owned(), Start::Restore, receiver, sender));
     let trusted = receive(&mut events, |event| match event {
-        Event::Connected { trusted, .. } => Some(trusted),
+        Event::Account(AccountEvent::Connected { trusted, .. }) => Some(trusted),
         Event::Error(error) => panic!("{error}"),
         _ => None,
     })
@@ -105,7 +105,7 @@ fn opening_a_discord_channel_leaves_the_matrix_room_unread() {
         drop(alice);
         let (commands, mut events, actor) = start(&data).await;
         receive(&mut events, |event| match event {
-            Event::Sync(true) => Some(()),
+            Event::Account(AccountEvent::Sync(true)) => Some(()),
             _ => None,
         })
         .await;
@@ -114,7 +114,7 @@ fn opening_a_discord_channel_leaves_the_matrix_room_unread() {
             .unwrap();
         timeline_where(&mut events, |_| true).await;
         receive(&mut events, |event| match event {
-            Event::Discord(snapshot)
+            Event::Account(AccountEvent::DiscordSnapshot(snapshot))
                 if snapshot.status == icebreak_discord_api::service::Status::Online =>
             {
                 Some(())
@@ -129,8 +129,8 @@ fn opening_a_discord_channel_leaves_the_matrix_room_unread() {
             .send(Command::Room(RoomCommand::Open(general.clone())))
             .unwrap();
         receive(&mut events, |event| match event {
-            Event::Timeline { room, .. } if room == general => Some(()),
-            Event::RoomError { message, .. } => panic!("{message}"),
+            Event::Room(RoomEvent::Timeline { room, .. }) if room == general => Some(()),
+            Event::Room(RoomEvent::RoomError { message, .. }) => panic!("{message}"),
             _ => None,
         })
         .await;
@@ -147,8 +147,10 @@ fn opening_a_discord_channel_leaves_the_matrix_room_unread() {
         // A room still open would show the message, then read it.
         let shown = "the closed Matrix room showed a new message";
         receive(&mut events, |event| match event {
-            Event::Rooms(index) if unread(&index) > Some(0) => Some(()),
-            Event::Timeline { room, .. } if room == encrypted.as_str() => panic!("{shown}"),
+            Event::Account(AccountEvent::Rooms(index)) if unread(&index) > Some(0) => Some(()),
+            Event::Room(RoomEvent::Timeline { room, .. }) if room == encrypted.as_str() => {
+                panic!("{shown}")
+            }
             _ => None,
         })
         .await;
@@ -158,10 +160,10 @@ fn opening_a_discord_channel_leaves_the_matrix_room_unread() {
             tokio::select! {
                 () = &mut settle => break,
                 event = events.recv() => match event.expect("the chat actor stopped") {
-                    Event::Timeline { room, .. } if room == encrypted.as_str() => {
+                    Event::Room(RoomEvent::Timeline { room, .. }) if room == encrypted.as_str() => {
                         panic!("{shown}")
                     }
-                    Event::Rooms(index) if unread(&index) == Some(0) => {
+                    Event::Account(AccountEvent::Rooms(index)) if unread(&index) == Some(0) => {
                         panic!("the closed Matrix room was marked read")
                     }
                     _ => {}

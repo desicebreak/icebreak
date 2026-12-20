@@ -34,10 +34,10 @@ pub(super) fn join_servers(
                     let captchas = events.clone();
                     let result = discord
                         .join_invite(&invite, from, |page| {
-                            let _ = captchas.send(Event::JoinCaptcha {
+                            let _ = captchas.send(Event::Server(ServerEvent::JoinCaptcha {
                                 code: invite.code.clone(),
                                 page: page.to_owned(),
-                            });
+                            }));
                         })
                         .await
                         .map(|joined| JoinedServer {
@@ -49,14 +49,14 @@ pub(super) fn join_servers(
                             tracing::warn!(error = format!("{error:#}"), "could not join a server");
                             format!("Couldn't join the server: {error}")
                         });
-                    let _ = events.send(Event::ServerJoined { code, result });
+                    let _ = events.send(Event::Server(ServerEvent::ServerJoined { code, result }));
                 });
             }
             (discord, _) => {
-                let _ = events.send(Event::ServerJoined {
+                let _ = events.send(Event::Server(ServerEvent::ServerJoined {
                     code,
                     result: Err(discord.err().unwrap_or(NOT_DISCORD).into()),
-                });
+                }));
             }
         }
         return None;
@@ -112,14 +112,17 @@ pub(super) fn join_servers(
                         Ok(data)
                     }
                     .await;
-                    let _ = events.send(Event::OnboardingLoaded { server, result });
+                    let _ = events.send(Event::Server(ServerEvent::OnboardingLoaded {
+                        server,
+                        result,
+                    }));
                 });
             }
             (discord, _) => {
-                let _ = events.send(Event::OnboardingLoaded {
+                let _ = events.send(Event::Server(ServerEvent::OnboardingLoaded {
                     server,
                     result: Err(discord.err().unwrap_or(NOT_DISCORD).into()),
-                });
+                }));
             }
         }
         return None;
@@ -172,14 +175,17 @@ pub(super) fn join_servers(
                         Ok(())
                     }
                     .await;
-                    let _ = events.send(Event::OnboardingSubmitted { server, result });
+                    let _ = events.send(Event::Server(ServerEvent::OnboardingSubmitted {
+                        server,
+                        result,
+                    }));
                 });
             }
             (discord, _) => {
-                let _ = events.send(Event::OnboardingSubmitted {
+                let _ = events.send(Event::Server(ServerEvent::OnboardingSubmitted {
                     server,
                     result: Err(discord.err().unwrap_or(NOT_DISCORD).into()),
-                });
+                }));
             }
         }
         return None;
@@ -200,14 +206,15 @@ pub(super) fn join_servers(
                             );
                             error.to_string()
                         });
-                    let _ = events.send(Event::EventResolved { event, result });
+                    let _ =
+                        events.send(Event::Server(ServerEvent::EventResolved { event, result }));
                 });
             }
             Err(error) => {
-                let _ = events.send(Event::EventResolved {
+                let _ = events.send(Event::Server(ServerEvent::EventResolved {
                     event,
                     result: Err(error.into()),
-                });
+                }));
             }
         }
         return None;
@@ -233,19 +240,19 @@ pub(super) fn join_servers(
                             );
                             format!("Couldn't change your interest: {error}")
                         });
-                    let _ = events.send(Event::EventInterestSet {
+                    let _ = events.send(Event::Server(ServerEvent::EventInterestSet {
                         event,
                         interested,
                         result,
-                    });
+                    }));
                 });
             }
             Err(error) => {
-                let _ = events.send(Event::EventInterestSet {
+                let _ = events.send(Event::Server(ServerEvent::EventInterestSet {
                     event,
                     interested,
                     result: Err(error.into()),
-                });
+                }));
             }
         }
         return None;
@@ -266,14 +273,15 @@ pub(super) fn join_servers(
                             );
                             error.to_string()
                         });
-                    let _ = events.send(Event::GiftResolved { code, result });
+                    let _ =
+                        events.send(Event::Account(AccountEvent::GiftResolved { code, result }));
                 });
             }
             Err(error) => {
-                let _ = events.send(Event::GiftResolved {
+                let _ = events.send(Event::Account(AccountEvent::GiftResolved {
                     code,
                     result: Err(error.into()),
-                });
+                }));
             }
         }
         return None;
@@ -294,14 +302,15 @@ pub(super) fn join_servers(
                             tracing::warn!(error = format!("{error:#}"), "could not redeem a gift");
                             format!("Couldn't redeem the gift: {error}")
                         });
-                    let _ = events.send(Event::GiftRedeemed { code, result });
+                    let _ =
+                        events.send(Event::Account(AccountEvent::GiftRedeemed { code, result }));
                 });
             }
             Err(error) => {
-                let _ = events.send(Event::GiftRedeemed {
+                let _ = events.send(Event::Account(AccountEvent::GiftRedeemed {
                     code,
                     result: Err(error.into()),
-                });
+                }));
             }
         }
         return None;
@@ -323,17 +332,17 @@ pub(super) fn join_servers(
                             );
                             error.to_string()
                         });
-                    let _ = events.send(Event::OAuthResolved { query, result });
+                    let _ = events.send(Event::Apps(AppsEvent::OAuthResolved { query, result }));
                 });
             }
             (discord, _) => {
-                let _ = events.send(Event::OAuthResolved {
+                let _ = events.send(Event::Apps(AppsEvent::OAuthResolved {
                     query,
                     result: Err(discord
                         .err()
                         .unwrap_or("That isn't an authorization link.")
                         .into()),
-                });
+                }));
             }
         }
         return None;
@@ -354,17 +363,17 @@ pub(super) fn join_servers(
                             );
                             format!("Couldn't authorize it: {error}")
                         });
-                    let _ = events.send(Event::OAuthAuthorized { query, result });
+                    let _ = events.send(Event::Apps(AppsEvent::OAuthAuthorized { query, result }));
                 });
             }
             (discord, _) => {
-                let _ = events.send(Event::OAuthAuthorized {
+                let _ = events.send(Event::Apps(AppsEvent::OAuthAuthorized {
                     query,
                     result: Err(discord
                         .err()
                         .unwrap_or("That isn't an authorization link.")
                         .into()),
-                });
+                }));
             }
         }
         return None;

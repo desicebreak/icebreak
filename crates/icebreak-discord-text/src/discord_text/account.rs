@@ -77,14 +77,14 @@ pub(super) fn command(
                             tracing::warn!(error = format!("{error:#}"), "could not open a thread");
                             format!("Couldn't open the thread: {error}")
                         });
-                    let _ = events.send(Event::ThreadOpened { room, result });
+                    let _ = events.send(Event::Room(RoomEvent::ThreadOpened { room, result }));
                 });
             }
             (discord, _) => {
-                let _ = events.send(Event::ThreadOpened {
+                let _ = events.send(Event::Room(RoomEvent::ThreadOpened {
                     room,
                     result: Err(discord.err().unwrap_or(NOT_DISCORD).into()),
-                });
+                }));
             }
         }
         return None;

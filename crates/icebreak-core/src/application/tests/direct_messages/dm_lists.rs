@@ -17,22 +17,22 @@ fn new_dms_find_people_on_both_networks_and_open_once_listed() {
         detail: String::new(),
         discord,
     };
-    app.apply(Event::People {
+    app.apply(Event::People(PeopleEvent::People {
         query: "sa".into(),
         discord: false,
         people: vec![contact("@sam:test", "Sam", false)],
-    });
-    app.apply(Event::People {
+    }));
+    app.apply(Event::People(PeopleEvent::People {
         query: "sa".into(),
         discord: true,
         people: vec![contact("5", "Sasha", true)],
-    });
+    }));
     // An answer to an older query is dropped.
-    app.apply(Event::People {
+    app.apply(Event::People(PeopleEvent::People {
         query: "s".into(),
         discord: true,
         people: vec![contact("6", "Sid", true)],
-    });
+    }));
     let new_dm = app.state.new_dm.clone().unwrap();
     let names: Vec<_> = new_dm.people().map(|person| person.name.as_str()).collect();
     assert_eq!(names, ["Sasha", "Sam"]);
@@ -45,20 +45,20 @@ fn new_dms_find_people_on_both_networks_and_open_once_listed() {
             .is_empty(),
         "one at a time"
     );
-    app.apply(Event::DmStarted(Err("offline".into())));
+    app.apply(Event::People(PeopleEvent::DmStarted(Err("offline".into()))));
     let new_dm = app.state.new_dm.as_ref().unwrap();
     assert!(!new_dm.starting && new_dm.error.as_deref() == Some("offline"));
     app.dispatch(Action::StartDm(contact("@sam:test", "Sam", false)));
     // The room isn't listed yet; it opens when it is.
-    app.apply(Event::DmStarted(Ok("!sam".into())));
+    app.apply(Event::People(PeopleEvent::DmStarted(Ok("!sam".into()))));
     assert!(app.state.new_dm.is_none());
     assert_eq!(app.state.selected.as_deref(), Some("dm"));
     let mut rooms = owned(&app.state.rooms);
     rooms.push(preview_room("!sam", "Sam", true, 2));
-    let effects = app.apply(Event::Rooms(RoomIndex {
+    let effects = app.apply(Event::Account(AccountEvent::Rooms(RoomIndex {
         rooms,
         servers: owned(&app.state.servers),
-    }));
+    })));
     assert_eq!(app.state.selected.as_deref(), Some("!sam"));
     assert!(
         effects
@@ -121,10 +121,10 @@ fn discord_text_channels_write_without_matrix_trust_and_read_once_read() {
         effects.as_slice(),
         [Effect::Backend(Command::Room(RoomCommand::Open(id)))] if id == "discord:10:21"
     ));
-    let effects = app.apply(Event::Timeline {
+    let effects = app.apply(Event::Room(RoomEvent::Timeline {
         room: "discord:10:21".into(),
         messages: timeline(vec![]),
-    });
+    }));
     assert!(effects.is_empty(), "shown, but not read yet");
     // Read once its newest message is in view, with the window in front.
     assert!(matches!(
@@ -138,21 +138,21 @@ fn discord_text_channels_write_without_matrix_trust_and_read_once_read() {
         "a read channel isn't marked again"
     );
 
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "discord:10:21".into(),
         messages: timeline(vec![ChatMessage {
             item: "d:1".into(),
             body: "kept".into(),
             ..Default::default()
         }]),
-    });
-    app.apply(Event::Members {
+    }));
+    app.apply(Event::People(PeopleEvent::Members {
         room: "discord:10:21".into(),
         members: Ok(vec![]),
-    });
+    }));
     app.dispatch(Action::SelectRoom("discord:10:22".into()));
     assert!(!app.state.room_ready, "a channel not shown before loads");
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "discord:10:22".into(),
         messages: timeline(vec![ChatMessage {
             item: "d:2".into(),
@@ -160,7 +160,7 @@ fn discord_text_channels_write_without_matrix_trust_and_read_once_read() {
             can_react: true,
             ..Default::default()
         }]),
-    });
+    }));
     assert!(!app.state.can_write(), "read-only channel");
     // It takes reactions all the same, as Add Reactions isn't sending.
     assert_eq!(app.state.reacts_in("discord:10:22"), Reacts::Any);
@@ -178,10 +178,10 @@ fn discord_text_channels_write_without_matrix_trust_and_read_once_read() {
     assert!(app.state.room_ready);
     assert_eq!(app.state.messages[0].body, "kept");
     assert_eq!(app.state.members, Some(Ok(Arc::new(vec![]))));
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "discord:10:21".into(),
         messages: timeline(vec![]),
-    });
+    }));
     app.apply(discord_event(Snapshot {
         status: Status::Offline("Reconnecting".into()),
         ..snapshot(false)
@@ -246,10 +246,10 @@ fn discord_dms_list_with_their_pictures_and_read_once_read() {
         [Effect::Backend(Command::Room(RoomCommand::Open(id)))] if id == "discord:@me:30"
     ));
     app.dispatch(Action::Reading(true));
-    let effects = app.apply(Event::Timeline {
+    let effects = app.apply(Event::Room(RoomEvent::Timeline {
         room: "discord:@me:30".into(),
         messages: timeline(vec![]),
-    });
+    }));
     assert!(
         matches!(
             effects.as_slice(),
@@ -371,7 +371,9 @@ fn discord_friends_are_listed_and_messaged() {
         app.dispatch(Action::MessagePerson("3".into())).as_slice(),
         [Effect::Backend(Command::People(PeopleCommand::StartDm { id, discord: true }))] if id == "3"
     ));
-    app.apply(Event::DmStarted(Ok("discord:@me:31".into())));
+    app.apply(Event::People(PeopleEvent::DmStarted(Ok(
+        "discord:@me:31".into()
+    ))));
     app.apply(discord_event(snapshot(&[("30", "2"), ("31", "3")])));
     assert_eq!(app.state.selected.as_deref(), Some("discord:@me:31"));
     assert!(
@@ -383,7 +385,9 @@ fn discord_friends_are_listed_and_messaged() {
     app.dispatch(Action::OpenDmScreen(DmScreen::Friends));
     app.apply(discord_event(snapshot(&[])));
     app.dispatch(Action::MessagePerson("2".into()));
-    app.apply(Event::DmStarted(Err("Could not start the DM".into())));
+    app.apply(Event::People(PeopleEvent::DmStarted(Err(
+        "Could not start the DM".into(),
+    ))));
     assert_eq!(app.state.notice.as_deref(), Some("Could not start the DM"));
 }
 
@@ -409,10 +413,10 @@ fn discord_message_requests_are_answered_not_written_to() {
     let room = &app.state.rooms[0];
     assert!(room.request && room.read_only && room.category == discord::REQUESTS);
     app.dispatch(Action::SelectRoom("discord:@me:40".into()));
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "discord:@me:40".into(),
         messages: timeline(vec![]),
-    });
+    }));
     assert!(!app.state.can_write(), "replying waits for accepting");
     let effects = app.dispatch(Action::AnswerRequest(true));
     assert!(matches!(

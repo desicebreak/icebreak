@@ -56,24 +56,24 @@ pub(super) fn command(
             let action = *action;
             let form = !matches!(action, SoundAction::Delete(_));
             let (Ok(discord), Some(guild)) = (discord, discord::parse_server(&server)) else {
-                let _ = events.send(Event::SoundboardChanged {
+                let _ = events.send(Event::Server(ServerEvent::SoundboardChanged {
                     server,
                     form,
                     result: Err(discord.err().unwrap_or(NOT_DISCORD).to_owned()),
                     sounds: None,
-                });
+                }));
                 return None;
             };
             let (discord, guild, events) = (discord.clone(), guild.to_owned(), events.clone());
             tokio::spawn(async move {
                 let result = soundboard_admin(&discord, &guild, action).await;
                 let sounds = sounds(&discord, &guild).await.ok();
-                let _ = events.send(Event::SoundboardChanged {
+                let _ = events.send(Event::Server(ServerEvent::SoundboardChanged {
                     server,
                     form,
                     result,
                     sounds,
-                });
+                }));
             });
             return None;
         }
@@ -81,7 +81,7 @@ pub(super) fn command(
             let events = events.clone();
             tokio::task::spawn_blocking(move || {
                 let result = read_sound(&path);
-                let _ = events.send(Event::ServerSoundFile { path, result });
+                let _ = events.send(Event::Server(ServerEvent::ServerSoundFile { path, result }));
             });
             return None;
         }
@@ -89,13 +89,13 @@ pub(super) fn command(
         Command::Server(ServerCommand::ServerPreview { server }) => {
             let (Ok(discord), Some(guild)) = (discord, discord::parse_server(&server)) else {
                 let result = Err(discord.err().unwrap_or(NOT_DISCORD).to_owned());
-                let _ = events.send(Event::ServerPreview { server, result });
+                let _ = events.send(Event::Server(ServerEvent::ServerPreview { server, result }));
                 return None;
             };
             let (discord, guild, events) = (discord.clone(), guild.to_owned(), events.clone());
             tokio::spawn(async move {
                 let result = server_preview(&discord, &guild).await;
-                let _ = events.send(Event::ServerPreview { server, result });
+                let _ = events.send(Event::Server(ServerEvent::ServerPreview { server, result }));
             });
             return None;
         }
@@ -103,13 +103,13 @@ pub(super) fn command(
         Command::Server(ServerCommand::TagServer { server }) => {
             let (Ok(discord), Some(guild)) = (discord, discord::parse_server(&server)) else {
                 let result = Err(discord.err().unwrap_or(NOT_DISCORD).to_owned());
-                let _ = events.send(Event::TagServer { server, result });
+                let _ = events.send(Event::Server(ServerEvent::TagServer { server, result }));
                 return None;
             };
             let (discord, guild, events) = (discord.clone(), guild.to_owned(), events.clone());
             tokio::spawn(async move {
                 let result = tag_server(&discord, &guild).await;
-                let _ = events.send(Event::TagServer { server, result });
+                let _ = events.send(Event::Server(ServerEvent::TagServer { server, result }));
             });
             return None;
         }
@@ -118,18 +118,18 @@ pub(super) fn command(
     let (Ok(discord), Some(guild)) = (discord, discord::parse_server(&server)) else {
         let why = Err(discord.err().unwrap_or(NOT_DISCORD).to_owned());
         let _ = events.send(match work {
-            Ok(action) => Event::EmojisChanged {
+            Ok(action) => Event::Server(ServerEvent::EmojisChanged {
                 server,
                 upload: matches!(action, EmojiAction::Upload { .. }),
                 result: why,
                 emojis: None,
-            },
-            Err(action) => Event::StickersChanged {
+            }),
+            Err(action) => Event::Server(ServerEvent::StickersChanged {
                 server,
                 form: !matches!(action, StickerAction::Delete(_)),
                 result: why,
                 stickers: None,
-            },
+            }),
         });
         return None;
     };
@@ -139,22 +139,22 @@ pub(super) fn command(
             Ok(action) => {
                 let upload = matches!(action, EmojiAction::Upload { .. });
                 let result = emoji(&discord, &guild, action).await;
-                Event::EmojisChanged {
+                Event::Server(ServerEvent::EmojisChanged {
                     server,
                     upload,
                     result,
                     emojis: emojis(&discord, &guild).await.ok(),
-                }
+                })
             }
             Err(action) => {
                 let form = !matches!(action, StickerAction::Delete(_));
                 let result = sticker(&discord, &guild, action).await;
-                Event::StickersChanged {
+                Event::Server(ServerEvent::StickersChanged {
                     server,
                     form,
                     result,
                     stickers: stickers(&discord, &guild).await.ok(),
-                }
+                })
             }
         };
         let _ = events.send(event);

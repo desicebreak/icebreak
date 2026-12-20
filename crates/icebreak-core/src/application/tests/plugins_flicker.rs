@@ -53,12 +53,12 @@ fn with_badgers() -> Application {
 
 fn answer(app: &mut Application, plugin: &str, member: &str, text: &str) {
     let badge = Badge::parse(&serde_json::json!({ "text": text })).expect("a badge");
-    app.apply(Event::Plugin(icebreak_app_plugins::News::Notice(
-        Notice::Slot(Output::MemberBadge {
+    app.apply(Event::Plugin(PluginEvent::News(
+        icebreak_app_plugins::News::Notice(Notice::Slot(Output::MemberBadge {
             plugin: plugin.into(),
             member: member.into(),
             badge: Some(badge),
-        }),
+        })),
     )));
 }
 
@@ -85,10 +85,10 @@ fn a_new_member_snapshot_keeps_the_badges_drawn_until_they_are_answered_again() 
     let mut app = with_badgers();
     let room = app.state.selected.clone().expect("a room is open");
     let people = || Ok(vec![member("@bob:test")]);
-    app.apply(Event::Members {
+    app.apply(Event::People(PeopleEvent::Members {
         room: room.clone(),
         members: people(),
-    });
+    }));
     app.dispatch(Action::VisibleMembers {
         room: room.clone(),
         ids: vec!["@bob:test".into()],
@@ -100,10 +100,10 @@ fn a_new_member_snapshot_keeps_the_badges_drawn_until_they_are_answered_again() 
 
     let mut frames = vec![drawn.clone()];
     // The snapshot, then the window reporting the rows in sight again.
-    app.apply(Event::Members {
+    app.apply(Event::People(PeopleEvent::Members {
         room: room.clone(),
         members: people(),
-    });
+    }));
     frames.push(frame(&app, "@bob:test"));
     app.dispatch(Action::VisibleMembers {
         room,

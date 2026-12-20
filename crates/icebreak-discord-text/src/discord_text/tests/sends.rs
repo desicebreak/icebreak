@@ -31,7 +31,7 @@ fn unavailable_discord_fails_the_interaction_with_its_nonce() {
         &events,
     );
     assert!(
-        matches!(received.try_recv(), Ok(Event::InteractionFailed { nonce, reason }) if nonce == "click" && reason == "Offline")
+        matches!(received.try_recv(), Ok(Event::Apps(AppsEvent::InteractionFailed { nonce, reason })) if nonce == "click" && reason == "Offline")
     );
 }
 
@@ -58,15 +58,15 @@ fn answers_discord_commands_while_discord_is_away() {
     }
     assert!(matches!(
         received.try_recv(),
-        Ok(Event::FriendAdded(Err(error))) if error == why
+        Ok(Event::People(PeopleEvent::FriendAdded(Err(error)))) if error == why
     ));
     assert!(matches!(
         received.try_recv(),
-        Ok(Event::CustomStatusSet(Err(error))) if error == why
+        Ok(Event::Account(AccountEvent::CustomStatusSet(Err(error)))) if error == why
     ));
     assert!(matches!(
         received.try_recv(),
-        Ok(Event::Profile { result: Err(error), .. }) if error == why
+        Ok(Event::People(PeopleEvent::Profile { result: Err(error), .. })) if error == why
     ));
     // So does a window of older messages the timeline waits for.
     without(
@@ -77,14 +77,17 @@ fn answers_discord_commands_while_discord_is_away() {
         why,
         &events,
     );
-    assert!(matches!(received.try_recv(), Ok(Event::RoomError { .. })));
     assert!(matches!(
         received.try_recv(),
-        Ok(Event::HistoryLoaded {
+        Ok(Event::Room(RoomEvent::RoomError { .. }))
+    ));
+    assert!(matches!(
+        received.try_recv(),
+        Ok(Event::Room(RoomEvent::HistoryLoaded {
             direction: Direction::Around,
             history: History::Failed,
             ..
-        })
+        }))
     ));
 }
 

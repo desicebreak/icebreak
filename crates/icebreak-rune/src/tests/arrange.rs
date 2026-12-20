@@ -8,7 +8,7 @@ use icebreak_discord_proto::{
     marked::{MarkedServer, ServerMarks},
     ready::permission,
 };
-use icebreak_protocol::chat::Event;
+use icebreak_protocol::chat::{AccountEvent, Event};
 use rune::Runtime;
 
 use super::preview;
@@ -51,7 +51,9 @@ fn with_server() -> Runtime<Window> {
     runtime
         .state
         .client
-        .apply(Event::Discord(Arc::new(snapshot)));
+        .apply(Event::Account(AccountEvent::DiscordSnapshot(Arc::new(
+            snapshot,
+        ))));
     runtime
         .state
         .dispatch(Action::Navigate(Navigation::Server("discord:10".into())));

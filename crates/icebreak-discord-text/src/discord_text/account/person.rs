@@ -11,16 +11,16 @@ pub(super) fn change_person(
         Ok(discord) => discord.clone(),
         Err(why) => {
             let _ = events.send(match command {
-                Command::People(PeopleCommand::Note { user }) => Event::Note {
+                Command::People(PeopleCommand::Note { user }) => Event::People(PeopleEvent::Note {
                     user,
                     result: Err(why.into()),
-                },
+                }),
                 Command::People(PeopleCommand::SetNote { .. })
                 | Command::People(PeopleCommand::SetNickname { .. }) => {
-                    Event::PersonSaved(Err(why.into()))
+                    Event::People(PeopleEvent::PersonSaved(Err(why.into())))
                 }
                 Command::People(PeopleCommand::Member { change, .. }) if from_dialog(&change) => {
-                    Event::PersonSaved(Err(why.into()))
+                    Event::People(PeopleEvent::PersonSaved(Err(why.into())))
                 }
                 _ => Event::Error(why.into()),
             });
@@ -37,21 +37,21 @@ pub(super) fn change_person(
         let (result, what) = match command {
             Command::People(PeopleCommand::Note { user }) => {
                 let result = discord.note(&user).await.map_err(|error| error.to_string());
-                let _ = events.send(Event::Note { user, result });
+                let _ = events.send(Event::People(PeopleEvent::Note { user, result }));
                 return;
             }
             Command::People(PeopleCommand::SetNote { user, note }) => {
                 let result = discord.set_note(&user, &note).await;
-                let _ = events.send(Event::PersonSaved(
+                let _ = events.send(Event::People(PeopleEvent::PersonSaved(
                     result.map_err(|error| error.to_string()),
-                ));
+                )));
                 return;
             }
             Command::People(PeopleCommand::SetNickname { user, nickname }) => {
                 let result = discord.set_friend_nickname(&user, &nickname).await;
-                let _ = events.send(Event::PersonSaved(
+                let _ = events.send(Event::People(PeopleEvent::PersonSaved(
                     result.map_err(|error| error.to_string()),
-                ));
+                )));
                 return;
             }
             Command::People(PeopleCommand::Member {
@@ -147,7 +147,7 @@ pub(super) fn change_person(
                         tracing::warn!(error = format!("{error:#}"), "could not {what}");
                     }
                     let result = result.map_err(|error| format!("Could not {what}: {error}"));
-                    let _ = events.send(Event::PersonSaved(result));
+                    let _ = events.send(Event::People(PeopleEvent::PersonSaved(result)));
                     return;
                 }
             }

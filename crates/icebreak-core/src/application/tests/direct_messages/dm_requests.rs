@@ -154,10 +154,10 @@ fn leaving_a_group_dm_asks_first_and_may_tell_no_one() {
         app.state.leave.as_ref().unwrap().silent,
         "not while it's leaving"
     );
-    app.apply(Event::Left {
+    app.apply(Event::Server(ServerEvent::Left {
         place: group.clone(),
         result: Err("Couldn't leave the group: no".into()),
-    });
+    }));
     let dialog = app.state.leave.clone().unwrap();
     assert!(!dialog.leaving && dialog.silent);
     assert_eq!(
@@ -165,10 +165,10 @@ fn leaving_a_group_dm_asks_first_and_may_tell_no_one() {
         Some("Couldn't leave the group: no")
     );
     app.dispatch(Action::Leave);
-    app.apply(Event::Left {
+    app.apply(Event::Server(ServerEvent::Left {
         place: group.clone(),
         result: Ok(()),
-    });
+    }));
     assert!(app.state.leave.is_none());
     // Its CHANNEL_DELETE takes it out of the DM list, and off the screen.
     let mut snapshot =
@@ -224,10 +224,10 @@ fn peeking_at_a_dm_neither_opens_nor_reads_it() {
         app.dispatch(Action::Peek(Some(peeked.clone()))).is_empty(),
         "asked for once"
     );
-    let effects = app.apply(Event::Peeked {
+    let effects = app.apply(Event::Room(RoomEvent::Peeked {
         room: peeked.clone(),
         result: Ok(vec![message("d:8", false), message("d:9", false)]),
-    });
+    }));
     assert!(
         !effects.iter().any(|effect| matches!(
             effect,
@@ -260,10 +260,10 @@ fn peeking_at_a_dm_neither_opens_nor_reads_it() {
     // Closing it lets go of its messages; ones still on their way go too.
     app.dispatch(Action::Peek(None));
     assert!(app.state.peek.is_none());
-    app.apply(Event::Peeked {
+    app.apply(Event::Room(RoomEvent::Peeked {
         room: peeked.clone(),
         result: Ok(vec![message("d:9", false)]),
-    });
+    }));
     assert!(app.state.peek.is_none());
     // Only a Discord room is asked for, and not a forum.
     assert!(
@@ -299,19 +299,19 @@ fn a_dms_pins_load_when_shown_and_close_with_the_conversation() {
         None,
         "on their way"
     );
-    app.apply(Event::Pins {
+    app.apply(Event::Room(RoomEvent::Pins {
         room: "discord:@me:31".into(),
         result: Ok(vec![]),
-    });
+    }));
     assert_eq!(
         app.state.pins.as_ref().unwrap().messages,
         None,
         "another DM's pins don't show"
     );
-    app.apply(Event::Pins {
+    app.apply(Event::Room(RoomEvent::Pins {
         room: dm,
         result: Ok(vec![message("d:9", false)]),
-    });
+    }));
     let pinned = app.state.pins.as_ref().unwrap().messages.clone();
     assert_eq!(pinned.unwrap().unwrap()[0].item, "d:9");
 
@@ -347,7 +347,7 @@ fn a_dm_search_loads_its_results_a_page_at_a_time() {
     };
     let found_in =
         |sort, query: &str, offset: u32, result: Result<(u32, Vec<SearchHit>), String>| {
-            Event::Found {
+            Event::Room(RoomEvent::Found {
                 place: dm.clone(),
                 query: query.into(),
                 sort,
@@ -358,17 +358,19 @@ fn a_dm_search_loads_its_results_a_page_at_a_time() {
                     words: "trip".into(),
                     indexing_older: false,
                 }),
-            }
+            })
         };
     let found =
         |query: &str, offset: u32, result| found_in(SearchSort::Newest, query, offset, result);
     // While Discord indexes the DM, the search goes on, then shows that.
-    let indexing = |again| Event::Found {
-        place: dm.clone(),
-        query: "trip".into(),
-        sort: SearchSort::Newest,
-        offset: 0,
-        result: Ok(Searched::Indexing { again }),
+    let indexing = |again| {
+        Event::Room(RoomEvent::Found {
+            place: dm.clone(),
+            query: "trip".into(),
+            sort: SearchSort::Newest,
+            offset: 0,
+            result: Ok(Searched::Indexing { again }),
+        })
     };
     app.apply(indexing(true));
     let search = app.state.search.as_ref().unwrap();

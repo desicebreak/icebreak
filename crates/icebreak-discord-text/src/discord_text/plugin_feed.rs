@@ -63,7 +63,7 @@ pub fn plugins_ready(snapshot: &Snapshot, connected: bool, events: &UnboundedSen
         true,
         payload,
     );
-    let _ = events.send(Event::Plugin(News::Observed(envelope)));
+    let _ = events.send(Event::Plugin(PluginEvent::News(News::Observed(envelope))));
 }
 
 /// Hands one of the gateway's events to the plugin system, if any plugin is
@@ -215,7 +215,7 @@ pub(super) fn plugin_said(
         own,
         payload,
     );
-    let _ = events.send(Event::Plugin(News::Observed(envelope)));
+    let _ = events.send(Event::Plugin(PluginEvent::News(News::Observed(envelope))));
 }
 
 /// The room Discord shows a channel in: one of the conversations held here, or

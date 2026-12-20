@@ -6,10 +6,10 @@ fn typing_shows_for_the_open_conversation() {
     let mut app = connected();
     // The line as it reads, with each name in brackets: names are strong.
     let typing = |app: &mut Application, room: &str, names: &[&str]| {
-        app.apply(Event::Typing {
+        app.apply(Event::Room(RoomEvent::Typing {
             room: room.into(),
             names: names.iter().map(|name| (*name).to_owned()).collect(),
-        });
+        }));
         app.state
             .typing_line()
             .into_iter()
@@ -139,7 +139,7 @@ fn signing_out_of_discord_forgets_who_types_there() {
     // The session whose timers would end them is gone, so they go with
     // it, as Discord's own list of typers empties when it connects. The
     // same DM under the next account starts with nobody typing.
-    app.apply(Event::DiscordUnlinked);
+    app.apply(Event::Account(AccountEvent::Unlinked));
     assert_eq!(typing_dms(&app), ["dm"]);
     assert_eq!(app.state.typing.keys().collect::<Vec<_>>(), ["dm"]);
 }
@@ -173,34 +173,34 @@ fn members_belong_to_the_selected_text_room() {
         boosting_since: None,
         color_end: None,
     };
-    app.apply(Event::Members {
+    app.apply(Event::People(PeopleEvent::Members {
         room: "games".into(),
         members: Ok(vec![member.clone()]),
-    });
+    }));
     assert!(
         app.state.members.is_none(),
         "another room's members are stale"
     );
-    app.apply(Event::Members {
+    app.apply(Event::People(PeopleEvent::Members {
         room: "general".into(),
         members: Ok(vec![member]),
-    });
+    }));
     assert!(matches!(&app.state.members, Some(Ok(members)) if members.len() == 1));
     let late = "Discord didn't send this channel's member list.";
-    app.apply(Event::Members {
+    app.apply(Event::People(PeopleEvent::Members {
         room: "general".into(),
         members: Err(late),
-    });
+    }));
     assert!(
         matches!(&app.state.members, Some(Ok(members)) if members.len() == 1),
         "the list that came stays"
     );
     app.dispatch(Action::SelectRoom("games".into()));
     assert!(app.state.members.is_none());
-    app.apply(Event::Members {
+    app.apply(Event::People(PeopleEvent::Members {
         room: "games".into(),
         members: Err(late),
-    });
+    }));
     assert_eq!(app.state.members, Some(Err(late)), "loading ends");
     app.dispatch(Action::Open("lounge".into()));
     assert!(!app.state.lists_members());
@@ -282,10 +282,10 @@ fn blocked_messages_can_leave_the_timeline_and_come_back() {
         blocked: true,
         ..message("e:$troll", false)
     };
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![message("e:$bob", false), blocked]),
-    });
+    }));
     let items = |app: &Application| -> Vec<String> {
         app.state
             .messages
@@ -308,10 +308,10 @@ fn pinning_a_message_takes_leave_and_unpins_a_pinned_one() {
     pinned.pinned = true;
     let mut pinnable = message("e:$pinnable", false);
     pinnable.can_pin = true;
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![message("e:$bob", false), pinnable, pinned]),
-    });
+    }));
     assert!(app.dispatch(Action::PinMessage("e:$bob".into())).is_empty());
     assert!(matches!(
         app.dispatch(Action::PinMessage("e:$pinnable".into())).as_slice(),
@@ -356,10 +356,10 @@ fn suppressing_embeds_asks_the_backend_only_when_allowed() {
     let mut app = connected();
     let mut allowed = message("d:10", true);
     allowed.can_suppress_embeds = true;
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![message("d:9", false), allowed]),
-    });
+    }));
     assert!(
         app.dispatch(Action::SuppressEmbeds("d:9".into()))
             .is_empty()
@@ -376,10 +376,10 @@ fn only_an_answer_only_this_account_sees_is_dismissed() {
     let mut app = connected();
     let mut ephemeral = message("d:5", false);
     ephemeral.flags = 1 << 6;
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![message("d:4", false), ephemeral]),
-    });
+    }));
     assert!(
         app.dispatch(Action::DismissEphemeral("d:4".into()))
             .is_empty()
@@ -396,7 +396,7 @@ fn deletion_needs_confirmation_and_queue_actions_need_a_pending_message() {
     let mut app = connected();
     let mut pending = message("t:txn", true);
     pending.delivery = Delivery::Failed;
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![
             message("e:$bob", false),
@@ -404,7 +404,7 @@ fn deletion_needs_confirmation_and_queue_actions_need_a_pending_message() {
             message("e:$other", true),
             pending,
         ]),
-    });
+    }));
     app.dispatch(Action::RequestDelete("e:$bob".into()));
     assert!(app.state.confirm_delete.is_none());
     app.dispatch(Action::RequestDelete("e:$mine".into()));

@@ -206,26 +206,26 @@ pub fn command(
     let discord = match discord {
         Ok(discord) => discord,
         Err(why) => {
-            let _ = events.send(Event::RoomError {
+            let _ = events.send(Event::Room(RoomEvent::RoomError {
                 room: room.clone(),
                 message: why.into(),
-            });
+            }));
             // History asked for says it failed, so nothing waits on it.
             if let Some(direction) = direction(&command) {
-                let _ = events.send(Event::HistoryLoaded {
+                let _ = events.send(Event::Room(RoomEvent::HistoryLoaded {
                     room,
                     direction,
                     history: History::Failed,
-                });
+                }));
             }
             return;
         }
     };
     if let Command::Room(RoomCommand::Open(_)) = command {
-        let _ = events.send(Event::MentionGroups {
+        let _ = events.send(Event::Room(RoomEvent::MentionGroups {
             room: room.clone(),
             groups: mention_groups(discord, &room),
-        });
+        }));
         // The member list follows as Live::Members, unless Discord sends none.
         let (late, waiting) = (room.clone(), done.clone());
         tokio::spawn(async move {
@@ -240,21 +240,21 @@ pub fn command(
                 channel.refresh(discord, done);
             }
             if channel.latest_due(discord) {
-                let _ = events.send(Event::HistoryLoaded {
+                let _ = events.send(Event::Room(RoomEvent::HistoryLoaded {
                     room: room.clone(),
                     direction: Direction::Kept,
                     history: channel.history(),
-                });
+                }));
             }
             if channel.loaded {
                 publish(&mut channel, discord, done, events);
             }
             if channel.synced {
-                let _ = events.send(Event::HistoryLoaded {
+                let _ = events.send(Event::Room(RoomEvent::HistoryLoaded {
                     room: room.clone(),
                     direction: Direction::Latest,
                     history: channel.history(),
-                });
+                }));
             }
             send_topic(&mut channel, discord, events, true);
             channels.open = Some(channel);
@@ -271,10 +271,10 @@ pub fn command(
                 channels.open = Some(channel);
             }
             None => {
-                let _ = events.send(Event::RoomError {
+                let _ = events.send(Event::Room(RoomEvent::RoomError {
                     room,
                     message: "Could not open this Discord channel.".into(),
-                });
+                }));
             }
         }
         return;
@@ -286,22 +286,26 @@ pub fn command(
     let Some(channel) = channels.shown_mut(&room) else {
         let again = "Open this conversation again, then retry.";
         let _ = match command {
-            Command::Room(RoomCommand::Send { room, body, .. }) => events.send(Event::SendResult {
-                room,
-                body,
-                result: Err(again),
-            }),
-            Command::Room(RoomCommand::Edit { room, item, .. }) => events.send(Event::EditResult {
-                room,
-                item,
-                result: Err(again.into()),
-            }),
+            Command::Room(RoomCommand::Send { room, body, .. }) => {
+                events.send(Event::Room(RoomEvent::SendResult {
+                    room,
+                    body,
+                    result: Err(again),
+                }))
+            }
+            Command::Room(RoomCommand::Edit { room, item, .. }) => {
+                events.send(Event::Room(RoomEvent::EditResult {
+                    room,
+                    item,
+                    result: Err(again.into()),
+                }))
+            }
             command => match direction(&command) {
-                Some(direction) => events.send(Event::HistoryLoaded {
+                Some(direction) => events.send(Event::Room(RoomEvent::HistoryLoaded {
                     room,
                     direction,
                     history: History::Failed,
-                }),
+                })),
                 None => Ok(()),
             },
         };
@@ -323,15 +327,15 @@ pub fn command(
         }) => {
             let result = channel.send(discord, done, body.clone(), reply, options, files);
             publish(channel, discord, done, events);
-            let _ = events.send(Event::SendResult { room, body, result });
+            let _ = events.send(Event::Room(RoomEvent::SendResult { room, body, result }));
         }
         Command::Room(RoomCommand::Edit { room, item, body }) => {
             if let Err(error) = channel.edit(discord, done, item.clone(), body) {
-                let _ = events.send(Event::EditResult {
+                let _ = events.send(Event::Room(RoomEvent::EditResult {
                     room,
                     item,
                     result: Err(error.into()),
-                });
+                }));
             }
         }
         Command::Room(RoomCommand::React { item, key, .. }) => {
@@ -373,10 +377,10 @@ pub fn command(
             if channel.cancel(&item) {
                 publish(channel, discord, done, events);
             } else {
-                let _ = events.send(Event::RoomError {
+                let _ = events.send(Event::Room(RoomEvent::RoomError {
                     room,
                     message: "That message is still sending, so it can't be cancelled.".into(),
-                });
+                }));
             }
         }
         Command::Media(MediaCommand::SaveAttachment {
@@ -392,26 +396,26 @@ pub fn command(
             ..
         }) => channel.view_image(discord, done, request, item, index),
         Command::Room(RoomCommand::Earlier(room)) if !channel.earlier(discord, done) => {
-            let _ = events.send(Event::HistoryLoaded {
+            let _ = events.send(Event::Room(RoomEvent::HistoryLoaded {
                 room,
                 direction: Direction::Earlier,
                 history: channel.history(),
-            });
+            }));
         }
         // No window shows, or it reached the newest messages kept, which
         // show with it now.
         Command::Room(RoomCommand::Later(room)) if !channel.later(discord, done) => {
             publish(channel, discord, done, events);
-            let _ = events.send(Event::HistoryLoaded {
+            let _ = events.send(Event::Room(RoomEvent::HistoryLoaded {
                 room,
                 direction: Direction::Later,
                 history: channel.history(),
-            });
+            }));
         }
         Command::Room(RoomCommand::Around { room, item }) => match discord::item_order(&item) {
             Some(order) => {
                 if !channel.around(discord, done, order) {
-                    let _ = events.send(Event::HistoryLoaded {
+                    let _ = events.send(Event::Room(RoomEvent::HistoryLoaded {
                         room,
                         direction: if channel.latest_due(discord) {
                             Direction::Kept
@@ -419,20 +423,20 @@ pub fn command(
                             Direction::Around
                         },
                         history: channel.history(),
-                    });
+                    }));
                     publish(channel, discord, done, events);
                 }
             }
             None => {
-                let _ = events.send(Event::RoomError {
+                let _ = events.send(Event::Room(RoomEvent::RoomError {
                     room: room.clone(),
                     message: "Icebreak couldn't find that message.".into(),
-                });
-                let _ = events.send(Event::HistoryLoaded {
+                }));
+                let _ = events.send(Event::Room(RoomEvent::HistoryLoaded {
                     room,
                     direction: Direction::Around,
                     history: History::Failed,
-                });
+                }));
                 publish(channel, discord, done, events);
             }
         },
@@ -479,10 +483,10 @@ fn aside(
         None => OpenChannel::open(discord, &room, true, done, channels.previews.clone()),
     };
     let Some(mut channel) = channel else {
-        let _ = events.send(Event::RoomError {
+        let _ = events.send(Event::Room(RoomEvent::RoomError {
             room,
             message: "Could not open this Discord thread.".into(),
-        });
+        }));
         return;
     };
     if channel.loaded {

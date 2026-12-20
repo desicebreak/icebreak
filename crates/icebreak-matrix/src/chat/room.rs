@@ -23,10 +23,10 @@ pub(super) fn watch_typing(active: &mut OpenRoom, room: &Room, events: &Unbounde
                 names.push(name);
             }
             names.sort();
-            let _ = events.send(Event::Typing {
+            let _ = events.send(Event::Room(RoomEvent::Typing {
                 room: id.clone(),
                 names,
-            });
+            }));
         }
     });
 }
@@ -36,11 +36,11 @@ pub(super) fn watch_typing(active: &mut OpenRoom, room: &Room, events: &Unbounde
 pub(super) fn find_people(client: &Client, query: String, events: &UnboundedSender<Event>) {
     let query = query.trim().to_owned();
     if query.is_empty() {
-        let _ = events.send(Event::People {
+        let _ = events.send(Event::People(PeopleEvent::People {
             query,
             discord: false,
             people: vec![],
-        });
+        }));
         return;
     }
     let (client, events) = (client.clone(), events.clone());
@@ -81,11 +81,11 @@ pub(super) fn find_people(client: &Client, query: String, events: &UnboundedSend
                 },
             );
         }
-        let _ = events.send(Event::People {
+        let _ = events.send(Event::People(PeopleEvent::People {
             query,
             discord: false,
             people,
-        });
+        }));
     });
 }
 
@@ -107,7 +107,7 @@ pub(super) fn start_dm(client: &Client, id: String, events: &UnboundedSender<Eve
             },
             Err(_) => Err("That isn't a Matrix id, such as @name:example.org.".into()),
         };
-        let _ = events.send(Event::DmStarted(result));
+        let _ = events.send(Event::People(PeopleEvent::DmStarted(result)));
     });
 }
 
@@ -213,10 +213,10 @@ pub(super) fn load_members(open: &mut OpenRoom, events: &UnboundedSender<Event>)
                 members
             })
             .map_err(|_| "Could not load the member list. Open the channel again to retry.");
-        let _ = events.send(Event::Members {
+        let _ = events.send(Event::People(PeopleEvent::Members {
             room: room.room_id().to_string(),
             members,
-        });
+        }));
     }));
 }
 

@@ -82,68 +82,70 @@ pub fn member_server(alice: &[&str]) -> Application {
     }
     names.learn_user(&json!({"id": "8", "username": "helper", "bot": true}));
     let mut app = new_application();
-    app.apply(Event::Discord(Arc::new(Snapshot {
-        status: Status::Online,
-        user_id: Some("1".into()),
-        servers: vec![MarkedServer {
-            server: Arc::new(server),
-            marks: Arc::new(marks),
-        }],
-        friends: vec!["4".into()].into(),
-        friend_list: vec![icebreak_discord_api::service::Friend {
-            decoration: None,
-            user_id: "4".into(),
-            name: "Dave".into(),
-            avatar: String::new(),
-            nickname: None,
-            since: None,
-            presence: None,
-            activity: None,
-            activities: Default::default(),
-            style: None,
-        }]
-        .into(),
-        names: SharedNames::new(Arc::new(RwLock::new(names))),
-        voice: [(
-            "12".to_owned(),
-            vec![
-                icebreak_discord_api::service::VoiceMember {
-                    joined: None,
-                    user_id: "4".into(),
-                    name: "Dave".into(),
-                    avatar: String::new(),
-                    muted: true,
-                    deafened: false,
-                    server_muted: true,
-                    speaking_blocked: false,
-                    server_deafened: false,
-                    streaming: false,
-                    video: false,
-                    elsewhere: false,
-                    style: None,
-                    tag: None,
-                },
-                icebreak_discord_api::service::VoiceMember {
-                    joined: None,
-                    user_id: "1".into(),
-                    name: "Alice".into(),
-                    avatar: String::new(),
-                    muted: false,
-                    deafened: false,
-                    server_muted: false,
-                    speaking_blocked: false,
-                    server_deafened: false,
-                    streaming: false,
-                    video: false,
-                    elsewhere: true,
-                    style: None,
-                    tag: None,
-                },
-            ],
-        )]
-        .into(),
-        ..Default::default()
-    })));
+    app.apply(Event::Account(AccountEvent::DiscordSnapshot(Arc::new(
+        Snapshot {
+            status: Status::Online,
+            user_id: Some("1".into()),
+            servers: vec![MarkedServer {
+                server: Arc::new(server),
+                marks: Arc::new(marks),
+            }],
+            friends: vec!["4".into()].into(),
+            friend_list: vec![icebreak_discord_api::service::Friend {
+                decoration: None,
+                user_id: "4".into(),
+                name: "Dave".into(),
+                avatar: String::new(),
+                nickname: None,
+                since: None,
+                presence: None,
+                activity: None,
+                activities: Default::default(),
+                style: None,
+            }]
+            .into(),
+            names: SharedNames::new(Arc::new(RwLock::new(names))),
+            voice: [(
+                "12".to_owned(),
+                vec![
+                    icebreak_discord_api::service::VoiceMember {
+                        joined: None,
+                        user_id: "4".into(),
+                        name: "Dave".into(),
+                        avatar: String::new(),
+                        muted: true,
+                        deafened: false,
+                        server_muted: true,
+                        speaking_blocked: false,
+                        server_deafened: false,
+                        streaming: false,
+                        video: false,
+                        elsewhere: false,
+                        style: None,
+                        tag: None,
+                    },
+                    icebreak_discord_api::service::VoiceMember {
+                        joined: None,
+                        user_id: "1".into(),
+                        name: "Alice".into(),
+                        avatar: String::new(),
+                        muted: false,
+                        deafened: false,
+                        server_muted: false,
+                        speaking_blocked: false,
+                        server_deafened: false,
+                        streaming: false,
+                        video: false,
+                        elsewhere: true,
+                        style: None,
+                        tag: None,
+                    },
+                ],
+            )]
+            .into(),
+            ..Default::default()
+        },
+    ))));
     app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
     app.dispatch(Action::SelectRoom("discord:10:11".into()));
     let listed = |id: &str, name: &str| ChatMember {
@@ -169,7 +171,7 @@ pub fn member_server(alice: &[&str]) -> Application {
         boosting_since: None,
         color_end: None,
     };
-    app.apply(Event::Members {
+    app.apply(Event::People(PeopleEvent::Members {
         room: "discord:10:11".into(),
         members: Ok(["Al:1", "Cara:3", "Dave:4", "Gus:6", "Hal:7", "Owen:99"]
             .iter()
@@ -178,7 +180,7 @@ pub fn member_server(alice: &[&str]) -> Application {
                 listed(id, name)
             })
             .collect()),
-    });
+    }));
     app
 }
 
@@ -223,5 +225,7 @@ pub fn with_clubs(app: &mut Application) {
         club.into(),
         den.into(),
     ];
-    app.apply(Event::Discord(Arc::new(snapshot)));
+    app.apply(Event::Account(AccountEvent::DiscordSnapshot(Arc::new(
+        snapshot,
+    ))));
 }

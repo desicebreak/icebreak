@@ -42,8 +42,8 @@ async fn timeline_where(
     mut check: impl FnMut(&[Arc<ChatMessage>]) -> bool,
 ) -> Vec<Arc<ChatMessage>> {
     receive(events, |event| match event {
-        Event::Timeline { messages, .. } if check(&messages) => Some(messages),
-        Event::RoomError { message, .. } => panic!("{message}"),
+        Event::Room(RoomEvent::Timeline { messages, .. }) if check(&messages) => Some(messages),
+        Event::Room(RoomEvent::RoomError { message, .. }) => panic!("{message}"),
         _ => None,
     })
     .await
@@ -106,7 +106,7 @@ async fn start(
         sender,
     ));
     let trusted = receive(&mut events, |event| match event {
-        Event::Connected { trusted, .. } => Some(trusted),
+        Event::Account(AccountEvent::Connected { trusted, .. }) => Some(trusted),
         Event::Error(error) => panic!("{error}"),
         _ => None,
     })
@@ -284,14 +284,16 @@ fn encrypted_chat_restore_send_retry_and_security_gates() {
         drop(client);
         let (commands, mut events, actor) = start(&root.path().join("first")).await;
         receive(&mut events, |event| match event {
-            Event::Rooms(index) if index.rooms.iter().any(|room| room.id == encrypted.as_str()) => {
+            Event::Account(AccountEvent::Rooms(index))
+                if index.rooms.iter().any(|room| room.id == encrypted.as_str()) =>
+            {
                 Some(())
             }
             _ => None,
         })
         .await;
         receive(&mut events, |event| match event {
-            Event::Sync(true) => Some(()),
+            Event::Account(AccountEvent::Sync(true)) => Some(()),
             _ => None,
         })
         .await;
@@ -304,7 +306,7 @@ fn encrypted_chat_restore_send_retry_and_security_gates() {
             .await
             .unwrap();
         receive(&mut events, |event| match event {
-            Event::Rooms(index)
+            Event::Account(AccountEvent::Rooms(index))
                 if index.servers.iter().any(|server| {
                     server.id == second_server.as_str() && server.channels.is_empty()
                 }) =>
@@ -321,14 +323,14 @@ fn encrypted_chat_restore_send_retry_and_security_gates() {
         let (mut opened, mut members) = (false, None);
         while !opened || members.is_none() {
             receive(&mut events, |event| match event {
-                Event::Timeline { room, .. } if room == encrypted.as_str() => {
+                Event::Room(RoomEvent::Timeline { room, .. }) if room == encrypted.as_str() => {
                     opened = true;
                     Some(())
                 }
-                Event::Members {
+                Event::People(PeopleEvent::Members {
                     room,
                     members: list,
-                } if room == encrypted.as_str() => {
+                }) if room == encrypted.as_str() => {
                     members = Some(list);
                     Some(())
                 }
@@ -354,7 +356,7 @@ fn encrypted_chat_restore_send_retry_and_security_gates() {
             }))
             .unwrap();
         receive(&mut events, |event| match event {
-            Event::SendResult { result, .. } => {
+            Event::Room(RoomEvent::SendResult { result, .. }) => {
                 assert!(result.is_ok());
                 Some(())
             }
@@ -458,7 +460,7 @@ fn opening_a_room_shows_messages_missed_while_it_was_closed() {
         drop(alice);
         let (commands, mut events, actor) = start(&data).await;
         receive(&mut events, |event| match event {
-            Event::Sync(true) => Some(()),
+            Event::Account(AccountEvent::Sync(true)) => Some(()),
             _ => None,
         })
         .await;
@@ -493,7 +495,7 @@ fn opening_a_room_shows_messages_missed_while_it_was_closed() {
                 .unwrap();
         }
         receive(&mut events, |event| match event {
-            Event::Rooms(index)
+            Event::Account(AccountEvent::Rooms(index))
                 if index
                     .rooms
                     .iter()
@@ -527,7 +529,7 @@ fn opening_a_room_shows_messages_missed_while_it_was_closed() {
         );
         // Showing the room reads it.
         receive(&mut events, |event| match event {
-            Event::Rooms(index)
+            Event::Account(AccountEvent::Rooms(index))
                 if index
                     .rooms
                     .iter()

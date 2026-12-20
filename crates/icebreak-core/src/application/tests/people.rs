@@ -78,14 +78,14 @@ fn asked(effects: &[Effect]) -> Option<&InvitesAction> {
 /// Members open with `listed`, newest first, of `total`.
 fn listing(app: &mut Application, listed: Vec<ListedMember>, total: Option<u64>) {
     open(app, SettingsSection::Members);
-    app.apply(Event::ServerSettingsLoaded {
+    app.apply(Event::Server(ServerEvent::ServerSettingsLoaded {
         server: SERVER.into(),
         section: SettingsSection::Members,
         result: Ok(ServerSettingsPage::Members {
             members: listed,
             total,
         }),
-    });
+    }));
 }
 
 #[test]
@@ -142,11 +142,11 @@ fn members_pages_through_discords_chunks_and_drops_late_answers() {
         None,
         "one chunk at a time"
     );
-    app.apply(Event::MembersFound {
+    app.apply(Event::Server(ServerEvent::MembersFound {
         server: SERVER.into(),
         query,
         result: Ok(((0..50).map(|n| member(2000 + n, 5_000 - n)).collect(), None)),
-    });
+    }));
     let page = members(&app);
     assert_eq!((page.members.len(), page.page, page.more), (300, 21, false));
 
@@ -156,19 +156,19 @@ fn members_pages_through_discords_chunks_and_drops_late_answers() {
     let query = searched(&again).cloned().unwrap();
     assert_eq!(query.after, None);
     let first = (0..MEMBERS_CHUNK as u64).map(|n| member(1000 + n, 10_000 - n));
-    let next = app.apply(Event::MembersFound {
+    let next = app.apply(Event::Server(ServerEvent::MembersFound {
         server: SERVER.into(),
         query,
         result: Ok((first.collect(), Some(300))),
-    });
+    }));
     assert_eq!(members(&app).page, 21);
     let query = searched(&next).cloned().expect("the next chunk");
     assert!(query.after.is_some());
-    app.apply(Event::MembersFound {
+    app.apply(Event::Server(ServerEvent::MembersFound {
         server: SERVER.into(),
         query,
         result: Ok(((0..50).map(|n| member(2000 + n, 5_000 - n)).collect(), None)),
-    });
+    }));
     assert_eq!(members(&app).on_page().len(), 12);
 
     // A hundred a page fetch 500 at a time, as Discord's client does.
@@ -183,22 +183,22 @@ fn members_pages_through_discords_chunks_and_drops_late_answers() {
     let query = searched(&search).cloned().unwrap();
     assert_eq!((query.text.as_str(), &query.after), ("bob", &None));
     assert!(members(&app).members.is_empty() && members(&app).searched());
-    app.apply(Event::MembersIndexing {
+    app.apply(Event::Server(ServerEvent::MembersIndexing {
         server: SERVER.into(),
         query: query.clone(),
-    });
+    }));
     assert!(members(&app).indexing);
-    app.apply(Event::MembersFound {
+    app.apply(Event::Server(ServerEvent::MembersFound {
         server: SERVER.into(),
         query: MembersQuery::default(),
         result: Ok((vec![member(7, 1)], None)),
-    });
+    }));
     assert!(members(&app).fetching());
-    app.apply(Event::MembersFound {
+    app.apply(Event::Server(ServerEvent::MembersFound {
         server: SERVER.into(),
         query,
         result: Ok((vec![member(7, 1), member(8, 2)], Some(2))),
-    });
+    }));
     let page = members(&app);
     assert!(!page.fetching() && !page.indexing);
     // Newest first, as Discord's sort 0.
@@ -208,11 +208,11 @@ fn members_pages_through_discords_chunks_and_drops_late_answers() {
     let sorted = app.dispatch(Action::Members(MemberInput::Sort(4)));
     let query = searched(&sorted).cloned().unwrap();
     assert_eq!(query.sort, 4);
-    app.apply(Event::MembersFound {
+    app.apply(Event::Server(ServerEvent::MembersFound {
         server: SERVER.into(),
         query,
         result: Ok((vec![member(9, 3), member(8, 2)], None)),
-    });
+    }));
     assert_eq!(members(&app).members[0].person.id, "8");
 
     // A bigger page keeps the first member shown in view.
@@ -250,7 +250,7 @@ fn a_listed_members_menu_acts_in_the_settings_server() {
             if server == SERVER && user == "500"
     ));
     // Once it's done, Members shows it.
-    let again = app.apply(Event::PersonSaved(Ok(())));
+    let again = app.apply(Event::People(PeopleEvent::PersonSaved(Ok(()))));
     let query = searched(&again).unwrap();
     assert_eq!(
         (query.text.as_str(), query.after.as_ref(), query.chunk()),
@@ -276,14 +276,14 @@ fn invites_open(settings: GuildSettings) -> Application {
     let mut app =
         discord_server_granting(permission::MANAGE_GUILD | permission::CREATE_INSTANT_INVITE);
     open(&mut app, SettingsSection::Invites);
-    app.apply(Event::ServerSettingsLoaded {
+    app.apply(Event::Server(ServerEvent::ServerSettingsLoaded {
         server: SERVER.into(),
         section: SettingsSection::Invites,
         result: Ok(ServerSettingsPage::Invites {
             invites: vec![invite("zzz", "Carol", None), invite("aaa", "bob", Some(1))],
             settings,
         }),
-    });
+    }));
     app
 }
 
@@ -304,26 +304,26 @@ fn invites_list_by_inviter_and_revoke_at_once() {
     );
     let revoke = app.dispatch(Action::Invites(InviteInput::Revoke("zzz".into())));
     assert_eq!(asked(&revoke), Some(&InvitesAction::Revoke("zzz".into())));
-    app.apply(Event::InviteRevoked {
+    app.apply(Event::Server(ServerEvent::InviteRevoked {
         server: SERVER.into(),
         code: "zzz".into(),
         result: Ok(()),
-    });
+    }));
     assert_eq!(codes(&app), ["aaa"]);
 
     // Create Invite Link opens the invite dialog; the invite it makes is
     // listed.
     app.dispatch(Action::Invites(InviteInput::Create));
     let room = app.state.invite.as_ref().unwrap().room.clone();
-    let made = app.apply(Event::InviteMade {
+    let made = app.apply(Event::Server(ServerEvent::InviteMade {
         room,
         result: Ok("new".into()),
-    });
+    }));
     assert_eq!(asked(&made), Some(&InvitesAction::Reload));
-    app.apply(Event::InvitesLoaded {
+    app.apply(Event::Server(ServerEvent::InvitesLoaded {
         server: SERVER.into(),
         result: Ok(vec![invite("new", "Alice", None)]),
-    });
+    }));
     assert_eq!(codes(&app), ["new"]);
 }
 
@@ -356,16 +356,16 @@ fn security_actions_pause_invites_and_dms_for_some_hours() {
         })
     );
     // A refusal keeps the dialog to try again.
-    app.apply(Event::ServerPaused {
+    app.apply(Event::Server(ServerEvent::ServerPaused {
         server: SERVER.into(),
         result: Err("no".into()),
-    });
+    }));
     let draft = invites(&app).security.clone().unwrap();
     assert_eq!((draft.saving, draft.error.as_deref()), (false, Some("no")));
     app.dispatch(Action::Invites(InviteInput::SaveSecurity));
-    app.apply(Event::ServerPaused {
+    app.apply(Event::Server(ServerEvent::ServerPaused {
         server: SERVER.into(),
         result: Ok((Some(now + 6 * 3600), Some(now + 6 * 3600))),
-    });
+    }));
     assert!(invites(&app).security.is_none() && invites(&app).paused(now));
 }

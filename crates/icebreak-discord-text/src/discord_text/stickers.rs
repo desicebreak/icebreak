@@ -25,14 +25,16 @@ pub(super) fn command(
             Ok(discord),
         ) => discord.clone(),
         (ExpressionCommand::StickerPacks, Err(why)) => {
-            let _ = events.send(Event::StickerPacks(Err(why.into())));
+            let _ = events.send(Event::Expressions(ExpressionEvent::StickerPacks(Err(
+                why.into()
+            ))));
             return None;
         }
         (ExpressionCommand::SendSticker { room, .. }, Err(why)) => {
-            let _ = events.send(Event::StickerSent {
+            let _ = events.send(Event::Expressions(ExpressionEvent::StickerSent {
                 room: room.clone(),
                 result: Err(why.into()),
-            });
+            }));
             return None;
         }
         (ExpressionCommand::StickerPicture { .. }, Err(_)) => return None,
@@ -47,9 +49,9 @@ pub(super) fn command(
                 let mut ask = true;
                 if let Some(kept) = discord.kept_sticker_packs().await {
                     ask = !icebreak_discord_api::cache::sticker_packs_are_fresh(kept.fetched);
-                    let _ = events.send(Event::KeptStickerPacks(
+                    let _ = events.send(Event::Expressions(ExpressionEvent::KeptStickerPacks(
                         kept.packs.into_iter().map(collection).collect(),
-                    ));
+                    )));
                 }
                 if !ask {
                     return;
@@ -59,16 +61,16 @@ pub(super) fn command(
                     .await
                     .map(|packs| packs.into_iter().map(collection).collect())
                     .map_err(|error| format!("Couldn't load the stickers: {error}"));
-                let _ = events.send(Event::StickerPacks(result));
+                let _ = events.send(Event::Expressions(ExpressionEvent::StickerPacks(result)));
             });
         }
         ExpressionCommand::StickerPicture { url } => {
             tokio::spawn(async move {
                 let picture = sticker_picture(&discord, &url).await;
-                let _ = events.send(Event::StickerPicture {
+                let _ = events.send(Event::Expressions(ExpressionEvent::StickerPicture {
                     url,
                     picture: picture.map(Arc::new),
-                });
+                }));
             });
         }
         ExpressionCommand::SendSticker {
@@ -91,7 +93,10 @@ pub(super) fn command(
                         .map_err(|error| format!("Couldn't send the sticker: {error}")),
                     (None, _) => Err("Stickers aren't on Matrix.".into()),
                 };
-                let _ = events.send(Event::StickerSent { room, result });
+                let _ = events.send(Event::Expressions(ExpressionEvent::StickerSent {
+                    room,
+                    result,
+                }));
             });
         }
         _ => {}

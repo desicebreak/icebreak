@@ -20,7 +20,7 @@ use icebreak_discord_voice_net::{
 use tokio::sync::mpsc::UnboundedSender;
 
 use icebreak_audio::audio_io::{Input, RATE};
-use icebreak_protocol::chat::Event;
+use icebreak_protocol::chat::{Event, MediaEvent};
 
 /// 20 ms mono frame at 48 kHz.
 const FRAME_SAMPLES: usize = 960;
@@ -76,9 +76,9 @@ pub fn start(room: String, device: Option<String>, events: UnboundedSender<Event
             // recording on screen at once, rather than at Send.
             if let Err(error) = &recorded {
                 tracing::warn!(error = format!("{error:#}"), "voice recording failed");
-                let _ = events.send(Event::VoiceRecordingEnded(Err(format!(
+                let _ = events.send(Event::Media(MediaEvent::VoiceRecordingEnded(Err(format!(
                     "Could not record: {error}"
-                ))));
+                )))));
             }
             recorded
         })
@@ -198,11 +198,11 @@ fn record_loop(
                 .into_iter()
                 .rev()
                 .collect();
-            let _ = events.send(Event::VoiceRecordingProgress {
+            let _ = events.send(Event::Media(MediaEvent::VoiceRecordingProgress {
                 room: room.clone(),
                 duration_ms,
                 levels: recent,
-            });
+            }));
         }
         if duration_ms >= MAX_DURATION_MS {
             break;

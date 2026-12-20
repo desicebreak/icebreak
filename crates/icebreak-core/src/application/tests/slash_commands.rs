@@ -29,14 +29,14 @@ fn in_discord_channel() -> (Application, String) {
     app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
     app.dispatch(Action::SelectRoom("discord:10:21".into()));
     let room = "discord:10:21".to_owned();
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: room.clone(),
         messages: timeline(vec![]),
-    });
-    app.apply(Event::Members {
+    }));
+    app.apply(Event::People(PeopleEvent::Members {
         room: room.clone(),
         members: Ok(vec![member("2", "Bob")]),
-    });
+    }));
     (app, room)
 }
 
@@ -97,10 +97,10 @@ fn typing_a_slash_offers_commands_that_fit_the_channel() {
         app.command_heading(&app.command_rows()),
         "Loading commands…"
     );
-    app.apply(Event::CommandIndex {
+    app.apply(Event::Apps(AppsEvent::CommandIndex {
         room: room.clone(),
         index: Ok(command_index()),
-    });
+    }));
     // Slash commands only, a subcommand each on its own, in the index's order; the
     // DM-only command and the message command stay out.
     let names = |app: &Application| -> Vec<String> {
@@ -126,15 +126,15 @@ fn typing_a_slash_offers_commands_that_fit_the_channel() {
     assert_eq!(names(&app).len(), 4);
     // Once Discord says the server's commands changed, the next `/` asks.
     app.dispatch(Action::SetDraft(String::new()));
-    app.apply(Event::CommandIndexChanged {
+    app.apply(Event::Apps(AppsEvent::CommandIndexChanged {
         guild: Some("10".into()),
-    });
+    }));
     assert_eq!(fetches(&app.dispatch(Action::SetDraft("/".into()))), 1);
     // Picking one writes it: its options show, and the `/word` is gone.
-    app.apply(Event::CommandIndex {
+    app.apply(Event::Apps(AppsEvent::CommandIndex {
         room,
         index: Ok(command_index()),
-    });
+    }));
     app.dispatch(Action::SetDraft("/conf".into()));
     app.dispatch(Action::PickCommand(0));
     let command = app.state.command_draft().expect("a command is written");
@@ -166,10 +166,10 @@ fn typing_a_slash_offers_commands_that_fit_the_channel() {
 fn a_command_with_missing_required_options_does_not_send() {
     let (mut app, room) = in_discord_channel();
     app.dispatch(Action::SetDraft("/".into()));
-    app.apply(Event::CommandIndex {
+    app.apply(Event::Apps(AppsEvent::CommandIndex {
         room: room.clone(),
         index: Ok(command_index()),
-    });
+    }));
     app.dispatch(Action::SetDraft("/echo".into()));
     app.dispatch(Action::PickCommand(0));
     let runs = |effects: Vec<Effect>| {
@@ -227,10 +227,10 @@ fn a_command_with_missing_required_options_does_not_send() {
 fn a_sent_command_shows_until_its_answer_and_a_failed_one_retries() {
     let (mut app, room) = in_discord_channel();
     app.dispatch(Action::SetDraft("/".into()));
-    app.apply(Event::CommandIndex {
+    app.apply(Event::Apps(AppsEvent::CommandIndex {
         room: room.clone(),
         index: Ok(command_index()),
-    });
+    }));
     let send = |effects: Vec<Effect>| -> String {
         effects
             .into_iter()
@@ -256,16 +256,16 @@ fn a_sent_command_shows_until_its_answer_and_a_failed_one_retries() {
     assert_eq!(app.state.messages.last().unwrap().author, "Status Bot");
     // A timeline that comes keeps it; the answer, naming the interaction,
     // takes its place.
-    app.apply(Event::InteractionCreated {
+    app.apply(Event::Apps(AppsEvent::InteractionCreated {
         nonce,
         id: "900".into(),
-    });
-    app.apply(Event::Timeline {
+    }));
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: room.clone(),
         messages: timeline(vec![message("d:1", true)]),
-    });
+    }));
     assert_eq!(rows(&app).len(), 1);
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room,
         messages: timeline(vec![
             message("d:1", true),
@@ -274,7 +274,7 @@ fn a_sent_command_shows_until_its_answer_and_a_failed_one_retries() {
                 ..message("d:2", false)
             },
         ]),
-    });
+    }));
     assert!(rows(&app).is_empty());
     assert_eq!(app.state.messages.len(), 2);
 
@@ -283,10 +283,10 @@ fn a_sent_command_shows_until_its_answer_and_a_failed_one_retries() {
     app.dispatch(Action::PickCommand(0));
     let effects = app.dispatch(Action::Send);
     let nonce = send(effects);
-    app.apply(Event::InteractionFailed {
+    app.apply(Event::Apps(AppsEvent::InteractionFailed {
         nonce: nonce.clone(),
         reason: "The app didn't answer.".into(),
-    });
+    }));
     assert_eq!(
         rows(&app),
         [("The app didn't answer.".into(), Delivery::Failed)]
@@ -297,14 +297,14 @@ fn a_sent_command_shows_until_its_answer_and_a_failed_one_retries() {
     assert_ne!(again, nonce);
     assert_eq!(rows(&app)[0].1, Delivery::Sent);
     // Answered without a message, as with a form, it goes too.
-    app.apply(Event::InteractionSucceeded(again));
+    app.apply(Event::Apps(AppsEvent::InteractionSucceeded(again)));
     assert!(rows(&app).is_empty());
     // Cancel lets a failed one go.
     app.dispatch(Action::SetDraft("/ping".into()));
     app.dispatch(Action::PickCommand(0));
     let effects = app.dispatch(Action::Send);
     let nonce = send(effects);
-    app.apply(Event::InteractionSettled(nonce.clone()));
+    app.apply(Event::Apps(AppsEvent::InteractionSettled(nonce.clone())));
     assert_eq!(rows(&app)[0].1, Delivery::Failed);
     app.dispatch(Action::CancelSend(format!("c:{nonce}")));
     assert!(rows(&app).is_empty());
@@ -316,11 +316,11 @@ fn a_sent_command_keeps_hidden_blocked_messages_to_bring_back() {
     let (mut app, room) = in_discord_channel();
     app.dispatch(Action::HideBlocked(true));
     app.dispatch(Action::SetDraft("/".into()));
-    app.apply(Event::CommandIndex {
+    app.apply(Event::Apps(AppsEvent::CommandIndex {
         room: room.clone(),
         index: Ok(command_index()),
-    });
-    app.apply(Event::Timeline {
+    }));
+    app.apply(Event::Room(RoomEvent::Timeline {
         room,
         messages: timeline(vec![
             ChatMessage {
@@ -329,7 +329,7 @@ fn a_sent_command_keeps_hidden_blocked_messages_to_bring_back() {
             },
             message("d:2", false),
         ]),
-    });
+    }));
     let items = |app: &Application| -> Vec<String> {
         app.state
             .messages
@@ -361,12 +361,12 @@ fn a_user_option_takes_a_pasted_mention_and_asks_discord_for_names() {
         ]
     });
     app.dispatch(Action::SetDraft("/".into()));
-    app.apply(Event::CommandIndex {
+    app.apply(Event::Apps(AppsEvent::CommandIndex {
         room,
         index: Ok(Arc::new(icebreak_model::chat::CommandIndex::parse(
             &index, false,
         ))),
-    });
+    }));
     app.dispatch(Action::SetDraft("/kick ".into()));
     assert!(app.state.command_draft().is_some());
     // A name the list doesn't have is asked of Discord, once.

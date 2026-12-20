@@ -19,10 +19,10 @@ fn opening_a_channel_shows_the_messages_around_its_last_read_one() {
         })
     };
     let show = |app: &mut Application, ids: Vec<u64>| {
-        app.apply(Event::Timeline {
+        app.apply(Event::Room(RoomEvent::Timeline {
             room: general.into(),
             messages: timeline(discord_messages(ids, &[])),
-        })
+        }))
     };
     let mut app = connected();
     app.apply(unread_channel(true, 50));
@@ -86,7 +86,7 @@ fn opening_a_channel_shows_the_messages_around_its_last_read_one() {
 #[test]
 fn a_matrix_room_divider_follows_its_read_receipt_once_loaded() {
     let mut app = connected();
-    app.apply(Event::Rooms(RoomIndex {
+    app.apply(Event::Account(AccountEvent::Rooms(RoomIndex {
         rooms: vec![
             preview_room("dm", "DM", true, 2),
             ChatRoom {
@@ -109,22 +109,22 @@ fn a_matrix_room_divider_follows_its_read_receipt_once_loaded() {
             pinned: Vec::new(),
             ..Default::default()
         }],
-    }));
+    })));
     app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
     app.dispatch(Action::SelectRoom("general".into()));
     let messages = |items: &[&str]| items.iter().map(|item| message(item, false)).collect();
     // The receipt's message isn't loaded: Matrix can't tell where it is,
     // so no history loads for it.
-    let effects = app.apply(Event::Timeline {
+    let effects = app.apply(Event::Room(RoomEvent::Timeline {
         room: "general".into(),
         messages: timeline(messages(&["e:3", "e:4"])),
-    });
+    }));
     assert!(effects.is_empty());
     assert_eq!(app.state.first_unread, None);
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "general".into(),
         messages: timeline(messages(&["e:1", "e:2", "e:3", "e:4"])),
-    });
+    }));
     assert_eq!(app.state.first_unread.as_deref(), Some("e:3"));
     assert_eq!(app.state.unread_jump, 1);
 }
@@ -140,10 +140,10 @@ fn replies_to_this_account_are_highlighted_while_new_and_mentions_always() {
             .map(|id| format!("d:{id}"))
             .collect();
         let items: Vec<&str> = items.iter().map(String::as_str).collect();
-        app.apply(Event::Timeline {
+        app.apply(Event::Room(RoomEvent::Timeline {
             room: general.into(),
             messages: calling(&items, &replies, &mentions),
-        });
+        }));
     };
     let mut app = connected();
     app.apply(unread_channel(true, 103));
@@ -174,10 +174,10 @@ fn replies_to_this_account_are_highlighted_while_new_and_mentions_always() {
     assert_eq!(highlighted(&app, false), ["d:99"]);
     let mut replies = replies.to_vec();
     replies.push("d:112");
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: general.into(),
         messages: calling(&["d:110", "d:111", "d:112"], &replies, &mentions),
-    });
+    }));
     assert_eq!(highlighted(&app, false), ["d:112"]);
 }
 
@@ -185,7 +185,7 @@ fn replies_to_this_account_are_highlighted_while_new_and_mentions_always() {
 fn a_matrix_rooms_new_replies_follow_its_receipt_or_its_newest_message() {
     let mut app = connected();
     let rooms = |last_read: &str| {
-        Event::Rooms(RoomIndex {
+        Event::Account(AccountEvent::Rooms(RoomIndex {
             rooms: vec![
                 ChatRoom {
                     last_read: Some(last_read.into()),
@@ -194,13 +194,13 @@ fn a_matrix_rooms_new_replies_follow_its_receipt_or_its_newest_message() {
                 preview_room("other", "Other", true, 2),
             ],
             servers: vec![],
-        })
+        }))
     };
     let show = |app: &mut Application, items: &[&str]| {
-        app.apply(Event::Timeline {
+        app.apply(Event::Room(RoomEvent::Timeline {
             room: "dm".into(),
             messages: calling(items, &["e:1", "e:3", "e:5"], &[]),
-        });
+        }));
     };
     // Its receipt is on the second message: the third is new.
     app.apply(rooms("e:2"));
@@ -261,10 +261,10 @@ fn the_thread_beside_highlights_new_replies_from_its_own_read_point() {
         })
     };
     let show = |app: &mut Application, items: &[&str]| {
-        app.apply(Event::Timeline {
+        app.apply(Event::Room(RoomEvent::Timeline {
             room: "discord:10:30".into(),
             messages: calling(items, &["d:5", "d:7", "d:9"], &["d:4"]),
-        });
+        }));
     };
     let mut app = connected();
     app.apply(snapshot(6));
@@ -311,10 +311,10 @@ fn the_inbox_asks_for_a_rooms_unread_messages_after_its_read_mark_without_readin
         messages: discord_messages(104..=106, &[]),
         more: false,
     };
-    let effects = app.apply(Event::Unreads {
+    let effects = app.apply(Event::Room(RoomEvent::Unreads {
         room: general.into(),
         result: Ok(page.clone()),
-    });
+    }));
     assert!(
         !effects.iter().any(|effect| matches!(
             effect,
@@ -329,10 +329,10 @@ fn the_inbox_asks_for_a_rooms_unread_messages_after_its_read_mark_without_readin
     // too, and Undo makes it unread from where it was.
     app.dispatch(Action::MarkRead(general.into()));
     assert!(!app.state.unreads.contains_key(general));
-    app.apply(Event::Unreads {
+    app.apply(Event::Room(RoomEvent::Unreads {
         room: general.into(),
         result: Ok(UnreadPage::default()),
-    });
+    }));
     assert!(!app.state.unreads.contains_key(general));
     assert!(matches!(
         app.dispatch(Action::UndoMarkRead {

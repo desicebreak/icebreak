@@ -68,14 +68,14 @@ fn member(id: &str, bot: bool) -> ListedMember {
 fn members(app: &mut Application) {
     app.dispatch(Action::OpenServerSettings(SERVER.into()));
     app.dispatch(Action::ServerSettingsSection(SettingsSection::Members));
-    app.apply(Event::ServerSettingsLoaded {
+    app.apply(Event::Server(ServerEvent::ServerSettingsLoaded {
         server: SERVER.into(),
         section: SettingsSection::Members,
         result: Ok(ServerSettingsPage::Members {
             members: vec![member("1", false), member("2", false), member("9", true)],
             total: Some(3),
         }),
-    });
+    }));
 }
 
 #[test]
@@ -112,17 +112,17 @@ fn deleting_without_2fa_takes_the_servers_name_in_any_case() {
     app.dispatch(Action::Ownership(OwnershipInput::Cancel));
     app.dispatch(Action::CloseServerSettings);
     assert!(ownership(&app).is_some());
-    app.apply(Event::ServerDeleted {
+    app.apply(Event::Server(ServerEvent::ServerDeleted {
         server: SERVER.into(),
         result: Err("Couldn't delete the server: no".into()),
-    });
+    }));
     assert!(matches!(ownership(&app), Some(Ownership::Delete(ask))
         if !ask.sending && ask.error.is_some()));
     app.dispatch(Action::Ownership(OwnershipInput::Confirm));
-    app.apply(Event::ServerDeleted {
+    app.apply(Event::Server(ServerEvent::ServerDeleted {
         server: SERVER.into(),
         result: Ok(()),
-    });
+    }));
     assert!(app.state.server_settings.is_none());
 }
 
@@ -179,10 +179,10 @@ fn transfer_with_2fa_goes_once_acknowledged() {
         Some(ServerCommand::TransferServer { server, user, code: None })
             if server == SERVER && user == "2"
     ));
-    app.apply(Event::ServerTransferred {
+    app.apply(Event::Server(ServerEvent::ServerTransferred {
         server: SERVER.into(),
         result: Ok(()),
-    });
+    }));
     assert!(app.state.server_settings.is_none());
 }
 
@@ -196,17 +196,17 @@ fn transfer_without_2fa_takes_the_emailed_code() {
         sent(app.dispatch(Action::Ownership(OwnershipInput::Confirm))),
         Some(ServerCommand::SendServerPincode { server }) if server == SERVER
     ));
-    app.apply(Event::ServerPincodeSent {
+    app.apply(Event::Server(ServerEvent::ServerPincodeSent {
         server: SERVER.into(),
         result: Ok(()),
-    });
+    }));
     app.dispatch(Action::Ownership(OwnershipInput::Type("123456".into())));
     // Another code, which says it came.
     assert!(sent(app.dispatch(Action::Ownership(OwnershipInput::Resend))).is_some());
-    app.apply(Event::ServerPincodeSent {
+    app.apply(Event::Server(ServerEvent::ServerPincodeSent {
         server: SERVER.into(),
         result: Ok(()),
-    });
+    }));
     assert!(matches!(ownership(&app), Some(Ownership::Transfer(ask))
         if ask.resent && ask.code.as_deref() == Some("123456")));
     assert!(matches!(
@@ -215,10 +215,10 @@ fn transfer_without_2fa_takes_the_emailed_code() {
             if user == "2" && code == "123456"
     ));
     // A wrong code shows under the field, which stays.
-    app.apply(Event::ServerTransferred {
+    app.apply(Event::Server(ServerEvent::ServerTransferred {
         server: SERVER.into(),
         result: Err("Code: Invalid code".into()),
-    });
+    }));
     assert!(matches!(ownership(&app), Some(Ownership::Transfer(ask))
         if ask.code.is_some() && ask.error.as_deref() == Some("Code: Invalid code")));
 

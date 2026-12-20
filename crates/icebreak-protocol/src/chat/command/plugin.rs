@@ -8,12 +8,12 @@ use super::*;
 pub enum PluginCommand {
     /// A command a plugin's call made: carried out as any other, its HTTP
     /// requests made for the plugin, so how they meet Discord's rate limits
-    /// comes back as [`Event::PluginRate`].
+    /// comes back as [`PluginEvent::Rate`].
     OnBehalf {
         plugin: String,
         command: Box<Command>,
     },
-    /// The activities [`Event::PluginPresence`] asked about, as the plugins
+    /// The activities [`PluginEvent::Presence`] asked about, as the plugins
     /// left them, or `None` for them as they were.
     Presence {
         id: u64,

@@ -32,7 +32,7 @@ whole path.
    `scripts/test-fake-discord makes_group_dms`.
 4. **The command and its answer, in `crates/icebreak-protocol/src/chat/`.**
    Add a variant to the `Command` of its area (`command/room.rs`,
-   `people.rs`, `server.rs`...), and an `Event` (`event.rs`) that says whether it
+   `people.rs`, `server.rs`...), and an event to the `Event` of its area (`event/room.rs`...) that says whether it
    worked. `discord_text/commands.rs` passes a command through each module's
    `command` in turn; handle it in the module of its area
    (`discord_text/account.rs`, `people.rs`, `server_settings.rs`...), which

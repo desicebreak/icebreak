@@ -14,14 +14,14 @@ pub enum MediaCommand {
         path: PathBuf,
     },
     /// Download the picture of the attachment at `index` in an item's
-    /// attachments, for the clipboard; it arrives as [`Event::Copied`].
+    /// attachments, for the clipboard; it arrives as [`MediaEvent::Copied`].
     CopyAttachment {
         room: String,
         item: String,
         index: usize,
     },
     /// Download an image attachment at viewing size; it arrives as
-    /// [`Event::Image`].
+    /// [`MediaEvent::Image`].
     ViewImage {
         request: u64,
         room: String,
@@ -30,7 +30,7 @@ pub enum MediaCommand {
     },
     /// Play an attachment's video where its poster shows, at most `width`
     /// by `height` pixels, on `speakers`, stopping any other; it goes as
-    /// [`Event::Video`].
+    /// [`MediaEvent::Video`].
     PlayVideo {
         room: String,
         item: String,
@@ -43,7 +43,7 @@ pub enum MediaCommand {
     Video(VideoCommand),
     /// Play a voice message's recording on `speakers`, from where it was
     /// paused, or from the start in place of any other; it goes as
-    /// [`Event::VoiceMessage`].
+    /// [`MediaEvent::VoiceMessage`].
     PlayVoiceMessage {
         room: String,
         item: String,
@@ -69,7 +69,7 @@ pub enum MediaCommand {
     /// first look finds its emoji kept. See [`Pictures::prefetch`].
     PrefetchPictures(Vec<String>),
     /// Download server icons and avatars by address. Each that arrives comes
-    /// back as [`Event::Picture`]; one that fails doesn't.
+    /// back as [`MediaEvent::Picture`]; one that fails doesn't.
     Pictures(Vec<String>),
     /// Calls off the downloads of these pictures, asked for with
     /// [`MediaCommand::Pictures`], that haven't come yet: nothing will show

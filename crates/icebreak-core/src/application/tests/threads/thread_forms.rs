@@ -100,14 +100,14 @@ fn a_channels_threads_list_as_discords_client_lists_them() {
     let sections = app.thread_sections().unwrap();
     assert_eq!(rooms(&sections.joined), ["30"]);
     assert!(sections.older.is_empty());
-    app.apply(Event::Threads {
+    app.apply(Event::Room(RoomEvent::Threads {
         room: general.clone(),
         query: None,
         tags: vec![],
         offset: 0,
         result: Ok((vec![listed("40", 250), listed("41", 150)], true)),
         starters: vec![],
-    });
+    }));
     let sections = app.thread_sections().unwrap();
     assert_eq!(rooms(&sections.joined), ["30"]);
     assert_eq!(rooms(&sections.other), ["31"], "the hidden one stays out");
@@ -127,14 +127,14 @@ fn a_channels_threads_list_as_discords_client_lists_them() {
         }))]
     ));
     assert!(app.dispatch(Action::MoreThreads).is_empty());
-    app.apply(Event::Threads {
+    app.apply(Event::Room(RoomEvent::Threads {
         room: general.clone(),
         query: None,
         tags: vec![],
         offset: 25,
         result: Ok((vec![listed("42", 100)], false)),
         starters: vec![],
-    });
+    }));
     assert_eq!(
         rooms(&app.thread_sections().unwrap().older),
         ["40", "32", "41", "42"]
@@ -147,14 +147,14 @@ fn a_channels_threads_list_as_discords_client_lists_them() {
         [Effect::Backend(Command::Room(RoomCommand::Threads { query: Some(query), offset: 0, .. }))]
             if query == "book"
     ));
-    app.apply(Event::Threads {
+    app.apply(Event::Room(RoomEvent::Threads {
         room: general.clone(),
         query: Some("book".into()),
         tags: vec![],
         offset: 0,
         result: Ok((vec![listed("31", 310)], false)),
         starters: vec![],
-    });
+    }));
     let search = app.state.thread_list().unwrap().search.as_ref().unwrap();
     assert!(matches!(&search.found, Some(Ok(found)) if found.len() == 1));
     assert!(
@@ -215,25 +215,25 @@ fn a_thread_starts_from_discords_new_thread_form() {
         for channel in std::sync::Arc::make_mut(&mut server.threads) {
             channel.thread.as_mut().unwrap().joined = true;
         }
-        Event::Discord(Arc::new(Snapshot {
+        Event::Account(AccountEvent::DiscordSnapshot(Arc::new(Snapshot {
             status: Status::Online,
             user_id: Some("1".into()),
             servers: vec![MarkedServer::from(server)],
             ..Default::default()
-        }))
+        })))
     };
     let mut app = new_application();
     app.apply(server(vec![]));
     app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
     let general = "discord:10:11".to_owned();
     app.dispatch(Action::SelectRoom(general.clone()));
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: general.clone(),
         messages: timeline(vec![ChatMessage {
             body: "## Plan for the weekend trip to the mountains with everyone\nDetails".into(),
             ..message("d:500", false)
         }]),
-    });
+    }));
     assert!(app.can_start_threads());
     assert_eq!(app.thread_starts(&general), (true, true));
 
@@ -268,18 +268,18 @@ fn a_thread_starts_from_discords_new_thread_form() {
     })]));
     let thread = "discord:10:500".to_owned();
     assert!(
-        app.apply(Event::ThreadStarted {
+        app.apply(Event::Room(RoomEvent::ThreadStarted {
             room: general.clone(),
             result: Ok(thread.clone()),
-        })
+        }))
         .iter()
         .any(|effect| matches!(effect, Effect::Backend(Command::Room(RoomCommand::Aside(Some(room)))) if *room == thread))
     );
     assert!(app.state.new_thread.is_none());
-    let effects = app.apply(Event::Timeline {
+    let effects = app.apply(Event::Room(RoomEvent::Timeline {
         room: thread.clone(),
         messages: timeline(vec![]),
-    });
+    }));
     assert!(effects.iter().any(|effect| matches!(
         effect,
         Effect::Backend(Command::Room(RoomCommand::Send { room, body, .. })) if *room == thread && body == "Who's driving?"
@@ -327,10 +327,10 @@ fn a_thread_starts_from_discords_new_thread_form() {
         }))]
     ));
     // A refusal leaves the form as it was, saying why.
-    app.apply(Event::ThreadStarted {
+    app.apply(Event::Room(RoomEvent::ThreadStarted {
         room: general,
         result: Err("Couldn't start the thread: no".into()),
-    });
+    }));
     let form = app.state.new_thread().unwrap();
     assert!(!form.starting);
     assert_eq!(form.error.as_deref(), Some("Couldn't start the thread: no"));
@@ -346,11 +346,11 @@ fn a_thread_starts_from_discords_new_thread_form() {
     // Files wait in the form and go with its first message once the
     // thread has started, as in Discord's form; they alone make one, and
     // count as written. The first thread's message went meanwhile.
-    app.apply(Event::SendResult {
+    app.apply(Event::Room(RoomEvent::SendResult {
         room: thread,
         body: "Who's driving?".into(),
         result: Ok(()),
-    });
+    }));
     let folder = tempfile::tempdir().unwrap();
     let picture = folder.path().join("map.png");
     std::fs::write(&picture, b"png").unwrap();
@@ -384,14 +384,14 @@ fn a_thread_starts_from_discords_new_thread_form() {
         "thread_metadata": {"archived": false, "locked": false},
     })]));
     let maps = "discord:10:501".to_owned();
-    app.apply(Event::ThreadStarted {
+    app.apply(Event::Room(RoomEvent::ThreadStarted {
         room: "discord:10:11".into(),
         result: Ok(maps.clone()),
-    });
-    let effects = app.apply(Event::Timeline {
+    }));
+    let effects = app.apply(Event::Room(RoomEvent::Timeline {
         room: maps.clone(),
         messages: timeline(vec![]),
-    });
+    }));
     assert!(effects.iter().any(|effect| matches!(
         effect,
         Effect::Backend(Command::Room(RoomCommand::Send { room, body, files, .. }))

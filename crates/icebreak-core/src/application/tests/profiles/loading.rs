@@ -26,15 +26,15 @@ fn a_linked_discord_profile_loads_for_someone_not_listed() {
     assert_eq!(view.profile.id, "4242");
     assert_eq!(view.profile.name, "4242", "the id stands in while it loads");
 
-    app.apply(Event::Profile {
+    app.apply(Event::People(PeopleEvent::Profile {
         user: "4242".into(),
-        result: Ok(Profile {
+        result: Ok(Box::new(Profile {
             id: "4242".into(),
             name: "Nia".into(),
             handle: "nia".into(),
             ..Default::default()
-        }),
-    });
+        })),
+    }));
     let view = app.state.profile.as_ref().unwrap();
     assert!(!view.loading);
     assert_eq!(view.profile.name, "Nia");
@@ -54,21 +54,21 @@ fn a_profiles_presence_comes_from_its_server() {
         large: false,
     });
     assert_eq!(app.state.profile.as_ref().unwrap().profile.presence, None);
-    app.apply(Event::ProfilePresence {
+    app.apply(Event::People(PeopleEvent::ProfilePresence {
         user: "4242".into(),
         presence: Presence::Idle,
         activity: Some("brb".into()),
         activities: Default::default(),
-    });
+    }));
     let profile = &app.state.profile.as_ref().unwrap().profile;
     assert_eq!(profile.presence, Some(Presence::Idle));
     assert_eq!(profile.activity.as_deref(), Some("brb"));
-    app.apply(Event::ProfilePresence {
+    app.apply(Event::People(PeopleEvent::ProfilePresence {
         user: "1".into(),
         presence: Presence::Online,
         activity: None,
         activities: Default::default(),
-    });
+    }));
     assert_eq!(
         app.state.profile.as_ref().unwrap().profile.presence,
         Some(Presence::Idle),
@@ -81,7 +81,7 @@ fn matrix_profiles_show_what_the_member_list_knows() {
     let mut app = connected();
     app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
     app.dispatch(Action::SelectRoom("general".into()));
-    app.apply(Event::Members {
+    app.apply(Event::People(PeopleEvent::Members {
         room: "general".into(),
         members: Ok(vec![ChatMember {
             bot: false,
@@ -106,7 +106,7 @@ fn matrix_profiles_show_what_the_member_list_knows() {
             boosting_since: None,
             color_end: None,
         }]),
-    });
+    }));
     let effects = app.dispatch(Action::ShowProfile {
         user: "@bob:test".into(),
         large: false,
@@ -267,14 +267,14 @@ fn profile_switches_that_are_off_ask_for_nothing() {
     // A background that's off asks for no banner, and on asks for it.
     let banner = |cosmetics: Cosmetics| {
         let (mut app, _) = open(cosmetics);
-        app.apply(Event::Profile {
+        app.apply(Event::People(PeopleEvent::Profile {
             user: "7".into(),
-            result: Ok(Profile {
+            result: Ok(Box::new(Profile {
                 id: "7".into(),
                 banner: Some("ann-banner.png".into()),
                 ..Default::default()
-            }),
-        });
+            })),
+        }));
         app.requested_pictures.contains("ann-banner.png")
     };
     assert!(!banner(off), "a background that's off isn't asked about");
@@ -333,25 +333,25 @@ fn discord_profiles_load_the_rest_from_discord() {
     assert!(view.loading && view.profile.handle.is_empty());
     assert_eq!(view.profile.avatar.as_deref(), Some("ann.png"));
 
-    app.apply(Event::Profile {
+    app.apply(Event::People(PeopleEvent::Profile {
         user: "8".into(),
         result: Err("gone".into()),
-    });
+    }));
     assert!(
         app.state.profile.as_ref().unwrap().loading,
         "another person's answer is stale"
     );
-    let effects = app.apply(Event::Profile {
+    let effects = app.apply(Event::People(PeopleEvent::Profile {
         user: "7".into(),
-        result: Ok(Profile {
+        result: Ok(Box::new(Profile {
             id: "7".into(),
             name: "Ann".into(),
             handle: "ann".into(),
             banner: Some("ann-banner.png".into()),
             bio: "Hi".into(),
             ..Default::default()
-        }),
-    });
+        })),
+    }));
     assert!(
         effects.iter().any(|effect| matches!(
             effect,
@@ -367,10 +367,10 @@ fn discord_profiles_load_the_rest_from_discord() {
     );
 
     app.dispatch(Action::ShowDmProfile("discord:@me:30".into()));
-    app.apply(Event::Profile {
+    app.apply(Event::People(PeopleEvent::Profile {
         user: "7".into(),
         result: Err("Missing Access".into()),
-    });
+    }));
     let view = app.state.profile.as_ref().unwrap();
     assert!(!view.loading && view.note.is_some());
 }

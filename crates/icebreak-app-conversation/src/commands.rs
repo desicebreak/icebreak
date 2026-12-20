@@ -4,7 +4,7 @@
 //!
 //! The rules it keeps: the index is fetched only once the person types `/`
 //! or opens a message's or a person's menu ([`AppsCommand::CommandIndex`]), a server's is kept until
-//! [`Event::CommandIndexChanged`], autocomplete is asked only on a
+//! [`AppsEvent::CommandIndexChanged`], autocomplete is asked only on a
 //! keystroke, and a command runs only on Enter or a menu choice.
 //!
 //! This holds the open room's index ([`AppCommands`]) and says which of its
@@ -43,8 +43,8 @@ pub trait CommandsActions {
     /// way: the person just typed `/`, or opened a message's or a person's
     /// menu, whose "Apps" lists its message or user commands.
     fn ask_command_index(&mut self) -> Option<Effect>;
-    /// [`Event::InteractionCreated`], [`Event::CommandIndex`],
-    /// [`Event::CommandIndexChanged`] and [`Event::AutocompleteChoices`].
+    /// [`AppsEvent::InteractionCreated`], [`AppsEvent::CommandIndex`],
+    /// [`AppsEvent::CommandIndexChanged`] and [`AppsEvent::AutocompleteChoices`].
     fn command_event(&mut self, event: Event) -> Vec<Effect>;
     /// Puts "Apps" in the menu of `user`, seen from `room`, the open room,
     /// when they're a Discord user and its index has user commands the
@@ -180,7 +180,7 @@ impl CommandsActions for Application {
 
     fn command_event(&mut self, event: Event) -> Vec<Effect> {
         match event {
-            Event::CommandIndex { room, index } => {
+            Event::Apps(AppsEvent::CommandIndex { room, index }) => {
                 let commands = &mut self.state.app_commands;
                 if commands.asked.as_deref() != Some(room.as_str()) {
                     return vec![];
@@ -195,7 +195,7 @@ impl CommandsActions for Application {
                 }
                 vec![]
             }
-            Event::CommandIndexChanged { guild } => {
+            Event::Apps(AppsEvent::CommandIndexChanged { guild }) => {
                 let asked = self.forget_command_index(guild.as_deref());
                 // One the open picker waited for is asked for again, as
                 // Discord's client fetches an index it's showing that went
@@ -207,10 +207,10 @@ impl CommandsActions for Application {
                     _ => vec![],
                 }
             }
-            Event::AutocompleteChoices { nonce, choices } => {
+            Event::Apps(AppsEvent::AutocompleteChoices { nonce, choices }) => {
                 self.slash_autocomplete(&nonce, &choices)
             }
-            Event::InteractionCreated { nonce, id } => {
+            Event::Apps(AppsEvent::InteractionCreated { nonce, id }) => {
                 self.command_created(&nonce, id);
                 vec![]
             }

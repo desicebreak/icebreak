@@ -49,10 +49,10 @@ fn a_server_profile_is_edited_as_discords_per_server_profile_editor_does() {
         },
     };
     let pictures = |app: &mut Application| {
-        app.apply(Event::OwnProfile {
+        app.apply(Event::Account(AccountEvent::OwnProfile {
             server: Some("discord:10".into()),
-            result: Ok(profile.clone()),
-        })
+            result: Ok(Box::new(profile.clone())),
+        }))
         .into_iter()
         .flat_map(|effect| match effect {
             Effect::Backend(Command::Media(MediaCommand::Pictures(urls))) => urls,
@@ -98,10 +98,10 @@ fn a_server_profile_is_edited_as_discords_per_server_profile_editor_does() {
     assert_eq!(change.pronouns.as_deref(), Some("they/them"));
     assert!(change.name.is_none() && change.bio.is_none() && change.avatar.is_none());
     assert!(app.dispatch(Action::SaveProfile).is_empty(), "once");
-    app.apply(Event::ProfileSaved {
+    app.apply(Event::Account(AccountEvent::ProfileSaved {
         server: Some("discord:10".into()),
         result: Err("Discord said no".into()),
-    });
+    }));
     let editor = app.state.profile_editor.as_ref().unwrap();
     assert!(!editor.saving && editor.error.as_deref() == Some("Discord said no"));
     app.dispatch(Action::CloseProfileEditor);
@@ -174,11 +174,11 @@ fn a_server_profile_is_edited_as_discords_per_server_profile_editor_does() {
         data: Arc::from(&b"png"[..]),
         preview: Arc::default(),
     };
-    app.apply(Event::ProfilePicture {
+    app.apply(Event::Account(AccountEvent::ProfilePicture {
         kind: ProfilePicture::Avatar,
         path: "cat.png".into(),
         result: Ok(picked),
-    });
+    }));
     let editor = app.state.profile_editor.as_ref().unwrap();
     assert!(editor.picture(ProfilePicture::Avatar).1.is_some());
     assert!(editor.resettable(ProfilePicture::Avatar));
@@ -192,10 +192,10 @@ fn a_server_profile_is_edited_as_discords_per_server_profile_editor_does() {
     assert_eq!(change.bio.as_deref(), Some("Here for #general."));
     assert!(matches!(&change.avatar, Some(Some(picked)) if &*picked.data == b"png"));
     assert!(change.banner.is_none(), "nothing to reset");
-    app.apply(Event::ProfileSaved {
+    app.apply(Event::Account(AccountEvent::ProfileSaved {
         server: Some("discord:10".into()),
         result: Ok(()),
-    });
+    }));
     assert!(
         app.state
             .profile_editor
@@ -253,16 +253,16 @@ fn the_main_profile_is_edited_as_discords_profile_editor_does() {
         ..Default::default()
     };
     let load = |app: &mut Application| {
-        app.apply(Event::OwnProfile {
+        app.apply(Event::Account(AccountEvent::OwnProfile {
             server: None,
-            result: Ok(profile.clone()),
-        });
+            result: Ok(Box::new(profile.clone())),
+        }));
     };
     // A server's answer doesn't fill it.
-    app.apply(Event::OwnProfile {
+    app.apply(Event::Account(AccountEvent::OwnProfile {
         server: Some("discord:10".into()),
-        result: Ok(OwnProfile::default()),
-    });
+        result: Ok(Box::new(OwnProfile::default())),
+    }));
     assert!(app.state.profile_editor.as_ref().unwrap().loading());
     load(&mut app);
     let editor = app.state.profile_editor.as_ref().unwrap();
@@ -320,11 +320,11 @@ fn the_main_profile_is_edited_as_discords_profile_editor_does() {
             .len(),
             1
         );
-        app.apply(Event::ProfilePicture {
+        app.apply(Event::Account(AccountEvent::ProfilePicture {
             kind: ProfilePicture::Avatar,
             path: "cat.gif".into(),
             result: Ok(picked.clone()),
-        });
+        }));
     };
     read(&mut app, &gif);
     let editor = app.state.profile_editor.as_ref().unwrap();
@@ -350,10 +350,10 @@ fn the_main_profile_is_edited_as_discords_profile_editor_does() {
     assert_eq!(change.accent, Some(Some(0x0000ff)));
     assert!(matches!(change.avatar, Some(None)));
     assert!(change.pronouns.is_none() && change.banner.is_none());
-    app.apply(Event::ProfileSaved {
+    app.apply(Event::Account(AccountEvent::ProfileSaved {
         server: None,
         result: Ok(()),
-    });
+    }));
     assert!(
         app.state
             .profile_editor

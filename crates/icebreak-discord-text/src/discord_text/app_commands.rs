@@ -18,10 +18,10 @@ pub(super) fn command(
     let discord = match (discord, discord::parse_room(&room)) {
         (Ok(discord), Some(_)) => discord.clone(),
         (Err(why), _) => {
-            let _ = events.send(Event::CommandIndex {
+            let _ = events.send(Event::Apps(AppsEvent::CommandIndex {
                 room,
                 index: Err(why.to_owned()),
-            });
+            }));
             return None;
         }
         // Only Discord's channels have commands.
@@ -43,7 +43,7 @@ pub(super) fn command(
                 );
                 format!("Couldn't load apps' commands: {error}")
             });
-        let _ = events.send(Event::CommandIndex { room, index });
+        let _ = events.send(Event::Apps(AppsEvent::CommandIndex { room, index }));
     });
     None
 }

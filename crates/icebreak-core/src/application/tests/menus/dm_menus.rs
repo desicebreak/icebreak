@@ -201,10 +201,10 @@ fn a_discord_dms_menu_manages_its_person_and_notifications() {
             .is_empty(),
         "not before the note is here"
     );
-    app.apply(Event::Note {
+    app.apply(Event::People(PeopleEvent::Note {
         user: "2".into(),
         result: Ok("Likes tea".into()),
-    });
+    }));
     assert_eq!(
         app.state.person_dialog.as_ref().unwrap().text.as_deref(),
         Some("Likes tea")
@@ -214,11 +214,13 @@ fn a_discord_dms_menu_manages_its_person_and_notifications() {
         [Effect::Backend(Command::People(PeopleCommand::SetNote { user, note }))]
             if user == "2" && note == "Likes coffee"
     ));
-    app.apply(Event::PersonSaved(Err("Discord refused".into())));
+    app.apply(Event::People(PeopleEvent::PersonSaved(Err(
+        "Discord refused".into(),
+    ))));
     let dialog = app.state.person_dialog.as_ref().unwrap();
     assert!(!dialog.saving && dialog.error.as_deref() == Some("Discord refused"));
     app.dispatch(Action::AnswerPerson("Likes coffee".into()));
-    app.apply(Event::PersonSaved(Ok(())));
+    app.apply(Event::People(PeopleEvent::PersonSaved(Ok(()))));
     assert_eq!(app.state.person_dialog, None);
 
     // The nickname starts from the one there is.
@@ -332,7 +334,9 @@ fn channel_favorites_navigate_without_crossing_to_the_source_server() {
         }))
     )));
     // Writes are confirmed by a snapshot, so a failed request leaves the list.
-    app.apply(Event::ChannelFavorited(Err("Offline".into())));
+    app.apply(Event::Room(RoomEvent::ChannelFavorited(Err(
+        "Offline".into()
+    ))));
     assert!(app.state.is_channel_favorite("discord:10:43"));
     assert!(app.state.notice.as_deref().unwrap().contains("Offline"));
     app.state.discord_online = false;

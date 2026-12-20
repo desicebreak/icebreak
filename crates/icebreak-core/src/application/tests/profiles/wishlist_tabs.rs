@@ -14,27 +14,27 @@ fn the_account_card_keeps_the_main_profile_not_a_servers() {
         theme: Some([1, 2]),
         ..Default::default()
     };
-    app.apply(Event::Profile {
+    app.apply(Event::People(PeopleEvent::Profile {
         user: "1".into(),
-        result: Ok(main.clone()),
-    });
-    app.apply(Event::KeptProfile {
+        result: Ok(Box::new(main.clone())),
+    }));
+    app.apply(Event::People(PeopleEvent::KeptProfile {
         user: "1".into(),
-        profile: Profile {
+        profile: Box::new(Profile {
             bio: "server".into(),
             theme: Some([3, 4]),
             joined: Some("1 September 2026".into()),
             ..main.clone()
-        },
-    });
-    app.apply(Event::Profile {
+        }),
+    }));
+    app.apply(Event::People(PeopleEvent::Profile {
         user: "1".into(),
-        result: Ok(Profile {
+        result: Ok(Box::new(Profile {
             bio: "server".into(),
             joined: Some("1 September 2026".into()),
             ..main.clone()
-        }),
-    });
+        })),
+    }));
     assert_eq!(app.state.account_profile.as_deref(), Some(&main));
 }
 
@@ -43,10 +43,10 @@ fn the_account_card_keeps_the_main_profile_not_a_servers() {
 fn the_wishlist_is_asked_for_only_when_its_tab_opens() {
     let mut app = discord_server();
     app.dispatch(Action::EditProfile);
-    let loaded = app.apply(Event::OwnProfile {
+    let loaded = app.apply(Event::Account(AccountEvent::OwnProfile {
         server: None,
-        result: Ok(profile_with_wishlist(Some("90"))),
-    });
+        result: Ok(Box::new(profile_with_wishlist(Some("90")))),
+    }));
     assert_eq!(wishlist_asked(&loaded), None, "not with the profile");
     assert_eq!(
         wishlist_asked(&app.dispatch(Action::OpenWishlist)),
@@ -65,15 +65,15 @@ fn the_wishlist_is_asked_for_only_when_its_tab_opens() {
         name: "Nitro".into(),
         picture: None,
     }]);
-    app.apply(Event::Wishlist {
+    app.apply(Event::People(PeopleEvent::Wishlist {
         id: "91".into(),
         wishlist: items.clone(),
-    });
+    }));
     assert_eq!(editor(&app).wishlist, Wishlist::Loading);
-    app.apply(Event::Wishlist {
+    app.apply(Event::People(PeopleEvent::Wishlist {
         id: "90".into(),
         wishlist: items.clone(),
-    });
+    }));
     assert_eq!(editor(&app).wishlist, items);
     assert_eq!(wishlist_asked(&app.dispatch(Action::OpenWishlist)), None);
 }
@@ -83,15 +83,15 @@ fn the_wishlist_is_asked_for_only_when_its_tab_opens() {
 fn a_wishlist_that_failed_is_asked_for_again() {
     let mut app = discord_server();
     app.dispatch(Action::EditProfile);
-    app.apply(Event::OwnProfile {
+    app.apply(Event::Account(AccountEvent::OwnProfile {
         server: None,
-        result: Ok(profile_with_wishlist(Some("90"))),
-    });
+        result: Ok(Box::new(profile_with_wishlist(Some("90")))),
+    }));
     app.dispatch(Action::OpenWishlist);
-    app.apply(Event::Wishlist {
+    app.apply(Event::People(PeopleEvent::Wishlist {
         id: "90".into(),
         wishlist: Wishlist::Failed,
-    });
+    }));
     assert_eq!(
         app.state.profile_editor.as_ref().unwrap().wishlist,
         Wishlist::Failed
@@ -110,20 +110,20 @@ fn a_wishlist_opened_early_waits_for_the_profile() {
     assert_eq!(wishlist_asked(&app.dispatch(Action::OpenWishlist)), None);
     let wishlist = |app: &Application| app.state.profile_editor.clone().unwrap().wishlist;
     assert_eq!(wishlist(&app), Wishlist::Loading);
-    let loaded = app.apply(Event::OwnProfile {
+    let loaded = app.apply(Event::Account(AccountEvent::OwnProfile {
         server: None,
-        result: Ok(profile_with_wishlist(Some("90"))),
-    });
+        result: Ok(Box::new(profile_with_wishlist(Some("90")))),
+    }));
     assert_eq!(wishlist_asked(&loaded), Some("90"));
 
     // A profile that didn't come can't say where it is, and that's the end of it.
     let mut app = discord_server();
     app.dispatch(Action::EditProfile);
     app.dispatch(Action::OpenWishlist);
-    app.apply(Event::OwnProfile {
+    app.apply(Event::Account(AccountEvent::OwnProfile {
         server: None,
         result: Err("no".into()),
-    });
+    }));
     assert_eq!(wishlist(&app), Wishlist::Failed);
 }
 
@@ -146,16 +146,16 @@ fn someone_elses_lists_are_asked_for_only_when_a_full_profiles_tab_opens() {
         "once"
     );
     // Only the list it asked for counts.
-    app.apply(Event::Wishlist {
+    app.apply(Event::People(PeopleEvent::Wishlist {
         id: "91".into(),
         wishlist: Wishlist::Hidden,
-    });
+    }));
     let wishlist = |app: &Application| app.state.profile.as_ref().unwrap().profile.wishlist.clone();
     assert_eq!(wishlist(&app), Wishlist::Loading);
-    app.apply(Event::Wishlist {
+    app.apply(Event::People(PeopleEvent::Wishlist {
         id: "90".into(),
         wishlist: Wishlist::Hidden,
-    });
+    }));
     assert_eq!(wishlist(&app), Wishlist::Hidden);
     assert!(
         app.dispatch(Action::OpenProfileTab(ProfileTab::Wishlist))
@@ -177,10 +177,10 @@ fn someone_elses_lists_are_asked_for_only_when_a_full_profiles_tab_opens() {
             .is_empty(),
         "once"
     );
-    app.apply(Event::ProfileBoard {
+    app.apply(Event::People(PeopleEvent::ProfileBoard {
         user: "2".into(),
         widgets: named,
-    });
+    }));
     let profile = app.state.profile.as_ref().unwrap().profile.clone();
     assert!(profile.board_named);
     assert_eq!(profile.widgets[0].games[0].name, "Made-up Racers");
@@ -208,10 +208,10 @@ fn a_profile_coming_after_a_tab_opened_keeps_what_it_asked_and_asks_what_it_didn
         }),
         ..Default::default()
     };
-    let asked = app.apply(Event::Profile {
+    let asked = app.apply(Event::People(PeopleEvent::Profile {
         user: "2".into(),
-        result: Ok(fresh),
-    });
+        result: Ok(Box::new(fresh)),
+    }));
     assert_eq!(wishlist_asked(&asked), Some("90"));
 }
 
@@ -228,13 +228,13 @@ fn recent_activity_is_asked_for_once_when_the_activity_tab_opens() {
         app.dispatch(Action::OpenProfileTab(ProfileTab::Activity))
             .is_empty()
     );
-    app.apply(Event::ProfileRecent {
+    app.apply(Event::People(PeopleEvent::ProfileRecent {
         user: "2".into(),
         recent: vec![RecentActivity {
             title: "A song".into(),
             ..Default::default()
         }],
-    });
+    }));
     let view = app.state.profile.as_ref().unwrap();
     assert_eq!(view.profile.recent[0].title, "A song");
     // A card asks for none of it.
@@ -250,10 +250,10 @@ fn recent_activity_is_asked_for_once_when_the_activity_tab_opens() {
 fn a_profile_without_a_wishlist_has_an_empty_one() {
     let mut app = discord_server();
     app.dispatch(Action::EditProfile);
-    app.apply(Event::OwnProfile {
+    app.apply(Event::Account(AccountEvent::OwnProfile {
         server: None,
-        result: Ok(profile_with_wishlist(None)),
-    });
+        result: Ok(Box::new(profile_with_wishlist(None))),
+    }));
     assert_eq!(wishlist_asked(&app.dispatch(Action::OpenWishlist)), None);
     assert_eq!(
         app.state.profile_editor.as_ref().unwrap().wishlist,
@@ -300,14 +300,16 @@ fn an_activity_buttons_link_comes_from_the_presence_then_the_activity_then_disco
             })
             .collect()
     };
-    let came = |session: &str| Event::ActivityLinks {
-        user: "2".into(),
-        session: session.into(),
-        application: "900".into(),
-        result: Ok(vec![
-            Some("https://factorio.com/".into()),
-            Some("https://mods.factorio.com/".into()),
-        ]),
+    let came = |session: &str| {
+        Event::People(PeopleEvent::ActivityLinks {
+            user: "2".into(),
+            session: session.into(),
+            application: "900".into(),
+            result: Ok(vec![
+                Some("https://factorio.com/".into()),
+                Some("https://mods.factorio.com/".into()),
+            ]),
+        })
     };
     // The presence's own metadata: its address, with nothing asked.
     let effects = app.dispatch(press("s1", 0, true, Some("https://factorio.com/")));
@@ -357,12 +359,12 @@ fn an_activity_buttons_link_comes_from_the_presence_then_the_activity_then_disco
 
     // A failed answer says so, and the next click asks again.
     assert_eq!(asked(&app.dispatch(press("s3", 0, false, None))).len(), 1);
-    app.apply(Event::ActivityLinks {
+    app.apply(Event::People(PeopleEvent::ActivityLinks {
         user: "2".into(),
         session: "s3".into(),
         application: "900".into(),
         result: Err("Discord is unreachable".into()),
-    });
+    }));
     assert_eq!(
         app.state.notice.as_deref(),
         Some("Couldn't open the button's link: Discord is unreachable")
@@ -371,6 +373,6 @@ fn an_activity_buttons_link_comes_from_the_presence_then_the_activity_then_disco
     app.apply(came("s3"));
 
     // The account going takes what Discord gave it: the next click asks.
-    app.apply(Event::DiscordUnlinked);
+    app.apply(Event::Account(AccountEvent::Unlinked));
     assert_eq!(asked(&app.dispatch(press("s3", 1, false, None))).len(), 1);
 }

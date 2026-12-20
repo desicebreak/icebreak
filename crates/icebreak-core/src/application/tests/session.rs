@@ -27,7 +27,7 @@ fn stopped_transport_unblocks_retry_and_failed_logout_keeps_session() {
     ));
     assert_eq!(app.state.account.as_deref(), Some("@alice:test"));
     app.dispatch(Action::Logout);
-    app.apply(Event::LoggedOut);
+    app.apply(Event::Account(AccountEvent::LoggedOut));
     assert!(app.state.account.is_none());
     assert!(app.state.rooms.is_empty());
     assert!(app.state.draft().is_empty());

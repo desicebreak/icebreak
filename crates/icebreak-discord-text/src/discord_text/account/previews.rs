@@ -21,7 +21,7 @@ pub(super) fn post_starters(
         .collect()
 }
 
-/// The places used as [`Event::PlacesUsed`] carries them.
+/// The places used as [`ExpressionEvent::PlacesUsed`] carries them.
 pub(in super::super) fn places_used(
     places: Vec<(String, icebreak_discord_proto::frecency::Uses)>,
 ) -> Vec<(String, icebreak_model::chat::PlaceUses)> {
@@ -153,7 +153,7 @@ pub(super) async fn activity_feed(discord: Discord, events: UnboundedSender<Even
             Err(error) => {
                 tracing::warn!(%error, "could not fetch the Discord activity feed");
                 let Some(minutes) = retries.next() else {
-                    let _ = events.send(Event::ActivityFeed(Arc::default()));
+                    let _ = events.send(Event::People(PeopleEvent::ActivityFeed(Arc::default())));
                     return;
                 };
                 tokio::time::sleep(Duration::from_secs(minutes * 60)).await;
@@ -161,11 +161,11 @@ pub(super) async fn activity_feed(discord: Discord, events: UnboundedSender<Even
         }
     };
     drop(discord);
-    let _ = events.send(Event::ActivityFeed(feed.entries));
+    let _ = events.send(Event::People(PeopleEvent::ActivityFeed(feed.entries)));
     if feed.stale_after_ms.is_none() {
         let wait = feed.wait_ms.unwrap_or(FEED_WAIT_MS).max(FEED_LEAST_WAIT_MS);
         tokio::time::sleep(Duration::from_millis(wait)).await;
-        let _ = events.send(Event::ActivityFeedDue);
+        let _ = events.send(Event::People(PeopleEvent::ActivityFeedDue));
     }
 }
 

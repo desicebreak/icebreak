@@ -19,21 +19,21 @@ pub(super) fn command(
     };
     let (Ok(discord), Some(guild)) = (discord, discord::parse_server(&server)) else {
         let why = discord.err().unwrap_or(NOT_DISCORD);
-        let _ = events.send(Event::AuditLogLoaded {
+        let _ = events.send(Event::Server(ServerEvent::AuditLogLoaded {
             server,
             query,
             result: Err(why.into()),
-        });
+        }));
         return None;
     };
     let (discord, guild, events) = (discord.clone(), guild.to_owned(), events.clone());
     tokio::spawn(async move {
         let result = page(&discord, &guild, &query).await;
-        let _ = events.send(Event::AuditLogLoaded {
+        let _ = events.send(Event::Server(ServerEvent::AuditLogLoaded {
             server,
             query,
             result,
-        });
+        }));
     });
     None
 }
