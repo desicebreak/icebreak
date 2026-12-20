@@ -444,7 +444,7 @@ pub fn gain(percent: u8) -> f32 {
     (f32::from(percent.min(200)) / 100.0).powi(2)
 }
 
-/// Plays `sound` once on `speaker`, a device id as in [`crate::voice::State`],
+/// Plays `sound` once on `speaker`, a device id as in [`icebreak_model::voice::State`],
 /// or the default output, at `volume` from [`gain`]. It's made and played on a
 /// thread of its own, and overlaps any sound still playing.
 pub fn play(set: SoundSet, sound: Sound, volume: f32, speaker: Option<&str>) {

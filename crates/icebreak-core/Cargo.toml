@@ -23,11 +23,11 @@ default = ["discord"]
 # Matrix: sign-in, encrypted rooms and MatrixRTC voice.
 matrix = ["dep:keyring", "dep:matrix-sdk", "dep:matrix-sdk-ui", "dep:matrix-sdk-crypto", "dep:matrix-rtc-livekit", "dep:matrix-rtc-core", "dep:matrix-rtc-media", "dep:mime"]
 # Discord through the account linked on this device; see docs/discord/README.md.
-discord = ["icebreak-model/discord", "icebreak-protocol/discord", "dep:icebreak-discord", "dep:rand", "dep:base64", "dep:nnnoiseless", "dep:df", "dep:ndarray", "dep:x264-src", "dep:ffmpeg-src", "dep:thorvg-sys"]
+discord = ["icebreak-audio/discord", "icebreak-model/discord", "icebreak-protocol/discord", "dep:icebreak-discord", "dep:rand", "dep:base64", "dep:x264-src", "dep:ffmpeg-src", "dep:thorvg-sys"]
 # Sample states other crates' tests start from, such as a Discord server
 # whose member menu they check; and meters that open no microphone, so the
 # window's tests never read the one of whoever runs them.
-test-fixtures = []
+test-fixtures = ["icebreak-audio/test-fixtures"]
 # The plugin system's state: manifests, the changes they make to the
 # interface and their settings (docs/plugins/interface.md), the registry of
 # what is enabled, the permissions and network gate in front of it, and the
@@ -44,19 +44,13 @@ test-fixtures = []
 # plugin reaches — a message, a member, a sticker, a sound — is a Discord type,
 # so a build with plugins and without Discord is not a build this repository
 # checks or ships.
-plugins = ["discord", "icebreak-protocol/plugins", "icebreak-plugin-types/plugins", "dep:icebreak-plugins", "dep:fjall", "dep:rmp-serde"]
+plugins = ["discord", "icebreak-audio/plugins", "icebreak-protocol/plugins", "icebreak-plugin-types/plugins", "dep:icebreak-plugins", "dep:fjall", "dep:rmp-serde"]
 
 [dependencies]
 anyhow.workspace = true
-bytemuck = "1"
 chrono.workspace = true
 # A Go Live stream's preview goes to Discord as a data URI.
 base64 = { version = "0.23", optional = true }
-# DeepFilterNet 3, through its Rust implementation libDF on tract: Discord
-# voice's noise suppression. The repository's last commit, ported to tract
-# 0.23; see vendor/deep_filter/README.icebreak.md. `default-model` builds the
-# model's weights (MIT/Apache-2.0, 8 MB) into Icebreak.
-df = { package = "deep_filter", path = "../../vendor/deep_filter", default-features = false, features = ["tract", "default-model"], optional = true }
 directories.workspace = true
 # Unicode's emoji, their names and shortcodes: what `:name` finds and the
 # names Discord's settings keep emoji by (`emoji.rs`).
@@ -75,13 +69,6 @@ livekit.workspace = true
 # LiveKit 0.7.48 needs the matching API and generated protocol types.
 livekit-api = "=0.5.3"
 livekit-protocol = "=0.7.9"
-# libDF's frames, at the version it uses.
-ndarray = { version = "0.17", optional = true }
-# The FFT for taking room reverb out of the Discord microphone, and for the
-# room around Icebreak's own sounds; libDF uses it too.
-realfft = "3.5"
-# RNNoise, a Rust port: Discord voice's other noise suppressor, to compare.
-nnnoiseless = { version = "0.5.2", default-features = false, optional = true }
 rand = { version = "0.10", optional = true }
 # The stream worker hands video frames to the UI through a shared mapping.
 memmap2 = "0.9"
@@ -102,6 +89,9 @@ icebreak-text = { path = "../icebreak-text" }
 icebreak-model = { path = "../icebreak-model" }
 # What the window and the networks say to each other; see `crates/icebreak-protocol`.
 icebreak-protocol = { path = "../icebreak-protocol" }
+# Icebreak's sound: the devices, the sounds and the microphone's processing; see
+# `crates/icebreak-audio`.
+icebreak-audio = { path = "../icebreak-audio" }
 # The wire types the plugin helper speaks, and the ones plugin code behind the
 # feature names: serde and serde_json over plain data, small enough to compile
 # in every build, so that the code outside `plugins` needn't be gated to name
@@ -113,8 +103,6 @@ icebreak-plugin-types = { path = "../icebreak-plugin-types" }
 # The plugin system's knowledge: manifests, the store, permissions and the
 # gate in front of them; see `crates/icebreak-plugins`.
 icebreak-plugins = { path = "../icebreak-plugins", optional = true }
-# The digests that name installed themes' files and check plugin modules.
-sha2 = { workspace = true }
 serde_json.workspace = true
 toml.workspace = true
 icebreak-discord = { path = "../icebreak-discord", optional = true }
@@ -131,10 +119,6 @@ thorvg-sys = { version = "0.4", default-features = false, features = ["vendored"
 uuid.workspace = true
 # Where the Matrix homeserver is.
 url.workspace = true
-# Icebreak's own sound on Linux, macOS, iOS and Android, and Windows's second
-# choice: ALSA, WASAPI, CoreAudio and AAudio behind one API; see
-# `audio_io/portable.rs`.
-cpal = { version = "0.18", default-features = false }
 # Levels the voice in LiveKit's calls, and sends the camera from pooled
 # buffers, through Icebreak's patch to its WebRTC bindings.
 webrtc-sys = "=0.3.35"
@@ -148,23 +132,8 @@ cc = "1"
 webrtc-sys-build = "=0.3.18"
 
 [target.'cfg(target_os = "linux")'.dependencies]
-# cpal's PulseAudio host, a client of the sound server that needs no libpulse,
-# and talks to PipeWire's PulseAudio server too; devices go by the server's
-# descriptions, as LiveKit's do.
-cpal = { version = "0.18", default-features = false, features = ["pulseaudio"] }
 # Real-time priority for the audio threads.
 libc = "0.2"
-# The input meter reads the microphone locally through PulseAudio, the sound
-# server WebRTC already uses on Linux, without involving a call.
-libpulse-binding = { version = "2", default-features = false }
-libpulse-simple-binding = { version = "2", default-features = false }
-
-[target.'cfg(target_os = "android")'.dependencies]
-# cpal opens AAudio through the Java VM and a context, and libwebrtc
-# finds its Java classes through them; `audio_io` hands both.
-ndk-context = "0.1"
-# LiveKit's libwebrtc takes the VM and context as these, the version it uses.
-jni = "0.21"
 
 [target.'cfg(windows)'.dependencies]
 # Icebreak's own sound goes through WASAPI. sysinfo already builds this
@@ -185,8 +154,6 @@ windows = { version = "0.62", features = [
     "Win32_UI_HiDpi",
     "Win32_UI_WindowsAndMessaging",
 ] }
-# What `#[implement]` expands to names it.
-windows-core = "0.62"
 
 [dev-dependencies]
 tracing-subscriber = { workspace = true, features = ["env-filter"] }

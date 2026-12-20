@@ -86,12 +86,12 @@ pub fn set_strength(strength: Strength) {
 
 /// Limits how far the suppressor turns noise down, in dB, by mixing some of
 /// the microphone back in.
-pub(crate) fn set_limit(decibels: f32) {
+pub fn set_limit(decibels: f32) {
     LIMIT.store(decibels.to_bits(), Ordering::Relaxed);
 }
 
 #[cfg(feature = "discord")]
-pub(crate) fn limit() -> f32 {
+pub fn limit() -> f32 {
     f32::from_bits(LIMIT.load(Ordering::Relaxed))
 }
 
@@ -102,7 +102,7 @@ pub fn set_sensitivity(decibels: f32) {
 }
 
 #[cfg(feature = "discord")]
-pub(crate) fn sensitivity() -> f32 {
+pub fn sensitivity() -> f32 {
     f32::from_bits(SENSITIVITY.load(Ordering::Relaxed))
 }
 
@@ -113,7 +113,7 @@ pub fn set_dereverb(on: bool) {
 }
 
 #[cfg(feature = "discord")]
-pub(crate) fn dereverb() -> bool {
+pub fn dereverb() -> bool {
     DEREVERB.load(Ordering::Relaxed)
 }
 
@@ -155,7 +155,7 @@ pub fn set_lift(decibels: f32) {
 }
 
 #[cfg(feature = "discord")]
-pub(crate) use denoise::{BLOCK, Denoiser, PAIR, Sent};
+pub use denoise::{BLOCK, Denoiser, PAIR, Sent};
 
 #[cfg(feature = "discord")]
 mod denoise {
@@ -165,13 +165,13 @@ mod denoise {
     use super::Suppressor;
 
     /// 10 ms at 48 kHz: both networks' frame.
-    pub(crate) const BLOCK: usize = 480;
+    pub const BLOCK: usize = 480;
     const _: () = assert!(BLOCK == nnnoiseless::DenoiseState::FRAME_SIZE);
     /// Blocks the denoiser takes at once: a call's 20 ms frame. DeepFilterNet
     /// runs its networks once for both, which took its time per 10 ms from
     /// 188 us to 143 us. A call sends only whole frames, so the first block
     /// waited for the second anyway.
-    pub(crate) const PAIR: usize = 2;
+    pub const PAIR: usize = 2;
 
     /// Samples come in 16-bit range, as WebRTC processes them; DeepFilterNet
     /// works in full scale.
@@ -335,7 +335,7 @@ mod denoise {
 
     /// Takes out a microphone's noise, a pair of blocks at a time, and tells
     /// which blocks are speech.
-    pub(crate) struct Denoiser {
+    pub struct Denoiser {
         suppressor: Suppressor,
         network: Network,
         /// The attenuation limit in dB, and the share of the microphone it
@@ -358,7 +358,7 @@ mod denoise {
 
     /// What becomes of the blocks the denoiser puts out.
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-    pub(crate) enum Sent {
+    pub enum Sent {
         /// The voice gate decides from their speech estimate, so in a pause
         /// DeepFilterNet runs only its encoder, unless a block of the pair
         /// isn't noise.
@@ -384,7 +384,7 @@ mod denoise {
     impl Denoiser {
         /// DeepFilterNet takes about 60 ms to load. If it doesn't, RNNoise
         /// stands in.
-        pub(crate) fn new(suppressor: Suppressor, limit: f32) -> Self {
+        pub fn new(suppressor: Suppressor, limit: f32) -> Self {
             Self::lifted_by(suppressor, limit, super::lift())
         }
 
@@ -421,7 +421,7 @@ mod denoise {
         /// more takes out all it can. libDF mixes the microphone back into
         /// its spectrum; RNNoise's output gets the same mix of the block it
         /// lines up with.
-        pub(crate) fn limit(&mut self, decibels: f32) {
+        pub fn limit(&mut self, decibels: f32) {
             if decibels == self.limit {
                 return;
             }
@@ -439,13 +439,12 @@ mod denoise {
         }
 
         /// The suppressor asked for, whichever stands in.
-        pub(crate) fn suppressor(&self) -> Suppressor {
+        pub fn suppressor(&self) -> Suppressor {
             self.suppressor
         }
 
         /// How far the microphone is lifted for DeepFilterNet now, in dB.
-        #[cfg(test)]
-        pub(crate) fn lifted(&self) -> f32 {
+        pub fn lifted(&self) -> f32 {
             self.lift.decibels
         }
 
@@ -459,7 +458,7 @@ mod denoise {
         /// the blocks pass as they came, at the same delay: for catching up
         /// when the microphone falls behind. RNNoise is cheap enough to run
         /// in full.
-        pub(crate) fn pair(
+        pub fn pair(
             &mut self,
             pair: &mut [[f32; BLOCK]; PAIR],
             sent: Sent,

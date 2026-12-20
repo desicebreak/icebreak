@@ -122,7 +122,7 @@ pub struct Ringer {
 }
 
 impl Ringer {
-    /// Starts ringing on `speaker`, a device id as in [`crate::voice::State`],
+    /// Starts ringing on `speaker`, a device id as in [`icebreak_model::voice::State`],
     /// or the default output.
     pub fn start(tone: Tone, speaker: Option<&str>) -> Result<Self> {
         Self::spawn(tone, speaker, true)

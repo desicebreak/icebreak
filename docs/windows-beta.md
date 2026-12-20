@@ -81,7 +81,7 @@ With Alice signed in on Linux and Bob on Windows:
 
 Discord voice, the input meter and the Discord input sensitivity meter,
 ringing, Icebreak's sounds, and a watched stream's or a video's sound use WASAPI
-on Windows, in `crates/icebreak-core/src/audio_io/wasapi.rs`. Each stream is
+on Windows, in `crates/icebreak-audio/src/audio_io/wasapi.rs`. Each stream is
 shared-mode and event-driven: the audio engine converts between Icebreak's 48 kHz
 and the device's format, and reading or writing waits for its event on the
 thread that already did the reading or writing on Linux, copying straight

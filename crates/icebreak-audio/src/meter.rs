@@ -28,7 +28,7 @@ struct Shared {
 pub const AVAILABLE: bool = crate::audio_io::AVAILABLE;
 
 impl InputMeter {
-    /// Starts measuring `microphone`, a device id from [`crate::voice::State`],
+    /// Starts measuring `microphone`, a device id from [`icebreak_model::voice::State`],
     /// or the system default for `None`.
     /// Tests (`test-fixtures`) open no device: the level stays at 0.
     pub fn start(microphone: Option<&str>) -> Self {

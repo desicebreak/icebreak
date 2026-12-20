@@ -10,7 +10,7 @@ use std::{collections::VecDeque, sync::Arc};
 use realfft::{ComplexToReal, RealFftPlanner, RealToComplex, num_complex::Complex};
 
 /// 10 ms at 48 kHz, the microphone's block and the frames' hop.
-pub(crate) const BLOCK: usize = 480;
+pub const BLOCK: usize = 480;
 const FRAME: usize = BLOCK * 2;
 const BINS: usize = FRAME / 2 + 1;
 
@@ -90,7 +90,7 @@ impl Band {
     }
 }
 
-pub(crate) struct Dereverb {
+pub struct Dereverb {
     forward: Arc<dyn RealToComplex<f32>>,
     inverse: Arc<dyn ComplexToReal<f32>>,
     /// Square-root Hann, for analysis and synthesis both: at half overlap
@@ -111,7 +111,7 @@ pub(crate) struct Dereverb {
 }
 
 impl Dereverb {
-    pub(crate) fn new() -> Self {
+    pub fn new() -> Self {
         let mut planner = RealFftPlanner::<f32>::new();
         let forward = planner.plan_fft_forward(FRAME);
         let inverse = planner.plan_fft_inverse(FRAME);
@@ -136,7 +136,7 @@ impl Dereverb {
     }
 
     /// Takes the late reverb out of 10 ms of mono, in 16-bit range, in place.
-    pub(crate) fn block(&mut self, block: &mut [f32]) {
+    pub fn block(&mut self, block: &mut [f32]) {
         self.input.copy_within(BLOCK.., 0);
         self.input[BLOCK..].copy_from_slice(block);
         for ((value, sample), weight) in self.frame.iter_mut().zip(&self.input).zip(&self.window) {

@@ -74,7 +74,7 @@ fn is_discord_client(name: &str) -> bool {
 }
 
 /// Applications currently playing on Linux, excluding the call.
-pub fn playback_apps() -> Vec<crate::voice::PlaybackApp> {
+pub fn playback_apps() -> Vec<icebreak_model::voice::PlaybackApp> {
     crate::audio_io::playback_apps(is_discord_client)
 }
 
@@ -156,7 +156,7 @@ fn mix(inputs: &mut HashMap<u32, Input>, out: &mut [f32]) -> bool {
 fn listen(
     inputs: Inputs,
     stop: Arc<AtomicBool>,
-    audio: crate::voice::StreamAudio,
+    audio: icebreak_model::voice::StreamAudio,
 ) -> Result<JoinHandle<()>> {
     let heard = move |heard: Heard<'_>| {
         let mut inputs = inputs
@@ -188,16 +188,16 @@ fn listen(
         }
     };
     match audio {
-        crate::voice::StreamAudio::All => {
+        icebreak_model::voice::StreamAudio::All => {
             crate::audio_io::others(None, is_discord_client, heard, stop)
         }
-        crate::voice::StreamAudio::Playback(app) => {
+        icebreak_model::voice::StreamAudio::Playback(app) => {
             crate::audio_io::others(Some(app), is_discord_client, heard, stop)
         }
-        crate::voice::StreamAudio::Window(window) => {
+        icebreak_model::voice::StreamAudio::Window(window) => {
             crate::audio_io::window_audio(window, heard, stop)
         }
-        crate::voice::StreamAudio::Off => anyhow::bail!("stream audio is disabled"),
+        icebreak_model::voice::StreamAudio::Off => anyhow::bail!("stream audio is disabled"),
     }
 }
 
@@ -209,7 +209,7 @@ pub struct Capture {
 
 impl Capture {
     /// Starts capturing other applications' sound and sending it as Opus.
-    pub fn start(sound: SoundSender, audio: crate::voice::StreamAudio) -> Result<Self> {
+    pub fn start(sound: SoundSender, audio: icebreak_model::voice::StreamAudio) -> Result<Self> {
         let inputs = Inputs::default();
         let stop = Arc::new(AtomicBool::new(false));
         let mut encoder = opus::Encoder::new(2, opus::Application::Audio, BITRATE)?;
@@ -397,7 +397,12 @@ mod tests {
         let tone = std::env::var("ICEBREAK_TONE").expect("ICEBREAK_TONE names a WAV file");
         let inputs = Inputs::default();
         let stop = Arc::new(AtomicBool::new(false));
-        let capture = listen(inputs.clone(), stop.clone(), crate::voice::StreamAudio::All).unwrap();
+        let capture = listen(
+            inputs.clone(),
+            stop.clone(),
+            icebreak_model::voice::StreamAudio::All,
+        )
+        .unwrap();
         let mut player = std::process::Command::new("paplay")
             .args(["--volume=100", &tone])
             .spawn()
@@ -452,7 +457,7 @@ mod tests {
         let capture = listen(
             inputs.clone(),
             stop.clone(),
-            crate::voice::StreamAudio::Playback(Arc::new(selected)),
+            icebreak_model::voice::StreamAudio::Playback(Arc::new(selected)),
         )
         .unwrap();
         let has_sound = || {
@@ -495,7 +500,12 @@ mod tests {
     fn leaves_out_icebreaks_own_sound() {
         let inputs = Inputs::default();
         let stop = Arc::new(AtomicBool::new(false));
-        let capture = listen(inputs.clone(), stop.clone(), crate::voice::StreamAudio::All).unwrap();
+        let capture = listen(
+            inputs.clone(),
+            stop.clone(),
+            icebreak_model::voice::StreamAudio::All,
+        )
+        .unwrap();
         let mut player =
             crate::audio_io::Output::<f32>::open(None, "Discord voice", RATE, 2, None).unwrap();
         // A second of a 440 Hz tone at about -56 dB.
@@ -570,7 +580,11 @@ mod tests {
     fn unavailable_audio_window_never_captures_all_applications() {
         let inputs = Inputs::default();
         let stop = Arc::new(AtomicBool::new(false));
-        let result = listen(inputs.clone(), stop, crate::voice::StreamAudio::Window(0));
+        let result = listen(
+            inputs.clone(),
+            stop,
+            icebreak_model::voice::StreamAudio::Window(0),
+        );
         assert!(
             result.is_err(),
             "a closed window must fail instead of falling back"

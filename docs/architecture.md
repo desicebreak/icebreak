@@ -28,6 +28,13 @@ protocol and the Discord text service name of the plugin system (`MoreCall`,
 `Output`, `Note`, `News`, and the helpers that build an event), so neither
 reaches into the plugin crates' modules; it re-exports the three that are
 defined there and defines `News` itself.
+[`crates/icebreak-audio`](../crates/icebreak-audio) is everything with a thread of
+its own for sound and nothing that knows a network: the devices (`audio_io`) and what
+plays through them, the sounds, a stream's sound, and the microphone's processing
+(noise suppression, de-reverb, the declicker, levelling, push to talk). It sits above
+the model crate. The soundboard, voice messages and the voice recorder stay in core,
+because they need the decoders and the protocol's events; core installs the decoder
+for plugin sounds into `sounds::decoded::set_decoder`.
 [`crates/icebreak-themes`](../crates/icebreak-themes) holds the themes: the window's
 colours as data, themes as packages and the template `icebreak theme new`
 writes. It builds on core, which does not name it; the window reaches it as
@@ -215,7 +222,7 @@ A visible change usually touches each of these steps:
    people lists, and shares messages by `Arc`), and the next view draws it.
 
 Icebreak's own sound outside LiveKit's calls goes through
-[`audio_io.rs`](../crates/icebreak-core/src/audio_io.rs): Discord voice, the input
+[`audio_io.rs`](../crates/icebreak-audio/src/audio_io.rs): Discord voice, the input
 meter, ringing, Icebreak's sounds, a watched stream's or a video's sound, and what
 other applications play for Go Live. It opens a microphone or speakers by the
 device id LiveKit lists, `None` being the system's default, and reads or writes

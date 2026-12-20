@@ -1,6 +1,6 @@
 //! Icebreak's own sound on this machine, outside LiveKit's calls: Discord voice,
 //! the input meter, ringing, Icebreak's sounds, and a stream's or a video's sound.
-//! A device is named by its id from [`crate::voice::State`], as LiveKit lists
+//! A device is named by its id from [`icebreak_model::voice::State`], as LiveKit lists
 //! it, and `None` is the system's default. Streams block on the caller's own
 //! thread: [`Input::read`] waits for the microphone, and [`Output::write`] for
 //! room in the speakers' queue. Samples go to the system as they are, with no
@@ -242,7 +242,10 @@ const NATIVE: bool = cfg!(any(target_os = "linux", target_os = "windows"));
 
 /// The microphones and speakers cpal finds, named as LiveKit names them; none
 /// where it finds none, or while silent.
-pub(crate) fn list_devices() -> Option<(Vec<crate::voice::Device>, Vec<crate::voice::Device>)> {
+pub(crate) fn list_devices() -> Option<(
+    Vec<icebreak_model::voice::Device>,
+    Vec<icebreak_model::voice::Device>,
+)> {
     if !devices() {
         return None;
     }
@@ -437,7 +440,7 @@ pub enum Heard<'a> {
 
 /// Playback applications the system can isolate independently of a window.
 #[cfg(feature = "discord")]
-pub fn playback_apps(skip: fn(&str) -> bool) -> Vec<crate::voice::PlaybackApp> {
+pub fn playback_apps(skip: fn(&str) -> bool) -> Vec<icebreak_model::voice::PlaybackApp> {
     #[cfg(target_os = "linux")]
     if devices() {
         return platform::playback_apps(skip).unwrap_or_else(|error| {
@@ -457,7 +460,7 @@ pub fn playback_apps(skip: fn(&str) -> bool) -> Vec<crate::voice::PlaybackApp> {
 /// Returns once it hears, or with why it can't.
 #[cfg(feature = "discord")]
 pub fn others(
-    only: Option<Arc<crate::voice::PlaybackApp>>,
+    only: Option<Arc<icebreak_model::voice::PlaybackApp>>,
     skip: fn(&str) -> bool,
     heard: impl FnMut(Heard<'_>) + Send + 'static,
     stop: Arc<AtomicBool>,

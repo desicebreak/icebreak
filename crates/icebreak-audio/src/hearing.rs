@@ -18,7 +18,7 @@ use tokio::sync::mpsc::UnboundedSender;
 /// Someone counts as speaking for this long after their last loud frame.
 const SPEAKING_HOLD: Duration = Duration::from_millis(300);
 /// Frames quieter than this, in RMS dBFS, don't count as speech.
-pub(crate) const SPEAKING_FLOOR: f32 = -50.0;
+pub const SPEAKING_FLOOR: f32 = -50.0;
 
 /// Hears a Discord call: mixes everyone into the speakers, with the
 /// soundboard's sounds, and notes who spoke.
@@ -158,7 +158,7 @@ fn spare_frame() -> Vec<i16> {
     spare.unwrap_or_else(|| vec![0; FRAME_SAMPLES])
 }
 
-pub(crate) fn recycle(frame: Vec<i16>) {
+pub fn recycle(frame: Vec<i16>) {
     let mut spare = SPARE.lock().unwrap();
     if spare.len() < SPARE_MOST {
         spare.push(frame);
@@ -202,7 +202,7 @@ fn mix(
 }
 
 /// RMS level in dBFS.
-pub(crate) fn decibels(samples: &[i16]) -> f32 {
+pub fn decibels(samples: &[i16]) -> f32 {
     if samples.is_empty() {
         return -100.0;
     }

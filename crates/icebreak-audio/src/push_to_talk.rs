@@ -140,7 +140,7 @@ pub async fn changed(changes: &mut watch::Receiver<()>) {
 /// release delay is in the microphone's own time.
 #[cfg(feature = "discord")]
 #[derive(Default)]
-pub(crate) struct Talk {
+pub struct Talk {
     /// Blocks still to send after the key came up.
     left: u32,
 }
@@ -148,7 +148,7 @@ pub(crate) struct Talk {
 #[cfg(feature = "discord")]
 impl Talk {
     /// One 10 ms block with the key `held` or not; whether to send it.
-    pub(crate) fn block(&mut self, held: bool, delay_ms: u32) -> bool {
+    pub fn block(&mut self, held: bool, delay_ms: u32) -> bool {
         if held {
             // The block the key comes up in counts toward the delay.
             self.left = delay_ms.div_ceil(10);
@@ -164,7 +164,7 @@ impl Talk {
 
 /// The release delay in milliseconds, for [`Talk`].
 #[cfg(feature = "discord")]
-pub(crate) fn release_delay_ms() -> u32 {
+pub fn release_delay_ms() -> u32 {
     DELAY.load(Ordering::Relaxed)
 }
 

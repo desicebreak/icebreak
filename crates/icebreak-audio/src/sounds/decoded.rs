@@ -2,12 +2,12 @@
 //! contents, so the same file played again is only mixed in: what a plugin's
 //! sound and a sound a plugin put in place of one of the app's play from.
 //!
-//! A WAV file is read here in any of the common codings and, in a build with
-//! Discord's media stack, the MP3 and Ogg the soundboard plays too.
+//! A WAV file is read here in any of the common codings; the MP3 and Ogg the
+//! soundboard plays are read by the decoder [`set_decoder`] hands over.
 
 use std::{
     collections::HashMap,
-    sync::{Arc, LazyLock, Mutex, PoisonError},
+    sync::{Arc, LazyLock, Mutex, OnceLock, PoisonError},
 };
 
 use anyhow::{Context, Result, bail};
@@ -31,30 +31,30 @@ pub const MOST_LOADED_BYTES: usize = 32 << 20;
 /// The decoded sounds kept for files played without `audio.load`, from every
 /// plugin together, so the same bytes played again aren't decoded again: the
 /// least lately played go past 32 MiB.
-pub(crate) const MOST_KEPT_BYTES: usize = 32 << 20;
+pub const MOST_KEPT_BYTES: usize = 32 << 20;
 
 /// A file's SHA-256: what a decoded sound is kept by, and, written in hex,
 /// the name `audio.load` gives it.
-pub(crate) type Hash = [u8; 32];
+pub type Hash = [u8; 32];
 
 /// A decoded sound kept.
-pub(crate) struct Kept {
-    pub(crate) samples: Arc<[i16]>,
+pub struct Kept {
+    pub samples: Arc<[i16]>,
     /// The plugins that loaded it, for whom it stays while they run.
-    pub(crate) loaded_by: Vec<String>,
+    pub loaded_by: Vec<String>,
     /// When it was last played or loaded, as [`Cache::clock`] counts.
-    pub(crate) used: u64,
+    pub used: u64,
 }
 
 #[derive(Default)]
-pub(crate) struct Cache {
-    pub(crate) kept: HashMap<Hash, Kept>,
+pub struct Cache {
+    pub kept: HashMap<Hash, Kept>,
     clock: u64,
 }
 
 static CACHE: LazyLock<Mutex<Cache>> = LazyLock::new(Mutex::default);
 
-pub(crate) fn cache() -> std::sync::MutexGuard<'static, Cache> {
+pub fn cache() -> std::sync::MutexGuard<'static, Cache> {
     CACHE.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -63,7 +63,7 @@ fn hash(data: &[u8]) -> Hash {
 }
 
 #[cfg(feature = "plugins")]
-pub(crate) fn name(hash: &Hash) -> String {
+pub fn name(hash: &Hash) -> String {
     use std::fmt::Write;
     hash.iter()
         .fold(String::with_capacity(64), |mut name, byte| {
@@ -73,7 +73,7 @@ pub(crate) fn name(hash: &Hash) -> String {
 }
 
 #[cfg(feature = "plugins")]
-pub(crate) fn named(sound: &str) -> Option<Hash> {
+pub fn named(sound: &str) -> Option<Hash> {
     if sound.len() != 64 || !sound.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return None;
     }
@@ -85,7 +85,7 @@ pub(crate) fn named(sound: &str) -> Option<Hash> {
 }
 
 impl Cache {
-    pub(crate) fn tick(&mut self) -> u64 {
+    pub fn tick(&mut self) -> u64 {
         self.clock += 1;
         self.clock
     }
@@ -93,7 +93,7 @@ impl Cache {
     /// Lets the least lately played go: each plugin's loaded sounds past
     /// [`MOST_LOADED_BYTES`], then the sounds no plugin loaded past
     /// [`MOST_KEPT_BYTES`].
-    pub(crate) fn trim(&mut self) {
+    pub fn trim(&mut self) {
         let size = |kept: &Kept| kept.samples.len() * 2;
         let mut plugins: Vec<String> = self
             .kept
@@ -141,7 +141,7 @@ impl Cache {
 
 /// `data` decoded, from the cache when the same bytes were decoded before,
 /// and kept there, loaded for `plugin` when it is given.
-pub(crate) fn kept(data: &[u8], plugin: Option<&str>) -> Result<(Hash, Arc<[i16]>)> {
+pub fn kept(data: &[u8], plugin: Option<&str>) -> Result<(Hash, Arc<[i16]>)> {
     let hash = hash(data);
     let found = {
         let mut cache = cache();
@@ -200,20 +200,29 @@ pub fn decode(data: &[u8]) -> Result<Vec<i16>> {
     Ok(cut(samples))
 }
 
-/// A sound file that isn't a WAV: whatever the build's decoder reads.
-#[cfg(feature = "discord")]
-fn other(data: &[u8]) -> Result<Vec<i16>> {
-    // The soundboard's own decoder, which is how a soundboard sound, an MP3 or
-    // an Ogg becomes what the speakers take. FFmpeg's MP3 reader trims the
-    // encoder's delay and padding its LAME or Xing header gives, as a
-    // browser's does.
-    crate::soundboard::decode(data)
+/// What decodes a sound file that isn't a WAV, which this crate has no
+/// decoder for: the soundboard's, which is how a soundboard sound, an MP3 or
+/// an Ogg becomes what the speakers take. FFmpeg's MP3 reader trims the
+/// encoder's delay and padding its LAME or Xing header gives, as a browser's
+/// does.
+pub type Decoder = fn(&[u8]) -> Result<Vec<i16>>;
+
+static OTHER: OnceLock<Decoder> = OnceLock::new();
+
+/// Reads the files that aren't WAVs with `decoder` from now on. Without one
+/// (a build with no media stack), only WAV files read.
+pub fn set_decoder(decoder: Decoder) {
+    let _ = OTHER.set(decoder);
 }
 
-#[cfg(not(feature = "discord"))]
-fn other(_data: &[u8]) -> Result<Vec<i16>> {
-    bail!("this build reads only WAV files: it carries no other sound decoder")
+/// A sound file that isn't a WAV: whatever the media decoder reads.
+fn other(data: &[u8]) -> Result<Vec<i16>> {
+    match OTHER.get() {
+        Some(decoder) => decoder(data),
+        None => bail!("this build reads only WAV files: it carries no other sound decoder"),
+    }
 }
+
 /// A sound's samples, cut where [`LONGEST_SECONDS`] ends.
 fn cut(mut samples: Vec<i16>) -> Vec<i16> {
     let longest = LONGEST_SECONDS * RATE as usize * 2;

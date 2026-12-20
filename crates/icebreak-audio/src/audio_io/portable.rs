@@ -9,7 +9,7 @@
 //! between it and the caller's blocking [`Output::write`] and
 //! [`Input::read`], with the memory and the waiting the other backends have.
 //!
-//! A device is named by its id from [`crate::voice::State`]: LiveKit's, which
+//! A device is named by its id from [`icebreak_model::voice::State`]: LiveKit's, which
 //! is the endpoint's own id where the system gives one, and `name:` and the
 //! device's description where it gives none, as with PulseAudio's. cpal's
 //! PulseAudio host describes a sink or source by the server's description
@@ -30,7 +30,7 @@ use cpal::{
 
 use self::queue::Queue;
 use super::Format;
-use crate::voice::NAMED;
+use icebreak_model::voice::NAMED;
 
 /// What a device takes or gives at a time, where it lets Icebreak choose.
 const PERIOD: Duration = Duration::from_millis(10);
@@ -161,7 +161,10 @@ pub fn endpoint(id: Option<&str>, output: bool) -> String {
 
 /// The microphones and then the speakers the system has, named as LiveKit
 /// names them, for when LiveKit's own list is out of reach.
-pub fn list() -> Result<(Vec<crate::voice::Device>, Vec<crate::voice::Device>)> {
+pub fn list() -> Result<(
+    Vec<icebreak_model::voice::Device>,
+    Vec<icebreak_model::voice::Device>,
+)> {
     let (host, _) = host();
     let (mut microphones, mut speakers) = (Vec::new(), Vec::new());
     for device in host.devices().map_err(|error| anyhow!("{error}"))? {
@@ -173,7 +176,7 @@ pub fn list() -> Result<(Vec<crate::voice::Device>, Vec<crate::voice::Device>)> 
         if id.id().ends_with(".monitor") {
             continue;
         }
-        let listed = crate::voice::Device {
+        let listed = icebreak_model::voice::Device {
             id: if cfg!(windows) {
                 id.id().to_owned()
             } else {
@@ -190,12 +193,12 @@ pub fn list() -> Result<(Vec<crate::voice::Device>, Vec<crate::voice::Device>)> 
     }
     // As libwebrtc lists PulseAudio's: the default first, by its name.
     if cfg!(target_os = "linux") {
-        let first = |default: Option<Device>, listed: &mut Vec<crate::voice::Device>| {
+        let first = |default: Option<Device>, listed: &mut Vec<icebreak_model::voice::Device>| {
             let name = default?.description().ok()?.name().to_owned();
             let name = format!("default: {name}");
             listed.insert(
                 0,
-                crate::voice::Device {
+                icebreak_model::voice::Device {
                     id: format!("{NAMED}{name}"),
                     name,
                 },

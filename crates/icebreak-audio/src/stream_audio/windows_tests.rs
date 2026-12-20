@@ -1,6 +1,6 @@
 //! Opt-in tests against the real Windows audio engine, with quiet test tones.
 use super::*;
-use crate::voice::StreamAudio;
+use icebreak_model::voice::StreamAudio;
 use std::{
     io::{BufRead, BufReader},
     os::windows::process::CommandExt,

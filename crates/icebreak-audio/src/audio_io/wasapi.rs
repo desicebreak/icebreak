@@ -52,7 +52,7 @@ use windows::{
 };
 
 use super::Format;
-use crate::voice::NAMED;
+use icebreak_model::voice::NAMED;
 
 /// A thread's place in an MMCSS task, given back as it ends.
 struct Mmcss(HANDLE);

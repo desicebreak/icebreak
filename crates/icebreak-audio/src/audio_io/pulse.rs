@@ -14,7 +14,7 @@ use libpulse_binding::{
 use libpulse_simple_binding::Simple;
 
 use super::Format;
-use crate::voice::NAMED;
+use icebreak_model::voice::NAMED;
 
 /// Real-time priority for Icebreak's audio threads: above every ordinary
 /// thread, and below PipeWire's own, which run at 88 or more. A
@@ -327,7 +327,7 @@ mod others {
     };
 
     use super::super::{Hear, Heard, RATE};
-    use crate::voice::PlaybackApp;
+    use icebreak_model::voice::PlaybackApp;
 
     pub fn playback_apps(skip: fn(&str) -> bool) -> Result<Vec<PlaybackApp>> {
         let (mut mainloop, mut context) = super::connect()?;

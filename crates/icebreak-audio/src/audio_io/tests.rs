@@ -74,7 +74,7 @@ fn hears_what_it_plays() {
 #[test]
 #[ignore = "needs ICEBREAK_TEST_AUDIO and sound devices"]
 fn opens_every_listed_device() {
-    let crate::voice::Devices {
+    let icebreak_model::voice::Devices {
         microphones,
         speakers,
         ..
