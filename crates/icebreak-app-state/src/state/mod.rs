@@ -1,5 +1,4 @@
 //! The application's state: its types and what reads them, below every area's behaviour.
-//! See `plans/crate-split.md`, section 3.
 
 mod imports;
 use imports::*;
