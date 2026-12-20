@@ -4,6 +4,8 @@
 
 use std::collections::BTreeSet;
 
+pub use crate::ui::call::Focus;
+pub use crate::ui::call::Size;
 use icebreak_core::i18n::tr;
 use icebreak_core::voice::{self, Participant};
 
@@ -19,14 +21,6 @@ pub const WIDEST: f32 = 420.0;
 /// The narrowest tile a call of more than four still fits the stage with,
 /// before it scrolls instead: a name, its mute and its avatar still read.
 pub const FITS: f32 = 120.0;
-
-/// The tile shown large.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Focus {
-    Person(String),
-    Stream(String),
-    OwnScreen,
-}
 
 /// What a tile shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -371,19 +365,6 @@ pub fn status(person: &Participant) -> &str {
         tr("Speaking")
     } else {
         tr("Listening")
-    }
-}
-
-/// A size, in points.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Size {
-    pub width: f32,
-    pub height: f32,
-}
-
-impl Size {
-    pub const fn new(width: f32, height: f32) -> Self {
-        Self { width, height }
     }
 }
 

@@ -1,19 +1,19 @@
 //! Member positions come from Discord for a partial list. For a complete
 //! list, cache only the extra heading positions, never copies of members.
 
-use std::{
-    ops::Range,
-    sync::{Arc, Weak},
-};
+use std::ops::Range;
 
 use icebreak_core::{
-    application::{Action, AppState},
-    chat::{ChatMember, Presence, Role},
+    application::Action,
+    chat::{ChatMember, Presence},
     i18n::{self, tr},
 };
 use rune::{El, GrowthSpec, ScrollSpec, col, el, row, text};
 
 use super::kit::{Kind, avatar, small_button};
+pub use crate::ui::members::Line;
+pub use crate::ui::members::Roster;
+pub use crate::ui::members::people;
 use crate::{
     look::{rgb, type_},
     plugins::look::Sized,
@@ -22,81 +22,6 @@ use crate::{
 
 pub const WIDTH: f32 = 226.0;
 const HEIGHT: f32 = 44.0;
-
-#[derive(Default)]
-pub struct Roster {
-    pub open: Option<bool>,
-    source: Weak<Vec<ChatMember>>,
-    headings: Vec<(usize, String)>,
-    told: Option<(u64, Range<usize>)>,
-}
-
-enum Line<'a> {
-    Heading(&'a str),
-    Person(&'a ChatMember),
-    Waiting,
-}
-
-fn people(state: &AppState) -> Option<&Arc<Vec<ChatMember>>> {
-    state.members.as_ref()?.as_ref().ok()
-}
-
-impl Roster {
-    pub fn follow(&mut self, state: &AppState) {
-        let Some(members) = people(state).filter(|_| state.member_rows.is_none()) else {
-            self.source = Weak::new();
-            self.headings.clear();
-            return;
-        };
-        if std::ptr::eq(self.source.as_ptr(), Arc::as_ptr(members)) {
-            return;
-        }
-        self.source = Arc::downgrade(members);
-        self.headings.clear();
-        let mut i = 0;
-        while let Some(member) = members.get(i) {
-            let count = members[i..]
-                .iter()
-                .take_while(|m| {
-                    m.group == member.group && (member.group.is_some() || m.role == member.role)
-                })
-                .count();
-            let label = member.group.clone().unwrap_or_else(|| {
-                let role = match member.role {
-                    Role::Admin => tr("ADMINS"),
-                    Role::Moderator => tr("MODERATORS"),
-                    Role::Member => tr("MEMBERS"),
-                };
-                format!("{role} — {count}")
-            });
-            self.headings.push((i + self.headings.len(), label));
-            i += count;
-        }
-    }
-
-    fn len(&self, state: &AppState) -> usize {
-        state.member_rows.as_ref().map_or_else(
-            || people(state).map_or(0, |members| members.len() + self.headings.len()),
-            |rows| rows.total,
-        )
-    }
-
-    fn line<'a>(&'a self, state: &'a AppState, index: usize) -> Line<'a> {
-        let at = if let Some(rows) = &state.member_rows {
-            if let Ok(i) = rows.headings.binary_search_by_key(&index, |h| h.0) {
-                return Line::Heading(&rows.headings[i].1);
-            }
-            rows.members.binary_search(&index).ok()
-        } else {
-            match self.headings.binary_search_by_key(&index, |h| h.0) {
-                Ok(i) => return Line::Heading(&self.headings[i].1),
-                Err(prior) => index.checked_sub(prior),
-            }
-        };
-        at.and_then(|i| people(state)?.get(i))
-            .map_or(Line::Waiting, Line::Person)
-    }
-}
 
 pub fn view(w: &Window) -> El {
     let state = w.client.state();

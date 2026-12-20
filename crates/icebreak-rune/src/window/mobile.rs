@@ -12,12 +12,13 @@
 //! already closes them one by one; Back is Escape, so it pops the topmost
 //! of all of them through the same chain.
 
-use std::cell::{Cell, RefCell};
-
 use icebreak_core::application::Action;
 use rune::{BackGestureEvent, El, Tx};
 
 use super::Window;
+pub use crate::ui::mobile::Layout;
+pub use crate::ui::mobile::Mobile;
+pub use crate::ui::mobile::Pane;
 
 /// Narrower than this many logical points, the window draws one page at a
 /// time.
@@ -31,54 +32,6 @@ const TOUCH_ONLY: bool = cfg!(any(target_os = "android", target_os = "ios"));
 /// place that decides.
 pub fn is_compact(width: f32) -> bool {
     TOUCH_ONLY || width < BREAKPOINT
-}
-
-/// The page the compact layout shows under the panels and dialogs.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Pane {
-    /// The server rail beside the channel list.
-    #[default]
-    Home,
-    /// The open room, or the screen that takes its place.
-    Conversation,
-}
-
-/// What the last view found of the window, for the handlers that run
-/// between views.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Layout {
-    /// Set once a view has drawn.
-    pub known: bool,
-    pub compact: bool,
-    /// The window's width, less the safe area's sides.
-    pub width: f32,
-    pub height: f32,
-    /// `[top, right, bottom, left]`, the bottom grown to the keyboard's.
-    pub inset: [f32; 4],
-}
-
-#[derive(Default)]
-pub struct Mobile {
-    pub pane: Pane,
-    /// The conversation's "more" sheet, holding the header's actions.
-    pub more_open: bool,
-    /// A settings screen shows a section's page, not its list of sections.
-    pub detail: bool,
-    /// The conversation header's actions, as this frame's view built them,
-    /// for the sheet that shows them.
-    pub tools: RefCell<Option<El>>,
-    layout: Cell<Layout>,
-}
-
-impl Mobile {
-    /// Records the window as the view found it.
-    pub fn note(&self, layout: Layout) {
-        self.layout.set(layout);
-    }
-
-    pub fn layout(&self) -> Layout {
-        self.layout.get()
-    }
 }
 
 impl Window {

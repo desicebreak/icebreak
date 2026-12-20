@@ -1,0 +1,57 @@
+//! The state each area of the window keeps between frames: the structs
+//! `Window` holds (`docs/client/structure.md`). One file per area or screen;
+//! the views that draw them stay with their areas.
+
+pub mod account;
+pub mod accounts;
+pub mod areas;
+pub mod arrange;
+pub mod away;
+pub mod call;
+pub mod call_video;
+pub mod channel_settings;
+pub mod chrome;
+pub mod composer_tools;
+pub mod desktop;
+pub mod discover;
+pub mod forum;
+pub mod friends;
+pub mod inbox;
+pub mod interactions;
+pub mod keybinds;
+pub mod link_dialogs;
+pub mod media_menu;
+pub mod members;
+pub mod menu;
+pub mod message_keys;
+pub mod message_menu;
+pub mod message_quick;
+pub mod mfa;
+pub mod mobile;
+pub mod name_style;
+pub mod peek;
+pub mod permissions;
+pub mod person_dialog;
+pub mod picker;
+pub mod playback;
+pub mod plugins;
+#[cfg(feature = "plugins")]
+pub mod plugins_parts;
+pub mod profile_editor;
+pub mod profile_full;
+pub mod search_filters;
+pub mod search_suggest;
+pub mod server_settings;
+pub mod servers;
+pub mod settings;
+pub mod settings_catalog;
+pub mod shortcuts;
+pub mod signin_matrix;
+pub mod status;
+pub mod switcher;
+pub mod theme_art;
+pub mod theme_run;
+pub mod threads;
+pub mod times;
+pub mod updates;
+pub mod viewer_zoom;

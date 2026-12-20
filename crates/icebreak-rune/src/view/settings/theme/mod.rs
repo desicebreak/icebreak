@@ -10,17 +10,11 @@ mod package_options;
 mod page;
 mod window_look;
 
-use std::{collections::BTreeMap, path::Path};
+use std::path::Path;
 
 use icebreak_core::{
     i18n::{fill, tr, trn},
     theme::{self as palette, Custom},
-    themes::{
-        install::Themes,
-        options::{self, Choices},
-        package::Mode,
-        window,
-    },
 };
 
 pub(super) use appearance::page as appearance_page;
@@ -29,83 +23,12 @@ pub use page::Trial;
 pub(super) use page::page as themes_page;
 pub(super) use window_look::{cards as window_cards, picked_icon};
 
+pub use crate::ui::settings::Packaged;
+pub use crate::ui::settings::Shelf;
+pub use crate::ui::settings::custom_of;
+pub use crate::ui::settings::installed;
+pub use crate::ui::settings::palette_of;
 use crate::{look::Look, prefs::Prefs, window::Window};
-
-/// An installed package as Settings lists it, with the colours it
-/// resolves to.
-pub struct Packaged {
-    pub id: String,
-    pub name: String,
-    pub description: String,
-    pub authors: Vec<String>,
-    pub palette: palette::Theme,
-    /// What its person can switch, choose or slide in it.
-    pub options: Vec<icebreak_core::themes::options::ThemeOption>,
-    /// What it makes of the window behind it, if anything.
-    pub window: Option<window::Window>,
-}
-
-/// What Settings has read of the themes, kept while it's open.
-#[derive(Default)]
-pub struct Shelf {
-    loaded: bool,
-    pub custom: Vec<Custom>,
-    pub installed: Vec<Packaged>,
-    /// Installed themes that couldn't be opened, and why.
-    pub refused: Vec<(String, String)>,
-}
-
-/// The person's own themes, as `layout.toml` keeps them.
-fn custom_of(prefs: &Prefs) -> Vec<Custom> {
-    prefs.get("custom_themes").unwrap_or_default()
-}
-
-/// The colours an installed package resolves to, dark where it has both.
-pub(crate) fn palette_of(
-    package: &icebreak_core::themes::package::Package,
-    choices: &Choices,
-) -> Result<(palette::Theme, Option<window::Window>), String> {
-    let wanted = match choices.get(options::MODE).and_then(|v| v.as_str()) {
-        Some("light") => Mode::Light,
-        _ => Mode::Dark,
-    };
-    let resolved = package
-        .resolve_with(package.mode_for(wanted), choices)
-        .map_err(|error| error.to_string())?;
-    let mut colours = palette::find(&resolved.base).map_or(palette::YAP, |base| base.theme);
-    colours.dark = resolved.dark;
-    for (token, paint) in &resolved.colours {
-        if let Some(slot) = palette::token_index(token).and_then(|index| colours.colour_mut(index))
-        {
-            *slot = palette::Colour::from_argb(paint.solid());
-        }
-    }
-    Ok((colours, resolved.window))
-}
-
-/// Every installed package that opens, and those that don't, with why.
-fn installed(prefs: &Prefs, root: &Path) -> (Vec<Packaged>, Vec<(String, String)>) {
-    let choices: BTreeMap<String, Choices> = prefs.get("theme_options").unwrap_or_default();
-    let (found, mut refused) = Themes::open(root).installed_and_refused();
-    let mut shown = Vec::with_capacity(found.len());
-    for theme in found {
-        let none = Choices::default();
-        let chosen = choices.get(&theme.id).unwrap_or(&none);
-        match palette_of(&theme.package, chosen) {
-            Ok((palette, window)) => shown.push(Packaged {
-                name: theme.package.name.clone(),
-                description: theme.package.description.clone(),
-                authors: theme.package.authors.clone(),
-                options: theme.package.options.clone(),
-                id: theme.id,
-                palette,
-                window,
-            }),
-            Err(error) => refused.push((theme.id, error)),
-        }
-    }
-    (shown, refused)
-}
 
 /// The colours theme `id` shows, from the built-in, the person's own or an
 /// installed package; none for one that's gone.
@@ -131,36 +54,6 @@ pub(crate) fn look(prefs: &Prefs, root: &Path) -> Look {
     }
     let (packaged, _) = installed(prefs, root);
     colours(id, &custom, &packaged).map_or_else(|| Look::from_id(None).1, |theme| Look::of(&theme))
-}
-
-impl Shelf {
-    /// Reads the themes again, as Settings opens Appearance or Themes.
-    pub(crate) fn load(w: &mut Window) {
-        let custom = custom_of(&w.prefs);
-        let (installed, refused) = installed(&w.prefs, w.client.root());
-        let shelf = &mut w.areas.themes.shelf;
-        shelf.custom = custom;
-        shelf.installed = installed;
-        shelf.refused = refused;
-        shelf.loaded = true;
-    }
-
-    /// The name theme `id` goes by.
-    pub fn name<'a>(&'a self, id: &'a str) -> Option<&'a str> {
-        if let Some(built_in) = palette::find(id) {
-            return Some(built_in.name);
-        }
-        self.custom
-            .iter()
-            .find(|custom| custom.id == id)
-            .map(|custom| custom.name.as_str())
-            .or_else(|| {
-                self.installed
-                    .iter()
-                    .find(|package| package.id == id)
-                    .map(|package| package.name.as_str())
-            })
-    }
 }
 
 /// The theme shown, by id: the default while none is chosen.

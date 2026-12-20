@@ -14,6 +14,7 @@ use icebreak_core::{
 };
 use rune::{El, ScrollSpec, col, el, row, text};
 
+pub use crate::ui::status::Popover;
 use crate::{
     look::{rgb, type_},
     view::kit::{avatar, line, presence_color},
@@ -59,14 +60,6 @@ pub fn dot(status: Option<AccountPresence>, preview: bool) -> Presence {
         None if preview => Presence::Online,
         None => Presence::Offline,
     }
-}
-
-/// The popover's choices: whether the statuses are listed, and whether the
-/// accounts' list is open beside the card.
-#[derive(Default)]
-pub struct Popover {
-    pub expanded: bool,
-    pub switching: bool,
 }
 
 impl Window {

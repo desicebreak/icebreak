@@ -14,188 +14,28 @@ use std::{
 
 use icebreak_core::{
     application::Action,
-    i18n::{self, tr},
+    i18n::tr,
     stream_worker::{Shareable, Source},
-    voice::{Command, PlaybackApp, Resolution, StreamAudio, StreamQuality},
+    voice::{Command, PlaybackApp, Resolution, StreamAudio},
 };
 use rune::{Pixels, Tx, WakeKey};
 
 use crate::window::Window;
 
 pub use super::share_view::{menu, side_list};
+pub use crate::ui::call::Listing;
+pub use crate::ui::call::RESOLUTIONS;
+pub use crate::ui::call::Setting;
+pub use crate::ui::call::Share;
+pub use crate::ui::call::SourcePreview;
 
-pub const WIDTH: f32 = 496.0;
+pub const WIDTH: f32 = crate::ui::call::SHARE_WIDTH;
 pub const NARROW: f32 = 240.0;
 
 /// A preview in the share menu, in pixels.
 const GLANCE: (u32, u32) = (240, 135);
 
 const POLL: WakeKey = WakeKey::new(0x7368_6172_6570);
-
-/// A setting of the stream whose row opens its choices beside it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Setting {
-    Audio,
-    Resolution,
-    FrameRate,
-}
-
-pub const RESOLUTIONS: [(Resolution, &str); 5] = [
-    (Resolution::P480, "480p"),
-    (Resolution::P720, "720p"),
-    (Resolution::P1080, "1080p"),
-    (Resolution::P1440, "1440p"),
-    (Resolution::Source, i18n::later("Source")),
-];
-
-/// A source's picture, once taken, and the size of the source.
-pub struct SourcePreview {
-    pub pixels: Pixels,
-    pub width: u32,
-    pub height: u32,
-}
-
-/// What's listed to share, as it comes from the thread that lists it.
-#[derive(Default)]
-struct Listing {
-    sources: Vec<Shareable>,
-    playback: Vec<Arc<PlaybackApp>>,
-}
-
-/// The share menu's sources and choices; while it lists them, only the
-/// receiver of that listing.
-pub struct Share {
-    listing: Option<Receiver<Listing>>,
-    pictures: Option<Receiver<(Source, SourcePreview)>>,
-    pub screens: Vec<(String, Option<SourcePreview>)>,
-    pub windows: Vec<(String, Option<SourcePreview>)>,
-    pub cameras: Vec<String>,
-    /// Every source in the menu's order (screens, windows, the system's
-    /// dialog, cameras).
-    pub sources: Vec<Source>,
-    /// The system's dialog picks a screen or window.
-    pub dialog: bool,
-    pub pick: Option<usize>,
-    pub quality: StreamQuality,
-    /// It switches what's shared, at the stream's quality.
-    pub switching: bool,
-    preview_stop: Arc<AtomicBool>,
-    pub audio: StreamAudio,
-    pub audio_options: Vec<(StreamAudio, String)>,
-    /// The setting whose choices show beside its row.
-    pub side: Option<Setting>,
-}
-
-impl Drop for Share {
-    fn drop(&mut self) {
-        self.preview_stop.store(true, Ordering::Relaxed);
-    }
-}
-
-impl Share {
-    /// The menu, while it lists what can be shared on a thread of its own.
-    pub fn open(w: &Window) -> Self {
-        let (sender, receiver) = channel();
-        std::thread::spawn(move || {
-            let sources = icebreak_core::stream_worker::shareable();
-            let playback = icebreak_core::stream_audio::playback_apps()
-                .into_iter()
-                .map(Arc::new)
-                .collect();
-            sender.send(Listing { sources, playback }).ok();
-        });
-        let voice = &w.client.state().voice;
-        Self {
-            listing: Some(receiver),
-            pictures: None,
-            screens: vec![],
-            windows: vec![],
-            cameras: vec![],
-            sources: vec![],
-            dialog: false,
-            pick: None,
-            quality: voice.quality,
-            switching: voice.sharing.is_some(),
-            preview_stop: Arc::new(AtomicBool::new(false)),
-            audio: voice.stream_audio.clone(),
-            audio_options: vec![],
-            side: None,
-        }
-    }
-
-    pub fn listed(&self) -> bool {
-        self.listing.is_none()
-    }
-
-    pub fn dimensions(&self) -> Option<(u32, u32)> {
-        let preview = self.screens.get(self.pick?)?.1.as_ref()?;
-        Some((preview.width, preview.height))
-    }
-
-    pub fn supports(&self, resolution: Resolution) -> bool {
-        resolution == Resolution::Source
-            || self
-                .dimensions()
-                .is_none_or(|(_, native)| resolution.bounds().1 <= native)
-    }
-
-    pub fn resolution(&self) -> Resolution {
-        if self.supports(self.quality.resolution) {
-            self.quality.resolution
-        } else {
-            Resolution::Source
-        }
-    }
-
-    pub fn resolution_label(&self, resolution: Resolution) -> String {
-        if resolution == Resolution::Source
-            && let Some((width, height)) = self.dimensions()
-        {
-            let (max_width, max_height) = resolution.bounds();
-            let cap = if width > max_width || height > max_height {
-                tr(" (up to 4K)")
-            } else {
-                ""
-            };
-            return format!("{} · {width} × {height}{cap}", tr("Source"));
-        }
-        RESOLUTIONS
-            .iter()
-            .find(|(preset, _)| *preset == resolution)
-            .map_or("", |(_, label)| tr(label))
-            .to_owned()
-    }
-
-    fn go_live(&self) -> Command {
-        Command::GoLive {
-            quality: self.quality,
-            effective_resolution: self.resolution(),
-        }
-    }
-
-    /// The settings with a row, in the rows' order: a stream that's live
-    /// keeps its quality, so only its audio changes.
-    pub fn settings(&self) -> &'static [Setting] {
-        if self.switching {
-            &[Setting::Audio]
-        } else {
-            &[Setting::Audio, Setting::Resolution, Setting::FrameRate]
-        }
-    }
-
-    /// What `setting` is set to, as its row names it.
-    pub fn value(&self, setting: Setting) -> String {
-        match setting {
-            Setting::Audio => self
-                .audio_options
-                .iter()
-                .find(|(audio, _)| *audio == self.audio)
-                .map_or_else(String::new, |(_, title)| title.clone()),
-            Setting::Resolution => self.resolution_label(self.resolution()),
-            Setting::FrameRate => i18n::fill(tr("{} fps"), &[&self.quality.fps]),
-        }
-    }
-}
 
 /// Each frame: the listing once it's in, and the pictures as they come.
 /// True when the menu shows something new.

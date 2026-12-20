@@ -9,7 +9,6 @@
 
 use std::{fmt::Write as _, path::Path};
 
-use icebreak_core::runtime::BackgroundTask;
 use rune::{AppHandle, UrlSchemeRestore, UrlSchemeRestoreToken};
 
 use crate::window::Window;
@@ -21,20 +20,6 @@ pub(super) const SCHEMES: [&str; 2] = ["discord", "icebreak"];
 /// In the data folder: each claimed scheme, a space and what Rune keeps to
 /// give its previous handler back.
 pub(super) const KEPT: &str = "url-scheme-previous";
-
-/// Whether Discord's links open here, as last read, and the work reading or
-/// changing it, which stops with the window.
-#[derive(Default)]
-pub struct DiscordLinks {
-    on: Option<bool>,
-    work: Option<BackgroundTask<()>>,
-}
-
-impl DiscordLinks {
-    pub fn on(&self) -> Option<bool> {
-        self.on
-    }
-}
 
 impl Window {
     /// Reads whether Discord's links open here, which the system answers on

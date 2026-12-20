@@ -2,12 +2,12 @@
 
 use icebreak_core::{application::AppState, discord, mention};
 
-use super::{Chosen, Face};
+use crate::ui::search_filters::{Chosen, Face};
 
 /// The people `word` may name, by username, as the composer's `@` finds
 /// them: the place's members and authors, and those the member search
 /// found.
-pub(crate) fn people(state: &AppState, word: &str, most: usize) -> Vec<(String, Face)> {
+pub fn people(state: &AppState, word: &str, most: usize) -> Vec<(String, Face)> {
     let mut candidates: Vec<mention::Candidate> = state
         .mention_candidates()
         .into_iter()
@@ -60,12 +60,7 @@ pub(crate) fn people(state: &AppState, word: &str, most: usize) -> Vec<(String, 
 
 /// The server's channels, voice channels and threads whose names hold
 /// `word`, as `in:` writes them; with nothing typed, the open one first.
-pub(crate) fn channels(
-    state: &AppState,
-    server: &str,
-    word: &str,
-    most: usize,
-) -> Vec<(String, Face)> {
+pub fn channels(state: &AppState, server: &str, word: &str, most: usize) -> Vec<(String, Face)> {
     let word = word
         .trim_start_matches('#')
         .trim_matches('"')
@@ -106,7 +101,7 @@ pub(crate) fn channels(
 /// A channel as the box fills it in after `in:`, as Discord's client
 /// writes it: its name in quotes when it has a space, a quote or a
 /// backslash, those escaped, and `#` first unless it's a thread.
-pub(crate) fn in_channel(name: &str, thread: bool) -> String {
+pub fn in_channel(name: &str, thread: bool) -> String {
     let name = if name.contains([' ', '"', '\\']) {
         format!("\"{}\"", name.replace('\\', "\\\\").replace('"', "\\\""))
     } else {

@@ -15,28 +15,12 @@ use icebreak_core::plugins::{
 use rune::{El, ScrollSpec, col};
 
 use super::tabs::send_input;
+pub use crate::ui::plugins_parts::Column;
 use crate::{
     rail::{self, Folders, Item, Kind, PLUGIN_ITEM},
     view::rail::{WIDTH, tiles},
     window::Window,
 };
-
-/// What the column keeps between frames: the rows it was made into, the
-/// folders it takes from the rail, and what both were made from.
-#[derive(Default)]
-pub(crate) struct Column {
-    made_from: Option<(u64, u64)>,
-    taken: BTreeSet<String>,
-    items: Vec<Item>,
-}
-
-impl Column {
-    /// The rows the column lists, for the tests.
-    #[cfg(test)]
-    pub(crate) fn items(&self) -> &[Item] {
-        &self.items
-    }
-}
 
 /// The column a plugin set, when one shows, with its plugin.
 fn column(w: &Window) -> Option<(&PluginName, &SideColumn)> {

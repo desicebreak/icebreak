@@ -93,7 +93,7 @@ pub(crate) fn element_tip(id: &str) -> String {
 /// in the host's own form, with a warning that stands out when its text
 /// showed another site or its host mixes alphabets.
 pub(crate) fn leaving(w: &Window, id: &str) -> El {
-    use super::kit::{Kind, button};
+    use crate::widgets::{Kind, button};
     let look = &w.look;
     let address = links::masked(id).unwrap_or(id);
     let report = report(id);

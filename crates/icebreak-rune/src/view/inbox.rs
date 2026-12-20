@@ -8,35 +8,9 @@ use icebreak_core::{
 use rune::{El, col, el, row, text};
 
 use super::kit::{Kind, line, small_button};
+pub use crate::ui::inbox::InboxTab;
+pub use crate::ui::inbox::InboxUi;
 use crate::{look::type_, window::Window};
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum InboxTab {
-    #[default]
-    Unreads,
-    Mentions,
-}
-
-/// Window-local state for the Inbox panel.
-pub struct InboxUi {
-    pub open: bool,
-    pub tab: InboxTab,
-    pub mentions_everyone: bool,
-    pub mentions_roles: bool,
-    pub mentions_server_only: bool,
-}
-
-impl Default for InboxUi {
-    fn default() -> Self {
-        Self {
-            open: false,
-            tab: InboxTab::Unreads,
-            mentions_everyone: true,
-            mentions_roles: true,
-            mentions_server_only: false,
-        }
-    }
-}
 
 impl Window {
     pub(crate) fn toggle_inbox(&mut self) {

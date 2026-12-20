@@ -13,12 +13,12 @@ use icebreak_core::{
 };
 use rune::{Color, El, memo};
 
-use super::rich_text::{Ctx, draw};
+use crate::rich_text::{Ctx, draw};
 use crate::window::Window;
 
 /// The switch in Settings → Messages for tables, task lists and swatches.
 pub(crate) fn extras(w: &Window) -> bool {
-    super::code::enabled(w)
+    crate::code::enabled(w)
 }
 
 pub fn view(w: &Window, message: &ChatMessage, ink: Color) -> El {
@@ -51,7 +51,7 @@ pub fn view(w: &Window, message: &ChatMessage, ink: Color) -> El {
             w.client.state().selection_version,
             w.revealed.len(),
             w.look.size,
-            super::code::stamp(w, &message.body),
+            crate::code::stamp(w, &message.body),
         ),
         build,
     )
@@ -85,7 +85,7 @@ pub fn field(w: &Window, key: String, value: &str) -> El {
             extras,
             w.client.state().selection_version,
             w.revealed.len(),
-            super::code::stamp(w, value),
+            crate::code::stamp(w, value),
         ),
         || {
             let rich = discord_markdown::parse(
@@ -111,7 +111,7 @@ pub fn field(w: &Window, key: String, value: &str) -> El {
     )
 }
 
-pub(super) fn follow(w: &mut Window, id: &str) {
+pub fn follow(w: &mut Window, id: &str) {
     if spoiler::target(id).is_some() {
         w.revealed.insert(id.to_owned());
     } else if let Some(target) = mention::target(id) {

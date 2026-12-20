@@ -5,25 +5,6 @@ use rune::{El, Tx};
 use super::Layer;
 use crate::{view::menu, window::Window};
 
-/// What this area keeps between frames.
-#[derive(Default)]
-pub struct Ui {
-    /// The right-click menu that's open.
-    pub menu: Option<menu::Menu>,
-    /// Text a row chose to copy, which the next sync puts on the clipboard.
-    pub copy: Option<String>,
-    /// A page a row chose to open in the browser.
-    pub open: Option<String>,
-    /// Browse Channels' search of the channels' names.
-    pub browse_filter: rune::TextEdit,
-    /// Where the role card opens, while it's open.
-    pub role_at: Option<(f32, f32)>,
-    /// A mutual server's card: its id and where it opens.
-    pub server_card: Option<(String, (f32, f32))>,
-    /// Start call's saved Don't ask again was told to the core.
-    told_skip: bool,
-}
-
 /// True when this area closed something at `layer`.
 pub(super) fn escape(w: &mut Window, layer: Layer) -> bool {
     // A submenu on a phone is a page of the sheet: Back leaves it first.

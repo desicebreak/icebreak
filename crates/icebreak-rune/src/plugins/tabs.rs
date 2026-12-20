@@ -39,24 +39,6 @@ const ICON: f32 = 18.0;
 const CLOSE: f32 = 20.0;
 const DOT: f32 = 8.0;
 
-/// What the person is doing with the strip: where a drag in progress would
-/// drop, as the tab it is over and whether after it.
-#[derive(Default)]
-pub(crate) struct Strip {
-    over: Option<(usize, bool)>,
-    /// What the plugin was told, for the tests.
-    #[cfg(test)]
-    pub(crate) told: Vec<Input>,
-}
-
-impl Strip {
-    /// The slot a drag in progress would drop into: before the tab at the
-    /// index.
-    pub(crate) fn over_slot(&self) -> Option<usize> {
-        self.over.map(|(over, after)| over + usize::from(after))
-    }
-}
-
 /// What is being dragged: a tab's id and where it was.
 #[derive(Clone)]
 struct Dragged {

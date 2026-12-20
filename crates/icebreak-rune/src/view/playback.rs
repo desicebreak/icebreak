@@ -11,6 +11,7 @@ use icebreak_core::{
 use rune::{El, Pixels, SurfaceFit, col, el, row, text};
 
 use super::kit::{Kind, small_button};
+pub use crate::ui::playback::PlaybackUi;
 use crate::{
     look::{Look, rgb, type_},
     pictures,
@@ -20,14 +21,6 @@ use crate::{
 const MAX_VIDEO_W: f32 = 400.0;
 const MAX_VIDEO_H: f32 = 300.0;
 const TRACK_SEGMENTS: usize = 24;
-
-#[derive(Default)]
-pub struct PlaybackUi {
-    /// Last decoded frame for the active video: `(item, index, pixels, at_ms)`.
-    frame: Option<(String, usize, Pixels, u64)>,
-    /// Whether the active video is expanded into the full-window overlay.
-    pub fullscreen: bool,
-}
 
 impl Window {
     /// Exits video fullscreen on Escape if active.

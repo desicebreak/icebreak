@@ -11,18 +11,8 @@
 use icebreak_core::chat::Delivery;
 use rune::{El, Key, KeyEvent, PointerEvent, Tx};
 
+pub use crate::ui::message_keys::Keys;
 use crate::window::Window;
-
-/// Where the keys are in the messages.
-#[derive(Default)]
-pub struct Keys {
-    /// The message stepped on.
-    item: Option<String>,
-    /// Where its row is, for the menu to open at.
-    at: (f32, f32),
-    /// How many rows the list shows, for Page Up and Down.
-    pub page: usize,
-}
 
 /// The letters that leave the messages for what they open; the rest (copy,
 /// pin, mark unread, the link) leave the keys where they are.

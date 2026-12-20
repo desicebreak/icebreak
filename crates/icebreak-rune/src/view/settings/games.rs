@@ -14,6 +14,7 @@ use super::{
     picking::{Purpose, pick},
     voice::linked,
 };
+pub use crate::ui::settings::GamesUi;
 use crate::{
     look::type_,
     view::kit::{Kind, small_button},
@@ -33,20 +34,6 @@ pub struct BlockedGame {
 
 fn on() -> bool {
     true
-}
-
-/// What the page's fields hold.
-#[derive(Default)]
-pub struct GamesUi {
-    pub executable: TextEdit,
-    pub name: TextEdit,
-    /// The custom game being edited, by its place.
-    pub editing: Option<usize>,
-    pub invalid: bool,
-    pub blocked: TextEdit,
-    pub blocked_invalid: bool,
-    /// The games detection found, while their list is open.
-    pub detected: Option<Vec<String>>,
 }
 
 fn games(w: &Window) -> Vec<(String, String)> {

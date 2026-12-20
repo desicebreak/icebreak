@@ -13,6 +13,9 @@ use icebreak_core::{
 use rune::{El, ScrollSpec, TextEdit, col, el, row, text};
 
 use super::kit::{Kind, line, small_button};
+pub use crate::ui::picker::PickerTab;
+pub use crate::ui::picker::PickerTarget;
+pub use crate::ui::picker::PickerUi;
 use crate::{
     look::{rgb, type_},
     window::Window,
@@ -23,64 +26,6 @@ const MODAL_H: f32 = 460.0;
 const MAX_KEPT_EMOJI: usize = 120;
 const MAX_SHOWN_GIFS: usize = 48;
 const MAX_SHOWN_STICKERS: usize = 60;
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum PickerTab {
-    #[default]
-    Emoji,
-    Gifs,
-    Stickers,
-}
-
-/// What the picker gives an emoji to: the composer, a message to react to,
-/// or the custom status.
-#[allow(
-    dead_code,
-    reason = "the profile page opens it for the status emoji once it has one"
-)]
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub enum PickerTarget {
-    #[default]
-    Composer,
-    React(String),
-    Status,
-}
-
-/// Window-local state for the Expression Picker modal.
-pub struct PickerUi {
-    pub open: bool,
-    pub target: PickerTarget,
-    /// The emoji the picker gave the custom status.
-    pub status_emoji: Option<String>,
-    pub tab: PickerTab,
-    pub emoji_query: TextEdit,
-    pub gif_query: TextEdit,
-    told_gif_query: String,
-    pub sticker_query: TextEdit,
-    told_sticker_query: String,
-    kept_emoji: Vec<String>,
-    shown_gifs: Vec<(String, u32, u32)>,
-    shown_stickers: Vec<String>,
-}
-
-impl Default for PickerUi {
-    fn default() -> Self {
-        Self {
-            open: false,
-            target: PickerTarget::Composer,
-            status_emoji: None,
-            tab: PickerTab::Emoji,
-            emoji_query: TextEdit::new(""),
-            gif_query: TextEdit::new(""),
-            told_gif_query: String::new(),
-            sticker_query: TextEdit::new(""),
-            told_sticker_query: String::new(),
-            kept_emoji: Vec::new(),
-            shown_gifs: Vec::new(),
-            shown_stickers: Vec::new(),
-        }
-    }
-}
 
 impl Window {
     /// Open the expression picker on `tab`, requesting the tab's data from core.

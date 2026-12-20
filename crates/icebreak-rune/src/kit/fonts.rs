@@ -21,19 +21,30 @@ pub const SANS: &str = "DM Sans";
 /// draw emoji clusters with.
 pub const TWEMOJI: &str = "Twemoji Mozilla";
 
-pub(crate) const DM_SANS: &[u8] =
-    include_bytes!("../../../assets/fonts/dm-sans/DMSans[opsz,wght].ttf");
-const DM_SANS_ITALIC: &[u8] =
-    include_bytes!("../../../assets/fonts/dm-sans/DMSans-Italic[opsz,wght].ttf");
-const TWEMOJI_FONT: &[u8] =
-    include_bytes!("../../../assets/fonts/twemoji-mozilla/TwemojiMozilla.ttf");
+pub(crate) const DM_SANS: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../assets/fonts/dm-sans/DMSans[opsz,wght].ttf"
+));
+const DM_SANS_ITALIC: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../assets/fonts/dm-sans/DMSans-Italic[opsz,wght].ttf"
+));
+const TWEMOJI_FONT: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../assets/fonts/twemoji-mozilla/TwemojiMozilla.ttf"
+));
 
 /// The fonts registered at start: `AppSpec::fonts`.
 pub const STARTUP: &[&[u8]] = &[DM_SANS, DM_SANS_ITALIC, TWEMOJI_FONT];
 
 macro_rules! name_font {
     ($file:literal) => {
-        include_bytes!(concat!("../../../assets/fonts/display-names/", $file)).as_slice()
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/fonts/display-names/",
+            $file
+        ))
+        .as_slice()
     };
 }
 

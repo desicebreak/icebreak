@@ -6,33 +6,11 @@ use icebreak_core::{application::Action, i18n::tr};
 use rune::{Align, El, TextEdit, col, row, text, text_input};
 
 use super::kit::{Kind, button};
+pub use crate::ui::signin_matrix::Fields;
 use crate::{
     look::{Look, type_},
     window::Window,
 };
-
-/// What the sign-in screen holds as it's filled in.
-pub struct Fields {
-    pub homeserver: TextEdit,
-    pub username: TextEdit,
-    pub password: TextEdit,
-    /// A Matrix recovery key, in the verify banner.
-    pub recovery: TextEdit,
-    /// A saved session can be tried again.
-    pub restore_available: bool,
-}
-
-impl Default for Fields {
-    fn default() -> Self {
-        Self {
-            homeserver: TextEdit::new("https://matrix.org"),
-            username: TextEdit::new(""),
-            password: TextEdit::new("").secure(),
-            recovery: TextEdit::new("").secure(),
-            restore_available: false,
-        }
-    }
-}
 
 fn label(look: &Look, words: &str) -> El {
     text(words.to_owned())

@@ -11,7 +11,7 @@ use icebreak_core::{
 };
 use rune::{El, col, el, row, text};
 
-use super::kit::{Kind, button, small_button};
+use crate::widgets::{Kind, button, small_button};
 use crate::{
     look::{Look, rgb, type_},
     pictures,

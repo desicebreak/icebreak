@@ -11,50 +11,11 @@ use icebreak_core::{
 use rune::{El, GrowthSpec, ScrollSpec, TextEdit, col, el, row, text, text_input};
 
 use super::kit::{Kind, avatar, line, small_button};
+pub use crate::ui::friends::FriendTab;
+pub use crate::ui::friends::FriendsState;
 use crate::{look::type_, window::Window};
 
 const ROW: f32 = 58.0;
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum FriendTab {
-    #[default]
-    Online,
-    All,
-    Blocked,
-}
-
-pub struct FriendsState {
-    pub tab: FriendTab,
-    pub filter: TextEdit,
-    pub add_name: TextEdit,
-    add_sent: bool,
-    pub spam_open: bool,
-}
-
-impl Default for FriendsState {
-    fn default() -> Self {
-        Self {
-            tab: FriendTab::Online,
-            filter: TextEdit::new(""),
-            add_name: TextEdit::new(""),
-            add_sent: false,
-            spam_open: false,
-        }
-    }
-}
-
-impl FriendsState {
-    pub fn sync(&mut self, state: &AppState) {
-        let sent = state
-            .add_friend
-            .as_ref()
-            .is_some_and(|dialog| matches!(dialog.outcome, Some(Ok(_))));
-        if sent && !self.add_sent {
-            self.add_name = TextEdit::new("");
-        }
-        self.add_sent = sent;
-    }
-}
 
 pub fn view(w: &Window, screen: DmScreen) -> El {
     match screen {

@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use icebreak_core::{
     application::Action as CoreAction,
-    keybinds::{Action, Status, TALK_SHORTCUT, Watched},
+    keybinds::{Action, Status},
     voice,
 };
 
@@ -17,38 +17,12 @@ mod heard;
 mod record;
 
 pub use heard::hear_keys;
+pub use record::Target;
 #[cfg(test)]
 pub use record::recorded_key;
-pub use record::{Recording, Target};
 
+pub use crate::ui::keybinds::Keybinds;
 use crate::{pump::Inbound, window::Window};
-
-/// The watcher, what it watches and what it said of where they work, and
-/// how many watches there have been, so a word from an old one is let go.
-#[derive(Default)]
-pub struct Keybinds {
-    watcher: Option<Box<dyn std::any::Any>>,
-    pub watched: Vec<Watched>,
-    pub status: Option<Status>,
-    count: u64,
-    /// A keybind's keys being recorded in Settings.
-    pub recording: Option<Recording>,
-}
-
-impl Keybinds {
-    /// What Voice says under push to talk's key, while it's watched.
-    pub fn talk_note(&self) -> String {
-        self.status
-            .as_ref()
-            .filter(|_| {
-                self.watched
-                    .iter()
-                    .any(|watched| watched.id == TALK_SHORTCUT)
-            })
-            .map(Status::talk_note)
-            .unwrap_or_default()
-    }
-}
 
 /// What the watcher tells, from its own threads.
 #[derive(Clone, Debug)]

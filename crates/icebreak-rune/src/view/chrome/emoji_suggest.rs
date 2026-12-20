@@ -5,44 +5,18 @@
 //! the word changes, a click takes one.
 
 use icebreak_core::{
-    emoji::{self, Found},
+    emoji::{self},
     i18n::{self, tr},
 };
 use rune::{El, Key, KeyEvent, Tx, col, row, text};
 
+pub use crate::ui::chrome::Suggest;
 use crate::{look::type_, window::Window};
 
 /// The most emoji a `:name` suggests.
 const MOST: usize = 10;
 /// A suggested emoji's picture, in its slot.
 const SIDE: f32 = 20.0;
-
-/// The composer's `:name` word and what it suggests.
-#[derive(Default)]
-pub struct Suggest {
-    /// Where the word starts, and what's typed of it after the colon.
-    word: Option<(usize, String)>,
-    /// The word Escape closed, by where it starts.
-    dismissed: Option<usize>,
-    found: Vec<Found>,
-    /// Each one's picture address, for a custom emoji.
-    pictures: Vec<Option<String>>,
-    lit: usize,
-}
-
-impl Suggest {
-    /// Whether the bar shows.
-    pub fn shown(&self) -> bool {
-        !self.found.is_empty()
-    }
-
-    fn clear(&mut self) {
-        self.word = None;
-        self.found.clear();
-        self.pictures.clear();
-        self.lit = 0;
-    }
-}
 
 impl Window {
     /// The caret moved or the composer's words changed: the `:name` word at

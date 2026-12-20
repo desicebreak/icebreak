@@ -1,44 +1,22 @@
 //! Profiles: the account page, profiles, connected apps, the profile editor, name styles and the status menu.
 
-use rune::{El, TextEdit, Tx};
+use rune::{El, Tx};
 
 use super::Layer;
 use crate::{
     view::{
-        accounts::{self, Accounts},
+        accounts::{self},
         device_menu,
-        profile_editor::{self, EditorUi},
-        profile_full::{self, FullUi},
+        profile_editor::{self},
+        profile_full::{self},
         settings::{
-            account::{self as account_page, UsernameDraft},
-            connected_apps::{self, AppsUi},
+            account::{self as account_page},
+            connected_apps::{self},
         },
-        status::editor::{self as status_editor, Draft},
+        status::editor::{self as status_editor},
     },
     window::Window,
 };
-
-/// What this area keeps between frames.
-#[derive(Default)]
-pub struct Ui {
-    /// The custom status being written, while the core's dialog is open.
-    pub status: Option<Draft>,
-    pub status_text: TextEdit,
-    /// Manage Accounts' Add Account step.
-    pub accounts: Accounts,
-    /// Settings' "Change your username" dialog.
-    pub username: Option<UsernameDraft>,
-    pub username_text: TextEdit,
-    pub password_text: TextEdit,
-    /// The account footer's input (true) or output device menu.
-    pub device_menu: Option<bool>,
-    /// Settings' Connected Apps.
-    pub apps: AppsUi,
-    /// The profile editor: its fields, its card and the name style window.
-    pub editor: EditorUi,
-    /// The full profile: its tab, search and the card's More actions.
-    pub full: FullUi,
-}
 
 /// True when this area closed something at `layer`.
 pub(super) fn escape(w: &mut Window, layer: Layer) -> bool {

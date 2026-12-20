@@ -13,16 +13,8 @@ use super::{
     chrome::modal,
     kit::{Kind, button, initials},
 };
+pub use crate::ui::link_dialogs::LinkUi;
 use crate::{look::type_, window::Window};
-
-/// What's chosen in the open dialog.
-#[derive(Default)]
-pub struct LinkUi {
-    /// The authorization's list of servers is open.
-    pub guild_menu: bool,
-    /// The address last copied from it.
-    copied: Option<String>,
-}
 
 /// Whether one of these dialogs is open.
 pub fn is_open(w: &Window) -> bool {

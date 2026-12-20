@@ -20,31 +20,6 @@ const BESIDE: &str = "beside";
 #[derive(Clone)]
 struct Dragged(String);
 
-/// What the person is doing with a row: the room dragged now, and whether
-/// the drop zone is under the pointer.
-#[derive(Default)]
-pub(crate) struct Rows {
-    dragging: Option<String>,
-    over: bool,
-    /// A taker for the tests, which have no plugin runtime to take one from.
-    #[cfg(test)]
-    pub(crate) taker: Option<String>,
-}
-
-impl Rows {
-    /// The room dragged now, for the tests.
-    #[cfg(test)]
-    pub(crate) fn dragging(&self) -> Option<&str> {
-        self.dragging.as_deref()
-    }
-
-    /// Whether the drop zone is lit, for the tests.
-    #[cfg(test)]
-    pub(crate) fn over(&self) -> bool {
-        self.over
-    }
-}
-
 impl Window {
     /// The enabled plugin that takes rows dragged beside the conversation,
     /// and isn't turned off here.

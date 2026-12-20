@@ -15,20 +15,11 @@ use icebreak_core::{
 use rune::{Align, El, TextEdit, col, el, row, text, text_input};
 
 use super::kit::{Kind, small_button};
+pub use crate::ui::person_dialog::PersonText;
 use crate::{
     look::{rgb, type_},
     window::Window,
 };
-
-/// The dialog's field, and which dialog it was made for, so another
-/// dialog starts from the core's text.
-#[derive(Default)]
-pub struct PersonText {
-    pub edit: TextEdit,
-    /// Don't ask again, ticked in a call's question.
-    pub skip_ask: bool,
-    made_for: Option<(String, PersonAsk, bool)>,
-}
 
 impl Window {
     /// A new dialog's field holds what the core has (the note, once it

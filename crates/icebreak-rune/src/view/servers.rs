@@ -6,40 +6,8 @@ use icebreak_core::{application::Action, chat::ChannelKind, i18n::tr};
 use rune::{El, TextEdit, col, el, row, text};
 
 use super::kit::line;
+pub use crate::ui::servers::ServersUi;
 use crate::{look::type_, window::Window};
-
-/// Window-local inputs for server and channel dialogs.
-pub struct ServersUi {
-    pub create_name: TextEdit,
-    create_open: bool,
-    told_create_name: String,
-    pub join_input: TextEdit,
-    join_open: bool,
-    told_join_input: String,
-    pub channel_name: TextEdit,
-    pub channel_topic: TextEdit,
-    pub channel_kind: ChannelKind,
-    channel_open: bool,
-    pub server_menu_open: bool,
-}
-
-impl Default for ServersUi {
-    fn default() -> Self {
-        Self {
-            create_name: TextEdit::new(""),
-            create_open: false,
-            told_create_name: String::new(),
-            join_input: TextEdit::new(""),
-            join_open: false,
-            told_join_input: String::new(),
-            channel_name: TextEdit::new(""),
-            channel_topic: TextEdit::new(""),
-            channel_kind: ChannelKind::Text,
-            channel_open: false,
-            server_menu_open: false,
-        }
-    }
-}
 
 impl Window {
     pub(crate) fn sync_servers(&mut self) {

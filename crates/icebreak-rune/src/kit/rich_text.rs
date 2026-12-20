@@ -99,9 +99,9 @@ fn block_el(w: &Window, ctx: &Ctx<'_>, rich: &RichText<'_>, block: &Block<'_>, j
     let ink = ctx.ink;
     match &block.kind {
         Kind::Code { lang, text, at } => {
-            super::code::block(w, ctx.item, *at as usize, ink, *lang, text)
+            crate::code::block(w, ctx.item, *at as usize, ink, *lang, text)
         }
-        Kind::Table(table) => super::message_table::draw(w, ctx, rich, table),
+        Kind::Table(table) => crate::message_table::draw(w, ctx, rich, table),
         Kind::Heading(level) => line(
             w,
             ctx,
@@ -355,7 +355,7 @@ impl<'a> Line<'a> {
             let target = mention::target(&id);
             let web = links::openable(&id) || links::masked(&id).is_some();
             if web {
-                self.helps.extend(super::link_tip::help(start..end, &id));
+                self.helps.extend(crate::link_tip::help(start..end, &id));
             }
             if target.is_some() {
                 span = span.bg(look.accent.alpha(0.22), 2.0).bold();
@@ -400,7 +400,7 @@ impl<'a> Line<'a> {
         for link in self.links {
             words = words.link(link);
         }
-        words.on_link(|w: &mut Window, id, _| super::markdown::follow(w, id))
+        words.on_link(|w: &mut Window, id, _| crate::markdown::follow(w, id))
     }
 }
 
@@ -427,7 +427,7 @@ fn paragraph(w: &Window, ctx: &Ctx<'_>, rich: &RichText<'_>, block: &Block<'_>, 
     for (at, inline) in inlines.iter().enumerate() {
         if let Item::Math(tex) = inline.item {
             stack = piece(stack, &inlines[from..at]);
-            stack = stack.child(super::code::formula(w, ctx.ink, tex));
+            stack = stack.child(crate::code::formula(w, ctx.ink, tex));
             from = at + 1;
         }
     }

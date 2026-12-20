@@ -11,8 +11,6 @@ use rune::{El, ScrollSpec, col, el, row, text};
 
 use crate::{look::type_, window::Window};
 
-pub const WIDTH: f32 = 372.0;
-
 /// The tallest the board grows before its sounds scroll.
 const TALLEST: f32 = 440.0;
 

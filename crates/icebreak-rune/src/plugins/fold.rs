@@ -16,64 +16,12 @@ use icebreak_core::{
 use rune::{Curve, Easing, El, Shadow, el, row};
 
 use super::{kit_icons::kit_icon, sliver};
+pub use crate::ui::plugins_parts::State;
 use crate::{
     look::Look,
     view::{channels, members},
     window::Window,
 };
-
-/// One pane's fold as the pointer and the pin left it.
-#[derive(Default)]
-struct State {
-    open: bool,
-    pinned: bool,
-    /// The plugin's ask's `pinned`, last taken in, so a pin restored at start
-    /// is taken once and the person's pin then stands.
-    asked_pin: Option<bool>,
-    /// What the plugins were last told, open and pinned.
-    told: Option<(bool, bool)>,
-    /// Where the pane's slot in the window's row is, which the pane
-    /// unrolled over the chat is placed from.
-    left: f32,
-}
-
-/// Both panes' folds.
-#[derive(Default)]
-pub(crate) struct Folds {
-    sidebar: State,
-    members: State,
-    #[cfg(test)]
-    said: Vec<(String, bool, bool)>,
-}
-
-impl Folds {
-    fn state(&self, pane: FoldPane) -> &State {
-        match pane {
-            FoldPane::Sidebar => &self.sidebar,
-            FoldPane::Members => &self.members,
-        }
-    }
-
-    fn state_mut(&mut self, pane: FoldPane) -> &mut State {
-        match pane {
-            FoldPane::Sidebar => &mut self.sidebar,
-            FoldPane::Members => &mut self.members,
-        }
-    }
-
-    /// Whether the pane is unrolled, for the tests.
-    #[cfg(test)]
-    pub(crate) fn open(&self, pane: FoldPane) -> bool {
-        let state = self.state(pane);
-        state.open || state.pinned
-    }
-
-    /// What the plugins were told, for the tests.
-    #[cfg(test)]
-    pub(crate) fn said(&self) -> &[(String, bool, bool)] {
-        &self.said
-    }
-}
 
 const PANES: [FoldPane; 2] = [FoldPane::Sidebar, FoldPane::Members];
 

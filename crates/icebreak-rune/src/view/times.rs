@@ -4,6 +4,7 @@
 
 use icebreak_core::chat::ChatMessage;
 
+pub use crate::ui::times::Day;
 use crate::window::Window;
 
 impl Window {
@@ -32,13 +33,6 @@ impl Window {
 
 /// The wake for the next local midnight.
 const DAY: rune::WakeKey = rune::WakeKey::new(0x6461_795f_7475_726e);
-
-/// The day the message times were last worked out for, while a timeline
-/// shows: the one timer to the next midnight is armed for it.
-#[derive(Default)]
-pub struct Day {
-    armed: Option<chrono::NaiveDate>,
-}
 
 /// How long until the next local midnight, a little past it.
 fn to_next_midnight() -> std::time::Duration {
@@ -73,16 +67,5 @@ impl Window {
         self.areas.messages.day.armed = Some(today);
         tx.wake_after_key(DAY, to_next_midnight());
         armed.is_some()
-    }
-}
-
-#[cfg(test)]
-impl Day {
-    pub(crate) fn armed(&self) -> Option<chrono::NaiveDate> {
-        self.armed
-    }
-
-    pub(crate) fn set_armed(&mut self, day: Option<chrono::NaiveDate>) {
-        self.armed = day;
     }
 }

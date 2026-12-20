@@ -33,65 +33,15 @@ pub(crate) mod toasts;
 pub(crate) mod tree;
 
 #[cfg(feature = "plugins")]
-use std::collections::{BTreeMap, HashSet};
-
-#[cfg(feature = "plugins")]
 use icebreak_core::{
     application::{Action, plugins::Action as PluginAction},
-    plugins::page::{Request, View as PluginPageView},
+    plugins::page::Request,
 };
 #[cfg(feature = "plugins")]
 use rune::{El, TextEdit};
 
+pub use crate::ui::plugins::PluginsUi;
 use crate::window::Window;
-
-/// Window-local state for the plugin UI.
-#[derive(Default)]
-pub(crate) struct PluginsUi {
-    #[cfg_attr(
-        not(feature = "plugins"),
-        allow(dead_code, reason = "a build without plugins changes nothing")
-    )]
-    pub look: look::Look,
-    #[cfg(feature = "plugins")]
-    pub crash_later: bool,
-    #[cfg(feature = "plugins")]
-    pub consent_remember: bool,
-    #[cfg(feature = "plugins")]
-    pub sign_in_input: TextEdit,
-    #[cfg(feature = "plugins")]
-    pub sign_in_plugin: Option<String>,
-    #[cfg(feature = "plugins")]
-    pub confirm_open: Option<(String, String)>,
-    #[cfg(feature = "plugins")]
-    pub dismissed_toasts: HashSet<String>,
-    #[cfg(feature = "plugins")]
-    pub toasts_expanded: bool,
-    #[cfg(feature = "plugins")]
-    pub strip: tabs::Strip,
-    #[cfg(feature = "plugins")]
-    pub column: column::Column,
-    #[cfg(feature = "plugins")]
-    pub folds: fold::Folds,
-    #[cfg(feature = "plugins")]
-    pub rows: row_drag::Rows,
-    #[cfg(feature = "plugins")]
-    pub tabs: BTreeMap<String, usize>,
-    #[cfg(feature = "plugins")]
-    pub collapsed: BTreeMap<String, bool>,
-    #[cfg(feature = "plugins")]
-    pub page: Option<PluginPageView>,
-    #[cfg(feature = "plugins")]
-    pub selected: Option<String>,
-    #[cfg(feature = "plugins")]
-    pub search: TextEdit,
-    #[cfg(feature = "plugins")]
-    pub inputs: BTreeMap<String, TextEdit>,
-    #[cfg(feature = "plugins")]
-    pub empty_input: TextEdit,
-    #[cfg(feature = "plugins")]
-    pub delete_confirm: Option<String>,
-}
 
 #[cfg(feature = "plugins")]
 impl Window {

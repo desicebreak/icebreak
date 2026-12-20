@@ -14,20 +14,11 @@ use icebreak_core::{
 use rune::Color;
 
 use super::Sized;
+pub use crate::ui::plugins::Worn;
 use crate::{
     look::{Chat, Look},
     window::Window,
 };
-
-/// The look as the person chose it, and as it was shown with the plugins'
-/// colours over it.
-#[derive(Clone)]
-pub(crate) struct Worn {
-    stock: Look,
-    shown: Look,
-    /// Which asks of the plugins `shown` was made from.
-    version: u64,
-}
 
 /// A colour as the ARGB a plugin's is checked in.
 fn argb(colour: Color) -> u32 {

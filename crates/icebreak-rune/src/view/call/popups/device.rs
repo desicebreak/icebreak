@@ -19,7 +19,6 @@ use crate::{
 };
 
 /// The device menus' width.
-pub const WIDTH: f32 = 280.0;
 
 /// A device menu's rows before its list scrolls.
 const DEVICES_SHOWN: usize = 5;

@@ -12,29 +12,11 @@ use super::{
     kit::{Kind, button, line, small_button},
     server_settings::form::gated,
 };
+pub use crate::ui::mfa::MfaUi;
 use crate::{
     look::{rgb, type_},
     window::Window,
 };
-
-/// Window-local code input for the active MFA prompt.
-pub struct MfaUi {
-    pub code: TextEdit,
-    told_code: String,
-    prompt_id: Option<u64>,
-    method: Option<MfaMethod>,
-}
-
-impl Default for MfaUi {
-    fn default() -> Self {
-        Self {
-            code: TextEdit::new(""),
-            told_code: String::new(),
-            prompt_id: None,
-            method: None,
-        }
-    }
-}
 
 impl Window {
     pub(crate) fn sync_mfa(&mut self) {

@@ -9,154 +9,23 @@ use icebreak_core::{
     i18n::{fill, tr},
     theme::{self as palette, Custom},
 };
-use rune::{El, TextEdit, col, el, row, text, text_input};
+use rune::{El, col, el, row, text, text_input};
 
 use super::super::{
     form,
     picking::{self, Purpose},
 };
+pub use crate::ui::settings::Editor;
+pub use crate::ui::settings::Field;
 use crate::{
     look::{Look, colour, type_},
     view::kit::{Kind, small_button},
     window::Window,
 };
 
-/// A colour's field: its name as `layout.toml` has it, its text, the text
-/// last read, and whether that's a colour.
-pub struct Field {
-    token: String,
-    text: TextEdit,
-    seen: String,
-    wrong: bool,
-}
-
-/// The editor while it's open.
-pub struct Editor {
-    /// The theme edited, by id; none for a new one.
-    editing: Option<String>,
-    base: &'static str,
-    theme: palette::Theme,
-    /// The parts it colours on its own; the rest follow its colours.
-    parts: palette::Parts,
-    pub name: TextEdit,
-    fields: Vec<Field>,
-    /// The theme a new one started as, among `palette::starts`.
-    start: usize,
-    /// Delete was pressed once; the next press deletes.
-    confirming: bool,
-    /// The window's look before the editor opened, for Cancel.
-    before: Look,
-}
-
 /// What a theme copied from another is called until it's named.
 fn copy_name(name: &str) -> String {
     fill(tr("{} copy"), &[&name])
-}
-
-impl Editor {
-    fn new(
-        editing: Option<String>,
-        base: &'static str,
-        theme: palette::Theme,
-        parts: palette::Parts,
-        name: &str,
-        before: Look,
-    ) -> Self {
-        let mut editor = Self {
-            editing,
-            base,
-            theme,
-            parts,
-            name: TextEdit::new(name),
-            fields: Vec::new(),
-            start: 0,
-            confirming: false,
-            before,
-        };
-        editor.fill();
-        editor
-    }
-
-    /// Every field's text from the theme's colours.
-    fn fill(&mut self) {
-        self.fields = palette::Theme::NAMES
-            .iter()
-            .map(|name| palette::token(name))
-            .chain(palette::Parts::TOKENS.iter().map(|&part| part.to_owned()))
-            .enumerate()
-            .filter_map(|(index, token)| {
-                let hex = palette::hex(self.colour(index)?);
-                Some(Field {
-                    token,
-                    text: TextEdit::new(&hex),
-                    seen: hex,
-                    wrong: false,
-                })
-            })
-            .collect();
-    }
-
-    /// Field `index`'s colour as the window shows it: a part not set shows
-    /// the colour it follows.
-    fn colour(&self, index: usize) -> Option<palette::Colour> {
-        match index.checked_sub(palette::Theme::NAMES.len()) {
-            None => self.theme.colour(index),
-            Some(part) => self.parts.shown(part, &self.theme),
-        }
-    }
-
-    /// Gives field `index` `colour`; a part takes it as its own. The parts
-    /// not set show the colours they follow.
-    fn set(&mut self, index: usize, colour: palette::Colour) -> bool {
-        if self.colour(index) == Some(colour) {
-            return false;
-        }
-        match index.checked_sub(palette::Theme::NAMES.len()) {
-            None => {
-                let Some(slot) = self.theme.colour_mut(index) else {
-                    return false;
-                };
-                *slot = colour;
-                let first = palette::Theme::NAMES.len();
-                for part in 0..palette::Parts::TOKENS.len() {
-                    if self.parts.own(part) == Some(None)
-                        && let Some(shown) = self.parts.shown(part, &self.theme)
-                        && let Some(field) = self.fields.get_mut(first + part)
-                    {
-                        let hex = palette::hex(shown);
-                        field.text.replace_text(&hex);
-                        (field.seen, field.wrong) = (hex, false);
-                    }
-                }
-            }
-            Some(part) => {
-                let Some(slot) = self.parts.own_mut(part) else {
-                    return false;
-                };
-                *slot = Some(colour);
-            }
-        }
-        true
-    }
-
-    fn valid(&self) -> bool {
-        self.fields.iter().all(|field| !field.wrong)
-    }
-
-    /// The name in the field, or "My theme" if it holds none.
-    fn kept_name(&self) -> String {
-        match self.name.text.trim() {
-            "" => tr("My theme").to_owned(),
-            name => name.to_owned(),
-        }
-    }
-
-    /// The theme as a file to share, and the name to suggest for it.
-    fn file(&self) -> Option<(String, String)> {
-        let name = self.valid().then(|| self.kept_name())?;
-        let text = palette::export(&name, self.base, &self.theme, &self.parts);
-        Some((palette::file_name(&name), text))
-    }
 }
 
 /// Opens the editor on a copy of the theme shown, which can start from

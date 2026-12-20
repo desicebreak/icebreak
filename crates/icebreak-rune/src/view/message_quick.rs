@@ -8,20 +8,13 @@ use std::collections::HashSet;
 use icebreak_core::application::Action;
 use rune::{El, Tx, row, text};
 
+pub use crate::ui::message_quick::Quick;
 use crate::{look::type_, window::Window};
 
 /// How many quick reactions the menu offers.
 pub(super) const QUICK: usize = 4;
 const SIDE: f32 = 40.0;
 const FACE: f32 = 24.0;
-
-/// A quick reaction: its key, and for a custom emoji the address of its
-/// picture, loaded as the menu opens.
-#[derive(Clone)]
-pub struct Quick {
-    pub key: String,
-    pub picture: Option<String>,
-}
 
 impl Window {
     /// The reactions to offer on `item`'s menu, if it may be reacted to with

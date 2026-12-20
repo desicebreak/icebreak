@@ -16,15 +16,8 @@ use super::{
     restore::plain_flag,
     voice::linked,
 };
+pub use crate::ui::settings::Platform;
 use crate::window::Window;
-
-/// What the desktop said of itself as Settings opened; none where it
-/// can't do it (the preview, a build without the root crate).
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Platform {
-    pub autostart: Option<Autostart>,
-    pub discord_links: Option<bool>,
-}
 
 impl Window {
     /// Reads what the desktop says of starting at sign-in and the links.

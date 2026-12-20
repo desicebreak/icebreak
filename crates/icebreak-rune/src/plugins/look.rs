@@ -37,26 +37,6 @@ pub(crate) enum Part {
     Members,
 }
 
-/// What the plugins changed of the interface; nothing in a build without them.
-#[derive(Default)]
-pub(crate) struct Look {
-    #[cfg(feature = "plugins")]
-    pub(super) overrides: Option<std::sync::Arc<icebreak_core::plugins::ui::UiOverrides>>,
-    /// The development folders' stand-in slots, shown once.
-    #[cfg(feature = "plugins")]
-    pub(super) previewed: bool,
-    /// The person's own look while the plugins' colours are over it.
-    #[cfg(feature = "plugins")]
-    worn: Option<dress::Worn>,
-    /// How many times the plugins' asks were taken, to tell a look made from
-    /// the last ones.
-    #[cfg(feature = "plugins")]
-    version: u64,
-    /// The person's own look as the core last heard it.
-    #[cfg(feature = "plugins")]
-    told: Option<crate::look::Look>,
-}
-
 /// A surface whose menu plugins add rows to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(

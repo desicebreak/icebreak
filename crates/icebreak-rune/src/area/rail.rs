@@ -9,19 +9,6 @@ use rune::{El, Tx};
 use super::Layer;
 use crate::window::Window;
 
-/// What this area keeps between frames.
-#[derive(Default)]
-pub struct Ui {
-    pub model: crate::rail::Model,
-    /// Where the dragged tile would land: the tile and, as `FileServer`
-    /// says it, before (`Some(true)`), after (`Some(false)`) or into it.
-    pub over: Option<(String, Option<bool>)>,
-    /// The revision of the preferences the plain folder icons were read at.
-    read_at: Option<u64>,
-    pub(crate) plain: bool,
-    started: bool,
-}
-
 /// The rail has no Escape of its own: Rune cancels a drag by itself.
 pub(super) fn escape(_w: &mut Window, _layer: Layer) -> bool {
     false

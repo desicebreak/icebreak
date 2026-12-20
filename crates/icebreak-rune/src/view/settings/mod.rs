@@ -28,7 +28,9 @@ mod voice;
 use icebreak_core::{application::Action, i18n::tr};
 use rune::{El, ScrollSpec, Tx, col, el, row, text};
 
-pub use catalog::{Card, Key, Tab};
+#[cfg(test)]
+pub use catalog::Key;
+pub use catalog::Tab;
 pub use games::GamesUi;
 pub(crate) use picking::{Purpose as PickPurpose, SettingsAsk, show as show_dialog};
 pub use sounds::SoundsUi;
@@ -40,106 +42,9 @@ pub use theme::{Editor, Shelf, Trial};
 pub(crate) use theme::{palette_of, turn_off as turn_off_theme};
 
 use super::kit::{Kind, button, line};
+pub use crate::ui::settings::Section;
+pub use crate::ui::settings::SettingsUi;
 use crate::{look::type_, window::Window};
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Section {
-    #[default]
-    Account,
-    Profiles,
-    Voice,
-    Messages,
-    LanguageTime,
-    Accessibility,
-    Notifications,
-    Discord,
-    Sounds,
-    Advanced,
-    Appearance,
-    Themes,
-    Window,
-    Games,
-    ConnectedApps,
-    Keybinds,
-    #[cfg(feature = "plugins")]
-    Plugins,
-    StreamerMode,
-    About,
-}
-
-impl Section {
-    fn key(self) -> &'static str {
-        match self {
-            Self::Account => "account",
-            Self::Profiles => "profiles",
-            Self::Voice => "voice",
-            Self::Messages => "messages",
-            Self::LanguageTime => "language-time",
-            Self::Accessibility => "accessibility",
-            Self::Notifications => "notifications",
-            Self::Discord => "discord",
-            Self::Sounds => "sounds",
-            Self::Advanced => "advanced",
-            Self::Appearance => "appearance",
-            Self::Themes => "themes",
-            Self::Window => "window",
-            Self::Games => "games",
-            Self::ConnectedApps => "connected-apps",
-            Self::Keybinds => "keybinds",
-            #[cfg(feature = "plugins")]
-            Self::Plugins => "plugins",
-            Self::StreamerMode => "streamer-mode",
-            Self::About => "about",
-        }
-    }
-
-    pub(super) fn label(self) -> &'static str {
-        match self {
-            Self::Account => tr("My Account"),
-            Self::Profiles => tr("Profiles"),
-            Self::Voice => tr("Voice & Video"),
-            Self::Messages => tr("Messages"),
-            Self::LanguageTime => tr("Language & Time"),
-            Self::Accessibility => tr("Accessibility"),
-            Self::Notifications => tr("Notifications"),
-            Self::Discord => "Discord",
-            Self::Sounds => tr("Sounds"),
-            Self::Advanced => tr("Advanced"),
-            Self::Appearance => tr("Appearance"),
-            Self::Themes => tr("Themes"),
-            Self::Window => tr("Window"),
-            Self::Games => tr("Game Activity"),
-            Self::ConnectedApps => tr("Connected Apps"),
-            Self::Keybinds => tr("Keybinds"),
-            #[cfg(feature = "plugins")]
-            Self::Plugins => tr("Plugins"),
-            Self::StreamerMode => tr("Streamer Mode"),
-            Self::About => tr("About"),
-        }
-    }
-
-    /// Whether the nav lists this section: Discord's own pages need a
-    /// Discord account, not the preview.
-    pub(super) fn shown(self, w: &Window) -> bool {
-        let state = w.client.state();
-        match self {
-            // A phone has no keys to bind and no window to close to a tray.
-            Self::Keybinds | Self::Window => !w.compact(),
-            Self::Discord | Self::Games | Self::ConnectedApps => !state.preview,
-            Self::Profiles => {
-                !state.preview && (state.discord_linked || state.servers.iter().any(|s| s.discord))
-            }
-            _ => true,
-        }
-    }
-}
-
-#[derive(Default)]
-pub struct SettingsUi {
-    pub open: bool,
-    pub section: Section,
-    pub platform: desktop::Platform,
-}
 
 impl Window {
     pub fn open_settings(&mut self) {

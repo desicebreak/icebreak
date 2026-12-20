@@ -12,13 +12,6 @@ use super::{
 };
 use crate::{look::type_, plugins::look::Part, window::Window};
 
-/// What the footer keeps: whether its popover is open, and its choices.
-#[derive(Default)]
-pub struct AccountUi {
-    pub open: bool,
-    pub popover: super::status::Popover,
-}
-
 /// What the account says it's up to, under its name.
 fn words(w: &Window) -> String {
     let state = w.client.state();
@@ -318,3 +311,4 @@ pub fn bar(w: &Window) -> El {
 }
 
 pub use super::status::popover;
+pub use crate::ui::account::AccountUi;

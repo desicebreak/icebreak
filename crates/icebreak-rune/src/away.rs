@@ -11,6 +11,7 @@ use std::{
 use icebreak_core::application::Action;
 use rune::{Tx, WakeKey};
 
+pub use crate::ui::away::Away;
 use crate::window::Window;
 
 /// How long without input before telling Discord nobody is using the computer.
@@ -26,15 +27,6 @@ const AWAY_WAKE: WakeKey = WakeKey::new(0x6177_6179_636b);
 
 /// When the user last interacted with the window, in Unix milliseconds.
 static LAST_USE: AtomicU64 = AtomicU64::new(0);
-
-#[derive(Default)]
-pub(crate) struct Away {
-    pub inactive: bool,
-    since: u64,
-    next_check: Option<f64>,
-    /// The desktop's own reading, where Rune has none.
-    fallback: crate::idle::Fallback,
-}
 
 fn unix_ms() -> u64 {
     SystemTime::now()

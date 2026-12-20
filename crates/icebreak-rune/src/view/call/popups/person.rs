@@ -8,23 +8,12 @@ use icebreak_core::{
 use rune::{El, PointerPress, col, row, text};
 
 use super::{backdrop, close};
+pub use crate::ui::call::Menu;
 use crate::{
     look::type_,
     view::{call::slider, kit::small_button},
     window::Window,
 };
-
-/// Someone's voice menu while it is open: the call's room, the person, and
-/// where it opened.
-#[derive(Clone, Debug)]
-pub struct Menu {
-    pub person: String,
-    pub name: String,
-    pub streaming: bool,
-    pub at: (f32, f32),
-    /// The slider being dragged, by its kind, and where it is.
-    pub drafts: [Option<u32>; 2],
-}
 
 fn slot(kind: Kind) -> usize {
     match kind {

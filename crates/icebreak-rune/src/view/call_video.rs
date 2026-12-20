@@ -2,7 +2,7 @@
 //! watched streams, which `view/call` draws. Frames arrive from `icebreak_core::picture::Feed` (cameras) and
 //! `icebreak_core::frames::Frames` (screen shares).
 
-use std::{any::Any, collections::HashMap};
+use std::any::Any;
 
 use icebreak_core::{
     application::Action,
@@ -11,6 +11,7 @@ use icebreak_core::{
 };
 use rune::Pixels;
 
+pub use crate::ui::call_video::CallVideoUi;
 use crate::window::Window;
 
 struct Frame {
@@ -49,19 +50,6 @@ pub(crate) fn take_feed_frame(feed: &Feed) -> Option<Pixels> {
         ))
     })
     .flatten()
-}
-
-#[derive(Default)]
-pub struct CallVideoUi {
-    /// Preview camera feed requested by Settings → Voice & Video.
-    pub preview_feed: Option<Feed>,
-    pub preview_frame: Option<Pixels>,
-    /// Live camera frames keyed by participant ID.
-    pub participant_frames: HashMap<String, Pixels>,
-    /// Live preview frame of this account's shared screen.
-    pub share_frame: Option<Pixels>,
-    /// Live frames of watched remote streams keyed by participant ID.
-    pub watching_frames: HashMap<String, Pixels>,
 }
 
 impl Window {

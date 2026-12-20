@@ -11,7 +11,7 @@
 
 mod audit;
 mod expressions;
-pub(crate) mod form;
+pub(crate) use crate::kit::form;
 mod general;
 mod integrations;
 mod invites;

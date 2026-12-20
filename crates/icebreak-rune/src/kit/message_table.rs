@@ -5,7 +5,7 @@
 use icebreak_core::rich::{Align, Inline, RichText, Table};
 use rune::{El, TextStyle, col, el, row};
 
-use super::rich_text::{Ctx, line};
+use crate::rich_text::{Ctx, line};
 use crate::window::Window;
 
 pub(super) fn draw(w: &Window, ctx: &Ctx<'_>, rich: &RichText<'_>, table: &Table<'_>) -> El {

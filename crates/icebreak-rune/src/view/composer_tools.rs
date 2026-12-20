@@ -9,6 +9,7 @@ use icebreak_core::{
 use rune::{Align, El, ScrollSpec, TextEdit, Tx, col, el, row, text, text_input};
 
 use super::kit::{Kind, button, line, small_button};
+pub use crate::ui::composer_tools::ComposerToolsUi;
 use crate::{
     look::{rgb, type_},
     plugins::look::Surface,
@@ -16,37 +17,6 @@ use crate::{
 };
 
 const QUICK_EMOJI: &[&str] = &["👍", "❤️", "😂", "🔥", "🎉", "👀", "🙏", "✅"];
-
-/// Window-local inputs for Create Poll, New DM, and composer tool state.
-pub struct ComposerToolsUi {
-    pub poll_question: TextEdit,
-    pub poll_answers: Vec<(u32, TextEdit)>,
-    poll_open: bool,
-    told_poll_question: String,
-    told_poll_answers: Vec<(u32, String)>,
-    pub new_dm_query: TextEdit,
-    new_dm_open: bool,
-    told_new_dm_query: String,
-    pub told_mention: Option<(char, String)>,
-    pub tools_open: bool,
-}
-
-impl Default for ComposerToolsUi {
-    fn default() -> Self {
-        Self {
-            poll_question: TextEdit::new(""),
-            poll_answers: Vec::new(),
-            poll_open: false,
-            told_poll_question: String::new(),
-            told_poll_answers: Vec::new(),
-            new_dm_query: TextEdit::new(""),
-            new_dm_open: false,
-            told_new_dm_query: String::new(),
-            told_mention: None,
-            tools_open: false,
-        }
-    }
-}
 
 impl Window {
     pub(crate) fn sync_composer_tools(&mut self) {

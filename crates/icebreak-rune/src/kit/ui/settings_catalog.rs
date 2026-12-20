@@ -5,7 +5,7 @@
 
 use icebreak_core::i18n::later;
 
-use super::{Card, Entry};
+use crate::ui::settings::{Card, Section};
 
 /// The settings (`Key`) and their table (`CATALOG`), in one order.
 macro_rules! catalog {
@@ -324,4 +324,31 @@ catalog! {
     // About.
     CheckUpdates in Updates: later("Check for updates"), later("Checks for new versions every 6 hours."), "", "upgrade";
     Nightlies in Updates: later("Include nightly builds"), later("Get the newest features before release. Expect some bugs."), "", "beta prerelease";
+}
+
+/// A setting as the table has it.
+pub struct Entry {
+    pub key: Key,
+    pub card: Card,
+    pub label: &'static str,
+    /// One line saying what it does.
+    pub hint: &'static str,
+    /// The rest, behind the row's info button.
+    pub more: &'static str,
+    /// Words a search finds it by, besides its own.
+    pub words: &'static str,
+}
+
+impl Key {
+    pub fn entry(self) -> &'static Entry {
+        &CATALOG[self as usize]
+    }
+
+    pub fn card(self) -> Card {
+        self.entry().card
+    }
+
+    pub fn section(self) -> Section {
+        self.card().section()
+    }
 }

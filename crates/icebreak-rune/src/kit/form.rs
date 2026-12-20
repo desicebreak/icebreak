@@ -7,7 +7,7 @@
 use icebreak_core::application::Action;
 use rune::{Align, Color, El, TextEdit, col, el, row, text, text_input};
 
-use super::Drop;
+use crate::view::server_settings::Drop;
 
 /// What a control sends: built again each press, as `Action` isn't `Clone`.
 pub type Press = std::rc::Rc<dyn Fn() -> Action>;
@@ -355,11 +355,11 @@ pub fn gated(
     look: &Look,
     key: impl Into<String>,
     label: impl Into<String>,
-    kind: crate::view::kit::Kind,
+    kind: crate::widgets::Kind,
     press: impl Fn(&mut Window) + 'static,
 ) -> El {
     if enabled {
-        return crate::view::kit::small_button(look, key, label, kind, press);
+        return crate::widgets::small_button(look, key, label, kind, press);
     }
     let label = label.into();
     row()

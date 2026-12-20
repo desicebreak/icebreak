@@ -6,9 +6,10 @@ use icebreak_core::{
     chat::DiscoverableServer,
     i18n::{self, later, tr},
 };
-use rune::{Align, El, ScrollSpec, TextEdit, col, row, text, text_input};
+use rune::{Align, El, ScrollSpec, col, row, text, text_input};
 
 use super::kit::{Kind, initials, line, small_button};
+pub use crate::ui::discover::DiscoverUi;
 use crate::{look::type_, window::Window};
 
 const CATEGORIES: &[(u32, &str)] = &[
@@ -19,21 +20,6 @@ const CATEGORIES: &[(u32, &str)] = &[
     (5, later("Science & Tech")),
     (6, later("Education")),
 ];
-
-/// Window-local search field state for Server Discovery.
-pub struct DiscoverUi {
-    pub query: TextEdit,
-    told_query: String,
-}
-
-impl Default for DiscoverUi {
-    fn default() -> Self {
-        Self {
-            query: TextEdit::new(""),
-            told_query: String::new(),
-        }
-    }
-}
 
 impl Window {
     pub(crate) fn sync_discover(&mut self) {

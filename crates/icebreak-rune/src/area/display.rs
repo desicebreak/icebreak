@@ -6,10 +6,7 @@
 //! window's place through `App::on_placement`, which the window keeps a
 //! moment after it stops changing.
 
-use std::{
-    cell::Cell,
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
 use icebreak_core::zoom::Step;
 use rune::{Align, Cx, El, KeyEvent, Tx, WakeKey, WheelEvent, WindowPlacement, col, row, text};
@@ -33,27 +30,6 @@ const KEEP_AFTER: Duration = Duration::from_millis(1500);
 const NOTE: WakeKey = WakeKey::new(0x7a6f_6f6d);
 const KEEP: WakeKey = WakeKey::new(0x706c_6163);
 const DEV: WakeKey = WakeKey::new(0x7468_656d);
-
-/// What this area keeps between frames.
-#[derive(Default)]
-pub struct Ui {
-    pub zoom: Zoom,
-    pub theme: Run,
-    /// The place waiting to be kept, and when.
-    keeping: Option<(Instant, Placement)>,
-    /// Rune told the window's place: where it doesn't (Wayland), the size
-    /// the view was laid out in is what's kept.
-    placed: bool,
-    seen: Seen,
-}
-
-/// What the view saw of the window as it was laid out.
-#[derive(Default)]
-struct Seen {
-    /// Physical pixels to each point, the zoom left out.
-    scale: Cell<f64>,
-    maximized: Cell<bool>,
-}
 
 impl Window {
     /// The window with this run's theme flags, and the zoom kept in

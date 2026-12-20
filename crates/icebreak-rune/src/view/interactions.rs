@@ -9,21 +9,11 @@ use icebreak_core::{
 use rune::{El, TextEdit, col, el, row, text};
 
 use super::kit::line;
+pub use crate::ui::interactions::InteractionsUi;
 use crate::{
     look::{rgb, type_},
     window::Window,
 };
-
-/// Window-local text editors for open select menus and bot modals.
-#[derive(Default)]
-pub struct InteractionsUi {
-    pub select_query: TextEdit,
-    told_select_query: String,
-    select_open: bool,
-    modal_id: Option<String>,
-    pub modal_inputs: Vec<TextEdit>,
-    told_modal_values: Vec<String>,
-}
 
 impl Window {
     pub(crate) fn sync_interactions(&mut self) {

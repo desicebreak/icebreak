@@ -7,45 +7,24 @@
 //! something arrived. [`window`] holds the window's state, [`lists`] what the
 //! rail and sidebar list, and [`view`] draws it all.
 
-mod activation;
-mod appearance;
-mod apply;
 mod area;
 #[cfg_attr(desktop, path = "autostart.rs")]
 #[cfg_attr(not(desktop), path = "autostart_unsupported.rs")]
 mod autostart;
 mod away;
-mod client;
-mod clipboard;
-mod control_file;
 #[cfg(desktop)]
 mod crash_dialog;
-mod custom_sounds;
 mod desktop;
-mod dialogs;
-mod fonts;
-mod idle;
 #[cfg(desktop)]
 mod instance;
 mod keybinds;
+mod kit;
 mod legacy;
-mod links;
-mod lists;
-mod look;
 mod native;
-mod notify;
 mod permissions;
-mod pictures;
-mod placement;
 mod plugins;
-mod prefs;
-mod pump;
-mod rail;
-mod see_through;
 mod shell;
 mod shortcuts;
-mod sidebar_rows;
-mod staging;
 mod system_clock;
 mod theme_art;
 pub mod theme_cli;
@@ -56,12 +35,19 @@ mod titlebar;
 mod tray;
 mod updates;
 mod view;
-mod voice_prefs;
 mod window;
-mod zoom;
 
 #[cfg(test)]
 mod tests;
+
+// What the areas share lives in `kit/` (the `icebreak-rune-kit` crate once it is cut);
+// each module keeps the path it had.
+pub(crate) use kit::{
+    activation, appearance, apply, client, clipboard, code, control_file, custom_sounds, dialogs,
+    fonts, form, idle, link_tip, links, lists, look, markdown, message_table, notify, pictures,
+    placement, prefs, pump, rail, rich_text, see_through, sidebar_rows, staging, ui, voice_prefs,
+    widgets, zoom,
+};
 
 use std::{path::PathBuf, sync::Arc};
 

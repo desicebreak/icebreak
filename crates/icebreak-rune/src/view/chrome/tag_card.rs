@@ -14,18 +14,12 @@ use icebreak_core::{
 use rune::{El, col, el, row, text};
 
 use super::modal;
+pub use crate::ui::chrome::Shown;
 use crate::{
     look::type_,
     view::kit::{Kind, button, small_button},
     window::Window,
 };
-
-/// A tag opened: its server, its letters and its badge.
-#[derive(Clone)]
-pub struct Shown {
-    pub server: String,
-    pub text: String,
-}
 
 /// What the card says, from the core's state.
 struct Card {

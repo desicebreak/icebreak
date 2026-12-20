@@ -5,7 +5,7 @@
 use icebreak_core::i18n::tr;
 use rune::{El, col, el, row, text};
 
-use super::{kit::line, server_settings::form};
+use crate::{form, widgets::line};
 use crate::{
     look::{Look, rgb, type_},
     window::Window,

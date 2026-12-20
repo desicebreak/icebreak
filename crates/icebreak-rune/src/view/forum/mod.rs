@@ -17,46 +17,11 @@ use icebreak_core::{
 use rune::{Align, El, ScrollSpec, TextEdit, col, el, row, text, text_input};
 
 use super::kit::{Kind, line, small_button};
+pub use crate::ui::forum::ForumUi;
 use crate::{
     look::{Look, type_},
     window::Window,
 };
-
-/// UI state for the forum search box, the menus and the inline "New Post"
-/// form.
-pub struct ForumUi {
-    pub search: TextEdit,
-    told_search: String,
-    pub post_title: TextEdit,
-    pub post_body: TextEdit,
-    post_room: Option<String>,
-    told_title: String,
-    told_body: String,
-    /// The Sort & View menu, and the new post's tags menu, while open.
-    pub(crate) sort_menu: bool,
-    pub(crate) tags_menu: bool,
-    pub(super) guidelines_hidden: bool,
-    /// What the forum's pictures were last asked for at.
-    pictures_for: usize,
-}
-
-impl Default for ForumUi {
-    fn default() -> Self {
-        Self {
-            search: TextEdit::new(""),
-            told_search: String::new(),
-            post_title: TextEdit::new(""),
-            post_body: TextEdit::new(""),
-            post_room: None,
-            told_title: String::new(),
-            told_body: String::new(),
-            sort_menu: false,
-            tags_menu: false,
-            guidelines_hidden: false,
-            pictures_for: usize::MAX,
-        }
-    }
-}
 
 impl Window {
     pub(crate) fn sync_forum(&mut self) {

@@ -4,18 +4,10 @@
 use icebreak_core::{application::Action, chat::Attachment, i18n::tr};
 use rune::{Align, El, Side, Tx, col, el, row, text};
 
+pub use crate::ui::media_menu::Menu;
 use crate::{look::type_, window::Window};
 
 const WIDTH: f32 = 200.0;
-
-/// The attachment a menu is about, and where it opened.
-#[derive(Clone)]
-pub struct Menu {
-    pub item: String,
-    pub index: usize,
-    pub at: (f32, f32),
-    pub video: bool,
-}
 
 /// `picture` with the menu opening on a right-click.
 pub fn attach(picture: El, item: &str, index: usize, file: &Attachment) -> El {

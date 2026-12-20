@@ -19,6 +19,7 @@ pub mod titlebar;
 
 use rune::{El, Tx};
 
+pub use crate::ui::areas::Areas;
 use crate::window::Window;
 
 /// Where in the Escape chain a hook runs: dialogs before the core's
@@ -29,24 +30,6 @@ pub enum Layer {
     Dialog,
     Overlay,
     Menu,
-}
-
-#[derive(Default)]
-#[allow(dead_code, reason = "an area keeps state once its port needs it")]
-pub struct Areas {
-    pub calls: calls::Ui,
-    pub chrome: chrome::Ui,
-    pub display: display::Ui,
-    pub menus: menus::Ui,
-    pub rail: rail::Ui,
-    pub messages: messages::Ui,
-    pub profile: profile::Ui,
-    pub search: search::Ui,
-    pub server_admin: server_admin::Ui,
-    pub servers: servers::Ui,
-    pub settings: settings::Ui,
-    pub themes: themes::Ui,
-    pub titlebar: titlebar::Ui,
 }
 
 impl Window {

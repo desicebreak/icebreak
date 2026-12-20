@@ -4,6 +4,7 @@
 //! question and a server's moderation ask first in the person dialog.
 //! Roles, Invite to server, Mute and Apps open submenus beside their rows.
 
+pub use crate::ui::menu::CONTEXT_MENU;
 use icebreak_core::{
     application::{
         Action, Application, CommandTarget, MenuChoice, OwnershipInput, PersonAsk, network_id,
@@ -19,10 +20,6 @@ use super::{
     notify::mute_times_with,
 };
 use crate::window::Window;
-
-/// Where Discord's client says a choice in someone's menu came from: a
-/// right click.
-pub const CONTEXT_MENU: &str = "ContextMenu";
 
 /// Whether this client acts on a choice of someone's menu; what opens a
 /// submenu shows greyed when it has nothing to offer.

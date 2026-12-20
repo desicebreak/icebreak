@@ -13,140 +13,18 @@ mod notify;
 mod person;
 mod place;
 
-use std::borrow::Cow;
-
-use icebreak_core::{
-    application::MenuChoice,
-    chat::{Muting, NotificationChange},
-};
 use rune::{Align, El, ScrollSpec, Side, col, el, row, text};
 
 pub(crate) use person::CONTEXT_MENU;
 
+pub use crate::ui::menu::Act;
+pub use crate::ui::menu::Check;
+pub use crate::ui::menu::Menu;
+pub use crate::ui::menu::Row;
 use crate::{look::type_, window::Window};
 
 /// How wide a menu is.
 const WIDTH: f32 = 255.0;
-
-/// What a row does when chosen.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Act {
-    /// A choice of a place's menu.
-    Place(MenuChoice),
-    /// A choice of someone's menu.
-    Person(MenuChoice),
-    /// A change to the place's notifications.
-    Notify(NotificationChange),
-    /// A change to the notifications of the server in the row's `key`.
-    NotifyServer(NotificationChange),
-    /// A DM muted for a time, its own or the person's.
-    MuteDm(Muting),
-    /// Every channel of a community server shown, or only those followed.
-    ShowAll,
-    /// A role (the row's `key`) given or taken.
-    Role,
-    /// Invite to the server in the row's `key`.
-    InviteTo,
-    /// Run the app command in the row's `key`.
-    App,
-    /// Open the server in the row's `key`.
-    GoServer,
-    ViewServerIcon,
-    /// A profile activity's View All Activity and Manage Privacy.
-    AllActivity,
-    ActivityPrivacy,
-    /// Close every open folder on the rail, as Discord's folder menu does.
-    CloseFolders,
-    /// One of a server's scheduled events, which only shows.
-    Event,
-    /// A row a plugin adds; the row's `key` names it and what the menu is about.
-    #[cfg_attr(
-        not(feature = "plugins"),
-        allow(dead_code, reason = "a build without plugins adds no row")
-    )]
-    Plugin,
-}
-
-/// A row's tick.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Check {
-    None,
-    /// The level in force, among a list of them.
-    Current,
-    /// A switch, on or off.
-    Box(bool),
-}
-
-#[derive(Clone, Debug)]
-pub struct Row {
-    pub act: Act,
-    pub label: Cow<'static, str>,
-    pub danger: bool,
-    /// A line above it.
-    pub separated: bool,
-    /// Shown greyed, not to be chosen.
-    pub disabled: bool,
-    pub subtitle: Option<String>,
-    pub check: Check,
-    /// What the row is about, for the acts that need it.
-    pub key: String,
-    /// The submenu it opens beside it; empty for none.
-    pub submenu: Vec<Row>,
-    /// What a click on the row itself does instead of opening its submenu,
-    /// as a mute row mutes until it's turned back on.
-    pub click: Option<Act>,
-    /// One of the kit's icons drawn before the label, as a plugin's row asks.
-    pub icon: Option<&'static rune::Icon>,
-}
-
-impl Row {
-    pub fn plain(act: Act, label: impl Into<Cow<'static, str>>) -> Self {
-        Self {
-            act,
-            label: label.into(),
-            danger: false,
-            separated: false,
-            disabled: false,
-            subtitle: None,
-            check: Check::None,
-            key: String::new(),
-            submenu: Vec::new(),
-            click: None,
-            icon: None,
-        }
-    }
-
-    pub fn key(mut self, key: impl Into<String>) -> Self {
-        self.key = key.into();
-        self
-    }
-}
-
-/// An open menu.
-#[derive(Clone, Debug)]
-pub struct Menu {
-    /// Where the pointer was, in window points.
-    pub at: (f32, f32),
-    pub rows: Vec<Row>,
-    /// The place or person it's about.
-    pub place: String,
-    /// Where Discord's client says the choice came from.
-    pub location: &'static str,
-    /// The row whose submenu is open.
-    pub sub: Option<usize>,
-}
-
-impl Menu {
-    pub fn new(at: (f32, f32), place: &str, rows: Vec<Row>) -> Self {
-        Self {
-            at,
-            rows,
-            place: place.to_owned(),
-            location: CONTEXT_MENU,
-            sub: None,
-        }
-    }
-}
 
 /// The menu over the window: a backdrop that closes it, the rows at the
 /// pointer, and the open submenu beside its row.

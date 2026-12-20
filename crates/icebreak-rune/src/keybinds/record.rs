@@ -9,27 +9,9 @@ use icebreak_core::keybinds::{Key, Recorder, Shortcut};
 use rune::PhysicalKeyCode as Code;
 use rune_window::{keyboard::PhysicalKey, platform::scancode::PhysicalKeyExtScancode};
 
+pub use crate::ui::keybinds::Recording;
+pub use crate::ui::keybinds::Target;
 use crate::window::Window;
-
-/// Which keys are recorded: push to talk's, or a keybind's by its id.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Target {
-    Talk,
-    Binding(u32),
-}
-
-/// A recording under way.
-pub struct Recording {
-    pub target: Target,
-    recorder: Recorder,
-}
-
-impl Recording {
-    /// The keys so far, as Settings shows them.
-    pub fn shown(&self) -> String {
-        self.recorder.shown()
-    }
-}
 
 impl Window {
     /// Starts recording `target`'s keys, or stops without keeping any.

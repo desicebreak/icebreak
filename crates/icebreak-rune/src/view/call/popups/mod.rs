@@ -11,6 +11,7 @@ use icebreak_core::{
 };
 use rune::{El, col, el, row, text};
 
+pub use crate::ui::call::Popup;
 use crate::{
     look::{Look, type_},
     view::{kit::line, settings::Section},
@@ -22,43 +23,6 @@ pub mod person;
 pub mod share;
 mod share_view;
 pub mod soundboard;
-
-/// What opens from a control, above it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Popup {
-    Input,
-    Output,
-    Share,
-    Soundboard,
-    SoundboardVolume,
-    MoreOptions,
-    /// The connection's details, from the signal.
-    Link,
-}
-
-impl Popup {
-    /// The control the popup opens above.
-    fn anchor(self) -> &'static str {
-        match self {
-            Popup::Input => "voice/input",
-            Popup::Output => "voice/output",
-            Popup::Share => "voice/share",
-            Popup::Soundboard | Popup::SoundboardVolume => "voice/soundboard",
-            Popup::MoreOptions => "stage/more",
-            Popup::Link => "voice/status",
-        }
-    }
-
-    fn width(self) -> f32 {
-        match self {
-            Popup::Input | Popup::Output | Popup::SoundboardVolume => device::WIDTH,
-            Popup::Share => share::WIDTH,
-            Popup::Soundboard => soundboard::WIDTH,
-            Popup::MoreOptions => 250.0,
-            Popup::Link => crate::view::call::details::WIDTH,
-        }
-    }
-}
 
 /// Opens `popup`, or closes it on a second click.
 pub fn open(w: &mut Window, popup: Popup) {

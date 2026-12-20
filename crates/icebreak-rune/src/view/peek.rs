@@ -14,6 +14,7 @@ use icebreak_core::{application::Action, chat::ChatMessage, i18n::tr};
 use rune::{El, Mods, Tx, WakeKey, col, el, row, text};
 
 use super::{channels, kit::initials, rail};
+pub use crate::ui::peek::Peeking;
 use crate::{look::type_, window::Window};
 
 /// How long the pointer stays on a row before its messages are asked for.
@@ -28,26 +29,6 @@ const GAP: f32 = 8.0;
 /// A card's text at its most.
 const TEXT_MOST: f32 = 160.0;
 const AVATAR: f32 = 24.0;
-
-/// What peeking holds in the window.
-#[derive(Default)]
-pub struct Peeking {
-    /// Alt alone is held.
-    alt: bool,
-    /// The sidebar row under the pointer.
-    row: Option<String>,
-    /// Where the pointer was as it came onto that row, which the cards' top
-    /// follows; none until its next move says.
-    at: Option<f32>,
-    /// The room being peeked at, asked for or about to be.
-    wanted: Option<String>,
-    /// When it is asked for.
-    due: Option<f64>,
-    /// The room whose pictures were asked for.
-    made_for: Option<String>,
-    /// The row under the pointer changed since the peek last followed it.
-    dirty: bool,
-}
 
 /// Alt by itself: not with Ctrl, Shift or the logo key, which layouts and
 /// shortcuts use.

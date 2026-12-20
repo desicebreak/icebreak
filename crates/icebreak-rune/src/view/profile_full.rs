@@ -3,8 +3,6 @@
 //! while it's empty and rows the shape of what's coming while Discord
 //! hasn't said.
 
-use std::collections::HashSet;
-
 use icebreak_core::{
     application::{Action, Navigation, ProfileTab, ProfileView},
     chat::{Presence, Profile, Wishlist},
@@ -28,21 +26,6 @@ use crate::{
 const WIDTH: f32 = 860.0;
 const HEIGHT: f32 = 600.0;
 const SIDE: f32 = 300.0;
-
-/// What the full profile keeps between frames.
-#[derive(Default)]
-pub struct FullUi {
-    /// The tab shown; the profile's first while none was chosen.
-    pub tab: Option<Tab>,
-    /// The Mutual Friends search.
-    pub search: TextEdit,
-    /// The board's widgets showing all their games.
-    pub expanded: HashSet<usize>,
-    /// The card's More actions are open.
-    pub more: bool,
-    /// The profile and tab whose Discord data was asked for.
-    asked: Option<(String, Tab)>,
-}
 
 fn shown(w: &Window, view: &ProfileView) -> Tab {
     let all = tabs(w.client.state(), view);

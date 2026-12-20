@@ -7,15 +7,8 @@
 
 use icebreak_core::{application::Action, voice::Command};
 
+pub use crate::ui::permissions::Waiting;
 use crate::window::Window;
-
-/// The action that waited for the microphone's prompt, if one did.
-#[derive(Default)]
-pub struct Waiting {
-    action: Option<Action>,
-    /// The notifications' prompt was shown this run.
-    notifications_asked: bool,
-}
 
 impl Window {
     /// Whether `action` opens the microphone: joins a call, or unmutes in

@@ -11,38 +11,14 @@ use icebreak_core::{
 };
 use rune::{Align, El, Side, Tx, col, el, row, text};
 
-use super::message_quick::Quick;
 use super::{
     message_extras::{EPHEMERAL, LOADING},
     picker::PickerTarget,
 };
+pub use crate::ui::message_menu::Menu;
 use crate::{look::type_, window::Window};
 
 const WIDTH: f32 = 232.0;
-
-/// An open message menu: its message, where it opened, and whether its
-/// Apps are showing.
-pub struct Menu {
-    pub item: String,
-    at: (f32, f32),
-    apps: bool,
-    /// What was selected in the timeline when it opened, for Copy selection.
-    selected: Option<String>,
-    /// The quick reactions at its head.
-    quick: Vec<Quick>,
-}
-
-impl Menu {
-    pub fn new(item: String, at: (f32, f32), selected: Option<String>) -> Self {
-        Self {
-            item,
-            at,
-            apps: false,
-            selected,
-            quick: Vec::new(),
-        }
-    }
-}
 
 /// What a row does.
 #[derive(Clone, Copy, PartialEq, Eq)]
