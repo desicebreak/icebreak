@@ -1,0 +1,37 @@
+//! Icebreak's video on the GPU: the hardware codecs, the probe of what each
+//! GPU does, and the GPU buffers pictures stay in from the codec to the
+//! window. AV1, H264 and H265 are only ever decoded and encoded in
+//! hardware; a GPU that can't do one leaves that codec out of what Icebreak
+//! declares, and video off when it can't do H264. Under Rune's CPU renderer
+//! no video runs at all. See docs/client/video.md.
+//!
+//! One backend per OS API: VA-API on Linux (cros-codecs) today; Vulkan
+//! Video, NVENC, Media Foundation / D3D12 and VideoToolbox are to come.
+
+mod codec;
+pub mod display;
+pub mod frame;
+#[cfg(target_os = "linux")]
+pub mod linux;
+mod traits;
+
+pub use codec::{Capabilities, Direction, Support, VideoCodec};
+pub use frame::GpuFrame;
+pub use traits::{Decoded, HwDecoder, HwEncoder};
+
+/// What the GPU at `node` does in hardware, through the backends this build
+/// has; nothing where none opens.
+#[cfg(all(target_os = "linux", feature = "vaapi"))]
+pub fn probe(node: &linux::RenderNode) -> Capabilities {
+    linux::vaapi::probe(node).unwrap_or_else(|error| {
+        tracing::info!(
+            gpu = node.label(),
+            error = format!("{error:#}"),
+            "no hardware video"
+        );
+        Capabilities {
+            gpu: node.label(),
+            ..Capabilities::default()
+        }
+    })
+}

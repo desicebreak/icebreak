@@ -1,0 +1,43 @@
+[package]
+name = "icebreak-media-hw"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+license = "GPL-3.0-or-later"
+
+[lints]
+workspace = true
+
+[lib]
+# No documentation examples run as tests: rustdoc would read the whole
+# crate on every `cargo test` for none.
+doctest = false
+
+[features]
+# Hardware decoding through VA-API on Linux, with cros-codecs, for the stream
+# worker. A binary with it links libva and libva-drm.
+vaapi = ["dep:cros-codecs", "dep:tracing"]
+
+# Video on the GPU: what each GPU decodes and encodes in hardware, the frames
+# it hands between processes as GPU buffers (DMA-BUFs on Linux), and the
+# codecs that make them. No CPU codec and no service knowledge: services
+# build their codec lists from `Capabilities`. See
+# docs/client/video.md.
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Sends DMA-BUF file descriptors from the stream worker to the window over a
+# Unix socket (SCM_RIGHTS), without C.
+rustix = { version = "1.1.6", features = ["net", "fs"] }
+# The messages that go with the descriptors.
+serde_json.workspace = true
+# VA-API's stateless decoders (H264, H265, AV1, VP9) and the libva bindings
+# they drive; libva loads the GPU's driver.
+cros-codecs = { version = "0.0.6", features = ["vaapi"], optional = true }
+tracing = { workspace = true, optional = true }
+
+[dev-dependencies]
+serde_json.workspace = true

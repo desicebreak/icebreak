@@ -142,6 +142,8 @@ dependency in Cargo.toml:
 - `deep_filter`: libDF, DeepFilterNet's Rust implementation, from its
   repository at `d375b2d` (crates.io has only its 0.2.5), with the model it
   builds in, ported from tract 0.21 to tract 0.23.
+- `cros-libva`: cros-libva 0.0.12, the libva bindings cros-codecs drives,
+  building against libva 2.24, whose VP9 encoding parameters gained fields.
 
 `vendor/x264-src` isn't a patched crate but x264's own C source, unchanged and
 trimmed to what an 8-bit encoder library uses, with a build script in place of
@@ -190,6 +192,12 @@ files named here are in `crates/icebreak-media/native/`.
   where this library is built (currently Windows, Linux x86-64 and Linux aarch64).
 - `vendor/x264-src` encodes H264 on the CPU, in `h264.c`, for Go Live and
   the camera.
+- cros-codecs, a Rust crate on libva, decodes AV1, H265, H264 and VP9 on
+  the GPU into DMA-BUFs, in `crates/icebreak-media-hw` with its `vaapi`
+  feature ([video on the GPU](client/video.md)). It links `libva` and
+  `libva-drm`, which the development shell names with
+  `CROS_LIBVA_H_PATH` and `CROS_LIBVA_LIB_PATH`; libva isn't on
+  `PKG_CONFIG_PATH`, where webrtc-sys's build would find it too.
 
 File demuxing and audio use libwebrtc's FFmpeg; HEVC pictures use the
 separate decoder. Only plain values cross between the two FFmpeg builds,
@@ -255,6 +263,16 @@ After a change under `vendor/ffmpeg-src` or `vendor/x264-src`, each check
 step compiles it again; Clippy alone takes about 4 minutes. Run Clippy on the
 changed crate first, `cargo clippy --profile fast -p <crate> --all-targets --
 -D warnings`, to catch lints in seconds before `scripts/check`.
+
+The GPU decoding tests in `icebreak-media-hw` decode the recordings in
+`testing/fixtures/` on each render node whose libva driver is the one
+`LIBVA_DRIVER_NAME` names, and pass without testing on a machine with none.
+On an Intel GPU, the development shell has Intel's driver:
+
+```sh
+LIBVA_DRIVERS_PATH=$ICEBREAK_IHD_DRIVERS LIBVA_DRIVER_NAME=iHD \
+  cargo test --profile fast -p icebreak-media-hw --features vaapi -- --nocapture
+```
 
 `git config core.hooksPath .githooks` turns on the pre-commit hook, which
 checks formatting only, so commits stay quick.

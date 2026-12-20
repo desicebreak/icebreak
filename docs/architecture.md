@@ -50,6 +50,10 @@ headers, x264 and FFmpeg, a slow build that rarely changes, so editing the core
 doesn't repeat it. The stream worker asks the application above it for its TLS
 provider and log through `stream_worker::set_host`; core's `stream_worker.rs`
 supplies them.
+[`crates/icebreak-media-hw`](../crates/icebreak-media-hw) is video on the GPU:
+what each GPU decodes and encodes, frames as GPU buffers and the hardware
+codecs that make them, with no C of its own and no service knowledge
+([video on the GPU](client/video.md)).
 `voice_devices` in the same crate is what every network's calls share: the device lists, the
 choices kept in `devices.toml` and sharing a window's sound.
 [`crates/icebreak-matrix`](../crates/icebreak-matrix) is Matrix: sign-in and the session store,

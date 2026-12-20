@@ -1,0 +1,125 @@
+//! A decoded or captured picture that stays in GPU memory: what a hardware
+//! decoder hands the window and a capture hands a hardware encoder. Each
+//! platform's kind is its own variant: DMA-BUFs on Linux, and later D3D
+//! shared textures on Windows, IOSurfaces on macOS and AHardwareBuffers on
+//! Android. Nothing here maps the pixels to the CPU.
+
+#[cfg(target_os = "linux")]
+pub use linux::*;
+
+/// A picture in GPU memory, and what keeps its memory from being written
+/// again until whoever shows or encodes it lets go.
+#[derive(Debug)]
+#[non_exhaustive]
+pub enum GpuFrame {
+    #[cfg(target_os = "linux")]
+    Dmabuf(DmabufFrame),
+}
+
+/// How a picture is turned to stand upright: quarter turns clockwise, then
+/// mirrored left to right. Discord sends a camera's orientation beside its
+/// frames; the window turns the picture as it samples it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Orientation {
+    pub turns: u8,
+    pub flip: bool,
+}
+
+#[cfg(target_os = "linux")]
+mod linux {
+    use std::{os::fd::OwnedFd, sync::Arc};
+
+    use super::Orientation;
+
+    /// DRM's fourcc for NV12: a Y plane, then interleaved U and V at half
+    /// size. What VA-API decodes 8-bit 4:2:0 video into.
+    pub const DRM_FORMAT_NV12: u32 = u32::from_le_bytes(*b"NV12");
+    /// DRM's fourcc for P010: NV12's layout at 10 bits a sample.
+    pub const DRM_FORMAT_P010: u32 = u32::from_le_bytes(*b"P010");
+    /// A modifier no one may import by: Rune refuses it.
+    pub const DRM_FORMAT_MOD_INVALID: u64 = 0x00ff_ffff_ffff_ffff;
+
+    /// Where one plane of a [`DmabufBuffer`] is, in which file.
+    #[derive(Debug)]
+    pub struct DmabufPlane {
+        pub fd: OwnedFd,
+        pub offset: u32,
+        pub stride: u32,
+    }
+
+    /// One GPU buffer pictures are made in, again and again: exported once,
+    /// and sent to the window once, which imports it once.
+    #[derive(Debug)]
+    pub struct DmabufBuffer {
+        /// The producer's name for it, unique while it lives.
+        pub id: u64,
+        pub fourcc: u32,
+        /// The explicit DRM modifier every plane shares.
+        pub modifier: u64,
+        /// The picture's size in pixels; the buffer may be larger, as a
+        /// decoder's coded size is.
+        pub width: u32,
+        pub height: u32,
+        pub planes: Vec<DmabufPlane>,
+    }
+
+    /// A finished picture in a buffer.
+    #[derive(Debug)]
+    pub struct DmabufFrame {
+        pub buffer: Arc<DmabufBuffer>,
+        pub orientation: Orientation,
+        /// Dropping it gives the buffer back to its producer.
+        pub hold: Hold,
+    }
+
+    /// Keeps a picture's buffer from being written while it's shown, and
+    /// gives it back when dropped. A frame replaced before it's drawn is
+    /// dropped unread, which gives it back too.
+    pub struct Hold(Option<Box<dyn FnOnce() + Send>>);
+
+    impl Hold {
+        pub fn new(release: impl FnOnce() + Send + 'static) -> Self {
+            Self(Some(Box::new(release)))
+        }
+
+        /// Holds nothing: for a buffer whose producer reuses it on its own.
+        pub fn none() -> Self {
+            Self(None)
+        }
+    }
+
+    impl Drop for Hold {
+        fn drop(&mut self) {
+            if let Some(release) = self.0.take() {
+                release();
+            }
+        }
+    }
+
+    impl std::fmt::Debug for Hold {
+        fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            formatter.write_str(if self.0.is_some() {
+                "Hold"
+            } else {
+                "Hold(none)"
+            })
+        }
+    }
+
+    impl DmabufBuffer {
+        /// Each plane's file again, as an importer that takes ownership of
+        /// them wants; the buffer keeps its own.
+        pub fn dup_planes(&self) -> std::io::Result<Vec<DmabufPlane>> {
+            self.planes
+                .iter()
+                .map(|plane| {
+                    Ok(DmabufPlane {
+                        fd: plane.fd.try_clone()?,
+                        offset: plane.offset,
+                        stride: plane.stride,
+                    })
+                })
+                .collect()
+        }
+    }
+}
