@@ -1,7 +1,7 @@
 use super::*;
 
 impl Session {
-    pub(super) fn answer_app(&mut self, shared: &Shared, call: HostCall) -> HostReturn {
+    pub(super) fn answer_app(&self, shared: &Shared, call: HostCall) -> HostReturn {
         match call.method.as_str() {
             call::method::APP_NOW => HostReturn::Ok(serde_json::json!(
                 std::time::SystemTime::now()
