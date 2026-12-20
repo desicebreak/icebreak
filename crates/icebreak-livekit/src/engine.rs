@@ -49,7 +49,6 @@ pub(crate) struct Engine {
     subscribed: HashMap<Mid, Subscribed>,
     /// m-lines whose track's publisher the server hasn't announced yet.
     unresolved: Vec<(Mid, String)>,
-    subscriber_trickled: bool,
     events: mpsc::UnboundedSender<RoomEvent>,
 }
 
@@ -69,7 +68,6 @@ impl Engine {
             participants: HashMap::new(),
             subscribed: HashMap::new(),
             unresolved: Vec::new(),
-            subscriber_trickled: false,
             events,
         }
     }
@@ -94,7 +92,12 @@ impl Engine {
                     Some(SignalEvent::Close(reason)) => break format!("signal closed: {reason}"),
                     None => break "signal closed".to_owned(),
                 },
-                Some((role, event)) = peers.recv() => self.peer(role, event),
+                Some((role, event)) = peers.recv() => match event {
+                    PeerEvent::LocalCandidate(candidate) => {
+                        self.shared.gathered(role, candidate).await;
+                    }
+                    event => self.peer(role, event),
+                },
             }
         };
         info!(reason, "left the room");
@@ -155,7 +158,7 @@ impl Engine {
         None
     }
 
-    async fn answer(&mut self, offer: proto::SessionDescription) {
+    async fn answer(&self, offer: proto::SessionDescription) {
         debug!(id = offer.id, "subscriber offer");
         tracing::trace!(sdp = offer.sdp, "subscriber offer SDP");
         let sdp = offer.sdp;
@@ -175,12 +178,7 @@ impl Engine {
                         mid_to_track_id: HashMap::new(),
                     }))
                     .await;
-                if !self.subscriber_trickled {
-                    self.subscriber_trickled = true;
-                    self.shared
-                        .trickle(Role::Subscriber, &self.subscriber)
-                        .await;
-                }
+                self.shared.negotiated(Role::Subscriber).await;
             }
             Err(error) => warn!(%error, "couldn't answer the subscriber offer"),
         }
@@ -266,6 +264,7 @@ impl Engine {
 
     fn peer(&mut self, role: Role, event: PeerEvent) {
         match (role, event) {
+            (_, PeerEvent::LocalCandidate(_)) => {}
             (Role::Subscriber, PeerEvent::Connected) => self.emit(RoomEvent::Connected),
             (role, PeerEvent::Connected) => debug!(?role, "connected"),
             (role, PeerEvent::Disconnected) => warn!(?role, "peer connection lost"),

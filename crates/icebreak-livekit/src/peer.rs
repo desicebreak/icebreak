@@ -1,26 +1,27 @@
-//! One str0m peer connection on its own UDP socket, driven by a task.
+//! One str0m peer connection on its own sockets, driven by a task.
 //!
-//! str0m is sans-I/O: this task owns the socket and the `Rtc`, feeds it
-//! datagrams, commands and timeouts one at a time, and drains its output
-//! after each, as str0m requires. The room talks to it over channels only.
+//! str0m is sans-I/O: this task owns the sockets ([`Net`]) and the `Rtc`,
+//! feeds it datagrams, commands and timeouts one at a time, and drains its
+//! output after each, as str0m requires. The room talks to it over channels
+//! only.
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Instant;
 
+use livekit_protocol as proto;
 use str0m::change::{SdpAnswer, SdpOffer, SdpPendingOffer};
 use str0m::channel::{ChannelConfig, Reliability};
 use str0m::format::Codec;
 use str0m::media::{Direction, Frequency, MediaKind, MediaTime, Mid};
 use str0m::net::{Protocol, Receive};
 use str0m::{Candidate, Event, IceConnectionState, Input, Output, Rtc, RtcConfig};
-use tokio::net::UdpSocket;
 use tokio::sync::{mpsc, oneshot};
 use tracing::{debug, trace, warn};
 
 use crate::Error;
-use crate::signal::local_address_towards;
+use crate::net::{Connectivity, Net, NetEvent};
 
 /// Which of the two LiveKit connections a peer is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,6 +30,15 @@ pub(crate) enum Role {
     Publisher,
     /// Carries what this side receives; the server offers.
     Subscriber,
+}
+
+impl Role {
+    pub(crate) fn index(self) -> usize {
+        match self {
+            Self::Publisher => 0,
+            Self::Subscriber => 1,
+        }
+    }
 }
 
 /// What the room asks of a peer.
@@ -69,6 +79,8 @@ pub(crate) enum Command {
 /// What a peer tells the room.
 #[derive(Debug)]
 pub(crate) enum PeerEvent {
+    /// A local candidate gathered, to trickle to the server.
+    LocalCandidate(Candidate),
     Connected,
     Disconnected,
     /// The remote side offered an m-line, or reused one for another track.
@@ -93,21 +105,20 @@ pub(crate) enum PeerEvent {
 /// A running peer connection.
 pub(crate) struct Peer {
     commands: mpsc::Sender<Command>,
-    local_candidate: Candidate,
 }
 
 impl Peer {
-    /// Opens the socket on the interface towards `server` and starts the task.
+    /// Opens the sockets towards `server` and starts the task. Candidates
+    /// come as [`PeerEvent::LocalCandidate`] as they are gathered.
     pub(crate) async fn start(
         role: Role,
         server: SocketAddr,
+        connectivity: Connectivity,
+        ice_servers: &[proto::IceServer],
         events: mpsc::UnboundedSender<(Role, PeerEvent)>,
     ) -> Result<Self, Error> {
-        let socket = UdpSocket::bind(SocketAddr::new(local_address_towards(server)?, 0)).await?;
-        let local = socket.local_addr()?;
-        let local_candidate = Candidate::host(local, "udp")
-            .map_err(|error| Error::Protocol(format!("host candidate: {error}")))?;
-        let mut rtc = RtcConfig::new()
+        let net = Net::open(server, connectivity, ice_servers).await?;
+        let rtc = RtcConfig::new()
             .set_crypto_provider(Arc::new(str0m::crypto::from_feature_flags()))
             .clear_codecs()
             .enable_opus(true, false)
@@ -115,17 +126,9 @@ impl Peer {
             // decodes and every GPU encodes. Declared, not used yet.
             .enable_h264(true)
             .build(Instant::now());
-        rtc.add_local_candidate(local_candidate.clone());
         let (commands, receiver) = mpsc::channel(64);
-        tokio::spawn(drive(role, rtc, socket, local, receiver, events));
-        Ok(Self {
-            commands,
-            local_candidate,
-        })
-    }
-
-    pub(crate) fn local_candidate(&self) -> &Candidate {
-        &self.local_candidate
+        tokio::spawn(drive(role, rtc, net, receiver, events));
+        Ok(Self { commands })
     }
 
     /// A sender for commands that need no answer, such as frames.
@@ -158,11 +161,17 @@ struct Driver {
     offered: HashMap<Mid, String>,
 }
 
+/// What woke the driver.
+enum Woke {
+    Net(NetEvent),
+    Command(Option<Command>),
+    Timeout,
+}
+
 async fn drive(
     role: Role,
     rtc: Rtc,
-    socket: UdpSocket,
-    local: SocketAddr,
+    mut net: Net,
     mut commands: mpsc::Receiver<Command>,
     events: mpsc::UnboundedSender<(Role, PeerEvent)>,
 ) {
@@ -180,22 +189,28 @@ async fn drive(
         warn!(?role, %error, "couldn't start the peer connection");
         return;
     }
-    let mut buffer = vec![0; 2_000];
-    loop {
-        let Some(deadline) = driver.drain(&socket).await else {
-            break;
+    net.start(Instant::now());
+    while let Some(deadline) = driver.drain(&mut net) {
+        let deadline = net.timeout().map_or(deadline, |turn| turn.min(deadline));
+        let woke = tokio::select! {
+            event = net.next() => Woke::Net(event),
+            command = commands.recv() => Woke::Command(command),
+            () = tokio::time::sleep_until(tokio::time::Instant::from_std(deadline)) => Woke::Timeout,
         };
-        tokio::select! {
-            received = socket.recv_from(&mut buffer) => match received {
-                Ok((length, source)) => driver.receive(&buffer[..length], source, local),
-                Err(error) => debug!(?role, %error, "receive failed"),
-            },
-            command = commands.recv() => match command {
-                Some(Command::Close) | None => break,
-                Some(command) => driver.command(command),
-            },
-            () = tokio::time::sleep_until(tokio::time::Instant::from_std(deadline)) => {
-                if let Err(error) = driver.rtc.handle_input(Input::Timeout(Instant::now())) {
+        match woke {
+            Woke::Net(NetEvent::Receive {
+                proto,
+                source,
+                destination,
+                data,
+            }) => driver.receive(proto, &data, source, destination),
+            Woke::Net(NetEvent::Candidate(candidate)) => driver.gathered(candidate),
+            Woke::Command(Some(Command::Close) | None) => break,
+            Woke::Command(Some(command)) => driver.command(command),
+            Woke::Timeout => {
+                let now = Instant::now();
+                net.handle_timeout(now);
+                if let Err(error) = driver.rtc.handle_input(Input::Timeout(now)) {
                     warn!(?role, %error, "timeout handling failed");
                 }
             }
@@ -208,18 +223,11 @@ async fn drive(
 impl Driver {
     /// Drains str0m's output until it asks for a timeout. `None` once the
     /// connection is over.
-    async fn drain(&mut self, socket: &UdpSocket) -> Option<Instant> {
+    fn drain(&mut self, net: &mut Net) -> Option<Instant> {
         loop {
             match self.rtc.poll_output() {
                 Ok(Output::Timeout(deadline)) => return Some(deadline),
-                Ok(Output::Transmit(transmit)) => {
-                    if let Err(error) = socket
-                        .send_to(&transmit.contents, transmit.destination)
-                        .await
-                    {
-                        trace!(role = ?self.role, %error, "send failed");
-                    }
-                }
+                Ok(Output::Transmit(transmit)) => net.send(transmit),
                 Ok(Output::Event(event)) => self.event(event),
                 Err(error) => {
                     warn!(role = ?self.role, %error, "peer connection failed");
@@ -230,7 +238,23 @@ impl Driver {
         }
     }
 
-    fn receive(&mut self, datagram: &[u8], source: SocketAddr, destination: SocketAddr) {
+    /// Adds a gathered candidate and has the room trickle it.
+    fn gathered(&mut self, candidate: Candidate) {
+        debug!(role = ?self.role, candidate = candidate.to_sdp_string(), "local candidate");
+        if let Some(added) = self.rtc.add_local_candidate(candidate) {
+            let _ = self
+                .events
+                .send((self.role, PeerEvent::LocalCandidate(added.clone())));
+        }
+    }
+
+    fn receive(
+        &mut self,
+        proto: Protocol,
+        datagram: &[u8],
+        source: SocketAddr,
+        destination: SocketAddr,
+    ) {
         let Ok(contents) = datagram.try_into() else {
             trace!(role = ?self.role, "ignored a datagram str0m doesn't demultiplex");
             return;
@@ -238,7 +262,7 @@ impl Driver {
         let input = Input::Receive(
             Instant::now(),
             Receive {
-                proto: Protocol::Udp,
+                proto,
                 source,
                 destination,
                 contents,

@@ -37,18 +37,16 @@ than frames, and its cryptography is `ring` or aws-lc-rs only.
 
 `Room::connect(url, token, options)` connects LiveKit's Rust signal client
 (`livekit-api` 0.5.3's `SignalClient`, pure Rust: tokio-tungstenite and
-rustls) and opens two str0m peer connections, each on its own UDP socket and
-task (`peer.rs`):
+rustls) and opens two str0m peer connections, each on its own sockets and
+task (`peer.rs`, `net.rs`):
 
 - the **subscriber**, which the server offers as soon as the client joins
   (data channels first, then an m-line per subscribed track);
 - the **publisher**, which the engine offers when something is published,
   with LiveKit's `_reliable` and `_lossy` data channels in its first offer.
 
-Each socket binds to the interface the system routes to the signal server
-(`signal.rs`), preferring IPv4, and its host candidate goes in the SDP and as
-a trickle. The server's candidates arrive as trickles in the browser's JSON
-form. A peer task feeds str0m one input at a time (a datagram, a command
+The server's candidates arrive as trickles in the browser's JSON form; how
+the peers reach it is under [Connectivity](#connectivity). A peer task feeds str0m one input at a time (a datagram, a command
 from the room, or a timeout) and drains its output after each, as str0m
 requires; the first input is a timeout, without which str0m's ICE agent has
 no clock and an answering peer never starts its checks.
@@ -67,6 +65,29 @@ The publisher connects in about 50 ms on the local stack, the subscriber
 about a second after it: the server's subscriber ICE is slower, as it was for
 libwebrtc with two peer connections. LiveKit's single peer connection mode,
 which the libwebrtc path uses, is not implemented here yet.
+
+## Connectivity
+
+Each peer gathers its own candidates (`net.rs`, `turn.rs`) and trickles each
+as it comes; candidates gathered before the peer's first offer and answer
+wait for them:
+
+- **host**: a UDP socket on the interface the system routes to the signal
+  server (`signal.rs`), preferring IPv4;
+- **server-reflexive**: the address a STUN Binding to each server in the join
+  response reports, from that socket;
+- **relayed**: an allocation on each TURN server in the join response (UDP
+  only), over that socket. webrtc-rs's sans-I/O `rtc-turn` speaks TURN
+  beside str0m, which has no client: Send indications, then ChannelData once
+  a channel is bound, with permissions asked for as ICE first checks a peer;
+- **ICE over TCP**: an active TCP candidate (RFC 6544). When ICE checks one of
+  the server's passive TCP candidates, the peer opens a connection to it and
+  frames each packet with its length (RFC 4571).
+
+str0m pairs and picks among them; the peer routes each packet it sends by
+its protocol and source address. `ConnectOptions::connectivity` turns kinds
+off, and `ConnectOptions::ice_servers` adds STUN or TURN servers to those
+LiveKit names.
 
 ## Audio
 
@@ -148,10 +169,8 @@ only, so nothing in the program uses this one yet.
 - **Video**: the hardware layer above, H264 simulcast (three layers, one
   encode each), dynacast, `UpdateTrackSettings` from constraints, and
   keyframe requests both ways.
-- **Connectivity**: one host candidate on one interface. No server-reflexive
-  candidates from the join response's STUN servers, no TURN (str0m has no
-  client; `rtc-turn`, webrtc-rs's sans-I/O client, could supply relayed
-  candidates), no ICE over TCP.
+- **Connectivity**: host candidates on one interface; no TURN over TCP or
+  TLS (`turns:`).
 - **Resilience**: no resume or full reconnect, no ICE restart; a closed
   signal connection ends the room.
 - **Single peer connection mode**, which saves the second ICE and DTLS
@@ -165,12 +184,22 @@ only, so nothing in the program uses this one yet.
 
 ## Tests
 
-Both live tests need the local stack (`scripts/test-stack up`).
+The live tests need the local stack (`scripts/test-stack up`), and the TURN
+one a TURN server that relays to loopback peers. LiveKit's own TURN server
+doesn't relay to the SFU inside the stack's container, for libwebrtc either,
+so the test uses coturn on the host:
+
+```sh
+nix shell nixpkgs#coturn --command turnserver -n --listening-ip=127.0.0.1 \
+  --listening-port=3479 --relay-ip=127.0.0.1 --allow-loopback-peers \
+  --lt-cred-mech --user=icebreak:icebreak --realm=icebreak --no-tls --no-dtls \
+  --min-port=50200 --max-port=50250 --no-cli
+```
 
 ```sh
 # The engine and the libwebrtc path (the `livekit` crate) in one room:
-# each sends a tone and must hear the other's, in the clear and encrypted
-# under a shared key.
+# each sends a tone and must hear the other's: in the clear, encrypted under
+# a shared key, over ICE-TCP alone, and through TURN alone.
 cargo test --profile fast -p icebreak-livekit --test live_libwebrtc -- --ignored --nocapture
 # Two disposable Matrix accounts through RustLiveKitTransport, with SFU tokens
 # from the authorisation service and media under per-participant keys.
@@ -182,7 +211,8 @@ cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc rust_
 ## Licences
 
 `icebreak-livekit` is GPL-3.0-or-later and depends on no MatrixRTC crate.
-str0m and its crates are MIT or Apache-2.0, ropus BSD-3-Clause. The
+str0m, webrtc-rs's `rtc-turn` and their crates are MIT or Apache-2.0,
+ropus BSD-3-Clause. The
 transport in `icebreak-matrix` implements matrix-rust-rtc's traits
 (AGPL-3.0-only or Element's commercial licence), which Icebreak already links
 through the vendored `matrix-rtc-livekit`; it adds no new licence to the

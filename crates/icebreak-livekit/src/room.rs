@@ -1,7 +1,7 @@
 //! Joining a room, publishing, leaving.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -15,6 +15,7 @@ use crate::Error;
 use crate::audio::{AudioCodecs, Ropus};
 use crate::e2ee::KeyRing;
 use crate::engine::Engine;
+use crate::net::{Connectivity, IceServer};
 use crate::peer::{Command, Peer, Role};
 use crate::signal::{candidate_init, server_address};
 use crate::track::{LocalAudioTrack, RemoteAudioTrack, TrackSource};
@@ -33,6 +34,10 @@ pub struct ConnectOptions {
     /// Encrypt published frames and decrypt encrypted tracks with these
     /// keys, as LiveKit's E2EE does. `None` sends in the clear.
     pub encryption: Option<Arc<KeyRing>>,
+    /// Which ways the peer connections may reach the server.
+    pub connectivity: Connectivity,
+    /// STUN and TURN servers to use besides those the server names.
+    pub ice_servers: Vec<IceServer>,
 }
 
 impl Default for ConnectOptions {
@@ -41,6 +46,8 @@ impl Default for ConnectOptions {
             auto_subscribe: true,
             audio_codecs: Arc::new(Ropus),
             encryption: None,
+            connectivity: Connectivity::default(),
+            ice_servers: Vec::new(),
         }
     }
 }
@@ -127,8 +134,17 @@ pub(crate) struct Shared {
     pub(crate) answer: Mutex<Option<oneshot::Sender<String>>>,
     /// Waits for `TrackPublished`, by the track's `cid`.
     pub(crate) published: Mutex<HashMap<String, oneshot::Sender<proto::TrackInfo>>>,
-    publisher_trickled: AtomicBool,
+    /// Each peer's gathered candidates, by role, until it has negotiated.
+    trickles: Mutex<[Trickles; 2]>,
     offer_id: AtomicU32,
+}
+
+/// One peer's local candidates: held until its first offer and answer,
+/// then trickled as they come.
+#[derive(Default)]
+struct Trickles {
+    ready: bool,
+    waiting: Vec<str0m::Candidate>,
 }
 
 impl Shared {
@@ -150,20 +166,44 @@ impl Shared {
         self.publisher
             .ask(|reply| Command::AcceptAnswer { sdp, reply })
             .await?;
-        if !self.publisher_trickled.swap(true, Ordering::AcqRel) {
-            self.trickle(Role::Publisher, &self.publisher).await;
-        }
+        self.negotiated(Role::Publisher).await;
         Ok(())
     }
 
-    pub(crate) async fn trickle(&self, role: Role, peer: &Peer) {
+    /// Trickles `candidate`, or holds it until `role`'s peer has negotiated.
+    pub(crate) async fn gathered(&self, role: Role, candidate: str0m::Candidate) {
+        {
+            let mut trickles = lock(&self.trickles);
+            let trickles = &mut trickles[role.index()];
+            if !trickles.ready {
+                trickles.waiting.push(candidate);
+                return;
+            }
+        }
+        self.trickle(role, &candidate).await;
+    }
+
+    /// `role`'s peer has offered and answered: trickles what it gathered.
+    pub(crate) async fn negotiated(&self, role: Role) {
+        let waiting = {
+            let mut trickles = lock(&self.trickles);
+            let trickles = &mut trickles[role.index()];
+            trickles.ready = true;
+            std::mem::take(&mut trickles.waiting)
+        };
+        for candidate in waiting {
+            self.trickle(role, &candidate).await;
+        }
+    }
+
+    async fn trickle(&self, role: Role, candidate: &str0m::Candidate) {
         let target = match role {
             Role::Publisher => proto::SignalTarget::Publisher,
             Role::Subscriber => proto::SignalTarget::Subscriber,
         };
         self.signal
             .send(Request::Trickle(proto::TrickleRequest {
-                candidate_init: candidate_init(peer.local_candidate()),
+                candidate_init: candidate_init(candidate),
                 target: target as i32,
                 r#final: false,
             }))
@@ -221,8 +261,19 @@ impl Room {
         let (signal, join, signal_events) =
             SignalClient::connect(url, token, signal_options, None).await?;
         let (peer_events, peer_receiver) = mpsc::unbounded_channel();
-        let publisher = Peer::start(Role::Publisher, server, peer_events.clone()).await?;
-        let subscriber = Peer::start(Role::Subscriber, server, peer_events).await?;
+        let mut ice = join.ice_servers.clone();
+        ice.extend(options.ice_servers.iter().map(IceServer::to_proto));
+        let (connectivity, ice) = (options.connectivity, &ice);
+        let publisher = Peer::start(
+            Role::Publisher,
+            server,
+            connectivity,
+            ice,
+            peer_events.clone(),
+        )
+        .await?;
+        let subscriber =
+            Peer::start(Role::Subscriber, server, connectivity, ice, peer_events).await?;
         let local = join.participant.unwrap_or_default();
         if let Some(keys) = &options.encryption {
             keys.set_local_identity(&local.identity);
@@ -233,7 +284,7 @@ impl Room {
             negotiation: tokio::sync::Mutex::new(()),
             answer: Mutex::new(None),
             published: Mutex::new(HashMap::new()),
-            publisher_trickled: AtomicBool::new(false),
+            trickles: Mutex::default(),
             offer_id: AtomicU32::new(0),
         });
         let (events, receiver) = mpsc::unbounded_channel();

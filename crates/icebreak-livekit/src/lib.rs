@@ -18,13 +18,16 @@ mod audio;
 mod e2ee;
 mod engine;
 mod error;
+mod net;
 mod peer;
 mod room;
 mod signal;
 mod track;
+mod turn;
 
 pub use audio::{AudioCodecs, AudioDecoder, AudioEncoder, Ropus};
 pub use e2ee::KeyRing;
 pub use error::Error;
+pub use net::{Connectivity, IceServer};
 pub use room::{ConnectOptions, Room, RoomEvent, RoomEvents, Speaker};
 pub use track::{LocalAudioTrack, PcmFrame, RemoteAudioTrack, TrackSource};

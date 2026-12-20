@@ -8,9 +8,12 @@
 //! ```
 //!
 //! The Rust side publishes a 440 Hz tone, the libwebrtc side 660 Hz, and each
-//! must receive the other's tone, not its own and not silence: once in the
-//! clear, and once with LiveKit's frame encryption under a shared key, which
-//! checks the frame format against libwebrtc's frame cryptor.
+//! must receive the other's tone, not its own and not silence: in the clear;
+//! with LiveKit's frame encryption under a shared key, which checks the frame
+//! format against libwebrtc's frame cryptor; and with the Rust side limited
+//! to ICE over TCP, then to a TURN relay. The TURN test needs a TURN server
+//! with loopback peers allowed (`ICEBREAK_TURN_URL`, `_USER`, `_PASSWORD`);
+//! docs/matrix/rust-webrtc.md gives a coturn command.
 //! `ICEBREAK_LIVEKIT_URL`, `_KEY` and `_SECRET` point it at another server.
 
 use std::sync::Arc;
@@ -18,7 +21,8 @@ use std::time::Duration;
 
 use futures_util::StreamExt;
 use icebreak_livekit::{
-    ConnectOptions, KeyRing, Room as RustRoom, RoomEvent as RustEvent, TrackSource,
+    ConnectOptions, Connectivity, IceServer, KeyRing, Room as RustRoom, RoomEvent as RustEvent,
+    TrackSource,
 };
 use livekit::e2ee::key_provider::{KeyDerivationAlgorithm, KeyProvider, KeyProviderOptions};
 use livekit::e2ee::{E2eeOptions, EncryptionType};
@@ -106,16 +110,38 @@ fn assert_hears(who: &str, samples: &[i16], expected: f32, other: f32) {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "needs a LiveKit server: scripts/test-stack up"]
 async fn rust_engine_and_libwebrtc_hear_each_other() {
-    hear_each_other(false).await;
+    hear_each_other("clear", false, Connectivity::default()).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "needs a LiveKit server: scripts/test-stack up"]
 async fn rust_engine_and_libwebrtc_hear_each_other_encrypted() {
-    hear_each_other(true).await;
+    hear_each_other("encrypted", true, Connectivity::default()).await;
 }
 
-async fn hear_each_other(encrypted: bool) {
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs a LiveKit server: scripts/test-stack up"]
+async fn rust_engine_and_libwebrtc_hear_each_other_over_ice_tcp() {
+    let tcp_only = Connectivity {
+        udp: false,
+        tcp: true,
+        relay: false,
+    };
+    hear_each_other("tcp", false, tcp_only).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs a LiveKit server and a TURN server: docs/matrix/rust-webrtc.md"]
+async fn rust_engine_and_libwebrtc_hear_each_other_through_turn() {
+    let relay_only = Connectivity {
+        udp: false,
+        tcp: false,
+        relay: true,
+    };
+    hear_each_other("turn", false, relay_only).await;
+}
+
+async fn hear_each_other(name: &str, encrypted: bool, connectivity: Connectivity) {
     let _ = tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_env("ICEBREAK_LOG")
@@ -123,7 +149,7 @@ async fn hear_each_other(encrypted: bool) {
         )
         .try_init();
     let url = setting("ICEBREAK_LIVEKIT_URL", "ws://localhost:17880");
-    let room = format!("rust-webrtc-{}-{encrypted}", std::process::id());
+    let room = format!("rust-webrtc-{}-{name}", std::process::id());
     let api = url.replacen("ws", "http", 1);
     RoomClient::with_api_key(
         &api,
@@ -144,8 +170,22 @@ async fn hear_each_other(encrypted: bool) {
         keys.set_shared_key(0, SHARED_KEY);
         Arc::new(keys)
     });
+    let turn = IceServer {
+        urls: vec![setting(
+            "ICEBREAK_TURN_URL",
+            "turn:127.0.0.1:3479?transport=udp",
+        )],
+        username: setting("ICEBREAK_TURN_USER", "icebreak"),
+        credential: setting("ICEBREAK_TURN_PASSWORD", "icebreak"),
+    };
     let options = ConnectOptions {
         encryption,
+        connectivity,
+        ice_servers: if connectivity.relay && !connectivity.udp {
+            vec![turn]
+        } else {
+            Vec::new()
+        },
         ..ConnectOptions::default()
     };
     let (rust, mut rust_events) = RustRoom::connect(&url, &token(&room, "rust"), options)

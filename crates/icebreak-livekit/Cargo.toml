@@ -26,6 +26,7 @@ doctest = false
 anyhow.workspace = true
 # LiveKit's GCM frame encryption, in RustCrypto.
 aes-gcm = "0.11"
+bytes = "1"
 hkdf = "0.13"
 # Opus, the ropus wrapper Discord's calls use, behind the `AudioCodecs` seam.
 icebreak-opus = { path = "../icebreak-opus" }
@@ -33,6 +34,11 @@ icebreak-opus = { path = "../icebreak-opus" }
 # share one build of them.
 livekit-api = { version = "=0.5.3", features = ["signal-client-tokio", "rustls-tls-native-roots", "rustls-tls-webpki-roots"] }
 livekit-protocol = "=0.7.9"
+# TURN beside str0m, which has no client: webrtc-rs's sans-I/O one, with
+# aws-lc-rs, which rustls links here already, for its HMAC and MD5.
+rtc-shared = { version = "0.21.4", default-features = false }
+rtc-turn = { version = "0.21.4", default-features = false, features = ["crypto-aws-lc-rs"] }
+sansio = "1"
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
