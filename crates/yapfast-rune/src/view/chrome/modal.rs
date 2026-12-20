@@ -1,0 +1,79 @@
+//! A centred dialog over a dimmed window, shared by the chrome's dialogs.
+
+use rune::{El, col, el, row, text};
+
+use crate::{
+    look::{rgb, type_},
+    view::kit::{Kind, button},
+    window::Window,
+};
+
+/// `card` centred over a backdrop that dismisses with `dismiss` when pressed.
+pub(crate) fn backdrop(key: &str, card: El, dismiss: fn(&mut Window)) -> El {
+    el().w_full()
+        .h_full()
+        .absolute(0.0, 0.0)
+        .child(
+            el().key(format!("{key}/backdrop"))
+                .w_full()
+                .h_full()
+                .absolute(0.0, 0.0)
+                .fill(rgb(0x000000).alpha(0.55))
+                .on_press(dismiss),
+        )
+        .child(el().w_full().h_full().center().child(card))
+}
+
+/// The dialog's panel: a title, its body and a row of buttons.
+pub(crate) fn panel(w: &Window, key: &str, title: &str, body: Vec<El>, buttons: Vec<El>) -> El {
+    let look = &w.look;
+    let mut card = col()
+        .key(key.to_owned())
+        .w(w.card_width(440.0))
+        .padding(16.0)
+        .gap(12.0)
+        .radius(12.0)
+        .fill(look.raised)
+        .child(text(title.to_owned()).font(type_::TITLE).color(look.text));
+    for part in body {
+        card = card.child(part);
+    }
+    card.child(
+        row()
+            .w_full()
+            .gap(8.0)
+            .items_center()
+            .child(el().grow(1.0))
+            .children(buttons),
+    )
+}
+
+/// A paragraph of a dialog.
+pub(crate) fn words(w: &Window, words: impl Into<String>) -> El {
+    text(words.into())
+        .font(type_::ROW)
+        .color(w.look.secondary)
+        .wrap()
+        .w_full()
+}
+
+/// A confirm dialog's two buttons: Cancel and the action.
+pub(crate) fn choice(
+    w: &Window,
+    key: &str,
+    cancel: fn(&mut Window),
+    act: &str,
+    kind: Kind,
+    run: fn(&mut Window),
+) -> Vec<El> {
+    vec![
+        button(
+            &w.look,
+            &format!("{key}/cancel"),
+            yapfast_core::i18n::tr("Cancel"),
+            Kind::Plain,
+            Some(cancel),
+        ),
+        button(&w.look, &format!("{key}/confirm"), act, kind, Some(run)),
+    ]
+}

@@ -39,25 +39,20 @@ whole path.
 6. **A menu item, if it's one.** The variant and which menus offer it are
    in the core's `application/rooms.rs`, tested by
    `menus_offer_what_fits_their_conversation_or_server` in
-   `application/tests/menus.rs`. In `crates/yapfast-iced/src`, a new `MenuChoice`
-   needs its group for the lines between groups (`group_of`) and its label
-   (`label`), both in `place_menus.rs`, red if it destroys (`danger` in
-   `person_menu.rs`), and what it does: `place_menus::choose_place` for a
-   place's menu, `person_menu::choose_person` for a person's. A person's
-   choice also joins `person_menu::acts`, or its row shows greyed.
-7. **The window, in `crates/yapfast-iced`.** A view reads the core's state
-   from its `Ctx` (`ctx.state`) each time it's built, so a field of
-   `AppState` needs no copy on the way. What the person does is an `Event`
-   of the area's module, and the module's `update` dispatches the action
-   (`app.client.dispatch`, or `cx.dispatch` in a screen). Area code is free
-   functions in the area's own module, never methods of `App`; a dialog or
+   `application/tests/menus.rs`. In `crates/yapfast-rune/src/view/menu`, a new
+   `MenuChoice` needs its group for the lines between groups (`group_of`), its
+   label (`label`) and red if it destroys (`danger`), all in `labels.rs`, and
+   what it does: `choose_place` in `choose.rs` for a place's menu,
+   `choose_person` in `person.rs` for a person's. A person's choice also
+   joins `acts` in `person.rs`, or its row shows greyed.
+7. **The window, in `crates/yapfast-rune`.** A view reads the core's state
+   from the `Window` each time it's built, so a field of `AppState` needs no
+   copy on the way. What the person does is a handler of the area's module
+   in `area/`, which dispatches the action (`Window::dispatch`). A dialog or
    panel that opens over the window is a screen, which
    [Adding a screen](../client/structure.md#adding-a-screen) takes step by
-   step. The rail, the sidebar and the header are made again only when
-   `sync::lists_key` changes, and a member list row only when its member or
-   `looks::LooksMadeWith` does: what a new row shows joins those, or its
-   rows never refresh. Test it in `crates/yapfast-iced/src/tests/`, which
-   drives the window on the core's preview ([tests](../client/tests.md)).
+   step. Test it in `crates/yapfast-rune/src/tests/`, which drives the
+   window on the core's preview ([Rune](../client/rune.md)).
    `docs/architecture.md` has the path in full; `scripts/ui-session` shows
    it running against the fake.
 8. **The docs, in the same commit.** The section of the area doc

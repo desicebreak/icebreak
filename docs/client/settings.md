@@ -1,6 +1,6 @@
 # Settings
 
-Settings (`settings/`) is a card over the window dimmed by 70%, 72 px in
+Settings (`crates/yapfast-rune/src/view/settings/`) is a card over the window dimmed by 70%, 72 px in
 from its
 edges and at most 1400 px wide, centred; on its left, on the chat's ground, the account with Edit Profile,
 a search (see [Search](#search)), the sections under
@@ -16,13 +16,11 @@ closes it under the profile editor. Escape closes an open dropdown, then the
 username dialog, then stops recording a key, then Settings; so does a click
 outside or the close button.
 
-It's a screen on the contract in [Screens](structure.md#screens): its
-state (`Settings`)
-lives in the app's slot only while it's open, and closing it lets go of
+Its state lives only while it's open, and closing it lets go of
 the theme being edited, the camera being tried, the gate's meter and the
 recording. Each change is kept at once in
-`layout.toml` under its own key (`layout::Prefs` and
-`layout::Voice` read them) and handed to the core.
+`layout.toml` under its own key (`prefs.rs` and
+`voice_prefs.rs` read them) and handed to the core.
 
 ## Streamer mode
 
@@ -51,15 +49,15 @@ pointer reveal for Redacted off.
 
 ## Cards and rows
 
-A page is a column of cards (`form::section`, 24 px apart): a title in
+A page is a column of cards (24 px apart): a title in
 sentence case over a raised, bordered box whose rows a hairline divides.
-Every setting is one row (`form::setting`): its name and a hint of a line
+Every setting is one row: its name and a hint of a line
 or two on the left, its control at the row's end (a switch, a dropdown,
 a slider with its value beside it), and anything wider under them
 (`below`). A switch's whole row is a click.
 
 - A longer explanation sits behind the info button beside the name, one
-  open at a time (`Settings::more`), so a row's height doesn't depend on
+  open at a time, so a row's height doesn't depend on
   how much there is to say.
 - A setting that depends on another stays where it is and rests: its name
   greys, its control takes no click, and the reason takes the hint's place
@@ -69,47 +67,41 @@ a slider with its value beside it), and anything wider under them
   file, the tray's own icons.
 - A card whose settings aren't all at their defaults has Reset at its
   title's end, which puts back that card's settings alone
-  (`catalog::restore`; a device, a font, a theme or what the applied
+  (a device, a font, a theme or what the applied
   theme keeps for itself has no default and stays).
 - Voice & Video's Advanced and Advanced's Network are folded: the title
   is a button with a chevron, and a dot beside it says something inside
-  isn't at its default. What's open is kept while Settings is
-  (`Settings::folds`).
+  isn't at its default. What's open is kept while Settings is .
 - In a build with Matrix, a setting only Discord calls use has a
   "Discord" badge after its name. A build without Matrix shows none.
 
-`settings/catalog.rs` lists every setting once (`catalog!`): its key
-(`Key`), the card it's on (`Card`, which names its page), its name, hint,
-longer explanation and extra search words. A page draws a row from its
-key (`Page::row`, `Page::switch`, `Page::flip`), so the words, the NEW
-tag (`Key::tag`), the search and Reset all read the same table. Adding a
+`view/settings/catalog/table.rs` lists every setting once (`catalog!`): its key,
+the card it's on (which names its page), its name, hint, longer
+explanation and extra search words. A page draws a row from its key, so
+the words, the NEW tag, the search and Reset all read the same table. Adding a
 setting is a line there, a row on its page and, where it has a default,
 an arm in `restore`.
 
 ## Search
 
 The search box finds settings as well as pages. Each word typed has to be
-in a setting's name, hint, explanation, search words, card or page
-(`catalog::found`). While there's a query the page shows "Search
+in a setting's name, hint, explanation, search words, card or page. While there's a query the page shows "Search
 results": the matching settings grouped by page, each with its card as a
 badge, and the list on the left keeps the pages that hold one. Settings
-this build, desktop or account has no row for are left out
-(`Page::offers`). A click on a result (`Event::Jump`) opens its page,
+this build, desktop or account has no row for are left out. A click on a result opens its page,
 unfolds its card, scrolls to its row and tints it until another page
-shows; the row's place is read from the laid-out page by a widget
-operation (`Find`), then scrolled to (`Event::Reveal`). A setting on
+shows. A setting on
 Themes opens it on Installed, where its settings are.
 
 Two more kinds of result sit under their pages:
 
-- Keybinds' default shortcuts, found by name or by keys ("ctrl k",
-  `keybinds::shortcuts_found`), each with its keys as keycaps and its
+- Keybinds' default shortcuts, found by name or by keys ("ctrl k"), each with its keys as keycaps and its
   group as a badge. A click opens Keybinds at the shortcut's row, tinted
-  like a setting's (`Found::Shortcut`).
-- Places (`catalog::PLACES`): what a page has that isn't a setting, such
+  like a setting's.
+- Places: what a page has that isn't a setting, such
   as Sign out, the username, the main profile, connections, authorized
   apps, custom keybinds and Themes' tabs. A click opens the page
-  (`Event::Place`), on its tab for Themes, with nothing tinted. A place
+ , on its tab for Themes, with nothing tinted. A place
   that needs a Discord account shows only with one linked.
 
 Profiles' fields and the lists on Connected Apps aren't searched: a
@@ -117,8 +109,7 @@ place leads to the page and no further.
 
 ## Pages
 
-- My account (`pages/`, a file a page, with the preferences' changes in
-  its `mod.rs`), two cards. Account: who's signed in with Edit profile,
+- My account, two cards. Account: who's signed in with Edit profile,
   the Discord username with Edit, which opens Discord's "Change your
   username" dialog over Settings (see
   [Changing one's username](../discord/people.md#changing-ones-username)),
@@ -128,17 +119,17 @@ place leads to the page and no further.
   the account's avatar opens it in the image viewer. Switching Discord
   accounts keeps unsent text, replies and staged files per account for
   this run.
-- Profiles (`pages/profiles.rs`, the form in `profile/editor/page.rs`), as
+- Profiles (`profiles.rs`), as
   Discord's page: a Main Profile tab and a Per-server Profiles tab with a
   dropdown of the account's servers, each field under its heading with the
   card it makes beside it as a preview, and the bar that asks to save over its foot
   (it shakes, and the page stays, when a tab, a server, another section, Close
   or Escape would lose what's written). It opens the core's profile editor
-  in its page form (`ProfileEditor::page`), which a server's Edit server
-  profile menu entry asks for too (`Request::OpenSettings`); the card's Edit
+  in its page form, which a server's Edit server
+  profile menu entry asks for too; the card's Edit
   Profile still opens the card editor over the window. See
   [Editing one's server profile](../discord/people.md#editing-ones-server-profile).
-- Voice & Video (`voice.rs`), five cards in the order a call needs them.
+- Voice & Video (`voice/`), five cards in the order a call needs them.
   Devices: the microphone and speakers, each a dropdown of the devices the
   core lists (listed again as the page shows, and by Refresh devices at
   the card's title), each with its volume under it, which plays while
@@ -155,8 +146,7 @@ place leads to the page and no further.
   joining unmuted. Voice processing: noise suppression and its strength,
   evening out the voice and the room's echo, which rest, saying why, while
   the microphone goes out raw or in stereo. Video and streams: the camera
-  and its preview, filmed only while Test video is on (`camera:settings`
-  among the window's video sources, at 400 by 225), Encode streams with
+  and its preview, filmed only while Test video is on, Encode streams with
   the GPU and Enhanced live preview quality, which lifts the local
   preview's 720p and 30 fps caps for the next stream, up to its own size
   and frame rate. Hide cursor when sharing leaves the pointer out of
@@ -164,13 +154,9 @@ place leads to the page and no further.
   Advanced, folded: the voice modules (raw, stereo,
   bitrate, constant bitrate and boost; see
   [Voice modules](../discord/voice.md#voice-modules)), high packet
-  priority and, on Windows, Windows' own effects. Where no global key works
-  (the root crate's `keybinds` says why), the window's own key events
-  hold it while the window has the focus: an event
-  filter hands each key's scan code to the root crate with no message.
-  What the watcher tells of where keybinds work comes from its thread as
-  a message (`Message::Keybinds`), kept by the root (`keybinds.rs`) for
-  the note under the key whether Settings show or not.
+  priority and, on Windows, Windows' own effects. Where no global key works, the window's own key events
+  hold it while the window has the focus, and the note under the key says
+  where keybinds work.
   Record keybind records it as the Keybinds page records one (below).
 - Keybinds (`keybinds.rs`), as Discord's page: a Custom keybinds card
   with Add a Keybind at its title's end, and each keybind in a row with its action
@@ -181,10 +167,9 @@ place leads to the page and no further.
   while the desktop runs them; over them, where keybinds work. Recording takes the keys pressed
   together, wherever the keys are, up to four, showing them as they're
   pressed, and ends once they're all up again (or the focus goes);
-  Escape, pressed first, stops without changing anything; on Windows
-  Mouse 4 and 5 record too. Each key is its scan code as winit gives it
-  (iced's key codes are winit's by name), its name and its keysym, as the
-  core's `keybinds::Key` keeps it, and the keybinds are kept in
+  Escape, pressed first, stops without changing anything; the page records
+  keys only, not mouse buttons (a bound Mouse 4 or 5 is still heard). Each key is kept as its scan code, its name
+  and its keysym, and the keybinds are kept in
   `layout.toml` as `keybinds`. While one records, keybinds rest (the root
   crate's `pause`). The root crate's watcher watches push to talk's and
   the page's as one list, started again as they change; a toggle's press
@@ -194,12 +179,11 @@ place leads to the page and no further.
   `assets/keybinds/default.toml`, its words and order, keeping those the
   app has): the shortcut-list key in a card of
   its own, then Messages, Navigation, Chat, Voice and Video, and
-  Miscellaneous. Each group is a card (`form::section`) of rows, labels on
+  Miscellaneous. Each group is a card of rows, labels on
   the left and individual keycaps on the right; alternative chords stack
   vertically. The search finds them (see [Search](#search)).
   Ctrl+/ opens this page from the workspace, where Discord opens a dialog
-  with the same list. These shortcuts run through `shortcuts.rs`, which
-  matches that file's bindings, only in the focused window, including when
+  with the same list. These shortcuts match that file's bindings, only in the focused window, including when
   a text field captures the key (but Ctrl+E a field took stays the
   field's, which opens the picker for it); chat actions wait while a dialog takes keys,
   and all built-ins rest while recording.
@@ -208,35 +192,37 @@ place leads to the page and no further.
   while link previews are off." where a card was the whole message),
   Discord's Show user avatars (`display_compact_avatars`, off), which
   only Compact uses, so in Default it rests on with Discord's note saying
-  where Compact is, long messages folding and boost gems in the member
-  list. Sending: sharing
+  where Compact is, long messages folding, Extra formatting (`extra_formatting`,
+  on: colours, labels and Copy on code, diagrams and math; see
+  `docs/discord/messages.md`), Number the lines of code (`code_line_numbers`,
+  off) and boost gems in the member list. Sending: sharing
   that this account types (off, the core's typing commands go nowhere),
   mentioning those replied to and tracking taken out of links. Shortcuts:
   peeking at channels, number keys for quick reactions and the DM list's
   box opening the quick switcher.
-- Language & Time (`pages/language_time.rs`) follows the system language
+- Language & Time follows the system language
   until the user picks a [language](../i18n.md). Choosing System language
   restores that default. Time format offers Auto, 12-hour and 24-hour.
   Auto is the default when `twelve_hour_clock` is unset in `layout.toml`.
-  It reads the system's format once (`system_clock.rs`): GNOME's `clock-format` or
+  It reads the system's format once: GNOME's `clock-format` or
   Cinnamon's `clock-use-24h`, else the locale's time format on Linux, the
   user locale's short time on Windows and macOS. A Show seconds switch
   follows. Date Format shows the language's default order until the user
   picks one. English defaults to month first with a 12-hour clock and day
   first with a 24-hour clock. Changes apply immediately.
-- Accessibility (`pages/accessibility.rs`), laid out as Discord's page
+- Accessibility, laid out as Discord's page
   with the parts Yapfast has: a preview of two messages at the text size,
   then the Reading card's text size in chat, a slider that stops only at
   Discord's sizes (12, 14, 15, 16, 18, 20 and 24 px, labelled under it),
   which the timeline's text and names take, their lines 1.3 times the
   text where that's more than the 19.5 px (names 20 px) they keep up to
-  15 px (`message::line_height`), kept as `chat_text_size` when it's let
+  15 px, kept as `chat_text_size` when it's let
   go. 15 px is the default, as Messages' Default was, where Discord's is
   16; a layout from before keeps its Small (14), Default or Large (18)
   from `text_size`. Then Scroll speed, which Discord's client hasn't: how
   far the mouse wheel or touchpad moves lists and message fields. Its slider
   stops at 25%, 50%, 100%, 150%, 200%, 250%, and 300%
-  (`flick::set_scroll_speed`), defaults to 100%, and is kept as `scroll_speed`.
+ , defaults to 100%, and is kept as `scroll_speed`.
   Then Discord's Visual density card: Chat message display, Default or
   Compact (`message_display_compact`, off as Discord's; the layout is in
   [the timeline](timeline.md)), and Space between message groups, a
@@ -254,7 +240,7 @@ place leads to the page and no further.
   Discord's note under their choice, until they're chosen again or
   reduced motion goes; Sync with computer setting (`sync_reduced_motion`,
   off by default, where Discord's is on), which follows what the desktop
-  asks for (the root crate's `motion.rs`: the portal's
+  asks for (the portal's
   `enable-animations`, or KDE's animation speed at 0, on Linux, "Show
   animations in Windows" there), read as the window opens and each time
   it takes the focus; turning it off keeps what the desktop said, and
@@ -268,8 +254,8 @@ place leads to the page and no further.
   Contrast, Always underline links and Minimum notification duration aren't
   there; its Display Name Styles is Appearance's Show name styles.
 - Notifications: desktop notifications, what they show of a message and,
-  on Windows, the taskbar's flash.
-- Sounds (`pages/sounds.rs`) has a dropdown for the sound set (which
+  on Windows, the taskbar's flash (`native.rs`: it starts when a message arrives while Yapfast isn't in front, and stops when the window is focused).
+- Sounds has a dropdown for the sound set (which
   plays a sound when chosen), Event volume, each sound's own volume with
   its play button, and Custom sound set, off until turned on. With it on,
   the incoming and outgoing DM call tones and each sound get a menu:
@@ -281,10 +267,9 @@ place leads to the page and no further.
   linked, a Soundboard card follows: the soundboard's volume (Discord
   keeps it; the slider follows a drag and what it's left at is sent) and
   the entrance sound for every server or one (Choose, with Nitro, opens
-  the sounds Discord has as the call's soundboard does,
-  `soundboard::sound_board`, a click choosing one). Opening Sounds asks
+  the sounds Discord has as the call's soundboard does, a click choosing one). Opening Sounds asks
   Discord for its sounds.
-- Advanced (`pages/advanced.rs`). Performance has the renderer's switch:
+- Advanced. Performance has the renderer's switch (Render with the GPU):
   while it differs from the renderer drawing, when it takes effect and
   Restart Yapfast. Network, folded, for places where Discord is blocked,
   says first that it's off Discord's own path: sending packets before
@@ -297,7 +282,7 @@ place leads to the page and no further.
   Developer has Developer Mode, Open Discord links in Yapfast (outside
   the preview) and the log's level; the Log card under it shows the log
   with Copy and Clear.
-- Appearance (`appearance.rs`): each theme as a small window in its own
+- Appearance: each theme as a small window in its own
   colours, as many 150 px or wider across as fit, grouped by family with
   a separate group for custom themes. Each group is sorted by name, with
   Yap pinned first.
@@ -307,7 +292,7 @@ place leads to the page and no further.
   gains a check. Its full name stays beside the filter. New theme opens the
   editor on a copy of the theme shown (Start
   from takes another, and its name unless it was renamed); each custom
-  theme's pencil edits it. A colour's swatch opens its `ColourPad` card and
+  theme's pencil edits it. A colour's swatch opens its colour card and
   its field shows its change at once, or says "Not a colour"; Save keeps the
   theme among the person's own and chooses it, Cancel (or leaving Appearance
   or Settings) shows the theme from before, and a saved one's Delete asks
@@ -315,13 +300,12 @@ place leads to the page and no further.
   The editor's Export and Copy share a theme through a file or the clipboard
   (see [themes](../themes.md#sharing-themes)). A line under the title says
   how it went. Then
-  Font (`font.rs`): Choose font files opens the system's file dialog for TTF,
+  Font: Choose font files opens the system's file dialog for TTF,
   OTF, TTC and WOFF files, which draw the whole window in
   their font; each file is listed with the faces it gave and a Remove, a file
   that isn't a font is left out with the reason under the list, and Reset to
-  default goes back to DM Sans. The paths are kept as `ui_font_files` in
-  `layout.toml` and loaded at startup; the rows are measured again as the
-  text size's change does. The Font smoothing list offers None, Grayscale
+  default goes back to the default font. The paths are kept as `ui_font_files` in
+  `layout.toml` and loaded at startup. The Font smoothing list offers None, Grayscale
   (the default) and Subpixel. Changes take effect after restarting Yapfast.
   Subpixel samples each colour a third of a pixel apart in RGB order, for
   panels with red, green and blue stripes left to right. It works in
@@ -344,8 +328,8 @@ place leads to the page and no further.
   told of. The last, "Show connections on profile cards" (off by
   default), is the window's alone: the floating card lists the
   connections the profile already carries.
-- Window (`pages/window.rs`): what the desktop sees of Yapfast. Icons
-  (`desktop_icons.rs`): Application
+- Window: what the desktop sees of Yapfast. Icons
+ : Application
   icon shows the colours of the built-in themes as preview tiles, with Yap
   selected by default. The custom image is the last tile in the grid. The tray uses the application icon's selection by
   default. Turning off “Use the
@@ -375,30 +359,27 @@ place leads to the page and no further.
   blocked, five more at a time, each with Unblock. Whether someone is
   using the computer (`away.rs`): a key, a click or the
   wheel in the window counts, and so does any input anywhere on the
-  computer, as Discord's client reads it from the system (`system_idle`,
-  `src/idle.rs`: Windows' last input time; on Wayland the compositor's
-  idle notification, else GNOME's idle monitor; on X11 the screensaver
-  extension); once nobody has for 15 s, Discord hears since when, with
+  computer, as Discord's client reads it from the system (Rune's system idle time and, on Linux,
+  `src/idle.rs`: on Wayland the compositor's idle notification;
+  on X11 the screensaver extension; GNOME and KDE answer through Rune); once nobody has for 15 s, Discord hears since when, with
   idle while away, and goes AFK and idle on its own clock, and moving
   pictures hold still until someone is back. A build that can't ask the
-  system counts the window's input alone. Input in the window while someone
-  is using it costs no message, only a time noted; one timer checks it
-  against the system's, and while nobody is using it the system's is read
-  every 10 s, as Discord's client reads it, to see who is back.
+  system counts the window's input alone. While nobody is using the computer, the system's idle time is read every
+  10 s, as Discord's client reads it, to see who is back.
 - Game Activity: sharing the game played (Discord keeps it), the games
   named by hand, added, edited and removed, and the programs never shown as
   a game, added, removed and switched off to allow one again
   (`blocked_games`), which detection takes at once,
   and a menu of the games detected now to choose one from
-  (`Request::DetectedGamesMenu`, `MenuAct::BlockGame`).
+ .
 - Connected Apps, two cards. Connections: what they're for, the
   services to link and the accounts linked to the Discord account, a row
   each with its switches and its unlinking. Authorized apps: a search
   over the apps the account authorized, each a row opened to show what
   it may do and to deauthorize it; see
   [Connected Apps](../discord/people.md#connected-apps). The page keeps its
-  search and the app opened (`AppsView`); the lists are the core's
-  (`AppState::connected_apps`).
+  search and the app opened; the lists are the core's
+ .
 - About: the build with Copy version, the update switches, the releases
   (Updates in [the window](window.md#the-window-and-the-desktop)), the
   links and the icons' credits.
@@ -407,5 +388,4 @@ A setting that came with an update has a NEW tag after its name, and its
 page's row in the list one too, until Settings leaves that page; what was
 seen is kept in `layout.toml` (`seen_new`), with the version a fresh
 install has met (`first_version`). Which settings are tagged and when one
-is new is the core's (`yapfast_core::new_tags`); `form::new_tag` draws
-it.
+is new is the core's (`yapfast_core::new_tags`).

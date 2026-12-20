@@ -28,7 +28,8 @@ struct Entry {
 
 fn collect_entries(state: &AppState) -> Vec<Entry> {
     let mut entries = Vec::new();
-    for place in state.switcher_places() {
+    let mentioned = state.switcher_mentions().into_iter().map(Place::Room);
+    for place in state.switcher_places().into_iter().chain(mentioned) {
         match place {
             Place::Room(room) => {
                 let prefix = if room.direct {
@@ -101,7 +102,8 @@ impl Window {
     }
 
     pub fn step_switcher(&mut self, delta: isize) {
-        let count = self.client.state().switcher_places().len();
+        let state = self.client.state();
+        let count = state.switcher_places().len() + state.switcher_mentions().len();
         if count == 0 {
             self.switcher.chosen = 0;
             return;
@@ -111,7 +113,9 @@ impl Window {
     }
 
     pub fn go_switcher(&mut self) {
-        let places = self.client.state().switcher_places();
+        let state = self.client.state();
+        let mut places = state.switcher_places();
+        places.extend(state.switcher_mentions().into_iter().map(Place::Room));
         let Some(place) = places.get(self.switcher.chosen.min(places.len().saturating_sub(1)))
         else {
             return;
@@ -129,17 +133,32 @@ pub fn view(w: &Window) -> El {
     let state = w.client.state();
     let entries = collect_entries(state);
     let chosen = w.switcher.chosen.min(entries.len().saturating_sub(1));
+    let searching = !w.switcher.query.text.trim().is_empty();
 
+    let mentions_at = mentions_at(state, entries.len());
     let mut list = col().w_full().gap(4.0);
     if entries.is_empty() {
         list = list.child(
-            text(tr("No conversations match."))
-                .font(type_::ROW)
-                .color(look.muted)
-                .padding(10.0),
+            text(if searching {
+                tr("Nothing goes by that name.")
+            } else {
+                tr("No conversations match.")
+            })
+            .font(type_::ROW)
+            .color(look.muted)
+            .padding(10.0),
         );
     } else {
         for (index, entry) in entries.iter().enumerate() {
+            if mentions_at == Some(index) {
+                list = list.child(
+                    text(tr("MENTIONS"))
+                        .key("switcher/mentions")
+                        .font(type_::HEADING)
+                        .color(look.muted)
+                        .padding(8.0),
+                );
+            }
             let active = index == chosen;
             let id = entry.id.clone();
             let mut item = row()
@@ -177,9 +196,15 @@ pub fn view(w: &Window) -> El {
         }
     }
 
+    let hint = (!searching && !entries.is_empty()).then(|| {
+        text(tr("PREVIOUS CHANNELS"))
+            .key("switcher/previous")
+            .font(type_::HEADING)
+            .color(look.muted)
+    });
     let modal = col()
         .key("switcher")
-        .w(520.0)
+        .w(w.card_width(520.0))
         .max_h(520.0)
         .padding(16.0)
         .gap(10.0)
@@ -211,6 +236,7 @@ pub fn view(w: &Window) -> El {
                     Some(|w| w.dispatch(Action::CloseSwitcher)),
                 )),
         )
+        .children(hint)
         .child(
             col()
                 .key("switcher/list")
@@ -221,6 +247,14 @@ pub fn view(w: &Window) -> El {
                     stick_bottom: false,
                 })
                 .child(list),
+        )
+        .child(
+            text(tr(
+                "Start a search with @ for people, # for text channels, ! for voice channels or * for servers.",
+            ))
+            .font(type_::SMALL)
+            .color(look.muted)
+            .wrap(),
         );
 
     col()
@@ -231,4 +265,11 @@ pub fn view(w: &Window) -> El {
         .fill(look.rail.alpha(0.75))
         .center()
         .child(modal)
+}
+
+/// Where the Mentions heading goes: after the places found, when others
+/// mention this account (only with nothing searched for).
+fn mentions_at(state: &AppState, total: usize) -> Option<usize> {
+    let mentions = state.switcher_mentions().len();
+    (mentions > 0).then(|| total - mentions)
 }

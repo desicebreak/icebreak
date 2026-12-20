@@ -1,0 +1,78 @@
+//! The compact conversation's top bar: Back, the room's name, and a button
+//! that opens its actions in a sheet.
+
+use rune::{El, col, row, text};
+use yapfast_core::i18n::tr;
+
+use crate::{look::type_, window::Window};
+
+/// The smallest side of something a finger presses.
+pub const TAP: f32 = 44.0;
+
+/// The conversation header's actions (Threads, Pins, Members and the rest):
+/// a row side by side on the desktop, and in the compact layout a row that
+/// wraps, for the sheet to hold.
+pub fn tools(w: &Window) -> El {
+    if w.compact() {
+        row().gap(8.0).flex_wrap()
+    } else {
+        row().gap(8.0).items_center()
+    }
+}
+
+/// The round button of the bar: `glyph` in a `TAP`-sized target.
+fn button(w: &Window, key: &str, label: &str, glyph: &str) -> El {
+    let look = &w.look;
+    row()
+        .key(key)
+        .role("button")
+        .label(label)
+        .focusable(true)
+        .size(TAP, TAP)
+        .center()
+        .radius(TAP / 2.0)
+        .hover(look.hover)
+        .child(text(glyph).font(type_::HERO).color(look.secondary))
+}
+
+/// Back, as Escape is: the page above this one.
+pub fn back(w: &Window, key: &str) -> El {
+    button(w, key, tr("Back"), "‹").on_press(|w: &mut Window| {
+        w.escape();
+    })
+}
+
+/// The compact header: Back, the name, and More, which opens `tools` in a
+/// sheet. The sheet's actions are the desktop header's own buttons.
+pub fn header(w: &Window, title: El, tools: El) -> El {
+    *w.mobile.tools.borrow_mut() = Some(tools);
+    row()
+        .key("conversation/header")
+        .w_full()
+        .h(TAP + 8.0)
+        .px(4.0)
+        .gap(4.0)
+        .items_center()
+        .child(back(w, "mobile/back"))
+        .child(title.grow(1.0))
+        .child(
+            button(w, "mobile/more", tr("More"), "…")
+                .on_press(|w: &mut Window| w.mobile.more_open = !w.mobile.more_open),
+        )
+}
+
+/// The bar over a panel's page: Back, and a line under it.
+pub fn panel_bar(w: &Window) -> El {
+    col()
+        .key("mobile/panel-bar")
+        .w_full()
+        .child(
+            row()
+                .w_full()
+                .h(TAP + 8.0)
+                .px(4.0)
+                .items_center()
+                .child(back(w, "mobile/back")),
+        )
+        .child(super::super::kit::line(&w.look))
+}

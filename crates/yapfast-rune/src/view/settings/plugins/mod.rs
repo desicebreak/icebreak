@@ -1,0 +1,278 @@
+//! Settings → Plugins page: installed plugin list, search, safe-mode bulk
+//! toggle, local `.wasm` install, update-all, powerful capabilities switch,
+//! and drill-down into [`detail`].
+
+mod detail;
+
+use rune::{El, col, el, row, text, text_input};
+use yapfast_core::{
+    application::{Action, plugins::Action as PluginAction},
+    i18n::tr,
+    plugins::page::{Helper, Installed, Request, Status, Tone},
+};
+
+use crate::{
+    look::{Look, type_},
+    view::kit::{Kind, line, small_button},
+    window::Window,
+};
+
+pub(in crate::view::settings) fn plugins_page(w: &Window) -> El {
+    let Some(view) = w.plugins_ui.page.as_ref() else {
+        return col()
+            .w_full()
+            .gap(10.0)
+            .child(text(tr("Plugins")).font(type_::HEADING).color(w.look.muted))
+            .child(
+                text(tr("Loading installed plugins…"))
+                    .font(type_::ROW)
+                    .color(w.look.secondary),
+            );
+    };
+
+    if let Some(selected_id) = w.plugins_ui.selected.as_deref()
+        && let Some(plugin) = view.installed.iter().find(|p| p.id == selected_id)
+    {
+        return detail::view(w, plugin);
+    }
+
+    let look = &w.look;
+    let mut out = col().w_full().gap(12.0);
+
+    if let Some(banner) = helper_banner(look, &view.helper) {
+        out = out.child(banner);
+    }
+
+    let updatable = view.installed.iter().filter(|p| p.update.is_some()).count();
+    let mut actions = row().w_full().gap(8.0).items_center();
+    actions = actions.child(small_button(
+        look,
+        "settings/plugins/install-wasm",
+        tr("Install .wasm…"),
+        Kind::Primary,
+        |w| w.pick_plugin_wasm(),
+    ));
+    if updatable > 0 {
+        actions = actions.child(small_button(
+            look,
+            "settings/plugins/update-all",
+            format!("Update all ({updatable})"),
+            Kind::Plain,
+            |w| w.plugin_request(Request::UpdateAll),
+        ));
+    }
+    if !view.all_off.is_empty() {
+        actions = actions.child(small_button(
+            look,
+            "settings/plugins/turn-back-on",
+            tr("Turn them back on"),
+            Kind::Primary,
+            |w| w.plugin_request(Request::TurnBackOn),
+        ));
+    } else if view.installed.iter().any(|p| p.enabled) {
+        actions = actions.child(small_button(
+            look,
+            "settings/plugins/turn-all-off",
+            tr("Turn all off"),
+            Kind::Plain,
+            |w| w.plugin_request(Request::TurnAllOff),
+        ));
+    }
+    actions = actions.child(el().grow(1.0)).child(small_button(
+        look,
+        "settings/plugins/refresh",
+        tr("Refresh"),
+        Kind::Plain,
+        |w| w.refresh_plugin_page(),
+    ));
+    out = out.child(actions);
+
+    out = out.child(
+        text_input(&w.plugins_ui.search, type_::ROW)
+            .key("settings/plugins/search")
+            .label(tr("Search plugins"))
+            .placeholder(tr("Search installed plugins…"), look.faint)
+            .color(look.text)
+            .w_full()
+            .h(36.0)
+            .px(10.0)
+            .radius(6.0)
+            .fill(look.field)
+            .on_edit(|w: &mut Window| &mut w.plugins_ui.search),
+    );
+
+    let query = w.plugins_ui.search.text.trim().to_ascii_lowercase();
+    let shown: Vec<&Installed> = view
+        .installed
+        .iter()
+        .filter(|p| {
+            query.is_empty()
+                || p.name.to_ascii_lowercase().contains(&query)
+                || p.id.to_ascii_lowercase().contains(&query)
+                || p.description.to_ascii_lowercase().contains(&query)
+        })
+        .collect();
+
+    if shown.is_empty() {
+        let empty = if view.installed.is_empty() {
+            tr("No plugins installed yet.")
+        } else {
+            tr("No plugins match your search.")
+        };
+        out = out.child(
+            el().w_full()
+                .padding(18.0)
+                .radius(8.0)
+                .fill(look.raised)
+                .child(text(empty).font(type_::ROW).color(look.muted)),
+        );
+    } else {
+        let mut list = col().w_full().gap(8.0);
+        for plugin in shown {
+            list = list.child(plugin_row(look, plugin));
+        }
+        out = out.child(list);
+    }
+
+    out = out.child(line(look)).child(super::toggle_row(
+        w,
+        "settings/plugins/powerful",
+        tr("Allow powerful plugin capabilities"),
+        view.advanced.powerful,
+        |w| {
+            let next = !w
+                .plugins_ui
+                .page
+                .as_ref()
+                .is_some_and(|v| v.advanced.powerful);
+            w.dispatch(Action::Plugin(PluginAction::SetPowerful(next)));
+            w.refresh_plugin_page();
+        },
+    ));
+
+    if view.advanced.sandbox_unavailable {
+        out = out.child(
+            text(tr(
+                "OS sandbox is unavailable here; plugins run under wasmtime isolation only.",
+            ))
+            .font(type_::SMALL)
+            .color(look.danger)
+            .w_full()
+            .wrap(),
+        );
+    }
+
+    out
+}
+
+fn helper_banner(look: &Look, helper: &Helper) -> Option<El> {
+    let (label, color) = match helper {
+        Helper::Stopped => return None,
+        Helper::Running {
+            memory: Some(bytes),
+        } => {
+            let mib = (*bytes as f64) / (1024.0 * 1024.0);
+            (
+                format!("Plugin helper running · {mib:.1} MiB"),
+                look.secondary,
+            )
+        }
+        Helper::Running { memory: None } => ("Plugin helper running".to_owned(), look.secondary),
+        Helper::Missing => (
+            "The yapfast-plugins helper binary wasn't found beside Yapfast.".to_owned(),
+            look.danger,
+        ),
+        Helper::Crashed => (
+            "The plugin helper crashed repeatedly; plugins stay off until restart.".to_owned(),
+            look.danger,
+        ),
+    };
+    Some(
+        el().w_full()
+            .px(12.0)
+            .py(8.0)
+            .radius(8.0)
+            .fill(look.raised)
+            .border(1.0, look.line)
+            .child(text(label).font(type_::SMALL).color(color).wrap()),
+    )
+}
+
+pub(super) fn status_color(look: &Look, status: &Status) -> rune::Color {
+    match status.tone() {
+        Tone::Success => crate::look::rgb(0x43b581),
+        Tone::Danger => look.danger,
+        Tone::Muted | Tone::Warning | Tone::Normal | Tone::Strong => look.muted,
+    }
+}
+
+fn plugin_row(look: &Look, plugin: &Installed) -> El {
+    let id_open = plugin.id.clone();
+    let id_toggle = plugin.id.clone();
+    let enabled = plugin.enabled;
+    let status = plugin.status.text();
+    let status_col = status_color(look, &plugin.status);
+
+    let mut header = row()
+        .w_full()
+        .gap(8.0)
+        .items_center()
+        .child(
+            text(&plugin.name)
+                .font(type_::NAME)
+                .color(look.text)
+                .truncate(),
+        )
+        .child(
+            text(format!("v{}", plugin.version))
+                .font(type_::SMALL)
+                .color(look.muted),
+        )
+        .child(text(status).font(type_::SMALL).color(status_col));
+    if plugin.update.is_some() {
+        header = header.child(
+            el().px(6.0)
+                .py(2.0)
+                .radius(6.0)
+                .fill(look.accent)
+                .child(text(tr("Update")).font(type_::SMALL).color(look.on_accent)),
+        );
+    }
+
+    let mut info = col().grow(1.0).min_w(0.0).gap(3.0).child(header);
+    if !plugin.description.is_empty() {
+        info = info.child(
+            text(&plugin.description)
+                .font(type_::SMALL)
+                .color(look.secondary)
+                .w_full()
+                .wrap(),
+        );
+    }
+
+    row()
+        .key(format!("settings/plugins/row/{}", plugin.id))
+        .w_full()
+        .padding(12.0)
+        .gap(10.0)
+        .items_center()
+        .radius(8.0)
+        .fill(look.raised)
+        .hover(look.hover)
+        .child(info.on_press(move |w: &mut Window| {
+            w.plugins_ui.selected = Some(id_open.clone());
+            w.plugins_ui.delete_confirm = None;
+        }))
+        .child(small_button(
+            look,
+            format!("settings/plugins/toggle/{}", plugin.id),
+            if enabled { tr("On") } else { tr("Off") },
+            if enabled { Kind::Primary } else { Kind::Plain },
+            move |w| {
+                w.plugin_request(Request::SetEnabled {
+                    plugin: id_toggle.clone(),
+                    enabled: !enabled,
+                });
+            },
+        ))
+}

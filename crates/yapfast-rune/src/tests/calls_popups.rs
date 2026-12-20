@@ -1,0 +1,85 @@
+//! Headless tests for the call's dock, device menus and More Options.
+
+use std::sync::Arc;
+
+use rune::{Key, KeyEvent, Mods, Runtime};
+use yapfast_core::application::Action;
+
+use super::{press, preview};
+use crate::window::Window;
+
+/// The preview, in a Discord voice channel's call.
+fn in_call() -> Runtime<Window> {
+    let mut runtime = preview();
+    let room = {
+        let state = &mut runtime.state.client.app.state;
+        state.discord_online = true;
+        let room = state
+            .rooms
+            .iter_mut()
+            .find(|r| r.voice)
+            .expect("preview has a voice channel");
+        Arc::make_mut(room).network = yapfast_core::network::Network::Discord;
+        room.id.clone()
+    };
+    runtime.state.dispatch(Action::Open(room));
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+    press(&mut runtime, "stage/join");
+    runtime
+}
+
+fn escape(runtime: &mut Runtime<Window>) {
+    runtime.key(KeyEvent {
+        key: Key::Escape,
+        mods: Mods::default(),
+    });
+    runtime.frame(1.0 / 60.0);
+}
+
+#[test]
+fn the_input_menu_opens_lists_devices_and_closes_on_escape() {
+    let mut runtime = in_call();
+    press(&mut runtime, "voice/input");
+    assert!(runtime.find("call/popup").is_some(), "the menu opens");
+    assert!(runtime.find("call/input-level").is_some());
+    press(&mut runtime, "call/device-list");
+    assert!(runtime.state.areas.calls.listing);
+    escape(&mut runtime);
+    assert!(runtime.find("call/popup").is_none(), "Escape closes it");
+    press(&mut runtime, "voice/output");
+    assert!(runtime.find("call/output-volume").is_some());
+    press(&mut runtime, "voice/output");
+    assert!(
+        runtime.find("call/popup").is_none(),
+        "a second click closes"
+    );
+}
+
+#[test]
+fn more_options_toggles_the_tiles_shown() {
+    let mut runtime = in_call();
+    press(&mut runtime, "stage/more");
+    assert!(runtime.find("call/grid-view").is_some());
+    press(&mut runtime, "call/own-camera");
+    assert!(runtime.state.areas.calls.hide_own_camera);
+    press(&mut runtime, "call/non-video");
+    assert!(runtime.state.areas.calls.hide_non_video);
+    escape(&mut runtime);
+    assert!(runtime.find("call/popup").is_none());
+}
+
+#[test]
+fn the_dock_toggles_noise_suppression_and_lists_people() {
+    let mut runtime = in_call();
+    let before = runtime.state.prefs.voice.noise_suppression;
+    // The dock's button shows only in a Discord call; its toggle is the same.
+    crate::view::call::popups::device::toggle_noise(&mut runtime.state);
+    assert_ne!(runtime.state.prefs.voice.noise_suppression, before);
+    crate::view::call::popups::device::toggle_noise(&mut runtime.state);
+    assert_eq!(runtime.state.prefs.voice.noise_suppression, before);
+    runtime.state.prefs.set_value("dock_people", &true);
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+    assert!(runtime.find("voice/dock").is_some());
+}

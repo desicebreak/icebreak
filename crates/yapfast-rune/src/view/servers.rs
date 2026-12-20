@@ -2,18 +2,11 @@
 //! preview), Invite People, Leave Server/Group confirmation, Channel create /
 //! duplicate / delete dialog, and the server header menu.
 
-use rune::{Align, El, TextEdit, col, el, row, text, text_input};
-use yapfast_core::{
-    application::{Action, CreateServerDialog, JoinDialog},
-    chat::ChannelKind,
-    i18n::tr,
-};
+use rune::{El, TextEdit, col, el, row, text};
+use yapfast_core::{application::Action, chat::ChannelKind, i18n::tr};
 
-use super::kit::{Kind, button, line, small_button};
-use crate::{
-    look::{rgb, type_},
-    window::Window,
-};
+use super::kit::line;
+use crate::{look::type_, window::Window};
 
 /// Window-local inputs for server and channel dialogs.
 pub struct ServersUi {
@@ -139,6 +132,8 @@ pub fn server_menu(w: &Window, server_id: &str) -> El {
     let inv_id = server_id.to_owned();
     let chan_id = server_id.to_owned();
     let leave_id = server_id.to_owned();
+    let settings_id = server_id.to_owned();
+    let has_settings = !w.client.app.settings_sections(server_id).is_empty();
 
     let mut menu = col()
         .key("server/menu")
@@ -170,6 +165,18 @@ pub fn server_menu(w: &Window, server_id: &str) -> El {
                 });
             },
         ));
+    if has_settings {
+        menu = menu.child(menu_item(
+            look,
+            "server/menu-settings",
+            tr("Server Settings"),
+            false,
+            move |w| {
+                w.servers_ui.server_menu_open = false;
+                w.dispatch(Action::OpenServerSettings(settings_id.clone()));
+            },
+        ));
+    }
     if community {
         menu = menu.child(menu_item(
             look,
@@ -231,260 +238,4 @@ fn menu_item(
                 .color(if danger { look.danger } else { look.text })
                 .truncate(),
         )
-}
-
-/// Modal dialog for creating a new Discord server.
-pub fn create_modal(w: &Window, dialog: &CreateServerDialog) -> El {
-    let look = &w.look;
-    let mut modal = col()
-        .key("server/create-modal")
-        .w(420.0)
-        .padding(16.0)
-        .gap(12.0)
-        .radius(12.0)
-        .fill(look.sidebar)
-        .child(
-            row()
-                .w_full()
-                .items_center()
-                .child(
-                    text(tr("Create a Server"))
-                        .font(type_::TITLE)
-                        .color(look.text)
-                        .grow(1.0),
-                )
-                .child(small_button(
-                    look,
-                    "server/create-close",
-                    "×",
-                    Kind::Plain,
-                    |w| {
-                        w.dispatch(Action::CloseCreateServer);
-                    },
-                )),
-        )
-        .child(text("SERVER NAME").font(type_::HEADING).color(look.muted))
-        .child(
-            text_input(&w.servers_ui.create_name, type_::ROW)
-                .key("server/create-name")
-                .label("Server Name")
-                .placeholder("My Server", look.faint)
-                .align_y(Align::Center)
-                .color(look.text)
-                .w_full()
-                .h(38.0)
-                .px(10.0)
-                .radius(6.0)
-                .fill(look.field)
-                .on_edit(|w: &mut Window| &mut w.servers_ui.create_name)
-                .on_submit(|w: &mut Window, _| {
-                    w.sync_servers();
-                    w.dispatch(Action::CreateServer);
-                }),
-        );
-    if let Some(err) = &dialog.error {
-        modal = modal.child(text(err.clone()).font(type_::SMALL).color(look.danger));
-    }
-    let can_create = !dialog.creating && !dialog.name.trim().is_empty();
-    modal = modal.child(line(look)).child(
-        row()
-            .w_full()
-            .items_center()
-            .gap(8.0)
-            .child(small_button(
-                look,
-                "server/switch-join",
-                tr("Join a Server"),
-                Kind::Plain,
-                |w| {
-                    w.dispatch(Action::CloseCreateServer);
-                    w.dispatch(Action::OpenJoinServer);
-                },
-            ))
-            .child(el().grow(1.0))
-            .child(button(
-                look,
-                "server/create-cancel",
-                tr("Cancel"),
-                Kind::Plain,
-                Some(|w| w.dispatch(Action::CloseCreateServer)),
-            ))
-            .child(button(
-                look,
-                "server/create-submit",
-                tr("Create"),
-                Kind::Primary,
-                can_create.then_some(|w: &mut Window| {
-                    w.sync_servers();
-                    w.dispatch(Action::CreateServer);
-                }),
-            )),
-    );
-    backdrop("server/create-backdrop", modal, |w| {
-        w.dispatch(Action::CloseCreateServer);
-    })
-}
-
-/// Modal dialog for joining a Discord server by invite code or link.
-pub fn join_modal(w: &Window, dialog: &JoinDialog) -> El {
-    let look = &w.look;
-    let mut modal = col()
-        .key("server/join-modal")
-        .w(440.0)
-        .padding(16.0)
-        .gap(12.0)
-        .radius(12.0)
-        .fill(look.sidebar)
-        .child(
-            row()
-                .w_full()
-                .items_center()
-                .child(
-                    text(tr("Join a Server"))
-                        .font(type_::TITLE)
-                        .color(look.text)
-                        .grow(1.0),
-                )
-                .child(small_button(
-                    look,
-                    "server/join-close",
-                    "×",
-                    Kind::Plain,
-                    |w| {
-                        w.dispatch(Action::CloseJoin);
-                    },
-                )),
-        );
-    if !dialog.from_link {
-        modal = modal
-            .child(text("INVITE LINK").font(type_::HEADING).color(look.muted))
-            .child(
-                row()
-                    .w_full()
-                    .gap(8.0)
-                    .child(
-                        text_input(&w.servers_ui.join_input, type_::ROW)
-                            .key("server/join-input")
-                            .label("Invite Link")
-                            .placeholder("https://discord.gg/hTKzmak", look.faint)
-                            .align_y(Align::Center)
-                            .color(look.text)
-                            .grow(1.0)
-                            .h(36.0)
-                            .px(10.0)
-                            .radius(6.0)
-                            .fill(look.field)
-                            .on_edit(|w: &mut Window| &mut w.servers_ui.join_input)
-                            .on_submit(|w: &mut Window, _| {
-                                let code = w.servers_ui.join_input.text.trim().to_owned();
-                                w.dispatch(Action::FindInvite(code));
-                            }),
-                    )
-                    .child(small_button(
-                        look,
-                        "server/join-lookup",
-                        "Look up",
-                        Kind::Plain,
-                        |w| {
-                            let code = w.servers_ui.join_input.text.trim().to_owned();
-                            w.dispatch(Action::FindInvite(code));
-                        },
-                    )),
-            );
-    }
-    if dialog.resolving {
-        modal = modal.child(
-            text("Checking invite…")
-                .font(type_::SMALL)
-                .color(look.muted),
-        );
-    }
-    if let Some(preview) = &dialog.preview {
-        let counts = [
-            preview.online.map(|n| format!("{n} Online")),
-            preview.members.map(|n| format!("{n} Members")),
-        ]
-        .into_iter()
-        .flatten()
-        .collect::<Vec<_>>()
-        .join(" · ");
-        modal = modal.child(
-            col()
-                .key("server/join-preview")
-                .w_full()
-                .padding(12.0)
-                .gap(4.0)
-                .radius(8.0)
-                .fill(look.raised)
-                .child(
-                    text(preview.name.clone())
-                        .font(type_::TITLE)
-                        .color(look.text),
-                )
-                .child(
-                    text(format!("#{}", preview.channel))
-                        .font(type_::SMALL)
-                        .color(look.secondary),
-                )
-                .child(text(counts).font(type_::SMALL).color(look.muted)),
-        );
-    }
-    if let Some(err) = &dialog.error {
-        modal = modal.child(text(err.clone()).font(type_::SMALL).color(look.danger));
-    }
-    let action_label = if dialog.member {
-        "Open Server"
-    } else {
-        tr("Join a Server")
-    };
-    let can_join = dialog.preview.is_some() && !dialog.joining;
-    modal = modal.child(line(look)).child(
-        row()
-            .w_full()
-            .items_center()
-            .gap(8.0)
-            .child(small_button(
-                look,
-                "server/switch-create",
-                tr("Create a Server"),
-                Kind::Plain,
-                |w| {
-                    w.dispatch(Action::CloseJoin);
-                    w.dispatch(Action::OpenCreateServer);
-                },
-            ))
-            .child(el().grow(1.0))
-            .child(button(
-                look,
-                "server/join-cancel",
-                tr("Cancel"),
-                Kind::Plain,
-                Some(|w| w.dispatch(Action::CloseJoin)),
-            ))
-            .child(button(
-                look,
-                "server/join-submit",
-                action_label,
-                Kind::Primary,
-                can_join.then_some(|w: &mut Window| w.dispatch(Action::JoinServer)),
-            )),
-    );
-    backdrop("server/join-backdrop", modal, |w| {
-        w.dispatch(Action::CloseJoin);
-    })
-}
-
-fn backdrop(key: &str, modal: El, dismiss: fn(&mut Window)) -> El {
-    el().w_full()
-        .h_full()
-        .absolute(0.0, 0.0)
-        .child(
-            el().key(key)
-                .w_full()
-                .h_full()
-                .absolute(0.0, 0.0)
-                .fill(rgb(0x000000).alpha(0.55))
-                .on_press(dismiss),
-        )
-        .child(el().w_full().h_full().center().child(modal))
 }

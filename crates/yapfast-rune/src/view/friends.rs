@@ -5,12 +5,12 @@ use std::ops::Range;
 
 use rune::{El, GrowthSpec, ScrollSpec, TextEdit, col, el, row, text, text_input};
 use yapfast_core::{
-    application::{Action, AddFriend, AppState, DmScreen},
+    application::{Action, AppState, DmScreen},
     chat::{Blocked, Friend, Presence, RelationshipChange},
     i18n::{self, tr},
 };
 
-use super::kit::{Kind, avatar, button, line, small_button};
+use super::kit::{Kind, avatar, line, small_button};
 use crate::{look::type_, window::Window};
 
 const ROW: f32 = 58.0;
@@ -132,7 +132,23 @@ fn friends_view(w: &Window) -> El {
             tr("Blocked"),
             FriendTab::Blocked,
         ))
+        .child(small_button(
+            look,
+            "friends/tab-pending",
+            tr("Pending"),
+            Kind::Plain,
+            |w| w.dispatch(Action::OpenDmScreen(DmScreen::Requests)),
+        ))
         .child(el().grow(1.0));
+    if !state.preview {
+        header = header.child(small_button(
+            look,
+            "friends/new-group-dm",
+            tr("New Group DM"),
+            Kind::Plain,
+            |w| w.dispatch(Action::OpenNewDm),
+        ));
+    }
     if state.discord_user.is_some() {
         header = header.child(small_button(
             look,
@@ -146,7 +162,7 @@ fn friends_view(w: &Window) -> El {
         ));
     }
     let content = if let Some(dialog) = &state.add_friend {
-        add_friend_view(w, dialog)
+        super::friends_extra::add_friend_view(w, dialog)
     } else {
         friends_list(w)
     };
@@ -161,82 +177,6 @@ fn friends_view(w: &Window) -> El {
         .child(header)
         .child(line(look))
         .child(content)
-}
-
-fn add_friend_view(w: &Window, dialog: &AddFriend) -> El {
-    let look = &w.look;
-    let mut panel = col()
-        .key("friends/add")
-        .w_full()
-        .padding(20.0)
-        .gap(12.0)
-        .child(text(tr("Add Friend")).font(type_::TITLE).color(look.text))
-        .child(
-            text(tr("You can add friends with their Discord username."))
-                .font(type_::ROW)
-                .color(look.secondary)
-                .wrap(),
-        )
-        .child(
-            row()
-                .w_full()
-                .gap(8.0)
-                .items_center()
-                .child(
-                    text_input(&w.friends.add_name, type_::BODY)
-                        .key("friends/add-input")
-                        .label(tr("Enter a username"))
-                        .placeholder(tr("Enter a username"), look.faint)
-                        .grow(1.0)
-                        .padding(10.0)
-                        .fill(look.field)
-                        .radius(8.0)
-                        .color(look.text)
-                        .on_edit(|w: &mut Window| &mut w.friends.add_name)
-                        .on_submit(|w: &mut Window, _| submit_add(w)),
-                )
-                .child(button(
-                    look,
-                    "friends/add-submit",
-                    tr("Send Friend Request"),
-                    Kind::Primary,
-                    (!dialog.sending && !w.friends.add_name.text.trim().is_empty())
-                        .then_some(submit_add as fn(&mut Window)),
-                ))
-                .child(button(
-                    look,
-                    "friends/add-close",
-                    tr("Cancel"),
-                    Kind::Plain,
-                    Some(|w| w.dispatch(Action::CloseAddFriend)),
-                )),
-        );
-    let status = match dialog {
-        AddFriend { sending: true, .. } => Some((tr("Sending...").to_owned(), look.muted)),
-        AddFriend {
-            outcome: Some(Ok(name)),
-            ..
-        } => Some((
-            i18n::fill(tr("Sent {} a friend request."), &[name]),
-            look.text,
-        )),
-        AddFriend {
-            outcome: Some(Err(error)),
-            ..
-        } => Some((error.clone(), look.danger)),
-        _ => None,
-    };
-    if let Some((message, ink)) = status {
-        panel = panel.child(text(message).font(type_::ROW).color(ink).wrap());
-    }
-    panel
-}
-
-fn submit_add(w: &mut Window) {
-    let name = w.friends.add_name.text.trim().to_owned();
-    if !name.is_empty() {
-        w.dispatch(Action::AddFriend(name));
-    }
 }
 
 fn matching_friends<'a>(state: &'a AppState, tab: FriendTab, query: &str) -> Vec<&'a Friend> {
@@ -290,10 +230,7 @@ fn friends_list(w: &Window) -> El {
         let count = list.len();
         let heading = i18n::fill(tr("Blocked — {}"), &[&count]);
         let body = if count == 0 {
-            text(tr("No friend's name matches that."))
-                .font(type_::ROW)
-                .color(look.muted)
-                .padding(16.0)
+            super::friends_extra::no_blocked(w, !query.trim().is_empty())
         } else {
             col()
                 .key("friends/rows")
@@ -323,10 +260,10 @@ fn friends_list(w: &Window) -> El {
             FriendTab::Online => format!("{} — {count}", tr("Online")),
             _ => format!("{} — {count}", tr("All Friends")),
         };
-        let body = if count == 0 {
-            let empty = if state.friends.is_empty() {
-                tr("No friends yet")
-            } else if !query.trim().is_empty() {
+        let body = if count == 0 && state.friends.is_empty() {
+            super::friends_extra::no_friends(w)
+        } else if count == 0 {
+            let empty = if !query.trim().is_empty() {
                 tr("No friend's name matches that.")
             } else {
                 tr("None of your friends are around right now.")
@@ -363,11 +300,15 @@ fn friends_list(w: &Window) -> El {
         };
         (heading, body)
     };
-    col()
-        .grow(1.0)
-        .min_h(0.0)
-        .w_full()
-        .child(search)
+    let note = (w.friends.tab != FriendTab::Blocked)
+        .then(|| super::friends_extra::blocked_note(w))
+        .flatten()
+        .map(|note| row().w_full().px(16.0).pt(12.0).child(note));
+    let mut page = col().grow(1.0).min_h(0.0).w_full();
+    if let Some(note) = note {
+        page = page.child(note);
+    }
+    page.child(search)
         .child(
             row()
                 .w_full()

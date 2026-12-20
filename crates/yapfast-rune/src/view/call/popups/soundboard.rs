@@ -1,0 +1,213 @@
+//! The soundboard: the sounds of each server this account may play, three
+//! to a row, each played on a click, heard first from its speaker and
+//! starred as a favourite.
+
+use rune::{El, ScrollSpec, col, el, row, text};
+use yapfast_core::{
+    application::Action,
+    i18n::{self, tr},
+    voice::{self, Command},
+};
+
+use crate::{look::type_, window::Window};
+
+pub const WIDTH: f32 = 372.0;
+
+/// The tallest the board grows before its sounds scroll.
+const TALLEST: f32 = 440.0;
+
+/// A soundboard row, and a sound's button in it.
+const SOUND_ROW: f32 = 42.0;
+const SOUND: f32 = 36.0;
+
+/// A board of sounds: `title`, a note (while there is one, no sound can be
+/// chosen), the groups' sounds three to a row under their names, `chosen`'s
+/// action for a click on one, and with `extras` hearing it first and its
+/// star.
+pub fn sound_board(
+    w: &Window,
+    title: &str,
+    groups: &[voice::SoundGroup],
+    note: Option<&str>,
+    extras: bool,
+    chosen: fn(&mut Window, &str),
+) -> El {
+    let look = &w.look;
+    let mut top = col()
+        .w_full()
+        .gap(4.0)
+        .px(14.0)
+        .pt(14.0)
+        .pb(4.0)
+        .child(text(title).font(type_::TITLE).color(look.text));
+    if let Some(note) = note {
+        top = top.child(text(note).font(type_::SMALL).color(look.muted).wrap());
+    }
+    if groups.is_empty() {
+        top = top.child(
+            text(tr("Loading sounds..."))
+                .font(type_::SMALL)
+                .color(look.muted),
+        );
+    }
+    let mut rows = col().w_full().px(10.0);
+    let mut count = 0;
+    for group in groups {
+        rows = rows.child(
+            row().w_full().h(SOUND_ROW).items_end().pb(8.0).child(
+                text(group.name.to_uppercase())
+                    .font(type_::HEADING)
+                    .color(look.muted)
+                    .truncate(),
+            ),
+        );
+        count += 1;
+        for chunk in group.sounds.chunks(3) {
+            let mut line = row().w_full().h(SOUND_ROW).gap(6.0).items_center();
+            for sound in chunk {
+                let press = note.is_none();
+                line = line.child(sound_button(w, sound, press, extras, chosen));
+            }
+            rows = rows.child(line);
+            count += 1;
+        }
+    }
+    let listed = (count.max(1) as f32) * SOUND_ROW + 10.0;
+    let room = (TALLEST - 80.0).max(SOUND_ROW);
+    col().w_full().pb(10.0).child(top).child(if listed > room {
+        rows.h(room).scroll(ScrollSpec {
+            stick_bottom: false,
+        })
+    } else {
+        rows
+    })
+}
+
+/// A sound to play: its emoji and name, and a button to hear it first and
+/// its star.
+fn sound_button(
+    w: &Window,
+    sound: &voice::SoundChoice,
+    enabled: bool,
+    extras: bool,
+    chosen: fn(&mut Window, &str),
+) -> El {
+    let look = &w.look;
+    let id = sound.id.clone();
+    let mut face = row().grow(1.0).min_w(0.0).gap(8.0).items_center();
+    match &sound.picture {
+        Some(url) => {
+            if let Some(picture) = w.icon(Some(url), 18.0, 4.0) {
+                face = face.child(picture);
+            } else {
+                face = face.child(el().size(18.0, 18.0));
+            }
+        }
+        None => face = face.child(text(&sound.emoji).font(type_::ROW)),
+    }
+    face = face.child(
+        text(&sound.name)
+            .font(type_::ROW)
+            .color(look.text)
+            .grow(1.0)
+            .truncate(),
+    );
+    let mut button = row()
+        .key(format!("call/sound/{}", sound.id))
+        .role("button")
+        .label(&sound.name)
+        .focusable(enabled)
+        .grow(1.0)
+        .min_w(0.0)
+        .h(SOUND)
+        .px(10.0)
+        .items_center()
+        .gap(4.0)
+        .radius(8.0)
+        .fill(if enabled {
+            look.hover
+        } else {
+            look.hover.alpha(0.5)
+        })
+        .child(face);
+    if enabled {
+        button = button
+            .hover(look.active)
+            .on_press(move |w: &mut Window| chosen(w, &id));
+    }
+    if extras {
+        let preview = sound.id.clone();
+        let star = sound.id.clone();
+        let favorite = sound.favorite;
+        button = button
+            .child(small(
+                look,
+                format!("call/sound-preview/{}", sound.id),
+                "▶",
+                i18n::fill(tr("Preview {}"), &[&sound.name]),
+                move |w| w.dispatch(Action::Voice(Command::PreviewSound(preview.clone()))),
+            ))
+            .child(small(
+                look,
+                format!("call/sound-star/{}", sound.id),
+                if favorite { "★" } else { "☆" },
+                if favorite {
+                    tr("Remove from Favorites").to_owned()
+                } else {
+                    tr("Add to Favorites").to_owned()
+                },
+                move |w| {
+                    w.dispatch(Action::Voice(Command::FavoriteSound(
+                        star.clone(),
+                        !favorite,
+                    )));
+                },
+            ));
+    }
+    button
+}
+
+fn small(
+    look: &crate::look::Look,
+    key: String,
+    glyph: &str,
+    label: String,
+    press: impl Fn(&mut Window) + 'static,
+) -> El {
+    row()
+        .key(key)
+        .role("button")
+        .label(label)
+        .focusable(true)
+        .size(22.0, 22.0)
+        .center()
+        .radius(5.0)
+        .hover(look.hover)
+        .on_press(press)
+        .child(text(glyph).font(type_::SMALL).color(look.secondary))
+}
+
+/// Discord's soundboard in the call: the favourites, the call's server's
+/// sounds, others', Discord's own, three to a row. A click plays one for
+/// everyone; the pointer on one offers hearing it first and starring it.
+/// While deafened, server muted or suppressed, why none plays.
+pub fn soundboard(w: &Window) -> El {
+    let voice = &w.client.state().voice;
+    let server_muted = voice
+        .participants
+        .iter()
+        .any(|person| person.local && person.server_muted);
+    let note = if voice.deafened {
+        Some(tr("Soundboard disabled when deafened"))
+    } else if server_muted {
+        Some(tr("Soundboard disabled when server muted"))
+    } else if voice.speaking_blocked() {
+        Some(tr("Soundboard disabled when suppressed"))
+    } else {
+        None
+    };
+    let groups = voice.soundboard.as_deref().unwrap_or(&[]);
+    sound_board(w, tr("Soundboard"), groups, note, true, |w, id| {
+        w.dispatch(Action::Voice(Command::Soundboard(id.to_owned())));
+    })
+}

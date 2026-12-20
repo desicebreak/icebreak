@@ -5,7 +5,6 @@
 // A build without networks only runs the preview and device checks.
 #![cfg_attr(not(any(feature = "matrix", feature = "discord")), allow(dead_code))]
 
-use anyhow::Context;
 /// The Discord protocol, for clients that hand the application Discord's
 /// state themselves, as the UI's tests do.
 #[cfg(feature = "discord")]
@@ -13,6 +12,8 @@ pub use yapfast_discord;
 
 pub mod application;
 mod audio_io;
+#[cfg(target_os = "android")]
+pub use audio_io::initialize_android;
 pub use audio_io::{set_windows_effects, silence_audio};
 pub mod backend;
 pub mod blocks;
@@ -26,12 +27,15 @@ pub mod cli;
 pub mod clip;
 pub mod clock;
 pub mod clock_format;
+mod data_directory;
+pub use data_directory::{default_directory, pictures_directory, set_default_directory};
 #[cfg(feature = "discord")]
 mod declick;
 #[cfg(feature = "discord")]
 pub mod decode;
 #[cfg(feature = "discord")]
 mod dereverb;
+pub mod desktop;
 pub mod discord;
 #[cfg(feature = "discord")]
 pub mod discord_audio;
@@ -57,6 +61,7 @@ pub mod inline;
 pub mod keybinds;
 pub mod layout_file;
 pub mod leveling;
+pub mod link_host;
 pub mod links;
 pub mod logging;
 #[cfg(feature = "discord")]
@@ -74,6 +79,7 @@ pub mod meter;
 pub mod network;
 pub mod new_tags;
 pub mod noise;
+pub mod paste_link;
 pub mod picture;
 #[cfg(feature = "discord")]
 pub mod playback;
@@ -121,22 +127,6 @@ pub fn init_tls() -> anyhow::Result<()> {
     rustls::crypto::aws_lc_rs::default_provider()
         .install_default()
         .map_err(|_| anyhow::anyhow!("could not initialize the TLS provider"))
-}
-
-/// Where Yapfast keeps its sessions and local settings unless given --data-dir.
-pub fn default_directory() -> anyhow::Result<std::path::PathBuf> {
-    directories::ProjectDirs::from("io.github", "yapfast", "Yapfast")
-        .map(|dirs| dirs.data_local_dir().to_owned())
-        .context("could not find an application data directory; pass --data-dir")
-}
-
-/// The person's Pictures folder, as the desktop names it: the XDG user
-/// directory on Linux, and the known folder on Windows and macOS, which
-/// follows a Pictures folder moved to OneDrive.
-pub fn pictures_directory() -> Option<std::path::PathBuf> {
-    directories::UserDirs::new()?
-        .picture_dir()
-        .map(std::path::Path::to_path_buf)
 }
 
 /// Keeps the cookies Discord sets, and the account as last seen, in `root`

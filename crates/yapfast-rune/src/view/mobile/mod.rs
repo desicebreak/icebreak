@@ -1,0 +1,116 @@
+//! The compact (phone) layout: one page at a time, where the desktop draws
+//! the rail, the sidebar, the conversation and a panel side by side
+//! (docs/client/rune.md, "Compact layout"). `window/mobile.rs` keeps which
+//! page shows and how Back steps out of it.
+//!
+//! This is not a second view. `view::view` builds the same workspace and
+//! asks this module, at each piece, whether the compact layout shows it:
+//! the rail and the channel list on Home; the conversation, or the
+//! screen that takes its place, on Conversation; a panel, when one is
+//! open, in place of the conversation, across the whole window. The pieces
+//! are the desktop's own, so a feature ported to one is on the other.
+
+mod bar;
+mod pages;
+mod sheet;
+
+use rune::{Cx, El, col, el};
+
+use crate::window::{
+    Window,
+    mobile::{Layout, Pane, is_compact},
+};
+
+pub use bar::{TAP, back, header, tools};
+pub use pages::sections;
+
+/// Records the window's size and insets for this view and for the handlers
+/// that run before the next. Called first by `view::view`.
+pub fn note(w: &Window, cx: &Cx<Window>) {
+    let width = cx.window_width();
+    let compact = is_compact(width);
+    let mut layout = Layout {
+        known: true,
+        compact,
+        width,
+        height: 0.0,
+        inset: [0.0; 4],
+    };
+    if compact {
+        let [top, right, bottom, left] = cx.safe_area();
+        layout.width = (width - left - right).max(0.0);
+        layout.height = cx.window_height();
+        layout.inset = [top, right, bottom.max(cx.keyboard_inset()), left];
+    }
+    w.mobile.note(layout);
+}
+
+/// The rail's width, which the channel list shares Home with.
+pub fn rail_width() -> f32 {
+    super::rail::WIDTH
+}
+
+/// True on the compact layout's Home page.
+pub fn on_home(w: &Window) -> bool {
+    w.compact() && w.mobile.pane == Pane::Home
+}
+
+/// True when a panel takes the page: Inbox, a profile, pins, search, a new
+/// thread, a thread, the thread list or the members. `members` is
+/// whether `view::view` shows the member list. A panel added to the
+/// workspace there is added here too.
+pub fn panel_open(w: &Window, members: bool) -> bool {
+    let state = w.client.state();
+    w.inbox_ui.open
+        || state.profile.is_some()
+        || state.pins.is_some()
+        || state.search_shown().is_some()
+        || state.new_thread().is_some()
+        || state.aside.is_some()
+        || state.thread_list().is_some()
+        || members
+}
+
+/// True when the conversation's page isn't the one showing, so `view::view`
+/// leaves the conversation unbuilt: Home shows the lists, and a panel
+/// covers it.
+pub fn skip_main(w: &Window, members: bool) -> bool {
+    w.compact() && (w.mobile.pane == Pane::Home || panel_open(w, members))
+}
+
+/// The Home page's pieces (the rail, the channel list); nothing on the
+/// other pages. The desktop shows them always.
+pub fn home(w: &Window, piece: fn(&Window) -> El) -> El {
+    if !w.compact() || w.mobile.pane == Pane::Home {
+        piece(w)
+    } else {
+        el()
+    }
+}
+
+/// The workspace inside the safe area, with the conversation's "more" sheet
+/// over it. The desktop's workspace as it is.
+pub fn frame(w: &Window, workspace: El) -> El {
+    let layout = w.mobile.layout();
+    if !layout.compact {
+        return workspace;
+    }
+    let [top, right, bottom, left] = layout.inset;
+    let page = col()
+        .key("mobile/page")
+        .w_full()
+        .h_full()
+        .pt(top)
+        .pr(right)
+        .pb(bottom)
+        .pl(left)
+        .fill(w.look.chat)
+        .child(workspace);
+    let mut root = el().w_full().h_full().child(page);
+    if w.mobile.more_open
+        && let Some(tools) = w.mobile.tools.take()
+    {
+        root = root.child(sheet::more(w, tools));
+    }
+    root
+}

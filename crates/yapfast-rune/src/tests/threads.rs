@@ -154,6 +154,7 @@ fn forum_channel_renders_posts_and_new_post_form_discard_flow() {
     );
 
     press(&mut runtime, "forum/sort");
+    press(&mut runtime, "forum/sort/date");
     assert!(
         runtime
             .state
@@ -178,10 +179,10 @@ fn forum_channel_renders_posts_and_new_post_form_discard_flow() {
     );
     press(&mut runtime, "forum/post-cancel");
     assert!(
-        runtime.find("forum/post-leaving").is_some(),
+        runtime.find("forum/post/leaving").is_some(),
         "closing with text prompts to discard"
     );
-    press(&mut runtime, "forum/post-discard");
+    press(&mut runtime, "forum/post/leave");
     assert!(runtime.state.client.state().new_post().is_none());
 }
 

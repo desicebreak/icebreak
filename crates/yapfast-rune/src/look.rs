@@ -9,7 +9,7 @@ use yapfast_core::theme::{BUILT_IN, Colour, Theme};
 const DEFAULT: &str = "bonfire";
 
 /// The colours the views read.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Look {
     pub rail: Color,
     pub sidebar: Color,
@@ -28,6 +28,8 @@ pub struct Look {
     pub danger: Color,
     pub on_danger: Color,
     pub avatar: Color,
+    /// How large messages' text is drawn (Accessibility's text size in chat).
+    pub size: Chat,
 }
 
 impl Look {
@@ -50,6 +52,7 @@ impl Look {
             danger: colour(theme.danger),
             on_danger: colour(theme.on_danger),
             avatar: colour(theme.avatar),
+            size: Chat::default(),
         }
     }
     pub fn from_id(id: Option<&str>) -> (&'static str, Self) {
@@ -69,7 +72,7 @@ impl Default for Look {
     }
 }
 
-fn colour(colour: Colour) -> Color {
+pub(crate) fn colour(colour: Colour) -> Color {
     Color::srgba_u8(colour.red(), colour.green(), colour.blue(), colour.alpha())
 }
 
@@ -89,4 +92,68 @@ pub mod type_ {
     pub const HEADING: TextStyle = TextStyle::new(12.0, 600.0);
     pub const TITLE: TextStyle = TextStyle::new(16.0, 600.0);
     pub const HERO: TextStyle = TextStyle::new(24.0, 700.0);
+}
+
+/// The type in messages: the scale above, at Accessibility's text size in
+/// chat. One scale for every message view (the text, names, times, tags and
+/// reactions) so a size is chosen in one place; the rest of the window
+/// keeps its own sizes. At the default 15 px nothing changes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Chat {
+    px: u8,
+}
+
+impl Default for Chat {
+    fn default() -> Self {
+        Self::new(crate::prefs::applied::DEFAULT_TEXT_SIZE)
+    }
+}
+
+impl Chat {
+    pub fn new(px: u8) -> Self {
+        Self { px }
+    }
+
+    /// `style` at this size's share of the default's, to the half pixel.
+    pub fn scaled(self, style: TextStyle) -> TextStyle {
+        let scale = f32::from(self.px) / f32::from(crate::prefs::applied::DEFAULT_TEXT_SIZE);
+        TextStyle {
+            size: (style.size * scale * 2.0).round() / 2.0,
+            ..style
+        }
+    }
+
+    pub fn body(self) -> TextStyle {
+        self.scaled(type_::BODY)
+    }
+
+    pub fn name(self) -> TextStyle {
+        self.scaled(type_::NAME)
+    }
+
+    pub fn small(self) -> TextStyle {
+        self.scaled(type_::SMALL)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_default_size_leaves_the_type_as_it_was() {
+        let chat = Chat::default();
+        assert_eq!(chat.body(), type_::BODY);
+        assert_eq!(chat.name(), type_::NAME);
+        assert_eq!(chat.small(), type_::SMALL);
+    }
+
+    #[test]
+    fn a_size_scales_every_message_style_alike() {
+        let big = Chat::new(24);
+        assert_eq!(big.body().size, 24.0);
+        assert_eq!(big.small().size, 19.0);
+        assert_eq!(big.name().weight, 600.0);
+        assert_eq!(Chat::new(12).body().size, 12.0);
+    }
 }

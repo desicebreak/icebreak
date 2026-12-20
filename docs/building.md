@@ -18,6 +18,8 @@ development and cross-builds:
 - On x86_64 Linux, `nix develop path:./nix#windows` and
   `nix develop path:./nix#windows-arm64` cross-build for Windows x64 and ARM64
   with MSVC. See the [Windows beta guide](windows-beta.md).
+- On x86_64 Linux, `nix develop path:./nix#android` has the Android NDK, SDK
+  build tools, a JDK and Kotlin; see [Android](#android).
 
 The repository's own `flake.nix` builds no shell, only the package that
 `nix profile add github:yapfast/yapfast#yapfast` installs: the Discord-only
@@ -51,27 +53,20 @@ it as the screenshot. It can go once those releases are out of use.
 
 ## Dependencies
 
-Yapfast pins Rust 1.100.1 and iced 0.14.0. Cargo.lock pins the complete Rust
-graph. iced's two renderers, its text shaper and its GPU glyph atlas are
-patched in `vendor/`. See [dependency sources](#dependency-sources) and [the vendored
-toolkit](client/toolkit.md).
+Yapfast pins Rust 1.100.1 and builds its window on Rune, a git dependency at
+the revision `crates/yapfast-rune/Cargo.toml` names. Cargo.lock pins the
+complete Rust graph. See [dependency sources](#dependency-sources) and
+[how the window is built](client/rune.md#how-its-built).
 
 The Matrix SDK revision follows the pinned MatrixRTC revision. Keep those two
 sources together when upgrading.
 
-Every emoji Yapfast draws, in the picker, reactions, suggestions, names and
-message text, is drawn from Twemoji's pictures, the artwork Discord's client
-uses. `assets/twemoji` contains
-`assets/72x72` from https://github.com/discord/twemoji at the revision
-`assets/twemoji/REVISION` names, under CC-BY 4.0. The [Twemoji attribution](third-party/twemoji.md)
-lists the source and credits. `crates/yapfast-iced/build.rs` makes them
-one font the window loads (`emoji_font_tables.rs` beside it writes the font's
-tables). The font maps each single emoji's own code point and joins each sequence
-of several, such as a flag or a skin tone, into its picture with GSUB ligatures, so
-text draws Twemoji's picture for an emoji as typed; no system emoji font is used,
-and the picker lists only the emoji Twemoji has a picture for. `scripts/release_package.py` copies the
-licences and attribution into each package and lists Twemoji in `THIRD-PARTY.json`.
-See [how to update the artwork](third-party/twemoji.md#updating).
+Emoji are drawn in Mozilla's Twemoji font (`assets/fonts/twemoji-mozilla`, CC-BY 4.0
+artwork under Apache-2.0 code), which the window carries; the [Twemoji
+attribution](third-party/twemoji.md) lists the source and credits.
+`scripts/release_package.py` copies the licences and attribution into each
+package and lists Twemoji in `THIRD-PARTY.json`. See [how to update the
+font](third-party/twemoji.md#updating).
 
 LiveKit's Rust crates must stay on the mutually compatible versions in
 Cargo.lock. The manifests pin the LiveKit API, protocol and WebRTC build
@@ -86,10 +81,10 @@ Updating the upstream helper requires updating the archive URL and checksum in `
 The Linux environment includes ALSA, PulseAudio, fontconfig, FreeType, GLib,
 Wayland, X11, Vulkan, OpenGL, OpenSSL, Clang 23, CMake, pkg-config, Protobuf
 and NASM. It uses the host's graphics driver under `/run/opengl-driver/lib`. A
-real display session is required to open the window. It draws on the CPU, with
-tiny-skia, by default; `--renderer gpu` or the GPU setting draws with wgpu, and
-a GPU that can't start falls back to the CPU. See [the
-window](client/window.md#building-and-running).
+real display session is required to open the window. It draws on the GPU by
+default; `--renderer software` or turning off Settings' Render with the GPU
+draws on the CPU, and a GPU that can't start falls back to the CPU by itself.
+See [the window](client/window.md#building-and-running).
 
 The first build downloads dependencies and compiles native C++. Cargo uses every
 core. On a machine with 8 GB of memory, set `CARGO_BUILD_JOBS=2` so the Matrix
@@ -135,32 +130,6 @@ dependency in Cargo.toml:
   id changes, and reading a frame's overlong nonce without panicking.
 - `tungstenite`: tungstenite 0.26.2, giving back the read buffer a large frame
   such as Discord's READY grew.
-- `iced_tiny_skia`: iced 0.14's CPU renderer, 0.14.1: pictures drawn from the
-  app's own pixels and copied
-  onto the frame with their round corners, glyphs copied the same way, clips
-  by rectangle instead of a window-sized mask, quads, gradients and shadows
-  filled only inside the clip, shadows with no blur drawn as hard edges
-  (stock, they came out clear) and only outside their quad, as CSS's
-  box-shadow, turned and stretched pictures placed at their own position,
-  damaged regions merged, a layer that comes or goes damaging only what it
-  drew, a layer inside another cut to it, pictures and SVGs cut to their own
-  box, pictures told apart by their handles' ids, what lies under a changing
-  layer kept from one frame to the next, and a hook through
-  which the client draws video frames itself with libyuv, which the libwebrtc
-  archive already links in.
-- `iced_wgpu`: iced 0.14's GPU renderer, 0.14.0: round image corners where
-  the quad shader puts them, each corner's own radius, pictures up to 4K
-  uploaded in the frame that draws them, so a stream's frames show, and a
-  layer inside another cut to it.
-- `cryoglyph`: cryoglyph 0.1.0, iced's GPU glyph atlas, with an RGB mask
-  texture and dual-source blending for subpixel text.
-- `smithay-clipboard`: smithay-clipboard 0.7.3, Iced's Wayland clipboard,
-  taking files dropped on the window through its own data device, so a seat
-  has one device for both.
-- `cosmic-text`: cosmic-text 0.15.0, the text shaper, telling
-  the client which characters no loaded font has, so it can load a system
-  font that covers them, and scaling each glyph from its font's default
-  axes rather than the last variable font's.
 - `deep_filter`: libDF, DeepFilterNet's Rust implementation, from its
   repository at `d375b2d` (crates.io has only its 0.2.5), with the model it
   builds in, ported from tract 0.21 to tract 0.23.
@@ -310,7 +279,7 @@ the session's bus; see [the tray](tray.md#testing).
 For demo footage, the session records its display at 60 frames a second:
 
 ```sh
-scripts/ui-session start --discord --size 1920x1080 --zoom 1.2 --cursor 32
+scripts/ui-session start --discord --size 1920x1080 --cursor 32
 scripts/ui-session do 'record start tour' 'glide 400 600' 'click 170 264 glide' \
   'glide 1000 500' 'scroll -1200 1.5' 'sleep 1' 'record stop'
 ```
@@ -493,6 +462,105 @@ The downloadable package needs none of these tools to run.
 Before accepting the Windows build, check text entry, selection, copy/paste,
 keyboard focus, navigation, both renderers, resizing, normal close, and reopen
 on the tester's actual GPU.
+
+## Android
+
+Android is an x86_64 Linux cross-build. `nix develop path:./nix#android` brings
+everything from Nix: the NDK r27c, platform 35 and build tools 35.0.0 (`aapt2`,
+`d8`, `zipalign`, `apksigner`, for [Rune's packager](https://github.com/anomalyco/rune)),
+JDK 17, Kotlin, `nasm`, `rustup` and LiveKit's Android libwebrtc for each ABI.
+The first entry downloads the SDK, a few GB; the Nix store keeps it. The SDK
+licence is accepted in `nix/flake.nix`, for this shell only.
+
+The shell sets, for `aarch64-linux-android` and `x86_64-linux-android`, the
+NDK's API 26 clang as `CC_<target>`, `CXX_<target>` and the Cargo linker,
+`AR_<target>`, and `BINDGEN_EXTRA_CLANG_ARGS_<target>` with the NDK sysroot.
+`CLANG_PATH` is the NDK's clang, since bindgen asks it for include folders and
+the shell's own clang would answer with the host glibc's. It also sets
+`ANDROID_HOME`, `ANDROID_NDK_HOME` and `ANDROID_NDK_LATEST_HOME`, `JAVA_HOME` and
+`KOTLIN_HOME`, which `rune android build` reads. Its hook runs
+`rustup target add` for both targets, which takes a moment the first time.
+
+The shell leaves `LK_CUSTOM_WEBRTC` unset: webrtc-sys takes one archive in it,
+so a command names the target's. `YAPFAST_ANDROID_WEBRTC_AARCH64` and
+`YAPFAST_ANDROID_WEBRTC_X86_64` hold the two folders, and the Linux archive the
+default shell sets would fail the link.
+
+`scripts/check-android [aarch64|x86_64]...` enters the shell and runs
+`cargo check --locked --profile fast` for `yapfast-core`, `yapfast-discord` and `yapfast-rune`
+on each target, or on both without arguments, into `target/android-<triple>`.
+To run another command, set the target's archive, as the script does:
+
+```sh
+nix develop path:./nix#android --command bash -c \
+  'LK_CUSTOM_WEBRTC=$YAPFAST_ANDROID_WEBRTC_AARCH64 cargo check --locked --profile fast --target aarch64-linux-android -p yapfast-core'
+```
+
+`scripts/build-android [--final] [arm64-v8a|x86_64]...` builds a debug-signed
+APK for each ABI into `dist/android/`, from the same shell. It builds Rune's
+packager once (`cargo install` of the pinned `rune-cli` revision, into
+`target/rune-cli`), and runs `rune android build` for `crates/yapfast-mobile`:
+that compiles the crate, dexes Rune's Kotlin host and `android/src`
+(`YapfastActivity`, which hands the app's folder and context to Rust through
+JNI before Rune starts), and aligns and signs the APK. The script then dexes
+LiveKit's `libwebrtc.jar`, the Java half of libwebrtc, and the classes of
+`rustls-platform-verifier-android` (the Java half of the TLS certificate
+verifier, from the pinned AAR the script downloads once into
+`target/rustls-platform-verifier/`, checked against a SHA-256) into one more
+`classes` file each (`packaging/android/add_dex.py`; `rune android build` takes
+no extra jars) and signs again with the same key. `YapfastActivity`'s
+`initialize` hands the verifier the application's context
+(`android::certificate_verifier`); without both halves the first TLS
+connection panics. Android's revocation checks fetch over HTTP, which an app
+refuses by default and reports as a revoked certificate, so the manifest
+points `networkSecurityConfig` at `res/xml/network_security_config.xml`, the
+AAR's list of the CAs' revocation hosts (copy it again when the version
+moves). The build is Cargo's release profile without LTO, as `fast` is to the
+desktop's; `--final` uses the release profile itself.
+`rune android build` makes the debug key in `target/android-<abi>/android/`, so
+APKs built on two machines don't install over each other.
+
+`yapfast-mobile` builds without plugins, whose helper process can't start on
+Android, and without the desktop: `yapfast_rune::Options::desktop` is
+`Nothing`. Both it and `yapfast-rune` leave out the features of Rune a
+phone has no use for (X11, Wayland, the browser, spell checking, devtools; the
+list is in `yapfast-rune`'s `Cargo.toml`, and Cargo unions features, so each
+names the same one), and `yapfast-rune`'s `shell` module does nothing there for
+the three desktop calls the window makes (idle time, the taskbar badge and the
+desktop id). What weighs the APK is `libyapfast_mobile.so`: libwebrtc's and
+Rune's code. FFmpeg isn't in Android's libwebrtc, so `yapfast-core` links `native/no_ffmpeg.c` there
+instead of the video reader and the H264 and VP8 decoders, and tells Discord it
+decodes AV1 only. libwebrtc has no screen capture there either, so `yapfast-core`
+lists no screen or window to share and fails to start one; a camera is all it
+can share.
+
+`yapfast-rune` has the `desktop` cfg (its `build.rs`: every target but Android
+and iOS) for what only a desktop has: the tray, single instance, the crash
+dialog and starting at sign-in. `directories` gives no data folder on Android,
+so `YapfastActivity` passes `filesDir` to `yapfast_core::set_default_directory`
+before anything asks for `default_directory`; `pictures_directory` is `None`
+there.
+
+To try an APK, `nix develop path:./nix#android-emulator` adds the emulator and
+an x86_64 Android 35 system image. Make an AVD under `target/`, boot it without a
+window, and name the emulator for `adb -s`, since a phone on the bench is
+another device:
+
+```sh
+export ANDROID_USER_HOME=$PWD/target/android-avd ANDROID_AVD_HOME=$PWD/target/android-avd/avd
+mkdir -p "$ANDROID_AVD_HOME"
+avdmanager create avd -n yapfast -k "system-images;android-35;google_apis;x86_64" -d pixel_6
+emulator -avd yapfast -no-window -no-audio -no-snapshot -gpu swiftshader_indirect &
+adb -s emulator-5554 wait-for-device
+adb -s emulator-5554 install dist/android/yapfast-*-android-x86_64.apk
+adb -s emulator-5554 shell am start -n dev.yapfast.mobile/dev.yapfast.YapfastActivity
+adb -s emulator-5554 exec-out screencap -p > shot.png
+```
+
+What isn't there yet: the app does nothing in the background. Logins are kept
+in the Android Keystore through Rune's credential store (`docs/sessions.md`),
+which is part of Rune's `desktop-shell` feature, so a phone's build keeps that
+on; the lean feature set leaves out the rest.
 
 ## Logs
 

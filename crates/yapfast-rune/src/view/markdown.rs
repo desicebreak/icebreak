@@ -1,16 +1,18 @@
 //! Discord's block and inline grammar lives in the core. Only the visible
 //! rows build Rune spans, and unchanged bodies reuse the mounted subtree.
 
-use rune::{Color, El, Link, Span, TextStyle, col, el, memo, rich, row};
+use rune::{Color, El, Link, Span, TextHelp, TextStyle, col, el, memo, rich, row};
 use yapfast_core::{
     application::Action,
     blocks::{self, Block, Kind},
-    chat::ChatMessage,
+    chat::{ChatMessage, CustomEmoji},
     inline, links, mention, spoiler,
 };
 
 use crate::{
-    look::{Look, rgb, type_},
+    look::{Look, rgb},
+    pictures,
+    view::code::{self, fence},
     window::Window,
 };
 
@@ -18,13 +20,18 @@ const LINK: u32 = 0x70b5ff;
 
 pub fn view(w: &Window, message: &ChatMessage, ink: Color) -> El {
     let build = || {
+        if !message.emoji.is_empty()
+            && let Some(el) = render_with_emoji(w, message, ink)
+        {
+            return el;
+        }
         if !message.formatted {
             let words = match links::plain_with_links(&message.body) {
                 Some(linked) => Line::parse(&linked, &w.look, ink).element(),
                 None => rune::text(message.body.as_str()),
             };
             return words
-                .font(type_::BODY)
+                .font(w.look.size.body())
                 .color(ink)
                 .wrap()
                 .w_full()
@@ -41,8 +48,8 @@ pub fn view(w: &Window, message: &ChatMessage, ink: Color) -> El {
             ink,
         )
     };
-    // Mention targets and colours may change without an edit to the text.
-    if !message.mentions.is_empty() {
+    // Mention targets, colours, and loaded emoji bitmaps may change without an edit.
+    if !message.mentions.is_empty() || !message.emoji.is_empty() {
         return build();
     }
     memo(
@@ -54,9 +61,96 @@ pub fn view(w: &Window, message: &ChatMessage, ink: Color) -> El {
             message.spoilers,
             w.client.state().selection_version,
             w.revealed.len(),
+            w.look.size,
+            code::stamp(w, &message.body),
         ),
         build,
     )
+}
+
+enum Piece<'a> {
+    Text(&'a str),
+    Emoji(&'a CustomEmoji),
+}
+
+fn split_emoji<'a>(body: &'a str, emojis: &'a [CustomEmoji]) -> Option<Vec<Piece<'a>>> {
+    let mut pieces = Vec::new();
+    let mut pos = 0;
+    let mut found = false;
+    while pos < body.len() {
+        let rest = &body[pos..];
+        let next = emojis
+            .iter()
+            .filter(|e| !e.text.is_empty())
+            .filter_map(|e| rest.find(&e.text).map(|at| (at, e)))
+            .min_by_key(|(at, e)| (*at, std::cmp::Reverse(e.text.len())));
+        match next {
+            Some((at, emoji)) => {
+                found = true;
+                if at > 0 {
+                    pieces.push(Piece::Text(&rest[..at]));
+                }
+                pieces.push(Piece::Emoji(emoji));
+                pos += at + emoji.text.len();
+            }
+            None => {
+                pieces.push(Piece::Text(rest));
+                break;
+            }
+        }
+    }
+    found.then_some(pieces)
+}
+
+fn render_with_emoji(w: &Window, message: &ChatMessage, ink: Color) -> Option<El> {
+    let pieces = split_emoji(&message.body, &message.emoji)?;
+    let emoji_only = pieces.iter().all(|p| {
+        matches!(p, Piece::Emoji(_)) || matches!(p, Piece::Text(t) if t.trim().is_empty())
+    });
+    let side = if emoji_only { 48.0 } else { 20.0 };
+    let mut line = row()
+        .key(format!("emoji-body/{}", message.item))
+        .w_full()
+        .wrap()
+        .items_center()
+        .gap(if emoji_only { 4.0 } else { 2.0 });
+    for (idx, piece) in pieces.into_iter().enumerate() {
+        match piece {
+            Piece::Text(words) => {
+                let shown = if emoji_only { words.trim() } else { words };
+                if !shown.is_empty() {
+                    line = line.child(
+                        rune::text(shown.to_owned())
+                            .font(w.look.size.body())
+                            .color(ink)
+                            .selectable(true),
+                    );
+                }
+            }
+            Piece::Emoji(emoji) => {
+                let pic = w
+                    .client
+                    .state()
+                    .pictures
+                    .get(emoji.picture.as_str())
+                    .and_then(|p| pictures::image_as(p, pictures::Kind::Emoji))
+                    .map(|img| img.size(side, side));
+                let node = match pic {
+                    Some(img) => el()
+                        .key(format!("inline-emoji/{}/{idx}", message.item))
+                        .size(side, side)
+                        .label(emoji.text.as_str())
+                        .child(img),
+                    None => rune::text(emoji.text.clone())
+                        .key(format!("inline-emoji/{}/{idx}", message.item))
+                        .font(w.look.size.body())
+                        .color(w.look.muted),
+                };
+                line = line.child(node);
+            }
+        }
+    }
+    Some(line)
 }
 
 struct Source<'a> {
@@ -69,7 +163,12 @@ struct Source<'a> {
 pub fn field(w: &Window, key: String, value: &str) -> El {
     memo(
         key.as_str(),
-        (value, w.client.state().selection_version, w.revealed.len()),
+        (
+            value,
+            w.client.state().selection_version,
+            w.revealed.len(),
+            code::stamp(w, value),
+        ),
         || {
             render(
                 w,
@@ -106,18 +205,49 @@ fn render(w: &Window, source: &Source<'_>, ink: Color) -> El {
 fn part(w: &Window, message: &Source<'_>, ink: Color, block: &Block, spoilers: &mut usize) -> El {
     let look = &w.look;
     let typed = block.text(message.body);
-    let mut content = if block.kind == Kind::Code {
-        let span = Span::new(0, typed.len()).mono();
-        rich(typed.into_owned(), vec![span])
-            .font(type_::BODY)
-            .color(ink)
-            .padding(10.0)
-            .fill(look.rail)
-            .radius(6.0)
+    let content = if block.kind == Kind::Code {
+        let at = block.runs.first().map_or(0, |run| run.start);
+        let lang = fence::language(message.body, block);
+        code::block(w, message.item, at, ink, lang, &typed)
+    } else if block.kind == Kind::Text
+        && let Some(pieces) = code::math_pieces(w, &typed)
+    {
+        let mut stack = col().w_full().gap(4.0);
+        for piece in pieces {
+            stack = stack.child(match piece {
+                code::Piece::Text(words) => words_part(w, message, ink, block, words, spoilers),
+                code::Piece::Math(tex) => code::formula(w, ink, tex),
+            });
+        }
+        stack
     } else {
+        words_part(w, message, ink, block, &typed, spoilers)
+    };
+    if block.quoted {
+        row()
+            .w_full()
+            .gap(10.0)
+            .child(el().w(3.0).self_stretch().fill(look.faint).radius(1.5))
+            .child(content.shrink().min_w(0.0))
+    } else {
+        content
+    }
+}
+
+/// The inline text `typed` of a block: its styles, mentions and links.
+fn words_part(
+    w: &Window,
+    message: &Source<'_>,
+    ink: Color,
+    block: &Block,
+    typed: &str,
+    spoilers: &mut usize,
+) -> El {
+    let look = &w.look;
+    let content = {
         let marked = inline::prepare(
             block,
-            &typed,
+            typed,
             message.mentions,
             LINK,
             if message.spoilers {
@@ -130,34 +260,25 @@ fn part(w: &Window, message: &Source<'_>, ink: Color, block: &Block, spoilers: &
         );
         let (font, color) = match block.kind {
             Kind::Heading(level) => (
-                TextStyle::new(
+                look.size.scaled(TextStyle::new(
                     match level {
                         1 => 24.0,
                         2 => 20.0,
                         _ => 17.0,
                     },
                     700.0,
-                ),
+                )),
                 ink,
             ),
-            Kind::Subtext => (type_::SMALL, look.muted),
-            _ => (type_::BODY, ink),
+            Kind::Subtext => (look.size.small(), look.muted),
+            _ => (look.size.body(), ink),
         };
         Line::parse(&marked, look, color)
             .element()
             .font(font)
             .color(color)
     };
-    content = content.selectable(true).wrap().w_full();
-    if block.quoted {
-        row()
-            .w_full()
-            .gap(10.0)
-            .child(el().w(3.0).self_stretch().fill(look.faint).radius(1.5))
-            .child(content.shrink().min_w(0.0))
-    } else {
-        content
-    }
+    content.selectable(true).wrap().w_full()
 }
 
 #[derive(Default)]
@@ -166,6 +287,8 @@ struct Line {
     spans: Vec<Span>,
     strikes: Vec<(usize, usize, Option<Color>)>,
     links: Vec<Link>,
+    /// The host a web link leads to, over the link.
+    helps: Vec<TextHelp>,
 }
 
 impl Line {
@@ -198,6 +321,9 @@ impl Line {
                 } else if web {
                     span = span.color(rgb(LINK)).underline(rgb(LINK));
                 }
+                if web && !hidden {
+                    line.helps.extend(super::link_tip::help(start..end, id));
+                }
                 if hidden
                     || matches!(
                         target,
@@ -223,6 +349,9 @@ impl Line {
         if self.links.is_empty() {
             return words;
         }
+        if !self.helps.is_empty() {
+            words = words.text_helps(self.helps);
+        }
         for link in self.links {
             words = words.link(link);
         }
@@ -247,9 +376,10 @@ pub(super) fn follow(w: &mut Window, id: &str) {
             mention::Target::User(user) => w.dispatch(Action::ShowProfile { user, large: false }),
             _ => {}
         }
-    } else if let Some(url) = links::masked(id) {
-        w.leaving = Some(url.to_owned());
-    } else if links::openable(id) {
+    } else if let Some(action) = crate::links::discord_action(w.client.state(), id) {
+        w.dispatch(action);
+    } else if links::masked(id).is_some() || links::openable(id) {
+        // Kept as the link says it, so the question can warn about its text.
         w.leaving = Some(id.to_owned());
     }
 }

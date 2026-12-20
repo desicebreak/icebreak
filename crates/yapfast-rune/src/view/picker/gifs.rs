@@ -1,0 +1,294 @@
+//! GIFs tab inside the Expression Picker: search, Home (Favorites, Trending
+//! GIFs, and category cards), Trending/Search/Favorites grids, and starring.
+
+use rune::{Align, El, col, row, text, text_input};
+use yapfast_core::{
+    application::{Action, AppState, GifView},
+    i18n::tr,
+};
+
+use super::{gif_pic, placeholder_box};
+use crate::{
+    look::{Look, type_},
+    view::kit::{Kind, small_button},
+    window::Window,
+};
+
+const TILE_W: f32 = 152.0;
+const TILE_H: f32 = 104.0;
+
+pub fn wanted_pictures(state: &AppState, limit: usize) -> Vec<(String, u32, u32)> {
+    let mut out = Vec::new();
+    match state.gifs.view {
+        GifView::Home => {
+            if let Some(gif) = &state.gifs.trending_preview {
+                out.push((gif.src.clone(), TILE_W as u32, TILE_H as u32));
+            }
+            for cat in state.gifs.categories.iter().take(limit) {
+                out.push((cat.src.clone(), TILE_W as u32, TILE_H as u32));
+            }
+        }
+        GifView::Trending | GifView::Search => {
+            for gif in state.gifs.results.iter().take(limit) {
+                out.push((gif.src.clone(), TILE_W as u32, TILE_H as u32));
+            }
+        }
+        GifView::Favorites => {
+            for fav in state.shown_favorite_gifs().into_iter().take(limit) {
+                out.push((fav.src.clone(), TILE_W as u32, TILE_H as u32));
+            }
+        }
+    }
+    out
+}
+
+pub fn view(w: &Window) -> (El, El) {
+    let look = &w.look;
+    let state = w.client.state();
+    let gifs = &state.gifs;
+
+    let placeholder = if gifs.view == GifView::Favorites {
+        tr("Search Favorites")
+    } else {
+        tr("Search Klipy")
+    };
+    let mut top = row().w_full().gap(6.0).items_center();
+    if gifs.view != GifView::Home {
+        top = top.child(small_button(
+            look,
+            "picker/gif/back",
+            "←",
+            Kind::Plain,
+            |w| {
+                w.dispatch(Action::ShowGifs(GifView::Home));
+            },
+        ));
+    }
+    top = top.child(
+        text_input(&w.picker.gif_query, type_::ROW)
+            .key("picker/gif/search")
+            .label(placeholder)
+            .placeholder(placeholder, look.faint)
+            .align_y(Align::Center)
+            .color(look.text)
+            .grow(1.0)
+            .min_w(0.0)
+            .h(34.0)
+            .px(10.0)
+            .radius(6.0)
+            .fill(look.field)
+            .on_edit(|w: &mut Window| &mut w.picker.gif_query),
+    );
+
+    let body = match gifs.view {
+        GifView::Home => home_view(look, state),
+        GifView::Trending | GifView::Search => results_view(look, state),
+        GifView::Favorites => favorites_view(look, state),
+    };
+    (top, body)
+}
+
+fn home_view(look: &Look, state: &AppState) -> El {
+    let gifs = &state.gifs;
+    let mut grid = row().w_full().gap(8.0).wrap();
+    grid = grid.child(category_card(
+        look,
+        "picker/gif/favorites",
+        tr("Favorites"),
+        None,
+        |w| w.dispatch(Action::ShowGifs(GifView::Favorites)),
+    ));
+    let trending_pic = gifs
+        .trending_preview
+        .as_ref()
+        .and_then(|g| gif_pic(state, &g.src));
+    grid = grid.child(category_card(
+        look,
+        "picker/gif/trending",
+        tr("Trending GIFs"),
+        trending_pic,
+        |w| w.dispatch(Action::ShowGifs(GifView::Trending)),
+    ));
+    for (idx, cat) in gifs.categories.iter().enumerate() {
+        let name = cat.name.clone();
+        let pic = gif_pic(state, &cat.src);
+        grid = grid.child(category_card(
+            look,
+            &format!("picker/gif/cat/{idx}"),
+            &cat.name,
+            pic,
+            move |w| {
+                w.picker.gif_query.replace_text(name.clone());
+                w.picker.told_gif_query.clone_from(&name);
+                w.dispatch(Action::SearchGifCategory(name.clone()));
+            },
+        ));
+    }
+
+    let mut content = col().w_full().gap(8.0).child(grid);
+    if gifs.home_loading {
+        content = content.child(text(tr("Loading…")).font(type_::SMALL).color(look.muted));
+    }
+    if let Some(err) = &gifs.home_error {
+        content = content.child(text(err.clone()).font(type_::SMALL).color(look.danger));
+    }
+    content
+}
+
+fn results_view(look: &Look, state: &AppState) -> El {
+    let gifs = &state.gifs;
+    let mut content = col().w_full().gap(8.0);
+    if !gifs.suggestions.is_empty() {
+        let mut chips = row().w_full().gap(6.0).wrap();
+        for (idx, term) in gifs.suggestions.iter().enumerate() {
+            let term_owned = term.clone();
+            chips = chips.child(small_button(
+                look,
+                format!("picker/gif/suggest/{idx}"),
+                term.clone(),
+                Kind::Plain,
+                move |w| {
+                    w.picker.gif_query.replace_text(term_owned.clone());
+                    w.picker.told_gif_query.clone_from(&term_owned);
+                    w.dispatch(Action::SearchGifs(term_owned.clone()));
+                },
+            ));
+        }
+        content = content.child(chips);
+    }
+    if let Some(err) = &gifs.error {
+        return content.child(text(err.clone()).font(type_::SMALL).color(look.danger));
+    }
+    if gifs.loading && gifs.results.is_empty() {
+        return content.child(text(tr("Loading…")).font(type_::SMALL).color(look.muted));
+    }
+    if gifs.results.is_empty() {
+        content = content.child(
+            text(tr("No GIFs match your search."))
+                .font(type_::SMALL)
+                .color(look.muted),
+        );
+        if !gifs.suggestions.is_empty() {
+            content = content.child(
+                text(tr(
+                    "Your perfect GIF is in another castle. Try the suggested keywords below!",
+                ))
+                .font(type_::SMALL)
+                .color(look.secondary)
+                .wrap(),
+            );
+        }
+        return content;
+    }
+    let mut grid = row().w_full().gap(8.0).wrap();
+    for (idx, gif) in gifs.results.iter().enumerate() {
+        let is_fav = state.is_favorite_gif(&gif.url);
+        let pic = gif_pic(state, &gif.src);
+        grid = grid.child(gif_tile(look, idx, &gif.url, is_fav, pic));
+    }
+    content.child(grid)
+}
+
+fn favorites_view(look: &Look, state: &AppState) -> El {
+    let favs = state.shown_favorite_gifs();
+    if favs.is_empty() {
+        let none = state
+            .favorite_gifs
+            .as_ref()
+            .is_some_and(|all| all.is_empty());
+        return text(if none {
+            tr("Click the star in the corner of a GIF to favorite it. Favorites will show up here!")
+        } else {
+            tr("No favorite GIFs match your search.")
+        })
+        .font(type_::SMALL)
+        .color(look.muted)
+        .wrap();
+    }
+    let mut grid = row().w_full().gap(8.0).wrap();
+    for (idx, fav) in favs.into_iter().enumerate() {
+        let pic = gif_pic(state, &fav.src);
+        grid = grid.child(gif_tile(look, idx, &fav.url, true, pic));
+    }
+    grid
+}
+
+fn category_card(
+    look: &Look,
+    key: &str,
+    label: &str,
+    pic: Option<El>,
+    on_press: impl Fn(&mut Window) + 'static,
+) -> El {
+    let body = match pic {
+        Some(img) => img.size(TILE_W, TILE_H).radius(8.0).label(label),
+        None => placeholder_box(look, label, TILE_W, TILE_H),
+    };
+    col()
+        .key(key)
+        .role("button")
+        .label(label)
+        .focusable(true)
+        .w(TILE_W)
+        .gap(4.0)
+        .radius(8.0)
+        .fill(look.raised)
+        .hover(look.hover)
+        .on_press(on_press)
+        .child(body)
+        .child(
+            text(label.to_owned())
+                .font(type_::SMALL)
+                .color(look.text)
+                .px(6.0)
+                .pb(6.0)
+                .truncate(),
+        )
+}
+
+fn gif_tile(look: &Look, idx: usize, url: &str, is_fav: bool, pic: Option<El>) -> El {
+    let send_url = url.to_owned();
+    let fav_url = url.to_owned();
+    let preview = match pic {
+        Some(img) => img.size(TILE_W, TILE_H).radius(6.0).label("GIF"),
+        None => placeholder_box(look, "GIF", TILE_W, TILE_H),
+    };
+    col()
+        .key(format!("picker/gif/item/{idx}"))
+        .w(TILE_W)
+        .gap(2.0)
+        .radius(8.0)
+        .fill(look.raised)
+        .child(
+            col()
+                .role("button")
+                .label("Send GIF")
+                .focusable(true)
+                .hover(look.hover)
+                .radius(6.0)
+                .on_press(move |w: &mut Window| {
+                    w.dispatch(Action::PickGif {
+                        url: send_url.clone(),
+                        insert: false,
+                    });
+                    w.close_picker();
+                })
+                .child(preview),
+        )
+        .child(
+            row().w_full().justify_end().px(4.0).pb(4.0).child(
+                small_button(
+                    look,
+                    format!("picker/gif/star/{idx}"),
+                    if is_fav { "★" } else { "☆" },
+                    Kind::Plain,
+                    move |w| w.dispatch(Action::FavoriteGif(fav_url.clone())),
+                )
+                .label(if is_fav {
+                    tr("Remove from Favorites")
+                } else {
+                    tr("Add to Favorites")
+                }),
+            ),
+        )
+}

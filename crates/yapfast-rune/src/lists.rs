@@ -8,13 +8,18 @@ use std::{collections::HashMap, sync::Arc};
 use yapfast_core::{
     application::{AppState, Navigation},
     chat::ChatRoom,
-    i18n::tr,
 };
 
 /// One row of the sidebar: a category's heading or a room.
 pub enum Row {
     Heading(String),
+    /// A Discord category's heading, with its room id.
+    Category(String, String),
     Room(Arc<ChatRoom>),
+    /// What the list says when it has no rows.
+    Empty(&'static str),
+    /// Show All, or Hide Voice Channels while they all show.
+    VoiceToggle(bool),
 }
 
 #[derive(Default)]
@@ -23,9 +28,13 @@ pub struct Lists {
     made_from: Option<(u64, Navigation)>,
     /// The open place's rows, in order.
     pub rows: Vec<Row>,
-    /// Each server's mentions, by its id, and the DMs'.
-    pub server_mentions: HashMap<String, u64>,
-    pub dm_mentions: u64,
+    /// The places one may drag: each movable category and channel, and the
+    /// place of each row.
+    pub places: Places,
+    /// The DM filter or the search that narrows the rows, and whether the
+    /// open server lists all its voice channels.
+    query: String,
+    voice_all: bool,
 }
 
 impl Lists {
@@ -43,63 +52,54 @@ impl Lists {
             .iter()
             .map(|room| (room.id.as_str(), room))
             .collect();
-        self.server_mentions = state
-            .servers
-            .iter()
-            .map(|server| {
-                let mentions = server
-                    .channels
-                    .iter()
-                    .filter_map(|id| rooms.get(id.as_str()))
-                    .map(|room| room.mentions)
-                    .sum();
-                (server.id.clone(), mentions)
-            })
-            .collect();
-        self.dm_mentions = state
-            .rooms
-            .iter()
-            .filter(|room| room.direct)
-            .map(|room| room.mentions)
-            .sum();
-        self.rows = rows(state, &rooms);
+        let listing = crate::sidebar_rows::rows(state, &rooms, &self.query, self.voice_all);
+        self.places = if self.query.is_empty() {
+            Places::of(&listing.rows, listing.movable)
+        } else {
+            Places::default()
+        };
+        self.rows = listing.rows;
+        true
+    }
+
+    /// Narrows the rows by `query` and lists all voice channels or not;
+    /// true when that changed what the rows are made from.
+    pub fn options(&mut self, query: &str, voice_all: bool) -> bool {
+        if self.query == query && self.voice_all == voice_all {
+            return false;
+        }
+        query.clone_into(&mut self.query);
+        self.voice_all = voice_all;
+        self.made_from = None;
         true
     }
 }
 
-fn rows(state: &AppState, rooms: &HashMap<&str, &Arc<ChatRoom>>) -> Vec<Row> {
-    let mut rows = Vec::new();
-    match &state.navigation {
-        Navigation::Server(id) => {
-            let Some(server) = state.servers.iter().find(|server| server.id == *id) else {
-                return rows;
+/// The rows that may be dragged to move a channel or category, in order,
+/// by room id, and which place each row is.
+#[derive(Default)]
+pub struct Places {
+    pub ids: Vec<String>,
+    pub of_row: Vec<Option<usize>>,
+}
+
+impl Places {
+    /// The places among `rows`, those of `movable` that aren't threads.
+    fn of(rows: &[Row], movable: std::ops::Range<usize>) -> Self {
+        let mut places = Self::default();
+        if movable.is_empty() {
+            return places;
+        }
+        places.of_row = vec![None; rows.len()];
+        for index in movable {
+            let id = match &rows[index] {
+                Row::Category(_, id) => id,
+                Row::Room(room) if room.parent.is_none() && !room.direct => &room.id,
+                _ => continue,
             };
-            let mut category: Option<&str> = None;
-            for room in server
-                .channels
-                .iter()
-                .filter_map(|id| rooms.get(id.as_str()))
-            {
-                if category != Some(room.category.as_str()) {
-                    category = Some(room.category.as_str());
-                    if !room.category.is_empty() {
-                        rows.push(Row::Heading(room.category.to_uppercase()));
-                    }
-                }
-                rows.push(Row::Room(Arc::clone(room)));
-            }
+            places.of_row[index] = Some(places.ids.len());
+            places.ids.push(id.clone());
         }
-        Navigation::DirectMessages => {
-            rows.push(Row::Heading(tr("Direct Messages").to_uppercase()));
-            rows.extend(
-                state
-                    .rooms
-                    .iter()
-                    .filter(|room| room.direct)
-                    .map(|room| Row::Room(Arc::clone(room))),
-            );
-        }
-        Navigation::Favorites => rows.push(Row::Heading(tr("Favorites").to_uppercase())),
+        places
     }
-    rows
 }

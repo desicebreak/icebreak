@@ -1,8 +1,7 @@
 //! The small pieces the views share: buttons, a line, an avatar's
-//! initials, a count pill. yapfast-iced-kit's equivalents, as far as the
-//! ported views need them; the rest come as the views that use them do.
+//! initials, a count pill. More come as the views that use them do.
 
-use rune::{Color, El, el, row, text};
+use rune::{Color, El, col, el, row, text};
 use yapfast_core::chat::Presence;
 
 use crate::{
@@ -15,6 +14,7 @@ use crate::{
 pub enum Kind {
     Primary,
     Plain,
+    Danger,
 }
 
 /// A labelled button; `press` is none while it's unavailable.
@@ -28,6 +28,7 @@ pub fn button(
     let (ground, ink) = match kind {
         Kind::Primary => (look.accent, look.on_accent),
         Kind::Plain => (look.raised, look.text),
+        Kind::Danger => (look.danger, look.on_accent),
     };
     let enabled = press.is_some();
     let mut button = row()
@@ -59,6 +60,7 @@ pub fn small_button(
     let (ground, ink) = match kind {
         Kind::Primary => (look.accent, look.on_accent),
         Kind::Plain => (look.raised, look.text),
+        Kind::Danger => (look.danger, look.on_accent),
     };
     row()
         .key(key.into())
@@ -156,4 +158,49 @@ pub fn count_pill(look: &Look, count: u64) -> El {
         .fill(look.danger)
         .center()
         .child(text(shown).font(type_::SMALL).color(look.on_danger))
+}
+
+pub fn group_avatar(
+    w: &Window,
+    avatars: &[yapfast_core::chat::GroupAvatar; 2],
+    side: f32,
+    ring: Color,
+) -> El {
+    let sub = (side * 0.7).round();
+    let offset = side - sub;
+    let first = w
+        .icon(Some(&avatars[0].avatar), sub, sub / 2.0)
+        .unwrap_or_else(|| initials(&w.look, &avatars[0].name, sub));
+    let second = w
+        .icon(Some(&avatars[1].avatar), sub, sub / 2.0)
+        .unwrap_or_else(|| initials(&w.look, &avatars[1].name, sub));
+    el().size(side, side).child(first).child(
+        el().absolute(offset, offset)
+            .size(sub, sub)
+            .radius(sub / 2.0)
+            .fill(ring)
+            .padding(1.0)
+            .child(second.size(sub - 2.0, sub - 2.0).radius((sub - 2.0) / 2.0)),
+    )
+}
+
+/// The card of a dialog, for its content to be added to: a centred box of
+/// `width` by `height` on the desktop, and in the compact layout a page, the
+/// whole window under the safe area (docs/client/rune.md, "Compact layout").
+/// The caller adds its `gap` and children, and puts the card over its own
+/// backdrop as before.
+pub fn modal_card(w: &Window, key: &str, width: f32, height: f32) -> El {
+    let card = col().key(key.to_owned()).fill(w.look.sidebar);
+    let layout = w.mobile.layout();
+    if layout.compact {
+        let [top, right, bottom, left] = layout.inset;
+        card.w_full()
+            .h_full()
+            .pt(top + 16.0)
+            .pr(right + 16.0)
+            .pb(bottom + 16.0)
+            .pl(left + 16.0)
+    } else {
+        card.w(width).h(height).padding(16.0).radius(12.0)
+    }
 }

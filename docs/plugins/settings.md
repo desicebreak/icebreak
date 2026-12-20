@@ -2,8 +2,7 @@
 
 Settings → Plugins is section 10 of the settings screen. It exists only in a
 build of the `plugins` Cargo feature, which is on by default: without it,
-Settings doesn't list the page. The page is behind an `if` in
-`ui/yapfast.slint`, so it costs nothing until it's opened.
+Settings doesn't list the page.
 
 The plugin system opens itself: a session starting opens it, and so does any
 request from the page, so installing a plugin with nothing running installs it
@@ -44,7 +43,7 @@ It has four tabs at the top:
   plugin is on, *Something not working right?* with **Turn all plugins off**
   ([safe mode](#safe-mode)); once pressed, *All plugins were turned off*
   names the ones that were on, with **Turn them back on**. Then a row per plugin: the
-  kit's `form::switch` under its name and
+  switch under its name and
   description, which takes effect at once, its version and status (*Idle*,
   *Running*, *Suspended: ran out of memory*), *UPDATE 1.0 to 1.2* with what
   the registry says changed when there is one, and its buttons: **Update** then
@@ -209,6 +208,12 @@ a letter, up to 64 bytes, each once), a `type`, a one-line `label` of up to
 | `heading` | | None: it holds no value | A heading over the settings after it, with its description |
 | `widget` | | None: it holds no value | What the plugin draws |
 
+The window draws a `heading` as a heading, a `bool` as a switch, a `select` as
+a row of its options, a `widget` as the plugin's drawing, and `string`,
+`text`, `number`, `integer`, `slider` and `color` as text fields; a `list` and
+a `person`, `channel`, `server` or `role` show *Managed via plugin* until the
+window has their controls.
+
 A default, given or not, must suit the setting's own rules. `pattern` is a
 regular expression of up to 256 bytes that a whole non-empty value must
 match; an empty value always may be, so a list's new row can start empty.
@@ -286,18 +291,11 @@ restarts, and nothing is kept for an instance that isn't running: the next one
 reads the values with `settings.get`, which answers what the person set.
 Uninstalling with *delete its data* removes the file with the plugin's storage.
 
-In the [window](../../crates/yapfast-iced/src/settings/pages/plugins.rs),
-each list entry has a numbered row with **Move up**, **Move down** and
-**Remove** where available. Labels stay above the fields, with switches
-grouped below. The two columns stack when space is tight. **Add** puts a
-new row at the end. **Reset to defaults** asks first, as it resets all rows.
-
-Single-line fields, including those in a list, save after a pause in typing.
-Pressing Enter, editing another field, using a button or switch in the form,
-or leaving the page saves the current edit immediately. A row moves with
-its edits. A refused value stays in the field with the reason below it,
-and the plugin keeps the last valid value. Multi-line text has a **Save**
-button. Switches, sliders and drop-downs take effect immediately.
+In the [window](../../crates/yapfast-rune/src/view/settings/plugins/detail.rs),
+a plugin's form draws its settings and widget settings. A list, a pick and a
+heading show *Managed via plugin* in place of a field. A
+refused value stays in the field with the reason below it, and the plugin keeps
+the last valid value.
 
 The plugin draws a `widget` setting with the same widgets it uses in a slot.
 The page sends interactions back to the plugin as `Request::SettingWidget`
@@ -478,13 +476,10 @@ clock elsewhere) and reports each plugin's total at most once a second
 
 `crates/yapfast-plugins/src/page.rs` holds what the page shows, `View`,
 what it asks for, `Request`, and the plain words for capabilities, statuses
-and fetch errors. `ui/plugin_settings.slint` draws the page from the
-`PluginPage` global, and `src/ui/plugin_settings.rs` fills that global from a
-`View` and turns the page's callbacks into requests.
-The plugin runtime is the page's `Source`, and `src/ui/plugin_settings.rs`
-implements it over the application: `plugin_settings::attach` gives it to the
-page while the window is built, and `plugin_settings::set_view` hands it a fresh
-`View` whenever one moves, which redraws the page if it's open.
+and fetch errors. `crates/yapfast-rune/src/view/settings/plugins/` draws the
+page from a `View` and turns the page's buttons into requests, which the
+window sends to the application (`Client::plugins_page_request`); the window
+keeps a fresh `View` whenever one moves, which redraws the page if it's open.
 
 The `View` itself is built in `crates/yapfast-plugins/src/view.rs` from the
 registry, the store's lock file and the grant file: a copy, taken when the page

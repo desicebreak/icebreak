@@ -1,0 +1,222 @@
+//! Discord: the linked account, the settings Discord keeps for it, and
+//! the blocked and ignored accounts.
+
+use rune::{El, col, row, text};
+use yapfast_core::{
+    application::Action,
+    chat::{Blocked, RelationshipChange},
+    i18n::{self, tr},
+};
+
+use super::{
+    catalog::{Card, Key},
+    form,
+    voice::linked,
+};
+use crate::{
+    look::type_,
+    view::kit::{Kind, avatar, button, small_button},
+    window::Window,
+};
+
+/// How many more accounts See more shows, as Discord's client.
+const STEP: usize = 5;
+
+/// Show me as idle: kept, and the away watcher reads it as it next looks.
+pub(super) fn set_show_idle(w: &mut Window, on: bool) {
+    w.prefs.show_idle = on;
+    w.prefs.put("show_idle", &on);
+}
+
+pub(super) fn page(w: &Window) -> El {
+    let look = &w.look;
+    if !linked(w) {
+        return col()
+            .w_full()
+            .gap(12.0)
+            .child(form::note(
+                w,
+                tr("Link your Discord account to see its servers and DMs in Yapfast, and join its calls. The login stays on this computer."),
+            ))
+            .child(crate::view::signin::link_panel(w));
+    }
+    let state = w.client.state();
+    let prefs = &w.prefs;
+    let mut page = col().w_full().gap(16.0);
+    if cfg!(feature = "matrix") {
+        let unlink = form::line_row(
+            w,
+            "settings/discord/unlink",
+            tr("Unlink Discord"),
+            tr("Signs Yapfast out of Discord on this computer."),
+            Some(button(
+                look,
+                "settings/discord/unlink/button",
+                tr("Unlink Discord"),
+                Kind::Danger,
+                Some(|w| w.dispatch(Action::UnlinkDiscord)),
+            )),
+        );
+        page = page.child(form::titled(w, tr("Account"), vec![unlink]));
+    }
+    let sync = vec![
+        form::switch(
+            w,
+            "settings/hidden-channels",
+            Key::HiddenChannels,
+            prefs.show_hidden_channels,
+            |w| {
+                let next = !w.prefs.show_hidden_channels;
+                w.prefs.set_show_hidden_channels(next);
+                w.dispatch(Action::ShowHiddenChannels(next));
+            },
+        ),
+        form::switch(
+            w,
+            "settings/sync-reads",
+            Key::SyncReads,
+            prefs.sync_discord_reads,
+            |w| {
+                let next = !w.prefs.sync_discord_reads;
+                w.prefs.set_sync_discord_reads(next);
+                w.dispatch(Action::SyncDiscordReads(next));
+            },
+        ),
+        form::switch(
+            w,
+            "settings/show-idle",
+            Key::ShowIdle,
+            prefs.show_idle,
+            |w| {
+                let next = !w.prefs.show_idle;
+                set_show_idle(w, next);
+            },
+        ),
+        form::switch(
+            w,
+            "settings/hide-blocked",
+            Key::HideBlocked,
+            prefs.hide_blocked,
+            |w| {
+                let next = !w.prefs.hide_blocked;
+                w.prefs.set_hide_blocked(next);
+                w.dispatch(Action::HideBlocked(next));
+            },
+        ),
+    ];
+    page = page.child(form::card(w, Card::DiscordSync, sync));
+    let ui = &w.areas.settings;
+    if !state.discord_blocked.is_empty() {
+        page = page.child(people(
+            w,
+            "blocked",
+            tr("Blocked accounts"),
+            &state.discord_blocked,
+            ui.blocked_open,
+            tr("Unblock"),
+            RelationshipChange::Unblock,
+        ));
+    }
+    if !state.discord_ignored_list.is_empty() {
+        page = page.child(people(
+            w,
+            "ignored",
+            tr("Ignored accounts"),
+            &state.discord_ignored_list,
+            ui.ignored_open,
+            tr("Unignore"),
+            RelationshipChange::Unignore,
+        ));
+    }
+    page
+}
+
+/// The blocked or the ignored accounts: the first few, or all once See
+/// more was pressed, each with the button that takes it off the list.
+fn people(
+    w: &Window,
+    which: &'static str,
+    title: &str,
+    list: &[Blocked],
+    open: bool,
+    undo_label: &'static str,
+    undo: RelationshipChange,
+) -> El {
+    let look = &w.look;
+    let count = list.len();
+    let shown = if open { count } else { STEP.min(count) };
+    let mut out = col()
+        .key(format!("settings/{which}"))
+        .w_full()
+        .gap(6.0)
+        .child(text(title).font(type_::NAME).color(look.text))
+        .child(
+            text(i18n::trn("{n} account", "{n} accounts", count))
+                .font(type_::SMALL)
+                .color(look.secondary),
+        );
+    for person in &list[..shown] {
+        let id = person.id.clone();
+        let mut names = col().grow(1.0).min_w(0.0).child(
+            text(&person.name)
+                .font(type_::NAME)
+                .color(look.text)
+                .truncate(),
+        );
+        if let Some(username) = &person.username {
+            names = names.child(
+                text(username)
+                    .font(type_::SMALL)
+                    .color(look.secondary)
+                    .truncate(),
+            );
+        }
+        out = out.child(
+            row()
+                .w_full()
+                .gap(12.0)
+                .py(4.0)
+                .items_center()
+                .child(avatar(
+                    w,
+                    person.avatar.as_deref(),
+                    &person.name,
+                    36.0,
+                    None,
+                    look.chat,
+                ))
+                .child(names)
+                .child(small_button(
+                    look,
+                    format!("settings/{which}/{}", person.id),
+                    undo_label,
+                    Kind::Plain,
+                    move |w| {
+                        w.dispatch(Action::ChangeRelationship {
+                            user: id.clone(),
+                            change: undo,
+                            location: "ContextMenu",
+                        });
+                    },
+                )),
+        );
+    }
+    if count > shown {
+        let more = i18n::fill(tr("See {} more"), &[&(count - shown).min(STEP)]);
+        out = out.child(small_button(
+            look,
+            format!("settings/{which}/more"),
+            more,
+            Kind::Plain,
+            move |w| {
+                let ui = &mut w.areas.settings;
+                if which == "blocked" {
+                    ui.blocked_open = true;
+                } else {
+                    ui.ignored_open = true;
+                }
+            },
+        ));
+    }
+    out
+}

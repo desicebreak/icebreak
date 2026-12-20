@@ -1,0 +1,541 @@
+//! Edit Profile: this account's card over the window, each part of it
+//! edited in place as Discord's editors allow (the core's `ProfileEditor`
+//! says which), what the main profile wears down its left, and Discord's
+//! bar asking to save once something changed.
+
+use rune::{El, ScrollSpec, col, el, row, text, text_input};
+use yapfast_core::{
+    application::{Action, BIO_LIMIT, PersonAsk, ProfileEditor, ProfileText},
+    chat::ProfilePicture,
+    i18n::{self, tr},
+};
+
+use super::{EditorUi, Pop, core, form, styles, tags::tag_picker, too_long};
+use crate::{
+    look::{Look, rgb, type_},
+    view::{
+        kit::{Kind, small_button},
+        profile_kit::modal,
+        server_settings::form as kit_form,
+    },
+    window::Window,
+};
+
+/// Where Discord's client sends someone for what only its shop sets, and
+/// for adding a connection.
+pub(super) const SHOP: &str = "https://discord.com/shop";
+const CONNECTIONS: &str = "https://discord.com/settings/connections";
+const AVATAR: f32 = 104.0;
+const BANNER: f32 = 108.0;
+const WIDTH: f32 = 560.0;
+
+/// A text that opens a page in the browser.
+pub(super) fn link(look: &Look, key: &str, label: &str, url: &'static str) -> El {
+    row()
+        .key(key.to_owned())
+        .role("button")
+        .label(label)
+        .focusable(true)
+        .px(6.0)
+        .py(4.0)
+        .radius(4.0)
+        .hover(look.hover)
+        .on_press(move |_: &mut Window, tx: &mut rune::Tx| {
+            let _ = tx.open_url(url);
+        })
+        .child(text(label.to_owned()).font(type_::ROW).color(look.accent))
+}
+
+/// Discord's offer, over what Nitro unlocks in a server.
+pub(super) fn nitro_offer(w: &Window, core: &ProfileEditor) -> El {
+    let look = &w.look;
+    row()
+        .key("profile-editor/nitro")
+        .w_full()
+        .padding(12.0)
+        .gap(12.0)
+        .items_center()
+        .radius(8.0)
+        .fill(look.sidebar)
+        .child(text("🔒").font(type_::TITLE).color(look.accent))
+        .child(
+            col()
+                .grow(1.0)
+                .min_w(0.0)
+                .gap(2.0)
+                .child(
+                    text(tr("Make unique profiles for each server"))
+                        .font(type_::NAME)
+                        .color(look.text)
+                        .wrap(),
+                )
+                .child(kit_form::note(
+                    look,
+                    tr("Customize your profile for every server, from avatar decorations to bios. Only with Nitro."),
+                )),
+        )
+        .child(small_button(
+            look,
+            "profile-editor/nitro-button",
+            if core.upgrade() {
+                tr("Upgrade Nitro")
+            } else {
+                tr("Unlock with Nitro")
+            },
+            Kind::Primary,
+            |w| w.dispatch(Action::UnlockNitro),
+        ))
+}
+
+fn heading(look: &Look, words: &str) -> El {
+    text(words.to_owned())
+        .font(type_::HEADING)
+        .color(look.muted)
+}
+
+/// The banner with the avatar hanging over its lower edge, the status's
+/// thought beside it, and on a server's what it edits and its close.
+fn top(w: &Window, core: &ProfileEditor) -> El {
+    let look = &w.look;
+    let main = core.main();
+    let ready = !core.loading() && !core.saving && core.reading.is_none();
+    let own = core.profile.as_ref().map(|profile| &profile.fallback);
+    let accent = core
+        .accent()
+        .ok()
+        .flatten()
+        .or_else(|| core.profile.as_ref().and_then(|profile| profile.accent))
+        .or_else(|| own.and_then(|own| own.accent));
+    let ground = core
+        .theme()
+        .ok()
+        .flatten()
+        .map(|theme| theme[0])
+        .or(accent)
+        .map_or(look.active, rgb);
+    let banner = super::picture(w, core, ProfilePicture::Banner, (WIDTH, BANNER), 0.0)
+        .unwrap_or_else(|| el().w_full().h(BANNER).fill(ground));
+    let may_banner = core.may_picture(ProfilePicture::Banner);
+    let banner_press = move |w: &mut Window| {
+        if !may_banner {
+            w.dispatch(Action::UnlockNitro);
+        } else if ready {
+            w.pick_profile_picture(ProfilePicture::Banner);
+        }
+    };
+    let banner = row()
+        .key("profile-editor/banner")
+        .role("button")
+        .label(tr("Change Banner"))
+        .focusable(true)
+        .w_full()
+        .h(BANNER)
+        .on_press(move |w: &mut Window| {
+            if may_banner || !core_main(w) {
+                banner_press(w);
+            } else {
+                w.areas.profile.editor.colour_open = !w.areas.profile.editor.colour_open;
+            }
+        })
+        .child(banner);
+    let name = if core.name.trim().is_empty() {
+        own.map(|own| own.name.clone()).unwrap_or_default()
+    } else {
+        core.name.clone()
+    };
+    let face = super::picture(
+        w,
+        core,
+        ProfilePicture::Avatar,
+        (AVATAR, AVATAR),
+        AVATAR / 2.0,
+    )
+    .unwrap_or_else(|| crate::view::kit::initials(look, &name, AVATAR));
+    let may_avatar = core.may_picture(ProfilePicture::Avatar);
+    let mut avatar = row()
+        .key("profile-editor/avatar")
+        .role("button")
+        .label(tr("Change Avatar"))
+        .focusable(true)
+        .size(AVATAR + 12.0, AVATAR + 12.0)
+        .center()
+        .radius((AVATAR + 12.0) / 2.0)
+        .fill(look.chat)
+        .on_press(move |w: &mut Window| {
+            if !may_avatar {
+                w.dispatch(Action::UnlockNitro);
+            } else if ready {
+                w.pick_profile_picture(ProfilePicture::Avatar);
+            }
+        })
+        .child(face);
+    if core.reading.is_some() {
+        avatar = avatar.child(text(tr("Reading...")).font(type_::SMALL).color(look.text));
+    }
+    let mut top = col().w_full().child(banner);
+    let mut beside = row().w_full().px(18.0).gap(12.0).items_end().child(avatar);
+    if main {
+        beside = beside.child(
+            row()
+                .key("profile-editor/status")
+                .role("button")
+                .label(tr("Set a custom status"))
+                .focusable(true)
+                .px(12.0)
+                .py(6.0)
+                .mb(10.0)
+                .radius(12.0)
+                .fill(look.raised)
+                .hover(look.hover)
+                .on_press(|w: &mut Window| w.dispatch(Action::OpenStatusEditor))
+                .child(
+                    text(tr("Set a custom status"))
+                        .font(type_::ROW)
+                        .color(look.secondary),
+                ),
+        );
+    } else {
+        beside = beside
+            .child(
+                text(i18n::fill(tr("Your profile in {}"), &[&core.server_name]))
+                    .font(type_::NAME)
+                    .color(look.text)
+                    .grow(1.0)
+                    .truncate(),
+            )
+            .child(small_button(
+                look,
+                "profile-editor/close",
+                tr("Close"),
+                Kind::Plain,
+                |w| w.dispatch(Action::CloseProfileEditor),
+            ));
+    }
+    top = top.child(
+        el().h(0.0)
+            .child(el().absolute(0.0, -(AVATAR / 2.0)).w_full().child(beside)),
+    );
+    top.child(el().h(AVATAR / 2.0 + 8.0))
+}
+
+fn core_main(w: &Window) -> bool {
+    core(w).is_some_and(ProfileEditor::main)
+}
+
+/// The display name and pronouns, in their fields.
+fn names(w: &Window, core: &ProfileEditor, ui: &EditorUi) -> El {
+    let look = &w.look;
+    let main = core.main();
+    let ready = !core.loading() && !core.saving;
+    let own = core.profile.as_ref().map(|profile| &profile.fallback);
+    let hint = if main {
+        own.map_or("", |own| own.handle.as_str())
+    } else {
+        own.map_or("", |own| own.name.as_str())
+    };
+    let mut names = col().w_full().gap(8.0);
+    if core.loading() {
+        names = names.child(text(tr("Loading...")).font(type_::SMALL).color(look.muted));
+    }
+    names = names.child(form::text_field(
+        look,
+        &ui.name.edit,
+        "profile-editor/name",
+        if main {
+            tr("Display name")
+        } else {
+            tr("Server nickname")
+        },
+        hint,
+        |w| &mut w.areas.profile.editor.name.edit,
+        ready && core.may_write(ProfileText::Name),
+    ));
+    let pronouns = own
+        .map(|own| own.pronouns.as_str())
+        .filter(|pronouns| !pronouns.is_empty())
+        .unwrap_or(if main {
+            tr("Add your pronouns")
+        } else {
+            tr("Add pronouns")
+        });
+    names = names.child(form::text_field(
+        look,
+        &ui.pronouns.edit,
+        "profile-editor/pronouns",
+        tr("Pronouns"),
+        pronouns,
+        |w| &mut w.areas.profile.editor.pronouns.edit,
+        ready,
+    ));
+    for field in [ProfileText::Name, ProfileText::Pronouns] {
+        if let Some(words) = too_long(core, field) {
+            names = names.child(kit_form::error(look, &words));
+        }
+    }
+    if main {
+        names = names.child(tag_picker(w, core, ui));
+    }
+    names
+}
+
+/// The card's own actions: Message (which isn't on one's own card), the
+/// shop and More.
+fn own_actions(w: &Window, ui: &EditorUi) -> El {
+    let look = &w.look;
+    let id = w.client.state().discord_user.clone().unwrap_or_default();
+    let mut more = col().gap(4.0).child(small_button(
+        look,
+        "profile-editor/more",
+        "…",
+        Kind::Plain,
+        |w| {
+            let ui = &mut w.areas.profile.editor;
+            ui.pop = (ui.pop != Some(Pop::More)).then_some(Pop::More);
+        },
+    ));
+    if ui.pop == Some(Pop::More) {
+        more = more.child(
+            row()
+                .key("profile-editor/copy-id")
+                .role("button")
+                .label(tr("Copy User ID"))
+                .focusable(true)
+                .w(170.0)
+                .h(34.0)
+                .px(10.0)
+                .items_center()
+                .radius(6.0)
+                .fill(look.sidebar)
+                .hover(look.hover)
+                .on_press(move |w: &mut Window, tx: &mut rune::Tx| {
+                    w.areas.profile.editor.pop = None;
+                    tx.copy(&id);
+                })
+                .child(text(tr("Copy User ID")).font(type_::ROW).color(look.text)),
+        );
+    }
+    row()
+        .gap(8.0)
+        .items_start()
+        .child(
+            row()
+                .key("profile-editor/message")
+                .h(30.0)
+                .px(10.0)
+                .center()
+                .radius(6.0)
+                .fill(look.raised.alpha(0.5))
+                .child(text(tr("Message")).font(type_::SMALL).color(look.muted)),
+        )
+        .child(link(look, "profile-editor/shop", "🛍", SHOP))
+        .child(more)
+}
+
+/// The bio in its field, with what's left of Discord's limit.
+fn bio(w: &Window, core: &ProfileEditor, ui: &EditorUi) -> El {
+    let look = &w.look;
+    let main = core.main();
+    let enabled = core.may_write(ProfileText::Bio) && !core.loading() && !core.saving;
+    let left = BIO_LIMIT as i64 - core.bio.chars().count() as i64;
+    let hint = if main {
+        tr("Tell everyone a bit about yourself")
+    } else {
+        tr("Tell this server a bit about yourself")
+    };
+    let count = if left < 0 {
+        text(i18n::fill(tr("Too long by {}"), &[&(-left)]))
+            .font(type_::SMALL)
+            .color(look.danger)
+    } else {
+        text(i18n::fill(tr("{} left"), &[&left]))
+            .font(type_::SMALL)
+            .color(look.muted)
+    };
+    let mut field = text_input(&ui.bio.edit, type_::ROW)
+        .key("profile-editor/bio")
+        .label(tr("About me"))
+        .placeholder(hint, look.faint)
+        .color(look.text)
+        .w_full()
+        .min_h(96.0)
+        .padding(10.0)
+        .radius(6.0)
+        .fill(look.field)
+        .on_edit(|w: &mut Window| &mut w.areas.profile.editor.bio.edit);
+    if !enabled {
+        field = field.focusable(false);
+    }
+    col()
+        .w_full()
+        .gap(6.0)
+        .child(heading(
+            look,
+            &if main {
+                tr("Bio").to_owned()
+            } else {
+                tr("ABOUT ME").to_owned()
+            },
+        ))
+        .child(field)
+        .child(
+            row()
+                .w_full()
+                .gap(8.0)
+                .child(
+                    text(tr("You can use markdown and links if you'd like."))
+                        .font(type_::SMALL)
+                        .color(look.muted)
+                        .grow(1.0)
+                        .wrap(),
+                )
+                .child(count),
+        )
+}
+
+/// Member Since, the connections and the note.
+fn about(w: &Window, core: &ProfileEditor) -> El {
+    let look = &w.look;
+    let own = core.profile.as_ref().map(|profile| &profile.fallback);
+    let mut about = col().w_full().gap(14.0);
+    if let Some(own) = own
+        && (own.created.is_some() || own.joined.is_some())
+    {
+        let mut since = col()
+            .w_full()
+            .gap(4.0)
+            .child(heading(look, tr("Member Since")));
+        if let Some(created) = &own.created {
+            since = since.child(text(created.clone()).font(type_::ROW).color(look.text));
+        }
+        if let Some(joined) = &own.joined {
+            since = since.child(
+                text(if own.server_name.is_empty() {
+                    joined.clone()
+                } else {
+                    format!("{} — {joined}", own.server_name)
+                })
+                .font(type_::SMALL)
+                .color(look.secondary)
+                .wrap(),
+            );
+        }
+        about = about.child(since);
+    }
+    if core.main() {
+        let mut connections = col()
+            .w_full()
+            .gap(6.0)
+            .child(heading(look, tr("Connections")));
+        for connection in own
+            .map(|own| own.connections.as_slice())
+            .unwrap_or_default()
+        {
+            connections = connections.child(
+                text(format!("{} — {}", connection.kind, connection.name))
+                    .font(type_::SMALL)
+                    .color(look.text)
+                    .truncate(),
+            );
+        }
+        about = about.child(connections.child(link(
+            look,
+            "profile-editor/add-connection",
+            tr("+  Add Connection"),
+            CONNECTIONS,
+        )));
+        about = about.child(
+            col()
+                .w_full()
+                .gap(6.0)
+                .child(heading(look, tr("Note (only visible to you)")))
+                .child(
+                    row()
+                        .key("profile-editor/note")
+                        .role("button")
+                        .label(tr("Click to add a note"))
+                        .focusable(true)
+                        .px(6.0)
+                        .py(4.0)
+                        .radius(4.0)
+                        .hover(look.hover)
+                        .on_press(|w: &mut Window| {
+                            if let Some(user) = w.client.state().discord_user.clone() {
+                                w.dispatch(Action::AskPerson {
+                                    user,
+                                    ask: PersonAsk::Note,
+                                    location: "ContextMenu",
+                                });
+                            }
+                        })
+                        .child(
+                            text(tr("Click to add a note"))
+                                .font(type_::ROW)
+                                .color(look.muted),
+                        ),
+                ),
+        );
+    }
+    about
+}
+
+/// The card over the dimmed window, while the core's editor is the card's.
+pub(super) fn view(w: &Window) -> Option<El> {
+    let core = core(w).filter(|core| !core.page)?;
+    let look = &w.look;
+    let ui = &w.areas.profile.editor;
+    let main = core.main();
+    let mut body = col()
+        .w_full()
+        .padding(18.0)
+        .pt(0.0)
+        .gap(18.0)
+        .child(names(w, core, ui));
+    if ui.colour_open && core.may_write(ProfileText::Colour) {
+        body = body.child(form::banner_colour(w, core, ui));
+    }
+    if main {
+        body = body.child(own_actions(w, ui));
+    }
+    if !main && !core.nitro() {
+        body = body.child(nitro_offer(w, core));
+    }
+    body = body.child(bio(w, core, ui)).child(about(w, core));
+    if main {
+        body = body.child(super::pages::tabs(w, core, ui));
+    }
+    if let Some(error) = &core.error {
+        body = body.child(kit_form::error(look, error));
+    }
+    let scroll = col()
+        .key("profile-editor/scroll")
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .scroll(ScrollSpec {
+            stick_bottom: false,
+        })
+        .child(top(w, core))
+        .child(body);
+    let mut middle = col().w(WIDTH).h_full().min_h(0.0).child(scroll);
+    if let Some(bar) = form::bar(w, "profile-editor/bar") {
+        middle = middle.child(bar);
+    }
+    let mut card = row().w_full().h(640.0).radius(16.0).fill(look.chat);
+    if main && ui.side {
+        card = card.child(styles::column(w, core));
+    }
+    card = card.child(middle);
+    if main && !ui.side {
+        card = card.child(styles::show(w));
+    }
+    Some(modal(
+        "profile-editor",
+        if main && ui.side {
+            WIDTH + styles::SIDE
+        } else {
+            WIDTH + 36.0
+        },
+        card,
+        |w| w.dispatch(Action::CloseProfileEditor),
+    ))
+}

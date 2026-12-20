@@ -1,0 +1,223 @@
+//! Where a link really goes, shown on hover and before leaving: its host
+//! as the network sees it, the address of a masked link, and a warning when
+//! the link's text names another site or its host mixes alphabets. The facts
+//! come from `yapfast_core::link_host`; this words them.
+
+use rune::{El, TextHelp, col, text};
+use yapfast_core::{
+    i18n::{self, tr},
+    link_host::{self, Destination},
+    links,
+};
+
+use crate::{look::type_, window::Window};
+
+/// How soon the tooltip over a link opens, in seconds: sooner than a
+/// button's, as the host is what the reader hovers to see.
+const DELAY: f64 = 0.15;
+
+/// What to say about a link.
+pub(crate) struct Report {
+    /// The host: punycode, and its Unicode form when it has one to trust.
+    pub host: String,
+    /// The address, for a masked link, cut to fit a tooltip.
+    pub address: Option<String>,
+    /// Why not to trust it, most important first.
+    pub warnings: Vec<String>,
+}
+
+/// The facts about the link `id` leads to: a web address or one a masked
+/// link from `links::mark_masked` carries, with the domain its text shows
+/// when that isn't the one it goes to. `None` for anything else.
+pub(crate) fn report(id: &str) -> Option<Report> {
+    let masked = links::masked(id);
+    let address = masked.or_else(|| links::openable(id).then_some(id))?;
+    let destination = link_host::destination(address)?;
+    let mut warnings = Vec::new();
+    if let Some(shown) = links::masked_shown(id) {
+        let actual = destination
+            .registrable
+            .as_deref()
+            .unwrap_or(&destination.host);
+        warnings.push(i18n::fill(
+            tr("The text says {0}, but the link goes to {1}."),
+            &[&shown, &actual],
+        ));
+    }
+    if destination.mixed_script {
+        warnings.push(tr("This address mixes alphabets, as sites imitating another do.").into());
+    }
+    Some(Report {
+        host: host_line(&destination),
+        address: masked.map(|address| link_host::shorten(address, 90)),
+        warnings,
+    })
+}
+
+fn host_line(destination: &Destination) -> String {
+    match &destination.unicode {
+        Some(unicode) => format!("{} ({unicode})", destination.host),
+        None => destination.host.clone(),
+    }
+}
+
+/// `report(id)` as a tooltip's lines.
+fn tip(id: &str) -> Option<String> {
+    let report = report(id)?;
+    let mut lines = vec![report.host];
+    lines.extend(report.address);
+    lines.extend(report.warnings.into_iter().map(|line| format!("⚠ {line}")));
+    Some(lines.join("\n"))
+}
+
+/// The tooltip over the link `id` in text at `range`.
+pub(crate) fn help(range: std::ops::Range<usize>, id: &str) -> Option<TextHelp> {
+    tip(id).map(|tip| TextHelp::new(range, tip).delay(DELAY))
+}
+
+/// `address` as a link from a title that may name another site, in the
+/// form `report` and the question before leaving read.
+pub(crate) fn titled(title: &str, address: &str) -> String {
+    match link_host::mismatch(title, address) {
+        Some(mismatch) => format!("{}{}/{address}", links::LEAVE_AS, mismatch.shown),
+        None => address.to_owned(),
+    }
+}
+
+/// The tooltip for an element that is one link, such as an embed's title.
+pub(crate) fn element_tip(id: &str) -> String {
+    tip(id).unwrap_or_else(|| id.to_owned())
+}
+
+/// The question before leaving Yapfast for a web address: where it goes,
+/// in the host's own form, with a warning that stands out when its text
+/// showed another site or its host mixes alphabets.
+pub(crate) fn leaving(w: &Window, id: &str) -> El {
+    use super::kit::{Kind, button};
+    let look = &w.look;
+    let address = links::masked(id).unwrap_or(id);
+    let report = report(id);
+    let mut card = col()
+        .key("leaving")
+        .w_full()
+        .gap(6.0)
+        .padding(12.0)
+        .fill(look.raised)
+        .child(
+            text(tr("Leaving Yapfast"))
+                .font(type_::TITLE)
+                .color(look.text),
+        )
+        .child(
+            text(tr("This link goes to"))
+                .font(type_::SMALL)
+                .color(look.secondary),
+        )
+        .child(
+            text(
+                report
+                    .as_ref()
+                    .map_or_else(|| links::host(address).to_owned(), |r| r.host.clone()),
+            )
+            .key("leaving/host")
+            .font(type_::NAME)
+            .color(look.text)
+            .wrap()
+            .selectable(true),
+        );
+    for (index, warning) in report.iter().flat_map(|r| &r.warnings).enumerate() {
+        card = card.child(
+            text(format!("⚠ {warning}"))
+                .key(format!("leaving/warning/{index}"))
+                .font(type_::NAME)
+                .color(look.on_danger)
+                .wrap()
+                .w_full()
+                .padding(8.0)
+                .fill(look.danger)
+                .radius(6.0),
+        );
+    }
+    card.child(
+        text(address.to_owned())
+            .font(type_::SMALL)
+            .color(look.secondary)
+            .truncate()
+            .selectable(true)
+            .help(address),
+    )
+    .child(
+        rune::row()
+            .gap(8.0)
+            .child(button(
+                look,
+                "leaving/cancel",
+                tr("Go back"),
+                Kind::Plain,
+                Some(|w| w.leaving = None),
+            ))
+            .child(button(
+                look,
+                "leaving/open",
+                tr("Visit site"),
+                Kind::Primary,
+                Some(|w| {
+                    let id = w.leaving.take();
+                    let address = id.as_deref().and_then(|id| {
+                        links::masked(id).or_else(|| links::openable(id).then_some(id))
+                    });
+                    if let Some(address) = address {
+                        w.client.queue_open_url(address.to_owned());
+                    }
+                }),
+            )),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_plain_link_says_only_its_host() {
+        let report = report("https://www.example.com/a?b=1").unwrap();
+        assert_eq!(report.host, "www.example.com");
+        assert!(report.address.is_none() && report.warnings.is_empty());
+    }
+
+    #[test]
+    fn a_masked_link_adds_its_address_and_a_warning_for_other_text() {
+        let quiet = report("yapfast:leave/https://example.com/guide").unwrap();
+        assert_eq!(quiet.address.as_deref(), Some("example.com/guide"));
+        assert!(quiet.warnings.is_empty());
+        let loud = report("yapfast:leave-as/paypal.com/https://evil.xyz/login").unwrap();
+        assert_eq!(loud.host, "evil.xyz");
+        assert_eq!(loud.warnings.len(), 1);
+        assert!(loud.warnings[0].contains("paypal.com") && loud.warnings[0].contains("evil.xyz"));
+    }
+
+    #[test]
+    fn a_host_in_unicode_shows_beside_its_punycode_unless_it_mixes_alphabets() {
+        let single = report("https://пример.рф/").unwrap();
+        assert_eq!(single.host, "xn--e1afmkfd.xn--p1ai (пример.рф)");
+        let mixed = report("https://p\u{430}ypal.com/").unwrap();
+        assert!(mixed.host.starts_with("xn--") && !mixed.host.contains('('));
+        assert_eq!(mixed.warnings.len(), 1);
+    }
+
+    #[test]
+    fn what_is_not_a_web_link_has_no_report() {
+        assert!(report("file:///etc/passwd").is_none());
+        assert!(report("yapfast:user/2").is_none());
+        assert!(tip("https://example.com").is_some());
+    }
+
+    #[test]
+    fn a_title_that_names_another_site_marks_its_link() {
+        assert_eq!(
+            titled("paypal.com", "https://evil.xyz/"),
+            "yapfast:leave-as/paypal.com/https://evil.xyz/"
+        );
+        assert_eq!(titled("Status", "https://evil.xyz/"), "https://evil.xyz/");
+    }
+}

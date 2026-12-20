@@ -4,15 +4,7 @@
 // `has_console`.
 #![cfg_attr(all(windows, feature = "desktop"), windows_subsystem = "windows")]
 
-#[cfg(feature = "desktop")]
-mod autostart;
-#[cfg(feature = "desktop")]
-mod blur;
 mod build_info;
-#[cfg(all(feature = "desktop", target_os = "linux"))]
-mod color_scheme;
-#[cfg(feature = "desktop")]
-mod copy;
 #[cfg(feature = "desktop")]
 mod crash;
 #[cfg(feature = "desktop")]
@@ -20,40 +12,22 @@ mod desktop;
 #[cfg(all(feature = "desktop", target_os = "linux"))]
 mod desktop_entry;
 #[cfg(feature = "desktop")]
-mod drop;
-#[cfg(feature = "desktop")]
 mod icon;
 #[cfg(feature = "desktop")]
 mod idle;
 #[cfg(feature = "desktop")]
-mod instance;
-#[cfg(feature = "desktop")]
 mod keybinds;
 #[cfg(feature = "desktop")]
-mod motion;
-#[cfg(feature = "desktop")]
-mod notify;
-#[cfg(feature = "desktop")]
-mod paste;
-#[cfg(feature = "desktop")]
-mod protocol;
-#[cfg(feature = "desktop")]
 mod relaunch;
-#[cfg(feature = "rune")]
+#[cfg(feature = "desktop")]
 mod rune_window;
-#[cfg(all(feature = "desktop", target_os = "linux"))]
-mod taskbar;
 
 /// The window's app ID on Linux, and the name of its desktop entry and
 /// icon; keybinds' portal session goes by it too.
 #[cfg(feature = "desktop")]
 pub const APP_ID: &str = "io.github.yapfast.Yapfast";
 #[cfg(feature = "desktop")]
-mod tray;
-#[cfg(feature = "desktop")]
 mod update;
-#[cfg(all(windows, feature = "desktop"))]
-mod window_place;
 
 use anyhow::{Context, Result, bail};
 #[cfg(feature = "desktop")]
@@ -92,16 +66,6 @@ fn main() -> Result<()> {
         logging::init_to_stderr();
         return yapfast_core::stream_worker::run();
     }
-    #[cfg(feature = "desktop")]
-    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new(crash::ARGUMENT)) {
-        yapfast_iced::show_crash_dialog(
-            std::env::args_os()
-                .nth(2)
-                .as_deref()
-                .map(std::path::Path::new),
-        );
-        return Ok(());
-    }
     let mut arguments: Vec<_> = std::env::args().skip(1).collect();
     // `yapfast theme check | install | new | export`: a theme's tools, with
     // no window.
@@ -116,7 +80,7 @@ fn main() -> Result<()> {
         #[cfg(all(windows, feature = "desktop"))]
         let _ = has_console();
         logging::init_to_stderr();
-        std::process::exit(yapfast_iced::theme_cli::run(&arguments[1..]));
+        std::process::exit(yapfast_rune::theme_cli::run(&arguments[1..]));
     }
     // First, so nothing a desktop handed over with the link is read as an option.
     let handed = handed_link(&mut arguments);
@@ -184,10 +148,12 @@ fn main() -> Result<()> {
         #[cfg(feature = "matrix")]
         [command, rest @ ..] if command == "session" => runtime.block_on(cli::session(rest)),
         #[cfg(feature = "desktop")]
-        [argument] if argument == RELEASE_DISCORD_LINKS => {
-            protocol::set_discord_enabled(&yapfast_core::default_directory()?, false)
-                .context("could not give Discord links back")
-        }
+        [argument] if argument == RELEASE_DISCORD_LINKS => runtime
+            .block_on(yapfast_rune::release_discord_links(
+                APP_ID,
+                &yapfast_core::default_directory()?,
+            ))
+            .context("could not give Discord links back"),
         [argument] if argument == "--smoke-test" => {
             runtime.block_on(runtime.spawn(yapfast_core::check_build()))?;
             println!(
@@ -269,8 +235,7 @@ fn has_console() -> bool {
 fn help() -> String {
     let window = if cfg!(feature = "desktop") {
         "Without arguments, opens Yapfast's window and restores a saved session.\n\
-         --renderer selects tiny-skia (software) or wgpu (gpu) for this start, over the setting.\n\
-         If wgpu fails to start, Yapfast restarts with tiny-skia.\n\
+         --renderer selects the CPU painter (software) or the GPU for this start, over the setting; with the GPU, the CPU painter takes over by itself where none starts.\n\
          --background starts in the system tray with a saved session, as starting at sign-in does.\n\
          --no-plugins starts without the plugin system for this run, keeping which plugins are enabled for the next.\n\
          LINK opens a Discord server, channel, message, profile or invite link in Yapfast.\n\
@@ -313,10 +278,6 @@ fn help() -> String {
          Session commands support password sign-in. Secrets are read from stdin."
     )
 }
-
-/// Set only for a process that replaces a failed GPU start.
-#[cfg(feature = "desktop")]
-const GPU_FALLBACK_REASON: &str = "YAPFAST_GPU_FALLBACK_REASON";
 
 /// How Yapfast starts its window, besides its folder and the preview.
 #[cfg_attr(
@@ -374,7 +335,7 @@ impl Start<'_> {
 fn finish_update(prepared: update::install::Prepared, arguments: &[String]) -> Result<()> {
     use update::install::Prepared;
     match prepared {
-        Prepared::Replaced(program) => relaunch_program(&program, arguments, None, None),
+        Prepared::Replaced(program) => relaunch_program(&program, arguments),
         Prepared::Installer {
             mut installer,
             program,
@@ -387,7 +348,7 @@ fn finish_update(prepared: update::install::Prepared, arguments: &[String]) -> R
                 }
                 Err(error) => {
                     tracing::error!(%error, "could not run the installer; starting the old version");
-                    relaunch(arguments, None, None)
+                    relaunch(arguments)
                 }
             }
         }
@@ -417,22 +378,11 @@ fn launch(
     // Before the single-instance check, so what it says is kept.
     logging::init_desktop(&root, start.console, log_level);
     log_link_notice(link_notice);
-    let instance = if preview {
-        instance::Instance::default()
-    } else {
-        match instance::claim(
-            &root,
-            !multiple_windows,
-            start.background,
-            start.open_link.clone(),
-        ) {
-            instance::Start::Run(instance) => instance,
-            instance::Start::Handed => return Ok(()),
-        }
-    };
-    let result = crash::run(&root, || {
-        run_desktop(root.clone(), preview, start, instance)
-    });
+    // The preview never claims the folder.
+    if !preview && !rune_window::claim(&root, !multiple_windows) {
+        return Ok(());
+    }
+    let result = crash::run(&root, || run_desktop(root.clone(), preview, start));
     if result.is_err() && logging::desktop_level() == logging::LogLevel::Off {
         std::process::exit(1);
     }
@@ -440,70 +390,17 @@ fn launch(
 }
 
 #[cfg(feature = "desktop")]
-fn run_desktop(
-    root: std::path::PathBuf,
-    preview: bool,
-    start: Start<'_>,
-    instance: instance::Instance,
-) -> Result<()> {
+fn run_desktop(root: std::path::PathBuf, preview: bool, start: Start<'_>) -> Result<()> {
     let runtime = start_runtime()?;
     // Before the window maps, as the desktop looks up its icon then.
     #[cfg(target_os = "linux")]
     if !preview {
         desktop_entry::install();
     }
-    if !preview {
-        if protocol::SUPPORTED {
-            protocol::refresh(&root);
-        }
-        autostart::refresh();
-    }
     yapfast_core::keep_discord_files(&root);
     let runtime = std::sync::Arc::new(runtime);
-    #[cfg(feature = "rune")]
-    if rune_window::chosen() {
-        return rune_window::run(runtime, root, preview);
-    }
-    let shell = desktop::Shell::new(runtime.clone(), preview, instance);
-    let ran = yapfast_iced::run(
-        runtime,
-        root,
-        yapfast_iced::Options {
-            preview,
-            renderer: start.renderer.map(|renderer| renderer == "gpu"),
-            gpu_failure: std::env::var(GPU_FALLBACK_REASON).ok(),
-            background: start.background,
-            default_theme: start.default_theme,
-            theme_dev: start.theme_dev.clone(),
-            open_link: start.open_link.clone(),
-            desktop: shell.clone(),
-            build: {
-                let build = build_info::current();
-                yapfast_iced::Build {
-                    headline: build.headline(),
-                    channel: build.channel().label(),
-                    details: build.details(),
-                    tone: build.channel().tone(),
-                    summary: build.summary(),
-                    version: build.version().to_owned(),
-                }
-            },
-        },
-    );
-    shell.closed();
-    let restart = start.restart_arguments();
-    match ran? {
-        yapfast_iced::Exit::Closed => Ok(()),
-        yapfast_iced::Exit::Update => match shell.take_prepared() {
-            Some(prepared) => finish_update(prepared, &restart),
-            None => Ok(()),
-        },
-        // The GPU failed before anything opened the link: the next start does.
-        yapfast_iced::Exit::UseSoftware(reason) => {
-            relaunch(&restart, Some(&reason), start.open_link.as_deref())
-        }
-        yapfast_iced::Exit::Restart => relaunch(&restart, None, None),
-    }
+    let shell = desktop::Shell::new(runtime.clone());
+    rune_window::run(runtime, root, preview, &start, &shell)
 }
 
 #[cfg(not(feature = "desktop"))]
@@ -565,7 +462,7 @@ fn link_arguments(arguments: &mut Vec<String>) -> Vec<String> {
 /// A link as one word, when it names a place this Yapfast can open.
 fn written_link(link: &str) -> Option<String> {
     #[cfg(feature = "desktop")]
-    return yapfast_core::discord::discord_link(link);
+    return yapfast_rune::link_to_open(link);
     #[cfg(not(feature = "desktop"))]
     {
         let _ = link;

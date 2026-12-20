@@ -10,16 +10,17 @@ use rune::{El, GrowthSpec, ScrollSpec, col, el, row, text};
 use yapfast_core::{
     application::{Action, AppState},
     chat::{ChatMember, Presence, Role},
-    i18n::tr,
+    i18n::{self, tr},
 };
 
 use super::kit::{Kind, avatar, small_button};
 use crate::{
     look::{rgb, type_},
+    plugins::look::Sized,
     window::Window,
 };
 
-const WIDTH: f32 = 226.0;
+pub const WIDTH: f32 = 226.0;
 const HEIGHT: f32 = 44.0;
 
 #[derive(Default)]
@@ -104,8 +105,8 @@ pub fn view(w: &Window) -> El {
     let list = if count == 0 {
         let status = match &state.members {
             Some(Err(error)) => *error,
-            Some(Ok(_)) => tr("Members"),
-            None => tr("Loading..."),
+            Some(Ok(_)) => tr("No one else has joined yet."),
+            None => tr("Loading members..."),
         };
         text(status.to_owned())
             .font(type_::ROW)
@@ -146,19 +147,24 @@ pub fn view(w: &Window) -> El {
     };
     let mut panel = col()
         .key("members")
-        .w(WIDTH)
+        .w(w.side(w.plugin_size(Sized::MembersWidth).unwrap_or(WIDTH)))
         .h_full()
         .min_h(0.0)
         .fill(look.sidebar)
+        .children(w.art_under(yapfast_core::themes::package::art::ArtSurface::Members))
         .child(
             row()
                 .w_full()
                 .h(48.0)
                 .px(16.0)
                 .items_center()
+                .children(w.back_lead())
                 .child(text(tr("Members")).font(type_::TITLE).color(look.text)),
         )
         .child(super::kit::line(look));
+    if let Some(activity) = super::activity::panel(w) {
+        panel = panel.child(activity);
+    }
     if let Some(bar) = member_menu(w) {
         panel = panel.child(bar).child(super::kit::line(look));
     }
@@ -236,6 +242,9 @@ fn member_menu(w: &Window) -> Option<El> {
                 w.dispatch(Action::Befriend(id.clone()));
             },
         ));
+    }
+    for button in super::person_dialog::moderation(w, user) {
+        buttons = buttons.child(button);
     }
     Some(
         col()
@@ -327,6 +336,15 @@ fn person(w: &Window, member: &ChatMember) -> El {
     if member.bot {
         name = name.child(text(tr("APP")).font(type_::SMALL).color(look.muted));
     }
+    // Discord's boost gem, which says since when, where Settings shows it.
+    if let Some(since) = member.boosting_since
+        && w.prefs.flag("boost_gems", true)
+    {
+        name = name.child(text("💎").font(type_::SMALL).help(i18n::fill(
+            tr("Server boosting since {}"),
+            &[&yapfast_core::clock::day(since / 1000)],
+        )));
+    }
     let mut details = col().grow(1.0).shrink().min_w(0.0).child(name);
     if let Some(activity) = &member.activity {
         let single = activity.replace('\n', " ");
@@ -354,11 +372,74 @@ fn person(w: &Window, member: &ChatMember) -> El {
                 large: false,
             });
         })
-        .on_secondary_press(move |w: &mut Window, _, _| {
-            w.member_menu = if w.member_menu.as_deref() == Some(menu_user.as_str()) {
-                None
-            } else {
-                Some(menu_user.clone())
-            };
+        .on_secondary_press(move |w: &mut Window, at, _| {
+            w.member_menu = None;
+            w.open_person_menu(&menu_user, (at.x, at.y), super::menu::CONTEXT_MENU);
         })
+}
+
+/// What a plugin's folded member list shows while only its sliver does
+/// (`ui.fold_panes`): each person's face, one under another, with a gap where
+/// a heading was.
+pub(crate) fn sliver(w: &Window) -> El {
+    let look = &w.look;
+    let count = w.roster.len(w.client.state());
+    let rows = col()
+        .key("fold/members/rows")
+        .w_full()
+        .growth(GrowthSpec::default())
+        .virtual_rows(
+            count,
+            HEIGHT,
+            |w: &Window, i| match w.roster.line(w.client.state(), i) {
+                Line::Person(person) => format!("fold/member/{}", person.id).into(),
+                _ => format!("fold/position/{i}").into(),
+            },
+            |w: &Window, i| match w.roster.line(w.client.state(), i) {
+                Line::Person(member) => {
+                    let user = member.id.clone();
+                    row()
+                        .role("button")
+                        .label(&member.name)
+                        .help(&member.name)
+                        .focusable(true)
+                        .w_full()
+                        .h(HEIGHT)
+                        .center()
+                        .radius(6.0)
+                        .hover(w.look.hover)
+                        .child(avatar(
+                            w,
+                            member.avatar.as_deref(),
+                            &member.name,
+                            32.0,
+                            member.presence,
+                            w.look.sidebar,
+                        ))
+                        .on_press(move |w: &mut Window| {
+                            w.dispatch(Action::ShowProfile {
+                                user: user.clone(),
+                                large: false,
+                            });
+                        })
+                }
+                _ => row().w_full().h(HEIGHT),
+            },
+        );
+    col()
+        .key("fold/members/sliver")
+        .w_full()
+        .h_full()
+        .min_h(0.0)
+        .fill(look.sidebar)
+        .child(
+            col()
+                .grow(1.0)
+                .min_h(0.0)
+                .w_full()
+                .scroll(ScrollSpec {
+                    stick_bottom: false,
+                })
+                .child(rows),
+        )
 }

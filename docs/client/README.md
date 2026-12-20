@@ -1,12 +1,12 @@
 # The client
 
-Yapfast's window is `crates/yapfast-iced`, written in
-[iced](https://iced.rs) 0.14 on the widgets of `crates/yapfast-iced-kit`. It
-drives `yapfast-core` through `Action`s, `AppState`, effects and the
-backend's events ([architecture](../architecture.md)), so drafts, sending,
-the member list and voice are the core's and the window draws them. It draws
-with tiny-skia on the CPU, or with wgpu on the GPU when Settings → Advanced →
-Render with the GPU is on.
+Yapfast's window is `crates/yapfast-rune`, written in
+[Rune](https://github.com/anomalyco/rune), a GPU-rendered Rust UI framework with
+its own layout, text and windowing. It drives `yapfast-core` through `Action`s,
+`AppState`, effects and the backend's events ([architecture](../architecture.md)),
+so drafts, sending, the member list and voice are the core's and the window
+draws them. It draws on the GPU, or on the CPU when Settings → Advanced →
+Render with the GPU is off or no GPU starts.
 
 How it works, one doc per part:
 
@@ -27,9 +27,6 @@ How it's made:
 
 | Doc | What it covers |
 | --- | --- |
-| [How the client is built](structure.md) | `App`, messages, areas and screens, where code goes, adding a screen |
-| [The kit](kit.md) | The widgets, styles, fonts and icons screens are built from |
-| [The vendored toolkit](toolkit.md) | The patches to iced's renderers and cosmic-text |
-| [Tests](tests.md) | The headless simulator, where a test goes and what to know writing one |
+| [How the client is built](structure.md) | The window's state and view, areas, where code goes, adding a screen, tests |
 | [Not there yet](open.md) | What the window doesn't do yet |
-| [The Rune window](rune.md) | The window in Rune that replaces this one: running it, how it's built, what's ported |
+| [The Rune window](rune.md) | Running it, how it's built, the desktop around it |

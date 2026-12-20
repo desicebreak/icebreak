@@ -34,8 +34,6 @@
 - In a new Linux worktree, run `scripts/warm-worktree` before building. It copies
   the main checkout's build, so the first check compiles only the crates in
   the repository, about 3.5 minutes.
-- An edit under `vendor/iced_*` or `vendor/cosmic-text` recompiles iced and
-  the window's crates; settle such a patch in as few builds as possible.
 - See the app on Linux: `scripts/ui-session` (private display, screenshots,
   input; run it with `--help`). On Windows, use `cargo run --locked --profile
   fast -- --preview`, or run against the fake as described in
@@ -56,7 +54,7 @@
   Linux service checks not run. Matrix and LiveKit: `scripts/test-stack up`.
 - Where code lives, and how a UI change flows from the window to
   `application/`: `docs/architecture.md`. Changing the window
-  (`crates/yapfast-iced`, its kit `crates/yapfast-iced-kit`): where an
+  (`crates/yapfast-rune`, on Rune): where an
   area's code goes and adding a screen, `docs/client/structure.md`; how each
   area behaves, its doc in `docs/client/`. Shells, logging (`YAPFAST_LOG`,
   not `RUST_LOG`), dependency sources and media libraries:

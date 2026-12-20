@@ -1,0 +1,127 @@
+//! The quick reactions at the head of a message's menu: the four reactions
+//! this account uses most, one press each. With "Reaction digits" on
+//! (`reaction_digits`) each carries its number, 1 to 4, in its corner, and
+//! that key reacts from the menu.
+
+use std::collections::HashSet;
+
+use rune::{El, Tx, row, text};
+use yapfast_core::application::Action;
+
+use crate::{look::type_, window::Window};
+
+/// How many quick reactions the menu offers.
+pub(super) const QUICK: usize = 4;
+const SIDE: f32 = 40.0;
+const FACE: f32 = 24.0;
+
+/// A quick reaction: its key, and for a custom emoji the address of its
+/// picture, loaded as the menu opens.
+#[derive(Clone)]
+pub struct Quick {
+    pub key: String,
+    pub picture: Option<String>,
+}
+
+impl Window {
+    /// The reactions to offer on `item`'s menu, if it may be reacted to with
+    /// any, with their pictures asked for.
+    pub(super) fn quick_reactions(&mut self, item: &str) -> Vec<Quick> {
+        let state = self.client.state();
+        let Some(room) = state.selected.clone() else {
+            return Vec::new();
+        };
+        let reacts = state.message(item).is_some_and(|message| {
+            message.can_react && state.reacts_in(&room) == yapfast_core::chat::Reacts::Any
+        });
+        if !reacts {
+            return Vec::new();
+        }
+        let keys = self.client.app.frequent_reactions_in(Some(&room), QUICK);
+        let ids: HashSet<&str> = keys
+            .iter()
+            .filter_map(|key| key.split_once(':').map(|(_, id)| id))
+            .collect();
+        let custom = self.client.app.emoji_by_id_in(Some(&room), &ids);
+        let quick: Vec<Quick> = keys
+            .into_iter()
+            .map(|key| {
+                let picture = key
+                    .split_once(':')
+                    .and_then(|(_, id)| custom.iter().find(|emoji| emoji.id == id))
+                    .map(|emoji| emoji.picture.clone());
+                Quick { key, picture }
+            })
+            .collect();
+        let urls = self.missing(quick.iter().filter_map(|q| q.picture.as_deref()));
+        self.load(urls);
+        quick
+    }
+
+    /// The quick reaction a digit key picks, when digits are on.
+    pub(super) fn quick_for_digit<'a>(&self, quick: &'a [Quick], text: &str) -> Option<&'a Quick> {
+        if !self.prefs.flag("reaction_digits", false) {
+            return None;
+        }
+        let digit: usize = text
+            .parse()
+            .ok()
+            .filter(|digit| (1..=QUICK).contains(digit))?;
+        quick.get(digit - 1)
+    }
+}
+
+/// The row of buttons, or none when the message takes no reaction.
+pub(super) fn view(w: &Window, item: &str, quick: &[Quick]) -> Option<El> {
+    if quick.is_empty() {
+        return None;
+    }
+    let look = &w.look;
+    let digits = w.prefs.flag("reaction_digits", false);
+    let mut line = row().key("message-menu/quick").w_full().gap(4.0).pb(4.0);
+    for (place, entry) in quick.iter().enumerate() {
+        let face = entry
+            .picture
+            .as_deref()
+            .and_then(|address| w.icon(Some(address), FACE, 3.0))
+            .unwrap_or_else(|| {
+                let glyph = match entry.key.split_once(':') {
+                    Some((name, _)) => format!(":{name}:"),
+                    None => entry.key.clone(),
+                };
+                text(glyph).font(type_::TITLE).color(look.text)
+            });
+        let (item, key) = (item.to_owned(), entry.key.clone());
+        let mut button = row()
+            .key(format!("message-menu/quick/{}", place + 1))
+            .role("button")
+            .label(entry.key.as_str())
+            .focusable(true)
+            .size(SIDE, SIDE)
+            .center()
+            .radius(6.0)
+            .fill(look.field)
+            .hover(look.hover)
+            .child(face)
+            .on_press(move |w: &mut Window, tx: &mut Tx| react(w, tx, &item, &key));
+        if digits {
+            button = button.child(
+                text((place + 1).to_string())
+                    .font(type_::SMALL)
+                    .color(look.muted)
+                    .absolute(SIDE - 12.0, SIDE - 16.0),
+            );
+        }
+        line = line.child(button);
+    }
+    Some(line)
+}
+
+/// Reacts to `item` with `key` and closes the menu.
+pub(super) fn react(w: &mut Window, _tx: &mut Tx, item: &str, key: &str) {
+    w.areas.messages.menu = None;
+    w.dispatch(Action::React {
+        item: item.to_owned(),
+        key: key.to_owned(),
+    });
+}

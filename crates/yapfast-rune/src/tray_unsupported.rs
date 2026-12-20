@@ -1,0 +1,22 @@
+//! No tray of Yapfast's own on Android and iOS: the system has no tray, and
+//! leaving the window goes to the launcher, not into a tray. `tray.rs` is the
+//! desktop's.
+
+use std::{path::Path, sync::Arc};
+
+use yapfast_core::desktop::{Desktop, IconChoice, IconTarget, Tell};
+
+use crate::activation::Token;
+
+/// Never a tray, so closing the window ends Yapfast, as where no tray host
+/// runs.
+pub fn start(
+    _desktop: Arc<dyn Desktop>,
+    _tell: Tell,
+    _root: &Path,
+    _source: IconTarget,
+    _choice: &IconChoice,
+    _token: Arc<Token>,
+) -> Option<Box<dyn yapfast_core::desktop::Tray>> {
+    None
+}

@@ -42,6 +42,7 @@ struct RequestRow<'a> {
     friend: Option<bool>,
     room: Option<&'a str>,
     message: Option<&'a str>,
+    unread: bool,
 }
 
 fn collect(
@@ -72,6 +73,7 @@ fn collect(
             friend: Some(req.incoming),
             room: room.map(|r| r.id.as_str()),
             message: room.and_then(|r| r.preview.as_ref().map(|p| p.text.as_str())),
+            unread: room.is_some_and(|r| r.unread > 0),
         };
         if req.spam || room.is_some_and(|r| r.category == discord::SPAM) {
             spam.push(row);
@@ -93,6 +95,7 @@ fn collect(
                 friend: None,
                 room: Some(&room.id),
                 message: room.preview.as_ref().map(|p| p.text.as_str()),
+                unread: room.unread > 0,
             });
         }
     }
@@ -105,6 +108,7 @@ fn collect(
                 friend: None,
                 room: Some(&room.id),
                 message: room.preview.as_ref().map(|p| p.text.as_str()),
+                unread: room.unread > 0,
             });
         }
     }
@@ -117,7 +121,16 @@ pub fn view(w: &Window) -> El {
     let (incoming, sent, spam) = collect(state);
     let mut list = col().w_full().padding(16.0).gap(6.0);
     if incoming.is_empty() && sent.is_empty() && spam.is_empty() {
-        list = list.child(text(tr("No requests")).font(type_::ROW).color(look.muted));
+        list = list
+            .child(text(tr("No requests")).font(type_::ROW).color(look.text))
+            .child(
+                text(tr(
+                    "Friend requests and messages from people you don't know show up here.",
+                ))
+                .font(type_::ROW)
+                .color(look.muted)
+                .wrap(),
+            );
     } else {
         if !incoming.is_empty() {
             list = list.child(
@@ -210,13 +223,28 @@ fn request_item(w: &Window, item: &RequestRow<'_>, spam: bool) -> El {
                 .color(if spam { look.danger } else { look.muted })
                 .truncate(),
         );
-    if let Some(preview) = item.message {
-        info = info.child(
-            text(preview)
-                .font(type_::SMALL)
-                .color(look.secondary)
-                .truncate(),
-        );
+    match item.message {
+        Some(preview) if !preview.is_empty() => {
+            info = info.child(
+                text(preview)
+                    .font(type_::SMALL)
+                    .color(if item.unread {
+                        look.text
+                    } else {
+                        look.secondary
+                    })
+                    .truncate(),
+            );
+        }
+        _ if item.room.is_some() => {
+            info = info.child(
+                text(tr("Open to read their message"))
+                    .font(type_::SMALL)
+                    .color(look.muted)
+                    .truncate(),
+            );
+        }
+        _ => {}
     }
     let mut r = row()
         .key(format!("request/{}", item.id))
@@ -239,6 +267,16 @@ fn request_item(w: &Window, item: &RequestRow<'_>, spam: bool) -> El {
             .on_press(move |w: &mut Window, _: &mut Tx| {
                 w.dispatch(Action::SelectRoom(room_id.clone()));
             });
+    }
+    if item.unread {
+        r = r.child(
+            text(tr("New"))
+                .font(type_::SMALL)
+                .color(look.on_accent)
+                .px(5.0)
+                .fill(look.accent)
+                .radius(4.0),
+        );
     }
     if item.friend == Some(true) {
         let id = item.id.to_owned();

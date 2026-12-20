@@ -1,0 +1,113 @@
+# Yapfast: workspace = true keys written out from Rune's workspace at this rev; see README.yapfast.md.
+[package]
+name = "rune-text-fonts"
+version = "0.0.1"
+edition = "2024"
+# Crate code is MIT; bundled Inter and IBM Plex Mono fonts under assets/ are OFL-1.1.
+license = "MIT AND OFL-1.1"
+description = "Font registration, family slots, OS discovery, fallback routing, tracking, locale collation, WOFF2 decoding, and bundled default fonts for Rune."
+
+[lib]
+# Re-exported doc examples reference `rune_text::` / `rune::`, which `rune-text-fonts` cannot
+# depend on without a cycle.
+doctest = false
+
+[features]
+default = ["embedded-fonts", "web-browser"]
+# Bundle Inter (Regular, Medium, SemiBold; on web also IBM Plex Mono) as the fonts text falls back
+# to when the app registers none. Enables both `embedded-sans` and `embedded-mono`.
+embedded-fonts = ["embedded-sans", "embedded-mono"]
+# Bundle Inter (Regular, Medium, SemiBold). On native and WASI targets, Inter faces are pre-packed
+# as raw RFC 1951 DEFLATE streams (~0.57 MiB compressed vs ~1.19 MiB raw) and inflated lazily on
+# first use; on browser `wasm32`, cut-Inter faces are embedded and full Inter faces are fetched on
+# demand.
+embedded-sans = ["dep:rune-deflate"]
+# Alias for `embedded-sans`.
+embedded-inter = ["embedded-sans"]
+# Bundle IBM Plex Mono Regular (~152 KiB) as the default monospace font on browser `wasm32`.
+# No effect on native or WASI targets (which discover installed monospace fonts on demand).
+embedded-mono = []
+# Native and WASI: opt-in WOFF2 font container decoding (`"wOF2"`) via `rune-brotli`.
+# Off by default on native targets so minimal windows omit `rune-brotli` (and its
+# 122 KB static RFC 7932 dictionary) and WOFF2 table reconstruction; browser `wasm32` always
+# enables WOFF2 decoding for fetched web fonts.
+woff2 = ["dep:rune-brotli"]
+# Web (`wasm32-unknown-unknown`): enable browser JS bindings (`platform_text.js` and
+# `fonts/collate/web.js`). Off (for example with `default-features = false`), `rune-text-fonts`
+# emits no `wasm-bindgen` JS snippets on `wasm32-unknown-unknown`. No effect on native or WASI.
+web-browser = ["dep:wasm-bindgen"]
+# Internal test hooks consumed by `rune-text`'s `[dev-dependencies]` integration tests.
+test-hooks = []
+
+[dependencies]
+procwatch = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d" }
+rune-core = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", default-features = false }
+rune-font = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d" }
+rune-text-types = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d" }
+# Unified Unicode 17.0.0 properties and script metadata.
+rune-unicode = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d" }
+
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies]
+# Optional on native and WASI targets (enabled by the opt-in `woff2` feature); browser `wasm32`
+# links it unconditionally below for fetched WOFF2 web fonts.
+rune-brotli = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", default-features = false, optional = true }
+# Optional on native and WASI targets (enabled by `embedded-sans`) for lazy inflation of bundled
+# Inter `.ttf.deflate` faces; browser `wasm32` embeds uncompressed cut-Inter faces instead.
+rune-deflate = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", optional = true }
+
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+# Fetched web fonts on `wasm32` may arrive as WOFF2 (`platform::web::page_fonts`).
+rune-brotli = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", default-features = false }
+wasm-bindgen = { version = "0.2", optional = true }
+
+[target.'cfg(target_vendor = "apple")'.dependencies]
+# CoreFoundation and CoreText font fallback/family lookups and locale collation.
+rune-objc = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", features = ["core-text"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+rune-win32 = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d" }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2.191"
+
+# Yapfast: the workspace's lints, written out; this crate is not in a workspace here.
+[lints.rust]
+# shared-lints begin
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+# shared-lints end
+unsafe_code = "deny" # pure-Rust crates use #![forbid(unsafe_code)]; FFI/SIMD leaf modules opt in locally
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(rune_wasm_split)'] }
+
+[lints.clippy]
+# shared-lints begin
+await_holding_lock = "deny"
+await_holding_refcell_ref = "deny"
+dbg_macro = "deny"
+disallowed_methods = "deny"
+disallowed_types = "deny"
+expect_used = "allow" # explicit .expect(...) documents checked invariants across examples, benches, and helpers
+let_underscore_must_use = "deny"
+todo = "warn"
+undocumented_unsafe_blocks = "deny"
+unwrap_used = "allow" # noisy restriction lint across examples, benches, test helpers, and validated internal invariants
+# shared-lints end
+assertions_on_constants = "allow" # tests use compile-time invariant checks and `assert!(false, ...)`
+chunks_exact_to_as_chunks = "allow" # pixel and buffer loops use `chunks_exact(N)` consistently for fixed and runtime strides
+cloned_ref_to_slice_refs = "allow" # single-element `&[v.clone()]` slice literals read more directly in tests
+collapsible_if = "allow" # nested `if` / `if let` blocks are often split intentionally for readability
+collapsible_match = "allow" # explicit `if` inside `match` arms avoids overly dense match guards
+enum_variant_names = "allow" # shared prefixes/postfixes clarify domain enum variants
+field_reassign_with_default = "allow" # mutating selected fields on `Default::default()` is clearer in builders and tests
+large_enum_variant = "allow" # scene, command, and CLI enums intentionally keep variants unboxed for locality
+len_zero = "allow" # explicit `len() > 0` / `len() >= 1` is clearer in numeric assertions and tests
+manual_is_multiple_of = "allow" # `x % n == 0` is idiomatic and immediately clear
+manual_range_contains = "allow" # explicit `lo <= x && x <= hi` bounds read more directly in math and layout code
+needless_borrows_for_generic_args = "allow" # `&expr` for `impl Into` / `AsRef` generic args is benign style noise
+needless_range_loop = "allow" # parallel-index loops over geometry and frame buffers are clearer by index
+ptr_arg = "allow" # internal helpers sometimes take `&mut Vec<T>` or `&String` directly
+result_large_err = "allow" # pairs with `large_enum_variant` for rich internal error payloads
+single_range_in_vec_init = "allow" # intentional single-range `[a..b]` / `vec![a..b]` fixtures in text and diff tests
+too_many_arguments = "allow" # graphics, shader, and layout helpers pass many geometric and style parameters
+type_complexity = "allow" # UI callbacks, animation tracks, and Lottie parsers use nested generic types
+wrong_self_convention = "allow" # internal `to_*` / `from_*` / `into_*` helpers intentionally borrow `self`

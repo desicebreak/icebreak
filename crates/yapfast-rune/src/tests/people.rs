@@ -131,7 +131,29 @@ fn friends_tabs_filter_and_add_friend_panel_work() {
 
     press(&mut runtime, "friends/add-open");
     assert!(runtime.find("friends/add").is_some());
-    press(&mut runtime, "friends/add-close");
+    let elements = runtime.elements();
+    for words in [
+        "You can add friends with their Discord username.",
+        "Send Friend Request",
+    ] {
+        assert!(
+            elements.iter().any(|e| e.text.as_deref() == Some(words)),
+            "{words}"
+        );
+    }
+    // Nothing typed: the request waits.
+    press(&mut runtime, "friends/add-submit");
+    assert!(
+        runtime
+            .state
+            .client
+            .state()
+            .add_friend
+            .as_ref()
+            .is_some_and(|add| !add.sending)
+    );
+    // A tab shows its list in place of the page.
+    press(&mut runtime, "friends/tab-all");
     assert!(runtime.find("friends/add").is_none());
 }
 
@@ -206,4 +228,23 @@ fn profile_block_requires_confirmation_before_acting() {
     assert!(runtime.find("profile/confirm-yes").is_some());
     press(&mut runtime, "profile/confirm-cancel");
     assert!(runtime.find("profile/confirm-yes").is_none());
+}
+
+#[test]
+fn add_friend_is_a_dialog_off_the_friends_list_and_escape_closes_it() {
+    let mut runtime = preview();
+    runtime.state.client.app.state.add_friend =
+        Some(yapfast_core::application::AddFriend::default());
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+    // The preview opens on a server: the form comes as a dialog.
+    assert!(runtime.find("friends/dialog").is_some());
+    assert!(runtime.find("friends/add").is_none());
+    runtime.key(rune::KeyEvent {
+        key: rune::Key::Escape,
+        mods: rune::Mods::default(),
+    });
+    runtime.frame(1.0 / 60.0);
+    assert!(runtime.state.client.state().add_friend.is_none());
+    assert!(runtime.find("friends/dialog").is_none());
 }

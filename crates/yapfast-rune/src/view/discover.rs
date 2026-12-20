@@ -3,24 +3,21 @@
 
 use rune::{Align, El, ScrollSpec, TextEdit, col, row, text, text_input};
 use yapfast_core::{
-    application::{Action, BrowseChannels, BrowsedKind, DiscoverState},
+    application::{Action, DiscoverState},
     chat::DiscoverableServer,
-    i18n::tr,
+    i18n::{self, later, tr},
 };
 
 use super::kit::{Kind, initials, line, small_button};
-use crate::{
-    look::{Look, type_},
-    window::Window,
-};
+use crate::{look::type_, window::Window};
 
 const CATEGORIES: &[(u32, &str)] = &[
-    (0, "All"),
-    (1, "Gaming"),
-    (2, "Music"),
-    (3, "Entertainment"),
-    (5, "Science & Tech"),
-    (6, "Education"),
+    (0, later("All")),
+    (1, later("Gaming")),
+    (2, later("Music")),
+    (3, later("Entertainment")),
+    (5, later("Science & Tech")),
+    (6, later("Education")),
 ];
 
 /// Window-local search field state for Server Discovery.
@@ -51,8 +48,24 @@ impl Window {
 }
 
 /// Main-area Server Discovery screen.
-pub fn discover_view(w: &Window, discover: &DiscoverState) -> El {
+pub fn discover_view(w: &Window, discover: Option<&DiscoverState>) -> El {
     let look = &w.look;
+    let Some(discover) = discover else {
+        return col()
+            .key("discover/screen")
+            .grow(1.0)
+            .shrink()
+            .min_w(0.0)
+            .h_full()
+            .min_h(0.0)
+            .fill(look.chat)
+            .padding(24.0)
+            .child(
+                text(tr("Loading discoverable servers..."))
+                    .font(type_::ROW)
+                    .color(look.muted),
+            );
+    };
     let header = row()
         .key("discover/header")
         .w_full()
@@ -70,7 +83,7 @@ pub fn discover_view(w: &Window, discover: &DiscoverState) -> El {
             text_input(&w.discover_ui.query, type_::SMALL)
                 .key("discover/search")
                 .label(tr("Search"))
-                .placeholder("Explore communities…", look.faint)
+                .placeholder(tr("Explore communities"), look.faint)
                 .align_y(Align::Center)
                 .color(look.text)
                 .w(240.0)
@@ -83,14 +96,24 @@ pub fn discover_view(w: &Window, discover: &DiscoverState) -> El {
                     w.sync_discover();
                     w.dispatch(Action::DiscoverSearch);
                 }),
-        );
+        )
+        .child(small_button(
+            look,
+            "discover/search-go",
+            tr("Search"),
+            Kind::Primary,
+            |w| {
+                w.sync_discover();
+                w.dispatch(Action::DiscoverSearch);
+            },
+        ));
 
     let mut cats = row().w_full().px(16.0).py(10.0).gap(6.0).wrap();
     for &(id, label) in CATEGORIES {
         cats = cats.child(small_button(
             look,
             format!("discover/cat/{id}"),
-            label,
+            tr(label),
             if discover.category == id {
                 Kind::Primary
             } else {
@@ -103,29 +126,41 @@ pub fn discover_view(w: &Window, discover: &DiscoverState) -> El {
     let mut content = col().w_full().padding(16.0).gap(10.0);
     if let Some(err) = &discover.error {
         content = content.child(text(err.clone()).font(type_::ROW).color(look.danger));
-    } else if discover.loading && discover.guilds.is_empty() {
+    }
+    if discover.loading && discover.guilds.is_empty() {
         content = content.child(
-            text("Loading communities…")
+            text(tr("Loading public servers..."))
                 .font(type_::ROW)
                 .color(look.muted),
         );
     } else if discover.guilds.is_empty() {
-        content = content.child(
-            text("No communities found.")
-                .font(type_::ROW)
-                .color(look.muted),
-        );
+        if discover.error.is_none() {
+            content = content.child(
+                text(tr("No servers matched your search."))
+                    .font(type_::ROW)
+                    .color(look.muted),
+            );
+        }
     } else {
         for guild in &discover.guilds {
             content = content.child(guild_card(w, guild));
         }
-        if (discover.guilds.len() as u64) < discover.total && !discover.loading {
+        if (discover.guilds.len() as u64) < discover.total {
+            let loading = discover.loading;
             content = content.child(small_button(
                 look,
                 "discover/more",
-                "Load more",
+                if loading {
+                    tr("Loading...")
+                } else {
+                    tr("Load more servers")
+                },
                 Kind::Plain,
-                |w| w.dispatch(Action::DiscoverMore),
+                move |w| {
+                    if !loading {
+                        w.dispatch(Action::DiscoverMore);
+                    }
+                },
             ));
         }
     }
@@ -173,6 +208,13 @@ fn guild_card(w: &Window, guild: &DiscoverableServer) -> El {
     if !badge.is_empty() {
         title_row = title_row.child(text(badge).font(type_::SMALL).color(look.accent));
     }
+    let joined = w
+        .client
+        .state()
+        .servers
+        .iter()
+        .any(|s| s.id == yapfast_core::discord::server_id(&guild.id));
+    let open = id.clone();
     let icon = w
         .icon(guild.icon.as_deref(), 40.0, 12.0)
         .unwrap_or_else(|| initials(look, &guild.name, 40.0));
@@ -204,128 +246,19 @@ fn guild_card(w: &Window, guild: &DiscoverableServer) -> El {
                 )
                 .child(
                     text(format!(
-                        "{} Online · {} Members",
-                        guild.online, guild.members
+                        "{} · {}",
+                        i18n::fill(tr("{} Online"), &[&guild.online]),
+                        i18n::fill(tr("{} Members"), &[&guild.members]),
                     ))
                     .font(type_::SMALL)
                     .color(look.muted),
                 ),
         )
-}
-
-/// Main-area Browse Channels screen for a Community server.
-pub fn browse_view(w: &Window, browse: &BrowseChannels) -> El {
-    let look = &w.look;
-    let server_name = w
-        .client
-        .state()
-        .servers
-        .iter()
-        .find(|s| s.id == browse.server)
-        .map_or(browse.server.as_str(), |s| s.name.as_str());
-
-    let header = row()
-        .key("browse/header")
-        .w_full()
-        .h(48.0)
-        .px(16.0)
-        .gap(8.0)
-        .items_center()
-        .child(
-            text(format!("{} — {}", tr("Browse Channels"), server_name))
-                .font(type_::TITLE)
-                .color(look.text)
-                .grow(1.0)
-                .truncate(),
-        );
-
-    let mut list = col().w_full().padding(16.0).gap(6.0);
-    if browse.rows.is_empty() {
-        list = list.child(
-            text("No channels to browse.")
-                .font(type_::ROW)
-                .color(look.muted),
-        );
-    } else {
-        for item in &browse.rows {
-            list = list.child(browse_row(look, item));
-        }
-    }
-
-    col()
-        .key("browse/screen")
-        .grow(1.0)
-        .shrink()
-        .min_w(0.0)
-        .h_full()
-        .min_h(0.0)
-        .fill(look.chat)
-        .child(header)
-        .child(line(look))
-        .child(
-            col()
-                .w_full()
-                .grow(1.0)
-                .min_h(0.0)
-                .scroll(ScrollSpec {
-                    stick_bottom: false,
-                })
-                .child(list),
-        )
-}
-
-fn browse_row(look: &Look, item: &yapfast_core::application::BrowsedChannel) -> El {
-    let room_id = item.id.clone();
-    let next_follow = !item.followed;
-    let glyph = match item.kind {
-        BrowsedKind::Category => "",
-        BrowsedKind::Text | BrowsedKind::Announcement => "#",
-        BrowsedKind::Forum => "💬",
-        BrowsedKind::Voice => "🔊",
-    };
-    let is_cat = item.kind == BrowsedKind::Category;
-    let mut info = col().grow(1.0).min_w(0.0).gap(2.0).child(
-        text(if is_cat {
-            item.name.to_uppercase()
-        } else {
-            format!("{glyph} {}", item.name)
-        })
-        .font(if is_cat { type_::HEADING } else { type_::NAME })
-        .color(if is_cat { look.muted } else { look.text })
-        .truncate(),
-    );
-    if !item.topic.is_empty() {
-        info = info.child(
-            text(item.topic.clone())
-                .font(type_::SMALL)
-                .color(look.secondary)
-                .truncate(),
-        );
-    }
-    row()
-        .key(format!("browse/row/{}", item.id))
-        .w_full()
-        .px(12.0)
-        .py(8.0)
-        .gap(10.0)
-        .items_center()
-        .radius(8.0)
-        .fill(if is_cat { look.chat } else { look.raised })
-        .child(info)
         .child(small_button(
             look,
-            format!("browse/follow/{}", item.id),
-            if item.followed { "Following" } else { "Follow" },
-            if item.followed {
-                Kind::Primary
-            } else {
-                Kind::Plain
-            },
-            move |w| {
-                w.dispatch(Action::BrowseFollow {
-                    room: room_id.clone(),
-                    follow: next_follow,
-                });
-            },
+            format!("discover/join/{}", guild.id),
+            if joined { tr("Open") } else { tr("Join") },
+            if joined { Kind::Plain } else { Kind::Primary },
+            move |w| w.dispatch(Action::OpenDiscoveredServer(open.clone())),
         ))
 }

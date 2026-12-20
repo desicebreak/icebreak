@@ -1,0 +1,534 @@
+//! The inbox's Unreads tab, as Discord's lists it: each room with something
+//! waiting, in Discord's order, with its place, bell, Mark As Read and fold,
+//! and "You're all caught up!" when nothing is.
+
+use rune::{El, col, el, row, text};
+use yapfast_core::{
+    application::Action,
+    chat::{ChatRoom, ChatServer, NotifyLevel},
+    i18n::{self, tr},
+};
+
+use super::modal;
+use crate::{
+    look::type_,
+    view::kit::{Kind, count_pill, small_button},
+    window::Window,
+};
+
+/// How many rooms' messages are asked for as the tab opens.
+const ASK: usize = 20;
+/// Messages shown under a room's header.
+const SHOWN: usize = 4;
+
+/// Where a room sorts, as Discord's tab does.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Order {
+    Direct,
+    Mentioned,
+    AllMessages,
+    Default,
+    NoNotifications,
+}
+
+pub(crate) struct Block<'a> {
+    pub room: &'a ChatRoom,
+    server: Option<&'a ChatServer>,
+    order: Order,
+}
+
+/// Whether a room is one the tab lists.
+fn listed(room: &ChatRoom) -> bool {
+    if room.request || room.unlisted || room.locked || room.muted || !room.has_text() {
+        return false;
+    }
+    if room.direct {
+        room.mentions > 0
+    } else {
+        room.unread > 0 || room.mentions > 0
+    }
+}
+
+/// The rooms with something waiting: a muted one never, a DM only with a
+/// mention.
+pub(crate) fn blocks(w: &Window) -> Vec<Block<'_>> {
+    let state = w.client.state();
+    let mut blocks: Vec<Block<'_>> = state
+        .rooms
+        .iter()
+        .filter(|room| listed(room))
+        .filter(|room| {
+            w.areas
+                .chrome
+                .read
+                .get(&room.id)
+                .is_none_or(|at| *at != room.last_read)
+        })
+        .filter_map(|room| {
+            let server = (!room.direct)
+                .then(|| {
+                    state
+                        .servers
+                        .iter()
+                        .find(|server| server.channels.contains(&room.id))
+                })
+                .flatten()
+                .map(|server| server.as_ref());
+            if server.is_some_and(|server| server.muted) {
+                return None;
+            }
+            let order = if room.direct {
+                Order::Direct
+            } else if room.mentions > 0 {
+                Order::Mentioned
+            } else {
+                match w
+                    .client
+                    .app
+                    .notifications(&room.id)
+                    .map(|notify| notify.level.unwrap_or(notify.inherited))
+                {
+                    Some(NotifyLevel::All) => Order::AllMessages,
+                    Some(NotifyLevel::Nothing) => Order::NoNotifications,
+                    _ => Order::Default,
+                }
+            };
+            Some(Block {
+                room: room.as_ref(),
+                server,
+                order,
+            })
+        })
+        .collect();
+    blocks.sort_by_key(|block| block.order);
+    blocks
+}
+
+/// The rooms whose messages the tab asks for as it opens.
+pub(crate) fn first_ids(w: &Window) -> Vec<String> {
+    blocks(w)
+        .iter()
+        .filter(|block| !block.room.forum)
+        .take(ASK)
+        .map(|block| block.room.id.clone())
+        .collect()
+}
+
+/// Where a room is: its server and category, or a group's size.
+fn place(block: &Block<'_>) -> String {
+    let room = block.room;
+    match block.server {
+        Some(server) if room.category.is_empty() => server.name.clone(),
+        Some(server) => format!("{} \u{203A} {}", server.name, room.category),
+        None if room.direct && room.person.is_none() => {
+            i18n::trn("{n} Member", "{n} Members", room.members.max(1) as usize)
+        }
+        None => String::new(),
+    }
+}
+
+/// What the tab says with nothing waiting, and its tip about the keys.
+fn caught_up(w: &Window) -> El {
+    let look = &w.look;
+    let tip = if cfg!(target_os = "macos") {
+        tr("Open the Inbox by pressing CMD+I, and mark your top message as read with CMD+Shift+E.")
+    } else {
+        tr(
+            "Open the Inbox by pressing CTRL+I, and mark your top message as read with CTRL+Shift+E.",
+        )
+    };
+    col()
+        .key("inbox/caught-up")
+        .w_full()
+        .items_center()
+        .gap(12.0)
+        .padding(24.0)
+        .child(text("📥").font(type_::HERO).color(look.secondary))
+        .child(
+            text(tr("You're all caught up!"))
+                .font(type_::TITLE)
+                .color(look.text),
+        )
+        .child(
+            row()
+                .gap(4.0)
+                .wrap()
+                .child(text(tr("Protip: ")).font(type_::HEADING).color(look.accent))
+                .child(text(tip).font(type_::SMALL).color(look.secondary).wrap()),
+        )
+}
+
+fn divider(w: &Window, words: &str) -> El {
+    let look = &w.look;
+    row()
+        .w_full()
+        .gap(8.0)
+        .items_center()
+        .child(el().grow(1.0).h(1.0).fill(look.line))
+        .child(
+            text(words.to_owned())
+                .font(type_::HEADING)
+                .color(look.muted),
+        )
+        .child(el().grow(1.0).h(1.0).fill(look.line))
+}
+
+/// A small icon button of a room's header.
+fn tool(w: &Window, key: String, label: &str, glyph: &str) -> El {
+    let look = &w.look;
+    row()
+        .key(key)
+        .role("button")
+        .label(label)
+        .help(label)
+        .focusable(true)
+        .size(28.0, 28.0)
+        .center()
+        .radius(6.0)
+        .hover(look.hover)
+        .child(
+            text(glyph.to_owned())
+                .font(type_::ROW)
+                .color(look.secondary),
+        )
+}
+
+fn header(w: &Window, block: &Block<'_>, folded: bool) -> El {
+    let look = &w.look;
+    let room = block.room;
+    let open = room.id.clone();
+    let mut name = row().gap(6.0).items_center().child(
+        text(if room.direct {
+            room.name.clone()
+        } else {
+            format!("#{}", room.name)
+        })
+        .font(type_::HEADING)
+        .color(look.text)
+        .truncate(),
+    );
+    if room.mentions > 0 {
+        name = name.child(count_pill(look, room.mentions));
+    }
+    let mut words = col().gap(2.0).child(name);
+    let place = place(block);
+    if !place.is_empty() {
+        words = words.child(
+            text(place)
+                .font(type_::SMALL)
+                .color(look.secondary)
+                .truncate(),
+        );
+    }
+    let mut buttons = row().gap(2.0).items_center();
+    if !room.direct {
+        let bell = room.id.clone();
+        buttons = buttons.child(
+            tool(
+                w,
+                format!("inbox/bell/{}", room.id),
+                tr("Notification Settings"),
+                "🔔",
+            )
+            .on_press(move |w: &mut Window| w.areas.chrome.bell = Some(bell.clone())),
+        );
+    }
+    let read = room.id.clone();
+    let fold = room.id.clone();
+    buttons = buttons
+        .child(
+            tool(
+                w,
+                format!("inbox/mark-read/{}", room.id),
+                tr("Mark As Read"),
+                "✓",
+            )
+            .on_press(move |w: &mut Window| mark_read(w, &read)),
+        )
+        .child(
+            tool(
+                w,
+                format!("inbox/fold/{}", room.id),
+                if folded { tr("Expand") } else { tr("Collapse") },
+                if folded { "▸" } else { "▾" },
+            )
+            .on_press(move |w: &mut Window| {
+                let folds = &mut w.areas.chrome.folded;
+                if !folds.remove(&fold) {
+                    folds.insert(fold.clone());
+                }
+            }),
+        );
+    row()
+        .w_full()
+        .gap(8.0)
+        .items_center()
+        .child(
+            row()
+                .key(format!("inbox/open/{}", room.id))
+                .role("button")
+                .label(&room.name)
+                .focusable(true)
+                .grow(1.0)
+                .min_w(0.0)
+                .child(words)
+                .on_press(move |w: &mut Window| {
+                    w.close_inbox();
+                    w.dispatch(Action::SelectRoom(open.clone()));
+                }),
+        )
+        .child(buttons)
+}
+
+/// A room's unread messages, or why they didn't come.
+fn messages(w: &Window, room: &ChatRoom) -> El {
+    let look = &w.look;
+    let state = w.client.state();
+    let mut out = col().w_full().gap(4.0);
+    match state.unreads.get(&room.id) {
+        Some(Some(Ok(page))) => {
+            if page.messages.is_empty() {
+                return out.child(
+                    text(tr("Its unread messages aren't here anymore."))
+                        .font(type_::SMALL)
+                        .color(look.muted)
+                        .wrap(),
+                );
+            }
+            for msg in page.messages.iter().take(SHOWN) {
+                let room_id = room.id.clone();
+                let item = msg.item.clone();
+                out = out.child(
+                    col()
+                        .key(format!("inbox/msg/{}/{}", room.id, msg.item))
+                        .role("button")
+                        .label(&msg.author)
+                        .focusable(true)
+                        .w_full()
+                        .padding(6.0)
+                        .gap(2.0)
+                        .radius(6.0)
+                        .hover(look.hover)
+                        .child(
+                            text(msg.author.clone())
+                                .font(type_::SMALL)
+                                .color(look.secondary),
+                        )
+                        .child(
+                            text(msg.body.clone())
+                                .font(type_::ROW)
+                                .color(look.text)
+                                .wrap(),
+                        )
+                        .on_press(move |w: &mut Window| {
+                            w.dispatch(Action::JumpInRoom {
+                                room: room_id.clone(),
+                                item: item.clone(),
+                            });
+                        }),
+                );
+            }
+            if page.more
+                && let Some(last) = page.messages.last()
+            {
+                let room_id = room.id.clone();
+                let item = last.item.clone();
+                out = out.child(small_button(
+                    look,
+                    format!("inbox/all/{}", room.id),
+                    tr("View all unreads \u{203A}"),
+                    Kind::Plain,
+                    move |w| {
+                        w.close_inbox();
+                        w.dispatch(Action::JumpInRoom {
+                            room: room_id.clone(),
+                            item: item.clone(),
+                        });
+                    },
+                ));
+            }
+            out
+        }
+        Some(Some(Err(err))) => out.child(text(err.clone()).font(type_::SMALL).color(look.danger)),
+        _ => out.child(text(tr("Loading…")).font(type_::SMALL).color(look.muted)),
+    }
+}
+
+/// The Unreads tab's body.
+pub(crate) fn body(w: &Window) -> El {
+    let look = &w.look;
+    let blocks = blocks(w);
+    if blocks.is_empty() {
+        return caught_up(w);
+    }
+    let state = w.client.state();
+    let mut list = col().w_full().gap(10.0);
+    let mut divided = false;
+    for block in &blocks {
+        if block.order == Order::NoNotifications && !divided {
+            divided = true;
+            list = list.child(divider(w, tr("Notifications disabled")));
+        }
+        let room = block.room;
+        let folded = w.areas.chrome.folded.contains(&room.id);
+        let mut card = col()
+            .key(format!("inbox/unread/{}", room.id))
+            .w_full()
+            .padding(10.0)
+            .gap(6.0)
+            .radius(8.0)
+            .fill(look.chat)
+            .child(header(w, block, folded));
+        if !folded && !room.forum {
+            card = card.child(messages(w, room));
+        }
+        list = list.child(card);
+    }
+    let loading = blocks.iter().any(|block| {
+        !block.room.forum
+            && !w.areas.chrome.folded.contains(&block.room.id)
+            && !matches!(state.unreads.get(&block.room.id), Some(Some(_)))
+    });
+    if loading {
+        list = list.child(
+            text(tr("Loading more unreads..."))
+                .font(type_::SMALL)
+                .color(look.muted),
+        );
+    }
+    list
+}
+
+/// Marks every room the tab lists read, as Discord's Mark All as Read.
+/// Marks a room read, and keeps it out of the tab at once.
+fn mark_read(w: &mut Window, room: &str) {
+    let last = w
+        .client
+        .state()
+        .rooms
+        .iter()
+        .find(|listed| listed.id == room)
+        .map(|listed| listed.last_read.clone());
+    w.dispatch(Action::MarkRead(room.to_owned()));
+    if let Some(last) = last {
+        w.areas.chrome.read.insert(room.to_owned(), last);
+    }
+}
+
+fn mark_all(w: &mut Window) {
+    let rooms: Vec<String> = blocks(w).iter().map(|b| b.room.id.clone()).collect();
+    for room in rooms {
+        mark_read(w, &room);
+    }
+    w.areas.chrome.confirm_all = false;
+}
+
+/// Mark all as read's question over the window.
+pub(crate) fn confirm_all(w: &Window) -> El {
+    let panel = modal::panel(
+        w,
+        "inbox/confirm-all",
+        tr("Mark all as read?"),
+        vec![modal::words(
+            w,
+            tr(
+                "This will mark all your unmuted channels as read. Are you sure you want to continue?",
+            ),
+        )],
+        modal::choice(
+            w,
+            "inbox/confirm-all",
+            |w| w.areas.chrome.confirm_all = false,
+            tr("Mark As Read"),
+            Kind::Primary,
+            mark_all,
+        ),
+    );
+    modal::backdrop("inbox/confirm-all", panel, |w| {
+        w.areas.chrome.confirm_all = false;
+    })
+}
+
+/// What the Mentions tab says with nothing to list.
+pub(crate) fn made_it_through(w: &Window) -> El {
+    let look = &w.look;
+    col()
+        .key("inbox/mentions-empty")
+        .w_full()
+        .items_center()
+        .gap(8.0)
+        .padding(16.0)
+        .child(
+            text(tr("You made it through everything!"))
+                .font(type_::TITLE)
+                .color(look.text),
+        )
+        .child(
+            text(tr(
+                "Whenever someone mentions you it will be saved here for 7 days.",
+            ))
+            .font(type_::ROW)
+            .color(look.muted)
+            .wrap(),
+        )
+}
+
+/// Rooms with mentions but no message kept, as rows under the pings.
+pub(crate) fn more_with_mentions(w: &Window) -> Vec<El> {
+    let look = &w.look;
+    let state = w.client.state();
+    state
+        .rooms
+        .iter()
+        .filter(|room| !room.request && !room.unlisted && room.mentions > 0)
+        .filter(|room| !state.recent_mentions.iter().any(|(id, _)| *id == room.id))
+        .map(|room| {
+            let id = room.id.clone();
+            row()
+                .key(format!("inbox/more/{}", room.id))
+                .role("button")
+                .label(&room.name)
+                .focusable(true)
+                .w_full()
+                .padding(10.0)
+                .gap(8.0)
+                .items_center()
+                .radius(8.0)
+                .fill(look.chat)
+                .hover(look.hover)
+                .child(
+                    text(if room.direct {
+                        room.name.clone()
+                    } else {
+                        format!("#{}", room.name)
+                    })
+                    .font(type_::ROW)
+                    .color(look.text)
+                    .grow(1.0)
+                    .truncate(),
+                )
+                .child(count_pill(look, room.mentions))
+                .on_press(move |w: &mut Window| {
+                    w.close_inbox();
+                    w.dispatch(Action::SelectRoom(id.clone()));
+                })
+        })
+        .collect()
+}
+
+impl Window {
+    /// Ctrl+Shift+E, as Discord's: the Unreads tab's top room that isn't
+    /// folded is marked read, while the tab shows.
+    pub(crate) fn mark_top_unread(&mut self) {
+        if !self.inbox_ui.open || self.inbox_ui.tab != crate::view::inbox::InboxTab::Unreads {
+            return;
+        }
+        let top = blocks(self)
+            .iter()
+            .find(|block| !self.areas.chrome.folded.contains(&block.room.id))
+            .map(|block| block.room.id.clone());
+        if let Some(room) = top {
+            mark_read(self, &room);
+        }
+    }
+}

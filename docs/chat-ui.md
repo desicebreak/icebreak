@@ -1,16 +1,16 @@
 # Chat UI
 
-This guide describes shared chat behaviour and the current iced window.
-For the client modules, widgets and headless UI tests, start with
+This guide describes shared chat behaviour and the Rune window.
+For the client modules and UI tests, start with
 [the client guide](client/README.md).
 
 The chat window for Matrix and Discord, laid out after Discord's client.
 Matrix messages are sent through the SDK's Markdown feature, and the window
-lays formatted text out itself (`crates/yapfast-iced/src/markdown.rs`).
+lays formatted text out itself (`crates/yapfast-rune/src/view/markdown.rs`).
 `pulldown-cmark` reads Markdown there, and in `yapfast-core` for links,
 spoilers, reply snippets and notification text (`links.rs`, `spoiler.rs`,
-`chat.rs`). `image` decodes pictures within bounds, and `rfd` opens native
-file dialogs.
+`chat.rs`). `image` decodes pictures within bounds, and the native file
+dialogs are Rune's (`crates/yapfast-rune/src/dialogs.rs`).
 
 ## Try it
 
@@ -134,11 +134,10 @@ errors make it taller than the minimum window. SSO and OAuth are still pending.
 - Write Markdown. Messages with formatting render bold, italic, strikethrough,
   inline code, lists and links as runs of styled text, and headings, subtext,
   quotes and fenced code as blocks that `crates/yapfast-core/src/blocks.rs`
-  splits out by Discord's rules (`crates/yapfast-iced/src/markdown.rs` lays
+  splits out by Discord's rules (`crates/yapfast-rune/src/view/markdown.rs` lays
   both out); see [Discord](discord/README.md) for the details. Message text,
-  authors and times are selectable across messages: each is a `Piece`
-  (`crates/yapfast-iced-kit/src/piece.rs`) that draws its part of the
-  selection, which `timeline/selection.rs` keeps; Ctrl+C or the menu's Copy
+  authors and times are selectable across messages: Rune keeps the
+  selection; Ctrl+C or the menu's Copy
   selection copies it, with `[Picture]` on a line for each picture it runs
   through, and Copy text copies a whole message.
 - Fold long messages, a Yapfast addition that Discord doesn't have. With
@@ -176,17 +175,13 @@ errors make it taller than the minimum window. SSO and OAuth are still pending.
   call, nor with Ctrl, Alt or Super held, nor for a push-to-talk key while
   unmuted in a call. Stepping through the messages, only letters and digits go.
 - Clicking a mention, a link to a Matrix user, opens their profile card.
-- Emoji in message text are drawn by Twemoji's picture of them, as the picker's
-  are, in a colour bitmap font made of them when Yapfast is built
-  (`crates/yapfast-iced/build.rs`); see [Discord](discord/messages.md) for
-  how that font is made. A custom emoji is a picture in the text's line: its
-  run keeps the picture's room, so the text wraps and selects round it, and
-  the picture is drawn there. A picture is drawn 22px in the
-  message text and 48px in the large text a message of emoji alone shows, and
-  the composer shows a Unicode emoji as its picture too, since each glyph
-  also answers to the emoji's own code point. A `:shortcode:` sent without
-  taking its
-  completion draws as its emoji. A link is underlined only while the pointer is
+- Emoji in message text are drawn in the emoji font (Twemoji; `fonts.rs`). A custom emoji is a
+  picture in the text's line: its run keeps the picture's room, so the text
+  wraps and selects round it, and the picture is drawn there. A picture is
+  drawn 22px in the message text and 48px in the large text a message of
+  emoji alone shows. A `:shortcode:` sent without
+  taking its completion draws as its emoji. A link is underlined only while
+  the pointer is
   on it, as in Discord's client. An emoji is a link, but one whose text is the
   picture alone is never underlined: the line would show across the bottom of
   it. Clicking one opens its card, 288px wide and opening
@@ -210,8 +205,7 @@ errors make it taller than the minimum window. SSO and OAuth are still pending.
   or View Thread, Copy text, Copy selection, Pin or Unpin, Mark Unread and
   Copy Message Link on a Discord message, and Delete, with Copy Image, Save
   Image, Copy Link and Open Link on a picture or link, then Copy Message ID
-  last on a Discord message (`MenuAct` in
-  `crates/yapfast-iced/src/menus.rs`; see
+  last on a Discord message (`crates/yapfast-rune/src/view/message_menu.rs`; see
   [Discord](discord/messages.md#mark-unread-and-message-links)). View Reactions appears once a message has reactions,
   Copy selection while text is selected, and Edit on your own messages only.
   Delete appears on your own messages, and on anyone's for a Discord moderator
@@ -262,12 +256,7 @@ errors make it taller than the minimum window. SSO and OAuth are still pending.
   that window and its width: the GIFs' grid fits another column for every
   212px, and the emoji's another of Discord's 56px buttons a row. The buttons
   keep their size and their spacing as it widens, so what the width has over
-  stays at the row's end. Each emoji is drawn from Twemoji's picture of it,
-  which is the artwork Discord's client uses and which the program carries
-  (`assets/twemoji`, CC-BY 4.0), taken once from the Twemoji font's PNG at
-  its own 72px and shrunk by area to the pixels a cell draws
-  (`paint::emoji`), in the renderer's own pixel format, so a frame copies it
-  without scaling. It lists only the emoji Twemoji has a picture for. A
+  stays at the row's end. Each emoji is drawn in the emoji font (Twemoji). A
   screen of rows either side of those shown is drawn with them, and
   the custom emoji's pictures of three screens either side are asked for,
   nearest first, the ones this account may not use too. A cold cache or a
@@ -302,12 +291,12 @@ errors make it taller than the minimum window. SSO and OAuth are still pending.
   Discord or the network was down is tried again when next asked for. Once
   cached, emoji load from disk rather than waiting for the CDN. A row a
   screen past
-  those shown lets go of its Twemoji pictures, and a picker that closes lets
+  those shown lets go of its pictures, and a picker that closes lets
   go of its grid and of every custom emoji's picture but those the messages
   on screen, the topic, the hover bar's reactions and the rest of the window
   (a status's emoji, a profile's) show; the disk cache
   keeps them, and the next look reads them from there. The grid builds only
-  the tiles near the view (`picker::kit`), and makes only their pictures,
+  the tiles near the view, and makes only their pictures,
   each once at the size it shows. Every server's emoji show,
   as Discord's picker shows them: the sections down its left jump to each of
   them, a server's button drawing its icon as its heading draws it beside the
@@ -416,9 +405,7 @@ errors make it taller than the minimum window. SSO and OAuth are still pending.
   which then says why until Got It, a click or the next drag: "Too many
   uploads!" past ten files with those waiting, "Your files are too powerful"
   with "Max file size is 20.00 MB please." for a file past the limit, and
-  "Invalid file type" for a folder. winit takes drops on X11 and Windows; on
-  Wayland, where it has none, the data device of Iced's clipboard takes
-  `text/uri-list` (`vendor/smithay-clipboard`). A drop is taken only where the composer can take files;
+  "Invalid file type" for a folder. A drop is taken only where the composer can take files;
   files pasted into a message already carrying ten are refused with "A
   message carries up to 10 files." They wait above the text as tiles, with a
   preview for pictures and an
@@ -515,76 +502,19 @@ errors make it taller than the minimum window. SSO and OAuth are still pending.
 
 ## Layout and look
 
-Yapfast starts with the window as large as it was left, maximized if it
-was.
-
-Ctrl with + or -, or with the scroll wheel, zooms the whole window, text and
-layout together, from 50% to 200%: 5% a step up to 150%, then 10%. Ctrl+0
-returns to 100%. The level shows
-for a moment at the top and is kept in `layout.toml`. Yapfast multiplies the
-display's scale factor by it, so the window lays out in fewer logical pixels,
-and zooming in stops before those would fall below the window's 800×560
-minimum, which would make it grow. On Windows that scale is the one of the
-monitor the window is on, taken again when a move or resize settles: the
-HIGHDPIAWARE compatibility setting holds the window's own scale to the
-primary display's and sends no change on the others. Elsewhere it is the
-window's, as a Wayland monitor names only a whole scale where the window
-has its fractional one.
-
-The window opens 1120×760. One made again from the [tray](tray.md) comes
-back at the size the last one had, maximized if it was.
-
-On Windows, and on Linux desktops that give their windows title bars,
-Yapfast draws its own in place of the desktop's, as Discord does
-(`crates/yapfast-iced/src/window_bar.rs`): a 32px bar on the rail's ground
-across the top, with
-the server's name, "Direct Messages" or "Yapfast" in the middle and
-minimize, maximize or restore, and close at the right. Signed in, it also has
-back and forward arrows at the left, which walk the places visited as
-Alt+Left and Alt+Right and a mouse's back and forward buttons do, up to 50 of
-them and past any that are gone, and Inbox and Help before the window's
-buttons. A place is a conversation, a screen of the direct messages (Friends,
-or the requests) or a server's Browse Channels, as in Discord's client; the
-settings open over the window and are not one. A thread beside a channel isn't
-one either. Help opens Discord's support site.
-Inbox opens a popout with Discord's first two tabs: Unreads, the channels and
-conversations with unread messages, muted ones only for a mention, and
-Mentions, those that mention this account, each with its count; Discord's own
-Mentions tab lists the messages themselves. A row opens its conversation, and
-clicking outside or Escape closes it. Its rows exist only while it shows.
-Pressing on it and
-moving moves the window, a double click maximizes it, and close does what
-the desktop's close button did. Without the desktop's frame, the window's
-outer 5px resize it, its 8px corners both ways, except while maximized. The
-desktop doesn't say whether it would draw a title bar: KWin and Hyprland
-both answer xdg-decoration with server-side, and only KWin draws one. So
-`XDG_CURRENT_DESKTOP` decides (`frame.rs`): KDE, GNOME, Cinnamon, XFCE, MATE,
-LXQt, LXDE,
-Budgie, Pantheon, Deepin, COSMIC, Unity and Enlightenment get Yapfast's bar,
-and a tiling compositor such as Hyprland, sway or niri, or any desktop not
-listed, keeps whatever the desktop draws, which may be nothing. There, and
-under any desktop's title bar, Discord's bar stays without the window's
-buttons, as Discord's client always shows it: where you are, back and
-forward, Inbox and Help; it neither moves nor resizes the window. Settings → Window's
-"Show Discord's bar under it", shown while the system title bar is used and
-on by default, takes it away for the desktop's bar alone (`discord_bar` in
-`layout.toml`), as GNOME's own bar over it makes two; with Yapfast's own bar
-the same setting reads "Show Discord's bar in it" and leaves a 22px bar with
-the window's buttons alone. Either way the Inbox and Help move to the
-channel's header, the inbox opening under it. "Use the
-system title bar" on the same page overrides it either way
-(`system_title_bar` in `layout.toml`) and applies at once. Each window is
-made with the desktop's frame or without it, so the window is made again
-when the setting changes, with Settings still open on Window: where the
-desktop draws no frame, as on GNOME and
-Weston, winit draws one, and adding it to a maximized window or taking it
-off makes the window larger or smaller than maximized, for which Weston ends
-the connection. To try the bar, `scripts/ui-session start --desktop` runs
-Weston's desktop shell, whose windows move and resize, where its kiosk shell
-makes the window full screen, which hides the bar. A window
-without the desktop's frame gets no shadow from KWin or Mutter, and the
-desktop's title bar menu isn't offered: winit can't show it on Linux. In
-full screen, as a call's stage is, the bar goes.
+The window opens 1120×760, and can be made as small as 360×480, where it
+shows one page at a time (see [the Rune window](client/rune.md)). It always
+has the desktop's title bar, and zooms from 50% to 200% with Ctrl and +, - or 0 or the
+wheel. The Inbox and Help are in
+the conversation's header, and Alt+Left and Alt+Right walk the places
+visited: a place is a conversation, a screen
+of the direct messages (Friends, or the requests) or a server's Browse
+Channels, as in Discord's client; the settings open over the window and are
+not one. A thread beside a channel isn't one either. Help opens Discord's
+support site. Inbox opens a popout with Discord's first two tabs: Unreads, the
+channels and conversations with unread messages, muted ones only for a
+mention, and Mentions, those that mention this account, each with its count.
+A row opens its conversation, and clicking outside or Escape closes it.
 
 The window follows Discord's arrangement:
 
@@ -687,20 +617,17 @@ The window follows Discord's arrangement:
   Duplicating asks for the copy's name. Deleting asks first, in red. Text
   channel names become lower case with dashes, as Discord makes them, and
   a text channel made opens. The dialogs are in
-  `crates/yapfast-iced/src/server_dialogs.rs`, and editing in
-  `channel_settings.rs` beside it.
-- Menus (`crates/yapfast-iced/src/menus.rs`) are as wide as their rows'
+  `crates/yapfast-rune/src/view/server_dialogs/`, and editing in
+  `crates/yapfast-rune/src/view/channel_settings/`.
+- Menus (`crates/yapfast-rune/src/view/menu/`) are as wide as their rows'
   text needs, 224px at least, and each row may open a submenu of its own,
-  beside the menu, or on its left near the window's right edge, or, with
-  Settings > Appearance > Submenus on "Fold down", folded down under it
-  inside the menu, one at a time. A row can
+  beside the menu, or on its left near the window's right edge. A row can
   carry a second line under its text, such as the level a notification
   submenu has chosen, a check in place of its icon for the current choice,
   or a box to tick. Ticking leaves the menu open. A row can show greyed, as a
   role this account may not give does, and can't be chosen. A menu or
   submenu taller than the window scrolls, and the keys keep their row in
-  sight. `place_menus.rs` and `person_menu.rs` build a menu's rows with each
-  row's submenu, and `menus.rs` ticks a box when it's chosen.
+  sight. `view/menu/` builds a menu's rows with each row's submenu, and ticks a box when it's chosen.
 - A dock across the rail and sidebar: the voice panel, whose signal icon
   and status show a Discord call's ping on hover and its connection details
   on a click (see [Connection details](discord/voice.md#connection-details)),
@@ -769,9 +696,7 @@ The window follows Discord's arrangement:
 - A voice stage with participant tiles, a green border while someone speaks,
   and round mute, deafen and leave controls.
 
-DM Sans (SIL Open Font License, embedded in the binary; see
-`docs/third-party/fonts.md`) sets all text in four weights and
-an italic. The default theme is Bonfire; Yap uses layered graphite with a
+DM Sans, embedded in the window, sets all text. The default theme is Bonfire; Yap uses layered graphite with a
 marigold accent for selection and primary actions. See [themes](themes.md)
 for the built-in palettes and custom themes. Avatars get one of eight
 tints from the person's name.
@@ -809,39 +734,6 @@ To check the window by hand, see [Seeing the app](building.md#seeing-the-app).
 The native file dialogs need an XDG portal, which `scripts/ui-session` doesn't
 run, so Attach and Save are checked only through the integration test.
 
-Every emoji is Twemoji's, on every platform, as Discord's client draws them:
-the font `crates/yapfast-iced/build.rs` makes of Twemoji's pictures, each a
-PNG in a CBDT table, is loaded as "Yapfast Twemoji" into a font system of the
-client's own (`fonts::install` in `crates/yapfast-iced-kit/src/fonts.rs`),
-which holds DM Sans, that font and the system's monospace face for code, and
-none of the system's emoji fonts. DM Sans then Twemoji are the fallbacks
-every text tries. So an emoji in any text, a name, a status, a reaction or
-the composer's draft, draws Twemoji's picture, a flag, a keycap or a skin
-tone joined into its one picture by the font's ligatures; symbols the UI
-typeface lacks that have an emoji form, such as ♥, show as Twemoji's. A
-cluster that asks to be an emoji, one by default (⚽, 🌸) or with variation
-selector 16 (©️, ↔️), a keycap (1️⃣), a flag or a skin tone, takes Twemoji's
-picture ahead of DM Sans and the script's font (`is_emoji` in `fonts.rs`,
-`vendor/cosmic-text` patch 5): DM Sans has ©, ®, ™, ↔, ↕ and the digits as
-text. Without a selector those stay text, as Unicode has them.
-
-A character DM Sans and Twemoji lack, such as the styled letters of Unicode's
-mathematical alphabets that Discord names use (𝓯𝓪𝓷𝓬𝔂), takes the system's
-font for it, loaded the first time the shaper can't draw it (`char_fonts` in
-`fonts.rs`): fontconfig's best match on Linux, or, when that lacks one of a
-cluster's characters, the first of its ranked list that has them all; on
-Windows, which has no fontconfig, the first of Segoe UI, Segoe UI Symbol,
-Cambria Math, Segoe UI Historic, Gadugi, Ebrima, Microsoft Himalaya, Nirmala
-UI, Leelawadee UI, Myanmar Text, Mongolian Baiti, Microsoft Yi Baiti,
-Microsoft Tai Le, Microsoft New Tai Lue, Microsoft PhagsPa, Javanese Text,
-Sylfaen, MV Boli, MS Gothic, SimSun-ExtB and Segoe UI Emoji whose character
-map has it, then the fonts the person installed for themselves. The
-characters a page brings are looked up side by side, not one after
-another. A Han ideograph, kana or hangul
-tries Microsoft YaHei, Microsoft JhengHei, Yu Gothic, Malgun Gothic and SimSun
-before those, as do the vertical and CJK compatibility forms (︱ and ︲, which
-Discord channel names put between an emoji and the name; Common script, and in
-no other Windows font): the font for the locale's language, such as Yu Gothic for
-Japanese, lacks many of the others' ideographs, which showed as boxes beside
-the ones it has (issue #192). No CJK font is bundled, and one is opened only
-when a character falls through to it.
+The window's text is set in DM Sans, the window's sans family, with the font files
+chosen in Settings → Appearance in front of it; code is set in the mono slot
+and emoji in Twemoji (`fonts.rs`) (`crates/yapfast-rune/src/apply.rs`).

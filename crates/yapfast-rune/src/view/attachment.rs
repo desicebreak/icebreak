@@ -1,8 +1,12 @@
 //! Inline file previews. Never hand a covered spoiler to the renderer.
 
-use rune::{El, row, text};
-use yapfast_core::{chat::Attachment, i18n::tr};
+use rune::{El, col, row, text};
+use yapfast_core::{
+    chat::{self, Attachment, Placement},
+    i18n::{self, tr},
+};
 
+use super::kit::{Kind, small_button};
 use crate::{
     look::{Look, type_},
     pictures,
@@ -14,25 +18,35 @@ pub fn view(w: &Window, item: &str, index: usize, file: &Attachment) -> El {
     if file.spoiler {
         let key = format!("spoiler/{item}/{index}");
         if !w.revealed.contains(&key) {
-            return card(look, tr("Spoiler"))
-                .key(&key)
-                .role("button")
-                .label(tr("Spoiler"))
-                .focusable(true)
-                .hover(look.hover)
-                .on_press(move |w: &mut Window| {
-                    w.revealed.insert(key.clone());
-                });
+            return spoiler_card(look, &key);
         }
     }
+    if file.video {
+        return super::media_menu::attach(
+            super::playback::video_card(w, item, index, file),
+            item,
+            index,
+            file,
+        );
+    }
+    if file.audio {
+        return super::playback::audio_card(w, item, index, file);
+    }
     if let Some(picture) = &file.preview
-        && let Some(image) = pictures::image(picture)
+        && let Some(image) = pictures::image_as(
+            picture,
+            if matches!(file.placement, Placement::Sticker) {
+                pictures::Kind::Sticker
+            } else {
+                pictures::Kind::Gif
+            },
+        )
     {
         let width = picture.width.max(1) as f32;
         let height = picture.height.max(1) as f32;
         let (max_w, max_h) = match file.placement {
-            yapfast_core::chat::Placement::Thumbnail(_) => (80.0, 80.0),
-            yapfast_core::chat::Placement::Sticker => (160.0, 160.0),
+            Placement::Thumbnail(_) => (80.0, 80.0),
+            Placement::Sticker => (160.0, 160.0),
             _ => (400.0, 300.0),
         };
         let scale = (max_w / width).min(max_h / height).min(1.0);
@@ -54,22 +68,78 @@ pub fn view(w: &Window, item: &str, index: usize, file: &Attachment) -> El {
                     });
                 });
         }
-        return el;
+        return super::media_menu::attach(el, item, index, file);
     }
-    card(look, &file.name)
+    if file.placement == Placement::Sticker {
+        return text(i18n::fill(tr("Sticker: {}"), &[&file.name]))
+            .font(type_::SMALL)
+            .color(look.secondary)
+            .truncate();
+    }
+    file_card(look, item, index, file)
 }
 
-fn card(look: &Look, label: &str) -> El {
+fn spoiler_card(look: &Look, key: &str) -> El {
+    let owned = key.to_owned();
     row()
+        .key(key)
+        .role("button")
+        .label(tr("Spoiler"))
+        .focusable(true)
         .max_w_full()
         .px(12.0)
         .py(10.0)
         .radius(8.0)
         .fill(look.raised)
+        .hover(look.hover)
+        .on_press(move |w: &mut Window| {
+            w.revealed.insert(owned.clone());
+        })
         .child(
-            text(label.to_owned())
+            text(tr("Spoiler"))
                 .font(type_::ROW)
                 .color(look.secondary)
                 .truncate(),
         )
+}
+
+fn file_card(look: &Look, item: &str, index: usize, file: &Attachment) -> El {
+    let mut meta = col().grow(1.0).min_w(0.0).gap(2.0).child(
+        text(file.name.clone())
+            .font(type_::ROW)
+            .color(look.text)
+            .truncate(),
+    );
+    let size = file.size.map(chat::file_size);
+    let detail = match (file.image, file.preview_failed, size) {
+        (true, true, Some(size)) => i18n::fill(tr("{} · Preview unavailable"), &[&size]),
+        (true, true, None) => tr("Preview unavailable").to_owned(),
+        (_, _, Some(size)) => size,
+        _ => String::new(),
+    };
+    if !detail.is_empty() {
+        meta = meta.child(text(detail).font(type_::SMALL).color(look.muted).truncate());
+    }
+    let mut card = row()
+        .key(format!("attachment/{item}/{index}"))
+        .max_w_full()
+        .px(12.0)
+        .py(10.0)
+        .gap(12.0)
+        .items_center()
+        .radius(8.0)
+        .fill(look.raised)
+        .child(meta);
+    if file.placement != Placement::Sticker {
+        let item_id = item.to_owned();
+        let file_name = file.name.clone();
+        card = card.child(small_button(
+            look,
+            format!("attachment/save/{item}/{index}"),
+            tr("Save"),
+            Kind::Plain,
+            move |w| w.save_attachment(item_id.clone(), index, file_name.clone()),
+        ));
+    }
+    card
 }

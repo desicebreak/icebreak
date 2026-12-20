@@ -1,53 +1,220 @@
-//! Account footer bar at the bottom of the channel sidebar and the interactive
-//! status / account popover (presence, custom status, account switcher, sign out).
+//! Account footer bar at the bottom of the channel sidebar: the avatar with
+//! its presence, the name and what the account is up to, then the mic, the
+//! headphones, Reconnect while offline and Settings. Its popover is
+//! `status`, and the device menus the carets open are `device_menu`.
 
-use rune::{El, TextEdit, col, el, row, text, text_input};
-use yapfast_core::{
-    application::{Action, ClearAfter},
-    chat::{AccountPresence, Presence},
-    i18n::tr,
+use rune::{El, col, el, row, text};
+use yapfast_core::{application::Action, i18n::tr, voice};
+
+use super::{
+    kit::avatar,
+    status::{dot, presence_label},
 };
+use crate::{look::type_, plugins::look::Part, window::Window};
 
-use super::kit::{Kind, avatar, line, presence_color, small_button};
-use crate::{look::type_, window::Window};
-
+/// What the footer keeps: whether its popover is open, and its choices.
 #[derive(Default)]
 pub struct AccountUi {
     pub open: bool,
-    pub custom_status: TextEdit,
-    synced_status: String,
+    pub popover: super::status::Popover,
 }
 
-impl AccountUi {
-    pub fn sync(&mut self, w_status: Option<&str>) {
-        if !self.open {
-            let current = w_status.unwrap_or("");
-            if self.synced_status != current {
-                current.clone_into(&mut self.synced_status);
-                self.custom_status = TextEdit::new(current);
+/// What the account says it's up to, under its name.
+fn words(w: &Window) -> String {
+    let state = w.client.state();
+    let live = state.online && !state.preview;
+    let custom = state
+        .custom_status
+        .as_ref()
+        .filter(|_| live)
+        .and_then(|cs| {
+            let trimmed = cs.text.trim();
+            match (&cs.emoji, trimmed.is_empty()) {
+                (Some(emoji), true) => Some(emoji.clone()),
+                (Some(emoji), false) => Some(format!("{emoji} {trimmed}")),
+                (None, false) => Some(trimmed.to_owned()),
+                (None, true) => None,
             }
-        }
+        });
+    if state.preview {
+        tr("Local only").to_owned()
+    } else if let Some(custom) = custom {
+        custom
+    } else if let Some(playing) = state
+        .discord_playing
+        .as_ref()
+        .filter(|_| live && state.discord_show_game)
+    {
+        playing.name.clone()
+    } else if live
+        && state.discord_online
+        && let Some(status) = state.discord_presence
+    {
+        presence_label(status).to_owned()
+    } else if let Some(status) = &state.account_status {
+        status.clone()
+    } else if state.online {
+        tr("Online").to_owned()
+    } else {
+        tr("Offline, sync paused").to_owned()
     }
 }
 
-fn to_presence(status: Option<AccountPresence>, preview: bool) -> Presence {
-    match status {
-        Some(AccountPresence::Online) => Presence::Online,
-        Some(AccountPresence::Idle) => Presence::Idle,
-        Some(AccountPresence::DoNotDisturb) => Presence::DoNotDisturb,
-        Some(AccountPresence::Invisible) => Presence::Offline,
-        None if preview => Presence::Online,
-        None => Presence::Offline,
+/// A round button of the footer: a glyph, its label, and what it does.
+fn tool(
+    w: &Window,
+    key: &str,
+    label: &str,
+    glyph: &str,
+    danger: bool,
+    press: impl Fn(&mut Window) + 'static,
+) -> El {
+    let look = &w.look;
+    row()
+        .key(key.to_owned())
+        .role("button")
+        .label(label)
+        .focusable(true)
+        .size(30.0, 32.0)
+        .center()
+        .radius(6.0)
+        .hover(look.hover)
+        .on_press(press)
+        .child(text(glyph.to_owned()).font(type_::TITLE).color(if danger {
+            look.danger
+        } else {
+            look.secondary
+        }))
+}
+
+/// The caret of a device's menu, which opens above it.
+fn caret(w: &Window, key: &str, label: &str, input: bool) -> El {
+    let look = &w.look;
+    row()
+        .key(key.to_owned())
+        .role("button")
+        .label(label)
+        .focusable(true)
+        .size(16.0, 32.0)
+        .center()
+        .radius(4.0)
+        .hover(look.hover)
+        .on_press(move |w: &mut Window| w.toggle_device_menu(input))
+        .child(text("⌄").font(type_::SMALL).color(look.muted))
+}
+
+/// Out of a call, the toggles mute or deafen the next one, or stop doing
+/// so. Unmuting undeafens, as in a call.
+pub(crate) fn toggle_on_join(w: &mut Window, deafen: bool) {
+    if deafen {
+        let next = !w.prefs.deafen_on_join;
+        w.prefs.set_deafen_on_join(next);
+    } else if w.prefs.deafen_on_join {
+        w.prefs.set_deafen_on_join(false);
+        w.prefs.set_unmute_on_join(true);
+    } else {
+        let next = !w.prefs.unmute_on_join;
+        w.prefs.set_unmute_on_join(next);
     }
 }
 
-fn presence_label(status: AccountPresence) -> &'static str {
-    match status {
-        AccountPresence::Online => tr("Online"),
-        AccountPresence::Idle => tr("Idle"),
-        AccountPresence::DoNotDisturb => tr("Do Not Disturb"),
-        AccountPresence::Invisible => tr("Invisible"),
-    }
+/// The mic and headphones, each with the caret of its menu.
+fn devices(w: &Window) -> El {
+    let state = w.client.state();
+    let voice = &state.voice;
+    let in_call = voice.active();
+    let ready = matches!(
+        voice.phase,
+        voice::Phase::Connected | voice::Phase::Reconnecting
+    );
+    let blocked = voice.speaking_blocked();
+    let join = (w.prefs.unmute_on_join, w.prefs.deafen_on_join);
+    let muted = if in_call {
+        voice.muted || blocked
+    } else {
+        !join.0 || join.1
+    };
+    let deafened = if in_call { voice.deafened } else { join.1 };
+    let toggles = !in_call || ready;
+    let (mic, mic_label) = if blocked {
+        ("🎙", tr("Speaking is restricted in this channel"))
+    } else if muted {
+        (
+            "🔇",
+            if in_call {
+                tr("Unmute")
+            } else {
+                tr("Join calls unmuted")
+            },
+        )
+    } else {
+        (
+            "🎙",
+            if in_call {
+                tr("Mute")
+            } else {
+                tr("Join calls muted")
+            },
+        )
+    };
+    let (ear, ear_label) = if deafened {
+        (
+            "🔇",
+            if in_call {
+                tr("Undeafen")
+            } else {
+                tr("Join calls undeafened")
+            },
+        )
+    } else {
+        (
+            "🎧",
+            if in_call {
+                tr("Deafen")
+            } else {
+                tr("Join calls deafened")
+            },
+        )
+    };
+    let muted_now = voice.muted;
+    let deafened_now = voice.deafened;
+    row()
+        .gap(2.0)
+        .items_center()
+        .child(tool(w, "account/mic", mic_label, mic, muted, move |w| {
+            if blocked || !toggles {
+                return;
+            }
+            if in_call {
+                w.dispatch(Action::Voice(voice::Command::Mute(!muted_now)));
+            } else {
+                toggle_on_join(w, false);
+            }
+        }))
+        .child(caret(w, "account/mic-options", tr("Input options"), true))
+        .child(tool(
+            w,
+            "account/headphones",
+            ear_label,
+            ear,
+            deafened,
+            move |w| {
+                if !toggles {
+                    return;
+                }
+                if in_call {
+                    w.dispatch(Action::Voice(voice::Command::Deafen(!deafened_now)));
+                } else {
+                    toggle_on_join(w, true);
+                }
+            },
+        ))
+        .child(caret(
+            w,
+            "account/headphones-options",
+            tr("Output options"),
+            false,
+        ))
 }
 
 /// The account footer bar at the bottom of the sidebar.
@@ -59,27 +226,11 @@ pub fn bar(w: &Window) -> El {
         .clone()
         .or_else(|| state.account.clone())
         .unwrap_or_else(|| tr("Preview").to_owned());
-    let presence = to_presence(state.discord_presence, state.preview);
-    let subtitle = state
-        .custom_status
-        .as_ref()
-        .and_then(|cs| {
-            let trimmed = cs.text.trim();
-            if trimmed.is_empty() {
-                cs.emoji.clone()
-            } else if let Some(emoji) = &cs.emoji {
-                Some(format!("{emoji} {trimmed}"))
-            } else {
-                Some(trimmed.to_owned())
-            }
-        })
-        .unwrap_or_else(|| match state.discord_presence {
-            Some(status) => presence_label(status).to_owned(),
-            None if state.preview => tr("Preview").to_owned(),
-            None => state.account.clone().unwrap_or_default(),
-        });
+    let presence = dot(state.discord_presence, state.preview);
+    let subtitle = words(w);
+    let linked = state.discord_linked || state.servers.iter().any(|server| server.discord);
 
-    let identity = row()
+    let mut identity = row()
         .key("account/card")
         .role("button")
         .label(&name)
@@ -92,20 +243,6 @@ pub fn bar(w: &Window) -> El {
         .items_center()
         .radius(6.0)
         .hover(look.hover)
-        .on_press(|w: &mut Window| {
-            w.account_ui.open = !w.account_ui.open;
-            if w.account_ui.open {
-                let text = w
-                    .client
-                    .state()
-                    .custom_status
-                    .as_ref()
-                    .map(|c| c.text.as_str())
-                    .unwrap_or("");
-                w.account_ui.custom_status = TextEdit::new(text);
-                w.account_ui.synced_status = text.to_owned();
-            }
-        })
         .child(avatar(
             w,
             state.account_avatar.as_deref(),
@@ -126,18 +263,47 @@ pub fn bar(w: &Window) -> El {
                         .truncate(),
                 ),
         );
+    if linked || state.preview {
+        identity = identity.on_press(|w: &mut Window| w.toggle_account_popover());
+    }
 
-    let settings_btn = row()
-        .key("account/settings")
-        .role("button")
-        .label(tr("Settings"))
-        .focusable(true)
-        .size(32.0, 32.0)
-        .center()
-        .radius(6.0)
-        .hover(look.hover)
-        .on_press(|w: &mut Window| w.toggle_settings())
-        .child(text("⚙").font(type_::TITLE).color(look.secondary));
+    let mut tools = row().items_center().gap(2.0).child(devices(w));
+    if !state.preview && !state.online {
+        let busy = state.busy;
+        tools = tools.child(tool(
+            w,
+            "account/reconnect",
+            tr("Reconnect"),
+            "⟳",
+            false,
+            move |w| {
+                if !busy {
+                    w.dispatch(Action::RetrySync);
+                }
+            },
+        ));
+    }
+    tools = tools.child(tool(
+        w,
+        "account/settings",
+        tr("Settings"),
+        "⚙",
+        false,
+        |w| w.toggle_settings(),
+    ));
+
+    let identity = if let Some(custom) = crate::plugins::plugin_account_identity(w) {
+        row()
+            .key("plugin-slot/account-identity")
+            .grow(1.0)
+            .min_w(0.0)
+            .items_center()
+            .child(custom)
+    } else if w.plugin_hides(Part::AccountIdentity) {
+        el().grow(1.0)
+    } else {
+        identity
+    };
 
     row()
         .key("sidebar/account")
@@ -148,191 +314,7 @@ pub fn bar(w: &Window) -> El {
         .items_center()
         .fill(look.rail)
         .child(identity)
-        .child(settings_btn)
+        .child(tools)
 }
 
-/// Floating account & status popover anchored near the bottom-left.
-pub fn popover(w: &Window) -> El {
-    let look = &w.look;
-    let state = w.client.state();
-    let current = state.discord_presence;
-
-    let mut statuses = col().w_full().gap(2.0);
-    for status in [
-        AccountPresence::Online,
-        AccountPresence::Idle,
-        AccountPresence::DoNotDisturb,
-        AccountPresence::Invisible,
-    ] {
-        let dot_presence = to_presence(Some(status), false);
-        let active = current == Some(status);
-        let label = presence_label(status);
-        statuses = statuses.child(
-            row()
-                .key(format!("account/status/{}", status.as_wire()))
-                .role("button")
-                .label(label)
-                .focusable(true)
-                .w_full()
-                .h(30.0)
-                .px(8.0)
-                .gap(8.0)
-                .items_center()
-                .radius(6.0)
-                .fill(if active { look.active } else { look.sidebar })
-                .hover(look.hover)
-                .on_press(move |w: &mut Window| {
-                    w.dispatch(Action::SetStatus(status));
-                    w.account_ui.open = false;
-                })
-                .child(
-                    el().size(10.0, 10.0)
-                        .radius(5.0)
-                        .fill(presence_color(look, dot_presence)),
-                )
-                .child(text(label).font(type_::ROW).color(look.text)),
-        );
-    }
-
-    let mut card = col()
-        .key("account/popover")
-        .w(280.0)
-        .padding(12.0)
-        .gap(10.0)
-        .radius(10.0)
-        .fill(look.sidebar)
-        .child(statuses)
-        .child(line(look))
-        .child(
-            col()
-                .w_full()
-                .gap(6.0)
-                .child(
-                    text_input(&w.account_ui.custom_status, type_::ROW)
-                        .key("account/custom-status")
-                        .label("Custom status")
-                        .placeholder("Set a custom status...", look.faint)
-                        .w_full()
-                        .padding(8.0)
-                        .fill(look.field)
-                        .radius(6.0)
-                        .color(look.text)
-                        .on_edit(|w: &mut Window| &mut w.account_ui.custom_status)
-                        .on_submit(|w: &mut Window, _| save_custom_status(w)),
-                )
-                .child(
-                    row()
-                        .w_full()
-                        .gap(6.0)
-                        .child(small_button(
-                            look,
-                            "account/status-save",
-                            tr("Save"),
-                            Kind::Primary,
-                            save_custom_status,
-                        ))
-                        .child(small_button(
-                            look,
-                            "account/status-clear",
-                            tr("Clear"),
-                            Kind::Plain,
-                            |w| {
-                                w.account_ui.custom_status = TextEdit::new("");
-                                w.dispatch(Action::ClearCustomStatus);
-                                w.account_ui.open = false;
-                            },
-                        )),
-                ),
-        );
-
-    if state.discord_accounts.len() > 1 {
-        let mut switcher = col().w_full().gap(4.0).child(
-            text(tr("Switch Accounts"))
-                .font(type_::HEADING)
-                .color(look.muted),
-        );
-        for acct in &state.discord_accounts {
-            let id = acct.id.clone();
-            let active = state.discord_user.as_deref() == Some(acct.id.as_str());
-            switcher = switcher.child(
-                row()
-                    .key(format!("account/switch/{}", acct.id))
-                    .role("button")
-                    .label(acct.label())
-                    .focusable(true)
-                    .w_full()
-                    .h(30.0)
-                    .px(8.0)
-                    .items_center()
-                    .radius(6.0)
-                    .fill(if active { look.active } else { look.raised })
-                    .hover(look.hover)
-                    .on_press(move |w: &mut Window| {
-                        w.dispatch(Action::SwitchDiscordAccount(id.clone()));
-                        w.account_ui.open = false;
-                    })
-                    .child(
-                        text(acct.label())
-                            .font(type_::ROW)
-                            .color(look.text)
-                            .grow(1.0)
-                            .truncate(),
-                    ),
-            );
-        }
-        card = card.child(line(look)).child(switcher);
-    }
-
-    card = card.child(line(look)).child(
-        row()
-            .w_full()
-            .gap(8.0)
-            .child(small_button(
-                look,
-                "account/open-settings",
-                tr("Settings"),
-                Kind::Plain,
-                |w| {
-                    w.account_ui.open = false;
-                    w.open_settings();
-                },
-            ))
-            .child(small_button(
-                look,
-                "account/signout",
-                tr("Sign out"),
-                Kind::Plain,
-                |w| {
-                    w.account_ui.open = false;
-                    w.dispatch(Action::Logout);
-                },
-            )),
-    );
-
-    el().key("account/popover-layer")
-        .absolute(0.0, 0.0)
-        .w_full()
-        .h_full()
-        .fill(look.rail.alpha(0.35))
-        .on_press(|w: &mut Window| w.account_ui.open = false)
-        .child(
-            el().absolute(72.0, 0.0)
-                .h_full()
-                .pb(62.0)
-                .child(col().h_full().child(el().grow(1.0)).child(card)),
-        )
-}
-
-fn save_custom_status(w: &mut Window) {
-    let text = w.account_ui.custom_status.text.trim().to_owned();
-    if text.is_empty() {
-        w.dispatch(Action::ClearCustomStatus);
-    } else {
-        w.dispatch(Action::SetCustomStatus {
-            emoji: None,
-            text,
-            clear_after: ClearAfter::Never,
-        });
-    }
-    w.account_ui.open = false;
-}
+pub use super::status::popover;

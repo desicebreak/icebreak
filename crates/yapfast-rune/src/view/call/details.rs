@@ -1,0 +1,490 @@
+//! The call's connection in detail: a click on the dock's signal or status
+//! opens Connection (a graph of the last five minutes of pings, the
+//! average and last ping, the voice server's name and packet loss),
+//! Privacy (the voice privacy code, while the call is end-to-end encrypted
+//! with someone else in it) and Stream (how this account's screen goes out,
+//! while it's live), over how the call is secured. What they show is
+//! copied out of the call only while they show, again each second.
+
+use std::time::{Duration, Instant};
+
+use rune::{El, Tx, WakeKey, col, el, row, text};
+use yapfast_core::{
+    application::Action,
+    call_details as words,
+    chat::{ChatRoom, VoiceRegion},
+    i18n::{self, later, tr},
+    voice::{LinkStats, Phase},
+};
+
+use super::popups::Popup;
+use crate::{
+    look::{Look, type_},
+    window::Window,
+};
+
+/// The card's width, and its graph's height.
+pub const WIDTH: f32 = 320.0;
+const GRAPH_HEIGHT: f32 = 80.0;
+/// How long "Copied" shows after the code is copied.
+const COPIED_FOR: Duration = Duration::from_secs(2);
+
+const SECOND: WakeKey = WakeKey::new(0x6c69_6e6b_7365);
+
+/// The card's tabs.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Tab {
+    #[default]
+    Connection,
+    Privacy,
+    Stream,
+}
+
+/// What the details show, while they show.
+#[derive(Default)]
+pub struct Details {
+    pub stats: Option<LinkStats>,
+    pub tab: Tab,
+    pub copied: Option<Instant>,
+}
+
+const STREAM_NOTE: &str = later(
+    "The bitrate follows what Discord estimates your connection carries. Fast motion at a low bitrate looks blocky to viewers.",
+);
+const PRIVACY_NOTE: &str = later(
+    "A new code is generated when people join or leave this call. Compare it with the others in the call: everyone sees the same numbers.",
+);
+const PRIVATE_NOTE: &str = later(
+    "Only you and the others in this call can hear you. Nobody else, not even Discord, can listen in.",
+);
+
+/// The note under Connection, with the loss's when it's known.
+fn connection_note(loss_known: bool) -> String {
+    let loss = if loss_known {
+        tr(" You may sound robotic if your packet loss rate is over 10%.")
+    } else {
+        ""
+    };
+    i18n::fill(
+        tr(
+            "You may notice delayed audio at 250 ms or higher. If the problem persists, disconnect and try again.{}",
+        ),
+        &[&loss],
+    )
+}
+
+/// The call measures its connection: it has a link to read.
+pub fn measured(w: &Window) -> bool {
+    let voice = &w.client.state().voice;
+    voice.active() && voice.link.is_some() && super::ready(voice)
+}
+
+/// The details read again from the call, while they show.
+pub fn read_link(w: &mut Window) {
+    let shown = w.areas.calls.popup == Some(Popup::Link);
+    w.areas.calls.details.stats = shown
+        .then(|| w.client.state().voice.link.as_ref().map(|link| link.read()))
+        .flatten();
+}
+
+/// Each frame: the details read again each second while they show, and
+/// "Copied" going.
+pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
+    let mut changed = false;
+    if w.areas.calls.popup == Some(Popup::Link) {
+        if measured(w) {
+            read_link(w);
+            tx.wake_after_key(SECOND, Duration::from_secs(1));
+            changed = true;
+        } else {
+            super::popups::close(w);
+            changed = true;
+        }
+    }
+    let details = &mut w.areas.calls.details;
+    if let Some(at) = details.copied {
+        if at.elapsed() >= COPIED_FOR {
+            details.copied = None;
+            changed = true;
+        } else {
+            tx.wake_after_key(SECOND, COPIED_FOR);
+        }
+    }
+    changed
+}
+
+/// The privacy code's groups, only while others are in the call to
+/// compare it with, as Discord's client shows it.
+fn privacy_code(w: &Window) -> Option<Vec<String>> {
+    let others = w.client.state().voice.participants.len() > 1;
+    let code = w
+        .areas
+        .calls
+        .details
+        .stats
+        .as_ref()?
+        .privacy_code
+        .as_deref()?;
+    (others && !code.is_empty()).then(|| words::groups(code))
+}
+
+fn copy_button(
+    look: &Look,
+    key: &str,
+    label: &str,
+    press: impl Fn(&mut Window, &mut Tx) + 'static,
+) -> El {
+    row()
+        .key(key)
+        .role("button")
+        .label(label)
+        .focusable(true)
+        .h(28.0)
+        .px(12.0)
+        .center()
+        .radius(6.0)
+        .fill(look.hover)
+        .hover(look.active)
+        .on_press(press)
+        .child(text(label).font(type_::SMALL).color(look.text))
+}
+
+/// The card, as wide as [`WIDTH`].
+pub fn card(w: &Window) -> El {
+    let look = &w.look;
+    let details = &w.areas.calls.details;
+    let empty = LinkStats::default();
+    let stats = details.stats.as_ref().unwrap_or(&empty);
+    let code = privacy_code(w);
+    let streaming = stats.stream.is_some() || stats.watching.is_some();
+    // Connection shows while the one picked isn't there.
+    let shown = match details.tab {
+        Tab::Privacy if code.is_some() => Tab::Privacy,
+        Tab::Stream if streaming => Tab::Stream,
+        _ => Tab::Connection,
+    };
+    let mut card = col().w_full().padding(16.0).gap(10.0);
+    if code.is_some() || streaming {
+        let tab = |key: &str, label: &str, tab: Tab| {
+            row()
+                .key(key)
+                .role("button")
+                .label(label)
+                .focusable(true)
+                .h(26.0)
+                .items_center()
+                .on_press(move |w: &mut Window| w.areas.calls.details.tab = tab)
+                .child(text(label).font(type_::NAME).color(if shown == tab {
+                    look.text
+                } else {
+                    look.muted
+                }))
+        };
+        let mut tabs = row().gap(16.0).child(tab(
+            "call/link-connection",
+            tr("Connection"),
+            Tab::Connection,
+        ));
+        if code.is_some() {
+            tabs = tabs.child(tab("call/link-privacy", tr("Privacy"), Tab::Privacy));
+        }
+        if streaming {
+            tabs = tabs.child(tab("call/link-stream", tr("Stream"), Tab::Stream));
+        }
+        card = card.child(tabs);
+    }
+    card = card.child(match (shown, code) {
+        (Tab::Privacy, Some(code)) => privacy_page(w, code),
+        (Tab::Stream, _) => stream_page(w, stats),
+        _ => connection_page(w, stats),
+    });
+    let voice = &w.client.state().voice;
+    let secured = if voice.end_to_end {
+        tr("End-to-end encrypted")
+    } else {
+        tr("Secure connection")
+    };
+    let live = crate::look::rgb(0x43b581);
+    card.child(
+        row()
+            .w_full()
+            .padding(8.0)
+            .radius(6.0)
+            .fill(live.alpha(0.12))
+            .child(text(secured).font(type_::NAME).color(live)),
+    )
+}
+
+fn connection_page(w: &Window, stats: &LinkStats) -> El {
+    let look = &w.look;
+    let (steps, top) = words::graph(&stats.pings);
+    let mut graph = row()
+        .w_full()
+        .h(GRAPH_HEIGHT)
+        .items_end()
+        .radius(6.0)
+        .fill(look.field);
+    let blank = steps.first().map_or(words::SPAN, |first| {
+        (first.x0 / (words::GRAPH.0 / words::SPAN as f32)).round() as usize
+    });
+    if blank > 0 {
+        graph = graph.child(el().grow(blank as f32).h(1.0));
+    }
+    for step in &steps {
+        let level = (words::GRAPH.1 - step.y) / words::GRAPH.1;
+        graph = graph.child(
+            el().grow(1.0)
+                .h((level * GRAPH_HEIGHT).max(2.0))
+                .fill(look.accent),
+        );
+    }
+    let average = words::average(&stats.pings).map(words::milliseconds);
+    let mut page = col().w_full().gap(8.0).child(graph).child(
+        text(format!(
+            "{} · {}",
+            words::milliseconds(top),
+            words::milliseconds(top / 2)
+        ))
+        .font(type_::SMALL)
+        .color(look.muted),
+    );
+    if let Some(host) = w.client.state().voice.server_host.as_deref() {
+        page = page.child(text(host).font(type_::NAME).color(look.text));
+    }
+    page = page.child(detail_row(
+        look,
+        tr("Average ping:"),
+        average.unwrap_or_else(|| tr("Unknown").to_owned()),
+    ));
+    if let Some(ping) = words::last_ping(stats) {
+        page = page.child(detail_row(look, tr("Last ping:"), ping));
+    }
+    let loss = words::loss(stats);
+    let known = loss.is_some();
+    if let Some(loss) = loss {
+        page = page.child(detail_row(look, tr("Outbound packet loss rate:"), loss));
+    }
+    page.child(note(look, connection_note(known), look.muted))
+}
+
+/// The Stream tab: how the screen this account shares goes out, how the
+/// stream it watches comes in, each under its name when there are both, and
+/// a button that copies it all for a bug report.
+fn stream_page(w: &Window, stats: &LinkStats) -> El {
+    let look = &w.look;
+    let both = stats.stream.is_some() && stats.watching.is_some();
+    let sections = [
+        (
+            tr("Sharing"),
+            stats.stream.as_ref().map(words::sharing_rows),
+        ),
+        (
+            tr("Watching"),
+            stats.watching.as_ref().map(words::watching_rows),
+        ),
+    ];
+    let mut page = col().w_full().gap(8.0);
+    for (title, rows) in sections {
+        let Some(rows) = rows else { continue };
+        if both {
+            page = page.child(text(title).font(type_::NAME).color(look.text));
+        }
+        for (label, value) in rows {
+            page = page.child(detail_row(look, label, value));
+        }
+    }
+    if stats.stream.is_some() {
+        page = page.child(note(look, tr(STREAM_NOTE).to_owned(), look.muted));
+    }
+    let copied = w.areas.calls.details.copied.is_some();
+    page.child(copy_button(
+        look,
+        "call/link-diagnostics",
+        if copied {
+            tr("Copied")
+        } else {
+            tr("Copy diagnostics")
+        },
+        |w, tx| {
+            // Read from the call as it is now, not the copy the tab shows.
+            let Some(stats) = w.client.state().voice.link.as_ref().map(|link| link.read()) else {
+                return;
+            };
+            let region = region_room(w).map(|room| region_name(w, room));
+            tx.copy(words::diagnostics(
+                &w.updates.build.summary,
+                &stats,
+                region.as_deref(),
+            ));
+            w.areas.calls.details.copied = Some(Instant::now());
+        },
+    ))
+}
+
+fn privacy_page(w: &Window, code: Vec<String>) -> El {
+    let look = &w.look;
+    let mut rows = col()
+        .w_full()
+        .padding(10.0)
+        .gap(6.0)
+        .radius(6.0)
+        .fill(look.field);
+    for groups in code.chunks(3) {
+        let mut line = row().w_full().justify_around();
+        for group in groups {
+            line = line.child(text(group).font(type_::TITLE).color(look.text));
+        }
+        rows = rows.child(line);
+    }
+    let copied = w.areas.calls.details.copied.is_some();
+    let joined = code.join(" ");
+    col()
+        .w_full()
+        .gap(10.0)
+        .child(
+            text(tr("Voice Privacy Code"))
+                .font(type_::NAME)
+                .color(look.text),
+        )
+        .child(note(look, tr(PRIVACY_NOTE).to_owned(), look.secondary))
+        .child(rows)
+        .child(copy_button(
+            look,
+            "call/link-copy",
+            if copied { tr("Copied") } else { tr("Copy") },
+            move |w, tx| {
+                tx.copy(&joined);
+                w.areas.calls.details.copied = Some(Instant::now());
+            },
+        ))
+        .child(super::super::kit::line(look))
+        .child(note(look, tr(PRIVATE_NOTE).to_owned(), look.secondary))
+}
+
+/// A label and its value in bold, as the card's rows are.
+fn detail_row(look: &Look, label: &str, value: String) -> El {
+    row()
+        .w_full()
+        .gap(4.0)
+        .child(text(label).font(type_::ROW).color(look.secondary))
+        .child(text(value).font(type_::NAME).color(look.text))
+}
+
+fn note(look: &Look, words: String, ink: rune::Color) -> El {
+    let _ = look;
+    text(words).font(type_::SMALL).color(ink).w_full().wrap()
+}
+
+/// The Discord DM or group DM whose call this account is in: its region is
+/// the call's, and anyone in it can change it.
+pub fn region_room(w: &Window) -> Option<&ChatRoom> {
+    let state = w.client.state();
+    let id = state.voice.room.as_ref()?;
+    state.discord_online.then_some(())?;
+    state
+        .rooms
+        .iter()
+        .map(std::sync::Arc::as_ref)
+        .find(|room| &room.id == id && room.direct && room.capabilities.dm_calls)
+}
+
+fn call_regions(w: &Window) -> &[VoiceRegion] {
+    w.client
+        .state()
+        .call_regions
+        .as_ref()
+        .and_then(|result| result.as_ref().ok())
+        .map_or(&[][..], Vec::as_slice)
+}
+
+/// The call's region by its name, else its id, else Automatic until
+/// someone in the call picks one.
+fn region_name(w: &Window, room: &ChatRoom) -> String {
+    let Some(region) = room.call_region.as_deref() else {
+        return tr("Automatic").to_owned();
+    };
+    call_regions(w)
+        .iter()
+        .find(|known| known.id == region)
+        .map_or_else(|| region.to_owned(), |known| known.name.clone())
+}
+
+/// The call's region, and a list of Discord's regions that changes it for
+/// everyone in the call; its regions load as it first opens.
+pub fn region_picker(w: &Window, room: &ChatRoom) -> El {
+    let look = &w.look;
+    let state = w.client.state();
+    let open = w.areas.calls.region_picker.as_ref() == Some(&room.id);
+    let regions = call_regions(w);
+    let id = room.id.clone();
+    let enabled = state.voice.phase == Phase::Connected;
+    let mut picker = row()
+        .key("call/region")
+        .role("button")
+        .label(region_name(w, room))
+        .focusable(enabled)
+        .w_full()
+        .h(32.0)
+        .px(10.0)
+        .items_center()
+        .radius(6.0)
+        .fill(look.hover)
+        .child(
+            text(region_name(w, room))
+                .font(type_::ROW)
+                .color(look.text)
+                .truncate(),
+        );
+    if enabled {
+        picker = picker.on_press(move |w: &mut Window| {
+            if w.areas.calls.region_picker.as_ref() == Some(&id) {
+                w.areas.calls.region_picker = None;
+            } else {
+                w.areas.calls.region_picker = Some(id.clone());
+                w.dispatch(Action::LoadCallRegions);
+            }
+        });
+    }
+    let mut section = col().w_full().padding(8.0).gap(4.0).child(
+        row()
+            .w_full()
+            .gap(8.0)
+            .items_center()
+            .child(text(tr("Region:")).font(type_::ROW).color(look.secondary))
+            .child(picker),
+    );
+    if open && regions.is_empty() {
+        let status = match &state.call_regions {
+            None => tr("Loading…"),
+            Some(Ok(_)) => tr("No regions available"),
+            Some(Err(_)) => tr("Couldn’t load regions"),
+        };
+        section = section.child(text(status).font(type_::SMALL).color(look.secondary));
+    } else if open {
+        for known in regions {
+            let (room_id, region) = (room.id.clone(), known.id.clone());
+            section = section.child(
+                row()
+                    .key(format!("call/region/{}", known.id))
+                    .role("button")
+                    .label(&known.name)
+                    .focusable(true)
+                    .w_full()
+                    .h(28.0)
+                    .px(10.0)
+                    .items_center()
+                    .radius(6.0)
+                    .hover(look.hover)
+                    .on_press(move |w: &mut Window| {
+                        w.areas.calls.region_picker = None;
+                        w.dispatch(Action::SetCallRegion {
+                            room: room_id.clone(),
+                            region: region.clone(),
+                        });
+                    })
+                    .child(text(&known.name).font(type_::SMALL).color(look.text)),
+            );
+        }
+    }
+    section
+}

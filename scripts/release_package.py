@@ -204,10 +204,10 @@ def dependency_notices(metadata, package, licenses, webrtc):
             }
         )
     shutil.copy2(webrtc / "LICENSE.md", licenses / "libwebrtc-LICENSE.md")
-    twemoji = ROOT / "assets/twemoji"
     twemoji_licenses = []
     for source, name in [
         (asset_licenses / "twemoji/LICENSE-GRAPHICS", "twemoji-LICENSE-GRAPHICS"),
+        (asset_licenses / "twemoji/LICENSE-TWEMOJI-COLR.md", "twemoji-colr-LICENSE.md"),
         (attribution / "twemoji.md", "twemoji-ATTRIBUTION.md"),
     ]:
         target = licenses / name
@@ -215,11 +215,11 @@ def dependency_notices(metadata, package, licenses, webrtc):
         twemoji_licenses.append(target.relative_to(package).as_posix())
     dependencies.append(
         {
-            "name": "twemoji",
-            "version": (twemoji / "REVISION").read_text().strip(),
-            "license": "CC-BY-4.0",
-            "source": "https://github.com/discord/twemoji",
-            "repository": "https://github.com/discord/twemoji",
+            "name": "twemoji-colr",
+            "version": "0.7.0",
+            "license": "Apache-2.0 AND CC-BY-4.0",
+            "source": "https://github.com/mozilla/twemoji-colr",
+            "repository": "https://github.com/mozilla/twemoji-colr",
             "license_files": twemoji_licenses,
         }
     )

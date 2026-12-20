@@ -2,15 +2,15 @@
 
 ## People
 
-A person's row is built from `people.rs`: their face (avatar, decoration,
-presence), their name in its style (`NameInk`), and a line under it. The
-member list, the DMs, and the lists still to come build on it.
+A person's row is built from their face (avatar, decoration,
+presence), their name in its style, and a line under it. The
+member list and the DMs build on it.
 
 - In a channel or group DM, the member list opens beside the chat at
   1000 logical pixels or wider. Below that width it starts closed. The
   header button opens it over the chat and closes it again. Resizing
   keeps the choice and moves an open list between those two positions.
-- The member list (`members.rs`) shows role groups with
+- The member list (`view/members.rs`) shows role groups with
   their counts, the offline section, each member's decoration, nameplate,
   name style, server tag, role icon, boosting gem, timeout clock and
   activity line (one's own row shows what this account shares now, the
@@ -35,7 +35,7 @@ member list, the DMs, and the lists still to come build on it.
   Not Disturb dots transition in colour and shape. Hidden (its toggle off, a thread or search in its place), the
   list keeps no lines, cards or pictures and builds none as the roster
   changes; shown again, it's built as the roster is then.
-- A DM's row (`sidebar/dms.rs`) shows the person's face (or for a group DM
+- A DM's row shows the person's face (or for a group DM
   without a custom icon, Discord's coloured group-people placeholder for two
   members or two overlapping circular member avatars with a cutout for more, and
   an online dot while any other member is online), styled name and server
@@ -44,10 +44,10 @@ member list, the DMs, and the lists still to come build on it.
   nameplate under the pointer or while open, filling the row to its edges and
   6 px corners; a new DM offers Wave, which sends 👋.
 - A right click on a member, a DM or a message's author opens the person's
-  menu (`person_menu.rs`), built from the core's `person_choices`:
+  menu, built from the core's `person_choices`:
   Profile, Mention, Message, Call, Add Note,
   the friend and block choices, Mute, Timeout, Kick and Ban by name, Pin,
-  and Copy ID, each row with its icon (`place_menus::icon`, one for a
+  and Copy ID, each row with its icon (one icon for a
   choice in every menu that offers it). Roles, Invite to server, Mute and Apps open submenus built
   as the menu opens: the server's roles this account may give or take
   (ticked where held, each tick sent at once with the menu kept open), the
@@ -57,18 +57,16 @@ member list, the DMs, and the lists still to come build on it.
   timeout and its length, a nickname, a note) opens the person dialog,
   with its options, field and "Don't ask again", and sends the
   answer to the core.
-- Profiles (`profile/`): `look.rs` works out what a profile shows once
+- Profiles (`view/profile.rs`, `profile_look.rs`): what a profile shows is worked out once
   each time the core's view of it changes (its theme's inks, the status's
   bubble, activities, the bio laid out, the mutual line, the tabs). The
-  card (`body.rs`) shows the banner (moving
+  card shows the banner (moving
   ones play; with no banner, accent or theme, the avatar's dominant colour,
   as the core's `dominant_colour` works it out), the avatar on its ring with its decoration and presence, the
   status's bubble, Add Friend or Friends and More over it, the
   name drawn once in its style (on the card, a click on it opens the full
   profile, as the avatar does), the username, pronouns and server tag,
-  the plain name and the username line selectable, to copy
-  (`widgets::Selectable`; Ctrl+C sends `Event::Copy`, which the clipboard
-  takes, and a press on them clears the timeline's selection),
+  the plain name and the username line selectable, to copy (Ctrl+C copies, and a press on them clears the timeline's selection),
   badges twelve to a row (beside the username, up to six on the floating
   card and any number in the DM's panel; more on the floating card go
   under the name, 2 px below it; their tooltips after half a second's
@@ -78,12 +76,10 @@ member list, the DMs, and the lists still to come build on it.
   floating card each with Discord's more menu: View All Activity opens the
   full profile on Activity, and one's own game's Manage Privacy opens Game
   Activity's settings; someone else's with their Rich Presence buttons
-  after Watch, small plain `action`s worked out once per profile view in
-  `ActivityLook::buttons`, whose click sends
+  after Watch, small plain actions whose click sends
   `Action::OpenActivityButton`: the core answers with
-  `Effect::AskToOpen`, which the `Client` keeps until `App::shell_sync`
-  puts it in `app.leaving`, the "Leaving Yapfast" question a masked link
-  asks, and moves the keys to `NOBODY`), the mutual line
+  `Effect::AskToOpen`, the "Leaving Yapfast" question a masked link
+  asks), the mutual line
   (which opens the full profile on its tab; in the docked card with no
   mutual friend it leads with the first three mutual servers' icons, 16 px
   and overlapping, then the servers' count), the bio cut to three lines
@@ -92,12 +88,11 @@ member list, the DMs, and the lists still to come build on it.
   floating card only, drawn by the full profile's `connections`), and a box
   that messages them. Right-click an avatar on a profile card or click it
   in the full profile to open it in the image viewer. The full
-  profile (`full.rs`) has the card down its left, with Friends, Message and
+  profile has the card down its left, with Friends, Message and
   More under the name, Member Since, Friends Since, the roles, connections
   and the note (saved on Enter, and as the profile closes, grows or goes
   to another person; Escape puts back what was kept), and its tabs on the
-  right: Board, Activity (the voice card of the call they're in first,
-  `profile::activity::voice_card`, then recent activity), Wishlist, Mutual
+  right: Board, Activity (the voice card of the call they're in first, then recent activity), Wishlist, Mutual
   Friends (with a search over more than eight) and
   Mutual Servers (a server clicked shows its card over the profile:
   its banner and icon, name, members and
@@ -115,19 +110,19 @@ member list, the DMs, and the lists still to come build on it.
   its Member Since has no Discord logo and its mutual line is the faded
   ink; the header's profile button shows or
   hides it, kept in `layout.toml`. Activities' times and a song's bar
-  move each second as they're drawn. A profile's effect (`cosmetic.rs`)
+  move each second as they're drawn. A profile's effect
   lies over the card, the docked one and the full
   profile's left: its still at rest, and while the pointer is on the card
   and moving pictures play, its layers each from its start for its
   duration, again after its delay when it loops, until the last that
   doesn't loop ends. Its clock asks for a tick only when a layer shows or
   goes, and its layers are only asked for under the pointer. A profile's
-  frame (`widgets::Framed`) lies
+  frame lies
   round the card, 12 px past its sides, and the full profile's, 16 px past
   them with its top staple 8 px lower and none at the foot, in a window
   over 785 px tall; the docked card has none. Settings' cosmetics switches
   turn each off.
-- A server tag on a message or a profile card (`tag_card.rs`) opens a
+- A server tag on a message or a profile card (`view/chrome/tag_card.rs`) opens a
   card about its server beside it, 300 px
   wide: the server's icon, name and tag at once where this account is in
   it, then what `GET /guilds/{id}/profile` says (a banner or its colour
@@ -158,18 +153,16 @@ member list, the DMs, and the lists still to come build on it.
   note; down its left what it wears (`Main Profile`), which Hide Styles
   folds away, with the account's nameplate on its tile (still, the avatar
   and name over it), the avatar and banner tiles, the theme's two colours
-  (Nitro) as handles that open their pickers (`widgets::ColourPad`:
-  saturation across and brightness down a
+  (Nitro) as handles that open their pickers (saturation across and brightness down a
   square of the hue, the hues under it, and the code, each following the
   others), the effect worn as its still
   over a little card, and the shop's for the rest; with Nitro the
-  Display Name Style tile opens its window (`profile/name_style.rs`):
+  Display Name Style tile opens its window (`view/name_style.rs`):
   the fonts' tiles (each one's name
   over it under the pointer), the effects' (each name drawn in the
   effect), and the colours: the effect's presets (gummy's as stripes),
   one's own colour on the eyedropper's pad, or for a gradient and a prism
-  a bar with a handle for each colour, each opening the pad (the same
-  `form::colour_card` as a theme colour's) over the row; beside them how
+  a bar with a handle for each colour, each opening the pad (the same pad as a theme colour's) over the row; beside them how
   it looks on the card, a message (its name plain, in the style's font)
   and a member row, those two in Discord's light mode or dark, and the
   note. Surprise Me picks at random; Apply, once something changed, hands
@@ -179,12 +172,12 @@ member list, the DMs, and the lists still to come build on it.
   wider, in the editor's words ("Your Widgets", "N Items", "Current
   activity", that adding more from Yapfast is coming soon, and the board's
   note while the profile loads or after it failed to). A server's has what it edits over its banner and Nitro's offer
-  over what takes it. Once something changed the form kit's
-  `Unsaved` bar offers Reset and Save Changes, which waits while a text is
+  over what takes it. Once something changed the
+  unsaved-changes bar offers Reset and Save Changes, which waits while a text is
   too long or a picture is read. Escape ends the editing, closes what's
   open, then the editor.
-- The friends list (`friends/`, the Requests screen in
-  `friends/requests.rs`) opens on the Online tab when Discord starts on
+- The friends list (`view/friends.rs`, the Requests screen in
+  `view/requests.rs`) opens on the Online tab when Discord starts on
   the DM home. It can also be opened from Friends in the sidebar. The
   header's Online, All and Pending tabs (Pending goes to Requests), Add Friend, which
   takes the list's place with Discord's Add Friend page (below), and at its end a button for a
@@ -199,7 +192,7 @@ member list, the DMs, and the lists still to come build on it.
   20 px short of the right, with a message button and a kebab that opens
   their menu; a click opens their DM, a right click their menu. Only
   the rows in view are built. In a window wider than 1200 px,
-  Active Now (`active_now.rs`) stands beside it, in a column 30% of the
+  Active Now stands beside it, in a column 30% of the
   page wide, from 360 to 420 px: friends together in a
   voice channel, in one game party, or each doing something Discord can
   name, a card each, made as Discord's `NowPlayingViewStore` makes them,
@@ -221,14 +214,14 @@ member list, the DMs, and the lists still to come build on it.
   Friend Request, in the same box as the field on the page, "Sent {name} a
   friend request." or Discord's words).
 - Menus opened by a button rather than a right click open where it was
-  pressed: the window notes each press's point (`RightPress::spot`).
+  pressed.
 - Escape closes a dialog whose field has the keys (Add Friend, a person's
   question, Forward), as the field alone would only let go of them.
 
 ## Sign-in
 
 Without a saved account the window opens on the sign-in screen
-(`signin.rs`): on the
+(`view/signin.rs`): on the
 left the network's sign-in, on the right "Just looking?" with the preview.
 It starts on a saved account when the core can restore one (a Discord
 login without Matrix, Matrix's `active.toml` with it), so no notice shows
@@ -248,7 +241,12 @@ glyph cache. The card shows if the restore fails.
   code is the safe way. After unlinking or signing out of the last account
   when it was a pasted token's (the core's `discord_session_kept`), the panel
   says Yapfast forgot the login and that the app a pasted token came from is
-  still signed in, until linking starts again. A refused token stays
+  still signed in, until linking starts again. In the compact layout
+  (`view/signin_compact.rs`) the screen is one scrolling column under the safe
+  area, its buttons 48 points tall, and the token's field and Link come first:
+  a phone can't scan its own screen, so the code, still there, is for another
+  device. The warning and the notes are the same words; "Just looking?" and its
+  button follow. A refused token stays
   to fix; once the account is linked it's let go, its field closed. A
   linked account starts the workspace. Manage Accounts' "Add an account" shows
   the same steps over the workspace (see [Dialogs](dialogs.md)), so with an
@@ -264,11 +262,10 @@ glyph cache. The card shows if the restore fails.
   session" shows when there's one to retry. Until this device is verified,
   a banner over the timeline takes a recovery key ("Recover") or checks
   again after verifying from another device.
-- Discord's two-factor prompt (`mfa.rs`):
+- Discord's two-factor prompt (`view/mfa.rs`):
   for a request Discord holds back, with an authenticator's code, a text,
   the password or a backup code, the warning before a backup code and its
   ten seconds (one timer, only while the warning shows), and "Verify with
   something else".
 
-Pages the core asks to open (the captcha) open in the browser
-(`browser.rs`), never from tests or the private test display.
+Pages the core asks to open (the captcha) open in the browser, never from tests or the private test display.

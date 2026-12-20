@@ -79,15 +79,17 @@ Write new interface text in English inside `tr("...")`. Run
 
 ## Renderer
 
-Yapfast draws on the CPU, with tiny-skia, unless Settings → Advanced → "Render
-with the GPU" is on. To draw on the GPU, with wgpu, for one start:
+Yapfast draws on the GPU, and falls back to Rune's own CPU painter by itself
+when no GPU starts. Settings → Advanced → "Render with the GPU" turns the GPU
+off from the next start. To choose a renderer for one start, `gpu` or
+`software`:
 
 ```sh
 nix develop path:./nix --command cargo run --locked -- --preview --renderer gpu
 ```
 
 Omit `--preview` to sign in or restore your real account. If the GPU cannot
-start, Yapfast restarts itself on the CPU and explains why
+start, the window draws on the CPU painter
 ([renderers](client/window.md#building-and-running)). Renderer
 selection does not change session storage, encryption or the native audio
 backend.
@@ -119,7 +121,7 @@ cargo test --locked --profile fast -p yapfast-core --features matrix \
 This creates disposable accounts and checks session restoration, encrypted
 delivery, duplicate-free retry, Space membership and live channel removal, and
 refusal of plaintext rooms and unverified devices. The window's own tests are
-in [the client's tests](client/tests.md).
+in [the Rune window's headless tests](client/rune.md#headless-for-screenshots-and-checks).
 
 The headless build includes the Matrix and native media libraries. The
 smoke check allocates a synthetic audio source. It does not sign in, connect

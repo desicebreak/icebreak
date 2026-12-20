@@ -47,11 +47,9 @@ class FontNoticesTest(unittest.TestCase):
             icons = asset_licenses / "icons"
             icons.mkdir(parents=True)
             (icons / "LICENSE").write_text("Lucide license")
-            twemoji = root / "assets/twemoji"
-            twemoji.mkdir(parents=True)
             (asset_licenses / "twemoji").mkdir()
             (asset_licenses / "twemoji/LICENSE-GRAPHICS").write_text("Twemoji graphics license")
-            (twemoji / "REVISION").write_text("revision")
+            (asset_licenses / "twemoji/LICENSE-TWEMOJI-COLR.md").write_text("twemoji-colr license")
             palette_licenses = {
                 "LICENSE-theme-palettes.txt": "MIT",
                 "LICENSE-tokyonight.nvim.txt": "Apache-2.0",
@@ -85,6 +83,7 @@ class FontNoticesTest(unittest.TestCase):
                 twemoji_notices,
                 {
                     "licenses/twemoji-LICENSE-GRAPHICS": "Twemoji graphics license",
+                    "licenses/twemoji-colr-LICENSE.md": "twemoji-colr license",
                     "licenses/twemoji-ATTRIBUTION.md": "Twemoji provenance",
                 },
             )

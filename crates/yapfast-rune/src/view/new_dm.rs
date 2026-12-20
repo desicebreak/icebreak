@@ -32,7 +32,14 @@ pub fn modal(w: &Window, dm: &NewDm) -> El {
     let search = text_input(&w.composer_tools.new_dm_query, type_::ROW)
         .key("new-dm/query")
         .label(tr("Search"))
-        .placeholder("Type a username…", look.faint)
+        .placeholder(
+            if cfg!(feature = "matrix") {
+                tr("Find a friend, or type a Matrix id")
+            } else {
+                tr("Find a friend")
+            },
+            look.faint,
+        )
         .align_y(Align::Center)
         .color(look.text)
         .w_full()
@@ -44,12 +51,26 @@ pub fn modal(w: &Window, dm: &NewDm) -> El {
 
     let mut list = col().w_full().gap(4.0);
     let contacts: Vec<&Contact> = dm.discord.iter().chain(&dm.matrix).collect();
+    let matrix = cfg!(feature = "matrix");
     if contacts.is_empty() {
-        list = list.child(
-            text("No matching contacts.")
-                .font(type_::ROW)
-                .color(look.muted),
-        );
+        let note = if let Some(error) = &dm.error {
+            error.as_str()
+        } else if dm.starting {
+            tr("Starting the conversation...")
+        } else if dm.query.trim().is_empty() {
+            if matrix {
+                tr(
+                    "Type a name to find people you know on Discord, or a full Matrix id such as @name:example.org.",
+                )
+            } else {
+                tr("Type a name to find people you know on Discord.")
+            }
+        } else if matrix {
+            tr("No one found. For Matrix, type a full id such as @name:example.org.")
+        } else {
+            tr("No one found.")
+        };
+        list = list.child(text(note).wrap().font(type_::ROW).color(look.muted));
     } else {
         for contact in contacts {
             let picked = contact.clone();
@@ -96,14 +117,8 @@ pub fn modal(w: &Window, dm: &NewDm) -> El {
         }
     }
 
-    let mut modal = col()
-        .key("new-dm/modal")
-        .w(420.0)
-        .h(440.0)
-        .padding(16.0)
+    let mut modal = super::kit::modal_card(w, "new-dm/modal", 420.0, 440.0)
         .gap(12.0)
-        .radius(12.0)
-        .fill(look.sidebar)
         .child(header)
         .child(search);
     if let Some(err) = &dm.error {

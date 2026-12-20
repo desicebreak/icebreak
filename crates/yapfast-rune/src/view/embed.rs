@@ -3,6 +3,7 @@
 use rune::{El, col, el, row, text};
 use yapfast_core::{
     chat::{ChatMessage, Embed, Placement},
+    i18n::{self, tr},
     links,
 };
 
@@ -39,12 +40,14 @@ pub fn view(w: &Window, message: &ChatMessage, index: usize, embed: &Embed) -> E
             .wrap()
             .w_full();
         if links::openable(&embed.url) {
-            let url = embed.url.clone();
+            // A title that reads as another site's address says so, here and
+            // in the question before leaving.
+            let url = super::link_tip::titled(&embed.title, &embed.url);
             title = title
                 .key(format!("{key}/title"))
                 .role("link")
                 .focusable(true)
-                .help(&url)
+                .help(super::link_tip::element_tip(&url))
                 .color(rgb(0x70b5ff))
                 .on_press(move |w: &mut Window| markdown::follow(w, &url));
         }
@@ -119,5 +122,35 @@ pub fn view(w: &Window, message: &ChatMessage, index: usize, embed: &Embed) -> E
     if let Some(thumbnail) = thumbnail {
         frame = frame.child(thumbnail);
     }
+    if message.can_suppress_embeds {
+        frame = frame.child(
+            col()
+                .padding(2.0)
+                .child(super::chrome::dialogs::suppress_button(w, &message.item)),
+        );
+    }
     frame
+}
+
+/// What a message whose only content is a card says while link previews are
+/// off.
+pub fn hidden_card(message: &ChatMessage) -> Option<String> {
+    let embed = message.embeds.first()?;
+    let pictures = message.attachments.iter().any(|attachment| {
+        matches!(
+            attachment.placement,
+            Placement::Message | Placement::Sticker
+        )
+    });
+    if !message.body.trim().is_empty() || pictures {
+        return None;
+    }
+    Some(if embed.title.is_empty() {
+        tr("A card, hidden while link previews are off.").to_owned()
+    } else {
+        i18n::fill(
+            tr("A card, \"{}\", hidden while link previews are off."),
+            &[&embed.title],
+        )
+    })
 }

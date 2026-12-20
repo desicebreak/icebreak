@@ -1,0 +1,174 @@
+//! The desktop around the window, with a fake desktop in the root crate's
+//! place: notifications as the settings and the focus allow, a click on
+//! one opening its conversation, the tray told only of changes, and the
+//! Notifications and Window pages.
+
+use std::{
+    path::Path,
+    sync::{Arc, Mutex},
+};
+
+use yapfast_core::{
+    chat::Alert,
+    desktop::{Desktop, Heard, IconChoice, IconTarget, Notifier, Tell, Tray},
+};
+
+use super::{press, preview};
+use crate::{desktop::Around, window::Window};
+
+/// What the window asked of the fake desktop.
+#[derive(Default)]
+struct Seen {
+    tell: Option<Tell>,
+    /// Each notification's room, and whether it said what the message says.
+    notified: Vec<(String, bool)>,
+    /// Each time the tray was told (unread, in a call).
+    tray: Vec<(bool, bool)>,
+}
+
+#[derive(Clone, Default)]
+struct Fake(Arc<Mutex<Seen>>);
+
+impl Fake {
+    fn seen(&self) -> std::sync::MutexGuard<'_, Seen> {
+        self.0.lock().unwrap()
+    }
+}
+
+struct FakeTray(Fake);
+
+impl Tray for FakeTray {
+    fn available(&self) -> bool {
+        true
+    }
+
+    fn show(&self, unread: bool, call: bool) {
+        self.0.seen().tray.push((unread, call));
+    }
+}
+
+struct FakeNotifier(Fake);
+
+impl Notifier for FakeNotifier {
+    fn show(&self, alert: Alert, text: bool) {
+        self.0.seen().notified.push((alert.room, text));
+    }
+}
+
+impl Desktop for Fake {
+    fn start(&self, tell: Tell) {
+        self.seen().tell = Some(tell);
+    }
+
+    fn tray(&self, _: Tell, _: &Path, _: IconTarget, _: &IconChoice) -> Option<Box<dyn Tray>> {
+        Some(Box::new(FakeTray(self.clone())))
+    }
+
+    fn notifier(&self, _: &Path, _: Tell) -> Option<Box<dyn Notifier>> {
+        Some(Box::new(FakeNotifier(self.clone())))
+    }
+}
+
+/// The preview with the fake desktop around it.
+fn with_fake() -> (rune::Runtime<Window>, Fake) {
+    let mut runtime = preview();
+    let fake = Fake::default();
+    runtime.state.around = Around::for_tests(Arc::new(fake.clone()));
+    runtime.state.start_desktop();
+    runtime.frame(1.0 / 60.0);
+    (runtime, fake)
+}
+
+fn alert(room: &str) -> Alert {
+    Alert {
+        room: room.to_owned(),
+        title: "Someone".into(),
+        body: "hello".into(),
+        picture: None,
+        call: false,
+        mention: false,
+        quiet: false,
+        volume: None,
+        plugin: None,
+    }
+}
+
+#[test]
+fn a_message_notifies_only_while_away_and_as_the_settings_say() {
+    let (mut runtime, fake) = with_fake();
+    let window = &mut runtime.state;
+
+    window.around.focused = true;
+    window.alert(alert("a"));
+    assert!(fake.seen().notified.is_empty(), "nothing while looking");
+
+    window.around.focused = false;
+    window.alert(alert("b"));
+    assert_eq!(fake.seen().notified, [("b".to_owned(), true)]);
+
+    window.prefs.notification_text = false;
+    window.alert(alert("c"));
+    assert_eq!(fake.seen().notified[1], ("c".to_owned(), false));
+
+    window.prefs.notifications = false;
+    window.alert(alert("d"));
+    assert_eq!(fake.seen().notified.len(), 2, "none once turned off");
+}
+
+#[test]
+fn a_notification_click_opens_its_conversation() {
+    let (mut runtime, fake) = with_fake();
+    let state = runtime.state.client.state();
+    let other = state
+        .rooms
+        .iter()
+        .find(|room| Some(&room.id) != state.selected.as_ref() && !room.locked)
+        .expect("another room")
+        .id
+        .clone();
+    runtime.state.settings.open = true;
+    let tell = fake.seen().tell.clone().expect("the desktop was started");
+    tell(Heard::Opened(other.clone()));
+    runtime.frame(1.0 / 60.0);
+    assert_eq!(runtime.state.client.state().selected.as_ref(), Some(&other));
+    assert!(!runtime.state.settings.open, "Settings closes over it");
+}
+
+#[test]
+fn the_tray_is_told_once_until_something_changes() {
+    let (mut runtime, fake) = with_fake();
+    let told = fake.seen().tray.len();
+    assert_eq!(told, 1, "the tray is told as the desktop starts");
+    for _ in 0..5 {
+        runtime.frame(1.0 / 60.0);
+    }
+    assert_eq!(fake.seen().tray.len(), told, "idle frames tell it nothing");
+}
+
+#[test]
+fn notifications_and_closing_into_the_tray_are_kept() {
+    let (mut runtime, _fake) = with_fake();
+    runtime.state.open_settings();
+    runtime.invalidate();
+    press(&mut runtime, "settings/nav/notifications");
+    press(&mut runtime, "settings/notification-text");
+    assert!(!runtime.state.prefs.notification_text);
+    press(&mut runtime, "settings/notifications");
+    assert!(!runtime.state.prefs.notifications);
+    press(&mut runtime, "settings/notification-text");
+    assert!(
+        !runtime.state.prefs.notification_text,
+        "what they say rests with them"
+    );
+
+    press(&mut runtime, "settings/nav/window");
+    press(&mut runtime, "settings/close-to-tray");
+    assert!(!runtime.state.prefs.close_to_tray);
+    assert!(
+        runtime.find("settings/open-on-startup").is_none(),
+        "a desktop that can't start Yapfast at sign-in offers no switch"
+    );
+
+    let kept = crate::prefs::Prefs::load(runtime.state.client.root());
+    assert!(!kept.notifications && !kept.notification_text && !kept.close_to_tray);
+}

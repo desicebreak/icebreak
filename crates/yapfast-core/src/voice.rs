@@ -8,13 +8,20 @@ use std::{
 };
 
 use anyhow::{Context, Result};
-use livekit::PlatformAudio;
 use tokio::sync::{mpsc, watch};
 #[cfg(feature = "discord")]
 use yapfast_discord::service::Discord;
 
 #[cfg(feature = "matrix")]
 use crate::session::SessionLease;
+
+mod listing;
+#[cfg(any(feature = "matrix", test))]
+pub(crate) use listing::device_id;
+pub(crate) use listing::devices;
+pub use listing::{Devices, NAMED, list_devices};
+#[cfg(feature = "matrix")]
+pub(crate) use listing::{audio, collect_devices};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Phase {
@@ -831,72 +838,6 @@ impl Chosen {
         }
     }
 }
-
-/// The system's microphones, speakers and cameras.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Devices {
-    pub microphones: Vec<Device>,
-    pub speakers: Vec<Device>,
-    pub cameras: Vec<Device>,
-}
-
-/// The system's devices, listed without opening any of them.
-pub fn list_devices() -> Result<Devices> {
-    let mut state = State::default();
-    devices(&mut state)?;
-    Ok(Devices {
-        microphones: state.microphones,
-        speakers: state.speakers,
-        cameras: state.cameras,
-    })
-}
-
-pub(crate) fn devices(state: &mut State) -> Result<()> {
-    state.cameras = crate::camera::list();
-    let audio = audio()?;
-    collect_devices(&audio, state);
-    Ok(())
-}
-
-pub(crate) fn audio() -> Result<PlatformAudio> {
-    crate::leveling::install();
-    PlatformAudio::new().map_err(|_| {
-        anyhow::anyhow!(
-            "Audio devices are unavailable. Check your system's audio service and permissions."
-        )
-    })
-}
-
-pub(crate) fn collect_devices(audio: &PlatformAudio, state: &mut State) {
-    state.microphones = audio
-        .recording_devices()
-        .map(|device| Device {
-            id: device_id(device.id.as_str(), &device.name),
-            name: device.name,
-        })
-        .collect();
-    state.speakers = audio
-        .playout_devices()
-        .map(|device| Device {
-            id: device_id(device.id.as_str(), &device.name),
-            name: device.name,
-        })
-        .collect();
-}
-
-/// WebRTC's PulseAudio devices have no GUID, and LiveKit selects only by GUID,
-/// which would always pick the first device. Those devices go by name instead,
-/// as `name:` and the name WebRTC reports.
-pub(crate) fn device_id(guid: &str, name: &str) -> String {
-    if guid.is_empty() {
-        format!("{NAMED}{name}")
-    } else {
-        guid.into()
-    }
-}
-
-/// Marks a device id made from the device's name.
-pub const NAMED: &str = "name:";
 
 /// What the voice panel says for `error`. Yapfast's own messages are
 /// sentences and show as they are; a library's or the system's words, such

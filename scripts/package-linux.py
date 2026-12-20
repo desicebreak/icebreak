@@ -124,10 +124,9 @@ def main():
             "cargo_features": " ".join(FEATURES),
             "built_by": f"nix build {APPDIR}",
             "nixpkgs_revision": lock["rev"],
-            "ui_framework": "iced 0.14, with the patches in vendor/iced_wgpu and "
-            "vendor/iced_tiny_skia",
-            "renderer_default": "tiny-skia",
-            "renderers": "tiny-skia, wgpu (Settings: Render with the GPU)",
+            "ui_framework": "Rune, at the revision in crates/yapfast-rune/Cargo.toml",
+            "renderer_default": "gpu, with the CPU painter where none starts",
+            "renderers": "gpu, cpu (Settings: Render with the GPU)",
             "cargo_lock_sha256": digest(ROOT / "Cargo.lock"),
             "executable_sha256": digest(executable),
             "source_archive_sha256": digest(source_path),

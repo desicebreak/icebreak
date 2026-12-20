@@ -1,0 +1,256 @@
+//! Making, copying or deleting a channel or category, and a thread's or
+//! post's title, tags and archiving: where it goes or what deleting does, a
+//! new channel's kind, the name, and the button.
+
+use rune::{Align, El, col, row, text, text_input};
+use yapfast_core::{
+    application::{Action, ChannelAsk, ChannelDialog, POST_TAGS},
+    chat::{ChannelKind, ChannelSettings, Permission},
+    i18n::{self, tr},
+};
+
+use super::{WIDE, checkbox, choices, frame};
+use crate::{
+    look::type_,
+    view::{
+        kit::{Kind, button},
+        server_settings::form,
+    },
+    window::Window,
+};
+
+pub fn channel_modal(w: &Window, asked: &ChannelDialog) -> El {
+    let look = &w.look;
+    let app = &w.client.app;
+    let category = asked.kind == ChannelKind::Category;
+    let room = match &asked.ask {
+        ChannelAsk::EditThread(room)
+        | ChannelAsk::EditThreadTags(room)
+        | ChannelAsk::ArchiveThread { room, .. }
+        | ChannelAsk::Delete(room) => Some(room.as_str()),
+        _ => None,
+    };
+    let thread = room.is_some_and(|room| app.is_thread(room));
+    let thing = if room.is_some_and(|room| thread && app.is_forum_post(room)) {
+        tr("post")
+    } else if thread {
+        tr("thread")
+    } else if category {
+        tr("category")
+    } else {
+        tr("channel")
+    };
+    let named = |name: &str| {
+        if asked.kind == ChannelKind::Text && !thread {
+            format!("#{name}")
+        } else {
+            name.to_owned()
+        }
+    };
+    let (title, detail, confirm) = match &asked.ask {
+        ChannelAsk::Create { .. } => (
+            i18n::fill(tr("Create {}"), &[&thing]),
+            if asked.name.is_empty() {
+                i18n::fill(tr("In {}"), &[&asked.server_name])
+            } else {
+                i18n::fill(tr("In {}"), &[&asked.name])
+            },
+            i18n::fill(tr("Create {}"), &[&thing]),
+        ),
+        ChannelAsk::Duplicate(_) => (
+            tr("Duplicate channel").to_owned(),
+            i18n::fill(
+                tr("A copy of {}, with its settings and permissions, in the same category."),
+                &[&named(&asked.name)],
+            ),
+            tr("Create channel").to_owned(),
+        ),
+        ChannelAsk::EditThread(_) => (
+            i18n::fill(tr("Edit {}"), &[&thing]),
+            String::new(),
+            tr("Save").to_owned(),
+        ),
+        ChannelAsk::EditThreadTags(_) => (
+            tr("Edit tags").to_owned(),
+            String::new(),
+            tr("Save").to_owned(),
+        ),
+        ChannelAsk::ArchiveThread { archived, .. } => {
+            let verb = if *archived {
+                tr("Close {}")
+            } else {
+                tr("Reopen {}")
+            };
+            (
+                i18n::fill(verb, &[&thing]),
+                asked.name.clone(),
+                i18n::fill(verb, &[&thing]),
+            )
+        }
+        ChannelAsk::Delete(_) => (
+            i18n::fill(tr("Delete {}"), &[&thing]),
+            i18n::fill(
+                tr("Are you sure you want to delete {}? This cannot be undone."),
+                &[&named(&asked.name)],
+            ),
+            i18n::fill(tr("Delete {}"), &[&thing]),
+        ),
+    };
+    let deleting = matches!(asked.ask, ChannelAsk::Delete(_));
+    let ready = !asked.saving;
+    let mut body = Vec::new();
+    if !detail.is_empty() {
+        body.push(form::note(look, &detail));
+    }
+    if matches!(asked.ask, ChannelAsk::Create { .. }) && !category {
+        body.extend([
+            form::heading(look, tr("CHANNEL TYPE")),
+            choices(
+                look,
+                "channel-dialog/kind",
+                &[tr("Text"), tr("Voice")],
+                usize::from(w.servers_ui.channel_kind == ChannelKind::Voice),
+                |w, index| {
+                    w.servers_ui.channel_kind = if index == 1 {
+                        ChannelKind::Voice
+                    } else {
+                        ChannelKind::Text
+                    };
+                },
+            ),
+        ]);
+    }
+    if let ChannelAsk::EditThreadTags(room) = &asked.ask
+        && let Some((info, _)) = app.thread_tags(room)
+    {
+        let manages = app.may(room, Permission::ManageThreads);
+        let picked = &w.areas.servers.tags;
+        let mut list = col()
+            .w_full()
+            .gap(8.0)
+            .max_h(280.0)
+            .scroll(rune::ScrollSpec {
+                stick_bottom: false,
+            });
+        for tag in info.tags {
+            let selected = picked.contains(&tag.id);
+            let enabled =
+                ready && (manages || !tag.moderated) && (selected || picked.len() < POST_TAGS);
+            let id = tag.id.clone();
+            let mut item = row()
+                .key(format!("channel-dialog/tag/{}", tag.id))
+                .role("checkbox")
+                .label(tag.name.as_str())
+                .focusable(enabled)
+                .w_full()
+                .gap(10.0)
+                .items_center()
+                .child(checkbox(look, selected))
+                .child(
+                    text(tag.name)
+                        .font(type_::ROW)
+                        .color(if enabled { look.text } else { look.muted })
+                        .grow(1.0)
+                        .truncate(),
+                );
+            if enabled {
+                item = item.on_press(move |w: &mut Window| {
+                    let tags = &mut w.areas.servers.tags;
+                    if let Some(at) = tags.iter().position(|picked| picked == &id) {
+                        tags.remove(at);
+                    } else {
+                        tags.push(id.clone());
+                    }
+                });
+            }
+            list = list.child(item);
+        }
+        body.push(list);
+    }
+    if matches!(
+        asked.ask,
+        ChannelAsk::Create { .. } | ChannelAsk::Duplicate(_) | ChannelAsk::EditThread(_)
+    ) {
+        let (field, placeholder) = if thread {
+            (tr("TITLE"), tr("Title"))
+        } else if category {
+            (tr("CATEGORY NAME"), tr("New Category"))
+        } else {
+            (tr("CHANNEL NAME"), "new-channel")
+        };
+        body.extend([
+            form::heading(look, field),
+            text_input(&w.servers_ui.channel_name, type_::ROW)
+                .key("channel-dialog/name")
+                .label(field)
+                .placeholder(placeholder, look.faint)
+                .align_y(Align::Center)
+                .color(look.text)
+                .w_full()
+                .h(40.0)
+                .px(12.0)
+                .radius(6.0)
+                .fill(look.field)
+                .on_edit(|w: &mut Window| &mut w.servers_ui.channel_name)
+                .on_submit(|w: &mut Window, _| save(w)),
+        ]);
+    }
+    if let Some(error) = &asked.error {
+        body.push(form::error(look, error));
+    }
+    let buttons = vec![
+        button(
+            look,
+            "channel-dialog/cancel",
+            tr("Cancel"),
+            Kind::Plain,
+            Some(|w| w.dispatch(Action::CloseChannelDialog)),
+        ),
+        button(
+            look,
+            "channel-dialog/submit",
+            &confirm,
+            if deleting {
+                Kind::Danger
+            } else {
+                Kind::Primary
+            },
+            ready.then_some(save),
+        ),
+    ];
+    frame(
+        w,
+        "channel-dialog/",
+        WIDE,
+        &title,
+        |w| w.dispatch(Action::CloseChannelDialog),
+        body,
+        buttons,
+    )
+}
+
+/// Carries out the dialog: saves the tags picked, or the name and kind
+/// typed (the core knows what to do with a deletion or an archiving).
+fn save(w: &mut Window) {
+    let Some(asked) = &w.client.state().channel_dialog else {
+        return;
+    };
+    if asked.saving {
+        return;
+    }
+    if matches!(asked.ask, ChannelAsk::EditThreadTags(_)) {
+        let tags = w.areas.servers.tags.clone();
+        w.dispatch(Action::SaveThreadTags(tags));
+        return;
+    }
+    let kind = if w.servers_ui.channel_kind == ChannelKind::Voice {
+        ChannelKind::Voice
+    } else {
+        ChannelKind::Text
+    };
+    let settings = ChannelSettings {
+        name: w.servers_ui.channel_name.text.clone(),
+        ..Default::default()
+    };
+    w.dispatch(Action::SaveChannel { kind, settings });
+}

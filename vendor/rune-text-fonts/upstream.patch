@@ -1,0 +1,101 @@
+fix(rune-text-fonts): map system fonts from the Nix store instead of reading them
+
+`is_immutable_system_font_path` accepts only /usr/share/fonts and
+/usr/local/share/fonts, so on NixOS (and wherever Nix installs fonts) every
+system font is read whole into the heap by `read_bounded`: 22 MB of anonymous
+memory at idle from the 22 symbol, emoji and math fallback fonts, where a
+mapping would be shared page cache that counts only the pages touched.
+
+Files in /nix/store are root-owned, mode 0444 and never rewritten in place
+(garbage collection unlinks them, which leaves a mapping valid), and fonts
+under /run/current-system/sw/share/X11/fonts or ~/.nix-profile are symlinks
+into it, which `canonicalize` already resolves. Count a file under /nix/store
+as immutable on Unix other than Apple and Android.
+
+Apply from the root of the Rune repository: `git apply upstream.patch`.
+
+diff --git a/crates/rune-text-fonts/src/fonts/system_fonts/mmap.rs b/crates/rune-text-fonts/src/fonts/system_fonts/mmap.rs
+index 66919ad..a63ac70 100644
+--- a/crates/rune-text-fonts/src/fonts/system_fonts/mmap.rs
++++ b/crates/rune-text-fonts/src/fonts/system_fonts/mmap.rs
+@@ -50,7 +50,13 @@ pub fn is_immutable_system_font_path(path: &Path) -> bool {
+     }
+     #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
+     {
+-        canonical.starts_with("/usr/share/fonts") || canonical.starts_with("/usr/local/share/fonts")
++        // The Nix store counts too: its files are root-owned, mode 0444 and never
++        // rewritten in place (the store is mounted read-only; garbage collection unlinks, which
++        // leaves a mapping valid), and NixOS keeps every font there, so without this each fallback
++        // font file was read whole into the heap (22 MB of anonymous memory at idle).
++        canonical.starts_with("/usr/share/fonts")
++            || canonical.starts_with("/usr/local/share/fonts")
++            || is_nix_store_file(&canonical)
+     }
+     #[cfg(windows)]
+     {
+@@ -82,6 +88,15 @@ pub fn is_immutable_system_font_path(path: &Path) -> bool {
+     }
+ }
+ 
++/// Whether the canonical `path` is inside the Nix store, not the store's directory itself.
++/// `Path::starts_with` compares whole components, so `/nix/store-x` doesn't match.
++#[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
++fn is_nix_store_file(canonical: &Path) -> bool {
++    canonical
++        .strip_prefix("/nix/store")
++        .is_ok_and(|rest| rest.components().next().is_some())
++}
++
+ /// Reads an already-opened file into an owned [`FontBlob`] with a strict [`MAX_FONT_FILE_BYTES`]
+ /// ceiling so concurrent file growth can never trigger unbounded allocation.
+ #[cfg(not(target_arch = "wasm32"))]
+@@ -252,4 +267,47 @@ fn map_readonly(file: &std::fs::File, len: usize) -> Option<FontBlob> {
+ #[cfg(not(any(unix, windows, target_arch = "wasm32")))]
+ fn map_readonly(_file: &std::fs::File, _len: usize) -> Option<FontBlob> {
+     None
+-}
+\ No newline at end of file
++}
++#[cfg(all(test, unix, not(target_vendor = "apple"), not(target_os = "android")))]
++mod nix_store_tests {
++    use std::path::Path;
++
++    use super::is_nix_store_file;
++
++    #[test]
++    fn files_inside_the_nix_store_are_immutable_and_lookalikes_are_not() {
++        for yes in [
++            "/nix/store/abc123-dejavu-fonts-2.37/share/fonts/truetype/DejaVuSans.ttf",
++            "/nix/store/abc123-noto-fonts",
++        ] {
++            assert!(is_nix_store_file(Path::new(yes)), "{yes}");
++        }
++        for no in [
++            "/nix/store",
++            "/nix/store/",
++            "/nix/storefront/x.ttf",
++            "/nix/var/nix/profiles/x.ttf",
++            "/tmp/nix/store/abc-x/x.ttf",
++            "/home/user/.local/share/fonts/x.ttf",
++            "nix/store/abc-x/x.ttf",
++        ] {
++            assert!(!is_nix_store_file(Path::new(no)), "{no}");
++        }
++    }
++
++    #[test]
++    fn a_symlink_into_the_nix_store_is_judged_by_where_it_lands() {
++        let Ok(store) = std::fs::canonicalize("/nix/store") else {
++            return; // no Nix on this machine
++        };
++        let Some(entry) = std::fs::read_dir(&store).ok().and_then(|mut d| d.find_map(Result::ok)) else {
++            return;
++        };
++        let dir = std::env::temp_dir().join(format!("rune-nix-link-test-{}", std::process::id()));
++        std::fs::create_dir_all(&dir).expect("create temp test dir");
++        let link = dir.join("link");
++        std::os::unix::fs::symlink(entry.path(), &link).expect("create symlink");
++        assert!(super::is_immutable_system_font_path(&link));
++        std::fs::remove_dir_all(&dir).ok();
++    }
++}

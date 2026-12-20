@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Type-checks the crates that build for Android, for each Android target.
+# Usage: scripts/check-android [aarch64|x86_64]...
+# With no target it checks both. It enters the `android` Nix shell, which has
+# the NDK and the target's compiler and bindgen settings, then runs
+# `cargo check` with the `fast` profile into target/android-<triple>, apart
+# from the desktop build's target/. Each target links against the matching
+# Android libwebrtc from the shell, not the Linux one.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+# The crates that compile for Android. Add one here when it does.
+packages=(yapfast-core yapfast-discord yapfast-rune yapfast-mobile)
+package_arguments=()
+for package in "${packages[@]}"; do package_arguments+=(-p "$package"); done
+
+if [[ -z "${YAPFAST_ANDROID_WEBRTC_AARCH64:-}" ]]; then
+  exec nix develop path:./nix#android --command "$0" "$@"
+fi
+
+architectures=("$@")
+[[ ${#architectures[@]} -gt 0 ]] || architectures=(aarch64 x86_64)
+
+for architecture in "${architectures[@]}"; do
+  case $architecture in
+    aarch64) webrtc=$YAPFAST_ANDROID_WEBRTC_AARCH64 ;;
+    x86_64) webrtc=$YAPFAST_ANDROID_WEBRTC_X86_64 ;;
+    *) echo "usage: scripts/check-android [aarch64|x86_64]..." >&2; exit 2 ;;
+  esac
+  triple=$architecture-linux-android
+  echo "=== $triple: ${packages[*]}"
+  LK_CUSTOM_WEBRTC=$webrtc CARGO_TARGET_DIR=target/android-$triple \
+    cargo check --locked --profile fast --target "$triple" "${package_arguments[@]}"
+done

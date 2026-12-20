@@ -11,7 +11,7 @@
   </developer>
   <description>
     <p>
-      Yapfast talks to Discord's API itself and draws its own window with iced,
+      Yapfast talks to Discord's API itself and draws its own window with Rune,
       so it runs in about 30 MB of RAM, where Discord's own app takes 720.
     </p>
     <p>

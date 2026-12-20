@@ -1,0 +1,256 @@
+//! Settings' list of sections under their groups, the search over them,
+//! and what a search found, which shows in place of a page: each setting
+//! that matches opens its page at it, and each place opens its page.
+
+use rune::{El, col, row, text, text_input};
+use yapfast_core::i18n::{self, later, tr};
+
+use super::{
+    Section,
+    catalog::{self, Key, Place},
+    form,
+};
+use crate::{look::type_, window::Window};
+
+/// The sections under the groups the list shows them in.
+pub(super) const GROUPS: [(&str, &[Section]); 4] = [
+    (
+        later("Account"),
+        &[
+            Section::Account,
+            Section::Profiles,
+            Section::Discord,
+            Section::ConnectedApps,
+            Section::Games,
+        ],
+    ),
+    (
+        later("Experience"),
+        &[
+            Section::Voice,
+            Section::Messages,
+            Section::Notifications,
+            Section::Sounds,
+            Section::Keybinds,
+            Section::Accessibility,
+            Section::LanguageTime,
+        ],
+    ),
+    (
+        later("Look and feel"),
+        &[
+            Section::Appearance,
+            Section::Themes,
+            Section::Window,
+            Section::StreamerMode,
+            #[cfg(feature = "plugins")]
+            Section::Plugins,
+        ],
+    ),
+    (later("System"), &[Section::Advanced, Section::About]),
+];
+
+/// The search, as typed.
+pub(super) fn query(w: &Window) -> &str {
+    w.areas.settings.query.text.trim()
+}
+
+/// The search field over the sections.
+pub(super) fn field(w: &Window) -> El {
+    let look = &w.look;
+    text_input(&w.areas.settings.query, type_::ROW)
+        .key("settings/search")
+        .label(tr("Search settings"))
+        .placeholder(tr("Search settings"), look.faint)
+        .w_full()
+        .padding(8.0)
+        .radius(6.0)
+        .fill(look.field)
+        .color(look.text)
+        .on_edit(|w: &mut Window| &mut w.areas.settings.query)
+}
+
+/// The sections the list shows: under each group's name, or while
+/// searching, only those a search names or finds something on.
+pub(super) fn sections(w: &Window, nav: &mut Vec<El>, row_of: impl Fn(Section, bool) -> El) {
+    let look = &w.look;
+    let query = query(w);
+    let lower = query.to_lowercase();
+    for (group, sections) in GROUPS {
+        if query.is_empty() {
+            nav.push(
+                text(tr(group))
+                    .font(type_::HEADING)
+                    .color(look.muted)
+                    .px(10.0)
+                    .py(4.0),
+            );
+        }
+        for &section in sections {
+            if !section.shown(w) {
+                continue;
+            }
+            let named = section.label().to_lowercase().contains(&lower);
+            if !query.is_empty() && !named && !finds(w, section, query) {
+                continue;
+            }
+            nav.push(row_of(
+                section,
+                query.is_empty() && w.settings.section == section,
+            ));
+        }
+    }
+}
+
+/// Whether `key` has a row on this desktop and account, which a search
+/// may then lead to.
+pub(super) fn offers(w: &Window, key: Key) -> bool {
+    let state = w.client.state();
+    let linked =
+        !state.preview && (state.discord_linked || state.servers.iter().any(|s| s.discord));
+    let platform = &w.settings.platform;
+    let has = match key {
+        Key::InputSensitivity
+        | Key::NoiseSuppression
+        | Key::NoiseStrength
+        | Key::RoomEcho
+        | Key::RawMicrophone
+        | Key::StereoMicrophone
+        | Key::Bitrate
+        | Key::ConstantBitrate
+        | Key::MicrophoneBoost
+        | Key::SoundboardVolume
+        | Key::EntranceSound
+        | Key::HiddenChannels
+        | Key::SyncReads
+        | Key::ShowIdle
+        | Key::HideBlocked => linked,
+        Key::PacketPriority => linked && cfg!(any(windows, target_os = "linux")),
+        Key::WindowsEffects => linked && cfg!(windows),
+        Key::MicTest => yapfast_core::discord_audio::AVAILABLE,
+        Key::FlashTaskbar => cfg!(windows),
+        Key::OpenOnStartup | Key::StartMinimized => platform.autostart.is_some(),
+        Key::DiscordLinks => platform.discord_links.is_some(),
+        _ => true,
+    };
+    has && key.section().shown(w)
+}
+
+/// Whether a place is there for this account.
+fn has_place(w: &Window, place: &Place) -> bool {
+    let state = w.client.state();
+    place.section.shown(w) && (!place.linked || (state.discord_linked && !state.preview))
+}
+
+fn finds(w: &Window, section: Section, query: &str) -> bool {
+    catalog::found(query).any(|entry| entry.card.section() == section && offers(w, entry.key))
+        || catalog::places(query).any(|(_, place)| place.section == section && has_place(w, place))
+}
+
+/// What a search found, under the pages it's on.
+pub(super) fn page(w: &Window) -> El {
+    let look = &w.look;
+    let query = query(w);
+    let mut page = col().key("settings/results").w_full().gap(16.0);
+    let mut any = false;
+    for section in GROUPS.iter().flat_map(|(_, sections)| sections.iter()) {
+        let mut rows = Vec::new();
+        for (index, place) in catalog::places(query) {
+            if place.section != *section || !has_place(w, place) {
+                continue;
+            }
+            rows.push(result(
+                w,
+                &format!("settings/place/{index}"),
+                tr(place.label),
+                tr(place.hint),
+                None,
+                move |w| open_place(w, index),
+            ));
+        }
+        for entry in catalog::found(query) {
+            if entry.card.section() != *section || !offers(w, entry.key) {
+                continue;
+            }
+            let key = entry.key;
+            rows.push(result(
+                w,
+                &format!("settings/found/{key:?}"),
+                tr(entry.label),
+                tr(entry.hint),
+                Some(tr(entry.card.title())),
+                move |w| jump(w, key),
+            ));
+        }
+        if !rows.is_empty() {
+            any = true;
+            page = page.child(form::titled(w, section.label(), rows));
+        }
+    }
+    if !any {
+        page = page.child(
+            text(i18n::fill(tr("No settings match \"{}\"."), &[&query]))
+                .font(type_::ROW)
+                .color(look.muted)
+                .w_full()
+                .wrap(),
+        );
+    }
+    page
+}
+
+fn result(
+    w: &Window,
+    id: &str,
+    label: &str,
+    hint: &str,
+    badge: Option<&str>,
+    open: impl Fn(&mut Window) + 'static,
+) -> El {
+    let look = &w.look;
+    let mut end = row().gap(8.0).items_center();
+    if let Some(badge) = badge {
+        end = end.child(
+            text(badge)
+                .font(type_::SMALL)
+                .color(look.secondary)
+                .px(6.0)
+                .py(2.0)
+                .radius(4.0)
+                .fill(look.sidebar),
+        );
+    }
+    end = end.child(text("›").font(type_::TITLE).color(look.muted));
+    form::line_row(w, id, label, hint, Some(end))
+        .role("button")
+        .label(label)
+        .focusable(true)
+        .hover(look.hover)
+        .on_press(open)
+}
+
+/// Opens `key`'s page, outlining its row, with its card open.
+pub(crate) fn jump(w: &mut Window, key: Key) {
+    let section = key.section();
+    let card = key.card();
+    let ui = &mut w.areas.settings;
+    ui.query.replace_text("");
+    if card.folds() && !ui.unfolded.contains(&card) {
+        ui.unfolded.push(card);
+    }
+    w.show_section(section);
+    w.areas.settings.found = Some(key);
+}
+
+/// Opens the page a place is on, on its tab.
+fn open_place(w: &mut Window, index: usize) {
+    let Some(place) = catalog::PLACES.get(index) else {
+        return;
+    };
+    w.areas.settings.query.replace_text("");
+    w.areas.settings.found = None;
+    if let Some(tab) = place.tab {
+        w.areas.themes.tab = tab;
+    }
+    w.show_section(place.section);
+}

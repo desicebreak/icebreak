@@ -4,6 +4,7 @@ use rune::{El, ScrollSpec, TextEdit, col, row, text, text_input};
 use yapfast_core::{
     application::{Action, FORWARD_LIMIT, Forwarding},
     i18n::{self, tr},
+    network::Network,
 };
 
 use super::kit::{Kind, button, line};
@@ -17,7 +18,7 @@ pub fn view(w: &Window, forwarding: &Forwarding) -> El {
     let mut list = col().w_full().gap(4.0);
     if places.is_empty() {
         list = list.child(
-            text(tr("No conversations match."))
+            text(empty_words(forwarding))
                 .font(type_::ROW)
                 .color(look.muted)
                 .padding(8.0),
@@ -79,7 +80,7 @@ pub fn view(w: &Window, forwarding: &Forwarding) -> El {
 
     let mut modal = col()
         .key("forward")
-        .w(460.0)
+        .w(w.card_width(460.0))
         .max_h(600.0)
         .padding(16.0)
         .gap(10.0)
@@ -87,7 +88,7 @@ pub fn view(w: &Window, forwarding: &Forwarding) -> El {
         .fill(look.sidebar)
         .child(text(tr("Forward To")).font(type_::TITLE).color(look.text))
         .child(
-            text(tr("Select where you want to share this message."))
+            text(heading_words(forwarding))
                 .font(type_::SMALL)
                 .color(look.secondary)
                 .wrap(),
@@ -105,6 +106,21 @@ pub fn view(w: &Window, forwarding: &Forwarding) -> El {
                         .color(look.secondary)
                         .truncate(),
                 ),
+        );
+    }
+    let slowed: Vec<String> = forwarding
+        .chosen
+        .iter()
+        .filter_map(|id| state.rooms.iter().find(|room| room.id == *id))
+        .filter(|room| room.slowed)
+        .map(|room| state.destination(room))
+        .collect();
+    if !w.forward_note.text.is_empty() && !slowed.is_empty() {
+        modal = modal.child(
+            text(slowmode_words(&slowed))
+                .font(type_::SMALL)
+                .color(look.secondary)
+                .wrap(),
         );
     }
     if let Some(error) = &forwarding.error {
@@ -206,5 +222,44 @@ impl Window {
                 .clone_from(&self.forward_search.text);
             self.dispatch(Action::SearchForward(self.told_forward_query.clone()));
         }
+    }
+}
+
+/// Under the title: what this does, or that no more places fit.
+fn heading_words(forwarding: &Forwarding) -> String {
+    if forwarding.chosen.len() < FORWARD_LIMIT {
+        tr("Select where you want to share this message.").to_owned()
+    } else {
+        i18n::fill(tr("Maximum {} places at once."), &[&FORWARD_LIMIT])
+    }
+}
+
+/// Where there is nowhere to forward: Discord's words for no results, or
+/// that nothing matches, or that a Matrix message needs an encrypted room.
+fn empty_words(forwarding: &Forwarding) -> &'static str {
+    if Network::of(&forwarding.room) == Network::Discord {
+        tr("We searched far and wide. Unfortunately, no results were found.")
+    } else if !forwarding.query.is_empty() {
+        tr("No conversations match.")
+    } else {
+        tr(
+            "There's nowhere to forward to yet. Yapfast forwards Matrix messages only \
+             into encrypted conversations.",
+        )
+    }
+}
+
+/// As Discord's client warns, the message added doesn't go where slowmode
+/// would hold it.
+fn slowmode_words(slowed: &[String]) -> String {
+    match slowed {
+        [one] => i18n::fill(
+            tr("The message you added will not be sent to slowmode channel: {}."),
+            &[&one],
+        ),
+        many => i18n::fill(
+            tr("The message you added will not be sent to slowmode channels: {}."),
+            &[&many.join(", ")],
+        ),
     }
 }

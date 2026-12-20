@@ -5,6 +5,7 @@ use rune::{El, TextEdit, col, el, row, text};
 use yapfast_core::{
     application::Action,
     chat::{Beside, ButtonStyle, Card, CardButton, CardRow, ChatMessage},
+    i18n::tr,
 };
 
 use super::kit::line;
@@ -248,7 +249,7 @@ fn card_row(w: &Window, message: &ChatMessage, ci: usize, ri: usize, r: &CardRow
         CardRow::Media(slot) => text(format!("[Attachment slot {slot}]"))
             .font(type_::SMALL)
             .color(look.muted),
-        CardRow::Unknown => text("Unsupported component")
+        CardRow::Unknown => text(tr("Yapfast can't show this part of the message yet."))
             .font(type_::SMALL)
             .color(look.faint),
     }
@@ -267,7 +268,9 @@ fn card_button(w: &Window, item: &str, key: String, btn: &CardButton) -> El {
         ButtonStyle::Danger => look.on_danger,
         _ => look.text,
     };
-    let label = if btn.label.is_empty() {
+    let label = if btn.style == ButtonStyle::Premium {
+        tr("Open in Discord").to_owned()
+    } else if btn.label.is_empty() {
         "Button".to_owned()
     } else if btn.style == ButtonStyle::Link {
         format!("{} ↗", btn.label)
@@ -290,8 +293,8 @@ fn card_button(w: &Window, item: &str, key: String, btn: &CardButton) -> El {
             ink
         }));
     if !btn.disabled {
-        if let Some(url) = &btn.url {
-            let url = url.clone();
+        let store = store_link(w, item, btn);
+        if let Some(url) = btn.url.clone().or(store) {
             el_btn = el_btn.hover(look.hover).on_press(move |w: &mut Window| {
                 w.leaving = Some(url.clone());
             });
@@ -307,4 +310,21 @@ fn card_button(w: &Window, item: &str, key: String, btn: &CardButton) -> El {
         }
     }
     el_btn
+}
+
+/// A premium button's page in Discord's store, for the app whose message
+/// it is (a bot's message that doesn't say its app is the bot's own).
+fn store_link(w: &Window, item: &str, btn: &CardButton) -> Option<String> {
+    let sku = btn.sku_id.as_deref()?;
+    let message = w.client.state().message(item)?;
+    let app = message.application_id.clone().or_else(|| {
+        message
+            .bot
+            .then(|| yapfast_core::discord::sender_user(&message.sender))
+            .flatten()
+            .map(str::to_owned)
+    })?;
+    Some(format!(
+        "https://discord.com/application-directory/{app}/store/{sku}"
+    ))
 }

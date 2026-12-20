@@ -9,6 +9,11 @@ use pulldown_cmark::{Event, LinkType, Options, Parser, Tag, TagEnd};
 /// opening the address that follows.
 pub const LEAVE: &str = "yapfast:leave/";
 
+/// [`LEAVE`] for a masked link whose text shows another site: the domain
+/// the text shows, then `/` and the address. The question before leaving
+/// says so.
+pub const LEAVE_AS: &str = "yapfast:leave-as/";
+
 /// Turns bare web addresses in Markdown into links, leaving code, existing
 /// links and HTML alone.
 pub fn linkify(markdown: &str) -> String {
@@ -111,7 +116,14 @@ pub fn mark_masked(markdown: &str) -> Cow<'_, str> {
                 marked.push_str(&markdown[copied..link.start]);
                 marked.push_str(&markdown[link.start..link.text_end]);
                 marked.push_str("](<");
-                marked.push_str(LEAVE);
+                match crate::link_host::mismatch(&link.text, &link.dest) {
+                    Some(mismatch) => {
+                        marked.push_str(LEAVE_AS);
+                        marked.push_str(&mismatch.shown);
+                        marked.push('/');
+                    }
+                    None => marked.push_str(LEAVE),
+                }
                 for character in link.dest.chars() {
                     match character {
                         '<' | '>' | '\\' | ' ' => {
@@ -158,7 +170,18 @@ fn shows(text: &str, dest: &str) -> bool {
 /// The address a masked link from [`mark_masked`] goes to, when it's one
 /// Yapfast opens.
 pub fn masked(link: &str) -> Option<&str> {
-    link.strip_prefix(LEAVE).filter(|link| openable(link))
+    let address = match link.strip_prefix(LEAVE_AS) {
+        Some(rest) => rest.split_once('/')?.1,
+        None => link.strip_prefix(LEAVE)?,
+    };
+    openable(address).then_some(address)
+}
+
+/// The domain the text of a masked link shows, when it isn't the one the
+/// link goes to.
+pub fn masked_shown(link: &str) -> Option<&str> {
+    let shown = link.strip_prefix(LEAVE_AS)?.split_once('/')?.0;
+    masked(link).map(|_| shown)
 }
 
 /// A web address's host, as `example.com` in `https://user@example.com:8/a`.
@@ -447,7 +470,7 @@ mod tests {
     fn marks_links_that_show_another_address() {
         assert_eq!(
             mark_masked("see [**discord.com**](<https://evil.example/a b>) now"),
-            "see [**discord.com**](<yapfast:leave/https://evil.example/a%20b>) now"
+            "see [**discord.com**](<yapfast:leave-as/discord.com/https://evil.example/a%20b>) now"
         );
         for kept in [
             "<https://a.example>",
@@ -459,6 +482,20 @@ mod tests {
         ] {
             assert!(matches!(mark_masked(kept), Cow::Borrowed(_)), "{kept}");
         }
+        // Text that names no site leaves no domain to warn about.
+        assert_eq!(
+            mark_masked("[click here](<https://evil.example>)"),
+            "[click here](<yapfast:leave/https://evil.example>)"
+        );
+        let shown = "yapfast:leave-as/paypal.com/https://evil.example/a%20b";
+        assert_eq!(masked(shown), Some("https://evil.example/a%20b"));
+        assert_eq!(masked_shown(shown), Some("paypal.com"));
+        assert_eq!(masked_shown("yapfast:leave/https://evil.example"), None);
+        assert_eq!(
+            masked("yapfast:leave-as/paypal.com/javascript:alert(1)"),
+            None
+        );
+        assert_eq!(masked("yapfast:leave-as/no-address"), None);
         assert_eq!(
             masked("yapfast:leave/https://evil.example/a%20b"),
             Some("https://evil.example/a%20b")

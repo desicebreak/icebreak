@@ -1,0 +1,122 @@
+//! The call's volume track: a row of fill and rest the pointer drags,
+//! with a mark at its middle and its value in words.
+
+use rune::{Drag, El, Phase, col, el, row, text};
+use yapfast_core::volume::MAX_PERCENT;
+
+use crate::{look::type_, window::Window};
+
+/// Give 0–100% as much room as 100–400%. Each point of boost takes one
+/// track unit, so each point below 100% takes three.
+const MIDDLE: u32 = MAX_PERCENT as u32 - 100;
+
+/// The track's end, for call volumes.
+pub const VOLUME_END: u32 = 2 * MIDDLE;
+
+pub fn position(percent: u32) -> u32 {
+    if percent <= 100 {
+        percent * MIDDLE / 100
+    } else {
+        MIDDLE + (percent - 100)
+    }
+}
+
+pub fn percent(position: u32) -> u32 {
+    if position <= MIDDLE {
+        (position * 100 + MIDDLE / 2) / MIDDLE
+    } else {
+        100 + (position - MIDDLE)
+    }
+}
+
+/// What a slider shows and does: `label`, `value` of `end` (`shown` in
+/// words), and `change` called with the value and whether
+/// it is the drag's last.
+pub struct Slider {
+    pub key: String,
+    pub label: String,
+    pub value: u32,
+    pub end: u32,
+    pub shown: String,
+}
+
+impl Slider {
+    pub fn view(self, w: &Window, change: impl Fn(&mut Window, u32, bool) + 'static) -> El {
+        let look = &w.look;
+        let end = self.end.max(1);
+        let value = self.value.min(end);
+        let track = row()
+            .key(self.key)
+            .role("slider")
+            .label(&self.label)
+            .focusable(true)
+            .w_full()
+            .h(18.0)
+            .items_center()
+            .on_drag(move |w: &mut Window, d: &mut Drag, _| {
+                let at = (d.x / d.w.max(1.0)).clamp(0.0, 1.0);
+                let value = (at * end as f32).round() as u32;
+                change(w, value, d.phase == Phase::Up);
+            })
+            .child(
+                row()
+                    .w_full()
+                    .h(18.0)
+                    .items_center()
+                    .child(
+                        el().h(4.0)
+                            .grow(value.max(1) as f32 * f32::from(value > 0))
+                            .radius(2.0)
+                            .fill(look.accent),
+                    )
+                    .child(el().size(12.0, 12.0).radius(6.0).fill(look.text))
+                    .child(
+                        el().h(4.0)
+                            .grow((end - value).max(1) as f32 * f32::from(end > value))
+                            .radius(2.0)
+                            .fill(look.line),
+                    ),
+            );
+        let head = row()
+            .w_full()
+            .gap(8.0)
+            .child(
+                text(&self.label)
+                    .font(type_::SMALL)
+                    .color(look.secondary)
+                    .grow(1.0)
+                    .truncate(),
+            )
+            .child(text(self.shown).font(type_::SMALL).color(look.muted));
+        col().w_full().gap(4.0).child(head).child(track)
+    }
+}
+
+/// A call volume at `percent`, shown as that.
+pub fn volume(key: impl Into<String>, label: String, percent_now: u32) -> Slider {
+    let percent_now = percent_now.min(u32::from(MAX_PERCENT));
+    Slider {
+        key: key.into(),
+        label,
+        value: position(percent_now),
+        end: VOLUME_END,
+        shown: format!("{percent_now}%"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn volume_centers_normal_volume_and_keeps_saved_percentages() {
+        let end = position(400);
+        assert_eq!(
+            [0, 1, 2, 3, 4].map(|i| percent(i * end / 4)),
+            [0, 50, 100, 250, 400]
+        );
+        for percent_now in 0..=400 {
+            assert_eq!(percent(position(percent_now)), percent_now);
+        }
+    }
+}

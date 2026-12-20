@@ -33,6 +33,7 @@ pub fn panel(w: &Window) -> El {
         .px(12.0)
         .gap(6.0)
         .items_center()
+        .children(w.back_lead())
         .child(text("🧵").font(type_::ROW).color(look.faint))
         .child(
             text(title.to_owned())
@@ -63,15 +64,17 @@ pub fn panel(w: &Window) -> El {
         ));
     }
     if aside.messages.is_empty() {
-        let empty = if aside.ready {
-            "No messages in this thread yet."
+        let empty = if !aside.ready {
+            "Loading thread…".to_owned()
+        } else if aside.split {
+            i18n::fill(tr("This is the start of {}."), &[&title])
         } else {
-            "Loading thread…"
+            i18n::fill(tr("This is the start of the {} thread."), &[&title])
         };
         list = list.child(text(empty).font(type_::SMALL).color(look.muted));
     } else {
         for message in aside.messages.iter() {
-            list = list.child(aside_message(look, message));
+            list = list.child(aside_message(look, message, w.sent_time(message)));
         }
     }
 
@@ -98,6 +101,9 @@ pub fn panel(w: &Window) -> El {
                 )),
         );
     }
+    if let Some(tray) = super::uploads::aside_tray(w) {
+        composer_box = composer_box.child(tray);
+    }
     let placeholder = if read_only {
         tr("You do not have permission to send messages in this channel.").to_owned()
     } else {
@@ -109,7 +115,8 @@ pub fn panel(w: &Window) -> El {
         .placeholder(placeholder, look.faint)
         .align_y(Align::Center)
         .color(look.text)
-        .w_full()
+        .grow(1.0)
+        .min_w(0.0)
         .h(38.0)
         .px(12.0)
         .radius(8.0)
@@ -117,16 +124,44 @@ pub fn panel(w: &Window) -> El {
     if !read_only {
         input = input
             .on_edit(|w: &mut Window| &mut w.threads_ui.aside_composer)
+            .on_input_paste(|w: &mut Window, content, _| {
+                crate::clipboard::mask_paste(&mut w.threads_ui.aside_composer, content)
+            })
             .on_submit(|w: &mut Window, _| w.send_aside());
     }
-    composer_box = composer_box.child(input);
+    let mut input_row = row().w_full().gap(6.0).items_center();
+    if !read_only && state.aside_can_attach() {
+        input_row = input_row.child(
+            row()
+                .key("aside/attach")
+                .role("button")
+                .label(tr("Attach files"))
+                .focusable(true)
+                .size(36.0, 36.0)
+                .center()
+                .radius(8.0)
+                .fill(look.field)
+                .hover(look.hover)
+                .on_press(|w: &mut Window| {
+                    w.attach_files(super::uploads::Place::Aside);
+                })
+                .child(text("📎").font(type_::ROW).color(look.secondary)),
+        );
+    }
+    composer_box = composer_box.child(input_row.child(input));
 
     col()
         .key("aside/panel")
-        .w(PANEL_WIDTH)
+        .w(w.side(PANEL_WIDTH))
         .h_full()
         .min_h(0.0)
         .fill(look.sidebar)
+        .on_drop_hover(|w: &mut Window, over, _| {
+            w.set_drop_hover(super::uploads::Place::Aside, over);
+        })
+        .on_drop_files(|w: &mut Window, paths, _| {
+            w.stage_dropped(super::uploads::Place::Aside, paths);
+        })
         .child(header)
         .child(line(look))
         .child(
@@ -141,7 +176,7 @@ pub fn panel(w: &Window) -> El {
         .child(composer_box)
 }
 
-fn aside_message(look: &Look, message: &ChatMessage) -> El {
+fn aside_message(look: &Look, message: &ChatMessage, time: String) -> El {
     let name_ink = message.color.map_or(look.text, rgb);
     col()
         .key(format!("aside/msg/{}", message.item))
@@ -157,11 +192,7 @@ fn aside_message(look: &Look, message: &ChatMessage) -> El {
                         .color(name_ink)
                         .truncate(),
                 )
-                .child(
-                    text(message.time.clone())
-                        .font(type_::SMALL)
-                        .color(look.faint),
-                ),
+                .child(text(time).font(type_::SMALL).color(look.faint)),
         )
         .child(
             text(message.body.clone())

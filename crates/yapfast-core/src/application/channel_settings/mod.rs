@@ -602,7 +602,7 @@ impl Application {
                 screen.permissions.make_private(on, access, &rules);
             }
             ChannelInput::Adding(open) => {
-                if !editable {
+                if open && !editable {
                     return vec![];
                 }
                 screen.permissions.adding = open.then(Default::default);

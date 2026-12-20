@@ -3,13 +3,14 @@
 Font licences are stored in `assets/licenses/fonts/` and ship under
 `licenses/fonts/` in binary packages.
 
-The window's typeface is DM Sans, an open-source alternative to Discord's
-custom gg sans, not an exact reproduction of it. The unmodified variable TTF
+The Rune window draws with Rune's own Inter and doesn't embed these fonts yet:
+the files and licences below still ship in binary packages. DM Sans, which the
+window drew with before, is an open-source alternative to Discord's custom gg
+sans, not an exact reproduction of it. The unmodified variable TTF
 files `DMSans[opsz,wght].ttf` and `DMSans-Italic[opsz,wght].ttf` come from
 [Google Fonts](https://github.com/google/fonts/tree/5b35b7208dd4100571326fdf37f030b32a524232/ofl/dmsans)
 at commit `5b35b7208dd4100571326fdf37f030b32a524232`. They provide upright
-and italic faces with variable weights and optical sizes, and
-`src/fonts.rs` embeds them in the binary. The original copyright and license
+and italic faces with variable weights and optical sizes. The original copyright and license
 are preserved in `dm-sans/LICENSE-OFL-DMSans.txt`, the SIL Open
 Font License 1.1. Binary packages include the license and this provenance note
 in `licenses/fonts/`.
@@ -35,7 +36,7 @@ from WOFF2 to TrueType here, and Tempo, Monkey Bars, Headbang and Journal
 subset further to Basic Latin, Latin-1, Latin Extended-A and common
 punctuation, which keeps them to 40 to 100 KB each (Monkey Bars, 180 KB). A
 name outside that range falls back to the usual font, as it does in Discord's
-client. `src/fonts.rs` embeds them in the binary.
+client. The Rune window doesn't draw them yet.
 
 The other two come from their designers' releases, not Discord's copies, and
 keep their own family names:

@@ -17,6 +17,7 @@ fn main() {
         "h264.c",
         "clip.c",
         "decode.c",
+        "no_ffmpeg.c",
         "av1.c",
         "video.c",
         "picture.c",
@@ -99,6 +100,8 @@ fn main() {
     let os = match target_os.as_str() {
         "windows" => "win",
         "macos" => "mac",
+        "android" => "android",
+        "ios" => "ios",
         _ => "linux",
     };
     let arch = match std::env::var("CARGO_CFG_TARGET_ARCH").as_deref() {
@@ -113,9 +116,7 @@ fn main() {
         .file("native/vp8.c")
         .file("native/h264.c")
         .file("native/clip.c")
-        .file("native/decode.c")
         .file("native/av1.c")
-        .file("native/video.c")
         .include(third_party.join("libvpx/source/libvpx"))
         // x264-src's build script hands over its headers' folder.
         .include(std::env::var_os("DEP_X264_INCLUDE").expect("x264-src's headers"))
@@ -126,6 +127,13 @@ fn main() {
         .include(third_party.join(format!("ffmpeg/chromium/config/Chrome/{os}/{arch}")))
         .warnings(true);
     use_clang_cl(&mut codecs);
+    // Android's libwebrtc archive has no FFmpeg, which decode.c and video.c
+    // call: no_ffmpeg.c has their functions, with nothing to decode or read.
+    if target_os == "android" {
+        codecs.file("native/no_ffmpeg.c");
+    } else {
+        codecs.file("native/decode.c").file("native/video.c");
+    }
     codecs.compile("yapfast_codecs");
 }
 

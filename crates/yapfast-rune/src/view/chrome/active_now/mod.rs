@@ -1,0 +1,227 @@
+//! Discord's Active Now beside the friends list: friends together in a
+//! server's voice channel, or in one game party, or each on their own doing
+//! something Discord can name, a card each, with how long they've been at
+//! it. The cards are made as Discord's `NowPlayingViewStore` makes them.
+
+mod cards;
+
+use rune::{El, ScrollSpec, col, el, row, text};
+use yapfast_core::{application::Action, clock, i18n::tr};
+
+use self::cards::{Card, CardRow, RowKind, cards, elapsed, since};
+
+use crate::{
+    look::type_,
+    view::kit::{avatar, initials},
+    window::Window,
+};
+
+/// Discord's friends page hides Active Now in a window this wide or
+/// narrower, and gives it 30% of the page, from 360 px to 420 px.
+const WINDOW: f32 = 1200.0;
+const SHARE: f32 = 0.3;
+const MIN_WIDTH: f32 = 360.0;
+const MAX_WIDTH: f32 = 420.0;
+
+/// `main`, the friends list, with Active Now beside it when the window is
+/// wide enough.
+pub(crate) fn beside(w: &Window, main: El, window_width: f32) -> El {
+    if window_width <= WINDOW {
+        return main;
+    }
+    let width = (window_width * SHARE).clamp(MIN_WIDTH, MAX_WIDTH);
+    row()
+        .key("friends/with-active")
+        .grow(1.0)
+        .shrink()
+        .min_w(0.0)
+        .h_full()
+        .child(main)
+        .child(el().w(1.0).h_full().fill(w.look.line))
+        .child(column(w, width - 1.0))
+}
+
+fn column(w: &Window, width: f32) -> El {
+    let look = &w.look;
+    let cards = cards(w.client.state());
+    let mut page = col()
+        .key("active-now")
+        .w(width)
+        .h_full()
+        .min_h(0.0)
+        .fill(look.chat)
+        .padding(16.0)
+        .gap(10.0)
+        .child(text(tr("Active Now")).font(type_::TITLE).color(look.text));
+    if cards.is_empty() {
+        return page.child(
+            col()
+                .w_full()
+                .items_center()
+                .gap(6.0)
+                .pt(8.0)
+                .child(
+                    text(tr("It's quiet for now..."))
+                        .font(type_::TITLE)
+                        .color(look.text),
+                )
+                .child(
+                    text(tr(
+                        "When a friend starts an activity \u{2014} like playing a game or hanging out on voice \u{2014} we'll show it here!",
+                    ))
+                    .font(type_::SMALL)
+                    .color(look.muted)
+                    .wrap()
+                    .w_full(),
+                ),
+        );
+    }
+    let now = clock::now_ms() / 1000;
+    let mut list = col().w_full().gap(12.0);
+    for (index, card) in cards.iter().enumerate() {
+        list = list.child(active_card(w, index, card, now));
+    }
+    page = page.child(
+        col()
+            .w_full()
+            .grow(1.0)
+            .min_h(0.0)
+            .scroll(ScrollSpec {
+                stick_bottom: false,
+            })
+            .child(list),
+    );
+    page
+}
+
+fn active_card(w: &Window, index: usize, card: &Card, now: u64) -> El {
+    let look = &w.look;
+    let when = card
+        .start
+        .map(|start| format!(" \u{2013} {}", since(now.saturating_sub(start))))
+        .unwrap_or_default();
+    let head = row()
+        .w_full()
+        .h(64.0)
+        .px(16.0)
+        .gap(12.0)
+        .items_center()
+        .child(avatar(
+            w,
+            card.face.avatar.as_deref(),
+            &card.face.name,
+            32.0,
+            card.presence,
+            look.raised,
+        ))
+        .child(
+            col()
+                .grow(1.0)
+                .min_w(0.0)
+                .child(
+                    text(card.title.clone())
+                        .font(type_::NAME)
+                        .color(look.text)
+                        .truncate(),
+                )
+                .child(
+                    text(format!("{}{when}", card.doing))
+                        .font(type_::SMALL)
+                        .color(look.muted)
+                        .truncate(),
+                ),
+        );
+    let mut body = col()
+        .key(format!("active-now/{index}"))
+        .w_full()
+        .radius(16.0)
+        .fill(look.raised)
+        .child(head);
+    for (at, entry) in card.rows.iter().enumerate() {
+        body = body.child(active_row(w, index, at, entry, now));
+    }
+    body
+}
+
+fn active_row(w: &Window, card: usize, index: usize, entry: &CardRow, now: u64) -> El {
+    let look = &w.look;
+    let mut words = col().grow(1.0).min_w(0.0).child(
+        text(entry.title.clone())
+            .font(type_::NAME)
+            .color(look.text)
+            .truncate(),
+    );
+    if !entry.detail.is_empty() {
+        words = words.child(
+            text(entry.detail.clone())
+                .font(type_::SMALL)
+                .color(look.muted)
+                .truncate(),
+        );
+    }
+    if entry.kind == RowKind::Detail
+        && let Some(start) = entry.start
+    {
+        words = words.child(
+            text(elapsed(now.saturating_sub(start)))
+                .font(type_::SMALL)
+                .color(look.muted),
+        );
+    }
+    let side = 32.0;
+    let radius = if entry.kind == RowKind::Voice {
+        side / 2.0
+    } else {
+        8.0
+    };
+    let icon = entry
+        .icon
+        .as_deref()
+        .and_then(|url| w.icon(Some(url), side, radius))
+        .unwrap_or_else(|| {
+            if entry.named.is_empty() {
+                el().size(side, side)
+            } else {
+                initials(look, &entry.named, side)
+            }
+        });
+    let mut line = row()
+        .key(format!("active-now/{card}/{index}"))
+        .w_full()
+        .px(16.0)
+        .py(14.0)
+        .gap(12.0)
+        .items_center()
+        .child(icon)
+        .child(words);
+    if !entry.faces.is_empty() || entry.more > 0 {
+        let mut faces = row().gap(-6.0).items_center();
+        for face in &entry.faces {
+            faces = faces.child(avatar(
+                w,
+                face.avatar.as_deref(),
+                &face.name,
+                22.0,
+                None,
+                look.raised,
+            ));
+        }
+        if entry.more > 0 {
+            faces = faces.child(
+                text(format!("+{}", entry.more))
+                    .font(type_::SMALL)
+                    .color(look.secondary),
+            );
+        }
+        line = line.child(faces);
+    }
+    if let Some(room) = entry.room.clone() {
+        line = line
+            .role("button")
+            .label(&entry.detail)
+            .focusable(true)
+            .hover(look.hover)
+            .on_press(move |w: &mut Window| w.dispatch(Action::SelectRoom(room.clone())));
+    }
+    line
+}

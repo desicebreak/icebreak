@@ -1,15 +1,13 @@
 # Calls
 
-The call's views and what they do are in `call/`.
+The call's views and what they do are in `crates/yapfast-rune/src/view/call/`.
 
 - A voice channel this account isn't in shows its name, who is there and
   Join voice (Switch voice channel while in another call), or why it can't
   be joined. A click on the channel in the sidebar joins it without
   showing it, as Discord's client does; a second click, or the dock's
   channel line, shows the call.
-- The stage (`call/stage/`; `layout.rs` places the tiles with no window
-  in it)
-  lays the tiles out in a grid, or one large with the rest in a row under
+- The stage lays the tiles out in a grid, or one large with the rest in a row under
   it; a click on a tile makes it large, and a click beside it the grid
   again. While a tile is large beside others, a pill on the strip's top
   edge (Hide Members) hides the strip under it, so its cameras stop
@@ -17,15 +15,12 @@ The call's views and what they do are in `call/`.
   just over the controls (Show Members) to bring it back. Each voice
   channel keeps its choice while Yapfast runs, through leaving and joining
   again, as Discord's client keeps it. The stage takes the height left
-  between the line over it and the controls, laid out where it is drawn
-  (`responsive`), so a banner over the call (the preview's line, a notice)
-  never pushes the tiles under the controls; the size it last had is kept
-  (`Call::stage_seen`) for placing the cameras' frames. Everyone fits while
+  between the line over it and the controls, laid out where it is drawn, so a banner over the call (the preview's line, a notice)
+  never pushes the tiles under the controls; Everyone fits while
   tiles stay 120 px wide, and the tiles scroll past that. On a tile under
   200 px tall the avatar sits above the name's chip, where its neighbours'
   do, and Watch stream goes on the chip's line opposite it, or as its eye
-  icon alone where both don't fit. Each tile is a
-  `tile::Tile`: a camera, a stream or the avatar (a camera shows the
+  icon alone where both don't fit. Each tile is a camera, a stream or the avatar (a camera shows the
   avatar until its first frame, and keeps its last if frames stop), a green ring while the
   person speaks, their name and marks, LIVE and how many watch. On a
   full-screen stream the green ring goes around the streamer's name chip
@@ -41,7 +36,7 @@ The call's views and what they do are in `call/`.
   watching and the full-screen button under the pointer, and a double click
   goes full screen too, the stage over the whole window and the window
   full screen on the desktop until Escape, the button, a double click, or
-  the tile or the call going (`call::fit_screen`, after every update). A
+  the tile or the call going (after every update). A
   window the desktop had full screen already stays so after. Closed to
   the tray meanwhile, the tile is back in the call and the next window
   opens as a window; brought forward while full screen, it stays so. A
@@ -56,24 +51,23 @@ The call's views and what they do are in `call/`.
   middle. The zoom holds into and out of full screen and goes when
   another tile is shown large. A right click opens the participant or
   stream menu, with Pop Out near the top.
-- A tile pops out into a window of its own from its menu, as Discord's
-  client's: Pop Out Stream on a stream or the screen shared, Pop Out
+- A tile pops out from its menu, as Discord's client's does: Pop Out Stream on a stream or the screen shared, Pop Out
   Video on a camera, Pop Out User on someone without one
-  (`call/popout.rs`). The window opens at 854 by 480, named by whose it
-  is (Bob, Bob's Stream), and shows that one tile filling it: the call's
+ . A window of its own, titled by whose it
+  is (Bob, Bob's Stream), shows that one tile filling it: the call's
   stage keeps the others, and the corner never shows it. A tile shown
   large that pops out isn't large any more. Under the pointer it has a
   stream's zoom controls (its own zoom, the wheel and a drag as on the
   stage), Stay On Top (Remove From Top while it is), and Return to
-  Yapfast, which closes it. A right click opens the same menu in that
-  window without Pop Out. A stream popped out that isn't watched is watched,
+  Yapfast, which closes it. A right click opens the same menu on the card
+  without Pop Out. A stream popped out that isn't watched is watched,
   beside any others, and one stopped elsewhere offers Watch Stream in the
   window. Someone sharing without a camera keeps their own tile, with
-  their picture, while their stream is out. Each tile has one window,
+  their picture, while their stream is out. Each tile has one card,
   which closes, its tile back in the call, by Return or its own close, as
   its tile goes (they leave, the stream or the share ends), and with the
   call. With every tile out the stage says All Participants Are Popped
-  Out. A pop-out's frames are made at its size.
+  Out.
 - Participants whose speaking permission Discord denies show a red blocked
   microphone. The local microphone control shows the restriction in both
   the account panel and the call stage.
@@ -81,15 +75,14 @@ The call's views and what they do are in `call/`.
   deafen (each with its device menu), the camera, Go Live, the soundboard,
   and leave. The mute and deafen glyphs draw their strike-through as
   their state changes, both here and on the account panel.
-- The device menus (`call/popups/`: the device menus, the share menu,
-  the soundboard and someone's voice menu each a file): the device to use (one chosen that
+- The device menus (`popups/`): the device to use (one chosen that
   went away shows as not connected), its volume, which plays while it's
   dragged and is kept in `layout.toml` when let go, and on the input side
   the microphone's level, measured only while the menu shows and read
   as it's drawn, and the noise suppression kind. Right-clicking deafen
   opens the output menu, as Discord's does, and right-clicking the
   soundboard button opens Discord's Soundboard volume slider on its own.
-- Go Live's menu (`call/popups/share.rs`) lists what to share: screen and
+- Go Live's menu lists what to share: screen and
   window previews two to a row, the system dialog where supported and the
   available cameras, which scroll past two rows of previews. The preview
   worker exits when it finishes or the menu closes. Under them, always in
@@ -97,8 +90,8 @@ The call's views and what they do are in `call/`.
   Resolution, Frame rate), then Higher quality's checkbox and the action
   button. Click a row to open its choices, or point at Resolution or
   Frame rate. The list opens beside its row with the current choice
-  ticked. Like a context submenu, it uses `Place::beside` to fit on the
-  right or the left. The menu stays in place and keeps its size.
+  ticked. Like a context submenu, it opens on the
+  right or the left, wherever it fits. The menu stays in place and keeps its size.
   One list shows at a time; a choice is taken and its list closes, as it
   does with the pointer on Higher quality, a source picked, or Escape,
   which closes the menu only after. The audio's list scrolls where many
@@ -154,7 +147,7 @@ The call's views and what they do are in `call/`.
   mutes and volumes per person. Both sliders run from 0% to 400% with
   100% in the middle. Drag a slider to hear changes and release
   to save, or select it with Up or Down and adjust with Left or Right.
-- The dock (`call/dock.rs`) at the sidebar's foot: the connection's state
+- The dock (`dock.rs`) at the sidebar's foot: the connection's state
   and the call's time, the channel line (underlined under the pointer)
   that shows the call, noise suppression's toggle, which turns back on the
   kind last used, leave; with Voice & video's switch on (`dock_people`, off
@@ -170,7 +163,7 @@ The call's views and what they do are in `call/`.
   tiles only affects this window. Server calls offer Invite to Voice
   where permitted. Discord DM and group DM calls have a Region picker
   that displays Automatic until a region is chosen.
-- The connection's details (`call/details.rs`): once the call measures
+- The connection's details (`details.rs`): once the call measures
   its connection, the dock's signal shows the last ping as its tooltip. A
   click on the signal or the dock's status opens the details above the dock.
   Connection shows a ping graph for the last five minutes, the average and
@@ -184,11 +177,11 @@ The call's views and what they do are in `call/`.
   and how the call is secured. What they show is copied
   out of the call only while they or the tooltip show, again each second.
   Their words and graph are the core's `call_details`.
-- A DM's call (`call/dm.rs`) shows above its messages, taking more room
+- A DM's call (`dm.rs`) shows above its messages, taking more room
   while a tile is large: the stage and controls while in it, else who is
   in it with Join the call, or Accept and Decline while it rings. A call
   ringing in a DM that isn't open shows a card at the window's top, its
-  ring round the caller pulsing once a second (`call::dm::Pulse`, drawn
+  ring round the caller pulsing once a second (drawn
   anew 30 times a second only while it rings), and
   switching calls asks first (Escape cancels, Enter confirms). The DM's
   header starts a call or a video call, its buttons greyed while the call
@@ -196,7 +189,7 @@ The call's views and what they do are in `call/`.
   Settings → Sounds can play files of the user's own for the ring and the
   ringback.
 - While the call isn't on screen, the stream watched last, this account's
-  screen or a camera stays in a corner of the window (`call/corner.rs`),
+  screen or a camera stays in a corner of the window (`corner.rs`),
   its title and stop under the pointer; a click returns to the call, a
   drag moves it to the nearest corner. A drag at its grip, the corner of
   it away from the window's, where the pointer takes the shape that
@@ -208,20 +201,53 @@ The call's views and what they do are in `call/`.
   while the window has less room, and its frames are made at it.
 - Sounds play as the core says (joining, leaving, muting, someone
   streaming), and a DM's call rings while it's incoming. Push to talk's
-  sounds are the window's own (`call::push_to_talk`): it hears the key
-  through `yapfast_core::push_to_talk::changes` only during a push-to-talk
-  call.
-- Push to talk and the other keybinds (the root `src/keybinds.rs`,
-  started by `keybinds.rs`, which runs with Settings closed): the
+  sounds are the window's own: it hears the key through
+  `yapfast_core::push_to_talk::changes` only during a push-to-talk call.
+- Push to talk and the other keybinds (the root `src/keybinds/`,
+  started by `crates/yapfast-rune/src/keybinds/`, which runs with Settings closed): the
   keybinds kept in `layout.toml` are watched through the
-  desktop portal's global shortcuts, X11 or Windows' hooks, beside the
+  desktop portal's global shortcuts, X11, or `handy-keys` on Windows and macOS, beside the
   window. In a call, unmuted, the last key of a push to talk keybind
   (told by its scan code) types nothing into the composer it would go
   to; every other key types as ever, held or not.
 
-Only what shows takes frames: a tile's video is mapped while its tile is
-in view, in the corner or popped out, at the size it shows in the window's pixels
-(the display's scale, as the window says it as it opens and moves, times
-the zoom), as a message's video and the camera's preview in Settings
-are; `Video` lays a frame out in those pixels, so one made at its tile's
-size is copied one to one.
+## Files
+
+`crates/yapfast-rune/src/view/call/` draws the call; `area/calls.rs` holds
+its state (`Ui`) and the hooks the window calls: `escape` (a popup closes
+with Escape, the person menu and the share-side list first), `sync` (the
+dock's clock, the incoming ring and its pulse, the share listing and its
+previews, the connection card's stats, the input meter) and `overlays`.
+
+- `dock.rs` is the call's line over the account's card: status, room, the
+  input/output/soundboard/camera/share controls and, with `dock_people` on,
+  the people (eight, then "and N more"). `stage_view.rs` is a voice
+  channel's Join or its stage; `tile_view.rs` the tiles, `stage_controls.rs`
+  the controls under them, and `stage_layout.rs` places tiles without a
+  window.
+- `popups/` opens above the control that asked for it (`.above(key)`), with
+  a backdrop that closes it: the device lists with their volume sliders,
+  input level and noise suppression, Go Live (`share.rs` holds its
+  state, `share_view.rs` the menu and the side lists), the soundboard,
+  More Options (grid view, own camera, non-video people, the region) and
+  someone's volume, opened by a right click on their row or tile.
+- `slider.rs` is the volume track (a drag; 0–400 %, the middle at 100 %).
+- `details.rs` is the connection card (Connection, Privacy, Stream tabs).
+- `dm.rs` shows a DM's call over its messages, the incoming card (a ring
+  that pulses while the tone plays) and the switch modal.
+- `popout.rs` is what a tile popped out of the stage (a button on each tile)
+  shows; `popout_window.rs` is its window: a shared secondary window
+  (`Tx::open_shared_window`) keyed `popout/own`, `popout/stream/{id}` or
+  `popout/person/{id}`, whose view reads the same `Window` as the main one, so
+  it follows the call's frames with no copy. It has the picture, Return to
+  Yapfast (closes it) and Stay On Top / Remove From Top (the window's level,
+  `WindowHandle::set_always_on_top`). Closing it, however, returns the tile
+  to the stage (`on_close`), and the call ending closes it.
+- `corner.rs` is the call while it isn't on screen: the stream watched, this
+  account's screen or someone's camera in a corner (a click returns to the
+  call, a drag to another corner moves it, its grip resizes it and
+  `corner_width` in `layout.toml` keeps the width).
+- `roster.rs` is the card beside a voice channel's sidebar row, while the
+  pointer is on it: who is there, their cameras and LIVE, and how long.
+- Rune has no tooltip or icon API, so controls are small buttons carrying
+  their words.

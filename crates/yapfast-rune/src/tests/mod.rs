@@ -3,18 +3,81 @@
 
 use std::sync::Arc;
 
-use rune::{App, AppSpec, Env, Key, KeyEvent, Mods, Runtime};
+use rune::{App, Env, Key, KeyEvent, Mods, Runtime};
 use yapfast_core::{application::Action, runtime::BackgroundRuntime};
 
+mod animate_kinds;
+mod apply;
+mod arrange;
+mod call_video;
+mod calls_pop;
+mod calls_popups;
+mod channel_settings;
+mod chrome_composer;
+mod chrome_emoji;
+mod chrome_more;
+mod clipboard;
+mod code_blocks;
+mod commands;
+mod ctrl_chords;
+mod desktop;
 mod interactions;
+mod keybinds;
+mod link_dialogs;
+mod media;
+mod menus_place;
+mod message_day;
+mod message_keys;
+mod message_lines;
+mod message_prefs;
 mod messages;
+mod mobile_nav;
+mod mobile_pages;
+mod mobile_settings;
+mod mobile_signin;
+mod peek;
 mod people;
+mod permissions;
+mod picker;
+#[cfg(feature = "plugins")]
+mod plugin_column;
+#[cfg(feature = "plugins")]
+mod plugin_dress;
+#[cfg(feature = "plugins")]
+mod plugin_fold;
+mod plugin_look;
+#[cfg(feature = "plugins")]
+mod plugin_menus;
+#[cfg(feature = "plugins")]
+mod plugin_rows;
+#[cfg(feature = "plugins")]
+mod plugin_tabs;
+#[cfg(feature = "plugins")]
+mod plugins;
+mod profile_account;
+mod profile_editor;
+mod profile_full;
+mod rail;
+mod search_filters;
+mod server_admin;
+mod server_settings;
+mod server_settings_extra;
 mod servers;
+mod servers_a;
 mod settings;
+mod settings_catalog;
+mod shortcuts;
+mod theme_art;
+mod themes;
 mod threads;
+mod times;
+mod title_bar;
+mod updates;
+mod uploads;
+mod viewer_zoom;
 mod voice;
 
-use crate::{client::Client, view, window::Window};
+use crate::{client::Client, window::Window};
 
 fn preview() -> Runtime<Window> {
     let mut runtime = signed_out();
@@ -33,11 +96,9 @@ fn signed_out() -> Runtime<Window> {
 fn signed_out_in(root: std::path::PathBuf) -> Runtime<Window> {
     let runtime = Arc::new(BackgroundRuntime::new().expect("a Tokio runtime"));
     let client = Client::new(runtime, root);
-    let mut spec = AppSpec::without_init("Yapfast", crate::SIZE, view::view);
-    spec.setup = Some(Window::setup);
-    spec.poll = Some(Window::poll);
-    spec.on_key = Some(Window::on_key);
-    let mut runtime = App::new(spec)
+    let spec = crate::app_spec();
+    let mut runtime = crate::keybinds::hear_keys(App::new(spec))
+        .on_modifiers(Window::on_modifiers)
         .init(move || Window::new(client))
         .headless_runtime(
             crate::SIZE,
@@ -50,14 +111,28 @@ fn signed_out_in(root: std::path::PathBuf) -> Runtime<Window> {
     runtime
 }
 
-fn press(runtime: &mut Runtime<Window>, key: &str) {
-    // Allow the virtual row to settle after its height changes.
-    for _ in 0..6 {
+/// Where `key` is once the layout has settled: a virtual row changes its
+/// height and the timeline follows the newest message over some frames.
+pub(super) fn settled(runtime: &mut Runtime<Window>, key: &str) -> (f32, f32) {
+    let mut last = None;
+    for frame in 0..90 {
         runtime.frame(1.0 / 60.0);
+        let now = runtime.find(key);
+        if frame >= 5 && now.is_some() && now == last {
+            break;
+        }
+        last = now;
     }
-    let (x, y) = runtime
+    runtime
         .find(key)
-        .unwrap_or_else(|| panic!("no element {key}"));
+        .unwrap_or_else(|| panic!("no element {key}"))
+}
+
+fn press(runtime: &mut Runtime<Window>, key: &str) {
+    let (x, y) = settled(runtime, key);
+    runtime.pointer_move(x, y);
+    // Hovering can move what is under the pointer; aim again.
+    let (x, y) = settled(runtime, key);
     runtime.pointer_move(x, y);
     runtime.pointer_down(x, y);
     runtime.pointer_up(x, y);
@@ -130,6 +205,7 @@ fn another_room_shows_its_own_draft() {
 #[test]
 fn entering_preview_discards_the_pasted_token() {
     let mut runtime = signed_out();
+    press(&mut runtime, "signin/use-token");
     press(&mut runtime, "signin/token");
     runtime.paste("test-only");
     runtime.frame(1.0 / 60.0);
@@ -211,9 +287,9 @@ fn pressing_a_spoiler_reveals_only_that_span() {
     );
 }
 
-fn menu(runtime: &mut Runtime<Window>, item: &str) {
+pub(super) fn menu(runtime: &mut Runtime<Window>, item: &str) {
     let key = format!("more/{item}");
-    let (x, y) = runtime.find(&key).unwrap();
+    let (x, y) = settled(runtime, &key);
     runtime.pointer_move(x, y);
     runtime.frame(1.0 / 60.0);
     press(runtime, &key);
@@ -310,12 +386,18 @@ fn masked_links_show_the_real_destination_and_cancel_preserves_the_draft() {
     runtime.frame(1.0 / 60.0);
     press(
         &mut runtime,
-        &format!("{}https://example.org/docs", yapfast_core::links::LEAVE),
+        &format!(
+            "{}example.net/https://example.org/docs",
+            yapfast_core::links::LEAVE_AS
+        ),
     );
-    assert_eq!(
-        runtime.state.leaving.as_deref(),
-        Some("https://example.org/docs")
+    // The text shows another site than the link goes to: the question says so.
+    assert!(
+        runtime.state.leaving.as_deref().is_some_and(|id| {
+            yapfast_core::links::masked(id) == Some("https://example.org/docs")
+        })
     );
+    assert!(runtime.find("leaving/warning/0").is_some());
     press(&mut runtime, "leaving/cancel");
     assert_eq!(runtime.state.composer.text, "draft");
     assert!(runtime.state.leaving.is_none());
@@ -402,4 +484,13 @@ fn a_linked_channel_mention_selects_its_room() {
     runtime.frame(1.0 / 60.0);
     press(&mut runtime, &key);
     assert_eq!(runtime.state.client.state().selected.as_ref(), Some(&room));
+}
+
+/// A plugin manifest the test wrote as JSON, which is shorter to write
+/// inline, read as the TOML Yapfast keeps them in.
+#[cfg(feature = "plugins")]
+pub(crate) fn manifest_json(json: &str) -> yapfast_core::plugins::Manifest {
+    let value: serde_json::Value = serde_json::from_str(json).expect("JSON");
+    let text = toml::to_string(&value).expect("TOML");
+    yapfast_core::plugins::Manifest::parse(&text).expect("a manifest")
 }

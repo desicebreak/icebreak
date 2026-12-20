@@ -42,7 +42,7 @@ annoyed me enough to write my own in Rust.
 
 Yapfast does the same job (doing nothing) in about 30 MB. There's no browser
 engine anywhere in it or near it: it talks to Discord's API itself and draws its
-own window with [iced](https://iced.rs), like a game would. Your
+own window with [Rune](https://github.com/anomalyco/rune), like a game would. Your
 servers, DMs, friends, voice and GIFs are all there, and if you know Discord,
 you already know where everything is.
 
@@ -422,8 +422,8 @@ to one.
 <br>
 
 Serein draws with wgpu, which costs more memory before you've opened a single
-channel. Yapfast draws with iced, on the processor by default (WAY lighter) or
-the GPU if you ask. It also does Matrix (from source, for now), DeepFilterNet
+channel. Yapfast draws with Rune, on the GPU by default or the processor if you
+ask (Settings, Advanced, Render with the GPU). It also does Matrix (from source, for now), DeepFilterNet
 noise suppression on top of RNNoise, voice gates, and the cached GIF picker.
 It's still missing a few things, like activities and making server folders.
 
@@ -515,10 +515,10 @@ Yapfast speaks to Discord the way its own apps do, as documented by
 [Discord Userdoccers](https://docs.discord.food), a community effort to
 document the user side of Discord's API. Thanks to everyone who writes it <3
 
-It stands on [iced](https://iced.rs), [LiveKit](https://livekit.io) and WebRTC,
+It stands on [Rune](https://github.com/anomalyco/rune), [LiveKit](https://livekit.io) and WebRTC,
 [matrix-rust-sdk](https://github.com/matrix-org/matrix-rust-sdk) and
 [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet). My patches to
-iced live in [`vendor/`](vendor), with the rest of the code.
+the libraries it uses live in [`vendor/`](vendor), with the rest of the code.
 
 <sub>Yapfast isn't affiliated with or endorsed by Discord Inc. Discord is a
 trademark of Discord Inc.</sub>

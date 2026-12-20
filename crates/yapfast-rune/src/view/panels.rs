@@ -39,6 +39,7 @@ pub fn pins(w: &Window, pins: &Pins) -> El {
                 tr("This channel doesn't have any pinned messages yet.")
             };
             body = body.child(text(empty).font(type_::ROW).color(look.muted).wrap());
+            body = body.child(super::chrome::dialogs::pin_tip(w));
         }
         Some(Ok(list)) => {
             for message in list {
@@ -48,7 +49,7 @@ pub fn pins(w: &Window, pins: &Pins) -> El {
     }
     col()
         .key("pins")
-        .w(WIDTH)
+        .w(w.side(WIDTH))
         .h_full()
         .min_h(0.0)
         .fill(look.sidebar)
@@ -58,6 +59,7 @@ pub fn pins(w: &Window, pins: &Pins) -> El {
                 .h(48.0)
                 .px(12.0)
                 .items_center()
+                .children(w.back_lead())
                 .child(
                     text(tr("Pinned Messages"))
                         .font(type_::TITLE)
@@ -138,6 +140,9 @@ fn pin_card(w: &Window, message: &ChatMessage) -> El {
             &message.body,
         ));
     }
+    if let Some(poll) = &message.poll {
+        card = card.child(super::poll::found_view(w, message, poll));
+    }
     card
 }
 
@@ -176,7 +181,9 @@ pub fn search(w: &Window, search: &Search) -> El {
             "search/sort-rel",
             "Most Relevant",
             SearchSort::Relevant,
-        ));
+        ))
+        .child(el().grow(1.0))
+        .child(super::chrome::search::filters(w, search));
 
     let mut body = col().w_full().padding(12.0).gap(8.0);
     if search.loading || search.indexing {
@@ -194,10 +201,16 @@ pub fn search(w: &Window, search: &Search) -> El {
         );
     } else {
         body = body.child(
-            text(format!("{} — {}", tr("Search Results"), search.total))
+            text(super::chrome::search::count(search))
                 .font(type_::HEADING)
                 .color(look.muted),
         );
+        if let Some(indexing) = super::chrome::search::indexing(w, search) {
+            body = body.child(indexing);
+        }
+        if let Some(bots) = super::chrome::search::bots(w, search) {
+            body = body.child(bots);
+        }
         for hit in &search.results {
             let room_name = hit
                 .thread
@@ -260,6 +273,9 @@ pub fn search(w: &Window, search: &Search) -> El {
                     &hit.message.body,
                 ));
             }
+            if let Some(poll) = &hit.message.poll {
+                card = card.child(super::poll::found_view(w, &hit.message, poll));
+            }
             body = body.child(card);
         }
         let pages = search.total.div_ceil(SEARCH_PAGE).min(SEARCH_PAGES);
@@ -299,7 +315,7 @@ pub fn search(w: &Window, search: &Search) -> El {
 
     col()
         .key("search")
-        .w(WIDTH)
+        .w(w.side(WIDTH))
         .h_full()
         .min_h(0.0)
         .fill(look.sidebar)
@@ -309,6 +325,7 @@ pub fn search(w: &Window, search: &Search) -> El {
                 .h(48.0)
                 .px(12.0)
                 .items_center()
+                .children(w.back_lead())
                 .child(
                     text(tr("Search Results"))
                         .font(type_::TITLE)
@@ -316,16 +333,19 @@ pub fn search(w: &Window, search: &Search) -> El {
                         .grow(1.0)
                         .truncate(),
                 )
-                .child(button(
-                    look,
-                    "search/close",
-                    tr("Close"),
-                    Kind::Plain,
-                    Some(|w| {
-                        w.search_input.replace_text(String::new());
-                        w.dispatch(Action::Search(String::new()));
-                    }),
-                )),
+                .child(
+                    button(
+                        look,
+                        "search/close",
+                        tr("Close"),
+                        Kind::Plain,
+                        Some(|w| {
+                            w.search_input.replace_text(String::new());
+                            w.dispatch(Action::Search(String::new()));
+                        }),
+                    )
+                    .help(tr("Close search")),
+                ),
         )
         .child(line(look))
         .child(sorts)

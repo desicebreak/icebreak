@@ -9,33 +9,50 @@ use yapfast_core::{
 };
 
 use super::kit::{Kind, button};
-use crate::{look::type_, window::Window};
+use crate::{look::type_, plugins::look::Part, window::Window};
 
 pub fn message(w: &Window, message: &ChatMessage, mut body: El, row_el: El) -> El {
     let state = w.client.state();
     let item = &message.item;
     let look = &w.look;
     if state.confirm_delete.as_ref() == Some(item) {
-        let prompt = row()
-            .items_center()
-            .gap(8.0)
-            .child(text(tr("Delete Message")).font(type_::ROW).color(look.text))
-            .child(button(
-                look,
-                "delete/cancel",
-                tr("Cancel"),
-                Kind::Plain,
-                Some(|w| w.dispatch(Action::CancelDelete)),
-            ))
+        let prompt = col()
+            .key("delete/prompt")
+            .w(w.card_width(380.0))
+            .gap(6.0)
             .child(
-                button(
-                    look,
-                    "delete/confirm",
-                    tr("Delete"),
-                    Kind::Plain,
-                    Some(|w| w.dispatch(Action::ConfirmDelete)),
-                )
-                .fill(look.danger),
+                text(tr("Delete Message"))
+                    .font(type_::NAME)
+                    .color(look.text),
+            )
+            .child(
+                text(tr("Are you sure you want to delete this message?"))
+                    .font(type_::ROW)
+                    .color(look.secondary)
+                    .wrap(),
+            )
+            .child(super::chrome::dialogs::delete_tip(w))
+            .child(
+                row()
+                    .items_center()
+                    .gap(8.0)
+                    .child(button(
+                        look,
+                        "delete/cancel",
+                        tr("Cancel"),
+                        Kind::Plain,
+                        Some(|w| w.dispatch(Action::CancelDelete)),
+                    ))
+                    .child(
+                        button(
+                            look,
+                            "delete/confirm",
+                            tr("Delete"),
+                            Kind::Plain,
+                            Some(|w| w.dispatch(Action::ConfirmDelete)),
+                        )
+                        .fill(look.danger),
+                    ),
             );
         return row_el.child(body.child(prompt));
     }
@@ -47,13 +64,22 @@ pub fn message(w: &Window, message: &ChatMessage, mut body: El, row_el: El) -> E
             || message.can_pin
             || message.can_forward)
     {
-        return row_el.child(body);
+        if message.deleted {
+            return row_el.child(body);
+        }
+        let target = item.clone();
+        return row_el
+            .on_secondary_press(move |w: &mut Window, press, _| {
+                w.open_message_menu(&target, (press.x, press.y));
+            })
+            .child(body);
     }
     if w.menu.as_ref() == Some(item) {
-        let mut actions = row().gap(4.0).items_center().wrap();
+        let mut actions = row().gap(4.0).items_center().flex_wrap();
         let choice =
             |name: &str, label: &str, action: fn(String) -> Action, focus: Option<&'static str>| {
                 let item = item.clone();
+                let skippable = name == "delete";
                 row()
                     .key(format!("action/{name}"))
                     .role("button")
@@ -69,12 +95,16 @@ pub fn message(w: &Window, message: &ChatMessage, mut body: El, row_el: El) -> E
                     .on_press(move |w: &mut Window, tx: &mut Tx| {
                         w.menu = None;
                         w.dispatch(action(item.clone()));
+                        // Shift skips the question, as the dialog says.
+                        if skippable && tx.mods().shift {
+                            w.dispatch(Action::ConfirmDelete);
+                        }
                         if let Some(key) = focus {
                             tx.focus_when_shown(key, false);
                         }
                     })
             };
-        if message.can_reply {
+        if message.can_reply && !w.plugin_hides(Part::MessageReply) {
             actions = actions.child(choice(
                 "reply",
                 tr("Reply"),
@@ -86,6 +116,7 @@ pub fn message(w: &Window, message: &ChatMessage, mut body: El, row_el: El) -> E
             actions = actions.child(choice("edit", tr("Edit"), Action::Edit, Some("edit/field")));
         }
         if message.can_react
+            && !w.plugin_hides(Part::MessageReact)
             && state
                 .selected
                 .as_deref()
@@ -134,6 +165,7 @@ pub fn message(w: &Window, message: &ChatMessage, mut body: El, row_el: El) -> E
         body = body.child(actions);
     }
     let id: std::rc::Rc<str> = item.as_str().into();
+    let id_menu = item.clone();
     let toggle = move |w: &mut Window| {
         w.menu = if w.menu.as_deref() == Some(id.as_ref()) {
             None
@@ -151,7 +183,7 @@ pub fn message(w: &Window, message: &ChatMessage, mut body: El, row_el: El) -> E
         .radius(5.0)
         .hover(look.active)
         .group_opacity(
-            if w.menu.as_ref() == Some(item) {
+            if w.menu.as_ref() == Some(item) || super::message_keys::keyed(w, item) {
                 1.0
             } else {
                 0.0
@@ -160,15 +192,24 @@ pub fn message(w: &Window, message: &ChatMessage, mut body: El, row_el: El) -> E
         )
         .child(text("⋯").font(type_::TITLE).color(look.secondary))
         .on_press(toggle.clone());
-    row_el
+    let row_el = row_el
         .hover_group()
-        .on_secondary_press(move |w: &mut Window, _, _| toggle(w))
-        .child(body)
-        .child(more)
+        .on_secondary_press(move |w: &mut Window, press, _| {
+            w.open_message_menu(&id_menu, (press.x, press.y));
+        })
+        .child(body);
+    if w.plugin_hides(Part::MessageMore) {
+        row_el
+    } else {
+        row_el.child(more)
+    }
 }
 
 pub fn reply(w: &Window, composer: El) -> El {
-    let Some(Compose::Reply { author, body, .. }) = w.client.state().compose() else {
+    let Some(Compose::Reply {
+        author, body, ping, ..
+    }) = w.client.state().compose()
+    else {
         return composer;
     };
     let look = &w.look;
@@ -188,13 +229,8 @@ pub fn reply(w: &Window, composer: El) -> El {
                         .grow(1.0)
                         .truncate(),
                 )
-                .child(button(
-                    look,
-                    "reply/cancel",
-                    tr("Cancel"),
-                    Kind::Plain,
-                    Some(|w| w.dispatch(Action::CancelCompose)),
-                )),
+                .child(super::chrome::composer::ping_toggle(w, *ping))
+                .child(super::chrome::composer::cancel_reply(w)),
         )
         .child(composer)
 }
@@ -218,22 +254,28 @@ pub fn editor(w: &Window) -> El {
         )
         .child(
             row()
-                .gap(6.0)
-                .child(button(
-                    look,
-                    "edit/cancel",
-                    tr("Cancel"),
-                    Kind::Plain,
-                    Some(|w| w.dispatch(Action::CancelEdit)),
-                ))
-                .child(button(
-                    look,
-                    "edit/save",
-                    tr("Save"),
-                    Kind::Primary,
-                    Some(save),
-                )),
+                .gap(4.0)
+                .child(hint(look, tr("escape to")))
+                .child(hint_link(look, "edit/cancel", tr("cancel"), |w| {
+                    w.dispatch(Action::CancelEdit);
+                }))
+                .child(hint(look, tr("\u{2022} enter to")))
+                .child(hint_link(look, "edit/save", tr("save"), save)),
         )
+}
+
+fn hint(look: &crate::look::Look, words: &str) -> El {
+    text(words).font(type_::SMALL).color(look.muted)
+}
+
+fn hint_link(look: &crate::look::Look, key: &str, words: &str, press: fn(&mut Window)) -> El {
+    row()
+        .key(key)
+        .role("button")
+        .label(words)
+        .focusable(true)
+        .child(text(words).font(type_::SMALL).color(look.accent))
+        .on_press(press)
 }
 
 fn save(w: &mut Window) {

@@ -497,7 +497,7 @@ for everyone.
 
 Edit channel, in a channel's or category's menu, opens its settings over
 the window, as Discord's client does (`application/channel_settings/`,
-`crates/yapfast-iced/src/channel_settings.rs`), with the server settings'
+`crates/yapfast-rune/src/view/channel_settings/`), with the server settings'
 frame and
 unsaved changes bar. The menu offers it with Manage Channels or Manage
 Permissions (Discord's Manage Roles) there, and each page shows only with
@@ -580,7 +580,7 @@ kicks, bans, and voice), channel changes and server settings' saves:
 60003 sends `Live::MfaRequired` and waits for the prompt's answer, then
 runs it again inside the token's scope, so whatever asked keeps waiting
 for its usual answer. The prompt (`application/mfa.rs`,
-`crates/yapfast-iced/src/mfa.rs`)
+`crates/yapfast-rune/src/view/mfa.rs`)
 starts at Discord's first method and lists the rest under "Verify with
 something else", as Discord's does: a code from an authenticator app or a
 text, six digits; the password; or a backup code, eight to eleven

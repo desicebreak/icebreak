@@ -1,11 +1,11 @@
 //! Discord server onboarding questions and membership verification (rules
 //! screening) screen (`AppState::onboarding`).
 
-use rune::{El, ScrollSpec, col, el, row, text};
+use rune::{Align, El, ScrollSpec, col, el, row, text, text_input};
 use yapfast_core::{
     application::{Action, OnboardingScreen},
     chat::{VerificationAnswer, VerificationKind},
-    i18n::tr,
+    i18n::{fill, tr},
 };
 
 use super::kit::{Kind, button, line, small_button};
@@ -15,7 +15,14 @@ use crate::{look::type_, window::Window};
 pub fn view(w: &Window, screen: &OnboardingScreen) -> El {
     let look = &w.look;
     let total = screen.total_steps().max(1);
-    let step_num = (screen.step + 1).min(total);
+    let step_label = if screen.on_verification() {
+        tr("Before you can talk here...").to_owned()
+    } else {
+        fill(
+            tr("Question {0} of {1}"),
+            &[&(screen.step + 1).min(total), &total],
+        )
+    };
 
     let header = row()
         .key("onboarding/header")
@@ -25,14 +32,11 @@ pub fn view(w: &Window, screen: &OnboardingScreen) -> El {
         .gap(8.0)
         .items_center()
         .child(
-            text(format!(
-                "{} — Step {step_num} of {total}",
-                screen.server_name
-            ))
-            .font(type_::TITLE)
-            .color(look.text)
-            .grow(1.0)
-            .truncate(),
+            text(format!("{} — {step_label}", screen.server_name))
+                .font(type_::TITLE)
+                .color(look.text)
+                .grow(1.0)
+                .truncate(),
         )
         .child(small_button(
             look,
@@ -45,20 +49,44 @@ pub fn view(w: &Window, screen: &OnboardingScreen) -> El {
     let mut body = col().w_full().padding(20.0).gap(12.0);
     if screen.loading {
         body = body.child(
-            text("Loading onboarding…")
+            text(tr("Loading server onboarding..."))
                 .font(type_::ROW)
                 .color(look.muted),
         );
+    } else if screen.total_steps() == 0 {
+        body = body.child(
+            text(
+                screen
+                    .error
+                    .clone()
+                    .unwrap_or_else(|| tr("Nothing to complete right now.").to_owned()),
+            )
+            .font(type_::ROW)
+            .color(look.danger),
+        );
     } else if let Some(prompt) = screen.current_prompt() {
-        let mut head = row().gap(8.0).items_center().child(
+        let head = row().gap(8.0).items_center().child(
             text(prompt.title.clone())
                 .font(type_::TITLE)
                 .color(look.text),
         );
-        if prompt.required {
-            head = head.child(text("Required").font(type_::SMALL).color(look.danger));
-        }
-        body = body.child(head);
+        body = body.child(head).child(
+            text(if prompt.required && prompt.single_select {
+                tr("Required. Choose one.")
+            } else if prompt.required {
+                tr("Required. Choose at least one.")
+            } else if prompt.single_select {
+                tr("Choose one.")
+            } else {
+                tr("Choose all that apply.")
+            })
+            .font(type_::SMALL)
+            .color(if prompt.required {
+                look.danger
+            } else {
+                look.secondary
+            }),
+        );
         let picked = screen.selected_for(&prompt.id);
         for opt in &prompt.options {
             let chosen = picked.iter().any(|id| id == &opt.id);
@@ -129,11 +157,11 @@ pub fn view(w: &Window, screen: &OnboardingScreen) -> El {
                     rules = rules.child(small_button(
                         look,
                         format!("onboarding/terms/{idx}"),
-                        if agreed {
-                            "Agreed to rules"
-                        } else {
-                            "I have read and agree to the rules"
-                        },
+                        format!(
+                            "{} {}",
+                            if agreed { "☑" } else { "☐" },
+                            tr("I have read and agree to the rules")
+                        ),
                         if agreed { Kind::Primary } else { Kind::Plain },
                         move |w| {
                             w.dispatch(Action::SetVerificationTerms {
@@ -176,9 +204,35 @@ pub fn view(w: &Window, screen: &OnboardingScreen) -> El {
                     }
                     body = body.child(choices);
                 }
-                VerificationKind::TextInput
-                | VerificationKind::Paragraph
-                | VerificationKind::Other(_) => {
+                VerificationKind::TextInput | VerificationKind::Paragraph => {
+                    let mut card = col()
+                        .w_full()
+                        .padding(12.0)
+                        .gap(4.0)
+                        .radius(8.0)
+                        .fill(look.raised)
+                        .child(text(field.label.clone()).font(type_::NAME).color(look.text));
+                    if let Some(edit) = w.areas.server_admin.answers.get(idx) {
+                        card = card.child(
+                            text_input(edit, type_::ROW)
+                                .key(format!("onboarding/answer/{idx}"))
+                                .label(tr("Write your answer..."))
+                                .placeholder(tr("Write your answer..."), look.faint)
+                                .align_y(Align::Center)
+                                .color(look.text)
+                                .w_full()
+                                .h(36.0)
+                                .px(10.0)
+                                .radius(6.0)
+                                .fill(look.field)
+                                .on_edit(move |w: &mut Window| {
+                                    &mut w.areas.server_admin.answers[idx]
+                                }),
+                        );
+                    }
+                    body = body.child(card);
+                }
+                VerificationKind::Other(_) => {
                     body = body.child(
                         col()
                             .w_full()
@@ -213,7 +267,11 @@ pub fn view(w: &Window, screen: &OnboardingScreen) -> El {
         footer = footer.child(button(
             look,
             "onboarding/finish",
-            tr("Finish"),
+            if screen.submitting {
+                tr("Submitting...")
+            } else {
+                tr("Finish")
+            },
             Kind::Primary,
             can_advance.then_some(|w: &mut Window| w.dispatch(Action::SubmitOnboarding)),
         ));
@@ -221,7 +279,15 @@ pub fn view(w: &Window, screen: &OnboardingScreen) -> El {
         footer = footer.child(button(
             look,
             "onboarding/next",
-            tr("Next"),
+            if screen.submitting {
+                tr("Saving...")
+            } else if screen.current_prompt().is_some_and(|prompt| {
+                !prompt.required && screen.selected_for(&prompt.id).is_empty()
+            }) {
+                tr("Skip")
+            } else {
+                tr("Next")
+            },
             Kind::Primary,
             can_advance.then_some(|w: &mut Window| w.dispatch(Action::OnboardingNext)),
         ));
@@ -249,4 +315,53 @@ pub fn view(w: &Window, screen: &OnboardingScreen) -> El {
         )
         .child(line(look))
         .child(footer)
+}
+
+/// Banner shown above a server's conversation while onboarding or
+/// membership verification is still unfinished (e.g. after dismissing the
+/// flow).
+pub fn banner(w: &Window) -> Option<El> {
+    let look = &w.look;
+    let server = w.client.state().pending_server_onboarding()?;
+    let (words, label) = if server.pending_verification {
+        (
+            tr("You must complete a few more steps before you can talk in this server."),
+            tr("Complete"),
+        )
+    } else {
+        (
+            tr("Finish this server's onboarding questions to customize your channels and roles."),
+            tr("Start"),
+        )
+    };
+    let id = server.id.clone();
+    Some(
+        row()
+            .key("onboarding/banner")
+            .w_full()
+            .px(16.0)
+            .py(6.0)
+            .gap(12.0)
+            .items_center()
+            .fill(look.raised)
+            .child(
+                text(words)
+                    .font(type_::ROW)
+                    .color(look.text)
+                    .grow(1.0)
+                    .wrap(),
+            )
+            .child(small_button(
+                look,
+                "onboarding/banner-open",
+                label,
+                Kind::Primary,
+                move |w| {
+                    w.dispatch(Action::OpenOnboarding {
+                        server: id.clone(),
+                        edit_prompts: false,
+                    });
+                },
+            )),
+    )
 }

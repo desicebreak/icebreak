@@ -11,6 +11,7 @@ use yapfast_core::{
 use super::kit::{Kind, button, line, small_button};
 use crate::{
     look::{rgb, type_},
+    plugins::look::Surface,
     window::Window,
 };
 
@@ -191,9 +192,28 @@ pub fn mentions_bar(w: &Window) -> Option<El> {
     }
     let look = &w.look;
     let mut rows = col().w_full().gap(2.0);
+    let mut previous: Option<(bool, bool)> = None;
     for (idx, cand) in suggestions.into_iter().enumerate() {
         let label = format!("{}{}", cand.sigil(), cand.name);
-        let detail = cand.username.clone().unwrap_or_default();
+        let detail = match cand.mention.as_str() {
+            "@everyone" => tr("Everyone in this channel").to_owned(),
+            "@here" => tr("Everyone online here").to_owned(),
+            _ => cand.username.clone().unwrap_or_default(),
+        };
+        if previous != Some((cand.group, cand.channel)) {
+            previous = Some((cand.group, cand.channel));
+            rows = rows.child(
+                row().px(10.0).child(
+                    text(match (cand.group, cand.channel) {
+                        (false, _) => tr("MEMBERS"),
+                        (true, false) => tr("ROLES"),
+                        (true, true) => tr("CHANNELS"),
+                    })
+                    .font(type_::SMALL)
+                    .color(look.muted),
+                ),
+            );
+        }
         let ink = cand.color.map_or(look.text, rgb);
         let picked = cand;
         let mut item = row()
@@ -253,7 +273,7 @@ pub fn tools_bar(w: &Window) -> Option<El> {
         strip = strip.child(small_button(
             look,
             "composer/create-poll",
-            tr("Create a Poll"),
+            tr("Create Poll"),
             Kind::Primary,
             |w| {
                 w.composer_tools.tools_open = false;
@@ -275,6 +295,52 @@ pub fn tools_bar(w: &Window) -> Option<El> {
                 });
             },
         ));
+    }
+    strip = strip.child(small_button(
+        look,
+        "composer/open-emoji",
+        tr("Emoji"),
+        Kind::Plain,
+        |w| w.open_picker(super::picker::PickerTab::Emoji),
+    ));
+    if w.client.state().can_pick_gifs() {
+        strip = strip.child(small_button(
+            look,
+            "composer/open-gifs",
+            tr("GIFs"),
+            Kind::Plain,
+            |w| w.open_picker(super::picker::PickerTab::Gifs),
+        ));
+    }
+    if w.client.state().can_pick_stickers() {
+        strip = strip.child(small_button(
+            look,
+            "composer/open-stickers",
+            tr("Stickers"),
+            Kind::Plain,
+            |w| w.open_picker(super::picker::PickerTab::Stickers),
+        ));
+    }
+    // What plugins add to the attach menu, each named with its plugin.
+    if let Some(room) = w.client.state().selected.clone() {
+        for (at, added) in w
+            .plugin_surface_rows(Surface::Attach, &room)
+            .into_iter()
+            .enumerate()
+        {
+            let key = added.key;
+            let credit = added.subtitle.unwrap_or_default();
+            strip = strip.child(small_button(
+                look,
+                format!("composer/plugin/{at}"),
+                format!("{} \u{b7} {credit}", added.label),
+                Kind::Plain,
+                move |w| {
+                    w.composer_tools.tools_open = false;
+                    w.plugin_menu_row(&key);
+                },
+            ));
+        }
     }
     for &emoji in QUICK_EMOJI {
         strip = strip.child(small_button(
@@ -323,8 +389,8 @@ pub fn poll_modal(w: &Window, draft: &PollDraft) -> El {
         let mut r = row().w_full().gap(6.0).items_center().child(
             text_input(edit, type_::ROW)
                 .key(format!("poll-draft/answer/{id}"))
-                .label(format!("Answer {}", index + 1))
-                .placeholder(format!("Answer {}", index + 1), look.faint)
+                .label(tr("Type your answer"))
+                .placeholder(tr("Type your answer"), look.faint)
                 .align_y(Align::Center)
                 .color(look.text)
                 .grow(1.0)
@@ -335,13 +401,16 @@ pub fn poll_modal(w: &Window, draft: &PollDraft) -> El {
                 .on_edit(move |w: &mut Window| &mut w.composer_tools.poll_answers[index].1),
         );
         if draft.answers.len() > 1 {
-            r = r.child(small_button(
-                look,
-                format!("poll-draft/remove/{id}"),
-                "×",
-                Kind::Plain,
-                move |w| w.dispatch(Action::EditPoll(PollEdit::RemoveAnswer(index))),
-            ));
+            r = r.child(
+                small_button(
+                    look,
+                    format!("poll-draft/remove/{id}"),
+                    "×",
+                    Kind::Plain,
+                    move |w| w.dispatch(Action::EditPoll(PollEdit::RemoveAnswer(index))),
+                )
+                .help(tr("Remove answer")),
+            );
         }
         answers_col = answers_col.child(r);
     }
@@ -358,10 +427,13 @@ pub fn poll_modal(w: &Window, draft: &PollDraft) -> El {
     let mut durations = row().w_full().gap(6.0).wrap();
     for (idx, &hours) in POLL_HOURS.iter().enumerate() {
         let label = match hours {
-            h if h < 24 => format!("{h}h"),
-            24 => "1d".to_owned(),
-            h if h % 168 == 0 => format!("{}w", h / 168),
-            h => format!("{}d", h / 24),
+            1 => tr("1 hour"),
+            4 => tr("4 hours"),
+            8 => tr("8 hours"),
+            24 => tr("1 day"),
+            72 => tr("3 days"),
+            168 => tr("1 week"),
+            _ => tr("2 weeks"),
         };
         durations = durations.child(small_button(
             look,
@@ -380,12 +452,12 @@ pub fn poll_modal(w: &Window, draft: &PollDraft) -> El {
     let mut body = col()
         .w_full()
         .gap(10.0)
-        .child(text("QUESTION").font(type_::HEADING).color(look.muted))
+        .child(text(tr("QUESTION")).font(type_::HEADING).color(look.muted))
         .child(
             text_input(&w.composer_tools.poll_question, type_::ROW)
                 .key("poll-draft/question")
-                .label("Question")
-                .placeholder("What question do you want to ask?", look.faint)
+                .label(tr("QUESTION"))
+                .placeholder(tr("What question do you want to ask?"), look.faint)
                 .align_y(Align::Center)
                 .color(look.text)
                 .w_full()
@@ -395,7 +467,7 @@ pub fn poll_modal(w: &Window, draft: &PollDraft) -> El {
                 .fill(look.field)
                 .on_edit(|w: &mut Window| &mut w.composer_tools.poll_question),
         )
-        .child(text("ANSWERS").font(type_::HEADING).color(look.muted))
+        .child(text(tr("ANSWERS")).font(type_::HEADING).color(look.muted))
         .child(answers_col)
         .child(text("DURATION").font(type_::HEADING).color(look.muted))
         .child(durations)
@@ -423,14 +495,8 @@ pub fn poll_modal(w: &Window, draft: &PollDraft) -> El {
         body = body.child(text(msg.to_owned()).font(type_::SMALL).color(look.danger));
     }
 
-    let modal = col()
-        .key("poll-draft/modal")
-        .w(460.0)
-        .h(520.0)
-        .padding(16.0)
+    let modal = super::kit::modal_card(w, "poll-draft/modal", 460.0, 520.0)
         .gap(12.0)
-        .radius(12.0)
-        .fill(look.sidebar)
         .child(header)
         .child(line(look))
         .child(

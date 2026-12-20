@@ -171,7 +171,7 @@ repository are both made on disk, read through `file://`, and the catalog is
 checked entry by entry while the install is compared with the entry that listed
 it.
 
-The Settings → Plugins page itself is checked in `src/ui/tests.rs`: binding the
+The Settings → Plugins page itself is checked in `crates/yapfast-rune/src/tests/plugins.rs`: binding the
 window gives the page the runtime, and a view handed over while it is open is
 what it draws.
 

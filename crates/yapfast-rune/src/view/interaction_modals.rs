@@ -4,7 +4,7 @@
 use rune::{Align, El, ScrollSpec, col, el, row, text, text_input};
 use yapfast_core::{
     application::{Action, InteractionModal, ModalField, SelectMenu},
-    i18n::tr,
+    i18n::{self, tr},
 };
 
 use super::kit::{Kind, button, line, small_button};
@@ -16,6 +16,7 @@ use crate::{
 const TEXT_INPUT: u64 = 4;
 const TEXT_DISPLAY: u64 = 10;
 const FILE_UPLOAD: u64 = 19;
+const UNSUPPORTED: u64 = 0;
 const RADIO_GROUP: u64 = 21;
 const CHECKBOX_GROUP: u64 = 22;
 const CHECKBOX: u64 = 23;
@@ -29,7 +30,16 @@ pub fn select_modal(w: &Window, menu: &SelectMenu) -> El {
         menu.label.clone()
     };
     let mut list = col().w_full().gap(4.0);
+    let query = menu.query.to_lowercase();
+    let mut shown = 0;
     for (idx, choice) in menu.choices.iter().enumerate() {
+        if !query.is_empty()
+            && !choice.label.to_lowercase().contains(&query)
+            && !choice.description.to_lowercase().contains(&query)
+        {
+            continue;
+        }
+        shown += 1;
         let mut label_col = col().grow(1.0).gap(2.0).child(
             text(if choice.emoji.is_empty() {
                 choice.label.clone()
@@ -75,6 +85,16 @@ pub fn select_modal(w: &Window, menu: &SelectMenu) -> El {
                 .on_press(move |w: &mut Window| w.dispatch(Action::ToggleSelect(idx))),
         );
     }
+    if shown == 0 {
+        list = list.child(
+            row().w_full().h(40.0).center().child(
+                text(tr("No matching options."))
+                    .key("select/empty")
+                    .font(type_::ROW)
+                    .color(look.secondary),
+            ),
+        );
+    }
 
     let mut footer = row().w_full().justify_end().gap(8.0).child(button(
         look,
@@ -93,14 +113,8 @@ pub fn select_modal(w: &Window, menu: &SelectMenu) -> El {
         ));
     }
 
-    let modal = col()
-        .key("select/modal")
-        .w(420.0)
-        .h(420.0)
-        .padding(16.0)
+    let modal = super::kit::modal_card(w, "select/modal", 420.0, 420.0)
         .gap(10.0)
-        .radius(12.0)
-        .fill(look.sidebar)
         .child(text(title).font(type_::TITLE).color(look.text))
         .child(
             text_input(&w.interactions_ui.select_query, type_::ROW)
@@ -139,19 +153,23 @@ pub fn interaction_modal(w: &Window, modal: &InteractionModal) -> El {
     for (idx, field) in modal.fields.iter().enumerate() {
         fields_col = fields_col.child(modal_field(w, idx, field));
     }
+    if !modal.supported {
+        fields_col = fields_col.child(
+            text(tr(
+                "This form has a part Yapfast can't fill yet. Use it in Discord.",
+            ))
+            .font(type_::SMALL)
+            .color(look.danger)
+            .wrap(),
+        );
+    }
     if let Some(err) = &modal.error {
         fields_col = fields_col.child(text(err.clone()).font(type_::SMALL).color(look.danger));
     }
 
     let can_submit = modal.supported && !modal.saving();
-    let box_el = col()
-        .key("bot-modal/container")
-        .w(480.0)
-        .h(480.0)
-        .padding(16.0)
+    let box_el = super::kit::modal_card(w, "bot-modal/container", 480.0, 480.0)
         .gap(12.0)
-        .radius(12.0)
-        .fill(look.sidebar)
         .child(
             row()
                 .w_full()
@@ -197,7 +215,11 @@ pub fn interaction_modal(w: &Window, modal: &InteractionModal) -> El {
                 .child(button(
                     look,
                     "bot-modal/submit",
-                    tr("Submit"),
+                    if modal.saving() {
+                        tr("Submitting…")
+                    } else {
+                        tr("Submit")
+                    },
                     Kind::Primary,
                     can_submit.then_some(|w: &mut Window| w.dispatch(Action::SubmitModal)),
                 )),
@@ -257,12 +279,23 @@ fn modal_field(w: &Window, idx: usize, field: &ModalField) -> El {
         3 | 5..=8 => {
             let summary = if field.values.is_empty() {
                 if field.placeholder.is_empty() {
-                    "Select…".to_owned()
+                    tr("Make a selection").to_owned()
                 } else {
                     field.placeholder.clone()
                 }
             } else {
-                field.values.join(", ")
+                field
+                    .values
+                    .iter()
+                    .map(|value| {
+                        field
+                            .options
+                            .iter()
+                            .find(|option| option.value == *value)
+                            .map_or(value.as_str(), |option| option.label.as_str())
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", ")
             };
             group = group.child(
                 row()
@@ -346,10 +379,13 @@ fn modal_field(w: &Window, idx: usize, field: &ModalField) -> El {
             ));
         }
         FILE_UPLOAD => {
+            group = group.child(file_upload(w, idx, field));
+        }
+        UNSUPPORTED => {
             group = group.child(
-                text(format!("{} file(s) attached", field.files.len()))
+                text(tr("Yapfast can't fill this part yet."))
                     .font(type_::SMALL)
-                    .color(look.muted),
+                    .color(look.secondary),
             );
         }
         _ => {
@@ -376,4 +412,82 @@ fn backdrop(key: &str, modal: El, dismiss: fn(&mut Window)) -> El {
                 .on_press(dismiss),
         )
         .child(el().w_full().h_full().center().child(modal))
+}
+
+/// A file upload: the files chosen, each with Remove, and Choose files
+/// while there's room for more.
+fn file_upload(w: &Window, idx: usize, field: &ModalField) -> El {
+    let look = &w.look;
+    let saving = w
+        .client
+        .state()
+        .interaction_modal
+        .as_ref()
+        .is_some_and(InteractionModal::saving);
+    let mut files = col().w_full().gap(6.0);
+    for (file, path) in field.files.iter().enumerate() {
+        let name = path
+            .file_name()
+            .unwrap_or(path.as_os_str())
+            .to_string_lossy()
+            .into_owned();
+        let mut line = row()
+            .w_full()
+            .h(36.0)
+            .px(10.0)
+            .gap(8.0)
+            .items_center()
+            .radius(6.0)
+            .fill(look.field)
+            .child(
+                text(name)
+                    .font(type_::ROW)
+                    .color(look.text)
+                    .grow(1.0)
+                    .truncate(),
+            );
+        if !saving {
+            line = line.child(small_button(
+                look,
+                format!("bot-modal/file-remove/{idx}/{file}"),
+                tr("Remove"),
+                Kind::Plain,
+                move |w| w.dispatch(Action::RemoveModalFile { index: idx, file }),
+            ));
+        }
+        files = files.child(line);
+    }
+    if field.files.len() < field.max_values {
+        let face = row()
+            .key(format!("bot-modal/choose-files/{idx}"))
+            .role("button")
+            .label(tr("Choose files"))
+            .focusable(!saving)
+            .w_full()
+            .h(48.0)
+            .gap(8.0)
+            .center()
+            .radius(8.0)
+            .border(1.0, look.line)
+            .hover(look.hover)
+            .child(text(tr("Choose files")).font(type_::NAME).color(look.text))
+            .child(
+                text(i18n::fill(tr("Up to {}"), &[&field.max_values]))
+                    .font(type_::SMALL)
+                    .color(look.secondary),
+            );
+        files = files.child(if saving {
+            face
+        } else {
+            face.on_press(move |w: &mut Window| w.pick_modal_files(idx))
+        });
+    }
+    files
+}
+
+impl Window {
+    /// The system's file dialog for a bot form's file upload.
+    fn pick_modal_files(&mut self, index: usize) {
+        self.ask(crate::dialogs::Ask::ModalFiles(index));
+    }
 }

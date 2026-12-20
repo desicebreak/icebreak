@@ -256,7 +256,7 @@ member record is still
 `pending` under `MEMBER_VERIFICATION_GATE_ENABLED`, opening the server opens
 the onboarding and membership verification flow in place of the conversation
 (`yapfast-discord/src/onboarding.rs`, `application/onboarding.rs`,
-`yapfast-iced/src/onboarding.rs`).
+`yapfast-rune/src/view/onboarding.rs`).
 
 - `GET /guilds/{id}/onboarding` loads the server's prompts and options;
   `POST /guilds/{id}/onboarding-responses` submits initial answers (or `PUT`
@@ -582,9 +582,7 @@ pictures and link previews shrink to fit its width, worked out again once it's
 resized, and its videos play in place as the timeline's do. Files dragged
 over it go with its message, and
 the card saying where moves over it; the rest of the window takes them for the
-channel. Wayland's data device says where the pointer is; winit doesn't on X11
-and Windows, so Yapfast asks the X server, or Windows, while files hover. Its
-button shows it in place of the channel, and closing it, or opening another
+channel. Its button shows it in place of the channel, and closing it, or opening another
 channel, brings the member list back. A thread the account isn't in is read
 with `GET /channels/{id}` and listed while it shows, so it reads and marks read
 like any other; writing in it joins it, as Discord does. The side panel
@@ -657,7 +655,7 @@ a message's menu, the list of threads' Create button (which uses the
 channel named by the list, and its empty list's Create Thread), and Create Thread in the composer's + menu, which
 then also holds Upload a File. Each opens Discord's "New Thread" form beside
 the channel, in place of its member list (`application/threads.rs`,
-`new_thread_view` in `crates/yapfast-iced/src/thread.rs`): Thread Name, up
+`crates/yapfast-rune/src/view/new_thread.rs`): Thread Name, up
 to 100 characters;
 Private Thread, "Only people you invite and moderators can see"; and the
 first message, "Enter a message to start the conversation!", which takes

@@ -2,7 +2,7 @@
 
 use rune::{El, col, el, row, text};
 use yapfast_core::{
-    application::{Action, Navigation},
+    application::{Action, DmScreen, Navigation},
     chat::MentionsQuery,
     i18n::tr,
 };
@@ -64,15 +64,7 @@ impl Window {
     pub(crate) fn refresh_inbox(&mut self, tab: InboxTab) {
         match tab {
             InboxTab::Unreads => {
-                let ids: Vec<String> = self
-                    .client
-                    .state()
-                    .rooms
-                    .iter()
-                    .filter(|r| r.unread > 0)
-                    .take(20)
-                    .map(|r| r.id.clone())
-                    .collect();
+                let ids = super::chrome::unreads::first_ids(self);
                 if !ids.is_empty() {
                     self.dispatch(Action::LoadUnreads(ids));
                 }
@@ -105,9 +97,11 @@ pub fn panel(w: &Window) -> El {
         .h(48.0)
         .px(12.0)
         .items_center()
+        .children(w.back_lead())
         .gap(6.0)
         .child(text(tr("Inbox")).font(type_::TITLE).color(look.text))
         .child(el().grow(1.0))
+        .child(head_buttons(w, tab))
         .child(small_button(
             look,
             "inbox/tab-unreads",
@@ -135,13 +129,13 @@ pub fn panel(w: &Window) -> El {
         }));
 
     let body = match tab {
-        InboxTab::Unreads => unreads_body(w),
+        InboxTab::Unreads => super::chrome::unreads::body(w),
         InboxTab::Mentions => mentions_body(w),
     };
 
     col()
         .key("inbox/panel")
-        .w(360.0)
+        .w(w.side(360.0))
         .h_full()
         .min_h(0.0)
         .fill(look.sidebar)
@@ -159,104 +153,6 @@ pub fn panel(w: &Window) -> El {
         )
 }
 
-fn unreads_body(w: &Window) -> El {
-    let look = &w.look;
-    let state = w.client.state();
-    let unread_rooms: Vec<_> = state.rooms.iter().filter(|r| r.unread > 0).collect();
-    if unread_rooms.is_empty() {
-        return text("You're all caught up!")
-            .font(type_::ROW)
-            .color(look.muted);
-    }
-    let mut list = col().w_full().gap(10.0);
-    for room in unread_rooms {
-        let rid = room.id.clone();
-        let rid_open = room.id.clone();
-        let mut card = col()
-            .key(format!("inbox/unread/{}", room.id))
-            .w_full()
-            .padding(10.0)
-            .gap(6.0)
-            .radius(8.0)
-            .fill(look.chat)
-            .child(
-                row()
-                    .w_full()
-                    .items_center()
-                    .gap(6.0)
-                    .child(
-                        row()
-                            .key(format!("inbox/open/{}", room.id))
-                            .role("button")
-                            .label(&room.name)
-                            .focusable(true)
-                            .grow(1.0)
-                            .child(
-                                text(format!("#{} ({})", room.name, room.unread))
-                                    .font(type_::HEADING)
-                                    .color(look.text)
-                                    .truncate(),
-                            )
-                            .on_press(move |w: &mut Window| {
-                                w.dispatch(Action::SelectRoom(rid_open.clone()));
-                            }),
-                    )
-                    .child(small_button(
-                        look,
-                        format!("inbox/mark-read/{}", room.id),
-                        "✓",
-                        Kind::Plain,
-                        move |w| w.dispatch(Action::MarkRead(rid.clone())),
-                    )),
-            );
-        match state.unreads.get(&room.id) {
-            Some(Some(Ok(page))) => {
-                for msg in page.messages.iter().take(4) {
-                    let room_id = room.id.clone();
-                    let item = msg.item.clone();
-                    card = card.child(
-                        col()
-                            .key(format!("inbox/msg/{}/{}", room.id, msg.item))
-                            .role("button")
-                            .label(&msg.author)
-                            .focusable(true)
-                            .w_full()
-                            .padding(6.0)
-                            .gap(2.0)
-                            .radius(6.0)
-                            .hover(look.hover)
-                            .child(
-                                text(msg.author.clone())
-                                    .font(type_::SMALL)
-                                    .color(look.secondary),
-                            )
-                            .child(
-                                text(msg.body.clone())
-                                    .font(type_::ROW)
-                                    .color(look.text)
-                                    .wrap(),
-                            )
-                            .on_press(move |w: &mut Window| {
-                                w.dispatch(Action::JumpInRoom {
-                                    room: room_id.clone(),
-                                    item: item.clone(),
-                                });
-                            }),
-                    );
-                }
-            }
-            Some(Some(Err(err))) => {
-                card = card.child(text(err.clone()).font(type_::SMALL).color(look.danger));
-            }
-            _ => {
-                card = card.child(text("Loading…").font(type_::SMALL).color(look.muted));
-            }
-        }
-        list = list.child(card);
-    }
-    list
-}
-
 fn mentions_body(w: &Window) -> El {
     let look = &w.look;
     let state = w.client.state();
@@ -264,7 +160,7 @@ fn mentions_body(w: &Window) -> El {
     let filters = row()
         .w_full()
         .gap(6.0)
-        .wrap()
+        .flex_wrap()
         .child(small_button(
             look,
             "inbox/filter-everyone",
@@ -308,14 +204,13 @@ fn mentions_body(w: &Window) -> El {
             },
         ));
 
-    let mut list = col().w_full().gap(8.0).child(filters);
-    if state.recent_mentions.is_empty() {
-        list = list.child(
-            text("No recent mentions.")
-                .font(type_::ROW)
-                .color(look.muted),
-        );
-        return list;
+    let mut list = col().w_full().gap(8.0);
+    if w.areas.chrome.filter_open {
+        list = list.child(filters);
+    }
+    let more = super::chrome::unreads::more_with_mentions(w);
+    if state.recent_mentions.is_empty() && more.is_empty() {
+        return list.child(super::chrome::unreads::made_it_through(w));
     }
 
     for (room_id, msg) in state.recent_mentions.iter() {
@@ -369,5 +264,89 @@ fn mentions_body(w: &Window) -> El {
                 }),
         );
     }
+    if !more.is_empty() {
+        list = list.child(
+            text(tr("More channels with mentions"))
+                .font(type_::SMALL)
+                .color(look.muted),
+        );
+        for entry in more {
+            list = list.child(entry);
+        }
+    }
     list
+}
+
+/// The head's buttons, as Discord's: Mark All as Read on Unreads, the
+/// Filter on Mentions, then View Friend Requests with how many wait.
+fn head_buttons(w: &Window, tab: InboxTab) -> El {
+    let look = &w.look;
+    let mut buttons = row().gap(4.0).items_center();
+    match tab {
+        InboxTab::Unreads => {
+            let any = !super::chrome::unreads::blocks(w).is_empty();
+            let mut mark = row()
+                .key("inbox/mark-all")
+                .role("button")
+                .label(tr("Mark All as Read"))
+                .help(tr("Mark All as Read"))
+                .size(28.0, 28.0)
+                .center()
+                .radius(6.0)
+                .child(text("✓✓").font(type_::SMALL).color(if any {
+                    look.secondary
+                } else {
+                    look.faint
+                }));
+            if any {
+                mark = mark
+                    .focusable(true)
+                    .hover(look.hover)
+                    .on_press(|w: &mut Window| w.areas.chrome.confirm_all = true);
+            }
+            buttons = buttons.child(mark);
+        }
+        InboxTab::Mentions => {
+            let open = w.areas.chrome.filter_open;
+            buttons = buttons.child(
+                row()
+                    .key("inbox/filter")
+                    .role("button")
+                    .label(tr("Filter"))
+                    .help(tr("Filter"))
+                    .focusable(true)
+                    .size(28.0, 28.0)
+                    .center()
+                    .radius(6.0)
+                    .fill(if open { look.active } else { look.sidebar })
+                    .hover(look.hover)
+                    .on_press(|w: &mut Window| {
+                        w.areas.chrome.filter_open = !w.areas.chrome.filter_open;
+                    })
+                    .child(text("≡").font(type_::ROW).color(look.secondary)),
+            );
+        }
+    }
+    let waiting = super::requests::waiting(w.client.state()) as u64;
+    let mut friends = row()
+        .key("inbox/friend-requests")
+        .role("button")
+        .label(tr("View Friend Requests"))
+        .help(tr("View Friend Requests"))
+        .focusable(true)
+        .size(28.0, 28.0)
+        .center()
+        .radius(6.0)
+        .hover(look.hover)
+        .on_press(|w: &mut Window| {
+            w.close_inbox();
+            w.dispatch(Action::OpenDmScreen(DmScreen::Requests));
+        })
+        .child(text("👥").font(type_::ROW).color(look.secondary));
+    if waiting > 0 {
+        friends = friends
+            .w(28.0 + 20.0)
+            .child(super::kit::count_pill(look, waiting));
+    }
+    buttons.child(friends)
 }

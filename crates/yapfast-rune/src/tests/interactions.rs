@@ -129,6 +129,20 @@ fn message_component_cards_link_button_and_select_modal_work() {
             .as_ref()
             .is_some_and(|m| m.choices[0].selected)
     );
+    // A search nothing matches says so.
+    assert!(runtime.find("select/empty").is_none());
+    runtime
+        .state
+        .client
+        .app
+        .state
+        .select_menu
+        .as_mut()
+        .expect("open")
+        .query = "zzz".into();
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+    assert!(runtime.find("select/empty").is_some());
     escape(&mut runtime);
     assert!(runtime.state.client.state().select_menu.is_none());
 }
@@ -214,6 +228,10 @@ fn mfa_modal_switches_methods_handles_backup_warning_and_cancels() {
     assert!(runtime.find("mfa/method/backup").is_some());
     press(&mut runtime, "mfa/method/backup");
     assert!(runtime.find("mfa/confirm-warning").is_some());
+    // Discord holds the button back for ten seconds.
+    for _ in 0..11 {
+        runtime.frame(1.0);
+    }
     press(&mut runtime, "mfa/confirm-warning");
     assert!(runtime.find("mfa/code").is_some());
 

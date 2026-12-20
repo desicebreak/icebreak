@@ -4,21 +4,21 @@
 //! a new one from the keys pressed, and the [`Status`] of where they work.
 //! The root crate's watcher watches them in every app.
 
-use std::collections::HashMap;
+mod status;
 
 use serde::{Deserialize, Serialize};
+
+pub use status::{Reach, Status};
 
 /// The most keys one keybind holds together.
 pub const MOST_KEYS: usize = 4;
 
-/// Mouse buttons share the saved scan-code field, tagged above Windows' 16-bit
-/// scan codes so keyboard bindings keep their meaning.
-#[cfg(windows)]
+/// Mouse buttons share the saved scan-code field, tagged above every platform's
+/// scan codes (Windows' are 16 bits) so keyboard bindings keep their meaning.
 pub const MOUSE_4: u32 = 0xFFFF_0004;
-#[cfg(windows)]
 pub const MOUSE_5: u32 = 0xFFFF_0005;
 
-/// Ctrl, Shift, Alt and Super: each side's scan code, as winit gives them,
+/// Ctrl, Shift, Alt and Super: each side's scan code, as Rune gives them,
 /// and the XDG shortcuts specification's name for it. In a combination
 /// either side holds it.
 #[cfg(target_os = "linux")]
@@ -35,7 +35,15 @@ const MODIFIERS: [(u32, u32, &str); 4] = [
     (0x38, 0xE038, "ALT"),
     (0xE05B, 0xE05C, "LOGO"),
 ];
-#[cfg(not(any(target_os = "linux", windows)))]
+/// macOS' virtual key codes: Control, Shift, Option and Command.
+#[cfg(target_os = "macos")]
+const MODIFIERS: [(u32, u32, &str); 4] = [
+    (0x3B, 0x3E, "CTRL"),
+    (0x38, 0x3C, "SHIFT"),
+    (0x3A, 0x3D, "ALT"),
+    (0x37, 0x36, "LOGO"),
+];
+#[cfg(not(any(target_os = "linux", windows, target_os = "macos")))]
 const MODIFIERS: [(u32, u32, &str); 0] = [];
 
 /// The modifier `code` is a side of, if it's one.
@@ -365,79 +373,6 @@ impl Recorder {
     }
 }
 
-/// Where keybinds work.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub enum Reach {
-    /// Asking the desktop for them.
-    #[default]
-    Asking,
-    /// In every app, as Yapfast hears every key.
-    Everywhere,
-    /// In every app, as the desktop runs them: it may give them other keys,
-    /// or none until it's asked to allow them; see [`Status::given`].
-    Desktop,
-    /// Only while Yapfast's window has the focus, for this reason, which
-    /// the note goes on from.
-    Focused(&'static str),
-}
-
-/// Where keybinds work, and what the desktop gave each.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Status {
-    pub reach: Reach,
-    /// Each keybind's shortcut in the desktop's words, by its id, while the
-    /// desktop runs them; empty for one it hasn't allowed yet.
-    pub given: HashMap<String, String>,
-}
-
-impl Status {
-    /// What the Voice page says under the push-to-talk key.
-    pub fn talk_note(&self) -> String {
-        match &self.reach {
-            Reach::Asking => {
-                "Asking your desktop to let Yapfast use the key in every app...".into()
-            }
-            Reach::Everywhere => "Hold the key in any app to talk.".into(),
-            Reach::Desktop => match self.given.get(TALK_SHORTCUT) {
-                Some(shortcut) if !shortcut.is_empty() => format!(
-                    "Your desktop gave push to talk the shortcut {shortcut}. Hold it in any app to talk; change it in your system's global shortcuts settings."
-                ),
-                _ => "Your desktop hasn't allowed this shortcut yet. Approve it in your system's global shortcuts settings.".into(),
-            },
-            Reach::Focused(why) => format!(
-                "{why}, so push to talk works only while Yapfast's window is in front."
-            ),
-        }
-    }
-
-    /// What the Keybinds page says above the keybinds.
-    pub fn page_note(&self) -> String {
-        match &self.reach {
-            Reach::Asking => {
-                "Asking your desktop to let Yapfast use these keybinds in every app...".into()
-            }
-            Reach::Everywhere => "Keybinds work in any app.".into(),
-            Reach::Desktop => "Your desktop runs these keybinds in every app: it may ask you to allow each, or give one other keys. Change them in your system's global shortcuts settings.".into(),
-            Reach::Focused(why) => {
-                format!("{why}, so keybinds work only while Yapfast's window is in front.")
-            }
-        }
-    }
-
-    /// What the desktop did with keybind `id`, while it runs them.
-    pub fn given_note(&self, id: &str) -> Option<String> {
-        if self.reach != Reach::Desktop {
-            return None;
-        }
-        Some(match self.given.get(id) {
-            Some(shortcut) if !shortcut.is_empty() => {
-                format!("Your desktop gave it the shortcut {shortcut}.")
-            }
-            _ => "Your desktop hasn't allowed it yet.".into(),
-        })
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -461,6 +396,8 @@ mod tests {
     const SHIFT: u32 = 42;
     #[cfg(windows)]
     const LEFT_CTRL: u32 = 0x1D;
+    #[cfg(target_os = "macos")]
+    const LEFT_CTRL: u32 = 0x3B;
 
     #[test]
     fn recording_takes_the_keys_held_together_once_they_come_up() {
@@ -468,7 +405,7 @@ mod tests {
         // A key held from before recording began coming up changes nothing.
         assert_eq!(recorder.key(key(28, "Enter"), false), None);
         assert_eq!(recorder.key(key(M, "M"), true), None);
-        #[cfg(any(target_os = "linux", windows))]
+        #[cfg(any(target_os = "linux", windows, target_os = "macos"))]
         {
             assert_eq!(recorder.key(key(LEFT_CTRL, "Left Ctrl"), true), None);
             assert_eq!(recorder.key(key(M, "M"), true), None, "a repeat");
@@ -479,7 +416,7 @@ mod tests {
             let alone = Shortcut::new(vec![key(LEFT_CTRL, "Left Ctrl")]).unwrap();
             assert_eq!(alone.name(), "Left Ctrl", "a key alone is its side");
         }
-        #[cfg(not(any(target_os = "linux", windows)))]
+        #[cfg(not(any(target_os = "linux", windows, target_os = "macos")))]
         assert!(recorder.key(key(M, "M"), false).is_some());
         assert!(recorder.is_empty());
     }
@@ -582,27 +519,5 @@ mod tests {
             Some("CTRL+SHIFT+m".into())
         );
         assert_eq!(shortcut(vec![key(M, "M"), key(V, "V")]), None);
-    }
-
-    #[test]
-    fn notes_say_where_keybinds_work() {
-        let mut status = Status {
-            reach: Reach::Desktop,
-            given: HashMap::from([
-                (TALK_SHORTCUT.to_owned(), "Ctrl+V".to_owned()),
-                ("keybind-2".to_owned(), String::new()),
-            ]),
-        };
-        assert!(status.talk_note().contains("the shortcut Ctrl+V."));
-        assert_eq!(
-            status.given_note("keybind-2").as_deref(),
-            Some("Your desktop hasn't allowed it yet.")
-        );
-        status.reach = Reach::Focused("Your desktop doesn't offer Yapfast global shortcuts");
-        assert_eq!(status.given_note("keybind-2"), None);
-        assert_eq!(
-            status.page_note(),
-            "Your desktop doesn't offer Yapfast global shortcuts, so keybinds work only while Yapfast's window is in front."
-        );
     }
 }

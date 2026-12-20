@@ -5,10 +5,13 @@ use rune::{Align, El, TextEdit, col, el, row, text, text_input};
 use yapfast_core::{
     application::{Action, MfaPrompt},
     chat::MfaMethod,
-    i18n::tr,
+    i18n::{fill, tr},
 };
 
-use super::kit::{Kind, button, line, small_button};
+use super::{
+    kit::{Kind, button, line, small_button},
+    server_settings::form::gated,
+};
 use crate::{
     look::{rgb, type_},
     window::Window,
@@ -133,7 +136,7 @@ pub fn global_banners(w: &Window) -> Option<El> {
                     .child(small_button(
                         look,
                         "banner/notice-dismiss",
-                        "×",
+                        tr("Dismiss"),
                         Kind::Plain,
                         |w| {
                             w.dispatch(Action::DismissNotice);
@@ -175,167 +178,222 @@ pub fn global_banners(w: &Window) -> Option<El> {
     Some(stack)
 }
 
-/// Modal prompt for Discord two-factor verification (`AppState::mfa`).
+/// Modal prompt for Discord's Multi-Factor Authentication
+/// (`AppState::mfa`): for a request Discord holds back until this account
+/// confirms, with a code from an authenticator app or a text, the
+/// password, or a backup code.
 pub fn modal(w: &Window, prompt: &MfaPrompt) -> El {
     let look = &w.look;
+    let choices: Vec<MfaMethod> = prompt.usable().collect();
+    let listing = prompt.method.is_none() && !choices.is_empty();
+    let warning = prompt.warning();
+    let (words, placeholder) = match prompt.method {
+        Some(MfaMethod::App) => (
+            tr("Enter the 6-digit code from your authenticator app.").to_owned(),
+            tr("6-digit code"),
+        ),
+        Some(MfaMethod::Sms) => (
+            match &prompt.phone {
+                Some(phone) => fill(tr("Enter the 6-digit code Discord sent to {}."), &[&phone]),
+                None => tr("Discord is sending a code to your phone.").to_owned(),
+            },
+            tr("6-digit code"),
+        ),
+        Some(MfaMethod::Password) => (tr("Enter your password.").to_owned(), tr("Password")),
+        Some(MfaMethod::Backup) => (
+            tr("Enter one of your 8-digit backup codes. Each works only once.").to_owned(),
+            tr("Backup code"),
+        ),
+        Some(MfaMethod::Passkey) | None => (
+            tr(
+                "Discord asks for a passkey or security key, which Yapfast can't use. Confirm in Discord's app, then try again.",
+            )
+            .to_owned(),
+            "",
+        ),
+    };
+    let note = |words: String| {
+        text(words)
+            .font(type_::SMALL)
+            .color(look.muted)
+            .w_full()
+            .wrap()
+    };
     let mut card = col()
         .key("mfa/modal")
-        .w(420.0)
-        .padding(16.0)
+        .w(w.card_width(420.0))
+        .padding(20.0)
         .gap(12.0)
         .radius(12.0)
         .fill(look.sidebar)
         .child(
-            text("Verify your identity")
-                .font(type_::TITLE)
-                .color(look.text),
+            row()
+                .w_full()
+                .items_center()
+                .child(
+                    text(tr("Multi-Factor Authentication"))
+                        .font(type_::TITLE)
+                        .color(look.text)
+                        .grow(1.0),
+                )
+                .child(small_button(look, "mfa/close", "✕", Kind::Plain, |w| {
+                    w.dispatch(Action::CancelMfa);
+                })),
         );
 
-    match prompt.method {
-        None => {
-            card = card.child(
-                text("Choose a verification method:")
-                    .font(type_::ROW)
-                    .color(look.secondary),
+    if listing {
+        let mut list = col()
+            .w_full()
+            .gap(2.0)
+            .child(note(tr("Choose how to confirm it's you.").to_owned()));
+        for method in &choices {
+            let method = *method;
+            let label = match method {
+                MfaMethod::App => tr("Use your authenticator app"),
+                MfaMethod::Sms => tr("Use a code sent to your phone"),
+                MfaMethod::Password => tr("Use your password"),
+                MfaMethod::Backup => tr("Use a backup code"),
+                MfaMethod::Passkey => tr("Use a passkey or security key"),
+            };
+            list = list.child(
+                row()
+                    .key(format!("mfa/method/{}", method_key(method)))
+                    .role("button")
+                    .label(label)
+                    .focusable(true)
+                    .w_full()
+                    .padding(10.0)
+                    .radius(6.0)
+                    .hover(look.hover)
+                    .child(text(label).font(type_::ROW).color(look.text))
+                    .on_press(move |w: &mut Window| {
+                        w.dispatch(Action::ChooseMfa(Some(method)));
+                    }),
             );
-            for method in prompt.usable() {
-                card = card.child(
-                    row()
-                        .key(format!("mfa/method/{}", method_key(method)))
-                        .role("button")
-                        .label(method_label(method))
-                        .focusable(true)
-                        .w_full()
-                        .padding(10.0)
-                        .radius(6.0)
-                        .fill(look.chat)
-                        .hover(look.hover)
-                        .child(text(method_label(method)).font(type_::ROW).color(look.text))
-                        .on_press(move |w: &mut Window| {
-                            w.dispatch(Action::ChooseMfa(Some(method)));
-                        }),
-                );
-            }
         }
-        Some(method) if prompt.warning() => {
-            card = card
-                .child(
-                    text("Backup codes can only be used once. Continue with a backup code?")
-                        .font(type_::ROW)
-                        .color(look.secondary)
-                        .wrap(),
+        card = card.child(list);
+    }
+    if warning {
+        let left = w.areas.server_admin.mfa_left;
+        card = card
+            .child(
+                text(tr("Slow down! Are you sure?"))
+                    .font(type_::NAME)
+                    .color(look.text),
+            )
+            .child(note(
+                tr(
+                    "Backup codes can only be used one time each and are for emergency access to your account!",
                 )
-                .child(
-                    row()
-                        .w_full()
-                        .justify_end()
-                        .gap(8.0)
-                        .child(button(
-                            look,
-                            "mfa/other",
-                            tr("Back"),
-                            Kind::Plain,
-                            Some(|w| w.dispatch(Action::ChooseMfa(None))),
-                        ))
-                        .child(button(
-                            look,
-                            "mfa/confirm-warning",
-                            tr("Confirm"),
-                            Kind::Primary,
-                            Some(|w| w.dispatch(Action::ConfirmMfa)),
-                        )),
-                );
-            let _ = method;
+                .to_owned(),
+            ));
+        if choices.len() > 1 {
+            card = card.child(note(
+                tr(
+                    "If you have access to any of your other methods, select ‘Verify with something else’ to go back.",
+                )
+                .to_owned(),
+            ));
         }
-        Some(method) => {
-            let subtitle = match method {
-                MfaMethod::App => "Enter the 6-digit code from your authenticator app.".to_owned(),
-                MfaMethod::Sms => match &prompt.phone {
-                    Some(phone) => format!("Enter the 6-digit code texted to {phone}."),
-                    None => "Enter the 6-digit SMS code sent to your phone.".to_owned(),
-                },
-                MfaMethod::Password => "Enter your Discord account password.".to_owned(),
-                MfaMethod::Backup => {
-                    "Enter one of your 8-character Discord backup codes.".to_owned()
+        card = card
+            .child(note(if left > 0 {
+                fill(
+                    tr(
+                        "If you do not have access to any other methods, the button below will activate in {} seconds.",
+                    ),
+                    &[&left],
+                )
+            } else {
+                tr(
+                    "If you do not have access to any other methods, use the other button below to proceed.",
+                )
+                .to_owned()
+            }))
+            .child(button(
+                look,
+                "mfa/confirm-warning",
+                tr("I’m sure, use a backup code"),
+                Kind::Primary,
+                (left == 0).then_some(|w: &mut Window| w.dispatch(Action::ConfirmMfa)),
+            ));
+    }
+    let asks = !listing && !warning;
+    if asks {
+        card = card.child(note(words));
+        if !placeholder.is_empty() {
+            let mut code = text_input(&w.mfa_ui.code, type_::ROW)
+                .key("mfa/code")
+                .label(placeholder)
+                .placeholder(placeholder, look.faint)
+                .align_y(Align::Center)
+                .color(look.text)
+                .w_full()
+                .h(36.0)
+                .px(10.0)
+                .radius(6.0)
+                .fill(look.field);
+            if !prompt.busy {
+                code = code.on_edit(|w: &mut Window| &mut w.mfa_ui.code);
+                if prompt.ready() {
+                    code = code.on_submit(|w: &mut Window, _| w.dispatch(Action::ConfirmMfa));
                 }
-                MfaMethod::Passkey => "Passkeys require the official Discord app.".to_owned(),
-            };
-            let placeholder = match method {
-                MfaMethod::App | MfaMethod::Sms => "000000",
-                MfaMethod::Backup => "xxxx-xxxx",
-                MfaMethod::Password => "Password",
-                MfaMethod::Passkey => "",
-            };
-            card = card
-                .child(text(subtitle).font(type_::ROW).color(look.secondary).wrap())
-                .child(
-                    text_input(&w.mfa_ui.code, type_::ROW)
-                        .key("mfa/code")
-                        .label(method_label(method))
-                        .placeholder(placeholder, look.faint)
-                        .align_y(Align::Center)
-                        .color(look.text)
-                        .w_full()
-                        .h(36.0)
-                        .px(10.0)
-                        .radius(6.0)
-                        .fill(look.field)
-                        .on_edit(|w: &mut Window| &mut w.mfa_ui.code)
-                        .on_submit(|w: &mut Window, _| w.dispatch(Action::ConfirmMfa)),
-                );
-            if method == MfaMethod::Sms {
-                card = card.child(small_button(
-                    look,
-                    "mfa/resend",
-                    "Resend SMS code",
-                    Kind::Plain,
-                    |w| w.dispatch(Action::ResendMfa),
-                ));
             }
-            if let Some(err) = &prompt.error {
-                card = card.child(text(err.clone()).font(type_::SMALL).color(look.danger));
-            }
-            let mut footer = row().w_full().items_center().gap(8.0);
-            if prompt.usable().count() > 1 {
-                footer = footer.child(small_button(
-                    look,
-                    "mfa/choose-other",
-                    "Other method",
-                    Kind::Plain,
-                    |w| w.dispatch(Action::ChooseMfa(None)),
-                ));
-            }
-            footer = footer
-                .child(el().grow(1.0))
-                .child(button(
-                    look,
-                    "mfa/cancel",
-                    tr("Cancel"),
-                    Kind::Plain,
-                    Some(|w| w.dispatch(Action::CancelMfa)),
-                ))
-                .child(button(
-                    look,
-                    "mfa/confirm",
-                    tr("Confirm"),
-                    Kind::Primary,
-                    prompt
-                        .ready()
-                        .then_some(|w: &mut Window| w.dispatch(Action::ConfirmMfa)),
-                ));
-            card = card.child(line(look)).child(footer);
+            card = card.child(code);
         }
     }
-
-    if prompt.method.is_none() {
-        card = card.child(row().w_full().justify_end().child(button(
-            look,
-            "mfa/cancel",
-            tr("Cancel"),
-            Kind::Plain,
-            Some(|w| w.dispatch(Action::CancelMfa)),
-        )));
+    if let Some(err) = &prompt.error {
+        card = card.child(form_error(look, err));
     }
+    let open = !prompt.busy;
+    let mut footer = row().w_full().items_center().gap(8.0);
+    if !listing && choices.len() > 1 {
+        let key = if warning {
+            "mfa/other"
+        } else {
+            "mfa/choose-other"
+        };
+        footer = footer.child(gated(
+            open,
+            look,
+            key,
+            tr("Verify with something else"),
+            Kind::Plain,
+            |w| w.dispatch(Action::ChooseMfa(None)),
+        ));
+    }
+    if !listing && prompt.method == Some(MfaMethod::Sms) && prompt.phone.is_some() {
+        footer = footer.child(gated(
+            open,
+            look,
+            "mfa/resend",
+            tr("Resend Code"),
+            Kind::Plain,
+            |w| w.dispatch(Action::ResendMfa),
+        ));
+    }
+    footer = footer.child(el().grow(1.0)).child(button(
+        look,
+        "mfa/cancel",
+        tr("Cancel"),
+        Kind::Plain,
+        Some(|w| w.dispatch(Action::CancelMfa)),
+    ));
+    if asks && !placeholder.is_empty() {
+        footer = footer.child(button(
+            look,
+            "mfa/confirm",
+            if prompt.busy {
+                tr("Confirming...")
+            } else {
+                tr("Confirm")
+            },
+            Kind::Primary,
+            prompt
+                .ready()
+                .then_some(|w: &mut Window| w.dispatch(Action::ConfirmMfa)),
+        ));
+    }
+    card = card.child(footer);
 
     el().w_full()
         .h_full()
@@ -351,14 +409,12 @@ pub fn modal(w: &Window, prompt: &MfaPrompt) -> El {
         .child(el().w_full().h_full().center().child(card))
 }
 
-fn method_label(method: MfaMethod) -> &'static str {
-    match method {
-        MfaMethod::App => "Authenticator App",
-        MfaMethod::Sms => "SMS Code",
-        MfaMethod::Password => "Password",
-        MfaMethod::Backup => "Backup Code",
-        MfaMethod::Passkey => "Passkey",
-    }
+fn form_error(look: &crate::look::Look, words: &str) -> El {
+    text(words.to_owned())
+        .font(type_::SMALL)
+        .color(look.danger)
+        .w_full()
+        .wrap()
 }
 
 fn method_key(method: MfaMethod) -> &'static str {

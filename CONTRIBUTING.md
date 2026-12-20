@@ -112,9 +112,9 @@ For a Discord feature, follow
 it layer by layer. Look up the endpoint, payload or gateway event on
 https://docs.discord.food, and give the fake the same shape.
 
-The window (`crates/yapfast-iced`) is laid out in
-[How the client is built](docs/client/structure.md): one module per area with
-its own state, events, `update` and `view`, and the kit they build from. A
+The window (`crates/yapfast-rune`) is laid out in
+[How the client is built](docs/client/structure.md): a state, a view that
+only reads it, and a module per area with its own state and events. A
 new screen or dialog follows
 [Adding a screen](docs/client/structure.md#adding-a-screen), and each area's
 behaviour is written down in its doc under [docs/client](docs/client/README.md).

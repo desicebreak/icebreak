@@ -6,9 +6,13 @@
 //! room in the speakers' queue. Samples go to the system as they are, with no
 //! copy of their own.
 //!
-//! Linux goes through PulseAudio, or PipeWire's PulseAudio server, and
-//! Windows through WASAPI. Other systems have no sound here yet. Tests use
-//! no device at all; see [`silence_audio`].
+//! cpal carries it on Linux, macOS, iOS and Android ([`portable`]): on Linux
+//! through PulseAudio, or PipeWire's PulseAudio server. Windows goes through
+//! WASAPI first ([`wasapi`]), for its raw-mode microphone, and Linux falls
+//! back on libpulse ([`pulse`]) where cpal can't open a device. What only the
+//! system can do stays in the platform module: raising threads' priority,
+//! and hearing other applications. Tests use no device at all; see
+//! [`silence_audio`].
 
 use std::{
     marker::PhantomData,
@@ -36,6 +40,13 @@ mod unsupported;
 use unsupported as platform;
 
 mod silent;
+mod streams;
+use streams::{InputStream, OutputStream};
+
+mod portable;
+
+#[cfg(test)]
+mod measure;
 
 /// Whether streams are kept off the system's devices; see
 /// [`silence_audio`]. The core's own tests start so.
@@ -65,7 +76,11 @@ fn devices() -> bool {
 #[cfg(feature = "discord")]
 fn endpoint(device: Option<&str>, output: bool) -> String {
     if devices() {
-        platform::endpoint(device, output)
+        if portable::preferred() {
+            portable::endpoint(device, output)
+        } else {
+            platform::endpoint(device, output)
+        }
     } else {
         String::new()
     }
@@ -212,7 +227,32 @@ fn windows_effects() -> bool {
 }
 
 /// Whether this system has sound here.
-pub const AVAILABLE: bool = cfg!(any(target_os = "linux", target_os = "windows"));
+pub const AVAILABLE: bool = cfg!(any(
+    target_os = "linux",
+    target_os = "windows",
+    target_os = "macos",
+    target_os = "ios",
+    target_os = "android"
+));
+
+/// Whether the system has sound of its own here, as cpal falls back on:
+/// PulseAudio on Linux and WASAPI on Windows.
+const NATIVE: bool = cfg!(any(target_os = "linux", target_os = "windows"));
+
+/// The microphones and speakers cpal finds, named as LiveKit names them; none
+/// where it finds none, or while silent.
+pub(crate) fn list_devices() -> Option<(Vec<crate::voice::Device>, Vec<crate::voice::Device>)> {
+    if !devices() {
+        return None;
+    }
+    portable::list()
+        .inspect_err(|error| tracing::info!(error = format!("{error:#}"), "cpal lists no devices"))
+        .ok()
+        .filter(|(microphones, speakers)| !microphones.is_empty() || !speakers.is_empty())
+}
+
+#[cfg(target_os = "android")]
+pub use portable::initialize_android;
 
 /// The rate every stream runs at, unless it asks for another.
 pub const RATE: u32 = 48_000;
@@ -274,11 +314,6 @@ pub struct Output<S: Sample> {
     _samples: PhantomData<S>,
 }
 
-enum OutputStream {
-    Device(platform::Output),
-    Silent(silent::Output),
-}
-
 impl<S: Sample> Output<S> {
     /// Opens `speaker` for `channels` at `rate`. The system lists the stream
     /// as `name`. Writing waits once about `queue` is waiting to play, or
@@ -291,11 +326,7 @@ impl<S: Sample> Output<S> {
         queue: Option<Duration>,
     ) -> Result<Self> {
         let format = Format::of::<S>(rate, channels);
-        let stream = if devices() {
-            OutputStream::Device(platform::Output::open(speaker, name, format, queue)?)
-        } else {
-            OutputStream::Silent(silent::Output::open(format, queue))
-        };
+        let stream = OutputStream::open(speaker, name, format, queue)?;
         Ok(Self {
             stream,
             _samples: PhantomData,
@@ -326,24 +357,12 @@ impl<S: Sample> Output<S> {
 
     /// Queues interleaved samples to play, waiting while the queue is full.
     pub fn write(&mut self, samples: &[S]) -> Result<()> {
-        match &mut self.stream {
-            OutputStream::Device(stream) => stream.write(bytes(samples)),
-            OutputStream::Silent(stream) => {
-                stream.write(bytes(samples));
-                Ok(())
-            }
-        }
+        self.stream.write(bytes(samples))
     }
 
     /// Waits until everything queued has played.
     pub fn drain(&mut self) -> Result<()> {
-        match &mut self.stream {
-            OutputStream::Device(stream) => stream.drain(),
-            OutputStream::Silent(stream) => {
-                stream.drain();
-                Ok(())
-            }
-        }
+        self.stream.drain()
     }
 
     /// Drops everything queued and not yet played.
@@ -352,10 +371,7 @@ impl<S: Sample> Output<S> {
         allow(dead_code, reason = "only Discord uses it")
     )]
     pub fn flush(&mut self) {
-        match &mut self.stream {
-            OutputStream::Device(stream) => stream.flush(),
-            OutputStream::Silent(stream) => stream.flush(),
-        }
+        self.stream.flush();
     }
 
     /// How long until what's written now is heard.
@@ -364,10 +380,7 @@ impl<S: Sample> Output<S> {
         allow(dead_code, reason = "only Discord uses it")
     )]
     pub fn latency(&self) -> Duration {
-        match &self.stream {
-            OutputStream::Device(stream) => stream.latency(),
-            OutputStream::Silent(stream) => stream.latency(),
-        }
+        self.stream.latency()
     }
 }
 
@@ -375,11 +388,6 @@ impl<S: Sample> Output<S> {
 pub struct Input<S: Sample> {
     stream: InputStream,
     _samples: PhantomData<S>,
-}
-
-enum InputStream {
-    Device(platform::Input),
-    Silent(silent::Input),
 }
 
 impl<S: Sample> Input<S> {
@@ -393,11 +401,7 @@ impl<S: Sample> Input<S> {
         fragment: Duration,
     ) -> Result<Self> {
         let format = Format::of::<S>(rate, channels);
-        let stream = if devices() {
-            InputStream::Device(platform::Input::open(microphone, name, format, fragment)?)
-        } else {
-            InputStream::Silent(silent::Input::open(format))
-        };
+        let stream = InputStream::open(microphone, name, format, fragment)?;
         Ok(Self {
             stream,
             _samples: PhantomData,
@@ -407,13 +411,7 @@ impl<S: Sample> Input<S> {
     /// Fills `samples` with what the microphone hears next, interleaved,
     /// waiting for it.
     pub fn read(&mut self, samples: &mut [S]) -> Result<()> {
-        match &mut self.stream {
-            InputStream::Device(stream) => stream.read(bytes_mut(samples)),
-            InputStream::Silent(stream) => {
-                stream.read(bytes_mut(samples));
-                Ok(())
-            }
-        }
+        self.stream.read(bytes_mut(samples))
     }
 }
 
@@ -515,221 +513,4 @@ pub fn window_programs(windows: &[u64]) -> Vec<Option<String>> {
 type Hear = Box<dyn FnMut(Heard<'_>) + Send>;
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_priority_switch_names_threads() {
-        for unset in [None, Some(""), Some("0")] {
-            assert!(!priority_off(unset, "call"));
-        }
-        assert!(priority_off(Some("1"), "speakers"));
-        assert!(priority_off(Some("all"), "call"));
-        assert!(priority_off(Some("call"), "call"));
-        assert!(!priority_off(Some("call"), "speakers"));
-        assert!(priority_off(Some("call, speakers"), "speakers"));
-    }
-
-    #[test]
-    fn formats_count_their_bytes() {
-        let stereo = Format::of::<i16>(RATE, 2);
-        assert_eq!(stereo.frame_bytes(), 4);
-        assert_eq!(stereo.bytes(Duration::from_millis(60)), 11_520);
-        let video = Format::of::<f32>(RATE, 2);
-        assert_eq!(video.bytes(Duration::from_millis(100)), 38_400);
-        let meter = Format::of::<i16>(16_000, 1);
-        assert_eq!(meter.bytes(Duration::from_millis(20)), 640);
-    }
-
-    /// Plays a tone on the default speakers and hears it on the default
-    /// microphone, which must be what the speakers play, as on a private
-    /// PulseAudio whose only devices are null sinks.
-    #[test]
-    #[ignore = "needs YAPFAST_TEST_AUDIO and a sound server whose default input hears its default output"]
-    fn hears_what_it_plays() {
-        let block = RATE as usize / 100;
-        let mut input =
-            Input::<i16>::open(None, "Test input", RATE, 1, Duration::from_millis(10)).unwrap();
-        // Hearing first, so the tone's start isn't lost to the input starting.
-        let mut heard = vec![0i16; RATE as usize * 2];
-        for chunk in heard[..RATE as usize * 3 / 10].chunks_mut(block) {
-            input.read(chunk).unwrap();
-        }
-        let playing = std::thread::spawn(play_tone);
-        for chunk in heard.chunks_mut(block) {
-            input.read(chunk).unwrap();
-        }
-        playing.join().unwrap();
-        let peak = heard
-            .iter()
-            .map(|sample| sample.unsigned_abs())
-            .max()
-            .unwrap();
-        // A second of a 440 Hz tone crosses zero 880 times; silence doesn't.
-        let crossings = heard
-            .windows(2)
-            .filter(|pair| (pair[0] < 0) != (pair[1] < 0))
-            .count();
-        let loud = |sample: &i16| sample.unsigned_abs() > 1000;
-        let at = |index: Option<usize>| index.map(|index| index as f32 / RATE as f32);
-        let (first, last) = (heard.iter().position(loud), heard.iter().rposition(loud));
-        eprintln!(
-            "peak {peak}, {crossings} zero crossings, heard from {:?} s to {:?} s",
-            at(first),
-            at(last)
-        );
-        assert!(peak > 6000, "heard too little: peak {peak}");
-        assert!(
-            (800..960).contains(&crossings),
-            "not all of the tone: {crossings} crossings"
-        );
-    }
-
-    /// Opens every microphone and speaker LiveKit lists by its id, and
-    /// reads and writes a little on each.
-    #[test]
-    #[ignore = "needs YAPFAST_TEST_AUDIO and sound devices"]
-    fn opens_every_listed_device() {
-        let crate::voice::Devices {
-            microphones,
-            speakers,
-            ..
-        } = crate::voice::list_devices().unwrap();
-        assert!(
-            !microphones.is_empty() && !speakers.is_empty(),
-            "no devices"
-        );
-        for microphone in &microphones {
-            eprintln!("microphone {:?}: {}", microphone.name, microphone.id);
-            let mut input = Input::<i16>::open(
-                Some(&microphone.id),
-                "Test input",
-                RATE,
-                1,
-                Duration::from_millis(10),
-            )
-            .unwrap();
-            input.read(&mut [0; RATE as usize / 100]).unwrap();
-        }
-        for speaker in &speakers {
-            eprintln!("speakers {:?}: {}", speaker.name, speaker.id);
-            let mut output = Output::<i16>::open(
-                Some(&speaker.id),
-                "Test silence",
-                RATE,
-                2,
-                Some(Duration::from_millis(60)),
-            )
-            .unwrap();
-            output.write(&[0; RATE as usize / 10 * 2]).unwrap();
-            output.drain().unwrap();
-        }
-        let gone = if cfg!(windows) {
-            "{0.0.0.00000000}.{00000000-0000-0000-0000-000000000000}"
-        } else {
-            "name:Unplugged speakers"
-        };
-        assert!(Output::<i16>::open(Some(gone), "Test", RATE, 2, None).is_err());
-    }
-
-    fn tone(at: usize) -> f32 {
-        0.25 * (at as f32 * 440.0 * std::f32::consts::TAU / RATE as f32).sin()
-    }
-
-    /// Plays a second of a 440 Hz tone on the default speakers.
-    fn play_tone() {
-        let mut output =
-            Output::<f32>::open(None, "Test tone", RATE, 2, Some(Duration::from_millis(60)))
-                .unwrap();
-        let mut frame = [0f32; RATE as usize / 50 * 2];
-        for start in (0..RATE as usize).step_by(frame.len() / 2) {
-            for (at, pair) in frame.as_chunks_mut::<2>().0.iter_mut().enumerate() {
-                pair.fill(tone(start + at));
-            }
-            output.write(&frame).unwrap();
-        }
-        output.drain().unwrap();
-    }
-
-    /// For [`hears_other_applications`], from another process.
-    #[test]
-    #[ignore = "plays a tone"]
-    fn plays_a_tone() {
-        play_tone();
-    }
-
-    /// Hears a tone another process plays, and not one this process plays.
-    #[cfg(feature = "discord")]
-    #[test]
-    #[ignore = "needs YAPFAST_TEST_AUDIO and a sound server that hears other applications"]
-    fn hears_other_applications() {
-        use std::sync::{Mutex, atomic::Ordering};
-
-        let heard = Arc::new(Mutex::new(Vec::<f32>::new()));
-        let stop = Arc::new(AtomicBool::new(false));
-        let into = heard.clone();
-        let hearing = others(
-            None,
-            |_| false,
-            move |heard| {
-                if let Heard::Samples { samples, .. } = heard {
-                    into.lock().unwrap().extend_from_slice(samples);
-                }
-            },
-            stop.clone(),
-        )
-        .unwrap();
-        let loudest = |heard: &[f32]| {
-            heard
-                .iter()
-                .fold(0f32, |peak, sample| peak.max(sample.abs()))
-        };
-        play_tone();
-        std::thread::sleep(Duration::from_millis(300));
-        let own = loudest(&std::mem::take(&mut *heard.lock().unwrap()));
-        let child = std::process::Command::new(std::env::current_exe().unwrap())
-            .args([
-                "audio_io::tests::plays_a_tone",
-                "--exact",
-                "--ignored",
-                "--quiet",
-            ])
-            .stdout(std::process::Stdio::null())
-            .status()
-            .unwrap();
-        assert!(child.success());
-        std::thread::sleep(Duration::from_millis(300));
-        stop.store(true, Ordering::Relaxed);
-        hearing.join().unwrap();
-        let other = heard.lock().unwrap().clone();
-        let crossings = other
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|pair| pair[0])
-            .collect::<Vec<_>>()
-            .windows(2)
-            .filter(|pair| (pair[0] < 0.0) != (pair[1] < 0.0))
-            .count();
-        eprintln!(
-            "own tone peak {own}, other's peak {}, {crossings} crossings in {} frames",
-            loudest(&other),
-            other.len() / 2
-        );
-        assert!(own < 0.01, "heard its own tone");
-        assert!(loudest(&other) > 0.2, "didn't hear the other's tone");
-        assert!((800..960).contains(&crossings), "not all of the tone");
-    }
-
-    #[test]
-    fn samples_are_their_bytes() {
-        let samples = [1i16, -2];
-        assert_eq!(
-            bytes(&samples),
-            [1i16.to_ne_bytes(), (-2i16).to_ne_bytes()].concat()
-        );
-        let mut floats = [0f32; 2];
-        bytes_mut(&mut floats)[..4].copy_from_slice(&0.5f32.to_ne_bytes());
-        assert_eq!(floats, [0.5, 0.0]);
-    }
-}
+mod tests;
