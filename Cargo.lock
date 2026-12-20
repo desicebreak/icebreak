@@ -4029,7 +4029,6 @@ dependencies = [
  "anyhow",
  "base64 0.23.1",
  "chrono",
- "cxx",
  "directories",
  "emojis",
  "fjall",
@@ -4059,9 +4058,7 @@ dependencies = [
  "toml",
  "tracing",
  "tracing-subscriber",
- "url",
  "uuid",
- "webrtc-sys",
  "windows 0.62.2",
 ]
 
