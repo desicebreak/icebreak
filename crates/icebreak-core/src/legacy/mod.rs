@@ -26,12 +26,6 @@ pub fn is_scheme(scheme: &str) -> bool {
     scheme.eq_ignore_ascii_case(SCHEME)
 }
 
-/// What a theme file written by Yapfast calls its `format`.
-pub const THEME_FORMAT: &str = "yapfast-theme";
-
-/// What a theme's `theme.toml` called the key now named `min_icebreak`.
-pub const THEME_MIN_VERSION_KEY: &str = "min_yapfast";
-
 #[cfg(test)]
 mod tests {
     use super::*;

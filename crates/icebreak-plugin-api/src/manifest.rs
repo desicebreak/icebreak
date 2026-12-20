@@ -841,13 +841,7 @@ pub struct PluginManifest {
     /// Where the source that was reviewed lives.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
-    // keep-yapfast-start
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        alias = "min_yapfast"
-    )]
-    // keep-yapfast-end
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_icebreak: Option<Version>,
 
     /// The Luau module, relative to the manifest. Absent for a plugin

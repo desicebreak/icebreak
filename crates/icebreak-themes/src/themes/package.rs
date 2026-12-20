@@ -1123,7 +1123,7 @@ pub struct Package {
 }
 
 /// The top-level keys of `theme.toml`.
-const TOP_KEYS: [&str; 18] = [
+const TOP_KEYS: [&str; 17] = [
     "theme_api",
     "id",
     "name",
@@ -1134,7 +1134,6 @@ const TOP_KEYS: [&str; 18] = [
     "source",
     "based_on",
     "min_icebreak",
-    icebreak_core::legacy::THEME_MIN_VERSION_KEY,
     "preview",
     "icon",
     "variants",
@@ -1357,10 +1356,7 @@ impl Package {
             license,
             source,
             based_on,
-            min_icebreak: match string(top, "min_icebreak")? {
-                Some(version) => Some(version),
-                None => string(top, icebreak_core::legacy::THEME_MIN_VERSION_KEY)?,
-            },
+            min_icebreak: string(top, "min_icebreak")?,
             preview,
             icon,
             dark,
