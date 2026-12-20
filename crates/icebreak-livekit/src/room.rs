@@ -137,8 +137,8 @@ pub(crate) struct Shared {
     pub(crate) publisher: Peer,
     /// One publisher offer at a time.
     negotiation: tokio::sync::Mutex<()>,
-    /// Waits for the server's answer to the publisher's offer.
-    pub(crate) answer: Mutex<Option<oneshot::Sender<String>>>,
+    /// Waits for the publisher to take the server's answer to its offer.
+    pub(crate) answer: Mutex<Option<oneshot::Sender<Result<(), Error>>>>,
     /// Waits for `TrackPublished`, by the track's `cid`.
     pub(crate) published: Mutex<HashMap<String, oneshot::Sender<proto::TrackInfo>>>,
     /// Each peer's gathered candidates, by role, until it has negotiated.
@@ -163,8 +163,13 @@ struct Trickles {
 }
 
 impl Shared {
-    /// Sends the publisher's offer and applies the answer. The caller holds
-    /// the negotiation lock.
+    /// Who waits for the publisher to take the server's next answer.
+    pub(crate) fn take_answer_waiter(&self) -> Option<oneshot::Sender<Result<(), Error>>> {
+        lock(&self.answer).take()
+    }
+
+    /// Sends the publisher's offer and waits until the engine had the
+    /// publisher take the answer. The caller holds the negotiation lock.
     async fn negotiate(&self, sdp: String) -> Result<(), Error> {
         let (reply, answer) = oneshot::channel();
         *lock(&self.answer) = Some(reply);
@@ -177,10 +182,7 @@ impl Shared {
                 mid_to_track_id: HashMap::new(),
             }))
             .await;
-        let sdp = within(answer).await?;
-        self.publisher
-            .ask(|reply| Command::AcceptAnswer { sdp, reply })
-            .await?;
+        within(answer).await??;
         self.negotiated(Role::Publisher).await;
         Ok(())
     }

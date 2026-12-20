@@ -178,9 +178,17 @@ impl Engine {
     async fn signal(&mut self, message: Response) -> Next {
         match message {
             Response::Offer(offer) => self.answer(offer).await,
-            Response::Answer(answer) => match lock(&self.shared.answer).take() {
+            // The publisher takes the answer before any candidate the server
+            // trickles after it: one taken first would go with the old
+            // credentials of an ICE restart, and over TCP, where only this
+            // side connects, nothing would be left to check.
+            Response::Answer(answer) => match self.shared.take_answer_waiter() {
                 Some(reply) => {
-                    let _ = reply.send(answer.sdp);
+                    let sdp = answer.sdp;
+                    let command = Command::AcceptAnswer { sdp, reply };
+                    if let Err(error) = self.shared.publisher.send(command).await {
+                        warn!(%error, "the publisher can't take the answer");
+                    }
                 }
                 None => warn!("an answer no offer waits for"),
             },

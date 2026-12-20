@@ -103,8 +103,8 @@ pub(crate) struct Net {
     host: SocketAddr,
     /// The address the active TCP candidate names.
     tcp_local: SocketAddr,
-    /// A writer per remote TCP candidate, by its address.
-    tcp: HashMap<SocketAddr, mpsc::Sender<Vec<u8>>>,
+    /// A connection per remote TCP candidate, by its address.
+    tcp: HashMap<SocketAddr, TcpLink>,
     tcp_sender: mpsc::Sender<TcpReceived>,
     tcp_receiver: mpsc::Receiver<TcpReceived>,
     /// One STUN or TURN client per server.
@@ -242,22 +242,42 @@ impl Net {
     }
 
     fn send_tcp(&mut self, destination: SocketAddr, contents: &[u8]) {
-        // A link that failed or closed connects again.
-        self.tcp.retain(|_, writer| !writer.is_closed());
-        let writer = self.tcp.entry(destination).or_insert_with(|| {
+        // LiveKit's TCP mux files a connection under the server's ufrag in
+        // its first frame's binding request, and closes one that starts
+        // otherwise. So a binding request for another ufrag, as after an
+        // ICE restart, gets a connection of its own, as does one after the
+        // last closed; anything else goes on the connection there is, or
+        // nowhere: media still headed for the old pair would otherwise open
+        // connections the server only closes.
+        self.tcp.retain(|_, link| !link.writer.is_closed());
+        let ufrag = server_ufrag(contents);
+        let usable = match (self.tcp.get(&destination), ufrag) {
+            (Some(link), Some(ufrag)) => link.ufrag == ufrag,
+            (Some(_), None) => true,
+            (None, _) => false,
+        };
+        if !usable {
+            let Some(ufrag) = ufrag else {
+                trace!(%destination, "no ICE-TCP connection; frame dropped");
+                return;
+            };
+            debug!(%destination, ufrag = %String::from_utf8_lossy(ufrag), "opening an ICE-TCP connection");
             let (writer, frames) = mpsc::channel(TCP_QUEUE);
             tokio::spawn(tcp_link(destination, frames, self.tcp_sender.clone()));
-            writer
-        });
-        if writer.try_send(contents.to_vec()).is_err() {
+            let link = TcpLink {
+                ufrag: ufrag.to_vec(),
+                writer,
+            };
+            // The connection it replaces closes as its writer goes.
+            self.tcp.insert(destination, link);
+        }
+        if self.tcp[&destination]
+            .writer
+            .try_send(contents.to_vec())
+            .is_err()
+        {
             trace!(%destination, "TCP queue full; frame dropped");
         }
-    }
-
-    /// Closes the ICE-TCP connections: after an ICE restart the server
-    /// takes new credentials only on a new connection.
-    pub(crate) fn restart_tcp(&mut self) {
-        self.tcp.clear();
     }
 
     /// When the TURN clients next need a timeout.
@@ -319,6 +339,33 @@ fn candidate<E: std::fmt::Display>(candidate: Result<Candidate, E>) -> Result<Ca
 
 /// One TCP connection to a remote candidate: frames to it get RFC 4571's
 /// length in front, and frames from it go back to the peer.
+/// One ICE-TCP connection, and the server ufrag it's filed under.
+struct TcpLink {
+    ufrag: Vec<u8>,
+    writer: mpsc::Sender<Vec<u8>>,
+}
+
+/// The server's ufrag a STUN binding request names, in its USERNAME
+/// (`server:client`); `None` for anything else.
+fn server_ufrag(packet: &[u8]) -> Option<&[u8]> {
+    const USERNAME: u16 = 0x0006;
+    if packet.len() < 20 || packet[..2] != [0x00, 0x01] {
+        return None;
+    }
+    let length = usize::from(u16::from_be_bytes([packet[2], packet[3]]));
+    let mut attributes = packet.get(20..20 + length)?;
+    while attributes.len() >= 4 {
+        let kind = u16::from_be_bytes([attributes[0], attributes[1]]);
+        let size = usize::from(u16::from_be_bytes([attributes[2], attributes[3]]));
+        let value = attributes.get(4..4 + size)?;
+        if kind == USERNAME {
+            return value.split(|byte| *byte == b':').next();
+        }
+        attributes = attributes.get((4 + size).next_multiple_of(4)..)?;
+    }
+    None
+}
+
 async fn tcp_link(
     remote: SocketAddr,
     mut frames: mpsc::Receiver<Vec<u8>>,
@@ -371,4 +418,31 @@ async fn tcp_link(
         () = write => {}
     }
     debug!(%remote, "ICE-TCP connection closed");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::server_ufrag;
+
+    /// A binding request: PRIORITY, then USERNAME `server:client`, padded.
+    fn binding(kind: [u8; 2]) -> Vec<u8> {
+        let mut attributes = vec![0x00, 0x24, 0x00, 0x04, 1, 2, 3, 4];
+        attributes.extend([0x00, 0x06, 0x00, 0x0b]);
+        attributes.extend(b"server:abcd\0");
+        let mut packet = kind.to_vec();
+        packet.extend((attributes.len() as u16).to_be_bytes());
+        packet.extend([0x21, 0x12, 0xa4, 0x42]);
+        packet.extend([7; 12]);
+        packet.extend(attributes);
+        packet
+    }
+
+    #[test]
+    fn finds_the_server_ufrag_of_a_binding_request() {
+        assert_eq!(server_ufrag(&binding([0x00, 0x01])), Some(&b"server"[..]));
+        // A response, RTP, or a truncated request opens nothing.
+        assert_eq!(server_ufrag(&binding([0x01, 0x01])), None);
+        assert_eq!(server_ufrag(&[0x80, 0x6f, 0, 1]), None);
+        assert_eq!(server_ufrag(&binding([0x00, 0x01])[..30]), None);
+    }
 }

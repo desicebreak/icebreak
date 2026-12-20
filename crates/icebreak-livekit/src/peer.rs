@@ -153,7 +153,6 @@ impl Peer {
             channels_opened: false,
             offered: HashMap::new(),
             ufrag: String::new(),
-            restarted: false,
         };
         tokio::spawn(drive(driver, net, receiver));
         Ok(Self { commands, ice })
@@ -195,8 +194,6 @@ struct Driver {
     offered: HashMap<Mid, String>,
     /// The local ICE username fragment, which an ICE restart changes.
     ufrag: String,
-    /// An ICE restart took effect since the drive loop last looked.
-    restarted: bool,
 }
 
 /// What woke the driver.
@@ -231,12 +228,7 @@ async fn drive(mut driver: Driver, mut net: Net, mut commands: mpsc::Receiver<Co
             }) => driver.receive(proto, &data, source, destination),
             Woke::Net(NetEvent::Candidate(candidate)) => driver.gathered(candidate),
             Woke::Command(Some(Command::Close) | None) => break,
-            Woke::Command(Some(command)) => {
-                driver.command(command);
-                if std::mem::take(&mut driver.restarted) {
-                    net.restart_tcp();
-                }
-            }
+            Woke::Command(Some(command)) => driver.command(command),
             Woke::Timeout => {
                 let now = Instant::now();
                 net.handle_timeout(now);
@@ -278,7 +270,6 @@ impl Driver {
             return;
         }
         if !self.ufrag.is_empty() {
-            self.restarted = true;
             self.ice.send_replace(false);
         }
         self.ufrag = ufrag;

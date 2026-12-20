@@ -85,7 +85,11 @@ wait for them:
   a channel is bound, with permissions asked for as ICE first checks a peer;
 - **ICE over TCP**: an active TCP candidate (RFC 6544). When ICE checks one of
   the server's passive TCP candidates, the peer opens a connection to it and
-  frames each packet with its length (RFC 4571).
+  frames each packet with its length (RFC 4571). LiveKit's TCP mux files a
+  connection under the server ufrag in its first frame's binding request
+  and closes one that starts otherwise, so only a binding request opens a
+  connection, and one for another ufrag (after an ICE restart) opens a new
+  one; other packets go on the connection there is, or are dropped.
 
 str0m pairs and picks among them; the peer routes each packet it sends by
 its protocol and source address. `ConnectOptions::connectivity` turns kinds
@@ -107,8 +111,10 @@ nominated), the room resumes the session as LiveKit's clients do (`resume.rs`) a
 3. restarts the publisher's ICE, if it has published: a new offer with new
    credentials and the same candidates. The server restarts the
    subscriber's ICE itself, with an offer the engine answers as any other.
-   Either restart closes the ICE-TCP connections, since the server ties
-   each to the credentials of its first check, and new ones open;
+   The engine has the publisher take the answer before any candidate the
+   server trickles after it, which would otherwise go with the old
+   credentials and leave ICE-TCP, where only this side connects, nothing to
+   check;
 4. waits up to 15 s for both peers' ICE, checks the signal connection is
    still up, and sends what the signal client queued meanwhile (mutes,
    new tracks).
