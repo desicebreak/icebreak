@@ -198,7 +198,16 @@ impl EventsSession for Application {
             }
             #[cfg(feature = "discord")]
             Event::Account(AccountEvent::DiscordSnapshot(snapshot)) => {
-                return self.show_snapshot(snapshot);
+                let _span =
+                    tracing::debug_span!(target: "icebreak::account_view", "apply").entered();
+                let started = std::time::Instant::now();
+                let effects = self.show_snapshot(snapshot);
+                tracing::debug!(
+                    target: "icebreak::account_view",
+                    micros = started.elapsed().as_micros() as u64,
+                    "applied"
+                );
+                return effects;
             }
             Event::Room(RoomEvent::Timeline { room, messages })
                 if self
