@@ -1,5 +1,5 @@
 //! The window's colours as data: a full set of them, the themes Icebreak
-//! comes with, and the person's own as `layout.json` keeps them. The window
+//! comes with, and the person's own as `layout.toml` keeps them. The window
 //! paints with them in its own colour type; see docs/themes.md.
 
 /// A colour as `0xaarrggbb`.
@@ -83,11 +83,11 @@ macro_rules! theme {
         }
 
         impl Theme {
-            /// Each colour's name, as `layout.json` has it but with `_` for
+            /// Each colour's name, as `layout.toml` has it but with `_` for
             /// `-`, in the order of [`Self::colour`].
             pub const NAMES: &[&str] = &[$(stringify!($name),)*];
 
-            /// Each colour's name as `layout.json` and a theme package's
+            /// Each colour's name as `layout.toml` and a theme package's
             /// `theme.json` write it (`row-hover`), in the order of
             /// [`Self::colour`]: [`Self::NAMES`] with `-` for `_`.
             pub const TOKENS: &[&str] = &[$({
@@ -1202,18 +1202,18 @@ pub fn chosen<'a>(id: Option<&str>, custom: &'a [Custom]) -> (&'a str, Theme, Pa
         .unwrap_or((YAP_BUILT_IN.id, YAP, Parts::default()))
 }
 
-/// A colour's name as `layout.json` has it.
+/// A colour's name as `layout.toml` has it.
 pub fn token(name: &str) -> String {
     name.replace('_', "-")
 }
 
-/// Where a colour named as `layout.json` has it is in [`Theme::colour`].
+/// Where a colour named as `layout.toml` has it is in [`Theme::colour`].
 pub fn token_index(token: &str) -> Option<usize> {
     Theme::TOKENS.iter().position(|known| *known == token)
 }
 
 impl Theme {
-    /// A colour by its name as `layout.json` has it, such as `row-hover`.
+    /// A colour by its name as `layout.toml` has it, such as `row-hover`.
     pub fn by_token(&self, token: &str) -> Option<Colour> {
         self.colour(token_index(token)?)
     }
@@ -1260,7 +1260,7 @@ pub struct Parts {
 }
 
 impl Parts {
-    /// Each part's name as `layout.json` writes it, in the order of
+    /// Each part's name as `layout.toml` writes it, in the order of
     /// [`Self::own`].
     pub const TOKENS: [&str; 2] = ["pill", "header"];
 
@@ -1307,7 +1307,7 @@ pub struct Custom {
     pub folder: Option<String>,
 }
 
-/// A custom theme in `layout.json`: each colour as text, by its name as
+/// A custom theme in `layout.toml`: each colour as text, by its name as
 /// [`token`] gives it.
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
@@ -1429,7 +1429,7 @@ pub const FILE_LIMIT: u64 = 64 * 1024;
 /// The longest name a theme taken from a file keeps, in characters.
 const NAME_LIMIT: usize = 48;
 
-/// A theme as shared in a file: the same fields as `layout.json` keeps, but
+/// A theme as shared in a file: the same fields as `layout.toml` keeps, but
 /// no id, which is the reader's to give, and the format and version first.
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Shared {
@@ -1477,8 +1477,8 @@ impl std::fmt::Display for ImportError {
     }
 }
 
-/// A theme as the text of a file to share, indented so that people can read
-/// and edit it.
+/// A theme as the text of a file to share, formatted as TOML so that people
+/// can read and edit it.
 pub fn export(name: &str, base: &str, theme: &Theme, parts: &Parts) -> String {
     let shared = Shared {
         format: FILE_FORMAT.into(),
@@ -1488,19 +1488,22 @@ pub fn export(name: &str, base: &str, theme: &Theme, parts: &Parts) -> String {
         dark: Some(theme.dark),
         colours: written(theme, parts),
     };
-    let mut text = serde_json::to_string_pretty(&shared).expect("a theme serializes");
-    text.push('\n');
+    let mut text = toml::to_string_pretty(&shared).expect("a theme serializes");
+    if !text.ends_with('\n') {
+        text.push('\n');
+    }
     text
 }
 
 /// Reads a theme file. A name or colour it doesn't know is left out, and a
-/// colour it lacks takes the base's, as in `layout.json`, so that a file
+/// colour it lacks takes the base's, as in `layout.toml`, so that a file
 /// from another version of Icebreak loads.
 pub fn import(bytes: &[u8]) -> Result<Imported, ImportError> {
     if bytes.len() as u64 > FILE_LIMIT {
         return Err(ImportError::TooLarge);
     }
-    let shared: Shared = serde_json::from_slice(bytes).map_err(|_| ImportError::NotATheme)?;
+    let text = std::str::from_utf8(bytes).map_err(|_| ImportError::NotATheme)?;
+    let shared: Shared = toml::from_str(text).map_err(|_| ImportError::NotATheme)?;
     if shared.format != FILE_FORMAT {
         return Err(ImportError::NotATheme);
     }
@@ -1539,7 +1542,7 @@ fn clean_name(name: &str) -> String {
 }
 
 /// A name for a theme file to save as: the theme's name with what a file name
-/// shouldn't hold swapped for `-`, then `.icebreak-theme.json`.
+/// shouldn't hold swapped for `-`, then `.icebreak-theme.toml`.
 pub fn file_name(name: &str) -> String {
     let stem: String = name
         .chars()
@@ -1552,8 +1555,8 @@ pub fn file_name(name: &str) -> String {
         })
         .collect();
     match stem.trim().trim_matches('-') {
-        "" => "theme.icebreak-theme.json".into(),
-        stem => format!("{stem}.icebreak-theme.json"),
+        "" => "theme.icebreak-theme.toml".into(),
+        stem => format!("{stem}.icebreak-theme.toml"),
     }
 }
 
@@ -1572,7 +1575,7 @@ pub fn new_id(custom: &[Custom]) -> String {
     format!("custom:{}", last + 1)
 }
 
-/// Gives a new id to each custom theme from `layout.json` whose id Icebreak
+/// Gives a new id to each custom theme from `layout.toml` whose id Icebreak
 /// wouldn't have given, or that another has, so that ids stay apart from
 /// the built-in ones and from each other.
 pub fn tidy(custom: &mut [Custom]) {
@@ -1621,7 +1624,7 @@ pub fn starts(custom: &[Custom]) -> impl Iterator<Item = Start<'_>> {
 /// Plugins' colours over whichever theme is chosen, and whether a dialog
 /// no plugin may restyle is open, which shows the theme as it is. A window
 /// asks [`shown`] for the theme it draws with, so the overlay is applied
-/// where the theme is read, not to the theme `layout.json` keeps.
+/// where the theme is read, not to the theme `layout.toml` keeps.
 #[cfg(feature = "plugins")]
 pub mod overlay {
     use std::cell::{Cell, RefCell};
@@ -1629,7 +1632,7 @@ pub mod overlay {
     use super::{Colour, Theme, token_index};
 
     thread_local! {
-        /// Each colour a plugin sets, by its name as `layout.json` has it.
+        /// Each colour a plugin sets, by its name as `layout.toml` has it.
         static COLOURS: RefCell<Vec<(&'static str, u32)>> = const { RefCell::new(Vec::new()) };
         static PROTECTED: Cell<bool> = const { Cell::new(false) };
     }
@@ -1876,8 +1879,8 @@ mod tests {
         midnight.dark = false;
         midnight.chat = parse("#11223344").unwrap();
         let text = export("Midnight", "nord", &midnight, &Parts::default());
-        assert!(text.contains("\"format\": \"icebreak-theme\""));
-        assert!(!text.contains("\"id\""), "ids are the reader's to give");
+        assert!(text.contains("format = \"icebreak-theme\""));
+        assert!(!text.contains("id ="), "ids are the reader's to give");
         let imported = import(text.as_bytes()).unwrap();
         assert_eq!(imported.name, "Midnight");
         assert_eq!(imported.base, "nord");
@@ -1914,10 +1917,17 @@ mod tests {
     fn a_theme_file_made_by_hand_or_another_version_still_loads() {
         // Colours it lacks take the base's; names and values it can't use are
         // dropped, and the unusable values counted.
-        let file = br##"{
-            "format": "icebreak-theme", "version": 1, "name": "Plum", "base": "dracula",
-            "colours": { "chat": "#2a1a3a", "from-the-future": "#ffffff", "rail": "purple" }
-        }"##;
+        let file = br##"
+format = "icebreak-theme"
+version = 1
+name = "Plum"
+base = "dracula"
+
+[colours]
+chat = "#2a1a3a"
+from-the-future = "#ffffff"
+rail = "purple"
+"##;
         let imported = import(file).unwrap();
         let dracula = find("dracula").unwrap().theme;
         assert_eq!(imported.base, "dracula");
@@ -1931,7 +1941,12 @@ mod tests {
         );
 
         // An unknown or missing base is Yap, and a missing name gets one.
-        let file = br##"{"format": "icebreak-theme", "version": 1, "base": "gone", "colours": {"chat": "#102030"}}"##;
+        let file = br##"
+format = "icebreak-theme"
+version = 1
+base = "gone"
+colours = { chat = "#102030" }
+"##;
         let imported = import(file).unwrap();
         assert_eq!(
             (imported.base, imported.name.as_str()),
@@ -1941,7 +1956,7 @@ mod tests {
         // A name loses control characters and stops at a card's width.
         let long = "x".repeat(200);
         let file = format!(
-            r##"{{"format": "icebreak-theme", "version": 1, "name": "A\u0000\nB{long}", "colours": {{"chat": "#102030"}}}}"##
+            "format = \"icebreak-theme\"\nversion = 1\nname = \"A\\u0000\\nB{long}\"\n[colours]\nchat = \"#102030\"\n"
         );
         let name = import(file.as_bytes()).unwrap().name;
         assert!(name.starts_with("AB"));
@@ -1952,45 +1967,38 @@ mod tests {
     fn a_file_that_is_not_a_theme_is_turned_away_with_a_reason() {
         use ImportError::*;
         let refused = |text: &str| import(text.as_bytes()).unwrap_err();
-        assert_eq!(refused("not json"), NotATheme);
+        assert_eq!(refused("not toml"), NotATheme);
         assert_eq!(refused("[]"), NotATheme);
         assert_eq!(
-            refused(r##"{"name": "x", "colours": {"chat": "#102030"}}"##),
+            refused("name = \"x\"\ncolours = { chat = \"#102030\" }\n"),
             NotATheme
         );
-        assert_eq!(refused(r##"{"format": "other", "version": 1}"##), NotATheme);
-        // A custom theme as layout.json keeps it is not a file to share.
+        assert_eq!(refused("format = \"other\"\nversion = 1\n"), NotATheme);
+        // A custom theme as layout.toml keeps it is not a file to share.
         assert_eq!(
             refused(
-                r##"{"id": "custom:1", "name": "x", "base": "yap", "colours": {"chat": "#102030"}}"##
+                "id = \"custom:1\"\nname = \"x\"\nbase = \"yap\"\ncolours = { chat = \"#102030\" }\n"
             ),
             NotATheme
         );
         assert_eq!(
-            refused(
-                r##"{"format": "icebreak-theme", "version": 2, "colours": {"chat": "#102030"}}"##
-            ),
+            refused("format = \"icebreak-theme\"\nversion = 2\ncolours = { chat = \"#102030\" }\n"),
             Newer
         );
         assert_eq!(
-            refused(
-                r##"{"format": "icebreak-theme", "version": 1, "colours": {"nope": "#102030"}}"##
-            ),
+            refused("format = \"icebreak-theme\"\nversion = 1\ncolours = { nope = \"#102030\" }\n"),
             Empty
         );
-        assert_eq!(
-            refused(r##"{"format": "icebreak-theme", "version": 1}"##),
-            Empty
-        );
+        assert_eq!(refused("format = \"icebreak-theme\"\nversion = 1\n"), Empty);
         let big = vec![b' '; FILE_LIMIT as usize + 1];
         assert_eq!(import(&big).unwrap_err(), TooLarge);
     }
 
     #[test]
     fn a_theme_file_is_named_after_the_theme_without_what_file_names_forbid() {
-        assert_eq!(file_name("Plum"), "Plum.icebreak-theme.json");
-        assert_eq!(file_name("a/b\\c:d*?"), "a-b-c-d.icebreak-theme.json");
-        assert_eq!(file_name("../.."), "theme.icebreak-theme.json");
-        assert_eq!(file_name("Rosé Pine"), "Rosé Pine.icebreak-theme.json");
+        assert_eq!(file_name("Plum"), "Plum.icebreak-theme.toml");
+        assert_eq!(file_name("a/b\\c:d*?"), "a-b-c-d.icebreak-theme.toml");
+        assert_eq!(file_name("../.."), "theme.icebreak-theme.toml");
+        assert_eq!(file_name("Rosé Pine"), "Rosé Pine.icebreak-theme.toml");
     }
 }

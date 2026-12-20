@@ -23,7 +23,7 @@ use crate::{
     zoom::{self, Zoom},
 };
 
-/// `layout.json`'s keys, as the iced window kept them.
+/// `layout.toml`'s keys, as the iced window kept them.
 const ZOOM: &str = "zoom";
 const PLACEMENT: &str = "placement";
 
@@ -57,7 +57,7 @@ struct Seen {
 
 impl Window {
     /// The window with this run's theme flags, and the zoom kept in
-    /// `layout.json`: before the first frame.
+    /// `layout.toml`: before the first frame.
     pub fn with_display(mut self, mut theme: Run) -> Self {
         let size = self.look.size;
         if theme.default_theme {

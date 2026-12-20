@@ -9,7 +9,7 @@ missing capability turns into a refusal instead of a call.
 
 The declarations are in the manifest's `permissions` object, described in
 [the manifest](manifest.md). The names are public API: they are written in
-manifests, kept in `grants.json`, and shown at install.
+manifests, kept in `grants.toml`, and shown at install.
 
 ## The capabilities
 
@@ -608,13 +608,13 @@ a dialog that sits over whatever is on screen:
 | Choice | Effect |
 | --- | --- |
 | Allow | For this session |
-| Allow, and don't ask again | Written to `grants.json` |
+| Allow, and don't ask again | Written to `grants.toml` |
 | Deny | For this session |
-| Deny, and don't ask again | Written to `grants.json` |
+| Deny, and don't ask again | Written to `grants.toml` |
 
 Closing the dialog without choosing is a Deny: the plugin asked, and nobody said
 yes. So is leaving it unanswered: after a minute (`dialogs::CONSENT_WAIT`) it
-denies for this time only, keeps nothing in `grants.json`, and says so while it
+denies for this time only, keeps nothing in `grants.toml`, and says so while it
 waits, counting down (*If you don't answer, it's denied in 42 s, for this time
 only.*). A plugin's request never waits on a person who walked away, and a yes is
 never given for them. The question belongs to the application and not to the
@@ -650,11 +650,11 @@ A plugin that keeps asking is asking a person who has already said no:
   without a dialog, and its row says how many were refused without asking.
   Turning it off and on asks again.
 
-`grants.json` holds hosts, and only hosts: never a URL, never anything sent to
+`grants.toml` holds hosts, and only hosts: never a URL, never anything sent to
 one. An allow for `api.example.com` says which server may be contacted and
 nothing about what may be sent there. The file is versioned, and a version this
 build doesn't write, or a file that isn't the shape it writes, is moved aside as
-`grants.json.invalid` with its contents intact and a line in the log, and the app
+`grants.toml.invalid` with its contents intact and a line in the log, and the app
 starts with nothing granted: a grants file that can't be read is a reason to ask
 again, never a reason to guess. Answers are written beside the file and renamed
 over it, so a crash mid-write leaves the previous answers rather than half a

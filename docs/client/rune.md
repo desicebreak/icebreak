@@ -19,7 +19,7 @@ nix develop path:./nix --command cargo build --locked --profile fast
 The window draws on the GPU (Rune's `CpuFirst::Gpu`), falling back to Rune's
 CPU painter by itself when no GPU starts. Settings → Advanced → Render with
 the GPU turns that off from the next start (`software_rendering` in
-`layout.json`), and `--renderer gpu|software` chooses for one start over the
+`layout.toml`), and `--renderer gpu|software` chooses for one start over the
 setting. With software chosen, only the CPU painter draws (`CpuFirst::Only`).
 `RUNE_CPU_FIRST` still overrides both, for debugging. `scripts/ui-session`
 starts with `--renderer software` unless given `--renderer gpu`.
@@ -105,7 +105,7 @@ on the core’s preview
   hearing thread through Rune's `AppHandle`, so they work while the window
   is closed into the tray. After each change it shows the core's
   notifications while the window isn't focused, plays its sounds (Settings →
-  Sounds' set and volumes, from `layout.json`), copies its pictures (`clipboard.rs`), and
+  Sounds' set and volumes, from `layout.toml`), copies its pictures (`clipboard.rs`), and
   tells the tray's dot and the Linux launcher's count only when they
   change. Closing the window closes it into the tray where one shows the
   icon and Close to tray is on (Rune keeps running, `App::keep_running`);
@@ -154,7 +154,7 @@ on the core’s preview
 - `links.rs` opens Discord's own links in Icebreak: one clicked in a
   message, and one a later start handed over, once Discord is online.
 - `keybinds/` is push to talk and the Keybinds page: the root crate's
-  watcher watches what `layout.json` has (`voice_prefs.rs` reads it, and
+  watcher watches what `layout.toml` has (`voice_prefs.rs` reads it, and
   applies the voice settings to the core as the window starts), told again
   only when that changes. `heard.rs` hears the window's own keys by Rune's
   window-wide hooks (`App::on_key_capture`, `on_key_up_capture`, and
@@ -182,7 +182,7 @@ on the core’s preview
   colours. Rune draws a package's colours alone; its art, fonts, sounds
   and motion aren't drawn yet.
 - `theme_cli.rs` is the `icebreak theme` command line
-  (`icebreak_rune::theme_cli::run`); it reads custom themes from `layout.json`
+  (`icebreak_rune::theme_cli::run`); it reads custom themes from `layout.toml`
   directly.
 - `view/` is split into focused modules (each kept under the 600-line cap):
   `signin.rs`, `rail.rs`, `channels.rs`, `conversation.rs`, `timeline.rs`,
@@ -251,25 +251,25 @@ covers it, and the rest from the root crate's `src/` modules through
 | Concern | Where it lives | Notes |
 |---|---|---|
 | Light or dark, reduced motion | `appearance.rs`: `ColorScheme::System`, and what the view reads (`Cx::system_dark`, `Cx::system_reduced_motion`) from Rune's portal watch (GSettings, GTK and `kdeglobals` where there is no portal), the system's own on Windows and macOS, the platform's on iOS and Android | |
-| Starting at sign-in | `autostart.rs`: `rune::login_item` writes the entry (Linux `<app id>.desktop`; Windows the `Run` value `Icebreak`); `refresh_autostart` rewrites an entry that is on with this start's path; on Windows enabling also clears Task Manager's `StartupApproved` off (`windows-registry`, which Rune doesn't) | Rune says an entry is there, not its arguments, so the tray mode is kept in `layout.json` (`autostart_tray`); an entry with none yet is read once from the entry itself (`autostart/legacy.rs`: the `Exec` line through `freedesktop-desktop-entry`, or the `Run` value). Flatpak's Background portal has no status query, so there the page is hidden |
+| Starting at sign-in | `autostart.rs`: `rune::login_item` writes the entry (Linux `<app id>.desktop`; Windows the `Run` value `Icebreak`); `refresh_autostart` rewrites an entry that is on with this start's path; on Windows enabling also clears Task Manager's `StartupApproved` off (`windows-registry`, which Rune doesn't) | Rune says an entry is there, not its arguments, so the tray mode is kept in `layout.toml` (`autostart_tray`); an entry with none yet is read once from the entry itself (`autostart/legacy.rs`: the `Exec` line through `freedesktop-desktop-entry`, or the `Run` value). Flatpak's Background portal has no status query, so there the page is hidden |
 | Launcher and taskbar badge | `rune::taskbar::set_app_badge` | |
 | Crash dialog | `crash_dialog.rs`: `rune::MessageDialog` (AppKit's alert, Windows' task dialog, `zenity` or `kdialog` on Linux). `src/crash.rs` saves the report, then calls `icebreak_rune::show_crash_dialog` in the failing process, once the window ended, with no child process | Where the system has no dialog (Linux without either helper, no display, a headless run) only the report and the log are left. Rune opens a link only from a window, so the dialog names the bug report's page and offers the report's folder. `App::on_panic` recovers a panic in a window's view in the canvas, not a failed process, so it isn't this |
-| Blur behind a see-through window | `see_through.rs`: `Tx::set_window_transparent` and `WindowBackdrop` (Wayland `ext-background-effect-v1` with KDE's blur as the older one; Windows 11 Acrylic, Mica, Mica Alt), asked from Appearance's `see_through` in `layout.json`, and at start in `WindowOptions` so the window isn't made again | On X11 `native.rs` sets KWin's `_KDE_NET_WM_BLUR_BEHIND_REGION` through `x11rb` (the window id from `WindowHandle::with_raw_handle`, handed over by `App::on_window`), where the window manager lists it. The grounds' alpha and the frost are drawn by the themes area, which reads `Prefs::see_through` |
+| Blur behind a see-through window | `see_through.rs`: `Tx::set_window_transparent` and `WindowBackdrop` (Wayland `ext-background-effect-v1` with KDE's blur as the older one; Windows 11 Acrylic, Mica, Mica Alt), asked from Appearance's `see_through` in `layout.toml`, and at start in `WindowOptions` so the window isn't made again | On X11 `native.rs` sets KWin's `_KDE_NET_WM_BLUR_BEHIND_REGION` through `x11rb` (the window id from `WindowHandle::with_raw_handle`, handed over by `App::on_window`), where the window manager lists it. The grounds' alpha and the frost are drawn by the themes area, which reads `Prefs::see_through` |
 | Window icon | `rune::set_app_icon` with the PNG the root crate's `src/icon.rs` draws from the SVG, a theme's colours or a picture (`Desktop::window_icon_png`) | Rune carries an icon only on windows opened after the call, so a changed Appearance icon shows from the next window. `src/icon.rs` also draws the tray's frames and the notification's PNG |
 | Restart | `Exit::Restart` and `Exit::Update` end the window; `src/rune_window.rs` then calls `src/relaunch.rs` | The restart starts after the window has released the data folder. It drops `--open-link`, `--renderer` and `--background` (it follows the setting and shows the window), keeps `--default-theme` and `--theme-dev`, and adds `--no-plugins` in safe mode |
-| Window placement | `placement.rs`, `area/display.rs` | `App::on_placement` hears where the window is (Windows, macOS, X11), kept in `layout.json` under `placement` a moment after it stops changing; `App::window_placement` puts it back, and Rune itself drops a position no connected display shows and keeps the size. Wayland tells no place, so only the size is kept there (from the view's size and scale) |
+| Window placement | `placement.rs`, `area/display.rs` | `App::on_placement` hears where the window is (Windows, macOS, X11), kept in `layout.toml` under `placement` a moment after it stops changing; `App::window_placement` puts it back, and Rune itself drops a position no connected display shows and keeps the size. Wayland tells no place, so only the size is kept there (from the view's size and scale) |
 | Idle time | `away.rs`: `rune::power::system_idle_time` first; on Linux, where Rune has none, `idle.rs` asks `Desktop::system_idle` on the blocking pool and the window looks again a quarter second later; the reading is the root crate's `src/idle.rs` | Rune's Linux reading is GNOME's Mutter and `org.freedesktop.ScreenSaver` only. sway, Hyprland, COSMIC and X11 get none from it, so the compositor's `ext-idle-notify-v1` and the X11 screensaver extension are Icebreak's (a candidate to give to Rune) |
 
 ## Settings the window applies
 
-Settings keeps its choices in `layout.json`.
+Settings keeps its choices in `layout.toml`.
 `apply.rs` applies them to Rune and the desktop. It looks when
 `Prefs::revision` moves (every kept change bumps it), once per change and
 only for what differs from what was last applied: while nothing changes,
 `Window::poll` makes one comparison and reads no pref, loads no font and
 asks Rune for nothing.
 
-| Setting (`layout.json` key) | What the Rune window does |
+| Setting (`layout.toml` key) | What the Rune window does |
 |---|---|
 | Text size in chat (`chat_text_size`, older `text_size`) | `Look::size` (`look.rs`'s `Chat`) scales the message type scale (`body`, `name`, `small`, headings) in one place; the message, markdown and composer views read it, and a row grows with its text. `markdown.rs`'s memo is keyed on it. At 15 px nothing changes. A theme's own colours replace the look, so `sync_prefs` puts the size back each poll (one comparison) |
 | Space between message groups (`message_group_spacing`) | The top padding of a message that starts a group (16 px Default, none Compact until chosen) |
@@ -381,7 +381,7 @@ Saved by Settings and not read by the Rune window yet, with why:
   cards (bio, roles, badges, connections, mutuals, notes, block/friend
   actions), Friends & Requests screens, Inbox panel (Unreads & Recent
   Mentions with filters), MFA verification prompt modal, and Settings
-  modal (`Ctrl+,`) persisting theme & layout preferences to `layout.json`.
+  modal (`Ctrl+,`) persisting theme & layout preferences to `layout.toml`.
 - The desktop: the tray icon with its dot for unread mentions and direct
   messages, and its menu (Open Icebreak, Restart, Quit; Disconnect during a
   call); closing into it; notifications, which open their conversation;

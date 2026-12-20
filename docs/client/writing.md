@@ -107,7 +107,7 @@ The expression picker (`picker/`): in a Discord
 room the composer's GIF, sticker and emoji buttons open one panel of three
 tabs over them (498 by 486; its left edge drags it wider, up to 8 px
 right of the server rail or the window's edge, its grids following, the
-width kept in `layout.json` as `picker_width`, and a double click puts it
+width kept in `layout.toml` as `picker_width`, and a double click puts it
 back); elsewhere, and for the edit or a reaction,
 the emoji alone at the reaction popup's size (408 by 432). The emoji tab
 lists the Discord account's Favorites, its Frequently Used (for a

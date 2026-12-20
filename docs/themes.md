@@ -24,7 +24,7 @@ one into the colours (`Look`) which every
 widget paints with. An installed package is read from the core theme store,
 resolved with `Package::resolve_with`, and converted at that same boundary;
 see [the client's theme](client/window.md#theme). The
-choice is kept in `layout.json` as `theme`, the theme's id, and applied
+choice is kept in `layout.toml` as `theme`, the theme's id, and applied
 before the window's first frame, and again to a window made anew. With none
 kept, the window shows Bonfire. An id Icebreak doesn't know, or a deleted
 theme's, shows Yap. The window-control command `theme ID` chooses and keeps
@@ -52,7 +52,7 @@ settings pages have them: Applied theme (the theme's own options, people's
 content and its sounds) and Performance and motion. Settings' search finds
 them, and Appearance shows the applied theme's options in a Theme options card.
 A trial shows as a pill over Settings' foot. Try shows the package for 30
-seconds without changing `layout.json`; its banner offers **Keep** and
+seconds without changing `layout.toml`; its banner offers **Keep** and
 **Revert**, and expiry reverts automatically. A reviewed remote package can be
 tried from checked files in a private temporary folder and is installed only
 if Keep is chosen. The applied row offers **Turn off theme**, which keeps
@@ -99,7 +99,7 @@ the core remains visible under **Themes that couldn't be opened**, together
 with the verification error; it is never silently treated as uninstalled.
 
 The page also keeps `theme_performance` (`full`, `balanced`, or `light`) and
-`reduce_motion` in `layout.json`. Balanced is the default. These settings are
+`reduce_motion` in `layout.toml`. Balanced is the default. These settings are
 shared by installed themes; Light still permits colours, fonts, shapes and
 spacing, while package animation is disabled. Reduce motion independently
 turns off package flourish; both choices keep the stock look's short transitions
@@ -121,7 +121,7 @@ the exact stock style.
 
 Spacing controls timeline message and group gaps, avatar size, chat padding,
 channel and member row heights, and the sidebar and member-pane widths. A pane
-width the person resized explicitly in `layout.json` wins over the theme's
+width the person resized explicitly in `layout.toml` wins over the theme's
 suggested width. Popup duration, curve, opening and closing style apply to the
 app's animated layers; hover and press choices apply to shared action and icon
 buttons and rail icons. Performance and Reduce motion are applied when these
@@ -142,7 +142,7 @@ and closing on its own. A place's mark (`▸`/`▾`, drawn as pixel triangles wh
 the theme keeps those glyphs) or a category's line opens and closes it; a
 place's name goes there, or, there already, opens and closes it. The place
 the window is in is open and the others closed unless changed; changes are
-kept per place in `layout.json` (`tree_open`), and going to a place opens it
+kept per place in `layout.toml` (`tree_open`), and going to a place opens it
 again. Categories fold through the stock `collapsed` state, and opening a
 channel (a click, a notification, a mention jump) unfolds its category and
 opens its folder by the one/many folder rule. A closed place or category
@@ -290,7 +290,7 @@ pattern.
 
 ## Making a theme
 
-A theme is a folder: `theme.json` and the files it names. Four commands work
+A theme is a folder: `theme.toml` and the files it names. Four commands work
 on one with no window (`crates/icebreak-rune/src/theme_cli.rs`):
 
 - `icebreak theme new NAME [--light] [--from THEME] [--author NAME] [--id ID]
@@ -306,7 +306,7 @@ on one with no window (`crates/icebreak-rune/src/theme_cli.rs`):
 - `icebreak theme check FOLDER [--marketplace]` prints the checks an install
   runs, and with `--marketplace` those for a listing, and on a pass the
   `sha256` a catalog entry pins. A theme gets into the marketplace with a pull
-  request adding its entry to `catalog.json` in
+  request adding its entry to `catalog.toml` in
   [yapfast/themes](https://github.com/yapfast/themes), whose README says how.
 - `icebreak theme install FOLDER [--data-dir PATH]` installs a checked local
   folder into the store, as Add from URL does a repository's.
@@ -376,7 +376,7 @@ pencil that opens it again to rename, change or delete it; deleting the chosen
 one shows Yap. Closing the window to the
 [tray](tray.md) closes Settings, so it drops the unsaved edit too.
 
-`layout.json` keeps them in `custom_themes`, in the order Appearance shows
+`layout.toml` keeps them in `custom_themes`, in the order Appearance shows
 them after the built-in ones and Themes shows them under Your themes:
 
 ```json
@@ -401,7 +401,7 @@ colours follow theirs: the pill the text, the header the chat, whose ground
 then shows under the header as it does for every built-in theme. The colour
 editor lists them after the other colours; while one isn't set, its field
 shows the colour it follows and moves with it, so a new chat moves the
-header and a new text the pills. `layout.json` keeps one only once it's
+header and a new text the pills. `layout.toml` keeps one only once it's
 set, so a theme saved before they existed, or one that never set them,
 draws as before. Exported (`icebreak theme export`), and in a theme's
 folder, they're written by those package names, over any the folder gives.
@@ -513,9 +513,9 @@ export`). The editor owns the window's colours while it is open, so a file
 picked meanwhile (the picker can outlast opening the editor) is turned away
 with a note.
 
-A theme file is JSON, the format `layout.json` already uses for a custom
+A theme file is JSON, the format `layout.toml` already uses for a custom
 theme, so there is nothing new to learn or parse, and people can edit one in
-any text editor. It is named after the theme, `Plum.icebreak-theme.json`; the
+any text editor. It is named after the theme, `Plum.icebreak-theme.toml`; the
 picker lists every `.json` file, so a renamed file loads as well.
 
 ```json
@@ -529,9 +529,9 @@ picker lists every `.json` file, so a renamed file loads as well.
 }
 ```
 
-It differs from a custom theme in `layout.json` in two ways. `format` and
+It differs from a custom theme in `layout.toml` in two ways. `format` and
 `version` come first: a file without `"format": "icebreak-theme"` is turned
-away, so that no other JSON, `layout.json`'s own entries included, loads as
+away, so that no other JSON, `layout.toml`'s own entries included, loads as
 a theme by accident, and one with a higher `version` than the app knows is
 turned away with a note to update. `version` grows only for a change an older
 Icebreak would read wrongly; a colour added later doesn't need it, as a missing
@@ -539,11 +539,11 @@ colour takes the base's. And there is no `id`: Icebreak gives the imported
 theme the next free `custom:` id, so importing a file twice makes two themes
 and a shared file never collides with the reader's.
 
-Reading follows the same rules as `layout.json`. A colour that is missing or
+Reading follows the same rules as `layout.toml`. A colour that is missing or
 isn't a colour takes the base's value, and a name Icebreak doesn't know is
 ignored, so a file from a newer or older version loads; the note after the
 import counts the colours that weren't colours. A `pill` or `header` the
-file names is the theme's own part, as in `layout.json`; one it doesn't name
+file names is the theme's own part, as in `layout.toml`; one it doesn't name
 follows the theme's colour. A file with no colour name
 Icebreak knows isn't a theme, and is turned away. The name loses control
 characters and stops at 48 characters; a file without one imports as
@@ -572,7 +572,7 @@ refused with a short reason and isn't kept. Rune keeps the registered bytes in
 memory and has no way to unregister them, so removing a file frees nothing until
 the next start. At most 64 files load.
 
-`layout.json` keeps the files in `ui_font_files`, as absolute paths in the
+`layout.toml` keeps the files in `ui_font_files`, as absolute paths in the
 order they were added. They are loaded at startup, before the window opens. A
 path that is missing or isn't a usable font is skipped with a note under the
 list, the rest are used, and when none loads DM Sans stays. A missing file

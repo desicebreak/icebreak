@@ -1,6 +1,6 @@
 //! Window's cards that change how the window looks on the desktop: the
 //! app's and the tray's icons, the title bar, and how see-through the
-//! window is. They keep their choices in `layout.json`; the
+//! window is. They keep their choices in `layout.toml`; the
 //! icons show from the next start, and Rune keeps its window solid.
 
 use icebreak_core::{
@@ -37,7 +37,7 @@ impl Backdrop {
     const ALL: [Self; 3] = [Self::Acrylic, Self::Mica, Self::MicaAlt];
 }
 
-/// How see-through the window is, as `layout.json` keeps it.
+/// How see-through the window is, as `layout.toml` keeps it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 struct See {

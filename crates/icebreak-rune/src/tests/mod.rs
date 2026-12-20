@@ -490,3 +490,12 @@ fn a_linked_channel_mention_selects_its_room() {
     press(&mut runtime, &key);
     assert_eq!(runtime.state.client.state().selected.as_ref(), Some(&room));
 }
+
+/// A plugin manifest the test wrote as JSON, which is shorter to write
+/// inline, read as the TOML Icebreak keeps them in.
+#[cfg(feature = "plugins")]
+pub(crate) fn manifest_json(json: &str) -> icebreak_core::plugins::Manifest {
+    let value: serde_json::Value = serde_json::from_str(json).expect("JSON");
+    let text = toml::to_string(&value).expect("TOML");
+    icebreak_core::plugins::Manifest::parse(&text).expect("a manifest")
+}

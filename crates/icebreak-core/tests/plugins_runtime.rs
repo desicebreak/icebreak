@@ -335,16 +335,21 @@ fn install_named(store: &mut Store, id: &str, fixture: &str) {
     let path = plugin_support::fixture(fixture);
     let wasm = std::fs::read(&path).expect("the fixture");
     let manifest = format!(
-        r#"{{
-  "api": 1,
-  "id": "{id}",
-  "name": "Trap",
-  "version": "0.1.0",
-  "wasm": "plugin.wasm",
-  "limits": {{ "memory_pages": 64 }},
-  "activation": {{ "on": ["event:message_create", "decorate"] }},
-  "permissions": {{ "capabilities": ["messages.read"], "network": [] }}
-}}
+        r#"api = 1
+id = "{id}"
+name = "Trap"
+version = "0.1.0"
+wasm = "plugin.wasm"
+
+[limits]
+memory_pages = 64
+
+[activation]
+on = ["event:message_create", "decorate"]
+
+[permissions]
+capabilities = ["messages.read"]
+network = []
 "#
     );
     store
@@ -552,10 +557,10 @@ fn a_startup_plugin_runs_when_the_app_starts() {
         lock.plugins[&id].clone()
     };
     let mut manifest: serde_json::Value =
-        serde_json::from_str(&store.manifest_text(&entry).expect("its manifest"))
-            .expect("it is JSON");
+        toml::from_str(&store.manifest_text(&entry).expect("its manifest")).expect("it is TOML");
     manifest["activation"] = serde_json::json!({ "on": ["startup"] });
-    let text = serde_json::to_string(&manifest).expect("it serializes");
+    let value = toml::Value::try_from(&manifest).expect("toml value");
+    let text = toml::to_string_pretty(&value).expect("it serializes");
     store.uninstall(&id, false).expect("it goes");
     store
         .install(&Package {
@@ -610,15 +615,18 @@ fn install_interceptor(store: &mut Store, id: &str, fixture: &str) -> PluginId {
     let module = std::fs::read(&path).unwrap_or_else(|error| panic!("{path:?}: {error}"));
     let id = PluginId::parse(id).expect("a plugin id");
     let manifest = format!(
-        r#"{{
-  "api": 1,
-  "id": "{id}",
-  "name": "Interceptor",
-  "version": "0.1.0",
-  "wasm": "plugin.wasm",
-  "limits": {{ "memory_pages": 64 }},
-  "permissions": {{ "capabilities": ["messages.intercept"], "network": [] }}
-}}
+        r#"api = 1
+id = "{id}"
+name = "Interceptor"
+version = "0.1.0"
+wasm = "plugin.wasm"
+
+[limits]
+memory_pages = 64
+
+[permissions]
+capabilities = ["messages.intercept"]
+network = []
 "#
     );
     store
@@ -802,18 +810,23 @@ fn a_plugin_that_hangs_in_a_hook_costs_the_chain_s_budget_and_not_the_send() {
 /// nothing, which is what the ABI says an event call answers; `bad_answer`
 /// misbehaves in its hook, which this test never runs.
 fn manifest() -> String {
-    r#"{
-  "api": 1,
-  "id": "dev.local.echo",
-  "name": "Echo",
-  "version": "0.1.0",
-  "description": "Answers every message with what it read.",
-  "license": "MIT",
-  "wasm": "plugin.wasm",
-  "limits": { "memory_pages": 64 },
-  "activation": { "on": ["event:message_create"] },
-  "permissions": { "capabilities": ["messages.read"], "network": [] }
-}
+    r#"api = 1
+id = "dev.local.echo"
+name = "Echo"
+version = "0.1.0"
+description = "Answers every message with what it read."
+license = "MIT"
+wasm = "plugin.wasm"
+
+[limits]
+memory_pages = 64
+
+[activation]
+on = ["event:message_create"]
+
+[permissions]
+capabilities = ["messages.read"]
+network = []
 "#
     .to_owned()
 }

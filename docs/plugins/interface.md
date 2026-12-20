@@ -26,10 +26,10 @@ parts, buttons and names again. What the plugins still on drew stays drawn.
 For trying a manifest without installing it, `ICEBREAK_PLUGINS_DIR` names a
 folder that a build with plugins reads beside the store's plugins, ahead of
 them: one subfolder each, with its
-`icebreak-plugin.json`, in the order of the subfolders' names, which is the order
+`icebreak-plugin.toml`, in the order of the subfolders' names, which is the order
 their changes win in. Nothing of it is installed and no module of it runs, so it
 is the loop for trying a manifest's changes of Icebreak's own interface, and a
-`slots.json` beside the manifest for trying what a plugin would draw. A manifest
+`slots.toml` beside the manifest for trying what a plugin would draw. A manifest
 that can't be used is skipped and logged, and so is each change refused; run
 with `ICEBREAK_LOG=info` to see them.
 [`testing/plugins`](../../testing/plugins) has examples:
@@ -54,7 +54,7 @@ checked and kept by the core, and the window doesn't apply them yet; the
 sections below describe them as the core takes them.
 
 [`crates/icebreak-plugins/src/lib.rs`](../../crates/icebreak-plugins/src/lib.rs)
-reads a manifest, `icebreak-plugin.json`. It's strict JSON, and must name
+reads a manifest, `icebreak-plugin.toml`. It's strict TOML, and must name
 `"api": 1`, a reverse-DNS `id` and a `name` of up to 48 characters, on one
 line, with no character that hides or turns text around, and not spelling
 "Icebreak" (`crates/icebreak-plugin-api/src/text.rs`). The
@@ -160,7 +160,7 @@ the interface tests one `Option` where a change could apply. Two plugins
 hiding the same part, or setting a colour or size to the same value, agree.
 Any other overlap is a `Conflict`: the first plugin keeps the change unless
 the choices passed in name the other, and the plugin that loses keeps its
-other changes. Nothing stores those choices yet; `grants.json` will.
+other changes. Nothing stores those choices yet; `grants.toml` will.
 
 ## Setting points
 
@@ -239,7 +239,7 @@ application, and a change applies where Icebreak already builds that part:
   Messages chose, and the rows are measured again when it changes.
   `sidebar-width` and `members-width` are the sidebar's and the member list's
   widths before the person drags them, and what a double click returns them
-  to (never written to `layout.json`). `message-group-gap` is the gap above a group of messages,
+  to (never written to `layout.toml`). `message-group-gap` is the gap above a group of messages,
   and `message-gap` the gap between two messages of a group, half above and
   half under each, in measuring and in drawing. `channel-row-height` is a
   channel row's height in the sidebar, a thread's line included; a DM's row
@@ -271,7 +271,7 @@ application, and a change applies where Icebreak already builds that part:
   worked out after every update, and swapped only when what shows changes.
 - **Turning them off.** A plugin's page lists each change it makes to
   Icebreak's look in words, and each refused with why, under *Apply its changes
-  to Icebreak's look*. Off (kept in `layout.json` as `plugin_looks_off`), the
+  to Icebreak's look*. Off (kept in `layout.toml` as `plugin_looks_off`), the
   plugin keeps running and drawing in its slots, and its colours, sizes and
   hidden parts go. `icebreak --no-plugins` still turns every plugin's off.
 
@@ -1050,7 +1050,7 @@ state. A folder the rail doesn't have is refused.
 A room a plugin shows in split view (`ui.open_beside`) is the panel a
 thread opens in, and it stays beside the friends list and a call too, as the
 owner's split view does. It keeps a width of its own (`split_width` in
-layout.json), half the room beside the sidebar until its edge is dragged, and
+layout.toml), half the room beside the sidebar until its edge is dragged, and
 a double click on the edge takes it back to half. Its head draws the
 `aside.header` slot's buttons before its own More, Open in full view and
 Close. `ui.mark_beside`, with `channels.decorate`, puts an 8 px dot in the
@@ -1350,7 +1350,7 @@ named. That is the whole hook: nothing draws differently for a name, so a
 part looks exactly as an unnamed tree does until a theme styles it, and a
 plugin that names nothing costs one empty string per tree.
 
-`slots.json` beside a manifest in `ICEBREAK_PLUGINS_DIR` stands in for the
+`slots.toml` beside a manifest in `ICEBREAK_PLUGINS_DIR` stands in for the
 runtime, for trying widgets without writing a `.wasm`: an object from a slot's
 id, or `message:` and a message's id, to a tree, shown as the plugins load.
 Its trees go through the same checks, and each is the first part its manifest

@@ -144,8 +144,8 @@ pub fn keep_discord_files(root: &std::path::Path) {
     if let Err(error) = folder.create(root) {
         tracing::warn!(%error, "could not create the data folder");
     }
-    icebreak_discord::cookies::keep_in(root.join("discord-cookies.json"));
-    icebreak_discord::cache::keep_in(root.join("discord-account.json"));
+    icebreak_discord::cache::keep_in(root.to_path_buf());
+    icebreak_discord::cookies::keep_in_cache();
 }
 
 /// Check linked native services without a session, network request or audio device.

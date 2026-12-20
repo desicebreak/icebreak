@@ -4,9 +4,7 @@ use super::*;
 pub(super) fn powerful_plugin(directory: &Path, capabilities: &[&str], extra: &str) -> PluginId {
     let declared = serde_json::json!(capabilities);
     let manifest = format!(
-        r#"{{"api":1,"id":"com.example.powerful","name":"Powerful","version":"1.0.0",
-            "wasm":"plugin.wasm",
-            "permissions":{{"capabilities":{declared}{extra}}}}}"#,
+        "api = 1\nid = \"com.example.powerful\"\nname = \"Powerful\"\nversion = \"1.0.0\"\nwasm = \"plugin.wasm\"\npermissions = {{ capabilities = {declared}{extra} }}\n",
     );
     installed(directory, &manifest)
 }
@@ -100,7 +98,7 @@ fn a_folder_keeps_the_plugin_inside_it_through_the_bridge() {
     let plugin = powerful_plugin(
         directory.path(),
         &["fs.folder", "messages.send", "messages.attach"],
-        r#","files":{"write":false}"#,
+        r#", files = { write = false }"#,
     );
     let (wake, notices) = notice_channel();
     let shared = shared(directory.path(), wake);
@@ -197,7 +195,7 @@ fn an_agent_sends_without_a_keystroke_only_when_allowed_and_at_its_rate() {
     let plugin = powerful_plugin(
         directory.path(),
         &["messages.send", "messages.send.agent"],
-        r#","agent-per-minute":1"#,
+        r#", "agent-per-minute" = 1"#,
     );
     let (wake, notices) = notice_channel();
     let shared = shared(directory.path(), wake);
@@ -290,7 +288,11 @@ fn a_first_use_waits_for_the_answer_then_goes_on_or_is_refused() {
 #[test]
 fn an_answer_for_read_access_cannot_approve_writes_after_an_update() {
     let directory = tempfile::tempdir().unwrap();
-    let plugin = powerful_plugin(directory.path(), &["fs.full"], r#","files":{"write":true}"#);
+    let plugin = powerful_plugin(
+        directory.path(),
+        &["fs.full"],
+        r#", files = { write = true }"#,
+    );
     let (wake, _notices) = notice_channel();
     let mut bridge = bridge(directory.path(), wake);
     bridge.set_powerful_enabled(true).unwrap();

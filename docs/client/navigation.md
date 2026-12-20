@@ -188,7 +188,7 @@ each whole, so that LIVE and the mute marks keep their room and nothing
 is drawn over them.
 
 Open folders, folded categories and Developer Mode (which shows Copy ID)
-are kept in the data folder's `layout.json`. Each change sets its one key
+are kept in the data folder's `layout.toml`. Each change sets its one key
 in the file, written through a file beside it renamed over it
 (`icebreak_core::layout_file`), and a key that doesn't read loses only itself.
 
@@ -218,7 +218,7 @@ them: a tile's pill is tall while it's open and a dot while it's unread, its
 mentions are a red count, and a speaker on its corner (green in a call this
 account is in) says people are in its voice channels. An open folder wraps
 its servers in its colour. The folders left open are the core's
-`open_folders`, kept in `layout.json` under the iced window's key and told
+`open_folders`, kept in `layout.toml` under the iced window's key and told
 to the core as the window starts (`area/rail.rs`). A right click opens the
 place's menu and a middle click marks it read.
 

@@ -92,7 +92,7 @@ impl Bridge {
     /// Like [`Bridge::fetch`], it runs on the application's background runtime,
     /// because the fetch takes seconds and the window must not wait for it.
     pub fn catalog(&mut self, url: String, refresh: bool) {
-        let cache = self.data_dir.join("plugin-marketplace-v1.json");
+        let cache = self.data_dir.join("plugin-marketplace.db");
         let shared = Arc::clone(&self.shared);
         let asked = url.clone();
         let inside = (Arc::clone(&shared), url.clone());

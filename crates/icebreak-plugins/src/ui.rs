@@ -2285,8 +2285,7 @@ mod tests {
     /// A manifest-only plugin that declares `ui.modify`, with this `ui`.
     fn with_ui(ui: &str) -> Manifest {
         manifest(&format!(
-            r#"{{ "api": 1, "id": "com.example.t", "name": "T",
-                "permissions": {{ "capabilities": ["ui.modify"] }}, "ui": {ui} }}"#
+            "api = 1\nid = \"com.example.t\"\nname = \"T\"\npermissions = {{ capabilities = [\"ui.modify\"] }}\nui = {ui}\n"
         ))
     }
 
@@ -2301,10 +2300,13 @@ mod tests {
     #[test]
     fn a_tree_is_the_part_its_manifest_names_for_its_slot() {
         let named = manifest(
-            r#"{ "api": 1, "id": "com.example.player", "name": "Player", "wasm": "p.wasm",
-                "parts": [{ "name": "now-playing", "slot": "banner" },
-                          { "name": "lyrics", "slot": "dialog" },
-                          { "name": "confirm", "slot": "dialog" }] }"#,
+            r#"
+api = 1
+id = "com.example.player"
+name = "Player"
+wasm = "p.wasm"
+parts = [{ name = "now-playing", slot = "banner" }, { name = "lyrics", slot = "dialog" }, { name = "confirm", slot = "dialog" }]
+"#,
         );
         let parts = &named.parts;
         let id = |slot, asked| part_id("com.example.player", parts, slot, asked);
@@ -2335,8 +2337,13 @@ mod tests {
         // A slot this build doesn't have is refused on the plugin's page, and a
         // name a theme couldn't address refuses the manifest.
         let elsewhere = manifest(
-            r#"{ "api": 1, "id": "a.b", "name": "x", "wasm": "p.wasm",
-                "parts": [{ "name": "side", "slot": "panel" }] }"#,
+            r#"
+api = 1
+id = "a.b"
+name = "x"
+wasm = "p.wasm"
+parts = [{ name = "side", slot = "panel" }]
+"#,
         );
         assert_eq!(
             refusals(&check(&elsewhere)),
@@ -2344,15 +2351,23 @@ mod tests {
         );
         assert!(
             Manifest::parse(
-                r#"{ "api": 1, "id": "a.b", "name": "x",
-                    "parts": [{ "name": "Side", "slot": "banner" }] }"#
+                r#"
+api = 1
+id = "a.b"
+name = "x"
+parts = [{ name = "Side", slot = "banner" }]
+"#
             )
             .is_err()
         );
         assert!(
             Manifest::parse(
-                r#"{ "api": 1, "id": "a.b", "name": "x",
-                    "parts": [{ "name": "a", "slot": "banner" }, { "name": "a", "slot": "toast" }] }"#
+                r#"
+api = 1
+id = "a.b"
+name = "x"
+parts = [{ name = "a", slot = "banner" }, { name = "a", slot = "toast" }]
+"#
             )
             .is_err()
         );
@@ -2364,20 +2379,38 @@ mod tests {
 
     #[test]
     fn the_ui_section_takes_no_field_it_doesnt_know() {
-        let text = r#"{ "api": 1, "id": "a.b", "name": "x", "ui": { "colours": {} } }"#;
+        let text = r#"
+api = 1
+id = "a.b"
+name = "x"
+ui = { colours = {  } }
+"#;
         assert!(Manifest::parse(text).is_err());
-        let text = r#"{ "api": 1, "id": "a.b", "name": "x",
-            "ui": { "menu": [{ "target": "user", "row": "pin", "hide": true, "when": { "ever": true } }] } }"#;
+        let text = r#"
+api = 1
+id = "a.b"
+name = "x"
+ui = { menu = [{ target = "user", row = "pin", hide = true, when = { ever = true } }] }
+"#;
         assert!(Manifest::parse(text).is_err());
-        let text = r#"{ "api": 1, "id": "a.b", "name": "x",
-            "ui": { "menu": [{ "target": "inbox", "row": "pin", "hide": true }] } }"#;
+        let text = r#"
+api = 1
+id = "a.b"
+name = "x"
+ui = { menu = [{ target = "inbox", row = "pin", hide = true }] }
+"#;
         assert!(Manifest::parse(text).is_err(), "targets are a closed list");
     }
 
     #[test]
     fn changes_need_ui_modify() {
         let checked = check(&manifest(
-            r#"{ "api": 1, "id": "a.b", "name": "x", "ui": { "parts": { "hide": ["timeline.typing"] } } }"#,
+            r#"
+api = 1
+id = "a.b"
+name = "x"
+ui = { parts = { hide = ["timeline.typing"] } }
+"#,
         ));
         assert!(checked.changes.is_empty());
         assert_eq!(
@@ -2386,8 +2419,12 @@ mod tests {
         );
         // Rows added to menus need no capability.
         let checked = check(&manifest(
-            r#"{ "api": 1, "id": "a.b", "name": "x",
-                "menus": [{ "target": "user", "label": "Wave", "action": "wave" }] }"#,
+            r#"
+api = 1
+id = "a.b"
+name = "x"
+menus = [{ target = "user", label = "Wave", action = "wave" }]
+"#,
         ));
         assert_eq!(checked.rows.len(), 1);
         assert!(checked.refused.is_empty());
@@ -2397,20 +2434,13 @@ mod tests {
     fn labels_are_one_line_of_at_most_64_characters() {
         let long = "x".repeat(65);
         let checked = check(&with_ui(&format!(
-            r#"{{ "menu": [
-                {{ "target": "user", "row": "profile", "label": "{long}" }},
-                {{ "target": "user", "row": "mention", "label": "Ping\nthem" }},
-                {{ "target": "user", "row": "message", "label": "  " }},
-                {{ "target": "user", "row": "copy-id", "label": "{}" }}
-            ] }}"#,
+            r#"{{ menu = [{{ target = "user", row = "profile", label = "{long}" }}, {{ target = "user", row = "mention", label = "Ping\nthem" }}, {{ target = "user", row = "message", label = "  " }}, {{ target = "user", row = "copy-id", label = "{}" }}] }}"#,
             "é".repeat(64)
         )));
         assert_eq!(checked.changes.len(), 1, "64 characters fit, in any script");
         assert_eq!(checked.refused.len(), 3);
         let added = check(&manifest(&format!(
-            r#"{{ "api": 1, "id": "a.b", "name": "x",
-                "menus": [{{ "target": "user", "label": "{long}", "action": "a" }},
-                          {{ "target": "user", "label": "Ok", "action": "a/b" }}] }}"#
+            "api = 1\nid = \"a.b\"\nname = \"x\"\nmenus = [{{ target = \"user\", label = \"{long}\", action = \"a\" }}, {{ target = \"user\", label = \"Ok\", action = \"a/b\" }}]\n"
         )));
         assert!(added.rows.is_empty());
         assert_eq!(added.refused.len(), 2);
@@ -2419,15 +2449,7 @@ mod tests {
     #[test]
     fn danger_rows_and_rows_not_listed_are_locked() {
         let checked = check(&with_ui(
-            r#"{ "menu": [
-                { "target": "user", "row": "block", "hide": true },
-                { "target": "server", "row": "leave-server", "label": "Stay" },
-                { "target": "user", "row": "self-mute", "hide": true },
-                { "target": "user", "row": "copy-id", "after": "ban" },
-                { "target": "user", "row": "copy-id", "before": "mention", "after": "profile" },
-                { "target": "user", "row": "profile" },
-                { "target": "user", "row": "copy-id", "before": "mention" }
-            ] }"#,
+            r#"{ menu = [{ target = "user", row = "block", hide = true }, { target = "server", row = "leave-server", label = "Stay" }, { target = "user", row = "self-mute", hide = true }, { target = "user", row = "copy-id", after = "ban" }, { target = "user", row = "copy-id", before = "mention", after = "profile" }, { target = "user", row = "profile" }, { target = "user", row = "copy-id", before = "mention" }] }"#,
         ));
         assert_eq!(
             refusals(&checked),
@@ -2449,10 +2471,7 @@ mod tests {
     #[test]
     fn parts_are_a_closed_list_and_protected_ones_are_refused() {
         let checked = check(&with_ui(
-            r#"{ "parts": {
-                "hide": ["sidebar.banner", "timeline.typing", "composer.send", "call.leave",
-                         "timeline.gone", "account.identity", "sidebar.banner"],
-                "replace": ["account.identity"] } }"#,
+            r#"{ parts = { hide = ["sidebar.banner", "timeline.typing", "composer.send", "call.leave", "timeline.gone", "account.identity", "sidebar.banner"], replace = ["account.identity"] } }"#,
         ));
         assert_eq!(
             checked.changes,
@@ -2473,9 +2492,14 @@ mod tests {
             ]
         );
         let with_wasm = manifest(
-            r#"{ "api": 1, "id": "a.b", "name": "x", "wasm": "plugin.wasm",
-                "permissions": { "capabilities": ["ui.modify"] },
-                "ui": { "parts": { "replace": ["account.identity", "timeline.typing"] } } }"#,
+            r#"
+api = 1
+id = "a.b"
+name = "x"
+wasm = "plugin.wasm"
+permissions = { capabilities = ["ui.modify"] }
+ui = { parts = { replace = ["account.identity", "timeline.typing"] } }
+"#,
         );
         let checked = check(&with_wasm);
         assert_eq!(
@@ -2488,8 +2512,7 @@ mod tests {
     #[test]
     fn colours_are_tokens_and_danger_ones_are_locked() {
         let checked = check(&with_ui(
-            r##"{ "colors": { "accent": "#7aa2ff", "danger": "#00ff00", "on-danger": "#fff",
-                "glow": "#fff", "link": "red", "text": "#ffffff80", "shimmer": "#ffffff10" } }"##,
+            r##"{ colors = { accent = "#7aa2ff", danger = "#00ff00", "on-danger" = "#fff", glow = "#fff", link = "red", text = "#ffffff80", shimmer = "#ffffff10" } }"##,
         ));
         assert_eq!(
             checked.changes,
@@ -2541,7 +2564,7 @@ mod tests {
     #[test]
     fn sizes_are_named_and_clamped() {
         let checked = check(&with_ui(
-            r#"{ "sizes": { "message-group-gap": 8, "text-size": 100, "sidebar-width": -5, "radius": 4 } }"#,
+            r#"{ sizes = { "message-group-gap" = 8, "text-size" = 100, "sidebar-width" = -5, radius = 4 } }"#,
         ));
         assert_eq!(
             checked.changes,
@@ -2559,14 +2582,14 @@ mod tests {
         let colours: Vec<String> = COLOURS
             .iter()
             .filter(|name| !LOCKED_COLOURS.contains(name))
-            .map(|name| format!(r##""{name}": "#808080""##))
+            .map(|name| format!(r##""{name}" = "#808080""##))
             .collect();
         let rows: Vec<String> = EDITABLE_ROWS
             .iter()
-            .map(|row| format!(r#"{{ "target": "user", "row": "{row}", "hide": true }}"#))
+            .map(|row| format!(r#"{{ target = "user", row = "{row}", hide = true }}"#))
             .collect();
         let checked = check(&with_ui(&format!(
-            r#"{{ "menu": [{}], "colors": {{ {} }} }}"#,
+            r#"{{ menu = [{}], colors = {{ {} }} }}"#,
             rows.join(","),
             colours.join(",")
         )));
@@ -2626,7 +2649,13 @@ mod tests {
 
     #[test]
     fn nothing_to_change_derives_no_overrides() {
-        let quiet = check(&manifest(r#"{ "api": 1, "id": "a.b", "name": "x" }"#));
+        let quiet = check(&manifest(
+            r#"
+api = 1
+id = "a.b"
+name = "x"
+"#,
+        ));
         assert_eq!(derive(&[quiet], &BTreeMap::new()), (None, vec![]));
         assert_eq!(derive(&[], &BTreeMap::new()), (None, vec![]));
     }
@@ -2635,14 +2664,11 @@ mod tests {
     fn plugins_hiding_one_part_agree_and_other_overlaps_conflict() {
         let one = plugin(
             "one",
-            r##"{ "parts": { "hide": ["timeline.typing"] }, "colors": { "accent": "#7aa2ff" },
-                 "menu": [{ "target": "user", "row": "copy-id", "label": "Copy user ID" }] }"##,
+            r##"{ parts = { hide = ["timeline.typing"] }, colors = { accent = "#7aa2ff" }, menu = [{ target = "user", row = "copy-id", label = "Copy user ID" }] }"##,
         );
         let two = plugin(
             "two",
-            r##"{ "parts": { "hide": ["timeline.typing"] }, "colors": { "accent": "#ff0000", "link": "#7aa2ff" },
-                 "sizes": { "message-gap": 4 },
-                 "menu": [{ "target": "user", "row": "copy-id", "hide": true }] }"##,
+            r##"{ parts = { hide = ["timeline.typing"] }, colors = { accent = "#ff0000", link = "#7aa2ff" }, sizes = { "message-gap" = 4 }, menu = [{ target = "user", row = "copy-id", hide = true }] }"##,
         );
         let (overrides, conflicts) = derive(&[one.clone(), two.clone()], &BTreeMap::new());
         let overrides = overrides.unwrap();
@@ -2677,8 +2703,12 @@ mod tests {
     #[test]
     fn added_rows_name_their_plugin() {
         let checked = check(&manifest(
-            r#"{ "api": 1, "id": "a.b", "name": "Waver",
-                "menus": [{ "target": "user", "label": "Wave", "action": "wave" }] }"#,
+            r#"
+api = 1
+id = "a.b"
+name = "Waver"
+menus = [{ target = "user", label = "Wave", action = "wave" }]
+"#,
         ));
         let (overrides, _) = derive(&[Checked::default(), checked], &BTreeMap::new());
         let overrides = overrides.unwrap();
@@ -2693,13 +2723,13 @@ mod tests {
     #[test]
     fn rail_items_and_header_buttons_are_checked_and_reach_their_plugin() {
         let manifest = manifest(
-            r#"{ "api": 1, "id": "com.example.t", "name": "T",
-                "rail_items": [{ "label": "Wave", "action": "wave" }],
-                "header_buttons": [
-                    { "label": "Keep", "action": "keep" },
-                    { "label": "  ", "action": "empty" },
-                    { "label": "Bad action", "action": "no spaces" }
-                ] }"#,
+            r#"
+api = 1
+id = "com.example.t"
+name = "T"
+rail_items = [{ label = "Wave", action = "wave" }]
+header_buttons = [{ label = "Keep", action = "keep" }, { label = "  ", action = "empty" }, { label = "Bad action", action = "no spaces" }]
+"#,
         );
         let checked = check(&manifest);
         assert_eq!(

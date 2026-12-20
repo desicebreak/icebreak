@@ -13,8 +13,10 @@
 //! when no plugin asked for it.
 
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
-use std::sync::Arc;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, LazyLock, Mutex, PoisonError, Weak};
+
+use fjall::{Database, Keyspace, KeyspaceCreateOptions};
 
 use crate::chat::ChatMessage;
 
@@ -195,13 +197,67 @@ impl Saved {
     }
 }
 
-/// The deleted rows kept per conversation, written to
-/// `<data>/plugins-retained/<conversation>.json` so they outlive a restart,
+const KEYSPACE: &str = "retained";
+const CACHE_BYTES: u64 = 2 * 1024 * 1024;
+const MAX_JOURNAL_BYTES: u64 = 64 * 1024 * 1024;
+
+struct RetainedDb {
+    _db: Database,
+    retained: Keyspace,
+}
+
+impl std::fmt::Debug for RetainedDb {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("RetainedDb")
+    }
+}
+
+static OPEN_DBS: LazyLock<Mutex<HashMap<PathBuf, Weak<RetainedDb>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+fn open_db(dir: &Path, create: bool) -> std::io::Result<Option<Arc<RetainedDb>>> {
+    let mut map = OPEN_DBS.lock().unwrap_or_else(PoisonError::into_inner);
+    map.retain(|_, weak| weak.strong_count() > 0);
+    let canonical = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+    if let Some(existing) = map
+        .get(&canonical)
+        .or_else(|| map.get(dir))
+        .and_then(Weak::upgrade)
+    {
+        return Ok(Some(existing));
+    }
+    if !create && !dir.is_dir() {
+        return Ok(None);
+    }
+    std::fs::create_dir_all(dir)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700));
+    }
+    let db = Database::builder(dir)
+        .cache_size(CACHE_BYTES)
+        .max_journaling_size(MAX_JOURNAL_BYTES)
+        .worker_threads(1)
+        .open()
+        .map_err(std::io::Error::other)?;
+    let retained = db
+        .keyspace(KEYSPACE, KeyspaceCreateOptions::default)
+        .map_err(std::io::Error::other)?;
+    let handle = Arc::new(RetainedDb { _db: db, retained });
+    let key = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+    map.insert(key, Arc::downgrade(&handle));
+    Ok(Some(handle))
+}
+
+/// The deleted rows kept per conversation, stored in an embedded `fjall`
+/// database at `<data>/plugins-retained.db` so they outlive a restart,
 /// and read once per conversation per session, when it first loads while a
 /// plugin holds `messages.retain`.
 #[derive(Debug, Default)]
 pub struct Kept {
     dir: PathBuf,
+    db: Option<Arc<RetainedDb>>,
     rooms: HashMap<String, Vec<Saved>>,
 }
 
@@ -209,53 +265,57 @@ impl Kept {
     pub fn new(dir: PathBuf) -> Kept {
         Kept {
             dir,
+            db: None,
             rooms: HashMap::new(),
         }
     }
 
-    /// A conversation's file: its id with anything but letters, digits, `-`
-    /// and `_` written as `_`.
-    fn path(&self, room: &str) -> PathBuf {
-        let name: String = room
-            .chars()
-            .map(|c| {
-                if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
-                    c
-                } else {
-                    '_'
-                }
-            })
-            .collect();
-        self.dir.join(format!("{name}.json"))
+    fn db(&mut self, create: bool) -> std::io::Result<Option<Arc<RetainedDb>>> {
+        if let Some(db) = &self.db {
+            return Ok(Some(Arc::clone(db)));
+        }
+        let opened = open_db(&self.dir, create)?;
+        if let Some(db) = &opened {
+            self.db = Some(Arc::clone(db));
+        }
+        Ok(opened)
     }
 
     fn room(&mut self, room: &str) -> &mut Vec<Saved> {
         if !self.rooms.contains_key(room) {
-            let read = std::fs::read(self.path(room))
+            let read = self
+                .db(false)
                 .ok()
-                .and_then(|bytes| serde_json::from_slice::<Vec<Saved>>(&bytes).ok())
+                .flatten()
+                .and_then(|db| db.retained.get(room.as_bytes()).ok().flatten())
+                .and_then(|bytes| rmp_serde::from_slice::<Vec<Saved>>(&bytes).ok())
                 .unwrap_or_default();
             self.rooms.insert(room.to_owned(), read);
         }
         self.rooms.entry(room.to_owned()).or_default()
     }
 
-    fn write(&self, room: &str) {
-        let Some(rows) = self.rooms.get(room) else {
+    fn write(&mut self, room: &str) {
+        let Some(rows) = self.rooms.get(room).cloned() else {
             return;
         };
-        let path = self.path(room);
         let written = if rows.is_empty() {
-            match std::fs::remove_file(&path) {
-                Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
-                _ => Ok(()),
-            }
+            self.db(false).and_then(|maybe_db| {
+                if let Some(db) = maybe_db {
+                    db.retained
+                        .remove(room.as_bytes())
+                        .map_err(std::io::Error::other)?;
+                }
+                Ok(())
+            })
         } else {
-            std::fs::create_dir_all(&self.dir).and_then(|()| {
-                let bytes = serde_json::to_vec(rows).map_err(std::io::Error::other)?;
-                let mut file = tempfile::NamedTempFile::new_in(&self.dir)?;
-                std::io::Write::write_all(&mut file, &bytes)?;
-                file.persist(&path).map(|_| ()).map_err(|error| error.error)
+            self.db(true).and_then(|maybe_db| {
+                let db = maybe_db
+                    .ok_or_else(|| std::io::Error::other("retained database unavailable"))?;
+                let bytes = rmp_serde::to_vec_named(&rows).map_err(std::io::Error::other)?;
+                db.retained
+                    .insert(room.as_bytes(), bytes)
+                    .map_err(std::io::Error::other)
             })
         };
         if let Err(error) = written {
@@ -432,7 +492,7 @@ mod tests {
     #[test]
     fn kept_rows_come_back_after_a_restart_in_their_place() {
         let folder = tempfile::tempdir().expect("a folder");
-        let dir = folder.path().join("plugins-retained");
+        let dir = folder.path().join("plugins-retained.db");
         let mut times = HashMap::new();
         times.insert("d:2".to_owned(), 77);
         {
@@ -446,7 +506,7 @@ mod tests {
             // Nothing new: nothing written again, and nothing twice.
             kept.remember("discord:1:2", &rows, &times);
         }
-        assert!(dir.join("discord_1_2.json").exists());
+        assert!(dir.is_dir());
 
         // A new run: the backend's list doesn't have it, and it goes back
         // between its neighbours, flagged, with when it went.
@@ -471,16 +531,22 @@ mod tests {
         assert_eq!(other.len(), 1);
 
         kept.forget("discord:1:2", "d:2");
-        assert!(
-            !dir.join("discord_1_2.json").exists(),
-            "the last one hidden"
+        drop(kept);
+
+        let mut after_forget = Kept::new(dir);
+        let mut forgotten_at = HashMap::new();
+        let after = after_forget.restore(
+            "discord:1:2",
+            vec![at("d:1", 10, false), at("d:3", 30, false)],
+            &mut forgotten_at,
         );
+        assert_eq!(after.len(), 2, "the last one hidden");
     }
 
     #[test]
     fn a_conversation_keeps_its_newest_rows() {
         let folder = tempfile::tempdir().expect("a folder");
-        let mut kept = Kept::new(folder.path().to_owned());
+        let mut kept = Kept::new(folder.path().join("plugins-retained.db"));
         let rows: Vec<_> = (0..KEPT_PER_ROOM as u64 + 20)
             .map(|row| at(&format!("d:{row}"), row, true))
             .collect();

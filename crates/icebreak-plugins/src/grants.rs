@@ -127,17 +127,17 @@ pub struct Grants {
 }
 
 impl Grants {
-    /// Reads `grants.json`, or starts with nothing granted.
+    /// Reads `grants.toml`, or starts with nothing granted.
     ///
     /// A missing file is a fresh start; a file that can't be read, or isn't
-    /// this shape, is moved aside as `grants.json.invalid` and logged, so the
+    /// this shape, is moved aside as `grants.toml.invalid` and logged, so the
     /// answers it holds are still on disk for the person to look at while the
     /// app asks again. Only an unreadable directory is an error, since then
     /// nothing saved later would survive either.
     pub fn load(path: impl Into<PathBuf>) -> Result<Self> {
         let path = path.into();
-        let stored = match std::fs::read(&path) {
-            Ok(bytes) => match serde_json::from_slice::<Stored>(&bytes) {
+        let stored = match std::fs::read_to_string(&path) {
+            Ok(text) => match toml::from_str::<Stored>(&text) {
                 Ok(stored) if stored.version == VERSION => stored,
                 Ok(stored) => {
                     quarantine(
@@ -406,9 +406,9 @@ impl Grants {
             held.allowed.retain(|host| !held.denied.contains(host));
             !held.allowed.is_empty() || !held.denied.is_empty()
         });
-        let text = serde_json::to_vec_pretty(&state.stored)
-            .context("could not write the plugins' grants as JSON")?;
-        crate::json_file::write_atomically(&self.path, &text)
+        let text = toml::to_string_pretty(&state.stored)
+            .context("could not write the plugins' grants as TOML")?;
+        crate::toml_file::write_atomically(&self.path, text.as_bytes())
     }
 
     /// Applies one answer to both views of a plugin's hosts, then saves when
@@ -452,7 +452,7 @@ impl Grants {
 
 /// Moves a file this build can't read out of the way, keeping its contents.
 fn quarantine(path: &Path, why: &str) {
-    let aside = path.with_extension("json.invalid");
+    let aside = path.with_extension("toml.invalid");
     tracing::warn!(
         path = %path.display(),
         why,
@@ -481,7 +481,7 @@ mod tests {
     #[test]
     fn an_answer_survives_a_restart_and_a_session_one_does_not() {
         let directory = tempfile::tempdir().expect("a temporary directory");
-        let path = directory.path().join("grants.json");
+        let path = directory.path().join("grants.toml");
         let plugin = id("com.example.weather");
         {
             let grants = Grants::load(&path).expect("a fresh file");
@@ -507,7 +507,7 @@ mod tests {
     #[test]
     fn removing_a_plugin_forgets_its_stored_answers() {
         let directory = tempfile::tempdir().expect("a temporary directory");
-        let path = directory.path().join("grants.json");
+        let path = directory.path().join("grants.toml");
         let plugin = id("com.example.weather");
         let grants = Grants::load(&path).expect("a fresh file");
         grants
@@ -526,8 +526,8 @@ mod tests {
     #[test]
     fn a_file_that_isnt_this_shape_starts_empty_and_keeps_its_contents() {
         let directory = tempfile::tempdir().expect("a temporary directory");
-        let path = directory.path().join("grants.json");
-        let nonsense = br#"{"version": 99, "plugins": {"com.example.weather": {}}}"#;
+        let path = directory.path().join("grants.toml");
+        let nonsense = b"version = 99\n\n[plugins.\"com.example.weather\"]\n";
         std::fs::write(&path, nonsense).expect("a file to refuse");
         let grants = Grants::load(&path).expect("loading is forgiving");
         let plugin = id("com.example.weather");
@@ -536,7 +536,7 @@ mod tests {
             !path.exists(),
             "the refused file is not left to be read again"
         );
-        let kept = path.with_extension("json.invalid");
+        let kept = path.with_extension("toml.invalid");
         assert_eq!(
             std::fs::read(&kept).expect("the refused file is kept"),
             nonsense,
@@ -547,7 +547,7 @@ mod tests {
     #[test]
     fn only_one_dialog_per_plugin_and_the_same_host_joins_it() {
         let directory = tempfile::tempdir().expect("a temporary directory");
-        let grants = Grants::load(directory.path().join("grants.json")).expect("a fresh file");
+        let grants = Grants::load(directory.path().join("grants.toml")).expect("a fresh file");
         let plugin = id("com.example.weather");
         let first = host("api.example.com");
         let second = host("cdn.example.com");
@@ -568,7 +568,7 @@ mod tests {
     #[test]
     fn enough_refusals_silence_the_plugin_and_say_so() {
         let directory = tempfile::tempdir().expect("a temporary directory");
-        let grants = Grants::load(directory.path().join("grants.json")).expect("a fresh file");
+        let grants = Grants::load(directory.path().join("grants.toml")).expect("a fresh file");
         let plugin = id("com.example.weather");
         for round in 0..limits::MAX_DENIALS_BEFORE_SILENCE {
             let asked = host(&format!("host{round}.example.com"));
@@ -596,7 +596,7 @@ mod tests {
     #[test]
     fn a_revoked_grant_refuses_the_next_request_and_leaves_no_allow_behind() {
         let directory = tempfile::tempdir().expect("a temporary directory");
-        let path = directory.path().join("grants.json");
+        let path = directory.path().join("grants.toml");
         let grants = Grants::load(&path).expect("a fresh file");
         let plugin = id("com.example.weather");
         let api = host("api.example.com");
@@ -621,7 +621,7 @@ mod tests {
     #[test]
     fn a_stored_refusal_needs_no_second_dialog() {
         let directory = tempfile::tempdir().expect("a temporary directory");
-        let path = directory.path().join("grants.json");
+        let path = directory.path().join("grants.toml");
         let plugin = id("com.example.weather");
         let api = host("api.example.com");
         {

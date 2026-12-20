@@ -236,22 +236,22 @@ fn install_three(store: &mut Store) -> (PluginId, PluginId) {
         store,
         "dev.local.filter",
         "filter.wasm",
-        r#"{ "capabilities": ["messages.intercept"], "network": [] }"#,
+        "capabilities = [\"messages.intercept\"]\nnetwork = []",
         None,
     );
     let _typing = install(
         store,
         "dev.local.typing",
         "echo.wasm",
-        r#"{ "capabilities": ["typing.intercept"], "network": [] }"#,
+        "capabilities = [\"typing.intercept\"]\nnetwork = []",
         None,
     );
     let reader = install(
         store,
         "dev.local.reader",
         "bad_answer.wasm",
-        r#"{ "capabilities": ["messages.read"], "network": [] }"#,
-        Some(r#"{ "on": ["event:message_create", "decorate"] }"#),
+        "capabilities = [\"messages.read\"]\nnetwork = []",
+        Some("on = [\"event:message_create\", \"decorate\"]"),
     );
     (filter, reader)
 }
@@ -370,19 +370,20 @@ fn install(
     let module = std::fs::read(plugin_support::fixture(fixture)).expect("the fixture");
     let id = PluginId::parse(id).expect("a plugin id");
     let activation = activation
-        .map(|activation| format!(r#""activation": {activation},"#))
+        .map(|activation| format!("[activation]\n{activation}\n\n"))
         .unwrap_or_default();
     let manifest = format!(
-        r#"{{
-  "api": 1,
-  "id": "{id}",
-  "name": "Perf",
-  "version": "0.1.0",
-  "wasm": "plugin.wasm",
-  "limits": {{ "memory_pages": 64 }},
-  {activation}
-  "permissions": {permissions}
-}}
+        r#"api = 1
+id = "{id}"
+name = "Perf"
+version = "0.1.0"
+wasm = "plugin.wasm"
+
+[limits]
+memory_pages = 64
+
+{activation}[permissions]
+{permissions}
 "#
     );
     store

@@ -153,7 +153,7 @@ fn packaged_assets_are_listed_read_played_and_made_emoji_by_name() {
         directory.path(),
         &plugin,
         call::method::ASSETS_GET,
-        serde_json::json!({ "name": "../lock.json" }),
+        serde_json::json!({ "name": "../lock.toml" }),
         false,
     );
     assert!(

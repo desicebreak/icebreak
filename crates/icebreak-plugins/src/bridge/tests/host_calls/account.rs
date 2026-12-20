@@ -7,17 +7,14 @@ fn account_plugin(directory: &Path, capabilities: &[&str]) -> PluginId {
     let keybinds = capabilities.contains(&"keybinds");
     let sounds = capabilities.contains(&"sounds.replace");
     let manifest = format!(
-        r#"{{"api":1,"id":"com.example.account","name":"Account","version":"1.0.0",
-            "wasm":"plugin.wasm","assets":{{"beep":"beep.wav","logo":"logo.png"}},
-            {}{}
-            "permissions":{{"capabilities":{declared}}}}}"#,
+        "api = 1\nid = \"com.example.account\"\nname = \"Account\"\nversion = \"1.0.0\"\nwasm = \"plugin.wasm\"\nassets = {{ beep = \"beep.wav\", logo = \"logo.png\" }}\n{}{}permissions = {{ capabilities = {declared} }}\n",
         if keybinds {
-            r#""keybinds":[{"action":"next","label":"Next song"}],"#
+            "keybinds = [{ action = \"next\", label = \"Next song\" }]\n"
         } else {
             ""
         },
         if sounds {
-            r#""sounds":{"message":"beep"},"#
+            "sounds = { message = \"beep\" }\n"
         } else {
             ""
         },

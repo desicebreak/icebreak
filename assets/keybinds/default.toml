@@ -1,0 +1,117 @@
+help = ["Show Keyboard Shortcuts List", "Ctrl + /"]
+
+[[bindings]]
+modifiers = "ctrl"
+key = "/"
+action = "help"
+
+[[bindings]]
+modifiers = "ctrl_shift"
+key = "/"
+action = "help"
+
+[[bindings]]
+modifiers = "ctrl"
+key = "'"
+action = "start_call"
+
+[[bindings]]
+modifiers = "ctrl_shift"
+key = "'"
+action = "start_call"
+
+[[bindings]]
+modifiers = "ctrl"
+key = "enter"
+action = "answer"
+
+[[bindings]]
+modifiers = "ctrl_alt"
+key = "arrow_up"
+action = "previous_server"
+
+[[bindings]]
+modifiers = "ctrl_alt"
+key = "arrow_down"
+action = "next_server"
+
+[[bindings]]
+modifiers = "ctrl"
+key = "p"
+action = "pins"
+
+[[bindings]]
+modifiers = "ctrl"
+key = "i"
+action = "inbox"
+
+[[bindings]]
+modifiers = "ctrl_shift"
+key = "e"
+action = "mark_top_inbox"
+
+[[bindings]]
+modifiers = "ctrl"
+key = "u"
+action = "members"
+
+[[bindings]]
+modifiers = "ctrl"
+key = "e"
+action = "emoji"
+
+[[bindings]]
+modifiers = "ctrl"
+key = "s"
+action = "stickers"
+
+[[bindings]]
+modifiers = "ctrl_shift"
+key = "m"
+action = "mute"
+
+[[bindings]]
+modifiers = "ctrl_shift"
+key = "d"
+action = "deafen"
+
+[[bindings]]
+modifiers = "ctrl_shift"
+key = "u"
+action = "upload"
+
+[[bindings]]
+modifiers = "ctrl_shift"
+key = "l"
+action = "copy_link"
+
+[[bindings]]
+modifiers = "ctrl_shift"
+key = "n"
+action = "join_server"
+
+[[bindings]]
+modifiers = "ctrl_alt_shift"
+key = "v"
+action = "current_call"
+
+[[groups]]
+heading = "Messages"
+description = "These shortcuts work when focused on a message. Alt + Up from the composer focuses messages."
+shortcuts = [["Edit Message", "E"], ["Delete Message", "Backspace"], ["Pin Message", "P"], ["Add Reaction", "A or +"], ["Reply", "R"], ["Forward Message", "F"], ["Open or Create Thread", "T"], ["Copy Text", "Ctrl + C"], ["Copy Message Link", "L"], ["Mark Unread", "U or Alt + Enter"], ["Focus text area", "Esc"]]
+
+[[groups]]
+heading = "Navigation"
+shortcuts = [["Navigate between servers", "Ctrl + Alt + Up / Down"], ["Navigate forward and backward in page history", "Alt + Left / Right"], ["Navigate to current call", "Ctrl + Shift + Alt + V"], ["Toggle QuickSwitcher", "Ctrl + K"], ["Create or join a server", "Ctrl + Shift + N"]]
+
+[[groups]]
+heading = "Chat"
+shortcuts = [["Toggle pins popout", "Ctrl + P"], ["Toggle inbox popout", "Ctrl + I"], ["Mark top inbox channel read", "Ctrl + Shift + E"], ["Toggle channel member list or voice text chat", "Ctrl + U"], ["Toggle emoji picker", "Ctrl + E"], ["Toggle GIF picker", "Ctrl + G"], ["Toggle sticker picker", "Ctrl + S"], ["Mark channel as read", "Esc or Shift + Page Down"], ["Scroll chat up or down", "Page Up / Page Down"], ["Jump to oldest unread message", "Shift + Page Up"], ["Focus text area", "Type anywhere"], ["Upload a file", "Ctrl + Shift + U"], ["Copy channel link", "Ctrl + Shift + L"]]
+
+[[groups]]
+heading = "Voice and Video"
+shortcuts = [["Toggle mute", "Ctrl + Shift + M"], ["Toggle deafen", "Ctrl + Shift + D"], ["Answer incoming call", "Ctrl + Enter"], ["Start call in private message or group", "Ctrl + '"]]
+
+[[groups]]
+heading = "Miscellaneous"
+shortcuts = [["Search", "Ctrl + F"]]

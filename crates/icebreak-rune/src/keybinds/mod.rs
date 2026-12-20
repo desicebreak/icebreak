@@ -2,7 +2,7 @@
 //! root crate's watcher where the desktop lets it watch keys in every app,
 //! and heard in this window too ([`heard`]), which runs them while no
 //! other app hears the key. What a keybind is, and how it's kept, is the
-//! core's (`icebreak_core::keybinds`); what's watched is `layout.json`'s
+//! core's (`icebreak_core::keybinds`); what's watched is `layout.toml`'s
 //! ([`crate::voice_prefs`]).
 
 use std::sync::Arc;
@@ -60,7 +60,7 @@ pub enum Told {
 }
 
 impl Window {
-    /// Watches the keybinds as `layout.json` has them now, if they changed:
+    /// Watches the keybinds as `layout.toml` has them now, if they changed:
     /// the old watcher goes first, ending its portal session.
     pub(crate) fn watch_keybinds(&mut self) {
         let wanted = self.prefs.voice.watched();

@@ -6,10 +6,14 @@ use super::*;
 #[test]
 fn embeds_are_suppressed_behind_a_click_and_links_unfurled() {
     use crate::bridge::more_calls::MoreCall;
-    const EMBEDDER: &str = r#"{"api":1,"id":"com.example.embeds","name":"Embeds",
-        "version":"1.0.0","wasm":"plugin.wasm",
-        "permissions":{"capabilities":["messages.send","messages.read","network"],
-            "network":["example.com"]}}"#;
+    const EMBEDDER: &str = r#"
+api = 1
+id = "com.example.embeds"
+name = "Embeds"
+version = "1.0.0"
+wasm = "plugin.wasm"
+permissions = { capabilities = ["messages.send", "messages.read", "network"], network = ["example.com"] }
+"#;
     let (_directory, plugin, shared, notices) = setup(EMBEDDER);
     let suppress = serde_json::json!({ "room": "discord:1:2", "message": "d:3" });
     let answer = call_host(
@@ -67,9 +71,14 @@ fn embeds_are_suppressed_behind_a_click_and_links_unfurled() {
 #[test]
 fn spoilers_are_shown_and_a_pin_waits_for_a_click() {
     use crate::bridge::more_calls::MoreCall;
-    const PINNER: &str = r#"{"api":1,"id":"com.example.pinner","name":"Pinner",
-        "version":"1.0.0","wasm":"plugin.wasm",
-        "permissions":{"capabilities":["messages.send"]}}"#;
+    const PINNER: &str = r#"
+api = 1
+id = "com.example.pinner"
+name = "Pinner"
+version = "1.0.0"
+wasm = "plugin.wasm"
+permissions = { capabilities = ["messages.send"] }
+"#;
     let (_directory, plugin, shared, notices) = setup(PINNER);
     let mut session = session_stub().0;
     let reveal = HostCall::new(
@@ -105,9 +114,14 @@ fn spoilers_are_shown_and_a_pin_waits_for_a_click() {
 #[test]
 fn who_reacted_is_asked_of_discord() {
     use crate::bridge::more_calls::MoreCall;
-    const READER: &str = r#"{"api":1,"id":"com.example.reactions","name":"Reactions",
-        "version":"1.0.0","wasm":"plugin.wasm",
-        "permissions":{"capabilities":["messages.read"]}}"#;
+    const READER: &str = r#"
+api = 1
+id = "com.example.reactions"
+name = "Reactions"
+version = "1.0.0"
+wasm = "plugin.wasm"
+permissions = { capabilities = ["messages.read"] }
+"#;
     let (_directory, plugin, shared, notices) = setup(READER);
     let asked =
         serde_json::json!({ "room": "discord:1:2", "message": "3", "emoji": "👍", "limit": 500 });
@@ -146,9 +160,14 @@ fn who_reacted_is_asked_of_discord() {
 /// Time patterns need `ui.modify` and fit a line.
 #[test]
 fn time_patterns_are_checked() {
-    const TIMES: &str = r#"{"api":1,"id":"com.example.times","name":"Times",
-        "version":"1.0.0","wasm":"plugin.wasm",
-        "permissions":{"capabilities":["ui.modify"]}}"#;
+    const TIMES: &str = r#"
+api = 1
+id = "com.example.times"
+name = "Times"
+version = "1.0.0"
+wasm = "plugin.wasm"
+permissions = { capabilities = ["ui.modify"] }
+"#;
     let (_directory, plugin, shared, notices) = setup(TIMES);
     let mut session = session_stub().0;
     let times = |payload: serde_json::Value| {
@@ -210,16 +229,30 @@ fn the_reply_bars_at_is_set_with_messages_intercept() {
 /// any with `net.any` once allowed. `messages.read` alone reaches nothing.
 #[test]
 fn an_unfurl_reaches_only_the_hosts_a_fetch_would() {
-    const READER: &str = r#"{"api":1,"id":"com.example.reader","name":"Reader",
-        "version":"1.0.0","wasm":"plugin.wasm",
-        "permissions":{"capabilities":["messages.read"]}}"#;
-    const LISTED: &str = r#"{"api":1,"id":"com.example.listed","name":"Listed",
-        "version":"1.0.0","wasm":"plugin.wasm",
-        "permissions":{"capabilities":["network"],
-            "network":["example.com","*.cdn.example.com"]}}"#;
-    const ANYWHERE: &str = r#"{"api":1,"id":"com.example.anywhere","name":"Anywhere",
-        "version":"1.0.0","wasm":"plugin.wasm",
-        "permissions":{"capabilities":["net.any"]}}"#;
+    const READER: &str = r#"
+api = 1
+id = "com.example.reader"
+name = "Reader"
+version = "1.0.0"
+wasm = "plugin.wasm"
+permissions = { capabilities = ["messages.read"] }
+"#;
+    const LISTED: &str = r#"
+api = 1
+id = "com.example.listed"
+name = "Listed"
+version = "1.0.0"
+wasm = "plugin.wasm"
+permissions = { capabilities = ["network"], network = ["example.com", "*.cdn.example.com"] }
+"#;
+    const ANYWHERE: &str = r#"
+api = 1
+id = "com.example.anywhere"
+name = "Anywhere"
+version = "1.0.0"
+wasm = "plugin.wasm"
+permissions = { capabilities = ["net.any"] }
+"#;
     let unfurl = |urls: &[&str]| serde_json::json!({ "urls": urls });
     let directory = tempfile::tempdir().expect("a temporary directory");
     let [reader, listed, anywhere]: [PluginId; 3] =

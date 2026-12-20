@@ -61,7 +61,7 @@ pub enum Kind {
 impl Kind {
     const ALL: [Kind; 4] = [Kind::Gif, Kind::Sticker, Kind::Emoji, Kind::Other];
 
-    /// The key `layout.json` keeps whether this kind plays under.
+    /// The key `layout.toml` keeps whether this kind plays under.
     pub(crate) fn pref(self) -> &'static str {
         match self {
             Kind::Gif => "animate_gifs",

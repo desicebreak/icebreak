@@ -1,10 +1,15 @@
 use super::*;
 
 /// A plugin that colours code blocks, which needs `messages.read`.
-const COLOURER_MANIFEST: &str = r#"{"api":1,"id":"com.example.colourer","name":"Colour",
-        "version":"1.0.0","wasm":"plugin.wasm",
-        "activation":{"on":["code"]},
-        "permissions":{"capabilities":["messages.read"]}}"#;
+const COLOURER_MANIFEST: &str = r#"
+api = 1
+id = "com.example.colourer"
+name = "Colour"
+version = "1.0.0"
+wasm = "plugin.wasm"
+activation = { on = ["code"] }
+permissions = { capabilities = ["messages.read"] }
+"#;
 
 #[test]
 fn a_code_block_is_asked_about_by_its_hash_and_comes_back_coloured() {

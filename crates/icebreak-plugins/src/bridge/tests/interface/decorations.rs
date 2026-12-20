@@ -1,17 +1,27 @@
 use super::*;
 
 /// A plugin that draws under messages on screen.
-const DECORATOR_MANIFEST: &str = r#"{"api":1,"id":"com.example.decorator","name":"Decorator",
-        "version":"1.0.0","wasm":"plugin.wasm",
-        "activation":{"on":["decorate"]},
-        "permissions":{"capabilities":[]}}"#;
+const DECORATOR_MANIFEST: &str = r#"
+api = 1
+id = "com.example.decorator"
+name = "Decorator"
+version = "1.0.0"
+wasm = "plugin.wasm"
+activation = { on = ["decorate"] }
+permissions = { capabilities = [] }
+"#;
 
 /// A plugin that draws under messages and may hide them, which needs
 /// `messages.filter` for the hiding half.
-const FILTER_MANIFEST: &str = r#"{"api":1,"id":"com.example.filter","name":"Filter",
-        "version":"1.0.0","wasm":"plugin.wasm",
-        "activation":{"on":["decorate"]},
-        "permissions":{"capabilities":["messages.filter"]}}"#;
+const FILTER_MANIFEST: &str = r#"
+api = 1
+id = "com.example.filter"
+name = "Filter"
+version = "1.0.0"
+wasm = "plugin.wasm"
+activation = { on = ["decorate"] }
+permissions = { capabilities = ["messages.filter"] }
+"#;
 
 fn answer_decorated(
     session: &mut Session,
@@ -311,9 +321,7 @@ fn replacing_words_and_hiding_link_previews_require_messages_filter() {
         (r#"["messages.read","messages.filter"]"#, true),
     ] {
         let (_directory, plugin, shared, notices) = setup(&format!(
-            r#"{{"api":1,"id":"com.example.clean","name":"Clean","version":"1.0.0",
-            "wasm":"plugin.wasm","activation":{{"on":["decorate"]}},
-            "permissions":{{"capabilities":{capabilities}}}}}"#
+            "api = 1\nid = \"com.example.clean\"\nname = \"Clean\"\nversion = \"1.0.0\"\nwasm = \"plugin.wasm\"\nactivation = {{ on = [\"decorate\"] }}\npermissions = {{ capabilities = {capabilities} }}\n"
         ));
         let mut session = session_stub().0;
         session.on_decorated(

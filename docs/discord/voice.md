@@ -210,7 +210,7 @@ it. The status and the signal icon open the connection details instead.
 ## Who's in the call
 
 With Settings › Appearance's "Show who's in the call under Voice
-Connected" turned on (off by default, kept in `layout.json` as
+Connected" turned on (off by default, kept in `layout.toml` as
 `dock_people`), the dock lists who else is in the call under its status, so
 they can be seen from anywhere in the app: up to eight rows, each with the person's picture
 (ringed while they speak), their name (bold while they speak) and their mic
@@ -692,7 +692,7 @@ RNNoise, through `nnnoiseless` (BSD-3-Clause), lets keyboard clicks through,
 and they hold the gate open. Settings → Voice & video → "Noise suppression in
 Discord calls" still chooses it, to compare the two, as does Off, for a quiet
 room: RNNoise then only tells the gate which blocks are speech. Icebreak keeps
-the choice in `layout.json` as `noise_suppression`. The microphone's menu, from
+the choice in `layout.toml` as `noise_suppression`. The microphone's menu, from
 the caret beside mute, has the same three choices. During a Discord call, a
 button beside Leave in the call panel turns suppression off, shown red while
 it's off, and on again to the kind last used, wherever it was chosen:
@@ -858,7 +858,7 @@ format and as long, is what the speakers played, for echo cancellation;
 ## Voice modules
 
 Settings > Voice & video has a group like the voice modules people patch into
-Discord's app: one `voice_modules` object in `layout.json`
+Discord's app: one `voice_modules` object in `layout.toml`
 (`crates/icebreak-core/src/voice_modules.rs`), so anything reading Icebreak's
 settings finds them in one place.
 
@@ -894,7 +894,7 @@ settings finds them in one place.
 
 Settings → Voice & video → Push to talk switches between voice activity and
 push to talk, as Discord's Push-to-talk switch does (`input_mode` in
-`layout.json`). In push to talk
+`layout.toml`). In push to talk
 the microphone sends only while a push-to-talk keybind is held, and for a
 release delay after it comes up: 20 ms unless changed, from 0 to 2 s, Discord's
 default and its slider's range (`push_to_talk_release_delay`). As in Discord's

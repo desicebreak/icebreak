@@ -57,7 +57,7 @@ pub(super) fn overlays(_w: &Window, _out: &mut Vec<El>) {}
 
 impl Window {
     /// Opens a folder or closes it, and keeps which are open for the next
-    /// start, as the iced window does in `layout.json`.
+    /// start, as the iced window does in `layout.toml`.
     pub(crate) fn toggle_folder(&mut self, id: &str) {
         let mut open = self.client.state().open_folders.clone();
         if !open.remove(id) {

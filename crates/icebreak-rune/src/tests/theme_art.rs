@@ -27,12 +27,19 @@ fn dressed(runtime: &mut rune::Runtime<Window>) {
     std::fs::create_dir_all(&source).unwrap();
     std::fs::write(source.join("pixel.png"), PIXEL).unwrap();
     std::fs::write(
-        source.join("theme.json"),
-        r##"{ "theme_api": 1, "id": "com.example.art", "name": "Art", "version": "1.0.0",
-          "variants": { "dark": { "base": "yap", "art": { "surfaces": {
-            "sidebar": [ { "image": "pixel.png", "fit": "cover", "opacity": 0.5, "dim": 0.2 } ],
-            "chat": [ { "image": "pixel.png", "fit": "contain" } ]
-          } } } } }"##,
+        source.join("theme.toml"),
+        r##"theme_api = 1
+id = "com.example.art"
+name = "Art"
+version = "1.0.0"
+
+[variants.dark]
+base = "yap"
+
+[variants.dark.art.surfaces]
+sidebar = [ { image = "pixel.png", fit = "cover", opacity = 0.5, dim = 0.2 } ]
+chat = [ { image = "pixel.png", fit = "contain" } ]
+"##,
     )
     .unwrap();
     Themes::open(&root)

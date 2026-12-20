@@ -1,0 +1,411 @@
+theme_api = 1
+id = "com.example.template"
+name = "Template"
+version = "1.0.0"
+description = "A starting point: copy this folder, change the id and name, and make it yours."
+authors = ["Your Name"]
+license = "CC0-1.0"
+source = "https://github.com/your-name/your-theme"
+preview = ["preview.png"]
+spacing = { density = "default", message_group_gap = 18, avatar_size = 40 }
+
+[shape]
+button = { radius = 8 }
+field = { radius = 8 }
+composer = { radius = 12 }
+card-button = { radius = 8, border = 1, border_colour = "#ffffff33" }
+menu = { radius = 10 }
+dialog = { radius = 14 }
+chip = { radius = 999 }
+toggle = { radius = 999 }
+avatar = { radius = 50 }
+label = { radius = 6, case = "as written" }
+header = { border = 0 }
+card_section = { radius = 8, bar = "#ffffff0d" }
+call = { radius = 14, border = 1, border_colour = "#ffffff1f" }
+toast = { radius = 12 }
+picker = { radius = 14 }
+popout = { radius = 12 }
+scrollbar = { radius = 2, width = 3, hover_width = 8 }
+radii = { small = 4, medium = 8, large = 12 }
+outline_width = 1
+
+[shape.card]
+radius = 14
+inset_top = 0
+shadow = { blur = 24, y = 8, colour = "#00000066" }
+
+[shape.actions]
+radius = 10
+shadow = { blur = 12, y = 4, colour = "#00000055" }
+
+[shape.row]
+radius = 6
+inset = [8, 1]
+stripe = { colour = "#ffffff05", lists = ["members"] }
+
+[shape.stream]
+radius = 10
+shadow = { blur = 16, y = 6, colour = "#00000066" }
+
+[shape.borders]
+tile = "dashed"
+divider = { style = "dotted", gap = 4 }
+actions = "solid"
+panes = { style = "dotted", gap = 3 }
+
+[type]
+body = { size = 15 }
+headings = { weight = 800, letter_spacing = 0.2 }
+names = { weight = 600, style = "ransom", papers = [["#f5f1e8", "#141414"], ["#141414", "#f5f1e8"]] }
+labels = { letter_spacing = 1 }
+small = { size = 13 }
+time = { size = 12, weight = 500 }
+
+[motion]
+quick = 140
+popup = 160
+curve = "ease-out"
+hover = "lift"
+press = "scale"
+open = "zoom"
+close = "reverse"
+unfocused = "slow"
+
+[effects]
+"channel.name" = { effect = "decrypt", duration = 500 }
+
+[art]
+footer_height = 48
+overlays = [{ kind = "vignette", opacity = 0.25 }, { kind = "scanlines", size = 3, opacity = 0.04, on = "chat" }]
+foil = { surfaces = ["card"], opacity = 0.12 }
+transition = { kind = "fade", duration = 260 }
+
+[art.surfaces]
+chat = { texture = "paper", colour = "#ffffff", opacity = 0.05, blend = "screen" }
+account = { texture = "grain", colour = "#ffffff", opacity = 0.04 }
+actions = { texture = "grain", colour = "#ffffff", opacity = 0.04 }
+settings = { texture = "noise", colour = "#ffffff", opacity = 0.04 }
+embed = { texture = "grain", colour = "#ffffff", opacity = 0.04 }
+code = { texture = "halftone", colour = "#ffffff", opacity = 0.03 }
+row-selected = { texture = "paper", colour = "#ffffff", opacity = 0.08 }
+card_over = { texture = "grain", colour = "#ffffff", opacity = 0.03 }
+footer = { texture = "halftone", colour = "#7aa2ff", opacity = 0.06 }
+call = { texture = "halftone", colour = "#7aa2ff", opacity = 0.06 }
+toast = { texture = "grain", colour = "#ffffff", opacity = 0.04 }
+tooltip = { texture = "noise", colour = "#ffffff", opacity = 0.04 }
+picker = { texture = "noise", colour = "#ffffff", opacity = 0.03 }
+popout = { texture = "grain", colour = "#ffffff", opacity = 0.04 }
+aside = { texture = "paper", colour = "#ffffff", opacity = 0.04, blend = "screen" }
+lightbox = { texture = "noise", colour = "#000000", opacity = 0.2 }
+
+[[art.surfaces.sidebar]]
+texture = "noise"
+colour = "#000000"
+opacity = 0.12
+scale = 2
+
+[[art.surfaces.sidebar]]
+texture = "halftone"
+colour = "#7aa2ff"
+opacity = 0.25
+size = [200, 40]
+position = "bottom"
+reserve = { bottom = 44 }
+
+[[art.surfaces.profile-pane]]
+texture = "noise"
+colour = "#808080"
+opacity = 0.04
+
+[[art.surfaces.profile-pane]]
+texture = "halftone"
+colour = "#7aa2ff"
+opacity = 0.08
+size = [96, 96]
+position = "bottom right"
+
+[art.glass]
+surfaces = ["menu", "dialog", "picker", "popout"]
+blur = 16
+opacity = 0.85
+highlight = "#ffffff26"
+gap = 0
+rim = { colour = "#00000066", width = 1 }
+
+[art.text]
+
+[art.text.headings]
+shadow = { blur = 0, x = 0, y = 1, colour = "#00000099" }
+
+[art.text.names]
+glow = { colour = "#7aa2ff66", size = 2 }
+
+[art.text.body]
+glow = { colour = "#7aa2ff1a", size = 1 }
+
+[art.events]
+click = "ripple"
+hover = "gloss"
+select = { effect = "highlighter", colour = "#7aa2ff" }
+reaction = "stamp"
+row = "none"
+name_hover = "decrypt"
+
+[[art.particles]]
+preset = "sparkles"
+on = "message.sent"
+colours = ["#7aa2ff", "#ffffff"]
+count = 10
+from = "composer"
+z = "under"
+
+[sounds]
+send = "sounds/send.wav"
+hover = { file = "sounds/tick.wav", volume = 0.6 }
+
+[icons]
+hash = "icons/hash.svg"
+send-horizontal = { file = "icons/send.svg", colour = "accent-text" }
+
+[layout]
+rail = "left"
+members = "collapsed"
+composer = "bottom"
+messages = "flat"
+chat_avatars = true
+members_style = "list"
+grid = { columns = 3, size = 56 }
+tree = { expand = "one", root = "~/", dms = "dm" }
+irc = { time_width = 56, nick_width = 120, separator = "\u2502", rule = false }
+
+[layout.bubbles]
+max_width = 72
+radius = 18
+own_text = "#ffffff"
+
+[layout.bubbles.own]
+ground = "linear(180deg, #3558c9, #23409e)"
+art = [{ texture = "grain", colour = "#ffffff", opacity = 0.08 }]
+
+[layout.cards]
+tilt = 0
+gap = 8
+padding = 12
+stagger = 0
+tint_art = true
+shadow = { blur = 0, x = 4, y = 4, colour = "#00000040" }
+tab = { text = "{name}", font = "labels", size = 11, colour = "#141414" }
+
+[[layout.cards.art]]
+texture = "paper"
+colour = "#f5f1e8"
+opacity = 0.8
+position = "top"
+size = [72, 18]
+rotation = -3
+
+[[layout.cards.art]]
+texture = "kraft"
+colour = "#c8a878"
+opacity = 0.5
+position = "bottom"
+size = ["full", 6]
+
+[layout.rail_tiles]
+shape = "square"
+width = 48
+height = 48
+radius = 12
+gap = 8
+pad = 4
+tilt = 0
+label = "none"
+hover = "lift"
+hover_amount = 2
+hover_ms = 120
+selected = { offset = [0, 0] }
+pill = true
+focus = "tile"
+
+[layout.channel_rows]
+height = 34
+gap = 2
+inset = 8
+separator = { colour = "#2a2c33", width = 1, inset = [8, 8] }
+meta = { unread = "badge", voice = "voice \u00b7 {n}" }
+headers = { case = "upper", text = "{name}" }
+
+[layout.channel_rows.selected]
+underline = { colour = "#7aa2ff", width = 2, offset = 2 }
+
+[layout.member_rows]
+height = 42
+status = "dot"
+headers = { text = "{role} \u2014 {n}" }
+
+[layout.member_rows.meta]
+idle = "away"
+listening = "listening \u00b7 {detail|name}"
+playing = "playing \u00b7 {name}"
+max_width = 120
+
+[content]
+names = { colours = "clamp", styles = "keep", nameplates = "tint" }
+profiles = { themes = "theme", effects = "keep" }
+embeds = "theme"
+activity = "theme"
+
+[content.media]
+tint = { colour = "#7aa2ff", amount = 0.2 }
+
+[content.avatars]
+shape = { rounded = 10 }
+decorations = "keep"
+ring = { colour = "#7aa2ff", width = 2 }
+mode = "initial"
+
+[content.avatars.initial]
+font = "headings"
+size = 0.8
+border = { colour = "#7aa2ff", width = 1 }
+hover = "picture"
+members = false
+
+[chrome]
+prefix = { channel = "", author = "", member_by_role = [""] }
+system = { join = "", leave = "", notice = "" }
+status = { text = "{channel} \u00b7 {typing}", position = "below" }
+suffix = { author = "" }
+time = "HH:MM"
+hide = []
+rail = { mode = "icons", width = 150 }
+font = "code"
+members = { columns = {} }
+folders = { open = "\u25be", closed = "\u25b8", suffix = "/" }
+
+[chrome.labels]
+members_group = "{role} \u2014 {n}"
+new = "New"
+composer = "Message #{channel}"
+typing = "{name} typing\u2026"
+reaction = "(+{n})"
+topic = "{topic}"
+member_count = ""
+day = "{date}"
+
+[chrome.composer]
+style = "console"
+caret = "block"
+prompt = ""
+line = "#3a3d46"
+focus_line = "#7aa2ff"
+caret_colour = "#7aa2ffcc"
+draw = 420
+typing = 38
+
+[chrome.topbar]
+workspaces = 5
+from = "servers"
+centre = "{name}@{server}"
+right = "{now_playing}  {time}"
+height = 26
+size = 12
+underline = "#7aa2ff"
+effect = "decrypt"
+
+[chrome.tree]
+lists = []
+colour = "faint"
+counts = { mentions = "", unread = "" }
+
+[chrome.box]
+panes = []
+chars = "\u250c\u2510\u2514\u2518\u2500\u2502"
+title = "[ {name} ]"
+titles = { members = "[ {name}: {n} ]" }
+colour = "faint"
+size = 14
+
+[sets]
+cards = { "layout.messages" = "cards", unset = ["art.overlays.scanlines"] }
+
+[[animations]]
+name = "unread breathes"
+slot = "unread"
+property = "opacity"
+values = [1, 0.55, 1]
+period = 2400
+easing = "ease-in-out"
+
+[[options]]
+id = "vignette"
+label = "Vignette"
+kind = "toggle"
+default = true
+description = "The darkened edges of the window."
+off = { unset = ["art.overlays.vignette"] }
+
+[[options]]
+id = "rail"
+label = "Rail side"
+kind = "choice"
+default = "left"
+
+[[options.choices]]
+value = "left"
+label = "Left"
+
+[[options.choices]]
+value = "right"
+label = "Right"
+set = { "layout.rail" = "right" }
+
+[[options]]
+id = "messages"
+label = "Messages"
+kind = "choice"
+default = "flat"
+choices = [{ value = "flat", label = "Flat" }, { value = "cards", label = "Cards", set = "cards" }]
+
+[[options]]
+id = "blur"
+label = "Glass blur"
+kind = "slider"
+min = 0
+max = 32
+step = 1
+default = 16
+paths = ["art.glass.blur"]
+
+[variants]
+
+[variants.dark]
+base = "yap"
+
+[variants.dark.content]
+names = { palette = ["#7aa2ff", "#93e0b3", "#f5c27a", "#e79bd8"] }
+
+[variants.dark.colours]
+accent = "#7aa2ff"
+accent-hover = "#93b4ff"
+on-accent = "#0b1020"
+accent-text = "#93b4ff"
+selection = "#7aa2ff59"
+account = "#1a1d27"
+actions = "#23262f"
+actions-hover = "#7aa2ff33"
+row-selected-text = "#eef0f4"
+card-button = "#00000080"
+card-button-hover = "#000000b3"
+card-button-icon = "#ffffff"
+mention-chip = "#93b4ff"
+
+[variants.light]
+base = "sakura"
+colours = { accent = "#3558c9", accent-hover = "#2a48ad", on-accent = "#ffffff", accent-text = "#2a48ad" }
+
+[variants.light.content]
+
+[variants.light.content.media]
+dither = { palette = ["#2b2140", "#9a6fb0", "#fbeef3"], matrix = 4, scale = 1 }

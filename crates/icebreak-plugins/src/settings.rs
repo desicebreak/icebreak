@@ -57,11 +57,11 @@ pub const TESTS: usize = 8;
 /// plugin asks once, and a guest that asks again and again would otherwise
 /// have the parent keep a list of its ids for the instance's life.
 pub const MAX_WATCHERS: usize = 4;
-/// The largest `settings.json` read; a larger one is left alone and the
+/// The largest `settings.toml` read; a larger one is left alone and the
 /// defaults apply.
 pub const FILE_BYTES: u64 = 1024 * 1024;
 /// What each plugin's values are kept in, in its folder under `data/`.
-pub const FILE: &str = "settings.json";
+pub const FILE: &str = "settings.toml";
 
 /// A plugin's settings, in the order its manifest declares them.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
@@ -1637,11 +1637,9 @@ pub fn load(folder: &Path, plugin: &str, schema: &Schema) -> Values {
             tracing::warn!(path = %path.display(), "a plugin's settings are over 1 MiB; using its defaults");
             return schema.defaults();
         }
-        _ => std::fs::read(&path)
+        _ => std::fs::read_to_string(&path)
             .map_err(|error| error.to_string())
-            .and_then(|bytes| {
-                serde_json::from_slice::<Json>(&bytes).map_err(|error| error.to_string())
-            }),
+            .and_then(|text| toml::from_str::<Json>(&text).map_err(|error| error.to_string())),
     };
     match json {
         Ok(json) => {
@@ -1834,7 +1832,7 @@ pub fn pending(path: &Path) -> Option<Json> {
 pub fn read_with_pending(path: &Path) -> Option<Json> {
     let file = std::fs::read_to_string(path)
         .ok()
-        .and_then(|text| serde_json::from_str::<Json>(&text).ok());
+        .and_then(|text| toml::from_str::<Json>(&text).ok());
     match (file, pending(path)) {
         (Some(Json::Object(mut file)), Some(Json::Object(held))) => {
             file.extend(held);
@@ -1865,21 +1863,21 @@ fn write_at(path: &Path, values: &Values) -> std::io::Result<()> {
     // that renamed a setting still reads the old value with `settings.saved`.
     let mut json = values.to_json();
     if let (Json::Object(written), Ok(text)) = (&mut json, std::fs::read_to_string(path))
-        && let Ok(Json::Object(saved)) = serde_json::from_str::<Json>(&text)
+        && let Ok(Json::Object(saved)) = toml::from_str::<Json>(&text)
     {
         for (key, value) in saved {
             written.entry(key).or_insert(value);
         }
     }
-    let mut bytes = serde_json::to_vec_pretty(&json).map_err(std::io::Error::other)?;
-    bytes.push(b'\n');
+    let text = toml::to_string_pretty(&json).map_err(std::io::Error::other)?;
+    let bytes = text.as_bytes();
     if std::fs::read(path).is_ok_and(|stored| stored == bytes) {
         return Ok(());
     }
     let directory = path.parent().expect("the path has a folder");
     std::fs::create_dir_all(directory)?;
     let mut file = tempfile::NamedTempFile::new_in(directory)?;
-    file.write_all(&bytes)?;
+    file.write_all(bytes)?;
     file.as_file().sync_all()?;
     file.persist(path).map_err(|error| error.error)?;
     Ok(())
@@ -2022,9 +2020,9 @@ mod tests {
         let folder = tempfile::tempdir().expect("a folder");
         let file = path(folder.path(), "com.example.word-filter");
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-        std::fs::write(&file, r#"{ "old_words": ["heck"], "mode": "hide" }"#).unwrap();
+        std::fs::write(&file, "old_words = [\"heck\"]\nmode = \"hide\"\n").unwrap();
         write(folder.path(), "com.example.word-filter", &form.values).expect("written");
-        let saved: Json = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        let saved: Json = toml::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
         assert_eq!(
             saved["old_words"],
             json!(["heck"]),
@@ -2224,14 +2222,22 @@ mod tests {
     #[test]
     fn a_manifest_carries_its_settings() {
         let manifest = super::super::Manifest::parse(
-            r#"{ "api": 1, "id": "com.example.a", "name": "A",
-                 "settings": [{ "key": "on", "type": "bool", "label": "On" }] }"#,
+            r#"
+api = 1
+id = "com.example.a"
+name = "A"
+settings = [{ key = "on", type = "bool", label = "On" }]
+"#,
         )
         .unwrap();
         assert_eq!(manifest.settings.settings.len(), 1);
         let error = super::super::Manifest::parse(
-            r#"{ "api": 1, "id": "com.example.a", "name": "A",
-                 "settings": [{ "key": "on", "type": "switch", "label": "On" }] }"#,
+            r#"
+api = 1
+id = "com.example.a"
+name = "A"
+settings = [{ key = "on", type = "switch", label = "On" }]
+"#,
         )
         .unwrap_err();
         assert!(error.contains("isn't bool"), "{error}");
@@ -2554,7 +2560,7 @@ mod tests {
         store.save(plugin, &form.values);
         store.flush();
         let file = path(folder.path(), plugin);
-        assert!(file.ends_with("data/com.example.word-filter/settings.json"));
+        assert!(file.ends_with("data/com.example.word-filter/settings.toml"));
         assert_eq!(load(folder.path(), plugin, &schema), form.values);
         // Nothing left behind but the file itself.
         let entries = std::fs::read_dir(file.parent().unwrap()).unwrap().count();
@@ -2576,7 +2582,7 @@ mod tests {
         std::thread::sleep(DEBOUNCE + Duration::from_millis(400));
         assert_eq!(load(folder.path(), plugin, &schema), form.values);
 
-        std::fs::write(&file, b"{ \"mode\": ").unwrap();
+        std::fs::write(&file, b"mode = [").unwrap();
         assert_eq!(load(folder.path(), plugin, &schema), schema.defaults());
         drop(store);
     }

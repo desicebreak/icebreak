@@ -84,7 +84,7 @@ copying them across. Keep your manifest and the files you edited under
 ## The manifest, checked as you type
 
 To catch misspelled keys as you type, configure your editor to validate
-`icebreak-plugin.json` against
+`icebreak-plugin.toml` against
 [`schemas/icebreak-plugin.schema.json`](../../schemas/icebreak-plugin.schema.json).
 You can also put the schema's raw URL in the manifest's `"$schema"` field.
 Icebreak ignores that field.
@@ -113,7 +113,7 @@ answers one of the other four writes that export by hand.
 ## Starting from an example
 
 [`pdk/rust/examples/shout`](../../pdk/rust/examples/shout) is a whole plugin in
-two files: `icebreak-plugin.json`, which is [the manifest](manifest.md), and
+two files: `icebreak-plugin.toml`, which is [the manifest](manifest.md), and
 `src/lib.rs`. It adds `/shout`, which sends the person's text in capitals, and it
 is the smallest thing that does something useful.
 

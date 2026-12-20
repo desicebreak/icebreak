@@ -52,11 +52,11 @@ use git::Cap;
 use url::Source;
 
 /// The manifest a plugin's folder holds.
-pub const MANIFEST_FILE: &str = "icebreak-plugin.json";
+pub const MANIFEST_FILE: &str = "icebreak-plugin.toml";
 
 /// The index a repository's root may hold, so a URL that names no folder can
 /// still offer what the repository carries.
-pub const INDEX_FILE: &str = "icebreak-plugins.json";
+pub const INDEX_FILE: &str = "icebreak-plugins.toml";
 
 /// The largest manifest read: a manifest is metadata, which runs to kilobytes.
 const MANIFEST_CAP: Cap = Cap {
@@ -306,7 +306,7 @@ fn index_or_nothing(source: &Source, snapshot: &git::Snapshot) -> anyhow::Result
 /// The index's folders, each checked to be a folder of this commit that holds a
 /// plugin.
 fn index_paths(snapshot: &git::Snapshot, text: &str) -> anyhow::Result<Vec<String>> {
-    let index: IndexText = serde_json::from_str(text).map_err(|error| {
+    let index: IndexText = toml::from_str(text).map_err(|error| {
         anyhow::anyhow!("`{INDEX_FILE}` isn't an index Icebreak reads: {error}")
     })?;
     if index.api != API_VERSION {
@@ -589,14 +589,14 @@ mod tests {
     #[test]
     fn an_error_report_is_a_sentence() {
         let report = Report::Error {
-            error: "That repository has no icebreak-plugin.json.".into(),
+            error: "That repository has no icebreak-plugin.toml.".into(),
         };
         let json: serde_json::Value =
             serde_json::from_str(&serde_json::to_string(&report).expect("a report")).expect("JSON");
         assert_eq!(json["kind"], "error");
         assert_eq!(
             json["error"],
-            "That repository has no icebreak-plugin.json."
+            "That repository has no icebreak-plugin.toml."
         );
     }
 

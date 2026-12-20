@@ -234,7 +234,7 @@ Icebreak is back, rather than showing an error.
   and mention count of all its servers; its tooltip is its name, or its
   servers' names when it has none. Clicking opens it: a folder icon in its
   colour, its servers below it on a strip of that colour. Icebreak remembers the
-  open folders on this device, in `layout.json`, as Discord's client keeps
+  open folders on this device, in `layout.toml`, as Discord's client keeps
   them per device. Settings entries with an id are folders, read with their
   name and colour (`GuildFolder` fields 2 to 4, each in a wrapper); one
   without is a server on its own. Dropping a server on another server or
@@ -521,7 +521,7 @@ Icebreak is back, rather than showing an error.
     text), task lists (`- [ ]`, `- [x]`, read only boxes), a swatch of the
     colour beside `#rgb` and `#rrggbb` in inline code, and formulas between
     `$$`. Settings > Messages > Extra formatting turns them off
-    (`extra_formatting` in `layout.json`, on by default, the setting below),
+    (`extra_formatting` in `layout.toml`, on by default, the setting below),
     and the window then shows them as Discord does. While the
     draft in a Discord conversation uses one, a small note under the
     composer says it shows as plain text in Discord's app. Images,
@@ -807,7 +807,7 @@ while only this one's list, one that calls on the account only with
 naming it or replying to it always shows. A wider one empties the list
 until the answer comes, as the client clears its own. Like the client's
 `recentMentionFilterSettings` in local storage, the filter stays on the
-device (`recent_mention_filter` in `layout.json`), not with the account.
+device (`recent_mention_filter` in `layout.toml`), not with the account.
 All of this is from the client's code (the menu, the store's defaults and
 its `SET_RECENT_MENTIONS_FILTER` and `CHANNEL_SELECT` handlers, and
 `fetchRecentMentions`); which kind a ping in the open rooms is comes from
@@ -1252,7 +1252,7 @@ the width is the same for all three tabs and comes back at the next start
   carries them. Frequently Used ranks the uses as Discord's client does (the
   same weights as the emoji's) and keeps 20, those whose server or pack is
   known. A sticker sent counts at once in the same list, and the stickers this
-  device sent, kept in `layout.json`, follow after. Nothing is listed before a
+  device sent, kept in `layout.toml`, follow after. Nothing is listed before a
   sticker is used. A star puts a sticker among `favorite_stickers` and writes
   only that field back; the account's other clients share it. Past 250 the
   star is refused with a notice, as Discord's client refuses it. Without a

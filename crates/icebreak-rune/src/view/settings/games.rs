@@ -1,5 +1,5 @@
 //! Game Activity: sharing the game played, the games added by hand, and the
-//! programs never shown as a game. Both lists are `layout.json`'s, and
+//! programs never shown as a game. Both lists are `layout.toml`'s, and
 //! detection takes them at once.
 
 use std::path::Path;

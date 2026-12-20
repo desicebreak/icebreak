@@ -104,7 +104,7 @@ pub(super) fn install_all(directory: &Path, manifests: &[&str]) -> Vec<PluginId>
         let sha = crate::store::sha256(wasm);
         let stored = root.join("store").join(&sha);
         std::fs::create_dir_all(&stored).expect("a store directory");
-        std::fs::write(stored.join("manifest.json"), manifest).expect("a manifest");
+        std::fs::write(stored.join("manifest.toml"), manifest).expect("a manifest");
         std::fs::write(stored.join("plugin.wasm"), wasm).expect("a module");
         entries.insert(
             plugin.to_string(),
@@ -113,7 +113,11 @@ pub(super) fn install_all(directory: &Path, manifests: &[&str]) -> Vec<PluginId>
         ids.push(plugin);
     }
     let lock = serde_json::json!({"version": 1, "plugins": entries});
-    std::fs::write(root.join("lock.json"), lock.to_string()).expect("a lock file");
+    std::fs::write(
+        root.join("lock.toml"),
+        toml::to_string_pretty(&lock).expect("lock toml"),
+    )
+    .expect("a lock file");
     ids
 }
 

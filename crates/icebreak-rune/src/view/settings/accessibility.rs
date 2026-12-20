@@ -1,7 +1,7 @@
 //! Accessibility, laid out as Discord's page: a preview, the text size in
 //! chat and the scroll speed, Discord's Chat Message Display and Space
 //! Between Message Groups, and reduced motion with when GIFs, emoji and
-//! stickers play. Kept in `layout.json`.
+//! stickers play. Kept in `layout.toml`.
 
 use icebreak_core::i18n::tr;
 use rune::{El, TextStyle, col, row, text};

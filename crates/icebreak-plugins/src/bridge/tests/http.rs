@@ -32,7 +32,7 @@ impl Resolver for Anywhere {
 /// The gate the application installs, with the transport and resolver above,
 /// and this plugin's manifest declared to it.
 pub(super) fn install_gate(shared: &Shared, directory: &Path, plugin: &PluginId) -> Arc<Grants> {
-    let grants = Arc::new(Grants::load(directory.join("grants.json")).expect("a grants file"));
+    let grants = Arc::new(Grants::load(directory.join("grants.toml")).expect("a grants file"));
     let gate = Arc::new(
         NetworkGate::new(
             Arc::clone(&grants),
