@@ -18,6 +18,9 @@ doctest = false
 # Hardware decoding through VA-API on Linux, with cros-codecs, for the stream
 # worker. A binary with it links libva and libva-drm.
 vaapi = ["dep:cros-codecs", "dep:tracing"]
+# Screen capture on Linux: the screen cast portal picks a screen or window,
+# and PipeWire hands its pictures over as DMA-BUFs.
+screencast = ["dep:pipewire", "dep:ashpd", "dep:async-io", "dep:tracing"]
 # The test recordings, split into frames, for other crates' tests.
 fixtures = []
 
@@ -40,6 +43,12 @@ serde_json.workspace = true
 # they drive; libva loads the GPU's driver.
 cros-codecs = { version = "0.0.6", features = ["vaapi"], optional = true }
 tracing = { workspace = true, optional = true }
+# PipeWire, the OS's API for screen capture, as libva is for codecs. 0.3.34
+# brings the modifier negotiation DMA-BUFs need, and driving a stream.
+pipewire = { version = "0.10.1", features = ["v0_3_34"], optional = true }
+# The screen cast portal, over D-Bus without C, and a way to wait on it.
+ashpd = { version = "0.13.13", default-features = false, features = ["async-io", "screencast"], optional = true }
+async-io = { version = "2.6", optional = true }
 
 [dev-dependencies]
 serde_json.workspace = true

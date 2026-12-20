@@ -24,9 +24,10 @@ mod obus;
 mod pool;
 mod prime;
 
+pub use convert::Shared;
 pub use decoder::{Unshowable, VaapiDecoder};
 pub use encoder::VaapiEncoder;
-pub use prime::CAPTURED_FORMATS;
+pub use prime::{CAPTURED_FORMATS, capture_formats};
 
 /// The 8-bit 4:2:0 profiles each codec decodes and encodes in: what
 /// Discord's streams use, and what the decoder imports buffers for.

@@ -1,0 +1,361 @@
+//! The formats a capture asks PipeWire for, and what the compositor chose:
+//! DMA-BUFs in the modifiers the encoder imports first, shared memory last.
+//! See PipeWire's "DMA-BUF sharing" documentation for the negotiation.
+
+use std::io::Cursor;
+
+use pipewire::spa::{
+    param::{
+        ParamType,
+        format::{FormatProperties, MediaSubtype, MediaType},
+        video::VideoFormat,
+    },
+    pod::{
+        ChoiceValue, Object, Pod, Property, PropertyFlags, Value, deserialize::PodDeserializer,
+        serialize::PodSerializer,
+    },
+    sys,
+    utils::{Choice, ChoiceEnum, ChoiceFlags, Fraction, Id, Rectangle, SpaTypes},
+};
+
+use crate::frame::{
+    DRM_FORMAT_ABGR8888, DRM_FORMAT_ARGB8888, DRM_FORMAT_XBGR8888, DRM_FORMAT_XRGB8888,
+};
+
+/// The pictures a capture takes: each DRM fourcc with the modifiers its
+/// importer reads it in, most wanted first; formats without modifiers come
+/// only as shared memory.
+#[derive(Clone, Debug, Default)]
+pub struct Offer {
+    pub formats: Vec<(u32, Vec<u64>)>,
+}
+
+/// What the compositor and the capture agreed on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Format {
+    pub fourcc: u32,
+    pub width: u32,
+    pub height: u32,
+    /// `None` for shared memory.
+    pub modifier: Option<u64>,
+}
+
+/// What a format the compositor chose needs next.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Chosen {
+    /// The modifier is still a choice: the compositor, which allocates the
+    /// buffers, fixates it and says again.
+    Unfixed,
+    /// Settled: ask for buffers of this kind.
+    Settled(Format),
+}
+
+/// PipeWire's name for a DRM fourcc, and back: the same bytes in memory.
+const FORMATS: [(VideoFormat, u32); 4] = [
+    (VideoFormat::BGRx, DRM_FORMAT_XRGB8888),
+    (VideoFormat::BGRA, DRM_FORMAT_ARGB8888),
+    (VideoFormat::RGBx, DRM_FORMAT_XBGR8888),
+    (VideoFormat::RGBA, DRM_FORMAT_ABGR8888),
+];
+
+fn video_format(fourcc: u32) -> Option<VideoFormat> {
+    FORMATS
+        .iter()
+        .find(|(_, drm)| *drm == fourcc)
+        .map(|(format, _)| *format)
+}
+
+fn drm_fourcc(format: u32) -> Option<u32> {
+    FORMATS
+        .iter()
+        .find(|(video, _)| video.as_raw() == format)
+        .map(|(_, drm)| *drm)
+}
+
+fn property(key: FormatProperties, value: Value) -> Property {
+    Property {
+        key: key.as_raw(),
+        flags: PropertyFlags::empty(),
+        value,
+    }
+}
+
+/// One EnumFormat: `fourcc` in these `modifiers`, a choice the capture
+/// fixates when there are several, or in shared memory without any.
+pub(crate) fn enum_format(fourcc: u32, modifiers: Option<&[u64]>) -> Option<Value> {
+    let format = video_format(fourcc)?;
+    let mut properties = vec![
+        property(
+            FormatProperties::MediaType,
+            Value::Id(Id(MediaType::Video.as_raw())),
+        ),
+        property(
+            FormatProperties::MediaSubtype,
+            Value::Id(Id(MediaSubtype::Raw.as_raw())),
+        ),
+        property(
+            FormatProperties::VideoFormat,
+            Value::Id(Id(format.as_raw())),
+        ),
+    ];
+    if let Some(modifiers) = modifiers {
+        let (&first, _) = modifiers.split_first()?;
+        let (value, flags) = if let [only] = modifiers {
+            (Value::Long(*only as i64), PropertyFlags::MANDATORY)
+        } else {
+            let alternatives = modifiers.iter().map(|&modifier| modifier as i64).collect();
+            (
+                Value::Choice(ChoiceValue::Long(Choice(
+                    ChoiceFlags::empty(),
+                    ChoiceEnum::Enum {
+                        default: first as i64,
+                        alternatives,
+                    },
+                ))),
+                PropertyFlags::MANDATORY | PropertyFlags::DONT_FIXATE,
+            )
+        };
+        properties.push(Property {
+            key: FormatProperties::VideoModifier.as_raw(),
+            flags,
+            value,
+        });
+    }
+    properties.push(property(
+        FormatProperties::VideoSize,
+        Value::Choice(ChoiceValue::Rectangle(Choice(
+            ChoiceFlags::empty(),
+            ChoiceEnum::Range {
+                default: Rectangle {
+                    width: 1920,
+                    height: 1080,
+                },
+                min: Rectangle {
+                    width: 1,
+                    height: 1,
+                },
+                max: Rectangle {
+                    width: 8192,
+                    height: 8192,
+                },
+            },
+        ))),
+    ));
+    properties.push(property(
+        FormatProperties::VideoFramerate,
+        Value::Choice(ChoiceValue::Fraction(Choice(
+            ChoiceFlags::empty(),
+            ChoiceEnum::Range {
+                default: Fraction { num: 60, denom: 1 },
+                min: Fraction { num: 0, denom: 1 },
+                max: Fraction { num: 360, denom: 1 },
+            },
+        ))),
+    ));
+    Some(Value::Object(Object {
+        type_: SpaTypes::ObjectParamFormat.as_raw(),
+        id: ParamType::EnumFormat.as_raw(),
+        properties,
+    }))
+}
+
+pub(crate) fn serialize(value: &Value) -> Vec<u8> {
+    PodSerializer::serialize(Cursor::new(Vec::new()), value)
+        .expect("a pod in memory")
+        .0
+        .into_inner()
+}
+
+/// Turns serialized pods into what `connect` and `update_params` take.
+pub(super) fn pods(bytes: &[Vec<u8>]) -> Vec<&Pod> {
+    bytes
+        .iter()
+        .filter_map(|bytes| Pod::from_bytes(bytes))
+        .collect()
+}
+
+impl Offer {
+    /// The EnumFormats to connect with: every format as a DMA-BUF first,
+    /// each in its modifiers, then each in shared memory, which a
+    /// compositor takes only when it has no DMA-BUF to give.
+    pub(super) fn formats(&self) -> Vec<Vec<u8>> {
+        let dmabufs = self
+            .formats
+            .iter()
+            .filter_map(|(fourcc, modifiers)| enum_format(*fourcc, Some(modifiers)));
+        let memory = self
+            .formats
+            .iter()
+            .filter_map(|(fourcc, _)| enum_format(*fourcc, None));
+        dmabufs
+            .chain(memory)
+            .map(|value| serialize(&value))
+            .collect()
+    }
+
+    /// Reads the Format the compositor chose.
+    pub(crate) fn chosen(&self, pod: &Pod) -> Option<Chosen> {
+        let (_, Value::Object(object)) =
+            PodDeserializer::deserialize_any_from(pod.as_bytes()).ok()?
+        else {
+            return None;
+        };
+        let mut format = Format {
+            fourcc: 0,
+            width: 0,
+            height: 0,
+            modifier: None,
+        };
+        let mut unfixed = false;
+        for property in &object.properties {
+            match (property.key, &settled(&property.value)) {
+                (key, Value::Id(Id(id))) if key == FormatProperties::VideoFormat.as_raw() => {
+                    format.fourcc = drm_fourcc(*id)?;
+                }
+                (key, Value::Rectangle(size)) if key == FormatProperties::VideoSize.as_raw() => {
+                    (format.width, format.height) = (size.width, size.height);
+                }
+                (key, Value::Long(modifier)) if key == FormatProperties::VideoModifier.as_raw() => {
+                    format.modifier = Some(*modifier as u64);
+                }
+                // Still a choice, though of one value: PipeWire counts the
+                // format fixed only once it is a plain value.
+                (key, Value::Choice(ChoiceValue::Long(_)))
+                    if key == FormatProperties::VideoModifier.as_raw() =>
+                {
+                    unfixed = true;
+                }
+                _ => {}
+            }
+        }
+        if format.fourcc == 0 {
+            return None;
+        }
+        if unfixed {
+            return Some(Chosen::Unfixed);
+        }
+        // Only the formats offered come back.
+        let (_, wanted) = self
+            .formats
+            .iter()
+            .find(|(fourcc, _)| *fourcc == format.fourcc)?;
+        if format
+            .modifier
+            .is_some_and(|modifier| !wanted.contains(&modifier))
+        {
+            return None;
+        }
+        Some(Chosen::Settled(format))
+    }
+}
+
+/// A choice of one value as that value, as PipeWire gives a settled
+/// format's properties.
+fn settled(value: &Value) -> Value {
+    let Value::Choice(choice) = value else {
+        return value.clone();
+    };
+    match choice {
+        ChoiceValue::Id(Choice(_, ChoiceEnum::None(id))) => Value::Id(*id),
+        ChoiceValue::Long(Choice(_, ChoiceEnum::None(long))) => Value::Long(*long),
+        ChoiceValue::Rectangle(Choice(_, ChoiceEnum::None(size))) => Value::Rectangle(*size),
+        _ => value.clone(),
+    }
+}
+
+/// The Buffers param for what was settled: DMA-BUFs, or shared memory the
+/// stream maps.
+pub(crate) fn buffers(dmabuf: bool) -> Vec<u8> {
+    let types = if dmabuf {
+        1 << sys::SPA_DATA_DmaBuf
+    } else {
+        (1 << sys::SPA_DATA_MemFd) | (1 << sys::SPA_DATA_MemPtr)
+    };
+    serialize(&Value::Object(Object {
+        type_: SpaTypes::ObjectParamBuffers.as_raw(),
+        id: ParamType::Buffers.as_raw(),
+        properties: vec![Property {
+            key: sys::SPA_PARAM_BUFFERS_dataType,
+            flags: PropertyFlags::empty(),
+            value: Value::Choice(ChoiceValue::Int(Choice(
+                ChoiceFlags::empty(),
+                ChoiceEnum::Flags {
+                    default: types,
+                    flags: vec![types],
+                },
+            ))),
+        }],
+    }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const Y_TILED: u64 = (1 << 56) | 2;
+
+    fn offer() -> Offer {
+        Offer {
+            formats: vec![(DRM_FORMAT_XRGB8888, vec![Y_TILED, 0])],
+        }
+    }
+
+    /// The compositor's answer: `modifiers` as a choice, one fixed, or none.
+    fn answer(modifiers: Option<&[u64]>) -> Vec<u8> {
+        let Some(Value::Object(mut object)) = enum_format(DRM_FORMAT_XRGB8888, modifiers) else {
+            unreachable!()
+        };
+        for property in &mut object.properties {
+            if property.key == FormatProperties::VideoSize.as_raw() {
+                property.value = Value::Rectangle(Rectangle {
+                    width: 1280,
+                    height: 720,
+                });
+            }
+        }
+        serialize(&Value::Object(object))
+    }
+
+    fn chosen(bytes: &[u8]) -> Option<Chosen> {
+        offer().chosen(Pod::from_bytes(bytes).unwrap())
+    }
+
+    #[test]
+    fn dmabufs_lead_and_shared_memory_follows() {
+        let formats = offer().formats();
+        assert_eq!(formats.len(), 2);
+        assert_eq!(chosen(&formats[0]), Some(Chosen::Unfixed));
+        assert!(matches!(
+            chosen(&formats[1]),
+            Some(Chosen::Settled(Format { modifier: None, .. }))
+        ));
+    }
+
+    #[test]
+    fn waits_for_the_compositor_to_fixate_a_modifier() {
+        assert_eq!(chosen(&answer(Some(&[7, 0, 9]))), Some(Chosen::Unfixed));
+        assert_eq!(
+            chosen(&answer(Some(&[Y_TILED]))),
+            Some(Chosen::Settled(Format {
+                fourcc: DRM_FORMAT_XRGB8888,
+                width: 1280,
+                height: 720,
+                modifier: Some(Y_TILED),
+            }))
+        );
+        assert_eq!(chosen(&answer(Some(&[9]))), None, "a modifier not offered");
+    }
+
+    #[test]
+    fn reads_shared_memory() {
+        assert_eq!(
+            chosen(&answer(None)),
+            Some(Chosen::Settled(Format {
+                fourcc: DRM_FORMAT_XRGB8888,
+                width: 1280,
+                height: 720,
+                modifier: None,
+            }))
+        );
+    }
+}

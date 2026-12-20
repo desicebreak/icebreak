@@ -162,4 +162,6 @@ fn decodes_av1_on_the_gpu() {
     decodes(VideoCodec::Av1, &dave, AV1_LAST);
 }
 
+#[cfg(feature = "screencast")]
+mod capture;
 mod encode;

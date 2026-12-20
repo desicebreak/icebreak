@@ -15,12 +15,12 @@ use cros_codecs::libva::{
 };
 
 use crate::frame::{
-    DRM_FORMAT_ABGR8888, DRM_FORMAT_ARGB8888, DRM_FORMAT_XBGR8888, DRM_FORMAT_XRGB8888,
-    DmabufBuffer,
+    DRM_FORMAT_ABGR8888, DRM_FORMAT_ARGB8888, DRM_FORMAT_MOD_LINEAR, DRM_FORMAT_XBGR8888,
+    DRM_FORMAT_XRGB8888, DmabufBuffer,
 };
 
 /// VA-API's name for a DRM RGB format, which a surface of it is made in.
-fn va_fourcc(drm: u32) -> Option<u32> {
+pub(super) fn va_fourcc(drm: u32) -> Option<u32> {
     Some(match drm {
         DRM_FORMAT_XRGB8888 => libva::VA_FOURCC_BGRX,
         DRM_FORMAT_ARGB8888 => libva::VA_FOURCC_BGRA,
@@ -37,6 +37,28 @@ pub const CAPTURED_FORMATS: [u32; 4] = [
     DRM_FORMAT_XBGR8888,
     DRM_FORMAT_ABGR8888,
 ];
+
+/// Intel's tilings of one plane, which its media driver reads: Y, X, and
+/// rows. A compression modifier adds a plane, and isn't offered.
+const INTEL_MODIFIERS: [u64; 3] = [(1 << 56) | 2, (1 << 56) | 1, DRM_FORMAT_MOD_LINEAR];
+
+/// The formats a capture may hand the encoder on `display`, each in the
+/// modifiers its driver imports a single plane in. Other drivers than
+/// Intel's are offered rows only, which every GPU reads.
+pub fn capture_formats(display: &Display) -> Vec<(u32, Vec<u64>)> {
+    let intel = display
+        .query_vendor_string()
+        .is_ok_and(|vendor| vendor.contains("Intel"));
+    let modifiers = if intel {
+        INTEL_MODIFIERS.to_vec()
+    } else {
+        vec![DRM_FORMAT_MOD_LINEAR]
+    };
+    CAPTURED_FORMATS
+        .iter()
+        .map(|&fourcc| (fourcc, modifiers.clone()))
+        .collect()
+}
 
 /// One RGB plane's memory, as the driver imports it.
 pub struct Prime {

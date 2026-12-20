@@ -6,12 +6,22 @@ use std::{rc::Rc, sync::Arc, sync::Weak};
 
 use anyhow::{Context as _, Result};
 use cros_codecs::libva::{
-    BufferType, COLOUR_STANDARD_BT709, COLOUR_STANDARD_SRGB, Colour, Context, Display, Picture,
-    ProcPipelineParameterBuffer, Rectangle, Surface, VAEntrypoint, VAProfile,
+    self, BufferType, COLOUR_STANDARD_BT709, COLOUR_STANDARD_SRGB, Colour, Context, Display, Image,
+    Picture, ProcPipelineParameterBuffer, Rectangle, Surface, UsageHint, VAEntrypoint, VAProfile,
+    VASurfaceID,
 };
 
 use super::prime::{self, Prime};
 use crate::frame::DmabufBuffer;
+
+/// A picture in shared memory: rows of `stride` bytes in `bytes`.
+pub struct Shared<'a> {
+    pub fourcc: u32,
+    pub width: u32,
+    pub height: u32,
+    pub stride: u32,
+    pub bytes: &'a [u8],
+}
 
 /// How many captured buffers stay imported: a capture cycles a few.
 const IMPORTED: usize = 8;
@@ -22,6 +32,8 @@ pub struct Converter {
     display: Rc<Display>,
     context: Rc<Context>,
     imported: Vec<(Weak<DmabufBuffer>, Surface<Prime>)>,
+    /// Where a picture in shared memory is copied to, made for the first.
+    uploaded: Option<((u32, u32, u32), Surface<()>)>,
     pictures: u64,
 }
 
@@ -47,6 +59,7 @@ impl Converter {
             display: display.clone(),
             context,
             imported: Vec::new(),
+            uploaded: None,
             pictures: 0,
         })
     }
@@ -78,8 +91,77 @@ impl Converter {
         size: (u32, u32),
     ) -> Result<()> {
         let source = self.source(buffer)?;
+        let source = self.imported[source].1.id();
+        self.process(source, target, size)
+    }
+
+    /// Copies a picture in shared memory, `stride` bytes a row, to the GPU,
+    /// then converts it as [`Self::convert`] does. The one copy a compositor
+    /// without DMA-BUFs leaves.
+    pub fn upload(
+        &mut self,
+        picture: &Shared<'_>,
+        target: &Surface<()>,
+        size: (u32, u32),
+    ) -> Result<()> {
+        let fourcc = prime::va_fourcc(picture.fourcc).context("not a format VA-API reads")?;
+        let row = picture.width as usize * 4;
+        let needed = (picture.stride as usize * picture.height.saturating_sub(1) as usize) + row;
+        if (picture.stride as usize) < row || picture.bytes.len() < needed {
+            anyhow::bail!("the shared picture is smaller than its size");
+        }
+        let made = (fourcc, picture.width, picture.height);
+        if self.uploaded.as_ref().is_none_or(|(kind, _)| *kind != made) {
+            self.uploaded = None;
+            let surface = self
+                .display
+                .create_surfaces(
+                    libva::VA_RT_FORMAT_RGB32,
+                    Some(fourcc),
+                    picture.width,
+                    picture.height,
+                    Some(UsageHint::USAGE_HINT_VPP_READ),
+                    vec![()],
+                )
+                .context("VA-API made no surface to upload to")?
+                .pop()
+                .context("VA-API made no surface to upload to")?;
+            self.uploaded = Some((made, surface));
+        }
+        let (_, surface) = self.uploaded.as_ref().context("made above")?;
+        let format = self
+            .display
+            .query_image_formats()?
+            .into_iter()
+            .find(|format| format.fourcc == fourcc)
+            .context("VA-API has no image of this format")?;
+        let size_of = (picture.width, picture.height);
+        {
+            let mut image = Image::create_from(surface, format, size_of, size_of)?;
+            let (pitch, offset) = (image.image().pitches[0], image.image().offsets[0]);
+            let into = image.as_mut();
+            for (y, from) in picture
+                .bytes
+                .chunks(picture.stride as usize)
+                .take(picture.height as usize)
+                .enumerate()
+            {
+                let at = (offset + y as u32 * pitch) as usize;
+                into[at..at + row].copy_from_slice(&from[..row]);
+            }
+        }
+        let source = surface.id();
+        self.process(source, target, size)
+    }
+
+    fn process(
+        &mut self,
+        source: VASurfaceID,
+        target: &Surface<()>,
+        size: (u32, u32),
+    ) -> Result<()> {
         let params = ProcPipelineParameterBuffer::new(
-            self.imported[source].1.id(),
+            source,
             None,
             Colour {
                 standard: COLOUR_STANDARD_SRGB,

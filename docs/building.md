@@ -210,6 +210,10 @@ files named here are in `crates/icebreak-media/native/`.
   `libva-drm`, which the development shell names with
   `CROS_LIBVA_H_PATH` and `CROS_LIBVA_LIB_PATH`; libva isn't on
   `PKG_CONFIG_PATH`, where webrtc-sys's build would find it too.
+- The `pipewire` crate takes screen captures from PipeWire, the OS's API
+  for them, in `crates/icebreak-media-hw` with its `screencast` feature,
+  and `ashpd` asks the screen cast portal over D-Bus. It links
+  `libpipewire-0.3`, found by `pkg-config`; the development shell has it.
 
 File demuxing and audio use libwebrtc's FFmpeg; HEVC pictures use the
 separate decoder. Only plain values cross between the two FFmpeg builds,

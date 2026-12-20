@@ -12,8 +12,8 @@ use crate::{
     frame::{DRM_FORMAT_XRGB8888, DmabufFrame, Hold},
 };
 
-const WIDTH: u32 = 320;
-const HEIGHT: u32 = 180;
+pub(super) const WIDTH: u32 = 320;
+pub(super) const HEIGHT: u32 = 180;
 
 /// The picture's quarters, clockwise from the top left, as B, G, R.
 const QUARTERS: [[u8; 3]; 4] = [[0, 0, 255], [0, 255, 0], [255, 0, 0], [255, 255, 255]];
@@ -38,7 +38,9 @@ fn quarter(x: u32, y: u32, width: u32, height: u32) -> usize {
 
 /// A BGRx picture in four colours, in a surface VA-API made and exported as
 /// a DMA-BUF of one plane.
-fn captured(display: &Rc<Display>) -> (libva::Surface<()>, Arc<crate::frame::DmabufBuffer>) {
+pub(super) fn captured(
+    display: &Rc<Display>,
+) -> (libva::Surface<()>, Arc<crate::frame::DmabufBuffer>) {
     let surface = display
         .create_surfaces(
             libva::VA_RT_FORMAT_RGB32,
@@ -143,18 +145,7 @@ fn encodes(codec: VideoCodec, size: (u32, u32)) {
             }
         }
         let picture = newest.expect("a picture decoded");
-        for (index, expected) in YUV.iter().enumerate() {
-            let (x, y) = [(1, 1), (3, 1), (3, 3), (1, 3)][index];
-            let (x, y) = (size.0 * x / 4, size.1 * y / 4);
-            let got = yuv_at(&decoder, picture.buffer.id, x, y);
-            eprintln!("{}: quarter {index} is {got:?}", encoder.engine());
-            for (got, expected) in got.iter().zip(expected) {
-                assert!(
-                    got.abs_diff(*expected) <= 12,
-                    "{codec:?} quarter {index}: {got} for {expected}"
-                );
-            }
-        }
+        assert_quarters(&decoder, picture.buffer.id, size);
     }
 }
 
@@ -166,4 +157,58 @@ fn encodes_h264_from_a_dmabuf() {
 #[test]
 fn encodes_h264_scaled_down() {
     encodes(VideoCodec::H264, (160, 90));
+}
+
+/// Checks each quarter of the decoder's picture in buffer `id`, `size`
+/// large, has its colour.
+pub(super) fn assert_quarters(decoder: &VaapiDecoder, id: u64, size: (u32, u32)) {
+    for (index, expected) in YUV.iter().enumerate() {
+        let (x, y) = [(1, 1), (3, 1), (3, 3), (1, 3)][index];
+        let (x, y) = (size.0 * x / 4, size.1 * y / 4);
+        let got = yuv_at(decoder, id, x, y);
+        eprintln!("quarter {index} is {got:?}");
+        for (got, expected) in got.iter().zip(expected) {
+            assert!(
+                got.abs_diff(*expected) <= 12,
+                "quarter {index}: {got} for {expected}"
+            );
+        }
+    }
+}
+
+#[test]
+fn encodes_h264_from_shared_memory() {
+    // Rows padded to 1344 bytes, as a compositor may share them.
+    let stride = WIDTH * 4 + 64;
+    let mut bytes = vec![0; (stride * HEIGHT) as usize];
+    for y in 0..HEIGHT {
+        for x in 0..WIDTH {
+            let at = (y * stride + x * 4) as usize;
+            let [b, g, r] = QUARTERS[quarter(x, y, WIDTH, HEIGHT)];
+            bytes[at..at + 4].copy_from_slice(&[b, g, r, 255]);
+        }
+    }
+    let picture = Shared {
+        fourcc: DRM_FORMAT_XRGB8888,
+        width: WIDTH,
+        height: HEIGHT,
+        stride,
+        bytes: &bytes,
+    };
+    for (node, capabilities) in gpus() {
+        if !capabilities.has(VideoCodec::H264, Direction::Encode) {
+            continue;
+        }
+        let mut encoder =
+            VaapiEncoder::new(&node, VideoCodec::H264, (WIDTH, HEIGHT), 30, 2000).unwrap();
+        let mut decoder = VaapiDecoder::new(&node, VideoCodec::H264, &[]).unwrap();
+        let mut out = Vec::new();
+        assert!(encoder.encode_shared(&picture, true, &mut out).unwrap());
+        let decoded = decoder
+            .decode(&out, Orientation::default())
+            .unwrap()
+            .expect("the keyframe decodes");
+        let GpuFrame::Dmabuf(decoded) = decoded.frame;
+        assert_quarters(&decoder, decoded.buffer.id, (WIDTH, HEIGHT));
+    }
 }

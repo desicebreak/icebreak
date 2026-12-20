@@ -3,7 +3,7 @@
 //! the encoder's pool, and cros-codecs' stateless encoder compresses it.
 //! The pixels never reach the CPU; the bitstream does, for the RTP sender.
 
-use std::rc::Rc;
+use std::{borrow::Borrow, rc::Rc};
 
 use anyhow::{Context, Result, anyhow, bail};
 use cros_codecs::{
@@ -21,7 +21,7 @@ use cros_codecs::{
     libva::{self, Display, UsageHint, VAEntrypoint, VAProfile},
 };
 
-use super::convert::Converter;
+use super::convert::{Converter, Shared};
 use crate::{GpuFrame, HwEncoder, VideoCodec, linux::nodes::RenderNode};
 
 /// A pooled NV12 surface the encoder reads.
@@ -207,15 +207,46 @@ impl HwEncoder for VaapiEncoder {
 
     fn encode(&mut self, frame: &GpuFrame, keyframe: bool, out: &mut Vec<u8>) -> Result<bool> {
         let GpuFrame::Dmabuf(frame) = frame;
-        let input = self
-            .pool
+        let input = self.input()?;
+        self.convert
+            .convert(&frame.buffer, Borrow::borrow(&input), self.size)?;
+        self.encode_input(input, keyframe, out)
+    }
+
+    fn set_bitrate(&mut self, kbps: u32) {
+        if let Err(error) = self.encoder.tune(tunings(kbps, self.fps)) {
+            tracing::warn!(%error, kbps, "VA-API's encoder kept its bitrate");
+        }
+    }
+}
+
+impl VaapiEncoder {
+    /// Encodes a picture in shared memory, from a compositor that gives no
+    /// DMA-BUFs: copied to the GPU once, then as [`HwEncoder::encode`].
+    pub fn encode_shared(
+        &mut self,
+        picture: &Shared<'_>,
+        keyframe: bool,
+        out: &mut Vec<u8>,
+    ) -> Result<bool> {
+        let input = self.input()?;
+        self.convert
+            .upload(picture, Borrow::borrow(&input), self.size)?;
+        self.encode_input(input, keyframe, out)
+    }
+
+    fn input(&mut self) -> Result<PooledVaSurface<()>> {
+        self.pool
             .get_surface()
-            .context("the encoder holds every surface it has")?;
-        self.convert.convert(
-            &frame.buffer,
-            std::borrow::Borrow::borrow(&input),
-            self.size,
-        )?;
+            .context("the encoder holds every surface it has")
+    }
+
+    fn encode_input(
+        &mut self,
+        input: PooledVaSurface<()>,
+        keyframe: bool,
+        out: &mut Vec<u8>,
+    ) -> Result<bool> {
         let meta = FrameMetadata {
             timestamp: self.frames,
             layout: self.layout(),
@@ -234,11 +265,5 @@ impl HwEncoder for VaapiEncoder {
             tidy(&coded.bitstream, out);
         }
         Ok(is_keyframe(self.codec, out))
-    }
-
-    fn set_bitrate(&mut self, kbps: u32) {
-        if let Err(error) = self.encoder.tune(tunings(kbps, self.fps)) {
-            tracing::warn!(%error, kbps, "VA-API's encoder kept its bitrate");
-        }
     }
 }

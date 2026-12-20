@@ -1,7 +1,10 @@
-//! Linux: render nodes, DMA-BUF pictures between processes, and VA-API.
+//! Linux: render nodes, DMA-BUF pictures between processes, VA-API, and
+//! screen capture through the portal and PipeWire.
 
 pub mod channel;
 pub mod nodes;
+#[cfg(feature = "screencast")]
+pub mod screencast;
 #[cfg(feature = "vaapi")]
 pub mod vaapi;
 

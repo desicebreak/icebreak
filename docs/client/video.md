@@ -82,6 +82,33 @@ tied to a service:
    buffer back to the decoder. The Stream tab names the engine, such as
    `VA-API (renderD128 (iHD))`.
 
+## Capturing the screen on Linux
+
+The `screencast` feature of `icebreak-media-hw` takes a screen or window
+through the system's own APIs, without libwebrtc:
+
+1. `Portal::pick` asks the screen cast portal (ashpd, over D-Bus) for one
+   screen or window, the cursor drawn in or left out; the portal's dialog
+   picks it and opens a PipeWire remote that has only its stream.
+2. `Stream::connect` takes that node's pictures on a thread running
+   PipeWire's loop (the `pipewire` crate). It offers XRGB8888, ARGB8888,
+   XBGR8888 and ABGR8888 as DMA-BUFs in the modifiers the encoder imports
+   (`capture_formats`: Intel's Y and X tiling and rows; rows on other
+   drivers), each a choice the compositor fixates, as PipeWire's DMA-BUF
+   negotiation goes; then the same formats in shared memory, which a
+   compositor takes only when it has no DMA-BUF to give.
+3. Each buffer the compositor fills stays dequeued while it's held: only
+   the newest waits for the encoder, and one it replaces, or one the
+   encoder lets go of, goes back to the compositor. A DMA-BUF's files are
+   copied once per buffer, so the encoder's import of it stays valid.
+   Buffers that carry only the cursor, or are marked damaged, go straight
+   back.
+
+A DMA-BUF goes to `VaapiEncoder::encode` as it is. A picture in shared
+memory goes to `VaapiEncoder::encode_shared`, which copies it into a VA
+surface once, then converts and encodes it the same way: the one copy a
+compositor without DMA-BUFs leaves.
+
 ## Encoding on Linux
 
 `VaapiEncoder` encodes H264 from a screen capture's DMA-BUF through the
@@ -102,7 +129,7 @@ GPU's VA-API driver, with no pixel on the CPU:
    decoder needs.
 
 Intel's iHD encodes H264 and H265, but not AV1; NVIDIA's VA-API driver
-encodes nothing. Go Live doesn't use the encoder yet.
+encodes nothing. Go Live doesn't use the capture or the encoder yet.
 
 ## Still on the CPU
 
