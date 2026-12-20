@@ -7,6 +7,7 @@
 pub(crate) mod keys;
 pub mod mobile;
 
+use icebreak_core::application::prelude::*;
 use std::sync::Weak;
 
 use icebreak_core::{

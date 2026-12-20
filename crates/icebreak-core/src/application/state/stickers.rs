@@ -348,10 +348,11 @@ impl StickerPicker {
     /// the most sent first; at most [`FREQUENT_STICKERS`].
     pub fn frequent_stickers<'a>(&'a self, known: &HashMap<&str, &'a Sticker>) -> Vec<&'a Sticker> {
         let now = crate::clock::now_ms();
-        let mut listed: Vec<&Sticker> = place_search::rank_used(self.discord_used.clone(), now)
-            .iter()
-            .filter_map(|id| known.get(id.as_str()).copied())
-            .collect();
+        let mut listed: Vec<&Sticker> =
+            crate::application::state::place_search::rank_used(self.discord_used.clone(), now)
+                .iter()
+                .filter_map(|id| known.get(id.as_str()).copied())
+                .collect();
         listed.truncate(FREQUENT_STICKERS);
         let mut used: Vec<&StickerUse> = self.uses.iter().filter(|used| used.uses > 0).collect();
         used.sort_by(|a, b| {

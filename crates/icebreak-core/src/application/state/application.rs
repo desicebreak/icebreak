@@ -79,7 +79,7 @@ pub struct Application {
     pub plugin_caret: Option<crate::application::plugins::Caret>,
     #[cfg(feature = "plugins")]
     pub plugin_friend_presences: Option<(u64, std::collections::BTreeMap<String, &'static str>)>,
-    pub feed_asks: activity_panel::FeedAsks,
+    pub feed_asks: crate::application::state::activity_panel::FeedAsks,
     /// The lists from Matrix; `state` shows them with Discord's.
     pub matrix_rooms: Vec<Arc<ChatRoom>>,
     pub matrix_servers: Vec<Arc<ChatServer>>,

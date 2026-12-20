@@ -9,6 +9,7 @@ mod post_form;
 
 pub use post_bar::post_bar;
 
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{Action, ForumInfo, ForumView},
     chat::{ChatRoom, Permission},

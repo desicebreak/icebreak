@@ -798,7 +798,9 @@ impl PlacesActions for Application {
                 .state
                 .rooms
                 .iter()
-                .filter(|room| inside.contains(&room.id) && rooms::unread(room))
+                .filter(|room| {
+                    inside.contains(&room.id) && crate::application::state::rooms::unread(room)
+                })
                 .map(|room| room.id.clone())
                 .collect();
         }

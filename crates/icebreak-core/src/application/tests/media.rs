@@ -81,7 +81,7 @@ fn videos_play_in_the_open_room_until_it_closes() {
             .as_slice(),
         [Effect::Backend(Command::Video(chat::VideoCommand::Pause))]
     ));
-    app.state.aside = Some(aside::Aside {
+    app.state.aside = Some(crate::application::state::aside::Aside {
         room: "thread".into(),
         ..Default::default()
     });

@@ -2,6 +2,7 @@
 //! waiting, in Discord's order, with its place, bell, Mark As Read and fold,
 //! and "You're all caught up!" when nothing is.
 
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::Action,
     chat::{ChatRoom, ChatServer, NotifyLevel},

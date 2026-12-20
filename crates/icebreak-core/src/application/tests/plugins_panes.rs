@@ -76,7 +76,7 @@ fn with_plugin(id: &str) -> (Application, icebreak_plugin_api::PluginId) {
 }
 
 fn split_beside(app: &mut Application) {
-    app.state.aside = Some(crate::application::aside::Aside {
+    app.state.aside = Some(crate::application::state::aside::Aside {
         room: "beside".into(),
         split: true,
         ..Default::default()

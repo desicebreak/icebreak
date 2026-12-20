@@ -1,6 +1,7 @@
 //! The form for a new post: its title, its tags from a menu, the forum's
 //! guidelines, and its first message with files, Post making it.
 
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{Action, NewPost, POST_TAGS},
     chat::{ChatRoom, ForumTag},

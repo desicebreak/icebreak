@@ -2,6 +2,7 @@
 //! lists it, with the keys that do each from the menu. Add reaction opens
 //! the emoji picker for it; View Reactions, who reacted.
 
+use icebreak_core::application::prelude::*;
 use std::borrow::Cow;
 
 use icebreak_core::{

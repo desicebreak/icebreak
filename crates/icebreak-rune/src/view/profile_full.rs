@@ -3,6 +3,7 @@
 //! while it's empty and rows the shape of what's coming while Discord
 //! hasn't said.
 
+use icebreak_core::application::prelude::*;
 use std::collections::HashSet;
 
 use icebreak_core::{

@@ -1,7 +1,7 @@
 //! The emoji and stickers this account may use, where, and the ones it uses most.
 
 use super::pictures::visible_range;
-use crate::application::state::prelude::*;
+use crate::application::{prelude::*, state::prelude::*};
 
 /// What the window asks of this area.
 pub trait EmojiQueries {

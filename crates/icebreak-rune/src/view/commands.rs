@@ -3,6 +3,7 @@
 //! Typing `/` and each option's text flows through `Action::SetDraft`;
 //! `Action::Send` runs the command.
 
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{Action, CommandRow},
     i18n::{self, tr},

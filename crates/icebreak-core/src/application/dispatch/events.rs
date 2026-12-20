@@ -394,10 +394,12 @@ impl ApplierActions for Application {
                     known.favorites = favorites;
                 }
                 if let Some(used) = emojis.used {
-                    known.frequent = place_search::rank_emojis(used, now);
+                    known.frequent =
+                        crate::application::state::place_search::rank_emojis(used, now);
                 }
                 if let Some(reactions) = emojis.reactions {
-                    known.reactions = place_search::rank_emojis(reactions, now);
+                    known.reactions =
+                        crate::application::state::place_search::rank_emojis(reactions, now);
                 }
                 let stickers = &mut self.state.stickers;
                 if let Some(favorites) = emojis.sticker_favorites {

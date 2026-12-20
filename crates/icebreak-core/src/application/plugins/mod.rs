@@ -2359,7 +2359,7 @@ mod tests {
         app.state.drafts.insert("dm".into(), "hi @Bob".into());
         let expected = app.outgoing_body("dm", "hi @Bob", vec![]);
         assert!(expected.contains("@first:test"));
-        app.state.aside = Some(crate::application::aside::Aside {
+        app.state.aside = Some(crate::application::state::aside::Aside {
             room: "dm".into(),
             ready: true,
             split: true,

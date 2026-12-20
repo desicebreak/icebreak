@@ -572,7 +572,8 @@ impl Application {
                 let Some(server) = dialog.server.clone() else {
                     return vec![];
                 };
-                let change = members::change(dialog.ask, dialog.choice, text);
+                let change =
+                    crate::application::state::members::change(dialog.ask, dialog.choice, text);
                 DiscordCommand::Member {
                     server,
                     user,

@@ -1,6 +1,7 @@
 //! Invites, with Discord's words: the server's invites counting down, each
 //! revoked from its row, and Security Actions' pause of invites and DMs.
 
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{Action, InviteInput, InvitesPage, PAUSE_HOURS, ServerSettings},
     chat::{Permission, ServerInvite},
