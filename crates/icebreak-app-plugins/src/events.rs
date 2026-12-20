@@ -8,7 +8,7 @@
 //! subscribed plugin is sent, and nothing at all while none is.
 
 use super::*;
-use crate::application::state::plugins::events::OLD_ACCOUNT;
+use icebreak_app_state::state::plugins::events::OLD_ACCOUNT;
 
 #[doc(hidden)]
 pub trait PluginsEventsActions {
@@ -19,7 +19,7 @@ pub trait PluginsEventsActions {
     /// status that only says a plugin went idle costs one hash of the enabled
     /// entries and no manifest read.
     fn plugins_interface_moved(&mut self) -> Option<AppEffect>;
-    /// Applies what the plugin system sent, from [`crate::chat::Event::Plugin`].
+    /// Applies what the plugin system sent, from [`icebreak_app_state::chat::Event::Plugin`].
     fn plugins_news(&mut self, news: News) -> Vec<AppEffect>;
     /// Hands the plugin system what a guest's reads answer from, when it has
     /// changed: the account, the lists, the open room's timeline and members.
@@ -39,9 +39,9 @@ pub trait PluginsEventsActions {
     /// under it. A plugin turned on again starts fresh.
     fn plugins_forget(&mut self, plugin: &PluginId) -> Vec<AppEffect>;
     /// The timeline as Icebreak made it, before plugins dressed anyone.
-    fn messages_made(&self) -> &Arc<Vec<Arc<crate::chat::ChatMessage>>>;
+    fn messages_made(&self) -> &Arc<Vec<Arc<icebreak_app_state::chat::ChatMessage>>>;
     /// The member list as Icebreak made it, before plugins dressed anyone.
-    fn members_made(&self) -> Option<&Arc<Vec<crate::chat::ChatMember>>>;
+    fn members_made(&self) -> Option<&Arc<Vec<icebreak_app_state::chat::ChatMember>>>;
     /// Tells the plugins with `drafts.read` that subscribed to
     /// `composer_change` what a composer holds now, coalesced like typing:
     /// nothing is built while none listens.
@@ -57,7 +57,7 @@ pub trait PluginsEventsActions {
     fn plugins_roster(
         &mut self,
         room: Option<String>,
-        members: Option<Arc<Vec<crate::chat::ChatMember>>>,
+        members: Option<Arc<Vec<icebreak_app_state::chat::ChatMember>>>,
         account: Option<String>,
     );
     /// Tells the plugins subscribed to `presence` who came online, went idle or
@@ -70,7 +70,7 @@ pub trait PluginsEventsActions {
     fn plugins_presence(
         &mut self,
         room: Option<String>,
-        members: Option<Arc<Vec<crate::chat::ChatMember>>>,
+        members: Option<Arc<Vec<icebreak_app_state::chat::ChatMember>>>,
         account: Option<String>,
     );
     /// Asks the plugins that draw under messages what they draw under the rows
@@ -86,7 +86,7 @@ pub trait PluginsEventsActions {
     /// that shows that person. The profile card is the surface that hosts it
     /// today: the card a message, a member list, a DM or a friend opens. The
     /// answer changes how that card draws them, and nothing else.
-    fn plugins_identify(&mut self, room: &str, profile: &mut crate::chat::Profile);
+    fn plugins_identify(&mut self, room: &str, profile: &mut icebreak_app_state::chat::Profile);
     /// A plugin answered about somebody: the surfaces on screen that show them
     /// are drawn again, and nothing else.
     fn plugins_identity_arrived(&mut self, person: &str, server: Option<&str>) -> Vec<AppEffect>;
@@ -161,14 +161,22 @@ pub trait PluginsEventsActions {
     /// Who is speaking changes many times a second and is `speaking`, its own
     /// coalesced event, so it isn't what this reports: the comparison below
     /// is what keeps a busy call from flooding a plugin.
-    fn plugins_voice(&mut self, before: &crate::voice::State, after: &crate::voice::State);
+    fn plugins_voice(
+        &mut self,
+        before: &icebreak_app_state::voice::State,
+        after: &icebreak_app_state::voice::State,
+    );
     /// Tells the plugins subscribed to `speaking` who started and who stopped,
     /// which is what `discord_audio` hears in the call's frames.
     ///
     /// One event per person who changed, gathered into one batch by the bridge:
     /// a room where four people talk is four events a quarter second, not four
     /// hundred. Nothing is built while nobody subscribed.
-    fn plugins_speaking(&mut self, before: &crate::voice::State, after: &crate::voice::State);
+    fn plugins_speaking(
+        &mut self,
+        before: &icebreak_app_state::voice::State,
+        after: &icebreak_app_state::voice::State,
+    );
     /// How long this start took, once a session, for the plugins with
     /// `app.timing`: sent when Discord's gateway first says the account is
     /// online, and, for a plugin turned on later, never again this session.
@@ -260,20 +268,20 @@ impl PluginsEventsActions for Application {
             News::Notice(Notice::Call {
                 plugin,
                 call,
-                request: crate::plugins::state::AppCall::SaveFile { name, bytes },
+                request: icebreak_app_state::plugins::state::AppCall::SaveFile { name, bytes },
             }) => self.plugins_save_file(plugin, call, name, bytes),
             // `files.open` waits on a person too.
             News::Notice(Notice::Call {
                 plugin,
                 call,
-                request: crate::plugins::state::AppCall::OpenFile(open),
+                request: icebreak_app_state::plugins::state::AppCall::OpenFile(open),
             }) => self.plugins_open_file(plugin, call, open),
             // A recording answers its call when it ends.
             News::Notice(Notice::Call {
                 plugin,
                 call,
                 request:
-                    crate::plugins::state::AppCall::Record {
+                    icebreak_app_state::plugins::state::AppCall::Record {
                         format,
                         max_seconds,
                     },
@@ -528,8 +536,10 @@ impl PluginsEventsActions for Application {
             }) => {
                 if let Some(plugins) = self.state.plugins.as_mut() {
                     let state = match picture {
-                        Ok(picture) => crate::plugins::state::WebPictureState::Ready(picture),
-                        Err(_) => crate::plugins::state::WebPictureState::Failed,
+                        Ok(picture) => {
+                            icebreak_app_state::plugins::state::WebPictureState::Ready(picture)
+                        }
+                        Err(_) => icebreak_app_state::plugins::state::WebPictureState::Failed,
                     };
                     plugins.web_pictures.arrived(plugin.as_str(), &url, state);
                 }
@@ -704,7 +714,7 @@ impl PluginsEventsActions for Application {
                     .rooms
                     .iter()
                     .map(|room| {
-                        crate::plugins::world::room_view(
+                        icebreak_app_state::plugins::world::room_view(
                             room,
                             state.discord_user.as_deref(),
                             &state.folded_categories,
@@ -726,7 +736,9 @@ impl PluginsEventsActions for Application {
                         display_name: friend.nickname.clone(),
                         own: false,
                         bot: false,
-                        avatar: crate::plugins::world::web_avatar(friend.avatar.as_deref()),
+                        avatar: icebreak_app_state::plugins::world::web_avatar(
+                            friend.avatar.as_deref(),
+                        ),
                     })
                     .collect(),
             );
@@ -734,7 +746,7 @@ impl PluginsEventsActions for Application {
         // The call is published as it changes, by the voice tap; this is the
         // first sync after a plugin was turned on in the middle of one.
         if !world.voice_published() {
-            world.publish_voice(crate::plugins::world::voice_view(&state.voice));
+            world.publish_voice(icebreak_app_state::plugins::world::voice_view(&state.voice));
         }
         if let Some(room) = state.selected.as_deref() {
             // A plugin reads people as Icebreak made them, not as plugins
@@ -815,7 +827,7 @@ impl PluginsEventsActions for Application {
         let overlay = self.state.plugin_overlays.remove(plugin.as_str()).is_some();
         let _ = self.plugins_recording_ended(plugin);
         // Nor do its sounds play on, and what it loaded is let go.
-        crate::plugins::audio::forget(plugin.as_str());
+        icebreak_app_state::plugins::audio::forget(plugin.as_str());
         // A plugin that stopped adds nothing to the title any more.
         if self
             .state
@@ -901,14 +913,14 @@ impl PluginsEventsActions for Application {
         effects
     }
 
-    fn messages_made(&self) -> &Arc<Vec<Arc<crate::chat::ChatMessage>>> {
+    fn messages_made(&self) -> &Arc<Vec<Arc<icebreak_app_state::chat::ChatMessage>>> {
         self.plugin_dress
             .as_ref()
             .filter(|kept| Arc::ptr_eq(&kept.messages_shown, &self.state.messages))
             .map_or(&self.state.messages, |kept| &kept.messages_made)
     }
 
-    fn members_made(&self) -> Option<&Arc<Vec<crate::chat::ChatMember>>> {
+    fn members_made(&self) -> Option<&Arc<Vec<icebreak_app_state::chat::ChatMember>>> {
         let now = self
             .state
             .members
@@ -945,7 +957,7 @@ impl PluginsEventsActions for Application {
     fn plugins_roster(
         &mut self,
         room: Option<String>,
-        members: Option<Arc<Vec<crate::chat::ChatMember>>>,
+        members: Option<Arc<Vec<icebreak_app_state::chat::ChatMember>>>,
         account: Option<String>,
     ) {
         let (Some(room), Some(members)) = (room, members) else {
@@ -989,7 +1001,7 @@ impl PluginsEventsActions for Application {
     fn plugins_presence(
         &mut self,
         room: Option<String>,
-        members: Option<Arc<Vec<crate::chat::ChatMember>>>,
+        members: Option<Arc<Vec<icebreak_app_state::chat::ChatMember>>>,
         account: Option<String>,
     ) {
         let (Some(room), Some(members)) = (room, members) else {
@@ -1077,7 +1089,7 @@ impl PluginsEventsActions for Application {
         }
     }
 
-    fn plugins_identify(&mut self, room: &str, profile: &mut crate::chat::Profile) {
+    fn plugins_identify(&mut self, room: &str, profile: &mut icebreak_app_state::chat::Profile) {
         let Some(plugins) = self.state.plugins.as_mut() else {
             return;
         };
@@ -1166,8 +1178,9 @@ impl PluginsEventsActions for Application {
             else {
                 continue;
             };
-            for (language, text) in crate::plugins::code_block::fences(&message.body) {
-                let block = crate::plugins::code_block::hash(language.as_deref(), &text);
+            for (language, text) in icebreak_app_state::plugins::code_block::fences(&message.body) {
+                let block =
+                    icebreak_app_state::plugins::code_block::hash(language.as_deref(), &text);
                 if plugins.knows_code_block(&block) {
                     continue;
                 }
@@ -1232,9 +1245,9 @@ impl PluginsEventsActions for Application {
         if decorators == 0 {
             return;
         }
-        let server = crate::discord::parse_room(room)
+        let server = icebreak_app_state::discord::parse_room(room)
             .map(|(guild, _)| guild.to_owned())
-            .filter(|guild| guild != crate::discord::DM_GUILD)
+            .filter(|guild| guild != icebreak_app_state::discord::DM_GUILD)
             .unwrap_or_default();
         let asked: Vec<icebreak_plugin_api::message::DecorateMemberRequest> = ids
             .iter()
@@ -1340,9 +1353,9 @@ impl PluginsEventsActions for Application {
         let selected = self.state.selected.clone();
         let server = selected
             .as_deref()
-            .and_then(crate::discord::parse_room)
+            .and_then(icebreak_app_state::discord::parse_room)
             .map(|(guild, _)| guild.to_owned())
-            .filter(|guild| guild != crate::discord::DM_GUILD);
+            .filter(|guild| guild != icebreak_app_state::discord::DM_GUILD);
         let network = self.on_screen_network();
         for (person, large, panel) in open {
             if told.contains(&person) {
@@ -1611,13 +1624,13 @@ impl PluginsEventsActions for Application {
             return;
         };
         let network = plugin_network(listed.network);
-        let server = crate::discord::parse_room(&listed.id)
+        let server = icebreak_app_state::discord::parse_room(&listed.id)
             .map(|(guild, _)| guild.to_owned())
-            .filter(|guild| guild != crate::discord::DM_GUILD);
+            .filter(|guild| guild != icebreak_app_state::discord::DM_GUILD);
         let view = RoomView {
             network,
             server,
-            ..crate::plugins::world::room_view(
+            ..icebreak_app_state::plugins::world::room_view(
                 listed,
                 self.state.discord_user.as_deref(),
                 &self.state.folded_categories,
@@ -1647,13 +1660,17 @@ impl PluginsEventsActions for Application {
         ));
     }
 
-    fn plugins_voice(&mut self, before: &crate::voice::State, after: &crate::voice::State) {
+    fn plugins_voice(
+        &mut self,
+        before: &icebreak_app_state::voice::State,
+        after: &icebreak_app_state::voice::State,
+    ) {
         if !self.plugins_on() {
             return;
         }
         // `voice.state` answers from the world, so the call is published
         // whether or not anyone subscribed to its changes.
-        let view = crate::plugins::world::voice_view(after);
+        let view = icebreak_app_state::plugins::world::voice_view(after);
         if let Some(plugins) = self.state.plugins.as_ref() {
             plugins.world().publish_voice(view.clone());
         }
@@ -1711,7 +1728,11 @@ impl PluginsEventsActions for Application {
         ));
     }
 
-    fn plugins_speaking(&mut self, before: &crate::voice::State, after: &crate::voice::State) {
+    fn plugins_speaking(
+        &mut self,
+        before: &icebreak_app_state::voice::State,
+        after: &icebreak_app_state::voice::State,
+    ) {
         let Some(plugins) = self.state.plugins.as_ref() else {
             return;
         };
@@ -1762,7 +1783,7 @@ impl PluginsEventsActions for Application {
             return;
         }
         self.plugin_timing_sent = true;
-        let timing = crate::startup::timing();
+        let timing = icebreak_app_state::startup::timing();
         self.plugins_observe(envelope(
             EventKind::StartupTiming,
             self.on_screen_network(),
@@ -1823,7 +1844,7 @@ impl PluginsEventsHelpers for Application {
     }
 
     fn plugins_relationships(&mut self) {
-        use crate::plugins::presence::{RelationshipChange, Relationships};
+        use icebreak_app_state::plugins::presence::{RelationshipChange, Relationships};
         let at = self.state.people_changes;
         if self
             .plugin_relationships
@@ -1866,7 +1887,7 @@ impl PluginsEventsHelpers for Application {
     }
 
     fn plugins_places(&mut self) {
-        use crate::plugins::presence::{PlaceChange, Places};
+        use icebreak_app_state::plugins::presence::{PlaceChange, Places};
         if !self.state.discord_online {
             self.plugin_places = None;
             return;
@@ -1971,7 +1992,7 @@ impl PluginsEventsHelpers for Application {
             let mut asked: std::collections::HashSet<String> = std::collections::HashSet::new();
             let mut requests = Vec::new();
             for message in messages_made.iter().rev().take(60) {
-                let Some(person) = crate::discord::sender_user(&message.sender) else {
+                let Some(person) = icebreak_app_state::discord::sender_user(&message.sender) else {
                     continue;
                 };
                 if person.is_empty() || !asked.insert(person.to_owned()) {
@@ -2014,10 +2035,10 @@ impl PluginsEventsHelpers for Application {
         let redress = messages_new || members_new || changes != kept.changes;
         let messages_shown = if redress {
             let mut changed = false;
-            let dressed: Vec<Arc<crate::chat::ChatMessage>> = messages_made
+            let dressed: Vec<Arc<icebreak_app_state::chat::ChatMessage>> = messages_made
                 .iter()
                 .map(
-                    |message| match crate::plugins::dress::message(message, &look) {
+                    |message| match icebreak_app_state::plugins::dress::message(message, &look) {
                         Some(dressed) => {
                             changed = true;
                             Arc::new(dressed)
@@ -2037,10 +2058,10 @@ impl PluginsEventsHelpers for Application {
         let members_shown = if redress {
             members_made.as_ref().map(|members| {
                 let mut changed = false;
-                let dressed: Vec<crate::chat::ChatMember> = members
+                let dressed: Vec<icebreak_app_state::chat::ChatMember> = members
                     .iter()
                     .map(
-                        |member| match crate::plugins::dress::member(member, &look) {
+                        |member| match icebreak_app_state::plugins::dress::member(member, &look) {
                             Some(dressed) => {
                                 changed = true;
                                 dressed
@@ -2118,8 +2139,13 @@ impl PluginsEventsHelpers for Application {
             .friends
             .iter()
             .map(|friend| {
-                let presence = friend.presence.unwrap_or(crate::chat::Presence::Offline);
-                (friend.id.clone(), crate::plugins::presence::name(presence))
+                let presence = friend
+                    .presence
+                    .unwrap_or(icebreak_app_state::chat::Presence::Offline);
+                (
+                    friend.id.clone(),
+                    icebreak_app_state::plugins::presence::name(presence),
+                )
             })
             .collect();
         let Some((_, before)) = self.plugin_friend_presences.replace((at, now.clone())) else {
@@ -2185,7 +2211,7 @@ impl PluginsEventsHelpers for Application {
     }
 
     fn plugins_attribute_sent(&mut self) {
-        let now = crate::clock::now_ms();
+        let now = icebreak_app_state::clock::now_ms();
         self.plugin_sent_pending
             .retain(|(_, _, _, at)| now.saturating_sub(*at) < 10 * 60 * 1000);
         let Some(room) = self.state.selected.clone() else {
@@ -2225,19 +2251,21 @@ impl PluginsEventsHelpers for Application {
 }
 
 /// The Discord commands a plugin's call made, marked as the plugin's, so the
-/// requests they make are counted against it (`crate::plugins::rates`).
+/// requests they make are counted against it (`icebreak_app_state::plugins::rates`).
 /// Another network's command, or one for every network, goes as it was.
 fn for_plugin(plugin: &PluginId, effects: Vec<AppEffect>) -> Vec<AppEffect> {
     effects
         .into_iter()
         .map(|effect| match effect {
             AppEffect::Backend(command)
-                if matches!(command.route(), crate::chat::Route::Discord) =>
+                if matches!(command.route(), icebreak_app_state::chat::Route::Discord) =>
             {
-                AppEffect::Backend(Command::Discord(crate::chat::DiscordCommand::ForPlugin {
-                    plugin: plugin.to_string(),
-                    command: Box::new(command),
-                }))
+                AppEffect::Backend(Command::Discord(
+                    icebreak_app_state::chat::DiscordCommand::ForPlugin {
+                        plugin: plugin.to_string(),
+                        command: Box::new(command),
+                    },
+                ))
             }
             effect => effect,
         })
@@ -2246,7 +2274,7 @@ fn for_plugin(plugin: &PluginId, effects: Vec<AppEffect>) -> Vec<AppEffect> {
 
 /// Who came into a call (with their name) and who left it (with none), by
 /// room, between two looks at who is in each.
-pub(in crate::application) fn voice_moves(
+pub fn voice_moves(
     before: &std::collections::HashMap<String, Vec<(String, String)>>,
     now: &std::collections::HashMap<String, Vec<(String, String)>>,
 ) -> Vec<(String, String, Option<String>)> {
@@ -2271,9 +2299,7 @@ pub(in crate::application) fn voice_moves(
 
 /// The account as plugins name it: the Discord account's own id, as every
 /// message, member and menu names people, or the Matrix account's.
-pub(in crate::application) fn plugin_account(
-    state: &crate::application::AppState,
-) -> Option<String> {
+pub fn plugin_account(state: &icebreak_app_state::AppState) -> Option<String> {
     state.discord_user.clone().or_else(|| {
         state
             .account
@@ -2285,33 +2311,34 @@ pub(in crate::application) fn plugin_account(
 /// What a decorator is asked about one row: the author by the person id every
 /// surface sends, with the name the row shows, and the text as the row shows
 /// it and as Discord holds it.
-pub(in crate::application) fn decorate_request(
+pub fn decorate_request(
     room: &str,
-    message: &crate::chat::ChatMessage,
-    before: Option<&crate::chat::ChatMessage>,
+    message: &icebreak_app_state::chat::ChatMessage,
+    before: Option<&icebreak_app_state::chat::ChatMessage>,
 ) -> icebreak_plugin_api::message::DecorateRequest {
     // The row above, when it is a message of its own; a notice is nobody's.
     let before = before.filter(|before| before.notice.is_none());
-    let bare = |message: &crate::chat::ChatMessage| -> String {
-        crate::discord::sender_user(&message.sender)
+    let bare = |message: &icebreak_app_state::chat::ChatMessage| -> String {
+        icebreak_app_state::discord::sender_user(&message.sender)
             .unwrap_or(&message.sender)
             .to_owned()
     };
     icebreak_plugin_api::message::DecorateRequest {
         previous_message: before.map(|before| before.item.clone()).unwrap_or_default(),
         previous_author: before.map(bare).unwrap_or_default(),
-        first_of_group: before.is_none_or(|before| !crate::chat::continues_group(before, message)),
+        first_of_group: before
+            .is_none_or(|before| !icebreak_app_state::chat::continues_group(before, message)),
         room: room.to_owned(),
         message: message.item.clone(),
-        author: crate::discord::sender_user(&message.sender)
+        author: icebreak_app_state::discord::sender_user(&message.sender)
             .unwrap_or(&message.sender)
             .to_owned(),
         author_name: message.author.clone(),
         body: message.body.clone(),
-        body_raw: crate::plugins::world::raw_body(message, room),
+        body_raw: icebreak_app_state::plugins::world::raw_body(message, room),
         own: message.own,
         pinned: message.pinned,
-        stickers: crate::plugins::world::chat_stickers(message)
+        stickers: icebreak_app_state::plugins::world::chat_stickers(message)
             .into_iter()
             .map(|sticker| sticker.id)
             .collect(),

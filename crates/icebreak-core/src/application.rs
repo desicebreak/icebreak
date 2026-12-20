@@ -5,10 +5,10 @@ use icebreak_app_admin as admin;
 use icebreak_app_conversation as conversation;
 mod discord_account;
 mod dispatch;
+pub use dispatch::{install, new_application};
 use icebreak_app_expressions as expressions;
 #[cfg(feature = "plugins")]
-pub mod plugins;
-pub use dispatch::{install, new_application};
+pub use icebreak_app_plugins as plugins;
 /// The state and the actions live in `icebreak-app-state`, and keep their paths here.
 pub use icebreak_app_state::{action, state};
 

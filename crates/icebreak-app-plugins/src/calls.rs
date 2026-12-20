@@ -7,7 +7,8 @@
 //! answer goes back through the bridge under the guest's own call id.
 
 use super::*;
-use crate::application::state::plugins::calls::PLUGIN_FILE_LIMIT;
+use icebreak_app_state::state::plugins::calls::PLUGIN_FILE_LIMIT;
+use icebreak_app_state::state::plugins::calls::message_item;
 
 #[doc(hidden)]
 pub trait PluginsCallsActions {
@@ -19,7 +20,7 @@ pub trait PluginsCallsActions {
     fn plugins_call(
         &mut self,
         plugin: &icebreak_plugin_api::PluginId,
-        request: crate::plugins::state::AppCall,
+        request: icebreak_app_state::plugins::state::AppCall,
     ) -> (Vec<AppEffect>, icebreak_plugin_api::call::HostReturn);
     /// Whether an id names something the sidebar lists: a conversation, a
     /// server, a folder or a category. A plugin can only act on a place the
@@ -59,7 +60,7 @@ pub trait PluginsCallsActions {
     /// `discord.set_mute`'s length of time, as the application mutes with: the
     /// wire carries it as a plugin's call does, and the room's own switch takes
     /// this application's.
-    fn plugin_muting(mute: icebreak_plugin_api::call::Mute) -> crate::chat::Muting;
+    fn plugin_muting(mute: icebreak_plugin_api::call::Mute) -> icebreak_app_state::chat::Muting;
     /// Pauses a server's invites, or resumes them, as Security Actions does.
     fn plugin_pause_invites(
         &self,
@@ -113,7 +114,7 @@ pub trait PluginsCallsActions {
     fn plugins_write_made(
         &self,
         plugin: &icebreak_plugin_api::PluginId,
-        made: Vec<crate::plugins::state::MadeFile>,
+        made: Vec<icebreak_app_state::plugins::state::MadeFile>,
     ) -> Result<Vec<std::path::PathBuf>, String>;
     /// Sends a plugin's text in a room, leaving the person's own draft where it
     /// was.
@@ -149,9 +150,9 @@ impl PluginsCallsActions for Application {
     fn plugins_call(
         &mut self,
         plugin: &icebreak_plugin_api::PluginId,
-        request: crate::plugins::state::AppCall,
+        request: icebreak_app_state::plugins::state::AppCall,
     ) -> (Vec<AppEffect>, icebreak_plugin_api::call::HostReturn) {
-        use crate::plugins::state::AppCall;
+        use icebreak_app_state::plugins::state::AppCall;
         let done = icebreak_plugin_api::call::HostReturn::Ok(serde_json::Value::Bool(true));
         let request = with_items(request);
         match request {
@@ -176,7 +177,7 @@ impl PluginsCallsActions for Application {
                     .as_ref()
                     .and_then(|plugins| plugins.name(plugin))
                     .unwrap_or_else(|| plugin.to_string());
-                let now = crate::clock::now_ms();
+                let now = icebreak_app_state::clock::now_ms();
                 if agent {
                     self.state.plugin_agent = Some(super::AgentShown {
                         plugin: plugin.clone(),
@@ -351,7 +352,7 @@ impl PluginsCallsActions for Application {
                     .and_then(|click| click.room.clone())
                     .or_else(|| self.state.selected.clone())
                     .unwrap_or_default();
-                let alert = crate::chat::Alert {
+                let alert = icebreak_app_state::chat::Alert {
                     room,
                     title: format!("{name} plugin"),
                     body: text,
@@ -360,7 +361,7 @@ impl PluginsCallsActions for Application {
                     mention: false,
                     quiet: false,
                     volume: None,
-                    plugin: Some(crate::chat::PluginAlert {
+                    plugin: Some(icebreak_app_state::chat::PluginAlert {
                         plugin: plugin.to_string(),
                         click: click.is_some(),
                         id: click
@@ -416,7 +417,7 @@ impl PluginsCallsActions for Application {
             // own click goes, so the token, the rate limiter and this
             // account's permissions stay where they are.
             AppCall::SetStatus { status } => match self.ready_for_discord() {
-                Ok(()) => match crate::chat::AccountPresence::from_wire(&status) {
+                Ok(()) => match icebreak_app_state::chat::AccountPresence::from_wire(&status) {
                     Some(status) => (self.dispatch(AppAction::SetStatus(status)), done),
                     None => (
                         Vec::new(),
@@ -460,7 +461,9 @@ impl PluginsCallsActions for Application {
                 if effects.is_empty() {
                     effects = self.dispatch(AppAction::ChangeNotifications {
                         place: room,
-                        change: crate::chat::NotificationChange::Mute(Self::plugin_muting(muting)),
+                        change: icebreak_app_state::chat::NotificationChange::Mute(
+                            Self::plugin_muting(muting),
+                        ),
                     });
                 }
                 (effects, done)
@@ -512,7 +515,7 @@ impl PluginsCallsActions for Application {
                     return (Vec::new(), not_listed(&server));
                 };
                 let mut effects = self.dispatch(AppAction::OpenServerSettings(
-                    crate::discord::server_id(&guild),
+                    icebreak_app_state::discord::server_id(&guild),
                 ));
                 if self.state.server_settings.is_none() {
                     return (
@@ -525,10 +528,10 @@ impl PluginsCallsActions for Application {
                     );
                 }
                 effects.extend(self.dispatch(AppAction::ServerSettingsSection(
-                    crate::chat::SettingsSection::Roles,
+                    icebreak_app_state::chat::SettingsSection::Roles,
                 )));
                 effects.extend(self.dispatch(AppAction::Roles(
-                    crate::application::RoleInput::Open(Some(role)),
+                    icebreak_app_state::RoleInput::Open(Some(role)),
                 )));
                 (effects, done)
             }
@@ -620,7 +623,7 @@ impl PluginsCallsActions for Application {
                 &image,
             )),
             AppCall::LoadSound { sound } => {
-                match crate::plugins::audio::load(plugin.as_str(), &sound) {
+                match icebreak_app_state::plugins::audio::load(plugin.as_str(), &sound) {
                     Ok(loaded) => (
                         Vec::new(),
                         HostReturn::Ok(serde_json::json!({
@@ -638,11 +641,11 @@ impl PluginsCallsActions for Application {
             }
             AppCall::PlaySound { sound, volume } => self.plugin_played(
                 plugin,
-                crate::plugins::audio::play(plugin.as_str(), &sound, volume),
+                icebreak_app_state::plugins::audio::play(plugin.as_str(), &sound, volume),
             ),
             AppCall::PlayLoaded { sound, volume } => self.plugin_played(
                 plugin,
-                crate::plugins::audio::play_loaded(plugin.as_str(), &sound, volume),
+                icebreak_app_state::plugins::audio::play_loaded(plugin.as_str(), &sound, volume),
             ),
             // Answered when the dialog closes, by `plugins_save_file`; a call
             // that reaches here wasn't routed there.
@@ -765,9 +768,9 @@ impl PluginsCallsActions for Application {
             }
             AppCall::PlayRecording { path, volume } => {
                 let played = match path {
-                    Some(path) => crate::plugins::audio::play_recording(&path, volume),
+                    Some(path) => icebreak_app_state::plugins::audio::play_recording(&path, volume),
                     None => {
-                        crate::plugins::audio::stop_recording_playback();
+                        icebreak_app_state::plugins::audio::stop_recording_playback();
                         Ok(())
                     }
                 };
@@ -786,9 +789,9 @@ impl PluginsCallsActions for Application {
                 voice,
                 rate,
                 volume,
-            } => match crate::plugins::audio::speak(
+            } => match icebreak_app_state::plugins::audio::speak(
                 &text,
-                &crate::plugins::audio::Voice {
+                &icebreak_app_state::plugins::audio::Voice {
                     name: voice,
                     rate,
                     volume,
@@ -806,8 +809,8 @@ impl PluginsCallsActions for Application {
     }
 
     fn plugin_server(&self, server: &str) -> Option<String> {
-        let guild = crate::discord::parse_server(server).unwrap_or(server);
-        let place = crate::discord::server_id(guild);
+        let guild = icebreak_app_state::discord::parse_server(server).unwrap_or(server);
+        let place = icebreak_app_state::discord::server_id(guild);
         self.state
             .servers
             .iter()
@@ -826,7 +829,7 @@ impl PluginsCallsActions for Application {
 
     fn plugin_place(&self, place: &str) -> String {
         if icebreak_plugin_api::shapes::snowflake(place) {
-            let server = crate::discord::server_id(place);
+            let server = icebreak_app_state::discord::server_id(place);
             if self.state.servers.iter().any(|known| known.id == server) {
                 return server;
             }
@@ -887,9 +890,9 @@ impl PluginsCallsActions for Application {
         self.ready_for_discord()?;
         let text = text.trim().to_owned();
         let emoji = emoji.filter(|emoji| !emoji.is_empty());
-        let command = |status: Option<crate::chat::CustomStatus>| {
+        let command = |status: Option<icebreak_app_state::chat::CustomStatus>| {
             AppEffect::Backend(Command::Discord(
-                crate::chat::DiscordCommand::SetCustomStatus(status),
+                icebreak_app_state::chat::DiscordCommand::SetCustomStatus(status),
             ))
         };
         if text.is_empty() && emoji.is_none() {
@@ -905,13 +908,16 @@ impl PluginsCallsActions for Application {
             }
             emoji => (emoji, None),
         };
-        Ok(vec![command(Some(crate::chat::CustomStatus {
-            text,
-            emoji,
-            emoji_id,
-            expires_at_ms: clear_after
-                .map(|seconds| crate::clock::now_ms().saturating_add(seconds.saturating_mul(1000))),
-        }))])
+        Ok(vec![command(Some(
+            icebreak_app_state::chat::CustomStatus {
+                text,
+                emoji,
+                emoji_id,
+                expires_at_ms: clear_after.map(|seconds| {
+                    icebreak_app_state::clock::now_ms().saturating_add(seconds.saturating_mul(1000))
+                }),
+            },
+        ))])
     }
 
     fn plugin_compose(
@@ -941,12 +947,12 @@ impl PluginsCallsActions for Application {
         })
     }
 
-    fn plugin_muting(mute: icebreak_plugin_api::call::Mute) -> crate::chat::Muting {
+    fn plugin_muting(mute: icebreak_plugin_api::call::Mute) -> icebreak_app_state::chat::Muting {
         match mute {
-            icebreak_plugin_api::call::Mute::Off => crate::chat::Muting::Off,
-            icebreak_plugin_api::call::Mute::Always => crate::chat::Muting::Always,
+            icebreak_plugin_api::call::Mute::Off => icebreak_app_state::chat::Muting::Off,
+            icebreak_plugin_api::call::Mute::Always => icebreak_app_state::chat::Muting::Always,
             icebreak_plugin_api::call::Mute::Minutes(minutes) => {
-                crate::chat::Muting::Minutes(minutes)
+                icebreak_app_state::chat::Muting::Minutes(minutes)
             }
         }
     }
@@ -963,21 +969,21 @@ impl PluginsCallsActions for Application {
         }
         // The lengths Discord's own dialog offers; anything else takes the
         // longest, which is what pausing for good looks like there.
-        let offered = crate::application::PAUSE_HOURS;
+        let offered = icebreak_app_state::PAUSE_HOURS;
         let hours = if offered.contains(&hours) {
             hours
         } else {
             offered[offered.len() - 1]
         };
-        if !self.may(server, crate::chat::Permission::ManageServer) {
+        if !self.may(server, icebreak_app_state::chat::Permission::ManageServer) {
             return Err(format!(
                 "you don't have Manage Server in {server}, so a plugin can't pause its invites"
             ));
         }
         Ok(vec![AppEffect::Backend(Command::Discord(
-            crate::chat::DiscordCommand::Invites {
+            icebreak_app_state::chat::DiscordCommand::Invites {
                 server: server.to_owned(),
-                action: crate::chat::InvitesAction::Pause {
+                action: icebreak_app_state::chat::InvitesAction::Pause {
                     invites,
                     dms,
                     hours,
@@ -994,15 +1000,18 @@ impl PluginsCallsActions for Application {
         image: &[u8],
     ) -> Result<Vec<AppEffect>, String> {
         self.may_add_expressions(server)?;
-        let name = crate::application::emoji_name(name.trim());
+        let name = icebreak_app_admin::emoji_name(name.trim());
         if name.chars().count() < 2 {
             return Err("an emoji's name is at least two characters".to_owned());
         }
-        let picture = with_brought_picture(image, crate::discord_text::expressions::read_emoji)?;
+        let picture = with_brought_picture(
+            image,
+            icebreak_discord_text::discord_text::expressions::read_emoji,
+        )?;
         Ok(vec![AppEffect::Backend(Command::Discord(
-            crate::chat::DiscordCommand::Emoji {
+            icebreak_app_state::chat::DiscordCommand::Emoji {
                 server: server.to_owned(),
-                action: crate::chat::EmojiAction::Upload { name, picture },
+                action: icebreak_app_state::chat::EmojiAction::Upload { name, picture },
             },
         ))])
     }
@@ -1031,12 +1040,15 @@ impl PluginsCallsActions for Application {
         if name.is_empty() {
             return Err("a sticker needs a name".to_owned());
         }
-        let file = with_brought_picture(image, crate::discord_text::expressions::read_sticker)?;
+        let file = with_brought_picture(
+            image,
+            icebreak_discord_text::discord_text::expressions::read_sticker,
+        )?;
         Ok(vec![AppEffect::Backend(Command::Discord(
-            crate::chat::DiscordCommand::Stickers {
+            icebreak_app_state::chat::DiscordCommand::Stickers {
                 server: server.to_owned(),
-                action: Box::new(crate::chat::StickerAction::Upload {
-                    form: crate::chat::StickerForm {
+                action: Box::new(icebreak_app_state::chat::StickerAction::Upload {
+                    form: icebreak_app_state::chat::StickerForm {
                         name,
                         tags: tags.trim().to_owned(),
                         description: description.trim().to_owned(),
@@ -1075,7 +1087,7 @@ impl PluginsCallsActions for Application {
     fn plugins_write_made(
         &self,
         plugin: &icebreak_plugin_api::PluginId,
-        made: Vec<crate::plugins::state::MadeFile>,
+        made: Vec<icebreak_app_state::plugins::state::MadeFile>,
     ) -> Result<Vec<std::path::PathBuf>, String> {
         let Some(root) = self
             .state
@@ -1099,7 +1111,7 @@ impl PluginsCallsActions for Application {
                 }
             }
         }
-        let folder = root.join(crate::clock::now_ms().to_string());
+        let folder = root.join(icebreak_app_state::clock::now_ms().to_string());
         std::fs::create_dir_all(&folder)
             .map_err(|error| format!("couldn't keep the plugin's files: {error}"))?;
         made.into_iter()
@@ -1125,9 +1137,9 @@ impl PluginsCallsActions for Application {
     ) -> Result<Vec<AppEffect>, String> {
         // The plugin's files, read the way a file the person adds is, in
         // place of whatever the person had staged, which waits for them.
-        let staged: Vec<crate::chat::Staged> = files
+        let staged: Vec<icebreak_app_state::chat::Staged> = files
             .into_iter()
-            .map(|path| crate::chat::Staged::read(path, PLUGIN_FILE_LIMIT))
+            .map(|path| icebreak_app_state::chat::Staged::read(path, PLUGIN_FILE_LIMIT))
             .collect::<Result<_, _>>()?;
         let saved_files = self.state.staged.remove(room);
         if !staged.is_empty() {
@@ -1158,7 +1170,7 @@ impl PluginsCallsHelpers for Application {
     fn plugin_voice_settings(&self) -> serde_json::Value {
         use icebreak_plugin_api::call::{VoiceDevice, VoiceSettings};
         let voice = &self.state.voice;
-        let devices = |list: &[crate::voice::Device]| {
+        let devices = |list: &[icebreak_app_state::voice::Device]| {
             list.iter()
                 .map(|device| VoiceDevice {
                     id: device.id.clone(),
@@ -1166,15 +1178,19 @@ impl PluginsCallsHelpers for Application {
                 })
                 .collect()
         };
-        let slider = |gain: f32| crate::volume::to_slider(gain).round().clamp(0.0, 200.0) as u8;
+        let slider = |gain: f32| {
+            icebreak_app_state::volume::to_slider(gain)
+                .round()
+                .clamp(0.0, 200.0) as u8
+        };
         let settings = VoiceSettings {
-            input_volume: slider(crate::volume::microphone()),
-            output_volume: slider(crate::volume::speakers()),
+            input_volume: slider(icebreak_app_state::volume::microphone()),
+            output_volume: slider(icebreak_app_state::volume::speakers()),
             microphone: voice.microphone.clone(),
             speaker: voice.speaker.clone(),
             microphones: devices(&voice.microphones),
             speakers: devices(&voice.speakers),
-            noise_suppression: suppressor_name(crate::noise::chosen()).to_owned(),
+            noise_suppression: suppressor_name(icebreak_app_state::noise::chosen()).to_owned(),
         };
         serde_json::to_value(settings).unwrap_or_default()
     }
@@ -1183,8 +1199,9 @@ impl PluginsCallsHelpers for Application {
         &mut self,
         set: icebreak_plugin_api::call::VoiceSet,
     ) -> (Vec<AppEffect>, HostReturn) {
-        let listed =
-            |list: &[crate::voice::Device], id: &str| list.iter().any(|device| device.id == id);
+        let listed = |list: &[icebreak_app_state::voice::Device], id: &str| {
+            list.iter().any(|device| device.id == id)
+        };
         if let Some(id) = &set.microphone
             && !listed(&self.state.voice.microphones, id)
         {
@@ -1209,22 +1226,29 @@ impl PluginsCallsHelpers for Application {
         // Mute and deafen as the call bar's buttons do, sounds included; the
         // deafen last, so `{ muted: false, deafened: true }` ends deafened.
         if let Some(muted) = set.muted {
-            effects.extend(self.dispatch(AppAction::Voice(crate::voice::Command::Mute(muted))));
+            effects.extend(self.dispatch(AppAction::Voice(
+                icebreak_app_state::voice::Command::Mute(muted),
+            )));
         }
         if let Some(deafened) = set.deafened {
-            effects
-                .extend(self.dispatch(AppAction::Voice(crate::voice::Command::Deafen(deafened))));
+            effects.extend(self.dispatch(AppAction::Voice(
+                icebreak_app_state::voice::Command::Deafen(deafened),
+            )));
         }
         if let Some(id) = set.microphone {
-            effects.extend(self.dispatch(AppAction::Voice(crate::voice::Command::Microphone(id))));
+            effects.extend(self.dispatch(AppAction::Voice(
+                icebreak_app_state::voice::Command::Microphone(id),
+            )));
         }
         if let Some(id) = set.speaker {
-            effects.extend(self.dispatch(AppAction::Voice(crate::voice::Command::Speaker(id))));
+            effects.extend(self.dispatch(AppAction::Voice(
+                icebreak_app_state::voice::Command::Speaker(id),
+            )));
         }
         let suppressor = set.noise_suppression.as_deref().map(|name| match name {
-            "rnnoise" => crate::noise::Suppressor::RNNoise,
-            "off" => crate::noise::Suppressor::Off,
-            _ => crate::noise::Suppressor::DeepFilterNet,
+            "rnnoise" => icebreak_app_state::noise::Suppressor::RNNoise,
+            "off" => icebreak_app_state::noise::Suppressor::Off,
+            _ => icebreak_app_state::noise::Suppressor::DeepFilterNet,
         });
         if set.input_volume.is_some() || set.output_volume.is_some() || suppressor.is_some() {
             effects.push(AppEffect::Plugin(Effect::VoiceSettings(VoiceChange {
@@ -1246,7 +1270,7 @@ impl PluginsCallsHelpers for Application {
                 self.state.plugin_playing = Some(PlayingShown {
                     plugin: plugin.clone(),
                     name: self.plugin_name(plugin),
-                    at: crate::clock::now_ms(),
+                    at: icebreak_app_state::clock::now_ms(),
                 });
                 (
                     vec![AppEffect::Plugin(Effect::Slots)],
@@ -1272,23 +1296,11 @@ impl PluginsCallsHelpers for Application {
     }
 }
 
-/// A message as the timeline names it, `d:<id>` for Discord: the form every
-/// payload gives a message in, which a plugin that kept a bare Discord id
-/// from an older build still reaches.
-pub(crate) fn message_item(room: &str, message: &str) -> String {
-    if crate::discord::parse_room(room).is_some()
-        && !message.is_empty()
-        && message.bytes().all(|byte| byte.is_ascii_digit())
-    {
-        format!("d:{message}")
-    } else {
-        message.to_owned()
-    }
-}
-
 /// A call about a message, with its message in the timeline's form.
-fn with_items(request: crate::plugins::state::AppCall) -> crate::plugins::state::AppCall {
-    use crate::plugins::state::AppCall;
+fn with_items(
+    request: icebreak_app_state::plugins::state::AppCall,
+) -> icebreak_app_state::plugins::state::AppCall {
+    use icebreak_app_state::plugins::state::AppCall;
     match request {
         AppCall::Edit {
             room,
@@ -1335,10 +1347,10 @@ fn with_items(request: crate::plugins::state::AppCall) -> crate::plugins::state:
 }
 
 /// A noise suppressor by the name `voice.settings` and `voice.set` use.
-fn suppressor_name(suppressor: crate::noise::Suppressor) -> &'static str {
+fn suppressor_name(suppressor: icebreak_app_state::noise::Suppressor) -> &'static str {
     match suppressor {
-        crate::noise::Suppressor::DeepFilterNet => "deepfilternet",
-        crate::noise::Suppressor::RNNoise => "rnnoise",
-        crate::noise::Suppressor::Off => "off",
+        icebreak_app_state::noise::Suppressor::DeepFilterNet => "deepfilternet",
+        icebreak_app_state::noise::Suppressor::RNNoise => "rnnoise",
+        icebreak_app_state::noise::Suppressor::Off => "off",
     }
 }

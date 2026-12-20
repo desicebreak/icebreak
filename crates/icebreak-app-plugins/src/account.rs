@@ -3,13 +3,13 @@
 //! linked Spotify. Each becomes a [`DiscordCommand::PluginAsk`] and its answer
 //! comes back as [`Event::PluginAnswered`]; the drafts are read here and now.
 //!
-//! [`DiscordCommand::PluginAsk`]: crate::chat::DiscordCommand::PluginAsk
+//! [`DiscordCommand::PluginAsk`]: icebreak_app_state::chat::DiscordCommand::PluginAsk
 
 use super::*;
-use crate::application::state::plugins::account::PendingActivity;
-use crate::application::state::plugins::account::{ActivityShown, RecordingShown};
-use crate::chat::{DiscordCommand, PluginAsk};
-use crate::plugins::state::AppCall;
+use icebreak_app_state::chat::{DiscordCommand, PluginAsk};
+use icebreak_app_state::plugins::state::AppCall;
+use icebreak_app_state::state::plugins::account::PendingActivity;
+use icebreak_app_state::state::plugins::account::{ActivityShown, RecordingShown};
 
 #[doc(hidden)]
 pub trait PluginsAccountActions {
@@ -51,7 +51,7 @@ pub trait PluginsAccountActions {
     fn plugin_arrangement(
         &self,
         entries: Vec<icebreak_plugin_api::call::RailEntry>,
-    ) -> Result<Vec<crate::chat::ArrangedEntry>, String>;
+    ) -> Result<Vec<icebreak_app_state::chat::ArrangedEntry>, String>;
 }
 
 impl PluginsAccountActions for Application {
@@ -199,11 +199,11 @@ impl PluginsAccountActions for Application {
         let Some(plugins) = self.state.plugins.as_mut() else {
             return Vec::new();
         };
-        let folder = crate::plugins::recorder::folder(plugins.attach_dir());
+        let folder = icebreak_app_state::plugins::recorder::folder(plugins.attach_dir());
         let Some(answerer) = plugins.answerer() else {
             return Vec::new();
         };
-        match crate::plugins::recorder::start(
+        match icebreak_app_state::plugins::recorder::start(
             plugin.clone(),
             call,
             format,
@@ -216,7 +216,7 @@ impl PluginsAccountActions for Application {
                 self.state.plugin_recording = Some(RecordingShown {
                     by: self.plugin_name(&plugin),
                     plugin,
-                    since_ms: crate::clock::now_ms(),
+                    since_ms: icebreak_app_state::clock::now_ms(),
                 });
                 self.plugin_recorder = Some(recording);
                 vec![AppEffect::Plugin(Effect::Recording)]
@@ -337,7 +337,8 @@ impl PluginsAccountActions for Application {
         }
     }
     fn plugin_rail_entries(&self) -> Vec<icebreak_plugin_api::call::RailEntry> {
-        let mut entries: Vec<(Option<&crate::chat::ServerFolder>, Vec<String>)> = Vec::new();
+        let mut entries: Vec<(Option<&icebreak_app_state::chat::ServerFolder>, Vec<String>)> =
+            Vec::new();
         for server in self.state.servers.iter().filter(|server| server.discord) {
             // The server as `servers.list` names it, the bare guild.
             let id = icebreak_plugin_api::shapes::server(&server.id).to_owned();
@@ -365,13 +366,13 @@ impl PluginsAccountActions for Application {
     fn plugin_arrangement(
         &self,
         entries: Vec<icebreak_plugin_api::call::RailEntry>,
-    ) -> Result<Vec<crate::chat::ArrangedEntry>, String> {
+    ) -> Result<Vec<icebreak_app_state::chat::ArrangedEntry>, String> {
         let joined: Vec<&str> = self
             .state
             .servers
             .iter()
             .filter(|server| server.discord)
-            .filter_map(|server| crate::discord::parse_server(&server.id))
+            .filter_map(|server| icebreak_app_state::discord::parse_server(&server.id))
             .collect();
         if joined.is_empty() {
             return Err("the account has no Discord servers to arrange".to_owned());
@@ -381,15 +382,19 @@ impl PluginsAccountActions for Application {
             .servers
             .iter()
             .filter_map(|server| server.folder.as_ref())
-            .filter_map(|folder| crate::discord::parse_folder(&folder.id)?.parse().ok())
+            .filter_map(|folder| {
+                icebreak_app_state::discord::parse_folder(&folder.id)?
+                    .parse()
+                    .ok()
+            })
             .collect();
-        let mut fresh = 1u64 + (crate::clock::now_ms() % 4_000_000_000);
+        let mut fresh = 1u64 + (icebreak_app_state::clock::now_ms() % 4_000_000_000);
         let mut placed: Vec<String> = Vec::new();
         let mut arranged = Vec::new();
         for entry in entries {
             let mut servers = Vec::new();
             for server in &entry.servers {
-                let guild = crate::discord::parse_server(server).unwrap_or(server);
+                let guild = icebreak_app_state::discord::parse_server(server).unwrap_or(server);
                 if !joined.contains(&guild) {
                     return Err(format!("the account isn't in a server `{server}`"));
                 }
@@ -404,7 +409,7 @@ impl PluginsAccountActions for Application {
             }
             let Some(folder) = entry.folder else {
                 for server in servers {
-                    arranged.push(crate::chat::ArrangedEntry {
+                    arranged.push(icebreak_app_state::chat::ArrangedEntry {
                         servers: vec![server],
                         ..Default::default()
                     });
@@ -412,7 +417,7 @@ impl PluginsAccountActions for Application {
                 continue;
             };
             let id = match folder.id.as_deref() {
-                Some(id) => crate::discord::parse_folder(id)
+                Some(id) => icebreak_app_state::discord::parse_folder(id)
                     .unwrap_or(id)
                     .parse::<i64>()
                     .map_err(|_| format!("`{id}` isn't a folder's id"))?
@@ -440,7 +445,7 @@ impl PluginsAccountActions for Application {
                     .map_err(|why| format!("a folder's name: {why}"))?;
             }
             icebreak_plugin_api::text::check_colour("a folder's colour", folder.colour.as_deref())?;
-            arranged.push(crate::chat::ArrangedEntry {
+            arranged.push(icebreak_app_state::chat::ArrangedEntry {
                 folder: id,
                 name,
                 color: folder
@@ -452,7 +457,7 @@ impl PluginsAccountActions for Application {
         }
         for guild in joined {
             if !placed.iter().any(|known| known == guild) {
-                arranged.push(crate::chat::ArrangedEntry {
+                arranged.push(icebreak_app_state::chat::ArrangedEntry {
                     servers: vec![guild.to_owned()],
                     ..Default::default()
                 });
@@ -464,7 +469,7 @@ impl PluginsAccountActions for Application {
 
 /// An invite's code from what a plugin gave: the code, or a link or words
 /// holding one, as Join a Server reads them.
-pub(super) fn invite_code(given: &str) -> Option<String> {
+pub fn invite_code(given: &str) -> Option<String> {
     #[cfg(feature = "discord")]
     {
         icebreak_discord::invite::typed_code(given.trim()).map(str::to_owned)
@@ -480,7 +485,7 @@ pub(super) fn invite_code(given: &str) -> Option<String> {
 /// A `discord.moderate` request, checked before Discord sees it: an action
 /// it knows, with what that action needs, and ids bare of their `discord:`.
 /// Whether the account may is Discord's to say.
-pub(super) fn moderation(
+pub fn moderation(
     mut asked: icebreak_plugin_api::call::Moderate,
 ) -> Result<icebreak_plugin_api::call::Moderate, String> {
     use icebreak_plugin_api::call::Moderate;
@@ -492,7 +497,7 @@ pub(super) fn moderation(
         ));
     }
     let bare = |id: &str| -> Option<String> {
-        let id = crate::discord::parse_server(id)
+        let id = icebreak_app_state::discord::parse_server(id)
             .or_else(|| id.strip_prefix("discord:"))
             .unwrap_or(id);
         (!id.is_empty() && id.bytes().all(|byte| byte.is_ascii_digit())).then(|| id.to_owned())
@@ -515,7 +520,7 @@ pub(super) fn moderation(
         }
         "move" => {
             let channel = asked.channel.as_deref().map(|channel| {
-                crate::discord::parse_room(channel)
+                icebreak_app_state::discord::parse_room(channel)
                     .map_or(channel, |(_, channel)| channel)
                     .to_owned()
             });

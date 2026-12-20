@@ -6,23 +6,23 @@ use super::*;
 /// What the window asks of this area.
 pub trait PluginsMoreQueries {
     /// What plugins asked of the expression picker and the suggestions.
-    fn plugin_picker(&self) -> crate::plugins::prefs::PickerOptions;
+    fn plugin_picker(&self) -> icebreak_app_state::plugins::prefs::PickerOptions;
     /// Whether a plugin listens for keys (`key_down` or `key_up`), which the
     /// window asks before it listens for every key itself.
     fn plugins_hear_keys(&self) -> bool;
     /// What plugins asked of the picture viewer and the players.
-    fn plugin_media(&self) -> crate::plugins::prefs::MediaOptions;
+    fn plugin_media(&self) -> icebreak_app_state::plugins::prefs::MediaOptions;
     /// How links open, as plugins asked (`ui.link_options`).
-    fn plugin_links(&self) -> crate::plugins::prefs::LinkOptions;
+    fn plugin_links(&self) -> icebreak_app_state::plugins::prefs::LinkOptions;
     /// What running plugins say of streamer mode (`privacy.request`).
-    fn plugin_privacy(&self) -> crate::plugins::prefs::PrivacyAsks;
+    fn plugin_privacy(&self) -> icebreak_app_state::plugins::prefs::PrivacyAsks;
     /// How the account goes idle, as a plugin asked
     /// (`presence.idle_options`).
-    fn plugin_idle_options(&self) -> Option<crate::plugins::prefs::IdleOptions>;
+    fn plugin_idle_options(&self) -> Option<icebreak_app_state::plugins::prefs::IdleOptions>;
     /// The parts of the window plugins hide while they run
     /// (`ui.hide_parts`), over what their manifests hide, each with its
     /// plugin's id.
-    fn plugin_hidden_parts(&self) -> Vec<(crate::plugins::ui::Part, String)>;
+    fn plugin_hidden_parts(&self) -> Vec<(icebreak_app_state::plugins::ui::Part, String)>;
     /// The colours plugins lay over the theme while they run
     /// (`ui.set_colors`): token, colour and the plugin's id.
     fn plugin_colours(&self) -> Vec<(&'static str, u32, String)>;
@@ -80,23 +80,26 @@ pub trait PluginsMoreActions {
     fn plugins_more_call(
         &mut self,
         plugin: &PluginId,
-        call: crate::plugins::bridge::more_calls::MoreCall,
+        call: icebreak_app_state::plugins::bridge::more_calls::MoreCall,
     ) -> (Vec<AppEffect>, HostReturn);
     /// Whether a plugin gates notifications (`notification_pre_show`).
     fn plugins_gate_notifications(&self) -> bool;
     /// Holds a notification while the plugins that gate them answer; it
     /// shows as Icebreak would when none is asked.
-    fn plugins_hold_alert(&mut self, notification: crate::chat::Notification) -> Vec<AppEffect>;
+    fn plugins_hold_alert(
+        &mut self,
+        notification: icebreak_app_state::chat::Notification,
+    ) -> Vec<AppEffect>;
     /// Holds the person's leave of the call while the plugins with
     /// `voice_pre_leave` answer, which [`MoreNotice::VoiceLeave`] ends; `None`
     /// when no plugin is asked, and the call closes now.
     ///
-    /// [`MoreNotice::VoiceLeave`]: crate::plugins::bridge::more_calls::MoreNotice::VoiceLeave
+    /// [`MoreNotice::VoiceLeave`]: icebreak_app_state::plugins::bridge::more_calls::MoreNotice::VoiceLeave
     fn plugins_hold_leave(&mut self) -> Option<Vec<AppEffect>>;
     /// One of round 14b's notices from the bridge.
     fn plugins_more_notice(
         &mut self,
-        notice: crate::plugins::bridge::more_calls::MoreNotice,
+        notice: icebreak_app_state::plugins::bridge::more_calls::MoreNotice,
     ) -> Vec<AppEffect>;
     /// The person clicked (`clicks` 1) or double-clicked (2) a message with
     /// these keys held: the plugins subscribed to `message_click` are told,
@@ -118,7 +121,7 @@ trait PluginsMoreHelpers {
     fn plugins_set_look(
         &mut self,
         plugin: &PluginId,
-        pref: crate::plugins::prefs::Pref,
+        pref: icebreak_app_state::plugins::prefs::Pref,
     ) -> (Vec<AppEffect>, HostReturn);
     /// The chain's answer about held activities, for the session.
     fn plugins_activities_answered(
@@ -129,11 +132,11 @@ trait PluginsMoreHelpers {
 }
 
 impl PluginsMoreQueries for Application {
-    fn plugin_picker(&self) -> crate::plugins::prefs::PickerOptions {
+    fn plugin_picker(&self) -> icebreak_app_state::plugins::prefs::PickerOptions {
         self.state
             .plugin_slots
             .as_deref()
-            .map(crate::plugins::slots::Slots::picker_options)
+            .map(icebreak_app_state::plugins::slots::Slots::picker_options)
             .unwrap_or_default()
     }
 
@@ -143,42 +146,42 @@ impl PluginsMoreQueries for Application {
                 plugins.subscribes(EventKind::KeyDown) || plugins.subscribes(EventKind::KeyUp)
             })
     }
-    fn plugin_media(&self) -> crate::plugins::prefs::MediaOptions {
+    fn plugin_media(&self) -> icebreak_app_state::plugins::prefs::MediaOptions {
         self.state
             .plugin_slots
             .as_deref()
-            .map(crate::plugins::slots::Slots::media_options)
+            .map(icebreak_app_state::plugins::slots::Slots::media_options)
             .unwrap_or_default()
     }
 
-    fn plugin_links(&self) -> crate::plugins::prefs::LinkOptions {
+    fn plugin_links(&self) -> icebreak_app_state::plugins::prefs::LinkOptions {
         self.state
             .plugin_slots
             .as_deref()
-            .map(crate::plugins::slots::Slots::link_options)
+            .map(icebreak_app_state::plugins::slots::Slots::link_options)
             .unwrap_or_default()
     }
 
-    fn plugin_privacy(&self) -> crate::plugins::prefs::PrivacyAsks {
+    fn plugin_privacy(&self) -> icebreak_app_state::plugins::prefs::PrivacyAsks {
         self.state
             .plugin_slots
             .as_deref()
-            .map(crate::plugins::slots::Slots::privacy_asks)
+            .map(icebreak_app_state::plugins::slots::Slots::privacy_asks)
             .unwrap_or_default()
     }
 
-    fn plugin_idle_options(&self) -> Option<crate::plugins::prefs::IdleOptions> {
+    fn plugin_idle_options(&self) -> Option<icebreak_app_state::plugins::prefs::IdleOptions> {
         self.state
             .plugin_slots
             .as_deref()
-            .and_then(crate::plugins::slots::Slots::idle_options)
+            .and_then(icebreak_app_state::plugins::slots::Slots::idle_options)
     }
 
-    fn plugin_hidden_parts(&self) -> Vec<(crate::plugins::ui::Part, String)> {
+    fn plugin_hidden_parts(&self) -> Vec<(icebreak_app_state::plugins::ui::Part, String)> {
         self.state
             .plugin_slots
             .as_deref()
-            .map(crate::plugins::slots::Slots::hidden_parts)
+            .map(icebreak_app_state::plugins::slots::Slots::hidden_parts)
             .unwrap_or_default()
     }
 
@@ -186,7 +189,7 @@ impl PluginsMoreQueries for Application {
         self.state
             .plugin_slots
             .as_deref()
-            .map(crate::plugins::slots::Slots::colours)
+            .map(icebreak_app_state::plugins::slots::Slots::colours)
             .unwrap_or_default()
     }
     fn plugins_hear_clicks(&self) -> bool {
@@ -339,7 +342,7 @@ impl PluginsMoreActions for Application {
             .state
             .plugin_slots
             .as_deref()
-            .map(crate::plugins::slots::Slots::hidden_video)
+            .map(icebreak_app_state::plugins::slots::Slots::hidden_video)
             .unwrap_or_default();
         if fresh {
             self.plugin_hidden_feeds.clear();
@@ -392,7 +395,8 @@ impl PluginsMoreActions for Application {
         let Some(message) = self.state.message(item) else {
             return;
         };
-        let author = crate::discord::sender_user(&message.sender).unwrap_or(&message.sender);
+        let author =
+            icebreak_app_state::discord::sender_user(&message.sender).unwrap_or(&message.sender);
         let payload = serde_json::json!({
             "room": room,
             "message": item,
@@ -417,14 +421,14 @@ impl PluginsMoreActions for Application {
     fn plugins_more_call(
         &mut self,
         plugin: &PluginId,
-        call: crate::plugins::bridge::more_calls::MoreCall,
+        call: icebreak_app_state::plugins::bridge::more_calls::MoreCall,
     ) -> (Vec<AppEffect>, HostReturn) {
-        use crate::plugins::bridge::more_calls::MoreCall;
+        use icebreak_app_state::plugins::bridge::more_calls::MoreCall;
         let kind = |stream: bool| {
             if stream {
-                crate::volume::Kind::Stream
+                icebreak_app_state::volume::Kind::Stream
             } else {
-                crate::volume::Kind::Voice
+                icebreak_app_state::volume::Kind::Voice
             }
         };
         let bare = |person: &str| -> String {
@@ -439,22 +443,22 @@ impl PluginsMoreActions for Application {
                 stream,
                 percent,
             } => {
-                crate::volume::set(
+                icebreak_app_state::volume::set(
                     kind(stream),
                     &bare(&person),
-                    crate::volume::from_slider(f32::from(percent)),
+                    icebreak_app_state::volume::from_slider(f32::from(percent)),
                 );
                 (Vec::new(), HostReturn::Ok(Value::Bool(true)))
             }
             MoreCall::PersonVolume { person, stream } => {
                 let person = bare(&person);
                 let kind = kind(stream);
-                let gain = crate::volume::get(kind, &person);
+                let gain = icebreak_app_state::volume::get(kind, &person);
                 (
                     Vec::new(),
                     HostReturn::Ok(serde_json::json!({
-                        "percent": crate::volume::to_slider(gain).round() as u16,
-                        "muted": crate::volume::muted(kind, &person),
+                        "percent": icebreak_app_state::volume::to_slider(gain).round() as u16,
+                        "muted": icebreak_app_state::volume::muted(kind, &person),
                     })),
                 )
             }
@@ -462,8 +466,8 @@ impl PluginsMoreActions for Application {
                 if !self.state.voice.active() {
                     return (Vec::new(), not_in_a_call());
                 }
-                let effects = self.dispatch(super::super::Action::Voice(
-                    crate::voice::Command::Video(on),
+                let effects = self.dispatch(icebreak_app_state::Action::Voice(
+                    icebreak_app_state::voice::Command::Video(on),
                 ));
                 (effects, HostReturn::Ok(Value::Bool(true)))
             }
@@ -484,22 +488,22 @@ impl PluginsMoreActions for Application {
                     Err(message) => return (Vec::new(), HostReturn::Error { message }),
                 };
                 if let Some(audio) = audio.as_deref() {
-                    use crate::voice::StreamAudio;
+                    use icebreak_app_state::voice::StreamAudio;
                     let audio = match (audio, &picked) {
                         ("off", _) => StreamAudio::Off,
-                        ("window", Some(crate::stream_worker::Source::Window(window))) => {
+                        ("window", Some(icebreak_media::stream_worker::Source::Window(window))) => {
                             StreamAudio::Window(*window)
                         }
                         _ => StreamAudio::All,
                     };
-                    effects.extend(self.dispatch(super::super::Action::Voice(
-                        crate::voice::Command::StreamAudio(audio),
+                    effects.extend(self.dispatch(icebreak_app_state::Action::Voice(
+                        icebreak_app_state::voice::Command::StreamAudio(audio),
                     )));
                 }
                 if let Some(picked) = picked {
-                    crate::stream_worker::pick(picked);
+                    icebreak_media::stream_worker::pick(picked);
                 }
-                use crate::voice::{Resolution, StreamQuality};
+                use icebreak_app_state::voice::{Resolution, StreamQuality};
                 let last = self.state.voice.quality;
                 let resolution = match resolution.as_deref() {
                     Some("480") => Resolution::P480,
@@ -514,8 +518,8 @@ impl PluginsMoreActions for Application {
                     fps: fps.unwrap_or(last.fps),
                     ..last
                 };
-                effects.extend(self.dispatch(super::super::Action::Voice(
-                    crate::voice::Command::GoLive {
+                effects.extend(self.dispatch(icebreak_app_state::Action::Voice(
+                    icebreak_app_state::voice::Command::GoLive {
                         quality,
                         effective_resolution: resolution,
                     },
@@ -523,8 +527,9 @@ impl PluginsMoreActions for Application {
                 (effects, HostReturn::Ok(Value::Bool(true)))
             }
             MoreCall::StopLive => {
-                let effects =
-                    self.dispatch(super::super::Action::Voice(crate::voice::Command::StopLive));
+                let effects = self.dispatch(icebreak_app_state::Action::Voice(
+                    icebreak_app_state::voice::Command::StopLive,
+                ));
                 (effects, HostReturn::Ok(Value::Bool(true)))
             }
             MoreCall::ComposerReplyPing(asked) => {
@@ -541,14 +546,15 @@ impl PluginsMoreActions for Application {
             MoreCall::UiLinkOptions(asked) => {
                 // Kept with the plugin's other asks of Icebreak's surfaces,
                 // which go when it stops.
-                let links =
-                    (asked.ask_masked.is_some()).then_some(crate::plugins::prefs::LinkOptions {
+                let links = (asked.ask_masked.is_some()).then_some(
+                    icebreak_app_state::plugins::prefs::LinkOptions {
                         ask_masked: asked.ask_masked,
-                    });
+                    },
+                );
                 if let Some(slots) = self.state.plugin_slots.as_mut() {
-                    slots.apply(crate::plugins::slots::Output::Pref {
+                    slots.apply(icebreak_app_state::plugins::slots::Output::Pref {
                         plugin: plugin.to_string(),
-                        pref: crate::plugins::prefs::Pref::Links(links),
+                        pref: icebreak_app_state::plugins::prefs::Pref::Links(links),
                     });
                 }
                 (Vec::new(), HostReturn::Ok(Value::Bool(true)))
@@ -568,7 +574,7 @@ impl PluginsMoreActions for Application {
                         },
                     );
                 }
-                let effects = self.dispatch(super::super::Action::DeclineCall(asked.room));
+                let effects = self.dispatch(icebreak_app_state::Action::DeclineCall(asked.room));
                 (effects, HostReturn::Ok(Value::Bool(true)))
             }
             // Quiet on this device alone: the window's ringer and the
@@ -584,7 +590,7 @@ impl PluginsMoreActions for Application {
             // As a click on the page's own button; Settings is the window's,
             // so it opens by an effect.
             MoreCall::UiOpenPage(asked) => {
-                use super::super::{Action, DmScreen, Navigation};
+                use icebreak_app_state::{Action, DmScreen, Navigation};
                 if let Some(section) = asked.settings_section() {
                     return (
                         vec![AppEffect::Plugin(Effect::OpenSettings(section.to_owned()))],
@@ -603,14 +609,16 @@ impl PluginsMoreActions for Application {
             MoreCall::PrivacyRequest(asked) => {
                 // Kept with the plugin's other asks, which go when it stops;
                 // the window works streamer mode out from them as it draws.
-                let ask = asked.on.map(|on| crate::plugins::prefs::PrivacyAsk {
-                    on,
-                    reason: asked.reason,
-                });
+                let ask = asked
+                    .on
+                    .map(|on| icebreak_app_state::plugins::prefs::PrivacyAsk {
+                        on,
+                        reason: asked.reason,
+                    });
                 if let Some(slots) = self.state.plugin_slots.as_mut() {
-                    slots.apply(crate::plugins::slots::Output::Pref {
+                    slots.apply(icebreak_app_state::plugins::slots::Output::Pref {
                         plugin: plugin.to_string(),
-                        pref: crate::plugins::prefs::Pref::Privacy(ask),
+                        pref: icebreak_app_state::plugins::prefs::Pref::Privacy(ask),
                     });
                 }
                 (Vec::new(), HostReturn::Ok(Value::Bool(true)))
@@ -620,10 +628,10 @@ impl PluginsMoreActions for Application {
             // closed list, and nothing protected. One wrong id refuses the
             // call, so a plugin can't hide half of what it meant to.
             MoreCall::UiHideParts(asked) => {
-                use crate::plugins::ui::Part;
+                use icebreak_app_state::plugins::ui::Part;
                 let mut parts: Vec<Part> = Vec::new();
                 for id in &asked.parts {
-                    let part = if crate::plugins::ui::protected_part(id) {
+                    let part = if icebreak_app_state::plugins::ui::protected_part(id) {
                         Err(format!("no plugin can hide `{id}`"))
                     } else {
                         match Part::from_id(id) {
@@ -646,14 +654,17 @@ impl PluginsMoreActions for Application {
                         Err(message) => return (Vec::new(), HostReturn::Error { message }),
                     }
                 }
-                self.plugins_set_look(plugin, crate::plugins::prefs::Pref::HiddenParts(parts))
+                self.plugins_set_look(
+                    plugin,
+                    icebreak_app_state::plugins::prefs::Pref::HiddenParts(parts),
+                )
             }
             // Colours are checked as a manifest's `ui.colors` are: Icebreak's
             // tokens, none of the locked ones, `#rgb`, `#rrggbb` or
             // `#rrggbbaa`. The window leaves out one that would make text
             // hard to read, as it does a manifest's.
             MoreCall::UiSetColors(asked) => {
-                use crate::plugins::ui::{COLOURS, LOCKED_COLOURS, parse_colour};
+                use icebreak_app_state::plugins::ui::{COLOURS, LOCKED_COLOURS, parse_colour};
                 let mut colours: Vec<(&'static str, u32)> = Vec::new();
                 for (name, value) in &asked.colors {
                     if LOCKED_COLOURS.contains(&name.as_str()) {
@@ -688,7 +699,10 @@ impl PluginsMoreActions for Application {
                     };
                     colours.push((token, colour));
                 }
-                self.plugins_set_look(plugin, crate::plugins::prefs::Pref::Colours(colours))
+                self.plugins_set_look(
+                    plugin,
+                    icebreak_app_state::plugins::prefs::Pref::Colours(colours),
+                )
             }
             // The person's own theme, as the window last reported it
             // ([`Action::ThemeColours`]): what a plugin derives its colours
@@ -714,15 +728,15 @@ impl PluginsMoreActions for Application {
             // Discord hears the absence again under the new options.
             MoreCall::PresenceIdleOptions(asked) => {
                 let options = (asked.after_minutes.is_some() || asked.stay).then_some(
-                    crate::plugins::prefs::IdleOptions {
+                    icebreak_app_state::plugins::prefs::IdleOptions {
                         after_minutes: asked.after_minutes,
                         stay: asked.stay,
                     },
                 );
                 let changed = self.state.plugin_slots.as_mut().is_some_and(|slots| {
-                    slots.apply(crate::plugins::slots::Output::Pref {
+                    slots.apply(icebreak_app_state::plugins::slots::Output::Pref {
                         plugin: plugin.to_string(),
-                        pref: crate::plugins::prefs::Pref::Idle(options),
+                        pref: icebreak_app_state::plugins::prefs::Pref::Idle(options),
                     })
                 });
                 let effects = if changed {
@@ -743,22 +757,23 @@ impl PluginsMoreActions for Application {
             // which go when it stops; the window draws them from there.
             MoreCall::UiSetTabs(asked) => self.plugins_set_look(
                 plugin,
-                crate::plugins::prefs::Pref::Tabs(Some(
-                    crate::plugins::prefs::TabStrip::from_call(&asked),
+                icebreak_app_state::plugins::prefs::Pref::Tabs(Some(
+                    icebreak_app_state::plugins::prefs::TabStrip::from_call(&asked),
                 )),
             ),
             MoreCall::UiClearTabs(_) => {
-                self.plugins_set_look(plugin, crate::plugins::prefs::Pref::Tabs(None))
+                self.plugins_set_look(plugin, icebreak_app_state::plugins::prefs::Pref::Tabs(None))
             }
             MoreCall::UiSetColumn(asked) => self.plugins_set_look(
                 plugin,
-                crate::plugins::prefs::Pref::Column(Some(
-                    crate::plugins::prefs::SideColumn::from_call(&asked),
+                icebreak_app_state::plugins::prefs::Pref::Column(Some(
+                    icebreak_app_state::plugins::prefs::SideColumn::from_call(&asked),
                 )),
             ),
-            MoreCall::UiClearColumn(_) => {
-                self.plugins_set_look(plugin, crate::plugins::prefs::Pref::Column(None))
-            }
+            MoreCall::UiClearColumn(_) => self.plugins_set_look(
+                plugin,
+                icebreak_app_state::plugins::prefs::Pref::Column(None),
+            ),
             // The rail's folders are the window's: the ask is kept for it to
             // take once, and it tells every plugin `folder_toggle` after.
             MoreCall::UiOpenFolder(asked) => {
@@ -777,7 +792,7 @@ impl PluginsMoreActions for Application {
                 }
                 self.plugins_set_look(
                     plugin,
-                    crate::plugins::prefs::Pref::FolderOpen {
+                    icebreak_app_state::plugins::prefs::Pref::FolderOpen {
                         folder: asked.folder,
                         open: asked.open,
                     },
@@ -830,17 +845,17 @@ impl PluginsMoreActions for Application {
                         },
                     );
                 }
-                let effects = self.dispatch(super::super::Action::Voice(
-                    crate::voice::Command::Soundboard(asked.sound),
+                let effects = self.dispatch(icebreak_app_state::Action::Voice(
+                    icebreak_app_state::voice::Command::Soundboard(asked.sound),
                 ));
                 (effects, HostReturn::Ok(Value::Bool(true)))
             }
             // Played by the window as its own sounds are, so the person's
             // sound set, the theme's and a plugin's replacements all hold.
             MoreCall::AudioPlayBuiltin(asked) => {
-                let Some(sound) = crate::sounds::Sound::ALL
+                let Some(sound) = icebreak_app_state::sounds::Sound::ALL
                     .into_iter()
-                    .find(|sound| crate::sounds::event_name(*sound) == asked.sound)
+                    .find(|sound| icebreak_app_state::sounds::event_name(*sound) == asked.sound)
                 else {
                     return (
                         Vec::new(),
@@ -849,11 +864,11 @@ impl PluginsMoreActions for Application {
                         },
                     );
                 };
-                let share = crate::sounds::gain(asked.volume.unwrap_or(100));
+                let share = icebreak_app_state::sounds::gain(asked.volume.unwrap_or(100));
                 self.state.plugin_playing = Some(super::PlayingShown {
                     plugin: plugin.clone(),
                     name: self.plugin_name(plugin),
-                    at: crate::clock::now_ms(),
+                    at: icebreak_app_state::clock::now_ms(),
                 });
                 (
                     vec![
@@ -874,11 +889,15 @@ impl PluginsMoreActions for Application {
                         },
                     );
                 }
-                self.plugins_set_look(plugin, crate::plugins::prefs::Pref::FocusBeside(asked.to))
+                self.plugins_set_look(
+                    plugin,
+                    icebreak_app_state::plugins::prefs::Pref::FocusBeside(asked.to),
+                )
             }
-            MoreCall::UiMarkBeside(asked) => {
-                self.plugins_set_look(plugin, crate::plugins::prefs::Pref::BesideDot(asked.dot))
-            }
+            MoreCall::UiMarkBeside(asked) => self.plugins_set_look(
+                plugin,
+                icebreak_app_state::plugins::prefs::Pref::BesideDot(asked.dot),
+            ),
             // The owner's defaults fill what the plugin left out. A pane the
             // theme keeps (as the window last reported its layout) is named
             // in the answer; the ask is kept, so it folds once the theme
@@ -888,7 +907,7 @@ impl PluginsMoreActions for Application {
                 let fold = |ask: Option<PaneFoldAsk>, width: u32| {
                     ask.map(|ask| {
                         let sliver = ask.sliver.unwrap_or_default();
-                        crate::plugins::prefs::Fold {
+                        icebreak_app_state::plugins::prefs::Fold {
                             width: ask.width.unwrap_or(width) as f32,
                             open_ms: ask.open_ms.unwrap_or(PaneFoldAsk::DEFAULT_OPEN_MS),
                             close_ms: ask.close_ms.unwrap_or(PaneFoldAsk::DEFAULT_CLOSE_MS),
@@ -919,7 +938,7 @@ impl PluginsMoreActions for Application {
                     .collect();
                 let (effects, answer) = self.plugins_set_look(
                     plugin,
-                    crate::plugins::prefs::Pref::Folds {
+                    icebreak_app_state::plugins::prefs::Pref::Folds {
                         sidebar: fold(asked.sidebar, PaneFoldAsk::SIDEBAR_WIDTH),
                         members: fold(asked.members, PaneFoldAsk::MEMBERS_WIDTH),
                     },
@@ -936,7 +955,7 @@ impl PluginsMoreActions for Application {
             // A pin is the window's: it takes the ask once, and tells
             // `pane_fold` after.
             MoreCall::UiPinPane(asked) => {
-                use crate::plugins::prefs::FoldPane;
+                use icebreak_app_state::plugins::prefs::FoldPane;
                 let Some(pane) = FoldPane::from_id(&asked.pane) else {
                     return (
                         Vec::new(),
@@ -961,7 +980,7 @@ impl PluginsMoreActions for Application {
                 }
                 self.plugins_set_look(
                     plugin,
-                    crate::plugins::prefs::Pref::PinPane {
+                    icebreak_app_state::plugins::prefs::Pref::PinPane {
                         pane,
                         pinned: asked.pinned,
                     },
@@ -985,7 +1004,10 @@ impl PluginsMoreActions for Application {
                 .is_some_and(|plugins| plugins.gates_notifications())
     }
 
-    fn plugins_hold_alert(&mut self, notification: crate::chat::Notification) -> Vec<AppEffect> {
+    fn plugins_hold_alert(
+        &mut self,
+        notification: icebreak_app_state::chat::Notification,
+    ) -> Vec<AppEffect> {
         let dnd = self.state.do_not_disturb();
         let direct = self
             .state
@@ -1006,7 +1028,7 @@ impl PluginsMoreActions for Application {
             status: self
                 .state
                 .discord_presence
-                .map_or("", crate::chat::AccountPresence::as_wire)
+                .map_or("", icebreak_app_state::chat::AccountPresence::as_wire)
                 .to_owned(),
             silent: notification.silent,
             reply_author: notification.reply_author_id.clone(),
@@ -1061,9 +1083,9 @@ impl PluginsMoreActions for Application {
 
     fn plugins_more_notice(
         &mut self,
-        notice: crate::plugins::bridge::more_calls::MoreNotice,
+        notice: icebreak_app_state::plugins::bridge::more_calls::MoreNotice,
     ) -> Vec<AppEffect> {
-        use crate::plugins::bridge::more_calls::{MoreNotice, Shown, ToastShown};
+        use icebreak_app_state::plugins::bridge::more_calls::{MoreNotice, Shown, ToastShown};
         use icebreak_plugin_api::hook::NotificationPending;
         match notice {
             MoreNotice::Activity { id, activities } => {
@@ -1080,7 +1102,7 @@ impl PluginsMoreActions for Application {
                 if held.is_none() || !self.state.voice.active() {
                     return Vec::new();
                 }
-                self.voice_command(crate::voice::Command::Leave)
+                self.voice_command(icebreak_app_state::voice::Command::Leave)
             }
             MoreNotice::Toast { id, shown } => {
                 let Some(plugins) = self.state.plugins.as_mut() else {
@@ -1124,7 +1146,7 @@ impl PluginsMoreActions for Application {
                 // Icebreak's own does.
                 let shown = match shown {
                     Shown::Buttons(changed, plugin, buttons) => {
-                        alert.plugin = Some(crate::chat::PluginAlert {
+                        alert.plugin = Some(icebreak_app_state::chat::PluginAlert {
                             plugin,
                             click: true,
                             id: String::new(),
@@ -1197,7 +1219,7 @@ impl PluginsMoreActions for Application {
     fn plugins_activities(&mut self, id: u64, activities: Value) -> Vec<AppEffect> {
         let as_is = |id: u64| {
             vec![AppEffect::Backend(Command::Discord(
-                crate::chat::DiscordCommand::PluginPresence {
+                icebreak_app_state::chat::DiscordCommand::PluginPresence {
                     id,
                     activities: None,
                 },
@@ -1232,10 +1254,10 @@ impl PluginsMoreHelpers for Application {
     fn plugins_set_look(
         &mut self,
         plugin: &PluginId,
-        pref: crate::plugins::prefs::Pref,
+        pref: icebreak_app_state::plugins::prefs::Pref,
     ) -> (Vec<AppEffect>, HostReturn) {
         let changed = self.state.plugin_slots.as_mut().is_some_and(|slots| {
-            slots.apply(crate::plugins::slots::Output::Pref {
+            slots.apply(icebreak_app_state::plugins::slots::Output::Pref {
                 plugin: plugin.to_string(),
                 pref,
             })
@@ -1283,7 +1305,7 @@ impl PluginsMoreHelpers for Application {
             Value::Array(custom.chain(theirs).collect())
         });
         vec![AppEffect::Backend(Command::Discord(
-            crate::chat::DiscordCommand::PluginPresence { id, activities },
+            icebreak_app_state::chat::DiscordCommand::PluginPresence { id, activities },
         ))]
     }
 }
@@ -1292,7 +1314,7 @@ impl PluginsMoreHelpers for Application {
 /// as `document`'s listener is, so it has no room and a room filter never
 /// narrows it to one conversation; `key` only for a key that types nothing,
 /// and a key coming up never repeats.
-pub(crate) fn key_envelope(
+pub fn key_envelope(
     kind: EventKind,
     network: icebreak_plugin_api::event::Network,
     code: &str,
@@ -1313,8 +1335,8 @@ pub(crate) fn key_envelope(
 /// is whatever it picks.
 fn share_source(
     asked: &icebreak_plugin_api::call::ShareSource,
-) -> Result<crate::stream_worker::Source, String> {
-    use crate::stream_worker::Source;
+) -> Result<icebreak_media::stream_worker::Source, String> {
+    use icebreak_media::stream_worker::Source;
     let name = asked.name.as_deref().map(str::to_lowercase);
     let named = |title: &str, program: Option<&str>| {
         name.as_deref().is_none_or(|name| {
@@ -1324,17 +1346,17 @@ fn share_source(
     };
     let id_is = |id: &str| asked.id.as_deref().is_none_or(|wanted| wanted == id);
     if asked.kind == "camera" {
-        return crate::camera::list()
+        return icebreak_media::camera::list()
             .into_iter()
             .find(|device| id_is(&device.id) && named(&device.name, None))
             .map(|device| Source::Camera(device.id))
             .ok_or_else(|| "no camera like that is here".to_owned());
     }
-    if crate::stream_worker::portal_picks() {
+    if icebreak_media::stream_worker::portal_picks() {
         return Ok(Source::Screen);
     }
     let window = asked.kind == "window";
-    crate::stream_worker::shareable()
+    icebreak_media::stream_worker::shareable()
         .into_iter()
         .find(|listed| match listed.source {
             Source::Display(id) if !window => id_is(&id.to_string()) && named(&listed.title, None),
@@ -1358,156 +1380,5 @@ fn share_source(
 fn not_in_a_call() -> HostReturn {
     HostReturn::Error {
         message: "this account isn't in a call".to_owned(),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::application::new_application;
-    use crate::plugins::bridge::more_calls::MoreCall;
-    use crate::plugins::state::AppCall;
-
-    /// A plugin sets how loud someone sounds on the slider's own scale, and
-    /// reads it back as the slider shows it.
-    #[test]
-    fn a_plugin_sets_and_reads_a_persons_volume() {
-        let mut app = new_application();
-        let plugin = PluginId::parse("dev.local.volume").expect("an id");
-        let (_, answer) = app.plugins_call(
-            &plugin,
-            AppCall::More(MoreCall::SetPersonVolume {
-                person: "discord:r14b-volume".into(),
-                stream: false,
-                percent: 250,
-            }),
-        );
-        assert_eq!(answer, HostReturn::Ok(Value::Bool(true)));
-        let (_, answer) = app.plugins_call(
-            &plugin,
-            AppCall::More(MoreCall::PersonVolume {
-                person: "r14b-volume".into(),
-                stream: false,
-            }),
-        );
-        assert_eq!(
-            answer,
-            HostReturn::Ok(serde_json::json!({ "percent": 250, "muted": false }))
-        );
-        crate::volume::set(crate::volume::Kind::Voice, "r14b-volume", 1.0);
-    }
-
-    /// `composer.reply_ping` sets the reply bar's @ of the reply being
-    /// written in a room, and says so; with no reply there, it says not.
-    #[test]
-    fn a_plugin_sets_the_reply_bars_at() {
-        let mut app = new_application();
-        let plugin = PluginId::parse("dev.local.replies").expect("an id");
-        let ask = |app: &mut Application, ping: bool| {
-            app.plugins_call(
-                &plugin,
-                AppCall::More(MoreCall::ComposerReplyPing(
-                    icebreak_plugin_api::call::ComposerReplyPing {
-                        room: "room".into(),
-                        ping,
-                    },
-                )),
-            )
-            .1
-        };
-        assert_eq!(ask(&mut app, false), HostReturn::Ok(Value::Bool(false)));
-        app.state.compose.insert(
-            "room".into(),
-            Compose::Reply {
-                item: "d:1".into(),
-                author: "Ann".into(),
-                body: "hi".into(),
-                has_image: false,
-                emoji: Vec::new(),
-                ping: true,
-            },
-        );
-        assert_eq!(ask(&mut app, false), HostReturn::Ok(Value::Bool(true)));
-        assert!(matches!(
-            app.state.compose.get("room"),
-            Some(Compose::Reply { ping: false, .. })
-        ));
-    }
-
-    /// A reply's draft says whether it pings, and the chain's answer turns
-    /// the reply bar's switch the way it says.
-    #[test]
-    fn a_chain_decides_whether_a_reply_pings() {
-        let mut app = new_application();
-        app.state.compose.insert(
-            "room".into(),
-            Compose::Reply {
-                item: "d:1".into(),
-                author: "Ann".into(),
-                body: "hi".into(),
-                has_image: false,
-                emoji: Vec::new(),
-                ping: true,
-            },
-        );
-        let draft = app.plugins_draft("room");
-        assert_eq!(draft.reply_ping, Some(true));
-        let quiet = Draft {
-            reply_ping: Some(false),
-            ..draft
-        };
-        app.plugins_reply_ping("room", &quiet);
-        assert!(matches!(
-            app.state.compose.get("room"),
-            Some(Compose::Reply { ping: false, .. })
-        ));
-    }
-
-    /// The camera and the screen share are the call's: out of one, a plugin
-    /// is told so and nothing turns on.
-    #[test]
-    fn the_camera_and_a_share_need_a_call() {
-        let mut app = new_application();
-        let plugin = PluginId::parse("dev.local.camera").expect("an id");
-        for call in [
-            MoreCall::Camera { on: true },
-            MoreCall::GoLive {
-                resolution: Some("720".into()),
-                fps: Some(120),
-                source: None,
-                audio: None,
-            },
-        ] {
-            let (effects, answer) = app.plugins_call(&plugin, AppCall::More(call));
-            assert!(effects.is_empty());
-            assert!(matches!(answer, HostReturn::Error { .. }), "{answer:?}");
-        }
-    }
-
-    /// A share of a source that isn't there starts nothing and says so,
-    /// and changes no sound: what to share is found first.
-    #[test]
-    fn a_share_of_a_source_that_isnt_there_starts_nothing() {
-        let mut app = new_application();
-        app.state.voice.phase = crate::voice::Phase::Connected;
-        app.state.voice.room = Some("discord:1:2".into());
-        assert!(app.state.voice.active());
-        let plugin = PluginId::parse("dev.local.camera").expect("an id");
-        let call = MoreCall::GoLive {
-            resolution: None,
-            fps: None,
-            source: Some(icebreak_plugin_api::call::ShareSource {
-                kind: "camera".into(),
-                id: None,
-                name: Some("no camera is ever called this".into()),
-            }),
-            audio: Some("off".into()),
-        };
-        let (effects, answer) = app.plugins_call(&plugin, AppCall::More(call));
-        assert!(effects.is_empty());
-        assert!(
-            matches!(&answer, HostReturn::Error { message } if message.contains("camera")),
-            "{answer:?}"
-        );
     }
 }

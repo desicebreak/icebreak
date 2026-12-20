@@ -7,7 +7,7 @@
 //! function makes.
 
 use super::*;
-use crate::application::state::plugins::compose::{PendingKind, PendingSend};
+use icebreak_app_state::state::plugins::compose::{PendingKind, PendingSend};
 
 #[doc(hidden)]
 pub trait PluginsComposeActions {
@@ -88,7 +88,7 @@ pub trait PluginsComposeActions {
     /// True when a plugin may rename or withhold it: the file stays here, in
     /// [`Application::pending_uploads`], until [`Notice::Attachment`] says what
     /// became of it, and the composer keeps working in the meantime.
-    fn plugins_upload(&mut self, room: &str, file: &crate::chat::Staged) -> bool;
+    fn plugins_upload(&mut self, room: &str, file: &icebreak_app_state::chat::Staged) -> bool;
     /// Carries out what the `attachment.pre_upload` chain said about a file it
     /// held: the name it gives it, or the reason it doesn't go.
     fn plugins_upload_answered(
@@ -254,7 +254,7 @@ impl PluginsComposeActions for Application {
         #[cfg(feature = "discord")]
         if let Some(snapshot) = &self.discord {
             let usable = self.emoji_rule(Some(room));
-            let here = crate::discord::parse_room(room).map(|(guild, _)| guild);
+            let here = icebreak_app_state::discord::parse_room(room).map(|(guild, _)| guild);
             let mut servers: Vec<_> = snapshot.servers.iter().collect();
             servers.sort_by_key(|server| Some(server.id.as_str()) != here);
             let usable_names: std::collections::HashSet<&str> = servers
@@ -263,29 +263,30 @@ impl PluginsComposeActions for Application {
                 .filter(|(server, emoji)| usable(&server.id, emoji))
                 .map(|(_, emoji)| emoji.name.as_str())
                 .collect();
-            let (locked, sources): (Vec<crate::chat::CustomEmoji>, Vec<&str>) = servers
-                .iter()
-                .flat_map(|server| server.emojis.iter().map(move |emoji| (server, emoji)))
-                .filter(|(server, emoji)| {
-                    !usable(&server.id, emoji) && !usable_names.contains(emoji.name.as_str())
-                })
-                .map(|(server, emoji)| {
-                    (
-                        crate::chat::CustomEmoji {
-                            text: format!(":{}:", emoji.name),
-                            id: emoji.id.clone(),
-                            animated: emoji.animated,
-                            usable: true,
-                            picture: String::new(),
-                        },
-                        server.id.as_str(),
-                    )
-                })
-                .unzip();
+            let (locked, sources): (Vec<icebreak_app_state::chat::CustomEmoji>, Vec<&str>) =
+                servers
+                    .iter()
+                    .flat_map(|server| server.emojis.iter().map(move |emoji| (server, emoji)))
+                    .filter(|(server, emoji)| {
+                        !usable(&server.id, emoji) && !usable_names.contains(emoji.name.as_str())
+                    })
+                    .map(|(server, emoji)| {
+                        (
+                            icebreak_app_state::chat::CustomEmoji {
+                                text: format!(":{}:", emoji.name),
+                                id: emoji.id.clone(),
+                                animated: emoji.animated,
+                                usable: true,
+                                picture: String::new(),
+                            },
+                            server.id.as_str(),
+                        )
+                    })
+                    .unzip();
             if locked.is_empty() {
                 return none();
             }
-            let wired = crate::chat::wire_emoji(text, &locked);
+            let wired = icebreak_app_state::chat::wire_emoji(text, &locked);
             if wired == text {
                 return none();
             }
@@ -434,7 +435,7 @@ impl PluginsComposeActions for Application {
         held
     }
 
-    fn plugins_upload(&mut self, room: &str, file: &crate::chat::Staged) -> bool {
+    fn plugins_upload(&mut self, room: &str, file: &icebreak_app_state::chat::Staged) -> bool {
         if self.state.preview || !self.plugins_on() {
             return false;
         }
@@ -484,10 +485,10 @@ impl PluginsComposeActions for Application {
             file.name = upload_name(&name, &file.name);
         }
         let staged = self.state.staged.entry(room).or_default();
-        if staged.len() >= crate::chat::MAX_FILES {
+        if staged.len() >= icebreak_app_state::chat::MAX_FILES {
             self.state.notice = Some(format!(
                 "A message carries up to {} files.",
-                crate::chat::MAX_FILES
+                icebreak_app_state::chat::MAX_FILES
             ));
             return vec![];
         }
@@ -539,10 +540,10 @@ impl PluginsComposeActions for Application {
         staged.path = path;
         staged.size = size;
         let files = self.state.staged.entry(room).or_default();
-        if files.len() >= crate::chat::MAX_FILES {
+        if files.len() >= icebreak_app_state::chat::MAX_FILES {
             self.state.notice = Some(format!(
                 "A message carries up to {} files.",
-                crate::chat::MAX_FILES
+                icebreak_app_state::chat::MAX_FILES
             ));
             return effects;
         }
@@ -612,7 +613,7 @@ impl PluginsComposeActions for Application {
                     }
                 };
                 if self.state.sending.is_some() {
-                    self.sent_draft = Some(crate::application::SentDraft::Cleared(original));
+                    self.sent_draft = Some(icebreak_app_state::SentDraft::Cleared(original));
                 } else if self.state.drafts.get(&room).is_none_or(String::is_empty) {
                     self.state.drafts.insert(room, original);
                 }
@@ -643,7 +644,7 @@ impl PluginsComposeActions for Application {
             return None;
         }
         let plugins = self.state.plugins.as_ref()?;
-        let place = crate::plugins::scopes::Place::of_room(room);
+        let place = icebreak_app_state::plugins::scopes::Place::of_room(room);
         let declared: Vec<_> = plugins
             .commands()
             .into_iter()
@@ -662,9 +663,9 @@ impl PluginsComposeHelpers for Application {
     fn plugins_room_facts(&self, draft: &mut Draft) {
         let room = Some(draft.room.as_str());
         draft.embed_links =
-            Some(self.may_use_external_in(room, crate::chat::Permission::EmbedLinks));
+            Some(self.may_use_external_in(room, icebreak_app_state::chat::Permission::EmbedLinks));
         draft.attach_files =
-            Some(self.may_use_external_in(room, crate::chat::Permission::AttachFiles));
+            Some(self.may_use_external_in(room, icebreak_app_state::chat::Permission::AttachFiles));
     }
 
     fn plugins_sticker_answer(
@@ -686,12 +687,12 @@ impl PluginsComposeHelpers for Application {
         if !draft.body.trim().is_empty() {
             effects = self.send_composed(room.clone(), draft.body, compose, Vec::new());
             if self.state.sending.is_some() {
-                self.sent_draft = Some(crate::application::SentDraft::Separate);
+                self.sent_draft = Some(icebreak_app_state::SentDraft::Separate);
             }
         }
         if let Some(id) = draft.stickers.and_then(|mut ids| ids.pop()) {
             effects.push(AppEffect::Backend(Command::Discord(
-                crate::chat::DiscordCommand::SendSticker {
+                icebreak_app_state::chat::DiscordCommand::SendSticker {
                     room,
                     id,
                     reply,

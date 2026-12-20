@@ -23,7 +23,7 @@ discord = ["icebreak-app-account/discord", "icebreak-app-admin/discord", "icebre
 # Sample states other crates' tests start from, such as a Discord server
 # whose member menu they check; and meters that open no microphone, so the
 # window's tests never read the one of whoever runs them.
-test-fixtures = ["icebreak-app-account/test-fixtures", "icebreak-app-admin/test-fixtures", "icebreak-app-conversation/test-fixtures", "icebreak-app-expressions/test-fixtures", "icebreak-app-state/test-fixtures", "icebreak-audio/test-fixtures", "icebreak-discord-voice?/test-fixtures"]
+test-fixtures = ["icebreak-app-account/test-fixtures", "icebreak-app-admin/test-fixtures", "icebreak-app-conversation/test-fixtures", "icebreak-app-expressions/test-fixtures", "icebreak-app-plugins?/test-fixtures", "icebreak-app-state/test-fixtures", "icebreak-audio/test-fixtures", "icebreak-discord-voice?/test-fixtures"]
 # The plugin system's state: manifests, the changes they make to the
 # interface and their settings (docs/plugins/interface.md), the registry of
 # what is enabled, the permissions and network gate in front of it, and the
@@ -40,7 +40,7 @@ test-fixtures = ["icebreak-app-account/test-fixtures", "icebreak-app-admin/test-
 # plugin reaches — a message, a member, a sticker, a sound — is a Discord type,
 # so a build with plugins and without Discord is not a build this repository
 # checks or ships.
-plugins = ["discord", "icebreak-app-account/plugins", "icebreak-app-admin/plugins", "icebreak-app-conversation/plugins", "icebreak-app-expressions/plugins", "icebreak-app-state/plugins", "icebreak-audio/plugins", "icebreak-protocol/plugins", "icebreak-plugin-types/plugins", "icebreak-discord-text/plugins", "dep:icebreak-plugins", "dep:fjall", "dep:rmp-serde"]
+plugins = ["discord", "dep:icebreak-app-plugins", "icebreak-app-account/plugins", "icebreak-app-admin/plugins", "icebreak-app-conversation/plugins", "icebreak-app-expressions/plugins", "icebreak-app-state/plugins", "icebreak-audio/plugins", "icebreak-protocol/plugins", "icebreak-plugin-types/plugins", "icebreak-discord-text/plugins", "dep:icebreak-plugins", "dep:fjall", "dep:rmp-serde"]
 
 [dependencies]
 anyhow.workspace = true
@@ -67,6 +67,8 @@ icebreak-app-account = { path = "../icebreak-app-account" }
 icebreak-app-admin = { path = "../icebreak-app-admin" }
 icebreak-app-conversation = { path = "../icebreak-app-conversation" }
 icebreak-app-expressions = { path = "../icebreak-app-expressions" }
+# The application's side of the plugin system, in a build with plugins.
+icebreak-app-plugins = { path = "../icebreak-app-plugins", optional = true }
 # The text the app reads and writes: Markdown, links, the clock and the
 # translated strings; see `crates/icebreak-text`.
 icebreak-text = { path = "../icebreak-text" }

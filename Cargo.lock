@@ -4035,6 +4035,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "icebreak-app-plugins"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "icebreak-app-account",
+ "icebreak-app-admin",
+ "icebreak-app-conversation",
+ "icebreak-app-state",
+ "icebreak-discord",
+ "icebreak-discord-text",
+ "icebreak-media",
+ "icebreak-plugin-api",
+ "icebreak-plugin-types",
+ "icebreak-plugins",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "icebreak-app-state"
 version = "0.1.0"
 dependencies = [
@@ -4111,6 +4132,7 @@ dependencies = [
  "icebreak-app-admin",
  "icebreak-app-conversation",
  "icebreak-app-expressions",
+ "icebreak-app-plugins",
  "icebreak-app-state",
  "icebreak-audio",
  "icebreak-discord",

@@ -196,7 +196,7 @@ The code is in layers, each seeing only the layers under it:
 | State | `crates/icebreak-app-state/src/{state,action}/` | `Application`, `AppState` and its accessors, `Action`, `Effect`, every area's state types and constants, and the hook tables (`state/hooks.rs`) |
 | Conversation | `crates/icebreak-app-conversation/src/` | the open conversation and what surrounds it: `compose` holds the composer, `aside` shows a Discord thread beside the open channel, `rooms`, `messages`, `members`, `calls`, `threads`, `forum`, `slash`, `session` |
 | Admin, account, expressions | `crates/icebreak-app-{admin,account,expressions}/src/` | server and channel settings and `places`, which builds the menus of Discord servers, categories and channels (admin); profiles, joining, MFA and OAuth (account); GIFs, stickers, polls and reactions (expressions) |
-| Plugins | `application/plugins/`, and `icebreak-app-state/src/plugins/` for the session | the application's side of the plugin system |
+| Plugins | `crates/icebreak-app-plugins/src/`, and `crates/icebreak-app-state/src/plugins/` for the session | the application's side of the plugin system |
 | Assembler | `application/{dispatch,discord_account.rs}` | `dispatch` and `apply`, which route each action and event to the area that handles it, and the sync of the Discord snapshot |
 
 An area's behaviour is a pair of extension traits on `Application`
@@ -337,7 +337,7 @@ own state into the shape the wire carries and implements that trait, `audio.rs`
 gives a plugin its sounds and recordings, `tasks.rs` the runtime behind
 `bridge/tasks.rs`, and `identity.rs`, `presence.rs` and `retention.rs` the people
 and messages it filters. The application's side is
-`crates/icebreak-core/src/application/plugins/`: `mod.rs` turns the system on and
+`crates/icebreak-app-plugins/src/`: `lib.rs` turns the system on and
 off, `calls.rs` does what a plugin asks the application to do, `compose.rs` holds
 the send path's taps, `events.rs` what the system reports back, and `page.rs`
 Settings → Plugins. The interface's is `crates/icebreak-rune-plugins-ui/src/`.
@@ -356,7 +356,7 @@ A change to what a plugin can do usually touches each of these steps:
    host in `network.rs` before doing any work.
 3. **Helper.** What the guest's call becomes in the sandbox is
    `icebreak-plugin-host`'s `runtime/`, and when it runs is the scheduler's.
-4. **Application.** An `Action` goes to `application/plugins/`, which decides
+4. **Application.** An `Action` goes to `crates/icebreak-app-plugins/src/`, which decides
    what the effect is and hands it to the bridge; the answer comes back as an
    event, so a hook that looks synchronous is held in the application rather
    than in a thread.
