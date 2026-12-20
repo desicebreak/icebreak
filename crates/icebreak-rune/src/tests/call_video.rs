@@ -31,9 +31,15 @@ fn a_watched_stream_goes_full_screen_and_back() {
     // Shown large, it offers full screen.
     press(&mut rt, "voice/watching/u1");
     press(&mut rt, "stage/full");
-    assert!(rt.find("voice/full").is_some(), "the stage covers the window");
+    assert!(
+        rt.find("voice/full").is_some(),
+        "the stage covers the window"
+    );
     assert!(rt.find("voice/watching/u1").is_some());
-    assert!(rt.find("voice/video/u1").is_none(), "only the large tile shows");
+    assert!(
+        rt.find("voice/video/u1").is_none(),
+        "only the large tile shows"
+    );
     press(&mut rt, "stage/full");
     assert!(rt.find("voice/full").is_none());
     assert!(rt.find("voice/video/u1").is_some());
