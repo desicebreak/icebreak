@@ -3,7 +3,8 @@
 //! controls (devices, Go Live, the soundboard, someone's volume), and
 //! `slider.rs` the volume track they share.
 
-use icebreak_core::voice::{self, Phase};
+use icebreak_model::voice::Phase;
+use icebreak_model::voice::{Participant, State};
 use rune::{El, row, text};
 
 use icebreak_rune_kit::{
@@ -29,19 +30,19 @@ mod tile_view;
 pub use popups::Popup;
 
 /// The call can be spoken in: connected, or getting back to it.
-pub fn ready(voice: &voice::State) -> bool {
+pub fn ready(voice: &State) -> bool {
     matches!(voice.phase, Phase::Connected | Phase::Reconnecting)
 }
 
 /// Someone heard speaking, as their tile rings green.
-pub fn speaking(person: &voice::Participant) -> bool {
+pub fn speaking(person: &Participant) -> bool {
     person.speaking && !person.muted && person.connected
 }
 
 /// What this account's sharing is doing, in words.
-pub fn share_status(voice: &voice::State) -> &'static str {
-    use icebreak_core::i18n::tr;
-    use voice::SharePhase;
+pub fn share_status(voice: &State) -> &'static str {
+    use icebreak_model::voice::SharePhase;
+    use icebreak_text::i18n::tr;
     match voice.sharing.as_ref().map(|sharing| sharing.phase) {
         Some(SharePhase::Choosing) => tr("Choose what to share"),
         Some(SharePhase::Starting) => tr("Starting your stream..."),
@@ -58,7 +59,7 @@ pub fn can_share(w: &Window) -> bool {
     !state.preview
         && voice.phase == Phase::Connected
         && voice.room.as_deref().is_some_and(|room| {
-            icebreak_core::network::Network::of(room) == icebreak_core::network::Network::Discord
+            icebreak_model::network::Network::of(room) == icebreak_model::network::Network::Discord
         })
 }
 

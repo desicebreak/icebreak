@@ -1,11 +1,9 @@
 //! Two-factor authentication (MFA) verification modal and global status banners
 //! (Discord disconnected, dismissible notices, voice errors).
 
-use icebreak_core::{
-    application::{Action, MfaPrompt},
-    chat::MfaMethod,
-    i18n::{fill, tr},
-};
+use icebreak_app_state::{Action, MfaPrompt};
+use icebreak_protocol::chat::MfaMethod;
+use icebreak_text::i18n::{fill, tr};
 use rune::{Align, El, TextEdit, col, el, row, text, text_input};
 
 use icebreak_rune_kit::{

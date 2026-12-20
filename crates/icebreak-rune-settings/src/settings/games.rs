@@ -4,7 +4,8 @@
 
 use std::path::Path;
 
-use icebreak_core::{application::Action, i18n::tr};
+use icebreak_app_state::Action;
+use icebreak_text::i18n::tr;
 use rune::{El, TextEdit, col, row, text, text_input};
 use serde::{Deserialize, Serialize};
 
@@ -53,7 +54,7 @@ fn blocked_of(prefs: &icebreak_rune_kit::prefs::Prefs) -> Vec<BlockedGame> {
 
 /// Hands both lists to detection, as the window opens.
 pub fn apply(prefs: &icebreak_rune_kit::prefs::Prefs) {
-    icebreak_core::discord::set_custom_games(&games_of(prefs));
+    icebreak_app_state::discord::set_custom_games(&games_of(prefs));
     apply_blocked(&blocked_of(prefs));
 }
 
@@ -63,12 +64,12 @@ fn apply_blocked(list: &[BlockedGame]) {
         .filter(|g| g.on)
         .map(|g| g.name.clone())
         .collect();
-    icebreak_core::discord::set_blocked_games(&on);
+    icebreak_app_state::discord::set_blocked_games(&on);
 }
 
 fn keep_games(w: &mut Window, list: &[(String, String)]) {
     w.prefs.put("game_executables", &list);
-    icebreak_core::discord::set_custom_games(list);
+    icebreak_app_state::discord::set_custom_games(list);
 }
 
 fn keep_blocked(w: &mut Window, list: &[BlockedGame]) {
@@ -465,7 +466,7 @@ fn never(w: &Window, scanning: bool) -> Vec<El> {
                 let ui = &mut w.areas.settings.games;
                 ui.detected = match ui.detected.take() {
                     Some(_) => None,
-                    None => Some(icebreak_core::discord::detected_games()),
+                    None => Some(icebreak_app_state::discord::detected_games()),
                 };
             },
         ));

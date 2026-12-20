@@ -173,7 +173,8 @@ fn a_filter_past_the_longest_search_asks_to_go_back() {
 
 #[test]
 fn the_results_filters_button_opens_the_dialog_on_the_search() {
-    use icebreak_core::{application::Search, chat::SearchSort};
+    use icebreak_app_state::Search;
+    use icebreak_model::chat::SearchSort;
     let mut runtime = preview();
     let place = runtime
         .state

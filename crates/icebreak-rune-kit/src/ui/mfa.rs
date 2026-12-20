@@ -1,6 +1,6 @@
 //! State the window keeps between frames for `view/mfa`.
 
-use icebreak_core::chat::MfaMethod;
+use icebreak_protocol::chat::MfaMethod;
 use rune::TextEdit;
 
 /// Window-local code input for the active MFA prompt.

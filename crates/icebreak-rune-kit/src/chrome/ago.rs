@@ -1,6 +1,6 @@
 //! How long ago, as Discord words it.
 
-use icebreak_core::i18n::{self, tr};
+use icebreak_text::i18n::{self, tr};
 
 /// How long ago `at_ms` was at `now_ms`: seconds, minutes, hours or days,
 /// then `>30d ago` and `>1y ago`.

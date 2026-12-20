@@ -3,7 +3,7 @@
 //! it does, and the rest behind its info button), its switch, a stepper,
 //! a choice of a few, and a note.
 
-use icebreak_core::i18n::tr;
+use icebreak_text::i18n::tr;
 use rune::{El, col, el, row, text};
 
 use super::{

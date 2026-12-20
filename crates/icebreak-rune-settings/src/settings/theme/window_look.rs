@@ -3,10 +3,8 @@
 //! window is. They keep their choices in `layout.toml`; the
 //! icons show from the next start, and Rune keeps its window solid.
 
-use icebreak_core::{
-    desktop::{IconChoice, IconTarget},
-    i18n::{fill, tr, tr_ctx},
-};
+use icebreak_protocol::desktop::{IconChoice, IconTarget};
+use icebreak_text::i18n::{fill, tr, tr_ctx};
 use icebreak_themes::{theme::BUILT_IN, themes::window::Look};
 use rune::{El, col, row, text};
 use serde::{Deserialize, Serialize};

@@ -1,16 +1,15 @@
 //! Plugin detail view inside Settings → Plugins: lifecycle buttons,
 //! capabilities/host grants, per-place scopes, settings form, and logs.
 
-use icebreak_core::{
-    application::{Action, plugins::Action as PluginAction},
-    i18n::tr,
-    plugins::{
-        page::{Installed, Origin, Permission, Request},
-        settings::{Edit, Input as SettingInput, Kind as SettingKind, Setting, Value},
-    },
-};
+use icebreak_app_plugins::Action as PluginAction;
+use icebreak_app_state::Action;
 use icebreak_plugin_api::PluginId;
+use icebreak_plugins_ui::{
+    page::{Installed, Origin, Permission, Request},
+    settings::{Edit, Input as SettingInput, Kind as SettingKind, Setting, Value},
+};
 use icebreak_rune_plugins_ui::WindowPlugins;
+use icebreak_text::i18n::tr;
 use rune::{El, col, el, row, text, text_input};
 
 use super::status_color;
@@ -401,7 +400,7 @@ fn render_setting(w: &Window, plugin: &Installed, setting: &Setting, enabled: bo
                     icebreak_rune_plugins_ui::tree::render(
                         w,
                         &plugin_id,
-                        icebreak_core::plugins::slots::Slot::SettingsPage,
+                        icebreak_plugins_ui::slots::Slot::SettingsPage,
                         tree,
                     ),
                 );

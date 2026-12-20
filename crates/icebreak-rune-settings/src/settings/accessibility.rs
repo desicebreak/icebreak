@@ -3,7 +3,7 @@
 //! Between Message Groups, and reduced motion with when GIFs, emoji and
 //! stickers play. Kept in `layout.toml`.
 
-use icebreak_core::i18n::tr;
+use icebreak_text::i18n::tr;
 use rune::{El, TextStyle, col, row, text};
 
 use super::{

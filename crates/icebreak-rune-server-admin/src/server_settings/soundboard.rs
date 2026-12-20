@@ -2,11 +2,9 @@
 //! sounds, edit name/volume/emoji, and delete with confirmation.
 
 use crate::server_settings::state::WindowServerSettingsState;
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{Action, ServerSettings, SoundInput, SoundboardPage},
-    i18n::{fill, tr, trn},
-};
+use icebreak_app_admin::prelude::*;
+use icebreak_app_state::{Action, ServerSettings, SoundInput, SoundboardPage};
+use icebreak_text::i18n::{fill, tr, trn};
 use rune::{El, col, el, row, text};
 
 use super::over;

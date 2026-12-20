@@ -17,7 +17,7 @@ use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 mod drag;
 mod tile;
 
-use icebreak_core::application::{Action, DmScreen, Navigation};
+use icebreak_app_state::{Action, DmScreen, Navigation};
 use icebreak_themes::themes::package::art::ArtSurface;
 use rune::{El, ScrollSpec, col, el};
 

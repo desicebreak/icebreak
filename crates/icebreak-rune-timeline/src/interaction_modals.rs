@@ -1,10 +1,8 @@
 //! Modal views for bot select menus (`AppState::select_menu`) and bot forms
 //! (`AppState::interaction_modal`).
 
-use icebreak_core::{
-    application::{Action, InteractionModal, ModalField, SelectMenu},
-    i18n::{self, tr},
-};
+use icebreak_app_state::{Action, InteractionModal, ModalField, SelectMenu};
+use icebreak_text::i18n::{self, tr};
 use rune::{Align, El, ScrollSpec, col, el, row, text, text_input};
 
 use icebreak_rune_kit::widgets::{Kind, button, line, small_button};

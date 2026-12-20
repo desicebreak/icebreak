@@ -1,11 +1,8 @@
 //! The Requests screen: incoming friend requests and message requests, sent
 //! friend requests, and spam folded away.
 
-use icebreak_core::{
-    application::{Action, AppState},
-    discord,
-    i18n::{self, tr},
-};
+use icebreak_app_state::{Action, AppState, discord};
+use icebreak_text::i18n::{self, tr};
 use rune::{El, ScrollSpec, Tx, col, row, text};
 
 use icebreak_rune_kit::widgets::{Kind, avatar, line, small_button};

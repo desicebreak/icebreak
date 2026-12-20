@@ -9,10 +9,8 @@
 //! `animated_width`); the plugin hears `pane_fold` as a pane unrolls, folds,
 //! is pinned or unpinned.
 
-use icebreak_core::{
-    application::Action,
-    plugins::prefs::{Fold, FoldPane},
-};
+use icebreak_app_state::Action;
+use icebreak_plugins_ui::prefs::{Fold, FoldPane};
 use rune::{Curve, Easing, El, Shadow, el, row};
 
 use super::sliver;
@@ -104,7 +102,7 @@ impl WindowPluginsFold for Window {
             .state
             .plugin_slots
             .as_deref_mut()
-            .map(icebreak_core::plugins::slots::Slots::take_pin_acts)
+            .map(icebreak_plugins_ui::slots::Slots::take_pin_acts)
             .unwrap_or_default();
         for (pane, pinned) in pins {
             let state = self.plugins_ui.folds.state_mut(pane);

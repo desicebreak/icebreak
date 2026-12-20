@@ -7,10 +7,8 @@ use crate::keybinds::WindowKeybinds;
 use crate::keybinds::record::WindowKeybindsRecord;
 use std::sync::LazyLock;
 
-use icebreak_core::{
-    i18n::tr,
-    keybinds::{Action, Binding},
-};
+use icebreak_protocol::keybinds::{Action, Binding};
+use icebreak_text::i18n::tr;
 use rune::{El, col, row, text};
 
 use super::{form, toggle_row};

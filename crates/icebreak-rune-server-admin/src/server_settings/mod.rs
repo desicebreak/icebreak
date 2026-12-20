@@ -26,12 +26,10 @@ mod template;
 
 pub use state::Drop;
 
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{Action, AuditInput, OwnershipInput, ServerSettings, SettingsPage},
-    chat::SettingsSection,
-    i18n::tr,
-};
+use icebreak_app_admin::prelude::*;
+use icebreak_app_state::{Action, AuditInput, OwnershipInput, ServerSettings, SettingsPage};
+use icebreak_protocol::chat::SettingsSection;
+use icebreak_text::i18n::tr;
 use rune::{El, ScrollSpec, col, row, text};
 
 use icebreak_rune_kit::widgets::{Kind, line, small_button};

@@ -7,7 +7,7 @@ use crate::plugins::column::WindowPluginsColumn;
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 use std::collections::BTreeSet;
 
-use icebreak_core::application::Action;
+use icebreak_app_state::Action;
 use rune::{El, Tx};
 
 use icebreak_rune_kit::layer::Layer;

@@ -4,7 +4,7 @@
 //! window's entries have no note of it in `layout.toml` yet, so it is read
 //! from the entry once. The entry's own command is the only record.
 
-use icebreak_core::desktop::Autostart;
+use icebreak_protocol::desktop::Autostart;
 
 /// How the entry named `name` (the `Run` value on Windows, the app id on
 /// Linux) starts Icebreak; the window where it can't be read.

@@ -5,11 +5,10 @@
 use icebreak_rune_plugins_ui::WindowPlugins;
 mod detail;
 
-use icebreak_core::{
-    application::{Action, plugins::Action as PluginAction},
-    i18n::tr,
-    plugins::page::{Helper, Installed, Request, Status, Tone},
-};
+use icebreak_app_plugins::Action as PluginAction;
+use icebreak_app_state::Action;
+use icebreak_plugins_ui::page::{Helper, Installed, Request, Status, Tone};
+use icebreak_text::i18n::tr;
 use rune::{El, col, el, row, text, text_input};
 
 use icebreak_rune_kit::{

@@ -6,7 +6,7 @@
 //! `popout/person/{id}`); Stay On Top is the window's level, and Return to
 //! Icebreak, or closing it, brings the tile back to the stage.
 
-use icebreak_core::i18n::tr;
+use icebreak_text::i18n::tr;
 use rune::{Cx, El, SharedWindowSpec, Tx, col, el, row, text};
 
 use super::{
@@ -161,7 +161,7 @@ pub trait WindowCallPopoutWindow {
     /// Stay On Top: the window's level, flipped.
     fn popout_on_top(&mut self, tile: &Focus);
     fn popout_watch(&mut self, user: &str);
-    fn popout_command(&mut self, command: icebreak_core::voice::Command);
+    fn popout_command(&mut self, command: icebreak_model::voice::Command);
     /// Closes the windows of the tiles once the call is over.
     fn sync_popouts(&mut self);
 }
@@ -195,13 +195,13 @@ impl WindowCallPopoutWindow for Window {
     }
 
     fn popout_watch(&mut self, user: &str) {
-        self.dispatch(icebreak_core::application::Action::Voice(
-            icebreak_core::voice::Command::Watch(user.to_owned()),
+        self.dispatch(icebreak_app_state::Action::Voice(
+            icebreak_model::voice::Command::Watch(user.to_owned()),
         ));
     }
 
-    fn popout_command(&mut self, command: icebreak_core::voice::Command) {
-        self.dispatch(icebreak_core::application::Action::Voice(command));
+    fn popout_command(&mut self, command: icebreak_model::voice::Command) {
+        self.dispatch(icebreak_app_state::Action::Voice(command));
     }
 
     fn sync_popouts(&mut self) {

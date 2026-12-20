@@ -136,13 +136,13 @@ mod tests {
 
     #[test]
     fn every_icon_a_plugin_may_name_is_drawn() {
-        for name in icebreak_core::plugins::ui::ICONS {
+        for name in icebreak_plugins_ui::ui::ICONS {
             assert!(kit_icon(name).is_some(), "no icon for {name}");
         }
         assert!(kit_icon("no-such-icon").is_none());
         assert_eq!(
             KIT.len(),
-            icebreak_core::plugins::ui::ICONS.len(),
+            icebreak_plugins_ui::ui::ICONS.len(),
             "an icon Icebreak draws that no plugin may name"
         );
     }

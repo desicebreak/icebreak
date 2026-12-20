@@ -25,7 +25,7 @@
 
 use std::ffi::OsString;
 
-use icebreak_core::desktop::Autostart;
+use icebreak_protocol::desktop::Autostart;
 use rune::login_item::{self, LoginItemOptions, LoginItemStatus};
 
 use icebreak_rune_kit::window::Window;

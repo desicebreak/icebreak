@@ -1,4 +1,4 @@
-//! The desktop around the window (`icebreak_core::desktop`, which the root
+//! The desktop around the window (`icebreak_protocol::desktop`, which the root
 //! crate's `src/desktop.rs` fills in): the tray and its menu, closing into
 //! it, notifications and what a click on one opens, a later start of
 //! Icebreak handing over its link, the tray's Check for updates and
@@ -8,16 +8,16 @@
 
 use crate::area::display::WindowAreaDisplay2;
 use crate::keybinds_heard::WindowKeybindsHeard;
+use icebreak_model::voice::Command;
 use icebreak_rune_settings::autostart::WindowAutostart;
 use icebreak_rune_settings::desktop_scheme::WindowDesktopScheme;
 use icebreak_rune_settings::updates::WindowUpdates;
 
-use icebreak_core::{
-    application::Action,
+use icebreak_app_state::Action;
+use icebreak_audio::sounds::{self, Sound};
+use icebreak_protocol::{
     chat::Alert,
     desktop::{ABOUT, Heard, TrayChoice},
-    sounds::{self, Sound},
-    voice,
 };
 use rune::{AppHandle, CloseResponse, Tx};
 
@@ -27,8 +27,9 @@ mod release;
 #[cfg(desktop)]
 pub use release::release_discord_links;
 
-pub use crate::ui::desktop::Around;
-use crate::{activation::Token, window::Window};
+use crate::window::Window;
+use icebreak_rune_kit::activation::Token;
+pub use icebreak_rune_kit::ui::desktop::Around;
 use icebreak_rune_settings::settings::Section;
 
 /// What the desktop heard that must happen even while the window is
@@ -111,7 +112,7 @@ impl WindowDesktop for Window {
         };
         self.around.started = true;
         let desktop = self.around.desktop.clone();
-        self.around.custom_sounds = crate::custom_sounds::load(self.client.root());
+        self.around.custom_sounds = icebreak_rune_kit::custom_sounds::load(self.client.root());
         icebreak_rune_settings::settings::apply_rings(self);
         desktop.start(tell.clone());
         icebreak_rune_settings::legacy::retarget_defaults(&format!("{}.desktop", desktop.app_id()));
@@ -131,7 +132,7 @@ impl WindowDesktop for Window {
                 choice,
                 token.clone(),
             );
-            self.around.notifier = Some(crate::notify::start(tell, token));
+            self.around.notifier = Some(icebreak_rune_kit::notify::start(tell, token));
         } else {
             self.around.tray = desktop.tray(tell.clone(), root, source, choice);
             self.around.notifier = desktop.notifier(root, tell);
@@ -161,7 +162,7 @@ impl WindowDesktop for Window {
     fn heard(&mut self, heard: Heard) {
         match heard {
             Heard::Tray(TrayChoice::Disconnect) => {
-                self.dispatch(Action::Voice(voice::Command::Leave));
+                self.dispatch(Action::Voice(Command::Leave));
             }
             Heard::Tray(TrayChoice::Available) => {
                 // Without a tray to open it from, the window can't stay closed.
@@ -265,11 +266,11 @@ impl WindowDesktop for Window {
         };
         // A click on a notification that started Icebreak, or reached it as a
         // link, opens what a click on it does.
-        if let Some(room) = crate::notify::room_of_link(&link) {
+        if let Some(room) = icebreak_rune_kit::notify::room_of_link(&link) {
             self.heard(Heard::Opened(room));
             return;
         }
-        match crate::links::discord_action(self.client.state(), &link) {
+        match icebreak_rune_kit::links::discord_action(self.client.state(), &link) {
             Some(action) => self.dispatch(action),
             None => tracing::warn!("a later start handed Icebreak a link it can't open"),
         }
@@ -314,7 +315,7 @@ impl WindowDesktop for Window {
         let gain = prefs.gain(sound) * share.clamp(0.0, 1.0);
         if prefs.custom_sound_set {
             let slot = icebreak_themes::themes::media::SoundSlot::of_sound(sound);
-            if prefs.custom_choice(slot) == crate::custom_sounds::Choice::File
+            if prefs.custom_choice(slot) == icebreak_rune_kit::custom_sounds::Choice::File
                 && let Some(samples) = self.around.custom_sounds.get(&slot)
             {
                 sounds::play_decoded(samples.clone(), gain, voice.speaker.as_deref());

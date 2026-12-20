@@ -2,13 +2,10 @@
 //! filtered by user and action, a row opening its numbered lines, older
 //! entries loading at the list's end.
 
-use icebreak_core::{
-    application::{
-        AUDIT_ACTIONS, Action, AuditInput, AuditKind, AuditLogPage, AuditSpan, AuditWords,
-    },
-    clock,
-    i18n::tr,
+use icebreak_app_state::{
+    AUDIT_ACTIONS, Action, AuditInput, AuditKind, AuditLogPage, AuditSpan, AuditWords,
 };
+use icebreak_text::{clock, i18n::tr};
 use rune::{El, Span, col, el, rich, row, text};
 
 use super::{

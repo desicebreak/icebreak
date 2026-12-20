@@ -2,7 +2,7 @@
 //! under the conversation, chosen, closed, added to, reordered by drag and
 //! given the plugin's rows on a right click.
 
-use icebreak_core::plugins::{
+use icebreak_plugins_ui::{
     Input, TabAct,
     prefs::{Numbers, Pref, StripPlace, Tab, TabStrip},
     slots::{Output, Slots},

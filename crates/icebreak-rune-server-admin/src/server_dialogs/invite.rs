@@ -1,10 +1,8 @@
 //! The invite link to a server or channel: the link with Copy, how long it
 //! lasts and how often it works, and the choices for a new one.
 
-use icebreak_core::{
-    application::{Action, INVITE_AGES, INVITE_USES, InviteDialog},
-    i18n::{self, later, tr},
-};
+use icebreak_app_state::{Action, INVITE_AGES, INVITE_USES, InviteDialog};
+use icebreak_text::i18n::{self, later, tr};
 use rune::{El, row, text};
 
 use super::{WIDE, choices, frame};

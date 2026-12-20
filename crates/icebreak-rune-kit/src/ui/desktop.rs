@@ -2,14 +2,14 @@
 
 use crate::activation::Token;
 use crate::window::Window;
-use icebreak_core::chat::Alert;
-use icebreak_core::desktop::Desktop;
-use icebreak_core::desktop::IconChoice;
-use icebreak_core::desktop::IconTarget;
-use icebreak_core::desktop::Nothing;
-use icebreak_core::desktop::Notifier;
-use icebreak_core::desktop::Tray;
-use icebreak_core::runtime::BackgroundTask;
+use icebreak_protocol::chat::Alert;
+use icebreak_protocol::desktop::Desktop;
+use icebreak_protocol::desktop::IconChoice;
+use icebreak_protocol::desktop::IconTarget;
+use icebreak_protocol::desktop::Nothing;
+use icebreak_protocol::desktop::Notifier;
+use icebreak_protocol::desktop::Tray;
+use icebreak_protocol::runtime::BackgroundTask;
 use rune::AppHandle;
 use std::sync::Arc;
 

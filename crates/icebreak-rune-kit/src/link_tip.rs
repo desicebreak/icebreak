@@ -1,9 +1,9 @@
 //! Where a link really goes, shown on hover and before leaving: its host
 //! as the network sees it, the address of a masked link, and a warning when
 //! the link's text names another site or its host mixes alphabets. The facts
-//! come from `icebreak_core::link_host`; this words them.
+//! come from `icebreak_text::link_host`; this words them.
 
-use icebreak_core::{
+use icebreak_text::{
     i18n::{self, tr},
     link_host::{self, Destination},
     links,

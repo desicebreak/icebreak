@@ -9,12 +9,10 @@ mod post_form;
 
 pub use post_bar::post_bar;
 
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{Action, ForumInfo, ForumView},
-    chat::{ChatRoom, Permission},
-    i18n::tr,
-};
+use icebreak_app_account::prelude::*;
+use icebreak_app_state::{Action, ForumInfo, ForumView};
+use icebreak_model::chat::{ChatRoom, Permission};
+use icebreak_text::i18n::tr;
 use rune::{Align, El, ScrollSpec, TextEdit, col, el, row, text, text_input};
 
 use icebreak_rune_kit::widgets::{Kind, line, small_button};

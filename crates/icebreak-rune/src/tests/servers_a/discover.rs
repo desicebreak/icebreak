@@ -1,4 +1,4 @@
-use icebreak_core::chat::DiscoverableServer;
+use icebreak_model::chat::DiscoverableServer;
 
 use super::settle;
 use crate::tests::{press, preview};

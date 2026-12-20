@@ -5,13 +5,12 @@
 //! soundboard, camera and share buttons; and what went wrong, with a way to
 //! dismiss it.
 
+use icebreak_model::voice::{Participant, SharePhase, Sharing};
 use std::time::{Duration, Instant};
 
-use icebreak_core::{
-    application::Action,
-    i18n::{self, tr},
-    voice::{self, CameraPhase, Command, Phase},
-};
+use icebreak_app_state::Action;
+use icebreak_model::voice::{CameraPhase, Command, Phase};
+use icebreak_text::i18n::{self, tr};
 use rune::{El, PointerPress, col, row, text};
 
 use super::{
@@ -115,10 +114,10 @@ pub fn view(w: &Window) -> Option<El> {
     }
     let mut top = row().w_full().gap(6.0).items_center().child(status);
     let discord = voice.room.as_deref().is_some_and(|room| {
-        icebreak_core::network::Network::of(room) == icebreak_core::network::Network::Discord
+        icebreak_model::network::Network::of(room) == icebreak_model::network::Network::Discord
     });
     if active && discord {
-        let on = w.prefs.voice.noise_suppression != icebreak_core::noise::Suppressor::Off;
+        let on = w.prefs.voice.noise_suppression != icebreak_audio::noise::Suppressor::Off;
         top = top.child(control(
             look,
             "voice/noise",
@@ -230,10 +229,10 @@ fn detail_line(w: &Window) -> El {
 
 /// This account's screen in the dock: LIVE, or how it's starting, and whom
 /// it streams to; and stopping it.
-fn sharing_line(w: &Window, sharing: &voice::Sharing) -> El {
+fn sharing_line(w: &Window, sharing: &Sharing) -> El {
     let look = &w.look;
     let voice = &w.client.state().voice;
-    let live = sharing.phase == voice::SharePhase::Live;
+    let live = sharing.phase == SharePhase::Live;
     let watchers = sharing.viewers.len();
     let words = if !live {
         super::share_status(voice).to_owned()
@@ -301,7 +300,7 @@ fn people(w: &Window) -> Option<El> {
 /// Someone in the call: their picture, their name, bold while they speak,
 /// and their mic and headphone marks. A click opens their card, a right
 /// click their voice menu.
-fn person_row(w: &Window, person: &voice::Participant) -> El {
+fn person_row(w: &Window, person: &Participant) -> El {
     let look = &w.look;
     let speaking = super::speaking(person);
     let ink = if speaking { look.text } else { look.secondary };

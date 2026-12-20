@@ -7,16 +7,14 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use icebreak_core::{
-    application::Action,
-    desktop::{IconChoice, IconTarget},
-    i18n::{Language, set_language},
-    layout_file::{self, LAYOUT},
-    sounds::{self, Sound, SoundSet},
-};
+use icebreak_app_state::Action;
+use icebreak_audio::sounds::{self, Sound, SoundSet};
+use icebreak_core::layout_file::{self, LAYOUT};
+use icebreak_protocol::desktop::{IconChoice, IconTarget};
+use icebreak_text::i18n::{Language, set_language};
 use toml::{Table, Value};
 
-use icebreak_core::keybinds::{Action as KeybindAction, Binding, Shortcut};
+use icebreak_protocol::keybinds::{Action as KeybindAction, Binding, Shortcut};
 
 use crate::voice_prefs::{InputMode, VoicePrefs};
 
@@ -375,7 +373,7 @@ impl Prefs {
         } else {
             InputMode::VoiceActivity
         };
-        icebreak_core::push_to_talk::set_on(on);
+        icebreak_audio::push_to_talk::set_on(on);
         let mode = if on { "push_to_talk" } else { "voice_activity" };
         self.raw
             .insert("input_mode".into(), Value::String(mode.into()));
@@ -556,8 +554,8 @@ impl Prefs {
     }
 
     #[cfg(feature = "plugins")]
-    pub fn set_noise_suppression(&mut self, suppressor: icebreak_core::noise::Suppressor) {
-        icebreak_core::noise::set(suppressor);
+    pub fn set_noise_suppression(&mut self, suppressor: icebreak_audio::noise::Suppressor) {
+        icebreak_audio::noise::set(suppressor);
         self.set_value("noise_suppression", &suppressor);
     }
 

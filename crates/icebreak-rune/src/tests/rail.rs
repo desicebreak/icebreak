@@ -4,7 +4,7 @@
 use icebreak_rune_kit::rail_folders::WindowAreaRail;
 use std::sync::Arc;
 
-use icebreak_core::chat::ServerFolder;
+use icebreak_model::chat::ServerFolder;
 use rune::Runtime;
 
 use super::{press, preview, settled};

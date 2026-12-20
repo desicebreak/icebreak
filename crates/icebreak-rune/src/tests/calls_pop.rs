@@ -4,7 +4,7 @@
 use icebreak_rune_calls::call::popout_window::WindowCallPopoutWindow;
 use std::sync::Arc;
 
-use icebreak_core::application::Action;
+use icebreak_app_state::Action;
 use rune::Runtime;
 
 use super::{press, preview};
@@ -20,7 +20,7 @@ fn in_call() -> Runtime<Window> {
             .iter_mut()
             .find(|r| r.voice)
             .expect("preview has a voice channel");
-        Arc::make_mut(room).network = icebreak_core::network::Network::Discord;
+        Arc::make_mut(room).network = icebreak_model::network::Network::Discord;
         room.id.clone()
     };
     runtime.state.dispatch(Action::Open(room));

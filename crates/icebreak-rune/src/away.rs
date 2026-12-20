@@ -8,7 +8,7 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-use icebreak_core::application::Action;
+use icebreak_app_state::Action;
 use rune::{Tx, WakeKey};
 
 use crate::window::Window;
@@ -101,14 +101,14 @@ impl WindowAway for Window {
             return;
         }
         let mut system = crate::shell::system_idle_time();
-        if system.is_none() && crate::idle::APPLIES {
+        if system.is_none() && icebreak_rune_kit::idle::APPLIES {
             let desktop = self.around.shared();
             match self.away.fallback.read(desktop, self.client.runtime()) {
-                crate::idle::Reading::Pending => {
-                    tx.wake_at_key(AWAY_WAKE, now + crate::idle::AGAIN);
+                icebreak_rune_kit::idle::Reading::Pending => {
+                    tx.wake_at_key(AWAY_WAKE, now + icebreak_rune_kit::idle::AGAIN);
                     return;
                 }
-                crate::idle::Reading::Idle(idle) => system = idle,
+                icebreak_rune_kit::idle::Reading::Idle(idle) => system = idle,
             }
         }
         let last = last_input(last_win, system, now_ms);

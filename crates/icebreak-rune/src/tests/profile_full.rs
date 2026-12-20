@@ -2,10 +2,8 @@
 
 use std::sync::Arc;
 
-use icebreak_core::{
-    application::ProfileView,
-    chat::{Profile, ProfileFriend, ProfileGame, ProfileServer, ProfileWidget},
-};
+use icebreak_app_state::ProfileView;
+use icebreak_model::chat::{Profile, ProfileFriend, ProfileGame, ProfileServer, ProfileWidget};
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::{press, preview};
@@ -124,7 +122,7 @@ fn more_actions_offers_copying_the_user_id() {
 
 #[test]
 fn an_activitys_menu_shows_all_activity_or_its_privacy() {
-    use icebreak_core::icebreak_discord::activity::{Activity, Kind};
+    use icebreak_discord_proto::activity::{Activity, Kind};
     let mut runtime = preview();
     let mut profile = person();
     profile.activities = vec![Activity::new(Kind::Playing, "Chess")].into();

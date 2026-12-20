@@ -2,12 +2,14 @@
 //! root crate's watcher where the desktop lets it watch keys in every app,
 //! and heard in this window too ([`heard`]), which runs them while no
 //! other app hears the key. What a keybind is, and how it's kept, is the
-//! core's (`icebreak_core::keybinds`); what's watched is `layout.toml`'s
+//! core's (`icebreak_protocol::keybinds`); what's watched is `layout.toml`'s
 //! ([`crate::voice_prefs`]).
 
+use icebreak_model::voice::Command;
 use std::sync::Arc;
 
-use icebreak_core::{application::Action as CoreAction, keybinds::Action, voice};
+use icebreak_app_state::Action as CoreAction;
+use icebreak_protocol::keybinds::Action;
 
 pub mod record;
 
@@ -76,11 +78,11 @@ impl WindowKeybinds for Window {
         match action {
             Action::ToggleMute => {
                 let muted = voice.muted;
-                self.dispatch(CoreAction::Voice(voice::Command::Mute(!muted)));
+                self.dispatch(CoreAction::Voice(Command::Mute(!muted)));
             }
             Action::ToggleDeafen => {
                 let deafened = voice.deafened;
-                self.dispatch(CoreAction::Voice(voice::Command::Deafen(!deafened)));
+                self.dispatch(CoreAction::Voice(Command::Deafen(!deafened)));
             }
             Action::ToggleVoiceMode => {
                 let talk = !self.prefs.voice.push_to_talk();

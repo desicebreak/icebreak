@@ -4,10 +4,10 @@
 //! for Discord's answer and shows why not.
 
 use crate::server_settings::state::WindowServerSettingsState;
-use icebreak_core::{
-    application::{Action, DeleteAsk, Ownership, OwnershipInput, ServerSettings, TransferAsk},
-    i18n::{self, later, tr},
+use icebreak_app_state::{
+    Action, DeleteAsk, Ownership, OwnershipInput, ServerSettings, TransferAsk,
 };
+use icebreak_text::i18n::{self, later, tr};
 use rune::{El, Span, col, el, rich, row, text};
 
 use super::over;

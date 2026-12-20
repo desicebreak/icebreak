@@ -2,7 +2,7 @@
 //! window with its head, a card of settings with its rows, and a row of
 //! choices for the window's own state.
 
-use icebreak_core::i18n::tr;
+use icebreak_text::i18n::tr;
 use rune::{El, col, el, row, text};
 
 use crate::{form, widgets::line};

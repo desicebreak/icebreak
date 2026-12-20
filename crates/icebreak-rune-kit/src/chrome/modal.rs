@@ -70,7 +70,7 @@ pub fn choice(
         button(
             &w.look,
             &format!("{key}/cancel"),
-            icebreak_core::i18n::tr("Cancel"),
+            icebreak_text::i18n::tr("Cancel"),
             Kind::Plain,
             Some(cancel),
         ),

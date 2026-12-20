@@ -12,7 +12,7 @@
 //! already closes them one by one; Back is Escape, so it pops the topmost
 //! of all of them through the same chain.
 
-use icebreak_core::application::Action;
+use icebreak_app_state::Action;
 use rune::{BackGestureEvent, El, Tx};
 
 pub use crate::ui::mobile::Layout;

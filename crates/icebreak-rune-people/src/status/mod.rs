@@ -7,11 +7,10 @@
 
 pub mod editor;
 
-use icebreak_core::{
-    application::Action,
-    chat::{AccountPresence, DiscordAccount, Playing, Presence},
-    i18n::{self, later, tr},
-};
+use icebreak_app_state::Action;
+use icebreak_model::chat::{AccountPresence, Playing, Presence};
+use icebreak_protocol::chat::DiscordAccount;
+use icebreak_text::i18n::{self, later, tr};
 use rune::{El, ScrollSpec, col, el, row, text};
 
 pub use icebreak_rune_kit::ui::status::Popover;

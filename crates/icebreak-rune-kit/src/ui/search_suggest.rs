@@ -1,6 +1,7 @@
 //! The people and channels a search's words may name.
 
-use icebreak_core::{application::AppState, discord, mention};
+use icebreak_app_state::{AppState, discord};
+use icebreak_text::mention;
 
 use crate::ui::search_filters::{Chosen, Face};
 

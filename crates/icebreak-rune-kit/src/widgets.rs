@@ -1,7 +1,7 @@
 //! The small pieces the views share: buttons, a line, an avatar's
 //! initials, a count pill. More come as the views that use them do.
 
-use icebreak_core::chat::Presence;
+use icebreak_model::chat::Presence;
 use rune::{Color, El, col, el, row, text};
 
 use crate::{
@@ -162,7 +162,7 @@ pub fn count_pill(look: &Look, count: u64) -> El {
 
 pub fn group_avatar(
     w: &Window,
-    avatars: &[icebreak_core::chat::GroupAvatar; 2],
+    avatars: &[icebreak_model::chat::GroupAvatar; 2],
     side: f32,
     ring: Color,
 ) -> El {

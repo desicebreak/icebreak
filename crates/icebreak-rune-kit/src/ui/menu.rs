@@ -1,14 +1,14 @@
 //! State the window keeps between frames for `view/menu`, `view/menu/notify`.
 
-use icebreak_core::application::MUTE_TIMES;
-use icebreak_core::application::MenuChoice;
-use icebreak_core::chat::Muting;
-use icebreak_core::chat::NotificationChange;
-use icebreak_core::chat::Notifications;
-use icebreak_core::chat::NotifyLevel;
-use icebreak_core::clock;
-use icebreak_core::i18n;
-use icebreak_core::i18n::tr;
+use icebreak_app_state::MUTE_TIMES;
+use icebreak_app_state::MenuChoice;
+use icebreak_model::chat::Muting;
+use icebreak_model::chat::NotificationChange;
+use icebreak_model::chat::Notifications;
+use icebreak_model::chat::NotifyLevel;
+use icebreak_text::clock;
+use icebreak_text::i18n;
+use icebreak_text::i18n::tr;
 use std::borrow::Cow;
 
 /// What a row does when chosen.

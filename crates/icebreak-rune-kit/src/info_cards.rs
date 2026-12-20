@@ -3,11 +3,9 @@
 //! (what it is, and Go to server). Each closes on Escape or a click outside;
 //! what they show is the core's.
 
-use icebreak_core::{
-    application::{Action, Navigation},
-    chat::ProfileServer,
-    i18n::{self, tr},
-};
+use icebreak_app_state::{Action, Navigation};
+use icebreak_model::chat::ProfileServer;
+use icebreak_text::i18n::{self, tr};
 use rune::{Align, El, ScrollSpec, Side, col, el, row, text};
 
 use crate::widgets::initials;

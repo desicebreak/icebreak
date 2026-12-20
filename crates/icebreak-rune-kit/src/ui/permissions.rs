@@ -1,6 +1,6 @@
 //! State the window keeps between frames for `permissions`.
 
-use icebreak_core::application::Action;
+use icebreak_app_state::Action;
 
 /// The action that waited for the microphone's prompt, if one did.
 #[derive(Default)]

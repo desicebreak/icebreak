@@ -2,7 +2,8 @@
 //! uses what only Icebreak draws, such as a table: Discord's own app shows it
 //! as typed.
 
-use icebreak_core::{chat::ChatRoom, discord_markdown, i18n::tr, network::Network};
+use icebreak_model::{chat::ChatRoom, network::Network};
+use icebreak_text::{discord_markdown, i18n::tr};
 use rune::{El, text};
 
 use icebreak_rune_kit::{look::type_, window::Window};

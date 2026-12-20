@@ -4,15 +4,17 @@
 //! whose `poll` takes them ([`Pump::next`]). No timer polls: an idle window
 //! does nothing until something arrives.
 
+use icebreak_media::decoders::decode_picture;
 use std::{
     path::PathBuf,
     sync::mpsc::{Receiver, Sender, channel},
 };
 
-use icebreak_core::{
-    chat::{self, Event, Picture, ServerPicture},
+use icebreak_discord_text::discord_link::Progress;
+use icebreak_model::chat::Picture;
+use icebreak_protocol::{
+    chat::{Event, ServerPicture},
     desktop::{Heard, Tell},
-    discord_link::Progress,
     runtime::{BackgroundRuntime, BackgroundTask},
 };
 use rune::Waker;
@@ -39,7 +41,7 @@ pub enum Inbound {
     /// A picture chosen in the system's file dialog for a server's settings (by local path).
     Picked(ServerPicture, PathBuf),
     /// A picture chosen for the account's own profile.
-    ProfilePicked(icebreak_core::chat::ProfilePicture, PathBuf),
+    ProfilePicked(icebreak_protocol::chat::ProfilePicture, PathBuf),
     /// An icon chosen for a server being made or a group being edited.
     PickedIcon(DialogIcon, PathBuf),
     /// An audio file chosen in the system's file dialog for the server soundboard.
@@ -67,7 +69,7 @@ pub enum Inbound {
         value: String,
     },
     /// Audio and camera devices listed off the UI thread.
-    Devices(Result<icebreak_core::voice::Devices, String>),
+    Devices(Result<icebreak_model::voice::Devices, String>),
     /// What the desktop heard: the tray, a notification's click, a later
     /// start of Icebreak.
     Heard(Heard),
@@ -85,7 +87,7 @@ pub enum Inbound {
     PluginOpened {
         plugin: icebreak_plugin_api::PluginId,
         call: u64,
-        opened: Result<Option<icebreak_core::application::plugins::OpenedFile>, String>,
+        opened: Result<Option<icebreak_app_plugins::OpenedFile>, String>,
     },
     #[cfg(feature = "plugins")]
     PluginFile(PathBuf),
@@ -219,7 +221,7 @@ impl Pump {
             let picture = tokio::task::spawn_blocking(move || {
                 std::fs::read(&target)
                     .ok()
-                    .and_then(|data| chat::decode_picture(&data, 240, 240))
+                    .and_then(|data| decode_picture(&data, 240, 240))
                     .map(std::sync::Arc::new)
             })
             .await
@@ -277,7 +279,7 @@ impl Pump {
         };
         let sender = self.sender.clone();
         self.devices = Some(runtime.spawn(async move {
-            let result = tokio::task::spawn_blocking(icebreak_core::voice::list_devices)
+            let result = tokio::task::spawn_blocking(icebreak_media::voice_devices::list_devices)
                 .await
                 .map_err(|e| e.to_string())
                 .and_then(|r| r.map_err(|e| e.to_string()));

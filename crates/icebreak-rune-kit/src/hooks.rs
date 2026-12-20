@@ -6,7 +6,7 @@
 
 use std::sync::OnceLock;
 
-use icebreak_core::sounds::Sound;
+use icebreak_audio::sounds::Sound;
 use rune::{KeyEvent, Tx};
 
 use crate::{ui::settings::Section, window::Window};

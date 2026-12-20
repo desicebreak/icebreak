@@ -10,10 +10,8 @@ use std::{
     sync::Arc,
 };
 
-use icebreak_core::{
-    i18n::{fill, tr},
-    sounds::{RATE, Sound},
-};
+use icebreak_audio::sounds::{RATE, Sound};
+use icebreak_text::i18n::{fill, tr};
 use icebreak_themes::themes::media::{self, SoundSlot};
 
 pub type CustomSounds = BTreeMap<SoundSlot, Arc<[i16]>>;

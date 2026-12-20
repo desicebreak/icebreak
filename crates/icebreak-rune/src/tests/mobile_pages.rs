@@ -1,10 +1,8 @@
 //! The compact layout's pages over the conversation: a dialog that is a
 //! page, and a panel that fills the window.
 
-use icebreak_core::{
-    application::{Action, Navigation, NewDm},
-    chat::Contact,
-};
+use icebreak_app_state::{Action, Navigation, NewDm};
+use icebreak_model::chat::Contact;
 
 use super::{
     mobile_nav::{back, phone},

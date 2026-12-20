@@ -2,7 +2,7 @@
 //! and times, kept in `layout.toml` and handed
 //! to the core's clock.
 
-use icebreak_core::{
+use icebreak_text::{
     clock::{self, DateFormat},
     i18n::{Language, later, tr},
 };
@@ -32,7 +32,7 @@ pub(super) fn apply_clock(prefs: &Prefs) {
         .and_then(|at| DateFormat::ALL.get(at).copied());
     clock::set_date_format(date);
     // After the date's order, which Discord's timestamps follow.
-    clock::set_twelve_hour_clock(
+    icebreak_app_state::timestamps::set_twelve_hour_clock(
         prefs
             .get::<bool>("twelve_hour_clock")
             .unwrap_or_else(icebreak_rune_kit::system_clock::twelve_hour),

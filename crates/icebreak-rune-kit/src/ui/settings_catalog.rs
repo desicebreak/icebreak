@@ -3,7 +3,7 @@
 //! finds it by. Search and the cards read the one table, so a setting is found
 //! and explained alike.
 
-use icebreak_core::i18n::later;
+use icebreak_text::i18n::later;
 
 use crate::ui::settings::{Card, Section};
 

@@ -4,7 +4,7 @@
 //! of the window they hide.
 //!
 //! What they ask for is their manifests' `ui` sections, checked and merged by
-//! `icebreak_core::plugins::ui`; this holds the result for the views to read,
+//! `icebreak_plugins_ui::ui`; this holds the result for the views to read,
 //! taken again whenever the core says the plugins changed
 //! (`Effect::Interface`). Without the `plugins` feature nothing changes.
 
@@ -83,7 +83,7 @@ pub trait WindowPluginsLook {
     fn open_plugin_rows(&mut self, _: Surface, _: &str, _: (f32, f32));
     fn plugin_edit_message_rows<R: Editable>(
         &self,
-        _: &icebreak_core::chat::ChatMessage,
+        _: &icebreak_model::chat::ChatMessage,
         _: &mut Vec<R>,
     ) -> Vec<Row>;
 }
@@ -165,7 +165,7 @@ impl WindowPluginsLook for Window {
 
     fn plugin_edit_message_rows<R: Editable>(
         &self,
-        _: &icebreak_core::chat::ChatMessage,
+        _: &icebreak_model::chat::ChatMessage,
         _: &mut Vec<R>,
     ) -> Vec<Row> {
         Vec::new()

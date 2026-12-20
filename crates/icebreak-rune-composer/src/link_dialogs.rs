@@ -6,8 +6,9 @@
 //! keeps only whether the server list is open and the address last copied
 //! ([`LinkUi`]). Escape or a click outside closes each.
 
-use icebreak_core::{application::Action, i18n::tr};
+use icebreak_app_state::Action;
 use icebreak_rune_kit::times::WindowTimes;
+use icebreak_text::i18n::tr;
 use rune::{El, Tx, col, row, text};
 
 pub use icebreak_rune_kit::ui::link_dialogs::LinkUi;
@@ -357,7 +358,7 @@ fn oauth(w: &Window) -> Option<El> {
 
 /// The server to add the application to: the chosen one, opening the list
 /// under it.
-fn guilds(w: &Window, prompt: &icebreak_core::application::OAuthPrompt) -> El {
+fn guilds(w: &Window, prompt: &icebreak_app_state::OAuthPrompt) -> El {
     let look = &w.look;
     let open = w.areas.chrome.link.guild_menu && !prompt.busy;
     let shown = prompt

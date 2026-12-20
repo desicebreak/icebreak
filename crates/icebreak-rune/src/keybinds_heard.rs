@@ -80,7 +80,7 @@ impl WindowKeybindsHeard for Window {
     }
 
     fn custom_owns(&self, code: Option<Code>, mods: Mods) -> bool {
-        use icebreak_core::keybinds::{Reach, modifier};
+        use icebreak_protocol::keybinds::{Reach, modifier};
         let keybinds = &self.keybinds;
         if keybinds.watched.is_empty() {
             return false;

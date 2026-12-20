@@ -2,11 +2,9 @@
 //! levels, a server's two switches, and a folder's servers, each changing
 //! its own.
 
-use icebreak_core::{
-    application::AppState,
-    chat::{Muting, NotificationChange, NotifyLevel, ServerNotifications},
-    i18n::tr,
-};
+use icebreak_app_state::AppState;
+use icebreak_model::chat::{Muting, NotificationChange, NotifyLevel, ServerNotifications};
+use icebreak_text::i18n::tr;
 
 use super::{Act, Check, Row, labels::level_name};
 pub use icebreak_rune_kit::ui::menu::Notify;

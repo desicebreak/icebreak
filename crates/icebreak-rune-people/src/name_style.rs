@@ -8,10 +8,8 @@
 //! A style's colours are kept as Discord's are written: hex joined by
 //! commas.
 
-use icebreak_core::{
-    application::Action,
-    i18n::{later, tr},
-};
+use icebreak_app_state::Action;
+use icebreak_text::i18n::{later, tr};
 use rune::{El, TextEdit, TextStyle, col, el, row, text};
 
 pub use icebreak_rune_kit::ui::name_style::StyleDraft;

@@ -1,10 +1,8 @@
 //! Modal dialog for starting a new DM (`AppState::new_dm`).
 
-use icebreak_core::{
-    application::{Action, NewDm},
-    chat::Contact,
-    i18n::tr,
-};
+use icebreak_app_state::{Action, NewDm};
+use icebreak_model::chat::Contact;
+use icebreak_text::i18n::tr;
 use rune::{Align, El, ScrollSpec, col, el, row, text, text_input};
 
 use icebreak_rune_kit::widgets::{Kind, avatar, small_button};
