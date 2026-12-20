@@ -11,7 +11,7 @@ license = "GPL-3.0-or-later"
 # Every crate under crates/ is a member, so a new crate needs no line here.
 members = ["crates/*", "testing/hosts"]
 default-members = [".", "crates/icebreak-plugin-host"]
-exclude = ["vendor/matrix-rtc-livekit", "vendor/cros-codecs", "vendor/cros-libva", "vendor/webrtc-sys", "vendor/webrtc-sys-build", "vendor/davey", "vendor/deep_filter", "vendor/x264-src", "vendor/ffmpeg-src", "vendor/rune-text-fonts", "plugin-kit"]
+exclude = ["vendor/matrix-rtc-livekit", "vendor/cros-codecs", "vendor/cros-libva", "vendor/webrtc-sys", "vendor/webrtc-sys-build", "vendor/davey", "vendor/deep_filter", "vendor/x264-src", "vendor/ffmpeg-src", "vendor/rune-text-fonts", "vendor/rune-gpu", "plugin-kit"]
 # icebreak-plugin-host links Luau (mlua) and gix for a helper that only runs
 # while a plugin does. It is a default member because the plugin system is on
 # by default: a build without the helper has the feature and can't run a plugin
@@ -190,9 +190,11 @@ cros-codecs = { path = "vendor/cros-codecs" }
 cros-libva = { path = "vendor/cros-libva" }
 const_panic = { git = "https://github.com/jplatte/const_panic", rev = "e0b317a9a7bde2d48a7d15b6a60d70e4a41d3b5f" }
 
-# Icebreak reads Rune's system fonts from /nix/store through a mapping (README.icebreak.md).
+# Rune's crates Icebreak patches, each with its README.icebreak.md: system fonts read
+# from /nix/store through a mapping, and Vulkan imports of NV12 video.
 [patch."https://github.com/anomalyco/rune"]
 rune-text-fonts = { path = "vendor/rune-text-fonts" }
+rune-gpu = { path = "vendor/rune-gpu" }
 
 [profile.dev]
 debug = "line-tables-only"

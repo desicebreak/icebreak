@@ -145,6 +145,10 @@ dependency in Cargo.toml:
 - `cros-libva`: cros-libva 0.0.12, the libva bindings cros-codecs drives,
   building against libva 2.24, whose VP9 encoding parameters gained fields,
   with handles on surfaces it doesn't own and exports one layer per plane.
+- `rune-text-fonts`: Rune's fonts crate at the window's rev, mapping system
+  fonts from `/nix/store` instead of reading them into the heap.
+- `rune-gpu`: Rune's GPU backends at the window's rev, whose Vulkan backend
+  offers NV12 and copies NV12's planes, for the DMA-BUFs video decodes into.
 - `cros-codecs`: cros-codecs 0.0.6, decoding on NVIDIA's VA-API driver,
   showing each H264 and H265 picture once it's decoded, and failing on an
   AV1 frame that would have panicked its parser.

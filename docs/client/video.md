@@ -4,9 +4,8 @@ Video is meant to stay on the GPU from decoder to screen, and from capture
 to encoder: AV1, H265 and H264 decoded and encoded only in hardware, a GPU
 without a codec not offering it, VP9 decoded in hardware where the GPU has
 it, and VP8, which has no hardware path, on the CPU. On Linux, watched Go
-Live streams decode that way once Rune imports NV12 pictures (see [Known
-gaps](#known-gaps)); what still runs on the CPU is listed under [Still on
-the CPU](#still-on-the-cpu).
+Live streams decode that way today; what still runs on the CPU is listed
+under [Still on the CPU](#still-on-the-cpu).
 
 [`crates/icebreak-media-hw`](../../crates/icebreak-media-hw) holds what isn't
 tied to a service:
@@ -90,14 +89,9 @@ tied to a service:
 
 ## Known gaps
 
-- Rune's own Vulkan backend (`rune-gpu`) doesn't offer `TEXTURE_FORMAT_NV12`
-  and refuses a copy out of one plane of an NV12 texture, so
-  `import_formats` lists no NV12 and the probe turns GPU decoding off:
-  until Rune takes that fix, watched streams decode on the CPU. With it,
-  a window drawing on Intel shows AV1, H265 and H264 straight from the
-  GPU. On NVIDIA, Rune then reads nvidia-vaapi-driver's chroma wrongly:
-  zeros from its one-object-per-plane buffers, and mis-tiled with
-  `NVD_SINGLE_BUFFER=1`.
+- On NVIDIA, Rune reads nvidia-vaapi-driver's chroma wrongly: zeros from
+  its one-object-per-plane buffers, so the picture is green, and mis-tiled
+  with `NVD_SINGLE_BUFFER=1`.
 - nvidia-vaapi-driver tiles the two planes of a picture up to about 144
   rows tall differently, which the window can't import as one picture, so
   such a stream decodes on the CPU on NVIDIA. A taller surface doesn't
