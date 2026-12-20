@@ -6,6 +6,8 @@
 //! (`tab_select`, `tab_close`, `tab_reorder`, `tab_add`). A right click
 //! opens the plugin's rows on the `tab` menu target.
 
+#[cfg(feature = "plugins")]
+use crate::plugins::look::surfaces::WindowPluginsLookSurfaces;
 use icebreak_core::{
     application::Action,
     chat::ChatRoom,
@@ -38,24 +40,6 @@ const PAD: f32 = 8.0;
 const ICON: f32 = 18.0;
 const CLOSE: f32 = 20.0;
 const DOT: f32 = 8.0;
-
-/// What the person is doing with the strip: where a drag in progress would
-/// drop, as the tab it is over and whether after it.
-#[derive(Default)]
-pub(crate) struct Strip {
-    over: Option<(usize, bool)>,
-    /// What the plugin was told, for the tests.
-    #[cfg(test)]
-    pub(crate) told: Vec<Input>,
-}
-
-impl Strip {
-    /// The slot a drag in progress would drop into: before the tab at the
-    /// index.
-    pub(crate) fn over_slot(&self) -> Option<usize> {
-        self.over.map(|(over, after)| over + usize::from(after))
-    }
-}
 
 /// What is being dragged: a tab's id and where it was.
 #[derive(Clone)]
@@ -380,13 +364,20 @@ fn bookmark_view(w: &Window, bookmark: &Tab) -> El {
         })
 }
 
-impl Window {
+pub(crate) trait WindowPluginsTabs {
     /// The strip at the top (or the bottom) of the conversation, or
     /// nothing: the tabs' row, scrolling sideways when they outgrow the
     /// window, with the plus button after them, and the bookmarks' row under
     /// it, on the chat's ground with the header's line between it and the
     /// conversation.
-    pub(crate) fn plugin_strip(&self, bottom: bool) -> Option<El> {
+    fn plugin_strip(&self, bottom: bool) -> Option<El>;
+    /// Asks for the pictures from Discord's CDN the strip names (a plugin's
+    /// tab icon), which the picture store keeps while the strip shows them.
+    fn load_strip_pictures(&mut self);
+}
+
+impl WindowPluginsTabs for Window {
+    fn plugin_strip(&self, bottom: bool) -> Option<El> {
         let (plugin, strip) = strip(self)?;
         if (strip.place == StripPlace::Bottom) != bottom {
             return None;
@@ -455,9 +446,7 @@ impl Window {
         })
     }
 
-    /// Asks for the pictures from Discord's CDN the strip names (a plugin's
-    /// tab icon), which the picture store keeps while the strip shows them.
-    pub(crate) fn load_strip_pictures(&mut self) {
+    fn load_strip_pictures(&mut self) {
         let Some(slots) = self.client.state().plugin_slots.as_deref() else {
             return;
         };

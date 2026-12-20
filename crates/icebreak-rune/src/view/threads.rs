@@ -6,37 +6,13 @@ use rune::TextEdit;
 
 use crate::window::Window;
 
-/// UI state for the beside thread composer, thread search, and new-thread form.
-pub struct ThreadsUi {
-    pub aside_composer: TextEdit,
-    aside_room: Option<String>,
-    told_aside_draft: String,
-    pub search: TextEdit,
-    pub new_name: TextEdit,
-    pub new_body: TextEdit,
-    new_room: Option<String>,
-    told_new_name: String,
-    told_new_body: String,
+pub(crate) trait WindowThreads {
+    fn sync_threads(&mut self);
+    fn send_aside(&mut self);
 }
 
-impl Default for ThreadsUi {
-    fn default() -> Self {
-        Self {
-            aside_composer: TextEdit::new(""),
-            aside_room: None,
-            told_aside_draft: String::new(),
-            search: TextEdit::new(""),
-            new_name: TextEdit::new(""),
-            new_body: TextEdit::new(""),
-            new_room: None,
-            told_new_name: String::new(),
-            told_new_body: String::new(),
-        }
-    }
-}
-
-impl Window {
-    pub(crate) fn sync_threads(&mut self) {
+impl WindowThreads for Window {
+    fn sync_threads(&mut self) {
         let state = self.client.state();
         let aside_room = state.aside.as_ref().map(|a| a.room.clone());
         if aside_room != self.threads_ui.aside_room {
@@ -113,7 +89,7 @@ impl Window {
         }
     }
 
-    pub fn send_aside(&mut self) {
+    fn send_aside(&mut self) {
         self.sync_threads();
         self.dispatch(Action::SendAside);
         let draft = self.client.state().aside_draft().to_owned();

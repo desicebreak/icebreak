@@ -3,9 +3,16 @@
 //! the window takes in, and keeps what didn't change (keyed elements,
 //! virtualized rows), so a view only reads.
 
+use crate::plugins::WindowPlugins;
+#[cfg(feature = "plugins")]
+use crate::plugins::fold::WindowPluginsFold;
+#[cfg(not(feature = "plugins"))]
+use crate::plugins::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use crate::plugins::look::on::WindowPluginsLookOn;
 pub(crate) mod account;
 pub(crate) mod accounts;
-mod actions;
+pub(crate) mod actions;
 mod activity;
 pub(crate) mod arrange;
 mod aside;
@@ -17,8 +24,7 @@ pub(crate) mod call_video;
 pub(crate) mod channel_settings;
 pub(crate) mod channels;
 pub(crate) mod chrome;
-pub(crate) mod code;
-mod commands;
+pub(crate) mod commands;
 pub(crate) mod composer_tools;
 mod conversation;
 pub(crate) mod device_menu;
@@ -26,7 +32,7 @@ pub(crate) mod discover;
 mod embed;
 mod fold;
 pub(crate) mod forum;
-mod forward;
+pub(crate) mod forward;
 pub(crate) mod friends;
 pub(crate) mod friends_extra;
 pub(crate) mod header;
@@ -35,11 +41,8 @@ pub(crate) mod inbox;
 pub(crate) mod info_cards;
 mod interaction_modals;
 pub(crate) mod interactions;
-pub(crate) mod kit;
 mod leave_ask;
 pub(crate) mod link_dialogs;
-mod link_tip;
-mod markdown;
 pub(crate) mod media_menu;
 pub(crate) mod members;
 pub(crate) mod menu;
@@ -48,9 +51,7 @@ mod message_extras;
 pub(crate) mod message_keys;
 pub(crate) mod message_menu;
 mod message_quick;
-mod message_table;
 pub(crate) mod mfa;
-pub(crate) mod mobile;
 pub(crate) mod name_style;
 mod new_dm;
 mod new_thread;
@@ -61,19 +62,15 @@ pub(crate) mod person_dialog;
 pub(crate) mod picker;
 pub(crate) mod playback;
 mod poll;
-mod profile;
+pub(crate) mod profile;
 pub(crate) mod profile_actions;
 pub(crate) mod profile_editor;
 pub(crate) mod profile_full;
-pub(crate) mod profile_kit;
-pub(crate) mod profile_look;
 pub(crate) mod profile_tabs;
-pub mod qr;
 pub(crate) mod rail;
 pub(crate) mod reaction_tip;
 pub(crate) mod reactions;
 mod requests;
-mod rich_text;
 pub(crate) mod search_filters;
 pub(crate) mod server_dialogs;
 pub(crate) mod server_settings;
@@ -91,11 +88,15 @@ mod timeline;
 mod timeline_edges;
 pub(crate) mod times;
 mod title_bar;
-pub(crate) mod uploads;
 mod viewer;
 pub(crate) mod viewer_zoom;
 mod voice;
 mod voice_message;
+
+// Shared modules now in `kit/`, at the paths the views use.
+pub(crate) use icebreak_rune_kit::{
+    code, link_tip, markdown, mobile, profile_kit, profile_look, uploads, widgets as kit,
+};
 
 use icebreak_core::application::{DmScreen, Navigation};
 use rune::{Cx, El, el, row};
@@ -193,7 +194,7 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
         });
     let drop_card = uploads::drop_overlay(w);
     let video_full = playback::fullscreen_overlay(w);
-    let area_overlays = w.areas_overlays();
+    let area_overlays = crate::area::overlays(w);
     let has_overlay = drop_card.is_some()
         || video_full.is_some()
         || !area_overlays.is_empty()

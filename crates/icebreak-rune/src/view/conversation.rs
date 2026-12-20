@@ -1,6 +1,15 @@
 //! The open conversation: its header, its messages, who is typing and the
 //! composer (docs/client/timeline.md, docs/client/writing.md).
 
+#[cfg(not(feature = "plugins"))]
+use crate::plugins::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use crate::plugins::look::on::WindowPluginsLookOn;
+#[cfg(feature = "plugins")]
+use crate::plugins::row_drag::WindowPluginsRowDrag;
+#[cfg(feature = "plugins")]
+use crate::plugins::tabs::WindowPluginsTabs;
+use crate::theme_art::WindowThemeArt;
 use icebreak_core::i18n::tr;
 use rune::{El, col, el, row, text};
 

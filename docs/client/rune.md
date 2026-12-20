@@ -60,6 +60,10 @@ on the core’s preview
 
 ## How it's built
 
+The files named without a folder below (`client.rs`, `pump.rs`, `prefs.rs`, `look.rs`,
+`apply.rs`, `widgets.rs`, `markdown.rs` and the other shared ones) are in
+`crates/icebreak-rune-kit/src`; [how the client is built](structure.md#where-code-goes) lists both crates.
+
 - `lib.rs` starts the core's client (the preview, a saved session, or
   nothing for the sign-in screen) and runs Rune's `App` on it.
 - `client.rs` is the loop between the core and the backend: `dispatch` and

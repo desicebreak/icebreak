@@ -200,7 +200,7 @@ Windows a click anywhere else closes it.
 ## Notifications on Windows
 
 Desktop notifications are WinRT toasts, posted through `rune-notify` from a
-thread of its own (`crates/icebreak-rune/src/notify.rs`). Windows shows a toast
+thread of its own (`crates/icebreak-rune-kit/src/notify.rs`). Windows shows a toast
 only from an app ID it knows. Setting one on the process would also have to go
 on the Start menu shortcut, or the taskbar would group the window apart from
 it, and a portable copy has no shortcut. So each start registers

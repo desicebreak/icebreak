@@ -22,50 +22,22 @@ use crate::{
     window::Window,
 };
 
-/// UI state for the forum search box, the menus and the inline "New Post"
-/// form.
-pub struct ForumUi {
-    pub search: TextEdit,
-    told_search: String,
-    pub post_title: TextEdit,
-    pub post_body: TextEdit,
-    post_room: Option<String>,
-    told_title: String,
-    told_body: String,
-    /// The Sort & View menu, and the new post's tags menu, while open.
-    pub(crate) sort_menu: bool,
-    pub(crate) tags_menu: bool,
-    pub(super) guidelines_hidden: bool,
-    /// What the forum's pictures were last asked for at.
-    pictures_for: usize,
+pub(crate) trait WindowForum {
+    fn sync_forum(&mut self);
+    /// Clearing the search box shows the posts again.
+    fn sync_forum_search(&mut self);
+    fn sync_forum_form(&mut self);
+    /// Asks for the pictures the cards and tags show, when the posts changed.
+    fn forum_pictures(&mut self);
 }
 
-impl Default for ForumUi {
-    fn default() -> Self {
-        Self {
-            search: TextEdit::new(""),
-            told_search: String::new(),
-            post_title: TextEdit::new(""),
-            post_body: TextEdit::new(""),
-            post_room: None,
-            told_title: String::new(),
-            told_body: String::new(),
-            sort_menu: false,
-            tags_menu: false,
-            guidelines_hidden: false,
-            pictures_for: usize::MAX,
-        }
-    }
-}
-
-impl Window {
-    pub(crate) fn sync_forum(&mut self) {
+impl WindowForum for Window {
+    fn sync_forum(&mut self) {
         self.sync_forum_search();
         self.sync_forum_form();
         self.forum_pictures();
     }
 
-    /// Clearing the search box shows the posts again.
     fn sync_forum_search(&mut self) {
         let ui = &mut self.forum_ui;
         if ui.search.text != ui.told_search {
@@ -133,7 +105,6 @@ impl Window {
         }
     }
 
-    /// Asks for the pictures the cards and tags show, when the posts changed.
     fn forum_pictures(&mut self) {
         let Some(forum) = self.client.state().forum() else {
             self.forum_ui.pictures_for = usize::MAX;

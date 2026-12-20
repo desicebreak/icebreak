@@ -7,61 +7,60 @@
 //! something arrived. [`window`] holds the window's state, [`lists`] what the
 //! rail and sidebar list, and [`view`] draws it all.
 
-mod activation;
-mod appearance;
-mod apply;
+use crate::area::display::WindowAreaDisplay;
+use crate::area::display::WindowAreaDisplay2;
+use crate::desktop::WindowDesktop;
+use crate::updates::WindowUpdates;
+use crate::view::peek::WindowPeek;
+use crate::window::WindowWindow;
+use crate::window::keys::WindowKeys;
 mod area;
 #[cfg_attr(desktop, path = "autostart.rs")]
 #[cfg_attr(not(desktop), path = "autostart_unsupported.rs")]
 mod autostart;
 mod away;
-mod client;
-mod clipboard;
-mod control_file;
 #[cfg(desktop)]
 mod crash_dialog;
-mod custom_sounds;
 mod desktop;
-mod dialogs;
-mod fonts;
-mod idle;
 #[cfg(desktop)]
 mod instance;
 mod keybinds;
 mod legacy;
-mod links;
-mod lists;
-mod look;
-mod native;
-mod notify;
-mod permissions;
-mod pictures;
-mod placement;
 mod plugins;
-mod prefs;
-mod pump;
-mod rail;
-mod see_through;
 mod shell;
 mod shortcuts;
-mod sidebar_rows;
-mod staging;
 mod system_clock;
 mod theme_art;
 pub mod theme_cli;
 mod theme_run;
-mod titlebar;
 #[cfg_attr(desktop, path = "tray.rs")]
 #[cfg_attr(not(desktop), path = "tray_unsupported.rs")]
 mod tray;
 mod updates;
 mod view;
-mod voice_prefs;
 mod window;
-mod zoom;
 
 #[cfg(test)]
 mod tests;
+
+// What the areas share lives in the `icebreak-rune-kit` crate;
+// each module keeps the path it had.
+#[allow(
+    unused_imports,
+    reason = "kit's modules by the names the rest of the crate has always used"
+)]
+#[cfg(feature = "plugins")]
+pub(crate) use icebreak_rune_kit::plugin_files;
+#[allow(
+    unused_imports,
+    reason = "kit's modules by the names the rest of the crate has always used"
+)]
+pub(crate) use icebreak_rune_kit::{
+    activation, appearance, apply, client, clipboard, code, control_file, custom_sounds, dialogs,
+    fonts, form, idle, link_tip, links, lists, look, markdown, message_table, mobile, notify,
+    permissions, pictures, placement, prefs, profile_kit, profile_look, pump, qr, rail, rich_text,
+    see_through, sidebar_rows, staging, titlebar, ui, uploads, voice_prefs, widgets, zoom,
+};
 
 use std::{path::PathBuf, sync::Arc};
 
@@ -82,6 +81,9 @@ pub use updates::{Build, Exit};
 /// The app's spec: its title and size, its fonts and its hooks, which the tests
 /// run the window with too.
 pub(crate) fn app_spec() -> AppSpec<Window> {
+    icebreak_rune_kit::hooks::install(icebreak_rune_kit::hooks::Hooks {
+        escape: Window::escape_layers,
+    });
     let mut spec = AppSpec::without_init("Icebreak", SIZE, area::display::view);
     // Narrower than the compact layout's breakpoint the window shows one page at a time.
     spec.min_size = Some((360.0, 480.0));

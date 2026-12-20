@@ -14,6 +14,7 @@ use icebreak_core::application::Action;
 use rune::{DragPayload, El, PayloadDragOutcome, PayloadHover, PointerEvent, Tx, el};
 
 use super::channels::ROW;
+pub use crate::ui::arrange::Arranging;
 use crate::window::Window;
 
 /// How faint the rows are that the dragged one can't land among.
@@ -24,15 +25,6 @@ const LINE: f32 = 3.0;
 /// What is dragged: a place of the sidebar's list.
 #[derive(Clone)]
 struct Placed(usize);
-
-/// A drag going on.
-pub struct Arranging {
-    dragged: usize,
-    /// Which places the dragged one may drop on, by place.
-    droppable: Vec<bool>,
-    /// The place the pointer is over.
-    over: Option<usize>,
-}
 
 /// `item`, the sidebar's row `index`, as a place to drag and to drop on, when
 /// it is one; as it is, otherwise.
@@ -122,9 +114,13 @@ fn over(w: &Window, item: El, drag: &Arranging, place: usize) -> El {
     )
 }
 
-impl Window {
+pub(crate) trait WindowArrange {
     /// Drops the place `dragged` on the place `onto`, if it may land there.
-    pub(crate) fn drop_channel(&mut self, dragged: usize, onto: usize) {
+    fn drop_channel(&mut self, dragged: usize, onto: usize);
+}
+
+impl WindowArrange for Window {
+    fn drop_channel(&mut self, dragged: usize, onto: usize) {
         let ids = &self.lists.places.ids;
         let (Some(room), true) = (ids.get(dragged), onto != dragged) else {
             return;

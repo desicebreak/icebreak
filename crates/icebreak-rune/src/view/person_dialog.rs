@@ -15,25 +15,21 @@ use icebreak_core::{
 use rune::{Align, El, TextEdit, col, el, row, text, text_input};
 
 use super::kit::{Kind, small_button};
+pub use crate::ui::person_dialog::PersonText;
 use crate::{
     look::{rgb, type_},
     window::Window,
 };
 
-/// The dialog's field, and which dialog it was made for, so another
-/// dialog starts from the core's text.
-#[derive(Default)]
-pub struct PersonText {
-    pub edit: TextEdit,
-    /// Don't ask again, ticked in a call's question.
-    pub skip_ask: bool,
-    made_for: Option<(String, PersonAsk, bool)>,
-}
-
-impl Window {
+pub(crate) trait WindowPersonDialog {
     /// A new dialog's field holds what the core has (the note, once it
     /// came), and goes as the dialog does.
-    pub(crate) fn sync_person_dialog(&mut self) {
+    fn sync_person_dialog(&mut self);
+    fn answer_person(&mut self);
+}
+
+impl WindowPersonDialog for Window {
+    fn sync_person_dialog(&mut self) {
         let Some(dialog) = self.client.state().person_dialog.as_ref() else {
             if self.person_text.made_for.is_some() {
                 self.person_text = PersonText::default();

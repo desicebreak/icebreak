@@ -7,62 +7,33 @@
 
 use std::sync::Arc;
 
-use icebreak_core::{
-    application::Action as CoreAction,
-    keybinds::{Action, Status, TALK_SHORTCUT, Watched},
-    voice,
-};
+use icebreak_core::{application::Action as CoreAction, keybinds::Action, voice};
 
-mod heard;
-mod record;
+pub(crate) mod heard;
+pub(crate) mod record;
 
 pub use heard::hear_keys;
+pub use record::Target;
 #[cfg(test)]
 pub use record::recorded_key;
-pub use record::{Recording, Target};
 
+pub use crate::ui::keybinds::Told;
 use crate::{pump::Inbound, window::Window};
 
-/// The watcher, what it watches and what it said of where they work, and
-/// how many watches there have been, so a word from an old one is let go.
-#[derive(Default)]
-pub struct Keybinds {
-    watcher: Option<Box<dyn std::any::Any>>,
-    pub watched: Vec<Watched>,
-    pub status: Option<Status>,
-    count: u64,
-    /// A keybind's keys being recorded in Settings.
-    pub recording: Option<Recording>,
-}
-
-impl Keybinds {
-    /// What Voice says under push to talk's key, while it's watched.
-    pub fn talk_note(&self) -> String {
-        self.status
-            .as_ref()
-            .filter(|_| {
-                self.watched
-                    .iter()
-                    .any(|watched| watched.id == TALK_SHORTCUT)
-            })
-            .map(Status::talk_note)
-            .unwrap_or_default()
-    }
-}
-
-/// What the watcher tells, from its own threads.
-#[derive(Clone, Debug)]
-pub enum Told {
-    /// Where the keybinds work, and what the desktop gave each.
-    Status(Status),
-    /// A toggling keybind was pressed.
-    Toggled(Action),
-}
-
-impl Window {
+pub(crate) trait WindowKeybinds {
     /// Watches the keybinds as `layout.toml` has them now, if they changed:
     /// the old watcher goes first, ending its portal session.
-    pub(crate) fn watch_keybinds(&mut self) {
+    fn watch_keybinds(&mut self);
+    /// The watcher told something, by the watch's count.
+    fn keybind_told(&mut self, count: u64, told: Told);
+    #[cfg(test)]
+    fn keybind_toggled_for_test(&mut self, action: Action);
+    /// A toggling keybind went down.
+    fn keybind_toggled(&mut self, action: Action);
+}
+
+impl WindowKeybinds for Window {
+    fn watch_keybinds(&mut self) {
         let wanted = self.prefs.voice.watched();
         if wanted == self.keybinds.watched {
             return;
@@ -86,8 +57,7 @@ impl Window {
                 .watch_keybinds(wanted, self.client.runtime(), toggled, told);
     }
 
-    /// The watcher told something, by the watch's count.
-    pub(crate) fn keybind_told(&mut self, count: u64, told: Told) {
+    fn keybind_told(&mut self, count: u64, told: Told) {
         if count != self.keybinds.count {
             return;
         }
@@ -98,11 +68,10 @@ impl Window {
     }
 
     #[cfg(test)]
-    pub(crate) fn keybind_toggled_for_test(&mut self, action: Action) {
+    fn keybind_toggled_for_test(&mut self, action: Action) {
         self.keybind_toggled(action);
     }
 
-    /// A toggling keybind went down.
     fn keybind_toggled(&mut self, action: Action) {
         tracing::debug!(?action, "keybind toggled");
         let voice = &self.client.state().voice;

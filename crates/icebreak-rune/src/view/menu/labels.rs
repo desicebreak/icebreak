@@ -1,9 +1,9 @@
 //! The words of the menus' rows, which group each belongs to (the lines
 //! drawn between groups), and the colours and order Discord gives them.
 
+pub use crate::ui::menu::level_name;
 use icebreak_core::{
     application::MenuChoice,
-    chat::NotifyLevel,
     i18n::{self, tr},
 };
 
@@ -95,15 +95,6 @@ pub fn label(choice: MenuChoice) -> &'static str {
         MenuChoice::EditServerProfile => tr("Edit server profile"),
         MenuChoice::ServerSettings => tr("Server settings"),
         MenuChoice::ServerBoost => tr("Server Boost"),
-    }
-}
-
-/// What a level is called, as Discord's client words it.
-pub fn level_name(level: NotifyLevel) -> &'static str {
-    match level {
-        NotifyLevel::All => tr("All messages"),
-        NotifyLevel::Mentions => tr("Only @mentions"),
-        NotifyLevel::Nothing => tr("Nothing"),
     }
 }
 

@@ -2,6 +2,9 @@
 //! `ui.sizes`): laid over the person's theme, taken off with the plugin, and
 //! kept off the screens no plugin may restyle.
 
+#[cfg(feature = "plugins")]
+use crate::plugins::look::on::WindowPluginsLookOnTests;
+use crate::view::settings::WindowSettings;
 use rune::Runtime;
 
 use super::{preview, settled};

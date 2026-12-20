@@ -3,6 +3,8 @@
 //! one opening its conversation, the tray told only of changes, and the
 //! Notifications and Window pages.
 
+use crate::desktop::WindowDesktop;
+use crate::view::settings::WindowSettings;
 use std::{
     path::Path,
     sync::{Arc, Mutex},

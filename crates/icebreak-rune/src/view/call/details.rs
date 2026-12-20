@@ -18,35 +18,18 @@ use icebreak_core::{
 use rune::{El, Tx, WakeKey, col, el, row, text};
 
 use super::popups::Popup;
+pub use crate::ui::call::Tab;
 use crate::{
     look::{Look, type_},
     window::Window,
 };
 
 /// The card's width, and its graph's height.
-pub const WIDTH: f32 = 320.0;
 const GRAPH_HEIGHT: f32 = 80.0;
 /// How long "Copied" shows after the code is copied.
 const COPIED_FOR: Duration = Duration::from_secs(2);
 
 const SECOND: WakeKey = WakeKey::new(0x6c69_6e6b_7365);
-
-/// The card's tabs.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Tab {
-    #[default]
-    Connection,
-    Privacy,
-    Stream,
-}
-
-/// What the details show, while they show.
-#[derive(Default)]
-pub struct Details {
-    pub stats: Option<LinkStats>,
-    pub tab: Tab,
-    pub copied: Option<Instant>,
-}
 
 const STREAM_NOTE: &str = later(
     "The bitrate follows what Discord estimates your connection carries. Fast motion at a low bitrate looks blocky to viewers.",

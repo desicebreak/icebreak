@@ -17,27 +17,12 @@ use crate::{
     window::Window,
 };
 
-/// Window-local code input for the active MFA prompt.
-pub struct MfaUi {
-    pub code: TextEdit,
-    told_code: String,
-    prompt_id: Option<u64>,
-    method: Option<MfaMethod>,
+pub(crate) trait WindowMfa {
+    fn sync_mfa(&mut self);
 }
 
-impl Default for MfaUi {
-    fn default() -> Self {
-        Self {
-            code: TextEdit::new(""),
-            told_code: String::new(),
-            prompt_id: None,
-            method: None,
-        }
-    }
-}
-
-impl Window {
-    pub(crate) fn sync_mfa(&mut self) {
+impl WindowMfa for Window {
+    fn sync_mfa(&mut self) {
         let active = self
             .client
             .state()

@@ -16,64 +16,12 @@ use icebreak_core::{
 use rune::{Curve, Easing, El, Shadow, el, row};
 
 use super::{kit_icons::kit_icon, sliver};
+pub use crate::ui::plugins_parts::State;
 use crate::{
     look::Look,
     view::{channels, members},
     window::Window,
 };
-
-/// One pane's fold as the pointer and the pin left it.
-#[derive(Default)]
-struct State {
-    open: bool,
-    pinned: bool,
-    /// The plugin's ask's `pinned`, last taken in, so a pin restored at start
-    /// is taken once and the person's pin then stands.
-    asked_pin: Option<bool>,
-    /// What the plugins were last told, open and pinned.
-    told: Option<(bool, bool)>,
-    /// Where the pane's slot in the window's row is, which the pane
-    /// unrolled over the chat is placed from.
-    left: f32,
-}
-
-/// Both panes' folds.
-#[derive(Default)]
-pub(crate) struct Folds {
-    sidebar: State,
-    members: State,
-    #[cfg(test)]
-    said: Vec<(String, bool, bool)>,
-}
-
-impl Folds {
-    fn state(&self, pane: FoldPane) -> &State {
-        match pane {
-            FoldPane::Sidebar => &self.sidebar,
-            FoldPane::Members => &self.members,
-        }
-    }
-
-    fn state_mut(&mut self, pane: FoldPane) -> &mut State {
-        match pane {
-            FoldPane::Sidebar => &mut self.sidebar,
-            FoldPane::Members => &mut self.members,
-        }
-    }
-
-    /// Whether the pane is unrolled, for the tests.
-    #[cfg(test)]
-    pub(crate) fn open(&self, pane: FoldPane) -> bool {
-        let state = self.state(pane);
-        state.open || state.pinned
-    }
-
-    /// What the plugins were told, for the tests.
-    #[cfg(test)]
-    pub(crate) fn said(&self) -> &[(String, bool, bool)] {
-        &self.said
-    }
-}
 
 const PANES: [FoldPane; 2] = [FoldPane::Sidebar, FoldPane::Members];
 
@@ -125,10 +73,32 @@ fn curve(fold: &Fold) -> Curve {
     }
 }
 
-impl Window {
+pub(crate) trait WindowPluginsFold {
     /// Takes in what plugins ask of the panes' pins, and tells them what
     /// changed of each fold (`pane_fold`), once each change.
-    pub(crate) fn sync_folds(&mut self) {
+    fn sync_folds(&mut self);
+    /// The channel list: folded to its sliver when a plugin folds it.
+    fn plugin_sidebar(&self) -> El;
+    /// The member list: folded to its sliver when a plugin folds it.
+    fn plugin_members(&self) -> El;
+    /// A folded pane as the window's row holds it: its slot, as wide as the
+    /// sliver while it unrolls over the chat (the pane itself is in
+    /// [`Window::plugin_fold_overlays`]), else the pane, as wide as it has
+    /// unrolled.
+    fn folded(&self, pane: FoldPane, fold: &Fold) -> El;
+    /// The pane as it shows: its sliver while folded, the whole pane (with
+    /// its pin) once unrolled, clipped to the width it has unrolled to.
+    fn fold_panel(&self, pane: FoldPane, fold: &Fold, open: bool, full: f32) -> El;
+    /// The panes unrolled over the chat, above the page: each is its sliver
+    /// until the pointer rests on it, then grows to the whole pane over the
+    /// chat, with its shadow when the plugin asked for one.
+    fn plugin_fold_overlays(&self, root: El) -> El;
+    /// Whether a pane unrolls over the chat, so the page has a layer for it.
+    fn plugin_has_fold_overlay(&self) -> bool;
+}
+
+impl WindowPluginsFold for Window {
+    fn sync_folds(&mut self) {
         let pins = self
             .client
             .app
@@ -182,26 +152,20 @@ impl Window {
         }
     }
 
-    /// The channel list: folded to its sliver when a plugin folds it.
-    pub(crate) fn plugin_sidebar(&self) -> El {
+    fn plugin_sidebar(&self) -> El {
         match asked(self, FoldPane::Sidebar) {
             Some(fold) => self.folded(FoldPane::Sidebar, fold),
             None => channels::view(self),
         }
     }
 
-    /// The member list: folded to its sliver when a plugin folds it.
-    pub(crate) fn plugin_members(&self) -> El {
+    fn plugin_members(&self) -> El {
         match asked(self, FoldPane::Members) {
             Some(fold) => self.folded(FoldPane::Members, fold),
             None => members::view(self),
         }
     }
 
-    /// A folded pane as the window's row holds it: its slot, as wide as the
-    /// sliver while it unrolls over the chat (the pane itself is in
-    /// [`Window::plugin_fold_overlays`]), else the pane, as wide as it has
-    /// unrolled.
     fn folded(&self, pane: FoldPane, fold: &Fold) -> El {
         let state = self.plugins_ui.folds.state(pane);
         if unrolls(fold, state.pinned) {
@@ -231,8 +195,6 @@ impl Window {
             .child(panel.w_full())
     }
 
-    /// The pane as it shows: its sliver while folded, the whole pane (with
-    /// its pin) once unrolled, clipped to the width it has unrolled to.
     fn fold_panel(&self, pane: FoldPane, fold: &Fold, open: bool, full: f32) -> El {
         let look = &self.look;
         let content = if open {
@@ -260,10 +222,7 @@ impl Window {
             .child(content)
     }
 
-    /// The panes unrolled over the chat, above the page: each is its sliver
-    /// until the pointer rests on it, then grows to the whole pane over the
-    /// chat, with its shadow when the plugin asked for one.
-    pub(crate) fn plugin_fold_overlays(&self, mut root: El) -> El {
+    fn plugin_fold_overlays(&self, mut root: El) -> El {
         for pane in PANES {
             let Some(fold) = asked(self, pane) else {
                 continue;
@@ -303,8 +262,7 @@ impl Window {
         root
     }
 
-    /// Whether a pane unrolls over the chat, so the page has a layer for it.
-    pub(crate) fn plugin_has_fold_overlay(&self) -> bool {
+    fn plugin_has_fold_overlay(&self) -> bool {
         PANES.into_iter().any(|pane| {
             asked(self, pane)
                 .is_some_and(|fold| unrolls(fold, self.plugins_ui.folds.state(pane).pinned))

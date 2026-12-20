@@ -2,6 +2,17 @@
 //! picture, sticker, emoji and role menus, and the edits they make to a
 //! message's own rows.
 
+#[cfg(feature = "plugins")]
+use crate::plugins::look::on::WindowPluginsLookOn;
+#[cfg(feature = "plugins")]
+use crate::plugins::look::on::WindowPluginsLookOnTests;
+#[cfg(feature = "plugins")]
+use crate::plugins::look::surfaces::WindowPluginsLookSurfaces;
+#[cfg(feature = "plugins")]
+use crate::plugins::look::surfaces::WindowPluginsLookSurfaces2;
+#[cfg(feature = "plugins")]
+use crate::plugins::look::surfaces::WindowPluginsLookSurfaces3;
+use crate::view::message_menu::WindowMessageMenu;
 use std::sync::Arc;
 
 use icebreak_core::chat::Attachment;

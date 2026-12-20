@@ -5,35 +5,29 @@
 //! Settings shows it, and on Linux its keysym, which the desktop portal
 //! takes, as the iced window records them.
 
+use crate::keybinds::WindowKeybinds;
 use icebreak_core::keybinds::{Key, Recorder, Shortcut};
 use rune::PhysicalKeyCode as Code;
 use rune_window::{keyboard::PhysicalKey, platform::scancode::PhysicalKeyExtScancode};
 
+pub use crate::ui::keybinds::Recording;
+pub use crate::ui::keybinds::Target;
 use crate::window::Window;
 
-/// Which keys are recorded: push to talk's, or a keybind's by its id.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Target {
-    Talk,
-    Binding(u32),
-}
-
-/// A recording under way.
-pub struct Recording {
-    pub target: Target,
-    recorder: Recorder,
-}
-
-impl Recording {
-    /// The keys so far, as Settings shows them.
-    pub fn shown(&self) -> String {
-        self.recorder.shown()
-    }
-}
-
-impl Window {
+pub(crate) trait WindowKeybindsRecord {
     /// Starts recording `target`'s keys, or stops without keeping any.
-    pub(crate) fn record(&mut self, target: Option<Target>) {
+    fn record(&mut self, target: Option<Target>);
+    /// While recording, every key goes to it: true, so nothing else hears
+    /// it. Escape alone stops without keeping it.
+    fn record_key(&mut self, code: Code, text: Option<&str>, pressed: bool) -> bool;
+    /// The window lost the focus mid-recording: what was held is kept.
+    fn record_lost(&mut self);
+    fn recorded(&mut self, done: Option<Shortcut>);
+    fn keep_keys(&mut self, target: Target, keys: Shortcut);
+}
+
+impl WindowKeybindsRecord for Window {
+    fn record(&mut self, target: Option<Target>) {
         self.keybinds.recording = target.map(|target| Recording {
             target,
             recorder: Recorder::default(),
@@ -41,9 +35,7 @@ impl Window {
         self.around.desktop().pause_keybinds(target.is_some());
     }
 
-    /// While recording, every key goes to it: true, so nothing else hears
-    /// it. Escape alone stops without keeping it.
-    pub(crate) fn record_key(&mut self, code: Code, text: Option<&str>, pressed: bool) -> bool {
+    fn record_key(&mut self, code: Code, text: Option<&str>, pressed: bool) -> bool {
         let Some(recording) = &mut self.keybinds.recording else {
             return false;
         };
@@ -56,8 +48,7 @@ impl Window {
         true
     }
 
-    /// The window lost the focus mid-recording: what was held is kept.
-    pub(crate) fn record_lost(&mut self) {
+    fn record_lost(&mut self) {
         let done = self
             .keybinds
             .recording

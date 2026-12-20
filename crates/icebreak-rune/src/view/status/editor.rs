@@ -6,6 +6,7 @@ use icebreak_core::{
 };
 use rune::{El, TextEdit, row, text};
 
+pub use crate::ui::status::Draft;
 use crate::{
     look::type_,
     view::{
@@ -24,13 +25,6 @@ const CLEAR: [&str; 5] = [
     later("4 hours"),
     later("Today"),
 ];
-
-/// What the dialog holds while it's open: the core keeps only its saving.
-pub struct Draft {
-    /// A Unicode emoji, or a custom one's `name:id`.
-    pub emoji: Option<String>,
-    pub clear: usize,
-}
 
 /// Takes in the core's dialog: opening it starts from the status there is,
 /// and closing it drops the draft. True when it changed.

@@ -8,6 +8,7 @@
 //! While it shows it may run two things, each gone when it's left: the
 //! camera being tried and the Discord gate's meter (`meter.rs`).
 
+use crate::keybinds::WindowKeybinds;
 mod meter;
 mod video;
 

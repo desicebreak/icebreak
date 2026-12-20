@@ -18,22 +18,11 @@ use super::{
     kit::{Kind, line, small_button},
     server_settings::{form, over},
 };
+pub use crate::ui::channel_settings::ChannelSettingsUi;
 use crate::{
     look::{rgb, type_},
     window::Window,
 };
-
-/// Window-local text fields while channel settings are open.
-#[derive(Default)]
-pub struct ChannelSettingsUi {
-    room: Option<String>,
-    pub name: TextEdit,
-    told_name: String,
-    pub topic: TextEdit,
-    told_topic: String,
-    pub add_query: TextEdit,
-    told_add_query: String,
-}
 
 fn sync_field(edit: &mut TextEdit, told: &mut String, core: &str) -> Option<String> {
     if edit.text != *told {
@@ -47,8 +36,13 @@ fn sync_field(edit: &mut TextEdit, told: &mut String, core: &str) -> Option<Stri
     None
 }
 
-impl Window {
-    pub(crate) fn sync_channel_settings(&mut self) {
+pub(crate) trait WindowChannelSettings {
+    fn sync_channel_settings(&mut self);
+    fn escape_channel_settings(&mut self) -> bool;
+}
+
+impl WindowChannelSettings for Window {
+    fn sync_channel_settings(&mut self) {
         let Some(core) = self.client.state().channel_settings.as_ref() else {
             if self.channel_settings_ui.room.is_some() {
                 self.channel_settings_ui = ChannelSettingsUi::default();
@@ -101,7 +95,7 @@ impl Window {
         }
     }
 
-    pub(crate) fn escape_channel_settings(&mut self) -> bool {
+    fn escape_channel_settings(&mut self) -> bool {
         let Some(core) = self.client.state().channel_settings.as_ref() else {
             return false;
         };

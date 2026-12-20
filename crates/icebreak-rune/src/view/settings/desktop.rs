@@ -4,6 +4,9 @@
 //! at sign-in and of the links is read as Settings opens, not each frame,
 //! as it reads files.
 
+use crate::autostart::WindowAutostart;
+use crate::desktop::scheme::AroundDesktopScheme;
+use crate::desktop::scheme::WindowDesktopScheme;
 use icebreak_core::{
     desktop::Autostart,
     i18n::{self, tr},
@@ -16,19 +19,18 @@ use super::{
     restore::plain_flag,
     voice::linked,
 };
+pub use crate::ui::settings::Platform;
 use crate::window::Window;
 
-/// What the desktop said of itself as Settings opened; none where it
-/// can't do it (the preview, a build without the root crate).
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Platform {
-    pub autostart: Option<Autostart>,
-    pub discord_links: Option<bool>,
+pub(crate) trait WindowSettingsDesktop {
+    /// Reads what the desktop says of starting at sign-in and the links.
+    fn read_platform(&mut self);
+    fn set_autostart(&mut self, mode: Autostart);
+    fn set_discord_links(&mut self, on: bool);
 }
 
-impl Window {
-    /// Reads what the desktop says of starting at sign-in and the links.
-    pub(crate) fn read_platform(&mut self) {
+impl WindowSettingsDesktop for Window {
+    fn read_platform(&mut self) {
         let autostart = self.read_autostart();
         self.settings.platform = Platform {
             autostart,
@@ -41,7 +43,7 @@ impl Window {
         self.read_platform();
     }
 
-    pub(super) fn set_discord_links(&mut self, on: bool) {
+    fn set_discord_links(&mut self, on: bool) {
         self.change_discord_links(on);
     }
 }

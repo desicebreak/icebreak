@@ -5,6 +5,7 @@
 //! frame, with no restart (the wheel's line, which Rune takes at the start,
 //! is the exception).
 
+use crate::desktop::WindowDesktop;
 use std::{
     path::Path,
     sync::{Arc, Mutex},

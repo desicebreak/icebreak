@@ -1,6 +1,7 @@
 //! Advanced: the GPU for drawing, Developer Mode, Discord links, how much
 //! the log takes, and the log itself.
 
+use crate::view::settings::desktop::WindowSettingsDesktop;
 use icebreak_core::{
     i18n::{self, tr},
     logging::{self, LogLevel},

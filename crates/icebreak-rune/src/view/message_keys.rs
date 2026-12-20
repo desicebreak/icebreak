@@ -8,21 +8,14 @@
 //! the composer. While it steps the window's focus is on nobody, so the keys
 //! come to the window.
 
+use crate::view::chrome::emoji_suggest::WindowChromeEmojiSuggest;
+use crate::view::message_menu::WindowMessageMenu;
+use crate::view::message_menu::WindowMessageMenu2;
+use crate::view::message_quick::WindowMessageQuick;
 use icebreak_core::chat::Delivery;
 use rune::{El, Key, KeyEvent, PointerEvent, Tx};
 
 use crate::window::Window;
-
-/// Where the keys are in the messages.
-#[derive(Default)]
-pub struct Keys {
-    /// The message stepped on.
-    item: Option<String>,
-    /// Where its row is, for the menu to open at.
-    at: (f32, f32),
-    /// How many rows the list shows, for Page Up and Down.
-    pub page: usize,
-}
 
 /// The letters that leave the messages for what they open; the rest (copy,
 /// pin, mark unread, the link) leave the keys where they are.
@@ -70,9 +63,27 @@ pub fn follow_press(w: &Window, timeline: El) -> El {
     )
 }
 
-impl Window {
+pub(crate) trait WindowMessageKeys {
     /// Alt+Up in the composer: the newest message is the one stepped on.
-    pub(crate) fn step_into_messages(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool {
+    fn step_into_messages(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool;
+    /// Stops stepping, as Escape or a press elsewhere does.
+    fn leave_messages(&mut self);
+    /// The row at `index` is the one stepped on, and shows.
+    fn step_to(&mut self, index: usize, tx: &mut Tx);
+    /// The index of the message stepped on, while it's there.
+    fn keyed_index(&self) -> Option<usize>;
+    /// Whether another layer has the keys over the messages.
+    fn layer_over_messages(&self) -> bool;
+    /// A key while stepping through the messages; false for one it leaves.
+    fn message_keys(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool;
+    /// Steps off a message that is gone.
+    fn sync_keys(&mut self) -> bool;
+    /// The composer's key: Alt+Up steps into the messages.
+    fn composer_key(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool;
+}
+
+impl WindowMessageKeys for Window {
+    fn step_into_messages(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool {
         if event.key != Key::Up || !event.mods.alt || event.mods.primary() {
             return false;
         }
@@ -84,12 +95,10 @@ impl Window {
         true
     }
 
-    /// Stops stepping, as Escape or a press elsewhere does.
-    pub(crate) fn leave_messages(&mut self) {
+    fn leave_messages(&mut self) {
         self.areas.messages.keys.item = None;
     }
 
-    /// The row at `index` is the one stepped on, and shows.
     fn step_to(&mut self, index: usize, tx: &mut Tx) {
         let messages = &self.client.state().messages;
         let Some(message) = messages.get(index.min(messages.len().saturating_sub(1))) else {
@@ -100,7 +109,6 @@ impl Window {
         self.areas.messages.keys.item = Some(item);
     }
 
-    /// The index of the message stepped on, while it's there.
     fn keyed_index(&self) -> Option<usize> {
         let item = self.areas.messages.keys.item.as_deref()?;
         self.client
@@ -110,7 +118,6 @@ impl Window {
             .position(|message| message.item == item)
     }
 
-    /// Whether another layer has the keys over the messages.
     fn layer_over_messages(&self) -> bool {
         let state = self.client.state();
         self.settings.open
@@ -121,8 +128,7 @@ impl Window {
             || state.confirm_delete.is_some()
     }
 
-    /// A key while stepping through the messages; false for one it leaves.
-    pub(crate) fn message_keys(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool {
+    fn message_keys(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool {
         let Some(index) = self.keyed_index() else {
             return false;
         };
@@ -198,13 +204,7 @@ impl Window {
         true
     }
 
-    /// Keeps `page` as the list reports its rows.
-    pub(crate) fn note_page(&mut self, rows: usize) {
-        self.areas.messages.keys.page = rows;
-    }
-
-    /// Steps off a message that is gone.
-    pub(crate) fn sync_keys(&mut self) -> bool {
+    fn sync_keys(&mut self) -> bool {
         let gone = self.areas.messages.keys.item.is_some() && self.keyed_index().is_none();
         if gone {
             self.leave_messages();
@@ -212,8 +212,7 @@ impl Window {
         gone
     }
 
-    /// The composer's key: Alt+Up steps into the messages.
-    pub(crate) fn composer_key(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool {
+    fn composer_key(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool {
         self.emoji_key(event, tx) || self.step_into_messages(event, tx)
     }
 }

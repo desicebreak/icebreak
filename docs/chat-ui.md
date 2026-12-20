@@ -10,11 +10,11 @@ read once into the neutral `RichText` of `crates/icebreak-core/src/rich.rs`:
 Discord's Markdown by the `winnow` parser in `discord_markdown/` (one pass,
 its text borrowing the message), Matrix's CommonMark by `matrix_markdown.rs`
 on `pulldown-cmark`. The window draws `RichText` itself
-(`crates/icebreak-rune/src/view/markdown.rs`, `rich_text.rs`,
+(`crates/icebreak-rune-kit/src/markdown.rs`, `rich_text.rs`,
 `message_table.rs`). `pulldown-cmark` is also read for reply snippets and
 notification text (`chat/model.rs`); `links.rs` holds the address rules.
 `image` decodes pictures within bounds, and the native file
-dialogs are Rune's (`crates/icebreak-rune/src/dialogs.rs`).
+dialogs are Rune's (`crates/icebreak-rune-kit/src/dialogs.rs`).
 
 ## Try it
 
@@ -740,4 +740,4 @@ run, so Attach and Save are checked only through the integration test.
 
 The window's text is set in DM Sans, the window's sans family, with the font files
 chosen in Settings → Appearance in front of it; code is set in the mono slot
-and emoji in Twemoji (`fonts.rs`) (`crates/icebreak-rune/src/apply.rs`).
+and emoji in Twemoji (`fonts.rs`) (`crates/icebreak-rune-kit/src/apply.rs`).

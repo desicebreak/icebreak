@@ -3,6 +3,13 @@
 //! headphones, Reconnect while offline and Settings. Its popover is
 //! `status`, and the device menus the carets open are `device_menu`.
 
+#[cfg(not(feature = "plugins"))]
+use crate::plugins::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use crate::plugins::look::on::WindowPluginsLookOn;
+use crate::view::device_menu::WindowDeviceMenu;
+use crate::view::settings::WindowSettings;
+use crate::view::status::WindowStatus;
 use icebreak_core::{application::Action, i18n::tr, voice};
 use rune::{El, col, el, row, text};
 
@@ -11,13 +18,6 @@ use super::{
     status::{dot, presence_label},
 };
 use crate::{look::type_, plugins::look::Part, window::Window};
-
-/// What the footer keeps: whether its popover is open, and its choices.
-#[derive(Default)]
-pub struct AccountUi {
-    pub open: bool,
-    pub popover: super::status::Popover,
-}
 
 /// What the account says it's up to, under its name.
 fn words(w: &Window) -> String {

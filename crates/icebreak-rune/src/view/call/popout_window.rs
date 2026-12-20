@@ -152,24 +152,34 @@ fn view(w: &Window, cx: &mut Cx<Window>) -> El {
         .child(picture)
 }
 
-impl Window {
+pub(crate) trait WindowCallPopoutWindow {
     /// The window closed, by its button or the window's own: its tile goes
     /// back to the stage.
-    pub(crate) fn popout_closed(&mut self, tx: &mut Tx) {
+    fn popout_closed(&mut self, tx: &mut Tx);
+    /// `tile` is back on the stage, its window gone or going.
+    fn popout_returned(&mut self, tile: &Focus);
+    /// Stay On Top: the window's level, flipped.
+    fn popout_on_top(&mut self, tile: &Focus);
+    fn popout_watch(&mut self, user: &str);
+    fn popout_command(&mut self, command: icebreak_core::voice::Command);
+    /// Closes the windows of the tiles once the call is over.
+    fn sync_popouts(&mut self);
+}
+
+impl WindowCallPopoutWindow for Window {
+    fn popout_closed(&mut self, tx: &mut Tx) {
         if let Some(tile) = tx.window_key().and_then(tile_of) {
             self.popout_returned(&tile);
         }
     }
 
-    /// `tile` is back on the stage, its window gone or going.
-    pub(crate) fn popout_returned(&mut self, tile: &Focus) {
+    fn popout_returned(&mut self, tile: &Focus) {
         popout::bring_back(self, tile);
         let calls = &mut self.areas.calls;
         calls.on_top.retain(|kept| kept != tile);
         calls.windows.retain(|(shown, _)| shown != tile);
     }
 
-    /// Stay On Top: the window's level, flipped.
     fn popout_on_top(&mut self, tile: &Focus) {
         let calls = &mut self.areas.calls;
         let on = if let Some(at) = calls.on_top.iter().position(|kept| kept == tile) {
@@ -194,8 +204,7 @@ impl Window {
         self.dispatch(icebreak_core::application::Action::Voice(command));
     }
 
-    /// Closes the windows of the tiles once the call is over.
-    pub(crate) fn sync_popouts(&mut self) {
+    fn sync_popouts(&mut self) {
         if self.client.state().voice.active() || self.areas.calls.windows.is_empty() {
             return;
         }

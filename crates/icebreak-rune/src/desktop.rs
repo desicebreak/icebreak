@@ -6,12 +6,18 @@
 //! Icebreak's sounds and copied pictures. Without the root crate, as in the
 //! tests, the desktop is `Nothing`, and each does nothing.
 
+use crate::area::display::WindowAreaDisplay2;
+use crate::autostart::WindowAutostart;
+use crate::desktop::scheme::WindowDesktopScheme;
+use crate::keybinds::heard::WindowKeybindsHeard;
+use crate::updates::WindowUpdates;
+use crate::view::settings::WindowSettings;
 use std::sync::Arc;
 
 use icebreak_core::{
     application::Action,
     chat::Alert,
-    desktop::{ABOUT, Desktop, Heard, IconChoice, IconTarget, Nothing, Notifier, Tray, TrayChoice},
+    desktop::{ABOUT, Heard, TrayChoice},
     sounds::{self, Sound},
     voice,
 };
@@ -19,203 +25,13 @@ use rune::{AppHandle, CloseResponse, Tx};
 
 #[cfg(desktop)]
 mod release;
-mod scheme;
+pub(crate) mod scheme;
 
 #[cfg(desktop)]
 pub use release::release_discord_links;
 
+pub use crate::ui::desktop::Around;
 use crate::{activation::Token, view::settings::Section, window::Window};
-
-pub struct Around {
-    desktop: Arc<dyn Desktop>,
-    /// What waits for the microphone's permission.
-    pub(crate) permissions: crate::permissions::Waiting,
-    /// Opens, brings forward and closes the window from any thread; none
-    /// in the tests, which have no window.
-    handle: Option<AppHandle<Window>>,
-    tray: Option<Box<dyn Tray>>,
-    notifier: Option<Box<dyn Notifier>>,
-    /// The activation token of the tray or notification click that opens the
-    /// window, for Wayland to bring it forward.
-    token: Arc<Token>,
-    started: bool,
-    /// This start goes to the tray (`--background`), where there is one.
-    background: bool,
-    /// The window is open, rather than closed into the tray.
-    pub shown: bool,
-    /// The window has the system's focus.
-    pub focused: bool,
-    /// Icebreak's sounds play; not in the tests.
-    sounds: bool,
-    /// What the tray last showed (unread, in a call), and the launcher's
-    /// count with the room list's revision it was counted at, so a frame
-    /// changing neither tells neither.
-    tray_shown: Option<(bool, bool)>,
-    taskbar: Option<(u64, u32)>,
-    /// What the desktop asks of the look, as the view last read it.
-    system: crate::appearance::System,
-    /// Whether the window is transparent and what the desktop draws behind
-    /// it, as last asked (`see_through`).
-    pub(crate) backdrop: (bool, rune::WindowBackdrop),
-    /// The native window's handle, as Rune last made it (`native`).
-    pub(crate) window: Option<rune::WindowHandle>,
-    /// Decoded custom sound files loaded from `<root>/custom-sounds/`.
-    pub(crate) custom_sounds: crate::custom_sounds::CustomSounds,
-    /// Last error when decoding or saving a custom sound file.
-    pub(crate) custom_sound_error: Option<String>,
-    /// A Discord link handed over, until Discord is online to open it.
-    pending_link: Option<String>,
-    /// Whether Discord's links open here, as the system last said.
-    discord_links: scheme::DiscordLinks,
-}
-
-impl Default for Around {
-    fn default() -> Self {
-        Self {
-            desktop: Arc::new(Nothing),
-            permissions: Default::default(),
-            handle: None,
-            tray: None,
-            notifier: None,
-            token: Arc::default(),
-            started: false,
-            background: false,
-            shown: true,
-            focused: false,
-            sounds: false,
-            tray_shown: None,
-            taskbar: None,
-            system: Default::default(),
-            backdrop: (false, rune::WindowBackdrop::None),
-            window: None,
-            custom_sounds: Default::default(),
-            custom_sound_error: None,
-            pending_link: None,
-            discord_links: Default::default(),
-        }
-    }
-}
-
-impl Around {
-    /// The desktop for a start of the window, and the link it was started
-    /// with.
-    pub fn new(
-        desktop: Arc<dyn Desktop>,
-        handle: AppHandle<Window>,
-        link: Option<String>,
-        background: bool,
-    ) -> Self {
-        Self {
-            desktop,
-            handle: Some(handle),
-            background,
-            shown: !background,
-            sounds: true,
-            pending_link: link,
-            ..Self::default()
-        }
-    }
-
-    /// The desktop alone, without a window to open: the tests'.
-    #[cfg(test)]
-    pub fn for_tests(desktop: Arc<dyn Desktop>) -> Self {
-        Self {
-            desktop,
-            ..Self::default()
-        }
-    }
-
-    pub fn desktop(&self) -> &dyn Desktop {
-        self.desktop.as_ref()
-    }
-
-    /// The desktop, to hand to a thread.
-    pub(crate) fn shared(&self) -> &Arc<dyn Desktop> {
-        &self.desktop
-    }
-
-    /// True when running with a real OS window (false in headless unit tests).
-    pub fn has_window(&self) -> bool {
-        self.handle.is_some()
-    }
-
-    /// Whether the desktop asks for less motion.
-    pub fn reduced_motion(&self) -> bool {
-        self.system.reduced_motion()
-    }
-
-    /// Whether the desktop can blur what's behind the window.
-    pub fn blur_supported(&self) -> bool {
-        self.system.blur_supported()
-    }
-
-    /// Notes what the desktop asks of the look, as the view runs.
-    pub fn observe<State>(&self, cx: &rune::Cx<State>) {
-        self.system.observe(cx);
-    }
-
-    /// A notification of Icebreak's own, as an update's: no sound, and
-    /// whatever has the focus.
-    pub(crate) fn notify(&self, alert: Alert) {
-        if let Some(notifier) = &self.notifier {
-            notifier.show(alert, true);
-        }
-    }
-
-    /// Ends Icebreak: the icon goes first, rather than when the desktop
-    /// next looks at it.
-    pub(crate) fn quit(&mut self) {
-        self.tray = None;
-        if let Some(handle) = &self.handle {
-            handle.quit();
-        }
-    }
-
-    /// A later start of Icebreak, or the system, handing over a link and
-    /// asking for the window: the link opens once Discord is online. Not
-    /// before the desktop started, which the first start's own link and
-    /// window are.
-    pub(crate) fn hand_over(&mut self, link: Option<String>, show: bool) {
-        if let Some(link) = link {
-            self.pending_link = Some(link);
-        }
-        if show && self.started {
-            self.open_window();
-        }
-    }
-
-    pub(crate) fn open_window(&mut self) {
-        self.shown = true;
-        if let Some(handle) = &self.handle {
-            handle.open();
-        }
-    }
-
-    pub(crate) fn close_window(&mut self) {
-        self.shown = false;
-        self.focused = false;
-        if let Some(handle) = &self.handle {
-            handle.close();
-        }
-    }
-
-    /// The tray's artwork, as Settings chose it.
-    pub(crate) fn set_tray_icon(
-        &self,
-        root: &std::path::Path,
-        source: IconTarget,
-        choice: &IconChoice,
-    ) {
-        if let Some(tray) = &self.tray {
-            tray.set_icon(root, source, choice);
-        }
-    }
-
-    /// A tray shows the icon now, so the window can close into it.
-    pub(crate) fn tray_available(&self) -> bool {
-        self.tray.as_ref().is_some_and(|tray| tray.available())
-    }
-}
 
 /// What the desktop heard that must happen even while the window is
 /// closed, on the thread that heard it: opening, bringing forward or
@@ -242,11 +58,53 @@ fn first(handle: &AppHandle<Window>, token: &Token, heard: &Heard) {
     }
 }
 
-impl Window {
+pub(crate) trait WindowDesktop {
     /// Starts the tray, notifications and listening for later starts, once
     /// Rune has given the waker; again for a window opened from the tray,
     /// which does nothing.
-    pub(crate) fn start_desktop(&mut self) {
+    fn start_desktop(&mut self);
+    /// What the desktop heard, once the window woke for it.
+    fn heard(&mut self, heard: Heard);
+    /// After the core's state changed: what it asked of the desktop, the
+    /// tray's dot and the taskbar's unread badge, and a handed-over link once
+    /// it can open.
+    fn sync_desktop(&mut self);
+    /// Unread mentions and direct messages, up to `limit`, as the tray's
+    /// dot and the taskbar's badge say them.
+    fn desktop_unread(&self, limit: u64) -> u64;
+    /// Updates the OS taskbar/dock unread badge via `rune::taskbar` (Linux,
+    /// macOS, and Windows). Skipped in headless unit tests where no window exists.
+    fn sync_taskbar(&mut self);
+    /// A link a later start handed over, once Discord is online and no
+    /// dialog is in the way. One the core can't open goes to the browser,
+    /// after asking, as a clicked one would.
+    fn open_pending_link(&mut self);
+    /// A new message the core says to tell of: it sounds unless it's in the
+    /// conversation in front (a call rings instead), and while Icebreak
+    /// isn't in front a notification shows, as the settings allow.
+    fn alert(&self, alert: Alert);
+    /// One of Icebreak's sounds at `share` of its loudness, as Settings →
+    /// Sounds has it; none while deafened in a call, but deafening's own,
+    /// or while streamer mode silences sounds.
+    fn play(&self, sound: Sound, share: f32);
+    /// Stores a newly decoded custom sound file or displays its decode/save error.
+    fn custom_sound_ready(
+        &mut self,
+        slot: icebreak_themes::themes::media::SoundSlot,
+        result: Result<Arc<[i16]>, String>,
+    );
+    /// Removes a custom sound file and reverts its slot to the default sound.
+    fn remove_custom_sound(&mut self, slot: icebreak_themes::themes::media::SoundSlot);
+    /// Rune's `on_focus`: the core counts what's read and notifies by it.
+    fn on_focus(&mut self, focused: bool, tx: &mut Tx);
+    /// Rune's `on_close_request`: the window closes into the tray where
+    /// one shows the icon and the setting allows, dropping what it drew;
+    /// otherwise Icebreak quits.
+    fn on_close_request(&mut self, tx: &mut Tx) -> CloseResponse;
+}
+
+impl WindowDesktop for Window {
+    fn start_desktop(&mut self) {
         if self.around.started {
             return;
         }
@@ -308,8 +166,7 @@ impl Window {
         }
     }
 
-    /// What the desktop heard, once the window woke for it.
-    pub(crate) fn heard(&mut self, heard: Heard) {
+    fn heard(&mut self, heard: Heard) {
         match heard {
             Heard::Tray(TrayChoice::Disconnect) => {
                 self.dispatch(Action::Voice(voice::Command::Leave));
@@ -344,10 +201,7 @@ impl Window {
         }
     }
 
-    /// After the core's state changed: what it asked of the desktop, the
-    /// tray's dot and the taskbar's unread badge, and a handed-over link once
-    /// it can open.
-    pub(crate) fn sync_desktop(&mut self) {
+    fn sync_desktop(&mut self) {
         if let Some(asked) = self.client.take_for_desktop() {
             for (sound, share) in asked.sounds {
                 self.play(sound, share);
@@ -373,8 +227,6 @@ impl Window {
         self.open_pending_link();
     }
 
-    /// Unread mentions and direct messages, up to `limit`, as the tray's
-    /// dot and the taskbar's badge say them.
     fn desktop_unread(&self, limit: u64) -> u64 {
         let mut total = 0u64;
         for room in &self.client.state().rooms {
@@ -391,8 +243,6 @@ impl Window {
         total
     }
 
-    /// Updates the OS taskbar/dock unread badge via `rune::taskbar` (Linux,
-    /// macOS, and Windows). Skipped in headless unit tests where no window exists.
     fn sync_taskbar(&mut self) {
         let revision = self.client.state().list_changes;
         if self
@@ -413,9 +263,6 @@ impl Window {
         }
     }
 
-    /// A link a later start handed over, once Discord is online and no
-    /// dialog is in the way. One the core can't open goes to the browser,
-    /// after asking, as a clicked one would.
     fn open_pending_link(&mut self) {
         let state = self.client.state();
         if self.around.pending_link.is_none() || !state.discord_online || state.dialog_open() {
@@ -436,10 +283,7 @@ impl Window {
         }
     }
 
-    /// A new message the core says to tell of: it sounds unless it's in the
-    /// conversation in front (a call rings instead), and while Icebreak
-    /// isn't in front a notification shows, as the settings allow.
-    pub(crate) fn alert(&self, alert: Alert) {
+    fn alert(&self, alert: Alert) {
         let focused = self.around.focused;
         let reading = focused && self.client.state().selected.as_ref() == Some(&alert.room);
         if !alert.call && !reading && !alert.quiet {
@@ -465,10 +309,7 @@ impl Window {
         }
     }
 
-    /// One of Icebreak's sounds at `share` of its loudness, as Settings →
-    /// Sounds has it; none while deafened in a call, but deafening's own,
-    /// or while streamer mode silences sounds.
-    pub(crate) fn play(&self, sound: Sound, share: f32) {
+    fn play(&self, sound: Sound, share: f32) {
         let voice = &self.client.state().voice;
         let streamer = self.prefs.streamer.active(voice.sharing.is_some());
         if !self.around.sounds
@@ -491,8 +332,7 @@ impl Window {
         sounds::play(prefs.sound_set, sound, gain, voice.speaker.as_deref());
     }
 
-    /// Stores a newly decoded custom sound file or displays its decode/save error.
-    pub(crate) fn custom_sound_ready(
+    fn custom_sound_ready(
         &mut self,
         slot: icebreak_themes::themes::media::SoundSlot,
         result: Result<Arc<[i16]>, String>,
@@ -511,8 +351,7 @@ impl Window {
         }
     }
 
-    /// Removes a custom sound file and reverts its slot to the default sound.
-    pub(crate) fn remove_custom_sound(&mut self, slot: icebreak_themes::themes::media::SoundSlot) {
+    fn remove_custom_sound(&mut self, slot: icebreak_themes::themes::media::SoundSlot) {
         if let Err(error) = crate::custom_sounds::remove(self.client.root(), slot) {
             self.around.custom_sound_error = Some(icebreak_core::i18n::fill(
                 icebreak_core::i18n::tr("Couldn't remove the sound. {}"),
@@ -527,8 +366,7 @@ impl Window {
         crate::view::settings::apply_rings(self);
     }
 
-    /// Rune's `on_focus`: the core counts what's read and notifies by it.
-    pub fn on_focus(&mut self, focused: bool, tx: &mut Tx) {
+    fn on_focus(&mut self, focused: bool, tx: &mut Tx) {
         self.around.focused = focused;
         self.sync_images(tx);
         if focused {
@@ -540,10 +378,7 @@ impl Window {
         self.client.dispatch(Action::WindowFocused(focused));
     }
 
-    /// Rune's `on_close_request`: the window closes into the tray where
-    /// one shows the icon and the setting allows, dropping what it drew;
-    /// otherwise Icebreak quits.
-    pub fn on_close_request(&mut self, tx: &mut Tx) -> CloseResponse {
+    fn on_close_request(&mut self, tx: &mut Tx) -> CloseResponse {
         self.keep_placement();
         if self.prefs.close_to_tray && self.around.tray_available() {
             tracing::info!("closing into the tray");

@@ -5,11 +5,7 @@
 //! menu is open (`AppState::manage_accounts`); the area keeps the Add
 //! Account step.
 
-use icebreak_core::{
-    application::{Action, AppState},
-    chat::DiscordAccount,
-    i18n::tr,
-};
+use icebreak_core::{application::Action, chat::DiscordAccount, i18n::tr};
 use rune::{El, col, row, text};
 
 use super::{
@@ -18,29 +14,6 @@ use super::{
     signin,
 };
 use crate::{look::type_, window::Window};
-
-/// What the window keeps of the dialog: whether Add Account's step shows
-/// and how many accounts were linked as it began, to tell another came.
-#[derive(Default)]
-pub struct Accounts {
-    adding: bool,
-    linked: usize,
-    /// The dialog was open at the last sync.
-    shown: bool,
-}
-
-impl Accounts {
-    /// Add Account's step shows.
-    #[cfg(test)]
-    pub fn adding(&self) -> bool {
-        self.adding
-    }
-
-    /// Whether the linking steps show in place of the accounts.
-    fn linking(&self, state: &AppState) -> bool {
-        self.adding || state.discord_link.is_some()
-    }
-}
 
 fn close(w: &mut Window) {
     // Closing stops the linking, too.

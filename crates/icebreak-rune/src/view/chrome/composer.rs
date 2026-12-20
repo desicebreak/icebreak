@@ -2,6 +2,14 @@
 //! it can't send, the reply bar, a message request's answer, and the
 //! formatting preview (docs/client/writing.md).
 
+#[cfg(not(feature = "plugins"))]
+use crate::plugins::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use crate::plugins::look::on::WindowPluginsLookOn;
+#[cfg(feature = "plugins")]
+use crate::plugins::look::surfaces::WindowPluginsLookSurfaces3;
+use crate::view::message_keys::WindowMessageKeys;
+use crate::view::picker::WindowPicker;
 use icebreak_core::{
     application::{Action, AppState},
     chat::ChatRoom,

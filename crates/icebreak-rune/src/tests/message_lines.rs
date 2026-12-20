@@ -1,6 +1,8 @@
 //! Headless tests for the lines around a message's text, its right-click
 //! menu, the reaction picker and the poll card's own state.
 
+use crate::view::message_menu::WindowMessageMenu;
+use crate::view::picker::WindowPicker2;
 use std::sync::Arc;
 
 use icebreak_core::{

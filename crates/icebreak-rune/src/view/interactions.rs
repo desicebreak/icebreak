@@ -14,19 +14,12 @@ use crate::{
     window::Window,
 };
 
-/// Window-local text editors for open select menus and bot modals.
-#[derive(Default)]
-pub struct InteractionsUi {
-    pub select_query: TextEdit,
-    told_select_query: String,
-    select_open: bool,
-    modal_id: Option<String>,
-    pub modal_inputs: Vec<TextEdit>,
-    told_modal_values: Vec<String>,
+pub(crate) trait WindowInteractions {
+    fn sync_interactions(&mut self);
 }
 
-impl Window {
-    pub(crate) fn sync_interactions(&mut self) {
+impl WindowInteractions for Window {
+    fn sync_interactions(&mut self) {
         let select_state = self
             .client
             .state()

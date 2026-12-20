@@ -2,8 +2,6 @@
 //! active text fields (`Typed`), Escape dialog closing, picture/sound pickers,
 //! and image loading for the open page.
 
-use std::collections::HashMap;
-
 use icebreak_core::{
     application::{
         Action, BanInput, EmojiInput, InviteInput, MemberInput, Ownership, OwnershipInput,
@@ -12,121 +10,30 @@ use icebreak_core::{
     },
     chat::ServerPicture,
 };
-use rune::TextEdit;
 
+pub use crate::ui::server_settings::Drop;
+pub use crate::ui::server_settings::ServerSettingsUi;
+pub use crate::ui::server_settings::Typed;
 use crate::window::Window;
 
-/// Which dropdown is open, at most one.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Drop {
-    SystemChannel,
-    AfkChannel,
-    AfkTimeout,
-    MembersSort,
-    MembersPageSize,
-    AuditUser,
-    AuditAction,
-    PauseHours,
-    WebhookChannel,
-}
-
-impl Drop {
-    pub(super) fn key(self) -> &'static str {
-        match self {
-            Self::SystemChannel => "system-channel",
-            Self::AfkChannel => "afk-channel",
-            Self::AfkTimeout => "afk-timeout",
-            Self::MembersSort => "members-sort",
-            Self::MembersPageSize => "members-page-size",
-            Self::AuditUser => "audit-user",
-            Self::AuditAction => "audit-action",
-            Self::PauseHours => "pause-hours",
-            Self::WebhookChannel => "webhook-channel",
-        }
-    }
-}
-
-/// A field the window types in, and what it last told the core, so a
-/// frame with no typing sends nothing and a change the core made (Reset)
-/// shows.
-pub struct Typed {
-    pub edit: TextEdit,
-    told: String,
-}
-
-impl Typed {
-    pub(super) fn new(text: &str) -> Self {
-        Self {
-            edit: TextEdit::new(text),
-            told: text.to_owned(),
-        }
-    }
-
-    /// What was typed since the last look, to tell the core; otherwise
-    /// the core's text, when it changed it, replaces the field's.
-    pub(super) fn follow(&mut self, core: &str) -> Option<String> {
-        if self.edit.text != self.told {
-            self.told.clone_from(&self.edit.text);
-            return Some(self.told.clone());
-        }
-        if core != self.told {
-            self.edit.replace_text(core.to_owned());
-            core.clone_into(&mut self.told);
-        }
-        None
-    }
-}
-
-impl Default for Typed {
-    fn default() -> Self {
-        Self::new("")
-    }
-}
-
-/// The window's own while the settings are open.
-#[derive(Default)]
-pub struct ServerSettingsUi {
-    /// The server whose settings these are, while they're open.
-    pub(super) server: Option<String>,
-    pub open: Option<Drop>,
-    /// The member on Members whose moderation shows, by id.
-    pub menu: Option<String>,
-    /// The role on Roles whose More menu is open, by id.
-    pub role_more: Option<String>,
-    pub name: Typed,
-    pub description: Typed,
-    pub member_search: Typed,
-    pub ban_query: Typed,
-    /// The server's name to delete it, or the emailed code to give it away.
-    pub ownership: Typed,
-    /// Integrations webhook creation name.
-    pub webhook_name: Typed,
-    /// Server Template creation fields.
-    pub template_name: Typed,
-    pub template_desc: Typed,
-    /// Emoji upload name and inline rename drafts by emoji id.
-    pub emoji_upload_name: Typed,
-    pub emoji_renames: HashMap<String, Typed>,
-    /// Sticker upload/edit dialog fields.
-    pub sticker_name: Typed,
-    pub sticker_tags: Typed,
-    pub sticker_desc: Typed,
-    /// Soundboard upload/edit dialog fields.
-    pub sound_name: Typed,
-    pub sound_emoji: Typed,
-    /// Roles list, editor, permissions, and member/candidate searches.
-    pub role_search: Typed,
-    pub role_name: Typed,
-    pub role_emoji: Typed,
-    pub role_perm_search: Typed,
-    pub role_member_search: Typed,
-    pub role_add_search: Typed,
-}
-
-impl Window {
+pub(crate) trait WindowServerSettingsState {
     /// Follows the core's settings: fresh fields as they open (or open on
     /// another server), typing to the core, the core's texts to the fields.
-    pub(crate) fn sync_server_settings(&mut self) {
+    fn sync_server_settings(&mut self);
+    /// Escape in the settings: an open dropdown closes, then a dialog over
+    /// the page, then the settings (unless they have changes, which nudges
+    /// the bar). False when they aren't open.
+    fn escape_server_settings(&mut self) -> bool;
+    /// The system's file dialog for one of the server's pictures; what's
+    /// chosen comes back through the pump.
+    fn pick_server_picture(&mut self, kind: ServerPicture);
+    /// The system's file dialog for a soundboard audio file; what's chosen
+    /// comes back through the pump.
+    fn pick_server_sound(&mut self);
+}
+
+impl WindowServerSettingsState for Window {
+    fn sync_server_settings(&mut self) {
         let Some(core) = self.client.state().server_settings.as_ref() else {
             if self.server_settings_ui.server.is_some() {
                 self.server_settings_ui = ServerSettingsUi::default();
@@ -296,10 +203,7 @@ impl Window {
         self.load(urls);
     }
 
-    /// Escape in the settings: an open dropdown closes, then a dialog over
-    /// the page, then the settings (unless they have changes, which nudges
-    /// the bar). False when they aren't open.
-    pub(crate) fn escape_server_settings(&mut self) -> bool {
+    fn escape_server_settings(&mut self) -> bool {
         let Some(core) = self.client.state().server_settings.as_ref() else {
             return false;
         };
@@ -315,15 +219,11 @@ impl Window {
         true
     }
 
-    /// The system's file dialog for one of the server's pictures; what's
-    /// chosen comes back through the pump.
-    pub(crate) fn pick_server_picture(&mut self, kind: ServerPicture) {
+    fn pick_server_picture(&mut self, kind: ServerPicture) {
         self.ask(crate::dialogs::Ask::Picture(kind));
     }
 
-    /// The system's file dialog for a soundboard audio file; what's chosen
-    /// comes back through the pump.
-    pub(crate) fn pick_server_sound(&mut self) {
+    fn pick_server_sound(&mut self) {
         self.ask(crate::dialogs::Ask::Sound);
     }
 }

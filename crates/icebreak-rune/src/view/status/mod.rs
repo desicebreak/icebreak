@@ -5,6 +5,7 @@
 //! to choose the account to use or go on to Manage Accounts. The custom
 //! status's dialog is in `editor`.
 
+use crate::view::settings::WindowSettings;
 pub(crate) mod editor;
 
 use icebreak_core::{
@@ -14,6 +15,7 @@ use icebreak_core::{
 };
 use rune::{El, ScrollSpec, col, el, row, text};
 
+pub use crate::ui::status::Popover;
 use crate::{
     look::{rgb, type_},
     view::kit::{avatar, line, presence_color},
@@ -61,17 +63,13 @@ pub fn dot(status: Option<AccountPresence>, preview: bool) -> Presence {
     }
 }
 
-/// The popover's choices: whether the statuses are listed, and whether the
-/// accounts' list is open beside the card.
-#[derive(Default)]
-pub struct Popover {
-    pub expanded: bool,
-    pub switching: bool,
+pub(crate) trait WindowStatus {
+    /// The popover opens, or closes, over the account card.
+    fn toggle_account_popover(&mut self);
 }
 
-impl Window {
-    /// The popover opens, or closes, over the account card.
-    pub fn toggle_account_popover(&mut self) {
+impl WindowStatus for Window {
+    fn toggle_account_popover(&mut self) {
         self.account_ui.open = !self.account_ui.open;
         self.account_ui.popover = Popover::default();
         if self.account_ui.open {

@@ -2,6 +2,7 @@
 //! waiting, in Discord's order, with its place, bell, Mark As Read and fold,
 //! and "You're all caught up!" when nothing is.
 
+use crate::view::inbox::WindowInbox;
 use icebreak_core::{
     application::Action,
     chat::{ChatRoom, ChatServer, NotifyLevel},
@@ -516,10 +517,14 @@ pub(crate) fn more_with_mentions(w: &Window) -> Vec<El> {
         .collect()
 }
 
-impl Window {
+pub(crate) trait WindowChromeUnreads {
     /// Ctrl+Shift+E, as Discord's: the Unreads tab's top room that isn't
     /// folded is marked read, while the tab shows.
-    pub(crate) fn mark_top_unread(&mut self) {
+    fn mark_top_unread(&mut self);
+}
+
+impl WindowChromeUnreads for Window {
+    fn mark_top_unread(&mut self) {
         if !self.inbox_ui.open || self.inbox_ui.tab != crate::view::inbox::InboxTab::Unreads {
             return;
         }

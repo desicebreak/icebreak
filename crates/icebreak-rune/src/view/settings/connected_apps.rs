@@ -10,7 +10,7 @@ use icebreak_core::{
     chat::{ADDABLE_SERVICES, AuthorizedApp, LinkedAccount, service_colour, service_name},
     i18n::{self, tr},
 };
-use rune::{El, TextEdit, col, el, row, text};
+use rune::{El, col, el, row, text};
 
 use super::Section;
 use crate::{
@@ -26,19 +26,6 @@ use crate::{
 /// A service's tile in the grid, and in a linked account's card.
 const TILE: f32 = 44.0;
 const CARD_TILE: f32 = 32.0;
-
-/// What the page keeps of its own: the search, the app opened to show what
-/// it may do, and the account or app whose unlinking or deauthorizing asks
-/// to be sure.
-#[derive(Default)]
-pub struct AppsUi {
-    pub search: TextEdit,
-    pub expanded: Option<String>,
-    /// A linked account's [`account_key`] or an app's id.
-    pub confirming: Option<String>,
-    /// The page was entered, and the core asked.
-    asked: bool,
-}
 
 /// Entering the page asks Discord for the links and the apps, once.
 pub fn sync(w: &mut Window) -> bool {

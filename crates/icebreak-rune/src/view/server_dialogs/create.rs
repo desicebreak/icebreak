@@ -1,6 +1,8 @@
 //! Create a Server, titled Customize Your Server as Discord's last step is:
 //! the icon with Upload and Remove, the name's field and Create.
 
+use crate::area::servers::WindowAreaServers;
+use crate::view::servers::WindowServers;
 use icebreak_core::{
     application::{Action, CreateServerDialog},
     i18n::tr,

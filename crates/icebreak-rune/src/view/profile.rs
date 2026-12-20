@@ -1,6 +1,10 @@
 //! Compact profile beside the conversation or friends screen. The core fills
 //! the initial member details with the service's profile when it arrives.
 
+#[cfg(not(feature = "plugins"))]
+use crate::plugins::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use crate::plugins::look::surfaces::WindowPluginsLookSurfaces5;
 use icebreak_core::{
     application::{Action, Navigation, ProfileView},
     chat::Profile,
@@ -386,8 +390,13 @@ fn note_editor(w: &Window, user: &str, details: El) -> El {
         ))
 }
 
-impl Window {
-    pub fn sync_profile_note(&mut self) {
+pub(crate) trait WindowProfile {
+    fn sync_profile_note(&mut self);
+    fn save_profile_note(&mut self);
+}
+
+impl WindowProfile for Window {
+    fn sync_profile_note(&mut self) {
         let current = self
             .client
             .state()
@@ -416,7 +425,7 @@ impl Window {
         }
     }
 
-    pub fn save_profile_note(&mut self) {
+    fn save_profile_note(&mut self) {
         let Some(user) = self.profile_note_user.clone() else {
             return;
         };

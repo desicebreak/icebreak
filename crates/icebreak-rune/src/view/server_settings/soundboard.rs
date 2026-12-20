@@ -1,6 +1,7 @@
 //! Server Settings > Soundboard: list server sounds, upload new MP3/OGG
 //! sounds, edit name/volume/emoji, and delete with confirmation.
 
+use crate::view::server_settings::state::WindowServerSettingsState;
 use icebreak_core::{
     application::{Action, ServerSettings, SoundInput, SoundboardPage},
     i18n::{fill, tr, trn},

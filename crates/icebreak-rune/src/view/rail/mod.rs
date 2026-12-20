@@ -6,6 +6,14 @@
 //! this account is in). A folder opens to show its servers, and a server or
 //! folder is dragged to another place (`drag.rs`).
 
+use crate::area::rail::WindowAreaRail;
+#[cfg(feature = "plugins")]
+use crate::plugins::column::WindowPluginsColumn;
+#[cfg(not(feature = "plugins"))]
+use crate::plugins::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use crate::plugins::look::on::WindowPluginsLookOn;
+use crate::theme_art::WindowThemeArt;
 mod drag;
 mod tile;
 
@@ -20,7 +28,7 @@ use crate::{
     window::Window,
 };
 
-pub const WIDTH: f32 = 72.0;
+pub use icebreak_rune_kit::rail::WIDTH;
 const ICON: f32 = 48.0;
 
 pub fn view(w: &Window) -> El {

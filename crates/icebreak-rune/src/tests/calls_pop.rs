@@ -1,6 +1,7 @@
 //! Headless tests for a tile popped out of the stage, the corner and the
 //! sidebar's voice card.
 
+use crate::view::call::popout_window::WindowCallPopoutWindow;
 use std::sync::Arc;
 
 use icebreak_core::application::Action;

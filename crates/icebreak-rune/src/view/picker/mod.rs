@@ -13,6 +13,8 @@ use icebreak_core::{
 use rune::{El, ScrollSpec, TextEdit, col, el, row, text};
 
 use super::kit::{Kind, line, small_button};
+pub use crate::ui::picker::PickerTab;
+pub use crate::ui::picker::PickerTarget;
 use crate::{
     look::{rgb, type_},
     window::Window,
@@ -24,67 +26,21 @@ const MAX_KEPT_EMOJI: usize = 120;
 const MAX_SHOWN_GIFS: usize = 48;
 const MAX_SHOWN_STICKERS: usize = 60;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum PickerTab {
-    #[default]
-    Emoji,
-    Gifs,
-    Stickers,
-}
-
-/// What the picker gives an emoji to: the composer, a message to react to,
-/// or the custom status.
-#[allow(
-    dead_code,
-    reason = "the profile page opens it for the status emoji once it has one"
-)]
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub enum PickerTarget {
-    #[default]
-    Composer,
-    React(String),
-    Status,
-}
-
-/// Window-local state for the Expression Picker modal.
-pub struct PickerUi {
-    pub open: bool,
-    pub target: PickerTarget,
-    /// The emoji the picker gave the custom status.
-    pub status_emoji: Option<String>,
-    pub tab: PickerTab,
-    pub emoji_query: TextEdit,
-    pub gif_query: TextEdit,
-    told_gif_query: String,
-    pub sticker_query: TextEdit,
-    told_sticker_query: String,
-    kept_emoji: Vec<String>,
-    shown_gifs: Vec<(String, u32, u32)>,
-    shown_stickers: Vec<String>,
-}
-
-impl Default for PickerUi {
-    fn default() -> Self {
-        Self {
-            open: false,
-            target: PickerTarget::Composer,
-            status_emoji: None,
-            tab: PickerTab::Emoji,
-            emoji_query: TextEdit::new(""),
-            gif_query: TextEdit::new(""),
-            told_gif_query: String::new(),
-            sticker_query: TextEdit::new(""),
-            told_sticker_query: String::new(),
-            kept_emoji: Vec::new(),
-            shown_gifs: Vec::new(),
-            shown_stickers: Vec::new(),
-        }
-    }
-}
-
-impl Window {
+pub(crate) trait WindowPicker {
     /// Open the expression picker on `tab`, requesting the tab's data from core.
-    pub fn open_picker(&mut self, tab: PickerTab) {
+    fn open_picker(&mut self, tab: PickerTab);
+    /// Switch the open picker to `tab`.
+    fn switch_picker_tab(&mut self, tab: PickerTab);
+    /// Close the expression picker and let go of fetched picker pictures.
+    fn close_picker(&mut self);
+    /// Insert `text` (a Unicode emoji or `:custom:` shortcode) into the composer.
+    fn insert_emoji_text(&mut self, value: &str);
+    /// Sync search inputs and ask the core for visible emoji, GIF, or sticker pictures.
+    fn sync_picker(&mut self);
+}
+
+impl WindowPicker for Window {
+    fn open_picker(&mut self, tab: PickerTab) {
         self.composer_tools.tools_open = false;
         if self.picker.open
             && self.picker.tab == tab
@@ -98,8 +54,7 @@ impl Window {
         self.switch_picker_tab(tab);
     }
 
-    /// Switch the open picker to `tab`.
-    pub fn switch_picker_tab(&mut self, tab: PickerTab) {
+    fn switch_picker_tab(&mut self, tab: PickerTab) {
         self.picker.tab = tab;
         match tab {
             PickerTab::Emoji => {
@@ -136,8 +91,7 @@ impl Window {
         self.sync_picker();
     }
 
-    /// Close the expression picker and let go of fetched picker pictures.
-    pub fn close_picker(&mut self) {
+    fn close_picker(&mut self) {
         self.areas.servers.react_item = None;
         if !self.picker.open {
             return;
@@ -158,8 +112,7 @@ impl Window {
         self.picker.shown_stickers.clear();
     }
 
-    /// Insert `text` (a Unicode emoji or `:custom:` shortcode) into the composer.
-    pub fn insert_emoji_text(&mut self, value: &str) {
+    fn insert_emoji_text(&mut self, value: &str) {
         if let Some(item) = self.areas.servers.react_item.take()
             && !value.starts_with(':')
         {
@@ -181,8 +134,7 @@ impl Window {
         self.composer.focus = caret;
     }
 
-    /// Sync search inputs and ask the core for visible emoji, GIF, or sticker pictures.
-    pub(crate) fn sync_picker(&mut self) {
+    fn sync_picker(&mut self) {
         if !self.picker.open {
             return;
         }
@@ -373,19 +325,24 @@ pub(super) fn placeholder_box(look: &crate::look::Look, label: &str, w: f32, h: 
         )
 }
 
-impl Window {
+pub(crate) trait WindowPicker2 {
     /// Opens the emoji tab to pick the emoji a message is reacted to with,
     /// or the custom status's.
-    pub fn open_emoji_picker_for(&mut self, target: PickerTarget) {
+    fn open_emoji_picker_for(&mut self, target: PickerTarget);
+    /// An emoji was picked, by its key (the emoji itself, or a custom one's
+    /// `name:id`): it goes to what the picker was opened for.
+    fn pick_emoji(&mut self, key: &str, tx: &mut rune::Tx);
+}
+
+impl WindowPicker2 for Window {
+    fn open_emoji_picker_for(&mut self, target: PickerTarget) {
         self.composer_tools.tools_open = false;
         self.picker.target = target;
         self.picker.open = true;
         self.switch_picker_tab(PickerTab::Emoji);
     }
 
-    /// An emoji was picked, by its key (the emoji itself, or a custom one's
-    /// `name:id`): it goes to what the picker was opened for.
-    pub fn pick_emoji(&mut self, key: &str, tx: &mut rune::Tx) {
+    fn pick_emoji(&mut self, key: &str, tx: &mut rune::Tx) {
         match std::mem::take(&mut self.picker.target) {
             PickerTarget::Composer => {
                 self.insert_emoji_text(&icebreak_core::emoji::composer_text(key));

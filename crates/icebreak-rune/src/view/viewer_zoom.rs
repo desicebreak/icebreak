@@ -9,32 +9,13 @@
 
 use rune::{Cursor, Drag, El, Phase, Tx, WheelEvent};
 
+pub use crate::ui::viewer_zoom::Drawn;
 use crate::window::Window;
 
 /// How large a zoomed picture is, as Discord's media viewer zooms.
 pub const SCALE: f32 = 2.5;
 /// A press let go within this far of where it went down is a click.
 const CLICK_SLOP: f32 = 20.0;
-
-/// The zoom of the picture shown, for the message and place it was made for.
-#[derive(Default)]
-pub struct ViewerZoom {
-    picture: Option<(String, usize)>,
-    zoomed: bool,
-    /// How far the zoomed picture's middle is from the room's.
-    offset: [f32; 2],
-    /// Where the drag in progress had reached.
-    last: [f32; 2],
-    /// The size of the room, as layout last put it.
-    room: [f32; 2],
-}
-
-/// What a picture is drawn at.
-#[derive(Clone, Copy)]
-pub struct Drawn {
-    pub zoomed: bool,
-    pub offset: [f32; 2],
-}
 
 /// The picture's natural size, and the room (the size its box is drawn in).
 #[derive(Clone, Copy)]
@@ -62,41 +43,6 @@ impl Fit {
             offset[i].clamp(-most, most)
         };
         [side(0), side(1)]
-    }
-}
-
-impl ViewerZoom {
-    /// What the picture at `place` is drawn at: unzoomed unless this zoom is
-    /// for it.
-    pub fn drawn(&self, item: &str, index: usize) -> Drawn {
-        if self.is_for(item, index) {
-            Drawn {
-                zoomed: self.zoomed,
-                offset: self.offset,
-            }
-        } else {
-            Drawn {
-                zoomed: false,
-                offset: [0.0; 2],
-            }
-        }
-    }
-
-    fn is_for(&self, item: &str, index: usize) -> bool {
-        self.picture
-            .as_ref()
-            .is_some_and(|(held, at)| held == item && *at == index)
-    }
-
-    /// Makes this the zoom of the picture at `place`, fitted when it was
-    /// another's.
-    fn take(&mut self, item: &str, index: usize) {
-        if !self.is_for(item, index) {
-            *self = Self {
-                picture: Some((item.to_owned(), index)),
-                ..Self::default()
-            };
-        }
     }
 }
 
@@ -134,8 +80,17 @@ pub fn room(drawn: Drawn, content: El) -> El {
         })
 }
 
-impl Window {
+pub(crate) trait WindowViewerZoom {
     /// The shown picture's place and natural size.
+    fn viewer_picture(&self) -> Option<(String, usize, [f32; 2])>;
+    /// The bar's toggle: in about the picture's middle, or out.
+    fn viewer_toggle(&mut self);
+    fn viewer_drag(&mut self, drag: &Drag);
+    /// The wheel moves a zoomed picture about; a picture that fits takes none.
+    fn viewer_wheel(&mut self, event: &WheelEvent) -> bool;
+}
+
+impl WindowViewerZoom for Window {
     fn viewer_picture(&self) -> Option<(String, usize, [f32; 2])> {
         let viewer = self.client.state().viewer.as_ref()?;
         let state = self.client.state();
@@ -155,8 +110,7 @@ impl Window {
         ))
     }
 
-    /// The bar's toggle: in about the picture's middle, or out.
-    pub(super) fn viewer_toggle(&mut self) {
+    fn viewer_toggle(&mut self) {
         let Some((item, index, _)) = self.viewer_picture() else {
             return;
         };
@@ -210,7 +164,6 @@ impl Window {
         }
     }
 
-    /// The wheel moves a zoomed picture about; a picture that fits takes none.
     fn viewer_wheel(&mut self, event: &WheelEvent) -> bool {
         let Some((item, index, natural)) = self.viewer_picture() else {
             return false;

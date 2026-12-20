@@ -3,19 +3,20 @@
 ## How it's built
 
 The window is `crates/icebreak-rune`, a library on [Rune](https://github.com/anomalyco/rune)
-that the root crate starts (`src/rune_window.rs`). It knows the core
-(`icebreak-core`) and draws its state; the root crate gives it the desktop
+that the root crate starts (`src/rune_window.rs`), over `crates/icebreak-rune-kit`,
+which holds what the window's areas share. They know the core
+(`icebreak-core`) and draw its state; the root crate gives it the desktop
 around it (see [architecture](../architecture.md) and
 [the Rune window](rune.md)).
 
 `lib.rs`'s `run` starts the core's client (the preview, a saved session or
 the sign-in screen) and hands Rune an `AppSpec`: the view (`view::view`),
 `Window::setup`, `Window::poll` and `Window::on_key`. `Window`
-(`window/mod.rs`) is the whole of the window's state: the `Client`
+(`crates/icebreak-rune-kit/src/window.rs`) is the whole of the window's state: the `Client`
 (`client.rs`, the loop between the core and the backend), `Prefs`
 (`prefs.rs`, what `layout.toml` keeps), `Look` (`look.rs`, the theme's
 colours and type sizes), the pump, the desktop's `Around` and a struct for
-each area of its own.
+each area of its own (`ui/`).
 
 - **View.** `view::view(&Window, &mut Cx<Window>)` builds the element tree
   from the state alone: the sign-in screen, or the rail, the sidebar and the
@@ -53,27 +54,44 @@ What costs is kept out of the view and the frame:
 
 ## Where code goes
 
+`crates/icebreak-rune-kit/src` (the crate every area uses; it names no area's
+view code, and an area reaches another through it):
+
+- the window's state: `window.rs` (`Window`), `window_mobile.rs` (the compact
+  layout's panes), `ui/` (what each area keeps between frames, one file per
+  area; `ui/areas/` the structs that group them), `client.rs`, `pump.rs`,
+  `prefs.rs`, `apply.rs`, `look.rs`, `lists.rs`, `pictures.rs`, `staging.rs`;
+- the desktop around it: `notify.rs`, `clipboard.rs`, `dialogs.rs`, `links.rs`,
+  `idle.rs`, `appearance.rs`, `see_through.rs`, `native.rs`, `voice_prefs.rs`,
+  `custom_sounds.rs`, `permissions.rs`, `titlebar.rs`, `control_file.rs` (the
+  command file the test display drives);
+- what screens are built from: `widgets.rs` (buttons, rows, pills, modal
+  cards), `form.rs`, `markdown.rs`, `rich_text.rs`, `message_table.rs`,
+  `code/` (code blocks: highlighting, labels, Mermaid and math), `link_tip.rs`,
+  `uploads.rs`, `qr.rs`, `profile_kit.rs`, `profile_look.rs`, `rail.rs`,
+  `sidebar_rows.rs`, `mobile/` (the phone's bar and pages);
+- `hooks.rs`: what the kit asks of the whole window (Escape), set by
+  `icebreak-rune` in `app_spec`.
+
 `crates/icebreak-rune/src`:
 
-- the window: `lib.rs`, `window/` (the state, `keys.rs` for the keyboard,
-  `mobile.rs` for the compact layout), `client.rs`, `pump.rs`, `prefs.rs`,
-  `apply.rs`, `look.rs`, `lists.rs`, `pictures.rs`, `staging.rs`;
-- the desktop around it: `desktop.rs` and `desktop/`, `tray.rs`, `notify.rs`,
-  `instance.rs`, `autostart.rs`, `clipboard.rs`, `dialogs.rs`, `links.rs`,
-  `updates.rs`, `away.rs`, `idle.rs`, `appearance.rs`, `see_through.rs`,
-  `keybinds/`, `voice_prefs.rs`, `custom_sounds.rs`, `crash_dialog.rs`,
-  `control_file.rs` (the command file the test display drives);
+- the window: `lib.rs`, `window/` (`setup`, `poll`, `keys.rs` for the
+  keyboard, `control.rs` for the test control file's commands);
+- the desktop around it: `desktop.rs` and `desktop/`, `tray.rs`, `instance.rs`,
+  `autostart.rs`, `updates.rs`, `away.rs`, `keybinds/`, `crash_dialog.rs`;
 - `area/`: one file for each area that has its own state (`calls`,
   `chrome`, `menus`, `messages`, `profile`, `search`, `server_admin`,
-  `servers`, `settings`, `themes`). Each holds its state in `Areas` and
-  hooks itself in once: `escape` (the Escape chain), `sync` (after the
-  backend's events) and `overlays` (what it draws over the workspace);
+  `servers`, `settings`, `themes`). Each hooks itself in once with free
+  functions: `escape` (the Escape chain), `sync` (after the backend's events)
+  and `overlays` (what it draws over the workspace); its state is in the
+  kit's `ui/areas/`;
 - `view/`: the screens, a module or a folder for each (`signin`, `rail`,
   `channels`, `conversation`, `timeline`, `composer_tools`, `settings/`,
-  `server_settings/`, `call/`, `profile_editor/`, `menu/`, `picker/`,
-  `mobile/`, `code/` (code blocks: highlighting, labels, Mermaid and math)
-  and so on; [the Rune window](rune.md#how-its-built) lists them),
-  with the shared primitives in `view/kit.rs`;
+  `server_settings/`, `call/`, `profile_editor/`, `menu/`, `picker/`
+  and so on; [the Rune window](rune.md#how-its-built) lists them).
+  `Window` is the kit's, so a screen's methods of `Window` are traits
+  (`WindowTimes`, `WindowPeek`, ...) imported where they are called; `view/mod.rs`
+  and `lib.rs` re-export the kit's modules under the names screens use;
 - `plugins/`: the plugin system's screens, slots, overlays and toasts;
 - `tests/`: the window run headless.
 
@@ -91,10 +109,10 @@ A dialog, menu or panel opened over the window takes these:
 1. **State.** If the core opens it (a server's settings, a person's dialog,
    a poll's draft), the core holds it in `AppState` and the window keeps only
    the field being typed in. If the window opens it, its state is a struct
-   in the area's `Ui` (`area/*.rs`), or a field of `Window` when it is the
+   in the area's `Ui` (`ui/*.rs` in the kit), or a field of `Window` when it is the
    window's alone. A `TextEdit` holds a field's text.
 2. **View.** A free function of `&Window` and its state in its own file under
-   `view/`, built from `view/kit.rs` (`modal_card` for a dialog that is a
+   `view/`, built from the kit's `widgets.rs` (`modal_card` for a dialog that is a
    page on a phone) with the colours and sizes of `w.look`, never a literal.
    Every button, row and field has a stable `.key(..)`, such as `rail/discord:1400000000000000100`.
    Words go through `tr`, so the translations find them
@@ -104,9 +122,9 @@ A dialog, menu or panel opened over the window takes these:
    Escape closes it in the area's `escape`, at the `Layer` it belongs to
    (`Dialog` before the core's modals, `Overlay` before Settings closes,
    `Menu` before the composer's states). On a phone, a screen that is a page
-   of its own is a pane or part of `view/mobile/` (see "Compact layout" in
+   of its own is a pane or part of the kit's `mobile/` (see "Compact layout" in
    [the Rune window](rune.md#compact-layout)).
-4. **Opening and acting.** A method of `Window` opens it, and its handlers
+4. **Opening and acting.** A method of `Window` (an extension trait in the screen's file) opens it, and its handlers
    change its state or call `Window::dispatch`. Nothing a handler starts
    outlives the screen: a task is kept in the state and goes with it.
 5. **A test** in `tests/` that opens it, presses and types by key as a person

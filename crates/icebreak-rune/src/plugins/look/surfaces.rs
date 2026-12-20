@@ -2,6 +2,8 @@
 //! message's, the composer's and its attach menu, a picture's, a sticker's,
 //! an emoji's and a role's, and the edits they make to a message's own rows.
 
+#[cfg(feature = "plugins")]
+use crate::plugins::look::on::WindowPluginsLookOn;
 use icebreak_core::{
     chat::ChatMessage,
     plugins::ui::{NetworkName, Subject, Target},
@@ -25,9 +27,29 @@ fn target(surface: Surface) -> Target {
     }
 }
 
-impl Window {
+pub(crate) trait WindowPluginsLookSurfaces {
     /// The subject of a menu that is about where it is: the open room, with
     /// nothing said of a message or a person.
+    fn plugin_room_subject<'a>(&self, granted: &'a [&'static str]) -> Subject<'a>;
+    /// The rows plugins add to `surface`'s menu, about `about` (the room, a
+    /// picture as `<message>:<index>`, a sticker's or role's id, an emoji's
+    /// markup).
+    fn plugin_surface_rows(&self, surface: Surface, about: &str) -> Vec<Row>;
+    /// Opens a menu of the rows plugins add about `about`, at `at`, for a
+    /// surface Icebreak has no menu of its own for (an emoji, a role, a tab);
+    /// nothing when no plugin adds one.
+    fn open_plugin_rows(&mut self, surface: Surface, about: &str, at: (f32, f32));
+    /// A message's menu with the plugins' changes: its built-in rows hidden,
+    /// relabelled or moved, and the rows they add (a voice message's own as
+    /// well), which the caller puts last.
+    fn plugin_edit_message_rows<R: Editable>(
+        &self,
+        message: &ChatMessage,
+        rows: &mut Vec<R>,
+    ) -> Vec<Row>;
+}
+
+impl WindowPluginsLookSurfaces for Window {
     fn plugin_room_subject<'a>(&self, granted: &'a [&'static str]) -> Subject<'a> {
         let state = self.client.state();
         let room = state.selected_room();
@@ -47,10 +69,7 @@ impl Window {
         }
     }
 
-    /// The rows plugins add to `surface`'s menu, about `about` (the room, a
-    /// picture as `<message>:<index>`, a sticker's or role's id, an emoji's
-    /// markup).
-    pub(crate) fn plugin_surface_rows(&self, surface: Surface, about: &str) -> Vec<Row> {
+    fn plugin_surface_rows(&self, surface: Surface, about: &str) -> Vec<Row> {
         let Some(overrides) = self.plugins_ui.look.overrides.as_deref() else {
             return Vec::new();
         };
@@ -65,10 +84,7 @@ impl Window {
         added_rows(overrides, target(surface), &subject, about)
     }
 
-    /// Opens a menu of the rows plugins add about `about`, at `at`, for a
-    /// surface Icebreak has no menu of its own for (an emoji, a role, a tab);
-    /// nothing when no plugin adds one.
-    pub(crate) fn open_plugin_rows(&mut self, surface: Surface, about: &str, at: (f32, f32)) {
+    fn open_plugin_rows(&mut self, surface: Surface, about: &str, at: (f32, f32)) {
         let mut rows = self.plugin_surface_rows(surface, about);
         let Some(first) = rows.first_mut() else {
             return;
@@ -77,10 +93,7 @@ impl Window {
         self.areas.menus.menu = Some(crate::view::menu::Menu::new(at, about, rows));
     }
 
-    /// A message's menu with the plugins' changes: its built-in rows hidden,
-    /// relabelled or moved, and the rows they add (a voice message's own as
-    /// well), which the caller puts last.
-    pub(crate) fn plugin_edit_message_rows<R: Editable>(
+    fn plugin_edit_message_rows<R: Editable>(
         &self,
         message: &ChatMessage,
         rows: &mut Vec<R>,
@@ -128,11 +141,15 @@ impl Window {
     }
 }
 
-impl Window {
+pub(crate) trait WindowPluginsLookSurfaces2 {
     /// The rows plugins add to the menu of a message's picture
     /// (`<message>:<index>`), or of its sticker (by the sticker's id); none
     /// for a video.
-    pub(crate) fn plugin_media_rows(&self, item: &str, index: usize) -> Vec<Row> {
+    fn plugin_media_rows(&self, item: &str, index: usize) -> Vec<Row>;
+}
+
+impl WindowPluginsLookSurfaces2 for Window {
+    fn plugin_media_rows(&self, item: &str, index: usize) -> Vec<Row> {
         let Some(message) = self.client.state().message(item) else {
             return Vec::new();
         };
@@ -160,9 +177,16 @@ impl Window {
 /// builds from ids.
 const FIELD_ROW: &str = "plugin:";
 
-impl Window {
+pub(crate) trait WindowPluginsLookSurfaces3 {
     /// The composer's own menu with the rows plugins add to it, after a line.
-    pub(crate) fn plugin_field_menu(&self, menu: rune::PopupMenu) -> rune::PopupMenu {
+    fn plugin_field_menu(&self, menu: rune::PopupMenu) -> rune::PopupMenu;
+    /// An item of the composer's menu was picked: a plugin's row tells its
+    /// plugin.
+    fn plugin_field_picked(&mut self, id: &str);
+}
+
+impl WindowPluginsLookSurfaces3 for Window {
+    fn plugin_field_menu(&self, menu: rune::PopupMenu) -> rune::PopupMenu {
         let Some(room) = self.client.state().selected.clone() else {
             return menu;
         };
@@ -181,18 +205,23 @@ impl Window {
         menu
     }
 
-    /// An item of the composer's menu was picked: a plugin's row tells its
-    /// plugin.
-    pub(crate) fn plugin_field_picked(&mut self, id: &str) {
+    fn plugin_field_picked(&mut self, id: &str) {
         if let Some(key) = id.strip_prefix(FIELD_ROW) {
             self.plugin_menu_row(key);
         }
     }
 }
 
-impl Window {
+pub(crate) trait WindowPluginsLookSurfaces4 {
     /// Whether any plugin adds rows to `surface`'s menu, which is a cheap test
     /// for a view that would otherwise build them for every element.
+    fn plugin_adds_to(&self, surface: Surface) -> bool;
+    /// `chip`, a reaction's, with a right click that opens the rows plugins
+    /// add to an emoji's menu, when any do.
+    fn plugin_emoji_chip(&self, chip: rune::El, key: &str) -> rune::El;
+}
+
+impl WindowPluginsLookSurfaces4 for Window {
     fn plugin_adds_to(&self, surface: Surface) -> bool {
         let target = target(surface);
         self.plugins_ui
@@ -207,9 +236,7 @@ impl Window {
             })
     }
 
-    /// `chip`, a reaction's, with a right click that opens the rows plugins
-    /// add to an emoji's menu, when any do.
-    pub(crate) fn plugin_emoji_chip(&self, chip: rune::El, key: &str) -> rune::El {
+    fn plugin_emoji_chip(&self, chip: rune::El, key: &str) -> rune::El {
         if !self.plugin_adds_to(Surface::Emoji) {
             return chip;
         }
@@ -220,12 +247,16 @@ impl Window {
     }
 }
 
-impl Window {
+pub(crate) trait WindowPluginsLookSurfaces5 {
     /// `line`, a role in a profile, with a right click that opens the rows
     /// plugins add to a role's menu, when any do. A role is named
     /// `<server>:<role>`, the server the open conversation is in, so a plugin
     /// can read the server's roles; the role's id alone outside one.
-    pub(crate) fn plugin_role_line(&self, line: rune::El, role: &str) -> rune::El {
+    fn plugin_role_line(&self, line: rune::El, role: &str) -> rune::El;
+}
+
+impl WindowPluginsLookSurfaces5 for Window {
+    fn plugin_role_line(&self, line: rune::El, role: &str) -> rune::El {
         if !self.plugin_adds_to(Surface::Role) {
             return line;
         }

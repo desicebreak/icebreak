@@ -208,7 +208,7 @@ click on the row ticks it or clears it, unless its category follows it.
 
 ## The rail in Rune
 
-`crates/icebreak-rune/src/rail.rs` works out the rail's rows from the core
+`crates/icebreak-rune-kit/src/rail.rs` works out the rail's rows from the core
 (the DM home's marks, the unread DMs, Favorites, each server and each
 folder with its servers while it's open, Add and Discover) only when what
 they're made from changes: one hash of the core's list version, the open

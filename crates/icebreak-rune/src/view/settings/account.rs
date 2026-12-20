@@ -4,6 +4,7 @@
 use icebreak_core::{application::Action, i18n::tr};
 use rune::{El, TextEdit, col, row, text};
 
+pub use crate::ui::settings::UsernameDraft;
 use crate::{
     look::type_,
     view::{
@@ -14,11 +15,6 @@ use crate::{
     },
     window::Window,
 };
-
-/// The new username's and the password's fields, while the dialog is open.
-pub struct UsernameDraft {
-    pub submitted: bool,
-}
 
 /// The username dialog closes once Discord took the name it sent.
 pub fn sync(w: &mut Window) -> bool {

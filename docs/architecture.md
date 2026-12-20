@@ -25,6 +25,9 @@ the gateway, the HTTP API, the cache on disk, Rich Presence and the service.
 Each depends on the ones before it, in that order.
 [`crates/icebreak-rune`](../crates/icebreak-rune) is the window, written in
 [Rune](https://github.com/anomalyco/rune); see [the client](client/README.md).
+[`crates/icebreak-rune-kit`](../crates/icebreak-rune-kit) is what the window's areas share:
+`Window` and the state each area keeps, the client and pump under it, the
+preferences and the look, and the widgets every screen is built from.
 [`crates/icebreak-mobile`](../crates/icebreak-mobile) is that window on a phone: the
 entry point Android loads, with Discord and no desktop around it, and the
 Kotlin activity that hands it the app's folder; see
@@ -54,12 +57,12 @@ flowchart LR
 
 ## Where things live
 
-The window is `crates/icebreak-rune/src`: `view/` has a module or folder per
+The window is `crates/icebreak-rune/src` on top of `crates/icebreak-rune-kit/src`: `view/` has a module or folder per
 screen (`timeline.rs`, `conversation.rs`, `channels.rs`, `call/`,
 `settings/` and so on), `area/` the areas that keep state of their own, and
 `tests/` the window run headless; [how the client is built](client/structure.md)
 lists them. The menus a right click opens are in `view/menu/`. The primitives
-screens are built from are `view/kit.rs`. The root crate's `src/` holds
+screens are built from are `crates/icebreak-rune-kit/src/widgets.rs`. The root crate's `src/` holds
 `main.rs` and one module per part of the desktop that Rune doesn't give,
 which `desktop.rs` hands the window as its desktop:
 `icebreak_core::desktop::Desktop`.
@@ -166,7 +169,7 @@ A visible change usually touches each of these steps:
 
 1. **View.** Each screen of the window is a module of
    `crates/icebreak-rune/src/view` with a free function that draws it from the
-   state (`AppState`, through `&Window`) with `view/kit.rs`'s primitives.
+   state (`AppState`, through `&Window`) with `widgets.rs`'s primitives (the kit's).
    Rune builds the view again after each change and keeps what didn't change,
    so a view only reads. Colours come from the theme (`Window::look`). [How the client is built](client/structure.md) has the
    rules, and [adding a screen](client/structure.md#adding-a-screen) the

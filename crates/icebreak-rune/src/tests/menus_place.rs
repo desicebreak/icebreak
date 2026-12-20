@@ -1,5 +1,7 @@
 //! Headless tests for the right-click menus of places and people.
 
+use crate::view::menu::person::WindowMenuPerson;
+use crate::view::menu::place::WindowMenuPlace;
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::{press, preview};

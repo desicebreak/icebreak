@@ -4,6 +4,7 @@
 //! Cancel and Save, which waits for a change. Closing it with changes
 //! unsaved asks first, over it, in Discord's words.
 
+use crate::area::servers::WindowAreaServers;
 use icebreak_core::{
     application::{Action, GroupEdit},
     i18n::tr,

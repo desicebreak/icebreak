@@ -16,6 +16,7 @@ use icebreak_core::{
 };
 use rune::{Tx, WakeKey};
 
+pub use crate::ui::updates::Build;
 use crate::window::Window;
 
 /// How long between looks while Icebreak runs. GitHub allows an address 60
@@ -61,56 +62,58 @@ pub(crate) fn exit() -> Exit {
     )
 }
 
-/// Which build this is, as the root crate's `build_info` words it.
-#[derive(Clone, Debug, Default)]
-pub struct Build {
-    pub headline: String,
-    /// Stable, Nightly, Pre-release or Development build.
-    pub channel: &'static str,
-    /// The commit and day.
-    pub details: String,
-    /// 0 a release, 1 a prerelease, 2 a development build.
-    pub tone: i32,
-    /// Everything on one line, which Copy version copies.
-    pub summary: String,
+pub(crate) trait WindowUpdates {
+    fn with_build(self, build: Build) -> Self;
+    /// What the person chose of updates: nightlies or not, and the release
+    /// skipped.
+    fn update_choices(&self) -> UpdateChoices;
+    /// What About shows of the updates, where the desktop offers them.
+    fn updates_shown(&self) -> Option<UpdatesShown>;
+    /// Looks at the releases; `announce` tells of a newer one in a
+    /// notification, as a look nobody asked for does.
+    fn look_for_updates(&mut self, announce: bool);
+    /// The look or the update went further: a release to tell of, or an
+    /// update ready to finish.
+    fn updates_heard(&mut self);
+    /// Tells of the newest release in a notification, once for each
+    /// release, unless notifications are off or the person skipped it.
+    fn announce_update(&mut self, offered: Option<Offered>);
+    /// Each frame: a timed look once it's due while the check is on,
+    /// About's progress while an update downloads, and Copy version's
+    /// Copied going. True when About shows something else.
+    fn sync_updates(&mut self, now: f64, tx: &mut Tx) -> bool;
+    /// Copy version: the build's line on the clipboard, and Copied for a
+    /// moment.
+    fn copy_version(&mut self, tx: &mut Tx);
+    fn install_update(&mut self);
+    fn cancel_update(&mut self);
+    /// Skip this version: About offers it no more, nor tells of it.
+    fn skip_update(&mut self);
+    /// The offered release's page, in the browser.
+    fn view_update(&mut self);
+    /// Check for updates turned on or off; on looks at once.
+    fn set_check_for_updates(&mut self, on: bool);
 }
 
-/// What the window keeps of updates between frames.
-#[derive(Default)]
-pub struct UpdatesUi {
-    /// The look under way tells of a newer release in a notification.
-    announce: bool,
-    /// When the next timed look is due, on Rune's clock.
-    next_look: Option<f64>,
-    /// Until when Copy version says Copied.
-    pub copied_until: Option<f64>,
-    pub build: Build,
-}
-
-impl Window {
-    pub fn with_build(mut self, build: Build) -> Self {
+impl WindowUpdates for Window {
+    fn with_build(mut self, build: Build) -> Self {
         self.updates.build = build;
         self
     }
 
-    /// What the person chose of updates: nightlies or not, and the release
-    /// skipped.
-    pub(crate) fn update_choices(&self) -> UpdateChoices {
+    fn update_choices(&self) -> UpdateChoices {
         UpdateChoices {
             nightlies: self.prefs.update_nightlies,
             skipped: self.prefs.skipped_update.clone(),
         }
     }
 
-    /// What About shows of the updates, where the desktop offers them.
-    pub(crate) fn updates_shown(&self) -> Option<UpdatesShown> {
+    fn updates_shown(&self) -> Option<UpdatesShown> {
         let choices = self.update_choices();
         Some(self.around.desktop().updates()?.shown(&choices))
     }
 
-    /// Looks at the releases; `announce` tells of a newer one in a
-    /// notification, as a look nobody asked for does.
-    pub(crate) fn look_for_updates(&mut self, announce: bool) {
+    fn look_for_updates(&mut self, announce: bool) {
         let Some(updates) = self.around.desktop().updates() else {
             return;
         };
@@ -118,9 +121,7 @@ impl Window {
         updates.look();
     }
 
-    /// The look or the update went further: a release to tell of, or an
-    /// update ready to finish.
-    pub(crate) fn updates_heard(&mut self) {
+    fn updates_heard(&mut self) {
         let choices = self.update_choices();
         let Some(updates) = self.around.desktop().updates() else {
             return;
@@ -138,8 +139,6 @@ impl Window {
         }
     }
 
-    /// Tells of the newest release in a notification, once for each
-    /// release, unless notifications are off or the person skipped it.
     fn announce_update(&mut self, offered: Option<Offered>) {
         let Some(offered) = offered.filter(|offered| !offered.skipped) else {
             return;
@@ -164,10 +163,7 @@ impl Window {
         });
     }
 
-    /// Each frame: a timed look once it's due while the check is on,
-    /// About's progress while an update downloads, and Copy version's
-    /// Copied going. True when About shows something else.
-    pub(crate) fn sync_updates(&mut self, now: f64, tx: &mut Tx) -> bool {
+    fn sync_updates(&mut self, now: f64, tx: &mut Tx) -> bool {
         let mut changed = false;
         if self.updates.copied_until.is_some_and(|until| now >= until) {
             self.updates.copied_until = None;
@@ -200,30 +196,27 @@ impl Window {
         changed || installing
     }
 
-    /// Copy version: the build's line on the clipboard, and Copied for a
-    /// moment.
-    pub(crate) fn copy_version(&mut self, tx: &mut Tx) {
+    fn copy_version(&mut self, tx: &mut Tx) {
         tx.copy(self.updates.build.summary.clone());
         let until = tx.clock() + COPIED_FOR;
         self.updates.copied_until = Some(until);
         tx.wake_at_key(COPIED, until);
     }
 
-    pub(crate) fn install_update(&mut self) {
+    fn install_update(&mut self) {
         let choices = self.update_choices();
         if let Some(updates) = self.around.desktop().updates() {
             updates.install(&choices);
         }
     }
 
-    pub(crate) fn cancel_update(&mut self) {
+    fn cancel_update(&mut self) {
         if let Some(updates) = self.around.desktop().updates() {
             updates.cancel();
         }
     }
 
-    /// Skip this version: About offers it no more, nor tells of it.
-    pub(crate) fn skip_update(&mut self) {
+    fn skip_update(&mut self) {
         let choices = self.update_choices();
         let offered = self
             .around
@@ -236,8 +229,7 @@ impl Window {
         }
     }
 
-    /// The offered release's page, in the browser.
-    pub(crate) fn view_update(&mut self) {
+    fn view_update(&mut self) {
         let choices = self.update_choices();
         if let Some(offered) = self
             .around
@@ -249,8 +241,7 @@ impl Window {
         }
     }
 
-    /// Check for updates turned on or off; on looks at once.
-    pub(crate) fn set_check_for_updates(&mut self, on: bool) {
+    fn set_check_for_updates(&mut self, on: bool) {
         self.prefs.set_check_for_updates(on);
         if !on {
             self.updates.announce = false;

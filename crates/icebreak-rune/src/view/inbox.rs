@@ -8,38 +8,18 @@ use icebreak_core::{
 use rune::{El, col, el, row, text};
 
 use super::kit::{Kind, line, small_button};
+pub use crate::ui::inbox::InboxTab;
 use crate::{look::type_, window::Window};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum InboxTab {
-    #[default]
-    Unreads,
-    Mentions,
+pub(crate) trait WindowInbox {
+    fn toggle_inbox(&mut self);
+    fn close_inbox(&mut self);
+    fn switch_inbox_tab(&mut self, tab: InboxTab);
+    fn refresh_inbox(&mut self, tab: InboxTab);
 }
 
-/// Window-local state for the Inbox panel.
-pub struct InboxUi {
-    pub open: bool,
-    pub tab: InboxTab,
-    pub mentions_everyone: bool,
-    pub mentions_roles: bool,
-    pub mentions_server_only: bool,
-}
-
-impl Default for InboxUi {
-    fn default() -> Self {
-        Self {
-            open: false,
-            tab: InboxTab::Unreads,
-            mentions_everyone: true,
-            mentions_roles: true,
-            mentions_server_only: false,
-        }
-    }
-}
-
-impl Window {
-    pub(crate) fn toggle_inbox(&mut self) {
+impl WindowInbox for Window {
+    fn toggle_inbox(&mut self) {
         if self.inbox_ui.open {
             self.close_inbox();
         } else {
@@ -49,19 +29,19 @@ impl Window {
         }
     }
 
-    pub(crate) fn close_inbox(&mut self) {
+    fn close_inbox(&mut self) {
         if self.inbox_ui.open {
             self.inbox_ui.open = false;
             self.dispatch(Action::ForgetUnreads);
         }
     }
 
-    pub(crate) fn switch_inbox_tab(&mut self, tab: InboxTab) {
+    fn switch_inbox_tab(&mut self, tab: InboxTab) {
         self.inbox_ui.tab = tab;
         self.refresh_inbox(tab);
     }
 
-    pub(crate) fn refresh_inbox(&mut self, tab: InboxTab) {
+    fn refresh_inbox(&mut self, tab: InboxTab) {
         match tab {
             InboxTab::Unreads => {
                 let ids = super::chrome::unreads::first_ids(self);

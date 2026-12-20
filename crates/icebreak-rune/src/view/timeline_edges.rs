@@ -4,6 +4,10 @@
 //! a window of older ones, the NEW marker over the first unread message,
 //! and an empty conversation's opening.
 
+#[cfg(not(feature = "plugins"))]
+use crate::plugins::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use crate::plugins::look::on::WindowPluginsLookOn;
 use icebreak_core::{
     application::{Action, AppState, PersonAsk, Relation},
     chat::ChatMessage,

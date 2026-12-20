@@ -77,14 +77,30 @@ fn options(app_id: &str, mode: Autostart) -> LoginItemOptions {
     options.args(launch_args(mode, std::env::args_os().skip(1)))
 }
 
-impl Window {
+pub(crate) trait WindowAutostart {
+    fn autostart_options(&self, mode: Autostart) -> LoginItemOptions;
+    /// How Icebreak starts at sign-in, or none where it can't, in the
+    /// preview, or without a window to ask for it.
+    fn read_autostart(&mut self) -> Option<Autostart>;
+    /// How the entry the old name made starts Icebreak, as `layout.json` says
+    /// or else as the entry does.
+    fn legacy_entry_mode(&self) -> Autostart;
+    /// Whether an entry that is there starts in the tray: as it was last
+    /// set here, or else as the entry says.
+    fn entry_mode(&mut self) -> Autostart;
+    /// Changes how Icebreak starts at sign-in.
+    fn change_autostart(&mut self, mode: Autostart);
+    /// Writes an entry that is there again, as it starts now: this Icebreak's
+    /// path, and the data folder this start has.
+    fn refresh_autostart(&mut self);
+}
+
+impl WindowAutostart for Window {
     fn autostart_options(&self, mode: Autostart) -> LoginItemOptions {
         options(self.around.desktop().app_id(), mode)
     }
 
-    /// How Icebreak starts at sign-in, or none where it can't, in the
-    /// preview, or without a window to ask for it.
-    pub(crate) fn read_autostart(&mut self) -> Option<Autostart> {
+    fn read_autostart(&mut self) -> Option<Autostart> {
         if !self.around.has_window() || self.client.state().preview {
             return None;
         }
@@ -101,8 +117,6 @@ impl Window {
         }
     }
 
-    /// How the entry the old name made starts Icebreak, as `layout.json` says
-    /// or else as the entry does.
     fn legacy_entry_mode(&self) -> Autostart {
         let tray = self
             .prefs
@@ -115,8 +129,6 @@ impl Window {
         }
     }
 
-    /// Whether an entry that is there starts in the tray: as it was last
-    /// set here, or else as the entry says.
     fn entry_mode(&mut self) -> Autostart {
         let tray = self.prefs.autostart_tray.unwrap_or_else(|| {
             let tray = legacy::mode(entry_name(self.around.desktop().app_id())) == Autostart::Tray;
@@ -130,8 +142,7 @@ impl Window {
         }
     }
 
-    /// Changes how Icebreak starts at sign-in.
-    pub(crate) fn change_autostart(&mut self, mode: Autostart) {
+    fn change_autostart(&mut self, mode: Autostart) {
         if !self.around.has_window() {
             return;
         }
@@ -152,9 +163,7 @@ impl Window {
         }
     }
 
-    /// Writes an entry that is there again, as it starts now: this Icebreak's
-    /// path, and the data folder this start has.
-    pub(crate) fn refresh_autostart(&mut self) {
+    fn refresh_autostart(&mut self) {
         if !self.around.has_window() || self.client.state().preview {
             return;
         }

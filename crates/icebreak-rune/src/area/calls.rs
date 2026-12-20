@@ -1,83 +1,18 @@
 //! Calls: the stage, the dock, call details, device and share popups, DM calls and the pop-out.
 
-use std::{
-    collections::{BTreeSet, HashSet},
-    time::{Duration, Instant},
-};
+use crate::view::call::popout_window::WindowCallPopoutWindow;
+use std::{collections::BTreeSet, time::Duration};
 
-use icebreak_core::{meter::InputMeter, noise::Suppressor, ring::Ringer};
 use rune::{El, Tx, WakeKey};
 
 use super::Layer;
 use crate::{
-    view::call::{
-        self, Popup,
-        details::Details,
-        popups::{person, share::Share},
-        stage::{Focus, Size},
-    },
+    view::call::{self, Popup},
     window::Window,
 };
 
 const CLOCK: WakeKey = WakeKey::new(0x6361_6c6c_636b);
 const LEVEL: WakeKey = WakeKey::new(0x6361_6c6c_6c76);
-
-/// What this area keeps between frames.
-#[derive(Default)]
-pub struct Ui {
-    /// The popup open from a control, and the device list open in a device
-    /// menu.
-    pub popup: Option<Popup>,
-    pub listing: bool,
-    /// The soundboard slider's position while it is being adjusted.
-    pub soundboard_volume: Option<u32>,
-    /// The microphone's level while the input menu shows it.
-    pub meter: Option<InputMeter>,
-    /// The share menu's choices, once its sources are listed.
-    pub share: Option<Share>,
-    /// Someone's volume menu, from a right click on them.
-    pub person: Option<person::Menu>,
-    /// The DM call whose region picker is open.
-    pub region_picker: Option<String>,
-    /// Since when the call has been connected, by its room.
-    pub since: Option<(String, Instant)>,
-    /// The noise suppression the dock's toggle turns back on.
-    pub noise_last: Suppressor,
-    /// The connection's details, while they show.
-    pub details: Details,
-    /// The tile shown large, and the tiles shown.
-    pub focus: Option<Focus>,
-    pub hide_own_camera: bool,
-    pub hide_non_video: bool,
-    /// The large tile over the whole window, and how much closer it is.
-    pub full: bool,
-    pub zoom: f32,
-    /// The voice channels whose strip of members under a large tile is
-    /// hidden, kept while Icebreak runs.
-    pub members_hidden: HashSet<String>,
-    /// The tiles popped out of the stage.
-    pub popped: Vec<Focus>,
-    /// Which of them stay on top of other windows.
-    pub on_top: Vec<Focus>,
-    /// The window each pops out into.
-    pub windows: Vec<(Focus, rune::WindowHandle)>,
-    /// The corner's picture: the window's corner it sits in, its width as the
-    /// grip left it, and the room the window has for it.
-    pub corner_left: bool,
-    pub corner_top: bool,
-    pub corner_width: Option<f32>,
-    pub area: Option<Size>,
-    /// Whose camera this account has disabled, by user id.
-    pub disabled_video: BTreeSet<String>,
-    /// The stage's size as the window last laid it out.
-    pub stage_seen: Option<Size>,
-    /// A call ringing this account, while it rings, and since when.
-    pub ringer: Option<Ringer>,
-    pub ring_began: Option<Instant>,
-    /// The voice channel in the sidebar the pointer is on, whose people
-    /// show on a card.
-    pub roster: Option<String>,
-}
 
 /// True when this area closed something at `layer`.
 pub(super) fn escape(w: &mut Window, layer: Layer) -> bool {

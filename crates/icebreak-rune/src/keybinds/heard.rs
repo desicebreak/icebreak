@@ -5,6 +5,9 @@
 //! goes to the root crate, by scan code, which runs keybinds by it while no
 //! other app hears the key, and on to the window as well.
 
+use crate::keybinds::record::WindowKeybindsRecord;
+use crate::shortcuts::WindowShortcuts;
+use crate::view::commands::WindowCommands;
 use rune::{App, Key, KeyEvent, Modifier, Mods, PhysicalKeyCode as Code, Tx};
 use rune_window::{keyboard::PhysicalKey, platform::scancode::PhysicalKeyExtScancode};
 
@@ -18,7 +21,23 @@ pub fn hear_keys(app: App<Window>) -> App<Window> {
         .on_key_up_capture(Window::key_up)
 }
 
-impl Window {
+pub(crate) trait WindowKeybindsHeard {
+    fn key_down(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool;
+    /// Whether a keybind the person configured is on this chord, so the
+    /// built-in with the same one stays quiet and the toggle cannot run twice.
+    fn custom_owns(&self, code: Option<Code>, mods: Mods) -> bool;
+    /// A key coming up; a modifier alone comes up by `modifier_key` as well,
+    /// which hears it.
+    fn key_up(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool;
+    /// A modifier key alone, from `on_key`: true when a recording took it.
+    fn modifier_key(&mut self, event: &KeyEvent, tx: &Tx) -> bool;
+    /// The window lost the focus: its held keys are let go, and a
+    /// recording keeps what was held.
+    fn keys_lost(&mut self);
+    fn keybind_key(&mut self, code: Option<Code>, text: Option<&str>, pressed: bool) -> bool;
+}
+
+impl WindowKeybindsHeard for Window {
     fn key_down(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool {
         let repeat = tx.key_repeat();
         #[cfg(feature = "plugins")]
@@ -60,8 +79,6 @@ impl Window {
         taken || (!self.custom_owns(code, event.mods) && self.shortcut_key(event))
     }
 
-    /// Whether a keybind the person configured is on this chord, so the
-    /// built-in with the same one stays quiet and the toggle cannot run twice.
     fn custom_owns(&self, code: Option<Code>, mods: Mods) -> bool {
         use icebreak_core::keybinds::{Reach, modifier};
         let keybinds = &self.keybinds;
@@ -105,8 +122,6 @@ impl Window {
         })
     }
 
-    /// A key coming up; a modifier alone comes up by `modifier_key` as well,
-    /// which hears it.
     fn key_up(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool {
         if matches!(event.key, Key::Modifier { .. }) {
             return false;
@@ -120,8 +135,7 @@ impl Window {
         self.keybind_key(tx.physical_key(), None, false)
     }
 
-    /// A modifier key alone, from `on_key`: true when a recording took it.
-    pub(crate) fn modifier_key(&mut self, event: &KeyEvent, tx: &Tx) -> bool {
+    fn modifier_key(&mut self, event: &KeyEvent, tx: &Tx) -> bool {
         let Key::Modifier { modifier, pressed } = event.key else {
             return false;
         };
@@ -129,9 +143,7 @@ impl Window {
         self.keybind_key(code, None, pressed)
     }
 
-    /// The window lost the focus: its held keys are let go, and a
-    /// recording keeps what was held.
-    pub(crate) fn keys_lost(&mut self) {
+    fn keys_lost(&mut self) {
         self.record_lost();
         if !self.keybinds.watched.is_empty() {
             self.around.desktop().window_key(None, false);

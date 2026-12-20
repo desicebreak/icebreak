@@ -1,6 +1,7 @@
 //! Sounds: the sound set, volumes and the user's own sound files, and
 //! with Discord linked the soundboard's volume and entrance sounds.
 
+use crate::desktop::WindowDesktop;
 mod board;
 mod streamer;
 
@@ -51,17 +52,6 @@ const SOUND_NAMES: [&str; 14] = [
     later("Push to talk activate"),
     later("Push to talk deactivate"),
 ];
-
-/// What the Sounds page keeps between frames.
-#[derive(Default)]
-pub struct SoundsUi {
-    /// A call tone playing as a preview, stopped as it's dropped.
-    ring_preview: Option<Ringer>,
-    /// Entrance sounds: the server chosen ("All servers" first).
-    entrance_server: usize,
-    /// Whether Choose's list of sounds is open.
-    choosing: bool,
-}
 
 /// What `slot` plays: a file is the choice where one was saved and none
 /// was made (`custom_sound_choices`).

@@ -10,7 +10,6 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use icebreak_core::chat::Picture;
 use icebreak_themes::themes::{
     install::Themes,
     options::{self, Choices},
@@ -21,46 +20,13 @@ use icebreak_themes::themes::{
 };
 use rune::{Color, El, SurfaceFit, el, row};
 
+pub use crate::ui::theme_art::Art;
+pub use crate::ui::theme_art::Placed;
 use crate::{pictures::image_fit, window::Window};
 
 /// The most a picture is kept at across or down: a pane is never larger
 /// than the window, and a larger picture would be cut down to it anyway.
 const MOST: u32 = 1600;
-
-/// One picture of a surface, as its theme placed it.
-struct Placed {
-    picture: Picture,
-    fit: SurfaceFit,
-    /// Where it sits when it has a size of its own, 0 to 1 across and down.
-    position: (f32, f32),
-    opacity: f32,
-    /// Darkens it: 0 none, 1 black.
-    dim: f32,
-    /// Logical pixels drawn at, instead of over the whole surface.
-    size: Option<(f32, f32)>,
-}
-
-/// What the applied theme puts on each surface.
-#[derive(Default)]
-pub(crate) struct Art {
-    surfaces: BTreeMap<ArtSurface, Vec<Placed>>,
-}
-
-/// The art kept for the applied theme, and what it was read for.
-#[derive(Default)]
-pub(crate) struct Held {
-    made_for: Option<(Option<String>, String)>,
-    read_at: Option<u64>,
-    art: Arc<Art>,
-}
-
-impl Held {
-    /// The surfaces that have art, for the tests.
-    #[cfg(test)]
-    pub(crate) fn surfaces(&self) -> Vec<ArtSurface> {
-        self.art.surfaces.keys().copied().collect()
-    }
-}
 
 fn mode(choices: &Choices) -> Mode {
     match choices.get(options::MODE).and_then(|value| value.as_str()) {
@@ -110,10 +76,17 @@ fn read(root: &std::path::Path, id: &str, choices: &Choices) -> Art {
     art
 }
 
-impl Window {
+pub(crate) trait WindowThemeArt {
     /// Reads the applied theme's pictures again when the theme or its
     /// options changed; true then.
-    pub(crate) fn sync_art(&mut self) -> bool {
+    fn sync_art(&mut self) -> bool;
+    /// The pictures of `surface`, to be the first child of its pane: they
+    /// fill it, over its own ground and under the rest of its content.
+    fn art_under(&self, surface: ArtSurface) -> Option<El>;
+}
+
+impl WindowThemeArt for Window {
+    fn sync_art(&mut self) -> bool {
         let revision = self.prefs.revision();
         if self.art.read_at == Some(revision) {
             return false;
@@ -141,9 +114,7 @@ impl Window {
         changed
     }
 
-    /// The pictures of `surface`, to be the first child of its pane: they
-    /// fill it, over its own ground and under the rest of its content.
-    pub(crate) fn art_under(&self, surface: ArtSurface) -> Option<El> {
+    fn art_under(&self, surface: ArtSurface) -> Option<El> {
         let layers = self.art.art.surfaces.get(&surface)?;
         let mut stack = el()
             .key(format!("art/{}", surface.name()))

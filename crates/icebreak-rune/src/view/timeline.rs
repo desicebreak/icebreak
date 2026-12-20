@@ -4,6 +4,11 @@
 //! message from the one who wrote the message before, within a few minutes,
 //! sits under it without their name again.
 
+#[cfg(not(feature = "plugins"))]
+use crate::plugins::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use crate::plugins::look::surfaces::WindowPluginsLookSurfaces4;
+use crate::view::times::WindowTimes;
 use std::sync::Arc;
 
 use icebreak_core::{application::Action, chat::ChatMessage, i18n::tr};

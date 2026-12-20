@@ -17,9 +17,15 @@ use crate::{
 
 const LIST_MAX_H: f32 = 260.0;
 
-impl Window {
+pub(crate) trait WindowCommands {
     /// Tab / Shift+Tab cycles between the active slash command's options.
-    pub(crate) fn step_command_option(&mut self, back: bool) -> bool {
+    fn step_command_option(&mut self, back: bool) -> bool;
+    /// Open the file picker for a slash command's attachment option.
+    fn pick_command_file(&mut self, index: usize);
+}
+
+impl WindowCommands for Window {
+    fn step_command_option(&mut self, back: bool) -> bool {
         let Some(command) = self.client.state().command_draft() else {
             return false;
         };
@@ -36,8 +42,7 @@ impl Window {
         true
     }
 
-    /// Open the file picker for a slash command's attachment option.
-    pub fn pick_command_file(&mut self, index: usize) {
+    fn pick_command_file(&mut self, index: usize) {
         self.ask(crate::dialogs::Ask::CommandFile(index));
     }
 }

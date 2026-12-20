@@ -1,6 +1,7 @@
 //! The microphone's permission, asked before a call is joined on a phone,
 //! with a fake desktop that grants nothing until it's answered.
 
+use crate::desktop::WindowDesktop;
 use std::sync::{
     Arc,
     atomic::{AtomicBool, AtomicU32, Ordering},

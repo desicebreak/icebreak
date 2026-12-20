@@ -2,6 +2,7 @@
 //! someone is in, their activities and what they did lately, their board's
 //! widgets with its games, and their wishlist.
 
+use crate::view::menu::activity::WindowMenuActivity;
 use std::{collections::HashSet, sync::Arc};
 
 use icebreak_core::{
@@ -12,6 +13,7 @@ use icebreak_core::{
 };
 use rune::{El, SurfaceFit, Tx, col, el, row, text};
 
+pub use super::profile_look::pictures;
 use super::profile_look::{game_tag, party_line, time_ago, timer, voice_spot};
 use crate::{
     look::{Look, type_},
@@ -20,26 +22,6 @@ use crate::{
 
 /// What a widget's Show more reveals: the games it shows first.
 type Toggle = fn(&mut Window, usize);
-
-/// The addresses of the pictures the tabs show: the board's games, the
-/// wishlist's items and what was done lately.
-pub fn pictures(profile: &Profile) -> impl Iterator<Item = &str> {
-    let wishlist: &[WishlistItem] = match &profile.wishlist {
-        icebreak_core::chat::Wishlist::Loaded(items) => items,
-        _ => &[],
-    };
-    profile
-        .widgets
-        .iter()
-        .flat_map(|widget| widget.games.iter().filter_map(|game| game.icon.as_deref()))
-        .chain(wishlist.iter().filter_map(|item| item.picture.as_deref()))
-        .chain(
-            profile
-                .recent
-                .iter()
-                .filter_map(|entry| entry.picture.as_deref()),
-        )
-}
 
 /// A line of words under a tab's heading.
 pub fn note(look: &Look, words: &str) -> El {

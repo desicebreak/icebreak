@@ -1,6 +1,7 @@
 //! The side panel form for starting a thread (`AppState::new_thread`): its
 //! name, whether it's private, the first message and the files with it.
 
+use crate::view::threads::WindowThreads;
 use std::rc::Rc;
 
 use icebreak_core::{

@@ -1,6 +1,10 @@
 //! Headless tests for what plugins change in the window's own interface:
 //! buttons on the rail and in the header, rows in a menu, parts hidden.
 
+#[cfg(feature = "plugins")]
+use crate::plugins::look::on::WindowPluginsLookOn;
+#[cfg(feature = "plugins")]
+use crate::plugins::look::on::WindowPluginsLookOnTests;
 use icebreak_core::application::MenuChoice;
 use rune::Runtime;
 

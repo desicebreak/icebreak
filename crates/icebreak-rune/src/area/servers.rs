@@ -6,47 +6,6 @@ use rune::{El, TextEdit, Tx};
 use super::Layer;
 use crate::{view::server_dialogs, window::Window};
 
-/// What this area keeps between frames.
-pub struct Ui {
-    /// The invite dialog's next link (each an index into its list), and the
-    /// link last copied, while it's open.
-    pub invite_age: usize,
-    pub invite_uses: usize,
-    pub invite_copied: Option<String>,
-    /// The message the picker is choosing a reaction for (a forum post's).
-    pub react_item: Option<String>,
-    /// Sign-in: Matrix's fields, and whether Discord's token field is open.
-    pub matrix: crate::view::signin_matrix::Fields,
-    pub token_open: bool,
-    invite_open: bool,
-    /// The tags picked in the thread-tags dialog, while it's open.
-    pub tags: Vec<String>,
-    tags_open: bool,
-    /// Edit Group's name field, and what the core was told of it.
-    pub group_name: TextEdit,
-    told_group_name: String,
-    group_open: bool,
-}
-
-impl Default for Ui {
-    fn default() -> Self {
-        Self {
-            invite_age: 0,
-            invite_uses: 0,
-            invite_copied: None,
-            react_item: None,
-            matrix: Default::default(),
-            token_open: false,
-            invite_open: false,
-            tags: Vec::new(),
-            tags_open: false,
-            group_name: TextEdit::new(""),
-            told_group_name: String::new(),
-            group_open: false,
-        }
-    }
-}
-
 /// True when this area closed something at `layer`.
 pub(super) fn escape(w: &mut Window, layer: Layer) -> bool {
     if layer == Layer::Menu && w.forum_ui.sort_menu {
@@ -125,9 +84,18 @@ pub(super) fn sync(w: &mut Window, _tx: &mut Tx) -> bool {
     changed | w.sync_group_edit()
 }
 
-impl Window {
+pub(crate) trait WindowAreaServers {
     /// The sign-in screen: whether a saved Matrix session can be tried
     /// again, and Discord's token field closing once linked.
+    fn sync_sign_in(&mut self) -> bool;
+    /// Edit Group's name field: it starts as the dialog opens, and what's
+    /// typed goes to the core. True when the field was set.
+    fn sync_group_edit(&mut self) -> bool;
+    /// The system's file dialog for a new server's or a group's icon.
+    fn pick_dialog_icon(&mut self, target: crate::pump::DialogIcon);
+}
+
+impl WindowAreaServers for Window {
     fn sync_sign_in(&mut self) -> bool {
         let state = self.client.state();
         let signed = state.preview || state.account.is_some();
@@ -147,9 +115,7 @@ impl Window {
         false
     }
 
-    /// Edit Group's name field: it starts as the dialog opens, and what's
-    /// typed goes to the core. True when the field was set.
-    pub(crate) fn sync_group_edit(&mut self) -> bool {
+    fn sync_group_edit(&mut self) -> bool {
         let name = self
             .client
             .state()
@@ -183,8 +149,7 @@ impl Window {
         }
     }
 
-    /// The system's file dialog for a new server's or a group's icon.
-    pub(crate) fn pick_dialog_icon(&mut self, target: crate::pump::DialogIcon) {
+    fn pick_dialog_icon(&mut self, target: crate::pump::DialogIcon) {
         self.ask(crate::dialogs::Ask::DialogIcon(target));
     }
 }

@@ -18,6 +18,7 @@ use super::{
     },
     Packaged,
 };
+pub use crate::ui::settings::Trial;
 use crate::{
     look::{Look, type_},
     view::kit::{Kind, small_button},
@@ -26,15 +27,6 @@ use crate::{
 
 const TRIAL: WakeKey = WakeKey::new(0x0074_7269_616c);
 const TRIAL_FOR: Duration = Duration::from_secs(30);
-
-/// An installed package showing for a while: the look to go back to and
-/// when.
-pub struct Trial {
-    id: String,
-    name: String,
-    before: Look,
-    until: Instant,
-}
 
 const TABS: [Tab; 4] = [
     Tab::Installed,

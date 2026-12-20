@@ -8,6 +8,7 @@
 //! while the setting is on; a row asks once the pointer has stayed on it a
 //! moment, so sweeping down the list asks for none of those it passes.
 
+use crate::view::times::WindowTimes;
 use std::time::Duration;
 
 use icebreak_core::{application::Action, chat::ChatMessage, i18n::tr};
@@ -28,26 +29,6 @@ const GAP: f32 = 8.0;
 /// A card's text at its most.
 const TEXT_MOST: f32 = 160.0;
 const AVATAR: f32 = 24.0;
-
-/// What peeking holds in the window.
-#[derive(Default)]
-pub struct Peeking {
-    /// Alt alone is held.
-    alt: bool,
-    /// The sidebar row under the pointer.
-    row: Option<String>,
-    /// Where the pointer was as it came onto that row, which the cards' top
-    /// follows; none until its next move says.
-    at: Option<f32>,
-    /// The room being peeked at, asked for or about to be.
-    wanted: Option<String>,
-    /// When it is asked for.
-    due: Option<f64>,
-    /// The room whose pictures were asked for.
-    made_for: Option<String>,
-    /// The row under the pointer changed since the peek last followed it.
-    dirty: bool,
-}
 
 /// Alt by itself: not with Ctrl, Shift or the logo key, which layouts and
 /// shortcuts use.
@@ -86,10 +67,22 @@ pub fn track(w: &Window, item: El, room: &str) -> El {
     })
 }
 
-impl Window {
+pub(crate) trait WindowPeek {
     /// The modifier keys changed: Alt held alone opens a peek, letting go
     /// closes it.
-    pub(crate) fn on_modifiers(&mut self, mods: Mods, tx: &mut Tx) {
+    fn on_modifiers(&mut self, mods: Mods, tx: &mut Tx);
+    /// The room to peek at now: the sidebar's row under the pointer while
+    /// Alt alone is held and the window has the focus, unless it's the open
+    /// one, locked or a forum, whose messages are its posts'.
+    fn peek_wanted(&self) -> Option<String>;
+    /// After Alt, the focus or the row under the pointer changed: the peek
+    /// follows. A new row is asked for once the pointer settles on it; one
+    /// left closes at once.
+    fn peek_follow(&mut self, tx: &mut Tx);
+}
+
+impl WindowPeek for Window {
+    fn on_modifiers(&mut self, mods: Mods, tx: &mut Tx) {
         let alt = alt_only(mods);
         let peek = &mut self.areas.server_admin.peek;
         if peek.alt != alt {
@@ -100,9 +93,6 @@ impl Window {
         }
     }
 
-    /// The room to peek at now: the sidebar's row under the pointer while
-    /// Alt alone is held and the window has the focus, unless it's the open
-    /// one, locked or a forum, whose messages are its posts'.
     fn peek_wanted(&self) -> Option<String> {
         let peek = &self.areas.server_admin.peek;
         if !peek.alt || !self.around.focused || !self.prefs.flag("peek_channels", false) {
@@ -117,10 +107,7 @@ impl Window {
         (!room.locked && !room.forum).then(|| id.to_owned())
     }
 
-    /// After Alt, the focus or the row under the pointer changed: the peek
-    /// follows. A new row is asked for once the pointer settles on it; one
-    /// left closes at once.
-    pub(crate) fn peek_follow(&mut self, tx: &mut Tx) {
+    fn peek_follow(&mut self, tx: &mut Tx) {
         let now = self.peek_wanted();
         let peek = &mut self.areas.server_admin.peek;
         if now == peek.wanted {

@@ -14,10 +14,6 @@ use super::{
     tile_view::watch_status,
 };
 use crate::{look::type_, window::Window};
-
-/// A pop-out window's first picture size.
-pub const PICTURE: (f32, f32) = (320.0, 180.0);
-
 /// What a tile shows, wherever it is drawn: the corner, or its window.
 pub struct Source<'a> {
     pub pixels: Option<&'a Pixels>,
@@ -31,6 +27,9 @@ pub struct Source<'a> {
     /// A stream not watched, by its streamer's id.
     pub watch: Option<String>,
 }
+
+/// A pop-out window's first picture size.
+pub const PICTURE: (f32, f32) = (320.0, 180.0);
 
 /// What a tile pops out as, in the menu's words: a stream, a camera
 /// (Video) or someone's picture (User).

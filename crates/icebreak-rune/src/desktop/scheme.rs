@@ -7,9 +7,9 @@
 //! window the switch isn't offered; the uninstaller gives the links back with
 //! no window through [`release`].
 
+use crate::view::settings::desktop::WindowSettingsDesktop;
 use std::{fmt::Write as _, path::Path};
 
-use icebreak_core::runtime::BackgroundTask;
 use rune::{AppHandle, UrlSchemeRestore, UrlSchemeRestoreToken};
 
 use crate::window::Window;
@@ -22,24 +22,16 @@ pub(super) const SCHEMES: [&str; 2] = ["discord", "icebreak"];
 /// give its previous handler back.
 pub(super) const KEPT: &str = "url-scheme-previous";
 
-/// Whether Discord's links open here, as last read, and the work reading or
-/// changing it, which stops with the window.
-#[derive(Default)]
-pub struct DiscordLinks {
-    on: Option<bool>,
-    work: Option<BackgroundTask<()>>,
-}
-
-impl DiscordLinks {
-    pub fn on(&self) -> Option<bool> {
-        self.on
-    }
-}
-
-impl Window {
+pub(crate) trait WindowDesktopScheme {
     /// Reads whether Discord's links open here, which the system answers on
     /// a thread of its own; Settings shows it once it has.
-    pub(crate) fn read_discord_links(&mut self) {
+    fn read_discord_links(&mut self);
+    /// Claims Discord's links for this Icebreak, or gives them back.
+    fn change_discord_links(&mut self, on: bool);
+}
+
+impl WindowDesktopScheme for Window {
+    fn read_discord_links(&mut self) {
         let Some(handle) = self.around.handle.clone() else {
             return;
         };
@@ -49,8 +41,7 @@ impl Window {
         }));
     }
 
-    /// Claims Discord's links for this Icebreak, or gives them back.
-    pub(crate) fn change_discord_links(&mut self, on: bool) {
+    fn change_discord_links(&mut self, on: bool) {
         let Some(handle) = self.around.handle.clone() else {
             return;
         };
@@ -157,10 +148,14 @@ fn kept_text(kept: &[(String, UrlSchemeRestoreToken)]) -> String {
     text
 }
 
-impl super::Around {
+pub(crate) trait AroundDesktopScheme {
     /// Whether Discord's links open here, as the system last said; none
     /// until it has, and where they can't.
-    pub fn discord_links(&self) -> Option<bool> {
+    fn discord_links(&self) -> Option<bool>;
+}
+
+impl AroundDesktopScheme for super::Around {
+    fn discord_links(&self) -> Option<bool> {
         self.discord_links.on()
     }
 }

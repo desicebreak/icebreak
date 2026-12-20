@@ -1,6 +1,7 @@
 //! The settings screens in the compact layout: the list of sections, then
 //! the open section, and Back from one to the other and out.
 
+use crate::view::settings::WindowSettings;
 use icebreak_core::{
     application::{ProfilePage, ServerSettings, SettingsPage},
     chat::{ServerProfile, SettingsSection},

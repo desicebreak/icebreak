@@ -2,6 +2,8 @@
 //! under the conversation, chosen, closed, added to, reordered by drag and
 //! given the plugin's rows on a right click.
 
+#[cfg(feature = "plugins")]
+use crate::plugins::look::on::WindowPluginsLookOnTests;
 use icebreak_core::plugins::{
     Input, TabAct,
     prefs::{Numbers, Pref, StripPlace, Tab, TabStrip},

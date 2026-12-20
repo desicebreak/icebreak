@@ -4290,14 +4290,10 @@ dependencies = [
  "freedesktop-desktop-entry",
  "icebreak-core",
  "icebreak-plugin-api",
+ "icebreak-rune-kit",
  "icebreak-themes",
- "mermaid-rs-renderer",
- "qrcode",
  "rune",
  "rune-el",
- "rune-highlights",
- "rune-kit-core",
- "rune-notify",
  "rune-shell",
  "rune-window",
  "serde",
@@ -4307,8 +4303,30 @@ dependencies = [
  "toml",
  "tracing",
  "windows-registry",
- "x11rb",
  "xkeysym",
+]
+
+[[package]]
+name = "icebreak-rune-kit"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "icebreak-core",
+ "icebreak-plugin-api",
+ "icebreak-themes",
+ "mermaid-rs-renderer",
+ "qrcode",
+ "rune",
+ "rune-highlights",
+ "rune-kit-core",
+ "rune-notify",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "toml",
+ "tracing",
+ "x11rb",
 ]
 
 [[package]]

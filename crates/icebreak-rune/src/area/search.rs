@@ -1,41 +1,13 @@
 //! Search: the popout under the header's box and the Filters dialog.
 
-use std::collections::HashMap;
-
-use icebreak_core::chat::SearchSort;
-use rune::{El, TextEdit, Tx};
+use crate::view::search_filters::pick::WindowSearchFiltersPick;
+use rune::{El, Tx};
 
 use super::Layer;
 use crate::{view::search_filters, window::Window};
 
 /// How many searches a place keeps.
 const HISTORY: usize = 5;
-
-/// What this area keeps between frames.
-#[derive(Default)]
-pub struct Ui {
-    /// The popout shows: the box has the keys.
-    pub open: bool,
-    /// The popout steps aside until the box's words change.
-    pub hidden: bool,
-    /// The row lit, by its place among them all.
-    pub lit: Option<usize>,
-    /// The month a date filter's calendar shows, once changed.
-    pub month: Option<(i32, u32)>,
-    /// The Filters dialog, while it's open.
-    pub filters: Option<search_filters::Filters>,
-    /// What's typed in the dialog's open field.
-    pub query: TextEdit,
-    /// Each place's searches, newest first.
-    pub history: HashMap<String, Vec<String>>,
-    /// The box's words and focus last frame.
-    told: String,
-    was_focused: bool,
-    /// `history` was read from `layout.toml`.
-    loaded: bool,
-    /// The search last kept in `history`.
-    recorded: Option<(String, String, SearchSort, u32)>,
-}
 
 /// True when this area closed something at `layer`: the dialog, then the
 /// popout.
@@ -73,9 +45,13 @@ pub(super) fn overlays(w: &Window, out: &mut Vec<El>) {
     out.extend(search_filters::dialog_view(w));
 }
 
-impl Window {
+pub(crate) trait WindowAreaSearch {
     /// The popout opens and closes with the box's keys, and each search that
     /// starts is kept in its place's history.
+    fn sync_search(&mut self, tx: &Tx) -> bool;
+}
+
+impl WindowAreaSearch for Window {
     fn sync_search(&mut self, tx: &Tx) -> bool {
         if !self.areas.search.loaded {
             self.areas.search.loaded = true;

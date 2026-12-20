@@ -1,5 +1,6 @@
 //! Headless tests for the keymap's built-in shortcuts.
 
+use crate::view::settings::WindowSettings;
 use icebreak_core::application::Navigation;
 use rune::{Key, KeyEvent, Mods, Runtime};
 

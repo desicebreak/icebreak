@@ -1,6 +1,13 @@
 //! Composer tools and modals: mention/channel autocomplete bar, Create Poll
 //! dialog, New DM dialog, and the quick-insert composer tools strip.
 
+#[cfg(not(feature = "plugins"))]
+use crate::plugins::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use crate::plugins::look::on::WindowPluginsLookOn;
+#[cfg(feature = "plugins")]
+use crate::plugins::look::surfaces::WindowPluginsLookSurfaces;
+use crate::view::picker::WindowPicker;
 use icebreak_core::{
     application::{Action, POLL_HOURS, PollDraft, PollEdit, ThreadFrom},
     i18n::tr,
@@ -17,39 +24,17 @@ use crate::{
 
 const QUICK_EMOJI: &[&str] = &["👍", "❤️", "😂", "🔥", "🎉", "👀", "🙏", "✅"];
 
-/// Window-local inputs for Create Poll, New DM, and composer tool state.
-pub struct ComposerToolsUi {
-    pub poll_question: TextEdit,
-    pub poll_answers: Vec<(u32, TextEdit)>,
-    poll_open: bool,
-    told_poll_question: String,
-    told_poll_answers: Vec<(u32, String)>,
-    pub new_dm_query: TextEdit,
-    new_dm_open: bool,
-    told_new_dm_query: String,
-    pub told_mention: Option<(char, String)>,
-    pub tools_open: bool,
+pub(crate) trait WindowComposerTools {
+    fn sync_composer_tools(&mut self);
+    fn sync_poll_draft(&mut self);
+    fn sync_new_dm(&mut self);
+    fn sync_mention_query(&mut self);
+    /// Replace the active `@` or `#` query in the composer with `candidate`.
+    fn insert_mention(&mut self, candidate: &Candidate);
 }
 
-impl Default for ComposerToolsUi {
-    fn default() -> Self {
-        Self {
-            poll_question: TextEdit::new(""),
-            poll_answers: Vec::new(),
-            poll_open: false,
-            told_poll_question: String::new(),
-            told_poll_answers: Vec::new(),
-            new_dm_query: TextEdit::new(""),
-            new_dm_open: false,
-            told_new_dm_query: String::new(),
-            told_mention: None,
-            tools_open: false,
-        }
-    }
-}
-
-impl Window {
-    pub(crate) fn sync_composer_tools(&mut self) {
+impl WindowComposerTools for Window {
+    fn sync_composer_tools(&mut self) {
         self.sync_poll_draft();
         self.sync_new_dm();
         self.sync_mention_query();
@@ -163,8 +148,7 @@ impl Window {
         }
     }
 
-    /// Replace the active `@` or `#` query in the composer with `candidate`.
-    pub fn insert_mention(&mut self, candidate: &Candidate) {
+    fn insert_mention(&mut self, candidate: &Candidate) {
         let cursor = self.composer.focus.min(self.composer.text.len());
         let Some((start, sigil, _)) = mention::query(&self.composer.text, cursor) else {
             return;

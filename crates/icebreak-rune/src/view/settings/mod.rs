@@ -2,13 +2,16 @@
 //! Persists window preferences to `layout.toml` via `Prefs` and dispatches
 //! core preference and voice-device actions immediately.
 
+#[cfg(feature = "plugins")]
+use crate::plugins::WindowPlugins;
+use crate::view::settings::desktop::WindowSettingsDesktop;
 mod about;
 mod accessibility;
 pub(crate) mod account;
 mod advanced;
 mod catalog;
 pub(crate) mod connected_apps;
-mod desktop;
+pub(crate) mod desktop;
 mod discord;
 mod form;
 mod games;
@@ -28,134 +31,41 @@ mod voice;
 use icebreak_core::{application::Action, i18n::tr};
 use rune::{El, ScrollSpec, Tx, col, el, row, text};
 
-pub use catalog::{Card, Key, Tab};
-pub use games::GamesUi;
-pub(crate) use picking::{Purpose as PickPurpose, SettingsAsk, show as show_dialog};
-pub use sounds::SoundsUi;
+#[cfg(test)]
+pub(crate) use crate::ui::settings::theme_look;
+#[cfg(test)]
+pub use catalog::Key;
+pub use catalog::Tab;
 pub(crate) use sounds::apply_rings;
 #[cfg(test)]
 pub(crate) use theme::Packaged;
-pub(crate) use theme::look as theme_look;
-pub use theme::{Editor, Shelf, Trial};
-pub(crate) use theme::{palette_of, turn_off as turn_off_theme};
+pub(crate) use theme::turn_off as turn_off_theme;
 
 use super::kit::{Kind, button, line};
+pub use crate::ui::settings::Section;
 use crate::{look::type_, window::Window};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Section {
-    #[default]
-    Account,
-    Profiles,
-    Voice,
-    Messages,
-    LanguageTime,
-    Accessibility,
-    Notifications,
-    Discord,
-    Sounds,
-    Advanced,
-    Appearance,
-    Themes,
-    Window,
-    Games,
-    ConnectedApps,
-    Keybinds,
-    #[cfg(feature = "plugins")]
-    Plugins,
-    StreamerMode,
-    About,
+pub(crate) trait WindowSettings {
+    fn open_settings(&mut self);
+    /// Settings, open on `section`, as a notification of a release opens
+    /// About.
+    fn open_settings_on(&mut self, section: Section);
+    fn toggle_settings(&mut self);
 }
 
-impl Section {
-    fn key(self) -> &'static str {
-        match self {
-            Self::Account => "account",
-            Self::Profiles => "profiles",
-            Self::Voice => "voice",
-            Self::Messages => "messages",
-            Self::LanguageTime => "language-time",
-            Self::Accessibility => "accessibility",
-            Self::Notifications => "notifications",
-            Self::Discord => "discord",
-            Self::Sounds => "sounds",
-            Self::Advanced => "advanced",
-            Self::Appearance => "appearance",
-            Self::Themes => "themes",
-            Self::Window => "window",
-            Self::Games => "games",
-            Self::ConnectedApps => "connected-apps",
-            Self::Keybinds => "keybinds",
-            #[cfg(feature = "plugins")]
-            Self::Plugins => "plugins",
-            Self::StreamerMode => "streamer-mode",
-            Self::About => "about",
-        }
-    }
-
-    pub(super) fn label(self) -> &'static str {
-        match self {
-            Self::Account => tr("My Account"),
-            Self::Profiles => tr("Profiles"),
-            Self::Voice => tr("Voice & Video"),
-            Self::Messages => tr("Messages"),
-            Self::LanguageTime => tr("Language & Time"),
-            Self::Accessibility => tr("Accessibility"),
-            Self::Notifications => tr("Notifications"),
-            Self::Discord => "Discord",
-            Self::Sounds => tr("Sounds"),
-            Self::Advanced => tr("Advanced"),
-            Self::Appearance => tr("Appearance"),
-            Self::Themes => tr("Themes"),
-            Self::Window => tr("Window"),
-            Self::Games => tr("Game Activity"),
-            Self::ConnectedApps => tr("Connected Apps"),
-            Self::Keybinds => tr("Keybinds"),
-            #[cfg(feature = "plugins")]
-            Self::Plugins => tr("Plugins"),
-            Self::StreamerMode => tr("Streamer Mode"),
-            Self::About => tr("About"),
-        }
-    }
-
-    /// Whether the nav lists this section: Discord's own pages need a
-    /// Discord account, not the preview.
-    pub(super) fn shown(self, w: &Window) -> bool {
-        let state = w.client.state();
-        match self {
-            // A phone has no keys to bind and no window to close to a tray.
-            Self::Keybinds | Self::Window => !w.compact(),
-            Self::Discord | Self::Games | Self::ConnectedApps => !state.preview,
-            Self::Profiles => {
-                !state.preview && (state.discord_linked || state.servers.iter().any(|s| s.discord))
-            }
-            _ => true,
-        }
-    }
-}
-
-#[derive(Default)]
-pub struct SettingsUi {
-    pub open: bool,
-    pub section: Section,
-    pub platform: desktop::Platform,
-}
-
-impl Window {
-    pub fn open_settings(&mut self) {
+impl WindowSettings for Window {
+    fn open_settings(&mut self) {
         self.settings.open = true;
         self.read_platform();
         self.dispatch(Action::Voice(icebreak_core::voice::Command::Devices));
     }
 
-    /// Settings, open on `section`, as a notification of a release opens
-    /// About.
-    pub fn open_settings_on(&mut self, section: Section) {
+    fn open_settings_on(&mut self, section: Section) {
         self.open_settings();
         self.show_section(section);
     }
 
-    pub fn toggle_settings(&mut self) {
+    fn toggle_settings(&mut self) {
         if self.settings.open {
             self.settings.open = false;
         } else {
@@ -164,10 +74,14 @@ impl Window {
     }
 }
 
-impl Window {
+pub(crate) trait WindowSettings2 {
     /// Shows `section`, as its row in the list does: what it reads as it
     /// opens is read again.
-    pub(crate) fn show_section(&mut self, section: Section) {
+    fn show_section(&mut self, section: Section);
+}
+
+impl WindowSettings2 for Window {
+    fn show_section(&mut self, section: Section) {
         self.mobile.detail = true;
         let left = self.settings.section;
         self.settings.section = section;
