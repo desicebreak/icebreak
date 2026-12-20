@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 pub fn interaction_nonce() -> String {
     #[cfg(feature = "discord")]
     {
-        icebreak_discord::message::nonce()
+        icebreak_discord_proto::message::nonce()
     }
     #[cfg(not(feature = "discord"))]
     {

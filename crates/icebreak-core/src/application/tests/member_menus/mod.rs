@@ -1,9 +1,7 @@
-use super::{
-    member_fixture::{member_server as server, with_clubs},
-    *,
-};
-use crate::chat::MemberChange;
+use super::*;
+use crate::application::member_fixture::{member_server as server, with_clubs};
 use MenuChoice::*;
+use icebreak_protocol::chat::MemberChange;
 
 const SERVER: &str = "discord:10";
 const GENERAL: &str = "discord:10:11";

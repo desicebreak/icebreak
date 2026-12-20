@@ -1,8 +1,9 @@
 //! Profile cards, the profile beside a DM, and role cards.
 
 use crate::*;
-use icebreak_app_state::chat::{ProfileWidget, Wishlist};
 use icebreak_app_state::state::profiles::{ACTIVITY_LINKS, ActivityLinks, Kept, Links};
+use icebreak_model::chat::RecentActivity;
+use icebreak_model::chat::{ProfileWidget, Wishlist};
 
 mod helpers;
 
@@ -35,29 +36,25 @@ pub trait ProfilesActions {
     fn show_profile_presence(
         &mut self,
         user: &str,
-        presence: icebreak_app_state::chat::Presence,
+        presence: icebreak_model::chat::Presence,
         activity: Option<String>,
-        activities: icebreak_app_state::chat::Activities,
+        activities: icebreak_model::chat::Activities,
     );
     /// A tab of the full profile opened: it asks Discord once for what it
     /// shows, and only for the full profile, never for a card.
     fn open_profile_tab(&mut self, tab: ProfileTab) -> Vec<Effect>;
     /// A wishlist came, for the full profile if it's the one it asked for.
     fn profile_wishlist_loaded(&mut self, id: &str, wishlist: &Wishlist);
-    fn profile_recent_came(&mut self, user: &str, recent: Vec<chat::RecentActivity>);
+    fn profile_recent_came(&mut self, user: &str, recent: Vec<RecentActivity>);
     fn profile_board_named(&mut self, user: &str, widgets: Vec<ProfileWidget>);
     /// Gives the profiles on screen of `user` the levels of their badges, which
     /// come after the rest.
-    fn show_badge_levels(
-        &mut self,
-        user: &str,
-        badges: Vec<icebreak_app_state::chat::ProfileBadge>,
-    );
+    fn show_badge_levels(&mut self, user: &str, badges: Vec<icebreak_model::chat::ProfileBadge>);
     /// Puts the frame the shop described on the profiles of `user` on screen.
     fn show_profile_frame(
         &mut self,
         user: &str,
-        frame: &Arc<[icebreak_app_state::chat::ProfileFrameLayer]>,
+        frame: &Arc<[icebreak_model::chat::ProfileFrameLayer]>,
     );
     /// Saves this account's note on a Discord user, which the profiles on
     /// screen show at once; Discord keeps no empty notes.
@@ -298,9 +295,9 @@ impl ProfilesActions for Application {
     fn show_profile_presence(
         &mut self,
         user: &str,
-        presence: icebreak_app_state::chat::Presence,
+        presence: icebreak_model::chat::Presence,
         activity: Option<String>,
-        activities: icebreak_app_state::chat::Activities,
+        activities: icebreak_model::chat::Activities,
     ) {
         for view in [&mut self.state.profile, &mut self.state.panel_profile]
             .into_iter()
@@ -345,7 +342,7 @@ impl ProfilesActions for Application {
         }
     }
 
-    fn profile_recent_came(&mut self, user: &str, recent: Vec<chat::RecentActivity>) {
+    fn profile_recent_came(&mut self, user: &str, recent: Vec<RecentActivity>) {
         if let Some(view) = self
             .state
             .profile
@@ -382,11 +379,7 @@ impl ProfilesActions for Application {
         }
     }
 
-    fn show_badge_levels(
-        &mut self,
-        user: &str,
-        badges: Vec<icebreak_app_state::chat::ProfileBadge>,
-    ) {
+    fn show_badge_levels(&mut self, user: &str, badges: Vec<icebreak_model::chat::ProfileBadge>) {
         for view in [&mut self.state.profile, &mut self.state.panel_profile]
             .into_iter()
             .filter_map(Option::as_mut)
@@ -400,7 +393,7 @@ impl ProfilesActions for Application {
     fn show_profile_frame(
         &mut self,
         user: &str,
-        frame: &Arc<[icebreak_app_state::chat::ProfileFrameLayer]>,
+        frame: &Arc<[icebreak_model::chat::ProfileFrameLayer]>,
     ) {
         for view in [&mut self.state.profile, &mut self.state.panel_profile]
             .into_iter()

@@ -166,7 +166,7 @@ impl ChannelSettingsInputActions for Application {
                 return vec![Effect::Backend(Command::Discord(
                     DiscordCommand::RoleAction {
                         server: screen.server.clone(),
-                        action: icebreak_app_state::chat::RoleAction::FindMembers(query),
+                        action: icebreak_protocol::chat::RoleAction::FindMembers(query),
                     },
                 ))];
             }

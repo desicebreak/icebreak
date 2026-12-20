@@ -1,11 +1,12 @@
 //! Emoji and Stickers in a Discord server's settings.
 
 use super::*;
-use crate::chat::{
+use icebreak_discord_proto::ready::permission;
+use icebreak_model::chat::Picture;
+use icebreak_protocol::chat::{
     EmojiAction, GuildSettings, PickedPicture, RoleMember, ServerEmoji, ServerPicture,
     ServerSettingsPage, ServerSticker, SettingsSection, StickerAction, StickerForm,
 };
-use icebreak_discord::ready::permission;
 
 const SERVER: &str = "discord:10";
 
@@ -50,7 +51,7 @@ fn picked(mime: &'static str) -> PickedPicture {
     PickedPicture {
         mime,
         data: Arc::from(&b"picture"[..]),
-        preview: Arc::new(chat::Picture::default()),
+        preview: Arc::new(Picture::default()),
     }
 }
 

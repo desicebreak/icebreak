@@ -198,12 +198,12 @@ impl MembersHelpers for Application {
                 self.listed_member(place, user)
                     .map(|member| member.timed_out_until)
             });
-        until.is_some_and(|until| until > icebreak_app_state::clock::now_ms())
+        until.is_some_and(|until| until > icebreak_text::clock::now_ms())
     }
 
     #[cfg(feature = "discord")]
     fn is_admin(&self, place: &str, user: &str) -> bool {
-        use icebreak_discord::ready::permission::ADMINISTRATOR;
+        use icebreak_discord_proto::ready::permission::ADMINISTRATOR;
         let roles = self.member_roles(place, user);
         self.discord_place(place).is_some_and(|(server, _, _)| {
             server.server_permissions(user, &roles) & ADMINISTRATOR != 0

@@ -8,7 +8,7 @@ pub trait PluginsGlueQueries {
     /// The enabled plugins' manifests from the store, as the interface reads
     /// them: what a plugin installed from Settings changes in the window.
     #[cfg(feature = "plugins")]
-    fn plugin_interfaces(&self) -> Vec<icebreak_app_state::plugins::Manifest>;
+    fn plugin_interfaces(&self) -> Vec<icebreak_plugins_ui::Manifest>;
 }
 
 #[doc(hidden)]
@@ -16,21 +16,21 @@ pub trait PluginsGlueActions {
     /// Keeps track of what these plugins draw, by their ids and names; none
     /// drops it all.
     #[cfg(feature = "plugins")]
-    fn enable_plugins(&mut self, names: Vec<icebreak_app_state::plugins::ui::PluginName>);
+    fn enable_plugins(&mut self, names: Vec<icebreak_plugins_ui::ui::PluginName>);
     /// Adds these plugins to the ones whose drawings are kept, leaving what the
     /// others drew where it is: what turning a plugin on, or installing one,
     /// does while the window is open.
     #[cfg(feature = "plugins")]
-    fn add_plugin_names(&mut self, names: Vec<icebreak_app_state::plugins::ui::PluginName>);
+    fn add_plugin_names(&mut self, names: Vec<icebreak_plugins_ui::ui::PluginName>);
     /// What the person did with a plugin's row or widget goes to its
     /// runtime; a closed notice or toast goes from the interface at once.
     #[cfg(feature = "plugins")]
-    fn plugin_input(&mut self, input: icebreak_app_state::plugins::Input) -> Vec<Effect>;
+    fn plugin_input(&mut self, input: icebreak_plugins_ui::Input) -> Vec<Effect>;
 }
 
 impl PluginsGlueQueries for Application {
     #[cfg(feature = "plugins")]
-    fn plugin_interfaces(&self) -> Vec<icebreak_app_state::plugins::Manifest> {
+    fn plugin_interfaces(&self) -> Vec<icebreak_plugins_ui::Manifest> {
         self.state
             .plugins
             .as_ref()
@@ -40,14 +40,14 @@ impl PluginsGlueQueries for Application {
 
 impl PluginsGlueActions for Application {
     #[cfg(feature = "plugins")]
-    fn enable_plugins(&mut self, names: Vec<icebreak_app_state::plugins::ui::PluginName>) {
-        self.state.plugin_slots = (!names.is_empty())
-            .then(|| Box::new(icebreak_app_state::plugins::slots::Slots::new(names)));
+    fn enable_plugins(&mut self, names: Vec<icebreak_plugins_ui::ui::PluginName>) {
+        self.state.plugin_slots =
+            (!names.is_empty()).then(|| Box::new(icebreak_plugins_ui::slots::Slots::new(names)));
         self.plugin_place_seen = None;
     }
 
     #[cfg(feature = "plugins")]
-    fn add_plugin_names(&mut self, names: Vec<icebreak_app_state::plugins::ui::PluginName>) {
+    fn add_plugin_names(&mut self, names: Vec<icebreak_plugins_ui::ui::PluginName>) {
         // A plugin named now may be one off where the person is.
         self.plugin_place_seen = None;
         match &mut self.state.plugin_slots {
@@ -55,9 +55,8 @@ impl PluginsGlueActions for Application {
                 slots.add_names(names);
             }
             None if !names.is_empty() => {
-                self.state.plugin_slots = Some(Box::new(
-                    icebreak_app_state::plugins::slots::Slots::new(names),
-                ));
+                self.state.plugin_slots =
+                    Some(Box::new(icebreak_plugins_ui::slots::Slots::new(names)));
             }
             None => {}
         }
@@ -74,7 +73,7 @@ impl PluginsGlueActions for Application {
     }
 
     #[cfg(feature = "plugins")]
-    fn plugin_input(&mut self, input: icebreak_app_state::plugins::Input) -> Vec<Effect> {
+    fn plugin_input(&mut self, input: icebreak_plugins_ui::Input) -> Vec<Effect> {
         let mut effects = Vec::new();
         // The interface changed when the person clicked, so this is delivered
         // here rather than handed back to the interface to deliver: the runtime
@@ -83,7 +82,7 @@ impl PluginsGlueActions for Application {
         // named (at its message, when it named one), as a click in the
         // sidebar would, while that room is still one this account sees; the
         // toast leaves the screen as a notification does.
-        if let icebreak_app_state::plugins::Input::Clicked {
+        if let icebreak_plugins_ui::Input::Clicked {
             plugin,
             notification,
             room,
@@ -107,7 +106,7 @@ impl PluginsGlueActions for Application {
                 && let Some(slots) = &mut self.state.plugin_slots
                 && slots.clear_for(
                     plugin,
-                    icebreak_app_state::plugins::slots::Slot::Toast,
+                    icebreak_plugins_ui::slots::Slot::Toast,
                     toast.as_deref(),
                 )
             {
@@ -117,7 +116,7 @@ impl PluginsGlueActions for Application {
         // A closed toast of several leaves the screen at once; the plugin
         // hears `dismissed` once the last of its toasts has gone, which is
         // what its slot being empty always told it.
-        if let icebreak_app_state::plugins::Input::Dismissed {
+        if let icebreak_plugins_ui::Input::Dismissed {
             plugin,
             slot,
             toast,

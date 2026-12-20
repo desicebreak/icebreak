@@ -1,7 +1,7 @@
 //! Settings → Plugins, from the application's side: what the page shows, and
 //! what its requests do.
 //!
-//! The page reaches the runtime through [`icebreak_app_state::plugins::page::Source`], which
+//! The page reaches the runtime through [`icebreak_plugins_ui::page::Source`], which
 //! the interface's half (`src/ui/plugin_settings.rs`) implements over
 //! [`Application::plugins_page`]; a request comes back here as an [`Action`], so
 //! the runtime stays the only writer of a plugin's state.
@@ -13,18 +13,18 @@
 
 use super::Action as PluginAction;
 use crate::prelude::*;
-use icebreak_app_state::plugins::installing;
-use icebreak_app_state::plugins::marketplace::{self, Catalog as Registry};
-use icebreak_app_state::plugins::page::{
-    self, Bulk, BulkRow, BulkState, Catalog, FetchError, Find, Helper, Progress, Request, Step,
-};
-use icebreak_app_state::plugins::spawn;
 use icebreak_app_state::state::plugins::page::{
     Ask, BringState, BulkRun, CATALOG_FRESH, CATALOG_REVISIT, Ready, Then,
 };
 use icebreak_app_state::{Action as AppAction, Application, Effect as AppEffect};
 use icebreak_plugin_api::PluginId;
 use icebreak_plugin_api::capability::HostPattern;
+use icebreak_plugins_spawn;
+use icebreak_plugins_store::installing;
+use icebreak_plugins_ui::marketplace::{self, Catalog as Registry};
+use icebreak_plugins_ui::page::{
+    self, Bulk, BulkRow, BulkState, Catalog, FetchError, Find, Helper, Progress, Request, Step,
+};
 use std::sync::Arc;
 
 mod bring;
@@ -89,7 +89,7 @@ impl PluginsPageQueries for Application {
         let mut view = match self.state.plugins.as_deref() {
             Some(plugins) => plugins.page(),
             None => page::View {
-                helper: if spawn::program().is_ok() {
+                helper: if icebreak_plugins_spawn::program().is_ok() {
                     Helper::Stopped
                 } else {
                     Helper::Missing
@@ -265,7 +265,7 @@ impl PluginsPageActions for Application {
             let Some(bytes) = registry.icon(&url) else {
                 continue;
             };
-            let Some(picture) = icebreak_app_state::chat::decode_picture(
+            let Some(picture) = icebreak_media::decoders::decode_picture(
                 &bytes,
                 marketplace::ICON_SIDE,
                 marketplace::ICON_SIDE,

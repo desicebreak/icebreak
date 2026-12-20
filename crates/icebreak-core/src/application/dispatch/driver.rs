@@ -1,6 +1,10 @@
 //! `dispatch` and `apply`, the two ways in: the window's actions and the backend's events.
 
-use crate::application::{prelude::*, state::prelude::*};
+use crate::application::prelude::*;
+use icebreak_app_account::prelude::*;
+#[cfg(feature = "plugins")]
+use icebreak_app_plugins::prelude::*;
+use icebreak_app_state::state::prelude::*;
 
 #[doc(hidden)]
 pub trait DriverActions {

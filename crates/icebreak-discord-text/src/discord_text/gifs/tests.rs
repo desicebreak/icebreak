@@ -144,8 +144,8 @@ fn keeps_a_favourites_thumbnail_as_vp9_unless_small() {
         Some(kept.clone())
     );
     let webm = std::fs::read(&kept).unwrap();
-    assert!(crate::video::is_video(&webm) && webm.len() < large.len() / 4);
-    let picture = crate::chat::decode_picture_at(&kept, 32, 128).unwrap();
+    assert!(icebreak_media::video::is_video(&webm) && webm.len() < large.len() / 4);
+    let picture = icebreak_media::decoders::decode_picture_at(&kept, 32, 128).unwrap();
     assert_eq!((picture.width, picture.height), (32, 24));
     assert_eq!(picture.animation.as_ref().unwrap().delays, [80; 100]);
     assert_eq!(picture.frames().count(), 100);

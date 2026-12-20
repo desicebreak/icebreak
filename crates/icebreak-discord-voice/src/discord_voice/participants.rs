@@ -2,10 +2,8 @@
 
 use icebreak_discord_api::service::Snapshot;
 
-use crate::{
-    discord_video::Watching as Cameras,
-    voice::{Participant, SharePhase, State},
-};
+use crate::discord_video::Watching as Cameras;
+use icebreak_model::voice::{Participant, SharePhase, State};
 
 /// Everyone in the Discord voice channel, this account first, with a feed
 /// for each camera on: this account's `own`, and the others' from
@@ -21,7 +19,7 @@ pub(super) fn discord_participants(
     state: &State,
     speaking: &[u64],
     talking: bool,
-    own: Option<&crate::picture::Feed>,
+    own: Option<&icebreak_model::picture::Feed>,
     cameras: &Cameras,
 ) -> Vec<Participant> {
     let members = snapshot.voice.get(channel).into_iter().flatten();

@@ -5,8 +5,8 @@ use super::{
     render::{chat_member, found_in, mention_groups, notification, publish, send_topic, sent_id},
     *,
 };
-use crate::chat::ForwardFailure;
 use icebreak_discord_proto::server_settings::GuildSettings as DiscordSettings;
+use icebreak_protocol::chat::ForwardFailure;
 
 mod live_events;
 mod results;

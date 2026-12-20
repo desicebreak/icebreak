@@ -19,7 +19,7 @@ default = ["discord"]
 # Matrix: sign-in, encrypted rooms and MatrixRTC voice, in `icebreak-matrix`.
 matrix = ["icebreak-app-state/matrix", "icebreak-media/matrix", "dep:icebreak-matrix"]
 # Discord through the account linked on this device; see docs/discord/README.md.
-discord = ["icebreak-app-account/discord", "icebreak-app-admin/discord", "icebreak-app-conversation/discord", "icebreak-app-expressions/discord", "icebreak-app-state/discord", "icebreak-audio/discord", "icebreak-media/discord", "icebreak-model/discord", "icebreak-protocol/discord", "dep:icebreak-discord", "dep:icebreak-discord-text", "dep:icebreak-discord-voice"]
+discord = ["icebreak-app-account/discord", "icebreak-app-admin/discord", "icebreak-app-conversation/discord", "icebreak-app-expressions/discord", "icebreak-app-state/discord", "icebreak-audio/discord", "icebreak-media/discord", "icebreak-model/discord", "icebreak-protocol/discord", "dep:icebreak-discord-api", "dep:icebreak-discord-proto", "dep:icebreak-discord-text", "dep:icebreak-discord-voice", "dep:icebreak-discord-voice-net"]
 # Sample states other crates' tests start from, such as a Discord server
 # whose member menu they check; and meters that open no microphone, so the
 # window's tests never read the one of whoever runs them.
@@ -40,7 +40,7 @@ test-fixtures = ["icebreak-app-account/test-fixtures", "icebreak-app-admin/test-
 # plugin reaches — a message, a member, a sticker, a sound — is a Discord type,
 # so a build with plugins and without Discord is not a build this repository
 # checks or ships.
-plugins = ["discord", "dep:icebreak-app-plugins", "icebreak-app-account/plugins", "icebreak-app-admin/plugins", "icebreak-app-conversation/plugins", "icebreak-app-expressions/plugins", "icebreak-app-state/plugins", "icebreak-audio/plugins", "icebreak-protocol/plugins", "icebreak-discord-text/plugins", "dep:icebreak-plugins"]
+plugins = ["discord", "dep:icebreak-app-plugins", "icebreak-app-account/plugins", "icebreak-app-admin/plugins", "icebreak-app-conversation/plugins", "icebreak-app-expressions/plugins", "icebreak-app-state/plugins", "icebreak-audio/plugins", "icebreak-protocol/plugins", "icebreak-discord-text/plugins", "dep:icebreak-plugins", "dep:icebreak-plugins-store", "dep:icebreak-plugins-ui"]
 
 [dependencies]
 anyhow.workspace = true
@@ -84,9 +84,13 @@ icebreak-plugin-api = { path = "../icebreak-plugin-api" }
 # The plugin system's knowledge: manifests, the store, permissions and the
 # gate in front of them; see `crates/icebreak-plugins`.
 icebreak-plugins = { path = "../icebreak-plugins", optional = true }
+icebreak-plugins-store = { path = "../icebreak-plugins-store", optional = true }
+icebreak-plugins-ui = { path = "../icebreak-plugins-ui", optional = true }
 serde_json.workspace = true
 toml.workspace = true
-icebreak-discord = { path = "../icebreak-discord", optional = true }
+icebreak-discord-api = { path = "../icebreak-discord-api", optional = true }
+icebreak-discord-proto = { path = "../icebreak-discord-proto", optional = true }
+icebreak-discord-voice-net = { path = "../icebreak-discord-voice-net", optional = true }
 # Discord's text chat and its voice, which the backend runner starts; see
 # `crates/icebreak-discord-text` and `crates/icebreak-discord-voice`.
 icebreak-discord-text = { path = "../icebreak-discord-text", optional = true }

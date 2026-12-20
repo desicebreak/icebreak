@@ -2,8 +2,8 @@
 
 use super::*;
 
-fn participant(person: &str, local: bool) -> crate::voice::Participant {
-    crate::voice::Participant {
+fn participant(person: &str, local: bool) -> icebreak_model::voice::Participant {
+    icebreak_model::voice::Participant {
         id: person.to_owned(),
         user: person.to_owned(),
         person: person.to_owned(),
@@ -25,16 +25,16 @@ fn participant(person: &str, local: bool) -> crate::voice::Participant {
 #[test]
 fn the_call_reads_as_the_panel_shows_it_and_is_capped() {
     assert_eq!(
-        voice_view(&crate::voice::State::default()),
+        voice_view(&icebreak_model::voice::State::default()),
         None,
         "outside a call there is none"
     );
-    let mut state = crate::voice::State {
-        phase: crate::voice::Phase::Connected,
+    let mut state = icebreak_model::voice::State {
+        phase: icebreak_model::voice::Phase::Connected,
         room: Some("discord:1/2".to_owned()),
         name: "General".to_owned(),
         muted: true,
-        ..crate::voice::State::default()
+        ..icebreak_model::voice::State::default()
     };
     state.participants = (0..150)
         .map(|at| participant(&format!("person-{at}"), at == 0))
@@ -52,10 +52,10 @@ fn the_call_reads_as_the_panel_shows_it_and_is_capped() {
         serde_json::to_vec(&view).expect("JSON").len() < icebreak_plugin_api::frame::MAX_FRAME / 8,
         "a full call is far under one frame"
     );
-    state.phase = crate::voice::Phase::Leaving;
+    state.phase = icebreak_model::voice::Phase::Leaving;
     assert_eq!(voice_view(&state), None, "a call being left is over");
 }
-use crate::chat::{ChatMessage, Presence};
+use icebreak_model::chat::{ChatMessage, Presence};
 use std::sync::Arc;
 
 /// A room as the sidebar lists it, which is what the application publishes.
@@ -230,7 +230,7 @@ fn a_member_is_answered_only_for_the_server_open() {
         bot: false,
         name: "Bo".to_owned(),
         username: Some("bo".to_owned()),
-        role: crate::chat::Role::Member,
+        role: icebreak_model::chat::Role::Member,
         avatar: Some("https://cdn.discordapp.com/avatars/2/a.png".to_owned()),
         decoration: None,
         nameplate: None,
@@ -242,7 +242,7 @@ fn a_member_is_answered_only_for_the_server_open() {
         color_end: None,
         color: Some(0x00ff00),
         activity: Some("Listening to something".to_owned()),
-        activities: crate::chat::Activities::default(),
+        activities: icebreak_model::chat::Activities::default(),
         roles: Arc::from(vec!["7".to_owned()]),
         timed_out_until: None,
         tag: None,
@@ -292,7 +292,7 @@ fn a_member_is_answered_only_for_the_server_open() {
 
 #[test]
 fn a_body_raw_puts_mentions_back_as_discord_holds_them() {
-    use crate::mention::{Mentioned, Target};
+    use icebreak_text::mention::{Mentioned, Target};
     let mention = |text: &str, target: Target, at: usize| Mentioned {
         text: text.to_owned(),
         target,
@@ -332,7 +332,7 @@ fn the_timeline_names_people_messages_and_files_as_every_surface_does() {
     let mut sent = (*message("n:9999", "mine")).clone();
     sent.item = "d:5555".to_owned();
     sent.sender = "discord:7777".to_owned();
-    sent.attachments = vec![crate::chat::Attachment {
+    sent.attachments = vec![icebreak_model::chat::Attachment {
         from_embed: false,
         name: "a.png".into(),
         size: None,
@@ -340,7 +340,7 @@ fn the_timeline_names_people_messages_and_files_as_every_surface_does() {
         dimensions: None,
         preview: None,
         preview_failed: false,
-        placement: crate::chat::Placement::Message,
+        placement: icebreak_model::chat::Placement::Message,
         gif: None,
         spoiler: false,
         video: false,
@@ -393,7 +393,7 @@ fn people_and_servers_are_found_by_the_shapes_plugins_kept() {
         bot: false,
         name: "Bo".to_owned(),
         username: None,
-        role: crate::chat::Role::Member,
+        role: icebreak_model::chat::Role::Member,
         avatar: None,
         decoration: None,
         nameplate: None,
@@ -405,7 +405,7 @@ fn people_and_servers_are_found_by_the_shapes_plugins_kept() {
         color_end: None,
         color: None,
         activity: None,
-        activities: crate::chat::Activities::default(),
+        activities: icebreak_model::chat::Activities::default(),
         roles: Arc::from(Vec::new()),
         timed_out_until: None,
         tag: None,
@@ -431,7 +431,7 @@ fn people_and_servers_are_found_by_the_shapes_plugins_kept() {
 
 #[test]
 fn a_body_raw_puts_custom_emoji_back_as_discord_holds_them() {
-    let emoji = |text: &str, id: &str, animated: bool| crate::chat::CustomEmoji {
+    let emoji = |text: &str, id: &str, animated: bool| icebreak_model::chat::CustomEmoji {
         text: text.to_owned(),
         id: id.to_owned(),
         animated,

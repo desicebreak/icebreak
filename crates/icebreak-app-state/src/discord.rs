@@ -6,7 +6,7 @@
 pub use icebreak_discord_text::discord::*;
 
 #[cfg(not(feature = "discord"))]
-pub use crate::ids::{
+pub use icebreak_model::ids::{
     DM_GUILD, PREFIX, item_order, parse_folder, parse_room, parse_server, room_id, sender_id,
     sender_user, server_id,
 };
@@ -51,7 +51,7 @@ mod without {
     }
 
     /// `text` as it was, with no custom emoji.
-    pub fn emoji_markup(text: &str) -> (String, Vec<crate::chat::CustomEmoji>) {
+    pub fn emoji_markup(text: &str) -> (String, Vec<icebreak_model::chat::CustomEmoji>) {
         (text.to_owned(), Vec::new())
     }
 

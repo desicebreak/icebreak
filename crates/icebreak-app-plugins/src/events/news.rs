@@ -11,7 +11,7 @@ pub trait PluginsEventsActions {
     /// status that only says a plugin went idle costs one hash of the enabled
     /// entries and no manifest read.
     fn plugins_interface_moved(&mut self) -> Option<AppEffect>;
-    /// Applies what the plugin system sent, from [`icebreak_app_state::chat::Event::Plugin`].
+    /// Applies what the plugin system sent, from [`icebreak_protocol::chat::Event::Plugin`].
     fn plugins_news(&mut self, news: News) -> Vec<AppEffect>;
 }
 impl PluginsEventsActions for Application {

@@ -5,7 +5,7 @@
 //! authentication" in docs/discord/server-settings.md.
 
 use crate::*;
-use icebreak_app_state::chat::MfaMethod;
+use icebreak_protocol::chat::MfaMethod;
 
 /// What the window asks of this area.
 pub trait MfaQueries {

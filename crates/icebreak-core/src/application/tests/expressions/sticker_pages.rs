@@ -120,15 +120,13 @@ fn stickers_changed_elsewhere_keep_who_uploaded_them() {
 
 #[test]
 fn a_stickers_card_says_where_it_is_from_as_discords_does() {
-    use crate::{
-        application::emoji_card as card,
-        chat::{Attachment, Placement, Sticker, StickerCollection},
-    };
+    use icebreak_app_conversation::emoji_card as card;
+    use icebreak_model::chat::{Attachment, Placement, Sticker, StickerCollection};
     let mut app = discord_server();
     // The server's stickers come with the snapshot, whether or not the
     // picker was ever opened.
     change_server(&mut app, |server| {
-        server.stickers = Arc::new(vec![icebreak_discord::stickers::Sticker {
+        server.stickers = Arc::new(vec![icebreak_discord_proto::stickers::Sticker {
             id: "77".into(),
             name: "shockedfast".into(),
             format: 1,
@@ -184,7 +182,7 @@ fn a_stickers_card_says_where_it_is_from_as_discords_does() {
     assert_eq!(
         says(&app, "77"),
         (
-            crate::application::state::emoji_card::HERE_STICKER_NO_NITRO.into(),
+            icebreak_app_state::state::emoji_card::HERE_STICKER_NO_NITRO.into(),
             Some("Test".into())
         ),
         "the server it's from, not a default sticker"
@@ -193,7 +191,7 @@ fn a_stickers_card_says_where_it_is_from_as_discords_does() {
     assert_eq!(
         says(&app, "77"),
         (
-            crate::application::state::emoji_card::SERVER_STICKER_NO_NITRO.into(),
+            icebreak_app_state::state::emoji_card::SERVER_STICKER_NO_NITRO.into(),
             Some("Test".into())
         )
     );
@@ -204,7 +202,7 @@ fn a_stickers_card_says_where_it_is_from_as_discords_does() {
     assert_eq!(
         says(&app, "99"),
         (
-            crate::application::state::emoji_card::OTHER_STICKER.into(),
+            icebreak_app_state::state::emoji_card::OTHER_STICKER.into(),
             None
         )
     );
@@ -213,7 +211,7 @@ fn a_stickers_card_says_where_it_is_from_as_discords_does() {
 #[test]
 #[cfg(feature = "discord")]
 fn soundboard_settings_uploads_edits_and_deletes_respecting_permissions() {
-    use chat::{PickedSound, ServerSound, SoundAction, SoundForm};
+    use icebreak_protocol::chat::{PickedSound, ServerSound, SoundAction, SoundForm};
 
     let sound = |id: &str, name: &str, owner: &str| ServerSound {
         id: id.into(),

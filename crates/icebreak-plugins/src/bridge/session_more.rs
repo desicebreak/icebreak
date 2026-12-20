@@ -2,7 +2,7 @@
 //! and the friends page's rows.
 
 use super::*;
-use crate::places::{PlaceKind, PlaceMark};
+use icebreak_plugins_ui::places::{PlaceKind, PlaceMark};
 
 /// A place's id as the rail and the friends page hold it, from the id every
 /// surface sends a plugin: a server's bare guild is the rail's
@@ -99,13 +99,13 @@ pub(super) fn place_mark(
                 call::MarkPlace::ID_BYTES
             ));
         }
-        Some(icon) if crate::ui::ICONS.contains(&icon) => Some(icon.to_owned()),
+        Some(icon) if icebreak_plugins_ui::ui::ICONS.contains(&icon) => Some(icon.to_owned()),
         // A picture from the web: Discord's CDN, which Icebreak shows as it
         // shows avatars, or a host the manifest lists with `images.web`, as
         // an image cell's is.
         Some(icon) if icon.starts_with("https://") => {
-            if !crate::ui::source(icon).is_some_and(|source| source.discord_cdn()) {
-                crate::web_picture::allowed(permissions, icon)
+            if !icebreak_plugins_ui::ui::source(icon).is_some_and(|source| source.discord_cdn()) {
+                icebreak_plugins_ui::web_picture::allowed(permissions, icon)
                     .map_err(|why| format!("its icon: {why}"))?;
             }
             Some(icon.to_owned())
@@ -140,11 +140,13 @@ pub(super) fn place_mark(
         || mark.colour.is_some()
         || mark.order.is_some();
     if changes_the_list {
-        crate::permissions::check(permissions, Capability::UiModify).map_err(|_| {
-            "hiding, renaming, a picture, the unread dot, a colour or an order changes \
+        icebreak_plugins_store::permissions::check(permissions, Capability::UiModify).map_err(
+            |_| {
+                "hiding, renaming, a picture, the unread dot, a colour or an order changes \
              Icebreak's own list, which needs `ui.modify`"
-                .to_owned()
-        })?;
+                    .to_owned()
+            },
+        )?;
     }
     Ok((kind, id, Some(mark)))
 }
@@ -211,7 +213,7 @@ impl Session {
 /// `ui.picker_options`, checked.
 pub(super) fn picker_options(
     request: call::PickerOptions,
-) -> Result<crate::prefs::PickerOptions, String> {
+) -> Result<icebreak_plugins_ui::prefs::PickerOptions, String> {
     let pick = |field: &str, value: Option<&str>| match value {
         None => Ok(None),
         Some("send") => Ok(Some(false)),
@@ -229,7 +231,7 @@ pub(super) fn picker_options(
     let suggest = match request.suggest.as_deref() {
         None => None,
         Some(mode) => Some(
-            crate::prefs::Suggest::from_id(mode)
+            icebreak_plugins_ui::prefs::Suggest::from_id(mode)
                 .ok_or_else(|| format!("`suggest` is `all`, `unicode` or `here`, not `{mode}`"))?,
         ),
     };
@@ -243,7 +245,7 @@ pub(super) fn picker_options(
             ));
         }
     };
-    Ok(crate::prefs::PickerOptions {
+    Ok(icebreak_plugins_ui::prefs::PickerOptions {
         gif_insert: pick("gif_pick", request.gif_pick.as_deref())?,
         sticker_insert: pick("sticker_pick", request.sticker_pick.as_deref())?,
         hide_unavailable: request.hide_unavailable,
@@ -259,11 +261,11 @@ pub(super) fn picker_options(
 /// `ui.set_suggestions`, checked.
 pub(super) fn suggestions(
     request: call::SetSuggestions,
-) -> Result<Vec<crate::prefs::Suggestion>, String> {
-    if request.items.len() > crate::prefs::SUGGESTIONS {
+) -> Result<Vec<icebreak_plugins_ui::prefs::Suggestion>, String> {
+    if request.items.len() > icebreak_plugins_ui::prefs::SUGGESTIONS {
         return Err(format!(
             "a plugin offers at most {} suggestions",
-            crate::prefs::SUGGESTIONS
+            icebreak_plugins_ui::prefs::SUGGESTIONS
         ));
     }
     request
@@ -299,7 +301,7 @@ pub(super) fn suggestions(
             }
             icebreak_plugin_api::text::check(&detail)
                 .map_err(|why| format!("`{name}`'s detail: {why}"))?;
-            Ok(crate::prefs::Suggestion {
+            Ok(icebreak_plugins_ui::prefs::Suggestion {
                 name,
                 insert: item.insert,
                 detail,
@@ -310,7 +312,11 @@ pub(super) fn suggestions(
 
 impl Session {
     /// Queues what a plugin asks of Icebreak's surfaces, as a drawing is.
-    pub(super) fn ask_pref(&mut self, plugin: &PluginId, pref: crate::prefs::Pref) -> HostReturn {
+    pub(super) fn ask_pref(
+        &mut self,
+        plugin: &PluginId,
+        pref: icebreak_plugins_ui::prefs::Pref,
+    ) -> HostReturn {
         self.painting.queue(
             Instant::now(),
             slots::Output::Pref {
@@ -325,7 +331,7 @@ impl Session {
 /// `ui.time_options`, checked: short patterns on one line each.
 pub(super) fn time_options(
     request: call::TimeOptions,
-) -> Result<Option<crate::prefs::TimeOptions>, String> {
+) -> Result<Option<icebreak_plugins_ui::prefs::TimeOptions>, String> {
     let checked = |field: &str, pattern: Option<String>| -> Result<Option<String>, String> {
         match pattern {
             None => Ok(None),
@@ -343,20 +349,20 @@ pub(super) fn time_options(
             }
         }
     };
-    let options = crate::prefs::TimeOptions {
+    let options = icebreak_plugins_ui::prefs::TimeOptions {
         same_day: checked("same_day", request.same_day)?,
         last_day: checked("last_day", request.last_day)?,
         last_week: checked("last_week", request.last_week)?,
         other: checked("other", request.other)?,
     };
-    Ok((options != crate::prefs::TimeOptions::default()).then_some(options))
+    Ok((options != icebreak_plugins_ui::prefs::TimeOptions::default()).then_some(options))
 }
 
 /// `voice.hide_video`, checked: a person by their id, bare or `discord:`,
 /// at most [`call::VoiceHideVideo::MAX_PEOPLE`]; nothing hidden is `None`.
 pub(super) fn hidden_video(
     request: call::VoiceHideVideo,
-) -> Result<Option<crate::prefs::HiddenVideo>, String> {
+) -> Result<Option<icebreak_plugins_ui::prefs::HiddenVideo>, String> {
     if request.people.len() > call::VoiceHideVideo::MAX_PEOPLE {
         return Err(format!(
             "`people` names at most {} people",
@@ -374,7 +380,7 @@ pub(super) fn hidden_video(
         }
     }
     Ok(
-        (request.all || !people.is_empty()).then_some(crate::prefs::HiddenVideo {
+        (request.all || !people.is_empty()).then_some(icebreak_plugins_ui::prefs::HiddenVideo {
             all: request.all,
             people,
         }),
@@ -384,14 +390,14 @@ pub(super) fn hidden_video(
 /// `ui.media_options`, checked.
 pub(super) fn media_options(
     request: call::MediaOptions,
-) -> Result<crate::prefs::MediaOptions, String> {
+) -> Result<icebreak_plugins_ui::prefs::MediaOptions, String> {
     let within = |field: &str, value: Option<f32>, low: f32, high: f32| match value {
         Some(value) if !(low..=high).contains(&value) => {
             Err(format!("`{field}` is from {low} to {high}"))
         }
         _ => Ok(value),
     };
-    Ok(crate::prefs::MediaOptions {
+    Ok(icebreak_plugins_ui::prefs::MediaOptions {
         viewer_zoom: request.viewer_zoom,
         zoom_speed: within("zoom_speed", request.zoom_speed, 0.1, 5.0)?,
         max_zoom: within("max_zoom", request.max_zoom, 1.0, 50.0)?,

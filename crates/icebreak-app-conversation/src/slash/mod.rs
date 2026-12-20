@@ -16,12 +16,12 @@
 
 use crate::prelude::*;
 use crate::*;
-use icebreak_app_state::chat::CommandRun;
 use icebreak_app_state::state::slash::{
     ANSWERS_KEPT, ATTACHMENT, CHANNEL, CommandDraft, CommandRow, MENTIONABLE, OPTION_SUGGESTIONS,
     OptionDraft, SENT_COMMAND, SUB_COMMAND, SUB_COMMAND_GROUP, SentCommand, Suggestion, USER, kind,
     list, mention_id, text,
 };
+use icebreak_protocol::chat::CommandRun;
 use serde_json::{Value, json};
 use std::cell::OnceCell;
 
@@ -47,7 +47,7 @@ pub trait SlashQueries {
 fn command_nonce() -> String {
     #[cfg(feature = "discord")]
     {
-        icebreak_discord::message::nonce()
+        icebreak_discord_proto::message::nonce()
     }
     #[cfg(not(feature = "discord"))]
     {

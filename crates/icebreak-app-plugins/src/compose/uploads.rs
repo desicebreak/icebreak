@@ -10,7 +10,7 @@ pub trait PluginsComposeUploads {
     /// True when a plugin may rename or withhold it: the file stays here, in
     /// [`Application::pending_uploads`], until [`Notice::Attachment`] says what
     /// became of it, and the composer keeps working in the meantime.
-    fn plugins_upload(&mut self, room: &str, file: &icebreak_app_state::chat::Staged) -> bool;
+    fn plugins_upload(&mut self, room: &str, file: &icebreak_model::chat::Staged) -> bool;
     /// Carries out what the `attachment.pre_upload` chain said about a file it
     /// held: the name it gives it, or the reason it doesn't go.
     fn plugins_upload_answered(
@@ -42,7 +42,7 @@ pub trait PluginsComposeUploads {
     fn plugins_typed_command(&mut self, room: &str) -> Option<Vec<AppEffect>>;
 }
 impl PluginsComposeUploads for Application {
-    fn plugins_upload(&mut self, room: &str, file: &icebreak_app_state::chat::Staged) -> bool {
+    fn plugins_upload(&mut self, room: &str, file: &icebreak_model::chat::Staged) -> bool {
         if self.state.preview || !self.plugins_on() {
             return false;
         }
@@ -92,10 +92,10 @@ impl PluginsComposeUploads for Application {
             file.name = upload_name(&name, &file.name);
         }
         let staged = self.state.staged.entry(room).or_default();
-        if staged.len() >= icebreak_app_state::chat::MAX_FILES {
+        if staged.len() >= icebreak_model::chat::MAX_FILES {
             self.state.notice = Some(format!(
                 "A message carries up to {} files.",
-                icebreak_app_state::chat::MAX_FILES
+                icebreak_model::chat::MAX_FILES
             ));
             return vec![];
         }
@@ -147,10 +147,10 @@ impl PluginsComposeUploads for Application {
         staged.path = path;
         staged.size = size;
         let files = self.state.staged.entry(room).or_default();
-        if files.len() >= icebreak_app_state::chat::MAX_FILES {
+        if files.len() >= icebreak_model::chat::MAX_FILES {
             self.state.notice = Some(format!(
                 "A message carries up to {} files.",
-                icebreak_app_state::chat::MAX_FILES
+                icebreak_model::chat::MAX_FILES
             ));
             return effects;
         }
@@ -251,7 +251,7 @@ impl PluginsComposeUploads for Application {
             return None;
         }
         let plugins = self.state.plugins.as_ref()?;
-        let place = icebreak_app_state::plugins::scopes::Place::of_room(room);
+        let place = icebreak_plugins_store::scopes::Place::of_room(room);
         let declared: Vec<_> = plugins
             .commands()
             .into_iter()

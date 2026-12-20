@@ -1,4 +1,5 @@
 use super::*;
+use icebreak_model::chat::CustomEmoji;
 
 #[test]
 fn released_discover_pictures_ignore_late_results_until_requested_again() {
@@ -39,7 +40,7 @@ fn custom_emoji_are_requested_only_for_nearby_messages_and_stale_views_are_ignor
     let mut app = connected();
     let messages: Vec<_> = (0..100)
         .map(|index| ChatMessage {
-            emoji: vec![chat::CustomEmoji {
+            emoji: vec![CustomEmoji {
                 picture: format!("emoji/{index}"),
                 text: ":test:".into(),
                 id: index.to_string(),
@@ -72,14 +73,14 @@ fn custom_emoji_are_requested_only_for_nearby_messages_and_stale_views_are_ignor
 fn closed_channels_keep_metadata_without_pinning_previews() {
     let picture = Arc::new(Picture::default());
     let with_picture = |index: usize| ChatMessage {
-        attachments: vec![crate::chat::Attachment {
+        attachments: vec![icebreak_model::chat::Attachment {
             name: "a.png".into(),
             size: None,
             image: true,
             dimensions: None,
             preview: Some(picture.clone()),
             preview_failed: false,
-            placement: crate::chat::Placement::Message,
+            placement: icebreak_model::chat::Placement::Message,
             from_embed: false,
             gif: None,
             spoiler: false,
@@ -167,7 +168,7 @@ fn decorations_and_nameplates_stay_while_their_people_show() {
     app.state.members = Some(Ok(Arc::new(vec![ChatMember {
         bot: false,
         decoration: Some("bobs-ring.png".into()),
-        nameplate: Some(crate::chat::Nameplate {
+        nameplate: Some(icebreak_model::chat::Nameplate {
             picture: "plate.png".into(),
             colors: Some([0x730bc8, 0x972fed]),
         }),
@@ -195,7 +196,7 @@ fn hidden_nameplates_are_not_kept_with_the_pictures_on_screen() {
     let mut app = connected();
     app.state.members = Some(Ok(Arc::new(vec![ChatMember {
         decoration: Some("bobs-ring.png".into()),
-        nameplate: Some(crate::chat::Nameplate {
+        nameplate: Some(icebreak_model::chat::Nameplate {
             picture: "plate.png".into(),
             colors: None,
         }),
@@ -219,7 +220,7 @@ fn hidden_nameplates_are_not_kept_with_the_pictures_on_screen() {
 
 #[test]
 fn profile_effects_are_kept_a_few_at_a_time_and_their_pictures_go_with_the_card() {
-    use crate::chat::{EffectLayer, ProfileEffect};
+    use icebreak_model::chat::{EffectLayer, ProfileEffect};
     let effect = |sku: &str| {
         Arc::new(ProfileEffect {
             sku: sku.into(),
@@ -317,7 +318,7 @@ fn a_cards_frame_and_both_banner_pictures_go_with_it() {
         profile: Profile {
             id: "1".into(),
             banner: Some(banner.into()),
-            frame: Arc::from([crate::chat::ProfileFrameLayer {
+            frame: Arc::from([icebreak_model::chat::ProfileFrameLayer {
                 src: layer.into(),
                 kind: "staple".into(),
                 anchor: "top".into(),

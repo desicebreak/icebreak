@@ -16,7 +16,7 @@ fn unavailable_discord_fails_the_interaction_with_its_nonce() {
     let (events, mut received) = tokio::sync::mpsc::unbounded_channel();
     without(
         Command::Discord(DiscordCommand::Interact(Box::new(
-            crate::chat::Interaction::Modal {
+            icebreak_protocol::chat::Interaction::Modal {
                 nonce: "click".into(),
                 guild: None,
                 channel: "1".into(),

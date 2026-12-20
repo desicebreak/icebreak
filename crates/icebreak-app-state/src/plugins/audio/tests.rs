@@ -253,7 +253,7 @@ fn latency_from_the_call_to_the_first_sound_heard() {
         let (onsets, stop) = (onsets.clone(), stop.clone());
         std::thread::spawn(move || {
             let block = RATE as usize / 200;
-            let mut input = crate::audio_io::Input::<i16>::open(
+            let mut input = icebreak_audio::audio_io::Input::<i16>::open(
                 None,
                 "Latency",
                 RATE,

@@ -1,4 +1,5 @@
 use super::*;
+use icebreak_model::chat::Reacts;
 
 #[test]
 fn new_dms_find_people_on_both_networks_and_open_once_listed() {
@@ -68,10 +69,8 @@ fn new_dms_find_people_on_both_networks_and_open_once_listed() {
 #[test]
 #[cfg(feature = "discord")]
 fn discord_text_channels_write_without_matrix_trust_and_read_once_read() {
-    use icebreak_discord::{
-        ready::{Access, Channel, Server},
-        service::{Snapshot, Status},
-    };
+    use icebreak_discord_api::service::{Snapshot, Status};
+    use icebreak_discord_proto::ready::{Access, Channel, Server};
     let snapshot = |unread: bool| Snapshot {
         status: Status::Online,
         servers: vec![marked(
@@ -163,7 +162,7 @@ fn discord_text_channels_write_without_matrix_trust_and_read_once_read() {
     });
     assert!(!app.state.can_write(), "read-only channel");
     // It takes reactions all the same, as Add Reactions isn't sending.
-    assert_eq!(app.state.reacts_in("discord:10:22"), chat::Reacts::Any);
+    assert_eq!(app.state.reacts_in("discord:10:22"), Reacts::Any);
     let effects = app.dispatch(Action::React {
         item: "d:2".into(),
         key: "🎉".into(),
@@ -187,13 +186,13 @@ fn discord_text_channels_write_without_matrix_trust_and_read_once_read() {
         ..snapshot(false)
     }));
     assert!(!app.state.can_write(), "sending waits for Discord");
-    assert_eq!(app.state.reacts_in("discord:10:21"), chat::Reacts::None);
+    assert_eq!(app.state.reacts_in("discord:10:21"), Reacts::None);
 }
 
 #[test]
 #[cfg(feature = "discord")]
 fn discord_dms_list_with_their_pictures_and_read_once_read() {
-    use icebreak_discord::service::{Conversation, Snapshot, Status};
+    use icebreak_discord_api::service::{Conversation, Snapshot, Status};
     let mut app = connected();
     app.state.trusted = false;
     let effects = app.apply(discord_event(Snapshot {
@@ -266,10 +265,8 @@ fn discord_dms_list_with_their_pictures_and_read_once_read() {
 #[test]
 #[cfg(feature = "discord")]
 fn discord_friends_are_listed_and_messaged() {
-    use icebreak_discord::{
-        member_list::Presence as Discord,
-        service::{Conversation, Friend, Snapshot, Status},
-    };
+    use icebreak_discord_api::service::{Conversation, Friend, Snapshot, Status};
+    use icebreak_discord_proto::member_list::Presence as Discord;
     let friend = |id: &str, name: &str, presence| Friend {
         decoration: None,
         user_id: id.into(),
@@ -323,13 +320,13 @@ fn discord_friends_are_listed_and_messaged() {
     );
     assert_eq!(
         app.state.friends[0],
-        chat::Friend {
+        icebreak_model::chat::Friend {
             decoration: None,
             id: "2".into(),
             name: "Ann".into(),
             nickname: None,
             avatar: Some("2.png".into()),
-            presence: Some(chat::Presence::Idle),
+            presence: Some(icebreak_model::chat::Presence::Idle),
             activity: Some("making tea".into()),
             activities: Default::default(),
             since: Some(1_788_253_200_000),
@@ -392,7 +389,7 @@ fn discord_friends_are_listed_and_messaged() {
 #[test]
 #[cfg(feature = "discord")]
 fn discord_message_requests_are_answered_not_written_to() {
-    use icebreak_discord::service::{Conversation, Snapshot, Status};
+    use icebreak_discord_api::service::{Conversation, Snapshot, Status};
     let snapshot = |request: bool| Snapshot {
         status: Status::Online,
         conversations: vec![Arc::new(Conversation {

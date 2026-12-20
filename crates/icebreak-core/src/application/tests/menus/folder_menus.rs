@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn a_folder_marks_its_servers_read() {
     let mut app = connected();
-    let folder = chat::ServerFolder {
+    let folder = icebreak_model::chat::ServerFolder {
         id: "discord-folder:7".into(),
         name: None,
         color: None,
@@ -56,9 +56,10 @@ fn a_folder_marks_its_servers_read() {
 
 #[test]
 fn a_folder_changes_its_servers_notifications_in_one_command() {
-    use chat::{DiscordCommand, Muting, NotificationChange};
+    use icebreak_model::chat::{Muting, NotificationChange};
+    use icebreak_protocol::chat::DiscordCommand;
     let mut app = connected();
-    let folder = chat::ServerFolder {
+    let folder = icebreak_model::chat::ServerFolder {
         id: "discord-folder:7".into(),
         name: None,
         color: None,
@@ -175,7 +176,7 @@ fn menus_offer_what_fits_their_conversation_or_server() {
     // message commands under Apps, once a menu opening asked for its index.
     #[cfg(feature = "discord")]
     {
-        use icebreak_discord::commands::CommandIndex;
+        use icebreak_discord_api::commands::CommandIndex;
         const GENERAL: &str = "discord:10:11";
         let mut app = discord_server();
         app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
@@ -296,8 +297,9 @@ fn menus_offer_what_fits_their_conversation_or_server() {
 #[cfg(feature = "discord")]
 fn someones_menu_blocks_and_unblocks_them_but_never_this_account() {
     use MenuChoice::*;
-    use chat::{Profile, RelationshipChange};
-    use icebreak_discord::service::{BlockedUser, Friend, Snapshot, Status};
+    use icebreak_discord_api::service::{BlockedUser, Friend, Snapshot, Status};
+    use icebreak_model::chat::Profile;
+    use icebreak_protocol::chat::RelationshipChange;
     let profile = "user profile overflow menu";
     let snapshot = |eve_blocked: bool| Snapshot {
         status: Status::Online,

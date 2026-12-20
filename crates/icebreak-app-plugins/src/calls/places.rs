@@ -25,7 +25,7 @@ impl PluginsCallsPlaces for Application {
             // own click goes, so the token, the rate limiter and this
             // account's permissions stay where they are.
             AppCall::SetStatus { status } => match self.ready_for_discord() {
-                Ok(()) => match icebreak_app_state::chat::AccountPresence::from_wire(&status) {
+                Ok(()) => match icebreak_model::chat::AccountPresence::from_wire(&status) {
                     Some(status) => (self.dispatch(AppAction::SetStatus(status)), done),
                     None => (
                         Vec::new(),
@@ -69,7 +69,7 @@ impl PluginsCallsPlaces for Application {
                 if effects.is_empty() {
                     effects = self.dispatch(AppAction::ChangeNotifications {
                         place: room,
-                        change: icebreak_app_state::chat::NotificationChange::Mute(
+                        change: icebreak_model::chat::NotificationChange::Mute(
                             Self::plugin_muting(muting),
                         ),
                     });
@@ -136,7 +136,7 @@ impl PluginsCallsPlaces for Application {
                     );
                 }
                 effects.extend(self.dispatch(AppAction::ServerSettingsSection(
-                    icebreak_app_state::chat::SettingsSection::Roles,
+                    icebreak_protocol::chat::SettingsSection::Roles,
                 )));
                 effects.extend(self.dispatch(AppAction::Roles(
                     icebreak_app_state::RoleInput::Open(Some(role)),

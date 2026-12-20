@@ -3,6 +3,7 @@
 
 use crate::prelude::*;
 use icebreak_app_state::state::prelude::*;
+use icebreak_model::chat::{EFFECT_PICTURE, VIEW_AVATAR, is_frame_layer, moving_banner};
 
 mod on_screen;
 
@@ -192,8 +193,8 @@ impl PicturesActions for Application {
     fn keep_picture(&mut self, url: String, picture: Arc<Picture>) {
         let emoji = is_custom_emoji(&url);
         // A card's own large pictures go with it.
-        if url.ends_with(chat::EFFECT_PICTURE)
-            || chat::is_frame_layer(&url)
+        if url.ends_with(EFFECT_PICTURE)
+            || is_frame_layer(&url)
             || (url.contains("/banners/") && url.contains(".gif?"))
         {
             self.effect_pictures.push(url.clone());
@@ -241,7 +242,7 @@ impl PicturesActions for Application {
         };
         // The viewer releases its enlarged avatar as soon as it closes.
         let kept = |url: &String| {
-            shown.contains(url) || is_custom_emoji(url) || url.ends_with(chat::VIEW_AVATAR)
+            shown.contains(url) || is_custom_emoji(url) || url.ends_with(VIEW_AVATAR)
         };
         self.state.pictures.retain(|url, _| kept(url));
         let pictures = &self.state.pictures;
@@ -273,7 +274,7 @@ impl PicturesHelpers for Application {
                 let banner = state.cosmetics.background(profile.banner.as_deref());
                 banner == Some(url.as_str())
                     || (url.contains(".gif?")
-                        && banner.and_then(chat::moving_banner).as_ref() == Some(url))
+                        && banner.and_then(moving_banner).as_ref() == Some(url))
                     || profile.frame.iter().any(|layer| layer.src == *url)
                     || profile
                         .effect

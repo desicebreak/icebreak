@@ -1,9 +1,10 @@
 use super::*;
+use icebreak_model::chat::Picture;
 
 #[test]
 fn scheduling_events_takes_create_events_or_administrator() {
-    use crate::chat::Permission::CreateEvents;
-    use icebreak_discord::ready::permission;
+    use icebreak_discord_proto::ready::permission;
+    use icebreak_model::chat::Permission::CreateEvents;
     let mut app = discord_server();
     assert!(!app.may("discord:10", CreateEvents));
     grant_mods(&mut app, permission::CREATE_EVENTS);
@@ -26,7 +27,7 @@ fn server_settings_open_only_with_a_page_she_may_change() {
     change_server(&mut app, |server| {
         server.put_role(
             &serde_json::json!({"id": "20", "name": "Mods", "position": 2,
-            "permissions": icebreak_discord::ready::permission::KICK_MEMBERS.to_string()}),
+            "permissions": icebreak_discord_proto::ready::permission::KICK_MEMBERS.to_string()}),
         );
     });
     assert!(!app.menu_choices("discord:10").contains(&ServerSettings));
@@ -41,7 +42,10 @@ fn server_settings_open_only_with_a_page_she_may_change() {
         [SettingsSection::Members, SettingsSection::Roles]
     );
 
-    grant_mods(&mut app, icebreak_discord::ready::permission::MANAGE_GUILD);
+    grant_mods(
+        &mut app,
+        icebreak_discord_proto::ready::permission::MANAGE_GUILD,
+    );
     let choices = app.menu_choices("discord:10");
     let at = |choice| choices.iter().position(|known| *known == choice).unwrap();
     assert!(at(HideMuted) < at(ServerSettings) && at(ServerSettings) < at(EditServerProfile));
@@ -192,7 +196,7 @@ fn an_icon_is_read_then_saved_and_an_animated_one_takes_level_1() {
     let picked = |mime| PickedPicture {
         mime,
         data: Arc::from(&b"picture"[..]),
-        preview: Arc::new(chat::Picture::default()),
+        preview: Arc::new(Picture::default()),
     };
     let read = |app: &mut Application, mime| {
         let effects = app.dispatch(Action::PickServerPicture {
@@ -345,7 +349,7 @@ fn boost_perks_unlock_each_picture_at_its_level() {
     let picked = |mime| PickedPicture {
         mime,
         data: Arc::from(&b"picture"[..]),
-        preview: Arc::new(chat::Picture::default()),
+        preview: Arc::new(Picture::default()),
     };
     app.apply(Event::ServerPicture {
         kind: ServerPicture::Splash,

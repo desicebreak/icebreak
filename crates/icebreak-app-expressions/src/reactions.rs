@@ -6,8 +6,8 @@
 
 use crate::prelude::*;
 use crate::*;
-use icebreak_app_state::chat::{Permission, Reactor};
 use icebreak_app_state::state::reactions::*;
+use icebreak_model::chat::{Permission, Reactor};
 
 #[doc(hidden)]
 pub trait ReactionsActions {

@@ -1,7 +1,7 @@
 //! Bans: the server's bans, as Discord's client lists them. They're
 //! (the behaviour is in the admin area; this file holds the types)
 
-use crate::chat::Ban;
+use icebreak_protocol::chat::Ban;
 
 /// How many bans Discord sends at a time; a batch this full may have more
 /// after it.

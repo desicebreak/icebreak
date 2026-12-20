@@ -26,7 +26,9 @@ impl Session {
                 return;
             }
         };
-        if let Err(denial) = crate::permissions::check(&permissions, Capability::OAuthLogin) {
+        if let Err(denial) =
+            icebreak_plugins_store::permissions::check(&permissions, Capability::OAuthLogin)
+        {
             self.reply(
                 &plugin,
                 id,
@@ -59,7 +61,7 @@ impl Session {
         // The person's own app, when they put its client id in the setting the
         // manifest names.
         let settings = shared.store().settings(&plugin, &manifest);
-        let service = match crate::oauth::resolve(service, &settings) {
+        let service = match icebreak_plugins_store::oauth::resolve(service, &settings) {
             Ok(service) => service,
             Err(error) => {
                 self.reply(
@@ -97,7 +99,7 @@ impl Session {
                 let opener = Arc::clone(&shared);
                 let asker = plugin.clone();
                 let provider = service.provider.clone();
-                let result = crate::oauth::login_by_server(
+                let result = icebreak_plugins_store::oauth::login_by_server(
                     &service,
                     &data_dir,
                     plugin.as_str(),
@@ -120,7 +122,7 @@ impl Session {
                 let opener = Arc::clone(&shared);
                 let asker = plugin.clone();
                 let provider = service.provider.clone();
-                crate::oauth::login(&service, &data_dir, move |url| {
+                icebreak_plugins_store::oauth::login(&service, &data_dir, move |url| {
                     opener.announce(Notice::SignIn {
                         plugin: asker,
                         provider,
@@ -130,7 +132,7 @@ impl Session {
                 })
                 .await
             } else {
-                crate::oauth::token(&service, &data_dir).await
+                icebreak_plugins_store::oauth::token(&service, &data_dir).await
             };
             let answer = match result {
                 Ok(token) => match serde_json::to_value(token) {
@@ -143,7 +145,7 @@ impl Session {
                     message: format!("{error:#}"),
                 },
             };
-            let outcome = crate::devtools::outcome(&answer);
+            let outcome = icebreak_plugins_store::devtools::outcome(&answer);
             let named = plugin.to_string();
             match serde_json::to_vec(&ToHelper::Return {
                 plugin,
@@ -151,7 +153,7 @@ impl Session {
                 answer,
             }) {
                 Ok(payload) => {
-                    crate::devtools::answered(&named, id, payload.len(), outcome);
+                    icebreak_plugins_store::devtools::answered(&named, id, payload.len(), outcome);
                     let _ = writer.send(Frame::new(FrameKind::Reply, id, payload));
                 }
                 Err(error) => tracing::warn!(%error, "could not answer a sign-in"),
@@ -171,7 +173,9 @@ pub(in crate::bridge) fn oauth_logout(
         .entry(plugin)
         .map(|entry| entry.manifest.permissions.clone())
         .unwrap_or_default();
-    if let Err(denial) = crate::permissions::check(&declared, Capability::OAuthLogin) {
+    if let Err(denial) =
+        icebreak_plugins_store::permissions::check(&declared, Capability::OAuthLogin)
+    {
         return HostReturn::Denied {
             reason: denial.reason().to_owned(),
         };
@@ -181,8 +185,7 @@ pub(in crate::bridge) fn oauth_logout(
         Err(error) => return wrong_payload(&call.method, error),
     };
     let data_dir = shared.store().data_dir(plugin);
-    HostReturn::Ok(serde_json::Value::Bool(crate::oauth::logout(
-        &data_dir,
-        &request.provider,
-    )))
+    HostReturn::Ok(serde_json::Value::Bool(
+        icebreak_plugins_store::oauth::logout(&data_dir, &request.provider),
+    ))
 }

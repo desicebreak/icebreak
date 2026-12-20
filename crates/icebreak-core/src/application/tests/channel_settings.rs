@@ -1,8 +1,8 @@
 //! A Discord channel's settings: Overview, and Permissions' overwrites.
 
 use super::*;
-use crate::chat::{ChannelOverwrite, OverwriteChange, RoleMember};
-use icebreak_discord::ready::permission;
+use icebreak_discord_proto::ready::permission;
+use icebreak_protocol::chat::{ChannelOverwrite, OverwriteChange, RoleMember};
 
 const NEWS: &str = "discord:10:12";
 
@@ -294,19 +294,19 @@ fn a_draft_waits_while_discord_reconnects() {
     app.dispatch(Action::OpenChannelSettings(NEWS.into()));
     input(&mut app, ChannelInput::Private(true));
     let snapshot = |app: &Application, status| {
-        discord_event(icebreak_discord::service::Snapshot {
+        discord_event(icebreak_discord_api::service::Snapshot {
             status,
-            ..icebreak_discord::service::Snapshot::clone(app.discord.as_ref().unwrap())
+            ..icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap())
         })
     };
-    let away = snapshot(&app, icebreak_discord::service::Status::Connecting);
+    let away = snapshot(&app, icebreak_discord_api::service::Status::Connecting);
     app.apply(away);
     assert!(screen(&app).changed(), "still open, draft and all");
     assert!(
         input(&mut app, ChannelInput::Save).is_empty(),
         "nothing goes while Discord is away"
     );
-    let back = snapshot(&app, icebreak_discord::service::Status::Online);
+    let back = snapshot(&app, icebreak_discord_api::service::Status::Online);
     app.apply(back);
     assert!(change(&input(&mut app, ChannelInput::Save)).is_some());
     app.apply(Event::OverwritesChanged {
@@ -317,7 +317,7 @@ fn a_draft_waits_while_discord_reconnects() {
     // A question asked before Discord went away waits for it too.
     input(&mut app, ChannelInput::Undo);
     input(&mut app, ChannelInput::Sync);
-    let away = snapshot(&app, icebreak_discord::service::Status::Connecting);
+    let away = snapshot(&app, icebreak_discord_api::service::Status::Connecting);
     app.apply(away);
     assert!(input(&mut app, ChannelInput::Confirm).is_empty());
     assert!(screen(&app).permissions.confirm.is_some());

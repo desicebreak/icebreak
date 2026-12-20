@@ -8,7 +8,7 @@ impl PluginState {
     pub fn set_enabled(&mut self, plugin: &PluginId, enabled: bool) -> anyhow::Result<()> {
         self.bridge.set_enabled(plugin, enabled)?;
         if enabled {
-            self.noted(plugin, crate::plugins::safe_mode::How::TurnedOn);
+            self.noted(plugin, icebreak_plugins_store::safe_mode::How::TurnedOn);
         }
         self.note_on();
         Ok(())
@@ -17,14 +17,14 @@ impl PluginState {
     /// Starts this run's safe-mode record under `plugins_dir`, with the
     /// plugins on now.
     pub fn begin_session(&mut self, plugins_dir: &Path) {
-        self.session = Some(crate::plugins::safe_mode::Session::begin(
+        self.session = Some(icebreak_plugins_store::safe_mode::Session::begin(
             plugins_dir,
             self.bridge.on_named(),
         ));
     }
 
     /// This run's safe-mode record, once begun.
-    pub fn session(&self) -> Option<&crate::plugins::safe_mode::Session> {
+    pub fn session(&self) -> Option<&icebreak_plugins_store::safe_mode::Session> {
         self.session.as_ref()
     }
 
@@ -42,7 +42,7 @@ impl PluginState {
 
     /// The record notes what this run did to a plugin: the evidence a start
     /// after a crash reads.
-    fn noted(&self, plugin: &PluginId, how: crate::plugins::safe_mode::How) {
+    fn noted(&self, plugin: &PluginId, how: icebreak_plugins_store::safe_mode::How) {
         if let Some(session) = &self.session {
             let name = self.bridge.name(plugin).unwrap_or_default();
             session.changed(plugin.as_str(), &name, how);
@@ -68,7 +68,7 @@ impl PluginState {
 
     /// The enabled plugins' manifests as the interface reads them, from the
     /// store.
-    pub fn interfaces(&self) -> Vec<crate::plugins::Manifest> {
+    pub fn interfaces(&self) -> Vec<icebreak_plugins_ui::Manifest> {
         self.bridge.interfaces()
     }
 
@@ -80,7 +80,7 @@ impl PluginState {
 
     /// Every installed plugin's manifest, state and recent log, for the page
     /// that lists them.
-    pub fn listed(&self) -> Vec<crate::plugins::registry::Listed> {
+    pub fn listed(&self) -> Vec<icebreak_plugins_store::registry::Listed> {
         self.bridge.listed()
     }
 
@@ -100,7 +100,7 @@ impl PluginState {
     /// loop: a save in that folder reloads it.
     pub fn load_folder(&mut self, folder: &Path) -> anyhow::Result<PluginId> {
         let plugin = self.bridge.load_folder(folder)?;
-        self.noted(&plugin, crate::plugins::safe_mode::How::Loaded);
+        self.noted(&plugin, icebreak_plugins_store::safe_mode::How::Loaded);
         self.note_on();
         Ok(plugin)
     }
@@ -123,15 +123,18 @@ impl PluginState {
 
     /// Writes a fetched plugin into the store, once the person accepted its
     /// review, and tells the page what the store holds now.
-    pub fn install(&mut self, package: &crate::plugins::store::Package) -> anyhow::Result<()> {
+    pub fn install(
+        &mut self,
+        package: &icebreak_plugins_store::store::Package,
+    ) -> anyhow::Result<()> {
         let update = self.bridge.name(&package.id).is_some();
         self.bridge.install(package)?;
         self.noted(
             &package.id,
             if update {
-                crate::plugins::safe_mode::How::Updated
+                icebreak_plugins_store::safe_mode::How::Updated
             } else {
-                crate::plugins::safe_mode::How::Installed
+                icebreak_plugins_store::safe_mode::How::Installed
             },
         );
         self.note_on();
@@ -148,7 +151,7 @@ impl PluginState {
     /// Goes back to the version the last install replaced.
     pub fn roll_back(&mut self, plugin: &PluginId) -> anyhow::Result<()> {
         self.bridge.roll_back(plugin)?;
-        self.noted(plugin, crate::plugins::safe_mode::How::RolledBack);
+        self.noted(plugin, icebreak_plugins_store::safe_mode::How::RolledBack);
         self.note_on();
         Ok(())
     }
@@ -157,11 +160,11 @@ impl PluginState {
     /// the page reads it without touching a lock. What a form refused comes
     /// with it, because a refused value is never stored and the page's copy of
     /// the form is read back from the store.
-    pub fn page(&self) -> crate::plugins::page::View {
+    pub fn page(&self) -> icebreak_plugins_ui::page::View {
         // A log line's time is the application's clock: its hour format and its
         // time zone are settings this side holds.
         let mut view = self.bridge.page(&self.grants, &|at: u64| {
-            crate::clock::time_with_seconds(at / 1000)
+            icebreak_text::clock::time_with_seconds(at / 1000)
         });
         for installed in &mut view.installed {
             let Ok(id) = PluginId::parse(&installed.id) else {
@@ -175,7 +178,7 @@ impl PluginState {
     }
 
     /// What the helper process is doing, for the page that says so.
-    pub fn helper(&self) -> crate::plugins::bridge::HelperState {
+    pub fn helper(&self) -> icebreak_plugins::bridge::HelperState {
         self.bridge.helper()
     }
 

@@ -2,7 +2,7 @@
 //! (the behaviour is in the expressions area; this file holds the types)
 
 use super::*;
-use crate::chat::{PlaceUses, Sticker, StickerCollection};
+use icebreak_model::chat::{PlaceUses, Sticker, StickerCollection};
 
 /// A picture the picker shows, by its address.
 #[derive(Clone, Debug)]
@@ -72,7 +72,7 @@ pub struct StickerPicker {
     /// Each server's list of stickers whose pictures were fetched ahead, by
     /// its id: the snapshot shares a list until it changes.
     #[cfg(feature = "discord")]
-    pub prefetched_servers: HashMap<String, Arc<Vec<icebreak_discord::stickers::Sticker>>>,
+    pub prefetched_servers: HashMap<String, Arc<Vec<icebreak_discord_proto::stickers::Sticker>>>,
     /// Discord was asked for the packs, so a snapshot doesn't ask again;
     /// opening the picker does, which retries what failed.
     pub asked: bool,
@@ -346,7 +346,7 @@ impl StickerPicker {
     /// ranked as its clients rank them, and then the ones this device sent,
     /// the most sent first; at most [`FREQUENT_STICKERS`].
     pub fn frequent_stickers<'a>(&'a self, known: &HashMap<&str, &'a Sticker>) -> Vec<&'a Sticker> {
-        let now = crate::clock::now_ms();
+        let now = icebreak_text::clock::now_ms();
         let mut listed: Vec<&Sticker> =
             crate::state::place_search::rank_used(self.discord_used.clone(), now)
                 .iter()
@@ -392,7 +392,7 @@ impl Application {
     pub fn follow_picker_stickers(
         &mut self,
         server: &str,
-        stickers: &[crate::chat::ServerSticker],
+        stickers: &[icebreak_protocol::chat::ServerSticker],
     ) {
         #[cfg(feature = "discord")]
         {
@@ -407,10 +407,10 @@ impl Application {
                 .iter()
                 .filter(|sticker| sticker.available)
                 .map(|sticker| Sticker {
-                    picture: icebreak_discord::ready::sticker_at(
+                    picture: icebreak_discord_proto::ready::sticker_at(
                         &sticker.id,
                         sticker.format.into(),
-                        icebreak_discord::stickers::TILE_SIZE,
+                        icebreak_discord_proto::stickers::TILE_SIZE,
                     ),
                     id: sticker.id.clone(),
                     name: sticker.form.name.clone(),

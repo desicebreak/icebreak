@@ -6,7 +6,7 @@ fn a_server_search_stays_open_in_its_channels_and_jumps_into_them() {
     app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
     app.dispatch(Action::SelectRoom("discord:10:11".into()));
     app.dispatch(Action::Search("plan".into()));
-    let hit = |room: &str, item: &str| chat::SearchHit {
+    let hit = |room: &str, item: &str| icebreak_model::chat::SearchHit {
         room: room.into(),
         message: message(item, false),
         thread: None,
@@ -14,9 +14,9 @@ fn a_server_search_stays_open_in_its_channels_and_jumps_into_them() {
     app.apply(Event::Found {
         place: "discord:10".into(),
         query: "plan".into(),
-        sort: chat::SearchSort::Newest,
+        sort: icebreak_model::chat::SearchSort::Newest,
         offset: 0,
-        result: Ok(chat::Searched::Page {
+        result: Ok(icebreak_model::chat::Searched::Page {
             total: 2,
             hits: vec![hit("discord:10:13", "d:7"), hit("discord:10:11", "d:5")],
             words: "plan".into(),
@@ -57,7 +57,11 @@ fn a_server_search_stays_open_in_its_channels_and_jumps_into_them() {
     );
     let unread_jumps = app.state.unread_jump;
     let around = |app: &mut Application, items: &[&str]| {
-        app.apply(window("discord:10:13", chat::Direction::Around, false));
+        app.apply(window(
+            "discord:10:13",
+            icebreak_protocol::chat::Direction::Around,
+            false,
+        ));
         let messages = items.iter().map(|item| message(item, false)).collect();
         app.apply(Event::Timeline {
             room: "discord:10:13".into(),
@@ -162,8 +166,8 @@ fn a_discord_servers_menu_and_header_offer_its_notifications() {
 
     change_marks(&mut app, |_, marks| {
         let mut settings =
-            icebreak_discord::notifications::Notifications::clone(&marks.notifications);
-        settings.mute = icebreak_discord::notifications::Mute {
+            icebreak_discord_proto::notifications::Notifications::clone(&marks.notifications);
+        settings.mute = icebreak_discord_proto::notifications::Mute {
             muted: true,
             until: None,
         };
@@ -172,9 +176,9 @@ fn a_discord_servers_menu_and_header_offer_its_notifications() {
     assert_eq!(app.menu_choices("discord:10")[1], UnmuteServer);
 
     // Discord takes no changes while it's away, so they aren't offered.
-    app.apply(discord_event(icebreak_discord::service::Snapshot {
-        status: icebreak_discord::service::Status::Connecting,
-        ..icebreak_discord::service::Snapshot::clone(app.discord.as_ref().unwrap())
+    app.apply(discord_event(icebreak_discord_api::service::Snapshot {
+        status: icebreak_discord_api::service::Status::Connecting,
+        ..icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap())
     }));
     assert_eq!(app.menu_choices("discord:10"), [MarkRead, CopyLink, CopyId]);
     assert_eq!(
@@ -229,7 +233,7 @@ fn a_discord_category_has_a_menu_that_marks_its_channels_read() {
 #[test]
 fn discord_invites_go_to_a_channel_this_account_may_invite_to() {
     use MenuChoice::*;
-    use icebreak_discord::ready::permission;
+    use icebreak_discord_proto::ready::permission;
     let mut app = discord_server();
     assert!(
         !app.menu_choices("discord:10").contains(&Invite),
@@ -395,9 +399,9 @@ fn leaving_a_discord_server_asks_first_and_is_not_for_its_owner() {
     });
     assert!(app.state.leave.is_none());
     // Its GUILD_DELETE takes it out of the list, and Icebreak back to the DMs.
-    app.apply(discord_event(icebreak_discord::service::Snapshot {
+    app.apply(discord_event(icebreak_discord_api::service::Snapshot {
         servers: vec![],
-        ..icebreak_discord::service::Snapshot::clone(app.discord.as_ref().unwrap())
+        ..icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap())
     }));
     assert_eq!(app.state.navigation, Navigation::DirectMessages);
     assert!(app.state.servers.iter().all(|known| known.id != server));
@@ -416,12 +420,13 @@ fn leaving_a_discord_server_asks_first_and_is_not_for_its_owner() {
 
 #[test]
 fn server_privacy_reads_saves_and_reverts_on_failure() {
-    use chat::ServerPrivacy;
-    use icebreak_discord::settings::PrivacySettings;
+    use icebreak_discord_proto::settings::PrivacySettings;
+    use icebreak_model::chat::ServerPrivacy;
 
     let mut app = discord_server();
     let server = "discord:10".to_owned();
-    let mut snapshot = icebreak_discord::service::Snapshot::clone(app.discord.as_ref().unwrap());
+    let mut snapshot =
+        icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap());
     snapshot.privacy = Arc::new(PrivacySettings {
         restricted_guilds: vec!["10".into()],
         ..Default::default()

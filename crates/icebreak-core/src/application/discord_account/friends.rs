@@ -1,7 +1,11 @@
 //! The linked Discord account: friends and requests, usernames, the custom status, person dialogs, recent mentions and the panel profile.
 
 use crate::application::prelude::*;
-use crate::application::*;
+use icebreak_app_account::dm_profile;
+use icebreak_app_account::prelude::*;
+use icebreak_app_state::prelude::*;
+use icebreak_model::chat::CustomStatus;
+use icebreak_protocol::chat::RelationshipChange;
 
 #[doc(hidden)]
 pub trait DiscordFriends {
@@ -19,11 +23,11 @@ pub trait DiscordFriends {
     /// person, fetching the rest of a Discord profile once per person.
     fn show_panel_profile(&mut self) -> Vec<Effect>;
     /// Sends the custom status to Discord from its dialog.
-    fn save_status(&mut self, status: Option<chat::CustomStatus>) -> Vec<Effect>;
+    fn save_status(&mut self, status: Option<CustomStatus>) -> Vec<Effect>;
     fn change_relationship(
         &self,
         user: String,
-        change: chat::RelationshipChange,
+        change: RelationshipChange,
         location: &'static str,
     ) -> Vec<Effect>;
     /// Opens a dialog about a Discord user, from their DM's menu, their
@@ -44,14 +48,14 @@ pub trait DiscordFriends {
     /// back on, another server or all of them) lets them go until the answer
     /// comes, as Discord's client clears its list; a narrower one keeps
     /// them, the view hiding what it leaves out.
-    fn load_recent_mentions(&mut self, query: crate::chat::MentionsQuery) -> Vec<Effect>;
+    fn load_recent_mentions(&mut self, query: icebreak_model::chat::MentionsQuery) -> Vec<Effect>;
     /// The account's recent mentions came for `query`, each with its room:
     /// the newest first, as Discord lists them, up to [`RECENT_MENTIONS`].
     /// They take the place of those kept, as Discord's client's first page
     /// does; an answer to a query since changed is dropped.
     fn recent_mentions_came(
         &mut self,
-        query: crate::chat::MentionsQuery,
+        query: icebreak_model::chat::MentionsQuery,
         result: Result<Vec<(String, ChatMessage)>, String>,
     );
 }
@@ -144,7 +148,7 @@ impl DiscordFriends for Application {
             },
             emoji => (emoji, None),
         };
-        let status = chat::CustomStatus {
+        let status = CustomStatus {
             text,
             emoji,
             emoji_id,
@@ -205,7 +209,7 @@ impl DiscordFriends for Application {
         }
     }
 
-    fn save_status(&mut self, status: Option<chat::CustomStatus>) -> Vec<Effect> {
+    fn save_status(&mut self, status: Option<CustomStatus>) -> Vec<Effect> {
         let Some(editor) = self
             .state
             .status_editor
@@ -224,7 +228,7 @@ impl DiscordFriends for Application {
     fn change_relationship(
         &self,
         user: String,
-        change: chat::RelationshipChange,
+        change: RelationshipChange,
         location: &'static str,
     ) -> Vec<Effect> {
         if self.state.discord_user.is_none() || self.state.preview {
@@ -346,9 +350,9 @@ impl DiscordFriends for Application {
             },
             PersonAsk::Unfriend | PersonAsk::Block => {
                 let change = if dialog.ask == PersonAsk::Block {
-                    chat::RelationshipChange::Block
+                    RelationshipChange::Block
                 } else {
-                    chat::RelationshipChange::Unfriend
+                    RelationshipChange::Unfriend
                 };
                 self.state.person_dialog = None;
                 // Discord's client names a confirmation by the menu it came from.
@@ -365,7 +369,7 @@ impl DiscordFriends for Application {
                     return vec![];
                 };
                 let change =
-                    crate::application::state::members::change(dialog.ask, dialog.choice, text);
+                    icebreak_app_state::state::members::change(dialog.ask, dialog.choice, text);
                 DiscordCommand::Member {
                     server,
                     user,
@@ -378,7 +382,7 @@ impl DiscordFriends for Application {
         vec![Effect::Backend(Command::Discord(command))]
     }
 
-    fn load_recent_mentions(&mut self, query: crate::chat::MentionsQuery) -> Vec<Effect> {
+    fn load_recent_mentions(&mut self, query: icebreak_model::chat::MentionsQuery) -> Vec<Effect> {
         if self
             .state
             .recent_mentions_query
@@ -399,7 +403,7 @@ impl DiscordFriends for Application {
 
     fn recent_mentions_came(
         &mut self,
-        query: crate::chat::MentionsQuery,
+        query: icebreak_model::chat::MentionsQuery,
         result: Result<Vec<(String, ChatMessage)>, String>,
     ) {
         match result {

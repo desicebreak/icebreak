@@ -2,7 +2,7 @@
 //! (the behaviour is in the conversation area; this file holds the types)
 
 use super::*;
-use crate::chat::CommandRun;
+use icebreak_protocol::chat::CommandRun;
 use serde_json::{Value, json};
 use std::cell::OnceCell;
 

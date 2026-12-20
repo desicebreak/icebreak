@@ -2,7 +2,8 @@
 //! (the behaviour is in the account area; this file holds the types)
 
 use super::{AppState, ROLE_PERMISSIONS};
-use crate::{chat::GiftPreview, links};
+use icebreak_protocol::chat::GiftPreview;
+use icebreak_text::links;
 
 /// A scheduled event's dialog: when and where it is, what it says, and how
 /// changing interest in it goes.
@@ -84,10 +85,10 @@ impl AppState {
         let when = preview
             .filter(|preview| preview.starts_at > 0)
             .map(|preview| {
-                crate::clock::event(
+                icebreak_text::clock::event(
                     preview.starts_at,
                     preview.ends_at,
-                    crate::clock::now_ms() / 1000,
+                    icebreak_text::clock::now_ms() / 1000,
                     twelve_hour,
                 )
             });

@@ -25,14 +25,15 @@ use tokio::{
     task::JoinSet,
 };
 
-use crate::{
-    chat::{self, ChatRoom, ChatServer, Event, Reacts, VoicePerson},
+use icebreak_model::{
+    chat::{ChatRoom, ChatServer, Reacts, VoicePerson},
     network::Network,
 };
+use icebreak_protocol::chat::Event;
 
 // The ids moved to `ids`; these keep the old path working.
-use crate::ids::FOLDER_PREFIX;
-pub use crate::ids::{
+use icebreak_model::ids::FOLDER_PREFIX;
+pub use icebreak_model::ids::{
     DM_GUILD, PREFIX, item_order, parse_folder, parse_room, parse_server, room_id, sender_id,
     sender_user, server_id,
 };
@@ -93,7 +94,7 @@ pub fn detected_games() -> Vec<String> {
     icebreak_discord_api::game_detection::custom_games::detected()
 }
 
-use crate::chat::is_frame_layer;
+use icebreak_model::chat::is_frame_layer;
 
 /// The categories message requests are listed under in the DM list.
 pub const REQUESTS: &str = "Message requests";

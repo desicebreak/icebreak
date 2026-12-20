@@ -5,12 +5,12 @@
 
 use std::{sync::Arc, time::Duration};
 
-use icebreak_discord::{
-    client,
+use icebreak_discord_api::{
     commands::{self, CommandIndex, Place},
     service::{Discord, Live, Snapshot, Status},
     token,
 };
+use icebreak_discord_proto::client;
 use tokio::time::timeout;
 
 mod support;

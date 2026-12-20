@@ -7,13 +7,13 @@ use super::*;
 pub(super) struct Processing {
     pub(super) echo: AudioProcessingModule,
     /// Takes out the room's reverb while asked to.
-    dereverb: Option<crate::dereverb::Dereverb>,
+    dereverb: Option<icebreak_audio::dereverb::Dereverb>,
     pub(super) denoiser: Denoiser,
     pub(super) gain: AudioProcessingModule,
-    leveler: crate::leveling::Leveler,
+    leveler: icebreak_audio::leveling::Leveler,
     pub(super) gate: Gate,
     /// Sends instead of the gate in push-to-talk.
-    pub(super) talk: crate::push_to_talk::Talk,
+    pub(super) talk: icebreak_audio::push_to_talk::Talk,
     /// A local microphone test is audible without a transmit key.
     pub(super) preview: bool,
     /// The last block's level as the gate heard it, in RMS dBFS.
@@ -30,17 +30,17 @@ impl Processing {
     pub(super) fn new(denoiser: Option<Denoiser>) -> Self {
         let mut echo = AudioProcessingModule::new(true, false, true, false);
         let _ = echo.set_stream_delay_ms(ECHO_DELAY_MS);
-        let chosen = crate::noise::chosen();
+        let chosen = icebreak_audio::noise::chosen();
         Self {
             echo,
             dereverb: None,
             denoiser: denoiser
                 .filter(|denoiser| denoiser.suppressor() == chosen)
-                .unwrap_or_else(|| Denoiser::new(chosen, crate::noise::limit())),
+                .unwrap_or_else(|| Denoiser::new(chosen, icebreak_audio::noise::limit())),
             gain: AudioProcessingModule::new(false, true, false, false),
-            leveler: crate::leveling::Leveler::default(),
+            leveler: icebreak_audio::leveling::Leveler::default(),
             gate: Gate::default(),
-            talk: crate::push_to_talk::Talk::default(),
+            talk: icebreak_audio::push_to_talk::Talk::default(),
             preview: false,
             level: f32::NEG_INFINITY,
             samples: [[0.0; BLOCK]; PAIR],
@@ -74,13 +74,13 @@ impl Processing {
         blocks: &mut [[i16; BLOCK]; PAIR],
         lightly: bool,
     ) -> &[[f32; BLOCK]] {
-        let chosen = crate::noise::chosen();
+        let chosen = icebreak_audio::noise::chosen();
         if self.denoiser.suppressor() != chosen {
             tracing::info!(?chosen, "Discord microphone switches noise suppression");
-            self.denoiser = Denoiser::new(chosen, crate::noise::limit());
+            self.denoiser = Denoiser::new(chosen, icebreak_audio::noise::limit());
         }
-        self.denoiser.limit(crate::noise::limit());
-        let dereverb = crate::noise::dereverb();
+        self.denoiser.limit(icebreak_audio::noise::limit());
+        let dereverb = icebreak_audio::noise::dereverb();
         if !dereverb {
             self.dereverb = None;
         }
@@ -90,7 +90,7 @@ impl Processing {
             }
             if dereverb {
                 self.dereverb
-                    .get_or_insert_with(crate::dereverb::Dereverb::new)
+                    .get_or_insert_with(icebreak_audio::dereverb::Dereverb::new)
                     .block(samples);
             }
         }
@@ -104,7 +104,7 @@ impl Processing {
             Some(false) => Sent::Never,
         };
         let speech = self.denoiser.pair(&mut self.samples, sent, lightly);
-        self.gate.sensitivity = crate::noise::sensitivity();
+        self.gate.sensitivity = icebreak_audio::noise::sensitivity();
         self.sent.clear();
         for (((block, samples), speech), sent_by) in blocks
             .iter_mut()
@@ -118,14 +118,18 @@ impl Processing {
             let _ = self.gain.process_stream(block, SAMPLE_RATE as i32, 1);
             // The gate hears the voice at its volume, as it's sent, but
             // before leveling, which could lift noise past it.
-            let volume = crate::volume::microphone();
+            let volume = icebreak_audio::volume::microphone();
             let level = decibels(block) + 20.0 * volume.log10();
             self.level = level;
             for (value, sample) in samples.iter_mut().zip(block.iter()) {
                 *value = f32::from(*sample);
             }
-            self.leveler
-                .process(samples, SAMPLE_RATE, crate::leveling::enabled(), volume);
+            self.leveler.process(
+                samples,
+                SAMPLE_RATE,
+                icebreak_audio::leveling::enabled(),
+                volume,
+            );
             for (sample, value) in block.iter_mut().zip(samples.iter()) {
                 *sample = value.clamp(-32768.0, 32767.0) as i16;
             }
@@ -147,12 +151,12 @@ impl Processing {
 /// and `None` leaves it to the voice gate. Push to talk sends while its key
 /// is down and for the release delay after; a push-to-mute key held sends
 /// nothing in either mode.
-pub(super) fn keys(talk: &mut crate::push_to_talk::Talk) -> Option<bool> {
-    let muting = crate::push_to_talk::muting();
-    if crate::push_to_talk::on() {
+pub(super) fn keys(talk: &mut icebreak_audio::push_to_talk::Talk) -> Option<bool> {
+    let muting = icebreak_audio::push_to_talk::muting();
+    if icebreak_audio::push_to_talk::on() {
         let (held, delay) = (
-            crate::push_to_talk::held(),
-            crate::push_to_talk::release_delay_ms(),
+            icebreak_audio::push_to_talk::held(),
+            icebreak_audio::push_to_talk::release_delay_ms(),
         );
         // Each block counts toward the release delay.
         let talking = [(); PAIR].map(|()| talk.block(held, delay));
@@ -178,7 +182,7 @@ pub(super) fn boost(block: &mut [i16], gain: f32) {
 /// in voice activity it's always sent.
 #[derive(Default)]
 pub(super) struct Raw {
-    pub(super) talk: crate::push_to_talk::Talk,
+    pub(super) talk: icebreak_audio::push_to_talk::Talk,
     /// The last pair's level, in RMS dBFS at its volume.
     pub(super) level: f32,
     /// What the last pair sends, in full scale.
@@ -191,7 +195,7 @@ impl Raw {
     /// `preview`.
     pub(super) fn take(&mut self, pair: &[i16], preview: bool) -> Option<&[f32]> {
         let sending = keys(&mut self.talk).unwrap_or(true) || preview;
-        self.pair(pair, sending, crate::volume::microphone())
+        self.pair(pair, sending, icebreak_audio::volume::microphone())
     }
 
     /// The pair at `volume`, in full scale, if `sending`.
@@ -215,10 +219,10 @@ pub(super) fn measure(
     playback: Option<SyncSender<Vec<i16>>>,
 ) -> Result<()> {
     if playback.is_some() {
-        crate::audio_io::raise_capture_priority();
+        icebreak_audio::audio_io::raise_capture_priority();
     }
     // Voice settings start the meter again when these change.
-    let modules = crate::voice_modules::get();
+    let modules = icebreak_audio::voice_modules::get();
     let channels = modules.channels();
     let mut stream = open_microphone(microphone, channels)?;
     if !modules.processed() {
@@ -230,7 +234,7 @@ pub(super) fn measure(
     let mut shown = f32::NEG_INFINITY;
     let mut silent = 0u32;
     while !shared.stop.load(Ordering::Relaxed) {
-        let gain = crate::voice_modules::get().boost();
+        let gain = icebreak_audio::voice_modules::get().boost();
         for block in &mut blocks {
             stream.read(block);
             boost(block, gain);
@@ -276,7 +280,7 @@ pub(super) fn measure_raw(
     let mut shown = f32::NEG_INFINITY;
     let mut silent = 0u32;
     while !shared.stop.load(Ordering::Relaxed) {
-        let gain = crate::voice_modules::get().boost();
+        let gain = icebreak_audio::voice_modules::get().boost();
         for block in pair.chunks_mut(BLOCK * usize::from(channels)) {
             stream.read(block);
             silent = if block.iter().all(|sample| *sample == 0) {

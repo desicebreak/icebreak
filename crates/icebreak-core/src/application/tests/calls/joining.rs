@@ -1,11 +1,13 @@
 use super::*;
+use icebreak_model::chat::VoicePerson;
+use icebreak_model::voice::{Phase, State};
 
 #[test]
 fn the_voice_panels_channel_line_opens_the_call_unless_it_shows() {
     let mut app = connected();
     assert!(app.dispatch(Action::GoToCall).is_empty(), "no call");
     app.state.voice.room = Some("lounge".into());
-    app.state.voice.phase = voice::Phase::Connected;
+    app.state.voice.phase = Phase::Connected;
     // From a DM: to the channel's server, and the channel's call.
     app.dispatch(Action::GoToCall);
     assert_eq!(app.state.navigation, Navigation::Server("friends".into()));
@@ -64,7 +66,7 @@ fn clicking_someone_sharing_from_outside_a_call_asks_then_watches_once_connected
     // Not in a call, joining leaves none.
     assert!(matches!(
         app.dispatch(Action::ConfirmVoiceSwitch).as_slice(),
-        [Effect::Backend(Command::Voice(voice::Command::Join(room)))] if room == "lounge"
+        [Effect::Backend(Command::Voice(icebreak_model::voice::Command::Join(room)))] if room == "lounge"
     ));
     let me = || in_call("@alice:test", true, false);
     assert!(watches(&app.apply(call(Phase::Joining, "lounge", vec![me()]))).is_empty());
@@ -91,16 +93,16 @@ fn clicking_someone_sharing_from_another_call_switches_and_forgets_a_failed_join
     assert!(matches!(
         app.dispatch(Action::ConfirmVoiceSwitch).as_slice(),
         [
-            Effect::Backend(Command::Voice(voice::Command::Leave)),
-            Effect::Backend(Command::Voice(voice::Command::Join(room))),
+            Effect::Backend(Command::Voice(icebreak_model::voice::Command::Leave)),
+            Effect::Backend(Command::Voice(icebreak_model::voice::Command::Join(room))),
         ] if room == "lounge"
     ));
     // Leaving the other call keeps the stream to watch.
-    app.apply(Event::Voice(voice::State::default()));
+    app.apply(Event::Voice(State::default()));
     app.apply(call(Phase::Joining, "lounge", vec![]));
     assert!(app.state.pending_watch.is_some());
     // Joining failed.
-    app.apply(Event::Voice(voice::State {
+    app.apply(Event::Voice(State {
         error: Some("Discord voice took too long to connect. Try again.".into()),
         ..Default::default()
     }));
@@ -135,7 +137,7 @@ fn clicking_someone_in_the_call_shows_it_and_watches_at_once() {
     app.dispatch(Action::Open("general".into()));
     assert!(app.state.pending_watch.is_none());
     show_bob(&mut app);
-    app.dispatch(Action::Voice(voice::Command::Leave));
+    app.dispatch(Action::Voice(icebreak_model::voice::Command::Leave));
     assert!(app.state.pending_watch.is_none());
 }
 
@@ -149,7 +151,7 @@ fn clicking_someone_with_only_a_camera_shows_the_channel_without_joining() {
         .map(Arc::make_mut)
         .find(|room| room.id == "lounge")
         .unwrap();
-    lounge.people = vec![chat::VoicePerson {
+    lounge.people = vec![VoicePerson {
         id: "@bob:test".into(),
         name: "Bob".into(),
         video: true,
@@ -199,7 +201,7 @@ fn clicking_a_voice_channel_joins_it_where_you_are_and_asks_before_leaving_anoth
     assert!(!app.state.voice_chat);
     // Coming back to a server restores its voice channel without joining it.
     app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
-    app.dispatch(Action::Voice(voice::Command::Leave));
+    app.dispatch(Action::Voice(icebreak_model::voice::Command::Leave));
     app.dispatch(Action::Navigate(Navigation::Server("coop".into())));
     assert_eq!(app.state.selected.as_deref(), Some("party-voice"));
     assert!(!app.state.voice.active() && app.state.switch_voice.is_none());
@@ -232,7 +234,7 @@ fn a_voice_channel_whose_chat_mentions_you_opens_its_chat_as_it_joins() {
     assert_eq!(app.state.selected.as_deref(), Some(id));
     assert!(app.state.voice_chat);
     assert!(effects.iter().any(|effect| matches!(
-        effect, Effect::Backend(Command::Voice(voice::Command::Join(room))) if room == id
+        effect, Effect::Backend(Command::Voice(icebreak_model::voice::Command::Join(room))) if room == id
     )));
 }
 

@@ -1,6 +1,7 @@
 //! Playing a message's media and the image viewer.
 
 use super::*;
+use icebreak_model::chat::{Delivery, VoicePlayback};
 
 #[doc(hidden)]
 pub trait MessagesViewerActions {
@@ -100,7 +101,7 @@ impl MessagesViewerActions for Application {
             .as_ref()
             .filter(|paused| paused.item == item && paused.error.is_none())
             .map(|paused| paused.position_ms);
-        *playback = Some(chat::VoicePlayback {
+        *playback = Some(VoicePlayback {
             room: room.clone(),
             item: item.clone(),
             loading: paused.is_none(),
@@ -151,7 +152,7 @@ impl MessagesViewerActions for Application {
         {
             Some(shown) => shown.position_ms = at_ms,
             None => {
-                *playback = Some(chat::VoicePlayback {
+                *playback = Some(VoicePlayback {
                     room: room.clone(),
                     item: item.clone(),
                     loading: true,
@@ -263,7 +264,7 @@ impl MessagesViewerActions for Application {
             || !self
                 .state
                 .message(&item)
-                .is_some_and(|message| message.delivery != chat::Delivery::Sent)
+                .is_some_and(|message| message.delivery != Delivery::Sent)
         {
             return vec![];
         }

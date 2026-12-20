@@ -8,6 +8,8 @@ use crate::prelude::*;
 use crate::*;
 pub use actions::MessagesActions;
 pub use history::MessagesHistoryActions;
+use icebreak_model::chat::Delivery;
+use icebreak_protocol::chat::History;
 pub use viewer::MessagesViewerActions;
 
 /// What the window asks of this area.
@@ -29,7 +31,7 @@ trait MessagesHelpers {
     /// reads like any other once its newest message is in view, as in
     /// Discord's client. A divider that waited for them is placed now, or
     /// without them, from what's kept.
-    fn latest_loaded(&mut self, history: chat::History) -> Vec<Effect>;
+    fn latest_loaded(&mut self, history: History) -> Vec<Effect>;
     /// Settles where the selected room's new messages start, once its
     /// newest messages came: after the last one read when it opened, as
     /// Discord orders them even unloaded, else after the newest it has, so
@@ -48,7 +50,7 @@ impl MessagesQueries for Application {
             && self
                 .state
                 .message(item)
-                .is_some_and(|message| message.delivery == chat::Delivery::Sent)
+                .is_some_and(|message| message.delivery == Delivery::Sent)
             && self
                 .thread_state(room)
                 .is_none_or(|(joined, archived)| joined && !archived)
@@ -130,7 +132,7 @@ impl MessagesHelpers for Application {
             message.formatted,
             message.attachments.clone(),
             true,
-            Some(icebreak_app_state::chat::ForwardOrigin {
+            Some(icebreak_model::chat::ForwardOrigin {
                 room: forwarding.room.clone(),
                 item: forwarding.item.clone(),
                 timestamp: message.timestamp,
@@ -144,13 +146,13 @@ impl MessagesHelpers for Application {
         }
     }
 
-    fn latest_loaded(&mut self, history: chat::History) -> Vec<Effect> {
+    fn latest_loaded(&mut self, history: History) -> Vec<Effect> {
         let mut effects = if std::mem::take(&mut self.divider_waits) {
             self.place_unread()
         } else {
             vec![]
         };
-        if history == chat::History::Failed
+        if history == History::Failed
             || self.state.detached
             || self.focusing
             || self.read_marker.is_none()

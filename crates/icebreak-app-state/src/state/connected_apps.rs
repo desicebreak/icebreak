@@ -1,7 +1,7 @@
 //! Settings' Connected Apps: the accounts linked to the Discord account and
 //! (the behaviour is in the account area; this file holds the types)
 
-use crate::chat::{AuthorizedApp, LinkedAccount};
+use icebreak_protocol::chat::{AuthorizedApp, LinkedAccount};
 use std::collections::HashSet;
 
 /// What Connected Apps shows.

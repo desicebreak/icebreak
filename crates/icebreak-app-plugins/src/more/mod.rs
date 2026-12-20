@@ -11,23 +11,23 @@ pub use call::PluginsMoreCall;
 /// What the window asks of this area.
 pub trait PluginsMoreQueries {
     /// What plugins asked of the expression picker and the suggestions.
-    fn plugin_picker(&self) -> icebreak_app_state::plugins::prefs::PickerOptions;
+    fn plugin_picker(&self) -> icebreak_plugins_ui::prefs::PickerOptions;
     /// Whether a plugin listens for keys (`key_down` or `key_up`), which the
     /// window asks before it listens for every key itself.
     fn plugins_hear_keys(&self) -> bool;
     /// What plugins asked of the picture viewer and the players.
-    fn plugin_media(&self) -> icebreak_app_state::plugins::prefs::MediaOptions;
+    fn plugin_media(&self) -> icebreak_plugins_ui::prefs::MediaOptions;
     /// How links open, as plugins asked (`ui.link_options`).
-    fn plugin_links(&self) -> icebreak_app_state::plugins::prefs::LinkOptions;
+    fn plugin_links(&self) -> icebreak_plugins_ui::prefs::LinkOptions;
     /// What running plugins say of streamer mode (`privacy.request`).
-    fn plugin_privacy(&self) -> icebreak_app_state::plugins::prefs::PrivacyAsks;
+    fn plugin_privacy(&self) -> icebreak_plugins_ui::prefs::PrivacyAsks;
     /// How the account goes idle, as a plugin asked
     /// (`presence.idle_options`).
-    fn plugin_idle_options(&self) -> Option<icebreak_app_state::plugins::prefs::IdleOptions>;
+    fn plugin_idle_options(&self) -> Option<icebreak_plugins_ui::prefs::IdleOptions>;
     /// The parts of the window plugins hide while they run
     /// (`ui.hide_parts`), over what their manifests hide, each with its
     /// plugin's id.
-    fn plugin_hidden_parts(&self) -> Vec<(icebreak_app_state::plugins::ui::Part, String)>;
+    fn plugin_hidden_parts(&self) -> Vec<(icebreak_plugins_ui::ui::Part, String)>;
     /// The colours plugins lay over the theme while they run
     /// (`ui.set_colors`): token, colour and the plugin's id.
     fn plugin_colours(&self) -> Vec<(&'static str, u32, String)>;
@@ -46,7 +46,7 @@ trait PluginsMoreHelpers {
     fn plugins_set_look(
         &mut self,
         plugin: &PluginId,
-        pref: icebreak_app_state::plugins::prefs::Pref,
+        pref: icebreak_plugins_ui::prefs::Pref,
     ) -> (Vec<AppEffect>, HostReturn);
     /// The chain's answer about held activities, for the session.
     fn plugins_activities_answered(
@@ -57,11 +57,11 @@ trait PluginsMoreHelpers {
 }
 
 impl PluginsMoreQueries for Application {
-    fn plugin_picker(&self) -> icebreak_app_state::plugins::prefs::PickerOptions {
+    fn plugin_picker(&self) -> icebreak_plugins_ui::prefs::PickerOptions {
         self.state
             .plugin_slots
             .as_deref()
-            .map(icebreak_app_state::plugins::slots::Slots::picker_options)
+            .map(icebreak_plugins_ui::slots::Slots::picker_options)
             .unwrap_or_default()
     }
 
@@ -71,42 +71,42 @@ impl PluginsMoreQueries for Application {
                 plugins.subscribes(EventKind::KeyDown) || plugins.subscribes(EventKind::KeyUp)
             })
     }
-    fn plugin_media(&self) -> icebreak_app_state::plugins::prefs::MediaOptions {
+    fn plugin_media(&self) -> icebreak_plugins_ui::prefs::MediaOptions {
         self.state
             .plugin_slots
             .as_deref()
-            .map(icebreak_app_state::plugins::slots::Slots::media_options)
+            .map(icebreak_plugins_ui::slots::Slots::media_options)
             .unwrap_or_default()
     }
 
-    fn plugin_links(&self) -> icebreak_app_state::plugins::prefs::LinkOptions {
+    fn plugin_links(&self) -> icebreak_plugins_ui::prefs::LinkOptions {
         self.state
             .plugin_slots
             .as_deref()
-            .map(icebreak_app_state::plugins::slots::Slots::link_options)
+            .map(icebreak_plugins_ui::slots::Slots::link_options)
             .unwrap_or_default()
     }
 
-    fn plugin_privacy(&self) -> icebreak_app_state::plugins::prefs::PrivacyAsks {
+    fn plugin_privacy(&self) -> icebreak_plugins_ui::prefs::PrivacyAsks {
         self.state
             .plugin_slots
             .as_deref()
-            .map(icebreak_app_state::plugins::slots::Slots::privacy_asks)
+            .map(icebreak_plugins_ui::slots::Slots::privacy_asks)
             .unwrap_or_default()
     }
 
-    fn plugin_idle_options(&self) -> Option<icebreak_app_state::plugins::prefs::IdleOptions> {
+    fn plugin_idle_options(&self) -> Option<icebreak_plugins_ui::prefs::IdleOptions> {
         self.state
             .plugin_slots
             .as_deref()
-            .and_then(icebreak_app_state::plugins::slots::Slots::idle_options)
+            .and_then(icebreak_plugins_ui::slots::Slots::idle_options)
     }
 
-    fn plugin_hidden_parts(&self) -> Vec<(icebreak_app_state::plugins::ui::Part, String)> {
+    fn plugin_hidden_parts(&self) -> Vec<(icebreak_plugins_ui::ui::Part, String)> {
         self.state
             .plugin_slots
             .as_deref()
-            .map(icebreak_app_state::plugins::slots::Slots::hidden_parts)
+            .map(icebreak_plugins_ui::slots::Slots::hidden_parts)
             .unwrap_or_default()
     }
 
@@ -114,7 +114,7 @@ impl PluginsMoreQueries for Application {
         self.state
             .plugin_slots
             .as_deref()
-            .map(icebreak_app_state::plugins::slots::Slots::colours)
+            .map(icebreak_plugins_ui::slots::Slots::colours)
             .unwrap_or_default()
     }
     fn plugins_hear_clicks(&self) -> bool {
@@ -137,10 +137,10 @@ impl PluginsMoreHelpers for Application {
     fn plugins_set_look(
         &mut self,
         plugin: &PluginId,
-        pref: icebreak_app_state::plugins::prefs::Pref,
+        pref: icebreak_plugins_ui::prefs::Pref,
     ) -> (Vec<AppEffect>, HostReturn) {
         let changed = self.state.plugin_slots.as_mut().is_some_and(|slots| {
-            slots.apply(icebreak_app_state::plugins::slots::Output::Pref {
+            slots.apply(icebreak_plugins_ui::slots::Output::Pref {
                 plugin: plugin.to_string(),
                 pref,
             })
@@ -188,7 +188,7 @@ impl PluginsMoreHelpers for Application {
             Value::Array(custom.chain(theirs).collect())
         });
         vec![AppEffect::Backend(Command::Discord(
-            icebreak_app_state::chat::DiscordCommand::PluginPresence { id, activities },
+            icebreak_protocol::chat::DiscordCommand::PluginPresence { id, activities },
         ))]
     }
 }

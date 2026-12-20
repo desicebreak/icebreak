@@ -5,7 +5,7 @@
 //! the account authorized it before.
 
 use crate::*;
-use icebreak_app_state::chat::OAuthPreview;
+use icebreak_protocol::chat::OAuthPreview;
 
 #[doc(hidden)]
 pub trait OauthActions {
@@ -149,7 +149,7 @@ impl OauthActions for Application {
             }
             // The application's own address, with its code: the browser
             // takes the person there, as Discord's page would.
-            Ok(url) if icebreak_app_state::links::openable(&url) => {
+            Ok(url) if icebreak_text::links::openable(&url) => {
                 self.state.oauth = None;
                 vec![Effect::OpenPage(url)]
             }
@@ -171,7 +171,7 @@ impl OauthActions for Application {
 /// Whether an address is a page on one of Discord's own web hosts.
 #[cfg(feature = "discord")]
 fn on_discord(url: &str) -> bool {
-    icebreak_discord::link::on_discord(url)
+    icebreak_discord_proto::link::on_discord(url)
 }
 
 #[cfg(not(feature = "discord"))]

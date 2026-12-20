@@ -52,18 +52,18 @@ pub trait PluginsMoreActions {
     /// shows as Icebreak would when none is asked.
     fn plugins_hold_alert(
         &mut self,
-        notification: icebreak_app_state::chat::Notification,
+        notification: icebreak_protocol::chat::Notification,
     ) -> Vec<AppEffect>;
     /// Holds the person's leave of the call while the plugins with
     /// `voice_pre_leave` answer, which [`MoreNotice::VoiceLeave`] ends; `None`
     /// when no plugin is asked, and the call closes now.
     ///
-    /// [`MoreNotice::VoiceLeave`]: icebreak_app_state::plugins::bridge::more_calls::MoreNotice::VoiceLeave
+    /// [`MoreNotice::VoiceLeave`]: icebreak_plugins::bridge::more_calls::MoreNotice::VoiceLeave
     fn plugins_hold_leave(&mut self) -> Option<Vec<AppEffect>>;
     /// One of round 14b's notices from the bridge.
     fn plugins_more_notice(
         &mut self,
-        notice: icebreak_app_state::plugins::bridge::more_calls::MoreNotice,
+        notice: icebreak_plugins::bridge::more_calls::MoreNotice,
     ) -> Vec<AppEffect>;
     /// The person clicked (`clicks` 1) or double-clicked (2) a message with
     /// these keys held: the plugins subscribed to `message_click` are told,
@@ -215,7 +215,7 @@ impl PluginsMoreActions for Application {
             .state
             .plugin_slots
             .as_deref()
-            .map(icebreak_app_state::plugins::slots::Slots::hidden_video)
+            .map(icebreak_plugins_ui::slots::Slots::hidden_video)
             .unwrap_or_default();
         if fresh {
             self.plugin_hidden_feeds.clear();
@@ -304,7 +304,7 @@ impl PluginsMoreActions for Application {
 
     fn plugins_hold_alert(
         &mut self,
-        notification: icebreak_app_state::chat::Notification,
+        notification: icebreak_protocol::chat::Notification,
     ) -> Vec<AppEffect> {
         let dnd = self.state.do_not_disturb();
         let direct = self
@@ -326,7 +326,7 @@ impl PluginsMoreActions for Application {
             status: self
                 .state
                 .discord_presence
-                .map_or("", icebreak_app_state::chat::AccountPresence::as_wire)
+                .map_or("", icebreak_model::chat::AccountPresence::as_wire)
                 .to_owned(),
             silent: notification.silent,
             reply_author: notification.reply_author_id.clone(),
@@ -381,10 +381,10 @@ impl PluginsMoreActions for Application {
 
     fn plugins_more_notice(
         &mut self,
-        notice: icebreak_app_state::plugins::bridge::more_calls::MoreNotice,
+        notice: icebreak_plugins::bridge::more_calls::MoreNotice,
     ) -> Vec<AppEffect> {
-        use icebreak_app_state::plugins::bridge::more_calls::{MoreNotice, Shown, ToastShown};
         use icebreak_plugin_api::hook::NotificationPending;
+        use icebreak_plugins::bridge::more_calls::{MoreNotice, Shown, ToastShown};
         match notice {
             MoreNotice::Activity { id, activities } => {
                 self.plugins_activities_answered(id, activities)
@@ -400,7 +400,7 @@ impl PluginsMoreActions for Application {
                 if held.is_none() || !self.state.voice.active() {
                     return Vec::new();
                 }
-                self.voice_command(icebreak_app_state::voice::Command::Leave)
+                self.voice_command(icebreak_model::voice::Command::Leave)
             }
             MoreNotice::Toast { id, shown } => {
                 let Some(plugins) = self.state.plugins.as_mut() else {
@@ -444,7 +444,7 @@ impl PluginsMoreActions for Application {
                 // Icebreak's own does.
                 let shown = match shown {
                     Shown::Buttons(changed, plugin, buttons) => {
-                        alert.plugin = Some(icebreak_app_state::chat::PluginAlert {
+                        alert.plugin = Some(icebreak_protocol::chat::PluginAlert {
                             plugin,
                             click: true,
                             id: String::new(),
@@ -518,7 +518,7 @@ impl PluginsMoreActions for Application {
     fn plugins_activities(&mut self, id: u64, activities: Value) -> Vec<AppEffect> {
         let as_is = |id: u64| {
             vec![AppEffect::Backend(Command::Discord(
-                icebreak_app_state::chat::DiscordCommand::PluginPresence {
+                icebreak_protocol::chat::DiscordCommand::PluginPresence {
                     id,
                     activities: None,
                 },

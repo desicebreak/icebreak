@@ -1,4 +1,6 @@
 use super::*;
+use icebreak_model::chat::UnreadPage;
+use icebreak_protocol::chat::Direction;
 
 #[test]
 #[cfg(feature = "discord")]
@@ -37,7 +39,7 @@ fn opening_a_channel_shows_the_messages_around_its_last_read_one() {
     // Until the window comes, timelines are of what showed before.
     assert!(around(&show(&mut app, (100..111).collect())).is_none());
     assert_eq!(app.state.first_unread, None);
-    app.apply(window(general, chat::Direction::Around, false));
+    app.apply(window(general, Direction::Around, false));
     // Messages 49 and 50 were deleted: the divider goes above the next one.
     let effects = show(&mut app, (40..48).chain(100..110).collect());
     assert!(around(&effects).is_none());
@@ -53,14 +55,14 @@ fn opening_a_channel_shows_the_messages_around_its_last_read_one() {
 
     // Scrolled on to the present, the first unread message was let go;
     // the jump loads the messages around it again.
-    app.apply(window(general, chat::Direction::Later, true));
+    app.apply(window(general, Direction::Later, true));
     show(&mut app, (105..120).collect());
     assert_eq!(app.state.first_unread.as_deref(), Some("d:100"), "it stays");
     assert_eq!(
         around(&app.dispatch(Action::JumpToUnread)).as_deref(),
         Some("d:100")
     );
-    app.apply(window(general, chat::Direction::Around, false));
+    app.apply(window(general, Direction::Around, false));
     show(&mut app, (95..110).collect());
     assert_eq!(app.state.unread_jump, 2);
     assert_eq!(app.state.jump, None, "the jump doesn't highlight");
@@ -71,7 +73,7 @@ fn opening_a_channel_shows_the_messages_around_its_last_read_one() {
     app.apply(unread_channel(true, 1));
     assert!(around(&app.dispatch(Action::SelectRoom(general.into()))).is_some());
     show(&mut app, (1000..1010).collect());
-    app.apply(window(general, chat::Direction::Around, false));
+    app.apply(window(general, Direction::Around, false));
     assert!(around(&show(&mut app, (1000..1010).collect())).is_none());
     assert_eq!(app.state.first_unread.as_deref(), Some("d:1000"));
 }
@@ -144,7 +146,7 @@ fn replies_to_this_account_are_highlighted_while_new_and_mentions_always() {
     app.dispatch(Action::SelectRoom(general.into()));
     // The backend answers the messages around the last read one from
     // what it kept, which reaches it.
-    app.apply(window(general, chat::Direction::Around, true));
+    app.apply(window(general, Direction::Around, true));
     show(&mut app, "110");
     assert_eq!(app.state.first_unread.as_deref(), Some("d:104"));
     // A reply from the "New" divider down is highlighted, an older one
@@ -161,7 +163,7 @@ fn replies_to_this_account_are_highlighted_while_new_and_mentions_always() {
     app.dispatch(Action::SelectRoom(general.into()));
     // The backend answers the messages around the last read one from
     // what it kept, which reaches it.
-    app.apply(window(general, chat::Direction::Around, true));
+    app.apply(window(general, Direction::Around, true));
     show(&mut app, "111");
     assert_eq!(app.state.first_unread, None);
     assert_eq!(highlighted(&app, false), ["d:99"]);
@@ -215,10 +217,8 @@ fn a_matrix_rooms_new_replies_follow_its_receipt_or_its_newest_message() {
 #[test]
 #[cfg(feature = "discord")]
 fn the_thread_beside_highlights_new_replies_from_its_own_read_point() {
-    use icebreak_discord::{
-        ready::{Channel, Server, Thread},
-        service::{Snapshot, Status},
-    };
+    use icebreak_discord_api::service::{Snapshot, Status};
+    use icebreak_discord_proto::ready::{Channel, Server, Thread};
     let snapshot = |last_read: u64| {
         discord_event(Snapshot {
             status: Status::Online,
@@ -302,7 +302,7 @@ fn the_inbox_asks_for_a_rooms_unread_messages_after_its_read_mark_without_readin
         "asked for once"
     );
     assert_eq!(app.state.selected, open);
-    let page = chat::UnreadPage {
+    let page = UnreadPage {
         messages: discord_messages(104..=106, &[]),
         more: false,
     };
@@ -324,7 +324,7 @@ fn the_inbox_asks_for_a_rooms_unread_messages_after_its_read_mark_without_readin
     assert!(!app.state.unreads.contains_key(general));
     app.apply(Event::Unreads {
         room: general.into(),
-        result: Ok(chat::UnreadPage::default()),
+        result: Ok(UnreadPage::default()),
     });
     assert!(!app.state.unreads.contains_key(general));
     assert!(matches!(

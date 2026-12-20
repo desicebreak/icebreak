@@ -2,10 +2,8 @@
 //! (the behaviour is in the admin area; this file holds the types)
 
 use super::*;
-use crate::{
-    chat::{ServerProfile, ServerSettingsChange},
-    state::PictureEdit,
-};
+use crate::state::PictureEdit;
+use icebreak_protocol::chat::{ServerProfile, ServerSettingsChange};
 
 /// The longest name and description Discord takes, in characters, and the
 /// shortest name.

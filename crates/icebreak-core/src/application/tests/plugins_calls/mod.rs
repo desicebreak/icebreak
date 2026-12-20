@@ -1,15 +1,15 @@
 use super::*;
-use crate::chat::{Command, Event};
-use crate::plugins::state::{Notice, PreSend};
 use icebreak_app_plugins::*;
 use icebreak_app_plugins::{Action, Effect};
-use icebreak_app_state::chat::RoomIndex;
+use icebreak_app_state::plugins::state::{Notice, PreSend};
 use icebreak_app_state::{Action as AppAction, Compose, Effect as AppEffect};
+use icebreak_model::chat::RoomIndex;
 use icebreak_plugin_api::PluginId;
 use icebreak_plugin_api::call::HostReturn;
 use icebreak_plugin_api::hook::Draft;
 use icebreak_plugin_api::manifest::CommandOption;
 use icebreak_plugin_api::manifest::{CommandDecl, OptionKind};
+use icebreak_protocol::chat::{Command, Event};
 use serde_json::Value;
 use std::sync::Arc;
 
@@ -62,7 +62,7 @@ fn edited(effects: &[AppEffect]) -> Option<String> {
 
 /// A conversation whose timeline holds `message`, with a Discord account
 /// linked behind it.
-fn with_message(message: icebreak_app_state::chat::ChatMessage) -> Application {
+fn with_message(message: icebreak_model::chat::ChatMessage) -> Application {
     let mut app = connected();
     app.state.discord_user = Some("1".into());
     app.apply(Event::Timeline {
@@ -73,8 +73,8 @@ fn with_message(message: icebreak_app_state::chat::ChatMessage) -> Application {
 }
 
 /// A message of the open conversation, as a timeline sends one.
-fn a_message(item: &str) -> icebreak_app_state::chat::ChatMessage {
-    icebreak_app_state::chat::ChatMessage {
+fn a_message(item: &str) -> icebreak_model::chat::ChatMessage {
+    icebreak_model::chat::ChatMessage {
         id: item.into(),
         item: item.into(),
         author: "Bob".into(),
@@ -100,15 +100,15 @@ fn unread_and_a_discord_dm() -> Application {
         storage: "test",
     });
     app.apply(Event::Sync(true));
-    app.apply(Event::Rooms(icebreak_app_state::chat::RoomIndex {
+    app.apply(Event::Rooms(icebreak_model::chat::RoomIndex {
         rooms: vec![
-            icebreak_app_state::chat::ChatRoom {
+            icebreak_model::chat::ChatRoom {
                 unread: 3,
                 ..preview_room("dm", "DM", true, 2)
             },
-            icebreak_app_state::chat::ChatRoom {
+            icebreak_model::chat::ChatRoom {
                 id: "discord:@me:7".into(),
-                network: icebreak_app_state::network::Network::Discord,
+                network: icebreak_model::network::Network::Discord,
                 person: Some("7".into()),
                 ..preview_room("discord:@me:7", "Sam", true, 2)
             },

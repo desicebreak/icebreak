@@ -1,6 +1,7 @@
 //! Signing in, restoring and recovering a session, and signing out.
 
 use crate::*;
+use icebreak_protocol::chat::Start;
 
 #[doc(hidden)]
 pub trait SessionActions {
@@ -31,7 +32,7 @@ impl SessionActions for Application {
             self.state.notice = Some("Enter your homeserver, Matrix ID, and password.".into());
             return vec![];
         }
-        self.start(chat::Start::Login {
+        self.start(Start::Login {
             homeserver,
             username,
             password,

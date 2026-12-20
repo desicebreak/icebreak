@@ -222,7 +222,7 @@ pub enum Action {
         height: u32,
     },
     /// Control the video playing.
-    Video(chat::VideoCommand),
+    Video(icebreak_model::chat::VideoCommand),
     /// Play an item's voice message, or pause it while it plays.
     ToggleVoiceMessage(String),
     /// Start, cancel, or send a recorded Discord voice message in the open room.
@@ -451,7 +451,7 @@ pub enum Action {
     },
     /// Asks for this account's recent Discord mentions, as its Mentions
     /// inbox lists them under its filter.
-    LoadRecentMentions(crate::chat::MentionsQuery),
+    LoadRecentMentions(icebreak_model::chat::MentionsQuery),
     /// The pointer went over a message's reaction, by item and key, or left
     /// it.
     HoverReaction(Option<(String, String)>),
@@ -582,7 +582,7 @@ pub enum Action {
     /// Show this page of the search's results, from 0.
     SearchPage(u32),
     /// Search again in this order, from the first page.
-    SearchSort(chat::SearchSort),
+    SearchSort(icebreak_model::chat::SearchSort),
     /// Show the results from people this account blocked or ignores, or
     /// hide them again.
     ShowHiddenResults(bool),
@@ -606,13 +606,13 @@ pub enum Action {
     /// Mute a Discord DM, or unmute it.
     MuteDm {
         room: String,
-        muting: chat::Muting,
+        muting: icebreak_model::chat::Muting,
     },
     /// Change this account's notification settings for a Discord server, by
     /// its server id, or for a channel or category in it, by its room id.
     ChangeNotifications {
         place: String,
-        change: chat::NotificationChange,
+        change: icebreak_model::chat::NotificationChange,
     },
     /// Pin a Discord server's channel, by its room id, to the top of its
     /// channel list, or unpin it with `pinned` false.
@@ -715,7 +715,7 @@ pub enum Action {
     /// category, from the channel's menu, by its room id.
     NewChannel {
         place: String,
-        kind: chat::ChannelKind,
+        kind: icebreak_model::chat::ChannelKind,
     },
     /// Open a Discord channel's or category's dialog from its menu, which
     /// copies or deletes it; carry it out with what was written, making one
@@ -726,8 +726,8 @@ pub enum Action {
     OpenChannelSettings(String),
     ChannelSettings(ChannelInput),
     SaveChannel {
-        kind: chat::ChannelKind,
-        settings: chat::ChannelSettings,
+        kind: icebreak_model::chat::ChannelKind,
+        settings: icebreak_model::chat::ChannelSettings,
     },
     SaveThreadTags(Vec<String>),
     CloseChannelDialog,
@@ -742,7 +742,7 @@ pub enum Action {
     /// Open a Discord server's privacy settings dialog, save updated switches,
     /// or close it.
     OpenServerPrivacy(String),
-    SetServerPrivacy(chat::ServerPrivacy),
+    SetServerPrivacy(icebreak_model::chat::ServerPrivacy),
     CloseServerPrivacy,
     /// Open the editor of this account's main Discord profile, or of its
     /// profile in a Discord server, by its server id or one of its
@@ -759,10 +759,10 @@ pub enum Action {
         text: String,
     },
     PickProfilePicture {
-        kind: chat::ProfilePicture,
+        kind: icebreak_protocol::chat::ProfilePicture,
         path: PathBuf,
     },
-    ResetProfilePicture(chat::ProfilePicture),
+    ResetProfilePicture(icebreak_protocol::chat::ProfilePicture),
     /// Undo every change in the profile editor, as its bar's Reset does.
     UndoProfileEdits,
     SaveProfile,
@@ -781,7 +781,7 @@ pub enum Action {
     /// what changed, as the bar's Reset and Save Changes do; or close
     /// them. Leaving a page with unsaved changes shakes the bar instead.
     OpenServerSettings(String),
-    ServerSettingsSection(chat::SettingsSection),
+    ServerSettingsSection(icebreak_protocol::chat::SettingsSection),
     WriteServerSetting {
         field: SettingsText,
         text: String,
@@ -789,10 +789,10 @@ pub enum Action {
     ToggleServerSetting(SettingsToggle),
     ChooseServerSetting(SettingsChoice),
     PickServerPicture {
-        kind: chat::ServerPicture,
+        kind: icebreak_protocol::chat::ServerPicture,
         path: PathBuf,
     },
-    RemoveServerPicture(chat::ServerPicture),
+    RemoveServerPicture(icebreak_protocol::chat::ServerPicture),
     UndoServerSettings,
     SaveServerSettings,
     CloseServerSettings,
@@ -819,7 +819,7 @@ pub enum Action {
     /// Answer the two-factor prompt: use another method, or with none
     /// list them; write the code; have Discord text it again; confirm; or
     /// cancel, which fails the request waiting on it.
-    ChooseMfa(Option<chat::MfaMethod>),
+    ChooseMfa(Option<icebreak_protocol::chat::MfaMethod>),
     WriteMfa(String),
     ResendMfa,
     ConfirmMfa,
@@ -829,7 +829,7 @@ pub enum Action {
     /// ask first, through [`Action::AskPerson`].
     ChangeRelationship {
         user: String,
-        change: chat::RelationshipChange,
+        change: icebreak_protocol::chat::RelationshipChange,
         location: &'static str,
     },
     /// Open a dialog about a Discord user, from their DM's menu or
@@ -870,12 +870,12 @@ pub enum Action {
     /// [`TIMEOUT_TIMES`] or [`BAN_HISTORY`].
     ChoosePersonOption(usize),
     /// Give a member a role or take it away, or end their timeout, when this
-    /// account may; the rest of [`chat::MemberChange`] goes through
+    /// account may; the rest of [`icebreak_protocol::chat::MemberChange`] goes through
     /// [`Action::AskMember`].
     ChangeMember {
         place: String,
         user: String,
-        change: chat::MemberChange,
+        change: icebreak_protocol::chat::MemberChange,
     },
     /// Open the dialog that adds a friend by Discord username, send the
     /// request, or close it.
@@ -977,7 +977,7 @@ pub enum Action {
         user: String,
     },
     DismissVoiceError,
-    Voice(voice::Command),
+    Voice(icebreak_model::voice::Command),
     /// Watch someone's stream beside those watched already, by their id,
     /// as Shift and a click on their tile, or its Start watching multiple
     /// streams, do in Discord's client. `Voice(Command::Watch)` watches it
@@ -1072,11 +1072,11 @@ pub enum Action {
     CloseRole,
     /// The person used a plugin's menu row or widget.
     #[cfg(feature = "plugins")]
-    PluginInput(crate::plugins::Input),
+    PluginInput(icebreak_plugins_ui::Input),
     /// Something asked of the plugin system; see [`state::plugins::Action`].
     #[cfg(feature = "plugins")]
     Plugin(crate::state::plugins::Action),
     /// Something asked of Settings → Plugins; see [`state::plugins::page::Request`].
     #[cfg(feature = "plugins")]
-    PluginsPage(crate::plugins::page::Request),
+    PluginsPage(icebreak_plugins_ui::page::Request),
 }

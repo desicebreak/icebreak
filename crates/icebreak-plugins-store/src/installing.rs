@@ -14,7 +14,6 @@ use icebreak_plugin_api::PluginManifest;
 use serde::Deserialize;
 
 use crate::review::{Dependency, Review};
-use crate::spawn;
 use crate::store::Package;
 
 /// What a fetch found: one plugin, or the folders of a repository that holds
@@ -382,8 +381,8 @@ fn missing_manifest(picked: &Path) -> String {
 
 /// Reads one plugin out of its repository with the helper.
 pub fn fetch(url: &str) -> Result<Outcome, String> {
-    let program = spawn::program().map_err(|error| format!("{error:#}"))?;
-    let output = spawn::command(&program)
+    let program = icebreak_plugins_spawn::program().map_err(|error| format!("{error:#}"))?;
+    let output = icebreak_plugins_spawn::command(&program)
         .arg("fetch")
         .arg(url)
         .output()

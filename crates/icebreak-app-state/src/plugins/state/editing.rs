@@ -43,7 +43,7 @@ impl PluginState {
     ///
     /// Nothing comes back, and the plugin is not woken for it: a plugin that
     /// isn't running has drawn nothing to click.
-    pub fn deliver(&mut self, input: &crate::plugins::Input) {
+    pub fn deliver(&mut self, input: &icebreak_plugins_ui::Input) {
         self.bridge.input(input);
     }
 

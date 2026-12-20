@@ -17,10 +17,10 @@ use super::{
     own_profile::{picture, read_shaped},
     *,
 };
-use crate::chat::{
-    EmojiAction, PickedPicture, PickedSound, Picture, Pixels, RoleMember, ServerEmoji,
-    ServerPreview, ServerSound, ServerSticker, SoundAction, SoundForm, StickerAction, StickerForm,
-    TagServer, TagServerAnswer, file_size,
+use icebreak_model::chat::{Picture, Pixels, ServerPreview, TagServer, TagServerAnswer, file_size};
+use icebreak_protocol::chat::{
+    EmojiAction, PickedPicture, PickedSound, RoleMember, ServerEmoji, ServerSound, ServerSticker,
+    SoundAction, SoundForm, StickerAction, StickerForm,
 };
 
 /// An emoji as Discord's client sends one: square, at most 128 pixels, and
@@ -334,7 +334,11 @@ async fn soundboard_admin(
 
 fn server_sound(sound: GuildSoundboardSound) -> ServerSound {
     let emoji_picture = sound.emoji_id.as_deref().map(|id| {
-        icebreak_discord_proto::ready::custom_emoji(id, false, crate::chat::EMOJI_PICTURE_SIZE)
+        icebreak_discord_proto::ready::custom_emoji(
+            id,
+            false,
+            icebreak_model::chat::EMOJI_PICTURE_SIZE,
+        )
     });
     ServerSound {
         emoji_picture,
@@ -406,7 +410,7 @@ fn server_emoji(emoji: GuildEmoji) -> ServerEmoji {
     let picture = icebreak_discord_proto::ready::custom_emoji(
         &emoji.id,
         false,
-        crate::chat::EMOJI_PICTURE_SIZE,
+        icebreak_model::chat::EMOJI_PICTURE_SIZE,
     );
     ServerEmoji {
         picture,

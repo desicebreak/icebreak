@@ -2,7 +2,9 @@
 //! (the behaviour is in the conversation area; this file holds the types)
 
 use super::*;
-use crate::chat::{OnboardingPrompt, VerificationAnswer, VerificationForm, VerificationKind};
+use icebreak_protocol::chat::{
+    OnboardingPrompt, VerificationAnswer, VerificationForm, VerificationKind,
+};
 use std::collections::HashMap;
 
 /// The onboarding / membership verification flow on screen for a server.

@@ -21,11 +21,7 @@ pub trait PluginsPageMarket {
     /// next request for it, and refuses the requests already waiting about it.
     /// A capability is the manifest's, which the page only reads.
     fn plugins_revoke(&mut self, plugin: &str, permission: &page::Permission) -> Vec<AppEffect>;
-    fn plugins_set_setting(
-        &mut self,
-        plugin: &str,
-        edit: icebreak_app_state::plugins::settings::Edit,
-    );
+    fn plugins_set_setting(&mut self, plugin: &str, edit: icebreak_plugins_ui::settings::Edit);
     /// Hands a widget's input to the plugin that drew it.
     fn plugins_setting_widget(&mut self, plugin: &str, key: &str, id: &str, value: &str);
     /// A fetch the marketplace asked for failed: its row says why, and the
@@ -154,11 +150,7 @@ impl PluginsPageMarket for Application {
         effects
     }
 
-    fn plugins_set_setting(
-        &mut self,
-        plugin: &str,
-        edit: icebreak_app_state::plugins::settings::Edit,
-    ) {
+    fn plugins_set_setting(&mut self, plugin: &str, edit: icebreak_plugins_ui::settings::Edit) {
         let Ok(plugin) = PluginId::parse(plugin) else {
             tracing::warn!(%plugin, "a setting changed for a name that isn't a plugin id");
             return;

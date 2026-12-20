@@ -1,4 +1,5 @@
 use super::*;
+use icebreak_model::chat::{Attachment, OutgoingFile, Placement};
 
 #[test]
 fn a_side_thread_only_acknowledges_its_visible_newest_message() {
@@ -10,7 +11,7 @@ fn a_side_thread_only_acknowledges_its_visible_newest_message() {
         unread: 1,
         ..(*app.state.rooms[0]).clone()
     }));
-    app.state.aside = Some(crate::application::state::aside::Aside {
+    app.state.aside = Some(icebreak_app_state::state::aside::Aside {
         room: room.into(),
         ready: true,
         messages: Arc::new(timeline(vec![
@@ -48,10 +49,8 @@ fn a_side_thread_only_acknowledges_its_visible_newest_message() {
 
 #[test]
 fn discord_threads_open_once_listed() {
-    use icebreak_discord::{
-        ready::{Channel, Server, Thread},
-        service::{Snapshot, Status},
-    };
+    use icebreak_discord_api::service::{Snapshot, Status};
+    use icebreak_discord_proto::ready::{Channel, Server, Thread};
     let snapshot = |threads: &[&str], joined: &[&str], viewing: Option<&str>| Snapshot {
         status: Status::Online,
         servers: vec![MarkedServer::from(Server {
@@ -166,10 +165,8 @@ fn discord_threads_open_once_listed() {
 
 #[test]
 fn discord_threads_show_beside_their_channel() {
-    use icebreak_discord::{
-        ready::{Channel, Server, Thread},
-        service::{Snapshot, Status},
-    };
+    use icebreak_discord_api::service::{Snapshot, Status};
+    use icebreak_discord_proto::ready::{Channel, Server, Thread};
     let snapshot = |threads: &[&str], viewing: &[&str]| Snapshot {
         status: Status::Online,
         servers: vec![MarkedServer::from(Server {
@@ -220,14 +217,14 @@ fn discord_threads_show_beside_their_channel() {
         messages: timeline(vec![ChatMessage {
             item: "d:5".into(),
             body: "Saturday?".into(),
-            attachments: vec![chat::Attachment {
+            attachments: vec![Attachment {
                 name: "map.png".into(),
                 size: None,
                 image: true,
                 dimensions: None,
                 preview: None,
                 preview_failed: false,
-                placement: chat::Placement::Message,
+                placement: Placement::Message,
                 from_embed: false,
                 gif: None,
                 spoiler: false,
@@ -321,7 +318,7 @@ fn discord_threads_show_beside_their_channel() {
         effects.as_slice(),
         [Effect::Backend(Command::Send { room, files, .. })]
             if room == "discord:10:30"
-                && matches!(files.as_slice(), [chat::OutgoingFile { path, spoiler: true, .. }] if *path == picture)
+                && matches!(files.as_slice(), [OutgoingFile { path, spoiler: true, .. }] if *path == picture)
     ));
     app.apply(Event::SendResult {
         room: "discord:10:30".into(),

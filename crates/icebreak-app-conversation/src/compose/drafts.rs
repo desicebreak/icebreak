@@ -1,6 +1,7 @@
 //! The composer's drafts, voice recordings, replies and edits.
 
 use super::*;
+use icebreak_model::chat::{CustomEmoji, MAX_MESSAGE_BYTES, Placement, reply_snippet, wire_emoji};
 
 #[doc(hidden)]
 pub trait ComposeActions {
@@ -213,14 +214,15 @@ impl ComposeActions for Application {
         if !message.can_reply || !self.state.can_write_in(&id) {
             return vec![];
         }
-        let (body, emoji) = chat::reply_snippet(&message.body, message.emoji.clone());
+        let (body, emoji) = reply_snippet(&message.body, message.emoji.clone());
         let reply = Compose::Reply {
             item,
             author: message.author.clone(),
             body,
-            has_image: message.attachments.iter().any(|file| {
-                file.image && file.placement == chat::Placement::Message && !file.from_embed
-            }),
+            has_image: message
+                .attachments
+                .iter()
+                .any(|file| file.image && file.placement == Placement::Message && !file.from_embed),
             emoji,
             ping: self.state.reply_ping,
         };
@@ -324,7 +326,7 @@ impl ComposeActions for Application {
             .map(|message| unambiguous(message.mentions.iter().filter_map(kept_mention).collect()))
             .unwrap_or_default();
         let body = self.outgoing_body(&edit.room, &edit.text, kept);
-        if body.len() > chat::MAX_MESSAGE_BYTES {
+        if body.len() > MAX_MESSAGE_BYTES {
             self.state.notice = Some("Keep messages under 16 KB.".into());
             return vec![];
         }
@@ -349,7 +351,7 @@ impl ComposeActions for Application {
 
     fn outgoing_body(&self, room: &str, text: &str, kept: Vec<Candidate>) -> String {
         let text = if self.state.strip_tracking {
-            icebreak_app_state::links::without_tracking(text)
+            icebreak_text::links::without_tracking(text)
         } else {
             std::borrow::Cow::Borrowed(text)
         };
@@ -365,7 +367,7 @@ impl ComposeActions for Application {
         let wired = mention::wire(&text, &candidates);
         if Network::of(room) == Network::Discord && wired.contains(':') {
             let unlock = self.unlocks_emoji();
-            let mut usable: Vec<chat::CustomEmoji> = self
+            let mut usable: Vec<CustomEmoji> = self
                 .emoji_sets_as(Some(room), unlock)
                 .into_iter()
                 .flat_map(|set| set.emoji)
@@ -375,7 +377,7 @@ impl ComposeActions for Application {
             if unlock {
                 usable.sort_by_key(|emoji| !emoji.usable);
             }
-            chat::wire_emoji(&wired, &usable)
+            wire_emoji(&wired, &usable)
         } else {
             wired
         }

@@ -1,6 +1,7 @@
 //! Acting on messages: reactions, deleting, forwarding and attachments.
 
 use super::*;
+use icebreak_model::chat::plain_snippet;
 
 #[doc(hidden)]
 pub trait MessagesActions {
@@ -250,7 +251,7 @@ impl MessagesActions for Application {
             .map(|message| Forwarding {
                 quote: match message.attachments.first() {
                     Some(attachment) if message.body.is_empty() => attachment.name.clone(),
-                    _ => chat::plain_snippet(&message.body),
+                    _ => plain_snippet(&message.body),
                 },
                 room,
                 item,

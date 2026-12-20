@@ -20,7 +20,10 @@ impl Shared {
         if let std::collections::btree_map::Entry::Vacant(slot) =
             asked.entry((plugin.clone(), capability))
         {
-            slot.insert(crate::powerful::Scope::requested(capability, permissions));
+            slot.insert(icebreak_plugins_store::powerful::Scope::requested(
+                capability,
+                permissions,
+            ));
             drop(asked);
             self.announce(Notice::Powerful {
                 plugin: plugin.clone(),
@@ -42,7 +45,7 @@ impl Session {
         permissions: &icebreak_plugin_api::capability::Permissions,
         capability: Capability,
     ) -> Result<(), HostReturn> {
-        crate::permissions::check(permissions, capability).map_err(|denial| {
+        icebreak_plugins_store::permissions::check(permissions, capability).map_err(|denial| {
             HostReturn::Denied {
                 reason: denial.reason().to_owned(),
             }
@@ -50,7 +53,7 @@ impl Session {
         match shared.powerful.check(plugin, capability, permissions) {
             Ok(()) => Ok(()),
             Err(gate) => {
-                if gate == crate::powerful::Gate::Ask {
+                if gate == icebreak_plugins_store::powerful::Gate::Ask {
                     shared.ask_powerful(plugin, capability, permissions);
                 }
                 Err(HostReturn::Denied {
@@ -159,7 +162,7 @@ impl Session {
         };
         (permissions.allows(capability)
             && shared.powerful.check(plugin, capability, permissions)
-                == Err(crate::powerful::Gate::Ask))
+                == Err(icebreak_plugins_store::powerful::Gate::Ask))
         .then_some(capability)
     }
 
@@ -191,7 +194,7 @@ impl Session {
                 &plugin,
                 call,
                 HostReturn::Denied {
-                    reason: crate::powerful::Gate::Ask.reason(&plugin, capability),
+                    reason: icebreak_plugins_store::powerful::Gate::Ask.reason(&plugin, capability),
                 },
             );
             return;
@@ -252,7 +255,7 @@ impl Session {
         &self,
         shared: &Shared,
         plugin: &PluginId,
-    ) -> Result<crate::files::Root, HostReturn> {
+    ) -> Result<icebreak_plugins_store::files::Root, HostReturn> {
         let permissions = shared
             .registry()
             .entry(plugin)
@@ -276,11 +279,14 @@ impl Session {
                 .map(|files| files.scope)
                 .unwrap_or_default()
             {
-                icebreak_plugin_api::capability::FileScope::Home => crate::files::home()
-                    .ok_or_else(|| HostReturn::Error {
+                icebreak_plugin_api::capability::FileScope::Home => {
+                    icebreak_plugins_store::files::home().ok_or_else(|| HostReturn::Error {
                         message: "this computer has no home folder Icebreak can find".to_owned(),
-                    })?,
-                icebreak_plugin_api::capability::FileScope::Disk => crate::files::disk(),
+                    })?
+                }
+                icebreak_plugin_api::capability::FileScope::Disk => {
+                    icebreak_plugins_store::files::disk()
+                }
             }
         } else {
             return Err(HostReturn::Denied {
@@ -289,7 +295,8 @@ impl Session {
                 ),
             });
         };
-        crate::files::Root::new(&path, write).map_err(|message| HostReturn::Error { message })
+        icebreak_plugins_store::files::Root::new(&path, write)
+            .map_err(|message| HostReturn::Error { message })
     }
 
     /// `fs.list`, `fs.stat`, `fs.read` and `fs.write`, answered at once.
@@ -319,14 +326,15 @@ impl Session {
             },
             call::method::FS_WRITE => match parsed::<call::FsWrite>(call) {
                 Ok(request) => {
-                    let bytes = match (request.text, request.bytes_base64) {
-                        (Some(text), None) => Ok(text.into_bytes()),
-                        (None, Some(encoded)) => brought(&encoded, crate::files::MAX_WRITE_BYTES),
-                        _ => {
-                            Err("`fs.write` takes `text` or `bytes_base64`, and one of them"
-                                .to_owned())
-                        }
-                    };
+                    let bytes =
+                        match (request.text, request.bytes_base64) {
+                            (Some(text), None) => Ok(text.into_bytes()),
+                            (None, Some(encoded)) => {
+                                brought(&encoded, icebreak_plugins_store::files::MAX_WRITE_BYTES)
+                            }
+                            _ => Err("`fs.write` takes `text` or `bytes_base64`, and one of them"
+                                .to_owned()),
+                        };
                     bytes
                         .and_then(|bytes| root.write(&request.path, &bytes, request.append))
                         .map(|written| HostReturn::Ok(serde_json::json!({ "written": written })))
@@ -367,7 +375,7 @@ impl Session {
         };
         let writer = self.writer.clone();
         tokio::task::spawn_blocking(move || {
-            let answer = match crate::files::thumbnail(&root, &request) {
+            let answer = match icebreak_plugins_store::files::thumbnail(&root, &request) {
                 Ok(made) => answered(made),
                 Err(message) => HostReturn::Error { message },
             };
@@ -428,7 +436,7 @@ impl Session {
         let writer = self.writer.clone();
         let answers = Arc::clone(shared);
         let owner = plugin.clone();
-        let deliver: crate::listen::Deliver = Arc::new(move |incoming, reply| {
+        let deliver: icebreak_plugins_store::listen::Deliver = Arc::new(move |incoming, reply| {
             let mut pending = answers
                 .answers
                 .lock()
@@ -448,7 +456,7 @@ impl Session {
                 let _ = writer.send(Frame::new(FrameKind::Reply, id, payload));
             }
         });
-        match crate::listen::start(permissions.listen_port, token, deliver) {
+        match icebreak_plugins_store::listen::start(permissions.listen_port, token, deliver) {
             Ok(endpoint) => {
                 let port = endpoint.port;
                 endpoints.insert(plugin.clone(), endpoint);
@@ -486,10 +494,12 @@ impl Session {
         };
         let body = match (request.text, request.body_base64) {
             (Some(text), None) => text.into_bytes(),
-            (None, Some(encoded)) => match brought(&encoded, crate::listen::MAX_BODY_BYTES) {
-                Ok(bytes) => bytes,
-                Err(message) => return HostReturn::Error { message },
-            },
+            (None, Some(encoded)) => {
+                match brought(&encoded, icebreak_plugins_store::listen::MAX_BODY_BYTES) {
+                    Ok(bytes) => bytes,
+                    Err(message) => return HostReturn::Error { message },
+                }
+            }
             (None, None) => Vec::new(),
             (Some(_), Some(_)) => {
                 return HostReturn::Error {
@@ -504,7 +514,7 @@ impl Session {
             .remove(&(plugin.clone(), request.request));
         match waiting {
             Some(sender) => {
-                let _ = sender.send(crate::listen::Reply {
+                let _ = sender.send(icebreak_plugins_store::listen::Reply {
                     status: request.status,
                     headers: request.headers,
                     body,

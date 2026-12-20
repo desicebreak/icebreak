@@ -7,10 +7,6 @@
 
 use crate::prelude::*;
 use crate::*;
-use icebreak_app_state::chat::{
-    ChannelKind, ChannelOverwrite, ChannelSettings, MarkKind, OverwriteChange, Permission,
-    RoleMember,
-};
 #[cfg(feature = "discord")]
 use icebreak_app_state::state::channel_settings::MANAGE_ROLES;
 use icebreak_app_state::state::channel_settings::overwrites::{
@@ -19,6 +15,8 @@ use icebreak_app_state::state::channel_settings::overwrites::{
 use icebreak_app_state::state::channel_settings::{
     CONNECT, ChannelInput, ChannelSection, ChannelSettingsScreen, VIEW_CHANNEL,
 };
+use icebreak_model::chat::{ChannelKind, ChannelSettings, MarkKind, Permission};
+use icebreak_protocol::chat::{ChannelOverwrite, OverwriteChange, RoleMember};
 pub use permissions::{channel_groups, channel_permission};
 
 mod actions;
@@ -101,7 +99,7 @@ impl ChannelSettingsQueries for Application {
     fn overwrite_rules(&self, room: &str) -> OverwriteRules {
         #[cfg(feature = "discord")]
         if let Some((server, Some(_), me)) = self.discord_place(room) {
-            use icebreak_discord::ready::permission;
+            use icebreak_discord_proto::ready::permission;
             let roles = &server.marks.roles;
             let held = server.server_permissions(me, roles);
             // Manage Permissions as the channel's own overwrites give it,
@@ -232,7 +230,7 @@ impl ChannelSettingsHelpers for Application {
         if let Some((server, Some(_), me)) = self.discord_place(room) {
             let overwrites: Vec<_> = overwrites
                 .iter()
-                .map(|overwrite| icebreak_discord::ready::Overwrite {
+                .map(|overwrite| icebreak_discord_proto::ready::Overwrite {
                     id: overwrite.id.clone(),
                     member: overwrite.member,
                     allow: overwrite.allow,

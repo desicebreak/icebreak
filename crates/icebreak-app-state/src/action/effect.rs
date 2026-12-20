@@ -1,6 +1,7 @@
 //! `Effect`: what the application asks of the backend, the sound and the window.
 
 use crate::state::prelude::*;
+use icebreak_protocol::chat::{Alert, Start};
 
 /// A Rich Presence button clicked on someone's activity card: whose it is,
 /// the activity's session and application, by which Discord gives its
@@ -19,15 +20,15 @@ pub struct ActivityButtonPress {
 
 /// An adapter executes these effects with the shared backend, then applies its events.
 pub enum Effect {
-    Start(chat::Start),
+    Start(Start),
     Backend(Command),
     /// Notify the person of a new message, if they aren't looking at Icebreak.
-    Notify(chat::Alert),
+    Notify(Alert),
     /// Play one of Icebreak's sounds, as the person set them.
-    Sound(crate::sounds::Sound),
+    Sound(icebreak_audio::sounds::Sound),
     /// [`Effect::Sound`] at a share of its loudness, from 0 to 1: a plugin's
     /// `audio.play_builtin` at its volume.
-    SoundAt(crate::sounds::Sound, f32),
+    SoundAt(icebreak_audio::sounds::Sound, f32),
     /// List the system's audio devices for the preview, then report them
     /// through [`Application::preview_devices`].
     ListDevices,
@@ -63,7 +64,7 @@ pub enum Effect {
     },
     /// Film for a preview call with the camera with this id, or the first,
     /// into this feed; or stop filming.
-    PreviewCamera(Option<(Option<String>, crate::picture::Feed)>),
+    PreviewCamera(Option<(Option<String>, icebreak_model::picture::Feed)>),
     /// Something the plugin system did, for the interface to show; see
     /// [`state::plugins::Effect`].
     #[cfg(feature = "plugins")]

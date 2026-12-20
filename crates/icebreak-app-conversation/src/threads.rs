@@ -12,10 +12,11 @@
 
 use crate::prelude::*;
 use crate::*;
-use icebreak_app_state::chat::ListedThread;
 use icebreak_app_state::state::threads::{
     DEFAULT_NAME, NewThread, THREAD_NAME_LIMIT, ThreadFrom, ThreadList, ThreadSections,
 };
+use icebreak_model::chat::ListedThread;
+use icebreak_model::chat::{Permission, PostStarters};
 
 /// What the window asks of this area.
 pub trait ThreadsQueries {
@@ -54,7 +55,7 @@ pub trait ThreadsActions {
         tags: Vec<String>,
         offset: u32,
         result: Result<(Vec<ListedThread>, bool), String>,
-        starters: chat::PostStarters,
+        starters: PostStarters,
     ) -> Vec<Effect>;
     /// A list's threads by section, as [`Self::thread_sections`] gives
     /// them.
@@ -148,10 +149,9 @@ impl ThreadsQueries for Application {
                 .iter()
                 .find(|known| known.id == channel)
         {
-            let public = self.may(room, chat::Permission::CreatePublicThreads)
-                && self.may(room, chat::Permission::ReadHistory);
-            let private =
-                !channel.announcement && self.may(room, chat::Permission::CreatePrivateThreads);
+            let public = self.may(room, Permission::CreatePublicThreads)
+                && self.may(room, Permission::ReadHistory);
+            let private = !channel.announcement && self.may(room, Permission::CreatePrivateThreads);
             return (public, private);
         }
         let _ = room;
@@ -187,7 +187,7 @@ impl ThreadsActions for Application {
         self.state.add_people = None;
         self.state.group_edit = None;
         // Without its history, Discord's client lists only the active ones.
-        let archived = self.may(&room, chat::Permission::ReadHistory);
+        let archived = self.may(&room, Permission::ReadHistory);
         let (list, asked) = ThreadList::open(room, archived);
         self.state.threads = Some(list);
         effects.extend(asked);
@@ -224,7 +224,7 @@ impl ThreadsActions for Application {
         tags: Vec<String>,
         offset: u32,
         result: Result<(Vec<ListedThread>, bool), String>,
-        starters: chat::PostStarters,
+        starters: PostStarters,
     ) -> Vec<Effect> {
         if let Some(list) = self.state.threads.as_mut().filter(|list| list.room == room) {
             list.came(query, &tags, offset, result);
@@ -487,7 +487,7 @@ impl ThreadsHelpers for Application {
                 .threads()
                 .filter(|thread| {
                     thread.parent.as_deref() == Some(channel)
-                        && thread.marks.access != icebreak_discord::ready::Access::Hidden
+                        && thread.marks.access != icebreak_discord_proto::ready::Access::Hidden
                 })
                 .filter_map(|thread| {
                     discord::listed_thread(server, &names, thread.channel, thread.marks)

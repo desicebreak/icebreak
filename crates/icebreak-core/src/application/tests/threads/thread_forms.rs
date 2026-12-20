@@ -2,11 +2,9 @@ use super::*;
 
 #[test]
 fn a_channels_threads_list_as_discords_client_lists_them() {
-    use chat::ListedThread;
-    use icebreak_discord::{
-        ready::{self, Access, permission},
-        service::{Snapshot, Status},
-    };
+    use icebreak_discord_api::service::{Snapshot, Status};
+    use icebreak_discord_proto::ready::{self, Access, permission};
+    use icebreak_model::chat::ListedThread;
     let bits = |bits: u64| bits.to_string();
     let thread = |id: &str, name: &str, parent: &str, last: &str, archived: bool, joined: bool| {
         let mut thread = serde_json::json!({
@@ -196,10 +194,8 @@ fn a_channels_threads_list_as_discords_client_lists_them() {
 
 #[test]
 fn a_thread_starts_from_discords_new_thread_form() {
-    use icebreak_discord::{
-        ready::{self, permission},
-        service::{Snapshot, Status},
-    };
+    use icebreak_discord_api::service::{Snapshot, Status};
+    use icebreak_discord_proto::ready::{self, permission};
     let bits = |bits: u64| bits.to_string();
     let server = |threads: Vec<serde_json::Value>| {
         let mut server = ready::server(&serde_json::json!({
@@ -405,7 +401,7 @@ fn a_thread_starts_from_discords_new_thread_form() {
         Effect::Backend(Command::Send { room, body, files, .. })
             if *room == maps
                 && body.is_empty()
-                && matches!(files.as_slice(), [chat::OutgoingFile { path, spoiler: true, .. }] if *path == picture)
+                && matches!(files.as_slice(), [icebreak_model::chat::OutgoingFile { path, spoiler: true, .. }] if *path == picture)
     )));
     app.dispatch(Action::CloseAside);
 

@@ -1,6 +1,10 @@
 //! The `Action`s for the status editor, preferences, panes, profiles, voice and plugins: arms of the `match` in `mod.rs`, which sends this file only its own.
 
-use crate::application::{prelude::*, state::prelude::*};
+use crate::application::prelude::*;
+use icebreak_app_account::prelude::*;
+#[cfg(feature = "plugins")]
+use icebreak_app_plugins::prelude::*;
+use icebreak_app_state::state::prelude::*;
 
 /// The arms of the `match` in `mod.rs` for the status editor, preferences, panes, profiles, voice and plugins. It sends this only the [`Action`]s of this group.
 pub(super) trait ActionsPreferences {
@@ -18,13 +22,16 @@ impl ActionsPreferences for Application {
                 if self.state.preview || self.state.discord_user.is_none() || server == target {
                     return vec![];
                 }
-                let source_folder = crate::discord::parse_folder(&server);
-                let Some(server) = source_folder.or_else(|| crate::discord::parse_server(&server))
+                let source_folder = icebreak_app_state::discord::parse_folder(&server);
+                let Some(server) =
+                    source_folder.or_else(|| icebreak_app_state::discord::parse_server(&server))
                 else {
                     return vec![];
                 };
-                let folder = crate::discord::parse_folder(&target);
-                let Some(id) = folder.or_else(|| crate::discord::parse_server(&target)) else {
+                let folder = icebreak_app_state::discord::parse_folder(&target);
+                let Some(id) =
+                    folder.or_else(|| icebreak_app_state::discord::parse_server(&target))
+                else {
                     return vec![];
                 };
                 vec![Effect::Backend(Command::Discord(
@@ -63,7 +70,7 @@ impl ActionsPreferences for Application {
             }
             Action::SoundboardVolume(slider) => {
                 // Discord keeps the volume on its slider's curve.
-                let volume = crate::volume::from_slider(slider.clamp(0.0, 100.0)) * 100.0;
+                let volume = icebreak_audio::volume::from_slider(slider.clamp(0.0, 100.0)) * 100.0;
                 if self.state.preview
                     || self.state.discord_user.is_none()
                     || (self.state.soundboard_volume - volume).abs() < 0.01
@@ -303,16 +310,20 @@ impl ActionsPreferences for Application {
                 vec![]
             }
             Action::AnswerRequest(accept) => self.answer_request(accept),
-            Action::Voice(voice::Command::Join(id)) => self.dispatch(Action::RequestJoinVoice(id)),
-            Action::Voice(voice::Command::Watch(user)) => self.watch(user, false),
-            Action::Voice(voice::Command::Leave) => self.leave_voice(),
+            Action::Voice(icebreak_model::voice::Command::Join(id)) => {
+                self.dispatch(Action::RequestJoinVoice(id))
+            }
+            Action::Voice(icebreak_model::voice::Command::Watch(user)) => self.watch(user, false),
+            Action::Voice(icebreak_model::voice::Command::Leave) => self.leave_voice(),
             Action::Voice(command) => self.voice_command(command),
             Action::WatchAlongside(user) => self.watch(user, true),
-            Action::UnmuteOnJoin => self.voice_command_quietly(voice::Command::Mute(false)),
+            Action::UnmuteOnJoin => {
+                self.voice_command_quietly(icebreak_model::voice::Command::Mute(false))
+            }
             Action::DeafenOnJoin { unmuted } => self.voice_command_quietly(if unmuted {
-                voice::Command::DeafenUnmuted
+                icebreak_model::voice::Command::DeafenUnmuted
             } else {
-                voice::Command::Deafen(true)
+                icebreak_model::voice::Command::Deafen(true)
             }),
             #[cfg(feature = "plugins")]
             Action::Plugin(action) => self.plugins_action(action),

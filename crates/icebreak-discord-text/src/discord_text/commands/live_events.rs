@@ -180,7 +180,7 @@ pub fn live(
                     Some(rows) => Event::MemberRows {
                         room,
                         members,
-                        rows: crate::chat::MemberRows {
+                        rows: icebreak_model::chat::MemberRows {
                             total: rows.total,
                             headings: rows.headings,
                             members: rows.members,

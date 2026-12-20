@@ -48,7 +48,7 @@ pub enum Action {
     /// and starts its instance, or off, which drops it; no restart either way.
     SetEnabled { plugin: PluginId, enabled: bool },
     /// Turns a plugin on or off in one place: a server's id or `dms`, from
-    /// its page or a server's menu (`crate::plugins::scopes`).
+    /// its page or a server's menu (`icebreak_plugins_store::scopes`).
     SetPlaceOn {
         plugin: PluginId,
         place: String,
@@ -174,7 +174,7 @@ pub enum Effect {
 pub struct VoiceChange {
     pub input_volume: Option<u8>,
     pub output_volume: Option<u8>,
-    pub suppressor: Option<crate::noise::Suppressor>,
+    pub suppressor: Option<icebreak_audio::noise::Suppressor>,
 }
 
 /// The warning that a plugin came close to Discord's rate limits, reached
@@ -185,7 +185,7 @@ pub struct RateShown {
     pub name: String,
     /// The whole sentence, with the route by name.
     pub words: String,
-    pub level: crate::plugins::rates::Level,
+    pub level: icebreak_plugins_store::rates::Level,
     /// When it came, in milliseconds since the Unix epoch.
     pub at: u64,
 }
@@ -222,10 +222,10 @@ pub type Caret = (String, usize, Option<(usize, usize)>);
 #[derive(Default)]
 pub struct Dressed {
     pub changes: u64,
-    pub messages_made: Arc<Vec<Arc<crate::chat::ChatMessage>>>,
-    pub messages_shown: Arc<Vec<Arc<crate::chat::ChatMessage>>>,
-    pub members_made: Option<Arc<Vec<crate::chat::ChatMember>>>,
-    pub members_shown: Option<Arc<Vec<crate::chat::ChatMember>>>,
+    pub messages_made: Arc<Vec<Arc<icebreak_model::chat::ChatMessage>>>,
+    pub messages_shown: Arc<Vec<Arc<icebreak_model::chat::ChatMessage>>>,
+    pub members_made: Option<Arc<Vec<icebreak_model::chat::ChatMember>>>,
+    pub members_shown: Option<Arc<Vec<icebreak_model::chat::ChatMember>>>,
 }
 
 /// A plugin sending as an agent, for the indicator the window shows.

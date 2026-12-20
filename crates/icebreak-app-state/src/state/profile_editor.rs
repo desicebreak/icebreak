@@ -2,7 +2,8 @@
 //! (the behaviour is in the account area; this file holds the types)
 
 use super::*;
-use crate::chat::{OwnProfile, PickedPicture, ProfileChange, ProfilePicture, Wishlist};
+use icebreak_model::chat::Wishlist;
+use icebreak_protocol::chat::{OwnProfile, PickedPicture, ProfileChange, ProfilePicture};
 
 /// The longest name, pronouns and bio Discord takes, in characters: a
 /// server nickname and a display name alike.
@@ -48,7 +49,7 @@ pub struct Sent {
     pub bio: String,
     pub colour: String,
     pub theme: Option<[u32; 2]>,
-    pub name_style: Option<crate::chat::NameStyle>,
+    pub name_style: Option<icebreak_model::chat::NameStyle>,
     pub tag: Option<Option<String>>,
     /// [`ProfileEditor::picture_edits`] then.
     pub picture_edits: u32,
@@ -86,7 +87,7 @@ pub struct ProfileEditor {
     pub name_effect: u8,
     pub name_colours: Vec<u32>,
     pub kept_theme: Option<[u32; 2]>,
-    pub kept_style: Option<crate::chat::NameStyle>,
+    pub kept_style: Option<icebreak_model::chat::NameStyle>,
     pub look_loaded: bool,
     /// The server tag chosen: none while it stays as it is, then the server's
     /// id, or none for no tag.
@@ -231,9 +232,9 @@ impl ProfileEditor {
     }
 
     /// The name style as chosen: none with no font, effect or colour.
-    pub fn name_style(&self) -> Option<crate::chat::NameStyle> {
+    pub fn name_style(&self) -> Option<icebreak_model::chat::NameStyle> {
         self.name_font.map(|font| {
-            crate::chat::NameStyle::new(
+            icebreak_model::chat::NameStyle::new(
                 font,
                 self.name_effect.max(1),
                 if self.name_colours.is_empty() {
@@ -246,7 +247,7 @@ impl ProfileEditor {
     }
 
     /// Takes the theme and name style from the account's profile, once.
-    pub fn fill_look(&mut self, profile: &crate::chat::Profile) {
+    pub fn fill_look(&mut self, profile: &icebreak_model::chat::Profile) {
         if self.look_loaded {
             return;
         }

@@ -2,8 +2,8 @@
 
 use crate::prelude::*;
 use crate::*;
-use icebreak_app_state::chat::Muting;
 use icebreak_app_state::state::rooms::MenuChoice;
+use icebreak_model::chat::Muting;
 
 mod people;
 mod view;
@@ -291,7 +291,7 @@ impl RoomsHelpers for Application {
         if self.state.selected.as_ref() != Some(&id) {
             self.state
                 .places_used
-                .visit(&id, icebreak_app_state::clock::now_ms());
+                .visit(&id, icebreak_text::clock::now_ms());
         }
         self.state.selected = Some(id.clone());
         self.state.voice_chat = chat;

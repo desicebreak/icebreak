@@ -1,4 +1,6 @@
 use super::*;
+use icebreak_model::chat::{DiscoverableServer, DiscoveryPage, Picture, Pixels};
+use icebreak_protocol::chat::{DiscordAccount, PickedPicture};
 
 #[test]
 fn discord_links_icebreak_cant_show_are_left_to_the_browser() {
@@ -87,12 +89,13 @@ fn join_a_server_shows_the_invite_and_joins_on_the_click() {
     assert!(app.state.join.is_none());
 
     // Once Discord lists the server, the pending open takes effect.
-    let mut snapshot = icebreak_discord::service::Snapshot::clone(app.discord.as_ref().unwrap());
-    let joined = icebreak_discord::ready::server(&serde_json::json!({
+    let mut snapshot =
+        icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap());
+    let joined = icebreak_discord_proto::ready::server(&serde_json::json!({
         "id": "20", "owner_id": "99",
         "properties": {"name": "Builders"},
         "roles": [{"id": "20", "name": "@everyone", "position": 0,
-                   "permissions": icebreak_discord::ready::permission::VIEW_CHANNEL.to_string()}],
+                   "permissions": icebreak_discord_proto::ready::permission::VIEW_CHANNEL.to_string()}],
         "channels": [{"id": "21", "type": 0, "name": "general", "position": 0}],
     }))
     .unwrap();
@@ -178,9 +181,9 @@ fn server_discovery_loads_filters_paginates_and_opens_servers() {
         category: None,
         query: String::new(),
         offset: 0,
-        result: Ok(chat::DiscoveryPage {
+        result: Ok(DiscoveryPage {
             total: 2,
-            guilds: vec![chat::DiscoverableServer {
+            guilds: vec![DiscoverableServer {
                 id: "500".into(),
                 name: "Rust Hub".into(),
                 description: "Systems chat".into(),
@@ -212,9 +215,9 @@ fn server_discovery_loads_filters_paginates_and_opens_servers() {
         category: None,
         query: String::new(),
         offset: 1,
-        result: Ok(chat::DiscoveryPage {
+        result: Ok(DiscoveryPage {
             total: 2,
-            guilds: vec![chat::DiscoverableServer {
+            guilds: vec![DiscoverableServer {
                 id: "501".into(),
                 name: "Go Hub".into(),
                 ..Default::default()
@@ -237,9 +240,9 @@ fn server_discovery_loads_filters_paginates_and_opens_servers() {
         category: None,
         query: "chess".into(),
         offset: 0,
-        result: Ok(chat::DiscoveryPage {
+        result: Ok(DiscoveryPage {
             total: 1,
-            guilds: vec![chat::DiscoverableServer {
+            guilds: vec![DiscoverableServer {
                 id: "500".into(),
                 name: "Rust Hub".into(),
                 vanity_url: Some("rusthub".into()),
@@ -276,7 +279,7 @@ fn creating_a_server_validates_name_reads_icon_and_dispatches_create() {
     // The Discord account's name, not the one Matrix may show.
     app.state.account_name = Some("Matrix Alice".into());
     app.state.discord_active = "1".into();
-    app.state.discord_accounts = vec![chat::DiscordAccount {
+    app.state.discord_accounts = vec![DiscordAccount {
         id: "1".into(),
         username: "alice".into(),
         name: "Alice".into(),
@@ -301,13 +304,13 @@ fn creating_a_server_validates_name_reads_icon_and_dispatches_create() {
             if *p == icon_path
     ));
     assert!(app.state.create_server.as_ref().unwrap().reading_icon);
-    let picked = chat::PickedPicture {
+    let picked = PickedPicture {
         mime: "image/png",
         data: vec![1, 2, 3].into(),
-        preview: Arc::new(chat::Picture {
+        preview: Arc::new(Picture {
             width: 1,
             height: 1,
-            rgba: chat::Pixels::new(1, 1, vec![0; 4]),
+            rgba: Pixels::new(1, 1, vec![0; 4]),
             animation: None,
         }),
     };
@@ -326,12 +329,13 @@ fn creating_a_server_validates_name_reads_icon_and_dispatches_create() {
         app.state.navigation,
         Navigation::Server("discord:999".into())
     );
-    let mut snapshot = icebreak_discord::service::Snapshot::clone(app.discord.as_ref().unwrap());
-    let made = icebreak_discord::ready::server(&serde_json::json!({
+    let mut snapshot =
+        icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap());
+    let made = icebreak_discord_proto::ready::server(&serde_json::json!({
         "id": "999", "owner_id": "1",
         "properties": {"name": "My New Guild"},
         "roles": [{"id": "999", "name": "@everyone", "position": 0,
-                   "permissions": icebreak_discord::ready::permission::VIEW_CHANNEL.to_string()}],
+                   "permissions": icebreak_discord_proto::ready::permission::VIEW_CHANNEL.to_string()}],
         "channels": [{"id": "1000", "type": 0, "name": "general", "position": 0}],
     }))
     .unwrap();
@@ -405,7 +409,7 @@ fn inline_invite_cards_extract_deduplicate_cache_and_join() {
     app.dispatch(Action::ResolveInlineInvite("friend".into()));
     app.apply(Event::InviteResolved {
         code: "friend".into(),
-        result: Err(icebreak_discord::invite::NOT_A_SERVER.into()),
+        result: Err(icebreak_discord_proto::invite::NOT_A_SERVER.into()),
     });
     assert_eq!(
         app.state.inline_invites.get("friend"),

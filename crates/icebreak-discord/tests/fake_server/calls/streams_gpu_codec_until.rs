@@ -7,7 +7,7 @@ use super::*;
 pub(super) async fn streams_gpu_codec_until_a_viewer_cant_decode_it(
     discord: &Discord,
     server: &str,
-    mine: &icebreak_discord::stream::StreamServer,
+    mine: &icebreak_discord_proto::stream::StreamServer,
     gpu: Codec,
 ) {
     let sender = StreamSender::start(mine.clone(), 320, 180, 30, vec![gpu, SEND_CODEC]).unwrap();
@@ -145,7 +145,7 @@ pub(super) const SILENCE: Duration = Duration::from_secs(25);
 pub(super) async fn a_stream_comes_back_when_its_server_drops_it(
     discord: &Discord,
     server: &str,
-    mine: &icebreak_discord::stream::StreamServer,
+    mine: &icebreak_discord_proto::stream::StreamServer,
 ) {
     let sender = StreamSender::start(mine.clone(), 320, 180, 30, vec![SEND_CODEC]).unwrap();
     let recovered = |resumes: u64, identifies: u64, wait: Duration| {
@@ -331,7 +331,7 @@ pub(super) async fn a_call_resumes_when_the_voice_server_goes_silent() {
     .await
     .expect("timed out connecting to voice")
     .unwrap();
-    let (microphone, input) = icebreak_discord::voice::live_microphone();
+    let (microphone, input) = icebreak_discord_voice_net::voice::live_microphone();
     let track = call.play(input);
 
     post_control(server, "/_control/voice-drop?silent", "");

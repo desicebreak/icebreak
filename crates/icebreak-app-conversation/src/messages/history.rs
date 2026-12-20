@@ -1,6 +1,7 @@
 //! Jumping around a conversation and loading its history.
 
 use super::*;
+use icebreak_protocol::chat::{Direction, History};
 
 #[doc(hidden)]
 pub trait MessagesHistoryActions {
@@ -21,8 +22,7 @@ pub trait MessagesHistoryActions {
     /// or of the one on its way.
     fn jump_to_present(&mut self) -> Vec<Effect>;
     /// Takes in how loading history for the selected room ended.
-    fn history_loaded(&mut self, direction: chat::Direction, history: chat::History)
-    -> Vec<Effect>;
+    fn history_loaded(&mut self, direction: Direction, history: History) -> Vec<Effect>;
     /// Brings the message being sought into view once the timeline has it.
     /// One that isn't there once the messages around it came, as when it
     /// was deleted, is noted.
@@ -131,22 +131,18 @@ impl MessagesHistoryActions for Application {
         vec![Effect::Backend(Command::Present(room))]
     }
 
-    fn history_loaded(
-        &mut self,
-        direction: chat::Direction,
-        history: chat::History,
-    ) -> Vec<Effect> {
+    fn history_loaded(&mut self, direction: Direction, history: History) -> Vec<Effect> {
         match direction {
-            chat::Direction::Latest => return self.latest_loaded(history),
-            chat::Direction::Earlier => self.state.loading_history = false,
-            chat::Direction::Later => self.state.loading_later = false,
+            Direction::Latest => return self.latest_loaded(history),
+            Direction::Earlier => self.state.loading_history = false,
+            Direction::Later => self.state.loading_later = false,
             // The window comes next, as a timeline.
-            chat::Direction::Around if !self.focusing => return vec![],
-            chat::Direction::Around => {
+            Direction::Around if !self.focusing => return vec![],
+            Direction::Around => {
                 self.focusing = false;
                 self.divider_waits = false;
             }
-            chat::Direction::Kept => {
+            Direction::Kept => {
                 self.focusing = false;
                 self.divider_waits = true;
                 // Should the newest page not reach the last read message, the
@@ -157,19 +153,19 @@ impl MessagesHistoryActions for Application {
             }
         }
         match history {
-            chat::History::Loaded { start, present } => {
+            History::Loaded { start, present } => {
                 self.state.history_start = start;
                 self.state.detached = !present;
             }
-            chat::History::Failed => match direction {
-                chat::Direction::Earlier => self.state.history_failed = true,
-                chat::Direction::Later => self.state.later_failed = true,
-                chat::Direction::Around => self.seeking = None,
-                chat::Direction::Kept | chat::Direction::Latest => {}
+            History::Failed => match direction {
+                Direction::Earlier => self.state.history_failed = true,
+                Direction::Later => self.state.later_failed = true,
+                Direction::Around => self.seeking = None,
+                Direction::Kept | Direction::Latest => {}
             },
         }
         // What the window shows is said when it comes.
-        if matches!(direction, chat::Direction::Around | chat::Direction::Kept) {
+        if matches!(direction, Direction::Around | Direction::Kept) {
             return vec![];
         }
         let mut effects = self.place_unread();

@@ -6,7 +6,7 @@ use std::{future::Future, pin::Pin, time::Duration};
 use anyhow::Result;
 
 use super::{LOG, alone, session::CallSession};
-use crate::ring::{Ringer, Tone};
+use icebreak_audio::ring::{Ringer, Tone};
 
 /// Ringing the others for a DM call this account started: whether Discord
 /// let it ring them.

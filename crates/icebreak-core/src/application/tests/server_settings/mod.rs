@@ -2,7 +2,7 @@
 //! held-back requests open.
 
 use super::*;
-use crate::chat::{
+use icebreak_protocol::chat::{
     GuildSettings, MfaMethod, PickedPicture, RoleAction, RoleDetail, RoleManager, RoleMember,
     ServerPicture, ServerProfile, ServerRoles, ServerSettingsChange, ServerSettingsPage,
     SettingsSection,
@@ -11,13 +11,16 @@ use crate::chat::{
 /// `discord_server`, with Alice's Mods role managing the server as well.
 fn managing() -> Application {
     let mut app = discord_server();
-    grant_mods(&mut app, icebreak_discord::ready::permission::MANAGE_GUILD);
+    grant_mods(
+        &mut app,
+        icebreak_discord_proto::ready::permission::MANAGE_GUILD,
+    );
     app
 }
 
 /// Gives the Mods role `extra` besides Kick Members and Manage Roles.
 fn grant_mods(app: &mut Application, extra: u64) {
-    use icebreak_discord::ready::permission;
+    use icebreak_discord_proto::ready::permission;
     change_server(app, |server| {
         let bits = permission::KICK_MEMBERS | permission::MANAGE_ROLES | extra;
         server.put_role(
@@ -120,7 +123,7 @@ fn detail(id: &str, name: &str, position: i64, permissions: u64) -> RoleDetail {
 /// The fixture's roles, as Roles shows them: Bot, Mods (hers), Helpers and
 /// @everyone.
 fn roles() -> ServerRoles {
-    use icebreak_discord::ready::permission;
+    use icebreak_discord_proto::ready::permission;
     let mods = permission::KICK_MEMBERS | permission::MANAGE_ROLES;
     ServerRoles {
         roles: vec![
@@ -182,7 +185,7 @@ fn role_action(effects: Vec<Effect>) -> RoleAction {
 }
 
 /// The one Server Settings action an effect list holds.
-fn extra_action(effects: &[Effect]) -> Option<&crate::chat::ServerSettingsExtraAction> {
+fn extra_action(effects: &[Effect]) -> Option<&icebreak_protocol::chat::ServerSettingsExtraAction> {
     match effects {
         [
             Effect::Backend(Command::Discord(DiscordCommand::ServerSettingsExtra {

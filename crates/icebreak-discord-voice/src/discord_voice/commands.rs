@@ -10,11 +10,14 @@ use super::{
     watching::Watch,
 };
 use crate::{
-    camera::Camera,
     discord_audio::{self, Capture, Hearing, Speakers},
     discord_video::Filming,
-    voice::{CameraPhase, Chosen, Command, State, devices, said},
 };
+use icebreak_media::{
+    camera::Camera,
+    voice_devices::{Chosen, devices},
+};
+use icebreak_model::voice::{CameraPhase, Command, State, said};
 
 impl CallSession<'_> {
     /// Does what the user asked, then tells Discord and the UI how the call
@@ -68,7 +71,7 @@ impl CallSession<'_> {
                 self.opening = None;
                 if let Some(stopped) = self.filming.take() {
                     stopped.stop(&mut self.call);
-                    crate::voice::trim_after_call();
+                    icebreak_media::voice_devices::trim_after_call();
                 }
                 self.state.camera_phase = CameraPhase::Off;
             }

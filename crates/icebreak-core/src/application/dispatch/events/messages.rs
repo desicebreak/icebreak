@@ -1,6 +1,10 @@
 //! The arms of the `Event` match for sending, editing and drafts, history, the connection and signing out.
 
-use crate::application::{prelude::*, state::prelude::*};
+use icebreak_app_account::prelude::*;
+use icebreak_app_expressions::prelude::*;
+#[cfg(feature = "plugins")]
+use icebreak_app_plugins::prelude::*;
+use icebreak_app_state::state::prelude::*;
 
 /// The arms of the `match` in `mod.rs` for sending, editing and drafts, history, the connection and signing out. It sends this only the [`Event`]s of this group.
 pub(super) trait EventsMessages {

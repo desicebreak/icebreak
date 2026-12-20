@@ -141,7 +141,7 @@ fn a_held_send_keeps_its_original_destination_files_and_reply() {
     app.dispatch(AppAction::Reply("m1".into()));
     app.state.staged.insert(
         "dm".into(),
-        vec![icebreak_app_state::chat::Staged {
+        vec![icebreak_model::chat::Staged {
             path: "private.txt".into(),
             name: "private.txt".into(),
             size: 12,

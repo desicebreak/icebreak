@@ -1,4 +1,5 @@
 use super::*;
+use icebreak_protocol::chat::{Direction, History, Notification};
 
 #[test]
 fn jumping_shows_a_loaded_message_or_a_window_of_the_messages_around_it() {
@@ -36,7 +37,7 @@ fn jumping_shows_a_loaded_message_or_a_window_of_the_messages_around_it() {
         Arc::ptr_eq(&before, &app.state.messages),
         "the window replaces what showed before"
     );
-    app.apply(window("dm", chat::Direction::Around, false));
+    app.apply(window("dm", Direction::Around, false));
     assert!(app.state.detached);
     assert_eq!(app.state.jump, Some(("e:30".into(), 0)), "not yet");
     show(&mut app, &["e:9", "e:10", "e:11"]);
@@ -55,21 +56,21 @@ fn jumping_shows_a_loaded_message_or_a_window_of_the_messages_around_it() {
     assert!(!later(&mut app), "one page at a time");
     app.apply(Event::HistoryLoaded {
         room: "dm".into(),
-        direction: chat::Direction::Later,
-        history: chat::History::Failed,
+        direction: Direction::Later,
+        history: History::Failed,
     });
     assert!(app.state.later_failed);
     assert!(later(&mut app), "asking again retries");
-    app.apply(window("dm", chat::Direction::Later, false));
+    app.apply(window("dm", Direction::Later, false));
     assert!(app.state.detached && !app.state.loading_later);
     assert!(later(&mut app));
-    app.apply(window("dm", chat::Direction::Later, true));
+    app.apply(window("dm", Direction::Later, true));
     assert!(!app.state.detached, "the window reached the present");
     assert!(!later(&mut app), "nothing is after the newest message");
 
     // Jump to present shows the newest messages again.
     app.dispatch(Action::Jump("e:1".into()));
-    app.apply(window("dm", chat::Direction::Around, false));
+    app.apply(window("dm", Direction::Around, false));
     show(&mut app, &["e:1", "e:2"]);
     assert!(matches!(
         app.dispatch(Action::JumpToPresent).as_slice(),
@@ -80,7 +81,7 @@ fn jumping_shows_a_loaded_message_or_a_window_of_the_messages_around_it() {
 
     // So does sending a message.
     app.dispatch(Action::Jump("e:3".into()));
-    app.apply(window("dm", chat::Direction::Around, false));
+    app.apply(window("dm", Direction::Around, false));
     show(&mut app, &["e:3"]);
     app.dispatch(Action::SetDraft("Back to now".into()));
     let effects = app.dispatch(Action::Send);
@@ -95,7 +96,7 @@ fn jumping_shows_a_loaded_message_or_a_window_of_the_messages_around_it() {
 
     // A message that isn't there once its window came was deleted.
     app.dispatch(Action::Jump("e:5".into()));
-    app.apply(window("dm", chat::Direction::Around, false));
+    app.apply(window("dm", Direction::Around, false));
     show(&mut app, &["e:4", "e:6"]);
     assert!(
         app.state
@@ -108,8 +109,8 @@ fn jumping_shows_a_loaded_message_or_a_window_of_the_messages_around_it() {
     app.dispatch(Action::Jump("e:7".into()));
     app.apply(Event::HistoryLoaded {
         room: "dm".into(),
-        direction: chat::Direction::Around,
-        history: chat::History::Failed,
+        direction: Direction::Around,
+        history: History::Failed,
     });
     show(&mut app, &["e:4", "e:6"]);
     assert_eq!(app.state.jump, jumped);
@@ -147,7 +148,7 @@ fn jumping_into_another_room_opens_it_on_the_message() {
         messages: timeline(vec![message("e:50", false)]),
     });
     assert!(!app.state.room_ready);
-    app.apply(window("games", chat::Direction::Around, false));
+    app.apply(window("games", Direction::Around, false));
     app.apply(Event::Timeline {
         room: "games".into(),
         messages: timeline(vec![message("e:1", false), message("e:2", false)]),
@@ -209,8 +210,8 @@ fn history_loads_a_page_at_a_time_until_the_first_message() {
     // A page that fails stops loading until asked again.
     app.apply(Event::HistoryLoaded {
         room: "dm".into(),
-        direction: chat::Direction::Earlier,
-        history: chat::History::Failed,
+        direction: Direction::Earlier,
+        history: History::Failed,
     });
     assert!(app.state.history_failed);
     assert!(earlier(&mut app), "asking again retries");
@@ -261,7 +262,7 @@ fn a_timeline_that_drops_its_oldest_messages_has_history_to_load_again() {
 #[test]
 fn notifications_say_whether_they_mention_this_account() {
     let mut app = connected();
-    let effects = app.apply(Event::Notify(chat::Notification {
+    let effects = app.apply(Event::Notify(Notification {
         room: "games".into(),
         author: "Sam".into(),
         body: "@alice co-op?".into(),
@@ -274,7 +275,7 @@ fn notifications_say_whether_they_mention_this_account() {
 
 #[test]
 fn a_reactions_tooltip_and_window_ask_for_who_reacted() {
-    use crate::chat::Reactor;
+    use icebreak_model::chat::Reactor;
     let mut app = connected();
     let mut reacted = message("e:$bob", false);
     let reaction = |key: &str, count| Reaction {

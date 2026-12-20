@@ -143,7 +143,7 @@ pub(super) async fn edits_the_main_profile_as_discords_client_does() {
     let (_, card) = discord.own_profile_and_card(None).await.unwrap();
     assert_eq!(card.map(|card| card.name), Some("Ally".into()));
     let card = discord
-        .profile(icebreak_discord::ready::PRIVATE, &me, |_| {
+        .profile(icebreak_discord_proto::ready::PRIVATE, &me, |_| {
             panic!("a fresh profile shows nothing kept from before")
         })
         .await
@@ -190,7 +190,7 @@ pub(super) async fn edits_the_main_profile_as_discords_client_does() {
     let me = discord.snapshots().borrow().user_id.clone().unwrap();
     let tag = async || {
         discord
-            .profile(icebreak_discord::ready::PRIVATE, &me, |_| {})
+            .profile(icebreak_discord_proto::ready::PRIVATE, &me, |_| {})
             .await
             .unwrap()
             .tag

@@ -8,9 +8,9 @@
 //! is here is the other half: [`state::PluginState`] holds a session's plugins
 //! and answers for them, [`world`] hands a plugin the application's own state as
 //! the value the wire carries, [`audio`] gives it the sounds and recordings only
-//! the application has, and [`bridge`] runs the helper and its sessions. Both
-//! halves are re-exported through this module, so `crate::plugins::page` and
-//! `crate::plugins::state` read alike where the application uses them.
+//! the application has, and `icebreak_plugins::bridge` runs the helper and its sessions. The two
+//! halves are separate crates: the application names the plugin side through
+//! `icebreak_plugins_ui` and `icebreak_plugins_store`.
 //!
 //! Nothing in this half runs while no plugin is enabled:
 //! [`state::PluginState`] is `None` in the application's state, and every tap
@@ -36,10 +36,6 @@ pub mod retention;
 pub mod state;
 pub mod tasks;
 pub mod world;
-
-// The plugin system's own knowledge, which the application names through this
-// module as well: one import path for both halves.
-pub use icebreak_plugins::*;
 
 pub use state::PluginState;
 
@@ -94,10 +90,10 @@ pub fn safe_mode() -> bool {
     !plugins_allowed()
 }
 
-/// The plugins in the folder [`FOLDER_VARIABLE`] names: none when it names
+/// The plugins in the folder [`icebreak_plugins_store::FOLDER_VARIABLE`] names: none when it names
 /// none, or in safe mode.
-pub fn load_from_environment() -> Vec<Found> {
-    icebreak_plugins::load_from_environment(safe_mode())
+pub fn load_from_environment() -> Vec<icebreak_plugins_ui::Found> {
+    icebreak_plugins_ui::load_from_environment(safe_mode())
 }
 
 /// Safe mode's watch over the run (`safe_mode`): a panic is written into
@@ -106,7 +102,7 @@ pub fn load_from_environment() -> Vec<Found> {
 /// record cleanly, so a computer turned off with Icebreak open doesn't ask
 /// about plugins at the next start. Called once, before the window opens.
 pub fn watch_the_run() {
-    safe_mode::watch_panics();
+    icebreak_plugins_store::safe_mode::watch_panics();
     #[cfg(target_os = "linux")]
     signals::install();
 }
@@ -114,7 +110,7 @@ pub fn watch_the_run() {
 /// The run ends on purpose: its safe-mode record goes, so the next start
 /// finds nothing to ask about.
 pub fn run_ended() {
-    safe_mode::end_all();
+    icebreak_plugins_store::safe_mode::end_all();
 }
 
 #[cfg(target_os = "linux")]
@@ -124,8 +120,8 @@ mod signals {
     /// raising it again ends the process as it would have.
     extern "C" fn ended(signal: libc::c_int) {
         // Two atomic loads and two `unlink`s: all safe in a signal handler.
-        if !super::safe_mode::hung_now()
-            && let Some((record, lock)) = super::safe_mode::ending_files()
+        if !icebreak_plugins_store::safe_mode::hung_now()
+            && let Some((record, lock)) = icebreak_plugins_store::safe_mode::ending_files()
         {
             // SAFETY: both are NUL-terminated paths that live for the
             // program's life (a `OnceLock`), and `unlink` is

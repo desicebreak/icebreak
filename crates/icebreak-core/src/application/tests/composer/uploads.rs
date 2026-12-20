@@ -1,4 +1,5 @@
 use super::*;
+use icebreak_model::chat::{MAX_FILES, Refusal, Staged};
 
 #[test]
 fn files_wait_in_the_composer_until_sent() {
@@ -71,8 +72,8 @@ fn files_wait_in_the_composer_until_sent() {
         body: String::new(),
         result: Ok(()),
     });
-    app.dispatch(Action::Stage(vec![picture.clone(); chat::MAX_FILES + 1]));
-    assert_eq!(app.state.staged().len(), chat::MAX_FILES);
+    app.dispatch(Action::Stage(vec![picture.clone(); MAX_FILES + 1]));
+    assert_eq!(app.state.staged().len(), MAX_FILES);
     assert_eq!(
         app.state.notice.as_deref(),
         Some("A message carries up to 10 files.")
@@ -110,8 +111,8 @@ fn a_drop_is_refused_whole_as_discords_client_refuses_it() {
         .state
         .drop_refusal(&[picture.clone(), folder.path().into()])
         .unwrap();
-    assert_eq!(refusal, chat::Refusal::Invalid, "a folder isn't a file");
-    assert_eq!(app.state.drop_refusal(&[]), Some(chat::Refusal::Invalid));
+    assert_eq!(refusal, Refusal::Invalid, "a folder isn't a file");
+    assert_eq!(app.state.drop_refusal(&[]), Some(Refusal::Invalid));
     // The files already waiting count.
     app.dispatch(Action::Stage(vec![picture.clone(); 4]));
     assert_eq!(app.state.drop_refusal(&vec![picture.clone(); 6]), None);
@@ -153,13 +154,13 @@ fn uploads_name_their_destination_as_discord_does() {
 #[test]
 #[cfg(feature = "discord")]
 fn attaching_files_respects_attach_files_permission() {
-    use icebreak_discord::{
+    use icebreak_discord_api::service::{Snapshot, Status};
+    use icebreak_discord_proto::{
         marked::MarkedServer,
         ready::{
             Channel, Overwrite, Server,
             permission::{ATTACH_FILES, READ_MESSAGE_HISTORY, SEND_MESSAGES, VIEW_CHANNEL},
         },
-        service::{Snapshot, Status},
     };
     let folder = tempfile::tempdir().unwrap();
     let image = folder.path().join("pic.png");
@@ -245,7 +246,7 @@ fn a_slowmode_waits_after_a_message_and_holds_one_sent_too_soon() {
             result: Ok(()),
         });
     };
-    let now = crate::clock::now_ms();
+    let now = icebreak_text::clock::now_ms();
     // One who may bypass it doesn't wait.
     slowmode(&mut app, 30, false);
     sent(&mut app);
@@ -279,7 +280,7 @@ fn a_held_upload_stages_what_its_plugin_finished_with() {
     let folder = tempfile::tempdir().expect("a folder");
     let picked = folder.path().join("cat.png");
     std::fs::write(&picked, b"png").expect("a file");
-    let staged = chat::Staged::read(picked, 1024).expect("a file to stage");
+    let staged = Staged::read(picked, 1024).expect("a file to stage");
     app.pending_uploads.insert(1, ("dm".into(), staged.clone()));
     app.pending_uploads.insert(2, ("dm".into(), staged));
 
@@ -317,7 +318,7 @@ fn a_held_upload_stages_what_its_plugin_finished_with() {
 #[test]
 #[cfg(feature = "discord")]
 fn an_edit_keeps_mentions_of_people_no_longer_suggested() {
-    use crate::mention::{Mentioned, Target};
+    use icebreak_text::mention::{Mentioned, Target};
     let room = "discord:10:11";
     let mut app = discord_server();
     app.dispatch(Action::Open(room.into()));
@@ -347,7 +348,7 @@ fn an_edit_keeps_mentions_of_people_no_longer_suggested() {
 #[test]
 #[cfg(feature = "discord")]
 fn an_edit_leaves_a_name_two_mentioned_people_share_as_text() {
-    use crate::mention::{Mentioned, Target};
+    use icebreak_text::mention::{Mentioned, Target};
     let room = "discord:10:11";
     let mut app = discord_server();
     app.dispatch(Action::Open(room.into()));

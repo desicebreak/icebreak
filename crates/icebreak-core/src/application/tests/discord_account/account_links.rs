@@ -1,9 +1,10 @@
 use super::*;
+use icebreak_protocol::chat::{DiscordAccount, Start};
 
 #[test]
 fn links_discord_by_qr_code_and_unlinks_it() {
-    use crate::discord_link::Progress;
-    use icebreak_discord::service::{Snapshot, Status};
+    use icebreak_discord_api::service::{Snapshot, Status};
+    use icebreak_discord_text::discord_link::Progress;
     // Signed in to Matrix, Icebreak links Discord from settings and connects it.
     let mut app = connected();
     assert!(matches!(
@@ -92,7 +93,7 @@ fn links_discord_by_qr_code_and_unlinks_it() {
     app.dispatch(Action::LinkDiscord);
     assert!(matches!(
         app.linking(Progress::Linked).as_slice(),
-        [Effect::Start(chat::Start::Restore)]
+        [Effect::Start(Start::Restore)]
     ));
     assert!(app.state.busy);
 }
@@ -123,7 +124,7 @@ fn switches_between_linked_discord_accounts() {
     app.state.account_name = Some("User 1".into());
     app.state.add_friend = Some(AddFriend::default());
     // Its open DM, with a draft, and the way back to where it was before.
-    let dm = format!("{}dm:40", crate::discord::PREFIX);
+    let dm = format!("{}dm:40", icebreak_app_state::discord::PREFIX);
     app.state.selected = Some(dm.clone());
     app.state
         .drafts
@@ -199,12 +200,12 @@ fn reconnect_retries_discord_and_restarts_the_matrix_sync() {
 
 #[test]
 fn a_login_linked_before_accounts_were_several_gets_its_name_from_the_connection() {
-    use icebreak_discord::service::{Account, Snapshot, Status};
+    use icebreak_discord_api::service::{Account, Snapshot, Status};
     let mut app = connected();
     app.state.discord_linked = true;
     // As stored for a migrated login: the id, and nothing of the account.
     let stored = || Event::DiscordAccounts {
-        accounts: vec![chat::DiscordAccount {
+        accounts: vec![DiscordAccount {
             id: "1400000000000000001".into(),
             ..Default::default()
         }],
@@ -253,7 +254,7 @@ fn a_login_linked_before_accounts_were_several_gets_its_name_from_the_connection
 
 #[test]
 fn an_account_row_is_never_blank() {
-    let row = |id: &str, username: &str, name: &str| chat::DiscordAccount {
+    let row = |id: &str, username: &str, name: &str| DiscordAccount {
         id: id.into(),
         username: username.into(),
         name: name.into(),
@@ -268,7 +269,7 @@ fn an_account_row_is_never_blank() {
 
 #[test]
 fn manages_linked_discord_accounts() {
-    use crate::discord_link::Progress;
+    use icebreak_discord_text::discord_link::Progress;
     let mut app = connected();
     app.state.discord_linked = true;
     assert!(
@@ -338,7 +339,7 @@ fn manages_linked_discord_accounts() {
 
 #[test]
 fn links_discord_by_token() {
-    use crate::discord_link::Progress;
+    use icebreak_discord_text::discord_link::Progress;
     let mut app = new_application();
     assert!(
         app.dispatch(Action::LinkDiscordToken("  ".into()))
@@ -368,7 +369,7 @@ fn links_discord_by_token() {
     assert_eq!(app.state.discord_link, Some(DiscordLink::NoKeyring));
     assert!(matches!(
         app.dispatch(Action::OpenKeyringGuide).as_slice(),
-        [Effect::OpenPage(page)] if page == crate::application::KEYRING_GUIDE
+        [Effect::OpenPage(page)] if page == icebreak_app_state::KEYRING_GUIDE
     ));
     assert!(matches!(
         app.dispatch(Action::KeepDiscordLoginInFile(Some("abc.def".into()))).as_slice(),
@@ -387,7 +388,7 @@ fn links_discord_by_token() {
     app.dispatch(Action::LinkDiscordToken("abc.def".into()));
     assert!(matches!(
         app.linking(Progress::Linked).as_slice(),
-        [Effect::Start(chat::Start::Restore)]
+        [Effect::Start(Start::Restore)]
     ));
     assert!(app.state.discord_linked);
 }

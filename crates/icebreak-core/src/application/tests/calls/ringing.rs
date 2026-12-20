@@ -1,9 +1,10 @@
 use super::*;
+use icebreak_model::voice::{Participant, State};
 
 #[test]
 fn calls_sound_as_people_come_and_go_but_not_while_reconnecting_or_ringing() {
     let mut app = connected();
-    let person = |id: &str, local: bool, connected: bool| voice::Participant {
+    let person = |id: &str, local: bool, connected: bool| Participant {
         id: id.into(),
         user: id.into(),
         person: id.into(),
@@ -20,7 +21,7 @@ fn calls_sound_as_people_come_and_go_but_not_while_reconnecting_or_ringing() {
         video: None,
         avatar: None,
     };
-    let call = |phase: Phase, people: &[(&str, bool)]| voice::State {
+    let call = |phase: Phase, people: &[(&str, bool)]| State {
         phase,
         room: Some("lounge".into()),
         name: "Lounge".into(),
@@ -34,7 +35,7 @@ fn calls_sound_as_people_come_and_go_but_not_while_reconnecting_or_ringing() {
             .collect(),
         ..Default::default()
     };
-    let mut heard = |state: voice::State| sounds(&app.apply(Event::Voice(state)));
+    let mut heard = |state: State| sounds(&app.apply(Event::Voice(state)));
     assert_eq!(heard(call(Phase::Joining, &[])), []);
     // Those already there when this account arrives make no sound of their own.
     assert_eq!(
@@ -55,34 +56,36 @@ fn calls_sound_as_people_come_and_go_but_not_while_reconnecting_or_ringing() {
     assert_eq!(heard(call(Phase::Reconnecting, &[])), []);
     assert_eq!(heard(call(Phase::Connected, &[("sam", true)])), []);
     assert_eq!(heard(call(Phase::Leaving, &[])), [Sound::Leave]);
-    assert_eq!(heard(voice::State::default()), []);
+    assert_eq!(heard(State::default()), []);
 
     // Muting sounds as it's asked for, rather than once the call confirms it.
     app.apply(Event::Voice(call(Phase::Connected, &[])));
-    let effects = app.dispatch(Action::Voice(voice::Command::Mute(true)));
+    let effects = app.dispatch(Action::Voice(icebreak_model::voice::Command::Mute(true)));
     assert!(matches!(
         effects.as_slice(),
         [
-            Effect::Backend(Command::Voice(voice::Command::Mute(true))),
+            Effect::Backend(Command::Voice(icebreak_model::voice::Command::Mute(true))),
             Effect::Sound(Sound::Mute)
         ]
     ));
     assert!(matches!(
         app.dispatch(Action::UnmuteOnJoin).as_slice(),
-        [Effect::Backend(Command::Voice(voice::Command::Mute(false)))]
+        [Effect::Backend(Command::Voice(
+            icebreak_model::voice::Command::Mute(false)
+        ))]
     ));
     assert!(matches!(
         app.dispatch(Action::DeafenOnJoin { unmuted: false })
             .as_slice(),
-        [Effect::Backend(Command::Voice(voice::Command::Deafen(
-            true
-        )))]
+        [Effect::Backend(Command::Voice(
+            icebreak_model::voice::Command::Deafen(true)
+        ))]
     ));
     assert!(matches!(
         app.dispatch(Action::DeafenOnJoin { unmuted: true })
             .as_slice(),
         [Effect::Backend(Command::Voice(
-            voice::Command::DeafenUnmuted
+            icebreak_model::voice::Command::DeafenUnmuted
         ))]
     ));
 }
@@ -91,7 +94,7 @@ fn calls_sound_as_people_come_and_go_but_not_while_reconnecting_or_ringing() {
 fn a_call_moved_to_another_channel_takes_its_view_along() {
     let mut app = connected();
     let call = |room: &str| {
-        Event::Voice(voice::State {
+        Event::Voice(State {
             phase: Phase::Connected,
             room: Some(room.into()),
             ..Default::default()
@@ -110,7 +113,7 @@ fn a_call_moved_to_another_channel_takes_its_view_along() {
 #[test]
 fn native_voice_switch_is_explicit_and_rechecks_trust_before_leaving() {
     let mut app = connected();
-    app.apply(Event::Voice(voice::State {
+    app.apply(Event::Voice(State {
         phase: Phase::Connected,
         room: Some("lounge".into()),
         name: "Lounge".into(),
@@ -137,8 +140,8 @@ fn native_voice_switch_is_explicit_and_rechecks_trust_before_leaving() {
     assert!(matches!(
         app.dispatch(Action::ConfirmVoiceSwitch).as_slice(),
         [
-            Effect::Backend(Command::Voice(voice::Command::Leave)),
-            Effect::Backend(Command::Voice(voice::Command::Join(id)))
+            Effect::Backend(Command::Voice(icebreak_model::voice::Command::Leave)),
+            Effect::Backend(Command::Voice(icebreak_model::voice::Command::Join(id)))
         ] if id == "party-voice"
     ));
 }
@@ -146,7 +149,7 @@ fn native_voice_switch_is_explicit_and_rechecks_trust_before_leaving() {
 #[test]
 #[cfg(feature = "discord")]
 fn discord_dm_calls_start_ring_and_are_answered() {
-    use icebreak_discord::service::{Conversation, Snapshot, Status, VoiceMember};
+    use icebreak_discord_api::service::{Conversation, Snapshot, Status, VoiceMember};
     let person = |id: &str, name: &str| VoiceMember {
         joined: None,
         user_id: id.into(),
@@ -235,14 +238,16 @@ fn discord_dm_calls_start_ring_and_are_answered() {
     );
     assert!(matches!(
         effects.last(),
-        Some(Effect::Backend(Command::Voice(voice::Command::Join(id)))) if *id == dm
+        Some(Effect::Backend(Command::Voice(icebreak_model::voice::Command::Join(id)))) if *id == dm
     ));
 }
 
 #[test]
 #[cfg(feature = "discord")]
 fn do_not_disturb_shows_a_call_without_notifying() {
-    use icebreak_discord::service::{Conversation, DO_NOT_DISTURB, Snapshot, Status, VoiceMember};
+    use icebreak_discord_api::service::{
+        Conversation, DO_NOT_DISTURB, Snapshot, Status, VoiceMember,
+    };
     let ann = VoiceMember {
         joined: None,
         user_id: "2".into(),
@@ -306,7 +311,7 @@ fn a_video_call_joins_then_turns_the_camera_on_once_connected_and_forgets_a_fail
             .filter(|effect| {
                 matches!(
                     effect,
-                    Effect::Backend(Command::Voice(voice::Command::Video(true)))
+                    Effect::Backend(Command::Voice(icebreak_model::voice::Command::Video(true)))
                 )
             })
             .count()
@@ -315,7 +320,7 @@ fn a_video_call_joins_then_turns_the_camera_on_once_connected_and_forgets_a_fail
     let me = || in_call("@alice:test", true, false);
     assert!(matches!(
         app.dispatch(Action::StartVideoCall("lounge".into())).as_slice(),
-        [Effect::Backend(Command::Voice(voice::Command::Join(room)))] if room == "lounge"
+        [Effect::Backend(Command::Voice(icebreak_model::voice::Command::Join(room)))] if room == "lounge"
     ));
     assert_eq!(app.state.pending_camera.as_deref(), Some("lounge"));
     assert_eq!(
@@ -337,7 +342,7 @@ fn a_video_call_joins_then_turns_the_camera_on_once_connected_and_forgets_a_fail
     let mut app = bob_live_in_lounge();
     app.dispatch(Action::StartVideoCall("lounge".into()));
     app.apply(call(Phase::Joining, "lounge", vec![]));
-    app.apply(Event::Voice(voice::State {
+    app.apply(Event::Voice(State {
         error: Some("Discord voice took too long to connect. Try again.".into()),
         ..Default::default()
     }));

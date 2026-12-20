@@ -1,10 +1,11 @@
 //! Links Icebreak opens itself: invites, events, gifts and authorizations.
 
 use super::*;
+use icebreak_model::chat::InvitePreview;
 
 #[cfg(feature = "discord")]
-fn invite_to(code: &str, guild: &str, channel: &str) -> chat::InvitePreview {
-    chat::InvitePreview {
+fn invite_to(code: &str, guild: &str, channel: &str) -> InvitePreview {
+    InvitePreview {
         code: code.into(),
         server: format!("discord:{guild}"),
         name: "Builders".into(),

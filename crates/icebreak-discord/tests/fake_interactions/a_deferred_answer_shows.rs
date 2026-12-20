@@ -226,11 +226,11 @@ pub(super) async fn an_ephemeral_answer_never_comes_back_after_a_reconnect_or_hi
     tokio::time::sleep(Duration::from_millis(300)).await;
     let shown = marks(&discord.snapshots().borrow());
     assert!(!shown.unread && shown.mentions == 0, "{shown:?}");
-    let in_history = |page: icebreak_discord::message::Page| {
+    let in_history = |page: icebreak_discord_proto::message::Page| {
         page.messages.iter().any(|message| message.id == reply.id)
     };
     let latest = discord
-        .history(guild, channel, icebreak_discord::api::Span::Latest)
+        .history(guild, channel, icebreak_discord_api::api::Span::Latest)
         .await
         .unwrap();
     assert!(!in_history(latest));
@@ -259,7 +259,7 @@ pub(super) async fn an_ephemeral_answer_never_comes_back_after_a_reconnect_or_hi
     })
     .await;
     let latest = discord
-        .history(guild, channel, icebreak_discord::api::Span::Latest)
+        .history(guild, channel, icebreak_discord_api::api::Span::Latest)
         .await
         .unwrap();
     assert!(!in_history(latest));
@@ -381,7 +381,7 @@ pub(super) async fn context_menu_commands_run_on_their_message_or_person() {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "starts testing/fake_discord.ts with bun; run scripts/test-fake-discord"]
 pub(super) async fn a_menu_of_several_options_sends_its_picks_and_shows_their_emoji() {
-    use icebreak_discord::components::Row;
+    use icebreak_discord_proto::components::Row;
     let fixture =
         Fixture::start("a_menu_of_several_options_sends_its_picks_and_shows_their_emoji").await;
     let mut live = fixture.discord.live();

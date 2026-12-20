@@ -3,10 +3,6 @@
 //! shows them on that page and saves them with `PATCH /guilds/{id}`.
 
 #[cfg(test)]
-use icebreak_app_state::chat::GuildSettings;
-#[cfg(test)]
-use icebreak_app_state::chat::ServerSettingsChange;
-#[cfg(test)]
 use icebreak_app_state::state::server_settings::engagement::BOOSTED;
 #[cfg(test)]
 use icebreak_app_state::state::server_settings::engagement::EngagementPage;
@@ -14,6 +10,10 @@ use icebreak_app_state::state::server_settings::engagement::EngagementPage;
 use icebreak_app_state::state::server_settings::engagement::SETUP_TIPS;
 #[cfg(test)]
 use icebreak_app_state::state::server_settings::engagement::WELCOME;
+#[cfg(test)]
+use icebreak_protocol::chat::GuildSettings;
+#[cfg(test)]
+use icebreak_protocol::chat::ServerSettingsChange;
 
 #[cfg(test)]
 mod tests {

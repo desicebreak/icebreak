@@ -1,5 +1,5 @@
 use super::{PlaceUses, SEARCH_RESULTS, ServerStickers, StickerPicker, room_server};
-use icebreak_app_state::chat::{Sticker, StickerCollection};
+use icebreak_model::chat::{Sticker, StickerCollection};
 
 fn sticker(id: &str, name: &str, tags: &str) -> Sticker {
     Sticker {
@@ -117,7 +117,7 @@ fn a_search_finds_packs_by_name_and_stickers_by_name_and_tags() {
 #[test]
 fn favorites_and_most_used_come_from_the_discord_account() {
     let mut picker = picker();
-    let now = icebreak_app_state::clock::now_ms();
+    let now = icebreak_text::clock::now_ms();
     let used = |total: u32| PlaceUses {
         total,
         recent: vec![now; total as usize],

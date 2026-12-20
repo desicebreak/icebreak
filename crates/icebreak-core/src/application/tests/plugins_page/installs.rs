@@ -48,7 +48,7 @@ fn a_picked_file_shows_up_installed_and_off() {
     assert!(!view.installed[0].enabled, "and off until the person says");
     assert_eq!(
         view.installed[0].status,
-        icebreak_app_state::plugins::page::Status::Off
+        icebreak_plugins_ui::page::Status::Off
     );
 }
 
@@ -74,7 +74,7 @@ fn finding_a_plugin_without_a_runtime_says_why() {
 /// restart.
 #[test]
 fn a_setting_changed_on_the_page_is_checked_and_stored() {
-    use icebreak_app_state::plugins::settings::{Edit, Input, Value as SettingValue};
+    use icebreak_plugins_ui::settings::{Edit, Input, Value as SettingValue};
 
     let (mut app, _held) = with_settings_plugin();
 
@@ -192,7 +192,7 @@ fn bringing_an_installed_plugin_turns_it_on_with_their_settings() {
             plugin.settings.values.get("mode").cloned(),
         ));
         if stored.as_ref().is_some_and(|(shortest, _)| {
-            *shortest == Some(icebreak_app_state::plugins::settings::Value::Integer(20))
+            *shortest == Some(icebreak_plugins_ui::settings::Value::Integer(20))
         }) {
             break;
         }
@@ -201,10 +201,8 @@ fn bringing_an_installed_plugin_turns_it_on_with_their_settings() {
     assert_eq!(
         stored,
         Some((
-            Some(icebreak_app_state::plugins::settings::Value::Integer(20)),
-            Some(icebreak_app_state::plugins::settings::Value::Text(
-                "hide".into()
-            ))
+            Some(icebreak_plugins_ui::settings::Value::Integer(20)),
+            Some(icebreak_plugins_ui::settings::Value::Text("hide".into()))
         )),
         "99 is past 20: it comes over as 20"
     );

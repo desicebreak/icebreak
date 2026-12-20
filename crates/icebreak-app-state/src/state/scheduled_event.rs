@@ -1,7 +1,7 @@
 //! A Discord server's scheduled event that a clicked event link opens.
 //! (the behaviour is in the account area; this file holds the types)
 
-use crate::chat::EventPreview;
+use icebreak_protocol::chat::EventPreview;
 
 /// The scheduled event dialog, while it's open.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

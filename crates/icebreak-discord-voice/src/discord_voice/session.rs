@@ -33,16 +33,17 @@ use super::{
     watching::{Watch, watch_event},
 };
 use crate::{
-    audio_io::FullSpeed,
-    camera::{self, Opening},
     discord_audio::{Capture, Hearing, MicrophoneThread, Reverse, Speakers},
     discord_video::{Filming, Watching as Cameras},
-    ring::Ringer,
     soundboard::Soundboard,
-    voice::{
-        CameraPhase, Chosen, Command, Link, LinkStats, Phase, Quality, State, StreamStats,
-        WatchStats,
-    },
+};
+use icebreak_audio::{audio_io::FullSpeed, ring::Ringer};
+use icebreak_media::{
+    camera::{self, Opening},
+    voice_devices::Chosen,
+};
+use icebreak_model::voice::{
+    CameraPhase, Command, Link, LinkStats, Phase, Quality, State, StreamStats, WatchStats,
 };
 
 /// How long the call's details show a shared screen's last report: the

@@ -15,7 +15,7 @@ pub trait PluginsEventsPeople {
     fn plugins_roster(
         &mut self,
         room: Option<String>,
-        members: Option<Arc<Vec<icebreak_app_state::chat::ChatMember>>>,
+        members: Option<Arc<Vec<icebreak_model::chat::ChatMember>>>,
         account: Option<String>,
     );
     /// Tells the plugins subscribed to `presence` who came online, went idle or
@@ -28,7 +28,7 @@ pub trait PluginsEventsPeople {
     fn plugins_presence(
         &mut self,
         room: Option<String>,
-        members: Option<Arc<Vec<icebreak_app_state::chat::ChatMember>>>,
+        members: Option<Arc<Vec<icebreak_model::chat::ChatMember>>>,
         account: Option<String>,
     );
     /// Asks the plugins that draw under messages what they draw under the rows
@@ -44,7 +44,7 @@ pub trait PluginsEventsPeople {
     /// that shows that person. The profile card is the surface that hosts it
     /// today: the card a message, a member list, a DM or a friend opens. The
     /// answer changes how that card draws them, and nothing else.
-    fn plugins_identify(&mut self, room: &str, profile: &mut icebreak_app_state::chat::Profile);
+    fn plugins_identify(&mut self, room: &str, profile: &mut icebreak_model::chat::Profile);
     /// A plugin answered about somebody: the surfaces on screen that show them
     /// are drawn again, and nothing else.
     fn plugins_identity_arrived(&mut self, person: &str, server: Option<&str>) -> Vec<AppEffect>;
@@ -68,7 +68,7 @@ impl PluginsEventsPeople for Application {
     fn plugins_roster(
         &mut self,
         room: Option<String>,
-        members: Option<Arc<Vec<icebreak_app_state::chat::ChatMember>>>,
+        members: Option<Arc<Vec<icebreak_model::chat::ChatMember>>>,
         account: Option<String>,
     ) {
         let (Some(room), Some(members)) = (room, members) else {
@@ -112,7 +112,7 @@ impl PluginsEventsPeople for Application {
     fn plugins_presence(
         &mut self,
         room: Option<String>,
-        members: Option<Arc<Vec<icebreak_app_state::chat::ChatMember>>>,
+        members: Option<Arc<Vec<icebreak_model::chat::ChatMember>>>,
         account: Option<String>,
     ) {
         let (Some(room), Some(members)) = (room, members) else {
@@ -200,7 +200,7 @@ impl PluginsEventsPeople for Application {
         }
     }
 
-    fn plugins_identify(&mut self, room: &str, profile: &mut icebreak_app_state::chat::Profile) {
+    fn plugins_identify(&mut self, room: &str, profile: &mut icebreak_model::chat::Profile) {
         let Some(plugins) = self.state.plugins.as_mut() else {
             return;
         };
@@ -289,9 +289,8 @@ impl PluginsEventsPeople for Application {
             else {
                 continue;
             };
-            for (language, text) in icebreak_app_state::plugins::code_block::fences(&message.body) {
-                let block =
-                    icebreak_app_state::plugins::code_block::hash(language.as_deref(), &text);
+            for (language, text) in icebreak_plugins_store::code_block::fences(&message.body) {
+                let block = icebreak_plugins_store::code_block::hash(language.as_deref(), &text);
                 if plugins.knows_code_block(&block) {
                     continue;
                 }

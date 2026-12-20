@@ -12,8 +12,8 @@ use std::sync::Arc;
 
 use icebreak_plugin_api::identity::{Identity, IdentityPlace};
 
-use crate::chat::{ChatMember, ChatMessage};
-use crate::mention::{Mentioned, Target};
+use icebreak_model::chat::{ChatMember, ChatMessage};
+use icebreak_text::mention::{Mentioned, Target};
 
 /// How a person looks, by their id, when a plugin said.
 pub type Lookup<'a> = dyn Fn(&str) -> Option<Arc<Identity>> + 'a;
@@ -21,7 +21,7 @@ pub type Lookup<'a> = dyn Fn(&str) -> Option<Arc<Identity>> + 'a;
 /// A message as plugins say its author and the people it mentions look; none
 /// when nothing about it changes.
 pub fn message(message: &ChatMessage, look: &Lookup<'_>) -> Option<ChatMessage> {
-    let author = crate::ids::sender_user(&message.sender)
+    let author = icebreak_model::ids::sender_user(&message.sender)
         .filter(|user| !user.is_empty())
         .and_then(look)
         .map(|identity| identity.at(IdentityPlace::Message))
@@ -204,7 +204,7 @@ mod tests {
             id: "8".into(),
             name: "bob".into(),
             username: None,
-            role: crate::chat::Role::Member,
+            role: icebreak_model::chat::Role::Member,
             avatar: None,
             decoration: None,
             nameplate: None,

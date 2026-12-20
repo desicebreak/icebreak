@@ -1,9 +1,10 @@
 use super::*;
+use icebreak_protocol::chat::Notification;
 
 #[test]
 #[cfg(feature = "discord")]
 fn the_add_friend_page_goes_when_the_friends_screen_does() {
-    use icebreak_discord::service::{Snapshot, Status};
+    use icebreak_discord_api::service::{Snapshot, Status};
     let mut app = new_application();
     app.apply(discord_event(Snapshot {
         status: Status::Online,
@@ -24,7 +25,7 @@ fn the_add_friend_page_goes_when_the_friends_screen_does() {
 #[test]
 #[cfg(feature = "discord")]
 fn adds_friends_by_username_and_sets_the_custom_status() {
-    use icebreak_discord::service::{Snapshot, Status};
+    use icebreak_discord_api::service::{Snapshot, Status};
     let mut app = new_application();
     app.apply(discord_event(Snapshot {
         status: Status::Online,
@@ -100,7 +101,7 @@ fn adds_friends_by_username_and_sets_the_custom_status() {
 #[test]
 #[cfg(feature = "discord")]
 fn discord_dialogs_stop_waiting_when_the_backend_cant_answer() {
-    use icebreak_discord::service::{Snapshot, Status};
+    use icebreak_discord_api::service::{Snapshot, Status};
     let mut app = new_application();
     app.apply(discord_event(Snapshot {
         status: Status::Online,
@@ -164,7 +165,7 @@ fn clears_a_status_today_at_midnight() {
 #[test]
 #[cfg(feature = "discord")]
 fn shares_the_game_as_the_account_settings_say() {
-    use icebreak_discord::{
+    use icebreak_discord_api::{
         own_activity::Playing,
         service::{Snapshot, Status},
     };
@@ -185,7 +186,7 @@ fn shares_the_game_as_the_account_settings_say() {
     assert!(app.state.discord_show_game);
     assert_eq!(
         app.state.discord_playing,
-        Some(chat::Playing {
+        Some(icebreak_model::chat::Playing {
             name: "Game".into(),
             started_ms: Some(5)
         })
@@ -212,8 +213,8 @@ fn shares_the_game_as_the_account_settings_say() {
 #[test]
 #[cfg(feature = "discord")]
 fn sets_the_status_and_holds_notifications_while_busy() {
-    use crate::chat::AccountPresence;
-    use icebreak_discord::service::{Snapshot, Status};
+    use icebreak_discord_api::service::{Snapshot, Status};
+    use icebreak_model::chat::AccountPresence;
     let mut app = new_application();
     let snapshot = |presence: &str| Snapshot {
         status: Status::Online,
@@ -241,7 +242,7 @@ fn sets_the_status_and_holds_notifications_while_busy() {
         Some(AccountPresence::DoNotDisturb)
     );
     let notify = |app: &mut Application| {
-        app.apply(Event::Notify(chat::Notification {
+        app.apply(Event::Notify(Notification {
             room: "dm".into(),
             author: "Sam".into(),
             body: "Around?".into(),
@@ -324,7 +325,7 @@ fn api_captcha_opens_browser_and_clears_notice_when_done() {
 #[test]
 #[cfg(feature = "discord")]
 fn a_stopped_connection_says_why_until_it_reconnects() {
-    use icebreak_discord::service::{Snapshot, Status};
+    use icebreak_discord_api::service::{Snapshot, Status};
     let mut app = connected();
     let refused = "Discord refused the saved login. Link your Discord account again.";
     app.apply(discord_event(Snapshot {
@@ -337,7 +338,7 @@ fn a_stopped_connection_says_why_until_it_reconnects() {
     assert!(!app.state.discord_online);
     assert_eq!(
         app.state.discord_stopped,
-        Some(crate::application::DiscordStopped {
+        Some(icebreak_app_state::DiscordStopped {
             reason: refused.into(),
             relink: true,
         })

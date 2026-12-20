@@ -3,13 +3,13 @@
 //! linked Spotify. Each becomes a [`DiscordCommand::PluginAsk`] and its answer
 //! comes back as [`Event::PluginAnswered`]; the drafts are read here and now.
 //!
-//! [`DiscordCommand::PluginAsk`]: icebreak_app_state::chat::DiscordCommand::PluginAsk
+//! [`DiscordCommand::PluginAsk`]: icebreak_protocol::chat::DiscordCommand::PluginAsk
 
 use super::*;
-use icebreak_app_state::chat::{DiscordCommand, PluginAsk};
 use icebreak_app_state::plugins::state::AppCall;
 use icebreak_app_state::state::plugins::account::PendingActivity;
 use icebreak_app_state::state::plugins::account::{ActivityShown, RecordingShown};
+use icebreak_protocol::chat::{DiscordCommand, PluginAsk};
 
 #[doc(hidden)]
 pub trait PluginsAccountActions {
@@ -51,7 +51,7 @@ pub trait PluginsAccountActions {
     fn plugin_arrangement(
         &self,
         entries: Vec<icebreak_plugin_api::call::RailEntry>,
-    ) -> Result<Vec<icebreak_app_state::chat::ArrangedEntry>, String>;
+    ) -> Result<Vec<icebreak_protocol::chat::ArrangedEntry>, String>;
 }
 
 impl PluginsAccountActions for Application {
@@ -216,7 +216,7 @@ impl PluginsAccountActions for Application {
                 self.state.plugin_recording = Some(RecordingShown {
                     by: self.plugin_name(&plugin),
                     plugin,
-                    since_ms: icebreak_app_state::clock::now_ms(),
+                    since_ms: icebreak_text::clock::now_ms(),
                 });
                 self.plugin_recorder = Some(recording);
                 vec![AppEffect::Plugin(Effect::Recording)]
@@ -337,7 +337,7 @@ impl PluginsAccountActions for Application {
         }
     }
     fn plugin_rail_entries(&self) -> Vec<icebreak_plugin_api::call::RailEntry> {
-        let mut entries: Vec<(Option<&icebreak_app_state::chat::ServerFolder>, Vec<String>)> =
+        let mut entries: Vec<(Option<&icebreak_model::chat::ServerFolder>, Vec<String>)> =
             Vec::new();
         for server in self.state.servers.iter().filter(|server| server.discord) {
             // The server as `servers.list` names it, the bare guild.
@@ -366,7 +366,7 @@ impl PluginsAccountActions for Application {
     fn plugin_arrangement(
         &self,
         entries: Vec<icebreak_plugin_api::call::RailEntry>,
-    ) -> Result<Vec<icebreak_app_state::chat::ArrangedEntry>, String> {
+    ) -> Result<Vec<icebreak_protocol::chat::ArrangedEntry>, String> {
         let joined: Vec<&str> = self
             .state
             .servers
@@ -388,7 +388,7 @@ impl PluginsAccountActions for Application {
                     .ok()
             })
             .collect();
-        let mut fresh = 1u64 + (icebreak_app_state::clock::now_ms() % 4_000_000_000);
+        let mut fresh = 1u64 + (icebreak_text::clock::now_ms() % 4_000_000_000);
         let mut placed: Vec<String> = Vec::new();
         let mut arranged = Vec::new();
         for entry in entries {
@@ -409,7 +409,7 @@ impl PluginsAccountActions for Application {
             }
             let Some(folder) = entry.folder else {
                 for server in servers {
-                    arranged.push(icebreak_app_state::chat::ArrangedEntry {
+                    arranged.push(icebreak_protocol::chat::ArrangedEntry {
                         servers: vec![server],
                         ..Default::default()
                     });
@@ -445,7 +445,7 @@ impl PluginsAccountActions for Application {
                     .map_err(|why| format!("a folder's name: {why}"))?;
             }
             icebreak_plugin_api::text::check_colour("a folder's colour", folder.colour.as_deref())?;
-            arranged.push(icebreak_app_state::chat::ArrangedEntry {
+            arranged.push(icebreak_protocol::chat::ArrangedEntry {
                 folder: id,
                 name,
                 color: folder
@@ -457,7 +457,7 @@ impl PluginsAccountActions for Application {
         }
         for guild in joined {
             if !placed.iter().any(|known| known == guild) {
-                arranged.push(icebreak_app_state::chat::ArrangedEntry {
+                arranged.push(icebreak_protocol::chat::ArrangedEntry {
                     servers: vec![guild.to_owned()],
                     ..Default::default()
                 });
@@ -472,7 +472,7 @@ impl PluginsAccountActions for Application {
 pub fn invite_code(given: &str) -> Option<String> {
     #[cfg(feature = "discord")]
     {
-        icebreak_discord::invite::typed_code(given.trim()).map(str::to_owned)
+        icebreak_discord_proto::invite::typed_code(given.trim()).map(str::to_owned)
     }
     #[cfg(not(feature = "discord"))]
     {

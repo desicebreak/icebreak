@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn roles_lock_what_ranks_at_or_above_her_highest() {
-    use icebreak_discord::ready::permission;
+    use icebreak_discord_proto::ready::permission;
     let mut app = roles_page();
     let rules = app.role_rules("discord:10");
     assert_eq!(rules.lock("40", 3), Some(RoleLock::Higher));
@@ -270,7 +270,7 @@ fn integrations_asks_only_for_what_this_account_may_see() {
             "id": "20",
             "name": "Mods",
             "position": 2,
-            "permissions": icebreak_discord::ready::permission::MANAGE_WEBHOOKS.to_string(),
+            "permissions": icebreak_discord_proto::ready::permission::MANAGE_WEBHOOKS.to_string(),
         }));
     });
     assert_eq!(
@@ -310,7 +310,9 @@ fn integrations_asks_only_for_what_this_account_may_see() {
 
 #[test]
 fn integrations_makes_webhooks_and_asks_before_deleting_one() {
-    use crate::chat::{ServerSettingsExtraAction, ServerSettingsExtraOutcome, ServerWebhook};
+    use icebreak_protocol::chat::{
+        ServerSettingsExtraAction, ServerSettingsExtraOutcome, ServerWebhook,
+    };
 
     let mut app = managing();
     app.state.discord_online = true;
@@ -385,7 +387,9 @@ fn integrations_makes_webhooks_and_asks_before_deleting_one() {
 
 #[test]
 fn server_template_makes_syncs_and_asks_before_deleting() {
-    use crate::chat::{ServerSettingsExtraAction, ServerSettingsExtraOutcome, ServerTemplate};
+    use icebreak_protocol::chat::{
+        ServerSettingsExtraAction, ServerSettingsExtraOutcome, ServerTemplate,
+    };
 
     let mut app = managing();
     app.state.discord_online = true;

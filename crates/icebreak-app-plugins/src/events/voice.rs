@@ -46,8 +46,8 @@ pub trait PluginsEventsVoice {
     /// is what keeps a busy call from flooding a plugin.
     fn plugins_voice(
         &mut self,
-        before: &icebreak_app_state::voice::State,
-        after: &icebreak_app_state::voice::State,
+        before: &icebreak_model::voice::State,
+        after: &icebreak_model::voice::State,
     );
     /// Tells the plugins subscribed to `speaking` who started and who stopped,
     /// which is what `discord_audio` hears in the call's frames.
@@ -57,8 +57,8 @@ pub trait PluginsEventsVoice {
     /// hundred. Nothing is built while nobody subscribed.
     fn plugins_speaking(
         &mut self,
-        before: &icebreak_app_state::voice::State,
-        after: &icebreak_app_state::voice::State,
+        before: &icebreak_model::voice::State,
+        after: &icebreak_model::voice::State,
     );
 }
 impl PluginsEventsVoice for Application {
@@ -313,8 +313,8 @@ impl PluginsEventsVoice for Application {
 
     fn plugins_voice(
         &mut self,
-        before: &icebreak_app_state::voice::State,
-        after: &icebreak_app_state::voice::State,
+        before: &icebreak_model::voice::State,
+        after: &icebreak_model::voice::State,
     ) {
         if !self.plugins_on() {
             return;
@@ -381,8 +381,8 @@ impl PluginsEventsVoice for Application {
 
     fn plugins_speaking(
         &mut self,
-        before: &icebreak_app_state::voice::State,
-        after: &icebreak_app_state::voice::State,
+        before: &icebreak_model::voice::State,
+        after: &icebreak_model::voice::State,
     ) {
         let Some(plugins) = self.state.plugins.as_ref() else {
             return;

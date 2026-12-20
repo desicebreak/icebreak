@@ -7,15 +7,15 @@ use super::*;
 fn a_room_shows_beside_the_friends_list() {
     use icebreak_app_state::plugins::state::AppCall;
     let mut app = unread_and_a_discord_dm();
-    app.apply(Event::Rooms(icebreak_app_state::chat::RoomIndex {
+    app.apply(Event::Rooms(icebreak_model::chat::RoomIndex {
         rooms: vec![
-            icebreak_app_state::chat::ChatRoom {
-                network: icebreak_app_state::network::Network::Discord,
+            icebreak_model::chat::ChatRoom {
+                network: icebreak_model::network::Network::Discord,
                 person: Some("7".into()),
                 ..preview_room("discord:@me:7", "Sam", true, 2)
             },
-            icebreak_app_state::chat::ChatRoom {
-                network: icebreak_app_state::network::Network::Discord,
+            icebreak_model::chat::ChatRoom {
+                network: icebreak_model::network::Network::Discord,
                 person: Some("8".into()),
                 ..preview_room("discord:@me:8", "Kai", true, 2)
             },
@@ -63,8 +63,7 @@ fn a_room_shows_beside_the_friends_list() {
 fn a_click_on_a_plugins_notification_opens_its_room() {
     let mut app = unread_and_a_discord_dm();
     let click = |room: &str| {
-        icebreak_app_state::plugins::ui::Click::asked(Some(room.into()), Some("r1".into()))
-            .map(Box::new)
+        icebreak_plugins_ui::ui::Click::asked(Some(room.into()), Some("r1".into())).map(Box::new)
     };
     let (effects, answer) = app.plugins_call(
         &plugin(),
@@ -82,7 +81,7 @@ fn a_click_on_a_plugins_notification_opens_its_room() {
     assert!(alert.title.ends_with(" plugin"), "{}", alert.title);
     assert_eq!(
         alert.plugin,
-        Some(icebreak_app_state::chat::PluginAlert {
+        Some(icebreak_protocol::chat::PluginAlert {
             plugin: plugin().to_string(),
             click: true,
             id: "r1".into(),
@@ -105,7 +104,7 @@ fn a_click_on_a_plugins_notification_opens_its_room() {
 
     assert_ne!(app.state.selected.as_deref(), Some("discord:@me:7"));
     app.dispatch(AppAction::PluginInput(
-        icebreak_app_state::plugins::Input::Clicked {
+        icebreak_plugins_ui::Input::Clicked {
             plugin: plugin().to_string(),
             notification: true,
             id: "r1".into(),
@@ -163,7 +162,7 @@ fn a_plugin_starts_a_reply_and_an_edit() {
 #[test]
 fn a_plugin_reads_the_reactions_the_open_timeline_holds() {
     let mut message = a_message("m1");
-    message.reactions = vec![icebreak_app_state::chat::Reaction {
+    message.reactions = vec![icebreak_model::chat::Reaction {
         key: "👍".into(),
         count: 2,
         mine: true,
@@ -198,9 +197,9 @@ fn a_plugin_reads_the_reactions_the_open_timeline_holds() {
 #[test]
 fn a_plugin_changes_a_server_only_where_the_person_may() {
     let mut app = connected();
-    app.apply(Event::Rooms(icebreak_app_state::chat::RoomIndex {
+    app.apply(Event::Rooms(icebreak_model::chat::RoomIndex {
         rooms: vec![preview_room("dm", "DM", true, 2)],
-        servers: vec![icebreak_app_state::chat::ChatServer {
+        servers: vec![icebreak_model::chat::ChatServer {
             id: "discord:10".into(),
             name: "Friends".into(),
             discord: true,
@@ -245,7 +244,7 @@ fn a_decorator_is_told_the_author_by_id() {
     message.sender = "discord:2222".into();
     message.author = "Bob".into();
     message.body = "hi :pog:".into();
-    message.emoji = vec![icebreak_app_state::chat::CustomEmoji {
+    message.emoji = vec![icebreak_model::chat::CustomEmoji {
         text: ":pog:".into(),
         id: "10".into(),
         animated: false,
@@ -297,12 +296,12 @@ fn a_plugin_is_given_the_accounts_own_id() {
 #[test]
 fn a_reaction_takes_every_shape_and_adds_only_when_asked() {
     let mut message = a_message("m1");
-    message.reactions = vec![icebreak_app_state::chat::Reaction {
+    message.reactions = vec![icebreak_model::chat::Reaction {
         key: "👍".into(),
         count: 2,
         mine: true,
     }];
-    message.emoji = vec![icebreak_app_state::chat::CustomEmoji {
+    message.emoji = vec![icebreak_model::chat::CustomEmoji {
         text: ":pog:".into(),
         id: "10".into(),
         animated: true,
@@ -346,9 +345,9 @@ fn a_reaction_takes_every_shape_and_adds_only_when_asked() {
 #[test]
 fn a_server_is_reached_by_its_bare_id() {
     let mut app = connected();
-    app.apply(Event::Rooms(icebreak_app_state::chat::RoomIndex {
+    app.apply(Event::Rooms(icebreak_model::chat::RoomIndex {
         rooms: vec![preview_room("dm", "DM", true, 2)],
-        servers: vec![icebreak_app_state::chat::ChatServer {
+        servers: vec![icebreak_model::chat::ChatServer {
             id: "discord:10".into(),
             name: "Friends".into(),
             discord: true,

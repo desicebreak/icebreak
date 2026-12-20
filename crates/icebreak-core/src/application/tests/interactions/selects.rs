@@ -1,12 +1,11 @@
 use super::*;
+use icebreak_model::chat::{Card, CardRow};
 
 #[cfg(feature = "discord")]
 #[test]
 fn message_and_modal_channel_selects_only_offer_allowed_types() {
-    use icebreak_discord::{
-        ready::{Category, Channel, Server},
-        service::Snapshot,
-    };
+    use icebreak_discord_api::service::Snapshot;
+    use icebreak_discord_proto::ready::{Category, Channel, Server};
     let mut app = Application {
         discord: Some(Arc::new(Snapshot {
             user_id: Some("me".into()),
@@ -59,8 +58,8 @@ fn message_and_modal_channel_selects_only_offer_allowed_types() {
     app.state.selected = Some("discord:10:0".into());
     app.state.messages = Arc::new(vec![Arc::new(ChatMessage {
         item: "d:1".into(),
-        cards: vec![chat::Card {
-            rows: vec![chat::CardRow::Select {
+        cards: vec![Card {
+            rows: vec![CardRow::Select {
                 text: "Text channel".into(),
                 disabled: false,
                 kind: 8,
@@ -125,7 +124,9 @@ fn message_and_modal_channel_selects_only_offer_allowed_types() {
 #[cfg(feature = "discord")]
 fn nonce_uses_discord_snowflake_format() {
     let nonce = interaction_nonce().parse::<u64>().unwrap();
-    let current = icebreak_discord::message::nonce().parse::<u64>().unwrap();
+    let current = icebreak_discord_proto::message::nonce()
+        .parse::<u64>()
+        .unwrap();
     assert_eq!(nonce & ((1 << 22) - 1), 0);
     assert!(nonce <= current);
     assert!(current - nonce < (1 << 22) * 1000);

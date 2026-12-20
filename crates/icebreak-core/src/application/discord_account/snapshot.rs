@@ -1,14 +1,24 @@
 //! The linked Discord account: what a Discord snapshot says about the account and its lists.
 
 use crate::application::prelude::*;
-use crate::application::*;
+use icebreak_app_account::prelude::*;
+use icebreak_app_admin::prelude::*;
+use icebreak_app_expressions::prelude::*;
+#[cfg(feature = "plugins")]
+use icebreak_app_plugins::prelude::*;
+use icebreak_app_state::prelude::*;
+use icebreak_model::chat::{Blocked, CustomStatus, Friend, FriendRequest, Playing, ServerPrivacy};
+use icebreak_protocol::chat::Alert;
 
 #[doc(hidden)]
 pub trait DiscordSnapshots {
     fn list_discord(&mut self) -> Vec<Effect>;
     /// Shows what a Discord snapshot says about the account and its lists.
     #[cfg(feature = "discord")]
-    fn show_snapshot(&mut self, snapshot: Arc<icebreak_discord::service::Snapshot>) -> Vec<Effect>;
+    fn show_snapshot(
+        &mut self,
+        snapshot: Arc<icebreak_discord_api::service::Snapshot>,
+    ) -> Vec<Effect>;
 }
 
 #[cfg(feature = "discord")]
@@ -75,7 +85,7 @@ impl DiscordSnapshots for Application {
                     && self.state.voice.room.as_ref() != Some(&room.id)
                 {
                     let caller = room.people.first();
-                    effects.push(Effect::Notify(chat::Alert {
+                    effects.push(Effect::Notify(Alert {
                         plugin: None,
                         room: room.id.clone(),
                         title: room.name.clone(),
@@ -106,12 +116,16 @@ impl DiscordSnapshots for Application {
     }
 
     #[cfg(feature = "discord")]
-    fn show_snapshot(&mut self, snapshot: Arc<icebreak_discord::service::Snapshot>) -> Vec<Effect> {
+    fn show_snapshot(
+        &mut self,
+        snapshot: Arc<icebreak_discord_api::service::Snapshot>,
+    ) -> Vec<Effect> {
         let connections_changed = snapshot.connections_changed;
-        self.state.discord_online = snapshot.status == icebreak_discord::service::Status::Online;
+        self.state.discord_online =
+            snapshot.status == icebreak_discord_api::service::Status::Online;
         self.state.discord_stopped = match &snapshot.status {
-            icebreak_discord::service::Status::Stopped { reason, relink } => {
-                Some(crate::application::DiscordStopped {
+            icebreak_discord_api::service::Status::Stopped { reason, relink } => {
+                Some(icebreak_app_state::DiscordStopped {
                     reason: reason.clone(),
                     relink: *relink,
                 })
@@ -121,7 +135,7 @@ impl DiscordSnapshots for Application {
         // The account is ready when Discord's gateway first says so, which is
         // the moment `startup_timing` measures to.
         if self.state.discord_online {
-            crate::startup::ready();
+            icebreak_app_state::startup::ready();
             #[cfg(feature = "plugins")]
             self.plugins_startup_timing();
         }
@@ -133,7 +147,7 @@ impl DiscordSnapshots for Application {
         // Without Matrix, the account is Discord's.
         #[cfg(not(feature = "matrix"))]
         {
-            use icebreak_discord::service::Status;
+            use icebreak_discord_api::service::Status;
             self.state.online = self.state.discord_online;
             if let Some(account) = &snapshot.account {
                 self.state.account_name = Some(account.name.clone());
@@ -170,12 +184,13 @@ impl DiscordSnapshots for Application {
         {
             self.plugins_account_ready(&user, trusted);
         }
-        self.state.discord_presence = crate::chat::AccountPresence::from_wire(&snapshot.presence);
+        self.state.discord_presence =
+            icebreak_model::chat::AccountPresence::from_wire(&snapshot.presence);
         if !Arc::ptr_eq(&self.state.discord_friends, &snapshot.friends) {
             self.state.discord_friends = snapshot.friends.clone();
             self.state.people_changed();
         }
-        use icebreak_discord::service::Snapshot;
+        use icebreak_discord_api::service::Snapshot;
         // The tracker shares each list of people between snapshots while it
         // stays the same, so one the last snapshot shared shows already.
         let earlier = self.discord.as_deref();
@@ -186,7 +201,7 @@ impl DiscordSnapshots for Application {
             self.state.discord_blocked = snapshot
                 .blocked_list
                 .iter()
-                .map(|blocked| chat::Blocked {
+                .map(|blocked| Blocked {
                     id: blocked.user_id.clone(),
                     name: blocked.name.clone(),
                     username: blocked.username.clone(),
@@ -199,7 +214,7 @@ impl DiscordSnapshots for Application {
             self.state.discord_ignored_list = snapshot
                 .ignored_list
                 .iter()
-                .map(|ignored| chat::Blocked {
+                .map(|ignored| Blocked {
                     id: ignored.user_id.clone(),
                     name: ignored.name.clone(),
                     username: ignored.username.clone(),
@@ -233,7 +248,7 @@ impl DiscordSnapshots for Application {
             && let Some(guild) = discord::parse_server(&dialog.server)
         {
             let p = snapshot.privacy.for_server(guild);
-            dialog.privacy = chat::ServerPrivacy {
+            dialog.privacy = ServerPrivacy {
                 direct_messages: p.direct_messages,
                 message_requests: p.message_requests,
                 activity_status: p.activity_status,
@@ -246,7 +261,7 @@ impl DiscordSnapshots for Application {
             self.state.friends = snapshot
                 .friend_list
                 .iter()
-                .map(|friend| chat::Friend {
+                .map(|friend| Friend {
                     id: friend.user_id.clone(),
                     name: friend.name.clone(),
                     nickname: friend.nickname.clone(),
@@ -261,20 +276,16 @@ impl DiscordSnapshots for Application {
                 .collect();
             self.state.people_changed();
         }
-        self.state.custom_status =
-            snapshot
-                .custom_status
-                .as_ref()
-                .map(|custom| chat::CustomStatus {
-                    text: custom.text.clone(),
-                    emoji: custom.emoji_name.clone(),
-                    emoji_id: custom.emoji_id.clone(),
-                    expires_at_ms: custom.expires_at_ms,
-                });
+        self.state.custom_status = snapshot.custom_status.as_ref().map(|custom| CustomStatus {
+            text: custom.text.clone(),
+            emoji: custom.emoji_name.clone(),
+            emoji_id: custom.emoji_id.clone(),
+            expires_at_ms: custom.expires_at_ms,
+        });
         self.state.discord_show_game = snapshot.show_game;
         self.state.soundboard_volume = snapshot
             .soundboard_volume
-            .unwrap_or(icebreak_discord::soundboard::DEFAULT_VOLUME);
+            .unwrap_or(icebreak_discord_proto::soundboard::DEFAULT_VOLUME);
         if changed(|a, b| Arc::ptr_eq(&a.join_sounds, &b.join_sounds)) {
             self.state.join_sounds = snapshot
                 .join_sounds
@@ -295,7 +306,7 @@ impl DiscordSnapshots for Application {
         if shown.map(|shown| (shown.name.as_str(), shown.started_ms))
             != playing.map(|playing| (playing.name.as_str(), playing.started_ms))
         {
-            self.state.discord_playing = playing.map(|playing| chat::Playing {
+            self.state.discord_playing = playing.map(|playing| Playing {
                 name: playing.name.clone(),
                 started_ms: playing.started_ms,
             });
@@ -304,7 +315,7 @@ impl DiscordSnapshots for Application {
             self.state.friend_requests = snapshot
                 .friend_requests
                 .iter()
-                .map(|request| chat::FriendRequest {
+                .map(|request| FriendRequest {
                     id: request.user_id.clone(),
                     name: request.name.clone(),
                     avatar: Some(request.avatar.clone()),
@@ -398,7 +409,7 @@ impl DiscordAccountHelpers for Application {
                     return None;
                 }
                 prefetched.insert(url.clone());
-                (!icebreak_discord::cache::picture_is_kept(url)).then(|| url.clone())
+                (!icebreak_discord_api::cache::picture_is_kept(url)).then(|| url.clone())
             })
             .collect();
         (!icons.is_empty()).then_some(Effect::Backend(Command::Discord(

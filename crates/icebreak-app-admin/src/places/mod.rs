@@ -5,11 +5,12 @@
 
 use crate::prelude::*;
 use crate::*;
-use icebreak_app_state::chat::{ChannelKind, ChannelSettings, Permission, ServerNotifications};
 use icebreak_app_state::state::places::{
     CHANNEL_NAME_LIMIT, CHANNEL_TOPIC_LIMIT, ChannelAsk, ChannelDialog, FIRST_INVITE, HEADER,
     INVITE_AGES, INVITE_USES, InviteDialog, LeaveDialog, SLOWMODES, ServerPrivacyDialog,
 };
+use icebreak_model::chat::ServerPrivacy;
+use icebreak_model::chat::{ChannelKind, ChannelSettings, Permission, ServerNotifications};
 
 mod channels;
 mod helpers;
@@ -30,7 +31,7 @@ pub trait PlacesQueries {
     /// Discord's dropdown lists, in that order, so the two agree.
     fn header_choices(&self, server: &str) -> Vec<MenuChoice>;
     /// This account's effective privacy settings for a Discord server.
-    fn server_privacy(&self, server: &str) -> chat::ServerPrivacy;
+    fn server_privacy(&self, server: &str) -> ServerPrivacy;
     /// Whether this account may create a channel in a category, for the "+" on
     /// its heading.
     fn may_create_channel(&self, category: &str) -> bool;
@@ -118,17 +119,17 @@ impl PlacesQueries for Application {
             .collect()
     }
 
-    fn server_privacy(&self, server: &str) -> chat::ServerPrivacy {
+    fn server_privacy(&self, server: &str) -> ServerPrivacy {
         #[cfg(feature = "discord")]
         {
             let Some(guild) = discord::parse_server(server) else {
-                return chat::ServerPrivacy::default();
+                return ServerPrivacy::default();
             };
             let Some(snapshot) = self.discord.as_deref() else {
-                return chat::ServerPrivacy::default();
+                return ServerPrivacy::default();
             };
             let p = snapshot.privacy.for_server(guild);
-            chat::ServerPrivacy {
+            ServerPrivacy {
                 direct_messages: p.direct_messages,
                 message_requests: p.message_requests,
                 activity_status: p.activity_status,
@@ -138,7 +139,7 @@ impl PlacesQueries for Application {
         #[cfg(not(feature = "discord"))]
         {
             let _ = server;
-            chat::ServerPrivacy::default()
+            ServerPrivacy::default()
         }
     }
 
@@ -207,8 +208,8 @@ impl PlacesQueries for Application {
 
     fn invite_channel(&self, place: &str) -> Option<String> {
         let invitable = |room: &str| {
-            self.may(room, chat::Permission::ViewChannel)
-                && self.may(room, chat::Permission::CreateInvite)
+            self.may(room, Permission::ViewChannel)
+                && self.may(room, Permission::CreateInvite)
                 && !self.state.is_category(room)
         };
         let server = self
@@ -281,7 +282,7 @@ impl PlacesQueries for Application {
                 .map(Arc::as_ref)
                 .filter(|server| server.discord && !server.unavailable)
                 .filter(|server| discord::parse_server(&server.id) != shown_in)
-                .filter(|server| self.may(&server.id, chat::Permission::CreateInvite))
+                .filter(|server| self.may(&server.id, Permission::CreateInvite))
                 .filter(|server| self.person_invite_channel(&server.id).is_some())
                 .collect()
         }

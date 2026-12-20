@@ -1,4 +1,5 @@
 use super::*;
+use icebreak_model::chat::{Card, Delivery};
 
 #[test]
 fn typing_shows_for_the_open_conversation() {
@@ -324,8 +325,8 @@ fn suppressing_previews_keeps_the_messages_own_components() {
     let mut sample = message("d:10", true);
     sample.can_suppress_embeds = true;
     sample.cards = vec![
-        chat::Card::default(),
-        chat::Card {
+        Card::default(),
+        Card {
             from_embed: true,
             ..Default::default()
         },
@@ -337,7 +338,7 @@ fn suppressing_previews_keeps_the_messages_own_components() {
 
     app.dispatch(Action::SuppressEmbeds("d:10".into()));
     let updated = &app.state.messages[0];
-    assert_eq!(updated.cards, [chat::Card::default()]);
+    assert_eq!(updated.cards, [Card::default()]);
     assert!(!updated.can_suppress_embeds);
 }
 
@@ -385,7 +386,7 @@ fn only_an_answer_only_this_account_sees_is_dismissed() {
 fn deletion_needs_confirmation_and_queue_actions_need_a_pending_message() {
     let mut app = connected();
     let mut pending = message("t:txn", true);
-    pending.delivery = chat::Delivery::Failed;
+    pending.delivery = Delivery::Failed;
     app.apply(Event::Timeline {
         room: "dm".into(),
         messages: timeline(vec![

@@ -184,7 +184,9 @@ fn a_plugin_loaded_from_a_folder_may_reach_its_hosts_at_once() {
         1 << 20,
     ));
     match outcome {
-        Ok(crate::network::Outcome::Done(answer)) => assert_eq!(answer.response.status, 200),
+        Ok(icebreak_plugins_store::network::Outcome::Done(answer)) => {
+            assert_eq!(answer.response.status, 200);
+        }
         other => panic!("the folder plugin's request didn't go: {other:?}"),
     }
 }
@@ -199,9 +201,9 @@ fn the_samples_manifests_read_and_their_interface_changes_all_apply() {
         let text = std::fs::read_to_string(root.join(sample).join("icebreak-plugin.toml"))
             .expect("the sample's manifest");
         PluginManifest::parse(&text).unwrap_or_else(|error| panic!("{sample}: {error}"));
-        let manifest =
-            crate::Manifest::parse(&text).unwrap_or_else(|error| panic!("{sample}: {error}"));
-        let checked = crate::ui::check(&manifest);
+        let manifest = icebreak_plugins_ui::Manifest::parse(&text)
+            .unwrap_or_else(|error| panic!("{sample}: {error}"));
+        let checked = icebreak_plugins_ui::ui::check(&manifest);
         assert!(
             checked.refused.is_empty(),
             "{sample}: {:?}",

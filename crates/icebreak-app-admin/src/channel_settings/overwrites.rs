@@ -2,15 +2,15 @@
 //! them, and those the draft changes, whole.
 
 #[cfg(test)]
-use icebreak_app_state::chat::ChannelOverwrite;
-#[cfg(test)]
-use icebreak_app_state::chat::OverwriteChange;
-#[cfg(test)]
 use icebreak_app_state::state::channel_settings::overwrites::OverwriteRules;
 #[cfg(test)]
 use icebreak_app_state::state::channel_settings::overwrites::OverwriteState;
 #[cfg(test)]
 use icebreak_app_state::state::channel_settings::overwrites::Overwrites;
+#[cfg(test)]
+use icebreak_protocol::chat::ChannelOverwrite;
+#[cfg(test)]
+use icebreak_protocol::chat::OverwriteChange;
 
 #[cfg(test)]
 mod tests {

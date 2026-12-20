@@ -22,18 +22,18 @@ use std::sync::{Arc, Mutex, PoisonError};
 use futures_util::StreamExt;
 use futures_util::future::BoxFuture;
 use futures_util::stream;
-use icebreak_core::plugins::grants::{Ask, Grants, Lasts};
-use icebreak_core::plugins::network::{
-    Answer, Asking, ConnectPlan, MAX_INLINE_BODY_BYTES, NetworkGate, Outcome, Resolver, Served,
-    Transport, address_problem, is_discord_host, read_cap,
-};
-use icebreak_core::plugins::permissions::{self, SendPath};
 use icebreak_plugin_api::PluginId;
 use icebreak_plugin_api::PluginManifest;
 use icebreak_plugin_api::call::HttpRequest;
 use icebreak_plugin_api::capability::{Capability, HostPattern, Permissions};
 use icebreak_plugin_api::event::{EventEnvelope, EventKind, Network, SubscriptionFilter};
 use icebreak_plugin_api::limits;
+use icebreak_plugins_store::grants::{Ask, Grants, Lasts};
+use icebreak_plugins_store::network::{
+    Answer, Asking, ConnectPlan, MAX_INLINE_BODY_BYTES, NetworkGate, Outcome, Resolver, Served,
+    Transport, address_problem, is_discord_host, read_cap,
+};
+use icebreak_plugins_store::permissions::{self, SendPath};
 use tokio::sync::Semaphore;
 
 /// The plugin every fixture declares.

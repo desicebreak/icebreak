@@ -54,8 +54,8 @@ impl SlashHelpers for Application {
             let query = query.to_ascii_lowercase();
             // A plugin turned off where the composer is offers nothing there.
             let place = self.state.selected.as_deref().map_or(
-                icebreak_app_state::plugins::scopes::Place::Unscoped,
-                icebreak_app_state::plugins::scopes::Place::of_room,
+                icebreak_plugins_store::scopes::Place::Unscoped,
+                icebreak_plugins_store::scopes::Place::of_room,
             );
             return plugins
                 .commands_named()

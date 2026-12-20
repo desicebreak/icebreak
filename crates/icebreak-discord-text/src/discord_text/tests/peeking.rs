@@ -1,4 +1,5 @@
 use super::*;
+use icebreak_model::chat::{MentionsQuery, SearchSort, Searched};
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs testing/fake_discord.ts and ICEBREAK_DISCORD_TEST_SERVER"]
@@ -30,7 +31,7 @@ async fn peeking_shows_the_newest_messages_and_keeps_nothing() {
     .await
     .expect("timed out waiting for Discord")
     .unwrap();
-    assert!(!asked.is_empty() && asked.len() <= crate::chat::PEEK_MESSAGES);
+    assert!(!asked.is_empty() && asked.len() <= icebreak_model::chat::PEEK_MESSAGES);
     assert!(
         asked
             .windows(2)
@@ -80,7 +81,7 @@ async fn peeking_shows_the_newest_messages_and_keeps_nothing() {
     else {
         panic!("a kept channel answers at once");
     };
-    assert!(!kept.is_empty() && kept.len() <= crate::chat::PEEK_MESSAGES);
+    assert!(!kept.is_empty() && kept.len() <= icebreak_model::chat::PEEK_MESSAGES);
     assert!(
         kept.windows(2)
             .all(|pair| pair[0].timestamp <= pair[1].timestamp)
@@ -135,7 +136,7 @@ async fn the_inbox_gets_the_messages_after_a_read_mark_oldest_first() {
     // Without a read mark: the newest, oldest first.
     let newest = ask(None).await;
     assert!(!newest.messages.is_empty());
-    assert!(newest.messages.len() <= crate::chat::INBOX_UNREADS);
+    assert!(newest.messages.len() <= icebreak_model::chat::INBOX_UNREADS);
     assert!(
         newest
             .messages
@@ -178,7 +179,7 @@ async fn a_server_channels_pins_and_search_show_its_members() {
                 if matches!(
                     event,
                     Event::Found {
-                        result: Ok(chat::Searched::Indexing { again: true }),
+                        result: Ok(Searched::Indexing { again: true }),
                         ..
                     }
                 ) {
@@ -218,13 +219,13 @@ async fn a_server_channels_pins_and_search_show_its_members() {
         Command::Discord(DiscordCommand::Search {
             place: discord::server_id(FAKE_GUILD),
             query: query.into(),
-            sort: chat::SearchSort::Newest,
+            sort: SearchSort::Newest,
             offset: 0,
         })
     };
     let found = |event| match event {
         Event::Found {
-            result: Ok(chat::Searched::Page { total, hits, .. }),
+            result: Ok(Searched::Page { total, hits, .. }),
             ..
         } => Ok((total, hits)),
         Event::Found { result, .. } => Err(format!("{result:?}")),
@@ -379,7 +380,7 @@ async fn recent_mentions_come_newest_first_with_their_rooms() {
     assert_eq!(again, mentions);
     // The filter goes with the request: in this server, without @everyone
     // and @here, the answer saying what it was for.
-    let query = chat::MentionsQuery {
+    let query = MentionsQuery {
         everyone: false,
         roles: true,
         server: Some(discord::server_id(FAKE_GUILD)),

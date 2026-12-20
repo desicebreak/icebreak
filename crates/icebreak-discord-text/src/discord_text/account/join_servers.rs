@@ -1,4 +1,5 @@
 use super::*;
+use icebreak_protocol::chat::{OnboardingData, OnboardingOption, OnboardingPrompt};
 
 pub(super) fn join_servers(
     command: Command,
@@ -71,8 +72,8 @@ pub(super) fn join_servers(
             (Ok(discord), Some(guild)) => {
                 let (discord, events) = (discord.clone(), events.clone());
                 tokio::spawn(async move {
-                    let result: Result<chat::OnboardingData, String> = async {
-                        let mut data = chat::OnboardingData::default();
+                    let result: Result<OnboardingData, String> = async {
+                        let mut data = OnboardingData::default();
                         if prompts {
                             let loaded = discord
                                 .guild_onboarding(&guild)
@@ -82,7 +83,7 @@ pub(super) fn join_servers(
                             data.prompts = loaded
                                 .prompts
                                 .into_iter()
-                                .map(|prompt| chat::OnboardingPrompt {
+                                .map(|prompt| OnboardingPrompt {
                                     id: prompt.id,
                                     title: prompt.title,
                                     single_select: prompt.single_select,
@@ -91,7 +92,7 @@ pub(super) fn join_servers(
                                     options: prompt
                                         .options
                                         .into_iter()
-                                        .map(|option| chat::OnboardingOption {
+                                        .map(|option| OnboardingOption {
                                             id: option.id,
                                             title: option.title,
                                             description: option.description,

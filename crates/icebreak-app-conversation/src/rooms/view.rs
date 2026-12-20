@@ -1,6 +1,7 @@
 //! What is on screen of a conversation: its pictures, history, selection and lists.
 
 use super::*;
+use icebreak_model::chat::sync_list;
 
 #[doc(hidden)]
 pub trait RoomsViewActions {
@@ -137,11 +138,11 @@ impl RoomsViewActions for Application {
             (self.discord_index.rooms(), self.discord_index.servers());
         #[cfg(not(feature = "discord"))]
         let (discord_rooms, discord_servers) = (std::iter::empty(), std::iter::empty());
-        let rooms = chat::sync_list(
+        let rooms = sync_list(
             &mut self.state.rooms,
             self.matrix_rooms.iter().chain(discord_rooms),
         );
-        let servers = chat::sync_list(
+        let servers = sync_list(
             &mut self.state.servers,
             self.matrix_servers.iter().chain(discord_servers),
         );

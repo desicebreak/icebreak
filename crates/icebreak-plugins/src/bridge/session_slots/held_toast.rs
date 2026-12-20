@@ -90,7 +90,7 @@ impl HeldToast {
 /// A toast's drawing (`ui.toast`): its words as the tree's one text cell,
 /// its picture an image cell before it (so the window fetches it as it
 /// fetches any plugin picture), and the rest of what the plugin gave as the
-/// tree's [`ToastCard`](crate::ui::ToastCard). It is the plugin's drawing in
+/// tree's [`ToastCard`](icebreak_plugins_ui::ui::ToastCard). It is the plugin's drawing in
 /// the toast slot named by its `key`, or by the name `fresh` gives, so it
 /// joins the plugin's other toasts rather than replacing them. What can't be
 /// drawn is the answer the caller gets.
@@ -151,7 +151,7 @@ pub(super) fn toast_output(
         if !words.is_empty() {
             rows.push(serde_json::json!({ "cells": [{ "kind": "text", "text": words }] }));
         }
-        let mut tree = match crate::ui::Tree::parse_within(
+        let mut tree = match icebreak_plugins_ui::ui::Tree::parse_within(
             &serde_json::json!({ "rows": rows }).to_string(),
             Slot::Toast.limits(),
         ) {
@@ -162,14 +162,15 @@ pub(super) fn toast_output(
                 });
             }
         };
-        tree.part =
-            crate::ui::part_id(plugin.as_str(), parts, Slot::Toast, None).unwrap_or_default();
+        tree.part = icebreak_plugins_ui::ui::part_id(plugin.as_str(), parts, Slot::Toast, None)
+            .unwrap_or_default();
         let message = request.message.filter(|message| !message.is_empty());
-        tree.click = crate::ui::Click::asked(request.room, request.id).map(|mut click| {
-            click.message = message.filter(|_| click.room.is_some());
-            Box::new(click)
-        });
-        tree.toast = Some(Box::new(crate::ui::ToastCard {
+        tree.click =
+            icebreak_plugins_ui::ui::Click::asked(request.room, request.id).map(|mut click| {
+                click.message = message.filter(|_| click.room.is_some());
+                Box::new(click)
+            });
+        tree.toast = Some(Box::new(icebreak_plugins_ui::ui::ToastCard {
             title,
             from: request
                 .from
@@ -210,7 +211,7 @@ impl Session {
         slot: Slot,
         text: &str,
         icon: &str,
-        click: Option<Box<crate::ui::Click>>,
+        click: Option<Box<icebreak_plugins_ui::ui::Click>>,
     ) -> HostReturn {
         if text.trim().is_empty() {
             return HostReturn::Error {
@@ -220,7 +221,7 @@ impl Session {
         let tree = serde_json::json!({
             "rows": [{ "cells": [{ "kind": "text", "text": text, "icon": icon }] }]
         });
-        let mut tree = match crate::ui::Tree::parse(&tree.to_string()) {
+        let mut tree = match icebreak_plugins_ui::ui::Tree::parse(&tree.to_string()) {
             Ok(tree) => tree,
             Err(reason) => {
                 return HostReturn::Denied {
@@ -229,7 +230,8 @@ impl Session {
             }
         };
         // A line names no part, so it is the first its slot has, if any.
-        tree.part = crate::ui::part_id(plugin.as_str(), parts, slot, None).unwrap_or_default();
+        tree.part = icebreak_plugins_ui::ui::part_id(plugin.as_str(), parts, slot, None)
+            .unwrap_or_default();
         tree.click = click;
         self.painting.queue(
             Instant::now(),
@@ -350,7 +352,7 @@ pub(in super::super) fn row_mark(request: &call::MarkRow) -> Result<slots::RowMa
         }
         let icon = if button.icon.is_empty() {
             String::new()
-        } else if crate::ui::ICONS.contains(&button.icon.as_str()) {
+        } else if icebreak_plugins_ui::ui::ICONS.contains(&button.icon.as_str()) {
             button.icon.clone()
         } else {
             return Err(format!("the icon `{}` isn't one of the kit's", button.icon));

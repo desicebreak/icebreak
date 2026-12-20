@@ -5,15 +5,16 @@
 
 use crate::*;
 #[cfg(feature = "discord")]
-use icebreak_app_state::chat::NotifyLevel;
-use icebreak_app_state::chat::{
-    DiscordCommand, NotificationChange, Notifications, Permission, ServerNotifications,
-    ServerPreview, ServerRole, TagServerAnswer,
-};
-#[cfg(feature = "discord")]
 use icebreak_app_state::state::server::place;
 #[cfg(feature = "discord")]
-use icebreak_discord::{notifications::Level, ready::permission};
+use icebreak_discord_proto::{notifications::Level, ready::permission};
+#[cfg(feature = "discord")]
+use icebreak_model::chat::NotifyLevel;
+use icebreak_model::chat::{
+    NotificationChange, Notifications, Permission, ServerNotifications, ServerPreview, ServerRole,
+    TagServerAnswer,
+};
+use icebreak_protocol::chat::DiscordCommand;
 
 /// What the window asks of this area.
 pub trait ServerQueries {
@@ -34,7 +35,7 @@ pub trait ServerQueries {
     /// Whether this account outranks `user`, holding `roles`, in the Discord
     /// server a place names, as kicking, banning, timing out, renaming or
     /// changing the roles of someone requires; see
-    /// [`icebreak_discord::ready::Server::outranks`].
+    /// [`icebreak_discord_proto::ready::Server::outranks`].
     fn outranks(&self, place: &str, user: &str, roles: &[String]) -> bool;
     /// The boost level of the Discord server a place names: 0 to 3.
     fn premium_tier(&self, place: &str) -> u8;
@@ -244,7 +245,7 @@ impl ServerQueries for Application {
         #[cfg(feature = "discord")]
         if let Some((server, channel, _)) = self.discord_place(place) {
             let settings = &server.marks.notifications;
-            let now = icebreak_app_state::clock::now_ms();
+            let now = icebreak_text::clock::now_ms();
             let server_level = settings.level.unwrap_or(server.default_level);
             return Some(match channel {
                 Some(channel) => {
@@ -344,7 +345,7 @@ impl ServerQueries for Application {
                     known
                         .category_permissions(id, me, roles)
                         .is_some_and(|held| {
-                            held & icebreak_discord::ready::permission::VIEW_CHANNEL != 0
+                            held & icebreak_discord_proto::ready::permission::VIEW_CHANNEL != 0
                         })
                 })
                 .collect();

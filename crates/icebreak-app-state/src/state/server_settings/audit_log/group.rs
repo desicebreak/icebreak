@@ -294,9 +294,9 @@ pub fn permission_names(bits: u64, channel: bool) -> Vec<String> {
         .iter()
         .filter(|(bit, _)| bits & (1 << bit) != 0)
         .map(|&(bit, name)| match (bit, channel) {
-            (4, true) => crate::i18n::tr("Manage Channel").to_owned(),
-            (10, true) => crate::i18n::tr("View Channel").to_owned(),
-            _ => crate::i18n::tr(name).to_owned(),
+            (4, true) => icebreak_text::i18n::tr("Manage Channel").to_owned(),
+            (10, true) => icebreak_text::i18n::tr("View Channel").to_owned(),
+            _ => icebreak_text::i18n::tr(name).to_owned(),
         })
         .collect()
 }

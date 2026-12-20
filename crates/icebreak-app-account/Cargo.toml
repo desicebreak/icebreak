@@ -15,13 +15,16 @@ workspace = true
 doctest = false
 
 [features]
-discord = ["icebreak-app-conversation/discord", "icebreak-app-state/discord", "dep:icebreak-discord"]
+discord = ["icebreak-app-conversation/discord", "icebreak-app-state/discord", "dep:icebreak-discord-proto"]
 plugins = ["discord", "icebreak-app-conversation/plugins", "icebreak-app-state/plugins"]
 test-fixtures = ["icebreak-app-conversation/test-fixtures", "icebreak-app-state/test-fixtures"]
 
 # The account area of the application, as extension traits on `Application`.
 [dependencies]
+icebreak-model = { path = "../icebreak-model" }
+icebreak-protocol = { path = "../icebreak-protocol" }
+icebreak-text = { path = "../icebreak-text" }
 icebreak-app-conversation = { path = "../icebreak-app-conversation" }
 icebreak-app-state = { path = "../icebreak-app-state" }
-icebreak-discord = { path = "../icebreak-discord", optional = true }
+icebreak-discord-proto = { path = "../icebreak-discord-proto", optional = true }
 tracing.workspace = true

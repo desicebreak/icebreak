@@ -1,6 +1,7 @@
 //! Writing a command in the composer and running it.
 
 use super::*;
+use icebreak_model::chat::Delivery;
 
 #[doc(hidden)]
 pub trait SlashActions {
@@ -419,9 +420,9 @@ impl SlashActions for Application {
                         .clone()
                         .unwrap_or_else(|| "Sending command…".into()),
                     delivery: if sent.failed.is_some() {
-                        chat::Delivery::Failed
+                        Delivery::Failed
                     } else {
-                        chat::Delivery::Sent
+                        Delivery::Sent
                     },
                     ..Default::default()
                 })

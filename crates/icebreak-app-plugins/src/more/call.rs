@@ -9,21 +9,21 @@ pub trait PluginsMoreCall {
     fn plugins_more_call(
         &mut self,
         plugin: &PluginId,
-        call: icebreak_app_state::plugins::bridge::more_calls::MoreCall,
+        call: icebreak_plugins::bridge::more_calls::MoreCall,
     ) -> (Vec<AppEffect>, HostReturn);
 }
 impl PluginsMoreCall for Application {
     fn plugins_more_call(
         &mut self,
         plugin: &PluginId,
-        call: icebreak_app_state::plugins::bridge::more_calls::MoreCall,
+        call: icebreak_plugins::bridge::more_calls::MoreCall,
     ) -> (Vec<AppEffect>, HostReturn) {
-        use icebreak_app_state::plugins::bridge::more_calls::MoreCall;
+        use icebreak_plugins::bridge::more_calls::MoreCall;
         let kind = |stream: bool| {
             if stream {
-                icebreak_app_state::volume::Kind::Stream
+                icebreak_audio::volume::Kind::Stream
             } else {
-                icebreak_app_state::volume::Kind::Voice
+                icebreak_audio::volume::Kind::Voice
             }
         };
         let bare = |person: &str| -> String {
@@ -38,22 +38,22 @@ impl PluginsMoreCall for Application {
                 stream,
                 percent,
             } => {
-                icebreak_app_state::volume::set(
+                icebreak_audio::volume::set(
                     kind(stream),
                     &bare(&person),
-                    icebreak_app_state::volume::from_slider(f32::from(percent)),
+                    icebreak_audio::volume::from_slider(f32::from(percent)),
                 );
                 (Vec::new(), HostReturn::Ok(Value::Bool(true)))
             }
             MoreCall::PersonVolume { person, stream } => {
                 let person = bare(&person);
                 let kind = kind(stream);
-                let gain = icebreak_app_state::volume::get(kind, &person);
+                let gain = icebreak_audio::volume::get(kind, &person);
                 (
                     Vec::new(),
                     HostReturn::Ok(serde_json::json!({
-                        "percent": icebreak_app_state::volume::to_slider(gain).round() as u16,
-                        "muted": icebreak_app_state::volume::muted(kind, &person),
+                        "percent": icebreak_audio::volume::to_slider(gain).round() as u16,
+                        "muted": icebreak_audio::volume::muted(kind, &person),
                     })),
                 )
             }
@@ -62,7 +62,7 @@ impl PluginsMoreCall for Application {
                     return (Vec::new(), not_in_a_call());
                 }
                 let effects = self.dispatch(icebreak_app_state::Action::Voice(
-                    icebreak_app_state::voice::Command::Video(on),
+                    icebreak_model::voice::Command::Video(on),
                 ));
                 (effects, HostReturn::Ok(Value::Bool(true)))
             }
@@ -83,7 +83,7 @@ impl PluginsMoreCall for Application {
                     Err(message) => return (Vec::new(), HostReturn::Error { message }),
                 };
                 if let Some(audio) = audio.as_deref() {
-                    use icebreak_app_state::voice::StreamAudio;
+                    use icebreak_model::voice::StreamAudio;
                     let audio = match (audio, &picked) {
                         ("off", _) => StreamAudio::Off,
                         ("window", Some(icebreak_media::stream_worker::Source::Window(window))) => {
@@ -92,13 +92,13 @@ impl PluginsMoreCall for Application {
                         _ => StreamAudio::All,
                     };
                     effects.extend(self.dispatch(icebreak_app_state::Action::Voice(
-                        icebreak_app_state::voice::Command::StreamAudio(audio),
+                        icebreak_model::voice::Command::StreamAudio(audio),
                     )));
                 }
                 if let Some(picked) = picked {
                     icebreak_media::stream_worker::pick(picked);
                 }
-                use icebreak_app_state::voice::{Resolution, StreamQuality};
+                use icebreak_model::voice::{Resolution, StreamQuality};
                 let last = self.state.voice.quality;
                 let resolution = match resolution.as_deref() {
                     Some("480") => Resolution::P480,
@@ -114,7 +114,7 @@ impl PluginsMoreCall for Application {
                     ..last
                 };
                 effects.extend(self.dispatch(icebreak_app_state::Action::Voice(
-                    icebreak_app_state::voice::Command::GoLive {
+                    icebreak_model::voice::Command::GoLive {
                         quality,
                         effective_resolution: resolution,
                     },
@@ -123,7 +123,7 @@ impl PluginsMoreCall for Application {
             }
             MoreCall::StopLive => {
                 let effects = self.dispatch(icebreak_app_state::Action::Voice(
-                    icebreak_app_state::voice::Command::StopLive,
+                    icebreak_model::voice::Command::StopLive,
                 ));
                 (effects, HostReturn::Ok(Value::Bool(true)))
             }
@@ -142,14 +142,14 @@ impl PluginsMoreCall for Application {
                 // Kept with the plugin's other asks of Icebreak's surfaces,
                 // which go when it stops.
                 let links = (asked.ask_masked.is_some()).then_some(
-                    icebreak_app_state::plugins::prefs::LinkOptions {
+                    icebreak_plugins_ui::prefs::LinkOptions {
                         ask_masked: asked.ask_masked,
                     },
                 );
                 if let Some(slots) = self.state.plugin_slots.as_mut() {
-                    slots.apply(icebreak_app_state::plugins::slots::Output::Pref {
+                    slots.apply(icebreak_plugins_ui::slots::Output::Pref {
                         plugin: plugin.to_string(),
-                        pref: icebreak_app_state::plugins::prefs::Pref::Links(links),
+                        pref: icebreak_plugins_ui::prefs::Pref::Links(links),
                     });
                 }
                 (Vec::new(), HostReturn::Ok(Value::Bool(true)))
@@ -204,16 +204,14 @@ impl PluginsMoreCall for Application {
             MoreCall::PrivacyRequest(asked) => {
                 // Kept with the plugin's other asks, which go when it stops;
                 // the window works streamer mode out from them as it draws.
-                let ask = asked
-                    .on
-                    .map(|on| icebreak_app_state::plugins::prefs::PrivacyAsk {
-                        on,
-                        reason: asked.reason,
-                    });
+                let ask = asked.on.map(|on| icebreak_plugins_ui::prefs::PrivacyAsk {
+                    on,
+                    reason: asked.reason,
+                });
                 if let Some(slots) = self.state.plugin_slots.as_mut() {
-                    slots.apply(icebreak_app_state::plugins::slots::Output::Pref {
+                    slots.apply(icebreak_plugins_ui::slots::Output::Pref {
                         plugin: plugin.to_string(),
-                        pref: icebreak_app_state::plugins::prefs::Pref::Privacy(ask),
+                        pref: icebreak_plugins_ui::prefs::Pref::Privacy(ask),
                     });
                 }
                 (Vec::new(), HostReturn::Ok(Value::Bool(true)))
@@ -223,10 +221,10 @@ impl PluginsMoreCall for Application {
             // closed list, and nothing protected. One wrong id refuses the
             // call, so a plugin can't hide half of what it meant to.
             MoreCall::UiHideParts(asked) => {
-                use icebreak_app_state::plugins::ui::Part;
+                use icebreak_plugins_ui::ui::Part;
                 let mut parts: Vec<Part> = Vec::new();
                 for id in &asked.parts {
-                    let part = if icebreak_app_state::plugins::ui::protected_part(id) {
+                    let part = if icebreak_plugins_ui::ui::protected_part(id) {
                         Err(format!("no plugin can hide `{id}`"))
                     } else {
                         match Part::from_id(id) {
@@ -249,17 +247,14 @@ impl PluginsMoreCall for Application {
                         Err(message) => return (Vec::new(), HostReturn::Error { message }),
                     }
                 }
-                self.plugins_set_look(
-                    plugin,
-                    icebreak_app_state::plugins::prefs::Pref::HiddenParts(parts),
-                )
+                self.plugins_set_look(plugin, icebreak_plugins_ui::prefs::Pref::HiddenParts(parts))
             }
             // Colours are checked as a manifest's `ui.colors` are: Icebreak's
             // tokens, none of the locked ones, `#rgb`, `#rrggbb` or
             // `#rrggbbaa`. The window leaves out one that would make text
             // hard to read, as it does a manifest's.
             MoreCall::UiSetColors(asked) => {
-                use icebreak_app_state::plugins::ui::{COLOURS, LOCKED_COLOURS, parse_colour};
+                use icebreak_plugins_ui::ui::{COLOURS, LOCKED_COLOURS, parse_colour};
                 let mut colours: Vec<(&'static str, u32)> = Vec::new();
                 for (name, value) in &asked.colors {
                     if LOCKED_COLOURS.contains(&name.as_str()) {
@@ -294,10 +289,7 @@ impl PluginsMoreCall for Application {
                     };
                     colours.push((token, colour));
                 }
-                self.plugins_set_look(
-                    plugin,
-                    icebreak_app_state::plugins::prefs::Pref::Colours(colours),
-                )
+                self.plugins_set_look(plugin, icebreak_plugins_ui::prefs::Pref::Colours(colours))
             }
             // The person's own theme, as the window last reported it
             // ([`Action::ThemeColours`]): what a plugin derives its colours
@@ -323,15 +315,15 @@ impl PluginsMoreCall for Application {
             // Discord hears the absence again under the new options.
             MoreCall::PresenceIdleOptions(asked) => {
                 let options = (asked.after_minutes.is_some() || asked.stay).then_some(
-                    icebreak_app_state::plugins::prefs::IdleOptions {
+                    icebreak_plugins_ui::prefs::IdleOptions {
                         after_minutes: asked.after_minutes,
                         stay: asked.stay,
                     },
                 );
                 let changed = self.state.plugin_slots.as_mut().is_some_and(|slots| {
-                    slots.apply(icebreak_app_state::plugins::slots::Output::Pref {
+                    slots.apply(icebreak_plugins_ui::slots::Output::Pref {
                         plugin: plugin.to_string(),
-                        pref: icebreak_app_state::plugins::prefs::Pref::Idle(options),
+                        pref: icebreak_plugins_ui::prefs::Pref::Idle(options),
                     })
                 });
                 let effects = if changed {
@@ -352,23 +344,22 @@ impl PluginsMoreCall for Application {
             // which go when it stops; the window draws them from there.
             MoreCall::UiSetTabs(asked) => self.plugins_set_look(
                 plugin,
-                icebreak_app_state::plugins::prefs::Pref::Tabs(Some(
-                    icebreak_app_state::plugins::prefs::TabStrip::from_call(&asked),
+                icebreak_plugins_ui::prefs::Pref::Tabs(Some(
+                    icebreak_plugins_ui::prefs::TabStrip::from_call(&asked),
                 )),
             ),
             MoreCall::UiClearTabs(_) => {
-                self.plugins_set_look(plugin, icebreak_app_state::plugins::prefs::Pref::Tabs(None))
+                self.plugins_set_look(plugin, icebreak_plugins_ui::prefs::Pref::Tabs(None))
             }
             MoreCall::UiSetColumn(asked) => self.plugins_set_look(
                 plugin,
-                icebreak_app_state::plugins::prefs::Pref::Column(Some(
-                    icebreak_app_state::plugins::prefs::SideColumn::from_call(&asked),
+                icebreak_plugins_ui::prefs::Pref::Column(Some(
+                    icebreak_plugins_ui::prefs::SideColumn::from_call(&asked),
                 )),
             ),
-            MoreCall::UiClearColumn(_) => self.plugins_set_look(
-                plugin,
-                icebreak_app_state::plugins::prefs::Pref::Column(None),
-            ),
+            MoreCall::UiClearColumn(_) => {
+                self.plugins_set_look(plugin, icebreak_plugins_ui::prefs::Pref::Column(None))
+            }
             // The rail's folders are the window's: the ask is kept for it to
             // take once, and it tells every plugin `folder_toggle` after.
             MoreCall::UiOpenFolder(asked) => {
@@ -387,7 +378,7 @@ impl PluginsMoreCall for Application {
                 }
                 self.plugins_set_look(
                     plugin,
-                    icebreak_app_state::plugins::prefs::Pref::FolderOpen {
+                    icebreak_plugins_ui::prefs::Pref::FolderOpen {
                         folder: asked.folder,
                         open: asked.open,
                     },
@@ -441,16 +432,16 @@ impl PluginsMoreCall for Application {
                     );
                 }
                 let effects = self.dispatch(icebreak_app_state::Action::Voice(
-                    icebreak_app_state::voice::Command::Soundboard(asked.sound),
+                    icebreak_model::voice::Command::Soundboard(asked.sound),
                 ));
                 (effects, HostReturn::Ok(Value::Bool(true)))
             }
             // Played by the window as its own sounds are, so the person's
             // sound set, the theme's and a plugin's replacements all hold.
             MoreCall::AudioPlayBuiltin(asked) => {
-                let Some(sound) = icebreak_app_state::sounds::Sound::ALL
+                let Some(sound) = icebreak_audio::sounds::Sound::ALL
                     .into_iter()
-                    .find(|sound| icebreak_app_state::sounds::event_name(*sound) == asked.sound)
+                    .find(|sound| icebreak_audio::sounds::event_name(*sound) == asked.sound)
                 else {
                     return (
                         Vec::new(),
@@ -459,11 +450,11 @@ impl PluginsMoreCall for Application {
                         },
                     );
                 };
-                let share = icebreak_app_state::sounds::gain(asked.volume.unwrap_or(100));
+                let share = icebreak_audio::sounds::gain(asked.volume.unwrap_or(100));
                 self.state.plugin_playing = Some(super::PlayingShown {
                     plugin: plugin.clone(),
                     name: self.plugin_name(plugin),
-                    at: icebreak_app_state::clock::now_ms(),
+                    at: icebreak_text::clock::now_ms(),
                 });
                 (
                     vec![
@@ -486,12 +477,12 @@ impl PluginsMoreCall for Application {
                 }
                 self.plugins_set_look(
                     plugin,
-                    icebreak_app_state::plugins::prefs::Pref::FocusBeside(asked.to),
+                    icebreak_plugins_ui::prefs::Pref::FocusBeside(asked.to),
                 )
             }
             MoreCall::UiMarkBeside(asked) => self.plugins_set_look(
                 plugin,
-                icebreak_app_state::plugins::prefs::Pref::BesideDot(asked.dot),
+                icebreak_plugins_ui::prefs::Pref::BesideDot(asked.dot),
             ),
             // The owner's defaults fill what the plugin left out. A pane the
             // theme keeps (as the window last reported its layout) is named
@@ -502,7 +493,7 @@ impl PluginsMoreCall for Application {
                 let fold = |ask: Option<PaneFoldAsk>, width: u32| {
                     ask.map(|ask| {
                         let sliver = ask.sliver.unwrap_or_default();
-                        icebreak_app_state::plugins::prefs::Fold {
+                        icebreak_plugins_ui::prefs::Fold {
                             width: ask.width.unwrap_or(width) as f32,
                             open_ms: ask.open_ms.unwrap_or(PaneFoldAsk::DEFAULT_OPEN_MS),
                             close_ms: ask.close_ms.unwrap_or(PaneFoldAsk::DEFAULT_CLOSE_MS),
@@ -533,7 +524,7 @@ impl PluginsMoreCall for Application {
                     .collect();
                 let (effects, answer) = self.plugins_set_look(
                     plugin,
-                    icebreak_app_state::plugins::prefs::Pref::Folds {
+                    icebreak_plugins_ui::prefs::Pref::Folds {
                         sidebar: fold(asked.sidebar, PaneFoldAsk::SIDEBAR_WIDTH),
                         members: fold(asked.members, PaneFoldAsk::MEMBERS_WIDTH),
                     },
@@ -550,7 +541,7 @@ impl PluginsMoreCall for Application {
             // A pin is the window's: it takes the ask once, and tells
             // `pane_fold` after.
             MoreCall::UiPinPane(asked) => {
-                use icebreak_app_state::plugins::prefs::FoldPane;
+                use icebreak_plugins_ui::prefs::FoldPane;
                 let Some(pane) = FoldPane::from_id(&asked.pane) else {
                     return (
                         Vec::new(),
@@ -575,7 +566,7 @@ impl PluginsMoreCall for Application {
                 }
                 self.plugins_set_look(
                     plugin,
-                    icebreak_app_state::plugins::prefs::Pref::PinPane {
+                    icebreak_plugins_ui::prefs::Pref::PinPane {
                         pane,
                         pinned: asked.pinned,
                     },

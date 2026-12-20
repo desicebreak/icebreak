@@ -42,7 +42,7 @@ impl PluginsCallsChat for Application {
                     .as_ref()
                     .and_then(|plugins| plugins.name(plugin))
                     .unwrap_or_else(|| plugin.to_string());
-                let now = icebreak_app_state::clock::now_ms();
+                let now = icebreak_text::clock::now_ms();
                 if agent {
                     self.state.plugin_agent = Some(super::AgentShown {
                         plugin: plugin.clone(),
@@ -217,7 +217,7 @@ impl PluginsCallsChat for Application {
                     .and_then(|click| click.room.clone())
                     .or_else(|| self.state.selected.clone())
                     .unwrap_or_default();
-                let alert = icebreak_app_state::chat::Alert {
+                let alert = icebreak_protocol::chat::Alert {
                     room,
                     title: format!("{name} plugin"),
                     body: text,
@@ -226,7 +226,7 @@ impl PluginsCallsChat for Application {
                     mention: false,
                     quiet: false,
                     volume: None,
-                    plugin: Some(icebreak_app_state::chat::PluginAlert {
+                    plugin: Some(icebreak_protocol::chat::PluginAlert {
                         plugin: plugin.to_string(),
                         click: click.is_some(),
                         id: click

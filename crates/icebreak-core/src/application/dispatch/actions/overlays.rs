@@ -1,6 +1,9 @@
 //! The `Action`s for selects, modals, commands, discovery, connected apps and onboarding: arms of the `match` in `mod.rs`, which sends this file only its own.
 
-use crate::application::{prelude::*, state::prelude::*};
+use icebreak_app_account::prelude::*;
+#[cfg(feature = "plugins")]
+use icebreak_app_plugins::prelude::*;
+use icebreak_app_state::state::prelude::*;
 
 /// The arms of the `match` in `mod.rs` for selects, modals, commands, discovery, connected apps and onboarding. It sends this only the [`Action`]s of this group.
 pub(super) trait ActionsOverlays {

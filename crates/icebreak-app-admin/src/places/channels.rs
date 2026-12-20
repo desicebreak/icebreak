@@ -1,6 +1,7 @@
 //! Invites, and making and changing channels and threads.
 
 use super::*;
+use icebreak_model::chat::ThreadEdit;
 
 #[doc(hidden)]
 pub trait PlacesChannelActions {
@@ -335,7 +336,7 @@ impl PlacesChannelActions for Application {
                 (
                     room,
                     MenuChoice::EditThread,
-                    chat::ThreadEdit::Name(name.to_owned()),
+                    ThreadEdit::Name(name.to_owned()),
                 )
             }
             ChannelAsk::EditThreadTags(room) => {
@@ -360,11 +361,7 @@ impl PlacesChannelActions for Application {
                         "Choose up to five tags and keep at least one if the forum requires it.",
                     );
                 }
-                (
-                    room,
-                    MenuChoice::EditThreadTags,
-                    chat::ThreadEdit::Tags(tags),
-                )
+                (room, MenuChoice::EditThreadTags, ThreadEdit::Tags(tags))
             }
             ChannelAsk::ArchiveThread { room, archived } => (
                 room,
@@ -373,7 +370,7 @@ impl PlacesChannelActions for Application {
                 } else {
                     MenuChoice::ReopenThread
                 },
-                chat::ThreadEdit::Archived(*archived),
+                ThreadEdit::Archived(*archived),
             ),
             _ => return vec![],
         };

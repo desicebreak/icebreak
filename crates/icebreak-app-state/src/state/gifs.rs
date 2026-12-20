@@ -2,7 +2,7 @@
 //! (the behaviour is in the expressions area; this file holds the types)
 
 use super::*;
-use crate::chat::{FavoriteGif, Gif, GifCategory};
+use icebreak_model::chat::{FavoriteGif, Gif, GifCategory};
 
 /// What the picker shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

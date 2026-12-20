@@ -7,9 +7,9 @@ use icebreak_model::{network::Network, voice};
 use icebreak_model::chat::*;
 
 /// The services Discord's client offers to link, and their names and
-/// colours; see `icebreak_discord::connected_apps`.
+/// colours; see `icebreak_discord_proto::connected_apps`.
 #[cfg(feature = "discord")]
-pub use icebreak_discord::connected_apps::{
+pub use icebreak_discord_proto::connected_apps::{
     ADDABLE as ADDABLE_SERVICES, service_colour, service_name,
 };
 

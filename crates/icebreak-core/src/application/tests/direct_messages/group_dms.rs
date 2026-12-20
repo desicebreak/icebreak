@@ -1,8 +1,10 @@
 use super::*;
+use icebreak_model::chat::{ChatMember, Picture, Pixels, Role};
+use icebreak_protocol::chat::PickedPicture;
 
 #[test]
 fn friends_added_to_a_dm_make_a_group_that_opens() {
-    use icebreak_discord::service::Conversation;
+    use icebreak_discord_api::service::Conversation;
     let mut app = discord_dms(vec![]);
     let dm = "discord:@me:30".to_owned();
     app.dispatch(Action::SelectRoom(dm));
@@ -116,13 +118,13 @@ fn editing_a_group_dm_sends_only_changed_fields_and_closes_on_success() {
             if *path == icon_path
     ));
     assert!(app.state.group_edit.as_ref().unwrap().reading_icon);
-    let picked = chat::PickedPicture {
+    let picked = PickedPicture {
         mime: "image/png",
         data: vec![1, 2, 3].into(),
-        preview: std::sync::Arc::new(chat::Picture {
+        preview: std::sync::Arc::new(Picture {
             width: 1,
             height: 1,
-            rgba: chat::Pixels::new(1, 1, vec![0; 4]),
+            rgba: Pixels::new(1, 1, vec![0; 4]),
             animation: None,
         }),
     };
@@ -178,7 +180,7 @@ fn closing_edit_group_with_changes_asks_to_discard_them() {
 
 #[test]
 fn emptying_a_group_name_of_its_own_clears_it() {
-    use icebreak_discord::service::Conversation;
+    use icebreak_discord_api::service::Conversation;
     let mut app = discord_dms(vec![Conversation {
         id: "32".into(),
         name: "Weekend".into(),
@@ -207,13 +209,13 @@ fn emptying_a_group_name_of_its_own_clears_it() {
 
 #[test]
 fn group_dm_owner_can_remove_members_and_transfer_ownership() {
-    use icebreak_discord::service::Conversation;
-    let member = |id: &str, name: &str| chat::ChatMember {
+    use icebreak_discord_api::service::Conversation;
+    let member = |id: &str, name: &str| ChatMember {
         bot: false,
         id: id.into(),
         name: name.into(),
         username: None,
-        role: chat::Role::Member,
+        role: Role::Member,
         avatar: None,
         decoration: None,
         nameplate: None,
@@ -315,10 +317,8 @@ fn a_dm_search_closes_in_another_dm() {
 
 #[test]
 fn group_dm_fallback_avatars_are_mapped_and_requested() {
-    use icebreak_discord::{
-        member_list::Presence as DiscordPresence,
-        service::{Conversation, GroupMemberAvatar},
-    };
+    use icebreak_discord_api::service::{Conversation, GroupMemberAvatar};
+    use icebreak_discord_proto::member_list::Presence as DiscordPresence;
     let group = Conversation {
         id: "60".into(),
         name: "Escape Room".into(),
@@ -347,7 +347,7 @@ fn group_dm_fallback_avatars_are_mapped_and_requested() {
         .find(|room| room.id == "discord:@me:60")
         .expect("group room");
     assert_eq!(room.avatar, None);
-    assert_eq!(room.presence, Some(crate::chat::Presence::Online));
+    assert_eq!(room.presence, Some(icebreak_model::chat::Presence::Online));
     let pair = room.group_avatars.as_ref().expect("fallback pair");
     assert_eq!(pair[0].avatar, "https://cdn.example/a2.png");
     assert_eq!(pair[1].avatar, "https://cdn.example/a3.png");

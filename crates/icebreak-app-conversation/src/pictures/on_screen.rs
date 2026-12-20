@@ -1,6 +1,7 @@
 //! The pictures the rows on screen use, and the emoji around them.
 
 use super::*;
+use icebreak_model::chat::ServerTag;
 /// Where the messages on screen are in `timeline`: from the first to the
 /// last of `visible`, the items the timeline said show; none before it said,
 /// or once they've gone.
@@ -375,6 +376,6 @@ pub(super) fn is_custom_emoji(url: &str) -> bool {
 }
 
 /// The address of the picture of a server tag's badge.
-pub(super) fn tag_badge(cosmetics: Cosmetics, tag: &Option<chat::ServerTag>) -> Option<&str> {
+pub(super) fn tag_badge(cosmetics: Cosmetics, tag: &Option<ServerTag>) -> Option<&str> {
     cosmetics.tag(tag.as_ref())?.badge.as_deref()
 }

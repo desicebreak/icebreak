@@ -153,7 +153,7 @@ fn a_line_is_drawn_in_the_banner_or_the_toast_and_an_empty_one_is_an_error() {
         "a notice takes none of a toast's fields"
     );
     session.paint(&shared, Instant::now());
-    let drawn: Vec<(Slot, crate::ui::Tree)> = notices
+    let drawn: Vec<(Slot, icebreak_plugins_ui::ui::Tree)> = notices
         .try_iter()
         .filter_map(|notice| match notice {
             Notice::Slot(slots::Output::SetSlot { slot, tree, .. }) => Some((slot, tree)),
@@ -180,7 +180,7 @@ fn a_line_is_drawn_in_the_banner_or_the_toast_and_an_empty_one_is_an_error() {
     let card = tree.toast.as_deref().expect("a toast's card");
     assert_eq!((card.title.as_str(), card.icon.as_str()), ("Ann", "check"));
     assert_eq!(card.timeout_ms, Some(Line::LONGEST_MS), "a minute at most");
-    let click = crate::ui::Click {
+    let click = icebreak_plugins_ui::ui::Click {
         room: None,
         id: "t1".into(),
         message: None,
@@ -269,7 +269,7 @@ fn a_plugin_draws_at_most_ten_frames_a_second_and_a_quiet_one_wakes_nothing() {
     let output = |text: &str| slots::Output::SetSlot {
         plugin: "com.example.painter".to_owned(),
         slot: Slot::Banner,
-        tree: crate::ui::Tree::parse(&text_tree(text).to_string()).expect("a tree"),
+        tree: icebreak_plugins_ui::ui::Tree::parse(&text_tree(text).to_string()).expect("a tree"),
     };
 
     painting.queue(now, output("one"));
@@ -375,7 +375,7 @@ permissions = { capabilities = [] }
 /// It draws again once the plugin is turned on.
 #[test]
 fn what_a_stopped_plugin_still_had_in_flight_is_not_drawn() {
-    use crate::slots::{Hidden, Output, Slot};
+    use icebreak_plugins_ui::slots::{Hidden, Output, Slot};
     let directory = tempfile::tempdir().expect("a temporary directory");
     let plugin = installed(
         directory.path(),
@@ -392,7 +392,8 @@ permissions = { capabilities = ["overlay"] }
     let (wake, notices) = notice_channel();
     let shared = shared(directory.path(), wake);
     let tree = || {
-        crate::ui::Tree::parse(r#"{ "rows": [{ "cells": [{ "text": "hi" }] }] }"#).expect("a tree")
+        icebreak_plugins_ui::ui::Tree::parse(r#"{ "rows": [{ "cells": [{ "text": "hi" }] }] }"#)
+            .expect("a tree")
     };
     let late = |shared: &Arc<Shared>| {
         let layer: call::OverlaySet = serde_json::from_value(serde_json::json!({

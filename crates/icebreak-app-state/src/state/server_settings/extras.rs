@@ -1,7 +1,7 @@
 //! Integrations (webhooks, bots and apps) and Server Template in a Discord
 //! (the behaviour is in the admin area; this file holds the types)
 
-use crate::chat::{ServerIntegration, ServerTemplate, ServerWebhook};
+use icebreak_protocol::chat::{ServerIntegration, ServerTemplate, ServerWebhook};
 
 /// A webhook's name, as Discord's client caps it.
 pub const WEBHOOK_NAME_LIMIT: usize = 80;

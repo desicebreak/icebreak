@@ -67,7 +67,7 @@ fn a_cross_server_link_still_offers_the_servers_onboarding() {
 #[test]
 #[cfg(feature = "discord")]
 fn discord_servers_say_what_this_account_may_do() {
-    use chat::Permission;
+    use icebreak_model::chat::Permission;
     let app = discord_server();
     let roles = app.server_roles("discord:10");
     let listed: Vec<_> = roles
@@ -110,28 +110,35 @@ fn discord_servers_and_channels_say_how_they_notify() {
     let server = app.server_notifications("discord:10").unwrap();
     assert_eq!(
         server.own,
-        chat::Notifications {
+        icebreak_model::chat::Notifications {
             muted: false,
             muted_until: None,
             level: None,
-            inherited: chat::NotifyLevel::Mentions,
+            inherited: icebreak_model::chat::NotifyLevel::Mentions,
         },
         "the server's default"
     );
     assert!(server.hide_muted && server.suppress_roles && !server.suppress_everyone);
     let news = app.notifications("discord:10:12").unwrap();
     assert!(news.muted && news.muted_until.is_some());
-    assert_eq!(news.level, Some(chat::NotifyLevel::Nothing));
-    assert_eq!(news.inherited, chat::NotifyLevel::All, "its category's");
+    assert_eq!(news.level, Some(icebreak_model::chat::NotifyLevel::Nothing));
+    assert_eq!(
+        news.inherited,
+        icebreak_model::chat::NotifyLevel::All,
+        "its category's"
+    );
     let general = app.notifications("discord:10:11").unwrap();
     assert_eq!(
         (general.muted, general.level, general.inherited),
-        (false, None, chat::NotifyLevel::All)
+        (false, None, icebreak_model::chat::NotifyLevel::All)
     );
     let category = app.notifications("discord:10:4").unwrap();
     assert_eq!(
         (category.level, category.inherited),
-        (Some(chat::NotifyLevel::All), chat::NotifyLevel::Mentions)
+        (
+            Some(icebreak_model::chat::NotifyLevel::All),
+            icebreak_model::chat::NotifyLevel::Mentions
+        )
     );
     assert!(app.server_notifications("discord:10:11").is_none());
     assert!(app.notifications("discord:20").is_none());
@@ -152,7 +159,7 @@ fn discord_servers_and_channels_say_how_they_notify() {
 #[test]
 #[cfg(feature = "discord")]
 fn discord_notification_changes_go_to_servers_and_channels() {
-    use chat::{Muting, NotificationChange};
+    use icebreak_model::chat::{Muting, NotificationChange};
     let mut app = discord_server();
     let mut change = |place: &str, change| {
         app.dispatch(Action::ChangeNotifications {
@@ -183,8 +190,8 @@ fn discord_notification_changes_go_to_servers_and_channels() {
         "a DM mutes from its menu"
     );
     assert!(change("!room:example.org", mute).is_empty());
-    app.apply(discord_event(icebreak_discord::service::Snapshot {
-        status: icebreak_discord::service::Status::Connecting,
+    app.apply(discord_event(icebreak_discord_api::service::Snapshot {
+        status: icebreak_discord_api::service::Status::Connecting,
         ..Default::default()
     }));
     assert!(
@@ -242,7 +249,7 @@ fn server_channels_list_their_pins_and_search_them() {
 #[test]
 #[cfg(feature = "discord")]
 fn recent_mentions_come_newest_first_for_their_filter_up_to_a_hundred() {
-    use crate::chat::MentionsQuery;
+    use icebreak_model::chat::MentionsQuery;
     let mut app = discord_server();
     let all = MentionsQuery::default();
     assert!(matches!(
@@ -310,7 +317,7 @@ fn recent_mentions_come_newest_first_for_their_filter_up_to_a_hundred() {
     let many: Vec<u64> = (4..=200).rev().collect();
     came(&mut app, &all, &many);
     let kept = listed(&app);
-    assert_eq!(kept.len(), crate::application::RECENT_MENTIONS);
+    assert_eq!(kept.len(), icebreak_app_state::RECENT_MENTIONS);
     assert_eq!(kept[0], "d:200");
     assert_eq!(kept[95], "d:105");
 }
@@ -355,7 +362,7 @@ fn the_open_channel_keeps_its_topic_till_another_opens() {
     let mut app = discord_server();
     app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
     app.dispatch(Action::SelectRoom("discord:10:11".into()));
-    let topic = Arc::new(chat::Topic {
+    let topic = Arc::new(icebreak_model::chat::Topic {
         body: "Plans, and **rules**".into(),
         ..Default::default()
     });

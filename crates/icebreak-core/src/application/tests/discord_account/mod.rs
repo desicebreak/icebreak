@@ -2,13 +2,14 @@
 //! them, its status, and the game it shares.
 
 use super::*;
+use icebreak_protocol::chat::DiscordAccount;
 
 #[cfg(feature = "discord")]
 fn linked_accounts(app: &mut Application, ids: &[&str], active: &str) {
     app.apply(Event::DiscordAccounts {
         accounts: ids
             .iter()
-            .map(|id| chat::DiscordAccount {
+            .map(|id| DiscordAccount {
                 id: (*id).into(),
                 username: format!("user{id}"),
                 name: format!("User {id}"),
