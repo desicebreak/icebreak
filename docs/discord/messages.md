@@ -491,11 +491,12 @@ Yapfast is back, rather than showing an error.
     last `**` of a run), `__underline__`, `*italic*` and `_italic_` (the
     underscore one only where the text around it is not a letter or digit of
     ASCII; where two meet, the longest wins), `~~strike~~`; links
-    `[text](address)` with an optional title, `<https://…>`, bare
+    (text in square brackets, then an address in parentheses, with an
+    optional title), `<https://…>`, bare
     `http(s)://` addresses without the punctuation after them, and email
     and phone addresses in `<…>`. Every line break is a break: there are no
     paragraphs. There are no entities (`&copy;` is typed), no HTML, no
-    reference links (`[a]: b` stays as typed) and no images (`![a](b)` is a
+    reference links (`[a]: b` stays as typed) and no images (a `!` before a link is a
     `!` and a link). A link's brackets, an emphasis's stars and a tag
     inside code or after a backslash are not read.
   - Blocks start a line: headings `#` to `###` (up to three leading spaces
