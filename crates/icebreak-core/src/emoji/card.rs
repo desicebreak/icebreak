@@ -231,8 +231,8 @@ pub fn sticker(app: &Application, item: &str, index: usize) -> Option<Card> {
             let here = state
                 .selected
                 .as_deref()
-                .and_then(crate::discord::parse_room)
-                .is_some_and(|(guild, _)| crate::discord::server_id(guild) == server.id);
+                .and_then(crate::ids::parse_room)
+                .is_some_and(|(guild, _)| crate::ids::server_id(guild) == server.id);
             match (here, app.discord_nitro()) {
                 (true, true) => HERE_STICKER,
                 (true, false) => HERE_STICKER_NO_NITRO,

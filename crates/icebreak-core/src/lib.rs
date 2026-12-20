@@ -57,6 +57,7 @@ pub mod encode;
 pub mod experiment;
 pub mod frames;
 pub mod i18n;
+pub mod ids;
 
 pub mod keybinds;
 pub mod layout_file;

@@ -2596,9 +2596,9 @@ pub fn first_new(messages: &[Arc<ChatMessage>], seen: Option<&str>) -> usize {
     let Some(seen) = seen else {
         return messages.len();
     };
-    match crate::discord::item_order(seen) {
+    match crate::ids::item_order(seen) {
         Some(seen) => messages.iter().position(|message| {
-            crate::discord::item_order(&message.item).is_some_and(|order| order > seen)
+            crate::ids::item_order(&message.item).is_some_and(|order| order > seen)
         }),
         None => messages
             .iter()

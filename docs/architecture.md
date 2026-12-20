@@ -58,7 +58,9 @@ channels. The service publishes an `Arc<Snapshot>` on a watch channel;
 `crates/icebreak-core/src/discord_text.rs` receives it and passes it on as
 `Event::Discord`, which `show_snapshot` in `application/discord_account.rs`
 applies. `discord.rs` turns a snapshot into rooms and servers, making again
-only those that changed.
+only those that changed. `ids.rs` holds the room, server and sender id helpers
+(`room_id`, `parse_room`, `DM_GUILD`…) that the other modules share; `discord.rs`
+re-exports them.
 
 Media in `crates/icebreak-core/src/`: `playback.rs` is the video playing in
 the conversation view, which `video_player.rs` plays in the stream worker.
