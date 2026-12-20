@@ -165,7 +165,7 @@ A visible change usually touches each of these steps:
    `crates/icebreak-core/src/application.rs`, which routes each action to the
    module for its area in `crates/icebreak-core/src/application/`.
 4. **Backend.** An `Effect::Backend(Command)` goes through `Backend::send` to
-   the chat actor in `crates/icebreak-core/src/chat.rs`, which routes it to the
+   the chat actor in `crates/icebreak-core/src/chat/runner.rs`, which routes it to the
    network its room id names, or to voice. `voice/types.rs` holds what a call is
    made of and `voice/runner.rs` drives one; `audio_io/listing.rs` lists the
    audio devices. Matrix lives

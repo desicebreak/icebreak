@@ -251,7 +251,7 @@ whichever is active by then.
 
 Only the active account is connected. Switching drops its session and starts
 the other's, and the chat actor (`DiscordCommand::SwitchAccount` in
-`crates/icebreak-core/src/chat.rs`) drops the old session before the new one
+`crates/icebreak-core/src/chat/runner.rs`) drops the old session before the new one
 starts, so the old one saves what it kept under its own login. What Icebreak
 keeps to show while it connects holds one account at a time, labelled by its
 login: after a switch the other account's files are deleted, and the first

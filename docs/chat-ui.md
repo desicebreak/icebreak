@@ -12,7 +12,7 @@ its text borrowing the message), Matrix's CommonMark by `matrix_markdown.rs`
 on `pulldown-cmark`. The window draws `RichText` itself
 (`crates/icebreak-rune/src/view/markdown.rs`, `rich_text.rs`,
 `message_table.rs`). `pulldown-cmark` is also read for reply snippets and
-notification text (`chat.rs`); `links.rs` holds the address rules.
+notification text (`chat/model.rs`); `links.rs` holds the address rules.
 `image` decodes pictures within bounds, and the native file
 dialogs are Rune's (`crates/icebreak-rune/src/dialogs.rs`).
 
