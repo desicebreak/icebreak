@@ -270,7 +270,17 @@ streams report that this engine has no video yet.
   keyframe requests both ways.
 - **Connectivity**: host candidates on one interface; TURN over DTLS.
 - **Single peer connection mode**, which saves the second ICE and DTLS
-  handshake and about a second of joining.
+  handshake. The stack's server (livekit-server 1.10.1) serves it at
+  `/rtc/v1`, but nothing specifies it beyond one-line comments in the
+  protocol: the client offers in the join request's `WrappedJoinRequest`,
+  with spare receive-only m-lines, the server always answers, asks for more
+  m-lines with `MediaSectionsRequirement`, and names remote tracks in the
+  answer's `mid_to_track_id`. When the server wants a new offer to fill a
+  spare m-line is only in its Go source and the SDKs; LiveKit's Rust SDK
+  finds new tracks by diffing libwebrtc's transceivers after each answer.
+  It would make the engine's peers one, and change resuming, rejoining and
+  ICE restarts with it. Joining is 90 to 125 ms to published on the local
+  stack now, with both handshakes at once.
 - **Stats**: only packets received per track.
 - **Video in the program**, which needs the hardware layer above.
 
