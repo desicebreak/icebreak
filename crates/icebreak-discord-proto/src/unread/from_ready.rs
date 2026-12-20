@@ -1,77 +1,4 @@
-//! Which channels have unread messages and mentions, kept the way Discord's
-//! clients keep it: Discord stores only the last read message per channel,
-//! and clients compare it with each channel's last message themselves.
-//! See <https://docs.discord.food/topics/read-state>.
-
-use std::{collections::HashMap, sync::Arc};
-
-use serde_json::Value;
-
-use crate::{
-    event::Event,
-    message::{iso_ms, snowflake_at},
-    notifications::{Level, Notifications},
-    ready::{Access, Channel, PRIVATE, Thread},
-};
-
-#[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
-struct Read {
-    /// The last read message's snowflake.
-    last: u64,
-    mentions: u64,
-}
-
-/// What [`Unreads`] keeps on disk beside `ClientState`, so a partial READY
-/// can omit unchanged read states, notification settings and channel heads.
-#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
-pub struct SavedUnreads {
-    #[serde(default)]
-    last_messages: HashMap<String, u64>,
-    #[serde(default)]
-    reads: HashMap<String, Read>,
-    #[serde(default)]
-    joined: HashMap<String, u64>,
-    #[serde(default)]
-    settings: HashMap<String, Notifications>,
-    #[serde(default)]
-    default_levels: HashMap<String, Level>,
-}
-
-#[derive(Default)]
-pub struct Unreads {
-    /// Each channel's newest message.
-    last_messages: HashMap<String, u64>,
-    reads: HashMap<String, Read>,
-    /// When this account joined each server, as a snowflake. Channels it never
-    /// read count as read up to then, as in Discord's clients.
-    joined: HashMap<String, u64>,
-    /// Notification settings by server, [`PRIVATE`] for DMs; each shared
-    /// with the snapshots that publish it until Discord changes it.
-    settings: HashMap<String, Arc<Notifications>>,
-    /// Each server's default notification level, for accounts that kept it.
-    default_levels: HashMap<String, Level>,
-}
-
-/// Discord sends some lists as `{"entries": [...]}` with versioning capabilities.
-fn entries(value: &Value) -> impl Iterator<Item = &Value> {
-    value
-        .as_array()
-        .or_else(|| value["entries"].as_array())
-        .into_iter()
-        .flatten()
-}
-
-fn snowflake(value: &Value) -> Option<u64> {
-    value.as_str()?.parse().ok()
-}
-
-/// Now, in Unix milliseconds, for whether a mute is still in force.
-fn now() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis() as u64
-}
+use super::*;
 
 impl Unreads {
     pub fn from_ready(ready: &Value) -> Self {
@@ -154,7 +81,7 @@ impl Unreads {
         self.last_messages.values().copied().max().unwrap_or(0)
     }
 
-    fn learn_partial_server(&mut self, guild: &Value) {
+    pub(super) fn learn_partial_server(&mut self, guild: &Value) {
         if let Some(updates) = guild.get("partial_updates").filter(|v| v.is_object()) {
             for id in updates["deleted_channel_ids"]
                 .as_array()
@@ -218,7 +145,7 @@ impl Unreads {
 
     /// A guild object's channels and threads, and its default
     /// notification level.
-    fn learn_server(&mut self, guild: &Value) {
+    pub(super) fn learn_server(&mut self, guild: &Value) {
         for channel in guild["channels"].as_array().into_iter().flatten() {
             self.learn_channel(channel);
         }
@@ -240,7 +167,7 @@ impl Unreads {
     }
 
     /// A server's settings, or with no server, those of DMs.
-    fn learn_settings(&mut self, value: &Value) {
+    pub(super) fn learn_settings(&mut self, value: &Value) {
         let guild = value["guild_id"].as_str().unwrap_or(PRIVATE);
         let settings = Notifications::read(value);
         // Discord sends the settings again with the read state; what didn't
@@ -270,7 +197,7 @@ impl Unreads {
             .min()
     }
 
-    fn newer(&mut self, channel: &str, message: u64) {
+    pub(super) fn newer(&mut self, channel: &str, message: u64) {
         let last = self.last_messages.entry(channel.to_owned()).or_default();
         *last = (*last).max(message);
     }
@@ -443,7 +370,7 @@ impl Unreads {
     }
 
     /// Whether a guild message pings this account, respecting its settings.
-    fn mentions_me(
+    pub(super) fn mentions_me(
         &self,
         guild: &str,
         message: &Value,
@@ -465,7 +392,7 @@ impl Unreads {
         user || everyone || role
     }
 
-    fn read(&mut self, guild: &str, channel: &str) -> &mut Read {
+    pub(super) fn read(&mut self, guild: &str, channel: &str) -> &mut Read {
         let joined = self.joined.get(guild).copied().unwrap_or_default();
         self.reads.entry(channel.to_owned()).or_insert(Read {
             last: joined,
@@ -474,13 +401,13 @@ impl Unreads {
     }
 
     /// Whether a channel has unread messages, and how many mention this account.
-    fn state(&self, guild: &str, channel: &str) -> (bool, u64) {
+    pub(super) fn state(&self, guild: &str, channel: &str) -> (bool, u64) {
         let last = self.last_messages.get(channel).copied().unwrap_or_default();
         let read = self.read_state(guild, channel);
         (last > read.last, read.mentions)
     }
 
-    fn read_state(&self, guild: &str, channel: &str) -> Read {
+    pub(super) fn read_state(&self, guild: &str, channel: &str) -> Read {
         self.reads.get(channel).copied().unwrap_or(Read {
             // Discord keeps a read state for each DM with messages to read,
             // so a DM without one is read.
@@ -536,7 +463,9 @@ impl Unreads {
             (settings.suppress_everyone, settings.suppress_roles)
         })
     }
+}
 
+impl Unreads {
     /// Whether a server is muted in the notification settings.
     pub fn server_muted(&self, guild: &str) -> bool {
         self.settings
@@ -581,269 +510,5 @@ impl Unreads {
             if muted { 0 } else { mentions },
             self.last_read(PRIVATE, id),
         )
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-    use crate::ready;
-
-    #[test]
-    fn notifies_by_level_mute_and_mention() {
-        let ready = json!({
-            "guilds": [
-                {"id": "10", "properties": {"name": "All", "default_message_notifications": 0}},
-                {"id": "20", "properties": {"name": "Big", "default_message_notifications": 1}},
-            ],
-            "user_guild_settings": {"entries": [
-                {"guild_id": "10", "muted": false, "message_notifications": 3, "channel_overrides": [
-                    {"channel_id": "12", "muted": false, "message_notifications": 2},
-                    {"channel_id": "4", "muted": true, "message_notifications": 3},
-                ]},
-                {"guild_id": null, "channel_overrides": [{"channel_id": "50", "muted": true}]},
-            ]},
-        });
-        let unreads = Unreads::from_ready(&ready);
-        let roles = HashMap::new();
-        let message = |guild: Option<&str>, channel: &str, extra: Value| {
-            let mut message = json!({"id": "600", "channel_id": channel, "author": {"id": "2"}});
-            if let Some(guild) = guild {
-                message["guild_id"] = guild.into();
-            }
-            message
-                .as_object_mut()
-                .unwrap()
-                .extend(extra.as_object().unwrap().clone());
-            message
-        };
-        let notifies = |message: &Value, category: Option<&str>| {
-            let place = message["channel_id"].as_str().unwrap();
-            unreads.notifies(message, "1", &roles, place, category, None)
-        };
-        let ping = json!({"mentions": [{"id": "1"}]});
-        // The server's default: every message.
-        assert!(notifies(&message(Some("10"), "11", json!({})), None));
-        // A channel set to nothing stays quiet, even for a mention.
-        assert!(!notifies(&message(Some("10"), "12", ping.clone()), None));
-        // A muted category leaves mentions only.
-        assert!(!notifies(&message(Some("10"), "13", json!({})), Some("4")));
-        assert!(notifies(
-            &message(Some("10"), "13", ping.clone()),
-            Some("4")
-        ));
-        // A large server defaults to mentions.
-        assert!(!notifies(&message(Some("20"), "21", json!({})), None));
-        assert!(notifies(&message(Some("20"), "21", ping), None));
-        // DMs notify unless muted; own messages and joins never do.
-        assert!(notifies(&message(None, "40", json!({})), None));
-        assert!(!notifies(&message(None, "50", json!({})), None));
-        assert!(!notifies(
-            &message(None, "40", json!({"author": {"id": "1"}})),
-            None
-        ));
-        assert!(!notifies(
-            &message(Some("10"), "11", json!({"type": 7})),
-            None
-        ));
-        // An app's answer to a slash command or a context menu command
-        // notifies as a message does: here, when it mentions this account.
-        for kind in [20, 23] {
-            let answer = json!({"type": kind, "author": {"id": "3", "bot": true},
-                "mentions": [{"id": "1"}]});
-            assert!(notifies(&message(Some("20"), "21", answer), None));
-            let quiet = json!({"type": kind, "author": {"id": "3", "bot": true}});
-            assert!(!notifies(&message(Some("20"), "21", quiet), None));
-        }
-    }
-
-    #[test]
-    fn tracks_unreads_mentions_and_mutes() {
-        let ready = json!({
-            "guilds": [{"id": "10", "properties": {"name": "Test"}, "channels": [
-                {"id": "4", "type": 4, "position": 0},
-                {"id": "11", "type": 0, "last_message_id": "500"},
-                {"id": "12", "type": 0, "last_message_id": "500"},
-                {"id": "13", "type": 0, "last_message_id": "50"},
-                {"id": "14", "type": 0, "last_message_id": "900", "parent_id": "4"},
-            ]}],
-            "read_state": {"entries": [
-                {"id": "11", "last_message_id": "500", "mention_count": 0},
-                {"id": "12", "last_message_id": "400", "mention_count": 0},
-            ], "partial": false, "version": 1},
-            "user_guild_settings": {"entries": [
-                {"guild_id": "10", "muted": false, "suppress_everyone": true,
-                 "channel_overrides": [{"channel_id": "4", "muted": true, "mute_config": null}]},
-            ]},
-        });
-        let mut unreads = Unreads::from_ready(&ready);
-        unreads.learn_own_member("10", &json!({"joined_at": "2015-01-01T00:00:00+00:00"}));
-        let mut server = ready::servers(&ready).remove(0);
-        let state = |unreads: &Unreads, server: &mut ready::Server| {
-            server
-                .text_channels
-                .iter()
-                .map(|channel| {
-                    let (_, unread, mentions) =
-                        unreads.channel(&server.id, channel, ready::Access::Join);
-                    (unread, mentions)
-                })
-                .collect::<Vec<_>>()
-        };
-        // 13 was never read but has messages since joining; 14 is in a muted category.
-        assert_eq!(
-            state(&unreads, &mut server),
-            [(false, 0), (true, 0), (true, 0), (false, 0)]
-        );
-
-        let roles = HashMap::from([("10".to_owned(), vec!["30".to_owned()])]);
-        let message = |id: &str, extra: Value| {
-            let mut message =
-                json!({"id": id, "channel_id": "11", "guild_id": "10", "author": {"id": "2"}});
-            message
-                .as_object_mut()
-                .unwrap()
-                .extend(extra.as_object().unwrap().clone());
-            message
-        };
-        assert!(unreads.apply(
-            &Event::MessageCreate,
-            &message("600", json!({})),
-            "1",
-            &roles
-        ));
-        assert!(unreads.apply(
-            &Event::MessageCreate,
-            &message("601", json!({"mentions": [{"id": "1"}]})),
-            "1",
-            &roles
-        ));
-        unreads.apply(
-            &Event::MessageCreate,
-            &message("602", json!({"mention_roles": ["30"]})),
-            "1",
-            &roles,
-        );
-        unreads.apply(
-            &Event::MessageCreate,
-            &message("603", json!({"mention_everyone": true})),
-            "1",
-            &roles,
-        );
-        assert_eq!(
-            state(&unreads, &mut server)[0],
-            (true, 2),
-            "@everyone is suppressed"
-        );
-        assert!(
-            !unreads.apply(
-                &Event::MessageCreate,
-                &message("604", json!({})),
-                "1",
-                &roles
-            ),
-            "already unread"
-        );
-
-        // Where each channel was read up to, for the "New" divider: never
-        // read counts from joining.
-        let read = |unreads: &Unreads, server: &ready::Server| {
-            server
-                .text_channels
-                .iter()
-                .map(|channel| unreads.last_read(&server.id, &channel.id))
-                .collect::<Vec<_>>()
-        };
-        let joined = snowflake_at(iso_ms("2015-01-01T00:00:00+00:00").unwrap());
-        assert_eq!(read(&unreads, &server), [500, 400, joined, joined]);
-
-        assert_eq!(unreads.mark_read("10", "11").as_deref(), Some("604"));
-        assert_eq!(unreads.mark_read("10", "11"), None);
-        assert_eq!(state(&unreads, &mut server)[0], (false, 0));
-        assert_eq!(read(&unreads, &server)[0], 604);
-        // Mark Unread sets the read message before the one it's on.
-        unreads.mark_unread("11", 601, 1);
-        assert_eq!(state(&unreads, &mut server)[0], (true, 1));
-        assert_eq!(read(&unreads, &server)[0], 601);
-        unreads.mark_read("10", "11");
-
-        unreads.apply(
-            &Event::MessageAck,
-            &json!({"channel_id": "12", "message_id": "500"}),
-            "1",
-            &roles,
-        );
-        unreads.apply(
-            &Event::MessageCreate,
-            &json!({"id": "700", "channel_id": "13", "guild_id": "10", "author": {"id": "1"}}),
-            "1",
-            &roles,
-        );
-        assert_eq!(state(&unreads, &mut server)[1..3], [(false, 0), (false, 0)]);
-    }
-
-    #[test]
-    fn partial_ready_preserves_cached_reads_settings_and_channel_heads() {
-        let full = json!({
-            "guilds": [{
-                "id": "10",
-                "channels": [
-                    {"id": "11", "type": 0, "last_message_id": "500"},
-                    {"id": "12", "type": 0, "last_message_id": "600"},
-                ],
-                "properties": {"default_message_notifications": 1},
-            }],
-            "read_state": {
-                "version": 5,
-                "partial": false,
-                "entries": [
-                    {"id": "11", "last_message_id": "500", "mention_count": 0},
-                    {"id": "12", "last_message_id": "400", "mention_count": 2},
-                ],
-            },
-            "user_guild_settings": {
-                "version": 2,
-                "partial": false,
-                "entries": [
-                    {"guild_id": "10", "muted": true, "message_notifications": 2},
-                ],
-            },
-        });
-        let first = Unreads::from_ready(&full);
-        assert_eq!(first.highest_last_message_id(), 600);
-        let saved = first.save();
-
-        // Partial READY omits channel 11's read state and guild 10's settings,
-        // updates channel 12's read state, and adds channel 13.
-        let partial = json!({
-            "guilds": [{
-                "id": "10",
-                "data_mode": "partial",
-                "partial_updates": {
-                    "channels": [{"id": "13", "type": 0, "last_message_id": "700"}],
-                },
-                "channel_updates": [{"id": "11", "last_message_id": "800"}],
-            }],
-            "read_state": {
-                "version": 6,
-                "partial": true,
-                "entries": [
-                    {"id": "12", "last_message_id": "600", "mention_count": 0},
-                ],
-            },
-            "user_guild_settings": {
-                "version": 2,
-                "partial": true,
-                "entries": [],
-            },
-        });
-        let merged = Unreads::from_ready_with_cache(&partial, Some(&saved));
-        assert_eq!(merged.highest_last_message_id(), 800);
-        assert_eq!(merged.last_messages["11"], 800, "a new message while away");
-        assert_eq!(merged.last_read("10", "11"), 500, "kept from cache");
-        assert_eq!(merged.last_read("10", "12"), 600, "updated by partial");
-        assert!(merged.settings["10"].mute.muted, "kept from cache");
     }
 }
