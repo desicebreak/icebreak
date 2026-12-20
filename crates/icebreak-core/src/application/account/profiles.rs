@@ -1,5 +1,6 @@
 //! Profile cards, the profile beside a DM, and role cards.
 
+use crate::application::account::prelude::*;
 use crate::application::*;
 use crate::chat::{ProfileWidget, Wishlist};
 
@@ -569,7 +570,7 @@ impl ProfilesHelpers for Application {
         room: &str,
         mut profile: crate::chat::Profile,
     ) -> crate::chat::Profile {
-        self.plugins_identify(room, &mut profile);
+        self.tap_plugins_identify(room, &mut profile);
         profile
     }
 

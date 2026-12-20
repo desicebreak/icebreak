@@ -1,6 +1,7 @@
 //! The emoji and stickers this account may use, where, and the ones it uses most.
 
 use super::pictures::visible_range;
+use crate::application::conversation::prelude::*;
 use crate::application::{prelude::*, state::prelude::*};
 
 /// What the window asks of this area.
@@ -179,14 +180,14 @@ impl EmojiQueries for Application {
 
     fn unlocks_emoji(&self) -> bool {
         #[cfg(feature = "plugins")]
-        return self.plugin_picker().locked_emoji == Some(true);
+        return self.tap_plugin_picker().locked_emoji == Some(true);
         #[cfg(not(feature = "plugins"))]
         false
     }
 
     fn unlocks_stickers(&self) -> bool {
         #[cfg(feature = "plugins")]
-        return self.plugin_picker().locked_stickers == Some(true);
+        return self.tap_plugin_picker().locked_stickers == Some(true);
         #[cfg(not(feature = "plugins"))]
         false
     }

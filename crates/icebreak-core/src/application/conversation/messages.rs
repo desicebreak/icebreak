@@ -1,5 +1,6 @@
 //! Acting on messages: reactions, deleting, forwarding, retrying, attachments and the image viewer, and loading history.
 
+use crate::application::conversation::prelude::*;
 use crate::application::*;
 
 /// What the window asks of this area.
@@ -487,7 +488,7 @@ impl MessagesActions for Application {
                 .message(&item)
                 .and_then(|message| message.attachments.get(index))
                 .is_some_and(|attachment| attachment.audio && !attachment.video);
-            self.plugins_media_open(if audio { "audio" } else { "video" }, &item, index);
+            self.tap_plugins_media_open(if audio { "audio" } else { "video" }, &item, index);
         }
         vec![Effect::Backend(Command::PlayVideo {
             room,
@@ -537,9 +538,9 @@ impl MessagesActions for Application {
         #[cfg(feature = "plugins")]
         {
             if paused.is_none() {
-                self.plugins_media_open("voice", &item, 0);
+                self.tap_plugins_media_open("voice", &item, 0);
             }
-            if let Some(speed) = self.plugin_media().voice_speed {
+            if let Some(speed) = self.tap_plugin_media().voice_speed {
                 tuning.speed = speed;
             }
         }
@@ -622,7 +623,7 @@ impl MessagesActions for Application {
             .collect();
         self.viewer_request = self.viewer_request.wrapping_add(1);
         #[cfg(feature = "plugins")]
-        self.plugins_media_open("image", &item, index);
+        self.tap_plugins_media_open("image", &item, index);
         self.state.viewer = Some(Viewer {
             item,
             request: self.viewer_request,

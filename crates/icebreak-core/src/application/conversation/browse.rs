@@ -7,6 +7,7 @@
 //! off; with none followed yet, every box shows ticked, and clearing one
 //! follows all the others. The rows are kept only while it shows.
 
+use crate::application::conversation::prelude::*;
 use crate::application::state::browse::{BrowseChannels, BrowsedChannel, BrowsedKind};
 use crate::application::*;
 

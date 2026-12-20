@@ -7,7 +7,8 @@
 //! helper process doesn't exist at all. A tap that costs more than that —
 //! building an event, serializing a message — happens only past it.
 
-use super::{Action as AppAction, Application, Compose, Effect as AppEffect, prelude::*};
+use super::{Action as AppAction, Application, Compose, Effect as AppEffect};
+use crate::application::plugins::prelude::*;
 use crate::chat::Command;
 use crate::chat::Event;
 use crate::network::Network;
@@ -3211,5 +3212,13 @@ pub mod traits {
         PluginsEventsActions, PluginsGlueActions, PluginsGlueQueries, PluginsMoreActions,
         PluginsMoreQueries, PluginsPageActions, PluginsPageQueries, PluginsQueries,
         PluginsSafeActions,
+    };
+}
+
+/// What the plugins' behaviour may call: the traits of every area below it and its own.
+pub(crate) mod prelude {
+    pub use super::traits::*;
+    pub use crate::application::{
+        account::traits::*, admin::traits::*, conversation::traits::*, expressions::traits::*,
     };
 }

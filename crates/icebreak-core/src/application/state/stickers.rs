@@ -388,3 +388,61 @@ pub fn pictures(collection: &StickerCollection) -> impl Iterator<Item = String> 
         .iter()
         .map(|sticker| sticker.picture.clone())
 }
+
+impl Application {
+    pub fn follow_picker_stickers(
+        &mut self,
+        server: &str,
+        stickers: &[crate::chat::ServerSticker],
+    ) {
+        #[cfg(feature = "discord")]
+        {
+            let Some(guild) = server.strip_prefix("discord:") else {
+                return;
+            };
+            // A closed picker lists the snapshot's as it opens.
+            if !self.state.stickers.open {
+                return;
+            }
+            let stickers: Vec<Sticker> = stickers
+                .iter()
+                .filter(|sticker| sticker.available)
+                .map(|sticker| Sticker {
+                    picture: icebreak_discord::ready::sticker_at(
+                        &sticker.id,
+                        sticker.format.into(),
+                        icebreak_discord::stickers::TILE_SIZE,
+                    ),
+                    id: sticker.id.clone(),
+                    name: sticker.form.name.clone(),
+                    format: sticker.format.into(),
+                    usable: true,
+                    tags: sticker.form.tags.clone(),
+                })
+                .collect();
+            let name = self.server_name(guild);
+            let picker = &mut self.state.stickers;
+            match picker.servers.iter_mut().find(|known| known.id == guild) {
+                Some(known) => known.stickers = stickers,
+                None => picker.servers.push(ServerStickers {
+                    id: guild.to_owned(),
+                    name,
+                    stickers,
+                }),
+            }
+        }
+        #[cfg(not(feature = "discord"))]
+        let _ = (server, stickers);
+    }
+}
+
+impl Application {
+    #[cfg(feature = "discord")]
+    pub fn server_name(&self, id: &str) -> String {
+        self.discord
+            .as_ref()
+            .and_then(|snapshot| snapshot.servers.iter().find(|server| server.id == id))
+            .map(|server| server.name.clone())
+            .unwrap_or_default()
+    }
+}

@@ -70,3 +70,8 @@ pub mod traits {
     pub use super::threads::{ThreadsActions, ThreadsQueries};
     pub use super::unreads::UnreadsActions;
 }
+
+/// What this area's behaviour may call: its own traits, the lowest layer above the state.
+pub(crate) mod prelude {
+    pub use super::traits::*;
+}

@@ -4,6 +4,7 @@
 //! snapshot shares, and the member's roles and timeout from the service's
 //! names, only when a menu opens or a choice is made.
 
+use crate::application::conversation::prelude::*;
 use crate::application::state::members::{RoleChoice, change};
 use crate::application::*;
 #[cfg(feature = "discord")]
@@ -137,7 +138,7 @@ impl MembersQueries for Application {
             choices.push(MenuChoice::RemoveFromGroup);
             choices.push(MenuChoice::TransferGroupOwnership);
         }
-        self.offer_invite(user, &mut choices);
+        self.tap_offer_invite(user, &mut choices);
         if let Some(room) = self.state.selected.as_deref() {
             self.offer_apps(room, user, &mut choices);
         }
@@ -546,7 +547,7 @@ impl MembersHelpers for Application {
             choices.push(MenuChoice::Ban);
         }
         // Only from Members in the server's settings, as in Discord's.
-        if self.may_transfer_to(place, user) {
+        if self.tap_may_transfer_to(place, user) {
             choices.push(MenuChoice::TransferOwnership);
         }
         choices.push(MenuChoice::CopyId);

@@ -170,25 +170,25 @@ pub struct AppState {
     /// asks is up. It lives here and not in the page, so the question outlives
     /// Settings and is asked wherever the person is looking.
     #[cfg(feature = "plugins")]
-    pub plugin_consent: Option<crate::application::plugins::ConsentAsk>,
+    pub plugin_consent: Option<crate::application::state::plugins::ConsentAsk>,
     /// A powerful capability's first-use question, while its red dialog is up.
     #[cfg(feature = "plugins")]
-    pub plugin_powerful: Option<crate::application::plugins::PowerfulAsk>,
+    pub plugin_powerful: Option<crate::application::state::plugins::PowerfulAsk>,
     /// A plugin's sign-in through a service's own server, while its dialog
     /// waits for the token to be pasted or to come back by a link.
     #[cfg(feature = "plugins")]
-    pub plugin_sign_in: Option<crate::application::plugins::SignInAsk>,
+    pub plugin_sign_in: Option<crate::application::state::plugins::SignInAsk>,
     /// The plugin that last sent as an agent, without a keystroke, and when:
     /// the window shows that it is doing so while it is recent.
     #[cfg(feature = "plugins")]
-    pub plugin_agent: Option<crate::application::plugins::AgentShown>,
+    pub plugin_agent: Option<crate::application::state::plugins::AgentShown>,
     /// The activity a plugin shows on the account, and which plugin.
     #[cfg(feature = "plugins")]
-    pub plugin_activity: Option<crate::application::plugins::ActivityShown>,
+    pub plugin_activity: Option<crate::application::state::plugins::ActivityShown>,
     /// The last warning that a plugin came close to Discord's rate limits,
     /// reached them or went over, until the person closes it.
     #[cfg(feature = "plugins")]
-    pub plugin_rate_warning: Option<crate::application::plugins::RateShown>,
+    pub plugin_rate_warning: Option<crate::application::state::plugins::RateShown>,
     /// The last run didn't close properly while plugins were on: what the
     /// window asks about it, until the person answers.
     #[cfg(feature = "plugins")]
@@ -211,21 +211,21 @@ pub struct AppState {
     /// The plugin recording the microphone, which a red bar the plugin can't
     /// hide names for as long as it does, with Stop.
     #[cfg(feature = "plugins")]
-    pub plugin_recording: Option<crate::application::plugins::RecordingShown>,
+    pub plugin_recording: Option<crate::application::state::plugins::RecordingShown>,
     /// The link the leaving dialog is about while plugins are asked, and what
     /// they offered to open it in.
     #[cfg(feature = "plugins")]
-    pub plugin_link: Option<crate::application::plugins::LinkAsk>,
+    pub plugin_link: Option<crate::application::state::plugins::LinkAsk>,
     /// The quick switcher's places in a plugin's order, for the search it was
     /// asked about.
     #[cfg(feature = "plugins")]
-    pub plugin_switcher: Option<crate::application::plugins::SwitcherRanking>,
+    pub plugin_switcher: Option<crate::application::state::plugins::SwitcherRanking>,
     /// The words a plugin adds after the window's title.
     #[cfg(feature = "plugins")]
-    pub plugin_title: Option<crate::application::plugins::TitleShown>,
+    pub plugin_title: Option<crate::application::state::plugins::TitleShown>,
     /// The plugin whose sound is playing, for the line that says so.
     #[cfg(feature = "plugins")]
-    pub plugin_playing: Option<crate::application::plugins::PlayingShown>,
+    pub plugin_playing: Option<crate::application::state::plugins::PlayingShown>,
     /// The messages a plugin sent, by item, with the plugin's name: each says
     /// so under it.
     #[cfg(feature = "plugins")]

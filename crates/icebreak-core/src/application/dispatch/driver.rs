@@ -4,12 +4,12 @@ use crate::application::{prelude::*, state::prelude::*};
 
 #[doc(hidden)]
 pub trait DriverActions {
-    fn dispatch(&mut self, action: Action) -> Vec<Effect>;
-    fn apply(&mut self, event: Event) -> Vec<Effect>;
+    fn drive(&mut self, action: Action) -> Vec<Effect>;
+    fn drive_event(&mut self, event: Event) -> Vec<Effect>;
 }
 
 impl DriverActions for Application {
-    fn dispatch(&mut self, action: Action) -> Vec<Effect> {
+    fn drive(&mut self, action: Action) -> Vec<Effect> {
         // Scrolling the member list shows nothing new by itself.
         if matches!(action, Action::MemberRowsInView { .. }) {
             return self.dispatch_action(action);
@@ -34,7 +34,7 @@ impl DriverActions for Application {
         effects
     }
 
-    fn apply(&mut self, event: Event) -> Vec<Effect> {
+    fn drive_event(&mut self, event: Event) -> Vec<Effect> {
         let mut effects = self.apply_event(event);
         // What a plugin's reads answer from follows the application's own
         // state, whether or not anything subscribed to an event.

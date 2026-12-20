@@ -1,6 +1,7 @@
 //! What the application keeps of a conversation while the person is in another, and which
 //! channel each server was left in.
 
+use crate::application::conversation::prelude::*;
 use crate::application::{prelude::*, state::prelude::*};
 
 /// What the window asks of this area.

@@ -3,6 +3,7 @@
 //! there and how the server notifies it. A server's header opens the same
 //! choices as its menu in the rail, in the order Discord's dropdown has.
 
+use crate::application::admin::prelude::*;
 use crate::application::state::places::{
     CHANNEL_NAME_LIMIT, CHANNEL_TOPIC_LIMIT, ChannelAsk, ChannelDialog, FIRST_INVITE, HEADER,
     INVITE_AGES, INVITE_USES, InviteDialog, LeaveDialog, ListedCategory, SLOWMODES,
@@ -46,6 +47,11 @@ pub trait PlacesQueries {
     /// server the open channel, else the first in Discord's order, as
     /// Discord's client picks; each only if this account may invite there.
     fn invite_channel(&self, place: &str) -> Option<String>;
+
+    /// Puts Invite to server in someone's menu where Discord's has it,
+    /// before how this account stands with them, when it lists a server.
+    fn offer_invite(&self, user: &str, choices: &mut Vec<MenuChoice>);
+
     /// The Discord servers someone's Invite to server submenu lists, in the
     /// rail's order, as Discord's client lists them: those where this
     /// account may create invites, and has a channel to invite to, but not
@@ -53,9 +59,6 @@ pub trait PlacesQueries {
     /// other servers they're in. None for oneself, a bot, or someone
     /// blocked or ignored. Built when their menu opens.
     fn invite_servers(&self, user: &str) -> Vec<&ChatServer>;
-    /// A Discord server's categories this account may see, in Discord's
-    /// order; none for any other server.
-    fn categories(&self, server: &str) -> Vec<ListedCategory>;
 }
 
 #[doc(hidden)]
@@ -79,9 +82,6 @@ pub trait PlacesActions {
     /// Saves updated privacy switches for the open Privacy Settings dialog.
     fn set_server_privacy(&mut self, privacy: chat::ServerPrivacy) -> Vec<Effect>;
     fn server_privacy_saved(&mut self, server: String, result: Result<(), String>);
-    /// Whether this account is in a Discord thread, and whether it's
-    /// archived; none for a room that isn't a thread.
-    fn thread_state(&self, room: &str) -> Option<(bool, bool)>;
     /// Joins a Discord thread from a menu, or leaves it. It lists, or
     /// stops listing, once Discord confirms it; one left stays open, as in
     /// Discord's client.
@@ -107,16 +107,11 @@ pub trait PlacesActions {
     /// its way or the choices are none Discord's dialog offers.
     fn make_invite(&mut self, max_age: u32, max_uses: u32) -> Vec<Effect>;
     fn invite_made(&mut self, room: String, result: Result<String, String>);
-    /// Puts Invite to server in someone's menu where Discord's has it,
-    /// before how this account stands with them, when it lists a server.
-    fn offer_invite(&self, user: &str, choices: &mut Vec<MenuChoice>);
     /// Sends someone an invite to a server their menu's submenu lists.
     fn invite_to_server(&self, user: String, server: String) -> Vec<Effect>;
     /// Says why an invite didn't go. One that went shows in the DM, which
     /// lists it, as Discord's client shows it.
     fn invite_sent(&mut self, result: Result<(), String>);
-    /// The room ids of a Discord category's listed channels with messages to read.
-    fn unread_in_category(&self, id: &str) -> Vec<String>;
     /// Opens the dialog that makes a channel of `kind` from a Discord
     /// server's menu, or from a channel's, one like it in its category.
     fn new_channel(&mut self, place: String, kind: ChannelKind) -> Vec<Effect>;
@@ -352,6 +347,30 @@ impl PlacesQueries for Application {
             .cloned()
     }
 
+    fn offer_invite(&self, user: &str, choices: &mut Vec<MenuChoice>) {
+        if self.invite_servers(user).is_empty() {
+            return;
+        }
+        let at = choices
+            .iter()
+            .position(|choice| {
+                matches!(
+                    choice,
+                    MenuChoice::AddFriend
+                        | MenuChoice::AcceptFriend
+                        | MenuChoice::CancelFriendRequest
+                        | MenuChoice::Unfriend
+                        | MenuChoice::Ignore
+                        | MenuChoice::Unignore
+                        | MenuChoice::Block
+                        | MenuChoice::Unblock
+                        | MenuChoice::CopyId
+                )
+            })
+            .unwrap_or(choices.len());
+        choices.insert(at, MenuChoice::InviteToServer);
+    }
+
     fn invite_servers(&self, user: &str) -> Vec<&ChatServer> {
         #[cfg(feature = "discord")]
         {
@@ -390,39 +409,6 @@ impl PlacesQueries for Application {
             let _ = user;
             vec![]
         }
-    }
-
-    fn categories(&self, server: &str) -> Vec<ListedCategory> {
-        #[cfg(feature = "discord")]
-        if let Some((known, None, me)) = self.discord_place(server) {
-            let roles = &known.marks.roles;
-            let mut categories: Vec<_> = known
-                .categories
-                .iter()
-                .filter(|(id, _)| {
-                    known
-                        .category_permissions(id, me, roles)
-                        .is_some_and(|held| {
-                            held & icebreak_discord::ready::permission::VIEW_CHANNEL != 0
-                        })
-                })
-                .collect();
-            categories.sort_by_key(|(id, category)| (category.position, id.as_str()));
-            return categories
-                .into_iter()
-                .map(|(id, category)| ListedCategory {
-                    id: discord::room_id(&known.id, id),
-                    name: category.name.clone(),
-                    empty: !known
-                        .text_channels
-                        .iter()
-                        .chain(&known.voice_channels)
-                        .any(|channel| channel.parent.as_ref() == Some(id)),
-                })
-                .collect();
-        }
-        let _ = server;
-        vec![]
     }
 }
 
@@ -552,24 +538,6 @@ impl PlacesActions for Application {
         if let Err(error) = result {
             dialog.privacy = fallback;
             dialog.error = Some(error);
-        }
-    }
-    fn thread_state(&self, room: &str) -> Option<(bool, bool)> {
-        #[cfg(feature = "discord")]
-        {
-            let (guild, channel) = discord::parse_room(room)?;
-            let snapshot = self.discord.as_ref()?;
-            let server = snapshot.servers.iter().find(|server| server.id == guild)?;
-            server
-                .channel(channel)?
-                .thread
-                .as_ref()
-                .map(|thread| (thread.joined, thread.archived))
-        }
-        #[cfg(not(feature = "discord"))]
-        {
-            let _ = room;
-            None
         }
     }
 
@@ -736,30 +704,6 @@ impl PlacesActions for Application {
         }
     }
 
-    fn offer_invite(&self, user: &str, choices: &mut Vec<MenuChoice>) {
-        if self.invite_servers(user).is_empty() {
-            return;
-        }
-        let at = choices
-            .iter()
-            .position(|choice| {
-                matches!(
-                    choice,
-                    MenuChoice::AddFriend
-                        | MenuChoice::AcceptFriend
-                        | MenuChoice::CancelFriendRequest
-                        | MenuChoice::Unfriend
-                        | MenuChoice::Ignore
-                        | MenuChoice::Unignore
-                        | MenuChoice::Block
-                        | MenuChoice::Unblock
-                        | MenuChoice::CopyId
-                )
-            })
-            .unwrap_or(choices.len());
-        choices.insert(at, MenuChoice::InviteToServer);
-    }
-
     fn invite_to_server(&self, user: String, server: String) -> Vec<Effect> {
         #[cfg(feature = "discord")]
         if self
@@ -782,30 +726,6 @@ impl PlacesActions for Application {
         if let Err(error) = result {
             self.state.notice = Some(error);
         }
-    }
-
-    fn unread_in_category(&self, id: &str) -> Vec<String> {
-        #[cfg(feature = "discord")]
-        if let Some((server, Some(category), _)) = self.discord_place(id) {
-            let inside: HashSet<String> = server
-                .text_channels
-                .iter()
-                .chain(&server.voice_channels)
-                .filter(|channel| channel.parent.as_deref() == Some(category))
-                .map(|channel| discord::room_id(&server.id, &channel.id))
-                .collect();
-            return self
-                .state
-                .rooms
-                .iter()
-                .filter(|room| {
-                    inside.contains(&room.id) && crate::application::state::rooms::unread(room)
-                })
-                .map(|room| room.id.clone())
-                .collect();
-        }
-        let _ = id;
-        vec![]
     }
 
     fn new_channel(&mut self, place: String, kind: ChannelKind) -> Vec<Effect> {

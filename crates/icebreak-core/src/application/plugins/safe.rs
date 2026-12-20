@@ -14,7 +14,7 @@
 use super::super::{Application, Effect as AppEffect};
 use super::PluginsHelpers;
 use super::{Effect, News};
-use crate::application::prelude::*;
+use crate::application::plugins::prelude::*;
 use crate::application::state::plugins::safe::CrashAnswer;
 use crate::plugins::safe_mode::{self, AllOff, Kept};
 use crate::plugins::state::Notice;

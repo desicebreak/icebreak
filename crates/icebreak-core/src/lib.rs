@@ -11,6 +11,7 @@
 pub use icebreak_discord;
 
 pub mod application;
+pub use application::install;
 mod audio_io;
 /// The rate every sound plays at, which a theme's sounds are made to match.
 pub use audio_io::RATE as SAMPLE_RATE;

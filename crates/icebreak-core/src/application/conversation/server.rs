@@ -3,6 +3,7 @@
 //! Each looks at the server the latest snapshot shares, rather than copying
 //! roles and settings into every room or member.
 
+use crate::application::conversation::prelude::*;
 use crate::application::state::server::place;
 use crate::application::*;
 #[cfg(feature = "discord")]
@@ -48,17 +49,21 @@ pub trait ServerQueries {
     fn category_of(&self, room: &str) -> Option<String>;
     /// How a Discord server notifies this account, with its switches.
     fn server_notifications(&self, server: &str) -> Option<ServerNotifications>;
+
+    /// A Discord server's categories this account may see, in Discord's
+    /// order; none for any other server.
+    fn categories(&self, server: &str) -> Vec<ListedCategory>;
+
+    /// Whether this account is in a Discord thread, and whether it's
+    /// archived; none for a room that isn't a thread.
+    fn thread_state(&self, room: &str) -> Option<(bool, bool)>;
+
+    /// The room ids of a Discord category's listed channels with messages to read.
+    fn unread_in_category(&self, id: &str) -> Vec<String>;
 }
 
 #[doc(hidden)]
 pub trait ServerActions {
-    /// The Discord server a place names, its channel or category if it
-    /// names one, and this account's id.
-    #[cfg(feature = "discord")]
-    fn discord_place<'a>(
-        &'a self,
-        at: &'a str,
-    ) -> Option<(&'a MarkedServer, Option<&'a str>, &'a str)>;
     /// Whether the open room lets this account use another server's emoji or
     /// stickers, as `permission` names them: anywhere outside a server, as a
     /// DM is, and in a server's channel as its roles and overwrites say,
@@ -327,20 +332,85 @@ impl ServerQueries for Application {
         let _ = own;
         None
     }
+
+    fn categories(&self, server: &str) -> Vec<ListedCategory> {
+        #[cfg(feature = "discord")]
+        if let Some((known, None, me)) = self.discord_place(server) {
+            let roles = &known.marks.roles;
+            let mut categories: Vec<_> = known
+                .categories
+                .iter()
+                .filter(|(id, _)| {
+                    known
+                        .category_permissions(id, me, roles)
+                        .is_some_and(|held| {
+                            held & icebreak_discord::ready::permission::VIEW_CHANNEL != 0
+                        })
+                })
+                .collect();
+            categories.sort_by_key(|(id, category)| (category.position, id.as_str()));
+            return categories
+                .into_iter()
+                .map(|(id, category)| ListedCategory {
+                    id: discord::room_id(&known.id, id),
+                    name: category.name.clone(),
+                    empty: !known
+                        .text_channels
+                        .iter()
+                        .chain(&known.voice_channels)
+                        .any(|channel| channel.parent.as_ref() == Some(id)),
+                })
+                .collect();
+        }
+        let _ = server;
+        vec![]
+    }
+
+    fn thread_state(&self, room: &str) -> Option<(bool, bool)> {
+        #[cfg(feature = "discord")]
+        {
+            let (guild, channel) = discord::parse_room(room)?;
+            let snapshot = self.discord.as_ref()?;
+            let server = snapshot.servers.iter().find(|server| server.id == guild)?;
+            server
+                .channel(channel)?
+                .thread
+                .as_ref()
+                .map(|thread| (thread.joined, thread.archived))
+        }
+        #[cfg(not(feature = "discord"))]
+        {
+            let _ = room;
+            None
+        }
+    }
+
+    fn unread_in_category(&self, id: &str) -> Vec<String> {
+        #[cfg(feature = "discord")]
+        if let Some((server, Some(category), _)) = self.discord_place(id) {
+            let inside: HashSet<String> = server
+                .text_channels
+                .iter()
+                .chain(&server.voice_channels)
+                .filter(|channel| channel.parent.as_deref() == Some(category))
+                .map(|channel| discord::room_id(&server.id, &channel.id))
+                .collect();
+            return self
+                .state
+                .rooms
+                .iter()
+                .filter(|room| {
+                    inside.contains(&room.id) && crate::application::state::rooms::unread(room)
+                })
+                .map(|room| room.id.clone())
+                .collect();
+        }
+        let _ = id;
+        vec![]
+    }
 }
 
 impl ServerActions for Application {
-    #[cfg(feature = "discord")]
-    fn discord_place<'a>(
-        &'a self,
-        at: &'a str,
-    ) -> Option<(&'a MarkedServer, Option<&'a str>, &'a str)> {
-        let snapshot = self.discord.as_ref()?;
-        let (guild, channel) = place(at)?;
-        let server = snapshot.servers.iter().find(|server| server.id == guild)?;
-        Some((server, channel, snapshot.user_id.as_deref()?))
-    }
-
     fn may_use_external(&self, permission: Permission) -> bool {
         self.may_use_external_in(self.state.selected.as_deref(), permission)
     }

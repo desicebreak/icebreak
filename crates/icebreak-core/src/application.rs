@@ -10,6 +10,7 @@ mod expressions;
 #[cfg(feature = "plugins")]
 pub mod plugins;
 pub mod state;
+pub use dispatch::install;
 
 pub(crate) use account::{ActivityLinks, dm_profile, keep_board, names_games, same_board};
 pub use account::{
@@ -45,6 +46,7 @@ pub mod prelude {
     #[cfg(feature = "plugins")]
     pub use super::plugins::traits::*;
 }
+#[cfg(test)]
 use prelude::*;
 use state::prelude::*;
 

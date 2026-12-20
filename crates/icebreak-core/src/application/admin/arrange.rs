@@ -2,6 +2,7 @@
 //! channel list, as Discord's client has it: who may drag what, where a
 //! drop on a row lands, and the positions Discord is asked for.
 
+use crate::application::admin::prelude::*;
 use crate::application::state::arrange::{Landing, MoveSync};
 use crate::application::*;
 use crate::chat::ChannelPlacement;

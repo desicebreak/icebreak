@@ -2,6 +2,7 @@
 //! DM's messages or a whole server's, and the picker that adds friends to a
 //! DM.
 
+use crate::application::conversation::prelude::*;
 use crate::application::state::header::MAX_LENGTH;
 use crate::application::*;
 #[cfg(feature = "discord")]

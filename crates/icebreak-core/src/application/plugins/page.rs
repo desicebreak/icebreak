@@ -11,9 +11,9 @@
 //! closed. With no plugin enabled there is no runtime either, and the page's one
 //! question is whether plugins could run at all.
 
-use super::super::{Action as AppAction, Application, Effect as AppEffect, prelude::*};
+use super::super::{Action as AppAction, Application, Effect as AppEffect};
 use super::Action as PluginAction;
-use crate::application::prelude::*;
+use crate::application::plugins::prelude::*;
 use crate::application::state::plugins::page::{
     Ask, BringState, BulkRun, CATALOG_FRESH, CATALOG_REVISIT, Ready, Then,
 };

@@ -10,6 +10,7 @@
 //! its member list: a name, whether it's private, and the first message,
 //! which Icebreak sends once the thread opens beside the channel.
 
+use crate::application::conversation::prelude::*;
 use crate::application::state::threads::{
     DEFAULT_NAME, NewThread, THREAD_NAME_LIMIT, ThreadFrom, ThreadList, ThreadSections,
 };

@@ -3,6 +3,7 @@
 //! invite link opens the same dialog with it. Either looks the invite up
 //! and shows its server before anyone joins; joining waits for the click.
 
+use crate::application::account::prelude::*;
 use crate::application::state::join::*;
 use crate::application::*;
 use crate::chat::{InvitePreview, JoinedServer};

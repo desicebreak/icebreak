@@ -12,6 +12,7 @@
 //! decoded for the tiles, and the lists, are held only while the picker is
 //! open.
 
+use crate::application::expressions::prelude::*;
 use crate::application::place_search;
 use crate::application::state::stickers::*;
 use crate::application::*;
@@ -52,7 +53,6 @@ pub trait StickersActions {
             reason = "builds with Discord change it"
         )
     )]
-    fn follow_picker_stickers(&mut self, server: &str, stickers: &[crate::chat::ServerSticker]);
     /// Fetches the pictures of every sticker the picker offers into the disk
     /// cache, ahead of it showing them, once a collection: nothing is decoded
     /// or held, and a tile then reads its picture from the disk.
@@ -96,9 +96,6 @@ trait StickersHelpers {
     fn snapshot_unavailable_stickers(&self) -> HashSet<String>;
     #[cfg(not(feature = "discord"))]
     fn snapshot_unavailable_stickers(&self) -> HashSet<String>;
-    /// The name of the server `id`, as the snapshot has it.
-    #[cfg(feature = "discord")]
-    fn server_name(&self, id: &str) -> String;
 }
 
 impl StickersQueries for Application {
@@ -202,46 +199,6 @@ impl StickersActions for Application {
             reason = "builds with Discord change it"
         )
     )]
-    fn follow_picker_stickers(&mut self, server: &str, stickers: &[crate::chat::ServerSticker]) {
-        #[cfg(feature = "discord")]
-        {
-            let Some(guild) = server.strip_prefix("discord:") else {
-                return;
-            };
-            // A closed picker lists the snapshot's as it opens.
-            if !self.state.stickers.open {
-                return;
-            }
-            let stickers: Vec<Sticker> = stickers
-                .iter()
-                .filter(|sticker| sticker.available)
-                .map(|sticker| Sticker {
-                    picture: icebreak_discord::ready::sticker_at(
-                        &sticker.id,
-                        sticker.format.into(),
-                        icebreak_discord::stickers::TILE_SIZE,
-                    ),
-                    id: sticker.id.clone(),
-                    name: sticker.form.name.clone(),
-                    format: sticker.format.into(),
-                    usable: true,
-                    tags: sticker.form.tags.clone(),
-                })
-                .collect();
-            let name = self.server_name(guild);
-            let picker = &mut self.state.stickers;
-            match picker.servers.iter_mut().find(|known| known.id == guild) {
-                Some(known) => known.stickers = stickers,
-                None => picker.servers.push(ServerStickers {
-                    id: guild.to_owned(),
-                    name,
-                    stickers,
-                }),
-            }
-        }
-        #[cfg(not(feature = "discord"))]
-        let _ = (server, stickers);
-    }
 
     fn prefetch_stickers(&mut self) -> Vec<Effect> {
         let picker = &mut self.state.stickers;
@@ -354,7 +311,7 @@ impl StickersActions for Application {
             .flatten()
             .map(str::to_owned);
         #[cfg(feature = "plugins")]
-        let insert = self.plugin_picker().sticker_insert == Some(true);
+        let insert = self.tap_plugin_picker().sticker_insert == Some(true);
         // A locked sticker uses the same pending send as a message or edit.
         // Leave the picker open for a retry before counting or announcing it.
         #[cfg(feature = "plugins")]
@@ -399,7 +356,7 @@ impl StickersActions for Application {
                 "https://media.discordapp.net/stickers/{}.webp?size=160",
                 sticker.id
             );
-            self.plugins_picked("sticker", &sticker.id, &sticker.name, Some(&url), insert);
+            self.tap_plugins_picked("sticker", &sticker.id, &sticker.name, Some(&url), insert);
             if insert {
                 let draft = self.state.draft();
                 let space = if draft.is_empty() || draft.ends_with(' ') {
@@ -417,7 +374,7 @@ impl StickersActions for Application {
                     format: sticker.format,
                     server,
                 };
-                effects.extend(self.plugins_send_sticker(room, sticker));
+                effects.extend(self.tap_plugins_send_sticker(room, sticker));
                 return effects;
             }
         }
@@ -580,15 +537,6 @@ impl StickersHelpers for Application {
     #[cfg(not(feature = "discord"))]
     fn snapshot_unavailable_stickers(&self) -> HashSet<String> {
         HashSet::new()
-    }
-
-    #[cfg(feature = "discord")]
-    fn server_name(&self, id: &str) -> String {
-        self.discord
-            .as_ref()
-            .and_then(|snapshot| snapshot.servers.iter().find(|server| server.id == id))
-            .map(|server| server.name.clone())
-            .unwrap_or_default()
     }
 }
 

@@ -1,5 +1,6 @@
 //! The composer: drafts, replies and edits, mentions, files and sending.
 
+use crate::application::conversation::prelude::*;
 use crate::application::*;
 
 /// What the window asks of this area.
@@ -246,7 +247,7 @@ impl ComposeActions for Application {
         }
         self.state.drafts.insert(id.clone(), body.clone());
         #[cfg(feature = "plugins")]
-        self.plugins_composer(&id, &body);
+        self.tap_plugins_composer(&id, &body);
         if self.state.preview {
             vec![]
         } else {
@@ -256,7 +257,7 @@ impl ComposeActions for Application {
             // withhold it, and then sends it itself when its chain answers, so
             // the composer never waits on one.
             #[cfg(feature = "plugins")]
-            let held = typing && self.plugins_typing(&id);
+            let held = typing && self.tap_plugins_typing(&id);
             #[cfg(not(feature = "plugins"))]
             let held = false;
             if !held {
@@ -296,7 +297,7 @@ impl ComposeActions for Application {
         self.state.compose.insert(id, reply);
         // The plugins listening hear of it, and may set its @.
         #[cfg(feature = "plugins")]
-        self.plugins_reply_start(&started.0, &started.1);
+        self.tap_plugins_reply_start(&started.0, &started.1);
         vec![]
     }
 
@@ -312,7 +313,7 @@ impl ComposeActions for Application {
         }
         let text = message.body.clone();
         #[cfg(feature = "plugins")]
-        self.cancel_held_edit();
+        self.tap_cancel_held_edit();
         self.state.edit = Some(Editing {
             room,
             item,
@@ -330,7 +331,7 @@ impl ComposeActions for Application {
             .as_ref()
             .is_some_and(|edit| edit.text != text)
         {
-            self.cancel_held_edit();
+            self.tap_cancel_held_edit();
         }
         if let Some(edit) = &mut self.state.edit {
             edit.text = text;
@@ -340,7 +341,7 @@ impl ComposeActions for Application {
 
     fn cancel_edit(&mut self) -> Vec<Effect> {
         #[cfg(feature = "plugins")]
-        self.cancel_held_edit();
+        self.tap_cancel_held_edit();
         if let Some(edit) = self.state.edit.take()
             && self.state.confirm_delete.as_ref() == Some(&edit.item)
         {
@@ -356,7 +357,7 @@ impl ComposeActions for Application {
         // A chain that holds the edit answers later; a chain that changes the
         // text has already put its answer in the edit's field.
         #[cfg(feature = "plugins")]
-        if let Some(effects) = self.plugins_edit() {
+        if let Some(effects) = self.tap_plugins_edit() {
             return effects;
         }
         self.save_edit_now()
@@ -554,12 +555,12 @@ impl ComposeActions for Application {
         {
             // A `/name option…` the plugin system declares is that command, not
             // a message; anything else typed with a slash goes as text.
-            if let Some(effects) = self.plugins_typed_command(&id) {
+            if let Some(effects) = self.tap_plugins_typed_command(&id) {
                 return effects;
             }
             // Plugins that intercept outgoing messages see the draft before
             // any of the message is composed from it, and may hold or stop it.
-            if let Some(effects) = self.plugins_send(&id) {
+            if let Some(effects) = self.tap_plugins_send(&id) {
                 return effects;
             }
         }
@@ -768,7 +769,7 @@ impl ComposeHelpers for Application {
                     // takes it: a plugin may rename it or withhold it, and the
                     // answer stages it, so nothing here waits on a plugin.
                     #[cfg(feature = "plugins")]
-                    if self.plugins_upload(&id, &file) {
+                    if self.tap_plugins_upload(&id, &file) {
                         continue;
                     }
                     files.push(file);

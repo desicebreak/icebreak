@@ -4,6 +4,7 @@
 //! page at a time. The window keeps no one once it closes. The same window
 //! lists who voted in a Discord poll, one answer at a time.
 
+use crate::application::expressions::prelude::*;
 use crate::application::state::reactions::*;
 use crate::application::*;
 use crate::chat::{Permission, PollAnswer, Reactor};

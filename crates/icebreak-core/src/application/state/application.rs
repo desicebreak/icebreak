@@ -26,6 +26,8 @@ pub struct DiscordComposers {
 
 #[derive(Default)]
 pub struct Application {
+    /// Making an application fills the hook tables; see [`Installed`].
+    pub installed: Installed,
     /// Drafts and attachments of Discord accounts other than the active one.
     pub discord_composers: HashMap<String, DiscordComposers>,
     pub state: AppState,
@@ -68,7 +70,7 @@ pub struct Application {
     /// people in them, and what they were dressed as: see
     /// [`crate::plugins::dress`].
     #[cfg(feature = "plugins")]
-    pub plugin_dress: Option<crate::application::plugins::Dressed>,
+    pub plugin_dress: Option<crate::application::state::plugins::Dressed>,
     /// A plugin asked for its names and pictures to be asked for again
     /// (`identity.refresh`): the people on screen are, at the next dressing.
     #[cfg(feature = "plugins")]
@@ -76,7 +78,7 @@ pub struct Application {
     /// The open conversation's composer caret and selection, as the window
     /// last said them.
     #[cfg(feature = "plugins")]
-    pub plugin_caret: Option<crate::application::plugins::Caret>,
+    pub plugin_caret: Option<crate::application::state::plugins::Caret>,
     #[cfg(feature = "plugins")]
     pub plugin_friend_presences: Option<(u64, std::collections::BTreeMap<String, &'static str>)>,
     pub feed_asks: crate::application::state::activity_panel::FeedAsks,
@@ -324,3 +326,97 @@ pub const KEPT_PICTURES: usize = 400;
 /// Timeline rows either side of those on screen whose avatars stay when
 /// pictures go.
 pub const PICTURED_AROUND: usize = 30;
+
+impl Application {
+    #[cfg(feature = "discord")]
+    pub fn discord_place<'a>(
+        &'a self,
+        at: &'a str,
+    ) -> Option<(
+        &'a icebreak_discord::marked::MarkedServer,
+        Option<&'a str>,
+        &'a str,
+    )> {
+        let snapshot = self.discord.as_ref()?;
+        let (guild, channel) = crate::application::state::server::place(at)?;
+        let server = snapshot.servers.iter().find(|server| server.id == guild)?;
+        Some((server, channel, snapshot.user_id.as_deref()?))
+    }
+}
+
+impl Application {
+    pub fn alert(&self, notification: chat::Notification) -> chat::Alert {
+        let chat::Notification {
+            room,
+            author,
+            body,
+            avatar,
+            mention,
+            ..
+        } = notification;
+        let place = self.state.rooms.iter().find(|known| known.id == room);
+        let server = self
+            .state
+            .servers
+            .iter()
+            .find(|server| server.channels.contains(&room));
+        let title = match (place, server) {
+            (Some(place), _) if place.direct && place.person.is_some() => author,
+            (Some(place), Some(server)) if server.discord => {
+                format!("{author} in #{} ({})", place.name, server.name)
+            }
+            (Some(place), _) => format!("{author} in {}", place.name),
+            (None, _) => author,
+        };
+        let picture = avatar.and_then(|avatar| self.state.pictures.get(&avatar).cloned());
+        chat::Alert {
+            room,
+            title,
+            body,
+            picture,
+            call: false,
+            mention,
+            quiet: false,
+            volume: None,
+            plugin: None,
+        }
+    }
+}
+
+impl Application {
+    pub fn status_emoji(&self, name: &str) -> Result<chat::CustomEmoji, &'static str> {
+        #[cfg(feature = "discord")]
+        if let Some(snapshot) = &self.discord {
+            if !snapshot
+                .account
+                .as_ref()
+                .is_some_and(|account| account.premium_type > 0)
+            {
+                return Err("A custom emoji in a status needs Discord Nitro.");
+            }
+            return snapshot
+                .servers
+                .iter()
+                .flat_map(|server| server.emojis.iter())
+                .find(|emoji| {
+                    emoji.available
+                        && (format!(":{}:", emoji.name) == name
+                            || format!("{}:{}", emoji.name, emoji.id) == name)
+                })
+                .map(|emoji| chat::CustomEmoji {
+                    text: format!(":{}:", emoji.name),
+                    id: emoji.id.clone(),
+                    animated: emoji.animated,
+                    usable: true,
+                    picture: icebreak_discord::ready::custom_emoji(
+                        &emoji.id,
+                        emoji.animated,
+                        chat::EMOJI_PICTURE_SIZE,
+                    ),
+                })
+                .ok_or("None of your servers has that emoji.");
+        }
+        let _ = name;
+        Err("Discord isn't linked on this device.")
+    }
+}

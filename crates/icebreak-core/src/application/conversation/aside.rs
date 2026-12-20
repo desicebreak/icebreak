@@ -7,6 +7,7 @@
 //! (`ui.open_beside`), which stays while the main view goes to other rooms,
 //! as the owner's split view does.
 
+use crate::application::conversation::prelude::*;
 use crate::application::state::aside::Aside;
 use crate::application::*;
 

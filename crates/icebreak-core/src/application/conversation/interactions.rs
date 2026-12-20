@@ -4,6 +4,7 @@
 //! too, as Discord's client queues one interaction a message; other
 //! messages' controls can still be used.
 
+use crate::application::conversation::prelude::*;
 use crate::application::state::interactions::{
     CHECKBOX, CHECKBOX_GROUP, FILE_UPLOAD, InteractionModal, MOST_FILES, ModalField, NO_ANSWER,
     Pending, RADIO_GROUP, SelectChoice, SelectMenu, TEXT_DISPLAY, TEXT_INPUT, UNSUPPORTED, emoji,

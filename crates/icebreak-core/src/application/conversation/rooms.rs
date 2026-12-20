@@ -1,5 +1,6 @@
 //! Moving between servers, DMs and rooms, and starting DMs.
 
+use crate::application::conversation::prelude::*;
 use crate::application::state::rooms::MenuChoice;
 use crate::application::*;
 use crate::chat::Muting;
@@ -73,6 +74,15 @@ pub trait RoomsActions {
     /// Shows the Matrix and Discord lists together, leaving a server or
     /// conversation that disappeared.
     fn show_lists(&mut self) -> Vec<Effect>;
+
+    fn open_dm_screen(&mut self, screen: DmScreen) -> Vec<Effect>;
+
+    /// Reading the newest messages of an unread Discord channel reads it,
+    /// as Discord's client does: once they're in view with the window in
+    /// front, and the "New" divider is placed, so the view isn't about to
+    /// jump to it, and Mark Unread didn't mark it unread since it opened. A
+    /// forum reads on showing it. Matrix rooms are read in the backend.
+    fn mark_discord_read(&self) -> Vec<Effect>;
 }
 
 trait RoomsHelpers {
@@ -317,7 +327,7 @@ impl RoomsActions for Application {
         if self.state.selected.as_deref() == Some(id.as_str()) {
             self.state.caught_up = true;
         }
-        if !self.menu_choices(&id).contains(&MenuChoice::MarkRead) {
+        if !self.tap_menu_choices(&id).contains(&MenuChoice::MarkRead) {
             return vec![];
         }
         let sync = self.state.sync_discord_reads;
@@ -466,7 +476,7 @@ impl RoomsActions for Application {
         // A marketplace row's icon is in the catalog's own bytes, not on a
         // server: it is decoded here, and only the rows on screen ask for it.
         #[cfg(feature = "plugins")]
-        let urls = self.plugin_icons(urls);
+        let urls = self.tap_plugin_icons(urls);
         let wanted: Vec<String> = urls
             .into_iter()
             .filter(|url| self.requested_pictures.insert(url.clone()))
@@ -607,6 +617,43 @@ impl RoomsActions for Application {
             return self.restore_selection();
         }
         vec![]
+    }
+
+    fn open_dm_screen(&mut self, screen: DmScreen) -> Vec<Effect> {
+        if self.state.dm_screen == Some(screen)
+            || self.state.navigation != Navigation::DirectMessages
+        {
+            return vec![];
+        }
+        let open = self.state.dm_screen.is_some();
+        // The add-friend page is part of the friends screen.
+        self.state.add_friend = None;
+        if !self.state.nav_walking {
+            let previous = self.state.place();
+            self.state.record_visit(previous, &HistoryPlace::Dm(screen));
+        }
+        self.state.dm_screen = Some(screen);
+        if open { vec![] } else { self.deselect() }
+    }
+
+    fn mark_discord_read(&self) -> Vec<Effect> {
+        match self.state.selected_room() {
+            Some(room)
+                // A window of older messages doesn't read the newest.
+                if self.state.room_ready
+                    && !self.state.detached
+                    && (room.forum || self.state.reading && self.read_marker.is_none())
+                    && room.network == Network::Discord
+                    && (room.unread > 0 || room.mentions > 0)
+                    && self.held_unread.as_ref() != Some(&room.id) =>
+            {
+                vec![Effect::Backend(Command::MarkRead {
+                    room: room.id.clone(),
+                    sync: self.state.sync_discord_reads,
+                })]
+            }
+            _ => vec![],
+        }
     }
 }
 

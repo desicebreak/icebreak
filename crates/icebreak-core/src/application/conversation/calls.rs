@@ -1,5 +1,6 @@
 //! Joining and switching calls, and answering them, and the sounds they make.
 
+use crate::application::conversation::prelude::*;
 use crate::application::*;
 use crate::sounds::Sound;
 
@@ -300,7 +301,7 @@ impl CallsActions for Application {
 
     fn leave_voice(&mut self) -> Vec<Effect> {
         #[cfg(feature = "plugins")]
-        if let Some(effects) = self.plugins_hold_leave() {
+        if let Some(effects) = self.tap_plugins_hold_leave() {
             return effects;
         }
         self.voice_command(voice::Command::Leave)

@@ -9,11 +9,7 @@ pub trait ApplierActions {
     /// this account blocked when they're hidden. The whole timeline is kept
     /// aside then, sharing its messages, to show them again.
     fn without_blocked(&mut self, messages: TimelineArc) -> TimelineArc;
-    /// A notification titled with who wrote where: the person alone in a DM, else with
-    /// the group, the Matrix room, or the Discord channel and its server.
-    fn alert(&self, notification: chat::Notification) -> chat::Alert;
     fn apply_event(&mut self, event: Event) -> Vec<Effect>;
-    fn start(&mut self, start: chat::Start) -> Vec<Effect>;
 }
 
 impl ApplierActions for Application {
@@ -31,43 +27,6 @@ impl ApplierActions for Application {
         );
         self.with_blocked = Some((messages, shown.clone()));
         shown
-    }
-
-    fn alert(&self, notification: chat::Notification) -> chat::Alert {
-        let chat::Notification {
-            room,
-            author,
-            body,
-            avatar,
-            mention,
-            ..
-        } = notification;
-        let place = self.state.rooms.iter().find(|known| known.id == room);
-        let server = self
-            .state
-            .servers
-            .iter()
-            .find(|server| server.channels.contains(&room));
-        let title = match (place, server) {
-            (Some(place), _) if place.direct && place.person.is_some() => author,
-            (Some(place), Some(server)) if server.discord => {
-                format!("{author} in #{} ({})", place.name, server.name)
-            }
-            (Some(place), _) => format!("{author} in {}", place.name),
-            (None, _) => author,
-        };
-        let picture = avatar.and_then(|avatar| self.state.pictures.get(&avatar).cloned());
-        chat::Alert {
-            room,
-            title,
-            body,
-            picture,
-            call: false,
-            mention,
-            quiet: false,
-            volume: None,
-            plugin: None,
-        }
     }
 
     fn apply_event(&mut self, event: Event) -> Vec<Effect> {
@@ -963,15 +922,5 @@ impl ApplierActions for Application {
             }
         }
         vec![]
-    }
-
-    fn start(&mut self, start: chat::Start) -> Vec<Effect> {
-        self.state.busy = true;
-        self.state.notice = Some(if cfg!(feature = "matrix") {
-            "Connecting to Matrix...".into()
-        } else {
-            "Connecting to Discord...".into()
-        });
-        vec![Effect::Start(start)]
     }
 }

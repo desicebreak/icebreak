@@ -2,7 +2,7 @@
 //! events of what the person picked.
 
 use super::*;
-use crate::application::prelude::*;
+use crate::application::plugins::prelude::*;
 
 /// What the window asks of this area.
 pub trait PluginsMoreQueries {
@@ -1226,7 +1226,7 @@ impl PluginsMoreActions for Application {
 impl PluginsMoreHelpers for Application {
     fn retell_discord_away(&mut self) -> Vec<AppEffect> {
         match self.state.away_told {
-            Some((since, show_idle)) => self.tell_discord_away(since, show_idle),
+            Some((since, show_idle)) => self.tap_tell_discord_away(since, show_idle),
             None => Vec::new(),
         }
     }

@@ -1,5 +1,6 @@
 //! The preview, which shows Icebreak with sample rooms and no account.
 
+use crate::application::conversation::prelude::*;
 use crate::application::*;
 
 #[doc(hidden)]

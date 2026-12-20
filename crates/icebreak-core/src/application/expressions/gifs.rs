@@ -5,6 +5,7 @@
 //! and none once it closes. A picture whose tile grows, as the picker widens,
 //! is fetched again larger, the smaller one showing until it comes.
 
+use crate::application::expressions::prelude::*;
 use crate::application::state::gifs::*;
 use crate::application::*;
 use crate::chat::{FavoriteGif, Gif, GifCategory};
@@ -70,7 +71,7 @@ impl GifsActions for Application {
         }
         // A plugin may have the tab open on the favourites.
         #[cfg(feature = "plugins")]
-        if self.plugin_picker().gifs_favourites == Some(true)
+        if self.tap_plugin_picker().gifs_favourites == Some(true)
             && !self.state.gifs.open
             && self.state.gifs.query.is_empty()
         {
@@ -272,9 +273,9 @@ impl GifsActions for Application {
         let mut effects = self.close_gifs();
         // A plugin may have a pick go into the composer, as Shift does.
         #[cfg(feature = "plugins")]
-        let insert = insert || self.plugin_picker().gif_insert == Some(true);
+        let insert = insert || self.tap_plugin_picker().gif_insert == Some(true);
         #[cfg(feature = "plugins")]
-        self.plugins_picked(
+        self.tap_plugins_picked(
             "gif",
             picked.as_deref().unwrap_or_default(),
             "",

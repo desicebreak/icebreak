@@ -4,6 +4,7 @@
 //! once each get a prompt, one after another. See "Two-factor
 //! authentication" in docs/discord/server-settings.md.
 
+use crate::application::account::prelude::*;
 use crate::application::state::mfa::*;
 use crate::application::*;
 use crate::chat::MfaMethod;

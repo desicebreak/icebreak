@@ -13,6 +13,7 @@
 //! running a command (application/slash.rs) build on it, and the "Apps"
 //! submenus of a message's and a person's menu run theirs here.
 
+use crate::application::conversation::prelude::*;
 use crate::application::state::commands::{CommandTarget, SlashCommand};
 use crate::application::*;
 use crate::chat::{CommandIndex, CommandRun};

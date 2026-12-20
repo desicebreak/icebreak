@@ -1,6 +1,6 @@
 //! How the window turns plugins on and off and hands their input to the runtime.
 
-use crate::application::{prelude::*, state::prelude::*};
+use crate::application::{plugins::prelude::*, state::prelude::*};
 
 /// What the window asks of this area.
 pub trait PluginsGlueQueries {

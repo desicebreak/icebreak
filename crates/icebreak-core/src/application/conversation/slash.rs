@@ -14,6 +14,7 @@
 //! may use; autocomplete only on a keystroke in an option that has it; a
 //! command runs only on Enter, or from a menu's "Apps" (application/commands.rs).
 
+use crate::application::conversation::prelude::*;
 use crate::application::state::slash::{
     ANSWERS_KEPT, ATTACHMENT, CHANNEL, CommandDraft, CommandRow, MENTIONABLE, OPTION_SUGGESTIONS,
     OptionDraft, SENT_COMMAND, SUB_COMMAND, SUB_COMMAND_GROUP, SentCommand, Suggestion, USER, kind,
@@ -333,7 +334,7 @@ impl SlashActions for Application {
             // A command isn't a message: its text leaves the composer.
             let mut effects = self.set_draft_in(room, String::new());
             effects.extend(self.dispatch(Action::Plugin(
-                crate::application::plugins::Action::Command {
+                crate::application::state::plugins::Action::Command {
                     plugin,
                     invocation: icebreak_plugin_api::call::CommandInvocation {
                         name: command.name,

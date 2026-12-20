@@ -8,6 +8,7 @@
 //! Profile edits the main one over the window. See "Editing one's profile"
 //! in docs/discord/people.md.
 
+use crate::application::account::prelude::*;
 use crate::application::state::profile_editor::*;
 use crate::application::*;
 use crate::chat::{OwnProfile, Permission, PickedPicture, ProfileChange, ProfilePicture, Wishlist};
@@ -87,7 +88,7 @@ impl ProfileEditorActions for Application {
             return vec![];
         };
         if !self
-            .menu_choices(&server)
+            .tap_menu_choices(&server)
             .contains(&MenuChoice::EditServerProfile)
         {
             return vec![];

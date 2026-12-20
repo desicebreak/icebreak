@@ -2,6 +2,7 @@
 //! voting, and closing this account's poll before its time, once asked to
 //! make sure. Who voted shows in the Reactions window; see `reactions`.
 
+use crate::application::expressions::prelude::*;
 use crate::application::state::polls::*;
 use crate::application::*;
 use crate::chat::{NewPoll, NewPollAnswer, Permission};

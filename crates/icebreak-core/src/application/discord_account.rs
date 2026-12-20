@@ -1,5 +1,6 @@
 //! The linked Discord account: its friends and requests, linking, the custom status, and what its snapshots list.
 
+use crate::application::prelude::*;
 use crate::application::*;
 
 #[doc(hidden)]
@@ -10,7 +11,6 @@ pub trait DiscordAccountActions {
     /// `presence.wake`, and `after_minutes` sets when idle shows. The plugins
     /// hear `idle_change` as the absence starts or ends.
     fn tell_discord_away(&mut self, since: Option<u64>, show_idle: bool) -> Vec<Effect>;
-    fn open_dm_screen(&mut self, screen: DmScreen) -> Vec<Effect>;
     fn add_friend(&mut self, username: String) -> Vec<Effect>;
     fn change_username(&mut self, username: String, password: String) -> Vec<Effect>;
     fn username_changed(&mut self, result: Result<String, String>);
@@ -24,21 +24,12 @@ pub trait DiscordAccountActions {
     /// Keeps the profile beside a one-to-one DM to the open DM's other
     /// person, fetching the rest of a Discord profile once per person.
     fn show_panel_profile(&mut self) -> Vec<Effect>;
-    /// Reading the newest messages of an unread Discord channel reads it,
-    /// as Discord's client does: once they're in view with the window in
-    /// front, and the "New" divider is placed, so the view isn't about to
-    /// jump to it, and Mark Unread didn't mark it unread since it opened. A
-    /// forum reads on showing it. Matrix rooms are read in the backend.
-    fn mark_discord_read(&self) -> Vec<Effect>;
     fn list_discord(&mut self) -> Vec<Effect>;
     /// How linking a Discord account goes, from [`Effect::LinkDiscord`].
     #[cfg(feature = "discord")]
     fn linking(&mut self, progress: crate::discord_link::Progress) -> Vec<Effect>;
     /// Sends the custom status to Discord from its dialog.
     fn save_status(&mut self, status: Option<chat::CustomStatus>) -> Vec<Effect>;
-    /// The custom emoji for a status, by its `:name:` or its `name:id` key,
-    /// which only Nitro may use.
-    fn status_emoji(&self, name: &str) -> Result<chat::CustomEmoji, &'static str>;
     fn change_relationship(
         &self,
         user: String,
@@ -148,22 +139,6 @@ impl DiscordAccountActions for Application {
         #[cfg(not(feature = "plugins"))]
         let _ = was_away;
         effects
-    }
-    fn open_dm_screen(&mut self, screen: DmScreen) -> Vec<Effect> {
-        if self.state.dm_screen == Some(screen)
-            || self.state.navigation != Navigation::DirectMessages
-        {
-            return vec![];
-        }
-        let open = self.state.dm_screen.is_some();
-        // The add-friend page is part of the friends screen.
-        self.state.add_friend = None;
-        if !self.state.nav_walking {
-            let previous = self.state.place();
-            self.state.record_visit(previous, &HistoryPlace::Dm(screen));
-        }
-        self.state.dm_screen = Some(screen);
-        if open { vec![] } else { self.deselect() }
     }
 
     fn add_friend(&mut self, username: String) -> Vec<Effect> {
@@ -314,26 +289,6 @@ impl DiscordAccountActions for Application {
         }
     }
 
-    fn mark_discord_read(&self) -> Vec<Effect> {
-        match self.state.selected_room() {
-            Some(room)
-                // A window of older messages doesn't read the newest.
-                if self.state.room_ready
-                    && !self.state.detached
-                    && (room.forum || self.state.reading && self.read_marker.is_none())
-                    && room.network == Network::Discord
-                    && (room.unread > 0 || room.mentions > 0)
-                    && self.held_unread.as_ref() != Some(&room.id) =>
-            {
-                vec![Effect::Backend(Command::MarkRead {
-                    room: room.id.clone(),
-                    sync: self.state.sync_discord_reads,
-                })]
-            }
-            _ => vec![],
-        }
-    }
-
     fn list_discord(&mut self) -> Vec<Effect> {
         #[allow(unused_mut, reason = "only builds with Discord add to it")]
         let mut effects = vec![];
@@ -466,42 +421,6 @@ impl DiscordAccountActions for Application {
         vec![Effect::Backend(Command::Discord(
             DiscordCommand::SetCustomStatus(status),
         ))]
-    }
-
-    fn status_emoji(&self, name: &str) -> Result<chat::CustomEmoji, &'static str> {
-        #[cfg(feature = "discord")]
-        if let Some(snapshot) = &self.discord {
-            if !snapshot
-                .account
-                .as_ref()
-                .is_some_and(|account| account.premium_type > 0)
-            {
-                return Err("A custom emoji in a status needs Discord Nitro.");
-            }
-            return snapshot
-                .servers
-                .iter()
-                .flat_map(|server| server.emojis.iter())
-                .find(|emoji| {
-                    emoji.available
-                        && (format!(":{}:", emoji.name) == name
-                            || format!("{}:{}", emoji.name, emoji.id) == name)
-                })
-                .map(|emoji| chat::CustomEmoji {
-                    text: format!(":{}:", emoji.name),
-                    id: emoji.id.clone(),
-                    animated: emoji.animated,
-                    usable: true,
-                    picture: icebreak_discord::ready::custom_emoji(
-                        &emoji.id,
-                        emoji.animated,
-                        chat::EMOJI_PICTURE_SIZE,
-                    ),
-                })
-                .ok_or("None of your servers has that emoji.");
-        }
-        let _ = name;
-        Err("Discord isn't linked on this device.")
     }
 
     fn change_relationship(

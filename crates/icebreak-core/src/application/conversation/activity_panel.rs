@@ -4,6 +4,7 @@
 //! not out of focus, disconnected or long idle, nor with the cards hidden and
 //! a feed held.
 
+use crate::application::conversation::prelude::*;
 use crate::application::state::activity_panel::FEED_IDLE_MS;
 use crate::application::state::activity_panel::FeedAsks;
 use crate::application::*;

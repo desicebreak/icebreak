@@ -23,3 +23,9 @@ pub mod traits {
     pub use super::profiles::ProfilesActions;
     pub use super::scheduled_event::ScheduledEventActions;
 }
+
+/// What this area's behaviour may call: the traits of the areas below it and its own.
+pub(crate) mod prelude {
+    pub use super::traits::*;
+    pub use crate::application::conversation::prelude::*;
+}

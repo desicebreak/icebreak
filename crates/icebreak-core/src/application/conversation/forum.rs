@@ -8,6 +8,7 @@
 //! pages and a search's results bring their own. All of it is kept only
 //! while the forum shows.
 
+use crate::application::conversation::prelude::*;
 use crate::application::state::forum::{
     CARDS, ForumInfo, ForumPost, ForumPosts, ForumView, STARTERS_PER_ASK,
 };

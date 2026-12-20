@@ -22,9 +22,6 @@ pub trait ServerSettingsOwnershipQueries {
 
 #[doc(hidden)]
 pub trait ServerSettingsOwnershipActions {
-    /// Whether the open Members offers to give its server to `user`: not
-    /// this account, nor a bot.
-    fn may_transfer_to(&self, place: &str, user: &str) -> bool;
     /// Something done in Delete Server's or Transfer Ownership's dialogs.
     fn ownership_input(&mut self, input: OwnershipInput) -> Vec<Effect>;
     /// Discord deleted the server, which closes its settings, or didn't.
@@ -35,6 +32,10 @@ pub trait ServerSettingsOwnershipActions {
     /// Discord emailed the code, which the dialog then asks for, or another,
     /// or didn't.
     fn server_pincode_sent(&mut self, server: String, result: Result<(), String>);
+
+    /// Whether the open Members offers to give its server to `user`: not
+    /// this account, nor a bot.
+    fn may_transfer_to(&self, place: &str, user: &str) -> bool;
 }
 
 trait ServerSettingsOwnershipHelpers {
@@ -61,22 +62,6 @@ impl ServerSettingsOwnershipQueries for Application {
 }
 
 impl ServerSettingsOwnershipActions for Application {
-    fn may_transfer_to(&self, place: &str, user: &str) -> bool {
-        #[cfg(feature = "discord")]
-        return self.may_give_up(place)
-            && self
-                .discord_place(place)
-                .is_some_and(|(_, _, me)| me != user)
-            && self
-                .listed_member(place, user)
-                .is_some_and(|member| !member.bot);
-        #[cfg(not(feature = "discord"))]
-        {
-            let _ = (place, user);
-            false
-        }
-    }
-
     fn ownership_input(&mut self, input: OwnershipInput) -> Vec<Effect> {
         let Some(server) = self
             .state
@@ -143,6 +128,22 @@ impl ServerSettingsOwnershipActions for Application {
         match result {
             Ok(()) => ask.code = Some(String::new()),
             Err(error) => ask.error = Some(error),
+        }
+    }
+
+    fn may_transfer_to(&self, place: &str, user: &str) -> bool {
+        #[cfg(feature = "discord")]
+        return self.may_give_up(place)
+            && self
+                .discord_place(place)
+                .is_some_and(|(_, _, me)| me != user)
+            && self
+                .listed_member(place, user)
+                .is_some_and(|member| !member.bot);
+        #[cfg(not(feature = "discord"))]
+        {
+            let _ = (place, user);
+            false
         }
     }
 }
