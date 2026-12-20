@@ -5,8 +5,10 @@ the `livekit` crate, LiveKit's C++ WebRTC build and the vendored
 `matrix-rtc-livekit` transport. Beside it, `crates/icebreak-livekit` is
 LiveKit's client side in Rust alone, and `icebreak-matrix`'s
 `matrix-rust-webrtc` feature plugs it into matrix-rust-rtc as a second
-`MediaTransport`. The default build doesn't compile either. This page
-describes that engine and what it still lacks before it replaces libwebrtc.
+`MediaTransport`, on which a build with the feature (`cargo build
+--features matrix-rust-webrtc` for the app) makes Matrix calls' audio. The
+default build doesn't compile either. This page describes that engine and
+what it still lacks before it replaces libwebrtc.
 
 ## The stack: str0m
 
@@ -192,8 +194,19 @@ video publications are refused as unsupported, and constraints are ignored.
 `KeyRing`, so the keys `matrix-rtc-core` signals reach the engine; given the
 same ring in its options, the transport encrypts as Element Call does.
 
-The vendored `Call` builds its `CallEngine` with the libwebrtc transport
-only, so nothing in the program uses this one yet.
+`RustBackend` hands this transport and key handler to the vendored `Call`
+through its `media_backend` option, a small patch described in
+vendor/matrix-rtc-livekit/README.icebreak.md. With the feature on,
+`icebreak-matrix`'s voice worker sets it on every join and runs the call in
+`voice/rust_engine.rs` rather than through the LiveKit SDK's room: it
+publishes the microphone, reads it with Icebreak's own audio streams
+(`icebreak-audio`) 10 ms at a time while unmuted (and push to talk allows),
+and mixes every remote microphone's frames, already in order and concealed,
+onto the speakers 20 ms at a time, keeping at most 100 ms of each person
+waiting. It attaches a remote microphone when the engine announces it or
+when the roster shows one it missed. Mute, deafen, device choice, speaking
+and the roster work as on libwebrtc; video, screen sharing and watching
+streams report that this engine has no video yet.
 
 ## What is missing
 
@@ -212,8 +225,11 @@ only, so nothing in the program uses this one yet.
 - **Single peer connection mode**, which saves the second ICE and DTLS
   handshake and about a second of joining.
 - **Stats**: only packets received per track.
-- **The program**: the vendored `Call` needs a way to take another
-  transport before a call can use this one.
+- **Audio processing**: the microphone goes out as captured, with no echo
+  cancellation, noise suppression or gain control. Discord's calls run
+  sonora's processing in `icebreak-discord-voice`, which Matrix can't reach
+  until it moves to a shared crate.
+- **Video in the program**, which needs the hardware layer above.
 
 ## Tests
 
@@ -239,6 +255,13 @@ cargo test --profile fast -p icebreak-livekit --test live_libwebrtc -- --ignored
 # Two disposable Matrix accounts through RustLiveKitTransport, with SFU tokens
 # from the authorisation service and media under per-participant keys.
 cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc rust_webrtc -- --ignored --nocapture
+```
+
+```sh
+# The program's voice worker on the engine, both accounts in their own
+# process, through virtual PulseAudio devices: encrypted audio both ways,
+# mute, deafen, push to talk, a cancelled join and leaving.
+scripts/test-voice --fast --matrix-rust-webrtc
 ```
 
 `scripts/check --matrix` runs Clippy on `icebreak-matrix` with the feature.

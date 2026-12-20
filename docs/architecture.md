@@ -64,8 +64,9 @@ need, here and in core.
 [`crates/icebreak-livekit`](../crates/icebreak-livekit) is LiveKit's client side on
 a pure-Rust WebRTC stack (str0m), with no libwebrtc: signalling, the publisher and
 subscriber connections, Opus audio and LiveKit's frame encryption.
-`icebreak-matrix` uses it only with its `matrix-rust-webrtc` feature, as a
-second MatrixRTC transport
+`icebreak-matrix` uses it only with its `matrix-rust-webrtc` feature (the
+app's feature of the same name), as a second MatrixRTC transport that calls'
+audio runs on
 ([Matrix calls on a pure-Rust WebRTC stack](matrix/rust-webrtc.md)).
 [`crates/icebreak-themes`](../crates/icebreak-themes) holds the themes: the window's
 colours as data, themes as packages and the template `icebreak theme new`

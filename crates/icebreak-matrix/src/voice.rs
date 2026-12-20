@@ -53,7 +53,11 @@ pub async fn call(
     remembered: Option<&Path>,
 ) -> Result<()> {
     match joining(session, id, state, commands, snapshots).await? {
-        Some((call, audio)) => {
+        // The pure-Rust engine brings its own audio, not libwebrtc's.
+        Some((call, None)) => {
+            rust_engine::connected(call, state, commands, snapshots, remembered).await
+        }
+        Some((call, Some(audio))) => {
             connected(
                 call,
                 audio,
@@ -90,7 +94,7 @@ async fn joining(
     state: &mut State,
     commands: &mut mpsc::UnboundedReceiver<Command>,
     snapshots: &watch::Sender<State>,
-) -> Result<Option<(Call, PlatformAudio)>> {
+) -> Result<Option<(Call, Option<PlatformAudio>)>> {
     let id = OwnedRoomId::try_from(id)?;
     let room = session
         .client
@@ -109,8 +113,13 @@ async fn joining(
             _ = cancellation.changed() => return Ok(None),
             result = require_voice_channel(&room) => result?,
         }
-        let audio = audio()?;
-        let options = call_options(&room)?;
+        let mut options = call_options(&room)?;
+        options.media_backend = media_backend();
+        // libwebrtc's audio device module, unless another engine carries media.
+        let audio = match options.media_backend {
+            Some(_) => None,
+            None => Some(audio()?),
+        };
         // A membership left by a crash would otherwise appear beside the new one.
         leave_stale_memberships(&session.client, &room).await;
         let call = Call::join_cancellable(&room, options, cancellation)
@@ -119,7 +128,8 @@ async fn joining(
         let Some(call) = call else {
             return Ok(None);
         };
-        if !call.session().room().e2ee_manager().enabled() {
+        // The Rust engine always encrypts, with the call's key ring.
+        if audio.is_some() && !call.session().room().e2ee_manager().enabled() {
             let _ = tokio::time::timeout(Duration::from_secs(10), call.leave()).await;
             bail!("Voice encryption is unavailable. This connection was refused.");
         }
@@ -255,6 +265,18 @@ fn call_options(room: &Room) -> Result<CallOptions> {
     })
 }
 
+/// The media engine other than libwebrtc a call runs on: the pure-Rust one,
+/// in builds with `matrix-rust-webrtc`, for audio.
+#[cfg(feature = "matrix-rust-webrtc")]
+fn media_backend() -> Option<std::sync::Arc<dyn matrix_rtc_livekit::backend::MediaBackend>> {
+    Some(std::sync::Arc::new(crate::rust_webrtc::RustBackend))
+}
+
+#[cfg(not(feature = "matrix-rust-webrtc"))]
+fn media_backend() -> Option<std::sync::Arc<dyn matrix_rtc_livekit::backend::MediaBackend>> {
+    None
+}
+
 /// Chooses a microphone by Icebreak's device id, reopening capture if it was running.
 fn use_microphone(audio: &PlatformAudio, id: &str) -> Result<()> {
     let index = audio
@@ -295,6 +317,7 @@ fn use_speakers(audio: &PlatformAudio, id: &str) -> Result<()> {
 
 mod connected;
 mod controls;
+mod rust_engine;
 #[cfg(all(test, target_os = "linux"))]
 mod tests;
 

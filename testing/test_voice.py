@@ -38,7 +38,14 @@ try:
         env = dict(os.environ, PULSE_SOURCE="icebreak_test_microphone", PULSE_SINK="icebreak_test_output")
         if "--fast" in sys.argv:
             env["ICEBREAK_TEST_FAST"] = "1"
-        result = subprocess.run(["cargo", "test", "--locked", "--profile", "fast", "-p", "icebreak-matrix", "voice::tests::persistent_encrypted_voice_and_native_audio", "--", "--ignored", "--nocapture"], env=env)
+        # `--matrix-rust-webrtc` runs both sides' calls on the pure-Rust engine.
+        features = []
+        if "--matrix-rust-webrtc" in sys.argv:
+            features = ["--features", "matrix-rust-webrtc"]
+            # Its microphone and speakers are Icebreak's own streams, which
+            # tests replace with silent stand-ins unless this is set.
+            env["ICEBREAK_TEST_AUDIO"] = "1"
+        result = subprocess.run(["cargo", "test", "--locked", "--profile", "fast", "-p", "icebreak-matrix", *features, "voice::tests::persistent_encrypted_voice_and_native_audio", "--", "--ignored", "--nocapture"], env=env)
         raise SystemExit(result.returncode)
 finally:
     if tone:

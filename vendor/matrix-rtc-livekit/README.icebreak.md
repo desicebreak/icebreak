@@ -39,5 +39,18 @@ publisher and subscriber connections, the subscriber reached `Connected` about o
 second after the publisher on every join, which made up most of the join time.
 `testing/join_voice.py` measures joins with one process per participant.
 
+`src/backend.rs` lets a `Call` run on another `MediaTransport`, as Icebreak's
+`matrix-rust-webrtc` feature does with its pure-Rust engine
+(docs/matrix/rust-webrtc.md). With `CallOptions::media_backend` set, `Call`
+asks the backend for a transport and a key handler, given the call's HTTP
+client, OpenID token source, identity mapper, authorisation endpoint and
+`auto_subscribe`, and connects through that transport instead of
+LiveKit's. The own connection becomes an `OwnConnection` enum: the LiveKit one,
+or the backend's behind a shared lock, with key index changes going to the
+backend's callback. `Call::session`, `Call::events` and `publish_audio_track`
+expose the LiveKit SDK's room, so they panic on a backend call (`events` gets a
+channel that never yields); the generic `publish`, `remote_track` and
+`subscribe_call_events` work on both. Without a backend nothing changes.
+
 Keep the remaining MatrixRTC crates and Matrix SDK revision pinned. Remove this
 copy when an upstream native publication API provides the same key-index handling and partial-join cleanup.

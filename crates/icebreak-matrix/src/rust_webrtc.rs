@@ -10,6 +10,7 @@
 //! video waits for the hardware encoder ([`video`]). See
 //! `docs/matrix/rust-webrtc.md`.
 
+mod backend;
 mod keys;
 #[cfg(test)]
 mod tests;
@@ -32,6 +33,7 @@ use matrix_rtc_media::{
 
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
+pub use backend::RustBackend;
 pub use keys::msc4195_key_handler;
 use tracks::{RustLocalTrack, RustRemoteTrack};
 

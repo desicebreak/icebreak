@@ -407,6 +407,8 @@ SDK's active-index handling, so native tracks first published after a key
 rotation don't carry stale key indices. The call experiment
 (`--call-experiment`) separately covers recovery, invalid keys and departure
 key rotation. Release performance remains unverified.
+`scripts/test-voice --matrix-rust-webrtc` runs the same test on the pure-Rust
+engine ([Matrix calls on a pure-Rust WebRTC stack](matrix/rust-webrtc.md)).
 
 Continue manual checks with the [Windows package](windows-beta.md) and two verified
 accounts in the same encrypted channel:

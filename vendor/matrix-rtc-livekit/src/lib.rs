@@ -45,6 +45,10 @@ pub mod transport_impl;
 #[cfg(feature = "matrix-sdk")]
 pub mod call;
 
+// Icebreak patch: a call on another media transport.
+#[cfg(feature = "matrix-sdk")]
+pub mod backend;
+
 // Interop with MatrixRTC implementations that predate the 2026 MSC4143 rewrite.
 // Scaffolding with a delete-by date; nothing else should depend on it. Lives in
 // `matrix-rtc-bridge` (it is pure Matrix wire translation, with no LiveKit in
