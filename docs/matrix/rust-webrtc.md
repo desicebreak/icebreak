@@ -92,8 +92,9 @@ LiveKit names.
 ## Resuming
 
 When the signal connection closes, the server sends `Leave` with the
-`Resume` action, or a peer's ICE loses the server, the room resumes the
-session as LiveKit's clients do (`resume.rs`) and says so with
+`Resume` action, or a peer's ICE stays disconnected for 3 s (ICE often
+recovers by itself sooner, as when a pair fails while another is
+nominated), the room resumes the session as LiveKit's clients do (`resume.rs`) and says so with
 `RoomEvent::Reconnecting`, then `Reconnected`. One attempt:
 
 1. reconnects the signal WebSocket with `reconnect=1` and the participant's
@@ -102,7 +103,9 @@ session as LiveKit's clients do (`resume.rs`) and says so with
    tracks, and no subscription exceptions;
 3. restarts the publisher's ICE, if it has published: a new offer with new
    credentials and the same candidates. The server restarts the
-   subscriber's ICE itself, with an offer the engine answers as any other;
+   subscriber's ICE itself, with an offer the engine answers as any other.
+   Either restart closes the ICE-TCP connections, since the server ties
+   each to the credentials of its first check, and new ones open;
 4. waits up to 15 s for both peers' ICE, checks the signal connection is
    still up, and sends what the signal client queued meanwhile (mutes,
    new tracks).
@@ -224,7 +227,8 @@ nix shell nixpkgs#coturn --command turnserver -n --listening-ip=127.0.0.1 \
 # The engine and the libwebrtc path (the `livekit` crate) in one room:
 # each sends a tone and must hear the other's: in the clear, encrypted under
 # a shared key, over ICE-TCP alone, through TURN alone, and again after the
-# engine's signal connection dropped and the session resumed.
+# engine's signal connection dropped and the session resumed, over UDP and
+# over ICE-TCP.
 cargo test --profile fast -p icebreak-livekit --test live_libwebrtc -- --ignored --nocapture
 # Two disposable Matrix accounts through RustLiveKitTransport, with SFU tokens
 # from the authorisation service and media under per-participant keys.

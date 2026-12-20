@@ -11,9 +11,9 @@
 //! must receive the other's tone, not its own and not silence: in the clear;
 //! with LiveKit's frame encryption under a shared key, which checks the frame
 //! format against libwebrtc's frame cryptor; and with the Rust side limited
-//! to ICE over TCP, then to a TURN relay. One more drops the Rust side's
-//! signal connection mid-call, and both must hear each other again once the
-//! session resumed. The TURN test needs a TURN server
+//! to ICE over TCP, then to a TURN relay. Two more drop the Rust side's
+//! signal connection mid-call, over UDP and over ICE-TCP, and both must
+//! hear each other again once the session resumed. The TURN test needs a TURN server
 //! with loopback peers allowed (`ICEBREAK_TURN_URL`, `_USER`, `_PASSWORD`);
 //! docs/matrix/rust-webrtc.md gives a coturn command.
 //! `ICEBREAK_LIVEKIT_URL`, `_KEY` and `_SECRET` point it at another server.
@@ -151,6 +151,25 @@ async fn rust_engine_and_libwebrtc_hear_each_other_over_ice_tcp() {
     Call {
         name: "tcp",
         connectivity: tcp_only,
+        ..Call::default()
+    }
+    .run()
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs a LiveKit server: scripts/test-stack up"]
+async fn rust_engine_resumes_over_ice_tcp() {
+    // An ICE restart over TCP needs new connections: the server ties each
+    // to the credentials of its first check.
+    Call {
+        name: "resume-tcp",
+        connectivity: Connectivity {
+            udp: false,
+            tcp: true,
+            relay: false,
+        },
+        resume: true,
         ..Call::default()
     }
     .run()

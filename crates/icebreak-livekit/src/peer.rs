@@ -146,6 +146,8 @@ impl Peer {
             pending: None,
             channels_opened: false,
             offered: HashMap::new(),
+            ufrag: String::new(),
+            restarted: false,
         };
         tokio::spawn(drive(driver, net, receiver));
         Ok(Self { commands, ice })
@@ -185,6 +187,10 @@ struct Driver {
     channels_opened: bool,
     /// The msid track id last seen on each m-line the remote side offered.
     offered: HashMap<Mid, String>,
+    /// The local ICE username fragment, which an ICE restart changes.
+    ufrag: String,
+    /// An ICE restart took effect since the drive loop last looked.
+    restarted: bool,
 }
 
 /// What woke the driver.
@@ -219,7 +225,12 @@ async fn drive(mut driver: Driver, mut net: Net, mut commands: mpsc::Receiver<Co
             }) => driver.receive(proto, &data, source, destination),
             Woke::Net(NetEvent::Candidate(candidate)) => driver.gathered(candidate),
             Woke::Command(Some(Command::Close) | None) => break,
-            Woke::Command(Some(command)) => driver.command(command),
+            Woke::Command(Some(command)) => {
+                driver.command(command);
+                if std::mem::take(&mut driver.restarted) {
+                    net.restart_tcp();
+                }
+            }
             Woke::Timeout => {
                 let now = Instant::now();
                 net.handle_timeout(now);
@@ -250,6 +261,21 @@ impl Driver {
                 }
             }
         }
+    }
+
+    /// Notes whether a negotiation restarted ICE, either side's restart:
+    /// the local credentials changed. ICE then counts as down until it
+    /// connects again, before anyone waiting on the negotiation hears.
+    fn note_ice_restart(&mut self) {
+        let ufrag = self.rtc.direct_api().local_ice_credentials().ufrag;
+        if ufrag == self.ufrag {
+            return;
+        }
+        if !self.ufrag.is_empty() {
+            self.restarted = true;
+            self.ice.send_replace(false);
+        }
+        self.ufrag = ufrag;
     }
 
     /// Adds a gathered candidate and has the room trickle it.
@@ -330,7 +356,9 @@ impl Driver {
     fn command(&mut self, command: Command) {
         match command {
             Command::AcceptOffer { sdp, reply } => {
-                let _ = reply.send(self.accept_offer(&sdp));
+                let answer = self.accept_offer(&sdp);
+                self.note_ice_restart();
+                let _ = reply.send(answer);
             }
             Command::OfferAudio { track_id, reply } => {
                 let _ = reply.send(self.offer_audio(track_id));
@@ -355,7 +383,9 @@ impl Driver {
                     .send(offer.ok_or_else(|| Error::Protocol("nothing to restart".to_owned())));
             }
             Command::AcceptAnswer { sdp, reply } => {
-                let _ = reply.send(self.accept_answer(&sdp));
+                let accepted = self.accept_answer(&sdp);
+                self.note_ice_restart();
+                let _ = reply.send(accepted);
             }
             Command::RemoteCandidate(candidate) => self.rtc.add_remote_candidate(candidate),
             Command::Close => {}

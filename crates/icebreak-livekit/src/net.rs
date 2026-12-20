@@ -242,6 +242,8 @@ impl Net {
     }
 
     fn send_tcp(&mut self, destination: SocketAddr, contents: &[u8]) {
+        // A link that failed or closed connects again.
+        self.tcp.retain(|_, writer| !writer.is_closed());
         let writer = self.tcp.entry(destination).or_insert_with(|| {
             let (writer, frames) = mpsc::channel(TCP_QUEUE);
             tokio::spawn(tcp_link(destination, frames, self.tcp_sender.clone()));
@@ -250,6 +252,12 @@ impl Net {
         if writer.try_send(contents.to_vec()).is_err() {
             trace!(%destination, "TCP queue full; frame dropped");
         }
+    }
+
+    /// Closes the ICE-TCP connections: after an ICE restart the server
+    /// takes new credentials only on a new connection.
+    pub(crate) fn restart_tcp(&mut self) {
+        self.tcp.clear();
     }
 
     /// When the TURN clients next need a timeout.

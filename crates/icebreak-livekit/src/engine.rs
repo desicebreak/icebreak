@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Duration;
 
 use livekit_api::signal_client::{SignalEvent, SignalEvents};
 use livekit_protocol as proto;
@@ -32,6 +33,12 @@ struct TrackState {
     /// Published with LiveKit's frame encryption.
     encrypted: bool,
 }
+
+/// How long a peer's ICE may stay disconnected before the session resumes.
+/// ICE often recovers by itself, as when a candidate pair fails while
+/// another is nominated; LiveKit's clients resume only once a connection
+/// has failed.
+const ICE_GRACE: Duration = Duration::from_secs(3);
 
 /// What a signal message or a peer event asks of the room.
 enum Next {
@@ -92,6 +99,8 @@ impl Engine {
             self.update_participant(participant);
         }
         let mut resuming: Option<Resuming> = None;
+        // Since when a peer's ICE has been disconnected, by role.
+        let mut ice_lost: Option<(Role, tokio::time::Instant)> = None;
         let reason = loop {
             let next = tokio::select! {
                 event = signal.recv() => match event {
@@ -104,8 +113,28 @@ impl Engine {
                         self.shared.gathered(role, candidate).await;
                         Next::Continue
                     }
+                    PeerEvent::Disconnected => {
+                        warn!(?role, "peer connection lost");
+                        ice_lost.get_or_insert((role, tokio::time::Instant::now() + ICE_GRACE));
+                        Next::Continue
+                    }
                     event => self.peer(role, event),
                 },
+                () = async { tokio::time::sleep_until(ice_lost.expect("lost").1).await },
+                    if ice_lost.is_some() =>
+                {
+                    let (role, _) = ice_lost.take().expect("lost");
+                    let ice = match role {
+                        Role::Publisher => self.shared.publisher.ice(),
+                        Role::Subscriber => self.subscriber.ice(),
+                    };
+                    if *ice.borrow() {
+                        debug!(?role, "ICE recovered by itself");
+                        Next::Continue
+                    } else {
+                        Next::Resume(format!("the {role:?} connection lost ICE"))
+                    }
+                }
                 outcome = async { resuming.as_mut().expect("resuming").outcome().await },
                     if resuming.is_some() =>
                 {
@@ -319,10 +348,7 @@ impl Engine {
             (_, PeerEvent::LocalCandidate(_)) => {}
             (Role::Subscriber, PeerEvent::Connected) => self.emit(RoomEvent::Connected),
             (role, PeerEvent::Connected) => debug!(?role, "connected"),
-            (role, PeerEvent::Disconnected) => {
-                warn!(?role, "peer connection lost");
-                return Next::Resume(format!("the {role:?} connection lost ICE"));
-            }
+            (_, PeerEvent::Disconnected) => {}
             (role, PeerEvent::Failed) => {
                 return Next::End(format!("the {role:?} connection failed"));
             }
