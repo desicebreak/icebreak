@@ -3,101 +3,31 @@
 //! the window takes in, and keeps what didn't change (keyed elements,
 //! virtualized rows), so a view only reads.
 
+#[cfg(feature = "plugins")]
+use crate::areas::nav::plugins::fold::WindowPluginsFold;
+use crate::areas::plugins_ui::WindowPlugins;
+#[cfg(not(feature = "plugins"))]
+use crate::areas::plugins_ui::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use crate::areas::plugins_ui::look::on::WindowPluginsLookOn;
 #[cfg(not(feature = "plugins"))]
 use crate::fold_off::WindowPluginsFold;
-use crate::plugins::WindowPlugins;
-#[cfg(feature = "plugins")]
-use crate::plugins::fold::WindowPluginsFold;
-#[cfg(not(feature = "plugins"))]
-use crate::plugins::look::WindowPluginsLook;
-#[cfg(feature = "plugins")]
-use crate::plugins::look::on::WindowPluginsLookOn;
-pub(crate) mod account;
-pub(crate) mod accounts;
-pub(crate) mod actions;
-mod activity;
-pub(crate) mod arrange;
-mod aside;
-mod attachment;
-pub(crate) mod boosts;
-mod browse;
-pub(crate) mod call;
-pub(crate) mod call_video;
-pub(crate) mod channel_settings;
-pub(crate) mod channels;
-pub(crate) mod chrome;
-pub(crate) mod commands;
-pub(crate) mod composer_tools;
-mod conversation;
-pub(crate) mod discover;
-mod embed;
-mod fold;
-pub(crate) mod forum;
-pub(crate) mod forward;
-pub(crate) mod friends;
-pub(crate) mod friends_extra;
-pub(crate) mod header;
-pub(crate) mod header_popovers;
-pub(crate) mod inbox;
-mod interaction_modals;
-pub(crate) mod interactions;
-pub(crate) mod link_dialogs;
-pub(crate) mod media_menu;
-pub(crate) mod members;
-pub(crate) mod menu;
-mod message_cards;
-mod message_extras;
-pub(crate) mod message_keys;
-pub(crate) mod message_menu;
-mod message_quick;
-pub(crate) mod mfa;
-pub(crate) mod name_style;
-mod new_dm;
-mod new_thread;
-pub(crate) mod onboarding;
-mod panels;
-pub(crate) mod peek;
-pub(crate) mod person_dialog;
-pub(crate) mod picker;
-pub(crate) mod playback;
-pub(crate) mod profile;
-pub(crate) mod profile_actions;
-pub(crate) mod profile_editor;
-pub(crate) mod profile_full;
-pub(crate) mod profile_tabs;
-pub(crate) mod rail;
-pub(crate) mod reaction_tip;
-pub(crate) mod reactions;
-mod requests;
-pub(crate) mod search_filters;
-pub(crate) mod server_dialogs;
-pub(crate) mod server_settings;
-pub(crate) mod servers;
-pub(crate) mod settings;
-mod sidebar_top;
-pub(crate) mod signin;
-mod signin_compact;
-pub(crate) mod signin_matrix;
-pub(crate) mod status;
-pub(crate) mod switcher;
-mod timeline;
-mod timeline_edges;
 mod title_bar;
-mod viewer;
-pub(crate) mod viewer_zoom;
-mod voice;
-mod voice_message;
 
-// Shared modules now in `kit/`, at the paths the views use.
-pub(crate) use icebreak_rune_kit::{
-    code, device_menu, info_cards, leave_ask, link_tip, markdown, mobile, poll, profile_kit,
-    profile_look, sheet, threads, times, uploads, widgets as kit,
+use crate::areas::{
+    calls::{playback, voice},
+    composer::{composer_tools, forward, new_thread, picker},
+    nav::{account, browse, chrome::thread_list, discover, inbox, rail, switcher},
+    people::{chrome::active_now, friends, new_dm, person_dialog, profile},
+    server_admin::{channel_settings, onboarding, server_dialogs, server_settings, servers},
+    settings::{mfa, settings, signin},
+    timeline::{aside, conversation, interaction_modals, panels, viewer},
 };
-
 use icebreak_core::application::{DmScreen, Navigation};
+use icebreak_rune_kit::{mobile, uploads};
 use rune::{Cx, El, el, row};
 
-use crate::{plugins::look::Part, window::Window};
+use crate::{areas::plugins_ui::look::Part, window::Window};
 
 /// The window: the page under the title bar, where there is one.
 pub fn view(w: &Window, cx: &mut Cx<Window>) -> El {
@@ -137,7 +67,7 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
     } else if let Some(screen) = dm_screen {
         let page = friends::view(w, screen);
         if screen == DmScreen::Friends {
-            chrome::active_now::beside(w, page, cx.window_size().0)
+            active_now::beside(w, page, cx.window_size().0)
         } else {
             page
         }
@@ -175,7 +105,7 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
     } else if state.aside.is_some() {
         workspace = workspace.child(aside::panel(w));
     } else if let Some(list) = state.thread_list() {
-        workspace = workspace.child(chrome::thread_list::panel(w, list));
+        workspace = workspace.child(thread_list::panel(w, list));
     } else if members {
         workspace = workspace.child(w.plugin_members());
     }

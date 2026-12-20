@@ -11,7 +11,7 @@ use icebreak_core::{
 };
 use rune::{Cx, El, Tx, col, row, text};
 
-use super::{call::stage, header};
+use crate::areas::{calls::call::stage, timeline::header};
 use crate::{look::type_, titlebar, window::Window};
 
 /// What the bar is this frame.

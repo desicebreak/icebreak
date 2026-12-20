@@ -47,7 +47,7 @@ keeps it.
 
 The window draws what a plugin puts in its slots, its settings page,
 toasts, dialogs and overlay, and Settings → Plugins
-([In the window](#in-the-window), `crates/icebreak-rune/src/plugins/`). The
+([In the window](#in-the-window), `crates/icebreak-rune/src/areas/plugins_ui/`). The
 manifest's menu rows, rail items, header buttons and `ui` changes (colours,
 hidden and replaced parts, relabelled and moved menu rows, sizes) are read,
 checked and kept by the core, and the window doesn't apply them yet; the
@@ -96,9 +96,9 @@ rest, in words a plugin's page can show:
   `header_buttons` need no capability.
 - **Rail items and header buttons** are the plugin's own: a `label` of 1 to 64
   characters and an `action`, drawn at the foot of the server rail
-  ([`rail/mod.rs`](../../crates/icebreak-rune/src/view/rail/mod.rs)) once the window
+  ([`rail/mod.rs`](../../crates/icebreak-rune/src/areas/nav/rail/mod.rs)) once the window
   draws them, and at the end of the conversation's header
-  ([`header.rs`](../../crates/icebreak-rune/src/view/header.rs)). Choosing one is a
+  ([`header.rs`](../../crates/icebreak-rune/src/areas/timeline/header.rs)). Choosing one is a
   menu row's path exactly: the action goes to the runtime as `Input::Menu`,
   with the open conversation as its target.
 - **Menu rows** are named by `target` and the row's id. `target` is a closed
@@ -194,7 +194,7 @@ or thread exists for them. The window reads what they want through the
 application, and a change applies where Icebreak already builds that part:
 
 - **Menus.** A menu is built in
-  [`view/menu/`](../../crates/icebreak-rune/src/view/menu) as rows, then the
+  [`crates/icebreak-rune/src/areas/people/menu/`](../../crates/icebreak-rune/src/areas/people/menu) as rows, then the
   manifests' edits hide, relabel and move the rows they name. A row is found by `row_name`, which names only the rows in
   `EDITABLE_ROWS`, so a danger row, a call row or a friend row is never
   touched; a relabelled row says *Renamed by the Name plugin* under its label,
@@ -430,7 +430,7 @@ through a link out of it (`plugin_slots::read_picture`). A picture from the web
 is not fetched by the window: its cell keeps its room and shows its `text`.
 
 **What the window keeps.** A drawing's local state
-([`tree.rs`](../../crates/icebreak-rune/src/plugins/tree.rs))
+([`tree.rs`](../../crates/icebreak-rune/src/areas/plugins_ui/tree.rs))
 is what the window holds of it between the plugin's draws, by plugin and slot:
 what was typed into a field, a text area's editor, which tab shows, whether a
 section is open and whether a drop-down is. A field shows what was typed at
@@ -645,7 +645,7 @@ beside a name in a list it already shows.
 The parent asks with `ib_member_decorate` for the rows the list is showing as it
 scrolls, one person at a time, and what comes back is a few characters and a
 tone — a mark rather than a tree, with the author badge's `look` and `icon`
-(an icon alone needs no text). [`plugins/slots.rs`](../../crates/icebreak-plugins-ui/src/slots.rs)
+(an icon alone needs no text). [`crates/icebreak-rune/src/areas/plugins_ui/slots.rs`](../../crates/icebreak-plugins-ui/src/slots.rs)
 keeps them under `BADGES`: at most 640 people, 3 badges a person and 16
 characters a badge, so a name stays a name. A badge may carry a `tooltip`
 (its words on hover, before the plugin's name) and `also`, up to five more
@@ -830,7 +830,7 @@ plugin that asked: a row any of them hides is hidden.
 
 **Which surfaces draw it.** The kept row is drawn by the timeline like any other,
 with the `deleted` flag the row already had. What a plugin hides is kept in
-[`plugins/slots.rs`](../../crates/icebreak-plugins-ui/src/slots.rs) and consumed
+[`crates/icebreak-rune/src/areas/plugins_ui/slots.rs`](../../crates/icebreak-plugins-ui/src/slots.rs) and consumed
 where the channel's timeline is built. A hidden row is filtered out of every
 message whose `hidden(message).row` is set, for the list the window shows and
 for the one it compares against, so a hidden row takes its place away rather
@@ -1104,7 +1104,7 @@ button staying.
 
 ## Slots
 
-[`plugins/slots.rs`](../../crates/icebreak-plugins-ui/src/slots.rs) keeps what
+[`crates/icebreak-rune/src/areas/plugins_ui/slots.rs`](../../crates/icebreak-plugins-ui/src/slots.rs) keeps what
 plugins draw, in `AppState::plugins`, which is `None` with no plugin enabled.
 The plugin runtime changes it by sending `Event::PluginSlot` with an `Output`:
 `SetSlot` and `ClearSlot` for a slot, and `Decorate` for what a plugin draws
@@ -1243,12 +1243,12 @@ at all: the thread's rows are built from their own timeline, which nothing asks
 the runtime about.
 
 Settings → Plugins is
-[`view/settings/plugins/`](../../crates/icebreak-rune/src/view/settings/plugins): the
+[`crates/icebreak-rune/src/areas/settings/settings/plugins/`](../../crates/icebreak-rune/src/areas/settings/settings/plugins): the
 helper's state, a row per installed plugin and the switch that runs it, from
 `Application::plugins_page` and back as a `page::Request`. The window draws
 a plugin's settings form and page and its slots
-([`plugins/slots.rs`](../../crates/icebreak-rune/src/plugins/slots.rs), drawn
-with [`plugins/tree.rs`](../../crates/icebreak-rune/src/plugins/tree.rs)); its
+([`crates/icebreak-rune/src/areas/plugins_ui/slots.rs`](../../crates/icebreak-rune/src/areas/plugins_ui/slots.rs), drawn
+with [`crates/icebreak-rune/src/areas/plugins_ui/tree.rs`](../../crates/icebreak-rune/src/areas/plugins_ui/tree.rs)); its
 rail items, header buttons and menu rows aren't drawn yet. The
 colours it gives code blocks are drawn in its tones (above). The core keeps what
 they all draw in

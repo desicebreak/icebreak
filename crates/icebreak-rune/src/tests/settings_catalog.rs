@@ -3,8 +3,8 @@
 
 use super::{press, preview};
 use crate::{
+    areas::settings::settings::{Key, Section},
     prefs::Prefs,
-    view::settings::{Key, Section},
     window::Window,
 };
 use rune::Runtime;

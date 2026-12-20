@@ -5,7 +5,10 @@
 
 use rune::El;
 
-use crate::{view::channels, view::members, window::Window};
+use crate::{
+    areas::{nav::channels, people::members},
+    window::Window,
+};
 
 pub(crate) trait WindowPluginsFold {
     fn plugin_sidebar(&self) -> El;

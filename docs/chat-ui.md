@@ -209,7 +209,7 @@ errors make it taller than the minimum window. SSO and OAuth are still pending.
   or View Thread, Copy text, Copy selection, Pin or Unpin, Mark Unread and
   Copy Message Link on a Discord message, and Delete, with Copy Image, Save
   Image, Copy Link and Open Link on a picture or link, then Copy Message ID
-  last on a Discord message (`crates/icebreak-rune/src/view/message_menu.rs`; see
+  last on a Discord message (`crates/icebreak-rune/src/areas/timeline/message_menu.rs`; see
   [Discord](discord/messages.md#mark-unread-and-message-links)). View Reactions appears once a message has reactions,
   Copy selection while text is selected, and Edit on your own messages only.
   Delete appears on your own messages, and on anyone's for a Discord moderator
@@ -621,9 +621,9 @@ The window follows Discord's arrangement:
   Duplicating asks for the copy's name. Deleting asks first, in red. Text
   channel names become lower case with dashes, as Discord makes them, and
   a text channel made opens. The dialogs are in
-  `crates/icebreak-rune/src/view/server_dialogs/`, and editing in
-  `crates/icebreak-rune/src/view/channel_settings/`.
-- Menus (`crates/icebreak-rune/src/view/menu/`) are as wide as their rows'
+  `crates/icebreak-rune/src/areas/server_admin/server_dialogs/`, and editing in
+  `crates/icebreak-rune/src/areas/server_admin/channel_settings/`.
+- Menus (`crates/icebreak-rune/src/areas/people/menu/`) are as wide as their rows'
   text needs, 224px at least, and each row may open a submenu of its own,
   beside the menu, or on its left near the window's right edge. A row can
   carry a second line under its text, such as the level a notification
@@ -631,7 +631,7 @@ The window follows Discord's arrangement:
   or a box to tick. Ticking leaves the menu open. A row can show greyed, as a
   role this account may not give does, and can't be chosen. A menu or
   submenu taller than the window scrolls, and the keys keep their row in
-  sight. `view/menu/` builds a menu's rows with each row's submenu, and ticks a box when it's chosen.
+  sight. `crates/icebreak-rune/src/areas/people/menu/` builds a menu's rows with each row's submenu, and ticks a box when it's chosen.
 - A dock across the rail and sidebar: the voice panel, whose signal icon
   and status show a Discord call's ping on hover and its connection details
   on a click (see [Connection details](discord/voice.md#connection-details)),

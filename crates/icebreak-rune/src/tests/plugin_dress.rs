@@ -3,7 +3,7 @@
 //! kept off the screens no plugin may restyle.
 
 #[cfg(feature = "plugins")]
-use crate::plugins::look::on::WindowPluginsLookOnTests;
+use crate::areas::plugins_ui::look::on::WindowPluginsLookOnTests;
 use rune::Runtime;
 
 use super::{preview, settled};
@@ -87,7 +87,7 @@ fn the_core_is_told_the_persons_theme_not_the_plugins() {
 
 #[test]
 fn settings_plugins_shows_the_theme_unchanged() {
-    use crate::view::settings::Section;
+    use crate::areas::settings::settings::Section;
     let stock = preview().state.look;
     let mut runtime = dressed(r##"{ "colors": { "accent": "#8a0070" } }"##);
     assert_ne!(runtime.state.look, stock);

@@ -1,7 +1,7 @@
 //! The window run headless on the core's preview: Rune's `Runtime` lays it
 //! out and takes pointer and key input as a person's, with no display.
 
-use crate::view::peek::WindowPeek;
+use crate::areas::nav::peek::WindowPeek;
 use std::sync::Arc;
 
 use icebreak_core::{application::Action, runtime::BackgroundRuntime};
@@ -100,7 +100,7 @@ fn signed_out_in(root: std::path::PathBuf) -> Runtime<Window> {
     let runtime = Arc::new(BackgroundRuntime::new().expect("a Tokio runtime"));
     let client = Client::new(runtime, root);
     let spec = crate::app_spec();
-    let mut runtime = crate::keybinds::hear_keys(App::new(spec))
+    let mut runtime = crate::keybinds_heard::hear_keys(App::new(spec))
         .on_modifiers(Window::on_modifiers)
         .init(move || Window::new(client))
         .headless_runtime(

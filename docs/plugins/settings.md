@@ -289,7 +289,7 @@ restarts, and nothing is kept for an instance that isn't running: the next one
 reads the values with `settings.get`, which answers what the person set.
 Uninstalling with *delete its data* removes the file with the plugin's storage.
 
-In the [window](../../crates/icebreak-rune/src/view/settings/plugins/detail.rs),
+In the [window](../../crates/icebreak-rune/src/areas/settings/settings/plugins/detail.rs),
 a plugin's form draws its settings and widget settings. A list, a pick and a
 heading show *Managed via plugin* in place of a field. A
 refused value stays in the field with the reason below it, and the plugin keeps
@@ -470,7 +470,7 @@ clock elsewhere) and reports each plugin's total at most once a second
 
 `crates/icebreak-plugins-ui/src/page.rs` holds what the page shows, `View`,
 what it asks for, `Request`, and the plain words for capabilities, statuses
-and fetch errors. `crates/icebreak-rune/src/view/settings/plugins/` draws the
+and fetch errors. `crates/icebreak-rune/src/areas/settings/settings/plugins/` draws the
 page from a `View` and turns the page's buttons into requests, which the
 window sends to the application (`Client::plugins_page_request`); the window
 keeps a fresh `View` whenever one moves, which redraws the page if it's open.

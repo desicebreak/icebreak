@@ -1,7 +1,7 @@
 //! The times messages show follow Settings' clock.
 
 use super::preview;
-use crate::view::times::WindowTimes;
+use icebreak_rune_kit::times::WindowTimes;
 
 #[test]
 fn a_messages_time_follows_the_twelve_hour_clock_and_seconds() {

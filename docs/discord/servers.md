@@ -256,7 +256,7 @@ member record is still
 `pending` under `MEMBER_VERIFICATION_GATE_ENABLED`, opening the server opens
 the onboarding and membership verification flow in place of the conversation
 (`icebreak-discord-proto/src/onboarding.rs`, `application/onboarding.rs`,
-`icebreak-rune/src/view/onboarding.rs`).
+`icebreak-rune/src/areas/server_admin/onboarding.rs`).
 
 - `GET /guilds/{id}/onboarding` loads the server's prompts and options;
   `POST /guilds/{id}/onboarding-responses` submits initial answers (or `PUT`
@@ -655,7 +655,7 @@ a message's menu, the list of threads' Create button (which uses the
 channel named by the list, and its empty list's Create Thread), and Create Thread in the composer's + menu, which
 then also holds Upload a File. Each opens Discord's "New Thread" form beside
 the channel, in place of its member list (`application/threads.rs`,
-`crates/icebreak-rune/src/view/new_thread.rs`): Thread Name, up
+`crates/icebreak-rune/src/areas/composer/new_thread.rs`): Thread Name, up
 to 100 characters;
 Private Thread, "Only people you invite and moderators can see"; and the
 first message, "Enter a message to start the conversation!", which takes

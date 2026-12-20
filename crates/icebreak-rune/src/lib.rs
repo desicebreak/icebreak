@@ -9,15 +9,13 @@
 
 use crate::area::display::WindowAreaDisplay;
 use crate::area::display::WindowAreaDisplay2;
+use crate::areas::nav::peek::WindowPeek;
+use crate::areas::settings::updates::WindowUpdates;
 use crate::desktop::WindowDesktop;
-use crate::updates::WindowUpdates;
-use crate::view::peek::WindowPeek;
 use crate::window::WindowWindow;
 use crate::window::keys::WindowKeys;
 mod area;
-#[cfg_attr(desktop, path = "autostart.rs")]
-#[cfg_attr(not(desktop), path = "autostart_unsupported.rs")]
-mod autostart;
+mod areas;
 mod away;
 #[cfg(desktop)]
 mod crash_dialog;
@@ -26,9 +24,7 @@ mod desktop;
 mod fold_off;
 #[cfg(desktop)]
 mod instance;
-mod keybinds;
-mod legacy;
-mod plugins;
+mod keybinds_heard;
 mod shell;
 mod shortcuts;
 pub mod theme_cli;
@@ -36,7 +32,6 @@ mod theme_run;
 #[cfg_attr(desktop, path = "tray.rs")]
 #[cfg_attr(not(desktop), path = "tray_unsupported.rs")]
 mod tray;
-mod updates;
 mod view;
 mod window;
 
@@ -70,6 +65,7 @@ use rune::{App, AppSpec, ColorScheme, CpuFirst, Titlebar, WindowOptions};
 
 use crate::{client::Client, prefs::Prefs, window::Window};
 
+pub use areas::settings::updates::{Build, Exit};
 #[cfg(desktop)]
 pub use crash_dialog::show as show_crash_dialog;
 #[cfg(desktop)]
@@ -77,17 +73,17 @@ pub use desktop::release_discord_links;
 #[cfg(desktop)]
 pub use instance::{claim_instance, instance_id, release_instance};
 pub use links::link_to_open;
-pub use updates::{Build, Exit};
 
 /// The app's spec: its title and size, its fonts and its hooks, which the tests
 /// run the window with too.
 pub(crate) fn app_spec() -> AppSpec<Window> {
     icebreak_rune_kit::hooks::install(icebreak_rune_kit::hooks::Hooks {
         escape: Window::escape_layers,
-        open_settings: <Window as view::settings::WindowSettings>::show_settings,
-        open_settings_on: view::settings::open_on,
+        open_settings: <Window as areas::settings::settings::WindowSettings>::show_settings,
+        open_settings_on: areas::settings::settings::open_on,
         play: <Window as desktop::WindowDesktop>::play_sound,
-        composer_steps_in: <Window as view::message_keys::WindowMessageKeys>::step_into_messages,
+        composer_steps_in:
+            <Window as areas::timeline::message_keys::WindowMessageKeys>::step_into_messages,
     });
     let mut spec = AppSpec::without_init("Icebreak", SIZE, area::display::view);
     // Narrower than the compact layout's breakpoint the window shows one page at a time.
@@ -140,11 +136,11 @@ pub fn run(
     options: Options,
 ) -> anyhow::Result<Exit> {
     pictures::install();
-    view::call_video::install_frames();
+    areas::calls::call_video::install_frames();
     let restore = !options.preview && icebreak_core::chat::can_restore(&root);
     let prefs = Prefs::load(&root);
     prefs.voice.apply();
-    view::settings::apply(&prefs);
+    areas::settings::settings::apply(&prefs);
     let gpu = options.gpu.unwrap_or(!prefs.software_rendering);
     let mut client = Client::new(runtime, root);
     if options.preview {
@@ -180,7 +176,7 @@ pub fn run(
     rune::orderly_exit();
     // Closing the window leaves Icebreak running in the tray where there
     // is one; `Window::on_close_request` quits otherwise.
-    let mut app = links::hear_links(keybinds::hear_keys(App::new(spec)))
+    let mut app = links::hear_links(keybinds_heard::hear_keys(App::new(spec)))
         .cpu_first(renderer(gpu))
         // Follows the desktop's light or dark, live (see `appearance`).
         .color_scheme(ColorScheme::System)
@@ -246,7 +242,7 @@ pub fn run(
     .args(options.rune_args)
     .try_run()
     .map_err(|error| anyhow::anyhow!("the Rune window failed: {error}"))?;
-    Ok(updates::exit())
+    Ok(areas::settings::updates::exit())
 }
 
 /// How Rune draws: on the GPU, falling back to its CPU painter by itself

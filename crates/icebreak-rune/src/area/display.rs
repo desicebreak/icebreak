@@ -11,7 +11,6 @@ use std::time::{Duration, Instant};
 use icebreak_core::zoom::Step;
 use rune::{Align, Cx, El, KeyEvent, Tx, WakeKey, WheelEvent, WindowPlacement, col, row, text};
 
-use super::Layer;
 use crate::{
     look::type_,
     placement::Placement,
@@ -19,6 +18,7 @@ use crate::{
     window::Window,
     zoom::{self, Zoom},
 };
+use icebreak_rune_kit::layer::Layer;
 
 /// `layout.toml`'s keys, as the iced window kept them.
 const ZOOM: &str = "zoom";
@@ -117,7 +117,7 @@ impl WindowAreaDisplay2 for Window {
         }
         if event.is_command('t') && event.mods.primary() && event.mods.shift && !event.mods.alt {
             self.areas.display.theme.turn_off();
-            crate::view::settings::turn_off_theme(self);
+            crate::areas::settings::settings::turn_off_theme(self);
             return true;
         }
         false

@@ -18,10 +18,9 @@ use icebreak_core::{
 
 use super::{press, preview};
 use crate::{
+    areas::settings::{settings::Section, updates, updates::Exit},
     desktop::Around,
     prefs::Prefs,
-    updates::{self, Exit},
-    view::settings::Section,
     window::Window,
 };
 

@@ -1,6 +1,6 @@
 # Settings
 
-Settings (`crates/icebreak-rune/src/view/settings/`) is a card over the window dimmed by 70%, 72 px in
+Settings (`crates/icebreak-rune/src/areas/settings/settings/`) is a card over the window dimmed by 70%, 72 px in
 from its
 edges and at most 1400 px wide, centred; on its left, on the chat's ground, the account with Edit Profile,
 a search (see [Search](#search)), the sections under

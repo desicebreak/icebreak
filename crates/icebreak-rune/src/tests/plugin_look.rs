@@ -2,16 +2,18 @@
 //! buttons on the rail and in the header, rows in a menu, parts hidden.
 
 #[cfg(feature = "plugins")]
-use crate::plugins::look::on::WindowPluginsLookOn;
+use crate::areas::plugins_ui::look::on::WindowPluginsLookOn;
 #[cfg(feature = "plugins")]
-use crate::plugins::look::on::WindowPluginsLookOnTests;
+use crate::areas::plugins_ui::look::on::WindowPluginsLookOnTests;
 use icebreak_core::application::MenuChoice;
 use rune::Runtime;
 
 use super::{preview, settled};
 use crate::{
-    plugins::look::PlaceKind,
-    view::menu::{Act, Row},
+    areas::{
+        people::menu::{Act, Row},
+        plugins_ui::look::PlaceKind,
+    },
     window::Window,
 };
 

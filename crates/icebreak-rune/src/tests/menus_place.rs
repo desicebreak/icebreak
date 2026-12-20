@@ -1,12 +1,12 @@
 //! Headless tests for the right-click menus of places and people.
 
-use crate::view::menu::person::WindowMenuPerson;
-use crate::view::menu::place::WindowMenuPlace;
+use crate::areas::people::menu::person::WindowMenuPerson;
+use crate::areas::people::menu::place::WindowMenuPlace;
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::{press, preview};
 use crate::{
-    view::menu::{Act, Check, Menu, Row},
+    areas::people::menu::{Act, Check, Menu, Row},
     window::Window,
 };
 
@@ -142,9 +142,11 @@ fn a_person_menu_lists_what_the_core_offers() {
     let Some(user) = user else {
         return;
     };
-    runtime
-        .state
-        .open_person_menu(&user, (300.0, 200.0), crate::view::menu::CONTEXT_MENU);
+    runtime.state.open_person_menu(
+        &user,
+        (300.0, 200.0),
+        crate::areas::people::menu::CONTEXT_MENU,
+    );
     settle(&mut runtime);
     if runtime.state.areas.menus.menu.is_some() {
         assert!(runtime.find("menu/list").is_some());

@@ -10,7 +10,7 @@ member list and the DMs build on it.
   1000 logical pixels or wider. Below that width it starts closed. The
   header button opens it over the chat and closes it again. Resizing
   keeps the choice and moves an open list between those two positions.
-- The member list (`view/members.rs`) shows role groups with
+- The member list (`crates/icebreak-rune/src/areas/people/members.rs`) shows role groups with
   their counts, the offline section, each member's decoration, nameplate,
   name style, server tag, role icon, boosting gem, timeout clock and
   activity line (one's own row shows what this account shares now, the
@@ -57,7 +57,7 @@ member list and the DMs build on it.
   timeout and its length, a nickname, a note) opens the person dialog,
   with its options, field and "Don't ask again", and sends the
   answer to the core.
-- Profiles (`view/profile.rs`, `profile_look.rs`): what a profile shows is worked out once
+- Profiles (`crates/icebreak-rune/src/areas/people/profile.rs`, `profile_look.rs`): what a profile shows is worked out once
   each time the core's view of it changes (its theme's inks, the status's
   bubble, activities, the bio laid out, the mutual line, the tabs). The
   card shows the banner (moving
@@ -122,7 +122,7 @@ member list and the DMs build on it.
   them with its top staple 8 px lower and none at the foot, in a window
   over 785 px tall; the docked card has none. Settings' cosmetics switches
   turn each off.
-- A server tag on a message or a profile card (`view/chrome/tag_card.rs`) opens a
+- A server tag on a message or a profile card (`crates/icebreak-rune-kit/src/chrome/tag_card.rs`) opens a
   card about its server beside it, 300 px
   wide: the server's icon, name and tag at once where this account is in
   it, then what `GET /guilds/{id}/profile` says (a banner or its colour
@@ -157,7 +157,7 @@ member list and the DMs build on it.
   square of the hue, the hues under it, and the code, each following the
   others), the effect worn as its still
   over a little card, and the shop's for the rest; with Nitro the
-  Display Name Style tile opens its window (`view/name_style.rs`):
+  Display Name Style tile opens its window (`crates/icebreak-rune/src/areas/people/name_style.rs`):
   the fonts' tiles (each one's name
   over it under the pointer), the effects' (each name drawn in the
   effect), and the colours: the effect's presets (gummy's as stripes),
@@ -176,8 +176,8 @@ member list and the DMs build on it.
   unsaved-changes bar offers Reset and Save Changes, which waits while a text is
   too long or a picture is read. Escape ends the editing, closes what's
   open, then the editor.
-- The friends list (`view/friends.rs`, the Requests screen in
-  `view/requests.rs`) opens on the Online tab when Discord starts on
+- The friends list (`crates/icebreak-rune/src/areas/people/friends.rs`, the Requests screen in
+  `crates/icebreak-rune/src/areas/people/requests.rs`) opens on the Online tab when Discord starts on
   the DM home. It can also be opened from Friends in the sidebar. The
   header's Online, All and Pending tabs (Pending goes to Requests), Add Friend, which
   takes the list's place with Discord's Add Friend page (below), and at its end a button for a
@@ -221,7 +221,7 @@ member list and the DMs build on it.
 ## Sign-in
 
 Without a saved account the window opens on the sign-in screen
-(`view/signin.rs`): on the
+(`crates/icebreak-rune/src/areas/settings/signin.rs`): on the
 left the network's sign-in, on the right "Just looking?" with the preview.
 It starts on a saved account when the core can restore one (a Discord
 login without Matrix, Matrix's `active.toml` with it), so no notice shows
@@ -242,7 +242,7 @@ glyph cache. The card shows if the restore fails.
   when it was a pasted token's (the core's `discord_session_kept`), the panel
   says Icebreak forgot the login and that the app a pasted token came from is
   still signed in, until linking starts again. In the compact layout
-  (`view/signin_compact.rs`) the screen is one scrolling column under the safe
+  (`crates/icebreak-rune/src/areas/settings/signin_compact.rs`) the screen is one scrolling column under the safe
   area, its buttons 48 points tall, and the token's field and Link come first:
   a phone can't scan its own screen, so the code, still there, is for another
   device. The warning and the notes are the same words; "Just looking?" and its
@@ -262,7 +262,7 @@ glyph cache. The card shows if the restore fails.
   session" shows when there's one to retry. Until this device is verified,
   a banner over the timeline takes a recovery key ("Recover") or checks
   again after verifying from another device.
-- Discord's two-factor prompt (`view/mfa.rs`):
+- Discord's two-factor prompt (`crates/icebreak-rune/src/areas/settings/mfa.rs`):
   for a request Discord holds back, with an authenticator's code, a text,
   the password or a backup code, the warning before a backup code and its
   ten seconds (one timer, only while the warning shows), and "Verify with

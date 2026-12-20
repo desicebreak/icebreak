@@ -74,9 +74,9 @@ fn the_dock_toggles_noise_suppression_and_lists_people() {
     let mut runtime = in_call();
     let before = runtime.state.prefs.voice.noise_suppression;
     // The dock's button shows only in a Discord call; its toggle is the same.
-    crate::view::call::popups::device::toggle_noise(&mut runtime.state);
+    crate::areas::calls::call::popups::device::toggle_noise(&mut runtime.state);
     assert_ne!(runtime.state.prefs.voice.noise_suppression, before);
-    crate::view::call::popups::device::toggle_noise(&mut runtime.state);
+    crate::areas::calls::call::popups::device::toggle_noise(&mut runtime.state);
     assert_eq!(runtime.state.prefs.voice.noise_suppression, before);
     runtime.state.prefs.set_value("dock_people", &true);
     runtime.invalidate();

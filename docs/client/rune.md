@@ -148,7 +148,7 @@ The files named without a folder below (`client.rs`, `pump.rs`, `prefs.rs`, `loo
   Wayland window, though clicking the icon can (Rune's `TrayEvent::Menu`
   carries none, and a window closed into the tray has no surface to ask for
   one with).
-- `updates.rs` looks for releases at start and
+- `crates/icebreak-rune/src/areas/settings/updates.rs` looks for releases at start and
   every six hours with Check for updates on (a wake on Rune's clock, not a
   timer thread), on Check now and the tray's Check for updates, and tells
   of a newer one once in a notification that opens About. Once an update
@@ -212,7 +212,7 @@ The files named without a folder below (`client.rs`, `pump.rs`, `prefs.rs`, `loo
   picks the server to add to; `LinkUi` keeps its dropdown and the copied address).
   `search_filters/` is the popout under the header's search box (its
   Filters, History, people, channels and answers, a date filter's
-  calendar; `area/search.rs` hooks it) and Discord's Filters dialog
+  calendar; `crates/icebreak-rune/src/areas/timeline/area/search.rs` hooks it) and Discord's Filters dialog
   (From, In, Has, Mentions, up to four dates, Author Type, Pinned; Apply
   Filters writes them back into the box, a filter past 512 characters asks
   to go back). The popout's History is kept for the session only.
@@ -255,7 +255,7 @@ covers it, and the rest from the root crate's `src/` modules through
 | Concern | Where it lives | Notes |
 |---|---|---|
 | Light or dark, reduced motion | `appearance.rs`: `ColorScheme::System`, and what the view reads (`Cx::system_dark`, `Cx::system_reduced_motion`) from Rune's portal watch (GSettings, GTK and `kdeglobals` where there is no portal), the system's own on Windows and macOS, the platform's on iOS and Android | |
-| Starting at sign-in | `autostart.rs`: `rune::login_item` writes the entry (Linux `<app id>.desktop`; Windows the `Run` value `Icebreak`); `refresh_autostart` rewrites an entry that is on with this start's path; on Windows enabling also clears Task Manager's `StartupApproved` off (`windows-registry`, which Rune doesn't) | Rune says an entry is there, not its arguments, so the tray mode is kept in `layout.toml` (`autostart_tray`); an entry with none yet is read once from the entry itself (`autostart/legacy.rs`: the `Exec` line through `freedesktop-desktop-entry`, or the `Run` value). Flatpak's Background portal has no status query, so there the page is hidden |
+| Starting at sign-in | `crates/icebreak-rune/src/areas/settings/autostart.rs`: `rune::login_item` writes the entry (Linux `<app id>.desktop`; Windows the `Run` value `Icebreak`); `refresh_autostart` rewrites an entry that is on with this start's path; on Windows enabling also clears Task Manager's `StartupApproved` off (`windows-registry`, which Rune doesn't) | Rune says an entry is there, not its arguments, so the tray mode is kept in `layout.toml` (`autostart_tray`); an entry with none yet is read once from the entry itself (`crates/icebreak-rune/src/areas/settings/autostart/legacy.rs`: the `Exec` line through `freedesktop-desktop-entry`, or the `Run` value). Flatpak's Background portal has no status query, so there the page is hidden |
 | Launcher and taskbar badge | `rune::taskbar::set_app_badge` | |
 | Crash dialog | `crash_dialog.rs`: `rune::MessageDialog` (AppKit's alert, Windows' task dialog, `zenity` or `kdialog` on Linux). `src/crash.rs` saves the report, then calls `icebreak_rune::show_crash_dialog` in the failing process, once the window ended, with no child process | Where the system has no dialog (Linux without either helper, no display, a headless run) only the report and the log are left. Rune opens a link only from a window, so the dialog names the bug report's page and offers the report's folder. `App::on_panic` recovers a panic in a window's view in the canvas, not a failed process, so it isn't this |
 | Blur behind a see-through window | `see_through.rs`: `Tx::set_window_transparent` and `WindowBackdrop` (Wayland `ext-background-effect-v1` with KDE's blur as the older one; Windows 11 Acrylic, Mica, Mica Alt), asked from Appearance's `see_through` in `layout.toml`, and at start in `WindowOptions` so the window isn't made again | On X11 `native.rs` sets KWin's `_KDE_NET_WM_BLUR_BEHIND_REGION` through `x11rb` (the window id from `WindowHandle::with_raw_handle`, handed over by `App::on_window`), where the window manager lists it. The grounds' alpha and the frost are drawn by the themes area, which reads `Prefs::see_through` |
@@ -318,14 +318,14 @@ Saved by Settings and not read by the Rune window yet, with why:
   Channels**, **Friends** and **Requests** screens, **New DM** modal,
   unread/mention marks, DM avatars, voice dock, and the account bar with
   status/custom status popover.
-- The sidebar's server extras (`area/server_admin.rs`, `sidebar_rows.rs`,
-  `view/sidebar_top.rs`, `view/boosts.rs`): a server's pinned channels, its
+- The sidebar's server extras (`crates/icebreak-rune/src/areas/server_admin/area/server_admin.rs`, `sidebar_rows.rs`,
+  `crates/icebreak-rune/src/areas/nav/sidebar_top.rs`, `crates/icebreak-rune/src/areas/server_admin/boosts.rs`): a server's pinned channels, its
   Voice and Text headings where its network has no categories, the voice
   channels this account doesn't follow under ACTIVE NOW (Show All / Hide
   Voice Channels), the boost goal, the Events and Server Boosts rows with
   the boosts dialog, the DM filter, the empty-list notes, and Wave,
   OFFICIAL and Create invite on rows. The member list's Activity panel is
-  `view/activity.rs`; the MFA prompt keeps Discord's ten-second wait before
+  `crates/icebreak-rune/src/areas/people/activity.rs`; the MFA prompt keeps Discord's ten-second wait before
   a backup code (`mfa_left`).
 - The conversation: header (buttons named and worded as Discord's: voice
   chat toggle, Start/Join Voice Call, Start Video Call, Threads, the
@@ -404,16 +404,16 @@ Saved by Settings and not read by the Rune window yet, with why:
 - Your account: the footer card opens the account popover (status, custom
   status dialog, Switch Accounts, Copy User ID, User Settings), Manage
   Accounts, and the mic and headphone carets open a device menu
-  (`view/status/`, `accounts.rs`, `device_menu.rs`). Settings → My Account
+  (`crates/icebreak-rune/src/areas/people/status/`, `accounts.rs`, `device_menu.rs`). Settings → My Account
   shows the username dialog and sign-out; Connected Apps links services,
   turns their profile and status display on, and deauthorizes apps after
   asking; Profiles (and Edit Profile on the popover) is the profile editor
-  in `view/profile_editor/`: the card with its styles column, the Server Tag
+  in `crates/icebreak-rune/src/areas/people/profile_editor/`: the card with its styles column, the Server Tag
   picker, unsaved-changes bar, Settings' tabs and per-server profiles, and the
-  Display Name Style window (`view/name_style.rs`). Pictures come from the
+  Display Name Style window (`crates/icebreak-rune/src/areas/people/name_style.rs`). Pictures come from the
   system file dialog through the pump (`Inbound::ProfilePicked`). The editor
   takes a hex code for the banner and name colours.
-- The full profile (`view/profile_full.rs`, from View Full Profile or a
+- The full profile (`crates/icebreak-rune/src/areas/people/profile_full.rs`, from View Full Profile or a
   mutual count on the card): the card down its left, and Board, Activity,
   Wishlist and the mutual friends and servers as tabs, each asking Discord
   once when it opens and showing Discord's words while it's empty
@@ -477,7 +477,7 @@ The pages, from the bottom:
   (`mobile_detail_back`), then closes the screen. Keybinds and Window are not
   listed on a phone. A server's unsaved changes stay in its draft while its
   list shows, and leaving still nudges the bar once the list is left.
-- **A menu** (`view/menu`) is a sheet from the bottom with the rows across the
+- **A menu** (`crates/icebreak-rune/src/areas/people/menu`) is a sheet from the bottom with the rows across the
   window, 44 points high; a row's submenu replaces the rows under a Back row,
   opened by a press and not by hovering, and Back (Escape) leaves it before it
   closes the menu. The other popovers (the account card, the server menu, the
@@ -595,10 +595,10 @@ platform (see [Sound backends](../voice.md#sound-backends)).
 
 ## What plugins change in the window
 
-`plugins/look.rs` holds what the enabled plugins' manifests ask of the
+`crates/icebreak-rune/src/areas/plugins_ui/look.rs` holds what the enabled plugins' manifests ask of the
 window's own interface, taken again whenever the core says the plugins
 changed (`Effect::Interface`, `Client::take_plugin_interface`, then
-`Window::refresh_plugins` in `plugins/look/on.rs`). It reads the manifests of
+`Window::refresh_plugins` in `crates/icebreak-rune/src/areas/plugins_ui/look/on.rs`). It reads the manifests of
 the development folder and the store's enabled ones through
 `icebreak_core::plugins` (the same API for either runtime), checks and merges
 them with `ui::check` and `ui::derive`, lays the running plugins' hidden
@@ -617,7 +617,7 @@ off (`plugin_looks_off`) or that is off where they are keeps only what it adds.
 - Menus: `plugin_edit_place_rows` and `plugin_edit_person_rows` hide, relabel
   and move the built-in rows named in `ui::EDITABLE_ROWS`, and add the plugins'
   rows under a line, each with its plugin's name under it (`Act::Plugin`).
-- Colours (`plugins/look/dress.rs`): the manifests' `ui.colors` and the running
+- Colours (`crates/icebreak-rune/src/areas/plugins_ui/look/dress.rs`): the manifests' `ui.colors` and the running
   plugins' `ui.set_colors` are laid over the person's `Look` by token, once the
   text-on-surface check (`ui::unreadable`) has left out any that would make
   text hard to read. Rune's `Look` holds 17 of the 37 tokens (rail, sidebar,
@@ -634,24 +634,24 @@ off (`plugin_looks_off`) or that is off where they are keeps only what it adds.
   under each message) and `message-group-gap` to the views that read them, and
   `text-size` becomes messages' text size (`Window::shown_chat`, which
   `sync_prefs` uses in place of Accessibility's size while a plugin sets one).
-- Other menus (`plugins/look/surfaces.rs`, rows built by `plugins/look/rows.rs`,
+- Other menus (`crates/icebreak-rune/src/areas/plugins_ui/look/surfaces.rs`, rows built by `crates/icebreak-rune/src/areas/plugins_ui/look/rows.rs`,
   which also edits any menu's built-in rows through the `Editable` trait):
-  a message's menu (`view/message_menu.rs`) gets the plugins' `message` rows,
+  a message's menu (`crates/icebreak-rune/src/areas/timeline/message_menu.rs`) gets the plugins' `message` rows,
   a voice message's its `voice_message` ones, and its Pin, Copy Message Link
   and Copy Message ID rows can be hidden, relabelled or moved; the composer's
   own field menu gets the `composer` rows through `El::field_menu`; the
   composer's `+` tools bar gets a button for each `attach` row; a picture's
-  right-click menu (`view/media_menu.rs`) gets the `image` rows (a sticker's the
+  right-click menu (`crates/icebreak-rune/src/areas/timeline/media_menu.rs`) gets the `image` rows (a sticker's the
   `sticker` rows, by the sticker's id); a reaction chip's right click opens a menu
   of the `emoji` rows and a role in a profile's of the `role` rows
   (`Window::open_plugin_rows`). A row names its plugin under it, and an emoji
   row tells its plugin what the emoji is.
-- Kit icons (`plugins/kit_icons.rs`): every name in `ui::ICONS` is one of
+- Kit icons (`crates/icebreak-rune/src/areas/plugins_ui/kit_icons.rs`): every name in `ui::ICONS` is one of
   Icebreak's own SVGs (`assets/icons/ui`), drawn tinted by `rune::icon`. A rail
   item or header button that names one draws it in place of the label's first
   letter or the label; a menu row (`Row::icon`) and a widget tree's Icon and
   Button cells draw it too, a button's text then being its tip.
-- Pane tabs (`plugins/tabs.rs`, `ui.set_tabs`): a strip over the conversation
+- Pane tabs (`crates/icebreak-rune/src/areas/plugins_ui/tabs.rs`, `ui.set_tabs`): a strip over the conversation
   (above its header) or under the composer, as the plugin says: 32 px of tabs
   that scroll sideways, an add button, and a 28 px row of bookmarks under them.
   A tab shows its number badge (`numbers`), its face (the plugin's kit icon or
@@ -664,9 +664,9 @@ off (`plugin_looks_off`) or that is off where they are keeps only what it adds.
   a right click opens the plugins' `tab` rows. Pictures from Discord's CDN are
   asked of the picture store with `Window::load_strip_pictures`; a picture from
   anywhere else isn't fetched, and the tab shows its room's face.
-- The rail column (`plugins/column.rs`, `ui.set_column`): a column as wide as the
+- The rail column (`crates/icebreak-rune/src/areas/nav/plugins/column.rs`, `ui.set_column`): a column as wide as the
   rail, on the rail's ground, between it and the channel list, made of the
-  rail's own tiles (`view/rail/mod.rs::tiles`) from a rail that has the column's
+  rail's own tiles (`crates/icebreak-rune/src/areas/nav/rail/mod.rs::tiles`) from a rail that has the column's
   folders open (`rail::items` with `Folders`); the folders it lists stay shut in
   the rail (`Window::plugin_taken_folders`, which the rail's key hashes). Its
   entries are folders (with their face when `folder_faces`), servers, lines and
@@ -674,7 +674,7 @@ off (`plugin_looks_off`) or that is off where they are keeps only what it adds.
   words as an unread dot). A tile does what the rail's does and the plugin hears
   `column_click` (`server`, `folder` or `item`); the column's tiles aren't
   dragged. `ui.open_folder` opens or closes a folder as a click would.
-- Folded panes (`plugins/fold.rs`, `plugins/sliver.rs`, `ui.fold_panes`): the
+- Folded panes (`crates/icebreak-rune/src/areas/nav/plugins/fold.rs`, `crates/icebreak-rune/src/areas/nav/plugins/sliver.rs`, `ui.fold_panes`): the
   channel list and the member list shrink to a sliver of `width` px: the list's
   row icons (bright while unread, with the unread notch, the mentions on the
   corner and a green dot where someone is in voice), the server's icon where the
@@ -686,26 +686,26 @@ off (`plugin_looks_off`) or that is off where they are keeps only what it adds.
   room. A pin at the head of the unrolled pane (`pin_button`, or `ui.pin_pane`)
   keeps it open in its room; the plugin hears `pane_fold` when a pane unrolls,
   folds, is pinned or unpinned. Not folded: a pane in a compact window.
-- Row drags (`plugins/row_drag.rs`, `row_drags: ["beside"]`): while a plugin takes
+- Row drags (`crates/icebreak-rune/src/areas/plugins_ui/row_drag.rs`, `row_drags: ["beside"]`): while a plugin takes
   them, a channel, thread or DM row of the sidebar that can show beside the open
   room (or the open room itself) is dragged by Rune's payload drag
-  (`Window::plugin_row_drag`, which `view/channels.rs` calls on each row). The
+  (`Window::plugin_row_drag`, which `crates/icebreak-rune/src/areas/nav/channels.rs` calls on each row). The
   conversation's right half lights as a drop zone (`plugin_row_zone`, a layer in
   the conversation) while a row is dragged, and a row let go there tells the
   plugin `row_drop { room, zone: "beside" }`; the plugin answers with
-  `ui.open_beside`, which shows in the right panel (`view/aside.rs`). A row
+  `ui.open_beside`, which shows in the right panel (`crates/icebreak-rune/src/areas/timeline/aside.rs`). A row
   carries one payload, so the sidebar's own channel drag has to carry the room
   too for this zone to take it.
 
-Times: message times are worked out in the view (`view/times.rs`) on the
+Times: message times are worked out in the view (`crates/icebreak-rune-kit/src/times.rs`) on the
 clock Settings chose, 12-hour, 24-hour or Auto (the system's, read once by
-`system_clock.rs`), with seconds when `clock_seconds` is on. A time shown
+`crates/icebreak-rune-kit/src/system_clock.rs`), with seconds when `clock_seconds` is on. A time shown
 isn't moved on when the minute or the day turns until the view is built again.
 
 ## Theme packages
 
-A package's colours and window look are applied by `view/settings/theme`. Its
-art is drawn by `theme_art.rs`: `Window::sync_art` reads the chosen installed
+A package's colours and window look are applied by `crates/icebreak-rune/src/areas/settings/settings/theme`. Its
+art is drawn by `crates/icebreak-rune-kit/src/theme_art.rs`: `Window::sync_art` reads the chosen installed
 theme (`Themes::installed_and_refused`, resolved for the mode and the options
 chosen) when the theme or its options change, and decodes each layer whose
 source is a picture in the theme's folder, once, at most 1600 px a side. Each

@@ -4,7 +4,8 @@
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::{press, preview, signed_out};
-use crate::window::{Window, mobile::Pane};
+use crate::window::Window;
+use icebreak_rune_kit::window_mobile::Pane;
 
 /// The preview on a phone-sized window from the sign-in screen on.
 pub(super) fn phone() -> Runtime<Window> {
@@ -180,7 +181,7 @@ fn a_wide_window_is_the_desktop_and_keeps_its_conversation_when_narrowed() {
 
 #[test]
 fn the_breakpoint_is_decided_in_one_place() {
-    use crate::window::mobile::{BREAKPOINT, is_compact};
+    use icebreak_rune_kit::window_mobile::{BREAKPOINT, is_compact};
     assert!(is_compact(BREAKPOINT - 1.0));
     assert!(!is_compact(BREAKPOINT));
 }
