@@ -6620,7 +6620,7 @@ msgstr "Члены палоны"
 
 #: crates/icebreak-rune-settings/src/settings/voice/mod.rs
 msgid "Push to talk"
-msgstr "Падштурхнуць да размовы"
+msgstr "Націсніце, каб гаварыць"
 
 #: crates/icebreak-rune-settings/src/settings/sounds/mod.rs
 msgid "Push to talk activate"
@@ -6632,7 +6632,7 @@ msgstr "Дэактывацыя «Націсніце, каб гаварыць»"
 
 #: crates/icebreak-rune-settings/src/settings/voice/mod.rs
 msgid "Push to talk is on, but no keybind is set, so your microphone sends nothing."
-msgstr "Падштурхнуць, каб гаварыць, але ніякіх клавіятуры не ўсталёўваецца, так што ваш мікрафон не адпраўляе нічога."
+msgstr "«Націсніце, каб гаварыць» уключана, але клавіша не прызначана, таму ваш мікрафон нічога не перадае."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Push to talk keybind"
