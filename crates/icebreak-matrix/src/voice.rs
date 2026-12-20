@@ -24,13 +24,17 @@ use tokio::{
     time::Instant,
 };
 
-use crate::{
-    audio_io::listing::{audio, collect_devices, device_id},
-    calls::require_trusted_encrypted_room,
+use icebreak_audio::audio_io::listing::{audio, collect_devices, device_id};
+use icebreak_media::{
     camera::{self, Opening},
-    matrix_video::{Filming, Watching},
+    voice_choice::{Chosen, ShareAudio, devices},
+};
+use icebreak_model::voice::{CameraPhase, Command, Participant, Phase, State, said};
+
+use crate::{
+    calls::require_trusted_encrypted_room,
     session::SessionLease,
-    voice::{CameraPhase, Chosen, Command, Participant, Phase, ShareAudio, State, devices, said},
+    video::{Filming, Watching},
 };
 
 /// The MatrixRTC slot every Icebreak voice channel uses.
@@ -40,7 +44,7 @@ const SLOT: &str = "m.call#ROOM";
 const STICKY_DURATION_MS: u64 = 300_000;
 
 /// A Matrix call in a voice channel, from joining until leaving.
-pub(crate) async fn call(
+pub async fn call(
     session: &SessionLease,
     id: String,
     state: &mut State,
@@ -67,7 +71,7 @@ pub(crate) async fn call(
 
 /// Removes memberships this device left in voice channels, for example after
 /// Icebreak was killed.
-pub(crate) async fn leave_stale(session: &SessionLease) {
+pub async fn leave_stale(session: &SessionLease) {
     for room in session
         .client
         .joined_rooms()
@@ -300,7 +304,7 @@ async fn connected(
 ) -> Result<()> {
     let result = async {
         collect_devices(&audio, state);
-        state.cameras = crate::camera::list();
+        state.cameras = icebreak_media::camera::list();
         ensure!(!state.speakers.is_empty(), "No speakers found. Connect an audio output and retry.");
         // A remembered device may be unplugged; the system default stands in
         // for it, and the choice is kept for when it returns.
@@ -330,8 +334,8 @@ async fn connected(
         let mut missing_since: HashMap<String, Instant> = HashMap::new();
         let mut checks = tokio::time::interval(KEY_CHECK_INTERVAL);
         checks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-        let mut volumes = crate::volume::changes();
-        let mut talk = crate::push_to_talk::changes();
+        let mut volumes = icebreak_audio::volume::changes();
+        let mut talk = icebreak_audio::push_to_talk::changes();
         // The volume each remote audio track plays at, by track id.
         let mut volumes_set: HashMap<String, f32> = HashMap::new();
         let mut filming: Option<Filming> = None;
@@ -349,7 +353,7 @@ async fn connected(
             // up: it sends silence, so nobody hears it or sees it speak, and
             // others don't see it muted. Muting turns it off on its own.
             if let Some(track) = &microphone && !state.muted {
-                let sending = crate::push_to_talk::sending();
+                let sending = icebreak_audio::push_to_talk::sending();
                 if track.rtc_track().enabled() != sending {
                     track.rtc_track().set_enabled(sending);
                 }
@@ -457,7 +461,7 @@ async fn connected(
                     }
                     Some(Command::Devices) => {
                         collect_devices(&audio, state);
-                        state.cameras = crate::camera::list();
+                        state.cameras = icebreak_media::camera::list();
                     }
                     Some(Command::Microphone(id)) => {
                         match use_microphone(&audio, &id) {
@@ -500,7 +504,7 @@ async fn connected(
                         opening = None;
                         if let Some(filming) = &mut filming {
                             filming.pause();
-                            crate::voice::trim_after_call();
+                            icebreak_media::voice_choice::trim_after_call();
                         }
                         state.camera_phase = CameraPhase::Off;
                     }
@@ -526,7 +530,7 @@ async fn connected(
                     }
                 }
                 changed = roster.changed() => if changed.is_err() { bail!("Voice ended. Join again to reconnect."); },
-                () = crate::push_to_talk::changed(&mut talk) => {}
+                () = icebreak_audio::push_to_talk::changed(&mut talk) => {}
                 // Device trust can change while connected, for example after
                 // verifying someone in another client.
                 _ = checks.tick() => device_problems.clear(),
@@ -738,7 +742,8 @@ fn set_volumes(call: &Call, users: &HashMap<String, String>, set: &mut HashMap<S
             continue;
         };
         // WebRTC accepts source gains up to 10, even when two boosts combine.
-        let volume = crate::volume::heard(crate::volume::Kind::Voice, user).min(10.0);
+        let volume =
+            icebreak_audio::volume::heard(icebreak_audio::volume::Kind::Voice, user).min(10.0);
         for publication in participant.track_publications().values() {
             if let Some(RemoteTrack::Audio(track)) = publication.track() {
                 let id = track.rtc_track().id();
@@ -836,7 +841,7 @@ async fn set_muted(
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
     use super::*;
-    use crate::{session::Session, voice::Controller};
+    use crate::{session::Session, test_support::Controller};
 
     async fn wait(controller: &mut Controller, matches: impl Fn(&State) -> bool) -> State {
         tokio::time::timeout(Duration::from_secs(25), async {
@@ -959,7 +964,7 @@ mod tests {
             std::env::var("ICEBREAK_TEST_VOICE_ROOT").expect("test harness only"),
         );
         let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-        let runtime = crate::runtime::BackgroundRuntime::new().unwrap();
+        let runtime = icebreak_protocol::runtime::BackgroundRuntime::new().unwrap();
         runtime.block_on(async {
             let manifest: serde_json::Value =
                 serde_json::from_slice(&std::fs::read(root.join("rooms.json")).unwrap()).unwrap();
@@ -1022,7 +1027,7 @@ mod tests {
             std::env::var("ICEBREAK_TEST_VOICE_ROOT").expect("test harness only"),
         );
         let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-        let runtime = crate::runtime::BackgroundRuntime::new().unwrap();
+        let runtime = icebreak_protocol::runtime::BackgroundRuntime::new().unwrap();
         runtime.block_on(async {
             let manifest: serde_json::Value =
                 serde_json::from_slice(&std::fs::read(root.join("rooms.json")).unwrap()).unwrap();
@@ -1117,9 +1122,9 @@ mod tests {
             Ok(filter) => tracing_subscriber::fmt()
                 .with_env_filter(tracing_subscriber::EnvFilter::new(filter))
                 .init(),
-            Err(_) => crate::logging::init(),
+            Err(_) => crate::test_support::logging(),
         }
-        let runtime = crate::runtime::BackgroundRuntime::new().unwrap();
+        let runtime = icebreak_protocol::runtime::BackgroundRuntime::new().unwrap();
         runtime.block_on(async {
             let manifest: serde_json::Value =
                 serde_json::from_slice(&std::fs::read(root.join("rooms.json")).unwrap()).unwrap();
@@ -1201,7 +1206,7 @@ mod tests {
         );
         let user = std::env::var("ICEBREAK_TEST_LOGIN_USER").expect("test harness only");
         let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-        crate::logging::init();
+        crate::test_support::logging();
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -1293,7 +1298,7 @@ mod tests {
         let publish_only =
             std::env::var("ICEBREAK_TEST_PUBLISH_ONLY").is_ok_and(|value| value == "1");
         let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-        crate::logging::init();
+        crate::test_support::logging();
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -1337,7 +1342,7 @@ mod tests {
             let mut handled = 0;
             let mut calls = Vec::new();
             let mut tones = Vec::new();
-            let mut cameras: Vec<crate::matrix_video::Filming> = Vec::new();
+            let mut cameras: Vec<crate::video::Filming> = Vec::new();
             let mut chatting = false;
             let mut dtx = true;
             let conversation = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -1400,7 +1405,7 @@ mod tests {
                                         }
                                     }
                                     while cameras.len() < count.min(calls.len()) {
-                                        let mut camera = crate::matrix_video::Filming::new().unwrap();
+                                        let mut camera = crate::video::Filming::new().unwrap();
                                         let opened = camera.open(Some("test-pattern")).await.unwrap();
                                         camera.opened(&calls[cameras.len()], opened).await.unwrap();
                                         cameras.push(camera);
@@ -1466,7 +1471,7 @@ mod tests {
             .parse()
             .unwrap();
         let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-        crate::logging::init();
+        crate::test_support::logging();
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -1644,7 +1649,7 @@ mod tests {
     #[ignore = "requires scripts/test-voice and scripts/test-stack up; uses virtual audio only"]
     fn persistent_encrypted_voice_and_native_audio() {
         let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-        let runtime = crate::runtime::BackgroundRuntime::new().unwrap();
+        let runtime = icebreak_protocol::runtime::BackgroundRuntime::new().unwrap();
         runtime.block_on(async {
             let root = crate::voice_demo::provision().await.unwrap();
             let manifest: serde_json::Value =
@@ -1707,7 +1712,7 @@ mod tests {
             let stalled = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
             let url = format!("http://{}", stalled.local_addr().unwrap());
             let mut cancelling = ReceiverProcess(std::process::Command::new(std::env::current_exe().unwrap())
-                .args(["--exact", "matrix_voice::tests::cancel_pending_join", "--ignored", "--nocapture"])
+                .args(["--exact", "voice::tests::cancel_pending_join", "--ignored", "--nocapture"])
                 .env("ICEBREAK_TEST_VOICE_ROOT", &root).env("ICEBREAK_RTC_AUTHORIZATION_URL", url).spawn().unwrap());
             let (pending_request, _) = tokio::time::timeout(Duration::from_secs(25), stalled.accept()).await.unwrap().unwrap();
             wait(&mut first, |state| state.participants.len() == 2).await;
@@ -1726,7 +1731,7 @@ mod tests {
             // Each client needs its own process: LiveKit shares an ADM within
             // one process, unlike two friends running Icebreak on separate machines.
             let mut receiver = ReceiverProcess(std::process::Command::new(std::env::current_exe().unwrap())
-                .args(["--exact", "matrix_voice::tests::native_receiver", "--ignored", "--nocapture"])
+                .args(["--exact", "voice::tests::native_receiver", "--ignored", "--nocapture"])
                 .env("ICEBREAK_TEST_VOICE_ROOT", &root).spawn().unwrap());
             receiver_ack(&root, "ready").await;
             wait(&mut first, |state| state.participants.len() == 2).await;
@@ -1748,22 +1753,22 @@ mod tests {
             receiver_command(&root, "undeafen").await;
             assert!(output_energy().await > signal * 0.25);
             // In push to talk the microphone is silent until the key is held.
-            crate::push_to_talk::set_on(true);
+            icebreak_audio::push_to_talk::set_on(true);
             tokio::time::sleep(Duration::from_secs(1)).await;
             let key_up = output_energy().await;
             assert!(
                 key_up < signal * 0.05,
                 "push to talk sent with the key up: {key_up} vs {signal}"
             );
-            crate::push_to_talk::hold(true);
+            icebreak_audio::push_to_talk::hold(true);
             tokio::time::sleep(Duration::from_secs(1)).await;
             let key_held = output_energy().await;
             assert!(
                 key_held > signal * 0.25,
                 "push to talk didn't send with the key held: {key_held} vs {signal}"
             );
-            crate::push_to_talk::hold(false);
-            crate::push_to_talk::set_on(false);
+            icebreak_audio::push_to_talk::hold(false);
+            icebreak_audio::push_to_talk::set_on(false);
             first.command(Command::Mute(true));
             wait(&mut first, |state| state.muted).await;
             tokio::time::sleep(Duration::from_secs(1)).await;

@@ -33,7 +33,7 @@ parser.add_argument('--renderer', action='append', choices=['gpu', 'software'])
 parser.add_argument('--warmup', type=int, default=15, help='seconds before each sample')
 parser.add_argument('--seconds', type=int, default=20, help='sample length')
 parser.add_argument('--output', type=Path, required=True)
-parser.add_argument('--load-executable', type=Path, required=True, help='icebreak-core test binary for the load process')
+parser.add_argument('--load-executable', type=Path, required=True, help='icebreak-matrix test binary for the load process')
 args = parser.parse_args()
 renderers = args.renderer or ['software', 'gpu']
 args.output.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,34 @@
+//! Matrix: sign-in and the session store, encrypted rooms and their timelines,
+//! and MatrixRTC calls over LiveKit. The chat actor in `icebreak-core` starts
+//! [`chat::open`] and routes the window's commands to the [`chat::Matrix`] it
+//! connects; the voice worker joins calls through [`voice::call`].
+// Matrix sync's encrypted-event futures exceed rustc's default trait depth.
+#![recursion_limit = "256"]
+
+pub mod calls;
+pub mod chat;
+pub mod experiment;
+pub mod legacy;
+pub mod live_fixtures;
+mod media;
+pub mod session;
+mod video;
+pub mod voice;
+pub mod voice_demo;
+
+/// Check the linked native services and the SDK, without a session, network request or audio device.
+pub fn check_build() {
+    calls::check_native_build();
+    let _ = matrix_sdk::Client::builder();
+}
+
+/// Cargo runs library tests from the crate directory; retain workspace-local fixtures.
+#[cfg(test)]
+fn test_data_directory() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join(".local")
+}
+
+#[cfg(test)]
+mod test_support;

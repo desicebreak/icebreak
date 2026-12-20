@@ -55,7 +55,7 @@ INPUT['require_private_display']()
 parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 parser.add_argument('--exe', type=Path, default=ROOT / 'target/measure/icebreak')
 parser.add_argument('--renderer', action='append', choices=['gpu', 'software'])
-parser.add_argument('--fixture-executable', type=Path, required=True, help='icebreak-core test binary')
+parser.add_argument('--fixture-executable', type=Path, required=True, help='icebreak-matrix test binary')
 parser.add_argument('--messages', type=int, default=300, help='history posted before measuring')
 parser.add_argument('--size', default='1120x760', help='window size in physical pixels')
 parser.add_argument('--scale', type=int, default=1, help='the display scale given to run-framework-isolated')
@@ -86,7 +86,7 @@ def sample(pid, renderer, profile, during=None):
 results = []
 fixture = provision()
 print(f'Fixture {fixture}', flush=True)
-seeded = subprocess.run([str(args.fixture_executable.resolve()), '--exact', 'matrix_chat::tests::fixture_conversation',
+seeded = subprocess.run([str(args.fixture_executable.resolve()), '--exact', 'chat::tests::fixture_conversation',
                          '--ignored', '--nocapture'], cwd=ROOT, capture_output=True, text=True, timeout=600,
                         env=dict(os.environ, ICEBREAK_TEST_VOICE_ROOT=str(fixture), ICEBREAK_TEST_EXTRA_MESSAGES=str(args.messages)))
 if seeded.returncode != 0:

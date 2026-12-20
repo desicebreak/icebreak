@@ -50,7 +50,7 @@ parser.add_argument('--warmup', type=int, default=20, help='seconds after each j
 parser.add_argument('--settle', type=int, default=10, help='seconds after switching the pattern')
 parser.add_argument('--seconds', type=int, default=45, help='sample length')
 parser.add_argument('--output', type=Path, required=True)
-parser.add_argument('--load-executable', type=Path, required=True, help='prebuilt icebreak-core test binary')
+parser.add_argument('--load-executable', type=Path, required=True, help='prebuilt icebreak-matrix test binary')
 parser.add_argument('--dtx', choices=['on', 'off'], required=True,
                     help='Opus silence suppression for the load accounts; run each in a fresh process, since a mass leave lingers')
 args = parser.parse_args()

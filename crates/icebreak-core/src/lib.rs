@@ -22,6 +22,9 @@ pub use icebreak_text::{
     paste_link, rich, search_words, spoiler,
 };
 
+/// The Matrix modules live in `icebreak-matrix`, and keep their paths here.
+#[cfg(feature = "matrix")]
+pub use icebreak_matrix::{calls, experiment, session, voice_demo};
 pub mod application;
 /// The rate every sound plays at, which a theme's sounds are made to match.
 pub use audio_io::RATE as SAMPLE_RATE;
@@ -41,8 +44,6 @@ pub use icebreak_media::{camera, dominant_colour};
 #[cfg(feature = "discord")]
 pub use icebreak_media::{clip, decode, encode, playback, video, video_player};
 pub mod backend;
-#[cfg(feature = "matrix")]
-pub mod calls;
 pub mod chat;
 pub mod cli;
 pub mod clock;
@@ -61,24 +62,12 @@ pub mod discord_text;
 mod discord_video;
 #[cfg(feature = "discord")]
 mod discord_voice;
-#[cfg(feature = "matrix")]
-pub mod experiment;
 
 pub mod layout_file;
 pub mod legacy;
 pub mod logging;
-#[cfg(feature = "matrix")]
-mod matrix_chat;
-#[cfg(feature = "matrix")]
-mod matrix_media;
-#[cfg(feature = "matrix")]
-mod matrix_video;
-#[cfg(feature = "matrix")]
-mod matrix_voice;
 #[cfg(feature = "plugins")]
 pub mod plugins;
-#[cfg(feature = "matrix")]
-pub mod session;
 #[cfg(feature = "discord")]
 pub mod soundboard;
 pub mod startup;
@@ -88,8 +77,6 @@ pub mod stream_worker;
 pub use icebreak_plugins::tweaks;
 
 pub mod voice;
-#[cfg(feature = "matrix")]
-pub mod voice_demo;
 #[cfg(feature = "discord")]
 mod voice_message;
 #[cfg(feature = "discord")]
@@ -124,10 +111,7 @@ pub fn keep_discord_files(root: &std::path::Path) {
 pub async fn check_build() {
     tokio::time::sleep(std::time::Duration::from_millis(10)).await;
     #[cfg(feature = "matrix")]
-    {
-        calls::check_native_build();
-        let _ = matrix_sdk::Client::builder();
-    }
+    icebreak_matrix::check_build();
     #[cfg(feature = "discord")]
     {
         let _ = icebreak_discord::voice::live_microphone();
@@ -171,12 +155,4 @@ fn check_opus() {
         peak.max(f32::from(sample).abs() / 32_768.0)
     });
     assert!(peak > 0.3, "Opus lost the tone: its peak is {peak}");
-}
-
-/// Cargo runs library tests from the crate directory; retain workspace-local fixtures.
-#[cfg(all(test, feature = "matrix"))]
-fn test_data_directory() -> std::path::PathBuf {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(".local")
 }

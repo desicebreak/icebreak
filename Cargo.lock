@@ -4036,6 +4036,7 @@ dependencies = [
  "futures-util",
  "icebreak-audio",
  "icebreak-discord",
+ "icebreak-matrix",
  "icebreak-media",
  "icebreak-model",
  "icebreak-plugin-api",
@@ -4044,19 +4045,9 @@ dependencies = [
  "icebreak-protocol",
  "icebreak-text",
  "image",
- "keyring",
  "libc",
  "livekit",
- "livekit-api",
- "livekit-protocol",
- "matrix-rtc-core",
- "matrix-rtc-livekit",
- "matrix-rtc-media",
- "matrix-sdk",
- "matrix-sdk-crypto",
- "matrix-sdk-ui",
  "memmap2",
- "mime",
  "png",
  "rand 0.10.5",
  "rmp-serde",
@@ -4172,6 +4163,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "icebreak-matrix"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "cxx",
+ "futures-util",
+ "icebreak-audio",
+ "icebreak-media",
+ "icebreak-model",
+ "icebreak-protocol",
+ "icebreak-text",
+ "image",
+ "keyring",
+ "livekit",
+ "livekit-api",
+ "livekit-protocol",
+ "matrix-rtc-core",
+ "matrix-rtc-livekit",
+ "matrix-rtc-media",
+ "matrix-sdk",
+ "matrix-sdk-crypto",
+ "matrix-sdk-ui",
+ "mime",
+ "rustls",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "toml",
+ "tracing",
+ "tracing-subscriber",
+ "url",
+ "uuid",
+ "webrtc-sys",
+]
+
+[[package]]
 name = "icebreak-media"
 version = "0.1.0"
 dependencies = [
@@ -4194,6 +4222,7 @@ dependencies = [
  "tempfile",
  "thorvg-sys",
  "tokio",
+ "toml",
  "tracing",
  "tracing-subscriber",
  "webrtc-sys",

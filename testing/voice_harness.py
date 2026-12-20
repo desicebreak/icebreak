@@ -22,7 +22,7 @@ TICKS = os.sysconf("SC_CLK_TCK")
 
 
 def test_binary():
-    """The icebreak-core test executable, which runs the other people."""
+    """The icebreak-matrix test executable, which runs the other people."""
     output = subprocess.run(
         [
             "cargo",
@@ -31,9 +31,7 @@ def test_binary():
             "--profile",
             "fast",
             "-p",
-            "icebreak-core",
-            "--features",
-            "matrix",
+            "icebreak-matrix",
             "--no-run",
             "--message-format=json",
         ],
@@ -47,11 +45,11 @@ def test_binary():
         if (
             message.get("reason") == "compiler-artifact"
             and message.get("executable")
-            and message["target"]["name"] == "icebreak_core"
+            and message["target"]["name"] == "icebreak_matrix"
             and "lib" in message["target"]["kind"]
         ):
             return message["executable"]
-    raise SystemExit("could not find the icebreak-core test executable")
+    raise SystemExit("could not find the icebreak-matrix test executable")
 
 
 def provision(env=None):
@@ -281,7 +279,7 @@ class LoadParticipants:
                 [
                     executable,
                     "--exact",
-                    "matrix_voice::tests::load_participants",
+                    "voice::tests::load_participants",
                     "--ignored",
                     "--nocapture",
                 ],
@@ -332,7 +330,7 @@ class LoadParticipants:
 
 
 class Participant:
-    """One headless person (matrix_voice::tests::stress_participant) in its own process, driven by a command file."""
+    """One headless person (voice::tests::stress_participant) in its own process, driven by a command file."""
 
     def __init__(self, executable, fixture, account, index, count):
         self.account = account
@@ -344,7 +342,7 @@ class Participant:
             [
                 executable,
                 "--exact",
-                "matrix_voice::tests::stress_participant",
+                "voice::tests::stress_participant",
                 "--ignored",
                 "--nocapture",
             ],

@@ -927,8 +927,8 @@ blocks. Matrix
 calls take them too, though their microphone is LiveKit's device module rather
 than this processing: while nothing is to be sent their track is disabled,
 which sends silence without showing others a mute, so LiveKit's active
-speakers, which ring the account, leave it out. `matrix_voice`'s
-`persistent_encrypted_voice_and_native_audio` checks it between two processes
+speakers, which ring the account, leave it out. `icebreak-matrix`'s
+voice test `persistent_encrypted_voice_and_native_audio` checks it between two processes
 on the local stack. `push_to_talk_sends_only_while_the_key_is_held`, against
 the fake Discord, checks that beeps with the key up send nothing and with it
 held do; it's ignored, and runs by hand (see its comment).

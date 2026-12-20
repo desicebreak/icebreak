@@ -1,6 +1,6 @@
 //! The desktop owns presentation; this task owns the networks and voice.
 //! Matrix and Discord are Cargo features, so a build carries either or both.
-//! Each network runs in its own module beside this one: `matrix_chat` and
+//! Each network runs on its own: Matrix in `icebreak-matrix`, Discord in
 //! `discord_text`. This module routes the UI's commands to them.
 //!
 //! - `icebreak-model`: rooms, servers, members, messages, pictures.
@@ -10,6 +10,8 @@
 //!
 //! Every name is re-exported here, so `chat::X` paths hold.
 
+#[cfg(all(test, feature = "matrix", feature = "discord"))]
+mod live_tests;
 mod runner;
 #[cfg(test)]
 mod tests;

@@ -12,8 +12,6 @@
 
 pub mod directory;
 pub mod environment;
-#[cfg(feature = "matrix")]
-pub mod matrix_keyring;
 
 pub use directory::adopt_directory;
 pub use environment::adopt_environment;

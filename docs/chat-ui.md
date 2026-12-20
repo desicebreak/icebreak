@@ -717,22 +717,24 @@ messages remain later work.
 
 ## Validation
 
-The Matrix chat integration tests in `crates/icebreak-core/src/matrix_chat.rs`
+The Matrix chat integration tests in `crates/icebreak-matrix/src/chat.rs`
 create disposable accounts and cover restoration, encryption and its gates,
 Spaces, Markdown, replies, reactions, edits, deletion, attachments, drafts,
 offline sending across a restart, and messages missed while a room was
 closed. Run them after `scripts/test-stack up`:
 
 ```sh
-nix develop path:./nix --command cargo test --locked --profile fast -p icebreak-core \
-  --features matrix matrix_chat::tests -- --ignored --test-threads=1 \
-  --skip fixture_conversation --skip opening_a_discord_channel_leaves_the_matrix_room_unread
+nix develop path:./nix --command cargo test --locked --profile fast -p icebreak-matrix \
+  chat::tests -- --ignored --test-threads=1 \
+  --skip fixture_conversation
 ```
 
-The cross-network test also needs [fake Discord](../CONTRIBUTING.md#build-and-test).
-With both services running and `ICEBREAK_DISCORD_TEST_SERVER` set, replace
-`matrix_chat::tests` and the two `--skip` options with the individual test
-filter `opening_a_discord_channel_leaves_the_matrix_room_unread` before `--`.
+The cross-network test, `opening_a_discord_channel_leaves_the_matrix_room_unread`,
+lives in `icebreak-core` (`chat/live_tests.rs`) and also needs
+[fake Discord](../CONTRIBUTING.md#build-and-test). With both services running and
+`ICEBREAK_DISCORD_TEST_SERVER` set, run it with
+`cargo test --locked --profile fast -p icebreak-core --features matrix
+opening_a_discord_channel_leaves_the_matrix_room_unread -- --ignored`.
 
 To check the window by hand, see [Seeing the app](building.md#seeing-the-app).
 The native file dialogs need an XDG portal, which `scripts/ui-session` doesn't

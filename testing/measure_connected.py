@@ -33,7 +33,7 @@ parser.add_argument('--warmup', type=int, default=30, help='seconds before each 
 parser.add_argument('--seconds', type=int, default=60, help='sample length')
 parser.add_argument('--extra', type=int, default=8, help='load accounts besides Bob (8 makes ten people)')
 parser.add_argument('--output', type=Path, required=True)
-parser.add_argument('--load-executable', type=Path, help='prebuilt icebreak-core test binary for the load process')
+parser.add_argument('--load-executable', type=Path, help='prebuilt icebreak-matrix test binary for the load process')
 parser.add_argument('--seed', action='store_true',
                     help='post the sample conversation (Markdown, image, file, reply, reaction) before measuring')
 args = parser.parse_args()
@@ -100,7 +100,7 @@ executable = str(args.load_executable.resolve()) if args.load_executable else te
 fixture = provision()
 print(f'Fixture {fixture}', flush=True)
 if args.seed:
-    subprocess.run([executable, '--exact', 'matrix_chat::tests::fixture_conversation', '--ignored'], check=True, cwd=ROOT,
+    subprocess.run([executable, '--exact', 'chat::tests::fixture_conversation', '--ignored'], check=True, cwd=ROOT,
                    env=dict(os.environ, ICEBREAK_TEST_VOICE_ROOT=str(fixture)), capture_output=True)
 try:
     load = LoadParticipants(executable, fixture, args.extra)
