@@ -1,20 +1,61 @@
 //! keep-yapfast-file
 //!
 //! What Yapfast, as the project was called before it was renamed Icebreak,
-//! left in the person's own files, which the window takes over on Linux so
-//! nothing is doubled or points at a program that is gone: the autostart entry
-//! (read as the setting until Icebreak's own replaces it, and removed when the
-//! setting is written) and a `discord:` default in `mimeapps.list` that still
-//! names the old desktop entry. The data folder, the environment and the rest
+//! left in the person's own files, which the window takes over so nothing is
+//! doubled or points at a program that is gone: the autostart entry (an XDG
+//! file on Linux, the `Run` value on Windows, `run_key.rs`; read as the
+//! setting until Icebreak's own replaces it, and removed when the setting is
+//! written), a `discord:` default in `mimeapps.list` that still names the old
+//! desktop entry (Linux), and the claim on `discord:` links with its note of
+//! who had them before (Windows, `links.rs`). The data folder, the environment and the rest
 //! are in `icebreak_core::legacy`. See `docs/legacy.md`; delete this file and
 //! its callers to end the compatibility.
 
+mod links;
+mod registry;
+#[cfg_attr(
+    not(windows),
+    allow(
+        dead_code,
+        reason = "Windows' start at sign-in entry; the tests run it everywhere"
+    )
+)]
+mod run_key;
+
+pub use links::carry_links;
+
 #[cfg(target_os = "linux")]
 pub use linux::*;
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", windows)))]
 pub use other::*;
+#[cfg(windows)]
+pub use windows::*;
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(windows)]
+mod windows {
+    use super::{registry, run_key};
+
+    /// Whether Yapfast's `Run` value is still there, and on.
+    pub fn autostart_exists() -> bool {
+        run_key::exists(&registry::system())
+    }
+
+    /// The name Yapfast's `Run` value has.
+    pub fn autostart_name() -> &'static str {
+        run_key::NAME
+    }
+
+    /// Takes Yapfast's `Run` value away, as Icebreak's own replaces it.
+    pub fn remove_autostart() {
+        run_key::remove(&registry::system());
+    }
+
+    /// Windows has no default applications list to point: `carry_links`
+    /// takes over the claim.
+    pub fn retarget_defaults(_current: &str) {}
+}
+
+#[cfg(not(any(target_os = "linux", windows)))]
 mod other {
     pub fn autostart_exists() -> bool {
         false
