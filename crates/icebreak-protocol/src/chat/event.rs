@@ -85,7 +85,7 @@ pub enum Event {
         result: Result<(), String>,
     },
     Voice(voice::State),
-    /// A profile [`DiscordCommand::Profile`] asked for, or why Discord didn't give it.
+    /// A profile [`PeopleCommand::Profile`] asked for, or why Discord didn't give it.
     Profile {
         user: String,
         result: Result<Profile, String>,
@@ -116,28 +116,28 @@ pub enum Event {
     ActivityFeed(Arc<[FeedEntry]>),
     /// It's time to ask for the Activity panel's feed again.
     ActivityFeedDue,
-    /// The answer to [`DiscordCommand::ActivityPeople`].
+    /// The answer to [`PeopleCommand::ActivityPeople`].
     ActivityPeople {
         room: String,
         people: Arc<[FeedPerson]>,
     },
-    /// The wishlist [`DiscordCommand::Wishlist`] asked for, as it turned out.
+    /// The wishlist [`PeopleCommand::Wishlist`] asked for, as it turned out.
     Wishlist {
         id: String,
         wishlist: Wishlist,
     },
-    /// The board [`DiscordCommand::ProfileBoard`] named, with what Discord
+    /// The board [`PeopleCommand::ProfileBoard`] named, with what Discord
     /// didn't say left as it was.
     ProfileBoard {
         user: String,
         widgets: Vec<ProfileWidget>,
     },
-    /// What [`DiscordCommand::ProfileRecent`] found; nothing if Discord didn't say.
+    /// What [`PeopleCommand::ProfileRecent`] found; nothing if Discord didn't say.
     ProfileRecent {
         user: String,
         recent: Vec<RecentActivity>,
     },
-    /// The addresses [`DiscordCommand::ActivityLinks`] asked for of `user`'s
+    /// The addresses [`PeopleCommand::ActivityLinks`] asked for of `user`'s
     /// activity in `session` of `application`, in the buttons' order (none
     /// for a button Discord gave none), or why they didn't come.
     ActivityLinks {
@@ -146,7 +146,7 @@ pub enum Event {
         application: String,
         result: Result<Vec<Option<String>>, String>,
     },
-    /// The profile Icebreak kept of someone [`DiscordCommand::Profile`] asked
+    /// The profile Icebreak kept of someone [`PeopleCommand::Profile`] asked
     /// for, to show until [`Event::Profile`] comes.
     KeptProfile {
         user: String,
@@ -169,13 +169,13 @@ pub enum Event {
     },
     /// The Discord session is about to publish these activities on the
     /// account: the plugins' `activity_pre_publish` chain may rewrite them,
-    /// answered with [`DiscordCommand::PluginPresence`] under `id`.
+    /// answered with [`PluginCommand::Presence`] under `id`.
     #[cfg(feature = "plugins")]
     PluginPresence {
         id: u64,
         activities: serde_json::Value,
     },
-    /// The answer to a [`DiscordCommand::PluginAsk`], for the plugin's call.
+    /// The answer to a [`PluginCommand::Ask`], for the plugin's call.
     #[cfg(feature = "plugins")]
     PluginAnswered {
         plugin: String,
@@ -186,12 +186,12 @@ pub enum Event {
     /// plugin's `spotify_state`.
     #[cfg(feature = "plugins")]
     SpotifyShared(serde_json::Value),
-    /// The video [`Command::PlayVideo`] plays, as it changes; none once it stops.
+    /// The video [`MediaCommand::PlayVideo`] plays, as it changes; none once it stops.
     Video(Option<Video>),
-    /// The voice message [`Command::PlayVoiceMessage`] plays, as it
+    /// The voice message [`MediaCommand::PlayVoiceMessage`] plays, as it
     /// changes; none once it stops.
     VoiceMessage(Option<VoicePlayback>),
-    /// An image [`Command::ViewImage`] asked for, or why it can't show.
+    /// An image [`MediaCommand::ViewImage`] asked for, or why it can't show.
     Image {
         request: u64,
         room: String,
@@ -215,43 +215,43 @@ pub enum Event {
         discord: bool,
         people: Vec<Contact>,
     },
-    /// The DM [`Command::StartDm`] asked for, by room id, or why it couldn't start.
+    /// The DM [`PeopleCommand::StartDm`] asked for, by room id, or why it couldn't start.
     DmStarted(Result<String, String>),
-    /// Whether [`DiscordCommand::OpenThread`] learned of the thread, which
+    /// Whether [`RoomCommand::OpenThread`] learned of the thread, which
     /// lists once the next snapshot comes, or why not.
     ThreadOpened {
         room: String,
         result: Result<(), String>,
     },
-    /// Whether [`DiscordCommand::AddFriend`]'s request went: to whom, or why not.
+    /// Whether [`PeopleCommand::AddFriend`]'s request went: to whom, or why not.
     FriendAdded(Result<String, String>),
-    /// [`DiscordCommand::Note`]'s note, empty for none, or why it didn't come.
+    /// [`PeopleCommand::Note`]'s note, empty for none, or why it didn't come.
     Note {
         user: String,
         result: Result<String, String>,
     },
-    /// Whether [`DiscordCommand::SetNote`] or [`DiscordCommand::SetNickname`]
+    /// Whether [`PeopleCommand::SetNote`] or [`PeopleCommand::SetNickname`]
     /// saved it, or why not.
     PersonSaved(Result<(), String>),
-    /// Whether [`DiscordCommand::SetCustomStatus`] changed it, or why not.
+    /// Whether [`AccountCommand::SetCustomStatus`] changed it, or why not.
     CustomStatusSet(Result<(), String>),
-    /// Whether [`DiscordCommand::SetStatus`] changed it, or why not.
+    /// Whether [`AccountCommand::SetStatus`] changed it, or why not.
     StatusSet(Result<(), String>),
     /// Whether the account's server folders were saved.
     ServerFiled(Result<(), String>),
-    /// Whether [`DiscordCommand::FavoriteChannel`] was saved, or why not.
+    /// Whether [`RoomCommand::FavoriteChannel`] was saved, or why not.
     ChannelFavorited(Result<(), String>),
-    /// Whether [`DiscordCommand::ShowGame`] changed it, or why not.
+    /// Whether [`AccountCommand::ShowGame`] changed it, or why not.
     ShowGameSet(Result<(), String>),
-    /// Whether [`DiscordCommand::SoundboardVolume`] changed it, or why not.
+    /// Whether [`ExpressionCommand::SoundboardVolume`] changed it, or why not.
     SoundboardVolumeSet(Result<(), String>),
-    /// [`DiscordCommand::SoundCatalog`]'s sounds, in groups as the
+    /// [`ExpressionCommand::SoundCatalog`]'s sounds, in groups as the
     /// soundboard shows them, or why they didn't come.
     SoundCatalog(Result<Arc<[icebreak_model::voice::SoundGroup]>, String>),
-    /// Whether [`DiscordCommand::SetJoinSound`] changed it, or why not.
+    /// Whether [`ExpressionCommand::SetJoinSound`] changed it, or why not.
     JoinSoundSet(Result<(), String>),
-    /// [`DiscordCommand::Unlink`] forgot the account, or
-    /// [`DiscordCommand::RemoveAccount`] forgot the last one.
+    /// [`AccountCommand::Unlink`] forgot the account, or
+    /// [`AccountCommand::RemoveAccount`] forgot the last one.
     DiscordUnlinked,
     /// The Discord accounts linked on this device, and which is active. Sent
     /// when Icebreak starts with any, and after each change to them.
@@ -267,42 +267,42 @@ pub enum Event {
     /// linked with a pasted token, or before Icebreak kept how, so its session
     /// stays signed in: a pasted token's is the app or browser it came from.
     DiscordSessionKept,
-    /// [`DiscordCommand::Peek`]'s messages, oldest first, or why they didn't
+    /// [`RoomCommand::Peek`]'s messages, oldest first, or why they didn't
     /// come.
     Peeked {
         room: String,
         result: Result<Vec<ChatMessage>, String>,
     },
-    /// [`DiscordCommand::Unreads`]'s messages, or why they didn't come.
+    /// [`RoomCommand::Unreads`]'s messages, or why they didn't come.
     Unreads {
         room: String,
         result: Result<UnreadPage, String>,
     },
-    /// [`DiscordCommand::Pins`]'s messages, the latest pinned first, or why
+    /// [`RoomCommand::Pins`]'s messages, the latest pinned first, or why
     /// they didn't come.
     Pins {
         room: String,
         result: Result<Vec<ChatMessage>, String>,
     },
-    /// [`DiscordCommand::RecentMentions`]'s messages for `query`, each with
+    /// [`RoomCommand::RecentMentions`]'s messages for `query`, each with
     /// its room, the newest first, or why they didn't come.
     RecentMentions {
         query: MentionsQuery,
         result: Result<Vec<(String, ChatMessage)>, String>,
     },
-    /// [`DiscordCommand::StartThread`]'s thread, by room id, in the channel
+    /// [`RoomCommand::StartThread`]'s thread, by room id, in the channel
     /// `room`, or why it didn't start.
     ThreadStarted {
         room: String,
         result: Result<String, String>,
     },
-    /// [`DiscordCommand::PostInForum`]'s post, by room id, in the forum
+    /// [`RoomCommand::PostInForum`]'s post, by room id, in the forum
     /// `room`, or why it wasn't made.
     ForumPosted {
         room: String,
         result: Result<String, String>,
     },
-    /// [`DiscordCommand::Threads`]'s page, and whether Discord has more
+    /// [`RoomCommand::Threads`]'s page, and whether Discord has more
     /// after it, or why it didn't come.
     Threads {
         room: String,
@@ -313,13 +313,13 @@ pub enum Event {
         /// In a forum, its posts' first messages.
         starters: PostStarters,
     },
-    /// [`DiscordCommand::Posts`]'s first messages in the forum `room`, or
+    /// [`RoomCommand::Posts`]'s first messages in the forum `room`, or
     /// why they didn't come.
     Posts {
         room: String,
         result: Result<PostStarters, String>,
     },
-    /// What [`DiscordCommand::Search`] came to, or why it couldn't search.
+    /// What [`RoomCommand::Search`] came to, or why it couldn't search.
     Found {
         place: String,
         query: String,
@@ -333,23 +333,23 @@ pub enum Event {
         room: String,
         topic: Option<Arc<Topic>>,
     },
-    /// One page of discoverable servers from [`DiscordCommand::DiscoverServers`].
+    /// One page of discoverable servers from [`ServerCommand::DiscoverServers`].
     DiscoverLoaded {
         category: Option<u32>,
         query: String,
         offset: u32,
         result: Result<DiscoveryPage, String>,
     },
-    /// The icon read by [`DiscordCommand::ReadServerCreateIcon`].
+    /// The icon read by [`ServerCommand::ReadServerCreateIcon`].
     ServerCreateIconRead(Result<PickedPicture, String>),
-    /// The server id created by [`DiscordCommand::CreateServer`], or an error.
+    /// The server id created by [`ServerCommand::CreateServer`], or an error.
     ServerCreated(Result<String, String>),
-    /// The group [`DiscordCommand::AddToGroup`] made or added to, by room id,
+    /// The group [`PeopleCommand::AddToGroup`] made or added to, by room id,
     /// or why it couldn't.
     GroupChanged(Result<String, String>),
-    /// The chosen group DM icon read by [`DiscordCommand::ReadGroupIcon`].
+    /// The chosen group DM icon read by [`PeopleCommand::ReadGroupIcon`].
     GroupIconRead(Result<PickedPicture, String>),
-    /// Whether [`DiscordCommand::EditGroupDm`] saved the group DM's name/icon.
+    /// Whether [`PeopleCommand::EditGroupDm`] saved the group DM's name/icon.
     GroupEdited(Result<(), String>),
     /// Live elapsed time and recent amplitude bars while recording a voice message.
     VoiceRecordingProgress {
@@ -360,7 +360,7 @@ pub enum Event {
     /// Voice recording finished sending, or failed to start/record/send.
     VoiceRecordingEnded(Result<(), String>),
     CallRegions(Result<Vec<VoiceRegion>, String>),
-    /// A Discord channel's settings [`DiscordCommand::ChannelSettings`]
+    /// A Discord channel's settings [`ServerCommand::ChannelSettings`]
     /// asked for, by its room id, or why they didn't come.
     ChannelLoaded {
         room: String,
@@ -369,25 +369,25 @@ pub enum Event {
     /// Whether Discord made, changed or deleted the channel a dialog asked
     /// it to: the room id of one it made, or why it didn't.
     ChannelSaved(Result<Option<String>, String>),
-    /// Whether Discord took a [`DiscordCommand::ChangeOverwrites`], or why
+    /// Whether Discord took a [`ServerCommand::ChangeOverwrites`], or why
     /// not.
     OverwritesChanged {
         room: String,
         result: Result<(), String>,
     },
-    /// The members [`DiscordCommand::OverwriteNames`] asked about, named.
+    /// The members [`ServerCommand::OverwriteNames`] asked about, named.
     OverwriteNames {
         room: String,
         members: Vec<RoleMember>,
     },
     /// This account's profile in a Discord server, by its server id, or
-    /// its main profile, as [`DiscordCommand::OwnProfile`] asked, or why
+    /// its main profile, as [`AccountCommand::OwnProfile`] asked, or why
     /// Discord didn't give it.
     OwnProfile {
         server: Option<String>,
         result: Result<OwnProfile, String>,
     },
-    /// The picture [`DiscordCommand::ProfilePicture`] read, from `path`, or
+    /// The picture [`AccountCommand::ProfilePicture`] read, from `path`, or
     /// why it can't be one.
     ProfilePicture {
         kind: ProfilePicture,
@@ -404,7 +404,7 @@ pub enum Event {
     UsernameChanged(Result<String, String>),
     /// Discord holds a request back until this account confirms with
     /// two-factor authentication, by one of `methods` in Discord's order;
-    /// [`DiscordCommand::FinishMfa`] or [`DiscordCommand::CancelMfa`]
+    /// [`AccountCommand::FinishMfa`] or [`AccountCommand::CancelMfa`]
     /// answers it by `id`.
     MfaRequired {
         id: u64,
@@ -422,14 +422,14 @@ pub enum Event {
         result: Result<String, String>,
     },
     /// A page of a Discord server's settings, by its server id, as
-    /// [`DiscordCommand::ServerSettings`] asked, or why Discord didn't give
+    /// [`ServerCommand::ServerSettings`] asked, or why Discord didn't give
     /// it.
     ServerSettingsLoaded {
         server: String,
         section: SettingsSection,
         result: Result<ServerSettingsPage, String>,
     },
-    /// The picture [`DiscordCommand::ServerPicture`] read, from `path`, or
+    /// The picture [`ServerCommand::ServerPicture`] read, from `path`, or
     /// why it can't be one.
     ServerPicture {
         kind: ServerPicture,
@@ -448,7 +448,7 @@ pub enum Event {
         server: String,
         result: Result<ServerSettingsPage, String>,
     },
-    /// Outcome of [`DiscordCommand::ServerSettingsExtra`].
+    /// Outcome of [`ServerCommand::ServerSettingsExtra`].
     ServerSettingsExtraDone {
         server: String,
         result: Result<ServerSettingsExtraOutcome, String>,
@@ -471,14 +471,14 @@ pub enum Event {
         searched: bool,
         result: Result<Vec<Ban>, String>,
     },
-    /// The audit log page [`DiscordCommand::AuditLog`] asked for, or why
+    /// The audit log page [`ServerCommand::AuditLog`] asked for, or why
     /// Discord didn't send it.
     AuditLogLoaded {
         server: String,
         query: AuditQuery,
         result: Result<AuditLog, String>,
     },
-    /// The members [`DiscordCommand::Members`] asked for, and how many
+    /// The members [`ServerCommand::Members`] asked for, and how many
     /// match in all, or why Discord didn't send them.
     MembersFound {
         server: String,
@@ -508,14 +508,14 @@ pub enum Event {
         result: Result<(Option<u64>, Option<u64>), String>,
     },
     /// How many of a server's members are online, and whether Discover lists
-    /// it, as [`DiscordCommand::ServerPreview`] asked for the card of one of
+    /// it, as [`ServerCommand::ServerPreview`] asked for the card of one of
     /// its emoji; or why Discord didn't answer.
     ServerPreview {
         server: String,
         result: Result<ServerPreview, String>,
     },
     /// What a server tag's card shows of the server it's from, as
-    /// [`DiscordCommand::TagServer`] asked.
+    /// [`ServerCommand::TagServer`] asked.
     TagServer {
         server: String,
         result: TagServerAnswer,
@@ -549,7 +549,7 @@ pub enum Event {
         result: Result<(), String>,
         sounds: Option<Vec<ServerSound>>,
     },
-    /// The audio file [`DiscordCommand::ServerSoundFile`] read, or why it was
+    /// The audio file [`ServerCommand::ServerSoundFile`] read, or why it was
     /// refused.
     ServerSoundFile {
         path: PathBuf,
@@ -613,20 +613,20 @@ pub enum Event {
         server: String,
         result: Result<(), String>,
     },
-    /// The code of the invite [`DiscordCommand::CreateInvite`] made to a
+    /// The code of the invite [`ServerCommand::CreateInvite`] made to a
     /// channel, by its room id, or why Discord made none.
     InviteMade {
         room: String,
         result: Result<String, String>,
     },
-    /// Whether [`DiscordCommand::SendInvite`] sent a Discord user an
+    /// Whether [`ServerCommand::SendInvite`] sent a Discord user an
     /// invite to the channel by its room id, or why not.
     InviteSent {
         user: String,
         room: String,
         result: Result<(), String>,
     },
-    /// What the invite [`DiscordCommand::ResolveInvite`] looked up by its
+    /// What the invite [`ServerCommand::ResolveInvite`] looked up by its
     /// code shows, or why Discord showed nothing.
     InviteResolved {
         code: String,
@@ -641,13 +641,13 @@ pub enum Event {
     /// Discord asked for a captcha on an API action: `Some(page)` opens the
     /// challenge in the browser, and `None` clears the waiting notice.
     Captcha(Option<String>),
-    /// The server [`DiscordCommand::JoinServer`] joined by the invite with
+    /// The server [`ServerCommand::JoinServer`] joined by the invite with
     /// this code, or why it didn't.
     ServerJoined {
         code: String,
         result: Result<JoinedServer, String>,
     },
-    /// What [`DiscordCommand::LoadConnectedApps`] found, or why not.
+    /// What [`AppsCommand::LoadConnectedApps`] found, or why not.
     ConnectedAppsLoaded(Result<ConnectedApps, String>),
     /// The linked account `kind`/`id` as Discord now has it, none once
     /// unlinked, or why it didn't change.
@@ -666,48 +666,48 @@ pub enum Event {
         id: String,
         result: Result<(), String>,
     },
-    /// What [`DiscordCommand::LoadOnboarding`] fetched for `server`.
+    /// What [`ServerCommand::LoadOnboarding`] fetched for `server`.
     OnboardingLoaded {
         server: String,
         result: Result<OnboardingData, String>,
     },
-    /// Whether [`DiscordCommand::SubmitOnboarding`] succeeded for `server`.
+    /// Whether [`ServerCommand::SubmitOnboarding`] succeeded for `server`.
     OnboardingSubmitted {
         server: String,
         result: Result<(), String>,
     },
-    /// What the scheduled event [`DiscordCommand::ResolveEvent`] looked
+    /// What the scheduled event [`ServerCommand::ResolveEvent`] looked
     /// up by its id shows, or why Discord showed nothing.
     EventResolved {
         event: String,
         result: Result<EventPreview, String>,
     },
-    /// Whether [`DiscordCommand::SetEventInterest`] marked this account
+    /// Whether [`ServerCommand::SetEventInterest`] marked this account
     /// `interested` in the event with this id, or why it didn't.
     EventInterestSet {
         event: String,
         interested: bool,
         result: Result<(), String>,
     },
-    /// What the gift [`DiscordCommand::ResolveGift`] looked up by its
+    /// What the gift [`AccountCommand::ResolveGift`] looked up by its
     /// code shows, or why Discord showed nothing.
     GiftResolved {
         code: String,
         result: Result<GiftPreview, String>,
     },
-    /// Whether [`DiscordCommand::RedeemGift`] redeemed the gift with
+    /// Whether [`AccountCommand::RedeemGift`] redeemed the gift with
     /// this code, or why it didn't.
     GiftRedeemed {
         code: String,
         result: Result<(), String>,
     },
-    /// What the authorization [`DiscordCommand::ResolveOAuth`] looked
+    /// What the authorization [`AppsCommand::ResolveOAuth`] looked
     /// up by its link's query shows, or why Discord showed nothing.
     OAuthResolved {
         query: String,
         result: Result<OAuthPreview, String>,
     },
-    /// The address [`DiscordCommand::AuthorizeOAuth`] sends the person
+    /// The address [`AppsCommand::AuthorizeOAuth`] sends the person
     /// to next, for the link with this query, or why it didn't.
     OAuthAuthorized {
         query: String,
@@ -729,7 +729,7 @@ pub enum Event {
         room: String,
         names: Vec<String>,
     },
-    /// A picture [`DiscordCommand::Pictures`] asked for, decoded.
+    /// A picture [`MediaCommand::Pictures`] asked for, decoded.
     Picture {
         url: String,
         picture: Arc<Picture>,
@@ -750,8 +750,8 @@ pub enum Event {
         room: String,
         message: String,
     },
-    /// A page of history [`Command::Earlier`], [`Command::Later`] or
-    /// [`Command::Around`] asked for, or a Discord channel's newest, is in
+    /// A page of history [`RoomCommand::Earlier`], [`RoomCommand::Later`] or
+    /// [`RoomCommand::Around`] asked for, or a Discord channel's newest, is in
     /// the room's timeline, or why there's none.
     HistoryLoaded {
         room: String,
@@ -781,7 +781,7 @@ pub enum Event {
         item: String,
         result: Result<(), String>,
     },
-    /// [`Command::Reactors`]'s page, or [`Command::Voters`]', or why it
+    /// [`RoomCommand::Reactors`]'s page, or [`RoomCommand::Voters`]', or why it
     /// didn't come.
     Reactors {
         room: String,
@@ -791,7 +791,7 @@ pub enum Event {
         limit: u32,
         result: Result<Vec<Reactor>, String>,
     },
-    /// [`Command::SendPoll`]'s poll went up in `room`, or why it didn't.
+    /// [`RoomCommand::SendPoll`]'s poll went up in `room`, or why it didn't.
     PollPosted {
         room: String,
         result: Result<(), String>,
@@ -813,7 +813,7 @@ pub enum Event {
         name: String,
         result: Result<(), &'static str>,
     },
-    /// The picture [`Command::CopyAttachment`] downloaded: the file as it
+    /// The picture [`MediaCommand::CopyAttachment`] downloaded: the file as it
     /// came, for the clipboard; or why it couldn't.
     Copied(Result<Vec<u8>, &'static str>),
     Trust {

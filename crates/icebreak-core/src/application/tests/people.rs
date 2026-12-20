@@ -55,7 +55,7 @@ fn invites(app: &Application) -> &InvitesPage {
 /// What Members asked Discord for, among the avatars it loads.
 fn searched(effects: &[Effect]) -> Option<&MembersQuery> {
     effects.iter().find_map(|effect| match effect {
-        Effect::Backend(Command::Discord(DiscordCommand::Members { server, query }))
+        Effect::Backend(Command::Server(ServerCommand::Members { server, query }))
             if server == SERVER =>
         {
             Some(query)
@@ -66,7 +66,7 @@ fn searched(effects: &[Effect]) -> Option<&MembersQuery> {
 
 fn asked(effects: &[Effect]) -> Option<&InvitesAction> {
     match effects {
-        [Effect::Backend(Command::Discord(DiscordCommand::Invites { server, action }))]
+        [Effect::Backend(Command::Server(ServerCommand::Invites { server, action }))]
             if server == SERVER =>
         {
             Some(action)
@@ -246,7 +246,7 @@ fn a_listed_members_menu_acts_in_the_settings_server() {
     let kick = app.dispatch(Action::AnswerPerson("spam".into()));
     assert!(matches!(
         kick.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Member { server, user, .. }))]
+        [Effect::Backend(Command::People(PeopleCommand::Member { server, user, .. }))]
             if server == SERVER && user == "500"
     ));
     // Once it's done, Members shows it.

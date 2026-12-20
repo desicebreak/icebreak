@@ -167,7 +167,7 @@ impl ServerSettingsExpressionsActions for Application {
             }
         };
         page.pending += 1;
-        vec![Effect::Backend(Command::Discord(DiscordCommand::Emoji {
+        vec![Effect::Backend(Command::Server(ServerCommand::Emoji {
             server,
             action,
         }))]
@@ -305,12 +305,10 @@ impl ServerSettingsExpressionsActions for Application {
             }
         };
         page.pending += 1;
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::Stickers {
-                server,
-                action: Box::new(action),
-            },
-        ))]
+        vec![Effect::Backend(Command::Server(ServerCommand::Stickers {
+            server,
+            action: Box::new(action),
+        }))]
     }
 
     fn stickers_changed(
@@ -380,7 +378,7 @@ impl ServerSettingsExpressionsActions for Application {
         }
         page.seen = Some(now);
         page.pending += 1;
-        vec![Effect::Backend(Command::Discord(DiscordCommand::Emoji {
+        vec![Effect::Backend(Command::Server(ServerCommand::Emoji {
             server,
             action: EmojiAction::Reload,
         }))]

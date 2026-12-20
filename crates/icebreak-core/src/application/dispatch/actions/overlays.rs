@@ -74,11 +74,13 @@ impl ActionsOverlays for Application {
                 let mut effects = self.mark_aside_read();
                 if self.aside_visible != items {
                     self.aside_visible.clone_from(&items);
-                    effects.push(Effect::Backend(Command::VisibleMessages {
-                        room,
-                        items,
-                        at_end,
-                    }));
+                    effects.push(Effect::Backend(Command::Room(
+                        RoomCommand::VisibleMessages {
+                            room,
+                            items,
+                            at_end,
+                        },
+                    )));
                 }
                 effects
             }
@@ -100,11 +102,13 @@ impl ActionsOverlays for Application {
                 self.plugins_decorate_visible(&room, &items);
                 #[cfg(feature = "plugins")]
                 self.plugins_colour_code_visible(&room, &items);
-                vec![Effect::Backend(Command::VisibleMessages {
-                    room,
-                    items,
-                    at_end,
-                })]
+                vec![Effect::Backend(Command::Room(
+                    RoomCommand::VisibleMessages {
+                        room,
+                        items,
+                        at_end,
+                    },
+                ))]
             }
             Action::VisibleMembers { room, ids } => {
                 if self.state.selected.as_ref() != Some(&room) {

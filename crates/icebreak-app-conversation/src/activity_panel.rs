@@ -68,8 +68,8 @@ impl ActivityPanelActions for Application {
             users.sort_unstable();
             users.dedup();
             asks.people_asked = Some(room.id.clone());
-            effects.push(Effect::Backend(Command::Discord(
-                DiscordCommand::ActivityPeople {
+            effects.push(Effect::Backend(Command::People(
+                PeopleCommand::ActivityPeople {
                     room: room.id.clone(),
                     users,
                 },
@@ -82,8 +82,8 @@ impl ActivityPanelActions for Application {
         if asks.due && !asks.fetching && asks.focused && !idle && !hidden_and_held {
             asks.due = false;
             asks.fetching = true;
-            effects.push(Effect::Backend(Command::Discord(
-                DiscordCommand::ActivityFeed,
+            effects.push(Effect::Backend(Command::People(
+                PeopleCommand::ActivityFeed,
             )));
         }
         effects

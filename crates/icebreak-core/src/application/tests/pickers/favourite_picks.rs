@@ -282,7 +282,7 @@ fn another_servers_emoji_and_stickers_need_the_channels_leave() {
                 key: ":existing:".into(),
             })
             .as_slice(),
-            [Effect::Backend(Command::React { key, .. })] if key == ":existing:"
+            [Effect::Backend(Command::Room(RoomCommand::React { key, .. }))] if key == ":existing:"
         ),
         "adding to an existing custom reaction still works"
     );
@@ -298,9 +298,9 @@ fn an_emoji_star_keeps_the_discord_accounts_favourites() {
     }));
     let saved = |effects: Vec<Effect>| -> Option<Vec<String>> {
         effects.into_iter().find_map(|effect| match effect {
-            Effect::Backend(Command::Discord(DiscordCommand::SetFavoriteEmojis(favorites))) => {
-                Some(favorites)
-            }
+            Effect::Backend(Command::Expressions(ExpressionCommand::SetFavoriteEmojis(
+                favorites,
+            ))) => Some(favorites),
             _ => None,
         })
     };
@@ -397,9 +397,9 @@ fn a_sticker_star_is_the_discord_accounts_and_stops_at_its_limit() {
     app.state.stickers.discord_favorites = vec!["5".into()];
     let saved = |effects: Vec<Effect>| -> Option<Vec<String>> {
         effects.into_iter().find_map(|effect| match effect {
-            Effect::Backend(Command::Discord(DiscordCommand::SetFavoriteStickers(favorites))) => {
-                Some(favorites)
-            }
+            Effect::Backend(Command::Expressions(ExpressionCommand::SetFavoriteStickers(
+                favorites,
+            ))) => Some(favorites),
             _ => None,
         })
     };

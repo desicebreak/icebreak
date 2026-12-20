@@ -99,14 +99,14 @@ impl PlacesActions for Application {
         dialog.error = None;
         let place = dialog.place.clone();
         let command = if dialog.group {
-            DiscordCommand::LeaveGroup {
+            Command::People(PeopleCommand::LeaveGroup {
                 room: place,
                 silent: dialog.silent,
-            }
+            })
         } else {
-            DiscordCommand::LeaveServer { server: place }
+            Command::Server(ServerCommand::LeaveServer { server: place })
         };
-        vec![Effect::Backend(Command::Discord(command))]
+        vec![Effect::Backend(command)]
     }
 
     fn left(&mut self, place: String, result: Result<(), String>) {
@@ -159,8 +159,8 @@ impl PlacesActions for Application {
         dialog.privacy = privacy;
         dialog.saving = true;
         dialog.error = None;
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::SetServerPrivacy {
+        vec![Effect::Backend(Command::Server(
+            ServerCommand::SetServerPrivacy {
                 server: dialog.server.clone(),
                 privacy,
             },
@@ -193,13 +193,11 @@ impl PlacesActions for Application {
         if !self.menu_choices(&room).contains(&choice) {
             return vec![];
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::JoinThread {
-                room,
-                join,
-                location,
-            },
-        ))]
+        vec![Effect::Backend(Command::Room(RoomCommand::JoinThread {
+            room,
+            join,
+            location,
+        }))]
     }
 
     fn follow_channel(&self, room: String, follow: bool) -> Vec<Effect> {
@@ -214,9 +212,10 @@ impl PlacesActions for Application {
         #[cfg(feature = "discord")]
         if let Some((server, Some(channel), _)) = self.discord_place(&room) {
             let flags = server.marks.notifications.of(channel).follow_flags(follow);
-            return vec![Effect::Backend(Command::Discord(
-                DiscordCommand::FollowChannel { room, flags },
-            ))];
+            return vec![Effect::Backend(Command::Room(RoomCommand::FollowChannel {
+                room,
+                flags,
+            }))];
         }
         vec![]
     }
@@ -251,8 +250,8 @@ impl PlacesActions for Application {
                     })
                     .collect()
             };
-            return vec![Effect::Backend(Command::Discord(
-                DiscordCommand::ShowAllChannels {
+            return vec![Effect::Backend(Command::Server(
+                ServerCommand::ShowAllChannels {
                     server,
                     flags,
                     follow,
@@ -274,9 +273,10 @@ impl PlacesActions for Application {
         #[cfg(feature = "discord")]
         if let Some((server, Some(channel), _)) = self.discord_place(&room) {
             let flags = server.marks.notifications.of(channel).pin_flags(pin);
-            return vec![Effect::Backend(Command::Discord(
-                DiscordCommand::PinChannel { room, flags },
-            ))];
+            return vec![Effect::Backend(Command::Room(RoomCommand::PinChannel {
+                room,
+                flags,
+            }))];
         }
         vec![]
     }

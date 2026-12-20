@@ -6,7 +6,7 @@ pub(super) fn join_servers(
     discord: Result<&Discord, &str>,
     events: &UnboundedSender<Event>,
 ) -> Option<Command> {
-    if let Command::Discord(DiscordCommand::JoinServer { preview, from_link }) = command {
+    if let Command::Server(ServerCommand::JoinServer { preview, from_link }) = command {
         let code = preview.code.clone();
         let invite = discord::parse_room(&preview.room).map(|(guild, channel)| {
             icebreak_discord_proto::invite::Preview {
@@ -61,7 +61,7 @@ pub(super) fn join_servers(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::LoadOnboarding {
+    if let Command::Server(ServerCommand::LoadOnboarding {
         server,
         prompts,
         verification,
@@ -124,7 +124,7 @@ pub(super) fn join_servers(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::SubmitOnboarding {
+    if let Command::Server(ServerCommand::SubmitOnboarding {
         server,
         onboarding,
         verification,
@@ -184,7 +184,7 @@ pub(super) fn join_servers(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::ResolveEvent { guild, event }) = command {
+    if let Command::Server(ServerCommand::ResolveEvent { guild, event }) = command {
         match discord {
             Ok(discord) => {
                 let (discord, events) = (discord.clone(), events.clone());
@@ -212,7 +212,7 @@ pub(super) fn join_servers(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::SetEventInterest {
+    if let Command::Server(ServerCommand::SetEventInterest {
         preview,
         interested,
     }) = command
@@ -250,7 +250,7 @@ pub(super) fn join_servers(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::ResolveGift { code }) = command {
+    if let Command::Account(AccountCommand::ResolveGift { code }) = command {
         match discord {
             Ok(discord) => {
                 let (discord, events) = (discord.clone(), events.clone());
@@ -278,7 +278,7 @@ pub(super) fn join_servers(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::RedeemGift { code, room }) = command {
+    if let Command::Account(AccountCommand::RedeemGift { code, room }) = command {
         let channel = room
             .as_deref()
             .and_then(discord::parse_room)
@@ -306,7 +306,7 @@ pub(super) fn join_servers(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::ResolveOAuth { query }) = command {
+    if let Command::Apps(AppsCommand::ResolveOAuth { query }) = command {
         let request = icebreak_discord_proto::oauth::Request::parse(&query);
         match (discord, request) {
             (Ok(discord), Some(request)) => {
@@ -338,7 +338,7 @@ pub(super) fn join_servers(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::AuthorizeOAuth { query, guild }) = command {
+    if let Command::Apps(AppsCommand::AuthorizeOAuth { query, guild }) = command {
         let request = icebreak_discord_proto::oauth::Request::parse(&query);
         match (discord, request) {
             (Ok(discord), Some(request)) => {

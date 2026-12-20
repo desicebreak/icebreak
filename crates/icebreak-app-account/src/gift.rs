@@ -36,8 +36,8 @@ impl GiftActions for Application {
         if self.state.preview {
             return vec![];
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::ResolveGift { code },
+        vec![Effect::Backend(Command::Account(
+            AccountCommand::ResolveGift { code },
         ))]
     }
 
@@ -71,8 +71,8 @@ impl GiftActions for Application {
         }
         gift.error = None;
         self.state.redeeming_gifts.push(gift.code.clone());
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::RedeemGift {
+        vec![Effect::Backend(Command::Account(
+            AccountCommand::RedeemGift {
                 code: gift.code.clone(),
                 room: gift.room.clone(),
             },

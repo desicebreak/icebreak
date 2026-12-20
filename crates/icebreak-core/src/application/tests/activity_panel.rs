@@ -19,7 +19,7 @@ fn asks_for_feed(effects: &[Effect]) -> bool {
     effects.iter().any(|effect| {
         matches!(
             effect,
-            Effect::Backend(Command::Discord(DiscordCommand::ActivityFeed))
+            Effect::Backend(Command::People(PeopleCommand::ActivityFeed))
         )
     })
 }
@@ -102,7 +102,7 @@ fn asks_who_may_show_once_per_room_and_feed() {
     app.ask_activity();
     let entries: Arc<[FeedEntry]> = vec![entry("7"), entry("5"), entry("7")].into();
     let effects = app.show_activity_feed(entries.clone());
-    let [Effect::Backend(Command::Discord(DiscordCommand::ActivityPeople { room, users }))] =
+    let [Effect::Backend(Command::People(PeopleCommand::ActivityPeople { room, users }))] =
         &effects[..]
     else {
         panic!("should ask who may show");

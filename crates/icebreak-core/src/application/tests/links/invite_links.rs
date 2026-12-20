@@ -62,7 +62,7 @@ fn join_a_server_shows_the_invite_and_joins_on_the_click() {
     let effects = app.dispatch(Action::FindInvite(" https://discord.gg/abc ".into()));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::ResolveInvite { code, typed: Some(typed) }))]
+        [Effect::Backend(Command::Server(ServerCommand::ResolveInvite { code, typed: Some(typed) }))]
             if code == "abc" && typed == " https://discord.gg/abc "
     ));
     let join = app.state.join.clone().unwrap();
@@ -115,8 +115,8 @@ fn an_invite_link_opens_the_server_or_the_dialog() {
     let effects = app.dispatch(Action::OpenInviteLink("in".into()));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::ResolveInvite { typed: None, .. }
+        [Effect::Backend(Command::Server(
+            ServerCommand::ResolveInvite { typed: None, .. }
         ))]
     ));
     app.apply(Event::InviteResolved {
@@ -170,7 +170,7 @@ fn server_discovery_loads_filters_paginates_and_opens_servers() {
     assert_eq!(app.state.dm_screen, Some(DmScreen::Discover));
     assert!(effects.iter().any(|effect| matches!(
         effect,
-        Effect::Backend(Command::Discord(DiscordCommand::DiscoverServers {
+        Effect::Backend(Command::Server(ServerCommand::DiscoverServers {
             category: None,
             query,
             offset: 0,
@@ -205,7 +205,7 @@ fn server_discovery_loads_filters_paginates_and_opens_servers() {
     app.dispatch(Action::DiscoverQuery("chess".into()));
     assert!(matches!(
         app.dispatch(Action::DiscoverMore).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::DiscoverServers {
+        [Effect::Backend(Command::Server(ServerCommand::DiscoverServers {
             category: None,
             query,
             offset: 1,
@@ -230,7 +230,7 @@ fn server_discovery_loads_filters_paginates_and_opens_servers() {
     // Submitted, it searches from the top.
     assert!(matches!(
         app.dispatch(Action::DiscoverSearch).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::DiscoverServers {
+        [Effect::Backend(Command::Server(ServerCommand::DiscoverServers {
             query,
             offset: 0,
             ..
@@ -260,8 +260,8 @@ fn server_discovery_loads_filters_paginates_and_opens_servers() {
     // Switching category dispatches a filtered fetch.
     assert!(matches!(
         app.dispatch(Action::DiscoverCategory(1)).as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::DiscoverServers {
+        [Effect::Backend(Command::Server(
+            ServerCommand::DiscoverServers {
                 category: Some(1),
                 offset: 0,
                 ..
@@ -300,7 +300,7 @@ fn creating_a_server_validates_name_reads_icon_and_dispatches_create() {
     let icon_path = std::path::PathBuf::from("icon.png");
     assert!(matches!(
         app.dispatch(Action::CreateServerIcon(Some(icon_path.clone()))).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::ReadServerCreateIcon(p)))]
+        [Effect::Backend(Command::Server(ServerCommand::ReadServerCreateIcon(p)))]
             if *p == icon_path
     ));
     assert!(app.state.create_server.as_ref().unwrap().reading_icon);
@@ -317,7 +317,7 @@ fn creating_a_server_validates_name_reads_icon_and_dispatches_create() {
     app.apply(Event::ServerCreateIconRead(Ok(picked)));
     assert!(matches!(
         app.dispatch(Action::CreateServer).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::CreateServer { name, icon: Some(_) }))]
+        [Effect::Backend(Command::Server(ServerCommand::CreateServer { name, icon: Some(_) }))]
             if name == "My New Guild"
     ));
     assert!(app.state.create_server.as_ref().unwrap().creating);
@@ -364,7 +364,7 @@ fn inline_invite_cards_extract_deduplicate_cache_and_join() {
     // First resolution dispatches ResolveInvite; second is deduplicated.
     assert!(matches!(
         app.dispatch(Action::ResolveInlineInvite("abc123".into())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::ResolveInvite { code, typed: None }))]
+        [Effect::Backend(Command::Server(ServerCommand::ResolveInvite { code, typed: None }))]
             if code == "abc123"
     ));
     assert!(

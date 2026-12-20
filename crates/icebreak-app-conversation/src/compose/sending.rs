@@ -277,7 +277,7 @@ impl ComposeSendActions for Application {
         } else {
             vec![]
         };
-        effects.push(Effect::Backend(Command::Send {
+        effects.push(Effect::Backend(Command::Room(RoomCommand::Send {
             room: id,
             body,
             options: SendOptions {
@@ -289,7 +289,7 @@ impl ComposeSendActions for Application {
                 _ => None,
             },
             files,
-        }));
+        })));
         effects
     }
 

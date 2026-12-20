@@ -62,7 +62,7 @@ impl MfaActions for Application {
         let text = prompt.method == Some(MfaMethod::Sms);
         self.state.mfa.push(prompt);
         if text && self.state.mfa.len() == 1 {
-            return vec![Effect::Backend(Command::Discord(DiscordCommand::TextMfa(
+            return vec![Effect::Backend(Command::Account(AccountCommand::TextMfa(
                 id,
             )))];
         }
@@ -81,7 +81,7 @@ impl MfaActions for Application {
         prompt.error = None;
         prompt.warned = false;
         if method == Some(MfaMethod::Sms) && prompt.phone.is_none() {
-            return vec![Effect::Backend(Command::Discord(DiscordCommand::TextMfa(
+            return vec![Effect::Backend(Command::Account(AccountCommand::TextMfa(
                 prompt.id,
             )))];
         }
@@ -104,7 +104,7 @@ impl MfaActions for Application {
             return vec![];
         };
         prompt.error = None;
-        vec![Effect::Backend(Command::Discord(DiscordCommand::TextMfa(
+        vec![Effect::Backend(Command::Account(AccountCommand::TextMfa(
             prompt.id,
         )))]
     }
@@ -127,8 +127,8 @@ impl MfaActions for Application {
         };
         prompt.busy = true;
         prompt.error = None;
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::FinishMfa {
+        vec![Effect::Backend(Command::Account(
+            AccountCommand::FinishMfa {
                 id: prompt.id,
                 method,
                 code: prompt.answer(),
@@ -141,8 +141,8 @@ impl MfaActions for Application {
             return vec![];
         }
         let prompt = self.state.mfa.remove(0);
-        let mut effects = vec![Effect::Backend(Command::Discord(
-            DiscordCommand::CancelMfa(prompt.id),
+        let mut effects = vec![Effect::Backend(Command::Account(
+            AccountCommand::CancelMfa(prompt.id),
         ))];
         effects.extend(self.next_mfa());
         effects
@@ -185,7 +185,7 @@ impl MfaHelpers for Application {
     fn next_mfa(&self) -> Vec<Effect> {
         match self.state.mfa.first() {
             Some(prompt) if prompt.method == Some(MfaMethod::Sms) && prompt.phone.is_none() => {
-                vec![Effect::Backend(Command::Discord(DiscordCommand::TextMfa(
+                vec![Effect::Backend(Command::Account(AccountCommand::TextMfa(
                     prompt.id,
                 )))]
             }

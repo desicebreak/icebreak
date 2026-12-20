@@ -30,12 +30,9 @@ pub(super) fn command(
     discord: Result<&Discord, &str>,
     events: &UnboundedSender<Event>,
 ) -> Option<Command> {
-    let Command::Discord(command) = command else {
-        return Some(command);
-    };
     let events = events.clone();
     match command {
-        DiscordCommand::OwnProfile { server } => {
+        Command::Account(AccountCommand::OwnProfile { server }) => {
             let guild = guild(server.as_deref());
             let (Ok(discord), Some(guild)) = (discord, guild) else {
                 let why = discord.err().unwrap_or(NOT_DISCORD);
@@ -76,7 +73,7 @@ pub(super) fn command(
                 let _ = events.send(Event::OwnProfile { server, result });
             });
         }
-        DiscordCommand::Wishlist { id } => {
+        Command::People(PeopleCommand::Wishlist { id }) => {
             let Ok(discord) = discord else {
                 let _ = events.send(Event::Wishlist {
                     id,
@@ -103,7 +100,7 @@ pub(super) fn command(
         }
         // Read-only: what the board names comes from `GET /games` and the
         // applications' public objects.
-        DiscordCommand::ProfileBoard { user, widgets } => {
+        Command::People(PeopleCommand::ProfileBoard { user, widgets }) => {
             let Ok(discord) = discord else {
                 let _ = events.send(Event::ProfileBoard { user, widgets });
                 return None;
@@ -121,7 +118,7 @@ pub(super) fn command(
                 let _ = events.send(Event::ProfileBoard { user, widgets });
             });
         }
-        DiscordCommand::ProfileRecent { user } => {
+        Command::People(PeopleCommand::ProfileRecent { user }) => {
             let Ok(discord) = discord else {
                 let recent = Vec::new();
                 let _ = events.send(Event::ProfileRecent { user, recent });
@@ -151,11 +148,11 @@ pub(super) fn command(
             });
         }
         // Read-only, and only on a click, as Discord's client asks.
-        DiscordCommand::ActivityLinks {
+        Command::People(PeopleCommand::ActivityLinks {
             user,
             session,
             application,
-        } => {
+        }) => {
             let Ok(discord) = discord else {
                 let why = discord.err().unwrap_or(NOT_DISCORD);
                 let _ = events.send(Event::ActivityLinks {
@@ -186,13 +183,13 @@ pub(super) fn command(
                 });
             });
         }
-        DiscordCommand::ProfilePicture { kind, path } => {
+        Command::Account(AccountCommand::ProfilePicture { kind, path }) => {
             tokio::task::spawn_blocking(move || {
                 let result = read_picture(&path, kind);
                 let _ = events.send(Event::ProfilePicture { kind, path, result });
             });
         }
-        DiscordCommand::SaveProfile { server, change } => {
+        Command::Account(AccountCommand::SaveProfile { server, change }) => {
             let guild = guild(server.as_deref());
             let (Ok(discord), Some(guild)) = (discord, guild) else {
                 let why = discord.err().unwrap_or(NOT_DISCORD);
@@ -238,7 +235,7 @@ pub(super) fn command(
                 let _ = events.send(Event::ProfileSaved { server, result });
             });
         }
-        DiscordCommand::ChangeUsername { username, password } => {
+        Command::Account(AccountCommand::ChangeUsername { username, password }) => {
             let Ok(discord) = discord else {
                 let _ = events.send(Event::UsernameChanged(Err(NOT_DISCORD.into())));
                 return None;
@@ -260,7 +257,7 @@ pub(super) fn command(
                 let _ = events.send(Event::UsernameChanged(result));
             });
         }
-        other => return Some(Command::Discord(other)),
+        other => return Some(other),
     }
     None
 }

@@ -14,7 +14,7 @@ use icebreak_protocol::chat::{
     RoleAction, RoleChange, RoleDetail, RoleManager, RoleMember, ServerRoles, ServerSettingsPage,
 };
 
-/// Carries out a [`DiscordCommand::RoleAction`], or gives back any other
+/// Carries out a [`ServerCommand::RoleAction`], or gives back any other
 /// command.
 pub(super) fn command(
     command: Command,
@@ -22,7 +22,7 @@ pub(super) fn command(
     searches: &Arc<AtomicU64>,
     events: &UnboundedSender<Event>,
 ) -> Option<Command> {
-    let Command::Discord(DiscordCommand::RoleAction { server, action }) = command else {
+    let Command::Server(ServerCommand::RoleAction { server, action }) = command else {
         return Some(command);
     };
     let events = events.clone();

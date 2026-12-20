@@ -22,7 +22,7 @@ fn a_chosen_server_tag_saves_and_the_account_profile_is_fetched_again() {
 
     let saved = |effects: Vec<Effect>| match effects.as_slice() {
         [
-            Effect::Backend(Command::Discord(DiscordCommand::SaveProfile {
+            Effect::Backend(Command::Account(AccountCommand::SaveProfile {
                 server: None,
                 change,
             })),
@@ -59,17 +59,19 @@ fn a_chosen_server_tag_saves_and_the_account_profile_is_fetched_again() {
     assert!(
         matches!(
             effects.as_slice(),
-            [Effect::Backend(Command::Discord(
-                DiscordCommand::OwnProfile { server: None }
+            [Effect::Backend(Command::Account(
+                AccountCommand::OwnProfile { server: None }
             ))]
         ),
         "the profile is read back once, and its answer fills the card too"
     );
     assert!(
-        app.dispatch(Action::LoadOwnProfile).iter().any(|effect| matches!(
-            effect,
-            Effect::Backend(Command::Discord(DiscordCommand::Profile { user, .. })) if user == "1"
-        )),
+        app.dispatch(Action::LoadOwnProfile)
+            .iter()
+            .any(|effect| matches!(
+                effect,
+                Effect::Backend(Command::People(PeopleCommand::Profile { user, .. })) if user == "1"
+            )),
         "what the popout shows comes fresh as it opens"
     );
 
@@ -89,8 +91,8 @@ fn a_chosen_server_tag_saves_and_the_account_profile_is_fetched_again() {
     // asked for again, once; the popout asks as it next opens.
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::OwnProfile { server: None }
+        [Effect::Backend(Command::Account(
+            AccountCommand::OwnProfile { server: None }
         ))]
     ));
     let editor = app.state.profile_editor.as_ref().unwrap();
@@ -229,8 +231,8 @@ fn the_profile_editor_names_its_boards_games_once() {
     assert!(
         matches!(
             opened.as_slice(),
-            [Effect::Backend(Command::Discord(
-                DiscordCommand::OwnProfile { server: None }
+            [Effect::Backend(Command::Account(
+                AccountCommand::OwnProfile { server: None }
             ))]
         ),
         "the profile is asked for once"
@@ -264,7 +266,7 @@ fn the_profile_editor_names_its_boards_games_once() {
             .filter(|effect| {
                 matches!(
                     effect,
-                    Effect::Backend(Command::Discord(DiscordCommand::ProfileBoard { user, .. }))
+                    Effect::Backend(Command::People(PeopleCommand::ProfileBoard { user, .. }))
                         if user == "1"
                 )
             })
@@ -354,8 +356,8 @@ fn settings_profiles_keep_their_editor_where_the_cards_closes_when_nothing_chang
     // Discord for it.
     assert!(matches!(
         app.dispatch(Action::EditProfileInSettings).as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::OwnProfile { server: None }
+        [Effect::Backend(Command::Account(
+            AccountCommand::OwnProfile { server: None }
         ))]
     ));
     loaded(&mut app, None);
@@ -413,7 +415,7 @@ fn changing_username_validates_dispatches_and_updates_account_state() {
     assert_eq!(app.state.username_error, None);
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::ChangeUsername {
+        [Effect::Backend(Command::Account(AccountCommand::ChangeUsername {
             username,
             password,
         }))] if username == "alice_2" && password == "secret"

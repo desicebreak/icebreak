@@ -83,14 +83,14 @@ fn forwarding_sends_a_message_to_the_conversations_chosen() {
     let targets: Vec<_> = effects
         .iter()
         .map(|effect| match effect {
-            Effect::Backend(Command::Forward {
+            Effect::Backend(Command::Room(RoomCommand::Forward {
                 room,
                 item,
                 target,
                 note,
                 silent: false,
                 ..
-            }) if room == "dm" && item == "e:$bob" && note.as_deref() == Some("look") => {
+            })) if room == "dm" && item == "e:$bob" && note.as_deref() == Some("look") => {
                 target.as_str()
             }
             _ => panic!("not a forward"),
@@ -122,7 +122,10 @@ fn forwarding_sends_a_message_to_the_conversations_chosen() {
     let effects = app.dispatch(Action::Forward(String::new()));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Forward { note: None, .. }), ..]
+        [
+            Effect::Backend(Command::Room(RoomCommand::Forward { note: None, .. })),
+            ..
+        ]
     ));
     assert_eq!(app.state.selected.as_deref(), Some("general"));
     app.apply(Event::Forwarded {
@@ -194,9 +197,9 @@ fn discord_forwards_skip_the_note_in_slowmode_and_take_silent() {
         .dispatch(Action::Forward("@silent see this".into()))
         .into_iter()
         .map(|effect| match effect {
-            Effect::Backend(Command::Forward {
+            Effect::Backend(Command::Room(RoomCommand::Forward {
                 note, silent: true, ..
-            }) => note,
+            })) => note,
             _ => panic!("not a forward"),
         })
         .collect();
@@ -243,8 +246,8 @@ fn discord_forwards_list_places_as_discords_dialog_does() {
     let effects = app.dispatch(Action::StartForward("d:5".into()));
     assert!(matches!(
         effects[..],
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::PlacesUsed
+        [Effect::Backend(Command::Expressions(
+            ExpressionCommand::PlacesUsed
         ))]
     ));
     let now = icebreak_text::clock::now_ms();

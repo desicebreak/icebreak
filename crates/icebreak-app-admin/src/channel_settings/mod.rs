@@ -286,8 +286,8 @@ impl ChannelSettingsHelpers for Application {
             screen.region_picker = false;
             screen.saving = true;
             screen.error = None;
-            return vec![Effect::Backend(Command::Discord(
-                DiscordCommand::EditChannel {
+            return vec![Effect::Backend(Command::Server(
+                ServerCommand::EditChannel {
                     room,
                     kind: screen.kind,
                     change_region,
@@ -300,8 +300,8 @@ impl ChannelSettingsHelpers for Application {
             screen.permissions.pending = Some(change.clone());
             screen.saving = true;
             screen.error = None;
-            return vec![Effect::Backend(Command::Discord(
-                DiscordCommand::ChangeOverwrites { room, change },
+            return vec![Effect::Backend(Command::Server(
+                ServerCommand::ChangeOverwrites { room, change },
             ))];
         }
         vec![]

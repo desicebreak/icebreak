@@ -282,8 +282,8 @@ fn integrations_asks_only_for_what_this_account_may_see() {
         hooks_only
             .dispatch(Action::OpenServerSettings("discord:10".into()))
             .as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::ServerIntegrations {
+        [Effect::Backend(Command::Server(
+            ServerCommand::ServerIntegrations {
                 webhooks: true,
                 integrations: false,
                 ..
@@ -298,8 +298,8 @@ fn integrations_asks_only_for_what_this_account_may_see() {
     assert!(matches!(
         app.dispatch(Action::ServerSettingsSection(SettingsSection::Integrations))
             .as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::ServerIntegrations {
+        [Effect::Backend(Command::Server(
+            ServerCommand::ServerIntegrations {
                 webhooks: false,
                 integrations: true,
                 ..

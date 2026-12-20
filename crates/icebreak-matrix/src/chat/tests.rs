@@ -314,7 +314,9 @@ fn encrypted_chat_restore_send_retry_and_security_gates() {
             _ => None,
         })
         .await;
-        commands.send(Command::Open(encrypted.to_string())).unwrap();
+        commands
+            .send(Command::Room(RoomCommand::Open(encrypted.to_string())))
+            .unwrap();
         // Opening a room publishes its timeline and, separately, its members.
         let (mut opened, mut members) = (false, None);
         while !opened || members.is_none() {
@@ -343,13 +345,13 @@ fn encrypted_chat_restore_send_retry_and_security_gates() {
             "a room's creator is its admin"
         );
         commands
-            .send(Command::Send {
+            .send(Command::Room(RoomCommand::Send {
                 room: encrypted.to_string(),
                 body: "encrypted chat round trip".into(),
                 reply: None,
                 options: Default::default(),
                 files: vec![],
-            })
+            }))
             .unwrap();
         receive(&mut events, |event| match event {
             Event::SendResult { result, .. } => {
@@ -460,16 +462,18 @@ fn opening_a_room_shows_messages_missed_while_it_was_closed() {
             _ => None,
         })
         .await;
-        commands.send(Command::Open(encrypted.to_string())).unwrap();
+        commands
+            .send(Command::Room(RoomCommand::Open(encrypted.to_string())))
+            .unwrap();
         timeline_where(&mut events, |_| true).await;
         commands
-            .send(Command::Send {
+            .send(Command::Room(RoomCommand::Send {
                 room: encrypted.to_string(),
                 body: "before closing".into(),
                 reply: None,
                 options: Default::default(),
                 files: vec![],
-            })
+            }))
             .unwrap();
         timeline_where(&mut events, |messages| {
             messages
@@ -477,7 +481,9 @@ fn opening_a_room_shows_messages_missed_while_it_was_closed() {
                 .any(|m| m.body == "before closing" && m.delivery == Delivery::Sent)
         })
         .await;
-        commands.send(Command::CloseRoom).unwrap();
+        commands
+            .send(Command::Room(RoomCommand::CloseRoom))
+            .unwrap();
         bob.synchronize().await.unwrap();
         let room = bob.client.get_room(&encrypted).unwrap();
         let missed: Vec<String> = (1..=8).map(|n| format!("missed {n}")).collect();
@@ -498,7 +504,9 @@ fn opening_a_room_shows_messages_missed_while_it_was_closed() {
             _ => None,
         })
         .await;
-        commands.send(Command::Open(encrypted.to_string())).unwrap();
+        commands
+            .send(Command::Room(RoomCommand::Open(encrypted.to_string())))
+            .unwrap();
         let messages = timeline_where(&mut events, |messages| {
             messages.iter().any(|m| m.body == "missed 8")
         })

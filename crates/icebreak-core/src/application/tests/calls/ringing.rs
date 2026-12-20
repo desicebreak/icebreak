@@ -225,7 +225,7 @@ fn discord_dm_calls_start_ring_and_are_answered() {
     );
     assert!(matches!(
         app.dispatch(Action::DeclineCall(dm.clone())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::DeclineCall { room }))] if *room == dm
+        [Effect::Backend(Command::Room(RoomCommand::DeclineCall { room }))] if *room == dm
     ));
     let erin = "discord:@me:40";
     app.dispatch(Action::Open(erin.into()));

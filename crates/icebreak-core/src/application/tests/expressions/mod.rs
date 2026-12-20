@@ -89,7 +89,7 @@ fn stickers(app: &Application) -> &StickersPage {
 
 fn emoji_asked(effects: Vec<Effect>) -> Option<EmojiAction> {
     match <[_; 1]>::try_from(effects).ok()? {
-        [Effect::Backend(Command::Discord(DiscordCommand::Emoji { server, action }))]
+        [Effect::Backend(Command::Server(ServerCommand::Emoji { server, action }))]
             if server == SERVER =>
         {
             Some(action)
@@ -100,7 +100,7 @@ fn emoji_asked(effects: Vec<Effect>) -> Option<EmojiAction> {
 
 fn sticker_asked(effects: Vec<Effect>) -> Option<StickerAction> {
     match <[_; 1]>::try_from(effects).ok()? {
-        [Effect::Backend(Command::Discord(DiscordCommand::Stickers { server, action }))]
+        [Effect::Backend(Command::Server(ServerCommand::Stickers { server, action }))]
             if server == SERVER =>
         {
             Some(*action)

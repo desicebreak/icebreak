@@ -25,7 +25,7 @@ fn jumping_shows_a_loaded_message_or_a_window_of_the_messages_around_it() {
     let effects = app.dispatch(Action::Jump("e:10".into()));
     assert!(matches!(
         &effects[..],
-        [Effect::Backend(Command::Around { room, item })] if room == "dm" && item == "e:10"
+        [Effect::Backend(Command::Room(RoomCommand::Around { room, item }))] if room == "dm" && item == "e:10"
     ));
     assert!(
         app.dispatch(Action::Earlier).is_empty(),
@@ -49,7 +49,7 @@ fn jumping_shows_a_loaded_message_or_a_window_of_the_messages_around_it() {
     let later = |app: &mut Application| {
         matches!(
             app.dispatch(Action::Later).as_slice(),
-            [Effect::Backend(Command::Later(room))] if room == "dm"
+            [Effect::Backend(Command::Room(RoomCommand::Later(room)))] if room == "dm"
         )
     };
     assert!(later(&mut app));
@@ -74,7 +74,7 @@ fn jumping_shows_a_loaded_message_or_a_window_of_the_messages_around_it() {
     show(&mut app, &["e:1", "e:2"]);
     assert!(matches!(
         app.dispatch(Action::JumpToPresent).as_slice(),
-        [Effect::Backend(Command::Present(room))] if room == "dm"
+        [Effect::Backend(Command::Room(RoomCommand::Present(room)))] if room == "dm"
     ));
     assert!(!app.state.detached);
     assert!(app.dispatch(Action::JumpToPresent).is_empty());
@@ -88,8 +88,8 @@ fn jumping_shows_a_loaded_message_or_a_window_of_the_messages_around_it() {
     assert!(matches!(
         &effects[..],
         [
-            Effect::Backend(Command::Present(room)),
-            Effect::Backend(Command::Send { .. })
+            Effect::Backend(Command::Room(RoomCommand::Present(room))),
+            Effect::Backend(Command::Room(RoomCommand::Send { .. }))
         ] if room == "dm"
     ));
     assert!(!app.state.detached);
@@ -136,10 +136,10 @@ fn jumping_into_another_room_opens_it_on_the_message() {
         "its server shows"
     );
     let around = effects.iter().position(|effect| {
-        matches!(effect, Effect::Backend(Command::Around { room, item }) if room == "games" && item == "e:1")
+        matches!(effect, Effect::Backend(Command::Room(RoomCommand::Around { room, item })) if room == "games" && item == "e:1")
     });
     let open = effects.iter().rposition(
-        |effect| matches!(effect, Effect::Backend(Command::Open(room)) if room == "games"),
+        |effect| matches!(effect, Effect::Backend(Command::Room(RoomCommand::Open(room))) if room == "games"),
     );
     assert!(open < around && around.is_some(), "opened, then focused");
     // What the room shows at first isn't the window, which it waits for.
@@ -200,7 +200,7 @@ fn history_loads_a_page_at_a_time_until_the_first_message() {
     let earlier = |app: &mut Application| {
         matches!(
             app.dispatch(Action::Earlier).as_slice(),
-            [Effect::Backend(Command::Earlier(room))] if room == "dm"
+            [Effect::Backend(Command::Room(RoomCommand::Earlier(room)))] if room == "dm"
         )
     };
     assert!(earlier(&mut app));
@@ -301,7 +301,7 @@ fn a_reactions_tooltip_and_window_ask_for_who_reacted() {
     // Hovering asks for the first three, once.
     assert!(matches!(
         hover(&mut app, "🎉").as_slice(),
-        [Effect::Backend(Command::Reactors { key, after: None, limit: 3, .. })] if key == "🎉"
+        [Effect::Backend(Command::Room(RoomCommand::Reactors { key, after: None, limit: 3, .. }))] if key == "🎉"
     ));
     assert!(
         app.state.reaction_tip().is_none(),
@@ -335,7 +335,7 @@ fn a_reactions_tooltip_and_window_ask_for_who_reacted() {
     // The window opens on the reaction most reacted with, a page at a time.
     assert!(matches!(
         app.dispatch(Action::ShowReactions { item: "e:$bob".into(), key: None }).as_slice(),
-        [Effect::Backend(Command::Reactors { key, after: None, limit: 100, .. })] if key == "🎉"
+        [Effect::Backend(Command::Room(RoomCommand::Reactors { key, after: None, limit: 100, .. }))] if key == "🎉"
     ));
     let keys: Vec<&str> = app
         .state
@@ -370,7 +370,7 @@ fn a_reactions_tooltip_and_window_ask_for_who_reacted() {
     assert!(app.dispatch(Action::RemoveReactor("b".into())).is_empty());
     assert!(matches!(
         app.dispatch(Action::RemoveReactor("a".into())).as_slice(),
-        [Effect::Backend(Command::React { key, .. })] if key == "🎉"
+        [Effect::Backend(Command::Room(RoomCommand::React { key, .. }))] if key == "🎉"
     ));
     let people = &app.state.reactions.as_ref().unwrap().people;
     assert_eq!(people.len(), 1);
@@ -378,7 +378,7 @@ fn a_reactions_tooltip_and_window_ask_for_who_reacted() {
     // Another reaction asks again, from the start.
     assert!(matches!(
         app.dispatch(Action::ShowReactors("👍".into())).as_slice(),
-        [Effect::Backend(Command::Reactors { key, after: None, .. })] if key == "👍"
+        [Effect::Backend(Command::Room(RoomCommand::Reactors { key, after: None, .. }))] if key == "👍"
     ));
     assert!(app.state.reactions.as_ref().unwrap().people.is_empty());
     app.dispatch(Action::CloseReactions);

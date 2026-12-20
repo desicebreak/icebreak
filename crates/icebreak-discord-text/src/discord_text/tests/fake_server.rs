@@ -114,7 +114,7 @@ async fn earlier_history_loads_a_page_at_a_time_until_the_first_message() {
     let mut channels = Channels::default();
     let room = discord::room_id(FAKE_GUILD, FAKE_GENERAL);
     command(
-        Command::Open(room.clone()),
+        Command::Room(RoomCommand::Open(room.clone())),
         Ok(&discord),
         &mut channels,
         &done,
@@ -143,7 +143,7 @@ async fn earlier_history_loads_a_page_at_a_time_until_the_first_message() {
         // Asking twice while a page loads loads it once.
         for _ in 0..2 {
             command(
-                Command::Earlier(room.clone()),
+                Command::Room(RoomCommand::Earlier(room.clone())),
                 Ok(&discord),
                 &mut channels,
                 &done,
@@ -209,7 +209,7 @@ async fn earlier_history_loads_a_page_at_a_time_until_the_first_message() {
     // Once it is, asking again says so at once.
     while received.try_recv().is_ok() {}
     command(
-        Command::Earlier(room.clone()),
+        Command::Room(RoomCommand::Earlier(room.clone())),
         Ok(&discord),
         &mut channels,
         &done,
@@ -232,7 +232,10 @@ async fn a_channel_reopened_in_step_with_live_events_asks_for_nothing() {
     let run = |command: Command, channels: &mut Channels| {
         super::command(command, Ok(&discord), channels, &done, &events);
     };
-    run(Command::Open(room.clone()), &mut channels);
+    run(
+        Command::Room(RoomCommand::Open(room.clone())),
+        &mut channels,
+    );
     until(
         &discord,
         &mut channels,
@@ -251,9 +254,9 @@ async fn a_channel_reopened_in_step_with_live_events_asks_for_nothing() {
     // Closed and opened again, it shows what it kept and says its newest
     // messages are in, without asking Discord.
     let reopen = |channels: &mut Channels, received: &mut UnboundedReceiver<Event>| {
-        run(Command::CloseRoom, channels);
+        run(Command::Room(RoomCommand::CloseRoom), channels);
         while received.try_recv().is_ok() {}
-        run(Command::Open(room.clone()), channels);
+        run(Command::Room(RoomCommand::Open(room.clone())), channels);
         std::iter::from_fn(|| received.try_recv().ok()).any(|event| {
             matches!(
                 event,
@@ -280,7 +283,7 @@ async fn a_channel_reopened_in_step_with_live_events_asks_for_nothing() {
         );
     }
     // Once live events may have gone by without it, it asks again.
-    run(Command::CloseRoom, &mut channels);
+    run(Command::Room(RoomCommand::CloseRoom), &mut channels);
     channels.missed();
     assert!(!reopen(&mut channels, &mut received), "not until it came");
     let work = tokio::time::timeout(Duration::from_secs(5), finished.recv())
@@ -341,8 +344,11 @@ async fn a_thread_beside_the_open_channel_loads_its_page_and_owns_its_video() {
     control.read_to_string(&mut answer).await.unwrap();
     assert!(answer.contains("video posted"), "{answer}");
 
-    chat.command(Command::Open(general.clone()), &events);
-    chat.command(Command::Aside(Some(plans.clone())), &events);
+    chat.command(Command::Room(RoomCommand::Open(general.clone())), &events);
+    chat.command(
+        Command::Room(RoomCommand::Aside(Some(plans.clone()))),
+        &events,
+    );
     let (item, index, has_carol) = until(
         &chat.discord,
         &mut chat.channels,
@@ -369,14 +375,14 @@ async fn a_thread_beside_the_open_channel_loads_its_page_and_owns_its_video() {
     // Check that the thread owns a playback session. The video player tests
     // exercise decoding separately.
     chat.command(
-        Command::PlayVideo {
+        Command::Media(MediaCommand::PlayVideo {
             room: plans.clone(),
             item: item.clone(),
             index,
             width: 320,
             height: 180,
             speakers: None,
-        },
+        }),
         &events,
     );
     let playing = std::iter::from_fn(|| received.try_recv().ok())
@@ -396,7 +402,7 @@ async fn a_thread_beside_the_open_channel_loads_its_page_and_owns_its_video() {
     );
 
     // Closing the thread stops its video.
-    chat.command(Command::Aside(None), &events);
+    chat.command(Command::Room(RoomCommand::Aside(None)), &events);
     assert!(chat.channels.aside.is_none());
     assert_eq!(chat.channels.open.as_ref().unwrap().room, general);
     assert!(chat.video.is_none());
@@ -429,10 +435,10 @@ async fn a_jump_shows_the_messages_around_one_then_newer_pages_to_the_present() 
         super::command(command, Ok(&discord), channels, &done, &events);
     };
     run(
-        Command::Around {
+        Command::Room(RoomCommand::Around {
             room: room.clone(),
             item: format!("d:{welcome}"),
-        },
+        }),
         &mut channels,
     );
     // Said before the window is published, which then shows the message.
@@ -478,7 +484,10 @@ async fn a_jump_shows_the_messages_around_one_then_newer_pages_to_the_present() 
     // Newer pages load as the window scrolls down, until the newest.
     let mut pages = 0;
     let history = loop {
-        run(Command::Later(room.clone()), &mut channels);
+        run(
+            Command::Room(RoomCommand::Later(room.clone())),
+            &mut channels,
+        );
         let history = until(
             &discord,
             &mut channels,
@@ -516,7 +525,10 @@ async fn a_jump_shows_the_messages_around_one_then_newer_pages_to_the_present() 
     assert!(ids.windows(2).all(|pair| pair[0] < pair[1]));
     assert!(ids.len() > window.len(), "the newer pages joined it");
     // Asked again, it says at once that it's at the present.
-    run(Command::Later(room.clone()), &mut channels);
+    run(
+        Command::Room(RoomCommand::Later(room.clone())),
+        &mut channels,
+    );
     assert!(
         std::iter::from_fn(|| received.try_recv().ok()).any(|event| matches!(
             event,

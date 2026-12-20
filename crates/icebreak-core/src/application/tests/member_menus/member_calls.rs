@@ -16,7 +16,7 @@ fn calling_someone_starts_the_dm_and_then_its_call() {
     let mut app = staff();
     assert!(matches!(
         app.dispatch(Action::CallPerson("4".into())).as_slice(),
-        [Effect::Backend(Command::StartDm { id, discord: true })] if id == "4"
+        [Effect::Backend(Command::People(PeopleCommand::StartDm { id, discord: true }))] if id == "4"
     ));
     assert!(app.pending_call);
     app.apply(Event::DmStarted(Err("no".into())));
@@ -24,7 +24,7 @@ fn calling_someone_starts_the_dm_and_then_its_call() {
     assert!(
         matches!(
             app.dispatch(Action::CallPerson("3".into())).as_slice(),
-            [Effect::Backend(Command::StartDm { id, discord: true })] if id == "3"
+            [Effect::Backend(Command::People(PeopleCommand::StartDm { id, discord: true }))] if id == "3"
         ),
         "Cara isn't a friend, and can be called all the same"
     );
@@ -58,14 +58,14 @@ fn a_call_from_a_menu_asks_first_unless_told_not_to() {
     assert!(app.state.person_dialog.is_some());
     assert!(matches!(
         app.dispatch(Action::AnswerPerson(String::new())).as_slice(),
-        [Effect::Backend(Command::StartDm { id, discord: true })] if id == "4"
+        [Effect::Backend(Command::People(PeopleCommand::StartDm { id, discord: true }))] if id == "4"
     ));
     assert!(app.state.person_dialog.is_none());
     app.apply(Event::DmStarted(Err("no".into())));
     app.dispatch(Action::SkipCallPrompt(true));
     assert!(matches!(
         app.dispatch(ask()).as_slice(),
-        [Effect::Backend(Command::StartDm { id, discord: true })] if id == "4"
+        [Effect::Backend(Command::People(PeopleCommand::StartDm { id, discord: true }))] if id == "4"
     ));
     assert!(app.state.person_dialog.is_none());
 }
@@ -133,7 +133,7 @@ fn inviting_someone_sends_them_a_link_to_the_first_channel_by_position() {
     };
     assert!(matches!(
         invite(&mut app, "discord:50").as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::SendInvite { user, room }))]
+        [Effect::Backend(Command::Server(ServerCommand::SendInvite { user, room }))]
             if user == "3" && room == "discord:50:54"
     ));
     assert!(
@@ -249,7 +249,7 @@ fn move_to_moves_someone_else_and_joins_for_this_account() {
     let sent = app.dispatch(action);
     assert!(matches!(
         sent.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Member {
+        [Effect::Backend(Command::People(PeopleCommand::Member {
             server,
             user,
             change: MemberChange::Move(Some(to)),
@@ -268,7 +268,7 @@ fn server_mute_deafen_move_and_disconnect_change_straight_from_the_menu() {
         });
         matches!(
             sent.as_slice(),
-            [Effect::Backend(Command::Discord(DiscordCommand::Member { server, user: to, change: sent }))]
+            [Effect::Backend(Command::People(PeopleCommand::Member { server, user: to, change: sent }))]
                 if server == SERVER && to == user && *sent == change
         )
     };

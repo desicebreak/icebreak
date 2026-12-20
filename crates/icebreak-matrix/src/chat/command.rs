@@ -15,11 +15,11 @@ impl Matrix {
         let client = &self.client;
         let open = &mut self.open;
         match command {
-            Command::CloseRoom => {
+            Command::Room(RoomCommand::CloseRoom) => {
                 *open = None;
                 self.updates = Box::pin(futures_util::stream::pending());
             }
-            Command::Open(id) => {
+            Command::Room(RoomCommand::Open(id)) => {
                 *open = None;
                 self.updates = Box::pin(futures_util::stream::pending());
                 // Another network's room opening closes this one, and that's all.
@@ -84,17 +84,21 @@ impl Matrix {
                     }
                 }
             }
-            Command::Typing { room, typing } => typing_notice(client, &room, typing),
-            Command::MarkRead { room, .. } => mark_read(client, &room),
-            Command::FindPeople { query } => find_people(client, query, events),
-            Command::StartDm { id, .. } => start_dm(client, id, events),
-            Command::Send {
+            Command::Room(RoomCommand::Typing { room, typing }) => {
+                typing_notice(client, &room, typing);
+            }
+            Command::Room(RoomCommand::MarkRead { room, .. }) => mark_read(client, &room),
+            Command::People(PeopleCommand::FindPeople { query }) => {
+                find_people(client, query, events);
+            }
+            Command::People(PeopleCommand::StartDm { id, .. }) => start_dm(client, id, events),
+            Command::Room(RoomCommand::Send {
                 room,
                 body,
                 reply,
                 options,
                 files,
-            } => {
+            }) => {
                 typing_notice(client, &room, false);
                 // A Matrix message carries one file, so each goes on its own,
                 // then the text. Matrix has no spoiler for a file.
@@ -112,20 +116,20 @@ impl Matrix {
                 }
                 let _ = events.send(Event::SendResult { room, body, result });
             }
-            Command::Edit { room, item, body } => {
+            Command::Room(RoomCommand::Edit { room, item, body }) => {
                 let result = edit(session, open.as_ref(), &room, &item, &body)
                     .await
                     .map_err(Into::into);
                 let _ = events.send(Event::EditResult { room, item, result });
             }
-            Command::Forward {
+            Command::Room(RoomCommand::Forward {
                 request,
                 room,
                 item,
                 target,
                 note,
                 ..
-            } => {
+            }) => {
                 let result = forward(session, open.as_ref(), &room, &item, &target, note).await;
                 let _ = events.send(Event::Forwarded {
                     request,
@@ -133,7 +137,7 @@ impl Matrix {
                     result,
                 });
             }
-            Command::React { room, item, key } => {
+            Command::Room(RoomCommand::React { room, item, key }) => {
                 let result = match (active_timeline(open.as_ref(), &room), parse_item(&item)) {
                     (Some(timeline), Some(id)) if !key.is_empty() && key.len() <= 64 => timeline
                         .toggle_reaction(&id, &key)
@@ -151,13 +155,13 @@ impl Matrix {
                     });
                 }
             }
-            Command::Reactors {
+            Command::Room(RoomCommand::Reactors {
                 room,
                 item,
                 key,
                 after,
                 limit,
-            } => {
+            }) => {
                 let result = match active_timeline(open.as_ref(), &room) {
                     Some(timeline) => {
                         Ok(reactors(timeline, &item, &key, after.as_deref(), limit).await)
@@ -174,17 +178,18 @@ impl Matrix {
                 });
             }
             // Icebreak removes others' Matrix reactions only as Discord's.
-            Command::RemoveReactor { .. } => {}
+            Command::Room(RoomCommand::RemoveReactor { .. }) => {}
             // Icebreak shows only Discord's polls.
-            Command::Vote { .. }
-            | Command::SendPoll { .. }
-            | Command::EndPoll { .. }
-            | Command::Voters { .. } => {}
+            Command::Room(RoomCommand::Vote { .. })
+            | Command::Room(RoomCommand::SendPoll { .. })
+            | Command::Room(RoomCommand::EndPoll { .. })
+            | Command::Room(RoomCommand::Voters { .. }) => {}
             // Icebreak pins and suppresses embeds only on Discord's messages.
-            Command::Pin { .. } | Command::SuppressEmbeds { .. } => {}
+            Command::Room(RoomCommand::Pin { .. })
+            | Command::Room(RoomCommand::SuppressEmbeds { .. }) => {}
             // Matrix's attachments have no address, which copying asks for.
-            Command::CopyAttachment { .. } => {}
-            Command::Delete { room, item } => {
+            Command::Media(MediaCommand::CopyAttachment { .. }) => {}
+            Command::Room(RoomCommand::Delete { room, item }) => {
                 let result = match (active_timeline(open.as_ref(), &room), parse_item(&item)) {
                     (Some(timeline), Some(id)) => timeline.redact(&id, None).await.map_err(|_| ()),
                     _ => Err(()),
@@ -198,7 +203,7 @@ impl Matrix {
                     });
                 }
             }
-            Command::Retry { room, item } => {
+            Command::Room(RoomCommand::Retry { room, item }) => {
                 if let (Some(timeline), Some(id)) =
                     (active_timeline(open.as_ref(), &room), parse_item(&item))
                 {
@@ -207,7 +212,7 @@ impl Matrix {
                     let _ = timeline.retry_send(&id, SendTarget::Event).await;
                 }
             }
-            Command::Cancel { room, item } => {
+            Command::Room(RoomCommand::Cancel { room, item }) => {
                 let result = match (active_timeline(open.as_ref(), &room), parse_item(&item)) {
                     (Some(timeline), Some(id)) => timeline
                         .abort_send(&id, SendTarget::Event)
@@ -224,9 +229,9 @@ impl Matrix {
                 }
             }
             // Matrix messages carry one attachment.
-            Command::SaveAttachment {
+            Command::Media(MediaCommand::SaveAttachment {
                 room, item, path, ..
-            } => {
+            }) => {
                 let name = path
                     .file_name()
                     .map(|name| name.to_string_lossy().into_owned())
@@ -234,15 +239,15 @@ impl Matrix {
                 let result = save_attachment(client, open.as_ref(), &room, &item, &path).await;
                 let _ = events.send(Event::Saved { room, name, result });
             }
-            Command::ViewImage {
+            Command::Media(MediaCommand::ViewImage {
                 request,
                 room,
                 item,
                 index,
-            } => {
+            }) => {
                 view_image(client, open, request, room, item, index, events).await;
             }
-            Command::SaveDraft { room, body } => {
+            Command::Room(RoomCommand::SaveDraft { room, body }) => {
                 if let Ok(id) = OwnedRoomId::try_from(room)
                     && let Some(room) = client.get_room(&id)
                 {
@@ -262,7 +267,7 @@ impl Matrix {
                     };
                 }
             }
-            Command::Earlier(id) => {
+            Command::Room(RoomCommand::Earlier(id)) => {
                 // The actor carries out one command at a time, so a room
                 // loads one page at once.
                 let history = match open.as_mut().filter(|active| active.id() == id) {
@@ -285,7 +290,7 @@ impl Matrix {
                     history,
                 });
             }
-            Command::Later(id) => {
+            Command::Room(RoomCommand::Later(id)) => {
                 let history = match open.as_mut().filter(|active| active.id() == id) {
                     Some(active) if active.focused => {
                         match active.timeline.paginate_forwards(HISTORY_PAGE).await {
@@ -348,7 +353,7 @@ impl Matrix {
                     history,
                 });
             }
-            Command::Around { room, item } => {
+            Command::Room(RoomCommand::Around { room, item }) => {
                 let Some(active) = open.as_mut().filter(|active| active.id() == room) else {
                     let _ = events.send(Event::HistoryLoaded {
                         room,
@@ -371,7 +376,7 @@ impl Matrix {
                         message: "Icebreak couldn't find that message.".into(),
                     });
                 }
-                // Said before the window is published; see Command::Around.
+                // Said before the window is published; see RoomCommand::Around.
                 let _ = events.send(Event::HistoryLoaded {
                     room,
                     direction: Direction::Around,
@@ -383,7 +388,7 @@ impl Matrix {
                 });
                 publish_timeline(active, client, &self.media_sender, events).await;
             }
-            Command::Present(room) => {
+            Command::Room(RoomCommand::Present(room)) => {
                 if let Some(active) = open
                     .as_mut()
                     .filter(|active| active.id() == room && active.focused)
@@ -392,7 +397,7 @@ impl Matrix {
                     publish_timeline(active, client, &self.media_sender, events).await;
                 }
             }
-            Command::VisibleMessages { room, items, .. } => {
+            Command::Room(RoomCommand::VisibleMessages { room, items, .. }) => {
                 if let Some(active) = open.as_mut().filter(|active| active.id() == room) {
                     let visible = items.into_iter().collect();
                     if active.visible != visible {
@@ -401,7 +406,7 @@ impl Matrix {
                     }
                 }
             }
-            Command::Recover(key) => {
+            Command::Account(AccountCommand::Recover(key)) => {
                 if voice.active() {
                     let _ = events.send(Event::Error(
                         "Leave voice before recovering this device.".into(),
@@ -421,7 +426,7 @@ impl Matrix {
                 });
                 self.restart_sync = true;
             }
-            Command::RefreshTrust => {
+            Command::Account(AccountCommand::RefreshTrust) => {
                 if let Some(user) = client.user_id() {
                     let _ = client.encryption().request_user_identity(user).await;
                 }
@@ -437,8 +442,8 @@ impl Matrix {
                     ),
                 });
             }
-            Command::RetrySync => self.restart_sync = true,
-            Command::Logout => {
+            Command::Account(AccountCommand::RetrySync) => self.restart_sync = true,
+            Command::Account(AccountCommand::Logout) => {
                 voice.stop().await;
                 if let Some(previous) = self.sync.take() {
                     previous.stop().await;
@@ -456,17 +461,10 @@ impl Matrix {
                     }
                 }
             }
-            // `Command::route` sends these elsewhere.
-            // Matrix videos and voice messages are files to save for now.
-            Command::Voice(_)
-            | Command::Discord(_)
-            | Command::Aside(_)
-            | Command::PlayVideo { .. }
-            | Command::Video(_)
-            | Command::PlayVoiceMessage { .. }
-            | Command::MoveVoiceMessage { .. }
-            | Command::PauseVoiceMessage
-            | Command::TuneVoiceMessage(_) => {}
+            // `Command::route` sends the rest elsewhere: voice, and what
+            // only Discord answers. Matrix videos and voice messages are
+            // files to save for now.
+            _ => {}
         }
         true
     }

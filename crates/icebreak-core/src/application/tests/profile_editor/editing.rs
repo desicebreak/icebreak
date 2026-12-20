@@ -29,7 +29,7 @@ fn a_server_profile_is_edited_as_discords_per_server_profile_editor_does() {
     // Opening it asks Discord for her profile there.
     assert!(matches!(
         app.dispatch(Action::EditServerProfile("discord:10:11".into())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::OwnProfile { server }))]
+        [Effect::Backend(Command::Account(AccountCommand::OwnProfile { server }))]
             if server.as_deref() == Some("discord:10")
     ));
     let editor = app.state.profile_editor.as_ref().unwrap();
@@ -55,7 +55,7 @@ fn a_server_profile_is_edited_as_discords_per_server_profile_editor_does() {
         })
         .into_iter()
         .flat_map(|effect| match effect {
-            Effect::Backend(Command::Discord(DiscordCommand::Pictures(urls))) => urls,
+            Effect::Backend(Command::Media(MediaCommand::Pictures(urls))) => urls,
             _ => vec![],
         })
         .collect::<Vec<_>>()
@@ -88,7 +88,7 @@ fn a_server_profile_is_edited_as_discords_per_server_profile_editor_does() {
         .is_empty()
     );
     let saved = |effects: Vec<Effect>| match effects.as_slice() {
-        [Effect::Backend(Command::Discord(DiscordCommand::SaveProfile { server, change }))] => {
+        [Effect::Backend(Command::Account(AccountCommand::SaveProfile { server, change }))] => {
             assert_eq!(server.as_deref(), Some("discord:10"));
             change.clone()
         }
@@ -158,8 +158,8 @@ fn a_server_profile_is_edited_as_discords_per_server_profile_editor_does() {
             path: "cat.png".into(),
         })
         .as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::ProfilePicture {
+        [Effect::Backend(Command::Account(
+            AccountCommand::ProfilePicture {
                 kind: ProfilePicture::Avatar,
                 ..
             }
@@ -234,7 +234,7 @@ fn the_main_profile_is_edited_as_discords_profile_editor_does() {
     assert!(matches!(
         app.dispatch(Action::EditProfile).as_slice(),
         [
-            Effect::Backend(Command::Discord(DiscordCommand::OwnProfile {
+            Effect::Backend(Command::Account(AccountCommand::OwnProfile {
                 server: None
             })),
             ..
@@ -337,7 +337,7 @@ fn the_main_profile_is_edited_as_discords_profile_editor_does() {
     app.dispatch(Action::ResetProfilePicture(ProfilePicture::Avatar));
     let saved = |effects: Vec<Effect>| match effects.as_slice() {
         [
-            Effect::Backend(Command::Discord(DiscordCommand::SaveProfile {
+            Effect::Backend(Command::Account(AccountCommand::SaveProfile {
                 server: None,
                 change,
             })),

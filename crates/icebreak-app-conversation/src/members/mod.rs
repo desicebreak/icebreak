@@ -321,10 +321,10 @@ impl MembersActions for Application {
         }
         self.starting_dm = true;
         self.pending_call = true;
-        vec![Effect::Backend(Command::StartDm {
+        vec![Effect::Backend(Command::People(PeopleCommand::StartDm {
             id: user,
             discord: true,
-        })]
+        }))]
     }
 
     #[cfg_attr(
@@ -427,7 +427,7 @@ impl MembersActions for Application {
                 .filter(|_| allowed && self.state.discord_online)
                 .map(|(server, _, _)| discord::server_id(&server.id));
             if let Some(server) = server {
-                return vec![Effect::Backend(Command::Discord(DiscordCommand::Member {
+                return vec![Effect::Backend(Command::People(PeopleCommand::Member {
                     server,
                     user,
                     change,

@@ -47,12 +47,15 @@ fn videos_play_in_the_open_room_until_it_closes() {
     assert!(app.dispatch(play(0)).is_empty(), "a file isn't a video");
     assert!(matches!(
         app.dispatch(play(1)).as_slice(),
-        [Effect::Backend(Command::PlayVideo { room, index: 1, width: 720, .. })] if room == "dm"
+        [Effect::Backend(Command::Media(MediaCommand::PlayVideo { room, index: 1, width: 720, .. }))] if room == "dm"
     ));
     assert!(
         matches!(
             app.dispatch(play(2)).as_slice(),
-            [Effect::Backend(Command::PlayVideo { index: 2, .. })]
+            [Effect::Backend(Command::Media(MediaCommand::PlayVideo {
+                index: 2,
+                ..
+            }))]
         ),
         "a sound file plays as a video does"
     );
@@ -82,7 +85,9 @@ fn videos_play_in_the_open_room_until_it_closes() {
     assert!(app.state.video.as_ref().is_some_and(|video| video.playing));
     assert!(matches!(
         app.dispatch(Action::Video(VideoCommand::Pause)).as_slice(),
-        [Effect::Backend(Command::Video(VideoCommand::Pause))]
+        [Effect::Backend(Command::Media(MediaCommand::Video(
+            VideoCommand::Pause
+        )))]
     ));
     app.state.aside = Some(icebreak_app_state::state::aside::Aside {
         room: "thread".into(),
@@ -127,7 +132,7 @@ fn a_voice_message_plays_and_pauses_one_at_a_time() {
     assert!(toggle(&mut app, "d:3").is_empty(), "not a voice message");
     assert!(matches!(
         toggle(&mut app, "d:1").as_slice(),
-        [Effect::Backend(Command::PlayVoiceMessage { room, item, .. })] if room == "dm" && item == "d:1"
+        [Effect::Backend(Command::Media(MediaCommand::PlayVoiceMessage { room, item, .. }))] if room == "dm" && item == "d:1"
     ));
     let playing = app.state.voice_message.clone().unwrap();
     assert!(playing.playing && playing.loading);
@@ -138,7 +143,9 @@ fn a_voice_message_plays_and_pauses_one_at_a_time() {
     })));
     assert!(matches!(
         toggle(&mut app, "d:1").as_slice(),
-        [Effect::Backend(Command::PauseVoiceMessage)]
+        [Effect::Backend(Command::Media(
+            MediaCommand::PauseVoiceMessage
+        ))]
     ));
     let paused = app.state.voice_message.clone().unwrap();
     assert!(!paused.playing);
@@ -150,7 +157,7 @@ fn a_voice_message_plays_and_pauses_one_at_a_time() {
     assert_eq!(resumed.position_ms, 1200);
     assert!(matches!(
         toggle(&mut app, "d:2").as_slice(),
-        [Effect::Backend(Command::PlayVoiceMessage { item, .. })] if item == "d:2"
+        [Effect::Backend(Command::Media(MediaCommand::PlayVoiceMessage { item, .. }))] if item == "d:2"
     ));
     let other = app.state.voice_message.clone().unwrap();
     assert_eq!((other.item.as_str(), other.position_ms), ("d:2", 0));
@@ -161,13 +168,13 @@ fn a_voice_message_plays_and_pauses_one_at_a_time() {
     };
     assert!(matches!(
         moved(&mut app, "d:2", 0.5).as_slice(),
-        [Effect::Backend(Command::MoveVoiceMessage { item, at_ms: 2500, .. })] if item == "d:2"
+        [Effect::Backend(Command::Media(MediaCommand::MoveVoiceMessage { item, at_ms: 2500, .. }))] if item == "d:2"
     ));
     let playback = app.state.voice_message.clone().unwrap();
     assert!(playback.playing && playback.position_ms == 2500);
     assert!(matches!(
         moved(&mut app, "d:1", 2.0).as_slice(),
-        [Effect::Backend(Command::MoveVoiceMessage { item, at_ms: 5000, .. })] if item == "d:1"
+        [Effect::Backend(Command::Media(MediaCommand::MoveVoiceMessage { item, at_ms: 5000, .. }))] if item == "d:1"
     ));
     let playback = app.state.voice_message.clone().unwrap();
     assert_eq!(playback.item, "d:1");
@@ -181,7 +188,7 @@ fn a_voice_message_plays_and_pauses_one_at_a_time() {
     app.dispatch(Action::CycleVoiceMessageSpeed);
     assert!(matches!(
         app.dispatch(Action::VoiceMessageVolume(0.5)).as_slice(),
-        [Effect::Backend(Command::TuneVoiceMessage(tuning))]
+        [Effect::Backend(Command::Media(MediaCommand::TuneVoiceMessage(tuning)))]
             if *tuning == VoiceTuning { speed: 1.5, volume: 0.5, muted: false }
     ));
     // Muting keeps its volume to unmute to; the slider at 0 mutes it too.
@@ -245,7 +252,9 @@ fn the_viewer_steps_through_a_messages_images() {
         effects
             .into_iter()
             .filter_map(|effect| match effect {
-                Effect::Backend(Command::ViewImage { index, .. }) => Some(index),
+                Effect::Backend(Command::Media(MediaCommand::ViewImage { index, .. })) => {
+                    Some(index)
+                }
                 _ => None,
             })
             .collect()
@@ -332,7 +341,7 @@ fn a_picture_with_an_address_is_copied_to_the_clipboard() {
     );
     assert!(matches!(
         app.dispatch(copy(1)).as_slice(),
-        [Effect::Backend(Command::CopyAttachment { room, index: 1, .. })] if room == "dm"
+        [Effect::Backend(Command::Media(MediaCommand::CopyAttachment { room, index: 1, .. }))] if room == "dm"
     ));
     assert!(matches!(
         app.apply(Event::Copied(Ok(b"png".to_vec()))).as_slice(),
@@ -391,7 +400,7 @@ fn asks_once_for_the_pictures_on_screen() {
         effects
             .into_iter()
             .flat_map(|effect| match effect {
-                Effect::Backend(Command::Discord(DiscordCommand::Pictures(urls))) => urls,
+                Effect::Backend(Command::Media(MediaCommand::Pictures(urls))) => urls,
                 _ => vec![],
             })
             .collect()
@@ -503,7 +512,7 @@ fn voice_recording_starts_tracks_progress_cancels_and_sends() {
 
     assert!(matches!(
         app.dispatch(Action::StartVoiceRecording).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::StartVoiceRecording { room: r, .. }))]
+        [Effect::Backend(Command::Media(MediaCommand::StartVoiceRecording { room: r, .. }))]
             if *r == room
     ));
     assert!(app.state.voice_recording.is_some());
@@ -519,8 +528,8 @@ fn voice_recording_starts_tracks_progress_cancels_and_sends() {
 
     assert!(matches!(
         app.dispatch(Action::CancelVoiceRecording).as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::CancelVoiceRecording
+        [Effect::Backend(Command::Media(
+            MediaCommand::CancelVoiceRecording
         ))]
     ));
     assert!(app.state.voice_recording.is_none());
@@ -528,7 +537,7 @@ fn voice_recording_starts_tracks_progress_cancels_and_sends() {
     app.dispatch(Action::StartVoiceRecording);
     assert!(matches!(
         app.dispatch(Action::SendVoiceRecording).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::SendVoiceRecording { room: r, .. }))]
+        [Effect::Backend(Command::Media(MediaCommand::SendVoiceRecording { room: r, .. }))]
             if *r == room
     ));
     assert!(app.state.voice_recording.as_ref().unwrap().sending);
@@ -542,7 +551,7 @@ fn voice_recording_starts_tracks_progress_cancels_and_sends() {
         effects.iter().any(|effect| {
             matches!(
                 effect,
-                Effect::Backend(Command::Discord(DiscordCommand::CancelVoiceRecording))
+                Effect::Backend(Command::Media(MediaCommand::CancelVoiceRecording))
             )
         })
     };

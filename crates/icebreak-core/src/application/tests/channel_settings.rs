@@ -26,7 +26,7 @@ fn overwrite(id: &str, allow: u64, deny: u64) -> ChannelOverwrite {
 /// The overwrite change sent, if one was.
 fn change(effects: &[Effect]) -> Option<&OverwriteChange> {
     match effects {
-        [Effect::Backend(Command::Discord(DiscordCommand::ChangeOverwrites { room, change }))]
+        [Effect::Backend(Command::Server(ServerCommand::ChangeOverwrites { room, change }))]
             if room == NEWS =>
         {
             Some(change)
@@ -247,7 +247,7 @@ fn a_channel_with_overview_loads_it_and_closes_once_nothing_is_hers_to_change() 
     });
     assert!(matches!(
         app.dispatch(Action::OpenChannelSettings(NEWS.into())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::ChannelSettings { room, .. }))] if room == NEWS
+        [Effect::Backend(Command::Server(ServerCommand::ChannelSettings { room, .. }))] if room == NEWS
     ));
     assert_eq!(screen(&app).section, ChannelSection::Overview);
     change_server(&mut app, |server| {

@@ -49,7 +49,7 @@ pub struct Participant {
     pub streaming: bool,
     /// Their camera, while it's on and the call can show it.
     pub video: Option<crate::picture::Feed>,
-    /// The address of their avatar; see [`crate::chat::DiscordCommand::Pictures`].
+    /// The address of their avatar; see [`crate::chat::MediaCommand::Pictures`].
     pub avatar: Option<String>,
 }
 

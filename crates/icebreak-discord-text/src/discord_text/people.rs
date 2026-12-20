@@ -32,8 +32,8 @@ pub(super) fn command(
     events: &UnboundedSender<Event>,
 ) -> Option<Command> {
     let (server, work) = match command {
-        Command::Discord(DiscordCommand::Members { server, query }) => (server, Ok(query)),
-        Command::Discord(DiscordCommand::Invites { server, action }) => (server, Err(action)),
+        Command::Server(ServerCommand::Members { server, query }) => (server, Ok(query)),
+        Command::Server(ServerCommand::Invites { server, action }) => (server, Err(action)),
         other => return Some(other),
     };
     let (Ok(discord), Some(guild)) = (discord, discord::parse_server(&server)) else {

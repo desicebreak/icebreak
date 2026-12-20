@@ -18,16 +18,16 @@ pub(super) fn from_dialog(change: &MemberChange) -> bool {
 /// menu that makes, reads, changes or deletes a channel, and says how it went.
 /// Leaves a Discord server or group DM, answering with [`Event::Left`].
 pub(super) fn leave(
-    command: DiscordCommand,
+    command: Command,
     discord: Result<&Discord, &str>,
     events: &UnboundedSender<Event>,
 ) {
     let (place, target) = match command {
-        DiscordCommand::LeaveServer { server } => {
+        Command::Server(ServerCommand::LeaveServer { server }) => {
             let guild = discord::parse_server(&server).map(str::to_owned);
             (server, guild.map(|guild| (guild, None)))
         }
-        DiscordCommand::LeaveGroup { room, silent } => {
+        Command::People(PeopleCommand::LeaveGroup { room, silent }) => {
             let channel = discord::parse_room(&room)
                 .filter(|(guild, _)| *guild == discord::DM_GUILD)
                 .map(|(_, channel)| channel.to_owned());
@@ -114,7 +114,7 @@ pub(super) fn voice_regions(
 }
 
 pub(super) fn manage_channel(
-    command: DiscordCommand,
+    command: Command,
     discord: Result<&Discord, &str>,
     events: &UnboundedSender<Event>,
 ) {
@@ -123,10 +123,12 @@ pub(super) fn manage_channel(
         Ok(discord) => discord.clone(),
         Err(why) => {
             let _ = events.send(match command {
-                DiscordCommand::ChannelSettings { room, .. } => Event::ChannelLoaded {
-                    room,
-                    result: Err(why.into()),
-                },
+                Command::Server(ServerCommand::ChannelSettings { room, .. }) => {
+                    Event::ChannelLoaded {
+                        room,
+                        result: Err(why.into()),
+                    }
+                }
                 _ => Event::ChannelSaved(Err(why.into())),
             });
             return;
@@ -143,7 +145,7 @@ pub(super) fn manage_channel(
     };
     tokio::spawn(async move {
         let (result, what) = match command {
-            DiscordCommand::ChannelSettings { room, voice } => {
+            Command::Server(ServerCommand::ChannelSettings { room, voice }) => {
                 let result = match discord::parse_room(&room) {
                     Some((guild, id)) => async {
                         let regions = async {
@@ -173,13 +175,13 @@ pub(super) fn manage_channel(
                 let _ = events.send(Event::ChannelLoaded { room, result });
                 return;
             }
-            DiscordCommand::CreateChannel {
+            Command::Server(ServerCommand::CreateChannel {
                 server,
                 kind,
                 parent,
                 copy_of,
                 settings: chosen,
-            } => {
+            }) => {
                 let guild = discord::parse_server(&server)
                     .unwrap_or_default()
                     .to_owned();
@@ -205,7 +207,7 @@ pub(super) fn manage_channel(
                     .map(|id| Some(discord::room_id(&guild, &id)));
                 (made, "make the channel")
             }
-            DiscordCommand::EditThread { room, edit } => {
+            Command::Room(RoomCommand::EditThread { room, edit }) => {
                 use icebreak_model::chat::ThreadEdit;
                 let body = match edit {
                     ThreadEdit::Name(name) => serde_json::json!({"name": name}),
@@ -221,12 +223,12 @@ pub(super) fn manage_channel(
                 };
                 (result, "update the thread")
             }
-            DiscordCommand::EditChannel {
+            Command::Server(ServerCommand::EditChannel {
                 room,
                 kind,
                 settings: chosen,
                 change_region,
-            } => {
+            }) => {
                 let chosen = settings(&chosen);
                 let result = match channel(&room) {
                     Some(id) => discord
@@ -244,7 +246,7 @@ pub(super) fn manage_channel(
                 };
                 (result, "save the channel")
             }
-            DiscordCommand::DeleteChannel { room } => {
+            Command::Server(ServerCommand::DeleteChannel { room }) => {
                 let result = match channel(&room) {
                     Some(id) => discord
                         .stepping_up(|| discord.delete_channel(&id))

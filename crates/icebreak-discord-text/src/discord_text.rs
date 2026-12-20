@@ -34,7 +34,12 @@ use icebreak_model::{
     },
     network::Network,
 };
-use icebreak_protocol::chat::{Command, Direction, DiscordCommand, Event, History, Notification};
+#[cfg(feature = "plugins")]
+use icebreak_protocol::chat::PluginCommand;
+use icebreak_protocol::chat::{
+    AccountCommand, AppsCommand, Command, Direction, Event, ExpressionCommand, History,
+    MediaCommand, Notification, PeopleCommand, RoomCommand, ServerCommand,
+};
 use icebreak_text::mention::{Mentioned, Target};
 
 mod account;
@@ -290,7 +295,7 @@ impl Chat {
         // A plugin's command is carried out as any other, with the account's
         // requests made for the plugin: whatever it starts holds that copy.
         #[cfg(feature = "plugins")]
-        if let Command::Discord(DiscordCommand::ForPlugin { plugin, command }) = command {
+        if let Command::Plugin(PluginCommand::OnBehalf { plugin, command }) = command {
             let told = events.clone();
             let name = plugin.clone();
             let asker = icebreak_discord_proto::limits::Asker {
@@ -318,42 +323,42 @@ impl Chat {
             return;
         }
         match command {
-            Command::Discord(DiscordCommand::Pictures(urls)) => {
+            Command::Media(MediaCommand::Pictures(urls)) => {
                 self.pictures.fetch(&self.discord, urls, events);
                 return;
             }
-            Command::Discord(DiscordCommand::CancelPictures(urls)) => {
+            Command::Media(MediaCommand::CancelPictures(urls)) => {
                 self.pictures.cancel(&urls);
                 return;
             }
-            Command::Discord(DiscordCommand::ReleasePreviews) => {
+            Command::Media(MediaCommand::ReleasePreviews) => {
                 self.channels.release_previews();
                 return;
             }
-            Command::Discord(DiscordCommand::Reconnect) => {
+            Command::Account(AccountCommand::Reconnect) => {
                 self.discord.reconnect();
                 return;
             }
-            Command::Discord(DiscordCommand::PrefetchPictures(urls)) => {
+            Command::Media(MediaCommand::PrefetchPictures(urls)) => {
                 self.pictures.prefetch(&self.discord, urls);
                 return;
             }
-            Command::PlayVideo {
+            Command::Media(MediaCommand::PlayVideo {
                 room,
                 item,
                 index,
                 width,
                 height,
                 speakers,
-            } => {
+            }) => {
                 self.play_video(room, item, index, (width, height), speakers, events);
                 return;
             }
-            Command::Video(VideoCommand::Stop) => {
+            Command::Media(MediaCommand::Video(VideoCommand::Stop)) => {
                 self.stop_video(events);
                 return;
             }
-            Command::Video(command) => {
+            Command::Media(MediaCommand::Video(command)) => {
                 if let Some(playback) = &mut self.video {
                     playback.command(command);
                     self.video_sound = (playback.video.volume, playback.video.muted);
@@ -361,32 +366,32 @@ impl Chat {
                 }
                 return;
             }
-            Command::PlayVoiceMessage {
+            Command::Media(MediaCommand::PlayVoiceMessage {
                 room,
                 item,
                 speakers,
                 tuning,
-            } => {
+            }) => {
                 self.play_voice_message(room, item, speakers, tuning, None, events);
                 return;
             }
-            Command::MoveVoiceMessage {
+            Command::Media(MediaCommand::MoveVoiceMessage {
                 room,
                 item,
                 at_ms,
                 speakers,
                 tuning,
-            } => {
+            }) => {
                 self.play_voice_message(room, item, speakers, tuning, Some(at_ms), events);
                 return;
             }
-            Command::TuneVoiceMessage(tuning) => {
+            Command::Media(MediaCommand::TuneVoiceMessage(tuning)) => {
                 if let Some(player) = &self.voice_message {
                     player.tune(tuning);
                 }
                 return;
             }
-            Command::PauseVoiceMessage => {
+            Command::Media(MediaCommand::PauseVoiceMessage) => {
                 if let Some(player) = &mut self.voice_message {
                     player.set_playing(false);
                     let _ = events.send(Event::VoiceMessage(Some(player.playback.clone())));
@@ -395,11 +400,11 @@ impl Chat {
             }
             // A video or voice message plays only while its channel is
             // open, or its thread beside it.
-            Command::Open(_) | Command::CloseRoom => {
+            Command::Room(RoomCommand::Open(_)) | Command::Room(RoomCommand::CloseRoom) => {
                 self.stop_video(events);
                 self.stop_voice_message(events);
             }
-            Command::Aside(ref beside) => {
+            Command::Room(RoomCommand::Aside(ref beside)) => {
                 let shown = self.channels.aside.as_ref().map(|aside| &aside.room);
                 let closes = |room: &String| shown == Some(room) && beside.as_ref() != Some(room);
                 let video = self

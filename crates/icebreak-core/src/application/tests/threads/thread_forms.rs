@@ -68,7 +68,7 @@ fn a_channels_threads_list_as_discords_client_lists_them() {
     // Opening it asks for the first page of archived threads, and only that.
     assert!(matches!(
         app.dispatch(Action::ShowThreads(true)).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Threads {
+        [Effect::Backend(Command::Room(RoomCommand::Threads {
             room,
             query: None,
             tags,
@@ -120,7 +120,7 @@ fn a_channels_threads_list_as_discords_client_lists_them() {
     // The next page loads once, from where the last ended.
     assert!(matches!(
         app.dispatch(Action::MoreThreads).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Threads {
+        [Effect::Backend(Command::Room(RoomCommand::Threads {
             query: None,
             offset: 25,
             ..
@@ -144,7 +144,7 @@ fn a_channels_threads_list_as_discords_client_lists_them() {
     // A search stands in for the list until it's cleared.
     assert!(matches!(
         app.dispatch(Action::SearchThreads(" book ".into())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Threads { query: Some(query), offset: 0, .. }))]
+        [Effect::Backend(Command::Room(RoomCommand::Threads { query: Some(query), offset: 0, .. }))]
             if query == "book"
     ));
     app.apply(Event::Threads {
@@ -166,16 +166,14 @@ fn a_channels_threads_list_as_discords_client_lists_them() {
     // Closing it, or opening another room, forgets what it found.
     assert!(matches!(
         app.dispatch(Action::ShowThreads(false)).as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::CloseThreads
-        ))]
+        [Effect::Backend(Command::Room(RoomCommand::CloseThreads))]
     ));
     assert!(app.state.threads.is_none());
     app.dispatch(Action::ShowThreads(true));
     let effects = app.dispatch(Action::SelectRoom("discord:10:30".into()));
     assert!(effects.iter().any(|effect| matches!(
         effect,
-        Effect::Backend(Command::Discord(DiscordCommand::CloseThreads))
+        Effect::Backend(Command::Room(RoomCommand::CloseThreads))
     )));
     assert!(app.state.threads.is_none());
     // A thread lists its channel's threads.
@@ -248,7 +246,7 @@ fn a_thread_starts_from_discords_new_thread_form() {
     });
     assert!(effects.iter().any(|effect| matches!(
         effect,
-        Effect::Backend(Command::SaveDraft { room, body }) if *room == general && body.is_empty()
+        Effect::Backend(Command::Room(RoomCommand::SaveDraft { room, body })) if *room == general && body.is_empty()
     )));
     let form = app.state.new_thread().unwrap();
     assert_eq!(form.default_name, "Plan for the weekend trip to the...");
@@ -257,7 +255,7 @@ fn a_thread_starts_from_discords_new_thread_form() {
     assert_eq!(app.state.draft(), "");
     assert!(matches!(
         app.dispatch(Action::CreateThread).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::StartThread {
+        [Effect::Backend(Command::Room(RoomCommand::StartThread {
             room, message: Some(message), name, private: false, location: "Message",
         }))] if *room == general && message == "d:500" && name == "Plan for the weekend trip to the..."
     ));
@@ -275,7 +273,7 @@ fn a_thread_starts_from_discords_new_thread_form() {
             result: Ok(thread.clone()),
         })
         .iter()
-        .any(|effect| matches!(effect, Effect::Backend(Command::Aside(Some(room))) if *room == thread))
+        .any(|effect| matches!(effect, Effect::Backend(Command::Room(RoomCommand::Aside(Some(room)))) if *room == thread))
     );
     assert!(app.state.new_thread.is_none());
     let effects = app.apply(Event::Timeline {
@@ -284,7 +282,7 @@ fn a_thread_starts_from_discords_new_thread_form() {
     });
     assert!(effects.iter().any(|effect| matches!(
         effect,
-        Effect::Backend(Command::Send { room, body, .. }) if *room == thread && body == "Who's driving?"
+        Effect::Backend(Command::Room(RoomCommand::Send { room, body, .. })) if *room == thread && body == "Who's driving?"
     )));
 
     // From the composer's menu: it needs a name and a first message, and
@@ -321,14 +319,12 @@ fn a_thread_starts_from_discords_new_thread_form() {
     });
     assert!(matches!(
         app.dispatch(Action::CreateThread).as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::StartThread {
-                message: None,
-                private: true,
-                location: "Plus Button",
-                ..
-            }
-        ))]
+        [Effect::Backend(Command::Room(RoomCommand::StartThread {
+            message: None,
+            private: true,
+            location: "Plus Button",
+            ..
+        }))]
     ));
     // A refusal leaves the form as it was, saying why.
     app.apply(Event::ThreadStarted {
@@ -378,8 +374,8 @@ fn a_thread_starts_from_discords_new_thread_form() {
     });
     assert!(matches!(
         app.dispatch(Action::CreateThread).as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::StartThread { .. }
+        [Effect::Backend(Command::Room(
+            RoomCommand::StartThread { .. }
         ))]
     ));
     app.apply(server(vec![serde_json::json!({
@@ -398,7 +394,7 @@ fn a_thread_starts_from_discords_new_thread_form() {
     });
     assert!(effects.iter().any(|effect| matches!(
         effect,
-        Effect::Backend(Command::Send { room, body, files, .. })
+        Effect::Backend(Command::Room(RoomCommand::Send { room, body, files, .. }))
             if *room == maps
                 && body.is_empty()
                 && matches!(files.as_slice(), [icebreak_model::chat::OutgoingFile { path, spoiler: true, .. }] if *path == picture)

@@ -140,14 +140,14 @@ impl SlashHelpers for Application {
         self.state.drafts.insert(room.clone(), String::new());
         // The `/word` typed to find it is not a draft to keep.
         vec![
-            Effect::Backend(Command::Typing {
+            Effect::Backend(Command::Room(RoomCommand::Typing {
                 room: room.clone(),
                 typing: false,
-            }),
-            Effect::Backend(Command::SaveDraft {
+            })),
+            Effect::Backend(Command::Room(RoomCommand::SaveDraft {
                 room,
                 body: String::new(),
-            }),
+            })),
         ]
     }
 
@@ -216,9 +216,9 @@ impl SlashHelpers for Application {
         if let Some(command) = self.state.slash.command.as_mut() {
             command.autocomplete = Some((nonce, focused, typed));
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::Autocomplete(Box::new(run)),
-        ))]
+        vec![Effect::Backend(Command::Apps(AppsCommand::Autocomplete(
+            Box::new(run),
+        )))]
     }
 
     fn search_option_members(&mut self, room: &str, typed: &str) -> Vec<Effect> {
@@ -237,8 +237,8 @@ impl SlashHelpers for Application {
         {
             return vec![];
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::SearchMembers {
+        vec![Effect::Backend(Command::People(
+            PeopleCommand::SearchMembers {
                 room: room.to_owned(),
                 query: query.to_owned(),
             },
@@ -274,9 +274,9 @@ impl SlashHelpers for Application {
             .map(str::to_owned);
         self.state.interactions.command_sent(nonce, guild);
         self.show_sent_commands();
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::RunCommand(Box::new(run)),
-        ))]
+        vec![Effect::Backend(Command::Apps(AppsCommand::RunCommand(
+            Box::new(run),
+        )))]
     }
 
     fn sent_command(&mut self, nonce: &str) -> Option<&mut SentCommand> {

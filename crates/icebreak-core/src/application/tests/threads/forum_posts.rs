@@ -88,7 +88,7 @@ fn a_forum_post_needs_a_title_a_message_and_a_tag_the_forum_requires() {
     let posted = backend(app.dispatch(Action::CreatePost));
     assert!(matches!(
         posted.as_slice(),
-        [Command::Discord(DiscordCommand::PostInForum { room, title, tags, body, files })]
+        [Command::Room(RoomCommand::PostInForum { room, title, tags, body, files })]
             if *room == ideas && title == "Crash when pasting" && tags == &["7"]
                 && body == "It closes." && files.len() == 1 && files[0].path == crash
     ));
@@ -202,7 +202,7 @@ fn a_forum_sorts_filters_by_tag_and_switches_to_gallery() {
         effects.iter().any(|effect| {
             matches!(
                 effect,
-                Effect::Backend(Command::Discord(DiscordCommand::Threads {
+                Effect::Backend(Command::Room(RoomCommand::Threads {
                     room,
                     query: None,
                     tags,
@@ -229,7 +229,7 @@ fn a_forum_sorts_filters_by_tag_and_switches_to_gallery() {
     assert!(asked(&effects, &["8", "7"]));
     assert!(effects.iter().any(|effect| matches!(
         effect,
-        Effect::Backend(Command::Discord(DiscordCommand::Threads { query: Some(query), .. }))
+        Effect::Backend(Command::Room(RoomCommand::Threads { query: Some(query), .. }))
             if query == "Newer"
     )));
     app.dispatch(Action::SearchPosts(String::new()));

@@ -19,7 +19,7 @@ pub struct DiscordAccount {
     pub username: String,
     /// The name it shows, which is the username when it has none.
     pub name: String,
-    /// The address of its picture, if it has one; see [`DiscordCommand::Pictures`].
+    /// The address of its picture, if it has one; see [`MediaCommand::Pictures`].
     pub avatar: Option<String>,
 }
 
@@ -53,7 +53,7 @@ pub struct Notification {
     pub message: String,
     /// The message as plain text.
     pub body: String,
-    /// The address of the author's picture; see [`DiscordCommand::Pictures`].
+    /// The address of the author's picture; see [`MediaCommand::Pictures`].
     pub avatar: Option<String>,
     /// It mentions this account, rather than notifying as any message there does.
     pub mention: bool,

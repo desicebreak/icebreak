@@ -5,7 +5,7 @@ use icebreak_discord_proto::{
     ready::{Channel, Server},
 };
 use icebreak_protocol::chat::{
-    DiscordCommand, OnboardingData, OnboardingOption, OnboardingPrompt, VerificationAnswer,
+    OnboardingData, OnboardingOption, OnboardingPrompt, ServerCommand, VerificationAnswer,
     VerificationField, VerificationForm, VerificationKind,
 };
 
@@ -105,8 +105,8 @@ fn navigating_to_a_server_needing_onboarding_opens_the_flow_and_submits() {
     let mut app = onboarding_server(true, true);
     let effects = app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
     assert!(matches!(
-        effects.iter().find(|e| matches!(e, Effect::Backend(Command::Discord(DiscordCommand::LoadOnboarding { .. })))),
-        Some(Effect::Backend(Command::Discord(DiscordCommand::LoadOnboarding {
+        effects.iter().find(|e| matches!(e, Effect::Backend(Command::Server(ServerCommand::LoadOnboarding { .. })))),
+        Some(Effect::Backend(Command::Server(ServerCommand::LoadOnboarding {
             server,
             prompts: true,
             verification: true,
@@ -170,7 +170,7 @@ fn navigating_to_a_server_needing_onboarding_opens_the_flow_and_submits() {
 
     let effects = app.dispatch(Action::SubmitOnboarding);
     let submitted = effects.into_iter().find_map(|effect| match effect {
-        Effect::Backend(Command::Discord(DiscordCommand::SubmitOnboarding {
+        Effect::Backend(Command::Server(ServerCommand::SubmitOnboarding {
             server,
             onboarding,
             verification,
@@ -268,7 +268,7 @@ fn nothing_to_ask_does_not_load_again() {
     assert!(
         !effects.iter().any(|effect| matches!(
             effect,
-            Effect::Backend(Command::Discord(DiscordCommand::LoadOnboarding { .. }))
+            Effect::Backend(Command::Server(ServerCommand::LoadOnboarding { .. }))
         )),
         "loads once"
     );

@@ -41,7 +41,7 @@ fn the_new_divider_waits_for_the_newest_page_when_kept_messages_show_first() {
     assert!(!app.state.reading && !app.state.caught_up);
     assert!(matches!(
         app.dispatch(Action::Reading(true)).as_slice(),
-        [Effect::Backend(Command::MarkRead { room, .. })] if room == general
+        [Effect::Backend(Command::Room(RoomCommand::MarkRead { room, .. }))] if room == general
     ));
 
     // Without the newest page, it goes in from what's kept.
@@ -59,7 +59,7 @@ fn the_new_divider_waits_for_the_newest_page_when_kept_messages_show_first() {
     let effects = newest(&mut app, 200..=249);
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Around { room, .. })] if room == general
+        [Effect::Backend(Command::Room(RoomCommand::Around { room, .. }))] if room == general
     ));
     assert!(
         app.apply(window(general, Direction::Latest, true))
@@ -89,7 +89,7 @@ fn mark_as_read_on_the_unread_banner_reads_the_channel_and_takes_the_banner_away
     assert!(!app.state.caught_up, "the banner shows");
     assert!(matches!(
         app.dispatch(Action::MarkRead(general.into())).as_slice(),
-        [Effect::Backend(Command::MarkRead { room, .. })] if room == general
+        [Effect::Backend(Command::Room(RoomCommand::MarkRead { room, .. }))] if room == general
     ));
     assert!(app.state.caught_up, "the banner went");
     assert_eq!(
@@ -129,7 +129,10 @@ fn the_new_divider_marks_the_first_unread_message_until_the_channel_is_left() {
     assert!(
         !app.apply(unread_channel(true, 103))
             .iter()
-            .any(|effect| matches!(effect, Effect::Backend(Command::MarkRead { .. }))),
+            .any(|effect| matches!(
+                effect,
+                Effect::Backend(Command::Room(RoomCommand::MarkRead { .. }))
+            )),
         "news of the channel doesn't read it either"
     );
 
@@ -138,7 +141,7 @@ fn the_new_divider_marks_the_first_unread_message_until_the_channel_is_left() {
     app.dispatch(Action::Reading(false));
     assert!(matches!(
         app.dispatch(Action::Reading(true)).as_slice(),
-        [Effect::Backend(Command::MarkRead { room, .. })] if room == general
+        [Effect::Backend(Command::Room(RoomCommand::MarkRead { room, .. }))] if room == general
     ));
     assert!(app.state.caught_up);
 
@@ -199,7 +202,7 @@ fn mark_unread_reads_up_to_the_message_before_and_holds_until_the_channel_is_lef
     // Reads stay in Icebreak here, so this does too.
     assert!(matches!(
         app.dispatch(Action::MarkUnread("d:107".into())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::MarkUnread {
+        [Effect::Backend(Command::Room(RoomCommand::MarkUnread {
             room,
             last: 106,
             mentions: 1,
@@ -210,9 +213,12 @@ fn mark_unread_reads_up_to_the_message_before_and_holds_until_the_channel_is_lef
     // Discord says it's unread, and the newest message in view doesn't
     // read it while it shows.
     let reads = |effects: &[Effect]| {
-        effects
-            .iter()
-            .any(|effect| matches!(effect, Effect::Backend(Command::MarkRead { .. })))
+        effects.iter().any(|effect| {
+            matches!(
+                effect,
+                Effect::Backend(Command::Room(RoomCommand::MarkRead { .. }))
+            )
+        })
     };
     assert!(!reads(&app.apply(unread_channel(true, 106))));
     app.dispatch(Action::Reading(false));
@@ -233,7 +239,7 @@ fn a_channel_whose_new_messages_dont_show_reads_once_its_newest_came() {
     let reads = |effects: &[Effect]| {
         effects
             .iter()
-            .any(|effect| matches!(effect, Effect::Backend(Command::MarkRead { room, .. }) if room == general))
+            .any(|effect| matches!(effect, Effect::Backend(Command::Room(RoomCommand::MarkRead { room, .. })) if room == general))
     };
     let mut app = connected();
     // Discord's newest message is 104, deleted, of a kind Icebreak doesn't

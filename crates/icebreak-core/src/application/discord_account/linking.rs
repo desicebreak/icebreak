@@ -59,8 +59,8 @@ impl DiscordLinking for Application {
         let was_away = self.state.away_since.is_some();
         self.state.away_since = since;
         let mut effects = self.feed_quiet_since(since);
-        effects.push(Effect::Backend(Command::Discord(
-            DiscordCommand::Inactive {
+        effects.push(Effect::Backend(Command::Account(
+            AccountCommand::Inactive {
                 since,
                 show_idle,
                 idle_after_ms,
@@ -110,7 +110,7 @@ impl DiscordLinking for Application {
                 // A running Icebreak connects the account; one without Matrix
                 // signs in with it.
                 return if self.state.account.is_some() {
-                    vec![Effect::Backend(Command::Discord(DiscordCommand::Start))]
+                    vec![Effect::Backend(Command::Account(AccountCommand::Start))]
                 } else {
                     self.start(Start::Restore)
                 };

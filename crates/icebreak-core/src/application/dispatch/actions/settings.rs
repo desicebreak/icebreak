@@ -136,11 +136,11 @@ impl ActionsSettings for Application {
             Action::UnlinkDiscord => {
                 if self.state.discord_linked && self.state.account.is_some() {
                     // Only the active account, as logging out in Discord does.
-                    vec![Effect::Backend(Command::Discord(
+                    vec![Effect::Backend(Command::Account(
                         if self.state.discord_active.is_empty() {
-                            DiscordCommand::Unlink
+                            AccountCommand::Unlink
                         } else {
-                            DiscordCommand::RemoveAccount(self.state.discord_active.clone())
+                            AccountCommand::RemoveAccount(self.state.discord_active.clone())
                         },
                     ))]
                 } else {
@@ -174,8 +174,8 @@ impl ActionsSettings for Application {
                 if id == self.state.discord_active || !self.linked_account(&id) {
                     return vec![];
                 }
-                vec![Effect::Backend(Command::Discord(
-                    DiscordCommand::SwitchAccount(id),
+                vec![Effect::Backend(Command::Account(
+                    AccountCommand::SwitchAccount(id),
                 ))]
             }
             Action::LogOutDiscordAccount(id) => {
@@ -185,8 +185,8 @@ impl ActionsSettings for Application {
                 if !self.linked_account(&id) {
                     return vec![];
                 }
-                vec![Effect::Backend(Command::Discord(
-                    DiscordCommand::RemoveAccount(id),
+                vec![Effect::Backend(Command::Account(
+                    AccountCommand::RemoveAccount(id),
                 ))]
             }
             Action::OpenAddFriend => {

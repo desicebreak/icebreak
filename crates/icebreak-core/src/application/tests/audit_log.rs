@@ -90,7 +90,7 @@ fn lines(row: &AuditRow) -> Vec<String> {
 
 fn asked(effects: &[Effect]) -> Option<&AuditQuery> {
     match effects {
-        [Effect::Backend(Command::Discord(DiscordCommand::AuditLog { server, query }))]
+        [Effect::Backend(Command::Server(ServerCommand::AuditLog { server, query }))]
             if server == SERVER =>
         {
             Some(query)

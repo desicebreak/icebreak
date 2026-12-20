@@ -7,14 +7,14 @@ fn failed_sends_keep_the_draft_and_newer_drafts_survive_confirmation() {
     assert!(matches!(
         app.dispatch(Action::SetDraft("First".into())).as_slice(),
         [
-            Effect::Backend(Command::Typing { room: typing, typing: true }),
-            Effect::Backend(Command::SaveDraft { room, body }),
+            Effect::Backend(Command::Room(RoomCommand::Typing { room: typing, typing: true })),
+            Effect::Backend(Command::Room(RoomCommand::SaveDraft { room, body })),
         ] if typing == "dm" && room == "dm" && body == "First"
     ));
     assert!(app.dispatch(Action::SetDraft("First".into())).is_empty());
     assert!(matches!(
         send_command(app.dispatch(Action::Send)),
-        Command::Send { reply: None, .. }
+        Command::Room(RoomCommand::Send { reply: None, .. })
     ));
     assert!(app.dispatch(Action::Send).is_empty(), "one send at a time");
     app.apply(Event::SendResult {
@@ -76,7 +76,9 @@ fn a_reply_mentions_its_author_unless_switched_off() {
     ));
     app.dispatch(Action::ToggleReplyPing { aside: false });
     app.dispatch(Action::SetDraft("@silent hi".into()));
-    let Command::Send { body, options, .. } = send_command(app.dispatch(Action::Send)) else {
+    let Command::Room(RoomCommand::Send { body, options, .. }) =
+        send_command(app.dispatch(Action::Send))
+    else {
         unreachable!()
     };
     assert_eq!(body, "@silent hi", "Matrix has no silent messages");
@@ -114,7 +116,7 @@ fn replies_and_saved_drafts_share_one_composer() {
     assert!(matches!(app.state.compose(), Some(Compose::Reply { author, .. }) if author == "Bob"));
     assert!(matches!(
         send_command(app.dispatch(Action::Send)),
-        Command::Send { reply: Some(item), body, .. } if item == "e:$bob" && body == "Typed now"
+        Command::Room(RoomCommand::Send { reply: Some(item), body, .. }) if item == "e:$bob" && body == "Typed now"
     ));
     app.apply(Event::SendResult {
         room: "dm".into(),
@@ -197,7 +199,7 @@ fn a_reply_and_an_edit_are_open_together() {
     app.dispatch(Action::SetDraft("Hi".into()));
     assert!(matches!(
         send_command(app.dispatch(Action::Send)),
-        Command::Send { reply: Some(item), body, .. } if item == "e:$bob" && body == "Hi"
+        Command::Room(RoomCommand::Send { reply: Some(item), body, .. }) if item == "e:$bob" && body == "Hi"
     ));
     assert!(app.state.edit().is_some(), "sending doesn't touch the edit");
 }
@@ -247,7 +249,7 @@ fn saving_an_empty_edit_asks_whether_to_delete_the_message() {
     let effects = app.dispatch(Action::ConfirmDelete);
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Delete { item, .. })] if item == "e:$mine"
+        [Effect::Backend(Command::Room(RoomCommand::Delete { item, .. }))] if item == "e:$mine"
     ));
     assert!(app.state.edit().is_none());
 }

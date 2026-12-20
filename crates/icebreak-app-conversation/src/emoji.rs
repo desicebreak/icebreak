@@ -432,8 +432,8 @@ impl EmojiActions for Application {
             }
             None => favorites.push(name),
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::SetFavoriteEmojis(favorites.clone()),
+        vec![Effect::Backend(Command::Expressions(
+            ExpressionCommand::SetFavoriteEmojis(favorites.clone()),
         ))]
     }
 

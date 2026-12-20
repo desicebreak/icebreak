@@ -258,7 +258,7 @@ fn soundboard_settings_uploads_edits_and_deletes_respecting_permissions() {
     let effects = app.dispatch(Action::Soundboard(SoundInput::Save));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::SoundboardAdmin {
+        [Effect::Backend(Command::Server(ServerCommand::SoundboardAdmin {
             server,
             action,
         }))] if server == SERVER
@@ -281,7 +281,7 @@ fn soundboard_settings_uploads_edits_and_deletes_respecting_permissions() {
     let effects = app.dispatch(Action::Soundboard(SoundInput::PickFile(path.clone())));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::ServerSoundFile { path: p }))]
+        [Effect::Backend(Command::Server(ServerCommand::ServerSoundFile { path: p }))]
             if *p == path
     ));
     app.apply(Event::ServerSoundFile {
@@ -294,7 +294,7 @@ fn soundboard_settings_uploads_edits_and_deletes_respecting_permissions() {
     let effects = app.dispatch(Action::Soundboard(SoundInput::Save));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::SoundboardAdmin {
+        [Effect::Backend(Command::Server(ServerCommand::SoundboardAdmin {
             server,
             action,
         }))] if server == SERVER
@@ -326,7 +326,7 @@ fn soundboard_settings_uploads_edits_and_deletes_respecting_permissions() {
     assert_eq!(page(&app).sounds.len(), 1);
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::SoundboardAdmin {
+        [Effect::Backend(Command::Server(ServerCommand::SoundboardAdmin {
             server,
             action,
         }))] if server == SERVER && matches!(action.as_ref(), SoundAction::Delete(id) if id == "10")

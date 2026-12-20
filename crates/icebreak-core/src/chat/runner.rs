@@ -169,7 +169,7 @@ pub async fn run(
                 }
                 #[cfg(feature = "discord")]
                 Route::Discord => match command {
-                    Command::Discord(DiscordCommand::Start) => {
+                    Command::Account(AccountCommand::Start) => {
                         // Linking saved the login and made it the active one.
                         let replacing = discord.is_some();
                         connect_discord(&mut discord, &mut discord_error, &linked, &voice, &events);
@@ -178,7 +178,7 @@ pub async fn run(
                         }
                         send_discord_accounts(&events);
                     }
-                    Command::Discord(DiscordCommand::SwitchAccount(id)) => {
+                    Command::Account(AccountCommand::SwitchAccount(id)) => {
                         match icebreak_discord_api::token::switch(&id) {
                             Ok(()) => {
                                 connect_discord(
@@ -199,7 +199,7 @@ pub async fn run(
                         }
                         send_discord_accounts(&events);
                     }
-                    Command::Discord(DiscordCommand::RemoveAccount(id)) => {
+                    Command::Account(AccountCommand::RemoveAccount(id)) => {
                         let active = icebreak_discord_api::token::listing()
                             .ok()
                             .and_then(|listing| listing.active);
@@ -244,7 +244,7 @@ pub async fn run(
                         }
                         send_discord_accounts(&events);
                     }
-                    Command::Discord(DiscordCommand::Unlink) => {
+                    Command::Account(AccountCommand::Unlink) => {
                         let kept = unlink_discord(&mut discord, &linked, &voice);
                         discord_error = None;
                         let _ = events.send(Event::DiscordUnlinked);
@@ -272,7 +272,7 @@ pub async fn run(
                 }
                 #[cfg(not(feature = "matrix"))]
                 Route::Matrix => {
-                    if let Command::Logout = command {
+                    if let Command::Account(AccountCommand::Logout) = command {
                         // Only the active account logs out; another one, if
                         // linked, takes its place.
                         #[cfg(feature = "discord")]

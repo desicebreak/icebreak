@@ -1,6 +1,6 @@
 use super::*;
 use icebreak_discord_api::service::{Snapshot, Status};
-use icebreak_protocol::chat::{AuthorizedApp, ConnectedApps, DiscordCommand, LinkedAccount};
+use icebreak_protocol::chat::{AppsCommand, AuthorizedApp, ConnectedApps, LinkedAccount};
 
 fn spotify() -> LinkedAccount {
     LinkedAccount {
@@ -27,8 +27,8 @@ fn loaded() -> Application {
     let effects = app.dispatch(Action::LoadConnectedApps);
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::LoadConnectedApps
+        [Effect::Backend(Command::Apps(
+            AppsCommand::LoadConnectedApps
         ))]
     ));
     assert!(app.state.connected_apps.loading);
@@ -41,11 +41,11 @@ fn loaded() -> Application {
     app
 }
 
-fn backend(effects: &[Effect]) -> Vec<&DiscordCommand> {
+fn backend(effects: &[Effect]) -> Vec<&AppsCommand> {
     effects
         .iter()
         .filter_map(|effect| match effect {
-            Effect::Backend(Command::Discord(command)) => Some(command),
+            Effect::Backend(Command::Apps(command)) => Some(command),
             _ => None,
         })
         .collect()
@@ -71,7 +71,7 @@ fn a_switch_moves_at_once_and_back_if_discord_refuses() {
     });
     assert!(matches!(
         backend(&effects).as_slice(),
-        [DiscordCommand::SetLinkedAccount {
+        [AppsCommand::SetLinkedAccount {
             on_profile: Some(true),
             show_activity: None,
             ..
@@ -89,7 +89,7 @@ fn a_switch_moves_at_once_and_back_if_discord_refuses() {
     });
     assert!(matches!(
         backend(&effects).as_slice(),
-        [DiscordCommand::LoadConnectedApps]
+        [AppsCommand::LoadConnectedApps]
     ));
     let page = &app.state.connected_apps;
     assert!(page.busy.is_empty());
@@ -138,7 +138,7 @@ fn removes_an_account_and_deauthorizes_an_app_once_each() {
 
     assert!(matches!(
         backend(&app.dispatch(Action::Deauthorize("tok1".into()))).as_slice(),
-        [DiscordCommand::Deauthorize { id }] if id == "tok1"
+        [AppsCommand::Deauthorize { id }] if id == "tok1"
     ));
     assert!(app.dispatch(Action::Deauthorize("tok1".into())).is_empty());
     app.apply(Event::Deauthorized {
@@ -155,7 +155,7 @@ fn linking_opens_discords_sign_in_page_and_waits_for_the_account() {
     let effects = app.dispatch(Action::LinkAccount("steam".into()));
     assert!(matches!(
         backend(&effects).as_slice(),
-        [DiscordCommand::LinkAccount { kind }] if kind == "steam"
+        [AppsCommand::LinkAccount { kind }] if kind == "steam"
     ));
     // One at a time.
     assert!(
@@ -184,7 +184,7 @@ fn linking_opens_discords_sign_in_page_and_waits_for_the_account() {
     assert!(
         backend(&effects)
             .iter()
-            .any(|command| matches!(command, DiscordCommand::LoadConnectedApps))
+            .any(|command| matches!(command, AppsCommand::LoadConnectedApps))
     );
     let steam = LinkedAccount {
         id: "st1".into(),
@@ -210,6 +210,6 @@ fn a_closed_page_loads_nothing_when_the_links_change() {
     assert!(
         !backend(&effects)
             .iter()
-            .any(|command| matches!(command, DiscordCommand::LoadConnectedApps))
+            .any(|command| matches!(command, AppsCommand::LoadConnectedApps))
     );
 }

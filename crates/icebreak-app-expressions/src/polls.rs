@@ -107,10 +107,10 @@ impl PollsActions for Application {
             return vec![];
         }
         draft.posting = true;
-        vec![Effect::Backend(Command::SendPoll {
+        vec![Effect::Backend(Command::Room(RoomCommand::SendPoll {
             room: draft.room.clone(),
             poll: draft.poll(),
-        })]
+        }))]
     }
 
     fn poll_posted(&mut self, room: String, result: Result<(), String>) {
@@ -163,11 +163,11 @@ impl PollsActions for Application {
             });
             return vec![];
         }
-        vec![Effect::Backend(Command::Vote {
+        vec![Effect::Backend(Command::Room(RoomCommand::Vote {
             room,
             item,
             answers,
-        })]
+        }))]
     }
 
     fn ask_end_poll(&mut self, item: String) -> Vec<Effect> {
@@ -199,6 +199,9 @@ impl PollsActions for Application {
             });
             return vec![];
         }
-        vec![Effect::Backend(Command::EndPoll { room, item })]
+        vec![Effect::Backend(Command::Room(RoomCommand::EndPoll {
+            room,
+            item,
+        }))]
     }
 }

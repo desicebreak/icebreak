@@ -45,20 +45,20 @@ impl ReactionsWindow {
     pub fn page(&self, after: Option<String>) -> Command {
         let (room, item) = (self.room.clone(), self.item.clone());
         match self.key.parse() {
-            Ok(answer) if self.poll => Command::Voters {
+            Ok(answer) if self.poll => Command::Room(RoomCommand::Voters {
                 room,
                 item,
                 answer,
                 after,
                 limit: REACTOR_PAGE,
-            },
-            _ => Command::Reactors {
+            }),
+            _ => Command::Room(RoomCommand::Reactors {
                 room,
                 item,
                 key: self.key.clone(),
                 after,
                 limit: REACTOR_PAGE,
-            },
+            }),
         }
     }
 }

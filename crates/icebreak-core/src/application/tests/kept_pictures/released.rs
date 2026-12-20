@@ -9,7 +9,7 @@ fn released_discover_pictures_ignore_late_results_until_requested_again() {
         app.dispatch(Action::LoadPictures(vec![icon(i)]));
         let effects = app.dispatch(Action::ReleasePictures(vec![icon(i)]));
         assert!(matches!(effects.as_slice(),
-            [Effect::Backend(Command::Discord(DiscordCommand::CancelPictures(urls)))]
+            [Effect::Backend(Command::Media(MediaCommand::CancelPictures(urls)))]
                 if *urls == [icon(i)]
         ));
     }
@@ -32,7 +32,7 @@ fn custom_emoji_are_requested_only_for_nearby_messages_and_stale_views_are_ignor
         effects
             .into_iter()
             .flat_map(|effect| match effect {
-                Effect::Backend(Command::Discord(DiscordCommand::Pictures(urls))) => urls,
+                Effect::Backend(Command::Media(MediaCommand::Pictures(urls))) => urls,
                 _ => vec![],
             })
             .collect()

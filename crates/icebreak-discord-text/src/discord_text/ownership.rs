@@ -19,11 +19,11 @@ pub(super) fn command(
     events: &UnboundedSender<Event>,
 ) -> Option<Command> {
     let (server, work) = match command {
-        Command::Discord(DiscordCommand::DeleteServer { server }) => (server, Work::Delete),
-        Command::Discord(DiscordCommand::TransferServer { server, user, code }) => {
+        Command::Server(ServerCommand::DeleteServer { server }) => (server, Work::Delete),
+        Command::Server(ServerCommand::TransferServer { server, user, code }) => {
             (server, Work::Transfer { user, code })
         }
-        Command::Discord(DiscordCommand::SendServerPincode { server }) => (server, Work::Pincode),
+        Command::Server(ServerCommand::SendServerPincode { server }) => (server, Work::Pincode),
         other => return Some(other),
     };
     let (Ok(discord), Some(guild)) = (discord, discord::parse_server(&server)) else {

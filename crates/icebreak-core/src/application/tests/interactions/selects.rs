@@ -336,8 +336,7 @@ fn radio_checkbox_and_file_fields_fill_and_submit_as_discord_takes_them() {
         [PathBuf::from("/tmp/b.png"), PathBuf::from("/tmp/log.txt")]
     );
     let effects = app.dispatch(Action::SubmitModal);
-    let [Effect::Backend(Command::Discord(DiscordCommand::Interact(interaction)))] =
-        effects.as_slice()
+    let [Effect::Backend(Command::Apps(AppsCommand::Interact(interaction)))] = effects.as_slice()
     else {
         panic!("the form is sent");
     };

@@ -90,7 +90,8 @@ fn matrix_mentions_link_to_the_person() {
         .collect();
     assert_eq!(names, ["Sam"]);
     app.dispatch(Action::SetDraft("@Sam are you in?".into()));
-    let Command::Send { body, .. } = send_command(app.dispatch(Action::Send)) else {
+    let Command::Room(RoomCommand::Send { body, .. }) = send_command(app.dispatch(Action::Send))
+    else {
         unreachable!()
     };
     assert_eq!(body, "[Sam](https://matrix.to/#/@sam:test) are you in?");
@@ -118,8 +119,8 @@ fn local_substrings_leave_room_for_server_prefixes() {
     assert!(matches!(
         app.dispatch(Action::MentionQuery(Some(('@', "bo".into()))))
             .as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::SearchMembers { .. }
+        [Effect::Backend(Command::People(
+            PeopleCommand::SearchMembers { .. }
         ))]
     ));
     assert_eq!(app.state.mention_suggestions().len(), MENTION_SUGGESTIONS);
@@ -233,7 +234,7 @@ fn discord_mentions_search_the_server_and_name_roles() {
     // Few listed members match, so the server is searched, once per name.
     assert!(matches!(
         app.dispatch(Action::MentionQuery(Some(('@', "Bo".into())))).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::SearchMembers { query, .. }))] if query == "Bo"
+        [Effect::Backend(Command::People(PeopleCommand::SearchMembers { query, .. }))] if query == "Bo"
     ));
     assert!(
         app.dispatch(Action::MentionQuery(Some(('@', "bo".into()))))
@@ -267,7 +268,8 @@ fn discord_mentions_search_the_server_and_name_roles() {
     app.dispatch(Action::SetDraft(
         "@Bobby and @mods, look in #general :talk: :party:".into(),
     ));
-    let Command::Send { body, .. } = send_command(app.dispatch(Action::Send)) else {
+    let Command::Room(RoomCommand::Send { body, .. }) = send_command(app.dispatch(Action::Send))
+    else {
         unreachable!()
     };
     assert_eq!(body, "<@9> and <@&30>, look in <#11> <:talk:5> <a:party:6>");
@@ -282,7 +284,9 @@ fn discord_mentions_search_the_server_and_name_roles() {
     app.dispatch(Action::SetDraft(
         "@silent see https://a.example/p?utm_source=x&id=2".into(),
     ));
-    let Command::Send { body, options, .. } = send_command(app.dispatch(Action::Send)) else {
+    let Command::Room(RoomCommand::Send { body, options, .. }) =
+        send_command(app.dispatch(Action::Send))
+    else {
         unreachable!()
     };
     assert_eq!(body, "see https://a.example/p?id=2");

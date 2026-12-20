@@ -516,8 +516,8 @@ impl PluginsMoreActions for Application {
 
     fn plugins_activities(&mut self, id: u64, activities: Value) -> Vec<AppEffect> {
         let as_is = |id: u64| {
-            vec![AppEffect::Backend(Command::Discord(
-                icebreak_protocol::chat::DiscordCommand::PluginPresence {
+            vec![AppEffect::Backend(Command::Plugin(
+                icebreak_protocol::chat::PluginCommand::Presence {
                     id,
                     activities: None,
                 },

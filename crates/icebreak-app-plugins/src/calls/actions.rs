@@ -281,8 +281,8 @@ impl PluginsCallsActions for Application {
         let text = text.trim().to_owned();
         let emoji = emoji.filter(|emoji| !emoji.is_empty());
         let command = |status: Option<icebreak_model::chat::CustomStatus>| {
-            AppEffect::Backend(Command::Discord(
-                icebreak_protocol::chat::DiscordCommand::SetCustomStatus(status),
+            AppEffect::Backend(Command::Account(
+                icebreak_protocol::chat::AccountCommand::SetCustomStatus(status),
             ))
         };
         if text.is_empty() && emoji.is_none() {
@@ -368,8 +368,8 @@ impl PluginsCallsActions for Application {
                 "you don't have Manage Server in {server}, so a plugin can't pause its invites"
             ));
         }
-        Ok(vec![AppEffect::Backend(Command::Discord(
-            icebreak_protocol::chat::DiscordCommand::Invites {
+        Ok(vec![AppEffect::Backend(Command::Server(
+            icebreak_protocol::chat::ServerCommand::Invites {
                 server: server.to_owned(),
                 action: icebreak_protocol::chat::InvitesAction::Pause {
                     invites,
@@ -396,8 +396,8 @@ impl PluginsCallsActions for Application {
             image,
             icebreak_discord_text::discord_text::expressions::read_emoji,
         )?;
-        Ok(vec![AppEffect::Backend(Command::Discord(
-            icebreak_protocol::chat::DiscordCommand::Emoji {
+        Ok(vec![AppEffect::Backend(Command::Server(
+            icebreak_protocol::chat::ServerCommand::Emoji {
                 server: server.to_owned(),
                 action: icebreak_protocol::chat::EmojiAction::Upload { name, picture },
             },
@@ -432,8 +432,8 @@ impl PluginsCallsActions for Application {
             image,
             icebreak_discord_text::discord_text::expressions::read_sticker,
         )?;
-        Ok(vec![AppEffect::Backend(Command::Discord(
-            icebreak_protocol::chat::DiscordCommand::Stickers {
+        Ok(vec![AppEffect::Backend(Command::Server(
+            icebreak_protocol::chat::ServerCommand::Stickers {
                 server: server.to_owned(),
                 action: Box::new(icebreak_protocol::chat::StickerAction::Upload {
                     form: icebreak_protocol::chat::StickerForm {

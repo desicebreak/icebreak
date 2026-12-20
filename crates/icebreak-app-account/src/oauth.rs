@@ -38,9 +38,9 @@ impl OauthActions for Application {
         if self.state.preview {
             return vec![];
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::ResolveOAuth { query },
-        ))]
+        vec![Effect::Backend(Command::Apps(AppsCommand::ResolveOAuth {
+            query,
+        }))]
     }
 
     fn oauth_resolved(
@@ -124,8 +124,8 @@ impl OauthActions for Application {
         }
         dialog.authorizing = true;
         dialog.error = None;
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::AuthorizeOAuth {
+        vec![Effect::Backend(Command::Apps(
+            AppsCommand::AuthorizeOAuth {
                 query: preview.query.clone(),
                 guild: dialog.guild.clone().filter(|_| preview.guild_install),
             },

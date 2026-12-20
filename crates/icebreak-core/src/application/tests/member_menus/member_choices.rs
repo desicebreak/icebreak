@@ -140,7 +140,7 @@ fn roles_and_the_end_of_a_timeout_change_straight_from_the_menu() {
     };
     assert!(matches!(
         change("4", crew.clone()).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Member { server, user, change }))]
+        [Effect::Backend(Command::People(PeopleCommand::Member { server, user, change }))]
             if server == SERVER && user == "4" && *change == crew
     ));
     let leads = MemberChange::Role {
@@ -187,9 +187,7 @@ fn moderation_asks_first_with_a_reason() {
         ("Dave", Some(SERVER))
     );
     let sent = |effects: Vec<Effect>| match effects.as_slice() {
-        [Effect::Backend(Command::Discord(DiscordCommand::Member { change, .. }))] => {
-            change.clone()
-        }
+        [Effect::Backend(Command::People(PeopleCommand::Member { change, .. }))] => change.clone(),
         other => panic!("{:?}", other.len()),
     };
     assert_eq!(
@@ -255,7 +253,7 @@ fn nicknames_change_for_oneself_and_those_below() {
     assert_eq!(dialog.text.as_deref(), Some("Al"), "her nickname as it is");
     assert!(matches!(
         app.dispatch(Action::AnswerPerson("Alice".into())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Member { user, change: MemberChange::Nickname(nick), .. }))]
+        [Effect::Backend(Command::People(PeopleCommand::Member { user, change: MemberChange::Nickname(nick), .. }))]
             if user == "1" && nick == "Alice"
     ));
     app.dispatch(Action::ClosePersonDialog);
@@ -282,7 +280,7 @@ fn a_members_note_and_dm_need_no_dm_first() {
     let mut app = staff();
     assert!(matches!(
         app.dispatch(Action::AskPerson { user: "3".into(), ask: PersonAsk::Note, location: "ContextMenu" }).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Note { user }))] if user == "3"
+        [Effect::Backend(Command::People(PeopleCommand::Note { user }))] if user == "3"
     ));
     assert_eq!(app.state.person_dialog.as_ref().unwrap().name, "Cara");
     app.dispatch(Action::ClosePersonDialog);
@@ -294,6 +292,6 @@ fn a_members_note_and_dm_need_no_dm_first() {
     assert!(app.state.person_dialog.is_none(), "Cara isn't a friend");
     assert!(matches!(
         app.dispatch(Action::MessagePerson("3".into())).as_slice(),
-        [Effect::Backend(Command::StartDm { id, discord: true })] if id == "3"
+        [Effect::Backend(Command::People(PeopleCommand::StartDm { id, discord: true }))] if id == "3"
     ));
 }

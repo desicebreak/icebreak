@@ -6,7 +6,7 @@ pub(super) fn call_requests(
     previews: &SharedPreviews,
     events: &UnboundedSender<Event>,
 ) -> Option<Command> {
-    if let Command::Discord(DiscordCommand::CallRegions) = command {
+    if let Command::Room(RoomCommand::CallRegions) = command {
         match discord {
             Ok(discord) => {
                 let (discord, events) = (discord.clone(), events.clone());
@@ -24,7 +24,7 @@ pub(super) fn call_requests(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::SetCallRegion { room, region }) = command {
+    if let Command::Room(RoomCommand::SetCallRegion { room, region }) = command {
         if let (Ok(discord), Some((guild, channel))) = (discord, discord::parse_room(&room))
             && guild == icebreak_discord_proto::ready::PRIVATE
         {
@@ -40,7 +40,7 @@ pub(super) fn call_requests(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::DeclineCall { room }) = command {
+    if let Command::Room(RoomCommand::DeclineCall { room }) = command {
         if let (Ok(discord), Some((_, channel))) = (discord, discord::parse_room(&room)) {
             let (discord, events, channel) = (discord.clone(), events.clone(), channel.to_owned());
             // The call stops ringing when Discord confirms it.
@@ -55,7 +55,7 @@ pub(super) fn call_requests(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::AnswerRequest { room, accept }) = command {
+    if let Command::People(PeopleCommand::AnswerRequest { room, accept }) = command {
         match (discord, discord::parse_room(&room)) {
             (Ok(discord), Some((_, channel))) => {
                 let (discord, events, channel) =
@@ -82,7 +82,7 @@ pub(super) fn call_requests(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::Pins { room }) = command {
+    if let Command::Room(RoomCommand::Pins { room }) = command {
         let place = discord::parse_room(&room)
             .map(|(guild, channel)| (guild.to_owned(), channel.to_owned()));
         match (discord, place) {
@@ -121,7 +121,7 @@ pub(super) fn call_requests(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::RecentMentions(query)) = command {
+    if let Command::Room(RoomCommand::RecentMentions(query)) = command {
         match discord {
             Ok(discord) => {
                 let (discord, events) = (discord.clone(), events.clone());

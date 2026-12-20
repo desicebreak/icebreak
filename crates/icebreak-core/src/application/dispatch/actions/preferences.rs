@@ -34,8 +34,8 @@ impl ActionsPreferences for Application {
                 else {
                     return vec![];
                 };
-                vec![Effect::Backend(Command::Discord(
-                    DiscordCommand::FileServer {
+                vec![Effect::Backend(Command::Server(
+                    ServerCommand::FileServer {
                         server: server.to_owned(),
                         source_folder: source_folder.is_some(),
                         target: id.to_owned(),
@@ -51,8 +51,8 @@ impl ActionsPreferences for Application {
                 {
                     return vec![];
                 }
-                vec![Effect::Backend(Command::Discord(
-                    DiscordCommand::SetStatus(status),
+                vec![Effect::Backend(Command::Account(
+                    AccountCommand::SetStatus(status),
                 ))]
             }
             Action::ShowGame(shown) => {
@@ -64,7 +64,7 @@ impl ActionsPreferences for Application {
                 }
                 // The switch moves at once; a refusal moves it back.
                 self.state.discord_show_game = shown;
-                vec![Effect::Backend(Command::Discord(DiscordCommand::ShowGame(
+                vec![Effect::Backend(Command::Account(AccountCommand::ShowGame(
                     shown,
                 )))]
             }
@@ -78,16 +78,16 @@ impl ActionsPreferences for Application {
                     return vec![];
                 }
                 self.state.soundboard_volume = volume;
-                vec![Effect::Backend(Command::Discord(
-                    DiscordCommand::SoundboardVolume(volume),
+                vec![Effect::Backend(Command::Expressions(
+                    ExpressionCommand::SoundboardVolume(volume),
                 ))]
             }
             Action::LoadSoundCatalog => {
                 if self.state.preview || self.state.discord_user.is_none() {
                     return vec![];
                 }
-                vec![Effect::Backend(Command::Discord(
-                    DiscordCommand::SoundCatalog,
+                vec![Effect::Backend(Command::Expressions(
+                    ExpressionCommand::SoundCatalog,
                 ))]
             }
             Action::SetJoinSound { server, sound } => {
@@ -118,8 +118,8 @@ impl ActionsPreferences for Application {
                         guild: guild.clone(),
                     });
                 }
-                vec![Effect::Backend(Command::Discord(
-                    DiscordCommand::SetJoinSound { server, sound },
+                vec![Effect::Backend(Command::Expressions(
+                    ExpressionCommand::SetJoinSound { server, sound },
                 ))]
             }
             Action::FoldedCategories(folded) => {
@@ -253,7 +253,7 @@ impl ActionsPreferences for Application {
                 .clone()
                 .filter(|_| self.state.member_rows.is_some())
                 .map(|room| {
-                    Effect::Backend(Command::Discord(DiscordCommand::MemberRows {
+                    Effect::Backend(Command::People(PeopleCommand::MemberRows {
                         room,
                         first,
                         last,

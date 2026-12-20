@@ -78,7 +78,7 @@ pub struct ChatRoom {
     /// A Discord DM call here is ringing this account.
     pub incoming: bool,
     /// The address of a Discord DM's picture: the other person's avatar or
-    /// the group's icon. See [`DiscordCommand::Pictures`].
+    /// the group's icon. See [`MediaCommand::Pictures`].
     pub avatar: Option<String>,
     /// When a group DM has no custom icon and more than two members, the two
     /// members whose overlapping avatars form its fallback icon.
@@ -231,7 +231,7 @@ pub struct FriendRequest {
     /// Their Discord user id.
     pub id: String,
     pub name: String,
-    /// The address of their avatar; see [`DiscordCommand::Pictures`].
+    /// The address of their avatar; see [`MediaCommand::Pictures`].
     pub avatar: Option<String>,
     /// Sent to this account, rather than by it.
     pub incoming: bool,
@@ -247,7 +247,7 @@ pub struct Blocked {
     pub name: String,
     /// Their username, such as `ann`, when their name is a display name.
     pub username: Option<String>,
-    /// The address of their avatar; see [`DiscordCommand::Pictures`].
+    /// The address of their avatar; see [`MediaCommand::Pictures`].
     pub avatar: Option<String>,
 }
 
@@ -259,7 +259,7 @@ pub struct Friend {
     /// The nickname this account gave them, else their name.
     pub name: String,
     pub nickname: Option<String>,
-    /// The address of their avatar; see [`DiscordCommand::Pictures`].
+    /// The address of their avatar; see [`MediaCommand::Pictures`].
     pub avatar: Option<String>,
     /// The address of the decoration they wear around it.
     pub decoration: Option<Arc<str>>,

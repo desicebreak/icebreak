@@ -77,9 +77,9 @@ impl DiscordFriends for Application {
         }
         dialog.sending = true;
         dialog.outcome = None;
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::AddFriend { username },
-        ))]
+        vec![Effect::Backend(Command::People(PeopleCommand::AddFriend {
+            username,
+        }))]
     }
 
     fn change_username(&mut self, username: String, password: String) -> Vec<Effect> {
@@ -101,8 +101,8 @@ impl DiscordFriends for Application {
         }
         self.state.username_saving = true;
         self.state.username_error = None;
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::ChangeUsername { username, password },
+        vec![Effect::Backend(Command::Account(
+            AccountCommand::ChangeUsername { username, password },
         ))]
     }
 
@@ -161,8 +161,8 @@ impl DiscordFriends for Application {
     fn answer_request(&self, accept: bool) -> Vec<Effect> {
         match self.state.selected_room() {
             Some(room) if room.request && self.state.discord_online => {
-                vec![Effect::Backend(Command::Discord(
-                    DiscordCommand::AnswerRequest {
+                vec![Effect::Backend(Command::People(
+                    PeopleCommand::AnswerRequest {
                         room: room.id.clone(),
                         accept,
                     },
@@ -197,7 +197,7 @@ impl DiscordFriends for Application {
             ..Default::default()
         }));
         if fetch {
-            vec![Effect::Backend(Command::Discord(DiscordCommand::Profile {
+            vec![Effect::Backend(Command::People(PeopleCommand::Profile {
                 room,
                 user: person,
                 effect: self.state.cosmetics.effects,
@@ -221,8 +221,8 @@ impl DiscordFriends for Application {
         };
         editor.saving = true;
         editor.error = None;
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::SetCustomStatus(status),
+        vec![Effect::Backend(Command::Account(
+            AccountCommand::SetCustomStatus(status),
         ))]
     }
 
@@ -235,8 +235,8 @@ impl DiscordFriends for Application {
         if self.state.discord_user.is_none() || self.state.preview {
             return vec![];
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::Relationship {
+        vec![Effect::Backend(Command::People(
+            PeopleCommand::Relationship {
                 user,
                 change,
                 location,
@@ -307,7 +307,7 @@ impl DiscordFriends for Application {
             choice: 0,
         });
         if ask == PersonAsk::Note {
-            vec![Effect::Backend(Command::Discord(DiscordCommand::Note {
+            vec![Effect::Backend(Command::People(PeopleCommand::Note {
                 user,
             }))]
         } else {
@@ -322,8 +322,8 @@ impl DiscordFriends for Application {
         let Some(room) = self.state.selected.clone() else {
             return vec![];
         };
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::RemoveFromGroup { room, user },
+        vec![Effect::Backend(Command::People(
+            PeopleCommand::RemoveFromGroup { room, user },
         ))]
     }
 
@@ -344,8 +344,8 @@ impl DiscordFriends for Application {
                 self.state.person_dialog = None;
                 return self.call_person(user);
             }
-            PersonAsk::Note => DiscordCommand::SetNote { user, note: text },
-            PersonAsk::Nickname => DiscordCommand::SetNickname {
+            PersonAsk::Note => PeopleCommand::SetNote { user, note: text },
+            PersonAsk::Nickname => PeopleCommand::SetNickname {
                 user,
                 nickname: text,
             },
@@ -363,7 +363,7 @@ impl DiscordFriends for Application {
                 let Some(room) = dialog.server.clone() else {
                     return vec![];
                 };
-                DiscordCommand::TransferGroupOwnership { room, user }
+                PeopleCommand::TransferGroupOwnership { room, user }
             }
             PersonAsk::ServerNickname | PersonAsk::Timeout | PersonAsk::Kick | PersonAsk::Ban => {
                 let Some(server) = dialog.server.clone() else {
@@ -371,7 +371,7 @@ impl DiscordFriends for Application {
                 };
                 let change =
                     icebreak_app_state::state::members::change(dialog.ask, dialog.choice, text);
-                DiscordCommand::Member {
+                PeopleCommand::Member {
                     server,
                     user,
                     change,
@@ -380,7 +380,7 @@ impl DiscordFriends for Application {
         };
         dialog.saving = true;
         dialog.error = None;
-        vec![Effect::Backend(Command::Discord(command))]
+        vec![Effect::Backend(Command::from(command))]
     }
 
     fn load_recent_mentions(&mut self, query: icebreak_model::chat::MentionsQuery) -> Vec<Effect> {
@@ -397,9 +397,9 @@ impl DiscordFriends for Application {
             return vec![];
         }
         tracing::info!(?query, "asking for recent mentions");
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::RecentMentions(query),
-        ))]
+        vec![Effect::Backend(Command::Room(RoomCommand::RecentMentions(
+            query,
+        )))]
     }
 
     fn recent_mentions_came(

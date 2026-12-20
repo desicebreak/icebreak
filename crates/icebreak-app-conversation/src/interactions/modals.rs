@@ -251,7 +251,7 @@ impl InteractionsModalActions for Application {
                 guild,
             },
         );
-        vec![Effect::Backend(Command::Discord(DiscordCommand::Interact(
+        vec![Effect::Backend(Command::Apps(AppsCommand::Interact(
             Box::new(interaction),
         )))]
     }

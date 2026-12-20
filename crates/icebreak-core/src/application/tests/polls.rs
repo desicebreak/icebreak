@@ -131,7 +131,7 @@ fn a_poll_is_made_in_discords_dialog_where_polls_may_go() {
     };
     assert!(matches!(
         posted.as_slice(),
-        [Effect::Backend(Command::SendPoll { room, poll })] if *room == general && *poll == expected
+        [Effect::Backend(Command::Room(RoomCommand::SendPoll { room, poll }))] if *room == general && *poll == expected
     ));
     assert!(draft(&app).posting && !draft(&app).can_post());
     assert!(app.dispatch(Action::PostPoll).is_empty(), "once");
@@ -186,12 +186,12 @@ fn votes_go_to_discord_and_the_window_lists_who_voted() {
 
     assert!(matches!(
         vote(&mut app, "e:$poll", vec![2]).as_slice(),
-        [Effect::Backend(Command::Vote { item, answers, .. })] if item == "e:$poll" && answers == &[2]
+        [Effect::Backend(Command::Room(RoomCommand::Vote { item, answers, .. }))] if item == "e:$poll" && answers == &[2]
     ));
     // Taking it back votes for none.
     assert!(matches!(
         vote(&mut app, "e:$poll", vec![]).as_slice(),
-        [Effect::Backend(Command::Vote { answers, .. })] if answers.is_empty()
+        [Effect::Backend(Command::Room(RoomCommand::Vote { answers, .. }))] if answers.is_empty()
     ));
     // One answer only, of those it has, while it's open.
     assert!(vote(&mut app, "e:$poll", vec![1, 2]).is_empty());
@@ -208,7 +208,7 @@ fn votes_go_to_discord_and_the_window_lists_who_voted() {
     app.dispatch(Action::AskEndPoll("e:$poll".into()));
     assert!(matches!(
         app.dispatch(Action::EndPoll).as_slice(),
-        [Effect::Backend(Command::EndPoll { item, .. })] if item == "e:$poll"
+        [Effect::Backend(Command::Room(RoomCommand::EndPoll { item, .. }))] if item == "e:$poll"
     ));
     assert!(app.state.confirm_end_poll.is_none());
 
@@ -219,12 +219,12 @@ fn votes_go_to_discord_and_the_window_lists_who_voted() {
             answer: None
         })
         .as_slice(),
-        [Effect::Backend(Command::Voters {
+        [Effect::Backend(Command::Room(RoomCommand::Voters {
             answer: 1,
             after: None,
             limit: 100,
             ..
-        })]
+        }))]
     ));
     let ids: Vec<u64> = app
         .state
@@ -253,6 +253,9 @@ fn votes_go_to_discord_and_the_window_lists_who_voted() {
     assert!(app.dispatch(Action::RemoveReactor("a".into())).is_empty());
     assert!(matches!(
         app.dispatch(Action::ShowReactors("2".into())).as_slice(),
-        [Effect::Backend(Command::Voters { answer: 2, .. })]
+        [Effect::Backend(Command::Room(RoomCommand::Voters {
+            answer: 2,
+            ..
+        }))]
     ));
 }

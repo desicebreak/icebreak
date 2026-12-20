@@ -164,7 +164,7 @@ fn someone_elses_lists_are_asked_for_only_when_a_full_profiles_tab_opens() {
     );
 
     let asked = app.dispatch(Action::OpenProfileTab(ProfileTab::Board));
-    let [Effect::Backend(Command::Discord(DiscordCommand::ProfileBoard { user, widgets }))] =
+    let [Effect::Backend(Command::People(PeopleCommand::ProfileBoard { user, widgets }))] =
         asked.as_slice()
     else {
         panic!("it should ask for the names on the board");
@@ -222,7 +222,7 @@ fn recent_activity_is_asked_for_once_when_the_activity_tab_opens() {
     let asked = app.dispatch(Action::OpenProfileTab(ProfileTab::Activity));
     assert!(matches!(
         asked.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::ProfileRecent { user }))] if user == "2"
+        [Effect::Backend(Command::People(PeopleCommand::ProfileRecent { user }))] if user == "2"
     ));
     assert!(
         app.dispatch(Action::OpenProfileTab(ProfileTab::Activity))
@@ -291,7 +291,7 @@ fn an_activity_buttons_link_comes_from_the_presence_then_the_activity_then_disco
         effects
             .iter()
             .filter_map(|effect| match effect {
-                Effect::Backend(Command::Discord(DiscordCommand::ActivityLinks {
+                Effect::Backend(Command::People(PeopleCommand::ActivityLinks {
                     user,
                     session,
                     application,

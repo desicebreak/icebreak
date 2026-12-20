@@ -99,7 +99,7 @@ fn moved(
         effects = app.dispatch(Action::AnswerMoveSync(Some(false)));
     }
     let [
-        Effect::Backend(Command::Discord(DiscordCommand::MoveChannels {
+        Effect::Backend(Command::Server(ServerCommand::MoveChannels {
             server,
             placements,
             lock: None,
@@ -229,7 +229,7 @@ fn moving_a_channel_into_a_category_asks_to_take_its_permissions() {
     );
     let effects = app.dispatch(Action::AnswerMoveSync(Some(true)));
     let [
-        Effect::Backend(Command::Discord(DiscordCommand::MoveChannels {
+        Effect::Backend(Command::Server(ServerCommand::MoveChannels {
             lock, placements, ..
         })),
     ] = &effects[..]

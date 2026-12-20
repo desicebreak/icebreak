@@ -54,7 +54,9 @@ impl SessionActions for Application {
         }
         self.state.busy = true;
         self.state.notice = Some("Recovering encryption keys...".into());
-        vec![Effect::Backend(Command::Recover(key))]
+        vec![Effect::Backend(Command::Account(AccountCommand::Recover(
+            key,
+        )))]
     }
 
     fn logout(&mut self) -> Vec<Effect> {
@@ -67,7 +69,7 @@ impl SessionActions for Application {
         } else if self.state.account.is_some() {
             self.state.busy = true;
             self.state.notice = Some("Signing out...".into());
-            vec![Effect::Backend(Command::Logout)]
+            vec![Effect::Backend(Command::Account(AccountCommand::Logout))]
         } else {
             vec![]
         }
@@ -76,31 +78,34 @@ impl SessionActions for Application {
     fn backend_failed(&mut self, command: &Command) {
         match command {
             // A missing picture leaves an initial; it says nothing new.
-            Command::Discord(DiscordCommand::Pictures(_) | DiscordCommand::CancelPictures(_)) => {
+            Command::Media(MediaCommand::Pictures(_) | MediaCommand::CancelPictures(_)) => {
                 return;
             }
             Command::Voice(_) => {
                 self.state.voice.error = Some("Voice is unavailable. Reconnect and retry.".into());
                 return;
             }
-            Command::Send { room, .. } | Command::Edit { room, .. } => {
+            Command::Room(RoomCommand::Send { room, .. })
+            | Command::Room(RoomCommand::Edit { room, .. }) => {
                 if self.state.sending.as_ref() == Some(room) {
                     self.state.sending = None;
                 }
             }
-            Command::Earlier(room) => {
+            Command::Room(RoomCommand::Earlier(room)) => {
                 if self.state.selected.as_ref() == Some(room) {
                     self.state.loading_history = false;
                     self.state.history_failed = true;
                 }
             }
-            Command::StartDm { .. } => {
+            Command::People(PeopleCommand::StartDm { .. }) => {
                 if let Some(new_dm) = &mut self.state.new_dm {
                     new_dm.starting = false;
                 }
                 self.starting_dm = false;
             }
-            Command::Recover(_) | Command::RefreshTrust | Command::Logout => {
+            Command::Account(AccountCommand::Recover(_))
+            | Command::Account(AccountCommand::RefreshTrust)
+            | Command::Account(AccountCommand::Logout) => {
                 self.state.busy = false;
             }
             _ => {}

@@ -245,8 +245,9 @@ impl Client {
                     self.backend = Some(backend);
                     self.events = Some(events);
                 }
-                Effect::Backend(icebreak_protocol::chat::Command::Typing { .. })
-                    if !self.share_typing => {}
+                Effect::Backend(icebreak_protocol::chat::Command::Room(
+                    icebreak_protocol::chat::RoomCommand::Typing { .. },
+                )) if !self.share_typing => {}
                 Effect::Backend(command) => {
                     let result = match &self.backend {
                         Some(backend) => backend.send(command),

@@ -52,7 +52,7 @@ pub trait JoinActions {
     /// Opens the invite the dialog shows in the browser, where Discord's
     /// web app joins it, and its channel here once the server lists; or
     /// opens the server for a member. Accounts were signed out everywhere
-    /// after an in-app join, so `DiscordCommand::JoinServer`, with the
+    /// after an in-app join, so `ServerCommand::JoinServer`, with the
     /// captcha step and the onboarding it opens below, is left unreached
     /// until it matches Discord's client.
     fn join_server(&mut self) -> Vec<Effect>;
@@ -119,8 +119,8 @@ impl JoinActions for Application {
             discover.loading = false;
             return vec![];
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::DiscoverServers {
+        vec![Effect::Backend(Command::Server(
+            ServerCommand::DiscoverServers {
                 category,
                 query,
                 offset,
@@ -253,8 +253,8 @@ impl JoinActions for Application {
             }
             Some(path) => {
                 dialog.reading_icon = true;
-                vec![Effect::Backend(Command::Discord(
-                    DiscordCommand::ReadServerCreateIcon(path),
+                vec![Effect::Backend(Command::Server(
+                    ServerCommand::ReadServerCreateIcon(path),
                 ))]
             }
         }
@@ -291,8 +291,8 @@ impl JoinActions for Application {
         dialog.creating = true;
         dialog.error = None;
         let icon = dialog.icon.clone();
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::CreateServer { name, icon },
+        vec![Effect::Backend(Command::Server(
+            ServerCommand::CreateServer { name, icon },
         ))]
     }
 
@@ -511,8 +511,8 @@ impl JoinHelpers for Application {
         if self.state.preview {
             return vec![];
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::ResolveInvite { code, typed },
+        vec![Effect::Backend(Command::Server(
+            ServerCommand::ResolveInvite { code, typed },
         ))]
     }
 

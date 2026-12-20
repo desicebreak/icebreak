@@ -317,7 +317,7 @@ fn a_reaction_takes_every_shape_and_adds_only_when_asked() {
             add,
         };
     let sent = |effects: &[AppEffect]| match effects {
-        [AppEffect::Backend(Command::React { key, .. })] => Some(key.clone()),
+        [AppEffect::Backend(Command::Room(RoomCommand::React { key, .. }))] => Some(key.clone()),
         _ => None,
     };
     for shape in ["pog:10", "<a:pog:10>", "a:pog:10", ":pog:"] {

@@ -16,7 +16,7 @@ fn a_linked_discord_profile_loads_for_someone_not_listed() {
     assert!(
         effects.iter().any(|effect| matches!(
             effect,
-            Effect::Backend(Command::Discord(DiscordCommand::Profile { room, user, .. }))
+            Effect::Backend(Command::People(PeopleCommand::Profile { room, user, .. }))
                 if room == "discord:10:11" && user == "4242"
         )),
         "Discord's profile is fetched"
@@ -114,7 +114,7 @@ fn matrix_profiles_show_what_the_member_list_knows() {
     assert!(
         !effects.iter().any(|effect| matches!(
             effect,
-            Effect::Backend(Command::Discord(DiscordCommand::Profile { .. }))
+            Effect::Backend(Command::People(PeopleCommand::Profile { .. }))
         )),
         "Matrix has nothing more to fetch"
     );
@@ -234,7 +234,7 @@ fn profile_switches_that_are_off_ask_for_nothing() {
         }));
         let effects = app.dispatch(Action::ShowDmProfile("discord:@me:30".into()));
         let effect = effects.iter().find_map(|effect| match effect {
-            Effect::Backend(Command::Discord(DiscordCommand::Profile {
+            Effect::Backend(Command::People(PeopleCommand::Profile {
                 effect,
                 frame,
                 badges,
@@ -325,7 +325,7 @@ fn discord_profiles_load_the_rest_from_discord() {
     assert!(
         effects.iter().any(|effect| matches!(
             effect,
-            Effect::Backend(Command::Discord(DiscordCommand::Profile { room, user, .. })) if room == "discord:@me:30" && user == "7"
+            Effect::Backend(Command::People(PeopleCommand::Profile { room, user, .. })) if room == "discord:@me:30" && user == "7"
         )),
         "Discord's profile is fetched"
     );
@@ -355,7 +355,7 @@ fn discord_profiles_load_the_rest_from_discord() {
     assert!(
         effects.iter().any(|effect| matches!(
             effect,
-            Effect::Backend(Command::Discord(DiscordCommand::Pictures(urls))) if urls.iter().any(|url| url == "ann-banner.png")
+            Effect::Backend(Command::Media(MediaCommand::Pictures(urls))) if urls.iter().any(|url| url == "ann-banner.png")
         )),
         "the banner downloads"
     );

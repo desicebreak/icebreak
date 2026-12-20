@@ -119,6 +119,6 @@ pub struct CustomEmoji {
     /// own server's still ones. The emoji picker shows the others greyed, as
     /// Discord's does.
     pub usable: bool,
-    /// The address of its picture; see [`DiscordCommand::Pictures`].
+    /// The address of its picture; see [`MediaCommand::Pictures`].
     pub picture: String,
 }

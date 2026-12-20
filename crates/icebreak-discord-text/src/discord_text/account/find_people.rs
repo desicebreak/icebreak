@@ -7,7 +7,7 @@ pub(super) fn find_people(
     events: &UnboundedSender<Event>,
 ) -> Option<Command> {
     // Matrix looks for people too.
-    if let Command::FindPeople { query } = &command {
+    if let Command::People(PeopleCommand::FindPeople { query }) = &command {
         if let Ok(discord) = discord {
             let people = discord
                 .find_people(query)
@@ -32,7 +32,7 @@ pub(super) fn find_people(
         }
         return None;
     }
-    if let Command::StartDm { id, discord: true } = command {
+    if let Command::People(PeopleCommand::StartDm { id, discord: true }) = command {
         let discord = match discord {
             Ok(discord) => discord,
             Err(why) => {
@@ -51,7 +51,7 @@ pub(super) fn find_people(
         });
         return None;
     }
-    if let Command::Discord(DiscordCommand::RoleMembers { room, role }) = command {
+    if let Command::People(PeopleCommand::RoleMembers { room, role }) = command {
         if let (Ok(discord), Some((guild, _))) = (discord, discord::parse_room(&room)) {
             let snapshot = discord.snapshots().borrow().clone();
             let server = snapshot.servers.iter().find(|server| server.id == guild);
@@ -98,7 +98,7 @@ pub(super) fn find_people(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::SearchMembers { room, query }) = command {
+    if let Command::People(PeopleCommand::SearchMembers { room, query }) = command {
         if let (Ok(discord), Some((guild, _))) = (discord, discord::parse_room(&room))
             && guild != icebreak_discord_proto::ready::PRIVATE
         {
@@ -155,13 +155,13 @@ pub(super) fn find_people(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::MemberRows { room, first, last }) = command {
+    if let Command::People(PeopleCommand::MemberRows { room, first, last }) = command {
         if let (Ok(discord), Some((guild, channel))) = (discord, discord::parse_room(&room)) {
             discord.member_rows(guild, channel, first, last);
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::ActivityFeed) = command {
+    if let Command::People(PeopleCommand::ActivityFeed) = command {
         match discord {
             Ok(discord) => {
                 tokio::spawn(activity_feed(discord.clone(), events.clone()));
@@ -172,7 +172,7 @@ pub(super) fn find_people(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::ActivityPeople { room, users }) = command {
+    if let Command::People(PeopleCommand::ActivityPeople { room, users }) = command {
         if let (Ok(discord), Some((guild, channel))) = (discord, discord::parse_room(&room)) {
             let (discord, events) = (discord.clone(), events.clone());
             let (guild, channel) = (guild.to_owned(), channel.to_owned());

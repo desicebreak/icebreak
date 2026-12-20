@@ -110,7 +110,7 @@ fn discord_channels_and_categories_are_made_changed_and_deleted_from_their_menus
     );
     assert!(matches!(
         app.dispatch(Action::SaveChannel { kind: ChannelKind::Text, settings: named(" Plans  For Later ") }).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::CreateChannel {
+        [Effect::Backend(Command::Server(ServerCommand::CreateChannel {
             server, kind: ChannelKind::Text, parent: None, copy_of: None, settings
         }))] if server == "discord:10" && settings.name == "plans-for-later"
     ));
@@ -133,7 +133,7 @@ fn discord_channels_and_categories_are_made_changed_and_deleted_from_their_menus
     );
     assert!(matches!(
         app.dispatch(Action::SaveChannel { kind: ChannelKind::Voice, settings: named("Hang Out") }).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::CreateChannel {
+        [Effect::Backend(Command::Server(ServerCommand::CreateChannel {
             kind: ChannelKind::Voice, settings, ..
         }))] if settings.name == "Hang Out"
     ));
@@ -165,7 +165,7 @@ fn discord_channels_and_categories_are_made_changed_and_deleted_from_their_menus
     assert!(
         matches!(
             app.dispatch(Action::SaveChannel { kind: ChannelKind::Voice, settings: named("Games Night") }).as_slice(),
-            [Effect::Backend(Command::Discord(DiscordCommand::CreateChannel {
+            [Effect::Backend(Command::Server(ServerCommand::CreateChannel {
                 kind: ChannelKind::Category, settings, ..
             }))] if settings.name == "Games Night"
         ),
@@ -178,7 +178,7 @@ fn discord_channels_and_categories_are_made_changed_and_deleted_from_their_menus
     let general = "discord:10:11".to_owned();
     assert!(matches!(
         app.dispatch(Action::OpenChannelSettings(general.clone())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::ChannelSettings { room, .. }))] if *room == general
+        [Effect::Backend(Command::Server(ServerCommand::ChannelSettings { room, .. }))] if *room == general
     ));
     let input = |app: &mut Application, input| app.dispatch(Action::ChannelSettings(input));
     assert!(
@@ -214,7 +214,7 @@ fn discord_channels_and_categories_are_made_changed_and_deleted_from_their_menus
     );
     assert!(matches!(
         input(&mut app, ChannelInput::Save).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::EditChannel {
+        [Effect::Backend(Command::Server(ServerCommand::EditChannel {
             room, kind: ChannelKind::Text, settings, change_region: false
         }))] if *room == general && settings.slowmode == 30 && settings.topic == "Say hi"
             && settings.name == "general-chat"
@@ -247,7 +247,7 @@ fn discord_channels_and_categories_are_made_changed_and_deleted_from_their_menus
     );
     assert!(matches!(
         app.dispatch(Action::SaveChannel { kind: ChannelKind::Text, settings: named("general") }).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::CreateChannel {
+        [Effect::Backend(Command::Server(ServerCommand::CreateChannel {
             copy_of: Some(copy), kind: ChannelKind::Text, ..
         }))] if *copy == general
     ));
@@ -257,7 +257,7 @@ fn discord_channels_and_categories_are_made_changed_and_deleted_from_their_menus
     )));
     assert!(matches!(
         app.dispatch(Action::SaveChannel { kind: ChannelKind::Text, settings: ChannelSettings::default() }).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::DeleteChannel { room }))] if room == "discord:10:4"
+        [Effect::Backend(Command::Server(ServerCommand::DeleteChannel { room }))] if room == "discord:10:4"
     ));
     app.apply(Event::ChannelSaved(Ok(None)));
     assert!(app.state.channel_dialog.is_none());

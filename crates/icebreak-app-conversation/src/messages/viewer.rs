@@ -70,14 +70,14 @@ impl MessagesViewerActions for Application {
                 .is_some_and(|attachment| attachment.audio && !attachment.video);
             self.tap_plugins_media_open(if audio { "audio" } else { "video" }, &item, index);
         }
-        vec![Effect::Backend(Command::PlayVideo {
+        vec![Effect::Backend(Command::Media(MediaCommand::PlayVideo {
             room,
             item,
             index,
             width,
             height,
             speakers: self.state.voice.speaker.clone(),
-        })]
+        }))]
     }
 
     fn toggle_voice_message(&mut self, item: String) -> Vec<Effect> {
@@ -94,7 +94,9 @@ impl MessagesViewerActions for Application {
             .filter(|playing| playing.item == item && playing.playing)
         {
             playing.playing = false;
-            return vec![Effect::Backend(Command::PauseVoiceMessage)];
+            return vec![Effect::Backend(Command::Media(
+                MediaCommand::PauseVoiceMessage,
+            ))];
         }
         // Where it paused, when it's this one.
         let paused = playback
@@ -124,12 +126,14 @@ impl MessagesViewerActions for Application {
                 tuning.speed = speed;
             }
         }
-        vec![Effect::Backend(Command::PlayVoiceMessage {
-            room,
-            item,
-            speakers: self.state.voice.speaker.clone(),
-            tuning,
-        })]
+        vec![Effect::Backend(Command::Media(
+            MediaCommand::PlayVoiceMessage {
+                room,
+                item,
+                speakers: self.state.voice.speaker.clone(),
+                tuning,
+            },
+        ))]
     }
 
     fn move_voice_message(&mut self, item: String, fraction: f32) -> Vec<Effect> {
@@ -162,19 +166,21 @@ impl MessagesViewerActions for Application {
                 });
             }
         }
-        vec![Effect::Backend(Command::MoveVoiceMessage {
-            room,
-            item,
-            at_ms,
-            speakers: self.state.voice.speaker.clone(),
-            tuning: self.state.voice_tuning,
-        })]
+        vec![Effect::Backend(Command::Media(
+            MediaCommand::MoveVoiceMessage {
+                room,
+                item,
+                at_ms,
+                speakers: self.state.voice.speaker.clone(),
+                tuning: self.state.voice_tuning,
+            },
+        ))]
     }
 
     fn tune_voice_message(&self) -> Vec<Effect> {
         match &self.state.voice_message {
-            Some(_) => vec![Effect::Backend(Command::TuneVoiceMessage(
-                self.state.voice_tuning,
+            Some(_) => vec![Effect::Backend(Command::Media(
+                MediaCommand::TuneVoiceMessage(self.state.voice_tuning),
             ))],
             None => vec![],
         }
@@ -250,9 +256,9 @@ impl MessagesViewerActions for Application {
         }
         self.state.loading_history = true;
         self.state.history_failed = false;
-        vec![Effect::Backend(Command::Earlier(
+        vec![Effect::Backend(Command::Room(RoomCommand::Earlier(
             self.state.selected.clone().expect("selected room exists"),
-        ))]
+        )))]
     }
 
     fn queue_action(
@@ -300,11 +306,11 @@ impl MessagesViewerActions for Application {
             return vec![];
         }
         viewer.pictures.insert(viewer.index, None);
-        vec![Effect::Backend(Command::ViewImage {
+        vec![Effect::Backend(Command::Media(MediaCommand::ViewImage {
             request: viewer.request,
             room,
             item: viewer.item.clone(),
             index: viewer.index,
-        })]
+        }))]
     }
 }

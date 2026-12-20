@@ -78,9 +78,7 @@ impl HeaderActions for Application {
             room: room.clone(),
             messages: None,
         });
-        effects.push(Effect::Backend(Command::Discord(DiscordCommand::Pins {
-            room,
-        })));
+        effects.push(Effect::Backend(Command::Room(RoomCommand::Pins { room })));
         effects
     }
 
@@ -242,18 +240,18 @@ impl HeaderActions for Application {
         picker.adding = true;
         picker.error = None;
         let command = match person {
-            Some(person) => DiscordCommand::AddToGroup {
+            Some(person) => PeopleCommand::AddToGroup {
                 room: None,
                 users: std::iter::once(person)
                     .chain(picker.chosen.iter().cloned())
                     .collect(),
             },
-            None => DiscordCommand::AddToGroup {
+            None => PeopleCommand::AddToGroup {
                 room: Some(picker.room.clone()),
                 users: picker.chosen.clone(),
             },
         };
-        vec![Effect::Backend(Command::Discord(command))]
+        vec![Effect::Backend(Command::from(command))]
     }
 
     fn group_changed(&mut self, result: Result<String, String>) {
@@ -323,8 +321,8 @@ impl HeaderActions for Application {
             }
             Some(path) => {
                 edit.reading_icon = true;
-                vec![Effect::Backend(Command::Discord(
-                    DiscordCommand::ReadGroupIcon(path),
+                vec![Effect::Backend(Command::People(
+                    PeopleCommand::ReadGroupIcon(path),
                 ))]
             }
         }
@@ -365,8 +363,8 @@ impl HeaderActions for Application {
         edit.saving = true;
         edit.error = None;
         let room = edit.room.clone();
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::EditGroupDm { room, name, icon },
+        vec![Effect::Backend(Command::People(
+            PeopleCommand::EditGroupDm { room, name, icon },
         ))]
     }
 
@@ -388,7 +386,7 @@ impl HeaderActions for Application {
 
 /// The command that loads `search`'s page.
 fn search_command(search: &Search) -> Effect {
-    Effect::Backend(Command::Discord(DiscordCommand::Search {
+    Effect::Backend(Command::Room(RoomCommand::Search {
         place: search.place.clone(),
         query: search.query.clone(),
         sort: search.sort,

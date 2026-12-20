@@ -80,8 +80,8 @@ impl PlacesChannelActions for Application {
         invite.max_uses = max_uses;
         invite.making = true;
         invite.error = None;
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::CreateInvite {
+        vec![Effect::Backend(Command::Server(
+            ServerCommand::CreateInvite {
                 room: invite.room.clone(),
                 max_age,
                 max_uses,
@@ -115,8 +115,8 @@ impl PlacesChannelActions for Application {
             && let Some(guild) = ids::split_server(&server)
         {
             let room = discord::room_id(guild, &channel.id);
-            return vec![Effect::Backend(Command::Discord(
-                DiscordCommand::SendInvite { user, room },
+            return vec![Effect::Backend(Command::Server(
+                ServerCommand::SendInvite { user, room },
             ))];
         }
         let _ = (user, server);
@@ -295,27 +295,27 @@ impl PlacesChannelActions for Application {
         dialog.saving = true;
         dialog.error = None;
         let command = match dialog.ask.clone() {
-            ChannelAsk::Create { parent } => DiscordCommand::CreateChannel {
+            ChannelAsk::Create { parent } => ServerCommand::CreateChannel {
                 server: dialog.server.clone(),
                 kind,
                 parent,
                 copy_of: None,
                 settings: Box::new(settings),
             },
-            ChannelAsk::Duplicate(room) => DiscordCommand::CreateChannel {
+            ChannelAsk::Duplicate(room) => ServerCommand::CreateChannel {
                 server: dialog.server.clone(),
                 kind,
                 parent: None,
                 copy_of: Some(room),
                 settings: Box::new(settings),
             },
-            ChannelAsk::Delete(room) => DiscordCommand::DeleteChannel { room },
+            ChannelAsk::Delete(room) => ServerCommand::DeleteChannel { room },
             ChannelAsk::EditThread(_)
             | ChannelAsk::EditThreadTags(_)
             | ChannelAsk::ArchiveThread { .. } => return vec![],
         };
         dialog.kind = kind;
-        vec![Effect::Backend(Command::Discord(command))]
+        vec![Effect::Backend(Command::from(command))]
     }
 
     fn save_thread_edit(&mut self, name: String, picked: Vec<String>) -> Vec<Effect> {
@@ -382,9 +382,10 @@ impl PlacesChannelActions for Application {
             dialog.saving = true;
             dialog.error = None;
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::EditThread { room, edit },
-        ))]
+        vec![Effect::Backend(Command::Room(RoomCommand::EditThread {
+            room,
+            edit,
+        }))]
     }
 
     fn channel_saved(&mut self, result: Result<Option<String>, String>) -> Vec<Effect> {

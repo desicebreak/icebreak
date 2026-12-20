@@ -12,7 +12,10 @@ pub use icebreak_model::{
     network::{Markup, Network},
     voice::{JoinSound, Phase},
 };
-pub use icebreak_protocol::chat::{Command, DiscordCommand, Event, ForwardFailure};
+pub use icebreak_protocol::chat::{
+    AccountCommand, AppsCommand, Command, Event, ExpressionCommand, ForwardFailure, MediaCommand,
+    PeopleCommand, RoomCommand, ServerCommand,
+};
 pub use icebreak_text::mention::{self, Candidate, Target};
 pub use std::{
     collections::{HashMap, HashSet},

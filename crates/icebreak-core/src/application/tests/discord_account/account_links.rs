@@ -52,7 +52,7 @@ fn links_discord_by_qr_code_and_unlinks_it() {
     ));
     assert!(matches!(
         app.linking(Progress::Linked).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Start))]
+        [Effect::Backend(Command::Account(AccountCommand::Start))]
     ));
     assert_eq!(app.state.discord_link, None);
     assert!(app.state.discord_linked);
@@ -70,7 +70,7 @@ fn links_discord_by_qr_code_and_unlinks_it() {
     }));
     assert!(matches!(
         app.dispatch(Action::UnlinkDiscord).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Unlink))]
+        [Effect::Backend(Command::Account(AccountCommand::Unlink))]
     ));
     app.apply(Event::DiscordUnlinked);
     assert!(!app.state.discord_linked);
@@ -117,7 +117,7 @@ fn switches_between_linked_discord_accounts() {
     );
     assert!(matches!(
         app.dispatch(Action::SwitchDiscordAccount("2".into())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::SwitchAccount(id)))] if id == "2"
+        [Effect::Backend(Command::Account(AccountCommand::SwitchAccount(id)))] if id == "2"
     ));
 
     // What the account before showed goes, and linking stays on.
@@ -173,7 +173,7 @@ fn reconnects_the_linked_discord_account_without_a_matrix_session() {
     app.state.discord_linked = true;
     assert!(matches!(
         app.dispatch(Action::RetrySync).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Reconnect))]
+        [Effect::Backend(Command::Account(AccountCommand::Reconnect))]
     ));
     app.state.discord_online = true;
     assert!(app.dispatch(Action::RetrySync).is_empty());
@@ -187,14 +187,14 @@ fn reconnect_retries_discord_and_restarts_the_matrix_sync() {
     assert!(matches!(
         app.dispatch(Action::RetrySync).as_slice(),
         [
-            Effect::Backend(Command::Discord(DiscordCommand::Reconnect)),
-            Effect::Backend(Command::RetrySync),
+            Effect::Backend(Command::Account(AccountCommand::Reconnect)),
+            Effect::Backend(Command::Account(AccountCommand::RetrySync)),
         ]
     ));
     app.state.discord_online = true;
     assert!(matches!(
         app.dispatch(Action::RetrySync).as_slice(),
-        [Effect::Backend(Command::RetrySync)]
+        [Effect::Backend(Command::Account(AccountCommand::RetrySync))]
     ));
 }
 
@@ -299,7 +299,7 @@ fn manages_linked_discord_accounts() {
     // Logging the other account out asks only the backend.
     assert!(matches!(
         app.dispatch(Action::LogOutDiscordAccount("2".into())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::RemoveAccount(id)))] if id == "2"
+        [Effect::Backend(Command::Account(AccountCommand::RemoveAccount(id)))] if id == "2"
     ));
     assert!(
         app.dispatch(Action::LogOutDiscordAccount("9".into()))
@@ -315,7 +315,7 @@ fn manages_linked_discord_accounts() {
     assert_eq!(app.state.discord_link, Some(DiscordLink::Starting));
     assert!(matches!(
         app.linking(Progress::Linked).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Start))]
+        [Effect::Backend(Command::Account(AccountCommand::Start))]
     ));
 
     // Closing it stops linking under way.
@@ -329,7 +329,7 @@ fn manages_linked_discord_accounts() {
     // The active account logs out of settings without the others.
     assert!(matches!(
         app.dispatch(Action::UnlinkDiscord).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::RemoveAccount(id)))] if id == "1"
+        [Effect::Backend(Command::Account(AccountCommand::RemoveAccount(id)))] if id == "1"
     ));
 
     // The last one leaving closes the dialog.

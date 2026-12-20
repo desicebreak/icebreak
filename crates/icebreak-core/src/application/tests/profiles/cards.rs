@@ -77,7 +77,7 @@ fn a_profile_card_messages_its_person_in_their_dm() {
     let sends = |effects: &[Effect], to: &str, text: &str| {
         effects.iter().any(|effect| matches!(
             effect,
-            Effect::Backend(Command::Send { room, body, reply: None, .. }) if room == to && body == text
+            Effect::Backend(Command::Room(RoomCommand::Send { room, body, reply: None, .. })) if room == to && body == text
         ))
     };
     let message = |user: &str, text: &str| Action::MessageFromProfile {
@@ -142,7 +142,7 @@ fn a_profile_card_messages_its_person_in_their_dm() {
     app.dispatch(Action::OpenDmScreen(DmScreen::Friends));
     assert!(matches!(
         app.dispatch(message("3", "hi Bob")).as_slice(),
-        [Effect::Backend(Command::StartDm { id, discord: true })] if id == "3"
+        [Effect::Backend(Command::People(PeopleCommand::StartDm { id, discord: true }))] if id == "3"
     ));
     app.apply(Event::DmStarted(Ok("discord:@me:31".into())));
     app.apply(discord_event(snapshot(&[("30", "2"), ("31", "3")])));
@@ -200,7 +200,7 @@ fn a_one_to_one_dm_shows_its_persons_profile_beside_it() {
         effects
             .iter()
             .filter_map(|effect| match effect {
-                Effect::Backend(Command::Discord(DiscordCommand::Profile { user, .. })) => {
+                Effect::Backend(Command::People(PeopleCommand::Profile { user, .. })) => {
                     Some(user.clone())
                 }
                 _ => None,
@@ -253,7 +253,7 @@ fn a_one_to_one_dm_shows_its_persons_profile_beside_it() {
     });
     assert!(effects.iter().any(|effect| matches!(
         effect,
-        Effect::Backend(Command::Discord(DiscordCommand::Profile { room, user, .. })) if room == "discord:@me:30" && user == "7"
+        Effect::Backend(Command::People(PeopleCommand::Profile { room, user, .. })) if room == "discord:@me:30" && user == "7"
     )));
     let view = app.state.profile.as_ref().unwrap();
     assert!(!view.large && view.profile.name == "Ann");
@@ -295,7 +295,7 @@ fn a_servers_card_asks_for_what_it_shows_once() {
         effects
             .iter()
             .filter_map(|effect| match effect {
-                Effect::Backend(Command::Discord(DiscordCommand::ServerPreview { server })) => {
+                Effect::Backend(Command::Server(ServerCommand::ServerPreview { server })) => {
                     Some(server.clone())
                 }
                 _ => None,
@@ -346,7 +346,7 @@ fn a_server_tags_card_asks_for_its_servers_profile_and_keeps_the_answer() {
         effects
             .iter()
             .filter_map(|effect| match effect {
-                Effect::Backend(Command::Discord(DiscordCommand::TagServer { server })) => {
+                Effect::Backend(Command::Server(ServerCommand::TagServer { server })) => {
                     Some(server.clone())
                 }
                 _ => None,

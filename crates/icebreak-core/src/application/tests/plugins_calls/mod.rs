@@ -35,7 +35,7 @@ fn connected() -> Application {
 
 fn sent(effects: &[AppEffect]) -> Option<String> {
     effects.iter().find_map(|effect| match effect {
-        AppEffect::Backend(Command::Send { body, .. }) => Some(body.clone()),
+        AppEffect::Backend(Command::Room(RoomCommand::Send { body, .. })) => Some(body.clone()),
         _ => None,
     })
 }
@@ -55,7 +55,7 @@ fn draft(body: &str) -> Draft {
 /// The text of the edit an effect saves, if one does.
 fn edited(effects: &[AppEffect]) -> Option<String> {
     effects.iter().find_map(|effect| match effect {
-        AppEffect::Backend(Command::Edit { body, .. }) => Some(body.clone()),
+        AppEffect::Backend(Command::Room(RoomCommand::Edit { body, .. })) => Some(body.clone()),
         _ => None,
     })
 }

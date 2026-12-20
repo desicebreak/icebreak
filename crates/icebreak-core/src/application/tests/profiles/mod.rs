@@ -25,7 +25,7 @@ fn profile_with_wishlist(id: Option<&str>) -> OwnProfile {
 #[cfg(feature = "discord")]
 fn wishlist_asked(effects: &[Effect]) -> Option<&str> {
     match effects {
-        [Effect::Backend(Command::Discord(DiscordCommand::Wishlist { id }))] => Some(id),
+        [Effect::Backend(Command::People(PeopleCommand::Wishlist { id }))] => Some(id),
         _ => None,
     }
 }

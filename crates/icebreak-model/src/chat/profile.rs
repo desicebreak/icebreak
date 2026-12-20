@@ -5,7 +5,7 @@ use super::*;
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ServerTag {
     pub text: Arc<str>,
-    /// The address of the badge's picture; see [`DiscordCommand::Pictures`].
+    /// The address of the badge's picture; see [`MediaCommand::Pictures`].
     pub badge: Option<Arc<str>>,
     /// The Discord server it's from, by its guild id, whose card it opens;
     /// none when that isn't known.
@@ -16,7 +16,7 @@ pub struct ServerTag {
 /// their row in a member list or their account card, in a palette's colour.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Nameplate {
-    /// The address of its picture; see [`DiscordCommand::Pictures`].
+    /// The address of its picture; see [`MediaCommand::Pictures`].
     pub picture: Arc<str>,
     /// The RGB colours its gradient takes from its palette, on a dark theme
     /// and on a light one; none leaves the picture bare.
@@ -58,7 +58,7 @@ impl NameStyle {
 /// when it loops. Times are milliseconds after the card opens.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EffectLayer {
-    /// The address of its picture; see [`DiscordCommand::Pictures`].
+    /// The address of its picture; see [`MediaCommand::Pictures`].
     pub src: String,
     pub x: i32,
     pub y: i32,
@@ -118,7 +118,7 @@ pub struct Profile {
     pub name: String,
     /// Their Discord username or Matrix ID.
     pub handle: String,
-    /// The address of their avatar; see [`DiscordCommand::Pictures`].
+    /// The address of their avatar; see [`MediaCommand::Pictures`].
     pub avatar: Option<String>,
     /// The address of the decoration they wear around it.
     pub decoration: Option<Arc<str>>,
@@ -281,7 +281,7 @@ pub struct ProfileConnection {
 pub struct ProfileBadge {
     /// What it says on hover.
     pub description: String,
-    /// The address of its picture; see [`DiscordCommand::Pictures`].
+    /// The address of its picture; see [`MediaCommand::Pictures`].
     pub icon: String,
     /// Where a click on it goes, when it goes anywhere.
     pub link: Option<String>,
@@ -308,7 +308,7 @@ pub struct ProfileServer {
     /// As in [`ChatServer::id`].
     pub id: String,
     pub name: String,
-    /// The addresses of its icon and banner; see [`DiscordCommand::Pictures`].
+    /// The addresses of its icon and banner; see [`MediaCommand::Pictures`].
     pub icon: Option<String>,
     pub banner: Option<String>,
     /// How many members it has, when known, and channels this account sees.
@@ -324,7 +324,7 @@ pub struct ProfileFriend {
     /// Their Discord user id.
     pub id: String,
     pub name: String,
-    /// The address of their avatar; see [`DiscordCommand::Pictures`].
+    /// The address of their avatar; see [`MediaCommand::Pictures`].
     pub avatar: Option<String>,
 }
 

@@ -40,8 +40,8 @@ impl ScheduledEventActions for Application {
         if self.state.preview {
             return vec![];
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::ResolveEvent { guild, event },
+        vec![Effect::Backend(Command::Server(
+            ServerCommand::ResolveEvent { guild, event },
         ))]
     }
 
@@ -83,8 +83,8 @@ impl ScheduledEventActions for Application {
         }
         dialog.marking = true;
         dialog.error = None;
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::SetEventInterest {
+        vec![Effect::Backend(Command::Server(
+            ServerCommand::SetEventInterest {
                 interested: !preview.interested,
                 preview: Box::new(preview),
             },

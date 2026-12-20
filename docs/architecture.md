@@ -28,7 +28,7 @@ model crate depends on no Discord crate: `cargo tree -p icebreak-model -e normal
 names none.
 [`crates/icebreak-protocol`](../crates/icebreak-protocol) is what the window and the
 networks say to each other: `Command` and `Event` with their payloads
-(`chat/`: `command.rs`, `discord_command.rs`, `event.rs` and the payloads by area), the `Desktop` trait the window asks the desktop through, the
+(`chat/`: `command.rs` with a sub-enum per area in `command/`, `event.rs` and the payloads by area), the `Desktop` trait the window asks the desktop through, the
 keybinds both read and the background runtime. It changes with every
 feature, which is why the model it carries is the crate below it.
 [`crates/icebreak-plugin-types`](../crates/icebreak-plugin-types) is what the chat
@@ -245,16 +245,16 @@ text.
 Timeline rows retain text, attachment dimensions and message actions for all
 loaded history. The timeline ends at the newest message, or is a window of
 older messages that doesn't reach it (`AppState::detached`): `Action::Jump`
-to a message that isn't loaded sends `Command::Around`, and the backend
+to a message that isn't loaded sends `RoomCommand::Around`, and the backend
 shows the messages around it in place of the timeline, answering with
 `Event::HistoryLoaded` before the window's `Event::Timeline`, so the
 application can leave timelines meant for what showed before.
-`Command::Earlier` and `Command::Later` add a page at either end, and each
+`RoomCommand::Earlier` and `RoomCommand::Later` add a page at either end, and each
 `Event::HistoryLoaded` says whether the timeline reaches the room's first
-message and its newest. `Command::Present` shows the newest again: Discord
+message and its newest. `RoomCommand::Present` shows the newest again: Discord
 keeps them beside the window, following live events, and Matrix rebuilds
 its live timeline from the SDK's event cache. Neither loads them again. The UI reports visible item ids, with six rows of margin on
-each side, through `Action::VisibleMessages` and `Command::VisibleMessages`.
+each side, through `Action::VisibleMessages` and `RoomCommand::VisibleMessages`.
 Discord and Matrix download and decode previews for those items and release
 distant decoded handles. A report goes out at once after a quiet spell and at most every 50 ms
 while the view moves; reports reject old rooms,

@@ -8,9 +8,7 @@ const GENERAL: &str = "discord:10:11";
 /// The command index asked for, if one was.
 fn asked(effects: &[Effect]) -> Option<&str> {
     effects.iter().find_map(|effect| match effect {
-        Effect::Backend(Command::Discord(DiscordCommand::CommandIndex { room })) => {
-            Some(room.as_str())
-        }
+        Effect::Backend(Command::Apps(AppsCommand::CommandIndex { room })) => Some(room.as_str()),
         _ => None,
     })
 }

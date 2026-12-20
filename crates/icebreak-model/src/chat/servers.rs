@@ -6,7 +6,7 @@ use super::*;
 pub struct VoicePerson {
     pub id: String,
     pub name: String,
-    /// The address of their avatar; see [`DiscordCommand::Pictures`].
+    /// The address of their avatar; see [`MediaCommand::Pictures`].
     pub avatar: Option<String>,
     /// Muted or deafened, by themselves or by a Discord server.
     pub muted: bool,
@@ -44,7 +44,7 @@ pub struct ChatServer {
     pub muted: bool,
     /// Out of reach in a Discord outage, shown as last known until it's back.
     pub unavailable: bool,
-    /// The address of the server's icon; see [`DiscordCommand::Pictures`].
+    /// The address of the server's icon; see [`MediaCommand::Pictures`].
     pub icon: Option<String>,
     /// The tag its members can wear, if it offers one.
     pub tag: Option<ServerTag>,

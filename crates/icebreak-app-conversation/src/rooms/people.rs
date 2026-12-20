@@ -36,7 +36,10 @@ impl RoomsPeopleActions for Application {
         }
         self.starting_dm = true;
         let discord = !user.starts_with('@');
-        vec![Effect::Backend(Command::StartDm { id: user, discord })]
+        vec![Effect::Backend(Command::People(PeopleCommand::StartDm {
+            id: user,
+            discord,
+        }))]
     }
 
     fn message_from_profile(&mut self, user: String, text: String) -> Vec<Effect> {
@@ -116,7 +119,7 @@ impl RoomsPeopleActions for Application {
         }
         rooms
             .into_iter()
-            .map(|room| Effect::Backend(Command::MarkRead { room, sync }))
+            .map(|room| Effect::Backend(Command::Room(RoomCommand::MarkRead { room, sync })))
             .collect()
     }
 
@@ -129,8 +132,8 @@ impl RoomsPeopleActions for Application {
         if !self.state.menu_choices(&room).contains(&choice) {
             return vec![];
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::FavoriteChannel { room, favorite },
+        vec![Effect::Backend(Command::Room(
+            RoomCommand::FavoriteChannel { room, favorite },
         ))]
     }
 
@@ -161,7 +164,7 @@ impl RoomsPeopleActions for Application {
         // Closed, it isn't pinned either.
         self.state.pinned.retain(|id| *id != room);
         self.state.people_changed();
-        vec![Effect::Backend(Command::Discord(DiscordCommand::CloseDm {
+        vec![Effect::Backend(Command::People(PeopleCommand::CloseDm {
             room,
         }))]
     }
@@ -201,7 +204,7 @@ impl RoomsPeopleActions for Application {
         if !self.state.menu_choices(&room).contains(&choice) {
             return vec![];
         }
-        vec![Effect::Backend(Command::Discord(DiscordCommand::Mute {
+        vec![Effect::Backend(Command::Room(RoomCommand::Mute {
             room,
             muting,
         }))]
@@ -212,9 +215,11 @@ impl RoomsPeopleActions for Application {
             return vec![];
         }
         self.state.new_dm = Some(NewDm::default());
-        vec![Effect::Backend(Command::FindPeople {
-            query: String::new(),
-        })]
+        vec![Effect::Backend(Command::People(
+            PeopleCommand::FindPeople {
+                query: String::new(),
+            },
+        ))]
     }
 
     fn start_dm(&mut self, contact: Contact) -> Vec<Effect> {
@@ -223,9 +228,9 @@ impl RoomsPeopleActions for Application {
         };
         new_dm.starting = true;
         new_dm.error = None;
-        vec![Effect::Backend(Command::StartDm {
+        vec![Effect::Backend(Command::People(PeopleCommand::StartDm {
             id: contact.id,
             discord: contact.discord,
-        })]
+        }))]
     }
 }

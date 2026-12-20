@@ -7,22 +7,22 @@ use icebreak_discord_proto::ready::Overwrite;
 use super::{commands::NOT_DISCORD, *};
 use icebreak_protocol::chat::{ChannelOverwrite, OverwriteChange, RoleMember};
 
-/// Carries out [`DiscordCommand::ChangeOverwrites`] and
-/// [`DiscordCommand::OverwriteNames`], or gives back any other command.
+/// Carries out [`ServerCommand::ChangeOverwrites`] and
+/// [`ServerCommand::OverwriteNames`], or gives back any other command.
 pub(super) fn command(
     command: Command,
     discord: Result<&Discord, &str>,
     events: &UnboundedSender<Event>,
 ) -> Option<Command> {
-    let Command::Discord(
-        command @ (DiscordCommand::ChangeOverwrites { .. } | DiscordCommand::OverwriteNames { .. }),
+    let Command::Server(
+        command @ (ServerCommand::ChangeOverwrites { .. } | ServerCommand::OverwriteNames { .. }),
     ) = command
     else {
         return Some(command);
     };
     let events = events.clone();
     match command {
-        DiscordCommand::ChangeOverwrites { room, change } => {
+        ServerCommand::ChangeOverwrites { room, change } => {
             let target = discord::parse_room(&room).map(|(_, channel)| channel.to_owned());
             let (Ok(discord), Some(channel)) = (discord, target) else {
                 let why = discord.err().unwrap_or(NOT_DISCORD).to_owned();
@@ -43,7 +43,7 @@ pub(super) fn command(
                 let _ = events.send(Event::OverwritesChanged { room, result });
             });
         }
-        DiscordCommand::OverwriteNames { room, members } => {
+        ServerCommand::OverwriteNames { room, members } => {
             let (Ok(discord), Some((guild, _))) = (discord, discord::parse_room(&room)) else {
                 return None;
             };

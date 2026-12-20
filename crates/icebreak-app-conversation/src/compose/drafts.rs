@@ -75,8 +75,8 @@ impl ComposeActions for Application {
             room: room_id.clone(),
             ..VoiceRecording::default()
         });
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::StartVoiceRecording {
+        vec![Effect::Backend(Command::Media(
+            MediaCommand::StartVoiceRecording {
                 room: room_id,
                 device: self.state.voice.microphone.clone(),
             },
@@ -91,8 +91,8 @@ impl ComposeActions for Application {
             self.state.voice_recording = Some(recording);
             return vec![];
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::CancelVoiceRecording,
+        vec![Effect::Backend(Command::Media(
+            MediaCommand::CancelVoiceRecording,
         ))]
     }
 
@@ -100,7 +100,7 @@ impl ComposeActions for Application {
         self.state
             .voice_recording
             .take_if(|recording| !recording.sending)
-            .map(|_| Effect::Backend(Command::Discord(DiscordCommand::CancelVoiceRecording)))
+            .map(|_| Effect::Backend(Command::Media(MediaCommand::CancelVoiceRecording)))
     }
 
     fn send_voice_recording(&mut self) -> Vec<Effect> {
@@ -119,8 +119,8 @@ impl ComposeActions for Application {
             Some(Compose::Reply { item, ping, .. }) => (Some(item), ping),
             _ => (None, true),
         };
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::SendVoiceRecording {
+        vec![Effect::Backend(Command::Media(
+            MediaCommand::SendVoiceRecording {
                 room,
                 reply_to,
                 reply_ping,
@@ -147,8 +147,8 @@ impl ComposeActions for Application {
         {
             return vec![];
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::SearchMembers { room, query },
+        vec![Effect::Backend(Command::People(
+            PeopleCommand::SearchMembers { room, query },
         ))]
     }
 
@@ -193,12 +193,15 @@ impl ComposeActions for Application {
             #[cfg(not(feature = "plugins"))]
             let held = false;
             if !held {
-                effects.push(Effect::Backend(Command::Typing {
+                effects.push(Effect::Backend(Command::Room(RoomCommand::Typing {
                     room: id.clone(),
                     typing,
-                }));
+                })));
             }
-            effects.push(Effect::Backend(Command::SaveDraft { room: id, body }));
+            effects.push(Effect::Backend(Command::Room(RoomCommand::SaveDraft {
+                room: id,
+                body,
+            })));
             effects
         }
     }
@@ -341,11 +344,11 @@ impl ComposeActions for Application {
         self.state.sending = Some(edit.room.clone());
         self.state.notice = None;
         self.state.mention_query = None;
-        vec![Effect::Backend(Command::Edit {
+        vec![Effect::Backend(Command::Room(RoomCommand::Edit {
             room: edit.room,
             item: edit.item,
             body,
-        })]
+        }))]
     }
 
     fn outgoing_body(&self, room: &str, text: &str, kept: Vec<Candidate>) -> String {

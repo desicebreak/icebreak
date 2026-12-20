@@ -991,7 +991,7 @@ window draws carry no address for it, so the window asks for nothing either.
 
 | Switch (`layout.toml` key) | Off | Default |
 | --- | --- | --- |
-| Play profile effects (`profile_effects`) | No `/user-profile-effects` or `/collectibles-products/` request for a profile's effect (`DiscordCommand::Profile`'s `effect`), and none of its layers | On |
+| Play profile effects (`profile_effects`) | No `/user-profile-effects` or `/collectibles-products/` request for a profile's effect (`PeopleCommand::Profile`'s `effect`), and none of its layers | On |
 | Show avatar decorations (`decorations`) | No decoration on messages, member lists, DM rows, profile cards or the account | On |
 | Show nameplates (`nameplates`) | No nameplate in member lists or on the account's card (`AppState::hide_nameplates`) | On |
 | Animate decorations and nameplates (`moving_cosmetics`) | Their `/animated` APNG is never asked for (`animated_url` gives none), so only the still is fetched and decoded | On |
@@ -999,7 +999,7 @@ window draws carry no address for it, so the window asks for nothing either.
 | Draw role colour gradients (`name_colours`) | One span a name in the role's first colour, instead of a span a letter redrawn with the name | On |
 | Show server tags (`server_tags`) | No tag chip, and no badge picture | On |
 | Show badges (`badges`) | No badge picture on a profile card, and no levels request for one | On |
-| Show profile frames (`profile_frames`) | No `/collectibles-products/` request for a profile's frame (`DiscordCommand::Profile`'s `frame`), and none of its layers | On |
+| Show profile frames (`profile_frames`) | No `/collectibles-products/` request for a profile's frame (`PeopleCommand::Profile`'s `frame`), and none of its layers | On |
 | Show profile backgrounds (`profile_backgrounds`) | No banner picture asked for, shown or kept going, and the top in the card's own colour rather than the accent or the avatar's | On |
 
 Every switch starts on, so profiles look as in Discord's client. The

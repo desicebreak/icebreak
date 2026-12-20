@@ -1279,7 +1279,7 @@ the width is the same for all three tabs and comes back at the next start
   start and the picker asks as it opens.
 - The pictures of every sticker the picker offers — the collection buttons'
   too — are fetched ahead into `discord-pictures/` through
-  `DiscordCommand::PrefetchPictures`, as a start and a changed list bring
+  `MediaCommand::PrefetchPictures`, as a start and a changed list bring
   them, which downloads and keeps without decoding or holding anything, so the tiles read them from the disk instead
   of waiting on the CDN, and cost no memory until they show. A tile's picture
   is decoded at 96px when it shows, a Lottie sticker's JSON with ThorVG as
@@ -1479,7 +1479,7 @@ Discord's do, built alike in `crates/icebreak-rune-people/src/menu/notify.rs`:
 
 A folder's menu changes its servers together, which Discord's own folder
 menu doesn't offer: `Action::ChangeNotifications` with the folder's id sends
-`DiscordCommand::FolderNotifications`, one `PATCH
+`ServerCommand::FolderNotifications`, one `PATCH
 /users/@me/guilds/settings` with the same partial settings for each server,
 `{"guilds": {"<id>": {"muted": true, "mute_config": {...}}, ...}}`, the
 request Discord's client sends a server's own settings through. A mute with

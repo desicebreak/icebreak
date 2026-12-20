@@ -30,7 +30,9 @@ fn files_wait_in_the_composer_until_sent() {
     app.dispatch(Action::Unstage(1));
     app.dispatch(Action::Stage(vec![notes.clone()]));
     assert!(app.state.can_send(), "files alone make a message");
-    let Command::Send { body, files, .. } = send_command(app.dispatch(Action::Send)) else {
+    let Command::Room(RoomCommand::Send { body, files, .. }) =
+        send_command(app.dispatch(Action::Send))
+    else {
         unreachable!()
     };
     assert_eq!(
@@ -64,7 +66,8 @@ fn files_wait_in_the_composer_until_sent() {
     app.dispatch(Action::ToggleSpoiler(1));
     app.dispatch(Action::ToggleSpoiler(1));
     app.dispatch(Action::ToggleSpoiler(0));
-    let Command::Send { files, .. } = send_command(app.dispatch(Action::Send)) else {
+    let Command::Room(RoomCommand::Send { files, .. }) = send_command(app.dispatch(Action::Send))
+    else {
         unreachable!()
     };
     let spoilers: Vec<_> = files.iter().map(|file| file.spoiler).collect();
@@ -268,7 +271,7 @@ fn a_slowmode_waits_after_a_message_and_holds_one_sent_too_soon() {
     slowmode(&mut app, 0, false);
     assert!(matches!(
         send_command(app.dispatch(Action::Send)),
-        Command::Send { .. }
+        Command::Room(RoomCommand::Send { .. })
     ));
 }
 
@@ -306,7 +309,8 @@ fn a_held_upload_stages_what_its_plugin_finished_with() {
     );
     assert_eq!(app.state.staged["dm"].len(), 1, "nothing more goes");
     assert_eq!(app.state.draft(), "look https://f.example/c");
-    let Command::Send { files, .. } = send_command(app.dispatch(Action::Send)) else {
+    let Command::Room(RoomCommand::Send { files, .. }) = send_command(app.dispatch(Action::Send))
+    else {
         unreachable!()
     };
     assert_eq!(files[0].name, "cat.webp");

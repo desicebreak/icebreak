@@ -111,7 +111,11 @@ impl MessagesActions for Application {
             });
             vec![]
         } else {
-            vec![Effect::Backend(Command::React { room, item, key })]
+            vec![Effect::Backend(Command::Room(RoomCommand::React {
+                room,
+                item,
+                key,
+            }))]
         }
     }
 
@@ -181,14 +185,12 @@ impl MessagesActions for Application {
             self.state.first_unread = Some(item);
             self.state.caught_up = false;
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::MarkUnread {
-                room,
-                last,
-                mentions,
-                sync: self.state.sync_discord_reads,
-            },
-        ))]
+        vec![Effect::Backend(Command::Room(RoomCommand::MarkUnread {
+            room,
+            last,
+            mentions,
+            sync: self.state.sync_discord_reads,
+        }))]
     }
 
     fn pin_message(&mut self, item: String) -> Vec<Effect> {
@@ -207,7 +209,11 @@ impl MessagesActions for Application {
             self.update_sample(&room, &item, |message| message.pinned = pinned);
             vec![]
         } else {
-            vec![Effect::Backend(Command::Pin { room, item, pinned })]
+            vec![Effect::Backend(Command::Room(RoomCommand::Pin {
+                room,
+                item,
+                pinned,
+            }))]
         }
     }
 
@@ -234,7 +240,9 @@ impl MessagesActions for Application {
             });
             vec![]
         } else {
-            vec![Effect::Backend(Command::SuppressEmbeds { room, item })]
+            vec![Effect::Backend(Command::Room(
+                RoomCommand::SuppressEmbeds { room, item },
+            ))]
         }
     }
 
@@ -322,12 +330,14 @@ impl MessagesActions for Application {
         let Some(room) = self.state.room_of(&item).cloned() else {
             return vec![];
         };
-        vec![Effect::Backend(Command::SaveAttachment {
-            room,
-            item,
-            index,
-            path,
-        })]
+        vec![Effect::Backend(Command::Media(
+            MediaCommand::SaveAttachment {
+                room,
+                item,
+                index,
+                path,
+            },
+        ))]
     }
 
     fn copy_attachment(&self, item: String, index: usize) -> Vec<Effect> {
@@ -343,11 +353,9 @@ impl MessagesActions for Application {
         let Some(room) = self.state.room_of(&item).cloned() else {
             return vec![];
         };
-        vec![Effect::Backend(Command::CopyAttachment {
-            room,
-            item,
-            index,
-        })]
+        vec![Effect::Backend(Command::Media(
+            MediaCommand::CopyAttachment { room, item, index },
+        ))]
     }
 
     fn forward(&mut self, note: String) -> Vec<Effect> {
@@ -383,14 +391,14 @@ impl MessagesActions for Application {
             if self.state.preview {
                 self.forward_sample(&forwarding, target, note);
             } else {
-                effects.push(Effect::Backend(Command::Forward {
+                effects.push(Effect::Backend(Command::Room(RoomCommand::Forward {
                     request,
                     room: forwarding.room.clone(),
                     item: forwarding.item.clone(),
                     target: target.clone(),
                     note,
                     silent,
-                }));
+                })));
             }
         }
         if let [target] = forwarding.chosen.as_slice() {

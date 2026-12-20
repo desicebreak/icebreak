@@ -221,8 +221,8 @@ impl ProfilesActions for Application {
         {
             return vec![];
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::RoleMembers { room, role },
+        vec![Effect::Backend(Command::People(
+            PeopleCommand::RoleMembers { room, role },
         ))]
     }
 
@@ -243,7 +243,7 @@ impl ProfilesActions for Application {
             ..Default::default()
         }));
         if fetch {
-            vec![Effect::Backend(Command::Discord(DiscordCommand::Profile {
+            vec![Effect::Backend(Command::People(PeopleCommand::Profile {
                 room,
                 user,
                 effect: self.state.cosmetics.effects,
@@ -296,7 +296,7 @@ impl ProfilesActions for Application {
             return vec![];
         };
         let room = icebreak_app_state::discord::room_id(ids::DM, "0");
-        vec![Effect::Backend(Command::Discord(DiscordCommand::Profile {
+        vec![Effect::Backend(Command::People(PeopleCommand::Profile {
             room,
             user,
             effect: false,
@@ -431,7 +431,7 @@ impl ProfilesActions for Application {
         {
             view.profile.note.clone_from(&note);
         }
-        vec![Effect::Backend(Command::Discord(DiscordCommand::SetNote {
+        vec![Effect::Backend(Command::People(PeopleCommand::SetNote {
             user,
             note,
         }))]
@@ -474,8 +474,8 @@ impl ProfilesActions for Application {
             application: application.clone(),
             links: Links::Asked(press.index),
         });
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::ActivityLinks {
+        vec![Effect::Backend(Command::People(
+            PeopleCommand::ActivityLinks {
                 user: press.user,
                 session,
                 application,

@@ -7,7 +7,7 @@ fn new_dms_find_people_on_both_networks_and_open_once_listed() {
     let mut app = connected();
     assert!(matches!(
         app.dispatch(Action::OpenNewDm).as_slice(),
-        [Effect::Backend(Command::FindPeople { query })] if query.is_empty()
+        [Effect::Backend(Command::People(PeopleCommand::FindPeople { query }))] if query.is_empty()
     ));
     app.dispatch(Action::NewDmQuery("sa".into()));
     let contact = |id: &str, name: &str, discord: bool| Contact {
@@ -38,7 +38,7 @@ fn new_dms_find_people_on_both_networks_and_open_once_listed() {
     assert_eq!(names, ["Sasha", "Sam"]);
     assert!(matches!(
         app.dispatch(Action::StartDm(new_dm.matrix[0].clone())).as_slice(),
-        [Effect::Backend(Command::StartDm { id, discord: false })] if id == "@sam:test"
+        [Effect::Backend(Command::People(PeopleCommand::StartDm { id, discord: false }))] if id == "@sam:test"
     ));
     assert!(
         app.dispatch(Action::StartDm(new_dm.matrix[0].clone()))
@@ -63,7 +63,7 @@ fn new_dms_find_people_on_both_networks_and_open_once_listed() {
     assert!(
         effects
             .iter()
-            .any(|effect| matches!(effect, Effect::Backend(Command::Open(id)) if id == "!sam"))
+            .any(|effect| matches!(effect, Effect::Backend(Command::Room(RoomCommand::Open(id))) if id == "!sam"))
     );
 }
 
@@ -119,7 +119,7 @@ fn discord_text_channels_write_without_matrix_trust_and_read_once_read() {
     let effects = app.dispatch(Action::SelectRoom("discord:10:21".into()));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Open(id))] if id == "discord:10:21"
+        [Effect::Backend(Command::Room(RoomCommand::Open(id)))] if id == "discord:10:21"
     ));
     let effects = app.apply(Event::Timeline {
         room: "discord:10:21".into(),
@@ -129,7 +129,7 @@ fn discord_text_channels_write_without_matrix_trust_and_read_once_read() {
     // Read once its newest message is in view, with the window in front.
     assert!(matches!(
         app.dispatch(Action::Reading(true)).as_slice(),
-        [Effect::Backend(Command::MarkRead { room, sync: true })] if room == "discord:10:21"
+        [Effect::Backend(Command::Room(RoomCommand::MarkRead { room, sync: true }))] if room == "discord:10:21"
     ));
     assert!(app.state.can_write(), "Discord doesn't need Matrix trust");
     assert!(app.state.can_attach());
@@ -170,7 +170,7 @@ fn discord_text_channels_write_without_matrix_trust_and_read_once_read() {
     });
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::React { room, .. })] if room == "discord:10:22"
+        [Effect::Backend(Command::Room(RoomCommand::React { room, .. }))] if room == "discord:10:22"
     ));
     // Back to general: shown as it was left at once, while the backend
     // sends it afresh.
@@ -221,13 +221,13 @@ fn discord_dms_list_with_their_pictures_and_read_once_read() {
     assert!(
         !effects.iter().any(|effect| matches!(
             effect,
-            Effect::Backend(Command::Discord(DiscordCommand::Pictures(urls))) if urls.iter().any(|url| url == "ann.png")
+            Effect::Backend(Command::Media(MediaCommand::Pictures(urls))) if urls.iter().any(|url| url == "ann.png")
         )),
         "off-screen list avatars wait for the UI"
     );
     assert!(matches!(
         app.dispatch(Action::LoadPictures(vec!["ann.png".into()])).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Pictures(urls)))] if urls == &["ann.png"]
+        [Effect::Backend(Command::Media(MediaCommand::Pictures(urls)))] if urls == &["ann.png"]
     ));
     let listed: Vec<_> = app
         .state
@@ -243,7 +243,7 @@ fn discord_dms_list_with_their_pictures_and_read_once_read() {
     let effects = app.dispatch(Action::SelectRoom("discord:@me:30".into()));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Open(id))] if id == "discord:@me:30"
+        [Effect::Backend(Command::Room(RoomCommand::Open(id)))] if id == "discord:@me:30"
     ));
     app.dispatch(Action::Reading(true));
     let effects = app.apply(Event::Timeline {
@@ -253,7 +253,7 @@ fn discord_dms_list_with_their_pictures_and_read_once_read() {
     assert!(
         matches!(
             effects.as_slice(),
-            [Effect::Backend(Command::MarkRead { room, .. })] if room == "discord:@me:30"
+            [Effect::Backend(Command::Room(RoomCommand::MarkRead { room, .. }))] if room == "discord:@me:30"
         ),
         "read as it shows, its newest message in view"
     );
@@ -337,13 +337,13 @@ fn discord_friends_are_listed_and_messaged() {
     assert!(
         !effects.iter().any(|effect| matches!(
             effect,
-            Effect::Backend(Command::Discord(DiscordCommand::Pictures(urls))) if urls.iter().any(|url| url == "3.png")
+            Effect::Backend(Command::Media(MediaCommand::Pictures(urls))) if urls.iter().any(|url| url == "3.png")
         )),
         "off-screen list avatars wait for the UI"
     );
     assert!(matches!(
         app.dispatch(Action::LoadPictures(vec!["3.png".into()])).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Pictures(urls)))] if urls == &["3.png"]
+        [Effect::Backend(Command::Media(MediaCommand::Pictures(urls)))] if urls == &["3.png"]
     ));
 
     // With no conversation open, only a friend's DM has their profile.
@@ -369,7 +369,7 @@ fn discord_friends_are_listed_and_messaged() {
     app.dispatch(Action::OpenDmScreen(DmScreen::Friends));
     assert!(matches!(
         app.dispatch(Action::MessagePerson("3".into())).as_slice(),
-        [Effect::Backend(Command::StartDm { id, discord: true })] if id == "3"
+        [Effect::Backend(Command::People(PeopleCommand::StartDm { id, discord: true }))] if id == "3"
     ));
     app.apply(Event::DmStarted(Ok("discord:@me:31".into())));
     app.apply(discord_event(snapshot(&[("30", "2"), ("31", "3")])));
@@ -417,7 +417,7 @@ fn discord_message_requests_are_answered_not_written_to() {
     let effects = app.dispatch(Action::AnswerRequest(true));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::AnswerRequest { room, accept: true }))] if room == "discord:@me:40"
+        [Effect::Backend(Command::People(PeopleCommand::AnswerRequest { room, accept: true }))] if room == "discord:@me:40"
     ));
     app.apply(discord_event(snapshot(false)));
     assert!(app.state.can_write(), "an accepted request is a DM");

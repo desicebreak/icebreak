@@ -10,7 +10,9 @@ fn opening_a_channel_shows_the_messages_around_its_last_read_one() {
     let general = "discord:10:21";
     let around = |effects: &[Effect]| {
         effects.iter().find_map(|effect| match effect {
-            Effect::Backend(Command::Around { room, item }) if room == general => {
+            Effect::Backend(Command::Room(RoomCommand::Around { room, item }))
+                if room == general =>
+            {
                 Some(item.clone())
             }
             _ => None,
@@ -27,7 +29,7 @@ fn opening_a_channel_shows_the_messages_around_its_last_read_one() {
     app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
     let effects = app.dispatch(Action::SelectRoom(general.into()));
     let open = effects.iter().position(
-        |effect| matches!(effect, Effect::Backend(Command::Open(room)) if room == general),
+        |effect| matches!(effect, Effect::Backend(Command::Room(RoomCommand::Open(room))) if room == general),
     );
     assert!(open.is_some(), "it opens");
     assert_eq!(
@@ -49,9 +51,10 @@ fn opening_a_channel_shows_the_messages_around_its_last_read_one() {
     assert_eq!(app.state.unread_jump, 1);
     assert!(app.state.detached);
     assert!(
-        !effects
-            .iter()
-            .any(|effect| matches!(effect, Effect::Backend(Command::MarkRead { .. }))),
+        !effects.iter().any(|effect| matches!(
+            effect,
+            Effect::Backend(Command::Room(RoomCommand::MarkRead { .. }))
+        )),
         "a window of older messages doesn't read the channel"
     );
 
@@ -294,7 +297,7 @@ fn the_inbox_asks_for_a_rooms_unread_messages_after_its_read_mark_without_readin
     let asked = app.dispatch(Action::LoadUnreads(vec![general.into()]));
     assert!(matches!(
         asked.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Unreads { room, after }))]
+        [Effect::Backend(Command::Room(RoomCommand::Unreads { room, after }))]
             if room == general && after.as_deref() == Some("d:103")
     ));
     assert_eq!(app.state.unreads.get(general), Some(&None), "on its way");
@@ -315,7 +318,9 @@ fn the_inbox_asks_for_a_rooms_unread_messages_after_its_read_mark_without_readin
     assert!(
         !effects.iter().any(|effect| matches!(
             effect,
-            Effect::Backend(Command::MarkRead { .. } | Command::Open(_))
+            Effect::Backend(
+                Command::Room(RoomCommand::MarkRead { .. }) | Command::Room(RoomCommand::Open(_))
+            )
         )),
         "nothing opens or reads"
     );
@@ -336,7 +341,7 @@ fn the_inbox_asks_for_a_rooms_unread_messages_after_its_read_mark_without_readin
             mentions: 1,
         })
         .as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::MarkUnread { room, last: 103, mentions: 1, .. }))]
+        [Effect::Backend(Command::Room(RoomCommand::MarkUnread { room, last: 103, mentions: 1, .. }))]
             if room == general
     ));
     // Closing the tab forgets them; only Discord's rooms are asked for.

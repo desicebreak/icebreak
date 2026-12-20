@@ -171,7 +171,7 @@ impl ServerSettingsActions for Application {
         };
         query
             .map(|query| {
-                Effect::Backend(Command::Discord(DiscordCommand::AuditLog { server, query }))
+                Effect::Backend(Command::Server(ServerCommand::AuditLog { server, query }))
             })
             .into_iter()
             .collect()
@@ -292,9 +292,7 @@ impl ServerSettingsActions for Application {
             }
         };
         action
-            .map(|action| {
-                Effect::Backend(Command::Discord(DiscordCommand::Bans { server, action }))
-            })
+            .map(|action| Effect::Backend(Command::Server(ServerCommand::Bans { server, action })))
             .into_iter()
             .collect()
     }

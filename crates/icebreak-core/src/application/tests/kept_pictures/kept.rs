@@ -199,7 +199,7 @@ fn emoji_the_picker_let_go_of_are_called_off_and_not_kept_if_they_come() {
     let effects = app.dispatch(Action::KeepEmojiPictures(vec![near.clone()]));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::CancelPictures(urls)))]
+        [Effect::Backend(Command::Media(MediaCommand::CancelPictures(urls)))]
             if *urls == [far.clone()]
     ));
     // It comes all the same, and isn't kept; the near one is.

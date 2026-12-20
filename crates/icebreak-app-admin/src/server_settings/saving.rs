@@ -69,8 +69,8 @@ impl ServerSettingsSaveActions for Application {
         }
         settings.reading = Some((kind, path.clone()));
         settings.error = None;
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::ServerPicture { kind, path },
+        vec![Effect::Backend(Command::Server(
+            ServerCommand::ServerPicture { kind, path },
         ))]
     }
 
@@ -275,8 +275,8 @@ impl ServerSettingsSaveActions for Application {
         };
         settings.saving = true;
         settings.error = None;
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::SaveServerSettings {
+        vec![Effect::Backend(Command::Server(
+            ServerCommand::SaveServerSettings {
                 server: settings.server.clone(),
                 change: Box::new(change),
             },

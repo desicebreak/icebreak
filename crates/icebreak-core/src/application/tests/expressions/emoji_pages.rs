@@ -74,8 +74,8 @@ fn an_emoji_is_uploaded_from_a_file_and_named_after_it() {
     });
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::ServerPicture { .. }
+        [Effect::Backend(Command::Server(
+            ServerCommand::ServerPicture { .. }
         ))]
     ));
     app.apply(Event::ServerPicture {
@@ -236,7 +236,7 @@ fn emoji_changed_elsewhere_are_fetched_again() {
     let effects = app.apply(discord_event(snapshot));
     assert!(effects.iter().any(|effect| matches!(
         effect,
-        Effect::Backend(Command::Discord(DiscordCommand::Emoji {
+        Effect::Backend(Command::Server(ServerCommand::Emoji {
             action: EmojiAction::Reload,
             ..
         }))

@@ -25,11 +25,11 @@ pub(super) fn command(
     discord: Result<&Discord, &str>,
     events: &UnboundedSender<Event>,
 ) -> Option<Command> {
-    if let Command::Discord(DiscordCommand::PluginPresence { id, activities }) = command {
+    if let Command::Plugin(PluginCommand::Presence { id, activities }) = command {
         super::plugin_more::presence_answered(id, activities);
         return None;
     }
-    let Command::Discord(DiscordCommand::PluginAsk {
+    let Command::Plugin(PluginCommand::Ask {
         plugin,
         call,
         mut ask,

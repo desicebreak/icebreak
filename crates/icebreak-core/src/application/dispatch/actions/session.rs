@@ -32,7 +32,9 @@ impl ActionsSession for Application {
                     return vec![];
                 }
                 self.state.busy = true;
-                vec![Effect::Backend(Command::RefreshTrust)]
+                vec![Effect::Backend(Command::Account(
+                    AccountCommand::RefreshTrust,
+                ))]
             }
             Action::RetrySync => {
                 if self.state.busy || self.state.preview {
@@ -41,10 +43,10 @@ impl ActionsSession for Application {
                 // Each account that is offline tries again.
                 let mut effects = vec![];
                 if self.state.discord_linked && !self.state.discord_online {
-                    effects.push(Effect::Backend(Command::Discord(DiscordCommand::Reconnect)));
+                    effects.push(Effect::Backend(Command::Account(AccountCommand::Reconnect)));
                 }
                 if self.state.account.is_some() {
-                    effects.push(Effect::Backend(Command::RetrySync));
+                    effects.push(Effect::Backend(Command::Account(AccountCommand::RetrySync)));
                 }
                 effects
             }
@@ -61,9 +63,7 @@ impl ActionsSession for Application {
                     return vec![];
                 }
                 self.state.call_regions = None;
-                vec![Effect::Backend(Command::Discord(
-                    DiscordCommand::CallRegions,
-                ))]
+                vec![Effect::Backend(Command::Room(RoomCommand::CallRegions))]
             }
             Action::SetCallRegion { room, region } => {
                 let eligible = self.state.discord_online
@@ -83,18 +83,21 @@ impl ActionsSession for Application {
                 if !eligible {
                     return vec![];
                 }
-                vec![Effect::Backend(Command::Discord(
-                    DiscordCommand::SetCallRegion { room, region },
-                ))]
+                vec![Effect::Backend(Command::Room(RoomCommand::SetCallRegion {
+                    room,
+                    region,
+                }))]
             }
             Action::AcceptCall(id) => self.accept_call(id),
-            Action::DeclineCall(room) => vec![Effect::Backend(Command::Discord(
-                DiscordCommand::DeclineCall { room },
-            ))],
+            Action::DeclineCall(room) => {
+                vec![Effect::Backend(Command::Room(RoomCommand::DeclineCall {
+                    room,
+                }))]
+            }
             // Discord takes no request to someone blocked.
             Action::Befriend(user) => match self.state.relation(&user) {
                 Relation::Stranger | Relation::Incoming if !self.state.is_blocked(&user) => {
-                    vec![Effect::Backend(Command::Discord(DiscordCommand::Friend {
+                    vec![Effect::Backend(Command::People(PeopleCommand::Friend {
                         user,
                         add: true,
                     }))]
@@ -103,7 +106,7 @@ impl ActionsSession for Application {
             },
             Action::RemoveFriendRequest(user) => match self.state.relation(&user) {
                 Relation::Incoming | Relation::Outgoing => {
-                    vec![Effect::Backend(Command::Discord(DiscordCommand::Friend {
+                    vec![Effect::Backend(Command::People(PeopleCommand::Friend {
                         user,
                         add: false,
                     }))]

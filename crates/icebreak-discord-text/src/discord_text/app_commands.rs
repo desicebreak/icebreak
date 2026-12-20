@@ -1,6 +1,6 @@
 //! Apps' commands: the index of those a room offers, its server's or DM's
 //! merged with the account's own. It's fetched only once the person types
-//! `/` ([`DiscordCommand::CommandIndex`]); the service keeps each index
+//! `/` ([`AppsCommand::CommandIndex`]); the service keeps each index
 //! until Discord says it changed, so asking again for the same server
 //! fetches nothing. See docs/discord/messages.md, "Apps' commands".
 
@@ -12,7 +12,7 @@ pub(super) fn command(
     discord: Result<&Discord, &str>,
     events: &UnboundedSender<Event>,
 ) -> Option<Command> {
-    let Command::Discord(DiscordCommand::CommandIndex { room }) = command else {
+    let Command::Apps(AppsCommand::CommandIndex { room }) = command else {
         return Some(command);
     };
     let discord = match (discord, discord::parse_room(&room)) {

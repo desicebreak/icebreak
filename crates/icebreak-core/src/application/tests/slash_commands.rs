@@ -85,7 +85,7 @@ fn typing_a_slash_offers_commands_that_fit_the_channel() {
         effects
             .iter()
             .filter(|effect| {
-                matches!(effect, Effect::Backend(Command::Discord(DiscordCommand::CommandIndex { room: at })) if at == "discord:10:21")
+                matches!(effect, Effect::Backend(Command::Apps(AppsCommand::CommandIndex { room: at })) if at == "discord:10:21")
             })
             .count()
     };
@@ -145,7 +145,7 @@ fn typing_a_slash_offers_commands_that_fit_the_channel() {
     let values: Vec<String> = app.command_rows().into_iter().map(|row| row.name).collect();
     assert_eq!(values, ["True", "False"]);
     app.dispatch(Action::PickCommand(1));
-    let Some(Effect::Backend(Command::Discord(DiscordCommand::RunCommand(run)))) =
+    let Some(Effect::Backend(Command::Apps(AppsCommand::RunCommand(run)))) =
         app.dispatch(Action::Send).into_iter().next()
     else {
         panic!("the command runs");
@@ -178,7 +178,7 @@ fn a_command_with_missing_required_options_does_not_send() {
             .filter(|effect| {
                 matches!(
                     effect,
-                    Effect::Backend(Command::Discord(DiscordCommand::RunCommand(_)))
+                    Effect::Backend(Command::Apps(AppsCommand::RunCommand(_)))
                 )
             })
             .count()
@@ -205,7 +205,7 @@ fn a_command_with_missing_required_options_does_not_send() {
     assert_eq!(app.state.draft(), "hi");
     app.dispatch(Action::FocusCommandOption(1));
     app.dispatch(Action::SetDraft("3".into()));
-    let Some(Effect::Backend(Command::Discord(DiscordCommand::RunCommand(run)))) =
+    let Some(Effect::Backend(Command::Apps(AppsCommand::RunCommand(run)))) =
         app.dispatch(Action::Send).into_iter().next()
     else {
         panic!("the command runs");
@@ -235,9 +235,7 @@ fn a_sent_command_shows_until_its_answer_and_a_failed_one_retries() {
         effects
             .into_iter()
             .find_map(|effect| match effect {
-                Effect::Backend(Command::Discord(DiscordCommand::RunCommand(run))) => {
-                    Some(run.nonce)
-                }
+                Effect::Backend(Command::Apps(AppsCommand::RunCommand(run))) => Some(run.nonce),
                 _ => None,
             })
             .expect("the command runs")
@@ -375,7 +373,7 @@ fn a_user_option_takes_a_pasted_mention_and_asks_discord_for_names() {
     let searched = |effects: &[Effect]| {
         effects.iter().any(|effect| {
             matches!(effect,
-                Effect::Backend(Command::Discord(DiscordCommand::SearchMembers { query, .. })) if query == "Car")
+                Effect::Backend(Command::People(PeopleCommand::SearchMembers { query, .. })) if query == "Car")
         })
     };
     assert!(searched(&app.dispatch(Action::SetDraft("Car".into()))));
@@ -389,7 +387,7 @@ fn a_user_option_takes_a_pasted_mention_and_asks_discord_for_names() {
         .dispatch(Action::Send)
         .into_iter()
         .find_map(|effect| match effect {
-            Effect::Backend(Command::Discord(DiscordCommand::RunCommand(run))) => Some(run),
+            Effect::Backend(Command::Apps(AppsCommand::RunCommand(run))) => Some(run),
             _ => None,
         })
         .expect("it runs");

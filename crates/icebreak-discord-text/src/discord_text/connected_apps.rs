@@ -14,23 +14,23 @@ pub(super) fn command(
     discord: Result<&Discord, &str>,
     events: &UnboundedSender<Event>,
 ) -> Option<Command> {
-    let Command::Discord(command) = command else {
+    let Command::Apps(command) = command else {
         return Some(command);
     };
     let events = events.clone();
     let discord = match (&command, discord) {
         (
-            DiscordCommand::LoadConnectedApps
-            | DiscordCommand::SetLinkedAccount { .. }
-            | DiscordCommand::RemoveLinkedAccount { .. }
-            | DiscordCommand::LinkAccount { .. }
-            | DiscordCommand::Deauthorize { .. },
+            AppsCommand::LoadConnectedApps
+            | AppsCommand::SetLinkedAccount { .. }
+            | AppsCommand::RemoveLinkedAccount { .. }
+            | AppsCommand::LinkAccount { .. }
+            | AppsCommand::Deauthorize { .. },
             discord,
         ) => discord.cloned(),
-        _ => return Some(Command::Discord(command)),
+        _ => return Some(Command::Apps(command)),
     };
     match command {
-        DiscordCommand::LoadConnectedApps => {
+        AppsCommand::LoadConnectedApps => {
             let Ok(discord) = discord else {
                 let _ = events.send(Event::ConnectedAppsLoaded(Err(why(discord))));
                 return None;
@@ -53,7 +53,7 @@ pub(super) fn command(
                 let _ = events.send(Event::ConnectedAppsLoaded(result));
             });
         }
-        DiscordCommand::SetLinkedAccount {
+        AppsCommand::SetLinkedAccount {
             kind,
             id,
             on_profile,
@@ -73,7 +73,7 @@ pub(super) fn command(
                 let _ = events.send(Event::LinkedAccountChanged { kind, id, result });
             });
         }
-        DiscordCommand::RemoveLinkedAccount { kind, id } => {
+        AppsCommand::RemoveLinkedAccount { kind, id } => {
             let Ok(discord) = discord else {
                 let result = Err(why(discord));
                 let _ = events.send(Event::LinkedAccountChanged { kind, id, result });
@@ -88,7 +88,7 @@ pub(super) fn command(
                 let _ = events.send(Event::LinkedAccountChanged { kind, id, result });
             });
         }
-        DiscordCommand::LinkAccount { kind } => {
+        AppsCommand::LinkAccount { kind } => {
             let Ok(discord) = discord else {
                 let result = Err(why(discord));
                 let _ = events.send(Event::LinkAccountAt { kind, result });
@@ -102,7 +102,7 @@ pub(super) fn command(
                 let _ = events.send(Event::LinkAccountAt { kind, result });
             });
         }
-        DiscordCommand::Deauthorize { id } => {
+        AppsCommand::Deauthorize { id } => {
             let Ok(discord) = discord else {
                 let result = Err(why(discord));
                 let _ = events.send(Event::Deauthorized { id, result });
@@ -116,7 +116,7 @@ pub(super) fn command(
                 let _ = events.send(Event::Deauthorized { id, result });
             });
         }
-        other => return Some(Command::Discord(other)),
+        other => return Some(Command::Apps(other)),
     }
     None
 }

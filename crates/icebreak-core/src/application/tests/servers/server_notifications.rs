@@ -30,7 +30,7 @@ fn a_cross_server_link_does_not_read_the_servers_remembered_forum() {
     assert_eq!(app.state.selected.as_deref(), Some(target));
     assert!(!effects.iter().any(|effect| matches!(
         effect,
-        Effect::Backend(Command::MarkRead { room, .. }) if room == forum
+        Effect::Backend(Command::Room(RoomCommand::MarkRead { room, .. })) if room == forum
     )));
 }
 
@@ -171,7 +171,7 @@ fn discord_notification_changes_go_to_servers_and_channels() {
     let mute = NotificationChange::Mute(Muting::Minutes(15));
     assert!(matches!(
         change("discord:10", mute).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Notifications { place, change }))]
+        [Effect::Backend(Command::Room(RoomCommand::Notifications { place, change }))]
             if place == "discord:10" && *change == mute
     ));
     assert_eq!(
@@ -233,12 +233,12 @@ fn server_channels_list_their_pins_and_search_them() {
     app.dispatch(Action::SelectRoom(general.clone()));
     assert!(matches!(
         app.dispatch(Action::ShowPins(true)).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Pins { room }))] if *room == general
+        [Effect::Backend(Command::Room(RoomCommand::Pins { room }))] if *room == general
     ));
     // A search looks through the whole server, as Discord's does.
     assert!(matches!(
         app.dispatch(Action::Search("plan".into())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Search { place, offset: 0, .. }))]
+        [Effect::Backend(Command::Room(RoomCommand::Search { place, offset: 0, .. }))]
             if place == "discord:10"
     ));
     // A voice channel has neither.
@@ -259,8 +259,8 @@ fn recent_mentions_come_newest_first_for_their_filter_up_to_a_hundred() {
     let all = MentionsQuery::default();
     assert!(matches!(
         app.dispatch(Action::LoadRecentMentions(all.clone())).as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::RecentMentions(query)
+        [Effect::Backend(Command::Room(
+            RoomCommand::RecentMentions(query)
         ))] if *query == all
     ));
     let said = |id: u64, timestamp: u64| ChatMessage {

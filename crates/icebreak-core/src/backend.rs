@@ -50,6 +50,7 @@ impl Backend {
 #[cfg(all(test, feature = "matrix"))]
 mod tests {
     use super::*;
+    use icebreak_protocol::chat::AccountCommand;
 
     #[test]
     fn failed_restore_closes_the_event_stream_and_rejects_commands() {
@@ -65,8 +66,8 @@ mod tests {
             assert!(events.recv().await.is_none());
         });
         assert!(matches!(
-            backend.send(Command::Logout),
-            Err(Command::Logout)
+            backend.send(Command::Account(AccountCommand::Logout)),
+            Err(Command::Account(AccountCommand::Logout))
         ));
     }
 }

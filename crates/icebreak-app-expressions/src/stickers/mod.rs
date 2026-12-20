@@ -157,8 +157,8 @@ impl StickersActions for Application {
         picker.asked = true;
         picker.loading = true;
         picker.error = None;
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::StickerPacks,
+        vec![Effect::Backend(Command::Expressions(
+            ExpressionCommand::StickerPacks,
         ))]
     }
 
@@ -240,8 +240,8 @@ impl StickersActions for Application {
         #[cfg(feature = "discord")]
         wanted.retain(|url| !icebreak_discord_api::cache::picture_is_kept(url));
         (!wanted.is_empty())
-            .then_some(Effect::Backend(Command::Discord(
-                DiscordCommand::PrefetchPictures(wanted),
+            .then_some(Effect::Backend(Command::Media(
+                MediaCommand::PrefetchPictures(wanted),
             )))
             .into_iter()
             .collect()
@@ -260,8 +260,8 @@ impl StickersActions for Application {
                 continue;
             }
             picker.pictures.insert(url.clone(), StickerPicture::Loading);
-            effects.push(Effect::Backend(Command::Discord(
-                DiscordCommand::StickerPicture { url },
+            effects.push(Effect::Backend(Command::Expressions(
+                ExpressionCommand::StickerPicture { url },
             )));
         }
         effects
@@ -378,8 +378,8 @@ impl StickersActions for Application {
         }
         #[cfg(not(feature = "plugins"))]
         let _ = locked;
-        effects.push(Effect::Backend(Command::Discord(
-            DiscordCommand::SendSticker {
+        effects.push(Effect::Backend(Command::Expressions(
+            ExpressionCommand::SendSticker {
                 room,
                 id,
                 reply,
@@ -433,8 +433,10 @@ impl StickersActions for Application {
         }
         #[cfg(feature = "discord")]
         if account {
-            return vec![Effect::Backend(Command::Discord(
-                DiscordCommand::SetFavoriteStickers(self.state.stickers.discord_favorites.clone()),
+            return vec![Effect::Backend(Command::Expressions(
+                ExpressionCommand::SetFavoriteStickers(
+                    self.state.stickers.discord_favorites.clone(),
+                ),
             ))];
         }
         vec![]

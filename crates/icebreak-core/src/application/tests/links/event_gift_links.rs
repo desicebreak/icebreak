@@ -25,7 +25,7 @@ fn an_event_link_shows_the_event_and_marks_interest_on_the_click() {
     });
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::ResolveEvent { guild, event }))]
+        [Effect::Backend(Command::Server(ServerCommand::ResolveEvent { guild, event }))]
             if guild == "10" && event == "11"
     ));
     assert!(app.state.scheduled_event.as_ref().unwrap().resolving);
@@ -54,7 +54,7 @@ fn an_event_link_shows_the_event_and_marks_interest_on_the_click() {
     let effects = app.dispatch(Action::ToggleEventInterest);
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::SetEventInterest { preview, interested: true }))]
+        [Effect::Backend(Command::Server(ServerCommand::SetEventInterest { preview, interested: true }))]
             if preview.event == "11"
     ));
     assert!(
@@ -75,8 +75,8 @@ fn an_event_link_shows_the_event_and_marks_interest_on_the_click() {
     let effects = app.dispatch(Action::ToggleEventInterest);
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::SetEventInterest {
+        [Effect::Backend(Command::Server(
+            ServerCommand::SetEventInterest {
                 interested: false,
                 ..
             }
@@ -133,7 +133,7 @@ fn a_gift_link_shows_the_gift_and_redeems_on_the_click() {
     let effects = app.dispatch(Action::OpenGiftLink(code.into()));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::ResolveGift { code: asked }))]
+        [Effect::Backend(Command::Account(AccountCommand::ResolveGift { code: asked }))]
             if asked == code
     ));
     assert!(app.state.gift.as_ref().unwrap().resolving);
@@ -156,7 +156,7 @@ fn a_gift_link_shows_the_gift_and_redeems_on_the_click() {
     let effects = app.dispatch(Action::RedeemGift);
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::RedeemGift { code: redeemed, .. }))]
+        [Effect::Backend(Command::Account(AccountCommand::RedeemGift { code: redeemed, .. }))]
             if redeemed == code
     ));
     assert!(
@@ -314,7 +314,7 @@ fn an_authorization_link_shows_the_app_and_authorizes_on_the_click() {
     let effects = app.dispatch(Action::OpenOAuthLink(query.into()));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::ResolveOAuth { query: sent }))]
+        [Effect::Backend(Command::Apps(AppsCommand::ResolveOAuth { query: sent }))]
             if sent == query
     ));
     // Authorizing before the app shows, or from looking it up, never
@@ -346,7 +346,7 @@ fn an_authorization_link_shows_the_app_and_authorizes_on_the_click() {
     let effects = app.dispatch(Action::AuthorizeOAuth);
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::AuthorizeOAuth { guild: Some(guild), .. }))]
+        [Effect::Backend(Command::Apps(AppsCommand::AuthorizeOAuth { guild: Some(guild), .. }))]
             if guild == "20"
     ));
     assert!(

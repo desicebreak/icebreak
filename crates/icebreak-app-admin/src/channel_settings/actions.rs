@@ -86,16 +86,16 @@ impl ChannelSettingsActions for Application {
         self.state.channel_settings = Some(screen);
         let mut effects = vec![];
         if load {
-            effects.push(Effect::Backend(Command::Discord(
-                DiscordCommand::ChannelSettings {
+            effects.push(Effect::Backend(Command::Server(
+                ServerCommand::ChannelSettings {
                     room: room.clone(),
                     voice: region_override,
                 },
             )));
         }
         if !names.is_empty() {
-            effects.push(Effect::Backend(Command::Discord(
-                DiscordCommand::OverwriteNames {
+            effects.push(Effect::Backend(Command::Server(
+                ServerCommand::OverwriteNames {
                     room,
                     members: names,
                 },
@@ -277,8 +277,8 @@ impl ChannelSettingsActions for Application {
         if members.is_empty() {
             return vec![];
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::OverwriteNames { room, members },
+        vec![Effect::Backend(Command::Server(
+            ServerCommand::OverwriteNames { room, members },
         ))]
     }
 }

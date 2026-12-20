@@ -109,7 +109,9 @@ fn opening_a_discord_channel_leaves_the_matrix_room_unread() {
             _ => None,
         })
         .await;
-        commands.send(Command::Open(encrypted.to_string())).unwrap();
+        commands
+            .send(Command::Room(RoomCommand::Open(encrypted.to_string())))
+            .unwrap();
         timeline_where(&mut events, |_| true).await;
         receive(&mut events, |event| match event {
             Event::Discord(snapshot)
@@ -123,7 +125,9 @@ fn opening_a_discord_channel_leaves_the_matrix_room_unread() {
         // The fake's #general.
         let general =
             icebreak_app_state::discord::room_id("1400000000000000100", "1400000000000000102");
-        commands.send(Command::Open(general.clone())).unwrap();
+        commands
+            .send(Command::Room(RoomCommand::Open(general.clone())))
+            .unwrap();
         receive(&mut events, |event| match event {
             Event::Timeline { room, .. } if room == general => Some(()),
             Event::RoomError { message, .. } => panic!("{message}"),

@@ -147,9 +147,10 @@ impl RoomsActions for Application {
         } else {
             self.pending_open = Some(id.clone());
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::OpenThread { room: id, beside },
-        ))]
+        vec![Effect::Backend(Command::Room(RoomCommand::OpenThread {
+            room: id,
+            beside,
+        }))]
     }
 
     fn thread_opened(&mut self, room: String, result: Result<(), String>) {
@@ -369,11 +370,11 @@ impl RoomsHelpers for Application {
                 self.state.members = Some(Ok(Arc::new(preview_members(&id))));
             }
         } else if voice_room {
-            effects.push(Effect::Backend(Command::CloseRoom));
+            effects.push(Effect::Backend(Command::Room(RoomCommand::CloseRoom)));
         } else if forum && !locked {
             // Its posts show in place of messages, which it has none of.
             self.state.room_ready = true;
-            effects.push(Effect::Backend(Command::CloseRoom));
+            effects.push(Effect::Backend(Command::Room(RoomCommand::CloseRoom)));
             effects.extend(self.show_forum(id));
             effects.extend(self.mark_discord_read());
         } else if locked {
@@ -382,9 +383,9 @@ impl RoomsHelpers for Application {
             self.state.room_ready = true;
             self.state.notice =
                 Some("Your roles on this Discord server don't let you read this channel.".into());
-            effects.push(Effect::Backend(Command::CloseRoom));
+            effects.push(Effect::Backend(Command::Room(RoomCommand::CloseRoom)));
         } else {
-            effects.push(Effect::Backend(Command::Open(id)));
+            effects.push(Effect::Backend(Command::Room(RoomCommand::Open(id))));
             // An unread Discord channel that shows nothing yet opens at its
             // last read message: the messages around it load beside the
             // newest, rather than once those showed they don't reach it.
@@ -442,7 +443,7 @@ impl RoomsHelpers for Application {
         self.state.selection_version = self.state.selection_version.wrapping_add(1);
         self.forget_matrix_typing();
         if !self.state.preview {
-            effects.push(Effect::Backend(Command::CloseRoom));
+            effects.push(Effect::Backend(Command::Room(RoomCommand::CloseRoom)));
         }
         effects
     }

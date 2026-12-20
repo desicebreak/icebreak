@@ -78,7 +78,10 @@ impl PluginsEventsActions for Application {
                 for_plugin(&plugin, effects)
             }
             News::Notice(Notice::Typing { room, .. }) => {
-                vec![AppEffect::Backend(Command::Typing { room, typing: true })]
+                vec![AppEffect::Backend(Command::Room(RoomCommand::Typing {
+                    room,
+                    typing: true,
+                }))]
             }
             News::Notice(Notice::Attachment { id, name, blocked }) => {
                 self.plugins_upload_answered(id, name, blocked)

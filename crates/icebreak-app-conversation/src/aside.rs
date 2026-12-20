@@ -84,7 +84,9 @@ impl AsideActions for Application {
         });
         self.aside_visible.clear();
         self.aside_latest_visible = None;
-        vec![Effect::Backend(Command::Aside(Some(room)))]
+        vec![Effect::Backend(Command::Room(RoomCommand::Aside(Some(
+            room,
+        ))))]
     }
 
     #[cfg_attr(
@@ -161,7 +163,7 @@ impl AsideActions for Application {
         self.let_go_unread();
         self.aside_visible.clear();
         self.aside_latest_visible = None;
-        vec![Effect::Backend(Command::Aside(None))]
+        vec![Effect::Backend(Command::Room(RoomCommand::Aside(None)))]
     }
 
     fn expand_aside(&mut self) -> Vec<Effect> {
@@ -182,7 +184,9 @@ impl AsideActions for Application {
         }
         aside.loading_history = true;
         aside.history_failed = false;
-        vec![Effect::Backend(Command::Earlier(aside.room.clone()))]
+        vec![Effect::Backend(Command::Room(RoomCommand::Earlier(
+            aside.room.clone(),
+        )))]
     }
 
     fn aside_timeline(&mut self, mut messages: Vec<Arc<ChatMessage>>) -> Vec<Effect> {
@@ -247,10 +251,10 @@ impl AsideActions for Application {
         {
             return vec![];
         }
-        vec![Effect::Backend(Command::MarkRead {
+        vec![Effect::Backend(Command::Room(RoomCommand::MarkRead {
             room: room.id.clone(),
             sync: self.state.sync_discord_reads,
-        })]
+        }))]
     }
 
     fn send_aside(&mut self) -> Vec<Effect> {

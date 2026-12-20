@@ -50,9 +50,9 @@ pub(super) fn command(
     events: &UnboundedSender<Event>,
 ) -> Option<Command> {
     let (server, work) = match command {
-        Command::Discord(DiscordCommand::Emoji { server, action }) => (server, Ok(action)),
-        Command::Discord(DiscordCommand::Stickers { server, action }) => (server, Err(*action)),
-        Command::Discord(DiscordCommand::SoundboardAdmin { server, action }) => {
+        Command::Server(ServerCommand::Emoji { server, action }) => (server, Ok(action)),
+        Command::Server(ServerCommand::Stickers { server, action }) => (server, Err(*action)),
+        Command::Server(ServerCommand::SoundboardAdmin { server, action }) => {
             let action = *action;
             let form = !matches!(action, SoundAction::Delete(_));
             let (Ok(discord), Some(guild)) = (discord, discord::parse_server(&server)) else {
@@ -77,7 +77,7 @@ pub(super) fn command(
             });
             return None;
         }
-        Command::Discord(DiscordCommand::ServerSoundFile { path }) => {
+        Command::Server(ServerCommand::ServerSoundFile { path }) => {
             let events = events.clone();
             tokio::task::spawn_blocking(move || {
                 let result = read_sound(&path);
@@ -86,7 +86,7 @@ pub(super) fn command(
             return None;
         }
         // A server's preview, for the card that an emoji of it opens.
-        Command::Discord(DiscordCommand::ServerPreview { server }) => {
+        Command::Server(ServerCommand::ServerPreview { server }) => {
             let (Ok(discord), Some(guild)) = (discord, discord::parse_server(&server)) else {
                 let result = Err(discord.err().unwrap_or(NOT_DISCORD).to_owned());
                 let _ = events.send(Event::ServerPreview { server, result });
@@ -100,7 +100,7 @@ pub(super) fn command(
             return None;
         }
         // The server a tag is from, for the tag's card.
-        Command::Discord(DiscordCommand::TagServer { server }) => {
+        Command::Server(ServerCommand::TagServer { server }) => {
             let (Ok(discord), Some(guild)) = (discord, discord::parse_server(&server)) else {
                 let result = Err(discord.err().unwrap_or(NOT_DISCORD).to_owned());
                 let _ = events.send(Event::TagServer { server, result });

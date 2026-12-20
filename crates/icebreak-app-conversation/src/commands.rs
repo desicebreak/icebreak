@@ -3,7 +3,7 @@
 //! offers. See docs/discord/messages.md, "Apps' commands".
 //!
 //! The rules it keeps: the index is fetched only once the person types `/`
-//! or opens a message's or a person's menu ([`DiscordCommand::CommandIndex`]), a server's is kept until
+//! or opens a message's or a person's menu ([`AppsCommand::CommandIndex`]), a server's is kept until
 //! [`Event::CommandIndexChanged`], autocomplete is asked only on a
 //! keystroke, and a command runs only on Enter or a menu choice.
 //!
@@ -173,9 +173,9 @@ impl CommandsActions for Application {
         }
         commands.asked = Some(room.clone());
         commands.error = None;
-        Some(Effect::Backend(Command::Discord(
-            DiscordCommand::CommandIndex { room },
-        )))
+        Some(Effect::Backend(Command::Apps(AppsCommand::CommandIndex {
+            room,
+        })))
     }
 
     fn command_event(&mut self, event: Event) -> Vec<Effect> {

@@ -44,9 +44,11 @@ fn server_channels_pin_to_the_top_as_discords_client_pins_them() {
             pinned,
         });
         match effects.as_slice() {
-            [
-                Effect::Backend(Command::Discord(DiscordCommand::PinChannel { room: sent, flags })),
-            ] if sent == room => *flags,
+            [Effect::Backend(Command::Room(RoomCommand::PinChannel { room: sent, flags }))]
+                if sent == room =>
+            {
+                *flags
+            }
             other => panic!("{} effects", other.len()),
         }
     };
@@ -127,9 +129,11 @@ fn a_community_server_lists_only_the_channels_followed_as_discords_client_does()
         })
         .as_slice()
     {
-        [
-            Effect::Backend(Command::Discord(DiscordCommand::FollowChannel { room: sent, flags })),
-        ] if sent == room => Some(*flags),
+        [Effect::Backend(Command::Room(RoomCommand::FollowChannel { room: sent, flags }))]
+            if sent == room =>
+        {
+            Some(*flags)
+        }
         [] => None,
         other => panic!("{} effects", other.len()),
     };
@@ -160,7 +164,7 @@ fn a_community_server_lists_only_the_channels_followed_as_discords_client_does()
     // Turning it off with none followed follows every channel she sees.
     assert!(matches!(
         app.dispatch(Action::ShowAllChannels { server: "discord:10".into(), show: false }).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::ShowAllChannels { server, flags: 16384, follow }))]
+        [Effect::Backend(Command::Server(ServerCommand::ShowAllChannels { server, flags: 16384, follow }))]
             if server == "discord:10"
                 && *follow == [("11".into(), 4096), ("12".into(), 4096), ("13".into(), 4096), ("14".into(), 4096)]
     ));
@@ -217,7 +221,7 @@ fn a_community_server_lists_only_the_channels_followed_as_discords_client_does()
     // Turning it back on keeps what she follows; off again follows nothing more.
     assert!(matches!(
         app.dispatch(Action::ShowAllChannels { server: "discord:10".into(), show: true }).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::ShowAllChannels { flags: 1, follow, .. }))]
+        [Effect::Backend(Command::Server(ServerCommand::ShowAllChannels { flags: 1, follow, .. }))]
             if follow.is_empty()
     ));
     assert!(
@@ -320,13 +324,13 @@ fn browse_channels_ticks_the_channels_followed_as_discords_client_does() {
     assert!(ticked(&app).iter().all(|(_, followed, _)| *followed));
     assert!(matches!(
         tick(&mut app, "discord:10:4", false).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::ShowAllChannels { flags: 16384, follow, .. }))]
+        [Effect::Backend(Command::Server(ServerCommand::ShowAllChannels { flags: 16384, follow, .. }))]
             if follow.is_empty()
     ));
     // Clearing one follows the rest and lists only those.
     assert!(matches!(
         tick(&mut app, "discord:10:12", false).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::ShowAllChannels { server, flags: 16384, follow }))]
+        [Effect::Backend(Command::Server(ServerCommand::ShowAllChannels { server, flags: 16384, follow }))]
             if server == "discord:10"
                 && *follow == [("11".into(), 4096), ("13".into(), 4096), ("14".into(), 4096)]
     ));
@@ -339,7 +343,7 @@ fn browse_channels_ticks_the_channels_followed_as_discords_client_does() {
     settings(&mut app, 16384, &[("11", 4096), ("13", 4096), ("14", 4096)]);
     assert!(matches!(
         tick(&mut app, "discord:10:14", false).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::FollowChannel { room, flags: 0 }))]
+        [Effect::Backend(Command::Room(RoomCommand::FollowChannel { room, flags: 0 }))]
             if room == "discord:10:14"
     ));
     settings(&mut app, 16384, &[("14", 0)]);
@@ -357,7 +361,7 @@ fn browse_channels_ticks_the_channels_followed_as_discords_client_does() {
     );
     assert!(matches!(
         tick(&mut app, "discord:10:4", true).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::FollowChannel { room, flags: 4096 }))]
+        [Effect::Backend(Command::Room(RoomCommand::FollowChannel { room, flags: 4096 }))]
             if room == "discord:10:4"
     ));
     // A followed category's channels change only with it.
@@ -369,7 +373,7 @@ fn browse_channels_ticks_the_channels_followed_as_discords_client_does() {
     settings(&mut app, 0, &[("4", 0), ("11", 4096), ("13", 0), ("14", 0)]);
     assert!(matches!(
         tick(&mut app, "discord:10:12", true).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::ShowAllChannels { flags: 16384, follow, .. }))]
+        [Effect::Backend(Command::Server(ServerCommand::ShowAllChannels { flags: 16384, follow, .. }))]
             if *follow == [("12".into(), 4096)]
     ));
 

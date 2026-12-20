@@ -65,7 +65,8 @@ use icebreak_model::{
     voice,
 };
 use icebreak_protocol::chat::{
-    Command, Direction, Event, ForwardFailure, History, Notification, Start,
+    AccountCommand, Command, Direction, Event, ForwardFailure, History, MediaCommand, Notification,
+    PeopleCommand, RoomCommand, Start,
 };
 
 use crate::{

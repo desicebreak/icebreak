@@ -451,7 +451,7 @@ pub struct AppState {
     pub search: Option<Search>,
     /// This account's recent Discord mentions, each with its room, the
     /// newest first, as its Mentions inbox lists them; see
-    /// [`DiscordCommand::RecentMentions`]. Each answer makes a new list, so
+    /// [`RoomCommand::RecentMentions`]. Each answer makes a new list, so
     /// a view can tell it changed by its pointer.
     pub recent_mentions: Arc<Vec<(String, Arc<ChatMessage>)>>,
     /// What they were last asked for, whose answer the list holds or will.

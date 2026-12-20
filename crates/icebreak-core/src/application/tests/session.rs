@@ -16,9 +16,9 @@ fn stopped_transport_unblocks_retry_and_failed_logout_keeps_session() {
     app.backend_failed(&retry);
     assert!(matches!(
         app.dispatch(Action::Logout).as_slice(),
-        [Effect::Backend(Command::Logout)]
+        [Effect::Backend(Command::Account(AccountCommand::Logout))]
     ));
-    app.backend_failed(&Command::Logout);
+    app.backend_failed(&Command::Account(AccountCommand::Logout));
     assert!(!app.state.busy);
     assert_eq!(app.state.account.as_deref(), Some("@alice:test"));
     app.dispatch(Action::Logout);
@@ -105,10 +105,10 @@ fn login_recovery_and_error_state_do_not_depend_on_widgets() {
     assert!(!app.state.busy);
     app = connected();
     assert!(
-        matches!(app.dispatch(Action::Recover(" key ".into())).as_slice(), [Effect::Backend(Command::Recover(key))] if key == "key")
+        matches!(app.dispatch(Action::Recover(" key ".into())).as_slice(), [Effect::Backend(Command::Account(AccountCommand::Recover(key)))] if key == "key")
     );
     assert!(app.state.busy);
-    app.backend_failed(&Command::Recover("key".into()));
+    app.backend_failed(&Command::Account(AccountCommand::Recover("key".into())));
     assert!(!app.state.busy);
     app.apply(Event::Voice(State {
         phase: Phase::Connected,

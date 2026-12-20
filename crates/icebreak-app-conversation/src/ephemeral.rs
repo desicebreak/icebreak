@@ -26,8 +26,8 @@ impl EphemeralActions for Application {
         let Some(room) = self.state.room_of(&item).cloned() else {
             return vec![];
         };
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::DismissEphemeral { room, item },
+        vec![Effect::Backend(Command::Apps(
+            AppsCommand::DismissEphemeral { room, item },
         ))]
     }
 }

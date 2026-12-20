@@ -106,9 +106,10 @@ impl BrowseActions for Application {
             let settings = &known.marks.notifications;
             if settings.follows_only() {
                 let flags = settings.of(channel).follow_flags(follow);
-                return vec![Effect::Backend(Command::Discord(
-                    DiscordCommand::FollowChannel { room, flags },
-                ))];
+                return vec![Effect::Backend(Command::Room(RoomCommand::FollowChannel {
+                    room,
+                    flags,
+                }))];
             }
             let follow: Vec<(String, u64)> = if settings.follows_any() {
                 vec![(
@@ -131,8 +132,8 @@ impl BrowseActions for Application {
                     .map(|id| (id.to_owned(), settings.of(id).follow_flags(true)))
                     .collect()
             };
-            return vec![Effect::Backend(Command::Discord(
-                DiscordCommand::ShowAllChannels {
+            return vec![Effect::Backend(Command::Server(
+                ServerCommand::ShowAllChannels {
                     server: discord::server_id(&known.id),
                     flags: settings.show_all_flags(false),
                     follow,

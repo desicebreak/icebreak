@@ -35,7 +35,10 @@ fn a_folder_marks_its_servers_read() {
     assert!(
         !app.dispatch(Action::MarkRead("discord-folder:7".into()))
             .iter()
-            .any(|effect| matches!(effect, Effect::Backend(Command::MarkRead { .. })))
+            .any(|effect| matches!(
+                effect,
+                Effect::Backend(Command::Room(RoomCommand::MarkRead { .. }))
+            ))
     );
 
     for (id, unread) in [("general", 4), ("standup", 1)] {
@@ -47,7 +50,7 @@ fn a_folder_marks_its_servers_read() {
         .dispatch(Action::MarkRead("discord-folder:7".into()))
         .into_iter()
         .filter_map(|effect| match effect {
-            Effect::Backend(Command::MarkRead { room, .. }) => Some(room),
+            Effect::Backend(Command::Room(RoomCommand::MarkRead { room, .. })) => Some(room),
             _ => None,
         })
         .collect();
@@ -57,7 +60,7 @@ fn a_folder_marks_its_servers_read() {
 #[test]
 fn a_folder_changes_its_servers_notifications_in_one_command() {
     use icebreak_model::chat::{Muting, NotificationChange};
-    use icebreak_protocol::chat::DiscordCommand;
+    use icebreak_protocol::chat::ServerCommand;
     let mut app = connected();
     let folder = icebreak_model::chat::ServerFolder {
         id: "discord-folder:7".into(),
@@ -96,7 +99,7 @@ fn a_folder_changes_its_servers_notifications_in_one_command() {
     let sent: Vec<_> = ask(&mut app)
         .into_iter()
         .filter_map(|effect| match effect {
-            Effect::Backend(Command::Discord(DiscordCommand::FolderNotifications {
+            Effect::Backend(Command::Server(ServerCommand::FolderNotifications {
                 servers,
                 change,
             })) => Some((servers, change)),
@@ -145,7 +148,7 @@ fn menus_offer_what_fits_their_conversation_or_server() {
         effects
             .into_iter()
             .filter_map(|effect| match effect {
-                Effect::Backend(Command::MarkRead { room, .. }) => Some(room),
+                Effect::Backend(Command::Room(RoomCommand::MarkRead { room, .. })) => Some(room),
                 _ => None,
             })
             .collect()
@@ -183,8 +186,10 @@ fn menus_offer_what_fits_their_conversation_or_server() {
         app.dispatch(Action::SelectRoom(GENERAL.into()));
         assert!(!app.person_choices("2").contains(&Apps), "no index yet");
         let asked = app.dispatch(Action::AskAppCommands);
-        assert!(asked.iter().any(|effect| matches!(effect,
-            Effect::Backend(Command::Discord(DiscordCommand::CommandIndex { room })) if room == GENERAL)));
+        assert!(
+            asked.iter().any(|effect| matches!(effect,
+            Effect::Backend(Command::Apps(AppsCommand::CommandIndex { room })) if room == GENERAL))
+        );
         // Status Bot's Wave needs Use Application Commands, which Alice
         // lacks in "Test"; Notes is installed for her, so its work anywhere.
         let server = CommandIndex::parse(
@@ -235,7 +240,7 @@ fn menus_offer_what_fits_their_conversation_or_server() {
             effects
                 .into_iter()
                 .filter_map(|effect| match effect {
-                    Effect::Backend(Command::Discord(DiscordCommand::RunCommand(run))) => Some((
+                    Effect::Backend(Command::Apps(AppsCommand::RunCommand(run))) => Some((
                         run.command["name"].as_str().unwrap_or_default().to_owned(),
                         run.target,
                         run.options,
@@ -373,7 +378,7 @@ fn someones_menu_blocks_and_unblocks_them_but_never_this_account() {
     assert_eq!((dialog.name.as_str(), dialog.location), ("Eve", profile));
     assert!(matches!(
         app.dispatch(Action::AnswerPerson(String::new())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Relationship {
+        [Effect::Backend(Command::People(PeopleCommand::Relationship {
             user,
             change: RelationshipChange::Block,
             location: "user profile overflow menu",

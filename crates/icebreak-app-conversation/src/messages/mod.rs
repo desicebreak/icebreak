@@ -95,7 +95,10 @@ impl MessagesHelpers for Application {
             });
             vec![]
         } else {
-            vec![Effect::Backend(Command::Delete { room, item })]
+            vec![Effect::Backend(Command::Room(RoomCommand::Delete {
+                room,
+                item,
+            }))]
         }
     }
 

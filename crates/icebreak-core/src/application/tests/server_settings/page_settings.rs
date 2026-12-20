@@ -72,7 +72,7 @@ fn server_settings_open_only_with_a_page_she_may_change() {
     // Opening asks Discord for the first page.
     assert!(matches!(
         app.dispatch(Action::OpenServerSettings("discord:10:11".into())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::ServerSettings { server, section }))]
+        [Effect::Backend(Command::Server(ServerCommand::ServerSettings { server, section }))]
             if server == "discord:10" && *section == SettingsSection::Profile
     ));
     assert!(app.state.server_settings.as_ref().unwrap().loading());
@@ -205,8 +205,8 @@ fn an_icon_is_read_then_saved_and_an_animated_one_takes_level_1() {
         });
         assert!(matches!(
             effects.as_slice(),
-            [Effect::Backend(Command::Discord(
-                DiscordCommand::ServerPicture { .. }
+            [Effect::Backend(Command::Server(
+                ServerCommand::ServerPicture { .. }
             ))]
         ));
         app.apply(Event::ServerPicture {
@@ -287,8 +287,8 @@ fn engagement_picks_channels_and_system_messages_as_discords_page_does() {
     assert!(matches!(
         app.dispatch(Action::ServerSettingsSection(SettingsSection::BoostPerks))
             .as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::ServerSettings { .. }
+        [Effect::Backend(Command::Server(
+            ServerCommand::ServerSettings { .. }
         ))]
     ));
 }
@@ -407,7 +407,7 @@ fn a_held_back_request_asks_for_two_factor_authentication() {
     app.dispatch(Action::WriteMfa(" 123 456".into()));
     assert!(matches!(
         app.dispatch(Action::ConfirmMfa).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::FinishMfa { id: 7, method: MfaMethod::App, code }))]
+        [Effect::Backend(Command::Account(AccountCommand::FinishMfa { id: 7, method: MfaMethod::App, code }))]
             if code == "123456"
     ));
     assert!(app.mfa_prompt().unwrap().busy);
@@ -422,7 +422,7 @@ fn a_held_back_request_asks_for_two_factor_authentication() {
     assert!(matches!(
         app.dispatch(Action::ChooseMfa(Some(MfaMethod::Sms)))
             .as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::TextMfa(
+        [Effect::Backend(Command::Account(AccountCommand::TextMfa(
             7
         )))]
     ));
@@ -465,8 +465,8 @@ fn a_held_back_request_asks_for_two_factor_authentication() {
     // Cancelling fails the request waiting on it.
     assert!(matches!(
         app.dispatch(Action::CancelMfa).as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::CancelMfa(8)
+        [Effect::Backend(Command::Account(
+            AccountCommand::CancelMfa(8)
         ))]
     ));
     assert!(app.mfa_prompt().is_none());

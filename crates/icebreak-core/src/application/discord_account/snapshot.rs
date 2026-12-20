@@ -416,8 +416,8 @@ impl DiscordAccountHelpers for Application {
                 (!icebreak_discord_api::cache::picture_is_kept(url)).then(|| url.clone())
             })
             .collect();
-        (!icons.is_empty()).then_some(Effect::Backend(Command::Discord(
-            DiscordCommand::PrefetchPictures(icons),
+        (!icons.is_empty()).then_some(Effect::Backend(Command::Media(
+            MediaCommand::PrefetchPictures(icons),
         )))
     }
 

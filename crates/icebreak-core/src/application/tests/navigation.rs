@@ -10,7 +10,7 @@ fn the_requests_screen_stands_in_for_a_conversation() {
     assert!(matches!(
         app.dispatch(Action::OpenDmScreen(DmScreen::Requests))
             .as_slice(),
-        [Effect::Backend(Command::CloseRoom)]
+        [Effect::Backend(Command::Room(RoomCommand::CloseRoom))]
     ));
     assert_eq!(app.state.dm_screen, Some(DmScreen::Requests));
     assert_eq!(app.state.selected, None);
@@ -73,7 +73,7 @@ fn locked_channels_show_without_asking_for_their_messages() {
     app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
     assert!(matches!(
         app.dispatch(Action::SelectRoom("secret".into())).as_slice(),
-        [Effect::Backend(Command::CloseRoom)]
+        [Effect::Backend(Command::Room(RoomCommand::CloseRoom))]
     ));
     assert!(app.state.room_ready);
     assert!(app.state.notice.is_some());

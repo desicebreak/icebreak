@@ -48,7 +48,7 @@ fn a_server_search_stays_open_in_its_channels_and_jumps_into_them() {
     });
     assert!(matches!(
         effects.as_slice(),
-        [.., Effect::Backend(Command::Around { room, item })]
+        [.., Effect::Backend(Command::Room(RoomCommand::Around { room, item }))]
             if room == "discord:10:13" && item == "d:8"
     ));
     assert!(
@@ -71,11 +71,10 @@ fn a_server_search_stays_open_in_its_channels_and_jumps_into_them() {
     // A window that doesn't reach the last read message stays: the result
     // shows rather than the messages around "d:3".
     let effects = around(&mut app, &["d:7", "d:8", "d:9"]);
-    assert!(
-        !effects
-            .iter()
-            .any(|effect| matches!(effect, Effect::Backend(Command::Around { .. })))
-    );
+    assert!(!effects.iter().any(|effect| matches!(
+        effect,
+        Effect::Backend(Command::Room(RoomCommand::Around { .. }))
+    )));
     assert_eq!(
         app.state.jump.as_ref().map(|(item, _)| item.as_str()),
         Some("d:8")
@@ -213,7 +212,7 @@ fn a_discord_category_has_a_menu_that_marks_its_channels_read() {
     );
     assert!(matches!(
         app.dispatch(Action::MarkRead("discord:10:4".into())).as_slice(),
-        [Effect::Backend(Command::MarkRead { room, .. })] if room == "discord:10:13"
+        [Effect::Backend(Command::Room(RoomCommand::MarkRead { room, .. }))] if room == "discord:10:13"
     ));
     change_marks(&mut app, |server, marks| {
         for channel in &server.text_channels {
@@ -289,7 +288,7 @@ fn discord_invites_go_to_a_channel_this_account_may_invite_to() {
     let effects = app.dispatch(Action::OpenInvite("discord:10".into()));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::CreateInvite { room, max_age: 604_800, max_uses: 0 }))]
+        [Effect::Backend(Command::Server(ServerCommand::CreateInvite { room, max_age: 604_800, max_uses: 0 }))]
             if room == "discord:10:12"
     ));
     let invite = app.state.invite.clone().unwrap();
@@ -336,8 +335,8 @@ fn discord_invites_go_to_a_channel_this_account_may_invite_to() {
             max_uses: 5
         })
         .as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::CreateInvite {
+        [Effect::Backend(Command::Server(
+            ServerCommand::CreateInvite {
                 max_age: 3600,
                 max_uses: 5,
                 ..
@@ -379,7 +378,7 @@ fn leaving_a_discord_server_asks_first_and_is_not_for_its_owner() {
     );
     assert!(matches!(
         app.dispatch(Action::Leave).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::LeaveServer { server }))] if server == "discord:10"
+        [Effect::Backend(Command::Server(ServerCommand::LeaveServer { server }))] if server == "discord:10"
     ));
     assert!(app.dispatch(Action::Leave).is_empty(), "once");
     app.apply(Event::Left {
@@ -448,7 +447,7 @@ fn server_privacy_reads_saves_and_reverts_on_failure() {
     let effects = app.dispatch(Action::SetServerPrivacy(next));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::SetServerPrivacy {
+        [Effect::Backend(Command::Server(ServerCommand::SetServerPrivacy {
             server: id,
             privacy,
         }))] if *id == server && *privacy == next

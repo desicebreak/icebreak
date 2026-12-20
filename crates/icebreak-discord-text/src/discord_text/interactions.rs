@@ -33,23 +33,23 @@ pub(super) fn command(
     discord: Result<&Discord, &str>,
     events: &UnboundedSender<Event>,
 ) -> Option<Command> {
-    let Command::Discord(command) = command else {
+    let Command::Apps(command) = command else {
         return Some(command);
     };
     match command {
-        DiscordCommand::Interact(interaction) => {
+        AppsCommand::Interact(interaction) => {
             interact(interaction, discord, events);
             None
         }
-        DiscordCommand::RunCommand(run) => {
+        AppsCommand::RunCommand(run) => {
             run_command(*run, discord, events);
             None
         }
-        DiscordCommand::Autocomplete(run) => {
+        AppsCommand::Autocomplete(run) => {
             autocomplete(*run, discord, events);
             None
         }
-        command => Some(Command::Discord(command)),
+        command => Some(Command::Apps(command)),
     }
 }
 

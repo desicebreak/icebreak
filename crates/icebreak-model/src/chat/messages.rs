@@ -19,7 +19,7 @@ pub struct ChatMessage {
     pub sender: String,
     /// Its text hides what's between `||` until clicked, as Discord's does.
     pub spoilers: bool,
-    /// The address of the author's avatar; see [`DiscordCommand::Pictures`].
+    /// The address of the author's avatar; see [`MediaCommand::Pictures`].
     pub avatar: Option<String>,
     /// The address of the decoration the author wears around it, and how
     /// they draw their name.
@@ -102,17 +102,17 @@ pub struct ChatMessage {
     pub can_forward: bool,
     /// Among its conversation's pinned messages.
     pub pinned: bool,
-    /// This account may pin it, or unpin it: [`Command::Pin`].
+    /// This account may pin it, or unpin it: [`RoomCommand::Pin`].
     pub can_pin: bool,
     /// This account may suppress every embed on this Discord message for
-    /// everyone in the channel: [`Command::SuppressEmbeds`].
+    /// everyone in the channel: [`RoomCommand::SuppressEmbeds`].
     pub can_suppress_embeds: bool,
     /// The Discord thread it started, or that it tells of.
     pub thread: Option<Box<ThreadLink>>,
     /// The Discord poll it asks.
     pub poll: Option<Poll>,
     /// A Discord voice message's recording, its first attachment, which
-    /// plays in place of a file card: [`Command::PlayVoiceMessage`].
+    /// plays in place of a file card: [`MediaCommand::PlayVoiceMessage`].
     pub voice: Option<VoiceMessage>,
     /// What it tells of, when it's a notice in place of a message, such as
     /// Discord's that someone pinned one; its body says it after its

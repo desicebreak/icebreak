@@ -255,7 +255,7 @@ pub(super) fn plugin_room(discord: &Discord, channels: &Channels, channel: &str)
 /// explains: it fails, so nothing waits on it.
 pub fn without(command: Command, why: &str, events: &UnboundedSender<Event>) {
     #[cfg(feature = "plugins")]
-    if let Command::Discord(DiscordCommand::ForPlugin { command, .. }) = command {
+    if let Command::Plugin(PluginCommand::OnBehalf { command, .. }) = command {
         return without(*command, why, events);
     }
     let (done, _) = tokio::sync::mpsc::unbounded_channel();

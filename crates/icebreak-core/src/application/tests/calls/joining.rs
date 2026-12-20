@@ -253,7 +253,7 @@ fn a_discord_voice_channels_chat_opens_without_joining_it() {
     let opens = |effects: &[Effect]| {
         effects.iter().any(|effect| {
             matches!(
-                effect, Effect::Backend(Command::Open(room)) if room == id
+                effect, Effect::Backend(Command::Room(RoomCommand::Open(room))) if room == id
             )
         })
     };
@@ -282,19 +282,18 @@ fn a_discord_voice_channels_chat_opens_without_joining_it() {
     app.dispatch(Action::SetDraft("Hello from voice chat".into()));
     assert!(matches!(
         send_command(app.dispatch(Action::Send)),
-        Command::Send { room, body, .. } if room == id && body == "Hello from voice chat"
+        Command::Room(RoomCommand::Send { room, body, .. }) if room == id && body == "Hello from voice chat"
     ));
     assert!(app.dispatch(Action::Earlier).iter().any(|effect| matches!(
-        effect, Effect::Backend(Command::Earlier(room)) if room == id
+        effect, Effect::Backend(Command::Room(RoomCommand::Earlier(room))) if room == id
     )));
 
     // The header switches back to its call and to its chat again.
     let effects = app.dispatch(Action::ShowVoiceChat(false));
-    assert!(
-        effects
-            .iter()
-            .any(|effect| matches!(effect, Effect::Backend(Command::CloseRoom)))
-    );
+    assert!(effects.iter().any(|effect| matches!(
+        effect,
+        Effect::Backend(Command::Room(RoomCommand::CloseRoom))
+    )));
     assert!(!app.state.voice_chat && !app.state.can_write());
     assert!(opens(&app.dispatch(Action::ShowVoiceChat(true))));
     assert!(

@@ -5,7 +5,7 @@ pub(super) fn group_dms(
     discord: Result<&Discord, &str>,
     events: &UnboundedSender<Event>,
 ) -> Option<Command> {
-    if let Command::Discord(DiscordCommand::AddToGroup { room, users }) = command {
+    if let Command::People(PeopleCommand::AddToGroup { room, users }) = command {
         let discord = match discord {
             Ok(discord) => discord.clone(),
             Err(why) => {
@@ -41,7 +41,7 @@ pub(super) fn group_dms(
         });
         return None;
     }
-    if let Command::Discord(DiscordCommand::ReadGroupIcon(path)) = command {
+    if let Command::People(PeopleCommand::ReadGroupIcon(path)) = command {
         let events = events.clone();
         tokio::spawn(async move {
             let result = tokio::task::spawn_blocking(move || {
@@ -54,7 +54,7 @@ pub(super) fn group_dms(
         });
         return None;
     }
-    if let Command::Discord(DiscordCommand::EditGroupDm { room, name, icon }) = command {
+    if let Command::People(PeopleCommand::EditGroupDm { room, name, icon }) = command {
         let discord = match discord {
             Ok(discord) => discord.clone(),
             Err(why) => {
@@ -90,7 +90,7 @@ pub(super) fn group_dms(
         });
         return None;
     }
-    if let Command::Discord(DiscordCommand::DiscoverServers {
+    if let Command::Server(ServerCommand::DiscoverServers {
         category,
         query,
         offset,
@@ -148,7 +148,7 @@ pub(super) fn group_dms(
         });
         return None;
     }
-    if let Command::Discord(DiscordCommand::ReadServerCreateIcon(path)) = command {
+    if let Command::Server(ServerCommand::ReadServerCreateIcon(path)) = command {
         let events = events.clone();
         tokio::spawn(async move {
             let result = tokio::task::spawn_blocking(move || {
@@ -161,7 +161,7 @@ pub(super) fn group_dms(
         });
         return None;
     }
-    if let Command::Discord(DiscordCommand::CreateServer { name, icon }) = command {
+    if let Command::Server(ServerCommand::CreateServer { name, icon }) = command {
         let discord = match discord {
             Ok(discord) => discord.clone(),
             Err(why) => {

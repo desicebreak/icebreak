@@ -17,7 +17,6 @@ mod account;
 mod actions;
 mod apps;
 mod command;
-mod discord_command;
 mod event;
 mod profile;
 mod settings;
@@ -35,8 +34,12 @@ pub use apps::{
     OnboardingSubmission, VerificationAnswer, VerificationField, VerificationForm,
     VerificationKind,
 };
-pub use command::{Command, Direction, History, Route, SendOptions, Start};
-pub use discord_command::DiscordCommand;
+#[cfg(feature = "plugins")]
+pub use command::PluginCommand;
+pub use command::{
+    AccountCommand, AppsCommand, Command, Direction, ExpressionCommand, History, MediaCommand,
+    PeopleCommand, RoomCommand, Route, SendOptions, ServerCommand, Start,
+};
 pub use event::Event;
 pub use profile::{
     MemberChange, OwnProfile, PickedPicture, ProfileChange, ProfilePicture, RelationshipChange,

@@ -54,7 +54,10 @@ fn typing_shows_for_the_open_conversation() {
     app.dispatch(Action::SetDraft("Hi".into()));
     assert!(matches!(
         app.dispatch(Action::SetDraft(String::new())).as_slice(),
-        [Effect::Backend(Command::Typing { typing: false, .. }), ..]
+        [
+            Effect::Backend(Command::Room(RoomCommand::Typing { typing: false, .. })),
+            ..
+        ]
     ));
 }
 
@@ -84,7 +87,10 @@ fn typing_in_a_dm_marks_its_row_until_the_typers_stop() {
     // the backends never name this account among the typers.
     assert!(matches!(
         app.dispatch(Action::SetDraft("Hi".into())).as_slice(),
-        [Effect::Backend(Command::Typing { typing: true, .. }), ..]
+        [
+            Effect::Backend(Command::Room(RoomCommand::Typing { typing: true, .. })),
+            ..
+        ]
     ));
     assert!(typing_dms(&app).is_empty());
 }
@@ -309,13 +315,16 @@ fn pinning_a_message_takes_leave_and_unpins_a_pinned_one() {
     assert!(app.dispatch(Action::PinMessage("e:$bob".into())).is_empty());
     assert!(matches!(
         app.dispatch(Action::PinMessage("e:$pinnable".into())).as_slice(),
-        [Effect::Backend(Command::Pin { room, item, pinned: true })]
+        [Effect::Backend(Command::Room(RoomCommand::Pin { room, item, pinned: true }))]
             if room == "dm" && item == "e:$pinnable"
     ));
     assert!(matches!(
         app.dispatch(Action::PinMessage("e:$pinned".into()))
             .as_slice(),
-        [Effect::Backend(Command::Pin { pinned: false, .. })]
+        [Effect::Backend(Command::Room(RoomCommand::Pin {
+            pinned: false,
+            ..
+        }))]
     ));
 }
 
@@ -357,7 +366,7 @@ fn suppressing_embeds_asks_the_backend_only_when_allowed() {
     );
     assert!(matches!(
         app.dispatch(Action::SuppressEmbeds("d:10".into())).as_slice(),
-        [Effect::Backend(Command::SuppressEmbeds { room, item })]
+        [Effect::Backend(Command::Room(RoomCommand::SuppressEmbeds { room, item }))]
             if room == "dm" && item == "d:10"
     ));
 }
@@ -377,7 +386,7 @@ fn only_an_answer_only_this_account_sees_is_dismissed() {
     );
     assert!(matches!(
         app.dispatch(Action::DismissEphemeral("d:5".into())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::DismissEphemeral { room, item }))]
+        [Effect::Backend(Command::Apps(AppsCommand::DismissEphemeral { room, item }))]
             if room == "dm" && item == "d:5"
     ));
 }
@@ -404,7 +413,7 @@ fn deletion_needs_confirmation_and_queue_actions_need_a_pending_message() {
     app.dispatch(Action::RequestDelete("e:$mine".into()));
     assert!(matches!(
         app.dispatch(Action::ConfirmDelete).as_slice(),
-        [Effect::Backend(Command::Delete { item, .. })] if item == "e:$mine"
+        [Effect::Backend(Command::Room(RoomCommand::Delete { item, .. }))] if item == "e:$mine"
     ));
     // Shift's quick Delete doesn't ask, and leaves another message's
     // question alone.
@@ -413,27 +422,27 @@ fn deletion_needs_confirmation_and_queue_actions_need_a_pending_message() {
     assert_eq!(app.state.confirm_delete.as_deref(), Some("e:$mine"));
     assert!(matches!(
         app.dispatch(Action::DeleteNow("e:$other".into())).as_slice(),
-        [Effect::Backend(Command::Delete { item, .. })] if item == "e:$other"
+        [Effect::Backend(Command::Room(RoomCommand::Delete { item, .. }))] if item == "e:$other"
     ));
     assert_eq!(app.state.confirm_delete.as_deref(), Some("e:$mine"));
     // A quick Delete of the message being asked about ends the question.
     assert!(matches!(
         app.dispatch(Action::DeleteNow("e:$mine".into())).as_slice(),
-        [Effect::Backend(Command::Delete { item, .. })] if item == "e:$mine"
+        [Effect::Backend(Command::Room(RoomCommand::Delete { item, .. }))] if item == "e:$mine"
     ));
     assert!(app.state.confirm_delete.is_none());
     assert!(app.dispatch(Action::Retry("e:$mine".into())).is_empty());
     assert!(matches!(
         app.dispatch(Action::Retry("t:txn".into())).as_slice(),
-        [Effect::Backend(Command::Retry { .. })]
+        [Effect::Backend(Command::Room(RoomCommand::Retry { .. }))]
     ));
     assert!(matches!(
         app.dispatch(Action::CancelSend("t:txn".into())).as_slice(),
-        [Effect::Backend(Command::Cancel { .. })]
+        [Effect::Backend(Command::Room(RoomCommand::Cancel { .. }))]
     ));
     assert!(matches!(
         app.dispatch(Action::React { item: "e:$bob".into(), key: "👍".into() }).as_slice(),
-        [Effect::Backend(Command::React { key, .. })] if key == "👍"
+        [Effect::Backend(Command::Room(RoomCommand::React { key, .. }))] if key == "👍"
     ));
     app.state.trusted = false;
     assert!(

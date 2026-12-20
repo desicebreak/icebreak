@@ -17,22 +17,22 @@ pub struct Attachment {
     /// Marked as a spoiler: its picture is covered until clicked.
     pub spoiler: bool,
     /// A video that plays in place of its picture, which is its poster:
-    /// [`Command::PlayVideo`].
+    /// [`MediaCommand::PlayVideo`].
     pub video: bool,
     /// A sound file, such as an MP3 or a WAV, that plays in its card as a
-    /// video without pictures: [`Command::PlayVideo`].
+    /// video without pictures: [`MediaCommand::PlayVideo`].
     pub audio: bool,
     /// A GIF that can be a favourite: a linked one, or an attached `.gif`.
     pub gif: Option<Gif>,
     /// Its address on the web, which Copy Link and Open Link give, and from
-    /// which [`Command::CopyAttachment`] copies its picture. Only Discord's
+    /// which [`MediaCommand::CopyAttachment`] copies its picture. Only Discord's
     /// attachments have one.
     pub url: Option<Arc<str>>,
     /// Its alt text, which a screen reader reads in place of the picture.
     pub description: Option<String>,
 }
 
-/// What [`Command::Video`] tells the video playing.
+/// What [`MediaCommand::Video`] tells the video playing.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum VideoCommand {
     /// Play, from the start once it ended.

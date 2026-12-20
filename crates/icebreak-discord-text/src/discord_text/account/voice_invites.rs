@@ -5,7 +5,7 @@ pub(super) fn voice_invites(
     discord: Result<&Discord, &str>,
     events: &UnboundedSender<Event>,
 ) -> Option<Command> {
-    if let Command::Discord(DiscordCommand::StartVoiceRecording { room, device }) = command {
+    if let Command::Media(MediaCommand::StartVoiceRecording { room, device }) = command {
         if let Err(error) =
             icebreak_discord_voice::voice_recorder::start(room, device, events.clone())
         {
@@ -19,11 +19,11 @@ pub(super) fn voice_invites(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::CancelVoiceRecording) = command {
+    if let Command::Media(MediaCommand::CancelVoiceRecording) = command {
         tokio::task::spawn_blocking(icebreak_discord_voice::voice_recorder::cancel);
         return None;
     }
-    if let Command::Discord(DiscordCommand::SendVoiceRecording {
+    if let Command::Media(MediaCommand::SendVoiceRecording {
         room,
         reply_to,
         reply_ping,
@@ -84,7 +84,7 @@ pub(super) fn voice_invites(
         });
         return None;
     }
-    if let Command::Discord(DiscordCommand::RemoveFromGroup { room, user }) = command {
+    if let Command::People(PeopleCommand::RemoveFromGroup { room, user }) = command {
         let discord = match discord {
             Ok(discord) => discord.clone(),
             Err(why) => {
@@ -113,7 +113,7 @@ pub(super) fn voice_invites(
         });
         return None;
     }
-    if let Command::Discord(DiscordCommand::TransferGroupOwnership { room, user }) = command {
+    if let Command::People(PeopleCommand::TransferGroupOwnership { room, user }) = command {
         let discord = match discord {
             Ok(discord) => discord.clone(),
             Err(why) => {
@@ -140,7 +140,7 @@ pub(super) fn voice_invites(
         });
         return None;
     }
-    if let Command::Discord(DiscordCommand::CreateInvite {
+    if let Command::Server(ServerCommand::CreateInvite {
         room,
         max_age,
         max_uses,
@@ -173,7 +173,7 @@ pub(super) fn voice_invites(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::SendInvite { user, room }) = command {
+    if let Command::Server(ServerCommand::SendInvite { user, room }) = command {
         let channel = discord::parse_room(&room).map(|(_, channel)| channel.to_owned());
         match (discord, channel) {
             (Ok(discord), Some(channel)) => {
@@ -196,7 +196,7 @@ pub(super) fn voice_invites(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::ResolveInvite { code, typed }) = command {
+    if let Command::Server(ServerCommand::ResolveInvite { code, typed }) = command {
         match discord {
             Ok(discord) => {
                 let (discord, events) = (discord.clone(), events.clone());

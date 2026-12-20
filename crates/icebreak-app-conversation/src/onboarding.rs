@@ -90,8 +90,8 @@ impl OnboardingActions for Application {
             editing,
             ..OnboardingScreen::default()
         });
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::LoadOnboarding {
+        vec![Effect::Backend(Command::Server(
+            ServerCommand::LoadOnboarding {
                 server,
                 prompts,
                 verification,
@@ -305,8 +305,8 @@ impl OnboardingActions for Application {
         let server = screen.server.clone();
         screen.submitting = true;
         screen.error = None;
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::SubmitOnboarding {
+        vec![Effect::Backend(Command::Server(
+            ServerCommand::SubmitOnboarding {
                 server,
                 onboarding,
                 verification,

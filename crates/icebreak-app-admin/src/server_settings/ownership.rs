@@ -251,25 +251,25 @@ impl ServerSettingsOwnershipHelpers for Application {
                 ask.wrong = false;
                 ask.sending = true;
                 ask.error = None;
-                DiscordCommand::DeleteServer { server }
+                ServerCommand::DeleteServer { server }
             }
             (Some(Ownership::Transfer(ask)), OwnershipInput::Confirm) if ask.ready() => {
                 ask.sending = true;
                 ask.error = None;
                 match &ask.code {
-                    Some(code) => DiscordCommand::TransferServer {
+                    Some(code) => ServerCommand::TransferServer {
                         server,
                         user: ask.to.id.clone(),
                         code: Some(code.clone()),
                     },
                     // Two-factor authentication confirms it, or nothing
                     // can without an email.
-                    None if !emailed => DiscordCommand::TransferServer {
+                    None if !emailed => ServerCommand::TransferServer {
                         server,
                         user: ask.to.id.clone(),
                         code: None,
                     },
-                    None => DiscordCommand::SendServerPincode { server },
+                    None => ServerCommand::SendServerPincode { server },
                 }
             }
             (Some(Ownership::Transfer(ask)), OwnershipInput::Resend)
@@ -278,7 +278,7 @@ impl ServerSettingsOwnershipHelpers for Application {
                 ask.resending = true;
                 ask.resent = false;
                 ask.error = None;
-                DiscordCommand::SendServerPincode { server }
+                ServerCommand::SendServerPincode { server }
             }
             (Some(Ownership::Delete(DeleteAsk { sending, .. })), OwnershipInput::Cancel)
             | (Some(Ownership::Transfer(TransferAsk { sending, .. })), OwnershipInput::Cancel) => {
@@ -289,7 +289,7 @@ impl ServerSettingsOwnershipHelpers for Application {
             }
             _ => return vec![],
         };
-        vec![Effect::Backend(Command::Discord(command))]
+        vec![Effect::Backend(Command::from(command))]
     }
 
     fn transfer_ask(&mut self, server: &str) -> Option<&mut TransferAsk> {

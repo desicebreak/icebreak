@@ -185,8 +185,8 @@ impl ArrangeActions for Application {
                 });
                 return vec![];
             }
-            return vec![Effect::Backend(Command::Discord(
-                DiscordCommand::MoveChannels {
+            return vec![Effect::Backend(Command::Server(
+                ServerCommand::MoveChannels {
                     server,
                     placements,
                     lock: None,
@@ -204,8 +204,8 @@ impl ArrangeActions for Application {
         let Some(sync) = sync else {
             return vec![];
         };
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::MoveChannels {
+        vec![Effect::Backend(Command::Server(
+            ServerCommand::MoveChannels {
                 server: asked.server,
                 placements: asked.placements,
                 lock: sync.then_some(asked.room),

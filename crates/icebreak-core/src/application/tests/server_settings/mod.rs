@@ -50,10 +50,7 @@ fn loaded(app: &mut Application, name: &str) {
 fn saved(effects: Vec<Effect>) -> ServerSettingsChange {
     match effects.as_slice() {
         [
-            Effect::Backend(Command::Discord(DiscordCommand::SaveServerSettings {
-                server,
-                change,
-            })),
+            Effect::Backend(Command::Server(ServerCommand::SaveServerSettings { server, change })),
         ] => {
             assert_eq!(server, "discord:10");
             (**change).clone()
@@ -70,7 +67,7 @@ fn guild_page(section: SettingsSection, settings: GuildSettings) -> Application 
     loaded(&mut app, "Test");
     assert!(matches!(
         app.dispatch(Action::ServerSettingsSection(section)).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::ServerSettings { section: asked, .. }))]
+        [Effect::Backend(Command::Server(ServerCommand::ServerSettings { section: asked, .. }))]
             if *asked == section
     ));
     app.apply(Event::ServerSettingsLoaded {
@@ -152,8 +149,8 @@ fn roles_page_with(roles: ServerRoles) -> Application {
     assert!(matches!(
         app.dispatch(Action::ServerSettingsSection(SettingsSection::Roles))
             .as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::ServerSettings {
+        [Effect::Backend(Command::Server(
+            ServerCommand::ServerSettings {
                 section: SettingsSection::Roles,
                 ..
             }
@@ -176,7 +173,7 @@ fn roles_of(app: &Application) -> &RolesPage {
 
 fn role_action(effects: Vec<Effect>) -> RoleAction {
     match effects.as_slice() {
-        [Effect::Backend(Command::Discord(DiscordCommand::RoleAction { server, action }))] => {
+        [Effect::Backend(Command::Server(ServerCommand::RoleAction { server, action }))] => {
             assert_eq!(server, "discord:10");
             action.clone()
         }
@@ -187,11 +184,9 @@ fn role_action(effects: Vec<Effect>) -> RoleAction {
 /// The one Server Settings action an effect list holds.
 fn extra_action(effects: &[Effect]) -> Option<&icebreak_protocol::chat::ServerSettingsExtraAction> {
     match effects {
-        [
-            Effect::Backend(Command::Discord(DiscordCommand::ServerSettingsExtra {
-                action, ..
-            })),
-        ] => Some(action),
+        [Effect::Backend(Command::Server(ServerCommand::ServerSettingsExtra { action, .. }))] => {
+            Some(action)
+        }
         _ => None,
     }
 }

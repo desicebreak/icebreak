@@ -160,7 +160,7 @@ fn a_held_send_keeps_its_original_destination_files_and_reply() {
     };
     let effects = app.apply(ready());
     assert!(effects.iter().any(|effect| matches!(effect,
-        AppEffect::Backend(Command::Send { room, reply: None, files, .. })
+        AppEffect::Backend(Command::Room(RoomCommand::Send { room, reply: None, files, .. }))
             if room == "dm" && files.is_empty()
     )));
     assert!(app.apply(ready()).is_empty());
@@ -198,7 +198,7 @@ fn a_held_send_never_resolves_mentions_against_another_room() {
         draft: draft("hi @Bob"),
     })));
     assert!(effects.iter().any(|effect| matches!(effect,
-        AppEffect::Backend(Command::Send { room, body, .. }) if room == "dm" && body == &expected
+        AppEffect::Backend(Command::Room(RoomCommand::Send { room, body, .. })) if room == "dm" && body == &expected
     )));
 }
 

@@ -319,7 +319,7 @@ fn only_the_current_activity_request_can_change_the_display() {
 #[test]
 fn an_account_call_is_asked_of_discord_and_answered_later() {
     use icebreak_app_state::plugins::state::AppCall;
-    use icebreak_protocol::chat::{DiscordCommand, PluginAsk};
+    use icebreak_protocol::chat::{AccountCommand, PluginAsk, PluginCommand};
     let plugin = icebreak_plugin_api::PluginId::parse("dev.local.spotify").expect("an id");
     let mut app = connected();
     let effects = app.plugins_ask(
@@ -338,14 +338,14 @@ fn an_account_call_is_asked_of_discord_and_answered_later() {
         call: 3,
         request: AppCall::Sessions,
     }));
-    let [AppEffect::Backend(Command::Discord(DiscordCommand::ForPlugin { command, .. }))] =
+    let [AppEffect::Backend(Command::Plugin(PluginCommand::OnBehalf { command, .. }))] =
         effects.as_slice()
     else {
         panic!("one request attributed to the plugin");
     };
     assert!(matches!(
         command.as_ref(),
-        Command::Discord(DiscordCommand::PluginAsk { call: 3, ask, .. })
+        Command::Plugin(PluginCommand::Ask { call: 3, ask, .. })
             if matches!(ask.as_ref(), PluginAsk::Sessions)
     ));
     let activity = icebreak_plugin_api::account::ActivitySet {
@@ -360,7 +360,7 @@ fn an_account_call_is_asked_of_discord_and_answered_later() {
         },
     );
     let [
-        AppEffect::Backend(Command::Discord(DiscordCommand::PluginAsk {
+        AppEffect::Backend(Command::Plugin(PluginCommand::Ask {
             plugin: asked,
             call: 5,
             ask,
@@ -392,8 +392,8 @@ fn an_account_call_is_asked_of_discord_and_answered_later() {
     let gone = app.plugins_activity_gone(&plugin);
     assert!(matches!(
         gone,
-        Some(AppEffect::Backend(Command::Discord(
-            DiscordCommand::PluginAsk { ask, .. }
+        Some(AppEffect::Backend(Command::Plugin(
+            PluginCommand::Ask { ask, .. }
         ))) if matches!(*ask, PluginAsk::Activity(None))
     ));
     assert!(app.state.plugin_activity.is_none());
@@ -413,12 +413,12 @@ fn an_account_call_is_asked_of_discord_and_answered_later() {
     assert!(
         effects.iter().any(|effect| matches!(
             effect,
-            AppEffect::Backend(Command::Discord(DiscordCommand::SetCustomStatus(Some(_))))
+            AppEffect::Backend(Command::Account(AccountCommand::SetCustomStatus(Some(_))))
         )),
         "the status is set"
     );
     assert!(!effects.iter().any(|effect| matches!(
         effect,
-        AppEffect::Backend(Command::Discord(DiscordCommand::PluginAsk { .. }))
+        AppEffect::Backend(Command::Plugin(PluginCommand::Ask { .. }))
     )));
 }

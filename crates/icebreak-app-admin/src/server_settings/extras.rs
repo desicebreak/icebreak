@@ -134,8 +134,8 @@ impl ServerSettingsExtrasActions for Application {
             }
             _ => return vec![],
         };
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::ServerSettingsExtra {
+        vec![Effect::Backend(Command::Server(
+            ServerCommand::ServerSettingsExtra {
                 server,
                 action: Box::new(action),
             },

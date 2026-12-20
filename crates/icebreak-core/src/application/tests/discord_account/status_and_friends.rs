@@ -37,7 +37,7 @@ fn adds_friends_by_username_and_sets_the_custom_status() {
     app.dispatch(Action::OpenAddFriend);
     assert!(matches!(
         app.dispatch(Action::AddFriend(" @Erin ".into())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::AddFriend { username }))] if username == "erin"
+        [Effect::Backend(Command::People(PeopleCommand::AddFriend { username }))] if username == "erin"
     ));
     assert!(
         app.dispatch(Action::AddFriend("erin".into())).is_empty(),
@@ -72,7 +72,7 @@ fn adds_friends_by_username_and_sets_the_custom_status() {
         text: " Fixing the bridge ".into(),
         clear_after: ClearAfter::Minutes(30),
     });
-    let [Effect::Backend(Command::Discord(DiscordCommand::SetCustomStatus(Some(status))))] =
+    let [Effect::Backend(Command::Account(AccountCommand::SetCustomStatus(Some(status))))] =
         effects.as_slice()
     else {
         panic!("the status goes to Discord");
@@ -93,8 +93,8 @@ fn adds_friends_by_username_and_sets_the_custom_status() {
             clear_after: ClearAfter::Today,
         })
         .as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::SetCustomStatus(None)
+        [Effect::Backend(Command::Account(
+            AccountCommand::SetCustomStatus(None)
         ))]
     ));
 }
@@ -198,7 +198,7 @@ fn shares_the_game_as_the_account_settings_say() {
     );
     assert!(matches!(
         app.dispatch(Action::ShowGame(false)).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::ShowGame(
+        [Effect::Backend(Command::Account(AccountCommand::ShowGame(
             false
         )))]
     ));
@@ -232,8 +232,8 @@ fn sets_the_status_and_holds_notifications_while_busy() {
     assert!(matches!(
         app.dispatch(Action::SetStatus(AccountPresence::DoNotDisturb))
             .as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::SetStatus(AccountPresence::DoNotDisturb)
+        [Effect::Backend(Command::Account(
+            AccountCommand::SetStatus(AccountPresence::DoNotDisturb)
         ))]
     ));
     app.apply(Event::StatusSet(Ok(())));
@@ -276,8 +276,8 @@ fn going_idle_while_signed_out_tells_nobody() {
     let mut app = connected();
     assert!(matches!(
         app.dispatch(inactive()).as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::Inactive { .. }
+        [Effect::Backend(Command::Account(
+            AccountCommand::Inactive { .. }
         ))]
     ));
 }

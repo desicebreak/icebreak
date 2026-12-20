@@ -46,7 +46,7 @@ fn safety(app: &Application) -> &SafetyPage {
 
 fn asked(effects: &[Effect]) -> Option<&BansAction> {
     match effects {
-        [Effect::Backend(Command::Discord(DiscordCommand::Bans { server, action }))]
+        [Effect::Backend(Command::Server(ServerCommand::Bans { server, action }))]
             if server == SERVER =>
         {
             Some(action)
@@ -99,7 +99,7 @@ fn safety_setup_saves_each_choice_as_its_made_and_puts_it_back_if_refused() {
     let effects = choose(&mut app, SafetyChoice::Verification(3));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::SaveServerSettings { change, .. }))]
+        [Effect::Backend(Command::Server(ServerCommand::SaveServerSettings { change, .. }))]
             if matches!(**change, ServerSettingsChange::Guild { verification_level: Some(3), .. })
     ));
     assert!(settings(&app).immediate() && !settings(&app).changed());
@@ -141,7 +141,7 @@ fn safety_setup_saves_each_choice_as_its_made_and_puts_it_back_if_refused() {
     app.apply(discord_event(snapshot));
     assert!(matches!(
         choose(&mut app, SafetyChoice::RequireMfa(true)).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::SaveServerSettings { change, .. }))]
+        [Effect::Backend(Command::Server(ServerCommand::SaveServerSettings { change, .. }))]
             if matches!(**change, ServerSettingsChange::MfaLevel(1))
     ));
     app.apply(Event::ServerSettingsSaved {
@@ -165,8 +165,8 @@ fn bans_page_search_and_revoke_as_discords_client_does() {
     let loading = open(&mut app, SettingsSection::Bans);
     assert!(matches!(
         loading.as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::ServerSettings {
+        [Effect::Backend(Command::Server(
+            ServerCommand::ServerSettings {
                 section: SettingsSection::Bans,
                 ..
             }

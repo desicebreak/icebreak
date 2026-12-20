@@ -122,7 +122,7 @@ impl ThreadList {
 
     /// Asks for a page of threads with the tags picked.
     pub fn ask(&self, query: Option<String>, offset: u32) -> Effect {
-        Effect::Backend(Command::Discord(DiscordCommand::Threads {
+        Effect::Backend(Command::Room(RoomCommand::Threads {
             room: self.room.clone(),
             query,
             tags: self.tags.clone(),

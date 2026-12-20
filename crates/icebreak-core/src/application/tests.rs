@@ -77,7 +77,7 @@ fn connected() -> Application {
 
 fn send_command(effects: Vec<Effect>) -> Command {
     match effects.into_iter().next().expect("send effect") {
-        Effect::Backend(command @ Command::Send { .. }) => command,
+        Effect::Backend(command @ Command::Room(RoomCommand::Send { .. })) => command,
         _ => panic!("expected send command"),
     }
 }

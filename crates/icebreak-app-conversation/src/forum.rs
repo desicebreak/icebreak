@@ -196,9 +196,9 @@ impl ForumActions for Application {
             read: self.forum_read(&room),
             ..ForumView::default()
         });
-        effects.push(Effect::Backend(Command::Discord(
-            DiscordCommand::ViewForum { room },
-        )));
+        effects.push(Effect::Backend(Command::Room(RoomCommand::ViewForum {
+            room,
+        })));
         effects.extend(self.ask_starters());
         effects
     }
@@ -260,9 +260,7 @@ impl ForumActions for Application {
 
     fn close_forum(&mut self) -> Vec<Effect> {
         match self.state.forum.take() {
-            Some(_) => vec![Effect::Backend(Command::Discord(
-                DiscordCommand::CloseThreads,
-            ))],
+            Some(_) => vec![Effect::Backend(Command::Room(RoomCommand::CloseThreads))],
             None => vec![],
         }
     }
@@ -357,7 +355,7 @@ impl ForumActions for Application {
             return vec![];
         };
         forum.asking.clone_from(&wanted);
-        vec![Effect::Backend(Command::Discord(DiscordCommand::Posts {
+        vec![Effect::Backend(Command::Room(RoomCommand::Posts {
             room: forum.list.room.clone(),
             posts: wanted,
         }))]

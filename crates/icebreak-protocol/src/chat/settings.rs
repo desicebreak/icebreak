@@ -452,7 +452,7 @@ pub struct ServerProfile {
     pub name: String,
     pub description: String,
     /// The address of its icon, when it has one; see
-    /// [`DiscordCommand::Pictures`].
+    /// [`MediaCommand::Pictures`].
     pub icon: Option<String>,
 }
 

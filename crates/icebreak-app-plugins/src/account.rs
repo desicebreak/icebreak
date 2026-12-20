@@ -1,15 +1,15 @@
 //! A plugin's calls about the account itself that Discord or Spotify answer:
 //! its own activity, the profile, a search, the signed-in devices and the
-//! linked Spotify. Each becomes a [`DiscordCommand::PluginAsk`] and its answer
+//! linked Spotify. Each becomes a [`PluginCommand::Ask`] and its answer
 //! comes back as [`Event::PluginAnswered`]; the drafts are read here and now.
 //!
-//! [`DiscordCommand::PluginAsk`]: icebreak_protocol::chat::DiscordCommand::PluginAsk
+//! [`PluginCommand::Ask`]: icebreak_protocol::chat::PluginCommand::Ask
 
 use super::*;
 use icebreak_app_state::plugins::state::AppCall;
 use icebreak_app_state::state::plugins::account::PendingActivity;
 use icebreak_app_state::state::plugins::account::{ActivityShown, RecordingShown};
-use icebreak_protocol::chat::{DiscordCommand, PluginAsk};
+use icebreak_protocol::chat::{PluginAsk, PluginCommand};
 
 #[doc(hidden)]
 pub trait PluginsAccountActions {
@@ -174,13 +174,11 @@ impl PluginsAccountActions for Application {
                     .map(|activity| activity.name.trim().to_owned()),
             });
         }
-        effects.push(AppEffect::Backend(Command::Discord(
-            DiscordCommand::PluginAsk {
-                plugin: plugin.to_string(),
-                call,
-                ask: Box::new(ask),
-            },
-        )));
+        effects.push(AppEffect::Backend(Command::Plugin(PluginCommand::Ask {
+            plugin: plugin.to_string(),
+            call,
+            ask: Box::new(ask),
+        })));
         effects
     }
 
@@ -266,13 +264,11 @@ impl PluginsAccountActions for Application {
         }
         self.ready_for_discord().ok()?;
         // No call waits on this, so the answer goes to no plugin.
-        Some(AppEffect::Backend(Command::Discord(
-            DiscordCommand::PluginAsk {
-                plugin: plugin.to_string(),
-                call: 0,
-                ask: Box::new(PluginAsk::Activity(None)),
-            },
-        )))
+        Some(AppEffect::Backend(Command::Plugin(PluginCommand::Ask {
+            plugin: plugin.to_string(),
+            call: 0,
+            ask: Box::new(PluginAsk::Activity(None)),
+        })))
     }
 
     fn plugins_reply(&mut self, plugin: &PluginId, call: u64, answer: HostReturn) {

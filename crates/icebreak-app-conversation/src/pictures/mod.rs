@@ -130,7 +130,7 @@ impl PicturesActions for Application {
             }
             self.pictured_aside = Arc::downgrade(&aside.messages);
         }
-        (!wanted.is_empty()).then_some(Effect::Backend(Command::Discord(DiscordCommand::Pictures(
+        (!wanted.is_empty()).then_some(Effect::Backend(Command::Media(MediaCommand::Pictures(
             wanted,
         ))))
     }
@@ -172,8 +172,8 @@ impl PicturesActions for Application {
                 .collect();
             if !urls.is_empty() {
                 tracing::info!(pictures = urls.len(), "prefetching custom emoji pictures");
-                return vec![Effect::Backend(Command::Discord(
-                    DiscordCommand::PrefetchPictures(urls),
+                return vec![Effect::Backend(Command::Media(
+                    MediaCommand::PrefetchPictures(urls),
                 ))];
             }
         }
@@ -376,8 +376,8 @@ impl PicturesHelpers for Application {
         if urls.is_empty() {
             return Vec::new();
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::CancelPictures(urls),
+        vec![Effect::Backend(Command::Media(
+            MediaCommand::CancelPictures(urls),
         ))]
     }
 }

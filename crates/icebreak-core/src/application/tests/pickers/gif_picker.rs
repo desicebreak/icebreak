@@ -70,8 +70,8 @@ fn a_start_asks_for_the_gif_pickers_home_and_favourites_once() {
             .filter(|effect| {
                 matches!(
                     effect,
-                    Effect::Backend(Command::Discord(
-                        DiscordCommand::GifCategories | DiscordCommand::FavoriteGifs
+                    Effect::Backend(Command::Expressions(
+                        ExpressionCommand::GifCategories | ExpressionCommand::FavoriteGifs
                     ))
                 )
             })
@@ -109,7 +109,7 @@ fn discords_list_of_favourite_gifs_is_what_is_fetched_ahead() {
     ])));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::PrefetchFavorites(urls)))]
+        [Effect::Backend(Command::Expressions(ExpressionCommand::PrefetchFavorites(urls)))]
             if urls == &["one.webp", "two.webp"]
     ));
 }
@@ -120,7 +120,7 @@ fn no_favourite_gifs_left_still_lets_go_of_those_kept() {
     let effects = app.apply(Event::FavoriteGifs(Ok(vec![])));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::PrefetchFavorites(urls)))]
+        [Effect::Backend(Command::Expressions(ExpressionCommand::PrefetchFavorites(urls)))]
             if urls.is_empty()
     ));
 }
@@ -217,7 +217,7 @@ fn favourite_gifs_show_from_disk_and_stars_wait_for_discords() {
     let sent = saved
         .iter()
         .find_map(|command| match command {
-            Command::Discord(DiscordCommand::SetFavoriteGifs(favorites)) => Some(favorites),
+            Command::Expressions(ExpressionCommand::SetFavoriteGifs(favorites)) => Some(favorites),
             _ => None,
         })
         .expect("the favourites are sent to Discord");
@@ -237,7 +237,7 @@ fn favourite_gifs_show_from_disk_and_stars_wait_for_discords() {
     let saved = backend(app.dispatch(star()));
     assert!(matches!(
         saved.as_slice(),
-        [Command::Discord(DiscordCommand::SetFavoriteGifs(favorites))] if favorites == &[elsewhere]
+        [Command::Expressions(ExpressionCommand::SetFavoriteGifs(favorites))] if favorites == &[elsewhere]
     ));
     assert!(backend(app.dispatch(Action::LoadFavoriteGifs)).is_empty());
 }
@@ -310,7 +310,7 @@ fn the_gif_picker_searches_sends_and_keeps_favorites() {
     let asked = backend(app.dispatch(Action::SearchGifCategory("happy".into())));
     assert!(matches!(
         asked.as_slice(),
-        [Command::Discord(DiscordCommand::Gifs(Some(query)))] if query == "happy"
+        [Command::Expressions(ExpressionCommand::Gifs(Some(query)))] if query == "happy"
     ));
     assert_eq!(app.state.gifs.view, GifView::Search);
     app.apply(Event::Gifs {
@@ -328,9 +328,9 @@ fn the_gif_picker_searches_sends_and_keeps_favorites() {
         near_end: true,
     }));
     let [
-        Command::Discord(DiscordCommand::GifPicture { cancelled: cat, .. }),
-        Command::Discord(DiscordCommand::GifPicture { cancelled: dog, .. }),
-        Command::Discord(DiscordCommand::GifSuggestions(query)),
+        Command::Expressions(ExpressionCommand::GifPicture { cancelled: cat, .. }),
+        Command::Expressions(ExpressionCommand::GifPicture { cancelled: dog, .. }),
+        Command::Expressions(ExpressionCommand::GifSuggestions(query)),
     ] = asked.as_slice()
     else {
         panic!("both previews and the suggestions are requested");
@@ -379,7 +379,7 @@ fn the_gif_picker_searches_sends_and_keeps_favorites() {
     );
     assert!(matches!(
         sized(&mut app, 293, 146).as_slice(),
-        [Command::Discord(DiscordCommand::GifPicture {
+        [Command::Expressions(ExpressionCommand::GifPicture {
             width: 293,
             height: 146,
             ..
@@ -396,7 +396,8 @@ fn the_gif_picker_searches_sends_and_keeps_favorites() {
     // A picture smaller than its tile keeps its own size, so a still larger
     // tile asks for none.
     let pending = sized(&mut app, 400, 200);
-    let [Command::Discord(DiscordCommand::GifPicture { cancelled, .. })] = pending.as_slice()
+    let [Command::Expressions(ExpressionCommand::GifPicture { cancelled, .. })] =
+        pending.as_slice()
     else {
         panic!("the larger tile requests another picture");
     };
@@ -408,7 +409,7 @@ fn the_gif_picker_searches_sends_and_keeps_favorites() {
     let saved = backend(app.dispatch(Action::FavoriteGif(gif("dog").url)));
     assert!(matches!(
         saved.as_slice(),
-        [Command::Discord(DiscordCommand::SetFavoriteGifs(favorites))]
+        [Command::Expressions(ExpressionCommand::SetFavoriteGifs(favorites))]
             if favorites == &[FavoriteGif::of(&gif("dog"), &[])]
     ));
     assert!(app.state.is_favorite_gif(&gif("dog").url));
@@ -423,8 +424,8 @@ fn the_gif_picker_searches_sends_and_keeps_favorites() {
         sent.as_slice(),
         [
             ..,
-            Command::Send { room, body, reply: None, files, .. },
-            Command::Discord(DiscordCommand::GifPicked { id, query }),
+            Command::Room(RoomCommand::Send { room, body, reply: None, files, .. }),
+            Command::Expressions(ExpressionCommand::GifPicked { id, query }),
         ] if room == "discord:10:21" && body == &gif("cat").url && files.is_empty()
             && id == "id-cat" && query == "happy"
     ));
@@ -462,6 +463,6 @@ fn the_gif_picker_searches_sends_and_keeps_favorites() {
     let saved = backend(app.dispatch(Action::FavoriteGif(gif("wave").url)));
     assert!(matches!(
         saved.as_slice(),
-        [Command::Discord(DiscordCommand::SetFavoriteGifs(favorites))] if favorites.len() == 1
+        [Command::Expressions(ExpressionCommand::SetFavoriteGifs(favorites))] if favorites.len() == 1
     ));
 }

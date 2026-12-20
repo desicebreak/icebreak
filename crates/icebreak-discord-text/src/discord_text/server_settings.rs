@@ -44,12 +44,9 @@ pub(super) fn command(
     discord: Result<&Discord, &str>,
     events: &UnboundedSender<Event>,
 ) -> Option<Command> {
-    let Command::Discord(command) = command else {
-        return Some(command);
-    };
     let events = events.clone();
     match command {
-        DiscordCommand::FinishMfa { id, method, code } => {
+        Command::Account(AccountCommand::FinishMfa { id, method, code }) => {
             let discord = match discord {
                 Ok(discord) => discord.clone(),
                 Err(why) => {
@@ -74,7 +71,7 @@ pub(super) fn command(
                 let _ = events.send(Event::MfaFinished { id, result });
             });
         }
-        DiscordCommand::TextMfa(id) => {
+        Command::Account(AccountCommand::TextMfa(id)) => {
             let discord = match discord {
                 Ok(discord) => discord.clone(),
                 Err(why) => {
@@ -93,12 +90,12 @@ pub(super) fn command(
                 let _ = events.send(Event::MfaTexted { id, result });
             });
         }
-        DiscordCommand::CancelMfa(id) => {
+        Command::Account(AccountCommand::CancelMfa(id)) => {
             if let Ok(discord) = discord {
                 discord.cancel_mfa(id);
             }
         }
-        DiscordCommand::ServerSettings { server, section } => {
+        Command::Server(ServerCommand::ServerSettings { server, section }) => {
             let (Ok(discord), Some(guild)) = (discord, discord::parse_server(&server)) else {
                 let why = discord.err().unwrap_or(NOT_DISCORD);
                 let _ = events.send(Event::ServerSettingsLoaded {
@@ -215,7 +212,7 @@ pub(super) fn command(
                 });
             });
         }
-        DiscordCommand::ServerPicture { kind, path } => {
+        Command::Server(ServerCommand::ServerPicture { kind, path }) => {
             tokio::task::spawn_blocking(move || {
                 let result = match kind {
                     ServerPicture::Icon => read_shaped(&path, ICON, ICON_PREVIEW, "a server icon"),
@@ -237,7 +234,7 @@ pub(super) fn command(
                 let _ = events.send(Event::ServerPicture { kind, path, result });
             });
         }
-        DiscordCommand::SaveServerSettings { server, change } => {
+        Command::Server(ServerCommand::SaveServerSettings { server, change }) => {
             let (Ok(discord), Some(guild)) = (discord, discord::parse_server(&server)) else {
                 let why = discord.err().unwrap_or(NOT_DISCORD);
                 let _ = events.send(Event::ServerSettingsSaved {
@@ -283,7 +280,7 @@ pub(super) fn command(
                 let _ = events.send(Event::ServerSettingsSaved { server, result });
             });
         }
-        DiscordCommand::Bans { server, action } => {
+        Command::Server(ServerCommand::Bans { server, action }) => {
             let (Ok(discord), Some(guild)) = (discord, discord::parse_server(&server)) else {
                 let why = discord.err().unwrap_or(NOT_DISCORD).to_owned();
                 let _ = events.send(match action {
@@ -303,11 +300,11 @@ pub(super) fn command(
             let (discord, guild) = (discord.clone(), guild.to_owned());
             tokio::spawn(async move { bans(&discord, &guild, server, action, &events).await });
         }
-        DiscordCommand::ServerIntegrations {
+        Command::Server(ServerCommand::ServerIntegrations {
             server,
             webhooks,
             integrations: bots,
-        } => {
+        }) => {
             let section = SettingsSection::Integrations;
             let (Ok(discord), Some(guild)) = (discord, discord::parse_server(&server)) else {
                 let why = discord.err().unwrap_or(NOT_DISCORD);
@@ -336,7 +333,7 @@ pub(super) fn command(
                 });
             });
         }
-        DiscordCommand::ServerSettingsExtra { server, action } => {
+        Command::Server(ServerCommand::ServerSettingsExtra { server, action }) => {
             let (Ok(discord), Some(guild)) = (discord, discord::parse_server(&server)) else {
                 let why = discord.err().unwrap_or(NOT_DISCORD).to_owned();
                 let _ = events.send(Event::ServerSettingsExtraDone {
@@ -350,7 +347,7 @@ pub(super) fn command(
                 extra(&discord, &guild, server, *action, &events).await;
             });
         }
-        other => return Some(Command::Discord(other)),
+        other => return Some(other),
     }
     None
 }

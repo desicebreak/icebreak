@@ -69,7 +69,9 @@ impl ActionsMessages for Application {
                 };
                 new_dm.query.clone_from(&query);
                 new_dm.error = None;
-                vec![Effect::Backend(Command::FindPeople { query })]
+                vec![Effect::Backend(Command::People(
+                    PeopleCommand::FindPeople { query },
+                ))]
             }
             Action::StartDm(contact) => self.start_dm(contact),
             Action::CloseNewDm => {
@@ -143,16 +145,16 @@ impl ActionsMessages for Application {
             }
             Action::ConfirmDelete => self.confirm_delete(),
             Action::Retry(item) if item.starts_with("c:") => self.retry_command(&item),
-            Action::Retry(item) => {
-                self.queue_action(item, |room, item| Command::Retry { room, item })
-            }
+            Action::Retry(item) => self.queue_action(item, |room, item| {
+                Command::Room(RoomCommand::Retry { room, item })
+            }),
             Action::CancelSend(item) if item.starts_with("c:") => {
                 self.cancel_command(&item);
                 vec![]
             }
-            Action::CancelSend(item) => {
-                self.queue_action(item, |room, item| Command::Cancel { room, item })
-            }
+            Action::CancelSend(item) => self.queue_action(item, |room, item| {
+                Command::Room(RoomCommand::Cancel { room, item })
+            }),
             Action::Stage(paths) => {
                 self.stage(paths);
                 vec![]
@@ -172,7 +174,9 @@ impl ActionsMessages for Application {
                 if command == VideoCommand::Stop {
                     self.state.video = None;
                 }
-                vec![Effect::Backend(Command::Video(command))]
+                vec![Effect::Backend(Command::Media(MediaCommand::Video(
+                    command,
+                )))]
             }
             Action::ToggleVoiceMessage(item) => self.toggle_voice_message(item),
             Action::StartVoiceRecording => self.start_voice_recording(),
@@ -228,8 +232,8 @@ impl ActionsMessages for Application {
             Action::ReleasePictures(urls) => self.release_pictures(urls),
             Action::ReleasePreviews => {
                 if self.state.discord_linked {
-                    vec![Effect::Backend(Command::Discord(
-                        DiscordCommand::ReleasePreviews,
+                    vec![Effect::Backend(Command::Media(
+                        MediaCommand::ReleasePreviews,
                     ))]
                 } else {
                     vec![]

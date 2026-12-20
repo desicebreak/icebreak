@@ -14,33 +14,33 @@ pub(super) fn command(
     discord: Result<&Discord, &str>,
     events: &UnboundedSender<Event>,
 ) -> Option<Command> {
-    let Command::Discord(command) = command else {
+    let Command::Expressions(command) = command else {
         return Some(command);
     };
     let discord = match (&command, discord) {
         (
-            DiscordCommand::StickerPacks
-            | DiscordCommand::StickerPicture { .. }
-            | DiscordCommand::SendSticker { .. },
+            ExpressionCommand::StickerPacks
+            | ExpressionCommand::StickerPicture { .. }
+            | ExpressionCommand::SendSticker { .. },
             Ok(discord),
         ) => discord.clone(),
-        (DiscordCommand::StickerPacks, Err(why)) => {
+        (ExpressionCommand::StickerPacks, Err(why)) => {
             let _ = events.send(Event::StickerPacks(Err(why.into())));
             return None;
         }
-        (DiscordCommand::SendSticker { room, .. }, Err(why)) => {
+        (ExpressionCommand::SendSticker { room, .. }, Err(why)) => {
             let _ = events.send(Event::StickerSent {
                 room: room.clone(),
                 result: Err(why.into()),
             });
             return None;
         }
-        (DiscordCommand::StickerPicture { .. }, Err(_)) => return None,
-        _ => return Some(Command::Discord(command)),
+        (ExpressionCommand::StickerPicture { .. }, Err(_)) => return None,
+        _ => return Some(Command::Expressions(command)),
     };
     let events = events.clone();
     match command {
-        DiscordCommand::StickerPacks => {
+        ExpressionCommand::StickerPacks => {
             tokio::spawn(async move {
                 // What Icebreak kept shows at once, whether or not it is a
                 // day old: Discord is asked only once it is.
@@ -62,7 +62,7 @@ pub(super) fn command(
                 let _ = events.send(Event::StickerPacks(result));
             });
         }
-        DiscordCommand::StickerPicture { url } => {
+        ExpressionCommand::StickerPicture { url } => {
             tokio::spawn(async move {
                 let picture = sticker_picture(&discord, &url).await;
                 let _ = events.send(Event::StickerPicture {
@@ -71,7 +71,7 @@ pub(super) fn command(
                 });
             });
         }
-        DiscordCommand::SendSticker {
+        ExpressionCommand::SendSticker {
             room,
             id,
             reply,

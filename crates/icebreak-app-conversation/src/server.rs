@@ -12,7 +12,7 @@ use icebreak_model::chat::{
     NotificationChange, Notifications, Permission, ServerNotifications, ServerPreview, ServerRole,
     TagServerAnswer,
 };
-use icebreak_protocol::chat::DiscordCommand;
+use icebreak_protocol::chat::{RoomCommand, ServerCommand};
 
 /// What the window asks of this area.
 pub trait ServerQueries {
@@ -382,8 +382,8 @@ impl ServerActions for Application {
             if !self.state.discord_online || servers.is_empty() {
                 return vec![];
             }
-            return vec![Effect::Backend(Command::Discord(
-                DiscordCommand::FolderNotifications { servers, change },
+            return vec![Effect::Backend(Command::Server(
+                ServerCommand::FolderNotifications { servers, change },
             ))];
         }
         let server_only = matches!(
@@ -394,8 +394,8 @@ impl ServerActions for Application {
         );
         if let Some((joined, _)) = self.thread_state(&place) {
             return if !server_only && self.state.discord_online && joined {
-                vec![Effect::Backend(Command::Discord(
-                    DiscordCommand::ThreadNotifications {
+                vec![Effect::Backend(Command::Room(
+                    RoomCommand::ThreadNotifications {
                         room: place,
                         change,
                     },
@@ -410,9 +410,10 @@ impl ServerActions for Application {
             .or_else(|| ids::split_server(&place).map(|_| true));
         match known {
             Some(server) if self.state.discord_online && (server || !server_only) => {
-                vec![Effect::Backend(Command::Discord(
-                    DiscordCommand::Notifications { place, change },
-                ))]
+                vec![Effect::Backend(Command::Room(RoomCommand::Notifications {
+                    place,
+                    change,
+                }))]
             }
             _ => vec![],
         }
@@ -429,8 +430,8 @@ impl ServerActions for Application {
         {
             return vec![];
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::ServerPreview { server },
+        vec![Effect::Backend(Command::Server(
+            ServerCommand::ServerPreview { server },
         ))]
     }
 
@@ -467,9 +468,9 @@ impl ServerActions for Application {
         {
             self.state.tag_server = None;
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::TagServer { server },
-        ))]
+        vec![Effect::Backend(Command::Server(ServerCommand::TagServer {
+            server,
+        }))]
     }
 
     fn show_tag_server(&mut self, server: String, result: TagServerAnswer) {

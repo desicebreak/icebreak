@@ -43,53 +43,53 @@ pub(super) fn command(
     discord: Result<&Discord, &str>,
     events: &UnboundedSender<Event>,
 ) -> Option<Command> {
-    let Command::Discord(command) = command else {
+    let Command::Expressions(command) = command else {
         return Some(command);
     };
     let discord = match (&command, discord) {
         (
-            DiscordCommand::GifCategories
-            | DiscordCommand::Gifs(_)
-            | DiscordCommand::GifSuggestions(_)
-            | DiscordCommand::GifPicked { .. }
-            | DiscordCommand::FavoriteGifs
-            | DiscordCommand::SetFavoriteGifs(_)
-            | DiscordCommand::SetFavoriteEmojis(_)
-            | DiscordCommand::SetFavoriteStickers(_)
-            | DiscordCommand::GifPicture { .. }
-            | DiscordCommand::PrefetchFavorites(_),
+            ExpressionCommand::GifCategories
+            | ExpressionCommand::Gifs(_)
+            | ExpressionCommand::GifSuggestions(_)
+            | ExpressionCommand::GifPicked { .. }
+            | ExpressionCommand::FavoriteGifs
+            | ExpressionCommand::SetFavoriteGifs(_)
+            | ExpressionCommand::SetFavoriteEmojis(_)
+            | ExpressionCommand::SetFavoriteStickers(_)
+            | ExpressionCommand::GifPicture { .. }
+            | ExpressionCommand::PrefetchFavorites(_),
             Ok(discord),
         ) => discord.clone(),
-        (DiscordCommand::GifCategories, Err(why)) => {
+        (ExpressionCommand::GifCategories, Err(why)) => {
             let _ = events.send(Event::GifCategories(Err(why.into())));
             return None;
         }
-        (DiscordCommand::Gifs(query), Err(why)) => {
+        (ExpressionCommand::Gifs(query), Err(why)) => {
             let _ = events.send(Event::Gifs {
                 query: query.clone(),
                 result: Err(why.into()),
             });
             return None;
         }
-        (DiscordCommand::FavoriteGifs, Err(why)) => {
+        (ExpressionCommand::FavoriteGifs, Err(why)) => {
             let _ = events.send(Event::FavoriteGifs(Err(why.into())));
             return None;
         }
         (
-            DiscordCommand::GifSuggestions(_)
-            | DiscordCommand::GifPicked { .. }
-            | DiscordCommand::SetFavoriteGifs(_)
-            | DiscordCommand::SetFavoriteEmojis(_)
-            | DiscordCommand::SetFavoriteStickers(_)
-            | DiscordCommand::GifPicture { .. }
-            | DiscordCommand::PrefetchFavorites(_),
+            ExpressionCommand::GifSuggestions(_)
+            | ExpressionCommand::GifPicked { .. }
+            | ExpressionCommand::SetFavoriteGifs(_)
+            | ExpressionCommand::SetFavoriteEmojis(_)
+            | ExpressionCommand::SetFavoriteStickers(_)
+            | ExpressionCommand::GifPicture { .. }
+            | ExpressionCommand::PrefetchFavorites(_),
             Err(_),
         ) => return None,
-        _ => return Some(Command::Discord(command)),
+        _ => return Some(Command::Expressions(command)),
     };
     let events = events.clone();
     match command {
-        DiscordCommand::GifCategories => {
+        ExpressionCommand::GifCategories => {
             tokio::spawn(async move {
                 // The home Discord last answered shows at once, and one answered
                 // within a day is shown without asking again: its terms are
@@ -155,7 +155,7 @@ pub(super) fn command(
                 }
             });
         }
-        DiscordCommand::Gifs(query) => {
+        ExpressionCommand::Gifs(query) => {
             tokio::spawn(async move {
                 let found = match &query {
                     Some(query) => discord.gifs_search(query).await,
@@ -167,7 +167,7 @@ pub(super) fn command(
                 let _ = events.send(Event::Gifs { query, result });
             });
         }
-        DiscordCommand::GifSuggestions(query) => {
+        ExpressionCommand::GifSuggestions(query) => {
             tokio::spawn(async move {
                 // As Discord's client asks: five, which show under the results.
                 match discord.gifs_suggest(&query, 5).await {
@@ -178,14 +178,14 @@ pub(super) fn command(
                 }
             });
         }
-        DiscordCommand::GifPicked { id, query } => {
+        ExpressionCommand::GifPicked { id, query } => {
             tokio::spawn(async move {
                 if let Err(error) = discord.gif_select(&id, &query).await {
                     tracing::debug!(%error, "could not report the GIF picked");
                 }
             });
         }
-        DiscordCommand::FavoriteGifs => {
+        ExpressionCommand::FavoriteGifs => {
             tokio::spawn(async move {
                 if let Some(kept) = discord.kept_favorite_gifs().await {
                     let kept = kept.into_iter().map(favorite).collect();
@@ -201,7 +201,7 @@ pub(super) fn command(
                 let _ = events.send(Event::FavoriteGifs(result));
             });
         }
-        DiscordCommand::SetFavoriteGifs(favorites) => {
+        ExpressionCommand::SetFavoriteGifs(favorites) => {
             tokio::spawn(async move {
                 let kept: Vec<icebreak_discord_proto::gifs::Favorite> = favorites
                     .into_iter()
@@ -221,7 +221,7 @@ pub(super) fn command(
                 }
             });
         }
-        DiscordCommand::SetFavoriteStickers(favorites) => {
+        ExpressionCommand::SetFavoriteStickers(favorites) => {
             tokio::spawn(async move {
                 if let Err(error) = discord.set_favorite_stickers(&favorites).await {
                     let _ = events.send(Event::Error(format!(
@@ -230,7 +230,7 @@ pub(super) fn command(
                 }
             });
         }
-        DiscordCommand::SetFavoriteEmojis(favorites) => {
+        ExpressionCommand::SetFavoriteEmojis(favorites) => {
             tokio::spawn(async move {
                 if let Err(error) = discord.set_favorite_emojis(&favorites).await {
                     let _ = events.send(Event::Error(format!(
@@ -239,7 +239,7 @@ pub(super) fn command(
                 }
             });
         }
-        DiscordCommand::PrefetchFavorites(urls) => {
+        ExpressionCommand::PrefetchFavorites(urls) => {
             tokio::spawn(async move {
                 // The favourites are exactly these, so the cache lets the others go.
                 let Ok((urls, room)) = tokio::task::spawn_blocking(move || {
@@ -304,7 +304,7 @@ pub(super) fn command(
                 );
             });
         }
-        DiscordCommand::GifPicture {
+        ExpressionCommand::GifPicture {
             url,
             width,
             height,

@@ -24,14 +24,14 @@ async fn forwards_with_the_message_added_and_refuses_what_cant_go() {
         .rfind(|message| message.forwardable && !message.content.is_empty())
         .unwrap();
     let mut forward = |item: String, target: &str, note: Option<String>| {
-        let command = Command::Forward {
+        let command = Command::Room(RoomCommand::Forward {
             request: 1,
             room: room.clone(),
             item,
             target: target.into(),
             note,
             silent: false,
-        };
+        });
         self::command(command, Ok(&discord), &mut channels, &done, &events);
     };
     let mut answer = async || {
@@ -89,7 +89,7 @@ async fn a_servers_card_shows_how_many_of_its_members_are_online() {
     let mut channels = Channels::default();
     let server = discord::server_id(FAKE_GUILD);
     command(
-        Command::Discord(DiscordCommand::ServerPreview {
+        Command::Server(ServerCommand::ServerPreview {
             server: server.clone(),
         }),
         Ok(&discord),
@@ -125,7 +125,7 @@ async fn a_server_tags_card_shows_its_servers_profile() {
     let mut channels = Channels::default();
     let server = discord::server_id(FAKE_GUILD);
     command(
-        Command::Discord(DiscordCommand::TagServer {
+        Command::Server(ServerCommand::TagServer {
             server: server.clone(),
         }),
         Ok(&discord),

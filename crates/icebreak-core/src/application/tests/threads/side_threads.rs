@@ -25,7 +25,7 @@ fn a_side_thread_only_acknowledges_its_visible_newest_message() {
         items: vec!["d:10".into(), "d:11".into()],
         at_end,
     };
-    let marks = |effect: &Effect| matches!(effect, Effect::Backend(Command::MarkRead { room: marked, .. }) if marked == room);
+    let marks = |effect: &Effect| matches!(effect, Effect::Backend(Command::Room(RoomCommand::MarkRead { room: marked, .. })) if marked == room);
     assert!(!app.dispatch(report(false)).iter().any(marks));
     assert!(!app.mark_aside_read().iter().any(marks));
     assert!(app.dispatch(report(true)).iter().any(marks));
@@ -88,7 +88,7 @@ fn discord_threads_open_once_listed() {
     let effects = app.dispatch(Action::Open("discord:10:30".into()));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::OpenThread { room, beside: false }))]
+        [Effect::Backend(Command::Room(RoomCommand::OpenThread { room, beside: false }))]
             if room == "discord:10:30"
     ));
     app.apply(Event::ThreadOpened {
@@ -98,7 +98,7 @@ fn discord_threads_open_once_listed() {
     let effects = app.apply(discord_event(snapshot(&["30"], &[], Some("30"))));
     assert_eq!(app.state.selected.as_deref(), Some("discord:10:30"));
     assert!(effects.iter().any(
-        |effect| matches!(effect, Effect::Backend(Command::Open(id)) if id == "discord:10:30")
+        |effect| matches!(effect, Effect::Backend(Command::Room(RoomCommand::Open(id))) if id == "discord:10:30")
     ));
     let thread = app.state.selected_room().unwrap();
     assert_eq!(thread.parent.as_deref(), Some("discord:10:21"));
@@ -121,7 +121,7 @@ fn discord_threads_open_once_listed() {
     };
     assert!(matches!(
         app.dispatch(join(true)).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::JoinThread {
+        [Effect::Backend(Command::Room(RoomCommand::JoinThread {
             room,
             join: true,
             location: "Context Menu",
@@ -210,7 +210,7 @@ fn discord_threads_show_beside_their_channel() {
     let effects = app.dispatch(Action::OpenAside("discord:10:30".into()));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Aside(Some(room)))] if room == "discord:10:30"
+        [Effect::Backend(Command::Room(RoomCommand::Aside(Some(room))))] if room == "discord:10:30"
     ));
     app.apply(Event::Timeline {
         room: "discord:10:30".into(),
@@ -249,7 +249,7 @@ fn discord_threads_show_beside_their_channel() {
     });
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::ViewImage { room, .. })] if room == "discord:10:30"
+        [Effect::Backend(Command::Media(MediaCommand::ViewImage { room, .. }))] if room == "discord:10:30"
     ));
     app.apply(Event::Image {
         request: 1,
@@ -271,7 +271,7 @@ fn discord_threads_show_beside_their_channel() {
     });
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::React { room, .. })] if room == "discord:10:30"
+        [Effect::Backend(Command::Room(RoomCommand::React { room, .. }))] if room == "discord:10:30"
     ));
     app.dispatch(Action::Reply("d:5".into()));
     assert!(matches!(
@@ -286,7 +286,7 @@ fn discord_threads_show_beside_their_channel() {
     let effects = app.dispatch(Action::SendAside);
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Send { room, body, reply: Some(reply), .. })]
+        [Effect::Backend(Command::Room(RoomCommand::Send { room, body, reply: Some(reply), .. }))]
             if room == "discord:10:30" && body == "Yes" && reply == "d:5"
     ));
     app.apply(Event::SendResult {
@@ -316,7 +316,7 @@ fn discord_threads_show_beside_their_channel() {
     let effects = app.dispatch(Action::SendAside);
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Send { room, files, .. })]
+        [Effect::Backend(Command::Room(RoomCommand::Send { room, files, .. }))]
             if room == "discord:10:30"
                 && matches!(files.as_slice(), [OutgoingFile { path, spoiler: true, .. }] if *path == picture)
     ));
@@ -336,7 +336,7 @@ fn discord_threads_show_beside_their_channel() {
     assert_eq!(app.state.selected.as_deref(), Some("discord:10:30"));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Aside(None)), .., Effect::Backend(Command::Open(room))]
+        [Effect::Backend(Command::Room(RoomCommand::Aside(None))), .., Effect::Backend(Command::Room(RoomCommand::Open(room)))]
             if room == "discord:10:30"
     ));
 
@@ -346,18 +346,18 @@ fn discord_threads_show_beside_their_channel() {
     let effects = app.dispatch(Action::OpenAside("discord:10:31".into()));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::OpenThread { room, beside: true }))]
+        [Effect::Backend(Command::Room(RoomCommand::OpenThread { room, beside: true }))]
             if room == "discord:10:31"
     ));
     let effects = app.apply(discord_event(snapshot(&["30", "31"], &["21", "31"])));
     assert!(effects.iter().any(|effect| matches!(
         effect,
-        Effect::Backend(Command::Aside(Some(room))) if room == "discord:10:31"
+        Effect::Backend(Command::Room(RoomCommand::Aside(Some(room)))) if room == "discord:10:31"
     )));
     let effects = app.dispatch(Action::SelectRoom("discord:10:22".into()));
     assert!(matches!(
         effects.first(),
-        Some(Effect::Backend(Command::Aside(None)))
+        Some(Effect::Backend(Command::Room(RoomCommand::Aside(None))))
     ));
     assert!(app.state.aside.is_none());
 }

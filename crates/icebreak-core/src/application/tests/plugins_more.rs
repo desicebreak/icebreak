@@ -75,9 +75,10 @@ fn a_plugin_has_picks_go_into_the_composer() {
         insert: false,
     });
     assert!(
-        !effects
-            .iter()
-            .any(|effect| matches!(effect, Effect::Backend(Command::Send { .. }))),
+        !effects.iter().any(|effect| matches!(
+            effect,
+            Effect::Backend(Command::Room(RoomCommand::Send { .. }))
+        )),
         "nothing sent"
     );
     assert_eq!(app.state.draft(), "Look https://klipy.com/gifs/cat");
@@ -283,7 +284,7 @@ fn a_plugins_voice_loop_plays_a_voice_message_again() {
     };
     let again = |effects: &[Effect]| {
         effects.iter().any(|effect| {
-            matches!(effect, Effect::Backend(Command::PlayVoiceMessage { item, .. }) if item == "d:1")
+            matches!(effect, Effect::Backend(Command::Media(MediaCommand::PlayVoiceMessage { item, .. })) if item == "d:1")
         })
     };
     assert!(
@@ -366,7 +367,7 @@ fn a_gating_plugin_sets_a_notifications_volume() {
 fn a_plugin_has_locked_emoji_and_stickers_offered_and_named_to_its_hook() {
     use icebreak_discord_proto::ready::{Channel, Emoji, Server};
     use icebreak_plugins_ui::prefs::{PickerOptions, Pref};
-    use icebreak_protocol::chat::DiscordCommand;
+    use icebreak_protocol::chat::{ExpressionCommand, RoomCommand};
     use std::sync::Arc;
     let backend = |effects: Vec<Effect>| -> Vec<Command> {
         effects
@@ -380,7 +381,9 @@ fn a_plugin_has_locked_emoji_and_stickers_offered_and_named_to_its_hook() {
     let text_sent = |sent: &[Command]| -> Vec<String> {
         sent.iter()
             .filter_map(|command| match command {
-                Command::Send { body, files, .. } if files.is_empty() => Some(body.clone()),
+                Command::Room(RoomCommand::Send { body, files, .. }) if files.is_empty() => {
+                    Some(body.clone())
+                }
                 _ => None,
             })
             .collect()
@@ -388,7 +391,7 @@ fn a_plugin_has_locked_emoji_and_stickers_offered_and_named_to_its_hook() {
     let stickers_sent = |sent: &[Command]| -> Vec<String> {
         sent.iter()
             .filter_map(|command| match command {
-                Command::Discord(DiscordCommand::SendSticker { id, .. }) => Some(id.clone()),
+                Command::Expressions(ExpressionCommand::SendSticker { id, .. }) => Some(id.clone()),
                 _ => None,
             })
             .collect()

@@ -41,9 +41,7 @@ fn failed_modal_submission_keeps_values_and_can_be_retried() {
     let effects = app.dispatch(Action::SubmitModal);
     assert!(matches!(
         effects.first(),
-        Some(Effect::Backend(Command::Discord(DiscordCommand::Interact(
-            _
-        ))))
+        Some(Effect::Backend(Command::Apps(AppsCommand::Interact(_))))
     ));
     assert!(app.state.interaction_modal.as_ref().unwrap().saving());
     assert!(app.dispatch(Action::SubmitModal).is_empty());
@@ -285,8 +283,7 @@ fn a_form_takes_the_server_of_the_control_that_asked_for_it() {
             .is_none()
     );
     let sent = app.dispatch(Action::SubmitModal);
-    let [Effect::Backend(Command::Discord(DiscordCommand::Interact(interaction)))] =
-        sent.as_slice()
+    let [Effect::Backend(Command::Apps(AppsCommand::Interact(interaction)))] = sent.as_slice()
     else {
         panic!("the form is sent");
     };

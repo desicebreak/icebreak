@@ -197,9 +197,7 @@ impl ThreadsActions for Application {
 
     fn close_threads(&mut self) -> Vec<Effect> {
         match self.state.threads.take() {
-            Some(_) => vec![Effect::Backend(Command::Discord(
-                DiscordCommand::CloseThreads,
-            ))],
+            Some(_) => vec![Effect::Backend(Command::Room(RoomCommand::CloseThreads))],
             None => vec![],
         }
     }
@@ -305,10 +303,10 @@ impl ThreadsActions for Application {
             .filter(|draft| !draft.is_empty())
         {
             body = draft;
-            effects.push(Effect::Backend(Command::SaveDraft {
+            effects.push(Effect::Backend(Command::Room(RoomCommand::SaveDraft {
                 room: room.clone(),
                 body: String::new(),
-            }));
+            })));
         }
         let only_private = message.is_none() && private && !public;
         self.state.new_thread = Some(NewThread {
@@ -419,15 +417,13 @@ impl ThreadsActions for Application {
         }
         form.starting = true;
         form.error = None;
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::StartThread {
-                room: form.room.clone(),
-                message: form.message.clone(),
-                name,
-                private: form.private,
-                location: form.location,
-            },
-        ))]
+        vec![Effect::Backend(Command::Room(RoomCommand::StartThread {
+            room: form.room.clone(),
+            message: form.message.clone(),
+            name,
+            private: form.private,
+            location: form.location,
+        }))]
     }
 
     fn close_new_thread(&mut self, sure: bool) {

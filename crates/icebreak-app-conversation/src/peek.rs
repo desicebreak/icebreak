@@ -55,9 +55,7 @@ impl PeekActions for Application {
             room: room.clone(),
             messages: None,
         });
-        vec![Effect::Backend(Command::Discord(DiscordCommand::Peek {
-            room,
-        }))]
+        vec![Effect::Backend(Command::Room(RoomCommand::Peek { room }))]
     }
 
     fn peeked(&mut self, room: String, result: Result<Vec<ChatMessage>, String>) {

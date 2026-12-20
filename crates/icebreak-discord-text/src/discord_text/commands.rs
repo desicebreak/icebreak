@@ -29,18 +29,21 @@ pub fn command(
     done: &UnboundedSender<Done>,
     events: &UnboundedSender<Event>,
 ) {
-    if matches!(command, Command::Open(_) | Command::CloseRoom) {
+    if matches!(
+        command,
+        Command::Room(RoomCommand::Open(_)) | Command::Room(RoomCommand::CloseRoom)
+    ) {
         channels.close();
     }
-    if let Command::Aside(room) = command {
+    if let Command::Room(RoomCommand::Aside(room)) = command {
         aside(room, discord, channels, done, events);
         return;
     }
-    if let Command::SendPoll { room, poll } = command {
+    if let Command::Room(RoomCommand::SendPoll { room, poll }) = command {
         send_poll(discord, room, poll, events);
         return;
     }
-    if let Command::Discord(DiscordCommand::DismissEphemeral { room, item }) = &command {
+    if let Command::Apps(AppsCommand::DismissEphemeral { room, item }) = &command {
         if let (Ok(discord), Some(channel)) = (discord, channels.shown_mut(room))
             && channel.dismiss(item)
         {
@@ -48,13 +51,13 @@ pub fn command(
         }
         return;
     }
-    if let Command::MarkRead { room, sync } = &command {
+    if let Command::Room(RoomCommand::MarkRead { room, sync }) = &command {
         if let (Ok(discord), Some((guild, channel))) = (discord, discord::parse_room(room)) {
             discord.mark_read(guild, channel, *sync);
         }
         return;
     }
-    if let Command::Discord(DiscordCommand::MarkUnread {
+    if let Command::Room(RoomCommand::MarkUnread {
         room,
         last,
         mentions,
@@ -66,7 +69,7 @@ pub fn command(
         }
         return;
     }
-    if let Command::Typing { room, typing } = &command
+    if let Command::Room(RoomCommand::Typing { room, typing }) = &command
         && Network::of(room) == Network::Discord
     {
         let now = Instant::now();
@@ -89,11 +92,11 @@ pub fn command(
         }
         return;
     }
-    if let Command::Discord(DiscordCommand::Peek { room }) = command {
+    if let Command::Room(RoomCommand::Peek { room }) = command {
         peek(room, discord, channels, events);
         return;
     }
-    if let Command::Discord(DiscordCommand::Unreads { room, after }) = command {
+    if let Command::Room(RoomCommand::Unreads { room, after }) = command {
         unreads(room, after, discord, channels, events);
         return;
     }
@@ -153,36 +156,36 @@ pub fn command(
         return;
     };
     let room = match &command {
-        Command::Open(room)
-        | Command::Send { room, .. }
-        | Command::Edit { room, .. }
-        | Command::React { room, .. }
-        | Command::Reactors { room, .. }
-        | Command::Vote { room, .. }
-        | Command::EndPoll { room, .. }
-        | Command::Voters { room, .. }
-        | Command::RemoveReactor { room, .. }
-        | Command::Delete { room, .. }
-        | Command::Pin { room, .. }
-        | Command::SuppressEmbeds { room, .. }
-        | Command::Retry { room, .. }
-        | Command::Cancel { room, .. }
-        | Command::SaveAttachment { room, .. }
-        | Command::CopyAttachment { room, .. }
-        | Command::ViewImage { room, .. }
-        | Command::VisibleMessages { room, .. }
-        | Command::Earlier(room)
-        | Command::Later(room)
-        | Command::Around { room, .. }
-        | Command::Present(room) => room.clone(),
-        Command::Forward {
+        Command::Room(RoomCommand::Open(room))
+        | Command::Room(RoomCommand::Send { room, .. })
+        | Command::Room(RoomCommand::Edit { room, .. })
+        | Command::Room(RoomCommand::React { room, .. })
+        | Command::Room(RoomCommand::Reactors { room, .. })
+        | Command::Room(RoomCommand::Vote { room, .. })
+        | Command::Room(RoomCommand::EndPoll { room, .. })
+        | Command::Room(RoomCommand::Voters { room, .. })
+        | Command::Room(RoomCommand::RemoveReactor { room, .. })
+        | Command::Room(RoomCommand::Delete { room, .. })
+        | Command::Room(RoomCommand::Pin { room, .. })
+        | Command::Room(RoomCommand::SuppressEmbeds { room, .. })
+        | Command::Room(RoomCommand::Retry { room, .. })
+        | Command::Room(RoomCommand::Cancel { room, .. })
+        | Command::Media(MediaCommand::SaveAttachment { room, .. })
+        | Command::Media(MediaCommand::CopyAttachment { room, .. })
+        | Command::Media(MediaCommand::ViewImage { room, .. })
+        | Command::Room(RoomCommand::VisibleMessages { room, .. })
+        | Command::Room(RoomCommand::Earlier(room))
+        | Command::Room(RoomCommand::Later(room))
+        | Command::Room(RoomCommand::Around { room, .. })
+        | Command::Room(RoomCommand::Present(room)) => room.clone(),
+        Command::Room(RoomCommand::Forward {
             request,
             room,
             item,
             target,
             note,
             silent,
-        } => {
+        }) => {
             forward(
                 discord,
                 *request,
@@ -218,7 +221,7 @@ pub fn command(
             return;
         }
     };
-    if let Command::Open(_) = command {
+    if let Command::Room(RoomCommand::Open(_)) = command {
         let _ = events.send(Event::MentionGroups {
             room: room.clone(),
             groups: mention_groups(discord, &room),
@@ -277,18 +280,18 @@ pub fn command(
         return;
     }
     // Discord ends the typing a message follows.
-    if matches!(command, Command::Send { .. }) {
+    if matches!(command, Command::Room(RoomCommand::Send { .. })) {
         channels.typed = None;
     }
     let Some(channel) = channels.shown_mut(&room) else {
         let again = "Open this conversation again, then retry.";
         let _ = match command {
-            Command::Send { room, body, .. } => events.send(Event::SendResult {
+            Command::Room(RoomCommand::Send { room, body, .. }) => events.send(Event::SendResult {
                 room,
                 body,
                 result: Err(again),
             }),
-            Command::Edit { room, item, .. } => events.send(Event::EditResult {
+            Command::Room(RoomCommand::Edit { room, item, .. }) => events.send(Event::EditResult {
                 room,
                 item,
                 result: Err(again.into()),
@@ -305,24 +308,24 @@ pub fn command(
         return;
     };
     match command {
-        Command::VisibleMessages { items, at_end, .. } => {
+        Command::Room(RoomCommand::VisibleMessages { items, at_end, .. }) => {
             let moved = channel.visible(items);
             if (at_end && channel.let_go_above_view()) || moved {
                 publish(channel, discord, done, events);
             }
         }
-        Command::Send {
+        Command::Room(RoomCommand::Send {
             room,
             body,
             reply,
             options,
             files,
-        } => {
+        }) => {
             let result = channel.send(discord, done, body.clone(), reply, options, files);
             publish(channel, discord, done, events);
             let _ = events.send(Event::SendResult { room, body, result });
         }
-        Command::Edit { room, item, body } => {
+        Command::Room(RoomCommand::Edit { room, item, body }) => {
             if let Err(error) = channel.edit(discord, done, item.clone(), body) {
                 let _ = events.send(Event::EditResult {
                     room,
@@ -331,34 +334,42 @@ pub fn command(
                 });
             }
         }
-        Command::React { item, key, .. } => channel.react(discord, done, &item, &key),
-        Command::Reactors {
+        Command::Room(RoomCommand::React { item, key, .. }) => {
+            channel.react(discord, done, &item, &key);
+        }
+        Command::Room(RoomCommand::Reactors {
             item,
             key,
             after,
             limit,
             ..
-        } => channel.reactors(discord, events, item, key, after, limit),
-        Command::Vote { item, answers, .. } => channel.vote(discord, done, &item, answers),
-        Command::EndPoll { item, .. } => channel.end_poll(discord, done, &item),
-        Command::Voters {
+        }) => channel.reactors(discord, events, item, key, after, limit),
+        Command::Room(RoomCommand::Vote { item, answers, .. }) => {
+            channel.vote(discord, done, &item, answers);
+        }
+        Command::Room(RoomCommand::EndPoll { item, .. }) => channel.end_poll(discord, done, &item),
+        Command::Room(RoomCommand::Voters {
             item,
             answer,
             after,
             limit,
             ..
-        } => channel.voters(discord, events, item, answer, after, limit),
-        Command::RemoveReactor {
+        }) => channel.voters(discord, events, item, answer, after, limit),
+        Command::Room(RoomCommand::RemoveReactor {
             item, key, user, ..
-        } => channel.remove_reactor(discord, done, &item, &key, user),
-        Command::Delete { item, .. } => channel.delete(discord, done, &item),
-        Command::Pin { item, pinned, .. } => channel.pin(discord, done, &item, pinned),
-        Command::SuppressEmbeds { item, .. } => channel.suppress_embeds(discord, done, &item),
-        Command::Retry { item, .. } => {
+        }) => channel.remove_reactor(discord, done, &item, &key, user),
+        Command::Room(RoomCommand::Delete { item, .. }) => channel.delete(discord, done, &item),
+        Command::Room(RoomCommand::Pin { item, pinned, .. }) => {
+            channel.pin(discord, done, &item, pinned);
+        }
+        Command::Room(RoomCommand::SuppressEmbeds { item, .. }) => {
+            channel.suppress_embeds(discord, done, &item);
+        }
+        Command::Room(RoomCommand::Retry { item, .. }) => {
             channel.retry(discord, done, &item);
             publish(channel, discord, done, events);
         }
-        Command::Cancel { room, item } => {
+        Command::Room(RoomCommand::Cancel { room, item }) => {
             if channel.cancel(&item) {
                 publish(channel, discord, done, events);
             } else {
@@ -368,17 +379,19 @@ pub fn command(
                 });
             }
         }
-        Command::SaveAttachment {
+        Command::Media(MediaCommand::SaveAttachment {
             item, index, path, ..
-        } => channel.save(discord, done, &item, index, path),
-        Command::CopyAttachment { item, index, .. } => channel.copy(discord, done, &item, index),
-        Command::ViewImage {
+        }) => channel.save(discord, done, &item, index, path),
+        Command::Media(MediaCommand::CopyAttachment { item, index, .. }) => {
+            channel.copy(discord, done, &item, index);
+        }
+        Command::Media(MediaCommand::ViewImage {
             request,
             item,
             index,
             ..
-        } => channel.view_image(discord, done, request, item, index),
-        Command::Earlier(room) if !channel.earlier(discord, done) => {
+        }) => channel.view_image(discord, done, request, item, index),
+        Command::Room(RoomCommand::Earlier(room)) if !channel.earlier(discord, done) => {
             let _ = events.send(Event::HistoryLoaded {
                 room,
                 direction: Direction::Earlier,
@@ -387,7 +400,7 @@ pub fn command(
         }
         // No window shows, or it reached the newest messages kept, which
         // show with it now.
-        Command::Later(room) if !channel.later(discord, done) => {
+        Command::Room(RoomCommand::Later(room)) if !channel.later(discord, done) => {
             publish(channel, discord, done, events);
             let _ = events.send(Event::HistoryLoaded {
                 room,
@@ -395,7 +408,7 @@ pub fn command(
                 history: channel.history(),
             });
         }
-        Command::Around { room, item } => match discord::item_order(&item) {
+        Command::Room(RoomCommand::Around { room, item }) => match discord::item_order(&item) {
             Some(order) => {
                 if !channel.around(discord, done, order) {
                     let _ = events.send(Event::HistoryLoaded {
@@ -423,7 +436,7 @@ pub fn command(
                 publish(channel, discord, done, events);
             }
         },
-        Command::Present(_) => {
+        Command::Room(RoomCommand::Present(_)) => {
             channel.present();
             if channel.loaded {
                 publish(channel, discord, done, events);
@@ -481,9 +494,9 @@ fn aside(
 /// Which history a command asks for, if any.
 fn direction(command: &Command) -> Option<Direction> {
     match command {
-        Command::Earlier(_) => Some(Direction::Earlier),
-        Command::Later(_) => Some(Direction::Later),
-        Command::Around { .. } => Some(Direction::Around),
+        Command::Room(RoomCommand::Earlier(_)) => Some(Direction::Earlier),
+        Command::Room(RoomCommand::Later(_)) => Some(Direction::Later),
+        Command::Room(RoomCommand::Around { .. }) => Some(Direction::Around),
         _ => None,
     }
 }

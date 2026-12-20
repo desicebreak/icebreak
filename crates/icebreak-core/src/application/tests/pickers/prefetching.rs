@@ -30,9 +30,7 @@ fn emoji_prefetch_fills_partial_accounts_without_repeating_picker_requests() {
         effects
             .into_iter()
             .filter_map(|effect| match effect {
-                Effect::Backend(Command::Discord(DiscordCommand::PrefetchPictures(urls))) => {
-                    Some(urls)
-                }
+                Effect::Backend(Command::Media(MediaCommand::PrefetchPictures(urls))) => Some(urls),
                 _ => None,
             })
             .flatten()
@@ -78,7 +76,7 @@ fn server_icons_are_fetched_ahead_once_for_the_pickers_rails() {
         effects.iter().any(|effect| {
             matches!(
                 effect,
-                Effect::Backend(Command::Discord(DiscordCommand::PrefetchPictures(urls)))
+                Effect::Backend(Command::Media(MediaCommand::PrefetchPictures(urls)))
                     if urls == &[url.to_owned()]
             )
         })
@@ -153,8 +151,8 @@ fn the_sticker_picker_opens_sends_and_lists_the_servers_stickers() {
     let at_start: Vec<Command> = backend(at_start)
         .into_iter()
         .filter(|command| match command {
-            Command::Discord(DiscordCommand::StickerPacks) => true,
-            Command::Discord(DiscordCommand::PrefetchPictures(urls)) => {
+            Command::Expressions(ExpressionCommand::StickerPacks) => true,
+            Command::Media(MediaCommand::PrefetchPictures(urls)) => {
                 urls.iter().any(|url| url.contains("/stickers/"))
             }
             _ => false,
@@ -164,8 +162,8 @@ fn the_sticker_picker_opens_sends_and_lists_the_servers_stickers() {
         matches!(
             at_start.as_slice(),
             [
-                Command::Discord(DiscordCommand::StickerPacks),
-                Command::Discord(DiscordCommand::PrefetchPictures(urls)),
+                Command::Expressions(ExpressionCommand::StickerPacks),
+                Command::Media(MediaCommand::PrefetchPictures(urls)),
             ] if urls == &[wave.to_owned()]
         ),
         "a start asks for the packs and fetches the servers' stickers ahead"
@@ -219,7 +217,7 @@ fn the_sticker_picker_opens_sends_and_lists_the_servers_stickers() {
     assert!(
         matches!(
             kept.as_slice(),
-            [Command::Discord(DiscordCommand::PrefetchPictures(urls))]
+            [Command::Media(MediaCommand::PrefetchPictures(urls))]
                 if urls == &["https://cdn.discordapp.com/stickers/7.png?size=96"]
         ),
         "a start fetches the kept packs' pictures ahead"
@@ -279,7 +277,7 @@ fn the_sticker_picker_opens_sends_and_lists_the_servers_stickers() {
     let shown = backend(app.dispatch(Action::StickersShown(vec![wave.to_owned()])));
     assert!(matches!(
         shown.as_slice(),
-        [Command::Discord(DiscordCommand::StickerPicture { url })] if url == wave
+        [Command::Expressions(ExpressionCommand::StickerPicture { url })] if url == wave
     ));
     assert!(backend(app.dispatch(Action::StickersShown(vec![wave.to_owned()]))).is_empty());
     app.apply(Event::StickerPicture {
@@ -304,7 +302,7 @@ fn the_sticker_picker_opens_sends_and_lists_the_servers_stickers() {
     let sent = backend(app.dispatch(Action::PickSticker("5".into())));
     assert!(matches!(
         sent.as_slice(),
-        [Command::Discord(DiscordCommand::SendSticker { room, id, reply: Some(reply), quiet_reply: true })]
+        [Command::Expressions(ExpressionCommand::SendSticker { room, id, reply: Some(reply), quiet_reply: true })]
             if room == "discord:10:21" && id == "5" && reply == "d:3"
     ));
     assert!(

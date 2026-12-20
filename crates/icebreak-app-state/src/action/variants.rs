@@ -284,7 +284,7 @@ pub enum Action {
     /// of older ones.
     JumpToPresent,
     /// Download pictures that show outside the state, such as the emoji
-    /// picker's; see [`DiscordCommand::Pictures`].
+    /// picker's; see [`MediaCommand::Pictures`].
     LoadPictures(Vec<String>),
     /// Images requested by Discovery that no visible view needs anymore.
     ReleasePictures(Vec<String>),

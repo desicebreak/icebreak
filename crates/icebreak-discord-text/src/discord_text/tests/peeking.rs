@@ -10,7 +10,7 @@ async fn peeking_shows_the_newest_messages_and_keeps_nothing() {
     let mut channels = Channels::default();
     let room = discord::room_id(FAKE_GUILD, FAKE_GENERAL);
     let peek = |room: &str| {
-        Command::Discord(DiscordCommand::Peek {
+        Command::Room(RoomCommand::Peek {
             room: room.to_owned(),
         })
     };
@@ -42,7 +42,7 @@ async fn peeking_shows_the_newest_messages_and_keeps_nothing() {
     // Opened, then closed: the channel kept follows live events, so its
     // newest messages answer at once, the same.
     command(
-        Command::Open(room.clone()),
+        Command::Room(RoomCommand::Open(room.clone())),
         Ok(&discord),
         &mut channels,
         &done,
@@ -67,7 +67,7 @@ async fn peeking_shows_the_newest_messages_and_keeps_nothing() {
     )
     .await;
     command(
-        Command::CloseRoom,
+        Command::Room(RoomCommand::CloseRoom),
         Ok(&discord),
         &mut channels,
         &done,
@@ -112,7 +112,7 @@ async fn the_inbox_gets_the_messages_after_a_read_mark_oldest_first() {
     let room = discord::room_id(FAKE_GUILD, FAKE_GENERAL);
     let mut ask = async |after: Option<String>| {
         command(
-            Command::Discord(DiscordCommand::Unreads {
+            Command::Room(RoomCommand::Unreads {
                 room: room.clone(),
                 after,
             }),
@@ -195,7 +195,7 @@ async fn a_server_channels_pins_and_search_show_its_members() {
     };
     let Event::Pins {
         result: Ok(pins), ..
-    } = run(Some(Command::Discord(DiscordCommand::Pins {
+    } = run(Some(Command::Room(RoomCommand::Pins {
         room: room.clone(),
     })))
     .await
@@ -216,7 +216,7 @@ async fn a_server_channels_pins_and_search_show_its_members() {
 
     // A search of the whole server, each result with its channel.
     let search = |query: &str| {
-        Command::Discord(DiscordCommand::Search {
+        Command::Room(RoomCommand::Search {
             place: discord::server_id(FAKE_GUILD),
             query: query.into(),
             sort: SearchSort::Newest,
@@ -285,7 +285,7 @@ async fn recent_mentions_come_newest_first_with_their_rooms() {
     assert!(answer.contains("Bob mentioned Alice"), "{answer}");
 
     self::command(
-        Command::Discord(DiscordCommand::RecentMentions(Default::default())),
+        Command::Room(RoomCommand::RecentMentions(Default::default())),
         Ok(&discord),
         &mut channels,
         &done,
@@ -329,7 +329,7 @@ async fn recent_mentions_come_newest_first_with_their_rooms() {
     control.read_to_string(&mut answer).await.unwrap();
     assert!(answer.contains("Bob mentioned Alice"), "{answer}");
     self::command(
-        Command::Discord(DiscordCommand::RecentMentions(Default::default())),
+        Command::Room(RoomCommand::RecentMentions(Default::default())),
         Ok(&discord),
         &mut channels,
         &done,
@@ -358,7 +358,7 @@ async fn recent_mentions_come_newest_first_with_their_rooms() {
     );
     // Nothing else mentioned her, and what was fetched stays.
     self::command(
-        Command::Discord(DiscordCommand::RecentMentions(Default::default())),
+        Command::Room(RoomCommand::RecentMentions(Default::default())),
         Ok(&discord),
         &mut channels,
         &done,
@@ -386,7 +386,7 @@ async fn recent_mentions_come_newest_first_with_their_rooms() {
         server: Some(discord::server_id(FAKE_GUILD)),
     };
     self::command(
-        Command::Discord(DiscordCommand::RecentMentions(query.clone())),
+        Command::Room(RoomCommand::RecentMentions(query.clone())),
         Ok(&discord),
         &mut channels,
         &done,

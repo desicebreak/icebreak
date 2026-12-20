@@ -1,0 +1,278 @@
+//! What the UI asks of servers: joining and leaving, invites, events,
+//! channels and their overwrites, and every page of a server's settings.
+
+use super::*;
+
+/// What the UI asks of a server, its channels and its settings.
+#[derive(Clone)]
+pub enum ServerCommand {
+    /// Fetch public servers for Server Discovery; [`Event::DiscoverLoaded`] follows.
+    DiscoverServers {
+        category: Option<u32>,
+        query: String,
+        offset: u32,
+    },
+    /// Read and shape an icon file chosen for a new server;
+    /// [`Event::ServerCreateIconRead`] follows.
+    ReadServerCreateIcon(std::path::PathBuf),
+    /// Create a new Discord server (`POST /guilds`); [`Event::ServerCreated`] follows.
+    CreateServer {
+        name: String,
+        icon: Option<PickedPicture>,
+    },
+    FolderNotifications {
+        servers: Vec<String>,
+        change: NotificationChange,
+    },
+    /// Move a Discord server's channels and categories, by the server's id,
+    /// as dragging them in its channel list does, locking the permissions
+    /// of the channel `lock` names, by room id, to its new category's.
+    /// Snapshots show them moved at once, and as they were again if Discord
+    /// refuses, which comes back as [`Event::Error`].
+    MoveChannels {
+        server: String,
+        placements: Vec<ChannelPlacement>,
+        lock: Option<String>,
+    },
+    /// Set a Discord server's own flags in this account's settings for it,
+    /// by its server id, which turn Show All Channels on or off, with the
+    /// flags of the channels it `follow`s by id; snapshots show it once
+    /// Discord confirms it, and a failure comes back as [`Event::Error`].
+    ShowAllChannels {
+        server: String,
+        flags: u64,
+        follow: Vec<(String, u64)>,
+    },
+    /// Make an invite to a Discord server's channel, by its room id, that
+    /// lasts `max_age` seconds, 0 for good, and works `max_uses` times, 0
+    /// for any number; [`Event::InviteMade`] follows.
+    CreateInvite {
+        room: String,
+        max_age: u32,
+        max_uses: u32,
+    },
+    /// Invite a Discord user to a server: make an invite to its channel,
+    /// by its room id, that works once and lasts a day, and send its link
+    /// in a message to their DM, opening the DM if need be;
+    /// [`Event::InviteSent`] follows.
+    SendInvite {
+        user: String,
+        room: String,
+    },
+    /// Look up an invite to a Discord server by its code, before joining
+    /// by it; `typed` is what someone typed into Join a Server, if they
+    /// did. [`Event::InviteResolved`] follows.
+    ResolveInvite {
+        code: String,
+        typed: Option<String>,
+    },
+    /// Join a Discord server by the invite `preview` shows, from Join a
+    /// Server, or from a clicked invite link with `from_link`.
+    /// [`Event::JoinCaptcha`] follows for each captcha Discord asks for
+    /// first, and then [`Event::ServerJoined`].
+    JoinServer {
+        // Boxed: it's the largest command by far.
+        preview: Box<InvitePreview>,
+        from_link: bool,
+    },
+    /// Look up a Discord server's scheduled event by its server and
+    /// event ids, with whether this account is interested in it.
+    /// [`Event::EventResolved`] follows.
+    ResolveEvent {
+        guild: String,
+        event: String,
+    },
+    /// Mark this account interested in the scheduled event `preview`
+    /// shows, or no longer interested in it.
+    /// [`Event::EventInterestSet`] follows.
+    SetEventInterest {
+        preview: Box<EventPreview>,
+        interested: bool,
+    },
+    /// Make a channel or category in a Discord server, by its server id,
+    /// inside the category `parent` names by its room id, or a copy of
+    /// `copy_of`'s channel, by its room id, with these settings;
+    /// [`Event::ChannelSaved`] follows with the new one's room id.
+    CreateChannel {
+        server: String,
+        kind: ChannelKind,
+        parent: Option<String>,
+        copy_of: Option<String>,
+        settings: Box<ChannelSettings>,
+    },
+    /// A Discord channel's or category's settings, by its room id, for its
+    /// dialog; [`Event::ChannelLoaded`] follows.
+    ChannelSettings {
+        room: String,
+        voice: bool,
+    },
+    EditChannel {
+        room: String,
+        kind: ChannelKind,
+        settings: Box<ChannelSettings>,
+        change_region: bool,
+    },
+    DeleteChannel {
+        room: String,
+    },
+    /// Change a Discord channel's or category's overwrites, by its room id;
+    /// [`Event::OverwritesChanged`] follows.
+    ChangeOverwrites {
+        room: String,
+        change: OverwriteChange,
+    },
+    /// The names of members a channel's overwrites are for, by their user
+    /// ids; [`Event::OverwriteNames`] follows.
+    OverwriteNames {
+        room: String,
+        members: Vec<String>,
+    },
+    /// Leave a Discord server, by its server id; [`Event::Left`] follows.
+    LeaveServer {
+        server: String,
+    },
+    /// Save a Discord server's privacy settings (DMs, message requests,
+    /// activity status, activity joining); [`Event::ServerPrivacySaved`] follows.
+    SetServerPrivacy {
+        server: String,
+        privacy: ServerPrivacy,
+    },
+    /// Delete a Discord server this account owns, confirming with
+    /// two-factor authentication if Discord asks; [`Event::ServerDeleted`]
+    /// follows.
+    DeleteServer {
+        server: String,
+    },
+    /// Give a Discord server this account owns to a member, by user id,
+    /// with the code Discord emailed or none, confirming with two-factor
+    /// authentication if Discord asks; [`Event::ServerTransferred`]
+    /// follows.
+    TransferServer {
+        server: String,
+        user: String,
+        code: Option<String>,
+    },
+    /// Have Discord email the code that gives a server away;
+    /// [`Event::ServerPincodeSent`] follows.
+    SendServerPincode {
+        server: String,
+    },
+    /// Places a server in a folder or moves a server or folder beside a tile.
+    FileServer {
+        server: String,
+        source_folder: bool,
+        target: String,
+        folder: bool,
+        before: Option<bool>,
+    },
+    /// A page of a Discord server's settings, by its server id, as it
+    /// opens; [`Event::ServerSettingsLoaded`] follows.
+    ServerSettings {
+        server: String,
+        section: SettingsSection,
+    },
+    /// Read the picture at `path` for a server, as Discord takes it, with a
+    /// preview; [`Event::ServerPicture`] follows.
+    ServerPicture {
+        kind: ServerPicture,
+        path: PathBuf,
+    },
+    /// Save what changed on a page of a Discord server's settings;
+    /// [`Event::ServerSettingsSaved`] follows.
+    SaveServerSettings {
+        server: String,
+        change: Box<ServerSettingsChange>,
+    },
+    /// Do something on Roles in a Discord server's settings that Discord's
+    /// client does at once, without the bar.
+    RoleAction {
+        server: String,
+        action: RoleAction,
+    },
+    /// Do something on Bans in a Discord server's settings.
+    Bans {
+        server: String,
+        action: BansAction,
+    },
+    /// A page of a Discord server's audit log; [`Event::AuditLogLoaded`]
+    /// follows.
+    AuditLog {
+        server: String,
+        query: AuditQuery,
+    },
+    /// A chunk of a Discord server's members, as Members searches them;
+    /// [`Event::MembersFound`] follows, after [`Event::MembersIndexing`]
+    /// while Discord indexes the server.
+    Members {
+        server: String,
+        query: MembersQuery,
+    },
+    /// What Invites asks of Discord; [`Event::InvitesLoaded`],
+    /// [`Event::InviteRevoked`] or [`Event::ServerPaused`] follows.
+    Invites {
+        server: String,
+        action: InvitesAction,
+    },
+    /// What Emoji asks of Discord; [`Event::EmojisChanged`] follows.
+    Emoji {
+        server: String,
+        action: EmojiAction,
+    },
+    /// A server's preview, for the card that an emoji of it opens: how many of
+    /// its members are online, and whether Discover lists it.
+    /// [`Event::ServerPreview`] follows.
+    ServerPreview {
+        server: String,
+    },
+    /// The profile of the server a server tag is from, for the tag's card.
+    /// [`Event::TagServer`] follows.
+    TagServer {
+        server: String,
+    },
+    /// What Stickers asks of Discord; [`Event::StickersChanged`] follows.
+    Stickers {
+        server: String,
+        /// Boxed: a new sticker's form and file would make every command
+        /// bigger.
+        action: Box<StickerAction>,
+    },
+    /// What Soundboard in Server Settings asks of Discord;
+    /// [`Event::SoundboardChanged`] follows.
+    SoundboardAdmin {
+        server: String,
+        action: Box<SoundAction>,
+    },
+    /// Read an MP3 or OGG file chosen for a new server soundboard sound;
+    /// [`Event::ServerSoundFile`] follows.
+    ServerSoundFile {
+        path: PathBuf,
+    },
+    /// Ask Discord for Integrations: the server's webhooks when `webhooks`,
+    /// its bots and apps when `integrations`;
+    /// [`Event::ServerSettingsLoaded`] follows.
+    ServerIntegrations {
+        server: String,
+        webhooks: bool,
+        integrations: bool,
+    },
+    /// What Integrations or Server Template in Server Settings asks of
+    /// Discord; [`Event::ServerSettingsExtraDone`] follows.
+    ServerSettingsExtra {
+        server: String,
+        action: Box<ServerSettingsExtraAction>,
+    },
+    /// Load a Discord server's onboarding prompts and/or membership
+    /// verification form; [`Event::OnboardingLoaded`] follows.
+    LoadOnboarding {
+        server: String,
+        prompts: bool,
+        verification: bool,
+    },
+    /// Submit onboarding answers and/or membership verification form for a
+    /// Discord server; [`Event::OnboardingSubmitted`] follows.
+    SubmitOnboarding {
+        server: String,
+        onboarding: Option<Box<OnboardingSubmission>>,
+        verification: Option<Box<VerificationForm>>,
+    },
+}

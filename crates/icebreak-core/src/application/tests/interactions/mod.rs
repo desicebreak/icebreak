@@ -90,7 +90,7 @@ fn click(app: &mut Application, item: &str) -> Option<Interaction> {
         custom_id: "approve".into(),
     });
     match effects.as_slice() {
-        [Effect::Backend(Command::Discord(DiscordCommand::Interact(interaction)))] => {
+        [Effect::Backend(Command::Apps(AppsCommand::Interact(interaction)))] => {
             Some(interaction.as_ref().clone())
         }
         _ => None,
@@ -136,7 +136,7 @@ fn with_menu(app: &mut Application, id: &str, max: u64) {
 
 /// The values the one interaction sent picks.
 fn sent_values(effects: &[Effect]) -> Vec<String> {
-    let [Effect::Backend(Command::Discord(DiscordCommand::Interact(interaction)))] = effects else {
+    let [Effect::Backend(Command::Apps(AppsCommand::Interact(interaction)))] = effects else {
         panic!("one interaction is sent");
     };
     let Interaction::Component {

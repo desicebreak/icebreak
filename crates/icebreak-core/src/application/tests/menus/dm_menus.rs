@@ -172,7 +172,7 @@ fn a_discord_dms_menu_manages_its_person_and_notifications() {
     assert_eq!(app.state.menu_choices(dm)[1], Unpin);
     assert!(matches!(
         app.dispatch(Action::CloseDm(dm.into())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::CloseDm { room }))] if room == dm
+        [Effect::Backend(Command::People(PeopleCommand::CloseDm { room }))] if room == dm
     ));
     assert!(app.state.pinned.is_empty());
 
@@ -186,14 +186,14 @@ fn a_discord_dms_menu_manages_its_person_and_notifications() {
     );
     assert!(matches!(
         app.dispatch(Action::MuteDm { room: dm.into(), muting: Muting::Off }).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Mute { room, muting: Muting::Off }))] if room == dm
+        [Effect::Backend(Command::Room(RoomCommand::Mute { room, muting: Muting::Off }))] if room == dm
     ));
 
     // A note loads, then saves; the dialog closes once Discord has it.
     app.apply(discord_event(snapshot(true, false, false, false)));
     assert!(matches!(
         app.dispatch(Action::AskPerson { user: "2".into(), ask: PersonAsk::Note, location: "ContextMenu" }).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Note { user }))] if user == "2"
+        [Effect::Backend(Command::People(PeopleCommand::Note { user }))] if user == "2"
     ));
     assert_eq!(app.state.person_dialog.as_ref().unwrap().text, None);
     assert!(
@@ -211,7 +211,7 @@ fn a_discord_dms_menu_manages_its_person_and_notifications() {
     );
     assert!(matches!(
         app.dispatch(Action::AnswerPerson(" Likes coffee ".into())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::SetNote { user, note }))]
+        [Effect::Backend(Command::People(PeopleCommand::SetNote { user, note }))]
             if user == "2" && note == "Likes coffee"
     ));
     app.apply(Event::PersonSaved(Err("Discord refused".into())));
@@ -244,7 +244,7 @@ fn a_discord_dms_menu_manages_its_person_and_notifications() {
     );
     assert!(matches!(
         app.dispatch(Action::AnswerPerson(String::new())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Relationship {
+        [Effect::Backend(Command::People(PeopleCommand::Relationship {
             user,
             change: RelationshipChange::Block,
             location: "ContextMenu",
@@ -258,8 +258,8 @@ fn a_discord_dms_menu_manages_its_person_and_notifications() {
             location: "ContextMenu",
         })
         .as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::Relationship { .. }
+        [Effect::Backend(Command::People(
+            PeopleCommand::Relationship { .. }
         ))]
     ));
 }
@@ -285,7 +285,7 @@ fn matrix_peoples_menus_offer_a_dm_but_not_to_this_account() {
     assert_eq!(app.state.selected.as_deref(), Some("dm"));
     assert!(matches!(
         app.dispatch(Action::MessagePerson("@bob:test".into())).as_slice(),
-        [Effect::Backend(Command::StartDm { id, discord: false })] if id == "@bob:test"
+        [Effect::Backend(Command::People(PeopleCommand::StartDm { id, discord: false }))] if id == "@bob:test"
     ));
 }
 
@@ -326,7 +326,7 @@ fn channel_favorites_navigate_without_crossing_to_the_source_server() {
     });
     assert!(effects.iter().any(|effect| matches!(
         effect,
-        Effect::Backend(Command::Discord(DiscordCommand::FavoriteChannel {
+        Effect::Backend(Command::Room(RoomCommand::FavoriteChannel {
             favorite: false,
             ..
         }))

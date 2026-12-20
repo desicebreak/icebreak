@@ -357,7 +357,7 @@ errors make it taller than the minimum window. SSO and OAuth are still pending.
   emoji shown many times at one size is decoded once.
 - Who reacted, as in Discord's client: half a second on a reaction shows a
   tooltip, ":tada: reacted by Ann, Bo, Cy, and 2 others", naming the first
-  three by their name there, once they come (`Command::Reactors`, three at a
+  three by their name there, once they come (`RoomCommand::Reactors`, three at a
   time). The tooltip stays while the pointer is on it, and clicking it opens
   the Reactions window on that reaction. The window, from View Reactions,
   lists the message's reactions down the left, the most first, and who

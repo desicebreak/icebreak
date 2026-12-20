@@ -83,8 +83,8 @@ impl ServerSettingsRoleInputActions for Application {
             return vec![];
         };
         let action = |action: RoleAction| {
-            vec![Effect::Backend(Command::Discord(
-                DiscordCommand::RoleAction {
+            vec![Effect::Backend(Command::Server(
+                ServerCommand::RoleAction {
                     server: server.clone(),
                     action,
                 },

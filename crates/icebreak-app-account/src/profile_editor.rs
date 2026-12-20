@@ -77,8 +77,8 @@ impl ProfileEditorActions for Application {
             ..Default::default()
         });
         // The theme and name style come with the profile it reads.
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::OwnProfile { server: None },
+        vec![Effect::Backend(Command::Account(
+            AccountCommand::OwnProfile { server: None },
         ))]
     }
 
@@ -109,8 +109,8 @@ impl ProfileEditorActions for Application {
             server_name,
             ..Default::default()
         });
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::OwnProfile {
+        vec![Effect::Backend(Command::Account(
+            AccountCommand::OwnProfile {
                 server: Some(server),
             },
         ))]
@@ -210,8 +210,8 @@ impl ProfileEditorActions for Application {
             .filter(|fallback| !fallback.board_asked && names_games(&fallback.widgets))
         {
             fallback.board_asked = true;
-            effects.push(Effect::Backend(Command::Discord(
-                DiscordCommand::ProfileBoard {
+            effects.push(Effect::Backend(Command::People(
+                PeopleCommand::ProfileBoard {
                     user: fallback.id.clone(),
                     widgets: fallback.widgets.clone(),
                 },
@@ -270,8 +270,8 @@ impl ProfileEditorActions for Application {
         };
         editor.reading = Some((kind, path.clone()));
         editor.error = None;
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::ProfilePicture { kind, path },
+        vec![Effect::Backend(Command::Account(
+            AccountCommand::ProfilePicture { kind, path },
         ))]
     }
 
@@ -390,8 +390,8 @@ impl ProfileEditorActions for Application {
             tag: editor.chosen_tag.clone(),
             picture_edits: editor.picture_edits,
         });
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::SaveProfile {
+        vec![Effect::Backend(Command::Account(
+            AccountCommand::SaveProfile {
                 server: editor.server.clone(),
                 change: Box::new(change),
             },
@@ -439,8 +439,8 @@ impl ProfileEditorActions for Application {
         // The save dropped the profile the service kept. The main profile's
         // answer fills the account's card too, so it shows what was saved,
         // with no second request; Discord's client also asks no more.
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::OwnProfile { server },
+        vec![Effect::Backend(Command::Account(
+            AccountCommand::OwnProfile { server },
         ))]
     }
 

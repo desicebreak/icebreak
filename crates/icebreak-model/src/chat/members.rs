@@ -10,7 +10,7 @@ pub struct ChatMember {
     /// Their Discord username, such as `ann`.
     pub username: Option<String>,
     pub role: Role,
-    /// The address of their avatar; see [`DiscordCommand::Pictures`].
+    /// The address of their avatar; see [`MediaCommand::Pictures`].
     pub avatar: Option<String>,
     /// The address of the decoration they wear around it, and their
     /// nameplate, which a member list draws behind their row.
@@ -55,7 +55,7 @@ pub struct Contact {
     /// Their Discord or Matrix user id.
     pub id: String,
     pub name: String,
-    /// The address of their avatar; see [`DiscordCommand::Pictures`].
+    /// The address of their avatar; see [`MediaCommand::Pictures`].
     pub avatar: Option<String>,
     /// Who they are to this account, such as "Discord friend", or their Matrix id.
     pub detail: String,
@@ -150,7 +150,7 @@ pub enum Delivery {
 pub struct Reply {
     pub author: String,
     /// The address of the author's avatar, where the network gives one; see
-    /// [`DiscordCommand::Pictures`].
+    /// [`MediaCommand::Pictures`].
     pub avatar: Option<String>,
     pub body: String,
     /// The original includes an image attachment, with or without a caption.
@@ -174,7 +174,7 @@ pub struct UsedCommand {
     /// which opens their card.
     pub user: String,
     pub sender: String,
-    /// The address of their avatar; see [`DiscordCommand::Pictures`].
+    /// The address of their avatar; see [`MediaCommand::Pictures`].
     pub avatar: Option<String>,
     /// Their role colour, where the network gives one.
     pub color: Option<u32>,

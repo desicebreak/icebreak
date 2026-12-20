@@ -36,7 +36,7 @@ pub struct AuthorizedApp {
     pub privacy_url: Option<String>,
 }
 
-/// What [`DiscordCommand::LoadConnectedApps`] found.
+/// What [`AppsCommand::LoadConnectedApps`] found.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ConnectedApps {
     pub accounts: Vec<LinkedAccount>,
@@ -211,7 +211,7 @@ pub struct OAuthPreview {
     pub guilds: Vec<OAuthGuild>,
 }
 
-/// A use of a bot's control or form, as [`DiscordCommand::Interact`] sends
+/// A use of a bot's control or form, as [`AppsCommand::Interact`] sends
 /// it; `discord_text` turns it into Discord's body.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Interaction {

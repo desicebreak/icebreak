@@ -42,7 +42,7 @@ impl RoomsViewActions for Application {
         if wanted.is_empty() || self.state.preview {
             vec![]
         } else {
-            vec![Effect::Backend(Command::Discord(DiscordCommand::Pictures(
+            vec![Effect::Backend(Command::Media(MediaCommand::Pictures(
                 wanted,
             )))]
         }
@@ -57,7 +57,7 @@ impl RoomsViewActions for Application {
             return vec![];
         }
         self.requested_pictures.extend(wanted.iter().cloned());
-        vec![Effect::Backend(Command::Discord(DiscordCommand::Pictures(
+        vec![Effect::Backend(Command::Media(MediaCommand::Pictures(
             wanted,
         )))]
     }
@@ -205,10 +205,10 @@ impl RoomsViewActions for Application {
                     && (room.unread > 0 || room.mentions > 0)
                     && self.held_unread.as_ref() != Some(&room.id) =>
             {
-                vec![Effect::Backend(Command::MarkRead {
+                vec![Effect::Backend(Command::Room(RoomCommand::MarkRead {
                     room: room.id.clone(),
                     sync: self.state.sync_discord_reads,
-                })]
+                }))]
             }
             _ => vec![],
         }

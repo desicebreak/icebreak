@@ -177,8 +177,8 @@ impl InteractionsActions for Application {
                 && query.chars().count() >= 2
                 && let Some(room) = room
             {
-                return vec![Effect::Backend(Command::Discord(
-                    DiscordCommand::SearchMembers { room, query },
+                return vec![Effect::Backend(Command::People(
+                    PeopleCommand::SearchMembers { room, query },
                 ))];
             }
         }
@@ -453,7 +453,7 @@ impl InteractionsHelpers for Application {
                 guild,
             },
         );
-        vec![Effect::Backend(Command::Discord(DiscordCommand::Interact(
+        vec![Effect::Backend(Command::Apps(AppsCommand::Interact(
             Box::new(interaction),
         )))]
     }

@@ -38,9 +38,9 @@ fn ownership(app: &Application) -> Option<&Ownership> {
     app.state.server_settings.as_ref()?.ownership.as_ref()
 }
 
-fn sent(effects: Vec<Effect>) -> Option<DiscordCommand> {
+fn sent(effects: Vec<Effect>) -> Option<ServerCommand> {
     match <[_; 1]>::try_from(effects).ok()? {
-        [Effect::Backend(Command::Discord(command))] => Some(command),
+        [Effect::Backend(Command::Server(command))] => Some(command),
         _ => None,
     }
 }
@@ -106,7 +106,7 @@ fn deleting_without_2fa_takes_the_servers_name_in_any_case() {
     app.dispatch(Action::Ownership(OwnershipInput::Type("tEST".into())));
     assert!(matches!(
         sent(app.dispatch(Action::Ownership(OwnershipInput::Confirm))),
-        Some(DiscordCommand::DeleteServer { server }) if server == SERVER
+        Some(ServerCommand::DeleteServer { server }) if server == SERVER
     ));
     // While Discord deletes it, the settings stay.
     app.dispatch(Action::Ownership(OwnershipInput::Cancel));
@@ -176,7 +176,7 @@ fn transfer_with_2fa_goes_once_acknowledged() {
     app.dispatch(Action::Ownership(OwnershipInput::Agree));
     assert!(matches!(
         sent(app.dispatch(Action::Ownership(OwnershipInput::Confirm))),
-        Some(DiscordCommand::TransferServer { server, user, code: None })
+        Some(ServerCommand::TransferServer { server, user, code: None })
             if server == SERVER && user == "2"
     ));
     app.apply(Event::ServerTransferred {
@@ -194,7 +194,7 @@ fn transfer_without_2fa_takes_the_emailed_code() {
     app.dispatch(Action::Ownership(OwnershipInput::Agree));
     assert!(matches!(
         sent(app.dispatch(Action::Ownership(OwnershipInput::Confirm))),
-        Some(DiscordCommand::SendServerPincode { server }) if server == SERVER
+        Some(ServerCommand::SendServerPincode { server }) if server == SERVER
     ));
     app.apply(Event::ServerPincodeSent {
         server: SERVER.into(),
@@ -211,7 +211,7 @@ fn transfer_without_2fa_takes_the_emailed_code() {
         if ask.resent && ask.code.as_deref() == Some("123456")));
     assert!(matches!(
         sent(app.dispatch(Action::Ownership(OwnershipInput::Confirm))),
-        Some(DiscordCommand::TransferServer { user, code: Some(code), .. })
+        Some(ServerCommand::TransferServer { user, code: Some(code), .. })
             if user == "2" && code == "123456"
     ));
     // A wrong code shows under the field, which stays.
@@ -229,7 +229,7 @@ fn transfer_without_2fa_takes_the_emailed_code() {
     app.dispatch(Action::Ownership(OwnershipInput::Agree));
     assert!(matches!(
         sent(app.dispatch(Action::Ownership(OwnershipInput::Confirm))),
-        Some(DiscordCommand::TransferServer { code: None, .. })
+        Some(ServerCommand::TransferServer { code: None, .. })
     ));
 }
 

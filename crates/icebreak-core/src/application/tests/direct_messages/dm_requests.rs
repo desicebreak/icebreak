@@ -23,13 +23,13 @@ fn discord_friend_requests_are_sent_answered_and_cancelled() {
     assert!(
         !effects.iter().any(|effect| matches!(
             effect,
-            Effect::Backend(Command::Discord(DiscordCommand::Pictures(urls))) if urls.iter().any(|url| url == "3.png")
+            Effect::Backend(Command::Media(MediaCommand::Pictures(urls))) if urls.iter().any(|url| url == "3.png")
         )),
         "off-screen list avatars wait for the UI"
     );
     assert!(matches!(
         app.dispatch(Action::LoadPictures(vec!["3.png".into()])).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Pictures(urls)))] if urls == &["3.png"]
+        [Effect::Backend(Command::Media(MediaCommand::Pictures(urls)))] if urls == &["3.png"]
     ));
     let relations: Vec<_> = ["1", "2", "3", "4", "5"]
         .into_iter()
@@ -63,7 +63,7 @@ fn discord_friend_requests_are_sent_answered_and_cancelled() {
     );
     let sent = |effects: Vec<Effect>| -> Option<(String, bool)> {
         match effects.as_slice() {
-            [Effect::Backend(Command::Discord(DiscordCommand::Friend { user, add }))] => {
+            [Effect::Backend(Command::People(PeopleCommand::Friend { user, add }))] => {
                 Some((user.clone(), *add))
             }
             _ => None,
@@ -146,7 +146,7 @@ fn leaving_a_group_dm_asks_first_and_may_tell_no_one() {
     assert!(app.state.leave.as_ref().unwrap().silent);
     assert!(matches!(
         app.dispatch(Action::Leave).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::LeaveGroup { room, silent: true }))]
+        [Effect::Backend(Command::People(PeopleCommand::LeaveGroup { room, silent: true }))]
             if *room == group
     ));
     app.dispatch(Action::ToggleSilentLeave);
@@ -213,7 +213,7 @@ fn peeking_at_a_dm_neither_opens_nor_reads_it() {
     // Only the messages are asked for: nothing opens, and nothing is read.
     assert!(matches!(
         app.dispatch(Action::Peek(Some(peeked.clone()))).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Peek { room }))] if *room == peeked
+        [Effect::Backend(Command::Room(RoomCommand::Peek { room }))] if *room == peeked
     ));
     assert_eq!(
         app.state.peek.as_ref().unwrap().messages,
@@ -231,7 +231,9 @@ fn peeking_at_a_dm_neither_opens_nor_reads_it() {
     assert!(
         !effects.iter().any(|effect| matches!(
             effect,
-            Effect::Backend(Command::MarkRead { .. } | Command::Open(_))
+            Effect::Backend(
+                Command::Room(RoomCommand::MarkRead { .. }) | Command::Room(RoomCommand::Open(_))
+            )
         )),
         "nothing opens or reads"
     );
@@ -249,7 +251,7 @@ fn peeking_at_a_dm_neither_opens_nor_reads_it() {
     assert!(
         !effects.iter().any(|effect| matches!(
             effect,
-            Effect::Backend(Command::MarkRead { room, .. }) if *room == peeked
+            Effect::Backend(Command::Room(RoomCommand::MarkRead { room, .. })) if *room == peeked
         )),
         "the DM peeked at isn't read"
     );
@@ -290,7 +292,7 @@ fn a_dms_pins_load_when_shown_and_close_with_the_conversation() {
     );
     assert!(matches!(
         app.dispatch(Action::ShowPins(true)).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Pins { room }))] if *room == dm
+        [Effect::Backend(Command::Room(RoomCommand::Pins { room }))] if *room == dm
     ));
     assert_eq!(
         app.state.pins.as_ref().unwrap().messages,
@@ -327,7 +329,7 @@ fn a_dm_search_loads_its_results_a_page_at_a_time() {
     app.dispatch(Action::SelectRoom(dm.clone()));
     assert!(matches!(
         app.dispatch(Action::Search("  trip ".into())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Search {
+        [Effect::Backend(Command::Room(RoomCommand::Search {
             place,
             query,
             sort: SearchSort::Newest,
@@ -388,7 +390,7 @@ fn a_dm_search_loads_its_results_a_page_at_a_time() {
     // Pages replace each other, one asked for at a time.
     assert!(matches!(
         app.dispatch(Action::SearchPage(1)).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Search {
+        [Effect::Backend(Command::Room(RoomCommand::Search {
             offset: 25,
             ..
         }))]
@@ -419,7 +421,7 @@ fn a_dm_search_loads_its_results_a_page_at_a_time() {
     assert!(matches!(
         app.dispatch(Action::SearchSort(SearchSort::Oldest))
             .as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Search {
+        [Effect::Backend(Command::Room(RoomCommand::Search {
             sort: SearchSort::Oldest,
             offset: 0,
             ..

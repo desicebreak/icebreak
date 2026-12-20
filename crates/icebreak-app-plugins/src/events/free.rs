@@ -11,8 +11,8 @@ pub(super) fn for_plugin(plugin: &PluginId, effects: Vec<AppEffect>) -> Vec<AppE
             AppEffect::Backend(command)
                 if matches!(command.route(), icebreak_protocol::chat::Route::Discord) =>
             {
-                AppEffect::Backend(Command::Discord(
-                    icebreak_protocol::chat::DiscordCommand::ForPlugin {
+                AppEffect::Backend(Command::Plugin(
+                    icebreak_protocol::chat::PluginCommand::OnBehalf {
                         plugin: plugin.to_string(),
                         command: Box::new(command),
                     },

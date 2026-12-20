@@ -37,7 +37,9 @@ fn jumping_shows_the_messages_around_one_until_newer_pages_reach_the_present() {
             _ => None,
         })
         .await;
-        commands.send(Command::Open(encrypted.to_string())).unwrap();
+        commands
+            .send(Command::Room(RoomCommand::Open(encrypted.to_string())))
+            .unwrap();
         timeline_where(&mut events, |messages| {
             messages.iter().any(|m| m.body == "message 80")
         })
@@ -48,9 +50,11 @@ fn jumping_shows_the_messages_around_one_until_newer_pages_reach_the_present() {
 
         // The messages around an early one show in place of the newest,
         // said before they come.
-        let around = |n: usize| Command::Around {
-            room: encrypted.to_string(),
-            item: format!("e:{}", sent[n - 1]),
+        let around = |n: usize| {
+            Command::Room(RoomCommand::Around {
+                room: encrypted.to_string(),
+                item: format!("e:{}", sent[n - 1]),
+            })
         };
         commands.send(around(5)).unwrap();
         let history = receive(&mut events, |event| match event {
@@ -80,7 +84,7 @@ fn jumping_shows_the_messages_around_one_until_newer_pages_reach_the_present() {
         let mut pages = 0;
         loop {
             commands
-                .send(Command::Later(encrypted.to_string()))
+                .send(Command::Room(RoomCommand::Later(encrypted.to_string())))
                 .unwrap();
             let history = receive(&mut events, |event| match event {
                 Event::HistoryLoaded {
@@ -99,13 +103,13 @@ fn jumping_shows_the_messages_around_one_until_newer_pages_reach_the_present() {
             }
         }
         commands
-            .send(Command::Send {
+            .send(Command::Room(RoomCommand::Send {
                 room: encrypted.to_string(),
                 body: "after the window".into(),
                 reply: None,
                 options: Default::default(),
                 files: vec![],
-            })
+            }))
             .unwrap();
         // The live timeline that took the window's place still has its
         // first messages, so the rows on screen stayed.
@@ -123,16 +127,16 @@ fn jumping_shows_the_messages_around_one_until_newer_pages_reach_the_present() {
         })
         .await;
         commands
-            .send(Command::Present(encrypted.to_string()))
+            .send(Command::Room(RoomCommand::Present(encrypted.to_string())))
             .unwrap();
         timeline_where(&mut events, |messages| has(messages, "after the window")).await;
 
         // One that isn't in the room says so, and what showed stays.
         commands
-            .send(Command::Around {
+            .send(Command::Room(RoomCommand::Around {
                 room: encrypted.to_string(),
                 item: "e:$missing:localhost".into(),
-            })
+            }))
             .unwrap();
         receive(&mut events, |event| match event {
             Event::RoomError { message, .. } => {
@@ -175,7 +179,9 @@ fn offline_messages_wait_survive_restart_and_send_once() {
             _ => None,
         })
         .await;
-        commands.send(Command::Open(room.clone())).unwrap();
+        commands
+            .send(Command::Room(RoomCommand::Open(room.clone())))
+            .unwrap();
         timeline_where(&mut events, |_| true).await;
 
         relay.down();
@@ -185,13 +191,13 @@ fn offline_messages_wait_survive_restart_and_send_once() {
         })
         .await;
         commands
-            .send(Command::Send {
+            .send(Command::Room(RoomCommand::Send {
                 room: room.clone(),
                 body: "written offline".into(),
                 reply: None,
                 options: Default::default(),
                 files: vec![],
-            })
+            }))
             .unwrap();
         receive(&mut events, |event| match event {
             Event::SendResult { result, .. } => {
@@ -216,13 +222,13 @@ fn offline_messages_wait_survive_restart_and_send_once() {
                 .starts_with("t:")
         );
         commands
-            .send(Command::Send {
+            .send(Command::Room(RoomCommand::Send {
                 room: room.clone(),
                 body: "cancel me".into(),
                 reply: None,
                 options: Default::default(),
                 files: vec![],
-            })
+            }))
             .unwrap();
         let messages = timeline_where(&mut events, |messages| {
             messages.iter().any(|m| m.body == "cancel me")
@@ -235,10 +241,10 @@ fn offline_messages_wait_survive_restart_and_send_once() {
             .item
             .clone();
         commands
-            .send(Command::Cancel {
+            .send(Command::Room(RoomCommand::Cancel {
                 room: room.clone(),
                 item: cancelled,
-            })
+            }))
             .unwrap();
         timeline_where(&mut events, |messages| {
             !messages.iter().any(|m| m.body == "cancel me")
@@ -246,14 +252,18 @@ fn offline_messages_wait_survive_restart_and_send_once() {
         .await;
 
         // Close Icebreak while offline; the next run sends from the encrypted store.
-        commands.send(Command::CloseRoom).unwrap();
+        commands
+            .send(Command::Room(RoomCommand::CloseRoom))
+            .unwrap();
         drop(commands);
         tokio::time::timeout(Duration::from_secs(10), actor)
             .await
             .unwrap()
             .unwrap();
         let (commands, mut events, actor) = start(&data).await;
-        commands.send(Command::Open(room.clone())).unwrap();
+        commands
+            .send(Command::Room(RoomCommand::Open(room.clone())))
+            .unwrap();
         timeline_where(&mut events, |messages| {
             messages
                 .iter()

@@ -139,16 +139,16 @@ impl ProfilesHelpers for Application {
         }
         if view.activity_open && !profile.recent_asked && !view.loading {
             profile.recent_asked = true;
-            effects.push(Effect::Backend(Command::Discord(
-                DiscordCommand::ProfileRecent {
+            effects.push(Effect::Backend(Command::People(
+                PeopleCommand::ProfileRecent {
                     user: profile.id.clone(),
                 },
             )));
         }
         if view.board_open && !profile.board_asked && names_games(&profile.widgets) {
             profile.board_asked = true;
-            effects.push(Effect::Backend(Command::Discord(
-                DiscordCommand::ProfileBoard {
+            effects.push(Effect::Backend(Command::People(
+                PeopleCommand::ProfileBoard {
                     user: profile.id.clone(),
                     widgets: profile.widgets.clone(),
                 },
@@ -159,9 +159,9 @@ impl ProfilesHelpers for Application {
                 Some(place) => {
                     let id = place.id.clone();
                     profile.wishlist = Wishlist::Loading;
-                    effects.push(Effect::Backend(Command::Discord(
-                        DiscordCommand::Wishlist { id },
-                    )));
+                    effects.push(Effect::Backend(Command::People(PeopleCommand::Wishlist {
+                        id,
+                    })));
                 }
                 // The profile on its way may yet say where it is.
                 None if view.loading => {}

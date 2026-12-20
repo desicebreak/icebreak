@@ -50,8 +50,8 @@ impl ConnectedAppsActions for Application {
             return vec![];
         }
         page.loading = true;
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::LoadConnectedApps,
+        vec![Effect::Backend(Command::Apps(
+            AppsCommand::LoadConnectedApps,
         ))]
     }
 
@@ -110,8 +110,8 @@ impl ConnectedAppsActions for Application {
             account.show_activity = on;
         }
         page.busy.insert(account_key(&kind, &id));
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::SetLinkedAccount {
+        vec![Effect::Backend(Command::Apps(
+            AppsCommand::SetLinkedAccount {
                 kind,
                 id,
                 on_profile,
@@ -125,8 +125,8 @@ impl ConnectedAppsActions for Application {
         if !page.busy.insert(account_key(&kind, &id)) {
             return vec![];
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::RemoveLinkedAccount { kind, id },
+        vec![Effect::Backend(Command::Apps(
+            AppsCommand::RemoveLinkedAccount { kind, id },
         ))]
     }
 
@@ -167,9 +167,9 @@ impl ConnectedAppsActions for Application {
             return vec![];
         }
         page.linking = Some(kind.clone());
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::LinkAccount { kind },
-        ))]
+        vec![Effect::Backend(Command::Apps(AppsCommand::LinkAccount {
+            kind,
+        }))]
     }
 
     fn link_account_at(&mut self, kind: String, result: Result<String, String>) -> Vec<Effect> {
@@ -195,9 +195,9 @@ impl ConnectedAppsActions for Application {
         if !self.state.connected_apps.busy.insert(id.clone()) {
             return vec![];
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::Deauthorize { id },
-        ))]
+        vec![Effect::Backend(Command::Apps(AppsCommand::Deauthorize {
+            id,
+        }))]
     }
 
     fn deauthorized(&mut self, id: String, result: Result<(), String>) {

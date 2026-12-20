@@ -29,7 +29,7 @@ fn friends_added_to_a_dm_make_a_group_that_opens() {
     assert_eq!(app.state.add_people.as_ref().unwrap().chosen, ["4"]);
     assert!(matches!(
         app.dispatch(Action::AddPeople).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::AddToGroup { room: None, users }))]
+        [Effect::Backend(Command::People(PeopleCommand::AddToGroup { room: None, users }))]
             if users == &["2", "4"]
     ));
     app.dispatch(Action::ChoosePerson("3".into()));
@@ -64,7 +64,7 @@ fn friends_added_to_a_group_fill_it_to_ten() {
     app.dispatch(Action::ChoosePerson("4".into()));
     assert!(matches!(
         app.dispatch(Action::AddPeople).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::AddToGroup { room: Some(room), users }))]
+        [Effect::Backend(Command::People(PeopleCommand::AddToGroup { room: Some(room), users }))]
             if *room == group && users == &["4"]
     ));
     app.apply(Event::GroupChanged(Err("Could not add them: no.".into())));
@@ -114,7 +114,7 @@ fn editing_a_group_dm_sends_only_changed_fields_and_closes_on_success() {
     let icon_path = std::path::PathBuf::from("group.png");
     assert!(matches!(
         app.dispatch(Action::GroupEditIcon(Some(icon_path.clone()))).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::ReadGroupIcon(path)))]
+        [Effect::Backend(Command::People(PeopleCommand::ReadGroupIcon(path)))]
             if *path == icon_path
     ));
     assert!(app.state.group_edit.as_ref().unwrap().reading_icon);
@@ -132,7 +132,7 @@ fn editing_a_group_dm_sends_only_changed_fields_and_closes_on_success() {
     assert!(!app.state.group_edit.as_ref().unwrap().reading_icon);
     assert!(matches!(
         app.dispatch(Action::SaveGroupEdit).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::EditGroupDm {
+        [Effect::Backend(Command::People(PeopleCommand::EditGroupDm {
             room,
             name: Some(name),
             icon: Some(Some(icon)),
@@ -199,7 +199,7 @@ fn emptying_a_group_name_of_its_own_clears_it() {
     app.dispatch(Action::GroupEditName("  ".into()));
     assert!(matches!(
         app.dispatch(Action::SaveGroupEdit).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::EditGroupDm {
+        [Effect::Backend(Command::People(PeopleCommand::EditGroupDm {
             room,
             name: Some(name),
             icon: None,
@@ -271,7 +271,7 @@ fn group_dm_owner_can_remove_members_and_transfer_ownership() {
     // failure shows as a notice.
     assert!(matches!(
         app.dispatch(Action::RemoveFromGroup("2".into())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::RemoveFromGroup { room, user }))]
+        [Effect::Backend(Command::People(PeopleCommand::RemoveFromGroup { room, user }))]
             if *room == group && user == "2"
     ));
     assert!(app.state.person_dialog.is_none());
@@ -292,7 +292,7 @@ fn group_dm_owner_can_remove_members_and_transfer_ownership() {
     });
     assert!(matches!(
         app.dispatch(Action::AnswerPerson(String::new())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::TransferGroupOwnership { room, user }))]
+        [Effect::Backend(Command::People(PeopleCommand::TransferGroupOwnership { room, user }))]
             if *room == group && user == "2"
     ));
     app.apply(Event::PersonSaved(Ok(())));
@@ -356,7 +356,7 @@ fn group_dm_fallback_avatars_are_mapped_and_requested() {
     let asked: Vec<String> = effects
         .into_iter()
         .filter_map(|effect| match effect {
-            Effect::Backend(Command::Discord(DiscordCommand::Pictures(urls))) => Some(urls),
+            Effect::Backend(Command::Media(MediaCommand::Pictures(urls))) => Some(urls),
             _ => None,
         })
         .flatten()

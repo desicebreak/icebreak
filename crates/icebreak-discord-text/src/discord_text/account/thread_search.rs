@@ -6,7 +6,7 @@ pub(super) fn thread_search(
     previews: &SharedPreviews,
     events: &UnboundedSender<Event>,
 ) -> Option<Command> {
-    if let Command::Discord(DiscordCommand::Threads {
+    if let Command::Room(RoomCommand::Threads {
         room,
         query,
         tags,
@@ -78,7 +78,7 @@ pub(super) fn thread_search(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::StartThread {
+    if let Command::Room(RoomCommand::StartThread {
         room,
         message,
         name,
@@ -126,7 +126,7 @@ pub(super) fn thread_search(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::PostInForum {
+    if let Command::Room(RoomCommand::PostInForum {
         room,
         title,
         tags,
@@ -172,7 +172,7 @@ pub(super) fn thread_search(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::ViewForum { room }) = &command {
+    if let Command::Room(RoomCommand::ViewForum { room }) = &command {
         if let (Ok(discord), Some((guild, forum))) = (discord, discord::parse_room(room)) {
             // Its posts come with the server's threads; it has no member list.
             discord.view(guild, None);
@@ -185,7 +185,7 @@ pub(super) fn thread_search(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::Posts { room, posts }) = command {
+    if let Command::Room(RoomCommand::Posts { room, posts }) = command {
         let place =
             discord::parse_room(&room).map(|(guild, forum)| (guild.to_owned(), forum.to_owned()));
         match (discord, place) {
@@ -224,13 +224,13 @@ pub(super) fn thread_search(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::CloseThreads) = command {
+    if let Command::Room(RoomCommand::CloseThreads) = command {
         if let Ok(discord) = discord {
             discord.forget_listed_threads();
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::Search {
+    if let Command::Room(RoomCommand::Search {
         place,
         query,
         sort,

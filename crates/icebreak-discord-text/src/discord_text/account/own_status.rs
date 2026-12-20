@@ -5,7 +5,7 @@ pub(super) fn own_status(
     discord: Result<&Discord, &str>,
     events: &UnboundedSender<Event>,
 ) -> Option<Command> {
-    if let Command::Discord(DiscordCommand::Profile {
+    if let Command::People(PeopleCommand::Profile {
         room,
         user,
         effect,
@@ -144,7 +144,7 @@ pub(super) fn own_status(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::Friend { user, add }) = command {
+    if let Command::People(PeopleCommand::Friend { user, add }) = command {
         match discord {
             Ok(discord) => {
                 let (discord, events) = (discord.clone(), events.clone());
@@ -173,7 +173,7 @@ pub(super) fn own_status(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::AddFriend { username }) = command {
+    if let Command::People(PeopleCommand::AddFriend { username }) = command {
         match discord {
             Ok(discord) => {
                 let (discord, events) = (discord.clone(), events.clone());
@@ -198,7 +198,7 @@ pub(super) fn own_status(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::PlacesUsed) = command {
+    if let Command::Expressions(ExpressionCommand::PlacesUsed) = command {
         match discord {
             Ok(discord) => {
                 let (discord, events) = (discord.clone(), events.clone());
@@ -217,7 +217,7 @@ pub(super) fn own_status(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::SetCustomStatus(custom)) = command {
+    if let Command::Account(AccountCommand::SetCustomStatus(custom)) = command {
         match discord {
             Ok(discord) => {
                 let events = events.clone();
@@ -246,7 +246,7 @@ pub(super) fn own_status(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::Inactive {
+    if let Command::Account(AccountCommand::Inactive {
         since,
         show_idle,
         idle_after_ms,
@@ -257,7 +257,7 @@ pub(super) fn own_status(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::SoundboardVolume(volume)) = command {
+    if let Command::Expressions(ExpressionCommand::SoundboardVolume(volume)) = command {
         match discord {
             Ok(discord) => {
                 let (discord, events) = (discord.clone(), events.clone());
@@ -281,7 +281,7 @@ pub(super) fn own_status(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::SoundCatalog) = command {
+    if let Command::Expressions(ExpressionCommand::SoundCatalog) = command {
         match discord {
             Ok(discord) => {
                 let (discord, events) = (discord.clone(), events.clone());
@@ -306,7 +306,7 @@ pub(super) fn own_status(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::SetJoinSound { server, sound }) = command {
+    if let Command::Expressions(ExpressionCommand::SetJoinSound { server, sound }) = command {
         match discord {
             Ok(discord) => {
                 let (discord, events) = (discord.clone(), events.clone());
@@ -333,7 +333,7 @@ pub(super) fn own_status(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::ShowGame(shown)) = command {
+    if let Command::Account(AccountCommand::ShowGame(shown)) = command {
         match discord {
             Ok(discord) => {
                 let events = events.clone();
@@ -355,7 +355,7 @@ pub(super) fn own_status(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::FileServer {
+    if let Command::Server(ServerCommand::FileServer {
         server,
         source_folder,
         target,
@@ -380,7 +380,7 @@ pub(super) fn own_status(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::FavoriteChannel { room, favorite }) = command {
+    if let Command::Room(RoomCommand::FavoriteChannel { room, favorite }) = command {
         match discord {
             Ok(discord) => {
                 let (discord, events) = (discord.clone(), events.clone());
@@ -401,7 +401,7 @@ pub(super) fn own_status(
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::SetStatus(status)) = command {
+    if let Command::Account(AccountCommand::SetStatus(status)) = command {
         match discord {
             Ok(discord) => {
                 let events = events.clone();

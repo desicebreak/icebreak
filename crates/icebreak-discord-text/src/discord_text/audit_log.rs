@@ -14,7 +14,7 @@ pub(super) fn command(
     discord: Result<&Discord, &str>,
     events: &UnboundedSender<Event>,
 ) -> Option<Command> {
-    let Command::Discord(DiscordCommand::AuditLog { server, query }) = command else {
+    let Command::Server(ServerCommand::AuditLog { server, query }) = command else {
         return Some(command);
     };
     let (Ok(discord), Some(guild)) = (discord, discord::parse_server(&server)) else {
