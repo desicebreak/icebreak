@@ -5,11 +5,11 @@ use super::*;
 /// speech, WebRTC controls the gain of what's left, and Icebreak levels it and
 /// sets its volume. The gate decides what's sent.
 pub(super) struct Processing {
-    pub(super) echo: AudioProcessingModule,
+    pub(super) echo: Apm,
     /// Takes out the room's reverb while asked to.
     dereverb: Option<crate::dereverb::Dereverb>,
     pub(super) denoiser: Denoiser,
-    pub(super) gain: AudioProcessingModule,
+    pub(super) gain: Apm,
     leveler: crate::leveling::Leveler,
     pub(super) gate: Gate,
     /// Sends instead of the gate in push-to-talk.
@@ -28,8 +28,8 @@ pub(super) struct Processing {
 impl Processing {
     /// Takes up `denoiser` if it's the suppressor chosen.
     pub(super) fn new(denoiser: Option<Denoiser>) -> Self {
-        let mut echo = AudioProcessingModule::new(true, false, true, false);
-        let _ = echo.set_stream_delay_ms(ECHO_DELAY_MS);
+        let mut echo = Apm::echo();
+        echo.set_stream_delay_ms(ECHO_DELAY_MS);
         let chosen = crate::noise::chosen();
         Self {
             echo,
@@ -37,7 +37,7 @@ impl Processing {
             denoiser: denoiser
                 .filter(|denoiser| denoiser.suppressor() == chosen)
                 .unwrap_or_else(|| Denoiser::new(chosen, crate::noise::limit())),
-            gain: AudioProcessingModule::new(false, true, false, false),
+            gain: Apm::gain(),
             leveler: crate::leveling::Leveler::default(),
             gate: Gate::default(),
             talk: crate::push_to_talk::Talk::default(),
@@ -50,16 +50,14 @@ impl Processing {
     }
 
     /// Notes what the speakers played, for echo cancellation.
-    pub(super) fn played(&mut self, frame: &mut [i16]) {
-        let _ = self
-            .echo
-            .process_reverse_stream(frame, SAMPLE_RATE as i32, i32::from(CHANNELS));
+    pub(super) fn played(&mut self, frame: &[i16]) {
+        self.echo.render(frame);
     }
 
     /// Cancels the echo in 10 ms of mono microphone, in place, as it's
     /// read, between what the speakers played before and after it.
     pub(super) fn hear(&mut self, block: &mut [i16]) {
-        let _ = self.echo.process_stream(block, SAMPLE_RATE as i32, 1);
+        self.echo.capture(block);
     }
 
     /// Processes two blocks of mono microphone that [`Self::hear`] took, in
@@ -115,7 +113,7 @@ impl Processing {
             for (sample, value) in block.iter_mut().zip(samples.iter()) {
                 *sample = value.clamp(-32768.0, 32767.0) as i16;
             }
-            let _ = self.gain.process_stream(block, SAMPLE_RATE as i32, 1);
+            self.gain.capture(block);
             // The gate hears the voice at its volume, as it's sent, but
             // before leveling, which could lift noise past it.
             let volume = crate::volume::microphone();
