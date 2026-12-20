@@ -13,6 +13,7 @@ pub mod activity;
 #[cfg(feature = "discord")]
 pub mod activity_feed;
 pub mod call_details;
+pub mod capability;
 pub mod chat;
 #[cfg(feature = "discord")]
 pub mod commands;
