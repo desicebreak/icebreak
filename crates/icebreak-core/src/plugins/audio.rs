@@ -23,10 +23,36 @@ use anyhow::{Context, Result, bail};
 use crate::audio_io::{Output, RATE};
 #[cfg(test)]
 use crate::sounds::decoded::{Cache, Kept};
-pub use crate::sounds::decoded::{LONGEST_SECONDS, MOST_LOADED_BYTES, decode, decoded};
-use crate::sounds::decoded::{cache, kept, name, named};
+pub use crate::sounds::decoded::{LONGEST_SECONDS, MOST_LOADED_BYTES};
+use crate::sounds::decoded::{cache, name, named};
 
 mod mixer;
+
+/// Lets the sound decoder read what a WAV reader doesn't (an MP3, an Ogg, a
+/// WAV coded unusually) with the soundboard's decoder, which `icebreak-audio`
+/// has no stack for. Every way in here goes through it first.
+fn media_decoder() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| crate::sounds::decoded::set_decoder(crate::soundboard::decode));
+}
+
+/// Decodes a sound file into 48 kHz interleaved stereo.
+pub fn decode(data: &[u8]) -> Result<Vec<i16>> {
+    media_decoder();
+    crate::sounds::decoded::decode(data)
+}
+
+/// A sound file decoded into 48 kHz interleaved stereo, kept by its contents
+/// so the same file played again is only mixed in.
+pub fn decoded(data: &[u8]) -> Result<Arc<[i16]>> {
+    media_decoder();
+    crate::sounds::decoded::decoded(data)
+}
+
+fn kept(data: &[u8], plugin: Option<&str>) -> Result<(crate::sounds::decoded::Hash, Arc<[i16]>)> {
+    media_decoder();
+    crate::sounds::decoded::kept(data, plugin)
+}
 
 /// The most a plugin may hand over as speech, in characters, so `audio.speak`
 /// cannot read a book aloud with one call.

@@ -474,7 +474,7 @@ Icebreak is back, rather than showing an error.
   `waveform`.
 - Markdown shows as Discord's client shows it, which is not CommonMark.
   One parser reads a message once, in one pass, into the neutral `RichText`
-  of `crates/icebreak-core/src/rich.rs`: `discord_markdown/` in `icebreak-core`
+  of `crates/icebreak-text/src/rich.rs`: `discord_markdown/` in `icebreak-text`
   (built on `winnow`; `mod.rs` has the rules, `block.rs`, `inline.rs`,
   `rules.rs`, `table.rs` and `tag.rs` the parts), kept apart from the window
   and from other networks so it can move to `icebreak-discord`. Each piece of
@@ -631,7 +631,7 @@ Icebreak is back, rather than showing an error.
   place's. This computer's reaction counts follow them. The settings name a
   custom emoji by its id, shown greyed if it's locked here and not at all if
   the account has left its server, and a Unicode emoji by Discord's name, such
-  as `slight_smile`; `crates/icebreak-core/src/emoji/names.rs`, which
+  as `slight_smile`; `crates/icebreak-model/src/emoji/names.rs`, which
   `scripts/discord-emoji-names` writes from emojibase-data (MIT, whose licence
   packages carry), holds those that differ from GitHub's shortcodes, which the
   `emojis` crate knows. A flag comes from its country's two letters. Icebreak

@@ -1,0 +1,36 @@
+[package]
+name = "icebreak-text"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+license = "GPL-3.0-or-later"
+
+[lints]
+workspace = true
+
+[lib]
+# No documentation examples run as tests: rustdoc would read the whole
+# crate on every `cargo test` for none.
+doctest = false
+
+# The text the app reads and writes: Discord's and Matrix's Markdown, links,
+# mentions, the clock, and the translated strings. A leaf: it depends on no
+# other crate of the workspace, and changes with the `.po` catalogues and the
+# Markdown rules.
+[dependencies]
+chrono.workspace = true
+# Where a link really goes: the address parsed (and an internationalised host
+# turned to punycode) by `url`, its registrable domain by the Public Suffix
+# List compiled in by `psl`, its scripts by the Unicode tables `idna` already
+# carries (`icu_properties`); see `link_host.rs`.
+url.workspace = true
+psl = "2"
+icu_properties = "2"
+idna = "1"
+# Plain-text reply snippets and Matrix's CommonMark; the SDK already uses it to format messages.
+pulldown-cmark = { version = "0.13", default-features = false }
+# The system's language, to start in it.
+sys-locale = "0.3"
+# The parser combinators Discord's Markdown rules are written with.
+winnow = { version = "1", default-features = false, features = ["std", "ascii"] }

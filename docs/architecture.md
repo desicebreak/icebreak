@@ -1,13 +1,48 @@
 # Application core and client UI
 
-Icebreak's Cargo workspace has nine packages: the executable and the crates that
+Icebreak's Cargo workspace holds the executable and the crates that
 build into its process, the three that make up the plugin system, one of which
 is a binary of its own, and the stand-ins the test display runs beside the
 window. The root `icebreak` package is the executable: the command-line entry
 point and what the desktop gives the window that Rune doesn't (links, starting
 at sign-in, keybinds, updates, the icons' artwork).
 [`crates/icebreak-core`](../crates/icebreak-core) holds application behavior and the
-native Matrix, Discord and voice backend.
+native Matrix, Discord and voice backend. It re-exports the crates cut out of it
+under their old module paths, so the window and the other crates name
+`icebreak_core::chat::X` wherever the type lives.
+[`crates/icebreak-text`](../crates/icebreak-text) is the text the app reads and writes, a
+leaf below core: Discord's and Matrix's Markdown, links and mentions, the clock and
+the translated strings, with the build step that compiles the catalogues.
+[`crates/icebreak-model`](../crates/icebreak-model) is what the window shows and the
+networks fill in: rooms, servers, members, messages, pictures, the people in a
+call, and the ids that name a network's rooms. It sits above the text crate and
+below the commands and events that carry it, and builds the one C file the
+pictures need (`native/picture.c`, libyuv's scaling and conversion).
+[`crates/icebreak-protocol`](../crates/icebreak-protocol) is what the window and the
+networks say to each other: `Command` and `Event` with their payloads
+(`chat.rs`), the `Desktop` trait the window asks the desktop through, the
+keybinds both read and the background runtime. It changes with every
+feature, which is why the model it carries is the crate below it.
+[`crates/icebreak-plugin-types`](../crates/icebreak-plugin-types) is what the chat
+protocol and the Discord text service name of the plugin system (`MoreCall`,
+`Output`, `Note`, `News`, and the helpers that build an event), so neither
+reaches into the plugin crates' modules; it re-exports the three that are
+defined there and defines `News` itself.
+[`crates/icebreak-audio`](../crates/icebreak-audio) is everything with a thread of
+its own for sound and nothing that knows a network: the devices (`audio_io`) and what
+plays through them, the sounds, a stream's sound, and the microphone's processing
+(noise suppression, de-reverb, the declicker, levelling, push to talk). It sits above
+the model crate. The soundboard, voice messages and the voice recorder stay in core,
+because they need the decoders and the protocol's events; core installs the decoder
+for plugin sounds into `sounds::decoded::set_decoder`.
+[`crates/icebreak-media`](../crates/icebreak-media) is what turns bytes into pictures
+and video: the decoders for pictures, stickers and video files, Go Live's encoders
+and decoders, the camera, the video player and the stream worker that runs them in
+a process of its own. It builds the C sources in `native/` against libwebrtc's
+headers, x264 and FFmpeg, a slow build that rarely changes, so editing the core
+doesn't repeat it. The stream worker asks the application above it for its TLS
+provider and log through `stream_worker::set_host`; core's `stream_worker.rs`
+supplies them.
 [`crates/icebreak-themes`](../crates/icebreak-themes) holds the themes: the window's
 colours as data, themes as packages and the template `icebreak theme new`
 writes. It builds on core, which does not name it; the window reaches it as
@@ -198,7 +233,7 @@ A visible change usually touches each of these steps:
    people lists, and shares messages by `Arc`), and the next view draws it.
 
 Icebreak's own sound outside LiveKit's calls goes through
-[`audio_io.rs`](../crates/icebreak-core/src/audio_io.rs): Discord voice, the input
+[`audio_io.rs`](../crates/icebreak-audio/src/audio_io.rs): Discord voice, the input
 meter, ringing, Icebreak's sounds, a watched stream's or a video's sound, and what
 other applications play for Go Live. It opens a microphone or speakers by the
 device id LiveKit lists, `None` being the system's default, and reads or writes
@@ -210,7 +245,7 @@ WebRTC's device ids naming its endpoints; see [Sound backends](voice.md#sound-ba
 Each `ChatRoom` carries its `network` and its `capabilities`, such as
 whether its messages can be forwarded or its channels sit under
 categories, which its backend sets
-([`network.rs`](../crates/icebreak-core/src/network.rs)). The application and
+([`network.rs`](../crates/icebreak-model/src/network.rs)). The application and
 the UI ask a room for these rather than reading its id; code that holds
 only an id reads its network with `Network::of`.
 

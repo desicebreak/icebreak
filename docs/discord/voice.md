@@ -792,7 +792,7 @@ such as an "h" isn't cut off; speech goes out that much later until the gate
 closes. It stays shut for the first 200 ms after the microphone opens, while
 the suppressor learns the noise.
 
-The declicker (`crates/icebreak-core/src/declick.rs`, on unless
+The declicker (`crates/icebreak-audio/src/declick.rs`, on unless
 `noise::set_declick` turns it off) takes out what DeepFilterNet leaves of mouse
 clicks while someone speaks. A click is a burst above 4 kHz whose band above
 12 kHz jumps at least 25 dB within half a millisecond and comes within 15 dB of
@@ -809,7 +809,7 @@ turned on) is for a voice that sounds far away in a bare room: the reverb the
 room puts on it, which echo cancellation doesn't touch, since that only takes
 out what the speakers play. It's online weighted prediction error (WPE;
 Yoshioka and Nakatani 2012, in Caroselli et al.'s 2017 recursive least squares
-form), in `crates/icebreak-core/src/dereverb.rs`: in each band up to 5 kHz, the
+form), in `crates/icebreak-audio/src/dereverb.rs`: in each band up to 5 kHz, the
 reverb in a 20 ms frame is predicted from the 200 ms of frames starting 20 ms
 before it, and subtracted. The first 20 ms of the room, which the voice needs
 to sound whole, stay. It puts the voice 10 ms later. DeepFilterNet takes some
@@ -859,7 +859,7 @@ format and as long, is what the speakers played, for echo cancellation;
 
 Settings > Voice & video has a group like the voice modules people patch into
 Discord's app: one `voice_modules` object in `layout.toml`
-(`crates/icebreak-core/src/voice_modules.rs`), so anything reading Icebreak's
+(`crates/icebreak-audio/src/voice_modules.rs`), so anything reading Icebreak's
 settings finds them in one place.
 
 - Raw microphone (`raw`) sends the microphone as it comes. None of the
@@ -920,7 +920,7 @@ release sound plays as the key comes up, before the release delay ends. The
 window plays them (`call::push_to_talk`), listening to the core's changes
 only during a push-to-talk call.
 
-`crates/icebreak-core/src/push_to_talk.rs` keeps the mode, whether push to talk
+`crates/icebreak-audio/src/push_to_talk.rs` keeps the mode, whether push to talk
 or push to mute is held, and the delay in atomics. The microphone reads them
 for each pair of 10 ms blocks, allocating nothing, and counts the delay in
 blocks. Matrix

@@ -10,34 +10,44 @@
 #[cfg(feature = "discord")]
 pub use icebreak_discord;
 
+/// The chat model, ids, voice types and pictures live in `icebreak-model`, and
+/// keep their paths here.
+pub use icebreak_model::{call_details, emoji, frames, ids, network, picture, voice_roster};
+/// What the window and the networks say to each other, and the keybinds and
+/// the desktop's side, live in `icebreak-protocol`, and keep their paths here.
+pub use icebreak_protocol::{desktop, keybinds, runtime};
+/// The text modules live in `icebreak-text`, and keep their paths here.
+pub use icebreak_text::{
+    clock_format, discord_markdown, i18n, link_host, links, matrix_markdown, mention, new_tags,
+    paste_link, rich, search_words, spoiler,
+};
+
 pub mod application;
-mod audio_io;
 /// The rate every sound plays at, which a theme's sounds are made to match.
 pub use audio_io::RATE as SAMPLE_RATE;
 #[cfg(target_os = "android")]
 pub use audio_io::initialize_android;
 pub use audio_io::{set_windows_effects, silence_audio};
+/// The sound modules live in `icebreak-audio`, and keep their paths here.
+pub use icebreak_audio::{
+    audio_io, leveling, meter, noise, push_to_talk, sounds, voice_modules, volume,
+};
+#[cfg(feature = "discord")]
+pub use icebreak_audio::{declick, dereverb, hearing, ring, stream_audio};
+/// The pictures' and video's modules live in `icebreak-media`, and keep their
+/// paths here; `stream_worker` has a module of its own, for the log it shares
+/// with the worker.
+pub use icebreak_media::{camera, dominant_colour};
+#[cfg(feature = "discord")]
+pub use icebreak_media::{clip, decode, encode, playback, video, video_player};
 pub mod backend;
-pub mod call_details;
 #[cfg(feature = "matrix")]
 pub mod calls;
-pub mod camera;
 pub mod chat;
 pub mod cli;
-#[cfg(feature = "discord")]
-pub mod clip;
 pub mod clock;
-pub mod clock_format;
 mod data_directory;
-pub mod discord_markdown;
 pub use data_directory::{default_directory, pictures_directory, set_default_directory};
-#[cfg(feature = "discord")]
-mod declick;
-#[cfg(feature = "discord")]
-pub mod decode;
-#[cfg(feature = "discord")]
-mod dereverb;
-pub mod desktop;
 pub mod discord;
 #[cfg(feature = "discord")]
 pub mod discord_audio;
@@ -51,81 +61,39 @@ pub mod discord_text;
 mod discord_video;
 #[cfg(feature = "discord")]
 mod discord_voice;
-pub mod dominant_colour;
-pub mod emoji;
-#[cfg(feature = "discord")]
-pub mod encode;
 #[cfg(feature = "matrix")]
 pub mod experiment;
-pub mod frames;
-#[cfg(feature = "discord")]
-mod hearing;
-pub mod i18n;
-pub mod ids;
 
-pub mod keybinds;
 pub mod layout_file;
 pub mod legacy;
-pub mod leveling;
-pub mod link_host;
-pub mod links;
 pub mod logging;
-#[cfg(feature = "discord")]
-mod lottie;
 #[cfg(feature = "matrix")]
 mod matrix_chat;
-pub mod matrix_markdown;
 #[cfg(feature = "matrix")]
 mod matrix_media;
 #[cfg(feature = "matrix")]
 mod matrix_video;
 #[cfg(feature = "matrix")]
 mod matrix_voice;
-pub mod mention;
-pub mod meter;
-pub mod network;
-pub mod new_tags;
-pub mod noise;
-pub mod paste_link;
-pub mod picture;
-#[cfg(feature = "discord")]
-pub mod playback;
 #[cfg(feature = "plugins")]
 pub mod plugins;
-pub mod push_to_talk;
-pub mod rich;
-#[cfg(feature = "discord")]
-pub mod ring;
-pub mod runtime;
-pub mod search_words;
 #[cfg(feature = "matrix")]
 pub mod session;
 #[cfg(feature = "discord")]
 pub mod soundboard;
-pub mod sounds;
-pub mod spoiler;
 pub mod startup;
-#[cfg(feature = "discord")]
-pub mod stream_audio;
 #[cfg(feature = "discord")]
 pub mod stream_worker;
 #[cfg(feature = "plugins")]
 pub use icebreak_plugins::tweaks;
 
-#[cfg(feature = "discord")]
-pub mod video;
-#[cfg(feature = "discord")]
-pub mod video_player;
 pub mod voice;
 #[cfg(feature = "matrix")]
 pub mod voice_demo;
 #[cfg(feature = "discord")]
 mod voice_message;
-pub mod voice_modules;
 #[cfg(feature = "discord")]
 pub(crate) mod voice_recorder;
-pub mod voice_roster;
-pub mod volume;
 pub mod zoom;
 
 /// Install the TLS provider before starting Matrix or calling services.

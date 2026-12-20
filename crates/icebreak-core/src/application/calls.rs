@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::sounds::Sound;
+use crate::voice::ShareAudio;
 
 /// The sound a change in the call makes: this account joining or leaving it,
 /// or, while it's there, someone else connecting or going, or starting or

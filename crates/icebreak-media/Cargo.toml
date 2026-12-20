@@ -1,0 +1,78 @@
+[package]
+name = "icebreak-media"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+license = "GPL-3.0-or-later"
+
+[lints]
+workspace = true
+
+[lib]
+# No documentation examples run as tests: rustdoc would read the whole
+# crate on every `cargo test` for none.
+doctest = false
+
+[features]
+# Go Live's codecs, the video player and the stream worker, and Discord's
+# Lottie stickers.
+discord = ["icebreak-audio/discord", "icebreak-model/discord", "dep:icebreak-discord", "dep:base64", "dep:x264-src", "dep:ffmpeg-src", "dep:thorvg-sys"]
+# The decoders Matrix's pictures use.
+matrix = []
+
+# What turns bytes into pictures and video, and the C code that does it. The C
+# sources build against libwebrtc's headers, x264 and FFmpeg, which is slow and
+# changes rarely, so the crate sits apart from the code that changes daily.
+[dependencies]
+anyhow.workspace = true
+# A Go Live stream's preview goes to Discord as a data URI.
+base64 = { version = "0.23", optional = true }
+futures-util.workspace = true
+# Decode received images with bounded dimensions before the UI sees them.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+# Discord's large badge pictures are SVGs; the window's kit builds it too.
+resvg = { version = "0.51", default-features = false }
+# An animated GIF's frame timings, read without decoding its pictures; the
+# version the image crate decodes with.
+gif = "0.14"
+icebreak-audio = { path = "../icebreak-audio" }
+icebreak-model = { path = "../icebreak-model" }
+icebreak-discord = { path = "../icebreak-discord", optional = true }
+livekit.workspace = true
+# The stream worker hands video frames to the UI through a shared mapping.
+memmap2 = "0.9"
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+# Go Live's and the camera's H264 encoder, built from source; see native/h264.c.
+x264-src = { path = "../../vendor/x264-src", optional = true }
+# Go Live's hardware encoders, FFmpeg's, built from source; see native/hwenc.c.
+ffmpeg-src = { path = "../../vendor/ffmpeg-src", optional = true }
+# CPU rendering of Discord's Lottie stickers, without file access or expressions.
+thorvg-sys = { version = "0.4", default-features = false, features = ["vendored", "lottie", "threads"], optional = true }
+# Levels the voice in LiveKit's calls, and sends the camera from pooled
+# buffers, through Icebreak's patch to its WebRTC bindings.
+webrtc-sys = "=0.3.35"
+
+[build-dependencies]
+# The Go Live codec shims compile against the libvpx, OpenH264 and FFmpeg
+# headers in libwebrtc's archive.
+cc = "1"
+webrtc-sys-build = "=0.3.18"
+
+[target.'cfg(windows)'.dependencies]
+# The stream worker reads real pixels, and finds its console window.
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_System_Console",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_HiDpi",
+] }
+
+[dev-dependencies]
+tracing-subscriber = { workspace = true, features = ["env-filter"] }
+# Animated PNGs to read frame timings from, the version the image crate uses.
+png = "0.18"

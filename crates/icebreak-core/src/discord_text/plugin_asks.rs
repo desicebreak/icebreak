@@ -246,7 +246,7 @@ pub(super) fn command(
                 Err(error) => failed(&error),
             },
             PluginAsk::Media { url } => {
-                let limit = icebreak_plugins::media::MAX_BYTES as usize;
+                let limit = icebreak_plugin_types::MEDIA_MAX_BYTES as usize;
                 match discord.download_now(&url, limit + 1).await {
                     Ok(bytes) if bytes.len() > limit => HostReturn::Denied {
                         reason: format!(
@@ -504,9 +504,7 @@ async fn messages(
             let id = bare(&id);
             match discord.history(guild, channel, Span::Around(&id)).await {
                 Ok(page) => match page.messages.iter().find(|message| message.id == id) {
-                    Some(found) => {
-                        listed(crate::application::plugins::message_view(discord, room, found).0)
-                    }
+                    Some(found) => listed(super::plugin_view::message_view(discord, room, found).0),
                     None => HostReturn::Ok(serde_json::Value::Null),
                 },
                 Err(error) => failed(&error),
@@ -535,9 +533,7 @@ async fn messages(
                         .iter()
                         .skip(skip)
                         .take(limit)
-                        .map(|message| {
-                            crate::application::plugins::message_view(discord, room, message).0
-                        })
+                        .map(|message| super::plugin_view::message_view(discord, room, message).0)
                         .collect();
                     listed(views)
                 }

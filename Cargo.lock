@@ -3991,34 +3991,61 @@ dependencies = [
 ]
 
 [[package]]
+name = "icebreak-audio"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "cpal",
+ "deep_filter",
+ "icebreak-discord",
+ "icebreak-model",
+ "icebreak-plugin-api",
+ "jni 0.21.1",
+ "libc",
+ "libpulse-binding",
+ "libpulse-simple-binding",
+ "livekit",
+ "ndarray",
+ "ndk-context",
+ "nnnoiseless",
+ "rand 0.10.5",
+ "realfft",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "webrtc-sys",
+ "windows 0.62.2",
+ "windows-core 0.62.2",
+]
+
+[[package]]
 name = "icebreak-core"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
- "bytemuck",
- "cc",
  "chrono",
- "cpal",
  "cxx",
- "deep_filter",
  "directories",
  "emojis",
- "ffmpeg-src",
  "fjall",
  "futures-util",
- "gif",
+ "icebreak-audio",
  "icebreak-discord",
+ "icebreak-media",
+ "icebreak-model",
  "icebreak-plugin-api",
+ "icebreak-plugin-types",
  "icebreak-plugins",
- "icu_properties",
- "idna",
+ "icebreak-protocol",
+ "icebreak-text",
  "image",
- "jni 0.21.1",
  "keyring",
  "libc",
- "libpulse-binding",
- "libpulse-simple-binding",
  "livekit",
  "livekit-api",
  "livekit-protocol",
@@ -4030,23 +4057,13 @@ dependencies = [
  "matrix-sdk-ui",
  "memmap2",
  "mime",
- "ndarray",
- "ndk-context",
- "nnnoiseless",
  "png",
- "psl",
- "pulldown-cmark",
  "rand 0.10.5",
- "realfft",
- "resvg",
  "rmp-serde",
  "rustls",
  "serde",
  "serde_json",
- "sha2 0.11.3",
- "sys-locale",
  "tempfile",
- "thorvg-sys",
  "tokio",
  "toml",
  "tracing",
@@ -4054,11 +4071,7 @@ dependencies = [
  "url",
  "uuid",
  "webrtc-sys",
- "webrtc-sys-build",
  "windows 0.62.2",
- "windows-core 0.62.2",
- "winnow",
- "x264-src",
 ]
 
 [[package]]
@@ -4159,6 +4172,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "icebreak-media"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64 0.23.1",
+ "cc",
+ "ffmpeg-src",
+ "futures-util",
+ "gif",
+ "icebreak-audio",
+ "icebreak-discord",
+ "icebreak-model",
+ "image",
+ "livekit",
+ "memmap2",
+ "png",
+ "resvg",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thorvg-sys",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "webrtc-sys",
+ "webrtc-sys-build",
+ "windows 0.62.2",
+ "x264-src",
+]
+
+[[package]]
 name = "icebreak-mobile"
 version = "0.1.0"
 dependencies = [
@@ -4171,6 +4215,26 @@ dependencies = [
  "rune-notify",
  "rustls-platform-verifier",
  "tracing",
+]
+
+[[package]]
+name = "icebreak-model"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "cc",
+ "emojis",
+ "futures-util",
+ "icebreak-discord",
+ "icebreak-text",
+ "memmap2",
+ "pulldown-cmark",
+ "serde",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "webrtc-sys",
+ "webrtc-sys-build",
 ]
 
 [[package]]
@@ -4199,6 +4263,16 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "icebreak-plugin-types"
+version = "0.1.0"
+dependencies = [
+ "icebreak-plugin-api",
+ "icebreak-plugins",
+ "icebreak-text",
+ "serde_json",
 ]
 
 [[package]]
@@ -4281,6 +4355,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "icebreak-protocol"
+version = "0.1.0"
+dependencies = [
+ "icebreak-discord",
+ "icebreak-model",
+ "icebreak-plugin-api",
+ "icebreak-plugin-types",
+ "image",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "icebreak-rune"
 version = "0.1.0"
 dependencies = [
@@ -4340,6 +4428,20 @@ dependencies = [
  "wayland-client",
  "wayland-scanner",
  "zbus",
+]
+
+[[package]]
+name = "icebreak-text"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "icu_properties",
+ "idna",
+ "psl",
+ "pulldown-cmark",
+ "sys-locale",
+ "url",
+ "winnow",
 ]
 
 [[package]]
