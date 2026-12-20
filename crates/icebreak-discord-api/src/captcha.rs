@@ -152,7 +152,7 @@ impl Page {
         let port = listener.local_addr()?.port();
         let path = format!("/captcha/{:032x}", rand::random::<u128>());
         let url = format!("http://127.0.0.1:{port}{path}");
-        let relay = match crate::net::proxy() {
+        let relay = match icebreak_discord_proto::net::proxy() {
             Some(_) => Some(relay_client()?),
             None => None,
         };
@@ -237,7 +237,7 @@ impl Page {
 /// without Discord's cookies.
 fn relay_client() -> Result<reqwest::Client> {
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-    crate::net::with_proxy(reqwest::Client::builder())
+    icebreak_discord_proto::net::with_proxy(reqwest::Client::builder())
         .connect_timeout(Duration::from_secs(15))
         .timeout(RELAY_WAIT)
         .build()

@@ -29,7 +29,7 @@ pub fn parse(key: &str) -> Option<(&str, &str, &str)> {
     }
 }
 
-/// What the stream connection needs, like [`crate::service::VoiceServer`]
+/// What the stream connection needs, like [`crate::snapshot::VoiceServer`]
 /// for a call.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct StreamServer {
@@ -45,14 +45,14 @@ pub struct StreamServer {
 
 /// A stream started or watched, until Discord has said where it's served.
 #[derive(Debug, Default)]
-pub(crate) struct Opening {
+pub struct Opening {
     rtc_server_id: Option<String>,
     server: Option<(String, String)>,
 }
 
 impl Opening {
     /// Takes in a dispatch about the stream `key`.
-    pub(crate) fn apply(&mut self, key: &str, event: &Event, data: &Value) {
+    pub fn apply(&mut self, key: &str, event: &Event, data: &Value) {
         if data["stream_key"] != key {
             return;
         }
@@ -73,12 +73,7 @@ impl Opening {
     }
 
     /// The finished details, once both answers are in.
-    pub(crate) fn server(
-        &self,
-        key: &str,
-        user_id: &str,
-        session_id: &str,
-    ) -> Option<StreamServer> {
+    pub fn server(&self, key: &str, user_id: &str, session_id: &str) -> Option<StreamServer> {
         let (token, endpoint) = self.server.clone()?;
         Some(StreamServer {
             stream_key: key.to_owned(),

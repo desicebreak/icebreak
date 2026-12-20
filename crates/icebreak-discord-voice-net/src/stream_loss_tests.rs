@@ -22,7 +22,7 @@ use tokio::{
 use tokio_tungstenite::tungstenite::Message;
 
 use super::*;
-use crate::stream::StreamServer;
+use icebreak_discord_proto::stream::StreamServer;
 
 /// Loss in bursts (Gilbert-Elliott): a run of packets lost in a row, on
 /// average `burst` long, and `average` of all packets lost.

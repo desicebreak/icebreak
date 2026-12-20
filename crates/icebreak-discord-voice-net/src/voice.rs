@@ -21,11 +21,10 @@ use crate::{
     call_connection::{self, Order, Sending},
     call_stats::CallStats,
     call_video::{self, CameraSender, VideoFrame},
-    ready::PRIVATE,
     rtp,
-    service::VoiceServer,
     voice_connection::{Identity, lock},
 };
+use icebreak_discord_proto::{ready::PRIVATE, snapshot::VoiceServer};
 
 /// The log target of who is in voice, as the gateway and a call's voice
 /// server say: `ICEBREAK_LOG=icebreak_discord::voice_presence` shows it.

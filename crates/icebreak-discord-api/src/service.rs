@@ -14,14 +14,10 @@ use anyhow::{Context, Result, anyhow, bail};
 use serde_json::{Value, json};
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
 
-use crate::{
-    activity, activity_feed,
-    api::{self, Api, PAGE, Span},
-    cache, commands, forum, gift, guild, interactions, invite, limits,
-    marked::MarkedServer,
+use icebreak_discord_proto::{
+    activity, activity_feed, forum, gift, guild, invite, limits,
     member_list::{ListedMember, Presence, Rows},
     message::{self, Message, Names, Page, Reply},
-    mfa,
     notifications::Change,
     oauth,
     profile::{self, Badge, Profile},
@@ -31,6 +27,11 @@ use crate::{
     settings::{self, CustomStatus},
     soundboard,
     stream::StreamServer,
+};
+
+use crate::{
+    api::{self, Api, PAGE, Span},
+    cache, commands, interactions, mfa,
 };
 
 mod live;
@@ -45,247 +46,12 @@ mod stream_openings;
 mod tracker;
 mod voice_join;
 
+pub use icebreak_discord_proto::snapshot::{
+    Account, BlockedUser, Conversation, Friend, FriendRequest, GroupMemberAvatar, Preview,
+    SharedNames, Snapshot, Status, VoiceMember, VoiceServer, now_ms,
+};
 use member_lists::MemberLists;
 use session::Shared;
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub enum Status {
-    #[default]
-    Connecting,
-    Online,
-    /// Disconnected, with a reason a person can act on; Icebreak reconnects.
-    Offline(String),
-    /// Disconnected for good, as reconnecting can't help, with what to do.
-    /// `relink`: Discord refused the saved login, so only linking the
-    /// account again brings it back.
-    Stopped {
-        reason: String,
-        relink: bool,
-    },
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct VoiceMember {
-    pub user_id: String,
-    pub name: String,
-    /// The address of the avatar Discord shows for them on this server.
-    pub avatar: String,
-    /// Muted or deafened, by themselves or by the server.
-    pub muted: bool,
-    pub deafened: bool,
-    /// Muted or deafened by the server, which a moderator chose, and
-    /// Discord's client shows in red.
-    pub server_muted: bool,
-    /// The voice state's `suppress`: not allowed to speak here, from the
-    /// channel's permissions, the AFK channel or a stage's audience.
-    pub speaking_blocked: bool,
-    pub server_deafened: bool,
-    /// Sharing their screen with Go Live.
-    pub streaming: bool,
-    /// Their camera is on.
-    pub video: bool,
-    /// This account, in the call on another client, such as Discord's app
-    /// on a phone, rather than on this gateway session.
-    pub elsewhere: bool,
-    /// When this session saw them join the channel, in Unix seconds; none
-    /// for those already there when it started.
-    pub joined: Option<u64>,
-    /// The display name style they draw their name with in the call's
-    /// server, or everywhere, and the server tag they wear by it, as their
-    /// member row has them: voice states carry neither.
-    pub style: Option<crate::collectibles::Style>,
-    pub tag: Option<crate::message::Tag>,
-}
-
-/// The linked account, as Discord shows it outside any server.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct Account {
-    pub name: String,
-    /// Its username, such as `derfayberr`, which the account card shows
-    /// under the pointer; empty while unknown.
-    #[serde(default)]
-    pub username: String,
-    /// The address of its avatar.
-    pub avatar: String,
-    /// The decoration it wears around its avatar, and its nameplate.
-    #[serde(default)]
-    pub decoration: Option<Arc<str>>,
-    #[serde(default)]
-    pub nameplate: Option<crate::collectibles::Nameplate>,
-    /// Its Nitro: 0 none, 1 Nitro Classic, 2 Nitro, 3 Nitro Basic; see
-    /// [`crate::api::upload_limit`].
-    pub premium_type: u8,
-    /// It has two-factor authentication on, which a server owner needs to
-    /// change whether moderators do.
-    #[serde(default)]
-    pub mfa_enabled: bool,
-    /// It has an email address, to which Discord sends the code that gives
-    /// a server away when two-factor authentication is off; only whether,
-    /// not the address.
-    #[serde(default)]
-    pub has_email: bool,
-    /// Discord lets it see age-restricted content, as its `nsfw_allowed`
-    /// says: an adult's, by the birthday it gave. Apps' age-restricted
-    /// commands are offered to no other.
-    #[serde(default)]
-    pub nsfw_allowed: bool,
-    /// Its settings offer apps' age-restricted commands in DMs.
-    #[serde(default)]
-    pub nsfw_commands_in_dms: bool,
-}
-
-/// One of the two members shown on a group DM's fallback icon when it has no
-/// custom icon and more than two members.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
-pub struct GroupMemberAvatar {
-    pub id: String,
-    pub name: String,
-    pub avatar: String,
-}
-
-/// A DM or group DM, as the DM list shows it.
-#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct Conversation {
-    pub id: String,
-    pub name: String,
-    /// The other person's avatar in a DM, or a group DM's custom icon.
-    pub avatar: Option<String>,
-    /// When a group DM has no custom icon and more than two members, the first
-    /// two other members (sorted by user id) whose avatars layer to form its
-    /// fallback icon.
-    #[serde(default)]
-    pub group_avatars: Option<[GroupMemberAvatar; 2]>,
-    /// The decoration the other person in a DM wears around their avatar.
-    #[serde(default)]
-    pub decoration: Option<Arc<str>>,
-    /// The nameplate the other person in a DM equips.
-    #[serde(default)]
-    pub nameplate: Option<crate::collectibles::Nameplate>,
-    /// The display name style of the other person in a DM.
-    #[serde(default)]
-    pub style: Option<crate::collectibles::Style>,
-    pub group: bool,
-    /// A group DM given a name of its own, which `name` is; without one,
-    /// `name` lists its members.
-    #[serde(default)]
-    pub named: bool,
-    /// The server tag the other person in a DM wears by their name.
-    #[serde(default)]
-    pub tag: Option<crate::message::Tag>,
-    /// The other person is Discord's own account, which is marked as official.
-    #[serde(default)]
-    pub official: bool,
-    /// A one-to-one DM nobody has written in yet, where the DM list offers to
-    /// wave.
-    #[serde(default)]
-    pub empty: bool,
-    /// Everyone in it, this account included.
-    pub people: usize,
-    /// Everyone else in a group DM, by user id, as Discord lists them.
-    #[serde(default)]
-    pub members: Vec<String>,
-    /// Who made a group DM; its member list crowns them.
-    #[serde(default)]
-    pub owner: Option<String>,
-    /// A message request, waiting to be accepted or ignored. Requests count
-    /// no mentions, and spam isn't unread either.
-    pub request: bool,
-    /// A request Discord thinks is spam.
-    pub spam: bool,
-    /// The other person in a DM; none in a group.
-    pub person: Option<String>,
-    pub unread: bool,
-    /// Unread messages, as every message in a DM counts as a mention.
-    pub mentions: u64,
-    /// The snowflake of the last message this account read here, or 0.
-    #[serde(default)]
-    pub last_read: u64,
-    /// Muted in this account's notification settings, for now or for good.
-    #[serde(default)]
-    pub muted: bool,
-    /// A call is going on here. Who is in it is in [`Snapshot::voice`].
-    pub call: bool,
-    #[serde(skip)]
-    pub call_region: Option<Arc<str>>,
-    /// Whom Discord is ringing for the call, this account perhaps among them.
-    #[serde(skip)]
-    pub ringing: Vec<VoiceMember>,
-    /// A one-to-one DM's other person: whether they're around, when Discord
-    /// says so of a friend, and their custom status or what they're doing.
-    /// Not saved, since it's stale by the next start.
-    #[serde(skip)]
-    pub presence: Option<Presence>,
-    #[serde(skip)]
-    pub activity: Option<String>,
-    #[serde(skip)]
-    pub activities: crate::activity::Activities,
-    /// A message request's latest message, as the requests list shows it.
-    #[serde(default)]
-    pub preview: Option<Preview>,
-}
-
-/// A message request's latest message, in short.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
-pub struct Preview {
-    /// Its snowflake, which says when it came.
-    pub id: String,
-    /// Discord Markdown, its mentions as names.
-    pub text: String,
-    /// How many files it carries, said when it has no text.
-    pub files: usize,
-}
-
-/// A friend request, sent to this account or by it.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct FriendRequest {
-    pub user_id: String,
-    pub name: String,
-    pub avatar: String,
-    /// Sent to this account, rather than by it.
-    pub incoming: bool,
-    /// Discord took it for spam.
-    pub spam: bool,
-}
-
-/// Someone this account blocked, as the blocked list shows them.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct BlockedUser {
-    pub user_id: String,
-    pub name: String,
-    /// Their username, such as `ann`, when their name is a display name.
-    pub username: Option<String>,
-    pub avatar: String,
-}
-
-/// A friend as the friends list shows them.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct Friend {
-    pub user_id: String,
-    /// The nickname this account gave them, else their name.
-    pub name: String,
-    pub avatar: String,
-    /// The address of the decoration they wear around their avatar.
-    #[serde(default)]
-    pub decoration: Option<Arc<str>>,
-    /// The nickname this account gave them.
-    #[serde(default)]
-    pub nickname: Option<String>,
-    /// When they became friends, in Unix milliseconds, from the
-    /// relationship's `since`.
-    #[serde(default)]
-    pub since: Option<u64>,
-    /// Whether they're around and their custom status or what they're doing,
-    /// when Discord says. Not saved, since it's stale by the next start.
-    #[serde(skip)]
-    pub presence: Option<Presence>,
-    #[serde(skip)]
-    pub activity: Option<String>,
-    #[serde(skip)]
-    pub activities: crate::activity::Activities,
-    /// Their display name style, as `Names` knows it.
-    #[serde(skip)]
-    pub style: Option<crate::collectibles::Style>,
-}
 
 /// Someone this account can start a DM with.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -428,7 +194,11 @@ const SEARCH_PATIENCE: Duration = Duration::from_secs(30);
 /// [`SEARCH_PATIENCE`] in all.
 fn index_wait(answer: &Value, waited: &mut Duration) -> Option<Duration> {
     let wait = answer["retry_after"].as_f64().unwrap_or(1.0);
-    let wait = crate::limits::sent_seconds(wait, Duration::from_millis(500), SEARCH_PATIENCE);
+    let wait = icebreak_discord_proto::limits::sent_seconds(
+        wait,
+        Duration::from_millis(500),
+        SEARCH_PATIENCE,
+    );
     *waited += wait;
     (*waited <= SEARCH_PATIENCE).then_some(wait)
 }
@@ -436,128 +206,6 @@ fn index_wait(answer: &Value, waited: &mut Duration) -> Option<Duration> {
 const DEFAULT_ARCHIVE: u16 = 4320;
 /// Discord's answer to a search of a DM it hasn't indexed yet.
 const INDEX_NOT_READY: u64 = 110000;
-
-/// What the account looks like now. [`crate::cache`] keeps all but the live
-/// parts, the connection and voice, to show on the next start.
-#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
-pub struct Snapshot {
-    #[serde(skip)]
-    pub status: Status,
-    pub user_id: Option<String>,
-    pub account: Option<Account>,
-    /// Each server and this account's marks in it, each shared between
-    /// snapshots while unchanged, so a change of the marks alone copies
-    /// none of the server.
-    pub servers: Vec<MarkedServer>,
-    /// The folders in the account's server list. Their servers sit together
-    /// in [`Self::servers`], in the folder's order.
-    #[serde(default)]
-    pub folders: Vec<settings::Folder>,
-    /// Shared until the account's Favorites change, including empty updates.
-    #[serde(default)]
-    pub favorites: Arc<crate::favorites::Favorites>,
-    /// DMs and group DMs, the latest conversation first. Each DM, and each
-    /// list of people below, is shared between snapshots while it stays the
-    /// same.
-    pub conversations: Vec<Arc<Conversation>>,
-    /// The account's friends, by user id.
-    pub friends: Arc<[String]>,
-    /// The same friends by name, as the friends list shows them.
-    #[serde(default)]
-    pub friend_list: Arc<[Friend]>,
-    /// Those this account blocked, by user id. Their messages show collapsed,
-    /// and they don't notify.
-    pub blocked: Arc<[String]>,
-    /// The same people by name, as the blocked list shows them.
-    #[serde(default)]
-    pub blocked_list: Arc<[BlockedUser]>,
-    /// Those this account ignores, by user id.
-    #[serde(default)]
-    pub ignored: Arc<[String]>,
-    /// The same ignored people by name, as Settings lists them.
-    #[serde(default)]
-    pub ignored_list: Arc<[BlockedUser]>,
-    /// This account's status: `online`, `idle`, `dnd` or `invisible`.
-    pub presence: String,
-    /// This account's custom status, until it ends.
-    pub custom_status: Option<CustomStatus>,
-    /// Whether this account shares the game it plays, as its settings say:
-    /// not before Discord has said.
-    #[serde(default)]
-    pub show_game: bool,
-    /// Goes up each time Discord says this account's linked accounts
-    /// changed, as linking one on Discord's site does.
-    #[serde(skip)]
-    pub connections_changed: u64,
-    /// The settings' `status` as Discord last sent it, its protobuf bytes:
-    /// what this account's next change to it starts from. Not kept, as
-    /// READY sends it again.
-    #[serde(skip)]
-    pub status_settings: Option<Arc<[u8]>>,
-    /// Per-server privacy restriction lists from `PreloadedUserSettings.privacy`.
-    #[serde(default)]
-    pub privacy: Arc<settings::PrivacySettings>,
-    /// The game this account shows it plays now.
-    #[serde(skip)]
-    pub playing: Option<Arc<crate::own_activity::Playing>>,
-    /// What this account shows it's doing, here and on its other devices, as
-    /// its own profile shows it.
-    #[serde(skip)]
-    pub own_activities: crate::activity::Activities,
-    /// The soundboard's volume, from 0 to 100 on the power curve of the
-    /// other volumes, and the sounds that play as this account joins
-    /// voice, as its settings keep them; the volume is none until they say,
-    /// which is [`soundboard::DEFAULT_VOLUME`].
-    #[serde(skip)]
-    pub soundboard_volume: Option<f32>,
-    #[serde(skip)]
-    pub join_sounds: Arc<[soundboard::JoinSound]>,
-    /// Friend requests waiting for an answer: those sent to this account
-    /// first, then those it sent, the newest first in each.
-    pub friend_requests: Arc<[FriendRequest]>,
-    /// Who is in each voice channel, by channel id and then by name.
-    #[serde(skip)]
-    pub voice: HashMap<String, Vec<VoiceMember>>,
-    /// When each busy server voice channel's session started, in Unix
-    /// seconds, by channel id, as Discord says: the time its first person
-    /// joined, which a channel's row counts from.
-    #[serde(skip)]
-    pub voice_started: Arc<HashMap<String, u64>>,
-    /// The channel whose member list is on screen, and how many people can
-    /// read it.
-    #[serde(skip)]
-    pub listed: Option<(String, u64)>,
-    /// The server channel or thread on screen, and a thread beside it, by
-    /// id: a thread this account isn't in lists while it shows.
-    #[serde(skip)]
-    pub viewing: Vec<String>,
-    /// Who is who, as the service knows them; see [`SharedNames`].
-    #[serde(skip)]
-    pub names: SharedNames,
-}
-
-/// The service's [`Names`], shared with each snapshot rather than copied
-/// into it, so a menu can read a member's roles and timeout when it opens.
-#[derive(Clone, Default)]
-pub struct SharedNames(Arc<RwLock<Names>>);
-
-impl SharedNames {
-    pub fn new(names: Arc<RwLock<Names>>) -> Self {
-        Self(names)
-    }
-
-    pub fn read(&self) -> std::sync::RwLockReadGuard<'_, Names> {
-        self.0
-            .read()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-    }
-}
-
-impl std::fmt::Debug for SharedNames {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str("SharedNames")
-    }
-}
 
 /// A message event from the gateway, for any channel.
 #[derive(Clone, Debug)]
@@ -657,13 +305,13 @@ pub enum Live {
     },
     /// The account's favourite GIFs, all of them, as another client or this
     /// one changed them.
-    FavoriteGifs(Vec<crate::gifs::Favorite>),
+    FavoriteGifs(Vec<icebreak_discord_proto::gifs::Favorite>),
     /// The servers and channels this account used, as another client counted
-    /// them; see [`crate::frecency`].
-    PlacesUsed(Vec<(String, crate::frecency::Uses)>),
+    /// them; see [`icebreak_discord_proto::frecency`].
+    PlacesUsed(Vec<(String, icebreak_discord_proto::frecency::Uses)>),
     /// The account's favourite emoji and the emoji it uses, as another
-    /// client changed them; see [`crate::frecency::Emojis`].
-    Emojis(crate::frecency::Emojis),
+    /// client changed them; see [`icebreak_discord_proto::frecency::Emojis`].
+    Emojis(icebreak_discord_proto::frecency::Emojis),
     /// Who watches a stream this account is in, and whether it's paused.
     StreamUpdated {
         stream_key: String,
@@ -766,27 +414,7 @@ pub struct MemberPresence {
     pub presence: Presence,
     /// Their custom status, else what they're doing, on one line.
     pub activity: Option<String>,
-    pub activities: crate::activity::Activities,
-}
-
-/// What a call needs to open the voice connection Discord assigned.
-#[derive(Clone)]
-pub struct VoiceServer {
-    pub user_id: String,
-    pub session_id: String,
-    pub token: String,
-    pub endpoint: String,
-}
-
-/// Leaves out the token, which no log should show.
-impl std::fmt::Debug for VoiceServer {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("VoiceServer")
-            .field("user_id", &self.user_id)
-            .field("session_id", &self.session_id)
-            .field("endpoint", &self.endpoint)
-            .finish_non_exhaustive()
-    }
+    pub activities: icebreak_discord_proto::activity::Activities,
 }
 
 struct ServerListWrite {
@@ -1032,7 +660,7 @@ impl Discord {
     /// The same account, its HTTP requests made for `asker` (a plugin): they
     /// count against the same limits, and each tells the asker how it met
     /// them. What goes through the gateway is the session's, and isn't told.
-    pub fn asking_for(&self, asker: crate::limits::Asker) -> Discord {
+    pub fn asking_for(&self, asker: icebreak_discord_proto::limits::Asker) -> Discord {
         Discord {
             api: Arc::new(self.api.asking_for(asker)),
             ..self.clone()
@@ -2248,7 +1876,7 @@ impl Discord {
         channel: &str,
         poll: &crate::api::NewPoll,
     ) -> Result<()> {
-        let nonce = crate::message::nonce();
+        let nonce = icebreak_discord_proto::message::nonce();
         let sent = self.api.send_poll(channel, poll, &nonce).await?;
         self.write_names().learn_message(server(guild), &sent);
         Ok(())
@@ -2263,7 +1891,7 @@ impl Discord {
         (target_guild, target): (&str, &str),
         silent: bool,
     ) -> Result<()> {
-        let nonce = crate::message::nonce();
+        let nonce = icebreak_discord_proto::message::nonce();
         let sent = self
             .api
             .forward(server(guild), channel, id, target, &nonce, silent)
@@ -2281,7 +1909,7 @@ impl Discord {
         note: &str,
         silent: bool,
     ) -> Result<()> {
-        let nonce = crate::message::nonce();
+        let nonce = icebreak_discord_proto::message::nonce();
         let sent = self
             .api
             .send_from("forwarding", channel, note, &nonce, silent)
@@ -3311,7 +2939,9 @@ impl Discord {
             .as_ref()
             .is_some_and(|account| account.premium_type == 2);
         let current = self.api.user_settings().await?;
-        if let Some(patch) = crate::favorites::change(&current, id, kind, favorite, nitro)? {
+        if let Some(patch) =
+            icebreak_discord_proto::favorites::change(&current, id, kind, favorite, nitro)?
+        {
             self.api.set_user_settings(&patch).await?;
         }
         // Reconcile with the server instead of installing a possibly stale
@@ -3512,22 +3142,24 @@ impl Discord {
     }
 
     /// The GIF picker's home: trending terms with a GIF each.
-    pub async fn gifs_trending(&self) -> Result<crate::gifs::Trending> {
-        Ok(crate::gifs::Trending::parse(
+    pub async fn gifs_trending(&self) -> Result<icebreak_discord_proto::gifs::Trending> {
+        Ok(icebreak_discord_proto::gifs::Trending::parse(
             &self.api.gifs_trending().await?,
         ))
     }
 
     /// The GIFs trending now.
-    pub async fn gifs_trending_gifs(&self) -> Result<Vec<crate::gifs::Gif>> {
-        Ok(crate::gifs::parse_list(
+    pub async fn gifs_trending_gifs(&self) -> Result<Vec<icebreak_discord_proto::gifs::Gif>> {
+        Ok(icebreak_discord_proto::gifs::parse_list(
             &self.api.gifs_trending_gifs().await?,
         ))
     }
 
     /// GIFs for `query`.
-    pub async fn gifs_search(&self, query: &str) -> Result<Vec<crate::gifs::Gif>> {
-        Ok(crate::gifs::parse_list(&self.api.gifs_search(query).await?))
+    pub async fn gifs_search(&self, query: &str) -> Result<Vec<icebreak_discord_proto::gifs::Gif>> {
+        Ok(icebreak_discord_proto::gifs::parse_list(
+            &self.api.gifs_search(query).await?,
+        ))
     }
 
     /// Up to `limit` terms to try instead of `query`.
@@ -3557,9 +3189,9 @@ impl Discord {
 
     /// Discord's default sticker packs, kept on disk too, for the picker's
     /// pictures to be fetched ahead of it opening.
-    pub async fn sticker_packs(&self) -> Result<Vec<crate::stickers::Collection>> {
+    pub async fn sticker_packs(&self) -> Result<Vec<icebreak_discord_proto::stickers::Collection>> {
         let answer = self.api.sticker_packs().await?;
-        let packs = crate::stickers::packs(&answer);
+        let packs = icebreak_discord_proto::stickers::packs(&answer);
         let kept = packs.clone();
         let _ = tokio::task::spawn_blocking(move || cache::keep_sticker_packs(kept)).await;
         Ok(packs)
@@ -3577,7 +3209,7 @@ impl Discord {
         reply: Option<&str>,
         ping_reply: bool,
     ) -> Result<()> {
-        let nonce = crate::message::nonce();
+        let nonce = icebreak_discord_proto::message::nonce();
         let options = crate::api::Sending {
             nonce: &nonce,
             reply,
@@ -3594,7 +3226,7 @@ impl Discord {
 
     /// The account's favourite GIFs as Icebreak last saw them, to show until
     /// [`Self::favorite_gifs`] answers.
-    pub async fn kept_favorite_gifs(&self) -> Option<Vec<crate::gifs::Favorite>> {
+    pub async fn kept_favorite_gifs(&self) -> Option<Vec<icebreak_discord_proto::gifs::Favorite>> {
         tokio::task::spawn_blocking(cache::favorite_gifs)
             .await
             .ok()
@@ -3602,7 +3234,7 @@ impl Discord {
     }
 
     /// The account's favourite GIFs, kept on disk too.
-    pub async fn favorite_gifs(&self) -> Result<Vec<crate::gifs::Favorite>> {
+    pub async fn favorite_gifs(&self) -> Result<Vec<icebreak_discord_proto::gifs::Favorite>> {
         Ok(self.favorite_gifs_and_emojis().await?.0)
     }
 
@@ -3610,27 +3242,35 @@ impl Discord {
     /// the same settings hold: one request for both, at a start.
     pub async fn favorite_gifs_and_emojis(
         &self,
-    ) -> Result<(Vec<crate::gifs::Favorite>, crate::frecency::Emojis)> {
+    ) -> Result<(
+        Vec<icebreak_discord_proto::gifs::Favorite>,
+        icebreak_discord_proto::frecency::Emojis,
+    )> {
         let settings = self.api.frecency_settings().await?;
-        let favorites = crate::gifs::read_favorites(&settings).unwrap_or_default();
+        let favorites = icebreak_discord_proto::gifs::read_favorites(&settings).unwrap_or_default();
         keep_favorite_gifs(favorites.clone()).await;
         Ok((
             favorites,
-            crate::frecency::read_emojis(&settings).unwrap_or_default(),
+            icebreak_discord_proto::frecency::read_emojis(&settings).unwrap_or_default(),
         ))
     }
 
     /// The servers and channels this account used, by id, as Discord's
-    /// clients counted them; see [`crate::frecency`].
-    pub async fn places_used(&self) -> Result<Vec<(String, crate::frecency::Uses)>> {
+    /// clients counted them; see [`icebreak_discord_proto::frecency`].
+    pub async fn places_used(
+        &self,
+    ) -> Result<Vec<(String, icebreak_discord_proto::frecency::Uses)>> {
         let settings = self.api.frecency_settings().await?;
-        Ok(crate::frecency::read_places(&settings).unwrap_or_default())
+        Ok(icebreak_discord_proto::frecency::read_places(&settings).unwrap_or_default())
     }
 
     /// Keeps `favorites` as the account's favourite GIFs, in place of the old.
-    pub async fn set_favorite_gifs(&self, favorites: &[crate::gifs::Favorite]) -> Result<()> {
+    pub async fn set_favorite_gifs(
+        &self,
+        favorites: &[icebreak_discord_proto::gifs::Favorite],
+    ) -> Result<()> {
         self.api
-            .set_frecency_settings(&crate::gifs::write_favorites(favorites))
+            .set_frecency_settings(&icebreak_discord_proto::gifs::write_favorites(favorites))
             .await?;
         keep_favorite_gifs(favorites.to_vec()).await;
         Ok(())
@@ -3641,7 +3281,9 @@ impl Discord {
     /// Unicode emoji's Discord name, in the order they were starred.
     pub async fn set_favorite_emojis(&self, favorites: &[String]) -> Result<()> {
         self.api
-            .set_frecency_settings(&crate::frecency::write_favorite_emojis(favorites))
+            .set_frecency_settings(&icebreak_discord_proto::frecency::write_favorite_emojis(
+                favorites,
+            ))
             .await
     }
 
@@ -3649,7 +3291,9 @@ impl Discord {
     /// its client's star in the sticker picker does.
     pub async fn set_favorite_stickers(&self, favorites: &[String]) -> Result<()> {
         self.api
-            .set_frecency_settings(&crate::frecency::write_favorite_stickers(favorites))
+            .set_frecency_settings(&icebreak_discord_proto::frecency::write_favorite_stickers(
+                favorites,
+            ))
             .await
     }
 
@@ -3727,7 +3371,7 @@ impl Discord {
 
     /// Names a board's games and applications. What Discord doesn't say
     /// stays as it is, and the board shows without it.
-    pub async fn name_widgets(&self, widgets: &mut [crate::widgets::Widget]) {
+    pub async fn name_widgets(&self, widgets: &mut [icebreak_discord_proto::widgets::Widget]) {
         let mut games: Vec<&str> = widgets
             .iter()
             .flat_map(|widget| &widget.games)
@@ -3736,13 +3380,13 @@ impl Discord {
         games.sort_unstable();
         games.dedup();
         let mut known = Vec::new();
-        for ids in games.chunks(crate::widgets::GAMES_AT_ONCE) {
+        for ids in games.chunks(icebreak_discord_proto::widgets::GAMES_AT_ONCE) {
             match self.api.games(ids).await {
-                Ok(answer) => known.extend(crate::widgets::parse_games(&answer)),
+                Ok(answer) => known.extend(icebreak_discord_proto::widgets::parse_games(&answer)),
                 Err(error) => tracing::debug!(%error, "could not get a board's games"),
             }
         }
-        crate::widgets::name_games(widgets, &known);
+        icebreak_discord_proto::widgets::name_games(widgets, &known);
         let applications: Vec<String> = widgets
             .iter()
             .filter_map(|widget| widget.application.clone())
@@ -3752,15 +3396,15 @@ impl Discord {
         }
         let ids: Vec<&str> = applications.iter().map(String::as_str).collect();
         match self.api.public_applications(&ids).await {
-            Ok(answer) => crate::widgets::name_applications(widgets, &answer),
+            Ok(answer) => icebreak_discord_proto::widgets::name_applications(widgets, &answer),
             Err(error) => tracing::debug!(%error, "could not get a board's applications"),
         }
     }
 
     /// The items on a wishlist, by the id a profile gave, as Discord's client
     /// fetches them for either its own account or someone else.
-    pub async fn wishlist(&self, id: &str) -> Result<Vec<crate::wishlist::Item>> {
-        crate::wishlist::parse(&self.api.wishlist(id).await?)
+    pub async fn wishlist(&self, id: &str) -> Result<Vec<icebreak_discord_proto::wishlist::Item>> {
+        icebreak_discord_proto::wishlist::parse(&self.api.wishlist(id).await?)
             .ok_or_else(|| anyhow!("could not understand Discord's answer"))
     }
 
@@ -3899,7 +3543,7 @@ impl Discord {
 
     /// Changes this account's own settings in a joined thread.
     pub async fn change_thread_notifications(&self, thread: &str, change: Change) -> Result<()> {
-        use crate::notifications::Level;
+        use icebreak_discord_proto::notifications::Level;
         let body = match change {
             Change::Mute { .. } => change.body(None).expect("mute fields"),
             Change::Level(level) => json!({"flags": match level {
@@ -3915,7 +3559,7 @@ impl Discord {
 
     /// Makes the same change to this account's notification settings for
     /// each server of `guilds`, in one request, as a rail folder's menu
-    /// does; see [`crate::notifications::servers_body`]. Snapshots show it
+    /// does; see [`icebreak_discord_proto::notifications::servers_body`]. Snapshots show it
     /// when Discord confirms it.
     pub async fn change_servers_notifications(
         &self,
@@ -3925,23 +3569,23 @@ impl Discord {
         if guilds.is_empty() {
             return Ok(());
         }
-        let body = crate::notifications::servers_body(guilds, change);
+        let body = icebreak_discord_proto::notifications::servers_body(guilds, change);
         self.api.guilds_settings(&body).await
     }
 
     /// Sets the `flags` of a server's channel's override, which pin it to
     /// the top of the channel list or unpin it, see
-    /// [`crate::notifications::Override::pin_flags`], and add it to the
-    /// list or remove it, see [`crate::notifications::Override::follow_flags`].
+    /// [`icebreak_discord_proto::notifications::Override::pin_flags`], and add it to the
+    /// list or remove it, see [`icebreak_discord_proto::notifications::Override::follow_flags`].
     /// Snapshots show it when Discord confirms it.
     pub async fn channel_flags(&self, guild: &str, channel: &str, flags: u64) -> Result<()> {
-        let body = crate::notifications::flags_body(guild, channel, flags);
+        let body = icebreak_discord_proto::notifications::flags_body(guild, channel, flags);
         self.api.guilds_settings(&body).await
     }
 
     /// Turns a server's Show All Channels on or off by setting its own
     /// `flags`, following the channels `follow` names with theirs; see
-    /// [`crate::notifications::show_all_body`]. Snapshots show it when
+    /// [`icebreak_discord_proto::notifications::show_all_body`]. Snapshots show it when
     /// Discord confirms it.
     pub async fn show_all_channels(
         &self,
@@ -3949,7 +3593,7 @@ impl Discord {
         flags: u64,
         follow: &[(String, u64)],
     ) -> Result<()> {
-        let body = crate::notifications::show_all_body(flags, follow);
+        let body = icebreak_discord_proto::notifications::show_all_body(flags, follow);
         self.api.guild_settings(guild, &body).await
     }
 
@@ -3972,7 +3616,7 @@ impl Discord {
         let code = self.api.create_invite_once(channel).await?;
         let dm = self.dm_with(user).await?;
         let link = format!("https://discord.gg/{code}");
-        let nonce = crate::message::nonce();
+        let nonce = icebreak_discord_proto::message::nonce();
         let sent = self
             .api
             .send_from("context_menu", &dm, &link, &nonce, false)
@@ -4076,14 +3720,14 @@ impl Discord {
     pub async fn connected_apps(
         &self,
     ) -> Result<(
-        Vec<crate::connected_apps::Connection>,
-        Vec<crate::connected_apps::Authorization>,
+        Vec<icebreak_discord_proto::connected_apps::Connection>,
+        Vec<icebreak_discord_proto::connected_apps::Authorization>,
     )> {
         let (connections, tokens) =
             tokio::try_join!(self.api.connections(), self.api.oauth_tokens())?;
         Ok((
-            crate::connected_apps::connections(&connections),
-            crate::connected_apps::authorizations(&tokens),
+            icebreak_discord_proto::connected_apps::connections(&connections),
+            icebreak_discord_proto::connected_apps::authorizations(&tokens),
         ))
     }
 
@@ -4096,7 +3740,7 @@ impl Discord {
         id: &str,
         on_profile: Option<bool>,
         show_activity: Option<bool>,
-    ) -> Result<crate::connected_apps::Connection> {
+    ) -> Result<icebreak_discord_proto::connected_apps::Connection> {
         let mut body = serde_json::Map::new();
         if let Some(on) = on_profile {
             // A boolean, as Discord's client sends it.
@@ -4109,7 +3753,7 @@ impl Discord {
             .api
             .modify_connection(kind, id, &Value::Object(body))
             .await?;
-        crate::connected_apps::Connection::parse(&answer)
+        icebreak_discord_proto::connected_apps::Connection::parse(&answer)
             .context("Discord's answer had no connection")
     }
 
@@ -4129,9 +3773,14 @@ impl Discord {
     }
 
     /// A server's onboarding prompts and options.
-    pub async fn guild_onboarding(&self, guild: &str) -> Result<crate::onboarding::Onboarding> {
+    pub async fn guild_onboarding(
+        &self,
+        guild: &str,
+    ) -> Result<icebreak_discord_proto::onboarding::Onboarding> {
         let answer = self.api.guild_onboarding(guild).await?;
-        Ok(crate::onboarding::Onboarding::parse(&answer))
+        Ok(icebreak_discord_proto::onboarding::Onboarding::parse(
+            &answer,
+        ))
     }
 
     /// Submits this account's onboarding answers for `guild`.
@@ -4143,7 +3792,11 @@ impl Discord {
         responses_seen: &std::collections::HashMap<String, u64>,
         update: bool,
     ) -> Result<()> {
-        let body = crate::onboarding::responses_body(responses, prompts_seen, responses_seen);
+        let body = icebreak_discord_proto::onboarding::responses_body(
+            responses,
+            prompts_seen,
+            responses_seen,
+        );
         self.api.submit_onboarding(guild, update, &body).await
     }
 
@@ -4151,9 +3804,11 @@ impl Discord {
     pub async fn member_verification(
         &self,
         guild: &str,
-    ) -> Result<crate::onboarding::VerificationForm> {
+    ) -> Result<icebreak_discord_proto::onboarding::VerificationForm> {
         let answer = self.api.member_verification(guild).await?;
-        Ok(crate::onboarding::VerificationForm::parse(&answer))
+        Ok(icebreak_discord_proto::onboarding::VerificationForm::parse(
+            &answer,
+        ))
     }
 
     /// Submits this account's completed membership verification form for `guild`.
@@ -4161,9 +3816,9 @@ impl Discord {
         &self,
         guild: &str,
         version: Option<&str>,
-        fields: &[crate::onboarding::VerificationField],
+        fields: &[icebreak_discord_proto::onboarding::VerificationField],
     ) -> Result<()> {
-        let body = crate::onboarding::verification_body(version, fields);
+        let body = icebreak_discord_proto::onboarding::verification_body(version, fields);
         self.api.submit_member_verification(guild, &body).await
     }
 
@@ -4943,7 +4598,7 @@ impl Discord {
 
     /// Where a user is signed in, as the last presence Discord sent about
     /// them said.
-    pub fn platforms(&self, user: &str) -> Option<crate::message::Platforms> {
+    pub fn platforms(&self, user: &str) -> Option<icebreak_discord_proto::message::Platforms> {
         self.read_names().platforms(user)
     }
 
@@ -4969,7 +4624,7 @@ impl Discord {
     }
 
     /// The server tag a user wears beside their name, if they do.
-    pub fn server_tag(&self, user: &str) -> Option<crate::message::Tag> {
+    pub fn server_tag(&self, user: &str) -> Option<icebreak_discord_proto::message::Tag> {
         self.read_names().server_tag(user).cloned()
     }
 
@@ -4984,13 +4639,17 @@ impl Discord {
         &self,
         guild: Option<&str>,
         user: &str,
-    ) -> Option<crate::collectibles::Nameplate> {
+    ) -> Option<icebreak_discord_proto::collectibles::Nameplate> {
         self.read_names().nameplate(guild.and_then(server), user)
     }
 
     /// The display name style a user draws their name with, in a server or
     /// in DMs.
-    pub fn style(&self, guild: Option<&str>, user: &str) -> Option<crate::collectibles::Style> {
+    pub fn style(
+        &self,
+        guild: Option<&str>,
+        user: &str,
+    ) -> Option<icebreak_discord_proto::collectibles::Style> {
         self.read_names().style(guild.and_then(server), user)
     }
 
@@ -5090,8 +4749,8 @@ impl Discord {
             .ok()??;
         Some(MemberPresence {
             presence: Presence::parse(&presence),
-            activity: crate::member_list::activity(&presence["activities"]),
-            activities: crate::activity::activities(&presence["activities"]),
+            activity: icebreak_discord_proto::member_list::activity(&presence["activities"]),
+            activities: icebreak_discord_proto::activity::activities(&presence["activities"]),
         })
     }
 
@@ -5149,7 +4808,7 @@ impl Discord {
     }
 
     /// Who the voice server of this account's call in `channel` of `guild`
-    /// says is connected, by Discord user id, as [`crate::voice::Call::connected`]
+    /// says is connected, by Discord user id, as [`icebreak_discord_voice_net::voice::Call::connected`]
     /// gives them; none once the call ends. The gateway's voice states may
     /// miss some, who snapshots then list in that channel too.
     pub fn heard_in_call(&self, guild: &str, channel: &str, users: &[u64]) {
@@ -5352,16 +5011,8 @@ pub const DO_NOT_DISTURB: &str = "dnd";
 /// How long a member search waits for Discord.
 const SEARCH_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// Unix milliseconds now.
-pub(crate) fn now_ms() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis() as u64
-}
-
 /// Keeps the favourite GIFs on disk, off the async threads.
-pub async fn keep_favorite_gifs(favorites: Vec<crate::gifs::Favorite>) {
+pub async fn keep_favorite_gifs(favorites: Vec<icebreak_discord_proto::gifs::Favorite>) {
     let _ = tokio::task::spawn_blocking(move || cache::keep_favorite_gifs(&favorites)).await;
 }
 

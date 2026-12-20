@@ -1,6 +1,6 @@
 //! Network settings for places where Discord is blocked or slowed: a proxy
 //! for every HTTPS request and WebSocket Discord's connection makes and for
-//! the hCaptcha its captchas load ([`crate::captcha`]), and
+//! the hCaptcha its captchas load (`icebreak_discord_api::captcha`), and
 //! packets sent before a call's address discovery. Both are off unless the
 //! person turns them on (Settings → Advanced → Network).
 //!
@@ -103,7 +103,7 @@ impl Proxy {
     }
 
     /// The proxy for reqwest, for all of a client's requests.
-    pub(crate) fn for_reqwest(&self) -> reqwest::Result<reqwest::Proxy> {
+    pub fn for_reqwest(&self) -> reqwest::Result<reqwest::Proxy> {
         reqwest::Proxy::all(&self.url)
     }
 
@@ -348,7 +348,7 @@ pub fn prime_setting() -> Option<Prime> {
 }
 
 /// The reqwest proxy for a client being built, if one is set.
-pub(crate) fn with_proxy(builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
+pub fn with_proxy(builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
     match proxy().map(|proxy| proxy.for_reqwest()) {
         Some(Ok(proxy)) => builder.proxy(proxy),
         Some(Err(error)) => {
@@ -362,7 +362,7 @@ pub(crate) fn with_proxy(builder: reqwest::ClientBuilder) -> reqwest::ClientBuil
 /// Sends `prime`'s packets on `udp`, connected to the voice server, then
 /// waits its pause. A packet that can't be sent is passed over: discovery
 /// still goes out.
-pub(crate) async fn prime(udp: &UdpSocket, prime: &Prime) {
+pub async fn prime(udp: &UdpSocket, prime: &Prime) {
     for packet in &prime.packets {
         if let Err(error) = udp.send(packet).await {
             tracing::debug!(%error, length = packet.len(), "a priming packet wasn't sent");
@@ -378,7 +378,7 @@ pub(crate) async fn prime(udp: &UdpSocket, prime: &Prime) {
 
 /// Whether a UDP datagram was sent. A full Winsock send queue drops
 /// this datagram while the socket can still send the next one.
-pub(crate) fn udp_packet_sent(result: std::io::Result<usize>) -> std::io::Result<bool> {
+pub fn udp_packet_sent(result: std::io::Result<usize>) -> std::io::Result<bool> {
     match result {
         Ok(_) => Ok(true),
         // WSAENOBUFS

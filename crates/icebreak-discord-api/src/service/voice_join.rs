@@ -11,7 +11,8 @@ use tokio::{
 };
 
 use super::{VoiceServer, server, tracker::Tracker};
-use crate::{event::Event, gateway::Dispatch};
+use crate::gateway::Dispatch;
+use icebreak_discord_proto::event::Event;
 
 const JOIN_TIMEOUT: Duration = Duration::from_secs(15);
 
@@ -201,7 +202,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::ready::PRIVATE;
+    use icebreak_discord_proto::ready::PRIVATE;
 
     #[tokio::test]
     async fn takes_this_sessions_voice_session_not_another_clients() {

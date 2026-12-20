@@ -235,7 +235,7 @@ pub struct Server {
     #[serde(default)]
     pub my_timeout: Option<Timeout>,
     /// Its boost level, from 0 to 3, which raises everyone's upload limit
-    /// in it; see [`crate::api::upload_limit`].
+    /// in it; see `icebreak_discord_api::api::upload_limit`.
     pub premium_tier: u8,
     /// Marked explicit or age-restricted as a whole (`nsfw_level` 1 or 3),
     /// which lets age-restricted commands into all its channels.
@@ -2158,7 +2158,7 @@ pub fn display_name(user: &Value) -> Option<&str> {
 }
 
 /// Discord's CDN, or the test server.
-pub(crate) fn cdn() -> &'static str {
+pub fn cdn() -> &'static str {
     client::test_server().unwrap_or("https://cdn.discordapp.com")
 }
 

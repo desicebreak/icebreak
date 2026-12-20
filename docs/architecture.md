@@ -8,8 +8,17 @@ point and what the desktop gives the window that Rune doesn't (links, starting
 at sign-in, keybinds, updates, the icons' artwork).
 [`crates/icebreak-core`](../crates/icebreak-core) holds application behavior and the
 native Matrix, Discord and voice backend.
-[`crates/icebreak-discord`](../crates/icebreak-discord) holds the Discord protocol:
-login, the gateway, the HTTP API and voice.
+[`crates/icebreak-discord`](../crates/icebreak-discord) is the Discord facade: it
+re-exports the three crates that hold the Discord protocol, so
+`icebreak_discord::x` names each module wherever it lives, and it keeps the
+fake-server tests. [`icebreak-discord-proto`](../crates/icebreak-discord-proto)
+holds what Discord says (payload and data types, the HTTP client's setup, the
+gateway's WebSocket) and the account's `Snapshot`;
+[`icebreak-discord-voice-net`](../crates/icebreak-discord-voice-net) is voice's
+transport (RTP, congestion control, DAVE, Opus), which knows no account;
+[`icebreak-discord-api`](../crates/icebreak-discord-api) is the session: login,
+the gateway, the HTTP API, the cache on disk, Rich Presence and the service.
+Each depends on the ones before it, in that order.
 [`crates/icebreak-rune`](../crates/icebreak-rune) is the window, written in
 [Rune](https://github.com/anomalyco/rune); see [the client](client/README.md).
 [`crates/icebreak-mobile`](../crates/icebreak-mobile) is that window on a phone: the
@@ -50,7 +59,7 @@ screens are built from are `view/kit.rs`. The root crate's `src/` holds
 which `desktop.rs` hands the window as its desktop:
 `icebreak_core::desktop::Desktop`.
 
-The Discord connection is `crates/icebreak-discord/src/service.rs`, with its
+The Discord connection is `crates/icebreak-discord-api/src/service.rs`, with its
 parts in `service/`: `tracker.rs` keeps the account's servers, voice, DMs,
 friends and settings current from gateway events, `publisher.rs` sends out
 snapshots of it, and `member_lists.rs` keeps the member lists beside
@@ -169,8 +178,9 @@ A visible change usually touches each of these steps:
    `discord_text.rs` with its modules in `discord_text/`, `discord_voice.rs`,
    `discord_audio.rs` and `discord_link.rs`, all under
    `crates/icebreak-core/src/`. The Discord protocol itself is in
-   `crates/icebreak-discord`, and `src/event.rs` there names the gateway's
-   events. Backend events come back through `Application::apply`.
+   `crates/icebreak-discord-api` (payloads in `crates/icebreak-discord-proto`, voice
+   in `crates/icebreak-discord-voice-net`), and `src/event.rs` of the proto crate
+   names the gateway's events. Backend events come back through `Application::apply`.
 5. **State to window.** After a dispatch or a batch of events, `Window::poll`
    takes in what changed (the core counts changes to its rooms, servers and
    people lists, and shares messages by `Arc`), and the next view draws it.

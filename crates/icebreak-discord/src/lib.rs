@@ -1,76 +1,12 @@
 //! Icebreak's Discord connection: account login, the gateway, messages and voice.
-//! See docs/discord/README.md. Everything Discord-specific stays in this crate.
+//! See docs/discord/README.md.
+//!
+//! A facade over the crates the connection is split into, so each module
+//! keeps its path here: [`icebreak_discord_proto`] (Discord's payloads and
+//! the account's snapshot), [`icebreak_discord_voice_net`] (voice's
+//! transport) and [`icebreak_discord_api`] (the session: login, gateway,
+//! REST, cache and the service).
 
-pub mod activity;
-pub mod activity_feed;
-pub mod api;
-pub mod cache;
-mod call_connection;
-pub mod call_stats;
-pub mod call_video;
-pub mod captcha;
-pub mod client;
-pub mod collectibles;
-pub mod commands;
-pub mod components;
-pub mod congestion;
-pub mod connected_apps;
-pub mod cookies;
-mod dave;
-pub(crate) mod db;
-pub mod embed;
-pub mod event;
-pub mod favorites;
-pub mod forum;
-pub mod frecency;
-pub mod game_detection;
-pub mod gateway;
-pub mod gifs;
-pub mod gift;
-pub mod guild;
-pub mod interactions;
-pub mod invite;
-pub mod legacy;
-pub mod limits;
-pub mod link;
-pub mod marked;
-pub mod member_list;
-pub mod message;
-pub mod mfa;
-pub mod net;
-pub mod notifications;
-pub mod oauth;
-pub mod ogg_opus;
-pub mod onboarding;
-pub mod opus;
-pub mod own_activity;
-pub mod plugin_activity;
-pub mod pool;
-pub mod presence_filter;
-pub mod profile;
-pub mod profile_effect;
-pub mod ready;
-pub mod remote_auth;
-#[cfg(any(target_os = "linux", windows))]
-mod rpc;
-pub mod rtp;
-pub mod scheduled_event;
-pub mod search;
-pub mod server_settings;
-pub mod service;
-pub mod settings;
-pub mod soundboard;
-pub mod spotify;
-pub mod stickers;
-pub mod stream;
-pub mod stream_connection;
-pub mod token;
-pub mod token_store;
-pub mod unread;
-pub mod voice;
-mod voice_connection;
-pub mod voice_qos;
-mod voice_regions;
-mod websocket;
-pub mod widgets;
-pub mod wishlist;
+pub use icebreak_discord_api::*;
+pub use icebreak_discord_proto::*;
+pub use icebreak_discord_voice_net::*;

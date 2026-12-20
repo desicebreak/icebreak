@@ -20,7 +20,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Number, Value};
 use tokio::sync::{Mutex, broadcast};
 
-use crate::{ready::permission, service::Live};
+use crate::service::Live;
+use icebreak_discord_proto::ready::permission;
 
 /// `CHAT_INPUT`: a command typed after `/`.
 pub const CHAT_INPUT: u8 = 1;

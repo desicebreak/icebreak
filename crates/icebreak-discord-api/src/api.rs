@@ -17,9 +17,12 @@ use serde_json::{Value, json};
 
 use crate::{
     captcha::{self, Captcha},
+    mfa,
+};
+use icebreak_discord_proto::{
     client,
     limits::{self, Limits, Refusals, Stopped},
-    mfa, scheduled_event, search,
+    scheduled_event, search,
 };
 
 const API: &str = "https://discord.com/api/v9";
@@ -376,7 +379,7 @@ const DOWNLOADS: usize = 8;
 impl Api {
     pub fn new(token: String) -> Result<Self> {
         let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-        let http = crate::net::with_proxy(Client::builder())
+        let http = icebreak_discord_proto::net::with_proxy(Client::builder())
             .user_agent(client::user_agent())
             .cookie_provider(crate::cookies::jar())
             .connect_timeout(std::time::Duration::from_secs(15))
@@ -578,9 +581,10 @@ impl Api {
     ) -> Result<GameList> {
         use tokio::io::AsyncWriteExt;
         const LIMIT: u64 = 32 * 1024 * 1024;
-        let mut request = self
-            .http
-            .get(format!("{}/detectables/games-v1.json", crate::ready::cdn()));
+        let mut request = self.http.get(format!(
+            "{}/detectables/games-v1.json",
+            icebreak_discord_proto::ready::cdn()
+        ));
         if let Some(etag) = etag {
             request = request.header(header::IF_NONE_MATCH, etag);
         }
@@ -845,7 +849,7 @@ impl Api {
     }
 
     /// The feed behind the member list's Activity panel, from where
-    /// `refresh_token` left off; see [`crate::activity_feed`].
+    /// `refresh_token` left off; see [`icebreak_discord_proto::activity_feed`].
     pub async fn activity_feed(&self, refresh_token: Option<&str>) -> Result<Value> {
         let mut path =
             "/content-inventory/users/@me?for_game_profile=false&feature=inbox".to_owned();
@@ -899,7 +903,7 @@ impl Api {
         self.json(self.request(Method::GET, &path)).await
     }
 
-    /// Games by their ids, at most [`crate::widgets::GAMES_AT_ONCE`], as the
+    /// Games by their ids, at most [`icebreak_discord_proto::widgets::GAMES_AT_ONCE`], as the
     /// client fetches them for a profile's widgets: `[{id, name, media: {icon,
     /// cover}, ...}]`, without those Discord doesn't know.
     pub async fn games(&self, ids: &[&str]) -> Result<Value> {
@@ -1075,7 +1079,7 @@ impl Api {
     /// its existing flags (`PATCH /channels/{channel}/messages/{message}`).
     pub async fn suppress_embeds(&self, channel: &str, message: &str, flags: u64) -> Result<Value> {
         let path = format!("/channels/{channel}/messages/{message}");
-        let body = json!({"flags": flags | crate::message::SUPPRESS_EMBEDS});
+        let body = json!({"flags": flags | icebreak_discord_proto::message::SUPPRESS_EMBEDS});
         self.json(with_json(self.request(Method::PATCH, &path), &body))
             .await
     }
@@ -1105,7 +1109,7 @@ impl Api {
             .unwrap_or_default()
             .as_millis() as u64;
         // Days since Discord's epoch.
-        let days = (crate::message::snowflake_at(now) >> 22) / 86_400_000;
+        let days = (icebreak_discord_proto::message::snowflake_at(now) >> 22) / 86_400_000;
         let body = json!({"token": null, "last_viewed": days});
         self.json(with_json(self.request(Method::POST, &path), &body))
             .await
@@ -1275,7 +1279,7 @@ impl Api {
         let total = body[if search { "total_count" } else { "total" }]
             .as_u64()
             .unwrap_or(0);
-        let cdn = crate::ready::cdn();
+        let cdn = icebreak_discord_proto::ready::cdn();
         let guilds = body["guilds"]
             .as_array()
             .into_iter()
@@ -1588,8 +1592,8 @@ impl Api {
     pub async fn gifs_trending(&self) -> Result<Value> {
         let path = format!(
             "/gifs/trending?media_format={}&locale={}",
-            crate::gifs::MEDIA_FORMAT,
-            crate::gifs::LOCALE
+            icebreak_discord_proto::gifs::MEDIA_FORMAT,
+            icebreak_discord_proto::gifs::LOCALE
         );
         self.json(self.request(Method::GET, &path)).await
     }
@@ -1598,8 +1602,8 @@ impl Api {
     pub async fn gifs_trending_gifs(&self) -> Result<Value> {
         let path = format!(
             "/gifs/trending-gifs?media_format={}&locale={}",
-            crate::gifs::MEDIA_FORMAT,
-            crate::gifs::LOCALE
+            icebreak_discord_proto::gifs::MEDIA_FORMAT,
+            icebreak_discord_proto::gifs::LOCALE
         );
         self.json(self.request(Method::GET, &path)).await
     }
@@ -1609,8 +1613,8 @@ impl Api {
         let path = format!(
             "/gifs/search?q={}&media_format={}&locale={}",
             encode(query),
-            crate::gifs::MEDIA_FORMAT,
-            crate::gifs::LOCALE
+            icebreak_discord_proto::gifs::MEDIA_FORMAT,
+            icebreak_discord_proto::gifs::LOCALE
         );
         self.json(self.request(Method::GET, &path)).await
     }
@@ -1620,7 +1624,7 @@ impl Api {
         let path = format!(
             "/gifs/suggest?q={}&limit={limit}&locale={}",
             encode(query),
-            crate::gifs::LOCALE
+            icebreak_discord_proto::gifs::LOCALE
         );
         self.json(self.request(Method::GET, &path)).await
     }
@@ -1817,8 +1821,8 @@ impl Api {
     }
 
     /// Changes this account's notification settings for a server, or with
-    /// [`crate::ready::PRIVATE`] its DMs, by `body`, a partial settings
-    /// object; see [`crate::notifications::Change::body`]. Discord answers
+    /// [`icebreak_discord_proto::ready::PRIVATE`] its DMs, by `body`, a partial settings
+    /// object; see [`icebreak_discord_proto::notifications::Change::body`]. Discord answers
     /// with USER_GUILD_SETTINGS_UPDATE too.
     pub async fn guild_settings(&self, guild: &str, body: &Value) -> Result<()> {
         let path = format!("/users/@me/guilds/{guild}/settings");
@@ -1829,7 +1833,7 @@ impl Api {
 
     /// Changes this account's settings for one or more servers, never its
     /// DMs, by `body`, `{"guilds": {"<id>": <partial settings>}}`, as
-    /// Discord's client does; see [`crate::notifications::flags_body`].
+    /// Discord's client does; see [`icebreak_discord_proto::notifications::flags_body`].
     /// Discord answers with USER_GUILD_SETTINGS_UPDATE for each server.
     pub async fn guilds_settings(&self, body: &Value) -> Result<()> {
         self.json(with_json(
@@ -2471,14 +2475,14 @@ impl Api {
     }
 
     /// What authorizing an application would do, as Discord's client asks
-    /// before showing it; `query` is [`crate::oauth::Request::preview_query`].
+    /// before showing it; `query` is [`icebreak_discord_proto::oauth::Request::preview_query`].
     pub async fn oauth_preview(&self, query: &str) -> Result<Value> {
         let path = format!("/oauth2/authorize?{query}");
         self.json(self.request(Method::GET, &path)).await
     }
 
     /// Authorizes an application, with the query
-    /// [`crate::oauth::Request::authorize_query`] makes, in the server
+    /// [`icebreak_discord_proto::oauth::Request::authorize_query`] makes, in the server
     /// `guild` when it installs to one, with a bot's `permissions`; the
     /// answer says where Discord sends the person next.
     pub async fn authorize_oauth(
@@ -2501,7 +2505,7 @@ impl Api {
 
     /// Joins a server by an invite, from this gateway `session`, as
     /// Discord's client does; `context` says where, as
-    /// [`crate::invite::Preview::context`] makes it. Discord may ask for a
+    /// [`icebreak_discord_proto::invite::Preview::context`] makes it. Discord may ask for a
     /// [`Captcha`] first, whose solution goes with the next try.
     pub async fn accept_invite(
         &self,
@@ -2706,11 +2710,13 @@ impl Api {
     }
 
     /// Discord's own soundboard sounds, which every account may play.
-    pub async fn default_soundboard_sounds(&self) -> Result<Vec<crate::soundboard::Sound>> {
+    pub async fn default_soundboard_sounds(
+        &self,
+    ) -> Result<Vec<icebreak_discord_proto::soundboard::Sound>> {
         let sounds = self
             .json(self.request(Method::GET, "/soundboard-default-sounds"))
             .await?;
-        Ok(crate::soundboard::parse_all(&sounds))
+        Ok(icebreak_discord_proto::soundboard::parse_all(&sounds))
     }
 
     /// Plays `sound` in the call `channel`, as Discord's client does: with
@@ -2720,7 +2726,7 @@ impl Api {
     pub async fn send_soundboard_sound(
         &self,
         channel: &str,
-        sound: &crate::soundboard::Sound,
+        sound: &icebreak_discord_proto::soundboard::Sound,
     ) -> Result<()> {
         let path = format!("/channels/{channel}/send-soundboard-sound");
         let mut body = json!({
@@ -2912,7 +2918,7 @@ impl Api {
         self.execute(request).await.map(drop)
     }
 
-    /// Sends a request within Discord's rate limits; see [`crate::limits`].
+    /// Sends a request within Discord's rate limits; see [`icebreak_discord_proto::limits`].
     /// A 429 means Discord didn't act on it, so it goes once more after the
     /// wait Discord asks for. When [`Self::with_captcha`] is set, a Discord
     /// hCaptcha refusal opens in the browser and retries with its solution.
@@ -3425,8 +3431,8 @@ fn allowed(url: &str) -> Result<()> {
         .is_some_and(|path| path.starts_with('/'));
     if !discord_file(url)
         && !test_file
-        && !crate::gifs::provider_media(url)
-        && !crate::activity::outside_picture(url)
+        && !icebreak_discord_proto::gifs::provider_media(url)
+        && !icebreak_discord_proto::activity::outside_picture(url)
     {
         bail!("not a Discord file");
     }

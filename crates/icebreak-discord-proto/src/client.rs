@@ -31,7 +31,7 @@ pub const TEST_TOKEN: &str = "icebreak-test-token";
 
 /// The token of a second account on the test server, which the fake answers
 /// as Bea, beside Alice: see `ICEBREAK_DISCORD_TEST_SECOND_ACCOUNT` in
-/// [`crate::token`].
+/// `icebreak_discord_api::token`.
 pub const TEST_SECOND_TOKEN: &str = "icebreak-test-token-two";
 
 /// The Firefox release Icebreak claims to be: one behind the newest, as most
@@ -91,25 +91,25 @@ fn build_number() -> u64 {
 }
 
 /// Whether the current build number was read this run.
-pub(crate) fn knows_build_number() -> bool {
+pub fn knows_build_number() -> bool {
     LEARNED.load(Ordering::Relaxed)
 }
 
 /// Whether a build number read from the page is known: this run, or kept
 /// from the last time it was read.
-pub(crate) fn has_build_number() -> bool {
+pub fn has_build_number() -> bool {
     BUILD_NUMBER.load(Ordering::Relaxed) != 0
 }
 
 /// Takes the build number kept from the last time the page was read,
 /// unless one was read this run.
-pub(crate) fn recall_build_number(number: u64) {
+pub fn recall_build_number(number: u64) {
     let _ = BUILD_NUMBER.compare_exchange(0, number, Ordering::Relaxed, Ordering::Relaxed);
 }
 
 /// Takes the build number from the start of the web client's page, which
 /// sets it in `GLOBAL_ENV`. Returns whether the page had one.
-pub(crate) fn learn_build_number(page: &[u8]) -> bool {
+pub fn learn_build_number(page: &[u8]) -> bool {
     const KEY: &[u8] = br#""BUILD_NUMBER":""#;
     let Some(at) = page.windows(KEY.len()).position(|window| window == KEY) else {
         return false;
@@ -132,7 +132,7 @@ pub(crate) fn learn_build_number(page: &[u8]) -> bool {
 }
 
 /// The build number known now: the one read from the page, or 0.
-pub(crate) fn known_build_number() -> u64 {
+pub fn known_build_number() -> u64 {
     BUILD_NUMBER.load(Ordering::Relaxed)
 }
 

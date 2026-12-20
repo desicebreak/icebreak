@@ -3,10 +3,10 @@ use std::io::{Read, Seek};
 use serde_json::json;
 
 use super::{media::write_bytes, *};
-use crate::{
+use crate::service::{Account, Conversation};
+use icebreak_discord_proto::{
     marked::{ChannelMarks, MarkedServer, ServerMarks},
     ready::{Channel, Server},
-    service::{Account, Conversation},
 };
 
 const KEY: Key = [1; 32];
@@ -123,15 +123,18 @@ fn keeps_the_account_messages_and_pictures_for_their_login() {
         ..Default::default()
     };
     save_profile("10", "2", &bob("Bobby"));
-    save_profile(crate::ready::PRIVATE, "2", &bob("Bob"));
+    save_profile(icebreak_discord_proto::ready::PRIVATE, "2", &bob("Bob"));
     assert_eq!(profile("10", "2"), Some(bob("Bobby")));
-    assert_eq!(profile(crate::ready::PRIVATE, "2"), Some(bob("Bob")));
+    assert_eq!(
+        profile(icebreak_discord_proto::ready::PRIVATE, "2"),
+        Some(bob("Bob"))
+    );
     assert_eq!(profile("11", "2"), None);
     assert_eq!(profile("10", "../2"), None);
 
     // The favourite GIFs.
     assert_eq!(favorite_gifs(), None);
-    let favorite = crate::gifs::Favorite {
+    let favorite = icebreak_discord_proto::gifs::Favorite {
         url: "https://klipy.com/gifs/cat-1".into(),
         src: "https://static.klipy.com/cat.webp".into(),
         width: 200,
@@ -245,11 +248,11 @@ fn keeps_the_account_messages_and_pictures_for_their_login() {
     };
     keep_gif_home_answer(&home);
     assert_eq!(gif_home_answer(), Some(home));
-    let packs = vec![crate::stickers::Collection {
+    let packs = vec![icebreak_discord_proto::stickers::Collection {
         id: "1".into(),
         name: "Wumpus".into(),
         cover: String::new(),
-        stickers: vec![crate::stickers::Sticker {
+        stickers: vec![icebreak_discord_proto::stickers::Sticker {
             id: "10".into(),
             name: "Wave".into(),
             format: 1,

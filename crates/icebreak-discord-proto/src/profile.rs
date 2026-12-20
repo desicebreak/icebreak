@@ -40,7 +40,7 @@ pub struct Profile {
     #[serde(default)]
     pub badges: Vec<Badge>,
     /// The SKU of the profile effect they equip, which
-    /// [`crate::service::Discord::profile_effect`] describes.
+    /// `icebreak_discord_api::service::Discord::profile_effect` describes.
     #[serde(default)]
     pub effect: Option<String>,
     /// The two colours of their profile's theme, a Nitro setting: the card's
@@ -54,14 +54,14 @@ pub struct Profile {
     #[serde(default)]
     pub connections: Vec<Connection>,
     /// The widgets on their board, whose games only
-    /// [`Discord::name_widgets`](crate::service::Discord::name_widgets) names.
+    /// `Discord::name_widgets` names.
     #[serde(default)]
     pub widgets: Vec<crate::widgets::Widget>,
     /// Where their wishlist is, if they have one that's said.
     #[serde(default)]
     pub wishlist: Option<crate::wishlist::Place>,
     /// The SKU of the profile frame they equip, whose layers
-    /// [`crate::service::Discord::profile_frame`] gives.
+    /// `icebreak_discord_api::service::Discord::profile_frame` gives.
     #[serde(default)]
     pub frame: Option<String>,
 }
@@ -217,7 +217,7 @@ pub fn recent_entries(value: &Value) -> Vec<RecentEntry> {
                         .as_str()
                         .and_then(crate::activity::application_icon)
                         .map(String::from),
-                    streak: streak(entry, crate::service::now_ms()),
+                    streak: streak(entry, crate::snapshot::now_ms()),
                     ..Default::default()
                 }),
                 _ => None,

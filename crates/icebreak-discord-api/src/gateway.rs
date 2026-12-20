@@ -35,7 +35,7 @@ use tokio_tungstenite::{
     },
 };
 
-use crate::{client, event::Event, websocket};
+use icebreak_discord_proto::{client, event::Event, websocket};
 
 const URL: &str = "wss://gateway.discord.gg";
 /// What the web client asks of the gateway: JSON, compressed as one zlib
@@ -251,7 +251,7 @@ pub struct Gateway {
     members_held: HashMap<String, Instant>,
     /// Discord's geographic ranking for this gateway session.
     voice_regions: Vec<String>,
-    voice_ranking: Option<crate::voice_regions::Ranking>,
+    voice_ranking: Option<icebreak_discord_voice_net::voice_regions::Ranking>,
 }
 
 impl Drop for Gateway {
@@ -299,7 +299,7 @@ fn voice_state(
 
 impl Gateway {
     /// Connects and identifies with `presence`, see
-    /// [`crate::settings::presence`], returning the gateway and the READY
+    /// [`icebreak_discord_proto::settings::presence`], returning the gateway and the READY
     /// payload. Refuses with [`TooManyIdentifies`] when `reconnects` has
     /// identified too often.
     pub async fn connect(
@@ -322,7 +322,8 @@ impl Gateway {
         let (mut gateway, ready) =
             Self::connect_to(&url, token, presence, client_state, reconnects, limiter).await?;
         if test_server.is_none() {
-            gateway.voice_ranking = Some(crate::voice_regions::Ranking::start());
+            gateway.voice_ranking =
+                Some(icebreak_discord_voice_net::voice_regions::Ranking::start());
         }
         Ok((gateway, ready))
     }
@@ -479,7 +480,7 @@ impl Gateway {
             );
         };
         if self.voice_ranking.is_some() {
-            crate::voice_regions::with_regions(set_regions);
+            icebreak_discord_voice_net::voice_regions::with_regions(set_regions);
         } else {
             set_regions(None);
         }
@@ -488,7 +489,7 @@ impl Gateway {
     /// Subscribes to a server while one of its channels is on screen, as the
     /// web client does. Large servers send their messages only to subscribers.
     /// With a channel, Discord also sends that channel's member list, the
-    /// ranges of rows given (see [`crate::member_list::ranges`]), as
+    /// ranges of rows given (see [`icebreak_discord_proto::member_list::ranges`]), as
     /// GUILD_MEMBER_LIST_UPDATE.
     pub async fn subscribe(
         &mut self,
@@ -647,7 +648,11 @@ impl Gateway {
         let Some(guild) = data["meta"]["guild_id"].as_str() else {
             return;
         };
-        let wait = crate::limits::sent_seconds(wait, Duration::from_secs(1), MEMBERS_HELD);
+        let wait = icebreak_discord_proto::limits::sent_seconds(
+            wait,
+            Duration::from_secs(1),
+            MEMBERS_HELD,
+        );
         self.members_held
             .insert(guild.to_owned(), Instant::now() + wait);
     }
@@ -805,7 +810,7 @@ impl Connection {
                 let data = message.get_mut("d").map(Value::take).unwrap_or(Value::Null);
                 match event {
                     Event::Ready => {
-                        if let Some(token) = crate::ready::auth_token(&data) {
+                        if let Some(token) = icebreak_discord_proto::ready::auth_token(&data) {
                             token.clone_into(&mut self.token);
                         }
                         self.session_id = data["session_id"].as_str().map(str::to_owned);
@@ -862,7 +867,7 @@ impl Connection {
         let interval = hello["d"]["heartbeat_interval"]
             .as_u64()
             .context("Discord's gateway sent no heartbeat interval")?;
-        self.interval = crate::limits::sent_seconds(
+        self.interval = icebreak_discord_proto::limits::sent_seconds(
             interval as f64 / 1000.0,
             Duration::from_millis(100),
             Duration::from_secs(300),

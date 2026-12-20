@@ -5,7 +5,7 @@ use std::sync::RwLock;
 use serde_json::Value;
 
 use super::Live;
-use crate::{
+use icebreak_discord_proto::{
     event::Event,
     message::{self, Message, Names},
     ready::PRIVATE,
@@ -88,13 +88,15 @@ pub(super) fn live_events(
             .as_str()
             .map(|guild| Live::ServerSettings {
                 guild: guild.to_owned(),
-                settings: Box::new(crate::server_settings::parse_guild(data)),
+                settings: Box::new(icebreak_discord_proto::server_settings::parse_guild(data)),
             })
             .into_iter()
             .collect(),
         Event::GuildRoleCreate | Event::GuildRoleUpdate => data["guild_id"]
             .as_str()
-            .zip(crate::server_settings::parse_role(&data["role"]))
+            .zip(icebreak_discord_proto::server_settings::parse_role(
+                &data["role"],
+            ))
             .map(|(guild, role)| Live::ServerRole {
                 guild: guild.to_owned(),
                 role: Box::new(role),
@@ -118,7 +120,7 @@ pub(super) fn live_events(
                     .as_array()
                     .into_iter()
                     .flatten()
-                    .filter_map(crate::server_settings::parse_sticker)
+                    .filter_map(icebreak_discord_proto::server_settings::parse_sticker)
                     .collect(),
             })
             .into_iter()
@@ -127,12 +129,12 @@ pub(super) fn live_events(
             .as_str()
             .map(|guild| Live::SoundboardSounds {
                 guild: guild.to_owned(),
-                sounds: crate::soundboard::parse_all(&data["soundboard_sounds"]),
+                sounds: icebreak_discord_proto::soundboard::parse_all(&data["soundboard_sounds"]),
             })
             .into_iter()
             .collect(),
         Event::GuildSoundboardSoundCreate | Event::GuildSoundboardSoundUpdate => {
-            crate::soundboard::parse(data)
+            icebreak_discord_proto::soundboard::parse(data)
                 .map(Live::SoundboardSound)
                 .into_iter()
                 .collect()
@@ -146,16 +148,18 @@ pub(super) fn live_events(
             })
             .into_iter()
             .collect(),
-        Event::VoiceChannelEffectSend => crate::soundboard::played(data)
+        Event::VoiceChannelEffectSend => icebreak_discord_proto::soundboard::played(data)
             .map(Live::SoundPlayed)
             .into_iter()
             .collect(),
         Event::GuildBanAdd | Event::GuildBanRemove => data["guild_id"]
             .as_str()
-            .zip(crate::server_settings::parse_banned_user(&data["user"]))
+            .zip(icebreak_discord_proto::server_settings::parse_banned_user(
+                &data["user"],
+            ))
             .map(|(guild, user)| Live::ServerBan {
                 guild: guild.to_owned(),
-                ban: Box::new(crate::server_settings::Ban { user, reason: None }),
+                ban: Box::new(icebreak_discord_proto::server_settings::Ban { user, reason: None }),
                 banned: *event == Event::GuildBanAdd,
             })
             .into_iter()
@@ -296,10 +300,12 @@ pub(super) fn live_events(
         // used, changed here or by another client.
         Event::UserSettingsProtoUpdate if data["settings"]["type"] == 2 => {
             let proto = data["settings"]["proto"].as_str().unwrap_or_default();
-            let favorites = crate::gifs::read_favorites(proto).map(Live::FavoriteGifs);
-            let places = crate::frecency::read_places(proto).map(Live::PlacesUsed);
-            let sounds = crate::soundboard::read_favorites(proto).map(Live::FavoriteSounds);
-            let emojis = crate::frecency::read_emojis(proto).map(Live::Emojis);
+            let favorites =
+                icebreak_discord_proto::gifs::read_favorites(proto).map(Live::FavoriteGifs);
+            let places = icebreak_discord_proto::frecency::read_places(proto).map(Live::PlacesUsed);
+            let sounds =
+                icebreak_discord_proto::soundboard::read_favorites(proto).map(Live::FavoriteSounds);
+            let emojis = icebreak_discord_proto::frecency::read_emojis(proto).map(Live::Emojis);
             favorites
                 .into_iter()
                 .chain(places)

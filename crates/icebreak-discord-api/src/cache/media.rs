@@ -215,7 +215,8 @@ fn picture_file(url: &str) -> Option<KeptPicture> {
     let path = format!("/{path}");
     let proxied = host == "media.discordapp.net"
         || host.starts_with("images-ext-") && host.ends_with(".discordapp.net")
-        || crate::client::test_server().is_some_and(|server| url.starts_with(server));
+        || icebreak_discord_proto::client::test_server()
+            .is_some_and(|server| url.starts_with(server));
     let public = PICTURE_PATHS.iter().any(|kept| path.starts_with(kept));
     let name = hash(&unsigned(url));
     if public {

@@ -30,7 +30,7 @@ const DETECTED_MOST: usize = 50;
 /// every half second against the test server, where detection runs only
 /// for tests that ask for it, so they don't wait out the scans.
 fn interval() -> Duration {
-    if crate::client::test_server().is_some() {
+    if icebreak_discord_proto::client::test_server().is_some() {
         Duration::from_millis(500)
     } else {
         Duration::from_secs(15)
@@ -45,7 +45,9 @@ pub(crate) fn start(
     let custom = std::env::var_os("ICEBREAK_DISCORD_GAMES_FILE").map(PathBuf::from);
     let isolated_cache = std::env::var_os("ICEBREAK_DISCORD_GAMES_CACHE").is_some();
     let disabled = std::env::var_os("ICEBREAK_DISCORD_GAME_DETECTION").is_some_and(|v| v == "0")
-        || (crate::client::test_server().is_some() && custom.is_none() && !isolated_cache);
+        || (icebreak_discord_proto::client::test_server().is_some()
+            && custom.is_none()
+            && !isolated_cache);
     if disabled || System::new().is_err() {
         return receiver;
     }

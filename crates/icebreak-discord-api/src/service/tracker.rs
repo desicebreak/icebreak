@@ -13,7 +13,7 @@ use super::{
     Account, BlockedUser, Conversation, DO_NOT_DISTURB, Friend, FriendRequest, GroupMemberAvatar,
     Live, Preview, Snapshot, Status, VoiceMember, VoiceServer, marks::Published, now_ms, server,
 };
-use crate::{
+use icebreak_discord_proto::{
     activity::{self, Activities},
     event::Event,
     marked::{MarkedServer, ServerMarks},
@@ -23,8 +23,8 @@ use crate::{
     settings::{self, CustomStatus},
     stream::{self, StreamServer},
     unread::Unreads,
-    voice::VOICE_PRESENCE,
 };
+use icebreak_discord_voice_net::voice::VOICE_PRESENCE;
 
 /// Relationship types: a friend, someone blocked, and friend requests to and
 /// from this account.
@@ -177,7 +177,7 @@ pub(super) struct Tracker {
     friends_since: HashMap<String, u64>,
     /// The server list's order and folders, from the settings.
     server_list: Arc<settings::ServerList>,
-    favorites: Arc<crate::favorites::Favorites>,
+    favorites: Arc<icebreak_discord_proto::favorites::Favorites>,
     /// This account's status and custom status, from its settings.
     pub(super) status: String,
     pub(super) custom_status: Option<CustomStatus>,
@@ -203,10 +203,10 @@ pub(super) struct Tracker {
     /// the two together as its own profile shows them.
     here: Vec<Value>,
     elsewhere: Vec<Value>,
-    own_activities: crate::activity::Activities,
+    own_activities: icebreak_discord_proto::activity::Activities,
     /// The soundboard's volume and join sounds, from the settings.
     soundboard_volume: Option<f32>,
-    join_sounds: Arc<[crate::soundboard::JoinSound]>,
+    join_sounds: Arc<[icebreak_discord_proto::soundboard::JoinSound]>,
     /// Friend requests by user id: whether each came to this account, whether
     /// Discord took it for spam, and when it was sent.
     requests: HashMap<String, (bool, bool, String)>,
@@ -231,7 +231,7 @@ fn start_time(value: &Value) -> Option<u64> {
         Value::String(text) => text
             .parse()
             .ok()
-            .or_else(|| crate::message::iso_ms(text).map(|ms| ms / 1000)),
+            .or_else(|| icebreak_discord_proto::message::iso_ms(text).map(|ms| ms / 1000)),
         _ => None,
     }
     .filter(|seconds| *seconds > 0)
@@ -271,7 +271,7 @@ impl Tracker {
         ready: &Value,
         names: Arc<RwLock<Names>>,
         cached_servers: &[MarkedServer],
-        cached_unreads: Option<&crate::unread::SavedUnreads>,
+        cached_unreads: Option<&icebreak_discord_proto::unread::SavedUnreads>,
     ) -> Self {
         let mut tracker = Self {
             me,
@@ -417,7 +417,8 @@ impl Tracker {
     /// Takes in the list of this account's sessions; returns whether what it
     /// shows it doing changed.
     fn sessions(&mut self, sessions: &Value) -> bool {
-        self.elsewhere = crate::activity::elsewhere(sessions, self.session.as_deref());
+        self.elsewhere =
+            icebreak_discord_proto::activity::elsewhere(sessions, self.session.as_deref());
         self.own_activities_changed()
     }
 
@@ -429,7 +430,7 @@ impl Tracker {
     }
 
     fn own_activities_changed(&mut self) -> bool {
-        let shown = crate::activity::own(&self.here, &self.elsewhere);
+        let shown = icebreak_discord_proto::activity::own(&self.here, &self.elsewhere);
         let changed = shown != self.own_activities;
         if changed {
             self.own_activities = shown;
@@ -655,8 +656,9 @@ impl Tracker {
                 else {
                     return false;
                 };
-                server.stickers =
-                    std::sync::Arc::new(crate::stickers::parse_all(&data["stickers"]));
+                server.stickers = std::sync::Arc::new(icebreak_discord_proto::stickers::parse_all(
+                    &data["stickers"],
+                ));
                 true
             }
             // Carries the server's own fields, without its channels or members.
@@ -1421,7 +1423,8 @@ impl Tracker {
     pub(super) fn put_previews(&mut self, found: &Value) -> bool {
         let mut changed = false;
         for entry in found.as_array().into_iter().flatten() {
-            if let Some(message) = crate::message::parse(&entry["message_preview"]) {
+            if let Some(message) = icebreak_discord_proto::message::parse(&entry["message_preview"])
+            {
                 changed |= self.preview(&message);
             }
         }
@@ -1490,7 +1493,8 @@ impl Tracker {
     /// Learns where someone is signed in from a presence, writing the names
     /// only when it moved: a big server sends presences all the time.
     fn platforms(&self, user: &str, presence: &Value) {
-        let platforms = crate::message::Platforms::parse(&presence["client_status"]);
+        let platforms =
+            icebreak_discord_proto::message::Platforms::parse(&presence["client_status"]);
         if self.read_names().platforms(user).unwrap_or_default() != platforms {
             self.write_names()
                 .learn_platforms(user, &presence["client_status"]);
@@ -1611,7 +1615,7 @@ impl Tracker {
             self.nsfw_commands_in_dms = offered;
         }
         self.favorite_settings(encoded);
-        let soundboard = crate::soundboard::read_settings(encoded);
+        let soundboard = icebreak_discord_proto::soundboard::read_settings(encoded);
         if let Some(volume) = soundboard.volume {
             self.soundboard_volume = Some(volume);
         }
@@ -1626,7 +1630,7 @@ impl Tracker {
     }
 
     pub(super) fn favorite_settings(&mut self, encoded: &str) {
-        if let Ok(Some(favorites)) = crate::favorites::read(encoded)
+        if let Ok(Some(favorites)) = icebreak_discord_proto::favorites::read(encoded)
             && *self.favorites != favorites
         {
             self.favorites = Arc::new(favorites);
@@ -1795,7 +1799,7 @@ impl Tracker {
         // its own `since`, and a block needs none.
         let since = relationship["since"]
             .as_str()
-            .and_then(crate::message::iso_ms);
+            .and_then(icebreak_discord_proto::message::iso_ms);
         let Some(kind) = relationship["type"].as_u64() else {
             if let Some(since) = since
                 && self.friends.iter().any(|friend| friend == id)
@@ -2347,8 +2351,9 @@ impl Tracker {
             let roles = self.my_roles.get(&server.id).map_or(&[][..], Vec::as_slice);
             let owner = server.owner_id.as_deref() == Some(self.me.as_str());
             let member_flags = self.my_member_flags.get(&server.id).copied();
-            let bypass = member_flags
-                .is_some_and(|flags| flags & crate::onboarding::BYPASSES_VERIFICATION != 0);
+            let bypass = member_flags.is_some_and(|flags| {
+                flags & icebreak_discord_proto::onboarding::BYPASSES_VERIFICATION != 0
+            });
             let pending =
                 !owner && !bypass && self.my_pending.get(&server.id).copied().unwrap_or(false);
             // Discord's client takes a member back to onboarding only once
@@ -2357,8 +2362,8 @@ impl Tracker {
             let onboarding_needed = !owner
                 && server.onboarding
                 && member_flags.is_some_and(|flags| {
-                    flags & crate::onboarding::STARTED_ONBOARDING != 0
-                        && flags & crate::onboarding::COMPLETED_ONBOARDING == 0
+                    flags & icebreak_discord_proto::onboarding::STARTED_ONBOARDING != 0
+                        && flags & icebreak_discord_proto::onboarding::COMPLETED_ONBOARDING == 0
                 });
             let timeout = names
                 .timed_out_until(&server.id, &self.me)
@@ -2484,6 +2489,19 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    /// Base64 settings holding only a server order: each folder's servers, a
+    /// server outside a folder as a folder of one.
+    fn write_server_order(folders: &[&[u64]]) -> String {
+        let entries: Vec<_> = folders
+            .iter()
+            .map(|servers| settings::Folder {
+                servers: servers.iter().map(u64::to_string).collect(),
+                ..settings::Folder::default()
+            })
+            .collect();
+        settings::write_server_list(&entries).unwrap()
+    }
 
     /// The voice server says who is in the call where the gateway's voice
     /// states miss them; the gateway's state, once it comes, stands.
@@ -2920,7 +2938,7 @@ mod tests {
                 "user_id": "1",
                 "roles": [],
                 "pending": true,
-                "flags": crate::onboarding::STARTED_ONBOARDING
+                "flags": icebreak_discord_proto::onboarding::STARTED_ONBOARDING
             }]]
         });
         let mut tracker = Tracker::from_ready("1".into(), &ready, Default::default());
@@ -2935,7 +2953,7 @@ mod tests {
                 "user": {"id": "1"},
                 "roles": ["20"],
                 "pending": false,
-                "flags": crate::onboarding::COMPLETED_ONBOARDING
+                "flags": icebreak_discord_proto::onboarding::COMPLETED_ONBOARDING
             }),
         );
         let updated = tracker.snapshot();
@@ -3210,7 +3228,7 @@ mod tests {
 
     #[test]
     fn favorites_follow_ready_and_partial_updates() {
-        let encoded = crate::favorites::change("", 42, 0, true, false)
+        let encoded = icebreak_discord_proto::favorites::change("", 42, 0, true, false)
             .unwrap()
             .unwrap();
         let ready = json!({"user": {"id": "1", "username": "me"}, "guilds": [], "user_settings_proto": encoded});
@@ -3228,7 +3246,7 @@ mod tests {
         );
         tracker.apply(&Event::UserSettingsProtoUpdate, &json!({"settings": {"type": 1, "proto": settings::encode_status(&settings::write_custom(&[], None, 1))}, "partial": true}));
         assert!(Arc::ptr_eq(&before, &tracker.snapshot().favorites));
-        let cleared = crate::favorites::change(&encoded, 42, 0, false, false)
+        let cleared = icebreak_discord_proto::favorites::change(&encoded, 42, 0, false, false)
             .unwrap()
             .unwrap();
         tracker.apply(
@@ -3251,7 +3269,7 @@ mod tests {
             ],
             // Charlie on its own, then a folder of Alpha and Delta; Bravo is
             // missing, as a server joined from another client may be.
-            "user_settings_proto": settings::write_server_order(&[&[30], &[10, 40]]),
+            "user_settings_proto": write_server_order(&[&[30], &[10, 40]]),
         });
         let mut tracker = Tracker::from_ready("1".into(), &ready, Default::default());
         let order = |tracker: &Tracker| -> Vec<String> {
@@ -3275,7 +3293,7 @@ mod tests {
         tracker.apply(
             &Event::UserSettingsProtoUpdate,
             &json!({"settings": {"type": 1, "proto":
-                settings::write_server_order(&[&[40], &[50], &[30], &[20], &[10]])}}),
+                write_server_order(&[&[40], &[50], &[30], &[20], &[10]])}}),
         );
         assert_eq!(
             order(&tracker),
@@ -3334,7 +3352,7 @@ mod tests {
         tracker.apply(
             &Event::UserSettingsProtoUpdate,
             &json!({"settings": {"type": 1, "proto":
-                settings::write_server_order(&[&[10], &[20], &[30], &[40], &[50]])}}),
+                write_server_order(&[&[10], &[20], &[30], &[40], &[50]])}}),
         );
         assert!(!tracker.restore_server_list(change));
         assert_eq!(
@@ -3760,7 +3778,7 @@ mod tests {
         assert_eq!(wanted, ["20", "21"]);
         assert!(tracker.previews_wanted().is_empty());
         let message = |id: &str, content: &str| {
-            crate::message::parse(&json!({
+            icebreak_discord_proto::message::parse(&json!({
                 "id": id, "channel_id": "20", "content": content,
                 "author": {"id": "2", "username": "ann"},
             }))
@@ -3987,7 +4005,7 @@ mod tests {
 
     #[test]
     fn a_thread_goes_quiet_after_its_archive_duration_without_activity() {
-        use crate::message::snowflake_at;
+        use icebreak_discord_proto::message::snowflake_at;
         let now = now_ms() / 1000 * 1000;
         let hour = 3_600_000;
         let iso = |ms: u64| {

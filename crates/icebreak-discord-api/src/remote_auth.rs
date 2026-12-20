@@ -34,8 +34,8 @@ use tokio_tungstenite::tungstenite::{
 use crate::{
     api::Api,
     captcha::{self, Captcha},
-    client, ready, websocket,
 };
+use icebreak_discord_proto::{client, ready, websocket};
 
 type Socket =
     tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;

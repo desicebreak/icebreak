@@ -26,9 +26,9 @@ use crate::{
     call_stats::PING_EVERY,
     congestion::{self, Controller},
     rtp::{self, Assembler, Codec, Orientation, Packetizer},
-    stream::{self, StreamServer},
     voice_connection::{Connection, Identity, lock, receive, send_json},
 };
+use icebreak_discord_proto::stream::{self, StreamServer};
 
 /// How often a stream asks for a keyframe while frames are lost, and how
 /// often it makes one when asked: at most one a half second, whichever side
@@ -1086,7 +1086,7 @@ impl Sent {
     }
 
     fn record_send(&mut self, result: std::io::Result<usize>) -> std::io::Result<bool> {
-        let sent = crate::net::udp_packet_sent(result)?;
+        let sent = icebreak_discord_proto::net::udp_packet_sent(result)?;
         if !sent {
             self.send_buffer_drops += 1;
         }

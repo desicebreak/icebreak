@@ -11,9 +11,9 @@ use tokio::{
 };
 
 use super::{server, tracker::Tracker};
-use crate::{
+use crate::gateway::{Dispatch, Gateway};
+use icebreak_discord_proto::{
     event::Event,
-    gateway::{Dispatch, Gateway},
     stream::{self, Opening, StreamServer},
 };
 

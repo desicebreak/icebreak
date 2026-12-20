@@ -38,11 +38,13 @@ use crate::{
         DiscordDb, LRU_MESSAGE, LRU_PROFILE, META_ACCOUNT, META_BUILD_NUMBER, META_FAVORITE_GIFS,
         META_GIF_HOME, META_STICKER_PACKS,
     },
+    service::{Snapshot, Status},
+};
+use icebreak_discord_proto::{
     member_list::MemberList,
     message::{Message, Names, SavedNames},
     profile::Profile,
     ready::ClientState,
-    service::{Snapshot, Status},
     unread::SavedUnreads,
 };
 
@@ -156,7 +158,7 @@ pub struct KeptHomeGif {
 pub struct KeptStickerPacks {
     /// When Discord's answer came, in Unix milliseconds.
     pub fetched: u64,
-    pub packs: Vec<crate::stickers::Collection>,
+    pub packs: Vec<icebreak_discord_proto::stickers::Collection>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -247,21 +249,21 @@ pub(crate) fn keep_build_number(number: u64) {
 }
 
 /// The favourite GIFs kept for this login.
-pub fn favorite_gifs() -> Option<Vec<crate::gifs::Favorite>> {
+pub fn favorite_gifs() -> Option<Vec<icebreak_discord_proto::gifs::Favorite>> {
     let db = db()?;
     let settings: String =
         read_sealed_kv(&db, &db.meta, META_FAVORITE_GIFS, "saved favourite GIFs")?;
-    crate::gifs::read_favorites(&settings)
+    icebreak_discord_proto::gifs::read_favorites(&settings)
 }
 
 /// Keeps the favourite GIFs for this login.
-pub fn keep_favorite_gifs(favorites: &[crate::gifs::Favorite]) {
+pub fn keep_favorite_gifs(favorites: &[icebreak_discord_proto::gifs::Favorite]) {
     let Some(db) = db() else { return };
     if let Err(error) = write_sealed_kv(
         &db,
         &db.meta,
         META_FAVORITE_GIFS,
-        &crate::gifs::write_favorites(favorites),
+        &icebreak_discord_proto::gifs::write_favorites(favorites),
     ) {
         tracing::warn!(%error, "could not save the favourite GIFs");
     }
@@ -298,7 +300,7 @@ pub fn sticker_packs() -> Option<KeptStickerPacks> {
 }
 
 /// Keeps Discord's default sticker packs as they just came, stamped with the time.
-pub fn keep_sticker_packs(packs: Vec<crate::stickers::Collection>) {
+pub fn keep_sticker_packs(packs: Vec<icebreak_discord_proto::stickers::Collection>) {
     let Some(db) = db() else { return };
     let kept = KeptStickerPacks {
         fetched: now(),
@@ -526,7 +528,7 @@ pub fn save_messages(channel: &str, messages: Vec<Message>) {
 fn profile_key(guild: &str, user: &str) -> Option<String> {
     let number = |id: &str| !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_digit());
     match guild {
-        crate::ready::PRIVATE if number(user) => Some(user.to_owned()),
+        icebreak_discord_proto::ready::PRIVATE if number(user) => Some(user.to_owned()),
         _ if number(user) && number(guild) => Some(format!("{user}-{guild}")),
         _ => None,
     }

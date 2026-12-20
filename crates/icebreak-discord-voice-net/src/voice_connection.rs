@@ -20,8 +20,8 @@ use crate::{
     dave::{Dave, Out},
     rtp::{Codec, Transport, TransportMode},
     voice::VOICE_PRESENCE,
-    websocket,
 };
+use icebreak_discord_proto::websocket;
 
 /// The voice gateway version Discord's clients use, as Discord-video-stream
 /// does.
@@ -53,7 +53,7 @@ fn gateway_url(endpoint: &str) -> Result<reqwest::Url> {
 /// The heartbeat interval the voice server asks for, in milliseconds, held
 /// to a sane range.
 fn heartbeat(milliseconds: f64) -> Duration {
-    crate::limits::sent_seconds(
+    icebreak_discord_proto::limits::sent_seconds(
         milliseconds / 1000.0,
         Duration::from_secs(1),
         Duration::from_secs(300),
@@ -287,10 +287,10 @@ async fn discover_waiting(
 }
 
 /// Before discovery, the packets Settings → Advanced → Network sends, if
-/// it's on ([`crate::net`]); nothing otherwise.
+/// it's on ([`icebreak_discord_proto::net`]); nothing otherwise.
 async fn primed(udp: &UdpSocket) {
-    if let Some(prime) = crate::net::prime_setting() {
-        crate::net::prime(udp, &prime).await;
+    if let Some(prime) = icebreak_discord_proto::net::prime_setting() {
+        icebreak_discord_proto::net::prime(udp, &prime).await;
     }
 }
 
@@ -350,7 +350,7 @@ pub(crate) struct Connection {
 impl Connection {
     /// Sends a packet in an established call, tolerating a full local send queue.
     pub async fn send_call_packet(&self, packet: &[u8]) -> std::io::Result<bool> {
-        crate::net::udp_packet_sent(self.udp.send(packet).await)
+        icebreak_discord_proto::net::udp_packet_sent(self.udp.send(packet).await)
     }
 
     /// Identifies, offers `codecs`, and agrees encryption. DAVE starts
@@ -844,7 +844,9 @@ mod tests {
     #[tokio::test]
     async fn priming_follows_the_setting() {
         for on in [false, true] {
-            crate::net::set_prime(on.then(crate::net::Prime::drover));
+            icebreak_discord_proto::net::set_prime(
+                on.then(icebreak_discord_proto::net::Prime::drover),
+            );
             let server = UdpSocket::bind("127.0.0.1:0").await.unwrap();
             let udp = client(server.local_addr().unwrap()).await;
             let started = std::time::Instant::now();
@@ -861,12 +863,12 @@ mod tests {
             }
             if on {
                 assert_eq!(lengths, [1, 1, 74]);
-                assert!(started.elapsed() >= crate::net::DROVER_DELAY);
+                assert!(started.elapsed() >= icebreak_discord_proto::net::DROVER_DELAY);
             } else {
                 assert_eq!(lengths, [74]);
             }
         }
-        crate::net::set_prime(None);
+        icebreak_discord_proto::net::set_prime(None);
     }
 
     #[test]

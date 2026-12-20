@@ -189,7 +189,7 @@ fn named(service: &str, account: &str) -> Result<Entry> {
 /// login can't be kept. With the test server, `ICEBREAK_DISCORD_TEST_NO_KEYRING`
 /// answers as a Linux desktop without a keyring does, until [`keep_in_file`].
 pub fn check() -> Result<()> {
-    if crate::client::test_server().is_some() {
+    if icebreak_discord_proto::client::test_server().is_some() {
         return match std::env::var_os("ICEBREAK_DISCORD_TEST_NO_KEYRING") {
             Some(set) if !set.is_empty() && !TEST_IN_FILE.load(Ordering::Relaxed) => {
                 Err(KeyringTrouble::Missing.into())
@@ -215,7 +215,7 @@ static TEST_IN_FILE: AtomicBool = AtomicBool::new(false);
 /// folder, which only their user reads. The file being there is the choice,
 /// so it holds across restarts, and through a keyring installed since.
 pub fn keep_in_file() -> Result<()> {
-    if crate::client::test_server().is_some() {
+    if icebreak_discord_proto::client::test_server().is_some() {
         TEST_IN_FILE.store(true, Ordering::Relaxed);
         return Ok(());
     }
@@ -235,7 +235,7 @@ pub fn keep_in_file() -> Result<()> {
 /// Whether the logins are kept in a file, for the settings to say where they
 /// are.
 pub fn kept_in_file() -> bool {
-    if crate::client::test_server().is_some() {
+    if icebreak_discord_proto::client::test_server().is_some() {
         return TEST_IN_FILE.load(Ordering::Relaxed);
     }
     InFile::chosen().is_some()
@@ -410,10 +410,10 @@ impl Vault for Memory {
 }
 
 /// With the test server, the links last while Icebreak runs. It starts with
-/// [`crate::client::TEST_TOKEN`] linked, not saying how, as a login an earlier
+/// [`icebreak_discord_proto::client::TEST_TOKEN`] linked, not saying how, as a login an earlier
 /// version linked, unless `ICEBREAK_DISCORD_TEST_UNLINKED` is set, which
 /// shows linking against the fake. With
-/// `ICEBREAK_DISCORD_TEST_SECOND_ACCOUNT` set, [`crate::client::TEST_SECOND_TOKEN`]
+/// `ICEBREAK_DISCORD_TEST_SECOND_ACCOUNT` set, [`icebreak_discord_proto::client::TEST_SECOND_TOKEN`]
 /// is linked too, which shows the account switcher with two. With
 /// `ICEBREAK_DISCORD_TEST_LEGACY_ACCOUNT` set, only the login an earlier version
 /// kept is there, which shows an account that has no profile stored yet.
@@ -425,26 +425,36 @@ fn test_vault() -> &'static Memory {
         if set("ICEBREAK_DISCORD_TEST_LEGACY_ACCOUNT") {
             // The login of an install from before there could be several,
             // which the first read moves, with no profile kept for it.
-            let _ = memory.write(ACCOUNT, crate::client::TEST_TOKEN);
+            let _ = memory.write(ACCOUNT, icebreak_discord_proto::client::TEST_TOKEN);
         } else if !set("ICEBREAK_DISCORD_TEST_UNLINKED") {
-            let id = id_of(crate::client::TEST_TOKEN);
-            let _ = link(&memory, crate::client::TEST_TOKEN, true, None);
+            let id = id_of(icebreak_discord_proto::client::TEST_TOKEN);
+            let _ = link(
+                &memory,
+                icebreak_discord_proto::client::TEST_TOKEN,
+                true,
+                None,
+            );
             let _ = describe_in(
                 &memory,
                 &id,
                 "alice",
                 "Alice",
-                &crate::ready::avatar("1400000000000000001", Some("alice1")),
+                &icebreak_discord_proto::ready::avatar("1400000000000000001", Some("alice1")),
             );
             if set("ICEBREAK_DISCORD_TEST_SECOND_ACCOUNT") {
-                let id = id_of(crate::client::TEST_SECOND_TOKEN);
-                let _ = link(&memory, crate::client::TEST_SECOND_TOKEN, false, None);
+                let id = id_of(icebreak_discord_proto::client::TEST_SECOND_TOKEN);
+                let _ = link(
+                    &memory,
+                    icebreak_discord_proto::client::TEST_SECOND_TOKEN,
+                    false,
+                    None,
+                );
                 let _ = describe_in(
                     &memory,
                     &id,
                     "bea",
                     "Bea",
-                    &crate::ready::avatar("1400000000000000099", Some("bea1")),
+                    &icebreak_discord_proto::ready::avatar("1400000000000000099", Some("bea1")),
                 );
             }
         }
@@ -461,7 +471,7 @@ fn with_vault<T>(run: impl FnOnce(&dyn Vault) -> Result<T>) -> Result<T> {
     let _guard = GUARD
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    if crate::client::test_server().is_some() {
+    if icebreak_discord_proto::client::test_server().is_some() {
         run(test_vault())
     } else if let Some(store) = crate::token_store::installed() {
         run(&Installed(store))
@@ -470,7 +480,7 @@ fn with_vault<T>(run: impl FnOnce(&dyn Vault) -> Result<T>) -> Result<T> {
     } else {
         run(&carried::Carried::new(
             Os(SERVICE),
-            Os(crate::legacy::KEYRING_SERVICE),
+            Os(icebreak_discord_proto::legacy::KEYRING_SERVICE),
         ))
     }
 }
@@ -849,7 +859,7 @@ pub fn forget_account(id: &str) -> Result<Option<String>> {
 /// With the test server, always the same one, so what a run kept shows in
 /// the next, as with Discord.
 pub(crate) fn cache_key() -> Result<crate::cache::Key> {
-    if crate::client::test_server().is_some() {
+    if icebreak_discord_proto::client::test_server().is_some() {
         return Ok([7; 32]);
     }
     // Without a keyring the key is in the file with the logins, beside what
@@ -868,7 +878,11 @@ pub(crate) fn cache_key() -> Result<crate::cache::Key> {
         });
     }
     // A key kept under the name an earlier version used moves to this one first.
-    let _ = carried::Carried::new(Os(SERVICE), Os(crate::legacy::KEYRING_SERVICE)).read(CACHE_KEY);
+    let _ = carried::Carried::new(
+        Os(SERVICE),
+        Os(icebreak_discord_proto::legacy::KEYRING_SERVICE),
+    )
+    .read(CACHE_KEY);
     let entry = named(SERVICE, CACHE_KEY)?;
     match entry.get_password() {
         Ok(hex) => {

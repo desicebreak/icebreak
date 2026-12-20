@@ -9,29 +9,7 @@ use tokio::sync::{mpsc, oneshot, watch};
 
 type Activity = Option<Arc<Value>>;
 
-/// The game the account shows it plays.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Playing {
-    pub name: String,
-    /// When it started, in Unix milliseconds, when the game says.
-    pub started_ms: Option<u64>,
-}
-
-impl Playing {
-    /// The game an activity names, if it names one.
-    pub(crate) fn of(activity: &Value) -> Option<Self> {
-        if activity["type"] != 0 {
-            return None;
-        }
-        let name = activity["name"].as_str()?.trim();
-        (!name.is_empty()).then(|| Self {
-            name: name.to_owned(),
-            started_ms: activity
-                .pointer("/timestamps/start")
-                .and_then(Value::as_u64),
-        })
-    }
-}
+pub use icebreak_discord_proto::snapshot::Playing;
 
 /// Runs detection and Rich Presence while `shown` holds, and gives the
 /// activity they make, until the receiver goes.

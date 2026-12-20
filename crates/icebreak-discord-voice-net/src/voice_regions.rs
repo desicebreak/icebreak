@@ -56,12 +56,12 @@ fn tested() -> MutexGuard<'static, Tested> {
 }
 
 /// Measures in the background while a gateway connection lasts.
-pub(crate) struct Ranking {
+pub struct Ranking {
     task: JoinHandle<()>,
 }
 
 impl Ranking {
-    pub(crate) fn start() -> Self {
+    pub fn start() -> Self {
         let task = tokio::spawn(async move {
             let Ok(http) = reqwest::Client::builder()
                 .no_proxy()
@@ -88,7 +88,7 @@ impl Drop for Ranking {
 }
 
 /// Hands `use_regions` the measured ranking, if there is one yet.
-pub(crate) fn with_regions<T>(use_regions: impl FnOnce(Option<&[String]>) -> T) -> T {
+pub fn with_regions<T>(use_regions: impl FnOnce(Option<&[String]>) -> T) -> T {
     use_regions(tested().ranked.as_deref())
 }
 

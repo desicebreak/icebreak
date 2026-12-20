@@ -17,8 +17,10 @@ use tokio::{
 use super::{Live, Snapshot, tracker::Tracker};
 use crate::{
     cache,
-    event::Event,
     gateway::{Dispatch, Gateway},
+};
+use icebreak_discord_proto::{
+    event::Event,
     member_list::{self, ListedMember, MemberList, Presence},
     message::Names,
     ready::PRIVATE,

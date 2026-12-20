@@ -14,10 +14,8 @@ use cookie_store::{Cookie, CookieStore, RawCookie};
 use reqwest::header::HeaderValue;
 use url::Url;
 
-use crate::{
-    client,
-    db::{DiscordDb, META_COOKIES},
-};
+use crate::db::{DiscordDb, META_COOKIES};
+use icebreak_discord_proto::client;
 
 /// The cookies, and the `fjall` database they're persisted in.
 #[derive(Default)]

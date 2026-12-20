@@ -21,13 +21,15 @@ use super::{
 use crate::{
     api::Api,
     cache,
-    event::Event,
     gateway::{Closed, Dispatch, Gateway, Invalidated, Reconnects, TooManyIdentifies},
+    token,
+};
+use icebreak_discord_proto::{
+    event::Event,
     member_list::Presence,
     message::{self, Names},
     ready,
     settings::Away,
-    token,
 };
 
 /// What outlasts a session: the handle's channels and what Icebreak has on screen.
@@ -67,7 +69,7 @@ pub(super) struct Shared {
     /// Version state from the last READY, sent in IDENTIFY's `client_state`.
     pub(super) client_state: ready::ClientState,
     /// Unread and notification state saved beside `client_state` for partial READY.
-    pub(super) saved_unreads: crate::unread::SavedUnreads,
+    pub(super) saved_unreads: icebreak_discord_proto::unread::SavedUnreads,
 }
 
 pub(super) async fn run(
@@ -80,9 +82,9 @@ pub(super) async fn run(
     // With the build number kept from the last start, the web client's page
     // loads beside connecting, rather than before it.
     if let Ok(Some(kept)) = tokio::task::spawn_blocking(crate::cache::build_number).await {
-        crate::client::recall_build_number(kept);
+        icebreak_discord_proto::client::recall_build_number(kept);
     }
-    if crate::client::has_build_number() {
+    if icebreak_discord_proto::client::has_build_number() {
         let api = shared.api.clone();
         tokio::spawn(async move { api.learn_build_number().await });
     }
@@ -91,7 +93,7 @@ pub(super) async fn run(
         let connect = async {
             // Without one kept, the page goes first, so the first identify
             // says the current build.
-            if !crate::client::has_build_number() {
+            if !icebreak_discord_proto::client::has_build_number() {
                 shared.api.learn_build_number().await;
             }
             let playing = *shared.show_game.borrow();
@@ -1180,7 +1182,7 @@ mod tests {
             beside: None,
             heard: None,
             client_state: ready::ClientState::default(),
-            saved_unreads: crate::unread::SavedUnreads::default(),
+            saved_unreads: icebreak_discord_proto::unread::SavedUnreads::default(),
         };
         let (requests, mut received) = mpsc::unbounded_channel();
         let session = tokio::spawn(async move {

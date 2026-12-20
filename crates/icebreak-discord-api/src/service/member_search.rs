@@ -9,10 +9,8 @@ use serde_json::Value;
 use tokio::sync::oneshot;
 
 use super::tracker::Tracker;
-use crate::{
-    event::Event,
-    gateway::{Dispatch, Gateway},
-};
+use crate::gateway::{Dispatch, Gateway};
+use icebreak_discord_proto::event::Event;
 
 /// The most members one search asks for.
 const FOUND: u64 = 10;

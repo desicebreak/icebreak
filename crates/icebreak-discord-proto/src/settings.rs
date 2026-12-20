@@ -283,23 +283,9 @@ fn wrapped_varint(wrapper: &[u8]) -> u64 {
         .unwrap_or_default()
 }
 
-/// Base64 settings holding only a server order: each folder's servers, a
-/// server outside a folder as a folder of one.
-#[cfg(test)]
-pub(crate) fn write_server_order(folders: &[&[u64]]) -> String {
-    let entries: Vec<_> = folders
-        .iter()
-        .map(|servers| Folder {
-            servers: servers.iter().map(u64::to_string).collect(),
-            ..Folder::default()
-        })
-        .collect();
-    write_server_list(&entries).unwrap()
-}
-
 /// Base64 settings holding only a server list. An entry with an empty `id`
 /// is a server outside any folder.
-pub(crate) fn write_server_list(entries: &[Folder]) -> Result<String, std::num::ParseIntError> {
+pub fn write_server_list(entries: &[Folder]) -> Result<String, std::num::ParseIntError> {
     let mut message = Vec::new();
     for entry in entries {
         let mut packed = Vec::with_capacity(entry.servers.len() * size_of::<u64>());
@@ -334,7 +320,7 @@ pub(crate) fn write_server_list(entries: &[Folder]) -> Result<String, std::num::
 
 /// Builds a patch that moves a server. With `before` set, insert beside the
 /// target. Otherwise, put the server into the target's folder.
-pub(crate) fn file_server<'a>(
+pub fn file_server<'a>(
     list: &ServerList,
     joined: impl Iterator<Item = &'a str>,
     server: &str,

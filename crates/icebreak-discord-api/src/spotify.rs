@@ -27,10 +27,8 @@ use tokio_tungstenite::{
     tungstenite::{self, Message, client::IntoClientRequest, http::HeaderValue},
 };
 
-use crate::{
-    api::{self, Api, Refused},
-    client, websocket,
-};
+use crate::api::{self, Api, Refused};
+use icebreak_discord_proto::{client, websocket};
 
 type Activity = Option<Arc<Value>>;
 type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
@@ -232,7 +230,7 @@ fn show(shown: &watch::Sender<Activity>, next: Activity) {
 
 /// A client of its own, so that Discord's cookies and login never reach Spotify.
 fn http() -> reqwest::Result<Client> {
-    crate::net::with_proxy(Client::builder())
+    icebreak_discord_proto::net::with_proxy(Client::builder())
         .user_agent(client::user_agent())
         .connect_timeout(REQUEST_TIMEOUT)
         .timeout(REQUEST_TIMEOUT)
@@ -1192,7 +1190,7 @@ mod tests {
         );
         assert_eq!(player.ends_in, Some(Duration::from_secs(170)));
         // As other people's cards read it.
-        let read = crate::activity::activities(&json!([shared]));
+        let read = icebreak_discord_proto::activity::activities(&json!([shared]));
         assert!(read[0].spotify());
         assert_eq!(read[0].heading().as_deref(), Some("Listening to Spotify"));
         assert_eq!(

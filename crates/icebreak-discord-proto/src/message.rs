@@ -2127,13 +2127,7 @@ impl Names {
     }
 
     /// Applies a confirmed role change to a member whose roles are known.
-    pub(crate) fn change_member_role(
-        &mut self,
-        guild: &str,
-        user: &str,
-        role: &str,
-        add: bool,
-    ) -> bool {
+    pub fn change_member_role(&mut self, guild: &str, user: &str, role: &str, add: bool) -> bool {
         let Some(held) = member_key(guild, user).and_then(|key| self.roles.get_mut(&key)) else {
             return false;
         };

@@ -15,7 +15,7 @@ use tokio_tungstenite::{
 };
 
 /// Opens a WebSocket to `request`.
-pub(crate) async fn connect(
+pub async fn connect(
     request: impl IntoClientRequest + Unpin,
 ) -> Result<(WebSocketStream<MaybeTlsStream<TcpStream>>, Response), Box<tungstenite::Error>> {
     let connector = Connector::Rustls(

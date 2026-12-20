@@ -954,7 +954,7 @@ The log says for each thread whether it was raised: "an audio thread raised
 its priority" or "an audio thread stays at normal priority", with the
 reason.
 
-With `ICEBREAK_LOG=icebreak_discord::call_connection=debug`, the call's thread
+With `ICEBREAK_LOG=icebreak_discord_voice_net::call_connection=debug`, the call's thread
 sums up its audio every 5 s in one line, "the call's audio over the last
 5 s", counted as it goes without logging anything else: `ticks`;
 `mic_frames`, ticks that played the microphone, of which `mic_underfilled`

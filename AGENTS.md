@@ -48,7 +48,7 @@
 - Discord service tests on Linux: `scripts/test-fake-discord [FILTER]`. While
   working, run the tests of the area you changed by name (`forum`,
   `calls_in_dms`), a second or so each. Run the whole suite, about 30 s, once
-  before the last commit of work on `crates/icebreak-discord`,
+  before the last commit of work on `crates/icebreak-discord*`,
   `discord_text` or `testing/fake_discord.ts`; `scripts/check` doesn't run
   it. On Windows, run the available Cargo tests directly and report any
   Linux service checks not run. Matrix and LiveKit: `scripts/test-stack up`.

@@ -19,7 +19,7 @@ const MOST: usize = 5;
 const BUTTONS: usize = 2;
 
 /// What an application's icon's address starts with until Discord says
-/// which picture it is; [`crate::service::Discord::download`] asks.
+/// which picture it is; `icebreak_discord_api::service::Discord::download` asks.
 const ICON: &str = "discord-app-icon:";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -307,7 +307,7 @@ pub fn activities(activities: &Value) -> Activities {
 /// What another of this account's sessions shows: the first active session
 /// but `own` of the gateway's list, as READY's `sessions` and
 /// SESSIONS_REPLACE give it.
-pub(crate) fn elsewhere(sessions: &Value, own: Option<&str>) -> Vec<Value> {
+pub fn elsewhere(sessions: &Value, own: Option<&str>) -> Vec<Value> {
     sessions
         .as_array()
         .into_iter()
@@ -321,7 +321,7 @@ pub(crate) fn elsewhere(sessions: &Value, own: Option<&str>) -> Vec<Value> {
 /// This account's own activities as Discord's client shows them: what this
 /// session sends and what another session does, each once, in the order
 /// of anyone's, with one game at most.
-pub(crate) fn own(here: &[Value], elsewhere: &[Value]) -> Activities {
+pub fn own(here: &[Value], elsewhere: &[Value]) -> Activities {
     let rank = |activity: &Value| match activity["type"].as_u64() {
         Some(5) => 3,
         Some(1) => 2,
@@ -624,12 +624,12 @@ pub(crate) fn application_icon(id: &str) -> Option<Box<str>> {
 }
 
 /// The application whose icon an address of [`ICON`] stands for.
-pub(crate) fn icon_application(url: &str) -> Option<&str> {
+pub fn icon_application(url: &str) -> Option<&str> {
     url.strip_prefix(ICON)
 }
 
 /// The address of an application's icon, from its public object.
-pub(crate) fn icon_url(application: &Value) -> Option<String> {
+pub fn icon_url(application: &Value) -> Option<String> {
     let (id, icon) = (application["id"].as_str()?, application["icon"].as_str()?);
     let plain =
         |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_alphanumeric());
