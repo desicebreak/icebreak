@@ -181,7 +181,13 @@ mod tests {
             .collect();
         let named = std::env::var("LIBVA_DRIVER_NAME").ok();
         for node in render_nodes() {
-            if node.va_driver().is_none() || node.va_driver() != named.as_deref() {
+            // Not NVIDIA's: nvidia-vaapi-driver fails the probe, so it would
+            // test nothing, and loaded beside the GPU encoders' tests in this
+            // process it deadlocks them. The app never loads both in one
+            // process: watching and sharing have workers of their own.
+            if node.va_driver().is_none_or(|driver| driver == "nvidia")
+                || node.va_driver() != named.as_deref()
+            {
                 continue;
             }
             let (receiver, worker_end) = channel::pair().unwrap();
