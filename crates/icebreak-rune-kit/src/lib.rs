@@ -3,10 +3,6 @@
 //! built from, and the state each area keeps between frames
 //! (`docs/client/structure.md`). Nothing here names an area's view code; an
 //! area reaches another through this module.
-//!
-//! This is the contents of the `icebreak-rune-kit` crate (plans/crate-split.md,
-//! R2): paths inside it are written as `crate::name`, where `name` is a
-//! module below, so they hold once it is a crate of its own.
 
 pub mod activation;
 pub mod appearance;
