@@ -166,7 +166,9 @@ A visible change usually touches each of these steps:
    module for its area in `crates/icebreak-core/src/application/`.
 4. **Backend.** An `Effect::Backend(Command)` goes through `Backend::send` to
    the chat actor in `crates/icebreak-core/src/chat.rs`, which routes it to the
-   network its room id names, or to voice. Matrix lives
+   network its room id names, or to voice. `voice/types.rs` holds what a call is
+   made of and `voice/runner.rs` drives one; `audio_io/listing.rs` lists the
+   audio devices. Matrix lives
    in `matrix_chat.rs` and `matrix_voice.rs`; Discord in `discord.rs`,
    `discord_text.rs` with its modules in `discord_text/`, `discord_voice.rs`,
    `discord_audio.rs` and `discord_link.rs`, all under

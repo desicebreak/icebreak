@@ -1,38 +1,30 @@
-//! The microphones, speakers and cameras the system has, and the ids they
-//! go by.
+//! The microphones and speakers the system has, and the ids they go by.
+//! Cameras are listed by `camera`; `voice` puts the two together.
 
 use anyhow::Result;
 use livekit::PlatformAudio;
 
-use super::{Device, State};
+use crate::voice::{Device, Devices, NAMED, State};
 
-/// The system's microphones, speakers and cameras.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Devices {
-    pub microphones: Vec<Device>,
-    pub speakers: Vec<Device>,
-    pub cameras: Vec<Device>,
-}
-
-/// The system's devices, listed without opening any of them.
+/// The system's microphones and speakers, listed without opening any of
+/// them. `cameras` is left empty: `voice::list_devices` fills it.
 pub fn list_devices() -> Result<Devices> {
     let mut state = State::default();
-    devices(&mut state)?;
+    audio_devices(&mut state)?;
     Ok(Devices {
         microphones: state.microphones,
         speakers: state.speakers,
-        cameras: state.cameras,
+        cameras: Vec::new(),
     })
 }
 
-pub(crate) fn devices(state: &mut State) -> Result<()> {
-    state.cameras = crate::camera::list();
+pub(crate) fn audio_devices(state: &mut State) -> Result<()> {
     // LiveKit lists them, as the calls through it choose them. Where it can't,
     // as without a sound server it can reach, cpal lists what the system has.
     match audio() {
         Ok(audio) => collect_devices(&audio, state),
         Err(error) => {
-            let (microphones, speakers) = crate::audio_io::list_devices().ok_or(error)?;
+            let (microphones, speakers) = super::list_devices().ok_or(error)?;
             (state.microphones, state.speakers) = (microphones, speakers);
         }
     }
@@ -75,6 +67,3 @@ pub(crate) fn device_id(guid: &str, name: &str) -> String {
         guid.into()
     }
 }
-
-/// Marks a device id made from the device's name.
-pub const NAMED: &str = "name:";
