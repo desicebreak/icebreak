@@ -247,7 +247,7 @@ fn clicking_someone_with_only_a_camera_shows_the_channel_without_joining() {
 
 #[test]
 fn clicking_a_voice_channel_joins_it_where_you_are_and_asks_before_leaving_another() {
-    let mut app = Application::default();
+    let mut app = new_application();
     app.dispatch(Action::Preview);
     assert_eq!(app.state.selected.as_deref(), Some("general"));
     // Joining keeps the channel on screen, as Discord's client does: the
@@ -391,7 +391,7 @@ fn a_discord_voice_channels_chat_opens_without_joining_it() {
 
 #[test]
 fn the_preview_lists_and_chooses_real_devices_across_calls() {
-    let mut app = Application::default();
+    let mut app = new_application();
     app.dispatch(Action::Preview);
     let effects = app.dispatch(Action::Voice(voice::Command::Devices));
     assert!(matches!(effects.as_slice(), [Effect::ListDevices]));
@@ -425,7 +425,7 @@ fn the_preview_lists_and_chooses_real_devices_across_calls() {
 
 #[test]
 fn preview_and_voice_switching_need_no_backend_and_voice_survives_navigation() {
-    let mut app = Application::default();
+    let mut app = new_application();
     assert!(app.dispatch(Action::Preview).is_empty());
     assert_eq!(app.state.messages.len(), 5);
     app.dispatch(Action::SetDraft("Local message".into()));
@@ -891,7 +891,7 @@ fn discord_dm_calls_start_ring_and_are_answered() {
         voice: [("30".to_owned(), in_call)].into(),
         ..Default::default()
     };
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(discord_event(snapshot(vec![], vec![])));
     let dm = "discord:@me:30".to_owned();
     assert!(app.state.can_join_voice(&dm), "a DM has a call");
@@ -964,7 +964,7 @@ fn do_not_disturb_shows_a_call_without_notifying() {
         style: None,
         tag: None,
     };
-    let mut app = Application::default();
+    let mut app = new_application();
     let effects = app.apply(discord_event(Snapshot {
         status: Status::Online,
         user_id: Some("1".into()),

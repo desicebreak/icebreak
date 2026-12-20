@@ -8,7 +8,7 @@ use icebreak_core::application::prelude::*;
 use std::{path::PathBuf, sync::Arc};
 
 use icebreak_core::{
-    application::{Action, AppState, Application, Effect},
+    application::{Action, AppState, Application, Effect, new_application},
     backend::Backend,
     chat::{Alert, Event},
     discord_link::Progress,
@@ -78,7 +78,7 @@ impl Client {
         Self {
             runtime,
             root,
-            app: Application::default(),
+            app: new_application(),
             share_typing: true,
             backend: None,
             events: None,

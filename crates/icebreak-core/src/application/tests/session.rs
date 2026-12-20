@@ -75,7 +75,7 @@ fn security_gates_are_shared_by_every_ui_adapter() {
 
 #[test]
 fn login_recovery_and_error_state_do_not_depend_on_widgets() {
-    let mut app = Application::default();
+    let mut app = new_application();
     assert!(
         app.dispatch(Action::Login {
             homeserver: "".into(),

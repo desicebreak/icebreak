@@ -4,7 +4,7 @@ use super::*;
 
 #[test]
 fn forwarding_sends_a_message_to_the_conversations_chosen() {
-    let mut app = Application::default();
+    let mut app = new_application();
     app.dispatch(Action::Preview);
     let item = app.state.messages[1].item.clone();
     let body = app.state.messages[1].body.clone();

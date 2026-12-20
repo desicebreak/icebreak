@@ -188,7 +188,7 @@ unknown.
 
 ## In the window
 
-[`state.rs`](../../crates/icebreak-core/src/plugins/state.rs) holds a session's
+[`state.rs`](../../crates/icebreak-app-state/src/plugins/state.rs) holds a session's
 plugins as `Option<Box<PluginState>>`: `None` without any, so no model, timer
 or thread exists for them. The window reads what they want through the
 application, and a change applies where Icebreak already builds that part:
@@ -571,7 +571,7 @@ optional. The fields and their caps are in
 [`abi.md`](abi.md#the-payloads); a field Icebreak won't draw is dropped and the
 rest of the answer still applies.
 
-[`plugins/identity.rs`](../../crates/icebreak-core/src/plugins/identity.rs)
+[`plugins/identity.rs`](../../crates/icebreak-app-state/src/plugins/identity.rs)
 keeps the answers, and is the whole cost of the feature when nothing is drawn
 from it:
 
@@ -603,7 +603,7 @@ from it:
 - **The timeline**: each message's author line and avatar (name, colour, avatar,
   decoration) and the people it mentions (a mention says `@` and the plugin's
   name in the plugin's colour), from
-  [`plugins/dress.rs`](../../crates/icebreak-core/src/plugins/dress.rs), which
+  [`plugins/dress.rs`](../../crates/icebreak-app-state/src/plugins/dress.rs), which
   copies only the rows a plugin changed.
 - **The member list's rows**, the **voice list** and the **typing strip**: the
   same name, colour, avatar and decoration.
@@ -818,7 +818,7 @@ A plugin that declares `messages.retain` keeps a deleted row on screen. When a
 backend's timeline no longer holds a message the timeline had, the parent keeps
 the row it had, in place, flagged `deleted`, with its text and without its
 reactions or its actions
-([`plugins/retention.rs`](../../crates/icebreak-core/src/plugins/retention.rs)).
+([`plugins/retention.rs`](../../crates/icebreak-app-state/src/plugins/retention.rs)).
 The merge is one pass over the messages already in memory, and nothing at all
 while no plugin declares the capability. A plugin stores what a message said from
 the `message_delete` event it is already sent, and draws it as a decoration.

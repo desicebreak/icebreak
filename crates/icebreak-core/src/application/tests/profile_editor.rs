@@ -226,7 +226,7 @@ fn a_server_profile_is_edited_as_discords_per_server_profile_editor_does() {
 #[cfg(feature = "discord")]
 fn the_main_profile_is_edited_as_discords_profile_editor_does() {
     use chat::{OwnProfile, PickedPicture, ProfilePicture};
-    let mut app = Application::default();
+    let mut app = new_application();
     assert!(
         app.dispatch(Action::EditProfile).is_empty(),
         "not without Discord"
@@ -767,7 +767,7 @@ fn settings_profiles_keep_their_editor_where_the_cards_closes_when_nothing_chang
 
 #[test]
 fn changing_username_validates_dispatches_and_updates_account_state() {
-    let mut app = Application::default();
+    let mut app = new_application();
     app.state.account_username = Some("alice".into());
 
     // Rejects invalid inputs locally without hitting the backend.

@@ -1,0 +1,64 @@
+[package]
+name = "icebreak-app-state"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+license = "GPL-3.0-or-later"
+
+[lints]
+workspace = true
+
+[lib]
+# No documentation examples run as tests: rustdoc would read the whole
+# crate on every `cargo test` for none.
+doctest = false
+
+[features]
+# Matrix is only a different line of the "connecting" notice here; the crate
+# that holds the networks chooses it.
+matrix = []
+# Discord's own types in the state: the snapshot the account's lists are made
+# from, and the names Discord's ids are shown by.
+discord = ["icebreak-audio/discord", "icebreak-media/discord", "icebreak-model/discord", "icebreak-protocol/discord", "dep:icebreak-discord", "dep:icebreak-discord-text", "dep:icebreak-discord-voice", "dep:rand", "dep:base64"]
+# Sample states other crates' tests start from, and the sounds that open no
+# device.
+test-fixtures = ["icebreak-audio/test-fixtures"]
+# The plugin session the state holds and the plugin dialogs it shows; see
+# docs/plugins/interface.md. It requires `discord`, as core's `plugins` does.
+plugins = ["discord", "icebreak-audio/plugins", "icebreak-protocol/plugins", "icebreak-plugin-types/plugins", "icebreak-discord-text/plugins", "dep:icebreak-plugins", "dep:fjall", "dep:rmp-serde"]
+
+# The application's state: `Application`, `AppState`, the actions and effects, the
+# state of every area and what reads it, and the hook tables the assembler fills.
+# It sits below the area crates (`icebreak-app-*`) and `icebreak-core`.
+[dependencies]
+anyhow.workspace = true
+chrono.workspace = true
+base64 = { version = "0.23", optional = true }
+fjall = { workspace = true, optional = true }
+rand = { version = "0.10", optional = true }
+rmp-serde = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+icebreak-audio = { path = "../icebreak-audio" }
+icebreak-discord = { path = "../icebreak-discord", optional = true }
+icebreak-discord-text = { path = "../icebreak-discord-text", optional = true }
+icebreak-discord-voice = { path = "../icebreak-discord-voice", optional = true }
+icebreak-media = { path = "../icebreak-media" }
+icebreak-model = { path = "../icebreak-model" }
+icebreak-plugin-api = { path = "../icebreak-plugin-api" }
+icebreak-plugin-types = { path = "../icebreak-plugin-types" }
+icebreak-plugins = { path = "../icebreak-plugins", optional = true }
+icebreak-protocol = { path = "../icebreak-protocol" }
+icebreak-text = { path = "../icebreak-text" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# The signals that end a run with plugins on (`plugins::watch_the_run`).
+libc = "0.2"
+
+[dev-dependencies]
+icebreak-audio = { path = "../icebreak-audio", features = ["test-fixtures"] }

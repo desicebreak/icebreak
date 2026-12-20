@@ -92,7 +92,7 @@ fn links_discord_by_qr_code_and_unlinks_it() {
     assert!(!app.state.discord_linked);
 
     // Without a session, as in a build without Matrix, linking signs in.
-    let mut app = Application::default();
+    let mut app = new_application();
     app.dispatch(Action::LinkDiscord);
     assert!(matches!(
         app.linking(Progress::Linked).as_slice(),
@@ -190,7 +190,7 @@ fn switches_between_linked_discord_accounts() {
 #[test]
 #[cfg(feature = "discord")]
 fn reconnects_the_linked_discord_account_without_a_matrix_session() {
-    let mut app = Application::default();
+    let mut app = new_application();
     app.state.discord_linked = true;
     assert!(matches!(
         app.dispatch(Action::RetrySync).as_slice(),
@@ -203,7 +203,7 @@ fn reconnects_the_linked_discord_account_without_a_matrix_session() {
 #[test]
 #[cfg(feature = "discord")]
 fn reconnect_retries_discord_and_restarts_the_matrix_sync() {
-    let mut app = Application::default();
+    let mut app = new_application();
     app.state.discord_linked = true;
     app.state.account = Some("@me:example.org".into());
     assert!(matches!(
@@ -366,7 +366,7 @@ fn manages_linked_discord_accounts() {
 #[cfg(feature = "discord")]
 fn links_discord_by_token() {
     use crate::discord_link::Progress;
-    let mut app = Application::default();
+    let mut app = new_application();
     assert!(
         app.dispatch(Action::LinkDiscordToken("  ".into()))
             .is_empty(),
@@ -423,7 +423,7 @@ fn links_discord_by_token() {
 #[cfg(feature = "discord")]
 fn the_add_friend_page_goes_when_the_friends_screen_does() {
     use icebreak_discord::service::{Snapshot, Status};
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(discord_event(Snapshot {
         status: Status::Online,
         user_id: Some("1".into()),
@@ -444,7 +444,7 @@ fn the_add_friend_page_goes_when_the_friends_screen_does() {
 #[cfg(feature = "discord")]
 fn adds_friends_by_username_and_sets_the_custom_status() {
     use icebreak_discord::service::{Snapshot, Status};
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(discord_event(Snapshot {
         status: Status::Online,
         user_id: Some("1".into()),
@@ -520,7 +520,7 @@ fn adds_friends_by_username_and_sets_the_custom_status() {
 #[cfg(feature = "discord")]
 fn discord_dialogs_stop_waiting_when_the_backend_cant_answer() {
     use icebreak_discord::service::{Snapshot, Status};
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(discord_event(Snapshot {
         status: Status::Online,
         user_id: Some("1".into()),
@@ -587,7 +587,7 @@ fn shares_the_game_as_the_account_settings_say() {
         own_activity::Playing,
         service::{Snapshot, Status},
     };
-    let mut app = Application::default();
+    let mut app = new_application();
     let snapshot = |show_game: bool, playing: Option<&str>| Snapshot {
         status: Status::Online,
         user_id: Some("1".into()),
@@ -633,7 +633,7 @@ fn shares_the_game_as_the_account_settings_say() {
 fn sets_the_status_and_holds_notifications_while_busy() {
     use crate::chat::AccountPresence;
     use icebreak_discord::service::{Snapshot, Status};
-    let mut app = Application::default();
+    let mut app = new_application();
     let snapshot = |presence: &str| Snapshot {
         status: Status::Online,
         user_id: Some("1".into()),
@@ -688,7 +688,7 @@ fn going_idle_while_signed_out_tells_nobody() {
         since: Some(1),
         show_idle: true,
     };
-    let mut app = Application::default();
+    let mut app = new_application();
     assert!(app.dispatch(inactive()).is_empty());
     let mut app = connected();
     assert!(matches!(

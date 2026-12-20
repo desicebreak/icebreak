@@ -476,7 +476,7 @@ fn voice_recording_starts_tracks_progress_cancels_and_sends() {
         ],
     }))
     .unwrap();
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(Event::Discord(Arc::new(Snapshot {
         status: Status::Online,
         user_id: Some("1".into()),

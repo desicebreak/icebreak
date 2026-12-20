@@ -17,7 +17,7 @@ fn owned<T: Clone>(list: &[Arc<T>]) -> Vec<T> {
 }
 
 fn connected() -> Application {
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(Event::Connected {
         user: "@alice:test".into(),
         trusted: true,
@@ -223,7 +223,7 @@ fn discord_server() -> Application {
         },
         _ => ChannelMarks::default(),
     });
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(discord_event(Snapshot {
         status: Status::Online,
         user_id: Some("1".into()),
@@ -290,6 +290,8 @@ fn change_marks(
 }
 
 #[cfg(feature = "discord")]
+mod activity_panel;
+#[cfg(feature = "discord")]
 mod arrange;
 #[cfg(feature = "discord")]
 mod audit_log;
@@ -308,10 +310,14 @@ mod discord_account;
 #[cfg(feature = "discord")]
 mod expressions;
 mod forwarding;
+#[cfg(feature = "discord")]
+mod interactions;
 mod kept_pictures;
 #[cfg(feature = "discord")]
 mod links;
 mod media;
+#[cfg(feature = "discord")]
+mod member_menus;
 mod mentions;
 mod menus;
 #[cfg(feature = "discord")]
@@ -325,11 +331,17 @@ mod ownership;
 mod people;
 mod pickers;
 #[cfg(all(feature = "plugins", feature = "discord"))]
+mod plugins_calls;
+#[cfg(all(feature = "plugins", feature = "discord"))]
 mod plugins_flicker;
 #[cfg(all(feature = "plugins", feature = "discord"))]
 mod plugins_keys;
 #[cfg(all(feature = "plugins", feature = "discord"))]
 mod plugins_more;
+#[cfg(all(feature = "plugins", feature = "discord"))]
+mod plugins_more_calls;
+#[cfg(all(feature = "plugins", feature = "discord"))]
+mod plugins_page;
 #[cfg(all(feature = "plugins", feature = "discord"))]
 mod plugins_panes;
 #[cfg(all(feature = "plugins", feature = "discord"))]
@@ -340,6 +352,8 @@ mod plugins_r19;
 mod plugins_r20;
 #[cfg(all(feature = "plugins", feature = "discord"))]
 mod plugins_r21;
+#[cfg(all(feature = "plugins", feature = "discord"))]
+mod plugins_safe;
 #[cfg(all(feature = "plugins", feature = "discord"))]
 mod plugins_sounds;
 mod polls;

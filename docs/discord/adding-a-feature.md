@@ -35,15 +35,15 @@ whole path.
    (`discord_text/account.rs`, `people.rs`, `server_settings.rs`...), which
    spawns the call and sends the event.
 5. **The app, in `crates/icebreak-core/src/application`.** An `Action` (in
-   `application/action/`) for what the person does, state in `AppState` and the
-   area's types in `application/state/<area>.rs` for a dialog or list, and the
+   `crates/icebreak-app-state/src/action/`) for what the person does, state in `AppState` and the
+   area's types in `crates/icebreak-app-state/src/state/<area>.rs` for a dialog or list, and the
    handling of the event, in the module of its area as methods of its
    `XActions` or `XQueries` trait (listed in the group's `traits` module).
    A snapshot field reaches `AppState` in `discord_account.rs`. Test it in
    its area's file in `application/tests/`, which drive `Application` with
    snapshots and actions; `application/tests.rs` has what they share.
 6. **A menu item, if it's one.** The variant and which menus offer it are
-   in the core's `application/conversation/rooms.rs`, tested by
+   in `crates/icebreak-app-conversation/src/rooms.rs`, tested by
    `menus_offer_what_fits_their_conversation_or_server` in
    `application/tests/menus.rs`. In `crates/icebreak-rune-people/src/menu`, a new
    `MenuChoice` needs its group for the lines between groups (`group_of`), its

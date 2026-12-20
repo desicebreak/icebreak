@@ -56,7 +56,7 @@ fn server(me: &str, roles: &[&str]) -> Application {
         roles: roles.iter().map(|role| (*role).to_owned()).collect(),
         ..Default::default()
     };
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(discord_event(Snapshot {
         status: Status::Online,
         user_id: Some(me.into()),

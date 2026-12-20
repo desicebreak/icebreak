@@ -426,7 +426,7 @@ fn a_channels_threads_list_as_discords_client_lists_them() {
             },
         )],
     );
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(discord_event(Snapshot {
         status: Status::Online,
         user_id: Some("1".into()),
@@ -600,7 +600,7 @@ fn a_thread_starts_from_discords_new_thread_form() {
             ..Default::default()
         }))
     };
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(server(vec![]));
     app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
     let general = "discord:10:11".to_owned();
@@ -1032,7 +1032,7 @@ fn a_forum_shows_its_posts_as_discords_client_does() {
         post("45", "Joined", "60", 0, &["7"]),
         post("50", "Newest", "50", 0, &["8", "7"]),
     ];
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(snapshot(&posts));
     app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
     let ideas = "discord:10:15".to_owned();
@@ -1222,7 +1222,7 @@ fn a_forum_post_needs_a_title_a_message_and_a_tag_the_forum_requires() {
         ],
     }))
     .unwrap();
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(discord_event(Snapshot {
         status: Status::Online,
         user_id: Some("1".into()),
@@ -1361,7 +1361,7 @@ fn a_forum_sorts_filters_by_tag_and_switches_to_gallery() {
         ],
     }))
     .unwrap();
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(discord_event(Snapshot {
         status: Status::Online,
         user_id: Some("1".into()),

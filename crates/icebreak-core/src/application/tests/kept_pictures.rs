@@ -5,7 +5,7 @@ use crate::application::conversation::shelved;
 
 #[test]
 fn released_discover_pictures_ignore_late_results_until_requested_again() {
-    let mut app = Application::default();
+    let mut app = new_application();
     let icon = |i| format!("https://cdn.discordapp.com/icons/{i}/test.png");
     for i in 0..100 {
         app.dispatch(Action::LoadPictures(vec![icon(i)]));

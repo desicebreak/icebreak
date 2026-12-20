@@ -10,7 +10,7 @@ use icebreak_discord::{
 };
 
 fn onboarding_server(onboarding_needed: bool, pending: bool) -> Application {
-    let mut app = Application::default();
+    let mut app = new_application();
     let server = Server {
         id: "10".into(),
         name: "Icebreak".into(),

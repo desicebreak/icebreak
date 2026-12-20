@@ -166,7 +166,7 @@ fn menus_offer_what_fits_their_conversation_or_server() {
     );
 
     // The preview's rooms are on no network, and its calls join at once.
-    let mut app = Application::default();
+    let mut app = new_application();
     app.dispatch(Action::Preview);
     assert_eq!(app.state.menu_choices("lounge"), [JoinVoice]);
     assert!(app.state.menu_choices("friends").is_empty());
@@ -336,7 +336,7 @@ fn someones_menu_blocks_and_unblocks_them_but_never_this_account() {
         },
         ..Default::default()
     };
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(discord_event(snapshot(false)));
     // Away from any conversation, as a mutual friend's or a linked profile
     // opens: a friend, a stranger, and this account, which can't block itself.
@@ -501,7 +501,7 @@ fn a_discord_dms_menu_manages_its_person_and_notifications() {
         ],
         ..Default::default()
     };
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(discord_event(snapshot(true, false, false, false)));
     let dm = "discord:@me:30";
     assert_eq!(

@@ -516,7 +516,7 @@ only then, with
 (`0` for an activity without an application), by the activity's
 `session_id`. Discord answers the activity's metadata, `button_urls` among
 it, or 204 with nothing. The answer is kept per person and activity
-(`application/account/profiles.rs`): Discord's client keeps it by person
+(`crates/icebreak-app-account/src/profiles.rs`): Discord's client keeps it by person
 (`getActivityMetadata(userId)`) and forgets it on every change of that
 person's presence, so here it's kept with the activity's session and
 application, and another activity of the same person's is asked about
@@ -983,7 +983,7 @@ stops its stylesheet doesn't show.
 
 Settings → Appearance → Profiles has a switch for each cosmetic that
 downloads or animates pictures, as `CONTRIBUTING.md` asks, and one for
-name styles (`Cosmetics` in `application/state/cosmetics.rs`). They're kept in
+name styles (`Cosmetics` in `crates/icebreak-app-state/src/state/cosmetics.rs`). They're kept in
 `layout.toml`, unset meaning the
 default, and what's off is left out before anything is fetched: the core
 asks for none of its pictures (`pictures_on_screen`), and the rows the
@@ -1022,7 +1022,7 @@ none of these pictures and draws none of them.
 
 Edit Profile, in the account's menu bottom left, or Edit profile in My
 account, opens Icebreak's version of the "Main Profile" tab of Discord's
-Profiles settings (`application/account/profile_editor.rs`, the editor in
+Profiles settings (`crates/icebreak-app-account/src/profile_editor.rs`, the editor in
 `crates/icebreak-rune-people/src/profile_editor/`, which it shares with the [server
 profile's](#editing-ones-server-profile)). It reads the profile with `GET
 /users/@me/profile` and edits the fields Discord's tab has:
@@ -1160,7 +1160,7 @@ refuses such a change itself.
 
 Edit server profile, in a server's menu, its header's dropdown and one's
 own entry in its member list, opens Settings on Profiles, its Per-server
-Profiles tab, with that server chosen (`application/account/profile_editor.rs`, the
+Profiles tab, with that server chosen (`crates/icebreak-app-account/src/profile_editor.rs`, the
 same editor as the [main profile's](#editing-ones-main-profile)). Discord's
 client offers it to everyone; it reads the profile with `GET
 /users/@me/profile?guild_id=...` and edits:

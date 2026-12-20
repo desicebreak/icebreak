@@ -40,7 +40,7 @@ fn the_requests_screen_stands_in_for_a_conversation() {
 
 #[test]
 fn locked_channels_show_without_asking_for_their_messages() {
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(Event::Connected {
         user: "@alice:test".into(),
         trusted: true,
