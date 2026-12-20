@@ -4,6 +4,7 @@
 //! effects the Rune window shows so far; the rest are dropped here until
 //! the parts of the window that use them are ported (docs/client/rune.md).
 
+use icebreak_core::application::prelude::*;
 use std::{path::PathBuf, sync::Arc};
 
 use icebreak_core::{

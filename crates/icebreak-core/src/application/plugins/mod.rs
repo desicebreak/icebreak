@@ -20,7 +20,7 @@ use tokio::sync::mpsc::UnboundedSender;
 use icebreak_plugin_api::manifest::{CommandDecl, OptionKind};
 use icebreak_plugin_api::message::PluginStatus;
 
-use super::{Action as AppAction, Application, Compose, Effect as AppEffect};
+use super::{Action as AppAction, Application, Compose, Effect as AppEffect, prelude::*};
 use crate::chat::Command;
 use crate::chat::Event;
 use crate::network::Network;
@@ -471,6 +471,8 @@ mod account;
 pub(crate) mod calls;
 mod compose;
 pub(super) use compose::PendingSend;
+mod glue;
+pub use glue::{PluginsGlueActions, PluginsGlueQueries};
 pub(in crate::application) mod events;
 mod more;
 #[cfg(test)]

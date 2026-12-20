@@ -1,6 +1,7 @@
 //! Discord's soundboard on the Sounds page: how loud its sounds play,
 //! which Discord keeps, and the entrance sound, server by server.
 
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{Action, AppState},
     i18n::tr,

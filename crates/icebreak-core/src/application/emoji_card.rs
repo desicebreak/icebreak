@@ -7,7 +7,7 @@
 //! [`target`] reads back.
 
 use crate::{
-    application::{AppState, Application},
+    application::{AppState, Application, prelude::*},
     chat::ChatServer,
 };
 

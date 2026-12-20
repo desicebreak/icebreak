@@ -21,7 +21,7 @@ use icebreak_plugin_api::PluginId;
 use icebreak_plugin_api::capability::{HostPattern, Permissions};
 use std::sync::{Arc, Weak};
 
-use super::super::{Action as AppAction, Application, Effect as AppEffect};
+use super::super::{Action as AppAction, Application, Effect as AppEffect, prelude::*};
 use super::Action as PluginAction;
 
 /// What Settings → Plugins is in the middle of, which the runtime's view doesn't

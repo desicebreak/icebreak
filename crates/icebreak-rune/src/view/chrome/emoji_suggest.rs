@@ -4,6 +4,7 @@
 //! and Down light one, Tab and Enter take it, Escape closes the bar until
 //! the word changes, a click takes one.
 
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     emoji::{self, Found},
     i18n::{self, tr},
