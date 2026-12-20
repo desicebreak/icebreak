@@ -1,9 +1,9 @@
 //! Chrome: the composer's strip and bars, the dialogs and panels around the
 //! timeline, search, the activity panel and the server tag card.
 
-use crate::areas::composer::chrome::emoji_suggest::WindowChromeEmojiSuggest;
-use crate::areas::composer::link_dialogs::WindowLinkDialogs;
 use icebreak_core::i18n::tr;
+use icebreak_rune_composer::chrome::emoji_suggest::WindowChromeEmojiSuggest;
+use icebreak_rune_composer::link_dialogs::WindowLinkDialogs;
 use rune::{El, Tx};
 
 use crate::window::Window;
@@ -11,11 +11,11 @@ use icebreak_rune_kit::layer::Layer;
 
 /// True when this area closed something at `layer`.
 pub(super) fn escape(w: &mut Window, layer: Layer) -> bool {
-    if layer == Layer::Dialog && crate::areas::people::friends_extra::dialog_open(w) {
+    if layer == Layer::Dialog && icebreak_rune_people::friends_extra::dialog_open(w) {
         w.dispatch(icebreak_core::application::Action::CloseAddFriend);
         return true;
     }
-    if layer == Layer::Dialog && crate::areas::composer::link_dialogs::escape(w) {
+    if layer == Layer::Dialog && icebreak_rune_composer::link_dialogs::escape(w) {
         return true;
     }
     let ui = &mut w.areas.chrome;
@@ -70,9 +70,9 @@ pub(super) fn sync(w: &mut Window, _tx: &mut Tx) -> bool {
 
 /// Pushes this area's overlays over the workspace.
 pub(super) fn overlays(w: &Window, out: &mut Vec<El>) {
-    use crate::areas::nav::chrome::unreads;
+    use icebreak_rune_nav::chrome::unreads;
     if let Some(room) = &w.areas.chrome.bell
-        && let Some(bell) = crate::areas::nav::chrome::bell::bell(w, room)
+        && let Some(bell) = icebreak_rune_nav::chrome::bell::bell(w, room)
     {
         out.push(bell);
     }
@@ -85,6 +85,6 @@ pub(super) fn overlays(w: &Window, out: &mut Vec<El>) {
     if let Some(shown) = &w.areas.chrome.tag {
         out.push(icebreak_rune_kit::chrome::tag_card::overlay(w, shown));
     }
-    out.extend(crate::areas::composer::link_dialogs::view(w));
-    out.extend(crate::areas::people::friends_extra::dialog(w));
+    out.extend(icebreak_rune_composer::link_dialogs::view(w));
+    out.extend(icebreak_rune_people::friends_extra::dialog(w));
 }

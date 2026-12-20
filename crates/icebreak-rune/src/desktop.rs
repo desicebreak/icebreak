@@ -7,10 +7,10 @@
 //! tests, the desktop is `Nothing`, and each does nothing.
 
 use crate::area::display::WindowAreaDisplay2;
-use crate::areas::settings::autostart::WindowAutostart;
-use crate::areas::settings::desktop_scheme::WindowDesktopScheme;
-use crate::areas::settings::updates::WindowUpdates;
 use crate::keybinds_heard::WindowKeybindsHeard;
+use icebreak_rune_settings::autostart::WindowAutostart;
+use icebreak_rune_settings::desktop_scheme::WindowDesktopScheme;
+use icebreak_rune_settings::updates::WindowUpdates;
 
 use icebreak_core::{
     application::Action,
@@ -28,7 +28,8 @@ mod release;
 pub use release::release_discord_links;
 
 pub use crate::ui::desktop::Around;
-use crate::{activation::Token, areas::settings::settings::Section, window::Window};
+use crate::{activation::Token, window::Window};
+use icebreak_rune_settings::settings::Section;
 
 /// What the desktop heard that must happen even while the window is
 /// closed, on the thread that heard it: opening, bringing forward or
@@ -47,8 +48,8 @@ fn first(handle: &AppHandle<Window>, token: &Token, heard: &Heard) {
         },
         // `main` starts Icebreak again once the window ends.
         Heard::Tray(TrayChoice::Restart) => {
-            crate::areas::settings::updates::exit_for(
-                crate::areas::settings::updates::Exit::Restart,
+            icebreak_rune_settings::updates::exit_for(
+                icebreak_rune_settings::updates::Exit::Restart,
             );
             handle.quit();
         }
@@ -111,9 +112,9 @@ impl WindowDesktop for Window {
         self.around.started = true;
         let desktop = self.around.desktop.clone();
         self.around.custom_sounds = crate::custom_sounds::load(self.client.root());
-        crate::areas::settings::settings::apply_rings(self);
+        icebreak_rune_settings::settings::apply_rings(self);
         desktop.start(tell.clone());
-        crate::areas::settings::legacy::retarget_defaults(&format!("{}.desktop", desktop.app_id()));
+        icebreak_rune_settings::legacy::retarget_defaults(&format!("{}.desktop", desktop.app_id()));
         self.read_discord_links();
         self.refresh_autostart();
         let root = self.client.root();

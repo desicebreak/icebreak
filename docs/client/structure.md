@@ -3,8 +3,10 @@
 ## How it's built
 
 The window is `crates/icebreak-rune`, a library on [Rune](https://github.com/anomalyco/rune)
-that the root crate starts (`src/rune_window.rs`), over `crates/icebreak-rune-kit`,
-which holds what the window's areas share. They know the core
+that the root crate starts (`src/rune_window.rs`). It assembles the screens of eight
+crates, one for each group of areas (`crates/icebreak-rune-timeline`, `-nav` and so on,
+[below](#the-areas-order)), over `crates/icebreak-rune-kit`, which holds what the
+areas share. They know the core
 (`icebreak-core`) and draw its state; the root crate gives it the desktop
 around it (see [architecture](../architecture.md) and
 [the Rune window](rune.md)).
@@ -90,8 +92,9 @@ view code, and an area reaches another through it):
 - the desktop around it: `desktop.rs` and `desktop/`, `tray.rs`, `instance.rs`,
   `shortcuts.rs`, `away.rs`, `keybinds_heard.rs`, `crash_dialog.rs`,
   `theme_run.rs`, `fold_off.rs` (the sidebar and members when plugins are off);
-- `areas/`: the screens and what hooks them in, in eight folders, one for each
-  group of areas (below). A folder holds the screens of its area (`signin.rs`,
+- the group crates, `crates/icebreak-rune-<group>/src` ([below](#the-areas-order)): the
+  screens and what hooks them in, one crate for each group of areas. A crate holds
+  the screens of its area (`signin.rs`,
   `channels.rs`, `call/`, `settings/` and so on; [the Rune window](rune.md#how-its-built)
   lists them), `area/` (one file for each area that keeps state of its own, each
   hooking itself in with free functions: `escape`, `sync` after the backend's
@@ -103,16 +106,20 @@ view code, and an area reaches another through it):
 
 ### The areas' order
 
-The eight folders of `areas/` form a DAG: a module imports the kit
-(`icebreak_rune_kit`) and the groups before its own in this list, never one after
-it and never the crate's own `view`, `window`, `area` or `desktop` (they are the
-top; `areas/mod.rs` says it too). The groups are cut out of `icebreak-rune`
-into crates of their own along these lines, so a call upward goes through the
-kit's `hooks.rs`, or through state: the caller sets what opens the screen.
+The eight group crates form a DAG: a crate depends on the kit
+(`icebreak-rune-kit`) and the groups before its own in this list, never one after
+it, and none can name `icebreak-rune`'s `view`, `window`, `area` or `desktop`, which
+are the top: Cargo enforces it. So a call upward goes through the kit's `hooks.rs`,
+or through state: the caller sets what opens the screen. A group's modules are the
+crate's own (`icebreak_rune_people::menu` from outside, `crate::menu` inside it), and a
+`pub` item is one another group or `icebreak-rune` calls. Its test hooks and the items
+`icebreak-rune`'s headless tests read are `cfg(any(test, feature = "testing"))`;
+`icebreak-rune`'s dev-dependencies turn `testing` on. `plugins` and `matrix` are
+forwarded from `icebreak-rune` down the whole chain, as the kit takes them.
 
-| Group (`areas/`) | What is in it | Names |
+| Group (crate `icebreak-rune-<group>`, with `_` as `-`) | What is in it | Names |
 |---|---|---|
-| `plugins_ui` | the plugin system's screens: slots, tree, toasts, tabs, the look and the `plugin_*` calls | kit |
+| `plugins_ui` (not `icebreak-plugins-ui`, the plugin system's own) | the plugin system's screens: slots, tree, toasts, tabs, the look and the `plugin_*` calls | kit |
 | `people` | profiles, friends, the member list, requests, the status, the person's, place and activity menus (`menu/`) | `plugins_ui` |
 | `calls` | the call (`call/`), the dock, video, playback and voice messages | `plugins_ui` |
 | `server_admin` | server and channel settings, the server dialogs, boosts, onboarding | `people` |
@@ -126,7 +133,7 @@ desktop that Rune doesn't give (`desktop.rs` hands them to the window as a
 `icebreak_core::desktop::Desktop`).
 
 Keep each file under 600 lines (`AGENTS.md`): an area grows into a folder of
-modules, as the groups of `areas/` have.
+modules, as the group crates have.
 
 ## Adding a screen
 
@@ -138,7 +145,7 @@ A dialog, menu or panel opened over the window takes these:
    in the area's `Ui` (`ui/*.rs` in the kit), or a field of `Window` when it is the
    window's alone. A `TextEdit` holds a field's text.
 2. **View.** A free function of `&Window` and its state in its own file under
-   its group in `areas/` (the one that names only the groups it needs: a call
+   its group's crate (`crates/icebreak-rune-<group>/src`, the one that names only the groups it needs: a call
    to a screen of a later group goes through the kit's `hooks.rs`, or the
    caller sets the state that opens it), built from the kit's `widgets.rs` (`modal_card` for a dialog that is a
    page on a phone) with the colours and sizes of `w.look`, never a literal.

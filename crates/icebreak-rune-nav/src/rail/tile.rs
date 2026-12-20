@@ -1,0 +1,266 @@
+//! One tile of the rail: its face, pill, badges and menus.
+
+#[cfg(feature = "plugins")]
+use crate::plugins::column::WindowPluginsColumn;
+use icebreak_rune_people::menu::place::WindowMenuPlace;
+#[cfg(not(feature = "plugins"))]
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
+use rune::{Color, El, col, el, row, text};
+
+use icebreak_core::i18n::{self, tr};
+
+use super::{ICON, drag, press, press_home};
+use icebreak_rune_kit::{
+    look::{Look, type_},
+    rail::{Home, Item, Kind, Media, server_initials},
+    widgets::{count_pill, group_avatar, initials},
+    window::Window,
+};
+
+/// The green of a speaker while this account is in a call there.
+const LIVE: u32 = 0x23a559;
+/// The pill's heights: tile open, pointed at, unread.
+const PILL_OPEN: f32 = 40.0;
+const PILL_POINTED: f32 = 20.0;
+const PILL_UNREAD: f32 = 8.0;
+
+/// A folder's colour at some opacity.
+pub fn tinted(tint: u32, alpha: f32) -> Color {
+    Color::srgb(tint).alpha(alpha)
+}
+
+/// The DM home's tile.
+pub fn home(w: &Window, home: &Home) -> El {
+    let look = &w.look;
+    row().child(
+        shell(
+            look,
+            "rail/dms",
+            tr("Direct messages"),
+            label(look, "DM", home.selected),
+            Marks {
+                selected: home.selected,
+                unread: home.unread,
+                mentions: home.mentions,
+                ..Marks::default()
+            },
+            ICON / 2.0,
+        )
+        .on_press(|w: &mut Window| press_home(w)),
+    )
+}
+
+#[derive(Default)]
+pub struct Marks {
+    pub selected: bool,
+    pub unread: bool,
+    pub mentions: u64,
+    pub call: bool,
+    pub media: Option<Media>,
+    pub tint: Option<u32>,
+}
+
+/// A tile's frame: the pill beside it, the mentions on its foot and the
+/// speaker on its head.
+fn shell(look: &Look, key: &str, name: &str, face: El, marks: Marks, rest: f32) -> El {
+    let pills = pills(look, key, &marks);
+    let ground = match marks.tint {
+        Some(tint) => tinted(tint, if marks.selected { 0.5 } else { 0.3 }),
+        None if marks.selected => look.accent,
+        None => look.raised,
+    };
+    let mut icon = el()
+        .key(key.to_owned())
+        .role("button")
+        .label(name.to_owned())
+        .help(name.to_owned())
+        .focusable(true)
+        .size(ICON, ICON)
+        .radius(if marks.selected { 16.0 } else { rest })
+        .fill(ground)
+        .hover(marks.tint.map_or(look.accent, |tint| tinted(tint, 0.55)))
+        .center()
+        .hover_group()
+        .child(face);
+    for pill in pills {
+        icon = icon.child(pill);
+    }
+    if marks.mentions > 0 {
+        icon = icon.child(count_pill(look, marks.mentions).absolute(ICON - 18.0, ICON - 16.0));
+    }
+    if let Some(media) = marks.media {
+        let glyph = match media {
+            Media::Voice => "🔊",
+            Media::Video => "📹",
+            Media::Screen => "🖥",
+        };
+        icon = icon.child(
+            el().size(18.0, 18.0)
+                .radius(9.0)
+                .fill(if marks.call {
+                    Color::srgb(LIVE)
+                } else {
+                    look.sidebar
+                })
+                .center()
+                .absolute(ICON - 16.0, -4.0)
+                .child(text(glyph).font(type_::SMALL).color(look.text)),
+        );
+    }
+    icon
+}
+
+fn label(look: &Look, short: &str, open: bool) -> El {
+    text(short.to_owned())
+        .font(type_::ROW)
+        .color(if open { look.on_accent } else { look.text })
+}
+
+/// What a server, folder, DM or button of the rail shows on its tile.
+fn face(w: &Window, item: &Item) -> El {
+    let look = &w.look;
+    let selected = item.selected;
+    match &item.kind {
+        Kind::Dm => {
+            let side = ICON;
+            w.icon(item.icon.as_deref(), side, side / 2.0)
+                .or_else(|| {
+                    item.group
+                        .as_ref()
+                        .map(|pair| group_avatar(w, pair, side, look.rail))
+                })
+                .unwrap_or_else(|| initials(look, &item.name, side))
+        }
+        Kind::Favorites => label(look, "★", selected),
+        Kind::Server | Kind::Nested { .. } => w
+            .icon(
+                item.icon.as_deref(),
+                ICON,
+                if selected { 16.0 } else { ICON / 2.0 },
+            )
+            .unwrap_or_else(|| label(look, &server_initials(&item.name), selected)),
+        Kind::Folder { preview, .. } if preview.is_empty() => label(look, "📁", false),
+        Kind::Folder { preview, .. } => preview_grid(w, preview),
+        Kind::Add => label(look, "+", false),
+        Kind::Discover => label(look, "🧭", selected),
+        Kind::Divider => el(),
+    }
+}
+
+/// A closed folder's first servers, two across.
+fn preview_grid(w: &Window, preview: &[(String, Option<String>)]) -> El {
+    let cell = |(letters, icon): &(String, Option<String>)| {
+        w.icon(icon.as_deref(), 18.0, 6.0).unwrap_or_else(|| {
+            el().size(18.0, 18.0)
+                .radius(6.0)
+                .fill(w.look.raised)
+                .center()
+                .child(
+                    text(letters.chars().take(1).collect::<String>())
+                        .font(type_::SMALL)
+                        .color(w.look.text),
+                )
+        })
+    };
+    let mut grid = col().gap(3.0);
+    for pair in preview.chunks(2) {
+        grid = grid.child(row().gap(3.0).children(pair.iter().map(cell)));
+    }
+    grid
+}
+
+/// A tile of the list: pressed, dragged and dropped on, opened with a right
+/// click, marked read with the middle one. In a plugin's column (`column`) its
+/// keys are the column's own, a press tells the plugin and it isn't dragged.
+pub fn item(w: &Window, item: &Item, column: bool) -> El {
+    let look = &w.look;
+    let key = match &item.kind {
+        Kind::Dm => format!("rail/dm/{}", item.id),
+        Kind::Favorites => "rail/favorites".to_owned(),
+        Kind::Add => "rail/add-server".to_owned(),
+        Kind::Discover => "rail/discover".to_owned(),
+        _ => format!("rail/{}", item.id),
+    };
+    let key = if column {
+        key.replacen("rail/", "column/", 1)
+    } else {
+        key
+    };
+    let folder = matches!(item.kind, Kind::Folder { .. });
+    let marks = Marks {
+        selected: item.selected && !folder,
+        unread: item.unread,
+        mentions: item.mentions,
+        call: item.call,
+        media: item.media,
+        tint: match &item.kind {
+            Kind::Folder { tint, .. } => Some(*tint),
+            _ => None,
+        },
+    };
+    let rest = if folder { 16.0 } else { ICON / 2.0 };
+    // A server Discord reports down says so in its tooltip.
+    let name = if item.unavailable {
+        i18n::fill(tr("{} (unavailable in a Discord outage)"), &[&item.name])
+    } else {
+        item.name.clone()
+    };
+    let tile = shell(look, &key, &name, face(w, item), marks, rest);
+    let id = item.id.clone();
+    let pressed = item.clone();
+    let mut tile = tile.on_press(move |w: &mut Window| {
+        w.plugin_column_click(&pressed, column);
+        press(w, &pressed);
+    });
+    if matches!(
+        item.kind,
+        Kind::Dm | Kind::Server | Kind::Nested { .. } | Kind::Folder { .. }
+    ) && !item.id.starts_with(icebreak_rune_kit::rail::PLUGIN_ITEM)
+    {
+        let menu = id.clone();
+        let read = id;
+        tile = tile
+            .on_secondary_press(move |w: &mut Window, at, _| {
+                w.open_place_menu(&menu, (at.x, at.y), false);
+            })
+            .on_middle_press(move |w: &mut Window| {
+                w.dispatch(icebreak_core::application::Action::MarkRead(read.clone()));
+            });
+    }
+    if column {
+        return row().child(tile);
+    }
+    row().child(drag::arm(w, tile, item))
+}
+
+/// The pill at the tile's edge: tall while the tile is open; otherwise a dot
+/// while it's unread, and half the height of an open one under the pointer.
+/// The tile is a hover group, so the pointed pill and the dot swap on its
+/// hover with no state of ours (a child doesn't take its parent's hover
+/// style, but it does take `group_*`).
+fn pills(look: &Look, key: &str, marks: &Marks) -> Vec<El> {
+    let at = |height: f32| {
+        el().w(4.0)
+            .h(height)
+            .radius(2.0)
+            .fill(look.text)
+            .absolute(-14.0, (ICON - height) / 2.0)
+    };
+    if marks.selected {
+        return vec![at(PILL_OPEN).key(format!("{key}/pill"))];
+    }
+    let mut pills = Vec::new();
+    if marks.unread {
+        pills.push(
+            at(PILL_UNREAD)
+                .key(format!("{key}/pill-dot"))
+                .group_opacity(1.0, 0.0),
+        );
+    }
+    pills.push(
+        at(PILL_POINTED)
+            .key(format!("{key}/pill-pointed"))
+            .group_opacity(0.0, 1.0),
+    );
+    pills
+}

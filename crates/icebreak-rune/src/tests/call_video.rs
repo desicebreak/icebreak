@@ -8,7 +8,7 @@ use icebreak_core::{
 };
 
 use super::{press, preview};
-use crate::areas::settings::settings::Section;
+use icebreak_rune_settings::settings::Section;
 
 #[test]
 fn voice_stage_renders_video_tiles_watch_button_and_share_controls() {

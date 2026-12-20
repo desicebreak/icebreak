@@ -152,6 +152,6 @@ fn an_activitys_menu_shows_all_activity_or_its_privacy() {
     assert!(runtime.state.client.app.state.profile.is_none());
     assert_eq!(
         runtime.state.settings.section,
-        crate::areas::settings::settings::Section::Games
+        icebreak_rune_settings::settings::Section::Games
     );
 }

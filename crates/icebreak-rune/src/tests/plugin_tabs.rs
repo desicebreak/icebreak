@@ -2,14 +2,14 @@
 //! under the conversation, chosen, closed, added to, reordered by drag and
 //! given the plugin's rows on a right click.
 
-#[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::look::on::WindowPluginsLookOnTests;
 use icebreak_core::plugins::{
     Input, TabAct,
     prefs::{Numbers, Pref, StripPlace, Tab, TabStrip},
     slots::{Output, Slots},
     ui::PluginName,
 };
+#[cfg(feature = "plugins")]
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOnTests;
 use rune::Runtime;
 
 use super::{press, preview, settled};

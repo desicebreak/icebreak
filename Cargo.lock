@@ -4428,11 +4428,17 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "chrono",
- "directories",
- "freedesktop-desktop-entry",
  "icebreak-core",
  "icebreak-plugin-api",
+ "icebreak-rune-calls",
+ "icebreak-rune-composer",
  "icebreak-rune-kit",
+ "icebreak-rune-nav",
+ "icebreak-rune-people",
+ "icebreak-rune-plugins-ui",
+ "icebreak-rune-server-admin",
+ "icebreak-rune-settings",
+ "icebreak-rune-timeline",
  "icebreak-themes",
  "rune",
  "rune-el",
@@ -4441,11 +4447,30 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
- "tokio",
  "toml",
  "tracing",
- "windows-registry",
- "xkeysym",
+]
+
+[[package]]
+name = "icebreak-rune-calls"
+version = "0.1.0"
+dependencies = [
+ "icebreak-core",
+ "icebreak-rune-kit",
+ "icebreak-rune-plugins-ui",
+ "rune",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "icebreak-rune-composer"
+version = "0.1.0"
+dependencies = [
+ "icebreak-core",
+ "icebreak-rune-kit",
+ "icebreak-rune-plugins-ui",
+ "rune",
 ]
 
 [[package]]
@@ -4469,6 +4494,97 @@ dependencies = [
  "toml",
  "tracing",
  "x11rb",
+]
+
+[[package]]
+name = "icebreak-rune-nav"
+version = "0.1.0"
+dependencies = [
+ "icebreak-core",
+ "icebreak-plugin-api",
+ "icebreak-rune-calls",
+ "icebreak-rune-kit",
+ "icebreak-rune-people",
+ "icebreak-rune-plugins-ui",
+ "icebreak-rune-server-admin",
+ "icebreak-rune-settings",
+ "icebreak-themes",
+ "rune",
+]
+
+[[package]]
+name = "icebreak-rune-people"
+version = "0.1.0"
+dependencies = [
+ "icebreak-core",
+ "icebreak-rune-kit",
+ "icebreak-rune-plugins-ui",
+ "icebreak-themes",
+ "rune",
+ "tracing",
+]
+
+[[package]]
+name = "icebreak-rune-plugins-ui"
+version = "0.1.0"
+dependencies = [
+ "icebreak-core",
+ "icebreak-plugin-api",
+ "icebreak-rune-kit",
+ "rune",
+ "tracing",
+]
+
+[[package]]
+name = "icebreak-rune-server-admin"
+version = "0.1.0"
+dependencies = [
+ "icebreak-core",
+ "icebreak-rune-kit",
+ "icebreak-rune-people",
+ "rune",
+]
+
+[[package]]
+name = "icebreak-rune-settings"
+version = "0.1.0"
+dependencies = [
+ "directories",
+ "freedesktop-desktop-entry",
+ "icebreak-core",
+ "icebreak-plugin-api",
+ "icebreak-rune-calls",
+ "icebreak-rune-kit",
+ "icebreak-rune-people",
+ "icebreak-rune-plugins-ui",
+ "icebreak-themes",
+ "rune",
+ "rune-window",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml",
+ "tracing",
+ "windows-registry",
+ "xkeysym",
+]
+
+[[package]]
+name = "icebreak-rune-timeline"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "icebreak-core",
+ "icebreak-rune-calls",
+ "icebreak-rune-composer",
+ "icebreak-rune-kit",
+ "icebreak-rune-nav",
+ "icebreak-rune-people",
+ "icebreak-rune-plugins-ui",
+ "icebreak-rune-server-admin",
+ "icebreak-rune-settings",
+ "icebreak-themes",
+ "rune",
 ]
 
 [[package]]

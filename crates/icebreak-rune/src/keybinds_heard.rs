@@ -5,9 +5,9 @@
 //! goes to the root crate, by scan code, which runs keybinds by it while no
 //! other app hears the key, and on to the window as well.
 
-use crate::areas::composer::commands::WindowCommands;
-use crate::areas::settings::keybinds::record::WindowKeybindsRecord;
 use crate::shortcuts::WindowShortcuts;
+use icebreak_rune_composer::commands::WindowCommands;
+use icebreak_rune_settings::keybinds::record::WindowKeybindsRecord;
 use rune::{App, Key, KeyEvent, Modifier, Mods, PhysicalKeyCode as Code, Tx};
 use rune_window::{keyboard::PhysicalKey, platform::scancode::PhysicalKeyExtScancode};
 
@@ -44,7 +44,7 @@ impl WindowKeybindsHeard for Window {
         if self.keybinds.recording.is_none()
             && let Some(code) = tx.physical_key()
         {
-            crate::areas::plugins_ui::keys::forward(self, event, Some(code), true, repeat);
+            icebreak_rune_plugins_ui::keys::forward(self, event, Some(code), true, repeat);
         }
         if repeat {
             return self.keybinds.recording.is_some();
@@ -130,7 +130,7 @@ impl WindowKeybindsHeard for Window {
         if self.keybinds.recording.is_none()
             && let Some(code) = tx.physical_key()
         {
-            crate::areas::plugins_ui::keys::forward(self, event, Some(code), false, false);
+            icebreak_rune_plugins_ui::keys::forward(self, event, Some(code), false, false);
         }
         self.keybind_key(tx.physical_key(), None, false)
     }

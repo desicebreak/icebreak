@@ -5,7 +5,8 @@
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::{preview, settings_catalog::tap};
-use crate::{areas::settings::settings::theme_look, prefs::Prefs, window::Window};
+use crate::{prefs::Prefs, window::Window};
+use icebreak_rune_settings::settings::theme_look;
 
 fn open(runtime: &mut Runtime<Window>, section: &str) {
     runtime.state.open_settings();
@@ -148,7 +149,7 @@ fn a_colour_that_is_not_one_says_so_until_it_is_fixed() {
 
 #[test]
 fn the_applied_packages_options_are_kept_where_they_differ_from_the_default() {
-    use crate::areas::settings::settings::Packaged;
+    use icebreak_rune_settings::settings::Packaged;
     use icebreak_themes::themes::options::{Kind, ThemeOption};
     let mut runtime = preview();
     open(&mut runtime, "appearance");

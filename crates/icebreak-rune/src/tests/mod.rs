@@ -1,7 +1,7 @@
 //! The window run headless on the core's preview: Rune's `Runtime` lays it
 //! out and takes pointer and key input as a person's, with no display.
 
-use crate::areas::nav::peek::WindowPeek;
+use icebreak_rune_nav::peek::WindowPeek;
 use std::sync::Arc;
 
 use icebreak_core::{application::Action, runtime::BackgroundRuntime};

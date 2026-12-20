@@ -45,7 +45,7 @@ whole path.
 6. **A menu item, if it's one.** The variant and which menus offer it are
    in the core's `application/conversation/rooms.rs`, tested by
    `menus_offer_what_fits_their_conversation_or_server` in
-   `application/tests/menus.rs`. In `crates/icebreak-rune/src/areas/people/menu`, a new
+   `application/tests/menus.rs`. In `crates/icebreak-rune-people/src/menu`, a new
    `MenuChoice` needs its group for the lines between groups (`group_of`), its
    label (`label`) and red if it destroys (`danger`), all in `labels.rs`, and
    what it does: `choose_place` in `choose.rs` for a place's menu,

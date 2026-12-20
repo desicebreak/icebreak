@@ -1,0 +1,368 @@
+//! The open conversation's messages, newest at the foot, virtualized: only
+//! the rows in view and a few beyond are built, and the list follows the
+//! newest while it's scrolled to the end (docs/client/timeline.md). A
+//! message from the one who wrote the message before, within a few minutes,
+//! sits under it without their name again.
+
+use icebreak_rune_kit::times::WindowTimes;
+#[cfg(not(feature = "plugins"))]
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces4;
+use std::sync::Arc;
+
+use icebreak_core::{application::Action, chat::ChatMessage, i18n::tr};
+use rune::{El, GrowthSpec, ScrollSpec, col, el, row, text};
+
+use super::{message_cards, message_extras, timeline_edges};
+use icebreak_rune_kit::widgets::initials;
+use icebreak_rune_kit::{look::rgb, window::Window};
+use icebreak_rune_plugins_ui::look::Sized;
+
+const AVATAR: f32 = 40.0;
+pub(super) const GUTTER: f32 = 16.0;
+
+pub fn view(w: &Window) -> El {
+    let state = w.client.state();
+    let messages = &state.messages;
+    let mut stack = col().key("timeline/top").w_full();
+    if let Some(bar) = timeline_edges::unread_bar(w) {
+        stack = stack.child(bar);
+    }
+    stack = if messages.is_empty() {
+        stack.child(timeline_edges::conversation_start(w))
+    } else {
+        stack
+            .child(el().h(16.0))
+            .child(timeline_edges::history_edge(w))
+    };
+    let rows = col()
+        .key("timeline/rows")
+        .w_full()
+        .growth(GrowthSpec::default())
+        .virtual_rows(
+            messages.len(),
+            48.0,
+            |w: &Window, index| {
+                w.client
+                    .state()
+                    .messages
+                    .get(index)
+                    .map_or("".into(), |message| message.item.as_str().into())
+            },
+            |w: &Window, index| {
+                let messages = &w.client.state().messages;
+                match messages.get(index) {
+                    Some(message) => {
+                        let joined = index
+                            .checked_sub(1)
+                            .and_then(|before| messages.get(before))
+                            .is_some_and(|before| joins(before, message));
+                        message_row(w, message, joined)
+                    }
+                    None => el(),
+                }
+            },
+        )
+        .on_visible_rows(Window::timeline_visible);
+    let mut timeline = col()
+        .key("timeline")
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .scroll(ScrollSpec { stick_bottom: true })
+        .on_selection_change(
+            |w: &mut Window, change: &rune::SelectionChange, _: &mut rune::Tx| {
+                let words = change
+                    .selection()
+                    .map(|selection| selection.text())
+                    .filter(|words| !words.is_empty());
+                if w.areas.messages.selected.as_deref() != words {
+                    w.areas.messages.selected = words.map(str::to_owned);
+                }
+            },
+        )
+        .child(stack)
+        .child(rows);
+    if let Some(newer) = timeline_edges::newer_edge(w) {
+        timeline = timeline.child(newer);
+    }
+    super::message_keys::follow_press(w, timeline.child(el().h(16.0)))
+}
+
+/// Whether `message` sits under `before` without its sender's name again.
+fn joins(before: &ChatMessage, message: &ChatMessage) -> bool {
+    !before.deleted
+        && !before.blocked
+        && !before.ignored
+        && icebreak_core::chat::continues_group(before, message)
+}
+
+fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool) -> El {
+    let look = &w.look;
+    if message.blocked || message.ignored {
+        let key = format!("hidden/{}", message.item);
+        if !w.revealed.contains(&key) {
+            return message_extras::hidden(w, message, key, joined);
+        }
+    }
+    let body_ink = if message.deleted {
+        look.muted
+    } else {
+        look.text
+    };
+    if let Some(notice) = &message.notice
+        && !message.deleted
+    {
+        return icebreak_rune_kit::chrome::notice::view(w, message, notice);
+    }
+    let compact = w.prefs.message_display_compact;
+    let mut body = col().grow(1.0).shrink().min_w(0.0).gap(2.0);
+    if !joined {
+        let name_ink = message.color.map_or(look.text, rgb);
+        let mut head = row().gap(8.0).items_center();
+        // Compact display's avatar, at the text's size, before the name.
+        if compact && w.prefs.flag("display_compact_avatars", false) {
+            head = head.child(author_face(w, message, w.look.size.body().size.round()));
+        }
+        head = head.child(
+            text(message.author.clone())
+                .font(w.look.size.name())
+                .color(name_ink)
+                .truncate(),
+        );
+        if let Some(tag) = &message.tag {
+            head = head.child(icebreak_rune_kit::chrome::tag_card::chip(
+                w,
+                &message.item,
+                tag,
+            ));
+        }
+        // OP gives way to the APP tag, as in Discord's client.
+        if !message.bot && message_extras::post_author(w).is_some_and(|op| op == message.sender) {
+            head = head.child(
+                el().px(4.0).radius(4.0).fill(look.accent).child(
+                    text(tr("OP"))
+                        .font(w.look.size.small())
+                        .color(look.on_accent),
+                ),
+            );
+        }
+        if message.bot || message.webhook {
+            head = head.child(
+                el().px(4.0).radius(4.0).fill(look.accent).child(
+                    text(tr("APP"))
+                        .font(w.look.size.small())
+                        .color(look.on_accent),
+                ),
+            );
+        }
+        body = body.child(
+            head.child(
+                text(w.sent_time(message))
+                    .font(w.look.size.small())
+                    .color(look.faint),
+            ),
+        );
+    }
+    if let Some(used) = &message.used {
+        body = body.child(message_extras::used(w, used));
+    }
+    if message.forwarded {
+        body = body.child(message_extras::forwarded(w));
+    }
+    if let Some(reply) = &message.reply {
+        body = body.child(
+            text(format!("↪ {}: {}", reply.author, reply.body))
+                .font(w.look.size.small())
+                .color(look.muted)
+                .truncate(),
+        );
+    }
+    if w.editing.as_ref() == Some(&message.item) {
+        body = body.child(super::actions::editor(w));
+    } else if !message.body.is_empty() {
+        body = body.child(super::fold::body(
+            w,
+            &message.item,
+            icebreak_rune_kit::markdown::view(w, message, body_ink),
+        ));
+    }
+    if message.flags & message_extras::LOADING != 0 {
+        body = body.child(message_extras::thinking(w, message));
+    }
+    let previews = w.prefs.link_previews;
+    if !message.deleted {
+        for card in message_cards::invites(w, message.own, &message.body) {
+            body = body.child(card);
+        }
+        for (index, file) in message.attachments.iter().enumerate() {
+            if matches!(
+                file.placement,
+                icebreak_core::chat::Placement::Message | icebreak_core::chat::Placement::Sticker
+            ) {
+                body = body.child(super::attachment::view(w, &message.item, index, file));
+            }
+        }
+        if previews {
+            for (index, embed) in message.embeds.iter().enumerate() {
+                body = body.child(super::embed::view(w, message, index, embed));
+            }
+        } else if let Some(hidden) = super::embed::hidden_card(message) {
+            body = body.child(text(hidden).font(w.look.size.body()).color(look.muted));
+        }
+    }
+    if message.edited {
+        body = body.child(
+            text(tr("(edited)"))
+                .font(w.look.size.small())
+                .color(look.faint),
+        );
+    }
+    if let Some(voice) = &message.voice {
+        body = body.child(icebreak_rune_calls::voice_message::view(w, message, voice));
+    }
+    if let Some(poll) = &message.poll {
+        body = body.child(icebreak_rune_kit::poll::view(w, message, poll));
+    }
+    if let Some(cards) = super::interactions::message_cards(w, message) {
+        body = body.child(cards);
+    }
+    if let Some(extra) = icebreak_rune_plugins_ui::plugin_message(w, &message.item) {
+        body = body.child(extra);
+    }
+    if !message.reactions.is_empty() {
+        let mut chips = row().gap(4.0).pt(4.0);
+        for reaction in &message.reactions {
+            let ground = if reaction.mine {
+                look.accent.alpha(0.2)
+            } else {
+                look.raised
+            };
+            let face = message
+                .emoji
+                .iter()
+                .find(|emoji| emoji.text == reaction.key)
+                .and_then(|emoji| w.icon(Some(&emoji.picture), 16.0, 2.0))
+                .unwrap_or_else(|| {
+                    text(reaction_label(&reaction.key))
+                        .font(w.look.size.small())
+                        .color(look.text)
+                });
+            let mut chip = row()
+                .h(24.0)
+                .px(8.0)
+                .gap(4.0)
+                .items_center()
+                .radius(8.0)
+                .fill(ground)
+                .child(face)
+                .child(
+                    text(reaction.count.to_string())
+                        .font(w.look.size.small())
+                        .color(look.secondary),
+                );
+            if message.can_react && !message.deleted {
+                let item = message.item.clone();
+                let key = reaction.key.clone();
+                chip = chip
+                    .key(format!("reaction/{item}/{key}"))
+                    .role("button")
+                    .label(reaction_label(&key))
+                    .focusable(true)
+                    .hover(look.hover)
+                    .on_press(move |w: &mut Window| {
+                        w.dispatch(Action::React {
+                            item: item.clone(),
+                            key: key.clone(),
+                        });
+                    });
+            }
+            let chip = w.plugin_emoji_chip(chip, &reaction.key);
+            chips = chips.child(super::reaction_tip::on_chip(
+                w,
+                chip,
+                &message.item,
+                &reaction.key,
+            ));
+        }
+        body = body.child(chips);
+    }
+    if let Some(delivery) = message_extras::delivery(w, message) {
+        body = body.child(delivery);
+    }
+    if message.flags & message_extras::EPHEMERAL != 0 {
+        body = body.child(message_extras::ephemeral(w, message));
+    }
+    if let Some(thread) = &message.thread {
+        body = body.child(message_cards::thread(w, thread, message.notice.is_some()));
+    }
+    let lead = if compact {
+        el().w(0.0)
+    } else if joined {
+        el().w(AVATAR)
+    } else {
+        author_face(w, message, AVATAR)
+    };
+    // Space Between Message Groups: 16 px in Default, none in Compact until chosen.
+    // A plugin sets the gap between two messages, and between groups.
+    let between = w
+        .plugin_size(Sized::MessageGap)
+        .map_or(2.0, |gap| gap / 2.0);
+    let top_pad = if joined {
+        between
+    } else {
+        w.plugin_size(Sized::GroupGap)
+            .unwrap_or_else(|| f32::from(w.prefs.group_spacing()).max(2.0))
+    };
+    let container = row()
+        .key("message")
+        .w_full()
+        .px(GUTTER)
+        .pt(top_pad)
+        .pb(between)
+        .gap(if compact { 0.0 } else { GUTTER })
+        .hover(look.hover.alpha(0.5))
+        .child(lead);
+    let container = super::message_keys::light(w, &message.item, container);
+    let row = super::actions::message(w, message, body, container);
+    let state = w.client.state();
+    if !state.caught_up && state.first_unread.as_deref() == Some(message.item.as_str()) {
+        return col()
+            .w_full()
+            .child(timeline_edges::new_marker(w))
+            .child(row);
+    }
+    row
+}
+
+/// The author's avatar, or their initial, `side` across; it opens their
+/// profile when the message has a sender to show.
+fn author_face(w: &Window, message: &ChatMessage, side: f32) -> El {
+    let face = w
+        .icon(message.avatar.as_deref(), side, side / 2.0)
+        .unwrap_or_else(|| initials(&w.look, &message.author, side));
+    if message.sender.is_empty() {
+        return face;
+    }
+    let user = message.sender.clone();
+    face.key(format!("author/{}", message.item))
+        .role("button")
+        .label(&message.author)
+        .focusable(true)
+        .on_press(move |w: &mut Window| {
+            w.dispatch(Action::ShowProfile {
+                user: user.clone(),
+                large: false,
+            });
+        })
+}
+
+/// A reaction's emoji, or a custom emoji's name until its picture is
+/// ported (`name:id`).
+fn reaction_label(key: &str) -> String {
+    match key.split_once(':') {
+        Some((name, _)) => format!(":{name}:"),
+        None => key.to_owned(),
+    }
+}

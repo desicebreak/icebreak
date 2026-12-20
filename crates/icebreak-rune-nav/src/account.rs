@@ -1,0 +1,319 @@
+//! Account footer bar at the bottom of the channel sidebar: the avatar with
+//! its presence, the name and what the account is up to, then the mic, the
+//! headphones, Reconnect while offline and Settings. Its popover is
+//! `status`, and the device menus the carets open are `device_menu`.
+
+use icebreak_core::{application::Action, i18n::tr, voice};
+use icebreak_rune_kit::device_menu::WindowDeviceMenu;
+use icebreak_rune_people::status::WindowStatus;
+#[cfg(not(feature = "plugins"))]
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
+use icebreak_rune_settings::settings::WindowSettings;
+use rune::{El, col, el, row, text};
+
+use icebreak_rune_kit::widgets::avatar;
+use icebreak_rune_kit::{look::type_, window::Window};
+use icebreak_rune_people::status::{dot, presence_label};
+use icebreak_rune_plugins_ui::look::Part;
+
+/// What the account says it's up to, under its name.
+fn words(w: &Window) -> String {
+    let state = w.client.state();
+    let live = state.online && !state.preview;
+    let custom = state
+        .custom_status
+        .as_ref()
+        .filter(|_| live)
+        .and_then(|cs| {
+            let trimmed = cs.text.trim();
+            match (&cs.emoji, trimmed.is_empty()) {
+                (Some(emoji), true) => Some(emoji.clone()),
+                (Some(emoji), false) => Some(format!("{emoji} {trimmed}")),
+                (None, false) => Some(trimmed.to_owned()),
+                (None, true) => None,
+            }
+        });
+    if state.preview {
+        tr("Local only").to_owned()
+    } else if let Some(custom) = custom {
+        custom
+    } else if let Some(playing) = state
+        .discord_playing
+        .as_ref()
+        .filter(|_| live && state.discord_show_game)
+    {
+        playing.name.clone()
+    } else if live
+        && state.discord_online
+        && let Some(status) = state.discord_presence
+    {
+        presence_label(status).to_owned()
+    } else if let Some(status) = &state.account_status {
+        status.clone()
+    } else if state.online {
+        tr("Online").to_owned()
+    } else {
+        tr("Offline, sync paused").to_owned()
+    }
+}
+
+/// A round button of the footer: a glyph, its label, and what it does.
+fn tool(
+    w: &Window,
+    key: &str,
+    label: &str,
+    glyph: &str,
+    danger: bool,
+    press: impl Fn(&mut Window) + 'static,
+) -> El {
+    let look = &w.look;
+    row()
+        .key(key.to_owned())
+        .role("button")
+        .label(label)
+        .focusable(true)
+        .size(30.0, 32.0)
+        .center()
+        .radius(6.0)
+        .hover(look.hover)
+        .on_press(press)
+        .child(text(glyph.to_owned()).font(type_::TITLE).color(if danger {
+            look.danger
+        } else {
+            look.secondary
+        }))
+}
+
+/// The caret of a device's menu, which opens above it.
+fn caret(w: &Window, key: &str, label: &str, input: bool) -> El {
+    let look = &w.look;
+    row()
+        .key(key.to_owned())
+        .role("button")
+        .label(label)
+        .focusable(true)
+        .size(16.0, 32.0)
+        .center()
+        .radius(4.0)
+        .hover(look.hover)
+        .on_press(move |w: &mut Window| w.toggle_device_menu(input))
+        .child(text("⌄").font(type_::SMALL).color(look.muted))
+}
+
+/// Out of a call, the toggles mute or deafen the next one, or stop doing
+/// so. Unmuting undeafens, as in a call.
+pub fn toggle_on_join(w: &mut Window, deafen: bool) {
+    if deafen {
+        let next = !w.prefs.deafen_on_join;
+        w.prefs.set_deafen_on_join(next);
+    } else if w.prefs.deafen_on_join {
+        w.prefs.set_deafen_on_join(false);
+        w.prefs.set_unmute_on_join(true);
+    } else {
+        let next = !w.prefs.unmute_on_join;
+        w.prefs.set_unmute_on_join(next);
+    }
+}
+
+/// The mic and headphones, each with the caret of its menu.
+fn devices(w: &Window) -> El {
+    let state = w.client.state();
+    let voice = &state.voice;
+    let in_call = voice.active();
+    let ready = matches!(
+        voice.phase,
+        voice::Phase::Connected | voice::Phase::Reconnecting
+    );
+    let blocked = voice.speaking_blocked();
+    let join = (w.prefs.unmute_on_join, w.prefs.deafen_on_join);
+    let muted = if in_call {
+        voice.muted || blocked
+    } else {
+        !join.0 || join.1
+    };
+    let deafened = if in_call { voice.deafened } else { join.1 };
+    let toggles = !in_call || ready;
+    let (mic, mic_label) = if blocked {
+        ("🎙", tr("Speaking is restricted in this channel"))
+    } else if muted {
+        (
+            "🔇",
+            if in_call {
+                tr("Unmute")
+            } else {
+                tr("Join calls unmuted")
+            },
+        )
+    } else {
+        (
+            "🎙",
+            if in_call {
+                tr("Mute")
+            } else {
+                tr("Join calls muted")
+            },
+        )
+    };
+    let (ear, ear_label) = if deafened {
+        (
+            "🔇",
+            if in_call {
+                tr("Undeafen")
+            } else {
+                tr("Join calls undeafened")
+            },
+        )
+    } else {
+        (
+            "🎧",
+            if in_call {
+                tr("Deafen")
+            } else {
+                tr("Join calls deafened")
+            },
+        )
+    };
+    let muted_now = voice.muted;
+    let deafened_now = voice.deafened;
+    row()
+        .gap(2.0)
+        .items_center()
+        .child(tool(w, "account/mic", mic_label, mic, muted, move |w| {
+            if blocked || !toggles {
+                return;
+            }
+            if in_call {
+                w.dispatch(Action::Voice(voice::Command::Mute(!muted_now)));
+            } else {
+                toggle_on_join(w, false);
+            }
+        }))
+        .child(caret(w, "account/mic-options", tr("Input options"), true))
+        .child(tool(
+            w,
+            "account/headphones",
+            ear_label,
+            ear,
+            deafened,
+            move |w| {
+                if !toggles {
+                    return;
+                }
+                if in_call {
+                    w.dispatch(Action::Voice(voice::Command::Deafen(!deafened_now)));
+                } else {
+                    toggle_on_join(w, true);
+                }
+            },
+        ))
+        .child(caret(
+            w,
+            "account/headphones-options",
+            tr("Output options"),
+            false,
+        ))
+}
+
+/// The account footer bar at the bottom of the sidebar.
+pub fn bar(w: &Window) -> El {
+    let look = &w.look;
+    let state = w.client.state();
+    let name = state
+        .account_name
+        .clone()
+        .or_else(|| state.account.clone())
+        .unwrap_or_else(|| tr("Preview").to_owned());
+    let presence = dot(state.discord_presence, state.preview);
+    let subtitle = words(w);
+    let linked = state.discord_linked || state.servers.iter().any(|server| server.discord);
+
+    let mut identity = row()
+        .key("account/card")
+        .role("button")
+        .label(&name)
+        .focusable(true)
+        .grow(1.0)
+        .min_w(0.0)
+        .px(6.0)
+        .py(4.0)
+        .gap(8.0)
+        .items_center()
+        .radius(6.0)
+        .hover(look.hover)
+        .child(avatar(
+            w,
+            state.account_avatar.as_deref(),
+            &name,
+            32.0,
+            Some(presence),
+            look.rail,
+        ))
+        .child(
+            col()
+                .grow(1.0)
+                .min_w(0.0)
+                .child(text(name).font(type_::NAME).color(look.text).truncate())
+                .child(
+                    text(subtitle)
+                        .font(type_::SMALL)
+                        .color(look.muted)
+                        .truncate(),
+                ),
+        );
+    if linked || state.preview {
+        identity = identity.on_press(|w: &mut Window| w.toggle_account_popover());
+    }
+
+    let mut tools = row().items_center().gap(2.0).child(devices(w));
+    if !state.preview && !state.online {
+        let busy = state.busy;
+        tools = tools.child(tool(
+            w,
+            "account/reconnect",
+            tr("Reconnect"),
+            "⟳",
+            false,
+            move |w| {
+                if !busy {
+                    w.dispatch(Action::RetrySync);
+                }
+            },
+        ));
+    }
+    tools = tools.child(tool(
+        w,
+        "account/settings",
+        tr("Settings"),
+        "⚙",
+        false,
+        |w| w.toggle_settings(),
+    ));
+
+    let identity = if let Some(custom) = icebreak_rune_plugins_ui::plugin_account_identity(w) {
+        row()
+            .key("plugin-slot/account-identity")
+            .grow(1.0)
+            .min_w(0.0)
+            .items_center()
+            .child(custom)
+    } else if w.plugin_hides(Part::AccountIdentity) {
+        el().grow(1.0)
+    } else {
+        identity
+    };
+
+    row()
+        .key("sidebar/account")
+        .w_full()
+        .h(54.0)
+        .px(6.0)
+        .gap(4.0)
+        .items_center()
+        .fill(look.rail)
+        .child(identity)
+        .child(tools)
+}
+
+pub use icebreak_rune_people::status::popover;
