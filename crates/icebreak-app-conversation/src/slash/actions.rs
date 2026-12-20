@@ -11,20 +11,20 @@ pub trait SlashActions {
     fn slash_draft(&mut self, room: &str, body: &str) -> Option<Vec<Effect>>;
     /// The `/` picker is open in `room`.
     fn slash_open_in(&self, room: &str) -> bool;
-    /// [`Action::SlashQuery`]: as typing `/` and `query` would.
+    /// [`OverlayAction::SlashQuery`]: as typing `/` and `query` would.
     fn slash_query_action(&mut self, query: String) -> Vec<Effect>;
     /// [`AppsEvent::AutocompleteChoices`]: the app's suggestions for the focused
     /// option, if they answer the newest keystroke.
     fn slash_autocomplete(&mut self, nonce: &str, choices: &Value) -> Vec<Effect>;
-    /// [`Action::PickCommand`]: a command the picker offers, which the
+    /// [`OverlayAction::PickCommand`]: a command the picker offers, which the
     /// composer then writes, or a value for the focused option.
     fn pick_command(&mut self, index: usize) -> Vec<Effect>;
-    /// [`Action::FocusCommandOption`]: the composer writes that option.
+    /// [`OverlayAction::FocusCommandOption`]: the composer writes that option.
     fn focus_option(&mut self, index: usize) -> Vec<Effect>;
-    /// [`Action::SetCommandOption`]: a file for an attachment option, or
+    /// [`OverlayAction::SetCommandOption`]: a file for an attachment option, or
     /// text for any other, as typed.
     fn set_command_option(&mut self, index: usize, value: String) -> Vec<Effect>;
-    /// [`Action::CloseCommand`]: Escape closes the list above the composer,
+    /// [`OverlayAction::CloseCommand`]: Escape closes the list above the composer,
     /// then stops writing the command; with `back`, as Backspace in an
     /// empty first option, the command's name goes back in the composer.
     fn close_command(&mut self, back: bool) -> Vec<Effect>;

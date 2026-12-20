@@ -1,6 +1,6 @@
 //! The custom status's dialog: an emoji, words, and when it clears.
 
-use icebreak_app_state::{Action, ClearAfter};
+use icebreak_app_state::{Action, ClearAfter, SettingsAction};
 use icebreak_text::i18n::{later, tr};
 use rune::{El, TextEdit, row, text};
 
@@ -57,7 +57,7 @@ fn save(w: &mut Window) {
     let Some(draft) = &w.areas.profile.status else {
         return;
     };
-    let action = Action::SetCustomStatus {
+    let action = Action::Settings(SettingsAction::SetCustomStatus {
         emoji: draft.emoji.clone(),
         text: w.areas.profile.status_text.text.clone(),
         clear_after: match draft.clear {
@@ -67,12 +67,12 @@ fn save(w: &mut Window) {
             4 => ClearAfter::Today,
             _ => ClearAfter::Never,
         },
-    };
+    });
     w.dispatch(action);
 }
 
 fn cancel(w: &mut Window) {
-    w.dispatch(Action::CloseStatusEditor);
+    w.dispatch(Action::Settings(SettingsAction::CloseStatusEditor));
 }
 
 /// Escape cancels the dialog.
@@ -150,7 +150,8 @@ pub fn dialog(w: &Window) -> Option<El> {
             tr("Clear status"),
             Kind::Plain,
             (!editor.saving).then_some(
-                (|w: &mut Window| w.dispatch(Action::ClearCustomStatus)) as fn(&mut Window),
+                (|w: &mut Window| w.dispatch(Action::Settings(SettingsAction::ClearCustomStatus)))
+                    as fn(&mut Window),
             ),
         ));
     }

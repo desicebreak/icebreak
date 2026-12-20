@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use icebreak_app_state::{
     Action, BrowseChannels, BrowsedChannel, BrowsedKind, InviteDialog, LeaveDialog, Navigation,
-    OnboardingScreen,
+    OnboardingScreen, OverlayAction,
 };
 use icebreak_model::chat::{DiscoverableServer, InvitePreview};
 use icebreak_protocol::chat::{
@@ -117,7 +117,9 @@ fn server_menu_invite_and_leave_dialogs_work() {
         .clone();
     runtime
         .state
-        .dispatch(Action::Navigate(Navigation::Server(server_id)));
+        .dispatch(Action::Overlay(OverlayAction::Navigate(
+            Navigation::Server(server_id),
+        )));
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);
 

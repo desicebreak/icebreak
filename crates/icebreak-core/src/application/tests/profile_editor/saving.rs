@@ -6,7 +6,7 @@ fn a_chosen_server_tag_saves_and_the_account_profile_is_fetched_again() {
     use icebreak_protocol::chat::OwnProfile;
     let mut app = discord_server();
     app.state.discord_user = Some("1".into());
-    app.dispatch(Action::EditProfile);
+    app.dispatch(Action::Place(PlaceAction::EditProfile));
     app.apply(Event::Account(AccountEvent::OwnProfile {
         server: None,
         result: Ok(Box::new(OwnProfile::default())),
@@ -31,7 +31,7 @@ fn a_chosen_server_tag_saves_and_the_account_profile_is_fetched_again() {
     };
     app.dispatch(Action::ChooseServerTag("9".into()));
     assert_eq!(
-        saved(app.dispatch(Action::SaveProfile)),
+        saved(app.dispatch(Action::Place(PlaceAction::SaveProfile))),
         Some(Some("9".into()))
     );
     let effects = app.apply(Event::Account(AccountEvent::ProfileSaved {
@@ -76,13 +76,16 @@ fn a_chosen_server_tag_saves_and_the_account_profile_is_fetched_again() {
     );
 
     // An empty id takes the tag off; a refusal stays on screen.
-    app.dispatch(Action::EditProfile);
+    app.dispatch(Action::Place(PlaceAction::EditProfile));
     app.apply(Event::Account(AccountEvent::OwnProfile {
         server: None,
         result: Ok(Box::new(OwnProfile::default())),
     }));
     app.dispatch(Action::ChooseServerTag(String::new()));
-    assert_eq!(saved(app.dispatch(Action::SaveProfile)), Some(None));
+    assert_eq!(
+        saved(app.dispatch(Action::Place(PlaceAction::SaveProfile))),
+        Some(None)
+    );
     let effects = app.apply(Event::Account(AccountEvent::ProfileSaved {
         server: None,
         result: Err("no".into()),
@@ -117,7 +120,7 @@ fn what_is_written_while_a_save_is_read_back_stays() {
     use icebreak_protocol::chat::OwnProfile;
     let mut app = discord_server();
     app.state.discord_user = Some("1".into());
-    app.dispatch(Action::EditProfile);
+    app.dispatch(Action::Place(PlaceAction::EditProfile));
     let profile = |name: &str, bio: &str| OwnProfile {
         name: name.into(),
         bio: bio.into(),
@@ -127,28 +130,28 @@ fn what_is_written_while_a_save_is_read_back_stays() {
         server: None,
         result: Ok(Box::new(profile("Ann", "old"))),
     }));
-    app.dispatch(Action::WriteProfile {
+    app.dispatch(Action::Place(PlaceAction::WriteProfile {
         field: ProfileText::Name,
         text: "Annie".into(),
-    });
-    app.dispatch(Action::WriteProfile {
+    }));
+    app.dispatch(Action::Place(PlaceAction::WriteProfile {
         field: ProfileText::Bio,
         text: "new".into(),
-    });
-    app.dispatch(Action::SaveProfile);
+    }));
+    app.dispatch(Action::Place(PlaceAction::SaveProfile));
     // Typed while the save is on its way, and while it's read back.
-    app.dispatch(Action::WriteProfile {
+    app.dispatch(Action::Place(PlaceAction::WriteProfile {
         field: ProfileText::Bio,
         text: "newer".into(),
-    });
+    }));
     app.apply(Event::Account(AccountEvent::ProfileSaved {
         server: None,
         result: Ok(()),
     }));
-    app.dispatch(Action::WriteProfile {
+    app.dispatch(Action::Place(PlaceAction::WriteProfile {
         field: ProfileText::Pronouns,
         text: "she/her".into(),
-    });
+    }));
     // Discord's answer, with what it now has and a name it changed.
     app.apply(Event::Account(AccountEvent::OwnProfile {
         server: None,
@@ -174,7 +177,7 @@ fn a_save_that_fails_part_way_keeps_what_was_written_and_reads_back_the_rest() {
     use icebreak_protocol::chat::OwnProfile;
     let mut app = discord_server();
     app.state.discord_user = Some("1".into());
-    app.dispatch(Action::EditProfile);
+    app.dispatch(Action::Place(PlaceAction::EditProfile));
     app.apply(Event::Account(AccountEvent::OwnProfile {
         server: None,
         result: Ok(Box::new(OwnProfile {
@@ -182,15 +185,15 @@ fn a_save_that_fails_part_way_keeps_what_was_written_and_reads_back_the_rest() {
             ..Default::default()
         })),
     }));
-    app.dispatch(Action::WriteProfile {
+    app.dispatch(Action::Place(PlaceAction::WriteProfile {
         field: ProfileText::Name,
         text: "Annie".into(),
-    });
-    app.dispatch(Action::WriteProfile {
+    }));
+    app.dispatch(Action::Place(PlaceAction::WriteProfile {
         field: ProfileText::Bio,
         text: "hi".into(),
-    });
-    app.dispatch(Action::SaveProfile);
+    }));
+    app.dispatch(Action::Place(PlaceAction::SaveProfile));
     // The name went through; the bio was refused.
     app.apply(Event::Account(AccountEvent::ProfileSaved {
         server: None,
@@ -227,7 +230,7 @@ fn the_profile_editor_names_its_boards_games_once() {
     use icebreak_protocol::chat::OwnProfile;
     let mut app = discord_server();
     app.state.discord_user = Some("1".into());
-    let opened = app.dispatch(Action::EditProfile);
+    let opened = app.dispatch(Action::Place(PlaceAction::EditProfile));
     assert!(
         matches!(
             opened.as_slice(),
@@ -295,7 +298,7 @@ fn the_profile_editor_names_its_boards_games_once() {
     assert!(fallback.board_named);
     // Read back after a save, it keeps its names and isn't asked for again.
     app.dispatch(Action::ChooseServerTag("9".into()));
-    app.dispatch(Action::SaveProfile);
+    app.dispatch(Action::Place(PlaceAction::SaveProfile));
     app.apply(Event::Account(AccountEvent::ProfileSaved {
         server: None,
         result: Ok(()),
@@ -340,12 +343,15 @@ fn settings_profiles_keep_their_editor_where_the_cards_closes_when_nothing_chang
         }));
     };
     // A server's profile is edited in Settings, from its menu.
-    app.dispatch(Action::EditServerProfile("discord:10".into()));
+    app.dispatch(Action::Place(PlaceAction::EditServerProfile(
+        "discord:10".into(),
+    )));
     loaded(&mut app, Some("discord:10"));
     let editor = app.state.profile_editor.as_ref().unwrap();
     assert!(editor.page && !editor.main());
     assert!(
-        app.dispatch(Action::SaveProfile).is_empty(),
+        app.dispatch(Action::Place(PlaceAction::SaveProfile))
+            .is_empty(),
         "nothing to save"
     );
     assert!(
@@ -355,7 +361,8 @@ fn settings_profiles_keep_their_editor_where_the_cards_closes_when_nothing_chang
     // So is the main profile's, from the page's first tab, which asks
     // Discord for it.
     assert!(matches!(
-        app.dispatch(Action::EditProfileInSettings).as_slice(),
+        app.dispatch(Action::Place(PlaceAction::EditProfileInSettings))
+            .as_slice(),
         [Effect::Backend(Command::Account(
             AccountCommand::OwnProfile { server: None }
         ))]
@@ -363,13 +370,19 @@ fn settings_profiles_keep_their_editor_where_the_cards_closes_when_nothing_chang
     loaded(&mut app, None);
     let editor = app.state.profile_editor.as_ref().unwrap();
     assert!(editor.page && editor.main());
-    assert!(app.dispatch(Action::SaveProfile).is_empty());
+    assert!(
+        app.dispatch(Action::Place(PlaceAction::SaveProfile))
+            .is_empty()
+    );
     assert!(app.state.profile_editor.is_some());
     // The card's Edit Profile closes it, as before.
-    app.dispatch(Action::EditProfile);
+    app.dispatch(Action::Place(PlaceAction::EditProfile));
     loaded(&mut app, None);
     assert!(!app.state.profile_editor.as_ref().unwrap().page);
-    assert!(app.dispatch(Action::SaveProfile).is_empty());
+    assert!(
+        app.dispatch(Action::Place(PlaceAction::SaveProfile))
+            .is_empty()
+    );
     assert!(app.state.profile_editor.is_none());
 }
 
@@ -380,37 +393,37 @@ fn changing_username_validates_dispatches_and_updates_account_state() {
 
     // Rejects invalid inputs locally without hitting the backend.
     assert!(
-        app.dispatch(Action::ChangeUsername {
+        app.dispatch(Action::Place(PlaceAction::ChangeUsername {
             username: "a".into(),
             password: "pw".into(),
-        })
+        }))
         .is_empty()
     );
     assert!(app.state.username_error.is_some());
 
     assert!(
-        app.dispatch(Action::ChangeUsername {
+        app.dispatch(Action::Place(PlaceAction::ChangeUsername {
             username: "bad..name".into(),
             password: "pw".into(),
-        })
+        }))
         .is_empty()
     );
     assert!(app.state.username_error.is_some());
 
     assert!(
-        app.dispatch(Action::ChangeUsername {
+        app.dispatch(Action::Place(PlaceAction::ChangeUsername {
             username: "alice_2".into(),
             password: "".into(),
-        })
+        }))
         .is_empty()
     );
     assert!(app.state.username_error.is_some());
 
     // Valid input normalizes and dispatches ChangeUsername.
-    let effects = app.dispatch(Action::ChangeUsername {
+    let effects = app.dispatch(Action::Place(PlaceAction::ChangeUsername {
         username: " @Alice_2 ".into(),
         password: "secret".into(),
-    });
+    }));
     assert!(app.state.username_saving);
     assert_eq!(app.state.username_error, None);
     assert!(matches!(

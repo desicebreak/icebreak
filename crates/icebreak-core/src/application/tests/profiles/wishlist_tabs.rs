@@ -42,7 +42,7 @@ fn the_account_card_keeps_the_main_profile_not_a_servers() {
 #[test]
 fn the_wishlist_is_asked_for_only_when_its_tab_opens() {
     let mut app = discord_server();
-    app.dispatch(Action::EditProfile);
+    app.dispatch(Action::Place(PlaceAction::EditProfile));
     let loaded = app.apply(Event::Account(AccountEvent::OwnProfile {
         server: None,
         result: Ok(Box::new(profile_with_wishlist(Some("90")))),
@@ -82,7 +82,7 @@ fn the_wishlist_is_asked_for_only_when_its_tab_opens() {
 #[test]
 fn a_wishlist_that_failed_is_asked_for_again() {
     let mut app = discord_server();
-    app.dispatch(Action::EditProfile);
+    app.dispatch(Action::Place(PlaceAction::EditProfile));
     app.apply(Event::Account(AccountEvent::OwnProfile {
         server: None,
         result: Ok(Box::new(profile_with_wishlist(Some("90")))),
@@ -106,7 +106,7 @@ fn a_wishlist_that_failed_is_asked_for_again() {
 #[test]
 fn a_wishlist_opened_early_waits_for_the_profile() {
     let mut app = discord_server();
-    app.dispatch(Action::EditProfile);
+    app.dispatch(Action::Place(PlaceAction::EditProfile));
     assert_eq!(wishlist_asked(&app.dispatch(Action::OpenWishlist)), None);
     let wishlist = |app: &Application| app.state.profile_editor.clone().unwrap().wishlist;
     assert_eq!(wishlist(&app), Wishlist::Loading);
@@ -118,7 +118,7 @@ fn a_wishlist_opened_early_waits_for_the_profile() {
 
     // A profile that didn't come can't say where it is, and that's the end of it.
     let mut app = discord_server();
-    app.dispatch(Action::EditProfile);
+    app.dispatch(Action::Place(PlaceAction::EditProfile));
     app.dispatch(Action::OpenWishlist);
     app.apply(Event::Account(AccountEvent::OwnProfile {
         server: None,
@@ -249,7 +249,7 @@ fn recent_activity_is_asked_for_once_when_the_activity_tab_opens() {
 #[test]
 fn a_profile_without_a_wishlist_has_an_empty_one() {
     let mut app = discord_server();
-    app.dispatch(Action::EditProfile);
+    app.dispatch(Action::Place(PlaceAction::EditProfile));
     app.apply(Event::Account(AccountEvent::OwnProfile {
         server: None,
         result: Ok(Box::new(profile_with_wishlist(None))),

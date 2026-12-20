@@ -13,7 +13,7 @@ use std::{
     },
 };
 
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, OverlayAction};
 use icebreak_model::chat::{Picture, PixelBuffer};
 use rune::{El, Pixels, SurfaceFit, Tx, WakeKey, el};
 
@@ -367,11 +367,11 @@ impl Window {
                 .into_iter()
                 .chain(m.emoji.iter().map(|e| e.picture.as_str()))
         }));
-        let report = Action::VisibleMessages {
+        let report = Action::Overlay(OverlayAction::VisibleMessages {
             room: room.clone(),
             items: near.iter().map(|m| m.item.clone()).collect(),
             at_end: range.end == len,
-        };
+        });
         self.dispatch(report);
         self.load(urls);
         self.resolve_invites(range.start.saturating_sub(6)..range.end.saturating_add(6));

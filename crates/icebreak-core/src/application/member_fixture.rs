@@ -146,7 +146,9 @@ pub fn member_server(alice: &[&str]) -> Application {
             ..Default::default()
         },
     ))));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom("discord:10:11".into()));
     let listed = |id: &str, name: &str| ChatMember {
         bot: false,

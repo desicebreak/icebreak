@@ -2,7 +2,9 @@
 //! revoked from its row, and Security Actions' pause of invites and DMs.
 
 use icebreak_app_account::prelude::*;
-use icebreak_app_state::{Action, InviteInput, InvitesPage, PAUSE_HOURS, ServerSettings};
+use icebreak_app_state::{
+    Action, InviteInput, InvitesPage, PAUSE_HOURS, ServerSettings, SettingsAction,
+};
 use icebreak_model::chat::Permission;
 use icebreak_protocol::chat::ServerInvite;
 use icebreak_text::{
@@ -60,7 +62,11 @@ pub fn invites(w: &Window, core: &ServerSettings, page: &InvitesPage) -> El {
                 tr("Pause Invites")
             },
             if paused { Kind::Primary } else { Kind::Plain },
-            |w| w.dispatch(Action::Invites(InviteInput::Security)),
+            |w| {
+                w.dispatch(Action::Settings(SettingsAction::Invites(
+                    InviteInput::Security,
+                )));
+            },
         ));
     if app.may(&core.server, Permission::CreateInvite) {
         buttons = buttons.child(small_button(
@@ -68,7 +74,11 @@ pub fn invites(w: &Window, core: &ServerSettings, page: &InvitesPage) -> El {
             "server-settings/invites-create",
             tr("Create Invite Link"),
             Kind::Primary,
-            |w| w.dispatch(Action::Invites(InviteInput::Create)),
+            |w| {
+                w.dispatch(Action::Settings(SettingsAction::Invites(
+                    InviteInput::Create,
+                )));
+            },
         ));
     }
     let mut parts = col()
@@ -183,7 +193,11 @@ fn invite_row(w: &Window, invite: &ServerInvite, paused: bool, now: u64) -> El {
             format!("server-settings/invite/{}/revoke", invite.code),
             tr("Revoke"),
             Kind::Plain,
-            move |w| w.dispatch(Action::Invites(InviteInput::Revoke(code.clone()))),
+            move |w| {
+                w.dispatch(Action::Settings(SettingsAction::Invites(
+                    InviteInput::Revoke(code.clone()),
+                )));
+            },
         ))
 }
 
@@ -204,7 +218,11 @@ pub fn security_dialog(w: &Window, page: &InvitesPage) -> El {
             .unwrap_or(1),
         PAUSE_HOURS
             .iter()
-            .map(|hours| form::act(InviteInput::Hours(*hours), Action::Invites))
+            .map(|hours| {
+                form::act(InviteInput::Hours(*hours), |value| {
+                    Action::Settings(SettingsAction::Invites(value))
+                })
+            })
             .collect(),
         ready,
     );
@@ -226,7 +244,7 @@ pub fn security_dialog(w: &Window, page: &InvitesPage) -> El {
                 "Temporarily stop new members from joining this server via invite or vanity links.",
             )),
             draft.invites,
-            ready.then(|| form::act(InviteInput::PauseInvites, Action::Invites)),
+            ready.then(|| form::act(InviteInput::PauseInvites, |value| Action::Settings(SettingsAction::Invites(value)))),
         ))
         .child(form::switch(
             look,
@@ -236,7 +254,7 @@ pub fn security_dialog(w: &Window, page: &InvitesPage) -> El {
                 "Temporarily stop new direct messages from being sent between members in your server. Friends can still DM each other, moderators can still DM members, and your Apps can still DM members.",
             )),
             draft.dms,
-            ready.then(|| form::act(InviteInput::PauseDms, Action::Invites)),
+            ready.then(|| form::act(InviteInput::PauseDms, |value| Action::Settings(SettingsAction::Invites(value)))),
         ));
     if let Some(error) = &draft.error {
         body = body.child(form::error(look, error));
@@ -255,7 +273,11 @@ pub fn security_dialog(w: &Window, page: &InvitesPage) -> El {
             "server-settings/security/cancel",
             tr("Cancel"),
             Kind::Plain,
-            |w| w.dispatch(Action::Invites(InviteInput::CloseSecurity)),
+            |w| {
+                w.dispatch(Action::Settings(SettingsAction::Invites(
+                    InviteInput::CloseSecurity,
+                )));
+            },
         ));
     if ready && draft.changed() {
         row_of = row_of.child(small_button(
@@ -263,7 +285,11 @@ pub fn security_dialog(w: &Window, page: &InvitesPage) -> El {
             "server-settings/security/save",
             save,
             Kind::Primary,
-            |w| w.dispatch(Action::Invites(InviteInput::SaveSecurity)),
+            |w| {
+                w.dispatch(Action::Settings(SettingsAction::Invites(
+                    InviteInput::SaveSecurity,
+                )));
+            },
         ));
     }
     super::over(look, body.child(row_of))

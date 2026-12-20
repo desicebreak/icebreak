@@ -138,7 +138,9 @@ fn forwarding_sends_a_message_to_the_conversations_chosen() {
         app.state.notice.as_deref(),
         Some("Forwarded, but the message you added didn't go to #general: too fast")
     );
-    app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     assert!(app.state.forwarding.is_none());
 }
 

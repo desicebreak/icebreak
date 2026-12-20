@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use icebreak_app_state::{Action, DmScreen, Navigation};
+use icebreak_app_state::{Action, DmScreen, Navigation, OverlayAction};
 use icebreak_model::chat::{Blocked, Friend, FriendRequest, MemberRows, Presence};
 
 use super::{press, preview};
@@ -99,7 +99,9 @@ fn friends_tabs_filter_and_add_friend_panel_work() {
     }
     runtime
         .state
-        .dispatch(Action::Navigate(Navigation::DirectMessages));
+        .dispatch(Action::Overlay(OverlayAction::Navigate(
+            Navigation::DirectMessages,
+        )));
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);
     press(&mut runtime, "dm/friends");
@@ -186,7 +188,9 @@ fn requests_screen_lists_incoming_sent_and_collapsible_spam() {
     }
     runtime
         .state
-        .dispatch(Action::Navigate(Navigation::DirectMessages));
+        .dispatch(Action::Overlay(OverlayAction::Navigate(
+            Navigation::DirectMessages,
+        )));
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);
     press(&mut runtime, "dm/requests");

@@ -40,7 +40,7 @@ pub(crate) mod keys;
 pub use icebreak_rune_kit::window::Window;
 
 use icebreak_app_account::prelude::*;
-use icebreak_app_state::{Action, DiscordLink};
+use icebreak_app_state::{Action, DiscordLink, OverlayAction, PlaceAction, SettingsAction};
 use rune::{TextEdit, Tx};
 
 use icebreak_rune_kit::pump::Inbound;
@@ -76,26 +76,33 @@ impl WindowWindow for Window {
                 Inbound::Link(step) => self.client.linking(step),
                 Inbound::Picked(kind, path) => {
                     self.client
-                        .dispatch(Action::PickServerPicture { kind, path });
+                        .dispatch(Action::Settings(SettingsAction::PickServerPicture {
+                            kind,
+                            path,
+                        }));
                 }
                 Inbound::ProfilePicked(kind, path) => {
                     self.client
-                        .dispatch(Action::PickProfilePicture { kind, path });
+                        .dispatch(Action::Place(PlaceAction::PickProfilePicture {
+                            kind,
+                            path,
+                        }));
                 }
                 Inbound::PickedIcon(target, path) => {
                     self.client.dispatch(match target {
                         icebreak_rune_kit::pump::DialogIcon::NewServer => {
-                            Action::CreateServerIcon(Some(path))
+                            Action::Place(PlaceAction::CreateServerIcon(Some(path)))
                         }
                         icebreak_rune_kit::pump::DialogIcon::Group => {
-                            Action::GroupEditIcon(Some(path))
+                            Action::Place(PlaceAction::GroupEditIcon(Some(path)))
                         }
                     });
                 }
                 Inbound::PickedSound(path) => {
-                    self.client.dispatch(Action::Soundboard(
-                        icebreak_app_state::SoundInput::PickFile(path),
-                    ));
+                    self.client
+                        .dispatch(Action::Settings(SettingsAction::Soundboard(
+                            icebreak_app_state::SoundInput::PickFile(path),
+                        )));
                 }
                 Inbound::CustomSound(slot, result) => {
                     self.custom_sound_ready(slot, result);
@@ -103,7 +110,10 @@ impl WindowWindow for Window {
                 Inbound::Fonts(load, files) => self.fonts_loaded(load, files, tx),
                 Inbound::Attached(place, paths) => self.stage_picked(place, paths),
                 Inbound::ModalFiles(index, files) => {
-                    self.dispatch(Action::AddModalFiles { index, files });
+                    self.dispatch(Action::Overlay(OverlayAction::AddModalFiles {
+                        index,
+                        files,
+                    }));
                 }
                 Inbound::SettingsFiles(purpose, paths) => {
                     icebreak_rune_settings::settings::picked(self, purpose, &paths);
@@ -117,7 +127,10 @@ impl WindowWindow for Window {
                 }
                 Inbound::CommandFile { index, value } => {
                     self.client
-                        .dispatch(Action::SetCommandOption { index, value });
+                        .dispatch(Action::Overlay(OverlayAction::SetCommandOption {
+                            index,
+                            value,
+                        }));
                 }
                 Inbound::Devices(result) => {
                     self.client.app.preview_devices(result);

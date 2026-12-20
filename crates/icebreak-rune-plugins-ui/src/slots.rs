@@ -1,6 +1,6 @@
 //! Renders plugin `Slot::*` trees at their host locations in the Rune window.
 
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, OverlayAction};
 use icebreak_plugins_ui::{Input, slots::Slot};
 use icebreak_text::i18n::tr;
 use rune::{El, col, el, row, text};
@@ -134,11 +134,13 @@ pub fn dismiss_dialog(w: &mut Window) -> bool {
     let Some((plugin, toast)) = info else {
         return false;
     };
-    w.dispatch(Action::PluginInput(Input::Dismissed {
-        plugin,
-        slot: Slot::Dialog,
-        toast,
-    }));
+    w.dispatch(Action::Overlay(OverlayAction::PluginInput(
+        Input::Dismissed {
+            plugin,
+            slot: Slot::Dialog,
+            toast,
+        },
+    )));
     true
 }
 
@@ -165,11 +167,13 @@ pub fn dialog(w: &Window) -> Option<El> {
                     tr("Close"),
                     Kind::Plain,
                     move |w| {
-                        w.dispatch(Action::PluginInput(Input::Dismissed {
-                            plugin: plugin_id.clone(),
-                            slot: Slot::Dialog,
-                            toast: subject.clone(),
-                        }));
+                        w.dispatch(Action::Overlay(OverlayAction::PluginInput(
+                            Input::Dismissed {
+                                plugin: plugin_id.clone(),
+                                slot: Slot::Dialog,
+                                toast: subject.clone(),
+                            },
+                        )));
                     },
                 )),
         )

@@ -1,7 +1,7 @@
 //! The invite link to a server or channel: the link with Copy, how long it
 //! lasts and how often it works, and the choices for a new one.
 
-use icebreak_app_state::{Action, INVITE_AGES, INVITE_USES, InviteDialog};
+use icebreak_app_state::{Action, INVITE_AGES, INVITE_USES, InviteDialog, PlaceAction};
 use icebreak_text::i18n::{self, later, tr};
 use rune::{El, row, text};
 
@@ -115,7 +115,7 @@ pub fn invite_modal(w: &Window, dialog: &InviteDialog) -> El {
             "invite/done",
             tr("Done"),
             Kind::Plain,
-            Some(|w| w.dispatch(Action::CloseInvite)),
+            Some(|w| w.dispatch(Action::Place(PlaceAction::CloseInvite))),
         ),
         button(
             look,
@@ -124,10 +124,10 @@ pub fn invite_modal(w: &Window, dialog: &InviteDialog) -> El {
             Kind::Primary,
             (!dialog.making).then_some(|w: &mut Window| {
                 let ui = &w.areas.servers;
-                let action = Action::MakeInvite {
+                let action = Action::Place(PlaceAction::MakeInvite {
                     max_age: INVITE_AGES[ui.invite_age.min(INVITE_AGES.len() - 1)],
                     max_uses: INVITE_USES[ui.invite_uses.min(INVITE_USES.len() - 1)],
-                };
+                });
                 w.dispatch(action);
             }),
         ),
@@ -137,7 +137,7 @@ pub fn invite_modal(w: &Window, dialog: &InviteDialog) -> El {
         "invite/",
         WIDE,
         &i18n::fill(tr("Invite friends to {}"), &[&dialog.server]),
-        |w| w.dispatch(Action::CloseInvite),
+        |w| w.dispatch(Action::Place(PlaceAction::CloseInvite)),
         body,
         buttons,
     )

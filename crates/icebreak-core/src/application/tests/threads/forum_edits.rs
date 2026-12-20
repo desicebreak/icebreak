@@ -30,11 +30,13 @@ fn forum_post_edits_validate_permissions_and_only_change_the_selected_field() {
             ..Default::default()
         })
     };
-    let ask = |ask| Action::AskChannel(ask);
+    let ask = |ask| Action::Place(PlaceAction::AskChannel(ask));
     app.apply(snapshot("1", false));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom("discord:10:15".into()));
-    app.dispatch(Action::SearchPosts("Old".into()));
+    app.dispatch(Action::Picker(PickerAction::SearchPosts("Old".into())));
     app.apply(Event::Room(RoomEvent::Threads {
         room: "discord:10:15".into(),
         query: Some("Old".into()),
@@ -52,10 +54,10 @@ fn forum_post_edits_validate_permissions_and_only_change_the_selected_field() {
     app.dispatch(ask(ChannelAsk::EditThread(POST.into())));
     assert_eq!(app.state.channel_dialog.as_ref().unwrap().name, "Old title");
     assert!(matches!(
-        app.dispatch(Action::SaveChannel {
+        app.dispatch(Action::Place(PlaceAction::SaveChannel {
             kind: icebreak_model::chat::ChannelKind::Text,
             settings: icebreak_model::chat::ChannelSettings { name: "  Keep My Case  ".into(), ..Default::default() },
-        }).as_slice(),
+        })).as_slice(),
         [Effect::Backend(Command::Room(RoomCommand::EditThread {
             room, edit: ThreadEdit::Name(name),
         }))] if room == POST && name == "Keep My Case"
@@ -69,7 +71,7 @@ fn forum_post_edits_validate_permissions_and_only_change_the_selected_field() {
     )));
     app.dispatch(ask(ChannelAsk::EditThreadTags(POST.into())));
     assert!(matches!(
-        app.dispatch(Action::SaveThreadTags(vec!["8".into(), "8".into()])).as_slice(),
+        app.dispatch(Action::Place(PlaceAction::SaveThreadTags(vec!["8".into(), "8".into()]))).as_slice(),
         [Effect::Backend(Command::Room(RoomCommand::EditThread {
             room, edit: ThreadEdit::Tags(tags),
         }))] if room == POST && tags == &["8", "9"]
@@ -102,10 +104,10 @@ fn forum_post_edits_validate_permissions_and_only_change_the_selected_field() {
         });
     forum.starters.insert(POST.into(), None);
     app.dispatch(ask(ChannelAsk::Delete(POST.into())));
-    app.dispatch(Action::SaveChannel {
+    app.dispatch(Action::Place(PlaceAction::SaveChannel {
         kind: icebreak_model::chat::ChannelKind::Text,
         settings: icebreak_model::chat::ChannelSettings::default(),
-    });
+    }));
     app.apply(Event::Server(ServerEvent::ChannelSaved(Ok(None))));
     let forum = app.state.forum.as_ref().unwrap();
     assert!(forum.list.archived.is_empty());
@@ -230,7 +232,9 @@ fn a_forum_shows_its_posts_as_discords_client_does() {
     ];
     let mut app = new_application();
     app.apply(snapshot(&posts));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     let ideas = "discord:10:15".to_owned();
     let room = |id: &str| format!("discord:10:{id}");
     assert!(
@@ -333,7 +337,7 @@ fn a_forum_shows_its_posts_as_discords_client_does() {
     assert_eq!(shown.older[0].starter, Some(Some(starter("Long ago"))));
     // Scrolled near the end, the next page of older posts loads.
     assert!(
-        app.dispatch(Action::MorePosts)
+        app.dispatch(Action::Picker(PickerAction::MorePosts))
             .iter()
             .any(|effect| matches!(
                 effect,
@@ -351,7 +355,7 @@ fn a_forum_shows_its_posts_as_discords_client_does() {
     )));
 
     // Search pages have no marks of their own, so use the live read state.
-    app.dispatch(Action::SearchPosts("Joined".into()));
+    app.dispatch(Action::Picker(PickerAction::SearchPosts("Joined".into())));
     app.apply(Event::Room(RoomEvent::Threads {
         room: ideas,
         query: Some("Joined".into()),

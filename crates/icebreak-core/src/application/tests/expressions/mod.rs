@@ -64,8 +64,12 @@ fn settings(tier: u8, features: &[&str]) -> GuildSettings {
 }
 
 fn open(app: &mut Application, section: SettingsSection, page: ServerSettingsPage) {
-    app.dispatch(Action::OpenServerSettings(SERVER.into()));
-    app.dispatch(Action::ServerSettingsSection(section));
+    app.dispatch(Action::Settings(SettingsAction::OpenServerSettings(
+        SERVER.into(),
+    )));
+    app.dispatch(Action::Settings(SettingsAction::ServerSettingsSection(
+        section,
+    )));
     app.apply(Event::Server(ServerEvent::ServerSettingsLoaded {
         server: SERVER.into(),
         section,

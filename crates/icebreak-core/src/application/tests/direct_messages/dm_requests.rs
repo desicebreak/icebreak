@@ -123,14 +123,16 @@ fn leaving_a_group_dm_asks_first_and_may_tell_no_one() {
             .contains(&LeaveGroup)
     );
     assert!(
-        app.dispatch(Action::AskLeaveGroup("discord:@me:30".into()))
-            .is_empty()
+        app.dispatch(Action::Place(PlaceAction::AskLeaveGroup(
+            "discord:@me:30".into()
+        )))
+        .is_empty()
             && app.state.leave.is_none()
     );
 
     app.dispatch(Action::SelectRoom(group.clone()));
     assert!(
-        app.dispatch(Action::AskLeaveGroup(group.clone()))
+        app.dispatch(Action::Place(PlaceAction::AskLeaveGroup(group.clone())))
             .is_empty()
     );
     let dialog = app.state.leave.clone().unwrap();
@@ -142,14 +144,14 @@ fn leaving_a_group_dm_asks_first_and_may_tell_no_one() {
         dialog.group && !dialog.silent,
         "telling the others, unless ticked"
     );
-    app.dispatch(Action::ToggleSilentLeave);
+    app.dispatch(Action::Place(PlaceAction::ToggleSilentLeave));
     assert!(app.state.leave.as_ref().unwrap().silent);
     assert!(matches!(
-        app.dispatch(Action::Leave).as_slice(),
+        app.dispatch(Action::Place(PlaceAction::Leave)).as_slice(),
         [Effect::Backend(Command::People(PeopleCommand::LeaveGroup { room, silent: true }))]
             if *room == group
     ));
-    app.dispatch(Action::ToggleSilentLeave);
+    app.dispatch(Action::Place(PlaceAction::ToggleSilentLeave));
     assert!(
         app.state.leave.as_ref().unwrap().silent,
         "not while it's leaving"
@@ -164,7 +166,7 @@ fn leaving_a_group_dm_asks_first_and_may_tell_no_one() {
         dialog.error.as_deref(),
         Some("Couldn't leave the group: no")
     );
-    app.dispatch(Action::Leave);
+    app.dispatch(Action::Place(PlaceAction::Leave));
     app.apply(Event::Server(ServerEvent::Left {
         place: group.clone(),
         result: Ok(()),
@@ -328,7 +330,7 @@ fn a_dm_search_loads_its_results_a_page_at_a_time() {
     let dm = "discord:@me:30".to_owned();
     app.dispatch(Action::SelectRoom(dm.clone()));
     assert!(matches!(
-        app.dispatch(Action::Search("  trip ".into())).as_slice(),
+        app.dispatch(Action::Place(PlaceAction::Search("  trip ".into()))).as_slice(),
         [Effect::Backend(Command::Room(RoomCommand::Search {
             place,
             query,
@@ -391,37 +393,40 @@ fn a_dm_search_loads_its_results_a_page_at_a_time() {
 
     // Pages replace each other, one asked for at a time.
     assert!(matches!(
-        app.dispatch(Action::SearchPage(1)).as_slice(),
+        app.dispatch(Action::Place(PlaceAction::SearchPage(1)))
+            .as_slice(),
         [Effect::Backend(Command::Room(RoomCommand::Search {
             offset: 25,
             ..
         }))]
     ));
     assert!(
-        app.dispatch(Action::SearchPage(0)).is_empty(),
+        app.dispatch(Action::Place(PlaceAction::SearchPage(0)))
+            .is_empty(),
         "one page at a time"
     );
     app.apply(found("trip", 25, Err("Discord is busy.".into())));
     let search = app.state.search.as_ref().unwrap();
     assert_eq!(search.error.as_deref(), Some("Discord is busy."));
-    app.dispatch(Action::SearchPage(1));
+    app.dispatch(Action::Place(PlaceAction::SearchPage(1)));
     app.apply(found("trip", 25, Ok((30, page(25, 5)))));
     let search = app.state.search.as_ref().unwrap();
     assert_eq!((search.page, search.results.len()), (1, 5));
     assert!(search.error.is_none());
     assert!(
-        app.dispatch(Action::SearchPage(2)).is_empty(),
+        app.dispatch(Action::Place(PlaceAction::SearchPage(2)))
+            .is_empty(),
         "no third page"
     );
 
     // Another order starts again from the first page; the same order does
     // nothing.
     assert!(
-        app.dispatch(Action::SearchSort(SearchSort::Newest))
+        app.dispatch(Action::Place(PlaceAction::SearchSort(SearchSort::Newest)))
             .is_empty()
     );
     assert!(matches!(
-        app.dispatch(Action::SearchSort(SearchSort::Oldest))
+        app.dispatch(Action::Place(PlaceAction::SearchSort(SearchSort::Oldest)))
             .as_slice(),
         [Effect::Backend(Command::Room(RoomCommand::Search {
             sort: SearchSort::Oldest,
@@ -447,24 +452,27 @@ fn a_dm_search_loads_its_results_a_page_at_a_time() {
     );
     // A search from the box is the newest first again, and keeps its
     // count meanwhile only in the same order.
-    app.dispatch(Action::Search("trip".into()));
+    app.dispatch(Action::Place(PlaceAction::Search("trip".into())));
     let search = app.state.search.as_ref().unwrap();
     assert_eq!((search.sort, search.total), (SearchSort::Newest, 0));
     app.apply(found("trip", 0, Ok((30, page(0, 25)))));
-    app.dispatch(Action::Search("trip".into()));
+    app.dispatch(Action::Place(PlaceAction::Search("trip".into())));
     assert_eq!(app.state.search.as_ref().unwrap().total, 30);
-    app.dispatch(Action::ShowHiddenResults(true));
+    app.dispatch(Action::Place(PlaceAction::ShowHiddenResults(true)));
     assert!(app.state.search.as_ref().unwrap().show_hidden);
 
     // A box holding only keys asks nothing, so nothing changes, as in
     // Discord's.
-    assert!(app.dispatch(Action::Search("from: has:".into())).is_empty());
+    assert!(
+        app.dispatch(Action::Place(PlaceAction::Search("from: has:".into())))
+            .is_empty()
+    );
     assert_eq!(app.state.search.as_ref().unwrap().query, "trip");
-    app.dispatch(Action::Search(" ".into()));
+    app.dispatch(Action::Place(PlaceAction::Search(" ".into())));
     assert!(app.state.search.is_none(), "an empty search ends it");
 
     // Discord stopped being asked while it indexes: the search shows that.
-    app.dispatch(Action::Search("trip".into()));
+    app.dispatch(Action::Place(PlaceAction::Search("trip".into())));
     app.apply(indexing(false));
     let search = app.state.search.as_ref().unwrap();
     assert!(search.indexing && !search.loading && search.results.is_empty());

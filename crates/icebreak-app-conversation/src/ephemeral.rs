@@ -9,7 +9,7 @@ use icebreak_app_state::state::ephemeral::EPHEMERAL;
 
 #[doc(hidden)]
 pub trait EphemeralActions {
-    /// [`Action::DismissEphemeral`]: hides the ephemeral message `item`.
+    /// [`OverlayAction::DismissEphemeral`]: hides the ephemeral message `item`.
     fn dismiss_ephemeral(&self, item: String) -> Vec<Effect>;
 }
 

@@ -39,7 +39,9 @@ fn a_forum_post_needs_a_title_a_message_and_a_tag_the_forum_requires() {
         servers: vec![MarkedServer::from(server)],
         ..Default::default()
     }));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     let ideas = "discord:10:15".to_owned();
     app.dispatch(Action::SelectRoom(ideas.clone()));
     assert!(app.can_post(), "Send Messages is enough");
@@ -51,41 +53,41 @@ fn a_forum_post_needs_a_title_a_message_and_a_tag_the_forum_requires() {
         .collect();
     assert_eq!(tags, ["7", "8"]);
 
-    app.dispatch(Action::NewPost);
+    app.dispatch(Action::Picker(PickerAction::NewPost));
     let error = |app: &Application| app.state.new_post().and_then(|post| post.error.clone());
-    assert!(backend(app.dispatch(Action::CreatePost)).is_empty());
+    assert!(backend(app.dispatch(Action::Picker(PickerAction::CreatePost))).is_empty());
     assert_eq!(error(&app).as_deref(), Some("A title is required"));
 
     // A title is one line of at most 100 characters.
-    app.dispatch(Action::WriteNewPost {
+    app.dispatch(Action::Picker(PickerAction::WriteNewPost {
         title: Some(format!("Crash\n{}", "x".repeat(120))),
         body: None,
-    });
+    }));
     let title = app.state.new_post().unwrap().title.clone();
     assert!(title.starts_with("Crash x") && title.chars().count() == POST_TITLE_LIMIT);
-    app.dispatch(Action::WriteNewPost {
+    app.dispatch(Action::Picker(PickerAction::WriteNewPost {
         title: Some("Crash when pasting".into()),
         body: None,
-    });
-    assert!(backend(app.dispatch(Action::CreatePost)).is_empty());
+    }));
+    assert!(backend(app.dispatch(Action::Picker(PickerAction::CreatePost))).is_empty());
     assert_eq!(error(&app).as_deref(), Some("A message is required"));
 
     // A file is a message too, and the forum requires a tag.
     app.dispatch(Action::Stage(vec![crash.clone()]));
-    assert!(backend(app.dispatch(Action::CreatePost)).is_empty());
+    assert!(backend(app.dispatch(Action::Picker(PickerAction::CreatePost))).is_empty());
     assert_eq!(
         error(&app).as_deref(),
         Some("A tag is required to create a post in this channel")
     );
     for tag in ["9", "8", "7", "8"] {
-        app.dispatch(Action::TogglePostTag(tag.into()));
+        app.dispatch(Action::Picker(PickerAction::TogglePostTag(tag.into())));
     }
     assert_eq!(app.state.new_post().unwrap().tags, ["7"]);
-    app.dispatch(Action::WriteNewPost {
+    app.dispatch(Action::Picker(PickerAction::WriteNewPost {
         title: None,
         body: Some("It closes.\n".into()),
-    });
-    let posted = backend(app.dispatch(Action::CreatePost));
+    }));
+    let posted = backend(app.dispatch(Action::Picker(PickerAction::CreatePost)));
     assert!(matches!(
         posted.as_slice(),
         [Command::Room(RoomCommand::PostInForum { room, title, tags, body, files })]
@@ -93,7 +95,7 @@ fn a_forum_post_needs_a_title_a_message_and_a_tag_the_forum_requires() {
                 && body == "It closes." && files.len() == 1 && files[0].path == crash
     ));
     // Nothing changes while it's on its way, and a refusal says why.
-    app.dispatch(Action::TogglePostTag("8".into()));
+    app.dispatch(Action::Picker(PickerAction::TogglePostTag("8".into())));
     assert_eq!(app.state.new_post().unwrap().tags, ["7"]);
     app.apply(Event::Room(RoomEvent::ForumPosted {
         room: ideas.clone(),
@@ -103,7 +105,10 @@ fn a_forum_post_needs_a_title_a_message_and_a_tag_the_forum_requires() {
     assert!(error(&app).is_some_and(|error| error.contains("Missing Access")));
 
     // Once made, the form and its files go.
-    assert_eq!(backend(app.dispatch(Action::CreatePost)).len(), 1);
+    assert_eq!(
+        backend(app.dispatch(Action::Picker(PickerAction::CreatePost))).len(),
+        1
+    );
     app.apply(Event::Room(RoomEvent::ForumPosted {
         room: ideas.clone(),
         result: Ok("discord:10:70".into()),
@@ -113,20 +118,20 @@ fn a_forum_post_needs_a_title_a_message_and_a_tag_the_forum_requires() {
 
     // What was written stays while another room shows, and closing asks
     // first.
-    app.dispatch(Action::NewPost);
-    app.dispatch(Action::WriteNewPost {
+    app.dispatch(Action::Picker(PickerAction::NewPost));
+    app.dispatch(Action::Picker(PickerAction::WriteNewPost {
         title: Some("Later".into()),
         body: None,
-    });
+    }));
     app.dispatch(Action::SelectRoom("discord:10:11".into()));
     assert!(app.state.new_post().is_none());
     app.dispatch(Action::SelectRoom(ideas));
     assert_eq!(app.state.new_post().unwrap().title, "Later");
-    app.dispatch(Action::CloseNewPost);
+    app.dispatch(Action::Picker(PickerAction::CloseNewPost));
     assert!(app.state.new_post().unwrap().leaving);
-    app.dispatch(Action::StayInNewPost);
+    app.dispatch(Action::Picker(PickerAction::StayInNewPost));
     assert!(!app.state.new_post().unwrap().leaving);
-    app.dispatch(Action::LeaveNewPost);
+    app.dispatch(Action::Picker(PickerAction::LeaveNewPost));
     assert!(app.state.new_post.is_none());
 
     // Files dropped on the forum open the form.
@@ -175,7 +180,9 @@ fn a_forum_sorts_filters_by_tag_and_switches_to_gallery() {
         servers: vec![MarkedServer::from(server)],
         ..Default::default()
     }));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     let ideas = "discord:10:15".to_owned();
     app.dispatch(Action::SelectRoom(ideas.clone()));
 
@@ -194,7 +201,10 @@ fn a_forum_sorts_filters_by_tag_and_switches_to_gallery() {
     // Sorting by when they were made puts NewerPost (id 55) ahead of
     // OlderActive (id 45), without asking again: Discord's client asks for
     // the older posts the same way and sorts them itself.
-    assert!(app.dispatch(Action::SetForumSort(true)).is_empty());
+    assert!(
+        app.dispatch(Action::Picker(PickerAction::SetForumSort(true)))
+            .is_empty()
+    );
     assert_eq!(names(&app), ["Pinned", "NewerPost", "OlderActive"]);
 
     // A tag keeps the posts with it, and the older ones come again with it.
@@ -212,40 +222,40 @@ fn a_forum_sorts_filters_by_tag_and_switches_to_gallery() {
             )
         })
     };
-    let effects = app.dispatch(Action::ToggleForumTag("8".into()));
+    let effects = app.dispatch(Action::Picker(PickerAction::ToggleForumTag("8".into())));
     assert!(asked(&effects, &["8"]));
     assert_eq!(names(&app), ["NewerPost"]);
     // Two keep those with some of them, as the forum's tag setting says by
     // default.
-    let effects = app.dispatch(Action::ToggleForumTag("7".into()));
+    let effects = app.dispatch(Action::Picker(PickerAction::ToggleForumTag("7".into())));
     assert!(asked(&effects, &["8", "7"]));
     assert_eq!(names(&app), ["Pinned", "NewerPost", "OlderActive"]);
-    app.dispatch(Action::ToggleForumTag("7".into()));
+    app.dispatch(Action::Picker(PickerAction::ToggleForumTag("7".into())));
 
     // A search shows: a tag picked searches again, and the older posts come
     // again too, for when the search is gone.
-    app.dispatch(Action::SearchPosts("Newer".into()));
-    let effects = app.dispatch(Action::ToggleForumTag("7".into()));
+    app.dispatch(Action::Picker(PickerAction::SearchPosts("Newer".into())));
+    let effects = app.dispatch(Action::Picker(PickerAction::ToggleForumTag("7".into())));
     assert!(asked(&effects, &["8", "7"]));
     assert!(effects.iter().any(|effect| matches!(
         effect,
         Effect::Backend(Command::Room(RoomCommand::Threads { query: Some(query), .. }))
             if query == "Newer"
     )));
-    app.dispatch(Action::SearchPosts(String::new()));
+    app.dispatch(Action::Picker(PickerAction::SearchPosts(String::new())));
 
     // Clear shows every post again and asks for the older ones without tags.
-    let effects = app.dispatch(Action::ClearForumTags);
+    let effects = app.dispatch(Action::Picker(PickerAction::ClearForumTags));
     assert!(asked(&effects, &[]));
     assert_eq!(names(&app), ["Pinned", "NewerPost", "OlderActive"]);
 
     // A regular forum can switch between gallery and list view.
-    app.dispatch(Action::SetForumGallery(false));
+    app.dispatch(Action::Picker(PickerAction::SetForumGallery(false)));
     assert!(!app.state.forum().unwrap().gallery);
 
     // A media channel (type 16) opens in gallery layout and ignores list view.
     app.dispatch(Action::SelectRoom("discord:10:16".into()));
     assert!(app.state.forum().unwrap().gallery);
-    app.dispatch(Action::SetForumGallery(false));
+    app.dispatch(Action::Picker(PickerAction::SetForumGallery(false)));
     assert!(app.state.forum().unwrap().gallery);
 }

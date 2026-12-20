@@ -32,12 +32,12 @@ fn a_room_shows_beside_the_friends_list() {
         },
     );
     assert!(matches!(answer, HostReturn::Ok(_)), "{answer:?}");
-    app.dispatch(AppAction::Navigate(
+    app.dispatch(AppAction::Overlay(OverlayAction::Navigate(
         icebreak_app_state::Navigation::DirectMessages,
-    ));
-    app.dispatch(AppAction::OpenDmScreen(
+    )));
+    app.dispatch(AppAction::Overlay(OverlayAction::OpenDmScreen(
         icebreak_app_state::DmScreen::Friends,
-    ));
+    )));
     assert_eq!(app.state.selected, None, "the friends list");
     assert!(
         app.state
@@ -105,7 +105,7 @@ fn a_click_on_a_plugins_notification_opens_its_room() {
     assert!(matches!(answer, HostReturn::Error { .. }));
 
     assert_ne!(app.state.selected.as_deref(), Some("discord:@me:7"));
-    app.dispatch(AppAction::PluginInput(
+    app.dispatch(AppAction::Overlay(OverlayAction::PluginInput(
         icebreak_plugins_ui::Input::Clicked {
             plugin: plugin().to_string(),
             notification: true,
@@ -114,7 +114,7 @@ fn a_click_on_a_plugins_notification_opens_its_room() {
             message: None,
             toast: None,
         },
-    ));
+    )));
     assert_eq!(app.state.selected.as_deref(), Some("discord:@me:7"));
 }
 

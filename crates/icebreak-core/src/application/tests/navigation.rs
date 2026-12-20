@@ -8,8 +8,10 @@ fn the_requests_screen_stands_in_for_a_conversation() {
     let mut app = connected();
     assert_eq!(app.state.selected.as_deref(), Some("dm"));
     assert!(matches!(
-        app.dispatch(Action::OpenDmScreen(DmScreen::Requests))
-            .as_slice(),
+        app.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
+            DmScreen::Requests
+        )))
+        .as_slice(),
         [Effect::Backend(Command::Room(RoomCommand::CloseRoom))]
     ));
     assert_eq!(app.state.dm_screen, Some(DmScreen::Requests));
@@ -25,19 +27,27 @@ fn the_requests_screen_stands_in_for_a_conversation() {
     assert_eq!(app.state.selected, None);
     // The friends list takes its place, with no conversation to close.
     assert!(
-        app.dispatch(Action::OpenDmScreen(DmScreen::Friends))
-            .is_empty()
+        app.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
+            DmScreen::Friends
+        )))
+        .is_empty()
     );
     assert_eq!(app.state.dm_screen, Some(DmScreen::Friends));
     // Choosing a conversation, or a server, closes it.
     app.dispatch(Action::SelectRoom("dm".into()));
     assert_eq!(app.state.dm_screen, None);
-    app.dispatch(Action::OpenDmScreen(DmScreen::Requests));
-    app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    app.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
+        DmScreen::Requests,
+    )));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     assert_eq!(app.state.dm_screen, None);
     assert!(
-        app.dispatch(Action::OpenDmScreen(DmScreen::Requests))
-            .is_empty(),
+        app.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
+            DmScreen::Requests
+        )))
+        .is_empty(),
         "only among DMs"
     );
 }
@@ -73,7 +83,9 @@ fn locked_channels_show_without_asking_for_their_messages() {
             ..Default::default()
         }],
     })));
-    app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     assert!(matches!(
         app.dispatch(Action::SelectRoom("secret".into())).as_slice(),
         [Effect::Backend(Command::Room(RoomCommand::CloseRoom))]
@@ -121,13 +133,19 @@ fn notifications_name_the_place_and_open_it() {
 fn navigation_restores_each_scope_selection_and_draft() {
     let mut app = connected();
     app.dispatch(Action::SetDraft("DM draft".into()));
-    app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     app.dispatch(Action::SelectRoom("games".into()));
     app.dispatch(Action::SetDraft("Games draft".into()));
-    app.dispatch(Action::Navigate(Navigation::DirectMessages));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::DirectMessages,
+    )));
     assert_eq!(app.state.selected.as_deref(), Some("dm"));
     assert_eq!(app.state.draft(), "DM draft");
-    app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     assert_eq!(app.state.selected.as_deref(), Some("games"));
     assert_eq!(app.state.draft(), "Games draft");
     assert!(app.dispatch(Action::SelectRoom("dm".into())).is_empty());
@@ -137,7 +155,9 @@ fn navigation_restores_each_scope_selection_and_draft() {
 #[test]
 fn servers_open_their_last_channel_across_runs_or_the_top_one() {
     let mut app = connected();
-    app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     assert_eq!(
         app.state.selected.as_deref(),
         Some("general"),
@@ -149,12 +169,16 @@ fn servers_open_their_last_channel_across_runs_or_the_top_one() {
 
     let mut next = connected();
     next.remember_channels(kept);
-    next.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    next.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     assert_eq!(next.state.selected.as_deref(), Some("games"));
 
     let mut stale = connected();
     stale.remember_channels(HashMap::from([("friends".into(), "gone".into())]));
-    stale.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    stale.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     assert_eq!(stale.state.selected.as_deref(), Some("general"));
 }
 
@@ -226,7 +250,9 @@ fn the_quick_switcher_finds_places_as_discords_does() {
 #[test]
 fn room_membership_loss_moves_selection_and_server_loss_returns_to_dms() {
     let mut app = connected();
-    app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     app.dispatch(Action::SelectRoom("games".into()));
     app.dispatch(Action::SetDraft("Keep me".into()));
     let rooms = app
@@ -376,10 +402,16 @@ fn back_and_forward_return_to_the_screens_of_the_dm_list() {
     let mut app = connected();
     app.state.nav_back.clear();
     let screen = |app: &Application| app.state.dm_screen;
-    app.dispatch(Action::OpenDmScreen(DmScreen::Friends));
+    app.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
+        DmScreen::Friends,
+    )));
     // Opening the screen already open records nothing.
-    app.dispatch(Action::OpenDmScreen(DmScreen::Friends));
-    app.dispatch(Action::OpenDmScreen(DmScreen::Requests));
+    app.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
+        DmScreen::Friends,
+    )));
+    app.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
+        DmScreen::Requests,
+    )));
     assert_eq!(
         app.state.nav_back,
         [
@@ -419,8 +451,12 @@ fn back_and_forward_return_to_the_screens_of_the_dm_list() {
 fn back_from_a_server_returns_to_the_friends_list_among_the_direct_messages() {
     let mut app = connected();
     app.state.nav_back.clear();
-    app.dispatch(Action::OpenDmScreen(DmScreen::Friends));
-    app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    app.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
+        DmScreen::Friends,
+    )));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     assert_eq!(app.state.dm_screen, None);
     assert!(app.state.selected.is_some());
     app.dispatch(Action::NavigateBack);
@@ -436,7 +472,9 @@ fn back_from_a_server_returns_to_the_friends_list_among_the_direct_messages() {
 fn a_place_that_is_gone_is_skipped_and_the_history_keeps_fifty() {
     let mut app = connected();
     app.state.nav_back.clear();
-    app.dispatch(Action::OpenDmScreen(DmScreen::Friends));
+    app.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
+        DmScreen::Friends,
+    )));
     app.dispatch(Action::SelectRoom("dm".into()));
     app.dispatch(Action::Open("games".into()));
     // Behind "games" are "dm", the friends list and "dm" again; with "dm"
@@ -455,7 +493,7 @@ fn a_place_that_is_gone_is_skipped_and_the_history_keeps_fifty() {
         } else {
             DmScreen::Requests
         };
-        app.dispatch(Action::OpenDmScreen(screen));
+        app.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(screen)));
         app.dispatch(Action::SelectRoom("dm".into()));
     }
     assert_eq!(app.state.nav_back.len(), 50);
@@ -465,11 +503,13 @@ fn a_place_that_is_gone_is_skipped_and_the_history_keeps_fifty() {
 #[cfg(feature = "discord")]
 fn back_and_forward_return_to_browse_channels() {
     let mut app = discord_server();
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     change_server(&mut app, |server| server.community = true);
     app.dispatch(Action::SelectRoom("discord:10:11".into()));
     app.state.nav_back.clear();
-    app.dispatch(Action::BrowseChannels);
+    app.dispatch(Action::Overlay(OverlayAction::BrowseChannels));
     assert!(app.state.browse.is_some());
     app.dispatch(Action::SelectRoom("discord:10:13".into()));
     assert!(app.state.browse.is_none());

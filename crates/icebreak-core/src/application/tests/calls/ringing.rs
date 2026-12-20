@@ -119,7 +119,9 @@ fn native_voice_switch_is_explicit_and_rechecks_trust_before_leaving() {
         name: "Lounge".into(),
         ..Default::default()
     }));
-    app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     assert_eq!(app.state.voice.room.as_deref(), Some("lounge"));
     assert!(
         app.dispatch(Action::RequestJoinVoice("party-voice".into()))

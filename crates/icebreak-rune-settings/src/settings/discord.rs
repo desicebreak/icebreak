@@ -1,7 +1,7 @@
 //! Discord: the linked account, the settings Discord keeps for it, and
 //! the blocked and ignored accounts.
 
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, SettingsAction};
 use icebreak_model::chat::Blocked;
 use icebreak_protocol::chat::RelationshipChange;
 use icebreak_text::i18n::{self, tr};
@@ -53,7 +53,7 @@ pub(super) fn page(w: &Window) -> El {
                 "settings/discord/unlink/button",
                 tr("Unlink Discord"),
                 Kind::Danger,
-                Some(|w| w.dispatch(Action::UnlinkDiscord)),
+                Some(|w| w.dispatch(Action::Settings(SettingsAction::UnlinkDiscord))),
             )),
         );
         page = page.child(form::titled(w, tr("Account"), vec![unlink]));
@@ -191,11 +191,11 @@ fn people(
                     undo_label,
                     Kind::Plain,
                     move |w| {
-                        w.dispatch(Action::ChangeRelationship {
+                        w.dispatch(Action::Settings(SettingsAction::ChangeRelationship {
                             user: id.clone(),
                             change: undo,
                             location: "ContextMenu",
-                        });
+                        }));
                     },
                 )),
         );

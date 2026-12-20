@@ -3,7 +3,7 @@
 
 use crate::area::display::WindowAreaDisplay2;
 use crate::keybinds_heard::WindowKeybindsHeard;
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, OverlayAction, PickerAction, PlaceAction, SettingsAction};
 use icebreak_rune_calls::playback::WindowPlayback;
 use icebreak_rune_composer::picker::WindowPicker;
 use icebreak_rune_nav::inbox::WindowInbox;
@@ -206,7 +206,7 @@ impl WindowKeys for Window {
             return true;
         }
         if self.client.state().search_shown().is_some() {
-            self.dispatch(Action::Search(String::new()));
+            self.dispatch(Action::Place(PlaceAction::Search(String::new())));
             return true;
         }
         self.mobile_escape()
@@ -215,9 +215,9 @@ impl WindowKeys for Window {
     fn escape_dialog_action(&self) -> Option<Action> {
         let state = self.client.state();
         if !state.mfa.is_empty() {
-            Some(Action::CancelMfa)
+            Some(Action::Settings(SettingsAction::CancelMfa))
         } else if state.person_dialog.is_some() {
-            Some(Action::ClosePersonDialog)
+            Some(Action::Settings(SettingsAction::ClosePersonDialog))
         } else {
             None
         }
@@ -226,23 +226,23 @@ impl WindowKeys for Window {
     fn escape_modal_action(&self) -> Option<Action> {
         let state = self.client.state();
         let action = if state.select_menu.is_some() {
-            Action::CloseSelect
+            Action::Overlay(OverlayAction::CloseSelect)
         } else if state.interaction_modal.is_some() {
-            Action::CloseModal
+            Action::Overlay(OverlayAction::CloseModal)
         } else if state.forwarding.is_some() {
             Action::CloseForward
         } else if state.switch_voice.is_some() {
             Action::CancelVoiceSwitch
         } else if state.channel_dialog.is_some() {
-            Action::CloseChannelDialog
+            Action::Place(PlaceAction::CloseChannelDialog)
         } else if state.leave.is_some() {
-            Action::CloseLeave
+            Action::Place(PlaceAction::CloseLeave)
         } else if state.invite.is_some() {
-            Action::CloseInvite
+            Action::Place(PlaceAction::CloseInvite)
         } else if state.join.is_some() {
-            Action::CloseJoin
+            Action::Place(PlaceAction::CloseJoin)
         } else if state.create_server.is_some() {
-            Action::CloseCreateServer
+            Action::Place(PlaceAction::CloseCreateServer)
         } else if state.poll_draft.is_some() {
             Action::ClosePollDraft
         } else if state.new_dm.is_some() {
@@ -256,19 +256,19 @@ impl WindowKeys for Window {
     fn escape_composer_action(&self) -> Option<Action> {
         let state = self.client.state();
         let action = if state.command_draft().is_some() || state.slash_query().is_some() {
-            Action::CloseCommand(false)
+            Action::Overlay(OverlayAction::CloseCommand(false))
         } else if state.edit().is_some() {
             Action::CancelEdit
         } else if state.compose().is_some() {
             Action::CancelCompose
         } else if state.new_post().is_some() {
-            Action::CloseNewPost
+            Action::Picker(PickerAction::CloseNewPost)
         } else if state.new_thread().is_some() {
-            Action::CloseNewThread
+            Action::Picker(PickerAction::CloseNewThread)
         } else if state.aside.is_some() {
             Action::CloseAside
         } else if state.thread_list().is_some() {
-            Action::ShowThreads(false)
+            Action::Picker(PickerAction::ShowThreads(false))
         } else {
             return None;
         };

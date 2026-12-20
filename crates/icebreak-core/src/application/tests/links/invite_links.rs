@@ -52,14 +52,16 @@ fn discord_links_icebreak_cant_show_are_left_to_the_browser() {
 #[test]
 fn join_a_server_shows_the_invite_and_joins_on_the_click() {
     let mut app = discord_server();
-    app.dispatch(Action::OpenJoinServer);
+    app.dispatch(Action::Place(PlaceAction::OpenJoinServer));
     assert!(
-        app.dispatch(Action::FindInvite("two words".into()))
+        app.dispatch(Action::Place(PlaceAction::FindInvite("two words".into())))
             .is_empty()
     );
     assert!(app.state.join.as_ref().unwrap().error.is_some());
 
-    let effects = app.dispatch(Action::FindInvite(" https://discord.gg/abc ".into()));
+    let effects = app.dispatch(Action::Place(PlaceAction::FindInvite(
+        " https://discord.gg/abc ".into(),
+    )));
     assert!(matches!(
         effects.as_slice(),
         [Effect::Backend(Command::Server(ServerCommand::ResolveInvite { code, typed: Some(typed) }))]
@@ -81,7 +83,7 @@ fn join_a_server_shows_the_invite_and_joins_on_the_click() {
     assert!(!join.resolving && !join.member);
     assert_eq!(join.preview.unwrap().name, "Builders");
 
-    let effects = app.dispatch(Action::JoinServer);
+    let effects = app.dispatch(Action::Place(PlaceAction::JoinServer));
     assert!(matches!(
         effects.as_slice(),
         [Effect::OpenPage(page)] if page == "https://discord.gg/abc"
@@ -112,7 +114,7 @@ fn join_a_server_shows_the_invite_and_joins_on_the_click() {
 fn an_invite_link_opens_the_server_or_the_dialog() {
     let mut app = discord_server();
     // A link to a server she's in goes straight there.
-    let effects = app.dispatch(Action::OpenInviteLink("in".into()));
+    let effects = app.dispatch(Action::Place(PlaceAction::OpenInviteLink("in".into())));
     assert!(matches!(
         effects.as_slice(),
         [Effect::Backend(Command::Server(
@@ -127,12 +129,12 @@ fn an_invite_link_opens_the_server_or_the_dialog() {
     assert_eq!(app.state.selected.as_deref(), Some("discord:10:13"));
 
     // One she isn't in shows it, and Join opens the browser to accept it.
-    app.dispatch(Action::OpenInviteLink("new".into()));
+    app.dispatch(Action::Place(PlaceAction::OpenInviteLink("new".into())));
     app.apply(Event::Server(ServerEvent::InviteResolved {
         code: "new".into(),
         result: Ok(invite_to("new", "30", "31")),
     }));
-    let effects = app.dispatch(Action::JoinServer);
+    let effects = app.dispatch(Action::Place(PlaceAction::JoinServer));
     assert!(matches!(
         effects.as_slice(),
         [Effect::OpenPage(page)] if page == "https://discord.gg/new"
@@ -143,8 +145,8 @@ fn an_invite_link_opens_the_server_or_the_dialog() {
 #[test]
 fn an_unknown_invite_says_so() {
     let mut app = discord_server();
-    app.dispatch(Action::OpenJoinServer);
-    app.dispatch(Action::FindInvite("gone".into()));
+    app.dispatch(Action::Place(PlaceAction::OpenJoinServer));
+    app.dispatch(Action::Place(PlaceAction::FindInvite("gone".into())));
     app.apply(Event::Server(ServerEvent::InviteResolved {
         code: "gone".into(),
         result: Err("This invite is invalid or has expired.".into()),
@@ -160,12 +162,14 @@ fn an_unknown_invite_says_so() {
 #[test]
 fn server_discovery_loads_filters_paginates_and_opens_servers() {
     let mut app = discord_server();
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     assert_eq!(
         app.state.navigation,
         Navigation::Server("discord:10".into())
     );
-    let effects = app.dispatch(Action::OpenDiscover);
+    let effects = app.dispatch(Action::Overlay(OverlayAction::OpenDiscover));
     assert_eq!(app.state.navigation, Navigation::DirectMessages);
     assert_eq!(app.state.dm_screen, Some(DmScreen::Discover));
     assert!(effects.iter().any(|effect| matches!(
@@ -202,9 +206,11 @@ fn server_discovery_loads_filters_paginates_and_opens_servers() {
 
     // Typed but not searched, the field leaves Load more on the shown
     // results' query.
-    app.dispatch(Action::DiscoverQuery("chess".into()));
+    app.dispatch(Action::Overlay(OverlayAction::DiscoverQuery(
+        "chess".into(),
+    )));
     assert!(matches!(
-        app.dispatch(Action::DiscoverMore).as_slice(),
+        app.dispatch(Action::Overlay(OverlayAction::DiscoverMore)).as_slice(),
         [Effect::Backend(Command::Server(ServerCommand::DiscoverServers {
             category: None,
             query,
@@ -229,7 +235,7 @@ fn server_discovery_loads_filters_paginates_and_opens_servers() {
     assert_eq!(discover.guilds.len(), 2);
     // Submitted, it searches from the top.
     assert!(matches!(
-        app.dispatch(Action::DiscoverSearch).as_slice(),
+        app.dispatch(Action::Overlay(OverlayAction::DiscoverSearch)).as_slice(),
         [Effect::Backend(Command::Server(ServerCommand::DiscoverServers {
             query,
             offset: 0,
@@ -253,13 +259,14 @@ fn server_discovery_loads_filters_paginates_and_opens_servers() {
 
     // Clicking Join opens the vanity invite in browser.
     assert!(matches!(
-        app.dispatch(Action::OpenDiscoveredServer("500".into())).as_slice(),
+        app.dispatch(Action::Overlay(OverlayAction::OpenDiscoveredServer("500".into()))).as_slice(),
         [Effect::OpenPage(url)] if url == "https://discord.gg/rusthub"
     ));
 
     // Switching category dispatches a filtered fetch.
     assert!(matches!(
-        app.dispatch(Action::DiscoverCategory(1)).as_slice(),
+        app.dispatch(Action::Overlay(OverlayAction::DiscoverCategory(1)))
+            .as_slice(),
         [Effect::Backend(Command::Server(
             ServerCommand::DiscoverServers {
                 category: Some(1),
@@ -274,7 +281,7 @@ fn server_discovery_loads_filters_paginates_and_opens_servers() {
 fn creating_a_server_validates_name_reads_icon_and_dispatches_create() {
     let mut app = discord_server();
     // An empty name without one, as Discord's client suggests.
-    app.dispatch(Action::OpenCreateServer);
+    app.dispatch(Action::Place(PlaceAction::OpenCreateServer));
     assert_eq!(app.state.create_server.as_ref().unwrap().name, "");
     // The Discord account's name, not the one Matrix may show.
     app.state.account_name = Some("Matrix Alice".into());
@@ -285,21 +292,26 @@ fn creating_a_server_validates_name_reads_icon_and_dispatches_create() {
         name: "Alice".into(),
         avatar: None,
     }];
-    app.dispatch(Action::OpenCreateServer);
+    app.dispatch(Action::Place(PlaceAction::OpenCreateServer));
     let dialog = app.state.create_server.as_ref().unwrap();
     assert_eq!(dialog.name, "Alice's server");
     assert!(app.state.join.is_none());
 
     // Name shorter than 2 chars shows an inline error.
-    app.dispatch(Action::CreateServerName("a".into()));
-    assert!(app.dispatch(Action::CreateServer).is_empty());
+    app.dispatch(Action::Place(PlaceAction::CreateServerName("a".into())));
+    assert!(
+        app.dispatch(Action::Place(PlaceAction::CreateServer))
+            .is_empty()
+    );
     assert!(app.state.create_server.as_ref().unwrap().error.is_some());
 
     // Picking an icon reads it off-thread; CreateServer dispatches once ready.
-    app.dispatch(Action::CreateServerName("My New Guild".into()));
+    app.dispatch(Action::Place(PlaceAction::CreateServerName(
+        "My New Guild".into(),
+    )));
     let icon_path = std::path::PathBuf::from("icon.png");
     assert!(matches!(
-        app.dispatch(Action::CreateServerIcon(Some(icon_path.clone()))).as_slice(),
+        app.dispatch(Action::Place(PlaceAction::CreateServerIcon(Some(icon_path.clone())))).as_slice(),
         [Effect::Backend(Command::Server(ServerCommand::ReadServerCreateIcon(p)))]
             if *p == icon_path
     ));
@@ -316,7 +328,7 @@ fn creating_a_server_validates_name_reads_icon_and_dispatches_create() {
     };
     app.apply(Event::Server(ServerEvent::ServerCreateIconRead(Ok(picked))));
     assert!(matches!(
-        app.dispatch(Action::CreateServer).as_slice(),
+        app.dispatch(Action::Place(PlaceAction::CreateServer)).as_slice(),
         [Effect::Backend(Command::Server(ServerCommand::CreateServer { name, icon: Some(_) }))]
             if name == "My New Guild"
     ));
@@ -363,13 +375,15 @@ fn inline_invite_cards_extract_deduplicate_cache_and_join() {
     let mut app = discord_server();
     // First resolution dispatches ResolveInvite; second is deduplicated.
     assert!(matches!(
-        app.dispatch(Action::ResolveInlineInvite("abc123".into())).as_slice(),
+        app.dispatch(Action::Place(PlaceAction::ResolveInlineInvite("abc123".into()))).as_slice(),
         [Effect::Backend(Command::Server(ServerCommand::ResolveInvite { code, typed: None }))]
             if code == "abc123"
     ));
     assert!(
-        app.dispatch(Action::ResolveInlineInvite("abc123".into()))
-            .is_empty()
+        app.dispatch(Action::Place(PlaceAction::ResolveInlineInvite(
+            "abc123".into()
+        )))
+        .is_empty()
     );
     assert_eq!(
         app.state.inline_invites.get("abc123"),
@@ -390,12 +404,14 @@ fn inline_invite_cards_extract_deduplicate_cache_and_join() {
 
     // Accepting a non-member invite opens the browser invite page.
     assert!(matches!(
-        app.dispatch(Action::AcceptInlineInvite("abc123".into())).as_slice(),
+        app.dispatch(Action::Place(PlaceAction::AcceptInlineInvite("abc123".into()))).as_slice(),
         [Effect::OpenPage(url)] if url == "https://discord.gg/abc123"
     ));
 
     // Invalid invite caches as Invalid.
-    app.dispatch(Action::ResolveInlineInvite("dead".into()));
+    app.dispatch(Action::Place(PlaceAction::ResolveInlineInvite(
+        "dead".into(),
+    )));
     app.apply(Event::Server(ServerEvent::InviteResolved {
         code: "dead".into(),
         result: Err("expired".into()),
@@ -406,7 +422,9 @@ fn inline_invite_cards_extract_deduplicate_cache_and_join() {
     );
 
     // A friend's invite gets no card, rather than an Invalid Invite one.
-    app.dispatch(Action::ResolveInlineInvite("friend".into()));
+    app.dispatch(Action::Place(PlaceAction::ResolveInlineInvite(
+        "friend".into(),
+    )));
     app.apply(Event::Server(ServerEvent::InviteResolved {
         code: "friend".into(),
         result: Err(icebreak_discord_proto::invite::NOT_A_SERVER.into()),

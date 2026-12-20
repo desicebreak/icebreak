@@ -109,11 +109,11 @@ fn avatars_stay_only_near_the_rows_on_screen() {
         room: "dm".into(),
         messages: timeline(messages),
     }));
-    app.dispatch(Action::VisibleMessages {
+    app.dispatch(Action::Overlay(OverlayAction::VisibleMessages {
         room: "dm".into(),
         items: (280..290).map(|index| format!("e:${index}")).collect(),
         at_end: false,
-    });
+    }));
     for index in 0..=KEPT_PICTURES {
         app.requested_pictures.insert(format!("{index}.png"));
         app.apply(Event::Media(MediaEvent::Picture {

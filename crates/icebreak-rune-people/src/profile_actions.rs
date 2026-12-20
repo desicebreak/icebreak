@@ -3,7 +3,7 @@
 
 use crate::profile::WindowProfile;
 use icebreak_app_account::prelude::*;
-use icebreak_app_state::{Action, MenuChoice, ProfileView};
+use icebreak_app_state::{Action, MenuChoice, ProfileView, SettingsAction};
 use icebreak_model::chat::Profile;
 use icebreak_protocol::chat::RelationshipChange;
 use icebreak_text::i18n::{self, tr};
@@ -58,11 +58,13 @@ pub(super) fn actions(w: &Window, profile: &Profile) -> Option<El> {
                                 Kind::Plain,
                                 move |w| {
                                     w.profile_confirm = None;
-                                    w.dispatch(Action::ChangeRelationship {
-                                        user: user.clone(),
-                                        change,
-                                        location: "Profile",
-                                    });
+                                    w.dispatch(Action::Settings(
+                                        SettingsAction::ChangeRelationship {
+                                            user: user.clone(),
+                                            change,
+                                            location: "Profile",
+                                        },
+                                    ));
                                 },
                             )
                             .fill(look.danger),
@@ -174,11 +176,11 @@ pub(super) fn actions(w: &Window, profile: &Profile) -> Option<El> {
             tr("Unblock"),
             Kind::Plain,
             move |w| {
-                w.dispatch(Action::ChangeRelationship {
+                w.dispatch(Action::Settings(SettingsAction::ChangeRelationship {
                     user: user.clone(),
                     change: RelationshipChange::Unblock,
                     location: "Profile",
-                });
+                }));
             },
         ));
         any = true;

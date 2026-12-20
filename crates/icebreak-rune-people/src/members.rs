@@ -6,7 +6,7 @@ use icebreak_app_account::prelude::*;
 use icebreak_rune_kit::theme_art::WindowThemeArt;
 use std::ops::Range;
 
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, OverlayAction};
 use icebreak_model::chat::{ChatMember, Presence};
 use icebreak_text::i18n::{self, tr};
 use rune::{El, GrowthSpec, ScrollSpec, col, el, row, text};
@@ -220,10 +220,10 @@ fn visible(w: &mut Window, range: Range<usize>) -> bool {
         ids.push(member.id.clone());
         member.avatar.as_deref()
     }));
-    let shown = Action::VisibleMembers {
+    let shown = Action::Overlay(OverlayAction::VisibleMembers {
         room: room.clone(),
         ids,
-    };
+    });
     if state.member_rows.is_some()
         && w.roster.told.as_ref() != Some(&(state.selection_version, range.clone()))
     {

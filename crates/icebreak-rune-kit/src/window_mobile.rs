@@ -12,7 +12,7 @@
 //! already closes them one by one; Back is Escape, so it pops the topmost
 //! of all of them through the same chain.
 
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, OverlayAction};
 use rune::{BackGestureEvent, El, Tx};
 
 pub use crate::ui::mobile::Layout;
@@ -106,11 +106,11 @@ impl Window {
             | Action::OpenChat(_)
             | Action::Jump(_)
             | Action::JumpInRoom { .. }
-            | Action::OpenDmScreen(_)
-            | Action::OpenDiscover
-            | Action::OpenDiscoveredServer(_)
-            | Action::BrowseChannels
-            | Action::OpenOnboarding { .. } => true,
+            | Action::Overlay(OverlayAction::OpenDmScreen(_))
+            | Action::Overlay(OverlayAction::OpenDiscover)
+            | Action::Overlay(OverlayAction::OpenDiscoveredServer(_))
+            | Action::Overlay(OverlayAction::BrowseChannels)
+            | Action::Overlay(OverlayAction::OpenOnboarding { .. }) => true,
             Action::SwitchTo(id) => state.rooms.iter().any(|room| room.id == *id),
             _ => false,
         };

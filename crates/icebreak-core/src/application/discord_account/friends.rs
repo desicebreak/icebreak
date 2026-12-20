@@ -132,7 +132,7 @@ impl DiscordFriends for Application {
         let text = text.trim().to_owned();
         let emoji = emoji.filter(|emoji| !emoji.is_empty());
         if text.is_empty() && emoji.is_none() {
-            return self.dispatch(Action::ClearCustomStatus);
+            return self.dispatch(Action::Settings(SettingsAction::ClearCustomStatus));
         }
         let (emoji, emoji_id) = match emoji {
             Some(name) if name.contains(':') => match self.status_emoji(&name) {

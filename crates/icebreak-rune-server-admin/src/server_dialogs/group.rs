@@ -5,7 +5,7 @@
 //! unsaved asks first, over it, in Discord's words.
 
 use crate::area::servers::WindowAreaServers;
-use icebreak_app_state::{Action, GroupEdit};
+use icebreak_app_state::{Action, GroupEdit, PlaceAction};
 use icebreak_text::i18n::tr;
 use rune::{Align, El, SurfaceFit, col, el, text, text_input};
 
@@ -76,7 +76,7 @@ pub fn group_edit_modal(w: &Window, edit: &GroupEdit) -> El {
             Kind::Danger,
             move |w| {
                 if !busy {
-                    w.dispatch(Action::GroupEditIcon(None));
+                    w.dispatch(Action::Place(PlaceAction::GroupEditIcon(None)));
                 }
             },
         ));
@@ -112,7 +112,8 @@ pub fn group_edit_modal(w: &Window, edit: &GroupEdit) -> El {
             "group-edit/cancel",
             tr("Cancel"),
             Kind::Plain,
-            (!edit.saving).then_some(|w: &mut Window| w.dispatch(Action::CloseGroupEdit)),
+            (!edit.saving)
+                .then_some(|w: &mut Window| w.dispatch(Action::Place(PlaceAction::CloseGroupEdit))),
         ),
         button(
             look,
@@ -127,7 +128,7 @@ pub fn group_edit_modal(w: &Window, edit: &GroupEdit) -> El {
         "group-edit/",
         NARROW,
         tr("Edit Group"),
-        |w| w.dispatch(Action::CloseGroupEdit),
+        |w| w.dispatch(Action::Place(PlaceAction::CloseGroupEdit)),
         body,
         buttons,
     );
@@ -139,7 +140,7 @@ pub fn group_edit_modal(w: &Window, edit: &GroupEdit) -> El {
         "group-discard/",
         DISCARD,
         tr("Discard unsaved changes?"),
-        |w| w.dispatch(Action::KeepEditingGroup),
+        |w| w.dispatch(Action::Place(PlaceAction::KeepEditingGroup)),
         vec![form::note(
             look,
             tr("You have unsaved changes. Are you sure you want to discard them?"),
@@ -150,14 +151,14 @@ pub fn group_edit_modal(w: &Window, edit: &GroupEdit) -> El {
                 "group-discard/keep",
                 tr("Keep Editing"),
                 Kind::Plain,
-                Some(|w| w.dispatch(Action::KeepEditingGroup)),
+                Some(|w| w.dispatch(Action::Place(PlaceAction::KeepEditingGroup))),
             ),
             button(
                 look,
                 "group-discard/discard",
                 tr("Discard"),
                 Kind::Danger,
-                Some(|w| w.dispatch(Action::DiscardGroupEdit)),
+                Some(|w| w.dispatch(Action::Place(PlaceAction::DiscardGroupEdit))),
             ),
         ],
     );
@@ -178,6 +179,6 @@ fn save(w: &mut Window) {
         .as_ref()
         .is_some_and(|edit| edit.changed() && !edit.saving && !edit.reading_icon);
     if ready {
-        w.dispatch(Action::SaveGroupEdit);
+        w.dispatch(Action::Place(PlaceAction::SaveGroupEdit));
     }
 }

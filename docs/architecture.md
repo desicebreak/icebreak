@@ -226,7 +226,9 @@ modules and holds the `prelude` a caller imports to use the traits.
 
 `application/dispatch/actions/mod.rs` and `dispatch/events/mod.rs` hold the `match` over every
 action and event. It sends each variant to the file of its group (`overlays.rs`, `messages.rs`,
-`session.rs` and so on), where its arm is.
+`session.rs` and so on), where its arm is. Four groups of actions are enums of their own in
+`icebreak-app-state/src/action/` (`OverlayAction`, `PickerAction`, `PlaceAction`,
+`SettingsAction`), which `Action` carries and one arm sends on whole.
 
 A test that dispatches or applies needs the assembler, so it is in `icebreak-core`'s
 `application/tests/` (the member menus, bots' forms, the plugin calls and the rest; an area
@@ -254,7 +256,7 @@ application can leave timelines meant for what showed before.
 message and its newest. `RoomCommand::Present` shows the newest again: Discord
 keeps them beside the window, following live events, and Matrix rebuilds
 its live timeline from the SDK's event cache. Neither loads them again. The UI reports visible item ids, with six rows of margin on
-each side, through `Action::VisibleMessages` and `RoomCommand::VisibleMessages`.
+each side, through `OverlayAction::VisibleMessages` and `RoomCommand::VisibleMessages`.
 Discord and Matrix download and decode previews for those items and release
 distant decoded handles. A report goes out at once after a quiet spell and at most every 50 ms
 while the view moves; reports reject old rooms,

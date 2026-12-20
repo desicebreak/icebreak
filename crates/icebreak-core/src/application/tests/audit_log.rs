@@ -57,7 +57,9 @@ fn open() -> Application {
         server.put_role(&json!({"id": "20", "name": "Mods", "position": 2,
                                 "permissions": permission::VIEW_AUDIT_LOG.to_string()}));
     });
-    app.dispatch(Action::OpenServerSettings(SERVER.into()));
+    app.dispatch(Action::Settings(SettingsAction::OpenServerSettings(
+        SERVER.into(),
+    )));
     app
 }
 
@@ -238,16 +240,19 @@ fn filters_and_older_pages_ask_discord_and_drop_what_came_too_late() {
     assert_eq!(page(&app).actors.len(), 1);
 
     // Older entries start from the last row.
-    let more = app.dispatch(Action::AuditLog(AuditInput::More));
+    let more = app.dispatch(Action::Settings(SettingsAction::AuditLog(AuditInput::More)));
     let older = asked(&more).cloned().unwrap();
     assert_eq!(older.before.as_deref(), Some(at(0).as_str()));
     assert!(
-        app.dispatch(Action::AuditLog(AuditInput::More)).is_empty(),
+        app.dispatch(Action::Settings(SettingsAction::AuditLog(AuditInput::More)))
+            .is_empty(),
         "one at a time"
     );
     assert!(
-        app.dispatch(Action::AuditLog(AuditInput::Action(Some(20))))
-            .is_empty(),
+        app.dispatch(Action::Settings(SettingsAction::AuditLog(
+            AuditInput::Action(Some(20))
+        )))
+        .is_empty(),
         "filters wait, as in Discord's client"
     );
     app.apply(Event::Server(ServerEvent::AuditLogLoaded {
@@ -260,7 +265,9 @@ fn filters_and_older_pages_ask_discord_and_drop_what_came_too_late() {
     assert_eq!(page(&app).actors.len(), 2);
 
     // A filter starts again from the newest.
-    let filtered = app.dispatch(Action::AuditLog(AuditInput::User(Some("5".into()))));
+    let filtered = app.dispatch(Action::Settings(SettingsAction::AuditLog(
+        AuditInput::User(Some("5".into())),
+    )));
     let query = asked(&filtered).cloned().unwrap();
     assert_eq!(
         query,
@@ -303,7 +310,9 @@ fn a_row_opens_its_lines_one_at_a_time() {
         ]))),
     }));
     let toggle = |app: &mut Application, row| {
-        app.dispatch(Action::AuditLog(AuditInput::Toggle(row)));
+        app.dispatch(Action::Settings(SettingsAction::AuditLog(
+            AuditInput::Toggle(row),
+        )));
     };
     toggle(&mut app, 0);
     assert_eq!(page(&app).open, Some(0));

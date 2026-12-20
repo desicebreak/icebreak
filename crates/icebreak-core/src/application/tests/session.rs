@@ -64,7 +64,9 @@ fn security_gates_are_shared_by_every_ui_adapter() {
         app.dispatch(Action::RequestJoinVoice("lounge".into()))
             .is_empty()
     );
-    app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     app.dispatch(Action::SelectRoom("party-voice".into()));
     app.dispatch(Action::SetDraft("Never send text to voice".into()));
     assert!(app.dispatch(Action::Send).is_empty());

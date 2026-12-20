@@ -13,7 +13,7 @@ mod servers;
 mod styles;
 mod tags;
 
-use icebreak_app_state::{Action, ProfileEditor, ProfileText};
+use icebreak_app_state::{Action, PlaceAction, ProfileEditor, ProfileText};
 use icebreak_protocol::chat::ProfilePicture;
 use icebreak_text::i18n::{self, tr};
 use rune::El;
@@ -100,7 +100,7 @@ pub fn sync(w: &mut Window) -> bool {
         }
     }
     for (field, text) in told {
-        w.dispatch(Action::WriteProfile { field, text });
+        w.dispatch(Action::Place(PlaceAction::WriteProfile { field, text }));
         changed = true;
     }
     if w.areas.profile.editor.asked != (version, loaded) {
@@ -155,12 +155,12 @@ fn follow_page(w: &mut Window) -> bool {
             }
             None => {
                 w.areas.profile.editor.tab = Tab::Main;
-                w.dispatch(Action::EditProfileInSettings);
+                w.dispatch(Action::Place(PlaceAction::EditProfileInSettings));
             }
         }
     } else {
         if page_editor(w).is_some() {
-            w.dispatch(Action::CloseProfileEditor);
+            w.dispatch(Action::Place(PlaceAction::CloseProfileEditor));
         }
         w.areas.profile.editor = EditorUi::default();
     }
@@ -178,7 +178,7 @@ pub fn escape(w: &mut Window) -> bool {
         return true;
     }
     if core(w).is_some_and(|core| !core.page) {
-        w.dispatch(Action::CloseProfileEditor);
+        w.dispatch(Action::Place(PlaceAction::CloseProfileEditor));
         return true;
     }
     false

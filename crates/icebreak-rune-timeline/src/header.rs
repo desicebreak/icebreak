@@ -5,7 +5,7 @@
 use icebreak_model::capability::Capability;
 
 use crate::search_filters::pick::WindowSearchFiltersPick;
-use icebreak_app_state::{Action, MenuChoice};
+use icebreak_app_state::{Action, MenuChoice, PickerAction, PlaceAction};
 use icebreak_model::chat::ChatRoom;
 use icebreak_rune_kit::theme_art::WindowThemeArt;
 use icebreak_rune_nav::inbox::WindowInbox;
@@ -136,7 +136,7 @@ pub fn toggle_members(w: &mut Window, showing: bool) {
         w.dispatch(Action::ShowPins(false));
     }
     if w.client.state().search_shown().is_some() {
-        w.dispatch(Action::Search(String::new()));
+        w.dispatch(Action::Place(PlaceAction::Search(String::new())));
     }
     w.roster.open = Some(covered || !showing);
 }
@@ -194,7 +194,9 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
             .help(tr("Edit Group"))
             .focusable(true)
             .hover(look.hover)
-            .on_press(move |w: &mut Window| w.dispatch(Action::OpenGroupEdit(id.clone())));
+            .on_press(move |w: &mut Window| {
+                w.dispatch(Action::Place(PlaceAction::OpenGroupEdit(id.clone())));
+            });
     }
     let mut tools: Vec<El> = Vec::new();
     if room.voice_chat() {
@@ -222,7 +224,7 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
             tr("Threads"),
             tr("Threads"),
             open,
-            move |w, _| w.dispatch(Action::ShowThreads(!open)),
+            move |w, _| w.dispatch(Action::Picker(PickerAction::ShowThreads(!open))),
         ));
     }
     if state
@@ -269,9 +271,9 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
         let open = state.add_people.is_some();
         tools.push(tool(w, "people/add", "👤+", label, open, move |w, _| {
             w.dispatch(if open {
-                Action::CloseAddPeople
+                Action::Place(PlaceAction::CloseAddPeople)
             } else {
-                Action::OpenAddPeople
+                Action::Place(PlaceAction::OpenAddPeople)
             });
         }));
     }

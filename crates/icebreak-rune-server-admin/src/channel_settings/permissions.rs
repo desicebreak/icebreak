@@ -7,6 +7,7 @@ use icebreak_app_admin::prelude::*;
 use icebreak_app_admin::{channel_groups, channel_permission};
 use icebreak_app_state::{
     Action, ChannelInput, ChannelSection, ChannelSettingsScreen, OverwriteState, Overwrites,
+    PlaceAction,
 };
 use icebreak_model::chat::ChannelKind;
 use icebreak_protocol::chat::ChannelOverwrite;
@@ -89,7 +90,11 @@ pub fn view(w: &Window, core: &ChannelSettingsScreen) -> El {
                 "channel-settings/perms/sync",
                 tr("Sync Now"),
                 Kind::Primary,
-                |w| w.dispatch(Action::ChannelSettings(ChannelInput::Sync)),
+                |w| {
+                    w.dispatch(Action::Place(PlaceAction::ChannelSettings(
+                        ChannelInput::Sync,
+                    )));
+                },
             ));
         }
         body = body.child(notice);
@@ -132,8 +137,11 @@ pub fn view(w: &Window, core: &ChannelSettingsScreen) -> El {
         },
         Some(description),
         private,
-        (ready && !locked)
-            .then(|| form::act(ChannelInput::Private(!private), Action::ChannelSettings)),
+        (ready && !locked).then(|| {
+            form::act(ChannelInput::Private(!private), |value| {
+                Action::Place(PlaceAction::ChannelSettings(value))
+            })
+        }),
     ));
     if locked {
         private_box = private_box.child(form::note(look, tr(NOT_HELD)));
@@ -168,7 +176,9 @@ pub fn view(w: &Window, core: &ChannelSettingsScreen) -> El {
                 &fill(tr("Remove {}"), &[&app.overwrite_name(room, &shown)]),
                 Kind::Danger,
                 ready.then_some(|w: &mut Window| {
-                    w.dispatch(Action::ChannelSettings(ChannelInput::Remove));
+                    w.dispatch(Action::Place(PlaceAction::ChannelSettings(
+                        ChannelInput::Remove,
+                    )));
                 }),
             )
             .self_start(),
@@ -202,7 +212,9 @@ fn overwrite_list(w: &Window, core: &ChannelSettingsScreen, ready: bool) -> El {
         .child(text("+").font(type_::TITLE).color(look.secondary));
     if ready {
         add = add.hover(look.hover).on_press(|w: &mut Window| {
-            w.dispatch(Action::ChannelSettings(ChannelInput::Adding(true)));
+            w.dispatch(Action::Place(PlaceAction::ChannelSettings(
+                ChannelInput::Adding(true),
+            )));
         });
     }
     let mut list = col().w(180.0).gap(4.0).child(
@@ -274,7 +286,9 @@ fn overwrite_target(
         })
         .hover(if selected { look.active } else { look.hover })
         .on_press(move |w: &mut Window| {
-            w.dispatch(Action::ChannelSettings(ChannelInput::Select(id.clone())));
+            w.dispatch(Action::Place(PlaceAction::ChannelSettings(
+                ChannelInput::Select(id.clone()),
+            )));
         })
         .child(mark)
         .child(
@@ -315,7 +329,9 @@ fn overwrite_row(
             }));
         if !locked {
             chip = chip.on_press(move |w: &mut Window| {
-                w.dispatch(Action::ChannelSettings(ChannelInput::Set(bit, target)));
+                w.dispatch(Action::Place(PlaceAction::ChannelSettings(
+                    ChannelInput::Set(bit, target),
+                )));
             });
         }
         chip

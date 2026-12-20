@@ -38,7 +38,9 @@ fn member(id: &str) -> ChatMember {
 
 fn with_badgers() -> Application {
     let mut app = connected();
-    app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     app.state.plugin_slots = Some(Box::new(Slots::new(
         [TAGS, BADGES]
             .into_iter()
@@ -89,10 +91,10 @@ fn a_new_member_snapshot_keeps_the_badges_drawn_until_they_are_answered_again() 
         room: room.clone(),
         members: people(),
     }));
-    app.dispatch(Action::VisibleMembers {
+    app.dispatch(Action::Overlay(OverlayAction::VisibleMembers {
         room: room.clone(),
         ids: vec!["@bob:test".into()],
-    });
+    }));
     answer(&mut app, TAGS, "@bob:test", "ADMIN");
     answer(&mut app, BADGES, "@bob:test", "Nitro");
     let drawn = frame(&app, "@bob:test");
@@ -105,10 +107,10 @@ fn a_new_member_snapshot_keeps_the_badges_drawn_until_they_are_answered_again() 
         members: people(),
     }));
     frames.push(frame(&app, "@bob:test"));
-    app.dispatch(Action::VisibleMembers {
+    app.dispatch(Action::Overlay(OverlayAction::VisibleMembers {
         room,
         ids: vec!["@bob:test".into()],
-    });
+    }));
     frames.push(frame(&app, "@bob:test"));
     {
         let slots = app.state.plugin_slots.as_deref().expect("slots");
@@ -134,10 +136,10 @@ fn a_new_member_snapshot_keeps_the_badges_drawn_until_they_are_answered_again() 
     // room is opened as a click opens it, which starts its list afresh.
     app.dispatch(Action::SelectRoom("games".into()));
     assert_eq!(app.state.selected.as_deref(), Some("games"));
-    app.dispatch(Action::VisibleMembers {
+    app.dispatch(Action::Overlay(OverlayAction::VisibleMembers {
         room: "games".into(),
         ids: vec!["@bob:test".into()],
-    });
+    }));
     assert!(
         frame(&app, "@bob:test").is_empty(),
         "another room's list starts bare"

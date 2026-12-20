@@ -6,7 +6,7 @@ use crate::chrome::emoji_suggest::WindowChromeEmojiSuggest;
 use crate::picker::WindowPicker;
 use icebreak_app_account::prelude::*;
 use icebreak_app_expressions::prelude::*;
-use icebreak_app_state::{Action, AppState};
+use icebreak_app_state::{Action, AppState, SettingsAction};
 use icebreak_model::{chat::ChatRoom, network::Network};
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
@@ -160,7 +160,9 @@ fn strip(w: &Window, look: &Look) -> Option<El> {
                 .focusable(true)
                 .hover(colors.hover)
                 .radius(4.0)
-                .on_press(|w: &mut Window| w.dispatch(Action::OpenManageAccounts))
+                .on_press(|w: &mut Window| {
+                    w.dispatch(Action::Settings(SettingsAction::OpenManageAccounts));
+                })
                 .child(
                     text(tr("Link again"))
                         .font(type_::SMALL)

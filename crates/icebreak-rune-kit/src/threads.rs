@@ -1,7 +1,7 @@
 //! Discord threads: message thread link cards, the channel's thread list panel,
 //! the beside thread timeline/composer (`Aside`), and the "New Thread" form.
 
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, PickerAction};
 use rune::TextEdit;
 
 use crate::window::Window;
@@ -79,10 +79,11 @@ impl WindowThreads for Window {
                                 .clone_from(&self.threads_ui.new_body.text);
                             self.threads_ui.told_new_body.clone()
                         });
-                        self.client.dispatch(Action::WriteNewThread {
-                            name: next_name,
-                            body: next_body,
-                        });
+                        self.client
+                            .dispatch(Action::Picker(PickerAction::WriteNewThread {
+                                name: next_name,
+                                body: next_body,
+                            }));
                     }
                 }
             }

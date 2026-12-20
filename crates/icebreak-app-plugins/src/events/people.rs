@@ -173,7 +173,7 @@ impl PluginsEventsPeople for Application {
             return;
         }
         // The timeline is the open room's, which is the room these rows are in:
-        // `Action::VisibleMessages` only reports the selected conversation.
+        // `OverlayAction::VisibleMessages` only reports the selected conversation.
         // As Icebreak made it, not as a plugin's identity dressed it.
         let timeline = self
             .plugin_dress

@@ -244,7 +244,7 @@ pub struct Application {
     pub pictured_rooms: Option<(u64, Navigation, Option<String>)>,
     /// A DM with a friend is starting, to open once it has.
     pub starting_dm: bool,
-    /// Its call starts once it opens, as [`Action::CallPerson`] asks.
+    /// Its call starts once it opens, as [`SettingsAction::CallPerson`] asks.
     pub pending_call: bool,
     /// What [`Action::MessageFromProfile`] sends once its DM opens.
     pub pending_message: Option<PendingMessage>,

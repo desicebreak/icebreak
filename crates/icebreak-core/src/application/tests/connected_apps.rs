@@ -24,7 +24,7 @@ fn bloxlink() -> AuthorizedApp {
 
 fn loaded() -> Application {
     let mut app = new_application();
-    let effects = app.dispatch(Action::LoadConnectedApps);
+    let effects = app.dispatch(Action::Overlay(OverlayAction::LoadConnectedApps));
     assert!(matches!(
         effects.as_slice(),
         [Effect::Backend(Command::Apps(
@@ -33,7 +33,10 @@ fn loaded() -> Application {
     ));
     assert!(app.state.connected_apps.loading);
     // Opening the page again while it loads asks nothing more.
-    assert!(app.dispatch(Action::LoadConnectedApps).is_empty());
+    assert!(
+        app.dispatch(Action::Overlay(OverlayAction::LoadConnectedApps))
+            .is_empty()
+    );
     app.apply(Event::Apps(AppsEvent::ConnectedAppsLoaded(Ok(
         ConnectedApps {
             accounts: vec![spotify()],
@@ -65,12 +68,12 @@ fn lists_linked_accounts_and_authorized_apps() {
 #[test]
 fn a_switch_moves_at_once_and_back_if_discord_refuses() {
     let mut app = loaded();
-    let effects = app.dispatch(Action::SetLinkedAccount {
+    let effects = app.dispatch(Action::Overlay(OverlayAction::SetLinkedAccount {
         kind: "spotify".into(),
         id: "sp1".into(),
         on_profile: Some(true),
         show_activity: None,
-    });
+    }));
     assert!(matches!(
         backend(&effects).as_slice(),
         [AppsCommand::SetLinkedAccount {
@@ -104,12 +107,12 @@ fn a_switch_moves_at_once_and_back_if_discord_refuses() {
             apps: vec![],
         },
     ))));
-    app.dispatch(Action::SetLinkedAccount {
+    app.dispatch(Action::Overlay(OverlayAction::SetLinkedAccount {
         kind: "spotify".into(),
         id: "sp1".into(),
         on_profile: None,
         show_activity: Some(true),
-    });
+    }));
     let answered = LinkedAccount {
         show_activity: true,
         ..spotify()
@@ -126,9 +129,11 @@ fn a_switch_moves_at_once_and_back_if_discord_refuses() {
 #[test]
 fn removes_an_account_and_deauthorizes_an_app_once_each() {
     let mut app = loaded();
-    let remove = || Action::RemoveLinkedAccount {
-        kind: "spotify".into(),
-        id: "sp1".into(),
+    let remove = || {
+        Action::Overlay(OverlayAction::RemoveLinkedAccount {
+            kind: "spotify".into(),
+            id: "sp1".into(),
+        })
     };
     assert_eq!(backend(&app.dispatch(remove())).len(), 1);
     // A second click while Discord works asks nothing more.
@@ -141,10 +146,13 @@ fn removes_an_account_and_deauthorizes_an_app_once_each() {
     assert!(app.state.connected_apps.accounts.is_empty());
 
     assert!(matches!(
-        backend(&app.dispatch(Action::Deauthorize("tok1".into()))).as_slice(),
+        backend(&app.dispatch(Action::Overlay(OverlayAction::Deauthorize("tok1".into())))).as_slice(),
         [AppsCommand::Deauthorize { id }] if id == "tok1"
     ));
-    assert!(app.dispatch(Action::Deauthorize("tok1".into())).is_empty());
+    assert!(
+        app.dispatch(Action::Overlay(OverlayAction::Deauthorize("tok1".into())))
+            .is_empty()
+    );
     app.apply(Event::Apps(AppsEvent::Deauthorized {
         id: "tok1".into(),
         result: Ok(()),
@@ -156,14 +164,14 @@ fn removes_an_account_and_deauthorizes_an_app_once_each() {
 #[test]
 fn linking_opens_discords_sign_in_page_and_waits_for_the_account() {
     let mut app = loaded();
-    let effects = app.dispatch(Action::LinkAccount("steam".into()));
+    let effects = app.dispatch(Action::Overlay(OverlayAction::LinkAccount("steam".into())));
     assert!(matches!(
         backend(&effects).as_slice(),
         [AppsCommand::LinkAccount { kind }] if kind == "steam"
     ));
     // One at a time.
     assert!(
-        app.dispatch(Action::LinkAccount("github".into()))
+        app.dispatch(Action::Overlay(OverlayAction::LinkAccount("github".into())))
             .is_empty()
     );
     let effects = app.apply(Event::Apps(AppsEvent::LinkAccountAt {

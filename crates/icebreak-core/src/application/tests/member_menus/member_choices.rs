@@ -91,7 +91,9 @@ fn without_permissions_only_personal_choices_show() {
     );
     // Outside a server's channel, someone's menu is the usual one.
     let mut app = staff();
-    app.dispatch(Action::Navigate(Navigation::DirectMessages));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::DirectMessages,
+    )));
     assert!(!app.person_choices("4").contains(&Kick));
 }
 
@@ -128,11 +130,11 @@ fn the_roles_submenu_ticks_held_roles_and_greys_those_out_of_reach() {
 fn roles_and_the_end_of_a_timeout_change_straight_from_the_menu() {
     let mut app = staff();
     let mut change = |user: &str, change| {
-        app.dispatch(Action::ChangeMember {
+        app.dispatch(Action::Settings(SettingsAction::ChangeMember {
             place: GENERAL.into(),
             user: user.into(),
             change,
-        })
+        }))
     };
     let crew = MemberChange::Role {
         role: "20".into(),
@@ -170,11 +172,11 @@ fn roles_and_the_end_of_a_timeout_change_straight_from_the_menu() {
 fn moderation_asks_first_with_a_reason() {
     let mut app = staff();
     let mut ask = |user: &str, ask| {
-        app.dispatch(Action::AskMember {
+        app.dispatch(Action::Settings(SettingsAction::AskMember {
             place: GENERAL.into(),
             user: user.into(),
             ask,
-        });
+        }));
         app.state.person_dialog.clone()
     };
     assert!(ask("3", PersonAsk::Kick).is_none(), "Cara is above her");
@@ -191,7 +193,9 @@ fn moderation_asks_first_with_a_reason() {
         other => panic!("{:?}", other.len()),
     };
     assert_eq!(
-        sent(app.dispatch(Action::AnswerPerson(" spam ".into()))),
+        sent(app.dispatch(Action::Settings(SettingsAction::AnswerPerson(
+            " spam ".into()
+        )))),
         MemberChange::Kick {
             reason: "spam".into()
         }
@@ -200,14 +204,16 @@ fn moderation_asks_first_with_a_reason() {
     app.apply(Event::People(PeopleEvent::PersonSaved(Ok(()))));
     assert!(app.state.person_dialog.is_none());
 
-    app.dispatch(Action::AskMember {
+    app.dispatch(Action::Settings(SettingsAction::AskMember {
         place: GENERAL.into(),
         user: "4".into(),
         ask: PersonAsk::Ban,
-    });
-    app.dispatch(Action::ChoosePersonOption(6));
+    }));
+    app.dispatch(Action::Settings(SettingsAction::ChoosePersonOption(6)));
     assert_eq!(
-        sent(app.dispatch(Action::AnswerPerson(String::new()))),
+        sent(app.dispatch(Action::Settings(
+            SettingsAction::AnswerPerson(String::new())
+        ))),
         MemberChange::Ban {
             delete_seconds: 7 * 24 * 3600,
             reason: String::new()
@@ -222,17 +228,19 @@ fn moderation_asks_first_with_a_reason() {
         "it stays, saying why"
     );
 
-    app.dispatch(Action::AskMember {
+    app.dispatch(Action::Settings(SettingsAction::AskMember {
         place: GENERAL.into(),
         user: "4".into(),
         ask: PersonAsk::Timeout,
-    });
-    app.dispatch(Action::ChoosePersonOption(3));
+    }));
+    app.dispatch(Action::Settings(SettingsAction::ChoosePersonOption(3)));
     let before = icebreak_text::clock::now_ms();
     let MemberChange::Timeout {
         until_ms: Some(until),
         reason,
-    } = sent(app.dispatch(Action::AnswerPerson("calm down".into())))
+    } = sent(app.dispatch(Action::Settings(SettingsAction::AnswerPerson(
+        "calm down".into(),
+    ))))
     else {
         panic!("a timeout");
     };
@@ -246,30 +254,30 @@ fn moderation_asks_first_with_a_reason() {
 #[test]
 fn nicknames_change_for_oneself_and_those_below() {
     let mut app = staff();
-    app.dispatch(Action::AskMember {
+    app.dispatch(Action::Settings(SettingsAction::AskMember {
         place: SERVER.into(),
         user: "1".into(),
         ask: PersonAsk::ServerNickname,
-    });
+    }));
     let dialog = app.state.person_dialog.clone().unwrap();
     assert_eq!(dialog.text.as_deref(), Some("Al"), "her nickname as it is");
     assert!(matches!(
-        app.dispatch(Action::AnswerPerson("Alice".into())).as_slice(),
+        app.dispatch(Action::Settings(SettingsAction::AnswerPerson("Alice".into()))).as_slice(),
         [Effect::Backend(Command::People(PeopleCommand::Member { user, change: MemberChange::Nickname(nick), .. }))]
             if user == "1" && nick == "Alice"
     ));
-    app.dispatch(Action::ClosePersonDialog);
-    app.dispatch(Action::AskMember {
+    app.dispatch(Action::Settings(SettingsAction::ClosePersonDialog));
+    app.dispatch(Action::Settings(SettingsAction::AskMember {
         place: SERVER.into(),
         user: "3".into(),
         ask: PersonAsk::ServerNickname,
-    });
+    }));
     assert!(app.state.person_dialog.is_none(), "not a Lead's");
-    app.dispatch(Action::AskMember {
+    app.dispatch(Action::Settings(SettingsAction::AskMember {
         place: SERVER.into(),
         user: "4".into(),
         ask: PersonAsk::ServerNickname,
-    });
+    }));
     assert_eq!(
         app.state.person_dialog.as_ref().unwrap().text.as_deref(),
         Some(""),
@@ -281,16 +289,16 @@ fn nicknames_change_for_oneself_and_those_below() {
 fn a_members_note_and_dm_need_no_dm_first() {
     let mut app = staff();
     assert!(matches!(
-        app.dispatch(Action::AskPerson { user: "3".into(), ask: PersonAsk::Note, location: "ContextMenu" }).as_slice(),
+        app.dispatch(Action::Settings(SettingsAction::AskPerson { user: "3".into(), ask: PersonAsk::Note, location: "ContextMenu" })).as_slice(),
         [Effect::Backend(Command::People(PeopleCommand::Note { user }))] if user == "3"
     ));
     assert_eq!(app.state.person_dialog.as_ref().unwrap().name, "Cara");
-    app.dispatch(Action::ClosePersonDialog);
-    app.dispatch(Action::AskPerson {
+    app.dispatch(Action::Settings(SettingsAction::ClosePersonDialog));
+    app.dispatch(Action::Settings(SettingsAction::AskPerson {
         user: "3".into(),
         ask: PersonAsk::Nickname,
         location: "ContextMenu",
-    });
+    }));
     assert!(app.state.person_dialog.is_none(), "Cara isn't a friend");
     assert!(matches!(
         app.dispatch(Action::MessagePerson("3".into())).as_slice(),

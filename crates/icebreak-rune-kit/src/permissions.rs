@@ -5,7 +5,7 @@
 //! won't open. The notifications' (Android 13 and later) is asked once an
 //! account is linked.
 
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, SettingsAction};
 use icebreak_model::voice::Command;
 
 use crate::window::Window;
@@ -18,7 +18,7 @@ impl Window {
             Action::RequestJoinVoice(_)
             | Action::StartVideoCall(_)
             | Action::AcceptCall(_)
-            | Action::CallPerson(_)
+            | Action::Settings(SettingsAction::CallPerson(_))
             | Action::Voice(Command::Join(_) | Command::Mute(false)) => true,
             Action::SelectRoom(id) => self
                 .client

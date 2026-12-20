@@ -3,7 +3,7 @@
 //! still to come, the command a reply tells of, how a message being sent is
 //! doing, and the note on an answer only this account sees.
 
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, OverlayAction};
 use icebreak_model::chat::Delivery;
 use icebreak_model::chat::{ChatMessage, UsedCommand};
 use icebreak_text::i18n::{self, tr};
@@ -224,7 +224,11 @@ pub fn ephemeral(w: &Window, message: &ChatMessage) -> El {
         dismiss
             .role("button")
             .focusable(true)
-            .on_press(move |w: &mut Window| w.dispatch(Action::DismissEphemeral(item.clone())))
+            .on_press(move |w: &mut Window| {
+                w.dispatch(Action::Overlay(OverlayAction::DismissEphemeral(
+                    item.clone(),
+                )));
+            })
     };
     row()
         .gap(4.0)

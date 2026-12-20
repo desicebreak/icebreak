@@ -3,7 +3,7 @@
 
 use crate::server_settings::state::WindowServerSettingsState;
 use icebreak_app_admin::prelude::*;
-use icebreak_app_state::{Action, ServerSettings, SoundInput, SoundboardPage};
+use icebreak_app_state::{Action, ServerSettings, SettingsAction, SoundInput, SoundboardPage};
 use icebreak_text::i18n::{fill, tr, trn};
 use rune::{El, col, el, row, text};
 
@@ -54,7 +54,11 @@ pub fn soundboard(w: &Window, core: &ServerSettings, page: &SoundboardPage) -> E
             "server-settings/soundboard/upload",
             tr("Upload Sound"),
             Kind::Primary,
-            |w| w.dispatch(Action::Soundboard(SoundInput::Upload)),
+            |w| {
+                w.dispatch(Action::Settings(SettingsAction::Soundboard(
+                    SoundInput::Upload,
+                )));
+            },
         ));
     }
 
@@ -132,14 +136,22 @@ pub fn soundboard(w: &Window, core: &ServerSettings, page: &SoundboardPage) -> E
                         format!("server-settings/sound/{}/edit", sound.id),
                         tr("Edit"),
                         Kind::Plain,
-                        move |w| w.dispatch(Action::Soundboard(SoundInput::Edit(edit_id.clone()))),
+                        move |w| {
+                            w.dispatch(Action::Settings(SettingsAction::Soundboard(
+                                SoundInput::Edit(edit_id.clone()),
+                            )));
+                        },
                     ))
                     .child(small_button(
                         look,
                         format!("server-settings/sound/{}/delete", sound.id),
                         tr("Delete"),
                         Kind::Danger,
-                        move |w| w.dispatch(Action::Soundboard(SoundInput::Delete(del_id.clone()))),
+                        move |w| {
+                            w.dispatch(Action::Settings(SettingsAction::Soundboard(
+                                SoundInput::Delete(del_id.clone()),
+                            )));
+                        },
                     ));
             }
             body = body.child(r);
@@ -246,14 +258,22 @@ pub fn sound_dialog(w: &Window, page: &SoundboardPage) -> El {
                     "server-settings/sound-dialog/vol-down",
                     "-10%",
                     Kind::Plain,
-                    move |w| w.dispatch(Action::Soundboard(SoundInput::Volume(dec))),
+                    move |w| {
+                        w.dispatch(Action::Settings(SettingsAction::Soundboard(
+                            SoundInput::Volume(dec),
+                        )));
+                    },
                 ))
                 .child(small_button(
                     look,
                     "server-settings/sound-dialog/vol-up",
                     "+10%",
                     Kind::Plain,
-                    move |w| w.dispatch(Action::Soundboard(SoundInput::Volume(inc))),
+                    move |w| {
+                        w.dispatch(Action::Settings(SettingsAction::Soundboard(
+                            SoundInput::Volume(inc),
+                        )));
+                    },
                 )),
         );
     if let Some(error) = &draft.error {
@@ -270,7 +290,11 @@ pub fn sound_dialog(w: &Window, page: &SoundboardPage) -> El {
                 "server-settings/sound-dialog/cancel",
                 tr("Cancel"),
                 Kind::Plain,
-                Some(|w| w.dispatch(Action::Soundboard(SoundInput::Cancel))),
+                Some(|w| {
+                    w.dispatch(Action::Settings(SettingsAction::Soundboard(
+                        SoundInput::Cancel,
+                    )));
+                }),
             ))
             .child(button(
                 look,
@@ -282,7 +306,9 @@ pub fn sound_dialog(w: &Window, page: &SoundboardPage) -> El {
                 },
                 Kind::Primary,
                 ready.then_some(|w: &mut Window| {
-                    w.dispatch(Action::Soundboard(SoundInput::Save));
+                    w.dispatch(Action::Settings(SettingsAction::Soundboard(
+                        SoundInput::Save,
+                    )));
                 }),
             )),
     );
@@ -322,14 +348,22 @@ pub fn confirm_delete_dialog(w: &Window, page: &SoundboardPage) -> El {
                     "server-settings/sound-delete/cancel",
                     tr("Cancel"),
                     Kind::Plain,
-                    Some(|w| w.dispatch(Action::Soundboard(SoundInput::Cancel))),
+                    Some(|w| {
+                        w.dispatch(Action::Settings(SettingsAction::Soundboard(
+                            SoundInput::Cancel,
+                        )));
+                    }),
                 ))
                 .child(button(
                     look,
                     "server-settings/sound-delete/confirm",
                     tr("Delete Sound"),
                     Kind::Danger,
-                    Some(|w| w.dispatch(Action::Soundboard(SoundInput::ConfirmDelete))),
+                    Some(|w| {
+                        w.dispatch(Action::Settings(SettingsAction::Soundboard(
+                            SoundInput::ConfirmDelete,
+                        )));
+                    }),
                 )),
         );
     over(look, card)

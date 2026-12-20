@@ -7,7 +7,9 @@ fn the_new_divider_waits_for_the_newest_page_when_kept_messages_show_first() {
     let open = || {
         let mut app = connected();
         app.apply(unread_channel(true, 103));
-        app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+        app.dispatch(Action::Overlay(OverlayAction::Navigate(
+            Navigation::Server("discord:10".into()),
+        )));
         app.dispatch(Action::SelectRoom(general.into()));
         app.apply(window(general, Direction::Kept, true));
         app.apply(Event::Room(RoomEvent::Timeline {
@@ -79,7 +81,9 @@ fn mark_as_read_on_the_unread_banner_reads_the_channel_and_takes_the_banner_away
     let general = "discord:10:21";
     let mut app = connected();
     app.apply(unread_channel(true, 103));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom(general.into()));
     app.apply(window(general, Direction::Around, true));
     app.apply(Event::Room(RoomEvent::Timeline {
@@ -104,7 +108,9 @@ fn the_new_divider_marks_the_first_unread_message_until_the_channel_is_left() {
     let general = "discord:10:21";
     let mut app = connected();
     app.apply(unread_channel(true, 103));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom(general.into()));
     // The backend answers the messages around the last read one from
     // what it kept, which reaches it.
@@ -179,7 +185,9 @@ fn mark_unread_reads_up_to_the_message_before_and_holds_until_the_channel_is_lef
     let general = "discord:10:21";
     let mut app = connected();
     app.apply(unread_channel(false, 110));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom(general.into()));
     app.apply(window(general, Direction::Latest, true));
     let mut messages = discord_messages(95..=110, &[104]);
@@ -247,7 +255,9 @@ fn a_channel_whose_new_messages_dont_show_reads_once_its_newest_came() {
     // Discord's newest message is 104, deleted, of a kind Icebreak doesn't
     // show or hidden as blocked.
     app.apply(unread_channel(true, 103));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom(general.into()));
     // The backend answers the messages around the last read one from
     // what it kept, which reaches it.

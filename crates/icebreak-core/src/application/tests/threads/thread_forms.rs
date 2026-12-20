@@ -60,14 +60,16 @@ fn a_channels_threads_list_as_discords_client_lists_them() {
         servers: vec![server],
         ..Default::default()
     }));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     let general = "discord:10:11".to_owned();
     app.dispatch(Action::SelectRoom(general.clone()));
     assert_eq!(app.state.threads_channel(), Some(general.as_str()));
 
     // Opening it asks for the first page of archived threads, and only that.
     assert!(matches!(
-        app.dispatch(Action::ShowThreads(true)).as_slice(),
+        app.dispatch(Action::Picker(PickerAction::ShowThreads(true))).as_slice(),
         [Effect::Backend(Command::Room(RoomCommand::Threads {
             room,
             query: None,
@@ -119,14 +121,18 @@ fn a_channels_threads_list_as_discords_client_lists_them() {
 
     // The next page loads once, from where the last ended.
     assert!(matches!(
-        app.dispatch(Action::MoreThreads).as_slice(),
+        app.dispatch(Action::Picker(PickerAction::MoreThreads))
+            .as_slice(),
         [Effect::Backend(Command::Room(RoomCommand::Threads {
             query: None,
             offset: 25,
             ..
         }))]
     ));
-    assert!(app.dispatch(Action::MoreThreads).is_empty());
+    assert!(
+        app.dispatch(Action::Picker(PickerAction::MoreThreads))
+            .is_empty()
+    );
     app.apply(Event::Room(RoomEvent::Threads {
         room: general.clone(),
         query: None,
@@ -139,11 +145,15 @@ fn a_channels_threads_list_as_discords_client_lists_them() {
         rooms(&app.thread_sections().unwrap().older),
         ["40", "32", "41", "42"]
     );
-    assert!(app.dispatch(Action::MoreThreads).is_empty(), "none left");
+    assert!(
+        app.dispatch(Action::Picker(PickerAction::MoreThreads))
+            .is_empty(),
+        "none left"
+    );
 
     // A search stands in for the list until it's cleared.
     assert!(matches!(
-        app.dispatch(Action::SearchThreads(" book ".into())).as_slice(),
+        app.dispatch(Action::Picker(PickerAction::SearchThreads(" book ".into()))).as_slice(),
         [Effect::Backend(Command::Room(RoomCommand::Threads { query: Some(query), offset: 0, .. }))]
             if query == "book"
     ));
@@ -158,18 +168,19 @@ fn a_channels_threads_list_as_discords_client_lists_them() {
     let search = app.state.thread_list().unwrap().search.as_ref().unwrap();
     assert!(matches!(&search.found, Some(Ok(found)) if found.len() == 1));
     assert!(
-        app.dispatch(Action::SearchThreads(String::new()))
+        app.dispatch(Action::Picker(PickerAction::SearchThreads(String::new())))
             .is_empty()
     );
     assert!(app.state.thread_list().unwrap().search.is_none());
 
     // Closing it, or opening another room, forgets what it found.
     assert!(matches!(
-        app.dispatch(Action::ShowThreads(false)).as_slice(),
+        app.dispatch(Action::Picker(PickerAction::ShowThreads(false)))
+            .as_slice(),
         [Effect::Backend(Command::Room(RoomCommand::CloseThreads))]
     ));
     assert!(app.state.threads.is_none());
-    app.dispatch(Action::ShowThreads(true));
+    app.dispatch(Action::Picker(PickerAction::ShowThreads(true)));
     let effects = app.dispatch(Action::SelectRoom("discord:10:30".into()));
     assert!(effects.iter().any(|effect| matches!(
         effect,
@@ -182,7 +193,10 @@ fn a_channels_threads_list_as_discords_client_lists_them() {
     // Without its history, a channel lists only its active threads, as
     // Discord's client does.
     app.dispatch(Action::SelectRoom("discord:10:12".into()));
-    assert!(app.dispatch(Action::ShowThreads(true)).is_empty());
+    assert!(
+        app.dispatch(Action::Picker(PickerAction::ShowThreads(true)))
+            .is_empty()
+    );
     let sections = app.thread_sections().unwrap();
     assert_eq!(rooms(&sections.other), ["34"]);
     // A voice channel has none.
@@ -224,7 +238,9 @@ fn a_thread_starts_from_discords_new_thread_form() {
     };
     let mut app = new_application();
     app.apply(server(vec![]));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     let general = "discord:10:11".to_owned();
     app.dispatch(Action::SelectRoom(general.clone()));
     app.apply(Event::Room(RoomEvent::Timeline {
@@ -240,10 +256,10 @@ fn a_thread_starts_from_discords_new_thread_form() {
     // From a message: public, named after it unless named, and the
     // channel's draft becomes its first message.
     app.dispatch(Action::SetDraft("Who's driving?".into()));
-    let effects = app.dispatch(Action::NewThread {
+    let effects = app.dispatch(Action::Picker(PickerAction::NewThread {
         message: Some("d:500".into()),
         from: ThreadFrom::Message,
-    });
+    }));
     assert!(effects.iter().any(|effect| matches!(
         effect,
         Effect::Backend(Command::Room(RoomCommand::SaveDraft { room, body })) if *room == general && body.is_empty()
@@ -254,7 +270,7 @@ fn a_thread_starts_from_discords_new_thread_form() {
     assert!(!form.can_private);
     assert_eq!(app.state.draft(), "");
     assert!(matches!(
-        app.dispatch(Action::CreateThread).as_slice(),
+        app.dispatch(Action::Picker(PickerAction::CreateThread)).as_slice(),
         [Effect::Backend(Command::Room(RoomCommand::StartThread {
             room, message: Some(message), name, private: false, location: "Message",
         }))] if *room == general && message == "d:500" && name == "Plan for the weekend trip to the..."
@@ -288,37 +304,38 @@ fn a_thread_starts_from_discords_new_thread_form() {
     // From the composer's menu: it needs a name and a first message, and
     // may be private.
     app.dispatch(Action::CloseAside);
-    app.dispatch(Action::NewThread {
+    app.dispatch(Action::Picker(PickerAction::NewThread {
         message: None,
         from: ThreadFrom::PlusButton,
-    });
+    }));
     let form = app.state.new_thread().unwrap();
     assert!(form.can_private && !form.only_private && !form.private);
-    app.dispatch(Action::CreateThread);
+    app.dispatch(Action::Picker(PickerAction::CreateThread));
     assert_eq!(
         app.state.new_thread().unwrap().error.as_deref(),
         Some("Thread Name is required")
     );
-    app.dispatch(Action::WriteNewThread {
+    app.dispatch(Action::Picker(PickerAction::WriteNewThread {
         name: Some(format!("Snacks\n{}", "a".repeat(150))),
         body: None,
-    });
+    }));
     let form = app.state.new_thread().unwrap();
     assert_eq!(form.error, None);
     assert_eq!(form.name.chars().count(), THREAD_NAME_LIMIT);
     assert!(form.name.starts_with("Snacks a"));
-    app.dispatch(Action::CreateThread);
+    app.dispatch(Action::Picker(PickerAction::CreateThread));
     assert_eq!(
         app.state.new_thread().unwrap().error.as_deref(),
         Some("Starter Message is required")
     );
-    app.dispatch(Action::SetThreadPrivate(true));
-    app.dispatch(Action::WriteNewThread {
+    app.dispatch(Action::Picker(PickerAction::SetThreadPrivate(true)));
+    app.dispatch(Action::Picker(PickerAction::WriteNewThread {
         name: Some("Snacks".into()),
         body: Some("Chips?".into()),
-    });
+    }));
     assert!(matches!(
-        app.dispatch(Action::CreateThread).as_slice(),
+        app.dispatch(Action::Picker(PickerAction::CreateThread))
+            .as_slice(),
         [Effect::Backend(Command::Room(RoomCommand::StartThread {
             message: None,
             private: true,
@@ -335,12 +352,12 @@ fn a_thread_starts_from_discords_new_thread_form() {
     assert!(!form.starting);
     assert_eq!(form.error.as_deref(), Some("Couldn't start the thread: no"));
     // Closing what was written asks first.
-    app.dispatch(Action::CloseNewThread);
+    app.dispatch(Action::Picker(PickerAction::CloseNewThread));
     assert!(app.state.new_thread().unwrap().leaving);
-    app.dispatch(Action::StayInNewThread);
+    app.dispatch(Action::Picker(PickerAction::StayInNewThread));
     assert!(!app.state.new_thread().unwrap().leaving);
-    app.dispatch(Action::CloseNewThread);
-    app.dispatch(Action::LeaveNewThread);
+    app.dispatch(Action::Picker(PickerAction::CloseNewThread));
+    app.dispatch(Action::Picker(PickerAction::LeaveNewThread));
     assert!(app.state.new_thread.is_none());
 
     // Files wait in the form and go with its first message once the
@@ -354,26 +371,29 @@ fn a_thread_starts_from_discords_new_thread_form() {
     let folder = tempfile::tempdir().unwrap();
     let picture = folder.path().join("map.png");
     std::fs::write(&picture, b"png").unwrap();
-    app.dispatch(Action::NewThread {
+    app.dispatch(Action::Picker(PickerAction::NewThread {
         message: None,
         from: ThreadFrom::PlusButton,
-    });
+    }));
     assert!(app.state.can_attach_first());
-    app.dispatch(Action::StageFirst(vec![picture.clone()]));
-    app.dispatch(Action::ToggleFirstSpoiler(0));
+    app.dispatch(Action::Picker(PickerAction::StageFirst(vec![
+        picture.clone(),
+    ])));
+    app.dispatch(Action::Picker(PickerAction::ToggleFirstSpoiler(0)));
     assert!(
         app.state.staged().is_empty(),
         "the channel's composer stays"
     );
-    app.dispatch(Action::CloseNewThread);
+    app.dispatch(Action::Picker(PickerAction::CloseNewThread));
     assert!(app.state.new_thread().unwrap().leaving);
-    app.dispatch(Action::StayInNewThread);
-    app.dispatch(Action::WriteNewThread {
+    app.dispatch(Action::Picker(PickerAction::StayInNewThread));
+    app.dispatch(Action::Picker(PickerAction::WriteNewThread {
         name: Some("Maps".into()),
         body: None,
-    });
+    }));
     assert!(matches!(
-        app.dispatch(Action::CreateThread).as_slice(),
+        app.dispatch(Action::Picker(PickerAction::CreateThread))
+            .as_slice(),
         [Effect::Backend(Command::Room(
             RoomCommand::StartThread { .. }
         ))]
@@ -404,20 +424,20 @@ fn a_thread_starts_from_discords_new_thread_form() {
     // An announcement channel has no private threads; where only private
     // ones may start, the form starts one, and messages offer none.
     app.dispatch(Action::SelectRoom("discord:10:12".into()));
-    app.dispatch(Action::NewThread {
+    app.dispatch(Action::Picker(PickerAction::NewThread {
         message: None,
         from: ThreadFrom::PlusButton,
-    });
+    }));
     assert!(!app.state.new_thread().unwrap().can_private);
     app.dispatch(Action::SelectRoom("discord:10:14".into()));
     assert!(app.state.new_thread.is_none(), "another room closes it");
     assert!(!app.can_start_threads());
-    app.dispatch(Action::NewThread {
+    app.dispatch(Action::Picker(PickerAction::NewThread {
         message: None,
         from: ThreadFrom::PlusButton,
-    });
+    }));
     let form = app.state.new_thread().unwrap();
     assert!(form.only_private && form.private);
-    app.dispatch(Action::SetThreadPrivate(false));
+    app.dispatch(Action::Picker(PickerAction::SetThreadPrivate(false)));
     assert!(app.state.new_thread().unwrap().private);
 }

@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use icebreak_app_state::{Action, Navigation};
+use icebreak_app_state::{Action, Navigation, OverlayAction};
 use icebreak_model::chat::{CommandIndex, VoiceMessage};
 use icebreak_protocol::chat::{AccountEvent, AppsEvent, Event, RoomEvent};
 use rune::{Key, KeyEvent, Mods, Runtime};
@@ -46,7 +46,9 @@ fn in_discord_channel() -> (Runtime<Window>, String) {
     rt.state
         .client
         .app
-        .dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+        .dispatch(Action::Overlay(OverlayAction::Navigate(
+            Navigation::Server("discord:10".into()),
+        )));
     rt.state
         .client
         .app

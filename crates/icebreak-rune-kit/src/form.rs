@@ -13,7 +13,7 @@ use crate::ui::server_settings::Drop;
 pub type Press = std::rc::Rc<dyn Fn() -> Action>;
 
 /// A press sending `input` wrapped as `wrap` does, such as
-/// `act(MemberInput::Page(2), Action::Members)`.
+/// `act(MemberInput::Page(2), |input| Action::Settings(SettingsAction::Members(input)))`.
 pub fn act<T: Clone + 'static>(input: T, wrap: fn(T) -> Action) -> Press {
     std::rc::Rc::new(move || wrap(input.clone()))
 }

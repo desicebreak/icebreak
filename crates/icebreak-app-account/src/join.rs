@@ -522,7 +522,9 @@ impl JoinHelpers for Application {
             return self.dispatch(Action::Open(room));
         }
         if self.state.servers.iter().any(|listed| listed.id == server) {
-            return self.dispatch(Action::Navigate(Navigation::Server(server.to_owned())));
+            return self.dispatch(Action::Overlay(OverlayAction::Navigate(
+                Navigation::Server(server.to_owned()),
+            )));
         }
         self.pending_open = Some(room);
         vec![]

@@ -3,7 +3,7 @@
 //! loaded), Follow or Following, and Copy link.
 
 use icebreak_app_admin::prelude::*;
-use icebreak_app_state::{Action, network_link};
+use icebreak_app_state::{Action, PlaceAction, network_link};
 use icebreak_model::chat::Reacts;
 use icebreak_rune_composer::picker::WindowPicker;
 use icebreak_text::i18n::tr;
@@ -86,11 +86,11 @@ pub fn post_bar(w: &Window) -> Option<El> {
                 pill("forum/post-bar/follow", "+", Some(tr("Follow")))
             }
             .on_press(move |w: &mut Window| {
-                w.dispatch(Action::JoinThread {
+                w.dispatch(Action::Place(PlaceAction::JoinThread {
                     room: id.clone(),
                     join: !following,
                     location: "Context Menu",
-                });
+                }));
             }),
         );
     }

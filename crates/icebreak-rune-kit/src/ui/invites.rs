@@ -1,7 +1,7 @@
 //! The invite codes messages link, looked up for their cards
 //! (`view/message_cards`).
 
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, PlaceAction};
 
 use crate::window::Window;
 
@@ -29,7 +29,7 @@ impl Window {
             .flat_map(|message| unresolved(self, &message.body))
             .collect();
         for code in codes {
-            self.dispatch(Action::ResolveInlineInvite(code));
+            self.dispatch(Action::Place(PlaceAction::ResolveInlineInvite(code)));
         }
     }
 }

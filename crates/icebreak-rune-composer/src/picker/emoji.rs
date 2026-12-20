@@ -4,7 +4,7 @@
 
 use crate::picker::WindowPicker2;
 use icebreak_app_account::prelude::*;
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, PickerAction};
 use icebreak_model::{
     chat::{CustomEmoji, EmojiSet},
     emoji as names,
@@ -285,7 +285,7 @@ fn unicode_tile(look: &Look, glyph: &'static str, name: &str, is_fav: bool, pref
                 .center()
                 .hover(look.hover)
                 .on_press(move |w: &mut Window| {
-                    w.dispatch(Action::FavoriteEmoji(fav_key.clone()));
+                    w.dispatch(Action::Picker(PickerAction::FavoriteEmoji(fav_key.clone())));
                 })
                 .child(
                     text(if is_fav { "★" } else { "☆" })
@@ -351,7 +351,7 @@ fn custom_tile(
                 .center()
                 .hover(look.hover)
                 .on_press(move |w: &mut Window| {
-                    w.dispatch(Action::FavoriteEmoji(fav_key.clone()));
+                    w.dispatch(Action::Picker(PickerAction::FavoriteEmoji(fav_key.clone())));
                 })
                 .child(
                     text(if is_fav { "★" } else { "☆" })

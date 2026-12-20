@@ -20,10 +20,12 @@ fn a_side_thread_only_acknowledges_its_visible_newest_message() {
         ])),
         ..Default::default()
     });
-    let report = |at_end| Action::VisibleMessages {
-        room: room.into(),
-        items: vec!["d:10".into(), "d:11".into()],
-        at_end,
+    let report = |at_end| {
+        Action::Overlay(OverlayAction::VisibleMessages {
+            room: room.into(),
+            items: vec!["d:10".into(), "d:11".into()],
+            at_end,
+        })
     };
     let marks = |effect: &Effect| matches!(effect, Effect::Backend(Command::Room(RoomCommand::MarkRead { room: marked, .. })) if marked == room);
     assert!(!app.dispatch(report(false)).iter().any(marks));
@@ -82,7 +84,9 @@ fn discord_threads_open_once_listed() {
     };
     let mut app = connected();
     app.apply(discord_event(snapshot(&[], &[], None)));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom("discord:10:21".into()));
     // A thread this account isn't in isn't listed: Icebreak asks for it.
     let effects = app.dispatch(Action::Open("discord:10:30".into()));
@@ -114,10 +118,12 @@ fn discord_threads_open_once_listed() {
             MenuChoice::CopyId
         ]
     );
-    let join = |join| Action::JoinThread {
-        room: "discord:10:30".into(),
-        join,
-        location: "Context Menu",
+    let join = |join| {
+        Action::Place(PlaceAction::JoinThread {
+            room: "discord:10:30".into(),
+            join,
+            location: "Context Menu",
+        })
     };
     assert!(matches!(
         app.dispatch(join(true)).as_slice(),
@@ -205,7 +211,9 @@ fn discord_threads_show_beside_their_channel() {
     };
     let mut app = connected();
     app.apply(discord_event(snapshot(&["30"], &[])));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom("discord:10:21".into()));
     let effects = app.dispatch(Action::OpenAside("discord:10:30".into()));
     assert!(matches!(

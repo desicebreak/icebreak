@@ -3,7 +3,7 @@
 //! "Signing in"). The words are in the catalogs under their
 //! English text.
 
-use icebreak_app_state::{Action, DiscordLink};
+use icebreak_app_state::{Action, DiscordLink, SettingsAction};
 use icebreak_text::i18n::{self, tr};
 use rune::{Align, El, col, el, row, text, text_input};
 
@@ -140,7 +140,7 @@ pub fn link_panel(w: &Window) -> El {
                         "signin/keyring",
                         tr("Set up a keyring"),
                         Kind::Plain,
-                        Some(|w: &mut Window| w.dispatch(Action::OpenKeyringGuide)),
+                        Some(|w: &mut Window| w.dispatch(Action::Settings(SettingsAction::OpenKeyringGuide))),
                     )),
             ),
         None | Some(DiscordLink::Failed(_)) => start_panel(w),
@@ -157,7 +157,7 @@ pub fn link_panel(w: &Window) -> El {
                 "signin/captcha",
                 tr("Open it again"),
                 Kind::Plain,
-                Some(|w: &mut Window| w.dispatch(Action::OpenDiscordCaptcha)),
+                Some(|w: &mut Window| w.dispatch(Action::Settings(SettingsAction::OpenDiscordCaptcha))),
             )),
         Some(DiscordLink::Starting | DiscordLink::Code(_)) => code_panel(w, None),
         Some(DiscordLink::Scanned(name)) => code_panel(w, Some(name)),
@@ -214,7 +214,7 @@ fn start_panel(w: &Window) -> El {
         } else {
             Kind::Primary
         },
-        Some(|w: &mut Window| w.dispatch(Action::LinkDiscord)),
+        Some(|w: &mut Window| w.dispatch(Action::Settings(SettingsAction::LinkDiscord))),
     ));
     if !token_open {
         buttons = buttons.child(button(
@@ -314,7 +314,7 @@ pub(super) fn link_token(w: &mut Window) {
     if token.is_empty() {
         return;
     }
-    w.dispatch(Action::LinkDiscordToken(token));
+    w.dispatch(Action::Settings(SettingsAction::LinkDiscordToken(token)));
 }
 
 fn heading(look: &Look, words: &str) -> El {
@@ -333,5 +333,7 @@ pub(super) fn words(look: &Look, words: &str) -> El {
 fn keep_in_file(w: &mut Window) {
     let token =
         (w.areas.servers.token_open && !w.token.text.is_empty()).then(|| w.token.text.clone());
-    w.dispatch(Action::KeepDiscordLoginInFile(token));
+    w.dispatch(Action::Settings(SettingsAction::KeepDiscordLoginInFile(
+        token,
+    )));
 }

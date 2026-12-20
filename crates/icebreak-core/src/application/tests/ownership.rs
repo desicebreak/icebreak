@@ -66,8 +66,12 @@ fn member(id: &str, bot: bool) -> ListedMember {
 
 /// Members open with Alice, Bob and a bot.
 fn members(app: &mut Application) {
-    app.dispatch(Action::OpenServerSettings(SERVER.into()));
-    app.dispatch(Action::ServerSettingsSection(SettingsSection::Members));
+    app.dispatch(Action::Settings(SettingsAction::OpenServerSettings(
+        SERVER.into(),
+    )));
+    app.dispatch(Action::Settings(SettingsAction::ServerSettingsSection(
+        SettingsSection::Members,
+    )));
     app.apply(Event::Server(ServerEvent::ServerSettingsLoaded {
         server: SERVER.into(),
         section: SettingsSection::Members,
@@ -94,23 +98,38 @@ fn only_an_owner_who_meets_the_servers_2fa_rule_may_give_it_up() {
 #[test]
 fn deleting_without_2fa_takes_the_servers_name_in_any_case() {
     let mut app = owned(false, true);
-    app.dispatch(Action::OpenServerSettings(SERVER.into()));
-    app.dispatch(Action::Ownership(OwnershipInput::Delete));
+    app.dispatch(Action::Settings(SettingsAction::OpenServerSettings(
+        SERVER.into(),
+    )));
+    app.dispatch(Action::Settings(SettingsAction::Ownership(
+        OwnershipInput::Delete,
+    )));
     let Some(Ownership::Delete(ask)) = ownership(&app) else {
         panic!("no dialog");
     };
     assert!(ask.by_name && ask.name == "Test");
-    app.dispatch(Action::Ownership(OwnershipInput::Type("Test ".into())));
-    assert!(sent(app.dispatch(Action::Ownership(OwnershipInput::Confirm))).is_none());
+    app.dispatch(Action::Settings(SettingsAction::Ownership(
+        OwnershipInput::Type("Test ".into()),
+    )));
+    assert!(
+        sent(app.dispatch(Action::Settings(SettingsAction::Ownership(
+            OwnershipInput::Confirm
+        ))))
+        .is_none()
+    );
     assert!(matches!(ownership(&app), Some(Ownership::Delete(ask)) if ask.wrong));
-    app.dispatch(Action::Ownership(OwnershipInput::Type("tEST".into())));
+    app.dispatch(Action::Settings(SettingsAction::Ownership(
+        OwnershipInput::Type("tEST".into()),
+    )));
     assert!(matches!(
-        sent(app.dispatch(Action::Ownership(OwnershipInput::Confirm))),
+        sent(app.dispatch(Action::Settings(SettingsAction::Ownership(OwnershipInput::Confirm)))),
         Some(ServerCommand::DeleteServer { server }) if server == SERVER
     ));
     // While Discord deletes it, the settings stay.
-    app.dispatch(Action::Ownership(OwnershipInput::Cancel));
-    app.dispatch(Action::CloseServerSettings);
+    app.dispatch(Action::Settings(SettingsAction::Ownership(
+        OwnershipInput::Cancel,
+    )));
+    app.dispatch(Action::Settings(SettingsAction::CloseServerSettings));
     assert!(ownership(&app).is_some());
     app.apply(Event::Server(ServerEvent::ServerDeleted {
         server: SERVER.into(),
@@ -118,7 +137,9 @@ fn deleting_without_2fa_takes_the_servers_name_in_any_case() {
     }));
     assert!(matches!(ownership(&app), Some(Ownership::Delete(ask))
         if !ask.sending && ask.error.is_some()));
-    app.dispatch(Action::Ownership(OwnershipInput::Confirm));
+    app.dispatch(Action::Settings(SettingsAction::Ownership(
+        OwnershipInput::Confirm,
+    )));
     app.apply(Event::Server(ServerEvent::ServerDeleted {
         server: SERVER.into(),
         result: Ok(()),
@@ -129,10 +150,19 @@ fn deleting_without_2fa_takes_the_servers_name_in_any_case() {
 #[test]
 fn deleting_with_2fa_asks_only_to_confirm() {
     let mut app = owned(true, true);
-    app.dispatch(Action::OpenServerSettings(SERVER.into()));
-    app.dispatch(Action::Ownership(OwnershipInput::Delete));
+    app.dispatch(Action::Settings(SettingsAction::OpenServerSettings(
+        SERVER.into(),
+    )));
+    app.dispatch(Action::Settings(SettingsAction::Ownership(
+        OwnershipInput::Delete,
+    )));
     assert!(matches!(ownership(&app), Some(Ownership::Delete(ask)) if !ask.by_name));
-    assert!(sent(app.dispatch(Action::Ownership(OwnershipInput::Confirm))).is_some());
+    assert!(
+        sent(app.dispatch(Action::Settings(SettingsAction::Ownership(
+            OwnershipInput::Confirm
+        ))))
+        .is_some()
+    );
 }
 
 #[test]
@@ -161,7 +191,9 @@ fn transfer_ownership_is_offered_on_members_but_not_to_oneself_or_a_bot() {
     // Nor a bot, by id.
     let mut app = owned(true, true);
     members(&mut app);
-    app.dispatch(Action::Ownership(OwnershipInput::Transfer("9".into())));
+    app.dispatch(Action::Settings(SettingsAction::Ownership(
+        OwnershipInput::Transfer("9".into()),
+    )));
     assert!(ownership(&app).is_none());
 }
 
@@ -169,13 +201,22 @@ fn transfer_ownership_is_offered_on_members_but_not_to_oneself_or_a_bot() {
 fn transfer_with_2fa_goes_once_acknowledged() {
     let mut app = owned(true, true);
     members(&mut app);
-    app.dispatch(Action::Ownership(OwnershipInput::Transfer("2".into())));
+    app.dispatch(Action::Settings(SettingsAction::Ownership(
+        OwnershipInput::Transfer("2".into()),
+    )));
     assert!(matches!(ownership(&app), Some(Ownership::Transfer(ask))
         if ask.to.name == "user2" && !ask.ready()));
-    assert!(sent(app.dispatch(Action::Ownership(OwnershipInput::Confirm))).is_none());
-    app.dispatch(Action::Ownership(OwnershipInput::Agree));
+    assert!(
+        sent(app.dispatch(Action::Settings(SettingsAction::Ownership(
+            OwnershipInput::Confirm
+        ))))
+        .is_none()
+    );
+    app.dispatch(Action::Settings(SettingsAction::Ownership(
+        OwnershipInput::Agree,
+    )));
     assert!(matches!(
-        sent(app.dispatch(Action::Ownership(OwnershipInput::Confirm))),
+        sent(app.dispatch(Action::Settings(SettingsAction::Ownership(OwnershipInput::Confirm)))),
         Some(ServerCommand::TransferServer { server, user, code: None })
             if server == SERVER && user == "2"
     ));
@@ -190,19 +231,30 @@ fn transfer_with_2fa_goes_once_acknowledged() {
 fn transfer_without_2fa_takes_the_emailed_code() {
     let mut app = owned(false, true);
     members(&mut app);
-    app.dispatch(Action::Ownership(OwnershipInput::Transfer("2".into())));
-    app.dispatch(Action::Ownership(OwnershipInput::Agree));
+    app.dispatch(Action::Settings(SettingsAction::Ownership(
+        OwnershipInput::Transfer("2".into()),
+    )));
+    app.dispatch(Action::Settings(SettingsAction::Ownership(
+        OwnershipInput::Agree,
+    )));
     assert!(matches!(
-        sent(app.dispatch(Action::Ownership(OwnershipInput::Confirm))),
+        sent(app.dispatch(Action::Settings(SettingsAction::Ownership(OwnershipInput::Confirm)))),
         Some(ServerCommand::SendServerPincode { server }) if server == SERVER
     ));
     app.apply(Event::Server(ServerEvent::ServerPincodeSent {
         server: SERVER.into(),
         result: Ok(()),
     }));
-    app.dispatch(Action::Ownership(OwnershipInput::Type("123456".into())));
+    app.dispatch(Action::Settings(SettingsAction::Ownership(
+        OwnershipInput::Type("123456".into()),
+    )));
     // Another code, which says it came.
-    assert!(sent(app.dispatch(Action::Ownership(OwnershipInput::Resend))).is_some());
+    assert!(
+        sent(app.dispatch(Action::Settings(SettingsAction::Ownership(
+            OwnershipInput::Resend
+        ))))
+        .is_some()
+    );
     app.apply(Event::Server(ServerEvent::ServerPincodeSent {
         server: SERVER.into(),
         result: Ok(()),
@@ -210,7 +262,7 @@ fn transfer_without_2fa_takes_the_emailed_code() {
     assert!(matches!(ownership(&app), Some(Ownership::Transfer(ask))
         if ask.resent && ask.code.as_deref() == Some("123456")));
     assert!(matches!(
-        sent(app.dispatch(Action::Ownership(OwnershipInput::Confirm))),
+        sent(app.dispatch(Action::Settings(SettingsAction::Ownership(OwnershipInput::Confirm)))),
         Some(ServerCommand::TransferServer { user, code: Some(code), .. })
             if user == "2" && code == "123456"
     ));
@@ -225,10 +277,16 @@ fn transfer_without_2fa_takes_the_emailed_code() {
     // Without an email, nothing can confirm it but Discord.
     let mut app = owned(false, false);
     members(&mut app);
-    app.dispatch(Action::Ownership(OwnershipInput::Transfer("2".into())));
-    app.dispatch(Action::Ownership(OwnershipInput::Agree));
+    app.dispatch(Action::Settings(SettingsAction::Ownership(
+        OwnershipInput::Transfer("2".into()),
+    )));
+    app.dispatch(Action::Settings(SettingsAction::Ownership(
+        OwnershipInput::Agree,
+    )));
     assert!(matches!(
-        sent(app.dispatch(Action::Ownership(OwnershipInput::Confirm))),
+        sent(app.dispatch(Action::Settings(SettingsAction::Ownership(
+            OwnershipInput::Confirm
+        )))),
         Some(ServerCommand::TransferServer { code: None, .. })
     ));
 }
@@ -238,8 +296,12 @@ fn a_verified_server_isnt_given_away() {
     let mut app = owned(true, true);
     change_server(&mut app, |server| server.verified = true);
     members(&mut app);
-    app.dispatch(Action::Ownership(OwnershipInput::Transfer("2".into())));
-    app.dispatch(Action::Ownership(OwnershipInput::Agree));
+    app.dispatch(Action::Settings(SettingsAction::Ownership(
+        OwnershipInput::Transfer("2".into()),
+    )));
+    app.dispatch(Action::Settings(SettingsAction::Ownership(
+        OwnershipInput::Agree,
+    )));
     assert!(matches!(ownership(&app), Some(Ownership::Transfer(ask))
         if ask.verified && !ask.agreed && !ask.ready()));
 }

@@ -68,10 +68,10 @@ fn an_emoji_is_uploaded_from_a_file_and_named_after_it() {
             settings: settings(0, &[]),
         },
     );
-    let effects = app.dispatch(Action::PickServerPicture {
+    let effects = app.dispatch(Action::Settings(SettingsAction::PickServerPicture {
         kind: ServerPicture::Emoji,
         path: "/tmp/party parrot!.gif".into(),
-    });
+    }));
     assert!(matches!(
         effects.as_slice(),
         [Effect::Backend(Command::Server(
@@ -88,16 +88,21 @@ fn an_emoji_is_uploaded_from_a_file_and_named_after_it() {
     assert!(upload.animated());
 
     // Spaces become `_` as they're typed; the rest goes on Finish.
-    app.dispatch(Action::Emoji(EmojiInput::Name("party parrot!".into())));
+    app.dispatch(Action::Settings(SettingsAction::Emoji(EmojiInput::Name(
+        "party parrot!".into(),
+    ))));
     assert_eq!(emojis(&app).upload.as_ref().unwrap().name, "party_parrot!");
     let Some(EmojiAction::Upload { name, picture }) =
-        emoji_asked(app.dispatch(Action::Emoji(EmojiInput::Finish)))
+        emoji_asked(app.dispatch(Action::Settings(SettingsAction::Emoji(EmojiInput::Finish))))
     else {
         panic!("no upload");
     };
     assert_eq!((name.as_str(), picture.mime), ("party_parrot", "image/gif"));
     assert!(emojis(&app).upload.as_ref().unwrap().saving);
-    assert!(emoji_asked(app.dispatch(Action::Emoji(EmojiInput::Finish))).is_none());
+    assert!(
+        emoji_asked(app.dispatch(Action::Settings(SettingsAction::Emoji(EmojiInput::Finish))))
+            .is_none()
+    );
 
     // Refused: the dialog stays, saying why.
     app.apply(Event::Server(ServerEvent::EmojisChanged {
@@ -109,7 +114,7 @@ fn an_emoji_is_uploaded_from_a_file_and_named_after_it() {
     let upload = emojis(&app).upload.as_ref().unwrap();
     assert!(!upload.saving && upload.error.as_deref().unwrap().contains("slots"));
 
-    emoji_asked(app.dispatch(Action::Emoji(EmojiInput::Finish))).unwrap();
+    emoji_asked(app.dispatch(Action::Settings(SettingsAction::Emoji(EmojiInput::Finish)))).unwrap();
     emojis_now(
         &mut app,
         true,
@@ -132,22 +137,25 @@ fn emoji_without_slots_isnt_sent() {
             settings: settings(0, &[]),
         },
     );
-    app.dispatch(Action::PickServerPicture {
+    app.dispatch(Action::Settings(SettingsAction::PickServerPicture {
         kind: ServerPicture::Emoji,
         path: "smile.png".into(),
-    });
+    }));
     app.apply(Event::Server(ServerEvent::ServerPicture {
         kind: ServerPicture::Emoji,
         path: "smile.png".into(),
         result: Ok(picked("image/png")),
     }));
-    assert!(emoji_asked(app.dispatch(Action::Emoji(EmojiInput::Finish))).is_none());
+    assert!(
+        emoji_asked(app.dispatch(Action::Settings(SettingsAction::Emoji(EmojiInput::Finish))))
+            .is_none()
+    );
     let upload = emojis(&app).upload.as_ref().unwrap();
     assert_eq!(
         upload.error.as_deref(),
         Some("This server does not have any open emoji slots!")
     );
-    app.dispatch(Action::Emoji(EmojiInput::Cancel));
+    app.dispatch(Action::Settings(SettingsAction::Emoji(EmojiInput::Cancel)));
     assert!(emojis(&app).upload.is_none());
 }
 
@@ -168,20 +176,27 @@ fn emoji_change_at_once_and_create_only_changes_its_own() {
         },
     );
     let rename = |id: &str, name: &str| {
-        Action::Emoji(EmojiInput::Rename {
+        Action::Settings(SettingsAction::Emoji(EmojiInput::Rename {
             id: id.into(),
             name: name.into(),
-        })
+        }))
     };
     assert!(emoji_asked(app.dispatch(rename("5", "theirs"))).is_none());
-    assert!(emoji_asked(app.dispatch(Action::Emoji(EmojiInput::Delete("5".into())))).is_none());
+    assert!(
+        emoji_asked(
+            app.dispatch(Action::Settings(SettingsAction::Emoji(EmojiInput::Delete(
+                "5".into()
+            ))))
+        )
+        .is_none()
+    );
     assert!(matches!(
         emoji_asked(app.dispatch(rename("6", "my emoji"))),
         Some(EmojiAction::Rename { id, name }) if id == "6" && name == "myemoji"
     ));
     assert_eq!(emojis(&app).emojis[1].name, "myemoji");
     assert!(matches!(
-        emoji_asked(app.dispatch(Action::Emoji(EmojiInput::Delete("7".into())))),
+        emoji_asked(app.dispatch(Action::Settings(SettingsAction::Emoji(EmojiInput::Delete("7".into()))))),
         Some(EmojiAction::Delete(id)) if id == "7"
     ));
     assert_eq!(emojis(&app).emojis.len(), 2);

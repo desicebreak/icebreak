@@ -5,7 +5,7 @@
 use icebreak_model::chat::file_size;
 use std::{collections::HashMap, path::PathBuf, sync::Arc};
 
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, PickerAction};
 use icebreak_model::chat::{Picture, Staged};
 use icebreak_text::i18n::{self, tr};
 use rune::{El, col, el, row, text};
@@ -92,7 +92,7 @@ impl Window {
         let stage = match place {
             Place::Channel => Action::Stage,
             Place::Aside => Action::StageAside,
-            Place::First => Action::StageFirst,
+            Place::First => |value| Action::Picker(PickerAction::StageFirst(value)),
         };
         // When attaching isn't allowed (e.g. while editing), forward to core so it explains why.
         if !can_attach {
@@ -116,7 +116,7 @@ impl Window {
         let action = match place {
             Place::Channel => Action::Stage(paths),
             Place::Aside => Action::StageAside(paths),
-            Place::First => Action::StageFirst(paths),
+            Place::First => Action::Picker(PickerAction::StageFirst(paths)),
         };
         self.dispatch(action);
         self.sync_uploads();
@@ -275,7 +275,9 @@ fn staged_tile(w: &Window, index: usize, file: &Staged, can_spoil: bool, place: 
                 move |w| match place {
                     Place::Channel => w.dispatch(Action::ToggleSpoiler(index)),
                     Place::Aside => w.dispatch(Action::ToggleAsideSpoiler(index)),
-                    Place::First => w.dispatch(Action::ToggleFirstSpoiler(index)),
+                    Place::First => {
+                        w.dispatch(Action::Picker(PickerAction::ToggleFirstSpoiler(index)));
+                    }
                 },
             )
             .label(label),
@@ -290,7 +292,7 @@ fn staged_tile(w: &Window, index: usize, file: &Staged, can_spoil: bool, place: 
             move |w| match place {
                 Place::Channel => w.dispatch(Action::Unstage(index)),
                 Place::Aside => w.dispatch(Action::UnstageAside(index)),
-                Place::First => w.dispatch(Action::UnstageFirst(index)),
+                Place::First => w.dispatch(Action::Picker(PickerAction::UnstageFirst(index))),
             },
         )
         .label(i18n::fill(tr("Remove {}"), &[&file.name])),

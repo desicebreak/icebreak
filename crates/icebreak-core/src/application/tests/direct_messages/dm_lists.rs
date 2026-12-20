@@ -115,7 +115,9 @@ fn discord_text_channels_write_without_matrix_trust_and_read_once_read() {
     app.state.trusted = false;
     app.dispatch(Action::SyncDiscordReads(true));
     app.apply(discord_event(snapshot(true)));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     let effects = app.dispatch(Action::SelectRoom("discord:10:21".into()));
     assert!(matches!(
         effects.as_slice(),
@@ -366,7 +368,9 @@ fn discord_friends_are_listed_and_messaged() {
     app.apply(discord_event(snapshot(&[("30", "2")])));
     assert_eq!(app.state.selected.as_deref(), Some("discord:@me:30"));
     assert_eq!(app.state.dm_screen, None);
-    app.dispatch(Action::OpenDmScreen(DmScreen::Friends));
+    app.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
+        DmScreen::Friends,
+    )));
     assert!(matches!(
         app.dispatch(Action::MessagePerson("3".into())).as_slice(),
         [Effect::Backend(Command::People(PeopleCommand::StartDm { id, discord: true }))] if id == "3"
@@ -382,7 +386,9 @@ fn discord_friends_are_listed_and_messaged() {
     );
 
     // A DM that couldn't start says why.
-    app.dispatch(Action::OpenDmScreen(DmScreen::Friends));
+    app.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
+        DmScreen::Friends,
+    )));
     app.apply(discord_event(snapshot(&[])));
     app.dispatch(Action::MessagePerson("2".into()));
     app.apply(Event::People(PeopleEvent::DmStarted(Err(

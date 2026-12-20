@@ -8,7 +8,8 @@ fn links_discord_by_qr_code_and_unlinks_it() {
     // Signed in to Matrix, Icebreak links Discord from settings and connects it.
     let mut app = connected();
     assert!(matches!(
-        app.dispatch(Action::LinkDiscord).as_slice(),
+        app.dispatch(Action::Settings(SettingsAction::LinkDiscord))
+            .as_slice(),
         [Effect::LinkDiscord]
     ));
     assert_eq!(app.state.discord_link, Some(DiscordLink::Starting));
@@ -29,7 +30,7 @@ fn links_discord_by_qr_code_and_unlinks_it() {
         app.state.discord_link,
         Some(DiscordLink::Failed(_))
     ));
-    app.dispatch(Action::LinkDiscord);
+    app.dispatch(Action::Settings(SettingsAction::LinkDiscord));
     app.linking(Progress::Scanned("alice".into()));
     assert_eq!(
         app.state.discord_link,
@@ -47,7 +48,7 @@ fn links_discord_by_qr_code_and_unlinks_it() {
         Some(DiscordLink::Captcha(page.clone()))
     );
     assert!(matches!(
-        app.dispatch(Action::OpenDiscordCaptcha).as_slice(),
+        app.dispatch(Action::Settings(SettingsAction::OpenDiscordCaptcha)).as_slice(),
         [Effect::OpenPage(opened)] if *opened == page
     ));
     assert!(matches!(
@@ -57,7 +58,8 @@ fn links_discord_by_qr_code_and_unlinks_it() {
     assert_eq!(app.state.discord_link, None);
     assert!(app.state.discord_linked);
     assert!(
-        app.dispatch(Action::LinkDiscord).is_empty(),
+        app.dispatch(Action::Settings(SettingsAction::LinkDiscord))
+            .is_empty(),
         "already linked"
     );
 
@@ -69,7 +71,8 @@ fn links_discord_by_qr_code_and_unlinks_it() {
         ..Default::default()
     }));
     assert!(matches!(
-        app.dispatch(Action::UnlinkDiscord).as_slice(),
+        app.dispatch(Action::Settings(SettingsAction::UnlinkDiscord))
+            .as_slice(),
         [Effect::Backend(Command::Account(AccountCommand::Unlink))]
     ));
     app.apply(Event::Account(AccountEvent::Unlinked));
@@ -80,9 +83,10 @@ fn links_discord_by_qr_code_and_unlinks_it() {
     assert!(!app.state.discord_session_kept);
 
     // Stopping linking ignores what the stopped linking says next.
-    app.dispatch(Action::LinkDiscord);
+    app.dispatch(Action::Settings(SettingsAction::LinkDiscord));
     assert!(matches!(
-        app.dispatch(Action::CancelDiscordLink).as_slice(),
+        app.dispatch(Action::Settings(SettingsAction::CancelDiscordLink))
+            .as_slice(),
         [Effect::StopDiscordLink]
     ));
     assert!(app.linking(Progress::Linked).is_empty());
@@ -90,7 +94,7 @@ fn links_discord_by_qr_code_and_unlinks_it() {
 
     // Without a session, as in a build without Matrix, linking signs in.
     let mut app = new_application();
-    app.dispatch(Action::LinkDiscord);
+    app.dispatch(Action::Settings(SettingsAction::LinkDiscord));
     assert!(matches!(
         app.linking(Progress::Linked).as_slice(),
         [Effect::Start(Start::Restore)]
@@ -106,17 +110,21 @@ fn switches_between_linked_discord_accounts() {
     assert_eq!(app.state.discord_active, "1");
 
     assert!(
-        app.dispatch(Action::SwitchDiscordAccount("1".into()))
-            .is_empty(),
+        app.dispatch(Action::Settings(SettingsAction::SwitchDiscordAccount(
+            "1".into()
+        )))
+        .is_empty(),
         "already active"
     );
     assert!(
-        app.dispatch(Action::SwitchDiscordAccount("9".into()))
-            .is_empty(),
+        app.dispatch(Action::Settings(SettingsAction::SwitchDiscordAccount(
+            "9".into()
+        )))
+        .is_empty(),
         "not linked"
     );
     assert!(matches!(
-        app.dispatch(Action::SwitchDiscordAccount("2".into())).as_slice(),
+        app.dispatch(Action::Settings(SettingsAction::SwitchDiscordAccount("2".into()))).as_slice(),
         [Effect::Backend(Command::Account(AccountCommand::SwitchAccount(id)))] if id == "2"
     ));
 
@@ -275,19 +283,22 @@ fn manages_linked_discord_accounts() {
     let mut app = connected();
     app.state.discord_linked = true;
     assert!(
-        app.dispatch(Action::LinkDiscord).is_empty(),
+        app.dispatch(Action::Settings(SettingsAction::LinkDiscord))
+            .is_empty(),
         "linked accounts are added from Manage Accounts"
     );
-    app.dispatch(Action::OpenManageAccounts);
+    app.dispatch(Action::Settings(SettingsAction::OpenManageAccounts));
     assert!(app.state.manage_accounts.is_none(), "none linked to manage");
     linked_accounts(&mut app, &["1", "2"], "1");
-    app.dispatch(Action::OpenManageAccounts);
+    app.dispatch(Action::Settings(SettingsAction::OpenManageAccounts));
     assert!(app.state.manage_accounts.is_some());
     assert!(app.state.dialog_open());
 
     // The "more" menu opens for one account, closes when opened again, and
     // closes with an empty id.
-    app.dispatch(Action::OpenAccountMenu("2".into()));
+    app.dispatch(Action::Settings(SettingsAction::OpenAccountMenu(
+        "2".into(),
+    )));
     assert_eq!(
         app.state
             .manage_accounts
@@ -295,23 +306,28 @@ fn manages_linked_discord_accounts() {
             .and_then(|d| d.menu.as_deref()),
         Some("2")
     );
-    app.dispatch(Action::OpenAccountMenu("2".into()));
+    app.dispatch(Action::Settings(SettingsAction::OpenAccountMenu(
+        "2".into(),
+    )));
     assert!(app.state.manage_accounts.as_ref().unwrap().menu.is_none());
 
     // Logging the other account out asks only the backend.
     assert!(matches!(
-        app.dispatch(Action::LogOutDiscordAccount("2".into())).as_slice(),
+        app.dispatch(Action::Settings(SettingsAction::LogOutDiscordAccount("2".into()))).as_slice(),
         [Effect::Backend(Command::Account(AccountCommand::RemoveAccount(id)))] if id == "2"
     ));
     assert!(
-        app.dispatch(Action::LogOutDiscordAccount("9".into()))
-            .is_empty(),
+        app.dispatch(Action::Settings(SettingsAction::LogOutDiscordAccount(
+            "9".into()
+        )))
+        .is_empty(),
         "not linked"
     );
 
     // Adding an account links beside those linked, and the new one connects.
     assert!(matches!(
-        app.dispatch(Action::LinkDiscord).as_slice(),
+        app.dispatch(Action::Settings(SettingsAction::LinkDiscord))
+            .as_slice(),
         [Effect::LinkDiscord]
     ));
     assert_eq!(app.state.discord_link, Some(DiscordLink::Starting));
@@ -321,16 +337,17 @@ fn manages_linked_discord_accounts() {
     ));
 
     // Closing it stops linking under way.
-    app.dispatch(Action::LinkDiscord);
+    app.dispatch(Action::Settings(SettingsAction::LinkDiscord));
     assert!(matches!(
-        app.dispatch(Action::CloseManageAccounts).as_slice(),
+        app.dispatch(Action::Settings(SettingsAction::CloseManageAccounts))
+            .as_slice(),
         [Effect::StopDiscordLink]
     ));
     assert!(app.state.manage_accounts.is_none());
 
     // The active account logs out of settings without the others.
     assert!(matches!(
-        app.dispatch(Action::UnlinkDiscord).as_slice(),
+        app.dispatch(Action::Settings(SettingsAction::UnlinkDiscord)).as_slice(),
         [Effect::Backend(Command::Account(AccountCommand::RemoveAccount(id)))] if id == "1"
     ));
 
@@ -344,12 +361,14 @@ fn links_discord_by_token() {
     use icebreak_discord_text::discord_link::Progress;
     let mut app = new_application();
     assert!(
-        app.dispatch(Action::LinkDiscordToken("  ".into()))
-            .is_empty(),
+        app.dispatch(Action::Settings(SettingsAction::LinkDiscordToken(
+            "  ".into()
+        )))
+        .is_empty(),
         "nothing pasted"
     );
     assert!(matches!(
-        app.dispatch(Action::LinkDiscordToken("abc.def".into())).as_slice(),
+        app.dispatch(Action::Settings(SettingsAction::LinkDiscordToken("abc.def".into()))).as_slice(),
         [Effect::LinkDiscordToken(token)] if token == "abc.def"
     ));
     assert_eq!(app.state.discord_link, Some(DiscordLink::Checking));
@@ -360,34 +379,42 @@ fn links_discord_by_token() {
     ));
     // A file is offered only where linking said there's no keyring.
     assert!(
-        app.dispatch(Action::KeepDiscordLoginInFile(None))
-            .is_empty()
+        app.dispatch(Action::Settings(SettingsAction::KeepDiscordLoginInFile(
+            None
+        )))
+        .is_empty()
     );
     // Without a keyring to keep the login, the guide opens from beside the
     // offer, and taking it keeps the logins in a file, then links again:
     // with the token pasted, or by code without one.
-    app.dispatch(Action::LinkDiscordToken("abc.def".into()));
+    app.dispatch(Action::Settings(SettingsAction::LinkDiscordToken(
+        "abc.def".into(),
+    )));
     app.linking(Progress::NoKeyring);
     assert_eq!(app.state.discord_link, Some(DiscordLink::NoKeyring));
     assert!(matches!(
-        app.dispatch(Action::OpenKeyringGuide).as_slice(),
+        app.dispatch(Action::Settings(SettingsAction::OpenKeyringGuide)).as_slice(),
         [Effect::OpenPage(page)] if page == icebreak_app_state::KEYRING_GUIDE
     ));
     assert!(matches!(
-        app.dispatch(Action::KeepDiscordLoginInFile(Some("abc.def".into()))).as_slice(),
+        app.dispatch(Action::Settings(SettingsAction::KeepDiscordLoginInFile(Some("abc.def".into())))).as_slice(),
         [Effect::KeepDiscordLoginInFile, Effect::LinkDiscordToken(token)] if token == "abc.def"
     ));
     assert_eq!(app.state.discord_link, Some(DiscordLink::Checking));
     app.linking(Progress::NoKeyring);
     assert!(matches!(
-        app.dispatch(Action::KeepDiscordLoginInFile(None))
-            .as_slice(),
+        app.dispatch(Action::Settings(SettingsAction::KeepDiscordLoginInFile(
+            None
+        )))
+        .as_slice(),
         [Effect::KeepDiscordLoginInFile, Effect::LinkDiscord]
     ));
     assert_eq!(app.state.discord_link, Some(DiscordLink::Starting));
     app.linking(Progress::Failed("Discord didn't accept that token.".into()));
     // Pasted again, it signs in as linking by QR code does.
-    app.dispatch(Action::LinkDiscordToken("abc.def".into()));
+    app.dispatch(Action::Settings(SettingsAction::LinkDiscordToken(
+        "abc.def".into(),
+    )));
     assert!(matches!(
         app.linking(Progress::Linked).as_slice(),
         [Effect::Start(Start::Restore)]

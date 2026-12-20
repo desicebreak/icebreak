@@ -4,7 +4,8 @@
 
 use icebreak_app_state::{
     Action, BanInput, EmojiInput, InviteInput, MemberInput, Ownership, OwnershipInput, RoleInput,
-    ServerExtraInput, ServerSettings, SettingsPage, SettingsText, SoundInput, StickerInput,
+    ServerExtraInput, ServerSettings, SettingsAction, SettingsPage, SettingsText, SoundInput,
+    StickerInput,
 };
 use icebreak_protocol::chat::ServerPicture;
 
@@ -48,41 +49,49 @@ impl WindowServerSettingsState for Window {
         match &core.page {
             Some(SettingsPage::Profile(page)) => {
                 if let Some(text) = ui.name.follow(&page.name) {
-                    actions.push(Action::WriteServerSetting {
+                    actions.push(Action::Settings(SettingsAction::WriteServerSetting {
                         field: SettingsText::Name,
                         text,
-                    });
+                    }));
                 }
                 if let Some(text) = ui.description.follow(&page.description) {
-                    actions.push(Action::WriteServerSetting {
+                    actions.push(Action::Settings(SettingsAction::WriteServerSetting {
                         field: SettingsText::Description,
                         text,
-                    });
+                    }));
                 }
             }
             Some(SettingsPage::Bans(page)) => {
                 if let Some(text) = ui.ban_query.follow(&page.query) {
-                    actions.push(Action::Bans(BanInput::Query(text)));
+                    actions.push(Action::Settings(SettingsAction::Bans(BanInput::Query(
+                        text,
+                    ))));
                 }
             }
             Some(SettingsPage::Members(page)) => {
                 // Searched on Enter, once the typing settles.
                 if ui.member_search.edit.text.is_empty() && !page.text.is_empty() {
-                    actions.push(Action::Members(MemberInput::Search(String::new())));
+                    actions.push(Action::Settings(SettingsAction::Members(
+                        MemberInput::Search(String::new()),
+                    )));
                 }
             }
             Some(SettingsPage::Integrations(page)) => {
                 if let Some(text) = ui.webhook_name.follow(&page.new_name) {
-                    actions.push(Action::ServerExtra(ServerExtraInput::WebhookName(text)));
+                    actions.push(Action::Settings(SettingsAction::ServerExtra(
+                        ServerExtraInput::WebhookName(text),
+                    )));
                 }
             }
             Some(SettingsPage::Template(page)) => {
                 if let Some(text) = ui.template_name.follow(&page.new_name) {
-                    actions.push(Action::ServerExtra(ServerExtraInput::TemplateName(text)));
+                    actions.push(Action::Settings(SettingsAction::ServerExtra(
+                        ServerExtraInput::TemplateName(text),
+                    )));
                 }
                 if let Some(text) = ui.template_desc.follow(&page.new_description) {
-                    actions.push(Action::ServerExtra(ServerExtraInput::TemplateDescription(
-                        text,
+                    actions.push(Action::Settings(SettingsAction::ServerExtra(
+                        ServerExtraInput::TemplateDescription(text),
                     )));
                 }
             }
@@ -102,7 +111,9 @@ impl WindowServerSettingsState for Window {
                 match &page.upload {
                     Some(upload) => {
                         if let Some(text) = ui.emoji_upload_name.follow(&upload.name) {
-                            actions.push(Action::Emoji(EmojiInput::Name(text)));
+                            actions.push(Action::Settings(SettingsAction::Emoji(
+                                EmojiInput::Name(text),
+                            )));
                         }
                     }
                     None => ui.emoji_upload_name = Typed::default(),
@@ -111,13 +122,19 @@ impl WindowServerSettingsState for Window {
             Some(SettingsPage::Stickers(page)) => match &page.draft {
                 Some(draft) => {
                     if let Some(text) = ui.sticker_name.follow(&draft.form.name) {
-                        actions.push(Action::Stickers(StickerInput::Name(text)));
+                        actions.push(Action::Settings(SettingsAction::Stickers(
+                            StickerInput::Name(text),
+                        )));
                     }
                     if let Some(text) = ui.sticker_tags.follow(&draft.form.tags) {
-                        actions.push(Action::Stickers(StickerInput::Tags(text)));
+                        actions.push(Action::Settings(SettingsAction::Stickers(
+                            StickerInput::Tags(text),
+                        )));
                     }
                     if let Some(text) = ui.sticker_desc.follow(&draft.form.description) {
-                        actions.push(Action::Stickers(StickerInput::Description(text)));
+                        actions.push(Action::Settings(SettingsAction::Stickers(
+                            StickerInput::Description(text),
+                        )));
                     }
                 }
                 None => {
@@ -129,11 +146,15 @@ impl WindowServerSettingsState for Window {
             Some(SettingsPage::Soundboard(page)) => match &page.draft {
                 Some(draft) => {
                     if let Some(text) = ui.sound_name.follow(&draft.form.name) {
-                        actions.push(Action::Soundboard(SoundInput::Name(text)));
+                        actions.push(Action::Settings(SettingsAction::Soundboard(
+                            SoundInput::Name(text),
+                        )));
                     }
                     let emoji = draft.form.emoji_name.as_deref().unwrap_or_default();
                     if let Some(text) = ui.sound_emoji.follow(emoji) {
-                        actions.push(Action::Soundboard(SoundInput::Emoji(text)));
+                        actions.push(Action::Settings(SettingsAction::Soundboard(
+                            SoundInput::Emoji(text),
+                        )));
                     }
                 }
                 None => {
@@ -143,24 +164,34 @@ impl WindowServerSettingsState for Window {
             },
             Some(SettingsPage::Roles(page)) => {
                 if let Some(text) = ui.role_search.follow(&page.search) {
-                    actions.push(Action::Roles(RoleInput::Search(text)));
+                    actions.push(Action::Settings(SettingsAction::Roles(RoleInput::Search(
+                        text,
+                    ))));
                 }
                 if let Some(text) = ui.role_perm_search.follow(&page.permission_search) {
-                    actions.push(Action::Roles(RoleInput::PermissionSearch(text)));
+                    actions.push(Action::Settings(SettingsAction::Roles(
+                        RoleInput::PermissionSearch(text),
+                    )));
                 }
                 match &page.open {
                     Some(draft) => {
                         if let Some(text) = ui.role_name.follow(&draft.name) {
-                            actions.push(Action::Roles(RoleInput::Name(text)));
+                            actions.push(Action::Settings(SettingsAction::Roles(RoleInput::Name(
+                                text,
+                            ))));
                         }
                         if let Some(text) = ui
                             .role_emoji
                             .follow(draft.emoji.as_deref().unwrap_or_default())
                         {
-                            actions.push(Action::Roles(RoleInput::Emoji(text)));
+                            actions.push(Action::Settings(SettingsAction::Roles(
+                                RoleInput::Emoji(text),
+                            )));
                         }
                         if let Some(text) = ui.role_member_search.follow(&draft.member_search) {
-                            actions.push(Action::Roles(RoleInput::MemberSearch(text)));
+                            actions.push(Action::Settings(SettingsAction::Roles(
+                                RoleInput::MemberSearch(text),
+                            )));
                         }
                     }
                     None => {
@@ -172,7 +203,9 @@ impl WindowServerSettingsState for Window {
                 match &page.adding {
                     Some(adding) => {
                         if let Some(text) = ui.role_add_search.follow(&adding.query) {
-                            actions.push(Action::Roles(RoleInput::FindCandidates(text)));
+                            actions.push(Action::Settings(SettingsAction::Roles(
+                                RoleInput::FindCandidates(text),
+                            )));
                         }
                     }
                     None => ui.role_add_search = Typed::default(),
@@ -187,7 +220,9 @@ impl WindowServerSettingsState for Window {
         match typed {
             Some(typed) => {
                 if let Some(text) = ui.ownership.follow(&typed) {
-                    actions.push(Action::Ownership(OwnershipInput::Type(text)));
+                    actions.push(Action::Settings(SettingsAction::Ownership(
+                        OwnershipInput::Type(text),
+                    )));
                 }
             }
             None => ui.ownership = Typed::default(),
@@ -211,7 +246,7 @@ impl WindowServerSettingsState for Window {
         if cancel.is_none() && self.mobile_detail_back() {
             return true;
         }
-        let action = cancel.unwrap_or(Action::CloseServerSettings);
+        let action = cancel.unwrap_or(Action::Settings(SettingsAction::CloseServerSettings));
         self.dispatch(action);
         true
     }
@@ -282,34 +317,38 @@ fn pictures(core: &ServerSettings) -> Vec<String> {
 /// What closes the dialog open over the page, if one is.
 fn dialog_cancel(core: &ServerSettings) -> Option<Action> {
     if core.ownership.is_some() {
-        return Some(Action::Ownership(OwnershipInput::Cancel));
+        return Some(Action::Settings(SettingsAction::Ownership(
+            OwnershipInput::Cancel,
+        )));
     }
     match core.page.as_ref()? {
-        SettingsPage::Bans(page) if page.open.is_some() => Some(Action::Bans(BanInput::Close)),
-        SettingsPage::Invites(page) if page.security.is_some() => {
-            Some(Action::Invites(InviteInput::CloseSecurity))
+        SettingsPage::Bans(page) if page.open.is_some() => {
+            Some(Action::Settings(SettingsAction::Bans(BanInput::Close)))
         }
-        SettingsPage::Integrations(page) if page.confirm.is_some() => {
-            Some(Action::ServerExtra(ServerExtraInput::Cancel))
-        }
-        SettingsPage::Template(page) if page.confirm => {
-            Some(Action::ServerExtra(ServerExtraInput::Cancel))
-        }
+        SettingsPage::Invites(page) if page.security.is_some() => Some(Action::Settings(
+            SettingsAction::Invites(InviteInput::CloseSecurity),
+        )),
+        SettingsPage::Integrations(page) if page.confirm.is_some() => Some(Action::Settings(
+            SettingsAction::ServerExtra(ServerExtraInput::Cancel),
+        )),
+        SettingsPage::Template(page) if page.confirm => Some(Action::Settings(
+            SettingsAction::ServerExtra(ServerExtraInput::Cancel),
+        )),
         SettingsPage::Emoji(page) if page.upload.is_some() => {
-            Some(Action::Emoji(EmojiInput::Cancel))
+            Some(Action::Settings(SettingsAction::Emoji(EmojiInput::Cancel)))
         }
-        SettingsPage::Stickers(page) if page.draft.is_some() => {
-            Some(Action::Stickers(StickerInput::Cancel))
-        }
-        SettingsPage::Soundboard(page) if page.confirm.is_some() || page.draft.is_some() => {
-            Some(Action::Soundboard(SoundInput::Cancel))
-        }
+        SettingsPage::Stickers(page) if page.draft.is_some() => Some(Action::Settings(
+            SettingsAction::Stickers(StickerInput::Cancel),
+        )),
+        SettingsPage::Soundboard(page) if page.confirm.is_some() || page.draft.is_some() => Some(
+            Action::Settings(SettingsAction::Soundboard(SoundInput::Cancel)),
+        ),
         SettingsPage::Roles(page) if page.confirm.is_some() => {
-            Some(Action::Roles(RoleInput::Cancel))
+            Some(Action::Settings(SettingsAction::Roles(RoleInput::Cancel)))
         }
-        SettingsPage::Roles(page) if page.adding.is_some() => {
-            Some(Action::Roles(RoleInput::CloseAdding))
-        }
+        SettingsPage::Roles(page) if page.adding.is_some() => Some(Action::Settings(
+            SettingsAction::Roles(RoleInput::CloseAdding),
+        )),
         _ => None,
     }
 }

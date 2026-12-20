@@ -163,10 +163,10 @@ fn discord_notification_changes_go_to_servers_and_channels() {
     use icebreak_model::chat::{Muting, NotificationChange};
     let mut app = discord_server();
     let mut change = |place: &str, change| {
-        app.dispatch(Action::ChangeNotifications {
+        app.dispatch(Action::Place(PlaceAction::ChangeNotifications {
             place: place.into(),
             change,
-        })
+        }))
     };
     let mute = NotificationChange::Mute(Muting::Minutes(15));
     assert!(matches!(
@@ -196,10 +196,10 @@ fn discord_notification_changes_go_to_servers_and_channels() {
         ..Default::default()
     }));
     assert!(
-        app.dispatch(Action::ChangeNotifications {
+        app.dispatch(Action::Place(PlaceAction::ChangeNotifications {
             place: "discord:10".into(),
             change: mute,
-        })
+        }))
         .is_empty(),
         "while Discord is away"
     );
@@ -209,7 +209,9 @@ fn discord_notification_changes_go_to_servers_and_channels() {
 #[cfg(feature = "discord")]
 fn a_server_set_to_hide_muted_channels_lists_only_those_it_needs() {
     let mut app = discord_server();
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     let listed = |app: &Application| {
         app.state
             .scoped_rooms()
@@ -228,7 +230,9 @@ fn a_server_set_to_hide_muted_channels_lists_only_those_it_needs() {
 #[cfg(feature = "discord")]
 fn server_channels_list_their_pins_and_search_them() {
     let mut app = discord_server();
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     let general = "discord:10:11".to_owned();
     app.dispatch(Action::SelectRoom(general.clone()));
     assert!(matches!(
@@ -237,7 +241,7 @@ fn server_channels_list_their_pins_and_search_them() {
     ));
     // A search looks through the whole server, as Discord's does.
     assert!(matches!(
-        app.dispatch(Action::Search("plan".into())).as_slice(),
+        app.dispatch(Action::Place(PlaceAction::Search("plan".into()))).as_slice(),
         [Effect::Backend(Command::Room(RoomCommand::Search { place, offset: 0, .. }))]
             if place == "discord:10"
     ));
@@ -365,7 +369,9 @@ fn server_channels_and_categories_offer_their_notifications() {
 #[cfg(feature = "discord")]
 fn the_open_channel_keeps_its_topic_till_another_opens() {
     let mut app = discord_server();
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom("discord:10:11".into()));
     let topic = Arc::new(icebreak_model::chat::Topic {
         body: "Plans, and **rules**".into(),

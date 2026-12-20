@@ -11,7 +11,7 @@ use icebreak_rune_nav::chrome::unreads::WindowChromeUnreads;
 use icebreak_rune_nav::inbox::WindowInbox;
 use std::sync::LazyLock;
 
-use icebreak_app_state::{Action, Navigation, network_link};
+use icebreak_app_state::{Action, Navigation, OverlayAction, PlaceAction, network_link};
 use rune::{Key, KeyEvent};
 use serde::Deserialize;
 
@@ -124,7 +124,7 @@ impl WindowShortcuts for Window {
                     self.areas.menus.copy = Some(network_link(&place));
                 }
             }
-            JoinServer => self.dispatch(Action::OpenJoinServer),
+            JoinServer => self.dispatch(Action::Place(PlaceAction::OpenJoinServer)),
             CurrentCall if state.voice.active() => self.dispatch(Action::GoToCall),
             Answer => {
                 let ringing = icebreak_rune_calls::call::dm::ringing(state)
@@ -193,10 +193,10 @@ impl WindowShortcuts for Window {
             (None, false) if count > 0 => Some(count - 1),
             _ => None,
         };
-        self.dispatch(Action::Navigate(match next {
+        self.dispatch(Action::Overlay(OverlayAction::Navigate(match next {
             Some(index) => Navigation::Server(state.servers[index].id.clone()),
             None => Navigation::DirectMessages,
-        }));
+        })));
     }
 }
 

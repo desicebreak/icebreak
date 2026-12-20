@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use icebreak_app_state::{Action, Navigation};
+use icebreak_app_state::{Action, Navigation, OverlayAction};
 use icebreak_discord_api::service::{Snapshot, Status};
 use icebreak_discord_proto::{
     marked::{MarkedServer, ServerMarks},
@@ -56,7 +56,9 @@ fn with_server() -> Runtime<Window> {
         ))));
     runtime
         .state
-        .dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+        .dispatch(Action::Overlay(OverlayAction::Navigate(
+            Navigation::Server("discord:10".into()),
+        )));
     runtime.invalidate();
     for _ in 0..4 {
         runtime.frame(1.0 / 60.0);

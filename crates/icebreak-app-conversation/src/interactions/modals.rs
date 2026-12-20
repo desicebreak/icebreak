@@ -15,12 +15,12 @@ pub trait InteractionsModalActions {
     /// stays open with what was entered and why; a control's message says
     /// why under its components.
     fn interaction_answered(&mut self, nonce: &str, failure: Option<String>, settled: bool);
-    /// [`Action::SetModalField`].
+    /// [`OverlayAction::SetModalField`].
     fn set_modal_field(&mut self, index: usize, value: String) -> Vec<Effect>;
-    /// [`Action::AddModalFiles`]: up to as many as the upload takes, and
+    /// [`OverlayAction::AddModalFiles`]: up to as many as the upload takes, and
     /// the form's attachments may carry.
     fn add_modal_files(&mut self, index: usize, files: Vec<PathBuf>) -> Vec<Effect>;
-    /// [`Action::RemoveModalFile`].
+    /// [`OverlayAction::RemoveModalFile`].
     fn remove_modal_file(&mut self, index: usize, file: usize) -> Vec<Effect>;
     fn submit_modal(&mut self) -> Vec<Effect>;
 }

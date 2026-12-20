@@ -202,11 +202,11 @@ impl MembersQueries for Application {
         Some(if self.state.relation(user) == Relation::Me {
             Action::RequestJoinVoice(to.to_owned())
         } else {
-            Action::ChangeMember {
+            Action::Settings(SettingsAction::ChangeMember {
                 place: place.to_owned(),
                 user: user.to_owned(),
                 change: MemberChange::Move(Some(to.to_owned())),
-            }
+            })
         })
     }
 

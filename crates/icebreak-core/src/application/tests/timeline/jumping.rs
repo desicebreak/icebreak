@@ -118,7 +118,9 @@ fn jumping_shows_a_loaded_message_or_a_window_of_the_messages_around_it() {
 
     // Leaving the room lets the window go.
     assert!(app.state.detached);
-    app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     assert!(!app.state.detached);
 }
 
@@ -183,7 +185,9 @@ fn stale_timeline_and_history_events_do_not_replace_the_selected_room() {
         }]),
     }));
     assert!(Arc::ptr_eq(&messages, &app.state.messages));
-    app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     assert!(!app.state.room_ready);
     app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
@@ -220,10 +224,14 @@ fn history_loads_a_page_at_a_time_until_the_first_message() {
     assert!(app.state.history_start);
     assert!(!earlier(&mut app), "nothing is before the first message");
     // Another room starts over.
-    app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     assert!(!app.state.history_start);
     app.dispatch(Action::SelectRoom("dm".into()));
-    app.dispatch(Action::Navigate(Navigation::DirectMessages));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::DirectMessages,
+    )));
     app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![]),
@@ -295,7 +303,10 @@ fn a_reactions_tooltip_and_window_ask_for_who_reacted() {
         ..Default::default()
     };
     let hover = |app: &mut Application, key: &str| {
-        app.dispatch(Action::HoverReaction(Some(("e:$bob".into(), key.into()))))
+        app.dispatch(Action::Picker(PickerAction::HoverReaction(Some((
+            "e:$bob".into(),
+            key.into(),
+        )))))
     };
 
     // Hovering asks for the first three, once.
@@ -325,7 +336,7 @@ fn a_reactions_tooltip_and_window_ask_for_who_reacted() {
         Some(&["A".into(), "B".into(), "C".into()][..])
     );
     assert_eq!(shown.count, 5);
-    app.dispatch(Action::HoverReaction(None));
+    app.dispatch(Action::Picker(PickerAction::HoverReaction(None)));
     assert!(app.state.reaction_tip().is_none());
     assert!(
         hover(&mut app, "🎉").is_empty(),
@@ -334,7 +345,7 @@ fn a_reactions_tooltip_and_window_ask_for_who_reacted() {
 
     // The window opens on the reaction most reacted with, a page at a time.
     assert!(matches!(
-        app.dispatch(Action::ShowReactions { item: "e:$bob".into(), key: None }).as_slice(),
+        app.dispatch(Action::Picker(PickerAction::ShowReactions { item: "e:$bob".into(), key: None })).as_slice(),
         [Effect::Backend(Command::Room(RoomCommand::Reactors { key, after: None, limit: 100, .. }))] if key == "🎉"
     ));
     let keys: Vec<&str> = app
@@ -364,12 +375,18 @@ fn a_reactions_tooltip_and_window_ask_for_who_reacted() {
     }));
     // Fewer than a page: no one's after them, whatever the count.
     assert!(!app.state.more_reactors());
-    assert!(app.dispatch(Action::MoreReactors).is_empty());
+    assert!(
+        app.dispatch(Action::Picker(PickerAction::MoreReactors))
+            .is_empty()
+    );
 
     // Only this account's own reaction goes from a Matrix room's window.
-    assert!(app.dispatch(Action::RemoveReactor("b".into())).is_empty());
+    assert!(
+        app.dispatch(Action::Picker(PickerAction::RemoveReactor("b".into())))
+            .is_empty()
+    );
     assert!(matches!(
-        app.dispatch(Action::RemoveReactor("a".into())).as_slice(),
+        app.dispatch(Action::Picker(PickerAction::RemoveReactor("a".into()))).as_slice(),
         [Effect::Backend(Command::Room(RoomCommand::React { key, .. }))] if key == "🎉"
     ));
     let people = &app.state.reactions.as_ref().unwrap().people;
@@ -377,11 +394,11 @@ fn a_reactions_tooltip_and_window_ask_for_who_reacted() {
 
     // Another reaction asks again, from the start.
     assert!(matches!(
-        app.dispatch(Action::ShowReactors("👍".into())).as_slice(),
+        app.dispatch(Action::Picker(PickerAction::ShowReactors("👍".into()))).as_slice(),
         [Effect::Backend(Command::Room(RoomCommand::Reactors { key, after: None, .. }))] if key == "👍"
     ));
     assert!(app.state.reactions.as_ref().unwrap().people.is_empty());
-    app.dispatch(Action::CloseReactions);
+    app.dispatch(Action::Picker(PickerAction::CloseReactions));
     assert!(app.state.reactions.is_none());
 }
 
@@ -396,11 +413,11 @@ fn the_preview_tells_no_backend_which_messages_show() {
         .iter()
         .map(|message| message.item.clone())
         .collect();
-    let effects = app.dispatch(Action::VisibleMessages {
+    let effects = app.dispatch(Action::Overlay(OverlayAction::VisibleMessages {
         room,
         items,
         at_end: true,
-    });
+    }));
     // With no backend the command would fail, and the window would say
     // the connection stopped.
     assert!(effects.is_empty());

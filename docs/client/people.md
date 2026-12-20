@@ -232,7 +232,7 @@ text, at sizes the workspace doesn't use, would stay in the renderer's
 glyph cache. The card shows if the restore fails.
 
 - Discord, in a build without Matrix: "Show the code" asks the core to link
-  (`Action::LinkDiscord`); the client runs `discord_link` on the runtime and
+  (`SettingsAction::LinkDiscord`); the client runs `discord_link` on the runtime and
   hands each step to the core, and the screen shows the QR code (drawn once
   per code, whole pixels per module), who scanned it, the captcha's notice
   with "Open it again", or the error with "Try again". "Use a token" opens

@@ -3,9 +3,11 @@ use super::*;
 #[test]
 fn a_server_search_stays_open_in_its_channels_and_jumps_into_them() {
     let mut app = discord_server();
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom("discord:10:11".into()));
-    app.dispatch(Action::Search("plan".into()));
+    app.dispatch(Action::Place(PlaceAction::Search("plan".into())));
     let hit = |room: &str, item: &str| icebreak_model::chat::SearchHit {
         room: room.into(),
         message: message(item, false),
@@ -239,7 +241,7 @@ fn discord_invites_go_to_a_channel_this_account_may_invite_to() {
         "nobody may"
     );
     assert!(
-        app.dispatch(Action::OpenInvite("discord:10".into()))
+        app.dispatch(Action::Place(PlaceAction::OpenInvite("discord:10".into())))
             .is_empty()
     );
     change_server(&mut app, |server| {
@@ -278,14 +280,16 @@ fn discord_invites_go_to_a_channel_this_account_may_invite_to() {
         app.invite_channel("discord:10").as_deref(),
         Some("discord:10:11")
     );
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom("discord:10:12".into()));
     assert_eq!(
         app.invite_channel("discord:10").as_deref(),
         Some("discord:10:12")
     );
 
-    let effects = app.dispatch(Action::OpenInvite("discord:10".into()));
+    let effects = app.dispatch(Action::Place(PlaceAction::OpenInvite("discord:10".into())));
     assert!(matches!(
         effects.as_slice(),
         [Effect::Backend(Command::Server(ServerCommand::CreateInvite { room, max_age: 604_800, max_uses: 0 }))]
@@ -298,10 +302,10 @@ fn discord_invites_go_to_a_channel_this_account_may_invite_to() {
     );
     assert!(invite.making && invite.link.is_none());
     assert!(
-        app.dispatch(Action::MakeInvite {
+        app.dispatch(Action::Place(PlaceAction::MakeInvite {
             max_age: 3600,
             max_uses: 5
-        })
+        }))
         .is_empty(),
         "one link at a time"
     );
@@ -322,18 +326,18 @@ fn discord_invites_go_to_a_channel_this_account_may_invite_to() {
     assert!(!invite.making);
 
     assert!(
-        app.dispatch(Action::MakeInvite {
+        app.dispatch(Action::Place(PlaceAction::MakeInvite {
             max_age: 99,
             max_uses: 0
-        })
+        }))
         .is_empty(),
         "only Discord's choices"
     );
     assert!(matches!(
-        app.dispatch(Action::MakeInvite {
+        app.dispatch(Action::Place(PlaceAction::MakeInvite {
             max_age: 3600,
             max_uses: 5
-        })
+        }))
         .as_slice(),
         [Effect::Backend(Command::Server(
             ServerCommand::CreateInvite {
@@ -357,7 +361,7 @@ fn discord_invites_go_to_a_channel_this_account_may_invite_to() {
         Some("https://discord.gg/abc123"),
         "the last one stays"
     );
-    app.dispatch(Action::CloseInvite);
+    app.dispatch(Action::Place(PlaceAction::CloseInvite));
     assert!(app.state.invite.is_none());
 }
 
@@ -366,9 +370,11 @@ fn leaving_a_discord_server_asks_first_and_is_not_for_its_owner() {
     use MenuChoice::*;
     let mut app = discord_server();
     let server = "discord:10".to_owned();
-    app.dispatch(Action::Navigate(Navigation::Server(server.clone())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server(server.clone()),
+    )));
     assert!(
-        app.dispatch(Action::AskLeaveServer(server.clone()))
+        app.dispatch(Action::Place(PlaceAction::AskLeaveServer(server.clone())))
             .is_empty()
     );
     let dialog = app.state.leave.clone().unwrap();
@@ -377,10 +383,13 @@ fn leaving_a_discord_server_asks_first_and_is_not_for_its_owner() {
         ("discord:10", "Test")
     );
     assert!(matches!(
-        app.dispatch(Action::Leave).as_slice(),
+        app.dispatch(Action::Place(PlaceAction::Leave)).as_slice(),
         [Effect::Backend(Command::Server(ServerCommand::LeaveServer { server }))] if server == "discord:10"
     ));
-    assert!(app.dispatch(Action::Leave).is_empty(), "once");
+    assert!(
+        app.dispatch(Action::Place(PlaceAction::Leave)).is_empty(),
+        "once"
+    );
     app.apply(Event::Server(ServerEvent::Left {
         place: server.clone(),
         result: Err("Couldn't leave the server: no".into()),
@@ -391,7 +400,7 @@ fn leaving_a_discord_server_asks_first_and_is_not_for_its_owner() {
         dialog.error.as_deref(),
         Some("Couldn't leave the server: no")
     );
-    app.dispatch(Action::Leave);
+    app.dispatch(Action::Place(PlaceAction::Leave));
     app.apply(Event::Server(ServerEvent::Left {
         place: server.clone(),
         result: Ok(()),
@@ -411,8 +420,10 @@ fn leaving_a_discord_server_asks_first_and_is_not_for_its_owner() {
     assert!(!app.menu_choices("discord:10").contains(&LeaveServer));
     assert!(!app.header_choices("discord:10").contains(&LeaveServer));
     assert!(
-        app.dispatch(Action::AskLeaveServer("discord:10".into()))
-            .is_empty()
+        app.dispatch(Action::Place(PlaceAction::AskLeaveServer(
+            "discord:10".into()
+        )))
+        .is_empty()
     );
     assert!(app.state.leave.is_none());
 }
@@ -432,7 +443,9 @@ fn server_privacy_reads_saves_and_reverts_on_failure() {
     });
     app.apply(discord_event(snapshot.clone()));
 
-    app.dispatch(Action::OpenServerPrivacy(server.clone()));
+    app.dispatch(Action::Place(PlaceAction::OpenServerPrivacy(
+        server.clone(),
+    )));
     let dialog = app.state.server_privacy.as_ref().expect("privacy dialog");
     assert!(!dialog.privacy.direct_messages);
     assert!(dialog.privacy.message_requests);
@@ -444,7 +457,7 @@ fn server_privacy_reads_saves_and_reverts_on_failure() {
         activity_status: false,
         ..dialog.privacy
     };
-    let effects = app.dispatch(Action::SetServerPrivacy(next));
+    let effects = app.dispatch(Action::Place(PlaceAction::SetServerPrivacy(next)));
     assert!(matches!(
         effects.as_slice(),
         [Effect::Backend(Command::Server(ServerCommand::SetServerPrivacy {
@@ -478,6 +491,6 @@ fn server_privacy_reads_saves_and_reverts_on_failure() {
     assert!(dialog.privacy.direct_messages);
     assert!(!dialog.privacy.activity_status);
 
-    app.dispatch(Action::CloseServerPrivacy);
+    app.dispatch(Action::Place(PlaceAction::CloseServerPrivacy));
     assert!(app.state.server_privacy.is_none());
 }

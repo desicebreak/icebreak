@@ -256,7 +256,9 @@ impl ChannelSettingsHelpers for Application {
             return vec![];
         }
         self.state.channel_settings = None;
-        self.dispatch(Action::AskChannel(ChannelAsk::Delete(room)))
+        self.dispatch(Action::Place(PlaceAction::AskChannel(ChannelAsk::Delete(
+            room,
+        ))))
     }
 
     fn save_channel_settings(&mut self) -> Vec<Effect> {

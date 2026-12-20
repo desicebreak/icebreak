@@ -5,7 +5,7 @@
 
 use crate::server_settings::state::WindowServerSettingsState;
 use icebreak_app_state::{
-    Action, DeleteAsk, Ownership, OwnershipInput, ServerSettings, TransferAsk,
+    Action, DeleteAsk, Ownership, OwnershipInput, ServerSettings, SettingsAction, TransferAsk,
 };
 use icebreak_text::i18n::{self, later, tr};
 use rune::{El, Span, col, el, rich, row, text};
@@ -19,7 +19,7 @@ use icebreak_rune_kit::{
 };
 
 fn answer(input: OwnershipInput) -> Action {
-    Action::Ownership(input)
+    Action::Settings(SettingsAction::Ownership(input))
 }
 
 /// A sentence with names in bold, at `{}` (the next name) or `{0}`, `{1}`.

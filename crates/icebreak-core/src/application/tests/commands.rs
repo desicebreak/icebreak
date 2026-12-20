@@ -44,18 +44,20 @@ fn index() -> Arc<CommandIndex> {
 #[test]
 fn a_slash_asks_for_the_index_once_until_discord_says_it_changed() {
     let mut app = super::discord_server();
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom(GENERAL.into()));
     assert_eq!(app.state.selected.as_deref(), Some(GENERAL));
     assert!(
         app.slash_commands(GENERAL, "").is_empty(),
         "nothing asked yet"
     );
-    let effects = app.dispatch(Action::SlashQuery(String::new()));
+    let effects = app.dispatch(Action::Overlay(OverlayAction::SlashQuery(String::new())));
     assert_eq!(asked(&effects), Some(GENERAL));
     assert!(app.state.app_commands.loading(GENERAL));
     // Typing on while it comes asks nothing more.
-    let effects = app.dispatch(Action::SlashQuery("no".into()));
+    let effects = app.dispatch(Action::Overlay(OverlayAction::SlashQuery("no".into())));
     assert_eq!(asked(&effects), None);
     app.apply(Event::Apps(AppsEvent::CommandIndex {
         room: GENERAL.into(),
@@ -69,7 +71,7 @@ fn a_slash_asks_for_the_index_once_until_discord_says_it_changed() {
     // /ping needs Use Application Commands; /notes isn't for servers.
     assert_eq!(offered, [("note".to_owned(), "Notes".to_owned())]);
     assert!(app.slash_commands(GENERAL, "x").is_empty());
-    let effects = app.dispatch(Action::SlashQuery(String::new()));
+    let effects = app.dispatch(Action::Overlay(OverlayAction::SlashQuery(String::new())));
     assert_eq!(asked(&effects), None, "kept");
     // Another server's change keeps it; its own drops it.
     app.apply(Event::Apps(AppsEvent::CommandIndexChanged {
@@ -80,7 +82,7 @@ fn a_slash_asks_for_the_index_once_until_discord_says_it_changed() {
         guild: Some("10".into()),
     }));
     assert!(app.state.app_commands.index(GENERAL).is_none());
-    let effects = app.dispatch(Action::SlashQuery(String::new()));
+    let effects = app.dispatch(Action::Overlay(OverlayAction::SlashQuery(String::new())));
     assert_eq!(asked(&effects), Some(GENERAL));
     app.apply(Event::Apps(AppsEvent::CommandIndex {
         room: GENERAL.into(),
@@ -95,7 +97,9 @@ fn a_slash_asks_for_the_index_once_until_discord_says_it_changed() {
 #[test]
 fn a_commands_name_and_a_space_picks_it_and_a_slash_waits_for_the_commands() {
     let mut app = super::discord_server();
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom(GENERAL.into()));
     app.dispatch(Action::SetDraft("/note".into()));
     assert!(app.state.app_commands.loading(GENERAL));
@@ -112,7 +116,7 @@ fn a_commands_name_and_a_space_picks_it_and_a_slash_waits_for_the_commands() {
     let draft = app.state.command_draft().expect("/note picked");
     assert_eq!(draft.name, "note");
     assert!(app.dispatch(Action::EditLast).is_empty());
-    app.dispatch(Action::CloseCommand(false));
+    app.dispatch(Action::Overlay(OverlayAction::CloseCommand(false)));
     // A name no command has goes as text.
     app.dispatch(Action::SetDraft("/nothing here".into()));
     assert!(app.state.command_draft().is_none());

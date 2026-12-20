@@ -3,7 +3,10 @@
 use crate::menu::activity::WindowMenuActivity;
 use crate::menu::person::WindowMenuPerson;
 use icebreak_app_account::prelude::*;
-use icebreak_app_state::{Action, ChannelAsk, MenuChoice, network_id, network_link};
+use icebreak_app_state::{
+    Action, ChannelAsk, MenuChoice, OverlayAction, PlaceAction, SettingsAction, network_id,
+    network_link,
+};
 use icebreak_model::chat::{ChannelKind, NotificationChange};
 use icebreak_protocol::chat::MemberChange;
 use icebreak_rune_kit::rail_folders::WindowAreaRail;
@@ -29,9 +32,12 @@ pub fn choose(w: &mut Window, row: &Row) {
     match row.act {
         Act::Place(choice) => choose_place(w, place, choice),
         Act::Person(choice) => w.choose_person(place, menu.location, choice),
-        Act::Notify(change) => w.dispatch(Action::ChangeNotifications { place, change }),
+        Act::Notify(change) => w.dispatch(Action::Place(PlaceAction::ChangeNotifications {
+            place,
+            change,
+        })),
         // A folder's server's own, by the server in the row's key.
-        Act::NotifyServer(change) => w.dispatch(Action::ChangeNotifications {
+        Act::NotifyServer(change) => w.dispatch(Action::Place(PlaceAction::ChangeNotifications {
             place: row.key.clone(),
             change: match (change, ticked) {
                 (NotificationChange::SuppressEveryone(_), Some(on)) => {
@@ -42,7 +48,7 @@ pub fn choose(w: &mut Window, row: &Row) {
                 }
                 (change, _) => change,
             },
-        }),
+        })),
         // A DM's own menu, or its person's.
         Act::MuteDm(muting) => {
             let room =
@@ -58,13 +64,13 @@ pub fn choose(w: &mut Window, row: &Row) {
                     })
                     .map(|room| room.id.clone());
             if let Some(room) = room {
-                w.dispatch(Action::MuteDm { room, muting });
+                w.dispatch(Action::Place(PlaceAction::MuteDm { room, muting }));
             }
         }
-        Act::ShowAll => w.dispatch(Action::ShowAllChannels {
+        Act::ShowAll => w.dispatch(Action::Place(PlaceAction::ShowAllChannels {
             server: place,
             show: ticked.unwrap_or(true),
-        }),
+        })),
         Act::Role => {
             let user = place;
             let core = &w.client.app;
@@ -73,14 +79,14 @@ pub fn choose(w: &mut Window, row: &Row) {
                 .map(str::to_owned)
                 .or_else(|| w.client.state().selected.clone());
             if let Some(at) = at {
-                w.dispatch(Action::ChangeMember {
+                w.dispatch(Action::Settings(SettingsAction::ChangeMember {
                     place: at,
                     user,
                     change: MemberChange::Role {
                         role: row.key.clone(),
                         add: ticked.unwrap_or(true),
                     },
-                });
+                }));
             }
         }
         Act::InviteTo => {
@@ -93,10 +99,10 @@ pub fn choose(w: &mut Window, row: &Row) {
                 .find(|room| room.id == place)
                 .and_then(|room| room.person.clone())
                 .unwrap_or(place);
-            w.dispatch(Action::InviteToServer {
+            w.dispatch(Action::Place(PlaceAction::InviteToServer {
                 user,
                 server: row.key.clone(),
-            });
+            }));
         }
         Act::Plugin => w.plugin_menu_row(&row.key),
         Act::App => {
@@ -108,13 +114,13 @@ pub fn choose(w: &mut Window, row: &Row) {
                 .find(|room| room.id == place)
                 .and_then(|room| room.person.clone())
                 .unwrap_or(place);
-            w.dispatch(Action::RunAppCommand {
+            w.dispatch(Action::Overlay(OverlayAction::RunAppCommand {
                 command: row.key.clone(),
                 target: Some(target),
-            });
+            }));
         }
-        Act::GoServer => w.dispatch(Action::Navigate(icebreak_app_state::Navigation::Server(
-            row.key.clone(),
+        Act::GoServer => w.dispatch(Action::Overlay(OverlayAction::Navigate(
+            icebreak_app_state::Navigation::Server(row.key.clone()),
         ))),
         Act::ViewServerIcon => w.view_server_icon(&place),
         Act::CloseFolders => w.keep_folders(Default::default()),
@@ -146,7 +152,9 @@ fn choose_place(w: &mut Window, place: String, choice: MenuChoice) {
             w.dispatch(Action::ExpandAside);
         }
         match choice {
-            MenuChoice::SearchThread => w.dispatch(Action::Search(String::new())),
+            MenuChoice::SearchThread => {
+                w.dispatch(Action::Place(PlaceAction::Search(String::new())));
+            }
             MenuChoice::ThreadPins if w.client.state().pins.is_none() => {
                 w.dispatch(Action::ShowPins(true));
             }
@@ -155,10 +163,12 @@ fn choose_place(w: &mut Window, place: String, choice: MenuChoice) {
         return;
     }
     let action = match choice {
-        MenuChoice::AddFavorite | MenuChoice::RemoveFavorite => Action::FavoriteChannel {
-            room: place,
-            favorite: choice == MenuChoice::AddFavorite,
-        },
+        MenuChoice::AddFavorite | MenuChoice::RemoveFavorite => {
+            Action::Place(PlaceAction::FavoriteChannel {
+                room: place,
+                favorite: choice == MenuChoice::AddFavorite,
+            })
+        }
         MenuChoice::MarkRead => Action::MarkRead(place),
         MenuChoice::JoinVoice | MenuChoice::Call => Action::RequestJoinVoice(place),
         MenuChoice::OpenChat => Action::OpenChat(place),
@@ -168,55 +178,69 @@ fn choose_place(w: &mut Window, place: String, choice: MenuChoice) {
             pinned: choice == MenuChoice::Pin,
         },
         MenuChoice::CloseDm => Action::CloseDm(place),
-        MenuChoice::LeaveGroup => Action::AskLeaveGroup(place),
-        MenuChoice::EditGroup => Action::OpenGroupEdit(place),
-        MenuChoice::EditServerProfile => Action::EditServerProfile(place),
-        MenuChoice::ServerPrivacy => Action::OpenServerPrivacy(place),
-        MenuChoice::ServerSettings => Action::OpenServerSettings(place),
-        MenuChoice::EditChannel => Action::OpenChannelSettings(place),
-        MenuChoice::Invite => Action::OpenInvite(place),
-        MenuChoice::PinChannel | MenuChoice::UnpinChannel => Action::PinChannel {
-            room: place,
-            pinned: choice == MenuChoice::PinChannel,
-        },
-        MenuChoice::AddToChannelList | MenuChoice::RemoveFromChannelList => Action::FollowChannel {
-            room: place,
-            follow: choice == MenuChoice::AddToChannelList,
-        },
+        MenuChoice::LeaveGroup => Action::Place(PlaceAction::AskLeaveGroup(place)),
+        MenuChoice::EditGroup => Action::Place(PlaceAction::OpenGroupEdit(place)),
+        MenuChoice::EditServerProfile => Action::Place(PlaceAction::EditServerProfile(place)),
+        MenuChoice::ServerPrivacy => Action::Place(PlaceAction::OpenServerPrivacy(place)),
+        MenuChoice::ServerSettings => Action::Settings(SettingsAction::OpenServerSettings(place)),
+        MenuChoice::EditChannel => Action::Place(PlaceAction::OpenChannelSettings(place)),
+        MenuChoice::Invite => Action::Place(PlaceAction::OpenInvite(place)),
+        MenuChoice::PinChannel | MenuChoice::UnpinChannel => {
+            Action::Place(PlaceAction::PinChannel {
+                room: place,
+                pinned: choice == MenuChoice::PinChannel,
+            })
+        }
+        MenuChoice::AddToChannelList | MenuChoice::RemoveFromChannelList => {
+            Action::Place(PlaceAction::FollowChannel {
+                room: place,
+                follow: choice == MenuChoice::AddToChannelList,
+            })
+        }
         // The channel's category goes, with every channel it lists.
         MenuChoice::UnfollowCategory => {
             let Some(category) = w.client.app.category_of(&place) else {
                 return;
             };
-            Action::FollowChannel {
+            Action::Place(PlaceAction::FollowChannel {
                 room: category,
                 follow: false,
-            }
-        }
-        MenuChoice::CreateChannel => Action::NewChannel {
-            place,
-            kind: ChannelKind::Text,
-        },
-        MenuChoice::CreateCategory => Action::NewChannel {
-            place,
-            kind: ChannelKind::Category,
-        },
-        MenuChoice::DuplicateChannel => Action::AskChannel(ChannelAsk::Duplicate(place)),
-        MenuChoice::DeleteChannel => Action::AskChannel(ChannelAsk::Delete(place)),
-        MenuChoice::EditThread => Action::AskChannel(ChannelAsk::EditThread(place)),
-        MenuChoice::EditThreadTags => Action::AskChannel(ChannelAsk::EditThreadTags(place)),
-        MenuChoice::CloseThread | MenuChoice::ReopenThread => {
-            Action::AskChannel(ChannelAsk::ArchiveThread {
-                room: place,
-                archived: choice == MenuChoice::CloseThread,
             })
         }
-        MenuChoice::LeaveServer => Action::AskLeaveServer(place),
-        MenuChoice::JoinThread | MenuChoice::LeaveThread => Action::JoinThread {
-            room: place,
-            join: choice == MenuChoice::JoinThread,
-            location: "Context Menu",
-        },
+        MenuChoice::CreateChannel => Action::Place(PlaceAction::NewChannel {
+            place,
+            kind: ChannelKind::Text,
+        }),
+        MenuChoice::CreateCategory => Action::Place(PlaceAction::NewChannel {
+            place,
+            kind: ChannelKind::Category,
+        }),
+        MenuChoice::DuplicateChannel => {
+            Action::Place(PlaceAction::AskChannel(ChannelAsk::Duplicate(place)))
+        }
+        MenuChoice::DeleteChannel => {
+            Action::Place(PlaceAction::AskChannel(ChannelAsk::Delete(place)))
+        }
+        MenuChoice::EditThread => {
+            Action::Place(PlaceAction::AskChannel(ChannelAsk::EditThread(place)))
+        }
+        MenuChoice::EditThreadTags => {
+            Action::Place(PlaceAction::AskChannel(ChannelAsk::EditThreadTags(place)))
+        }
+        MenuChoice::CloseThread | MenuChoice::ReopenThread => {
+            Action::Place(PlaceAction::AskChannel(ChannelAsk::ArchiveThread {
+                room: place,
+                archived: choice == MenuChoice::CloseThread,
+            }))
+        }
+        MenuChoice::LeaveServer => Action::Place(PlaceAction::AskLeaveServer(place)),
+        MenuChoice::JoinThread | MenuChoice::LeaveThread => {
+            Action::Place(PlaceAction::JoinThread {
+                room: place,
+                join: choice == MenuChoice::JoinThread,
+                location: "Context Menu",
+            })
+        }
         MenuChoice::CopyLink => {
             w.areas.menus.copy = Some(network_link(&place));
             return;

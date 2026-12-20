@@ -13,7 +13,7 @@ use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces;
 use std::borrow::Cow;
 
-use icebreak_app_state::{Action, CommandTarget, ThreadFrom};
+use icebreak_app_state::{Action, CommandTarget, OverlayAction, PickerAction, ThreadFrom};
 use icebreak_model::chat::{ChatMessage, Delivery, Reacts};
 use icebreak_text::i18n::tr;
 use rune::{Align, El, Side, Tx, col, el, row, text};
@@ -108,7 +108,7 @@ impl WindowMessageMenu for Window {
         menu.quick = self.quick_reactions(item);
         self.areas.messages.menu = Some(menu);
         // Its Apps follow the permissions as they are now.
-        self.dispatch(Action::AskAppCommands);
+        self.dispatch(Action::Overlay(OverlayAction::AskAppCommands));
     }
 }
 
@@ -383,10 +383,10 @@ fn app_rows(w: &Window, item: &str) -> El {
                 .child(text(app).font(type_::SMALL).color(look.muted).truncate())
                 .on_press(move |w: &mut Window| {
                     w.areas.messages.menu = None;
-                    w.dispatch(Action::RunAppCommand {
+                    w.dispatch(Action::Overlay(OverlayAction::RunAppCommand {
                         command: key.clone(),
                         target: Some(target.clone()),
-                    });
+                    }));
                 }),
         );
     }
@@ -420,7 +420,10 @@ fn run(w: &mut Window, tx: &mut Tx, act: Act, item: &str) {
     let item = item.to_owned();
     match act {
         Act::AddReaction => w.open_emoji_picker_for(PickerTarget::React(item)),
-        Act::ViewReactions => w.dispatch(Action::ShowReactions { item, key: None }),
+        Act::ViewReactions => w.dispatch(Action::Picker(PickerAction::ShowReactions {
+            item,
+            key: None,
+        })),
         Act::Edit => {
             w.dispatch(Action::Edit(item));
             tx.focus_when_shown("edit/field", false);
@@ -434,10 +437,10 @@ fn run(w: &mut Window, tx: &mut Tx, act: Act, item: &str) {
             tx.focus_when_shown("forward/search", false);
         }
         Act::NewThread => {
-            w.dispatch(Action::NewThread {
+            w.dispatch(Action::Picker(PickerAction::NewThread {
                 message: Some(item),
                 from: ThreadFrom::Message,
-            });
+            }));
             tx.focus_when_shown("new-thread/name", false);
         }
         Act::ViewThread => {

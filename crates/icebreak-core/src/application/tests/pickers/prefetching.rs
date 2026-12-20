@@ -126,7 +126,9 @@ fn the_sticker_picker_opens_sends_and_lists_the_servers_stickers() {
         })],
         ..Default::default()
     }));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom("discord:10:21".into()));
     app.apply(Event::Room(RoomEvent::Timeline {
         room: "discord:10:21".into(),
@@ -176,7 +178,7 @@ fn the_sticker_picker_opens_sends_and_lists_the_servers_stickers() {
 
     // Opening lists the stickers the snapshot gave, without asking Discord;
     // their pictures were fetched ahead already.
-    let asked = backend(app.dispatch(Action::OpenStickers));
+    let asked = backend(app.dispatch(Action::Picker(PickerAction::OpenStickers)));
     assert!(asked.is_empty(), "the list and its pictures were there");
     assert_eq!(
         app.state
@@ -278,12 +280,23 @@ fn the_sticker_picker_opens_sends_and_lists_the_servers_stickers() {
     assert_eq!(with_nitro, ["Test", "Wumpus"]);
 
     // A tile in sight is asked for, once.
-    let shown = backend(app.dispatch(Action::StickersShown(vec![wave.to_owned()])));
+    let shown = backend(
+        app.dispatch(Action::Picker(PickerAction::StickersShown(vec![
+            wave.to_owned(),
+        ]))),
+    );
     assert!(matches!(
         shown.as_slice(),
         [Command::Expressions(ExpressionCommand::StickerPicture { url })] if url == wave
     ));
-    assert!(backend(app.dispatch(Action::StickersShown(vec![wave.to_owned()]))).is_empty());
+    assert!(
+        backend(
+            app.dispatch(Action::Picker(PickerAction::StickersShown(vec![
+                wave.to_owned()
+            ])))
+        )
+        .is_empty()
+    );
     app.apply(Event::Expressions(ExpressionEvent::StickerPicture {
         url: wave.to_owned(),
         picture: None,
@@ -303,7 +316,7 @@ fn the_sticker_picker_opens_sends_and_lists_the_servers_stickers() {
     }));
     app.dispatch(Action::Reply("d:3".into()));
     app.dispatch(Action::ReplyPing(false));
-    let sent = backend(app.dispatch(Action::PickSticker("5".into())));
+    let sent = backend(app.dispatch(Action::Picker(PickerAction::PickSticker("5".into()))));
     assert!(matches!(
         sent.as_slice(),
         [Command::Expressions(ExpressionCommand::SendSticker { room, id, reply: Some(reply), quiet_reply: true })]
@@ -316,7 +329,7 @@ fn the_sticker_picker_opens_sends_and_lists_the_servers_stickers() {
     assert!(!app.state.stickers.open && app.state.stickers.pictures.is_empty());
     assert!(app.state.stickers.servers.is_empty());
     // The rest is read with the picker open again.
-    app.dispatch(Action::OpenStickers);
+    app.dispatch(Action::Picker(PickerAction::OpenStickers));
 
     // A sticker that couldn't be sent says why in the room.
     app.apply(Event::Expressions(ExpressionEvent::StickerSent {
@@ -355,7 +368,7 @@ fn the_sticker_picker_opens_sends_and_lists_the_servers_stickers() {
 
     // The search keeps the stickers whose names hold it, and Enter picks the
     // first of those.
-    app.dispatch(Action::SearchStickers("part".into()));
+    app.dispatch(Action::Picker(PickerAction::SearchStickers("part".into())));
     let found: Vec<(String, Vec<String>)> = app
         .state
         .stickers
@@ -377,7 +390,7 @@ fn the_sticker_picker_opens_sends_and_lists_the_servers_stickers() {
         found,
         [("Search results".to_string(), vec!["Party".to_string()])]
     );
-    app.dispatch(Action::SearchStickers(String::new()));
+    app.dispatch(Action::Picker(PickerAction::SearchStickers(String::new())));
     assert_eq!(
         app.state.stickers.collections(true).len(),
         3,

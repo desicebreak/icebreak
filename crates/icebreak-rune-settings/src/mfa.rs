@@ -1,7 +1,7 @@
 //! Two-factor authentication (MFA) verification modal and global status banners
 //! (Discord disconnected, dismissible notices, voice errors).
 
-use icebreak_app_state::{Action, MfaPrompt};
+use icebreak_app_state::{Action, MfaPrompt, SettingsAction};
 use icebreak_protocol::chat::MfaMethod;
 use icebreak_text::i18n::{fill, tr};
 use rune::{Align, El, TextEdit, col, el, row, text, text_input};
@@ -50,7 +50,8 @@ impl WindowMfa for Window {
                 } else if self.mfa_ui.code.text != self.mfa_ui.told_code {
                     let next = self.mfa_ui.code.text.clone();
                     self.mfa_ui.told_code.clone_from(&next);
-                    self.client.dispatch(Action::WriteMfa(next));
+                    self.client
+                        .dispatch(Action::Settings(SettingsAction::WriteMfa(next)));
                 } else if code != self.mfa_ui.told_code {
                     self.mfa_ui.code.replace_text(code.clone());
                     self.mfa_ui.told_code = code;
@@ -93,7 +94,7 @@ pub fn global_banners(w: &Window) -> Option<El> {
                 "banner/relink",
                 "Link Discord",
                 Kind::Primary,
-                |w| w.dispatch(Action::LinkDiscord),
+                |w| w.dispatch(Action::Settings(SettingsAction::LinkDiscord)),
             ));
         }
         stack = stack.child(bar).child(line(look));
@@ -220,7 +221,7 @@ pub fn modal(w: &Window, prompt: &MfaPrompt) -> El {
                         .grow(1.0),
                 )
                 .child(small_button(look, "mfa/close", "✕", Kind::Plain, |w| {
-                    w.dispatch(Action::CancelMfa);
+                    w.dispatch(Action::Settings(SettingsAction::CancelMfa));
                 })),
         );
 
@@ -250,7 +251,7 @@ pub fn modal(w: &Window, prompt: &MfaPrompt) -> El {
                     .hover(look.hover)
                     .child(text(label).font(type_::ROW).color(look.text))
                     .on_press(move |w: &mut Window| {
-                        w.dispatch(Action::ChooseMfa(Some(method)));
+                        w.dispatch(Action::Settings(SettingsAction::ChooseMfa(Some(method))));
                     }),
             );
         }
@@ -297,7 +298,7 @@ pub fn modal(w: &Window, prompt: &MfaPrompt) -> El {
                 "mfa/confirm-warning",
                 tr("I’m sure, use a backup code"),
                 Kind::Primary,
-                (left == 0).then_some(|w: &mut Window| w.dispatch(Action::ConfirmMfa)),
+                (left == 0).then_some(|w: &mut Window| w.dispatch(Action::Settings(SettingsAction::ConfirmMfa))),
             ));
     }
     let asks = !listing && !warning;
@@ -318,7 +319,9 @@ pub fn modal(w: &Window, prompt: &MfaPrompt) -> El {
             if !prompt.busy {
                 code = code.on_edit(|w: &mut Window| &mut w.mfa_ui.code);
                 if prompt.ready() {
-                    code = code.on_submit(|w: &mut Window, _| w.dispatch(Action::ConfirmMfa));
+                    code = code.on_submit(|w: &mut Window, _| {
+                        w.dispatch(Action::Settings(SettingsAction::ConfirmMfa));
+                    });
                 }
             }
             card = card.child(code);
@@ -341,7 +344,7 @@ pub fn modal(w: &Window, prompt: &MfaPrompt) -> El {
             key,
             tr("Verify with something else"),
             Kind::Plain,
-            |w| w.dispatch(Action::ChooseMfa(None)),
+            |w| w.dispatch(Action::Settings(SettingsAction::ChooseMfa(None))),
         ));
     }
     if !listing && prompt.method == Some(MfaMethod::Sms) && prompt.phone.is_some() {
@@ -351,7 +354,7 @@ pub fn modal(w: &Window, prompt: &MfaPrompt) -> El {
             "mfa/resend",
             tr("Resend Code"),
             Kind::Plain,
-            |w| w.dispatch(Action::ResendMfa),
+            |w| w.dispatch(Action::Settings(SettingsAction::ResendMfa)),
         ));
     }
     footer = footer.child(el().grow(1.0)).child(button(
@@ -359,7 +362,7 @@ pub fn modal(w: &Window, prompt: &MfaPrompt) -> El {
         "mfa/cancel",
         tr("Cancel"),
         Kind::Plain,
-        Some(|w| w.dispatch(Action::CancelMfa)),
+        Some(|w| w.dispatch(Action::Settings(SettingsAction::CancelMfa))),
     ));
     if asks && !placeholder.is_empty() {
         footer = footer.child(button(
@@ -371,9 +374,9 @@ pub fn modal(w: &Window, prompt: &MfaPrompt) -> El {
                 tr("Confirm")
             },
             Kind::Primary,
-            prompt
-                .ready()
-                .then_some(|w: &mut Window| w.dispatch(Action::ConfirmMfa)),
+            prompt.ready().then_some(|w: &mut Window| {
+                w.dispatch(Action::Settings(SettingsAction::ConfirmMfa));
+            }),
         ));
     }
     card = card.child(footer);
@@ -387,7 +390,7 @@ pub fn modal(w: &Window, prompt: &MfaPrompt) -> El {
                 .h_full()
                 .absolute(0.0, 0.0)
                 .fill(rgb(0x000000).alpha(0.55))
-                .on_press(|w: &mut Window| w.dispatch(Action::CancelMfa)),
+                .on_press(|w: &mut Window| w.dispatch(Action::Settings(SettingsAction::CancelMfa))),
         )
         .child(el().w_full().h_full().center().child(card))
 }

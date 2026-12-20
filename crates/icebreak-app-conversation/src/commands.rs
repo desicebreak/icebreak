@@ -34,11 +34,11 @@ pub trait CommandsQueries {
 
 #[doc(hidden)]
 pub trait CommandsActions {
-    /// [`Action::SlashQuery`], [`Action::PickCommand`],
-    /// [`Action::SetCommandOption`], [`Action::FocusCommandOption`],
-    /// [`Action::CloseCommand`], [`Action::RunAppCommand`] and
-    /// [`Action::AskAppCommands`].
-    fn command_action(&mut self, action: Action) -> Vec<Effect>;
+    /// [`OverlayAction::SlashQuery`], [`OverlayAction::PickCommand`],
+    /// [`OverlayAction::SetCommandOption`], [`OverlayAction::FocusCommandOption`],
+    /// [`OverlayAction::CloseCommand`], [`OverlayAction::RunAppCommand`] and
+    /// [`OverlayAction::AskAppCommands`].
+    fn command_action(&mut self, action: OverlayAction) -> Vec<Effect>;
     /// Asks for the open room's command index, unless it's kept or on its
     /// way: the person just typed `/`, or opened a message's or a person's
     /// menu, whose "Apps" lists its message or user commands.
@@ -139,25 +139,27 @@ impl CommandsQueries for Application {
 }
 
 impl CommandsActions for Application {
-    fn command_action(&mut self, action: Action) -> Vec<Effect> {
+    fn command_action(&mut self, action: OverlayAction) -> Vec<Effect> {
         match action {
-            Action::SlashQuery(query) => self.slash_query_action(query),
-            Action::PickCommand(index) => self.pick_command(index),
-            Action::SetCommandOption { index, value } => self.set_command_option(index, value),
-            Action::FocusCommandOption(index) => self.focus_option(index),
-            Action::CloseCommand(back) => self.close_command(back),
-            Action::RunAppCommand {
+            OverlayAction::SlashQuery(query) => self.slash_query_action(query),
+            OverlayAction::PickCommand(index) => self.pick_command(index),
+            OverlayAction::SetCommandOption { index, value } => {
+                self.set_command_option(index, value)
+            }
+            OverlayAction::FocusCommandOption(index) => self.focus_option(index),
+            OverlayAction::CloseCommand(back) => self.close_command(back),
+            OverlayAction::RunAppCommand {
                 command: _,
                 target: None,
             } => match self.state.selected.clone() {
                 Some(room) => self.run_written_command(&room),
                 None => vec![],
             },
-            Action::RunAppCommand {
+            OverlayAction::RunAppCommand {
                 command,
                 target: Some(target),
             } => self.run_menu_command(&command, &target),
-            Action::AskAppCommands => self.ask_command_index().into_iter().collect(),
+            OverlayAction::AskAppCommands => self.ask_command_index().into_iter().collect(),
             _ => vec![],
         }
     }

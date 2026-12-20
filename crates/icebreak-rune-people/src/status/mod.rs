@@ -7,7 +7,7 @@
 
 pub mod editor;
 
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, PlaceAction, SettingsAction};
 use icebreak_model::chat::{AccountPresence, Playing, Presence};
 use icebreak_protocol::chat::DiscordAccount;
 use icebreak_text::i18n::{self, later, tr};
@@ -261,7 +261,7 @@ pub fn popover(w: &Window) -> El {
             tr("Edit Profile"),
             |w| {
                 w.account_ui.open = false;
-                w.dispatch(Action::EditProfile);
+                w.dispatch(Action::Place(PlaceAction::EditProfile));
             },
         ))
         .child(line(look))
@@ -319,7 +319,7 @@ pub fn popover(w: &Window) -> El {
         },
         |w| {
             w.account_ui.open = false;
-            w.dispatch(Action::OpenStatusEditor);
+            w.dispatch(Action::Settings(SettingsAction::OpenStatusEditor));
         },
     ));
 
@@ -346,7 +346,7 @@ pub fn popover(w: &Window) -> El {
                     .hover(look.hover)
                     .on_press(|w: &mut Window| {
                         w.account_ui.open = false;
-                        w.dispatch(Action::OpenManageAccounts);
+                        w.dispatch(Action::Settings(SettingsAction::OpenManageAccounts));
                     })
                     .on_hover(|w: &mut Window| w.account_ui.popover.switching = true)
                     .child(
@@ -445,7 +445,9 @@ fn flyout(w: &Window, accounts: &[DiscordAccount], active: &str) -> El {
             .hover(look.hover)
             .on_press(move |w: &mut Window| {
                 w.account_ui.open = false;
-                w.dispatch(Action::SwitchDiscordAccount(id.clone()));
+                w.dispatch(Action::Settings(SettingsAction::SwitchDiscordAccount(
+                    id.clone(),
+                )));
             })
             .child(avatar(
                 w,
@@ -479,7 +481,7 @@ fn flyout(w: &Window, accounts: &[DiscordAccount], active: &str) -> El {
         tr("Manage Accounts"),
         |w| {
             w.account_ui.open = false;
-            w.dispatch(Action::OpenManageAccounts);
+            w.dispatch(Action::Settings(SettingsAction::OpenManageAccounts));
         },
     ))
 }

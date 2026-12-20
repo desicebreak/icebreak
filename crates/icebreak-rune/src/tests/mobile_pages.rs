@@ -1,7 +1,7 @@
 //! The compact layout's pages over the conversation: a dialog that is a
 //! page, and a panel that fills the window.
 
-use icebreak_app_state::{Action, Navigation, NewDm};
+use icebreak_app_state::{Action, Navigation, NewDm, OverlayAction};
 use icebreak_model::chat::Contact;
 
 use super::{
@@ -47,7 +47,9 @@ fn a_dialog_is_a_page_on_a_phone_and_back_closes_it() {
     let mut runtime = phone();
     runtime
         .state
-        .dispatch(Action::Navigate(Navigation::DirectMessages));
+        .dispatch(Action::Overlay(OverlayAction::Navigate(
+            Navigation::DirectMessages,
+        )));
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);
     press(&mut runtime, "dm/new");

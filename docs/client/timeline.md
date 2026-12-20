@@ -121,7 +121,7 @@ opens their menu, not the message's; the name is underlined under the
 pointer. On the line over an
 app's answer, the person who used the command opens their card, and a
 slash command, where one may write, is written in the composer
-(`Action::SlashQuery`) with the keys there.
+(`OverlayAction::SlashQuery`) with the keys there.
 
 - Pictures: one shows at its own size, several as square
   tiles two to a row, scaled down to the room there is. A tile has a

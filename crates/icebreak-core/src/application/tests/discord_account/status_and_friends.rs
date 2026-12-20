@@ -12,14 +12,22 @@ fn the_add_friend_page_goes_when_the_friends_screen_does() {
         user_id: Some("1".into()),
         ..Default::default()
     }));
-    app.dispatch(Action::Navigate(Navigation::DirectMessages));
-    app.dispatch(Action::OpenDmScreen(DmScreen::Friends));
-    app.dispatch(Action::OpenAddFriend);
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::DirectMessages,
+    )));
+    app.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
+        DmScreen::Friends,
+    )));
+    app.dispatch(Action::Settings(SettingsAction::OpenAddFriend));
     assert!(app.state.add_friend.is_some());
     // The friends screen again leaves it, friend requests are another screen.
-    app.dispatch(Action::OpenDmScreen(DmScreen::Friends));
+    app.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
+        DmScreen::Friends,
+    )));
     assert!(app.state.add_friend.is_some());
-    app.dispatch(Action::OpenDmScreen(DmScreen::Requests));
+    app.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
+        DmScreen::Requests,
+    )));
     assert!(app.state.add_friend.is_none());
 }
 
@@ -34,13 +42,14 @@ fn adds_friends_by_username_and_sets_the_custom_status() {
         ..Default::default()
     }));
 
-    app.dispatch(Action::OpenAddFriend);
+    app.dispatch(Action::Settings(SettingsAction::OpenAddFriend));
     assert!(matches!(
-        app.dispatch(Action::AddFriend(" @Erin ".into())).as_slice(),
+        app.dispatch(Action::Settings(SettingsAction::AddFriend(" @Erin ".into()))).as_slice(),
         [Effect::Backend(Command::People(PeopleCommand::AddFriend { username }))] if username == "erin"
     ));
     assert!(
-        app.dispatch(Action::AddFriend("erin".into())).is_empty(),
+        app.dispatch(Action::Settings(SettingsAction::AddFriend("erin".into())))
+            .is_empty(),
         "one request at a time"
     );
     app.apply(Event::People(PeopleEvent::FriendAdded(Err(
@@ -50,13 +59,13 @@ fn adds_friends_by_username_and_sets_the_custom_status() {
     assert!(!dialog.sending);
     assert!(matches!(&dialog.outcome, Some(Err(_))));
 
-    app.dispatch(Action::OpenStatusEditor);
+    app.dispatch(Action::Settings(SettingsAction::OpenStatusEditor));
     assert_eq!(
-        app.dispatch(Action::SetCustomStatus {
+        app.dispatch(Action::Settings(SettingsAction::SetCustomStatus {
             emoji: Some(":pog:".into()),
             text: "Hi".into(),
             clear_after: ClearAfter::Never,
-        })
+        }))
         .len(),
         0
     );
@@ -67,11 +76,11 @@ fn adds_friends_by_username_and_sets_the_custom_status() {
             .and_then(|editor| editor.error.as_deref()),
         Some("A custom emoji in a status needs Discord Nitro.")
     );
-    let effects = app.dispatch(Action::SetCustomStatus {
+    let effects = app.dispatch(Action::Settings(SettingsAction::SetCustomStatus {
         emoji: Some("🔧".into()),
         text: " Fixing the bridge ".into(),
         clear_after: ClearAfter::Minutes(30),
-    });
+    }));
     let [Effect::Backend(Command::Account(AccountCommand::SetCustomStatus(Some(status))))] =
         effects.as_slice()
     else {
@@ -85,13 +94,13 @@ fn adds_friends_by_username_and_sets_the_custom_status() {
     assert!(app.state.status_editor.is_none());
 
     // Nothing to say clears it.
-    app.dispatch(Action::OpenStatusEditor);
+    app.dispatch(Action::Settings(SettingsAction::OpenStatusEditor));
     assert!(matches!(
-        app.dispatch(Action::SetCustomStatus {
+        app.dispatch(Action::Settings(SettingsAction::SetCustomStatus {
             emoji: None,
             text: " ".into(),
             clear_after: ClearAfter::Today,
-        })
+        }))
         .as_slice(),
         [Effect::Backend(Command::Account(
             AccountCommand::SetCustomStatus(None)
@@ -109,8 +118,8 @@ fn discord_dialogs_stop_waiting_when_the_backend_cant_answer() {
         user_id: Some("1".into()),
         ..Default::default()
     }));
-    app.dispatch(Action::OpenAddFriend);
-    let effects = app.dispatch(Action::AddFriend("erin".into()));
+    app.dispatch(Action::Settings(SettingsAction::OpenAddFriend));
+    let effects = app.dispatch(Action::Settings(SettingsAction::AddFriend("erin".into())));
     let [Effect::Backend(command)] = effects.as_slice() else {
         panic!("the request goes to Discord");
     };
@@ -120,12 +129,12 @@ fn discord_dialogs_stop_waiting_when_the_backend_cant_answer() {
     assert!(matches!(&dialog.outcome, Some(Err(_))));
 
     // The backend stopping ends the status editor's and a profile's waits.
-    app.dispatch(Action::OpenStatusEditor);
-    app.dispatch(Action::SetCustomStatus {
+    app.dispatch(Action::Settings(SettingsAction::OpenStatusEditor));
+    app.dispatch(Action::Settings(SettingsAction::SetCustomStatus {
         emoji: None,
         text: "Hi".into(),
         clear_after: ClearAfter::Never,
-    });
+    }));
     assert!(
         app.state
             .status_editor
@@ -291,11 +300,13 @@ fn going_idle_while_signed_out_tells_nobody() {
 fn says_a_pasted_tokens_session_stays_signed_in_until_linking_again() {
     let mut app = connected();
     app.state.discord_linked = true;
-    app.dispatch(Action::UnlinkDiscord);
+    app.dispatch(Action::Settings(SettingsAction::UnlinkDiscord));
     app.apply(Event::Account(AccountEvent::Unlinked));
     app.apply(Event::Account(AccountEvent::SessionKept));
     assert!(app.state.discord_session_kept);
-    app.dispatch(Action::LinkDiscordToken("abc.def.ghi".into()));
+    app.dispatch(Action::Settings(SettingsAction::LinkDiscordToken(
+        "abc.def.ghi".into(),
+    )));
     assert!(!app.state.discord_session_kept);
 
     // Signing out of a build without Matrix: the screen it resets to says so.
@@ -303,7 +314,7 @@ fn says_a_pasted_tokens_session_stays_signed_in_until_linking_again() {
     app.apply(Event::Account(AccountEvent::LoggedOut));
     app.apply(Event::Account(AccountEvent::SessionKept));
     assert!(app.state.discord_session_kept);
-    app.dispatch(Action::LinkDiscord);
+    app.dispatch(Action::Settings(SettingsAction::LinkDiscord));
     assert!(!app.state.discord_session_kept);
 }
 

@@ -19,10 +19,10 @@ fn an_event_link_shows_the_event_and_marks_interest_on_the_click() {
         interested,
     };
     let mut app = discord_server();
-    let effects = app.dispatch(Action::OpenEventLink {
+    let effects = app.dispatch(Action::Place(PlaceAction::OpenEventLink {
         guild: "10".into(),
         event: "11".into(),
-    });
+    }));
     assert!(matches!(
         effects.as_slice(),
         [Effect::Backend(Command::Server(ServerCommand::ResolveEvent { guild, event }))]
@@ -30,7 +30,10 @@ fn an_event_link_shows_the_event_and_marks_interest_on_the_click() {
     ));
     assert!(app.state.scheduled_event.as_ref().unwrap().resolving);
     // Interest changes only from the click, once the event shows.
-    assert!(app.dispatch(Action::ToggleEventInterest).is_empty());
+    assert!(
+        app.dispatch(Action::Place(PlaceAction::ToggleEventInterest))
+            .is_empty()
+    );
     app.apply(Event::Server(ServerEvent::EventResolved {
         event: "other".into(),
         result: Ok(event(false, false)),
@@ -51,14 +54,15 @@ fn an_event_link_shows_the_event_and_marks_interest_on_the_click() {
     assert!(!shown.resolving);
     assert_eq!(shown.preview.unwrap().name, "Alien meetup");
 
-    let effects = app.dispatch(Action::ToggleEventInterest);
+    let effects = app.dispatch(Action::Place(PlaceAction::ToggleEventInterest));
     assert!(matches!(
         effects.as_slice(),
         [Effect::Backend(Command::Server(ServerCommand::SetEventInterest { preview, interested: true }))]
             if preview.event == "11"
     ));
     assert!(
-        app.dispatch(Action::ToggleEventInterest).is_empty(),
+        app.dispatch(Action::Place(PlaceAction::ToggleEventInterest))
+            .is_empty(),
         "one change at a time"
     );
     app.apply(Event::Server(ServerEvent::EventInterestSet {
@@ -72,7 +76,7 @@ fn an_event_link_shows_the_event_and_marks_interest_on_the_click() {
     assert_eq!(preview.interested_count, Some(8));
 
     // And back again, on the next click.
-    let effects = app.dispatch(Action::ToggleEventInterest);
+    let effects = app.dispatch(Action::Place(PlaceAction::ToggleEventInterest));
     assert!(matches!(
         effects.as_slice(),
         [Effect::Backend(Command::Server(
@@ -93,19 +97,22 @@ fn an_event_link_shows_the_event_and_marks_interest_on_the_click() {
 
     // An event that's over offers no change, and Discord's refusal to
     // show one stays in the dialog.
-    app.dispatch(Action::OpenEventLink {
+    app.dispatch(Action::Place(PlaceAction::OpenEventLink {
         guild: "10".into(),
         event: "11".into(),
-    });
+    }));
     app.apply(Event::Server(ServerEvent::EventResolved {
         event: "11".into(),
         result: Ok(event(false, true)),
     }));
-    assert!(app.dispatch(Action::ToggleEventInterest).is_empty());
-    app.dispatch(Action::OpenEventLink {
+    assert!(
+        app.dispatch(Action::Place(PlaceAction::ToggleEventInterest))
+            .is_empty()
+    );
+    app.dispatch(Action::Place(PlaceAction::OpenEventLink {
         guild: "10".into(),
         event: "gone".into(),
-    });
+    }));
     app.apply(Event::Server(ServerEvent::EventResolved {
         event: "gone".into(),
         result: Err("Unknown Guild Scheduled Event".into()),
@@ -130,7 +137,7 @@ fn a_gift_link_shows_the_gift_and_redeems_on_the_click() {
     };
     let code = "2CG6SV9QtRxerJTgCYNDnU7M";
     let mut app = discord_server();
-    let effects = app.dispatch(Action::OpenGiftLink(code.into()));
+    let effects = app.dispatch(Action::Place(PlaceAction::OpenGiftLink(code.into())));
     assert!(matches!(
         effects.as_slice(),
         [Effect::Backend(Command::Account(AccountCommand::ResolveGift { code: asked }))]
@@ -139,7 +146,10 @@ fn a_gift_link_shows_the_gift_and_redeems_on_the_click() {
     assert!(app.state.gift.as_ref().unwrap().resolving);
     // Redeeming before the gift shows, or from looking it up, never
     // happens; only the click does it.
-    assert!(app.dispatch(Action::RedeemGift).is_empty());
+    assert!(
+        app.dispatch(Action::Place(PlaceAction::RedeemGift))
+            .is_empty()
+    );
     app.apply(Event::Account(AccountEvent::GiftResolved {
         code: "other".into(),
         result: Ok(gift(false, false)),
@@ -153,14 +163,15 @@ fn a_gift_link_shows_the_gift_and_redeems_on_the_click() {
     assert!(!shown.resolving && !shown.redeemed);
     assert_eq!(shown.preview.unwrap().name, "Nitro");
 
-    let effects = app.dispatch(Action::RedeemGift);
+    let effects = app.dispatch(Action::Place(PlaceAction::RedeemGift));
     assert!(matches!(
         effects.as_slice(),
         [Effect::Backend(Command::Account(AccountCommand::RedeemGift { code: redeemed, .. }))]
             if redeemed == code
     ));
     assert!(
-        app.dispatch(Action::RedeemGift).is_empty(),
+        app.dispatch(Action::Place(PlaceAction::RedeemGift))
+            .is_empty(),
         "one redemption at a time"
     );
     app.apply(Event::Account(AccountEvent::GiftRedeemed {
@@ -170,21 +181,28 @@ fn a_gift_link_shows_the_gift_and_redeems_on_the_click() {
     let shown = app.state.gift.clone().unwrap();
     assert!(shown.redeemed && app.state.redeeming_gifts.is_empty());
     assert!(shown.preview.unwrap().redeemed);
-    assert!(app.dispatch(Action::RedeemGift).is_empty(), "and not twice");
+    assert!(
+        app.dispatch(Action::Place(PlaceAction::RedeemGift))
+            .is_empty(),
+        "and not twice"
+    );
 
     // A gift this account redeemed, or anyone used up, shows but offers
     // nothing to redeem.
     for preview in [gift(true, false), gift(false, true)] {
-        app.dispatch(Action::OpenGiftLink(code.into()));
+        app.dispatch(Action::Place(PlaceAction::OpenGiftLink(code.into())));
         app.apply(Event::Account(AccountEvent::GiftResolved {
             code: code.into(),
             result: Ok(preview),
         }));
-        assert!(app.dispatch(Action::RedeemGift).is_empty());
+        assert!(
+            app.dispatch(Action::Place(PlaceAction::RedeemGift))
+                .is_empty()
+        );
     }
 
     // Discord's refusal stays in the dialog.
-    app.dispatch(Action::OpenGiftLink("gone".into()));
+    app.dispatch(Action::Place(PlaceAction::OpenGiftLink("gone".into())));
     app.apply(Event::Account(AccountEvent::GiftResolved {
         code: "gone".into(),
         result: Err("Unknown Gift Code".into()),
@@ -197,7 +215,9 @@ fn a_gift_link_shows_the_gift_and_redeems_on_the_click() {
 #[test]
 fn a_gift_only_discord_can_redeem_opens_in_the_browser() {
     let mut app = discord_server();
-    app.dispatch(Action::OpenGiftLink("AbCdEfGhIjKlMnOp".into()));
+    app.dispatch(Action::Place(PlaceAction::OpenGiftLink(
+        "AbCdEfGhIjKlMnOp".into(),
+    )));
     app.apply(Event::Account(AccountEvent::GiftResolved {
         code: "AbCdEfGhIjKlMnOp".into(),
         result: Ok(GiftPreview {
@@ -209,9 +229,12 @@ fn a_gift_only_discord_can_redeem_opens_in_the_browser() {
             in_discord: true,
         }),
     }));
-    assert!(app.dispatch(Action::RedeemGift).is_empty());
+    assert!(
+        app.dispatch(Action::Place(PlaceAction::RedeemGift))
+            .is_empty()
+    );
     assert!(matches!(
-        app.dispatch(Action::OpenGiftInBrowser).as_slice(),
+        app.dispatch(Action::Place(PlaceAction::OpenGiftInBrowser)).as_slice(),
         [Effect::OpenPage(page)] if page == "https://discord.com/gifts/AbCdEfGhIjKlMnOp"
     ));
     assert!(app.state.gift.is_none());
@@ -230,21 +253,27 @@ fn a_gift_closed_while_redeeming_shows_the_answer_when_opened_again() {
     let code = "2CG6SV9QtRxerJTgCYNDnU7M";
     let mut app = discord_server();
     let open = |app: &mut Application| {
-        app.dispatch(Action::OpenGiftLink(code.into()));
+        app.dispatch(Action::Place(PlaceAction::OpenGiftLink(code.into())));
         app.apply(Event::Account(AccountEvent::GiftResolved {
             code: code.into(),
             result: Ok(gift()),
         }));
     };
     open(&mut app);
-    assert_eq!(app.dispatch(Action::RedeemGift).len(), 1);
-    app.dispatch(Action::CloseGift);
+    assert_eq!(
+        app.dispatch(Action::Place(PlaceAction::RedeemGift)).len(),
+        1
+    );
+    app.dispatch(Action::Place(PlaceAction::CloseGift));
 
     // Opened again before Discord answers, and looked up before it does:
     // the gift is still redeeming, so it isn't redeemed a second time.
     open(&mut app);
     assert_eq!(app.state.redeeming_gifts, [code]);
-    assert!(app.dispatch(Action::RedeemGift).is_empty());
+    assert!(
+        app.dispatch(Action::Place(PlaceAction::RedeemGift))
+            .is_empty()
+    );
     app.apply(Event::Account(AccountEvent::GiftRedeemed {
         code: code.into(),
         result: Ok(()),
@@ -256,9 +285,9 @@ fn a_gift_closed_while_redeeming_shows_the_answer_when_opened_again() {
     // A refusal reaches the reopened dialog too, and the gift can be
     // tried again.
     open(&mut app);
-    app.dispatch(Action::RedeemGift);
-    app.dispatch(Action::CloseGift);
-    app.dispatch(Action::OpenGiftLink(code.into()));
+    app.dispatch(Action::Place(PlaceAction::RedeemGift));
+    app.dispatch(Action::Place(PlaceAction::CloseGift));
+    app.dispatch(Action::Place(PlaceAction::OpenGiftLink(code.into())));
     app.apply(Event::Account(AccountEvent::GiftRedeemed {
         code: code.into(),
         result: Err("Couldn't redeem the gift".into()),
@@ -269,7 +298,10 @@ fn a_gift_closed_while_redeeming_shows_the_answer_when_opened_again() {
         code: code.into(),
         result: Ok(gift()),
     }));
-    assert_eq!(app.dispatch(Action::RedeemGift).len(), 1);
+    assert_eq!(
+        app.dispatch(Action::Place(PlaceAction::RedeemGift)).len(),
+        1
+    );
 }
 
 #[test]
@@ -311,7 +343,7 @@ fn an_authorization_link_shows_the_app_and_authorizes_on_the_click() {
     };
     let query = "client_id=157730590492196864&scope=bot&permissions=2048&guild_id=10";
     let mut app = discord_server();
-    let effects = app.dispatch(Action::OpenOAuthLink(query.into()));
+    let effects = app.dispatch(Action::Place(PlaceAction::OpenOAuthLink(query.into())));
     assert!(matches!(
         effects.as_slice(),
         [Effect::Backend(Command::Apps(AppsCommand::ResolveOAuth { query: sent }))]
@@ -319,7 +351,10 @@ fn an_authorization_link_shows_the_app_and_authorizes_on_the_click() {
     ));
     // Authorizing before the app shows, or from looking it up, never
     // happens; only the click does it.
-    assert!(app.dispatch(Action::AuthorizeOAuth).is_empty());
+    assert!(
+        app.dispatch(Action::Place(PlaceAction::AuthorizeOAuth))
+            .is_empty()
+    );
     app.apply(Event::Apps(AppsEvent::OAuthResolved {
         query: query.into(),
         result: Ok(bot_preview(false)),
@@ -332,25 +367,26 @@ fn an_authorization_link_shows_the_app_and_authorizes_on_the_click() {
         "the link's server first"
     );
     // Another managed server can be picked; one she doesn't manage can't.
-    app.dispatch(Action::ChooseOAuthGuild("30".into()));
+    app.dispatch(Action::Place(PlaceAction::ChooseOAuthGuild("30".into())));
     assert_eq!(
         app.state.oauth.as_ref().unwrap().guild.as_deref(),
         Some("10")
     );
-    app.dispatch(Action::ChooseOAuthGuild("20".into()));
+    app.dispatch(Action::Place(PlaceAction::ChooseOAuthGuild("20".into())));
     assert_eq!(
         app.state.oauth.as_ref().unwrap().guild.as_deref(),
         Some("20")
     );
 
-    let effects = app.dispatch(Action::AuthorizeOAuth);
+    let effects = app.dispatch(Action::Place(PlaceAction::AuthorizeOAuth));
     assert!(matches!(
         effects.as_slice(),
         [Effect::Backend(Command::Apps(AppsCommand::AuthorizeOAuth { guild: Some(guild), .. }))]
             if guild == "20"
     ));
     assert!(
-        app.dispatch(Action::AuthorizeOAuth).is_empty(),
+        app.dispatch(Action::Place(PlaceAction::AuthorizeOAuth))
+            .is_empty(),
         "once at a time"
     );
     app.apply(Event::Apps(AppsEvent::OAuthAuthorized {
@@ -361,12 +397,12 @@ fn an_authorization_link_shows_the_app_and_authorizes_on_the_click() {
     assert!(shown.done && !shown.authorizing);
 
     // A link that locks its server keeps it, whatever is picked.
-    app.dispatch(Action::OpenOAuthLink(query.into()));
+    app.dispatch(Action::Place(PlaceAction::OpenOAuthLink(query.into())));
     app.apply(Event::Apps(AppsEvent::OAuthResolved {
         query: query.into(),
         result: Ok(bot_preview(true)),
     }));
-    app.dispatch(Action::ChooseOAuthGuild("20".into()));
+    app.dispatch(Action::Place(PlaceAction::ChooseOAuthGuild("20".into())));
     assert_eq!(
         app.state.oauth.as_ref().unwrap().guild.as_deref(),
         Some("10")
@@ -374,7 +410,7 @@ fn an_authorization_link_shows_the_app_and_authorizes_on_the_click() {
 
     // A sign-in flow sends her on to the app's own address, with its code.
     let sign_in = "response_type=code&client_id=157730590492196864&scope=identify";
-    app.dispatch(Action::OpenOAuthLink(sign_in.into()));
+    app.dispatch(Action::Place(PlaceAction::OpenOAuthLink(sign_in.into())));
     app.apply(Event::Apps(AppsEvent::OAuthResolved {
         query: sign_in.into(),
         result: Ok(OAuthPreview {
@@ -385,7 +421,7 @@ fn an_authorization_link_shows_the_app_and_authorizes_on_the_click() {
             ..bot_preview(false)
         }),
     }));
-    app.dispatch(Action::AuthorizeOAuth);
+    app.dispatch(Action::Place(PlaceAction::AuthorizeOAuth));
     let effects = app.apply(Event::Apps(AppsEvent::OAuthAuthorized {
         query: sign_in.into(),
         result: Ok("https://nicememe.website/?code=fake".into()),
@@ -397,7 +433,7 @@ fn an_authorization_link_shows_the_app_and_authorizes_on_the_click() {
     assert!(app.state.oauth.is_none());
 
     // Discord's refusal stays in the dialog.
-    app.dispatch(Action::OpenOAuthLink(query.into()));
+    app.dispatch(Action::Place(PlaceAction::OpenOAuthLink(query.into())));
     app.apply(Event::Apps(AppsEvent::OAuthResolved {
         query: query.into(),
         result: Err("Unknown Application".into()),
@@ -410,7 +446,9 @@ fn an_authorization_link_shows_the_app_and_authorizes_on_the_click() {
     // moved to another server.
     let locked_elsewhere =
         "client_id=157730590492196864&scope=bot&guild_id=30&disable_guild_select=true";
-    app.dispatch(Action::OpenOAuthLink(locked_elsewhere.into()));
+    app.dispatch(Action::Place(PlaceAction::OpenOAuthLink(
+        locked_elsewhere.into(),
+    )));
     app.apply(Event::Apps(AppsEvent::OAuthResolved {
         query: locked_elsewhere.into(),
         result: Ok(OAuthPreview {
@@ -422,9 +460,12 @@ fn an_authorization_link_shows_the_app_and_authorizes_on_the_click() {
     let shown = app.state.oauth.clone().unwrap();
     assert_eq!(shown.guild, None);
     assert!(shown.error.is_some());
-    app.dispatch(Action::ChooseOAuthGuild("10".into()));
+    app.dispatch(Action::Place(PlaceAction::ChooseOAuthGuild("10".into())));
     assert_eq!(app.state.oauth.as_ref().unwrap().guild, None);
-    assert!(app.dispatch(Action::AuthorizeOAuth).is_empty());
+    assert!(
+        app.dispatch(Action::Place(PlaceAction::AuthorizeOAuth))
+            .is_empty()
+    );
 }
 
 #[test]
@@ -437,7 +478,7 @@ fn an_authorization_never_opens_an_address_that_isnt_a_web_page() {
         "https://discord.com@evil.example/?code=x",
     ] {
         let mut app = discord_server();
-        app.dispatch(Action::OpenOAuthLink(sign_in.into()));
+        app.dispatch(Action::Place(PlaceAction::OpenOAuthLink(sign_in.into())));
         app.apply(Event::Apps(AppsEvent::OAuthResolved {
             query: sign_in.into(),
             result: Ok(OAuthPreview {
@@ -457,7 +498,7 @@ fn an_authorization_never_opens_an_address_that_isnt_a_web_page() {
                 guilds: vec![],
             }),
         }));
-        app.dispatch(Action::AuthorizeOAuth);
+        app.dispatch(Action::Place(PlaceAction::AuthorizeOAuth));
         let effects = app.apply(Event::Apps(AppsEvent::OAuthAuthorized {
             query: sign_in.into(),
             result: Ok(next.into()),

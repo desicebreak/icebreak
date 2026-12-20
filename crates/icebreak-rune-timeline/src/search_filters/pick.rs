@@ -3,7 +3,7 @@
 
 use crate::search_filters::WindowSearchFilters;
 use chrono::NaiveDate;
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, PlaceAction};
 use icebreak_discord_proto::search;
 use rune::{KeyEvent, Tx};
 
@@ -62,14 +62,14 @@ impl WindowSearchFiltersPick for Window {
         ui.lit = None;
         let query = text.trim().to_owned();
         if query.is_empty() {
-            self.dispatch(Action::Search(String::new()));
+            self.dispatch(Action::Place(PlaceAction::Search(String::new())));
             return;
         }
         crate::header::close_side_panels(self);
         if self.client.state().pins.is_some() {
             self.dispatch(Action::ShowPins(false));
         }
-        self.dispatch(Action::Search(query));
+        self.dispatch(Action::Place(PlaceAction::Search(query)));
     }
 
     fn pick_search_row(&mut self, index: usize, tx: &mut Tx) {
@@ -123,7 +123,7 @@ impl WindowSearchFiltersPick for Window {
                 // ends, the place opens.
                 self.search_input.replace_text(String::new());
                 self.areas.search.open = false;
-                self.dispatch(Action::Search(String::new()));
+                self.dispatch(Action::Place(PlaceAction::Search(String::new())));
                 self.dispatch(Action::SwitchTo(id));
                 tx.focus_when_shown("composer", false);
                 return;

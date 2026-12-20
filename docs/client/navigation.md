@@ -237,7 +237,7 @@ channels left over; none while it is filtered), the core says which this
 account may drag (`Application::draggable`) and drop on (`droppable`,
 `landing`), the rows it can't land among dim, a line shows where it lands
 (above a row when dragged up, below when down), and the drop sends
-`Action::MoveChannel`, which may first ask about the category's
+`PlaceAction::MoveChannel`, which may first ask about the category's
 permissions. Rune draws the ghost, scrolls the list near its ends and
 cancels on Escape. A category with no channel in it lists no heading, so
 it can't be dropped on.

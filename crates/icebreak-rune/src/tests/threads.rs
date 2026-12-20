@@ -4,7 +4,7 @@ use icebreak_model::capability::Capability;
 
 use std::sync::Arc;
 
-use icebreak_app_state::{Action, ForumView, Navigation, NewDm};
+use icebreak_app_state::{Action, ForumView, Navigation, NewDm, OverlayAction};
 use icebreak_model::{
     chat::{ChatMessage, Contact, ListedThread, MentionGroup, ThreadLink},
     network::Network,
@@ -272,7 +272,9 @@ fn new_dm_modal_and_mention_autocomplete_work() {
 
     runtime
         .state
-        .dispatch(Action::Navigate(Navigation::DirectMessages));
+        .dispatch(Action::Overlay(OverlayAction::Navigate(
+            Navigation::DirectMessages,
+        )));
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);
 

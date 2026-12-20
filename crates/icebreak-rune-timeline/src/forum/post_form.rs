@@ -3,7 +3,7 @@
 
 use crate::forum::WindowForum;
 use icebreak_app_account::prelude::*;
-use icebreak_app_state::{Action, NewPost, POST_TAGS};
+use icebreak_app_state::{Action, NewPost, POST_TAGS, PickerAction};
 use icebreak_model::chat::{ChatRoom, ForumTag};
 use icebreak_text::i18n::tr;
 use rune::{Align, El, ScrollSpec, col, row, text, text_input};
@@ -40,7 +40,7 @@ pub(super) fn view(w: &Window, room: &ChatRoom, form_: &NewPost) -> El {
             "forum/post-cancel",
             tr("Close"),
             Kind::Plain,
-            |w| w.dispatch(Action::CloseNewPost),
+            |w| w.dispatch(Action::Picker(PickerAction::CloseNewPost)),
         ));
 
     let mut fields = col().w_full().padding(16.0).gap(16.0).child(
@@ -146,7 +146,7 @@ pub(super) fn view(w: &Window, room: &ChatRoom, form_: &NewPost) -> El {
         Kind::Primary,
         (!posting).then_some(|w: &mut Window| {
             w.sync_forum();
-            w.dispatch(Action::CreatePost);
+            w.dispatch(Action::Picker(PickerAction::CreatePost));
         }),
     )));
 
@@ -171,8 +171,8 @@ pub(super) fn view(w: &Window, room: &ChatRoom, form_: &NewPost) -> El {
         page = page.child(leave_question(
             w,
             "forum/post",
-            |w| w.dispatch(Action::StayInNewPost),
-            |w| w.dispatch(Action::LeaveNewPost),
+            |w| w.dispatch(Action::Picker(PickerAction::StayInNewPost)),
+            |w| w.dispatch(Action::Picker(PickerAction::LeaveNewPost)),
         ));
     }
     page
@@ -263,9 +263,9 @@ fn chosen_tag(w: &Window, tag: &ForumTag, posting: bool) -> El {
         .child(text(tag.name.clone()).font(type_::NAME).color(look.text))
         .child(text("×").font(type_::ROW).color(look.muted));
     if !posting {
-        chip = chip
-            .hover(look.active)
-            .on_press(move |w: &mut Window| w.dispatch(Action::TogglePostTag(id.clone())));
+        chip = chip.hover(look.active).on_press(move |w: &mut Window| {
+            w.dispatch(Action::Picker(PickerAction::TogglePostTag(id.clone())));
+        });
     }
     chip
 }
@@ -319,9 +319,9 @@ fn tags_menu(w: &Window, choices: &[ForumTag], chosen: &[String], more: bool) ->
                 look, ticked,
             ));
         if enabled {
-            line = line
-                .hover(look.hover)
-                .on_press(move |w: &mut Window| w.dispatch(Action::TogglePostTag(id.clone())));
+            line = line.hover(look.hover).on_press(move |w: &mut Window| {
+                w.dispatch(Action::Picker(PickerAction::TogglePostTag(id.clone())));
+            });
         }
         list = list.child(line);
     }

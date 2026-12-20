@@ -177,7 +177,9 @@ fn discord_mentions_search_the_server_and_name_roles() {
         })],
         ..Default::default()
     }));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom("discord:10:21".into()));
     let room = "discord:10:21".to_owned();
     app.apply(Event::Room(RoomEvent::Timeline {
@@ -292,7 +294,9 @@ fn discord_mentions_search_the_server_and_name_roles() {
     assert_eq!(body, "see https://a.example/p?id=2");
     assert!(options.silent && !options.quiet_reply);
     // Another conversation starts afresh.
-    app.dispatch(Action::Navigate(Navigation::DirectMessages));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::DirectMessages,
+    )));
     app.dispatch(Action::SelectRoom("dm".into()));
     assert!(app.state.mention_groups.is_empty() && app.state.found_members.is_empty());
 }

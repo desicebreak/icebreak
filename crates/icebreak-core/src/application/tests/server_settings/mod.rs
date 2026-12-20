@@ -63,10 +63,12 @@ fn saved(effects: Vec<Effect>) -> ServerSettingsChange {
 fn guild_page(section: SettingsSection, settings: GuildSettings) -> Application {
     let mut app = managing();
     app.state.discord_online = true;
-    app.dispatch(Action::OpenServerSettings("discord:10".into()));
+    app.dispatch(Action::Settings(SettingsAction::OpenServerSettings(
+        "discord:10".into(),
+    )));
     loaded(&mut app, "Test");
     assert!(matches!(
-        app.dispatch(Action::ServerSettingsSection(section)).as_slice(),
+        app.dispatch(Action::Settings(SettingsAction::ServerSettingsSection(section))).as_slice(),
         [Effect::Backend(Command::Server(ServerCommand::ServerSettings { section: asked, .. }))]
             if *asked == section
     ));
@@ -144,11 +146,15 @@ fn roles_page() -> Application {
 fn roles_page_with(roles: ServerRoles) -> Application {
     let mut app = managing();
     app.state.discord_online = true;
-    app.dispatch(Action::OpenServerSettings("discord:10".into()));
+    app.dispatch(Action::Settings(SettingsAction::OpenServerSettings(
+        "discord:10".into(),
+    )));
     loaded(&mut app, "Test");
     assert!(matches!(
-        app.dispatch(Action::ServerSettingsSection(SettingsSection::Roles))
-            .as_slice(),
+        app.dispatch(Action::Settings(SettingsAction::ServerSettingsSection(
+            SettingsSection::Roles
+        )))
+        .as_slice(),
         [Effect::Backend(Command::Server(
             ServerCommand::ServerSettings {
                 section: SettingsSection::Roles,

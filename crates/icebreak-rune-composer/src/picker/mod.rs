@@ -7,7 +7,7 @@ mod gifs;
 mod stickers;
 
 use icebreak_app_account::prelude::*;
-use icebreak_app_state::{Action, GifPicture};
+use icebreak_app_state::{Action, GifPicture, PickerAction};
 use icebreak_text::i18n::tr;
 use rune::{El, ScrollSpec, TextEdit, col, el, row, text};
 
@@ -58,18 +58,18 @@ impl WindowPicker for Window {
         match tab {
             PickerTab::Emoji => {
                 if self.client.state().gifs.open {
-                    self.dispatch(Action::CloseGifs);
+                    self.dispatch(Action::Picker(PickerAction::CloseGifs));
                 }
                 if self.client.state().stickers.open {
-                    self.dispatch(Action::CloseStickers);
+                    self.dispatch(Action::Picker(PickerAction::CloseStickers));
                 }
             }
             PickerTab::Gifs => {
                 if self.client.state().stickers.open {
-                    self.dispatch(Action::CloseStickers);
+                    self.dispatch(Action::Picker(PickerAction::CloseStickers));
                 }
                 if !self.client.state().gifs.open {
-                    self.dispatch(Action::OpenGifs);
+                    self.dispatch(Action::Picker(PickerAction::OpenGifs));
                     let q = self.client.state().gifs.query.clone();
                     self.picker.gif_query = TextEdit::new(q.clone());
                     self.picker.told_gif_query = q;
@@ -77,10 +77,10 @@ impl WindowPicker for Window {
             }
             PickerTab::Stickers => {
                 if self.client.state().gifs.open {
-                    self.dispatch(Action::CloseGifs);
+                    self.dispatch(Action::Picker(PickerAction::CloseGifs));
                 }
                 if !self.client.state().stickers.open {
-                    self.dispatch(Action::OpenStickers);
+                    self.dispatch(Action::Picker(PickerAction::OpenStickers));
                     let q = self.client.state().stickers.query.clone();
                     self.picker.sticker_query = TextEdit::new(q.clone());
                     self.picker.told_sticker_query = q;
@@ -98,10 +98,10 @@ impl WindowPicker for Window {
         self.picker.open = false;
         self.picker.target = PickerTarget::Composer;
         if self.client.state().gifs.open {
-            self.dispatch(Action::CloseGifs);
+            self.dispatch(Action::Picker(PickerAction::CloseGifs));
         }
         if self.client.state().stickers.open {
-            self.dispatch(Action::CloseStickers);
+            self.dispatch(Action::Picker(PickerAction::CloseStickers));
         }
         if !self.picker.kept_emoji.is_empty() {
             self.picker.kept_emoji.clear();
@@ -167,22 +167,25 @@ impl WindowPicker for Window {
                 if self.picker.gif_query.text != self.picker.told_gif_query {
                     let next = self.picker.gif_query.text.clone();
                     self.picker.told_gif_query.clone_from(&next);
-                    self.client.dispatch(Action::SearchGifs(next));
+                    self.client
+                        .dispatch(Action::Picker(PickerAction::SearchGifs(next)));
                 }
                 let shown = gifs::wanted_pictures(self.client.state(), MAX_SHOWN_GIFS);
                 if shown != self.picker.shown_gifs {
                     self.picker.shown_gifs.clone_from(&shown);
-                    self.client.dispatch(Action::GifsShown {
-                        shown,
-                        near_end: false,
-                    });
+                    self.client
+                        .dispatch(Action::Picker(PickerAction::GifsShown {
+                            shown,
+                            near_end: false,
+                        }));
                 }
             }
             PickerTab::Stickers => {
                 if self.picker.sticker_query.text != self.picker.told_sticker_query {
                     let next = self.picker.sticker_query.text.clone();
                     self.picker.told_sticker_query.clone_from(&next);
-                    self.client.dispatch(Action::SearchStickers(next));
+                    self.client
+                        .dispatch(Action::Picker(PickerAction::SearchStickers(next)));
                 }
                 let shown = stickers::wanted_pictures(
                     self.client.state(),
@@ -191,7 +194,8 @@ impl WindowPicker for Window {
                 );
                 if shown != self.picker.shown_stickers {
                     self.picker.shown_stickers.clone_from(&shown);
-                    self.client.dispatch(Action::StickersShown(shown));
+                    self.client
+                        .dispatch(Action::Picker(PickerAction::StickersShown(shown)));
                 }
             }
         }

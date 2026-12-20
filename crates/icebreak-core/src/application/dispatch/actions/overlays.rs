@@ -5,34 +5,34 @@ use icebreak_app_account::prelude::*;
 use icebreak_app_plugins::prelude::*;
 use icebreak_app_state::state::prelude::*;
 
-/// The arms of the `match` in `mod.rs` for selects, modals, commands, discovery, connected apps and onboarding. It sends this only the [`Action`]s of this group.
+/// The arms of the `match` in `mod.rs` for selects, modals, commands, discovery, connected apps and onboarding. It takes this group's [`OverlayAction`]s.
 pub(super) trait ActionsOverlays {
-    fn actions_overlays(&mut self, action: Action) -> Vec<Effect>;
+    fn actions_overlays(&mut self, action: OverlayAction) -> Vec<Effect>;
 }
 
 impl ActionsOverlays for Application {
-    fn actions_overlays(&mut self, action: Action) -> Vec<Effect> {
+    fn actions_overlays(&mut self, action: OverlayAction) -> Vec<Effect> {
         match action {
-            Action::UseButton { item, custom_id } => self.use_button(item, custom_id),
-            Action::OpenSelect { item, custom_id } => self.open_select(item, custom_id),
-            Action::OpenModalSelect(index) => self.open_modal_select(index),
-            Action::ToggleSelect(index) => self.toggle_select(index),
-            Action::SearchSelect(query) => self.search_select(query),
-            Action::SubmitSelect => self.submit_select(),
-            Action::CloseSelect => self.close_select(),
-            Action::SetModalField { index, value } => self.set_modal_field(index, value),
-            Action::AddModalFiles { index, files } => self.add_modal_files(index, files),
-            Action::RemoveModalFile { index, file } => self.remove_modal_file(index, file),
-            Action::SubmitModal => self.submit_modal(),
-            Action::SlashQuery(_)
-            | Action::PickCommand(_)
-            | Action::SetCommandOption { .. }
-            | Action::RunAppCommand { .. }
-            | Action::AskAppCommands
-            | Action::FocusCommandOption(_)
-            | Action::CloseCommand(_) => self.command_action(action),
-            Action::DismissEphemeral(item) => self.dismiss_ephemeral(item),
-            Action::CloseModal => {
+            OverlayAction::UseButton { item, custom_id } => self.use_button(item, custom_id),
+            OverlayAction::OpenSelect { item, custom_id } => self.open_select(item, custom_id),
+            OverlayAction::OpenModalSelect(index) => self.open_modal_select(index),
+            OverlayAction::ToggleSelect(index) => self.toggle_select(index),
+            OverlayAction::SearchSelect(query) => self.search_select(query),
+            OverlayAction::SubmitSelect => self.submit_select(),
+            OverlayAction::CloseSelect => self.close_select(),
+            OverlayAction::SetModalField { index, value } => self.set_modal_field(index, value),
+            OverlayAction::AddModalFiles { index, files } => self.add_modal_files(index, files),
+            OverlayAction::RemoveModalFile { index, file } => self.remove_modal_file(index, file),
+            OverlayAction::SubmitModal => self.submit_modal(),
+            OverlayAction::SlashQuery(_)
+            | OverlayAction::PickCommand(_)
+            | OverlayAction::SetCommandOption { .. }
+            | OverlayAction::RunAppCommand { .. }
+            | OverlayAction::AskAppCommands
+            | OverlayAction::FocusCommandOption(_)
+            | OverlayAction::CloseCommand(_) => self.command_action(action),
+            OverlayAction::DismissEphemeral(item) => self.dismiss_ephemeral(item),
+            OverlayAction::CloseModal => {
                 // A form being sent stays until Discord answers.
                 if self
                     .state
@@ -49,7 +49,7 @@ impl ActionsOverlays for Application {
             // The preview has no backend to tell what is on screen, and its
             // plugins still draw over the sample conversation: a decoration and
             // a code block's colours are asked for the rows in view there too.
-            Action::VisibleMessages { room, items, .. } if self.state.preview => {
+            OverlayAction::VisibleMessages { room, items, .. } if self.state.preview => {
                 #[cfg(feature = "plugins")]
                 if self.state.selected.as_ref() == Some(&room) && self.visible_messages != items {
                     self.visible_messages.clone_from(&items);
@@ -60,7 +60,7 @@ impl ActionsOverlays for Application {
                 let _ = (room, items);
                 vec![]
             }
-            Action::VisibleMessages {
+            OverlayAction::VisibleMessages {
                 room,
                 items,
                 at_end,
@@ -84,7 +84,7 @@ impl ActionsOverlays for Application {
                 }
                 effects
             }
-            Action::VisibleMessages {
+            OverlayAction::VisibleMessages {
                 room,
                 items,
                 at_end,
@@ -110,7 +110,7 @@ impl ActionsOverlays for Application {
                     },
                 ))]
             }
-            Action::VisibleMembers { room, ids } => {
+            OverlayAction::VisibleMembers { room, ids } => {
                 if self.state.selected.as_ref() != Some(&room) {
                     return vec![];
                 }
@@ -124,69 +124,68 @@ impl ActionsOverlays for Application {
                 self.plugins_decorate_members(&room, &ids);
                 vec![]
             }
-            Action::Navigate(navigation) => self.navigate(navigation),
+            OverlayAction::Navigate(navigation) => self.navigate(navigation),
             #[cfg(feature = "plugins")]
-            Action::PluginInput(input) => self.plugin_input(input),
-            Action::OpenDmScreen(screen) => self.open_dm_screen(screen),
-            Action::OpenDiscover => self.open_discover(),
-            Action::DiscoverCategory(category) => self.discover_category(category),
-            Action::DiscoverQuery(query) => {
+            OverlayAction::PluginInput(input) => self.plugin_input(input),
+            OverlayAction::OpenDmScreen(screen) => self.open_dm_screen(screen),
+            OverlayAction::OpenDiscover => self.open_discover(),
+            OverlayAction::DiscoverCategory(category) => self.discover_category(category),
+            OverlayAction::DiscoverQuery(query) => {
                 if let Some(discover) = &mut self.state.discover {
                     discover.query = query;
                 }
                 vec![]
             }
-            Action::DiscoverSearch => {
+            OverlayAction::DiscoverSearch => {
                 if let Some(discover) = &mut self.state.discover {
                     discover.searched = discover.query.trim().to_owned();
                 }
                 self.discover_search(false)
             }
-            Action::DiscoverMore => self.discover_search(true),
-            Action::OpenDiscoveredServer(guild_id) => self.open_discovered_server(guild_id),
-            Action::BrowseChannels => self.open_browse(),
-            Action::BrowseFollow { room, follow } => self.browse_follow(room, follow),
-            Action::LoadConnectedApps => self.load_connected_apps(),
-            Action::SetLinkedAccount {
+            OverlayAction::DiscoverMore => self.discover_search(true),
+            OverlayAction::OpenDiscoveredServer(guild_id) => self.open_discovered_server(guild_id),
+            OverlayAction::BrowseChannels => self.open_browse(),
+            OverlayAction::BrowseFollow { room, follow } => self.browse_follow(room, follow),
+            OverlayAction::LoadConnectedApps => self.load_connected_apps(),
+            OverlayAction::SetLinkedAccount {
                 kind,
                 id,
                 on_profile,
                 show_activity,
             } => self.set_linked_account(kind, id, on_profile, show_activity),
-            Action::RemoveLinkedAccount { kind, id } => self.remove_linked_account(kind, id),
-            Action::LinkAccount(kind) => self.link_account(kind),
-            Action::Deauthorize(id) => self.deauthorize(id),
-            Action::OpenOnboarding {
+            OverlayAction::RemoveLinkedAccount { kind, id } => self.remove_linked_account(kind, id),
+            OverlayAction::LinkAccount(kind) => self.link_account(kind),
+            OverlayAction::Deauthorize(id) => self.deauthorize(id),
+            OverlayAction::OpenOnboarding {
                 server,
                 edit_prompts,
             } => self.open_onboarding(server, edit_prompts),
-            Action::ToggleOnboardingOption { prompt, option } => {
+            OverlayAction::ToggleOnboardingOption { prompt, option } => {
                 self.toggle_onboarding_option(prompt, option);
                 vec![]
             }
-            Action::OnboardingNext => self.onboarding_next(),
-            Action::OnboardingBack => {
+            OverlayAction::OnboardingNext => self.onboarding_next(),
+            OverlayAction::OnboardingBack => {
                 self.onboarding_back();
                 vec![]
             }
-            Action::SubmitOnboarding => self.submit_onboarding(),
-            Action::DismissOnboarding => {
+            OverlayAction::SubmitOnboarding => self.submit_onboarding(),
+            OverlayAction::DismissOnboarding => {
                 self.dismiss_onboarding();
                 vec![]
             }
-            Action::SetVerificationTerms { index, agreed } => {
+            OverlayAction::SetVerificationTerms { index, agreed } => {
                 self.set_verification_terms(index, agreed);
                 vec![]
             }
-            Action::SetVerificationText { index, text } => {
+            OverlayAction::SetVerificationText { index, text } => {
                 self.set_verification_text(index, text);
                 vec![]
             }
-            Action::SetVerificationChoice { index, choice } => {
+            OverlayAction::SetVerificationChoice { index, choice } => {
                 self.set_verification_choice(index, choice);
                 vec![]
             }
-            _ => unreachable!("the `match` in `mod.rs` sends only this group's actions here"),
         }
     }
 }

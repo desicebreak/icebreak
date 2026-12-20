@@ -32,8 +32,10 @@ fn server_settings_open_only_with_a_page_she_may_change() {
     });
     assert!(!app.menu_choices("discord:10").contains(&ServerSettings));
     assert!(
-        app.dispatch(Action::OpenServerSettings("discord:10".into()))
-            .is_empty()
+        app.dispatch(Action::Settings(SettingsAction::OpenServerSettings(
+            "discord:10".into()
+        )))
+        .is_empty()
     );
     // Manage Roles opens Roles, and Members with Kick Members.
     grant_mods(&mut app, 0);
@@ -71,7 +73,7 @@ fn server_settings_open_only_with_a_page_she_may_change() {
 
     // Opening asks Discord for the first page.
     assert!(matches!(
-        app.dispatch(Action::OpenServerSettings("discord:10:11".into())).as_slice(),
+        app.dispatch(Action::Settings(SettingsAction::OpenServerSettings("discord:10:11".into()))).as_slice(),
         [Effect::Backend(Command::Server(ServerCommand::ServerSettings { server, section }))]
             if server == "discord:10" && *section == SettingsSection::Profile
     ));
@@ -86,7 +88,9 @@ fn server_settings_open_only_with_a_page_she_may_change() {
 fn server_profile_saves_what_changed_and_waits_for_reset_or_save_to_leave() {
     let mut app = managing();
     app.state.discord_online = true;
-    app.dispatch(Action::OpenServerSettings("discord:10".into()));
+    app.dispatch(Action::Settings(SettingsAction::OpenServerSettings(
+        "discord:10".into(),
+    )));
     // A page from another server, or another page, is dropped.
     app.apply(Event::Server(ServerEvent::ServerSettingsLoaded {
         server: "discord:11".into(),
@@ -98,32 +102,35 @@ fn server_profile_saves_what_changed_and_waits_for_reset_or_save_to_leave() {
     let settings = app.state.server_settings.as_ref().unwrap();
     assert!(!settings.loading() && !settings.changed());
 
-    app.dispatch(Action::WriteServerSetting {
+    app.dispatch(Action::Settings(SettingsAction::WriteServerSetting {
         field: SettingsText::Description,
         text: "Where we talk ".into(),
-    });
+    }));
     assert!(app.state.server_settings.as_ref().unwrap().changed());
 
     // Leaving with changes shakes the bar instead.
-    app.dispatch(Action::CloseServerSettings);
+    app.dispatch(Action::Settings(SettingsAction::CloseServerSettings));
     let settings = app.state.server_settings.as_ref().unwrap();
     assert_eq!(settings.nudge, 1);
 
     // A name Discord refuses holds the save back.
-    app.dispatch(Action::WriteServerSetting {
+    app.dispatch(Action::Settings(SettingsAction::WriteServerSetting {
         field: SettingsText::Name,
         text: "T".into(),
-    });
-    assert!(app.dispatch(Action::SaveServerSettings).is_empty());
-    app.dispatch(Action::WriteServerSetting {
+    }));
+    assert!(
+        app.dispatch(Action::Settings(SettingsAction::SaveServerSettings))
+            .is_empty()
+    );
+    app.dispatch(Action::Settings(SettingsAction::WriteServerSetting {
         field: SettingsText::Name,
         text: "Test".into(),
-    });
+    }));
     let ServerSettingsChange::Profile {
         name,
         description,
         icon,
-    } = saved(app.dispatch(Action::SaveServerSettings))
+    } = saved(app.dispatch(Action::Settings(SettingsAction::SaveServerSettings)))
     else {
         panic!("Server Profile's change");
     };
@@ -133,7 +140,7 @@ fn server_profile_saves_what_changed_and_waits_for_reset_or_save_to_leave() {
     );
     assert!(app.state.server_settings.as_ref().unwrap().saving);
     // Nothing changes while Discord takes it.
-    app.dispatch(Action::UndoServerSettings);
+    app.dispatch(Action::Settings(SettingsAction::UndoServerSettings));
     assert!(app.state.server_settings.as_ref().unwrap().changed());
 
     // A refusal keeps the draft to try again.
@@ -146,7 +153,7 @@ fn server_profile_saves_what_changed_and_waits_for_reset_or_save_to_leave() {
     assert!(settings.error.as_deref().unwrap().contains("no"));
 
     // Discord's answer is the page as it now stands.
-    saved(app.dispatch(Action::SaveServerSettings));
+    saved(app.dispatch(Action::Settings(SettingsAction::SaveServerSettings)));
     let mut now = profile("Test");
     now.description = "Where we talk".into();
     app.apply(Event::Server(ServerEvent::ServerSettingsSaved {
@@ -155,7 +162,7 @@ fn server_profile_saves_what_changed_and_waits_for_reset_or_save_to_leave() {
     }));
     let settings = app.state.server_settings.as_ref().unwrap();
     assert!(!settings.saving && !settings.changed() && settings.error.is_none());
-    app.dispatch(Action::CloseServerSettings);
+    app.dispatch(Action::Settings(SettingsAction::CloseServerSettings));
     assert!(app.state.server_settings.is_none());
 }
 
@@ -163,7 +170,9 @@ fn server_profile_saves_what_changed_and_waits_for_reset_or_save_to_leave() {
 fn server_profile_follows_a_rename_elsewhere_unless_its_draft_renamed_it() {
     let mut app = managing();
     app.state.discord_online = true;
-    app.dispatch(Action::OpenServerSettings("discord:10".into()));
+    app.dispatch(Action::Settings(SettingsAction::OpenServerSettings(
+        "discord:10".into(),
+    )));
     loaded(&mut app, "Test");
     change_server(&mut app, |server| server.name = "Crew".into());
     let Some(SettingsPage::Profile(page)) = &app.state.server_settings.as_ref().unwrap().page
@@ -175,10 +184,10 @@ fn server_profile_follows_a_rename_elsewhere_unless_its_draft_renamed_it() {
         ("Crew", "Crew")
     );
 
-    app.dispatch(Action::WriteServerSetting {
+    app.dispatch(Action::Settings(SettingsAction::WriteServerSetting {
         field: SettingsText::Name,
         text: "Mine".into(),
-    });
+    }));
     change_server(&mut app, |server| server.name = "Crew 2".into());
     let Some(SettingsPage::Profile(page)) = &app.state.server_settings.as_ref().unwrap().page
     else {
@@ -191,7 +200,9 @@ fn server_profile_follows_a_rename_elsewhere_unless_its_draft_renamed_it() {
 fn an_icon_is_read_then_saved_and_an_animated_one_takes_level_1() {
     let mut app = managing();
     app.state.discord_online = true;
-    app.dispatch(Action::OpenServerSettings("discord:10".into()));
+    app.dispatch(Action::Settings(SettingsAction::OpenServerSettings(
+        "discord:10".into(),
+    )));
     loaded(&mut app, "Test");
     let picked = |mime| PickedPicture {
         mime,
@@ -199,10 +210,10 @@ fn an_icon_is_read_then_saved_and_an_animated_one_takes_level_1() {
         preview: Arc::new(Picture::default()),
     };
     let read = |app: &mut Application, mime| {
-        let effects = app.dispatch(Action::PickServerPicture {
+        let effects = app.dispatch(Action::Settings(SettingsAction::PickServerPicture {
             kind: ServerPicture::Icon,
             path: "icon.png".into(),
-        });
+        }));
         assert!(matches!(
             effects.as_slice(),
             [Effect::Backend(Command::Server(
@@ -222,7 +233,7 @@ fn an_icon_is_read_then_saved_and_an_animated_one_takes_level_1() {
 
     read(&mut app, "image/png");
     let ServerSettingsChange::Profile { icon, .. } =
-        saved(app.dispatch(Action::SaveServerSettings))
+        saved(app.dispatch(Action::Settings(SettingsAction::SaveServerSettings)))
     else {
         panic!("Server Profile's change");
     };
@@ -253,18 +264,24 @@ fn engagement_picks_channels_and_system_messages_as_discords_page_does() {
     );
 
     // No timeout without an inactive channel, as Discord greys it out.
-    app.dispatch(Action::ChooseServerSetting(SettingsChoice::AfkTimeout(900)));
-    assert!(!app.state.server_settings.as_ref().unwrap().changed());
-    app.dispatch(Action::ChooseServerSetting(SettingsChoice::AfkChannel(
-        Some("14".into()),
+    app.dispatch(Action::Settings(SettingsAction::ChooseServerSetting(
+        SettingsChoice::AfkTimeout(900),
     )));
-    app.dispatch(Action::ChooseServerSetting(SettingsChoice::AfkTimeout(900)));
-    app.dispatch(Action::ChooseServerSetting(SettingsChoice::AfkTimeout(7)));
-    app.dispatch(Action::ToggleServerSetting(SettingsToggle::SystemMessage(
-        WELCOME,
+    assert!(!app.state.server_settings.as_ref().unwrap().changed());
+    app.dispatch(Action::Settings(SettingsAction::ChooseServerSetting(
+        SettingsChoice::AfkChannel(Some("14".into())),
+    )));
+    app.dispatch(Action::Settings(SettingsAction::ChooseServerSetting(
+        SettingsChoice::AfkTimeout(900),
+    )));
+    app.dispatch(Action::Settings(SettingsAction::ChooseServerSetting(
+        SettingsChoice::AfkTimeout(7),
+    )));
+    app.dispatch(Action::Settings(SettingsAction::ToggleServerSetting(
+        SettingsToggle::SystemMessage(WELCOME),
     )));
     assert_eq!(
-        engagement(app.dispatch(Action::SaveServerSettings)),
+        engagement(app.dispatch(Action::Settings(SettingsAction::SaveServerSettings))),
         (None, Some(WELCOME), Some(Some("14".into())), Some(900))
     );
 
@@ -285,8 +302,10 @@ fn engagement_picks_channels_and_system_messages_as_discords_page_does() {
     }));
     assert!(!app.state.server_settings.as_ref().unwrap().changed());
     assert!(matches!(
-        app.dispatch(Action::ServerSettingsSection(SettingsSection::BoostPerks))
-            .as_slice(),
+        app.dispatch(Action::Settings(SettingsAction::ServerSettingsSection(
+            SettingsSection::BoostPerks
+        )))
+        .as_slice(),
         [Effect::Backend(Command::Server(
             ServerCommand::ServerSettings { .. }
         ))]
@@ -302,8 +321,8 @@ fn a_change_elsewhere_reaches_an_open_page_but_not_its_draft() {
             ..Default::default()
         },
     );
-    app.dispatch(Action::ChooseServerSetting(SettingsChoice::Notifications(
-        1,
+    app.dispatch(Action::Settings(SettingsAction::ChooseServerSetting(
+        SettingsChoice::Notifications(1),
     )));
     app.apply(Event::Server(ServerEvent::ServerSettingsChanged {
         server: "discord:10".into(),
@@ -332,17 +351,17 @@ fn boost_perks_unlock_each_picture_at_its_level() {
     );
     // A banner takes level 2.
     assert!(
-        app.dispatch(Action::PickServerPicture {
+        app.dispatch(Action::Settings(SettingsAction::PickServerPicture {
             kind: ServerPicture::Banner,
             path: "banner.png".into(),
-        })
+        }))
         .is_empty()
     );
     assert_eq!(
-        app.dispatch(Action::PickServerPicture {
+        app.dispatch(Action::Settings(SettingsAction::PickServerPicture {
             kind: ServerPicture::Splash,
             path: "splash.gif".into(),
-        })
+        }))
         .len(),
         1
     );
@@ -359,12 +378,13 @@ fn boost_perks_unlock_each_picture_at_its_level() {
     let settings = app.state.server_settings.as_ref().unwrap();
     assert!(settings.error.is_some() && !settings.changed());
 
-    app.dispatch(Action::PickServerPicture {
+    app.dispatch(Action::Settings(SettingsAction::PickServerPicture {
         kind: ServerPicture::Splash,
         path: "splash.png".into(),
-    });
+    }));
     assert!(
-        app.dispatch(Action::SaveServerSettings).is_empty(),
+        app.dispatch(Action::Settings(SettingsAction::SaveServerSettings))
+            .is_empty(),
         "while it's read"
     );
     app.apply(Event::Server(ServerEvent::ServerPicture {
@@ -372,13 +392,15 @@ fn boost_perks_unlock_each_picture_at_its_level() {
         path: "splash.png".into(),
         result: Ok(picked("image/png")),
     }));
-    app.dispatch(Action::ToggleServerSetting(SettingsToggle::ProgressBar));
+    app.dispatch(Action::Settings(SettingsAction::ToggleServerSetting(
+        SettingsToggle::ProgressBar,
+    )));
     let ServerSettingsChange::Guild {
         splash,
         progress_bar,
         banner,
         ..
-    } = saved(app.dispatch(Action::SaveServerSettings))
+    } = saved(app.dispatch(Action::Settings(SettingsAction::SaveServerSettings)))
     else {
         panic!("a guild change");
     };
@@ -405,11 +427,16 @@ fn a_held_back_request_asks_for_two_factor_authentication() {
     );
 
     // Six digits, as Discord's client checks.
-    app.dispatch(Action::WriteMfa("12 345".into()));
-    assert!(app.dispatch(Action::ConfirmMfa).is_empty());
-    app.dispatch(Action::WriteMfa(" 123 456".into()));
+    app.dispatch(Action::Settings(SettingsAction::WriteMfa("12 345".into())));
+    assert!(
+        app.dispatch(Action::Settings(SettingsAction::ConfirmMfa))
+            .is_empty()
+    );
+    app.dispatch(Action::Settings(SettingsAction::WriteMfa(
+        " 123 456".into(),
+    )));
     assert!(matches!(
-        app.dispatch(Action::ConfirmMfa).as_slice(),
+        app.dispatch(Action::Settings(SettingsAction::ConfirmMfa)).as_slice(),
         [Effect::Backend(Command::Account(AccountCommand::FinishMfa { id: 7, method: MfaMethod::App, code }))]
             if code == "123456"
     ));
@@ -423,8 +450,10 @@ fn a_held_back_request_asks_for_two_factor_authentication() {
 
     // A text goes out as its way is chosen.
     assert!(matches!(
-        app.dispatch(Action::ChooseMfa(Some(MfaMethod::Sms)))
-            .as_slice(),
+        app.dispatch(Action::Settings(SettingsAction::ChooseMfa(Some(
+            MfaMethod::Sms
+        ))))
+        .as_slice(),
         [Effect::Backend(Command::Account(AccountCommand::TextMfa(
             7
         )))]
@@ -438,8 +467,10 @@ fn a_held_back_request_asks_for_two_factor_authentication() {
         Some("******1234")
     );
     assert!(
-        app.dispatch(Action::ChooseMfa(Some(MfaMethod::Backup)))
-            .is_empty(),
+        app.dispatch(Action::Settings(SettingsAction::ChooseMfa(Some(
+            MfaMethod::Backup
+        ))))
+        .is_empty(),
         "Discord didn't offer it"
     );
 
@@ -457,17 +488,27 @@ fn a_held_back_request_asks_for_two_factor_authentication() {
     assert_eq!((prompt.id, prompt.method), (8, Some(MfaMethod::Backup)));
     // Discord's warning first, each time a backup code is chosen.
     assert!(prompt.warning());
-    assert!(app.dispatch(Action::ConfirmMfa).is_empty());
+    assert!(
+        app.dispatch(Action::Settings(SettingsAction::ConfirmMfa))
+            .is_empty()
+    );
     assert!(!app.mfa_prompt().unwrap().warning());
-    app.dispatch(Action::WriteMfa("abcd-efgh".into()));
+    app.dispatch(Action::Settings(SettingsAction::WriteMfa(
+        "abcd-efgh".into(),
+    )));
     assert_eq!(prompt_answer(&app), "abcdefgh");
-    app.dispatch(Action::ChooseMfa(Some(MfaMethod::Password)));
-    app.dispatch(Action::ChooseMfa(Some(MfaMethod::Backup)));
+    app.dispatch(Action::Settings(SettingsAction::ChooseMfa(Some(
+        MfaMethod::Password,
+    ))));
+    app.dispatch(Action::Settings(SettingsAction::ChooseMfa(Some(
+        MfaMethod::Backup,
+    ))));
     assert!(app.mfa_prompt().unwrap().warning());
 
     // Cancelling fails the request waiting on it.
     assert!(matches!(
-        app.dispatch(Action::CancelMfa).as_slice(),
+        app.dispatch(Action::Settings(SettingsAction::CancelMfa))
+            .as_slice(),
         [Effect::Backend(Command::Account(
             AccountCommand::CancelMfa(8)
         ))]

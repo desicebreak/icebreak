@@ -87,10 +87,10 @@ fn a_folder_changes_its_servers_notifications_in_one_command() {
     })));
     let change = NotificationChange::Mute(Muting::Minutes(15));
     let ask = |app: &mut Application| {
-        app.dispatch(Action::ChangeNotifications {
+        app.dispatch(Action::Place(PlaceAction::ChangeNotifications {
             place: "discord-folder:7".into(),
             change,
-        })
+        }))
     };
     assert!(ask(&mut app).is_empty(), "Discord isn't connected");
     // Without each server's settings, the menu leaves the folder's out.
@@ -188,10 +188,12 @@ fn menus_offer_what_fits_their_conversation_or_server() {
         use icebreak_discord_api::commands::CommandIndex;
         const GENERAL: &str = "discord:10:11";
         let mut app = discord_server();
-        app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+        app.dispatch(Action::Overlay(OverlayAction::Navigate(
+            Navigation::Server("discord:10".into()),
+        )));
         app.dispatch(Action::SelectRoom(GENERAL.into()));
         assert!(!app.person_choices("2").contains(&Apps), "no index yet");
-        let asked = app.dispatch(Action::AskAppCommands);
+        let asked = app.dispatch(Action::Overlay(OverlayAction::AskAppCommands));
         assert!(
             asked.iter().any(|effect| matches!(effect,
             Effect::Backend(Command::Apps(AppsCommand::CommandIndex { room })) if room == GENERAL))
@@ -265,10 +267,10 @@ fn menus_offer_what_fits_their_conversation_or_server() {
         };
         app.state.messages = Arc::new(vec![message("d:5", 0), message("d:6", 1 << 6)]);
         let run = |app: &mut Application, command: &str, target: &str| {
-            ran(app.dispatch(Action::RunAppCommand {
+            ran(app.dispatch(Action::Overlay(OverlayAction::RunAppCommand {
                 command: command.into(),
                 target: Some(target.into()),
-            }))
+            })))
         };
         // On the message by its Discord id, and on the person, with no
         // options; each shows as sending.
@@ -373,17 +375,17 @@ fn someones_menu_blocks_and_unblocks_them_but_never_this_account() {
         ..Default::default()
     }));
     assert!(
-        app.dispatch(Action::AskPerson {
+        app.dispatch(Action::Settings(SettingsAction::AskPerson {
             user: "5".into(),
             ask: PersonAsk::Block,
             location: profile,
-        })
+        }))
         .is_empty()
     );
     let dialog = app.state.person_dialog.as_ref().unwrap();
     assert_eq!((dialog.name.as_str(), dialog.location), ("Eve", profile));
     assert!(matches!(
-        app.dispatch(Action::AnswerPerson(String::new())).as_slice(),
+        app.dispatch(Action::Settings(SettingsAction::AnswerPerson(String::new()))).as_slice(),
         [Effect::Backend(Command::People(PeopleCommand::Relationship {
             user,
             change: RelationshipChange::Block,
@@ -400,11 +402,11 @@ fn someones_menu_blocks_and_unblocks_them_but_never_this_account() {
         ..Default::default()
     }));
     assert!(
-        app.dispatch(Action::AskPerson {
+        app.dispatch(Action::Settings(SettingsAction::AskPerson {
             user: "1".into(),
             ask: PersonAsk::Block,
             location: profile,
-        })
+        }))
         .is_empty()
     );
     assert_eq!(app.state.person_dialog, None);

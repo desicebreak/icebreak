@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use icebreak_app_state::{Action, AppState, DmScreen};
+use icebreak_app_state::{Action, AppState, DmScreen, OverlayAction, SettingsAction};
 use icebreak_model::chat::{Blocked, Friend, Presence};
 use icebreak_protocol::chat::RelationshipChange;
 use icebreak_text::i18n::{self, tr};
@@ -67,7 +67,7 @@ fn friends_view(w: &Window) -> El {
             }))
             .on_press(move |w: &mut Window| {
                 if w.client.state().add_friend.is_some() {
-                    w.dispatch(Action::CloseAddFriend);
+                    w.dispatch(Action::Settings(SettingsAction::CloseAddFriend));
                 }
                 w.friends.tab = tab;
             })
@@ -96,7 +96,11 @@ fn friends_view(w: &Window) -> El {
             "friends/tab-pending",
             tr("Pending"),
             Kind::Plain,
-            |w| w.dispatch(Action::OpenDmScreen(DmScreen::Requests)),
+            |w| {
+                w.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
+                    DmScreen::Requests,
+                )));
+            },
         ))
         .child(el().grow(1.0));
     if !state.preview {
@@ -116,7 +120,7 @@ fn friends_view(w: &Window) -> El {
             Kind::Primary,
             |w| {
                 w.friends.add_name = TextEdit::new("");
-                w.dispatch(Action::OpenAddFriend);
+                w.dispatch(Action::Settings(SettingsAction::OpenAddFriend));
             },
         ));
     }
@@ -432,11 +436,11 @@ fn blocked_row(w: &Window, person: &Blocked) -> El {
             tr("Unblock"),
             Kind::Plain,
             move |w| {
-                w.dispatch(Action::ChangeRelationship {
+                w.dispatch(Action::Settings(SettingsAction::ChangeRelationship {
                     user: id.clone(),
                     change: RelationshipChange::Unblock,
                     location: "Friends",
-                });
+                }));
             },
         ))
 }

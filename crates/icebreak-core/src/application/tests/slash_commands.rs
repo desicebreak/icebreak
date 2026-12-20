@@ -26,7 +26,9 @@ fn in_discord_channel() -> (Application, String) {
         })],
         ..Default::default()
     }));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom("discord:10:21".into()));
     let room = "discord:10:21".to_owned();
     app.apply(Event::Room(RoomEvent::Timeline {
@@ -119,7 +121,7 @@ fn typing_a_slash_offers_commands_that_fit_the_channel() {
     assert_eq!(fetches(&app.dispatch(Action::SetDraft("/e".into()))), 0);
     assert_eq!(names(&app), ["echo"]);
     // Escape closes the picker until the `/` goes.
-    app.dispatch(Action::CloseCommand(false));
+    app.dispatch(Action::Overlay(OverlayAction::CloseCommand(false)));
     assert!(app.command_rows().is_empty());
     app.dispatch(Action::SetDraft(String::new()));
     assert_eq!(fetches(&app.dispatch(Action::SetDraft("/".into()))), 0);
@@ -136,7 +138,7 @@ fn typing_a_slash_offers_commands_that_fit_the_channel() {
         index: Ok(command_index()),
     }));
     app.dispatch(Action::SetDraft("/conf".into()));
-    app.dispatch(Action::PickCommand(0));
+    app.dispatch(Action::Overlay(OverlayAction::PickCommand(0)));
     let command = app.state.command_draft().expect("a command is written");
     assert_eq!(command.name, "config set");
     assert_eq!(command.options.len(), 1);
@@ -144,7 +146,7 @@ fn typing_a_slash_offers_commands_that_fit_the_channel() {
     // A boolean offers True and False.
     let values: Vec<String> = app.command_rows().into_iter().map(|row| row.name).collect();
     assert_eq!(values, ["True", "False"]);
-    app.dispatch(Action::PickCommand(1));
+    app.dispatch(Action::Overlay(OverlayAction::PickCommand(1)));
     let Some(Effect::Backend(Command::Apps(AppsCommand::RunCommand(run)))) =
         app.dispatch(Action::Send).into_iter().next()
     else {
@@ -171,7 +173,7 @@ fn a_command_with_missing_required_options_does_not_send() {
         index: Ok(command_index()),
     }));
     app.dispatch(Action::SetDraft("/echo".into()));
-    app.dispatch(Action::PickCommand(0));
+    app.dispatch(Action::Overlay(OverlayAction::PickCommand(0)));
     let runs = |effects: Vec<Effect>| {
         effects
             .into_iter()
@@ -193,7 +195,7 @@ fn a_command_with_missing_required_options_does_not_send() {
     assert_eq!(errors(&app), [Some("Required".into()), None]);
     // The composer writes the focused option; Tab moves on.
     app.dispatch(Action::SetDraft("hi".into()));
-    app.dispatch(Action::FocusCommandOption(1));
+    app.dispatch(Action::Overlay(OverlayAction::FocusCommandOption(1)));
     assert_eq!(app.state.draft(), "");
     app.dispatch(Action::SetDraft("9".into()));
     assert_eq!(errors(&app), [None, Some("Must be at most 5".into())]);
@@ -201,9 +203,9 @@ fn a_command_with_missing_required_options_does_not_send() {
     app.dispatch(Action::SetDraft("two".into()));
     assert_eq!(errors(&app), [None, Some("Must be a whole number".into())]);
     // Back on the first option, its text is there to change.
-    app.dispatch(Action::FocusCommandOption(0));
+    app.dispatch(Action::Overlay(OverlayAction::FocusCommandOption(0)));
     assert_eq!(app.state.draft(), "hi");
-    app.dispatch(Action::FocusCommandOption(1));
+    app.dispatch(Action::Overlay(OverlayAction::FocusCommandOption(1)));
     app.dispatch(Action::SetDraft("3".into()));
     let Some(Effect::Backend(Command::Apps(AppsCommand::RunCommand(run)))) =
         app.dispatch(Action::Send).into_iter().next()
@@ -249,7 +251,7 @@ fn a_sent_command_shows_until_its_answer_and_a_failed_one_retries() {
             .collect()
     };
     app.dispatch(Action::SetDraft("/ping".into()));
-    app.dispatch(Action::PickCommand(0));
+    app.dispatch(Action::Overlay(OverlayAction::PickCommand(0)));
     let effects = app.dispatch(Action::Send);
     let nonce = send(effects);
     assert_eq!(rows(&app), [("Sending command…".into(), Delivery::Sent)]);
@@ -280,7 +282,7 @@ fn a_sent_command_shows_until_its_answer_and_a_failed_one_retries() {
 
     // A failed one says why, and Retry sends it again with a new nonce.
     app.dispatch(Action::SetDraft("/ping".into()));
-    app.dispatch(Action::PickCommand(0));
+    app.dispatch(Action::Overlay(OverlayAction::PickCommand(0)));
     let effects = app.dispatch(Action::Send);
     let nonce = send(effects);
     app.apply(Event::Apps(AppsEvent::InteractionFailed {
@@ -301,7 +303,7 @@ fn a_sent_command_shows_until_its_answer_and_a_failed_one_retries() {
     assert!(rows(&app).is_empty());
     // Cancel lets a failed one go.
     app.dispatch(Action::SetDraft("/ping".into()));
-    app.dispatch(Action::PickCommand(0));
+    app.dispatch(Action::Overlay(OverlayAction::PickCommand(0)));
     let effects = app.dispatch(Action::Send);
     let nonce = send(effects);
     app.apply(Event::Apps(AppsEvent::InteractionSettled(nonce.clone())));
@@ -339,7 +341,7 @@ fn a_sent_command_keeps_hidden_blocked_messages_to_bring_back() {
     };
     assert_eq!(items(&app), ["d:"]);
     app.dispatch(Action::SetDraft("/ping".into()));
-    app.dispatch(Action::PickCommand(0));
+    app.dispatch(Action::Overlay(OverlayAction::PickCommand(0)));
     app.dispatch(Action::Send);
     assert_eq!(items(&app), ["d:", "c:"]);
     // Showing blocked messages again brings them back, the row kept.

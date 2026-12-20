@@ -201,7 +201,9 @@ fn attaching_files_respects_attach_files_permission() {
         })],
         ..Default::default()
     }));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom("discord:10:21".into()));
     app.apply(Event::Room(RoomEvent::Timeline {
         room: "discord:10:21".into(),

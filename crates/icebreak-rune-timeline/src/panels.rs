@@ -1,7 +1,7 @@
 //! Right-hand side panels for Pinned Messages (`AppState::pins`) and Search
 //! Results (`AppState::search`).
 
-use icebreak_app_state::{Action, Pins, SEARCH_PAGE, SEARCH_PAGES, Search};
+use icebreak_app_state::{Action, Pins, PlaceAction, SEARCH_PAGE, SEARCH_PAGES, Search};
 use icebreak_model::chat::{ChatMessage, SearchSort};
 use icebreak_text::i18n::tr;
 use rune::{El, ScrollSpec, col, el, row, text};
@@ -165,7 +165,9 @@ pub fn search(w: &Window, search: &Search) -> El {
             } else {
                 look.secondary
             }))
-            .on_press(move |w: &mut Window| w.dispatch(Action::SearchSort(sort)))
+            .on_press(move |w: &mut Window| {
+                w.dispatch(Action::Place(PlaceAction::SearchSort(sort)));
+            })
     };
     let sorts = row()
         .w_full()
@@ -287,7 +289,7 @@ pub fn search(w: &Window, search: &Search) -> El {
                     "search/prev",
                     tr("Previous"),
                     Kind::Plain,
-                    move |w| w.dispatch(Action::SearchPage(p)),
+                    move |w| w.dispatch(Action::Place(PlaceAction::SearchPage(p))),
                 ));
             }
             pager = pager
@@ -304,7 +306,7 @@ pub fn search(w: &Window, search: &Search) -> El {
                     "search/next",
                     tr("Next"),
                     Kind::Plain,
-                    move |w| w.dispatch(Action::SearchPage(n)),
+                    move |w| w.dispatch(Action::Place(PlaceAction::SearchPage(n))),
                 ));
             }
             body = body.child(pager);
@@ -339,7 +341,7 @@ pub fn search(w: &Window, search: &Search) -> El {
                         Kind::Plain,
                         Some(|w| {
                             w.search_input.replace_text(String::new());
-                            w.dispatch(Action::Search(String::new()));
+                            w.dispatch(Action::Place(PlaceAction::Search(String::new())));
                         }),
                     )
                     .help(tr("Close search")),

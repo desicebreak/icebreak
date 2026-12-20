@@ -5,7 +5,7 @@
 //! what Discord has. Leaving with changes nudges the bar instead.
 //!
 //! What each page holds, and what this account may do there, is the core's
-//! (`ServerSettings`, opened by `Action::OpenServerSettings`); the window
+//! (`ServerSettings`, opened by `SettingsAction::OpenServerSettings`); the window
 //! keeps only the fields being typed in and which dropdown is open
 //! ([`ServerSettingsUi`]), and lets go of them as the settings close.
 
@@ -27,7 +27,9 @@ mod template;
 pub use state::Drop;
 
 use icebreak_app_admin::prelude::*;
-use icebreak_app_state::{Action, AuditInput, OwnershipInput, ServerSettings, SettingsPage};
+use icebreak_app_state::{
+    Action, AuditInput, OwnershipInput, ServerSettings, SettingsAction, SettingsPage,
+};
 use icebreak_protocol::chat::SettingsSection;
 use icebreak_text::i18n::tr;
 use rune::{El, ScrollSpec, col, row, text};
@@ -125,7 +127,7 @@ pub fn view(w: &Window, core: &ServerSettings) -> El {
                     w,
                     "server-settings/close",
                     tr("Server settings"),
-                    |w| w.dispatch(Action::CloseServerSettings),
+                    |w| w.dispatch(Action::Settings(SettingsAction::CloseServerSettings)),
                 )),
         )
         .child(
@@ -255,7 +257,9 @@ fn nav(w: &Window, core: &ServerSettings) -> El {
             move |w| {
                 w.server_settings_ui.open = None;
                 w.mobile.detail = true;
-                w.dispatch(Action::ServerSettingsSection(section));
+                w.dispatch(Action::Settings(SettingsAction::ServerSettingsSection(
+                    section,
+                )));
             },
         ));
     }
@@ -266,7 +270,11 @@ fn nav(w: &Window, core: &ServerSettings) -> El {
             tr("Delete Server"),
             false,
             true,
-            |w| w.dispatch(Action::Ownership(OwnershipInput::Delete)),
+            |w| {
+                w.dispatch(Action::Settings(SettingsAction::Ownership(
+                    OwnershipInput::Delete,
+                )));
+            },
         ));
     }
     column
@@ -344,7 +352,9 @@ fn bar(w: &Window, core: &ServerSettings) -> El {
         .fill(rgb(0x248046).alpha(if core.ready() { 1.0 } else { 0.5 }))
         .child(text(save.to_owned()).font(type_::ROW).color(rgb(0xffffff)));
     if core.ready() {
-        save_button = save_button.on_press(|w: &mut Window| w.dispatch(Action::SaveServerSettings));
+        save_button = save_button.on_press(|w: &mut Window| {
+            w.dispatch(Action::Settings(SettingsAction::SaveServerSettings));
+        });
     }
     row()
         .key("server-settings/bar")
@@ -365,14 +375,14 @@ fn bar(w: &Window, core: &ServerSettings) -> El {
             "server-settings/reset",
             tr("Reset"),
             Kind::Plain,
-            |w| w.dispatch(Action::UndoServerSettings),
+            |w| w.dispatch(Action::Settings(SettingsAction::UndoServerSettings)),
         ))
         .child(save_button)
 }
 
 /// The audit log's filters and the ban dialog share these.
 pub(super) fn audit(input: AuditInput) -> Action {
-    Action::AuditLog(input)
+    Action::Settings(SettingsAction::AuditLog(input))
 }
 
 /// Something over the dimmed window, in its middle.

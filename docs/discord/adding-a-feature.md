@@ -38,7 +38,8 @@ whole path.
    (`discord_text/account.rs`, `people.rs`, `server_settings.rs`...), which
    spawns the call and sends the event.
 5. **The app, in `crates/icebreak-core/src/application`.** An `Action` (in
-   `crates/icebreak-app-state/src/action/`) for what the person does, state in `AppState` and the
+   `crates/icebreak-app-state/src/action/`, in its group's enum when the
+   group has one: `place.rs`, `settings.rs`...) for what the person does, state in `AppState` and the
    area's types in `crates/icebreak-app-state/src/state/<area>.rs` for a dialog or list, and the
    handling of the event, in the module of its area as methods of its
    `XActions` or `XQueries` trait (listed in the group's `traits` module).

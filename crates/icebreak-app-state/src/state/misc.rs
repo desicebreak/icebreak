@@ -91,14 +91,14 @@ pub enum DiscordLink {
     /// at this address, open in the browser.
     Captcha(String),
     /// No keyring is running on this Linux desktop to keep the login in:
-    /// keeping it in a file is offered ([`Action::KeepDiscordLoginInFile`]),
+    /// keeping it in a file is offered ([`SettingsAction::KeepDiscordLoginInFile`]),
     /// and [`KEYRING_GUIDE`] beside it.
     NoKeyring,
     Failed(String),
 }
 
 /// Where setting up a keyring on Linux is explained, for
-/// [`Action::OpenKeyringGuide`].
+/// [`SettingsAction::OpenKeyringGuide`].
 pub const KEYRING_GUIDE: &str = "https://yapfast.com/docs/keyring/";
 
 /// Why Icebreak stopped reconnecting to Discord.
@@ -164,7 +164,7 @@ pub enum PersonAsk {
     Block,
     /// Make another member of the open Discord group DM its owner.
     TransferGroupOwnership,
-    // A server member's, with [`Action::AskMember`].
+    // A server member's, with [`SettingsAction::AskMember`].
     /// Their nickname in the server, this account's own included.
     ServerNickname,
     Timeout,

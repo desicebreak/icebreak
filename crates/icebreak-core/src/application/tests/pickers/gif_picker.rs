@@ -178,7 +178,9 @@ fn favourite_gifs_show_from_disk_and_stars_wait_for_discords() {
         })],
         ..Default::default()
     }));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom("discord:10:21".into()));
     app.apply(Event::Room(RoomEvent::Timeline {
         room: "discord:10:21".into(),
@@ -197,7 +199,7 @@ fn favourite_gifs_show_from_disk_and_stars_wait_for_discords() {
 
     // The start asked for the favourites already, so pointing at the star asks
     // for nothing more; those kept on disk show until Discord's come.
-    let asked = backend(app.dispatch(Action::LoadFavoriteGifs));
+    let asked = backend(app.dispatch(Action::Picker(PickerAction::LoadFavoriteGifs)));
     assert!(asked.is_empty(), "the start asked for the favourites");
     let other = |name: &str| Gif {
         url: format!("https://klipy.com/gifs/{name}"),
@@ -211,9 +213,11 @@ fn favourite_gifs_show_from_disk_and_stars_wait_for_discords() {
     assert!(app.state.is_favorite_gif(&old.url));
     // A click meanwhile shows at once, and waits for Discord's favourites,
     // so what another client changed meanwhile stays.
-    let star = || Action::FavoriteMessageGif {
-        item: "e:$1".into(),
-        index: 0,
+    let star = || {
+        Action::Picker(PickerAction::FavoriteMessageGif {
+            item: "e:$1".into(),
+            index: 0,
+        })
     };
     let changed = app.state.favorite_gifs_changed;
     assert!(backend(app.dispatch(star())).is_empty());
@@ -255,7 +259,7 @@ fn favourite_gifs_show_from_disk_and_stars_wait_for_discords() {
         saved.as_slice(),
         [Command::Expressions(ExpressionCommand::SetFavoriteGifs(favorites))] if favorites == &[elsewhere]
     ));
-    assert!(backend(app.dispatch(Action::LoadFavoriteGifs)).is_empty());
+    assert!(backend(app.dispatch(Action::Picker(PickerAction::LoadFavoriteGifs))).is_empty());
 }
 
 #[cfg(feature = "discord")]
@@ -278,7 +282,9 @@ fn the_gif_picker_searches_sends_and_keeps_favorites() {
         })],
         ..Default::default()
     }));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom("discord:10:21".into()));
     app.apply(Event::Room(RoomEvent::Timeline {
         room: "discord:10:21".into(),
@@ -305,7 +311,7 @@ fn the_gif_picker_searches_sends_and_keeps_favorites() {
 
     // The start asked for the home and the favourites so their pictures could
     // be fetched ahead; opening asks for nothing more.
-    let asked = backend(app.dispatch(Action::OpenGifs));
+    let asked = backend(app.dispatch(Action::Picker(PickerAction::OpenGifs)));
     assert!(
         asked.is_empty(),
         "the start asked for the home and the favourites"
@@ -320,12 +326,14 @@ fn the_gif_picker_searches_sends_and_keeps_favorites() {
     app.apply(Event::Expressions(ExpressionEvent::FavoriteGifs(Ok(
         vec![],
     ))));
-    app.dispatch(Action::CloseGifs);
-    assert!(backend(app.dispatch(Action::OpenGifs)).is_empty());
+    app.dispatch(Action::Picker(PickerAction::CloseGifs));
+    assert!(backend(app.dispatch(Action::Picker(PickerAction::OpenGifs))).is_empty());
 
     // A term's tile searches for it; the results show, their pictures load
     // only while in sight, and a short list suggests other terms.
-    let asked = backend(app.dispatch(Action::SearchGifCategory("happy".into())));
+    let asked = backend(app.dispatch(Action::Picker(PickerAction::SearchGifCategory(
+        "happy".into(),
+    ))));
     assert!(matches!(
         asked.as_slice(),
         [Command::Expressions(ExpressionCommand::Gifs(Some(query)))] if query == "happy"
@@ -341,10 +349,10 @@ fn the_gif_picker_searches_sends_and_keeps_favorites() {
             .map(|name| (format!("https://static.klipy.com/{name}.webp"), 231, 115))
             .collect()
     };
-    let asked = backend(app.dispatch(Action::GifsShown {
+    let asked = backend(app.dispatch(Action::Picker(PickerAction::GifsShown {
         shown: shown(&["cat", "dog"]),
         near_end: true,
-    }));
+    })));
     let [
         Command::Expressions(ExpressionCommand::GifPicture { cancelled: cat, .. }),
         Command::Expressions(ExpressionCommand::GifPicture { cancelled: dog, .. }),
@@ -355,10 +363,10 @@ fn the_gif_picker_searches_sends_and_keeps_favorites() {
     };
     assert_eq!(query, "happy");
     assert!(
-        backend(app.dispatch(Action::GifsShown {
+        backend(app.dispatch(Action::Picker(PickerAction::GifsShown {
             shown: shown(&["dog"]),
             near_end: true,
-        }))
+        })))
         .is_empty()
     );
     assert_eq!(app.state.gifs.pictures.len(), 1, "cat's picture goes");
@@ -385,10 +393,10 @@ fn the_gif_picker_searches_sends_and_keeps_favorites() {
         other => panic!("{other:?}"),
     };
     let sized = |app: &mut Application, width: u32, height: u32| {
-        backend(app.dispatch(Action::GifsShown {
+        backend(app.dispatch(Action::Picker(PickerAction::GifsShown {
             shown: vec![(src.clone(), width, height)],
             near_end: true,
-        }))
+        })))
     };
     came(&mut app, 231, true);
     assert!(
@@ -424,7 +432,7 @@ fn the_gif_picker_searches_sends_and_keeps_favorites() {
 
     // Starring keeps the GIF among the favourites on Discord, the newest
     // first.
-    let saved = backend(app.dispatch(Action::FavoriteGif(gif("dog").url)));
+    let saved = backend(app.dispatch(Action::Picker(PickerAction::FavoriteGif(gif("dog").url))));
     assert!(matches!(
         saved.as_slice(),
         [Command::Expressions(ExpressionCommand::SetFavoriteGifs(favorites))]
@@ -434,10 +442,10 @@ fn the_gif_picker_searches_sends_and_keeps_favorites() {
 
     // A click sends the page as its own message and reports the pick; the
     // picker closes, letting go of its pictures.
-    let sent = backend(app.dispatch(Action::PickGif {
+    let sent = backend(app.dispatch(Action::Picker(PickerAction::PickGif {
         url: gif("cat").url,
         insert: false,
-    }));
+    })));
     assert!(matches!(
         sent.as_slice(),
         [
@@ -454,11 +462,11 @@ fn the_gif_picker_searches_sends_and_keeps_favorites() {
 
     // Shift and a click puts the page in the message instead.
     app.dispatch(Action::SetDraft("Look".into()));
-    app.dispatch(Action::OpenGifs);
-    app.dispatch(Action::PickGif {
+    app.dispatch(Action::Picker(PickerAction::OpenGifs));
+    app.dispatch(Action::Picker(PickerAction::PickGif {
         url: gif("dog").url,
         insert: true,
-    });
+    }));
     assert_eq!(app.state.draft(), "Look https://klipy.com/gifs/dog");
 
     // Favourites changed elsewhere replace these; starring one again takes
@@ -470,7 +478,7 @@ fn the_gif_picker_searches_sends_and_keeps_favorites() {
             ..FavoriteGif::of(&gif("wave"), &[])
         },
     ]))));
-    app.dispatch(Action::ShowGifs(GifView::Favorites));
+    app.dispatch(Action::Picker(PickerAction::ShowGifs(GifView::Favorites)));
     let shown: Vec<&str> = app
         .state
         .shown_favorite_gifs()
@@ -478,7 +486,7 @@ fn the_gif_picker_searches_sends_and_keeps_favorites() {
         .map(|favorite| favorite.url.as_str())
         .collect();
     assert_eq!(shown, [gif("wave").url, gif("dog").url]);
-    let saved = backend(app.dispatch(Action::FavoriteGif(gif("wave").url)));
+    let saved = backend(app.dispatch(Action::Picker(PickerAction::FavoriteGif(gif("wave").url))));
     assert!(matches!(
         saved.as_slice(),
         [Command::Expressions(ExpressionCommand::SetFavoriteGifs(favorites))] if favorites.len() == 1

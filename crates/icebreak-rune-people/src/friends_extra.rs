@@ -1,7 +1,7 @@
 //! The parts of the Friends screen around its list: the Add Friend page,
 //! the note about blocked accounts, and the empty states.
 
-use icebreak_app_state::{Action, AddFriend};
+use icebreak_app_state::{Action, AddFriend, SettingsAction};
 use icebreak_text::i18n::{self, tr};
 use rune::{TextEdit, col, el, row, text, text_input};
 
@@ -66,7 +66,7 @@ pub(super) fn add_friend_view(w: &Window, dialog: &AddFriend) -> rune::El {
 fn submit_add(w: &mut Window) {
     let name = w.friends.add_name.text.trim().to_owned();
     if !name.is_empty() {
-        w.dispatch(Action::AddFriend(name));
+        w.dispatch(Action::Settings(SettingsAction::AddFriend(name)));
     }
 }
 
@@ -97,7 +97,7 @@ pub(super) fn no_friends(w: &Window) -> rune::El {
             Kind::Primary,
             |w| {
                 w.friends.add_name = TextEdit::new("");
-                w.dispatch(Action::OpenAddFriend);
+                w.dispatch(Action::Settings(SettingsAction::OpenAddFriend));
             },
         )));
     }
@@ -232,7 +232,7 @@ pub fn dialog(w: &Window) -> Option<rune::El> {
         "friends/dialog",
         panel,
         |w| {
-            w.dispatch(Action::CloseAddFriend);
+            w.dispatch(Action::Settings(SettingsAction::CloseAddFriend));
         },
     ))
 }

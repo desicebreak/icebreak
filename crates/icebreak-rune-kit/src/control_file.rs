@@ -3,7 +3,7 @@
 
 use std::{path::PathBuf, time::Duration};
 
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, PlaceAction, SettingsAction};
 use icebreak_protocol::chat::{ProfilePicture, ServerPicture};
 
 const EVERY: Duration = Duration::from_millis(500);
@@ -102,9 +102,11 @@ pub fn parse(command: &str) -> Command {
 }
 
 fn pick(kind: &str, path: PathBuf) -> Action {
-    let server = |kind| Action::PickServerPicture {
-        kind,
-        path: path.clone(),
+    let server = |kind| {
+        Action::Settings(SettingsAction::PickServerPicture {
+            kind,
+            path: path.clone(),
+        })
     };
     match kind {
         "icon" => server(ServerPicture::Icon),
@@ -113,14 +115,14 @@ fn pick(kind: &str, path: PathBuf) -> Action {
         "role-icon" => server(ServerPicture::RoleIcon),
         "emoji" => server(ServerPicture::Emoji),
         "sticker" => server(ServerPicture::Sticker),
-        "banner" => Action::PickProfilePicture {
+        "banner" => Action::Place(PlaceAction::PickProfilePicture {
             kind: ProfilePicture::Banner,
             path,
-        },
-        _ => Action::PickProfilePicture {
+        }),
+        _ => Action::Place(PlaceAction::PickProfilePicture {
             kind: ProfilePicture::Avatar,
             path,
-        },
+        }),
     }
 }
 
@@ -179,10 +181,10 @@ mod tests {
         ));
         assert!(matches!(
             parse("pick banner b.png"),
-            Command::Act(Action::PickProfilePicture {
+            Command::Act(Action::Place(PlaceAction::PickProfilePicture {
                 kind: ProfilePicture::Banner,
                 ..
-            })
+            }))
         ));
         assert!(matches!(parse("theme sakura"), Command::Theme(id) if id == "sakura"));
         assert!(matches!(parse("open"), Command::Open));

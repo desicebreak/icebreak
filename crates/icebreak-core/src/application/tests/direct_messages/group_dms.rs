@@ -8,7 +8,7 @@ fn friends_added_to_a_dm_make_a_group_that_opens() {
     let mut app = discord_dms(vec![]);
     let dm = "discord:@me:30".to_owned();
     app.dispatch(Action::SelectRoom(dm));
-    app.dispatch(Action::OpenAddPeople);
+    app.dispatch(Action::Place(PlaceAction::OpenAddPeople));
     let names = |app: &Application| -> Vec<String> {
         app.state
             .addable_friends()
@@ -17,22 +17,23 @@ fn friends_added_to_a_dm_make_a_group_that_opens() {
             .collect()
     };
     assert_eq!(names(&app), ["Ben", "Cara"], "Annie is here already");
-    app.dispatch(Action::AddPeopleQuery("c".into()));
+    app.dispatch(Action::Place(PlaceAction::AddPeopleQuery("c".into())));
     assert_eq!(names(&app), ["Cara"]);
     assert!(
-        app.dispatch(Action::AddPeople).is_empty(),
+        app.dispatch(Action::Place(PlaceAction::AddPeople))
+            .is_empty(),
         "nobody is chosen"
     );
-    app.dispatch(Action::ChoosePerson("4".into()));
-    app.dispatch(Action::ChoosePerson("3".into()));
-    app.dispatch(Action::ChoosePerson("3".into()));
+    app.dispatch(Action::Place(PlaceAction::ChoosePerson("4".into())));
+    app.dispatch(Action::Place(PlaceAction::ChoosePerson("3".into())));
+    app.dispatch(Action::Place(PlaceAction::ChoosePerson("3".into())));
     assert_eq!(app.state.add_people.as_ref().unwrap().chosen, ["4"]);
     assert!(matches!(
-        app.dispatch(Action::AddPeople).as_slice(),
+        app.dispatch(Action::Place(PlaceAction::AddPeople)).as_slice(),
         [Effect::Backend(Command::People(PeopleCommand::AddToGroup { room: None, users }))]
             if users == &["2", "4"]
     ));
-    app.dispatch(Action::ChoosePerson("3".into()));
+    app.dispatch(Action::Place(PlaceAction::ChoosePerson("3".into())));
     assert_eq!(
         app.state.add_people.as_ref().unwrap().chosen,
         ["4"],
@@ -62,10 +63,10 @@ fn friends_added_to_a_group_fill_it_to_ten() {
     let group = "discord:@me:31".to_owned();
     app.dispatch(Action::SelectRoom(group.clone()));
     assert_eq!(app.state.group_room(), 7, "three of ten are there");
-    app.dispatch(Action::OpenAddPeople);
-    app.dispatch(Action::ChoosePerson("4".into()));
+    app.dispatch(Action::Place(PlaceAction::OpenAddPeople));
+    app.dispatch(Action::Place(PlaceAction::ChoosePerson("4".into())));
     assert!(matches!(
-        app.dispatch(Action::AddPeople).as_slice(),
+        app.dispatch(Action::Place(PlaceAction::AddPeople)).as_slice(),
         [Effect::Backend(Command::People(PeopleCommand::AddToGroup { room: Some(room), users }))]
             if *room == group && users == &["4"]
     ));
@@ -75,7 +76,7 @@ fn friends_added_to_a_group_fill_it_to_ten() {
     let picker = app.state.add_people.as_ref().unwrap();
     assert!(!picker.adding);
     assert_eq!(picker.error.as_deref(), Some("Could not add them: no."));
-    app.dispatch(Action::AddPeople);
+    app.dispatch(Action::Place(PlaceAction::AddPeople));
     app.apply(Event::People(PeopleEvent::GroupChanged(Ok(group.clone()))));
     assert!(app.state.add_people.is_none());
     assert_eq!(
@@ -91,7 +92,9 @@ fn editing_a_group_dm_sends_only_changed_fields_and_closes_on_success() {
     let group = "discord:@me:31".to_owned();
 
     // A one-to-one DM has no Edit Group.
-    app.dispatch(Action::OpenGroupEdit("discord:@me:30".into()));
+    app.dispatch(Action::Place(PlaceAction::OpenGroupEdit(
+        "discord:@me:30".into(),
+    )));
     assert!(app.state.group_edit.is_none());
 
     // A group without a name of its own starts with the field empty and
@@ -102,22 +105,27 @@ fn editing_a_group_dm_sends_only_changed_fields_and_closes_on_success() {
             .menu_choices(&group)
             .contains(&MenuChoice::EditGroup)
     );
-    app.dispatch(Action::OpenGroupEdit(group.clone()));
+    app.dispatch(Action::Place(PlaceAction::OpenGroupEdit(group.clone())));
     let edit = app.state.group_edit.as_ref().unwrap();
     assert_eq!(edit.name, "");
     assert_eq!(edit.placeholder, "Hikers");
 
     // Saving with no changes closes without calling the backend.
-    assert!(app.dispatch(Action::SaveGroupEdit).is_empty());
+    assert!(
+        app.dispatch(Action::Place(PlaceAction::SaveGroupEdit))
+            .is_empty()
+    );
     assert!(app.state.group_edit.is_none());
 
     // Renaming and picking an icon reads the image for preview, then dispatches EditGroupDm.
     app.dispatch(Action::SelectRoom(group.clone()));
-    app.dispatch(Action::OpenGroupEdit(group.clone()));
-    app.dispatch(Action::GroupEditName("coup d'état".into()));
+    app.dispatch(Action::Place(PlaceAction::OpenGroupEdit(group.clone())));
+    app.dispatch(Action::Place(PlaceAction::GroupEditName(
+        "coup d'état".into(),
+    )));
     let icon_path = std::path::PathBuf::from("group.png");
     assert!(matches!(
-        app.dispatch(Action::GroupEditIcon(Some(icon_path.clone()))).as_slice(),
+        app.dispatch(Action::Place(PlaceAction::GroupEditIcon(Some(icon_path.clone())))).as_slice(),
         [Effect::Backend(Command::People(PeopleCommand::ReadGroupIcon(path)))]
             if *path == icon_path
     ));
@@ -137,7 +145,7 @@ fn editing_a_group_dm_sends_only_changed_fields_and_closes_on_success() {
     )));
     assert!(!app.state.group_edit.as_ref().unwrap().reading_icon);
     assert!(matches!(
-        app.dispatch(Action::SaveGroupEdit).as_slice(),
+        app.dispatch(Action::Place(PlaceAction::SaveGroupEdit)).as_slice(),
         [Effect::Backend(Command::People(PeopleCommand::EditGroupDm {
             room,
             name: Some(name),
@@ -156,7 +164,7 @@ fn editing_a_group_dm_sends_only_changed_fields_and_closes_on_success() {
     assert_eq!(edit.error.as_deref(), Some("nope"));
 
     // A successful save closes the editor.
-    app.dispatch(Action::SaveGroupEdit);
+    app.dispatch(Action::Place(PlaceAction::SaveGroupEdit));
     app.apply(Event::People(PeopleEvent::GroupEdited(Ok(()))));
     assert!(app.state.group_edit.is_none());
 }
@@ -166,21 +174,21 @@ fn closing_edit_group_with_changes_asks_to_discard_them() {
     let mut app = discord_dms(vec![]);
     let group = "discord:@me:31".to_owned();
     // Unchanged, it closes at once.
-    app.dispatch(Action::OpenGroupEdit(group.clone()));
-    app.dispatch(Action::CloseGroupEdit);
+    app.dispatch(Action::Place(PlaceAction::OpenGroupEdit(group.clone())));
+    app.dispatch(Action::Place(PlaceAction::CloseGroupEdit));
     assert!(app.state.group_edit.is_none());
 
-    app.dispatch(Action::OpenGroupEdit(group));
-    app.dispatch(Action::GroupEditIcon(None));
-    app.dispatch(Action::CloseGroupEdit);
+    app.dispatch(Action::Place(PlaceAction::OpenGroupEdit(group)));
+    app.dispatch(Action::Place(PlaceAction::GroupEditIcon(None)));
+    app.dispatch(Action::Place(PlaceAction::CloseGroupEdit));
     let edit = app.state.group_edit.as_ref().expect("it asks first");
     assert!(edit.discarding);
-    app.dispatch(Action::KeepEditingGroup);
+    app.dispatch(Action::Place(PlaceAction::KeepEditingGroup));
     let edit = app.state.group_edit.as_ref().unwrap();
     assert!(!edit.discarding);
     assert!(matches!(edit.icon, Some(None)), "the change is kept");
-    app.dispatch(Action::CloseGroupEdit);
-    app.dispatch(Action::DiscardGroupEdit);
+    app.dispatch(Action::Place(PlaceAction::CloseGroupEdit));
+    app.dispatch(Action::Place(PlaceAction::DiscardGroupEdit));
     assert!(app.state.group_edit.is_none());
 }
 
@@ -197,14 +205,14 @@ fn emptying_a_group_name_of_its_own_clears_it() {
         ..Default::default()
     }]);
     let group = "discord:@me:32".to_owned();
-    app.dispatch(Action::OpenGroupEdit(group.clone()));
+    app.dispatch(Action::Place(PlaceAction::OpenGroupEdit(group.clone())));
     let edit = app.state.group_edit.as_ref().unwrap();
     assert_eq!(edit.name, "Weekend");
     assert_eq!(edit.placeholder, "");
     assert!(edit.has_icon);
-    app.dispatch(Action::GroupEditName("  ".into()));
+    app.dispatch(Action::Place(PlaceAction::GroupEditName("  ".into())));
     assert!(matches!(
-        app.dispatch(Action::SaveGroupEdit).as_slice(),
+        app.dispatch(Action::Place(PlaceAction::SaveGroupEdit)).as_slice(),
         [Effect::Backend(Command::People(PeopleCommand::EditGroupDm {
             room,
             name: Some(name),
@@ -276,7 +284,7 @@ fn group_dm_owner_can_remove_members_and_transfer_ownership() {
     // Remove From Group asks nothing first, as in Discord's client, and its
     // failure shows as a notice.
     assert!(matches!(
-        app.dispatch(Action::RemoveFromGroup("2".into())).as_slice(),
+        app.dispatch(Action::Settings(SettingsAction::RemoveFromGroup("2".into()))).as_slice(),
         [Effect::Backend(Command::People(PeopleCommand::RemoveFromGroup { room, user }))]
             if *room == group && user == "2"
     ));
@@ -288,16 +296,21 @@ fn group_dm_owner_can_remove_members_and_transfer_ownership() {
         app.state.notice.as_deref(),
         Some("Could not remove them from the group: 403")
     );
-    assert!(app.dispatch(Action::RemoveFromGroup("3".into())).is_empty());
+    assert!(
+        app.dispatch(Action::Settings(SettingsAction::RemoveFromGroup(
+            "3".into()
+        )))
+        .is_empty()
+    );
 
     // Make Group Owner asks first, then dispatches the backend command.
-    app.dispatch(Action::AskPerson {
+    app.dispatch(Action::Settings(SettingsAction::AskPerson {
         user: "2".into(),
         ask: PersonAsk::TransferGroupOwnership,
         location: "ContextMenu",
-    });
+    }));
     assert!(matches!(
-        app.dispatch(Action::AnswerPerson(String::new())).as_slice(),
+        app.dispatch(Action::Settings(SettingsAction::AnswerPerson(String::new()))).as_slice(),
         [Effect::Backend(Command::People(PeopleCommand::TransferGroupOwnership { room, user }))]
             if *room == group && user == "2"
     ));
@@ -315,7 +328,7 @@ fn group_dm_owner_can_remove_members_and_transfer_ownership() {
 fn a_dm_search_closes_in_another_dm() {
     let mut app = discord_dms(vec![]);
     app.dispatch(Action::SelectRoom("discord:@me:30".into()));
-    app.dispatch(Action::Search("trip".into()));
+    app.dispatch(Action::Place(PlaceAction::Search("trip".into())));
     assert_eq!(app.state.search_place().as_deref(), Some("discord:@me:30"));
     app.dispatch(Action::SelectRoom("discord:@me:31".into()));
     assert!(app.state.search.is_none());

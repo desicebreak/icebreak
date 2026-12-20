@@ -28,7 +28,7 @@ pub const NO_SLOTS: &str =
     icebreak_text::i18n::later("This server does not have any open emoji slots!");
 
 /// Something done on Emoji. Upload Emoji chooses a file, which
-/// [`Action::PickServerPicture`] reads.
+/// [`SettingsAction::PickServerPicture`] reads.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EmojiInput {
     Rename {
@@ -43,7 +43,7 @@ pub enum EmojiInput {
 }
 
 /// Something done on Stickers. Upload Sticker opens the form, whose file
-/// [`Action::PickServerPicture`] reads.
+/// [`SettingsAction::PickServerPicture`] reads.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StickerInput {
     Upload,

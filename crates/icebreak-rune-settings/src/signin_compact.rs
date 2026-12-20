@@ -4,7 +4,7 @@
 //! device, so on a phone, which can't scan its own screen, the token leads;
 //! Discord's warning and the words around the token are the desktop's.
 
-use icebreak_app_state::{Action, DiscordLink};
+use icebreak_app_state::{Action, DiscordLink, SettingsAction};
 use icebreak_text::i18n::tr;
 use rune::{Align, El, ScrollSpec, col, text, text_input};
 
@@ -144,6 +144,6 @@ pub fn start_panel(w: &Window) -> El {
                 tr("Show the code")
             },
             Kind::Plain,
-            Some(|w: &mut Window| w.dispatch(Action::LinkDiscord)),
+            Some(|w: &mut Window| w.dispatch(Action::Settings(SettingsAction::LinkDiscord))),
         ))
 }

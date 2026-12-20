@@ -7,7 +7,7 @@
 use std::ffi::OsString;
 
 use icebreak_app_state::{
-    Action, AppState, Navigation,
+    Action, AppState, Navigation, OverlayAction, PlaceAction,
     discord::{self, DiscordRoute},
 };
 use icebreak_text::links;
@@ -89,11 +89,13 @@ pub fn discord_action(state: &AppState, link: &str) -> Option<Action> {
     let route = discord::discord_route(links::masked(link).unwrap_or(link))
         .filter(|route| state.opens_discord_route(route))?;
     Some(match route {
-        DiscordRoute::Invite { code } => Action::OpenInviteLink(code),
-        DiscordRoute::DirectMessages => Action::Navigate(Navigation::DirectMessages),
-        DiscordRoute::Server { guild } => {
-            Action::Navigate(Navigation::Server(discord::server_id(&guild)))
+        DiscordRoute::Invite { code } => Action::Place(PlaceAction::OpenInviteLink(code)),
+        DiscordRoute::DirectMessages => {
+            Action::Overlay(OverlayAction::Navigate(Navigation::DirectMessages))
         }
+        DiscordRoute::Server { guild } => Action::Overlay(OverlayAction::Navigate(
+            Navigation::Server(discord::server_id(&guild)),
+        )),
         DiscordRoute::Channel { guild, channel } => {
             Action::Open(discord::room_id(&guild, &channel))
         }
@@ -106,9 +108,11 @@ pub fn discord_action(state: &AppState, link: &str) -> Option<Action> {
             item: format!("d:{message}"),
         },
         DiscordRoute::User { user } => Action::ShowProfile { user, large: false },
-        DiscordRoute::Authorize { query } => Action::OpenOAuthLink(query),
-        DiscordRoute::Gift { code } => Action::OpenGiftLink(code),
-        DiscordRoute::Event { guild, event } => Action::OpenEventLink { guild, event },
+        DiscordRoute::Authorize { query } => Action::Place(PlaceAction::OpenOAuthLink(query)),
+        DiscordRoute::Gift { code } => Action::Place(PlaceAction::OpenGiftLink(code)),
+        DiscordRoute::Event { guild, event } => {
+            Action::Place(PlaceAction::OpenEventLink { guild, event })
+        }
         // Plugins aren't in the Rune window yet.
         DiscordRoute::PluginSignIn { .. } => return None,
     })

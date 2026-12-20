@@ -85,10 +85,10 @@ fn with_messages(messages: Vec<Arc<ChatMessage>>) -> Application {
 
 /// Clicks the message `item`'s button, giving what is sent, if anything.
 fn click(app: &mut Application, item: &str) -> Option<Interaction> {
-    let effects = app.dispatch(Action::UseButton {
+    let effects = app.dispatch(Action::Overlay(OverlayAction::UseButton {
         item: item.into(),
         custom_id: "approve".into(),
-    });
+    }));
     match effects.as_slice() {
         [Effect::Backend(Command::Apps(AppsCommand::Interact(interaction)))] => {
             Some(interaction.as_ref().clone())

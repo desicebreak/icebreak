@@ -1451,7 +1451,7 @@ category's goes in `channel_overrides`, keyed by its id rather than listed:
 `{"channel_overrides": {"<id>": {"muted": true, "mute_config":
 {"selected_time_window": 900, "end_time": "..."}}}}`. A mute for good is
 `selected_time_window` -1 and no end, as Discord's client sends it, and a
-level is `message_notifications`. `Action::ChangeNotifications` asks for a
+level is `message_notifications`. `PlaceAction::ChangeNotifications` asks for a
 change to a server, by its server id, or to a channel or category, by its
 room id: a mute for one of the DM menu's times, a level, or one of the
 server's switches. A server's menu and its header's dropdown offer the
@@ -1478,7 +1478,7 @@ Discord's do, built alike in `crates/icebreak-rune-people/src/menu/notify.rs`:
   category itself.
 
 A folder's menu changes its servers together, which Discord's own folder
-menu doesn't offer: `Action::ChangeNotifications` with the folder's id sends
+menu doesn't offer: `PlaceAction::ChangeNotifications` with the folder's id sends
 `ServerCommand::FolderNotifications`, one `PATCH
 /users/@me/guilds/settings` with the same partial settings for each server,
 `{"guilds": {"<id>": {"muted": true, "mute_config": {...}}, ...}}`, the

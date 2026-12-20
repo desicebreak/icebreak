@@ -6,7 +6,9 @@ use icebreak_model::chat::Presence;
 #[cfg(feature = "discord")]
 fn a_linked_discord_profile_loads_for_someone_not_listed() {
     let mut app = discord_server();
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::Open("discord:10:11".into()));
 
     let effects = app.dispatch(Action::ShowProfile {
@@ -47,7 +49,9 @@ fn a_linked_discord_profile_loads_for_someone_not_listed() {
 #[cfg(feature = "discord")]
 fn a_profiles_presence_comes_from_its_server() {
     let mut app = discord_server();
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::Open("discord:10:11".into()));
     app.dispatch(Action::ShowProfile {
         user: "4242".into(),
@@ -79,7 +83,9 @@ fn a_profiles_presence_comes_from_its_server() {
 #[test]
 fn matrix_profiles_show_what_the_member_list_knows() {
     let mut app = connected();
-    app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     app.dispatch(Action::SelectRoom("general".into()));
     app.apply(Event::People(PeopleEvent::Members {
         room: "general".into(),
@@ -127,7 +133,9 @@ fn matrix_profiles_show_what_the_member_list_knows() {
     app.dispatch(Action::SelectRoom("games".into()));
     assert!(app.state.profile.is_none(), "another room closes it");
 
-    app.dispatch(Action::Navigate(Navigation::DirectMessages));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::DirectMessages,
+    )));
     app.dispatch(Action::ShowDmProfile("dm".into()));
     let view = app.state.profile.as_ref().unwrap();
     assert!(view.large, "a DM's profile opens full size");

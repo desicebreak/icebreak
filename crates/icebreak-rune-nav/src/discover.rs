@@ -1,7 +1,7 @@
 //! Server Discovery screen (`DmScreen::Discover`) and Browse Channels screen
 //! (`AppState::browse`) for Community servers.
 
-use icebreak_app_state::{Action, DiscoverState};
+use icebreak_app_state::{Action, DiscoverState, OverlayAction};
 use icebreak_model::chat::DiscoverableServer;
 use icebreak_text::i18n::{self, later, tr};
 use rune::{Align, El, ScrollSpec, col, row, text, text_input};
@@ -29,7 +29,8 @@ impl WindowDiscover for Window {
         {
             let q = self.discover_ui.query.text.clone();
             self.discover_ui.told_query.clone_from(&q);
-            self.client.dispatch(Action::DiscoverQuery(q));
+            self.client
+                .dispatch(Action::Overlay(OverlayAction::DiscoverQuery(q)));
         }
     }
 }
@@ -81,7 +82,7 @@ pub fn discover_view(w: &Window, discover: Option<&DiscoverState>) -> El {
                 .on_edit(|w: &mut Window| &mut w.discover_ui.query)
                 .on_submit(|w: &mut Window, _| {
                     w.sync_discover();
-                    w.dispatch(Action::DiscoverSearch);
+                    w.dispatch(Action::Overlay(OverlayAction::DiscoverSearch));
                 }),
         )
         .child(small_button(
@@ -91,7 +92,7 @@ pub fn discover_view(w: &Window, discover: Option<&DiscoverState>) -> El {
             Kind::Primary,
             |w| {
                 w.sync_discover();
-                w.dispatch(Action::DiscoverSearch);
+                w.dispatch(Action::Overlay(OverlayAction::DiscoverSearch));
             },
         ));
 
@@ -106,7 +107,7 @@ pub fn discover_view(w: &Window, discover: Option<&DiscoverState>) -> El {
             } else {
                 Kind::Plain
             },
-            move |w| w.dispatch(Action::DiscoverCategory(id)),
+            move |w| w.dispatch(Action::Overlay(OverlayAction::DiscoverCategory(id))),
         ));
     }
 
@@ -145,7 +146,7 @@ pub fn discover_view(w: &Window, discover: Option<&DiscoverState>) -> El {
                 Kind::Plain,
                 move |w| {
                     if !loading {
-                        w.dispatch(Action::DiscoverMore);
+                        w.dispatch(Action::Overlay(OverlayAction::DiscoverMore));
                     }
                 },
             ));
@@ -217,7 +218,11 @@ fn guild_card(w: &Window, guild: &DiscoverableServer) -> El {
         .radius(10.0)
         .fill(look.raised)
         .hover(look.hover)
-        .on_press(move |w: &mut Window| w.dispatch(Action::OpenDiscoveredServer(id.clone())))
+        .on_press(move |w: &mut Window| {
+            w.dispatch(Action::Overlay(OverlayAction::OpenDiscoveredServer(
+                id.clone(),
+            )));
+        })
         .child(icon)
         .child(
             col()
@@ -246,6 +251,10 @@ fn guild_card(w: &Window, guild: &DiscoverableServer) -> El {
             format!("discover/join/{}", guild.id),
             if joined { tr("Open") } else { tr("Join") },
             if joined { Kind::Plain } else { Kind::Primary },
-            move |w| w.dispatch(Action::OpenDiscoveredServer(open.clone())),
+            move |w| {
+                w.dispatch(Action::Overlay(OverlayAction::OpenDiscoveredServer(
+                    open.clone(),
+                )));
+            },
         ))
 }

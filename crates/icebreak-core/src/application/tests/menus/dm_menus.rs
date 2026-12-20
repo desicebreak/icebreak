@@ -178,27 +178,29 @@ fn a_discord_dms_menu_manages_its_person_and_notifications() {
 
     // Muting goes to Discord; a menu that offers unmuting doesn't mute.
     assert!(
-        app.dispatch(Action::MuteDm {
+        app.dispatch(Action::Place(PlaceAction::MuteDm {
             room: dm.into(),
             muting: Muting::Minutes(15),
-        })
+        }))
         .is_empty()
     );
     assert!(matches!(
-        app.dispatch(Action::MuteDm { room: dm.into(), muting: Muting::Off }).as_slice(),
+        app.dispatch(Action::Place(PlaceAction::MuteDm { room: dm.into(), muting: Muting::Off })).as_slice(),
         [Effect::Backend(Command::Room(RoomCommand::Mute { room, muting: Muting::Off }))] if room == dm
     ));
 
     // A note loads, then saves; the dialog closes once Discord has it.
     app.apply(discord_event(snapshot(true, false, false, false)));
     assert!(matches!(
-        app.dispatch(Action::AskPerson { user: "2".into(), ask: PersonAsk::Note, location: "ContextMenu" }).as_slice(),
+        app.dispatch(Action::Settings(SettingsAction::AskPerson { user: "2".into(), ask: PersonAsk::Note, location: "ContextMenu" })).as_slice(),
         [Effect::Backend(Command::People(PeopleCommand::Note { user }))] if user == "2"
     ));
     assert_eq!(app.state.person_dialog.as_ref().unwrap().text, None);
     assert!(
-        app.dispatch(Action::AnswerPerson("early".into()))
-            .is_empty(),
+        app.dispatch(Action::Settings(SettingsAction::AnswerPerson(
+            "early".into()
+        )))
+        .is_empty(),
         "not before the note is here"
     );
     app.apply(Event::People(PeopleEvent::Note {
@@ -210,7 +212,7 @@ fn a_discord_dms_menu_manages_its_person_and_notifications() {
         Some("Likes tea")
     );
     assert!(matches!(
-        app.dispatch(Action::AnswerPerson(" Likes coffee ".into())).as_slice(),
+        app.dispatch(Action::Settings(SettingsAction::AnswerPerson(" Likes coffee ".into()))).as_slice(),
         [Effect::Backend(Command::People(PeopleCommand::SetNote { user, note }))]
             if user == "2" && note == "Likes coffee"
     ));
@@ -219,33 +221,35 @@ fn a_discord_dms_menu_manages_its_person_and_notifications() {
     ))));
     let dialog = app.state.person_dialog.as_ref().unwrap();
     assert!(!dialog.saving && dialog.error.as_deref() == Some("Discord refused"));
-    app.dispatch(Action::AnswerPerson("Likes coffee".into()));
+    app.dispatch(Action::Settings(SettingsAction::AnswerPerson(
+        "Likes coffee".into(),
+    )));
     app.apply(Event::People(PeopleEvent::PersonSaved(Ok(()))));
     assert_eq!(app.state.person_dialog, None);
 
     // The nickname starts from the one there is.
-    app.dispatch(Action::AskPerson {
+    app.dispatch(Action::Settings(SettingsAction::AskPerson {
         user: "2".into(),
         ask: PersonAsk::Nickname,
         location: "ContextMenu",
-    });
+    }));
     assert_eq!(
         app.state.person_dialog.as_ref().unwrap().text.as_deref(),
         Some("Annie")
     );
-    app.dispatch(Action::ClosePersonDialog);
+    app.dispatch(Action::Settings(SettingsAction::ClosePersonDialog));
 
     // Blocking asks first; ignoring doesn't.
     assert!(
-        app.dispatch(Action::AskPerson {
+        app.dispatch(Action::Settings(SettingsAction::AskPerson {
             user: "2".into(),
             ask: PersonAsk::Block,
             location: "ContextMenu",
-        })
+        }))
         .is_empty()
     );
     assert!(matches!(
-        app.dispatch(Action::AnswerPerson(String::new())).as_slice(),
+        app.dispatch(Action::Settings(SettingsAction::AnswerPerson(String::new()))).as_slice(),
         [Effect::Backend(Command::People(PeopleCommand::Relationship {
             user,
             change: RelationshipChange::Block,
@@ -254,11 +258,11 @@ fn a_discord_dms_menu_manages_its_person_and_notifications() {
     ));
     assert_eq!(app.state.person_dialog, None);
     assert!(matches!(
-        app.dispatch(Action::ChangeRelationship {
+        app.dispatch(Action::Settings(SettingsAction::ChangeRelationship {
             user: "2".into(),
             change: RelationshipChange::Ignore,
             location: "ContextMenu",
-        })
+        }))
         .as_slice(),
         [Effect::Backend(Command::People(
             PeopleCommand::Relationship { .. }
@@ -311,7 +315,9 @@ fn channel_favorites_navigate_without_crossing_to_the_source_server() {
             ..Default::default()
         })
         .collect();
-    app.dispatch(Action::Navigate(Navigation::Favorites));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Favorites,
+    )));
     assert_eq!(app.state.scoped_rooms().count(), 2);
     app.dispatch(Action::SelectRoom("discord:10:43".into()));
     assert_eq!(app.state.navigation, Navigation::Favorites);
@@ -322,10 +328,10 @@ fn channel_favorites_navigate_without_crossing_to_the_source_server() {
         MenuChoice::CopyLink,
         MenuChoice::CopyId
     ]));
-    let effects = app.dispatch(Action::FavoriteChannel {
+    let effects = app.dispatch(Action::Place(PlaceAction::FavoriteChannel {
         room: "discord:10:43".into(),
         favorite: false,
-    });
+    }));
     assert!(effects.iter().any(|effect| matches!(
         effect,
         Effect::Backend(Command::Room(RoomCommand::FavoriteChannel {

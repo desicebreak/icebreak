@@ -101,7 +101,9 @@ fn videos_play_in_the_open_room_until_it_closes() {
             .is_some_and(|video| video.room == "thread"),
         "the thread beside's video shows"
     );
-    app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     assert!(app.state.video.is_none(), "leaving the room stops it");
 }
 
@@ -303,7 +305,9 @@ fn the_viewer_steps_through_a_messages_images() {
         app.state.viewer.as_ref().unwrap().pictures[&2],
         Some(Err("gone"))
     );
-    app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     assert!(app.state.viewer.is_none(), "another room closes it");
 }
 
@@ -416,7 +420,9 @@ fn asks_once_for_the_pictures_on_screen() {
         "virtualized server icons are requested by the UI"
     );
     assert_eq!(
-        asked(app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())))),
+        asked(app.dispatch(Action::Overlay(OverlayAction::Navigate(
+            Navigation::Server("discord:10".into())
+        )))),
         ["ann.png"]
     );
     assert!(asked(app.apply(discord_event(snapshot("ann")))).is_empty());
@@ -499,7 +505,9 @@ fn voice_recording_starts_tracks_progress_cancels_and_sends() {
             ..Default::default()
         },
     ))));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     let open = |app: &mut Application, room: &str| {
         app.dispatch(Action::SelectRoom(room.into()));
         app.apply(Event::Room(RoomEvent::Timeline {

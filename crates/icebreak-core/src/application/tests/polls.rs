@@ -30,7 +30,9 @@ fn a_poll_is_made_in_discords_dialog_where_polls_may_go() {
             ..Default::default()
         },
     ))));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     let open = |app: &mut Application, room: &str| {
         app.dispatch(Action::SelectRoom(room.into()));
         app.apply(Event::Room(RoomEvent::Timeline {
@@ -252,9 +254,13 @@ fn votes_go_to_discord_and_the_window_lists_who_voted() {
     // Both counted votes haven't come, but the page came short.
     assert!(!app.state.more_reactors());
     // A vote isn't taken back from the window.
-    assert!(app.dispatch(Action::RemoveReactor("a".into())).is_empty());
+    assert!(
+        app.dispatch(Action::Picker(PickerAction::RemoveReactor("a".into())))
+            .is_empty()
+    );
     assert!(matches!(
-        app.dispatch(Action::ShowReactors("2".into())).as_slice(),
+        app.dispatch(Action::Picker(PickerAction::ShowReactors("2".into())))
+            .as_slice(),
         [Effect::Backend(Command::Room(RoomCommand::Voters {
             answer: 2,
             ..

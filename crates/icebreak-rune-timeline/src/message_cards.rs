@@ -2,7 +2,7 @@
 //! client shows it, and the thread it started.
 
 use icebreak_app_conversation::emoji_card::grouped;
-use icebreak_app_state::{Action, InlineInvite};
+use icebreak_app_state::{Action, InlineInvite, PlaceAction};
 use icebreak_model::chat::ThreadLink;
 use icebreak_text::i18n::{self, tr};
 use rune::{El, col, el, row, text};
@@ -118,7 +118,11 @@ fn invite(w: &Window, own: bool, code: &str) -> Option<El> {
                 format!("invite/accept/{code}"),
                 if member { tr("Joined") } else { tr("Join") },
                 Kind::Primary,
-                move |w| w.dispatch(Action::AcceptInlineInvite(accept.clone())),
+                move |w| {
+                    w.dispatch(Action::Place(PlaceAction::AcceptInlineInvite(
+                        accept.clone(),
+                    )));
+                },
             );
             let heading = if own {
                 tr("YOU SENT AN INVITE TO JOIN A SERVER")

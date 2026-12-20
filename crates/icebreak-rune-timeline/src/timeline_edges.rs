@@ -5,7 +5,7 @@
 //! and an empty conversation's opening.
 use icebreak_model::capability::Capability;
 
-use icebreak_app_state::{Action, AppState, PersonAsk, Relation};
+use icebreak_app_state::{Action, AppState, PersonAsk, Relation, SettingsAction};
 use icebreak_model::{chat::ChatMessage, network::Network};
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
@@ -342,11 +342,11 @@ fn relation_buttons(w: &Window, state: &AppState, person: &str) -> El {
     let ask = |ask: PersonAsk| {
         let user = user();
         move |w: &mut Window| {
-            w.dispatch(Action::AskPerson {
+            w.dispatch(Action::Settings(SettingsAction::AskPerson {
                 user: user.clone(),
                 ask,
                 location: "ContextMenu",
-            });
+            }));
         }
     };
     if state.is_blocked(person) {
@@ -357,11 +357,11 @@ fn relation_buttons(w: &Window, state: &AppState, person: &str) -> El {
             tr("Unblock"),
             Kind::Plain,
             move |w| {
-                w.dispatch(Action::ChangeRelationship {
+                w.dispatch(Action::Settings(SettingsAction::ChangeRelationship {
                     user: user.clone(),
                     change: icebreak_protocol::chat::RelationshipChange::Unblock,
                     location: "ContextMenu",
-                });
+                }));
             },
         ));
     }

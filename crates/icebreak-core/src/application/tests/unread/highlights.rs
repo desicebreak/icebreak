@@ -26,7 +26,9 @@ fn opening_a_channel_shows_the_messages_around_its_last_read_one() {
     };
     let mut app = connected();
     app.apply(unread_channel(true, 50));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     let effects = app.dispatch(Action::SelectRoom(general.into()));
     let open = effects.iter().position(
         |effect| matches!(effect, Effect::Backend(Command::Room(RoomCommand::Open(room))) if room == general),
@@ -110,7 +112,9 @@ fn a_matrix_room_divider_follows_its_read_receipt_once_loaded() {
             ..Default::default()
         }],
     })));
-    app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     app.dispatch(Action::SelectRoom("general".into()));
     let messages = |items: &[&str]| items.iter().map(|item| message(item, false)).collect();
     // The receipt's message isn't loaded: Matrix can't tell where it is,
@@ -147,7 +151,9 @@ fn replies_to_this_account_are_highlighted_while_new_and_mentions_always() {
     };
     let mut app = connected();
     app.apply(unread_channel(true, 103));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom(general.into()));
     // The backend answers the messages around the last read one from
     // what it kept, which reaches it.
@@ -268,7 +274,9 @@ fn the_thread_beside_highlights_new_replies_from_its_own_read_point() {
     };
     let mut app = connected();
     app.apply(snapshot(6));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom("discord:10:21".into()));
     app.dispatch(Action::OpenAside("discord:10:30".into()));
     show(&mut app, &["d:4", "d:5", "d:6", "d:7"]);

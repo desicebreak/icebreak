@@ -1,7 +1,7 @@
 //! Servers: server dialogs, channel and server settings, boosts, onboarding, discover, forums, threads, members, MFA and sign-in.
 
 use icebreak_app_admin::prelude::*;
-use icebreak_app_state::{Action, ChannelAsk, INVITE_AGES, INVITE_USES};
+use icebreak_app_state::{Action, ChannelAsk, INVITE_AGES, INVITE_USES, PlaceAction};
 use rune::{El, TextEdit, Tx};
 
 use crate::server_dialogs;
@@ -24,14 +24,14 @@ pub fn escape(w: &mut Window, layer: Layer) -> bool {
     let state = w.client.state();
     let action = if let Some(edit) = &state.group_edit {
         if edit.discarding {
-            Action::KeepEditingGroup
+            Action::Place(PlaceAction::KeepEditingGroup)
         } else {
-            Action::CloseGroupEdit
+            Action::Place(PlaceAction::CloseGroupEdit)
         }
     } else if state.move_sync.is_some() {
-        Action::AnswerMoveSync(None)
+        Action::Place(PlaceAction::AnswerMoveSync(None))
     } else if state.server_privacy.is_some() {
-        Action::CloseServerPrivacy
+        Action::Place(PlaceAction::CloseServerPrivacy)
     } else {
         return false;
     };
@@ -144,7 +144,7 @@ impl WindowAreaServers for Window {
                 if ui.group_name.text != ui.told_group_name {
                     let next = ui.group_name.text.clone();
                     ui.told_group_name.clone_from(&next);
-                    self.dispatch(Action::GroupEditName(next));
+                    self.dispatch(Action::Place(PlaceAction::GroupEditName(next)));
                 }
                 false
             }

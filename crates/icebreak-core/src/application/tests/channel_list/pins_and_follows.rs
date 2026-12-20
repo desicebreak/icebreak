@@ -28,10 +28,10 @@ fn server_channels_pin_to_the_top_as_discords_client_pins_them() {
         "a category"
     );
     assert!(
-        app.dispatch(Action::PinChannel {
+        app.dispatch(Action::Place(PlaceAction::PinChannel {
             room: "discord:10:11".into(),
             pinned: false,
-        })
+        }))
         .is_empty(),
         "it isn't pinned"
     );
@@ -39,10 +39,10 @@ fn server_channels_pin_to_the_top_as_discords_client_pins_them() {
     // A channel without an override pins with the opt-in flag too; one with
     // keeps its other flags.
     let pin = |app: &mut Application, room: &str, pinned| {
-        let effects = app.dispatch(Action::PinChannel {
+        let effects = app.dispatch(Action::Place(PlaceAction::PinChannel {
             room: room.into(),
             pinned,
-        });
+        }));
         match effects.as_slice() {
             [Effect::Backend(Command::Room(RoomCommand::PinChannel { room: sent, flags }))]
                 if sent == room =>
@@ -81,10 +81,10 @@ fn server_channels_pin_to_the_top_as_discords_client_pins_them() {
         "its other flags stay"
     );
     assert!(
-        app.dispatch(Action::PinChannel {
+        app.dispatch(Action::Place(PlaceAction::PinChannel {
             room: "discord:10:13".into(),
             pinned: true,
-        })
+        }))
         .is_empty(),
         "already pinned"
     );
@@ -95,7 +95,9 @@ fn a_community_server_lists_only_the_channels_followed_as_discords_client_does()
     use MenuChoice::*;
     use icebreak_discord_proto::notifications::Override;
     let mut app = discord_server();
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom("discord:10:11".into()));
     let listed = |app: &Application| {
         app.state
@@ -123,10 +125,10 @@ fn a_community_server_lists_only_the_channels_followed_as_discords_client_does()
         });
     };
     let follow = |app: &mut Application, room: &str, follow| match app
-        .dispatch(Action::FollowChannel {
+        .dispatch(Action::Place(PlaceAction::FollowChannel {
             room: room.into(),
             follow,
-        })
+        }))
         .as_slice()
     {
         [Effect::Backend(Command::Room(RoomCommand::FollowChannel { room: sent, flags }))]
@@ -163,7 +165,7 @@ fn a_community_server_lists_only_the_channels_followed_as_discords_client_does()
     );
     // Turning it off with none followed follows every channel she sees.
     assert!(matches!(
-        app.dispatch(Action::ShowAllChannels { server: "discord:10".into(), show: false }).as_slice(),
+        app.dispatch(Action::Place(PlaceAction::ShowAllChannels { server: "discord:10".into(), show: false })).as_slice(),
         [Effect::Backend(Command::Server(ServerCommand::ShowAllChannels { server, flags: 16384, follow }))]
             if server == "discord:10"
                 && *follow == [("11".into(), 4096), ("12".into(), 4096), ("13".into(), 4096), ("14".into(), 4096)]
@@ -220,15 +222,15 @@ fn a_community_server_lists_only_the_channels_followed_as_discords_client_does()
     assert_eq!(follow(&mut app, "discord:10:11", true), None, "followed");
     // Turning it back on keeps what she follows; off again follows nothing more.
     assert!(matches!(
-        app.dispatch(Action::ShowAllChannels { server: "discord:10".into(), show: true }).as_slice(),
+        app.dispatch(Action::Place(PlaceAction::ShowAllChannels { server: "discord:10".into(), show: true })).as_slice(),
         [Effect::Backend(Command::Server(ServerCommand::ShowAllChannels { flags: 1, follow, .. }))]
             if follow.is_empty()
     ));
     assert!(
-        app.dispatch(Action::ShowAllChannels {
+        app.dispatch(Action::Place(PlaceAction::ShowAllChannels {
             server: "discord:10".into(),
             show: false
-        })
+        }))
         .is_empty(),
         "already off"
     );
@@ -262,7 +264,9 @@ fn a_community_server_lists_only_the_channels_followed_as_discords_client_does()
 fn browse_channels_ticks_the_channels_followed_as_discords_client_does() {
     use icebreak_discord_proto::notifications::Override;
     let mut app = discord_server();
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom("discord:10:11".into()));
     let settings = |app: &mut Application, server_flags: u64, flags: &[(&str, u64)]| {
         let flags: Vec<(String, u64)> = flags
@@ -292,17 +296,17 @@ fn browse_channels_ticks_the_channels_followed_as_discords_client_does() {
             .collect()
     }
     let tick = |app: &mut Application, room: &str, follow| {
-        app.dispatch(Action::BrowseFollow {
+        app.dispatch(Action::Overlay(OverlayAction::BrowseFollow {
             room: room.into(),
             follow,
-        })
+        }))
     };
-    app.dispatch(Action::BrowseChannels);
+    app.dispatch(Action::Overlay(OverlayAction::BrowseChannels));
     assert!(app.state.browse.is_none(), "not a Community server");
 
     // With Show All Channels on and none followed, every box is ticked.
     settings(&mut app, 0, &[]);
-    app.dispatch(Action::BrowseChannels);
+    app.dispatch(Action::Overlay(OverlayAction::BrowseChannels));
     assert_eq!(app.state.selected, None, "in place of the conversation");
     let browse = app.state.browse.as_ref().unwrap();
     assert_eq!(browse.server, "discord:10");
@@ -380,7 +384,9 @@ fn browse_channels_ticks_the_channels_followed_as_discords_client_does() {
     // A conversation, or another place, takes its place.
     app.dispatch(Action::SelectRoom("discord:10:11".into()));
     assert!(app.state.browse.is_none());
-    app.dispatch(Action::BrowseChannels);
-    app.dispatch(Action::Navigate(Navigation::DirectMessages));
+    app.dispatch(Action::Overlay(OverlayAction::BrowseChannels));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::DirectMessages,
+    )));
     assert!(app.state.browse.is_none());
 }

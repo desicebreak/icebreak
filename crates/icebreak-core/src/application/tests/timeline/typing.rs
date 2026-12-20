@@ -103,7 +103,9 @@ fn a_discord_dms_typing_outlives_a_room_switch_and_a_matrix_ones_doesnt() {
     typing_in(&mut app, discord, &["Sam"]);
     typing_in(&mut app, "dm", &["Bob"]);
     // Discord says who types in every channel, Matrix only in the open one.
-    app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     app.dispatch(Action::SelectRoom("general".into()));
     assert_eq!(app.state.selected.as_deref(), Some("general"));
     assert_eq!(typing_dms(&app), [discord]);
@@ -120,7 +122,9 @@ fn a_matrix_dms_typing_goes_as_its_room_closes_and_a_late_word_marks_nothing() {
     assert_eq!(typing_dms(&app), ["dm"]);
     // The Friends screen closes the room with none opening after it, and
     // Matrix stops saying who types there: no word that Bob stopped comes.
-    app.dispatch(Action::OpenDmScreen(DmScreen::Friends));
+    app.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
+        DmScreen::Friends,
+    )));
     assert_eq!(app.state.selected, None);
     assert!(typing_dms(&app).is_empty());
     // A word Matrix sent before it stopped, arriving late, marks nothing.
@@ -148,7 +152,9 @@ fn signing_out_of_discord_forgets_who_types_there() {
 fn members_belong_to_the_selected_text_room() {
     let mut app = connected();
     assert!(!app.state.lists_members(), "one-to-one DMs list no members");
-    app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     assert!(app.state.lists_members() && app.state.members.is_none());
     let member = ChatMember {
         bot: false,
@@ -381,11 +387,13 @@ fn only_an_answer_only_this_account_sees_is_dismissed() {
         messages: timeline(vec![message("d:4", false), ephemeral]),
     }));
     assert!(
-        app.dispatch(Action::DismissEphemeral("d:4".into()))
-            .is_empty()
+        app.dispatch(Action::Overlay(OverlayAction::DismissEphemeral(
+            "d:4".into()
+        )))
+        .is_empty()
     );
     assert!(matches!(
-        app.dispatch(Action::DismissEphemeral("d:5".into())).as_slice(),
+        app.dispatch(Action::Overlay(OverlayAction::DismissEphemeral("d:5".into()))).as_slice(),
         [Effect::Backend(Command::Apps(AppsCommand::DismissEphemeral { room, item }))]
             if room == "dm" && item == "d:5"
     ));

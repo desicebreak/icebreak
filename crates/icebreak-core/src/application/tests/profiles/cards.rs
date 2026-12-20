@@ -86,7 +86,9 @@ fn a_profile_card_messages_its_person_in_their_dm() {
     };
     let mut app = new_application();
     app.apply(discord_event(snapshot(&[("30", "2")])));
-    app.dispatch(Action::OpenDmScreen(DmScreen::Friends));
+    app.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
+        DmScreen::Friends,
+    )));
 
     let ready = |app: &mut Application, room: &str| {
         app.apply(Event::Room(RoomEvent::Timeline {
@@ -139,7 +141,9 @@ fn a_profile_card_messages_its_person_in_their_dm() {
 
     // Without a DM, one starts, and the message goes once it opens; another
     // DM opening first gets nothing.
-    app.dispatch(Action::OpenDmScreen(DmScreen::Friends));
+    app.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
+        DmScreen::Friends,
+    )));
     assert!(matches!(
         app.dispatch(message("3", "hi Bob")).as_slice(),
         [Effect::Backend(Command::People(PeopleCommand::StartDm { id, discord: true }))] if id == "3"
@@ -157,7 +161,9 @@ fn a_profile_card_messages_its_person_in_their_dm() {
     assert!(app.pending_message.is_none());
 
     // Leaving the DM before it's ready drops the message.
-    app.dispatch(Action::OpenDmScreen(DmScreen::Friends));
+    app.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
+        DmScreen::Friends,
+    )));
     app.dispatch(message("3", "hi"));
     app.dispatch(Action::Open("discord:@me:30".into()));
     assert!(!sends(

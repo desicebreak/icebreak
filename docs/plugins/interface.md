@@ -214,7 +214,7 @@ application, and a change applies where Icebreak already builds that part:
   from what it draws in the `menu.message` and `menu.user` slots
   ([Slots](#slots)).
 - **Choosing a plugin's row.** `choose` checks for the `plugin/` prefix
-  before anything else and sends `Action::PluginInput(Input::Menu)`, carrying
+  before anything else and sends `OverlayAction::PluginInput(Input::Menu)`, carrying
   the row's target and its action. No `Effect` carries it back: `plugin_input`
   in [`dispatch/actions/overlays.rs`](../../crates/icebreak-core/src/application/dispatch/actions/overlays.rs) hands it
   to `PluginState::deliver`, which sends `Request::Input` down the pipe, and

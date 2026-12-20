@@ -33,7 +33,9 @@ fn failed_sends_keep_the_draft_and_newer_drafts_survive_confirmation() {
     }));
     assert_eq!(app.state.draft(), "Next message");
     assert!(app.state.sending.is_none());
-    app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     app.dispatch(Action::SetDraft("Other room draft".into()));
     app.apply(Event::Room(RoomEvent::SendResult {
         room: "dm".into(),

@@ -2,7 +2,7 @@
 //! opening their card, what it tells of (a pin with links to the message
 //! and the pinned messages), then when.
 
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, PlaceAction};
 use icebreak_model::chat::{ChatMessage, Notice, NoticeKind};
 use icebreak_text::i18n::tr;
 use rune::{El, Link, Span, rich, row};
@@ -214,7 +214,7 @@ fn follow(w: &mut Window, id: &str) {
         w.dispatch(Action::ShowPins(true));
     } else if id == EDIT_GROUP {
         if let Some(room) = w.client.state().selected.clone() {
-            w.dispatch(Action::OpenGroupEdit(room));
+            w.dispatch(Action::Place(PlaceAction::OpenGroupEdit(room)));
         }
     } else if let Some(user) = id.strip_prefix(USER) {
         w.dispatch(Action::ShowProfile {

@@ -1,7 +1,7 @@
 //! My Account: this account's card with its profile and status, reconnect
 //! and sign out; and Discord's "Change your username" dialog over Settings.
 
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, PlaceAction, SettingsAction};
 use icebreak_text::i18n::tr;
 use rune::{El, TextEdit, col, row, text};
 
@@ -39,7 +39,7 @@ fn edit_username(w: &mut Window) {
     w.areas.profile.username_text = TextEdit::new(current);
     w.areas.profile.password_text = TextEdit::new("").secure();
     w.areas.profile.username = Some(UsernameDraft { submitted: false });
-    w.dispatch(Action::ClearUsernameError);
+    w.dispatch(Action::Place(PlaceAction::ClearUsernameError));
 }
 
 /// It stays open while Discord answers, as Discord's does.
@@ -48,7 +48,7 @@ fn cancel_username(w: &mut Window) {
         return;
     }
     w.areas.profile.username = None;
-    w.dispatch(Action::ClearUsernameError);
+    w.dispatch(Action::Place(PlaceAction::ClearUsernameError));
 }
 
 /// Escape closes the username dialog.
@@ -70,10 +70,10 @@ fn save_username(w: &mut Window) {
         return;
     }
     draft.submitted = true;
-    let action = Action::ChangeUsername {
+    let action = Action::Place(PlaceAction::ChangeUsername {
         username: ui.username_text.text.clone(),
         password: ui.password_text.text.clone(),
-    };
+    });
     w.dispatch(action);
 }
 
@@ -204,7 +204,7 @@ pub(super) fn page(w: &Window) -> El {
             Kind::Plain,
             |w| {
                 w.settings.open = false;
-                w.dispatch(Action::EditProfile);
+                w.dispatch(Action::Place(PlaceAction::EditProfile));
             },
         ));
     }
@@ -243,7 +243,7 @@ pub(super) fn page(w: &Window) -> El {
                 Kind::Plain,
                 |w| {
                     w.settings.open = false;
-                    w.dispatch(Action::OpenStatusEditor);
+                    w.dispatch(Action::Settings(SettingsAction::OpenStatusEditor));
                 },
             )),
         ));

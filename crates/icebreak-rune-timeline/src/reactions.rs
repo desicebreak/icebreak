@@ -5,7 +5,7 @@
 
 use std::ops::Range;
 
-use icebreak_app_state::{Action, ReactionsWindow};
+use icebreak_app_state::{Action, PickerAction, ReactionsWindow};
 use icebreak_text::i18n::tr;
 use rune::{El, GrowthSpec, ScrollSpec, col, el, row, text};
 
@@ -112,7 +112,9 @@ pub fn view(w: &Window, window: &ReactionsWindow) -> El {
                 .radius(6.0)
                 .hover(look.hover)
                 .child(text("×").font(type_::TITLE).color(look.secondary))
-                .on_press(|w: &mut Window| w.dispatch(Action::CloseReactions)),
+                .on_press(|w: &mut Window| {
+                    w.dispatch(Action::Picker(PickerAction::CloseReactions));
+                }),
         );
     let card = col()
         .key("reactions/window")
@@ -147,7 +149,9 @@ pub fn view(w: &Window, window: &ReactionsWindow) -> El {
                 .h_full()
                 .absolute(0.0, 0.0)
                 .fill(rgb(0x000000).alpha(0.55))
-                .on_press(|w: &mut Window| w.dispatch(Action::CloseReactions)),
+                .on_press(|w: &mut Window| {
+                    w.dispatch(Action::Picker(PickerAction::CloseReactions));
+                }),
         )
         .child(el().w_full().h_full().center().child(card))
 }
@@ -186,7 +190,9 @@ fn pill(w: &Window, chosen: bool, name: String, count: usize, key: String) -> El
                 .truncate(),
         )
         .child(text(count.to_string()).font(type_::NAME).color(look.text))
-        .on_press(move |w: &mut Window| w.dispatch(Action::ShowReactors(key.clone())))
+        .on_press(move |w: &mut Window| {
+            w.dispatch(Action::Picker(PickerAction::ShowReactors(key.clone())));
+        })
 }
 
 /// A person who reacted, with Remove Reaction for their own (or anyone's, as a
@@ -243,7 +249,9 @@ fn person(w: &Window, index: usize) -> El {
                 .radius(6.0)
                 .hover(look.hover)
                 .child(text("×").font(type_::TITLE).color(look.secondary))
-                .on_press(move |w: &mut Window| w.dispatch(Action::RemoveReactor(user.clone()))),
+                .on_press(move |w: &mut Window| {
+                    w.dispatch(Action::Picker(PickerAction::RemoveReactor(user.clone())));
+                }),
         );
     }
     line
@@ -266,7 +274,7 @@ impl WindowReactions for Window {
         if window.loading || !state.more_reactors() || range.end + 2 < window.people.len() {
             return false;
         }
-        self.dispatch(Action::MoreReactors);
+        self.dispatch(Action::Picker(PickerAction::MoreReactors));
         false
     }
 

@@ -4,7 +4,7 @@
 
 use icebreak_app_account::prelude::*;
 use icebreak_app_admin::prelude::*;
-use icebreak_app_state::{Action, ChannelAsk, ChannelDialog, POST_TAGS};
+use icebreak_app_state::{Action, ChannelAsk, ChannelDialog, POST_TAGS, PlaceAction};
 use icebreak_model::chat::{ChannelKind, ChannelSettings, Permission};
 use icebreak_text::i18n::{self, tr};
 use rune::{Align, El, col, row, text, text_input};
@@ -202,7 +202,7 @@ pub fn channel_modal(w: &Window, asked: &ChannelDialog) -> El {
             "channel-dialog/cancel",
             tr("Cancel"),
             Kind::Plain,
-            Some(|w| w.dispatch(Action::CloseChannelDialog)),
+            Some(|w| w.dispatch(Action::Place(PlaceAction::CloseChannelDialog))),
         ),
         button(
             look,
@@ -221,7 +221,7 @@ pub fn channel_modal(w: &Window, asked: &ChannelDialog) -> El {
         "channel-dialog/",
         WIDE,
         &title,
-        |w| w.dispatch(Action::CloseChannelDialog),
+        |w| w.dispatch(Action::Place(PlaceAction::CloseChannelDialog)),
         body,
         buttons,
     )
@@ -238,7 +238,7 @@ fn save(w: &mut Window) {
     }
     if matches!(asked.ask, ChannelAsk::EditThreadTags(_)) {
         let tags = w.areas.servers.tags.clone();
-        w.dispatch(Action::SaveThreadTags(tags));
+        w.dispatch(Action::Place(PlaceAction::SaveThreadTags(tags)));
         return;
     }
     let kind = if w.servers_ui.channel_kind == ChannelKind::Voice {
@@ -250,5 +250,5 @@ fn save(w: &mut Window) {
         name: w.servers_ui.channel_name.text.clone(),
         ..Default::default()
     };
-    w.dispatch(Action::SaveChannel { kind, settings });
+    w.dispatch(Action::Place(PlaceAction::SaveChannel { kind, settings }));
 }

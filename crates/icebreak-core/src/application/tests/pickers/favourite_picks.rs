@@ -41,14 +41,16 @@ fn the_sticker_picker_lists_the_servers_own_stickers_from_discord() {
     }
     // Open the fake's channel, then the sticker picker as the button does.
     for action in [
-        Action::Navigate(Navigation::Server(discord::server_id(guild))),
+        Action::Overlay(OverlayAction::Navigate(Navigation::Server(
+            discord::server_id(guild),
+        ))),
         Action::SelectRoom(discord::room_id(guild, general)),
     ] {
         let effects = app.dispatch(action);
         send(&backend, effects);
     }
     // READY gave the server's stickers, which list as the picker opens.
-    let opened = app.dispatch(Action::OpenStickers);
+    let opened = app.dispatch(Action::Picker(PickerAction::OpenStickers));
     send(&backend, opened);
     // Discord's answer, applied as the window applies it.
     let server_stickers = |app: &Application| {
@@ -216,7 +218,7 @@ fn another_servers_emoji_and_stickers_need_the_channels_leave() {
     }));
     let other_usable = |app: &mut Application, room: &str| {
         app.dispatch(Action::SelectRoom(room.into()));
-        app.dispatch(Action::OpenStickers);
+        app.dispatch(Action::Picker(PickerAction::OpenStickers));
         let emoji = app
             .emoji_sets()
             .into_iter()
@@ -229,10 +231,12 @@ fn another_servers_emoji_and_stickers_need_the_channels_leave() {
             .into_iter()
             .find(|collection| collection.id == "30")
             .map(|collection| collection.stickers[0].usable);
-        app.dispatch(Action::CloseStickers);
+        app.dispatch(Action::Picker(PickerAction::CloseStickers));
         (emoji, sticker)
     };
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     assert_eq!(
         other_usable(&mut app, "discord:10:21"),
         (Some(true), Some(true)),
@@ -312,7 +316,9 @@ fn an_emoji_star_keeps_the_discord_accounts_favourites() {
     };
     // A star puts it last, and Discord keeps them all, in that order.
     assert_eq!(
-        saved(app.dispatch(Action::FavoriteEmoji("1400000000000000300".into()))),
+        saved(app.dispatch(Action::Picker(PickerAction::FavoriteEmoji(
+            "1400000000000000300".into()
+        )))),
         Some(vec![
             "skull_crossbones".to_owned(),
             "1400000000000000300".to_owned()
@@ -324,13 +330,15 @@ fn an_emoji_star_keeps_the_discord_accounts_favourites() {
     );
     // Starred again, it goes.
     assert_eq!(
-        saved(app.dispatch(Action::FavoriteEmoji("skull_crossbones".into()))),
+        saved(app.dispatch(Action::Picker(PickerAction::FavoriteEmoji(
+            "skull_crossbones".into()
+        )))),
         Some(vec!["1400000000000000300".to_owned()])
     );
     // Discord keeps 250 at most, as its client says.
     app.state.discord_emojis.favorites = (0..250).map(|index| index.to_string()).collect();
     assert_eq!(
-        saved(app.dispatch(Action::FavoriteEmoji("joy".into()))),
+        saved(app.dispatch(Action::Picker(PickerAction::FavoriteEmoji("joy".into())))),
         None
     );
     assert_eq!(app.state.discord_emojis.favorites.len(), 250);
@@ -418,7 +426,7 @@ fn a_sticker_star_is_the_discord_accounts_and_stops_at_its_limit() {
     // A star puts it last among the account's, and only there: another
     // client's unstar takes it away here too.
     assert_eq!(
-        saved(app.dispatch(Action::FavoriteSticker("7".into()))),
+        saved(app.dispatch(Action::Picker(PickerAction::FavoriteSticker("7".into())))),
         Some(vec!["5".to_owned(), "7".to_owned()])
     );
     assert!(app.state.stickers.favorites.is_empty());
@@ -433,7 +441,7 @@ fn a_sticker_star_is_the_discord_accounts_and_stops_at_its_limit() {
     // Discord's client refuses one past 250, and says so.
     app.state.stickers.discord_favorites = (1000..1250).map(|index| index.to_string()).collect();
     assert_eq!(
-        saved(app.dispatch(Action::FavoriteSticker("7".into()))),
+        saved(app.dispatch(Action::Picker(PickerAction::FavoriteSticker("7".into())))),
         None
     );
     assert_eq!(app.state.stickers.discord_favorites.len(), 250);

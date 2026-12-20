@@ -5,7 +5,7 @@ use icebreak_app_account::prelude::*;
 use icebreak_app_plugins::prelude::*;
 use std::{collections::BTreeSet, sync::Arc};
 
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, OverlayAction};
 use icebreak_model::chat::Permission;
 use icebreak_plugins_ui::{
     Input, Manifest,
@@ -364,12 +364,12 @@ impl WindowPluginsLookOn for Window {
             return;
         };
         if let Some((plugin, action)) = overrides.chosen(id) {
-            self.dispatch(Action::PluginInput(Input::Menu {
+            self.dispatch(Action::Overlay(OverlayAction::PluginInput(Input::Menu {
                 plugin: plugin.id.clone(),
                 action: action.to_owned(),
                 target: about.to_owned(),
                 emoji: emoji.map(Box::new),
-            }));
+            })));
         }
     }
 
