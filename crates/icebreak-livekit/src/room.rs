@@ -74,6 +74,20 @@ pub enum RoomEvent {
     ParticipantLeft {
         identity: String,
     },
+    /// Someone published a track, which comes as `TrackSubscribed` or
+    /// `VideoSubscribed` once received. Their tracks come before their
+    /// `ParticipantJoined`.
+    TrackPublished {
+        identity: String,
+        sid: String,
+        source: TrackSource,
+    },
+    /// A track was unpublished, or its participant left: each of theirs
+    /// comes before their `ParticipantLeft`.
+    TrackUnpublished {
+        identity: String,
+        sid: String,
+    },
     /// A remote audio track is being received.
     TrackSubscribed {
         track: RemoteAudioTrack,
@@ -115,6 +129,14 @@ impl std::fmt::Debug for RoomEvent {
         match self {
             Self::ParticipantJoined { identity } => write!(f, "ParticipantJoined({identity})"),
             Self::ParticipantLeft { identity } => write!(f, "ParticipantLeft({identity})"),
+            Self::TrackPublished {
+                identity,
+                sid,
+                source,
+            } => write!(f, "TrackPublished({sid} {source:?} from {identity})"),
+            Self::TrackUnpublished { identity, sid } => {
+                write!(f, "TrackUnpublished({sid} from {identity})")
+            }
             Self::TrackSubscribed { track } => {
                 write!(
                     f,
@@ -171,6 +193,9 @@ pub(crate) struct Shared {
     /// What this side publishes, which resuming reports back.
     pub(crate) tracks: Mutex<Vec<(str0m::media::Mid, proto::TrackPublishedResponse)>>,
     pub(crate) auto_subscribe: bool,
+    /// The tracks this side unsubscribed from, though it subscribes to
+    /// everything, which resuming reports back.
+    pub(crate) declined: Mutex<std::collections::HashSet<String>>,
     /// Set by [`Room::close`], for every session the room has: the signal
     /// closing then isn't a fault.
     closed: Arc<AtomicBool>,
@@ -202,6 +227,7 @@ impl Shared {
             subscriber_sdp: Mutex::new(None),
             tracks: Mutex::new(Vec::new()),
             auto_subscribe,
+            declined: Mutex::default(),
             closed,
         }
     }
@@ -444,6 +470,30 @@ impl Room {
         );
         self.current.add_track(&track);
         Ok(track)
+    }
+
+    /// Subscribes to a published track, or unsubscribes from it, by its
+    /// sid. Every track is subscribed as it's published; one unsubscribed
+    /// stays so across resuming, but not after joining again, when every
+    /// track has a new sid.
+    pub async fn set_subscribed(&self, sid: &str, subscribed: bool) {
+        let shared = self.current.shared();
+        {
+            let mut declined = lock(&shared.declined);
+            if subscribed {
+                declined.remove(sid);
+            } else {
+                declined.insert(sid.to_owned());
+            }
+        }
+        shared
+            .signal
+            .send(Request::Subscription(proto::UpdateSubscription {
+                track_sids: vec![sid.to_owned()],
+                subscribe: subscribed,
+                participant_tracks: Vec::new(),
+            }))
+            .await;
     }
 
     /// Drops the signal connection as a network fault would, so the room

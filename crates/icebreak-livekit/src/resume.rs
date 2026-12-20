@@ -133,7 +133,7 @@ async fn connected(mut ice: watch::Receiver<bool>) -> Result<(), Error> {
 
 /// The session as this side has it: the subscriber's last negotiation, the
 /// published tracks, and which tracks it wants. With auto-subscribe on it
-/// wants every track, and with it off none, so no track is an exception.
+/// wants every track but those it declined, and with it off none.
 fn sync_state(shared: &Shared) -> proto::SyncState {
     let description = |r#type: &str, sdp: String| proto::SessionDescription {
         r#type: r#type.to_owned(),
@@ -146,7 +146,11 @@ fn sync_state(shared: &Shared) -> proto::SyncState {
         offer: offer.map(|sdp| description("offer", sdp)),
         answer: answer.map(|sdp| description("answer", sdp)),
         subscription: Some(proto::UpdateSubscription {
-            track_sids: Vec::new(),
+            track_sids: if shared.auto_subscribe {
+                lock(&shared.declined).iter().cloned().collect()
+            } else {
+                Vec::new()
+            },
             subscribe: !shared.auto_subscribe,
             participant_tracks: Vec::new(),
         }),

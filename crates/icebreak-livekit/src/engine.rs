@@ -241,9 +241,7 @@ impl Engine {
             .collect();
         for sid in gone {
             if let Some(gone) = self.participants.remove(&sid) {
-                self.emit(RoomEvent::ParticipantLeft {
-                    identity: gone.identity,
-                });
+                self.forget(gone);
             }
         }
         for participant in opened.others {
@@ -371,15 +369,26 @@ impl Engine {
         let _ = peer.send(Command::RemoteCandidate(candidate)).await;
     }
 
+    /// Someone left: each of their tracks is unpublished, then they are.
+    fn forget(&self, gone: Participant) {
+        for sid in gone.tracks.into_keys() {
+            self.emit(RoomEvent::TrackUnpublished {
+                identity: gone.identity.clone(),
+                sid,
+            });
+        }
+        self.emit(RoomEvent::ParticipantLeft {
+            identity: gone.identity,
+        });
+    }
+
     fn update_participant(&mut self, info: proto::ParticipantInfo) {
         if info.sid == self.local_sid {
             return;
         }
         if info.state() == proto::participant_info::State::Disconnected {
             if let Some(gone) = self.participants.remove(&info.sid) {
-                self.emit(RoomEvent::ParticipantLeft {
-                    identity: gone.identity,
-                });
+                self.forget(gone);
             }
             return;
         }
@@ -404,9 +413,30 @@ impl Engine {
             })
             .collect();
         let identity = info.identity;
+        let published = |tracks: &HashMap<String, TrackState>, known: Option<&Participant>| {
+            tracks
+                .iter()
+                .filter(|(sid, _)| known.is_none_or(|known| !known.tracks.contains_key(*sid)))
+                .map(|(sid, state)| RoomEvent::TrackPublished {
+                    identity: identity.clone(),
+                    sid: sid.clone(),
+                    source: state.source,
+                })
+                .collect::<Vec<_>>()
+        };
         match self.participants.get_mut(&info.sid) {
             Some(known) => {
-                let mut events = Vec::new();
+                let mut events = published(&tracks, Some(known));
+                events.extend(
+                    known
+                        .tracks
+                        .keys()
+                        .filter(|sid| !tracks.contains_key(*sid))
+                        .map(|sid| RoomEvent::TrackUnpublished {
+                            identity: identity.clone(),
+                            sid: sid.clone(),
+                        }),
+                );
                 for (sid, state) in &tracks {
                     if known
                         .tracks
@@ -427,6 +457,9 @@ impl Engine {
                 }
             }
             None => {
+                for event in published(&tracks, None) {
+                    self.emit(event);
+                }
                 self.emit(RoomEvent::ParticipantJoined {
                     identity: identity.clone(),
                 });

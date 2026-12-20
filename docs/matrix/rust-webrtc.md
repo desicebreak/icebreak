@@ -57,8 +57,12 @@ no clock and an answering peer never starts its checks.
 The room's task (`engine.rs`) reads the signal connection and both peers. It
 keeps the participants from the join response and `ParticipantUpdate`s and
 turns everything into `RoomEvent`s: participants joining and leaving, tracks
+published and unpublished (a participant's before they join or leave),
 subscribed, unsubscribed and muted, active speakers, connected and
-disconnected. LiveKit names a track in its m-line's msid
+disconnected. Every track is subscribed as it's published;
+`Room::set_subscribed` unsubscribes one by sid, or subscribes it again,
+with LiveKit's `UpdateSubscription`, and resuming reports the ones
+unsubscribed back to the server. LiveKit names a track in its m-line's msid
 (`PA_participant|TR_track TR_track`), and moves a new track onto an m-line an
 old one left, which str0m doesn't report as new media, and str0m keeps the
 m-line's first msid; so the subscriber reads each m-line's msid from every
@@ -258,12 +262,16 @@ engine. It exchanges the Matrix OpenID token for an SFU token as the
 libwebrtc transport does (MSC4195 `/get_token`, or the legacy `/sfu/get`),
 keys connections by `livekit_service_url`, and maps memberships to the same
 pseudonymous identities. It publishes microphone and screen-share audio;
-video publications are refused as unsupported. Received cameras and screen
-shares go into a `Videos` registry, keyed by person and kind, rather than
-through matrix-rtc-media's `video_frames`, which would hand over decoded
-pictures; `apply_constraints` turns a stream's demand into the track's view:
-a tile's size, 320×180 for low, 640×360 for medium, the best layer for high,
-or paused when the stream isn't wanted.
+video publications are refused as unsupported. What it receives from the
+others goes into a `Remote` registry the program reads: received cameras and
+screen shares, keyed by person and kind, rather than through
+matrix-rtc-media's `video_frames`, which would hand over decoded pictures;
+every published track, received or not; and who is in the SFU's room.
+`apply_constraints` unsubscribes a stream turned off (`enabled: false`),
+and again whenever the server subscribes it, until it's turned on; it turns
+a video stream's demand into the track's view: a tile's size, 320×180 for
+low, 640×360 for medium, the best layer for high, or paused when it isn't
+visible.
 `msc4195_key_handler` builds `matrix-rtc-media`'s `MediaKeyHandler` over a
 `KeyRing`, so the keys `matrix-rtc-core` signals reach the engine; given the
 same ring in its options, the transport encrypts as Element Call does.
@@ -301,6 +309,10 @@ again in them. The suppressor is kept when the microphone changes. The
 speakers' thread mixes every remote microphone's frames, already in order
 and concealed, a stereo voice averaged down to one channel, 20 ms at a
 time, keeping at most 100 ms of each person waiting.
+A member gets a tile while the SFU has them in its room, or for ten seconds
+after their membership arrives while they connect: a client that crashed
+keeps its membership for up to an hour, but the SFU lets it go within about
+20 seconds, as it does one that left, and its tile goes then.
 It attaches a remote microphone when the engine announces it or
 when the roster shows one it missed. Mute, deafen, device choice, speaking
 and the roster work as on libwebrtc. A remote camera shows in its person's
@@ -400,6 +412,9 @@ scripts/test-voice --fast --matrix-rust-webrtc
 # an encrypted H264 camera; Alice's voice worker shows it in Bob's tile,
 # decoded at most 320×180 once the tile is that size.
 cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc rust_engine_shows_a_remote_camera -- --ignored --nocapture
+# Bob's process killed mid-call: his tile goes once the SFU lets him go,
+# though his membership stands.
+cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc a_crashed_participant_loses_their_tile -- --ignored --nocapture
 ```
 
 `scripts/check --matrix` runs Clippy on `icebreak-matrix` with the feature.

@@ -16,11 +16,11 @@ use matrix_rtc_livekit::Call;
 use matrix_rtc_media::MediaStreamKind;
 use tokio::sync::{Notify, broadcast::error::RecvError};
 
-use crate::rust_webrtc::Videos;
+use crate::rust_webrtc::Remote;
 
 /// The cameras shown, by LiveKit identity.
 pub(super) struct Cameras {
-    videos: Videos,
+    remote: Remote,
     shown: HashMap<String, Camera>,
     /// Told when any of their tiles comes into sight, goes, or changes size.
     pub(super) sizes: Arc<Notify>,
@@ -35,9 +35,9 @@ struct Camera {
 }
 
 impl Cameras {
-    pub(super) fn new(videos: Videos) -> Self {
+    pub(super) fn new(remote: Remote) -> Self {
         Self {
-            videos,
+            remote,
             shown: HashMap::new(),
             sizes: Arc::default(),
         }
@@ -45,13 +45,13 @@ impl Cameras {
 
     /// Told when the transport receives a track or stops.
     pub(super) fn changed(&self) -> Arc<Notify> {
-        Arc::clone(&self.videos.changed)
+        Arc::clone(&self.remote.changed)
     }
 
     /// Follows the transport: a feed and a decoder for each camera it
     /// receives, none for one it stopped receiving. True if any changed.
     pub(super) fn refresh(&mut self) -> bool {
-        let received = self.videos.all(MediaStreamKind::Camera);
+        let received = self.remote.all(MediaStreamKind::Camera);
         let before = self.shown.len();
         self.shown.retain(|identity, camera| {
             let kept = received

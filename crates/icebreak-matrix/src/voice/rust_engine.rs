@@ -61,13 +61,13 @@ fn locked<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 pub(super) async fn connected(
     call: Call,
-    videos: crate::rust_webrtc::Videos,
+    remote: crate::rust_webrtc::Remote,
     state: &mut State,
     commands: &mut mpsc::UnboundedReceiver<Command>,
     snapshots: &watch::Sender<State>,
     remembered: Option<&Path>,
 ) -> Result<()> {
-    let result = run(&call, videos, state, commands, snapshots, remembered).await;
+    let result = run(&call, remote, state, commands, snapshots, remembered).await;
     state.phase = Phase::Leaving;
     snapshots.send_replace(state.clone());
     let departure = tokio::time::timeout(Duration::from_secs(10), call.leave()).await;
@@ -81,7 +81,7 @@ pub(super) async fn connected(
 
 async fn run(
     call: &Call,
-    videos: crate::rust_webrtc::Videos,
+    remote: crate::rust_webrtc::Remote,
     state: &mut State,
     commands: &mut mpsc::UnboundedReceiver<Command>,
     snapshots: &watch::Sender<State>,
@@ -114,11 +114,9 @@ async fn run(
     let mut events = call.subscribe_call_events();
     let mut speaking = HashSet::new();
     let mut listening: HashMap<String, tokio::task::JoinHandle<()>> = HashMap::new();
-    let mut cameras = super::rust_video::Cameras::new(videos);
+    let mut cameras = super::rust_video::Cameras::new(remote.clone());
     let (tracks_changed, sizes) = (cameras.changed(), Arc::clone(&cameras.sizes));
-    let identity = matrix_rtc_livekit::identity_mapper(ElementCallCompat::default());
-    // The LiveKit identity of each member, to match cameras to people.
-    let mut members: HashMap<String, String> = HashMap::new();
+    let mut shown = super::rust_roster::Roster::new();
     state.phase = Phase::Connected;
     state.end_to_end = true;
     state.can_film = false;
@@ -135,63 +133,25 @@ async fn run(
                 attach(call, person.member_id.clone(), &mut listening, &voices);
             }
         }
-        let known = std::mem::take(&mut members);
-        members = people
-            .iter()
-            .filter_map(|person| {
-                let device = person.device_id.as_deref()?;
-                let sfu = identity(&person.user_id, device, &person.member_id);
-                Some((sfu, person.member_id.clone()))
-            })
-            .collect();
-        if members != known {
-            cameras.constrain_all(call, &members);
+        let now = tokio::time::Instant::now();
+        if shown.update(&people, &remote, now) {
+            cameras.constrain_all(call, &shown.members());
         }
-        state.participants = people
-            .iter()
-            .map(|person| Participant {
-                id: person.member_id.clone(),
-                user: person.user_id.clone(),
-                person: person.user_id.clone(),
-                local: person.is_local,
-                muted: if person.is_local {
-                    state.muted
-                } else {
-                    person
-                        .streams
-                        .iter()
-                        .filter(|stream| stream.kind == MediaStreamKind::Microphone)
-                        .all(|stream| stream.muted)
-                },
-                deafened: person.is_local && state.deafened,
-                server_muted: false,
-                speaking_blocked: false,
-                server_deafened: false,
-                speaking: speaking.contains(&person.member_id),
-                connected: person.is_local || person.reachable,
-                problem: None,
-                avatar: None,
-                streaming: false,
-                video: shown_camera(person, &cameras, &identity),
-            })
-            .collect();
-        state.participants.sort_by(|a, b| {
-            b.local
-                .cmp(&a.local)
-                .then_with(|| a.user.cmp(&b.user))
-                .then_with(|| a.id.cmp(&b.id))
-        });
+        state.participants = shown.participants(&people, state, &speaking, &cameras, now);
+        let departure = shown.next_departure(now);
         snapshots.send_replace(state.clone());
         tokio::select! {
             changed = roster.changed() => if changed.is_err() { break None },
-            // A camera came or went, or its tile came into sight, went, or
-            // changed size.
+            // A camera came or went, or someone joined or left the SFU's room.
             () = tracks_changed.notified() => {
                 if cameras.refresh() {
-                    cameras.constrain_all(call, &members);
+                    cameras.constrain_all(call, &shown.members());
                 }
             }
-            () = sizes.notified() => cameras.constrain_all(call, &members),
+            // A camera's tile came into sight, went, or changed size.
+            () = sizes.notified() => cameras.constrain_all(call, &shown.members()),
+            // A member missing from the SFU's room for long loses their tile.
+            () = tokio::time::sleep_until(departure.unwrap_or(now)), if departure.is_some() => {}
             // Muted, the track drops what it encodes but keeps its clock;
             // the gate and the keys choose silence in the chain.
             Some(frame) = captured.recv() => {
@@ -300,29 +260,6 @@ async fn publish(call: &Call, channels: u16, muted: bool) -> Result<Arc<dyn Loca
     })
     .await
     .map_err(|_| anyhow::anyhow!("Could not send your microphone. Leave and rejoin."))
-}
-
-/// What `person`'s tile shows: their camera, while they film. A muted
-/// camera's tile shows the avatar: its buffers go, and the server stops
-/// sending it.
-fn shown_camera(
-    person: &matrix_rtc_media::Participant,
-    cameras: &super::rust_video::Cameras,
-    identity: &matrix_rtc_core::RtcIdentityMapper,
-) -> Option<icebreak_model::picture::Feed> {
-    if person.is_local {
-        return None;
-    }
-    let device = person.device_id.as_deref()?;
-    let feed = cameras.feed(&identity(&person.user_id, device, &person.member_id))?;
-    let filmed = person
-        .streams
-        .iter()
-        .any(|stream| stream.kind == MediaStreamKind::Camera && !stream.muted);
-    if !filmed {
-        feed.show_at(None);
-    }
-    filmed.then(|| feed.clone())
 }
 
 /// Starts mixing one person's microphone, if the engine has subscribed it.

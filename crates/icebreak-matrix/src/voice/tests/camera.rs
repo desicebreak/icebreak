@@ -111,19 +111,7 @@ fn rust_engine_shows_a_remote_camera() {
         let mut controller = Controller::start(alice.lease()).unwrap();
         controller.command(Command::Join(manifest["voice"].as_str().unwrap().into()));
         wait(&mut controller, |state| state.phase == Phase::Connected).await;
-        let _bob = ReceiverProcess(
-            std::process::Command::new(std::env::current_exe().unwrap())
-                .args([
-                    "--exact",
-                    "voice::tests::camera::filming_participant",
-                    "--ignored",
-                    "--nocapture",
-                ])
-                .env("ICEBREAK_TEST_VOICE_ROOT", &root)
-                .env("ICEBREAK_TEST_FILM_SECONDS", "40")
-                .spawn()
-                .unwrap(),
-        );
+        let _bob = film(&root, 40);
         let state = wait(&mut controller, |state| {
             state
                 .participants
@@ -166,6 +154,70 @@ fn rust_engine_shows_a_remote_camera() {
         controller.stop().await;
         sync.stop().await;
     });
+}
+
+/// Alice's call drops the tile of a participant whose client crashed: Bob's
+/// process is killed mid-call, and though his membership stands until it
+/// expires, the SFU lets him go.
+#[test]
+#[ignore = "requires scripts/test-stack up"]
+fn a_crashed_participant_loses_their_tile() {
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+    let runtime = icebreak_protocol::runtime::BackgroundRuntime::new().unwrap();
+    runtime.block_on(async {
+        let root = crate::voice_demo::provision().await.unwrap();
+        let manifest: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(root.join("rooms.json")).unwrap()).unwrap();
+        let alice = Session::restore(root.join("alice")).await.unwrap();
+        let sync = alice.start_sync().await.unwrap();
+        sync.wait_until_ready().await.unwrap();
+        let mut controller = Controller::start(alice.lease()).unwrap();
+        controller.command(Command::Join(manifest["voice"].as_str().unwrap().into()));
+        wait(&mut controller, |state| state.phase == Phase::Connected).await;
+        let bob = film(&root, 60);
+        wait(&mut controller, |state| {
+            state
+                .participants
+                .iter()
+                .any(|person| !person.local && person.connected && person.video.is_some())
+        })
+        .await;
+        drop(bob);
+        let killed = std::time::Instant::now();
+        tokio::time::timeout(Duration::from_secs(60), async {
+            loop {
+                let state = controller.states.borrow_and_update().clone();
+                if state.participants.iter().all(|person| person.local) {
+                    return;
+                }
+                controller.states.changed().await.unwrap();
+            }
+        })
+        .await
+        .expect("Bob's tile goes within a minute of his crash");
+        println!("Bob's tile went {:?} after his crash", killed.elapsed());
+        controller.command(Command::Leave);
+        wait(&mut controller, |state| state.phase == Phase::Disconnected).await;
+        controller.stop().await;
+        sync.stop().await;
+    });
+}
+
+/// Runs [`filming_participant`] as a child process for `seconds`.
+fn film(root: &std::path::Path, seconds: u32) -> ReceiverProcess {
+    ReceiverProcess(
+        std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "voice::tests::camera::filming_participant",
+                "--ignored",
+                "--nocapture",
+            ])
+            .env("ICEBREAK_TEST_VOICE_ROOT", root)
+            .env("ICEBREAK_TEST_FILM_SECONDS", seconds.to_string())
+            .spawn()
+            .unwrap(),
+    )
 }
 
 /// A picture that moves, so every frame has something to encode.
