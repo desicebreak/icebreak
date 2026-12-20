@@ -4,6 +4,7 @@
 
 use crate::areas::composer::chrome::emoji_suggest::WindowChromeEmojiSuggest;
 use crate::areas::composer::picker::WindowPicker;
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{Action, AppState},
     chat::ChatRoom,

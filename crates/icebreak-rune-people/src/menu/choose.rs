@@ -2,6 +2,7 @@
 
 use crate::menu::activity::WindowMenuActivity;
 use crate::menu::person::WindowMenuPerson;
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{Action, ChannelAsk, MenuChoice, network_id, network_link},
     chat::{ChannelKind, MemberChange, NotificationChange},

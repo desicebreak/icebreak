@@ -4,6 +4,7 @@
 
 use crate::areas::composer::picker::WindowPicker2;
 use crate::areas::timeline::message_quick::WindowMessageQuick;
+use icebreak_core::application::prelude::*;
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]

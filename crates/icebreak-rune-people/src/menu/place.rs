@@ -7,6 +7,7 @@
 //! switches tick. The header's bell opens the open channel's notification
 //! choices.
 
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::MenuChoice,
     chat::{Muting, NotificationChange},

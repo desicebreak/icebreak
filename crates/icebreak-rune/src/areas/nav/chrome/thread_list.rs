@@ -1,6 +1,7 @@
 //! A channel's Threads panel: its search, the joined, other active and older
 //! threads under their headings, and what it says with none.
 
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{Action, ThreadFrom, ThreadList},
     chat::ListedThread,

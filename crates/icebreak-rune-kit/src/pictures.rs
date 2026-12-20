@@ -1,6 +1,7 @@
 //! Decoded straight RGBA lives with the core's picture. Rune gets a stable
 //! handle on first display, shared by every row showing that picture.
 
+use icebreak_core::application::prelude::*;
 use std::{
     cell::{Cell, RefCell},
     collections::HashMap,

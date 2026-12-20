@@ -1,6 +1,7 @@
 //! What the header's buttons open: the bell's mute and levels under it, and
 //! the dialog for adding friends to a DM or group.
 
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{Action, MUTE_TIMES},
     chat::{Muting, NotificationChange, NotifyLevel},

@@ -4,6 +4,7 @@
 //! hasn't said.
 
 use crate::profile::WindowProfile;
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{Action, Navigation, ProfileTab, ProfileView},
     chat::{Presence, Profile, Wishlist},

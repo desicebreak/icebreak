@@ -2,6 +2,7 @@
 //! post's title, tags and archiving: where it goes or what deleting does, a
 //! new channel's kind, the name, and the button.
 
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{Action, ChannelAsk, ChannelDialog, POST_TAGS},
     chat::{ChannelKind, ChannelSettings, Permission},

@@ -27,6 +27,7 @@ pub mod toasts;
 pub mod tree;
 
 #[cfg(feature = "plugins")]
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{Action, plugins::Action as PluginAction},
     plugins::page::Request,

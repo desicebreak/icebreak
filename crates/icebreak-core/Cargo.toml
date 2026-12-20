@@ -142,6 +142,9 @@ windows = { version = "0.62", features = [
 ] }
 
 [dev-dependencies]
+# Core's tests keep audio off the system's devices, as this crate's own tests
+# did when audio lived here.
+icebreak-audio = { path = "../icebreak-audio", features = ["test-fixtures"] }
 tracing-subscriber = { workspace = true, features = ["env-filter"] }
 # Animated PNGs to read frame timings from, the version the image crate uses.
 png = "0.18"

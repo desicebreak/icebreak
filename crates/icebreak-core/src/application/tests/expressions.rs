@@ -576,19 +576,31 @@ fn a_stickers_card_says_where_it_is_from_as_discords_does() {
     app.state.selected = Some("discord:10:11".into());
     assert_eq!(
         says(&app, "77"),
-        (card::HERE_STICKER_NO_NITRO.into(), Some("Test".into())),
+        (
+            crate::application::state::emoji_card::HERE_STICKER_NO_NITRO.into(),
+            Some("Test".into())
+        ),
         "the server it's from, not a default sticker"
     );
     app.state.selected = Some("discord:55:56".into());
     assert_eq!(
         says(&app, "77"),
-        (card::SERVER_STICKER_NO_NITRO.into(), Some("Test".into()))
+        (
+            crate::application::state::emoji_card::SERVER_STICKER_NO_NITRO.into(),
+            Some("Test".into())
+        )
     );
     assert_eq!(
         says(&app, "88"),
         ("This is a Wumpus Beyond sticker.".into(), None)
     );
-    assert_eq!(says(&app, "99"), (card::OTHER_STICKER.into(), None));
+    assert_eq!(
+        says(&app, "99"),
+        (
+            crate::application::state::emoji_card::OTHER_STICKER.into(),
+            None
+        )
+    );
 }
 
 #[test]

@@ -1,5 +1,6 @@
 //! The plugin build's half of [`super`].
 
+use icebreak_core::application::prelude::*;
 use std::{collections::BTreeSet, sync::Arc};
 
 use icebreak_core::{

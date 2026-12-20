@@ -7,6 +7,7 @@
 #[path = "plugin_support/git.rs"]
 mod git;
 mod plugin_support;
+use icebreak_core::application::prelude::*;
 use plugin_support::{fixture, helper};
 use std::path::Path;
 use std::time::{Duration, Instant};

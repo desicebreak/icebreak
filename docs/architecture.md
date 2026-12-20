@@ -138,7 +138,7 @@ dispatched from `src/main.rs`.
 
 ## Shared application behavior
 
-[`application.rs`](../crates/icebreak-core/src/application.rs) owns navigation,
+[`application/`](../crates/icebreak-core/src/application) owns navigation,
 remembered channels, per-room drafts, replies, the message being edited, delete confirmation,
 selected timelines, account and trust status, history loading, call controls and
 voice-switch confirmation. The backend saves drafts in the encrypted session
@@ -151,12 +151,26 @@ or sending a backend command. `AppState` supplies ordinary Rust data for renderi
 including shared timeline storage through `Arc<Vec<Arc<ChatMessage>>>`, whose
 rows a backend sends again unchanged when they didn't change. Its rooms and
 servers are `Arc`s shared with each network's own lists, which keep a room
-or server while it stays the same. `dispatch`
-routes each action to a method in the module for its area, under
-[`application/`](../crates/icebreak-core/src/application); the `mod` lines at
-the top of `application.rs` list them. For example, `compose` holds the
-composer, `aside` shows a Discord thread beside the open channel, and
-`places` builds the menus of Discord servers, categories and channels.
+or server while it stays the same.
+
+The code is in layers, each seeing only the layers under it:
+
+| Layer | Directory under `application/` | Holds |
+|---|---|---|
+| State | `state/`, `action/` | `Application`, `AppState` and its accessors, `Action`, `Effect`, every area's state types and constants, and the hook tables (`state/hooks.rs`) |
+| Conversation | `conversation/` | the open conversation and what surrounds it: `compose` holds the composer, `aside` shows a Discord thread beside the open channel, `rooms`, `messages`, `members`, `calls`, `threads`, `forum`, `slash`, `session` |
+| Admin, account, expressions | `admin/`, `account/`, `expressions/` | server and channel settings and `places`, which builds the menus of Discord servers, categories and channels (admin); profiles, joining, MFA and OAuth (account); GIFs, stickers, polls and reactions (expressions) |
+| Plugins | `plugins/` | the application's side of the plugin system |
+| Assembler | `dispatch/`, `discord_account.rs` | `dispatch` and `apply`, which route each action and event to the area that handles it, and the sync of the Discord snapshot |
+
+An area's behaviour is a pair of extension traits on `Application`
+(`XQueries` for what the window reads, `XActions` for the rest); its types
+are in `state/<area>.rs`. Each layer's `prelude` holds the traits of the
+layers under it and its own, so an area that calls one above it doesn't compile.
+The few calls that must go up (`dispatch` and `apply` from inside an area, the
+menus of the admin area, the plugins' taps) go through the function-pointer
+tables of `state/hooks.rs` that `install()` fills; `application.rs` lists the
+modules and holds the `prelude` a caller imports to use the traits.
 
 The window ([`crates/icebreak-rune`](../crates/icebreak-rune)) owns input fields,
 password masking, focus, filtering, scroll position, list virtualization,
@@ -213,9 +227,10 @@ A visible change usually touches each of these steps:
    `&mut Window` and Rune's `Tx`.
 3. **Application.** The handler turns the input into an `Action` and
    dispatches it through `Window::dispatch`, which calls the `Client`'s
-   `Application::dispatch` and executes the returned effects. `Action` and `dispatch` are in
-   `crates/icebreak-core/src/application.rs`, which routes each action to the
-   module for its area in `crates/icebreak-core/src/application/`.
+   `Application::dispatch` and executes the returned effects. `Action` is in
+   `crates/icebreak-core/src/application/action/`; `dispatch` is in
+   `crates/icebreak-core/src/application/dispatch/`, which routes each action to the
+   area that handles it.
 4. **Backend.** An `Effect::Backend(Command)` goes through `Backend::send` to
    the chat actor in `crates/icebreak-core/src/chat/runner.rs`, which routes it to the
    network its room id names, or to voice. `voice/types.rs` holds what a call is

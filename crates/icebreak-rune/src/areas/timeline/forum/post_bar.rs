@@ -3,6 +3,7 @@
 //! loaded), Follow or Following, and Copy link.
 
 use crate::areas::composer::picker::WindowPicker;
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{Action, network_link},
     chat::Reacts,

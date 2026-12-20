@@ -13,7 +13,7 @@ fn a_side_thread_only_acknowledges_its_visible_newest_message() {
         unread: 1,
         ..(*app.state.rooms[0]).clone()
     }));
-    app.state.aside = Some(aside::Aside {
+    app.state.aside = Some(crate::application::state::aside::Aside {
         room: room.into(),
         ready: true,
         messages: Arc::new(timeline(vec![

@@ -2,6 +2,7 @@
 //! guidelines, and its first message with files, Post making it.
 
 use crate::areas::timeline::forum::WindowForum;
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{Action, NewPost, POST_TAGS},
     chat::{ChatRoom, ForumTag},

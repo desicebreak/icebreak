@@ -49,8 +49,10 @@ mod portable;
 mod measure;
 
 /// Whether streams are kept off the system's devices; see
-/// [`silence_audio`]. The core's own tests start so.
-static SILENCED: AtomicBool = AtomicBool::new(cfg!(test));
+/// [`silence_audio`]. Tests start so: this crate's own, and those of every
+/// crate that turns on `test-fixtures` (core's tests do, as a
+/// dev-dependency), since `cfg(test)` doesn't reach a dependency.
+static SILENCED: AtomicBool = AtomicBool::new(cfg!(any(test, feature = "test-fixtures")));
 
 /// The variable a test run sets to use the system's devices after all, as
 /// the ignored device tests do, with `PULSE_SERVER` naming a private

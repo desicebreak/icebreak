@@ -1,6 +1,7 @@
 //! Server Settings > Integrations: incoming webhooks (with create and delete
 //! confirmation) and connected bots/apps.
 
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{Action, IntegrationsPage, ServerExtraInput, ServerSettings},
     i18n::{fill, tr},
