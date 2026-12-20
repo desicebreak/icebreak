@@ -1218,8 +1218,13 @@ impl Package {
     /// than refused; a value of the wrong kind or out of its range is refused
     /// with the place it's at.
     pub fn parse(text: &str) -> Result<Self, Error> {
-        let value: Value = toml::from_str(text)
-            .map_err(|error| Error(format!("{MANIFEST} isn't valid TOML: {error}")))?;
+        let value: Value = if crate::legacy::is_json(text) {
+            serde_json::from_str(text)
+                .map_err(|error| Error(format!("{MANIFEST} isn't valid JSON: {error}")))?
+        } else {
+            toml::from_str(text)
+                .map_err(|error| Error(format!("{MANIFEST} isn't valid TOML: {error}")))?
+        };
         let Value::Object(top) = &value else {
             bail!("{MANIFEST} has to be a table");
         };

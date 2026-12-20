@@ -1503,7 +1503,11 @@ pub fn import(bytes: &[u8]) -> Result<Imported, ImportError> {
         return Err(ImportError::TooLarge);
     }
     let text = std::str::from_utf8(bytes).map_err(|_| ImportError::NotATheme)?;
-    let shared: Shared = toml::from_str(text).map_err(|_| ImportError::NotATheme)?;
+    let shared: Shared = if crate::legacy::is_json(text) {
+        serde_json::from_str(text).map_err(|_| ImportError::NotATheme)?
+    } else {
+        toml::from_str(text).map_err(|_| ImportError::NotATheme)?
+    };
     if shared.format != FILE_FORMAT && shared.format != crate::legacy::THEME_FORMAT {
         return Err(ImportError::NotATheme);
     }
