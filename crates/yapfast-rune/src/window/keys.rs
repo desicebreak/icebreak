@@ -7,6 +7,17 @@ use yapfast_core::application::Action;
 use super::Window;
 use crate::area::Layer;
 
+/// Whether `event` types `typed`: Rune delivers a Ctrl (Cmd on macOS) chord
+/// as `Key::Command(c)`, with the letter lowercased, and only some layouts
+/// as the `Key::Text` the key types.
+pub(crate) fn chord(event: &KeyEvent, typed: &str) -> bool {
+    match &event.key {
+        Key::Command(got) => typed.chars().eq(std::iter::once(got.to_ascii_lowercase())),
+        Key::Text(got) => got.eq_ignore_ascii_case(typed),
+        _ => false,
+    }
+}
+
 impl Window {
     /// Global key shortcuts: Ctrl+K (quick switcher), Ctrl+, (settings),
     /// viewer/switcher navigation, Escape dismissing the topmost layer, and
@@ -32,17 +43,13 @@ impl Window {
                 _ => {}
             }
         }
-        if signed_in
-            && event.mods.primary()
-            && !event.mods.alt
-            && let Key::Text(text) = &event.key
-        {
-            if text.eq_ignore_ascii_case("k") {
+        if signed_in && event.mods.primary() && !event.mods.alt {
+            if chord(event, "k") {
                 self.account_ui.open = false;
                 self.dispatch(Action::ToggleSwitcher);
                 return true;
             }
-            if text == "," {
+            if chord(event, ",") {
                 self.account_ui.open = false;
                 self.toggle_settings();
                 return true;
@@ -91,6 +98,9 @@ impl Window {
             }
         }
         if self.message_menu_key(event, tx) {
+            return true;
+        }
+        if self.message_keys(event, tx) {
             return true;
         }
         event.key == Key::Escape && self.escape()

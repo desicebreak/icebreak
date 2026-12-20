@@ -55,6 +55,9 @@ pub enum Heard {
     },
     /// The look at the releases, or the update, went a step further.
     Updates,
+    /// The person answered the microphone's permission prompt, which
+    /// [`Desktop::ask_microphone`] showed: whether they allowed it.
+    Microphone(bool),
 }
 
 /// Hands what the desktop heard to the window's event loop.
@@ -225,17 +228,6 @@ pub trait Desktop: Send + Sync {
     fn save_icon(&self, _root: &Path, _target: IconTarget, _png: &[u8]) -> Result<(), String> {
         Err("Custom icons are unavailable.".into())
     }
-    /// How Yapfast starts when the person signs in; none where it can't.
-    fn autostart(&self) -> Option<Autostart> {
-        None
-    }
-    /// Whether `discord:` links open here; none where they can't.
-    fn discord_links(&self, _root: &Path) -> Option<bool> {
-        None
-    }
-    fn set_discord_links(&self, _root: &Path, _on: bool) -> Result<(), String> {
-        Err("this build can't open Discord links".into())
-    }
     /// How long since anyone last pressed a key, moved the pointer or clicked
     /// anywhere on the computer, as Discord's client reads
     /// `powerMonitor.getSystemIdleTime`; none where this build can't tell,
@@ -244,6 +236,14 @@ pub trait Desktop: Send + Sync {
     fn system_idle(&self) -> Option<std::time::Duration> {
         None
     }
+    /// Whether the microphone may be opened. A desktop doesn't ask; a phone
+    /// does, once, before the first call.
+    fn microphone_allowed(&self) -> bool {
+        true
+    }
+    /// Shows the system's prompt for the microphone, which a call can't be
+    /// joined without. The answer comes as [`Heard::Microphone`].
+    fn ask_microphone(&self) {}
     /// Gives back memory freed with the window.
     fn release_memory(&self) {}
     fn updates(&self) -> Option<&dyn Updates> {

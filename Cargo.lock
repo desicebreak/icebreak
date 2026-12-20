@@ -1108,6 +1108,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7f8f80099a98041a3d1622845c271458a2d73e688351bf3cb999266764b81d48"
 
 [[package]]
+name = "core_maths"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "77745e017f5edba1a9c1d854f6f3a52dac8a12dd5af5d2f54aecf61e43d80d30"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "coreaudio-rs"
 version = "0.14.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2580,12 +2589,49 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
+name = "fontconfig-parser"
+version = "0.5.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "371ed091fc542446597d799cc6fe2839f763edd49b89208b4cad2973674452dd"
+dependencies = [
+ "roxmltree",
+]
+
+[[package]]
+name = "fontdb"
+version = "0.23.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "457e789b3d1202543297a350643cf459f836cade38934e7a4cf6a39e7cde2905"
+dependencies = [
+ "fontconfig-parser",
+ "log",
+ "memmap2",
+ "slotmap",
+ "tinyvec",
+ "ttf-parser",
+]
+
+[[package]]
 name = "form_urlencoded"
 version = "1.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "afa489199eaffb1211795df1c6236ce1ad0d41a6fa45250add73e3b02420f06e"
 dependencies = [
  "percent-encoding",
+]
+
+[[package]]
+name = "freedesktop-desktop-entry"
+version = "0.8.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "42a69ad6111a2b572cb41e0f3542d546386e841013cee7c45d705b61a15a87dd"
+dependencies = [
+ "bstr",
+ "log",
+ "memchr",
+ "thiserror 2.0.21",
+ "unicase",
+ "xdg",
 ]
 
 [[package]]
@@ -4641,6 +4687,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "json5"
+version = "1.3.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6c1d229cedc4e210dd2e2a6cdc59e36ce28e7338fb69367d0d2566e26de7d599"
+dependencies = [
+ "serde",
+ "ucd-trie",
+]
+
+[[package]]
 name = "jsonwebtoken"
 version = "10.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5843,6 +5899,23 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "488016bfae457b036d996092f6cb448677611ce4449e970ceaf42695203f218a"
 dependencies = [
  "autocfg",
+]
+
+[[package]]
+name = "mermaid-rs-renderer"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6cb5b469222ce6b9896edf0a969cf68464f5a028ef394fd6643f00bd943df117"
+dependencies = [
+ "anyhow",
+ "fontdb",
+ "json5",
+ "once_cell",
+ "regex",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "ttf-parser",
 ]
 
 [[package]]
@@ -7249,6 +7322,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "psl"
+version = "2.1.281"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5bcf1e3d8eb325ab08fe8d234ee08fd869b5bee493cc7b8dee8b23554d7fa5db"
+dependencies = [
+ "psl-types",
+]
+
+[[package]]
 name = "psl-types"
 version = "2.0.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8284,6 +8366,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "rune-headless"
+version = "0.0.1"
+source = "git+https://github.com/anomalyco/rune?rev=158edb00bcd15de5f28a074ae723ea326960504d#158edb00bcd15de5f28a074ae723ea326960504d"
+dependencies = [
+ "rune",
+]
+
+[[package]]
+name = "rune-highlights"
+version = "0.0.1"
+source = "git+https://github.com/anomalyco/rune?rev=158edb00bcd15de5f28a074ae723ea326960504d#158edb00bcd15de5f28a074ae723ea326960504d"
+dependencies = [
+ "js-sys",
+ "procwatch",
+ "rune-core",
+ "rune-unicode",
+ "wasm-bindgen",
+ "web-sys",
+]
+
+[[package]]
 name = "rune-host"
 version = "0.0.1"
 source = "git+https://github.com/anomalyco/rune?rev=158edb00bcd15de5f28a074ae723ea326960504d#158edb00bcd15de5f28a074ae723ea326960504d"
@@ -8362,8 +8465,33 @@ version = "0.1.0"
 source = "git+https://github.com/anomalyco/rune?rev=158edb00bcd15de5f28a074ae723ea326960504d#158edb00bcd15de5f28a074ae723ea326960504d"
 
 [[package]]
+name = "rune-kit-core"
+version = "0.0.1"
+source = "git+https://github.com/anomalyco/rune?rev=158edb00bcd15de5f28a074ae723ea326960504d#158edb00bcd15de5f28a074ae723ea326960504d"
+dependencies = [
+ "js-sys",
+ "procwatch",
+ "rune",
+ "rune-deflate",
+ "rune-font",
+ "rune-headless",
+ "rune-markdown",
+ "rune-motion",
+ "rune-svg",
+ "rune-unicode",
+ "wasm-bindgen",
+ "wasmi",
+ "web-sys",
+]
+
+[[package]]
 name = "rune-layout"
 version = "0.0.1"
+source = "git+https://github.com/anomalyco/rune?rev=158edb00bcd15de5f28a074ae723ea326960504d#158edb00bcd15de5f28a074ae723ea326960504d"
+
+[[package]]
+name = "rune-markdown"
+version = "0.1.0"
 source = "git+https://github.com/anomalyco/rune?rev=158edb00bcd15de5f28a074ae723ea326960504d#158edb00bcd15de5f28a074ae723ea326960504d"
 
 [[package]]
@@ -8625,6 +8753,7 @@ source = "git+https://github.com/anomalyco/rune?rev=158edb00bcd15de5f28a074ae723
 dependencies = [
  "rune-core",
  "rune-deflate",
+ "rune-font",
 ]
 
 [[package]]
@@ -9426,6 +9555,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
+name = "slotmap"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bdd58c3c93c3d278ca835519292445cb4b0d4dc59ccfdf7ceadaab3f8aeb4038"
+dependencies = [
+ "version_check",
+]
+
+[[package]]
 name = "smallvec"
 version = "1.16.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9443,6 +9581,12 @@ dependencies = [
  "libc",
  "windows-sys 0.61.2",
 ]
+
+[[package]]
+name = "spin"
+version = "0.9.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3763264f6b73151db08c50ff20d7d8a0b8796e021cdea7ceedad07b80155fa0e"
 
 [[package]]
 name = "spki"
@@ -10336,6 +10480,9 @@ name = "ttf-parser"
 version = "0.25.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d2df906b07856748fa3f6e0ad0cbaa047052d4a7dd609e231c4f72cee8c36f31"
+dependencies = [
+ "core_maths",
+]
 
 [[package]]
 name = "tungstenite"
@@ -10396,6 +10543,12 @@ name = "typewit"
 version = "1.15.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "214ca0b2191785cbc06209b9ca1861e048e39b5ba33574b3cedd58363d5bb5f6"
+
+[[package]]
+name = "ucd-trie"
+version = "0.1.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8f20bdbfc9915686faa18fb5bbe8b4552778505defbf9f12289beefbc44092a6"
 
 [[package]]
 name = "uds_windows"
@@ -10755,6 +10908,52 @@ dependencies = [
  "tokio",
  "wasm-bindgen",
  "web-sys",
+]
+
+[[package]]
+name = "wasmi"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2300d0f78cba12f14e29e8dd157ea64050c0a688179aefdb2050105805594a0c"
+dependencies = [
+ "spin",
+ "wasmi_collections",
+ "wasmi_core",
+ "wasmi_ir",
+ "wasmparser 0.239.0",
+]
+
+[[package]]
+name = "wasmi_collections"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f8a8c42a2a76148d43097b1d7cc2a5bf33d5c23bd4dd69015fc887e311767884"
+
+[[package]]
+name = "wasmi_core"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9013136083d988725953390bf668b64b7a218fabf26f8b913bbc59546b97ee27"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "wasmi_ir"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ba1fa003f79156f406d62ef0e1464dc03e11ace37170e9fa7524299a75ad8f68"
+dependencies = [
+ "wasmi_core",
+]
+
+[[package]]
+name = "wasmparser"
+version = "0.239.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8c9d90bb93e764f6beabf1d02028c70a2156a6583e63ac4218dd07ef733368b0"
+dependencies = [
+ "bitflags 2.13.2",
 ]
 
 [[package]]
@@ -11512,6 +11711,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "windows-registry"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "12fbe4d85e19fcacc2735a3585205c4fb144b6a434db14d4c17919f2caca2ae7"
+dependencies = [
+ "windows-link 0.101.0",
+ "windows-result 0.101.0",
+ "windows-strings 0.101.0",
+]
+
+[[package]]
 name = "windows-result"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -11536,6 +11746,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "44873a1ef61c85d5e2991db91fe656cfcf0731097e00dff1ac860f1cb3b752a0"
 dependencies = [
  "windows-link 0.100.0",
+]
+
+[[package]]
+name = "windows-result"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a02baed928b12dbc90e3a37d1504af179d275e13427510f6bcded0607c9251a7"
+dependencies = [
+ "windows-link 0.101.0",
 ]
 
 [[package]]
@@ -11564,6 +11783,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6a70b590c684f1d2854f74999896f7c0558f1bdde62f599088599e20ea1d2f60"
 dependencies = [
  "windows-link 0.100.0",
+]
+
+[[package]]
+name = "windows-strings"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3301e29c2a308301e0e84fe4242684b1310864f3e15aba65b4ae41f1a44f7f95"
+dependencies = [
+ "windows-link 0.101.0",
 ]
 
 [[package]]
@@ -11896,6 +12124,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "xdg"
+version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2fb433233f2df9344722454bc7e96465c9d03bff9d77c248f9e7523fe79585b5"
+
+[[package]]
 name = "xkeysym"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -11913,6 +12147,7 @@ version = "0.5.1"
 dependencies = [
  "anyhow",
  "ashpd",
+ "freedesktop-desktop-entry",
  "futures-util",
  "handy-keys",
  "image",
@@ -11921,6 +12156,7 @@ dependencies = [
  "resvg",
  "rune-window",
  "rustls",
+ "semver",
  "serde",
  "serde_json",
  "sha2 0.11.3",
@@ -11930,6 +12166,7 @@ dependencies = [
  "wayland-protocols",
  "windows-sys 0.61.2",
  "x11rb",
+ "xdg",
  "yapfast-core",
  "yapfast-rune",
  "zbus",
@@ -11953,6 +12190,8 @@ dependencies = [
  "flate2",
  "futures-util",
  "gif",
+ "icu_properties",
+ "idna",
  "image",
  "jni 0.21.1",
  "keyring",
@@ -11974,6 +12213,7 @@ dependencies = [
  "ndk-context",
  "nnnoiseless",
  "png",
+ "psl",
  "pulldown-cmark",
  "rand 0.10.5",
  "realfft",
@@ -12048,7 +12288,10 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "jni 0.21.1",
+ "jni 0.22.4",
  "rune",
+ "rune-notify",
+ "rustls-platform-verifier",
  "tracing",
  "yapfast-core",
  "yapfast-rune",
@@ -12113,15 +12356,25 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "chrono",
+ "directories",
+ "freedesktop-desktop-entry",
+ "mermaid-rs-renderer",
  "qrcode",
  "rune",
+ "rune-el",
+ "rune-highlights",
+ "rune-kit-core",
  "rune-notify",
+ "rune-shell",
  "rune-window",
  "serde",
  "serde_json",
  "tempfile",
  "tokio",
+ "toml 1.2.3+spec-1.1.0",
  "tracing",
+ "windows-registry",
+ "x11rb",
  "xkeysym",
  "yapfast-core",
  "yapfast-plugin-api",

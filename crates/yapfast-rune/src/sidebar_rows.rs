@@ -4,7 +4,7 @@
 //! doesn't follow after them (the busy ones under "ACTIVE NOW" or all of
 //! them once Show All is on), and what the list says when it has no rows.
 
-use std::{collections::HashMap, sync::Arc};
+use std::{collections::HashMap, ops::Range, sync::Arc};
 
 use yapfast_core::{
     application::{AppState, Navigation},
@@ -14,21 +14,32 @@ use yapfast_core::{
 
 use crate::lists::Row;
 
+/// The rows, and which of them are the channels and categories one may drag:
+/// those after the pinned channels and before the voice channels left over.
+pub struct Listing {
+    pub rows: Vec<Row>,
+    pub movable: Range<usize>,
+}
+
 pub fn rows(
     state: &AppState,
     rooms: &HashMap<&str, &Arc<ChatRoom>>,
     query: &str,
     voice_all: bool,
-) -> Vec<Row> {
+) -> Listing {
     let query = query.to_lowercase();
     let matches = |room: &ChatRoom| query.is_empty() || room.name.to_lowercase().contains(&query);
     let mut rows = Vec::new();
+    let mut movable = 0..0;
     match &state.navigation {
         Navigation::Server(id) => {
             let Some(server) = state.servers.iter().find(|server| server.id == *id) else {
-                return rows;
+                return Listing {
+                    rows,
+                    movable: 0..0,
+                };
             };
-            server_rows(state, rooms, &mut rows, &query, voice_all, server, &matches);
+            movable = server_rows(state, rooms, &mut rows, &query, voice_all, server, &matches);
         }
         Navigation::DirectMessages => {
             rows.push(Row::Heading(tr("Direct Messages").to_uppercase()));
@@ -73,7 +84,7 @@ pub fn rows(
             tr("No channels in this server that you can see.")
         }));
     }
-    rows
+    Listing { rows, movable }
 }
 
 #[allow(
@@ -88,7 +99,7 @@ fn server_rows(
     voice_all: bool,
     server: &yapfast_core::chat::ChatServer,
     matches: &dyn Fn(&ChatRoom) -> bool,
-) {
+) -> Range<usize> {
     let voice_open = !query.is_empty() || voice_all;
     let unfollowed: Vec<&Arc<ChatRoom>> = state
         .unfollowed_voice(&state.navigation)
@@ -124,7 +135,11 @@ fn server_rows(
     }
     let mut category: Option<&str> = None;
     let (mut listed_text, mut listed_voice) = (false, false);
+    let mut movable = rows.len()..rows.len();
     for (index, room) in listed.into_iter().enumerate() {
+        if index == in_pinned {
+            movable.start = rows.len();
+        }
         if index == 0 && in_pinned > 0 {
             rows.push(Row::Heading(tr("PINNED CHANNELS").to_owned()));
         }
@@ -142,12 +157,18 @@ fn server_rows(
             } else {
                 None
             };
-            rows.extend(heading.map(Row::Heading));
+            let id = room.category_id.as_deref();
+            rows.extend(heading.map(|name| match id {
+                Some(id) if room.capabilities.categories => Row::Category(name, id.to_owned()),
+                _ => Row::Heading(name),
+            }));
         }
         rows.push(Row::Room(Arc::clone(room)));
     }
+    movable.end = rows.len();
+    movable.start = movable.start.min(movable.end);
     if unfollowed.is_empty() {
-        return;
+        return movable;
     }
     // Open, each channel under its category's name; folded, "ACTIVE NOW"
     // over the busy ones alone.
@@ -166,4 +187,5 @@ fn server_rows(
     if query.is_empty() {
         rows.push(Row::VoiceToggle(voice_open));
     }
+    movable
 }

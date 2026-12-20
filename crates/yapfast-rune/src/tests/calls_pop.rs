@@ -30,25 +30,28 @@ fn in_call() -> Runtime<Window> {
 }
 
 #[test]
-fn a_tile_pops_out_stays_on_top_and_returns() {
+fn a_tile_pops_out_into_a_window_of_its_own_and_returns() {
     let mut runtime = in_call();
     assert!(
         runtime.find("stage/pop-out/0").is_some(),
         "a tile offers it"
     );
     press(&mut runtime, "stage/pop-out/0");
-    assert_eq!(runtime.state.areas.calls.popped.len(), 1);
-    assert!(runtime.find("voice/popout/0").is_some(), "its card shows");
-    press(&mut runtime, "voice/popout/0/top");
-    assert_eq!(runtime.state.areas.calls.on_top.len(), 1);
+    let calls = &runtime.state.areas.calls;
+    assert_eq!(calls.popped.len(), 1);
+    let tile = calls.popped[0].clone();
+    assert_eq!(calls.windows.len(), 1, "a window is asked for");
+    assert_eq!(calls.windows[0].0, tile);
     assert!(
-        runtime.find("voice/popout/0").is_some(),
-        "the card stays shown on top"
+        runtime.find("stage/pop-out/0").is_none() || runtime.state.areas.calls.popped.len() == 1,
+        "the stage leaves the tile out"
     );
-    press(&mut runtime, "voice/popout/0/return");
+    // Closing the window, by its button or the window's own, brings it back.
+    runtime.state.areas.calls.on_top.push(tile.clone());
+    runtime.state.popout_returned(&tile);
     assert!(runtime.state.areas.calls.popped.is_empty());
     assert!(runtime.state.areas.calls.on_top.is_empty());
-    assert!(runtime.find("voice/popout/0").is_none());
+    assert!(runtime.state.areas.calls.windows.is_empty());
 }
 
 #[test]

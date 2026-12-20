@@ -350,7 +350,9 @@ fn tab_button(w: &Window, key: &str, label: &str, active: bool, tab: PickerTab) 
 
 pub(super) fn gif_pic(state: &yapfast_core::application::AppState, url: &str) -> Option<El> {
     match state.gifs.pictures.get(url).map(|p| &p.picture) {
-        Some(GifPicture::Shown(picture)) => crate::pictures::image(picture),
+        Some(GifPicture::Shown(picture)) => {
+            crate::pictures::image_as(picture, crate::pictures::Kind::Gif)
+        }
         _ => None,
     }
 }

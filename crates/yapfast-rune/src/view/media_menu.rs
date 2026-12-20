@@ -124,6 +124,55 @@ pub fn view(w: &Window, menu: &Menu) -> El {
                 .on_press(move |w: &mut Window, tx: &mut Tx| run(w, tx, act, &menu)),
         );
     }
+    // What plugins add: a picture's, or a sticker's, under a line.
+    for (at, added) in w
+        .plugin_media_rows(&menu.item, menu.index)
+        .into_iter()
+        .enumerate()
+    {
+        if at == 0 {
+            list = list.child(el().w_full().h(1.0).my(4.0).fill(look.line));
+        }
+        let key = added.key.clone();
+        list = list.child(
+            row()
+                .key(format!("media-menu/plugin/{at}"))
+                .role("menuitem")
+                .label(added.label.as_ref())
+                .focusable(true)
+                .w_full()
+                .min_h(32.0)
+                .px(8.0)
+                .py(4.0)
+                .items_center()
+                .radius(4.0)
+                .hover(look.hover)
+                .gap(8.0)
+                .children(
+                    added
+                        .icon
+                        .map(|icon| rune::icon(icon, 16.0).color(look.text)),
+                )
+                .child(
+                    col()
+                        .grow(1.0)
+                        .min_w(0.0)
+                        .child(
+                            text(added.label.to_string())
+                                .font(type_::ROW)
+                                .color(look.text)
+                                .truncate(),
+                        )
+                        .children(added.subtitle.map(|credit| {
+                            text(credit).font(type_::SMALL).color(look.muted).truncate()
+                        })),
+                )
+                .on_press(move |w: &mut Window| {
+                    w.areas.messages.media = None;
+                    w.plugin_menu_row(&key);
+                }),
+        );
+    }
     let at = menu.at;
     el().w_full()
         .h_full()

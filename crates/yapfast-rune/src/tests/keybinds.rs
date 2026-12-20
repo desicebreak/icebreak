@@ -230,3 +230,75 @@ fn keys_typed_in_the_composer_reach_the_keybinds_too() {
 fn recorded_key_code(code: Code) -> Option<u32> {
     crate::keybinds::recorded_key(code, None).map(|key| key.scancode)
 }
+
+/// Ctrl and `code` going down as the window's host sends it.
+fn chord(runtime: &mut Runtime<Window>, code: Code, text: char) {
+    let mods = Mods {
+        cmd: true,
+        ctrl: true,
+        ..Mods::default()
+    };
+    let input = PhysicalInput::Key {
+        key: code,
+        mods,
+        pressed: true,
+        repeat: false,
+        text: None,
+        consumed_mods: Mods::default(),
+    };
+    let event = KeyEvent {
+        key: Logical::Command(text),
+        mods,
+    };
+    runtime.physical_key_input(input, event, Some(text));
+    runtime.frame(1.0 / 60.0);
+}
+
+#[test]
+fn a_configured_keybind_on_a_chord_wins_over_the_built_in() {
+    let mut runtime = preview();
+    chord(&mut runtime, Code::KeyI, 'i');
+    assert!(runtime.state.inbox_ui.open, "the built-in Ctrl+I");
+    chord(&mut runtime, Code::KeyI, 'i');
+    assert!(!runtime.state.inbox_ui.open);
+
+    // Ctrl+I as a keybind of the person's, once the desktop runs it.
+    let id = runtime.state.prefs.add_keybind();
+    runtime.state.prefs.change_keybind(id, |binding| {
+        binding.action = Action::ToggleVoiceMode;
+        binding.keys = yapfast_core::keybinds::Shortcut::new(vec![
+            crate::keybinds::recorded_key(Code::ControlLeft, None).unwrap(),
+            crate::keybinds::recorded_key(Code::KeyI, None).unwrap(),
+        ]);
+    });
+    runtime.state.around = Around::for_tests(Arc::new(Keys::default()));
+    runtime.state.watch_keybinds();
+    runtime.state.keybinds.status = Some(Status {
+        reach: yapfast_core::keybinds::Reach::Everywhere,
+        ..Status::default()
+    });
+    chord(&mut runtime, Code::KeyI, 'i');
+    assert!(
+        !runtime.state.inbox_ui.open,
+        "the keybind owns the chord, so the Inbox stays shut"
+    );
+}
+
+#[test]
+fn a_keybind_the_desktop_has_not_allowed_yet_leaves_the_built_in_alone() {
+    let mut runtime = preview();
+    let id = runtime.state.prefs.add_keybind();
+    runtime.state.prefs.change_keybind(id, |binding| {
+        binding.action = Action::ToggleVoiceMode;
+        binding.keys = yapfast_core::keybinds::Shortcut::new(vec![
+            crate::keybinds::recorded_key(Code::ControlLeft, None).unwrap(),
+            crate::keybinds::recorded_key(Code::KeyI, None).unwrap(),
+        ]);
+    });
+    runtime.state.around = Around::for_tests(Arc::new(Keys::default()));
+    runtime.state.watch_keybinds();
+    // Still asking the desktop: nothing owns the chord yet.
+    runtime.state.keybinds.status = Some(Status::default());
+    chord(&mut runtime, Code::KeyI, 'i');
+    assert!(runtime.state.inbox_ui.open);
+}

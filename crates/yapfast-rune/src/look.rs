@@ -9,7 +9,7 @@ use yapfast_core::theme::{BUILT_IN, Colour, Theme};
 const DEFAULT: &str = "bonfire";
 
 /// The colours the views read.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Look {
     pub rail: Color,
     pub sidebar: Color,

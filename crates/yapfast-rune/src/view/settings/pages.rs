@@ -59,6 +59,7 @@ pub(super) fn messages_page(w: &Window) -> El {
         avatars,
         flag_switch(w, "settings/collapse-long", Key::CollapseLong),
         flag_switch(w, "settings/extra-formatting", Key::ExtraFormatting),
+        flag_switch(w, "settings/code-line-numbers", Key::CodeLineNumbers),
         flag_switch(w, "settings/boost-gems", Key::BoostGems),
     ];
     let networks = if cfg!(feature = "matrix") && linked(w) {

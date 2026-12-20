@@ -13,13 +13,13 @@ use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, T
 
 use crate::{
     links,
-    rich::{Block, Inline, Item, Kind, Link, Marker, RichText, Style},
+    rich::{self, Block, Inline, Item, Kind, Link, Marker, RichText, Style},
 };
 
 /// A body as plain text with its web addresses linked.
 pub fn plain(body: &str) -> RichText<'_> {
-    let mut reader = Reader::new();
-    reader.text(body);
+    let mut reader = Reader::new(false);
+    reader.words(body);
     reader.flush();
     reader.out
 }
@@ -31,8 +31,9 @@ pub fn parse(body: &str, extras: bool) -> RichText<'_> {
     if extras {
         options |= Options::ENABLE_TASKLISTS;
     }
-    let mut reader = Reader::new();
+    let mut reader = Reader::new(extras);
     for (event, range) in Parser::new_ext(body, options).into_offset_iter() {
+        reader.at = range.start as u32;
         let source = &body[range];
         match event {
             Event::Start(tag) => reader.start(tag, source),
@@ -79,6 +80,7 @@ fn borrowed<'a>(source: &'a str, text: &str) -> &'a str {
 }
 
 struct Reader<'a> {
+    extras: bool,
     out: RichText<'a>,
     inlines: Vec<Inline<'a>>,
     kind: Kind<'a>,
@@ -91,11 +93,16 @@ struct Reader<'a> {
     /// The text of the code block being read.
     code: Option<String>,
     lang: Option<&'a str>,
+    /// Where the event being read starts in the body.
+    at: u32,
+    /// Where the code block being read starts.
+    code_at: u32,
 }
 
 impl<'a> Reader<'a> {
-    fn new() -> Self {
+    fn new(extras: bool) -> Self {
         Self {
+            extras,
             out: RichText::default(),
             inlines: Vec::new(),
             kind: Kind::Paragraph,
@@ -106,6 +113,8 @@ impl<'a> Reader<'a> {
             link: None,
             code: None,
             lang: None,
+            at: 0,
+            code_at: 0,
         }
     }
 
@@ -121,9 +130,34 @@ impl<'a> Reader<'a> {
         });
     }
 
+    /// Text in the open style, with its formulas between `$$` set apart when
+    /// extras are on.
+    fn text(&mut self, text: &'a str) {
+        if !self.extras || self.link.is_some() || !text.contains("$$") {
+            return self.words(text);
+        }
+        let (mut from, mut at) = (0, 0);
+        while let Some(found) = text[at..].find("$$") {
+            at += found;
+            if let Some((tex, after)) = rich::formula(text, at) {
+                if from < at {
+                    self.words(&text[from..at]);
+                }
+                self.push(Item::Math(&text[tex]));
+                self.out.extras = true;
+                (from, at) = (after, after);
+            } else {
+                at += 2;
+            }
+        }
+        if from < text.len() {
+            self.words(&text[from..]);
+        }
+    }
+
     /// Text in the open style, with the addresses in it linked when it isn't
     /// in a link already.
-    fn text(&mut self, text: &'a str) {
+    fn words(&mut self, text: &'a str) {
         if self.link.is_some() {
             return self.push(Item::Text(text));
         }
@@ -133,10 +167,7 @@ impl<'a> Reader<'a> {
                 self.push(Item::Text(&text[from..address.start]));
             }
             let dest = &text[address.clone()];
-            self.out.links.push(Link {
-                dest,
-                masked: false,
-            });
+            self.out.links.push(Link::new(dest));
             self.inlines.push(Inline {
                 item: Item::Text(dest),
                 style: self.style(),
@@ -187,13 +218,19 @@ impl<'a> Reader<'a> {
             }
             Tag::CodeBlock(kind) => {
                 self.flush();
-                self.lang = match kind {
+                self.lang = match &kind {
                     CodeBlockKind::Fenced(info) => info
                         .split_whitespace()
                         .next()
                         .and_then(|lang| source.find(lang).map(|at| &source[at..at + lang.len()])),
                     CodeBlockKind::Indented => None,
                 };
+                // Past the fence's line, where the code starts.
+                let skip = match &kind {
+                    CodeBlockKind::Fenced(_) => source.find('\n').map_or(0, |line| line + 1),
+                    CodeBlockKind::Indented => 0,
+                };
+                self.code_at = self.at + skip as u32;
                 self.code = Some(String::new());
             }
             Tag::List(first) => {
@@ -226,10 +263,7 @@ impl<'a> Reader<'a> {
                     .find(&*dest_url)
                     .map(|at| &source[at..at + dest_url.len()]);
                 if let (Some(dest), None) = (dest, self.link) {
-                    self.out.links.push(Link {
-                        dest,
-                        masked: false,
-                    });
+                    self.out.links.push(Link::new(dest));
                     self.link = Some((self.out.links.len() as u32 - 1, self.inlines.len()));
                 }
             }
@@ -257,6 +291,7 @@ impl<'a> Reader<'a> {
                     kind: Kind::Code {
                         lang: self.lang.take(),
                         text: Cow::Owned(text),
+                        at: self.code_at,
                     },
                     quoted: self.quotes > 0,
                     inlines: Vec::new(),
@@ -276,8 +311,7 @@ impl<'a> Reader<'a> {
                             _ => None,
                         })
                         .collect();
-                    let link = &mut self.out.links[index as usize];
-                    link.masked = !links::shows(&shown, link.dest);
+                    self.out.links[index as usize].show(&shown);
                 }
             }
             _ => {}
@@ -352,7 +386,7 @@ mod tests {
     fn code_blocks_keep_their_text_and_language() {
         let rich = parse("```rust\nfn main() {}\n```", false);
         match &rich.blocks[0].kind {
-            Kind::Code { lang, text } => {
+            Kind::Code { lang, text, .. } => {
                 assert_eq!(*lang, Some("rust"));
                 assert_eq!(text, "fn main() {}");
             }

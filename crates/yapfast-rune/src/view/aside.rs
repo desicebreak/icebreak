@@ -124,6 +124,9 @@ pub fn panel(w: &Window) -> El {
     if !read_only {
         input = input
             .on_edit(|w: &mut Window| &mut w.threads_ui.aside_composer)
+            .on_input_paste(|w: &mut Window, content, _| {
+                crate::clipboard::mask_paste(&mut w.threads_ui.aside_composer, content)
+            })
             .on_submit(|w: &mut Window, _| w.send_aside());
     }
     let mut input_row = row().w_full().gap(6.0).items_center();

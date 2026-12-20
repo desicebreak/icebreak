@@ -3,9 +3,9 @@
 //! default applications, on Windows in their registry, and gives each
 //! previous handler back when the switch goes off. What Rune says of the
 //! previous handlers is kept in the data folder, as the switch is a
-//! setting, not something Yapfast asks of the desktop each start. Where
-//! Rune can't claim, as in a build without a window, the switch is the
-//! root crate's (`Desktop::discord_links`).
+//! setting, not something Yapfast asks of the desktop each start. Without a
+//! window the switch isn't offered; the uninstaller gives the links back with
+//! no window through [`release`].
 
 use std::{fmt::Write as _, path::Path};
 
@@ -16,11 +16,11 @@ use crate::window::Window;
 
 /// What the switch claims: Discord's links, and Yapfast's own, which
 /// another app may have been chosen for.
-const SCHEMES: [&str; 2] = ["discord", "yapfast"];
+pub(super) const SCHEMES: [&str; 2] = ["discord", "yapfast"];
 
 /// In the data folder: each claimed scheme, a space and what Rune keeps to
 /// give its previous handler back.
-const KEPT: &str = "url-scheme-previous";
+pub(super) const KEPT: &str = "url-scheme-previous";
 
 /// Whether Discord's links open here, as last read, and the work reading or
 /// changing it, which stops with the window.
@@ -55,13 +55,12 @@ impl Window {
             return;
         };
         let root = self.client.root().to_owned();
-        let desktop = self.around.desktop.clone();
         self.around.discord_links.on = Some(on);
         self.around.discord_links.work = Some(self.client.runtime().spawn(async move {
             if on {
                 claim(&handle, &root).await;
             } else {
-                give_back(&handle, &root, desktop.as_ref()).await;
+                give_back(&handle, &root).await;
             }
             let on = current(&handle).await;
             handle.update(move |window, _| {
@@ -97,7 +96,9 @@ async fn claim(handle: &AppHandle<Window>, root: &Path) {
             continue;
         }
         match handle.claim_url_scheme(scheme).await {
-            Ok(token) if !ours => kept.push((scheme.to_owned(), token)),
+            Ok(token) if !ours && !kept.iter().any(|(kept, _)| kept == scheme) => {
+                kept.push((scheme.to_owned(), token));
+            }
             Ok(_) => {}
             Err(error) => tracing::warn!(%error, scheme, "could not claim a link scheme"),
         }
@@ -108,22 +109,15 @@ async fn claim(handle: &AppHandle<Window>, root: &Path) {
 }
 
 /// Puts each previous handler back where this app still has the scheme. A
-/// claim an older build made kept nothing of Rune's: the root crate's
-/// own claim gives it back.
-async fn give_back(
-    handle: &AppHandle<Window>,
-    root: &Path,
-    desktop: &dyn yapfast_core::desktop::Desktop,
-) {
+/// claim with nothing kept (one an older build made) is only taken off.
+async fn give_back(handle: &AppHandle<Window>, root: &Path) {
     let kept = read_kept(root);
-    if kept.is_empty() {
-        if let Err(error) = desktop.set_discord_links(root, false) {
-            tracing::warn!(%error, "could not give Discord's links back");
-        }
-        return;
-    }
-    for (scheme, token) in &kept {
-        match handle.restore_url_scheme(scheme, Some(token)).await {
+    for scheme in SCHEMES {
+        let token = kept
+            .iter()
+            .find(|(kept, _)| kept == scheme)
+            .map(|(_, token)| token);
+        match handle.restore_url_scheme(scheme, token).await {
             Ok(UrlSchemeRestore::Restored | UrlSchemeRestore::NotCurrentDefault) => {}
             Err(error) => tracing::warn!(%error, scheme, "could not give a link scheme back"),
         }
@@ -135,7 +129,7 @@ async fn give_back(
     }
 }
 
-fn read_kept(root: &Path) -> Vec<(String, UrlSchemeRestoreToken)> {
+pub(super) fn read_kept(root: &Path) -> Vec<(String, UrlSchemeRestoreToken)> {
     std::fs::read_to_string(root.join(KEPT)).map_or_else(|_| Vec::new(), |text| parse_kept(&text))
 }
 

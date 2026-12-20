@@ -175,11 +175,15 @@ impl Window {
         if !layout.known {
             return false;
         }
+        let state = self.client.state();
+        // The sign-in screen notes the window too, but has no pane to keep.
+        if !(state.preview || state.account.is_some()) {
+            return false;
+        }
         let before = (self.mobile.pane, self.mobile.more_open, self.mobile.detail);
         if !layout.compact {
             self.mobile.pane = Pane::Conversation;
         }
-        let state = self.client.state();
         if self.mobile.detail
             && !(self.settings.open
                 || state.server_settings.is_some()

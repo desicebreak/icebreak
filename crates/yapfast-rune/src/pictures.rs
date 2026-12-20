@@ -2,7 +2,7 @@
 //! handle on first display, shared by every row showing that picture.
 
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::HashMap,
     ops::Range,
     sync::{
@@ -48,9 +48,46 @@ impl AnimEntry {
     }
 }
 
+/// What a picture is, to Settings' "Animate GIFs", "Animate stickers",
+/// "Animate emoji" and "Animate other images".
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Gif,
+    Sticker,
+    Emoji,
+    Other,
+}
+
+impl Kind {
+    const ALL: [Kind; 4] = [Kind::Gif, Kind::Sticker, Kind::Emoji, Kind::Other];
+
+    /// The key `layout.json` keeps whether this kind plays under.
+    pub(crate) fn pref(self) -> &'static str {
+        match self {
+            Kind::Gif => "animate_gifs",
+            Kind::Sticker => "animate_stickers",
+            Kind::Emoji => "animate_emoji",
+            Kind::Other => "animate_other_images",
+        }
+    }
+}
+
 thread_local! {
+    /// Which kinds may play, in `Kind::ALL`'s order; set as the prefs change.
+    static PLAYS: Cell<[bool; 4]> = const { Cell::new([true; 4]) };
     static ANIM_NOW: RefCell<Option<f64>> = const { RefCell::new(None) };
     static ANIMS: RefCell<HashMap<u64, AnimEntry>> = RefCell::new(HashMap::new());
+}
+
+/// Takes in which kinds of picture Settings lets play. Called once per
+/// change to the prefs, never in the view.
+pub(crate) fn set_playing(prefs: &crate::prefs::Prefs) {
+    PLAYS.with(|plays| plays.set(Kind::ALL.map(|kind| prefs.flag(kind.pref(), true))));
+}
+
+/// Whether a picture of this kind may move.
+pub(crate) fn plays(kind: Kind) -> bool {
+    PLAYS.with(|plays| plays.get()[kind as usize])
 }
 
 /// True when at least one animated picture is currently being tracked.
@@ -149,10 +186,24 @@ pub fn image(picture: &Picture) -> Option<El> {
     image_fit(picture, SurfaceFit::Fit)
 }
 
+/// A picture of `kind`, fitted inside its box.
+pub fn image_as(picture: &Picture, kind: Kind) -> Option<El> {
+    image_kind(picture, SurfaceFit::Fit, kind)
+}
+
+/// A picture that isn't a GIF, sticker or emoji: an avatar, a banner, a
+/// server's icon.
 pub fn image_fit(picture: &Picture, fit: SurfaceFit) -> Option<El> {
+    image_kind(picture, fit, Kind::Other)
+}
+
+/// A picture of `kind`, which holds its first frame while Settings has that
+/// kind's animation off.
+pub fn image_kind(picture: &Picture, fit: SurfaceFit, kind: Kind) -> Option<El> {
     let source = picture.rgba.buffer::<Shared>()?;
     if let Some(anim) = &picture.animation
         && anim.delays.len() > 1
+        && plays(kind)
     {
         let now = ANIM_NOW.with(|c| *c.borrow());
         let active = ANIMS.with(|map| {
@@ -299,6 +350,7 @@ impl Window {
     /// Crossing the end of the viewport doesn't imply keyboard focus, so
     /// this report alone never marks messages read.
     pub fn timeline_visible(&mut self, range: Range<usize>) -> bool {
+        self.note_page(range.len());
         let state = self.client.state();
         let Some(room) = state.selected.as_ref() else {
             return false;

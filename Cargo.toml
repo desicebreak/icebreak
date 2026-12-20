@@ -64,7 +64,7 @@ discord = ["yapfast-core/discord", "yapfast-core/default"]
 # what the desktop gives it that Rune doesn't: links, starting at sign-in,
 # updates, the icons' artwork, idle time on Linux and keybinds. Without it
 # the program has only the commands that need no window.
-desktop = ["discord", "dep:yapfast-rune", "dep:resvg", "dep:zbus", "dep:windows-sys", "dep:reqwest", "dep:rustls", "dep:sha2", "dep:minisign-verify", "dep:wayland-client", "dep:wayland-protocols", "dep:image", "dep:tempfile", "dep:x11rb", "dep:ashpd", "dep:futures-util", "dep:handy-keys", "dep:rune-window"]
+desktop = ["discord", "dep:yapfast-rune", "dep:resvg", "dep:zbus", "dep:windows-sys", "dep:reqwest", "dep:rustls", "dep:sha2", "dep:minisign-verify", "dep:semver", "dep:wayland-client", "dep:wayland-protocols", "dep:image", "dep:tempfile", "dep:x11rb", "dep:ashpd", "dep:futures-util", "dep:handy-keys", "dep:rune-window", "dep:xdg", "dep:freedesktop-desktop-entry"]
 # The plugin system, on by default: the registry, the permissions and the
 # network gate, the bridge to the `yapfast-plugins` helper, and the window's
 # plugins and plugin-settings screens. `--no-plugins` turns it off for one run,
@@ -92,12 +92,14 @@ rustls = { workspace = true, optional = true }
 sha2 = { workspace = true, optional = true }
 # Checks the minisign signature on those sums, with the keys in packaging/keys.
 minisign-verify = { version = "0.3", optional = true }
+# Versions, and which of them is newer.
+semver = { version = "1", optional = true }
 # The tray's and the window's icons drawn from their SVGs; the version
 # yapfast-core already builds, without text.
 resvg = { version = "0.51", default-features = false, optional = true }
 
-# The session bus the keyring already uses: GNOME's idle monitor, and what the
-# keybinds' portal crate talks over.
+# The session bus the keyring already uses: what the keybinds' portal crate
+# talks over.
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus = { version = "5.19", default-features = false, features = ["async-io", "blocking-api"], optional = true }
 # How long since anyone used the computer, from the compositor's
@@ -113,12 +115,16 @@ futures-util = { workspace = true, optional = true }
 # XInput 2's raw key and button events on X11. x11rb also asks, with its
 # screensaver extension, how long since anyone used the computer.
 x11rb = { version = "0.14.0", default-features = false, features = ["screensaver", "xinput"], optional = true }
+# The desktop entries an AppImage adds itself: where they go, and whether an
+# app manager already gave the AppImage one.
+xdg = { version = "3", optional = true }
+freedesktop-desktop-entry = { version = "0.8", default-features = false, optional = true }
 
-# Starting at sign-in and Discord's links in the registry, giving memory back
-# while the window is closed, the console, and letting go of the raw input
-# that keeps the keybind hooks quiet while Yapfast has the focus.
+# Giving memory back while the window is closed, the console, and letting go
+# of the raw input that keeps the keybind hooks quiet while Yapfast has the
+# focus.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Console", "Win32_System_Memory", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Input"], optional = true }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Console", "Win32_System_Memory", "Win32_System_Threading", "Win32_UI_Input"], optional = true }
 
 # Keybinds in any app on Windows (low-level keyboard and mouse hooks) and macOS
 # (an event tap): hotkey hooks that report presses and releases, for push to

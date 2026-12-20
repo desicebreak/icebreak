@@ -2,6 +2,8 @@
 //! lists it, with the keys that do each from the menu. Add reaction opens
 //! the emoji picker for it; View Reactions, who reacted.
 
+use std::borrow::Cow;
+
 use rune::{Align, El, Side, Tx, col, el, row, text};
 use yapfast_core::{
     application::{Action, CommandTarget, ThreadFrom},
@@ -9,6 +11,7 @@ use yapfast_core::{
     i18n::tr,
 };
 
+use super::message_quick::Quick;
 use super::{
     message_extras::{EPHEMERAL, LOADING},
     picker::PickerTarget,
@@ -25,6 +28,8 @@ pub struct Menu {
     apps: bool,
     /// What was selected in the timeline when it opened, for Copy selection.
     selected: Option<String>,
+    /// The quick reactions at its head.
+    quick: Vec<Quick>,
 }
 
 impl Menu {
@@ -34,6 +39,7 @@ impl Menu {
             at,
             apps: false,
             selected,
+            quick: Vec::new(),
         }
     }
 }
@@ -57,12 +63,20 @@ enum Act {
     CopyLink,
     Delete,
     CopyId,
+    /// A row a plugin adds.
+    Plugin,
 }
 
 struct Row {
     act: Act,
-    key: &'static str,
-    label: &'static str,
+    key: Cow<'static, str>,
+    label: Cow<'static, str>,
+    /// Whose row a plugin's is, or what a changed one was.
+    subtitle: Option<String>,
+    /// What a plugin's row tells its plugin (`Window::plugin_menu_row`).
+    plugin: String,
+    /// One of the kit's icons a plugin's row is drawn with.
+    icon: Option<&'static rune::Icon>,
     /// The letter, or "Del", that does it from the menu.
     shortcut: Option<&'static str>,
     danger: bool,
@@ -72,11 +86,32 @@ struct Row {
 fn row_of(act: Act, key: &'static str, label: &'static str, shortcut: Option<&'static str>) -> Row {
     Row {
         act,
-        key,
-        label,
+        key: key.into(),
+        label: label.into(),
+        subtitle: None,
+        plugin: String::new(),
+        icon: None,
         shortcut,
         danger: false,
         separated: false,
+    }
+}
+
+impl crate::plugins::look::Editable for Row {
+    fn name(&self) -> Option<&'static str> {
+        match self.act {
+            Act::Pin => Some("pin"),
+            Act::CopyLink => Some("copy-link"),
+            Act::CopyId => Some("copy-id"),
+            _ => None,
+        }
+    }
+
+    fn relabel(&mut self, label: &str, credit: String) {
+        self.label = Cow::Owned(label.to_owned());
+        if self.subtitle.is_none() {
+            self.subtitle = Some(credit);
+        }
     }
 }
 
@@ -84,11 +119,9 @@ impl Window {
     /// Opens the menu of the message `item`, at the pointer's place.
     pub fn open_message_menu(&mut self, item: &str, at: (f32, f32)) {
         self.menu = None;
-        self.areas.messages.menu = Some(Menu::new(
-            item.to_owned(),
-            at,
-            self.areas.messages.selected.clone(),
-        ));
+        let mut menu = Menu::new(item.to_owned(), at, self.areas.messages.selected.clone());
+        menu.quick = self.quick_reactions(item);
+        self.areas.messages.menu = Some(menu);
         // Its Apps follow the permissions as they are now.
         self.dispatch(Action::AskAppCommands);
     }
@@ -221,6 +254,21 @@ fn rows(w: &Window, message: &ChatMessage) -> Vec<Row> {
             ..row_of(Act::CopyId, "copy-id", tr("Copy Message ID"), None)
         });
     }
+    // What plugins change in it, and the rows they add, under a line.
+    if !rows.is_empty() {
+        let added = w.plugin_edit_message_rows(message, &mut rows);
+        for (at, added) in added.into_iter().enumerate() {
+            rows.push(Row {
+                key: Cow::Owned(format!("plugin/{at}")),
+                label: added.label,
+                subtitle: added.subtitle,
+                plugin: added.key,
+                icon: added.icon,
+                separated: added.separated,
+                ..row_of(Act::Plugin, "", "", None)
+            });
+        }
+    }
     rows
 }
 
@@ -248,16 +296,20 @@ pub fn view(w: &Window, menu: &Menu) -> El {
         .radius(8.0)
         .fill(look.sidebar)
         .border(1.0, look.line);
+    if let Some(quick) = super::message_quick::view(w, &menu.item, &menu.quick) {
+        list = list.child(quick);
+    }
     for entry in rows(w, message) {
         if entry.separated {
             list = list.child(el().w_full().h(1.0).my(4.0).fill(look.line));
         }
         let (act, item) = (entry.act, menu.item.clone());
+        let plugin = entry.plugin.clone();
         let ink = if entry.danger { look.danger } else { look.text };
         let mut line = row()
             .key(format!("message-menu/{}", entry.key))
             .role("menuitem")
-            .label(entry.label)
+            .label(entry.label.as_ref())
             .focusable(true)
             .w_full()
             .h(32.0)
@@ -269,17 +321,36 @@ pub fn view(w: &Window, menu: &Menu) -> El {
             } else {
                 look.hover
             })
+            .gap(8.0)
+            .children(entry.icon.map(|icon| rune::icon(icon, 16.0).color(ink)))
             .child(
-                text(entry.label)
-                    .font(type_::ROW)
-                    .color(ink)
+                col()
                     .grow(1.0)
-                    .truncate(),
+                    .min_w(0.0)
+                    .child(
+                        text(entry.label.to_string())
+                            .font(type_::ROW)
+                            .color(ink)
+                            .truncate(),
+                    )
+                    .children(entry.subtitle.as_ref().map(|credit| {
+                        text(credit.clone())
+                            .font(type_::SMALL)
+                            .color(look.muted)
+                            .truncate()
+                    })),
             );
         if let Some(shortcut) = entry.shortcut {
             line = line.child(text(shortcut).font(type_::SMALL).color(look.muted));
         }
-        list = list.child(line.on_press(move |w: &mut Window, tx: &mut Tx| run(w, tx, act, &item)));
+        list = list.child(line.on_press(move |w: &mut Window, tx: &mut Tx| {
+            if act == Act::Plugin {
+                w.areas.messages.menu = None;
+                w.plugin_menu_row(&plugin);
+            } else {
+                run(w, tx, act, &item);
+            }
+        }));
         if act == Act::Apps && menu.apps {
             list = list.child(app_rows(w, &menu.item));
         }
@@ -409,7 +480,7 @@ fn run(w: &mut Window, tx: &mut Tx, act: Act, item: &str) {
             }
         }
         Act::Delete => w.dispatch(Action::RequestDelete(item)),
-        Act::Apps => {}
+        Act::Apps | Act::Plugin => {}
     }
 }
 
@@ -423,23 +494,36 @@ impl Window {
         if event.mods.primary() || event.mods.alt {
             return false;
         }
+        if let rune::Key::Text(text) = &event.key
+            && let Some(quick) = self.quick_for_digit(&menu.quick, text)
+        {
+            let (item, key) = (menu.item.clone(), quick.key.clone());
+            super::message_quick::react(self, tx, &item, &key);
+            return true;
+        }
         let wanted = match &event.key {
             rune::Key::Text(text) => text.to_uppercase(),
             rune::Key::Delete | rune::Key::Backspace => "Del".to_owned(),
             _ => return false,
         };
         let item = menu.item.clone();
-        let Some(message) = self.client.state().message(&item) else {
+        self.message_key_act(&item, &wanted, tx)
+    }
+
+    /// Does the row of `item`'s menu whose key is `wanted`, as the menu's
+    /// letter does, open or not. True when there was one.
+    pub(crate) fn message_key_act(&mut self, item: &str, wanted: &str, tx: &mut Tx) -> bool {
+        let Some(message) = self.client.state().message(item) else {
             return false;
         };
         let Some(act) = rows(self, message)
             .into_iter()
-            .find(|row| row.shortcut == Some(wanted.as_str()))
+            .find(|row| row.shortcut == Some(wanted))
             .map(|row| row.act)
         else {
             return false;
         };
-        run(self, tx, act, &item);
+        run(self, tx, act, item);
         true
     }
 }

@@ -1,13 +1,13 @@
 //! The desktop's parts that the Rune window takes from the root crate
-//! (`yapfast_core::desktop::Desktop`): the tray's icons' artwork, starting
-//! at sign-in's entry, Discord's links, keybinds, idle time on Linux and
-//! updates. The tray, notifications, the single instance, the clipboard,
-//! files dropped, the colour scheme and reduced motion are Rune's own.
+//! (`yapfast_core::desktop::Desktop`): the tray's icons' artwork, keybinds,
+//! idle time on Linux and updates. The tray, notifications, the single
+//! instance, starting at sign-in, Discord's links, the clipboard, files
+//! dropped, the colour scheme and reduced motion are Rune's own.
 
 use std::path::Path;
 
 use yapfast_core::{
-    desktop::{Autostart, IconChoice, IconTarget, Tell},
+    desktop::{IconChoice, IconTarget, Tell},
     runtime::BackgroundRuntime,
 };
 
@@ -72,19 +72,6 @@ impl yapfast_core::desktop::Desktop for Shell {
 
     fn save_icon(&self, root: &Path, target: IconTarget, png: &[u8]) -> Result<(), String> {
         crate::icon::save(root, target, png)
-    }
-
-    fn autostart(&self) -> Option<Autostart> {
-        (crate::autostart::SUPPORTED && !self.preview).then(crate::autostart::mode)
-    }
-
-    fn discord_links(&self, root: &Path) -> Option<bool> {
-        (crate::protocol::SUPPORTED && !self.preview)
-            .then(|| crate::protocol::discord_enabled(root))
-    }
-
-    fn set_discord_links(&self, root: &Path, on: bool) -> Result<(), String> {
-        crate::protocol::set_discord_enabled(root, on).map_err(|error| error.to_string())
     }
 
     fn release_memory(&self) {

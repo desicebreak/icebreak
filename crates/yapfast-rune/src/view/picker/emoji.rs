@@ -136,7 +136,7 @@ pub fn view(w: &Window) -> (El, El) {
                     let pic = state
                         .pictures
                         .get(&emoji.picture)
-                        .and_then(|p| pictures::image(p));
+                        .and_then(|p| pictures::image_as(p, pictures::Kind::Emoji));
                     grid = grid.child(custom_tile(
                         look,
                         emoji,
@@ -169,7 +169,7 @@ pub fn view(w: &Window) -> (El, El) {
             let pic = state
                 .pictures
                 .get(&emoji.picture)
-                .and_then(|p| pictures::image(p));
+                .and_then(|p| pictures::image_as(p, pictures::Kind::Emoji));
             grid = grid.child(custom_tile(look, emoji, (key, "custom"), is_fav, pic));
         }
         sections = sections.child(section(look, &set.server, grid));

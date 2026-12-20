@@ -3,7 +3,9 @@
 //! turns each block into one text element, with its spans, links and the
 //! pictures that sit in its lines, and stacks the blocks.
 
-use rune::{Color, El, InlineAlign, InlineBox, Link, Span, TextStyle, col, el, rich, row, text};
+use rune::{
+    Color, El, InlineAlign, InlineBox, Link, Span, TextHelp, TextStyle, col, el, rich, row, text,
+};
 use yapfast_core::{
     chat::CustomEmoji,
     links,
@@ -96,17 +98,8 @@ fn block_el(w: &Window, ctx: &Ctx<'_>, rich: &RichText<'_>, block: &Block<'_>, j
     let look = &w.look;
     let ink = ctx.ink;
     match &block.kind {
-        Kind::Code { text, .. } => {
-            let span = Span::new(0, text.len()).mono();
-            rune::rich(text.to_string(), vec![span])
-                .font(look.size.body())
-                .color(ink)
-                .padding(10.0)
-                .fill(look.rail)
-                .radius(6.0)
-                .selectable(true)
-                .wrap()
-                .w_full()
+        Kind::Code { lang, text, at } => {
+            super::code::block(w, ctx.item, *at as usize, ink, *lang, text)
         }
         Kind::Table(table) => super::message_table::draw(w, ctx, rich, table),
         Kind::Heading(level) => line(
@@ -134,7 +127,7 @@ fn block_el(w: &Window, ctx: &Ctx<'_>, rich: &RichText<'_>, block: &Block<'_>, j
             look.muted,
             false,
         ),
-        Kind::Paragraph => line(w, ctx, rich, &block.inlines, look.size.body(), ink, jumbo),
+        Kind::Paragraph => paragraph(w, ctx, rich, block, jumbo),
         Kind::Item {
             depth,
             marker,
@@ -211,6 +204,8 @@ struct Line<'a> {
     strikes: Vec<(usize, usize, Option<Color>)>,
     links: Vec<Link>,
     boxes: Vec<(usize, InlineBox, El)>,
+    /// The host a web link leads to, over the link.
+    helps: Vec<TextHelp>,
     /// The spoiler whose placeholder was written last, while its text is hidden.
     hidden: u16,
 }
@@ -234,6 +229,7 @@ impl<'a> Line<'a> {
             strikes: Vec::new(),
             links: Vec::new(),
             boxes: Vec::new(),
+            helps: Vec::new(),
             hidden: 0,
         }
     }
@@ -275,6 +271,11 @@ impl<'a> Line<'a> {
                 span = span.mono().bg(look.rail, 2.0);
             }
             Item::Break => self.text.push('\n'),
+            Item::Math(tex) => {
+                self.text.push_str("$$");
+                self.text.push_str(tex);
+                self.text.push_str("$$");
+            }
             Item::Tag { .. } => return,
             Item::Mark(index) => {
                 let Some(mark) = self.ctx.marks.get(*index as usize) else {
@@ -301,7 +302,7 @@ impl<'a> Line<'a> {
                         let picture = self.ctx.emoji.get(which as usize).and_then(|emoji| {
                             let found =
                                 self.w.client.state().pictures.get(emoji.picture.as_str())?;
-                            Some((emoji, pictures::image(found)?))
+                            Some((emoji, pictures::image_as(found, pictures::Kind::Emoji)?))
                         });
                         match picture {
                             Some((emoji, img)) => {
@@ -350,13 +351,12 @@ impl<'a> Line<'a> {
         if let Some(index) = inline.link
             && let Some(found) = self.rich.links.get(index as usize)
         {
-            let id = if found.masked {
-                format!("{}{}", links::LEAVE, found.dest)
-            } else {
-                found.dest.to_owned()
-            };
+            let id = found.id().into_owned();
             let target = mention::target(&id);
             let web = links::openable(&id) || links::masked(&id).is_some();
+            if web {
+                self.helps.extend(super::link_tip::help(start..end, &id));
+            }
             if target.is_some() {
                 span = span.bg(look.accent.alpha(0.22), 2.0).bold();
             } else if web {
@@ -394,9 +394,77 @@ impl<'a> Line<'a> {
         if self.links.is_empty() {
             return words;
         }
+        if !self.helps.is_empty() {
+            words = words.text_helps(self.helps);
+        }
         for link in self.links {
             words = words.link(link);
         }
         words.on_link(|w: &mut Window, id, _| super::markdown::follow(w, id))
     }
+}
+
+/// A paragraph: its text in one element, or apart around each formula.
+fn paragraph(w: &Window, ctx: &Ctx<'_>, rich: &RichText<'_>, block: &Block<'_>, jumbo: bool) -> El {
+    let font = w.look.size.body();
+    let inlines = &block.inlines;
+    if !inlines
+        .iter()
+        .any(|inline| matches!(inline.item, Item::Math(_)))
+    {
+        return line(w, ctx, rich, inlines, font, ctx.ink, jumbo);
+    }
+    let mut stack = col().w_full().gap(4.0);
+    let mut from = 0;
+    let piece = |stack: El, part: &[Inline<'_>]| {
+        let part = trimmed(part);
+        if part.is_empty() {
+            stack
+        } else {
+            stack.child(line(w, ctx, rich, &part, font, ctx.ink, false))
+        }
+    };
+    for (at, inline) in inlines.iter().enumerate() {
+        if let Item::Math(tex) = inline.item {
+            stack = piece(stack, &inlines[from..at]);
+            stack = stack.child(super::code::formula(w, ctx.ink, tex));
+            from = at + 1;
+        }
+    }
+    piece(stack, &inlines[from..])
+}
+
+/// `part` without the spaces and breaks at its ends.
+fn trimmed<'a>(part: &[Inline<'a>]) -> Vec<Inline<'a>> {
+    let mut part = part.to_vec();
+    while let Some(last) = part.last_mut() {
+        match &mut last.item {
+            Item::Break => {}
+            Item::Text(words) => {
+                *words = words.trim_end();
+                if !words.is_empty() {
+                    break;
+                }
+            }
+            _ => break,
+        }
+        part.pop();
+    }
+    let mut start = 0;
+    for inline in &mut part {
+        match &mut inline.item {
+            Item::Break => start += 1,
+            Item::Text(words) => {
+                *words = words.trim_start();
+                if words.is_empty() {
+                    start += 1;
+                    continue;
+                }
+                break;
+            }
+            _ => break,
+        }
+    }
+    part.drain(..start);
+    part
 }

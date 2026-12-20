@@ -18,7 +18,7 @@ pub struct Ui {
     pub over: Option<(String, Option<bool>)>,
     /// The revision of the preferences the plain folder icons were read at.
     read_at: Option<u64>,
-    plain: bool,
+    pub(crate) plain: bool,
     started: bool,
 }
 
@@ -42,9 +42,10 @@ pub(super) fn sync(w: &mut Window, _tx: &mut Tx) -> bool {
         w.areas.rail.plain = w.prefs.value::<bool>("plain_folder_icons").unwrap_or(false);
     }
     let plain = w.areas.rail.plain;
+    let column = w.follow_column();
     // The model is in `areas`, the state in the client: take it out.
     let mut model = std::mem::take(&mut w.areas.rail.model);
-    let changed = model.follow(w.client.state(), plain);
+    let changed = column | model.follow(w.client.state(), plain, w.plugin_taken_folders());
     w.areas.rail.model = model;
     if changed {
         w.rail_pictures();

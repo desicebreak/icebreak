@@ -110,6 +110,9 @@ pub fn new_thread_panel(w: &Window, form: &NewThread) -> El {
             .radius(6.0)
             .fill(look.field)
             .on_edit(|w: &mut Window| &mut w.threads_ui.new_body)
+            .on_input_paste(|w: &mut Window, content, _| {
+                crate::clipboard::mask_paste(&mut w.threads_ui.new_body, content)
+            })
             .on_submit(|w: &mut Window, _| {
                 w.sync_threads();
                 w.dispatch(Action::CreateThread);

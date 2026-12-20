@@ -71,7 +71,8 @@ What costs is kept out of the view and the frame:
 - `view/`: the screens, a module or a folder for each (`signin`, `rail`,
   `channels`, `conversation`, `timeline`, `composer_tools`, `settings/`,
   `server_settings/`, `call/`, `profile_editor/`, `menu/`, `picker/`,
-  `mobile/` and so on; [the Rune window](rune.md#how-its-built) lists them),
+  `mobile/`, `code/` (code blocks: highlighting, labels, Mermaid and math)
+  and so on; [the Rune window](rune.md#how-its-built) lists them),
   with the shared primitives in `view/kit.rs`;
 - `plugins/`: the plugin system's screens, slots, overlays and toasts;
 - `tests/`: the window run headless.

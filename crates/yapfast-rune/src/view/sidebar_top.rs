@@ -18,8 +18,43 @@ use crate::{
 const BOOST_GOAL: u32 = 33;
 const PILL: f32 = 26.0;
 
+/// The DM list's search: its filter field, or with "Search DMs in the
+/// quick switcher" (`dm_search_switcher`) Discord's Find or start a
+/// conversation button, which opens the switcher Ctrl+K opens too.
+pub fn search(w: &Window) -> El {
+    if w.prefs.flag("dm_search_switcher", false) {
+        switcher_button(w)
+    } else {
+        filter(w)
+    }
+}
+
+/// A button that looks like the filter and opens the quick switcher.
+fn switcher_button(w: &Window) -> El {
+    let look = &w.look;
+    row()
+        .key("sidebar/switcher")
+        .role("button")
+        .label(tr("Find or start a conversation"))
+        .focusable(true)
+        .w_full()
+        .h(28.0)
+        .px(8.0)
+        .items_center()
+        .radius(6.0)
+        .fill(look.field)
+        .hover(look.hover)
+        .on_press(|w: &mut Window| w.dispatch(Action::ToggleSwitcher))
+        .child(
+            text(tr("Find or start a conversation"))
+                .font(type_::SMALL)
+                .color(look.faint)
+                .truncate(),
+        )
+}
+
 /// The DM list's filter field.
-pub fn filter(w: &Window) -> El {
+fn filter(w: &Window) -> El {
     let look = &w.look;
     text_input(&w.areas.server_admin.filter, type_::SMALL)
         .key("sidebar/filter")

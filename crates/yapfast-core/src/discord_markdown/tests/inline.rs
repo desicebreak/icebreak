@@ -242,7 +242,7 @@ fn no_letter_typed_is_lost_in_a_text_of_symbols() {
                     letters += count(text);
                 }
             }
-            if let Kind::Code { lang, text } = &block.kind {
+            if let Kind::Code { lang, text, .. } = &block.kind {
                 letters += count(text) + lang.map_or(0, count);
             }
         }
@@ -292,4 +292,52 @@ fn a_hundred_thousand_openers_take_no_longer_than_one_pass_should() {
         "{:?}",
         started.elapsed()
     );
+}
+
+#[test]
+fn double_dollars_are_a_formula_with_extras_and_text_without() {
+    assert_eq!(show("so $$x_1^2$$ holds"), "so <m>x_1^2</m> holds");
+    assert_eq!(show("$$a*b$$ and *c*"), "<m>a*b</m> and <i>c</i>");
+    for text in [
+        "costs $5 and $6",
+        "$$ spaced$$",
+        "$$spaced $$",
+        "no pair $$ here",
+        "`$$x$$`",
+    ] {
+        assert!(!show(text).contains("<m>"), "{text}");
+    }
+    assert_eq!(show("\\$$x$$"), "$$x$$");
+    assert_eq!(
+        super::show_with("$$x$$", &[], super::DISCORD),
+        "$$x$$",
+        "Discord shows it as typed"
+    );
+}
+
+#[test]
+fn a_masked_link_leaves_by_the_site_its_text_shows() {
+    let rich = crate::discord_markdown::parse(
+        "[discord.com](https://evil.example/a) [here](https://example.org) https://example.com",
+        &[],
+        super::DISCORD,
+    );
+    assert_eq!(
+        rich.links[0].id(),
+        "yapfast:leave-as/discord.com/https://evil.example/a"
+    );
+    assert_eq!(rich.links[1].id(), "yapfast:leave/https://example.org");
+    assert_eq!(rich.links[2].id(), "https://example.com");
+    assert_eq!(
+        crate::links::masked(&rich.links[0].id()),
+        Some("https://evil.example/a")
+    );
+}
+
+#[test]
+fn a_formula_is_cut_off_at_four_kib() {
+    let long = format!("$${}$$", "x".repeat(4 * 1024 + 1));
+    assert!(!show(&long).contains("<m>"));
+    let fits = format!("$${}$$", "x".repeat(4 * 1024 - 4));
+    assert!(show(&fits).contains("<m>"));
 }

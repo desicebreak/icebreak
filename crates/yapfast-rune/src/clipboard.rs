@@ -11,8 +11,8 @@
 
 use std::path::PathBuf;
 
-use rune::{ClipboardContent, ClipboardImage, Tx};
-use yapfast_core::chat;
+use rune::{ClipboardContent, ClipboardImage, TextEdit, Tx};
+use yapfast_core::{chat, paste_link};
 
 use crate::{pump::Inbound, view::uploads::Place, window::Window};
 
@@ -136,6 +136,18 @@ fn worth_reading(formats: &[String]) -> bool {
         || !text
 }
 
+/// A paste into a composer with words selected and one web address on the
+/// clipboard: the words become `[words](address)`, as in Discord's own
+/// composer. One edit, so one undo brings the plain selection back. Returns
+/// whether it pasted; otherwise the field pastes as always.
+pub(crate) fn mask_paste(edit: &mut TextEdit, content: &ClipboardContent) -> bool {
+    let Some(masked) = paste_link::mask_selection(edit.selected(), content.text()) else {
+        return false;
+    };
+    edit.paste(&masked);
+    true
+}
+
 /// The picture as a PNG: as it is when it is one, else its first frame.
 fn png_of(file: &[u8]) -> Option<ClipboardImage> {
     if let Some(png) = ClipboardImage::from_png(file) {
@@ -180,6 +192,36 @@ mod tests {
         assert!(worth_reading(&formats(&[])));
     }
 
+    fn pasting(text: &str, from: usize, to: usize, clipboard: &str) -> (TextEdit, bool) {
+        let mut edit = TextEdit::new(text);
+        edit.set_selection(from, to);
+        let pasted = mask_paste(&mut edit, &ClipboardContent::new(clipboard));
+        (edit, pasted)
+    }
+
+    #[test]
+    fn an_address_pasted_over_words_masks_them_and_one_undo_unmasks() {
+        let (mut edit, pasted) = pasting("see the docs now", 4, 12, "https://example.com/d");
+        assert!(pasted);
+        assert_eq!(edit.text, "see [the docs](https://example.com/d) now");
+        edit.undo();
+        assert_eq!(edit.text, "see the docs now");
+    }
+
+    #[test]
+    fn other_pastes_are_left_to_the_field() {
+        // Nothing selected, text selected but no address, or an address selected.
+        for (text, from, to, clipboard) in [
+            ("words", 5, 5, "https://example.com"),
+            ("words", 0, 5, "more words"),
+            ("https://a.example", 0, 17, "https://b.example"),
+            ("one\ntwo", 0, 7, "https://example.com"),
+        ] {
+            let (edit, pasted) = pasting(text, from, to, clipboard);
+            assert!(!pasted, "{text:?} over {clipboard:?}");
+            assert_eq!(edit.text, text);
+        }
+    }
     #[test]
     fn a_png_is_copied_as_it_is_and_a_gif_as_its_first_frame() {
         let pixels = [255u8, 128, 0, 255, 0, 128, 255, 255];

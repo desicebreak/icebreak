@@ -4,8 +4,6 @@
 // `has_console`.
 #![cfg_attr(all(windows, feature = "desktop"), windows_subsystem = "windows")]
 
-#[cfg(feature = "desktop")]
-mod autostart;
 mod build_info;
 #[cfg(feature = "desktop")]
 mod crash;
@@ -19,8 +17,6 @@ mod icon;
 mod idle;
 #[cfg(feature = "desktop")]
 mod keybinds;
-#[cfg(feature = "desktop")]
-mod protocol;
 #[cfg(feature = "desktop")]
 mod relaunch;
 #[cfg(feature = "desktop")]
@@ -152,10 +148,12 @@ fn main() -> Result<()> {
         #[cfg(feature = "matrix")]
         [command, rest @ ..] if command == "session" => runtime.block_on(cli::session(rest)),
         #[cfg(feature = "desktop")]
-        [argument] if argument == RELEASE_DISCORD_LINKS => {
-            protocol::set_discord_enabled(&yapfast_core::default_directory()?, false)
-                .context("could not give Discord links back")
-        }
+        [argument] if argument == RELEASE_DISCORD_LINKS => runtime
+            .block_on(yapfast_rune::release_discord_links(
+                APP_ID,
+                &yapfast_core::default_directory()?,
+            ))
+            .context("could not give Discord links back"),
         [argument] if argument == "--smoke-test" => {
             runtime.block_on(runtime.spawn(yapfast_core::check_build()))?;
             println!(
@@ -399,15 +397,9 @@ fn run_desktop(root: std::path::PathBuf, preview: bool, start: Start<'_>) -> Res
     if !preview {
         desktop_entry::install();
     }
-    if !preview {
-        if protocol::SUPPORTED {
-            protocol::refresh(&root);
-        }
-        autostart::refresh();
-    }
     yapfast_core::keep_discord_files(&root);
     let runtime = std::sync::Arc::new(runtime);
-    let shell = desktop::Shell::new(runtime.clone(), preview);
+    let shell = desktop::Shell::new(runtime.clone());
     rune_window::run(runtime, root, preview, &start, &shell)
 }
 
@@ -470,7 +462,7 @@ fn link_arguments(arguments: &mut Vec<String>) -> Vec<String> {
 /// A link as one word, when it names a place this Yapfast can open.
 fn written_link(link: &str) -> Option<String> {
     #[cfg(feature = "desktop")]
-    return yapfast_core::discord::discord_link(link);
+    return yapfast_rune::link_to_open(link);
     #[cfg(not(feature = "desktop"))]
     {
         let _ = link;

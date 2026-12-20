@@ -6,7 +6,10 @@ use yapfast_core::{
     i18n::tr,
 };
 
-use super::kit::{Kind, button, small_button};
+use super::{
+    kit::{Kind, button, small_button},
+    viewer_zoom,
+};
 use crate::{look::type_, pictures, window::Window};
 
 pub fn view(w: &Window, viewer: &Viewer) -> El {
@@ -16,10 +19,11 @@ pub fn view(w: &Window, viewer: &Viewer) -> El {
     let file = message.and_then(|m| m.attachments.get(viewer.index));
     let image_count = message.map_or(0, |m| m.attachments.iter().filter(|a| a.image).count());
     let name = file.map_or("", |f| f.name.as_str());
+    let drawn = w.areas.messages.zoom.drawn(&viewer.item, viewer.index);
 
     let content = match viewer.pictures.get(&viewer.index) {
         Some(Some(Ok(picture))) => pictures::image(picture)
-            .map(|img| img.max_w_full().max_h_full().radius(8.0))
+            .map(|img| viewer_zoom::draw(img.max_w_full().max_h_full().radius(8.0), drawn))
             .unwrap_or_else(el),
         Some(Some(Err(error))) => text(*error).font(type_::ROW).color(look.danger),
         _ => {
@@ -70,6 +74,17 @@ pub fn view(w: &Window, viewer: &Viewer) -> El {
                 |w| w.dispatch(Action::StepImage(1)),
             ));
     }
+    header = header.child(small_button(
+        look,
+        "viewer/zoom",
+        if drawn.zoomed {
+            tr("Zoom Out")
+        } else {
+            tr("Zoom In")
+        },
+        Kind::Plain,
+        |w| w.viewer_toggle(),
+    ));
     if file.is_some() {
         let item_id = viewer.item.clone();
         let index = viewer.index;
@@ -116,7 +131,6 @@ pub fn view(w: &Window, viewer: &Viewer) -> El {
                 .min_h(0.0)
                 .w_full()
                 .padding(24.0)
-                .center()
-                .child(content),
+                .child(viewer_zoom::room(drawn, content)),
         )
 }

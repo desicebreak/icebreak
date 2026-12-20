@@ -69,3 +69,27 @@ fn the_dm_filter_narrows_the_rows_and_says_when_none_match() {
             .any(|row| matches!(row, crate::lists::Row::Empty(_)))
     );
 }
+
+#[test]
+fn with_its_setting_the_dm_search_opens_the_quick_switcher() {
+    let mut runtime = preview();
+    runtime.state.client.app.state.navigation = Navigation::DirectMessages;
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+    assert!(
+        runtime.find("sidebar/filter").is_some(),
+        "the filter by default"
+    );
+    assert!(runtime.find("sidebar/switcher").is_none());
+
+    runtime.state.prefs.put("dm_search_switcher", &true);
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+    assert!(runtime.find("sidebar/filter").is_none());
+    assert!(runtime.state.client.state().switcher.is_none());
+    press(&mut runtime, "sidebar/switcher");
+    assert!(
+        runtime.state.client.state().switcher.is_some(),
+        "the quick switcher opens"
+    );
+}

@@ -3,6 +3,15 @@
 //! on macOS, iOS and Android. A click on one opens its conversation, or a
 //! plugin's button on it hands that plugin the press. The same code runs on
 //! each platform.
+//!
+//! A click on a notification left in the notification centre after Yapfast quit
+//! starts it again on Windows, where `Identity::activation` makes each toast
+//! open a link on the `yapfast:` scheme (`yapfast://notification/<id>?room=…`)
+//! that Rune registers for this program. That link comes to the window like
+//! any other (`links.rs`), and [`room_of_link`] reads the conversation from
+//! it. Linux has no such link: its servers hand a click back only to the
+//! process that posted the notification, and the desktop entry hint only
+//! raises a Yapfast that already runs.
 
 use std::{
     path::Path,
@@ -25,6 +34,9 @@ use crate::activation::Token;
 const ROOM: &str = "room";
 /// What a plugin's button's id starts with, as the action Rune hands back.
 const PLUGIN: &str = "plugin:";
+/// The scheme a Windows toast's click arrives on; the one the installer
+/// registers for Yapfast's own links.
+const ACTIVATION: &str = "yapfast";
 
 /// Gives this process Yapfast's name and icon for its notifications, which
 /// Windows needs of an app without a package and Linux reads as the desktop
@@ -36,6 +48,9 @@ pub fn identity(desktop: &dyn Desktop, root: &Path) {
     }
     // The server finds Yapfast's picture through its desktop entry.
     let identity = Identity::new(app_id, "Yapfast").icon_name(app_id);
+    // Clicks on toasts that outlive this process start Yapfast again.
+    #[cfg(windows)]
+    let identity = identity.activation(ACTIVATION);
     #[cfg(windows)]
     let identity = match icon_file(desktop, root) {
         Some(icon) => identity.icon(icon),
@@ -138,6 +153,13 @@ fn body(alert: &Alert, text: bool) -> String {
     }
 }
 
+/// The conversation a notification's activation link opens (and the plugin
+/// button pressed, as [`opened`] writes it), for a link a Windows toast made
+/// that started Yapfast or reached it: none for any other link.
+pub(crate) fn room_of_link(link: &str) -> Option<String> {
+    opened(&rune_notify::click_from_url_with_scheme(link, ACTIVATION)?)
+}
+
 /// What a click opens: the notification's conversation, and after a unit
 /// separator the plugin's button that was pressed, as the window hears it.
 fn opened(click: &Click) -> Option<String> {
@@ -166,6 +188,23 @@ mod tests {
     fn a_click_opens_its_conversation() {
         assert_eq!(opened(&click(&[(ROOM, "riley")])).as_deref(), Some("riley"));
         assert_eq!(opened(&click(&[])), None, "not one of Yapfast's own");
+    }
+
+    #[test]
+    fn a_toasts_link_opens_its_conversation() {
+        let link = "yapfast://notification/yapfast-3?room=riley";
+        assert_eq!(room_of_link(link).as_deref(), Some("riley"));
+        assert_eq!(
+            room_of_link("YAPFAST://Notification/yapfast-3?room=a%20b").as_deref(),
+            Some("a b")
+        );
+        assert_eq!(room_of_link("yapfast://channels/1/2"), None);
+        assert_eq!(room_of_link("discord://-/library"), None);
+        assert_eq!(
+            room_of_link("yapfast://notification/yapfast-3"),
+            None,
+            "not Yapfast's own"
+        );
     }
 
     #[test]

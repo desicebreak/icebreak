@@ -183,7 +183,7 @@ pub fn message(w: &Window, message: &ChatMessage, mut body: El, row_el: El) -> E
         .radius(5.0)
         .hover(look.active)
         .group_opacity(
-            if w.menu.as_ref() == Some(item) {
+            if w.menu.as_ref() == Some(item) || super::message_keys::keyed(w, item) {
                 1.0
             } else {
                 0.0

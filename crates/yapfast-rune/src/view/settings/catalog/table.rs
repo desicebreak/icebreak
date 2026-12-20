@@ -135,13 +135,15 @@ catalog! {
     // Messages.
     LinkPreviews in MessageDisplay: later("Show link previews"),
         later("Cards for links, videos and bots under messages. Linked pictures still show."), "", "embeds";
-    ExtraFormatting in MessageDisplay: later("Extra formatting"),
-        later("Tables, task lists and colour swatches in messages."),
-        later("Discord's own app shows these as typed. Off shows them as it does."), "markdown table checkbox";
     CompactAvatars in MessageDisplay: later("Show user avatars"),
         later("Small avatars before names in the Compact message display."), "", "pictures";
     CollapseLong in MessageDisplay: later("Collapse long messages"),
         later("Long messages and code show their first lines, with Show more to see the rest."), "", "fold";
+    ExtraFormatting in MessageDisplay: later("Extra formatting"),
+        later("Tables, task lists and colour swatches; colours, language labels and a Copy button on code; diagrams in mermaid blocks; math in math blocks and between $$."),
+        later("Discord shows all of it as the text typed. Off shows messages as Discord does."), "syntax highlighting mermaid latex code table checkbox markdown";
+    CodeLineNumbers in MessageDisplay: later("Number the lines of code"),
+        later("Line numbers beside code blocks of more than three lines. Copy leaves them out."), "", "gutter";
     BoostGems in MessageDisplay: later("Show boost gems"),
         later("A gem by the name of each member boosting their Discord server, in the member list."), "", "";
     ShareTyping in MessageSending: later("Let others see when you're typing"),

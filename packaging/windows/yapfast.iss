@@ -3,7 +3,7 @@
 ;
 ; It installs for the person running it, without administrator rights, and can
 ; start Yapfast in the tray when they sign in. That is the Run key value
-; Settings > Advanced > "Start when you sign in" writes (src/autostart.rs), so
+; Settings > Advanced > "Start when you sign in" writes (crates/yapfast-rune/src/autostart.rs), so
 ; the installer and the setting turn the same thing on and off.
 
 #ifndef AppVersion

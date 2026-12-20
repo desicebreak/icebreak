@@ -5,8 +5,8 @@
 //!
 //! The entries are the ones the iced window and the installer write, so a
 //! person who had Yapfast start at sign-in has one entry and not two: on
-//! Linux Rune names its file `<app id>.desktop`, as the root crate's
-//! `autostart.rs` does, and on Windows the `Run` value is `Yapfast`, which
+//! Linux Rune names its file `<app id>.desktop`, as the iced window did, and
+//! on Windows the `Run` value is `Yapfast`, which
 //! is the installer's too (Rune names it by the app id, which here is the
 //! reverse-DNS one the desktop entry has). Starting in the tray adds
 //! `--background`, and a start from another data folder keeps
@@ -15,7 +15,13 @@
 //! Rune says whether an entry is there, not which arguments it has, so
 //! whether it starts in the tray is kept in `layout.json` (`autostart_tray`);
 //! an entry that has no such note yet (the installer's, which starts in the
-//! tray) is read once by the desktop's own reading of it.
+//! tray) is read once from its command (`legacy`).
+//!
+//! An entry that is there is written again at each start
+//! ([`Window::refresh_autostart`]), so it names this Yapfast after its folder
+//! moved or an update replaced it. On Windows, turning it on also turns it on
+//! in Task Manager's Startup apps, where Rune leaves a person's "off" standing
+//! (`windows_approval`).
 
 use std::ffi::OsString;
 
@@ -23,6 +29,9 @@ use rune::login_item::{self, LoginItemOptions, LoginItemStatus};
 use yapfast_core::desktop::Autostart;
 
 use crate::window::Window;
+
+#[path = "autostart/legacy.rs"]
+mod legacy;
 
 /// What starts Yapfast at sign-in: `--background` for the tray, and the data
 /// folder this start was given, made absolute as the entry runs from
@@ -53,9 +62,14 @@ fn launch_args(mode: Autostart, process: impl IntoIterator<Item = OsString>) -> 
     args
 }
 
+/// The `Run` value's name on Windows, which the installer writes too; on
+/// Linux the app id names the entry's file.
+fn entry_name(app_id: &str) -> &str {
+    if cfg!(windows) { "Yapfast" } else { app_id }
+}
+
 fn options(app_id: &str, mode: Autostart) -> LoginItemOptions {
-    // The `Run` value's name on Windows, which the installer writes too.
-    let app_id = if cfg!(windows) { "Yapfast" } else { app_id };
+    let app_id = entry_name(app_id);
     let mut options = LoginItemOptions::new().display_name("Yapfast");
     if !app_id.is_empty() {
         options = options.app_id(app_id);
@@ -86,7 +100,7 @@ impl Window {
     /// set here, or else as the entry says.
     fn entry_mode(&mut self) -> Autostart {
         let tray = self.prefs.autostart_tray.unwrap_or_else(|| {
-            let tray = self.around.desktop().autostart() == Some(Autostart::Tray);
+            let tray = legacy::mode(entry_name(self.around.desktop().app_id())) == Autostart::Tray;
             self.prefs.set_autostart_tray(tray);
             tray
         });
@@ -109,6 +123,7 @@ impl Window {
         };
         match result {
             Ok(_) => {
+                windows_approval(entry_name(self.around.desktop().app_id()));
                 if mode != Autostart::Off {
                     self.prefs.set_autostart_tray(mode == Autostart::Tray);
                 }
@@ -116,7 +131,48 @@ impl Window {
             Err(error) => tracing::warn!(%error, "could not change starting at sign-in"),
         }
     }
+
+    /// Writes an entry that is there again, as it starts now: this Yapfast's
+    /// path, and the data folder this start has.
+    pub(crate) fn refresh_autostart(&mut self) {
+        if !self.around.has_window() || self.client.state().preview {
+            return;
+        }
+        if login_item::status_with(&self.autostart_options(Autostart::Window))
+            != LoginItemStatus::Enabled
+        {
+            return;
+        }
+        let mode = self.entry_mode();
+        if let Err(error) = login_item::enable_with(&self.autostart_options(mode)) {
+            tracing::warn!(%error, "could not update starting at sign-in");
+        }
+    }
 }
+
+/// Task Manager keeps an entry a person turned off in its own list, which
+/// Rune's status reads as needing approval. Turning the entry on or off here
+/// clears that, so the choice made last is the one that stands.
+#[cfg(windows)]
+fn windows_approval(name: &str) {
+    const APPROVED: &str =
+        r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+    let removed = windows_registry::CURRENT_USER
+        .options()
+        .read()
+        .write()
+        .open(APPROVED)
+        .and_then(|key| key.remove_value(name));
+    // A value that was never there needs no clearing.
+    if let Err(error) = removed
+        && error.code().0 != 0x8007_0002_u32 as i32
+    {
+        tracing::debug!(%error, "could not clear Task Manager's note on starting at sign-in");
+    }
+}
+
+#[cfg(not(windows))]
+fn windows_approval(_name: &str) {}
 
 #[cfg(test)]
 mod tests {

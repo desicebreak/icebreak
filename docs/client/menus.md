@@ -6,9 +6,13 @@ that closes it, and closes it on Escape.
 
 - A row has its label, an optional subtitle, a tick (a level in force, or a
   checkbox for a switch), a line above it (`separated`) and a submenu that
-  opens beside it, on hover or a press. A row with `click` does that on a
+  opens beside it (unless folded, below), on hover or a press. A row with `click` does that on a
   press instead of opening its submenu: Mute server mutes until it's turned
   back on, the times being its submenu.
+  Appearance's Submenus chooses where a submenu opens: beside the menu
+  (`submenus_beside`, the default), or folded down under its row, indented
+  (`fold.rs`; a press opens and closes it, and `submenus_slide` glides the
+  fold).
 - `place.rs` builds the menu of a place from the core's `menu_choices`,
   `header_choices` and `thread_more_choices`: a server's, a channel's, a
   category's, a folder's, a thread's or a DM's, in Discord's wording

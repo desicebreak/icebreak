@@ -507,7 +507,7 @@ Yapfast is back, rather than showing an error.
     code). Code shows as typed, in the system's monospace font, with the
     language the fence names; the highlighting is the code block's own.
     Rules (`---`) and lines under a line (`===`) show as typed.
-  - Tags: `<>`, `<@!1>`, `<@&1>`, `<#1>`, `<:name:1>`, `<a:name:1>`,
+  - Tags: `<@1>`, `<@!1>`, `<@&1>`, `<#1>`, `<:name:1>`, `<a:name:1>`,
     `<t:1700000000:R>`, `</command:1>` (up to three words), `<id:customize>`
     and the other places (`browse`, `guide`, `home`, `linked-roles`),
     `@everyone` and `@here`. The core finds them in the text as Discord sent
@@ -517,10 +517,11 @@ Yapfast is back, rather than showing an error.
     name that is `**x**` styles nothing, and two emoji of one name stay two.
   - Beyond Discord, in Yapfast's window only, and shown as typed in Discord's
     own app: GFM tables (up to 50 rows and 12 columns, past that they stay
-    text), task lists (`- [ ]`, `- [x]`, read only boxes) and a swatch of the
-    colour beside `#rgb` and `#rrggbb` in inline code. Settings > Messages >
-    Extra formatting turns them off (`extra_formatting` in `layout.json`, on
-    by default), and the window then shows them as Discord does. While the
+    text), task lists (`- [ ]`, `- [x]`, read only boxes), a swatch of the
+    colour beside `#rgb` and `#rrggbb` in inline code, and formulas between
+    `$$`. Settings > Messages > Extra formatting turns them off
+    (`extra_formatting` in `layout.json`, on by default, the setting below),
+    and the window then shows them as Discord does. While the
     draft in a Discord conversation uses one, a small note under the
     composer says it shows as plain text in Discord's app. Images,
     raw HTML, footnotes and reference links are not added.
@@ -529,6 +530,57 @@ Yapfast is back, rather than showing an error.
   results show blocks too, a found message's up to 8 lines each. A reply's
   quote of the message above shows it on one line. A Matrix message is read
   as CommonMark by `matrix_markdown.rs` into the same `RichText`.
+- Extra formatting (Settings > Messages > Display, `extra_formatting`, on) draws
+  what Discord shows as plain text more richly. Nothing typed is hidden or
+  changed, Copy gives the code as typed, and Discord's users still read the
+  raw text. Off, code is plain monospace as Discord draws it. The code is
+  `crates/yapfast-rune/src/view/code/`, which `rich_text.rs` hands a fence's
+  language and text (the parser reads the language from the fence) and the
+  text between `$$`, which the parser keeps apart as a formula when Extra
+  formatting is on. The tables, task lists and colour swatches below are in
+  this setting too.
+  - Code is coloured by `rune-highlights` (Rune's lexers, pure Rust, 190
+    languages; a name it doesn't know gets its lexical fallback, `text` and
+    the like stay plain). The colours are made from the active theme:
+    muted and secondary for comments and punctuation, accent for links,
+    danger for removed lines, and fixed hues for the rest, set bright on a dark
+    ground and deep on a light one and moved toward the text colour until they
+    read (4.5:1). Only blocks being built, the rows on screen, are lexed, in
+    at most 64 KiB and 1,000 lines; the lexers' memory is let go after each
+    block, and the colour spans are kept by text, language and theme in a 2 MiB
+    cache. Over the limits the block is plain.
+  - A fence with no language is guessed only from what is certain, and the
+    label says "json (guessed)": a shebang (`sh`, `bash`, `python`, `ruby`,
+    `node`...), `<?xml`, `<!DOCTYPE html`, `<?php`, `%YAML`, diff markers
+    (`diff --git`, `---` then `+++`, two `@@` hunks), a document that parses
+    as JSON, or as TOML with a `[table]` or two pairs, balanced XML or HTML.
+    Anything else has no label and no colours.
+  - A block has its language over it (as typed), a Copy button that puts the
+    text as typed on the clipboard (the label reads Copied after), and
+    optionally line numbers (`code_line_numbers`, off; for blocks of more than
+    three lines, in a gutter that Copy and selection leave out; long lines
+    then scroll sideways instead of wrapping). With Collapse long messages on,
+    a block of more than 15 lines shows 12, with Show more.
+  - ```` ```mermaid ```` fences are drawn as diagrams by `mermaid-rs-renderer`
+    (no CLI, no PNG, `fast_text_metrics` on so it neither reads the system's
+    fonts nor writes `~/.cache/mmdr`, and never its config loader), whose SVG
+    `rune-svg` rasterises with DM Sans for the labels (Rune's `svg-text`).
+    The source is turned away, and shows as code, over 16 KiB, 400 lines or
+    about 150 parts, and `%%{init}` directives are cut out. The work runs on
+    a thread of its own, one diagram at a time (8 waiting), for at most
+    250 ms (a job past it gets one more go, as the first diagram of a kind
+    starts slowly); a larger SVG than 512 KiB, a failure or a late result leaves the
+    code block. A diagram is drawn up to 720 by 600 points; its picture is
+    kept by source, theme and scale, 8 MiB in all.
+  - ```` ```math ````, ```` ```latex ```` and `$$ ... $$` (never a single `$`;
+    the opener is followed by, and the closer follows, something that isn't a
+    space, within 4 KiB, not escaped or in inline code) are drawn by Rune's
+    sandboxed RaTeX (`rune-kit-core`'s `math`: a module run in an interpreter,
+    16 KiB, a fuel budget, 16 MiB and 250 ms, started by the first formula).
+    TeX that defines or expands macros (`\def`, `\newcommand`, `\let`...),
+    reads files (`\input`, `\write`...) or nests past 32 braces is turned away
+    before Rune sees it. What RaTeX can't read shows as its TeX in a code
+    block.
 - Spoilers, `||like this||`, show under an opaque cover that a click lifts.
   A covered run is drawn blank on a ground of its own colour. A spoiler in
   a reply

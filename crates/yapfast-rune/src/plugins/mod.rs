@@ -5,16 +5,28 @@
 //! indicators, web-named key forwarding, and the declarative `Tree` renderer.
 
 #[cfg(feature = "plugins")]
+pub(crate) mod column;
+#[cfg(feature = "plugins")]
 pub(crate) mod files;
 #[cfg(feature = "plugins")]
+pub(crate) mod fold;
+#[cfg(feature = "plugins")]
 pub(crate) mod keys;
+#[cfg(feature = "plugins")]
+pub(crate) mod kit_icons;
 pub(crate) mod look;
 #[cfg(feature = "plugins")]
 pub(crate) mod overlay;
 #[cfg(feature = "plugins")]
+pub(crate) mod row_drag;
+#[cfg(feature = "plugins")]
 pub(crate) mod safe_mode;
 #[cfg(feature = "plugins")]
+mod sliver;
+#[cfg(feature = "plugins")]
 pub(crate) mod slots;
+#[cfg(feature = "plugins")]
+pub(crate) mod tabs;
 #[cfg(feature = "plugins")]
 pub(crate) mod toasts;
 #[cfg(feature = "plugins")]
@@ -55,6 +67,14 @@ pub(crate) struct PluginsUi {
     pub dismissed_toasts: HashSet<String>,
     #[cfg(feature = "plugins")]
     pub toasts_expanded: bool,
+    #[cfg(feature = "plugins")]
+    pub strip: tabs::Strip,
+    #[cfg(feature = "plugins")]
+    pub column: column::Column,
+    #[cfg(feature = "plugins")]
+    pub folds: fold::Folds,
+    #[cfg(feature = "plugins")]
+    pub rows: row_drag::Rows,
     #[cfg(feature = "plugins")]
     pub tabs: BTreeMap<String, usize>,
     #[cfg(feature = "plugins")]

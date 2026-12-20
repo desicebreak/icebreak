@@ -17,6 +17,7 @@
 
     <application
         android:label="Yapfast"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
         android:hasCode="true">
         <uses-library

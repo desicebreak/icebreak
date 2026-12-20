@@ -3439,7 +3439,7 @@ msgstr "Tìm lời mời"
 msgid "Find one in the Marketplace, add one from its GitHub repository, or make your own in Create."
 msgstr "Tìm trong thị trường, thêm từ kho lưu trữ GitHub của nó, hoặc tự tạo tại Tạo."
 
-#: crates/yapfast-rune/src/view/channels.rs
+#: crates/yapfast-rune/src/view/sidebar_top.rs
 msgid "Find or start a conversation"
 msgstr "Tìm hoặc bắt đầu cuộc trò chuyện"
 
@@ -4547,7 +4547,7 @@ msgstr "Đang nghe"
 msgid "Lists the first eight people in your call at the sidebar's foot."
 msgstr "Danh sách tám người đầu tiên trong cuộc gọi được hiển thị ở cuối thanh bên."
 
-#: crates/yapfast-rune/src/view/call/corner.rs crates/yapfast-rune/src/view/call/popout.rs crates/yapfast-rune/src/view/call/tile_view.rs
+#: crates/yapfast-rune/src/view/call/corner.rs crates/yapfast-rune/src/view/call/popout_window.rs crates/yapfast-rune/src/view/call/tile_view.rs
 msgid "LIVE"
 msgstr "Trực Tiếp"
 
@@ -4586,6 +4586,10 @@ msgstr "Đang tải các plugin đã cài đặt…"
 #: crates/yapfast-rune/src/view/members.rs
 msgid "Loading members..."
 msgstr "Đang tải thành viên..."
+
+#: crates/yapfast-rune/src/view/peek.rs
+msgid "Loading messages..."
+msgstr ""
 
 #: crates/yapfast-rune/src/view/chrome/unreads.rs
 msgid "Loading more unreads..."
@@ -5467,6 +5471,10 @@ msgstr "Không có thành viên khớp với kết quả tìm kiếm."
 msgid "No members were found."
 msgstr "Không có thành viên được tìm thấy."
 
+#: crates/yapfast-rune/src/view/peek.rs
+msgid "No messages yet."
+msgstr ""
+
 #: crates/yapfast-rune/src/view/settings/voice/mod.rs
 msgid "No microphone found. Connect one, then refresh."
 msgstr "Không tìm thấy loa. Kết nối một thiết bị, rồi cập nhật lại."
@@ -5718,6 +5726,10 @@ msgstr "Chưa có gì trên danh sách ước muốn của bạn."
 #: crates/yapfast-rune/src/view/onboarding.rs
 msgid "Nothing to complete right now."
 msgstr "Không có gì cần hoàn thành lúc này."
+
+#: crates/yapfast-rune/src/view/call/popout_window.rs
+msgid "Nothing to show."
+msgstr ""
 
 #: crates/yapfast-rune/src/view/server_settings/people.rs
 msgid "Nothing you may do here."
@@ -6692,7 +6704,7 @@ msgstr "Xóa khỏi Ưa thích"
 msgid "Remove From Group"
 msgstr "Xóa Khỏi Nhóm"
 
-#: crates/yapfast-rune/src/view/call/popout.rs
+#: crates/yapfast-rune/src/view/call/popout_window.rs
 msgid "Remove From Top"
 msgstr "Bỏ Chế Độ Ở Trên Cùng"
 
@@ -6852,7 +6864,7 @@ msgstr "Thử lại"
 msgid "Retry saved session"
 msgstr "Thử lại phiên bản đã lưu"
 
-#: crates/yapfast-rune/src/view/call/popout.rs
+#: crates/yapfast-rune/src/view/call/popout_window.rs
 msgid "Return to Yapfast"
 msgstr "Quay về Yapfast"
 
@@ -7912,7 +7924,7 @@ msgstr "Đang bắt đầu stream..."
 msgid "Stay focused on a conversation with a thread - a temporary text channel."
 msgstr "Tập trung vào cuộc trò chuyện với một chủ đề - một kênh văn bản tạm thời."
 
-#: crates/yapfast-rune/src/view/call/popout.rs
+#: crates/yapfast-rune/src/view/call/popout_window.rs
 msgid "Stay On Top"
 msgstr "Luôn Hiện"
 
@@ -9588,7 +9600,7 @@ msgstr "Muốn nhắn tin với bạn"
 msgid "Watch"
 msgstr "Xem"
 
-#: crates/yapfast-rune/src/view/call/popout.rs
+#: crates/yapfast-rune/src/view/call/popout_window.rs
 msgid "Watch Stream"
 msgstr "Xem Stream"
 
@@ -10177,9 +10189,17 @@ msgstr "Danh sách mong muốn của bạn là riêng tư: chỉ bạn mới có
 msgid "YouTube (Integration)"
 msgstr "YouTube (Tích hợp)"
 
+#: crates/yapfast-rune/src/view/viewer.rs
+msgid "Zoom In"
+msgstr ""
+
 #: crates/yapfast-rune/src/view/call/tile_view.rs
 msgid "Zoom in"
 msgstr "Phóng to"
+
+#: crates/yapfast-rune/src/view/viewer.rs
+msgid "Zoom Out"
+msgstr ""
 
 #: crates/yapfast-rune/src/view/call/tile_view.rs
 msgid "Zoom out"

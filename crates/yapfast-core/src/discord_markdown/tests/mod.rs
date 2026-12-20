@@ -74,7 +74,7 @@ fn block_text(rich: &RichText<'_>, block: &Block<'_>, src: &str) -> String {
             };
             format!("li{depth}{marker}:{task}{}", body())
         }
-        Kind::Code { lang, text } => format!("code({})[{text}]", lang.unwrap_or("")),
+        Kind::Code { lang, text, .. } => format!("code({})[{text}]", lang.unwrap_or("")),
         Kind::Table(table) => {
             let row = |cells: &[Vec<Inline<'_>>]| {
                 cells
@@ -132,6 +132,9 @@ fn inlines(rich: &RichText<'_>, inlines: &[Inline<'_>], src: &str) -> String {
         match &inline.item {
             Item::Text(text) => out.push_str(text),
             Item::Code(code) => out.push_str(&format!("<c>{code}</c>")),
+            Item::Math(tex) => {
+                let _ = write!(out, "<m>{tex}</m>");
+            }
             Item::Break => out.push('↵'),
             Item::Tag { at, len } => {
                 out.push_str(&format!(

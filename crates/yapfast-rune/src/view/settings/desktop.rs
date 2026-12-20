@@ -30,14 +30,9 @@ impl Window {
     /// Reads what the desktop says of starting at sign-in and the links.
     pub(crate) fn read_platform(&mut self) {
         let autostart = self.read_autostart();
-        let root = self.client.root();
         self.settings.platform = Platform {
             autostart,
-            discord_links: if self.around.has_window() {
-                self.around.discord_links()
-            } else {
-                self.around.desktop().discord_links(root)
-            },
+            discord_links: self.around.discord_links(),
         };
     }
 
@@ -47,15 +42,7 @@ impl Window {
     }
 
     pub(super) fn set_discord_links(&mut self, on: bool) {
-        if self.around.has_window() {
-            self.change_discord_links(on);
-            return;
-        }
-        let root = self.client.root();
-        if let Err(error) = self.around.desktop().set_discord_links(root, on) {
-            tracing::warn!(%error, "could not change Discord's links");
-        }
-        self.read_platform();
+        self.change_discord_links(on);
     }
 }
 

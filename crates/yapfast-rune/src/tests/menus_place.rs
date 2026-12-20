@@ -148,3 +148,47 @@ fn a_person_menu_lists_what_the_core_offers() {
         assert!(runtime.find("menu/list").is_some());
     }
 }
+
+#[test]
+fn folding_submenus_open_under_their_row_and_ignore_hover() {
+    let mut runtime = signed_in();
+    let room = runtime
+        .state
+        .client
+        .state()
+        .selected
+        .clone()
+        .expect("a room is open");
+    runtime.state.prefs.put("submenus_beside", &false);
+    let mute = Row {
+        submenu: vec![
+            Row::plain(Act::Event, "For 15 minutes"),
+            Row::plain(Act::Event, "Until I turn it back on"),
+        ],
+        ..Row::plain(Act::Event, "Mute")
+    };
+    runtime.state.areas.menus.menu = Some(Menu::new(
+        (300.0, 200.0),
+        &room,
+        vec![mute, Row::plain(Act::Event, "Other")],
+    ));
+    settle(&mut runtime);
+    assert!(runtime.find("menu/sub/0/0").is_none(), "folded up at first");
+    press(&mut runtime, "menu/row/0");
+    assert!(
+        runtime.find("menu/sub").is_none(),
+        "nothing beside the menu"
+    );
+    assert!(runtime.find("menu/sub/0/1").is_some(), "its rows fold down");
+    press(&mut runtime, "menu/row/0");
+    assert!(
+        runtime.find("menu/sub/0/0").is_none(),
+        "a second press folds it up"
+    );
+    press(&mut runtime, "menu/row/0");
+    press(&mut runtime, "menu/sub/0/1");
+    assert!(
+        runtime.find("menu/list").is_none(),
+        "a chosen row closes it"
+    );
+}

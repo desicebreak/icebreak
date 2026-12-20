@@ -13,6 +13,8 @@ use yapfast_core::{
 /// One row of the sidebar: a category's heading or a room.
 pub enum Row {
     Heading(String),
+    /// A Discord category's heading, with its room id.
+    Category(String, String),
     Room(Arc<ChatRoom>),
     /// What the list says when it has no rows.
     Empty(&'static str),
@@ -26,6 +28,9 @@ pub struct Lists {
     made_from: Option<(u64, Navigation)>,
     /// The open place's rows, in order.
     pub rows: Vec<Row>,
+    /// The places one may drag: each movable category and channel, and the
+    /// place of each row.
+    pub places: Places,
     /// The DM filter or the search that narrows the rows, and whether the
     /// open server lists all its voice channels.
     query: String,
@@ -47,7 +52,13 @@ impl Lists {
             .iter()
             .map(|room| (room.id.as_str(), room))
             .collect();
-        self.rows = crate::sidebar_rows::rows(state, &rooms, &self.query, self.voice_all);
+        let listing = crate::sidebar_rows::rows(state, &rooms, &self.query, self.voice_all);
+        self.places = if self.query.is_empty() {
+            Places::of(&listing.rows, listing.movable)
+        } else {
+            Places::default()
+        };
+        self.rows = listing.rows;
         true
     }
 
@@ -61,5 +72,34 @@ impl Lists {
         self.voice_all = voice_all;
         self.made_from = None;
         true
+    }
+}
+
+/// The rows that may be dragged to move a channel or category, in order,
+/// by room id, and which place each row is.
+#[derive(Default)]
+pub struct Places {
+    pub ids: Vec<String>,
+    pub of_row: Vec<Option<usize>>,
+}
+
+impl Places {
+    /// The places among `rows`, those of `movable` that aren't threads.
+    fn of(rows: &[Row], movable: std::ops::Range<usize>) -> Self {
+        let mut places = Self::default();
+        if movable.is_empty() {
+            return places;
+        }
+        places.of_row = vec![None; rows.len()];
+        for index in movable {
+            let id = match &rows[index] {
+                Row::Category(_, id) => id,
+                Row::Room(room) if room.parent.is_none() && !room.direct => &room.id,
+                _ => continue,
+            };
+            places.of_row[index] = Some(places.ids.len());
+            places.ids.push(id.clone());
+        }
+        places
     }
 }

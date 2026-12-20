@@ -239,7 +239,7 @@ source is never offered an update: its version is that of the release it grew
 from, so every later release would look new. A nightly is offered the stable
 release that follows it.
 
-`src/update.rs` compares versions as SemVer does and decides from the list
+`src/update.rs` compares versions with the `semver` crate and decides from the list
 what to offer, in functions the tests call without a network;
 `src/desktop.rs` keeps the last list for the session (its `Updates`), and
 `crates/yapfast-rune/src/updates.rs` asks for a look on its timer and shows

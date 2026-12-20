@@ -5,7 +5,7 @@
 //! goes to the root crate, by scan code, which runs keybinds by it while no
 //! other app hears the key, and on to the window as well.
 
-use rune::{App, Key, KeyEvent, Modifier, PhysicalKeyCode as Code, Tx};
+use rune::{App, Key, KeyEvent, Modifier, Mods, PhysicalKeyCode as Code, Tx};
 use rune_window::{keyboard::PhysicalKey, platform::scancode::PhysicalKeyExtScancode};
 
 use crate::window::Window;
@@ -45,7 +45,7 @@ impl Window {
         if self.keybinds.recording.is_none()
             && event.mods.primary()
             && !event.mods.alt
-            && matches!(&event.key, Key::Text(t) if t.eq_ignore_ascii_case("v"))
+            && crate::window::keys::chord(event, "v")
         {
             self.try_paste_attachments();
         }
@@ -54,8 +54,55 @@ impl Window {
             _ => None,
         };
         let base = tx.key_base().map(String::from);
-        let taken = self.keybind_key(tx.physical_key(), base.as_deref().or(text), true);
-        taken || self.shortcut_key(event)
+        let code = tx.physical_key();
+        let taken = self.keybind_key(code, base.as_deref().or(text), true);
+        // A configured keybind on the chord has priority over the built-in.
+        taken || (!self.custom_owns(code, event.mods) && self.shortcut_key(event))
+    }
+
+    /// Whether a keybind the person configured is on this chord, so the
+    /// built-in with the same one stays quiet and the toggle cannot run twice.
+    fn custom_owns(&self, code: Option<Code>, mods: Mods) -> bool {
+        use yapfast_core::keybinds::{Reach, modifier};
+        let keybinds = &self.keybinds;
+        if keybinds.watched.is_empty() {
+            return false;
+        }
+        let Some(scancode) = code.and_then(|code| PhysicalKey::Code(code).to_scancode()) else {
+            return false;
+        };
+        keybinds.watched.iter().any(|watched| {
+            if let Some(status) = &keybinds.status {
+                match status.reach {
+                    Reach::Asking => return false,
+                    Reach::Desktop
+                        if !status
+                            .given
+                            .get(&watched.id)
+                            .is_some_and(|keys| !keys.is_empty()) =>
+                    {
+                        return false;
+                    }
+                    _ => {}
+                }
+            }
+            let mut has_key = false;
+            watched
+                .keys
+                .keys()
+                .iter()
+                .all(|key| match modifier(key.scancode) {
+                    Some((_, _, "CTRL")) => mods.ctrl,
+                    Some((_, _, "SHIFT")) => mods.shift,
+                    Some((_, _, "ALT")) => mods.alt,
+                    Some((_, _, "LOGO")) => mods.logo,
+                    _ => {
+                        has_key |= key.scancode == scancode;
+                        key.scancode == scancode
+                    }
+                })
+                && has_key
+        })
     }
 
     /// A key coming up; a modifier alone comes up by `modifier_key` as well,

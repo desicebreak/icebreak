@@ -54,6 +54,8 @@ pub enum Kind<'a> {
     Code {
         lang: Option<&'a str>,
         text: Cow<'a, str>,
+        /// Where its text starts in the message, which tells blocks apart.
+        at: u32,
     },
     Table(Table<'a>),
 }
@@ -104,6 +106,9 @@ pub enum Item<'a> {
     },
     /// A [`Mark`] of the message, by its place in the list given.
     Mark(u32),
+    /// A formula, as `$$x^2$$` writes it: the text between the signs.
+    /// An extra.
+    Math(&'a str),
 }
 
 /// The colour a code span's text writes, as `0xrrggbb`, when it is only a
@@ -172,6 +177,43 @@ pub struct Link<'a> {
     pub dest: &'a str,
     /// Its text isn't its address, so a click asks before going there.
     pub masked: bool,
+    /// The site its text shows, when that is another than the address's.
+    pub shown_site: Option<Box<str>>,
+}
+
+impl<'a> Link<'a> {
+    pub fn new(dest: &'a str) -> Self {
+        Self {
+            dest,
+            masked: false,
+            shown_site: None,
+        }
+    }
+
+    /// Reads the link as one whose text is `shown`: masked when that isn't
+    /// its address.
+    pub fn show(&mut self, shown: &str) {
+        self.masked = crate::links::openable(self.dest) && !crate::links::shows(shown, self.dest);
+        self.shown_site = if self.masked {
+            crate::link_host::mismatch(shown, self.dest).map(|found| found.shown.into())
+        } else {
+            None
+        };
+    }
+
+    /// What a press reports, as the window's links go by: the address,
+    /// or [`crate::links::LEAVE`] with it for a masked link.
+    pub fn id(&self) -> std::borrow::Cow<'a, str> {
+        match (&self.shown_site, self.masked) {
+            (Some(site), true) => {
+                std::borrow::Cow::Owned(format!("{}{site}/{}", crate::links::LEAVE_AS, self.dest))
+            }
+            (None, true) => {
+                std::borrow::Cow::Owned(format!("{}{}", crate::links::LEAVE, self.dest))
+            }
+            _ => std::borrow::Cow::Borrowed(self.dest),
+        }
+    }
 }
 
 /// A place in a message's text that is something else than the words there:
@@ -204,4 +246,30 @@ pub enum Marked {
     Command,
     /// A place in a server, such as its channel browser.
     Navigation,
+}
+
+/// A formula that starts at `at` in `text`: `$$`, text that starts and ends
+/// with something that isn't a space, and `$$`, in at most 4 KiB. Its text's
+/// range and where it ends.
+pub fn formula(text: &str, at: usize) -> Option<(std::ops::Range<usize>, usize)> {
+    const LIMIT: usize = 4096;
+    let from = at + 2;
+    if !text.get(at..)?.starts_with("$$") {
+        return None;
+    }
+    let first = text[from..].chars().next()?;
+    if first.is_whitespace() || first == '$' {
+        return None;
+    }
+    let limit = text.floor_char_boundary((from + LIMIT).min(text.len()));
+    let mut found = from;
+    while found < limit {
+        let close = found + text[found..limit].find("$$")?;
+        let before = text[..close].chars().next_back()?;
+        if !before.is_whitespace() && before != '\\' {
+            return Some((from..close, close + 2));
+        }
+        found = close + 2;
+    }
+    None
 }

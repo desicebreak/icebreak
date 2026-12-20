@@ -22,6 +22,17 @@ keys last, by any button, holds them alone.
 When replying to a message with an attached image, the reply bar shows
 an image icon in place of the reply arrow and keeps any caption.
 
+Pasting one web address (`http://` or `https://`, nothing else on the
+clipboard) over selected words turns them into a masked link, the words in
+square brackets and the address after them in parentheses, in the composer
+(also while editing a message), the thread beside's and a new thread's first
+message, as Discord's composer does (`yapfast-core`'s `paste_link.rs`, hooked
+by `clipboard::mask_paste`). A selection over more than one line, one that is
+or holds an `http(s)://` address (Discord's markdown refuses such link text)
+or only blank space is replaced as in any paste; blank space around the words
+stays outside the brackets, and unpaired brackets in them are escaped. It is
+one edit, so one undo brings the plain selection back.
+
 The eye button (Preview formatting) by a composer shows its draft above
 it, laid out as the timeline will show the message, by Discord's rules; it follows the typing and closes when the
 draft empties. Enter sends the text as typed.

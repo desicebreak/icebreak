@@ -4,7 +4,7 @@
 //! and after every handler, which is where the backend's events and the
 //! composer's text meet the core.
 
-mod keys;
+pub(crate) mod keys;
 pub mod mobile;
 
 use std::sync::Weak;
@@ -30,6 +30,8 @@ pub struct Window {
     /// This start draws on the GPU; Advanced's setting applies from the next.
     pub gpu: bool,
     pub look: Look,
+    /// What the applied theme package draws on the window's surfaces
+    pub(crate) art: crate::theme_art::Held,
     pub(crate) pump: Pump,
     /// File dialogs asked for, and the clipboard read a paste asks for.
     pub(crate) dialogs: crate::dialogs::Dialogs,
@@ -132,6 +134,7 @@ impl Window {
             prefs,
             gpu,
             look,
+            art: Default::default(),
             pump: Pump::default(),
             dialogs: Default::default(),
             around: Default::default(),
@@ -196,6 +199,7 @@ impl Window {
     /// Rune's waker, once: the backend started before the window ran is
     /// followed from here.
     pub fn setup(&mut self, waker: rune::Waker) {
+        crate::view::code::set_waker(waker.clone());
         self.pump.set_waker(waker);
         self.pump.watch_control(self.client.runtime());
         self.start_desktop();
@@ -208,6 +212,7 @@ impl Window {
     /// view has something new to show.
     pub fn poll(&mut self, now: f64, tx: &mut Tx) -> bool {
         let mut changed = false;
+        self.ask_notifications();
         while let Some(inbound) = self.pump.next() {
             changed = true;
             match inbound {
@@ -315,10 +320,13 @@ impl Window {
         changed |= self.sync_updates(now, tx);
         self.poll_away(now, tx);
         changed |= self.sync_prefs(tx);
+        changed |= self.sync_look();
+        changed |= self.sync_art();
         self.sync_backdrop(tx);
         if crate::pictures::has_active() {
             changed |= crate::pictures::tick(now, self.pictures_still(), tx);
         }
+        changed |= crate::view::code::poll();
         self.follow();
         let state = self.client.state();
         if (state.preview || state.account.is_some() || state.discord_linked)
@@ -353,6 +361,13 @@ impl Window {
     }
 
     pub fn dispatch(&mut self, action: Action) {
+        if let Some(action) = self.gate_microphone(action) {
+            self.dispatch_now(action);
+        }
+    }
+
+    /// [`Window::dispatch`] without waiting for a permission.
+    pub(crate) fn dispatch_now(&mut self, action: Action) {
         self.mobile_enter(&action);
         self.client.dispatch(action);
         self.follow();

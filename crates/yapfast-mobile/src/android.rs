@@ -2,12 +2,61 @@
 //! [`Java_dev_yapfast_YapfastActivity_initialize`] with what only Java has,
 //! then runs [`start`] when its view is ready.
 
-use std::path::PathBuf;
+use std::{mem::ManuallyDrop, path::PathBuf, sync::OnceLock};
 
 use jni::{
-    JNIEnv,
-    objects::{JObject, JString},
+    JNIEnv, JavaVM,
+    objects::{GlobalRef, JClass, JIntArray, JObject, JObjectArray, JString},
+    sys::jint,
 };
+
+/// The request code of the microphone's prompt, as `YapfastActivity.MICROPHONE`.
+const MICROPHONE: jint = 7101;
+
+/// The VM and the activity's class, kept from `initialize` since a class
+/// can't be looked up by name from Rune's own threads.
+struct Bridge {
+    vm: JavaVM,
+    class: GlobalRef,
+}
+
+static BRIDGE: OnceLock<Bridge> = OnceLock::new();
+
+/// Runs `call` with the activity's class on any thread; a failure, with its
+/// Java exception, is logged and gives none.
+fn with_class<T>(
+    call: impl FnOnce(&mut JNIEnv<'_>, &JClass<'_>) -> jni::errors::Result<T>,
+) -> Option<T> {
+    let bridge = BRIDGE.get()?;
+    let mut env = bridge.vm.attach_current_thread().ok()?;
+    // SAFETY: the class is a global reference that lives as long as `bridge`.
+    let class = unsafe { JClass::from_raw(bridge.class.as_obj().as_raw().cast()) };
+    match call(&mut env, &class) {
+        Ok(value) => Some(value),
+        Err(error) => {
+            let _ = env.exception_clear();
+            tracing::warn!(%error, "YapfastActivity could not be called");
+            None
+        }
+    }
+}
+
+/// Whether the microphone may be recorded from.
+pub fn microphone_granted() -> bool {
+    with_class(|env, class| {
+        env.call_static_method(class, "microphoneGranted", "()Z", &[])?
+            .z()
+    })
+    .unwrap_or(false)
+}
+
+/// Shows the microphone's prompt.
+pub fn ask_microphone() {
+    let _ = with_class(|env, class| {
+        env.call_static_method(class, "askMicrophone", "()V", &[])
+            .map(drop)
+    });
+}
 
 /// Rune calls this on the main thread once the window's view exists.
 fn start() {
@@ -28,21 +77,39 @@ rune::android_main!(start);
 
 /// `YapfastActivity.initialize`, before Rune's own start: the data folder,
 /// and the Java VM and the application's context for the audio and call
-/// libraries, which can't ask Java for them later.
+/// libraries, which can't ask Java for them later, and the activity for the
+/// notifications' permission prompt.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_dev_yapfast_YapfastActivity_initialize<'local>(
     mut env: JNIEnv<'local>,
     _this: JObject<'local>,
     context: JObject<'local>,
+    activity: JObject<'local>,
     files: JString<'local>,
 ) {
     if let Ok(files) = env.get_string(&files) {
         // Only the first start's folder counts, and it's always the same.
         let _ = yapfast_core::set_default_directory(PathBuf::from(String::from(files)));
     }
+    certificate_verifier(&env, &context);
+    // SAFETY: the VM is live for the process, and the activity is a local
+    // reference of this call, which Rune's notifications promote to their own.
+    if let Ok(vm) = env.get_java_vm() {
+        unsafe {
+            rune_notify::android::init(vm.get_java_vm_pointer().cast(), activity.as_raw().cast())
+        };
+    }
     let (Ok(vm), Ok(context)) = (env.get_java_vm(), env.new_global_ref(&context)) else {
         return;
     };
+    // Looked up here, on a thread Java made, and kept for the others.
+    if let Ok(class) = env
+        .find_class("dev/yapfast/YapfastActivity")
+        .and_then(|class| env.new_global_ref(class))
+        && let Ok(vm) = env.get_java_vm()
+    {
+        let _ = BRIDGE.set(Bridge { vm, class });
+    }
     // Lives as long as the process: the libraries keep the pointers.
     let context = Box::leak(Box::new(context));
     // SAFETY: the VM and the global reference, which is never dropped, are
@@ -53,4 +120,72 @@ pub extern "system" fn Java_dev_yapfast_YapfastActivity_initialize<'local>(
             context.as_obj().as_raw().cast(),
         );
     }
+}
+
+/// Gives `rustls-platform-verifier` the application's context, so a TLS
+/// connection checks the server's certificate with Android's trust store: the
+/// verifier panics on the first connection without it. Its Java half,
+/// `org.rustls.platformverifier`, is dexed in by `scripts/build-android`.
+fn certificate_verifier(env: &JNIEnv<'_>, context: &JObject<'_>) {
+    use jni_verifier::{EnvUnowned, Outcome, objects::JObject as Object};
+    // SAFETY: the pointer is the live environment of this native call, and
+    // the context one of its local references, which `borrowed` never frees:
+    // `owned` is the reference the verifier takes.
+    let outcome = unsafe {
+        let mut unowned = EnvUnowned::from_raw(env.get_raw().cast());
+        unowned
+            .with_env(|env| -> jni_verifier::errors::Result<()> {
+                let borrowed = ManuallyDrop::new(Object::from_raw(env, context.as_raw().cast()));
+                let owned = env.new_local_ref(&*borrowed)?;
+                rustls_platform_verifier::android::init_with_env(env, owned)
+            })
+            .into_outcome()
+    };
+    match outcome {
+        Outcome::Ok(()) => {}
+        Outcome::Err(error) => tracing::error!(%error, "TLS certificates can't be checked"),
+        Outcome::Panic(_) => tracing::error!("TLS certificates can't be checked"),
+    }
+}
+
+/// `YapfastActivity.activityGone`: the activity is being destroyed, so
+/// Rune's notifications must not keep it.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_yapfast_YapfastActivity_activityGone<'local>(
+    _env: JNIEnv<'local>,
+    _this: JObject<'local>,
+) {
+    // SAFETY: null clears the reference, as the function says.
+    unsafe { rune_notify::android::set_activity(std::ptr::null_mut()) };
+}
+
+/// `YapfastActivity.permissionResult`: the answer to a prompt. The
+/// microphone's goes to the window; the notifications' is Rune's, which asked
+/// for it.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_yapfast_YapfastActivity_permissionResult<'local>(
+    mut env: JNIEnv<'local>,
+    _this: JObject<'local>,
+    code: jint,
+    permissions: JObjectArray<'local>,
+    results: JIntArray<'local>,
+) {
+    let mut granted = vec![0; env.get_array_length(&results).unwrap_or(0) as usize];
+    if env.get_int_array_region(&results, 0, &mut granted).is_err() {
+        return;
+    }
+    if code == MICROPHONE {
+        // PERMISSION_GRANTED is 0.
+        crate::phone::microphone_answered(granted.first() == Some(&0));
+        return;
+    }
+    let count = env.get_array_length(&permissions).unwrap_or(0);
+    let names: Vec<String> = (0..count)
+        .filter_map(|index| {
+            let name = env.get_object_array_element(&permissions, index).ok()?;
+            env.get_string(&JString::from(name)).ok().map(String::from)
+        })
+        .collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    rune_notify::android::on_request_permissions_result(code, &names, &granted);
 }

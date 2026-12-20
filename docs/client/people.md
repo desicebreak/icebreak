@@ -241,7 +241,12 @@ glyph cache. The card shows if the restore fails.
   code is the safe way. After unlinking or signing out of the last account
   when it was a pasted token's (the core's `discord_session_kept`), the panel
   says Yapfast forgot the login and that the app a pasted token came from is
-  still signed in, until linking starts again. A refused token stays
+  still signed in, until linking starts again. In the compact layout
+  (`view/signin_compact.rs`) the screen is one scrolling column under the safe
+  area, its buttons 48 points tall, and the token's field and Link come first:
+  a phone can't scan its own screen, so the code, still there, is for another
+  device. The warning and the notes are the same words; "Just looking?" and its
+  button follow. A refused token stays
   to fix; once the account is linked it's let go, its field closed. A
   linked account starts the workspace. Manage Accounts' "Add an account" shows
   the same steps over the workspace (see [Dialogs](dialogs.md)), so with an

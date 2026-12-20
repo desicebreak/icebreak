@@ -130,3 +130,45 @@ fn a_server_dragged_over_another_marks_where_it_would_land() {
         "dropped, nothing is marked"
     );
 }
+
+/// The opacity the pill `key` is drawn at now.
+fn shown(runtime: &Runtime<Window>, key: &str) -> f32 {
+    runtime
+        .elements()
+        .iter()
+        .find(|e| e.key.as_deref() == Some(key) && !e.exiting)
+        .unwrap_or_else(|| panic!("no element {key}"))
+        .opacity
+}
+
+#[test]
+fn a_tiles_pill_is_half_tall_under_the_pointer_and_a_dot_while_unread() {
+    let mut runtime = preview();
+    let state = &mut runtime.state.client.app.state;
+    let room = state
+        .rooms
+        .iter_mut()
+        .find(|room| room.direct && !room.request)
+        .expect("a DM");
+    let room = Arc::make_mut(room);
+    room.unread = 3;
+    let id = room.id.clone();
+    state.reading = false;
+    state.list_changes += 1;
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+    let tile = format!("rail/dm/{id}");
+    let (dot, pointed) = (format!("{tile}/pill-dot"), format!("{tile}/pill-pointed"));
+    for _ in 0..30 {
+        runtime.frame(1.0 / 60.0);
+    }
+    assert!(shown(&runtime, &dot) > 0.99, "an unread tile has its dot");
+    assert!(shown(&runtime, &pointed) < 0.01, "and no half pill yet");
+    let (x, y) = settled(&mut runtime, &tile);
+    runtime.pointer_move(x, y);
+    for _ in 0..30 {
+        runtime.frame(1.0 / 60.0);
+    }
+    assert!(shown(&runtime, &pointed) > 0.99, "the pointer grows it");
+    assert!(shown(&runtime, &dot) < 0.01, "in place of the dot");
+}

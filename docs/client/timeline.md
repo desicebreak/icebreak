@@ -148,7 +148,7 @@ slash command, where one may write, is written in the composer
   message's pictures, Zoom In, Save and Close above, round buttons
   and the arrow keys stepping through them, and a note while the full one
   loads or why it can't. Escape, Close or a click outside closes it, and
-  the core lets go of it. Zoom is Discord's one toggle (`media_zoom`): Zoom In, or a click on the
+  the core lets go of it. Zoom is Discord's one toggle (`view/viewer_zoom.rs`: `El::scale` and `El::offset` inside a clipped room): Zoom In, or a click on the
   picture, grows it to 2.5 times its fitted size (about the point clicked),
   over as much of the room as it then covers; a drag or the wheel moves it
   there, and a click without a drag or Zoom Out fits it back. Stepping to
@@ -293,14 +293,33 @@ slash command, where one may write, is written in the composer
   and "Blocked message." with Show it, as Discord's does, until asked; with
   blocked messages hidden in Settings, the core leaves them out.
   Messages from ignored accounts show as "Ignored message." with Show.
-- A masked link (words that aren't where they go) asks first: Go back,
-  or Visit site. The text, and its embeds', is read once per message by the core's
-[Discord Markdown parser](../../crates/yapfast-core/src/discord_markdown/mod.rs)
-(Matrix's by `matrix_markdown.rs`) and laid out by `markdown.rs` and
-`rich_text.rs`: its blocks (headings, subtext, quotes, lists, fenced code)
-apart, and in each the inline styles as runs, with a table in its own
-sideways scroll (`message_table.rs`), a task's box read only, a swatch beside
-a colour's code, mentions of people, roles and
+- A web link tells where it goes before it is followed. Hovering it, in a
+  message, an embed's title or a description, shows within 0.15 s a tooltip
+  with the real host as the network sees it (an internationalised name in
+  punycode, with its Unicode form beside it only when each label keeps to one
+  alphabet) and, for a masked link, its address cut to 90 characters
+  (`link_tip.rs`, from `yapfast-core`'s `link_host.rs`). Two warnings, in the
+  tooltip and in red in the question: the link's text reads as an address or
+  a domain (`paypal.com`, `https://www.paypal.com/x`) whose registrable
+  domain (by the Public Suffix List, so `www.`, subdomains, ports and a
+  trailing dot don't count, and `alice.github.io` and `bob.github.io` are two
+  sites) isn't the address's; and a host label mixes alphabets (Latin with
+  Cyrillic or Greek, as in a Cyrillic "а" among Latin letters; Latin with
+  Chinese, Japanese or Korean writing is allowed, as in Unicode's UTS 39
+  "highly restrictive" profile). Words that merely mention a domain, a
+  file name whose ending isn't a domain suffix (`file.txt`; `main.rs` and
+  `readme.md` are Serbian and Moldovan, so they do warn), and a link whose
+  text is its address make no warning. A masked link's id carries
+  the domain its text shows (`yapfast:leave-as/DOMAIN/ADDRESS`, `LEAVE_AS`
+  in `links.rs`) so the question can say so. Every web link asks first,
+  with no trusted domains: Go back, or Visit site.
+  The text, and its embeds', is read once per message by the core's
+  [Discord Markdown parser](../../crates/yapfast-core/src/discord_markdown/mod.rs)
+  (Matrix's by `matrix_markdown.rs`) and laid out by `markdown.rs` and
+  `rich_text.rs`: its blocks (headings, subtext, quotes, lists, fenced code)
+  apart, and in each the inline styles as runs, with a table in its own
+  sideways scroll (`message_table.rs`), a task's box read only, a swatch beside
+  a colour's code, mentions of people, roles and
 everyone on pills of their colour (a channel's and a notice's coloured text
 in its colour alone),
 links, and spoilers covered until clicked. A web address opens the browser; a

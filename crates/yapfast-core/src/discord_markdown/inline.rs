@@ -3,10 +3,7 @@
 use std::ops::Range;
 
 use super::{block::Parser, rules::Span, tag};
-use crate::{
-    links,
-    rich::{self, Inline, Item, Link, Style},
-};
+use crate::rich::{self, Inline, Item, Link, Style};
 
 /// How far styles nest before the rest is text.
 const MAX_DEPTH: u8 = 24;
@@ -14,7 +11,7 @@ const MAX_DEPTH: u8 = 24;
 /// The bytes a rule can start with; the text between them is text.
 const fn starts() -> [bool; 256] {
     let mut table = [false; 256];
-    let bytes = *b"\\`|*_~[<@hH\n";
+    let bytes = *b"\\`|*_~[<@hH\n$";
     let mut i = 0;
     while i < bytes.len() {
         table[bytes[i] as usize] = true;
@@ -46,6 +43,8 @@ enum Hit {
     Text(Range<usize>),
     Tag(usize),
     Break,
+    /// A formula between `$$`, an extra.
+    Math(Range<usize>),
 }
 
 impl<'a> Parser<'a> {
@@ -130,6 +129,10 @@ impl<'a> Parser<'a> {
                 self.italic_underscore(at, end),
                 Style::UNDERLINE,
             ),
+            b'$' if self.options.extras => {
+                let (content, after) = self.math(at, end)?;
+                Some((Hit::Math(content), after))
+            }
             b'~' => {
                 let (content, after) = self.strike(at, end)?;
                 Some((Hit::Wrap(Style::STRIKE, content), after))
@@ -208,6 +211,10 @@ impl<'a> Parser<'a> {
                 }
                 push(out, Item::Code(code));
             }
+            Hit::Math(content) => {
+                self.out.extras = true;
+                push(out, Item::Math(&src[content]));
+            }
             Hit::Wrap(bit, content) => {
                 self.depth += 1;
                 self.inlines(content, style.with(bit), link, out);
@@ -229,7 +236,7 @@ impl<'a> Parser<'a> {
                 });
             }
             Hit::Link { text, dest } => {
-                let id = self.add_link(&src[dest.clone()]);
+                let id = self.add_link(&src[dest]);
                 let first = out.len();
                 self.depth += 1;
                 self.inlines(text, style, Some(id), out);
@@ -241,19 +248,19 @@ impl<'a> Parser<'a> {
                         _ => None,
                     })
                     .collect::<String>();
-                let dest = &src[dest];
-                self.out.links[id as usize].masked =
-                    links::openable(dest) && !links::shows(&shown, dest);
+                self.out.links[id as usize].show(&shown);
             }
         }
         after
     }
 
+    /// A formula between `$$`; see [`rich::formula`].
+    fn math(&self, at: usize, end: usize) -> Option<Span> {
+        rich::formula(&self.src[..end], at)
+    }
+
     fn add_link(&mut self, dest: &'a str) -> u32 {
-        self.out.links.push(Link {
-            dest,
-            masked: false,
-        });
+        self.out.links.push(Link::new(dest));
         (self.out.links.len() - 1) as u32
     }
 }

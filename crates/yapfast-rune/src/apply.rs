@@ -103,8 +103,9 @@ impl Window {
     /// replace). True when the view has something new to show.
     pub(crate) fn sync_prefs(&mut self, tx: &mut Tx) -> bool {
         let mut changed = false;
-        if self.look.size != self.applied.chat {
-            self.look.size = self.applied.chat;
+        let chat = self.shown_chat(self.applied.chat);
+        if self.look.size != chat {
+            self.look.size = chat;
             changed = true;
         }
         let revision = self.prefs.revision();
@@ -115,11 +116,12 @@ impl Window {
         let chat = Chat::new(self.prefs.chat_text_px());
         if chat != self.applied.chat {
             self.applied.chat = chat;
-            self.look.size = chat;
+            self.look.size = self.shown_chat(chat);
             changed = true;
         }
         self.client.share_typing = self.prefs.flag("share_typing", true);
         self.apply_motion(tx);
+        crate::pictures::set_playing(&self.prefs);
         self.apply_smoothing(tx);
         self.apply_icons();
         if !self.apply_fonts(tx) {

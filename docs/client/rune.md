@@ -129,12 +129,21 @@ on the core’s preview
   hands over `room\u{1f}button`. The core's `Desktop::tray` and
   `Desktop::notifier` (and the `Tray` and `Notifier` traits) remain only as the
   seam the tests' fake desktop uses, with no window; the root crate's `Shell`
-  doesn't implement them. Limits: a menu pick has no activation token, so
-  Open from the menu can't focus a Wayland window, though clicking the icon
-  can; a toast left in the notification centre after Yapfast quit does not
-  start it (that needs `Identity::activation("yapfast")` and the installer's
-  or Settings' scheme registration, with `rune_notify::click_from_url` on the
-  link `--open-link` hands over).
+  doesn't implement them. On Windows `notify::identity` adds
+  `Identity::activation("yapfast")`, so a toast left in the notification
+  centre after Yapfast quit starts it: the click is a
+  `yapfast://notification/<id>?room=…` link, which `rune_notify::register`
+  points at this program (it replaces the installer's `--open-link "%1"`
+  command with `"%1"`, which `main` reads the same). The link takes the
+  first start's `Options::open_link`, or `on_open_url` in a running one
+  (`links::link_to_open`), and waits for Discord like a Discord link
+  (`Window::open_pending_link`), then opens what a click does
+  (`notify::room_of_link`). Limits: Linux's servers hand a click only to the
+  process that posted it, so a click after quitting can't carry the room; and
+  a menu pick has no activation token, so Open from the menu can't focus a
+  Wayland window, though clicking the icon can (Rune's `TrayEvent::Menu`
+  carries none, and a window closed into the tray has no surface to ask for
+  one with).
 - `updates.rs` looks for releases at start and
   every six hours with Check for updates on (a wake on Rune's clock, not a
   timer thread), on Check now and the tray's Check for updates, and tells
@@ -242,10 +251,10 @@ covers it, and the rest from the root crate's `src/` modules through
 | Concern | Where it lives | Notes |
 |---|---|---|
 | Light or dark, reduced motion | `appearance.rs`: `ColorScheme::System`, and what the view reads (`Cx::system_dark`, `Cx::system_reduced_motion`) from Rune's portal watch (GSettings, GTK and `kdeglobals` where there is no portal), the system's own on Windows and macOS, the platform's on iOS and Android | |
-| Starting at sign-in | `autostart.rs`: `rune::login_item` writes the entry (Linux `<app id>.desktop`; Windows the `Run` value `Yapfast`); the root crate's `src/autostart.rs` (`mode()`, `refresh()`) stays, and `main` still refreshes the entry each start | Rune says an entry is there, not its arguments, so the tray mode is kept in `layout.json` (`autostart_tray`); an entry with none yet is read once through `Desktop::autostart`. Flatpak's Background portal has no status query, so there the page is hidden |
+| Starting at sign-in | `autostart.rs`: `rune::login_item` writes the entry (Linux `<app id>.desktop`; Windows the `Run` value `Yapfast`); `refresh_autostart` rewrites an entry that is on with this start's path; on Windows enabling also clears Task Manager's `StartupApproved` off (`windows-registry`, which Rune doesn't) | Rune says an entry is there, not its arguments, so the tray mode is kept in `layout.json` (`autostart_tray`); an entry with none yet is read once from the entry itself (`autostart/legacy.rs`: the `Exec` line through `freedesktop-desktop-entry`, or the `Run` value). Flatpak's Background portal has no status query, so there the page is hidden |
 | Launcher and taskbar badge | `rune::taskbar::set_app_badge` | |
 | Crash dialog | `crash_dialog.rs`: `rune::MessageDialog` (AppKit's alert, Windows' task dialog, `zenity` or `kdialog` on Linux). `src/crash.rs` saves the report, then calls `yapfast_rune::show_crash_dialog` in the failing process, once the window ended, with no child process | Where the system has no dialog (Linux without either helper, no display, a headless run) only the report and the log are left. Rune opens a link only from a window, so the dialog names the bug report's page and offers the report's folder. `App::on_panic` recovers a panic in a window's view in the canvas, not a failed process, so it isn't this |
-| Blur behind a see-through window | `see_through.rs`: `Tx::set_window_transparent` and `WindowBackdrop` (Wayland `ext-background-effect-v1` with KDE's blur as the older one; Windows 11 Acrylic, Mica, Mica Alt), asked from Appearance's `see_through` in `layout.json`, and at start in `WindowOptions` so the window isn't made again | X11's `_KDE_NET_WM_BLUR_BEHIND_REGION` isn't Rune's, so an X11 window stays solid. The grounds' alpha and the frost are drawn by the themes area, which reads `Prefs::see_through` |
+| Blur behind a see-through window | `see_through.rs`: `Tx::set_window_transparent` and `WindowBackdrop` (Wayland `ext-background-effect-v1` with KDE's blur as the older one; Windows 11 Acrylic, Mica, Mica Alt), asked from Appearance's `see_through` in `layout.json`, and at start in `WindowOptions` so the window isn't made again | On X11 `native.rs` sets KWin's `_KDE_NET_WM_BLUR_BEHIND_REGION` through `x11rb` (the window id from `WindowHandle::with_raw_handle`, handed over by `App::on_window`), where the window manager lists it. The grounds' alpha and the frost are drawn by the themes area, which reads `Prefs::see_through` |
 | Window icon | `rune::set_app_icon` with the PNG the root crate's `src/icon.rs` draws from the SVG, a theme's colours or a picture (`Desktop::window_icon_png`) | Rune carries an icon only on windows opened after the call, so a changed Appearance icon shows from the next window. `src/icon.rs` also draws the tray's frames and the notification's PNG |
 | Restart | `Exit::Restart` and `Exit::Update` end the window; `src/rune_window.rs` then calls `src/relaunch.rs` | The restart starts after the window has released the data folder. It drops `--open-link`, `--renderer` and `--background` (it follows the setting and shows the window), keeps `--default-theme` and `--theme-dev`, and adds `--no-plugins` in safe mode |
 | Window placement | `placement.rs`, `area/display.rs` | `App::on_placement` hears where the window is (Windows, macOS, X11), kept in `layout.json` under `placement` a moment after it stops changing; `App::window_placement` puts it back, and Rune itself drops a position no connected display shows and keeps the size. Wayland tells no place, so only the size is kept there (from the view's size and scale) |
@@ -268,6 +277,7 @@ asks Rune for nothing.
 | Font smoothing (`font_smoothing`, older `font_antialiasing`) | `App::font_smoothing` at start and `Tx::set_font_smoothing` on change: Grayscale is Rune's `WindfoilChromium`, Subpixel `WindfoilRgb` (per subpixel where the GPU blends that way, grayscale elsewhere). Rune has no text without antialiasing, so None is `Hinted`, the crispest mode (whole-pixel pens, light autohint) |
 | Reduced motion, Sync with the desktop (`reduce_motion`, `sync_reduced_motion`) | `Window::motion_reduced`: the person's choice, or the desktop's while synced. Held on Rune's own transitions (`Cx::reduced_motion`) and on animated pictures |
 | When animated pictures play (`animate`) | Never and On hover (Rune's pictures can't play under the pointer alone yet) and reduced motion hold the first frame (`Tx::set_animated_images_paused`, and `pictures::tick`); While Yapfast is focused holds them as the window loses the focus |
+| Which kinds of picture animate (`animate_gifs`, `animate_stickers`, `animate_emoji`, `animate_other_images`) | `pictures::set_playing` reads the four flags once per prefs change; `pictures::image_as` and `image_kind` take the picture's `Kind` (an attachment is a GIF, or a sticker where placed as one; custom emoji in text and in the picker are emoji; the sticker and GIF pickers their own; avatars, banners and icons other), and a kind that is off keeps its first frame and starts no decoder |
 | Let others see when you're typing (`share_typing`) | `Client::share_typing`: the core's typing command isn't sent to the backend while off |
 | Transparency (`see_through`) | `Prefs::refresh` reads it again on a change, so the window turns transparent, and the desktop blurs behind it, at once (`Tx::set_window_transparent`, `set_window_backdrop`), and at start in `WindowOptions`. It stays solid where the CPU draws or the desktop has no protocol |
 | App icon (`application_icon`) | `rune::set_app_icon` on change, which Rune puts on windows opened after it (a window closed into the tray comes back with it) |
@@ -277,23 +287,15 @@ asks Rune for nothing.
 
 Saved by Settings and not read by the Rune window yet, with why:
 
-- Which pictures animate (`animate_gifs`, `animate_stickers`,
-  `animate_emoji`, `animate_other_images`): `pictures.rs` doesn't know a
-  picture's kind.
-- Compact display's avatars (`display_compact_avatars`), long messages
-  folded (`collapse_long`), extra formatting (`extra_formatting`), reaction counts as digits (`reaction_digits`),
-  Discord's boost gems (`boost_gems`), peeking at channels
-  (`peek_channels`), the DM search in the switcher (`dm_search_switcher`),
-  readable text and text glow
+- Readable text and text glow
   (`readable_text`, `text_glow`), animated theme changes
   (`theme_transitions`), a theme's performance (`theme_performance`),
-  submenus beside or folded (`submenus_beside`, `submenus_slide`), the boost
+  the boost
   goal (`boost_goal`), the
   other people's profile cosmetics (`profile_effects`,
   `decorations`, `nameplates`, `moving_cosmetics`, `name_styles`,
   `name_colours`, `server_tags`, `profile_frames`, `badges`,
-  `profile_backgrounds`, `card_connections`) and the taskbar's flash on
-  Windows (`flash_taskbar`): each belongs to a feature the Rune view
+  `profile_backgrounds`, `card_connections`) : each belongs to a feature the Rune view
   doesn't have yet, and its row on Settings only keeps the choice.
 
 ## What it does so far
@@ -484,7 +486,9 @@ ported to the desktop layout is on the phone. The page stack is the window's,
 not the core's: `AppState.selected` stays, so drafts, history and unread
 marks keep working. Actions that open a conversation or a screen beside it
 push Conversation (`Window::mobile_enter`, in `dispatch`); a wide window keeps
-Conversation, so narrowing it keeps what is open.
+Conversation, so narrowing it keeps what is open. The sign-in screen notes the
+window's size too, for its own layout, but the page stack waits for the preview
+or an account (`Window::mobile_sync`).
 
 **Back is Escape.** The Back button, the Back key and Android's Back (which
 Rune sends as `Key::Escape`, through `App::on_key`) all run
@@ -494,6 +498,18 @@ sheet and Conversation (`mobile_escape`). On Home it closes nothing, and
 Android leaves the app. `App::on_back_gesture` is set to a handler that
 declines: Android hands the system's Back to Rune only when the window has a
 handler, and a declined gesture falls back to Escape.
+
+**Permissions** (`permissions.rs`). On a phone the microphone's is asked
+before the first call: the actions that join or unmute, a click on a voice
+channel and calling someone included (`Window::opens_microphone`), wait in
+`Window::dispatch` while `Desktop::ask_microphone` shows the system's
+prompt, then go ahead on `Heard::Microphone`, allowed or not, since the core
+already says "Check permissions" when the microphone won't open. Notifications'
+(Android 13 and later) is asked once an account is linked, through
+`rune_notify::request_permission`. `yapfast-mobile` implements the prompt in
+`YapfastActivity` and forwards the answers; `rune_notify` asks through the
+activity, which `initialize` hands it (`rune_notify::android::init`) and
+`onDestroy` takes back, and without it no dialog shows.
 
 Tests are in `src/tests/mobile_*.rs`, at 390×844. Screenshots at that size:
 `YAPFAST_RUNE_ARGS="--snap shot.png --settle --size 390x844"
@@ -559,13 +575,11 @@ Settings → Window → "Open Discord links in Yapfast" claims `discord:` and
 handler back with `restore_url_scheme` when turned off. The tokens Rune
 returns wait in `url-scheme-previous` in the data folder.
 
-`src/protocol.rs` stays in the root crate. A claim an older build made kept
-nothing of Rune's, so turning it off from the window goes through
-`protocol` (`Desktop::set_discord_links` and `give_back` in `desktop/scheme.rs`);
-`protocol::refresh` runs at start; and `--release-discord-links`, which the
-Windows installer (`packaging/windows/yapfast.iss`) runs on uninstall, gives
-`discord:` links back through it. `main.rs` also keeps `--open-link` and its
-Windows quoting.
+`--release-discord-links`, which the Windows installer
+(`packaging/windows/yapfast.iss`) runs on uninstall, gives `discord:` links
+back from the kept tokens without a window (`desktop/release.rs`, through
+`rune_shell`'s window-less scheme dispatch). `main.rs` keeps `--open-link` and
+its Windows quoting.
 
 To try it under `scripts/ui-session`: start it with `--discord` (the preview
 never claims the folder), then `do 'again LINK'` starts a
@@ -599,8 +613,106 @@ off (`plugin_looks_off`) or that is off where they are keeps only what it adds.
 - Menus: `plugin_edit_place_rows` and `plugin_edit_person_rows` hide, relabel
   and move the built-in rows named in `ui::EDITABLE_ROWS`, and add the plugins'
   rows under a line, each with its plugin's name under it (`Act::Plugin`).
+- Colours (`plugins/look/dress.rs`): the manifests' `ui.colors` and the running
+  plugins' `ui.set_colors` are laid over the person's `Look` by token, once the
+  text-on-surface check (`ui::unreadable`) has left out any that would make
+  text hard to read. Rune's `Look` holds 17 of the 37 tokens (rail, sidebar,
+  chat, raised, field, hover, active, line, text, secondary, muted, faint,
+  accent, on-accent, avatar, and the locked danger pair); a plugin's colour for
+  another token is accepted and not drawn. The person's own look is kept
+  (`Worn`) so a plugin going away, a theme chosen, or a screen no plugin may
+  restyle (sign-in, the security question, a plugin's consent, the leave-for-a-link
+  question, Settings → Plugins) shows it as it was. `Window::sync_look` runs
+  after `sync_prefs` each poll and tells the core the person's own colours
+  (`Action::ThemeColours`), which `ui.colors()` returns to a plugin.
+- Sizes: `Window::plugin_size(Sized)` gives `sidebar-width` (channel list),
+  `members-width`, `channel-row-height`, `message-gap` (half above and half
+  under each message) and `message-group-gap` to the views that read them, and
+  `text-size` becomes messages' text size (`Window::shown_chat`, which
+  `sync_prefs` uses in place of Accessibility's size while a plugin sets one).
+- Other menus (`plugins/look/surfaces.rs`, rows built by `plugins/look/rows.rs`,
+  which also edits any menu's built-in rows through the `Editable` trait):
+  a message's menu (`view/message_menu.rs`) gets the plugins' `message` rows,
+  a voice message's its `voice_message` ones, and its Pin, Copy Message Link
+  and Copy Message ID rows can be hidden, relabelled or moved; the composer's
+  own field menu gets the `composer` rows through `El::field_menu`; the
+  composer's `+` tools bar gets a button for each `attach` row; a picture's
+  right-click menu (`view/media_menu.rs`) gets the `image` rows (a sticker's the
+  `sticker` rows, by the sticker's id); a reaction chip's right click opens a menu
+  of the `emoji` rows and a role in a profile's of the `role` rows
+  (`Window::open_plugin_rows`). A row names its plugin under it, and an emoji
+  row tells its plugin what the emoji is.
+- Kit icons (`plugins/kit_icons.rs`): every name in `ui::ICONS` is one of
+  Yapfast's own SVGs (`assets/icons/ui`), drawn tinted by `rune::icon`. A rail
+  item or header button that names one draws it in place of the label's first
+  letter or the label; a menu row (`Row::icon`) and a widget tree's Icon and
+  Button cells draw it too, a button's text then being its tip.
+- Pane tabs (`plugins/tabs.rs`, `ui.set_tabs`): a strip over the conversation
+  (above its header) or under the composer, as the plugin says: 32 px of tabs
+  that scroll sideways, an add button, and a 28 px row of bookmarks under them.
+  A tab shows its number badge (`numbers`), its face (the plugin's kit icon or
+  Discord picture, else the room's: a DM's avatar, a speaker, a hash), its
+  words up to `width_percent` of 200 px, the plugin's or the room's mention
+  count or unread dot, and an X. The open tab is raised with an accent border.
+  A click opens its room (`opens_rooms`) and tells the plugin `tab_select`; the X
+  and a middle click `tab_close`, the plus `tab_add`; a tab dragged by Rune's
+  payload drag shows an accent bar where it would land and tells `tab_reorder`;
+  a right click opens the plugins' `tab` rows. Pictures from Discord's CDN are
+  asked of the picture store with `Window::load_strip_pictures`; a picture from
+  anywhere else isn't fetched, and the tab shows its room's face.
+- The rail column (`plugins/column.rs`, `ui.set_column`): a column as wide as the
+  rail, on the rail's ground, between it and the channel list, made of the
+  rail's own tiles (`view/rail/mod.rs::tiles`) from a rail that has the column's
+  folders open (`rail::items` with `Folders`); the folders it lists stay shut in
+  the rail (`Window::plugin_taken_folders`, which the rail's key hashes). Its
+  entries are folders (with their face when `folder_faces`), servers, lines and
+  the plugin's tiles (an `https://` picture, a count badge as mentions, other
+  words as an unread dot). A tile does what the rail's does and the plugin hears
+  `column_click` (`server`, `folder` or `item`); the column's tiles aren't
+  dragged. `ui.open_folder` opens or closes a folder as a click would.
+- Folded panes (`plugins/fold.rs`, `plugins/sliver.rs`, `ui.fold_panes`): the
+  channel list and the member list shrink to a sliver of `width` px: the list's
+  row icons (bright while unread, with the unread notch, the mentions on the
+  corner and a green dot where someone is in voice), the server's icon where the
+  header was, or the member list's faces. Resting the pointer on a pane for
+  `open_ms` unrolls it (Rune's `hover_delays`, `animated_width` over
+  `animate_ms`) and it folds `close_ms` after the pointer leaves. With `over` it
+  unrolls over the chat from a layer above the page (`plugin_fold_overlays`),
+  with a shadow when asked, leaving the chat where it is; otherwise it takes its
+  room. A pin at the head of the unrolled pane (`pin_button`, or `ui.pin_pane`)
+  keeps it open in its room; the plugin hears `pane_fold` when a pane unrolls,
+  folds, is pinned or unpinned. Not folded: a pane in a compact window.
+- Row drags (`plugins/row_drag.rs`, `row_drags: ["beside"]`): while a plugin takes
+  them, a channel, thread or DM row of the sidebar that can show beside the open
+  room (or the open room itself) is dragged by Rune's payload drag
+  (`Window::plugin_row_drag`, which `view/channels.rs` calls on each row). The
+  conversation's right half lights as a drop zone (`plugin_row_zone`, a layer in
+  the conversation) while a row is dragged, and a row let go there tells the
+  plugin `row_drop { room, zone: "beside" }`; the plugin answers with
+  `ui.open_beside`, which shows in the right panel (`view/aside.rs`). A row
+  carries one payload, so the sidebar's own channel drag has to carry the room
+  too for this zone to take it.
 
 Times: message times are worked out in the view (`view/times.rs`) on the
 clock Settings chose, 12-hour, 24-hour or Auto (the system's, read once by
 `system_clock.rs`), with seconds when `clock_seconds` is on. A time shown
 isn't moved on when the minute or the day turns until the view is built again.
+
+## Theme packages
+
+A package's colours and window look are applied by `view/settings/theme`. Its
+art is drawn by `theme_art.rs`: `Window::sync_art` reads the chosen installed
+theme (`Themes::installed_and_refused`, resolved for the mode and the options
+chosen) when the theme or its options change, and decodes each layer whose
+source is a picture in the theme's folder, once, at most 1600 px a side. Each
+surface's layers (`rail`, `sidebar`, `chat`, `members`, `header`) are the first
+child of its pane (`Window::art_under`, key `art/<surface>`): over the pane's
+ground, under its content, filling it by the layer's `cover` (fill), `contain`
+(fit) or `stretch`, with its `opacity` and `dim`; a layer with a `size` is
+drawn at it, placed by `position` at the start, middle or end. Not drawn:
+`tile` layers, procedural textures, `blur`, `blend`, `drift`, sprite
+`frames`, `reserve`, overlays, glass, text looks and glow, readable text,
+transitions, particles, events, foil, composer keys, package sounds and
+`chrome` words, a theme's tree sidebar, a resizable rail, tiles and foot art,
+and the `window` surface (every pane has an opaque ground). Fonts are the
+fonts area's.

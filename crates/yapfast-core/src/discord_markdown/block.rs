@@ -473,9 +473,10 @@ impl<'a> Parser<'a> {
 
     fn code(&mut self, fence: &Fence) {
         let lang = fence.lang.clone().map(|lang| &self.src[lang]);
+        let at = fence.content.start as u32;
         let text = self.code_text(fence.content.clone());
         self.out.blocks.push(Block {
-            kind: Kind::Code { lang, text },
+            kind: Kind::Code { lang, text, at },
             quoted: self.quote != Quote::None,
             inlines: Vec::new(),
         });

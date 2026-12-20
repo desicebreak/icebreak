@@ -7,6 +7,11 @@ use std::ops::Range;
 /// opening the address that follows.
 pub const LEAVE: &str = "yapfast:leave/";
 
+/// [`LEAVE`] for a masked link whose text shows another site: the domain
+/// the text shows, then `/` and the address. The question before leaving
+/// says so.
+pub const LEAVE_AS: &str = "yapfast:leave-as/";
+
 /// Whether a link's text is its address, with or without the scheme or a
 /// trailing slash.
 pub(crate) fn shows(text: &str, dest: &str) -> bool {
@@ -25,7 +30,18 @@ pub(crate) fn shows(text: &str, dest: &str) -> bool {
 /// The address a masked link goes to, when it is one Yapfast opens: the
 /// window leads such a link to [`LEAVE`] and its address.
 pub fn masked(link: &str) -> Option<&str> {
-    link.strip_prefix(LEAVE).filter(|link| openable(link))
+    let address = match link.strip_prefix(LEAVE_AS) {
+        Some(rest) => rest.split_once('/')?.1,
+        None => link.strip_prefix(LEAVE)?,
+    };
+    openable(address).then_some(address)
+}
+
+/// The domain the text of a masked link shows, when it isn't the one the
+/// link goes to.
+pub fn masked_shown(link: &str) -> Option<&str> {
+    let shown = link.strip_prefix(LEAVE_AS)?.split_once('/')?.0;
+    masked(link).map(|_| shown)
 }
 
 /// A web address's host, as `example.com` in `https://user@example.com:8/a`.

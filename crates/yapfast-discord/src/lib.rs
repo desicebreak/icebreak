@@ -63,6 +63,7 @@ pub mod stickers;
 pub mod stream;
 pub mod stream_connection;
 pub mod token;
+pub mod token_store;
 pub mod unread;
 pub mod voice;
 mod voice_connection;

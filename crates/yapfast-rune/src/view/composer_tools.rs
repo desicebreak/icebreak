@@ -11,6 +11,7 @@ use yapfast_core::{
 use super::kit::{Kind, button, line, small_button};
 use crate::{
     look::{rgb, type_},
+    plugins::look::Surface,
     window::Window,
 };
 
@@ -319,6 +320,27 @@ pub fn tools_bar(w: &Window) -> Option<El> {
             Kind::Plain,
             |w| w.open_picker(super::picker::PickerTab::Stickers),
         ));
+    }
+    // What plugins add to the attach menu, each named with its plugin.
+    if let Some(room) = w.client.state().selected.clone() {
+        for (at, added) in w
+            .plugin_surface_rows(Surface::Attach, &room)
+            .into_iter()
+            .enumerate()
+        {
+            let key = added.key;
+            let credit = added.subtitle.unwrap_or_default();
+            strip = strip.child(small_button(
+                look,
+                format!("composer/plugin/{at}"),
+                format!("{} \u{b7} {credit}", added.label),
+                Kind::Plain,
+                move |w| {
+                    w.composer_tools.tools_open = false;
+                    w.plugin_menu_row(&key);
+                },
+            ));
+        }
     }
     for &emoji in QUICK_EMOJI {
         strip = strip.child(small_button(

@@ -26,6 +26,9 @@ pub fn view(w: &Window) -> El {
     } else {
         discord_form(w)
     };
+    if w.compact() {
+        return super::signin_compact::view(w, form);
+    }
     let preview = col()
         .w(220.0)
         .gap(12.0)
@@ -77,7 +80,9 @@ fn discord_form(w: &Window) -> El {
         .child(
             text(tr("Sign in to Yapfast"))
                 .font(type_::HERO)
-                .color(look.text),
+                .color(look.text)
+                .wrap()
+                .w_full(),
         )
         .child(
             text(tr("Link your Discord account with your phone."))
@@ -162,6 +167,9 @@ pub(crate) fn link_panel(w: &Window) -> El {
 /// Before linking, or after it failed: the warning, the buttons, and the
 /// token's field.
 fn start_panel(w: &Window) -> El {
+    if w.compact() {
+        return super::signin_compact::start_panel(w);
+    }
     let look = &w.look;
     let state = w.client.state();
     let mut panel = col().gap(12.0).w_full();
@@ -287,17 +295,21 @@ fn code_panel(w: &Window, scanned: Option<&str>) -> El {
             tr("On your phone, open Discord, go to Settings, tap Scan QR Code, and point the camera here. A new code replaces this one after a couple of minutes.").to_owned(),
         ),
     };
-    row().gap(16.0).items_center().child(square).child(
-        col()
-            .grow(1.0)
-            .shrink()
-            .gap(8.0)
-            .child(heading(look, title))
-            .child(words(look, &hint)),
-    )
+    let caption = col()
+        .grow(1.0)
+        .shrink()
+        .gap(8.0)
+        .child(heading(look, title))
+        .child(words(look, &hint));
+    // The code is for another device's camera: above its words on a phone.
+    if w.compact() {
+        col().gap(16.0).items_center().child(square).child(caption)
+    } else {
+        row().gap(16.0).items_center().child(square).child(caption)
+    }
 }
 
-fn link_token(w: &mut Window) {
+pub(super) fn link_token(w: &mut Window) {
     let token = w.token.text.trim().to_owned();
     if token.is_empty() {
         return;
@@ -309,7 +321,7 @@ fn heading(look: &Look, words: &str) -> El {
     text(words.to_owned()).font(type_::TITLE).color(look.text)
 }
 
-fn words(look: &Look, words: &str) -> El {
+pub(super) fn words(look: &Look, words: &str) -> El {
     text(words.to_owned())
         .font(type_::BODY)
         .color(look.secondary)

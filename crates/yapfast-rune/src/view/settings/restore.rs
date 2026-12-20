@@ -16,9 +16,10 @@ use crate::window::Window;
 pub(super) fn plain_flag(key: Key) -> Option<(&'static str, bool)> {
     Some(match key {
         Key::LinkPreviews => ("link_previews", true),
-        Key::ExtraFormatting => ("extra_formatting", true),
         Key::CompactAvatars => ("display_compact_avatars", false),
         Key::CollapseLong => ("collapse_long", false),
+        Key::ExtraFormatting => ("extra_formatting", true),
+        Key::CodeLineNumbers => ("code_line_numbers", false),
         Key::BoostGems => ("boost_gems", true),
         Key::ShareTyping => ("share_typing", true),
         Key::PeekChannels => ("peek_channels", false),

@@ -3447,7 +3447,7 @@ msgstr "Найти приглашение"
 msgid "Find one in the Marketplace, add one from its GitHub repository, or make your own in Create."
 msgstr "Найдите в Маркете, добавьте из репозитория GitHub или создайте собственную в Create."
 
-#: crates/yapfast-rune/src/view/channels.rs
+#: crates/yapfast-rune/src/view/sidebar_top.rs
 msgid "Find or start a conversation"
 msgstr "Найти или начать беседу"
 
@@ -4555,7 +4555,7 @@ msgstr "Слушает"
 msgid "Lists the first eight people in your call at the sidebar's foot."
 msgstr "Показывает первых восьми участников звонка в нижней части боковой панели"
 
-#: crates/yapfast-rune/src/view/call/corner.rs crates/yapfast-rune/src/view/call/popout.rs crates/yapfast-rune/src/view/call/tile_view.rs
+#: crates/yapfast-rune/src/view/call/corner.rs crates/yapfast-rune/src/view/call/popout_window.rs crates/yapfast-rune/src/view/call/tile_view.rs
 msgid "LIVE"
 msgstr "В эфире"
 
@@ -4594,6 +4594,10 @@ msgstr "Загрузка установленных плагинов…"
 #: crates/yapfast-rune/src/view/members.rs
 msgid "Loading members..."
 msgstr "Загрузка участников..."
+
+#: crates/yapfast-rune/src/view/peek.rs
+msgid "Loading messages..."
+msgstr ""
 
 #: crates/yapfast-rune/src/view/chrome/unreads.rs
 msgid "Loading more unreads..."
@@ -5475,6 +5479,10 @@ msgstr "Результатам поиска не соответствует ни
 msgid "No members were found."
 msgstr "Участники не найдены."
 
+#: crates/yapfast-rune/src/view/peek.rs
+msgid "No messages yet."
+msgstr ""
+
 #: crates/yapfast-rune/src/view/settings/voice/mod.rs
 msgid "No microphone found. Connect one, then refresh."
 msgstr "Микрофон не найден. Подключите микрофон, затем обновите."
@@ -5726,6 +5734,10 @@ msgstr "В вашем списке желаний пока ничего нет."
 #: crates/yapfast-rune/src/view/onboarding.rs
 msgid "Nothing to complete right now."
 msgstr "Нет задач для выполнения в данный момент."
+
+#: crates/yapfast-rune/src/view/call/popout_window.rs
+msgid "Nothing to show."
+msgstr ""
 
 #: crates/yapfast-rune/src/view/server_settings/people.rs
 msgid "Nothing you may do here."
@@ -6702,7 +6714,7 @@ msgstr "Удалить из избранного"
 msgid "Remove From Group"
 msgstr "Удалить из группы"
 
-#: crates/yapfast-rune/src/view/call/popout.rs
+#: crates/yapfast-rune/src/view/call/popout_window.rs
 msgid "Remove From Top"
 msgstr "Открепить"
 
@@ -6862,7 +6874,7 @@ msgstr "Повторить"
 msgid "Retry saved session"
 msgstr "Повторить сохранённую сессию"
 
-#: crates/yapfast-rune/src/view/call/popout.rs
+#: crates/yapfast-rune/src/view/call/popout_window.rs
 msgid "Return to Yapfast"
 msgstr "Вернуться в Yapfast"
 
@@ -7922,7 +7934,7 @@ msgstr "Запуск потока..."
 msgid "Stay focused on a conversation with a thread - a temporary text channel."
 msgstr "Не отвлекайтесь от беседы с помощью веток – временных текстовых каналов."
 
-#: crates/yapfast-rune/src/view/call/popout.rs
+#: crates/yapfast-rune/src/view/call/popout_window.rs
 msgid "Stay On Top"
 msgstr "Закрепить наверху"
 
@@ -9598,7 +9610,7 @@ msgstr "Хочет вам написать"
 msgid "Watch"
 msgstr "Смотреть"
 
-#: crates/yapfast-rune/src/view/call/popout.rs
+#: crates/yapfast-rune/src/view/call/popout_window.rs
 msgid "Watch Stream"
 msgstr "Смотреть стрим"
 
@@ -10189,9 +10201,17 @@ msgstr "Ваш список желаний является приватным: 
 msgid "YouTube (Integration)"
 msgstr "YouTube (интеграция)"
 
+#: crates/yapfast-rune/src/view/viewer.rs
+msgid "Zoom In"
+msgstr ""
+
 #: crates/yapfast-rune/src/view/call/tile_view.rs
 msgid "Zoom in"
 msgstr "Приблизить"
+
+#: crates/yapfast-rune/src/view/viewer.rs
+msgid "Zoom Out"
+msgstr ""
 
 #: crates/yapfast-rune/src/view/call/tile_view.rs
 msgid "Zoom out"

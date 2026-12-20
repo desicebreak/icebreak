@@ -4,8 +4,8 @@
 //! Rune asks the desktop for it, by the protocol each offers: on Wayland
 //! `ext-background-effect-v1`, with KDE's `org_kde_kwin_blur` as the older
 //! one; on Windows 11 the system backdrop, Acrylic, Mica or Mica Alt. X11
-//! (`_KDE_NET_WM_BLUR_BEHIND_REGION`) isn't Rune's, so there the window
-//! stays solid, as it does where no protocol is offered.
+//! is Yapfast's own, KWin's `_KDE_NET_WM_BLUR_BEHIND_REGION` on the window
+//! (`native.rs`); where no protocol is offered the window stays solid.
 //!
 //! The window turns transparent only while the amount is above 0, the look
 //! blurs and the GPU draws it (the CPU painter's buffer has no alpha), so
@@ -78,6 +78,7 @@ impl Window {
         self.around.backdrop = wanted;
         tx.set_window_transparent(wanted.0);
         tx.set_window_backdrop(wanted.1);
+        self.sync_x11_blur();
     }
 }
 

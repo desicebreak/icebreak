@@ -202,13 +202,16 @@ fn render_cell(
                     .fill(parse_hex(&cell.colour).unwrap_or(look.accent)),
             )
             .child(text(&cell.text).font(type_::SMALL).color(look.text)),
-        Kind::Icon => text(if cell.text.is_empty() {
-            &cell.icon
-        } else {
-            &cell.text
-        })
-        .font(type_::ROW)
-        .color(color),
+        Kind::Icon => match super::kit_icons::kit_icon(&cell.icon) {
+            Some(icon) => rune::icon(icon, 16.0).color(color),
+            None => text(if cell.text.is_empty() {
+                &cell.icon
+            } else {
+                &cell.text
+            })
+            .font(type_::ROW)
+            .color(color),
+        },
         Kind::Image => el().px(8.0).py(4.0).radius(6.0).fill(look.raised).child(
             text(if cell.text.is_empty() {
                 "🖼"
@@ -234,17 +237,30 @@ fn render_cell(
             let id = cell.id.clone();
             let val = cell.value.clone();
             let enabled = cell.enabled;
-            let btn = small_button(
-                look,
-                key.to_owned(),
-                label,
-                button_kind(cell.variant),
-                move |w| {
-                    if enabled {
-                        emit(w, &p, slot, &s, &id, val.clone());
-                    }
-                },
-            );
+            let press = move |w: &mut Window| {
+                if enabled {
+                    emit(w, &p, slot, &s, &id, val.clone());
+                }
+            };
+            // A button that names one of the kit's icons draws it, its text
+            // then what the tip says.
+            let btn = match super::kit_icons::kit_icon(&cell.icon) {
+                Some(icon) => super::kit_icons::icon_button(
+                    look,
+                    key.to_owned(),
+                    icon,
+                    label,
+                    button_kind(cell.variant),
+                    press,
+                ),
+                None => small_button(
+                    look,
+                    key.to_owned(),
+                    label,
+                    button_kind(cell.variant),
+                    press,
+                ),
+            };
             if cell.tooltip.is_empty() {
                 btn
             } else {

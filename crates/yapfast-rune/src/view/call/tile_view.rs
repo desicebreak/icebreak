@@ -29,6 +29,20 @@ pub fn pill(text_: &str, ground: rune::Color, ink: rune::Color) -> El {
 
 /// A button on a tile's picture.
 pub fn glass(look: &Look, key: String, label: &str, press: impl Fn(&mut Window) + 'static) -> El {
+    glass_face(look, key, label).on_press(press)
+}
+
+/// [`glass`] whose press has the window's `Tx`.
+pub fn glass_with(
+    look: &Look,
+    key: String,
+    label: &str,
+    press: impl Fn(&mut Window, &mut rune::Tx) + 'static,
+) -> El {
+    glass_face(look, key, label).on_press(press)
+}
+
+fn glass_face(look: &Look, key: String, label: &str) -> El {
     row()
         .key(key)
         .role("button")
@@ -40,7 +54,6 @@ pub fn glass(look: &Look, key: String, label: &str, press: impl Fn(&mut Window) 
         .radius(6.0)
         .fill(rgb(0x111214).alpha(0.7))
         .hover(rgb(0x111214).alpha(0.9))
-        .on_press(press)
         .child(text(label).font(type_::SMALL).color(look.text))
 }
 
@@ -350,11 +363,11 @@ pub fn tile(
     if width >= 160.0 {
         any = true;
         let tile_focus = stage.tile_of(slot);
-        top = top.child(glass(
+        top = top.child(glass_with(
             look,
             format!("stage/pop-out/{place}"),
             super::popout::label(w, &tile_focus),
-            move |w| super::popout::pop(w, tile_focus.clone()),
+            move |w: &mut Window, tx: &mut rune::Tx| super::popout::pop(w, tx, tile_focus.clone()),
         ));
     }
     if any {

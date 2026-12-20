@@ -53,7 +53,7 @@ The call's views and what they do are in `crates/yapfast-rune/src/view/call/`.
   stream menu, with Pop Out near the top.
 - A tile pops out from its menu, as Discord's client's does: Pop Out Stream on a stream or the screen shared, Pop Out
   Video on a camera, Pop Out User on someone without one
- . A card over the window, named by whose it
+ . A window of its own, titled by whose it
   is (Bob, Bob's Stream), shows that one tile filling it: the call's
   stage keeps the others, and the corner never shows it. A tile shown
   large that pops out isn't large any more. Under the pointer it has a
@@ -235,10 +235,14 @@ previews, the connection card's stats, the input meter) and `overlays`.
 - `details.rs` is the connection card (Connection, Privacy, Stream tabs).
 - `dm.rs` shows a DM's call over its messages, the incoming card (a ring
   that pulses while the tone plays) and the switch modal.
-- `popout.rs` is a tile popped out of the stage (a button on each tile): a card
-  over the window with its picture, Return to Yapfast, and Stay On Top /
-  Remove From Top, which puts it over the call's popups or under them. Rune
-  draws one window, so a card is in it and not an operating-system window.
+- `popout.rs` is what a tile popped out of the stage (a button on each tile)
+  shows; `popout_window.rs` is its window: a shared secondary window
+  (`Tx::open_shared_window`) keyed `popout/own`, `popout/stream/{id}` or
+  `popout/person/{id}`, whose view reads the same `Window` as the main one, so
+  it follows the call's frames with no copy. It has the picture, Return to
+  Yapfast (closes it) and Stay On Top / Remove From Top (the window's level,
+  `WindowHandle::set_always_on_top`). Closing it, however, returns the tile
+  to the stage (`on_close`), and the call ending closes it.
 - `corner.rs` is the call while it isn't on screen: the stream watched, this
   account's screen or someone's camera in a corner (a click returns to the
   call, a drag to another corner moves it, its grip resizes it and

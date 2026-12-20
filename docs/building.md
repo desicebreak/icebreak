@@ -503,22 +503,32 @@ packager once (`cargo install` of the pinned `rune-cli` revision, into
 that compiles the crate, dexes Rune's Kotlin host and `android/src`
 (`YapfastActivity`, which hands the app's folder and context to Rust through
 JNI before Rune starts), and aligns and signs the APK. The script then dexes
-LiveKit's `libwebrtc.jar`, the Java half of libwebrtc, into one more `classes`
-file (`packaging/android/add_dex.py`; `rune android build` takes no extra jars)
-and signs again with the same key. The build is Cargo's release profile without
-LTO, as `fast` is to the desktop's; `--final` uses the release profile itself.
+LiveKit's `libwebrtc.jar`, the Java half of libwebrtc, and the classes of
+`rustls-platform-verifier-android` (the Java half of the TLS certificate
+verifier, from the pinned AAR the script downloads once into
+`target/rustls-platform-verifier/`, checked against a SHA-256) into one more
+`classes` file each (`packaging/android/add_dex.py`; `rune android build` takes
+no extra jars) and signs again with the same key. `YapfastActivity`'s
+`initialize` hands the verifier the application's context
+(`android::certificate_verifier`); without both halves the first TLS
+connection panics. Android's revocation checks fetch over HTTP, which an app
+refuses by default and reports as a revoked certificate, so the manifest
+points `networkSecurityConfig` at `res/xml/network_security_config.xml`, the
+AAR's list of the CAs' revocation hosts (copy it again when the version
+moves). The build is Cargo's release profile without LTO, as `fast` is to the
+desktop's; `--final` uses the release profile itself.
 `rune android build` makes the debug key in `target/android-<abi>/android/`, so
 APKs built on two machines don't install over each other.
 
 `yapfast-mobile` builds without plugins, whose helper process can't start on
 Android, and without the desktop: `yapfast_rune::Options::desktop` is
-`Nothing`. Both it and `yapfast-rune` turn off Rune's `desktop-shell` and the
-other desktop-only features on a phone (the list is in `yapfast-rune`'s
-`Cargo.toml`; Cargo unions features, so each names the same one), and
-`yapfast-rune`'s `shell` module stands in for the three desktop-shell calls
-the window makes (idle time, the taskbar badge and desktop id). That is about
-1% of the APK; what weighs it is `libyapfast_mobile.so`, libwebrtc's and Rune's
-code. FFmpeg isn't in Android's libwebrtc, so `yapfast-core` links `native/no_ffmpeg.c` there
+`Nothing`. Both it and `yapfast-rune` leave out the features of Rune a
+phone has no use for (X11, Wayland, the browser, spell checking, devtools; the
+list is in `yapfast-rune`'s `Cargo.toml`, and Cargo unions features, so each
+names the same one), and `yapfast-rune`'s `shell` module does nothing there for
+the three desktop calls the window makes (idle time, the taskbar badge and the
+desktop id). What weighs the APK is `libyapfast_mobile.so`: libwebrtc's and
+Rune's code. FFmpeg isn't in Android's libwebrtc, so `yapfast-core` links `native/no_ffmpeg.c` there
 instead of the video reader and the H264 and VP8 decoders, and tells Discord it
 decodes AV1 only. libwebrtc has no screen capture there either, so `yapfast-core`
 lists no screen or window to share and fails to start one; a camera is all it
@@ -547,9 +557,10 @@ adb -s emulator-5554 shell am start -n dev.yapfast.mobile/dev.yapfast.YapfastAct
 adb -s emulator-5554 exec-out screencap -p > shot.png
 ```
 
-What isn't there yet: the window is the desktop's layout, squeezed into a
-phone; the keyring crate has no Android store, so sign-in logs "no OS credential
-store"; and the app does nothing in the background.
+What isn't there yet: the app does nothing in the background. Logins are kept
+in the Android Keystore through Rune's credential store (`docs/sessions.md`),
+which is part of Rune's `desktop-shell` feature, so a phone's build keeps that
+on; the lean feature set leaves out the rest.
 
 ## Logs
 

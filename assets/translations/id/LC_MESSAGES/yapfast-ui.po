@@ -3439,7 +3439,7 @@ msgstr "Cari Undangan"
 msgid "Find one in the Marketplace, add one from its GitHub repository, or make your own in Create."
 msgstr "Cari di Marketplace, tambahkan dari repositori GitHub, atau buat sendiri di Create."
 
-#: crates/yapfast-rune/src/view/channels.rs
+#: crates/yapfast-rune/src/view/sidebar_top.rs
 msgid "Find or start a conversation"
 msgstr "Cari atau mulai percakapan"
 
@@ -4547,7 +4547,7 @@ msgstr "Mendengarkan"
 msgid "Lists the first eight people in your call at the sidebar's foot."
 msgstr "Daftar delapan orang pertama dalam panggilanmu di bagian bawah sidebar"
 
-#: crates/yapfast-rune/src/view/call/corner.rs crates/yapfast-rune/src/view/call/popout.rs crates/yapfast-rune/src/view/call/tile_view.rs
+#: crates/yapfast-rune/src/view/call/corner.rs crates/yapfast-rune/src/view/call/popout_window.rs crates/yapfast-rune/src/view/call/tile_view.rs
 msgid "LIVE"
 msgstr "LIVE"
 
@@ -4586,6 +4586,10 @@ msgstr "Memuat plugin yang terinstal…"
 #: crates/yapfast-rune/src/view/members.rs
 msgid "Loading members..."
 msgstr "Memuat anggota..."
+
+#: crates/yapfast-rune/src/view/peek.rs
+msgid "Loading messages..."
+msgstr ""
 
 #: crates/yapfast-rune/src/view/chrome/unreads.rs
 msgid "Loading more unreads..."
@@ -5467,6 +5471,10 @@ msgstr "Tidak ada anggota yang sesuai dengan hasil pencarian ini."
 msgid "No members were found."
 msgstr "Tidak ditemukan anggota."
 
+#: crates/yapfast-rune/src/view/peek.rs
+msgid "No messages yet."
+msgstr ""
+
 #: crates/yapfast-rune/src/view/settings/voice/mod.rs
 msgid "No microphone found. Connect one, then refresh."
 msgstr "Tidak ditemukan mikrofon. Hubungkan satu, lalu segarkan."
@@ -5718,6 +5726,10 @@ msgstr "Belum ada yang ada di daftar keinginan Anda."
 #: crates/yapfast-rune/src/view/onboarding.rs
 msgid "Nothing to complete right now."
 msgstr "Tidak ada yang perlu diselesaikan saat ini."
+
+#: crates/yapfast-rune/src/view/call/popout_window.rs
+msgid "Nothing to show."
+msgstr ""
 
 #: crates/yapfast-rune/src/view/server_settings/people.rs
 msgid "Nothing you may do here."
@@ -6692,7 +6704,7 @@ msgstr "Hapus dari Favorit"
 msgid "Remove From Group"
 msgstr "Hapus dari Grup"
 
-#: crates/yapfast-rune/src/view/call/popout.rs
+#: crates/yapfast-rune/src/view/call/popout_window.rs
 msgid "Remove From Top"
 msgstr "Hapus dari Bagian Atas"
 
@@ -6852,7 +6864,7 @@ msgstr "Coba lagi"
 msgid "Retry saved session"
 msgstr "Coba sesi yang disimpan"
 
-#: crates/yapfast-rune/src/view/call/popout.rs
+#: crates/yapfast-rune/src/view/call/popout_window.rs
 msgid "Return to Yapfast"
 msgstr "Kembali ke Yapfast"
 
@@ -7912,7 +7924,7 @@ msgstr "Memulai stream Anda..."
 msgid "Stay focused on a conversation with a thread - a temporary text channel."
 msgstr "Fokus pada percakapan dengan thread - saluran teks sementara."
 
-#: crates/yapfast-rune/src/view/call/popout.rs
+#: crates/yapfast-rune/src/view/call/popout_window.rs
 msgid "Stay On Top"
 msgstr "Tetap Di Atas"
 
@@ -9588,7 +9600,7 @@ msgstr "Ingin mengirim pesan ke kamu"
 msgid "Watch"
 msgstr "Tonton"
 
-#: crates/yapfast-rune/src/view/call/popout.rs
+#: crates/yapfast-rune/src/view/call/popout_window.rs
 msgid "Watch Stream"
 msgstr "Tonton Stream"
 
@@ -10177,9 +10189,17 @@ msgstr "Daftar keinginan Anda privat: hanya Anda yang bisa melihatnya."
 msgid "YouTube (Integration)"
 msgstr "YouTube (Integrasi)"
 
+#: crates/yapfast-rune/src/view/viewer.rs
+msgid "Zoom In"
+msgstr ""
+
 #: crates/yapfast-rune/src/view/call/tile_view.rs
 msgid "Zoom in"
 msgstr "Zoom masuk"
+
+#: crates/yapfast-rune/src/view/viewer.rs
+msgid "Zoom Out"
+msgstr ""
 
 #: crates/yapfast-rune/src/view/call/tile_view.rs
 msgid "Zoom out"

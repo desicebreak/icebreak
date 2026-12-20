@@ -5,7 +5,7 @@
 //! share nothing with the core's rooms but their ids.
 
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeSet, HashMap, HashSet},
     hash::{Hash, Hasher},
     sync::Arc,
 };
@@ -25,6 +25,26 @@ pub const FOLDER_COLOR: u32 = 0x5865f2;
 pub const FAVORITES: &str = "@favorites";
 pub const ADD: &str = "+";
 pub const DISCOVER: &str = "discover";
+
+/// What the id of a plugin's own tile in its column starts with, so a click
+/// on one is told apart from a server's.
+pub const PLUGIN_ITEM: &str = "plugin-item:";
+
+/// Which folders a list of items shows open, besides the core's own say:
+/// those that stand shut whatever it keeps (a plugin's column has them), and
+/// those that stand open whatever it keeps (the column's own list).
+#[derive(Clone, Copy, Default)]
+pub struct Folders<'a> {
+    pub shut: Option<&'a BTreeSet<String>>,
+    pub open: Option<&'a BTreeSet<String>>,
+}
+
+impl Folders<'_> {
+    fn is_open(&self, state: &AppState, id: &str) -> bool {
+        let in_set = |set: Option<&BTreeSet<String>>| set.is_some_and(|set| set.contains(id));
+        !in_set(self.shut) && (in_set(self.open) || state.open_folders.contains(id))
+    }
+}
 
 /// What a server's speaker shows, as Discord's server list picks it:
 /// someone sharing their screen over someone on camera over anyone in
@@ -79,7 +99,7 @@ pub struct Item {
 }
 
 impl Item {
-    fn new(id: impl Into<String>, name: impl Into<String>, kind: Kind) -> Self {
+    pub(crate) fn new(id: impl Into<String>, name: impl Into<String>, kind: Kind) -> Self {
         Self {
             id: id.into(),
             name: name.into(),
@@ -123,22 +143,35 @@ pub struct Model {
 
 impl Model {
     /// Makes the rail again when what it is made from changed; true then.
-    pub fn follow(&mut self, state: &AppState, plain_folder_icons: bool) -> bool {
-        let key = key(state, plain_folder_icons);
+    pub fn follow(
+        &mut self,
+        state: &AppState,
+        plain_folder_icons: bool,
+        shut: &BTreeSet<String>,
+    ) -> bool {
+        let key = key(state, plain_folder_icons, shut);
         if self.made_from == Some(key) {
             return false;
         }
         self.made_from = Some(key);
         self.home = home(state);
-        self.items = items(state, plain_folder_icons);
+        self.items = items(
+            state,
+            plain_folder_icons,
+            Folders {
+                shut: Some(shut),
+                open: None,
+            },
+        );
         true
     }
 }
 
 /// What the rail is made from, as one number, so that a frame in which
 /// nothing changed compares and allocates nothing.
-fn key(state: &AppState, plain: bool) -> u64 {
+pub(crate) fn key(state: &AppState, plain: bool, shut: &BTreeSet<String>) -> u64 {
     let mut hasher = std::hash::DefaultHasher::new();
+    shut.hash(&mut hasher);
     (
         state.list_changes,
         &state.navigation,
@@ -248,7 +281,7 @@ struct Marks {
     media: Option<Media>,
 }
 
-fn items(state: &AppState, plain: bool) -> Vec<Item> {
+pub(crate) fn items(state: &AppState, plain: bool, folders: Folders<'_>) -> Vec<Item> {
     let rooms: HashMap<&str, &Arc<ChatRoom>> = state
         .rooms
         .iter()
@@ -361,7 +394,7 @@ fn items(state: &AppState, plain: bool) -> Vec<Item> {
         while let Some(next) = servers.next_if(|next| next.folder.as_ref() == Some(folder)) {
             inside.push(next);
         }
-        let open = state.open_folders.contains(&folder.id);
+        let open = folders.is_open(state, &folder.id);
         let tint = folder.color.unwrap_or(FOLDER_COLOR);
         let (unread, mentions) = inside
             .iter()

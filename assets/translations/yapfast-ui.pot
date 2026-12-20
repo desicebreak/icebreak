@@ -3444,7 +3444,7 @@ msgstr ""
 msgid "Find one in the Marketplace, add one from its GitHub repository, or make your own in Create."
 msgstr ""
 
-#: crates/yapfast-rune/src/view/channels.rs
+#: crates/yapfast-rune/src/view/sidebar_top.rs
 msgid "Find or start a conversation"
 msgstr ""
 
@@ -4552,7 +4552,7 @@ msgstr ""
 msgid "Lists the first eight people in your call at the sidebar's foot."
 msgstr ""
 
-#: crates/yapfast-rune/src/view/call/corner.rs crates/yapfast-rune/src/view/call/popout.rs crates/yapfast-rune/src/view/call/tile_view.rs
+#: crates/yapfast-rune/src/view/call/corner.rs crates/yapfast-rune/src/view/call/popout_window.rs crates/yapfast-rune/src/view/call/tile_view.rs
 msgid "LIVE"
 msgstr ""
 
@@ -4590,6 +4590,10 @@ msgstr ""
 
 #: crates/yapfast-rune/src/view/members.rs
 msgid "Loading members..."
+msgstr ""
+
+#: crates/yapfast-rune/src/view/peek.rs
+msgid "Loading messages..."
 msgstr ""
 
 #: crates/yapfast-rune/src/view/chrome/unreads.rs
@@ -5472,6 +5476,10 @@ msgstr ""
 msgid "No members were found."
 msgstr ""
 
+#: crates/yapfast-rune/src/view/peek.rs
+msgid "No messages yet."
+msgstr ""
+
 #: crates/yapfast-rune/src/view/settings/voice/mod.rs
 msgid "No microphone found. Connect one, then refresh."
 msgstr ""
@@ -5722,6 +5730,10 @@ msgstr ""
 
 #: crates/yapfast-rune/src/view/onboarding.rs
 msgid "Nothing to complete right now."
+msgstr ""
+
+#: crates/yapfast-rune/src/view/call/popout_window.rs
+msgid "Nothing to show."
 msgstr ""
 
 #: crates/yapfast-rune/src/view/server_settings/people.rs
@@ -6698,7 +6710,7 @@ msgstr ""
 msgid "Remove From Group"
 msgstr ""
 
-#: crates/yapfast-rune/src/view/call/popout.rs
+#: crates/yapfast-rune/src/view/call/popout_window.rs
 msgid "Remove From Top"
 msgstr ""
 
@@ -6858,7 +6870,7 @@ msgstr ""
 msgid "Retry saved session"
 msgstr ""
 
-#: crates/yapfast-rune/src/view/call/popout.rs
+#: crates/yapfast-rune/src/view/call/popout_window.rs
 msgid "Return to Yapfast"
 msgstr ""
 
@@ -7918,7 +7930,7 @@ msgstr ""
 msgid "Stay focused on a conversation with a thread - a temporary text channel."
 msgstr ""
 
-#: crates/yapfast-rune/src/view/call/popout.rs
+#: crates/yapfast-rune/src/view/call/popout_window.rs
 msgid "Stay On Top"
 msgstr ""
 
@@ -9594,7 +9606,7 @@ msgstr ""
 msgid "Watch"
 msgstr ""
 
-#: crates/yapfast-rune/src/view/call/popout.rs
+#: crates/yapfast-rune/src/view/call/popout_window.rs
 msgid "Watch Stream"
 msgstr ""
 
@@ -10184,8 +10196,16 @@ msgstr ""
 msgid "YouTube (Integration)"
 msgstr ""
 
+#: crates/yapfast-rune/src/view/viewer.rs
+msgid "Zoom In"
+msgstr ""
+
 #: crates/yapfast-rune/src/view/call/tile_view.rs
 msgid "Zoom in"
+msgstr ""
+
+#: crates/yapfast-rune/src/view/viewer.rs
+msgid "Zoom Out"
 msgstr ""
 
 #: crates/yapfast-rune/src/view/call/tile_view.rs

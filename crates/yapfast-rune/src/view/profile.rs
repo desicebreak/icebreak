@@ -213,17 +213,16 @@ fn body(w: &Window, profile: &Profile, view: &ProfileView, mut details: El) -> E
     if !profile.roles.is_empty() {
         details = details.child(text(tr("Roles")).font(type_::HEADING).color(look.muted));
         for role in &profile.roles {
-            details = details.child(
-                row()
-                    .gap(6.0)
-                    .items_center()
-                    .child(
-                        el().size(9.0, 9.0)
-                            .radius(4.5)
-                            .fill(role.color.map_or(look.muted, rgb)),
-                    )
-                    .child(text(&role.name).font(type_::SMALL).color(look.text).wrap()),
-            );
+            let line = row()
+                .gap(6.0)
+                .items_center()
+                .child(
+                    el().size(9.0, 9.0)
+                        .radius(4.5)
+                        .fill(role.color.map_or(look.muted, rgb)),
+                )
+                .child(text(&role.name).font(type_::SMALL).color(look.text).wrap());
+            details = details.child(w.plugin_role_line(line, &role.id));
         }
     }
     details

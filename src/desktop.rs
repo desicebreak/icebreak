@@ -1,11 +1,11 @@
 //! The window's desktop, made of this crate's desktop modules: the `Desktop`
 //! of `yapfast_core::desktop` that the Rune window takes (`provides`), and
-//! its updates. The modules behind them: starting at sign-in (`autostart`),
-//! Discord's links (`protocol`), keybinds (`keybinds`), the artwork of the
-//! tray's and the window's icons (`icon`), idle time on Linux (`idle`) and
-//! updates (`update`). The tray, notifications, the single instance, the
-//! clipboard, files dropped, the colour scheme and reduced motion are
-//! Rune's own.
+//! its updates. The modules behind them: keybinds (`keybinds`), the artwork of
+//! the tray's and the window's icons (`icon`), idle time on Linux (`idle`),
+//! the AppImage's desktop entry (`desktop_entry`) and updates (`update`). The
+//! tray, notifications, the single instance, the clipboard, files dropped,
+//! starting at sign-in, Discord's links, the colour scheme and reduced motion
+//! are Rune's own.
 
 mod provides;
 
@@ -25,8 +25,6 @@ use crate::update::{
 /// What the window asks of the desktop, for one start of Yapfast.
 pub struct Shell {
     runtime: Arc<BackgroundRuntime>,
-    /// The preview offers neither starting at sign-in nor Discord's links.
-    preview: bool,
     tell: OnceLock<Tell>,
     updates: Arc<Mutex<Updating>>,
 }
@@ -49,10 +47,9 @@ struct Updating {
 }
 
 impl Shell {
-    pub fn new(runtime: Arc<BackgroundRuntime>, preview: bool) -> Arc<Self> {
+    pub fn new(runtime: Arc<BackgroundRuntime>) -> Arc<Self> {
         Arc::new(Self {
             runtime,
-            preview,
             tell: OnceLock::new(),
             updates: Arc::default(),
         })

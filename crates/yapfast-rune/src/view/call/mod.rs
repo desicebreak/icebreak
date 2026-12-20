@@ -16,6 +16,7 @@ pub mod details;
 pub mod dm;
 pub mod dock;
 pub mod popout;
+pub mod popout_window;
 pub mod popups;
 pub mod roster;
 pub mod slider;

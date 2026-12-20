@@ -27,13 +27,21 @@ pub fn hear_links(app: App<Window>) -> App<Window> {
         .on_reopen(Window::reopened)
 }
 
+/// A link Yapfast can open from outside: one of Discord's, written as one
+/// word, or the link a Windows notification's click opens (`notify`), as it
+/// came. None for any other.
+pub fn link_to_open(link: &str) -> Option<String> {
+    discord::discord_link(link)
+        .or_else(|| crate::notify::room_of_link(link).map(|_| link.to_owned()))
+}
+
 /// The link among a later start's arguments, if any, written as one word:
 /// the last one Yapfast can open, whatever scheme it is on.
 fn link_among(args: &[OsString]) -> Option<String> {
     args.iter()
         .rev()
         .filter_map(|argument| argument.to_str())
-        .find_map(discord::discord_link)
+        .find_map(link_to_open)
 }
 
 /// Whether a start was for the tray only.
@@ -47,7 +55,7 @@ impl Window {
     /// first start's own link comes here too before the window runs, where
     /// `Options::open_link` has it already.
     fn link_opened(&mut self, link: &str, _: &mut Tx) {
-        match discord::discord_link(link) {
+        match link_to_open(link) {
             Some(link) => self.around.hand_over(Some(link), true),
             None => tracing::warn!("the system handed Yapfast a link it can't open"),
         }
@@ -118,6 +126,17 @@ mod tests {
     fn a_link_the_core_cannot_open_goes_to_the_browser() {
         let state = AppState::default();
         assert!(discord_action(&state, "https://example.com/").is_none());
+    }
+
+    #[test]
+    fn a_notifications_link_is_one_to_open() {
+        let toast = "yapfast://notification/yapfast-1?room=riley";
+        assert_eq!(link_to_open(toast).as_deref(), Some(toast));
+        assert_eq!(link_to_open("https://example.com/"), None);
+        assert_eq!(
+            link_among(&args(&["--background", toast])),
+            Some(toast.into())
+        );
     }
 
     #[test]

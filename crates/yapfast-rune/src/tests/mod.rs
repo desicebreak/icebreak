@@ -6,7 +6,9 @@ use std::sync::Arc;
 use rune::{App, Env, Key, KeyEvent, Mods, Runtime};
 use yapfast_core::{application::Action, runtime::BackgroundRuntime};
 
+mod animate_kinds;
 mod apply;
+mod arrange;
 mod call_video;
 mod calls_pop;
 mod calls_popups;
@@ -15,21 +17,41 @@ mod chrome_composer;
 mod chrome_emoji;
 mod chrome_more;
 mod clipboard;
+mod code_blocks;
 mod commands;
+mod ctrl_chords;
 mod desktop;
 mod interactions;
 mod keybinds;
 mod link_dialogs;
 mod media;
 mod menus_place;
+mod message_day;
+mod message_keys;
 mod message_lines;
+mod message_prefs;
 mod messages;
 mod mobile_nav;
 mod mobile_pages;
 mod mobile_settings;
+mod mobile_signin;
+mod peek;
 mod people;
+mod permissions;
 mod picker;
+#[cfg(feature = "plugins")]
+mod plugin_column;
+#[cfg(feature = "plugins")]
+mod plugin_dress;
+#[cfg(feature = "plugins")]
+mod plugin_fold;
 mod plugin_look;
+#[cfg(feature = "plugins")]
+mod plugin_menus;
+#[cfg(feature = "plugins")]
+mod plugin_rows;
+#[cfg(feature = "plugins")]
+mod plugin_tabs;
 #[cfg(feature = "plugins")]
 mod plugins;
 mod profile_account;
@@ -46,12 +68,14 @@ mod servers_a;
 mod settings;
 mod settings_catalog;
 mod shortcuts;
+mod theme_art;
 mod themes;
 mod threads;
 mod times;
 mod title_bar;
 mod updates;
 mod uploads;
+mod viewer_zoom;
 mod voice;
 
 use crate::{client::Client, window::Window};
@@ -75,6 +99,7 @@ fn signed_out_in(root: std::path::PathBuf) -> Runtime<Window> {
     let client = Client::new(runtime, root);
     let spec = crate::app_spec();
     let mut runtime = crate::keybinds::hear_keys(App::new(spec))
+        .on_modifiers(Window::on_modifiers)
         .init(move || Window::new(client))
         .headless_runtime(
             crate::SIZE,
@@ -362,12 +387,18 @@ fn masked_links_show_the_real_destination_and_cancel_preserves_the_draft() {
     runtime.frame(1.0 / 60.0);
     press(
         &mut runtime,
-        &format!("{}https://example.org/docs", yapfast_core::links::LEAVE),
+        &format!(
+            "{}example.net/https://example.org/docs",
+            yapfast_core::links::LEAVE_AS
+        ),
     );
-    assert_eq!(
-        runtime.state.leaving.as_deref(),
-        Some("https://example.org/docs")
+    // The text shows another site than the link goes to: the question says so.
+    assert!(
+        runtime.state.leaving.as_deref().is_some_and(|id| {
+            yapfast_core::links::masked(id) == Some("https://example.org/docs")
+        })
     );
+    assert!(runtime.find("leaving/warning/0").is_some());
     press(&mut runtime, "leaving/cancel");
     assert_eq!(runtime.state.composer.text, "draft");
     assert!(runtime.state.leaving.is_none());

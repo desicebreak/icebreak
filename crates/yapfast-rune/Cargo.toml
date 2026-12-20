@@ -38,6 +38,15 @@ yapfast-plugin-api = { path = "../yapfast-plugin-api", optional = true }
 tokio.workspace = true
 # The days Search's Filters dialog dates and its calendar shows.
 chrono.workspace = true
+# Code blocks' extras (docs/discord/messages.md): Highlights' lexers colour them,
+# TOML tells a fence with no language what it holds, and Mermaid draws diagrams.
+# Pure Rust; the diagrams without the crate's CLI and PNG output.
+rune-highlights = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d" }
+mermaid-rs-renderer = { version = "0.3.1", default-features = false }
+# Display math, run in the sandbox Rune gives it (a RaTeX module in wasmi, with its own
+# limits), only when a formula is drawn.
+rune-kit-core = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", default-features = false, features = ["markdown", "math"] }
+toml = { version = "1", default-features = false, features = ["parse", "serde"] }
 tracing.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -51,12 +60,29 @@ xkeysym = "0.2.1"
 # pasted picture) are copied to before they're uploaded.
 tempfile.workspace = true
 
-# `rune` itself differs between desktop and phone: a phone has no tray, login
-# item, X11 or Wayland, browser or spell checker, and its Cargo.toml names
-# the lean set below. yapfast-mobile names the same set, because
-# Cargo takes the union of every crate's features.
+# `rune` itself differs between desktop and phone: a phone has no X11 or
+# Wayland, browser, spell checker or devtools, and the lean set below leaves
+# them out. It keeps `desktop-shell`, since Rune's Android Keystore credential
+# store (yapfast-mobile's `secrets`) is part of it. yapfast-mobile names the
+# same set, because Cargo takes the union of every crate's features.
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
-rune = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d" }
+# `svg-text` draws a diagram's labels from the fonts handed to it, never the system's.
+rune = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", features = ["svg-text"] }
+# What a window-less restore of the link schemes needs (`desktop/release.rs`),
+# which Rune's facade doesn't re-export; the same rev.
+rune-el = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", default-features = false }
+rune-shell = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", default-features = false, features = ["desktop-shell"] }
 
 [target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
-rune = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", default-features = false, features = ["a11y-tree", "accessibility", "animated", "bmp", "cpu-boot", "embedded-fonts", "full-runtime", "gif", "icc", "ico", "icons", "jpeg", "json", "layer-effects", "media", "partial-damage", "png", "retained-paint", "svg", "svg-raster", "text-edit", "text-full", "text-selection", "uber-shaders", "virtual-list", "webp", "wgsl-compiler"] }
+rune = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", default-features = false, features = ["a11y-tree", "accessibility", "animated", "bmp", "cpu-boot", "desktop-shell", "embedded-fonts", "full-runtime", "gif", "icc", "ico", "icons", "jpeg", "json", "layer-effects", "media", "partial-damage", "png", "retained-paint", "svg", "svg-raster", "svg-text", "text-edit", "text-full", "text-selection", "uber-shaders", "virtual-list", "webp", "wgsl-compiler"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# KWin's blur property on an X11 window (`native/x11_blur.rs`).
+x11rb = { version = "0.14", default-features = false }
+# Where the autostart entry is, and what its command says.
+directories.workspace = true
+freedesktop-desktop-entry = { version = "0.8", default-features = false }
+
+# The Run value's command, and Task Manager's note on it.
+[target.'cfg(windows)'.dependencies]
+windows-registry = "0.101"

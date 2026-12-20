@@ -3443,7 +3443,7 @@ msgstr "Invitation vinden"
 msgid "Find one in the Marketplace, add one from its GitHub repository, or make your own in Create."
 msgstr "Zoek er één in de Marketplace, voeg er één toe via zijn GitHub-opslagplaats of maak er een zelf in Create."
 
-#: crates/yapfast-rune/src/view/channels.rs
+#: crates/yapfast-rune/src/view/sidebar_top.rs
 msgid "Find or start a conversation"
 msgstr "Zoek of start een gesprek"
 
@@ -4551,7 +4551,7 @@ msgstr "Aan het luisteren"
 msgid "Lists the first eight people in your call at the sidebar's foot."
 msgstr "Toont de eerste acht deelnemers in je oproep in de voettekst van de zijbalk."
 
-#: crates/yapfast-rune/src/view/call/corner.rs crates/yapfast-rune/src/view/call/popout.rs crates/yapfast-rune/src/view/call/tile_view.rs
+#: crates/yapfast-rune/src/view/call/corner.rs crates/yapfast-rune/src/view/call/popout_window.rs crates/yapfast-rune/src/view/call/tile_view.rs
 msgid "LIVE"
 msgstr "Live"
 
@@ -4590,6 +4590,10 @@ msgstr "Geïnstalleerde plug-ins laden…"
 #: crates/yapfast-rune/src/view/members.rs
 msgid "Loading members..."
 msgstr "Lidmeningen laden..."
+
+#: crates/yapfast-rune/src/view/peek.rs
+msgid "Loading messages..."
+msgstr ""
 
 #: crates/yapfast-rune/src/view/chrome/unreads.rs
 msgid "Loading more unreads..."
@@ -5471,6 +5475,10 @@ msgstr "Er zijn geen leden gevonden die voldoen aan de zoekopdracht."
 msgid "No members were found."
 msgstr "Geen leden gevonden."
 
+#: crates/yapfast-rune/src/view/peek.rs
+msgid "No messages yet."
+msgstr ""
+
 #: crates/yapfast-rune/src/view/settings/voice/mod.rs
 msgid "No microphone found. Connect one, then refresh."
 msgstr "Geen microfoon gevonden. Verbind er een en vernieuw."
@@ -5722,6 +5730,10 @@ msgstr "Geen items op jouw wenslijst nog."
 #: crates/yapfast-rune/src/view/onboarding.rs
 msgid "Nothing to complete right now."
 msgstr "Niets om nu te voltooien."
+
+#: crates/yapfast-rune/src/view/call/popout_window.rs
+msgid "Nothing to show."
+msgstr ""
 
 #: crates/yapfast-rune/src/view/server_settings/people.rs
 msgid "Nothing you may do here."
@@ -6697,7 +6709,7 @@ msgstr "Verwijderen uit favorieten"
 msgid "Remove From Group"
 msgstr "Verwijderen uit groep"
 
-#: crates/yapfast-rune/src/view/call/popout.rs
+#: crates/yapfast-rune/src/view/call/popout_window.rs
 msgid "Remove From Top"
 msgstr "Verwijder van de top"
 
@@ -6857,7 +6869,7 @@ msgstr "Opnieuw proberen"
 msgid "Retry saved session"
 msgstr "Geselecteerde sessie opnieuw proberen"
 
-#: crates/yapfast-rune/src/view/call/popout.rs
+#: crates/yapfast-rune/src/view/call/popout_window.rs
 msgid "Return to Yapfast"
 msgstr "Terug naar Yapfast"
 
@@ -7917,7 +7929,7 @@ msgstr "Je stream start..."
 msgid "Stay focused on a conversation with a thread - a temporary text channel."
 msgstr "Blijf gefocust op een gesprek met een thread - een tijdelijk tekstkanaal."
 
-#: crates/yapfast-rune/src/view/call/popout.rs
+#: crates/yapfast-rune/src/view/call/popout_window.rs
 msgid "Stay On Top"
 msgstr "Blijf aan de top"
 
@@ -9593,7 +9605,7 @@ msgstr "Wil je met je praten"
 msgid "Watch"
 msgstr "Bekijken"
 
-#: crates/yapfast-rune/src/view/call/popout.rs
+#: crates/yapfast-rune/src/view/call/popout_window.rs
 msgid "Watch Stream"
 msgstr "Bekijk Stream"
 
@@ -10183,9 +10195,17 @@ msgstr "Jouw wenslijst is privé: alleen jij kunt het zien."
 msgid "YouTube (Integration)"
 msgstr "YouTube (integratie)"
 
+#: crates/yapfast-rune/src/view/viewer.rs
+msgid "Zoom In"
+msgstr ""
+
 #: crates/yapfast-rune/src/view/call/tile_view.rs
 msgid "Zoom in"
 msgstr "Inzoomen"
+
+#: crates/yapfast-rune/src/view/viewer.rs
+msgid "Zoom Out"
+msgstr ""
 
 #: crates/yapfast-rune/src/view/call/tile_view.rs
 msgid "Zoom out"

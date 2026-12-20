@@ -4,9 +4,10 @@
 # With no ABI it builds both. It enters the `android` Nix shell, builds Rune's
 # packager once into target/rune-cli, and runs `rune android build` for
 # crates/yapfast-mobile: it compiles the crate, dexes the Kotlin host and
-# `android/src`, then aligns and signs the APK. libwebrtc's Java half is
-# dexed and added after it (packaging/android/add_dex.py), and the APK
-# signed again with the same debug key, which `rune android build` makes in
+# `android/src`, then aligns and signs the APK. The Java halves of libwebrtc
+# and of rustls-platform-verifier are dexed and added after it
+# (packaging/android/add_dex.py), and the APK signed again with the same
+# debug key, which `rune android build` makes in
 # target/android-<abi>/android/debug.keystore. A key made on one machine isn't
 # another's, so APKs from two machines don't install over each other.
 # The build is Cargo's release profile without LTO, as `fast` is to the
@@ -17,6 +18,10 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 # The Rune revision of crates/yapfast-rune/Cargo.toml, whose packager this is.
 rune_revision=158edb00bcd15de5f28a074ae723ea326960504d
 min_sdk=26
+# The Java half of rustls-platform-verifier, which Rust checks TLS certificates
+# with on Android (the crate's Cargo.lock version of rustls-platform-verifier-android).
+verifier_version=0.2.0
+verifier_sha256=aa021794230fbc2f0be355999e2cf67398dd563de066a2e17001ffbd0b69101b
 
 if [[ -z "${YAPFAST_ANDROID_WEBRTC_AARCH64:-}" ]]; then
   exec nix develop path:./nix#android --command "$0" "$@"
@@ -36,6 +41,18 @@ done
 if ! grep -q "rev = \"$rune_revision\"" crates/yapfast-rune/Cargo.toml; then
   echo "scripts/build-android: crates/yapfast-rune/Cargo.toml's Rune revision moved; update rune_revision here" >&2
   exit 1
+fi
+if ! grep -A1 -x 'name = "rustls-platform-verifier-android"' Cargo.lock | grep -q "\"$verifier_version\""; then
+  echo "scripts/build-android: rustls-platform-verifier-android moved from $verifier_version; update verifier_version and verifier_sha256 here" >&2
+  exit 1
+fi
+verifier=target/rustls-platform-verifier/$verifier_version.jar
+if [[ ! -f $verifier ]]; then
+  mkdir -p target/rustls-platform-verifier
+  curl -fsSL -o "$verifier.aar" "https://github.com/rustls/rustls-platform-verifier/raw/maven-archive/android-release-support/maven/org/rustls/rustls-platform-verifier/$verifier_version/rustls-platform-verifier-$verifier_version.aar"
+  echo "$verifier_sha256  $verifier.aar" | sha256sum -c --quiet -
+  unzip -p "$verifier.aar" classes.jar > "$verifier"
+  rm "$verifier.aar"
 fi
 rune=target/rune-cli/bin/rune
 if [[ ! -x $rune ]]; then
@@ -61,12 +78,14 @@ for abi in "${abis[@]}"; do
   apk=$(ls "$target_dir"/apk/*.apk)
   packaging/android/add_dex.py "$build_tools/d8" "$android_jar" "$min_sdk" \
     "$webrtc/libwebrtc.jar" "$apk" "$target_dir/with-webrtc.apk"
-  "$build_tools/zipalign" -f -P 16 4 "$target_dir/with-webrtc.apk" "$target_dir/aligned.apk"
+  packaging/android/add_dex.py "$build_tools/d8" "$android_jar" "$min_sdk" \
+    "$verifier" "$target_dir/with-webrtc.apk" "$target_dir/with-jars.apk"
+  "$build_tools/zipalign" -f -P 16 4 "$target_dir/with-jars.apk" "$target_dir/aligned.apk"
   out=dist/android/yapfast-$(grep -m1 '^version' crates/yapfast-mobile/Cargo.toml | cut -d'"' -f2)-android-$abi.apk
   RUNE_APKSIGNER_KS_PASS=android RUNE_APKSIGNER_KEY_PASS=android \
     "$build_tools/apksigner" sign --v4-signing-enabled false --ks "$target_dir/android/debug.keystore" --ks-key-alias androiddebugkey \
     --ks-pass env:RUNE_APKSIGNER_KS_PASS --key-pass env:RUNE_APKSIGNER_KEY_PASS --out "$out" "$target_dir/aligned.apk"
-  rm -f "$target_dir/with-webrtc.apk" "$target_dir/aligned.apk"
+  rm -f "$target_dir/with-webrtc.apk" "$target_dir/with-jars.apk" "$target_dir/aligned.apk"
   "$build_tools/apksigner" verify "$out"
   ls -l "$out"
 done

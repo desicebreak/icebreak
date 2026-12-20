@@ -64,7 +64,11 @@ what Yapfast keeps to show while it connects. On a Linux desktop without
 Secret Service, linking says so and offers to keep both in
 `discord-logins.json` in the data folder instead, a file with mode 0600; the
 file being there is the choice, so it stays in use after a keyring is
-installed, until the file is deleted. The key then sits beside the files it
+installed, until the file is deleted.
+On Android the store is Rune's: the Android Keystore holds an AES-GCM key the
+app can use but not read, and the values, encrypted with it, are in the app's
+private preferences. `yapfast-mobile` hands it to `yapfast_discord::token_store`
+before anything reads a login, so the file and `keyring` aren't used there. The key then sits beside the files it
 encrypts, so they are only as private as that file. What Yapfast keeps is the
 account, recent messages, profiles, favourite GIFs and the previews of
 attachments and links, each file encrypted with XChaCha20-Poly1305

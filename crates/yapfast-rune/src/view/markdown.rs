@@ -18,7 +18,7 @@ use crate::window::Window;
 
 /// The switch in Settings → Messages for tables, task lists and swatches.
 pub(crate) fn extras(w: &Window) -> bool {
-    w.prefs.flag("extra_formatting", true)
+    super::code::enabled(w)
 }
 
 pub fn view(w: &Window, message: &ChatMessage, ink: Color) -> El {
@@ -51,6 +51,7 @@ pub fn view(w: &Window, message: &ChatMessage, ink: Color) -> El {
             w.client.state().selection_version,
             w.revealed.len(),
             w.look.size,
+            super::code::stamp(w, &message.body),
         ),
         build,
     )
@@ -84,6 +85,7 @@ pub fn field(w: &Window, key: String, value: &str) -> El {
             extras,
             w.client.state().selection_version,
             w.revealed.len(),
+            super::code::stamp(w, value),
         ),
         || {
             let rich = discord_markdown::parse(
@@ -128,9 +130,8 @@ pub(super) fn follow(w: &mut Window, id: &str) {
         }
     } else if let Some(action) = crate::links::discord_action(w.client.state(), id) {
         w.dispatch(action);
-    } else if let Some(url) = links::masked(id) {
-        w.leaving = Some(url.to_owned());
-    } else if links::openable(id) {
+    } else if links::masked(id).is_some() || links::openable(id) {
+        // Kept as the link says it, so the question can warn about its text.
         w.leaving = Some(id.to_owned());
     }
 }

@@ -33,7 +33,14 @@ pub fn view(w: &Window, item: &str, index: usize, file: &Attachment) -> El {
         return super::playback::audio_card(w, item, index, file);
     }
     if let Some(picture) = &file.preview
-        && let Some(image) = pictures::image(picture)
+        && let Some(image) = pictures::image_as(
+            picture,
+            if matches!(file.placement, Placement::Sticker) {
+                pictures::Kind::Sticker
+            } else {
+                pictures::Kind::Gif
+            },
+        )
     {
         let width = picture.width.max(1) as f32;
         let height = picture.height.max(1) as f32;

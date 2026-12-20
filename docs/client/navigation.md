@@ -226,6 +226,18 @@ A server or folder is dragged with Rune's payload drag (`view/rail/drag.rs`):
 over a tile's edge a line says the drop is before or after it, over a
 server's middle an outline says it makes or joins a folder, and the drop
 sends `Action::FileServer` as the iced window does. What iced's tooltip says
-under a server (who is in which voice channel) and the pill's half height
-under the pointer aren't drawn: Rune's tooltip is a text and an element's
-hover style doesn't reach its child.
+under a server (who is in which voice channel) isn't drawn: Rune's tooltip is
+a text. The pill is half tall under the pointer (the tile is a hover group,
+and its pointed pill and its dot swap on `group_opacity`).
+
+A channel or category of a Discord server is dragged the same way in the
+sidebar (`view/arrange.rs`): the list works out its places (`lists::Places`,
+the categories and channels after the pinned ones and before the voice
+channels left over; none while it is filtered), the core says which this
+account may drag (`Application::draggable`) and drop on (`droppable`,
+`landing`), the rows it can't land among dim, a line shows where it lands
+(above a row when dragged up, below when down), and the drop sends
+`Action::MoveChannel`, which may first ask about the category's
+permissions. Rune draws the ghost, scrolls the list near its ends and
+cancels on Escape. A category with no channel in it lists no heading, so
+it can't be dropped on.

@@ -12,4 +12,6 @@ impl Window {
     }
 
     pub(crate) fn change_autostart(&mut self, _mode: Autostart) {}
+
+    pub(crate) fn refresh_autostart(&mut self) {}
 }

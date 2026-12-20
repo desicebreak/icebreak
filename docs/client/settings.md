@@ -192,10 +192,10 @@ place leads to the page and no further.
   while link previews are off." where a card was the whole message),
   Discord's Show user avatars (`display_compact_avatars`, off), which
   only Compact uses, so in Default it rests on with Discord's note saying
-  where Compact is, long messages folding, extra formatting (`extra_formatting`,
-  on: tables, task lists and colour swatches in messages, which Discord's own
-  app shows as typed) and boost gems in the member
-  list. Sending: sharing
+  where Compact is, long messages folding, Extra formatting (`extra_formatting`,
+  on: tables, task lists and colour swatches, colours, labels and Copy on code, diagrams and math; see
+  `docs/discord/messages.md`), Number the lines of code (`code_line_numbers`,
+  off) and boost gems in the member list. Sending: sharing
   that this account types (off, the core's typing commands go nowhere),
   mentioning those replied to and tracking taken out of links. Shortcuts:
   peeking at channels, number keys for quick reactions and the DM list's
@@ -254,7 +254,7 @@ place leads to the page and no further.
   Contrast, Always underline links and Minimum notification duration aren't
   there; its Display Name Styles is Appearance's Show name styles.
 - Notifications: desktop notifications, what they show of a message and,
-  on Windows, the taskbar's flash.
+  on Windows, the taskbar's flash (`native.rs`: it starts when a message arrives while Yapfast isn't in front, and stops when the window is focused).
 - Sounds has a dropdown for the sound set (which
   plays a sound when chosen), Event volume, each sound's own volume with
   its play button, and Custom sound set, off until turned on. With it on,
@@ -360,8 +360,8 @@ place leads to the page and no further.
   using the computer (`away.rs`): a key, a click or the
   wheel in the window counts, and so does any input anywhere on the
   computer, as Discord's client reads it from the system (Rune's system idle time and, on Linux,
-  `src/idle.rs`: on Wayland the compositor's idle notification, else
-  GNOME's idle monitor; on X11 the screensaver extension); once nobody has for 15 s, Discord hears since when, with
+  `src/idle.rs`: on Wayland the compositor's idle notification;
+  on X11 the screensaver extension; GNOME and KDE answer through Rune); once nobody has for 15 s, Discord hears since when, with
   idle while away, and goes AFK and idle on its own clock, and moving
   pictures hold still until someone is back. A build that can't ask the
   system counts the window's input alone. While nobody is using the computer, the system's idle time is read every

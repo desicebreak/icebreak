@@ -40,12 +40,14 @@ pub fn view(w: &Window, message: &ChatMessage, index: usize, embed: &Embed) -> E
             .wrap()
             .w_full();
         if links::openable(&embed.url) {
-            let url = embed.url.clone();
+            // A title that reads as another site's address says so, here and
+            // in the question before leaving.
+            let url = super::link_tip::titled(&embed.title, &embed.url);
             title = title
                 .key(format!("{key}/title"))
                 .role("link")
                 .focusable(true)
-                .help(&url)
+                .help(super::link_tip::element_tip(&url))
                 .color(rgb(0x70b5ff))
                 .on_press(move |w: &mut Window| markdown::follow(w, &url));
         }

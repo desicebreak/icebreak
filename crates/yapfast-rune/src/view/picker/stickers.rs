@@ -76,7 +76,9 @@ pub fn view(w: &Window) -> (El, El) {
         let mut grid = row().w_full().gap(8.0).wrap();
         for (sticker, usable) in collection.stickers {
             let pic = match state.stickers.pictures.get(&sticker.picture) {
-                Some(StickerPicture::Shown(picture)) => pictures::image(picture),
+                Some(StickerPicture::Shown(picture)) => {
+                    pictures::image_as(picture, pictures::Kind::Sticker)
+                }
                 _ => None,
             };
             let is_fav = state.stickers.is_favorite_sticker(&sticker.id);

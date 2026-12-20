@@ -227,3 +227,42 @@ fn tables_and_task_lists_are_text_for_a_window_without_extras() {
         "li0•:[x]done | li0•:[ ]todo | li0•:[x]big | li0•:[ ]"
     );
 }
+
+/// What the window's code block is told of a fence's language.
+fn language(text: &str) -> Option<String> {
+    let rich = crate::discord_markdown::parse(text, &[], super::ALL);
+    rich.blocks.iter().find_map(|block| match &block.kind {
+        crate::rich::Kind::Code { lang, .. } => Some(lang.map(str::to_owned)),
+        _ => None,
+    })?
+}
+
+#[test]
+fn the_language_is_the_word_after_the_backticks() {
+    assert_eq!(language("```rust\nfn x() {}\n```").as_deref(), Some("rust"));
+    assert_eq!(language("hi\n```c++\nint x;\n```").as_deref(), Some("c++"));
+    assert_eq!(language("```C#\nint x;\n```").as_deref(), Some("C#"));
+}
+
+#[test]
+fn no_language_when_there_is_none_or_it_shares_the_code_line() {
+    assert_eq!(language("```\ncode\n```"), None);
+    assert_eq!(language("```js x```"), None);
+    assert_eq!(language("```code```"), None);
+    assert_eq!(language("```js\n```"), None);
+}
+
+#[test]
+fn a_quoted_fence_keeps_its_language() {
+    assert_eq!(language("> ```py\n> x = 1\n> ```").as_deref(), Some("py"));
+    assert_eq!(language("> ```\n> x = 1\n> ```"), None);
+}
+
+#[test]
+fn a_code_block_says_where_its_text_starts() {
+    let rich = crate::discord_markdown::parse("```js\nx\n```", &[], super::ALL);
+    assert!(matches!(
+        rich.blocks[0].kind,
+        crate::rich::Kind::Code { at: 6, .. }
+    ));
+}

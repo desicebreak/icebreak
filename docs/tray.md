@@ -68,33 +68,38 @@ makes doesn't open it again.
 
 Settings → Advanced → "Open Discord links in Yapfast" claims `discord://`
 for this Yapfast, and its own `yapfast://` with it; turning it off gives each
-back as it was (`src/protocol.rs`). Showing the switch reads a file or the
-registry and starts no process.
+back as it was (`crates/yapfast-rune/src/desktop/scheme.rs`, on Rune's
+`AppHandle::claim_url_scheme` and `restore_url_scheme`). Showing the switch
+asks Rune, which reads a file or the registry and starts no process. Rune
+returns an opaque token for what was there before; the tokens wait in
+`url-scheme-previous` in the data folder, and turning the switch off, or
+`yapfast.exe --release-discord-links`, hands them back, so each scheme goes
+back to the app that had it. Where Rune has no token, the claim is just taken
+off.
 
 - **Windows**: the switch is the current user's
-  `Software\Classes\discord` command. The one there before is kept, in its
-  own registry type, under `Software\Yapfast\DiscordProtocol`. The installer
-  registers only `yapfast://`; uninstalling runs `yapfast.exe
-  --release-discord-links`, which gives `discord://` back, and removes the key.
-- **Linux**: the switch is the person's own `mimeapps.list`, in
-  `$XDG_CONFIG_HOME` or `~/.config`, and it's on while its
-  `[Default Applications]` name Yapfast's entry first for
-  `x-scheme-handler/discord`. Claiming keeps each scheme's line as it was, or
-  that there was none, in `discord-protocol-previous` in the data folder;
-  turning the switch off puts that line back or takes Yapfast's out, and
-  leaves a default someone chose since. The list is written where a link to
-  it points, as home-manager or a dotfiles folder links it, keeping its
-  permissions; one that can't be written, as in a read-only store, fails the
-  switch and stays as it was. Yapfast's desktop entry declares only
-  `x-scheme-handler/yapfast`. gio and xdg-open follow a default to an entry
-  that doesn't declare the scheme, so the claim works, and without a Discord
-  app installed the desktop doesn't fall back to Yapfast for Discord's links.
+  `Software\Classes\discord` command. The installer registers only
+  `yapfast://`; uninstalling runs `yapfast.exe --release-discord-links`
+  (`crates/yapfast-rune/src/desktop/release.rs`, which restores from the data
+  folder without opening a window), which gives `discord://` back.
+- **Linux**: the switch is the person's own `mimeapps.list`: it's on while
+  its `[Default Applications]` name Yapfast's entry for
+  `x-scheme-handler/discord`, and turning it off puts back what was there.
+  Yapfast's desktop entry declares only `x-scheme-handler/yapfast`. gio and
+  xdg-open follow a default to an entry that doesn't declare the scheme, so
+  the claim works, and without a Discord app installed the desktop doesn't
+  fall back to Yapfast for Discord's links.
+
+A claim an older, iced-window build made kept its own backup (the registry
+key `Software\Yapfast\DiscordProtocol`, or `discord-protocol-previous` in the
+data folder); this build no longer reads them, so releasing such a claim takes
+Yapfast's handler off without naming a successor.
 
 ## Starting at sign-in
 
 Settings → Window has Discord's two switches: "Automatically open Yapfast
 when your computer starts up" starts Yapfast when the person signs in to their
-computer (`src/autostart.rs`), and "Start Yapfast minimized", greyed out while
+computer (`crates/yapfast-rune/src/autostart.rs`, on Rune's `rune::login_item`), and "Start Yapfast minimized", greyed out while
 the first is off, adds `--background`. The entry is the setting, not
 `layout.json`: on Windows a value named
 `Yapfast` in `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, on Linux
@@ -103,7 +108,7 @@ window reads it, so turning Yapfast off in Task Manager's Startup apps (an odd
 first byte in `Explorer\StartupApproved\Run`), or a desktop setting
 `Hidden=true` or deleting the file, shows as off. Turning it on here clears
 Task Manager's record too. Each start, outside the preview, rewrites an entry
-that's on with this Yapfast's path, so moving its folder or an update keeps it
+that's on with this Yapfast's path (`Window::refresh_autostart`), so moving its folder or an update keeps it
 working. The entry keeps `--data-dir` if Yapfast had one; an AppImage's entry
 names the AppImage, not its temporary mount. The preview, and platforms
 without either, don't show the switches. Whether the entry has `--background`

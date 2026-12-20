@@ -3439,7 +3439,7 @@ msgstr "找到邀请链接"
 msgid "Find one in the Marketplace, add one from its GitHub repository, or make your own in Create."
 msgstr "在市场中查找，从其 GitHub 仓库添加，或在创建中自定义"
 
-#: crates/yapfast-rune/src/view/channels.rs
+#: crates/yapfast-rune/src/view/sidebar_top.rs
 msgid "Find or start a conversation"
 msgstr "寻找或开始新的对话"
 
@@ -4547,7 +4547,7 @@ msgstr "正在听"
 msgid "Lists the first eight people in your call at the sidebar's foot."
 msgstr "在侧边栏底部列出通话中的前八人"
 
-#: crates/yapfast-rune/src/view/call/corner.rs crates/yapfast-rune/src/view/call/popout.rs crates/yapfast-rune/src/view/call/tile_view.rs
+#: crates/yapfast-rune/src/view/call/corner.rs crates/yapfast-rune/src/view/call/popout_window.rs crates/yapfast-rune/src/view/call/tile_view.rs
 msgid "LIVE"
 msgstr "直播"
 
@@ -4586,6 +4586,10 @@ msgstr "正在加载已安装的插件…"
 #: crates/yapfast-rune/src/view/members.rs
 msgid "Loading members..."
 msgstr "正在加载成员..."
+
+#: crates/yapfast-rune/src/view/peek.rs
+msgid "Loading messages..."
+msgstr ""
 
 #: crates/yapfast-rune/src/view/chrome/unreads.rs
 msgid "Loading more unreads..."
@@ -5467,6 +5471,10 @@ msgstr "没有符合搜索条件的成员。"
 msgid "No members were found."
 msgstr "未找到成员。"
 
+#: crates/yapfast-rune/src/view/peek.rs
+msgid "No messages yet."
+msgstr ""
+
 #: crates/yapfast-rune/src/view/settings/voice/mod.rs
 msgid "No microphone found. Connect one, then refresh."
 msgstr "未找到麦克风。请连接麦克风，然后刷新。"
@@ -5718,6 +5726,10 @@ msgstr "你还没有愿望清单内容。"
 #: crates/yapfast-rune/src/view/onboarding.rs
 msgid "Nothing to complete right now."
 msgstr "现在没有需要完成的内容。"
+
+#: crates/yapfast-rune/src/view/call/popout_window.rs
+msgid "Nothing to show."
+msgstr ""
 
 #: crates/yapfast-rune/src/view/server_settings/people.rs
 msgid "Nothing you may do here."
@@ -6692,7 +6704,7 @@ msgstr "从收藏中移除"
 msgid "Remove From Group"
 msgstr "从群组中删除"
 
-#: crates/yapfast-rune/src/view/call/popout.rs
+#: crates/yapfast-rune/src/view/call/popout_window.rs
 msgid "Remove From Top"
 msgstr "移除置顶"
 
@@ -6852,7 +6864,7 @@ msgstr "重试"
 msgid "Retry saved session"
 msgstr "重试已保存的会话"
 
-#: crates/yapfast-rune/src/view/call/popout.rs
+#: crates/yapfast-rune/src/view/call/popout_window.rs
 msgid "Return to Yapfast"
 msgstr "返回 Yapfast"
 
@@ -7912,7 +7924,7 @@ msgstr "正在开始直播..."
 msgid "Stay focused on a conversation with a thread - a temporary text channel."
 msgstr "在子区，一个临时的文字频道中，专注于一段对话。"
 
-#: crates/yapfast-rune/src/view/call/popout.rs
+#: crates/yapfast-rune/src/view/call/popout_window.rs
 msgid "Stay On Top"
 msgstr "保持置顶"
 
@@ -9588,7 +9600,7 @@ msgstr "想给你发消息"
 msgid "Watch"
 msgstr "观看"
 
-#: crates/yapfast-rune/src/view/call/popout.rs
+#: crates/yapfast-rune/src/view/call/popout_window.rs
 msgid "Watch Stream"
 msgstr "观看直播"
 
@@ -10177,9 +10189,17 @@ msgstr "你的愿望清单是私密的：只有你能看到它。"
 msgid "YouTube (Integration)"
 msgstr "YouTube（集成）"
 
+#: crates/yapfast-rune/src/view/viewer.rs
+msgid "Zoom In"
+msgstr ""
+
 #: crates/yapfast-rune/src/view/call/tile_view.rs
 msgid "Zoom in"
 msgstr "放大"
+
+#: crates/yapfast-rune/src/view/viewer.rs
+msgid "Zoom Out"
+msgstr ""
 
 #: crates/yapfast-rune/src/view/call/tile_view.rs
 msgid "Zoom out"

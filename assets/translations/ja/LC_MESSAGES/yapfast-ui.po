@@ -3439,7 +3439,7 @@ msgstr "インビテーションを探す"
 msgid "Find one in the Marketplace, add one from its GitHub repository, or make your own in Create."
 msgstr "マーケットプレイスで探す、GitHubリポジトリから追加する、またはCreateで独自に作成"
 
-#: crates/yapfast-rune/src/view/channels.rs
+#: crates/yapfast-rune/src/view/sidebar_top.rs
 msgid "Find or start a conversation"
 msgstr "会話に参加または作成する"
 
@@ -4547,7 +4547,7 @@ msgstr "視聴中"
 msgid "Lists the first eight people in your call at the sidebar's foot."
 msgstr "電話中の最初の8人の参加者をサイドバーの下にリスト表示"
 
-#: crates/yapfast-rune/src/view/call/corner.rs crates/yapfast-rune/src/view/call/popout.rs crates/yapfast-rune/src/view/call/tile_view.rs
+#: crates/yapfast-rune/src/view/call/corner.rs crates/yapfast-rune/src/view/call/popout_window.rs crates/yapfast-rune/src/view/call/tile_view.rs
 msgid "LIVE"
 msgstr "ライブ"
 
@@ -4586,6 +4586,10 @@ msgstr "インストール済みのプラグインを読み込み中…"
 #: crates/yapfast-rune/src/view/members.rs
 msgid "Loading members..."
 msgstr "メンバーの読み込み中..."
+
+#: crates/yapfast-rune/src/view/peek.rs
+msgid "Loading messages..."
+msgstr ""
 
 #: crates/yapfast-rune/src/view/chrome/unreads.rs
 msgid "Loading more unreads..."
@@ -5467,6 +5471,10 @@ msgstr "検索結果に合致するメンバーがいません。"
 msgid "No members were found."
 msgstr "メンバーは見つかりませんでした。"
 
+#: crates/yapfast-rune/src/view/peek.rs
+msgid "No messages yet."
+msgstr ""
+
 #: crates/yapfast-rune/src/view/settings/voice/mod.rs
 msgid "No microphone found. Connect one, then refresh."
 msgstr "ミクrophoneが見つかりません。接続した後、再読み込みしてください。"
@@ -5718,6 +5726,10 @@ msgstr "あなたのワイリストにまだ何もありません。"
 #: crates/yapfast-rune/src/view/onboarding.rs
 msgid "Nothing to complete right now."
 msgstr "今すぐ完了できる項目はありません。"
+
+#: crates/yapfast-rune/src/view/call/popout_window.rs
+msgid "Nothing to show."
+msgstr ""
 
 #: crates/yapfast-rune/src/view/server_settings/people.rs
 msgid "Nothing you may do here."
@@ -6692,7 +6704,7 @@ msgstr "お気に入りから削除"
 msgid "Remove From Group"
 msgstr "グループから削除"
 
-#: crates/yapfast-rune/src/view/call/popout.rs
+#: crates/yapfast-rune/src/view/call/popout_window.rs
 msgid "Remove From Top"
 msgstr "背面に表示"
 
@@ -6852,7 +6864,7 @@ msgstr "再試行"
 msgid "Retry saved session"
 msgstr "保存されたセッションを再試行"
 
-#: crates/yapfast-rune/src/view/call/popout.rs
+#: crates/yapfast-rune/src/view/call/popout_window.rs
 msgid "Return to Yapfast"
 msgstr "Yapfast に戻る"
 
@@ -7912,7 +7924,7 @@ msgstr "ストリーミングを開始中..."
 msgid "Stay focused on a conversation with a thread - a temporary text channel."
 msgstr "一時的に使えるテキストチャンネル「スレッド」を使えば話の内容を見失う心配はありません。"
 
-#: crates/yapfast-rune/src/view/call/popout.rs
+#: crates/yapfast-rune/src/view/call/popout_window.rs
 msgid "Stay On Top"
 msgstr "最前面に表示"
 
@@ -9588,7 +9600,7 @@ msgstr "メッセージを送りたいと願っています"
 msgid "Watch"
 msgstr "視聴する"
 
-#: crates/yapfast-rune/src/view/call/popout.rs
+#: crates/yapfast-rune/src/view/call/popout_window.rs
 msgid "Watch Stream"
 msgstr "配信を見る"
 
@@ -10177,9 +10189,17 @@ msgstr "あなたのワンズリストはプライベートです：みるだけ
 msgid "YouTube (Integration)"
 msgstr "YouTube（連携）"
 
+#: crates/yapfast-rune/src/view/viewer.rs
+msgid "Zoom In"
+msgstr ""
+
 #: crates/yapfast-rune/src/view/call/tile_view.rs
 msgid "Zoom in"
 msgstr "ズームイン"
+
+#: crates/yapfast-rune/src/view/viewer.rs
+msgid "Zoom Out"
+msgstr ""
 
 #: crates/yapfast-rune/src/view/call/tile_view.rs
 msgid "Zoom out"

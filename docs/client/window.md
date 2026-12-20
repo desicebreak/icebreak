@@ -90,7 +90,9 @@ own, which the window's pump hands to Rune as events; nothing polls.
   Clear shows the desktop as it is; Blurred and Frosted glass ask the
   desktop to blur it: on Wayland through `ext-background-effect-v1`, or
   KDE's `org_kde_kwin_blur`, and on Windows 11 through the system backdrop,
-  Acrylic, Mica or Mica Alt. An X11 window stays solid.
+  Acrylic, Mica or Mica Alt; on X11 through KWin's blur property, which
+  window managers that follow KWin honour, and the window stays solid under
+  any other.
 - Scrolling, the scroll bars and the middle-click autoscroll are Rune's. A
   wheel notch moves a list by Rune's `wheel_line`, which Settings' scroll
   speed sets at the next start.
