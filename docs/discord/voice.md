@@ -84,6 +84,20 @@ way or a voice state of its own session.
 Camera video works in server voice channels and DM calls; see
 [Camera video](#camera-video). Go Live is in [go-live.md](go-live.md).
 
+A call is `crates/icebreak-discord-voice/src/discord_voice.rs` and its modules
+in `discord_voice/`. `discord_voice::call` joins (`join.rs`: asking Discord,
+then connecting, with commands answered meanwhile), then runs a `CallSession`
+(`session.rs`), which holds everything the call keeps. Its loop brings the
+call up to date with Discord's snapshot, waits on one `select!`, and hands
+what happened to a method in the module for that part of the call: commands
+and the camera in `commands.rs`, going live in `streams.rs`, watching streams
+in `watching.rs`, ringing a DM call in `ringing.rs`, the soundboard in
+`sounds.rs`, and the gateway's events in `live.rs`. A method that can end the
+call returns a `Flow`, `Leave` when the user or Discord ended it; one that
+fails returns the error the call ends with. Either way `CallSession::leave`
+then waits briefly for soundboard sounds still being sent, stops sharing,
+watching and the camera, and leaves the voice server and Discord.
+
 Since March 2026, Discord voice requires its end-to-end encryption, DAVE, and
 [rejects clients without
 it](https://support.discord.com/hc/en-us/articles/38749827197591-A-V-E2EE-Enforcement-for-Non-Stage-Voice-Calls).
@@ -553,7 +567,7 @@ Discord never hears of, as its client's `sendBotMessage` makes one: "It
 appears you've been by yourself in this call for more than 3 minutes. The
 bandwidth patrol has asked me to disconnect you to save bandwidth. That stuff
 doesn't grow on trees!" It stays until dismissed or Icebreak closes. The
-timer is in `discord_voice.rs`, the note `Discord::bot_message`;
+timer is in `discord_voice/session.rs`, the note `Discord::bot_message`;
 `a_dm_call_left_alone_ends_with_a_note` checks both against the fake with a
 shorter wait.
 

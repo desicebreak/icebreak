@@ -293,8 +293,8 @@ A visible change usually touches each of these steps:
    audio devices. Matrix lives
    in `crates/icebreak-matrix` (`chat.rs`, `voice.rs`); Discord in
    `discord.rs`, `discord_text.rs` with its modules in `discord_text/` and
-   `discord_link.rs`, in `crates/icebreak-discord-text/src/`, and `discord_voice.rs`,
-   `discord_audio.rs` and `discord_video.rs`, in `crates/icebreak-discord-voice/src/`. The Discord protocol itself is in
+   `discord_link.rs`, in `crates/icebreak-discord-text/src/`, and `discord_voice.rs` with
+   its modules in `discord_voice/`, `discord_audio.rs` and `discord_video.rs`, in `crates/icebreak-discord-voice/src/`. The Discord protocol itself is in
    `crates/icebreak-discord-api` (payloads in `crates/icebreak-discord-proto`, voice
    in `crates/icebreak-discord-voice-net`), and `src/event.rs` of the proto crate
    names the gateway's events. Backend events come back through `Application::apply`.
