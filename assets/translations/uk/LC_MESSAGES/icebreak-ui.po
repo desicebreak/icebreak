@@ -107,7 +107,7 @@ msgstr "(порожньо)"
 
 #: crates/icebreak-rune-kit/src/code/chrome.rs
 msgid "(guessed)"
-msgstr ""
+msgstr "(імовірно)"
 
 #: crates/icebreak-rune-people/src/profile_editor/card.rs
 msgid "+  Add Connection"
@@ -2167,7 +2167,7 @@ msgstr "Копіювати"
 
 #: crates/icebreak-rune-kit/src/code/chrome.rs
 msgid "Copy code"
-msgstr ""
+msgstr "Копіювати код"
 
 #: crates/icebreak-rune-calls/src/call/details.rs
 msgid "Copy diagnostics"
@@ -2859,7 +2859,7 @@ msgstr "Discord показує"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Discord shows all of it as the text typed. Off shows messages as Discord does."
-msgstr ""
+msgstr "Discord показує все це як введений текст. Вимкнено показує повідомлення так, як це робить Discord."
 
 #: crates/icebreak-rune-composer/src/chrome/composer.rs
 msgid "Discord thinks {} may be spam"
@@ -3389,7 +3389,7 @@ msgstr "Вирази"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Extra formatting"
-msgstr ""
+msgstr "Додаткове форматування"
 
 #: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-composer/src/picker/emoji.rs crates/icebreak-rune-composer/src/picker/gifs.rs crates/icebreak-rune-kit/src/rail.rs crates/icebreak-rune-kit/src/sidebar_rows.rs crates/icebreak-rune-nav/src/channels.rs
 msgid "Favorites"
@@ -4045,7 +4045,7 @@ msgstr "Icebreak шукає ігри серед запущених програ�
 
 #: src/keybinds/hooks.rs
 msgid "Icebreak lost the keys of other apps"
-msgstr ""
+msgstr "Icebreak більше не бачить клавіші в інших додатках"
 
 #: crates/icebreak-rune-settings/src/settings/voice/mod.rs
 msgid "Icebreak sends your microphone only while you hold a key."
@@ -4229,7 +4229,7 @@ msgstr "Чутливість введення"
 
 #: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
 msgid "Install .luau…"
-msgstr ""
+msgstr "Встановити .luau…"
 
 #: crates/icebreak-rune-settings/src/settings/catalog/mod.rs
 msgid "Install a theme from its GitHub repository."
@@ -4645,7 +4645,7 @@ msgstr "Світле"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Line numbers beside code blocks of more than three lines. Copy leaves them out."
-msgstr ""
+msgstr "Номери рядків поруч із блоками коду довшими за три рядки. Під час копіювання їх не включено."
 
 #: crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-settings/src/signin_compact.rs
 msgid "Link"
@@ -4733,7 +4733,7 @@ msgstr "Завантаження членів..."
 
 #: crates/icebreak-rune-nav/src/peek.rs
 msgid "Loading messages..."
-msgstr ""
+msgstr "Завантаження повідомлень..."
 
 #: crates/icebreak-rune-nav/src/chrome/unreads.rs
 msgid "Loading more unreads..."
@@ -4845,7 +4845,7 @@ msgstr "Низький"
 
 #: src/keybinds/hooks.rs
 msgid "macOS hasn't allowed Icebreak to watch keys in other apps; allow it in System Settings, under Privacy & Security, Accessibility"
-msgstr ""
+msgstr "macOS не дозволила Icebreak відстежувати клавіші в інших додатках; дозвольте це в Системних налаштуваннях, у розділі «Конфіденційність і безпека», «Універсальний доступ»"
 
 #: crates/icebreak-rune-people/src/profile_editor/form.rs crates/icebreak-rune-people/src/profile_editor/styles.rs
 msgid "Main Profile"
@@ -5617,7 +5617,7 @@ msgstr "Нічого не знайдено."
 
 #: crates/icebreak-rune-nav/src/peek.rs
 msgid "No messages yet."
-msgstr ""
+msgstr "Повідомлень поки немає."
 
 #: crates/icebreak-rune-settings/src/settings/voice/mod.rs
 msgid "No microphone found. Connect one, then refresh."
@@ -5873,7 +5873,7 @@ msgstr "Нічого не потрібно завершувати зараз."
 
 #: crates/icebreak-rune-calls/src/call/popout_window.rs
 msgid "Nothing to show."
-msgstr ""
+msgstr "Нічого показувати."
 
 #: crates/icebreak-rune-server-admin/src/server_settings/people.rs
 msgid "Nothing you may do here."
@@ -5909,7 +5909,7 @@ msgstr "Нумерація для швидкого відповіді"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Number the lines of code"
-msgstr ""
+msgstr "Нумерувати рядки коду"
 
 #: crates/icebreak-model/src/emoji.rs
 msgid "Objects"
@@ -6113,7 +6113,7 @@ msgstr "Відкрити у повноекранному режимі"
 
 #: crates/icebreak-rune-plugins-ui/src/row_drag.rs
 msgid "Open in split view"
-msgstr ""
+msgstr "Відкрити в розділеному вигляді"
 
 #: crates/icebreak-rune-settings/src/signin.rs
 msgid "Open it again"
@@ -6169,7 +6169,7 @@ msgstr "Оригінальне повідомлення видалено"
 
 #: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
 msgid "OS sandbox is unavailable here; plugins run under Luau isolation only."
-msgstr ""
+msgstr "Пісочниця ОС тут недоступна; плагіни працюють лише в ізоляції Luau."
 
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Other people's profiles"
@@ -7772,7 +7772,7 @@ msgstr "Показує {}, встановлений тема. Виберіть �
 
 #: crates/icebreak-rune-composer/src/chrome/extras_hint.rs
 msgid "Shows as plain text in Discord's app"
-msgstr ""
+msgstr "У додатку Discord відображається як звичайний текст"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Shows your own stream's preview at its resolution and frame rate."
@@ -8284,7 +8284,7 @@ msgstr "Канал системних повідомлень"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Tables, task lists and colour swatches; colours, language labels and a Copy button on code; diagrams in mermaid blocks; math in math blocks and between $$."
-msgstr ""
+msgstr "Таблиці, списки завдань і зразки кольорів; кольори, назви мов і кнопка «Копіювати» біля коду; діаграми в блоках mermaid; формули в блоках math і між $$."
 
 #: crates/icebreak-rune-timeline/src/forum/post_form.rs
 msgid "TAGS"
@@ -8572,7 +8572,7 @@ msgstr "Етікет та його знак поруч із іменами ко�
 
 #: crates/icebreak-rune-kit/src/link_tip.rs
 msgid "The text says {0}, but the link goes to {1}."
-msgstr ""
+msgstr "У тексті сказано {0}, але посилання веде на {1}."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The theme's art, colours and layout stay."
@@ -8712,7 +8712,7 @@ msgstr "Це видалить зв'язок між вашим акаунтом D
 
 #: crates/icebreak-rune-kit/src/link_tip.rs
 msgid "This address mixes alphabets, as sites imitating another do."
-msgstr ""
+msgstr "Ця адреса змішує алфавіти, як це роблять сайти, що імітують інші."
 
 #: crates/icebreak-rune-timeline/src/panels.rs
 msgid "This channel doesn't have any pinned messages yet."
@@ -10247,7 +10247,7 @@ msgstr "YouTube (інтеграція)"
 
 #: crates/icebreak-rune-timeline/src/viewer.rs
 msgid "Zoom In"
-msgstr ""
+msgstr "Наблизити"
 
 #: crates/icebreak-rune-calls/src/call/tile_view.rs
 msgid "Zoom in"
@@ -10255,7 +10255,7 @@ msgstr "Наблизити"
 
 #: crates/icebreak-rune-timeline/src/viewer.rs
 msgid "Zoom Out"
-msgstr ""
+msgstr "Віддалити"
 
 #: crates/icebreak-rune-calls/src/call/tile_view.rs
 msgid "Zoom out"

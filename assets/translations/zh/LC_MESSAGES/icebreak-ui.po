@@ -103,7 +103,7 @@ msgstr "（空）"
 
 #: crates/icebreak-rune-kit/src/code/chrome.rs
 msgid "(guessed)"
-msgstr ""
+msgstr "（推测）"
 
 #: crates/icebreak-rune-people/src/profile_editor/card.rs
 msgid "+  Add Connection"
@@ -2163,7 +2163,7 @@ msgstr "复制"
 
 #: crates/icebreak-rune-kit/src/code/chrome.rs
 msgid "Copy code"
-msgstr ""
+msgstr "复制代码"
 
 #: crates/icebreak-rune-calls/src/call/details.rs
 msgid "Copy diagnostics"
@@ -2855,7 +2855,7 @@ msgstr "仅 Discord 显示"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Discord shows all of it as the text typed. Off shows messages as Discord does."
-msgstr ""
+msgstr "Discord 会把这些内容全部显示为输入的原文。关闭后，消息将按 Discord 的方式显示。"
 
 #: crates/icebreak-rune-composer/src/chrome/composer.rs
 msgid "Discord thinks {} may be spam"
@@ -3381,7 +3381,7 @@ msgstr "表情和特效"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Extra formatting"
-msgstr ""
+msgstr "额外格式"
 
 #: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-composer/src/picker/emoji.rs crates/icebreak-rune-composer/src/picker/gifs.rs crates/icebreak-rune-kit/src/rail.rs crates/icebreak-rune-kit/src/sidebar_rows.rs crates/icebreak-rune-nav/src/channels.rs
 msgid "Favorites"
@@ -4037,7 +4037,7 @@ msgstr "Icebreak 会查找正在运行的程序中的游戏，并在 Linux 系�
 
 #: src/keybinds/hooks.rs
 msgid "Icebreak lost the keys of other apps"
-msgstr ""
+msgstr "Icebreak 无法再检测其他应用中的按键"
 
 #: crates/icebreak-rune-settings/src/settings/voice/mod.rs
 msgid "Icebreak sends your microphone only while you hold a key."
@@ -4221,7 +4221,7 @@ msgstr "输入灵敏度"
 
 #: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
 msgid "Install .luau…"
-msgstr ""
+msgstr "安装 .luau…"
 
 #: crates/icebreak-rune-settings/src/settings/catalog/mod.rs
 msgid "Install a theme from its GitHub repository."
@@ -4637,7 +4637,7 @@ msgstr "明亮"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Line numbers beside code blocks of more than three lines. Copy leaves them out."
-msgstr ""
+msgstr "超过三行的代码块旁显示行号。复制时不包含行号。"
 
 #: crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-settings/src/signin_compact.rs
 msgid "Link"
@@ -4725,7 +4725,7 @@ msgstr "正在加载成员..."
 
 #: crates/icebreak-rune-nav/src/peek.rs
 msgid "Loading messages..."
-msgstr ""
+msgstr "正在加载消息..."
 
 #: crates/icebreak-rune-nav/src/chrome/unreads.rs
 msgid "Loading more unreads..."
@@ -4837,7 +4837,7 @@ msgstr "低"
 
 #: src/keybinds/hooks.rs
 msgid "macOS hasn't allowed Icebreak to watch keys in other apps; allow it in System Settings, under Privacy & Security, Accessibility"
-msgstr ""
+msgstr "macOS 未允许 Icebreak 监视其他应用中的按键；请在“系统设置”的“隐私与安全性”中的“辅助功能”里允许"
 
 #: crates/icebreak-rune-people/src/profile_editor/form.rs crates/icebreak-rune-people/src/profile_editor/styles.rs
 msgid "Main Profile"
@@ -5609,7 +5609,7 @@ msgstr "未找到成员。"
 
 #: crates/icebreak-rune-nav/src/peek.rs
 msgid "No messages yet."
-msgstr ""
+msgstr "暂无消息。"
 
 #: crates/icebreak-rune-settings/src/settings/voice/mod.rs
 msgid "No microphone found. Connect one, then refresh."
@@ -5865,7 +5865,7 @@ msgstr "现在没有需要完成的内容。"
 
 #: crates/icebreak-rune-calls/src/call/popout_window.rs
 msgid "Nothing to show."
-msgstr ""
+msgstr "没有可显示的内容。"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/people.rs
 msgid "Nothing you may do here."
@@ -5901,7 +5901,7 @@ msgstr "数字键快速反应"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Number the lines of code"
-msgstr ""
+msgstr "为代码行编号"
 
 #: crates/icebreak-model/src/emoji.rs
 msgid "Objects"
@@ -6105,7 +6105,7 @@ msgstr "在完整视图中打开"
 
 #: crates/icebreak-rune-plugins-ui/src/row_drag.rs
 msgid "Open in split view"
-msgstr ""
+msgstr "在分屏视图中打开"
 
 #: crates/icebreak-rune-settings/src/signin.rs
 msgid "Open it again"
@@ -6161,7 +6161,7 @@ msgstr "原始消息已删除"
 
 #: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
 msgid "OS sandbox is unavailable here; plugins run under Luau isolation only."
-msgstr ""
+msgstr "此处无法使用操作系统沙盒；插件仅在 Luau 隔离环境下运行。"
 
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Other people's profiles"
@@ -7762,7 +7762,7 @@ msgstr "当前显示 {}, 一个已安装的主题。选择上方的某个主题�
 
 #: crates/icebreak-rune-composer/src/chrome/extras_hint.rs
 msgid "Shows as plain text in Discord's app"
-msgstr ""
+msgstr "在 Discord 应用中显示为纯文本"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Shows your own stream's preview at its resolution and frame rate."
@@ -8274,7 +8274,7 @@ msgstr "系统消息频道"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Tables, task lists and colour swatches; colours, language labels and a Copy button on code; diagrams in mermaid blocks; math in math blocks and between $$."
-msgstr ""
+msgstr "表格、任务列表和色板；代码的颜色、语言标签和“复制”按钮；mermaid 块中的图表；math 块中和 $$ 之间的数学公式。"
 
 #: crates/icebreak-rune-timeline/src/forum/post_form.rs
 msgid "TAGS"
@@ -8562,7 +8562,7 @@ msgstr "人员姓名旁的标签及其徽章"
 
 #: crates/icebreak-rune-kit/src/link_tip.rs
 msgid "The text says {0}, but the link goes to {1}."
-msgstr ""
+msgstr "文本显示为 {0}，但链接指向 {1}。"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The theme's art, colours and layout stay."
@@ -8702,7 +8702,7 @@ msgstr "此操作将移除您的 Discord 账号与 {} 的关联"
 
 #: crates/icebreak-rune-kit/src/link_tip.rs
 msgid "This address mixes alphabets, as sites imitating another do."
-msgstr ""
+msgstr "此地址混用了多种字母表，和仿冒其他网站的做法一样。"
 
 #: crates/icebreak-rune-timeline/src/panels.rs
 msgid "This channel doesn't have any pinned messages yet."
@@ -10235,7 +10235,7 @@ msgstr "YouTube（集成）"
 
 #: crates/icebreak-rune-timeline/src/viewer.rs
 msgid "Zoom In"
-msgstr ""
+msgstr "放大"
 
 #: crates/icebreak-rune-calls/src/call/tile_view.rs
 msgid "Zoom in"
@@ -10243,7 +10243,7 @@ msgstr "放大"
 
 #: crates/icebreak-rune-timeline/src/viewer.rs
 msgid "Zoom Out"
-msgstr ""
+msgstr "缩小"
 
 #: crates/icebreak-rune-calls/src/call/tile_view.rs
 msgid "Zoom out"

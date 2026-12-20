@@ -103,7 +103,7 @@ msgstr "(kosong)"
 
 #: crates/icebreak-rune-kit/src/code/chrome.rs
 msgid "(guessed)"
-msgstr ""
+msgstr "(perkiraan)"
 
 #: crates/icebreak-rune-people/src/profile_editor/card.rs
 msgid "+  Add Connection"
@@ -2163,7 +2163,7 @@ msgstr "Salin"
 
 #: crates/icebreak-rune-kit/src/code/chrome.rs
 msgid "Copy code"
-msgstr ""
+msgstr "Salin kode"
 
 #: crates/icebreak-rune-calls/src/call/details.rs
 msgid "Copy diagnostics"
@@ -2855,7 +2855,7 @@ msgstr "Discord menampilkan"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Discord shows all of it as the text typed. Off shows messages as Discord does."
-msgstr ""
+msgstr "Discord menampilkan semuanya sebagai teks yang diketik. Nonaktif menampilkan pesan seperti yang dilakukan Discord."
 
 #: crates/icebreak-rune-composer/src/chrome/composer.rs
 msgid "Discord thinks {} may be spam"
@@ -3381,7 +3381,7 @@ msgstr "EKSPRESI"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Extra formatting"
-msgstr ""
+msgstr "Pemformatan tambahan"
 
 #: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-composer/src/picker/emoji.rs crates/icebreak-rune-composer/src/picker/gifs.rs crates/icebreak-rune-kit/src/rail.rs crates/icebreak-rune-kit/src/sidebar_rows.rs crates/icebreak-rune-nav/src/channels.rs
 msgid "Favorites"
@@ -4037,7 +4037,7 @@ msgstr "Icebreak mencari game di program yang berjalan, dan di Linux mengambil g
 
 #: src/keybinds/hooks.rs
 msgid "Icebreak lost the keys of other apps"
-msgstr ""
+msgstr "Icebreak tidak lagi mendeteksi tombol di aplikasi lain"
 
 #: crates/icebreak-rune-settings/src/settings/voice/mod.rs
 msgid "Icebreak sends your microphone only while you hold a key."
@@ -4221,7 +4221,7 @@ msgstr "Sensitivitas input"
 
 #: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
 msgid "Install .luau…"
-msgstr ""
+msgstr "Pasang .luau…"
 
 #: crates/icebreak-rune-settings/src/settings/catalog/mod.rs
 msgid "Install a theme from its GitHub repository."
@@ -4637,7 +4637,7 @@ msgstr "Terang"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Line numbers beside code blocks of more than three lines. Copy leaves them out."
-msgstr ""
+msgstr "Nomor baris di samping blok kode lebih dari tiga baris. Salin tidak menyertakannya."
 
 #: crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-settings/src/signin_compact.rs
 msgid "Link"
@@ -4725,7 +4725,7 @@ msgstr "Memuat anggota..."
 
 #: crates/icebreak-rune-nav/src/peek.rs
 msgid "Loading messages..."
-msgstr ""
+msgstr "Memuat pesan..."
 
 #: crates/icebreak-rune-nav/src/chrome/unreads.rs
 msgid "Loading more unreads..."
@@ -4837,7 +4837,7 @@ msgstr "Rendah"
 
 #: src/keybinds/hooks.rs
 msgid "macOS hasn't allowed Icebreak to watch keys in other apps; allow it in System Settings, under Privacy & Security, Accessibility"
-msgstr ""
+msgstr "macOS belum mengizinkan Icebreak memantau tombol di aplikasi lain; izinkan di Pengaturan Sistem, di bawah Privasi & Keamanan, Aksesibilitas"
 
 #: crates/icebreak-rune-people/src/profile_editor/form.rs crates/icebreak-rune-people/src/profile_editor/styles.rs
 msgid "Main Profile"
@@ -5609,7 +5609,7 @@ msgstr "Tidak ditemukan anggota."
 
 #: crates/icebreak-rune-nav/src/peek.rs
 msgid "No messages yet."
-msgstr ""
+msgstr "Belum ada pesan."
 
 #: crates/icebreak-rune-settings/src/settings/voice/mod.rs
 msgid "No microphone found. Connect one, then refresh."
@@ -5865,7 +5865,7 @@ msgstr "Tidak ada yang perlu diselesaikan saat ini."
 
 #: crates/icebreak-rune-calls/src/call/popout_window.rs
 msgid "Nothing to show."
-msgstr ""
+msgstr "Tidak ada yang ditampilkan."
 
 #: crates/icebreak-rune-server-admin/src/server_settings/people.rs
 msgid "Nothing you may do here."
@@ -5901,7 +5901,7 @@ msgstr "Tombol angka untuk reaksi cepat"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Number the lines of code"
-msgstr ""
+msgstr "Beri nomor pada baris kode"
 
 #: crates/icebreak-model/src/emoji.rs
 msgid "Objects"
@@ -6105,7 +6105,7 @@ msgstr "Buka dalam tampilan penuh"
 
 #: crates/icebreak-rune-plugins-ui/src/row_drag.rs
 msgid "Open in split view"
-msgstr ""
+msgstr "Buka di tampilan terpisah"
 
 #: crates/icebreak-rune-settings/src/signin.rs
 msgid "Open it again"
@@ -6161,7 +6161,7 @@ msgstr "Pesan asli telah dihapus"
 
 #: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
 msgid "OS sandbox is unavailable here; plugins run under Luau isolation only."
-msgstr ""
+msgstr "Sandbox sistem operasi tidak tersedia di sini; plugin hanya berjalan dengan isolasi Luau."
 
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Other people's profiles"
@@ -7762,7 +7762,7 @@ msgstr "Menampilkan {}, tema yang telah diinstal. Pilih salah satu di atas, atau
 
 #: crates/icebreak-rune-composer/src/chrome/extras_hint.rs
 msgid "Shows as plain text in Discord's app"
-msgstr ""
+msgstr "Tampil sebagai teks biasa di aplikasi Discord"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Shows your own stream's preview at its resolution and frame rate."
@@ -8274,7 +8274,7 @@ msgstr "Saluran pesan sistem"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Tables, task lists and colour swatches; colours, language labels and a Copy button on code; diagrams in mermaid blocks; math in math blocks and between $$."
-msgstr ""
+msgstr "Tabel, daftar tugas, dan contoh warna; warna, label bahasa, dan tombol Salin pada kode; diagram di blok mermaid; matematika di blok math dan di antara $$."
 
 #: crates/icebreak-rune-timeline/src/forum/post_form.rs
 msgid "TAGS"
@@ -8562,7 +8562,7 @@ msgstr "Tag dan badge di samping nama orang."
 
 #: crates/icebreak-rune-kit/src/link_tip.rs
 msgid "The text says {0}, but the link goes to {1}."
-msgstr ""
+msgstr "Teksnya tertulis {0}, tetapi tautannya menuju {1}."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The theme's art, colours and layout stay."
@@ -8702,7 +8702,7 @@ msgstr "Tindakan ini akan menghapus koneksi antara akun Discordmu dan {}"
 
 #: crates/icebreak-rune-kit/src/link_tip.rs
 msgid "This address mixes alphabets, as sites imitating another do."
-msgstr ""
+msgstr "Alamat ini mencampur alfabet, seperti situs yang menyamar sebagai situs lain."
 
 #: crates/icebreak-rune-timeline/src/panels.rs
 msgid "This channel doesn't have any pinned messages yet."
@@ -10235,7 +10235,7 @@ msgstr "YouTube (Integrasi)"
 
 #: crates/icebreak-rune-timeline/src/viewer.rs
 msgid "Zoom In"
-msgstr ""
+msgstr "Zoom masuk"
 
 #: crates/icebreak-rune-calls/src/call/tile_view.rs
 msgid "Zoom in"
@@ -10243,7 +10243,7 @@ msgstr "Zoom masuk"
 
 #: crates/icebreak-rune-timeline/src/viewer.rs
 msgid "Zoom Out"
-msgstr ""
+msgstr "Zoom keluar"
 
 #: crates/icebreak-rune-calls/src/call/tile_view.rs
 msgid "Zoom out"

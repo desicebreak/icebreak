@@ -103,7 +103,7 @@ msgstr "(trống)"
 
 #: crates/icebreak-rune-kit/src/code/chrome.rs
 msgid "(guessed)"
-msgstr ""
+msgstr "(đoán)"
 
 #: crates/icebreak-rune-people/src/profile_editor/card.rs
 msgid "+  Add Connection"
@@ -2163,7 +2163,7 @@ msgstr "Sao chép"
 
 #: crates/icebreak-rune-kit/src/code/chrome.rs
 msgid "Copy code"
-msgstr ""
+msgstr "Sao chép mã"
 
 #: crates/icebreak-rune-calls/src/call/details.rs
 msgid "Copy diagnostics"
@@ -2855,7 +2855,7 @@ msgstr "Hiển thị trên Discord"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Discord shows all of it as the text typed. Off shows messages as Discord does."
-msgstr ""
+msgstr "Discord hiển thị tất cả như văn bản đã nhập. Tắt sẽ hiển thị tin nhắn như Discord."
 
 #: crates/icebreak-rune-composer/src/chrome/composer.rs
 msgid "Discord thinks {} may be spam"
@@ -3381,7 +3381,7 @@ msgstr "Biểu Cảm"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Extra formatting"
-msgstr ""
+msgstr "Định dạng bổ sung"
 
 #: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-composer/src/picker/emoji.rs crates/icebreak-rune-composer/src/picker/gifs.rs crates/icebreak-rune-kit/src/rail.rs crates/icebreak-rune-kit/src/sidebar_rows.rs crates/icebreak-rune-nav/src/channels.rs
 msgid "Favorites"
@@ -4037,7 +4037,7 @@ msgstr "Icebreak tìm các trò chơi đang chạy trên hệ thống, và trên
 
 #: src/keybinds/hooks.rs
 msgid "Icebreak lost the keys of other apps"
-msgstr ""
+msgstr "Icebreak không còn nhận được phím từ các ứng dụng khác"
 
 #: crates/icebreak-rune-settings/src/settings/voice/mod.rs
 msgid "Icebreak sends your microphone only while you hold a key."
@@ -4221,7 +4221,7 @@ msgstr "Độ Nhạy Đầu Vào"
 
 #: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
 msgid "Install .luau…"
-msgstr ""
+msgstr "Cài đặt .luau…"
 
 #: crates/icebreak-rune-settings/src/settings/catalog/mod.rs
 msgid "Install a theme from its GitHub repository."
@@ -4637,7 +4637,7 @@ msgstr "Sáng"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Line numbers beside code blocks of more than three lines. Copy leaves them out."
-msgstr ""
+msgstr "Số dòng bên cạnh các khối mã dài hơn ba dòng. Sao chép sẽ bỏ qua chúng."
 
 #: crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-settings/src/signin_compact.rs
 msgid "Link"
@@ -4725,7 +4725,7 @@ msgstr "Đang tải thành viên..."
 
 #: crates/icebreak-rune-nav/src/peek.rs
 msgid "Loading messages..."
-msgstr ""
+msgstr "Đang tải tin nhắn..."
 
 #: crates/icebreak-rune-nav/src/chrome/unreads.rs
 msgid "Loading more unreads..."
@@ -4837,7 +4837,7 @@ msgstr "Thấp"
 
 #: src/keybinds/hooks.rs
 msgid "macOS hasn't allowed Icebreak to watch keys in other apps; allow it in System Settings, under Privacy & Security, Accessibility"
-msgstr ""
+msgstr "macOS chưa cho phép Icebreak theo dõi phím trong các ứng dụng khác; hãy cho phép trong Cài đặt hệ thống, ở Quyền riêng tư & Bảo mật, Trợ năng"
 
 #: crates/icebreak-rune-people/src/profile_editor/form.rs crates/icebreak-rune-people/src/profile_editor/styles.rs
 msgid "Main Profile"
@@ -5609,7 +5609,7 @@ msgstr "Không có thành viên được tìm thấy."
 
 #: crates/icebreak-rune-nav/src/peek.rs
 msgid "No messages yet."
-msgstr ""
+msgstr "Chưa có tin nhắn nào."
 
 #: crates/icebreak-rune-settings/src/settings/voice/mod.rs
 msgid "No microphone found. Connect one, then refresh."
@@ -5865,7 +5865,7 @@ msgstr "Không có gì cần hoàn thành lúc này."
 
 #: crates/icebreak-rune-calls/src/call/popout_window.rs
 msgid "Nothing to show."
-msgstr ""
+msgstr "Không có gì để hiển thị."
 
 #: crates/icebreak-rune-server-admin/src/server_settings/people.rs
 msgid "Nothing you may do here."
@@ -5901,7 +5901,7 @@ msgstr "Phím số để phản ứng nhanh"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Number the lines of code"
-msgstr ""
+msgstr "Đánh số các dòng mã"
 
 #: crates/icebreak-model/src/emoji.rs
 msgid "Objects"
@@ -6105,7 +6105,7 @@ msgstr "Mở ở chế độ Toàn Màn Hình"
 
 #: crates/icebreak-rune-plugins-ui/src/row_drag.rs
 msgid "Open in split view"
-msgstr ""
+msgstr "Mở trong chế độ xem chia đôi"
 
 #: crates/icebreak-rune-settings/src/signin.rs
 msgid "Open it again"
@@ -6161,7 +6161,7 @@ msgstr "Tin nhắn gốc đã bị xóa"
 
 #: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
 msgid "OS sandbox is unavailable here; plugins run under Luau isolation only."
-msgstr ""
+msgstr "Sandbox của hệ điều hành không khả dụng ở đây; plugin chỉ chạy dưới sự cô lập của Luau."
 
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Other people's profiles"
@@ -7762,7 +7762,7 @@ msgstr "Đang hiển thị {}, một chủ đề đã cài đặt. Chọn một 
 
 #: crates/icebreak-rune-composer/src/chrome/extras_hint.rs
 msgid "Shows as plain text in Discord's app"
-msgstr ""
+msgstr "Hiển thị dưới dạng văn bản thuần trong ứng dụng Discord"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Shows your own stream's preview at its resolution and frame rate."
@@ -8274,7 +8274,7 @@ msgstr "Kênh Tin Nhắn Hệ Thống"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Tables, task lists and colour swatches; colours, language labels and a Copy button on code; diagrams in mermaid blocks; math in math blocks and between $$."
-msgstr ""
+msgstr "Bảng, danh sách công việc và mẫu màu; màu sắc, nhãn ngôn ngữ và nút Sao chép trên mã; sơ đồ trong khối mermaid; toán học trong khối math và giữa $$."
 
 #: crates/icebreak-rune-timeline/src/forum/post_form.rs
 msgid "TAGS"
@@ -8562,7 +8562,7 @@ msgstr "Biểu tượng và huy hiệu bên cạnh tên người dùng."
 
 #: crates/icebreak-rune-kit/src/link_tip.rs
 msgid "The text says {0}, but the link goes to {1}."
-msgstr ""
+msgstr "Văn bản ghi {0}, nhưng liên kết dẫn đến {1}."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The theme's art, colours and layout stay."
@@ -8702,7 +8702,7 @@ msgstr "Hành động này sẽ xóa kết nối giữa tài khoản Discord c�
 
 #: crates/icebreak-rune-kit/src/link_tip.rs
 msgid "This address mixes alphabets, as sites imitating another do."
-msgstr ""
+msgstr "Địa chỉ này trộn lẫn các bảng chữ cái, giống như các trang web giả mạo trang khác."
 
 #: crates/icebreak-rune-timeline/src/panels.rs
 msgid "This channel doesn't have any pinned messages yet."
@@ -10235,7 +10235,7 @@ msgstr "YouTube (Tích hợp)"
 
 #: crates/icebreak-rune-timeline/src/viewer.rs
 msgid "Zoom In"
-msgstr ""
+msgstr "Phóng to"
 
 #: crates/icebreak-rune-calls/src/call/tile_view.rs
 msgid "Zoom in"
@@ -10243,7 +10243,7 @@ msgstr "Phóng to"
 
 #: crates/icebreak-rune-timeline/src/viewer.rs
 msgid "Zoom Out"
-msgstr ""
+msgstr "Thu nhỏ"
 
 #: crates/icebreak-rune-calls/src/call/tile_view.rs
 msgid "Zoom out"
