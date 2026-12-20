@@ -1,5 +1,5 @@
 use super::*;
-#[cfg(feature = "discord")]
+#[cfg(feature = "plugins")]
 use icebreak_model::chat::Staged;
 use icebreak_model::chat::{MAX_FILES, Refusal};
 
