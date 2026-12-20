@@ -12,21 +12,40 @@ mod accessors_b;
 mod accessors_c;
 mod app_state;
 mod application;
+pub mod connected_apps;
 pub mod gifs;
+pub mod gift;
+pub mod join;
+pub mod link_prompts;
+pub mod mfa;
 mod misc;
+pub mod oauth;
 pub mod polls;
+pub mod profile_editor;
 pub mod reactions;
+pub mod scheduled_event;
 pub mod stickers;
 
 pub use super::action::*;
 pub use app_state::*;
 pub use application::*;
+pub use connected_apps::ConnectedAppsPage;
 pub use gifs::{AskedPicture, GifPicker, GifPicture, GifView};
+pub use gift::GiftDialog;
+pub use join::{CreateServerDialog, InlineInvite, JoinDialog, SERVER_NAME_LIMIT};
+pub use link_prompts::{EventPrompt, GiftPrompt, OAuthPrompt, permission_names};
+pub use mfa::MfaPrompt;
 pub use misc::*;
+pub use oauth::OAuthDialog;
 pub use polls::{
     ANSWER_LIMIT, DraftAnswer, POLL_ANSWERS, POLL_HOURS, PollDraft, PollEdit, QUESTION_LIMIT,
 };
+pub use profile_editor::{
+    BIO_LIMIT, NAME_LIMIT, NotAColour, PRONOUNS_LIMIT, PictureEdit, ProfileEditor, ProfileText,
+    parse_colour,
+};
 pub use reactions::{ReactionTip, ReactionsWindow, TIP_PEOPLE};
+pub use scheduled_event::EventDialog;
 pub use stickers::{
     FREQUENT_STICKERS, SEARCH_RESULTS, ServerStickers, StickerPicker, StickerPicture, StickerUse,
 };

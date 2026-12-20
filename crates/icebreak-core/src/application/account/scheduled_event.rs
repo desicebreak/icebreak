@@ -3,26 +3,33 @@
 //! interested, or no longer interested, waits for the click, as joining
 //! a server by an invite does.
 
-use super::*;
+use crate::application::state::scheduled_event::*;
+use crate::application::*;
 use crate::chat::EventPreview;
 
-/// The scheduled event dialog, while it's open.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct EventDialog {
-    /// The event looked up or shown, by its id.
-    pub event: Option<String>,
-    /// What the event shows, once Discord answered.
-    pub preview: Option<EventPreview>,
-    pub resolving: bool,
-    /// Changing whether this account is interested.
-    pub marking: bool,
-    pub error: Option<String>,
-}
-
-impl Application {
+#[doc(hidden)]
+pub trait ScheduledEventActions {
     /// Opens the dialog for a clicked scheduled-event link, by its
     /// server and event, and looks the event up.
-    pub(super) fn open_event_link(&mut self, guild: String, event: String) -> Vec<Effect> {
+    fn open_event_link(&mut self, guild: String, event: String) -> Vec<Effect>;
+    fn event_resolved(
+        &mut self,
+        event: String,
+        result: Result<EventPreview, String>,
+    ) -> Vec<Effect>;
+    /// Marks this account interested in the event the dialog shows, or
+    /// no longer interested in it, while the event is still to come.
+    fn toggle_event_interest(&mut self) -> Vec<Effect>;
+    fn event_interest_set(
+        &mut self,
+        event: String,
+        interested: bool,
+        result: Result<(), String>,
+    ) -> Vec<Effect>;
+}
+
+impl ScheduledEventActions for Application {
+    fn open_event_link(&mut self, guild: String, event: String) -> Vec<Effect> {
         if !self.state.discord_online && !self.state.preview {
             return vec![];
         }
@@ -39,7 +46,7 @@ impl Application {
         ))]
     }
 
-    pub(super) fn event_resolved(
+    fn event_resolved(
         &mut self,
         event: String,
         result: Result<EventPreview, String>,
@@ -60,9 +67,7 @@ impl Application {
         vec![]
     }
 
-    /// Marks this account interested in the event the dialog shows, or
-    /// no longer interested in it, while the event is still to come.
-    pub(super) fn toggle_event_interest(&mut self) -> Vec<Effect> {
+    fn toggle_event_interest(&mut self) -> Vec<Effect> {
         let Some(dialog) = self
             .state
             .scheduled_event
@@ -87,7 +92,7 @@ impl Application {
         ))]
     }
 
-    pub(super) fn event_interest_set(
+    fn event_interest_set(
         &mut self,
         event: String,
         interested: bool,

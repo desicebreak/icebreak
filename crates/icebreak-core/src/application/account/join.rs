@@ -3,54 +3,72 @@
 //! invite link opens the same dialog with it. Either looks the invite up
 //! and shows its server before anyone joins; joining waits for the click.
 
-use super::*;
+use crate::application::state::join::*;
+use crate::application::*;
 use crate::chat::{InvitePreview, JoinedServer};
 
-/// Maximum length of a Discord server name, in characters.
-pub const SERVER_NAME_LIMIT: usize = 100;
-
-/// The Create a Server dialog, while open.
-#[derive(Clone, Debug, Default)]
-pub struct CreateServerDialog {
-    pub name: String,
-    pub icon: Option<chat::PickedPicture>,
-    pub reading_icon: bool,
-    pub creating: bool,
-    pub error: Option<String>,
+#[doc(hidden)]
+pub trait JoinActions {
+    fn open_discover(&mut self) -> Vec<Effect>;
+    fn discover_category(&mut self, category: u32) -> Vec<Effect>;
+    fn discover_search(&mut self, more: bool) -> Vec<Effect>;
+    fn discover_loaded(
+        &mut self,
+        category: Option<u32>,
+        query: String,
+        offset: u32,
+        result: Result<chat::DiscoveryPage, String>,
+    );
+    fn open_discovered_server(&mut self, guild_id: String) -> Vec<Effect>;
+    /// Opens Join a Server, empty; nothing without a linked Discord account.
+    fn open_join(&mut self) -> Vec<Effect>;
+    /// Opens Create a Server, its name "{name}'s server" after the Discord
+    /// account's name, or empty without one, as Discord's client suggests.
+    fn open_create_server(&mut self) -> Vec<Effect>;
+    fn create_server_name(&mut self, name: String) -> Vec<Effect>;
+    /// A changed link invalidates the preview and any lookup still in flight.
+    fn edit_invite(&mut self, typed: &str) -> Vec<Effect>;
+    fn create_server_icon(&mut self, path: Option<PathBuf>) -> Vec<Effect>;
+    fn server_create_icon_read(&mut self, result: Result<chat::PickedPicture, String>);
+    fn create_server(&mut self) -> Vec<Effect>;
+    /// Closes Create a Server and opens the new server, now or once
+    /// Discord's GUILD_CREATE lists it, as Discord's client goes to it.
+    fn server_created(&mut self, result: Result<String, String>) -> Vec<Effect>;
+    /// Looks up the invite in what someone typed or pasted into Join a
+    /// Server.
+    fn find_invite(&mut self, typed: String) -> Vec<Effect>;
+    /// Opens the dialog for a clicked invite link, by its code, and looks
+    /// the invite up.
+    fn open_invite_link(&mut self, code: String) -> Vec<Effect>;
+    fn resolve_inline_invite(&mut self, code: String) -> Vec<Effect>;
+    fn accept_inline_invite(&mut self, code: String) -> Vec<Effect>;
+    fn invite_resolved(
+        &mut self,
+        code: String,
+        result: Result<InvitePreview, String>,
+    ) -> Vec<Effect>;
+    /// Opens the invite the dialog shows in the browser, where Discord's
+    /// web app joins it, and its channel here once the server lists; or
+    /// opens the server for a member. Accounts were signed out everywhere
+    /// after an in-app join, so `DiscordCommand::JoinServer`, with the
+    /// captcha step and the onboarding it opens below, is left unreached
+    /// until it matches Discord's client.
+    fn join_server(&mut self) -> Vec<Effect>;
+    fn join_captcha(&mut self, code: String, page: String) -> Vec<Effect>;
+    /// Opens the captcha Discord asked for again, as linking's does.
+    fn open_join_captcha(&self) -> Vec<Effect>;
+    fn server_joined(&mut self, code: String, result: Result<JoinedServer, String>) -> Vec<Effect>;
 }
 
-/// An invite linked in a message, for its card under the message. Kept for
-/// the session, as Discord's client keeps the invites it looked up: a list
-/// that let go of some would look them up again with each new message.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum InlineInvite {
-    Loading,
-    Valid(InvitePreview),
-    Invalid,
-    /// To a friend or a group DM, which get no card here.
-    NotAServer,
+trait JoinHelpers {
+    fn resolve(&self, code: String, typed: Option<String>) -> Vec<Effect>;
+    /// Closes the dialog and opens the invite's channel, now or once it
+    /// lists, or else its server.
+    fn open_joined(&mut self, server: &str, room: String) -> Vec<Effect>;
 }
 
-/// The Join a Server dialog, while it's open.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct JoinDialog {
-    /// The code of the invite looked up or shown.
-    pub code: Option<String>,
-    /// What the invite shows, once Discord answered.
-    pub preview: Option<InvitePreview>,
-    /// This account is in the server already, so the dialog opens it.
-    pub member: bool,
-    /// A clicked invite link opened the dialog, which then has no field.
-    pub from_link: bool,
-    pub resolving: bool,
-    pub joining: bool,
-    /// The page with the captcha Discord asked for before joining.
-    pub captcha: Option<String>,
-    pub error: Option<String>,
-}
-
-impl Application {
-    pub(super) fn open_discover(&mut self) -> Vec<Effect> {
+impl JoinActions for Application {
+    fn open_discover(&mut self) -> Vec<Effect> {
         if !self.state.discord_online && !self.state.preview {
             return vec![];
         }
@@ -66,7 +84,7 @@ impl Application {
         effects
     }
 
-    pub(super) fn discover_category(&mut self, category: u32) -> Vec<Effect> {
+    fn discover_category(&mut self, category: u32) -> Vec<Effect> {
         if let Some(discover) = &mut self.state.discover {
             if discover.category == category && !discover.guilds.is_empty() && !discover.loading {
                 return vec![];
@@ -77,7 +95,7 @@ impl Application {
         self.discover_search(false)
     }
 
-    pub(super) fn discover_search(&mut self, more: bool) -> Vec<Effect> {
+    fn discover_search(&mut self, more: bool) -> Vec<Effect> {
         let Some(discover) = self.state.discover.as_mut() else {
             return vec![];
         };
@@ -108,7 +126,7 @@ impl Application {
         ))]
     }
 
-    pub(super) fn discover_loaded(
+    fn discover_loaded(
         &mut self,
         category: Option<u32>,
         query: String,
@@ -142,7 +160,7 @@ impl Application {
         }
     }
 
-    pub(super) fn open_discovered_server(&mut self, guild_id: String) -> Vec<Effect> {
+    fn open_discovered_server(&mut self, guild_id: String) -> Vec<Effect> {
         let server_id = discord::server_id(&guild_id);
         if self
             .state
@@ -165,8 +183,7 @@ impl Application {
         vec![Effect::OpenPage(url)]
     }
 
-    /// Opens Join a Server, empty; nothing without a linked Discord account.
-    pub(super) fn open_join(&mut self) -> Vec<Effect> {
+    fn open_join(&mut self) -> Vec<Effect> {
         if self.state.discord_online || self.state.preview {
             self.state.create_server = None;
             self.state.join = Some(JoinDialog::default());
@@ -174,9 +191,7 @@ impl Application {
         vec![]
     }
 
-    /// Opens Create a Server, its name "{name}'s server" after the Discord
-    /// account's name, or empty without one, as Discord's client suggests.
-    pub(super) fn open_create_server(&mut self) -> Vec<Effect> {
+    fn open_create_server(&mut self) -> Vec<Effect> {
         if !self.state.discord_online || self.state.preview {
             return vec![];
         }
@@ -197,7 +212,7 @@ impl Application {
         vec![]
     }
 
-    pub(super) fn create_server_name(&mut self, name: String) -> Vec<Effect> {
+    fn create_server_name(&mut self, name: String) -> Vec<Effect> {
         if let Some(dialog) = &mut self.state.create_server
             && !dialog.creating
         {
@@ -207,8 +222,7 @@ impl Application {
         vec![]
     }
 
-    /// A changed link invalidates the preview and any lookup still in flight.
-    pub(super) fn edit_invite(&mut self, typed: &str) -> Vec<Effect> {
+    fn edit_invite(&mut self, typed: &str) -> Vec<Effect> {
         if let Some(join) = &mut self.state.join
             && !join.from_link
             && !join.joining
@@ -219,7 +233,7 @@ impl Application {
         vec![]
     }
 
-    pub(super) fn create_server_icon(&mut self, path: Option<PathBuf>) -> Vec<Effect> {
+    fn create_server_icon(&mut self, path: Option<PathBuf>) -> Vec<Effect> {
         let Some(dialog) = self
             .state
             .create_server
@@ -244,7 +258,7 @@ impl Application {
         }
     }
 
-    pub(super) fn server_create_icon_read(&mut self, result: Result<chat::PickedPicture, String>) {
+    fn server_create_icon_read(&mut self, result: Result<chat::PickedPicture, String>) {
         let Some(dialog) = self.state.create_server.as_mut() else {
             return;
         };
@@ -258,7 +272,7 @@ impl Application {
         }
     }
 
-    pub(super) fn create_server(&mut self) -> Vec<Effect> {
+    fn create_server(&mut self) -> Vec<Effect> {
         let Some(dialog) = self
             .state
             .create_server
@@ -280,9 +294,7 @@ impl Application {
         ))]
     }
 
-    /// Closes Create a Server and opens the new server, now or once
-    /// Discord's GUILD_CREATE lists it, as Discord's client goes to it.
-    pub(super) fn server_created(&mut self, result: Result<String, String>) -> Vec<Effect> {
+    fn server_created(&mut self, result: Result<String, String>) -> Vec<Effect> {
         match result {
             Ok(guild) => {
                 self.state.create_server = None;
@@ -310,9 +322,7 @@ impl Application {
         }
     }
 
-    /// Looks up the invite in what someone typed or pasted into Join a
-    /// Server.
-    pub(super) fn find_invite(&mut self, typed: String) -> Vec<Effect> {
+    fn find_invite(&mut self, typed: String) -> Vec<Effect> {
         let Some(join) = self.state.join.as_mut().filter(|join| !join.joining) else {
             return vec![];
         };
@@ -328,9 +338,7 @@ impl Application {
         self.resolve(code, Some(typed))
     }
 
-    /// Opens the dialog for a clicked invite link, by its code, and looks
-    /// the invite up.
-    pub(super) fn open_invite_link(&mut self, code: String) -> Vec<Effect> {
+    fn open_invite_link(&mut self, code: String) -> Vec<Effect> {
         if !self.state.discord_online && !self.state.preview {
             return vec![];
         }
@@ -343,16 +351,7 @@ impl Application {
         self.resolve(code, None)
     }
 
-    fn resolve(&self, code: String, typed: Option<String>) -> Vec<Effect> {
-        if self.state.preview {
-            return vec![];
-        }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::ResolveInvite { code, typed },
-        ))]
-    }
-
-    pub(super) fn resolve_inline_invite(&mut self, code: String) -> Vec<Effect> {
+    fn resolve_inline_invite(&mut self, code: String) -> Vec<Effect> {
         if !self.state.discord_online
             || self.state.preview
             || self.state.inline_invites.contains_key(&code)
@@ -365,7 +364,7 @@ impl Application {
         self.resolve(code, None)
     }
 
-    pub(super) fn accept_inline_invite(&mut self, code: String) -> Vec<Effect> {
+    fn accept_inline_invite(&mut self, code: String) -> Vec<Effect> {
         let Some(InlineInvite::Valid(preview)) = self.state.inline_invites.get(&code).cloned()
         else {
             return vec![];
@@ -388,7 +387,7 @@ impl Application {
         ))]
     }
 
-    pub(super) fn invite_resolved(
+    fn invite_resolved(
         &mut self,
         code: String,
         result: Result<InvitePreview, String>,
@@ -434,13 +433,7 @@ impl Application {
         vec![]
     }
 
-    /// Opens the invite the dialog shows in the browser, where Discord's
-    /// web app joins it, and its channel here once the server lists; or
-    /// opens the server for a member. Accounts were signed out everywhere
-    /// after an in-app join, so `DiscordCommand::JoinServer`, with the
-    /// captcha step and the onboarding it opens below, is left unreached
-    /// until it matches Discord's client.
-    pub(super) fn join_server(&mut self) -> Vec<Effect> {
+    fn join_server(&mut self) -> Vec<Effect> {
         let Some(join) = self.state.join.as_mut().filter(|join| !join.joining) else {
             return vec![];
         };
@@ -461,7 +454,7 @@ impl Application {
         ))]
     }
 
-    pub(super) fn join_captcha(&mut self, code: String, page: String) -> Vec<Effect> {
+    fn join_captcha(&mut self, code: String, page: String) -> Vec<Effect> {
         let Some(join) = self
             .state
             .join
@@ -474,8 +467,7 @@ impl Application {
         vec![Effect::OpenPage(page)]
     }
 
-    /// Opens the captcha Discord asked for again, as linking's does.
-    pub(super) fn open_join_captcha(&self) -> Vec<Effect> {
+    fn open_join_captcha(&self) -> Vec<Effect> {
         match self
             .state
             .join
@@ -487,11 +479,7 @@ impl Application {
         }
     }
 
-    pub(super) fn server_joined(
-        &mut self,
-        code: String,
-        result: Result<JoinedServer, String>,
-    ) -> Vec<Effect> {
+    fn server_joined(&mut self, code: String, result: Result<JoinedServer, String>) -> Vec<Effect> {
         let Some(join) = self
             .state
             .join
@@ -514,9 +502,18 @@ impl Application {
         }
         self.open_joined(&joined.server, joined.room)
     }
+}
 
-    /// Closes the dialog and opens the invite's channel, now or once it
-    /// lists, or else its server.
+impl JoinHelpers for Application {
+    fn resolve(&self, code: String, typed: Option<String>) -> Vec<Effect> {
+        if self.state.preview {
+            return vec![];
+        }
+        vec![Effect::Backend(Command::Discord(
+            DiscordCommand::ResolveInvite { code, typed },
+        ))]
+    }
+
     fn open_joined(&mut self, server: &str, room: String) -> Vec<Effect> {
         self.state.join = None;
         if self.state.rooms.iter().any(|listed| listed.id == room) {

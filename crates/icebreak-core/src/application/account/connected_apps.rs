@@ -3,41 +3,49 @@
 //! Discord says the links changed. See "Connected Apps" in
 //! docs/discord/people.md.
 
+use crate::application::state::connected_apps::*;
+use crate::application::*;
+use crate::chat::{AuthorizedApp, ConnectedApps, LinkedAccount};
 use std::collections::HashSet;
 
-use super::*;
-use crate::chat::{AuthorizedApp, ConnectedApps, LinkedAccount};
-
-/// What Connected Apps shows.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct ConnectedAppsPage {
-    /// Whether the page was opened, so Discord's word that the links
-    /// changed loads them again.
-    pub opened: bool,
-    pub loading: bool,
-    /// Why the last load, or the last change, failed.
-    pub error: Option<String>,
-    pub accounts: Vec<LinkedAccount>,
-    pub apps: Vec<AuthorizedApp>,
-    /// Linked accounts (`kind/id`) and apps (their id) waiting on Discord.
-    pub busy: HashSet<String>,
-    /// The service whose sign-in page is being asked for.
-    pub linking: Option<String>,
-    /// The service whose sign-in page opened in the browser, until the
-    /// account shows up.
-    pub linked_in_browser: Option<String>,
-    /// Discord's count of changes to the links the list was loaded after.
-    pub(super) changes: u64,
+#[doc(hidden)]
+pub trait ConnectedAppsActions {
+    /// Lists the linked accounts and authorized apps, as the page opens.
+    fn load_connected_apps(&mut self) -> Vec<Effect>;
+    fn connected_apps_loaded(&mut self, result: Result<ConnectedApps, String>);
+    /// Discord said the links changed: the open page lists them again.
+    #[cfg(feature = "discord")]
+    fn connections_changed(&mut self, changes: u64) -> Vec<Effect>;
+    /// Shows a linked account on the profile or not, or what it does as
+    /// the status; the switch moves at once, and back if Discord refuses.
+    fn set_linked_account(
+        &mut self,
+        kind: String,
+        id: String,
+        on_profile: Option<bool>,
+        show_activity: Option<bool>,
+    ) -> Vec<Effect>;
+    fn remove_linked_account(&mut self, kind: String, id: String) -> Vec<Effect>;
+    fn linked_account_changed(
+        &mut self,
+        kind: String,
+        id: String,
+        result: Result<Option<LinkedAccount>, String>,
+    ) -> Vec<Effect>;
+    /// Asks where to sign in to the service `kind`, to open it in the
+    /// browser, where Discord's site finishes the link.
+    fn link_account(&mut self, kind: String) -> Vec<Effect>;
+    fn link_account_at(&mut self, kind: String, result: Result<String, String>) -> Vec<Effect>;
+    fn deauthorize(&mut self, id: String) -> Vec<Effect>;
+    fn deauthorized(&mut self, id: String, result: Result<(), String>);
 }
 
 /// A linked account's key in [`ConnectedAppsPage::busy`].
 pub fn account_key(kind: &str, id: &str) -> String {
     format!("{kind}/{id}")
 }
-
-impl Application {
-    /// Lists the linked accounts and authorized apps, as the page opens.
-    pub(super) fn load_connected_apps(&mut self) -> Vec<Effect> {
+impl ConnectedAppsActions for Application {
+    fn load_connected_apps(&mut self) -> Vec<Effect> {
         let page = &mut self.state.connected_apps;
         page.opened = true;
         if page.loading {
@@ -49,7 +57,7 @@ impl Application {
         ))]
     }
 
-    pub(super) fn connected_apps_loaded(&mut self, result: Result<ConnectedApps, String>) {
+    fn connected_apps_loaded(&mut self, result: Result<ConnectedApps, String>) {
         let page = &mut self.state.connected_apps;
         page.loading = false;
         match result {
@@ -69,9 +77,8 @@ impl Application {
         }
     }
 
-    /// Discord said the links changed: the open page lists them again.
     #[cfg(feature = "discord")]
-    pub(super) fn connections_changed(&mut self, changes: u64) -> Vec<Effect> {
+    fn connections_changed(&mut self, changes: u64) -> Vec<Effect> {
         let page = &mut self.state.connected_apps;
         if page.changes == changes {
             return vec![];
@@ -83,9 +90,7 @@ impl Application {
         self.load_connected_apps()
     }
 
-    /// Shows a linked account on the profile or not, or what it does as
-    /// the status; the switch moves at once, and back if Discord refuses.
-    pub(super) fn set_linked_account(
+    fn set_linked_account(
         &mut self,
         kind: String,
         id: String,
@@ -117,7 +122,7 @@ impl Application {
         ))]
     }
 
-    pub(super) fn remove_linked_account(&mut self, kind: String, id: String) -> Vec<Effect> {
+    fn remove_linked_account(&mut self, kind: String, id: String) -> Vec<Effect> {
         let page = &mut self.state.connected_apps;
         if !page.busy.insert(account_key(&kind, &id)) {
             return vec![];
@@ -127,7 +132,7 @@ impl Application {
         ))]
     }
 
-    pub(super) fn linked_account_changed(
+    fn linked_account_changed(
         &mut self,
         kind: String,
         id: String,
@@ -158,9 +163,7 @@ impl Application {
         vec![]
     }
 
-    /// Asks where to sign in to the service `kind`, to open it in the
-    /// browser, where Discord's site finishes the link.
-    pub(super) fn link_account(&mut self, kind: String) -> Vec<Effect> {
+    fn link_account(&mut self, kind: String) -> Vec<Effect> {
         let page = &mut self.state.connected_apps;
         if page.linking.is_some() {
             return vec![];
@@ -171,11 +174,7 @@ impl Application {
         ))]
     }
 
-    pub(super) fn link_account_at(
-        &mut self,
-        kind: String,
-        result: Result<String, String>,
-    ) -> Vec<Effect> {
+    fn link_account_at(&mut self, kind: String, result: Result<String, String>) -> Vec<Effect> {
         let page = &mut self.state.connected_apps;
         if page.linking.as_ref() != Some(&kind) {
             return vec![];
@@ -194,7 +193,7 @@ impl Application {
         }
     }
 
-    pub(super) fn deauthorize(&mut self, id: String) -> Vec<Effect> {
+    fn deauthorize(&mut self, id: String) -> Vec<Effect> {
         if !self.state.connected_apps.busy.insert(id.clone()) {
             return vec![];
         }
@@ -203,7 +202,7 @@ impl Application {
         ))]
     }
 
-    pub(super) fn deauthorized(&mut self, id: String, result: Result<(), String>) {
+    fn deauthorized(&mut self, id: String, result: Result<(), String>) {
         let page = &mut self.state.connected_apps;
         page.busy.remove(&id);
         match result {

@@ -1,7 +1,5 @@
 //! What the dialogs a clicked Discord link opens say: a scheduled event's,
-//! a gift's and an application's authorization, each from its dialog's
-//! state ([`EventDialog`], [`GiftDialog`], [`OAuthDialog`]), in Discord's
-//! wording.
+//! (the behaviour is in the account area; this file holds the types)
 
 use super::{AppState, ROLE_PERMISSIONS};
 use crate::{chat::GiftPreview, links};

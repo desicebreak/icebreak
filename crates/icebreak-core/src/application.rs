@@ -1,5 +1,6 @@
 //! Shared client behavior. UI adapters dispatch actions and render the resulting state.
 
+mod account;
 pub mod action;
 mod conversation;
 mod dispatch;
@@ -14,22 +15,16 @@ mod calls;
 mod channel_settings;
 mod commands;
 mod compose;
-mod connected_apps;
 mod cosmetics;
 mod discord_account;
 pub mod emoji_card;
 mod ephemeral;
 mod forum;
-mod gift;
 mod header;
 mod interactions;
-mod join;
-mod link_prompts;
 mod members;
 mod messages;
-mod mfa;
 mod new_post;
-mod oauth;
 mod onboarding;
 mod peek;
 mod place_search;
@@ -37,10 +32,7 @@ mod places;
 #[cfg(feature = "plugins")]
 pub mod plugins;
 mod preview;
-mod profile_editor;
-mod profiles;
 mod rooms;
-mod scheduled_event;
 mod server;
 mod server_settings;
 mod session;
@@ -48,6 +40,10 @@ mod slash;
 mod threads;
 mod unreads;
 
+pub(crate) use account::{ActivityLinks, dm_profile, keep_board, names_games, same_board};
+pub use account::{
+    account_key, connected_apps, gift, join, mfa, oauth, profile_editor, profiles, scheduled_event,
+};
 pub use conversation::{emoji, pictures, remembered};
 pub(crate) use expressions::room_server;
 pub use expressions::{gifs, polls, reactions, stickers};
@@ -62,19 +58,13 @@ pub use channel_settings::{
 };
 pub use commands::{AppCommands, CommandTarget, SlashCommand};
 use compose::has_markdown;
-pub use connected_apps::{ConnectedAppsPage, account_key};
 pub use cosmetics::Cosmetics;
 pub use forum::{ForumInfo, ForumPost, ForumPosts, ForumView};
-pub use gift::GiftDialog;
 pub use interactions::{InteractionModal, Interactions, ModalField, SelectChoice, SelectMenu};
-pub use join::{CreateServerDialog, InlineInvite, JoinDialog, SERVER_NAME_LIMIT};
-pub use link_prompts::{EventPrompt, GiftPrompt, OAuthPrompt, permission_names};
 pub use members::{BAN_HISTORY, RoleChoice, TIMEOUT_TIMES};
 #[cfg(all(feature = "discord", any(test, feature = "test-fixtures")))]
 pub use members::{member_server, with_clubs};
-pub use mfa::MfaPrompt;
 pub use new_post::{NewPost, POST_TAGS, POST_TITLE_LIMIT};
-pub use oauth::OAuthDialog;
 pub use onboarding::OnboardingScreen;
 pub use place_search::Place;
 pub use places::{
@@ -82,13 +72,7 @@ pub use places::{
     SLOWMODES, ServerPrivacyDialog,
 };
 use preview::{preview_members, sample_actions};
-pub use profile_editor::{
-    BIO_LIMIT, NAME_LIMIT, NotAColour, PRONOUNS_LIMIT, PictureEdit, ProfileEditor, ProfileText,
-    parse_colour,
-};
-use profiles::{dm_profile, keep_board, names_games, same_board};
 pub use rooms::{MUTE_TIMES, MenuChoice, network_id, network_link};
-pub use scheduled_event::EventDialog;
 pub use server_settings::{
     ADD_MEMBERS_LIMIT, AFK_TIMEOUTS, AUDIT_ACTIONS, AUDIT_PAGE, AddMembers, AuditInput, AuditKind,
     AuditLine, AuditLogPage, AuditRow, AuditSpan, AuditWords, BANS_BATCH, BANS_PER_PAGE, BOOSTED,
@@ -112,6 +96,7 @@ pub use threads::{
 
 /// The traits of every area: what a caller needs in scope to call the application's methods.
 pub mod prelude {
+    pub use super::account::traits::*;
     pub use super::conversation::traits::*;
     pub use super::dispatch::*;
     pub use super::expressions::traits::*;

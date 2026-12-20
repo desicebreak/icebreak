@@ -4,34 +4,30 @@
 //! waits for the click — even when Discord would skip asking because
 //! the account authorized it before.
 
-use super::*;
+use crate::application::state::oauth::*;
+use crate::application::*;
 use crate::chat::OAuthPreview;
 
-/// The authorization dialog, while it's open.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct OAuthDialog {
-    /// The query of the link that opened it, which authorizing replays.
-    pub query: Option<String>,
-    /// What the authorization shows, once Discord answered.
-    pub preview: Option<OAuthPreview>,
-    /// The server picked for a server install, by its Discord id.
-    pub guild: Option<String>,
-    pub resolving: bool,
-    pub authorizing: bool,
-    /// Authorized, with nowhere else for Discord to send the person, or
-    /// with an address Icebreak doesn't open.
-    pub done: bool,
-    /// Where Discord sends the person next, when that isn't a web page,
-    /// such as an app's own `myapp://` address: Icebreak shows it to copy
-    /// and never opens it, as it opens no such link in a message.
-    pub next: Option<String>,
-    pub error: Option<String>,
-}
-
-impl Application {
+#[doc(hidden)]
+pub trait OauthActions {
     /// Opens the dialog for a clicked authorization link, by its query,
     /// and looks the authorization up.
-    pub(super) fn open_oauth_link(&mut self, query: String) -> Vec<Effect> {
+    fn open_oauth_link(&mut self, query: String) -> Vec<Effect>;
+    fn oauth_resolved(
+        &mut self,
+        query: String,
+        result: Result<OAuthPreview, String>,
+    ) -> Vec<Effect>;
+    /// Picks the server a server install goes to, when the link allows
+    /// picking and this account may add applications there.
+    fn choose_oauth_guild(&mut self, guild: String) -> Vec<Effect>;
+    /// Authorizes what the dialog shows, in the server picked.
+    fn authorize_oauth(&mut self) -> Vec<Effect>;
+    fn oauth_authorized(&mut self, query: String, result: Result<String, String>) -> Vec<Effect>;
+}
+
+impl OauthActions for Application {
+    fn open_oauth_link(&mut self, query: String) -> Vec<Effect> {
         if !self.state.discord_online && !self.state.preview {
             return vec![];
         }
@@ -48,7 +44,7 @@ impl Application {
         ))]
     }
 
-    pub(super) fn oauth_resolved(
+    fn oauth_resolved(
         &mut self,
         query: String,
         result: Result<OAuthPreview, String>,
@@ -91,9 +87,7 @@ impl Application {
         vec![]
     }
 
-    /// Picks the server a server install goes to, when the link allows
-    /// picking and this account may add applications there.
-    pub(super) fn choose_oauth_guild(&mut self, guild: String) -> Vec<Effect> {
+    fn choose_oauth_guild(&mut self, guild: String) -> Vec<Effect> {
         if let Some(dialog) = self.state.oauth.as_mut()
             && let Some(preview) = dialog.preview.as_ref()
             && !preview.guild_locked
@@ -107,8 +101,7 @@ impl Application {
         vec![]
     }
 
-    /// Authorizes what the dialog shows, in the server picked.
-    pub(super) fn authorize_oauth(&mut self) -> Vec<Effect> {
+    fn authorize_oauth(&mut self) -> Vec<Effect> {
         let Some(dialog) = self
             .state
             .oauth
@@ -140,11 +133,7 @@ impl Application {
         ))]
     }
 
-    pub(super) fn oauth_authorized(
-        &mut self,
-        query: String,
-        result: Result<String, String>,
-    ) -> Vec<Effect> {
+    fn oauth_authorized(&mut self, query: String, result: Result<String, String>) -> Vec<Effect> {
         let Some(dialog) = self
             .state
             .oauth
