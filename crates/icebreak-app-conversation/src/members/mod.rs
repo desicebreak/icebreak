@@ -6,10 +6,10 @@
 
 use crate::prelude::*;
 use crate::*;
-use icebreak_app_state::chat::MemberChange;
-#[cfg(feature = "discord")]
-use icebreak_app_state::chat::Permission;
 use icebreak_app_state::state::members::RoleChoice;
+#[cfg(feature = "discord")]
+use icebreak_model::chat::Permission;
+use icebreak_protocol::chat::MemberChange;
 
 mod helpers;
 
@@ -31,11 +31,7 @@ pub trait MembersQueries {
     #[cfg(feature = "discord")]
     fn member_place(&self, user: &str) -> Option<&str>;
     /// Someone in the voice channel `place`, as its list shows them.
-    fn voice_person(
-        &self,
-        place: &str,
-        user: &str,
-    ) -> Option<&icebreak_app_state::chat::VoicePerson>;
+    fn voice_person(&self, place: &str, user: &str) -> Option<&icebreak_model::chat::VoicePerson>;
     /// The voice channels someone in the voice channel `place` may be moved
     /// to, by room id and name, in the channel list's order, as Discord's
     /// Move to offers them: for this account, those it may join, which it
@@ -70,7 +66,7 @@ pub trait MembersActions {
         &self,
         place: &str,
         user: &str,
-    ) -> Option<&icebreak_app_state::chat::ListedMember>;
+    ) -> Option<&icebreak_protocol::chat::ListedMember>;
     /// Puts `@Name ` in the open channel's draft, after what's there.
     fn mention_person(&mut self, user: String) -> Vec<Effect>;
     /// Opens the DM with someone and starts its call, or starts a DM with
@@ -154,11 +150,7 @@ impl MembersQueries for Application {
         (self.state.discord_server_open() && self.is_member_place(place, user)).then_some(place)
     }
 
-    fn voice_person(
-        &self,
-        place: &str,
-        user: &str,
-    ) -> Option<&icebreak_app_state::chat::VoicePerson> {
+    fn voice_person(&self, place: &str, user: &str) -> Option<&icebreak_model::chat::VoicePerson> {
         self.state
             .rooms
             .iter()
@@ -174,7 +166,7 @@ impl MembersQueries for Application {
             && self.voice_person(place, user).is_some()
             && (user == me || self.may(place, Permission::MoveMembers))
         {
-            use icebreak_discord::ready::permission::CONNECT;
+            use icebreak_discord_proto::ready::permission::CONNECT;
             let roles = self.member_roles(place, user);
             return server
                 .voice_channels
@@ -283,7 +275,7 @@ impl MembersActions for Application {
         &self,
         place: &str,
         user: &str,
-    ) -> Option<&icebreak_app_state::chat::ListedMember> {
+    ) -> Option<&icebreak_protocol::chat::ListedMember> {
         let settings = self.state.server_settings.as_ref()?;
         let Some(SettingsPage::Members(page)) = settings.page.as_ref() else {
             return None;

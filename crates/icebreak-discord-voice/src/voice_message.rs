@@ -19,12 +19,9 @@ use std::{
 use anyhow::{Context, Result};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
-use crate::{
-    audio_io::{Output, RATE},
-    chat::{VoicePlayback, VoiceTuning},
-    video::Video,
-    video_player::Resampler,
-};
+use icebreak_audio::audio_io::{Output, RATE};
+use icebreak_media::{video::Video, video_player::Resampler};
+use icebreak_model::chat::{VoicePlayback, VoiceTuning};
 
 /// How often the time played goes to the UI as it plays.
 const REPORT_EVERY: Duration = Duration::from_millis(250);

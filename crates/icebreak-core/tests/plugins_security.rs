@@ -7,25 +7,27 @@
 #[path = "plugin_support/git.rs"]
 mod git;
 mod plugin_support;
-use icebreak_core::application::prelude::*;
+#[cfg(feature = "plugins")]
+use icebreak_app_plugins::prelude::*;
+use icebreak_app_state::plugins::{PluginState, safe_mode};
 use plugin_support::{fixture, helper};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use icebreak_core::application::Effect as AppEffect;
-use icebreak_core::application::plugins::{Effect as PluginEffect, News};
-use icebreak_core::application::{Application, new_application};
-use icebreak_core::chat::Event;
+use icebreak_app_plugins::{Effect as PluginEffect, News};
+use icebreak_app_state::Application;
+use icebreak_app_state::Effect as AppEffect;
+use icebreak_app_state::plugins::state::Notice;
+use icebreak_core::application::new_application;
 use icebreak_core::cli;
-use icebreak_core::plugins;
-use icebreak_core::plugins::bridge::HelperState;
-#[cfg(unix)]
-use icebreak_core::plugins::installing;
-use icebreak_core::plugins::slots::{Badge, Hidden, Output, Slot};
-use icebreak_core::plugins::state::Notice;
-use icebreak_core::plugins::store::{Package, Store};
-use icebreak_core::plugins::ui::{PluginName, Tree};
 use icebreak_plugin_api::PluginId;
+use icebreak_plugins::bridge::HelperState;
+#[cfg(unix)]
+use icebreak_plugins_store::installing;
+use icebreak_plugins_store::store::{Package, Store};
+use icebreak_plugins_ui::slots::{Badge, Hidden, Output, Slot};
+use icebreak_plugins_ui::ui::{PluginName, Tree};
+use icebreak_protocol::chat::Event;
 
 /// The two plugins the interface is told about, as the page lists them.
 const ONE: &str = "dev.local.one";
@@ -62,10 +64,7 @@ fn a_run_started_with_no_plugins_starts_nothing() {
     );
     assert_eq!(arguments, ["icebreak".to_owned()], "nothing else changed");
     assert!(!cli::plugins_allowed());
-    assert!(
-        plugins::safe_mode(),
-        "the interface's half of the same answer"
-    );
+    assert!(safe_mode(), "the interface's half of the same answer");
 
     let (events, _listener) = tokio::sync::mpsc::unbounded_channel();
     let mut app = new_application();
@@ -412,7 +411,7 @@ network = []
 /// `Missing` ends the wait at once: nothing will put a process behind a state
 /// that says the binary isn't there, so the thirty seconds would only say the
 /// same thing later.
-fn wait_running(state: &plugins::PluginState) {
+fn wait_running(state: &PluginState) {
     let started = Instant::now();
     loop {
         match state.helper() {

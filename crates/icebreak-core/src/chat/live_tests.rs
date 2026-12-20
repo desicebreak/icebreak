@@ -9,6 +9,8 @@ use icebreak_matrix::{
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 use super::*;
+use icebreak_model::chat::*;
+use icebreak_protocol::chat::*;
 
 async fn receive<T>(
     events: &mut UnboundedReceiver<Event>,
@@ -68,12 +70,12 @@ async fn start(
 #[ignore = "requires scripts/test-stack up and testing/fake_discord.ts; creates disposable accounts"]
 fn opening_a_discord_channel_leaves_the_matrix_room_unread() {
     assert!(
-        icebreak_discord::client::test_server().is_some(),
+        icebreak_discord_proto::client::test_server().is_some(),
         "set ICEBREAK_DISCORD_TEST_SERVER to the fake Discord"
     );
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     crate::logging::init();
-    let runtime = crate::runtime::BackgroundRuntime::new().unwrap();
+    let runtime = icebreak_protocol::runtime::BackgroundRuntime::new().unwrap();
     runtime.block_on(async {
         let root = tempfile::tempdir().unwrap();
         let data = root.path().join("alice");
@@ -111,7 +113,7 @@ fn opening_a_discord_channel_leaves_the_matrix_room_unread() {
         timeline_where(&mut events, |_| true).await;
         receive(&mut events, |event| match event {
             Event::Discord(snapshot)
-                if snapshot.status == icebreak_discord::service::Status::Online =>
+                if snapshot.status == icebreak_discord_api::service::Status::Online =>
             {
                 Some(())
             }
@@ -119,7 +121,8 @@ fn opening_a_discord_channel_leaves_the_matrix_room_unread() {
         })
         .await;
         // The fake's #general.
-        let general = crate::discord::room_id("1400000000000000100", "1400000000000000102");
+        let general =
+            icebreak_app_state::discord::room_id("1400000000000000100", "1400000000000000102");
         commands.send(Command::Open(general.clone())).unwrap();
         receive(&mut events, |event| match event {
             Event::Timeline { room, .. } if room == general => Some(()),

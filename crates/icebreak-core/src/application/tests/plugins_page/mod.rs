@@ -1,12 +1,11 @@
 use super::*;
 use icebreak_app_plugins::page::PluginsPageHelpers;
-use icebreak_app_plugins::prelude::*;
-use icebreak_app_state::plugins::installing;
-use icebreak_app_state::plugins::marketplace::{self};
-use icebreak_app_state::plugins::page::{
+use icebreak_app_state::state::plugins::page::{Ask, BulkRun};
+use icebreak_plugins_store::installing;
+use icebreak_plugins_ui::marketplace;
+use icebreak_plugins_ui::page::{
     self, BulkRow, BulkState, Catalog, Find, Helper, Progress, Request,
 };
-use icebreak_app_state::state::plugins::page::{Ask, BulkRun};
 
 /// A JSON value tree as TOML text, as a plugin's manifest is written.
 fn value_to_toml(value: &serde_json::Value) -> String {
@@ -58,7 +57,7 @@ fn with_settings_plugin() -> (
     Application,
     (
         tempfile::TempDir,
-        tokio::sync::mpsc::UnboundedReceiver<icebreak_app_state::chat::Event>,
+        tokio::sync::mpsc::UnboundedReceiver<icebreak_protocol::chat::Event>,
     ),
 ) {
     let fetched = settings_plugin();
@@ -127,7 +126,7 @@ fn marketplace_with(
     Application,
     (
         tempfile::TempDir,
-        tokio::sync::mpsc::UnboundedReceiver<icebreak_app_state::chat::Event>,
+        tokio::sync::mpsc::UnboundedReceiver<icebreak_protocol::chat::Event>,
     ),
 ) {
     let directory = tempfile::tempdir().expect("a data directory");
@@ -145,14 +144,14 @@ fn marketplace_with(
             "api": 1, "id": id, "name": name, "version": "1.0.0",
             "repo": "https://codeberg.org/ada/sample", "path": "",
             "rev": fetched.rev,
-            "sha256": icebreak_app_state::plugins::store::sha256(fetched.module.as_deref().unwrap_or_default()),
+            "sha256": icebreak_plugins_store::store::sha256(fetched.module.as_deref().unwrap_or_default()),
             "source": "https://codeberg.org/ada/sample", "license": "MIT",
             "permissions": { "capabilities": listed, "network": [] }
         }));
         entries.push((format!("plugins/{id}.toml"), written));
         ids.push(id);
     }
-    let catalog = icebreak_app_state::plugins::marketplace::Catalog::read(
+    let catalog = icebreak_plugins_ui::marketplace::Catalog::read(
         marketplace::REGISTRY,
         &"a".repeat(40),
         &value_to_toml(&serde_json::json!({ "api": 1, "plugins": ids, "delisted": [] })),
@@ -182,7 +181,7 @@ fn asked(app: &mut Application, fetched: &installing::Fetched, ask: Ask) -> Stri
 
 /// A registry holding one plugin, for the page's own tests: the entries
 /// and the icons a closed page has to let go of.
-fn registry(icon: Option<Vec<u8>>) -> icebreak_app_state::plugins::marketplace::Catalog {
+fn registry(icon: Option<Vec<u8>>) -> icebreak_plugins_ui::marketplace::Catalog {
     let mut written = serde_json::json!({
         "api": 1,
         "id": "com.example.word-filter",
@@ -200,7 +199,7 @@ fn registry(icon: Option<Vec<u8>>) -> icebreak_app_state::plugins::marketplace::
         written["icon"] = serde_json::json!("icons/com.example.word-filter.webp");
         icons.push(("icons/com.example.word-filter.webp".to_owned(), bytes));
     }
-    icebreak_app_state::plugins::marketplace::Catalog::read(
+    icebreak_plugins_ui::marketplace::Catalog::read(
         marketplace::REGISTRY,
         &"a".repeat(40),
         "api = 1\nplugins = [\"com.example.word-filter\"]\ndelisted = []\n",
@@ -232,17 +231,17 @@ fn webp_fixture() -> Vec<u8> {
 fn registry_at(
     fetched: &installing::Fetched,
     rev: &str,
-) -> icebreak_app_state::plugins::marketplace::Catalog {
+) -> icebreak_plugins_ui::marketplace::Catalog {
     let id = fetched.id.to_string();
     let written = value_to_toml(&serde_json::json!({
         "api": 1, "id": id, "name": "Alpha", "version": "1.0.0",
         "repo": "https://codeberg.org/ada/sample", "path": "",
         "rev": rev,
-        "sha256": icebreak_app_state::plugins::store::sha256(fetched.module.as_deref().unwrap_or_default()),
+        "sha256": icebreak_plugins_store::store::sha256(fetched.module.as_deref().unwrap_or_default()),
         "source": "https://codeberg.org/ada/sample", "license": "MIT",
         "permissions": { "capabilities": ["storage"], "network": [] }
     }));
-    icebreak_app_state::plugins::marketplace::Catalog::read(
+    icebreak_plugins_ui::marketplace::Catalog::read(
         marketplace::REGISTRY,
         &"a".repeat(40),
         &value_to_toml(&serde_json::json!({ "api": 1, "plugins": [id], "delisted": [] })),

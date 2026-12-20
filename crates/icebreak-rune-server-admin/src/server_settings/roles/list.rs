@@ -2,11 +2,9 @@
 //! Role, and the roles in their order, each with its badge, who holds it,
 //! Edit (View while it's locked) and a More menu under the row.
 
-use icebreak_core::{
-    application::{Action, RoleInput, RoleLock, RoleRules, RolesPage},
-    chat::{RoleDetail, RoleManager},
-    i18n::{fill, tr},
-};
+use icebreak_app_state::{Action, RoleInput, RoleLock, RoleRules, RolesPage};
+use icebreak_protocol::chat::{RoleDetail, RoleManager};
+use icebreak_text::i18n::{fill, tr};
 use rune::{El, col, el, row, text};
 
 use super::lock_text;

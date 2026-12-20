@@ -14,8 +14,9 @@ use crate::{
     discord_audio::{self, Hearing},
     discord_video::Watching as Cameras,
     soundboard::Soundboard,
-    voice::{Command, State, devices},
 };
+use icebreak_media::voice_devices::devices;
+use icebreak_model::voice::{Command, State};
 
 /// Joining the call: Discord's voice server, then connecting to it.
 type Joining<'a> =
@@ -109,7 +110,7 @@ impl<'a> CallSession<'a> {
         };
         // The call goes on at full speed with Icebreak's window minimized or
         // hidden, behind a game or a shared screen.
-        let full_speed = crate::audio_io::FullSpeed::hold();
+        let full_speed = icebreak_audio::audio_io::FullSpeed::hold();
         let (played, reverse) = std::sync::mpsc::sync_channel(8);
         let reverse = std::sync::Arc::new(std::sync::Mutex::new(reverse));
         let (microphone, input) = live_microphone();
@@ -138,7 +139,7 @@ impl<'a> CallSession<'a> {
             connected,
             heard: 0,
             ticks,
-            volumes: crate::volume::changes(),
+            volumes: icebreak_audio::volume::changes(),
             by_myself: false,
             alone_until: Box::pin(tokio::time::sleep(super::IDLE_DISCONNECT)),
             join_sound,

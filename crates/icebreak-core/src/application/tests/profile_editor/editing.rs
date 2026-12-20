@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn a_server_profile_is_edited_as_discords_per_server_profile_editor_does() {
     use MenuChoice::*;
-    use chat::{OwnProfile, PickedPicture, ProfilePicture};
+    use icebreak_protocol::chat::{OwnProfile, PickedPicture, ProfilePicture};
     let mut app = discord_server();
     let choices = app.menu_choices("discord:10");
     let at = |choice| choices.iter().position(|known| *known == choice);
@@ -42,7 +42,7 @@ fn a_server_profile_is_edited_as_discords_per_server_profile_editor_does() {
         avatar: Some("server-avatar.png".into()),
         banner: None,
         accent: None,
-        fallback: chat::Profile {
+        fallback: icebreak_model::chat::Profile {
             name: "Alice".into(),
             avatar: Some("alice.png".into()),
             ..Default::default()
@@ -110,7 +110,7 @@ fn a_server_profile_is_edited_as_discords_per_server_profile_editor_does() {
     // With Nitro and Change Nickname, everything; a new avatar, then the
     // banner left to the main profile's.
     change_server(&mut app, |server| {
-        use icebreak_discord::ready::permission;
+        use icebreak_discord_proto::ready::permission;
         let bits =
             permission::VIEW_CHANNEL | permission::SEND_MESSAGES | permission::CHANGE_NICKNAME;
         server.put_role(
@@ -118,8 +118,9 @@ fn a_server_profile_is_edited_as_discords_per_server_profile_editor_does() {
                                             "permissions": bits.to_string()}),
         );
     });
-    let mut snapshot = icebreak_discord::service::Snapshot::clone(app.discord.as_ref().unwrap());
-    snapshot.account = Some(icebreak_discord::service::Account {
+    let mut snapshot =
+        icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap());
+    snapshot.account = Some(icebreak_discord_api::service::Account {
         username: String::new(),
         name: "Alice".into(),
         avatar: "alice.png".into(),
@@ -221,7 +222,7 @@ fn a_server_profile_is_edited_as_discords_per_server_profile_editor_does() {
 
 #[test]
 fn the_main_profile_is_edited_as_discords_profile_editor_does() {
-    use chat::{OwnProfile, PickedPicture, ProfilePicture};
+    use icebreak_protocol::chat::{OwnProfile, PickedPicture, ProfilePicture};
     let mut app = new_application();
     assert!(
         app.dispatch(Action::EditProfile).is_empty(),
@@ -244,7 +245,7 @@ fn the_main_profile_is_edited_as_discords_profile_editor_does() {
         bio: "Hi".into(),
         avatar: Some("alice.png".into()),
         accent: Some(0xff0000),
-        fallback: chat::Profile {
+        fallback: icebreak_model::chat::Profile {
             name: "alice".into(),
             avatar: Some("default.png".into()),
             ..Default::default()
@@ -364,8 +365,9 @@ fn the_main_profile_is_edited_as_discords_profile_editor_does() {
 
     // With Nitro: a banner and an animated avatar, and no banner colour,
     // which Discord shows only without.
-    let mut snapshot = icebreak_discord::service::Snapshot::clone(app.discord.as_ref().unwrap());
-    snapshot.account = Some(icebreak_discord::service::Account {
+    let mut snapshot =
+        icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap());
+    snapshot.account = Some(icebreak_discord_api::service::Account {
         username: String::new(),
         name: "Alice".into(),
         avatar: "alice.png".into(),

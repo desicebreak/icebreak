@@ -18,15 +18,15 @@ pub(super) trait ProfilesHelpers {
     fn plugin_dressed(
         &mut self,
         room: &str,
-        profile: icebreak_app_state::chat::Profile,
-    ) -> icebreak_app_state::chat::Profile;
+        profile: icebreak_model::chat::Profile,
+    ) -> icebreak_model::chat::Profile;
     /// The same without the plugin system: nothing decorates a card.
     #[cfg(not(feature = "plugins"))]
     fn plugin_dressed(
         &self,
         _room: &str,
-        profile: icebreak_app_state::chat::Profile,
-    ) -> icebreak_app_state::chat::Profile;
+        profile: icebreak_model::chat::Profile,
+    ) -> icebreak_model::chat::Profile;
     /// Keeps a profile that's the account's own for its card: the main one.
     /// A server's says when they joined it, and its banner, bio and theme
     /// win over the main profile's, so a card opened in a server is left out.
@@ -83,8 +83,8 @@ impl ProfilesHelpers for Application {
     fn plugin_dressed(
         &mut self,
         room: &str,
-        mut profile: icebreak_app_state::chat::Profile,
-    ) -> icebreak_app_state::chat::Profile {
+        mut profile: icebreak_model::chat::Profile,
+    ) -> icebreak_model::chat::Profile {
         self.tap_plugins_identify(room, &mut profile);
         profile
     }
@@ -93,8 +93,8 @@ impl ProfilesHelpers for Application {
     fn plugin_dressed(
         &self,
         _room: &str,
-        profile: icebreak_app_state::chat::Profile,
-    ) -> icebreak_app_state::chat::Profile {
+        profile: icebreak_model::chat::Profile,
+    ) -> icebreak_model::chat::Profile {
         profile
     }
 

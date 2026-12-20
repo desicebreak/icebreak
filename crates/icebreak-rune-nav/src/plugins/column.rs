@@ -8,7 +8,7 @@
 use icebreak_rune_kit::rail_folders::WindowAreaRail;
 use std::collections::BTreeSet;
 
-use icebreak_core::plugins::{
+use icebreak_plugins_ui::{
     Input,
     prefs::{ColumnKind, SideColumn},
     ui::PluginName,
@@ -149,7 +149,7 @@ impl WindowPluginsColumn for Window {
             .state
             .plugin_slots
             .as_deref_mut()
-            .map(icebreak_core::plugins::slots::Slots::take_folder_acts)
+            .map(icebreak_plugins_ui::slots::Slots::take_folder_acts)
             .unwrap_or_default();
         if !acts.is_empty() {
             let mut open = self.client.state().open_folders.clone();

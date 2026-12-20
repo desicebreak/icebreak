@@ -3,10 +3,8 @@ use super::*;
 #[test]
 #[cfg(feature = "discord")]
 fn the_picker_finds_every_emoji_by_id_and_says_which_it_may_use() {
-    use icebreak_discord::{
-        ready::{Emoji, Server},
-        service::{Snapshot, Status},
-    };
+    use icebreak_discord_api::service::{Snapshot, Status};
+    use icebreak_discord_proto::ready::{Emoji, Server};
     let mut app = connected();
     let emoji = |id: &str, name: &str, animated| Emoji {
         id: id.into(),
@@ -35,8 +33,8 @@ fn the_picker_finds_every_emoji_by_id_and_says_which_it_may_use() {
 #[test]
 #[cfg(feature = "discord")]
 fn an_emoji_names_the_server_that_lists_it() {
-    use icebreak_discord::ready::{Emoji, Server};
-    use icebreak_discord::service::{Snapshot, Status};
+    use icebreak_discord_api::service::{Snapshot, Status};
+    use icebreak_discord_proto::ready::{Emoji, Server};
     let mut app = connected();
     app.apply(discord_event(Snapshot {
         status: Status::Online,
@@ -79,7 +77,7 @@ fn a_start_asks_for_the_gif_pickers_home_and_favourites_once() {
             })
             .count()
     };
-    let snapshot = || discord_event(icebreak_discord::service::Snapshot::default());
+    let snapshot = || discord_event(icebreak_discord_api::service::Snapshot::default());
     let mut app = new_application();
     assert_eq!(asks(&app.apply(snapshot())), 2);
     // Discord failing doesn't make every later snapshot ask again; opening the
@@ -91,7 +89,7 @@ fn a_start_asks_for_the_gif_pickers_home_and_favourites_once() {
 
 #[test]
 fn discords_list_of_favourite_gifs_is_what_is_fetched_ahead() {
-    use crate::chat::{FavoriteGif, Gif};
+    use icebreak_model::chat::{FavoriteGif, Gif};
     let mut app = new_application();
     let gif = |name: &str, src: &str| Gif {
         url: format!("https://klipy.com/gifs/{name}"),
@@ -130,7 +128,7 @@ fn no_favourite_gifs_left_still_lets_go_of_those_kept() {
 #[cfg(feature = "discord")]
 #[test]
 fn favourite_gifs_show_from_disk_and_stars_wait_for_discords() {
-    use crate::chat::{FavoriteGif, Gif};
+    use icebreak_model::chat::{FavoriteGif, Gif};
     let mut app = connected();
     let gif = Gif {
         url: "https://klipy.com/gifs/cat-9100".into(),
@@ -140,14 +138,14 @@ fn favourite_gifs_show_from_disk_and_stars_wait_for_discords() {
         ..Default::default()
     };
     let with_gif = ChatMessage {
-        attachments: vec![crate::chat::Attachment {
+        attachments: vec![icebreak_model::chat::Attachment {
             name: "cat.webp".into(),
             size: None,
             image: true,
             dimensions: Some((200, 100)),
             preview: None,
             preview_failed: false,
-            placement: crate::chat::Placement::Message,
+            placement: icebreak_model::chat::Placement::Message,
             from_embed: false,
             gif: Some(gif.clone()),
             spoiler: false,
@@ -158,12 +156,12 @@ fn favourite_gifs_show_from_disk_and_stars_wait_for_discords() {
         }],
         ..message("e:$1", false)
     };
-    app.apply(discord_event(icebreak_discord::service::Snapshot {
-        status: icebreak_discord::service::Status::Online,
-        servers: vec![MarkedServer::from(icebreak_discord::ready::Server {
+    app.apply(discord_event(icebreak_discord_api::service::Snapshot {
+        status: icebreak_discord_api::service::Status::Online,
+        servers: vec![MarkedServer::from(icebreak_discord_proto::ready::Server {
             id: "10".into(),
             name: "Test".into(),
-            text_channels: vec![icebreak_discord::ready::Channel {
+            text_channels: vec![icebreak_discord_proto::ready::Channel {
                 id: "21".into(),
                 name: "general".into(),
                 ..Default::default()
@@ -247,11 +245,11 @@ fn favourite_gifs_show_from_disk_and_stars_wait_for_discords() {
 #[cfg(feature = "discord")]
 #[test]
 fn the_gif_picker_searches_sends_and_keeps_favorites() {
-    use crate::chat::{FavoriteGif, Gif, GifCategory};
-    use icebreak_discord::ready::{Channel, Server};
+    use icebreak_discord_proto::ready::{Channel, Server};
+    use icebreak_model::chat::{FavoriteGif, Gif, GifCategory};
     let mut app = connected();
-    app.apply(discord_event(icebreak_discord::service::Snapshot {
-        status: icebreak_discord::service::Status::Online,
+    app.apply(discord_event(icebreak_discord_api::service::Snapshot {
+        status: icebreak_discord_api::service::Status::Online,
         servers: vec![MarkedServer::from(Server {
             id: "10".into(),
             name: "Test".into(),

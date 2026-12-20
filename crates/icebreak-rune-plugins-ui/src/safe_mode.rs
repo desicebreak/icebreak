@@ -1,13 +1,9 @@
 //! Safe mode crash dialog, host consent dialog, powerful capability dialog,
 //! plugin sign-in paste dialog, and plugin link confirmation dialog.
 
-use icebreak_core::{
-    application::{
-        Action,
-        plugins::{Action as PluginAction, CrashAnswer},
-    },
-    i18n::tr,
-};
+use icebreak_app_plugins::{Action as PluginAction, CrashAnswer};
+use icebreak_app_state::Action;
+use icebreak_text::i18n::tr;
 use rune::{El, col, row, text, text_input};
 
 use icebreak_rune_kit::{
@@ -114,7 +110,7 @@ fn confirm_open_dialog(w: &Window, url: &str, plugin: &str) -> El {
     dialog_frame(look, "plugin-confirm-open", body)
 }
 
-fn crash_dialog(w: &Window, crash: &icebreak_core::plugins::safe_mode::Crash) -> El {
+fn crash_dialog(w: &Window, crash: &icebreak_plugins_store::safe_mode::Crash) -> El {
     let look = &w.look;
     let mut body = col()
         .w_full()

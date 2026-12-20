@@ -4,10 +4,8 @@
 //! no files.
 
 use crate::updates::WindowUpdates;
-use icebreak_core::{
-    desktop::{UpdateStatus, UpdatesShown},
-    i18n::{self, tr},
-};
+use icebreak_protocol::desktop::{UpdateStatus, UpdatesShown};
+use icebreak_text::i18n::{self, tr};
 use rune::{El, ScrollSpec, Tx, col, el, row, text};
 
 use super::{Section, form, toggle_row};
@@ -61,7 +59,7 @@ pub(super) fn about_page(w: &Window) -> El {
     let look = &w.look;
     let build = &w.updates.build;
     let tint = match build.tone {
-        0 => presence_color(look, icebreak_core::chat::Presence::Online),
+        0 => presence_color(look, icebreak_model::chat::Presence::Online),
         1 => look.accent,
         _ => look.danger,
     };

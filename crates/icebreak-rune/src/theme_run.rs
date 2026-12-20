@@ -8,8 +8,8 @@
 //! reported once per save and the look before stays. Ctrl+Shift+T turns the
 //! theme off, the folder's too, for the rest of the run.
 
-pub use crate::ui::theme_run::EVERY;
-pub use crate::ui::theme_run::Run;
+pub use icebreak_rune_kit::ui::theme_run::EVERY;
+pub use icebreak_rune_kit::ui::theme_run::Run;
 
 #[cfg(test)]
 mod tests {

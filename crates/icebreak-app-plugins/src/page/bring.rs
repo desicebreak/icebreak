@@ -176,16 +176,15 @@ impl PluginsPageHelpers for Application {
                 })
             }
             Request::LookForClients => {
-                let found = icebreak_app_state::plugins::bring::look(
-                    &icebreak_app_state::plugins::bring::Env::current(),
-                );
+                let found =
+                    icebreak_plugins_ui::bring::look(&icebreak_plugins_ui::bring::Env::current());
                 self.plugin_page.bring.view.problem = None;
                 self.plugin_page.bring.view.found = Some(Arc::from(found));
                 vec![AppEffect::Plugin(crate::Effect::Page)]
             }
             Request::ReadClientFolder(path) => {
                 let bring = &mut self.plugin_page.bring.view;
-                match icebreak_app_state::plugins::bring::read_chosen(&path) {
+                match icebreak_plugins_ui::bring::read_chosen(&path) {
                     Ok(found) => {
                         bring.problem = None;
                         bring.found = Some(Arc::from(vec![found]));
@@ -434,9 +433,7 @@ impl PluginsPageHelpers for Application {
                 .plugins
                 .as_ref()
                 .and_then(|plugins| plugins.permissions(&fetched.id))
-                .is_none_or(|old| {
-                    icebreak_app_state::plugins::powerful::expands(&old, &permissions)
-                });
+                .is_none_or(|old| icebreak_plugins_store::powerful::expands(&old, &permissions));
             // A host is reach as much as a capability is: a new one in
             // the manifest would be granted by the one click, and with
             // `messages.read` it is where messages could go. So is more

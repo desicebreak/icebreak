@@ -1,7 +1,12 @@
 //! The `Event`s for interactions, voice, connecting, pictures, typing and the timeline: arms of the `match` in `mod.rs`, which sends this file only its own.
 
-use crate::application::*;
-use crate::application::{prelude::*, state::prelude::*};
+use crate::application::prelude::*;
+use icebreak_app_account::prelude::*;
+use icebreak_app_conversation::call_sounds;
+#[cfg(feature = "plugins")]
+use icebreak_app_plugins::prelude::*;
+use icebreak_app_state::prelude::*;
+use icebreak_model::chat::share_list;
 
 /// The arms of the `match` in `mod.rs` for interactions, voice, connecting, pictures, typing and the timeline. It sends this only the [`Event`]s of this group.
 pub(super) trait EventsSession {
@@ -85,8 +90,8 @@ impl EventsSession for Application {
             }
             Event::Rooms(index) => {
                 // Those that didn't change stay shared with the state's.
-                chat::share_list(&mut self.matrix_rooms, index.rooms);
-                chat::share_list(&mut self.matrix_servers, index.servers);
+                share_list(&mut self.matrix_rooms, index.rooms);
+                share_list(&mut self.matrix_servers, index.servers);
                 return self.show_lists();
             }
             Event::Image {
@@ -220,14 +225,17 @@ impl EventsSession for Application {
                         .as_ref()
                         .is_some_and(|plugins| plugins.retains())
                     {
-                        let kept = crate::plugins::retention::keep(messages, self.messages_made());
+                        let kept = icebreak_app_state::plugins::retention::keep(
+                            messages,
+                            self.messages_made(),
+                        );
                         let mut at = std::mem::take(&mut self.state.retained_at);
                         let kept = match self.state.plugins.as_mut() {
                             Some(plugins) => plugins.retained.restore(&room, kept, &mut at),
                             None => kept,
                         };
                         // When each newly kept row went, for its tag.
-                        let now = crate::clock::now_ms();
+                        let now = icebreak_text::clock::now_ms();
                         for message in kept.iter().filter(|message| message.deleted) {
                             at.entry(message.item.clone()).or_insert(now);
                         }

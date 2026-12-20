@@ -6,7 +6,7 @@
 //! takes, as the iced window records them.
 
 use crate::keybinds::WindowKeybinds;
-use icebreak_core::keybinds::{Key, Recorder, Shortcut};
+use icebreak_protocol::keybinds::{Key, Recorder, Shortcut};
 use rune::PhysicalKeyCode as Code;
 use rune_window::{keyboard::PhysicalKey, platform::scancode::PhysicalKeyExtScancode};
 

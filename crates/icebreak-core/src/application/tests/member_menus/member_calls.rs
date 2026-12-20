@@ -1,4 +1,5 @@
 use super::*;
+use icebreak_model::chat::Blocked;
 
 #[test]
 fn mentioning_a_member_puts_their_name_in_the_draft() {
@@ -32,7 +33,7 @@ fn calling_someone_starts_the_dm_and_then_its_call() {
         app.dispatch(Action::CallPerson("1".into())).is_empty(),
         "not oneself"
     );
-    app.state.discord_blocked.push(chat::Blocked {
+    app.state.discord_blocked.push(Blocked {
         id: "3".into(),
         name: "Cara".into(),
         username: None,

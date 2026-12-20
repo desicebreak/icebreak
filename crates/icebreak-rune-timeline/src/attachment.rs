@@ -1,9 +1,8 @@
 //! Inline file previews. Never hand a covered spoiler to the renderer.
 
-use icebreak_core::{
-    chat::{self, Attachment, Placement},
-    i18n::{self, tr},
-};
+use icebreak_model::chat::file_size;
+use icebreak_model::chat::{Attachment, Placement};
+use icebreak_text::i18n::{self, tr};
 use rune::{El, col, row, text};
 
 use icebreak_rune_kit::widgets::{Kind, small_button};
@@ -62,7 +61,7 @@ pub fn view(w: &Window, item: &str, index: usize, file: &Attachment) -> El {
                 .role("button")
                 .focusable(true)
                 .on_press(move |w: &mut Window| {
-                    w.dispatch(icebreak_core::application::Action::ViewImage {
+                    w.dispatch(icebreak_app_state::Action::ViewImage {
                         item: item.clone(),
                         index,
                     });
@@ -110,7 +109,7 @@ fn file_card(look: &Look, item: &str, index: usize, file: &Attachment) -> El {
             .color(look.text)
             .truncate(),
     );
-    let size = file.size.map(chat::file_size);
+    let size = file.size.map(file_size);
     let detail = match (file.image, file.preview_failed, size) {
         (true, true, Some(size)) => i18n::fill(tr("{} · Preview unavailable"), &[&size]),
         (true, true, None) => tr("Preview unavailable").to_owned(),

@@ -6,7 +6,9 @@ use crate::prelude::*;
 use crate::*;
 use icebreak_app_state::state::header::MAX_LENGTH;
 #[cfg(feature = "discord")]
-use icebreak_discord::search::asks_anything;
+use icebreak_discord_proto::search::asks_anything;
+use icebreak_model::chat::{SearchSort, Searched};
+use icebreak_protocol::chat::PickedPicture;
 
 #[doc(hidden)]
 pub trait HeaderActions {
@@ -22,16 +24,16 @@ pub trait HeaderActions {
     fn search_page(&mut self, page: u32) -> Vec<Effect>;
     /// Searches again in `sort`'s order from the first page; not while a
     /// search is on its way, as the client's Sort menu waits.
-    fn search_sort(&mut self, sort: chat::SearchSort) -> Vec<Effect>;
+    fn search_sort(&mut self, sort: SearchSort) -> Vec<Effect>;
     /// Takes a page of results for the search on screen, if it's the page
     /// it asked for, or Discord's word that it's still indexing.
     fn found(
         &mut self,
         place: String,
         query: String,
-        sort: chat::SearchSort,
+        sort: SearchSort,
         offset: u32,
-        result: Result<chat::Searched, String>,
+        result: Result<Searched, String>,
     );
     fn open_add_people(&mut self) -> Vec<Effect>;
     fn choose_person(&mut self, user: String) -> Vec<Effect>;
@@ -47,7 +49,7 @@ pub trait HeaderActions {
     /// client has it.
     fn open_group_edit(&mut self, room: String) -> Vec<Effect>;
     fn group_edit_icon(&mut self, icon: Option<std::path::PathBuf>) -> Vec<Effect>;
-    fn group_icon_read(&mut self, result: Result<chat::PickedPicture, String>);
+    fn group_icon_read(&mut self, result: Result<PickedPicture, String>);
     fn save_group_edit(&mut self) -> Vec<Effect>;
     fn group_edited(&mut self, result: Result<(), String>);
 }
@@ -96,7 +98,7 @@ impl HeaderActions for Application {
         if !asks_anything(&query, discord::parse_server(&place).is_some()) {
             return vec![];
         }
-        let sort = chat::SearchSort::Newest;
+        let sort = SearchSort::Newest;
         // The count shown stays while the same search runs again, as the
         // client keeps it for the same query and order.
         let total = self
@@ -133,7 +135,7 @@ impl HeaderActions for Application {
         vec![search_command(search)]
     }
 
-    fn search_sort(&mut self, sort: chat::SearchSort) -> Vec<Effect> {
+    fn search_sort(&mut self, sort: SearchSort) -> Vec<Effect> {
         let Some(search) = self
             .state
             .search
@@ -153,9 +155,9 @@ impl HeaderActions for Application {
         &mut self,
         place: String,
         query: String,
-        sort: chat::SearchSort,
+        sort: SearchSort,
         offset: u32,
-        result: Result<chat::Searched, String>,
+        result: Result<Searched, String>,
     ) {
         let Some(search) = self.state.search.as_mut().filter(|search| {
             search.loading
@@ -166,7 +168,7 @@ impl HeaderActions for Application {
         }) else {
             return;
         };
-        if let Ok(chat::Searched::Indexing { again }) = result {
+        if let Ok(Searched::Indexing { again }) = result {
             search.indexing = true;
             search.loading = again;
             return;
@@ -174,8 +176,8 @@ impl HeaderActions for Application {
         search.loading = false;
         search.indexing = false;
         match result {
-            Ok(chat::Searched::Indexing { .. }) => {}
-            Ok(chat::Searched::Page {
+            Ok(Searched::Indexing { .. }) => {}
+            Ok(Searched::Page {
                 total,
                 hits,
                 words,
@@ -327,7 +329,7 @@ impl HeaderActions for Application {
         }
     }
 
-    fn group_icon_read(&mut self, result: Result<chat::PickedPicture, String>) {
+    fn group_icon_read(&mut self, result: Result<PickedPicture, String>) {
         let Some(edit) = self.state.group_edit.as_mut() else {
             return;
         };

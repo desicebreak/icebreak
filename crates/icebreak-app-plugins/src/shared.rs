@@ -75,7 +75,7 @@ pub(crate) fn plugin_server(room: &str) -> Option<String> {
 /// surface can apply an answer over what it already knows. The name colour is a
 /// style of one colour, the way the profile editor writes one.
 pub(crate) fn decorate_profile(
-    profile: &mut icebreak_app_state::chat::Profile,
+    profile: &mut icebreak_model::chat::Profile,
     identity: &icebreak_plugin_api::identity::Identity,
 ) {
     let identity = &identity.at(icebreak_plugin_api::identity::IdentityPlace::Profile);
@@ -83,7 +83,7 @@ pub(crate) fn decorate_profile(
         profile.name.clone_from(name);
     }
     if let Some(colour) = identity.name_colour {
-        profile.style = Some(Arc::new(icebreak_app_state::chat::NameStyle::new(
+        profile.style = Some(Arc::new(icebreak_model::chat::NameStyle::new(
             0,
             1,
             &[colour],

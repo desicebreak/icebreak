@@ -3,8 +3,8 @@
 //! once, making, copying and deleting roles and giving them to members.
 
 use super::*;
-use icebreak_app_state::chat::{RoleAction, RoleChange, RoleDetail, RoleMember};
 use icebreak_app_state::state::server_settings::role_input::RoleInput;
+use icebreak_protocol::chat::{RoleAction, RoleChange, RoleDetail, RoleMember};
 
 /// What the window asks of this area.
 pub trait ServerSettingsRoleInputQueries {

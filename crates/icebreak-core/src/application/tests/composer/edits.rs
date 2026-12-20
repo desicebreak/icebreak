@@ -1,4 +1,5 @@
 use super::*;
+use icebreak_model::chat::{Attachment, Placement};
 
 #[test]
 fn failed_sends_keep_the_draft_and_newer_drafts_survive_confirmation() {
@@ -81,7 +82,7 @@ fn a_reply_mentions_its_author_unless_switched_off() {
     assert_eq!(body, "@silent hi", "Matrix has no silent messages");
     assert_eq!(
         options,
-        crate::chat::SendOptions {
+        icebreak_protocol::chat::SendOptions {
             quiet_reply: true,
             silent: false
         }
@@ -255,7 +256,7 @@ fn saving_an_empty_edit_asks_whether_to_delete_the_message() {
 fn an_empty_edit_of_a_message_with_files_is_saved_not_deleted() {
     let mut app = editing_app();
     let mut with_file = message("e:$file", true);
-    with_file.attachments.push(chat::Attachment {
+    with_file.attachments.push(Attachment {
         name: "a.png".into(),
         description: None,
         size: None,
@@ -263,7 +264,7 @@ fn an_empty_edit_of_a_message_with_files_is_saved_not_deleted() {
         dimensions: None,
         preview: None,
         preview_failed: false,
-        placement: chat::Placement::Message,
+        placement: Placement::Message,
         from_embed: false,
         gif: None,
         spoiler: false,

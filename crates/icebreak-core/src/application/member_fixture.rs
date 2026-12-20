@@ -3,15 +3,16 @@
 
 use std::sync::RwLock;
 
-use icebreak_discord::{
+use icebreak_discord_api::service::{SharedNames, Snapshot, Status};
+use icebreak_discord_proto::{
     marked::{MarkedServer, ServerMarks},
     message::Names,
     ready::{self, permission},
-    service::{SharedNames, Snapshot, Status},
 };
 use serde_json::json;
 
-use super::*;
+use crate::application::new_application;
+use icebreak_app_state::prelude::*;
 
 /// Alice, "1", is Staff in a server Owen, "99", owns. Her roles let her
 /// kick, ban, time out, rename and manage roles below Staff. Cara, a Lead,
@@ -89,7 +90,7 @@ pub fn member_server(alice: &[&str]) -> Application {
             marks: Arc::new(marks),
         }],
         friends: vec!["4".into()].into(),
-        friend_list: vec![icebreak_discord::service::Friend {
+        friend_list: vec![icebreak_discord_api::service::Friend {
             decoration: None,
             user_id: "4".into(),
             name: "Dave".into(),
@@ -106,7 +107,7 @@ pub fn member_server(alice: &[&str]) -> Application {
         voice: [(
             "12".to_owned(),
             vec![
-                icebreak_discord::service::VoiceMember {
+                icebreak_discord_api::service::VoiceMember {
                     joined: None,
                     user_id: "4".into(),
                     name: "Dave".into(),
@@ -122,7 +123,7 @@ pub fn member_server(alice: &[&str]) -> Application {
                     style: None,
                     tag: None,
                 },
-                icebreak_discord::service::VoiceMember {
+                icebreak_discord_api::service::VoiceMember {
                     joined: None,
                     user_id: "1".into(),
                     name: "Alice".into(),
@@ -208,7 +209,8 @@ pub fn with_clubs(app: &mut Application) {
             {"id": "60", "type": 0, "allow": bits(permission::CREATE_INSTANT_INVITE), "deny": "0"}]}],
     }))
     .unwrap();
-    let mut snapshot = icebreak_discord::service::Snapshot::clone(app.discord.as_ref().unwrap());
+    let mut snapshot =
+        icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap());
     let mut test = ready::Server::clone(&snapshot.servers[0]);
     test.put_role(&json!({"id": "10", "name": "@everyone", "position": 0,
         "permissions": bits(permission::VIEW_CHANNEL | permission::SEND_MESSAGES

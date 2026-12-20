@@ -8,7 +8,7 @@ mod preferences;
 mod session;
 mod settings;
 
-use crate::application::state::prelude::*;
+use icebreak_app_state::state::prelude::*;
 use {
     messages::ActionsMessages, overlays::ActionsOverlays, pickers::ActionsPickers,
     places::ActionsPlaces, preferences::ActionsPreferences, session::ActionsSession,

@@ -1,7 +1,7 @@
 //! The keyboard through the messages: Alt+Up from the composer, the arrows,
 //! Home and End, the menu's letters, Escape.
 
-use icebreak_core::application::Compose;
+use icebreak_app_state::Compose;
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::{press, preview};

@@ -130,7 +130,7 @@ fn a_server_tag_stays_out_of_the_user_and_profile_bodies() {
 fn a_theme_and_name_style_go_where_discords_editor_sends_them() {
     let (user, profile) = main_bodies(&ProfileChange {
         theme: Some(Some([0x112233, 0x445566])),
-        name_style: Some(Some(crate::chat::NameStyle::new(
+        name_style: Some(Some(icebreak_model::chat::NameStyle::new(
             4,
             2,
             &[0xff0000, 0x00ff00],

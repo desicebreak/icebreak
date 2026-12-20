@@ -32,9 +32,9 @@ pub const APP_ID: &str = "io.github.desicebreak.Icebreak";
 mod update;
 
 use anyhow::{Context, Result, bail};
-use icebreak_core::{cli, logging, runtime::BackgroundRuntime};
+use icebreak_core::{cli, logging};
 #[cfg(feature = "matrix")]
-use icebreak_core::{experiment, voice_demo};
+use icebreak_matrix::{experiment, voice_demo};
 #[cfg(feature = "desktop")]
 use relaunch::{relaunch, relaunch_program};
 
@@ -60,7 +60,7 @@ fn fix_mmap_threshold() {
 }
 
 fn main() -> Result<()> {
-    icebreak_core::startup::began();
+    icebreak_app_state::startup::began();
     fix_mmap_threshold();
     // SAFETY: this runs first in main, before Icebreak starts any other thread.
     unsafe { icebreak_core::legacy::adopt_environment() };
@@ -200,9 +200,10 @@ fn main() -> Result<()> {
     }
 }
 
-fn start_runtime() -> Result<BackgroundRuntime> {
+fn start_runtime() -> Result<icebreak_protocol::runtime::BackgroundRuntime> {
     icebreak_core::init_tls()?;
-    BackgroundRuntime::new().context("could not start background workers")
+    icebreak_protocol::runtime::BackgroundRuntime::new()
+        .context("could not start background workers")
 }
 
 fn log_link_notice((refused, unsupported): (Option<usize>, bool)) {
@@ -468,7 +469,7 @@ fn link_arguments(arguments: &mut Vec<String>) -> Vec<String> {
 /// A link as one word, when it names a place this Icebreak can open.
 fn written_link(link: &str) -> Option<String> {
     #[cfg(feature = "desktop")]
-    return icebreak_rune::link_to_open(link);
+    return icebreak_rune_kit::links::link_to_open(link);
     #[cfg(not(feature = "desktop"))]
     {
         let _ = link;

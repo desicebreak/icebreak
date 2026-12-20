@@ -6,11 +6,12 @@
 
 use crate::prelude::*;
 use crate::*;
-use icebreak_app_state::chat::Interaction;
 use icebreak_app_state::state::interactions::{
     CHECKBOX, CHECKBOX_GROUP, FILE_UPLOAD, InteractionModal, MOST_FILES, ModalField, NO_ANSWER,
     Pending, RADIO_GROUP, SelectChoice, SelectMenu, TEXT_INPUT, select_kind,
 };
+use icebreak_model::chat::{Beside, CardRow};
+use icebreak_protocol::chat::Interaction;
 use serde_json::Value;
 
 mod modals;
@@ -40,11 +41,11 @@ impl InteractionsActions for Application {
         let known = self.state.message(&item).is_some_and(|message| {
             message.cards.iter().any(|card| {
                 card.rows.iter().any(|row| match row {
-                    chat::CardRow::Buttons(buttons) => buttons.iter().any(|button| {
+                    CardRow::Buttons(buttons) => buttons.iter().any(|button| {
                         button.custom_id.as_deref() == Some(&custom_id) && !button.disabled
                     }),
-                    chat::CardRow::Text {
-                        beside: Some(chat::Beside::Button(button)),
+                    CardRow::Text {
+                        beside: Some(Beside::Button(button)),
                         ..
                     } => button.custom_id.as_deref() == Some(&custom_id) && !button.disabled,
                     _ => false,
@@ -69,7 +70,7 @@ impl InteractionsActions for Application {
             .iter()
             .flat_map(|card| &card.rows)
             .find_map(|row| match row {
-                chat::CardRow::Select {
+                CardRow::Select {
                     text,
                     disabled: false,
                     kind,

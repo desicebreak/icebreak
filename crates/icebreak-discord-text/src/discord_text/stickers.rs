@@ -2,7 +2,7 @@
 //! picker shows, and a sticker clicked.
 
 use super::*;
-use crate::chat::{Sticker, StickerCollection};
+use icebreak_model::chat::{Sticker, StickerCollection};
 
 /// The largest sticker picture the picker downloads: a sticker is a PNG,
 /// APNG or GIF under 512 KiB, or a Lottie animation of JSON under 2 MiB.
@@ -137,9 +137,9 @@ async fn sticker_picture(discord: &Discord, url: &str) -> Option<Picture> {
     tokio::task::spawn_blocking(move || {
         // Only a Lottie sticker's address reaches ThorVG's parser.
         if lottie {
-            crate::chat::decode_lottie(&data, size, size)
+            icebreak_media::decoders::decode_lottie(&data, size, size)
         } else {
-            crate::chat::decode_picture(&data, size, size)
+            icebreak_media::decoders::decode_picture(&data, size, size)
         }
     })
     .await

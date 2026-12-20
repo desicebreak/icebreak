@@ -4,7 +4,7 @@
 
 use crate::message_keys::WindowMessageKeys;
 use crate::reactions::WindowReactions;
-use icebreak_core::application::Action;
+use icebreak_app_state::Action;
 use icebreak_rune_kit::times::WindowTimes2;
 use rune::{El, TextEdit, Tx};
 

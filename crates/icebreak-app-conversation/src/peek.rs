@@ -33,7 +33,7 @@ impl PeekActions for Application {
             let messages = self.samples.get(&room).map(|samples| {
                 let newest = &samples[samples
                     .len()
-                    .saturating_sub(icebreak_app_state::chat::PEEK_MESSAGES)..];
+                    .saturating_sub(icebreak_model::chat::PEEK_MESSAGES)..];
                 Ok(newest.iter().map(|message| (**message).clone()).collect())
             });
             self.state.peek = messages.map(|messages| Peek {

@@ -1,10 +1,8 @@
 //! Quick Switcher (`Ctrl+K`) modal driven by `AppState::switcher` and
 //! `AppState::switcher_places()`.
 
-use icebreak_core::{
-    application::{Action, AppState, Place},
-    i18n::tr,
-};
+use icebreak_app_state::{Action, AppState, Place};
+use icebreak_text::i18n::tr;
 use rune::{El, ScrollSpec, TextEdit, col, row, text, text_input};
 
 use icebreak_rune_kit::widgets::{Kind, button, count_pill};

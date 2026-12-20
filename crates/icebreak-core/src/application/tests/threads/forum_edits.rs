@@ -1,13 +1,12 @@
 use super::*;
+use icebreak_app_conversation::default_thread_name;
 
 #[test]
 #[cfg(feature = "discord")]
 fn forum_post_edits_validate_permissions_and_only_change_the_selected_field() {
-    use chat::ThreadEdit;
-    use icebreak_discord::{
-        ready,
-        service::{Snapshot, Status},
-    };
+    use icebreak_discord_api::service::{Snapshot, Status};
+    use icebreak_discord_proto::ready;
+    use icebreak_model::chat::ThreadEdit;
     const POST: &str = "discord:10:45";
     let mut app = connected();
     let snapshot = |user: &str, archived: bool| {
@@ -42,7 +41,7 @@ fn forum_post_edits_validate_permissions_and_only_change_the_selected_field() {
         tags: vec![],
         offset: 0,
         result: Ok((
-            vec![chat::ListedThread {
+            vec![icebreak_model::chat::ListedThread {
                 room: POST.into(),
                 ..Default::default()
             }],
@@ -54,8 +53,8 @@ fn forum_post_edits_validate_permissions_and_only_change_the_selected_field() {
     assert_eq!(app.state.channel_dialog.as_ref().unwrap().name, "Old title");
     assert!(matches!(
         app.dispatch(Action::SaveChannel {
-            kind: chat::ChannelKind::Text,
-            settings: chat::ChannelSettings { name: "  Keep My Case  ".into(), ..Default::default() },
+            kind: icebreak_model::chat::ChannelKind::Text,
+            settings: icebreak_model::chat::ChannelSettings { name: "  Keep My Case  ".into(), ..Default::default() },
         }).as_slice(),
         [Effect::Backend(Command::Discord(DiscordCommand::EditThread {
             room, edit: ThreadEdit::Name(name),
@@ -93,16 +92,19 @@ fn forum_post_edits_validate_permissions_and_only_change_the_selected_field() {
     assert!(!choices.contains(&MenuChoice::EditThread));
 
     let forum = app.state.forum.as_mut().unwrap();
-    forum.list.archived.push(chat::ListedThread {
-        room: POST.into(),
-        archived: true,
-        ..Default::default()
-    });
+    forum
+        .list
+        .archived
+        .push(icebreak_model::chat::ListedThread {
+            room: POST.into(),
+            archived: true,
+            ..Default::default()
+        });
     forum.starters.insert(POST.into(), None);
     app.dispatch(ask(ChannelAsk::Delete(POST.into())));
     app.dispatch(Action::SaveChannel {
-        kind: chat::ChannelKind::Text,
-        settings: chat::ChannelSettings::default(),
+        kind: icebreak_model::chat::ChannelKind::Text,
+        settings: icebreak_model::chat::ChannelSettings::default(),
     });
     app.apply(Event::ChannelSaved(Ok(None)));
     let forum = app.state.forum.as_ref().unwrap();
@@ -113,12 +115,10 @@ fn forum_post_edits_validate_permissions_and_only_change_the_selected_field() {
 #[test]
 #[cfg(feature = "discord")]
 fn reopening_a_public_thread_checks_send_permissions_and_lock_instead_of_membership() {
-    use icebreak_discord::{
-        ready::{
-            self,
-            permission::{SEND_MESSAGES, SEND_MESSAGES_IN_THREADS, VIEW_CHANNEL},
-        },
-        service::{Snapshot, Status},
+    use icebreak_discord_api::service::{Snapshot, Status};
+    use icebreak_discord_proto::ready::{
+        self,
+        permission::{SEND_MESSAGES, SEND_MESSAGES_IN_THREADS, VIEW_CHANNEL},
     };
     let mut app = connected();
     let snapshot = |locked: bool, send: u64| {
@@ -175,11 +175,9 @@ fn a_threads_default_name_is_discords() {
 #[test]
 #[cfg(feature = "discord")]
 fn a_forum_shows_its_posts_as_discords_client_does() {
-    use chat::{ListedThread, PostStarter};
-    use icebreak_discord::{
-        ready::{self, permission},
-        service::{Snapshot, Status},
-    };
+    use icebreak_discord_api::service::{Snapshot, Status};
+    use icebreak_discord_proto::ready::{self, permission};
+    use icebreak_model::chat::{ListedThread, PostStarter};
     let bits = |bits: u64| bits.to_string();
     let post = |id: &str, name: &str, last: &str, flags: u64, tags: &[&str]| {
         serde_json::json!({

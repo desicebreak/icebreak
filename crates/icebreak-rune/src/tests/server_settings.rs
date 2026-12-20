@@ -2,13 +2,11 @@
 //! pages' fields following the core both ways, the bar and its nudge,
 //! Escape's order, Members' rows and Bans' dialog.
 
-use icebreak_core::{
-    application::{
-        BansPage, MembersPage, PersonAsk, PersonDialog, PictureEdit, ProfilePage, ServerSettings,
-        SettingsPage,
-    },
-    chat::{Ban, ListedMember, RoleMember, ServerProfile, SettingsSection},
+use icebreak_app_state::{
+    BansPage, MembersPage, PersonAsk, PersonDialog, PictureEdit, ProfilePage, ServerSettings,
+    SettingsPage,
 };
+use icebreak_protocol::chat::{Ban, ListedMember, RoleMember, ServerProfile, SettingsSection};
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::{press, preview};

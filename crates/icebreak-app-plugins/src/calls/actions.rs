@@ -54,7 +54,7 @@ pub trait PluginsCallsActions {
     /// `discord.set_mute`'s length of time, as the application mutes with: the
     /// wire carries it as a plugin's call does, and the room's own switch takes
     /// this application's.
-    fn plugin_muting(mute: icebreak_plugin_api::call::Mute) -> icebreak_app_state::chat::Muting;
+    fn plugin_muting(mute: icebreak_plugin_api::call::Mute) -> icebreak_model::chat::Muting;
     /// Pauses a server's invites, or resumes them, as Security Actions does.
     fn plugin_pause_invites(
         &self,
@@ -280,9 +280,9 @@ impl PluginsCallsActions for Application {
         self.ready_for_discord()?;
         let text = text.trim().to_owned();
         let emoji = emoji.filter(|emoji| !emoji.is_empty());
-        let command = |status: Option<icebreak_app_state::chat::CustomStatus>| {
+        let command = |status: Option<icebreak_model::chat::CustomStatus>| {
             AppEffect::Backend(Command::Discord(
-                icebreak_app_state::chat::DiscordCommand::SetCustomStatus(status),
+                icebreak_protocol::chat::DiscordCommand::SetCustomStatus(status),
             ))
         };
         if text.is_empty() && emoji.is_none() {
@@ -298,16 +298,14 @@ impl PluginsCallsActions for Application {
             }
             emoji => (emoji, None),
         };
-        Ok(vec![command(Some(
-            icebreak_app_state::chat::CustomStatus {
-                text,
-                emoji,
-                emoji_id,
-                expires_at_ms: clear_after.map(|seconds| {
-                    icebreak_app_state::clock::now_ms().saturating_add(seconds.saturating_mul(1000))
-                }),
-            },
-        ))])
+        Ok(vec![command(Some(icebreak_model::chat::CustomStatus {
+            text,
+            emoji,
+            emoji_id,
+            expires_at_ms: clear_after.map(|seconds| {
+                icebreak_text::clock::now_ms().saturating_add(seconds.saturating_mul(1000))
+            }),
+        }))])
     }
 
     fn plugin_compose(
@@ -337,12 +335,12 @@ impl PluginsCallsActions for Application {
         })
     }
 
-    fn plugin_muting(mute: icebreak_plugin_api::call::Mute) -> icebreak_app_state::chat::Muting {
+    fn plugin_muting(mute: icebreak_plugin_api::call::Mute) -> icebreak_model::chat::Muting {
         match mute {
-            icebreak_plugin_api::call::Mute::Off => icebreak_app_state::chat::Muting::Off,
-            icebreak_plugin_api::call::Mute::Always => icebreak_app_state::chat::Muting::Always,
+            icebreak_plugin_api::call::Mute::Off => icebreak_model::chat::Muting::Off,
+            icebreak_plugin_api::call::Mute::Always => icebreak_model::chat::Muting::Always,
             icebreak_plugin_api::call::Mute::Minutes(minutes) => {
-                icebreak_app_state::chat::Muting::Minutes(minutes)
+                icebreak_model::chat::Muting::Minutes(minutes)
             }
         }
     }
@@ -365,15 +363,15 @@ impl PluginsCallsActions for Application {
         } else {
             offered[offered.len() - 1]
         };
-        if !self.may(server, icebreak_app_state::chat::Permission::ManageServer) {
+        if !self.may(server, icebreak_model::chat::Permission::ManageServer) {
             return Err(format!(
                 "you don't have Manage Server in {server}, so a plugin can't pause its invites"
             ));
         }
         Ok(vec![AppEffect::Backend(Command::Discord(
-            icebreak_app_state::chat::DiscordCommand::Invites {
+            icebreak_protocol::chat::DiscordCommand::Invites {
                 server: server.to_owned(),
-                action: icebreak_app_state::chat::InvitesAction::Pause {
+                action: icebreak_protocol::chat::InvitesAction::Pause {
                     invites,
                     dms,
                     hours,
@@ -399,9 +397,9 @@ impl PluginsCallsActions for Application {
             icebreak_discord_text::discord_text::expressions::read_emoji,
         )?;
         Ok(vec![AppEffect::Backend(Command::Discord(
-            icebreak_app_state::chat::DiscordCommand::Emoji {
+            icebreak_protocol::chat::DiscordCommand::Emoji {
                 server: server.to_owned(),
-                action: icebreak_app_state::chat::EmojiAction::Upload { name, picture },
+                action: icebreak_protocol::chat::EmojiAction::Upload { name, picture },
             },
         ))])
     }
@@ -435,10 +433,10 @@ impl PluginsCallsActions for Application {
             icebreak_discord_text::discord_text::expressions::read_sticker,
         )?;
         Ok(vec![AppEffect::Backend(Command::Discord(
-            icebreak_app_state::chat::DiscordCommand::Stickers {
+            icebreak_protocol::chat::DiscordCommand::Stickers {
                 server: server.to_owned(),
-                action: Box::new(icebreak_app_state::chat::StickerAction::Upload {
-                    form: icebreak_app_state::chat::StickerForm {
+                action: Box::new(icebreak_protocol::chat::StickerAction::Upload {
+                    form: icebreak_protocol::chat::StickerForm {
                         name,
                         tags: tags.trim().to_owned(),
                         description: description.trim().to_owned(),
@@ -501,7 +499,7 @@ impl PluginsCallsActions for Application {
                 }
             }
         }
-        let folder = root.join(icebreak_app_state::clock::now_ms().to_string());
+        let folder = root.join(icebreak_text::clock::now_ms().to_string());
         std::fs::create_dir_all(&folder)
             .map_err(|error| format!("couldn't keep the plugin's files: {error}"))?;
         made.into_iter()
@@ -527,9 +525,9 @@ impl PluginsCallsActions for Application {
     ) -> Result<Vec<AppEffect>, String> {
         // The plugin's files, read the way a file the person adds is, in
         // place of whatever the person had staged, which waits for them.
-        let staged: Vec<icebreak_app_state::chat::Staged> = files
+        let staged: Vec<icebreak_model::chat::Staged> = files
             .into_iter()
-            .map(|path| icebreak_app_state::chat::Staged::read(path, PLUGIN_FILE_LIMIT))
+            .map(|path| icebreak_model::chat::Staged::read(path, PLUGIN_FILE_LIMIT))
             .collect::<Result<_, _>>()?;
         let saved_files = self.state.staged.remove(room);
         if !staged.is_empty() {

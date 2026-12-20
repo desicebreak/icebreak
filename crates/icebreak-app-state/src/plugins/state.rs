@@ -22,9 +22,9 @@ use icebreak_plugin_api::manifest::CommandDecl;
 use icebreak_plugin_api::message::PluginStatus;
 use serde_json::Value;
 
-use crate::plugins::bridge;
-pub use crate::plugins::bridge::messages::{AppCall, MadeFile, Notice, PreSend};
-use crate::plugins::settings;
+use icebreak_plugins::bridge;
+pub use icebreak_plugins::bridge::messages::{AppCall, MadeFile, Notice, PreSend};
+use icebreak_plugins_ui::settings;
 
 /// Everything the application knows about plugins.
 pub struct PluginState {
@@ -41,7 +41,7 @@ pub struct PluginState {
     /// publishing is the application's side of it.
     world: Arc<crate::plugins::world::World>,
     /// What the person has allowed, which the gate asks and a page answers.
-    grants: Arc<crate::plugins::grants::Grants>,
+    grants: Arc<icebreak_plugins_store::grants::Grants>,
     /// The plugins' settings, written on a thread of its own so the interface
     /// never waits on the disk. A change is also handed to the instance that
     /// asked to hear of one, which is how a setting takes effect with no
@@ -56,7 +56,7 @@ pub struct PluginState {
     identities: crate::plugins::identity::Identities,
     /// What plugins made of the code blocks on screen, kept by each block's own
     /// content hash so the same snippet twice is one answer.
-    code_blocks: crate::plugins::code_block::CodeBlocks,
+    code_blocks: icebreak_plugins_store::code_block::CodeBlocks,
     /// The presences the open room\'s members were last said to have, so a
     /// member list that arrives again reports only who moved.
     presences: crate::plugins::presence::Presences,
@@ -67,10 +67,10 @@ pub struct PluginState {
     pub web_pictures: WebPictures,
     /// Notifications held while the plugins that gate them answer: the
     /// chain's id, the notification, and whether Do Not Disturb held it.
-    pub held_alerts: Vec<(u64, crate::chat::Alert, bool)>,
+    pub held_alerts: Vec<(u64, icebreak_protocol::chat::Alert, bool)>,
     /// Plugins' own notifications (`notify.send`) held while the plugins
     /// that gate toasts answer: the chain's id and the notification.
-    pub held_toasts: Vec<(u64, crate::chat::Alert)>,
+    pub held_toasts: Vec<(u64, icebreak_protocol::chat::Alert)>,
     /// Activities held while `activity_pre_publish` answers: the chain's id,
     /// the session's, and the activities as they were.
     pub held_presence: Vec<(u64, u64, serde_json::Value)>,
@@ -80,7 +80,7 @@ pub struct PluginState {
     /// This run's safe-mode record (`crate::plugins::safe_mode`): which
     /// plugins are on and what changed, for the next start to read if this
     /// one doesn't close properly. None until the application begins it.
-    session: Option<crate::plugins::safe_mode::Session>,
+    session: Option<icebreak_plugins_store::safe_mode::Session>,
 }
 
 /// What a picture from the web is while a drawing shows it.
@@ -88,7 +88,7 @@ pub struct PluginState {
 pub enum WebPictureState {
     /// Asked for; the cell shows its placeholder.
     Loading,
-    Ready(Arc<icebreak_plugins::web_picture::WebPicture>),
+    Ready(Arc<icebreak_plugins_ui::web_picture::WebPicture>),
     /// It couldn't be fetched or read; the cell shows its words.
     Failed,
 }
@@ -210,7 +210,7 @@ impl PluginState {
             bridge::Host {
                 tasks: Arc::new(crate::plugins::tasks::Tasks::default()),
                 // The helper's own words are the application's log.
-                stderr: || icebreak_plugins::spawn::Stderr::from_log(crate::plugins::log_file()),
+                stderr: || icebreak_plugins_spawn::Stderr::from_log(crate::plugins::log_file()),
             },
             as_wire,
         )?;
@@ -218,16 +218,16 @@ impl PluginState {
         // socket, because the helper has neither a person to ask nor a client
         // to open one with; until it is installed here, every `http.fetch`
         // answers `unsupported` and no plugin can reach the network at all.
-        let grants = Arc::new(crate::plugins::grants::Grants::load(
+        let grants = Arc::new(icebreak_plugins_store::grants::Grants::load(
             data_dir.join("grants.toml"),
         )?);
         let gate = Arc::new(
-            crate::plugins::network::NetworkGate::new(
+            icebreak_plugins_store::network::NetworkGate::new(
                 Arc::clone(&grants),
-                Arc::new(crate::plugins::transport::PinnedTransport),
+                Arc::new(icebreak_plugins_store::transport::PinnedTransport),
                 data_dir.join("plugins-http"),
             )
-            .with_resolver(Arc::new(crate::plugins::network::SystemResolver)),
+            .with_resolver(Arc::new(icebreak_plugins_store::network::SystemResolver)),
         );
         bridge.install_network(gate);
         // `media.get` reads the picture store and nothing else, so a build with
@@ -243,7 +243,7 @@ impl PluginState {
             settings: settings::Store::new(data_dir.join("plugins")),
             refused: BTreeMap::new(),
             identities: crate::plugins::identity::Identities::default(),
-            code_blocks: crate::plugins::code_block::CodeBlocks::default(),
+            code_blocks: icebreak_plugins_store::code_block::CodeBlocks::default(),
             presences: crate::plugins::presence::Presences::default(),
             roster: crate::plugins::presence::Roster::default(),
             web_pictures: WebPictures::default(),
@@ -316,7 +316,7 @@ mod web_picture_tests {
         pictures.ask(PLUGIN, COVER);
         pictures.arrived(PLUGIN, COVER, WebPictureState::Failed);
         assert!(pictures.retry(PLUGIN, COVER));
-        let picture = std::sync::Arc::new(icebreak_plugins::web_picture::WebPicture {
+        let picture = std::sync::Arc::new(icebreak_plugins_ui::web_picture::WebPicture {
             width: 1,
             height: 1,
             rgba: vec![0; 4],

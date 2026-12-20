@@ -2,16 +2,13 @@
 
 use std::sync::Arc;
 
-use icebreak_core::{
-    application::{Action, Navigation},
-    chat::Event,
-    icebreak_discord::{
-        self,
-        marked::{MarkedServer, ServerMarks},
-        ready::permission,
-        service::{Snapshot, Status},
-    },
+use icebreak_app_state::{Action, Navigation};
+use icebreak_discord_api::service::{Snapshot, Status};
+use icebreak_discord_proto::{
+    marked::{MarkedServer, ServerMarks},
+    ready::permission,
 };
+use icebreak_protocol::chat::Event;
 use rune::Runtime;
 
 use super::preview;
@@ -22,7 +19,7 @@ use crate::window::Window;
 fn with_server() -> Runtime<Window> {
     let mut runtime = preview();
     let bits = |bits: u64| bits.to_string();
-    let server = icebreak_discord::ready::server(&serde_json::json!({
+    let server = icebreak_discord_proto::ready::server(&serde_json::json!({
         "id": "10", "owner_id": "1",
         "properties": {"name": "Test"},
         "roles": [

@@ -60,10 +60,10 @@ pub(in super::super) fn chat_profile(
             .into_iter()
             .map(|(id, name, color)| ProfileRole { id, name, color })
             .collect(),
-        created: Some(crate::clock::profile_day(profile.created / 1000)),
+        created: Some(icebreak_text::clock::profile_day(profile.created / 1000)),
         joined: profile
             .joined
-            .map(|ms| crate::clock::profile_day(ms / 1000)),
+            .map(|ms| icebreak_text::clock::profile_day(ms / 1000)),
         // The server whose date `joined` is, drawn beside it.
         server_name: server
             .filter(|_| profile.joined.is_some())
@@ -113,20 +113,22 @@ pub(in super::super) fn chat_profile(
                 name: connection.name,
                 verified: connection.verified,
                 url: connection.url,
-                since: connection.since.map(|ms| crate::clock::day(ms / 1000)),
+                since: connection
+                    .since
+                    .map(|ms| icebreak_text::clock::day(ms / 1000)),
             })
             .collect(),
         widgets: profile
             .widgets
             .into_iter()
-            .map(|widget| crate::chat::ProfileWidget {
+            .map(|widget| icebreak_model::chat::ProfileWidget {
                 title: widget.title,
                 application: widget.application,
                 lists_games: widget.lists_games,
                 games: widget
                     .games
                     .into_iter()
-                    .map(|game| crate::chat::ProfileGame {
+                    .map(|game| icebreak_model::chat::ProfileGame {
                         id: game.id,
                         name: game.name,
                         icon: game.icon,
@@ -136,10 +138,12 @@ pub(in super::super) fn chat_profile(
                     .collect(),
             })
             .collect(),
-        wishlist_place: profile.wishlist.map(|place| crate::chat::WishlistPlace {
-            id: place.id,
-            private: place.private,
-        }),
+        wishlist_place: profile
+            .wishlist
+            .map(|place| icebreak_model::chat::WishlistPlace {
+                id: place.id,
+                private: place.private,
+            }),
         // Each tab of the full profile asks for its own when it opens.
         wishlist: Default::default(),
         board_asked: false,
@@ -246,7 +250,7 @@ pub(in super::super) fn chat_card(
                     custom_id: custom_id.clone(),
                     options: options
                         .iter()
-                        .map(|option| crate::chat::CardOption {
+                        .map(|option| icebreak_model::chat::CardOption {
                             label: option.label.clone(),
                             value: option.value.clone(),
                             description: option.description.clone(),

@@ -2,11 +2,9 @@
 //! offers, the full profile's tabs, the mutual counts and the words of an
 //! empty or waiting tab, as Discord's client words them.
 
-use icebreak_core::{
-    application::{AppState, ProfileView, Relation},
-    chat::{Profile, Wishlist, WishlistItem},
-    i18n::{self, tr},
-};
+use icebreak_app_state::{AppState, ProfileView, Relation};
+use icebreak_model::chat::{Profile, Wishlist, WishlistItem};
+use icebreak_text::i18n::{self, tr};
 
 /// The full profile's tabs, in Discord's order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -163,13 +161,13 @@ pub fn friends_since(state: &AppState, profile: &Profile) -> String {
         .iter()
         .find(|friend| friend.id == profile.id)
         .and_then(|friend| friend.since)
-        .map(|ms| icebreak_core::clock::profile_day(ms / 1000))
+        .map(|ms| icebreak_text::clock::profile_day(ms / 1000))
         .unwrap_or_default()
 }
 
 /// How long ago a time in Unix milliseconds was, as the Activity tab says it.
 pub fn time_ago(at: u64) -> String {
-    let minutes = icebreak_core::clock::now_ms().saturating_sub(at) / 60_000;
+    let minutes = icebreak_text::clock::now_ms().saturating_sub(at) / 60_000;
     match minutes {
         0 => tr("Just now").to_owned(),
         1..60 => i18n::fill(tr("{}m ago"), &[&minutes]),
@@ -247,7 +245,7 @@ pub fn voice_spot<'a>(state: &'a AppState, person: &str) -> Option<(&'a str, &'a
 /// wishlist's items and what was done lately.
 pub fn pictures(profile: &Profile) -> impl Iterator<Item = &str> {
     let wishlist: &[WishlistItem] = match &profile.wishlist {
-        icebreak_core::chat::Wishlist::Loaded(items) => items,
+        icebreak_model::chat::Wishlist::Loaded(items) => items,
         _ => &[],
     };
     profile

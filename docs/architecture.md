@@ -7,9 +7,11 @@ window. The root `icebreak` package is the executable: the command-line entry
 point and what the desktop gives the window that Rune doesn't (links, starting
 at sign-in, keybinds, updates, the icons' artwork).
 [`crates/icebreak-core`](../crates/icebreak-core) holds application behavior and the
-native Matrix, Discord and voice backend. It re-exports the crates cut out of it
-under their old module paths, so the window and the other crates name
-`icebreak_core::chat::X` wherever the type lives.
+native Matrix, Discord and voice backend: the assembler, with `dispatch`, `apply`, the
+runners and `install`. It re-exports nothing; every other crate names the crate that
+holds a type (`icebreak_model::chat::X`, `icebreak_app_state::Action`). The window
+crates need core only for what core itself defines (see
+[the window's edges](client/structure.md)).
 [`crates/icebreak-text`](../crates/icebreak-text) is the text the app reads and writes, a
 leaf below core: Discord's and Matrix's Markdown, links and mentions, the clock and
 the translated strings, with the build step that compiles the catalogues.
@@ -58,32 +60,31 @@ encrypted rooms and their timelines (`chat.rs`), and MatrixRTC calls over LiveKi
 the LiveKit bindings they sit on, so no other crate waits for them. It sits above
 the model, protocol, audio and media crates. The chat actor in core drives it
 through `chat::Matrix` and gives it the voice worker as a `chat::VoiceControl`;
-core re-exports `calls`, `experiment`, `session` and `voice_demo` at their old
-paths. `live_fixtures.rs` makes the disposable accounts and rooms the live tests
+`live_fixtures.rs` makes the disposable accounts and rooms the live tests
 need, here and in core.
 [`crates/icebreak-app-state`](../crates/icebreak-app-state) is the application's state: `Application`, `AppState`,
 `Action` and `Effect`, every area's state types and what reads them, the hook tables
 (`Driver`, `AdminTaps`, `PluginTaps`) and, with plugins, the session's plugin state
 (`plugins/`, which `PluginState` and the world a plugin reads need below the state). It
-also names the layers below it under the paths the application's code uses (`chat`,
-`voice`, `clock`, `discord`, …), so the area crates import them from it. Above it
+has a `prelude` of the type names every area uses, and `timestamps` (the clock's
+12/24-hour choice and the timestamps in rendered text). Above it
 [`icebreak-app-conversation`](../crates/icebreak-app-conversation)
 holds the conversation area's `XQueries` and `XActions` traits and impls; above that,
 side by side, [`icebreak-app-admin`](../crates/icebreak-app-admin),
 [`icebreak-app-account`](../crates/icebreak-app-account) and
 [`icebreak-app-expressions`](../crates/icebreak-app-expressions); above those,
 only in a build with plugins, [`icebreak-app-plugins`](../crates/icebreak-app-plugins) is
-the application's side of the plugin system. Core holds `dispatch` and `apply`, the
-sync of the Discord snapshot, the runners and the tests that drive them, and
-re-exports every area under `icebreak_core::application::`.
+the application's side of the plugin system. Each area crate has its own `prelude`
+(its traits, with those of the areas below it). Core holds `dispatch` and `apply`, the
+sync of the Discord snapshot, the runners and the tests that drive them, and the
+traits of its own (`DiscordLinking`, `DiscordFriends`, `DiscordSnapshots`).
 [`crates/icebreak-themes`](../crates/icebreak-themes) holds the themes: the window's
 colours as data, themes as packages and the template `icebreak theme new`
 writes. It builds on core, which does not name it; the window reaches it as
 `icebreak_themes`.
-[`crates/icebreak-discord`](../crates/icebreak-discord) is the Discord facade: it
-re-exports the three crates that hold the Discord protocol, so
-`icebreak_discord::x` names each module wherever it lives, and it keeps the
-fake-server tests. [`icebreak-discord-proto`](../crates/icebreak-discord-proto)
+[`crates/icebreak-discord`](../crates/icebreak-discord) has no library any more: it
+keeps the fake-server tests and the probes (`icebreak-discord-probe`) of the three crates
+that hold the Discord protocol. [`icebreak-discord-proto`](../crates/icebreak-discord-proto)
 holds what Discord says (payload and data types, the HTTP client's setup, the
 gateway's WebSocket) and the account's `Snapshot`, on top of `icebreak-model`;
 [`icebreak-discord-voice-net`](../crates/icebreak-discord-voice-net) is voice's
@@ -97,9 +98,8 @@ it lists (`discord`), linking the account (`discord_link`) and the network setti
 (`discord_voice`, `discord_audio`, `discord_video`), the soundboard, and voice messages and
 their recorder. Both build on the Discord crates above and on the audio, media and
 protocol crates, and depend on no core; text uses voice for its voice messages. The
-backend runner and the voice runner in core start them directly, and core keeps
-`icebreak_core::discord_text` and the other old paths as `pub use`s. They are not in the
-`icebreak-discord` facade, which the audio and media crates sit below.
+backend runner and the voice runner in core start them directly. The audio and media
+crates sit below the three Discord protocol crates.
 [`crates/icebreak-rune`](../crates/icebreak-rune) is the window, written in
 [Rune](https://github.com/anomalyco/rune); see [the client](client/README.md). It is the
 assembler: the window's `view`, `setup` and `poll`, the desktop around it, and the Escape
@@ -119,11 +119,12 @@ entry point Android loads, with Discord and no desktop around it, and the
 Kotlin activity that hands it the app's folder; see
 [Android](building.md#android).
 [`crates/icebreak-plugin-api`](../crates/icebreak-plugin-api) holds the wire types
-Icebreak and the plugin helper both build,
-[`crates/icebreak-plugins`](../crates/icebreak-plugins) holds the plugin system's
-own knowledge — manifests, the store and marketplace, permissions, the network
-gate and what the Plugins page shows — split over three crates it re-exports
-(`icebreak-plugins-store`, `icebreak-plugins-spawn` and `icebreak-plugins-ui`), and
+Icebreak and the plugin helper both build. The plugin system's own knowledge —
+manifests, the store and marketplace, permissions, the network gate and what the
+Plugins page shows — is in three crates (`icebreak-plugins-store`,
+`icebreak-plugins-spawn` and `icebreak-plugins-ui`), and
+[`crates/icebreak-plugins`](../crates/icebreak-plugins) keeps the `bridge` to the
+helper and the `view`.
 [`crates/icebreak-plugin-host`](../crates/icebreak-plugin-host) is the last: it
 builds `icebreak-plugins`, a process that runs plugins and nothing else, as
 [plugins](plugins/README.md) describes.
@@ -151,7 +152,7 @@ lists them. The menus a right click opens are in `crates/icebreak-rune-people/sr
 screens are built from are `crates/icebreak-rune-kit/src/widgets.rs`. The root crate's `src/` holds
 `main.rs` and one module per part of the desktop that Rune doesn't give,
 which `desktop.rs` hands the window as its desktop:
-`icebreak_core::desktop::Desktop`.
+`icebreak_protocol::desktop::Desktop`.
 
 The Discord connection is `crates/icebreak-discord-api/src/service/mod.rs`, with its
 parts in `service/`: `tracker/` keeps the account's servers, voice, DMs,
@@ -348,9 +349,7 @@ crash asks), `crates/icebreak-plugins-ui/` (`lib.rs` reads a manifest,
 page and its widgets show) and `crates/icebreak-plugins-spawn/` (it finds the
 helper's binary and builds its sandbox, with the Windows AppContainer code). The
 ui crate builds on the store; neither names the other back.
-`crates/icebreak-plugins/` re-exports all three under their old paths, so
-`icebreak_plugins::store` and the rest still resolve. `bridge/` and `view.rs` are
-that crate's own: it owns the helper's pipes as one Tokio task and
+`crates/icebreak-plugins/` holds `bridge/` and `view.rs`: it owns the helper's pipes as one Tokio task and
 turns frames into events, because what crosses the pipe is a plugin's business.
 The two things it can't give itself are the application's, and it asks for them
 by trait: `bridge/tasks.rs` is the runtime its work runs on, `bridge/world.rs` the

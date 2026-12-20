@@ -148,8 +148,8 @@ impl SoundSlot {
     }
 
     /// The Icebreak sound it replaces, if it's one.
-    pub fn app_sound(self) -> Option<icebreak_core::sounds::Sound> {
-        use icebreak_core::sounds::Sound;
+    pub fn app_sound(self) -> Option<icebreak_audio::sounds::Sound> {
+        use icebreak_audio::sounds::Sound;
         Some(match self {
             Self::Join => Sound::Join,
             Self::Leave => Sound::Leave,
@@ -170,7 +170,7 @@ impl SoundSlot {
     }
 
     /// The slot that replaces an Icebreak sound.
-    pub fn of_sound(sound: icebreak_core::sounds::Sound) -> Self {
+    pub fn of_sound(sound: icebreak_audio::sounds::Sound) -> Self {
         Self::ALL
             .into_iter()
             .find(|slot| slot.app_sound() == Some(sound))

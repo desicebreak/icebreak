@@ -4,7 +4,7 @@
 //! a server by an invite does.
 
 use crate::*;
-use icebreak_app_state::chat::EventPreview;
+use icebreak_protocol::chat::EventPreview;
 
 #[doc(hidden)]
 pub trait ScheduledEventActions {

@@ -5,10 +5,8 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use icebreak_core::{
-    application::{AppState, Navigation},
-    chat::ChatRoom,
-};
+use icebreak_app_state::{AppState, Navigation};
+use icebreak_model::chat::ChatRoom;
 
 /// One row of the sidebar: a category's heading or a room.
 pub enum Row {

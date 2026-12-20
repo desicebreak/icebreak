@@ -285,7 +285,7 @@ fn a_decoration_the_plugin_takes_back_leaves_the_row() {
     );
 
     // As the interface applies them: hidden, then shown again.
-    let mut drawn = slots::Slots::new(vec![crate::ui::PluginName {
+    let mut drawn = slots::Slots::new(vec![icebreak_plugins_ui::ui::PluginName {
         id: plugin.to_string(),
         name: "Filter".into(),
     }]);

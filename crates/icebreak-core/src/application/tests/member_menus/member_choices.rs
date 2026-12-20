@@ -228,7 +228,7 @@ fn moderation_asks_first_with_a_reason() {
         ask: PersonAsk::Timeout,
     });
     app.dispatch(Action::ChoosePersonOption(3));
-    let before = icebreak_app_state::clock::now_ms();
+    let before = icebreak_text::clock::now_ms();
     let MemberChange::Timeout {
         until_ms: Some(until),
         reason,

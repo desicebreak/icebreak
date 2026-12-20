@@ -3,12 +3,10 @@
 //! delete, and the upload dialog.
 
 use crate::server_settings::state::WindowServerSettingsState;
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{Action, EmojiInput, EmojiPage, ExpressionRules, ServerSettings},
-    chat::{ServerEmoji, ServerPicture},
-    i18n::{fill, tr, trn},
-};
+use icebreak_app_admin::prelude::*;
+use icebreak_app_state::{Action, EmojiInput, EmojiPage, ExpressionRules, ServerSettings};
+use icebreak_protocol::chat::{ServerEmoji, ServerPicture};
+use icebreak_text::i18n::{fill, tr, trn};
 use rune::{El, col, el, row, text};
 
 use super::over;

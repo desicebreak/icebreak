@@ -2,7 +2,8 @@
 //! (the behaviour is in the conversation area; this file holds the types)
 
 use super::*;
-use crate::chat::{ForumTag, ListedThread, PostStarter};
+use icebreak_model::chat::ShownEmoji;
+use icebreak_model::chat::{ForumTag, ListedThread, PostStarter};
 use std::collections::HashMap;
 use threads::ThreadList;
 
@@ -78,7 +79,7 @@ pub struct ForumInfo {
     /// A post must take one of its tags.
     pub require_tag: bool,
     /// The emoji a post without reactions offers.
-    pub reaction: Option<chat::ShownEmoji>,
+    pub reaction: Option<ShownEmoji>,
 }
 
 impl ForumView {

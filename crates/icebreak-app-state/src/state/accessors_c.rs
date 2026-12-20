@@ -1,6 +1,7 @@
 //! Reading `AppState`: what the window and the areas ask of it.
 
 use super::*;
+use icebreak_model::chat::{Friend, MAX_FILES, Refusal};
 
 impl AppState {
     /// What the word being typed may mean: for `@`, people, best first, then
@@ -36,14 +37,14 @@ impl AppState {
         self.can_write()
             && self.selected_room().is_some_and(|room| room.can_attach)
             && !self.preview
-            && self.staged().len() < chat::MAX_FILES
+            && self.staged().len() < MAX_FILES
     }
 
     /// Why files dropped on the window can't go with the next message, if
     /// they can't.
-    pub fn drop_refusal(&self, paths: &[PathBuf]) -> Option<chat::Refusal> {
+    pub fn drop_refusal(&self, paths: &[PathBuf]) -> Option<Refusal> {
         let limit = self.selected_room().map_or(0, |room| room.upload_limit);
-        chat::Refusal::of(paths, self.staged().len(), limit)
+        Refusal::of(paths, self.staged().len(), limit)
     }
 
     /// Where files dropped on the window go, as Discord's client names it:
@@ -132,7 +133,7 @@ impl AppState {
     /// lets it do what `can` asks, and not a message request.
     pub fn dm_that(
         &self,
-        can: impl Fn(&crate::network::Capabilities) -> bool,
+        can: impl Fn(&icebreak_model::network::Capabilities) -> bool,
     ) -> Option<&ChatRoom> {
         self.selected_room()
             .filter(|room| room.direct && !room.request && can(&room.capabilities))
@@ -166,7 +167,7 @@ impl AppState {
     /// request.
     pub fn conversation_that(
         &self,
-        can: impl Fn(&crate::network::Capabilities) -> bool,
+        can: impl Fn(&icebreak_model::network::Capabilities) -> bool,
     ) -> Option<&ChatRoom> {
         self.selected_room().filter(|room| {
             self.shows_text() && !room.locked && !room.request && can(&room.capabilities)
@@ -205,7 +206,7 @@ impl AppState {
 
     /// The friends the picker offers: those not in the DM already, whose
     /// names start with its query, or a word of them.
-    pub fn addable_friends(&self) -> Vec<&chat::Friend> {
+    pub fn addable_friends(&self) -> Vec<&Friend> {
         let Some(picker) = &self.add_people else {
             return vec![];
         };

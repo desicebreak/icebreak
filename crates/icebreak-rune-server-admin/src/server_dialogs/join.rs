@@ -2,10 +2,8 @@
 //! (Join's alone), the server once found, how joining goes, and its
 //! buttons.
 
-use icebreak_core::{
-    application::{Action, JoinDialog},
-    i18n::{self, tr},
-};
+use icebreak_app_state::{Action, JoinDialog};
+use icebreak_text::i18n::{self, tr};
 use rune::{Align, El, col, row, text, text_input};
 
 use super::{NARROW, frame};

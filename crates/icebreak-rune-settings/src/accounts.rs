@@ -5,7 +5,9 @@
 //! menu is open (`AppState::manage_accounts`); the area keeps the Add
 //! Account step.
 
-use icebreak_core::{application::Action, chat::DiscordAccount, i18n::tr};
+use icebreak_app_state::Action;
+use icebreak_protocol::chat::DiscordAccount;
+use icebreak_text::i18n::tr;
 use rune::{El, col, row, text};
 
 use super::signin;

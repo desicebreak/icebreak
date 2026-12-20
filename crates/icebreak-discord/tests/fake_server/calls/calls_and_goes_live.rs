@@ -68,7 +68,7 @@ pub(super) async fn calls_and_goes_live() {
 
     // The call's audio, on the server it moved to: Alice's microphone goes
     // out as Opus, marked speaking, then five silent frames when it stops.
-    let (microphone, input) = icebreak_discord::voice::live_microphone();
+    let (microphone, input) = icebreak_discord_voice_net::voice::live_microphone();
     let track = call.play(input);
     say(&microphone, 15).await;
     track.pause().unwrap();

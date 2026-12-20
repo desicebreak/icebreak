@@ -22,9 +22,9 @@ pub trait PluginsEventsWorld {
     /// under it. A plugin turned on again starts fresh.
     fn plugins_forget(&mut self, plugin: &PluginId) -> Vec<AppEffect>;
     /// The timeline as Icebreak made it, before plugins dressed anyone.
-    fn messages_made(&self) -> &Arc<Vec<Arc<icebreak_app_state::chat::ChatMessage>>>;
+    fn messages_made(&self) -> &Arc<Vec<Arc<icebreak_model::chat::ChatMessage>>>;
     /// The member list as Icebreak made it, before plugins dressed anyone.
-    fn members_made(&self) -> Option<&Arc<Vec<icebreak_app_state::chat::ChatMember>>>;
+    fn members_made(&self) -> Option<&Arc<Vec<icebreak_model::chat::ChatMember>>>;
     /// Tells the plugins with `drafts.read` that subscribed to
     /// `composer_change` what a composer holds now, coalesced like typing:
     /// nothing is built while none listens.
@@ -304,14 +304,14 @@ impl PluginsEventsWorld for Application {
         effects
     }
 
-    fn messages_made(&self) -> &Arc<Vec<Arc<icebreak_app_state::chat::ChatMessage>>> {
+    fn messages_made(&self) -> &Arc<Vec<Arc<icebreak_model::chat::ChatMessage>>> {
         self.plugin_dress
             .as_ref()
             .filter(|kept| Arc::ptr_eq(&kept.messages_shown, &self.state.messages))
             .map_or(&self.state.messages, |kept| &kept.messages_made)
     }
 
-    fn members_made(&self) -> Option<&Arc<Vec<icebreak_app_state::chat::ChatMember>>> {
+    fn members_made(&self) -> Option<&Arc<Vec<icebreak_model::chat::ChatMember>>> {
         let now = self
             .state
             .members

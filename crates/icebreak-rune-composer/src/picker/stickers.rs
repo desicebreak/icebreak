@@ -3,11 +3,9 @@
 //! indicators for unavailable external stickers, and starring.
 
 use crate::picker::WindowPicker;
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{Action, AppState, StickerPicture},
-    i18n::tr,
-};
+use icebreak_app_account::prelude::*;
+use icebreak_app_state::{Action, AppState, StickerPicture};
+use icebreak_text::i18n::tr;
 use rune::{Align, El, col, row, text, text_input};
 
 use super::placeholder_box;

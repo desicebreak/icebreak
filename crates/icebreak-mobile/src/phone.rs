@@ -4,7 +4,7 @@
 
 use std::sync::OnceLock;
 
-use icebreak_core::desktop::{Desktop, Tell};
+use icebreak_protocol::desktop::{Desktop, Tell};
 
 /// The window's ear, for the answer to a prompt.
 static TELL: OnceLock<Tell> = OnceLock::new();
@@ -13,7 +13,7 @@ static TELL: OnceLock<Tell> = OnceLock::new();
 #[cfg(target_os = "android")]
 pub fn microphone_answered(granted: bool) {
     if let Some(tell) = TELL.get() {
-        tell(icebreak_core::desktop::Heard::Microphone(granted));
+        tell(icebreak_protocol::desktop::Heard::Microphone(granted));
     }
 }
 

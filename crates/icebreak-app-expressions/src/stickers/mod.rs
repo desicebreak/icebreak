@@ -14,8 +14,8 @@
 
 use crate::prelude::*;
 use crate::*;
-use icebreak_app_state::chat::{Permission, PlaceUses, Sticker, StickerCollection};
 use icebreak_app_state::state::stickers::*;
+use icebreak_model::chat::{Permission, PlaceUses, Sticker, StickerCollection};
 
 /// What the window asks of this area.
 pub trait StickersQueries {
@@ -71,7 +71,7 @@ pub trait StickersActions {
     /// A sticker's star: keeps it among the favorites, or lets it go. With a
     /// Discord account the star is the account's, shared with its other
     /// clients as an emoji's is, and refused past
-    /// [`icebreak_discord::frecency::MOST_FAVORITE_STICKERS`] as Discord's
+    /// [`icebreak_discord_proto::frecency::MOST_FAVORITE_STICKERS`] as Discord's
     /// client refuses it; without one it is this device's.
     fn favorite_sticker(&mut self, id: String) -> Vec<Effect>;
     /// A sticker was sent, or why it couldn't be.
@@ -222,10 +222,10 @@ impl StickersActions for Application {
                     .iter()
                     .filter(|sticker| !sticker.unavailable)
                     .map(|sticker| {
-                        icebreak_discord::ready::sticker_at(
+                        icebreak_discord_proto::ready::sticker_at(
                             &sticker.id,
                             sticker.format,
-                            icebreak_discord::stickers::TILE_SIZE,
+                            icebreak_discord_proto::stickers::TILE_SIZE,
                         )
                     }),
             );
@@ -238,7 +238,7 @@ impl StickersActions for Application {
         // What the disk already holds needs no download: the check is a stat,
         // and keeps a cache that lost a picture from staying short one.
         #[cfg(feature = "discord")]
-        wanted.retain(|url| !icebreak_discord::cache::picture_is_kept(url));
+        wanted.retain(|url| !icebreak_discord_api::cache::picture_is_kept(url));
         (!wanted.is_empty())
             .then_some(Effect::Backend(Command::Discord(
                 DiscordCommand::PrefetchPictures(wanted),
@@ -319,7 +319,7 @@ impl StickersActions for Application {
         // The account's own count too, as Discord's client counts a send, so
         // Frequently Used lists it at once; the account's settings aren't
         // written, as an emoji's aren't.
-        let now = icebreak_app_state::clock::now_ms();
+        let now = icebreak_text::clock::now_ms();
         let used = &mut self.state.stickers.discord_used;
         let entry = match used.iter().position(|(known, _)| *known == sticker.id) {
             Some(index) => &mut used[index].1,
@@ -422,7 +422,7 @@ impl StickersActions for Application {
             }
             #[cfg(feature = "discord")]
             {
-                let most = icebreak_discord::frecency::MOST_FAVORITE_STICKERS;
+                let most = icebreak_discord_proto::frecency::MOST_FAVORITE_STICKERS;
                 if self.state.stickers.discord_favorites.len() >= most {
                     self.state.notice =
                         Some(format!("You can have up to {most} favourite stickers."));
@@ -496,10 +496,10 @@ impl StickersHelpers for Application {
                     .iter()
                     .filter(|sticker| !sticker.unavailable || self.state.stickers.unlocked)
                     .map(|sticker| Sticker {
-                        picture: icebreak_discord::ready::sticker_at(
+                        picture: icebreak_discord_proto::ready::sticker_at(
                             &sticker.id,
                             sticker.format,
-                            icebreak_discord::stickers::TILE_SIZE,
+                            icebreak_discord_proto::stickers::TILE_SIZE,
                         ),
                         id: sticker.id.clone(),
                         name: sticker.name.clone(),

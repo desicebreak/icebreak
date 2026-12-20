@@ -1,7 +1,7 @@
 //! Invites, as Discord's server settings list them: the server's invites,
 //! (the behaviour is in the admin area; this file holds the types)
 
-use crate::chat::{GuildSettings, InvitesAction, ServerInvite};
+use icebreak_protocol::chat::{GuildSettings, InvitesAction, ServerInvite};
 
 /// The hours Security Actions offers to pause for, as Discord's does.
 pub const PAUSE_HOURS: [u8; 6] = [1, 2, 4, 6, 12, 24];

@@ -3,10 +3,8 @@
 
 use std::sync::Arc;
 
-use icebreak_core::{
-    chat::{ChatMessage, UnreadPage},
-    i18n::tr,
-};
+use icebreak_model::chat::{ChatMessage, UnreadPage};
+use icebreak_text::i18n::tr;
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::{press, preview};

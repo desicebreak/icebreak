@@ -260,7 +260,7 @@ impl PluginsEventsHelpers for Application {
         let redress = messages_new || members_new || changes != kept.changes;
         let messages_shown = if redress {
             let mut changed = false;
-            let dressed: Vec<Arc<icebreak_app_state::chat::ChatMessage>> = messages_made
+            let dressed: Vec<Arc<icebreak_model::chat::ChatMessage>> = messages_made
                 .iter()
                 .map(
                     |message| match icebreak_app_state::plugins::dress::message(message, &look) {
@@ -283,7 +283,7 @@ impl PluginsEventsHelpers for Application {
         let members_shown = if redress {
             members_made.as_ref().map(|members| {
                 let mut changed = false;
-                let dressed: Vec<icebreak_app_state::chat::ChatMember> = members
+                let dressed: Vec<icebreak_model::chat::ChatMember> = members
                     .iter()
                     .map(
                         |member| match icebreak_app_state::plugins::dress::member(member, &look) {
@@ -366,7 +366,7 @@ impl PluginsEventsHelpers for Application {
             .map(|friend| {
                 let presence = friend
                     .presence
-                    .unwrap_or(icebreak_app_state::chat::Presence::Offline);
+                    .unwrap_or(icebreak_model::chat::Presence::Offline);
                 (
                     friend.id.clone(),
                     icebreak_app_state::plugins::presence::name(presence),
@@ -436,7 +436,7 @@ impl PluginsEventsHelpers for Application {
     }
 
     fn plugins_attribute_sent(&mut self) {
-        let now = icebreak_app_state::clock::now_ms();
+        let now = icebreak_text::clock::now_ms();
         self.plugin_sent_pending
             .retain(|(_, _, _, at)| now.saturating_sub(*at) < 10 * 60 * 1000);
         let Some(room) = self.state.selected.clone() else {

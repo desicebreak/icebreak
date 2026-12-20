@@ -21,7 +21,7 @@ pub(super) async fn picture(
     }
     if let Some(kept) = kept {
         return tokio::task::spawn_blocking(move || {
-            crate::chat::decode_picture_at(&kept, width, height)
+            icebreak_media::decoders::decode_picture_at(&kept, width, height)
         })
         .await
         .ok()
@@ -32,12 +32,12 @@ pub(super) async fn picture(
     // every time it cancels a tile before the server responds.
     match discord.download(url, MAX_GIF_BYTES).await {
         Ok(_) if *cancelled.borrow() => None,
-        Ok(data) => {
-            tokio::task::spawn_blocking(move || crate::chat::decode_picture(&data, width, height))
-                .await
-                .ok()
-                .flatten()
-        }
+        Ok(data) => tokio::task::spawn_blocking(move || {
+            icebreak_media::decoders::decode_picture(&data, width, height)
+        })
+        .await
+        .ok()
+        .flatten(),
         Err(error) => {
             tracing::debug!(%error, %url, "could not download a GIF");
             None
@@ -61,7 +61,7 @@ pub(super) async fn favorite_picture(
             if *tile.borrow() {
                 return None;
             }
-            crate::chat::decode_picture_at(&path, width, height)
+            icebreak_media::decoders::decode_picture_at(&path, width, height)
         })
     })
     .await
@@ -79,9 +79,11 @@ pub(super) async fn favorite_picture(
     if *cancelled.borrow() {
         return None;
     }
-    tokio::task::spawn_blocking(move || crate::chat::decode_picture_at(&path, width, height))
-        .await
-        .ok()?
+    tokio::task::spawn_blocking(move || {
+        icebreak_media::decoders::decode_picture_at(&path, width, height)
+    })
+    .await
+    .ok()?
 }
 
 /// The most a favourite's picture downloads to make its thumbnail from:

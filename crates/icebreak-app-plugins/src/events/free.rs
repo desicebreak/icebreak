@@ -2,17 +2,17 @@
 
 use super::*;
 /// The Discord commands a plugin's call made, marked as the plugin's, so the
-/// requests they make are counted against it (`icebreak_app_state::plugins::rates`).
+/// requests they make are counted against it (`icebreak_plugins_store::rates`).
 /// Another network's command, or one for every network, goes as it was.
 pub(super) fn for_plugin(plugin: &PluginId, effects: Vec<AppEffect>) -> Vec<AppEffect> {
     effects
         .into_iter()
         .map(|effect| match effect {
             AppEffect::Backend(command)
-                if matches!(command.route(), icebreak_app_state::chat::Route::Discord) =>
+                if matches!(command.route(), icebreak_protocol::chat::Route::Discord) =>
             {
                 AppEffect::Backend(Command::Discord(
-                    icebreak_app_state::chat::DiscordCommand::ForPlugin {
+                    icebreak_protocol::chat::DiscordCommand::ForPlugin {
                         plugin: plugin.to_string(),
                         command: Box::new(command),
                     },
@@ -64,12 +64,12 @@ pub fn plugin_account(state: &icebreak_app_state::AppState) -> Option<String> {
 /// it and as Discord holds it.
 pub fn decorate_request(
     room: &str,
-    message: &icebreak_app_state::chat::ChatMessage,
-    before: Option<&icebreak_app_state::chat::ChatMessage>,
+    message: &icebreak_model::chat::ChatMessage,
+    before: Option<&icebreak_model::chat::ChatMessage>,
 ) -> icebreak_plugin_api::message::DecorateRequest {
     // The row above, when it is a message of its own; a notice is nobody's.
     let before = before.filter(|before| before.notice.is_none());
-    let bare = |message: &icebreak_app_state::chat::ChatMessage| -> String {
+    let bare = |message: &icebreak_model::chat::ChatMessage| -> String {
         icebreak_app_state::discord::sender_user(&message.sender)
             .unwrap_or(&message.sender)
             .to_owned()
@@ -78,7 +78,7 @@ pub fn decorate_request(
         previous_message: before.map(|before| before.item.clone()).unwrap_or_default(),
         previous_author: before.map(bare).unwrap_or_default(),
         first_of_group: before
-            .is_none_or(|before| !icebreak_app_state::chat::continues_group(before, message)),
+            .is_none_or(|before| !icebreak_model::chat::continues_group(before, message)),
         room: room.to_owned(),
         message: message.item.clone(),
         author: icebreak_app_state::discord::sender_user(&message.sender)

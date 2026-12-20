@@ -1,7 +1,7 @@
 //! Channel Permissions' draft: the channel's overwrites as Discord has
 //! (the behaviour is in the admin area; this file holds the types)
 
-use crate::chat::{ChannelOverwrite, OverwriteChange, RoleMember};
+use icebreak_protocol::chat::{ChannelOverwrite, OverwriteChange, RoleMember};
 
 /// What an overwrite does with a permission: Discord's three choices.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

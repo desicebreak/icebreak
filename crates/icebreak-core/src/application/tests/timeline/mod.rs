@@ -1,6 +1,7 @@
 //! The timeline: its members and typing line, history, jumps, and what is done to a message.
 
 use super::*;
+use icebreak_protocol::chat::{Direction, History};
 
 /// Who types in `room`, as the backend says it after each change.
 fn typing_in(app: &mut Application, room: &str, names: &[&str]) {
@@ -18,8 +19,8 @@ fn typing_dms(app: &Application) -> Vec<&str> {
 fn more(room: &str) -> Event {
     Event::HistoryLoaded {
         room: room.into(),
-        direction: chat::Direction::Earlier,
-        history: chat::History::Loaded {
+        direction: Direction::Earlier,
+        history: History::Loaded {
             start: false,
             present: true,
         },

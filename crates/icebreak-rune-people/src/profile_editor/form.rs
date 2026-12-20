@@ -4,11 +4,9 @@
 //! offer, as Discord's own Profiles page has them.
 
 use crate::profile_editor::WindowProfileEditor;
-use icebreak_core::{
-    application::{Action, BIO_LIMIT, ProfileEditor, ProfileText},
-    chat::ProfilePicture,
-    i18n::tr,
-};
+use icebreak_app_state::{Action, BIO_LIMIT, ProfileEditor, ProfileText};
+use icebreak_protocol::chat::ProfilePicture;
+use icebreak_text::i18n::tr;
 use rune::{El, col, row, text, text_input};
 
 use super::{

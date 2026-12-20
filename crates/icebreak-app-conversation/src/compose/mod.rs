@@ -2,6 +2,7 @@
 
 use crate::prelude::*;
 use crate::*;
+use icebreak_model::chat::{MAX_FILES, Staged};
 
 mod drafts;
 mod sending;
@@ -26,14 +27,14 @@ impl ComposeQueries for Application {
     fn can_record_voice_messages(&self) -> bool {
         !self.state.preview
             && self.state.conversation_that(|_| true).is_some_and(|room| {
-                room.network == icebreak_app_state::network::Network::Discord
+                room.network == icebreak_model::network::Network::Discord
                     && self.state.discord_online
                     && self.state.forum().is_none()
                     && self.state.can_write_in(&room.id)
                     && (room.direct
                         || self.may(
                             &room.id,
-                            icebreak_app_state::chat::Permission::SendVoiceMessages,
+                            icebreak_model::chat::Permission::SendVoiceMessages,
                         ))
             })
     }
@@ -57,11 +58,11 @@ impl ComposeHelpers for Application {
         let mut problem = None;
         let mut taken = self.state.staged.get(&id).map_or(0, Vec::len);
         for path in paths {
-            if taken >= chat::MAX_FILES {
+            if taken >= MAX_FILES {
                 problem = problem.or(Some(too_many_files()));
                 break;
             }
-            match chat::Staged::read(path, limit) {
+            match Staged::read(path, limit) {
                 Ok(file) => {
                     taken += 1;
                     // `attachment.pre_upload` sees the file before the composer
@@ -89,23 +90,23 @@ pub fn has_markdown(body: &str) -> bool {
 
 /// Why a message can't take another file.
 pub(crate) fn too_many_files() -> String {
-    format!("A message carries up to {} files.", chat::MAX_FILES)
+    format!("A message carries up to {} files.", MAX_FILES)
 }
 
 /// Adds files to a message's, up to as many and as large as it takes:
 /// why any couldn't go, if any couldn't.
 pub(crate) fn stage_files(
-    staged: &mut Vec<chat::Staged>,
+    staged: &mut Vec<Staged>,
     paths: Vec<PathBuf>,
     limit: u64,
 ) -> Option<String> {
     let mut problem = None;
     for path in paths {
-        if staged.len() >= chat::MAX_FILES {
+        if staged.len() >= MAX_FILES {
             problem = Some(too_many_files());
             break;
         }
-        match chat::Staged::read(path, limit) {
+        match Staged::read(path, limit) {
             Ok(file) => staged.push(file),
             Err(error) => problem = problem.or(Some(error)),
         }

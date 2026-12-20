@@ -1,9 +1,10 @@
 use super::*;
-use crate::chat::Interaction;
 use icebreak_app_state::state::interactions::{
     CHECKBOX, CHECKBOX_GROUP, FILE_UPLOAD, InteractionModal, NO_ANSWER, RADIO_GROUP, TEXT_DISPLAY,
     TEXT_INPUT, UNSUPPORTED, interaction_nonce,
 };
+use icebreak_model::chat::{ButtonStyle, Card, CardButton, CardOption, CardRow};
+use icebreak_protocol::chat::Interaction;
 use serde_json::{Value, json};
 
 /// The one interaction waiting for Discord.
@@ -20,12 +21,12 @@ fn with_buttons(app: &mut Application, item: &str, ids: &[&str]) {
         item: item.into(),
         sender: "discord:3".into(),
         bot: true,
-        cards: vec![chat::Card {
-            rows: vec![chat::CardRow::Buttons(
+        cards: vec![Card {
+            rows: vec![CardRow::Buttons(
                 ids.iter()
-                    .map(|id| chat::CardButton {
+                    .map(|id| CardButton {
                         label: id.to_string(),
-                        style: chat::ButtonStyle::Primary,
+                        style: ButtonStyle::Primary,
                         url: None,
                         custom_id: Some(id.to_string()),
                         sku_id: None,
@@ -60,10 +61,10 @@ fn bot_message(item: &str, application: Option<&str>) -> Arc<ChatMessage> {
         bot: true,
         application_id: application.map(str::to_owned),
         flags: 1 << 15,
-        cards: vec![chat::Card {
-            rows: vec![chat::CardRow::Buttons(vec![chat::CardButton {
+        cards: vec![Card {
+            rows: vec![CardRow::Buttons(vec![CardButton {
                 label: "Approve".into(),
-                style: chat::ButtonStyle::Success,
+                style: ButtonStyle::Success,
                 url: None,
                 custom_id: Some("approve".into()),
                 sku_id: None,
@@ -104,7 +105,7 @@ fn nonce_of(interaction: Option<Interaction>) -> String {
 /// and c, which picks `max` of them.
 fn with_menu(app: &mut Application, id: &str, max: u64) {
     app.state.selected = Some("discord:10:7".into());
-    let option = |value: &str| chat::CardOption {
+    let option = |value: &str| CardOption {
         label: value.to_uppercase(),
         value: value.into(),
         description: None,
@@ -115,8 +116,8 @@ fn with_menu(app: &mut Application, id: &str, max: u64) {
         item: "d:1".into(),
         sender: "discord:3".into(),
         bot: true,
-        cards: vec![chat::Card {
-            rows: vec![chat::CardRow::Select {
+        cards: vec![Card {
+            rows: vec![CardRow::Select {
                 text: "A".into(),
                 disabled: false,
                 kind: 3,

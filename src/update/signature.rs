@@ -13,7 +13,7 @@
 use minisign_verify::{PublicKey, Signature};
 
 use super::Release;
-use icebreak_core::i18n::{later, tr};
+use icebreak_text::i18n::{later, tr};
 
 /// The signature's name on a release.
 pub const FILE: &str = "SHA256SUMS.txt.minisig";

@@ -21,6 +21,9 @@ tracing.workspace = true
 # Discord only, and no plugins: a plugin's helper process can't start on a
 # phone.
 icebreak-core = { path = "../icebreak-core", default-features = false, features = ["discord"] }
+icebreak-audio = { path = "../icebreak-audio" }
+icebreak-discord-api = { path = "../icebreak-discord-api" }
+icebreak-protocol = { path = "../icebreak-protocol" }
 icebreak-rune = { path = "../icebreak-rune", default-features = false }
 
 [target.'cfg(target_os = "android")'.dependencies]

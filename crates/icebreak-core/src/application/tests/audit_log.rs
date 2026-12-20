@@ -3,10 +3,10 @@
 use serde_json::{Value, json};
 
 use super::*;
-use crate::chat::{
+use icebreak_discord_proto::ready::permission;
+use icebreak_protocol::chat::{
     AuditChange, AuditEntry, AuditLog, AuditQuery, AuditUser, ServerSettingsPage, SettingsSection,
 };
-use icebreak_discord::ready::permission;
 
 const SERVER: &str = "discord:10";
 

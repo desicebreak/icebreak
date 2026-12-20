@@ -3,7 +3,9 @@
 
 #[cfg(feature = "discord")]
 use super::*;
-use crate::chat::{GuildSettings, PickedPicture, ServerEmoji, ServerSticker, StickerForm};
+use icebreak_protocol::chat::{
+    GuildSettings, PickedPicture, ServerEmoji, ServerSticker, StickerForm,
+};
 
 /// Each kind's emoji slots without boosts, and with `MORE_EMOJI`.
 pub const EMOJI_SLOTS: usize = 50;
@@ -22,7 +24,8 @@ pub const STICKER_DESCRIPTION_LIMIT: usize = 100;
 /// Discord's API takes up to 200 characters of related emoji.
 pub const STICKER_TAGS_LIMIT: usize = 200;
 
-pub const NO_SLOTS: &str = crate::i18n::later("This server does not have any open emoji slots!");
+pub const NO_SLOTS: &str =
+    icebreak_text::i18n::later("This server does not have any open emoji slots!");
 
 /// Something done on Emoji. Upload Emoji chooses a file, which
 /// [`Action::PickServerPicture`] reads.
@@ -83,7 +86,7 @@ pub struct EmojiPage {
     /// The snapshot's emoji when the list came: a new list means
     /// GUILD_EMOJIS_UPDATE, and the page asks again, as Discord's does.
     #[cfg(feature = "discord")]
-    pub seen: Option<Arc<Vec<icebreak_discord::ready::Emoji>>>,
+    pub seen: Option<Arc<Vec<icebreak_discord_proto::ready::Emoji>>>,
 }
 
 impl EmojiPage {

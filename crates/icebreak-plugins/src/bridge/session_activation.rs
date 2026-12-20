@@ -118,7 +118,7 @@ impl Session {
             serde_json::Value::Object(settings) => settings,
             _ => serde_json::Map::new(),
         };
-        let storage = if crate::permissions::check(
+        let storage = if icebreak_plugins_store::permissions::check(
             &manifest.permissions,
             icebreak_plugin_api::capability::Capability::Storage,
         )

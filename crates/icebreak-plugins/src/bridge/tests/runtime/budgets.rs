@@ -61,9 +61,9 @@ fn limits_persist_without_starting_the_helper() {
 #[test]
 fn a_limits_change_waiting_after_an_exit_starts_no_helper() {
     static STARTS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    fn stderr() -> spawn::Stderr {
+    fn stderr() -> icebreak_plugins_spawn::Stderr {
         STARTS.fetch_add(1, Ordering::Relaxed);
-        spawn::Stderr::Null
+        icebreak_plugins_spawn::Stderr::Null
     }
 
     let directory = tempfile::tempdir().expect("a temporary directory");

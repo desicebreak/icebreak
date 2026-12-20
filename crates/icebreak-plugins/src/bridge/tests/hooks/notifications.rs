@@ -296,7 +296,7 @@ permissions = { capabilities = ["notifications.intercept"] }
                         .rows
                         .iter()
                         .flat_map(|row| row.cells.iter())
-                        .find(|cell| cell.kind == crate::ui::Kind::Text)
+                        .find(|cell| cell.kind == icebreak_plugins_ui::ui::Kind::Text)
                         .map(|cell| cell.text.clone())
                         .unwrap_or_default();
                     let title = tree.toast.as_ref().map(|card| card.title.clone());

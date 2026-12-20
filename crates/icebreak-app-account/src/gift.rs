@@ -6,7 +6,7 @@
 //! promotion, offers its link in the browser instead.
 
 use crate::*;
-use icebreak_app_state::chat::GiftPreview;
+use icebreak_protocol::chat::GiftPreview;
 
 #[doc(hidden)]
 pub trait GiftActions {

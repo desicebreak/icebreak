@@ -1,7 +1,7 @@
 //! Authorizing a Discord application from a clicked authorization
 //! (the behaviour is in the account area; this file holds the types)
 
-use crate::chat::OAuthPreview;
+use icebreak_protocol::chat::OAuthPreview;
 
 /// The authorization dialog, while it's open.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

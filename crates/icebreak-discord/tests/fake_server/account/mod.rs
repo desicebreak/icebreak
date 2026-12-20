@@ -51,7 +51,7 @@ async fn plays_through_rpc(discord: &Discord, server: &str, directory: &std::pat
         })
         .await;
         let cache = std::path::PathBuf::from(cache);
-        let (rules, etag) = icebreak_discord::game_detection::inspect_cache(&cache)
+        let (rules, etag) = icebreak_discord_api::game_detection::inspect_cache(&cache)
             .expect("game catalogue should be cached in fjall");
         assert!(rules > 0, "compacted game rules persisted in fjall");
         assert_eq!(
@@ -184,7 +184,7 @@ async fn plays_through_rpc(discord: &Discord, server: &str, directory: &std::pat
     // Disconnect without a clear must remove the game, preserving custom status.
     drop(first);
     if detected.is_some() {
-        use icebreak_discord::game_detection::custom_games::{self, CustomGame};
+        use icebreak_discord_api::game_detection::custom_games::{self, CustomGame};
         custom_games::set(vec![CustomGame {
             executable: "icebreak_detected_game".into(),
             name: "My custom game".into(),
@@ -269,7 +269,7 @@ async fn plays_through_rpc(discord: &Discord, server: &str, directory: &std::pat
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "starts testing/fake_discord.ts with bun; run scripts/test-fake-discord"]
 async fn plugin_activity_changes_follow_request_order_and_ownership() {
-    use icebreak_discord::plugin_activity::PluginActivity;
+    use icebreak_discord_api::plugin_activity::PluginActivity;
     let Fixture {
         _fake,
         discord,

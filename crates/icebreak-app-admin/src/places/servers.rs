@@ -1,6 +1,7 @@
 //! Leaving, privacy, threads and pins of a server's channels.
 
 use super::*;
+use icebreak_model::chat::ServerPrivacy;
 
 #[doc(hidden)]
 pub trait PlacesActions {
@@ -26,7 +27,7 @@ pub trait PlacesActions {
     fn open_server_privacy(&mut self, server: String) -> Vec<Effect>;
 
     /// Saves updated privacy switches for the open Privacy Settings dialog.
-    fn set_server_privacy(&mut self, privacy: chat::ServerPrivacy) -> Vec<Effect>;
+    fn set_server_privacy(&mut self, privacy: ServerPrivacy) -> Vec<Effect>;
 
     fn server_privacy_saved(&mut self, server: String, result: Result<(), String>);
 
@@ -148,7 +149,7 @@ impl PlacesActions for Application {
         vec![]
     }
 
-    fn set_server_privacy(&mut self, privacy: chat::ServerPrivacy) -> Vec<Effect> {
+    fn set_server_privacy(&mut self, privacy: ServerPrivacy) -> Vec<Effect> {
         let Some(dialog) = self.state.server_privacy.as_mut() else {
             return vec![];
         };
@@ -242,7 +243,7 @@ impl PlacesActions for Application {
                     .text_channels()
                     .chain(known.voice_channels())
                     .filter(|channel| {
-                        channel.marks.access != icebreak_discord::ready::Access::Hidden
+                        channel.marks.access != icebreak_discord_proto::ready::Access::Hidden
                     })
                     .map(|channel| {
                         let flags = settings.of(&channel.id).follow_flags(true);

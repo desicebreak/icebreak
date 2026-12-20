@@ -18,7 +18,7 @@ use std::sync::{Arc, LazyLock, Mutex, PoisonError, Weak};
 
 use fjall::{Database, Keyspace, KeyspaceCreateOptions};
 
-use crate::chat::ChatMessage;
+use icebreak_model::chat::ChatMessage;
 
 /// How a kept deleted row is drawn, as the retaining plugin chose with
 /// `messages.retain_style`: any of these together. Red text, a soft red
@@ -388,7 +388,7 @@ impl Kept {
                     message,
                     at.get(&message.item)
                         .copied()
-                        .unwrap_or_else(crate::clock::now_ms),
+                        .unwrap_or_else(icebreak_text::clock::now_ms),
                 )
             })
             .collect();

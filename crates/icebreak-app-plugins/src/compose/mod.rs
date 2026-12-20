@@ -34,9 +34,9 @@ impl PluginsComposeHelpers for Application {
     fn plugins_room_facts(&self, draft: &mut Draft) {
         let room = Some(draft.room.as_str());
         draft.embed_links =
-            Some(self.may_use_external_in(room, icebreak_app_state::chat::Permission::EmbedLinks));
+            Some(self.may_use_external_in(room, icebreak_model::chat::Permission::EmbedLinks));
         draft.attach_files =
-            Some(self.may_use_external_in(room, icebreak_app_state::chat::Permission::AttachFiles));
+            Some(self.may_use_external_in(room, icebreak_model::chat::Permission::AttachFiles));
     }
 
     fn plugins_sticker_answer(
@@ -63,7 +63,7 @@ impl PluginsComposeHelpers for Application {
         }
         if let Some(id) = draft.stickers.and_then(|mut ids| ids.pop()) {
             effects.push(AppEffect::Backend(Command::Discord(
-                icebreak_app_state::chat::DiscordCommand::SendSticker {
+                icebreak_protocol::chat::DiscordCommand::SendSticker {
                     room,
                     id,
                     reply,

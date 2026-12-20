@@ -1,8 +1,9 @@
 use super::*;
+use icebreak_model::chat::{ProfileFriend, ServerPreview, TagServer, TagServerAnswer};
 
 #[test]
 fn discord_profiles_show_the_kept_one_until_discord_answers() {
-    use icebreak_discord::service::{Conversation, Snapshot, Status};
+    use icebreak_discord_api::service::{Conversation, Snapshot, Status};
     let mut app = new_application();
     app.apply(discord_event(Snapshot {
         status: Status::Online,
@@ -55,7 +56,7 @@ fn discord_profiles_show_the_kept_one_until_discord_answers() {
 
 #[test]
 fn a_profile_card_messages_its_person_in_their_dm() {
-    use icebreak_discord::service::{Conversation, Snapshot, Status};
+    use icebreak_discord_api::service::{Conversation, Snapshot, Status};
     let snapshot = |dms: &[(&str, &str)]| Snapshot {
         status: Status::Online,
         user_id: Some("1".into()),
@@ -173,7 +174,7 @@ fn a_profile_card_messages_its_person_in_their_dm() {
 
 #[test]
 fn a_one_to_one_dm_shows_its_persons_profile_beside_it() {
-    use icebreak_discord::service::{Conversation, Snapshot, Status};
+    use icebreak_discord_api::service::{Conversation, Snapshot, Status};
     let dm = |id: &str, person: &str, people| Conversation {
         id: id.into(),
         name: format!("DM {id}"),
@@ -238,7 +239,7 @@ fn a_one_to_one_dm_shows_its_persons_profile_beside_it() {
         result: Ok(Profile {
             id: "8".into(),
             name: "Bea".into(),
-            friends: vec![chat::ProfileFriend {
+            friends: vec![ProfileFriend {
                 id: "7".into(),
                 name: "Ann".into(),
                 avatar: Some("ann.png".into()),
@@ -275,8 +276,8 @@ fn a_one_to_one_dm_shows_its_persons_profile_beside_it() {
 
 #[test]
 fn a_servers_card_asks_for_what_it_shows_once() {
-    use icebreak_discord::ready::Server;
-    use icebreak_discord::service::{Snapshot, Status};
+    use icebreak_discord_api::service::{Snapshot, Status};
+    use icebreak_discord_proto::ready::Server;
     let mut app = connected();
     app.apply(discord_event(Snapshot {
         status: Status::Online,
@@ -311,7 +312,7 @@ fn a_servers_card_asks_for_what_it_shows_once() {
     );
     app.apply(Event::ServerPreview {
         server: "discord:10".into(),
-        result: Ok(chat::ServerPreview {
+        result: Ok(ServerPreview {
             online: Some(3999),
             discoverable: true,
         }),
@@ -335,7 +336,7 @@ fn a_servers_card_asks_for_what_it_shows_once() {
 
 #[test]
 fn a_server_tags_card_asks_for_its_servers_profile_and_keeps_the_answer() {
-    use icebreak_discord::service::{Snapshot, Status};
+    use icebreak_discord_api::service::{Snapshot, Status};
     let mut app = connected();
     app.apply(discord_event(Snapshot {
         status: Status::Online,
@@ -361,14 +362,14 @@ fn a_server_tags_card_asks_for_its_servers_profile_and_keeps_the_answer() {
         app.state.tag_server, None,
         "the card shows the tag alone until Discord answers"
     );
-    let shown = chat::TagServer {
+    let shown = TagServer {
         name: "Aliens".into(),
         description: "We come in peace".into(),
         members: Some(4644),
         online: Some(1200),
         ..Default::default()
     };
-    let answer = |server: &str, result: chat::TagServerAnswer| Event::TagServer {
+    let answer = |server: &str, result: TagServerAnswer| Event::TagServer {
         server: server.into(),
         result,
     };

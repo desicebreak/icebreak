@@ -3,7 +3,7 @@ use super::*;
 #[test]
 #[cfg(feature = "discord")]
 fn a_group_dms_creator_is_its_owner_and_a_dm_has_none() {
-    use icebreak_discord::service::{Conversation, Snapshot, Status};
+    use icebreak_discord_api::service::{Conversation, Snapshot, Status};
     let mut app = connected();
     app.apply(discord_event(Snapshot {
         status: Status::Online,
@@ -32,8 +32,9 @@ fn a_group_dms_creator_is_its_owner_and_a_dm_has_none() {
 #[cfg(feature = "discord")]
 fn a_discord_dms_menu_manages_its_person_and_notifications() {
     use MenuChoice::*;
-    use chat::{Muting, RelationshipChange};
-    use icebreak_discord::service::{BlockedUser, Conversation, Friend, Snapshot, Status};
+    use icebreak_discord_api::service::{BlockedUser, Conversation, Friend, Snapshot, Status};
+    use icebreak_model::chat::Muting;
+    use icebreak_protocol::chat::RelationshipChange;
     let snapshot = |friends: bool, muted: bool, blocked: bool, ignored: bool| Snapshot {
         status: Status::Online,
         user_id: Some("1".into()),

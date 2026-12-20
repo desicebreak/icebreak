@@ -2,8 +2,8 @@
 //! (the behaviour is in the admin area; this file holds the types)
 
 use super::*;
-use crate::chat::{AuditChange, AuditEntry, AuditLog, AuditQuery, AuditUser};
-use crate::i18n::later;
+use icebreak_protocol::chat::{AuditChange, AuditEntry, AuditLog, AuditQuery, AuditUser};
+use icebreak_text::i18n::later;
 use serde_json::Value;
 use std::collections::HashMap;
 

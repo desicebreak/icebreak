@@ -5,7 +5,7 @@
 use icebreak_discord_proto::ready::Overwrite;
 
 use super::{commands::NOT_DISCORD, *};
-use crate::chat::{ChannelOverwrite, OverwriteChange, RoleMember};
+use icebreak_protocol::chat::{ChannelOverwrite, OverwriteChange, RoleMember};
 
 /// Carries out [`DiscordCommand::ChangeOverwrites`] and
 /// [`DiscordCommand::OverwriteNames`], or gives back any other command.

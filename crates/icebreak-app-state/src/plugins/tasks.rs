@@ -2,7 +2,7 @@
 //!
 //! The bridge's fetches, its catalog reads and the supervisor itself outlive the
 //! call that asked for them, and none of them belongs on the thread that draws.
-//! The runtime is the application's — [`crate::runtime::BackgroundRuntime`] — so
+//! The runtime is the application's — [`icebreak_protocol::runtime::BackgroundRuntime`] — so
 //! a session with no plugin enabled starts no threads at all: it is made on the
 //! first request, as it always was.
 
@@ -15,7 +15,7 @@ use icebreak_plugins::bridge::tasks::{Spawn, Task, Work};
 /// The application's runtime, made on first use.
 #[derive(Default)]
 pub struct Tasks {
-    runtime: Mutex<Option<crate::runtime::BackgroundRuntime>>,
+    runtime: Mutex<Option<icebreak_protocol::runtime::BackgroundRuntime>>,
 }
 
 impl Tasks {
@@ -26,7 +26,7 @@ impl Tasks {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         if slot.is_none() {
-            *slot = Some(crate::runtime::BackgroundRuntime::new()?);
+            *slot = Some(icebreak_protocol::runtime::BackgroundRuntime::new()?);
         }
         match slot.as_ref() {
             Some(runtime) => Ok(runtime.handle()),

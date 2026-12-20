@@ -6,7 +6,7 @@
 
 use std::time::{Duration, Instant};
 
-use icebreak_core::i18n::tr;
+use icebreak_text::i18n::tr;
 use icebreak_themes::themes::Performance;
 use rune::{El, Tx, WakeKey, col, el, row, text};
 

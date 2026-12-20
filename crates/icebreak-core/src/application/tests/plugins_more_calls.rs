@@ -1,11 +1,10 @@
 use super::*;
-use icebreak_app_plugins::*;
 use icebreak_app_state::Compose;
-use icebreak_app_state::plugins::bridge::more_calls::MoreCall;
 use icebreak_app_state::plugins::state::AppCall;
 use icebreak_plugin_api::PluginId;
 use icebreak_plugin_api::call::HostReturn;
 use icebreak_plugin_api::hook::Draft;
+use icebreak_plugins::bridge::more_calls::MoreCall;
 use serde_json::Value;
 
 /// A plugin sets how loud someone sounds on the slider's own scale, and
@@ -34,7 +33,7 @@ fn a_plugin_sets_and_reads_a_persons_volume() {
         answer,
         HostReturn::Ok(serde_json::json!({ "percent": 250, "muted": false }))
     );
-    icebreak_app_state::volume::set(icebreak_app_state::volume::Kind::Voice, "r14b-volume", 1.0);
+    icebreak_audio::volume::set(icebreak_audio::volume::Kind::Voice, "r14b-volume", 1.0);
 }
 
 /// `composer.reply_ping` sets the reply bar's @ of the reply being
@@ -129,7 +128,7 @@ fn the_camera_and_a_share_need_a_call() {
 #[test]
 fn a_share_of_a_source_that_isnt_there_starts_nothing() {
     let mut app = new_application();
-    app.state.voice.phase = icebreak_app_state::voice::Phase::Connected;
+    app.state.voice.phase = icebreak_model::voice::Phase::Connected;
     app.state.voice.room = Some("discord:1:2".into());
     assert!(app.state.voice.active());
     let plugin = PluginId::parse("dev.local.camera").expect("an id");

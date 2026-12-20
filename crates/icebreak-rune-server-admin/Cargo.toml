@@ -16,13 +16,19 @@ doctest = false
 [features]
 default = ["plugins"]
 # Matrix beside Discord, as icebreak-rune's feature of the same name.
-matrix = ["icebreak-core/matrix", "icebreak-rune-kit/matrix", "icebreak-rune-people/matrix"]
+matrix = ["icebreak-core/matrix", "icebreak-app-state/matrix", "icebreak-rune-kit/matrix", "icebreak-rune-people/matrix"]
 # The plugin system's screens, slots, overlays, toasts, and keybinds.
-plugins = ["icebreak-core/plugins", "icebreak-rune-kit/plugins", "icebreak-rune-people/plugins"]
+plugins = ["icebreak-core/plugins", "icebreak-app-account/plugins", "icebreak-app-admin/plugins", "icebreak-app-state/plugins", "icebreak-protocol/plugins", "icebreak-rune-kit/plugins", "icebreak-rune-people/plugins"]
 # The headless tests lay the window out without a title bar, as the kit's do.
 testing = ["icebreak-rune-kit/testing", "icebreak-rune-people/testing"]
 
 [dependencies]
+icebreak-app-account = { path = "../icebreak-app-account", features = ["discord"] }
+icebreak-app-admin = { path = "../icebreak-app-admin", features = ["discord"] }
+icebreak-app-state = { path = "../icebreak-app-state", features = ["discord"] }
+icebreak-model = { path = "../icebreak-model", features = ["discord"] }
+icebreak-protocol = { path = "../icebreak-protocol", features = ["discord"] }
+icebreak-text = { path = "../icebreak-text" }
 # Every Rune line names the same URL and rev (Rune's README, "Depending on
 # Rune"); bump them together. The kit picks Rune's features by platform, and
 # Cargo takes the union.

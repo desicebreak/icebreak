@@ -2,6 +2,7 @@
 //! as the tab shows the room, without opening it or marking it read.
 
 use crate::*;
+use icebreak_model::chat::{INBOX_UNREADS, UnreadPage};
 
 #[doc(hidden)]
 pub trait UnreadsActions {
@@ -15,7 +16,7 @@ pub trait UnreadsActions {
     fn undo_mark_read(&self, room: String, last_read: &str, mentions: u64) -> Vec<Effect>;
     /// A room's unread messages came; those of a tab that closed
     /// meanwhile, or of a room marked read since, go.
-    fn unreads_came(&mut self, room: String, result: Result<chat::UnreadPage, String>);
+    fn unreads_came(&mut self, room: String, result: Result<UnreadPage, String>);
 }
 
 impl UnreadsActions for Application {
@@ -71,7 +72,7 @@ impl UnreadsActions for Application {
         ))]
     }
 
-    fn unreads_came(&mut self, room: String, result: Result<chat::UnreadPage, String>) {
+    fn unreads_came(&mut self, room: String, result: Result<UnreadPage, String>) {
         if let Some(waiting) = self.state.unreads.get_mut(&room) {
             *waiting = Some(result);
         }
@@ -80,24 +81,20 @@ impl UnreadsActions for Application {
 
 /// The preview's unread messages of a room: those after its last read
 /// item, or its newest `unread` without one, the oldest
-/// [`chat::INBOX_UNREADS`] of them.
-fn preview_page(
-    samples: &[Arc<ChatMessage>],
-    after: Option<&str>,
-    unread: usize,
-) -> chat::UnreadPage {
+/// [`INBOX_UNREADS`] of them.
+fn preview_page(samples: &[Arc<ChatMessage>], after: Option<&str>, unread: usize) -> UnreadPage {
     let read = after.and_then(|after| samples.iter().position(|message| message.item == after));
     let from = match read {
         Some(at) => at + 1,
         None => samples.len().saturating_sub(unread),
     };
     let waiting = &samples[from.min(samples.len())..];
-    chat::UnreadPage {
+    UnreadPage {
         messages: waiting
             .iter()
-            .take(chat::INBOX_UNREADS)
+            .take(INBOX_UNREADS)
             .map(|message| (**message).clone())
             .collect(),
-        more: waiting.len() > chat::INBOX_UNREADS,
+        more: waiting.len() > INBOX_UNREADS,
     }
 }

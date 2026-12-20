@@ -1,7 +1,7 @@
 //! Delete Server and Transfer Ownership, as Discord's client offers them to
 //! (the behaviour is in the admin area; this file holds the types)
 
-use crate::chat::RoleMember;
+use icebreak_protocol::chat::RoleMember;
 
 /// Something done in Delete Server's or Transfer Ownership's dialogs.
 #[derive(Clone, Debug, PartialEq, Eq)]

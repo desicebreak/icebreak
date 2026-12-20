@@ -2,7 +2,7 @@
 //! (the behaviour is in the conversation area; this file holds the types)
 
 use super::*;
-use crate::chat::CommandIndex;
+use icebreak_model::chat::CommandIndex;
 
 /// The open room's apps' commands, once the person typed `/` there.
 #[derive(Default)]

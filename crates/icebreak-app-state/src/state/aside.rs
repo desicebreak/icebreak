@@ -2,6 +2,7 @@
 //! (the behaviour is in the conversation area; this file holds the types)
 
 use super::*;
+use icebreak_model::chat::{MAX_FILES, Refusal, Staged};
 
 /// The thread beside the open channel.
 #[derive(Clone, Debug, Default)]
@@ -48,7 +49,7 @@ impl AppState {
     }
 
     /// The files waiting in the thread beside's composer.
-    pub fn aside_staged(&self) -> &[chat::Staged] {
+    pub fn aside_staged(&self) -> &[Staged] {
         self.aside
             .as_ref()
             .and_then(|aside| self.staged.get(&aside.room))
@@ -61,15 +62,15 @@ impl AppState {
             self.can_write_in(&aside.room)
                 && self.aside_room().is_some_and(|room| room.can_attach)
                 && !self.preview
-                && self.aside_staged().len() < chat::MAX_FILES
+                && self.aside_staged().len() < MAX_FILES
         })
     }
 
     /// Why files dropped on the thread beside can't go with its next
     /// message, if they can't.
-    pub fn aside_drop_refusal(&self, paths: &[PathBuf]) -> Option<chat::Refusal> {
+    pub fn aside_drop_refusal(&self, paths: &[PathBuf]) -> Option<Refusal> {
         let limit = self.aside_room().map_or(0, |room| room.upload_limit);
-        chat::Refusal::of(paths, self.aside_staged().len(), limit)
+        Refusal::of(paths, self.aside_staged().len(), limit)
     }
 
     /// Whether the thread beside's next files can be marked as spoilers.

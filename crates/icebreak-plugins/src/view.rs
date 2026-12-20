@@ -19,12 +19,14 @@ use icebreak_plugin_api::capability::Capability;
 use icebreak_plugin_api::message::PluginStatus;
 
 use crate::bridge::{self, Bridge};
-use crate::grants::Grants;
-use crate::page::{Advanced, Grant, Helper, Installed, LogLine, Origin, Status, Suspension, View};
-use crate::registry::Listed;
-use crate::settings::{Form, Schema, Values};
-use crate::store::{Lock, LockEntry, Store};
 use icebreak_plugin_api::PluginId;
+use icebreak_plugins_store::grants::Grants;
+use icebreak_plugins_store::registry::Listed;
+use icebreak_plugins_store::store::{Lock, LockEntry, Store};
+use icebreak_plugins_ui::page::{
+    Advanced, Grant, Helper, Installed, LogLine, Origin, Status, Suspension, View,
+};
+use icebreak_plugins_ui::settings::{Form, Schema, Values};
 
 /// What the page reads from disk, kept between draws.
 ///
@@ -85,7 +87,7 @@ impl DiskCache {
                 let parsed = store
                     .manifest_text(entry)
                     .map_err(|error| format!("its manifest couldn't be read: {error:#}"))
-                    .and_then(|text| crate::Manifest::parse(&text));
+                    .and_then(|text| icebreak_plugins_ui::Manifest::parse(&text));
                 let (schema, refused) = match parsed {
                     Ok(manifest) => (Arc::clone(&manifest.settings), None),
                     Err(why) => {
@@ -107,7 +109,7 @@ impl DiskCache {
         let path = store.settings_path(plugin);
         let modified = modified(&path);
         // A save the file doesn't hold yet leaves its time as it was: read again.
-        let held = crate::settings::pending(&path).is_some();
+        let held = icebreak_plugins_ui::settings::pending(&path).is_some();
         let values = match &disk.settings {
             Some((seen, values)) if *seen == modified && !held => values.clone(),
             _ => {
@@ -334,15 +336,15 @@ fn granted(grants: &Grants, listed: &Listed) -> Vec<Grant> {
 /// runtime's copy leaves out: a form with no schema rather than none at all is
 /// what a manifest that can't be read leaves.
 pub(crate) fn form(
-    store: &crate::store::Store,
+    store: &icebreak_plugins_store::store::Store,
     plugin: &icebreak_plugin_api::PluginId,
     manifest: &icebreak_plugin_api::PluginManifest,
-    entry: &crate::store::LockEntry,
+    entry: &icebreak_plugins_store::store::LockEntry,
 ) -> Form {
     let schema = store
         .manifest_text(entry)
         .ok()
-        .and_then(|text| crate::Manifest::parse(&text).ok())
+        .and_then(|text| icebreak_plugins_ui::Manifest::parse(&text).ok())
         .map(|manifest| Arc::clone(&manifest.settings))
         .unwrap_or_default();
     let stored = store.settings(plugin, manifest);

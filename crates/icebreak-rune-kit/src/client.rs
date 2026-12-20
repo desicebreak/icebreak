@@ -4,16 +4,19 @@
 //! effects the Rune window shows so far; the rest are dropped here until
 //! the parts of the window that use them are ported (docs/client/rune.md).
 
-use icebreak_core::application::prelude::*;
+use icebreak_app_account::prelude::*;
+#[cfg(feature = "plugins")]
+use icebreak_app_plugins::prelude::*;
+use icebreak_core::application::discord_account::traits::*;
 use std::{path::PathBuf, sync::Arc};
 
-use icebreak_core::{
-    application::{Action, AppState, Application, Effect, new_application},
-    backend::Backend,
+use icebreak_app_state::{Action, AppState, Application, Effect};
+use icebreak_audio::sounds::Sound;
+use icebreak_core::{application::new_application, backend::Backend};
+use icebreak_discord_text::discord_link::Progress;
+use icebreak_protocol::{
     chat::{Alert, Event},
-    discord_link::Progress,
     runtime::{BackgroundRuntime, BackgroundTask},
-    sounds::Sound,
 };
 use tokio::sync::mpsc::UnboundedReceiver;
 
@@ -34,7 +37,7 @@ pub struct Client {
     /// Queued request to refresh audio/video devices.
     list_devices: bool,
     /// Pending camera preview change from `Effect::PreviewCamera`.
-    preview_camera: Option<Option<(Option<String>, icebreak_core::picture::Feed)>>,
+    preview_camera: Option<Option<(Option<String>, icebreak_model::picture::Feed)>>,
     /// Queued external URLs to open via `rune::Tx::open_url`.
     open_urls: Vec<String>,
     /// What the core asked of the desktop since the window last looked.
@@ -46,11 +49,11 @@ pub struct Client {
     #[cfg(feature = "plugins")]
     plugin_open_settings: Option<String>,
     #[cfg(feature = "plugins")]
-    plugin_voice_settings: Option<icebreak_core::application::plugins::VoiceChange>,
+    plugin_voice_settings: Option<icebreak_app_plugins::VoiceChange>,
     #[cfg(feature = "plugins")]
-    plugin_saves: Vec<icebreak_core::application::plugins::SaveAsk>,
+    plugin_saves: Vec<icebreak_app_plugins::SaveAsk>,
     #[cfg(feature = "plugins")]
-    plugin_opens: Vec<icebreak_core::application::plugins::OpenAsk>,
+    plugin_opens: Vec<icebreak_app_plugins::OpenAsk>,
     #[cfg(feature = "plugins")]
     plugin_page_dirty: bool,
     #[cfg(feature = "plugins")]
@@ -161,19 +164,17 @@ impl Client {
     }
 
     #[cfg(feature = "plugins")]
-    pub fn take_plugin_voice_settings(
-        &mut self,
-    ) -> Option<icebreak_core::application::plugins::VoiceChange> {
+    pub fn take_plugin_voice_settings(&mut self) -> Option<icebreak_app_plugins::VoiceChange> {
         self.plugin_voice_settings.take()
     }
 
     #[cfg(feature = "plugins")]
-    pub fn take_plugin_saves(&mut self) -> Vec<icebreak_core::application::plugins::SaveAsk> {
+    pub fn take_plugin_saves(&mut self) -> Vec<icebreak_app_plugins::SaveAsk> {
         std::mem::take(&mut self.plugin_saves)
     }
 
     #[cfg(feature = "plugins")]
-    pub fn take_plugin_opens(&mut self) -> Vec<icebreak_core::application::plugins::OpenAsk> {
+    pub fn take_plugin_opens(&mut self) -> Vec<icebreak_app_plugins::OpenAsk> {
         std::mem::take(&mut self.plugin_opens)
     }
 
@@ -190,7 +191,7 @@ impl Client {
     }
 
     #[cfg(feature = "plugins")]
-    pub fn plugins_page_request(&mut self, request: icebreak_core::plugins::page::Request) {
+    pub fn plugins_page_request(&mut self, request: icebreak_plugins_ui::page::Request) {
         let effects = self.app.plugins_page_request(request);
         self.execute(effects);
     }
@@ -203,7 +204,7 @@ impl Client {
     /// Returns the newest camera preview request from the core, if any.
     pub fn take_preview_camera(
         &mut self,
-    ) -> Option<Option<(Option<String>, icebreak_core::picture::Feed)>> {
+    ) -> Option<Option<(Option<String>, icebreak_model::picture::Feed)>> {
         self.preview_camera.take()
     }
 
@@ -244,7 +245,7 @@ impl Client {
                     self.backend = Some(backend);
                     self.events = Some(events);
                 }
-                Effect::Backend(icebreak_core::chat::Command::Typing { .. })
+                Effect::Backend(icebreak_protocol::chat::Command::Typing { .. })
                     if !self.share_typing => {}
                 Effect::Backend(command) => {
                     let result = match &self.backend {
@@ -257,7 +258,9 @@ impl Client {
                 }
                 Effect::LinkDiscord => self.link_discord(None),
                 Effect::LinkDiscordToken(token) => self.link_discord(Some(token)),
-                Effect::KeepDiscordLoginInFile => icebreak_core::discord_link::keep_login_in_file(),
+                Effect::KeepDiscordLoginInFile => {
+                    icebreak_discord_text::discord_link::keep_login_in_file();
+                }
                 Effect::StopDiscordLink => {
                     self.linking = None;
                     self.link_progress = None;
@@ -278,7 +281,7 @@ impl Client {
                 }
                 #[cfg(feature = "plugins")]
                 Effect::Plugin(effect) => {
-                    use icebreak_core::application::plugins::Effect as PluginEffect;
+                    use icebreak_app_plugins::Effect as PluginEffect;
                     match effect {
                         PluginEffect::VoiceSettings(change) => {
                             self.plugin_voice_settings = Some(change);
@@ -311,7 +314,7 @@ impl Client {
     }
 
     fn link_discord(&mut self, token: Option<String>) {
-        let (task, progress) = icebreak_core::discord_link::start(&self.runtime, token);
+        let (task, progress) = icebreak_discord_text::discord_link::start(&self.runtime, token);
         self.linking = Some(task);
         self.link_progress = Some(progress);
     }

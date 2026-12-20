@@ -22,7 +22,7 @@ use anyhow::{Context, Result, bail};
 use icebreak_plugin_api::PluginId;
 use icebreak_plugin_api::call::{HostReturn, Recorded, RecordingFormat, base64};
 
-use crate::audio_io::{Input, RATE};
+use icebreak_audio::audio_io::{Input, RATE};
 
 /// 20 ms of 48 kHz mono, the frame Opus encodes and the microphone is read in.
 const FRAME: usize = RATE as usize / 50;
@@ -72,7 +72,7 @@ pub fn start(
     max_seconds: Option<u32>,
     microphone: Option<String>,
     folder: &Path,
-    answerer: crate::plugins::bridge::Answerer,
+    answerer: icebreak_plugins::bridge::Answerer,
 ) -> Result<Recording> {
     #[cfg(not(feature = "discord"))]
     if format == RecordingFormat::Opus {
@@ -96,7 +96,7 @@ pub fn start(
     std::thread::Builder::new()
         .name("icebreak-plugin-recording".into())
         .spawn(move || {
-            crate::audio_io::raise_capture_priority();
+            icebreak_audio::audio_io::raise_capture_priority();
             let answer = match record(&path, format, max_seconds, microphone.as_deref(), &stop) {
                 Ok(made) => {
                     let voice = (format == RecordingFormat::Opus)
@@ -227,7 +227,7 @@ enum Writer {
     #[cfg(feature = "discord")]
     Opus {
         ogg: Ogg,
-        encoder: icebreak_discord::opus::Encoder,
+        encoder: icebreak_discord_voice_net::opus::Encoder,
         packet: Vec<u8>,
     },
     Wav(Wav),
@@ -238,7 +238,7 @@ impl Writer {
         Ok(match format {
             #[cfg(feature = "discord")]
             RecordingFormat::Opus => {
-                use icebreak_discord::opus::{Application, Encoder};
+                use icebreak_discord_voice_net::opus::{Application, Encoder};
                 Writer::Opus {
                     ogg: Ogg::new(path)?,
                     encoder: Encoder::new(1, Application::Voice, BITRATE)?,

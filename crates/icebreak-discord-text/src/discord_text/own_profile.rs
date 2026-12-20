@@ -11,10 +11,8 @@ use image::{DynamicImage, GenericImageView, ImageFormat, imageops::FilterType};
 use serde_json::{Map, Value};
 
 use super::{commands::NOT_DISCORD, *};
-use crate::chat::{
-    OwnProfile, PickedPicture, Pixels, ProfileChange, ProfilePicture, Wishlist, WishlistItem,
-    file_size,
-};
+use icebreak_model::chat::{Pixels, Wishlist, WishlistItem, file_size};
+use icebreak_protocol::chat::{OwnProfile, PickedPicture, ProfileChange, ProfilePicture};
 
 /// The size Discord's client crops a picture to before it sends it: a
 /// square avatar, and a banner 17 by 6. One smaller goes at its own size.
@@ -134,7 +132,7 @@ pub(super) fn command(
                 let recent = match discord.recent_activity(&user).await {
                     Ok(entries) => entries
                         .into_iter()
-                        .map(|entry| crate::chat::RecentActivity {
+                        .map(|entry| icebreak_model::chat::RecentActivity {
                             title: entry.title,
                             subtitle: entry.subtitle,
                             picture: entry.picture,
@@ -268,7 +266,9 @@ pub(super) fn command(
 }
 
 /// A widget as the service names it.
-fn asked_widget(widget: &crate::chat::ProfileWidget) -> icebreak_discord_proto::widgets::Widget {
+fn asked_widget(
+    widget: &icebreak_model::chat::ProfileWidget,
+) -> icebreak_discord_proto::widgets::Widget {
     icebreak_discord_proto::widgets::Widget {
         title: widget.title.clone(),
         application: widget.application.clone(),
@@ -289,10 +289,10 @@ fn asked_widget(widget: &crate::chat::ProfileWidget) -> icebreak_discord_proto::
 
 /// A widget with the names the service found, and the comments it was asked with.
 fn named_widget(
-    widget: crate::chat::ProfileWidget,
+    widget: icebreak_model::chat::ProfileWidget,
     named: icebreak_discord_proto::widgets::Widget,
-) -> crate::chat::ProfileWidget {
-    crate::chat::ProfileWidget {
+) -> icebreak_model::chat::ProfileWidget {
+    icebreak_model::chat::ProfileWidget {
         title: named.title,
         application: widget.application,
         lists_games: widget.lists_games,
@@ -300,7 +300,7 @@ fn named_widget(
             .games
             .into_iter()
             .zip(named.games)
-            .map(|(game, named)| crate::chat::ProfileGame {
+            .map(|(game, named)| icebreak_model::chat::ProfileGame {
                 id: game.id,
                 name: named.name,
                 icon: named.icon,

@@ -2,7 +2,8 @@
 //! (the behaviour is in the admin area; this file holds the types)
 
 use super::*;
-use crate::chat::{ChannelKind, ChannelSettings, RoleMember};
+use icebreak_model::chat::{ChannelKind, ChannelSettings};
+use icebreak_protocol::chat::RoleMember;
 pub use overwrites::{OverwriteConfirm, OverwriteRules, OverwriteState, Overwrites};
 
 pub mod overwrites;
@@ -105,7 +106,7 @@ impl ChannelSettingsScreen {
         let (_, draft) = self.overview.as_ref()?;
         let name = channel_name(&draft.name, self.kind);
         if name.is_empty() {
-            return Some(crate::i18n::tr("Give it a name.").into());
+            return Some(icebreak_text::i18n::tr("Give it a name.").into());
         }
         if name.chars().count() > places::CHANNEL_NAME_LIMIT {
             return Some(format!(

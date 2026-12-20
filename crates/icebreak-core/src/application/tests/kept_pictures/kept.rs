@@ -1,4 +1,5 @@
 use super::*;
+use icebreak_model::chat::{Nameplate, ServerTag};
 
 #[test]
 fn closing_a_card_forgets_a_pending_banner_but_keeps_the_accounts() {
@@ -36,7 +37,7 @@ fn the_selected_dms_nameplate_stays_and_the_others_go() {
     let mut app = connected();
     let selected = app.state.selected.clone().unwrap();
     let plate = |picture: &str| {
-        Some(Arc::new(chat::Nameplate {
+        Some(Arc::new(Nameplate {
             picture: picture.into(),
             colors: None,
         }))
@@ -73,7 +74,7 @@ fn server_tag_badges_on_screen_stay_with_the_avatars() {
     app.apply(Event::Timeline {
         room: "dm".into(),
         messages: timeline(vec![ChatMessage {
-            tag: Some(chat::ServerTag {
+            tag: Some(ServerTag {
                 text: "CODE".into(),
                 badge: Some(badge.into()),
                 guild: std::num::NonZeroU64::new(10),
@@ -252,7 +253,7 @@ fn animation_pins_cover_viewport_emoji_not_every_loaded_message() {
     // Reply quotes in view also keep their custom emoji pinned.
     app.state.messages = Arc::new(vec![Arc::new(ChatMessage {
         item: "reply-row".into(),
-        reply: Some(crate::chat::Reply {
+        reply: Some(icebreak_model::chat::Reply {
             author: "desu".into(),
             body: ":AMkiss:".into(),
             emoji: vec![icebreak_core_emoji("reply-emoji.png")],
@@ -275,8 +276,8 @@ fn animation_pins_cover_viewport_emoji_not_every_loaded_message() {
 #[cfg(feature = "plugins")]
 #[test]
 fn pictures_a_plugin_draws_stay_when_many_have_arrived() {
-    use crate::plugins::slots::{Slot, Slots};
-    use crate::plugins::ui::{PluginName, Tree};
+    use icebreak_plugins_ui::slots::{Slot, Slots};
+    use icebreak_plugins_ui::ui::{PluginName, Tree};
     let mut app = connected();
     let avatar = "https://cdn.discordapp.com/avatars/5/a.png?size=64";
     let mut slots = Slots::new(vec![PluginName {

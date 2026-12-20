@@ -1,14 +1,13 @@
 //! Writing and sending an app's command.
 
 use super::*;
+use icebreak_model::chat::Delivery;
 
 /// A Discord server channel open, "discord:10:21", with Bob to mention.
 #[cfg(feature = "discord")]
 fn in_discord_channel() -> (Application, String) {
-    use icebreak_discord::{
-        ready::{Channel, Server},
-        service::{Snapshot, Status},
-    };
+    use icebreak_discord_api::service::{Snapshot, Status};
+    use icebreak_discord_proto::ready::{Channel, Server};
     let mut app = connected();
     app.apply(discord_event(Snapshot {
         status: Status::Online,
@@ -44,7 +43,7 @@ fn in_discord_channel() -> (Application, String) {
 /// A command index in Discord's shape: Status Bot's commands, and a
 /// user-installed app's that only DMs take.
 #[cfg(feature = "discord")]
-fn command_index() -> Arc<crate::chat::CommandIndex> {
+fn command_index() -> Arc<icebreak_model::chat::CommandIndex> {
     let index = serde_json::json!({
         "version": "1",
         "applications": [
@@ -75,7 +74,7 @@ fn command_index() -> Arc<crate::chat::CommandIndex> {
              "integration_types": [1], "contexts": [1, 2]}
         ]
     });
-    Arc::new(crate::chat::CommandIndex::parse(&index, false))
+    Arc::new(icebreak_model::chat::CommandIndex::parse(&index, false))
 }
 
 #[test]
@@ -243,7 +242,7 @@ fn a_sent_command_shows_until_its_answer_and_a_failed_one_retries() {
             })
             .expect("the command runs")
     };
-    let rows = |app: &Application| -> Vec<(String, chat::Delivery)> {
+    let rows = |app: &Application| -> Vec<(String, Delivery)> {
         app.state
             .messages
             .iter()
@@ -255,10 +254,7 @@ fn a_sent_command_shows_until_its_answer_and_a_failed_one_retries() {
     app.dispatch(Action::PickCommand(0));
     let effects = app.dispatch(Action::Send);
     let nonce = send(effects);
-    assert_eq!(
-        rows(&app),
-        [("Sending command…".into(), chat::Delivery::Sent)]
-    );
+    assert_eq!(rows(&app), [("Sending command…".into(), Delivery::Sent)]);
     assert_eq!(app.state.messages.last().unwrap().author, "Status Bot");
     // A timeline that comes keeps it; the answer, naming the interaction,
     // takes its place.
@@ -295,13 +291,13 @@ fn a_sent_command_shows_until_its_answer_and_a_failed_one_retries() {
     });
     assert_eq!(
         rows(&app),
-        [("The app didn't answer.".into(), chat::Delivery::Failed)]
+        [("The app didn't answer.".into(), Delivery::Failed)]
     );
     let item = format!("c:{nonce}");
     let effects = app.dispatch(Action::Retry(item));
     let again = send(effects);
     assert_ne!(again, nonce);
-    assert_eq!(rows(&app)[0].1, chat::Delivery::Sent);
+    assert_eq!(rows(&app)[0].1, Delivery::Sent);
     // Answered without a message, as with a form, it goes too.
     app.apply(Event::InteractionSucceeded(again));
     assert!(rows(&app).is_empty());
@@ -311,7 +307,7 @@ fn a_sent_command_shows_until_its_answer_and_a_failed_one_retries() {
     let effects = app.dispatch(Action::Send);
     let nonce = send(effects);
     app.apply(Event::InteractionSettled(nonce.clone()));
-    assert_eq!(rows(&app)[0].1, chat::Delivery::Failed);
+    assert_eq!(rows(&app)[0].1, Delivery::Failed);
     app.dispatch(Action::CancelSend(format!("c:{nonce}")));
     assert!(rows(&app).is_empty());
 }
@@ -369,7 +365,9 @@ fn a_user_option_takes_a_pasted_mention_and_asks_discord_for_names() {
     app.dispatch(Action::SetDraft("/".into()));
     app.apply(Event::CommandIndex {
         room,
-        index: Ok(Arc::new(crate::chat::CommandIndex::parse(&index, false))),
+        index: Ok(Arc::new(icebreak_model::chat::CommandIndex::parse(
+            &index, false,
+        ))),
     });
     app.dispatch(Action::SetDraft("/kick ".into()));
     assert!(app.state.command_draft().is_some());

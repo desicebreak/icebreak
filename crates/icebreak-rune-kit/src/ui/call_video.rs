@@ -1,6 +1,6 @@
 //! State the window keeps between frames for `view/call_video`.
 
-use icebreak_core::picture::Feed;
+use icebreak_model::picture::Feed;
 use rune::Pixels;
 use std::collections::HashMap;
 

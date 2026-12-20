@@ -1,7 +1,7 @@
 //! Engagement: where system messages go and which, how members who set
 //! (the behaviour is in the admin area; this file holds the types)
 
-use crate::chat::{GuildSettings, ServerSettingsChange};
+use icebreak_protocol::chat::{GuildSettings, ServerSettingsChange};
 
 /// System messages' toggles, each the bit of `system_channel_flags` that
 /// turns it off: a welcome message when someone joins, a sticker reply to

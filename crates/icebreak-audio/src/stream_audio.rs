@@ -18,7 +18,7 @@ use std::{
 };
 
 use anyhow::{Context, Result};
-use icebreak_discord::{
+use icebreak_discord_voice_net::{
     opus,
     stream_connection::{ReceivedSound, Sound, SoundSender},
     voice::Surplus,

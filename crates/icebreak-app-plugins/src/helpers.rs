@@ -34,7 +34,7 @@ pub trait PluginsHelpers {
     fn plugins_set_scope(
         &mut self,
         plugin: PluginId,
-        scope: icebreak_app_state::plugins::scopes::Scope,
+        scope: icebreak_plugins_store::scopes::Scope,
     ) -> Vec<AppEffect>;
     fn plugins_set_enabled(&mut self, plugin: PluginId, enabled: bool) -> Vec<AppEffect>;
     /// Answers a plugin's request to reach a host, which is what completes the
@@ -84,14 +84,14 @@ impl PluginsHelpers for Application {
         EventKind::ALL
             .into_iter()
             .filter(|kind| plugins.subscribes(*kind))
-            .map(icebreak_app_state::plugins::registry::Subscriptions::bit)
+            .map(icebreak_plugins_store::registry::Subscriptions::bit)
             .fold(0, |mask, bit| mask | bit)
     }
 
     fn plugins_set_scope(
         &mut self,
         plugin: PluginId,
-        scope: icebreak_app_state::plugins::scopes::Scope,
+        scope: icebreak_plugins_store::scopes::Scope,
     ) -> Vec<AppEffect> {
         let Some(plugins) = self.state.plugins.as_mut() else {
             return Vec::new();
@@ -177,9 +177,9 @@ impl PluginsHelpers for Application {
             }
         };
         let lasts = if remember {
-            icebreak_app_state::plugins::grants::Lasts::Stored
+            icebreak_plugins_store::grants::Lasts::Stored
         } else {
-            icebreak_app_state::plugins::grants::Lasts::Session
+            icebreak_plugins_store::grants::Lasts::Session
         };
         if let Some(plugins) = self.state.plugins.as_ref()
             && let Err(error) = plugins.answer_consent(plugin, &pattern, allow, lasts)

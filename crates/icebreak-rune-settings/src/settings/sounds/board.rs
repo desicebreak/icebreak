@@ -1,12 +1,10 @@
 //! Discord's soundboard on the Sounds page: how loud its sounds play,
 //! which Discord keeps, and the entrance sound, server by server.
 
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{Action, AppState},
-    i18n::tr,
-    volume,
-};
+use icebreak_app_account::prelude::*;
+use icebreak_app_state::{Action, AppState};
+use icebreak_audio::volume;
+use icebreak_text::i18n::tr;
 use rune::{El, col, row, text};
 
 use super::super::{
@@ -54,7 +52,7 @@ pub(super) fn card(w: &Window) -> El {
 fn servers(state: &AppState) -> Vec<(Option<String>, String)> {
     std::iter::once((None, tr("All servers").to_owned()))
         .chain(state.servers.iter().filter_map(|server| {
-            icebreak_core::discord::parse_server(&server.id)
+            icebreak_app_state::discord::parse_server(&server.id)
                 .map(|guild| (Some(guild.to_owned()), server.name.clone()))
         }))
         .collect()
@@ -162,7 +160,7 @@ fn entrance_sound(w: &Window, state: &AppState) -> El {
 /// Choose's sounds, group by group; a press makes one the entrance sound.
 fn board(
     w: &Window,
-    catalog: Option<&[icebreak_core::voice::SoundGroup]>,
+    catalog: Option<&[icebreak_model::voice::SoundGroup]>,
     server: Option<String>,
 ) -> El {
     let look = &w.look;

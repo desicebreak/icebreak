@@ -5,7 +5,9 @@
 
 use crate::prelude::*;
 use crate::*;
-use icebreak_app_state::chat::{InvitePreview, JoinedServer};
+use icebreak_model::chat::DiscoveryPage;
+use icebreak_model::chat::{InvitePreview, JoinedServer};
+use icebreak_protocol::chat::PickedPicture;
 
 #[doc(hidden)]
 pub trait JoinActions {
@@ -17,7 +19,7 @@ pub trait JoinActions {
         category: Option<u32>,
         query: String,
         offset: u32,
-        result: Result<chat::DiscoveryPage, String>,
+        result: Result<DiscoveryPage, String>,
     );
     fn open_discovered_server(&mut self, guild_id: String) -> Vec<Effect>;
     /// Opens Join a Server, empty; nothing without a linked Discord account.
@@ -29,7 +31,7 @@ pub trait JoinActions {
     /// A changed link invalidates the preview and any lookup still in flight.
     fn edit_invite(&mut self, typed: &str) -> Vec<Effect>;
     fn create_server_icon(&mut self, path: Option<PathBuf>) -> Vec<Effect>;
-    fn server_create_icon_read(&mut self, result: Result<chat::PickedPicture, String>);
+    fn server_create_icon_read(&mut self, result: Result<PickedPicture, String>);
     fn create_server(&mut self) -> Vec<Effect>;
     /// Closes Create a Server and opens the new server, now or once
     /// Discord's GUILD_CREATE lists it, as Discord's client goes to it.
@@ -131,7 +133,7 @@ impl JoinActions for Application {
         category: Option<u32>,
         query: String,
         offset: u32,
-        result: Result<chat::DiscoveryPage, String>,
+        result: Result<DiscoveryPage, String>,
     ) {
         let Some(discover) = self.state.discover.as_mut() else {
             return;
@@ -258,7 +260,7 @@ impl JoinActions for Application {
         }
     }
 
-    fn server_create_icon_read(&mut self, result: Result<chat::PickedPicture, String>) {
+    fn server_create_icon_read(&mut self, result: Result<PickedPicture, String>) {
         let Some(dialog) = self.state.create_server.as_mut() else {
             return;
         };
@@ -531,7 +533,7 @@ impl JoinHelpers for Application {
 fn not_a_server(error: &str) -> bool {
     #[cfg(feature = "discord")]
     {
-        error == icebreak_discord::invite::NOT_A_SERVER
+        error == icebreak_discord_proto::invite::NOT_A_SERVER
     }
     #[cfg(not(feature = "discord"))]
     {
@@ -544,7 +546,7 @@ fn not_a_server(error: &str) -> bool {
 fn typed_code(typed: &str) -> Option<String> {
     #[cfg(feature = "discord")]
     {
-        icebreak_discord::invite::typed_code(typed).map(str::to_owned)
+        icebreak_discord_proto::invite::typed_code(typed).map(str::to_owned)
     }
     #[cfg(not(feature = "discord"))]
     {

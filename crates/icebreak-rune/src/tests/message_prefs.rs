@@ -1,11 +1,11 @@
 //! Settings → Messages' choices the views read: Compact display's avatars,
 //! the quick reactions' digits, and the boost gem on a member.
 
-use icebreak_core::application::prelude::*;
+use icebreak_app_account::prelude::*;
 use icebreak_rune_timeline::message_menu::WindowMessageMenu;
 use std::sync::Arc;
 
-use icebreak_core::chat::ChatMessage;
+use icebreak_model::chat::ChatMessage;
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::{press, preview};

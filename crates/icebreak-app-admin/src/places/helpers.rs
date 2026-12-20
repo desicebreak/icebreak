@@ -44,7 +44,7 @@ pub(super) trait PlacesHelpers {
     fn person_invite_channel<'a>(
         &'a self,
         server: &'a str,
-    ) -> Option<&'a icebreak_discord::ready::Channel>;
+    ) -> Option<&'a icebreak_discord_proto::ready::Channel>;
     /// A category's menu: marking its channels read, then its notification
     /// choices, then copying its id, as Discord's has them.
     fn category_choices(&self, id: &str, listed: &[MenuChoice]) -> Vec<MenuChoice>;
@@ -265,7 +265,7 @@ impl PlacesHelpers for Application {
             && let Some(channel) = server.server.channel(id)
             && let Some(thread) = channel.thread.as_ref()
         {
-            use icebreak_discord::ready::permission::{
+            use icebreak_discord_proto::ready::permission::{
                 MANAGE_THREADS, SEND_MESSAGES, SEND_MESSAGES_IN_THREADS,
             };
             let held = server.channel_permissions(channel, me, &server.marks.roles);
@@ -335,13 +335,13 @@ impl PlacesHelpers for Application {
     fn person_invite_channel<'a>(
         &'a self,
         server: &'a str,
-    ) -> Option<&'a icebreak_discord::ready::Channel> {
-        use icebreak_discord::ready::permission::{CREATE_INSTANT_INVITE, VIEW_CHANNEL};
+    ) -> Option<&'a icebreak_discord_proto::ready::Channel> {
+        use icebreak_discord_proto::ready::permission::{CREATE_INSTANT_INVITE, VIEW_CHANNEL};
         let (server, None, me) = self.discord_place(server)? else {
             return None;
         };
         let wanted = VIEW_CHANNEL | CREATE_INSTANT_INVITE;
-        let first = |channels: &'a [icebreak_discord::ready::Channel]| {
+        let first = |channels: &'a [icebreak_discord_proto::ready::Channel]| {
             channels
                 .iter()
                 .filter(|channel| {

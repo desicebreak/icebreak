@@ -1,7 +1,8 @@
 //! The cards a click on an emoji in a message's text, or on a message's
 //! (the behaviour is in the conversation area; this file holds the types)
 
-use crate::{chat::ChatServer, state::AppState};
+use crate::state::AppState;
+use icebreak_model::chat::ChatServer;
 
 /// The link an emoji's glyph opens, then the emoji's code points in lower-case
 /// hexadecimal, such as `1f62d`, or `c/` and a custom emoji's id.
@@ -127,7 +128,7 @@ pub fn emoji(target: &Target, server: Option<&ChatServer>, state: &AppState) -> 
     let id = match target {
         Target::Unicode(emoji) => {
             return Card {
-                name: crate::emoji::shortcode(emoji),
+                name: icebreak_model::emoji::shortcode(emoji),
                 description: DEFAULT_EMOJI.into(),
                 ..Card::default()
             };
@@ -170,7 +171,7 @@ pub fn emoji(target: &Target, server: Option<&ChatServer>, state: &AppState) -> 
 
 pub fn card_server(
     server: &ChatServer,
-    preview: Option<&crate::chat::ServerPreview>,
+    preview: Option<&icebreak_model::chat::ServerPreview>,
     discoverable: bool,
 ) -> CardServer {
     CardServer {

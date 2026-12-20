@@ -2,10 +2,8 @@ use super::*;
 
 #[test]
 fn emoji_prefetch_fills_partial_accounts_without_repeating_picker_requests() {
-    use icebreak_discord::{
-        ready::{Emoji, Server},
-        service::{Snapshot, Status},
-    };
+    use icebreak_discord_api::service::{Snapshot, Status};
+    use icebreak_discord_proto::ready::{Emoji, Server};
     let mut app = connected();
     let snapshot = |ids: &[&str]| {
         discord_event(Snapshot {
@@ -61,12 +59,12 @@ fn emoji_prefetch_fills_partial_accounts_without_repeating_picker_requests() {
 
 #[test]
 fn server_icons_are_fetched_ahead_once_for_the_pickers_rails() {
-    use icebreak_discord::ready::Server;
+    use icebreak_discord_proto::ready::Server;
     let mut app = connected();
     let icon = "https://cdn.discordapp.com/icons/10/abc.png?size=128".to_string();
     let snapshot = || {
-        discord_event(icebreak_discord::service::Snapshot {
-            status: icebreak_discord::service::Status::Online,
+        discord_event(icebreak_discord_api::service::Snapshot {
+            status: icebreak_discord_api::service::Status::Online,
             servers: vec![MarkedServer::from(Server {
                 id: "10".into(),
                 name: "Test".into(),
@@ -95,12 +93,12 @@ fn server_icons_are_fetched_ahead_once_for_the_pickers_rails() {
 
 #[test]
 fn the_sticker_picker_opens_sends_and_lists_the_servers_stickers() {
-    use crate::chat::{Sticker, StickerCollection};
-    use icebreak_discord::ready::{Channel, Server};
+    use icebreak_discord_proto::ready::{Channel, Server};
+    use icebreak_model::chat::{Sticker, StickerCollection};
     use std::sync::Arc;
     let mut app = connected();
-    let at_start = app.apply(discord_event(icebreak_discord::service::Snapshot {
-        status: icebreak_discord::service::Status::Online,
+    let at_start = app.apply(discord_event(icebreak_discord_api::service::Snapshot {
+        status: icebreak_discord_api::service::Status::Online,
         servers: vec![MarkedServer::from(Server {
             id: "10".into(),
             name: "Test".into(),
@@ -110,7 +108,7 @@ fn the_sticker_picker_opens_sends_and_lists_the_servers_stickers() {
                 ..Default::default()
             }],
             stickers: Arc::new(vec![
-                icebreak_discord::stickers::Sticker {
+                icebreak_discord_proto::stickers::Sticker {
                     id: "5".into(),
                     name: "Wave".into(),
                     format: 1,
@@ -118,7 +116,7 @@ fn the_sticker_picker_opens_sends_and_lists_the_servers_stickers() {
                     ..Default::default()
                 },
                 // One the server's boosts no longer cover, which isn't listed.
-                icebreak_discord::stickers::Sticker {
+                icebreak_discord_proto::stickers::Sticker {
                     id: "8".into(),
                     name: "Gone".into(),
                     format: 1,

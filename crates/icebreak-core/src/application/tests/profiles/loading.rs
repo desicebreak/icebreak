@@ -1,4 +1,5 @@
 use super::*;
+use icebreak_model::chat::Presence;
 
 #[test]
 #[cfg(feature = "discord")]
@@ -54,22 +55,22 @@ fn a_profiles_presence_comes_from_its_server() {
     assert_eq!(app.state.profile.as_ref().unwrap().profile.presence, None);
     app.apply(Event::ProfilePresence {
         user: "4242".into(),
-        presence: chat::Presence::Idle,
+        presence: Presence::Idle,
         activity: Some("brb".into()),
         activities: Default::default(),
     });
     let profile = &app.state.profile.as_ref().unwrap().profile;
-    assert_eq!(profile.presence, Some(chat::Presence::Idle));
+    assert_eq!(profile.presence, Some(Presence::Idle));
     assert_eq!(profile.activity.as_deref(), Some("brb"));
     app.apply(Event::ProfilePresence {
         user: "1".into(),
-        presence: chat::Presence::Online,
+        presence: Presence::Online,
         activity: None,
         activities: Default::default(),
     });
     assert_eq!(
         app.state.profile.as_ref().unwrap().profile.presence,
-        Some(chat::Presence::Idle),
+        Some(Presence::Idle),
         "someone else's goes nowhere"
     );
 }
@@ -139,10 +140,8 @@ fn matrix_profiles_show_what_the_member_list_knows() {
 #[test]
 #[cfg(feature = "discord")]
 fn decorations_and_nameplates_reach_profiles_and_the_account() {
-    use icebreak_discord::{
-        collectibles::{Nameplate, Style},
-        service::{Account, Conversation, Snapshot, Status},
-    };
+    use icebreak_discord_api::service::{Account, Conversation, Snapshot, Status};
+    use icebreak_discord_proto::collectibles::{Nameplate, Style};
     let mut app = new_application();
     app.apply(discord_event(Snapshot {
         status: Status::Online,
@@ -198,10 +197,8 @@ fn decorations_and_nameplates_reach_profiles_and_the_account() {
 #[test]
 #[cfg(feature = "discord")]
 fn profile_switches_that_are_off_ask_for_nothing() {
-    use icebreak_discord::{
-        collectibles::Nameplate,
-        service::{Account, Conversation, Snapshot, Status},
-    };
+    use icebreak_discord_api::service::{Account, Conversation, Snapshot, Status};
+    use icebreak_discord_proto::collectibles::Nameplate;
     let open = |cosmetics: Cosmetics| {
         let mut app = new_application();
         app.dispatch(Action::SetCosmetics(cosmetics));
@@ -309,7 +306,7 @@ fn profile_switches_that_are_off_ask_for_nothing() {
 #[test]
 #[cfg(feature = "discord")]
 fn discord_profiles_load_the_rest_from_discord() {
-    use icebreak_discord::service::{Conversation, Snapshot, Status};
+    use icebreak_discord_api::service::{Conversation, Snapshot, Status};
     let mut app = new_application();
     app.apply(discord_event(Snapshot {
         status: Status::Online,

@@ -38,7 +38,14 @@ fn a_held_upload_is_read_kept_replaced_and_finished() {
     };
     shared.uploads().hold(
         9,
-        crate::uploads::Held::new("room-1", "cat.png", &picked, 15, 1024, vec![plugin.clone()]),
+        icebreak_plugins_store::uploads::Held::new(
+            "room-1",
+            "cat.png",
+            &picked,
+            15,
+            1024,
+            vec![plugin.clone()],
+        ),
     );
     let held = hold(
         &mut session,
@@ -100,7 +107,7 @@ fn a_held_upload_is_read_kept_replaced_and_finished() {
     );
     assert_eq!(wrote, HostReturn::Ok(serde_json::json!({ "written": 4 })));
     let (path, size, name) = shared.uploads().body(&plugin, 9, false).expect("a body");
-    let form = crate::network::FileBody::new(
+    let form = icebreak_plugins_store::network::FileBody::new(
         path,
         size,
         &name,

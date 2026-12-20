@@ -1,6 +1,6 @@
 //! Headless tests for the keymap's built-in shortcuts.
 
-use icebreak_core::application::Navigation;
+use icebreak_app_state::Navigation;
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::preview;

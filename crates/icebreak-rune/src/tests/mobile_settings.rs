@@ -1,10 +1,8 @@
 //! The settings screens in the compact layout: the list of sections, then
 //! the open section, and Back from one to the other and out.
 
-use icebreak_core::{
-    application::{ProfilePage, ServerSettings, SettingsPage},
-    chat::{ServerProfile, SettingsSection},
-};
+use icebreak_app_state::{ProfilePage, ServerSettings, SettingsPage};
+use icebreak_protocol::chat::{ServerProfile, SettingsSection};
 use rune::Runtime;
 
 use super::{
@@ -77,7 +75,7 @@ fn server_settings_is_a_list_then_a_page() {
         page: Some(SettingsPage::Profile(ProfilePage {
             name: original.name.clone(),
             description: original.description.clone(),
-            icon: icebreak_core::application::PictureEdit::Keep,
+            icon: icebreak_app_state::PictureEdit::Keep,
             original,
         })),
         reading: None,

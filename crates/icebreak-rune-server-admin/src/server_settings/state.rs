@@ -2,14 +2,11 @@
 //! active text fields (`Typed`), Escape dialog closing, picture/sound pickers,
 //! and image loading for the open page.
 
-use icebreak_core::{
-    application::{
-        Action, BanInput, EmojiInput, InviteInput, MemberInput, Ownership, OwnershipInput,
-        RoleInput, ServerExtraInput, ServerSettings, SettingsPage, SettingsText, SoundInput,
-        StickerInput,
-    },
-    chat::ServerPicture,
+use icebreak_app_state::{
+    Action, BanInput, EmojiInput, InviteInput, MemberInput, Ownership, OwnershipInput, RoleInput,
+    ServerExtraInput, ServerSettings, SettingsPage, SettingsText, SoundInput, StickerInput,
 };
+use icebreak_protocol::chat::ServerPicture;
 
 pub use icebreak_rune_kit::ui::server_settings::Drop;
 pub use icebreak_rune_kit::ui::server_settings::ServerSettingsUi;

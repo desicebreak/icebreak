@@ -10,11 +10,12 @@
 
 use crate::prelude::*;
 use crate::*;
-use icebreak_app_state::chat::{ListedThread, PostStarters};
 use icebreak_app_state::state::forum::{
     CARDS, ForumInfo, ForumPost, ForumPosts, ForumView, STARTERS_PER_ASK,
 };
 use icebreak_app_state::state::threads::ThreadList;
+use icebreak_model::chat::Permission;
+use icebreak_model::chat::{ListedThread, PostStarters};
 
 /// What the window asks of this area.
 pub trait ForumQueries {
@@ -184,7 +185,7 @@ impl ForumQueries for Application {
 
 impl ForumActions for Application {
     fn show_forum(&mut self, room: String) -> Vec<Effect> {
-        let archived = self.may(&room, chat::Permission::ReadHistory);
+        let archived = self.may(&room, Permission::ReadHistory);
         let info = self.forum_info(&room).unwrap_or_default();
         let (list, mut effects) = ThreadList::open_forum(room.clone(), archived, info.match_all);
         self.state.forum = Some(ForumView {
@@ -368,7 +369,7 @@ impl ForumHelpers for Application {
         let Some(room) = self.state.forum().map(|forum| forum.list.room.clone()) else {
             return vec![];
         };
-        let archived = self.may(&room, chat::Permission::ReadHistory);
+        let archived = self.may(&room, Permission::ReadHistory);
         let Some(forum) = self.state.forum.as_mut() else {
             return vec![];
         };

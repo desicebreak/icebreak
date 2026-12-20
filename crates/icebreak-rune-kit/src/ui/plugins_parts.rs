@@ -1,7 +1,7 @@
 //! State the window keeps between frames for `plugins/column`, `plugins/fold`, `plugins/row_drag`, `plugins/tabs`.
 
 use crate::rail::Item;
-use icebreak_core::plugins::prefs::FoldPane;
+use icebreak_plugins_ui::prefs::FoldPane;
 use std::collections::BTreeSet;
 
 /// What the column keeps between frames: the rows it was made into, the
@@ -98,7 +98,7 @@ impl Rows {
 pub struct Strip {
     pub over: Option<(usize, bool)>,
     /// What the plugin was told, for the tests.
-    pub told: Vec<icebreak_core::plugins::Input>,
+    pub told: Vec<icebreak_plugins_ui::Input>,
 }
 
 impl Strip {

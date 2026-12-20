@@ -5,10 +5,8 @@
 //! unsaved asks first, over it, in Discord's words.
 
 use crate::area::servers::WindowAreaServers;
-use icebreak_core::{
-    application::{Action, GroupEdit},
-    i18n::tr,
-};
+use icebreak_app_state::{Action, GroupEdit};
+use icebreak_text::i18n::tr;
 use rune::{Align, El, SurfaceFit, col, el, text, text_input};
 
 use super::{NARROW, frame};

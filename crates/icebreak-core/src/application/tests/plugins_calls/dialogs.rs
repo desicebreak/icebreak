@@ -318,8 +318,8 @@ fn only_the_current_activity_request_can_change_the_display() {
 /// they are answered now, with why.
 #[test]
 fn an_account_call_is_asked_of_discord_and_answered_later() {
-    use icebreak_app_state::chat::{DiscordCommand, PluginAsk};
     use icebreak_app_state::plugins::state::AppCall;
+    use icebreak_protocol::chat::{DiscordCommand, PluginAsk};
     let plugin = icebreak_plugin_api::PluginId::parse("dev.local.spotify").expect("an id");
     let mut app = connected();
     let effects = app.plugins_ask(

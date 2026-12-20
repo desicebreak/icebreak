@@ -1,7 +1,8 @@
 //! Dialogs over the window: the tip under Delete's question and the
 //! question before removing a message's embeds.
 
-use icebreak_core::{application::Action, i18n::tr};
+use icebreak_app_state::Action;
+use icebreak_text::i18n::tr;
 use rune::{El, Span, col, rich, text};
 
 use super::modal;

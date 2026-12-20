@@ -17,7 +17,7 @@ impl Session {
         };
         let permissions = &entry.manifest.permissions;
         if let Some(capability) = app_capability(&app)
-            && let Err(denial) = crate::permissions::check(permissions, capability)
+            && let Err(denial) = icebreak_plugins_store::permissions::check(permissions, capability)
             && !app_also_allowed_by(&app).is_some_and(|other| permissions.allows(other))
         {
             return Err(HostReturn::Denied {
@@ -55,7 +55,8 @@ impl Session {
         // A plugin's files go with a send, under the send's own rails below.
         if let AppCall::Send { made, .. } = &app
             && !made.is_empty()
-            && let Err(denial) = crate::permissions::check(permissions, Capability::MessagesAttach)
+            && let Err(denial) =
+                icebreak_plugins_store::permissions::check(permissions, Capability::MessagesAttach)
         {
             return Err(HostReturn::Denied {
                 reason: denial.reason().to_owned(),
@@ -187,9 +188,9 @@ impl Session {
         plugin: PluginId,
         mut request: HostCall,
     ) {
-        if crate::devtools::on() {
+        if icebreak_plugins_store::devtools::on() {
             let sent = serde_json::to_vec(&request.payload).map_or(0, |bytes| bytes.len());
-            crate::devtools::called(plugin.as_str(), call, &request.method, sent);
+            icebreak_plugins_store::devtools::called(plugin.as_str(), call, &request.method, sent);
         }
         if request.method == call::method::PLUGIN_CALL {
             self.call_plugin(shared, call, plugin, request);

@@ -1,8 +1,8 @@
 //! Members, as Discord's server settings list them: the server's members,
 //! (the behaviour is in the admin area; this file holds the types)
 
-pub use crate::chat::MEMBERS_CHUNK;
-use crate::chat::{ListedMember, MembersQuery};
+pub use icebreak_protocol::chat::MEMBERS_CHUNK;
+use icebreak_protocol::chat::{ListedMember, MembersQuery};
 
 /// The page sizes Members offers, as Discord's footer does.
 pub const MEMBER_PAGE_SIZES: [usize; 4] = [12, 25, 50, 100];
@@ -10,10 +10,10 @@ pub const MEMBER_PAGE_SIZES: [usize; 4] = [12, 25, 50, 100];
 /// Discord's orders, after its own: by when members joined the server,
 /// newest or oldest first, then by when they joined Discord.
 pub const MEMBER_SORTS: [&str; 4] = [
-    crate::i18n::later("Member Since (Newest first)"),
-    crate::i18n::later("Member Since (Oldest first)"),
-    crate::i18n::later("Joined Discord (Newest first)"),
-    crate::i18n::later("Joined Discord (Oldest first)"),
+    icebreak_text::i18n::later("Member Since (Newest first)"),
+    icebreak_text::i18n::later("Member Since (Oldest first)"),
+    icebreak_text::i18n::later("Joined Discord (Newest first)"),
+    icebreak_text::i18n::later("Joined Discord (Oldest first)"),
 ];
 
 /// Something done on Members.

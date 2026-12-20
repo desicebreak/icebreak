@@ -1,6 +1,6 @@
 //! State the window keeps between frames for `theme_art`.
 
-use icebreak_core::chat::Picture;
+use icebreak_model::chat::Picture;
 use icebreak_themes::themes::package::art::ArtSurface;
 use rune::SurfaceFit;
 use std::collections::BTreeMap;

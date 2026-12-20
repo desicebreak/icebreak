@@ -5,8 +5,8 @@ use super::*;
 /// Alice's Discord DMs: one with Annie, and a group with Annie and Ben. Her
 /// friends are Annie, Ben and Cara.
 #[cfg(feature = "discord")]
-fn discord_dms(extra: Vec<icebreak_discord::service::Conversation>) -> Application {
-    use icebreak_discord::service::{Conversation, Friend, Snapshot, Status};
+fn discord_dms(extra: Vec<icebreak_discord_api::service::Conversation>) -> Application {
+    use icebreak_discord_api::service::{Conversation, Friend, Snapshot, Status};
     let friend = |id: &str, name: &str| Friend {
         decoration: None,
         user_id: id.into(),

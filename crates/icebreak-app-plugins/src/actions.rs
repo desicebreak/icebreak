@@ -10,7 +10,7 @@ pub trait PluginsActions {
     ///
     /// The data directory is where the store and the enabled manifests are.
     /// `events` is the stream a notice goes into as
-    /// [`icebreak_app_state::chat::Event::Plugin`], which is how a hook's answer comes
+    /// [`icebreak_protocol::chat::Event::Plugin`], which is how a hook's answer comes
     /// back: the application doesn't poll for one. It outlives a session, so
     /// the window opens the system once and hands it the same stream again
     /// when a session after a sign-out opens it again.
@@ -43,7 +43,7 @@ pub trait PluginsActions {
     /// Counts a Discord request made for a plugin, and puts up the warning
     /// when it came close to a limit, reached it or went over. Nothing is held
     /// back here: Discord's limits pace the plugin, and the person decides.
-    fn plugins_rate(&mut self, plugin: &str, note: &icebreak_app_state::plugins::rates::Note);
+    fn plugins_rate(&mut self, plugin: &str, note: &icebreak_plugins_store::rates::Note);
     /// Starts a plugin again: a development folder's from its folder, which
     /// reads any change in it, and any other by turning it off and on, which
     /// clears a suspension.
@@ -113,10 +113,7 @@ impl PluginsActions for Application {
                     return Vec::new();
                 };
                 let mut scope = plugins.scope(&plugin);
-                scope.set(
-                    &icebreak_app_state::plugins::scopes::Place::named(&place),
-                    on,
-                );
+                scope.set(&icebreak_plugins_store::scopes::Place::named(&place), on);
                 self.plugins_set_scope(plugin, scope)
             }
             Action::Crash(answer) => self.plugins_crash_answer(answer),
@@ -414,8 +411,8 @@ impl PluginsActions for Application {
         }
         self.plugin_place_seen = Some((room.map(str::to_owned), changes));
         let place = room.map_or(
-            icebreak_app_state::plugins::scopes::Place::Unscoped,
-            icebreak_app_state::plugins::scopes::Place::of_room,
+            icebreak_plugins_store::scopes::Place::Unscoped,
+            icebreak_plugins_store::scopes::Place::of_room,
         );
         let off = plugins.off_in(&place);
         let off: Vec<&str> = off.iter().map(PluginId::as_str).collect();
@@ -437,7 +434,7 @@ impl PluginsActions for Application {
         effects
     }
 
-    fn plugins_rate(&mut self, plugin: &str, note: &icebreak_app_state::plugins::rates::Note) {
+    fn plugins_rate(&mut self, plugin: &str, note: &icebreak_plugins_store::rates::Note) {
         let Ok(id) = PluginId::parse(plugin) else {
             return;
         };
@@ -450,7 +447,7 @@ impl PluginsActions for Application {
             return;
         };
         // A worse warning still showing isn't replaced by a milder one.
-        let now = icebreak_app_state::clock::now_ms();
+        let now = icebreak_text::clock::now_ms();
         if self
             .state
             .plugin_rate_warning

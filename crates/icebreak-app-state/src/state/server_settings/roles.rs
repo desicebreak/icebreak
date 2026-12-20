@@ -2,10 +2,8 @@
 //! (the behaviour is in the admin area; this file holds the types)
 
 use super::*;
-use crate::{
-    chat::{RoleChange, RoleDetail, RoleMember, ServerRoles},
-    state::PictureEdit,
-};
+use crate::state::PictureEdit;
+use icebreak_protocol::chat::{RoleChange, RoleDetail, RoleMember, ServerRoles};
 
 /// The longest role name Discord takes.
 pub const ROLE_NAME_LIMIT: usize = 100;
@@ -302,7 +300,7 @@ impl RolesPage {
         let draft = self.open.as_ref()?;
         let name = draft.name.trim().chars().count();
         if name == 0 {
-            Some(crate::i18n::tr("Give the role a name.").to_owned())
+            Some(icebreak_text::i18n::tr("Give the role a name.").to_owned())
         } else if name > ROLE_NAME_LIMIT {
             Some(format!(
                 "Role names can be up to {ROLE_NAME_LIMIT} characters."

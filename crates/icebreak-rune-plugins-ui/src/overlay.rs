@@ -3,7 +3,8 @@
 //! Renders positioned sprites from each plugin's `OverlaySet`, dispatching
 //! `Input::OverlayClick` for sprites marked `clickable`.
 
-use icebreak_core::{application::Action, plugins::Input};
+use icebreak_app_state::Action;
+use icebreak_plugins_ui::Input;
 use rune::{El, el, text};
 
 use icebreak_rune_kit::{look::type_, window::Window};

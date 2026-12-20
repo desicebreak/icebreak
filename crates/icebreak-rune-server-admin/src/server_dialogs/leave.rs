@@ -1,10 +1,8 @@
 //! Asks before leaving a server or group DM, in red; a group's offers to
 //! leave without telling its other members.
 
-use icebreak_core::{
-    application::{Action, LeaveDialog},
-    i18n::{self, tr},
-};
+use icebreak_app_state::{Action, LeaveDialog};
+use icebreak_text::i18n::{self, tr};
 use rune::{El, row, text};
 
 use super::{WIDE, checkbox, frame};

@@ -3,7 +3,7 @@
 //! rows with their calendar, and the foot with Clear Filters and Apply.
 
 use crate::search_filters::WindowSearchFilters;
-use icebreak_core::i18n::tr;
+use icebreak_text::i18n::tr;
 use rune::{Align, El, ScrollSpec, col, el, row, text, text_input};
 
 use super::{

@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use icebreak_core::application::Action;
+use icebreak_app_state::Action;
 
 use crate::window::Window;
 

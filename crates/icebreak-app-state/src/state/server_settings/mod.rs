@@ -2,7 +2,6 @@
 //! (the behaviour is in the admin area; this file holds the types)
 
 use super::*;
-use crate::chat::{ServerPicture, ServerSettingsChange, ServerSettingsPage, SettingsSection};
 pub use audit_log::{
     AUDIT_ACTIONS, AUDIT_PAGE, AuditInput, AuditKind, AuditLine, AuditLogPage, AuditRow,
     Span as AuditSpan, Words as AuditWords,
@@ -16,6 +15,9 @@ pub use expressions::{
     StickersPage,
 };
 pub use extras::{IntegrationsPage, ServerExtraInput, TemplatePage};
+use icebreak_protocol::chat::{
+    ServerPicture, ServerSettingsChange, ServerSettingsPage, SettingsSection,
+};
 pub use invites::{InviteInput, InvitesPage, PAUSE_HOURS, SecurityDraft};
 pub use members::{MEMBER_PAGE_SIZES, MEMBER_SORTS, MEMBERS_CHUNK, MemberInput, MembersPage};
 pub use ownership::{DeleteAsk, Ownership, OwnershipInput, TransferAsk};

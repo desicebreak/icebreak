@@ -1,6 +1,12 @@
 //! The arms of the `Action` match for messages: the aside, composing, polls, forwarding, attachments, voice messages, images and pictures.
 
-use crate::application::{prelude::*, state::prelude::*};
+use crate::application::prelude::*;
+use icebreak_app_account::prelude::*;
+use icebreak_app_expressions::prelude::*;
+#[cfg(feature = "plugins")]
+use icebreak_app_plugins::prelude::*;
+use icebreak_app_state::state::prelude::*;
+use icebreak_model::chat::{VIEW_AVATAR, VideoCommand};
 
 /// The arms of the `match` in `mod.rs` for messages: the aside, composing, polls, forwarding, attachments, voice messages, images and pictures. It sends this only the [`Action`]s of this group.
 pub(super) trait ActionsMessages {
@@ -163,7 +169,7 @@ impl ActionsMessages for Application {
                 height,
             } => self.play_video(item, index, (width, height)),
             Action::Video(command) => {
-                if command == chat::VideoCommand::Stop {
+                if command == VideoCommand::Stop {
                     self.state.video = None;
                 }
                 vec![Effect::Backend(Command::Video(command))]
@@ -232,7 +238,7 @@ impl ActionsMessages for Application {
             Action::LoadPicturesFirst(urls) | Action::WantedPictures(urls) => {
                 self.load_pictures_first(urls)
             }
-            Action::ReleaseAvatarPicture(url) if url.ends_with(chat::VIEW_AVATAR) => {
+            Action::ReleaseAvatarPicture(url) if url.ends_with(VIEW_AVATAR) => {
                 self.release_pictures(vec![url])
             }
             Action::ReleaseAvatarPicture(_) => vec![],

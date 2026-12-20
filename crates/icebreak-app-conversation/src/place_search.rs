@@ -12,9 +12,6 @@
 #[cfg(test)]
 use icebreak_app_state::PlacesUsed;
 #[cfg(test)]
-use icebreak_app_state::chat::PlaceUses;
-use icebreak_app_state::chat::{Command, DiscordCommand};
-#[cfg(test)]
 use icebreak_app_state::state::place_search::DAY_MS;
 #[cfg(test)]
 use icebreak_app_state::state::place_search::SAMPLES;
@@ -25,6 +22,9 @@ use icebreak_app_state::state::place_search::name_score;
 #[cfg(test)]
 use icebreak_app_state::state::place_search::person_score;
 use icebreak_app_state::{Application, Effect};
+#[cfg(test)]
+use icebreak_model::chat::PlaceUses;
+use icebreak_protocol::chat::{Command, DiscordCommand};
 
 #[doc(hidden)]
 pub trait PlaceSearchActions {

@@ -1,13 +1,12 @@
 //! Unread messages: the new divider, what marks a channel read, and highlighted replies.
 
 use super::*;
+use icebreak_model::chat::first_new;
 
 #[cfg(feature = "discord")]
 fn unread_channel(unread: bool, last_read: u64) -> Event {
-    use icebreak_discord::{
-        ready::{Channel, Server},
-        service::{Snapshot, Status},
-    };
+    use icebreak_discord_api::service::{Snapshot, Status};
+    use icebreak_discord_proto::ready::{Channel, Server};
     discord_event(Snapshot {
         status: Status::Online,
         servers: vec![marked(
@@ -56,7 +55,7 @@ fn highlighted(app: &Application, aside: bool) -> Vec<String> {
         (Some(aside), true) => (&aside.messages, aside.seen.as_deref()),
         _ => (&app.state.messages, app.state.seen.as_deref()),
     };
-    let first_new = chat::first_new(messages, seen);
+    let first_new = first_new(messages, seen);
     messages
         .iter()
         .enumerate()

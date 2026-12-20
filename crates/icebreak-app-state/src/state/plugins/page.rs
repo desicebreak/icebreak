@@ -1,10 +1,10 @@
 //! Settings → Plugins, from the application's side: what the page shows, and
 //! (the behaviour is in the plugins area; this file holds the types)
 
-use crate::plugins::installing;
-use crate::plugins::marketplace::{self, Catalog as Registry};
-use crate::plugins::page::{self, BulkRow, BulkState, Catalog, Find, Progress};
 use icebreak_plugin_api::capability::Permissions;
+use icebreak_plugins_store::installing;
+use icebreak_plugins_ui::marketplace::{self, Catalog as Registry};
+use icebreak_plugins_ui::page::{self, BulkRow, BulkState, Catalog, Find, Progress};
 use std::sync::{Arc, Weak};
 
 /// What Settings → Plugins is in the middle of, which the runtime's view doesn't

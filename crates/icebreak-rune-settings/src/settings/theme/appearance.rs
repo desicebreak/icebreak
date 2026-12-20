@@ -5,7 +5,7 @@
 use crate::settings::WindowSettings2;
 use std::path::PathBuf;
 
-use icebreak_core::i18n::{fill, tr};
+use icebreak_text::i18n::{fill, tr};
 use icebreak_themes::theme::{self as palette, BUILT_IN};
 use rune::{El, col, el, row, text};
 
@@ -104,9 +104,7 @@ fn activity_cards(w: &Window) -> El {
         |w| {
             let hidden = !w.client.state().activity_cards_hidden;
             w.prefs.put("activity_cards_hidden", &hidden);
-            w.dispatch(icebreak_core::application::Action::ActivityCardsHidden(
-                hidden,
-            ));
+            w.dispatch(icebreak_app_state::Action::ActivityCardsHidden(hidden));
         },
     )
 }

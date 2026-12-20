@@ -1,27 +1,32 @@
 use super::*;
+use icebreak_model::voice::{Device, Devices, Participant, SharePhase, Sharing, State, Watching};
 
 #[test]
 fn the_preview_lists_and_chooses_real_devices_across_calls() {
     let mut app = new_application();
     app.dispatch(Action::Preview);
-    let effects = app.dispatch(Action::Voice(voice::Command::Devices));
+    let effects = app.dispatch(Action::Voice(icebreak_model::voice::Command::Devices));
     assert!(matches!(effects.as_slice(), [Effect::ListDevices]));
-    let device = |id: &str| voice::Device {
+    let device = |id: &str| Device {
         id: id.into(),
         name: id.into(),
     };
-    app.preview_devices(Ok(voice::Devices {
+    app.preview_devices(Ok(Devices {
         microphones: vec![device("mic-a"), device("mic-b")],
         speakers: vec![device("out")],
         cameras: vec![device("camera-a"), device("camera-b")],
     }));
     assert!(
-        app.dispatch(Action::Voice(voice::Command::Microphone("mic-b".into())))
-            .is_empty()
+        app.dispatch(Action::Voice(icebreak_model::voice::Command::Microphone(
+            "mic-b".into()
+        )))
+        .is_empty()
     );
-    app.dispatch(Action::Voice(voice::Command::Camera("camera-b".into())));
+    app.dispatch(Action::Voice(icebreak_model::voice::Command::Camera(
+        "camera-b".into(),
+    )));
     app.dispatch(Action::RequestJoinVoice("lounge".into()));
-    app.dispatch(Action::Voice(voice::Command::Leave));
+    app.dispatch(Action::Voice(icebreak_model::voice::Command::Leave));
     assert_eq!(app.state.voice.microphones.len(), 2);
     assert_eq!(app.state.voice.microphone.as_deref(), Some("mic-b"));
     assert_eq!(app.state.voice.cameras.len(), 2);
@@ -30,7 +35,7 @@ fn the_preview_lists_and_chooses_real_devices_across_calls() {
     assert_eq!(app.state.voice.error.as_deref(), Some("No sound server."));
     // A signed-in session lists devices in its voice worker instead.
     app.dispatch(Action::Logout);
-    app.preview_devices(Ok(voice::Devices::default()));
+    app.preview_devices(Ok(Devices::default()));
     assert!(app.state.voice.error.is_none());
 }
 
@@ -70,33 +75,33 @@ fn preview_and_voice_switching_need_no_backend_and_voice_survives_navigation() {
     );
     assert_eq!(app.state.voice.room.as_deref(), Some("party-voice"));
     assert_eq!(
-        sounds(&app.dispatch(Action::Voice(voice::Command::Deafen(true)))),
+        sounds(&app.dispatch(Action::Voice(icebreak_model::voice::Command::Deafen(true)))),
         [Sound::Deafen]
     );
     assert_eq!(
-        sounds(&app.dispatch(Action::Voice(voice::Command::Deafen(false)))),
+        sounds(&app.dispatch(Action::Voice(icebreak_model::voice::Command::Deafen(false)))),
         [Sound::Undeafen]
     );
     // Muted before the deafening, and so after it.
     assert!(app.state.voice.muted);
     // Unmuting while deafened undeafens too.
-    app.dispatch(Action::Voice(voice::Command::Deafen(true)));
+    app.dispatch(Action::Voice(icebreak_model::voice::Command::Deafen(true)));
     assert_eq!(
-        sounds(&app.dispatch(Action::Voice(voice::Command::Mute(false)))),
+        sounds(&app.dispatch(Action::Voice(icebreak_model::voice::Command::Mute(false)))),
         [Sound::Undeafen]
     );
     assert!(!app.state.voice.muted && !app.state.voice.deafened);
     // Deafening mutes one who talks, and undeafening gives the microphone
     // back, as Discord's client does.
-    app.dispatch(Action::Voice(voice::Command::Deafen(true)));
+    app.dispatch(Action::Voice(icebreak_model::voice::Command::Deafen(true)));
     assert!(app.state.voice.muted && app.state.voice.deafened);
     assert_eq!(
-        sounds(&app.dispatch(Action::Voice(voice::Command::Deafen(false)))),
+        sounds(&app.dispatch(Action::Voice(icebreak_model::voice::Command::Deafen(false)))),
         [Sound::Undeafen]
     );
     assert!(!app.state.voice.muted && !app.state.voice.deafened);
     assert_eq!(
-        sounds(&app.dispatch(Action::Voice(voice::Command::Mute(true)))),
+        sounds(&app.dispatch(Action::Voice(icebreak_model::voice::Command::Mute(true)))),
         [Sound::Mute]
     );
     // The preference that unmutes on joining does so without a sound.
@@ -108,21 +113,21 @@ fn preview_and_voice_switching_need_no_backend_and_voice_survives_navigation() {
             .is_empty()
     );
     assert!(app.state.voice.muted && app.state.voice.deafened);
-    app.dispatch(Action::Voice(voice::Command::Deafen(false)));
+    app.dispatch(Action::Voice(icebreak_model::voice::Command::Deafen(false)));
     assert!(!app.state.voice.muted, "unmuted before the deafening");
     // Joined muted and deafened, undeafening leaves the mute; with the
     // preference to join unmuted, it turns the microphone on.
     for unmuted in [false, true] {
-        app.dispatch(Action::Voice(voice::Command::Mute(true)));
+        app.dispatch(Action::Voice(icebreak_model::voice::Command::Mute(true)));
         app.dispatch(Action::DeafenOnJoin { unmuted });
         assert!(app.state.voice.muted && app.state.voice.deafened);
-        app.dispatch(Action::Voice(voice::Command::Deafen(false)));
+        app.dispatch(Action::Voice(icebreak_model::voice::Command::Deafen(false)));
         assert_eq!(app.state.voice.muted, !unmuted);
     }
     // Muting while deafened is the user's own mute, which stays.
-    app.dispatch(Action::Voice(voice::Command::Deafen(true)));
-    app.dispatch(Action::Voice(voice::Command::Mute(true)));
-    app.dispatch(Action::Voice(voice::Command::Deafen(false)));
+    app.dispatch(Action::Voice(icebreak_model::voice::Command::Deafen(true)));
+    app.dispatch(Action::Voice(icebreak_model::voice::Command::Mute(true)));
+    app.dispatch(Action::Voice(icebreak_model::voice::Command::Deafen(false)));
     assert!(app.state.voice.muted && !app.state.voice.deafened);
     assert!(app.dispatch(Action::Logout).is_empty());
     assert!(!app.state.preview);
@@ -135,10 +140,10 @@ fn preview_and_voice_switching_need_no_backend_and_voice_survives_navigation() {
 #[test]
 fn a_second_stream_replaces_the_first_unless_watched_alongside() {
     let mut app = connected();
-    let watching = |users: &[&str]| -> Vec<voice::Watching> {
+    let watching = |users: &[&str]| -> Vec<Watching> {
         users
             .iter()
-            .map(|&user| voice::Watching {
+            .map(|&user| Watching {
                 user: user.into(),
                 name: user.into(),
                 opening: false,
@@ -147,7 +152,7 @@ fn a_second_stream_replaces_the_first_unless_watched_alongside() {
             })
             .collect()
     };
-    let commands = |effects: Vec<Effect>| -> Vec<voice::Command> {
+    let commands = |effects: Vec<Effect>| -> Vec<icebreak_model::voice::Command> {
         effects
             .into_iter()
             .filter_map(|effect| match effect {
@@ -156,8 +161,8 @@ fn a_second_stream_replaces_the_first_unless_watched_alongside() {
             })
             .collect()
     };
-    let watch = |user: &str| Action::Voice(voice::Command::Watch(user.into()));
-    app.state.voice = voice::State {
+    let watch = |user: &str| Action::Voice(icebreak_model::voice::Command::Watch(user.into()));
+    app.state.voice = State {
         phase: Phase::Connected,
         room: Some("lounge".into()),
         watching: watching(&["sam"]),
@@ -165,28 +170,28 @@ fn a_second_stream_replaces_the_first_unless_watched_alongside() {
     };
     assert!(matches!(
         commands(app.dispatch(watch("kim"))).as_slice(),
-        [voice::Command::StopWatching(sam), voice::Command::Watch(kim)] if sam == "sam" && kim == "kim"
+        [icebreak_model::voice::Command::StopWatching(sam), icebreak_model::voice::Command::Watch(kim)] if sam == "sam" && kim == "kim"
     ));
     assert!(matches!(
         commands(app.dispatch(Action::WatchAlongside("kim".into()))).as_slice(),
-        [voice::Command::Watch(kim)] if kim == "kim"
+        [icebreak_model::voice::Command::Watch(kim)] if kim == "kim"
     ));
     app.state.voice.watching = watching(&["sam", "kim"]);
     assert!(matches!(
         commands(app.dispatch(watch("lee"))).as_slice(),
-        [voice::Command::Watch(lee)] if lee == "lee"
+        [icebreak_model::voice::Command::Watch(lee)] if lee == "lee"
     ));
     app.state.voice.watching = watching(&[]);
     assert!(matches!(
         commands(app.dispatch(watch("lee"))).as_slice(),
-        [voice::Command::Watch(lee)] if lee == "lee"
+        [icebreak_model::voice::Command::Watch(lee)] if lee == "lee"
     ));
 }
 
 #[test]
 fn streams_sound_as_others_start_and_stop_watching() {
     let mut app = connected();
-    let person = |id: &str, local: bool| voice::Participant {
+    let person = |id: &str, local: bool| Participant {
         id: id.into(),
         user: id.into(),
         person: id.into(),
@@ -203,8 +208,8 @@ fn streams_sound_as_others_start_and_stop_watching() {
         video: None,
         avatar: None,
     };
-    let frames = std::sync::Arc::new(crate::frames::Frames::create(2, 2).unwrap());
-    let call = |sharing: Option<&[&str]>, watching: Option<&[&str]>| voice::State {
+    let frames = std::sync::Arc::new(icebreak_model::frames::Frames::create(2, 2).unwrap());
+    let call = |sharing: Option<&[&str]>, watching: Option<&[&str]>| State {
         phase: Phase::Connected,
         room: Some("lounge".into()),
         name: "Lounge".into(),
@@ -213,8 +218,8 @@ fn streams_sound_as_others_start_and_stop_watching() {
             person("sam", false),
             person("kim", false),
         ],
-        sharing: sharing.map(|viewers| voice::Sharing {
-            phase: voice::SharePhase::Live,
+        sharing: sharing.map(|viewers| Sharing {
+            phase: SharePhase::Live,
             gpu_encoding_fallback: false,
             resolution: Default::default(),
             source_size: None,
@@ -223,7 +228,7 @@ fn streams_sound_as_others_start_and_stop_watching() {
             viewers: viewers.iter().map(|&viewer| viewer.into()).collect(),
         }),
         watching: watching
-            .map(|viewers| voice::Watching {
+            .map(|viewers| Watching {
                 user: "sam".into(),
                 name: "sam".into(),
                 opening: false,
@@ -234,7 +239,7 @@ fn streams_sound_as_others_start_and_stop_watching() {
             .collect(),
         ..Default::default()
     };
-    let mut heard = |state: voice::State| sounds(&app.apply(Event::Voice(state)));
+    let mut heard = |state: State| sounds(&app.apply(Event::Voice(state)));
     assert_eq!(heard(call(None, None)), [Sound::Join]);
     // Going live, with no one watching yet, and someone starting.
     assert_eq!(heard(call(Some(&[]), None)), []);
@@ -259,7 +264,7 @@ fn streams_sound_as_others_start_and_stop_watching() {
 #[test]
 fn others_going_live_and_ending_sounds_but_not_as_anyone_comes_or_goes_streaming() {
     let mut app = connected();
-    let person = |id: &str, local: bool, streaming: bool| voice::Participant {
+    let person = |id: &str, local: bool, streaming: bool| Participant {
         id: id.into(),
         user: id.into(),
         person: id.into(),
@@ -276,7 +281,7 @@ fn others_going_live_and_ending_sounds_but_not_as_anyone_comes_or_goes_streaming
         video: None,
         avatar: None,
     };
-    let call = |me: bool, people: &[(&str, bool)]| voice::State {
+    let call = |me: bool, people: &[(&str, bool)]| State {
         phase: Phase::Connected,
         room: Some("lounge".into()),
         name: "Lounge".into(),
@@ -289,7 +294,7 @@ fn others_going_live_and_ending_sounds_but_not_as_anyone_comes_or_goes_streaming
             .collect(),
         ..Default::default()
     };
-    let mut heard = |state: voice::State| sounds(&app.apply(Event::Voice(state)));
+    let mut heard = |state: State| sounds(&app.apply(Event::Voice(state)));
     // Sam streams already as this account joins, and Kim as they arrive.
     assert_eq!(heard(call(false, &[("sam", true)])), [Sound::Join]);
     assert_eq!(

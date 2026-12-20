@@ -1,4 +1,5 @@
 use super::*;
+use icebreak_app_admin::emoji_name;
 
 #[test]
 fn expression_pages_follow_the_servers_pages_for_expression_managers() {
@@ -225,9 +226,9 @@ fn emoji_changed_elsewhere_are_fetched_again() {
     change_server(&mut app, |_| {});
     assert!(emojis(&app).emojis.is_empty());
     // GUILD_EMOJIS_UPDATE's new list does.
-    let snapshot = icebreak_discord::service::Snapshot::clone(app.discord.as_ref().unwrap());
-    let mut server = icebreak_discord::ready::Server::clone(&snapshot.servers[0]);
-    server.emojis = Arc::new(icebreak_discord::ready::emojis(
+    let snapshot = icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap());
+    let mut server = icebreak_discord_proto::ready::Server::clone(&snapshot.servers[0]);
+    server.emojis = Arc::new(icebreak_discord_proto::ready::emojis(
         &serde_json::json!([{"id": "8", "name": "new"}]),
     ));
     let mut snapshot = snapshot;

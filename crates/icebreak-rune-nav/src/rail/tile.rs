@@ -7,7 +7,7 @@ use icebreak_rune_people::menu::place::WindowMenuPlace;
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 use rune::{Color, El, col, el, row, text};
 
-use icebreak_core::i18n::{self, tr};
+use icebreak_text::i18n::{self, tr};
 
 use super::{ICON, drag, press, press_home};
 use icebreak_rune_kit::{
@@ -224,7 +224,7 @@ pub fn item(w: &Window, item: &Item, column: bool) -> El {
                 w.open_place_menu(&menu, (at.x, at.y), false);
             })
             .on_middle_press(move |w: &mut Window| {
-                w.dispatch(icebreak_core::application::Action::MarkRead(read.clone()));
+                w.dispatch(icebreak_app_state::Action::MarkRead(read.clone()));
             });
     }
     if column {

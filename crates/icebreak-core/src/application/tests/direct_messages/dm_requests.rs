@@ -1,8 +1,9 @@
 use super::*;
+use icebreak_model::chat::{SearchHit, SearchSort, Searched};
 
 #[test]
 fn discord_friend_requests_are_sent_answered_and_cancelled() {
-    use icebreak_discord::service::{FriendRequest, Snapshot, Status};
+    use icebreak_discord_api::service::{FriendRequest, Snapshot, Status};
     let request = |id: &str, name: &str, incoming: bool| FriendRequest {
         user_id: id.into(),
         name: name.into(),
@@ -169,7 +170,8 @@ fn leaving_a_group_dm_asks_first_and_may_tell_no_one() {
     });
     assert!(app.state.leave.is_none());
     // Its CHANNEL_DELETE takes it out of the DM list, and off the screen.
-    let mut snapshot = icebreak_discord::service::Snapshot::clone(app.discord.as_ref().unwrap());
+    let mut snapshot =
+        icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap());
     snapshot.conversations.retain(|known| known.id != "31");
     app.apply(discord_event(snapshot));
     assert!(app.state.rooms.iter().all(|room| room.id != group));
@@ -183,7 +185,7 @@ fn leaving_a_group_dm_asks_first_and_may_tell_no_one() {
 
 #[test]
 fn peeking_at_a_dm_neither_opens_nor_reads_it() {
-    use icebreak_discord::service::Conversation;
+    use icebreak_discord_api::service::Conversation;
     let mut app = discord_dms(vec![Conversation {
         id: "32".into(),
         name: "Ben".into(),
@@ -323,13 +325,13 @@ fn a_dm_search_loads_its_results_a_page_at_a_time() {
         [Effect::Backend(Command::Discord(DiscordCommand::Search {
             place,
             query,
-            sort: chat::SearchSort::Newest,
+            sort: SearchSort::Newest,
             offset: 0,
         }))] if *place == dm && query == "trip"
     ));
-    let page = |from: u32, count: u32| -> Vec<chat::SearchHit> {
+    let page = |from: u32, count: u32| -> Vec<SearchHit> {
         (from..from + count)
-            .map(|n| chat::SearchHit {
+            .map(|n| SearchHit {
                 room: dm.clone(),
                 message: message(&format!("d:{n}"), false),
                 thread: None,
@@ -337,13 +339,13 @@ fn a_dm_search_loads_its_results_a_page_at_a_time() {
             .collect()
     };
     let found_in =
-        |sort, query: &str, offset: u32, result: Result<(u32, Vec<chat::SearchHit>), String>| {
+        |sort, query: &str, offset: u32, result: Result<(u32, Vec<SearchHit>), String>| {
             Event::Found {
                 place: dm.clone(),
                 query: query.into(),
                 sort,
                 offset,
-                result: result.map(|(total, hits)| chat::Searched::Page {
+                result: result.map(|(total, hits)| Searched::Page {
                     total,
                     hits,
                     words: "trip".into(),
@@ -351,16 +353,15 @@ fn a_dm_search_loads_its_results_a_page_at_a_time() {
                 }),
             }
         };
-    let found = |query: &str, offset: u32, result| {
-        found_in(chat::SearchSort::Newest, query, offset, result)
-    };
+    let found =
+        |query: &str, offset: u32, result| found_in(SearchSort::Newest, query, offset, result);
     // While Discord indexes the DM, the search goes on, then shows that.
     let indexing = |again| Event::Found {
         place: dm.clone(),
         query: "trip".into(),
-        sort: chat::SearchSort::Newest,
+        sort: SearchSort::Newest,
         offset: 0,
-        result: Ok(chat::Searched::Indexing { again }),
+        result: Ok(Searched::Indexing { again }),
     };
     app.apply(indexing(true));
     let search = app.state.search.as_ref().unwrap();
@@ -407,14 +408,14 @@ fn a_dm_search_loads_its_results_a_page_at_a_time() {
     // Another order starts again from the first page; the same order does
     // nothing.
     assert!(
-        app.dispatch(Action::SearchSort(chat::SearchSort::Newest))
+        app.dispatch(Action::SearchSort(SearchSort::Newest))
             .is_empty()
     );
     assert!(matches!(
-        app.dispatch(Action::SearchSort(chat::SearchSort::Oldest))
+        app.dispatch(Action::SearchSort(SearchSort::Oldest))
             .as_slice(),
         [Effect::Backend(Command::Discord(DiscordCommand::Search {
-            sort: chat::SearchSort::Oldest,
+            sort: SearchSort::Oldest,
             offset: 0,
             ..
         }))]
@@ -425,7 +426,7 @@ fn a_dm_search_loads_its_results_a_page_at_a_time() {
         "the newest page came late"
     );
     app.apply(found_in(
-        chat::SearchSort::Oldest,
+        SearchSort::Oldest,
         "trip",
         0,
         Ok((30, page(5, 25))),
@@ -439,7 +440,7 @@ fn a_dm_search_loads_its_results_a_page_at_a_time() {
     // count meanwhile only in the same order.
     app.dispatch(Action::Search("trip".into()));
     let search = app.state.search.as_ref().unwrap();
-    assert_eq!((search.sort, search.total), (chat::SearchSort::Newest, 0));
+    assert_eq!((search.sort, search.total), (SearchSort::Newest, 0));
     app.apply(found("trip", 0, Ok((30, page(0, 25)))));
     app.dispatch(Action::Search("trip".into()));
     assert_eq!(app.state.search.as_ref().unwrap().total, 30);

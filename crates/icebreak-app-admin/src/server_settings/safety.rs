@@ -5,15 +5,15 @@
 //! last with `POST /guilds/{id}/mfa`.
 
 #[cfg(test)]
-use icebreak_app_state::chat::GuildSettings;
-#[cfg(test)]
-use icebreak_app_state::chat::ServerSettingsChange;
-#[cfg(test)]
 use icebreak_app_state::state::server_settings::safety::MfaRule;
 #[cfg(test)]
 use icebreak_app_state::state::server_settings::safety::SafetyChoice;
 #[cfg(test)]
 use icebreak_app_state::state::server_settings::safety::SafetyPage;
+#[cfg(test)]
+use icebreak_protocol::chat::GuildSettings;
+#[cfg(test)]
+use icebreak_protocol::chat::ServerSettingsChange;
 
 #[cfg(test)]
 mod tests {

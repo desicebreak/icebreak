@@ -5,15 +5,15 @@
 #[cfg(test)]
 use icebreak_app_state::PictureEdit;
 #[cfg(test)]
-use icebreak_app_state::chat::ServerProfile;
-#[cfg(test)]
-use icebreak_app_state::chat::ServerSettingsChange;
-#[cfg(test)]
 use icebreak_app_state::state::server_settings::profile::NAME_LIMIT;
 #[cfg(test)]
 use icebreak_app_state::state::server_settings::profile::ProfilePage;
 #[cfg(test)]
 use icebreak_app_state::state::server_settings::profile::SettingsText;
+#[cfg(test)]
+use icebreak_protocol::chat::ServerProfile;
+#[cfg(test)]
+use icebreak_protocol::chat::ServerSettingsChange;
 
 #[cfg(test)]
 mod tests {

@@ -5,7 +5,7 @@ use crate::keybinds_heard::WindowKeybindsHeard;
 use icebreak_rune_settings::keybinds::WindowKeybinds;
 use std::sync::{Arc, Mutex};
 
-use icebreak_core::{
+use icebreak_protocol::{
     desktop::{Desktop, Toggled},
     keybinds::{Action, Status, Watched},
     runtime::BackgroundRuntime,
@@ -13,7 +13,8 @@ use icebreak_core::{
 use rune::{Key as Logical, KeyEvent, Mods, PhysicalInput, PhysicalKeyCode as Code, Runtime};
 
 use super::{press, preview};
-use crate::{desktop::Around, prefs::Prefs, window::Window};
+use crate::{desktop::Around, window::Window};
+use icebreak_rune_kit::prefs::Prefs;
 
 /// A key going down or up as the window's host sends it: by where it
 /// sits, with what it types, if anything.
@@ -162,7 +163,7 @@ fn a_toggle_the_desktop_hears_reaches_the_window() {
     let id = runtime.state.prefs.add_keybind();
     runtime.state.prefs.change_keybind(id, |binding| {
         binding.action = Action::ToggleVoiceMode;
-        binding.keys = icebreak_core::keybinds::Shortcut::new(vec![
+        binding.keys = icebreak_protocol::keybinds::Shortcut::new(vec![
             icebreak_rune_settings::keybinds::recorded_key(Code::KeyT, None).unwrap(),
         ]);
     });
@@ -199,7 +200,7 @@ fn keys_typed_in_the_composer_reach_the_keybinds_too() {
     let id = runtime.state.prefs.add_keybind();
     runtime.state.prefs.change_keybind(id, |binding| {
         binding.action = Action::ToggleMute;
-        binding.keys = icebreak_core::keybinds::Shortcut::new(vec![
+        binding.keys = icebreak_protocol::keybinds::Shortcut::new(vec![
             icebreak_rune_settings::keybinds::recorded_key(Code::KeyM, None).unwrap(),
         ]);
     });
@@ -268,7 +269,7 @@ fn a_configured_keybind_on_a_chord_wins_over_the_built_in() {
     let id = runtime.state.prefs.add_keybind();
     runtime.state.prefs.change_keybind(id, |binding| {
         binding.action = Action::ToggleVoiceMode;
-        binding.keys = icebreak_core::keybinds::Shortcut::new(vec![
+        binding.keys = icebreak_protocol::keybinds::Shortcut::new(vec![
             icebreak_rune_settings::keybinds::recorded_key(Code::ControlLeft, None).unwrap(),
             icebreak_rune_settings::keybinds::recorded_key(Code::KeyI, None).unwrap(),
         ]);
@@ -276,7 +277,7 @@ fn a_configured_keybind_on_a_chord_wins_over_the_built_in() {
     runtime.state.around = Around::for_tests(Arc::new(Keys::default()));
     runtime.state.watch_keybinds();
     runtime.state.keybinds.status = Some(Status {
-        reach: icebreak_core::keybinds::Reach::Everywhere,
+        reach: icebreak_protocol::keybinds::Reach::Everywhere,
         ..Status::default()
     });
     chord(&mut runtime, Code::KeyI, 'i');
@@ -292,7 +293,7 @@ fn a_keybind_the_desktop_has_not_allowed_yet_leaves_the_built_in_alone() {
     let id = runtime.state.prefs.add_keybind();
     runtime.state.prefs.change_keybind(id, |binding| {
         binding.action = Action::ToggleVoiceMode;
-        binding.keys = icebreak_core::keybinds::Shortcut::new(vec![
+        binding.keys = icebreak_protocol::keybinds::Shortcut::new(vec![
             icebreak_rune_settings::keybinds::recorded_key(Code::ControlLeft, None).unwrap(),
             icebreak_rune_settings::keybinds::recorded_key(Code::KeyI, None).unwrap(),
         ]);

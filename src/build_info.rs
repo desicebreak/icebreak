@@ -10,7 +10,7 @@
 //! the Arch PKGBUILD) sets `ICEBREAK_RELEASE`, and `build.rs` passes that on;
 //! every other build is a development build. A nightly's version names it.
 
-use icebreak_core::i18n::later;
+use icebreak_text::i18n::later;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const COMMIT: Option<&str> = option_env!("ICEBREAK_BUILD_COMMIT");

@@ -3,7 +3,7 @@ use super::*;
 #[test]
 #[cfg(feature = "discord")]
 fn a_chosen_server_tag_saves_and_the_account_profile_is_fetched_again() {
-    use chat::OwnProfile;
+    use icebreak_protocol::chat::OwnProfile;
     let mut app = discord_server();
     app.state.discord_user = Some("1".into());
     app.dispatch(Action::EditProfile);
@@ -112,7 +112,7 @@ fn a_chosen_server_tag_saves_and_the_account_profile_is_fetched_again() {
 #[test]
 #[cfg(feature = "discord")]
 fn what_is_written_while_a_save_is_read_back_stays() {
-    use chat::OwnProfile;
+    use icebreak_protocol::chat::OwnProfile;
     let mut app = discord_server();
     app.state.discord_user = Some("1".into());
     app.dispatch(Action::EditProfile);
@@ -169,7 +169,7 @@ fn what_is_written_while_a_save_is_read_back_stays() {
 #[test]
 #[cfg(feature = "discord")]
 fn a_save_that_fails_part_way_keeps_what_was_written_and_reads_back_the_rest() {
-    use chat::OwnProfile;
+    use icebreak_protocol::chat::OwnProfile;
     let mut app = discord_server();
     app.state.discord_user = Some("1".into());
     app.dispatch(Action::EditProfile);
@@ -222,7 +222,7 @@ fn a_save_that_fails_part_way_keeps_what_was_written_and_reads_back_the_rest() {
 #[cfg(feature = "discord")]
 #[test]
 fn the_profile_editor_names_its_boards_games_once() {
-    use chat::OwnProfile;
+    use icebreak_protocol::chat::OwnProfile;
     let mut app = discord_server();
     app.state.discord_user = Some("1".into());
     let opened = app.dispatch(Action::EditProfile);
@@ -235,10 +235,10 @@ fn the_profile_editor_names_its_boards_games_once() {
         ),
         "the profile is asked for once"
     );
-    let widgets = vec![chat::ProfileWidget {
+    let widgets = vec![icebreak_model::chat::ProfileWidget {
         title: "Want to Play".into(),
         lists_games: true,
-        games: vec![chat::ProfileGame {
+        games: vec![icebreak_model::chat::ProfileGame {
             id: "7".into(),
             name: "Unknown game".into(),
             ..Default::default()
@@ -318,7 +318,7 @@ fn the_profile_editor_names_its_boards_games_once() {
 #[test]
 #[cfg(feature = "discord")]
 fn settings_profiles_keep_their_editor_where_the_cards_closes_when_nothing_changed() {
-    use chat::OwnProfile;
+    use icebreak_protocol::chat::OwnProfile;
     let mut app = discord_server();
     let loaded = |app: &mut Application, server: Option<&str>| {
         app.apply(Event::OwnProfile {
@@ -330,7 +330,7 @@ fn settings_profiles_keep_their_editor_where_the_cards_closes_when_nothing_chang
                 avatar: None,
                 banner: None,
                 accent: None,
-                fallback: chat::Profile {
+                fallback: icebreak_model::chat::Profile {
                     name: "Alice".into(),
                     ..Default::default()
                 },

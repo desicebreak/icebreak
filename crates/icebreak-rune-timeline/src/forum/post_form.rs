@@ -2,12 +2,10 @@
 //! guidelines, and its first message with files, Post making it.
 
 use crate::forum::WindowForum;
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{Action, NewPost, POST_TAGS},
-    chat::{ChatRoom, ForumTag},
-    i18n::tr,
-};
+use icebreak_app_account::prelude::*;
+use icebreak_app_state::{Action, NewPost, POST_TAGS};
+use icebreak_model::chat::{ChatRoom, ForumTag};
+use icebreak_text::i18n::tr;
 use rune::{Align, El, ScrollSpec, col, row, text, text_input};
 
 use icebreak_rune_kit::{

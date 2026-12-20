@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn server_channels_pin_to_the_top_as_discords_client_pins_them() {
     use MenuChoice::*;
-    use icebreak_discord::notifications::Override;
+    use icebreak_discord_proto::notifications::Override;
     let mut app = discord_server();
     assert_eq!(
         app.menu_choices("discord:10:11"),
@@ -60,7 +60,7 @@ fn server_channels_pin_to_the_top_as_discords_client_pins_them() {
     // #news, by position, though it came first.
     change_marks(&mut app, |_, marks| {
         let mut settings =
-            icebreak_discord::notifications::Notifications::clone(&marks.notifications);
+            icebreak_discord_proto::notifications::Notifications::clone(&marks.notifications);
         for (channel, flags) in [("14", 6144), ("13", 6144), ("12", 2048 | 1024)] {
             let known = settings.overrides.entry(channel.into()).or_default();
             *known = Override { flags, ..*known };
@@ -91,7 +91,7 @@ fn server_channels_pin_to_the_top_as_discords_client_pins_them() {
 #[test]
 fn a_community_server_lists_only_the_channels_followed_as_discords_client_does() {
     use MenuChoice::*;
-    use icebreak_discord::notifications::Override;
+    use icebreak_discord_proto::notifications::Override;
     let mut app = discord_server();
     app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
     app.dispatch(Action::SelectRoom("discord:10:11".into()));
@@ -109,7 +109,7 @@ fn a_community_server_lists_only_the_channels_followed_as_discords_client_does()
         change_server(app, |server| server.community = true);
         change_marks(app, move |_, marks| {
             let mut settings =
-                icebreak_discord::notifications::Notifications::clone(&marks.notifications);
+                icebreak_discord_proto::notifications::Notifications::clone(&marks.notifications);
             // Muted channels show, to see only what following hides.
             settings.hide_muted_channels = false;
             settings.flags = server_flags;
@@ -256,7 +256,7 @@ fn a_community_server_lists_only_the_channels_followed_as_discords_client_does()
 
 #[test]
 fn browse_channels_ticks_the_channels_followed_as_discords_client_does() {
-    use icebreak_discord::notifications::Override;
+    use icebreak_discord_proto::notifications::Override;
     let mut app = discord_server();
     app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
     app.dispatch(Action::SelectRoom("discord:10:11".into()));
@@ -268,7 +268,7 @@ fn browse_channels_ticks_the_channels_followed_as_discords_client_does() {
         change_server(app, |server| server.community = true);
         change_marks(app, move |_, marks| {
             let mut settings =
-                icebreak_discord::notifications::Notifications::clone(&marks.notifications);
+                icebreak_discord_proto::notifications::Notifications::clone(&marks.notifications);
             settings.flags = server_flags;
             for (channel, flags) in flags {
                 let known = settings.overrides.entry(channel).or_default();

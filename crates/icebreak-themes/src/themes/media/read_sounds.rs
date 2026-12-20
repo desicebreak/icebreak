@@ -186,7 +186,7 @@ pub fn decode_sound(path: &Path, bytes: &[u8]) -> Result<Vec<i16>, String> {
     let decoded = std::panic::catch_unwind(|| match extension.as_str() {
         "wav" => wav(bytes),
         #[cfg(feature = "discord")]
-        "ogg" | "opus" | "mp3" => icebreak_core::soundboard::decode(bytes)
+        "ogg" | "opus" | "mp3" => icebreak_discord_voice::soundboard::decode(bytes)
             .map_err(|_| "isn't a sound Icebreak can play".to_owned()),
         #[cfg(not(feature = "discord"))]
         "ogg" | "opus" | "mp3" => Err("this Icebreak plays only .wav sounds".to_owned()),
@@ -223,7 +223,7 @@ pub fn seconds(samples: &[i16]) -> f32 {
     samples.len() as f32 / 2.0 / RATE as f32
 }
 
-pub(super) const RATE: u32 = icebreak_core::SAMPLE_RATE;
+pub(super) const RATE: u32 = icebreak_audio::audio_io::RATE;
 
 /// The longest any theme sound lasts, a ring's.
 pub(super) const LONGEST: f32 = 6.0;

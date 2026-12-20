@@ -1,6 +1,8 @@
 //! Calls and voice channels: joining, watching, devices and sounds.
 
 use super::*;
+use icebreak_model::chat::VoicePerson;
+use icebreak_model::voice::{Participant, State};
 
 /// The sounds among effects, in order.
 fn sounds(effects: &[Effect]) -> Vec<Sound> {
@@ -18,14 +20,16 @@ fn watches(effects: &[Effect]) -> Vec<&str> {
     effects
         .iter()
         .filter_map(|effect| match effect {
-            Effect::Backend(Command::Voice(voice::Command::Watch(user))) => Some(user.as_str()),
+            Effect::Backend(Command::Voice(icebreak_model::voice::Command::Watch(user))) => {
+                Some(user.as_str())
+            }
             _ => None,
         })
         .collect()
 }
 
-fn in_call(id: &str, local: bool, streaming: bool) -> voice::Participant {
-    voice::Participant {
+fn in_call(id: &str, local: bool, streaming: bool) -> Participant {
+    Participant {
         id: id.into(),
         user: id.into(),
         person: id.into(),
@@ -44,8 +48,8 @@ fn in_call(id: &str, local: bool, streaming: bool) -> voice::Participant {
     }
 }
 
-fn call(phase: Phase, room: &str, participants: Vec<voice::Participant>) -> Event {
-    Event::Voice(voice::State {
+fn call(phase: Phase, room: &str, participants: Vec<Participant>) -> Event {
+    Event::Voice(State {
         phase,
         room: Some(room.into()),
         participants,
@@ -63,7 +67,7 @@ fn bob_live_in_lounge() -> Application {
         .map(Arc::make_mut)
         .find(|room| room.id == "lounge")
         .unwrap();
-    lounge.people = vec![chat::VoicePerson {
+    lounge.people = vec![VoicePerson {
         id: "@bob:test".into(),
         name: "Bob".into(),
         streaming: true,

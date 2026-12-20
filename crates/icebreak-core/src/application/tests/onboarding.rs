@@ -1,12 +1,12 @@
 use super::*;
-use crate::chat::{
-    DiscordCommand, OnboardingData, OnboardingOption, OnboardingPrompt, VerificationAnswer,
-    VerificationField, VerificationForm, VerificationKind,
-};
-use icebreak_discord::{
+use icebreak_discord_api::service::{Snapshot, Status};
+use icebreak_discord_proto::{
     marked::{MarkedServer, ServerMarks},
     ready::{Channel, Server},
-    service::{Snapshot, Status},
+};
+use icebreak_protocol::chat::{
+    DiscordCommand, OnboardingData, OnboardingOption, OnboardingPrompt, VerificationAnswer,
+    VerificationField, VerificationForm, VerificationKind,
 };
 
 fn onboarding_server(onboarding_needed: bool, pending: bool) -> Application {

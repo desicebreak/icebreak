@@ -1,4 +1,5 @@
 use super::*;
+use icebreak_model::chat::{RecentActivity, Wishlist, WishlistItem, WishlistPlace};
 
 /// The account's card keeps its main profile: a card of the account opened
 /// in a server, whose banner, bio and theme are the server's, leaves it be.
@@ -51,7 +52,7 @@ fn the_wishlist_is_asked_for_only_when_its_tab_opens() {
         Some("90")
     );
     let editor = |app: &Application| app.state.profile_editor.clone().unwrap();
-    assert_eq!(editor(&app).wishlist, chat::Wishlist::Loading);
+    assert_eq!(editor(&app).wishlist, Wishlist::Loading);
     assert_eq!(
         wishlist_asked(&app.dispatch(Action::OpenWishlist)),
         None,
@@ -59,7 +60,7 @@ fn the_wishlist_is_asked_for_only_when_its_tab_opens() {
     );
 
     // Another's answer changes nothing, and this one's stays.
-    let items = chat::Wishlist::Loaded(vec![chat::WishlistItem {
+    let items = Wishlist::Loaded(vec![WishlistItem {
         name: "Nitro".into(),
         picture: None,
     }]);
@@ -67,7 +68,7 @@ fn the_wishlist_is_asked_for_only_when_its_tab_opens() {
         id: "91".into(),
         wishlist: items.clone(),
     });
-    assert_eq!(editor(&app).wishlist, chat::Wishlist::Loading);
+    assert_eq!(editor(&app).wishlist, Wishlist::Loading);
     app.apply(Event::Wishlist {
         id: "90".into(),
         wishlist: items.clone(),
@@ -88,11 +89,11 @@ fn a_wishlist_that_failed_is_asked_for_again() {
     app.dispatch(Action::OpenWishlist);
     app.apply(Event::Wishlist {
         id: "90".into(),
-        wishlist: chat::Wishlist::Failed,
+        wishlist: Wishlist::Failed,
     });
     assert_eq!(
         app.state.profile_editor.as_ref().unwrap().wishlist,
-        chat::Wishlist::Failed
+        Wishlist::Failed
     );
     assert_eq!(
         wishlist_asked(&app.dispatch(Action::OpenWishlist)),
@@ -107,7 +108,7 @@ fn a_wishlist_opened_early_waits_for_the_profile() {
     app.dispatch(Action::EditProfile);
     assert_eq!(wishlist_asked(&app.dispatch(Action::OpenWishlist)), None);
     let wishlist = |app: &Application| app.state.profile_editor.clone().unwrap().wishlist;
-    assert_eq!(wishlist(&app), chat::Wishlist::Loading);
+    assert_eq!(wishlist(&app), Wishlist::Loading);
     let loaded = app.apply(Event::OwnProfile {
         server: None,
         result: Ok(profile_with_wishlist(Some("90"))),
@@ -122,7 +123,7 @@ fn a_wishlist_opened_early_waits_for_the_profile() {
         server: None,
         result: Err("no".into()),
     });
-    assert_eq!(wishlist(&app), chat::Wishlist::Failed);
+    assert_eq!(wishlist(&app), Wishlist::Failed);
 }
 
 #[cfg(feature = "discord")]
@@ -146,15 +147,15 @@ fn someone_elses_lists_are_asked_for_only_when_a_full_profiles_tab_opens() {
     // Only the list it asked for counts.
     app.apply(Event::Wishlist {
         id: "91".into(),
-        wishlist: chat::Wishlist::Hidden,
+        wishlist: Wishlist::Hidden,
     });
     let wishlist = |app: &Application| app.state.profile.as_ref().unwrap().profile.wishlist.clone();
-    assert_eq!(wishlist(&app), chat::Wishlist::Loading);
+    assert_eq!(wishlist(&app), Wishlist::Loading);
     app.apply(Event::Wishlist {
         id: "90".into(),
-        wishlist: chat::Wishlist::Hidden,
+        wishlist: Wishlist::Hidden,
     });
-    assert_eq!(wishlist(&app), chat::Wishlist::Hidden);
+    assert_eq!(wishlist(&app), Wishlist::Hidden);
     assert!(
         app.dispatch(Action::OpenProfileTab(ProfileTab::Wishlist))
             .is_empty(),
@@ -200,7 +201,7 @@ fn a_profile_coming_after_a_tab_opened_keeps_what_it_asked_and_asks_what_it_didn
     );
     let fresh = Profile {
         id: "2".into(),
-        wishlist_place: Some(chat::WishlistPlace {
+        wishlist_place: Some(WishlistPlace {
             id: "90".into(),
             private: false,
         }),
@@ -228,7 +229,7 @@ fn recent_activity_is_asked_for_once_when_the_activity_tab_opens() {
     );
     app.apply(Event::ProfileRecent {
         user: "2".into(),
-        recent: vec![chat::RecentActivity {
+        recent: vec![RecentActivity {
             title: "A song".into(),
             ..Default::default()
         }],
@@ -255,7 +256,7 @@ fn a_profile_without_a_wishlist_has_an_empty_one() {
     assert_eq!(wishlist_asked(&app.dispatch(Action::OpenWishlist)), None);
     assert_eq!(
         app.state.profile_editor.as_ref().unwrap().wishlist,
-        chat::Wishlist::Loaded(Vec::new())
+        Wishlist::Loaded(Vec::new())
     );
 }
 

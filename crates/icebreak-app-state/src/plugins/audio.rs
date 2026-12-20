@@ -20,11 +20,11 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result, bail};
 
-use crate::audio_io::{Output, RATE};
+use icebreak_audio::audio_io::{Output, RATE};
 #[cfg(test)]
-use crate::sounds::decoded::{Cache, Kept};
-pub use crate::sounds::decoded::{LONGEST_SECONDS, MOST_LOADED_BYTES};
-use crate::sounds::decoded::{cache, name, named};
+use icebreak_audio::sounds::decoded::{Cache, Kept};
+pub use icebreak_audio::sounds::decoded::{LONGEST_SECONDS, MOST_LOADED_BYTES};
+use icebreak_audio::sounds::decoded::{cache, name, named};
 
 mod mixer;
 
@@ -33,25 +33,30 @@ mod mixer;
 /// has no stack for. Every way in here goes through it first.
 fn media_decoder() {
     static ONCE: std::sync::Once = std::sync::Once::new();
-    ONCE.call_once(|| crate::sounds::decoded::set_decoder(crate::soundboard::decode));
+    ONCE.call_once(|| {
+        icebreak_audio::sounds::decoded::set_decoder(icebreak_discord_voice::soundboard::decode);
+    });
 }
 
 /// Decodes a sound file into 48 kHz interleaved stereo.
 pub fn decode(data: &[u8]) -> Result<Vec<i16>> {
     media_decoder();
-    crate::sounds::decoded::decode(data)
+    icebreak_audio::sounds::decoded::decode(data)
 }
 
 /// A sound file decoded into 48 kHz interleaved stereo, kept by its contents
 /// so the same file played again is only mixed in.
 pub fn decoded(data: &[u8]) -> Result<Arc<[i16]>> {
     media_decoder();
-    crate::sounds::decoded::decoded(data)
+    icebreak_audio::sounds::decoded::decoded(data)
 }
 
-fn kept(data: &[u8], plugin: Option<&str>) -> Result<(crate::sounds::decoded::Hash, Arc<[i16]>)> {
+fn kept(
+    data: &[u8],
+    plugin: Option<&str>,
+) -> Result<(icebreak_audio::sounds::decoded::Hash, Arc<[i16]>)> {
     media_decoder();
-    crate::sounds::decoded::kept(data, plugin)
+    icebreak_audio::sounds::decoded::kept(data, plugin)
 }
 
 /// The most a plugin may hand over as speech, in characters, so `audio.speak`
@@ -77,7 +82,7 @@ pub fn load(plugin: &str, data: &[u8]) -> Result<Loaded> {
     })
 }
 
-/// A sound file, played at `volume` from [`crate::sounds::gain`], as it is
+/// A sound file, played at `volume` from [`icebreak_audio::sounds::gain`], as it is
 /// when that is absent.
 ///
 /// The sound is decoded before this answers (unless the same bytes were),
@@ -109,7 +114,7 @@ pub fn play_loaded(plugin: &str, sound: &str, volume: Option<u8>) -> Result<()> 
 }
 
 fn start(plugin: &str, samples: Arc<[i16]>, volume: Option<u8>) -> Result<()> {
-    let gain = crate::sounds::gain(volume.unwrap_or(100));
+    let gain = icebreak_audio::sounds::gain(volume.unwrap_or(100));
     if gain <= 0.0 {
         return Ok(());
     }
@@ -141,7 +146,7 @@ static LISTENING: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::n
 pub fn play_recording(path: &std::path::Path, volume: Option<u8>) -> Result<()> {
     use std::sync::atomic::Ordering;
     let data = std::fs::read(path).context("the recording is gone")?;
-    let gain = crate::sounds::gain(volume.unwrap_or(100));
+    let gain = icebreak_audio::sounds::gain(volume.unwrap_or(100));
     let turn = LISTENING.fetch_add(1, Ordering::Relaxed) + 1;
     if !data.starts_with(b"RIFF") && !cfg!(feature = "discord") {
         bail!("this build plays back only WAV recordings: it carries no Opus decoder");
@@ -207,7 +212,7 @@ pub fn stop_recording_playback() {
 
 #[cfg(feature = "discord")]
 fn stream_other(data: &[u8], each: &mut impl FnMut(&[i16]) -> bool) -> Result<()> {
-    crate::soundboard::stream(data, each)
+    icebreak_discord_voice::soundboard::stream(data, each)
 }
 
 #[cfg(not(feature = "discord"))]

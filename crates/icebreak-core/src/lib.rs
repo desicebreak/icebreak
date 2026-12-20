@@ -5,74 +5,18 @@
 // A build without networks only runs the preview and device checks.
 #![cfg_attr(not(any(feature = "matrix", feature = "discord")), allow(dead_code))]
 
-/// The Discord protocol, for clients that hand the application Discord's
-/// state themselves, as the UI's tests do.
-#[cfg(feature = "discord")]
-pub use icebreak_discord;
-
-/// The chat model, ids, voice types and pictures live in `icebreak-model`, and
-/// keep their paths here.
-pub use icebreak_model::{call_details, emoji, frames, ids, network, picture, voice_roster};
-/// What the window and the networks say to each other, and the keybinds and
-/// the desktop's side, live in `icebreak-protocol`, and keep their paths here.
-pub use icebreak_protocol::{desktop, keybinds, runtime};
-/// The text modules live in `icebreak-text`, and keep their paths here.
-pub use icebreak_text::{
-    clock_format, discord_markdown, i18n, link_host, links, matrix_markdown, mention, new_tags,
-    paste_link, rich, search_words, spoiler,
-};
-
-/// The Matrix modules live in `icebreak-matrix`, and keep their paths here.
-#[cfg(feature = "matrix")]
-pub use icebreak_matrix::{calls, experiment, session, voice_demo};
 pub mod application;
-pub use application::{install, new_application};
-/// The rate every sound plays at, which a theme's sounds are made to match.
-pub use audio_io::RATE as SAMPLE_RATE;
-#[cfg(target_os = "android")]
-pub use audio_io::initialize_android;
-pub use audio_io::{set_windows_effects, silence_audio};
-/// The sound modules live in `icebreak-audio`, and keep their paths here.
-pub use icebreak_audio::{
-    audio_io, leveling, meter, noise, push_to_talk, sounds, voice_modules, volume,
-};
-#[cfg(feature = "discord")]
-pub use icebreak_audio::{declick, dereverb, hearing, ring, stream_audio};
-/// The pictures' and video's modules live in `icebreak-media`, and keep their
-/// paths here; `stream_worker` has a module of its own, for the log it shares
-/// with the worker.
-pub use icebreak_media::{camera, dominant_colour};
-#[cfg(feature = "discord")]
-pub use icebreak_media::{clip, decode, encode, playback, video, video_player};
 pub mod backend;
 pub mod chat;
 pub mod cli;
-pub mod clock;
 mod data_directory;
+pub use application::{install, new_application};
 pub use data_directory::{default_directory, pictures_directory, set_default_directory};
-pub mod discord;
-/// Discord's text chat and voice live in `icebreak-discord-text` and
-/// `icebreak-discord-voice`, and keep their paths here.
-#[cfg(feature = "discord")]
-pub use icebreak_discord_text::{discord_link, discord_network, discord_text};
-#[cfg(feature = "discord")]
-pub use icebreak_discord_voice::{
-    discord_audio, discord_video, discord_voice, soundboard, voice_message, voice_recorder,
-};
-
 pub mod layout_file;
 pub mod legacy;
 pub mod logging;
-/// The plugin session and the startup timing live in `icebreak-app-state`, and keep their
-/// paths here.
-#[cfg(feature = "plugins")]
-pub use icebreak_app_state::plugins;
-pub use icebreak_app_state::startup;
 #[cfg(feature = "discord")]
 pub mod stream_worker;
-#[cfg(feature = "plugins")]
-pub use icebreak_plugins::tweaks;
-
 pub mod voice;
 pub mod zoom;
 
@@ -96,8 +40,8 @@ pub fn keep_discord_files(root: &std::path::Path) {
     if let Err(error) = folder.create(root) {
         tracing::warn!(%error, "could not create the data folder");
     }
-    icebreak_discord::cache::keep_in(root.to_path_buf());
-    icebreak_discord::cookies::keep_in_cache();
+    icebreak_discord_api::cache::keep_in(root.to_path_buf());
+    icebreak_discord_api::cookies::keep_in_cache();
 }
 
 /// Check linked native services without a session, network request or audio device.
@@ -107,7 +51,7 @@ pub async fn check_build() {
     icebreak_matrix::check_build();
     #[cfg(feature = "discord")]
     {
-        let _ = icebreak_discord::voice::live_microphone();
+        let _ = icebreak_discord_voice_net::voice::live_microphone();
         check_opus();
     }
 }
@@ -125,13 +69,13 @@ fn check_opus() {
             [sample, sample]
         })
         .collect();
-    let mut encoder = icebreak_discord::opus::Encoder::new(
+    let mut encoder = icebreak_discord_voice_net::opus::Encoder::new(
         2,
-        icebreak_discord::opus::Application::Audio,
+        icebreak_discord_voice_net::opus::Application::Audio,
         128_000,
     )
     .expect("an Opus encoder");
-    let mut decoder = icebreak_discord::opus::Decoder::new(2).expect("an Opus decoder");
+    let mut decoder = icebreak_discord_voice_net::opus::Decoder::new(2).expect("an Opus decoder");
     let mut packet = [0u8; 4000];
     let mut decoded = vec![0i16; FRAME * 2];
     // The first frames are mostly the encoder's lookahead.

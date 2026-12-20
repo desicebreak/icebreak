@@ -11,7 +11,7 @@
 use crate::message_menu::WindowMessageMenu;
 use crate::message_menu::WindowMessageMenu2;
 use crate::message_quick::WindowMessageQuick;
-use icebreak_core::chat::Delivery;
+use icebreak_model::chat::Delivery;
 use rune::{El, Key, KeyEvent, PointerEvent, Tx};
 
 use icebreak_rune_kit::window::Window;

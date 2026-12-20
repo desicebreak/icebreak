@@ -2,6 +2,10 @@
 //! viewer and the people dialogs.
 
 use super::*;
+use icebreak_model::chat::{
+    Attachment, CustomEmoji, DiscoverableServer, PlaceUses, SearchHit, SearchSort,
+};
+use icebreak_protocol::chat::PickedPicture;
 
 pub const CAPTCHA_NOTICE: &str = "Discord asked for a captcha. Complete it in your browser.";
 
@@ -235,14 +239,14 @@ pub struct Search {
     /// Where it looks: a DM's room id, or a Discord server's id.
     pub place: String,
     pub query: String,
-    pub sort: chat::SearchSort,
+    pub sort: SearchSort,
     /// The words Discord was asked for, which the results highlight.
     pub words: String,
     /// How many messages it found in all, and the page of them shown, in
     /// `sort`'s order, from 0.
     pub total: u32,
     pub page: u32,
-    pub results: Vec<chat::SearchHit>,
+    pub results: Vec<SearchHit>,
     /// A page of results is on its way.
     pub loading: bool,
     /// Discord is indexing what's searched, before it finds anything.
@@ -305,7 +309,7 @@ pub struct GroupEdit {
     pub placeholder: String,
     /// Pending icon change: `None` keeps current, `Some(None)` removes it,
     /// `Some(Some(picture))` previews and uploads the chosen image.
-    pub icon: Option<Option<chat::PickedPicture>>,
+    pub icon: Option<Option<PickedPicture>>,
     pub reading_icon: bool,
     pub has_icon: bool,
     pub saving: bool,
@@ -363,7 +367,7 @@ pub struct Forwarding {
 pub struct PlacesUsed {
     /// By Discord server or channel id, as Discord's clients counted them,
     /// with this session's uses added.
-    pub uses: HashMap<String, chat::PlaceUses>,
+    pub uses: HashMap<String, PlaceUses>,
     /// This session's uses, by channel id, added again to each count that
     /// comes.
     pub pending: Vec<(String, u64)>,
@@ -426,7 +430,7 @@ impl Viewer {
     }
 }
 
-pub fn attachment_address(file: &chat::Attachment) -> Option<&str> {
+pub fn attachment_address(file: &Attachment) -> Option<&str> {
     let url = file.url.as_deref()?;
     // The signature on a Discord attachment can change without changing the file.
     if url.starts_with("https://cdn.discordapp.com/attachments/")
@@ -487,7 +491,7 @@ pub struct DiscoverState {
     /// its fetched query.
     pub searched: String,
     pub loading: bool,
-    pub guilds: Vec<chat::DiscoverableServer>,
+    pub guilds: Vec<DiscoverableServer>,
     pub total: u64,
     pub error: Option<String>,
 }
@@ -523,7 +527,7 @@ pub enum Compose {
         author: String,
         body: String,
         has_image: bool,
-        emoji: Vec<chat::CustomEmoji>,
+        emoji: Vec<CustomEmoji>,
         /// Whether the reply notifies the person it replies to.
         ping: bool,
     },

@@ -5,11 +5,11 @@
 //! nothing waits on the network but the plugin that asked.
 
 use super::{commands::NOT_DISCORD, render::hits_in, *};
-use crate::chat::PluginAsk;
 use icebreak_plugin_api::account::{
     ActivitySet, SearchHit, SearchPage, SessionView, SpotifyAction,
 };
 use icebreak_plugin_api::call::HostReturn;
+use icebreak_protocol::chat::PluginAsk;
 
 mod answers;
 mod queries;
@@ -156,7 +156,7 @@ pub(super) fn command(
             }
             PluginAsk::Servers => {
                 let snapshot = discord.snapshots().borrow().clone();
-                let now = crate::clock::now_ms();
+                let now = icebreak_text::clock::now_ms();
                 listed(
                     snapshot
                         .servers
@@ -274,7 +274,7 @@ pub(super) fn command(
                 let done = match asked.action.as_str() {
                     "timeout" => {
                         let minutes = asked.minutes.unwrap_or(1);
-                        let until = crate::clock::now_ms() + minutes * 60_000;
+                        let until = icebreak_text::clock::now_ms() + minutes * 60_000;
                         discord.time_out(guild, user, Some(until), reason).await
                     }
                     "end_timeout" => discord.time_out(guild, user, None, reason).await,

@@ -1,15 +1,14 @@
 use super::*;
-use crate::plugins::state::Notice;
-use icebreak_app_plugins::prelude::*;
 use icebreak_app_plugins::*;
-use icebreak_app_state::plugins::page::Request;
-use icebreak_app_state::plugins::safe_mode::{self, Kept};
-use icebreak_app_state::plugins::safe_mode::{Record, Why};
-use icebreak_app_state::plugins::store::Package;
-use icebreak_app_state::plugins::store::Store;
+use icebreak_app_state::plugins::state::Notice;
 use icebreak_app_state::state::plugins::safe::CrashAnswer;
 use icebreak_plugin_api::PluginId;
 use icebreak_plugin_api::message::PluginStatus;
+use icebreak_plugins_store::safe_mode::{self, Kept};
+use icebreak_plugins_store::safe_mode::{Record, Why};
+use icebreak_plugins_store::store::Package;
+use icebreak_plugins_store::store::Store;
+use icebreak_plugins_ui::page::Request;
 use std::collections::BTreeMap;
 use std::path::Path;
 

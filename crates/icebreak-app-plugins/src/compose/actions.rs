@@ -203,30 +203,29 @@ impl PluginsComposeActions for Application {
                 .filter(|(server, emoji)| usable(&server.id, emoji))
                 .map(|(_, emoji)| emoji.name.as_str())
                 .collect();
-            let (locked, sources): (Vec<icebreak_app_state::chat::CustomEmoji>, Vec<&str>) =
-                servers
-                    .iter()
-                    .flat_map(|server| server.emojis.iter().map(move |emoji| (server, emoji)))
-                    .filter(|(server, emoji)| {
-                        !usable(&server.id, emoji) && !usable_names.contains(emoji.name.as_str())
-                    })
-                    .map(|(server, emoji)| {
-                        (
-                            icebreak_app_state::chat::CustomEmoji {
-                                text: format!(":{}:", emoji.name),
-                                id: emoji.id.clone(),
-                                animated: emoji.animated,
-                                usable: true,
-                                picture: String::new(),
-                            },
-                            server.id.as_str(),
-                        )
-                    })
-                    .unzip();
+            let (locked, sources): (Vec<icebreak_model::chat::CustomEmoji>, Vec<&str>) = servers
+                .iter()
+                .flat_map(|server| server.emojis.iter().map(move |emoji| (server, emoji)))
+                .filter(|(server, emoji)| {
+                    !usable(&server.id, emoji) && !usable_names.contains(emoji.name.as_str())
+                })
+                .map(|(server, emoji)| {
+                    (
+                        icebreak_model::chat::CustomEmoji {
+                            text: format!(":{}:", emoji.name),
+                            id: emoji.id.clone(),
+                            animated: emoji.animated,
+                            usable: true,
+                            picture: String::new(),
+                        },
+                        server.id.as_str(),
+                    )
+                })
+                .unzip();
             if locked.is_empty() {
                 return none();
             }
-            let wired = icebreak_app_state::chat::wire_emoji(text, &locked);
+            let wired = icebreak_model::chat::wire_emoji(text, &locked);
             if wired == text {
                 return none();
             }

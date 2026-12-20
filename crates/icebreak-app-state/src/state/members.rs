@@ -2,7 +2,8 @@
 //! (the behaviour is in the conversation area; this file holds the types)
 
 use super::*;
-use crate::chat::{MemberChange, ServerRole};
+use icebreak_model::chat::ServerRole;
+use icebreak_protocol::chat::MemberChange;
 
 /// How long [`MenuChoice::Timeout`] times someone out, in seconds, as
 /// Discord's client offers it: 60 seconds, 5 or 10 minutes, an hour, a day
@@ -37,7 +38,7 @@ pub fn change(ask: PersonAsk, choice: usize, text: String) -> MemberChange {
     let pick = |times: &[u32]| times[choice.min(times.len() - 1)];
     match ask {
         PersonAsk::Timeout => MemberChange::Timeout {
-            until_ms: Some(crate::clock::now_ms() + u64::from(pick(&TIMEOUT_TIMES)) * 1000),
+            until_ms: Some(icebreak_text::clock::now_ms() + u64::from(pick(&TIMEOUT_TIMES)) * 1000),
             reason: text,
         },
         PersonAsk::Kick => MemberChange::Kick { reason: text },

@@ -1,6 +1,7 @@
 //! Reading `AppState`: what the window and the areas ask of it.
 
 use super::*;
+use icebreak_model::chat::{Delivery, Staged};
 
 impl AppState {
     /// The profile editor, to change: counted in
@@ -89,7 +90,7 @@ impl AppState {
     }
 
     /// The files waiting in the selected room's composer.
-    pub fn staged(&self) -> &[chat::Staged] {
+    pub fn staged(&self) -> &[Staged] {
         self.selected
             .as_ref()
             .and_then(|id| self.staged.get(id))
@@ -119,9 +120,7 @@ impl AppState {
     pub fn message_link(&self, item: &str) -> Option<(String, String)> {
         let room = self.room_of(item)?;
         let id = discord::item_order(item)?;
-        if Network::of(room) != Network::Discord
-            || self.message(item)?.delivery != chat::Delivery::Sent
-        {
+        if Network::of(room) != Network::Discord || self.message(item)?.delivery != Delivery::Sent {
             return None;
         }
         Some((format!("{}/{id}", network_link(room)), id.to_string()))

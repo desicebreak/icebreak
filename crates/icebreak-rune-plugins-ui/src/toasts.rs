@@ -1,11 +1,10 @@
 //! Plugin floating toast cards (`Slot::Toast`), rate-limit warning, agent
 //! indicator, recording bar, and activity notice.
 
-use icebreak_core::{
-    application::{Action, plugins::Action as PluginAction},
-    i18n::tr,
-    plugins::{Input, slots::Slot},
-};
+use icebreak_app_plugins::Action as PluginAction;
+use icebreak_app_state::Action;
+use icebreak_plugins_ui::{Input, slots::Slot};
+use icebreak_text::i18n::tr;
 use rune::{El, col, el, row, text};
 
 use icebreak_rune_kit::{
@@ -27,8 +26,8 @@ pub fn has_visible(w: &Window) -> bool {
 }
 
 fn toast_key(
-    slots: &icebreak_core::plugins::slots::Slots,
-    drawn: &icebreak_core::plugins::slots::Drawn,
+    slots: &icebreak_plugins_ui::slots::Slots,
+    drawn: &icebreak_plugins_ui::slots::Drawn,
 ) -> String {
     let plugin = slots
         .names()

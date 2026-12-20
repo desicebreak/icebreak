@@ -1,8 +1,9 @@
 use super::*;
+use icebreak_protocol::chat::{EventPreview, GiftPreview, OAuthGuild, OAuthPreview};
 
 #[test]
 fn an_event_link_shows_the_event_and_marks_interest_on_the_click() {
-    let event = |interested: bool, over: bool| chat::EventPreview {
+    let event = |interested: bool, over: bool| EventPreview {
         event: "11".into(),
         guild: "10".into(),
         name: "Alien meetup".into(),
@@ -119,7 +120,7 @@ fn an_event_link_shows_the_event_and_marks_interest_on_the_click() {
 
 #[test]
 fn a_gift_link_shows_the_gift_and_redeems_on_the_click() {
-    let gift = |redeemed: bool, spent: bool| chat::GiftPreview {
+    let gift = |redeemed: bool, spent: bool| GiftPreview {
         name: "Nitro".into(),
         plan: Some("Nitro Monthly".into()),
         gifter: Some("Gift Giver".into()),
@@ -199,7 +200,7 @@ fn a_gift_only_discord_can_redeem_opens_in_the_browser() {
     app.dispatch(Action::OpenGiftLink("AbCdEfGhIjKlMnOp".into()));
     app.apply(Event::GiftResolved {
         code: "AbCdEfGhIjKlMnOp".into(),
-        result: Ok(chat::GiftPreview {
+        result: Ok(GiftPreview {
             name: "Nitro".into(),
             plan: None,
             gifter: None,
@@ -218,7 +219,7 @@ fn a_gift_only_discord_can_redeem_opens_in_the_browser() {
 
 #[test]
 fn a_gift_closed_while_redeeming_shows_the_answer_when_opened_again() {
-    let gift = || chat::GiftPreview {
+    let gift = || GiftPreview {
         name: "Nitro".into(),
         plan: None,
         gifter: None,
@@ -273,7 +274,7 @@ fn a_gift_closed_while_redeeming_shows_the_answer_when_opened_again() {
 
 #[test]
 fn an_authorization_link_shows_the_app_and_authorizes_on_the_click() {
-    let bot_preview = |locked: bool| chat::OAuthPreview {
+    let bot_preview = |locked: bool| OAuthPreview {
         query: "client_id=157730590492196864&scope=bot&permissions=2048&guild_id=10".into(),
         name: "Alien App".into(),
         about: Some("Beams messages up.".into()),
@@ -288,19 +289,19 @@ fn an_authorization_link_shows_the_app_and_authorizes_on_the_click() {
         guild_locked: locked,
         wanted_guild: Some("10".into()),
         guilds: vec![
-            chat::OAuthGuild {
+            OAuthGuild {
                 id: "10".into(),
                 name: "Server".into(),
                 icon: None,
                 can_add: true,
             },
-            chat::OAuthGuild {
+            OAuthGuild {
                 id: "20".into(),
                 name: "Builders".into(),
                 icon: None,
                 can_add: true,
             },
-            chat::OAuthGuild {
+            OAuthGuild {
                 id: "30".into(),
                 name: "Elsewhere".into(),
                 icon: None,
@@ -376,7 +377,7 @@ fn an_authorization_link_shows_the_app_and_authorizes_on_the_click() {
     app.dispatch(Action::OpenOAuthLink(sign_in.into()));
     app.apply(Event::OAuthResolved {
         query: sign_in.into(),
-        result: Ok(chat::OAuthPreview {
+        result: Ok(OAuthPreview {
             query: sign_in.into(),
             guild_install: false,
             guilds: vec![],
@@ -412,7 +413,7 @@ fn an_authorization_link_shows_the_app_and_authorizes_on_the_click() {
     app.dispatch(Action::OpenOAuthLink(locked_elsewhere.into()));
     app.apply(Event::OAuthResolved {
         query: locked_elsewhere.into(),
-        result: Ok(chat::OAuthPreview {
+        result: Ok(OAuthPreview {
             query: locked_elsewhere.into(),
             wanted_guild: Some("30".into()),
             ..bot_preview(true)
@@ -439,7 +440,7 @@ fn an_authorization_never_opens_an_address_that_isnt_a_web_page() {
         app.dispatch(Action::OpenOAuthLink(sign_in.into()));
         app.apply(Event::OAuthResolved {
             query: sign_in.into(),
-            result: Ok(chat::OAuthPreview {
+            result: Ok(OAuthPreview {
                 query: sign_in.into(),
                 name: "Alien App".into(),
                 about: None,

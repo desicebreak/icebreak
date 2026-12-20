@@ -197,7 +197,7 @@ impl Render<'_> {
                 };
                 let day = options["event_exception_id"]
                     .as_str()
-                    .map(|id| crate::clock::day(seconds(id)))
+                    .map(|id| icebreak_text::clock::day(seconds(id)))
                     .unwrap_or_default();
                 let mut spans = did(verb);
                 spans.extend([t(" at "), b(day)]);

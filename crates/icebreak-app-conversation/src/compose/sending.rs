@@ -1,6 +1,8 @@
 //! Staging files and sending what the composer holds.
 
 use super::*;
+use icebreak_model::chat::{MAX_MESSAGE_BYTES, OutgoingFile};
+use icebreak_protocol::chat::SendOptions;
 
 #[doc(hidden)]
 pub trait ComposeSendActions {
@@ -28,13 +30,13 @@ pub trait ComposeSendActions {
     /// Sends what a room on screen holds, once [`Self::send_in`] has said it
     /// may: from the text to the command the network receives.
     fn send_composed_in(&mut self, id: String) -> Vec<Effect>;
-    fn outgoing_files(&self, id: &str) -> Vec<chat::OutgoingFile>;
+    fn outgoing_files(&self, id: &str) -> Vec<OutgoingFile>;
     fn send_composed(
         &mut self,
         id: String,
         draft: String,
         compose: Option<Compose>,
-        files: Vec<chat::OutgoingFile>,
+        files: Vec<OutgoingFile>,
     ) -> Vec<Effect>;
     /// Adds files to the selected room's next message, saying why any can't go.
     fn stage(&mut self, paths: Vec<PathBuf>);
@@ -89,7 +91,7 @@ impl ComposeSendActions for Application {
     fn slowmode_holds(&mut self, room: &str) -> bool {
         let held = self
             .state
-            .slowmode_wait(room, icebreak_app_state::clock::now_ms())
+            .slowmode_wait(room, icebreak_text::clock::now_ms())
             > 0;
         if held {
             self.state.slowmode_held += 1;
@@ -105,7 +107,7 @@ impl ComposeSendActions for Application {
             .find(|listed| listed.id == room && listed.slowed)
             .map_or(0, |listed| listed.slowmode);
         if slowmode > 0 {
-            let until = icebreak_app_state::clock::now_ms()
+            let until = icebreak_text::clock::now_ms()
                 + u64::from(slowmode) * 1000
                 + icebreak_app_state::SLOWMODE_MARGIN_MS;
             self.state.slowmode_until.insert(room.to_owned(), until);
@@ -172,13 +174,13 @@ impl ComposeSendActions for Application {
         self.send_composed(id, draft, compose, files)
     }
 
-    fn outgoing_files(&self, id: &str) -> Vec<chat::OutgoingFile> {
+    fn outgoing_files(&self, id: &str) -> Vec<OutgoingFile> {
         self.state
             .staged
             .get(id)
             .into_iter()
             .flatten()
-            .map(chat::OutgoingFile::from)
+            .map(OutgoingFile::from)
             .collect()
     }
 
@@ -187,7 +189,7 @@ impl ComposeSendActions for Application {
         id: String,
         draft: String,
         compose: Option<Compose>,
-        files: Vec<chat::OutgoingFile>,
+        files: Vec<OutgoingFile>,
     ) -> Vec<Effect> {
         // Discord's `@silent` at the start sends a message that notifies
         // nobody; Matrix has no such thing. An edit can't change it.
@@ -198,7 +200,7 @@ impl ComposeSendActions for Application {
         let silent = silent_text.is_some();
         let text = silent_text.map_or(draft.as_str(), str::trim_start);
         let body = self.outgoing_body(&id, text, Vec::new());
-        if body.len() > chat::MAX_MESSAGE_BYTES {
+        if body.len() > MAX_MESSAGE_BYTES {
             self.state.notice = Some("Keep messages under 16 KB.".into());
             return vec![];
         }
@@ -277,7 +279,7 @@ impl ComposeSendActions for Application {
         effects.push(Effect::Backend(Command::Send {
             room: id,
             body,
-            options: chat::SendOptions {
+            options: SendOptions {
                 quiet_reply: matches!(compose, Some(Compose::Reply { ping: false, .. })),
                 silent,
             },

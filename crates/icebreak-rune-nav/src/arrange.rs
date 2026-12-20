@@ -10,8 +10,8 @@
 //! whether a channel takes its new category's permissions
 //! (`server_dialogs`, the core's `MoveSync`).
 
-use icebreak_core::application::Action;
-use icebreak_core::application::prelude::*;
+use icebreak_app_admin::prelude::*;
+use icebreak_app_state::Action;
 use rune::{DragPayload, El, PayloadDragOutcome, PayloadHover, PointerEvent, Tx, el};
 
 use super::channels::ROW;

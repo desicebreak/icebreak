@@ -1,7 +1,7 @@
 //! Safe mode, from the application's side: what a start makes of a session
 //! (the behaviour is in the plugins area; this file holds the types)
 
-use crate::plugins::safe_mode::Kept;
+use icebreak_plugins_store::safe_mode::Kept;
 use std::path::PathBuf;
 
 /// What safe mode holds for this run.

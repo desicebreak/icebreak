@@ -1,6 +1,9 @@
 //! The `Event`s for profiles, members, pins, GIFs, stickers, threads and forum posts: arms of the `match` in `mod.rs`, which sends this file only its own.
 
-use crate::application::{prelude::*, state::prelude::*};
+use crate::application::prelude::*;
+use icebreak_app_account::prelude::*;
+use icebreak_app_expressions::prelude::*;
+use icebreak_app_state::state::prelude::*;
 
 /// The arms of the `match` in `mod.rs` for profiles, members, pins, GIFs, stickers, threads and forum posts. It sends this only the [`Event`]s of this group.
 pub(super) trait EventsLookups {
@@ -90,17 +93,20 @@ impl EventsLookups for Application {
             Event::KeptFavoriteGifs(favorites) => self.kept_favorite_gifs_came(favorites),
             Event::PlacesUsed(result) => self.state.places_used.came(result),
             Event::DiscordEmojis(emojis) => {
-                let (known, now) = (&mut self.state.discord_emojis, crate::clock::now_ms());
+                let (known, now) = (
+                    &mut self.state.discord_emojis,
+                    icebreak_text::clock::now_ms(),
+                );
                 if let Some(favorites) = emojis.favorites {
                     known.favorites = favorites;
                 }
                 if let Some(used) = emojis.used {
                     known.frequent =
-                        crate::application::state::place_search::rank_emojis(used, now);
+                        icebreak_app_state::state::place_search::rank_emojis(used, now);
                 }
                 if let Some(reactions) = emojis.reactions {
                     known.reactions =
-                        crate::application::state::place_search::rank_emojis(reactions, now);
+                        icebreak_app_state::state::place_search::rank_emojis(reactions, now);
                 }
                 let stickers = &mut self.state.stickers;
                 if let Some(favorites) = emojis.sticker_favorites {

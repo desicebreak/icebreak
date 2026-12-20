@@ -5,19 +5,20 @@
 
 #[path = "../plugin_support/mod.rs"]
 mod plugin_support;
+use icebreak_app_state::plugins::state;
 use plugin_support::{fixture, helper};
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use icebreak_core::plugins::bridge::HelperState;
-use icebreak_core::plugins::installing;
-use icebreak_core::plugins::page;
-use icebreak_core::plugins::store::{Package, Store};
-use icebreak_core::plugins::{self, PluginState};
+use icebreak_app_state::plugins::PluginState;
 use icebreak_plugin_api::PluginId;
 use icebreak_plugin_api::event::{EventEnvelope, EventKind, Network};
 use icebreak_plugin_api::hook::HookKind;
+use icebreak_plugins::bridge::HelperState;
+use icebreak_plugins_store::installing;
+use icebreak_plugins_store::store::{Package, Store};
+use icebreak_plugins_ui::page;
 
 /// How long the helper is given to start, load a plugin and answer, and how
 /// long it is given to end: an unoptimized build compiles the module first.
@@ -45,7 +46,7 @@ fn a_message_reaches_an_installed_plugin_and_disabling_it_ends_the_helper() {
 
     let statuses = Arc::new(std::sync::Mutex::new(Vec::new()));
     let recorded = Arc::clone(&statuses);
-    let wake: Arc<dyn Fn(plugins::state::Notice) + Send + Sync> =
+    let wake: Arc<dyn Fn(state::Notice) + Send + Sync> =
         Arc::new(move |notice| recorded.lock().unwrap().push(notice));
     let mut state = PluginState::open(directory.path(), "0.3.0", wake).expect("the plugin system");
 
@@ -103,7 +104,7 @@ fn a_message_reaches_an_installed_plugin_and_disabling_it_ends_the_helper() {
             .lock()
             .expect("the notices lock")
             .iter()
-            .any(|notice| matches!(notice, plugins::state::Notice::SlotsGone(off) if *off == id)),
+            .any(|notice| matches!(notice, state::Notice::SlotsGone(off) if *off == id)),
         "the runtime reports that its trees go with it"
     );
     state.shutdown();
@@ -125,7 +126,7 @@ fn a_plugin_that_traps_says_why_in_its_status_and_its_log() {
     let id = PluginId::parse("dev.local.trap").expect("a plugin id");
     store.set_enabled(&id, true).expect("the plugin is on");
 
-    let wake: Arc<dyn Fn(plugins::state::Notice) + Send + Sync> = Arc::new(|_| {});
+    let wake: Arc<dyn Fn(state::Notice) + Send + Sync> = Arc::new(|_| {});
     let mut state = PluginState::open(directory.path(), "0.3.0", wake).expect("the plugin system");
     state.set_enabled(&id, true).expect("it is woken");
     state.observe(envelope("hello"));
@@ -177,7 +178,7 @@ fn a_decorator_is_asked_and_drawing_nothing_leaves_the_row_plain() {
 
     let notices = Arc::new(std::sync::Mutex::new(Vec::new()));
     let recorded = Arc::clone(&notices);
-    let wake: Arc<dyn Fn(plugins::state::Notice) + Send + Sync> =
+    let wake: Arc<dyn Fn(state::Notice) + Send + Sync> =
         Arc::new(move |notice| recorded.lock().unwrap().push(notice));
     let mut state = PluginState::open(directory.path(), "0.3.0", wake).expect("the plugin system");
     assert!(
@@ -219,7 +220,7 @@ fn a_decorator_is_asked_and_drawing_nothing_leaves_the_row_plain() {
         .lock()
         .unwrap()
         .iter()
-        .any(|notice| matches!(notice, plugins::state::Notice::Slot(_)));
+        .any(|notice| matches!(notice, state::Notice::Slot(_)));
     assert!(!drawn, "a plugin that draws nothing shows nothing");
     state.shutdown();
 }

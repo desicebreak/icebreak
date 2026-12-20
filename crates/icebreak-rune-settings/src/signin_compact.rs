@@ -4,10 +4,8 @@
 //! device, so on a phone, which can't scan its own screen, the token leads;
 //! Discord's warning and the words around the token are the desktop's.
 
-use icebreak_core::{
-    application::{Action, DiscordLink},
-    i18n::tr,
-};
+use icebreak_app_state::{Action, DiscordLink};
+use icebreak_text::i18n::tr;
 use rune::{Align, El, ScrollSpec, col, text, text_input};
 
 use icebreak_rune_kit::{look::type_, window::Window};

@@ -2,10 +2,8 @@ use super::*;
 
 #[test]
 fn a_forum_post_needs_a_title_a_message_and_a_tag_the_forum_requires() {
-    use icebreak_discord::{
-        ready::{self, permission},
-        service::{Snapshot, Status},
-    };
+    use icebreak_discord_api::service::{Snapshot, Status};
+    use icebreak_discord_proto::ready::{self, permission};
     let backend = |effects: Vec<Effect>| -> Vec<Command> {
         effects
             .into_iter()
@@ -139,10 +137,8 @@ fn a_forum_post_needs_a_title_a_message_and_a_tag_the_forum_requires() {
 
 #[test]
 fn a_forum_sorts_filters_by_tag_and_switches_to_gallery() {
-    use icebreak_discord::{
-        ready::{self, permission},
-        service::{Snapshot, Status},
-    };
+    use icebreak_discord_api::service::{Snapshot, Status};
+    use icebreak_discord_proto::ready::{self, permission};
     let bits = |bits: u64| bits.to_string();
     let post = |id: &str, name: &str, last: &str, flags: u64, tags: &[&str]| {
         serde_json::json!({

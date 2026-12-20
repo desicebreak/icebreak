@@ -1,7 +1,10 @@
 //! The linked Discord account: linking, switching and forgetting Discord accounts, and the account's absence.
 
-use crate::application::prelude::*;
-use crate::application::*;
+use icebreak_app_account::prelude::*;
+#[cfg(feature = "plugins")]
+use icebreak_app_plugins::prelude::*;
+use icebreak_app_state::prelude::*;
+use icebreak_protocol::chat::Start;
 
 #[doc(hidden)]
 pub trait DiscordLinking {
@@ -13,7 +16,7 @@ pub trait DiscordLinking {
     fn tell_discord_away(&mut self, since: Option<u64>, show_idle: bool) -> Vec<Effect>;
     /// How linking a Discord account goes, from [`Effect::LinkDiscord`].
     #[cfg(feature = "discord")]
-    fn linking(&mut self, progress: crate::discord_link::Progress) -> Vec<Effect>;
+    fn linking(&mut self, progress: icebreak_discord_text::discord_link::Progress) -> Vec<Effect>;
     /// Takes what the connected account says of itself into its row of the
     /// switcher. The list is read when Icebreak starts, before the account
     /// has connected, so a login linked before there could be several has
@@ -72,8 +75,8 @@ impl DiscordLinking for Application {
     }
 
     #[cfg(feature = "discord")]
-    fn linking(&mut self, progress: crate::discord_link::Progress) -> Vec<Effect> {
-        use crate::discord_link::Progress;
+    fn linking(&mut self, progress: icebreak_discord_text::discord_link::Progress) -> Vec<Effect> {
+        use icebreak_discord_text::discord_link::Progress;
         // Linking that was stopped says nothing more.
         let Some(link) = &mut self.state.discord_link else {
             return vec![];
@@ -108,7 +111,7 @@ impl DiscordLinking for Application {
                 return if self.state.account.is_some() {
                     vec![Effect::Backend(Command::Discord(DiscordCommand::Start))]
                 } else {
-                    self.start(chat::Start::Restore)
+                    self.start(Start::Restore)
                 };
             }
         }

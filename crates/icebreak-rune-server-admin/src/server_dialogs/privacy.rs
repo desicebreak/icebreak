@@ -3,11 +3,9 @@
 
 use std::rc::Rc;
 
-use icebreak_core::{
-    application::{Action, MoveSync, ServerPrivacyDialog},
-    chat::ServerPrivacy,
-    i18n::{self, tr},
-};
+use icebreak_app_state::{Action, MoveSync, ServerPrivacyDialog};
+use icebreak_model::chat::ServerPrivacy;
+use icebreak_text::i18n::{self, tr};
 use rune::El;
 
 use super::{WIDE, frame};

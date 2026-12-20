@@ -7,12 +7,6 @@
 //! once, as in Discord.
 
 #[cfg(test)]
-use icebreak_app_state::chat::RoleDetail;
-#[cfg(test)]
-use icebreak_app_state::chat::ServerRoles;
-#[cfg(test)]
-use icebreak_app_state::chat::ServerSettingsChange;
-#[cfg(test)]
 use icebreak_app_state::state::server_settings::roles::PermissionLock;
 #[cfg(test)]
 use icebreak_app_state::state::server_settings::roles::RoleDraft;
@@ -24,6 +18,12 @@ use icebreak_app_state::state::server_settings::roles::RoleRules;
 use icebreak_app_state::state::server_settings::roles::RoleTab;
 #[cfg(test)]
 use icebreak_app_state::state::server_settings::roles::RolesPage;
+#[cfg(test)]
+use icebreak_protocol::chat::RoleDetail;
+#[cfg(test)]
+use icebreak_protocol::chat::ServerRoles;
+#[cfg(test)]
+use icebreak_protocol::chat::ServerSettingsChange;
 
 #[cfg(test)]
 mod tests {

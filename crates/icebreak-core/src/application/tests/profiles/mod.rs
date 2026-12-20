@@ -1,13 +1,15 @@
 //! Profiles and cards: what they show, and what they ask Discord for and when.
 
 use super::*;
+use icebreak_model::chat::{Profile, ProfileGame, ProfileWidget, WishlistPlace};
+use icebreak_protocol::chat::OwnProfile;
 
 /// A profile whose wishlist is at `id`.
 #[cfg(feature = "discord")]
-fn profile_with_wishlist(id: Option<&str>) -> chat::OwnProfile {
-    chat::OwnProfile {
-        fallback: chat::Profile {
-            wishlist_place: id.map(|id| chat::WishlistPlace {
+fn profile_with_wishlist(id: Option<&str>) -> OwnProfile {
+    OwnProfile {
+        fallback: Profile {
+            wishlist_place: id.map(|id| WishlistPlace {
                 id: id.to_owned(),
                 private: false,
             }),
@@ -32,14 +34,14 @@ fn full_profile_with_tabs(large: bool) -> Application {
     app.state.profile = Some(Arc::new(ProfileView {
         profile: Profile {
             id: "2".into(),
-            wishlist_place: Some(chat::WishlistPlace {
+            wishlist_place: Some(WishlistPlace {
                 id: "90".into(),
                 private: false,
             }),
-            widgets: vec![chat::ProfileWidget {
+            widgets: vec![ProfileWidget {
                 title: "Want to Play".into(),
                 lists_games: true,
-                games: vec![chat::ProfileGame {
+                games: vec![ProfileGame {
                     id: "7".into(),
                     name: "Unknown game".into(),
                     ..Default::default()

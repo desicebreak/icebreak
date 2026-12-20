@@ -1,6 +1,9 @@
 //! The `Event`s for accounts, notes, status, sounds and member lookups: arms of the `match` in `mod.rs`, which sends this file only its own.
 
-use crate::application::{prelude::*, state::prelude::*};
+use crate::application::prelude::*;
+use icebreak_app_account::prelude::*;
+use icebreak_app_admin::prelude::*;
+use icebreak_app_state::state::prelude::*;
 
 /// The arms of the `match` in `mod.rs` for accounts, notes, status, sounds and member lookups. It sends this only the [`Event`]s of this group.
 pub(super) trait EventsAccount {

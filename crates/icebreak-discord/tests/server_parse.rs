@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::time::{Duration, Instant};
 
-use icebreak_discord::ready::{self, Server};
+use icebreak_discord_proto::ready::{self, Server};
 use serde_json::{Value, json};
 
 struct Counting;

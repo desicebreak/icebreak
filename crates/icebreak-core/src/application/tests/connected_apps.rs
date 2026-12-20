@@ -1,6 +1,6 @@
 use super::*;
-use crate::chat::{AuthorizedApp, ConnectedApps, DiscordCommand, LinkedAccount};
-use icebreak_discord::service::{Snapshot, Status};
+use icebreak_discord_api::service::{Snapshot, Status};
+use icebreak_protocol::chat::{AuthorizedApp, ConnectedApps, DiscordCommand, LinkedAccount};
 
 fn spotify() -> LinkedAccount {
     LinkedAccount {

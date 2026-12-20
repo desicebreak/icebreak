@@ -1,7 +1,7 @@
 //! Discord's question before leaving what was written: Back to editing, or
 //! Exit, over the panel or form it's about.
 
-use icebreak_core::i18n::tr;
+use icebreak_text::i18n::tr;
 use rune::{El, col, el, row, text};
 
 use crate::widgets::{Kind, button};

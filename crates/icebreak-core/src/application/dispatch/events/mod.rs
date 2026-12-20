@@ -6,7 +6,7 @@ mod messages;
 mod servers;
 mod session;
 
-use crate::application::state::prelude::*;
+use icebreak_app_state::state::prelude::*;
 use {
     account::EventsAccount, lookups::EventsLookups, messages::EventsMessages,
     servers::EventsServers, session::EventsSession,

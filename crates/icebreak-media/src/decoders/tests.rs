@@ -109,7 +109,7 @@ fn reads_frame_timings_as_the_decoders_give_them() {
 #[test]
 #[cfg(feature = "discord")]
 fn animations_read_their_frames_from_the_kept_file() {
-    use icebreak_discord::cache::KeptPicture;
+    use icebreak_discord_api::cache::KeptPicture;
     let data = gif(8, 3);
     let mut picture = decode_picture(&data, 360, 270).unwrap();
     let frames: Vec<_> = picture.frames().collect();

@@ -13,12 +13,10 @@
 )]
 
 use crate::prelude::*;
-use icebreak_app_state::chat::Command;
-use icebreak_app_state::chat::Event;
-use icebreak_app_state::network::Network;
 use icebreak_app_state::plugins::PluginState;
 use icebreak_app_state::plugins::state::{Notice, PreSend};
 use icebreak_app_state::{Action as AppAction, Application, Compose, Effect as AppEffect};
+use icebreak_model::network::Network;
 use icebreak_plugin_api::PluginId;
 use icebreak_plugin_api::call::{CommandInvocation, HostReturn, ReactionCount};
 use icebreak_plugin_api::event::{EventEnvelope, EventKind, Network as PluginNetwork, RoomView};
@@ -26,6 +24,8 @@ use icebreak_plugin_api::hook::{AttachmentPending, Draft, LockedEmoji, LockedSti
 use icebreak_plugin_api::manifest::{CommandDecl, OptionKind};
 pub use icebreak_plugin_types::News;
 pub use icebreak_plugin_types::{content_type, envelope};
+use icebreak_protocol::chat::Command;
+use icebreak_protocol::chat::Event;
 use serde_json::Value;
 use std::path::Path;
 use std::sync::Arc;
@@ -106,7 +106,7 @@ impl PluginsQueries for Application {
         let Some(plugins) = self.state.plugins.as_ref() else {
             return Vec::new();
         };
-        let place = icebreak_app_state::plugins::scopes::Place::named(place);
+        let place = icebreak_plugins_store::scopes::Place::named(place);
         plugins
             .listed()
             .into_iter()

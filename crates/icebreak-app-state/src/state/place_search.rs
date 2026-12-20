@@ -2,9 +2,9 @@
 //! (the behaviour is in the conversation area; this file holds the types)
 
 use super::{AppState, PlacesUsed};
-use crate::chat::{ChatRoom, ChatServer, PlaceUses};
 use crate::discord;
-use crate::network::Network;
+use icebreak_model::chat::{ChatRoom, ChatServer, PlaceUses};
+use icebreak_model::network::Network;
 use std::{cell::OnceCell, collections::HashMap, sync::Arc};
 
 /// The most places listed before a search.
@@ -237,7 +237,7 @@ pub struct Ranking<'a> {
 
 impl<'a> Ranking<'a> {
     pub fn new(state: &'a AppState) -> Self {
-        let (frequent, highest) = state.places_used.frequent(crate::clock::now_ms());
+        let (frequent, highest) = state.places_used.frequent(icebreak_text::clock::now_ms());
         Self {
             state,
             frequent,

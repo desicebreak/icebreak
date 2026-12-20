@@ -40,7 +40,7 @@ impl PluginsCallsHelpers for Application {
     fn plugin_voice_settings(&self) -> serde_json::Value {
         use icebreak_plugin_api::call::{VoiceDevice, VoiceSettings};
         let voice = &self.state.voice;
-        let devices = |list: &[icebreak_app_state::voice::Device]| {
+        let devices = |list: &[icebreak_model::voice::Device]| {
             list.iter()
                 .map(|device| VoiceDevice {
                     id: device.id.clone(),
@@ -49,18 +49,18 @@ impl PluginsCallsHelpers for Application {
                 .collect()
         };
         let slider = |gain: f32| {
-            icebreak_app_state::volume::to_slider(gain)
+            icebreak_audio::volume::to_slider(gain)
                 .round()
                 .clamp(0.0, 200.0) as u8
         };
         let settings = VoiceSettings {
-            input_volume: slider(icebreak_app_state::volume::microphone()),
-            output_volume: slider(icebreak_app_state::volume::speakers()),
+            input_volume: slider(icebreak_audio::volume::microphone()),
+            output_volume: slider(icebreak_audio::volume::speakers()),
             microphone: voice.microphone.clone(),
             speaker: voice.speaker.clone(),
             microphones: devices(&voice.microphones),
             speakers: devices(&voice.speakers),
-            noise_suppression: suppressor_name(icebreak_app_state::noise::chosen()).to_owned(),
+            noise_suppression: suppressor_name(icebreak_audio::noise::chosen()).to_owned(),
         };
         serde_json::to_value(settings).unwrap_or_default()
     }
@@ -69,7 +69,7 @@ impl PluginsCallsHelpers for Application {
         &mut self,
         set: icebreak_plugin_api::call::VoiceSet,
     ) -> (Vec<AppEffect>, HostReturn) {
-        let listed = |list: &[icebreak_app_state::voice::Device], id: &str| {
+        let listed = |list: &[icebreak_model::voice::Device], id: &str| {
             list.iter().any(|device| device.id == id)
         };
         if let Some(id) = &set.microphone
@@ -96,29 +96,31 @@ impl PluginsCallsHelpers for Application {
         // Mute and deafen as the call bar's buttons do, sounds included; the
         // deafen last, so `{ muted: false, deafened: true }` ends deafened.
         if let Some(muted) = set.muted {
-            effects.extend(self.dispatch(AppAction::Voice(
-                icebreak_app_state::voice::Command::Mute(muted),
-            )));
+            effects.extend(
+                self.dispatch(AppAction::Voice(icebreak_model::voice::Command::Mute(
+                    muted,
+                ))),
+            );
         }
         if let Some(deafened) = set.deafened {
             effects.extend(self.dispatch(AppAction::Voice(
-                icebreak_app_state::voice::Command::Deafen(deafened),
+                icebreak_model::voice::Command::Deafen(deafened),
             )));
         }
         if let Some(id) = set.microphone {
             effects.extend(self.dispatch(AppAction::Voice(
-                icebreak_app_state::voice::Command::Microphone(id),
+                icebreak_model::voice::Command::Microphone(id),
             )));
         }
         if let Some(id) = set.speaker {
             effects.extend(self.dispatch(AppAction::Voice(
-                icebreak_app_state::voice::Command::Speaker(id),
+                icebreak_model::voice::Command::Speaker(id),
             )));
         }
         let suppressor = set.noise_suppression.as_deref().map(|name| match name {
-            "rnnoise" => icebreak_app_state::noise::Suppressor::RNNoise,
-            "off" => icebreak_app_state::noise::Suppressor::Off,
-            _ => icebreak_app_state::noise::Suppressor::DeepFilterNet,
+            "rnnoise" => icebreak_audio::noise::Suppressor::RNNoise,
+            "off" => icebreak_audio::noise::Suppressor::Off,
+            _ => icebreak_audio::noise::Suppressor::DeepFilterNet,
         });
         if set.input_volume.is_some() || set.output_volume.is_some() || suppressor.is_some() {
             effects.push(AppEffect::Plugin(Effect::VoiceSettings(VoiceChange {
@@ -140,7 +142,7 @@ impl PluginsCallsHelpers for Application {
                 self.state.plugin_playing = Some(PlayingShown {
                     plugin: plugin.clone(),
                     name: self.plugin_name(plugin),
-                    at: icebreak_app_state::clock::now_ms(),
+                    at: icebreak_text::clock::now_ms(),
                 });
                 (
                     vec![AppEffect::Plugin(Effect::Slots)],
@@ -217,10 +219,10 @@ fn with_items(
 }
 
 /// A noise suppressor by the name `voice.settings` and `voice.set` use.
-fn suppressor_name(suppressor: icebreak_app_state::noise::Suppressor) -> &'static str {
+fn suppressor_name(suppressor: icebreak_audio::noise::Suppressor) -> &'static str {
     match suppressor {
-        icebreak_app_state::noise::Suppressor::DeepFilterNet => "deepfilternet",
-        icebreak_app_state::noise::Suppressor::RNNoise => "rnnoise",
-        icebreak_app_state::noise::Suppressor::Off => "off",
+        icebreak_audio::noise::Suppressor::DeepFilterNet => "deepfilternet",
+        icebreak_audio::noise::Suppressor::RNNoise => "rnnoise",
+        icebreak_audio::noise::Suppressor::Off => "off",
     }
 }

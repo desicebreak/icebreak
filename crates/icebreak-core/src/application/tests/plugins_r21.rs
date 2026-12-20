@@ -2,13 +2,14 @@
 //! rail are kept with its asks, and the rail's open folders are known.
 
 use super::*;
-use crate::plugins::bridge::more_calls::MoreCall;
-use crate::plugins::prefs::{ColumnKind, Numbers, StripPlace};
-use crate::plugins::slots::Slots;
-use crate::plugins::ui::PluginName;
+use icebreak_model::chat::ServerFolder;
 use icebreak_plugin_api::call::{
     ColumnItem, HostReturn, TabView, UiClearColumn, UiClearTabs, UiSetColumn, UiSetTabs,
 };
+use icebreak_plugins::bridge::more_calls::MoreCall;
+use icebreak_plugins_ui::prefs::{ColumnKind, Numbers, StripPlace};
+use icebreak_plugins_ui::slots::Slots;
+use icebreak_plugins_ui::ui::PluginName;
 
 fn with_plugin(id: &str) -> (Application, icebreak_plugin_api::PluginId) {
     let plugin = icebreak_plugin_api::PluginId::parse(id).expect("an id");
@@ -224,7 +225,7 @@ fn open_folder_is_kept_for_the_window_and_checked() {
         }),
     );
     assert!(matches!(answer, HostReturn::Error { .. }), "{answer:?}");
-    let folder = chat::ServerFolder {
+    let folder = ServerFolder {
         id: "discord-folder:7".into(),
         name: None,
         color: None,
@@ -259,7 +260,7 @@ fn open_folder_is_kept_for_the_window_and_checked() {
 #[test]
 fn open_folders_are_known_and_read_from_servers_folders() {
     let mut app = connected();
-    let folder = chat::ServerFolder {
+    let folder = ServerFolder {
         id: "discord-folder:7".into(),
         name: Some("Work".into()),
         color: None,

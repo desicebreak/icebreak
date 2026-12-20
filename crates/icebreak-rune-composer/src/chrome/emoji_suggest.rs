@@ -4,11 +4,9 @@
 //! and Down light one, Tab and Enter take it, Escape closes the bar until
 //! the word changes, a click takes one.
 
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    emoji::{self},
-    i18n::{self, tr},
-};
+use icebreak_app_account::prelude::*;
+use icebreak_model::emoji;
+use icebreak_text::i18n::{self, tr};
 use rune::{El, Key, KeyEvent, Tx, col, row, text};
 
 use icebreak_rune_kit::{look::type_, window::Window};

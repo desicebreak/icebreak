@@ -1,5 +1,5 @@
 use super::*;
-use crate::registry::Entry;
+use icebreak_plugins_store::registry::Entry;
 
 impl Session {
     pub(super) fn answer_keep(
@@ -131,7 +131,7 @@ impl Session {
                     Err(error) => return wrong_payload(method, error),
                 };
                 let path = shared.store().settings_path(plugin);
-                let saved = crate::settings::read_with_pending(&path);
+                let saved = icebreak_plugins_ui::settings::read_with_pending(&path);
                 HostReturn::Ok(
                     saved
                         .as_ref()

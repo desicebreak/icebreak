@@ -1,11 +1,9 @@
 //! What a reaction chip says when the pointer stays on it: who reacted,
 //! worded as Discord's client words it, once the core has the names.
 
-use icebreak_core::{
-    application::Action,
-    emoji,
-    i18n::{self, tr},
-};
+use icebreak_app_state::Action;
+use icebreak_model::emoji;
+use icebreak_text::i18n::{self, tr};
 use rune::El;
 
 use icebreak_rune_kit::window::Window;

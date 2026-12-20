@@ -6,8 +6,9 @@
 
 use crate::prelude::*;
 use crate::*;
-use icebreak_app_state::chat::ForumTag;
 use icebreak_app_state::state::new_post::{NewPost, POST_TAGS, POST_TITLE_LIMIT};
+use icebreak_model::chat::ForumTag;
+use icebreak_model::chat::{OutgoingFile, Permission};
 
 /// What the window asks of this area.
 pub trait NewPostQueries {
@@ -52,7 +53,7 @@ impl NewPostQueries for Application {
     }
 
     fn post_tags(&self, room: &str) -> Vec<ForumTag> {
-        let manages = self.may(room, chat::Permission::ManageThreads);
+        let manages = self.may(room, Permission::ManageThreads);
         let mut tags = self.forum_info(room).unwrap_or_default().tags;
         tags.retain(|tag| manages || !tag.moderated);
         tags
@@ -121,13 +122,13 @@ impl NewPostActions for Application {
             return vec![];
         };
         let require_tag = self.forum_info(&room).is_some_and(|info| info.require_tag);
-        let files: Vec<chat::OutgoingFile> = self
+        let files: Vec<OutgoingFile> = self
             .state
             .staged
             .get(&room)
             .into_iter()
             .flatten()
-            .map(chat::OutgoingFile::from)
+            .map(OutgoingFile::from)
             .collect();
         let can_attach = self
             .state

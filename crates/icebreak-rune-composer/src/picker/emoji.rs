@@ -3,13 +3,13 @@
 //! and Unicode emoji groups.
 
 use crate::picker::WindowPicker2;
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::Action,
+use icebreak_app_account::prelude::*;
+use icebreak_app_state::Action;
+use icebreak_model::{
     chat::{CustomEmoji, EmojiSet},
     emoji as names,
-    i18n::{self, tr},
 };
+use icebreak_text::i18n::{self, tr};
 use rune::{Align, El, Tx, col, row, text, text_input};
 
 use super::PickerTarget;

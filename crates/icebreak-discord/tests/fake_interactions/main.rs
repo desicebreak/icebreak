@@ -4,12 +4,14 @@
 
 use std::{sync::Arc, time::Duration};
 
-use icebreak_discord::{
-    client,
+use icebreak_discord_api::{
     interactions::{self, Interaction},
-    message::{self, Message, Reply},
     service::{Discord, Live, Snapshot, Status},
     token,
+};
+use icebreak_discord_proto::{
+    client,
+    message::{self, Message, Reply},
 };
 
 use serde_json::{Value, json};

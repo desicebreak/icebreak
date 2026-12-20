@@ -2,14 +2,16 @@
 
 use crate::prelude::*;
 use crate::*;
+use icebreak_model::chat::sort_members;
+use icebreak_model::voice::{Devices, State};
 
 #[doc(hidden)]
 pub trait PreviewActions {
     fn start_preview(&mut self) -> Vec<Effect>;
     /// The preview's devices as listed for it; nothing else about voice is real.
-    fn preview_devices(&mut self, devices: Result<voice::Devices, String>);
+    fn preview_devices(&mut self, devices: Result<Devices, String>);
     /// A preview call's starting state, keeping the devices listed and chosen so far.
-    fn preview_voice(&self) -> voice::State;
+    fn preview_voice(&self) -> State;
 }
 
 impl PreviewActions for Application {
@@ -159,7 +161,7 @@ impl PreviewActions for Application {
         self.select("general".into())
     }
 
-    fn preview_devices(&mut self, devices: Result<voice::Devices, String>) {
+    fn preview_devices(&mut self, devices: Result<Devices, String>) {
         if !self.state.preview {
             return;
         }
@@ -173,9 +175,9 @@ impl PreviewActions for Application {
         }
     }
 
-    fn preview_voice(&self) -> voice::State {
+    fn preview_voice(&self) -> State {
         let voice = &self.state.voice;
-        voice::State {
+        State {
             microphones: voice.microphones.clone(),
             speakers: voice.speakers.clone(),
             cameras: voice.cameras.clone(),
@@ -284,7 +286,7 @@ pub fn preview_members(room: &str) -> Vec<ChatMember> {
             color_end: None,
         })
         .collect();
-    chat::sort_members(&mut members);
+    sort_members(&mut members);
     members
 }
 

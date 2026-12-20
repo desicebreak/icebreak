@@ -28,7 +28,7 @@ impl Session {
                 return;
             }
         };
-        if let Err(message) = crate::socket::checked_host(&request.host) {
+        if let Err(message) = icebreak_plugins_store::socket::checked_host(&request.host) {
             self.reply(&plugin, id, HostReturn::Error { message });
             return;
         }
@@ -66,7 +66,7 @@ impl Session {
         // Weak: the connection's task must not keep the plugin system alive
         // after everything else has let go of it.
         let weak = Arc::downgrade(shared);
-        let deliver: crate::socket::Deliver = Arc::new(move |news| {
+        let deliver: icebreak_plugins_store::socket::Deliver = Arc::new(move |news| {
             // An abort takes effect at the task's next await. Discard news
             // from a connection removed while this callback was running.
             let Some(shared) = weak.upgrade() else { return };
@@ -95,7 +95,12 @@ impl Session {
                 let _ = writer.send(Frame::new(FrameKind::Reply, id, payload));
             }
         });
-        let handle = crate::socket::open(socket, request, permissions.socket_local, deliver);
+        let handle = icebreak_plugins_store::socket::open(
+            socket,
+            request,
+            permissions.socket_local,
+            deliver,
+        );
         open.insert(socket, handle);
     }
 
@@ -109,7 +114,7 @@ impl Session {
         let method = call.method.as_str();
         let (socket, out) = if method == call::method::NET_CLOSE {
             match parsed::<call::NetClose>(call) {
-                Ok(close) => (close.socket, crate::socket::Out::Close),
+                Ok(close) => (close.socket, icebreak_plugins_store::socket::Out::Close),
                 Err(answer) => return answer,
             }
         } else {
@@ -118,9 +123,9 @@ impl Session {
                 Err(answer) => return answer,
             };
             let out = match (sent.text, sent.data_base64) {
-                (Some(text), None) => crate::socket::Out::Text(text),
+                (Some(text), None) => icebreak_plugins_store::socket::Out::Text(text),
                 (None, Some(encoded)) => match brought(&encoded, frame::MAX_FRAME) {
-                    Ok(bytes) => crate::socket::Out::Bytes(bytes),
+                    Ok(bytes) => icebreak_plugins_store::socket::Out::Bytes(bytes),
                     Err(message) => return HostReturn::Error { message },
                 },
                 _ => {

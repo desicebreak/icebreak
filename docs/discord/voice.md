@@ -119,7 +119,7 @@ for Opus and DAVE. Feed the speaker mix to the processing module's reverse
 stream so echo cancellation has its reference.
 
 Opus comes from the libopus inside Icebreak's libwebrtc archive, called directly
-(`icebreak_discord::opus`), not from a crate such as `opus2` that builds a
+(`icebreak_discord_voice_net::opus`), not from a crate such as `opus2` that builds a
 libopus of its own: two copies of the same symbols risk a clash when
 linking, particularly with MSVC on Windows.
 
@@ -270,7 +270,7 @@ and unknown until two reports came. The grades are Discord's: bad past
 500 ms or 10% lost, average past 250 ms or 5%, fine below; the icon is
 grey until the first ping.
 
-The call's thread writes these into `icebreak_discord::call_stats::CallStats`.
+The call's thread writes these into `icebreak_discord_voice_net::call_stats::CallStats`.
 Icebreak copies the pings out only when the tooltip opens and each second while
 the popout is open. The state the UI refreshes from changes only when the
 grade or the encryption does. `talks_to_the_fake_server` checks the ping and
@@ -899,7 +899,7 @@ settings finds them in one place.
   sends. Patched voice modules send up to 510 or 512; Icebreak stops at 384,
   so Discord's servers never see more than its own app sends. A bitrate
   kept past 384 by an earlier build reads as 384, and
-  `icebreak_discord::voice::set_bitrate` holds the encoder within 8 to 384
+  `icebreak_discord_voice_net::voice::set_bitrate` holds the encoder within 8 to 384
   too.
 - Microphone boost (`boost_db`, 0 to 40 dB) raises the microphone as it's
   read, before anything else hears it, clipping at full scale.

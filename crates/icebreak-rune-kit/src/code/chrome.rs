@@ -5,7 +5,7 @@
 
 use std::{fmt::Write as _, rc::Rc};
 
-use icebreak_core::i18n::tr;
+use icebreak_text::i18n::tr;
 use rune::{Color, ColorSpan, El, Family, Tx, col, row, text};
 
 use super::{guess, highlight, palette::Palette};

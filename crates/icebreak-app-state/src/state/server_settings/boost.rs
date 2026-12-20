@@ -1,10 +1,9 @@
 //! Boost Perks: the banner, the invite background and the boost progress
 //! (the behaviour is in the admin area; this file holds the types)
 
-use crate::{
-    chat::{GuildSettings, Picture, ServerPicture, ServerSettingsChange},
-    state::PictureEdit,
-};
+use crate::state::PictureEdit;
+use icebreak_model::chat::Picture;
+use icebreak_protocol::chat::{GuildSettings, ServerPicture, ServerSettingsChange};
 use std::sync::Arc;
 
 /// Boost Perks, with its draft.

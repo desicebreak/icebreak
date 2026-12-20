@@ -33,7 +33,8 @@ impl Session {
             || permissions.allows(Capability::NetAny)
             || permissions.allows(Capability::VoiceSoundboard);
         if !may_fetch
-            && let Err(denial) = crate::permissions::check(&permissions, Capability::Network)
+            && let Err(denial) =
+                icebreak_plugins_store::permissions::check(&permissions, Capability::Network)
         {
             self.reply(
                 &plugin,
@@ -56,9 +57,10 @@ impl Session {
         let file = match &request.body_upload {
             None => None,
             Some(upload) => {
-                if let Err(denial) =
-                    crate::permissions::check(&permissions, Capability::UploadsIntercept)
-                {
+                if let Err(denial) = icebreak_plugins_store::permissions::check(
+                    &permissions,
+                    Capability::UploadsIntercept,
+                ) {
                     self.reply(
                         &plugin,
                         id,
@@ -72,8 +74,13 @@ impl Session {
                     .uploads()
                     .body(&plugin, upload.upload, upload.replacement);
                 let made = found.and_then(|(path, size, name)| {
-                    crate::network::FileBody::new(path, size, &name, upload.form.as_ref())
-                        .map_err(|denial| denial.reason().to_owned())
+                    icebreak_plugins_store::network::FileBody::new(
+                        path,
+                        size,
+                        &name,
+                        upload.form.as_ref(),
+                    )
+                    .map_err(|denial| denial.reason().to_owned())
                 });
                 match made {
                     Ok(body) => Some(Arc::new(body)),
@@ -128,7 +135,7 @@ impl Session {
                     )
                     .await;
                 match decided {
-                    Ok(crate::network::Outcome::Done(mut answer)) => {
+                    Ok(icebreak_plugins_store::network::Outcome::Done(mut answer)) => {
                         // A body too large for one answer is kept for the
                         // plugin to read in pieces with `http.read`.
                         if let Some(path) = answer.body.take() {
@@ -142,12 +149,15 @@ impl Session {
                             },
                         };
                     }
-                    Ok(crate::network::Outcome::AwaitingConsent { host, asking }) => {
+                    Ok(icebreak_plugins_store::network::Outcome::AwaitingConsent {
+                        host,
+                        asking,
+                    }) => {
                         // One dialog per plugin at a time: a request for another
                         // host waits its turn, and the plugin is told to ask
                         // again rather than left in a queue behind a dialog it
                         // doesn't know about.
-                        if asking == crate::network::Asking::Busy {
+                        if asking == icebreak_plugins_store::network::Asking::Busy {
                             break HostReturn::Denied {
                                 reason: format!(
                                     "Icebreak is asking you about another site for {plugin} \
@@ -162,7 +172,7 @@ impl Session {
                                 reason: format!("{host} isn't allowed for {plugin} any more"),
                             };
                         }
-                        if asking == crate::network::Asking::Opened {
+                        if asking == icebreak_plugins_store::network::Asking::Opened {
                             shared.announce(Notice::Consent {
                                 plugin: plugin.clone(),
                                 host: host.clone(),
@@ -199,7 +209,7 @@ impl Session {
             };
             // The answer travels under the id the guest asked with, so the
             // helper can hand it to the call that is waiting for it.
-            let outcome = crate::devtools::outcome(&answer);
+            let outcome = icebreak_plugins_store::devtools::outcome(&answer);
             let named = plugin.to_string();
             match serde_json::to_vec(&ToHelper::Return {
                 plugin,
@@ -207,7 +217,7 @@ impl Session {
                 answer,
             }) {
                 Ok(payload) => {
-                    crate::devtools::answered(&named, id, payload.len(), outcome);
+                    icebreak_plugins_store::devtools::answered(&named, id, payload.len(), outcome);
                     let _ = writer.send(Frame::new(FrameKind::Reply, id, payload));
                 }
                 Err(error) => tracing::warn!(%error, "could not answer a fetch"),
@@ -217,7 +227,7 @@ impl Session {
 
     /// Answers a guest's call under the id it asked with.
     pub(super) fn reply(&self, plugin: &PluginId, id: u64, answer: HostReturn) {
-        let outcome = crate::devtools::outcome(&answer);
+        let outcome = icebreak_plugins_store::devtools::outcome(&answer);
         let message = ToHelper::Return {
             plugin: plugin.clone(),
             call: id,
@@ -225,7 +235,12 @@ impl Session {
         };
         match serde_json::to_vec(&message) {
             Ok(payload) => {
-                crate::devtools::answered(plugin.as_str(), id, payload.len(), outcome);
+                icebreak_plugins_store::devtools::answered(
+                    plugin.as_str(),
+                    id,
+                    payload.len(),
+                    outcome,
+                );
                 self.write(FrameKind::Reply, id, payload);
             }
             Err(error) => tracing::warn!(%error, "could not answer a plugin's call"),
@@ -253,7 +268,7 @@ impl Session {
             .map(|entry| entry.manifest.permissions.clone());
         let checked = permissions
             .ok_or_else(|| format!("{plugin} isn't installed"))
-            .and_then(|permissions| crate::web_picture::allowed(&permissions, &url));
+            .and_then(|permissions| icebreak_plugins_ui::web_picture::allowed(&permissions, &url));
         if let Err(why) = checked {
             announce(&shared, plugin, url, Err(why));
             return;
@@ -277,10 +292,14 @@ impl Session {
                 body_upload: None,
             };
             let fetched = gate
-                .fetch_picture(&plugin, request, crate::web_picture::MAX_BYTES)
+                .fetch_picture(
+                    &plugin,
+                    request,
+                    icebreak_plugins_ui::web_picture::MAX_BYTES,
+                )
                 .await;
             let bytes = match fetched {
-                Ok(crate::network::Outcome::Done(answer)) => {
+                Ok(icebreak_plugins_store::network::Outcome::Done(answer)) => {
                     let response = answer.response;
                     match (response.status, response.body_base64) {
                         (200..=299, Some(body)) => {
@@ -291,19 +310,19 @@ impl Session {
                         }
                         (200..=299, None) => Err(format!(
                             "it is over {} bytes",
-                            crate::web_picture::MAX_BYTES
+                            icebreak_plugins_ui::web_picture::MAX_BYTES
                         )),
                         (status, _) => Err(format!("the site answered {status}")),
                     }
                 }
-                Ok(crate::network::Outcome::AwaitingConsent { host, .. }) => {
+                Ok(icebreak_plugins_store::network::Outcome::AwaitingConsent { host, .. }) => {
                     Err(format!("{host} isn't allowed for {plugin}"))
                 }
                 Err(error) => Err(format!("{error:#}")),
             };
             let picture = match bytes {
                 Ok(bytes) => tokio::task::spawn_blocking(move || {
-                    crate::web_picture::decode(&bytes).map(Arc::new)
+                    icebreak_plugins_ui::web_picture::decode(&bytes).map(Arc::new)
                 })
                 .await
                 .unwrap_or_else(|_| Err("decoding it stopped".to_owned())),

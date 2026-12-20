@@ -378,7 +378,7 @@ impl OpenChannel {
             // Discord's client marks a person, not a bot, who joined in the
             // last week, unless the server itself is that new.
             new_member: server.is_some() && !message.bot && {
-                let now = crate::clock::now_ms();
+                let now = icebreak_text::clock::now_ms();
                 now.saturating_sub(icebreak_discord_proto::message::snowflake_ms(&self.guild))
                     >= NEW_MEMBER_MS
                     && discord
@@ -394,7 +394,7 @@ impl OpenChannel {
             forwarded: message.forwarded,
             forward_origin: message.forward_origin.as_ref().map(|origin| {
                 let guild = origin.guild_id.as_deref().unwrap_or(discord::DM_GUILD);
-                crate::chat::ForwardOrigin {
+                icebreak_model::chat::ForwardOrigin {
                     room: discord::room_id(guild, &origin.channel_id),
                     item: format!("d:{}", origin.message_id),
                     timestamp: origin.timestamp,
@@ -402,7 +402,7 @@ impl OpenChannel {
             }),
             body,
             formatted: ordinary,
-            time: crate::clock::time(timestamp),
+            time: icebreak_text::clock::time(timestamp),
             timestamp,
             own,
             edited: message.edited,

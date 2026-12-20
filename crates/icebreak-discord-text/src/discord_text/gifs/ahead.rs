@@ -119,7 +119,7 @@ pub(super) fn is_own_thumbnail(file: &std::path::Path, size: u64) -> bool {
     size <= KEPT_AS_IS
         || std::fs::File::open(file)
             .and_then(|mut opened| std::io::Read::read_exact(&mut opened, &mut start))
-            .is_ok_and(|()| crate::video::is_video(&start))
+            .is_ok_and(|()| icebreak_media::video::is_video(&start))
 }
 
 /// Keeps the home's pictures at `urls`, each trending term's first GIF, so its
@@ -226,8 +226,9 @@ pub(super) fn thumbnail(url: &str, download: &std::path::Path, width: u32) -> Op
     if is_own_thumbnail(download, size) {
         return keep_gif(url, KeptGif::File(download));
     }
-    let made = crate::chat::decode_picture_at(download, width, width.saturating_mul(4))
-        .and_then(|picture| crate::clip::thumbnail(&picture));
+    let made =
+        icebreak_media::decoders::decode_picture_at(download, width, width.saturating_mul(4))
+            .and_then(|picture| icebreak_media::clip::thumbnail(&picture));
     match made {
         Some(webm) => keep_gif(url, KeptGif::Bytes(&webm)),
         None if size <= KEPT_UNMADE => keep_gif(url, KeptGif::File(download)),

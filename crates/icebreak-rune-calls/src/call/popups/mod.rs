@@ -3,13 +3,11 @@
 //! menu, the soundboard and its volume, More Options, and the connection's
 //! details; someone's volumes are `person.rs`.
 
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{Action, MenuChoice},
-    i18n::tr,
-    meter::InputMeter,
-    voice::Command,
-};
+use icebreak_app_admin::prelude::*;
+use icebreak_app_state::{Action, MenuChoice};
+use icebreak_audio::meter::InputMeter;
+use icebreak_model::voice::Command;
+use icebreak_text::i18n::tr;
 use rune::{El, col, el, row, text};
 
 pub use icebreak_rune_kit::ui::call::Popup;

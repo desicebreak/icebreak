@@ -1,5 +1,5 @@
 //! The window's desktop, made of this crate's desktop modules: the `Desktop`
-//! of `icebreak_core::desktop` that the Rune window takes (`provides`), and
+//! of `icebreak_protocol::desktop` that the Rune window takes (`provides`), and
 //! its updates. The modules behind them: keybinds (`keybinds`), the artwork of
 //! the tray's and the window's icons (`icon`), idle time on Linux (`idle`),
 //! the AppImage's desktop entry (`desktop_entry`) and updates (`update`). The
@@ -11,11 +11,11 @@ mod provides;
 
 use std::sync::{Arc, Mutex, OnceLock};
 
-use icebreak_core::{
+use icebreak_protocol::{
     desktop::{Heard, Offered, Tell, UpdateChoices, UpdateStatus, UpdatesShown},
-    i18n::{self, tr},
     runtime::BackgroundRuntime,
 };
+use icebreak_text::i18n::{self, tr};
 
 use crate::update::{
     self, Outcome, Release, Version,
@@ -38,8 +38,8 @@ struct Updating {
     checking: bool,
     /// The last look's task and the last update's: dropping one stops it,
     /// and a finished one is replaced by the next.
-    look: Option<icebreak_core::runtime::BackgroundTask<()>>,
-    install: Option<icebreak_core::runtime::BackgroundTask<()>>,
+    look: Option<icebreak_protocol::runtime::BackgroundTask<()>>,
+    install: Option<icebreak_protocol::runtime::BackgroundTask<()>>,
     installing: Option<Arc<Progress>>,
     install_error: String,
     /// An update that is ready for `main` to finish once the window closes.
@@ -134,7 +134,7 @@ fn install_offer(release: &Release) -> (bool, String) {
     }
 }
 
-impl icebreak_core::desktop::Updates for Shell {
+impl icebreak_protocol::desktop::Updates for Shell {
     fn look(&self) {
         let mut updating = self.lock_updates();
         if updating.checking {
