@@ -2,6 +2,8 @@
 //! screen capture through the portal and PipeWire.
 
 pub mod channel;
+#[cfg(feature = "vaapi")]
+pub mod cuda;
 pub mod nodes;
 #[cfg(feature = "screencast")]
 pub mod screencast;

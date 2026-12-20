@@ -46,7 +46,12 @@ tied to a service:
    nothing for it). If it decodes AV1, H265 or H264, the worker tells
    Discord it decodes those it has, most wanted first, then VP8; otherwise
    it declares the CPU's list as before. Intel's iHD and NVIDIA's
-   nvidia-vaapi-driver decode all three.
+   nvidia-vaapi-driver decode all three. Before a display opens on
+   NVIDIA's driver, and before FFmpeg's NVENC opens, `cuda::start_first`
+   starts CUDA, once a process: the driver starts it from its ELF
+   constructor, under the dynamic loader's lock, and NVENC starting it
+   at the same moment would leave each waiting on the other's lock and
+   hang the process.
 4. `VaapiDecoder` decodes with cros-codecs' stateless VA-API decoders
    ([vendored](../building.md#dependency-sources)) into surfaces its pool
    keeps: the decoder's reference pictures plus four for the window, of

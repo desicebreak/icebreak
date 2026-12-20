@@ -17,7 +17,7 @@ doctest = false
 [features]
 # Hardware decoding through VA-API on Linux, with cros-codecs, for the stream
 # worker. A binary with it links libva and libva-drm.
-vaapi = ["dep:cros-codecs", "dep:tracing"]
+vaapi = ["dep:cros-codecs", "dep:libloading", "dep:tracing"]
 # Screen capture on Linux: the screen cast portal picks a screen or window,
 # and PipeWire hands its pictures over as DMA-BUFs.
 screencast = ["dep:pipewire", "dep:ashpd", "dep:async-io", "dep:tracing"]
@@ -43,6 +43,9 @@ serde_json.workspace = true
 # they drive; libva loads the GPU's driver.
 cros-codecs = { version = "0.0.6", features = ["vaapi"], optional = true }
 tracing = { workspace = true, optional = true }
+# Loads libcuda to start CUDA before NVIDIA's VA-API driver does; see
+# src/linux/cuda.rs.
+libloading = { version = "0.8.9", optional = true }
 # PipeWire, the OS's API for screen capture, as libva is for codecs. 0.3.34
 # brings the modifier negotiation DMA-BUFs need, and driving a stream.
 pipewire = { version = "0.10.1", features = ["v0_3_34"], optional = true }

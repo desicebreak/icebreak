@@ -47,6 +47,9 @@ const PROFILES: &[(VideoCodec, &[VAProfile::Type])] = &[
 
 /// Opens the VA-API display of `node`, with whatever driver libva picks.
 pub fn open(node: &RenderNode) -> Result<Rc<Display>> {
+    if super::cuda::loads_nvidia(node.va_driver()) {
+        super::cuda::start_first();
+    }
     Display::open_drm_display(&node.path)
         .with_context(|| format!("VA-API didn't open {}", node.label()))
 }

@@ -49,6 +49,10 @@ fn sink(frames: &std::path::Path) -> (Sink, channel_sender::Sender<Control>) {
 
 #[test]
 fn shares_the_test_screen_on_the_gpu_and_previews_it() {
+    let _limit = TimeLimit::new(
+        "shares_the_test_screen_on_the_gpu_and_previews_it",
+        Duration::from_secs(30),
+    );
     let named = std::env::var("LIBVA_DRIVER_NAME").ok();
     let Some(node) = render_nodes().into_iter().find(|node| {
         named
