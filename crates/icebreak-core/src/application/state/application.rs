@@ -34,7 +34,7 @@ pub struct Application {
     #[cfg(feature = "plugins")]
     pub plugin_page: plugins::page::PageState,
     #[cfg(feature = "plugins")]
-    pub pending_activity: Option<plugins::PendingActivity>,
+    pub pending_activity: Option<plugins::account::PendingActivity>,
     /// The plugins whose save dialog is open: one each at a time, so a plugin
     /// can't stack dialogs in front of a person.
     #[cfg(feature = "plugins")]
@@ -182,7 +182,7 @@ pub struct Application {
     #[cfg(feature = "plugins")]
     pub plugin_typing: Option<(String, std::time::Instant)>,
     #[cfg(feature = "plugins")]
-    pub pending_send: Option<Box<plugins::PendingSend>>,
+    pub pending_send: Option<Box<plugins::compose::PendingSend>>,
     /// Files the `attachment.pre_upload` chain is holding, by the id it
     /// answered under, each with the room it was going to.
     #[cfg(feature = "plugins")]

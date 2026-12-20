@@ -7,392 +7,174 @@
 //! helper process doesn't exist at all. A tap that costs more than that —
 //! building an event, serializing a message — happens only past it.
 
-use std::path::Path;
-use std::sync::Arc;
-
-use icebreak_plugin_api::PluginId;
-use icebreak_plugin_api::call::{CommandInvocation, HostReturn, ReactionCount};
-use icebreak_plugin_api::event::{EventEnvelope, EventKind, Network as PluginNetwork, RoomView};
-use icebreak_plugin_api::hook::{AttachmentPending, Draft, LockedEmoji, LockedSticker};
-use serde_json::Value;
-use tokio::sync::mpsc::UnboundedSender;
-
-use icebreak_plugin_api::manifest::{CommandDecl, OptionKind};
-use icebreak_plugin_api::message::PluginStatus;
-
 use super::{Action as AppAction, Application, Compose, Effect as AppEffect, prelude::*};
 use crate::chat::Command;
 use crate::chat::Event;
 use crate::network::Network;
 use crate::plugins::PluginState;
 use crate::plugins::state::{Notice, PreSend};
+use icebreak_plugin_api::PluginId;
+use icebreak_plugin_api::call::{CommandInvocation, HostReturn, ReactionCount};
+use icebreak_plugin_api::event::{EventEnvelope, EventKind, Network as PluginNetwork, RoomView};
+use icebreak_plugin_api::hook::{AttachmentPending, Draft, LockedEmoji, LockedSticker};
+use icebreak_plugin_api::manifest::{CommandDecl, OptionKind};
+use icebreak_plugin_api::message::PluginStatus;
+use serde_json::Value;
+use std::path::Path;
+use std::sync::Arc;
+use tokio::sync::mpsc::UnboundedSender;
 
-/// Something a person or a plugin asks the plugin system to do.
-pub enum Action {
-    /// The open dialog a plugin's `files.open` opened was closed: the file the
-    /// person picked, copied into the plugin's holding folder, nothing when
-    /// they cancelled, or why it couldn't be copied.
-    Opened {
-        plugin: PluginId,
-        call: u64,
-        opened: Result<Option<OpenedFile>, String>,
-    },
-    /// What the person pasted into a plugin's sign-in dialog: the token a
-    /// service's own server showed, its JSON, or the address it ended on.
-    SignInPasted { plugin: PluginId, text: String },
-    /// A plugin's sign-in dialog was closed before it finished.
-    SignInClosed(PluginId),
-    /// A `icebreak://plugin-oauth/<plugin>?…` link came back from a service's
-    /// server with the token; its query carries the sign-in's state.
-    SignInLink { plugin: String, query: String },
-    /// The person pressed Stop on the red bar of a plugin's recording.
-    StopRecording,
-    /// Takes a kept deleted row off the timeline: the person's "Hide this
-    /// deleted message".
-    HideRetained(String),
-    /// Where the composer's caret is, and what it selects, as byte offsets in
-    /// the draft: what `composer.get_draft` with `detail` answers.
-    Caret {
-        caret: usize,
-        selection: Option<(usize, usize)>,
-    },
-    /// Turns a plugin on, which reads its manifest, grants what it asks for
-    /// and starts its instance, or off, which drops it; no restart either way.
-    SetEnabled { plugin: PluginId, enabled: bool },
-    /// Turns a plugin on or off in one place: a server's id or `dms`, from
-    /// its page or a server's menu (`crate::plugins::scopes`).
-    SetPlaceOn {
-        plugin: PluginId,
-        place: String,
-        on: bool,
-    },
-    /// What a plugin does in the servers its scope doesn't name, a server
-    /// joined later included: off with `only`. Every server listed now keeps
-    /// what it does.
-    SetScopeOnly { plugin: PluginId, only: bool },
-    /// The person closed the warning about a plugin and Discord's limits.
-    DismissRateWarning,
-    /// The person answered "Icebreak didn't close properly"
-    /// ([`super::AppState::plugin_crash`]).
-    Crash(CrashAnswer),
-    /// The person clicked Show Message on a message a plugin hid behind a
-    /// placeholder: it draws as a message again.
-    ShowBlocked { message: String },
-    /// Answers a plugin's request to reach a site nobody has allowed: the
-    /// dialog's two buttons and its "Don't ask again".
-    AnswerConsent {
-        plugin: PluginId,
-        host: String,
-        allow: bool,
-        /// Written to `grants.json`, rather than kept for this run.
-        remember: bool,
-    },
-    /// Runs a command a person typed in the composer, as the manifest
-    /// declares it.
+pub use crate::application::state::plugins::*;
+pub use account::PluginsAccountActions;
+pub use calls::PluginsCallsActions;
+pub use compose::PluginsComposeActions;
+pub use events::PluginsEventsActions;
+pub use glue::{PluginsGlueActions, PluginsGlueQueries};
+#[cfg(test)]
+pub(crate) use more::key_envelope;
+pub use more::{PluginsMoreActions, PluginsMoreQueries};
+pub use page::{PluginsPageActions, PluginsPageQueries};
+pub use safe::PluginsSafeActions;
+
+/// What the window asks of this area.
+pub trait PluginsQueries {
+    /// A route as a person reads it: the channel or server it's about by
+    /// name, where this account knows it.
+    fn route_words(&self, route: &str) -> String;
+    /// The plugins that are on, with whether each runs in `place` (a server's
+    /// id or `dms`): what a server's menu lists under Plugins.
+    fn plugins_in_place(&self, place: &str) -> Vec<(PluginId, String, bool)>;
+}
+
+#[doc(hidden)]
+pub trait PluginsActions {
+    /// Reads the plugin store and starts what must run at the start of a
+    /// session, which is what a plugin that intercepts outgoing messages
+    /// must: the first message can't go out before it is ready.
     ///
-    /// The plugin system has no call that runs one yet, so this reaches the
-    /// application and stops there: see `Application::plugins_run`.
-    Command {
-        plugin: PluginId,
-        invocation: CommandInvocation,
-    },
-    /// The person answered a powerful capability's first-use dialog; `folder`
-    /// is the one they picked for `fs.folder`.
-    AnswerPowerful {
-        plugin: PluginId,
-        capability: icebreak_plugin_api::capability::Capability,
-        allow: bool,
-        folder: Option<std::path::PathBuf>,
-    },
-    /// The switch in Advanced that lets any plugin use a powerful capability.
-    SetPowerful(bool),
-    /// Stop that plugin sending as an agent: the indicator's own button, which
-    /// takes `messages.send.agent` back.
-    StopAgent(PluginId),
-    /// A web link the person clicked: the plugins that offer to open links on
-    /// its host are asked, and while any is, [`AppState::plugin_link`] says so
-    /// and the leaving dialog shows what they offer.
-    AskLink(String),
-    /// The leaving dialog closed, and what was offered for its link goes.
-    LinkClosed,
-    /// Pictures from the web that plugins' drawings on screen show, by plugin
-    /// id and address: each is fetched once, through its plugin's gate.
-    WantPictures(Vec<(String, String)>),
-    /// The save dialog a plugin's `files.save` opened was closed: the file name
-    /// the person saved under, nothing when they cancelled, or why writing it
-    /// failed. The folder never travels back to the plugin.
-    Saved {
+    /// The data directory is where the store and the enabled manifests are.
+    /// `events` is the stream a notice goes into as
+    /// [`crate::chat::Event::Plugin`], which is how a hook's answer comes
+    /// back: the application doesn't poll for one. It outlives a session, so
+    /// the window opens the system once and hands it the same stream again
+    /// when a session after a sign-out opens it again.
+    ///
+    /// The bridge runs the helper as a task on the plugin system's own runtime,
+    /// so this can be called from anywhere. The window calls it when a session starts
+    /// and again when the page asks for something with no system open, so a
+    /// plugin installed with nothing running installs rather than being
+    /// refused; with it open already, this is one check and opens nothing.
+    /// Before it, and in a build or a run without plugins, every tap is one
+    /// check of [`super::AppState::plugins`].
+    /// `version` is the program's own version, which a plugin reads as
+    /// `app.version`; only the root package knows it.
+    fn open_plugins(
+        &mut self,
+        data_dir: &Path,
+        version: &str,
+        events: UnboundedSender<Event>,
+    ) -> Vec<AppEffect>;
+    /// Carries out what the interface asked of the plugin system.
+    fn plugins_action(&mut self, action: Action) -> Vec<AppEffect>;
+    /// Asks the plugin that ranks the quick switcher about what it found for
+    /// the search now in it, when one does.
+    fn plugins_rank_switcher(&mut self);
+    /// Asks the window to open a save dialog for a plugin's `files.save`, or
+    /// answers why not: one dialog per plugin at a time.
+    fn plugins_save_file(
+        &mut self,
         plugin: PluginId,
         call: u64,
-        saved: Result<Option<String>, String>,
-    },
-}
-
-/// Something the plugin system did, for the interface to show.
-pub enum Effect {
-    /// A plugin's state changed: installed, enabled, active, faulted or
-    /// suspended. The page that lists them redraws its row.
-    Status {
+        name: String,
+        bytes: Vec<u8>,
+    ) -> Vec<AppEffect>;
+    /// Asks the window to open the system's open dialog for a plugin's
+    /// `files.open`, or answers why not: one dialog per plugin at a time,
+    /// shared with `files.save`'s.
+    fn plugins_open_file(
+        &mut self,
         plugin: PluginId,
-        status: PluginStatus,
-    },
-    /// The page's own state moved — a fetch finished, a review opened, an
-    /// install wrote something — so it draws itself again. Nothing a plugin did.
-    Page,
-    /// A plugin asks to reach a site: the dialog to draw, or `None` once it has
-    /// its answer. It is the application's own state, so the question outlives
-    /// Settings, and it is asked wherever the person is.
-    Consent(Option<ConsentAsk>),
-    /// A plugin drew something in a slot or under a message, or what it drew
-    /// was taken away: the interface shows the slots that moved, and no others.
-    Slots,
-    /// How the person on the profile card looks changed, so the card is drawn
-    /// again from what the application now holds.
-    Identity,
-    /// What a plugin's overlay shows changed: the window draws the layer
-    /// again, and its pictures are read once each.
-    Overlay,
-    /// A plugin's recording began or ended: the red bar shows or goes.
-    Recording,
-    /// A plugin coloured a code block, or stopped colouring it: a row that shows
-    /// the block lays its text out again, and draws the block in the tones the
-    /// application keeps for it.
-    CodeBlocks,
-    /// The enabled plugins changed — one was turned on or off, installed,
-    /// updated or removed — so the interface builds its plugins' colours,
-    /// parts and names again from [`Application::plugin_interfaces`].
-    Interface,
-    /// A plugin asks the person to save a file: the window opens the system's
-    /// save dialog, titled with the plugin's name, writes the bytes where the
-    /// person chose, and answers with [`Action::Saved`].
-    SaveFile(SaveAsk),
-    /// A plugin asks the person to pick a file: the window opens the system's
-    /// open dialog, titled with the plugin's name and the largest size, copies
-    /// the file into [`OpenAsk::hold`], and answers with [`Action::Opened`].
-    OpenFile(OpenAsk),
-    /// A plugin changed the person's volumes or noise suppression
-    /// (`voice.set`): the window keeps and plays them as its Voice & video
-    /// page does.
-    VoiceSettings(VoiceChange),
-    /// A plugin opens Settings on a section, by the names `ui.open_page`
-    /// takes (`account`, `voice`, ... `about`): the window opens it as its
-    /// own button does.
-    OpenSettings(String),
+        call: u64,
+        open: icebreak_plugin_api::call::OpenFile,
+    ) -> Vec<AppEffect>;
+    /// Follows where the person is: the plugins turned off in the open
+    /// conversation's server, or in DMs, show nothing there, and the window
+    /// builds their changes to it again without them. Called after every
+    /// action and event, so it costs a comparison while nothing moved.
+    fn plugins_place_moved(&mut self) -> Vec<AppEffect>;
+    /// Counts a Discord request made for a plugin, and puts up the warning
+    /// when it came close to a limit, reached it or went over. Nothing is held
+    /// back here: Discord's limits pace the plugin, and the person decides.
+    fn plugins_rate(&mut self, plugin: &str, note: &crate::plugins::rates::Note);
+    /// Starts a plugin again: a development folder's from its folder, which
+    /// reads any change in it, and any other by turning it off and on, which
+    /// clears a suspension.
+    fn plugins_restart(&mut self, plugin: &str) -> Vec<AppEffect>;
+    /// Takes the ask off the screen, because it has its answer or because
+    /// nothing is left to ask about it.
+    fn close_consent(&mut self) -> Vec<AppEffect>;
+    /// Tells the plugins whether the interface is dark, which `app.theme_mode`
+    /// answers. The theme is the window's, so this is called from there.
+    fn plugins_theme(&mut self, dark: bool);
 }
 
-/// What `voice.set` changed that the window keeps: each named one, the rest
-/// as they are.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct VoiceChange {
-    pub input_volume: Option<u8>,
-    pub output_volume: Option<u8>,
-    pub suppressor: Option<crate::noise::Suppressor>,
-}
-
-/// The warning that a plugin came close to Discord's rate limits, reached
-/// them or went over, as the window's corner shows it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct RateShown {
-    pub plugin: PluginId,
-    pub name: String,
-    /// The whole sentence, with the route by name.
-    pub words: String,
-    pub level: crate::plugins::rates::Level,
-    /// When it came, in milliseconds since the Unix epoch.
-    pub at: u64,
-}
-
-/// A plugin's sign-in through a service's own server, waiting for the token to
-/// come back by a link or be pasted into its dialog.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SignInAsk {
-    pub plugin: PluginId,
-    /// The manifest's name, which the dialog shows.
-    pub name: String,
-    pub provider: String,
-}
-
-/// A powerful capability's first use, waiting for the person's answer in a red
-/// dialog of its own.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PowerfulAsk {
-    pub plugin: PluginId,
-    /// The manifest's name, which the dialog shows.
-    pub name: String,
-    pub capability: icebreak_plugin_api::capability::Capability,
-    /// What it would be able to do, in plain words.
-    pub sentence: String,
-}
-
-pub(super) use account::PendingActivity;
-pub use account::{ActivityShown, RecordingShown};
-
-/// The open conversation's composer caret as the window last said it: the
-/// room, the caret and the selection, as byte offsets in the draft.
-pub type Caret = (String, usize, Option<(usize, usize)>);
-
-/// The timeline and the member list as Icebreak made them, and as plugins'
-/// identities dressed them, with the count of identity changes they were
-/// dressed at: a sync that changed none of the three dresses nothing.
-#[derive(Default)]
-pub struct Dressed {
-    changes: u64,
-    messages_made: Arc<Vec<Arc<crate::chat::ChatMessage>>>,
-    messages_shown: Arc<Vec<Arc<crate::chat::ChatMessage>>>,
-    members_made: Option<Arc<Vec<crate::chat::ChatMember>>>,
-    members_shown: Option<Arc<Vec<crate::chat::ChatMember>>>,
-}
-
-/// A plugin sending as an agent, for the indicator the window shows.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct AgentShown {
-    pub plugin: PluginId,
-    pub name: String,
-    /// When it last sent, in milliseconds since the Unix epoch.
-    pub at: u64,
-}
-
-impl AgentShown {
-    /// How long the indicator stays after the last send.
-    pub const SHOWN_MS: u64 = 2 * 60 * 1000;
-
-    /// Whether it sent recently enough to show.
-    pub fn recent(&self, now: u64) -> bool {
-        now.saturating_sub(self.at) < Self::SHOWN_MS
-    }
-}
-
-/// A link on its way to the leaving dialog, the plugins asked about it, and
-/// what they offered: each a button beside Visit site, named as theirs.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct LinkAsk {
-    pub url: String,
-    /// The questions still out, by the ids the bridge answered.
-    pub ids: Vec<u64>,
-    pub offers: Vec<LinkOfferShown>,
-}
-
-/// One app a plugin offers to open a link in.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct LinkOfferShown {
-    pub plugin: PluginId,
-    /// The manifest's name, which the dialog shows under the button.
-    pub name: String,
-    pub label: String,
-    pub uri: String,
-}
-
-impl LinkAsk {
-    /// The most offers the dialog shows, so no crowd of plugins pushes its
-    /// own buttons away.
-    pub const MOST_OFFERS: usize = 3;
-}
-
-/// The quick switcher's places in one plugin's order, for one search.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SwitcherRanking {
-    pub plugin: PluginId,
-    /// The manifest's name, which the switcher's foot shows.
-    pub name: String,
-    pub query: String,
-    /// The places it kept, by id, in its order.
-    pub order: Vec<String>,
-}
-
-/// The words a plugin adds after the window's title.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TitleShown {
-    pub plugin: PluginId,
-    pub name: String,
-    pub suffix: String,
-}
-
-/// A plugin's sound playing, for the small line that says whose it is.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PlayingShown {
-    pub plugin: PluginId,
-    pub name: String,
-    /// When it started, in milliseconds since the Unix epoch.
-    pub at: u64,
-}
-
-impl PlayingShown {
-    /// A plugin's sound lasts at most ten seconds; the line stays as long.
-    pub const SHOWN_MS: u64 = 10 * 1000;
-
-    pub fn recent(&self, now: u64) -> bool {
-        now.saturating_sub(self.at) < Self::SHOWN_MS
-    }
-}
-
-/// A file a plugin hands the person, waiting for the save dialog.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SaveAsk {
-    /// The plugin that asked, for the answer to go back to.
-    pub plugin: PluginId,
-    /// The guest's own number for the call, which the answer goes back under.
-    pub call: u64,
-    /// The name the dialog's title shows, which is the manifest's and not the
-    /// id: the person sees whose file they are saving.
-    pub plugin_name: String,
-    /// The file name the dialog suggests, already checked to be no path.
-    pub name: String,
-    pub bytes: Arc<[u8]>,
-}
-
-/// A file a plugin asks the person to pick, waiting for the open dialog.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct OpenAsk {
-    pub plugin: PluginId,
-    pub call: u64,
-    /// The manifest's name, which the dialog's title shows.
-    pub plugin_name: String,
-    /// What the plugin says the file is for, checked to be one short line.
-    pub title: Option<String>,
-    pub extensions: Vec<String>,
-    /// Where the copy goes, in the plugin's holding folder.
-    pub hold: std::path::PathBuf,
-    /// The largest file it may be, which the title says.
-    pub max_bytes: u64,
-}
-
-impl OpenAsk {
-    /// The dialog's title: whose file, what for, and how large it may be.
-    pub fn dialog_title(&self) -> String {
-        let size = size_text(self.max_bytes);
-        match &self.title {
-            Some(title) => format!("{}: {title} (up to {size})", self.plugin_name),
-            None => format!("Choose a file for {} (up to {size})", self.plugin_name),
-        }
-    }
-}
-
-/// The file the person picked for a plugin, as copied for it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct OpenedFile {
-    /// Its name, never its folder.
-    pub name: String,
-    pub bytes: u64,
-    /// Its media type, from its first bytes or its name.
-    pub kind: String,
-    /// The copy, in the plugin's holding folder.
-    pub path: std::path::PathBuf,
-}
-
-/// A size in plain words: `64 MB`, `512 KB`, `900 bytes`.
-pub fn size_text(bytes: u64) -> String {
-    match bytes {
-        0..1024 => format!("{bytes} bytes"),
-        1024..1_048_576 => format!("{} KB", bytes / 1024),
-        _ => {
-            let mb = bytes as f64 / 1_048_576.0;
-            if mb.fract() == 0.0 || mb >= 10.0 {
-                format!("{} MB", mb.round() as u64)
-            } else {
-                format!("{mb:.1} MB")
-            }
-        }
-    }
+trait PluginsHelpers {
+    /// Whether the plugin system is on, which every tap asks before it builds
+    /// anything: one check of an `Option` and one of a field.
+    fn plugins_on(&self) -> bool;
+    /// Tells the Discord gateway's tap whether a plugin may be watching, and
+    /// which kinds one subscribed to.
+    ///
+    /// The gateway reports every message and reaction the account may read,
+    /// whether or not a conversation shows it, so that tap is the only place
+    /// a plugin hears of a conversation that isn't on screen. It is off
+    /// unless the plugin system says otherwise, which keeps that path at one
+    /// relaxed load, and the mask it sends along keeps an event nobody
+    /// subscribed to at one more.
+    fn watch_gateway(&self, watching: bool);
+    /// The kinds of event the plugins that run subscribed to, as the bridge's
+    /// own one-bit-per-kind mask.
+    ///
+    /// It is read from the same number the bridge reads before it writes an
+    /// event, so the gateway builds a payload for exactly the kinds that would
+    /// be handed on. The enabled set is the only thing that changes it, and the
+    /// two places that change that call [`Self::watch_gateway`].
+    #[cfg(feature = "discord")]
+    fn plugin_kinds(&self) -> u64;
+    /// Turns a plugin on or off. The state it settles in comes back as a
+    /// [`Notice::Status`], which the page shows, so nothing is guessed here.
+    /// Changes where a plugin runs. What it drew under rows and the badges it
+    /// gave go, and what it said of how people look and of code blocks, and
+    /// the rows on screen are asked again: a plugin now off here draws nothing
+    /// here, and one now on draws what it would have.
+    fn plugins_set_scope(
+        &mut self,
+        plugin: PluginId,
+        scope: crate::plugins::scopes::Scope,
+    ) -> Vec<AppEffect>;
+    fn plugins_set_enabled(&mut self, plugin: PluginId, enabled: bool) -> Vec<AppEffect>;
+    /// Answers a plugin's request to reach a host, which is what completes the
+    /// `http.fetch` kept waiting for it.
+    ///
+    /// The answer is kept first and the requests let go second: a request let go
+    /// before its answer is written asks the same question again.
+    fn plugins_answer_consent(
+        &mut self,
+        plugin: &PluginId,
+        host: &str,
+        allow: bool,
+        remember: bool,
+    ) -> Vec<AppEffect>;
+    /// Runs a command the plugin system declares.
+    ///
+    /// The answer arrives as [`Notice::Command`] on the application's own event
+    /// path, which is why nothing is returned here: the composer is already
+    /// empty by the time the plugin replies.
+    fn plugins_run(&mut self, plugin: PluginId, invocation: CommandInvocation) -> Vec<AppEffect>;
+    /// The network of the conversation on screen, for the events that are
+    /// about Icebreak rather than about a room: a plugin watching one network
+    /// still hears that the window lost focus.
+    fn on_screen_network(&self) -> PluginNetwork;
 }
 
 /// Copies the file the person picked into `hold`, refusing one over
@@ -443,66 +225,62 @@ pub fn hold_opened(
     })
 }
 
-/// A plugin waiting for the person to say whether it may reach a site.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ConsentAsk {
-    /// The plugin that asked, for the answer to go back to.
-    pub plugin: PluginId,
-    /// The name the dialog shows, which is the manifest's and not the id.
-    pub name: String,
-    /// The host, as the request named it and the grant would be written.
-    pub host: String,
-}
-
-/// What the plugin system tells the application, arriving as
-/// [`crate::chat::Event::Plugin`] by the same path as every other event.
-#[allow(
-    clippy::large_enum_variant,
-    reason = "nearly every one is a notice, so boxing it would only add an allocation each"
-)]
-pub enum News {
-    /// From the bridge: a hook's answer, or a plugin's state.
-    Notice(Notice),
-    /// From a tap: something the plugins subscribed to saw.
-    Observed(EventEnvelope),
-}
-
 mod account;
 pub(crate) mod calls;
 mod compose;
-pub(super) use compose::PendingSend;
-mod glue;
-pub use glue::{PluginsGlueActions, PluginsGlueQueries};
 pub(in crate::application) mod events;
+pub mod glue;
 mod more;
-#[cfg(test)]
-pub(crate) use more::key_envelope;
 pub(crate) mod page;
 mod safe;
-pub use safe::{CrashAnswer, SafeState};
+impl PluginsQueries for Application {
+    fn route_words(&self, route: &str) -> String {
+        let mut out = Vec::new();
+        let mut previous = "";
+        for segment in route.split('/') {
+            let named = match previous {
+                "channels" => self
+                    .state
+                    .rooms
+                    .iter()
+                    .find(|room| {
+                        crate::discord::parse_room(&room.id)
+                            .is_some_and(|(_, channel)| channel == segment)
+                    })
+                    .map(|room| format!("#{}", room.name)),
+                "guilds" => self
+                    .state
+                    .servers
+                    .iter()
+                    .find(|server| server.id == crate::discord::server_id(segment))
+                    .map(|server| server.name.clone()),
+                _ => None,
+            };
+            out.push(named.unwrap_or_else(|| segment.to_owned()));
+            previous = segment;
+        }
+        out.join("/")
+    }
 
-impl Application {
-    /// Reads the plugin store and starts what must run at the start of a
-    /// session, which is what a plugin that intercepts outgoing messages
-    /// must: the first message can't go out before it is ready.
-    ///
-    /// The data directory is where the store and the enabled manifests are.
-    /// `events` is the stream a notice goes into as
-    /// [`crate::chat::Event::Plugin`], which is how a hook's answer comes
-    /// back: the application doesn't poll for one. It outlives a session, so
-    /// the window opens the system once and hands it the same stream again
-    /// when a session after a sign-out opens it again.
-    ///
-    /// The bridge runs the helper as a task on the plugin system's own runtime,
-    /// so this can be called from anywhere. The window calls it when a session starts
-    /// and again when the page asks for something with no system open, so a
-    /// plugin installed with nothing running installs rather than being
-    /// refused; with it open already, this is one check and opens nothing.
-    /// Before it, and in a build or a run without plugins, every tap is one
-    /// check of [`super::AppState::plugins`].
-    /// `version` is the program's own version, which a plugin reads as
-    /// `app.version`; only the root package knows it.
-    pub fn open_plugins(
+    fn plugins_in_place(&self, place: &str) -> Vec<(PluginId, String, bool)> {
+        let Some(plugins) = self.state.plugins.as_ref() else {
+            return Vec::new();
+        };
+        let place = crate::plugins::scopes::Place::named(place);
+        plugins
+            .listed()
+            .into_iter()
+            .filter(|listed| listed.enabled)
+            .map(|listed| {
+                let on = plugins.runs_in(&listed.manifest.id, &place);
+                (listed.manifest.id, listed.manifest.name, on)
+            })
+            .collect()
+    }
+}
+
+impl PluginsActions for Application {
+    fn open_plugins(
         &mut self,
         data_dir: &Path,
         version: &str,
@@ -551,52 +329,7 @@ impl Application {
         effects
     }
 
-    /// Whether the plugin system is on, which every tap asks before it builds
-    /// anything: one check of an `Option` and one of a field.
-    fn plugins_on(&self) -> bool {
-        self.state
-            .plugins
-            .as_ref()
-            .is_some_and(|plugins| plugins.enabled())
-    }
-
-    /// Tells the Discord gateway's tap whether a plugin may be watching, and
-    /// which kinds one subscribed to.
-    ///
-    /// The gateway reports every message and reaction the account may read,
-    /// whether or not a conversation shows it, so that tap is the only place
-    /// a plugin hears of a conversation that isn't on screen. It is off
-    /// unless the plugin system says otherwise, which keeps that path at one
-    /// relaxed load, and the mask it sends along keeps an event nobody
-    /// subscribed to at one more.
-    fn watch_gateway(&self, watching: bool) {
-        #[cfg(feature = "discord")]
-        crate::discord_text::watch_messages(watching, self.plugin_kinds());
-        #[cfg(not(feature = "discord"))]
-        let _ = watching;
-    }
-
-    /// The kinds of event the plugins that run subscribed to, as the bridge's
-    /// own one-bit-per-kind mask.
-    ///
-    /// It is read from the same number the bridge reads before it writes an
-    /// event, so the gateway builds a payload for exactly the kinds that would
-    /// be handed on. The enabled set is the only thing that changes it, and the
-    /// two places that change that call [`Self::watch_gateway`].
-    #[cfg(feature = "discord")]
-    fn plugin_kinds(&self) -> u64 {
-        let Some(plugins) = self.state.plugins.as_deref() else {
-            return 0;
-        };
-        EventKind::ALL
-            .into_iter()
-            .filter(|kind| plugins.subscribes(*kind))
-            .map(crate::plugins::registry::Subscriptions::bit)
-            .fold(0, |mask, bit| mask | bit)
-    }
-
-    /// Carries out what the interface asked of the plugin system.
-    pub(super) fn plugins_action(&mut self, action: Action) -> Vec<AppEffect> {
+    fn plugins_action(&mut self, action: Action) -> Vec<AppEffect> {
         match action {
             Action::SetEnabled { plugin, enabled } => self.plugins_set_enabled(plugin, enabled),
             Action::SetPlaceOn { plugin, place, on } => {
@@ -842,9 +575,7 @@ impl Application {
         }
     }
 
-    /// Asks the plugin that ranks the quick switcher about what it found for
-    /// the search now in it, when one does.
-    pub(in crate::application) fn plugins_rank_switcher(&mut self) {
+    fn plugins_rank_switcher(&mut self) {
         let Some(plugins) = self.state.plugins.as_ref() else {
             return;
         };
@@ -885,9 +616,7 @@ impl Application {
         }
     }
 
-    /// Asks the window to open a save dialog for a plugin's `files.save`, or
-    /// answers why not: one dialog per plugin at a time.
-    pub(super) fn plugins_save_file(
+    fn plugins_save_file(
         &mut self,
         plugin: PluginId,
         call: u64,
@@ -925,10 +654,7 @@ impl Application {
         }))]
     }
 
-    /// Asks the window to open the system's open dialog for a plugin's
-    /// `files.open`, or answers why not: one dialog per plugin at a time,
-    /// shared with `files.save`'s.
-    pub(super) fn plugins_open_file(
+    fn plugins_open_file(
         &mut self,
         plugin: PluginId,
         call: u64,
@@ -966,12 +692,145 @@ impl Application {
         }))]
     }
 
-    /// Turns a plugin on or off. The state it settles in comes back as a
-    /// [`Notice::Status`], which the page shows, so nothing is guessed here.
-    /// Changes where a plugin runs. What it drew under rows and the badges it
-    /// gave go, and what it said of how people look and of code blocks, and
-    /// the rows on screen are asked again: a plugin now off here draws nothing
-    /// here, and one now on draws what it would have.
+    fn plugins_place_moved(&mut self) -> Vec<AppEffect> {
+        let (Some(plugins), Some(slots)) = (
+            self.state.plugins.as_ref(),
+            self.state.plugin_slots.as_mut(),
+        ) else {
+            return Vec::new();
+        };
+        let overlays = &mut self.state.plugin_overlays;
+        let changes = plugins.scope_changes();
+        let room = self.state.selected.as_deref();
+        if self
+            .plugin_place_seen
+            .as_ref()
+            .is_some_and(|(seen, at)| seen.as_deref() == room && *at == changes)
+        {
+            return Vec::new();
+        }
+        self.plugin_place_seen = Some((room.map(str::to_owned), changes));
+        let place = room.map_or(crate::plugins::scopes::Place::Unscoped, |room| {
+            crate::plugins::scopes::Place::of_room(room)
+        });
+        let off = plugins.off_in(&place);
+        let off: Vec<&str> = off.iter().map(PluginId::as_str).collect();
+        // A plugin turned off here floats nothing over the window here: its
+        // overlay goes at once, and starts fresh where it runs again.
+        let mut overlay = false;
+        for id in &off {
+            overlay |= overlays.remove(*id).is_some();
+        }
+        let moved = slots.set_off_here(&off);
+        let mut effects = Vec::new();
+        if moved {
+            effects.push(AppEffect::Plugin(Effect::Slots));
+            effects.push(AppEffect::Plugin(Effect::Interface));
+        }
+        if overlay {
+            effects.push(AppEffect::Plugin(Effect::Overlay));
+        }
+        effects
+    }
+
+    fn plugins_rate(&mut self, plugin: &str, note: &crate::plugins::rates::Note) {
+        let Ok(id) = PluginId::parse(plugin) else {
+            return;
+        };
+        let Some(warning) = self
+            .state
+            .plugins
+            .as_ref()
+            .and_then(|plugins| plugins.note_rate(&id, note))
+        else {
+            return;
+        };
+        // A worse warning still showing isn't replaced by a milder one.
+        let now = crate::clock::now_ms();
+        if self
+            .state
+            .plugin_rate_warning
+            .as_ref()
+            .is_some_and(|shown| {
+                shown.level > warning.level && now.saturating_sub(shown.at) < 12_000
+            })
+        {
+            return;
+        }
+        let name = self.plugin_name(&id);
+        let route = self.route_words(&warning.route);
+        tracing::warn!(plugin, route = %warning.route, level = ?warning.level, recent = warning.recent, "a plugin's Discord requests are near the rate limit");
+        self.state.plugin_rate_warning = Some(RateShown {
+            plugin: id,
+            name: name.clone(),
+            words: warning.words(&name, &route),
+            level: warning.level,
+            at: now,
+        });
+    }
+
+    fn plugins_restart(&mut self, plugin: &str) -> Vec<AppEffect> {
+        let Ok(id) = PluginId::parse(plugin) else {
+            return Vec::new();
+        };
+        let folder = self.state.plugins.as_ref().and_then(|plugins| {
+            plugins
+                .package_folder(plugin)
+                .map(std::path::Path::to_owned)
+        });
+        if let (Some(folder), Some(plugins)) = (folder, self.state.plugins.as_mut()) {
+            if let Err(error) = plugins.load_folder(&folder) {
+                self.state.notice = Some(format!("Couldn't reload {plugin}: {error:#}"));
+            }
+            return vec![AppEffect::Plugin(Effect::Page)];
+        }
+        let mut effects = self.plugins_set_enabled(id.clone(), false);
+        effects.extend(self.plugins_set_enabled(id, true));
+        effects.push(AppEffect::Plugin(Effect::Page));
+        effects
+    }
+
+    fn close_consent(&mut self) -> Vec<AppEffect> {
+        if self.state.plugin_consent.take().is_some() {
+            return vec![AppEffect::Plugin(Effect::Consent(None))];
+        }
+        vec![]
+    }
+
+    fn plugins_theme(&mut self, dark: bool) {
+        if let Some(plugins) = self.state.plugins.as_ref() {
+            plugins.world().publish_theme(dark);
+        }
+    }
+}
+
+impl PluginsHelpers for Application {
+    fn plugins_on(&self) -> bool {
+        self.state
+            .plugins
+            .as_ref()
+            .is_some_and(|plugins| plugins.enabled())
+    }
+
+    fn watch_gateway(&self, watching: bool) {
+        #[cfg(feature = "discord")]
+        crate::discord_text::watch_messages(watching, self.plugin_kinds());
+        #[cfg(not(feature = "discord"))]
+        let _ = watching;
+    }
+
+    #[cfg(feature = "discord")]
+    fn plugin_kinds(&self) -> u64 {
+        let Some(plugins) = self.state.plugins.as_deref() else {
+            return 0;
+        };
+        EventKind::ALL
+            .into_iter()
+            .filter(|kind| plugins.subscribes(*kind))
+            .map(crate::plugins::registry::Subscriptions::bit)
+            .fold(0, |mask, bit| mask | bit)
+    }
+
     fn plugins_set_scope(
         &mut self,
         plugin: PluginId,
@@ -1018,142 +877,6 @@ impl Application {
         effects
     }
 
-    /// Follows where the person is: the plugins turned off in the open
-    /// conversation's server, or in DMs, show nothing there, and the window
-    /// builds their changes to it again without them. Called after every
-    /// action and event, so it costs a comparison while nothing moved.
-    pub(in crate::application) fn plugins_place_moved(&mut self) -> Vec<AppEffect> {
-        let (Some(plugins), Some(slots)) = (
-            self.state.plugins.as_ref(),
-            self.state.plugin_slots.as_mut(),
-        ) else {
-            return Vec::new();
-        };
-        let overlays = &mut self.state.plugin_overlays;
-        let changes = plugins.scope_changes();
-        let room = self.state.selected.as_deref();
-        if self
-            .plugin_place_seen
-            .as_ref()
-            .is_some_and(|(seen, at)| seen.as_deref() == room && *at == changes)
-        {
-            return Vec::new();
-        }
-        self.plugin_place_seen = Some((room.map(str::to_owned), changes));
-        let place = room.map_or(crate::plugins::scopes::Place::Unscoped, |room| {
-            crate::plugins::scopes::Place::of_room(room)
-        });
-        let off = plugins.off_in(&place);
-        let off: Vec<&str> = off.iter().map(PluginId::as_str).collect();
-        // A plugin turned off here floats nothing over the window here: its
-        // overlay goes at once, and starts fresh where it runs again.
-        let mut overlay = false;
-        for id in &off {
-            overlay |= overlays.remove(*id).is_some();
-        }
-        let moved = slots.set_off_here(&off);
-        let mut effects = Vec::new();
-        if moved {
-            effects.push(AppEffect::Plugin(Effect::Slots));
-            effects.push(AppEffect::Plugin(Effect::Interface));
-        }
-        if overlay {
-            effects.push(AppEffect::Plugin(Effect::Overlay));
-        }
-        effects
-    }
-
-    /// Counts a Discord request made for a plugin, and puts up the warning
-    /// when it came close to a limit, reached it or went over. Nothing is held
-    /// back here: Discord's limits pace the plugin, and the person decides.
-    pub(in crate::application) fn plugins_rate(
-        &mut self,
-        plugin: &str,
-        note: &crate::plugins::rates::Note,
-    ) {
-        let Ok(id) = PluginId::parse(plugin) else {
-            return;
-        };
-        let Some(warning) = self
-            .state
-            .plugins
-            .as_ref()
-            .and_then(|plugins| plugins.note_rate(&id, note))
-        else {
-            return;
-        };
-        // A worse warning still showing isn't replaced by a milder one.
-        let now = crate::clock::now_ms();
-        if self
-            .state
-            .plugin_rate_warning
-            .as_ref()
-            .is_some_and(|shown| {
-                shown.level > warning.level && now.saturating_sub(shown.at) < 12_000
-            })
-        {
-            return;
-        }
-        let name = self.plugin_name(&id);
-        let route = self.route_words(&warning.route);
-        tracing::warn!(plugin, route = %warning.route, level = ?warning.level, recent = warning.recent, "a plugin's Discord requests are near the rate limit");
-        self.state.plugin_rate_warning = Some(RateShown {
-            plugin: id,
-            name: name.clone(),
-            words: warning.words(&name, &route),
-            level: warning.level,
-            at: now,
-        });
-    }
-
-    /// A route as a person reads it: the channel or server it's about by
-    /// name, where this account knows it.
-    pub fn route_words(&self, route: &str) -> String {
-        let mut out = Vec::new();
-        let mut previous = "";
-        for segment in route.split('/') {
-            let named = match previous {
-                "channels" => self
-                    .state
-                    .rooms
-                    .iter()
-                    .find(|room| {
-                        crate::discord::parse_room(&room.id)
-                            .is_some_and(|(_, channel)| channel == segment)
-                    })
-                    .map(|room| format!("#{}", room.name)),
-                "guilds" => self
-                    .state
-                    .servers
-                    .iter()
-                    .find(|server| server.id == crate::discord::server_id(segment))
-                    .map(|server| server.name.clone()),
-                _ => None,
-            };
-            out.push(named.unwrap_or_else(|| segment.to_owned()));
-            previous = segment;
-        }
-        out.join("/")
-    }
-
-    /// The plugins that are on, with whether each runs in `place` (a server's
-    /// id or `dms`): what a server's menu lists under Plugins.
-    pub fn plugins_in_place(&self, place: &str) -> Vec<(PluginId, String, bool)> {
-        let Some(plugins) = self.state.plugins.as_ref() else {
-            return Vec::new();
-        };
-        let place = crate::plugins::scopes::Place::named(place);
-        plugins
-            .listed()
-            .into_iter()
-            .filter(|listed| listed.enabled)
-            .map(|listed| {
-                let on = plugins.runs_in(&listed.manifest.id, &place);
-                (listed.manifest.id, listed.manifest.name, on)
-            })
-            .collect()
-    }
-
     fn plugins_set_enabled(&mut self, plugin: PluginId, enabled: bool) -> Vec<AppEffect> {
         let (result, watching) = match self.state.plugins.as_mut() {
             Some(plugins) => (plugins.set_enabled(&plugin, enabled), plugins.enabled()),
@@ -1182,35 +905,6 @@ impl Application {
         vec![]
     }
 
-    /// Starts a plugin again: a development folder's from its folder, which
-    /// reads any change in it, and any other by turning it off and on, which
-    /// clears a suspension.
-    pub(super) fn plugins_restart(&mut self, plugin: &str) -> Vec<AppEffect> {
-        let Ok(id) = PluginId::parse(plugin) else {
-            return Vec::new();
-        };
-        let folder = self.state.plugins.as_ref().and_then(|plugins| {
-            plugins
-                .package_folder(plugin)
-                .map(std::path::Path::to_owned)
-        });
-        if let (Some(folder), Some(plugins)) = (folder, self.state.plugins.as_mut()) {
-            if let Err(error) = plugins.load_folder(&folder) {
-                self.state.notice = Some(format!("Couldn't reload {plugin}: {error:#}"));
-            }
-            return vec![AppEffect::Plugin(Effect::Page)];
-        }
-        let mut effects = self.plugins_set_enabled(id.clone(), false);
-        effects.extend(self.plugins_set_enabled(id, true));
-        effects.push(AppEffect::Plugin(Effect::Page));
-        effects
-    }
-
-    /// Answers a plugin's request to reach a host, which is what completes the
-    /// `http.fetch` kept waiting for it.
-    ///
-    /// The answer is kept first and the requests let go second: a request let go
-    /// before its answer is written asks the same question again.
     fn plugins_answer_consent(
         &mut self,
         plugin: &PluginId,
@@ -1238,20 +932,6 @@ impl Application {
         self.close_consent()
     }
 
-    /// Takes the ask off the screen, because it has its answer or because
-    /// nothing is left to ask about it.
-    pub(super) fn close_consent(&mut self) -> Vec<AppEffect> {
-        if self.state.plugin_consent.take().is_some() {
-            return vec![AppEffect::Plugin(Effect::Consent(None))];
-        }
-        vec![]
-    }
-
-    /// Runs a command the plugin system declares.
-    ///
-    /// The answer arrives as [`Notice::Command`] on the application's own event
-    /// path, which is why nothing is returned here: the composer is already
-    /// empty by the time the plugin replies.
     fn plugins_run(
         &mut self,
         plugin: PluginId,
@@ -1268,17 +948,6 @@ impl Application {
         vec![]
     }
 
-    /// Tells the plugins whether the interface is dark, which `app.theme_mode`
-    /// answers. The theme is the window's, so this is called from there.
-    pub fn plugins_theme(&mut self, dark: bool) {
-        if let Some(plugins) = self.state.plugins.as_ref() {
-            plugins.world().publish_theme(dark);
-        }
-    }
-
-    /// The network of the conversation on screen, for the events that are
-    /// about Icebreak rather than about a room: a plugin watching one network
-    /// still hears that the window lost focus.
     fn on_screen_network(&self) -> PluginNetwork {
         self.state.selected.as_deref().map_or_else(
             || {
@@ -3533,4 +3202,14 @@ mod tests {
         );
         assert!(matches!(answer, HostReturn::Error { .. }));
     }
+}
+
+/// The area's traits.
+pub mod traits {
+    pub use super::{
+        PluginsAccountActions, PluginsActions, PluginsCallsActions, PluginsComposeActions,
+        PluginsEventsActions, PluginsGlueActions, PluginsGlueQueries, PluginsMoreActions,
+        PluginsMoreQueries, PluginsPageActions, PluginsPageQueries, PluginsQueries,
+        PluginsSafeActions,
+    };
 }

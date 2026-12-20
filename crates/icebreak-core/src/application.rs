@@ -42,7 +42,7 @@ pub mod prelude {
     pub use super::dispatch::*;
     pub use super::expressions::traits::*;
     #[cfg(feature = "plugins")]
-    pub use super::plugins::{PluginsGlueActions, PluginsGlueQueries};
+    pub use super::plugins::traits::*;
 }
 use prelude::*;
 use state::prelude::*;

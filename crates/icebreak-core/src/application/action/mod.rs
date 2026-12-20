@@ -1079,10 +1079,10 @@ pub enum Action {
     /// The person used a plugin's menu row or widget.
     #[cfg(feature = "plugins")]
     PluginInput(crate::plugins::Input),
-    /// Something asked of the plugin system; see [`plugins::Action`].
+    /// Something asked of the plugin system; see [`state::plugins::Action`].
     #[cfg(feature = "plugins")]
-    Plugin(plugins::Action),
-    /// Something asked of Settings → Plugins; see [`plugins::page::Request`].
+    Plugin(crate::application::state::plugins::Action),
+    /// Something asked of Settings → Plugins; see [`state::plugins::page::Request`].
     #[cfg(feature = "plugins")]
     PluginsPage(crate::plugins::page::Request),
 }

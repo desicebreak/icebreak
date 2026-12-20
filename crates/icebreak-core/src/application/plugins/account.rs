@@ -6,44 +6,56 @@
 //! [`DiscordCommand::PluginAsk`]: crate::chat::DiscordCommand::PluginAsk
 
 use super::*;
+use crate::application::state::plugins::account::PendingActivity;
+use crate::application::state::plugins::account::{ActivityShown, RecordingShown};
 use crate::chat::{DiscordCommand, PluginAsk};
 use crate::plugins::state::AppCall;
 
-/// The activity a plugin shows on the account, for the window to say so.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ActivityShown {
-    pub plugin: PluginId,
-    /// The plugin's name.
-    pub by: String,
-    /// The activity's own name.
-    pub name: String,
-}
-
-/// A plugin recording the microphone, as the red bar names it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct RecordingShown {
-    pub plugin: PluginId,
-    /// The plugin's name.
-    pub by: String,
-    /// When it started, in Unix milliseconds, for the bar's clock.
-    pub since_ms: u64,
-}
-
-/// Only the matching account reply may change what the window shows.
-pub(in crate::application) struct PendingActivity {
-    plugin: PluginId,
-    call: u64,
-    name: Option<String>,
-}
-
-impl Application {
+#[doc(hidden)]
+pub trait PluginsAccountActions {
     /// Resolve a local call here or hand its reply to the account session.
-    pub(super) fn plugins_ask(
+    fn plugins_ask(&mut self, plugin: &PluginId, call: u64, request: AppCall) -> Vec<AppEffect>;
+    /// Starts a plugin's recording, which answers its call when it ends: one
+    /// at a time, from the microphone chosen for calls, with the red bar up
+    /// while it runs.
+    fn plugins_record(
         &mut self,
-        plugin: &PluginId,
+        plugin: PluginId,
         call: u64,
-        request: AppCall,
-    ) -> Vec<AppEffect> {
+        format: icebreak_plugin_api::call::RecordingFormat,
+        max_seconds: Option<u32>,
+    ) -> Vec<AppEffect>;
+    /// A recording ended, or its plugin stopped: the bar goes.
+    fn plugins_recording_ended(&mut self, plugin: &PluginId) -> Vec<AppEffect>;
+    /// Takes a plugin's activity off the account, when it is turned off or
+    /// suspended: nobody answers for an activity it no longer runs.
+    fn plugins_activity_gone(&mut self, plugin: &PluginId) -> Option<AppEffect>;
+    /// Answers one of a plugin's calls.
+    fn plugins_reply(&mut self, plugin: &PluginId, call: u64, answer: HostReturn);
+    /// Discord or Spotify answered a plugin's ask.
+    fn plugins_answered(&mut self, plugin: &str, call: u64, answer: HostReturn);
+    /// What the linked Spotify plays changed: the plugins subscribed to
+    /// `spotify_state` hear it, and nothing is built while none is.
+    fn plugins_spotify_shared(&mut self, now: Value);
+    /// The drafts the person left unsent, for `drafts.list`.
+    fn plugins_drafts(&self) -> HostReturn;
+    /// The rail's Discord servers as Discord's settings keep them, for
+    /// `servers.folders`: each folder with its servers, in its first server's
+    /// place, and the rest one by one.
+    fn plugin_rail_entries(&self) -> Vec<icebreak_plugin_api::call::RailEntry>;
+    /// A plugin's server list, checked for Discord: each server one the
+    /// account is in, named once; each folder's id one Discord's would be,
+    /// or a new one for a folder without; a name of a line, a colour that
+    /// is one. A server the plugin left out keeps a place of its own at the
+    /// end, so no server leaves the list.
+    fn plugin_arrangement(
+        &self,
+        entries: Vec<icebreak_plugin_api::call::RailEntry>,
+    ) -> Result<Vec<crate::chat::ArrangedEntry>, String>;
+}
+
+impl PluginsAccountActions for Application {
+    fn plugins_ask(&mut self, plugin: &PluginId, call: u64, request: AppCall) -> Vec<AppEffect> {
         let mut effects = Vec::new();
         let ask = match request {
             AppCall::SetPluginActivity { activity } => PluginAsk::Activity(activity),
@@ -172,10 +184,7 @@ impl Application {
         effects
     }
 
-    /// Starts a plugin's recording, which answers its call when it ends: one
-    /// at a time, from the microphone chosen for calls, with the red bar up
-    /// while it runs.
-    pub(super) fn plugins_record(
+    fn plugins_record(
         &mut self,
         plugin: PluginId,
         call: u64,
@@ -225,8 +234,7 @@ impl Application {
         }
     }
 
-    /// A recording ended, or its plugin stopped: the bar goes.
-    pub(super) fn plugins_recording_ended(&mut self, plugin: &PluginId) -> Vec<AppEffect> {
+    fn plugins_recording_ended(&mut self, plugin: &PluginId) -> Vec<AppEffect> {
         if let Some(recording) = &self.plugin_recorder
             && recording.plugin == *plugin
         {
@@ -245,9 +253,7 @@ impl Application {
         Vec::new()
     }
 
-    /// Takes a plugin's activity off the account, when it is turned off or
-    /// suspended: nobody answers for an activity it no longer runs.
-    pub(super) fn plugins_activity_gone(&mut self, plugin: &PluginId) -> Option<AppEffect> {
+    fn plugins_activity_gone(&mut self, plugin: &PluginId) -> Option<AppEffect> {
         let pending = self
             .pending_activity
             .take_if(|pending| pending.plugin == *plugin);
@@ -269,20 +275,13 @@ impl Application {
         )))
     }
 
-    /// Answers one of a plugin's calls.
-    pub(super) fn plugins_reply(&mut self, plugin: &PluginId, call: u64, answer: HostReturn) {
+    fn plugins_reply(&mut self, plugin: &PluginId, call: u64, answer: HostReturn) {
         if let Some(plugins) = self.state.plugins.as_mut() {
             plugins.answer_call(plugin, call, answer);
         }
     }
 
-    /// Discord or Spotify answered a plugin's ask.
-    pub(in crate::application) fn plugins_answered(
-        &mut self,
-        plugin: &str,
-        call: u64,
-        answer: HostReturn,
-    ) {
+    fn plugins_answered(&mut self, plugin: &str, call: u64, answer: HostReturn) {
         let Ok(plugin) = PluginId::parse(plugin) else {
             return;
         };
@@ -300,9 +299,7 @@ impl Application {
         self.plugins_reply(&plugin, call, answer);
     }
 
-    /// What the linked Spotify plays changed: the plugins subscribed to
-    /// `spotify_state` hear it, and nothing is built while none is.
-    pub(in crate::application) fn plugins_spotify_shared(&mut self, now: Value) {
+    fn plugins_spotify_shared(&mut self, now: Value) {
         let wanted = self
             .state
             .plugins
@@ -321,8 +318,7 @@ impl Application {
         ));
     }
 
-    /// The drafts the person left unsent, for `drafts.list`.
-    pub(super) fn plugins_drafts(&self) -> HostReturn {
+    fn plugins_drafts(&self) -> HostReturn {
         let drafts: Vec<icebreak_plugin_api::account::DraftView> = self
             .state
             .drafts
@@ -340,30 +336,7 @@ impl Application {
             },
         }
     }
-}
-
-/// An invite's code from what a plugin gave: the code, or a link or words
-/// holding one, as Join a Server reads them.
-pub(super) fn invite_code(given: &str) -> Option<String> {
-    #[cfg(feature = "discord")]
-    {
-        icebreak_discord::invite::typed_code(given.trim()).map(str::to_owned)
-    }
-    #[cfg(not(feature = "discord"))]
-    {
-        let code = given.trim();
-        (!code.is_empty() && code.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
-            .then(|| code.to_owned())
-    }
-}
-
-impl Application {
-    /// The rail's Discord servers as Discord's settings keep them, for
-    /// `servers.folders`: each folder with its servers, in its first server's
-    /// place, and the rest one by one.
-    pub(in crate::application) fn plugin_rail_entries(
-        &self,
-    ) -> Vec<icebreak_plugin_api::call::RailEntry> {
+    fn plugin_rail_entries(&self) -> Vec<icebreak_plugin_api::call::RailEntry> {
         let mut entries: Vec<(Option<&crate::chat::ServerFolder>, Vec<String>)> = Vec::new();
         for server in self.state.servers.iter().filter(|server| server.discord) {
             // The server as `servers.list` names it, the bare guild.
@@ -389,12 +362,7 @@ impl Application {
             .collect()
     }
 
-    /// A plugin's server list, checked for Discord: each server one the
-    /// account is in, named once; each folder's id one Discord's would be,
-    /// or a new one for a folder without; a name of a line, a colour that
-    /// is one. A server the plugin left out keeps a place of its own at the
-    /// end, so no server leaves the list.
-    pub(super) fn plugin_arrangement(
+    fn plugin_arrangement(
         &self,
         entries: Vec<icebreak_plugin_api::call::RailEntry>,
     ) -> Result<Vec<crate::chat::ArrangedEntry>, String> {
@@ -491,6 +459,21 @@ impl Application {
             }
         }
         Ok(arranged)
+    }
+}
+
+/// An invite's code from what a plugin gave: the code, or a link or words
+/// holding one, as Join a Server reads them.
+pub(super) fn invite_code(given: &str) -> Option<String> {
+    #[cfg(feature = "discord")]
+    {
+        icebreak_discord::invite::typed_code(given.trim()).map(str::to_owned)
+    }
+    #[cfg(not(feature = "discord"))]
+    {
+        let code = given.trim();
+        (!code.is_empty() && code.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
+            .then(|| code.to_owned())
     }
 }
 

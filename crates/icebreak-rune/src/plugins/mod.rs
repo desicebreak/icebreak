@@ -33,6 +33,7 @@ pub(crate) mod toasts;
 pub(crate) mod tree;
 
 #[cfg(feature = "plugins")]
+use icebreak_core::application::prelude::*;
 use std::collections::{BTreeMap, HashSet};
 
 #[cfg(feature = "plugins")]

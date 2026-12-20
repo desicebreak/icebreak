@@ -11,45 +11,50 @@
 //! all off. The question stays in the lock file until it's answered, a second
 //! crash included. `--no-plugins` reads and changes none of it.
 
-use std::path::{Path, PathBuf};
-
-use icebreak_plugin_api::PluginId;
-use icebreak_plugin_api::message::PluginStatus;
-
 use super::super::{Application, Effect as AppEffect};
+use super::PluginsHelpers;
 use super::{Effect, News};
+use crate::application::prelude::*;
+use crate::application::state::plugins::safe::CrashAnswer;
 use crate::plugins::safe_mode::{self, AllOff, Kept};
 use crate::plugins::state::Notice;
 use crate::plugins::store::Store;
+use icebreak_plugin_api::PluginId;
+use icebreak_plugin_api::message::PluginStatus;
+use std::path::{Path, PathBuf};
 
-/// What safe mode holds for this run.
-#[derive(Default)]
-pub struct SafeState {
-    /// The data directory the plugin store is in, once the system opened.
-    pub(super) dir: Option<PathBuf>,
-    /// Whether this run read what the last one left; once a run.
-    looked: bool,
-    /// The question and the remembered set, as the lock file has them.
-    kept: Kept,
-}
-
-/// The person's answer to "Icebreak didn't close properly".
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CrashAnswer {
-    /// Turn the plugin the evidence names off, and the rest back on.
-    TurnOff,
-    /// Turn every plugin off, remembering which were on for "Turn them back
-    /// on" on the Plugins page.
-    AllOff,
-    /// Keep them: the ones held off start again.
-    Keep,
-}
-
-impl Application {
+#[doc(hidden)]
+pub trait PluginsSafeActions {
     /// Reads what the last session left, once a run, before the plugin store
     /// opens: the question for the person, and the plugins held off until
     /// they answer it when a plugin is named.
-    pub(super) fn plugins_safe_start(&mut self, data_dir: &Path) {
+    fn plugins_safe_start(&mut self, data_dir: &Path);
+    /// Starts this run's record, once the plugin system is open.
+    fn plugins_safe_begin(&mut self, data_dir: &Path);
+    /// Applies what the plugin system sent, as [`Self::plugins_news`] does,
+    /// with the run's record told which plugin's answer the window is
+    /// handling, and which plugins the helper reported failing.
+    fn plugins_news_watched(&mut self, news: News) -> Vec<AppEffect>;
+    /// The person answered the question about the last session.
+    fn plugins_crash_answer(&mut self, answer: CrashAnswer) -> Vec<AppEffect>;
+    /// Turns every plugin off and remembers which were on, added to what an
+    /// earlier press remembered.
+    fn plugins_turn_all_off(&mut self) -> Vec<AppEffect>;
+    /// Restores what "Turn all plugins off" remembered: exactly those on,
+    /// the rest off. One that was uninstalled since stays uninstalled.
+    fn plugins_turn_back_on(&mut self) -> Vec<AppEffect>;
+    /// What "Turn them back on" would restore, for the page.
+    fn plugins_all_off(&self) -> Vec<String>;
+}
+
+trait PluginsSafeHelpers {
+    fn plugin_on(&self, plugin: &PluginId) -> bool;
+    /// Writes the question and the remembered set back to the lock file.
+    fn plugins_safe_save(&self);
+}
+
+impl PluginsSafeActions for Application {
+    fn plugins_safe_start(&mut self, data_dir: &Path) {
         if self.plugin_safe.looked {
             return;
         }
@@ -93,8 +98,7 @@ impl Application {
         self.plugin_safe.kept = kept;
     }
 
-    /// Starts this run's record, once the plugin system is open.
-    pub(super) fn plugins_safe_begin(&mut self, data_dir: &Path) {
+    fn plugins_safe_begin(&mut self, data_dir: &Path) {
         if let Some(plugins) = self.state.plugins.as_mut()
             && plugins.session().is_none()
         {
@@ -106,10 +110,7 @@ impl Application {
         }
     }
 
-    /// Applies what the plugin system sent, as [`Self::plugins_news`] does,
-    /// with the run's record told which plugin's answer the window is
-    /// handling, and which plugins the helper reported failing.
-    pub(in crate::application) fn plugins_news_watched(&mut self, news: News) -> Vec<AppEffect> {
+    fn plugins_news_watched(&mut self, news: News) -> Vec<AppEffect> {
         let session = self
             .state
             .plugins
@@ -139,8 +140,7 @@ impl Application {
         self.plugins_news(news)
     }
 
-    /// The person answered the question about the last session.
-    pub(super) fn plugins_crash_answer(&mut self, answer: CrashAnswer) -> Vec<AppEffect> {
+    fn plugins_crash_answer(&mut self, answer: CrashAnswer) -> Vec<AppEffect> {
         self.state.plugin_crash = None;
         let Some(crash) = self.plugin_safe.kept.crash.take() else {
             return Vec::new();
@@ -190,9 +190,7 @@ impl Application {
         effects
     }
 
-    /// Turns every plugin off and remembers which were on, added to what an
-    /// earlier press remembered.
-    pub(super) fn plugins_turn_all_off(&mut self) -> Vec<AppEffect> {
+    fn plugins_turn_all_off(&mut self) -> Vec<AppEffect> {
         let on: Vec<String> = self
             .state
             .plugins
@@ -220,9 +218,7 @@ impl Application {
         effects
     }
 
-    /// Restores what "Turn all plugins off" remembered: exactly those on,
-    /// the rest off. One that was uninstalled since stays uninstalled.
-    pub(super) fn plugins_turn_back_on(&mut self) -> Vec<AppEffect> {
+    fn plugins_turn_back_on(&mut self) -> Vec<AppEffect> {
         let Some(remembered) = self.plugin_safe.kept.all_off.take() else {
             return Vec::new();
         };
@@ -266,8 +262,7 @@ impl Application {
         effects
     }
 
-    /// What "Turn them back on" would restore, for the page.
-    pub(super) fn plugins_all_off(&self) -> Vec<String> {
+    fn plugins_all_off(&self) -> Vec<String> {
         self.plugin_safe
             .kept
             .all_off
@@ -275,7 +270,9 @@ impl Application {
             .map(|all_off| all_off.plugins.clone())
             .unwrap_or_default()
     }
+}
 
+impl PluginsSafeHelpers for Application {
     fn plugin_on(&self, plugin: &PluginId) -> bool {
         self.state
             .plugins
@@ -283,7 +280,6 @@ impl Application {
             .is_some_and(|plugins| plugins.on_named().contains_key(plugin.as_str()))
     }
 
-    /// Writes the question and the remembered set back to the lock file.
     fn plugins_safe_save(&self) {
         let Some(dir) = self.plugin_safe.dir.as_deref() else {
             return;

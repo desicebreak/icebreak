@@ -37,6 +37,8 @@ pub mod oauth;
 pub mod onboarding;
 pub mod place_search;
 pub mod places;
+#[cfg(feature = "plugins")]
+pub mod plugins;
 pub mod polls;
 pub mod profile_editor;
 pub mod reactions;

@@ -66,7 +66,7 @@ pub enum Effect {
     /// into this feed; or stop filming.
     PreviewCamera(Option<(Option<String>, crate::picture::Feed)>),
     /// Something the plugin system did, for the interface to show; see
-    /// [`plugins::Effect`].
+    /// [`state::plugins::Effect`].
     #[cfg(feature = "plugins")]
-    Plugin(plugins::Effect),
+    Plugin(crate::application::state::plugins::Effect),
 }
