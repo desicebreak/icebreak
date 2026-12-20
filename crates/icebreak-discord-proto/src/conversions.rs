@@ -1,11 +1,11 @@
 //! The chat types Discord's own types become: a name's style and nameplate,
 //! a profile's effect and its frame's layers.
 
-use icebreak_discord::{collectibles, profile, profile_effect};
-
-use crate::chat::{
+use icebreak_model::chat::{
     EFFECT_PICTURE, EffectLayer, NameStyle, Nameplate, ProfileEffect, ProfileFrameLayer,
 };
+
+use crate::{collectibles, profile, profile_effect};
 
 impl From<collectibles::Style> for NameStyle {
     fn from(style: collectibles::Style) -> Self {

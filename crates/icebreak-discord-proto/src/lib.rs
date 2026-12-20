@@ -9,6 +9,7 @@ pub mod client;
 pub mod collectibles;
 pub mod components;
 pub mod connected_apps;
+mod conversions;
 pub mod embed;
 pub mod event;
 pub mod favorites;

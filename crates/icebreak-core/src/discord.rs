@@ -192,7 +192,7 @@ pub(crate) fn read_kept(url: &str, mut picture: chat::Picture) -> chat::Picture 
     if picture.animation.is_some()
         && let Some(file) = icebreak_discord::cache::kept_picture(url)
     {
-        picture.read_from(file);
+        picture.read_from(std::sync::Arc::new(file));
     }
     picture
 }

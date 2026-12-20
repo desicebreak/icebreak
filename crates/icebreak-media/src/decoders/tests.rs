@@ -117,7 +117,7 @@ fn animations_read_their_frames_from_the_kept_file() {
     // Another file isn't the one it came from.
     let other = directory.path().join("other.gif");
     std::fs::write(&other, gif(8, 4)).unwrap();
-    picture.read_from(KeptPicture::Plain(other));
+    picture.read_from(std::sync::Arc::new(KeptPicture::Plain(other)));
     let memory = |picture: &Picture| {
         matches!(
             picture.animation.as_ref().unwrap().file,
@@ -127,7 +127,7 @@ fn animations_read_their_frames_from_the_kept_file() {
     assert!(memory(&picture));
     let kept = directory.path().join("kept.gif");
     std::fs::write(&kept, &data).unwrap();
-    picture.read_from(KeptPicture::Plain(kept.clone()));
+    picture.read_from(std::sync::Arc::new(KeptPicture::Plain(kept.clone())));
     assert!(!memory(&picture));
     assert_eq!(picture.frames().collect::<Vec<_>>(), frames);
     // Gone, it has no frames, and its first stays.

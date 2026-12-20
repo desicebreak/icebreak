@@ -17,7 +17,13 @@ the translated strings, with the build step that compiles the catalogues.
 networks fill in: rooms, servers, members, messages, pictures, the people in a
 call, and the ids that name a network's rooms. It sits above the text crate and
 below the commands and events that carry it, and builds the one C file the
-pictures need (`native/picture.c`, libyuv's scaling and conversion).
+pictures need (`native/picture.c`, libyuv's scaling and conversion). With `discord` it
+also holds the data types Discord's payloads become and the window names:
+activities (`activity.rs`), the activity feed's entries, apps' commands
+(`commands.rs`), permission bits and the `kept` traits for pictures Discord's
+cache keeps. Reading them from Discord's JSON is `icebreak-discord-proto`'s, so the
+model crate depends on no Discord crate: `cargo tree -p icebreak-model -e normal`
+names none.
 [`crates/icebreak-protocol`](../crates/icebreak-protocol) is what the window and the
 networks say to each other: `Command` and `Event` with their payloads
 (`chat.rs`), the `Desktop` trait the window asks the desktop through, the
@@ -52,7 +58,7 @@ re-exports the three crates that hold the Discord protocol, so
 `icebreak_discord::x` names each module wherever it lives, and it keeps the
 fake-server tests. [`icebreak-discord-proto`](../crates/icebreak-discord-proto)
 holds what Discord says (payload and data types, the HTTP client's setup, the
-gateway's WebSocket) and the account's `Snapshot`;
+gateway's WebSocket) and the account's `Snapshot`, on top of `icebreak-model`;
 [`icebreak-discord-voice-net`](../crates/icebreak-discord-voice-net) is voice's
 transport (RTP, congestion control, DAVE, Opus), which knows no account;
 [`icebreak-discord-api`](../crates/icebreak-discord-api) is the session: login,
