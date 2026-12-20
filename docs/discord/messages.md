@@ -1458,7 +1458,7 @@ server's switches. A server's menu and its header's dropdown offer the
 server's own.
 
 A server text channel and a category offer their own mute and level, as
-Discord's do, built alike in `crates/icebreak-rune/src/view/menu/notify.rs`:
+Discord's do, built alike in `crates/icebreak-rune/src/areas/people/menu/notify.rs`:
 
 - The bell in the channel's header opens a menu of "Mute channel", whose
   submenu mutes for 15 minutes, 1, 3, 8 or 24 hours, or until unmuted, or

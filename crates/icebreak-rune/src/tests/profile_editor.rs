@@ -1,12 +1,11 @@
 //! The profile editor: the card over the window, Settings' Profiles page
 //! and the Display Name Style window.
 
-use crate::view::settings::WindowSettings;
 use icebreak_core::application::ProfileEditor;
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::{press, preview};
-use crate::{view::settings::Section, window::Window};
+use crate::{areas::settings::settings::Section, window::Window};
 
 fn settle(runtime: &mut Runtime<Window>) {
     runtime.invalidate();

@@ -127,7 +127,7 @@ shows a timer, and a row with Rich Presence's details and state where an
 activity has them. Clicking a card's head opens its first friend's menu. The
 cards are made only while the friends page shows, as Discord makes them only
 while its column is mounted, from the presence and voice states the list
-already keeps (`crates/icebreak-rune/src/view/chrome/active_now/`); nothing more
+already keeps (`crates/icebreak-rune/src/areas/people/chrome/active_now/`); nothing more
 is asked of Discord. Unlike Discord's, Active Now doesn't leave out a
 server's AFK channel or someone streaming without an activity, which Icebreak
 doesn't track, sorts by display name rather than username, and doesn't add
@@ -1023,7 +1023,7 @@ none of these pictures and draws none of them.
 Edit Profile, in the account's menu bottom left, or Edit profile in My
 account, opens Icebreak's version of the "Main Profile" tab of Discord's
 Profiles settings (`application/profile_editor.rs`, the editor in
-`crates/icebreak-rune/src/view/profile_editor/`, which it shares with the [server
+`crates/icebreak-rune/src/areas/people/profile_editor/`, which it shares with the [server
 profile's](#editing-ones-server-profile)). It reads the profile with `GET
 /users/@me/profile` and edits the fields Discord's tab has:
 

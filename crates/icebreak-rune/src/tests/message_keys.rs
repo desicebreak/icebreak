@@ -5,7 +5,7 @@ use icebreak_core::application::Compose;
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::{press, preview};
-use crate::{view::message_keys::keyed, window::Window};
+use crate::{areas::timeline::message_keys::keyed, window::Window};
 
 fn key(runtime: &mut Runtime<Window>, key: Key, mods: Mods) {
     runtime.key(KeyEvent { key, mods });

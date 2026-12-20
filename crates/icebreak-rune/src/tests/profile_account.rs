@@ -1,7 +1,6 @@
 //! The account's popover, the custom status dialog, Manage Accounts and
 //! My Account's username dialog.
 
-use crate::view::settings::WindowSettings;
 use icebreak_core::{
     application::{ManageAccounts, StatusEditor},
     chat::DiscordAccount,
@@ -165,7 +164,7 @@ fn connected_apps_lists_links_and_confirms_before_unlinking() {
     }
     runtime
         .state
-        .open_settings_on(crate::view::settings::Section::ConnectedApps);
+        .open_settings_on(crate::areas::settings::settings::Section::ConnectedApps);
     settle(&mut runtime);
     assert!(runtime.find("settings").is_some(), "settings");
     assert!(

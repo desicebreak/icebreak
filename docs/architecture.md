@@ -92,11 +92,11 @@ flowchart LR
 
 ## Where things live
 
-The window is `crates/icebreak-rune/src` on top of `crates/icebreak-rune-kit/src`: `view/` has a module or folder per
-screen (`timeline.rs`, `conversation.rs`, `channels.rs`, `call/`,
-`settings/` and so on), `area/` the areas that keep state of their own, and
+The window is `crates/icebreak-rune/src` on top of `crates/icebreak-rune-kit/src`: `areas/` has a folder per group of
+screens (`timeline`, `nav`, `calls`, `settings` and so on, in an order each
+only names the groups before it), `area/` the order the areas hook in, and
 `tests/` the window run headless; [how the client is built](client/structure.md)
-lists them. The menus a right click opens are in `view/menu/`. The primitives
+lists them. The menus a right click opens are in `crates/icebreak-rune/src/areas/people/menu/`. The primitives
 screens are built from are `crates/icebreak-rune-kit/src/widgets.rs`. The root crate's `src/` holds
 `main.rs` and one module per part of the desktop that Rune doesn't give,
 which `desktop.rs` hands the window as its desktop:
@@ -129,7 +129,7 @@ from crates.io, not `vendor/`.
 
 Plugins, behind the `plugins` feature, are the plugin system's own half in
 `crates/icebreak-plugins/` (with the three crates under it) and the application's in
-`crates/icebreak-core/src/plugins.rs` and `plugins/`, with `crates/icebreak-rune/src/plugins/`
+`crates/icebreak-core/src/plugins.rs` and `plugins/`, with `crates/icebreak-rune/src/areas/plugins_ui/`
 drawing them; see [plugins](plugins/README.md).
 
 Two experiments stay in the tree: `experiment.rs` behind `--call-experiment`
@@ -203,7 +203,7 @@ need checking.
 A visible change usually touches each of these steps:
 
 1. **View.** Each screen of the window is a module of
-   `crates/icebreak-rune/src/view` with a free function that draws it from the
+   `crates/icebreak-rune/src/areas` (its group's folder) with a free function that draws it from the
    state (`AppState`, through `&Window`) with `widgets.rs`'s primitives (the kit's).
    Rune builds the view again after each change and keeps what didn't change,
    so a view only reads. Colours come from the theme (`Window::look`). [How the client is built](client/structure.md) has the
@@ -289,7 +289,7 @@ and messages it filters. The application's side is
 `crates/icebreak-core/src/application/plugins/`: `mod.rs` turns the system on and
 off, `calls.rs` does what a plugin asks the application to do, `compose.rs` holds
 the send path's taps, `events.rs` what the system reports back, and `page.rs`
-Settings → Plugins. The interface's is `crates/icebreak-rune/src/plugins/`.
+Settings → Plugins. The interface's is `crates/icebreak-rune/src/areas/plugins_ui/`.
 
 Nothing of it runs while no plugin is enabled: `AppState` carries no plugin
 state, the helper process doesn't exist, and the taps in the send path, the event
@@ -310,7 +310,7 @@ A change to what a plugin can do usually touches each of these steps:
    event, so a hook that looks synchronous is held in the application rather
    than in a thread.
 5. **Interface.** Rows a plugin contributes are data the window draws with its
-   own elements (`crates/icebreak-rune/src/plugins/`): a plugin sends data and
+   own elements (`crates/icebreak-rune/src/areas/plugins_ui/`): a plugin sends data and
    never an element, and the window decides how it looks. The
    consent dialog's lines are the manifest's capabilities, in the order
    `Capability::ALL` gives them, so the dialog and the plugin's page can't
@@ -367,7 +367,7 @@ permissions and the network gate, the marketplace and what the Plugins page show
 — and `crates/icebreak-core/src/plugins/` is the application's: the bridge that
 starts the helper and answers a guest's calls, the session's plugin state, and the
 application's own data in the shapes the wire carries. Nothing in the second half
-runs while no plugin is enabled. The interface's half is `crates/icebreak-rune/src/plugins/`, behind the same
+runs while no plugin is enabled. The interface's half is `crates/icebreak-rune/src/areas/plugins_ui/`, behind the same
 feature; see
 [plugins](plugins/README.md).
 

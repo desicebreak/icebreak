@@ -2,9 +2,9 @@
 
 ## Server settings
 
-A Discord server's settings (`view/server_settings/`) open from the server's
+A Discord server's settings (`crates/icebreak-rune/src/areas/server_admin/server_settings/`) open from the server's
 menu (Server settings): on
-the settings frame (`view/sheet.rs`), a card over the window dimmed by 70%,
+the settings frame (`crates/icebreak-rune-kit/src/sheet.rs`), a card over the window dimmed by 70%,
 48 px in from its edges, the pages this account may change down its left
 on the sidebar's ground, headed by the server's name and grouped under
 Expression, People and Moderation as Discord's are, with Delete Server
@@ -100,7 +100,7 @@ dialog over the page, then the settings.
 
 ## Channel settings
 
-A Discord channel's or category's settings (`view/channel_settings/`) open
+A Discord channel's or category's settings (`crates/icebreak-rune/src/areas/server_admin/channel_settings/`) open
 from Edit channel (or Edit
 category) in its menu; a category's heading in the sidebar opens its menu
 on a right click. They sit on the same settings frame: the channel's name

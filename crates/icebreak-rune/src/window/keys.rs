@@ -2,23 +2,23 @@
 //! arrows, and Escape closing the topmost layer.
 
 use crate::area::display::WindowAreaDisplay2;
-use crate::keybinds::heard::WindowKeybindsHeard;
-use crate::plugins::WindowPlugins;
-use crate::view::channel_settings::WindowChannelSettings;
-use crate::view::inbox::WindowInbox;
-use crate::view::message_keys::WindowMessageKeys;
-use crate::view::message_menu::WindowMessageMenu2;
-use crate::view::picker::WindowPicker;
-use crate::view::playback::WindowPlayback;
-use crate::view::profile::WindowProfile;
-use crate::view::server_settings::state::WindowServerSettingsState;
-use crate::view::settings::WindowSettings;
-use crate::view::switcher::WindowSwitcher;
+use crate::areas::calls::playback::WindowPlayback;
+use crate::areas::composer::picker::WindowPicker;
+use crate::areas::nav::inbox::WindowInbox;
+use crate::areas::nav::switcher::WindowSwitcher;
+use crate::areas::people::profile::WindowProfile;
+use crate::areas::plugins_ui::WindowPlugins;
+use crate::areas::server_admin::channel_settings::WindowChannelSettings;
+use crate::areas::server_admin::server_settings::state::WindowServerSettingsState;
+use crate::areas::settings::settings::WindowSettings;
+use crate::areas::timeline::message_keys::WindowMessageKeys;
+use crate::areas::timeline::message_menu::WindowMessageMenu2;
+use crate::keybinds_heard::WindowKeybindsHeard;
 use icebreak_core::application::Action;
 use rune::{Key, KeyEvent, Tx};
 
 use super::Window;
-use crate::area::Layer;
+use icebreak_rune_kit::layer::Layer;
 
 /// Whether `event` types `typed`: Rune delivers a Ctrl (Cmd on macOS) chord
 /// as `Key::Command(c)`, with the letter lowercased, and only some layouts

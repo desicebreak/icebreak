@@ -1,12 +1,12 @@
 //! The search box's popout and the Filters dialog: open, act and close.
 
-use crate::view::search_filters::WindowSearchFilters;
+use crate::areas::timeline::search_filters::WindowSearchFilters;
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use std::sync::Arc;
 
 use super::{press, preview as preview_runtime, settled};
-use crate::{view::search_filters::Event, window::Window};
+use crate::{areas::timeline::search_filters::Event, window::Window};
 
 fn settle(runtime: &mut Runtime<Window>) {
     runtime.invalidate();

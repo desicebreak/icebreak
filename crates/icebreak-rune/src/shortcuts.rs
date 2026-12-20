@@ -4,10 +4,9 @@
 //! arrow, wherever the keys are, a field's too. Voice controls work while a
 //! dialog is open, like the account buttons; the rest wait for it.
 
-use crate::view::chrome::unreads::WindowChromeUnreads;
-use crate::view::inbox::WindowInbox;
-use crate::view::picker::WindowPicker;
-use crate::view::settings::WindowSettings;
+use crate::areas::composer::picker::WindowPicker;
+use crate::areas::nav::chrome::unreads::WindowChromeUnreads;
+use crate::areas::nav::inbox::WindowInbox;
 use crate::window::keys::WindowKeys;
 use std::sync::LazyLock;
 
@@ -18,7 +17,9 @@ use serde::Deserialize;
 pub use crate::ui::shortcuts::Binding;
 pub use crate::ui::shortcuts::Shortcut;
 use crate::{
-    view::{account, header, picker::PickerTab, settings::Section},
+    areas::{
+        composer::picker::PickerTab, nav::account, settings::settings::Section, timeline::header,
+    },
     window::Window,
 };
 
@@ -114,7 +115,7 @@ impl WindowShortcuts for Window {
             }
             Emoji if state.selected.is_some() => self.open_picker(PickerTab::Emoji),
             Stickers if state.can_pick_stickers() => self.open_picker(PickerTab::Stickers),
-            Upload => self.attach_files(crate::view::uploads::Place::Channel),
+            Upload => self.attach_files(icebreak_rune_kit::uploads::Place::Channel),
             CopyLink => {
                 if let Some(place) = state.selected.clone() {
                     self.areas.menus.copy = Some(network_link(&place));
@@ -123,7 +124,7 @@ impl WindowShortcuts for Window {
             JoinServer => self.dispatch(Action::OpenJoinServer),
             CurrentCall if state.voice.active() => self.dispatch(Action::GoToCall),
             Answer => {
-                let ringing = crate::view::call::dm::ringing(state)
+                let ringing = crate::areas::calls::call::dm::ringing(state)
                     .next()
                     .map(|room| room.id.clone());
                 if let Some(room) = ringing {

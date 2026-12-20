@@ -1,7 +1,6 @@
 //! Headless tests for Plugin Slice 1: safe-mode crash dialog, host consent,
 //! link confirmation, floating toast cards, tree renderer, and settings route.
 
-use crate::view::settings::WindowSettings;
 use icebreak_core::{
     application::{
         Effect,
@@ -144,7 +143,7 @@ fn open_settings_plugin_effect_opens_plugins_section() {
     runtime.state.client.app.state.plugin_slots = None;
     runtime
         .state
-        .open_settings_on(crate::view::settings::Section::Plugins);
+        .open_settings_on(crate::areas::settings::settings::Section::Plugins);
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);
     assert!(runtime.state.settings.open);
@@ -158,7 +157,7 @@ fn plugins_settings_lists_filters_opens_detail_and_confirms_uninstall() {
     let mut runtime = preview();
     runtime
         .state
-        .open_settings_on(crate::view::settings::Section::Plugins);
+        .open_settings_on(crate::areas::settings::settings::Section::Plugins);
     let _ = runtime.state.client.take_plugin_page_dirty();
     runtime.state.plugins_ui.page = Some(PageView {
         installed: vec![Installed {
@@ -279,7 +278,7 @@ fn plugin_slots_render_and_dialog_dismisses_on_escape() {
     // Open plugin detail view and verify Slot::SettingsPage renders.
     runtime
         .state
-        .open_settings_on(crate::view::settings::Section::Plugins);
+        .open_settings_on(crate::areas::settings::settings::Section::Plugins);
     let _ = runtime.state.client.take_plugin_page_dirty();
     runtime.state.plugins_ui.page = Some(PageView {
         installed: vec![Installed {

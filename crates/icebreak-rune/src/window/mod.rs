@@ -4,39 +4,40 @@
 //! and after every handler, which is where the backend's events and the
 //! composer's text meet the core.
 
+use crate::areas::calls::call_video::WindowCallVideo;
+use crate::areas::calls::playback::WindowPlayback;
+use crate::areas::composer::composer_tools::WindowComposerTools;
+use crate::areas::composer::forward::WindowForward;
+use crate::areas::composer::picker::WindowPicker;
+use crate::areas::nav::discover::WindowDiscover;
+#[cfg(feature = "plugins")]
+use crate::areas::nav::plugins::fold::WindowPluginsFold;
+use crate::areas::nav::switcher::WindowSwitcher;
+use crate::areas::people::person_dialog::WindowPersonDialog;
+use crate::areas::people::profile::WindowProfile;
+use crate::areas::plugins_ui::WindowPlugins;
+#[cfg(not(feature = "plugins"))]
+use crate::areas::plugins_ui::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use crate::areas::plugins_ui::look::dress::WindowPluginsLookDress;
+use crate::areas::server_admin::channel_settings::WindowChannelSettings;
+use crate::areas::server_admin::server_settings::state::WindowServerSettingsState;
+use crate::areas::server_admin::servers::WindowServers;
+use crate::areas::settings::keybinds::WindowKeybinds;
+use crate::areas::settings::mfa::WindowMfa;
+use crate::areas::settings::settings::sounds::custom::WindowCustomSounds;
+use crate::areas::settings::updates::WindowUpdates;
+use crate::areas::timeline::actions::WindowActions;
+use crate::areas::timeline::forum::WindowForum;
+use crate::areas::timeline::interactions::WindowInteractions;
 use crate::away::WindowAway;
 use crate::desktop::WindowDesktop;
-use crate::keybinds::WindowKeybinds;
-use crate::plugins::WindowPlugins;
-#[cfg(not(feature = "plugins"))]
-use crate::plugins::look::WindowPluginsLook;
-#[cfg(feature = "plugins")]
-use crate::plugins::look::dress::WindowPluginsLookDress;
 use crate::theme_art::WindowThemeArt;
-use crate::updates::WindowUpdates;
-use crate::view::actions::WindowActions;
-use crate::view::call_video::WindowCallVideo;
-use crate::view::channel_settings::WindowChannelSettings;
-use crate::view::composer_tools::WindowComposerTools;
-use crate::view::discover::WindowDiscover;
-use crate::view::forum::WindowForum;
-use crate::view::forward::WindowForward;
-use crate::view::interactions::WindowInteractions;
-use crate::view::mfa::WindowMfa;
-use crate::view::person_dialog::WindowPersonDialog;
-use crate::view::picker::WindowPicker;
-use crate::view::playback::WindowPlayback;
-use crate::view::profile::WindowProfile;
-use crate::view::server_settings::state::WindowServerSettingsState;
-use crate::view::servers::WindowServers;
-use crate::view::switcher::WindowSwitcher;
-use crate::view::threads::WindowThreads;
 use crate::window::control::WindowControl;
+use icebreak_rune_kit::threads::WindowThreads;
 mod control;
 pub(crate) mod keys;
 pub use icebreak_rune_kit::window::Window;
-#[cfg(test)]
-pub use icebreak_rune_kit::window_mobile as mobile;
 
 use icebreak_core::application::{Action, DiscordLink};
 use rune::{TextEdit, Tx};
@@ -50,7 +51,7 @@ pub(crate) trait WindowWindow {
 
 impl WindowWindow for Window {
     fn setup(&mut self, waker: rune::Waker) {
-        crate::view::code::set_waker(waker.clone());
+        icebreak_rune_kit::code::set_waker(waker.clone());
         self.pump.set_waker(waker);
         self.pump.watch_control(self.client.runtime());
         self.start_desktop();
@@ -100,7 +101,7 @@ impl WindowWindow for Window {
                     self.dispatch(Action::AddModalFiles { index, files });
                 }
                 Inbound::SettingsFiles(purpose, paths) => {
-                    crate::view::settings::picked(self, purpose, &paths);
+                    crate::areas::settings::settings::picked(self, purpose, &paths);
                 }
                 Inbound::CopyPicture(image) => {
                     tx.copy_rich(rune::ClipboardContent::default().with_image(image));
@@ -169,13 +170,15 @@ impl WindowWindow for Window {
         changed |= self.sync_updates(now, tx);
         self.poll_away(now, tx);
         changed |= self.sync_prefs(tx);
+        #[cfg(feature = "plugins")]
+        self.sync_folds();
         changed |= self.sync_look();
         changed |= self.sync_art();
         self.sync_backdrop(tx);
         if crate::pictures::has_active() {
             changed |= crate::pictures::tick(now, self.pictures_still(), tx);
         }
-        changed |= crate::view::code::poll();
+        changed |= icebreak_rune_kit::code::poll();
         self.follow();
         let state = self.client.state();
         if (state.preview || state.account.is_some() || state.discord_linked)

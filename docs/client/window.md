@@ -96,7 +96,7 @@ own, which the window's pump hands to Rune as events; nothing polls.
 - Scrolling, the scroll bars and the middle-click autoscroll are Rune's. A
   wheel notch moves a list by Rune's `wheel_line`, which Settings' scroll
   speed sets at the next start.
-- Updates (`updates.rs`, which runs with Settings closed; About shows
+- Updates (`crates/icebreak-rune/src/areas/settings/updates.rs`, which runs with Settings closed; About shows
   it): with the check on, a look at the releases at start and every six
   hours, and Check now on About; a newer release shows in About with its
   notes, Update and restart (which downloads and checks it, its progress

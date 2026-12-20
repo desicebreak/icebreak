@@ -111,10 +111,10 @@ beneath; a click beside it shows the grid again. [Several streams
 watched](discord/go-live.md) each keep their own tile in it. The large tile goes full
 screen from its button or a double click, over the whole window, until
 Escape. The window keeps which tile is large (`Focus` in
-`crates/icebreak-rune/src/view/call/stage_layout.rs`), by whose it is, so it
+`crates/icebreak-rune/src/areas/calls/call/stage_layout.rs`), by whose it is, so it
 stays as people come and go. A call whose window is closed to the tray makes
 no pictures and keeps no buffers. While the call is off screen, one camera
-shows in the corner (`crates/icebreak-rune/src/view/call/corner.rs`): the
+shows in the corner (`crates/icebreak-rune/src/areas/calls/call/corner.rs`): the
 large tile's, or else, with no stream to show there, the first of someone
 else's. Frames come from the core's feeds (`crates/icebreak-media/src/video.rs`;
 see [calls](client/calls.md)). Preview, Matrix and Discord calls carry video.

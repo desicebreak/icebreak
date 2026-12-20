@@ -2,11 +2,10 @@
 //! window shows each colour as it's typed), keeping it for the next start,
 //! turning it off, deleting it, and Window's see-through window.
 
-use crate::view::settings::WindowSettings;
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::{preview, settings_catalog::tap};
-use crate::{prefs::Prefs, view::settings::theme_look, window::Window};
+use crate::{areas::settings::settings::theme_look, prefs::Prefs, window::Window};
 
 fn open(runtime: &mut Runtime<Window>, section: &str) {
     runtime.state.open_settings();
@@ -149,7 +148,7 @@ fn a_colour_that_is_not_one_says_so_until_it_is_fixed() {
 
 #[test]
 fn the_applied_packages_options_are_kept_where_they_differ_from_the_default() {
-    use crate::view::settings::Packaged;
+    use crate::areas::settings::settings::Packaged;
     use icebreak_themes::themes::options::{Kind, ThemeOption};
     let mut runtime = preview();
     open(&mut runtime, "appearance");

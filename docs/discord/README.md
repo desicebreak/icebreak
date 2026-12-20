@@ -227,10 +227,10 @@ and when no account is left, says the other app stays signed in.
 ### Several accounts
 
 A device links several accounts, as Discord's apps do. The account's popover
-(`crates/icebreak-rune/src/view/status/`) has Switch Accounts: pointing at it
+(`crates/icebreak-rune/src/areas/people/status/`) has Switch Accounts: pointing at it
 opens a list beside the card, each account with its picture and username, a
 check on the active one, and Manage Accounts; pressing it opens Manage
-Accounts. That dialog (`crates/icebreak-rune/src/view/accounts.rs`) has a row for
+Accounts. That dialog (`crates/icebreak-rune/src/areas/settings/accounts.rs`) has a row for
 each account, with "Active account" under the one in use, Switch on the
 others and a menu with Log out on each, and "Add an account", which links
 another by the same QR code or token as the first. Adding an account switches

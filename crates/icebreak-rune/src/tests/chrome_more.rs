@@ -10,7 +10,7 @@ use icebreak_core::{
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::{press, preview};
-use crate::{view::chrome::search, window::Window};
+use crate::{areas::timeline::chrome::search, window::Window};
 
 fn settle(runtime: &mut Runtime<Window>) {
     runtime.invalidate();
