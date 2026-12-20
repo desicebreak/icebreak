@@ -4,6 +4,7 @@ use super::pictures::visible_range;
 #[cfg(feature = "discord")]
 use crate::prelude::*;
 use icebreak_app_state::state::prelude::*;
+#[cfg(feature = "discord")]
 use icebreak_model::chat::{EMOJI_PICTURE_SIZE, Permission};
 
 /// What the window asks of this area.

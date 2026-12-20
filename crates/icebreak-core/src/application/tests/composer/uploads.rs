@@ -1,5 +1,7 @@
 use super::*;
-use icebreak_model::chat::{MAX_FILES, Refusal, Staged};
+#[cfg(feature = "discord")]
+use icebreak_model::chat::Staged;
+use icebreak_model::chat::{MAX_FILES, Refusal};
 
 #[test]
 fn files_wait_in_the_composer_until_sent() {

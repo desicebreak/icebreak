@@ -1,4 +1,5 @@
 use super::*;
+#[cfg(feature = "discord")]
 use icebreak_model::chat::Presence;
 
 #[test]

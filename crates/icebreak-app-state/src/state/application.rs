@@ -1,7 +1,9 @@
 //! `Application`: the state plus what the areas keep between actions.
 
 use super::*;
-use icebreak_model::chat::{CustomEmoji, EMOJI_PICTURE_SIZE, Staged};
+#[cfg(feature = "discord")]
+use icebreak_model::chat::EMOJI_PICTURE_SIZE;
+use icebreak_model::chat::{CustomEmoji, Staged};
 use icebreak_protocol::chat::{Alert, Notification};
 
 /// A timeline as the app state holds it, sharing its messages.

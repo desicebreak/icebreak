@@ -2,6 +2,7 @@
 //! them, its status, and the game it shares.
 
 use super::*;
+#[cfg(feature = "discord")]
 use icebreak_protocol::chat::DiscordAccount;
 
 #[cfg(feature = "discord")]

@@ -1,4 +1,5 @@
 use super::*;
+#[cfg(feature = "discord")]
 use icebreak_model::chat::{RecentActivity, Wishlist, WishlistItem, WishlistPlace};
 
 /// The account's card keeps its main profile: a card of the account opened

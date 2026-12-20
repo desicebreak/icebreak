@@ -1,5 +1,6 @@
 //! The linked Discord account: friends and requests, usernames, the custom status, person dialogs, recent mentions and the panel profile.
 
+#[cfg(feature = "discord")]
 use crate::application::prelude::*;
 use icebreak_app_account::dm_profile;
 use icebreak_app_account::prelude::*;

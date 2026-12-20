@@ -8,6 +8,7 @@
 //! calls it before it makes an [`Application`], and a test through its helper;
 //! `dispatch` before it panics.
 
+#[cfg(feature = "plugins")]
 use icebreak_model::chat::{Profile, Staged};
 use icebreak_protocol::chat::Start;
 use std::sync::OnceLock;

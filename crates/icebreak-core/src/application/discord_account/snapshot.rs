@@ -1,4 +1,8 @@
 //! The linked Discord account: what a Discord snapshot says about the account and its lists.
+#![cfg_attr(
+    not(feature = "discord"),
+    allow(unused_imports, reason = "most of this file only builds with Discord")
+)]
 
 use crate::application::prelude::*;
 use icebreak_app_account::prelude::*;

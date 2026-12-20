@@ -12,6 +12,7 @@ use crate::*;
 #[cfg(feature = "discord")]
 use icebreak_app_state::state::browse::BrowsedKind;
 use icebreak_app_state::state::browse::{BrowseChannels, BrowsedChannel};
+#[cfg(feature = "discord")]
 use icebreak_model::chat::plain_snippet;
 
 #[doc(hidden)]

@@ -1,5 +1,7 @@
 use super::*;
+#[cfg(feature = "discord")]
 use icebreak_model::chat::UnreadPage;
+#[cfg(feature = "discord")]
 use icebreak_protocol::chat::Direction;
 
 #[test]

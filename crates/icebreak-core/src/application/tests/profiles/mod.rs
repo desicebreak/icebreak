@@ -1,7 +1,10 @@
 //! Profiles and cards: what they show, and what they ask Discord for and when.
 
 use super::*;
-use icebreak_model::chat::{Profile, ProfileGame, ProfileWidget, WishlistPlace};
+use icebreak_model::chat::Profile;
+#[cfg(feature = "discord")]
+use icebreak_model::chat::{ProfileGame, ProfileWidget, WishlistPlace};
+#[cfg(feature = "discord")]
 use icebreak_protocol::chat::OwnProfile;
 
 /// A profile whose wishlist is at `id`.

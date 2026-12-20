@@ -5,6 +5,7 @@ use crate::application::prelude::*;
 use icebreak_app_account::prelude::*;
 use icebreak_app_admin::prelude::*;
 use icebreak_app_conversation::preview::preview_room;
+#[cfg(feature = "discord")]
 use icebreak_app_expressions::prelude::*;
 #[cfg(feature = "plugins")]
 use icebreak_app_plugins::prelude::*;

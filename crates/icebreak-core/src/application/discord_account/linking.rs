@@ -4,6 +4,7 @@ use icebreak_app_account::prelude::*;
 #[cfg(feature = "plugins")]
 use icebreak_app_plugins::prelude::*;
 use icebreak_app_state::prelude::*;
+#[cfg(feature = "discord")]
 use icebreak_protocol::chat::Start;
 
 #[doc(hidden)]

@@ -1,4 +1,5 @@
 use super::*;
+#[cfg(feature = "discord")]
 use icebreak_protocol::chat::Notification;
 
 #[test]
