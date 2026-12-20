@@ -1,0 +1,240 @@
+//! Live: the pure-Rust engine and the libwebrtc path Icebreak uses today sit
+//! in one LiveKit room and hear each other.
+//!
+//! Needs the local stack (`scripts/test-stack up`), then:
+//!
+//! ```sh
+//! cargo test --profile fast -p icebreak-livekit --test live_libwebrtc -- --ignored --nocapture
+//! ```
+//!
+//! The Rust side publishes a 440 Hz tone, the libwebrtc side 660 Hz, and each
+//! must receive the other's tone, not its own and not silence.
+//! `ICEBREAK_LIVEKIT_URL`, `_KEY` and `_SECRET` point it at another server.
+
+use std::time::Duration;
+
+use futures_util::StreamExt;
+use icebreak_livekit::{ConnectOptions, Room as RustRoom, RoomEvent as RustEvent, TrackSource};
+use livekit::options::TrackPublishOptions;
+use livekit::track::{LocalAudioTrack, LocalTrack, RemoteTrack};
+use livekit::webrtc::audio_frame::AudioFrame;
+use livekit::webrtc::audio_source::native::NativeAudioSource;
+use livekit::webrtc::audio_source::{AudioSourceOptions, RtcAudioSource};
+use livekit::webrtc::audio_stream::native::NativeAudioStream;
+use livekit::{Room as LkRoom, RoomEvent as LkEvent, RoomOptions};
+use livekit_api::access_token::{AccessToken, VideoGrants};
+use livekit_api::services::room::{CreateRoomOptions, RoomClient};
+use tokio::time::{Instant, timeout};
+
+const RATE: u32 = 48_000;
+/// 10 ms at 48 kHz, as capture hands it over.
+const CHUNK: usize = 480;
+const RUST_TONE: f32 = 440.0;
+const LIBWEBRTC_TONE: f32 = 660.0;
+/// How much decoded audio each side judges.
+const LISTEN: Duration = Duration::from_secs(2);
+
+fn setting(name: &str, default: &str) -> String {
+    std::env::var(name).unwrap_or_else(|_| default.to_owned())
+}
+
+fn token(room: &str, identity: &str) -> String {
+    AccessToken::with_api_key(
+        &setting("ICEBREAK_LIVEKIT_KEY", "icebreak-test"),
+        &setting(
+            "ICEBREAK_LIVEKIT_SECRET",
+            "icebreak-test-secret-do-not-deploy",
+        ),
+    )
+    .with_identity(identity)
+    .with_grants(VideoGrants {
+        room_join: true,
+        room: room.to_owned(),
+        ..Default::default()
+    })
+    .to_jwt()
+    .expect("a token")
+}
+
+/// 10 ms of a tone, continuing from sample `start`.
+fn tone(frequency: f32, start: u64) -> Vec<i16> {
+    (0..CHUNK as u64)
+        .map(|i| {
+            let t = (start + i) as f32 / RATE as f32;
+            ((t * frequency * std::f32::consts::TAU).sin() * 10_000.0) as i16
+        })
+        .collect()
+}
+
+/// The power of `frequency` in `samples` (Goertzel).
+fn power(samples: &[i16], frequency: f32) -> f64 {
+    let coefficient = 2.0 * (std::f64::consts::TAU * f64::from(frequency) / f64::from(RATE)).cos();
+    let (mut previous, mut before) = (0.0, 0.0);
+    for &sample in samples {
+        let current = f64::from(sample) + coefficient * previous - before;
+        before = previous;
+        previous = current;
+    }
+    (previous * previous + before * before - coefficient * previous * before) / samples.len() as f64
+}
+
+/// Asserts `samples` carry `expected` and not `other`.
+fn assert_hears(who: &str, samples: &[i16], expected: f32, other: f32) {
+    let wanted = power(samples, expected);
+    let unwanted = power(samples, other);
+    let energy = samples.iter().map(|&s| f64::from(s).powi(2)).sum::<f64>() / samples.len() as f64;
+    println!(
+        "{who}: {} samples, rms {:.0}, {expected} Hz power {wanted:.3e}, {other} Hz power {unwanted:.3e}",
+        samples.len(),
+        energy.sqrt(),
+    );
+    assert!(energy.sqrt() > 500.0, "{who} heard silence");
+    assert!(
+        wanted > unwanted * 20.0,
+        "{who} didn't hear the {expected} Hz tone"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs a LiveKit server: scripts/test-stack up"]
+async fn rust_engine_and_libwebrtc_hear_each_other() {
+    let _ = tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_env("ICEBREAK_LOG")
+                .unwrap_or_else(|_| "icebreak_livekit=debug,str0m=info".into()),
+        )
+        .try_init();
+    let url = setting("ICEBREAK_LIVEKIT_URL", "ws://localhost:17880");
+    let room = format!("rust-webrtc-{}", std::process::id());
+    let api = url.replacen("ws", "http", 1);
+    RoomClient::with_api_key(
+        &api,
+        &setting("ICEBREAK_LIVEKIT_KEY", "icebreak-test"),
+        &setting(
+            "ICEBREAK_LIVEKIT_SECRET",
+            "icebreak-test-secret-do-not-deploy",
+        ),
+    )
+    .create_room(&room, CreateRoomOptions::default())
+    .await
+    .expect("the test room");
+
+    // The Rust engine joins and sends 440 Hz.
+    let started = Instant::now();
+    let (rust, mut rust_events) =
+        RustRoom::connect(&url, &token(&room, "rust"), ConnectOptions::default())
+            .await
+            .expect("the Rust engine joins");
+    let microphone = rust
+        .publish_audio("microphone", TrackSource::Microphone, false)
+        .await
+        .expect("the Rust engine publishes");
+    println!(
+        "Rust engine joined and published in {:?}",
+        started.elapsed()
+    );
+    let rust_sender = tokio::spawn(async move {
+        let mut tick = tokio::time::interval(Duration::from_millis(10));
+        for chunk in 0u64.. {
+            tick.tick().await;
+            if microphone
+                .capture(&tone(RUST_TONE, chunk * CHUNK as u64), RATE, 1)
+                .await
+                .is_err()
+            {
+                break;
+            }
+        }
+    });
+
+    // libwebrtc joins and sends 660 Hz.
+    let (libwebrtc, mut lk_events) =
+        LkRoom::connect(&url, &token(&room, "libwebrtc"), RoomOptions::default())
+            .await
+            .expect("libwebrtc joins");
+    let source = NativeAudioSource::new(AudioSourceOptions::default(), RATE, 1, 100);
+    let track =
+        LocalAudioTrack::create_audio_track("microphone", RtcAudioSource::Native(source.clone()));
+    libwebrtc
+        .local_participant()
+        .publish_track(
+            LocalTrack::Audio(track),
+            TrackPublishOptions {
+                source: livekit::track::TrackSource::Microphone,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("libwebrtc publishes");
+    let lk_sender = tokio::spawn(async move {
+        for chunk in 0u64.. {
+            let frame = AudioFrame {
+                data: tone(LIBWEBRTC_TONE, chunk * CHUNK as u64).into(),
+                sample_rate: RATE,
+                num_channels: 1,
+                samples_per_channel: CHUNK as u32,
+            };
+            // Paced by the source's queue.
+            if source.capture_frame(&frame).await.is_err() {
+                break;
+            }
+        }
+    });
+
+    // The Rust engine hears libwebrtc.
+    let rust_hears = async {
+        let track = loop {
+            match rust_events.recv().await.expect("Rust room events") {
+                RustEvent::TrackSubscribed { track } if track.participant() == "libwebrtc" => {
+                    break track;
+                }
+                other => println!("Rust engine: {other:?}"),
+            }
+        };
+        println!("Rust engine subscribed after {:?}", started.elapsed());
+        let mut frames = track.frames();
+        let mut heard = Vec::new();
+        // Skip the first half second: the codec and jitter settle.
+        while heard.len() < (RATE as usize / 2 + RATE as usize * LISTEN.as_secs() as usize) {
+            let frame = frames.recv().await.expect("decoded frames");
+            heard.extend_from_slice(&frame.samples);
+        }
+        println!("Rust engine: {} packets received", track.packets_received());
+        heard.split_off(RATE as usize / 2)
+    };
+
+    // libwebrtc hears the Rust engine.
+    let libwebrtc_hears = async {
+        let track = loop {
+            match lk_events.recv().await.expect("libwebrtc room events") {
+                LkEvent::TrackSubscribed {
+                    track: RemoteTrack::Audio(track),
+                    participant,
+                    ..
+                } if participant.identity().as_str() == "rust" => break track,
+                _ => {}
+            }
+        };
+        println!("libwebrtc subscribed after {:?}", started.elapsed());
+        let mut stream = NativeAudioStream::new(track.rtc_track(), RATE as i32, 1);
+        let mut heard = Vec::new();
+        while heard.len() < (RATE as usize / 2 + RATE as usize * LISTEN.as_secs() as usize) {
+            let frame = stream.next().await.expect("libwebrtc frames");
+            heard.extend_from_slice(&frame.data);
+        }
+        heard.split_off(RATE as usize / 2)
+    };
+
+    let (rust_heard, libwebrtc_heard) = timeout(Duration::from_secs(30), async {
+        tokio::join!(rust_hears, libwebrtc_hears)
+    })
+    .await
+    .expect("both sides hear audio within 30 s");
+    assert_hears("Rust engine", &rust_heard, LIBWEBRTC_TONE, RUST_TONE);
+    assert_hears("libwebrtc", &libwebrtc_heard, RUST_TONE, LIBWEBRTC_TONE);
+
+    rust_sender.abort();
+    lk_sender.abort();
+    rust.close().await;
+    let _ = libwebrtc.close().await;
+}

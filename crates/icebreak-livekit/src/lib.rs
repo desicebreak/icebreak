@@ -1,0 +1,28 @@
+//! LiveKit's client side on a pure-Rust WebRTC stack.
+//!
+//! [`Room::connect`] joins a LiveKit room with LiveKit's own Rust signal
+//! client (`livekit-api`) and two [str0m](https://github.com/algesten/str0m)
+//! peer connections: the subscriber, which the server offers, and the
+//! publisher, which this side offers once something is published. str0m does
+//! ICE, DTLS-SRTP, RTP/RTCP and SCTP data channels with RustCrypto; nothing in
+//! this crate compiles C or C++.
+//!
+//! Media crosses the crate's boundary as encoded frames or PCM: audio is
+//! encoded and decoded through the [`AudioCodecs`] seam (pure-Rust Opus by
+//! default), and the transport never touches pixels, so a hardware encoder's
+//! bitstream can go straight to str0m's packetizer.
+//!
+//! The design, and what is still missing, is in `docs/matrix/rust-webrtc.md`.
+
+mod audio;
+mod engine;
+mod error;
+mod peer;
+mod room;
+mod signal;
+mod track;
+
+pub use audio::{AudioCodecs, AudioDecoder, AudioEncoder, OpusRs};
+pub use error::Error;
+pub use room::{ConnectOptions, Room, RoomEvent, RoomEvents, Speaker};
+pub use track::{LocalAudioTrack, PcmFrame, RemoteAudioTrack, TrackSource};

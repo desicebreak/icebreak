@@ -1,0 +1,47 @@
+[package]
+name = "icebreak-livekit"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+license = "GPL-3.0-or-later"
+
+[package.metadata.cargo-machete]
+# The exact protocol version the signal client's types come from.
+ignored = ["livekit-protocol"]
+
+[lints]
+workspace = true
+
+[lib]
+# No documentation examples run as tests: rustdoc would read the whole
+# crate on every `cargo test` for none.
+doctest = false
+
+# LiveKit's client side on a pure-Rust WebRTC stack: LiveKit's own Rust
+# signal client over a WebSocket, str0m for ICE, DTLS-SRTP, RTP and data
+# channels, with RustCrypto for its cryptography. No C or C++ is compiled for
+# it. docs/matrix/rust-webrtc.md describes the design.
+[dependencies]
+# The same LiveKit API and protocol versions the libwebrtc path pins, so both
+# share one build of them.
+livekit-api = { version = "=0.5.3", features = ["signal-client-tokio", "rustls-tls-native-roots", "rustls-tls-webpki-roots"] }
+livekit-protocol = "=0.7.9"
+# Pure-Rust Opus, behind the `AudioCodecs` seam.
+opus-rs = "0.1.42"
+serde.workspace = true
+serde_json.workspace = true
+str0m = { version = "0.26", default-features = false, features = ["rust-crypto"] }
+thiserror = "2"
+tokio = { workspace = true, features = ["macros"] }
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+# The live test joins the same room through the libwebrtc path Icebreak uses
+# today; LiveKit's server API (in livekit-api's default features, which its
+# signal client needs) creates the room and the tokens.
+futures-util.workspace = true
+livekit.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+tracing-subscriber = { workspace = true, features = ["env-filter"] }
