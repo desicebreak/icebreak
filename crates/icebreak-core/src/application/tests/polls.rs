@@ -23,7 +23,7 @@ fn a_poll_is_made_in_discords_dialog_where_polls_may_go() {
         ],
     }))
     .unwrap();
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(Event::Discord(Arc::new(Snapshot {
         status: Status::Online,
         user_id: Some("1".into()),

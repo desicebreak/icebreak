@@ -773,7 +773,7 @@ mod tests {
 
     #[test]
     fn optional_single_select_can_clear_a_default_and_submit_empty() {
-        let mut app = Application::default();
+        let mut app = new_application();
         app.state.interaction_modal = Some(modal_with(json!({
             "type": 3, "custom_id": "pick", "required": false,
             "options": [{"label": "A", "value": "a", "default": true}]
@@ -790,7 +790,7 @@ mod tests {
 
     #[test]
     fn required_single_select_keeps_its_selection() {
-        let mut app = Application::default();
+        let mut app = new_application();
         app.state.interaction_modal = Some(modal_with(json!({
             "type": 3, "custom_id": "pick",
             "options": [{"label": "A", "value": "a", "default": true}]
@@ -805,7 +805,7 @@ mod tests {
 
     #[test]
     fn failed_modal_submission_keeps_values_and_can_be_retried() {
-        let mut app = Application::default();
+        let mut app = new_application();
         app.state.interaction_modal = Some(modal_with(json!({
             "type": 4, "custom_id": "reason", "value": "Keep this answer"
         })));
@@ -838,7 +838,7 @@ mod tests {
 
     #[test]
     fn unconfirmed_modal_submission_keeps_the_form() {
-        let mut app = Application::default();
+        let mut app = new_application();
         app.state.interaction_modal = Some(modal_with(json!({
             "type": 4, "custom_id": "reason", "value": "Keep this answer"
         })));
@@ -853,7 +853,7 @@ mod tests {
 
     #[test]
     fn bot_forms_block_the_quick_switcher() {
-        let mut app = Application::default();
+        let mut app = new_application();
         app.state.interaction_modal = Some(modal_with(json!({
             "type": 3, "custom_id": "pick", "options": [{"label": "A", "value": "a"}]
         })));
@@ -917,7 +917,7 @@ mod tests {
 
     #[test]
     fn a_form_icebreak_cant_read_says_so() {
-        let mut app = Application::default();
+        let mut app = new_application();
         with_buttons(&mut app, "d:1", &["form"]);
         app.dispatch(Action::UseButton {
             item: "d:1".into(),
@@ -960,7 +960,7 @@ mod tests {
     }
 
     fn with_messages(messages: Vec<Arc<ChatMessage>>) -> Application {
-        let mut app = Application::default();
+        let mut app = new_application();
         app.state.selected = Some("discord:10:7".into());
         app.state.messages = Arc::new(messages);
         app
@@ -1372,7 +1372,7 @@ mod tests {
 
     #[test]
     fn a_single_menu_sends_its_pick_at_once() {
-        let mut app = Application::default();
+        let mut app = new_application();
         with_menu(&mut app, "env", 1);
         app.dispatch(Action::OpenSelect {
             item: "d:1".into(),
@@ -1396,7 +1396,7 @@ mod tests {
 
     #[test]
     fn a_menu_of_several_sends_when_it_closes_if_its_picks_changed() {
-        let mut app = Application::default();
+        let mut app = new_application();
         with_menu(&mut app, "checks", 3);
         let open = |app: &mut Application| {
             app.dispatch(Action::OpenSelect {
@@ -1421,7 +1421,7 @@ mod tests {
 
     #[test]
     fn a_forms_single_menu_takes_its_pick_and_closes() {
-        let mut app = Application::default();
+        let mut app = new_application();
         app.state.interaction_modal = Some(modal_with(json!({
             "type": 3, "custom_id": "pick",
             "options": [{"label": "A", "value": "a"}, {"label": "B", "value": "b", "emoji": {"name": "🅱️"}}]
@@ -1439,7 +1439,7 @@ mod tests {
 
     #[test]
     fn radio_checkbox_and_file_fields_fill_and_submit_as_discord_takes_them() {
-        let mut app = Application::default();
+        let mut app = new_application();
         let modal = InteractionModal::parse(json!({
             "id": "42", "channel_id": "7", "guild_id": "10", "custom_id": "survey",
             "application": {"id": "3"}, "title": "Survey",

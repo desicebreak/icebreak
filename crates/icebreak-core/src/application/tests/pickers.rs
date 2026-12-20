@@ -82,7 +82,7 @@ fn a_start_asks_for_the_gif_pickers_home_and_favourites_once() {
             .count()
     };
     let snapshot = || discord_event(icebreak_discord::service::Snapshot::default());
-    let mut app = Application::default();
+    let mut app = new_application();
     assert_eq!(asks(&app.apply(snapshot())), 2);
     // Discord failing doesn't make every later snapshot ask again; opening the
     // picker does.
@@ -94,7 +94,7 @@ fn a_start_asks_for_the_gif_pickers_home_and_favourites_once() {
 #[test]
 fn discords_list_of_favourite_gifs_is_what_is_fetched_ahead() {
     use crate::chat::{FavoriteGif, Gif};
-    let mut app = Application::default();
+    let mut app = new_application();
     let gif = |name: &str, src: &str| Gif {
         url: format!("https://klipy.com/gifs/{name}"),
         src: src.into(),
@@ -120,7 +120,7 @@ fn discords_list_of_favourite_gifs_is_what_is_fetched_ahead() {
 
 #[test]
 fn no_favourite_gifs_left_still_lets_go_of_those_kept() {
-    let mut app = Application::default();
+    let mut app = new_application();
     let effects = app.apply(Event::FavoriteGifs(Ok(vec![])));
     assert!(matches!(
         effects.as_slice(),
@@ -874,7 +874,7 @@ fn the_sticker_picker_lists_the_servers_own_stickers_from_discord() {
     let runtime = Arc::new(BackgroundRuntime::new().unwrap());
     let root = tempfile::tempdir().unwrap();
     let (backend, mut events) = Backend::start(runtime, root.path().into(), Start::Restore);
-    let mut app = Application::default();
+    let mut app = new_application();
     // What the window does with every event and effect.
     let send = |backend: &Backend, effects: Vec<Effect>| {
         for effect in effects {

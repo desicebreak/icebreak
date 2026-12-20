@@ -1364,6 +1364,7 @@ fn not_in_a_call() -> HostReturn {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::application::new_application;
     use crate::plugins::bridge::more_calls::MoreCall;
     use crate::plugins::state::AppCall;
 
@@ -1371,7 +1372,7 @@ mod tests {
     /// reads it back as the slider shows it.
     #[test]
     fn a_plugin_sets_and_reads_a_persons_volume() {
-        let mut app = Application::default();
+        let mut app = new_application();
         let plugin = PluginId::parse("dev.local.volume").expect("an id");
         let (_, answer) = app.plugins_call(
             &plugin,
@@ -1400,7 +1401,7 @@ mod tests {
     /// written in a room, and says so; with no reply there, it says not.
     #[test]
     fn a_plugin_sets_the_reply_bars_at() {
-        let mut app = Application::default();
+        let mut app = new_application();
         let plugin = PluginId::parse("dev.local.replies").expect("an id");
         let ask = |app: &mut Application, ping: bool| {
             app.plugins_call(
@@ -1437,7 +1438,7 @@ mod tests {
     /// the reply bar's switch the way it says.
     #[test]
     fn a_chain_decides_whether_a_reply_pings() {
-        let mut app = Application::default();
+        let mut app = new_application();
         app.state.compose.insert(
             "room".into(),
             Compose::Reply {
@@ -1466,7 +1467,7 @@ mod tests {
     /// is told so and nothing turns on.
     #[test]
     fn the_camera_and_a_share_need_a_call() {
-        let mut app = Application::default();
+        let mut app = new_application();
         let plugin = PluginId::parse("dev.local.camera").expect("an id");
         for call in [
             MoreCall::Camera { on: true },
@@ -1487,7 +1488,7 @@ mod tests {
     /// and changes no sound: what to share is found first.
     #[test]
     fn a_share_of_a_source_that_isnt_there_starts_nothing() {
-        let mut app = Application::default();
+        let mut app = new_application();
         app.state.voice.phase = crate::voice::Phase::Connected;
         app.state.voice.room = Some("discord:1:2".into());
         assert!(app.state.voice.active());

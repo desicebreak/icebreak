@@ -165,7 +165,7 @@ from crates.io, not `vendor/`.
 
 Plugins, behind the `plugins` feature, are the plugin system's own half in
 `crates/icebreak-plugins/` (with the three crates under it) and the application's in
-`crates/icebreak-core/src/plugins.rs` and `plugins/`, with `crates/icebreak-rune-plugins-ui/src/`
+`crates/icebreak-app-state/src/plugins.rs` and `plugins/`, with `crates/icebreak-rune-plugins-ui/src/`
 drawing them; see [plugins](plugins/README.md).
 
 Two experiments stay in the tree: `experiment.rs` behind `--call-experiment`
@@ -191,21 +191,21 @@ or server while it stays the same.
 
 The code is in layers, each seeing only the layers under it:
 
-| Layer | Directory under `application/` | Holds |
+| Layer | Where | Holds |
 |---|---|---|
-| State | `state/`, `action/` | `Application`, `AppState` and its accessors, `Action`, `Effect`, every area's state types and constants, and the hook tables (`state/hooks.rs`) |
-| Conversation | `conversation/` | the open conversation and what surrounds it: `compose` holds the composer, `aside` shows a Discord thread beside the open channel, `rooms`, `messages`, `members`, `calls`, `threads`, `forum`, `slash`, `session` |
-| Admin, account, expressions | `admin/`, `account/`, `expressions/` | server and channel settings and `places`, which builds the menus of Discord servers, categories and channels (admin); profiles, joining, MFA and OAuth (account); GIFs, stickers, polls and reactions (expressions) |
-| Plugins | `plugins/` | the application's side of the plugin system |
-| Assembler | `dispatch/`, `discord_account.rs` | `dispatch` and `apply`, which route each action and event to the area that handles it, and the sync of the Discord snapshot |
+| State | `crates/icebreak-app-state/src/{state,action}/` | `Application`, `AppState` and its accessors, `Action`, `Effect`, every area's state types and constants, and the hook tables (`state/hooks.rs`) |
+| Conversation | `application/conversation/` | the open conversation and what surrounds it: `compose` holds the composer, `aside` shows a Discord thread beside the open channel, `rooms`, `messages`, `members`, `calls`, `threads`, `forum`, `slash`, `session` |
+| Admin, account, expressions | `application/{admin,account,expressions}/` | server and channel settings and `places`, which builds the menus of Discord servers, categories and channels (admin); profiles, joining, MFA and OAuth (account); GIFs, stickers, polls and reactions (expressions) |
+| Plugins | `application/plugins/`, and `icebreak-app-state/src/plugins/` for the session | the application's side of the plugin system |
+| Assembler | `application/{dispatch,discord_account.rs}` | `dispatch` and `apply`, which route each action and event to the area that handles it, and the sync of the Discord snapshot |
 
 An area's behaviour is a pair of extension traits on `Application`
 (`XQueries` for what the window reads, `XActions` for the rest); its types
-are in `state/<area>.rs`. Each layer's `prelude` holds the traits of the
+are in `icebreak-app-state/src/state/<area>.rs`. Each layer's `prelude` holds the traits of the
 layers under it and its own, so an area that calls one above it doesn't compile.
 The few calls that must go up (`dispatch` and `apply` from inside an area, the
 menus of the admin area, the plugins' taps) go through the function-pointer
-tables of `state/hooks.rs` that `install()` fills; `application.rs` lists the
+tables of `state/hooks.rs` that `application::install()` fills; a program makes its `Application` with `application::new_application()`, which calls it; `application.rs` lists the
 modules and holds the `prelude` a caller imports to use the traits.
 
 The window ([`crates/icebreak-rune`](../crates/icebreak-rune)) owns input fields,
@@ -264,7 +264,7 @@ A visible change usually touches each of these steps:
 3. **Application.** The handler turns the input into an `Action` and
    dispatches it through `Window::dispatch`, which calls the `Client`'s
    `Application::dispatch` and executes the returned effects. `Action` is in
-   `crates/icebreak-core/src/application/action/`; `dispatch` is in
+   `crates/icebreak-app-state/src/action/`; `dispatch` is in
    `crates/icebreak-core/src/application/dispatch/`, which routes each action to the
    area that handles it.
 4. **Backend.** An `Effect::Backend(Command)` goes through `Backend::send` to
@@ -331,7 +331,7 @@ turns frames into events, because what crosses the pipe is a plugin's business.
 The two things it can't give itself are the application's, and it asks for them
 by trait: `bridge/tasks.rs` is the runtime its work runs on, `bridge/world.rs` the
 application's state as the wire carries it, and `bridge/messages.rs` the answers it
-hands back. `crates/icebreak-core/src/plugins/` is what only this application can
+hands back. `crates/icebreak-app-state/src/plugins/` is what only this application can
 do: `state.rs` holds a session's plugins, `world.rs` publishes the application's
 own state into the shape the wire carries and implements that trait, `audio.rs`
 gives a plugin its sounds and recordings, `tasks.rs` the runtime behind
@@ -415,7 +415,7 @@ the app, which asks Cargo to build the helper beside it during
 
 `crates/icebreak-plugins/` (with its store, spawn and ui crates) is the plugin system's own half — manifests, the store,
 permissions and the network gate, the marketplace and what the Plugins page shows
-— and `crates/icebreak-core/src/plugins/` is the application's: the bridge that
+— and `crates/icebreak-app-state/src/plugins/` is the application's: the bridge that
 starts the helper and answers a guest's calls, the session's plugin state, and the
 application's own data in the shapes the wire carries. Nothing in the second half
 runs while no plugin is enabled. The interface's half is `crates/icebreak-rune-plugins-ui/src/`, behind the same

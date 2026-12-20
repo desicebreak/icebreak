@@ -26,8 +26,6 @@ pub struct DiscordComposers {
 
 #[derive(Default)]
 pub struct Application {
-    /// Making an application fills the hook tables; see [`Installed`].
-    pub installed: Installed,
     /// Drafts and attachments of Discord accounts other than the active one.
     pub discord_composers: HashMap<String, DiscordComposers>,
     pub state: AppState,
@@ -70,7 +68,7 @@ pub struct Application {
     /// people in them, and what they were dressed as: see
     /// [`crate::plugins::dress`].
     #[cfg(feature = "plugins")]
-    pub plugin_dress: Option<crate::application::state::plugins::Dressed>,
+    pub plugin_dress: Option<crate::state::plugins::Dressed>,
     /// A plugin asked for its names and pictures to be asked for again
     /// (`identity.refresh`): the people on screen are, at the next dressing.
     #[cfg(feature = "plugins")]
@@ -78,10 +76,10 @@ pub struct Application {
     /// The open conversation's composer caret and selection, as the window
     /// last said them.
     #[cfg(feature = "plugins")]
-    pub plugin_caret: Option<crate::application::state::plugins::Caret>,
+    pub plugin_caret: Option<crate::state::plugins::Caret>,
     #[cfg(feature = "plugins")]
     pub plugin_friend_presences: Option<(u64, std::collections::BTreeMap<String, &'static str>)>,
-    pub feed_asks: crate::application::state::activity_panel::FeedAsks,
+    pub feed_asks: crate::state::activity_panel::FeedAsks,
     /// The lists from Matrix; `state` shows them with Discord's.
     pub matrix_rooms: Vec<Arc<ChatRoom>>,
     pub matrix_servers: Vec<Arc<ChatServer>>,
@@ -277,7 +275,7 @@ pub struct Application {
     pub shown: Vec<Shown>,
     /// The addresses Discord gave for people's activities' Rich Presence
     /// buttons, for this account.
-    pub activity_links: crate::application::state::profiles::ActivityLinks,
+    pub activity_links: crate::state::profiles::ActivityLinks,
 }
 
 pub enum SentDraft {
@@ -338,7 +336,7 @@ impl Application {
         &'a str,
     )> {
         let snapshot = self.discord.as_ref()?;
-        let (guild, channel) = crate::application::state::server::place(at)?;
+        let (guild, channel) = crate::state::server::place(at)?;
         let server = snapshot.servers.iter().find(|server| server.id == guild)?;
         Some((server, channel, snapshot.user_id.as_deref()?))
     }

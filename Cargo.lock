@@ -3991,6 +3991,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "icebreak-app-state"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64 0.23.1",
+ "chrono",
+ "fjall",
+ "icebreak-audio",
+ "icebreak-discord",
+ "icebreak-discord-text",
+ "icebreak-discord-voice",
+ "icebreak-media",
+ "icebreak-model",
+ "icebreak-plugin-api",
+ "icebreak-plugin-types",
+ "icebreak-plugins",
+ "icebreak-protocol",
+ "icebreak-text",
+ "libc",
+ "rand 0.10.5",
+ "rmp-serde",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "icebreak-audio"
 version = "0.1.0"
 dependencies = [
@@ -4033,6 +4063,7 @@ dependencies = [
  "emojis",
  "fjall",
  "futures-util",
+ "icebreak-app-state",
  "icebreak-audio",
  "icebreak-discord",
  "icebreak-discord-text",

@@ -1,6 +1,6 @@
 //! `Effect`: what the application asks of the backend, the sound and the window.
 
-use crate::application::state::prelude::*;
+use crate::state::prelude::*;
 
 /// A Rich Presence button clicked on someone's activity card: whose it is,
 /// the activity's session and application, by which Discord gives its
@@ -67,5 +67,5 @@ pub enum Effect {
     /// Something the plugin system did, for the interface to show; see
     /// [`state::plugins::Effect`].
     #[cfg(feature = "plugins")]
-    Plugin(crate::application::state::plugins::Effect),
+    Plugin(crate::state::plugins::Effect),
 }

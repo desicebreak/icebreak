@@ -212,7 +212,7 @@ fn members_belong_to_the_selected_text_room() {
     app.dispatch(Action::Open("lounge".into()));
     assert!(!app.state.lists_members());
 
-    let mut preview = Application::default();
+    let mut preview = new_application();
     preview.dispatch(Action::Preview);
     let Some(Ok(members)) = &preview.state.members else {
         panic!("the preview lists sample members");
@@ -226,7 +226,7 @@ fn members_belong_to_the_selected_text_room() {
 
 #[test]
 fn frequent_reactions_follow_use_and_fill_with_defaults() {
-    let mut app = Application::default();
+    let mut app = new_application();
     app.dispatch(Action::Preview);
     assert_eq!(app.frequent_reactions(3), ["👍", "❤️", "😂"]);
     let item = app.state.messages[0].item.clone();
@@ -250,14 +250,14 @@ fn frequent_reactions_follow_use_and_fill_with_defaults() {
         ["🔥"],
         "counts outlive the session"
     );
-    let mut next = Application::default();
+    let mut next = new_application();
     next.remember_reaction_uses(app.reaction_uses().clone());
     assert_eq!(next.frequent_reactions(2), ["🔥", "👀"]);
 }
 
 #[test]
 fn discord_rooms_offer_the_accounts_reactions_as_discord_does() {
-    let mut app = Application::default();
+    let mut app = new_application();
     app.state.selected = Some("discord:1:2".into());
     // Discord seeds an account that never reacted with 100 and thumbs up
     // and down counted twice.
@@ -857,7 +857,7 @@ fn a_reactions_tooltip_and_window_ask_for_who_reacted() {
 
 #[test]
 fn the_preview_tells_no_backend_which_messages_show() {
-    let mut app = Application::default();
+    let mut app = new_application();
     app.dispatch(Action::Preview);
     let room = app.state.selected.clone().expect("an open room");
     let items = app

@@ -1511,6 +1511,7 @@ impl PluginsPageHelpers for Application {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::application::new_application;
 
     /// A JSON value tree as TOML text, as a plugin's manifest is written.
     fn value_to_toml(value: &serde_json::Value) -> String {
@@ -1522,7 +1523,7 @@ mod tests {
     /// installed, and the only question left is whether plugins could run.
     #[test]
     fn the_page_without_a_runtime_has_no_plugins() {
-        let app = Application::default();
+        let app = new_application();
         let view = app.plugins_page();
         assert!(view.installed.is_empty(), "nothing is installed");
         // Whether the helper sits beside this test binary is the machine's
@@ -1553,7 +1554,7 @@ mod tests {
         )
         .expect("its manifest");
 
-        let mut app = Application::default();
+        let mut app = new_application();
         let (events, _received) = tokio::sync::mpsc::unbounded_channel();
         app.open_plugins(directory.path(), "0.3.0", events);
 
@@ -1575,7 +1576,7 @@ mod tests {
     /// rather than staying on a spinner, which is one redraw and no fetch.
     #[test]
     fn finding_a_plugin_without_a_runtime_says_why() {
-        let mut app = Application::default();
+        let mut app = new_application();
         let effects = app.plugins_page_request(Request::Find {
             url: "https://example.org/ada/word-filter".into(),
         });
@@ -1964,7 +1965,7 @@ default = 3
     /// closed has looked nowhere.
     #[test]
     fn the_page_looks_for_no_client_on_its_own() {
-        let mut app = Application::default();
+        let mut app = new_application();
         app.plugins_page_request(Request::Open);
         assert!(app.plugins_page().bring.found.is_none());
         app.plugins_page_request(Request::ReadClientFolder(
@@ -1980,7 +1981,7 @@ default = 3
 
     #[test]
     fn requests_the_runtime_cannot_do_answer_nothing() {
-        let mut app = Application::default();
+        let mut app = new_application();
         for request in [
             Request::Close,
             Request::Confirm,
@@ -2001,7 +2002,7 @@ default = 3
     #[test]
     fn the_advanced_limits_apply_at_once_and_only_their_own_number() {
         let directory = tempfile::tempdir().expect("a data directory");
-        let mut app = Application::default();
+        let mut app = new_application();
         let (events, _received) = tokio::sync::mpsc::unbounded_channel();
         app.open_plugins(directory.path(), "0.0.0", events);
 
@@ -2028,7 +2029,7 @@ default = 3
     /// keeps showing the pair the helper would run with.
     #[test]
     fn the_advanced_limits_without_a_runtime_stay_the_defaults() {
-        let mut app = Application::default();
+        let mut app = new_application();
         for request in [Request::SetMemoryBudget(512), Request::SetIdleMinutes(15)] {
             assert!(
                 app.plugins_page_request(request).is_empty(),
@@ -2044,7 +2045,7 @@ default = 3
     /// rather than staying on a spinner; closing it drops what was there.
     #[test]
     fn the_marketplace_without_a_runtime_says_why_it_is_empty() {
-        let mut app = Application::default();
+        let mut app = new_application();
         assert_eq!(
             app.plugins_page_request(Request::Open).len(),
             1,
@@ -2073,7 +2074,7 @@ default = 3
     /// copy.
     #[test]
     fn closing_the_page_drops_the_catalog_and_its_icons() {
-        let mut app = Application::default();
+        let mut app = new_application();
         let catalog = registry(Some(webp_fixture()));
         assert_eq!(catalog.icon_count(), 1, "its icon's bytes are held");
         app.plugin_page.catalog = Catalog::Ready(std::sync::Arc::clone(&catalog.listings));
@@ -2096,7 +2097,7 @@ default = 3
     /// in flight when it closes is no exception.
     #[test]
     fn a_catalog_that_arrives_after_the_page_closed_is_dropped() {
-        let mut app = Application::default();
+        let mut app = new_application();
         app.plugins_page_request(Request::Open);
         app.plugins_page_request(Request::Close);
         app.plugins_catalog_read(
@@ -2144,7 +2145,7 @@ default = 3
         ),
     ) {
         let directory = tempfile::tempdir().expect("a data directory");
-        let mut app = Application::default();
+        let mut app = new_application();
         let (events, received) = tokio::sync::mpsc::unbounded_channel();
         // Nothing here reads what the runtime announces: the fetches the page
         // asks for are answered by the test itself, and the channel is kept

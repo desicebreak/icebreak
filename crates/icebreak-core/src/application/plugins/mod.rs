@@ -1228,6 +1228,7 @@ fn upload_name(answered: &str, fallback: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::application::new_application;
     use crate::application::{Action as AppAction, preview::preview_room};
     use crate::chat::{Command, RoomIndex};
     use icebreak_plugin_api::manifest::CommandOption;
@@ -1276,7 +1277,7 @@ mod tests {
 
     /// An application whose one conversation is open and may take a message.
     fn connected() -> Application {
-        let mut app = Application::default();
+        let mut app = new_application();
         app.apply(Event::Connected {
             user: "@alice:test".into(),
             trusted: true,
@@ -2099,7 +2100,7 @@ mod tests {
             .build()
             .expect("a runtime");
         let _entered = runtime.enter();
-        let mut app = Application::default();
+        let mut app = new_application();
         let (events, _received) = tokio::sync::mpsc::unbounded_channel();
         app.open_plugins(directory.path(), "0.3.0", events);
         assert!(
@@ -2114,7 +2115,7 @@ mod tests {
     #[test]
     fn answering_the_dialog_records_the_answer_and_closes_the_question() {
         let directory = tempfile::tempdir().expect("a data directory");
-        let mut app = Application::default();
+        let mut app = new_application();
         let (events, _received) = tokio::sync::mpsc::unbounded_channel();
         app.open_plugins(directory.path(), "0.3.0", events);
         let plugin = PluginId::parse("com.example.weather").expect("a plugin id");
@@ -2282,7 +2283,7 @@ mod tests {
 
     /// A conversation with something unread, and a Discord DM beside it.
     fn unread_and_a_discord_dm() -> Application {
-        let mut app = Application::default();
+        let mut app = new_application();
         app.state.discord_user = Some("1".into());
         app.apply(Event::Connected {
             user: "@alice:test".into(),
@@ -2900,7 +2901,7 @@ mod tests {
     /// `account_ready` waits for that id rather than saying `Discord`.
     #[test]
     fn a_plugin_is_given_the_accounts_own_id() {
-        let mut app = Application::default();
+        let mut app = new_application();
         app.apply(Event::Connected {
             user: "Discord".into(),
             trusted: true,

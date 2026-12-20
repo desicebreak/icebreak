@@ -3,8 +3,8 @@
 
 use super::*;
 use crate::{
-    application::PictureEdit,
     chat::{RoleChange, RoleDetail, RoleMember, ServerRoles},
+    state::PictureEdit,
 };
 
 /// The longest role name Discord takes.

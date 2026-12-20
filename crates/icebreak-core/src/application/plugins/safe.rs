@@ -296,6 +296,7 @@ impl PluginsSafeHelpers for Application {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::application::new_application;
     use crate::plugins::page::Request;
     use crate::plugins::safe_mode::{Record, Why};
     use crate::plugins::store::Package;
@@ -331,7 +332,7 @@ mod tests {
     }
 
     fn open(directory: &Path) -> Application {
-        let mut app = Application::default();
+        let mut app = new_application();
         let (events, _received) = tokio::sync::mpsc::unbounded_channel();
         app.open_plugins(directory, "0.3.0", events);
         app

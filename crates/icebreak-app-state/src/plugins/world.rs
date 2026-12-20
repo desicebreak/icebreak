@@ -230,7 +230,7 @@ struct Held {
     /// `light` or `dark`, once the interface said.
     theme: Option<&'static str>,
     /// The list generation the rooms were published at, as
-    /// [`crate::application::AppState::list_changes`] counts it.
+    /// [`crate::AppState::list_changes`] counts it.
     lists: Option<u64>,
     /// The rooms as the sidebar lists them, translated once per change rather
     /// than per answer.
@@ -490,7 +490,7 @@ impl World {
         // gave.
         // By the id every surface sends (`d:<id>`), a bare Discord id an older
         // build gave, or the `n:` row id an own message sent this session kept.
-        let item = crate::application::plugins::calls::message_item(room, id);
+        let item = crate::state::plugins::calls::message_item(room, id);
         timeline
             .items
             .iter()
@@ -514,7 +514,7 @@ impl World {
         let timeline = held.timeline.as_ref().filter(|held| held.room == room)?;
         let end = match before {
             Some(before) => {
-                let item = crate::application::plugins::calls::message_item(room, before);
+                let item = crate::state::plugins::calls::message_item(room, before);
                 timeline
                     .items
                     .iter()
@@ -803,7 +803,7 @@ fn message_view(message: &ChatMessage, room: &str) -> MessageView {
                 name: file.name.clone(),
                 bytes: file.size.unwrap_or_default(),
                 media: file.url.as_deref().unwrap_or_default().to_owned(),
-                content_type: crate::application::plugins::content_type(&file.name),
+                content_type: icebreak_plugin_types::content_type(&file.name),
             })
             .collect(),
         reply_to: message.reply.as_ref().and_then(|reply| reply.item.clone()),

@@ -1,7 +1,6 @@
 //! Shared client behavior. UI adapters dispatch actions and render the resulting state.
 
 mod account;
-pub mod action;
 mod admin;
 mod conversation;
 mod discord_account;
@@ -9,8 +8,9 @@ mod dispatch;
 mod expressions;
 #[cfg(feature = "plugins")]
 pub mod plugins;
-pub mod state;
-pub use dispatch::install;
+pub use dispatch::{install, new_application};
+/// The state and the actions live in `icebreak-app-state`, and keep their paths here.
+pub use icebreak_app_state::{action, state};
 
 pub use account::{
     account_key, connected_apps, gift, join, mfa, oauth, profile_editor, profiles, scheduled_event,

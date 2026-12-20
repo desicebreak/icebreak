@@ -313,7 +313,7 @@ fn discord_friends_are_listed_and_messaged() {
             .collect(),
         ..Default::default()
     };
-    let mut app = Application::default();
+    let mut app = new_application();
     let effects = app.apply(discord_event(snapshot(&[("30", "2")])));
     assert_eq!(app.state.dm_screen, Some(DmScreen::Friends));
     assert_eq!(app.state.selected, None);
@@ -407,7 +407,7 @@ fn discord_message_requests_are_answered_not_written_to() {
         })],
         ..Default::default()
     };
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(discord_event(snapshot(true)));
     assert_eq!(app.state.selected, None, "a request opens only when chosen");
     let room = &app.state.rooms[0];
@@ -442,7 +442,7 @@ fn discord_friend_requests_are_sent_answered_and_cancelled() {
         incoming,
         spam: false,
     };
-    let mut app = Application::default();
+    let mut app = new_application();
     let effects = app.apply(discord_event(Snapshot {
         status: Status::Online,
         user_id: Some("1".into()),
@@ -562,7 +562,7 @@ fn discord_dms(extra: Vec<icebreak_discord::service::Conversation>) -> Applicati
         },
     ];
     conversations.extend(extra);
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(discord_event(Snapshot {
         status: Status::Online,
         user_id: Some("1".into()),

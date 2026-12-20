@@ -983,7 +983,7 @@ stops its stylesheet doesn't show.
 
 Settings → Appearance → Profiles has a switch for each cosmetic that
 downloads or animates pictures, as `CONTRIBUTING.md` asks, and one for
-name styles (`Cosmetics` in `application/state/cosmetics.rs`). They're kept in
+name styles (`Cosmetics` in `crates/icebreak-app-state/src/state/cosmetics.rs`). They're kept in
 `layout.toml`, unset meaning the
 default, and what's off is left out before anything is fetched: the core
 asks for none of its pictures (`pictures_on_screen`), and the rows the

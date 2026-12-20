@@ -3,7 +3,7 @@ use crate::{application::preview::preview_room, chat::*};
 
 /// An application showing a server's channel, connected to Discord.
 fn in_a_channel() -> Application {
-    let mut app = Application::default();
+    let mut app = new_application();
     app.state.discord_online = true;
     let room = ChatRoom {
         id: crate::discord::room_id("1", "2"),

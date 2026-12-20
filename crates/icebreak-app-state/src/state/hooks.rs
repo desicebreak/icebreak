@@ -3,8 +3,10 @@
 //! An area calls only the areas under it. The few calls that go the other way
 //! (an action dispatched from inside an area, a plugin's tap on what the person
 //! types, a menu of the admin area's) go through a table of function pointers
-//! that the assembler fills once with [`crate::application::install`], so no
-//! area names the area it calls: one indirect call per user action.
+//! that the assembler fills once with `icebreak_core::application::install`, so no
+//! area names the area it calls: one indirect call per user action. A program
+//! calls it before it makes an [`Application`], and a test through its helper;
+//! `dispatch` before it panics.
 
 use std::sync::OnceLock;
 
@@ -67,27 +69,18 @@ pub fn install_hooks(
 }
 
 fn driver() -> &'static Driver {
-    DRIVER.get().expect("icebreak_core::install()")
+    DRIVER.get().expect("icebreak_core::application::install()")
 }
 
 fn admin() -> &'static AdminTaps {
-    ADMIN.get().expect("icebreak_core::install()")
+    ADMIN.get().expect("icebreak_core::application::install()")
 }
 
 #[cfg(feature = "plugins")]
 fn plugins() -> &'static PluginTaps {
-    PLUGINS.get().expect("icebreak_core::install()")
-}
-
-/// A zero-sized field of [`Application`] whose construction fills the tables, until the state
-/// is a crate of its own and the assembler's constructors fill them.
-pub struct Installed;
-
-impl Default for Installed {
-    fn default() -> Self {
-        crate::application::install();
-        Installed
-    }
+    PLUGINS
+        .get()
+        .expect("icebreak_core::application::install()")
 }
 
 impl Application {

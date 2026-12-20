@@ -43,6 +43,21 @@ pub use icebreak_plugins::*;
 
 pub use state::PluginState;
 
+/// The application's log file, where the helper's own words go: the log is
+/// `icebreak-core`'s, which sets it in `icebreak_core::application::install`
+/// before a plugin opens.
+static LOG_FILE: std::sync::OnceLock<fn() -> Option<std::fs::File>> = std::sync::OnceLock::new();
+
+/// Sets where [`log_file`] finds the log; the first call wins.
+pub fn set_log_file(open: fn() -> Option<std::fs::File>) {
+    let _ = LOG_FILE.set(open);
+}
+
+/// The log file to append the helper's words to, when there is one.
+pub fn log_file() -> Option<std::fs::File> {
+    LOG_FILE.get().and_then(|open| open())
+}
+
 /// The argument that keeps the plugin system off for this run.
 pub const NO_PLUGINS: &str = "--no-plugins";
 

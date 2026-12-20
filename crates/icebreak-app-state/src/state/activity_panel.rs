@@ -12,7 +12,7 @@ pub struct FeedAsks {
     pub fetching: bool,
     /// A feed came, even an empty one.
     pub held: bool,
-    pub(crate) focused: bool,
+    pub focused: bool,
     /// When the last input was, once there's been none for a while.
     pub quiet_since: Option<u64>,
     /// The room whose people were asked for from this feed.

@@ -2,8 +2,8 @@
 //! (the behaviour is in the admin area; this file holds the types)
 
 use crate::{
-    application::PictureEdit,
     chat::{GuildSettings, Picture, ServerPicture, ServerSettingsChange},
+    state::PictureEdit,
 };
 use std::sync::Arc;
 

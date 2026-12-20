@@ -1,7 +1,7 @@
 //! A plugin's hold on a send.
 //! (the behaviour is in the plugins area; this file holds the types)
 
-use crate::application::Compose;
+use crate::Compose;
 
 /// Only the request that started a hold can finish it. A message carries the
 /// files and reply selected then, even if a different composer is now open.

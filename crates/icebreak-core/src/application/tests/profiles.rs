@@ -145,7 +145,7 @@ fn decorations_and_nameplates_reach_profiles_and_the_account() {
         collectibles::{Nameplate, Style},
         service::{Account, Conversation, Snapshot, Status},
     };
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(discord_event(Snapshot {
         status: Status::Online,
         conversations: vec![Arc::new(Conversation {
@@ -205,7 +205,7 @@ fn profile_switches_that_are_off_ask_for_nothing() {
         service::{Account, Conversation, Snapshot, Status},
     };
     let open = |cosmetics: Cosmetics| {
-        let mut app = Application::default();
+        let mut app = new_application();
         app.dispatch(Action::SetCosmetics(cosmetics));
         // Nameplates have their own switch, which follows decorations here.
         app.dispatch(Action::HideNameplates(!cosmetics.decorations));
@@ -312,7 +312,7 @@ fn profile_switches_that_are_off_ask_for_nothing() {
 #[cfg(feature = "discord")]
 fn discord_profiles_load_the_rest_from_discord() {
     use icebreak_discord::service::{Conversation, Snapshot, Status};
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(discord_event(Snapshot {
         status: Status::Online,
         conversations: vec![Arc::new(Conversation {
@@ -383,7 +383,7 @@ fn discord_profiles_load_the_rest_from_discord() {
 #[cfg(feature = "discord")]
 fn discord_profiles_show_the_kept_one_until_discord_answers() {
     use icebreak_discord::service::{Conversation, Snapshot, Status};
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(discord_event(Snapshot {
         status: Status::Online,
         conversations: vec![Arc::new(Conversation {
@@ -464,7 +464,7 @@ fn a_profile_card_messages_its_person_in_their_dm() {
         user: user.into(),
         text: text.into(),
     };
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(discord_event(snapshot(&[("30", "2")])));
     app.dispatch(Action::OpenDmScreen(DmScreen::Friends));
 
@@ -564,7 +564,7 @@ fn a_one_to_one_dm_shows_its_persons_profile_beside_it() {
         group: people > 2,
         ..Default::default()
     };
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(discord_event(Snapshot {
         status: Status::Online,
         conversations: vec![
@@ -810,7 +810,7 @@ fn wishlist_asked(effects: &[Effect]) -> Option<&str> {
 /// in a server, whose banner, bio and theme are the server's, leaves it be.
 #[test]
 fn the_account_card_keeps_the_main_profile_not_a_servers() {
-    let mut app = Application::default();
+    let mut app = new_application();
     app.state.discord_user = Some("1".into());
     let main = Profile {
         id: "1".into(),
@@ -934,7 +934,7 @@ fn a_wishlist_opened_early_waits_for_the_profile() {
 #[cfg(feature = "discord")]
 /// A full profile on screen with a public wishlist at 90, and a game on its board.
 fn full_profile_with_tabs(large: bool) -> Application {
-    let mut app = Application::default();
+    let mut app = new_application();
     app.state.profile = Some(Arc::new(ProfileView {
         profile: Profile {
             id: "2".into(),
@@ -1100,7 +1100,7 @@ fn a_profile_without_a_wishlist_has_an_empty_one() {
 /// without one nothing happens.
 #[test]
 fn an_activity_buttons_link_comes_from_the_presence_then_the_activity_then_discord() {
-    let mut app = Application::default();
+    let mut app = new_application();
     let press = |session: &str, index: usize, metadata: bool, url: Option<&str>| {
         Action::OpenActivityButton(ActivityButtonPress {
             user: "2".into(),

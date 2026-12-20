@@ -80,7 +80,7 @@ pub fn member_server(alice: &[&str]) -> Application {
         );
     }
     names.learn_user(&json!({"id": "8", "username": "helper", "bot": true}));
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(Event::Discord(Arc::new(Snapshot {
         status: Status::Online,
         user_id: Some("1".into()),

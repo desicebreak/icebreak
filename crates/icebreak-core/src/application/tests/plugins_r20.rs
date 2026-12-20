@@ -99,7 +99,7 @@ fn a_plugin_quiets_declines_and_mutes_calls() {
         ..Default::default()
     };
     let plugin = icebreak_plugin_api::PluginId::parse("com.example.calls").expect("an id");
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(discord_event(snapshot(vec![], vec![])));
     let dm = "discord:@me:30".to_owned();
     // Nothing rings: declining is refused.
@@ -479,7 +479,7 @@ fn a_plugin_hides_parts_and_sets_colours_while_it_runs() {
     use crate::plugins::ui::{Part, PluginName};
     use icebreak_plugin_api::call::{HostReturn, UiColors, UiHideParts, UiSetColors};
     let plugin = icebreak_plugin_api::PluginId::parse("com.example.looks").expect("an id");
-    let mut app = Application::default();
+    let mut app = new_application();
     app.state.plugin_slots = Some(Box::new(Slots::new(vec![PluginName {
         id: plugin.to_string(),
         name: "Looks".into(),

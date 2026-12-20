@@ -1,6 +1,6 @@
 //! `Action`: what the window asks of the application, and `Effect`, what it asks of the world.
 
-use crate::application::state::prelude::*;
+use crate::state::prelude::*;
 
 mod effect;
 
@@ -1080,7 +1080,7 @@ pub enum Action {
     PluginInput(crate::plugins::Input),
     /// Something asked of the plugin system; see [`state::plugins::Action`].
     #[cfg(feature = "plugins")]
-    Plugin(crate::application::state::plugins::Action),
+    Plugin(crate::state::plugins::Action),
     /// Something asked of Settings → Plugins; see [`state::plugins::page::Request`].
     #[cfg(feature = "plugins")]
     PluginsPage(crate::plugins::page::Request),

@@ -210,7 +210,7 @@ impl PluginState {
             bridge::Host {
                 tasks: Arc::new(crate::plugins::tasks::Tasks::default()),
                 // The helper's own words are the application's log.
-                stderr: || icebreak_plugins::spawn::Stderr::from_log(crate::logging::log_file()),
+                stderr: || icebreak_plugins::spawn::Stderr::from_log(crate::plugins::log_file()),
             },
             as_wire,
         )?;

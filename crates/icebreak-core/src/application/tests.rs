@@ -17,7 +17,7 @@ fn owned<T: Clone>(list: &[Arc<T>]) -> Vec<T> {
 }
 
 fn connected() -> Application {
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(Event::Connected {
         user: "@alice:test".into(),
         trusted: true,
@@ -223,7 +223,7 @@ fn discord_server() -> Application {
         },
         _ => ChannelMarks::default(),
     });
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(discord_event(Snapshot {
         status: Status::Online,
         user_id: Some("1".into()),

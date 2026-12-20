@@ -26,7 +26,7 @@ pub use icebreak_text::{
 #[cfg(feature = "matrix")]
 pub use icebreak_matrix::{calls, experiment, session, voice_demo};
 pub mod application;
-pub use application::install;
+pub use application::{install, new_application};
 /// The rate every sound plays at, which a theme's sounds are made to match.
 pub use audio_io::RATE as SAMPLE_RATE;
 #[cfg(target_os = "android")]
@@ -63,9 +63,11 @@ pub use icebreak_discord_voice::{
 pub mod layout_file;
 pub mod legacy;
 pub mod logging;
+/// The plugin session and the startup timing live in `icebreak-app-state`, and keep their
+/// paths here.
 #[cfg(feature = "plugins")]
-pub mod plugins;
-pub mod startup;
+pub use icebreak_app_state::plugins;
+pub use icebreak_app_state::startup;
 #[cfg(feature = "discord")]
 pub mod stream_worker;
 #[cfg(feature = "plugins")]

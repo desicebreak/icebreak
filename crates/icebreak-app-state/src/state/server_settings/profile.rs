@@ -3,8 +3,8 @@
 
 use super::*;
 use crate::{
-    application::PictureEdit,
     chat::{ServerProfile, ServerSettingsChange},
+    state::PictureEdit,
 };
 
 /// The longest name and description Discord takes, in characters, and the
