@@ -25,8 +25,9 @@ use tokio::{
     time::{Duration, Instant},
 };
 
+use icebreak_model::chat::{Video, VideoCommand};
+
 use crate::{
-    chat::{Video, VideoCommand},
     stream_worker::{Control, Report, WATCH_HEIGHT, WATCH_WIDTH, Worker},
     video_player::Ranges,
 };
@@ -46,7 +47,7 @@ const TELL_BYTES: u64 = 1 << 20;
 pub struct Playback {
     pub video: Video,
     /// The worker's pictures, which a sound file's video leaves out.
-    frames: Arc<crate::frames::Frames>,
+    frames: Arc<icebreak_model::frames::Frames>,
     worker: Worker,
     reports: Option<UnboundedReceiver<Report>>,
     /// What the download tells the worker: bytes arrived, then the end.

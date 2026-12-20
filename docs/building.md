@@ -172,7 +172,7 @@ the short form of the revision pinned in Cargo.toml. libwebrtc's headers are in
 ### Media libraries
 
 Three libraries decode and encode media, each for its own formats. The C
-files named here are in `crates/icebreak-core/native/`.
+files named here are in `crates/icebreak-media/native/`.
 
 - LiveKit's libwebrtc archive, `$LK_CUSTOM_WEBRTC` in the development shell,
   holds libvpx, dav1d, libyuv and Chromium's FFmpeg, which has H264 and
@@ -458,7 +458,7 @@ $env:LIBCLANG_PATH = 'C:\Program Files\LLVM\bin'
 
 Adjust both paths if LLVM is installed elsewhere. A network connection is
 needed once for the libwebrtc archive.
-`vendor/ffmpeg-src/build.rs` and `crates/icebreak-core/build.rs` select
+`vendor/ffmpeg-src/build.rs` and `crates/icebreak-media/build.rs` select
 `clang-cl` for MSVC targets only when `CC`/`CXX` are unset, because FFmpeg's x86
 assembly and the camera shim's Clang warning flags need it; an explicitly
 selected compiler wins.

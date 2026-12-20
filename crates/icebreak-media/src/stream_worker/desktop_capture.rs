@@ -20,7 +20,7 @@ use livekit::webrtc::{
 };
 
 use super::{Captured, Shareable, Sink, Source, is_black, portal_picks};
-use crate::picture::fit;
+use icebreak_model::picture::fit;
 
 /// How long [`glance_at`] waits for a picture of a screen that isn't black,
 /// before giving the last it took, or none.
@@ -64,7 +64,7 @@ pub(super) fn screens_and_windows() -> Vec<Shareable> {
         })
         .collect();
     let ids: Vec<u64> = windows.iter().map(|(id, _)| *id).collect();
-    let programs = crate::audio_io::window_programs(&ids);
+    let programs = icebreak_audio::audio_io::window_programs(&ids);
     let windows = windows
         .into_iter()
         .zip(programs)

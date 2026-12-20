@@ -7,7 +7,7 @@ use std::ffi::{c_int, c_longlong, c_uchar, c_uint, c_ulong, c_void};
 
 use livekit::webrtc::native::yuv_helper;
 
-use crate::chat::Picture;
+use icebreak_model::chat::Picture;
 
 /// libvpx's constant quality level: 0 best, 63 smallest.
 const QUALITY: u32 = 36;
@@ -350,7 +350,7 @@ mod tests {
     fn makes_a_webm_icebreak_plays_as_the_gif_did() {
         // An odd size, and a long last frame, as many GIFs end on.
         let delays = [50, 100, 1500];
-        let picture = crate::chat::decode_picture(&gif(31, 17, &delays, 255), 64, 64).unwrap();
+        let picture = crate::decoders::decode_picture(&gif(31, 17, &delays, 255), 64, 64).unwrap();
         let webm = thumbnail(&picture).unwrap();
         assert_eq!(&webm[..4], &[0x1A, 0x45, 0xDF, 0xA3]);
         let played = crate::video::decode_animation(&webm, 64, 64).unwrap();

@@ -9,7 +9,7 @@
 //! has started the stream, a [`Control::Send`] line hands the worker the
 //! stream's server, and it sends the video there; a [`Control::Switch`] line
 //! shares another screen, window or camera on the same stream. A `stop` line, or
-//! closing its input, ends the job. Frames go to the UI through [`crate::frames`].
+//! closing its input, ends the job. Frames go to the UI through [`icebreak_model::frames`].
 
 use std::{
     io::{BufRead, BufReader, Write},
@@ -38,13 +38,16 @@ use livekit::webrtc::{
     video_frame::{I420Buffer, VideoBuffer},
 };
 
+use icebreak_audio::stream_audio;
+use icebreak_model::{
+    frames::{Frames, Writer},
+    picture::{I420, Turn, fit},
+    voice::{Resolution, StreamAudio, StreamQuality, StreamStats, WatchStats},
+};
+
 use crate::{
     decode::Decoder,
     encode::{self, Effort, Encoder},
-    frames::{Frames, Writer},
-    picture::{I420, Turn, fit},
-    stream_audio,
-    voice::{Resolution, StreamAudio, StreamQuality, StreamStats, WatchStats},
 };
 
 #[cfg_attr(
@@ -61,7 +64,7 @@ mod desktop_capture;
 pub const ARGUMENT: &str = "--stream-worker";
 
 /// Set for a worker whose UI wants to be woken for each frame: it then says
-/// so on its reports' line ([`crate::frames::FRAME_LINE`]).
+/// so on its reports' line ([`icebreak_model::frames::FRAME_LINE`]).
 const FRAME_LINES: &str = "ICEBREAK_FRAME_LINES";
 
 /// The largest preview of the shared screen the UI shows.
@@ -132,7 +135,7 @@ pub enum Job {
         /// Deafened in the call, so the stream's sound stays quiet.
         #[serde(default)]
         deafened: bool,
-        /// How loud its sound plays; see [`crate::volume`].
+        /// How loud its sound plays; see [`icebreak_audio::volume`].
         #[serde(default = "as_it_comes")]
         volume: f32,
     },
@@ -229,7 +232,7 @@ pub struct Shareable {
     pub source: Source,
     pub title: String,
     /// The program a window belongs to, where the system names it
-    /// ([`crate::audio_io::window_programs`]).
+    /// ([`icebreak_audio::audio_io::window_programs`]).
     pub program: Option<String>,
 }
 
@@ -410,16 +413,38 @@ fn see_real_pixels() {
     }
 }
 
+/// What the worker needs of the application that starts it, which sits above
+/// this crate: its TLS provider and its log. Until [`set_host`] is called, the
+/// worker shares its parent's standard error and starts no TLS.
+#[derive(Clone, Copy)]
+pub struct Host {
+    /// Installs the TLS provider the stream connection uses.
+    pub init_tls: fn() -> Result<()>,
+    /// Routes the worker's output through the parent's log level.
+    pub configure: fn(&mut Command),
+    /// Drains the worker's standard error into the parent's log.
+    pub forward_stderr: fn(std::process::ChildStderr) -> std::io::Result<()>,
+}
+
+static HOST: std::sync::OnceLock<Host> = std::sync::OnceLock::new();
+
+/// Gives the workers the application's TLS and log; the first call stays.
+pub fn set_host(host: Host) {
+    let _ = HOST.set(host);
+}
+
 /// Runs this process as a stream worker until its job ends.
 pub fn run() -> Result<()> {
     #[cfg(windows)]
     see_real_pixels();
     // The stream connection uses TLS; nothing else here has started it.
-    let _ = crate::init_tls();
+    if let Some(host) = HOST.get() {
+        let _ = (host.init_tls)();
+    }
     if std::env::var_os(FRAME_LINES).is_some() {
-        crate::frames::tell_each_frame(|| {
+        icebreak_model::frames::tell_each_frame(|| {
             let mut output = std::io::stdout().lock();
-            let _ = writeln!(output, "{}", crate::frames::FRAME_LINE);
+            let _ = writeln!(output, "{}", icebreak_model::frames::FRAME_LINE);
             let _ = output.flush();
         });
     }
@@ -1503,7 +1528,7 @@ impl Capture {
 }
 
 /// Copies a camera's picture into `picture`, of the same size.
-fn copy_planes(frame: &crate::picture::I420<'_>, picture: &mut I420Buffer) {
+fn copy_planes(frame: &icebreak_model::picture::I420<'_>, picture: &mut I420Buffer) {
     let (width, height) = (frame.width as usize, frame.height as usize);
     let (chroma_width, chroma_height) = (width.div_ceil(2), height.div_ceil(2));
     let (y_stride, u_stride, v_stride) = picture.strides();
@@ -1778,8 +1803,10 @@ impl Worker {
             .arg(ARGUMENT)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped());
-        crate::logging::configure_worker(&mut command);
-        if crate::picture::wakes_for_frames() {
+        if let Some(host) = HOST.get() {
+            (host.configure)(&mut command);
+        }
+        if icebreak_model::picture::wakes_for_frames() {
             command.env(FRAME_LINES, "1");
         }
         let mut child = command
@@ -1788,8 +1815,10 @@ impl Worker {
         let mut stdin = child.stdin.take();
         let stdout = child.stdout.take();
         if let Some(stderr) = child.stderr.take() {
-            crate::logging::forward_worker_stderr(stderr)
-                .context("could not read the stream worker's diagnostics")?;
+            if let Some(host) = HOST.get() {
+                (host.forward_stderr)(stderr)
+                    .context("could not read the stream worker's diagnostics")?;
+            }
         }
         let line = serde_json::to_string(job)?;
         if let Some(stdin) = stdin.as_mut() {
@@ -1814,8 +1843,8 @@ impl Worker {
                     .into_iter()
                     .flat_map(|stdout| BufReader::new(stdout).lines().map_while(Result::ok))
                 {
-                    if line == crate::frames::FRAME_LINE {
-                        crate::picture::frame_made();
+                    if line == icebreak_model::frames::FRAME_LINE {
+                        icebreak_model::picture::frame_made();
                         continue;
                     }
                     match serde_json::from_str::<Report>(&line) {
@@ -1888,7 +1917,7 @@ impl Last {
 
     /// Warns that the worker ended without a [`Report::Ended`], and how.
     /// What it wrote to standard error before that is already in the log,
-    /// through [`crate::logging::for_worker`].
+    /// through the host's `forward_stderr`.
     fn log(&self, exit: String) {
         let (width, height) = self.size;
         let (engine, codec) = self
@@ -2007,7 +2036,7 @@ impl Drop for Worker {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::voice::Resolution;
+    use icebreak_model::voice::Resolution;
 
     #[test]
     fn stream_start_retries_until_the_decoder_outputs_a_picture() {

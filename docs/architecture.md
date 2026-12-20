@@ -1,6 +1,6 @@
 # Application core and client UI
 
-Icebreak's Cargo workspace has nine packages: the executable and the crates that
+Icebreak's Cargo workspace holds the executable and the crates that
 build into its process, the three that make up the plugin system, one of which
 is a binary of its own, and the stand-ins the test display runs beside the
 window. The root `icebreak` package is the executable: the command-line entry
@@ -35,6 +35,14 @@ plays through them, the sounds, a stream's sound, and the microphone's processin
 the model crate. The soundboard, voice messages and the voice recorder stay in core,
 because they need the decoders and the protocol's events; core installs the decoder
 for plugin sounds into `sounds::decoded::set_decoder`.
+[`crates/icebreak-media`](../crates/icebreak-media) is what turns bytes into pictures
+and video: the decoders for pictures, stickers and video files, Go Live's encoders
+and decoders, the camera, the video player and the stream worker that runs them in
+a process of its own. It builds the C sources in `native/` against libwebrtc's
+headers, x264 and FFmpeg, a slow build that rarely changes, so editing the core
+doesn't repeat it. The stream worker asks the application above it for its TLS
+provider and log through `stream_worker::set_host`; core's `stream_worker.rs`
+supplies them.
 [`crates/icebreak-themes`](../crates/icebreak-themes) holds the themes: the window's
 colours as data, themes as packages and the template `icebreak theme new`
 writes. It builds on core, which does not name it; the window reaches it as

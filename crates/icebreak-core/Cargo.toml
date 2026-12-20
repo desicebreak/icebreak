@@ -21,9 +21,9 @@ doctest = false
 [features]
 default = ["discord"]
 # Matrix: sign-in, encrypted rooms and MatrixRTC voice.
-matrix = ["dep:keyring", "dep:matrix-sdk", "dep:matrix-sdk-ui", "dep:matrix-sdk-crypto", "dep:matrix-rtc-livekit", "dep:matrix-rtc-core", "dep:matrix-rtc-media", "dep:mime"]
+matrix = ["icebreak-media/matrix", "dep:keyring", "dep:matrix-sdk", "dep:matrix-sdk-ui", "dep:matrix-sdk-crypto", "dep:matrix-rtc-livekit", "dep:matrix-rtc-core", "dep:matrix-rtc-media", "dep:mime"]
 # Discord through the account linked on this device; see docs/discord/README.md.
-discord = ["icebreak-audio/discord", "icebreak-model/discord", "icebreak-protocol/discord", "dep:icebreak-discord", "dep:rand", "dep:base64", "dep:x264-src", "dep:ffmpeg-src", "dep:thorvg-sys"]
+discord = ["icebreak-audio/discord", "icebreak-media/discord", "icebreak-model/discord", "icebreak-protocol/discord", "dep:icebreak-discord", "dep:rand", "dep:base64"]
 # Sample states other crates' tests start from, such as a Discord server
 # whose member menu they check; and meters that open no microphone, so the
 # window's tests never read the one of whoever runs them.
@@ -59,11 +59,6 @@ fjall = { workspace = true, optional = true }
 futures-util.workspace = true
 # Decode received images with bounded dimensions before the UI sees them.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
-# Discord's large badge pictures are SVGs; the window's kit builds it too.
-resvg = { version = "0.51", default-features = false }
-# An animated GIF's frame timings, read without decoding its pictures; the
-# version the image crate decodes with.
-gif = "0.14"
 keyring = { workspace = true, optional = true }
 livekit.workspace = true
 # LiveKit 0.7.48 needs the matching API and generated protocol types.
@@ -92,6 +87,9 @@ icebreak-protocol = { path = "../icebreak-protocol" }
 # Icebreak's sound: the devices, the sounds and the microphone's processing; see
 # `crates/icebreak-audio`.
 icebreak-audio = { path = "../icebreak-audio" }
+# The video and picture decoders, the codecs and the stream worker, with the C
+# sources they build; see `crates/icebreak-media`.
+icebreak-media = { path = "../icebreak-media" }
 # The wire types the plugin helper speaks, and the ones plugin code behind the
 # feature names: serde and serde_json over plain data, small enough to compile
 # in every build, so that the code outside `plugins` needn't be gated to name
@@ -106,16 +104,10 @@ icebreak-plugins = { path = "../icebreak-plugins", optional = true }
 serde_json.workspace = true
 toml.workspace = true
 icebreak-discord = { path = "../icebreak-discord", optional = true }
-# Go Live's and the camera's H264 encoder, built from source; see native/h264.c.
-x264-src = { path = "../../vendor/x264-src", optional = true }
-# Go Live's hardware encoders, FFmpeg's, built from source; see native/hwenc.c.
-ffmpeg-src = { path = "../../vendor/ffmpeg-src", optional = true }
 tempfile.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
-# CPU rendering of Discord's Lottie stickers, without file access or expressions.
-thorvg-sys = { version = "0.4", default-features = false, features = ["vendored", "lottie", "threads"], optional = true }
 uuid.workspace = true
 # Where the Matrix homeserver is.
 url.workspace = true
@@ -124,12 +116,6 @@ url.workspace = true
 webrtc-sys = "=0.3.35"
 # Holds the camera's video source from those bindings.
 cxx = "1"
-
-[build-dependencies]
-# The Go Live codec shims compile against the libvpx, OpenH264 and FFmpeg
-# headers in libwebrtc's archive.
-cc = "1"
-webrtc-sys-build = "=0.3.18"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # Real-time priority for the audio threads.

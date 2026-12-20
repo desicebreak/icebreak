@@ -5,17 +5,16 @@
 //!
 //! - `icebreak-model`: rooms, servers, members, messages, pictures.
 //! - `protocol`: `Command`, `Event` and their payloads.
-//! - `decode`: the picture decoders.
+//! - `icebreak-media`: the picture decoders.
 //! - `runner`: the actor that starts the networks and voice.
 //!
 //! Every name is re-exported here, so `chat::X` paths hold.
 
-mod decode;
 mod runner;
 #[cfg(test)]
 mod tests;
 
-pub use decode::*;
+pub use icebreak_media::decoders::*;
 pub use icebreak_model::chat::*;
 pub use icebreak_protocol::chat::*;
 pub use runner::*;

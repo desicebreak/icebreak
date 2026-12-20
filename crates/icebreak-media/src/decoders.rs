@@ -4,13 +4,13 @@ use icebreak_model::chat::*;
 
 /// Decode an image with dimension and allocation limits, then shrink it for the timeline.
 #[cfg(any(feature = "matrix", test))]
-pub(crate) fn decode_preview(data: &[u8]) -> Option<Picture> {
+pub fn decode_preview(data: &[u8]) -> Option<Picture> {
     decode_picture(data, PREVIEW_WIDTH, PREVIEW_HEIGHT)
 }
 
 /// Decode an image for the viewer, shrunk to fit a large window.
 #[cfg(any(feature = "matrix", test))]
-pub(crate) fn decode_view(data: &[u8]) -> Option<Picture> {
+pub fn decode_view(data: &[u8]) -> Option<Picture> {
     decode_picture(data, VIEW_WIDTH, VIEW_HEIGHT)
 }
 
@@ -35,13 +35,13 @@ pub fn decode_picture_at(file: &std::path::Path, width: u32, height: u32) -> Opt
 /// Only what [`icebreak_discord::ready::lottie_sticker`] names comes here:
 /// ThorVG's parser never sees pictures from anyone else.
 #[cfg(feature = "discord")]
-pub(crate) fn decode_lottie(data: &[u8], width: u32, height: u32) -> Option<Picture> {
+pub fn decode_lottie(data: &[u8], width: u32, height: u32) -> Option<Picture> {
     decode_kept_lottie(data, width, height, None)
 }
 
 /// [`decode_lottie`] for the JSON in `file`.
 #[cfg(all(test, feature = "discord"))]
-pub(crate) fn decode_lottie_at(file: &std::path::Path, width: u32, height: u32) -> Option<Picture> {
+pub fn decode_lottie_at(file: &std::path::Path, width: u32, height: u32) -> Option<Picture> {
     decode_kept_lottie(&std::fs::read(file).ok()?, width, height, Some(file))
 }
 
@@ -69,11 +69,11 @@ fn decode_kept_lottie(
 
 /// Discord serves ordinary icons and avatars at this size.
 #[cfg(feature = "discord")]
-pub(crate) const ICON_SIDE: u32 = 128;
+pub const ICON_SIDE: u32 = 128;
 
 /// An owned input lets the first fitted copy replace the source pixels.
 #[cfg(feature = "discord")]
-pub(crate) fn decode_icon(data: Vec<u8>) -> Option<Picture> {
+pub fn decode_icon(data: Vec<u8>) -> Option<Picture> {
     decode_kept_picture(data.into(), ICON_SIDE, ICON_SIDE, None)
 }
 
@@ -134,7 +134,7 @@ fn picture_limits() -> image::Limits {
 /// Read a still directly from the encrypted cache's seekable reader.
 /// Animations and videos need the frame index built by decode_picture.
 #[cfg(feature = "discord")]
-pub(crate) fn read_still(
+pub fn read_still(
     mut input: impl std::io::BufRead + std::io::Seek,
     width: u32,
     height: u32,
@@ -460,11 +460,7 @@ pub fn fit(width: u32, height: u32, max_width: u32, max_height: u32) -> (u32, u3
 /// A video's animation, whose frames show for `delays`: `data`, read from
 /// `kept` when that's its file.
 #[cfg(feature = "discord")]
-pub(crate) fn video_animation(
-    data: &[u8],
-    kept: Option<&std::path::Path>,
-    delays: Vec<u32>,
-) -> Animation {
+pub fn video_animation(data: &[u8], kept: Option<&std::path::Path>, delays: Vec<u32>) -> Animation {
     Animation {
         delays,
         plays: 0,
@@ -483,7 +479,7 @@ fn restore_icon(png: &[u8]) -> Option<Pixels> {
 /// An animation's frames from the first, as RGBA at `width` by `height`, each
 /// decoded as it's taken: what [`FrameDecoder`] hands every animation these
 /// decoders make.
-pub(crate) fn animation_frames(
+pub fn animation_frames(
     format: AnimationFormat,
     file: AnimationReader,
     width: u32,
@@ -551,3 +547,6 @@ mod apng_plays_tests {
         assert_eq!(apng_plays(b"not a picture"), 0);
     }
 }
+
+#[cfg(test)]
+mod tests;

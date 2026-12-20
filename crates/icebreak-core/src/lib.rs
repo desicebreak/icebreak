@@ -34,19 +34,20 @@ pub use icebreak_audio::{
 };
 #[cfg(feature = "discord")]
 pub use icebreak_audio::{declick, dereverb, hearing, ring, stream_audio};
+/// The pictures' and video's modules live in `icebreak-media`, and keep their
+/// paths here; `stream_worker` has a module of its own, for the log it shares
+/// with the worker.
+pub use icebreak_media::{camera, dominant_colour};
+#[cfg(feature = "discord")]
+pub use icebreak_media::{clip, decode, encode, playback, video, video_player};
 pub mod backend;
 #[cfg(feature = "matrix")]
 pub mod calls;
-pub mod camera;
 pub mod chat;
 pub mod cli;
-#[cfg(feature = "discord")]
-pub mod clip;
 pub mod clock;
 mod data_directory;
 pub use data_directory::{default_directory, pictures_directory, set_default_directory};
-#[cfg(feature = "discord")]
-pub mod decode;
 pub mod discord;
 #[cfg(feature = "discord")]
 pub mod discord_audio;
@@ -60,17 +61,12 @@ pub mod discord_text;
 mod discord_video;
 #[cfg(feature = "discord")]
 mod discord_voice;
-pub mod dominant_colour;
-#[cfg(feature = "discord")]
-pub mod encode;
 #[cfg(feature = "matrix")]
 pub mod experiment;
 
 pub mod layout_file;
 pub mod legacy;
 pub mod logging;
-#[cfg(feature = "discord")]
-mod lottie;
 #[cfg(feature = "matrix")]
 mod matrix_chat;
 #[cfg(feature = "matrix")]
@@ -79,8 +75,6 @@ mod matrix_media;
 mod matrix_video;
 #[cfg(feature = "matrix")]
 mod matrix_voice;
-#[cfg(feature = "discord")]
-pub mod playback;
 #[cfg(feature = "plugins")]
 pub mod plugins;
 #[cfg(feature = "matrix")]
@@ -93,10 +87,6 @@ pub mod stream_worker;
 #[cfg(feature = "plugins")]
 pub use icebreak_plugins::tweaks;
 
-#[cfg(feature = "discord")]
-pub mod video;
-#[cfg(feature = "discord")]
-pub mod video_player;
 pub mod voice;
 #[cfg(feature = "matrix")]
 pub mod voice_demo;

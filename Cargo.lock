@@ -4028,17 +4028,15 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
- "cc",
  "chrono",
  "cxx",
  "directories",
  "emojis",
- "ffmpeg-src",
  "fjall",
  "futures-util",
- "gif",
  "icebreak-audio",
  "icebreak-discord",
+ "icebreak-media",
  "icebreak-model",
  "icebreak-plugin-api",
  "icebreak-plugin-types",
@@ -4061,13 +4059,11 @@ dependencies = [
  "mime",
  "png",
  "rand 0.10.5",
- "resvg",
  "rmp-serde",
  "rustls",
  "serde",
  "serde_json",
  "tempfile",
- "thorvg-sys",
  "tokio",
  "toml",
  "tracing",
@@ -4075,9 +4071,7 @@ dependencies = [
  "url",
  "uuid",
  "webrtc-sys",
- "webrtc-sys-build",
  "windows 0.62.2",
- "x264-src",
 ]
 
 [[package]]
@@ -4175,6 +4169,37 @@ dependencies = [
  "tracing",
  "url",
  "webrtc-sys",
+]
+
+[[package]]
+name = "icebreak-media"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64 0.23.1",
+ "cc",
+ "ffmpeg-src",
+ "futures-util",
+ "gif",
+ "icebreak-audio",
+ "icebreak-discord",
+ "icebreak-model",
+ "image",
+ "livekit",
+ "memmap2",
+ "png",
+ "resvg",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thorvg-sys",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "webrtc-sys",
+ "webrtc-sys-build",
+ "windows 0.62.2",
+ "x264-src",
 ]
 
 [[package]]

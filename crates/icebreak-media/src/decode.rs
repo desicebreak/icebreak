@@ -211,8 +211,8 @@ impl Decoder {
 
 impl Picture<'_> {
     /// The picture's planes, as a feed's sink takes them.
-    pub fn i420(&self) -> crate::picture::I420<'_> {
-        crate::picture::I420 {
+    pub fn i420(&self) -> icebreak_model::picture::I420<'_> {
+        icebreak_model::picture::I420 {
             width: self.width,
             height: self.height,
             y: self.y,

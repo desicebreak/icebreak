@@ -333,7 +333,7 @@ impl Encoder {
     /// column.
     pub fn encode_picture(
         &mut self,
-        picture: &crate::picture::I420<'_>,
+        picture: &icebreak_model::picture::I420<'_>,
         pts: u64,
         keyframe: bool,
     ) -> Result<Option<Frame>> {

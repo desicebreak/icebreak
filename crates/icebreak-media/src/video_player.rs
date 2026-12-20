@@ -29,9 +29,10 @@ use std::{
 
 use anyhow::{Context, Result};
 
+use icebreak_audio::audio_io::Output;
+use icebreak_model::frames::Writer;
+
 use crate::{
-    audio_io::Output,
-    frames::Writer,
     stream_worker::{Control, Report},
     video::{Next, Source, Video, fit},
 };
@@ -864,7 +865,7 @@ fn play_sound(mut output: Output<f32>, shared: &Shared) {
 
 /// Turns sound of any rate and channels into [`RATE`] stereo, by linear
 /// interpolation.
-pub(crate) struct Resampler {
+pub struct Resampler {
     channels: usize,
     /// Input frames for each output frame.
     step: f64,
@@ -875,7 +876,7 @@ pub(crate) struct Resampler {
 }
 
 impl Resampler {
-    pub(crate) fn new(rate: u32, channels: usize) -> Self {
+    pub fn new(rate: u32, channels: usize) -> Self {
         Self {
             channels,
             step: f64::from(rate) / f64::from(RATE),
@@ -884,14 +885,14 @@ impl Resampler {
         }
     }
 
-    pub(crate) fn reset(&mut self) {
+    pub fn reset(&mut self) {
         self.position = 0.0;
         self.last = None;
     }
 
     /// Takes sound at `rate` with `channels` from now on, as a file's
     /// decoder can change them partway.
-    pub(crate) fn follow(&mut self, rate: u32, channels: usize) {
+    pub fn follow(&mut self, rate: u32, channels: usize) {
         if rate > 0 {
             self.step = f64::from(rate) / f64::from(RATE);
         }
@@ -900,7 +901,7 @@ impl Resampler {
         }
     }
 
-    pub(crate) fn run(&mut self, input: &[f32]) -> Vec<f32> {
+    pub fn run(&mut self, input: &[f32]) -> Vec<f32> {
         let frames: Vec<[f32; 2]> = input
             .chunks_exact(self.channels.max(1))
             .map(stereo)
@@ -1036,7 +1037,7 @@ mod tests {
         let path = directory.path().join("tone.wav");
         let wav = tone_wav(44_100);
         std::fs::write(&path, &wav).unwrap();
-        let frames = crate::frames::Frames::create(1, 1).unwrap();
+        let frames = icebreak_model::frames::Frames::create(1, 1).unwrap();
         let writer = Writer::open(&frames.path().unwrap()).unwrap();
         let (controls, received) = channel::channel();
         let size = wav.len() as u64;
@@ -1122,7 +1123,7 @@ mod tests {
         )
         .unwrap();
         std::fs::write(&path, &video[..video.len() / 2]).unwrap();
-        let frames = crate::frames::Frames::create(160, 90).unwrap();
+        let frames = icebreak_model::frames::Frames::create(160, 90).unwrap();
         let writer = Writer::open(&frames.path().unwrap()).unwrap();
         let (controls, received) = channel::channel();
         controls
@@ -1422,7 +1423,7 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("video.mp4");
         std::fs::write(&path, &file).unwrap();
-        let frames = crate::frames::Frames::create(160, 90).unwrap();
+        let frames = icebreak_model::frames::Frames::create(160, 90).unwrap();
         let writer = Writer::open(&frames.path().unwrap()).unwrap();
         let (controls, received) = channel::channel();
         let (reports, reported) = channel::channel();

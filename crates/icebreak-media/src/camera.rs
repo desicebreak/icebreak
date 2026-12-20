@@ -19,7 +19,7 @@ use std::{
 
 use anyhow::{Result, bail};
 
-use crate::{picture::I420, voice::Device};
+use icebreak_model::{picture::I420, voice::Device};
 
 /// The largest picture captured, and how often: 720p at 30 a second, as
 /// Discord's client films without Nitro and LiveKit's default camera does.
@@ -78,7 +78,7 @@ mod native {
     use anyhow::{Context, Result, bail};
 
     use super::{Sink, Size};
-    use crate::{
+    use icebreak_model::{
         picture::{I420, RawPicture},
         voice::Device,
     };

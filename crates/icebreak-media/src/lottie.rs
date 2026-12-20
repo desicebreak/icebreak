@@ -61,7 +61,7 @@ impl Frames {
             return None;
         }
         let (width, height) =
-            crate::picture::fit(header.w, header.h, (width.min(160), height.min(160)));
+            icebreak_model::picture::fit(header.w, header.h, (width.min(160), height.min(160)));
         let mut frames = Self {
             width,
             height,
@@ -180,7 +180,7 @@ impl Drop for Frames {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::chat::{decode_lottie, decode_lottie_at, decode_picture, decode_preview};
+    use crate::decoders::{decode_lottie, decode_lottie_at, decode_picture, decode_preview};
 
     const STICKER: &[u8] = include_bytes!("../../../testing/fixtures/sticker.json");
 
