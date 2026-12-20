@@ -105,10 +105,12 @@ binary at about twice the cold build time. Use them for builds people run.
 The `measure` profile optimizes like release, without LTO and with many
 codegen units so it builds quickly, keeps symbols and builds incrementally. Use it for
 [measurements](measurements/README.md) and profiling: `cargo build --profile
-measure`. The `fast` profile has the same settings in a target folder of its
-own, `target/fast/`. Use it for tests, local runs and checks: `cargo build
---profile fast` or `cargo test --profile fast`. Builds to measure then stay
-apart from the ones everyday work replaces.
+measure`. The `fast` profile builds in a target folder of its own,
+`target/fast/`, with the same settings except that the workspace's own crates
+build at opt-level 1; dependencies stay at 3. Use it for tests, local runs and
+checks: `cargo build --profile fast` or `cargo test --profile fast`. Builds to
+measure then stay apart from the ones everyday work replaces, and don't run
+the app's own code at opt-level 1.
 
 The Linux x86-64 Nix dev shell links Rust binaries with mold through Clang.
 

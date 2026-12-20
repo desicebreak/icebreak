@@ -234,6 +234,13 @@ lto = "off"
 strip = false
 incremental = true
 
-# The profile for tests, local runs and checks.
+# The profile for tests, local runs and checks. The workspace's own crates,
+# the ones an edit recompiles, build at opt-level 1, which takes much less
+# codegen time; dependencies, built once, stay at 3, so codecs, tract and the
+# renderer still run at full speed.
 [profile.fast]
 inherits = "measure"
+opt-level = 1
+
+[profile.fast.package."*"]
+opt-level = 3
