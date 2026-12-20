@@ -338,6 +338,8 @@ mod rust_engine;
 #[cfg(feature = "matrix-rust-webrtc")]
 mod rust_roster;
 #[cfg(feature = "matrix-rust-webrtc")]
+mod rust_screens;
+#[cfg(feature = "matrix-rust-webrtc")]
 mod rust_video;
 #[cfg(all(test, target_os = "linux"))]
 mod tests;

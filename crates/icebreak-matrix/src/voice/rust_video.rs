@@ -10,7 +10,7 @@ use std::thread::JoinHandle;
 
 use icebreak_discord_voice_net::rtp::Codec;
 use icebreak_livekit::{RemoteVideoTrack, VideoCodec};
-use icebreak_media::decode::Decoder;
+use icebreak_media::decode::{Decoder, Picture};
 use icebreak_model::picture::Feed;
 use matrix_rtc_livekit::Call;
 use matrix_rtc_media::MediaStreamKind;
@@ -72,7 +72,12 @@ impl Cameras {
                 let (feed, track) = (feed.clone(), track.clone());
                 std::thread::Builder::new()
                     .name("matrix-camera".into())
-                    .spawn(move || decode(&track, &feed))
+                    .spawn(move || {
+                        let mut sink = feed.sink();
+                        // One thread: a tile is small, and every thread
+                        // keeps frames of its own.
+                        decode(&track, 1, |picture| sink(&picture.i420()));
+                    })
                     .ok()
             };
             let sid = track.sid().to_owned();
@@ -112,11 +117,11 @@ impl Drop for Cameras {
     }
 }
 
-/// Decodes `track` into `feed` until its frames end. A decoder starts from
-/// a keyframe; one that fails goes, and the next keyframe is asked for.
-fn decode(track: &RemoteVideoTrack, feed: &Feed) {
+/// Decodes `track` on `threads` until its frames end, handing `show` each
+/// picture. A decoder starts from a keyframe; one that fails goes, and the
+/// next keyframe is asked for.
+pub(super) fn decode(track: &RemoteVideoTrack, threads: u32, mut show: impl FnMut(&Picture<'_>)) {
     let mut frames = track.frames();
-    let mut sink = feed.sink();
     let mut decoder: Option<Decoder> = None;
     loop {
         let frame = match frames.blocking_recv() {
@@ -139,12 +144,10 @@ fn decode(track: &RemoteVideoTrack, feed: &Feed) {
                 track.request_keyframe();
                 continue;
             }
-            // One thread: a tile is small, and every thread keeps frames
-            // of its own.
-            match Decoder::with_threads(codec, 1) {
+            match Decoder::with_threads(codec, threads) {
                 Ok(started) => decoder = Some(started),
                 Err(error) => {
-                    tracing::warn!(%error, "could not decode a camera");
+                    tracing::warn!(%error, "could not decode a received video");
                     return;
                 }
             }
@@ -153,10 +156,10 @@ fn decode(track: &RemoteVideoTrack, feed: &Feed) {
             continue;
         };
         match running.decode(&frame.data) {
-            Ok(Some(picture)) => sink(&picture.i420()),
+            Ok(Some(picture)) => show(&picture),
             Ok(None) => {}
             Err(error) => {
-                tracing::debug!(%error, "dropped a camera's decoder");
+                tracing::debug!(%error, "dropped a received video's decoder");
                 decoder = None;
                 track.request_keyframe();
             }

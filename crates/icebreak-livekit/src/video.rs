@@ -182,6 +182,14 @@ impl RemoteVideoTrack {
                     disabled: size.is_none(),
                     width,
                     height,
+                    // Without a size the server goes by quality, low by
+                    // default, which a one-layer track like a screen
+                    // share doesn't have: it would send nothing.
+                    quality: if (width, height) == (0, 0) {
+                        proto::VideoQuality::High as i32
+                    } else {
+                        proto::VideoQuality::Low as i32
+                    },
                     ..Default::default()
                 },
             ))

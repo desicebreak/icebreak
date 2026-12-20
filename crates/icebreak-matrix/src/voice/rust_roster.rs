@@ -119,7 +119,7 @@ impl Roster {
         people: &[matrix_rtc_media::Participant],
         state: &State,
         speaking: &HashSet<String>,
-        cameras: &Cameras,
+        (cameras, remote): (&Cameras, &Remote),
         now: Instant,
     ) -> Vec<Participant> {
         let mut participants: Vec<Participant> = people
@@ -147,7 +147,11 @@ impl Roster {
                 connected: person.is_local || !self.absent_since.contains_key(&person.member_id),
                 problem: None,
                 avatar: None,
-                streaming: false,
+                // Shared, whether or not it's watched.
+                streaming: !person.is_local
+                    && self.identity(&person.member_id).is_some_and(|identity| {
+                        remote.is_published(identity, MediaStreamKind::ScreenShare)
+                    }),
                 video: self.camera(person, cameras),
             })
             .collect();
@@ -205,7 +209,13 @@ mod tests {
         roster.update(&people, &remote, start);
         let shown = |roster: &Roster, at| {
             roster
-                .participants(&people, &State::default(), &HashSet::new(), &Cameras::new(remote.clone()), at)
+                .participants(
+                    &people,
+                    &State::default(),
+                    &HashSet::new(),
+                    (&Cameras::new(remote.clone()), &remote),
+                    at,
+                )
                 .into_iter()
                 .map(|participant| (participant.id, participant.connected))
                 .collect::<Vec<_>>()

@@ -1,17 +1,18 @@
-//! A joined call on the pure-Rust engine (`matrix-rust-webrtc`): audio only.
+//! A joined call on the pure-Rust engine (`matrix-rust-webrtc`).
 //!
 //! The microphone and speakers are Icebreak's own streams (`icebreak-audio`),
 //! not libwebrtc's audio device module: a thread reads the microphone 10 ms at
-//! a time into the published track, and another mixes every remote track's
-//! frames, which the engine has already put in order and concealed, onto the
-//! speakers. The microphone runs through the same chain as Discord's, in
+//! a time into the published track, and another mixes every remote
+//! microphone's frames, and each watched share's sound, which the engine has
+//! already put in order and concealed, onto the speakers. The microphone runs through the same chain as Discord's, in
 //! the same order and with the same settings (`icebreak_audio::microphone`):
 //! WebRTC's echo cancellation (against what that mix played), the chosen
 //! noise suppression, WebRTC's gain control, Icebreak's leveling and volume,
 //! and the voice gate or the push-to-talk keys. While the gate is shut the
 //! track sends silence, so its RTP clock and the listeners' buffers keep
-//! running. Everyone else's cameras show through `rust_video`; this engine
-//! doesn't send video or show screen shares yet.
+//! running. Who has a tile is `rust_roster`'s; everyone else's cameras show
+//! through `rust_video`, and their screen shares through `rust_screens`.
+//! This engine doesn't send video yet.
 use std::{
     collections::VecDeque,
     sync::{
@@ -47,8 +48,12 @@ const PLAYED_WAITING: usize = 8;
 const MOST_WAITING: usize = FRAME * 5;
 const STREAM_NAME: &str = "Icebreak voice";
 
-/// Each remote speaker's decoded audio, waiting to be mixed.
-type Voices = Arc<Mutex<HashMap<String, VecDeque<i16>>>>;
+/// Each remote microphone's and watched share's decoded audio, by member
+/// and kind, waiting to be mixed.
+type Voices = Arc<Mutex<HashMap<Heard, VecDeque<i16>>>>;
+type Heard = (String, MediaStreamKind);
+/// What mixes each into the speakers.
+type Listening = HashMap<Heard, tokio::task::JoinHandle<()>>;
 /// What the speakers played, 20 ms a frame, for the microphone's echo
 /// canceller; whichever microphone thread is running holds it.
 type Played = Arc<Mutex<Receiver<Vec<i16>>>>;
@@ -113,10 +118,12 @@ async fn run(
     let mut roster = call.subscribe_participants();
     let mut events = call.subscribe_call_events();
     let mut speaking = HashSet::new();
-    let mut listening: HashMap<String, tokio::task::JoinHandle<()>> = HashMap::new();
+    let mut listening = Listening::new();
     let mut cameras = super::rust_video::Cameras::new(remote.clone());
     let (tracks_changed, sizes) = (cameras.changed(), Arc::clone(&cameras.sizes));
     let mut shown = super::rust_roster::Roster::new();
+    let mut screens = super::rust_screens::Screens::new(remote.clone());
+    let screen_shown = Arc::clone(&screens.shown);
     state.phase = Phase::Connected;
     state.end_to_end = true;
     state.can_film = false;
@@ -124,20 +131,22 @@ async fn run(
         let people = roster.borrow_and_update().clone();
         // A stream that started before this loop subscribed to events (while
         // the microphone was published, say) shows in the roster instead.
+        screens.follow(call, &people);
         for person in people.iter().filter(|person| !person.is_local) {
-            let speaks = person
-                .streams
-                .iter()
-                .any(|stream| stream.kind == MediaStreamKind::Microphone);
-            if speaks && !listening.contains_key(&person.member_id) {
-                attach(call, person.member_id.clone(), &mut listening, &voices);
+            for stream in &person.streams {
+                let heard = (person.member_id.clone(), stream.kind);
+                if hears(&heard, &screens) && !listening.contains_key(&heard) {
+                    attach(call, heard, &mut listening, &voices);
+                }
             }
         }
         let now = tokio::time::Instant::now();
         if shown.update(&people, &remote, now) {
             cameras.constrain_all(call, &shown.members());
         }
-        state.participants = shown.participants(&people, state, &speaking, &cameras, now);
+        state.participants =
+            shown.participants(&people, state, &speaking, (&cameras, &remote), now);
+        state.watching = screens.watching(&state.participants);
         let departure = shown.next_departure(now);
         snapshots.send_replace(state.clone());
         tokio::select! {
@@ -147,7 +156,10 @@ async fn run(
                 if cameras.refresh() {
                     cameras.constrain_all(call, &shown.members());
                 }
+                screens.refresh();
             }
+            // A watched share showed its first picture.
+            () = screen_shown.notified() => {}
             // A camera's tile came into sight, went, or changed size.
             () = sizes.notified() => cameras.constrain_all(call, &shown.members()),
             // A member missing from the SFU's room for long loses their tile.
@@ -166,18 +178,20 @@ async fn run(
                 let _ = microphone.capture_audio(frame).await;
             }
             event = events.recv() => match event {
-                Ok(CallEvent::StreamStarted { member_id, kind: MediaStreamKind::Microphone }) => {
-                    if let Some(old) = listening.remove(&member_id) {
-                        old.abort();
+                Ok(CallEvent::StreamStarted { member_id, kind }) => {
+                    let heard = (member_id, kind);
+                    detach(&heard, &mut listening, &voices);
+                    if hears(&heard, &screens) {
+                        attach(call, heard, &mut listening, &voices);
                     }
-                    attach(call, member_id, &mut listening, &voices);
                 }
-                Ok(CallEvent::StreamStopped { member_id, kind: MediaStreamKind::Microphone })
-                | Ok(CallEvent::ParticipantLeft { member_id }) => {
-                    if let Some(task) = listening.remove(&member_id) {
-                        task.abort();
+                Ok(CallEvent::StreamStopped { member_id, kind }) => {
+                    detach(&(member_id, kind), &mut listening, &voices);
+                }
+                Ok(CallEvent::ParticipantLeft { member_id }) => {
+                    for kind in [MediaStreamKind::Microphone, MediaStreamKind::ScreenShareAudio] {
+                        detach(&(member_id.clone(), kind), &mut listening, &voices);
                     }
-                    locked(&voices).remove(&member_id);
                 }
                 Ok(CallEvent::ActiveSpeakers { speakers }) => {
                     speaking = speakers.into_iter().map(|speaker| speaker.member_id).collect();
@@ -227,8 +241,19 @@ async fn run(
                     Chosen::write(remembered, state);
                 }
                 Some(Command::Camera(id)) => state.camera = Some(id),
-                Some(Command::Video(true) | Command::GoLive { .. } | Command::Watch(_)) => {
-                    state.error = Some("Sending video and watching streams aren't available on this build's voice engine yet.".into());
+                Some(Command::Watch(member)) => {
+                    let watched = shown.identity(&member).map(|identity| screens.watch(call, &member, identity));
+                    if let Some(Err(error)) = watched {
+                        tracing::warn!(error = format!("{error:#}"), "could not watch a screen share");
+                        state.error = Some("Could not show the stream.".into());
+                    }
+                }
+                Some(Command::StopWatching(member)) => {
+                    screens.stop(call, &member);
+                    detach(&(member, MediaStreamKind::ScreenShareAudio), &mut listening, &voices);
+                }
+                Some(Command::Video(true) | Command::GoLive { .. }) => {
+                    state.error = Some("Sending video isn't available on this build's voice engine yet.".into());
                 }
                 Some(_) => {}
             },
@@ -263,32 +288,44 @@ async fn publish(call: &Call, channels: u16, muted: bool) -> Result<Arc<dyn Loca
 }
 
 /// Starts mixing one person's microphone, if the engine has subscribed it.
-fn attach(
-    call: &Call,
-    member: String,
-    listening: &mut HashMap<String, tokio::task::JoinHandle<()>>,
-    voices: &Voices,
-) {
+fn attach(call: &Call, heard: Heard, listening: &mut Listening, voices: &Voices) {
     let Some(stream) = call
-        .remote_track(&member, MediaStreamKind::Microphone)
+        .remote_track(&heard.0, heard.1)
         .and_then(|track| track.audio_frames())
     else {
         return;
     };
-    tracing::debug!(member, "hearing a microphone");
-    let task = tokio::spawn(listen(member.clone(), stream, Arc::clone(voices)));
-    listening.insert(member, task);
+    tracing::debug!(member = heard.0, kind = ?heard.1, "hearing a stream");
+    let task = tokio::spawn(listen(heard.clone(), stream, Arc::clone(voices)));
+    listening.insert(heard, task);
 }
 
-/// Moves one person's decoded frames to the mix as they come.
+/// Whether to mix `heard`: a microphone, or a watched share's sound.
+fn hears((member, kind): &Heard, screens: &super::rust_screens::Screens) -> bool {
+    match kind {
+        MediaStreamKind::Microphone => true,
+        MediaStreamKind::ScreenShareAudio => screens.is_watched(member),
+        _ => false,
+    }
+}
+
+/// Stops mixing `heard`.
+fn detach(heard: &Heard, listening: &mut Listening, voices: &Voices) {
+    if let Some(task) = listening.remove(heard) {
+        task.abort();
+    }
+    locked(voices).remove(heard);
+}
+
+/// Moves one stream's decoded frames to the mix as they come.
 async fn listen(
-    member: String,
+    heard: Heard,
     mut stream: futures_util::stream::BoxStream<'static, AudioFrame>,
     voices: Voices,
 ) {
     while let Some(frame) = stream.next().await {
         let mut voices = locked(&voices);
-        let waiting = voices.entry(member.clone()).or_default();
+        let waiting = voices.entry(heard.clone()).or_default();
         // The speakers play one channel: a stereo voice is mixed down.
         let channels = frame.num_channels.max(1) as usize;
         waiting.extend(frame.data.chunks(channels).map(|sample| {

@@ -229,7 +229,9 @@ depacketize is dropped without failing the connection.
 
 `RemoteVideoTrack::set_view` sends LiveKit's `UpdateTrackSettings`: a size,
 which makes the server forward the simulcast layer nearest it, `(0, 0)` for
-its best, or `None` to pause the track. Encrypted frames are decrypted as
+its best (asked as high quality, since without a size the server goes by
+quality, low unless told, which a one-layer track doesn't have), or `None`
+to pause the track. Encrypted frames are decrypted as
 LiveKit's cryptor makes them: H264 keeps everything up to its first slice's
 NAL header and one byte more in the clear, and RBSP-escapes the ciphertext,
 which is unescaped before decrypting; AV1 keeps nothing. Encrypted H265
@@ -320,10 +322,27 @@ tile, as on libwebrtc: a thread per camera starts at a keyframe, decodes
 each frame with the decoder Discord's watched streams use
 (`icebreak_media::decode`, H264, H265 or AV1) into the tile's `Feed`, and
 on a gap or a decoding error drops the decoder and asks for a keyframe.
-The track's view follows the tile's size. Sending video, sharing the screen
-and watching a remote screen share report that this engine can't yet;
-screen shares arrive in the registry, but Matrix calls on either engine
-don't offer watching them yet.
+The track's view follows the tile's size.
+
+A remote screen share is watched as Discord's Go Live streams are
+(`voice/rust_screens.rs`): its person's tile is `streaming` while they
+publish one, which the window offers as a stream tile with Watch stream,
+and only a watched share is received. Each member's share and its sound
+are turned off (`enabled: false`) as they join, which the transport turns
+into unsubscribing them; Watch turns them on, so the server subscribes
+them, and Stop watching turns them off again. A watched share decodes on a
+thread of its own, with the same decoder, into a `Frames` like a stream
+worker's, made RGBA at the size the window draws it (at most 1920×1080),
+and not made at all while the window doesn't take its pictures; the
+window shows it in its stream tile, full screen and popped out as it does
+Discord's. Its sound joins the speakers' mix while it's watched. Sending
+video and sharing the screen report that this engine can't yet.
+
+The LiveKit SDK's libwebrtc publisher, which Matrix calls run with
+dynacast, announces a one-layer video track as low quality but takes its
+encoding for high, and turns it off when the server asks for low only: a
+screen share it publishes without simulcast reaches no one, on either
+engine. The tests' publisher shares in simulcast layers.
 
 ## What is missing
 
@@ -346,8 +365,7 @@ don't offer watching them yet.
   ICE restarts with it. Joining is 90 to 125 ms to published on the local
   stack now, with both handshakes at once.
 - **Stats**: only packets received per track.
-- **Sending video in the program**, which needs the hardware layer above,
-  and watching screen shares.
+- **Sending video in the program**, which needs the hardware layer above.
 - **VP8**: Element Call and the LiveKit SDK publish cameras in VP8 unless
   told otherwise, and this engine receives no VP8, so those cameras don't
   show.
@@ -391,7 +409,9 @@ cargo test --profile fast -p icebreak-livekit --test live_libwebrtc -- --ignored
 # A camera libwebrtc publishes in H264 with simulcast, in the clear and
 # encrypted under a shared key: a keyframe with its parameter sets first,
 # frames after it, a keyframe within a second for a listener joining
-# later, and the smallest layer for a 320×180 view.
+# later, and the smallest layer for a 320×180 view; and a screen share, one
+# layer, whose frames end when it's unsubscribed and come again when it's
+# subscribed.
 cargo test --profile fast -p icebreak-livekit --test live_video -- --ignored --nocapture
 # A stereo track from one engine to another: 440 Hz on the left and 550 Hz
 # on the right must arrive in two channels, each tone in its own.
@@ -412,6 +432,10 @@ scripts/test-voice --fast --matrix-rust-webrtc
 # an encrypted H264 camera; Alice's voice worker shows it in Bob's tile,
 # decoded at most 320×180 once the tile is that size.
 cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc rust_engine_shows_a_remote_camera -- --ignored --nocapture
+# Bob shares his screen instead (ICEBREAK_TEST_FILM_SOURCE=screen): Alice's
+# voice worker offers it, unsubscribed, shows it once she watches, and
+# again after she stops and watches again.
+cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc rust_engine_watches_a_screen_share -- --ignored --nocapture
 # Bob's process killed mid-call: his tile goes once the SFU lets him go,
 # though his membership stands.
 cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc a_crashed_participant_loses_their_tile -- --ignored --nocapture

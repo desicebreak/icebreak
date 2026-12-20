@@ -277,6 +277,7 @@ impl TransportConnection for RustConnection {
     ) -> Result<(), TransportError> {
         let wanted = resolved.demand != StreamDemand::Off;
         if let Some(sid) = self.remote.want(identity, kind, wanted) {
+            tracing::debug!(identity, ?kind, sid, wanted, "subscription");
             self.room.set_subscribed(&sid, wanted).await;
         }
         if wanted {
@@ -343,7 +344,9 @@ async fn translate(
                 sid,
                 source,
             } => {
-                if remote.published(identity, stream_kind(source), sid.clone()) {
+                let kind = stream_kind(source);
+                tracing::debug!(identity, ?kind, sid, "published");
+                if remote.published(identity, kind, sid.clone()) {
                     room.set_subscribed(&sid, false).await;
                 }
                 continue;
@@ -372,6 +375,7 @@ async fn translate(
             }
             RoomEvent::VideoSubscribed { track } => {
                 let kind = stream_kind(track.source());
+                tracing::debug!(identity = track.participant(), ?kind, sid = track.sid(), "video subscribed");
                 if remote.is_declined(track.participant(), kind) {
                     room.set_subscribed(track.sid(), false).await;
                     continue;

@@ -482,7 +482,7 @@ fn persistent_encrypted_voice_and_native_audio() {
 }
 
 #[cfg(feature = "matrix-rust-webrtc")]
-mod camera;
+mod video;
 mod participants;
 mod stress;
 

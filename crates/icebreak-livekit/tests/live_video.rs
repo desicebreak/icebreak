@@ -12,13 +12,14 @@
 //! its parameter sets, and frames after it; a listener joining later must
 //! get a keyframe within a second, which it asks for; and asking for the
 //! track at 320×180 must bring the smallest layer, a fraction of the bytes.
-//! `ICEBREAK_LIVEKIT_URL`, `_KEY` and `_SECRET` point it at another server.
+//! A screen share, one layer, must stop when unsubscribed and come again
+//! when subscribed. `ICEBREAK_LIVEKIT_URL`, `_KEY` and `_SECRET` point it at another server.
 
 use std::sync::Arc;
 use std::time::Duration;
 
 use icebreak_livekit::{
-    ConnectOptions, EncodedFrame, KeyRing, RemoteVideoTrack, Room as RustRoom, RoomEvent,
+    ConnectOptions, EncodedFrame, KeyRing, RemoteVideoTrack, Room as RustRoom, RoomEvent, RoomEvents,
     VideoCodec,
 };
 use livekit::e2ee::key_provider::{KeyDerivationAlgorithm, KeyProvider, KeyProviderOptions};
@@ -77,19 +78,100 @@ async fn rust_engine_receives_libwebrtc_h264_encrypted() {
     receives("encrypted", true).await;
 }
 
-async fn receives(name: &str, encrypted: bool) {
-    let _ = tracing_subscriber::fmt()
-        .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
-        .try_init();
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs a LiveKit server: scripts/test-stack up"]
+async fn rust_engine_unsubscribes_and_subscribes_a_screen_share() {
+    let (url, room) = room("share").await;
+    let (sharer, filming) = film(&url, &room, false, TrackSource::Screenshare).await;
+    let (watcher, mut events) =
+        RustRoom::connect(&url, &token(&room, "watcher"), ConnectOptions::default())
+            .await
+            .expect("the Rust engine joins");
+    let track = subscribed(&mut events).await;
+    // The best it has: the one layer.
+    track.set_view(Some((0, 0))).await;
+    let mut frames = track.frames();
+    assert!(next(&mut frames, Duration::from_secs(10)).await.keyframe);
+    bytes_per_second(&mut frames).await;
+    println!("watching the share");
+
+    watcher.set_subscribed(track.sid(), false).await;
+    timeout(Duration::from_secs(10), async {
+        loop {
+            match events.recv().await.expect("room events") {
+                RoomEvent::TrackUnsubscribed { sid, .. } if sid == track.sid() => break,
+                other => println!("watcher: {other:?}"),
+            }
+        }
+    })
+    .await
+    .expect("the share is unsubscribed");
+    // Its frames end.
+    timeout(Duration::from_secs(5), async {
+        while !matches!(
+            frames.recv().await,
+            Err(broadcast::error::RecvError::Closed)
+        ) {}
+    })
+    .await
+    .expect("the share's frames end");
+
+    let started = Instant::now();
+    watcher.set_subscribed(track.sid(), true).await;
+    let again = subscribed(&mut events).await;
+    assert_eq!(again.sid(), track.sid());
+    again.set_view(Some((0, 0))).await;
+    let mut frames = again.frames();
+    assert!(next(&mut frames, Duration::from_secs(10)).await.keyframe);
+    println!("subscribed again: first frame after {:?}", started.elapsed());
+    bytes_per_second(&mut frames).await;
+
+    filming.abort();
+    watcher.close().await;
+    let _ = sharer.close().await;
+}
+
+/// A new room on the server at `ICEBREAK_LIVEKIT_URL`, and that URL.
+async fn room(name: &str) -> (String, String) {
     let url = setting("ICEBREAK_LIVEKIT_URL", "ws://localhost:17880");
     let room = format!("rust-webrtc-{}-video-{name}", std::process::id());
     RoomClient::with_api_key(&url.replacen("ws", "http", 1), &key(), &secret())
         .create_room(&room, CreateRoomOptions::default())
         .await
         .expect("the test room");
+    (url, room)
+}
 
-    // libwebrtc films.
+/// The next video track subscribed.
+async fn subscribed(events: &mut RoomEvents) -> RemoteVideoTrack {
+    timeout(Duration::from_secs(20), async {
+        loop {
+            match events.recv().await.expect("room events") {
+                RoomEvent::VideoSubscribed { track } => break track,
+                other => println!("watcher: {other:?}"),
+            }
+        }
+    })
+    .await
+    .expect("the video is subscribed")
+}
+
+/// libwebrtc joins `room` and publishes a moving picture as `kind` in
+/// H264: a camera in three simulcast layers, a screen in one.
+async fn film(
+    url: &str,
+    room: &str,
+    encrypted: bool,
+    kind: TrackSource,
+) -> (LkRoom, tokio::task::JoinHandle<()>) {
+    let _ = tracing_subscriber::fmt()
+        .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
+        .try_init();
     let mut lk_options = RoomOptions::default();
+    // As Matrix calls publish: the server pauses layers no one watches. Not
+    // for one layer: this SDK announces it as low but takes it for high,
+    // and turns it off when the server asks for low only.
+    lk_options.dynacast = kind == TrackSource::Camera;
     if encrypted {
         let key_options = KeyProviderOptions {
             key_derivation_algorithm: KeyDerivationAlgorithm::HKDF,
@@ -100,7 +182,7 @@ async fn receives(name: &str, encrypted: bool) {
             key_provider: KeyProvider::with_shared_key(key_options, SHARED_KEY.to_vec()),
         });
     }
-    let (camera, _camera_events) = LkRoom::connect(&url, &token(&room, "camera"), lk_options)
+    let (camera, _camera_events) = LkRoom::connect(url, &token(room, "camera"), lk_options)
         .await
         .expect("libwebrtc joins");
     let source = NativeVideoSource::new(
@@ -117,14 +199,14 @@ async fn receives(name: &str, encrypted: bool) {
         .publish_track(
             LocalTrack::Video(track),
             TrackPublishOptions {
-                source: TrackSource::Camera,
+                source: kind,
                 video_codec: LkCodec::H264,
-                simulcast: true,
+                simulcast: kind == TrackSource::Camera,
                 ..Default::default()
             },
         )
         .await
-        .expect("libwebrtc publishes its camera");
+        .expect("libwebrtc publishes its video");
     let filming = tokio::spawn(async move {
         let mut tick = tokio::time::interval(Duration::from_millis(33));
         for count in 0..u32::MAX {
@@ -137,6 +219,12 @@ async fn receives(name: &str, encrypted: bool) {
             });
         }
     });
+    (camera, filming)
+}
+
+async fn receives(name: &str, encrypted: bool) {
+    let (url, room) = room(name).await;
+    let (camera, filming) = film(&url, &room, encrypted, TrackSource::Camera).await;
 
     // The Rust engine watches.
     let keys = encrypted.then(|| {
@@ -151,16 +239,7 @@ async fn receives(name: &str, encrypted: bool) {
     let (watcher, mut events) = RustRoom::connect(&url, &token(&room, "watcher"), options)
         .await
         .expect("the Rust engine joins");
-    let track = timeout(Duration::from_secs(20), async {
-        loop {
-            match events.recv().await.expect("room events") {
-                RoomEvent::VideoSubscribed { track } => break track,
-                other => println!("watcher: {other:?}"),
-            }
-        }
-    })
-    .await
-    .expect("the camera is subscribed");
+    let track = subscribed(&mut events).await;
 
     let mut frames = track.frames();
     let first = next(&mut frames, Duration::from_secs(10)).await;
