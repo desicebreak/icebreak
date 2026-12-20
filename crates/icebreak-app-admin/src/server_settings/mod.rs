@@ -54,12 +54,14 @@ pub trait ServerSettingsQueries {
     fn settings_channels(&self, server: &str, voice: bool) -> Vec<(String, String)>;
 }
 
+mod actions;
 mod audit_log;
 mod bans;
 mod boost;
 mod engagement;
 mod expressions;
 mod extras;
+mod helpers;
 mod ownership;
 mod people_input;
 mod permissions;
@@ -67,10 +69,8 @@ mod profile;
 mod role_input;
 mod roles;
 mod safety;
-mod soundboard;
-mod actions;
-mod helpers;
 mod saving;
+mod soundboard;
 
 use helpers::ServerSettingsHelpers;
 
