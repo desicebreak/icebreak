@@ -1,6 +1,7 @@
 //! Emoji and Stickers, as Discord's server settings have them: the
 //! (the behaviour is in the admin area; this file holds the types)
 
+#[cfg(feature = "discord")]
 use super::*;
 use crate::chat::{GuildSettings, PickedPicture, ServerEmoji, ServerSticker, StickerForm};
 

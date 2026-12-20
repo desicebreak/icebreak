@@ -87,6 +87,7 @@ pub trait DiscordAccountActions {
     fn forget_discord(&mut self) -> Vec<Effect>;
 }
 
+#[cfg(feature = "discord")]
 trait DiscordAccountHelpers {
     /// Fetches every server's icon into the disk cache ahead of the sticker
     /// and emoji pickers, whose rails show them all: each is a small picture,
@@ -1108,6 +1109,7 @@ impl DiscordAccountActions for Application {
     }
 }
 
+#[cfg(feature = "discord")]
 impl DiscordAccountHelpers for Application {
     #[cfg(feature = "discord")]
     fn prefetch_server_icons(&mut self) -> Option<Effect> {

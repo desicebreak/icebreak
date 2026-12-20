@@ -16,7 +16,9 @@
 use crate::application::conversation::prelude::*;
 use crate::application::state::commands::{CommandTarget, SlashCommand};
 use crate::application::*;
-use crate::chat::{CommandIndex, CommandRun};
+#[cfg(feature = "discord")]
+use crate::chat::CommandIndex;
+use crate::chat::CommandRun;
 
 /// What the window asks of this area.
 pub trait CommandsQueries {

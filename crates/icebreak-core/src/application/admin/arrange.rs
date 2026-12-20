@@ -2,9 +2,13 @@
 //! channel list, as Discord's client has it: who may drag what, where a
 //! drop on a row lands, and the positions Discord is asked for.
 
+#[cfg(feature = "discord")]
 use crate::application::admin::prelude::*;
-use crate::application::state::arrange::{Landing, MoveSync};
+use crate::application::state::arrange::Landing;
+#[cfg(feature = "discord")]
+use crate::application::state::arrange::MoveSync;
 use crate::application::*;
+#[cfg(feature = "discord")]
 use crate::chat::ChannelPlacement;
 #[cfg(feature = "discord")]
 use crate::chat::Permission;
@@ -53,6 +57,7 @@ pub trait ArrangeActions {
     fn answer_move_sync(&mut self, sync: Option<bool>) -> Vec<Effect>;
 }
 
+#[cfg(feature = "discord")]
 trait ArrangeHelpers {
     /// [`Self::draggable`], by the channel's or category's id in `server`.
     #[cfg(feature = "discord")]
@@ -209,6 +214,7 @@ impl ArrangeActions for Application {
     }
 }
 
+#[cfg(feature = "discord")]
 impl ArrangeHelpers for Application {
     #[cfg(feature = "discord")]
     fn drags(&self, server: &MarkedServer, kinds: &Kinds<'_>, id: &str) -> bool {

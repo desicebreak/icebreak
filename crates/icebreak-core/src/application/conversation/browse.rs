@@ -8,7 +8,9 @@
 //! follows all the others. The rows are kept only while it shows.
 
 use crate::application::conversation::prelude::*;
-use crate::application::state::browse::{BrowseChannels, BrowsedChannel, BrowsedKind};
+#[cfg(feature = "discord")]
+use crate::application::state::browse::BrowsedKind;
+use crate::application::state::browse::{BrowseChannels, BrowsedChannel};
 use crate::application::*;
 
 #[doc(hidden)]

@@ -5,12 +5,14 @@
 //! messages' controls can still be used.
 
 use crate::application::conversation::prelude::*;
+#[cfg(all(test, feature = "discord"))]
+use crate::application::state::interactions::interaction_nonce;
 use crate::application::state::interactions::{
     CHECKBOX, CHECKBOX_GROUP, FILE_UPLOAD, InteractionModal, MOST_FILES, ModalField, NO_ANSWER,
     Pending, RADIO_GROUP, SelectChoice, SelectMenu, TEXT_INPUT, select_kind,
 };
 #[cfg(test)]
-use crate::application::state::interactions::{TEXT_DISPLAY, UNSUPPORTED, interaction_nonce};
+use crate::application::state::interactions::{TEXT_DISPLAY, UNSUPPORTED};
 use crate::application::*;
 use crate::chat::Interaction;
 use serde_json::Value;
