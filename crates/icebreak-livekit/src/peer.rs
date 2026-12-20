@@ -17,7 +17,7 @@ use str0m::format::Codec;
 use str0m::media::{Direction, Frequency, MediaKind, MediaTime, Mid};
 use str0m::net::{Protocol, Receive};
 use str0m::{Candidate, Event, IceConnectionState, Input, Output, Rtc, RtcConfig};
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{mpsc, oneshot, watch};
 use tracing::{debug, trace, warn};
 
 use crate::Error;
@@ -59,6 +59,11 @@ pub(crate) enum Command {
         mid: Mid,
         reply: oneshot::Sender<Result<Option<String>, Error>>,
     },
+    /// Offer new ICE credentials, keeping the local candidates: the
+    /// publisher's half of resuming a session.
+    IceRestart {
+        reply: oneshot::Sender<Result<String, Error>>,
+    },
     /// Apply the server's answer to the last offer.
     AcceptAnswer {
         sdp: String,
@@ -82,7 +87,10 @@ pub(crate) enum PeerEvent {
     /// A local candidate gathered, to trickle to the server.
     LocalCandidate(Candidate),
     Connected,
+    /// ICE lost the server; resuming the session restarts it.
     Disconnected,
+    /// The connection broke for good: str0m gave up on it.
+    Failed,
     /// The remote side offered an m-line, or reused one for another track.
     /// `track_id` is its msid track id, which LiveKit sets to the track's sid.
     MediaAdded {
@@ -105,6 +113,8 @@ pub(crate) enum PeerEvent {
 /// A running peer connection.
 pub(crate) struct Peer {
     commands: mpsc::Sender<Command>,
+    /// Whether ICE is connected right now.
+    ice: watch::Receiver<bool>,
 }
 
 impl Peer {
@@ -127,8 +137,23 @@ impl Peer {
             .enable_h264(true)
             .build(Instant::now());
         let (commands, receiver) = mpsc::channel(64);
-        tokio::spawn(drive(role, rtc, net, receiver, events));
-        Ok(Self { commands })
+        let (ice_sender, ice) = watch::channel(false);
+        let driver = Driver {
+            role,
+            rtc,
+            events,
+            ice: ice_sender,
+            pending: None,
+            channels_opened: false,
+            offered: HashMap::new(),
+        };
+        tokio::spawn(drive(driver, net, receiver));
+        Ok(Self { commands, ice })
+    }
+
+    /// Follows whether ICE is connected.
+    pub(crate) fn ice(&self) -> watch::Receiver<bool> {
+        self.ice.clone()
     }
 
     /// A sender for commands that need no answer, such as frames.
@@ -155,6 +180,7 @@ struct Driver {
     role: Role,
     rtc: Rtc,
     events: mpsc::UnboundedSender<(Role, PeerEvent)>,
+    ice: watch::Sender<bool>,
     pending: Option<SdpPendingOffer>,
     channels_opened: bool,
     /// The msid track id last seen on each m-line the remote side offered.
@@ -168,21 +194,8 @@ enum Woke {
     Timeout,
 }
 
-async fn drive(
-    role: Role,
-    rtc: Rtc,
-    mut net: Net,
-    mut commands: mpsc::Receiver<Command>,
-    events: mpsc::UnboundedSender<(Role, PeerEvent)>,
-) {
-    let mut driver = Driver {
-        role,
-        rtc,
-        events,
-        pending: None,
-        channels_opened: false,
-        offered: HashMap::new(),
-    };
+async fn drive(mut driver: Driver, mut net: Net, mut commands: mpsc::Receiver<Command>) {
+    let role = driver.role;
     // The ICE agent keeps no clock until its first timeout: without this,
     // an answering peer never starts its checks.
     if let Err(error) = driver.rtc.handle_input(Input::Timeout(Instant::now())) {
@@ -231,7 +244,8 @@ impl Driver {
                 Ok(Output::Event(event)) => self.event(event),
                 Err(error) => {
                     warn!(role = ?self.role, %error, "peer connection failed");
-                    let _ = self.events.send((self.role, PeerEvent::Disconnected));
+                    self.ice.send_replace(false);
+                    let _ = self.events.send((self.role, PeerEvent::Failed));
                     return None;
                 }
             }
@@ -277,7 +291,16 @@ impl Driver {
         let role = self.role;
         let event = match event {
             Event::Connected => PeerEvent::Connected,
-            Event::IceConnectionStateChange(IceConnectionState::Disconnected) => {
+            Event::IceConnectionStateChange(state) => {
+                debug!(?role, ?state, "ICE state");
+                let connected = matches!(
+                    state,
+                    IceConnectionState::Connected | IceConnectionState::Completed
+                );
+                self.ice.send_replace(connected);
+                if state != IceConnectionState::Disconnected {
+                    return;
+                }
                 PeerEvent::Disconnected
             }
             // Offers are scanned whole in `accept_offer` instead: LiveKit
@@ -294,10 +317,6 @@ impl Driver {
                 // LiveKit's data packets (user data, transcriptions, RPC);
                 // nothing in a call reads them yet.
                 trace!(?role, bytes = data.data.len(), "data channel message");
-                return;
-            }
-            Event::IceConnectionStateChange(state) => {
-                debug!(?role, ?state, "ICE state");
                 return;
             }
             other => {
@@ -324,6 +343,16 @@ impl Driver {
                     offer.to_sdp_string()
                 });
                 let _ = reply.send(Ok(offer));
+            }
+            Command::IceRestart { reply } => {
+                let mut api = self.rtc.sdp_api();
+                api.ice_restart(true);
+                let offer = api.apply().map(|(offer, pending)| {
+                    self.pending = Some(pending);
+                    offer.to_sdp_string()
+                });
+                let _ = reply
+                    .send(offer.ok_or_else(|| Error::Protocol("nothing to restart".to_owned())));
             }
             Command::AcceptAnswer { sdp, reply } => {
                 let _ = reply.send(self.accept_answer(&sdp));

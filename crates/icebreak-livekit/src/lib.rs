@@ -20,6 +20,7 @@ mod engine;
 mod error;
 mod net;
 mod peer;
+mod resume;
 mod room;
 mod signal;
 mod track;

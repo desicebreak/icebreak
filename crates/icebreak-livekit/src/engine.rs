@@ -13,6 +13,7 @@ use tokio::sync::mpsc;
 use tracing::{debug, info, warn};
 
 use crate::peer::{Command, Peer, PeerEvent, Role};
+use crate::resume::Resuming;
 use crate::room::{ConnectOptions, RoomEvent, Shared, Speaker, lock};
 use crate::signal::parse_candidate;
 use crate::track::{Packets, RemoteAudioTrack, TrackSource};
@@ -30,6 +31,15 @@ struct TrackState {
     muted: bool,
     /// Published with LiveKit's frame encryption.
     encrypted: bool,
+}
+
+/// What a signal message or a peer event asks of the room.
+enum Next {
+    Continue,
+    /// Resume the session, for this reason.
+    Resume(String),
+    /// End the room, for this reason.
+    End(String),
 }
 
 /// A subscribed m-line and the track on it.
@@ -81,25 +91,51 @@ impl Engine {
         for participant in others {
             self.update_participant(participant);
         }
+        let mut resuming: Option<Resuming> = None;
         let reason = loop {
-            tokio::select! {
+            let next = tokio::select! {
                 event = signal.recv() => match event {
-                    Some(SignalEvent::Message(message)) => {
-                        if let Some(reason) = self.signal(*message).await {
-                            break reason;
-                        }
-                    }
-                    Some(SignalEvent::Close(reason)) => break format!("signal closed: {reason}"),
-                    None => break "signal closed".to_owned(),
+                    Some(SignalEvent::Message(message)) => self.signal(*message).await,
+                    Some(SignalEvent::Close(reason)) => Next::Resume(format!("signal closed: {reason}")),
+                    None => Next::End("signal closed".to_owned()),
                 },
                 Some((role, event)) = peers.recv() => match event {
                     PeerEvent::LocalCandidate(candidate) => {
                         self.shared.gathered(role, candidate).await;
+                        Next::Continue
                     }
                     event => self.peer(role, event),
                 },
+                outcome = async { resuming.as_mut().expect("resuming").outcome().await },
+                    if resuming.is_some() =>
+                {
+                    resuming = None;
+                    match outcome {
+                        Ok(()) => {
+                            self.emit(RoomEvent::Reconnected);
+                            Next::Continue
+                        }
+                        Err(reason) => Next::End(reason),
+                    }
+                }
+            };
+            match next {
+                Next::Continue => {}
+                Next::End(reason) => break reason,
+                Next::Resume(reason) if self.shared.closed() => break reason,
+                // A resume restarting the signal closes the old connection.
+                Next::Resume(_) if resuming.is_some() => {}
+                Next::Resume(reason) => {
+                    info!(reason, "resuming the session");
+                    self.emit(RoomEvent::Reconnecting);
+                    resuming = Some(Resuming::start(
+                        Arc::clone(&self.shared),
+                        self.subscriber.ice(),
+                    ));
+                }
             }
         };
+        drop(resuming);
         info!(reason, "left the room");
         let _ = self.subscriber.send(Command::Close).await;
         self.emit(RoomEvent::Disconnected { reason });
@@ -109,8 +145,8 @@ impl Engine {
         let _ = self.events.send(event);
     }
 
-    /// Handles one signal message; `Some` with a reason when the room ends.
-    async fn signal(&mut self, message: Response) -> Option<String> {
+    /// Handles one signal message.
+    async fn signal(&mut self, message: Response) -> Next {
         match message {
             Response::Offer(offer) => self.answer(offer).await,
             Response::Answer(answer) => match lock(&self.shared.answer).take() {
@@ -147,21 +183,36 @@ impl Engine {
                 self.emit(RoomEvent::ActiveSpeakers(speakers));
             }
             Response::Leave(leave) => {
-                return Some(format!(
-                    "the server ended the session ({:?})",
-                    leave.reason()
-                ));
+                use proto::leave_request::Action;
+                return match leave.action() {
+                    Action::Resume => {
+                        Next::Resume(format!("the server asked to resume ({:?})", leave.reason()))
+                    }
+                    // A full reconnect rejoins as a new participant: the
+                    // caller does that, with a new room.
+                    Action::Reconnect => Next::End(format!(
+                        "the server asked for a full reconnect ({:?})",
+                        leave.reason()
+                    )),
+                    Action::Disconnect => Next::End(format!(
+                        "the server ended the session ({:?})",
+                        leave.reason()
+                    )),
+                };
             }
             Response::Mute(mute) => debug!(sid = mute.sid, muted = mute.muted, "server mute"),
+            // The signal client keeps the token itself; neither it nor the
+            // room's TURN password belongs in a log.
+            Response::RefreshToken(_) | Response::RoomUpdate(_) | Response::PongResp(_) => {}
             other => debug!(?other, "unhandled signal message"),
         }
-        None
+        Next::Continue
     }
 
     async fn answer(&self, offer: proto::SessionDescription) {
         debug!(id = offer.id, "subscriber offer");
         tracing::trace!(sdp = offer.sdp, "subscriber offer SDP");
-        let sdp = offer.sdp;
+        let sdp = offer.sdp.clone();
         match self
             .subscriber
             .ask(|reply| Command::AcceptOffer { sdp, reply })
@@ -169,6 +220,7 @@ impl Engine {
         {
             Ok(sdp) => {
                 tracing::trace!(sdp, "subscriber answer SDP");
+                *lock(&self.shared.subscriber_sdp) = Some((offer.sdp, sdp.clone()));
                 self.shared
                     .signal
                     .send(Request::Answer(proto::SessionDescription {
@@ -262,12 +314,18 @@ impl Engine {
         }
     }
 
-    fn peer(&mut self, role: Role, event: PeerEvent) {
+    fn peer(&mut self, role: Role, event: PeerEvent) -> Next {
         match (role, event) {
             (_, PeerEvent::LocalCandidate(_)) => {}
             (Role::Subscriber, PeerEvent::Connected) => self.emit(RoomEvent::Connected),
             (role, PeerEvent::Connected) => debug!(?role, "connected"),
-            (role, PeerEvent::Disconnected) => warn!(?role, "peer connection lost"),
+            (role, PeerEvent::Disconnected) => {
+                warn!(?role, "peer connection lost");
+                return Next::Resume(format!("the {role:?} connection lost ICE"));
+            }
+            (role, PeerEvent::Failed) => {
+                return Next::End(format!("the {role:?} connection failed"));
+            }
             (
                 Role::Subscriber,
                 PeerEvent::MediaAdded {
@@ -280,7 +338,7 @@ impl Engine {
                 self.unsubscribe(mid);
                 if kind != MediaKind::Audio {
                     debug!(%mid, track_id, "video isn't received yet");
-                    return;
+                    return Next::Continue;
                 }
                 // LiveKit's msid is `PA_participant|TR_track TR_track`.
                 let sid = if track_id.starts_with("TR_") {
@@ -300,6 +358,7 @@ impl Engine {
             }
             (Role::Publisher, event) => debug!(?event, "publisher event"),
         }
+        Next::Continue
     }
 
     fn subscribe(&mut self, mid: Mid, sid: String) {

@@ -278,6 +278,8 @@ async fn translate(mut events: RoomEvents, sender: UnboundedSender<ConnectionEve
                     .collect(),
             },
             RoomEvent::Connected => continue,
+            RoomEvent::Reconnecting => ConnectionEvent::Reconnecting,
+            RoomEvent::Reconnected => ConnectionEvent::Reconnected,
             RoomEvent::Disconnected { reason } => ConnectionEvent::Closed { message: reason },
         };
         if sender.send(event).is_err() {

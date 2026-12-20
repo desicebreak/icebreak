@@ -89,6 +89,30 @@ its protocol and source address. `ConnectOptions::connectivity` turns kinds
 off, and `ConnectOptions::ice_servers` adds STUN or TURN servers to those
 LiveKit names.
 
+## Resuming
+
+When the signal connection closes, the server sends `Leave` with the
+`Resume` action, or a peer's ICE loses the server, the room resumes the
+session as LiveKit's clients do (`resume.rs`) and says so with
+`RoomEvent::Reconnecting`, then `Reconnected`. One attempt:
+
+1. reconnects the signal WebSocket with `reconnect=1` and the participant's
+   sid, so the server keeps the participant, its tracks and subscriptions;
+2. sends `SyncState`: the subscriber's last offer and answer, the published
+   tracks, and no subscription exceptions;
+3. restarts the publisher's ICE, if it has published: a new offer with new
+   credentials and the same candidates. The server restarts the
+   subscriber's ICE itself, with an offer the engine answers as any other;
+4. waits up to 15 s for both peers' ICE, checks the signal connection is
+   still up, and sends what the signal client queued meanwhile (mutes,
+   new tracks).
+
+Five attempts back off from 0 to 4.8 s. If all fail, or the server asks for
+a full reconnect (`Leave` with `Reconnect`) or ends the session, the room
+ends with `RoomEvent::Disconnected`: a full reconnect joins as a new
+participant, which is the caller's to do with a new room. The ICE servers in
+the reconnect response aren't used; the peers keep those from joining.
+
 ## Audio
 
 `Room::publish_audio` sends `AddTrack`, waits for `TrackPublished`, then
@@ -171,8 +195,8 @@ only, so nothing in the program uses this one yet.
   keyframe requests both ways.
 - **Connectivity**: host candidates on one interface; no TURN over TCP or
   TLS (`turns:`).
-- **Resilience**: no resume or full reconnect, no ICE restart; a closed
-  signal connection ends the room.
+- **Full reconnect**: a session that can't resume ends; the caller
+  rejoins.
 - **Single peer connection mode**, which saves the second ICE and DTLS
   handshake and about a second of joining.
 - **Playout**: no jitter buffer, loss concealment or FEC decoding; remote
@@ -199,7 +223,8 @@ nix shell nixpkgs#coturn --command turnserver -n --listening-ip=127.0.0.1 \
 ```sh
 # The engine and the libwebrtc path (the `livekit` crate) in one room:
 # each sends a tone and must hear the other's: in the clear, encrypted under
-# a shared key, over ICE-TCP alone, and through TURN alone.
+# a shared key, over ICE-TCP alone, through TURN alone, and again after the
+# engine's signal connection dropped and the session resumed.
 cargo test --profile fast -p icebreak-livekit --test live_libwebrtc -- --ignored --nocapture
 # Two disposable Matrix accounts through RustLiveKitTransport, with SFU tokens
 # from the authorisation service and media under per-participant keys.

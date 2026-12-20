@@ -1,7 +1,7 @@
 //! Joining a room, publishing, leaving.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -85,8 +85,13 @@ pub enum RoomEvent {
     ActiveSpeakers(Vec<Speaker>),
     /// The subscriber connection is up: remote media can flow.
     Connected,
-    /// The room is over: the server ended it, or the signal connection
-    /// broke. Resuming isn't implemented yet.
+    /// The signal connection or a peer connection broke, and the session
+    /// is resuming: media may pause.
+    Reconnecting,
+    /// The session resumed: the same participant, tracks and subscriptions.
+    Reconnected,
+    /// The room is over: the server ended it, asked for a full reconnect,
+    /// or resuming failed.
     Disconnected {
         reason: String,
     },
@@ -118,6 +123,8 @@ impl std::fmt::Debug for RoomEvent {
             }
             Self::ActiveSpeakers(speakers) => write!(f, "ActiveSpeakers({speakers:?})"),
             Self::Connected => f.write_str("Connected"),
+            Self::Reconnecting => f.write_str("Reconnecting"),
+            Self::Reconnected => f.write_str("Reconnected"),
             Self::Disconnected { reason } => write!(f, "Disconnected({reason})"),
         }
     }
@@ -137,6 +144,14 @@ pub(crate) struct Shared {
     /// Each peer's gathered candidates, by role, until it has negotiated.
     trickles: Mutex<[Trickles; 2]>,
     offer_id: AtomicU32,
+    /// The server's last subscriber offer and this side's answer, which
+    /// resuming reports back.
+    pub(crate) subscriber_sdp: Mutex<Option<(String, String)>>,
+    /// What this side publishes, which resuming reports back.
+    pub(crate) tracks: Mutex<Vec<(str0m::media::Mid, proto::TrackPublishedResponse)>>,
+    pub(crate) auto_subscribe: bool,
+    /// Set by [`Room::close`]: the signal closing then isn't a fault.
+    closed: AtomicBool,
 }
 
 /// One peer's local candidates: held until its first offer and answer,
@@ -210,6 +225,25 @@ impl Shared {
             .await;
     }
 
+    /// Whether the publisher has negotiated, so has a connection to restart.
+    pub(crate) fn has_published(&self) -> bool {
+        lock(&self.trickles)[Role::Publisher.index()].ready
+    }
+
+    pub(crate) fn closed(&self) -> bool {
+        self.closed.load(Ordering::Acquire)
+    }
+
+    /// Offers the publisher's new ICE credentials and applies the answer.
+    pub(crate) async fn restart_ice(&self) -> Result<(), Error> {
+        let _negotiation = self.negotiation.lock().await;
+        let offer = self
+            .publisher
+            .ask(|reply| Command::IceRestart { reply })
+            .await?;
+        self.negotiate(offer).await
+    }
+
     pub(crate) async fn set_muted(&self, sid: &str, muted: bool) {
         self.signal
             .send(Request::Mute(proto::MuteTrackRequest {
@@ -228,7 +262,9 @@ impl Shared {
         match offer {
             Some(sdp) => self.negotiate(sdp).await,
             None => Ok(()),
-        }
+        }?;
+        lock(&self.tracks).retain(|(published, _)| *published != mid);
+        Ok(())
     }
 }
 
@@ -286,6 +322,10 @@ impl Room {
             published: Mutex::new(HashMap::new()),
             trickles: Mutex::default(),
             offer_id: AtomicU32::new(0),
+            subscriber_sdp: Mutex::new(None),
+            tracks: Mutex::new(Vec::new()),
+            auto_subscribe: options.auto_subscribe,
+            closed: AtomicBool::new(false),
         });
         let (events, receiver) = mpsc::unbounded_channel();
         let engine = Engine::new(
@@ -349,11 +389,16 @@ impl Room {
         let (offer, mid) = shared
             .publisher
             .ask(|reply| Command::OfferAudio {
-                track_id: cid,
+                track_id: cid.clone(),
                 reply,
             })
             .await?;
         shared.negotiate(offer).await?;
+        let published = proto::TrackPublishedResponse {
+            cid,
+            track: Some(info.clone()),
+        };
+        lock(&shared.tracks).push((mid, published));
         Ok(LocalAudioTrack::new(
             info.sid,
             mid,
@@ -364,8 +409,16 @@ impl Room {
         ))
     }
 
+    /// Drops the signal connection as a network fault would, so the room
+    /// resumes the session: for tests.
+    #[doc(hidden)]
+    pub async fn simulate_signal_loss(&self) {
+        self.shared.signal.close().await;
+    }
+
     /// Leaves the room. Published tracks stop with it. Closing twice is fine.
     pub async fn close(&self) {
+        self.shared.closed.store(true, Ordering::Release);
         self.shared
             .signal
             .send(Request::Leave(proto::LeaveRequest {
