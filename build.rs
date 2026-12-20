@@ -7,9 +7,9 @@ fn main() -> io::Result<()> {
     println!("cargo:rerun-if-changed=build.rs");
     build_info();
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
-        println!("cargo:rerun-if-changed=packaging/windows/yapfast.rc");
-        println!("cargo:rerun-if-changed=packaging/windows/yapfast.manifest");
-        println!("cargo:rerun-if-changed=assets/icons/app/yapfast.ico");
+        println!("cargo:rerun-if-changed=packaging/windows/icebreak.rc");
+        println!("cargo:rerun-if-changed=packaging/windows/icebreak.manifest");
+        println!("cargo:rerun-if-changed=assets/icons/app/icebreak.ico");
         windows_resources()?;
     }
     Ok(())
@@ -17,18 +17,22 @@ fn main() -> io::Result<()> {
 
 /// Hands src/build_info.rs the commit and its date, and whether this is a
 /// release build. Nix's sandbox has no Git, so nix/package.nix gives the
-/// first two in `YAPFAST_COMMIT` and `YAPFAST_COMMIT_DATE`; a build in a
+/// first two in `ICEBREAK_COMMIT` and `ICEBREAK_COMMIT_DATE`; a build in a
 /// checkout asks Git for what they leave out. Without either, the build
-/// names no commit. Only a release's packaging sets `YAPFAST_RELEASE`: every
+/// names no commit. Only a release's packaging sets `ICEBREAK_RELEASE`: every
 /// other build, such as `cargo run`, is a development build.
 fn build_info() {
-    for name in ["YAPFAST_COMMIT", "YAPFAST_COMMIT_DATE", "YAPFAST_RELEASE"] {
+    for name in [
+        "ICEBREAK_COMMIT",
+        "ICEBREAK_COMMIT_DATE",
+        "ICEBREAK_RELEASE",
+    ] {
         println!("cargo:rerun-if-env-changed={name}");
     }
-    let mut commit = env::var("YAPFAST_COMMIT")
+    let mut commit = env::var("ICEBREAK_COMMIT")
         .ok()
         .filter(|value| !value.is_empty());
-    let mut date = env::var("YAPFAST_COMMIT_DATE")
+    let mut date = env::var("ICEBREAK_COMMIT_DATE")
         .ok()
         .filter(|value| !value.is_empty());
     if (commit.is_none() || date.is_none())
@@ -38,13 +42,13 @@ fn build_info() {
         date.get_or_insert(git_date);
     }
     if let Some(commit) = commit {
-        println!("cargo:rustc-env=YAPFAST_BUILD_COMMIT={commit}");
+        println!("cargo:rustc-env=ICEBREAK_BUILD_COMMIT={commit}");
     }
     if let Some(date) = date {
-        println!("cargo:rustc-env=YAPFAST_BUILD_DATE={date}");
+        println!("cargo:rustc-env=ICEBREAK_BUILD_DATE={date}");
     }
-    if env::var_os("YAPFAST_RELEASE").is_some_and(|release| !release.is_empty()) {
-        println!("cargo:rustc-env=YAPFAST_BUILD_RELEASE=1");
+    if env::var_os("ICEBREAK_RELEASE").is_some_and(|release| !release.is_empty()) {
+        println!("cargo:rustc-env=ICEBREAK_BUILD_RELEASE=1");
     }
 }
 
@@ -102,8 +106,8 @@ fn windows_resources() -> io::Result<()> {
         env::var_os("OUT_DIR")
             .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "Cargo did not set OUT_DIR"))?,
     );
-    let resources = out.join("yapfast.res");
-    let script = out.join("yapfast.rc");
+    let resources = out.join("icebreak.res");
+    let script = out.join("icebreak.rc");
     let version = concat!(
         env!("CARGO_PKG_VERSION_MAJOR"),
         ",",
@@ -113,7 +117,7 @@ fn windows_resources() -> io::Result<()> {
         ",0"
     );
     // Expand the package version here so the resource compiler needs no preprocessor.
-    let source = include_str!("packaging/windows/yapfast.rc")
+    let source = include_str!("packaging/windows/icebreak.rc")
         .replace("@VERSION_NUMBERS@", version)
         .replace("@VERSION_STRING@", env!("CARGO_PKG_VERSION"));
     fs::write(&script, source).map_err(|error| {
@@ -156,7 +160,7 @@ fn windows_resources() -> io::Result<()> {
     };
     if !status.success() {
         return Err(io::Error::other(format!(
-            "resource compiler could not compile yapfast.rc ({status})"
+            "resource compiler could not compile icebreak.rc ({status})"
         )));
     }
     // The MSVC linker takes compiled resources as an input.

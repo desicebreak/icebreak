@@ -1,10 +1,10 @@
 # The helper
 
-Plugins run in `yapfast-plugins`, a process of its own. Yapfast starts it the
+Plugins run in `icebreak-plugins`, a process of its own. Icebreak starts it the
 first time a plugin has something to do, and the process ends with the last
-instance, so a Yapfast whose plugins are all idle pays neither its memory nor its
-threads. [`crates/yapfast-plugin-host`](../../crates/yapfast-plugin-host) is the
-binary; [`crates/yapfast-plugin-api`](../../crates/yapfast-plugin-api) is the
+instance, so an Icebreak whose plugins are all idle pays neither its memory nor its
+threads. [`crates/icebreak-plugin-host`](../../crates/icebreak-plugin-host) is the
+binary; [`crates/icebreak-plugin-api`](../../crates/icebreak-plugin-api) is the
 contract it shares with the parent, described in [the ABI](abi.md).
 
 It has four subcommands. `run` speaks the framed protocol on stdin and stdout,
@@ -22,9 +22,9 @@ helper holds only WebAssembly and its scheduler, so no guest can reach what the
 parent never passes it. The parent starts the helper with an empty environment,
 because one `EXTISM_*` variable sends a guest's stdout to the helper's stdout,
 which is where the frames travel, and because an inherited environment would
-hand it the Discord token Yapfast was started with. Only what it needs is passed:
+hand it the Discord token Icebreak was started with. Only what it needs is passed:
 `RAYON_NUM_THREADS=2`, so wasmtime's compile pool doesn't size itself to the
-machine, and `YAPFAST_LOG`, so its warnings land in the app's log.
+machine, and `ICEBREAK_LOG`, so its warnings land in the app's log.
 
 ## Threads
 
@@ -113,8 +113,8 @@ the parent had given it two seconds: a command that is still running after it
 has missed its deadline is better reported than left to run. Instantiation and
 activation get two seconds because they are slow on a cold cache and a slow
 start isn't a plugin misbehaving. Every deadline is the plugin's own time: while a host
-call it made waits for Yapfast's answer, its clock stops, and the deadline moves
-later by that wait, so Yapfast being slow to answer never faults a plugin.
+call it made waits for Icebreak's answer, its clock stops, and the deadline moves
+later by that wait, so Icebreak being slow to answer never faults a plugin.
 
 The parent's questions that only dress what is on screen (a message's
 decoration, a member badge, how someone looks, a code block's colours) have a
@@ -208,7 +208,7 @@ An instance is evicted in three cases:
 
 - after the idle timeout with no calls — five minutes unless the person chose
   another step in Advanced;
-- at once when the window closes to the tray, as the rest of Yapfast gives memory
+- at once when the window closes to the tray, as the rest of Icebreak gives memory
   back there;
 - under the memory budget, least recently used first.
 
@@ -273,10 +273,10 @@ On Linux (the helper confines itself):
   the process on a syscall from a foreign architecture (`int 0x80`, x32).
 
 On Windows the strong walls are the parent's, since no call confines the
-calling process. `yapfast-plugins`' `spawn` starts the helper created
+calling process. `icebreak-plugins`' `spawn` starts the helper created
 suspended, puts it in its walls, then resumes it:
 
-- An **AppContainer** token (profile `Yapfast.PluginHelper`, one per Windows
+- An **AppContainer** token (profile `Icebreak.PluginHelper`, one per Windows
   user). The token reaches only objects whose ACL names its SID or ALL
   APPLICATION PACKAGES: the parent grants the helper's own folder (read,
   execute) and the store (read) to ALL APPLICATION PACKAGES, and the
@@ -286,20 +286,20 @@ suspended, puts it in its walls, then resumes it:
   to a plain Low token (seen on Windows 10 22H2), so nothing a helper outside
   the container reads carries one, and a cache every AppContainer app could
   write would let one plant compiled code. The store and the cache get
-  Yapfast's own protected DACL (the person, SYSTEM, Administrators, and the
+  Icebreak's own protected DACL (the person, SYSTEM, Administrators, and the
   grant), so ACEs the folders above hold (another app's package SID) don't
-  reach them. The label is Yapfast's to put on, at Medium, before the helper
+  reach them. The label is Icebreak's to put on, at Medium, before the helper
   starts: a Low process can't label anything, and labelling an existing folder
   takes `WRITE_OWNER`, which a folder under `C:\` doesn't give a person who
   isn't elevated (Authenticated Users have Modify there). So a missing cache
   is made with the label in its security descriptor (no `WRITE_OWNER` needed
   for a label no higher than the maker's), one labelled already is left
   alone, and one that can't be labelled in place is moved aside, made again
-  with the label and the old one deleted (it only holds compiled modules). The user's profile, Yapfast's token file and the rest of its data
+  with the label and the old one deleted (it only holds compiled modules). The user's profile, Icebreak's token file and the rest of its data
   are unreadable. No network capability is given, so every socket is refused,
   loopback included.
-- A **job object** with `KILL_ON_JOB_CLOSE` (Yapfast's handle is the helper's
-  lease; a Yapfast that crashes takes its helper with it), one active process,
+- A **job object** with `KILL_ON_JOB_CLOSE` (Icebreak's handle is the helper's
+  lease; an Icebreak that crashes takes its helper with it), one active process,
   `DIE_ON_UNHANDLED_EXCEPTION` (no error dialog holding a dead helper open),
   the eight classic UI restrictions (Windows 10 refuses the newer IME and
   injection bits, error 87), and `JOB_MEMORY`: a commit limit of the plugin budget
@@ -321,7 +321,7 @@ suspended, puts it in its walls, then resumes it:
   any frame and so before any guest.
 - The helper loads no window code at start: `shell32`, `ole32` (which wasmtime's
   cache links for a default folder the helper never asks for), `crypt32` and
-  `userenv` are delay-loaded (`crates/yapfast-plugin-host/build.rs`), as
+  `userenv` are delay-loaded (`crates/icebreak-plugin-host/build.rs`), as
   Chromium does in its sandboxed processes. Loaded at start, shell32 brings
   user32, whose start-up needs a window station and desktop; in the
   AppContainer and the job that fails and the helper dies with 0xC0000142.
@@ -339,16 +339,16 @@ What is on travels in `Ready` as `sandbox: { applied, missing }`. On Windows the
 helper reads the job and the token back from the kernel for it, so the report
 is what is really on, not what the parent meant. Each missing part is a warning
 in the log, and once such a helper has started, the Plugins page's Advanced tab
-says the OS sandbox is unavailable. `yapfast-plugins sandbox-check STORE CACHE
+says the OS sandbox is unavailable. `icebreak-plugins sandbox-check STORE CACHE
 OUTSIDE` applies the helper's own part of the sandbox and prints what the
 process can still reach; the tests run it, on Windows through the parent's
-launch too (`yapfast-plugins`' `tests/sandbox_windows.rs`, with
-`YAPFAST_PLUGINS` naming the built helper; the cases with the data folder
-directly under `C:\` are `--ignored`). On Windows `yapfast-plugins
+launch too (`icebreak-plugins`' `tests/sandbox_windows.rs`, with
+`ICEBREAK_PLUGINS` naming the built helper; the cases with the data folder
+directly under `C:\` are `--ignored`). On Windows `icebreak-plugins
 sandbox-diag STORE CACHE` changes nothing and prints the token, the folders'
 security, whether this token could label the cache, and whether the store
 reads with each token step tried on a copy; `tests/sandbox_check_text.rs`
-(`--ignored`, `YAPFAST_TEST_DATA_DIR`) prints the Sandbox check text for a
+(`--ignored`, `ICEBREAK_TEST_DATA_DIR`) prints the Sandbox check text for a
 real start without the app. macOS isn't supported.
 
 ## The compile cache
@@ -371,15 +371,15 @@ to run is doing its job. Crashes are counted inside a minute, and the wait befor
 the next start grows with each one: 1 second, then 5, then 30. Three crashes
 inside that minute stop the retries, so the third wait is never reached in
 practice: the helper stays off, the Plugins page says how many times it stopped,
-and the rest of Yapfast carries on without plugins. The growing wait is there so
+and the rest of Icebreak carries on without plugins. The growing wait is there so
 a helper that dies on every input can't spin the disk and the CPU with respawns.
 
-The helper is looked for beside the running Yapfast, which is where a package
+The helper is looked for beside the running Icebreak, which is where a package
 puts it, and keeps it the same version as the window it talks to.
-`YAPFAST_PLUGINS` names a file outright, which is how a build of the helper in a
+`ICEBREAK_PLUGINS` names a file outright, which is how a build of the helper in a
 target directory is tried without installing it. If neither is there, the
 Plugins page says that the helper isn't installed and that plugins can't run;
-everything else in Yapfast works, and installing a plugin is still possible
+everything else in Icebreak works, and installing a plugin is still possible
 because `fetch` is the same binary's other subcommand.
 
 If the helper fails to start or exits before it answers the handshake, the
@@ -390,10 +390,10 @@ plugins from the store.
 
 ## Installing one plugin, and the JSON it prints
 
-`yapfast-plugins fetch <URL>` runs for seconds in a process of its own, so the
+`icebreak-plugins fetch <URL>` runs for seconds in a process of its own, so the
 git machinery leaves with it. It fetches one commit of the repository, shallowly
 and without a checkout, into a temporary bare repository that is deleted before
-it exits; it then reads `yapfast-plugin.json` at the folder the URL names, the
+it exits; it then reads `icebreak-plugin.json` at the folder the URL names, the
 module that manifest names, and its icon, straight from the tree objects. Every
 one of those is measured from its git object header before its bytes are
 decoded, so a file over its cap is refused without ever being held whole.
@@ -403,9 +403,9 @@ What it found comes back as **one JSON object on stdout**, tagged by `kind`:
 ```json
 {"kind":"plugin","source":"https://codeberg.org/ada/word-filter","path":"",
  "reference":"main","rev":"051b765b…","manifest":"{…}",
- "wasm":"/tmp/.yapfast-plugin-1-0/plugin.wasm","icon":null}
+ "wasm":"/tmp/.icebreak-plugin-1-0/plugin.wasm","icon":null}
 {"kind":"index","source":"https://codeberg.org/ada/plugins","paths":["plugins/word-filter"]}
-{"kind":"error","error":"That repository has no yapfast-plugin.json at its root."}
+{"kind":"error","error":"That repository has no icebreak-plugin.json at its root."}
 ```
 
 An error is an object like any other and comes with a non-zero exit status. The
@@ -417,7 +417,7 @@ object naming it has been written, because a report the parent never read would
 leave files nothing would remove.
 
 The caps are a 64 MiB repository, 120 seconds, an 8 MiB module and a 64 KiB
-icon, all from [`limits`](../../crates/yapfast-plugin-api/src/limits.rs). A
+icon, all from [`limits`](../../crates/icebreak-plugin-api/src/limits.rs). A
 symbolic link, a submodule, a path that climbs out of the plugin's folder and a
 blob that is a Git LFS pointer are refused by name: LFS keeps the bytes on
 another server, so the message says to check the file in instead.
@@ -457,7 +457,7 @@ and only the application's exit waits for it on its own thread.
 ## Development reload
 
 A plugin can be loaded from a folder on this computer instead of a repository:
-`Request::LoadFolder` reads the folder's `yapfast-plugin.json` and the module it
+`Request::LoadFolder` reads the folder's `icebreak-plugin.json` and the module it
 names into the store, turns the plugin on, and remembers the folder. The folder
 is what the lock file records as its `source`, so a folder plugin and a
 repository plugin can't take each other's place. Its storage and settings live
@@ -473,5 +473,5 @@ debounce, since a manifest caught half-written is read again a moment later
 rather than unloading a plugin that runs.
 
 The helper still takes `--dev DIR`, which resolves a relative module path inside
-that folder rather than in the directory Yapfast was started in; the swap above
+that folder rather than in the directory Icebreak was started in; the swap above
 doesn't need it, since the store's own paths are what an activation carries.

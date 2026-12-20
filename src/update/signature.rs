@@ -13,7 +13,7 @@
 use minisign_verify::{PublicKey, Signature};
 
 use super::Release;
-use yapfast_core::i18n::{later, tr};
+use icebreak_core::i18n::{later, tr};
 
 /// The signature's name on a release.
 pub const FILE: &str = "SHA256SUMS.txt.minisig";
@@ -48,7 +48,7 @@ pub const KEYS: Keys = Keys {
 
 /// The trusted comment a signature of `tag`'s sums carries.
 pub fn comment(tag: &str) -> String {
-    format!("yapfast {tag} SHA256SUMS.txt")
+    format!("icebreak {tag} SHA256SUMS.txt")
 }
 
 /// Whether `signature` is one of `keys` for `release`'s kind over `sums`, with

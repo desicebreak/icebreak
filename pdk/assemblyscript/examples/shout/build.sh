@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds this plugin into `plugin.wasm`, which is what `yapfast-plugin.json`
+# Builds this plugin into `plugin.wasm`, which is what `icebreak-plugin.json`
 # names.
 #
 # `asc` builds for WebAssembly by default and needs nothing else: no WASI, so

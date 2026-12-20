@@ -476,11 +476,11 @@ mod tests {
         assert!(gif(&[]).is_err());
     }
 
-    /// With `YAPFAST_PDK_IMAGES=<dir>`, writes a big noisy GIF and a PNG there
+    /// With `ICEBREAK_PDK_IMAGES=<dir>`, writes a big noisy GIF and a PNG there
     /// for a real decoder to read.
     #[test]
     fn writes_files_a_real_decoder_reads() {
-        let Some(dir) = std::env::var_os("YAPFAST_PDK_IMAGES") else {
+        let Some(dir) = std::env::var_os("ICEBREAK_PDK_IMAGES") else {
             return;
         };
         let dir = std::path::PathBuf::from(dir);

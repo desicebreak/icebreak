@@ -1,6 +1,6 @@
 # Development
 
-How to build Yapfast, try it, and test it locally. [Building](building.md)
+How to build Icebreak, try it, and test it locally. [Building](building.md)
 covers the toolchain, Cargo features and packaging in depth; the
 [architecture](architecture.md) shows how the code fits together.
 
@@ -22,8 +22,8 @@ cargo run --locked --profile fast
 ```
 
 On both platforms, `cargo run` starts the desktop app and uses Cargo to
-build or refresh the separate `yapfast-plugins` helper in the same profile.
-Passing `-- --no-plugins` skips that step, as does setting `YAPFAST_PLUGINS`
+build or refresh the separate `icebreak-plugins` helper in the same profile.
+Passing `-- --no-plugins` skips that step, as does setting `ICEBREAK_PLUGINS`
 to a helper you built separately. A plain `cargo build` builds both binaries.
 
 `path:./nix` also works before files are tracked and keeps Cargo output out of
@@ -53,15 +53,15 @@ sign-in. Normal launch restores your saved session. Use `--data-dir PATH` for
 a separate test session. Passwords and recovery keys are entered in masked
 native fields.
 
-When testing links from a Linux desktop, use `--data-dir` to isolate Yapfast's
-files and keep the desktop's normal XDG environment. Yapfast uses `xdg-open`,
+When testing links from a Linux desktop, use `--data-dir` to isolate Icebreak's
+files and keep the desktop's normal XDG environment. Icebreak uses `xdg-open`,
 or `gio open` when `xdg-open` is unavailable, to open web links and CAPTCHA
 pages in the configured default browser. Without either it falls back to the
 `webbrowser` crate, which reads `$BROWSER` first.
 
-Closing the window leaves Yapfast running in the system tray, with any call,
-where its icon opens it again or quits; without a tray it quits Yapfast
-([the tray](tray.md)). For Yapfast's icon on its window and in the launcher,
+Closing the window leaves Icebreak running in the system tray, with any call,
+where its icon opens it again or quits; without a tray it quits Icebreak
+([the tray](tray.md)). For Icebreak's icon on its window and in the launcher,
 run `scripts/install-desktop-entry` once after a release build
 ([the app icon](packaging.md#the-app-icon)).
 
@@ -79,7 +79,7 @@ Write new interface text in English inside `tr("...")`. Run
 
 ## Renderer
 
-Yapfast draws on the GPU, and falls back to Rune's own CPU painter by itself
+Icebreak draws on the GPU, and falls back to Rune's own CPU painter by itself
 when no GPU starts. Settings → Advanced → "Render with the GPU" turns the GPU
 off from the next start. To choose a renderer for one start, `gpu` or
 `software`:
@@ -96,7 +96,7 @@ backend.
 
 ## Matrix
 
-Real sending requires a verified device and an encrypted room. Verify Yapfast
+Real sending requires a verified device and an encrypted room. Verify Icebreak
 in another client and press "Check again", or enter your existing recovery
 key. Join rooms using another Matrix client for now. Messages support Markdown,
 replies, reactions, editing, deletion and encrypted attachments. Messages
@@ -114,7 +114,7 @@ standalone rooms outside Spaces are not shown in this navigation yet.
 With the local services running, check the desktop messaging backend with:
 
 ```sh
-cargo test --locked --profile fast -p yapfast-core --features matrix \
+cargo test --locked --profile fast -p icebreak-core --features matrix \
   matrix_chat::tests::encrypted_chat_restore_send_retry_and_security_gates -- --ignored
 ```
 
@@ -183,7 +183,7 @@ cargo run --locked --features matrix -- --voice-demo
 ```
 
 The demo prints commands for two saved test accounts. Open them in separate
-processes, select **Yapfast voice test → Lounge**, and press **Join voice**.
+processes, select **Icebreak voice test → Lounge**, and press **Join voice**.
 Each joins with the microphone on, so mute one, or use headphones. The gear
 button selects microphone and speakers. The
 [voice guide](voice.md) covers requirements, checks and the Windows test.

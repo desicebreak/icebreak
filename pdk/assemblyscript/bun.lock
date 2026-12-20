@@ -3,7 +3,7 @@
   "configVersion": 0,
   "workspaces": {
     "": {
-      "name": "@yapfast/as-pdk",
+      "name": "@icebreak/as-pdk",
       "devDependencies": {
         "assemblyscript": "^0.27",
       },

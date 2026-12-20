@@ -54,7 +54,7 @@ impl Attachment {
     }
 
     /// A file the plugin fetched that was too large for one answer: the
-    /// response's `body_id`, sent from where Yapfast keeps it, at most 10 MiB.
+    /// response's `body_id`, sent from where Icebreak keeps it, at most 10 MiB.
     pub fn fetched(name: impl Into<String>, body: u64) -> Self {
         Attachment {
             name: name.into(),
@@ -204,7 +204,7 @@ pub fn platforms(people: &[&str]) -> Result<Pending> {
     ask(method::PEOPLE_PLATFORMS, json!({ "people": people }))
 }
 
-/// The linked Spotify: `spotify.control`. Yapfast makes the requests with the
+/// The linked Spotify: `spotify.control`. Icebreak makes the requests with the
 /// token Discord lends and the plugin never sees it. Control needs Spotify
 /// Premium; a free account's calls fail with a sentence saying so.
 pub mod spotify {

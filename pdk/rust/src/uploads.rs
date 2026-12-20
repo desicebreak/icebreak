@@ -5,7 +5,7 @@
 //! [`HookOutcome::hold`](crate::hook), and the file is its own until it calls
 //! [`finish`]: it can [`write`] a file to go in its place, or send the file to
 //! a host of its own with [`HttpRequest::with_upload`](crate::http), which
-//! Yapfast streams from disk. `uploads.intercept`.
+//! Icebreak streams from disk. `uploads.intercept`.
 
 use serde_json::json;
 

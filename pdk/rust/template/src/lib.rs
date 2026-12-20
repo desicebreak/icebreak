@@ -1,11 +1,11 @@
-//! {{project-name}}: a Yapfast plugin.
+//! {{project-name}}: an Icebreak plugin.
 //!
 //! A plugin implements [`Plugin`] and exports its handlers with
-//! [`yapfast_plugin!`](yapfast_pdk::yapfast_plugin). Handlers it doesn't
+//! [`icebreak_plugin!`](icebreak_pdk::icebreak_plugin). Handlers it doesn't
 //! implement do nothing, so the only code here is the one command the manifest
 //! declares.
 
-use yapfast_pdk::prelude::*;
+use icebreak_pdk::prelude::*;
 
 /// The plugin's state for as long as one WebAssembly instance lives.
 ///
@@ -23,4 +23,4 @@ impl Plugin for Greeter {
     }
 }
 
-yapfast_plugin!(Greeter);
+icebreak_plugin!(Greeter);

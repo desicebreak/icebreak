@@ -1,10 +1,10 @@
-//! Keys pressed and let go anywhere in a Yapfast window, as a web page's
+//! Keys pressed and let go anywhere in an Icebreak window, as a web page's
 //! `keydown` and `keyup` listeners on `document` hear them: the `key_down`
 //! and `key_up` events, with `keys.read` (shown in the danger tone at
-//! install: "Sees which keys you press anywhere in Yapfast (not what you
+//! install: "Sees which keys you press anywhere in Icebreak (not what you
 //! type into other apps)").
 //!
-//! Told only while a Yapfast window has the keyboard, whatever has the
+//! Told only while an Icebreak window has the keyboard, whatever has the
 //! focus inside it, a text field that took the key too. A key is named as
 //! the web names it, so code ported from a web client reads the same
 //! strings: [`Key::code`] is `KeyboardEvent.code`, [`Key::key`] is

@@ -1,7 +1,7 @@
 //! The JSON that crosses the guest boundary, as the shapes it has in api 1.
 //!
-//! Every type here is a copy of one Yapfast and its plugin helper agree on, so
-//! a plugin built against this crate never pulls in Yapfast's own crates: the
+//! Every type here is a copy of one Icebreak and its plugin helper agree on, so
+//! a plugin built against this crate never pulls in Icebreak's own crates: the
 //! PDK is published and the app is not. The copies are kept byte-compatible
 //! with the app's: the same field names, the same `snake_case` tags, and the
 //! same optional fields left out when they are `None`.
@@ -199,7 +199,7 @@ pub struct DeactivatePayload {
 ///
 /// The ABI's shape, written again here because this crate stands on its own: its
 /// only runtime dependency is Extism's PDK, so a plugin author depends on this
-/// crate and nothing of Yapfast's. The names are the interface's own — `slot` is
+/// crate and nothing of Icebreak's. The names are the interface's own — `slot` is
 /// a slot's id, `id` a widget's, `target` what a menu row was clicked on, and
 /// `subject` what a widget was drawn on.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -326,7 +326,7 @@ pub enum HostReturn {
     Ok(Value),
     /// This build doesn't have this method.
     Unsupported,
-    /// Yapfast refused it: a missing capability, a host not granted, a cap
+    /// Icebreak refused it: a missing capability, a host not granted, a cap
     /// reached. `reason` is written for a person to read.
     Denied { reason: String },
     /// The answer is coming in a later call, tagged with this value.
@@ -340,7 +340,7 @@ pub enum HostReturn {
 /// The first group has a typed wrapper in this crate. The rest are named by the
 /// ABI so a plugin can feature-detect them: a build that lacks one answers
 /// `unsupported`, which arrives as an error naming the method. Every name
-/// Yapfast's own list has is here, so a plugin built against this crate can name
+/// Icebreak's own list has is here, so a plugin built against this crate can name
 /// anything the app might answer.
 pub mod method {
     pub const APP_VERSION: &str = "app.version";
@@ -442,7 +442,7 @@ pub mod method {
     pub const UI_CLEAR_ROWS: &str = "ui.clear_rows";
     pub const MEDIA_GET: &str = "media.get";
 
-    // The curated actions, which Yapfast does as itself: its own token, its own
+    // The curated actions, which Icebreak does as itself: its own token, its own
     // rate limiter and the person's own permissions, so a plugin asks for the
     // action rather than for the account.
     pub const DISCORD_SET_STATUS: &str = "discord.set_status";
@@ -605,7 +605,7 @@ pub struct TimerCancel {
 /// The shortest interval a repeating timer may ask for.
 pub const MIN_TIMER_INTERVAL_MS: u64 = 1_000;
 
-/// `app.version`'s answer: which Yapfast is running this plugin.
+/// `app.version`'s answer: which Icebreak is running this plugin.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AppInfo {
     pub version: String,
@@ -627,7 +627,7 @@ pub struct HttpRequest {
     /// The plugin's own name for this request, echoed in its answer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tag: Option<String>,
-    /// A held upload as the body, streamed from disk by Yapfast.
+    /// A held upload as the body, streamed from disk by Icebreak.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub body_upload: Option<UploadBody>,
 }
@@ -754,7 +754,7 @@ pub enum HookSubject {
     Activity(Value),
     /// A link the person clicked, and the app a plugin offers to open it in.
     Link(LinkPending),
-    /// The quick switcher's search and what it found, in Yapfast's order.
+    /// The quick switcher's search and what it found, in Icebreak's order.
     Switcher(SwitcherPending),
     /// A notification about to show: answer `changed` with its `title`,
     /// `body`, `show` (true shows it through Do Not Disturb) and `quiet`
@@ -797,7 +797,7 @@ pub struct ToastPending {
     /// A toast's picture, by address; empty for none.
     #[serde(default)]
     pub avatar: String,
-    /// One of Yapfast's icons by name, leading a toast with no picture.
+    /// One of Icebreak's icons by name, leading a toast with no picture.
     #[serde(default)]
     pub icon: String,
     /// The room a click opens and the message it jumps to; empty for none.
@@ -1071,7 +1071,7 @@ pub struct PersonView {
     #[serde(default)]
     pub bot: bool,
     /// The address of their avatar, a Discord CDN `https` address an image
-    /// cell can show as it is, when Yapfast has one.
+    /// cell can show as it is, when Icebreak has one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub avatar: Option<String>,
 }
@@ -1264,7 +1264,7 @@ pub struct IdentityRequest {
     pub own: bool,
 }
 
-/// What `yf_identity` answers: how a person looks everywhere Yapfast draws
+/// What `yf_identity` answers: how a person looks everywhere Icebreak draws
 /// them, every field optional, `null` for nobody changed them. A text is one
 /// line of at most 64 characters, a colour `0xRRGGBB`, an address `https`;
 /// `places`, `name_places`, `colour_places` and `avatar_places` name where

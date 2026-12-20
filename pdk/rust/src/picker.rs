@@ -8,7 +8,7 @@ use serde::Serialize;
 use crate::Result;
 use crate::call::{self, method};
 
-/// How the picker behaves; each field left `None` stays as Yapfast has it.
+/// How the picker behaves; each field left `None` stays as Icebreak has it.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Options {
     /// `send` or `insert`.

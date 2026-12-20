@@ -2,9 +2,9 @@
 
 ## How it's built
 
-The window is `crates/yapfast-rune`, a library on [Rune](https://github.com/anomalyco/rune)
+The window is `crates/icebreak-rune`, a library on [Rune](https://github.com/anomalyco/rune)
 that the root crate starts (`src/rune_window.rs`). It knows the core
-(`yapfast-core`) and draws its state; the root crate gives it the desktop
+(`icebreak-core`) and draws its state; the root crate gives it the desktop
 around it (see [architecture](../architecture.md) and
 [the Rune window](rune.md)).
 
@@ -29,7 +29,7 @@ each area of its own.
   state or calls `Window::dispatch(Action)`, which runs the core and carries
   out the effects it returns.
 - **Application.** `Application::dispatch` is in
-  `crates/yapfast-core/src/application.rs`; see
+  `crates/icebreak-core/src/application.rs`; see
   [architecture](../architecture.md#how-a-ui-change-flows-through-the-code).
 - **Events.** The backend's events come through `pump.rs`: a task per stream
   on the core's runtime hands batches to a channel and wakes Rune, which
@@ -53,7 +53,7 @@ What costs is kept out of the view and the frame:
 
 ## Where code goes
 
-`crates/yapfast-rune/src`:
+`crates/icebreak-rune/src`:
 
 - the window: `lib.rs`, `window/` (the state, `keys.rs` for the keyboard,
   `mobile.rs` for the compact layout), `client.rs`, `pump.rs`, `prefs.rs`,
@@ -79,7 +79,7 @@ What costs is kept out of the view and the frame:
 
 The root crate's `src/` holds `main.rs` and a module for each part of the
 desktop that Rune doesn't give (`desktop.rs` hands them to the window as a
-`yapfast_core::desktop::Desktop`).
+`icebreak_core::desktop::Desktop`).
 
 Keep each file under 600 lines (`AGENTS.md`): an area grows into a folder of
 modules, as `view/` has.
@@ -114,7 +114,7 @@ A dialog, menu or panel opened over the window takes these:
 
 ## Tests
 
-`cargo test --locked --profile fast -p yapfast-rune` runs the window headless
+`cargo test --locked --profile fast -p icebreak-rune` runs the window headless
 on the core's preview. Rune's `Runtime` lays it out and takes pointer and
 key input as a person's, with no display. `tests/mod.rs` has the helpers
 (`preview`, `signed_out`, `press` by key) and each area its file beside it.
@@ -122,7 +122,7 @@ A test names an element by its key, so a key that changes is a test that
 changes with it. Tests of the desktop use a fake `Desktop` (`tests/desktop.rs`)
 and no window.
 
-For the whole program, `scripts/ui-session` runs Yapfast on a private Weston
+For the whole program, `scripts/ui-session` runs Icebreak on a private Weston
 display and drives it (see [building](../building.md)), and Rune's headless
-flags (`--snap`, `--script`, `--tree`, through `YAPFAST_RUNE_ARGS`) write
+flags (`--snap`, `--script`, `--tree`, through `ICEBREAK_RUNE_ARGS`) write
 screenshots and the element tree ([the Rune window](rune.md#headless-for-screenshots-and-checks)).

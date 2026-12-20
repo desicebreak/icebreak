@@ -26,7 +26,7 @@ Pasting one web address (`http://` or `https://`, nothing else on the
 clipboard) over selected words turns them into a masked link, the words in
 square brackets and the address after them in parentheses, in the composer
 (also while editing a message), the thread beside's and a new thread's first
-message, as Discord's composer does (`yapfast-core`'s `paste_link.rs`, hooked
+message, as Discord's composer does (`icebreak-core`'s `paste_link.rs`, hooked
 by `clipboard::mask_paste`). A selection over more than one line, one that is
 or holds an `http(s)://` address (Discord's markdown refuses such link text)
 or only blank space is replaced as in any paste; blank space around the words
@@ -52,7 +52,7 @@ channel's composer, the thread beside's, the New Thread form's or a new
 forum post's message (files
 copied in a file manager, or a picture, which
 `clipboard.rs` saves as `image.<extension>` in a
-folder removed as Yapfast closes; text otherwise; files are looked for
+folder removed as Icebreak closes; text otherwise; files are looked for
 even with ten waiting, so the core says why they can't go, and not where
 files never go, the preview or a channel not to write in, which take the
 text), or dropped on the
@@ -84,7 +84,7 @@ and `#` suggests channels. Typing any part of a name or username works,
 regardless of case. Within each group, matches at the start of a name,
 username or later word come first. For example, `@bo` finds Bob and
 Status Bot before Rainbow. A `:name` word of two letters or more suggests
-the emoji whose names hold it, a server's own first (`yapfast_core::emoji`). Up and Down
+the emoji whose names hold it, a server's own first (`icebreak_core::emoji`). Up and Down
 light one, Tab, Enter or a click takes it, Escape closes them until the
 word is left.
 
@@ -190,7 +190,7 @@ An app's form shows over
 the dimmed window: its title, then its parts in order (Markdown to read,
 a line or a paragraph to write, a select menu with its dropdown, radio
 buttons, checkboxes, a checkbox of its own, files to upload with Choose
-files and each file's Remove, or a note for a part Yapfast can't fill),
+files and each file's Remove, or a note for a part Icebreak can't fill),
 why it failed, and Cancel and Submit ("Submitting…" while Discord
 answers). Escape, Cancel or a click outside closes it. What it holds is
 the core's; the window keeps only the paragraphs' editors and the text to

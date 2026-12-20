@@ -11,10 +11,10 @@ clang --target=wasm32-unknown-unknown -std=c11 -ffreestanding -nostdlib \
     -O2 -Wall -Wextra -Werror \
     -I../.. \
     -Wl,--no-entry -Wl,--export-memory \
-    -o plugin.wasm shout.c ../../yapfast.c ../../json.c ../../freestanding.c
+    -o plugin.wasm shout.c ../../icebreak.c ../../json.c ../../freestanding.c
 
 # A module starts with the bytes every WebAssembly file starts with, and the
-# helper refuses one that doesn't. This is that check without needing Yapfast.
+# helper refuses one that doesn't. This is that check without needing Icebreak.
 magic=$(od -An -tx1 -N4 plugin.wasm | tr -s ' ')
 if [ "$magic" != " 00 61 73 6d" ]; then
     echo "plugin.wasm: not a wasm module" >&2

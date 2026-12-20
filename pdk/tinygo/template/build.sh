@@ -1,15 +1,15 @@
 #!/bin/sh
-# Builds this plugin into `plugin.wasm`, which is what `yapfast-plugin.json`
+# Builds this plugin into `plugin.wasm`, which is what `icebreak-plugin.json`
 # names.
 #
 # TinyGo, and never the standard Go toolchain: `GOOS=wasip1 GOARCH=wasm` is
 # 1,833.1 KiB and 32 pages before a line of plugin code and misses every bar
-# Yapfast sets. This template is 10.2 KiB and two pages. The measurements, and
+# Icebreak sets. This template is 10.2 KiB and two pages. The measurements, and
 # every language measured beside Go: `docs/measurements/README.md`.
 #
 # `-target=wasip1` is what the Extism Go PDK is built for and is not optional.
 # The module imports four WASI functions -- `clock_time_get`, `random_get`,
-# `args_get`, `args_sizes_get` -- which is why `yapfast-plugin.json` says
+# `args_get`, `args_sizes_get` -- which is why `icebreak-plugin.json` says
 # `"wasi": true`; without it the helper refuses the module at load rather than
 # letting it trap on its first clock read.
 #

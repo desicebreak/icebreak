@@ -1,0 +1,282 @@
+//! Headless tests for image viewer, polls, message forwarding, pins panel,
+//! search panel, and jump-to-present.
+
+use std::sync::Arc;
+
+use icebreak_core::{
+    application::{Action, Pins, Search},
+    chat::{Attachment, Placement, Poll, PollAnswer, SearchHit, SearchSort},
+};
+use rune::{Key, KeyEvent, Mods};
+
+use super::{press, preview};
+
+fn escape(runtime: &mut rune::Runtime<crate::window::Window>) {
+    runtime.key(KeyEvent {
+        key: Key::Escape,
+        mods: Mods::default(),
+    });
+    runtime.frame(1.0 / 60.0);
+}
+
+fn image_attachment(name: &str, url: &str) -> Attachment {
+    Attachment {
+        name: name.into(),
+        size: Some(1024),
+        image: true,
+        dimensions: Some((640, 480)),
+        preview: None,
+        preview_failed: false,
+        placement: Placement::Message,
+        from_embed: false,
+        spoiler: false,
+        video: false,
+        audio: false,
+        gif: None,
+        url: Some(Arc::from(url)),
+        description: None,
+    }
+}
+
+#[test]
+fn image_viewer_opens_steps_and_closes_on_escape() {
+    let mut runtime = preview();
+    let item = {
+        let state = &mut runtime.state.client.app.state;
+        let messages = Arc::make_mut(&mut state.messages);
+        let msg = Arc::make_mut(messages.last_mut().expect("preview has messages"));
+        msg.attachments = vec![
+            image_attachment("first.png", "https://example.invalid/first.png"),
+            image_attachment("second.png", "https://example.invalid/second.png"),
+        ];
+        msg.item.clone()
+    };
+    runtime.state.dispatch(Action::ViewImage { item, index: 0 });
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+    assert!(runtime.find("viewer").is_some(), "viewer overlay opens");
+    assert_eq!(
+        runtime.state.client.state().viewer.as_ref().unwrap().index,
+        0
+    );
+
+    press(&mut runtime, "viewer/next");
+    assert_eq!(
+        runtime.state.client.state().viewer.as_ref().unwrap().index,
+        1
+    );
+
+    runtime.key(KeyEvent {
+        key: Key::Left,
+        mods: Mods::default(),
+    });
+    runtime.frame(1.0 / 60.0);
+    assert_eq!(
+        runtime.state.client.state().viewer.as_ref().unwrap().index,
+        0
+    );
+
+    escape(&mut runtime);
+    assert!(runtime.state.client.state().viewer.is_none());
+    assert!(runtime.find("viewer").is_none());
+}
+
+#[test]
+fn poll_votes_and_end_poll_requires_confirmation() {
+    let mut runtime = preview();
+    let item = {
+        let state = &mut runtime.state.client.app.state;
+        let messages = Arc::make_mut(&mut state.messages);
+        let msg = Arc::make_mut(messages.last_mut().expect("preview has messages"));
+        msg.poll = Some(Poll {
+            question: "Best toolkit?".into(),
+            answers: vec![
+                PollAnswer {
+                    id: 1,
+                    text: "Rune".into(),
+                    emoji: None,
+                    votes: 3,
+                    mine: false,
+                },
+                PollAnswer {
+                    id: 2,
+                    text: "Other".into(),
+                    emoji: None,
+                    votes: 1,
+                    mine: false,
+                },
+            ],
+            expiry: None,
+            finalized: false,
+            multiselect: false,
+            can_end: true,
+        });
+        msg.item.clone()
+    };
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+
+    assert!(runtime.find(&format!("poll/{item}")).is_some());
+    assert!(
+        runtime.find(&format!("poll/end/{item}")).is_some(),
+        "poll author sees End Poll button"
+    );
+
+    press(&mut runtime, &format!("poll/end/{item}"));
+    assert_eq!(
+        runtime.state.client.state().confirm_end_poll.as_deref(),
+        Some(item.as_str())
+    );
+    assert!(runtime.find("poll/end-confirm").is_some());
+
+    press(&mut runtime, "poll/end-cancel");
+    assert!(runtime.state.client.state().confirm_end_poll.is_none());
+
+    press(&mut runtime, &format!("poll-answer/{item}/1"));
+}
+
+#[test]
+fn forward_modal_filters_selects_and_closes_on_escape() {
+    let mut runtime = preview();
+    let item = runtime
+        .state
+        .client
+        .state()
+        .messages
+        .last()
+        .expect("preview message")
+        .item
+        .clone();
+    runtime.state.dispatch(Action::StartForward(item));
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+
+    assert!(runtime.find("forward").is_some(), "forward modal opens");
+    let first = runtime
+        .state
+        .client
+        .state()
+        .forward_places()
+        .first()
+        .map(|room| room.id.clone())
+        .expect("at least one forward target");
+    press(&mut runtime, &format!("forward/place/{first}"));
+    assert_eq!(
+        runtime
+            .state
+            .client
+            .state()
+            .forwarding
+            .as_ref()
+            .unwrap()
+            .chosen,
+        vec![first]
+    );
+
+    escape(&mut runtime);
+    assert!(runtime.state.client.state().forwarding.is_none());
+    assert!(runtime.find("forward").is_none());
+}
+
+#[test]
+fn pins_panel_opens_shows_items_and_closes() {
+    let mut runtime = preview();
+    let (room_id, sample) = {
+        let state = &mut runtime.state.client.app.state;
+        let room_id = state.selected.clone().expect("open room");
+        if let Some(room) = state.rooms.iter_mut().find(|r| r.id == room_id) {
+            Arc::make_mut(room).capabilities.pins = true;
+        }
+        let sample = (**state.messages.last().expect("preview message")).clone();
+        (room_id, sample)
+    };
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+
+    press(&mut runtime, "pins/toggle");
+    assert!(runtime.state.client.state().pins.is_some());
+    assert!(runtime.find("pins").is_some());
+
+    runtime.state.client.app.state.pins = Some(Pins {
+        room: room_id,
+        messages: Some(Ok(vec![sample.clone()])),
+    });
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+    assert!(runtime.find(&format!("pin/{}", sample.item)).is_some());
+
+    press(&mut runtime, "pins/close");
+    assert!(runtime.state.client.state().pins.is_none());
+    assert!(runtime.find("pins").is_none());
+}
+
+#[test]
+fn search_panel_displays_results_and_sorts_and_closes() {
+    let mut runtime = preview();
+    let (place, room_id, sample) = {
+        let state = &mut runtime.state.client.app.state;
+        let room_id = state.selected.clone().expect("open room");
+        if let Some(room) = state.rooms.iter_mut().find(|r| r.id == room_id) {
+            Arc::make_mut(room).capabilities.search = true;
+        }
+        let place = state.search_place().expect("search place");
+        let sample = (**state.messages.last().expect("preview message")).clone();
+        (place, room_id, sample)
+    };
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+    assert!(runtime.find("search/input").is_some());
+
+    runtime.state.client.app.state.search = Some(Search {
+        place,
+        query: "hello".into(),
+        sort: SearchSort::Newest,
+        words: "hello".into(),
+        total: 1,
+        page: 0,
+        results: vec![SearchHit {
+            room: room_id,
+            message: sample.clone(),
+            thread: None,
+        }],
+        loading: false,
+        indexing: false,
+        indexing_older: false,
+        show_hidden: false,
+        error: None,
+    });
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+
+    assert!(runtime.find("search").is_some());
+    assert!(
+        runtime
+            .find(&format!("search-hit/{}", sample.item))
+            .is_some()
+    );
+
+    press(&mut runtime, "search/sort-old");
+    assert_eq!(
+        runtime.state.client.state().search.as_ref().unwrap().sort,
+        SearchSort::Oldest
+    );
+
+    escape(&mut runtime);
+    assert!(runtime.state.client.state().search.is_none());
+    assert!(runtime.find("search").is_none());
+}
+
+#[test]
+fn detached_timeline_shows_jump_to_present_bar() {
+    let mut runtime = preview();
+    assert!(runtime.find("timeline/detached").is_none());
+
+    runtime.state.client.app.state.detached = true;
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+
+    assert!(runtime.find("timeline/detached").is_some());
+    press(&mut runtime, "timeline/jump-present");
+    assert!(!runtime.state.client.state().detached);
+    assert!(runtime.find("timeline/detached").is_none());
+}

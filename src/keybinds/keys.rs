@@ -8,8 +8,8 @@
 //! systems; X11 hears every key by its raw keycode.
 
 use handy_keys::{Key, KeyEvent, Modifiers};
+use icebreak_core::keybinds::{MOUSE_4, MOUSE_5};
 use rune_window::keyboard::{KeyCode, PhysicalKey, PhysicalKeyExtScancode};
-use yapfast_core::keybinds::{MOUSE_4, MOUSE_5};
 
 use super::matcher::{Matcher, Out};
 

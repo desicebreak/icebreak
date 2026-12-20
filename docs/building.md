@@ -22,7 +22,7 @@ development and cross-builds:
   build tools, a JDK and Kotlin; see [Android](#android).
 
 The repository's own `flake.nix` builds no shell, only the package that
-`nix profile add github:yapfast/yapfast#yapfast` installs: the Discord-only
+`nix profile add github:desicebreak/icebreak#icebreak` installs: the Discord-only
 release build, from `nix/package.nix`. It shares libwebrtc and the
 system libraries with the development shell through `nix/native.nix`. Both
 flakes pin the same revision of `nixos-unstable`. CI and nightly use Ubuntu
@@ -39,22 +39,22 @@ and the interface icons in `icons/ui/`. The `fonts/` directory is split into
 `dm-sans/`, `atkinson-hyperlegible-next/` and `display-names/`.
 Screenshots for the README and AppStream are in `images/`, recorded
 instruments in `sounds/instruments/`, Twemoji artwork in `twemoji/`,
-and the built-in template for `yapfast theme new` in `themes/template/`.
+and the built-in template for `icebreak theme new` in `themes/template/`.
 Third-party licences are in `licenses/`. The window embeds
 `keybinds/default.json` for its [built-in shortcuts](keybinds.md).
 See the attribution
 for [fonts](third-party/fonts.md), [icons](third-party/icons.md) and
 [Twemoji](third-party/twemoji.md).
 
-`docs/images/yapfast.png` is a copy of `assets/images/yapfast.png` kept for
+`docs/images/icebreak.png` is a copy of `assets/images/icebreak.png` kept for
 older releases: their AppStream metadata (v0.2.0 to v0.4.1 and the 0.5.0
 nightlies before the move) links to it on `main`, and software centres show
 it as the screenshot. It can go once those releases are out of use.
 
 ## Dependencies
 
-Yapfast pins Rust 1.100.1 and builds its window on Rune, a git dependency at
-the revision `crates/yapfast-rune/Cargo.toml` names. Cargo.lock pins the
+Icebreak pins Rust 1.100.1 and builds its window on Rune, a git dependency at
+the revision `crates/icebreak-rune/Cargo.toml` names. Cargo.lock pins the
 complete Rust graph. See [dependency sources](#dependency-sources) and
 [how the window is built](client/rune.md#how-its-built).
 
@@ -73,7 +73,7 @@ Cargo.lock. The manifests pin the LiveKit API, protocol and WebRTC build
 helper versions. Use targeted Cargo updates and upgrade LiveKit against the
 MatrixRTC lockfile, then rebuild the native media stack. On Linux, the Nix shell
 supplies libwebrtc `webrtc-51ef663`, matching webrtc-sys-build 0.3.18.
-The [vendored build helper](../vendor/webrtc-sys-build/README.yapfast.md)
+The [vendored build helper](../vendor/webrtc-sys-build/README.icebreak.md)
 uses zip 9 for extraction and keeps the same native library on all platforms.
 Updating the upstream helper requires updating the archive URL and checksum in `nix/native.nix`
 (Linux) and `nix/flake.nix` (Windows) too.
@@ -106,20 +106,20 @@ apart from the ones everyday work replaces.
 The Linux x86-64 Nix dev shell links Rust binaries with mold through Clang.
 
 A plain `cargo build`, `cargo build --workspace` (`scripts/check`'s) and
-`scripts/ui-session`'s build give `yapfast-core`, the window and the binary
+`scripts/ui-session`'s build give `icebreak-core`, the window and the binary
 the same features, so after an edit only the first of them compiles: Cargo
 compiles a crate once per set of features, and these three are the slowest.
 Two things keep them alike. The root's `discord` feature also turns on
-`yapfast-core/default`, which `--workspace` turns on as it selects the core.
-And the programs ui-session runs beside Yapfast, `testing/tray_host.rs` and
+`icebreak-core/default`, which `--workspace` turns on as it selects the core.
+And the programs ui-session runs beside Icebreak, `testing/tray_host.rs` and
 `testing/record_host.rs`, are the package `testing/hosts`, not examples of
 the root: an example builds with the root's dev-dependencies, which turn on
-`yapfast-core/test-fixtures`. Tests do build with that feature, so `cargo
+`icebreak-core/test-fixtures`. Tests do build with that feature, so `cargo
 test` compiles those crates once more, apart from these.
 
 ### Dependency sources
 
-Yapfast patches these crates in `vendor/`, through `[patch.crates-io]` or a path
+Icebreak patches these crates in `vendor/`, through `[patch.crates-io]` or a path
 dependency in Cargo.toml:
 
 - `matrix-rtc-livekit`: Element's matrix-rust-rtc at `5831af8`, with native
@@ -149,10 +149,10 @@ patches let NVENC, AMF and VA-API change their bitrate without a keyframe.
 Its build script compiles it, and NASM assembles its x86-64 assembly, with
 every symbol prefixed, apart from the FFmpeg in libwebrtc, and it loads
 libva, NVIDIA's driver and AMD's AMF runtime only when an encoder opens.
-Its `README.yapfast.md` explains the rest. Targets without a `gen/` folder build without hardware
+Its `README.icebreak.md` explains the rest. Targets without a `gen/` folder build without hardware
 encoding or H265 decoding.
 
-Each has a `README.yapfast.md` with its changes.
+Each has a `README.icebreak.md` with its changes.
 
 Crates that aren't vendored are in
 `~/.cargo/registry/src/index.crates.io-*/NAME-VERSION/`. The Matrix SDK is a git
@@ -163,7 +163,7 @@ the short form of the revision pinned in Cargo.toml. libwebrtc's headers are in
 ### Media libraries
 
 Three libraries decode and encode media, each for its own formats. The C
-files named here are in `crates/yapfast-core/native/`.
+files named here are in `crates/icebreak-core/native/`.
 
 - LiveKit's libwebrtc archive, `$LK_CUSTOM_WEBRTC` in the development shell,
   holds libvpx, dav1d, libyuv and Chromium's FFmpeg, which has H264 and
@@ -192,7 +192,7 @@ nm $LK_CUSTOM_WEBRTC/lib/libwebrtc.a | grep ' T avformat_open_input'
 
 On NixOS, a binary run outside `nix develop` opens NVENC only with
 `LD_LIBRARY_PATH=/run/opengl-driver/lib`, which the dev shell and the Nix
-package's wrapper add. Yapfast names the libva driver for each render node
+package's wrapper add. Icebreak names the libva driver for each render node
 itself, but `vainfo` or FFmpeg's command line on a host that sets
 `LIBVA_DRIVER_NAME=nvidia` needs `env -u LIBVA_DRIVER_NAME` to reach AMD's
 or Intel's driver.
@@ -204,7 +204,7 @@ uses the tools already installed otherwise. `scripts/check --fast`
 builds with the `fast` profile, as local work does. It checks formatting,
 documentation links and plugin fixtures, runs Clippy with warnings denied,
 and tests the workspace. It then builds the default workspace binaries and
-runs `target/fast/yapfast --smoke-test`. The default desktop build includes
+runs `target/fast/icebreak --smoke-test`. The default desktop build includes
 Discord and plugins (see [Networks](#networks)).
 
 Clippy checks more than its defaults: the root `Cargo.toml`'s
@@ -216,7 +216,7 @@ only one build needs, such as dead code outside Windows or a `&mut` only
 Discord uses, goes in `#[cfg_attr(<that build>, allow(...))]`.
 
 The workspace tests exercise the plugin API, bridge and helper. The final
-plugin checks run Clippy and compile the tests for `yapfast-core` with
+plugin checks run Clippy and compile the tests for `icebreak-core` with
 `--no-default-features --features plugins`. This catches dependencies on
 features enabled by other workspace members. The [CI jobs](../CONTRIBUTING.md#pull-requests)
 split those checks across two runners. See [the measurement method](measurements/README.md#the-plugin-helper)
@@ -229,7 +229,7 @@ so their binary doesn't replace the desktop one, the builds without the
 window: Clippy with Matrix alone, in the program and the core, and the
 headless build's Clippy and smoke test with both networks. Run it before a
 release and after a change to code that Matrix shares, such as
-`#[cfg(feature = "matrix")]` branches in `yapfast-core` and the app. Each
+`#[cfg(feature = "matrix")]` branches in `icebreak-core` and the app. Each
 step prints `=== step` and `rc=N` when it ends, with Rust's errors when it
 fails, and keeps its full log under `target/check/`. The script runs every
 step and exits non-zero if any failed.
@@ -254,23 +254,23 @@ Tests open no sound device. The core's tests, and the clients' once they
 make their window's state, play to and record from silent stand-ins that
 take and give samples at a device's pace (`audio_io::silence_audio`), so a
 test is never heard and never hears the room. The ignored device tests use
-the system's devices when `YAPFAST_TEST_AUDIO` is set; set it only with
+the system's devices when `ICEBREAK_TEST_AUDIO` is set; set it only with
 `PULSE_SERVER` naming a private PulseAudio of null sinks, as
 `scripts/run-framework-isolated --audio` makes, never the desktop's own.
 
 ## Seeing the app
 
-`scripts/ui-session` runs Yapfast on a private Weston display, for screenshots and
+`scripts/ui-session` runs Icebreak on a private Weston display, for screenshots and
 checks by hand, without touching the desktop or a real account:
 
 ```sh
 scripts/ui-session start      # the preview; --discord for the fake Discord
 scripts/ui-session do 'click 40 100' 'type hello' 'key enter' 'shot sent'
-scripts/ui-session relaunch   # rebuild and restart Yapfast on the same display
+scripts/ui-session relaunch   # rebuild and restart Icebreak on the same display
 scripts/ui-session stop
 ```
 
-`start` builds the default build, the release's, into `target/fast/yapfast`
+`start` builds the default build, the release's, into `target/fast/icebreak`
 and runs a copy of it: on the preview, or with `--discord` against the fake
 Discord. Screenshots go to `.local/ui-session/shots/`, and `scripts/ui-session
 --help` lists every option and command. `start --tray` adds a stand-in tray on
@@ -286,7 +286,7 @@ scripts/ui-session do 'record start tour' 'glide 400 600' 'click 170 264 glide' 
 
 `testing/record_host.rs` takes the frames through Weston's capture protocol
 and ffmpeg encodes them to `.local/ui-session/videos/tour.mp4`, which later
-starts keep. `--zoom` opens Yapfast at that zoom level, `--cursor` shows the
+starts keep. `--zoom` opens Icebreak at that zoom level, `--cursor` shows the
 pointer, `glide` and `click … glide` move it as a hand would, `scroll
 PIXELS SECONDS` scrolls smoothly as a touchpad whose fingers stay down,
 `fling PIXELS SECONDS` as one at a steady speed whose fingers then lift,
@@ -299,7 +299,7 @@ another refresh rate, and `steps` records every repaint's row sums instead
 of a video:
 
 ```sh
-scripts/ui-session start --discord --size 1920x1080 --refresh 180 --bin target/fast/yapfast
+scripts/ui-session start --discord --size 1920x1080 --refresh 180 --bin target/fast/icebreak
 scripts/ui-session do 'move 900 500' 'steps start notch 400 1300' 'wheel -1' 'sleep 1' 'steps stop'
 testing/frame_steps.py .local/ui-session/videos/notch.rows --from 60 --to 1000
 ```
@@ -311,8 +311,8 @@ moved, and how even the steps were. Weston's headless output times its
 repaints in whole milliseconds and waits at least one more, so a busy
 display repaints every `floor(1000 / HZ) + 1` ms or a little over: 180
 gives about 164 repaints a second, 250 about 196. The window's own
-timings come from its frame trace (`YAPFAST_LOG=debug`, target
-`yapfast::frames`; see [the window](client/window.md#building-and-running)).
+timings come from its frame trace (`ICEBREAK_LOG=debug`, target
+`icebreak::frames`; see [the window](client/window.md#building-and-running)).
 
 ## Networks
 
@@ -339,18 +339,18 @@ device list for both networks. A build without `desktop`, such as
 `--no-default-features --features matrix,discord`, has no window: it runs only
 the commands that need none.
 
-`YAPFAST_DISCORD_TEST_SERVER=http://127.0.0.1:18400` points Discord at
+`ICEBREAK_DISCORD_TEST_SERVER=http://127.0.0.1:18400` points Discord at
 `testing/fake_discord.ts` (`bun testing/fake_discord.ts --port 18400`). It uses
 a test token instead of the linked account, so the real token never reaches it.
 `scripts/test-fake-discord [FILTER]` runs the ignored tests in
-`crates/yapfast-discord/tests/fake_server/` with the `fast` profile, or those
+`crates/icebreak-discord/tests/fake_server/` with the `fast` profile, or those
 a filter names, such as `forum` or `calls_in_dms`, a second or so apiece. Each starts a
 fake of its own, so none depends on another and a filter runs any alone. `cargo
 nextest`, in the development shell, runs them side by side, eight at a time
 (`.config/nextest.toml`), and the whole file takes about 15 seconds; without
 it, `cargo test` runs them one after another in about a minute. The script uses
-the same runner for yapfast-core's Discord tests, which take turns on one fake,
-and for `crates/yapfast-discord/tests/fake_env.rs`, which loads the example
+the same runner for icebreak-core's Discord tests, which take turns on one fake,
+and for `crates/icebreak-discord/tests/fake_env.rs`, which loads the example
 environment on a separate fake.
 
 `--env PATH` replaces the fake's built-in content with an environment, for
@@ -372,7 +372,7 @@ Media paths are relative to the environment file. Videos need `ffprobe` and
 and the result is cached in the system's temporary directory. Without
 `--env`, the fake serves its built-in content unchanged, and the tests rely
 on it.
-`YAPFAST_DISCORD_TEST_UNLINKED=1` starts Yapfast unlinked, to link against the fake.
+`ICEBREAK_DISCORD_TEST_UNLINKED=1` starts Icebreak unlinked, to link against the fake.
 [Network memory](measurements/README.md) compares the three builds.
 
 With [direnv](https://direnv.net/), the repository's `.envrc` loads the Nix
@@ -391,7 +391,7 @@ the default, or the full preview with Matrix, and passes the options to
 `scripts/package-windows.py`, such as `--no-installer`.
 `scripts/package-windows.py`, which `scripts/build-windows` runs, makes the
 flavour's portable ZIP. On x64 it also compiles the Inno Setup installer,
-`packaging/windows/yapfast.iss`, with Wine. The first run downloads Inno Setup's installer,
+`packaging/windows/icebreak.iss`, with Wine. The first run downloads Inno Setup's installer,
 pinned by SHA-256, and installs it into its own Wine prefix in
 `.local/windows/inno-setup`, under `xvfb-run`, since it opens windows even
 when silent. `--no-installer` makes only the ZIP.
@@ -401,7 +401,7 @@ Rust embeds source paths for panic messages, and C's `__FILE__` reaches
 AWS-LC's errors and asserts, so a plain build names its builder's home folder
 thousands of times, through `~/.cargo`. `scripts/release-env TARGET`, sourced
 before `cargo build --target TARGET`, maps the home folder, Cargo's folder and
-the repository to `/home`, `/cargo` and `/yapfast` with `--remap-path-prefix`
+the repository to `/home`, `/cargo` and `/icebreak` with `--remap-path-prefix`
 and Clang's `-ffile-prefix-map`. On Windows it takes `cargo xwin env`'s
 environment and adds the C flags to it, since `cargo xwin build` sets the
 `CFLAGS_<target>` the `cc` crate reads first; `scripts/build-windows` uses it.
@@ -446,7 +446,7 @@ $env:LIBCLANG_PATH = 'C:\Program Files\LLVM\bin'
 
 Adjust both paths if LLVM is installed elsewhere. A network connection is
 needed once for the libwebrtc archive.
-`vendor/ffmpeg-src/build.rs` and `crates/yapfast-core/build.rs` select
+`vendor/ffmpeg-src/build.rs` and `crates/icebreak-core/build.rs` select
 `clang-cl` for MSVC targets only when `CC`/`CXX` are unset, because FFmpeg's x86
 assembly and the camera shim's Clang warning flags need it; an explicitly
 selected compiler wins.
@@ -454,7 +454,7 @@ selected compiler wins.
 ```powershell
 cargo build --locked --profile fast
 cargo run --locked --profile fast -- --preview
-cargo test --locked --profile fast -p yapfast-core history
+cargo test --locked --profile fast -p icebreak-core history
 ```
 
 The downloadable package needs none of these tools to run.
@@ -482,33 +482,33 @@ the shell's own clang would answer with the host glibc's. It also sets
 `rustup target add` for both targets, which takes a moment the first time.
 
 The shell leaves `LK_CUSTOM_WEBRTC` unset: webrtc-sys takes one archive in it,
-so a command names the target's. `YAPFAST_ANDROID_WEBRTC_AARCH64` and
-`YAPFAST_ANDROID_WEBRTC_X86_64` hold the two folders, and the Linux archive the
+so a command names the target's. `ICEBREAK_ANDROID_WEBRTC_AARCH64` and
+`ICEBREAK_ANDROID_WEBRTC_X86_64` hold the two folders, and the Linux archive the
 default shell sets would fail the link.
 
 `scripts/check-android [aarch64|x86_64]...` enters the shell and runs
-`cargo check --locked --profile fast` for `yapfast-core`, `yapfast-discord` and `yapfast-rune`
+`cargo check --locked --profile fast` for `icebreak-core`, `icebreak-discord` and `icebreak-rune`
 on each target, or on both without arguments, into `target/android-<triple>`.
 To run another command, set the target's archive, as the script does:
 
 ```sh
 nix develop path:./nix#android --command bash -c \
-  'LK_CUSTOM_WEBRTC=$YAPFAST_ANDROID_WEBRTC_AARCH64 cargo check --locked --profile fast --target aarch64-linux-android -p yapfast-core'
+  'LK_CUSTOM_WEBRTC=$ICEBREAK_ANDROID_WEBRTC_AARCH64 cargo check --locked --profile fast --target aarch64-linux-android -p icebreak-core'
 ```
 
 `scripts/build-android [--final] [arm64-v8a|x86_64]...` builds a debug-signed
 APK for each ABI into `dist/android/`, from the same shell. It builds Rune's
 packager once (`cargo install` of the pinned `rune-cli` revision, into
-`target/rune-cli`), and runs `rune android build` for `crates/yapfast-mobile`:
+`target/rune-cli`), and runs `rune android build` for `crates/icebreak-mobile`:
 that compiles the crate, dexes Rune's Kotlin host and `android/src`
-(`YapfastActivity`, which hands the app's folder and context to Rust through
+(`IcebreakActivity`, which hands the app's folder and context to Rust through
 JNI before Rune starts), and aligns and signs the APK. The script then dexes
 LiveKit's `libwebrtc.jar`, the Java half of libwebrtc, and the classes of
 `rustls-platform-verifier-android` (the Java half of the TLS certificate
 verifier, from the pinned AAR the script downloads once into
 `target/rustls-platform-verifier/`, checked against a SHA-256) into one more
 `classes` file each (`packaging/android/add_dex.py`; `rune android build` takes
-no extra jars) and signs again with the same key. `YapfastActivity`'s
+no extra jars) and signs again with the same key. `IcebreakActivity`'s
 `initialize` hands the verifier the application's context
 (`android::certificate_verifier`); without both halves the first TLS
 connection panics. Android's revocation checks fetch over HTTP, which an app
@@ -520,24 +520,24 @@ desktop's; `--final` uses the release profile itself.
 `rune android build` makes the debug key in `target/android-<abi>/android/`, so
 APKs built on two machines don't install over each other.
 
-`yapfast-mobile` builds without plugins, whose helper process can't start on
-Android, and without the desktop: `yapfast_rune::Options::desktop` is
-`Nothing`. Both it and `yapfast-rune` leave out the features of Rune a
+`icebreak-mobile` builds without plugins, whose helper process can't start on
+Android, and without the desktop: `icebreak_rune::Options::desktop` is
+`Nothing`. Both it and `icebreak-rune` leave out the features of Rune a
 phone has no use for (X11, Wayland, the browser, spell checking, devtools; the
-list is in `yapfast-rune`'s `Cargo.toml`, and Cargo unions features, so each
-names the same one), and `yapfast-rune`'s `shell` module does nothing there for
+list is in `icebreak-rune`'s `Cargo.toml`, and Cargo unions features, so each
+names the same one), and `icebreak-rune`'s `shell` module does nothing there for
 the three desktop calls the window makes (idle time, the taskbar badge and the
-desktop id). What weighs the APK is `libyapfast_mobile.so`: libwebrtc's and
-Rune's code. FFmpeg isn't in Android's libwebrtc, so `yapfast-core` links `native/no_ffmpeg.c` there
+desktop id). What weighs the APK is `libicebreak_mobile.so`: libwebrtc's and
+Rune's code. FFmpeg isn't in Android's libwebrtc, so `icebreak-core` links `native/no_ffmpeg.c` there
 instead of the video reader and the H264 and VP8 decoders, and tells Discord it
-decodes AV1 only. libwebrtc has no screen capture there either, so `yapfast-core`
+decodes AV1 only. libwebrtc has no screen capture there either, so `icebreak-core`
 lists no screen or window to share and fails to start one; a camera is all it
 can share.
 
-`yapfast-rune` has the `desktop` cfg (its `build.rs`: every target but Android
+`icebreak-rune` has the `desktop` cfg (its `build.rs`: every target but Android
 and iOS) for what only a desktop has: the tray, single instance, the crash
 dialog and starting at sign-in. `directories` gives no data folder on Android,
-so `YapfastActivity` passes `filesDir` to `yapfast_core::set_default_directory`
+so `IcebreakActivity` passes `filesDir` to `icebreak_core::set_default_directory`
 before anything asks for `default_directory`; `pictures_directory` is `None`
 there.
 
@@ -549,11 +549,11 @@ another device:
 ```sh
 export ANDROID_USER_HOME=$PWD/target/android-avd ANDROID_AVD_HOME=$PWD/target/android-avd/avd
 mkdir -p "$ANDROID_AVD_HOME"
-avdmanager create avd -n yapfast -k "system-images;android-35;google_apis;x86_64" -d pixel_6
-emulator -avd yapfast -no-window -no-audio -no-snapshot -gpu swiftshader_indirect &
+avdmanager create avd -n icebreak -k "system-images;android-35;google_apis;x86_64" -d pixel_6
+emulator -avd icebreak -no-window -no-audio -no-snapshot -gpu swiftshader_indirect &
 adb -s emulator-5554 wait-for-device
-adb -s emulator-5554 install dist/android/yapfast-*-android-x86_64.apk
-adb -s emulator-5554 shell am start -n dev.yapfast.mobile/dev.yapfast.YapfastActivity
+adb -s emulator-5554 install dist/android/icebreak-*-android-x86_64.apk
+adb -s emulator-5554 shell am start -n dev.icebreak.mobile/dev.icebreak.IcebreakActivity
 adb -s emulator-5554 exec-out screencap -p > shot.png
 ```
 
@@ -564,42 +564,42 @@ on; the lean feature set leaves out the rest.
 
 ## Logs
 
-Yapfast logs its own operational events at info level and above, including Matrix
+Icebreak logs its own operational events at info level and above, including Matrix
 session storage notices. Dependency logs are disabled on purpose, because they
-can expose authentication data or message content. Yapfast ignores `RUST_LOG`.
-`YAPFAST_LOG=debug` turns on Yapfast's own debug logs
-(`crates/yapfast-core/src/logging.rs`), and naming some of Yapfast's
+can expose authentication data or message content. Icebreak ignores `RUST_LOG`.
+`ICEBREAK_LOG=debug` turns on Icebreak's own debug logs
+(`crates/icebreak-core/src/logging.rs`), and naming some of Icebreak's
 targets, separated by commas, turns on only theirs, such as
-`YAPFAST_LOG=yapfast_discord::voice_presence` for who is in voice.
+`ICEBREAK_LOG=icebreak_discord::voice_presence` for who is in voice.
 Typed text never enters the log. Future errors must use fixed event
 names and safe classifications rather than raw protocol responses or SDK Debug
 output.
 
-**Settings → Advanced → Log** shows the last 32 KiB of `yapfast.log`
+**Settings → Advanced → Log** shows the last 32 KiB of `icebreak.log`
 and refreshes it while Advanced is open. Log entries are colored by level.
-**Copy** copies the displayed text. **Clear** empties `yapfast.log`.
+**Copy** copies the displayed text. **Clear** empties `icebreak.log`.
 Choose **Info**, **Error**, or **None**. Every build, stable included,
 defaults to **Info**, so a bug report comes with a log. An explicit
-`YAPFAST_LOG` overrides the default until a level is saved. **None**
+`ICEBREAK_LOG` overrides the default until a level is saved. **None**
 immediately stops desktop log output to the file and console, including output
 from existing stream workers. Workers set their own verbosity at launch. After 2,000 lines,
 the next entry starts the file over. An existing file larger than 4 MiB also
 starts over when opened for logging.
 
-If the desktop main thread panics or the desktop stops with an error, Yapfast
+If the desktop main thread panics or the desktop stops with an error, Icebreak
 saves a text report in the data directory's `crash-reports` folder and shows
 a dialog. The GitHub button opens the bug report form. Review the local file
 for private data before adding any details to the issue. If the data directory
-is inaccessible, Yapfast tries the system temporary directory.
+is inaccessible, Icebreak tries the system temporary directory.
 
 ## Initial resource measurement
 
 After a `measure` build with the release's features (see
-[Networks](#networks)), open `target/measure/yapfast` inside the Nix shell;
+[Networks](#networks)), open `target/measure/icebreak` inside the Nix shell;
 measure `release` only for the shipped build's absolute numbers. Leave it
 inactive for at least 15 seconds, then sample its PID on Linux.
-`scripts/ui-session` writes the PID of the Yapfast it runs to
-`.local/ui-session/yapfast.pid`.
+`scripts/ui-session` writes the PID of the Icebreak it runs to
+`.local/ui-session/icebreak.pid`.
 
 ```sh
 scripts/measure-process PID --seconds 30
@@ -617,7 +617,7 @@ Synapse and the authorization service communicate over an internal TLS listener
 using a throwaway self-signed certificate. LiveKit and authorization share a
 network namespace, and use the same signaling port inside and outside Docker.
 Authorization uses the standalone `/get_token` mode from lk-jwt-service 0.7.0.
-Yapfast's native experiment sets the local authorization fallback explicitly,
+Icebreak's native experiment sets the local authorization fallback explicitly,
 because this stack does not advertise a production RTC discovery endpoint.
 See [sessions](sessions.md) for credential storage and headless sign-in.
 

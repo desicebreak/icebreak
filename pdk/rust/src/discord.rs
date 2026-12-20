@@ -1,11 +1,11 @@
 //! Discord's own things a plugin asks about or acts on as the person: an
 //! invite, and the person's own moderation and server folders.
 //!
-//! Each is something Yapfast already does for the person, with its own token,
+//! Each is something Icebreak already does for the person, with its own token,
 //! its rate limiter and the person's own Discord permissions: a plugin names
 //! what it wants and never reaches Discord itself.
 //!
-//! And Discord's own text, from the ids Yapfast hands a plugin: mentions,
+//! And Discord's own text, from the ids Icebreak hands a plugin: mentions,
 //! message links, emoji markup and timestamps ([`user_mention`],
 //! [`message_link`], [`Emoji`], [`timestamp`]), so a plugin never writes an
 //! internal id where Discord wants its own. Every surface sends one shape of
@@ -47,7 +47,7 @@ pub fn invite(code: &str) -> Result<Pending> {
 }
 
 /// Opens an invite as a click on its link does: the server for a member, else
-/// Yapfast's Join a Server dialog showing it. Needs a recent click.
+/// Icebreak's Join a Server dialog showing it. Needs a recent click.
 pub fn open_invite(code: &str) -> Result<()> {
     call::ok(method::UI_OPEN_INVITE, serde_json::json!({ "code": code }))?;
     Ok(())
@@ -236,7 +236,7 @@ pub fn message_id(message: &str) -> Option<&str> {
     is_snowflake(id).then_some(id)
 }
 
-/// A person's mention as Discord writes it, `<@id>`, from any id Yapfast
+/// A person's mention as Discord writes it, `<@id>`, from any id Icebreak
 /// hands a plugin (`1234`, `discord:1234`, `<@!1234>`). A Matrix id is its own
 /// mention. `None` for anything else, so a caller falls back to the plain
 /// name instead of sending an internal id.
@@ -311,7 +311,7 @@ pub fn snowflake_ms(id: &str) -> Option<u64> {
     Some((id >> 22) + DISCORD_EPOCH_MS)
 }
 
-/// An emoji as Yapfast names one: `key` is its one id, `name:id` for a
+/// An emoji as Icebreak names one: `key` is its one id, `name:id` for a
 /// custom emoji and the character for a unicode one, which `react` and
 /// every event use.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -327,7 +327,7 @@ pub struct Emoji {
 }
 
 impl Emoji {
-    /// An emoji from any of the shapes Yapfast or Discord write one in:
+    /// An emoji from any of the shapes Icebreak or Discord write one in:
     /// `name:id`, `a:name:id`, `<:name:id>`, `<a:name:id>`, or the
     /// character. `None` for `:name:`, which says no id, and for nothing.
     pub fn parse(text: &str) -> Option<Emoji> {
@@ -519,7 +519,7 @@ mod tests {
 /// How the account goes idle while the plugin runs (`presence.idle_options`,
 /// `presence.write`): `after_minutes` after the person's last input Discord
 /// shows them idle (Discord's client: 10; `Some(0)` never; up to 1440; `None`
-/// keeps Yapfast's), and `stay` keeps them shown idle once they're back until
+/// keeps Icebreak's), and `stay` keeps them shown idle once they're back until
 /// [`wake`]. `(None, false)` takes the options back. Discord hears the
 /// absence again under the new options at once.
 pub fn idle_options(after_minutes: Option<u32>, stay: bool) -> Result<()> {

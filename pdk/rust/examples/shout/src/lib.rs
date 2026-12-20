@@ -4,7 +4,7 @@
 //! the three things every plugin does — read what it was given, do something
 //! through the host, and say what the person should see.
 
-use yapfast_pdk::prelude::*;
+use icebreak_pdk::prelude::*;
 
 /// The plugin's handlers. A plugin is one type, created once per instance.
 #[derive(Default)]
@@ -34,4 +34,4 @@ impl Plugin for Shout {
 // Exports `yf_activate`, `yf_deactivate`, `yf_event`, `yf_hook` and
 // `yf_command`; the four handlers not written above are no-ops, since this
 // plugin does nothing but answer one command.
-yapfast_plugin!(Shout);
+icebreak_plugin!(Shout);

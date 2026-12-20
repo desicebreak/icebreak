@@ -1,5 +1,5 @@
 name: Support
-description: Get help setting up or using Yapfast.
+description: Get help setting up or using Icebreak.
 title: "[Support]: "
 labels: ["question"]
 body:
@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         > [!TIP]
-        > The [README](https://github.com/yapfast/yapfast#readme) covers installation.
+        > The [README](https://github.com/desicebreak/icebreak#readme) covers installation.
 
         > [!CAUTION]
         > This issue is public. Leave tokens, passwords, and private messages out of your post and attachments.
@@ -21,13 +21,13 @@ body:
   - type: input
     id: version
     attributes:
-      label: Yapfast version
-      description: If you've installed Yapfast, copy it from **Settings → About → Copy version** or run `yapfast --version`.
+      label: Icebreak version
+      description: If you've installed Icebreak, copy it from **Settings → About → Copy version** or run `icebreak --version`.
   - type: input
     id: system
     attributes:
       label: What's your setup?
-      description: If it helps, share your OS and version, CPU type (x64 or ARM64), and how you got Yapfast.
+      description: If it helps, share your OS and version, CPU type (x64 or ARM64), and how you got Icebreak.
   - type: textarea
     id: attempts
     attributes:

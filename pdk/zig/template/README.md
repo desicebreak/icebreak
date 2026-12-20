@@ -9,7 +9,7 @@ but it is the nicest of the no-runtime options to write.
 
 | File | What it is for |
 | --- | --- |
-| `yapfast-plugin.json` | The manifest: the plugin's id, version, permissions and the command the composer lists |
+| `icebreak-plugin.json` | The manifest: the plugin's id, version, permissions and the command the composer lists |
 | `hello.zig` | The one handler this plugin has, and the five exports |
 | `build.sh` | What makes `plugin.wasm`, which is what the manifest names |
 | `plugin.wasm` | Not here yet: `build.sh` makes it |

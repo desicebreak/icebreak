@@ -1,4 +1,4 @@
-;; A plugin whose input handler starts a share, for the path where Yapfast's
+;; A plugin whose input handler starts a share, for the path where Icebreak's
 ;; answer is late. `yf_input` calls `yf_call` with a `voice.go_live`, a call the
 ;; guest waits for, and the end-to-end test answers it only after the input's
 ;; deadline: the wait gives up and the guest is told `pending`. Then the guest
@@ -7,7 +7,7 @@
 ;; timer tick late, as a waiting thread on Windows does (15.6 ms).
 ;;
 ;; That is Limitless Screenshare's Go live on test12: the helper charged the
-;; guest for the time Yapfast took to answer and cancelled it as it came back,
+;; guest for the time Icebreak took to answer and cancelled it as it came back,
 ;; "yf_input: timeout". The test checks the instance is never faulted for the
 ;; host's lateness and still runs.
 (module

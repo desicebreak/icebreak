@@ -1,13 +1,13 @@
 # Plugins in Zig
 
-A plugin is a WebAssembly module Extism runs, and the ABI between it and Yapfast
+A plugin is a WebAssembly module Extism runs, and the ABI between it and Icebreak
 is five exports and two imports around JSON. This folder is the whole Zig side of
 it: no WASI, no allocator of its own, and nothing to install beyond a `zig` on
 your PATH.
 
 | File | Is |
 | --- | --- |
-| `src/yapfast.zig` | The PDK: the kernel's imports, marshalling, host calls, and the five exports |
+| `src/icebreak.zig` | The PDK: the kernel's imports, marshalling, host calls, and the five exports |
 | `template` | **Start here:** the plugin to copy — a manifest, one handler and a build script |
 | `examples/shout` | A whole plugin: one command, one host call, no state |
 
@@ -23,7 +23,7 @@ whether a handler exists at compile time, so a plugin that adds one command is
 one function long:
 
 ```zig
-const yf = @import("yapfast");
+const yf = @import("icebreak");
 
 pub fn command(invocation: []const u8) ?[]const u8 {
     return "\"none\"";
@@ -51,11 +51,11 @@ zig build-exe \
     -femit-bin=plugin.wasm \
     --export=yf_activate --export=yf_deactivate --export=yf_event \
     --export=yf_hook --export=yf_command \
-    --dep yapfast -Mroot=shout.zig -Myapfast=../../src/yapfast.zig
+    --dep icebreak -Mroot=shout.zig -Micebreak=../../src/icebreak.zig
 ```
 
 That is what `build.sh` runs. `-fno-entry` says there is no `_start`; nothing runs
-but what Yapfast calls.
+but what Icebreak calls.
 
 ## Memory
 
@@ -85,5 +85,5 @@ The kernel's memory isn't addressable from a Zig slice. A handle comes back from
 `alloc` and only `store_u64`, `store_u8`, `load_u64`, `load_u8` and `length` may
 touch what it names: casting one to a pointer compiles, writes bytes the host
 never reads, and every host call then answers nothing. The PDK marshals eight
-bytes at a time through the kernel for that reason, and `src/yapfast.zig` says so
+bytes at a time through the kernel for that reason, and `src/icebreak.zig` says so
 where a plugin author will see it.

@@ -3,8 +3,8 @@
 //! going down and up and Mouse 4 and 5, and leave every event to the app it's
 //! for. A thread takes what they hear to the matcher.
 //!
-//! macOS asks the person to allow Yapfast in System Settings, Privacy &
-//! Security, Accessibility; until they do the keybinds work in Yapfast's
+//! macOS asks the person to allow Icebreak in System Settings, Privacy &
+//! Security, Accessibility; until they do the keybinds work in Icebreak's
 //! window, and settings say so.
 
 use std::{
@@ -17,7 +17,7 @@ use std::{
 };
 
 use handy_keys::{Error, KeyboardListener};
-use yapfast_core::i18n::tr;
+use icebreak_core::i18n::tr;
 
 use super::{
     Sink, keys,
@@ -49,9 +49,9 @@ pub(super) fn start(mut matcher: Matcher, report: Report, sink: Sink) -> Option<
             tracing::info!(%error, "no global keybinds from the hooks");
             report(focused_only(match error {
                 Error::AccessibilityNotGranted => tr(
-                    "macOS hasn't allowed Yapfast to watch keys in other apps; allow it in System Settings, under Privacy & Security, Accessibility",
+                    "macOS hasn't allowed Icebreak to watch keys in other apps; allow it in System Settings, under Privacy & Security, Accessibility",
                 ),
-                _ => tr("Yapfast couldn't watch keys in other apps"),
+                _ => tr("Icebreak couldn't watch keys in other apps"),
             }));
             return None;
         }
@@ -60,7 +60,7 @@ pub(super) fn start(mut matcher: Matcher, report: Report, sink: Sink) -> Option<
     let stopped = stop.clone();
     let lost = report.clone();
     let spawned = std::thread::Builder::new()
-        .name("yapfast-keybinds".into())
+        .name("icebreak-keybinds".into())
         .spawn(move || {
             let out = &mut |action, down| sink.act(action, down);
             while !stopped.load(Ordering::Relaxed) {
@@ -74,7 +74,7 @@ pub(super) fn start(mut matcher: Matcher, report: Report, sink: Sink) -> Option<
                     Err(error) => {
                         tracing::warn!(%error, "lost the keybind hooks");
                         matcher.release_all(out);
-                        lost(focused_only(tr("Yapfast lost the keys of other apps")));
+                        lost(focused_only(tr("Icebreak lost the keys of other apps")));
                         return;
                     }
                 }
@@ -83,7 +83,7 @@ pub(super) fn start(mut matcher: Matcher, report: Report, sink: Sink) -> Option<
     if let Err(error) = spawned {
         tracing::warn!(%error, "no thread for the keybind hooks");
         report(focused_only(tr(
-            "Yapfast couldn't watch keys in other apps",
+            "Icebreak couldn't watch keys in other apps",
         )));
         return None;
     }

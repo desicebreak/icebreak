@@ -1,10 +1,10 @@
 # Plugins
 
-A plugin is a WebAssembly module and a manifest, `yapfast-plugin.json`, read
-from a git repository and pinned there to one commit. Yapfast runs the module in
-a helper process of its own, [`yapfast-plugins`](../../crates/yapfast-plugin-host),
+A plugin is a WebAssembly module and a manifest, `icebreak-plugin.json`, read
+from a git repository and pinned there to one commit. Icebreak runs the module in
+a helper process of its own, [`icebreak-plugins`](../../crates/icebreak-plugin-host),
 and talks to it over a pipe of JSON frames. The helper holds no Discord token,
-no Matrix session, no network stack and no filesystem; a guest asks Yapfast for
+no Matrix session, no network stack and no filesystem; a guest asks Icebreak for
 everything through one host function, and the parent answers it. What a plugin
 may do is written in its manifest and agreed to at install, line by line:
 [permissions](permissions.md).
@@ -20,7 +20,7 @@ wasmtime nor `gix`, and carries no plugin state.
 | This one | What the plugin system is, what exists, and what doesn't yet |
 | [`interface.md`](interface.md) | What a plugin changes in the interface: slots, widgets, named parts |
 | [`settings.md`](settings.md) | A plugin's own settings: declaring them, the page that draws them |
-| [`manifest.md`](manifest.md) | Every field of `yapfast-plugin.json` |
+| [`manifest.md`](manifest.md) | Every field of `icebreak-plugin.json` |
 | [`abi.md`](abi.md) | The frames on the pipe, and the five exports a guest has |
 | [`host.md`](host.md) | The helper: its threads, lanes, deadlines, faults and cache |
 | [`permissions.md`](permissions.md) | Capabilities, consent, and the network gate |
@@ -118,11 +118,11 @@ follow from them.
 
 | Question | Answer |
 | --- | --- |
-| Where a plugin runs | In a helper process of its own, not in Yapfast ([the helper](host.md)) |
-| What a manifest is | Strict JSON, read with the `serde_json` Yapfast already depends on ([the manifest](manifest.md)) |
-| What a plugin may change | The plugin system's own surfaces. A plugin reaches Yapfast through the ABI; nothing patches Yapfast's code ([the ABI](abi.md)) |
+| Where a plugin runs | In a helper process of its own, not in Icebreak ([the helper](host.md)) |
+| What a manifest is | Strict JSON, read with the `serde_json` Icebreak already depends on ([the manifest](manifest.md)) |
+| What a plugin may change | The plugin system's own surfaces. A plugin reaches Icebreak through the ABI; nothing patches Icebreak's code ([the ABI](abi.md)) |
 | Sending with no one there | A capability of its own, whose warning says automated sending can get the account banned ([permissions](permissions.md#the-capabilities)) |
-| Where the marketplace lives | A repository in the Yapfast organization, merged by a maintainer who read the source ([the marketplace](marketplace.md)) |
+| Where the marketplace lives | A repository in the Icebreak organization, merged by a maintainer who read the source ([the marketplace](marketplace.md)) |
 | What a listing promises | An OSI-approved license and a public `source` link; a URL install promises neither |
 | Which network first | Discord's events. Every payload carries its network, so Matrix can follow without changing the ABI |
 | Which language | AssemblyScript first, then TinyGo, Rust, C or Zig: four PDKs ship in [`pdk/`](../../pdk) and TinyGo costs two pages, and a runtime carried inside a module costs its own memory ([writing a plugin](pdk.md), [the numbers](../measurements/README.md#the-other-collected-languages-measured-the-same-way)) |
@@ -146,14 +146,14 @@ and won't be, whatever a plugin asks for:
   that runs plugins never holds it. Whoever has the token is the account: it can
   read every message, change the password's email, and keep the account after
   the plugin is gone. Every action a plugin takes goes through a curated call
-  that Yapfast carries out with the token on its side of the pipe, under the
-  person's own permissions and Yapfast's rate limiter.
+  that Icebreak carries out with the token on its side of the pipe, under the
+  person's own permissions and Icebreak's rate limiter.
 - **Discord's traffic.** A plugin can't see, change or fake the requests and
-  gateway frames Yapfast exchanges with Discord: no request interception, no
+  gateway frames Icebreak exchanges with Discord: no request interception, no
   rewritten responses, no spoofed client properties, no "free Nitro" emoji or
   streaming quality. Those break Discord's terms on the person's account rather
   than the plugin author's, they are how a malicious plugin would hide what it
-  does, and a client that fakes what it is gets every Yapfast user's account
+  does, and a client that fakes what it is gets every Icebreak user's account
   treated as suspect. `discord.com` and its hosts are refused by the network gate
   for the same reason ([the gate](permissions.md#the-network-gate)).
 - **Native code.** A plugin is WebAssembly in a helper process with no
@@ -188,12 +188,12 @@ plugin that has never been activated still appears:
   stream, game, composer or attachment menu, with a closed set of `when`
   conditions and no expression language;
 - buttons at the foot of the server rail and in a conversation's header;
-- names for what it draws in its slots, so Yapfast knows which of its parts is
+- names for what it draws in its slots, so Icebreak knows which of its parts is
   on screen and a theme can style one by name;
 - settings the plugin's page draws for it, as strings, numbers, sliders,
   switches, choices, lists of records and a widget tree it draws itself;
-- named switches, `tweaks`, for parts of Yapfast that offer them: none does yet,
-  so a point a manifest sets is refused as one this Yapfast doesn't have.
+- named switches, `tweaks`, for parts of Icebreak that offer them: none does yet,
+  so a point a manifest sets is refused as one this Icebreak doesn't have.
 
 Once it is running it can subscribe to events — messages, reactions, typing,
 presence, the member list's comings and goings, friends added and removed and
@@ -207,7 +207,7 @@ in, and hand the person a file to save where they choose. It can offer to open
 a link the person clicks in an app, beside the leaving dialog's Visit site;
 reorder or filter the quick switcher; add a few words to the window's title;
 and show pictures from the sites it lists. The interface is
-compiled, so a plugin adds no widget; it sends a tree and Yapfast's own
+compiled, so a plugin adds no widget; it sends a tree and Icebreak's own
 components draw it.
 
 A plugin can also talk to another: `plugin.call` runs one of the other's exports
@@ -222,7 +222,7 @@ dependency order, the version is swapped with the plugin's handed-on state, and
 they are started again. A call made during that moment waits rather than being
 told the plugin isn't installed.
 
-What it can't do is become Yapfast. A guest gets no Discord or Matrix token, no
+What it can't do is become Icebreak. A guest gets no Discord or Matrix token, no
 raw authenticated request, no direct socket and no filesystem; network access is
 one gated HTTPS fetch to the hosts its manifest names, and nothing else, unless
 the person allows a powerful permission, which the parent then carries out on
@@ -258,14 +258,14 @@ not of the bytes that run: the lock file records the commit it was installed
 from, the SHA-256 of the `.wasm` and the SHA-256 of the manifest it was reviewed
 with, and the module is hashed before its path is handed to anything. The current
 and previous version of each plugin stay in `store/`, so a rollback needs no
-fetch. With no plugin enabled, none of it exists: Yapfast creates the directory
+fetch. With no plugin enabled, none of it exists: Icebreak creates the directory
 when it first installs a plugin and not before.
 
 ## The other pages
 
 | Page | What it covers |
 | --- | --- |
-| [Manifest](manifest.md) | Every field of `yapfast-plugin.json`, its limits and what validation refuses |
+| [Manifest](manifest.md) | Every field of `icebreak-plugin.json`, its limits and what validation refuses |
 | [ABI](abi.md) | The pipe frames, the guest's exports and imports, and the JSON each one carries |
 | [Permissions](permissions.md) | Every capability and its sentence, the network gate, grants and revoking them |
 | [The helper](host.md) | The helper's threads, lanes, deadlines, faults, eviction, cache and crashes |
@@ -304,7 +304,7 @@ tier's `fs`, `net.listen`, `net.respond`, `net.connect`, `net.send` and
 `messages.retain` and `identity.decorate`. A method this build doesn't have
 answers `unsupported`, which is what a plugin feature-detects on.
 
-What the API doesn't have is the rest of the abilities Yapfast could offer a
+What the API doesn't have is the rest of the abilities Icebreak could offer a
 plugin: providers, keybinds, more menu targets and widgets, and attachments out
 (`messages.send` with bytes, which waits on the chunked frames above). Every
 change to built-in UI a manifest can name is applied: hidden and replaced
@@ -324,7 +324,7 @@ The hooks are `message.pre_send`, `message.pre_edit`, `typing.pre_send`,
 colours for a block are kept, though nothing draws them yet.
 `activity.pre_publish` runs before the Discord session publishes the account's
 activities: the session asks a filter the application installs
-(`yapfast-discord/src/presence_filter.rs`), which runs the chain and answers
+(`icebreak-discord/src/presence_filter.rs`), which runs the chain and answers
 within 150 ms. `media.get`
 reads the picture store — what a conversation has already shown — and never
 fetches anything. `messages.retain` keeps a row the backend dropped, flagged
@@ -348,4 +348,4 @@ a manifest names comes back refused.
 | Hiding or disguising something important | The parts a plugin can hide are a short list, its rows are locked out of the danger tone, every change is listed at review and on the plugin's page, and `--no-plugins` turns it all off |
 | A row that reflows when a late decoration arrives | The row draws plain until the answer comes, which is bounded at 16 ms, so what moves is one row and not the timeline |
 | An unreviewed pin behind a dependency | Dependencies are named at review, and each one must be installed explicitly |
-| An ecosystem that wants to rebuild the client | There is no runtime-compiled interface: a plugin sends data, and Yapfast's own components draw it |
+| An ecosystem that wants to rebuild the client | There is no runtime-compiled interface: a plugin sends data, and Icebreak's own components draw it |

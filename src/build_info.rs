@@ -1,21 +1,21 @@
-//! Which build of Yapfast this is: its version, its channel, and the commit
+//! Which build of Icebreak this is: its version, its channel, and the commit
 //! it was built from. Settings shows it under the sections, and
-//! `yapfast --version` prints it, so a report says at once whether it comes
+//! `icebreak --version` prints it, so a report says at once whether it comes
 //! from a stable release, a nightly or a build from source.
 //!
 //! The channel follows from how the build was made, not from a guess at its
 //! version: Cargo.toml's version is a stable release's only after
 //! `scripts/set-version`, so a checkout's would read as one. The release
 //! packaging (`scripts/build-windows`, `nix/package.nix`'s release build and
-//! the Arch PKGBUILD) sets `YAPFAST_RELEASE`, and `build.rs` passes that on;
+//! the Arch PKGBUILD) sets `ICEBREAK_RELEASE`, and `build.rs` passes that on;
 //! every other build is a development build. A nightly's version names it.
 
-use yapfast_core::i18n::later;
+use icebreak_core::i18n::later;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-const COMMIT: Option<&str> = option_env!("YAPFAST_BUILD_COMMIT");
-const DATE: Option<&str> = option_env!("YAPFAST_BUILD_DATE");
-const RELEASE: bool = option_env!("YAPFAST_BUILD_RELEASE").is_some();
+const COMMIT: Option<&str> = option_env!("ICEBREAK_BUILD_COMMIT");
+const DATE: Option<&str> = option_env!("ICEBREAK_BUILD_DATE");
+const RELEASE: bool = option_env!("ICEBREAK_BUILD_RELEASE").is_some();
 
 /// `cargo run` builds only the selected executable. Ask the same Cargo to
 /// check the helper for changes before the window can start a plugin.
@@ -30,7 +30,7 @@ pub fn build_plugin_helper_for_cargo_run() -> anyhow::Result<()> {
         || env::var_os("CARGO_MANIFEST_DIR").as_deref()
             != Some(OsStr::new(env!("CARGO_MANIFEST_DIR")))
         || env::var_os("CARGO").as_deref() != Some(OsStr::new(env!("CARGO")))
-        || env::var_os("YAPFAST_PLUGINS").is_some()
+        || env::var_os("ICEBREAK_PLUGINS").is_some()
     {
         return Ok(());
     }
@@ -59,7 +59,13 @@ pub fn build_plugin_helper_for_cargo_run() -> anyhow::Result<()> {
     let status = cargo
         .env_remove("OUT_DIR")
         .current_dir(env!("CARGO_MANIFEST_DIR"))
-        .args(["build", "--locked", "--bin", "yapfast-plugins", "--profile"])
+        .args([
+            "build",
+            "--locked",
+            "--bin",
+            "icebreak-plugins",
+            "--profile",
+        ])
         .arg(profile)
         .arg("--target-dir")
         .arg(target)
@@ -72,7 +78,7 @@ pub fn build_plugin_helper_for_cargo_run() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// How many characters of a commit's hash Yapfast shows.
+/// How many characters of a commit's hash Icebreak shows.
 const SHORT_COMMIT: usize = 8;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -169,9 +175,9 @@ impl<'a> BuildInfo<'a> {
     /// release it grew from.
     pub fn headline(&self) -> String {
         match (self.channel(), self.commit) {
-            (Channel::Development, Some(commit)) => format!("Yapfast {commit}"),
-            (Channel::Development, None) => "Yapfast".into(),
-            _ => format!("Yapfast v{}", self.version),
+            (Channel::Development, Some(commit)) => format!("Icebreak {commit}"),
+            (Channel::Development, None) => "Icebreak".into(),
+            _ => format!("Icebreak v{}", self.version),
         }
     }
 
@@ -191,7 +197,7 @@ impl<'a> BuildInfo<'a> {
 
     /// Everything on one line, for a bug report and `--version`.
     pub fn summary(&self) -> String {
-        let version = format!("Yapfast v{}", self.version);
+        let version = format!("Icebreak v{}", self.version);
         [
             Some(version.as_str()),
             Some(self.channel().label()),
@@ -224,12 +230,12 @@ mod tests {
     fn a_release_without_a_prerelease_part_is_stable() {
         let info = build("0.4.0", true, Some(COMMIT_FULL), Some("2026-11-07"));
         assert_eq!(info.channel(), Channel::Stable);
-        assert_eq!(info.headline(), "Yapfast v0.4.0");
+        assert_eq!(info.headline(), "Icebreak v0.4.0");
         assert_eq!(info.channel().label(), "Stable");
         assert_eq!(info.details(), "59391f96 · 2026-11-07");
         assert_eq!(
             info.summary(),
-            "Yapfast v0.4.0 · Stable · 59391f96 · 2026-11-07"
+            "Icebreak v0.4.0 · Stable · 59391f96 · 2026-11-07"
         );
     }
 
@@ -242,11 +248,11 @@ mod tests {
             Some("2026-11-07"),
         );
         assert_eq!(info.channel(), Channel::Nightly);
-        assert_eq!(info.headline(), "Yapfast v0.4.0-nightly.20261107.12");
+        assert_eq!(info.headline(), "Icebreak v0.4.0-nightly.20261107.12");
         assert_eq!(info.details(), "59391f96 · 2026-11-07");
         assert_eq!(
             info.summary(),
-            "Yapfast v0.4.0-nightly.20261107.12 · Nightly · 59391f96 · 2026-11-07"
+            "Icebreak v0.4.0-nightly.20261107.12 · Nightly · 59391f96 · 2026-11-07"
         );
     }
 
@@ -271,24 +277,24 @@ mod tests {
         assert_eq!(info.channel(), Channel::Development);
         assert_eq!(info.channel().label(), "Development build");
         assert_eq!(info.channel().tone(), 2);
-        assert_eq!(info.headline(), "Yapfast 59391f96");
+        assert_eq!(info.headline(), "Icebreak 59391f96");
         // The commit is in the headline already.
         assert_eq!(info.details(), "2026-11-09");
         assert_eq!(
             info.summary(),
-            "Yapfast v0.4.0 · Development build · 59391f96 · 2026-11-09"
+            "Icebreak v0.4.0 · Development build · 59391f96 · 2026-11-09"
         );
     }
 
     #[test]
     fn a_build_that_knows_no_commit_leaves_it_out() {
         let development = build("0.4.0", false, None, None);
-        assert_eq!(development.headline(), "Yapfast");
+        assert_eq!(development.headline(), "Icebreak");
         assert_eq!(development.details(), "");
-        assert_eq!(development.summary(), "Yapfast v0.4.0 · Development build");
+        assert_eq!(development.summary(), "Icebreak v0.4.0 · Development build");
         let release = build("0.4.0", true, None, Some("2026-11-07"));
         assert_eq!(release.details(), "2026-11-07");
-        assert_eq!(release.summary(), "Yapfast v0.4.0 · Stable · 2026-11-07");
+        assert_eq!(release.summary(), "Icebreak v0.4.0 · Stable · 2026-11-07");
     }
 
     #[test]
@@ -306,7 +312,7 @@ mod tests {
     #[test]
     fn this_build_describes_itself() {
         let info = current();
-        assert!(info.summary().starts_with("Yapfast v"));
+        assert!(info.summary().starts_with("Icebreak v"));
         assert!(info.summary().contains(info.channel().label()));
     }
 }

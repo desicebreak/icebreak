@@ -1,0 +1,170 @@
+//! Headless tests for Voice & Calls: voice stage, sidebar dock, mute/deafen,
+//! voice chat toggle, switch-voice confirmation, and incoming call banner.
+
+use std::sync::Arc;
+
+use icebreak_core::application::Action;
+use rune::{Key, KeyEvent, Mods};
+
+use super::{press, preview};
+
+#[test]
+fn voice_channel_joins_mutes_deafens_toggles_chat_and_disconnects() {
+    let mut runtime = preview();
+    let voice_room = {
+        let state = &mut runtime.state.client.app.state;
+        state.discord_online = true;
+        let room = state
+            .rooms
+            .iter_mut()
+            .find(|r| r.voice)
+            .expect("preview has a voice channel");
+        Arc::make_mut(room).network = icebreak_core::network::Network::Discord;
+        room.id.clone()
+    };
+
+    runtime.state.dispatch(Action::Open(voice_room.clone()));
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+
+    assert!(runtime.find("voice/stage").is_some(), "voice stage opens");
+    assert!(
+        runtime.find("stage/join").is_some(),
+        "Join Voice button shows"
+    );
+
+    press(&mut runtime, "stage/join");
+    assert!(runtime.state.client.state().voice.active());
+    assert_eq!(
+        runtime.state.client.state().voice.room.as_deref(),
+        Some(voice_room.as_str())
+    );
+    assert!(runtime.find("voice/dock").is_some(), "voice dock shows");
+
+    let initially_muted = runtime.state.client.state().voice.muted;
+    press(&mut runtime, "voice/mute");
+    assert_eq!(runtime.state.client.state().voice.muted, !initially_muted);
+
+    press(&mut runtime, "voice/deafen");
+    assert!(runtime.state.client.state().voice.deafened);
+
+    // Toggle voice text chat on and back to voice stage.
+    press(&mut runtime, "voice/chat-toggle");
+    assert!(runtime.state.client.state().voice_chat);
+    assert!(
+        runtime.find("composer").is_some(),
+        "voice text chat shows composer"
+    );
+
+    press(&mut runtime, "voice/chat-toggle");
+    assert!(!runtime.state.client.state().voice_chat);
+    assert!(runtime.find("voice/stage").is_some());
+
+    // Disconnect via the sidebar dock.
+    press(&mut runtime, "voice/leave");
+    assert!(!runtime.state.client.state().voice.active());
+    assert!(runtime.find("voice/dock").is_none());
+}
+
+#[test]
+fn switching_voice_channels_asks_for_confirmation_and_cancels_on_escape() {
+    let mut runtime = preview();
+    let voice_rooms: Vec<String> = runtime
+        .state
+        .client
+        .state()
+        .rooms
+        .iter()
+        .filter(|r| r.voice)
+        .map(|r| r.id.clone())
+        .collect();
+    let first = voice_rooms.first().cloned().expect("first voice channel");
+    let second = if let Some(id) = voice_rooms.get(1) {
+        id.clone()
+    } else {
+        // Add a second voice channel in preview state for switching.
+        let mut extra = (**runtime
+            .state
+            .client
+            .state()
+            .rooms
+            .iter()
+            .find(|r| r.id == first)
+            .unwrap())
+        .clone();
+        extra.id = "voice-second".into();
+        extra.name = "Lounge".into();
+        runtime.state.client.app.state.rooms.push(Arc::new(extra));
+        "voice-second".to_owned()
+    };
+
+    runtime
+        .state
+        .dispatch(Action::RequestJoinVoice(first.clone()));
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+    assert_eq!(
+        runtime.state.client.state().voice.room.as_deref(),
+        Some(first.as_str())
+    );
+
+    runtime
+        .state
+        .dispatch(Action::RequestJoinVoice(second.clone()));
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+    assert!(
+        runtime.find("voice/switch-modal").is_some(),
+        "switch confirmation modal opens"
+    );
+
+    runtime.key(KeyEvent {
+        key: Key::Escape,
+        mods: Mods::default(),
+    });
+    runtime.frame(1.0 / 60.0);
+    assert!(runtime.state.client.state().switch_voice.is_none());
+    assert_eq!(
+        runtime.state.client.state().voice.room.as_deref(),
+        Some(first.as_str())
+    );
+
+    runtime
+        .state
+        .dispatch(Action::RequestJoinVoice(second.clone()));
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+    press(&mut runtime, "voice/switch-confirm");
+    assert_eq!(
+        runtime.state.client.state().voice.room.as_deref(),
+        Some(second.as_str())
+    );
+}
+
+#[test]
+fn incoming_dm_call_shows_banner_with_accept_and_decline() {
+    let mut runtime = preview();
+    let dm_id = {
+        let state = &mut runtime.state.client.app.state;
+        let dm = state
+            .rooms
+            .iter_mut()
+            .find(|r| r.direct)
+            .expect("preview has a DM");
+        let dm = Arc::make_mut(dm);
+        dm.voice = true;
+        dm.capabilities.dm_calls = true;
+        dm.incoming = true;
+        dm.id.clone()
+    };
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+
+    assert!(runtime.find("voice/incoming").is_some());
+    assert!(runtime.find("voice/incoming-decline").is_some());
+    press(&mut runtime, "voice/incoming-accept");
+    assert_eq!(
+        runtime.state.client.state().voice.room.as_deref(),
+        Some(dm_id.as_str())
+    );
+}

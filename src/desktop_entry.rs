@@ -1,10 +1,10 @@
-//! Desktop entries on Linux: the one that starts Yapfast at sign-in
+//! Desktop entries on Linux: the one that starts Icebreak at sign-in
 //! (`crate::autostart`), and the one an AppImage installs for itself.
 //!
 //! Desktops find a window's icon through the desktop entry its app ID names.
 //! On Wayland that's the only place they look, so without an entry the
 //! taskbar and title bar show a generic icon. A package installs the entry and
-//! the icon; an AppImage installs nothing, so Yapfast run from one writes both
+//! the icon; an AppImage installs nothing, so Icebreak run from one writes both
 //! to the person's data folder before it opens its window, which also puts it
 //! in the app menu. The entry runs the AppImage where it is now, and its
 //! TryExec hides the entry once the AppImage is deleted.
@@ -19,19 +19,19 @@ use freedesktop_desktop_entry::DesktopEntry;
 use crate::APP_ID;
 
 /// The entry a package installs, whose Exec line names the AppImage instead.
-const ENTRY: &str = include_str!("../packaging/linux/io.github.yapfast.Yapfast.desktop");
+const ENTRY: &str = include_str!("../packaging/linux/io.github.desicebreak.Icebreak.desktop");
 const ICON: &[u8] = include_bytes!("../assets/icons/app/icon.svg");
 
-/// The AppImage this Yapfast runs from. An AppImage runs from a temporary
+/// The AppImage this Icebreak runs from. An AppImage runs from a temporary
 /// mount, APPDIR, and names its file in APPIMAGE. Programs it starts inherit
-/// both, so they're Yapfast's only when Yapfast runs from inside that mount.
+/// both, so they're Icebreak's only when Icebreak runs from inside that mount.
 pub fn appimage(exe: &Path) -> Option<PathBuf> {
     let mount = std::env::var_os("APPDIR")?;
     let image = std::env::var_os("APPIMAGE")?;
     exe.starts_with(mount).then(|| PathBuf::from(image))
 }
 
-/// Puts Yapfast's entry and icon in the person's data folder when it runs
+/// Puts Icebreak's entry and icon in the person's data folder when it runs
 /// from an AppImage, unless a package or an AppImage manager already did.
 pub fn install() {
     let Some(image) = std::env::current_exe().ok().and_then(|exe| appimage(&exe)) else {
@@ -42,9 +42,9 @@ pub fn install() {
         return;
     };
     match install_in(&data, &dirs.get_data_dirs(), &image) {
-        Ok(true) => tracing::info!(appimage = %image.display(), "added Yapfast to the app menu"),
+        Ok(true) => tracing::info!(appimage = %image.display(), "added Icebreak to the app menu"),
         Ok(false) => {}
-        Err(error) => tracing::warn!(%error, "could not add Yapfast to the app menu"),
+        Err(error) => tracing::warn!(%error, "could not add Icebreak to the app menu"),
     }
 }
 
@@ -88,13 +88,13 @@ fn install_in(data: &Path, system: &[PathBuf], image: &Path) -> io::Result<bool>
 fn entry(image: &str) -> String {
     let tried = image.replace('\\', "\\\\");
     ENTRY.replace(
-        "\nExec=yapfast --open-link %u\n",
+        "\nExec=icebreak --open-link %u\n",
         &format!("\nTryExec={tried}\nExec={} --open-link %u\n", quoted(image)),
     )
 }
 
 /// Whether an AppImage manager, such as Gear Lever or AppImageLauncher, gave
-/// this AppImage an entry of its own, which Yapfast's would show twice.
+/// this AppImage an entry of its own, which Icebreak's would show twice.
 fn managed(applications: &Path, ours: &str, image: &str) -> io::Result<bool> {
     let entries = match std::fs::read_dir(applications) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
@@ -157,7 +157,7 @@ fn quoted(argument: &str) -> String {
 mod tests {
     use super::*;
 
-    const IMAGE: &str = "/home/a/Apps/Yapfast 0.4.AppImage";
+    const IMAGE: &str = "/home/a/Apps/Icebreak 0.4.AppImage";
 
     fn entry_in(data: &Path) -> String {
         std::fs::read_to_string(data.join(format!("applications/{APP_ID}.desktop"))).unwrap()
@@ -171,7 +171,7 @@ mod tests {
         assert!(text.contains(&format!(
             "\nTryExec={IMAGE}\nExec=\"{IMAGE}\" --open-link %u\n"
         )));
-        assert!(text.contains("\nMimeType=x-scheme-handler/yapfast;\n"));
+        assert!(text.contains("\nMimeType=x-scheme-handler/icebreak;\n"));
         assert!(text.contains(&format!("\nIcon={APP_ID}\n")));
         let icon = data
             .path()
@@ -187,7 +187,7 @@ mod tests {
     #[test]
     fn a_moved_appimage_updates_its_entry() {
         let data = tempfile::tempdir().unwrap();
-        install_in(data.path(), &[], Path::new("/tmp/Yapfast.AppImage")).unwrap();
+        install_in(data.path(), &[], Path::new("/tmp/Icebreak.AppImage")).unwrap();
         assert!(install_in(data.path(), &[], Path::new(IMAGE)).unwrap());
         assert!(entry_in(data.path()).contains(&format!("\nExec=\"{IMAGE}\" --open-link %u\n")));
     }
@@ -201,7 +201,7 @@ mod tests {
         let system = [system.path().to_owned()];
         assert!(!install_in(data.path(), &system, Path::new(IMAGE)).unwrap());
 
-        let gear_lever = data.path().join("applications/yapfast.desktop");
+        let gear_lever = data.path().join("applications/icebreak.desktop");
         write(
             &gear_lever,
             format!("[Desktop Entry]\nExec=\"{IMAGE}\"\n").as_bytes(),

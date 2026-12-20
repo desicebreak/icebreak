@@ -1,6 +1,6 @@
 # Plugins in AssemblyScript
 
-A plugin is a WebAssembly module Extism runs, and the ABI between it and Yapfast
+A plugin is a WebAssembly module Extism runs, and the ABI between it and Icebreak
 is five exports and two imports around JSON. This folder is the AssemblyScript
 side of it: no WASI, and one dev dependency (`assemblyscript`) for the compiler.
 

@@ -110,7 +110,7 @@ def inno_setup():
 
 
 def compile_installer(package, version, flavour, output, iscc=None):
-    """Compiles packaging/windows/yapfast.iss over the ZIP's files."""
+    """Compiles packaging/windows/icebreak.iss over the ZIP's files."""
     if iscc is None:
         environment = wine_environment(inno_setup())
         command = ["wine", "C:\\InnoSetup\\ISCC.exe"]
@@ -145,7 +145,7 @@ def compile_installer(package, version, flavour, output, iscc=None):
             "/Q",
             *definitions,
             f"/O{windows_path(output)}",
-            windows_path(ROOT / "packaging/windows/yapfast.iss"),
+            windows_path(ROOT / "packaging/windows/icebreak.iss"),
         ],
         env=environment,
         check=True,
@@ -153,22 +153,22 @@ def compile_installer(package, version, flavour, output, iscc=None):
     )
     if iscc is None:
         subprocess.run(["wineserver", "-w"], env=environment, check=True, timeout=120)
-    return output / f"Yapfast-{version}{FLAVOURS[flavour]['suffix']}-windows-x64-setup.exe"
+    return output / f"Icebreak-{version}{FLAVOURS[flavour]['suffix']}-windows-x64-setup.exe"
 
 
 def package_installer_from_zip(archive_path, output, flavour):
     """Build the per-user installer on a native Windows runner."""
-    with tempfile.TemporaryDirectory(prefix="yapfast-inno-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="icebreak-inno-") as temporary:
         temporary = Path(temporary)
         with zipfile.ZipFile(archive_path) as archive:
             archive.extractall(temporary)
         payload = temporary / archive_path.stem
         build = json.loads((payload / "BUILD.json").read_text(encoding="utf-8"))
         version = build["version"]
-        expected = f"Yapfast-{version}{FLAVOURS[flavour]['suffix']}-windows-x64.zip"
+        expected = f"Icebreak-{version}{FLAVOURS[flavour]['suffix']}-windows-x64.zip"
         if build["target"] != WINDOWS_TARGETS["x64"] or archive_path.name != expected:
             raise SystemExit("Expected the x64 portable ZIP for this version and flavour")
-        executable = payload / "yapfast.exe"
+        executable = payload / "icebreak.exe"
         check_windows_executable(executable, "x64")
         if digest(executable) != build["executable_sha256"]:
             raise SystemExit("Windows executable does not match BUILD.json")
@@ -199,7 +199,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     binary = parser.add_mutually_exclusive_group()
     binary.add_argument(
-        "--exe", type=Path, help="default: target/<MSVC target>/release/yapfast.exe"
+        "--exe", type=Path, help="default: target/<MSVC target>/release/icebreak.exe"
     )
     binary.add_argument(
         "--installer-from-zip",
@@ -225,11 +225,11 @@ def main():
         output = (args.output or args.installer_from_zip.parent).resolve()
         package_installer_from_zip(args.installer_from_zip, output, args.flavour)
         return
-    arch = os.environ.get("YAPFAST_WINDOWS_ARCH", "x64")
+    arch = os.environ.get("ICEBREAK_WINDOWS_ARCH", "x64")
     target = WINDOWS_TARGETS[arch]
     flavour = FLAVOURS[args.flavour]
     output = args.output or ROOT / "target/dist" / args.flavour
-    executable = (args.exe or ROOT / "target" / target / "release/yapfast.exe").resolve()
+    executable = (args.exe or ROOT / "target" / target / "release/icebreak.exe").resolve()
     newest_input = max(
         path.stat().st_mtime
         for path in [
@@ -239,7 +239,7 @@ def main():
             *list((ROOT / "src").rglob("*.rs")),
             *list((ROOT / "crates").rglob("*")),
             *list((ROOT / "assets").rglob("*")),
-            ROOT / "packaging/windows/yapfast.rc",
+            ROOT / "packaging/windows/icebreak.rc",
         ]
         # Screenshots and third-party notices ship separately.
         if not path.is_relative_to(ROOT / "assets/images")
@@ -280,35 +280,35 @@ def main():
         )
     )
     version = next(
-        package["version"] for package in metadata["packages"] if package["name"] == "yapfast"
+        package["version"] for package in metadata["packages"] if package["name"] == "icebreak"
     )
     output.mkdir(parents=True, exist_ok=True)
-    base = f"Yapfast-{version}{flavour['suffix']}"
+    base = f"Icebreak-{version}{flavour['suffix']}"
     archive_path = output / f"{base}-windows-{arch}.zip"
     source_path = output / f"{base}-source.zip"
-    with tempfile.TemporaryDirectory(prefix="yapfast-windows-package-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="icebreak-windows-package-") as temporary:
         temporary = Path(temporary)
         rtc = source_snapshot(metadata, base, temporary, source_path)
 
         package = temporary / archive_path.stem
         package.mkdir()
-        shutil.copy2(executable, package / "yapfast.exe")
+        shutil.copy2(executable, package / "icebreak.exe")
         # The plugin system's helper: the app starts it, and a package without
         # it has the feature and nothing to run a plugin with.
         # Every flavour has the plugins feature, so a package without its
         # helper would ship a Plugins page that says plugins can't run.
-        helper = executable.with_name("yapfast-plugins.exe")
+        helper = executable.with_name("icebreak-plugins.exe")
         if not helper.is_file():
-            raise SystemExit(f"{helper} is missing; build the workspace's default members, not only yapfast")
-        shutil.copy2(helper, package / "yapfast-plugins.exe")
+            raise SystemExit(f"{helper} is missing; build the workspace's default members, not only icebreak")
+        shutil.copy2(helper, package / "icebreak-plugins.exe")
         shutil.copy2(ROOT / "LICENSE", package / "LICENSE.txt")
         # The source snapshot goes beside the packages, on the release page,
         # rather than into every install; SOURCE.txt says where.
         source_url = (
-            f"https://github.com/yapfast/yapfast/releases/tag/v{version}{flavour['suffix']}"
+            f"https://github.com/desicebreak/icebreak/releases/tag/v{version}{flavour['suffix']}"
         )
         (package / "SOURCE.txt").write_text(
-            f"The source code of this build of Yapfast {version}"
+            f"The source code of this build of Icebreak {version}"
             + (
                 ", with the exact source of\nthe libraries it includes under the AGPL,"
                 if rtc
@@ -316,16 +316,16 @@ def main():
             )
             + " is published with it:\n\n"
             f"  {source_url}\n  {source_path.name}, SHA-256 in BUILD.json\n\n"
-            "and in the repository, https://github.com/yapfast/yapfast. The licenses folder\n"
+            "and in the repository, https://github.com/desicebreak/icebreak. The licenses folder\n"
             "holds every dependency's own license and notices.\n",
             encoding="utf-8",
             newline="\r\n",
         )
         if args.flavour == "discord":
             first_steps = (
-                "3. Link your Discord account: Yapfast shows a QR code, which Discord on\n"
+                "3. Link your Discord account: Icebreak shows a QR code, which Discord on\n"
                 "   your phone scans (Settings, Scan QR Code). Discord doesn't allow apps\n"
-                "   like Yapfast on personal accounts; linking puts your account at some\n"
+                "   like Icebreak on personal accounts; linking puts your account at some\n"
                 "   risk of being suspended.\n"
                 "4. Open a channel, or a voice channel to talk.\n\n"
                 "No account or saved session is included.\n"
@@ -341,35 +341,35 @@ def main():
             secrets = "password or recovery key"
         edition = f" ({flavour['edition']})" if flavour["edition"] else ""
         renderer_note = (
-            "Yapfast draws on the processor unless Settings > Advanced > Render with\n"
-            "the GPU is on. If the GPU cannot start, Yapfast restarts on the processor\n"
-            "and turns the setting off. run-yapfast.cmd --renderer software or\n"
+            "Icebreak draws on the processor unless Settings > Advanced > Render with\n"
+            "the GPU is on. If the GPU cannot start, Icebreak restarts on the processor\n"
+            "and turns the setting off. run-icebreak.cmd --renderer software or\n"
             "--renderer gpu picks one for one start.\n\n"
         )
         (package / "README.txt").write_text(
-            f"Yapfast{edition} for Windows 10/11 ({arch})\n\n"
+            f"Icebreak{edition} for Windows 10/11 ({arch})\n\n"
             "1. Extract the entire ZIP to a folder.\n"
-            "2. Double-click yapfast.exe.\n"
+            "2. Double-click icebreak.exe.\n"
             + first_steps
             + "No Rust, Visual Studio, or separate app installation is required.\n"
-            "Yapfast writes diagnostics to yapfast.log in its data folder,\n"
-            "%LOCALAPPDATA%\\Yapfast\\Yapfast\\data, or to the console run-yapfast.cmd opens.\n"
+            "Icebreak writes diagnostics to icebreak.log in its data folder,\n"
+            "%LOCALAPPDATA%\\Icebreak\\Icebreak\\data, or to the console run-icebreak.cmd opens.\n"
             "Windows stores session secrets in Credential Manager and app data\n"
             "under your Windows user profile. Keep the first verified session.\n\n"
             "Voice: select a voice channel and Join voice; the gear chooses devices.\n"
             "Use headphones for the first two-machine audio test.\n"
             "If anything fails, record the error text, Windows version, GPU and\n"
             f"audio device model. Never send your {secrets} in logs.\n\n"
-            "If Yapfast closes immediately, run run-yapfast.cmd to keep its error visible.\n\n"
+            "If Icebreak closes immediately, run run-icebreak.cmd to keep its error visible.\n\n"
             + renderer_note
-            + "Yapfast is free software under the GNU General Public License, version 3\n"
+            + "Icebreak is free software under the GNU General Public License, version 3\n"
             "or later, in LICENSE.txt. Dependency notices and original licenses are\n"
             "included; SOURCE.txt says where this build's source code is published.\n",
             encoding="utf-8",
         )
-        (package / "run-yapfast.cmd").write_text(
-            '@echo off\ncd /d "%~dp0"\nyapfast.exe %*\n'
-            "if errorlevel 1 (\n  echo Yapfast exited with an error.\n  pause\n)\n",
+        (package / "run-icebreak.cmd").write_text(
+            '@echo off\ncd /d "%~dp0"\nicebreak.exe %*\n'
+            "if errorlevel 1 (\n  echo Icebreak exited with an error.\n  pause\n)\n",
             encoding="utf-8",
             newline="\r\n",
         )
@@ -388,14 +388,14 @@ def main():
             "cargo_xwin": subprocess.check_output(
                 ["cargo", "xwin", "--version"], text=True, timeout=10
             ).strip(),
-            "ui_framework": "Rune, at the revision in crates/yapfast-rune/Cargo.toml",
+            "ui_framework": "Rune, at the revision in crates/icebreak-rune/Cargo.toml",
             "renderer_default": "gpu, with the CPU painter where none starts",
             "renderers": "gpu, cpu (Settings: Render with the GPU)",
             "cargo_lock_sha256": digest(ROOT / "Cargo.lock"),
             "executable_sha256": digest(executable),
             "source_archive_sha256": digest(source_path),
             "webrtc_tag": "webrtc-51ef663",
-            "webrtc_archive_sha256": os.environ["YAPFAST_WEBRTC_ARCHIVE_HASH"],
+            "webrtc_archive_sha256": os.environ["ICEBREAK_WEBRTC_ARCHIVE_HASH"],
         }
         if rtc:
             build["homeserver_default"] = "https://matrix.org"

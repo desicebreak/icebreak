@@ -1,6 +1,6 @@
 # MCP Bridge, an example plugin (design)
 
-An MCP server inside Yapfast, so a local MCP client — Claude Desktop, Claude
+An MCP server inside Icebreak, so a local MCP client — Claude Desktop, Claude
 Code, or anything else that speaks the Model Context Protocol — can read the
 conversations you can see and, if you allow it, send messages for you. This
 folder holds the manifest the plugin would ship with and the design; the module
@@ -37,7 +37,7 @@ The plugin decodes the JSON-RPC, does the work, and answers with
 `net.respond { request: 3, text: "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":…}" }`.
 A request that needs a host call that answers later — `messages.send` waits
 for the application — is answered from the `yf_event` that carries that
-result, by the request number the plugin kept. Yapfast answers 504 for it if
+result, by the request number the plugin kept. Icebreak answers 504 for it if
 nothing comes in 30 seconds.
 
 `initialize` answers the server's name and the `tools` capability, and
@@ -46,7 +46,7 @@ nothing comes in 30 seconds.
 | Tool | Arguments | Does |
 | --- | --- | --- |
 | `list_conversations` | `limit?` | `rooms.list`: id, name, server, whether a DM |
-| `read_messages` | `room`, `before?`, `limit?` (≤ 100) | `messages.history` of the conversation on screen; any other answers that Yapfast keeps the open one, so the tool says to open it first |
+| `read_messages` | `room`, `before?`, `limit?` (≤ 100) | `messages.history` of the conversation on screen; any other answers that Icebreak keeps the open one, so the tool says to open it first |
 | `get_message` | `room`, `message` | `messages.get` |
 | `send_message` | `room`, `body` | `messages.send` as an agent |
 
@@ -56,7 +56,7 @@ The plugin's page shows *Listening on http://127.0.0.1:8765/* and *Copy token*.
 In an MCP client's configuration:
 
 ```json
-{ "mcpServers": { "yapfast": {
+{ "mcpServers": { "icebreak": {
     "type": "http",
     "url": "http://127.0.0.1:8765/mcp",
     "headers": { "Authorization": "Bearer yf_…" } } } }
@@ -72,6 +72,6 @@ In an MCP client's configuration:
 - Every send is the agent's: at six a minute and five in any ten seconds, with
   the red strip over the conversation for as long as it sends and **Stop** on it,
   and *Sent by MCP Bridge, a plugin, not typed by you* under each message.
-- It reads what Yapfast shows, never Discord directly: no token, no request of
+- It reads what Icebreak shows, never Discord directly: no token, no request of
   its own to Discord, and only the open conversation's history, as every
   plugin reads.

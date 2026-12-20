@@ -1,8 +1,8 @@
 // `/hello`: the smallest whole plugin in Go, and the shape to start from.
 //
-// Yapfast calls five exports on every plugin, and the five functions below name
+// Icebreak calls five exports on every plugin, and the five functions below name
 // them; what the plugin *does* is the handler each one calls. Copy this folder,
-// rename the command in `yapfast-plugin.json`, and write `command`.
+// rename the command in `icebreak-plugin.json`, and write `command`.
 //
 // The ABI is Extism's, so the Extism Go PDK is the PDK: `pdk.Input` and
 // `pdk.Output` are the guest's half of it, and the JSON in and out is the
@@ -12,7 +12,7 @@ package main
 
 import "github.com/extism/go-pdk"
 
-// The five exports Yapfast calls, named with `//go:wasmexport` because a Go
+// The five exports Icebreak calls, named with `//go:wasmexport` because a Go
 // module exports only what it marks that way, and the helper refuses a module
 // missing one at activation — better then than on the first message.
 //
@@ -22,7 +22,7 @@ import "github.com/extism/go-pdk"
 
 //go:wasmexport yf_activate
 func activate() int32 {
-	// Yapfast gave this instance a new life: read storage, ask for timers,
+	// Icebreak gave this instance a new life: read storage, ask for timers,
 	// check settings. The input is `{"api":1,"plugin":"…","state":…}`, where
 	// `state` is what the last `yf_deactivate` handed on. Anything this file
 	// holds is gone when the instance is evicted, so only storage and `state`
@@ -228,6 +228,6 @@ func equal(b []byte, key string) bool {
 	return true
 }
 
-// `main` is never called: a `c-shared` build is a reactor, and Yapfast calls the
+// `main` is never called: a `c-shared` build is a reactor, and Icebreak calls the
 // five exports above. TinyGo still wants one to link a Go program.
 func main() {}

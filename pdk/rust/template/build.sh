@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds this plugin into `plugin.wasm`, which is what `yapfast-plugin.json`
+# Builds this plugin into `plugin.wasm`, which is what `icebreak-plugin.json`
 # names. `.cargo/config.toml` already sets the wasm32 target and the release
 # profile, so the copy is the only bookkeeping.
 set -eu

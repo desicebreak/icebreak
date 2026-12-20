@@ -8,12 +8,12 @@
 //! | X11 | XInput 2's raw events, by `x11rb` ([`x11`]) | every key and Mouse 4 and 5, whatever has the focus |
 //! | Windows, macOS | keyboard and mouse hooks, by `handy-keys` ([`hooks`]) | the keys that crate names, and Mouse 4 and 5 |
 //!
-//! Where none of these works they work while Yapfast's window has the
+//! Where none of these works they work while Icebreak's window has the
 //! focus ([`focused`]), and settings say so.
 //!
 //! Every source hands key events, or the portal's matched shortcuts, to one
 //! [`Matcher`], which says when each keybind goes down and up. Holding
-//! keybinds (push to talk, push to mute) set [`yapfast_core::push_to_talk`]'s
+//! keybinds (push to talk, push to mute) set [`icebreak_core::push_to_talk`]'s
 //! atomics from the thread that hears the key, so the microphone never waits
 //! on the window; the others go to the window's event loop through
 //! [`Toggled`].
@@ -38,8 +38,8 @@ use std::sync::{
 };
 
 pub use focused::window_key;
+pub use icebreak_core::keybinds::*;
 pub use watcher::Watcher;
-pub use yapfast_core::keybinds::*;
 
 /// Hears toggling keybinds, from any thread; see [`Action`].
 pub type Toggled = Arc<dyn Fn(Action) + Send + Sync>;
@@ -58,8 +58,8 @@ impl Sink {
     pub(crate) fn act(&self, action: Action, down: bool) {
         match action {
             Action::Unassigned => {}
-            Action::PushToTalk => yapfast_core::push_to_talk::hold(down),
-            Action::PushToMute => yapfast_core::push_to_talk::hold_mute(down),
+            Action::PushToTalk => icebreak_core::push_to_talk::hold(down),
+            Action::PushToMute => icebreak_core::push_to_talk::hold_mute(down),
             toggles if down => (self.toggled)(toggles),
             _ => {}
         }

@@ -1,8 +1,8 @@
 # Resource measurements
 
-## Vesktop 1.6.7 and Yapfast
+## Vesktop 1.6.7 and Icebreak
 
-| | Vesktop memory | Yapfast memory | Vesktop CPU | Yapfast CPU |
+| | Vesktop memory | Icebreak memory | Vesktop CPU | Icebreak CPU |
 | --- | --- | --- | --- | --- |
 | Idle | 724 MB | 30 MB (−96%) | 0.11% | 0.015% (−86%) |
 | Image-heavy channel | 706 MB | 41 MB (−94%) | 0.17% | 0.008% (−95%) |
@@ -13,7 +13,7 @@ Vesktop is basically Discord's own app: the same Discord web app, in the same
 Electron, with Vencord on top. So its numbers stand in for Discord's.
 
 ¹ Sharing a 1920×1080 monitor at 30 frames a second, while in the call.
-Yapfast encodes on the graphics card when it has an encoder, here NVENC
+Icebreak encodes on the graphics card when it has an encoder, here NVENC
 sending H264. Encoding on the processor with x264 instead, it takes 126 MB and
 2.5%, a little more CPU than Vesktop.
 
@@ -23,7 +23,7 @@ sending H264. Encoding on the processor with x264 instead, it takes 126 MB and
 Measured on 25 October 2026, and screen sharing on 27 October, on the same
 PC: an AMD Ryzen 9 9900X (12 cores, 24 threads) with 32 GB of RAM and an NVIDIA
 RTX 3090 (driver 580), under NixOS with Hyprland, and each app's default
-renderer (the GPU for Vesktop, the CPU for Yapfast). Yapfast is the 0.2.0 Linux
+renderer (the GPU for Vesktop, the CPU for Icebreak). Icebreak is the 0.2.0 Linux
 release binary, except while sharing a screen: that's main after 0.2.0, which
 encodes on the GPU, or with x264 in place of OpenH264, built for Discord alone
 and optimized as the release is.
@@ -31,32 +31,32 @@ and optimized as the release is.
 Memory is what Windows' Task Manager counts: each app's own memory across all
 its processes, without the program files and fonts it maps from disk. On
 Linux, that's the private anonymous memory of every process in the app, plus
-Yapfast's window frames, which Yapfast draws itself. While NVENC encodes, the
+Icebreak's window frames, which Icebreak draws itself. While NVENC encodes, the
 NVIDIA driver also maps about 21 MB of shared memory into the stream's process,
 which this leaves out, as it leaves out other shared memory. CPU counts the
-whole processor as 100%. The percentages compare Yapfast with Vesktop.
+whole processor as 100%. The percentages compare Icebreak with Vesktop.
 
-Vesktop's window was maximized at 1920×1044. Yapfast's was 1920×1080 on the
+Vesktop's window was maximized at 1920×1044. Icebreak's was 1920×1080 on the
 test display, and 941×1020 while sharing on the desktop.
 
 - Idle: a DM open, a minute or two after starting.
 - Image-heavy channel: scrolled up through about a hundred pictures, then back
   down to the newest.
 - In a call: measured from the call's third minute to its fifth, with the
-  microphone on and a text channel open. Yapfast's memory held steady from
+  microphone on and a text channel open. Icebreak's memory held steady from
   the second minute to the sixteenth.
 - Sharing your screen: the call, live with one monitor, measured from the
-  stream's second minute to its third. Yapfast captures and encodes in a
+  stream's second minute to its third. Icebreak captures and encodes in a
   second process that runs only while the stream is live; it takes about
   73 MB of the 113 MB. The stream starts in H265, which the test server
   accepts, and switches to H264 a second later, when a viewer who decodes only
   H264 starts watching, as one of Discord's clients would.
 
-Vesktop ran on a real account, which has more servers than Yapfast's, once
-for each scenario; its call had one friend talking now and then. Yapfast ran
+Vesktop ran on a real account, which has more servers than Icebreak's, once
+for each scenario; its call had one friend talking now and then. Icebreak ran
 against the local test server (`testing/fake_discord.ts`), five times for each
 scenario, which stayed within 1 MB of each other, and twice for screen
-sharing; its call had three people talking without pause. Yapfast shared a
+sharing; its call had three people talking without pause. Icebreak shared a
 real screen on the Hyprland desktop through the screen sharing portal.
 
 The scripts behind these numbers, with their raw samples, are in the private
@@ -70,7 +70,7 @@ sampled each app's whole process tree once a second.
 ## The Rune window at idle
 
 The table above is the 0.2.0 release, which drew its window with iced. The
-Rune window (`crates/yapfast-rune`) has replaced it. Its idle memory was system
+Rune window (`crates/icebreak-rune`) has replaced it. Its idle memory was system
 fonts that Rune read into the heap on NixOS; `vendor/rune-text-fonts` now maps
 them, and the window idles near 0.2.0's figure.
 
@@ -102,7 +102,7 @@ compositor. Counted as the table at the top counts memory, `RssAnon` plus that
 frame, the Rune window idles at 18.9 MB on the preview and 27.0 MB with a DM
 open, where 0.2.0 took 30 MB with one. `RssFile` is pages of the program and its
 libraries that the kernel has mapped in from the page cache: shared, and
-reclaimable, so not memory Yapfast holds, but it is most of `VmRSS`, and the
+reclaimable, so not memory Icebreak holds, but it is most of `VmRSS`, and the
 mapped fonts' pages are in it too (3 MB more, the pages touched). It is why
 the cutover's 112.7 against 77.3 overstated the gap; `RssAnon` is the figure
 to chase.
@@ -131,7 +131,7 @@ chrome draws its icons as characters: 🔊 🧭 😊 🎙 🎧 ⚙ ▼ ⌄ ✓. 
 (`read_bounded`): anonymous memory, where a mapped file is shared page cache that
 counts only the pages touched. On NixOS the fonts are in `/nix/store`, so all 22
 were read: 23 of the preview's 36.8 MB of `RssAnon` then. The vendored copy
-(`vendor/rune-text-fonts`, [its README](../../vendor/rune-text-fonts/README.yapfast.md))
+(`vendor/rune-text-fonts`, [its README](../../vendor/rune-text-fonts/README.icebreak.md))
 also treats a file in `/nix/store` as immutable, so they are mapped; the same
 change for Rune is `vendor/rune-text-fonts/upstream.patch`. Nothing else in
 the load path copies a font: only a file under 16 KiB is read, which no
@@ -161,7 +161,7 @@ I did not trace how iced's text loaded fonts.
 What was looked at and holds nothing worth cutting: the glibc arenas (21
 threads; `MALLOC_ARENA_MAX=2` saved 0.14 MB), the CPU renderer (11 paint
 threads, one frame buffer, nothing kept per frame), the pictures cache (the
-preview has none) and Yapfast's own heap. `madvise(MADV_RANDOM)` on the
+preview has none) and Icebreak's own heap. `madvise(MADV_RANDOM)` on the
 program's mapping, tried through `LD_PRELOAD`, does not lower `RssFile`.
 
 The dev shell has neither heaptrack nor bytehound. To see where memory is
@@ -212,7 +212,7 @@ own, so a measurement never runs a build that tests or local runs made. Use
 `release` only when the question is the shipped build's absolute number.
 
 ```sh
-nix develop path:./nix --command cargo build --locked --profile measure --bin yapfast
+nix develop path:./nix --command cargo build --locked --profile measure --bin icebreak
 ```
 
 `scripts/ui-session start --discord --profile measure` builds the same and
@@ -227,8 +227,8 @@ host swaps. RSS and PSS also count the mapped code and fonts, and they fall
 whenever the kernel reclaims those pages, so they mislead on a busy host.
 
 To compare two builds, use glibc's heap in use, which reclaim doesn't move:
-append `stats` to `.local/ui-session/window-control`, and Yapfast writes
-glibc's `malloc_stats` to `.local/ui-session/yapfast.log`.
+append `stats` to `.local/ui-session/window-control`, and Icebreak writes
+glibc's `malloc_stats` to `.local/ui-session/icebreak.log`.
 
 `scripts/measure-process PID --seconds N` samples one process once a second
 and prints the mean and peak RSS, mean PSS and CPU, with one core as 100%; it
@@ -247,11 +247,11 @@ Discord, so a Matrix-only window is not a supported comparison. Prepare
 the two binaries on Linux before starting the harness:
 
 ```sh
-nix develop path:./nix --command cargo build --locked --profile measure --bin yapfast
+nix develop path:./nix --command cargo build --locked --profile measure --bin icebreak
 mkdir -p target/networks
-cp target/measure/yapfast target/networks/yapfast-discord
-nix develop path:./nix --command cargo build --locked --profile measure --bin yapfast --features matrix
-cp target/measure/yapfast target/networks/yapfast-combined
+cp target/measure/icebreak target/networks/icebreak-discord
+nix develop path:./nix --command cargo build --locked --profile measure --bin icebreak --features matrix
+cp target/measure/icebreak target/networks/icebreak-combined
 ```
 
 The harness runs both builds against test services, including during the
@@ -264,8 +264,8 @@ private `records.md` beside this file.
 
 ### The plugin helper
 
-`testing/measure_plugins.py` measures `yapfast-plugins`, the plugin helper,
-alone: it spawns the helper and speaks its framed protocol, with no Yapfast
+`testing/measure_plugins.py` measures `icebreak-plugins`, the plugin helper,
+alone: it spawns the helper and speaks its framed protocol, with no Icebreak
 process, Slint or display in the way. Build the helper and the fixture plugin
 first; [testing the plugin system](../plugins/testing.md) has the commands and
 the arguments.
@@ -342,13 +342,13 @@ the three runs gave 131 µs, 73 µs and 68 µs per exchange with the JSON steady
 encoding.
 
 ```sh
-cargo test --profile fast -p yapfast-plugin-host --test e2e the_json_in_a_hook \
+cargo test --profile fast -p icebreak-plugin-host --test e2e the_json_in_a_hook \
   -- --nocapture
 ```
 
 ## Go as a plugin language
 
-**The question.** Should Yapfast ship a Go PDK, and if so built with the
+**The question.** Should Icebreak ship a Go PDK, and if so built with the
 standard Go toolchain (`GOOS=wasip1 GOARCH=wasm`) or with TinyGo? A collected
 language carries its runtime inside the module, and every guest page is the
 helper's memory for as long as the instance lives, so the answer is a memory
@@ -418,7 +418,7 @@ instantiation. What that grows to in use is the next table.
 
 ### What it costs the helper
 
-`yapfast-plugins`'s own `RssAnon`, with a `fast` build of the helper (the
+`icebreak-plugins`'s own `RssAnon`, with a `fast` build of the helper (the
 `measure` build on this disk can't start: its Nix interpreter is gone), driven
 through `testing/measure_plugins.py`'s protocol with `wasi` set true for the Go
 modules. Four plugin ids, three runs, 256 pages each.
@@ -532,7 +532,7 @@ WASI_OK=1 testing/measure_plugins.py --helper /tmp/helper-shim \
 ```
 
 `/tmp/helper-shim` is three lines: this disk has no `/nix/store`, so the built
-`target/fast/yapfast-plugins` can only start under the host's loader,
+`target/fast/icebreak-plugins` can only start under the host's loader,
 `/lib64/ld-linux-x86-64.so.2`. It is a `fast` build, so read its numbers as the
 helper's shape rather than the shipped one.
 

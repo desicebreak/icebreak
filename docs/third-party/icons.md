@@ -54,7 +54,7 @@ glyphs such as check, x and chevrons.
   arrow turned to point in; search is the
   Linear magnifier with a 2-unit stroke, and zoom-in and zoom-out that
   magnifier with a plus or a minus in its glass.
-- Drawn for Yapfast in Solar's manner: user-circle (a filled disc with a
+- Drawn for Icebreak in Solar's manner: user-circle (a filled disc with a
   person cut out, for Switch Accounts), gif, hash, mic and mic-off, the
   signal-high, signal-medium and signal-low bars, soundboard (the speaker of
   volume-2 with two sparkles), thread (a spool of thread,
@@ -78,7 +78,7 @@ glyphs such as check, x and chevrons.
   cut from the icon: hash, megaphone, message-square-text, image, volume-2
   and stage with a small lock (`-lock`), and all but stage with a warning
   sign (`-warning`), for a private and an age-restricted channel. The
-  badges are drawn for Yapfast; the icons under them are the ones above.
+  badges are drawn for Icebreak; the icons under them are the ones above.
 
 The rest are Lucide icons (https://lucide.dev/). The accompanying ISC licence
 is in `assets/licenses/icons/LICENSE` and ships as `licenses/icons/LICENSE`.
@@ -104,22 +104,22 @@ github.svg is GitHub's mark from Simple Icons 16.34.0 (CC0 1.0), filled
 white. It marks the GitHub link in About, and GitHub's logo guidelines apply to
 it rather than the ISC licence.
 
-logo.svg is the app's own mark, the Shout balloon from the Yapfast logo
+logo.svg is the app's own mark, the Shout balloon from the Icebreak logo
 sketches: a comic shout balloon with typing dots cut out of it.
 
-- Drawn for Yapfast: circle-info-filled, ellipsis-vertical (three dots), message-circle-plus
+- Drawn for Icebreak: circle-info-filled, ellipsis-vertical (three dots), message-circle-plus
   (a message-circle with a plus in a cut-out corner) and user-check.
-- Drawn for Yapfast: caption-min, caption-max, caption-restore and caption-close,
+- Drawn for Icebreak: caption-min, caption-max, caption-restore and caption-close,
   the title bar's window buttons, 1 px strokes in a 10 px square.
-- Drawn for Yapfast: eyedropper, for the name style window's own colour.
-- Drawn for Yapfast: moon and sun, for the name style preview light and dark switch.
-- Drawn for Yapfast: shop, for the profile editor.
-- Drawn for Yapfast: pen, for the profile editor name field.
-- Drawn for Yapfast: brush and chevrons-right, for the profile editor's Show
+- Drawn for Icebreak: eyedropper, for the name style window's own colour.
+- Drawn for Icebreak: moon and sun, for the name style preview light and dark switch.
+- Drawn for Icebreak: shop, for the profile editor.
+- Drawn for Icebreak: pen, for the profile editor name field.
+- Drawn for Icebreak: brush and chevrons-right, for the profile editor's Show
   Styles and Hide Styles.
-- Drawn for Yapfast: filters-horizontal (two sliders, each a line with a
+- Drawn for Icebreak: filters-horizontal (two sliders, each a line with a
   solid knob), for the Filter button of the inbox's Mentions tab, after
   Discord's FiltersHorizontalIcon there.
-- Drawn for Yapfast: check-double (two ticks, the second behind the first,
+- Drawn for Icebreak: check-double (two ticks, the second behind the first,
   in check's 2-unit line), for Mark All as Read in the inbox's Unreads tab,
   after Discord's DoubleCheckmarkIcon there.

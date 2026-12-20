@@ -179,7 +179,7 @@ def dependency_notices(metadata, package, licenses, webrtc):
             "license_files": [notice.relative_to(package).as_posix()],
         })
     for item in sorted(metadata["packages"], key=lambda value: (value["name"], value["version"])):
-        if item["name"] == "yapfast":
+        if item["name"] == "icebreak":
             continue
         directory = Path(item["manifest_path"]).parent
         target = licenses / (item["name"] + "-" + item["version"])
