@@ -3,17 +3,21 @@
 //! The pure-Rust transport never touches pixels: a publication takes encoded
 //! frames from a hardware encoder and str0m packetizes them; a subscription
 //! hands depacketized, decrypted frames to a hardware decoder. These traits
-//! are that boundary. Nothing implements them yet: received video goes
-//! through `icebreak-livekit`'s `RemoteVideoTrack` instead.
+//! are that boundary. The program's camera is an [`EncodedVideoSource`],
+//! which it puts in [`VideoSources`] for the transport to publish; the
+//! decoder's side isn't used: received video goes through
+//! `icebreak-livekit`'s `RemoteVideoTrack` instead.
 //!
 //! Simulcast is several encodes of one capture, at 1/1, 1/2 and 1/4 of its
 //! size, one per layer, each with its own bitrate; LiveKit's dynacast pauses
 //! the layers no one watches. Frame encryption happens between the encoder
 //! and the packetizer, on the bytes these frames carry.
 
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use matrix_rtc_media::MediaStreamKind;
 use tokio::sync::mpsc;
 
 /// The codecs a hardware-only client may offer. H264 is the one every
@@ -75,6 +79,35 @@ pub trait EncodedVideoSource: Send + Sync {
 
     /// Stops capture and every encoder.
     fn stop(&self);
+}
+
+/// The program's video sources, by the kind each publishes as: publishing
+/// a camera or a screen share takes the source put here for it. Clones
+/// share the sources.
+#[derive(Clone, Default)]
+pub struct VideoSources(Arc<Mutex<HashMap<MediaStreamKind, Arc<dyn EncodedVideoSource>>>>);
+
+impl VideoSources {
+    /// What publishing `kind` sends from now on.
+    pub fn set(&self, kind: MediaStreamKind, source: Arc<dyn EncodedVideoSource>) {
+        self.sources().insert(kind, source);
+    }
+
+    pub fn remove(&self, kind: MediaStreamKind) {
+        self.sources().remove(&kind);
+    }
+
+    pub(super) fn get(&self, kind: MediaStreamKind) -> Option<Arc<dyn EncodedVideoSource>> {
+        self.sources().get(&kind).cloned()
+    }
+
+    fn sources(
+        &self,
+    ) -> std::sync::MutexGuard<'_, HashMap<MediaStreamKind, Arc<dyn EncodedVideoSource>>> {
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
 }
 
 /// A decoder could not use a frame.

@@ -298,7 +298,18 @@ from `icebreak-media`'s hardware encoders and decoders to publish:
   taking whole decrypted frames, answering `NeedKeyframe` when it lost its
   reference.
 
-Nothing publishes video yet.
+The program puts each source in a `VideoSources` the transport shares, by
+the kind it publishes as. Its camera is one (`voice/rust_simulcast.rs`):
+each picture is encoded once per layer with the encoder Discord's camera
+and Go Live use (`icebreak_media::encode::Encoder`, H264), on the
+camera's thread, each smaller layer the one before halved by averaging
+every 2×2 block. The layers are the picture's own size, then each half of
+the last while it's at least 180 rows, at most three, with LiveKit's
+bitrate for each height: 1280×720, 640×360 and 320×180 for a 720p camera,
+so the server picks a view's layer by its true size. A paused layer isn't
+encoded (nor halved, below the smallest wanted), a frame the channel has
+no room for makes the layer's next a keyframe, and nothing is encoded
+before the source is published.
 
 ## The MatrixRTC transport
 
@@ -308,8 +319,13 @@ RustLiveKitTransport` implements matrix-rust-rtc's `MediaTransport`,
 engine. It exchanges the Matrix OpenID token for an SFU token as the
 libwebrtc transport does (MSC4195 `/get_token`, or the legacy `/sfu/get`),
 keys connections by `livekit_service_url`, and maps memberships to the same
-pseudonymous identities. It publishes microphone and screen-share audio;
-video publications are refused as unsupported. What it receives from the
+pseudonymous identities. It publishes microphone and screen-share audio,
+and a camera or screen share from the source the program put in
+`VideoSources` for it (`rust_webrtc/sending.rs`): a task moves the
+source's frames into the engine's `LocalVideoTrack`, each at its capture
+time on the 90 kHz clock, and its receivers' requests back to the
+source, keyframes by layer and dynacast's layers as `set_layer_bitrate`
+(the layer's ceiling, or `None` to pause it). What it receives from the
 others goes into a `Remote` registry the program reads: received cameras and
 screen shares, keyed by person and kind, rather than through
 matrix-rtc-media's `video_frames`, which would hand over decoded pictures;
@@ -380,8 +396,15 @@ thread of its own, with the same decoder, into a `Frames` like a stream
 worker's, made RGBA at the size the window draws it (at most 1920×1080),
 and not made at all while the window doesn't take its pictures; the
 window shows it in its stream tile, full screen and popped out as it does
-Discord's. Its sound joins the speakers' mix while it's watched. Sending
-video and sharing the screen report that this engine can't yet.
+Discord's. Its sound joins the speakers' mix while it's watched.
+
+This account's camera (`voice/rust_filming.rs`) films into the self-view,
+mirrored, and into the camera source. The camera track is published once
+the camera's first picture has come, at that picture's size, and from then
+on muted when the camera is turned off and unmuted when it's turned on
+again, as the libwebrtc engine and Element do; the camera closes while
+off. Sharing the screen says it works in Discord calls for now, as on
+libwebrtc.
 
 The LiveKit SDK's libwebrtc publisher, which Matrix calls run with
 dynacast, announces a one-layer video track as low quality but takes its
@@ -410,7 +433,12 @@ engine. The tests' publisher shares in simulcast layers.
   ICE restarts with it. Joining is 90 to 125 ms to published on the local
   stack now, with both handshakes at once.
 - **Stats**: only packets received per track.
-- **Sending video in the program**, which needs the hardware layer above.
+- **Sharing the screen in the program**: Go Live's capture runs in
+  `icebreak-media`'s stream worker, which sends only to Discord's stream
+  servers. The transport publishes a screen share from any source, as the
+  tests do.
+- **A camera of another size** after the first keeps the first one's
+  layers until the call is joined again.
 - **VP8**: Element Call and the LiveKit SDK publish cameras in VP8 unless
   told otherwise, and this engine receives no VP8, so those cameras don't
   show.
@@ -465,6 +493,14 @@ cargo test --profile fast -p icebreak-livekit --test live_stereo -- --ignored --
 # from the authorisation service and media under per-participant keys; and
 # the token source a rejoin uses, which joins as the same participant.
 cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc rust_webrtc -- --ignored --nocapture
+# The engine sends video the program's encoder makes, through the
+# transport's publication: a camera in three layers, in the clear and
+# encrypted under a shared key, and a screen share in one. Another engine
+# must decode a whole picture of the size it asks for (the full one, then
+# 320×180), the first frame a keyframe, and a listener joining later a
+# keyframe within a second (only a request makes one so soon); libwebrtc
+# must show the full picture.
+cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc send_tests -- --ignored --nocapture --test-threads 1
 ```
 
 ```sh
@@ -484,6 +520,11 @@ cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc rust_
 # Bob's process killed mid-call: his tile goes once the SFU lets him go,
 # though his membership stands.
 cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc a_crashed_participant_loses_their_tile -- --ignored --nocapture
+# Alice's voice worker turns her camera on (the test pattern), off and on
+# again: a self-view each time; Bob, on libwebrtc in his own process
+# (`watching_participant`), decrypts it under her MatrixRTC key and shows
+# it at 640×360.
+cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc rust_engine_sends_its_camera -- --ignored --nocapture
 ```
 
 `scripts/check --matrix` runs Clippy on `icebreak-matrix` with the feature.

@@ -55,8 +55,8 @@ pub async fn call(
     match joining(session, id, state, commands, snapshots).await? {
         // The pure-Rust engine brings its own audio, not libwebrtc's.
         #[cfg(feature = "matrix-rust-webrtc")]
-        Some((call, Media::Rust(remote))) => {
-            rust_engine::connected(call, remote, state, commands, snapshots, remembered).await
+        Some((call, Media::Rust(media))) => {
+            rust_engine::connected(call, media, state, commands, snapshots, remembered).await
         }
         Some((call, Media::Libwebrtc(audio))) => {
             connected(
@@ -274,7 +274,7 @@ enum Media {
     Libwebrtc(PlatformAudio),
     /// The pure-Rust engine, and the video it receives.
     #[cfg(feature = "matrix-rust-webrtc")]
-    Rust(crate::rust_webrtc::Remote),
+    Rust(rust_engine::Media),
 }
 
 type Backend = std::sync::Arc<dyn matrix_rtc_livekit::backend::MediaBackend>;
@@ -284,7 +284,7 @@ type Backend = std::sync::Arc<dyn matrix_rtc_livekit::backend::MediaBackend>;
 #[cfg(feature = "matrix-rust-webrtc")]
 fn media_backend() -> Option<(Backend, Media)> {
     let backend = crate::rust_webrtc::RustBackend::default();
-    let media = Media::Rust(backend.remote.clone());
+    let media = Media::Rust((backend.remote.clone(), backend.sources.clone()));
     Some((std::sync::Arc::new(backend), media))
 }
 
@@ -334,11 +334,17 @@ fn use_speakers(audio: &PlatformAudio, id: &str) -> Result<()> {
 mod connected;
 mod controls;
 #[cfg(feature = "matrix-rust-webrtc")]
+mod rust_audio;
+#[cfg(feature = "matrix-rust-webrtc")]
 mod rust_engine;
+#[cfg(feature = "matrix-rust-webrtc")]
+mod rust_filming;
 #[cfg(feature = "matrix-rust-webrtc")]
 mod rust_roster;
 #[cfg(feature = "matrix-rust-webrtc")]
 mod rust_screens;
+#[cfg(feature = "matrix-rust-webrtc")]
+pub(crate) mod rust_simulcast;
 #[cfg(feature = "matrix-rust-webrtc")]
 mod rust_video;
 #[cfg(all(test, target_os = "linux"))]

@@ -5,18 +5,21 @@
 //! [`RustLiveKitTransport`] implements matrix-rust-rtc's `MediaTransport`
 //! the way the vendored `LiveKitMediaTransport` does: the same token
 //! exchange, connection key and participant identities, so a `CallEngine`
-//! given it sees the same participants. Audio is published and received, with
-//! LiveKit's frame encryption under MSC4195 keys ([`msc4195_key_handler`]);
-//! video waits for the hardware encoder ([`video`]). See
-//! `docs/matrix/rust-webrtc.md`.
+//! given it sees the same participants. Audio and video are published and
+//! received, with LiveKit's frame encryption under MSC4195 keys
+//! ([`msc4195_key_handler`]); published video is the program's own encodes
+//! ([`video`]). See `docs/matrix/rust-webrtc.md`.
 
 mod backend;
 mod keys;
+mod remote;
+#[cfg(test)]
+mod send_tests;
+mod sending;
 #[cfg(test)]
 mod tests;
 mod tracks;
 pub mod video;
-mod remote;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -37,9 +40,10 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 pub use backend::RustBackend;
 pub use keys::msc4195_key_handler;
-use tracks::{RustLocalTrack, RustRemoteTrack};
-use remote::RustRemoteVideo;
 pub use remote::Remote;
+use remote::RustRemoteVideo;
+use tracks::{RustLocalTrack, RustRemoteTrack};
+use video::VideoSources;
 
 /// The MSC4195 LiveKit transport on the pure-Rust engine.
 pub struct RustLiveKitTransport {
@@ -51,6 +55,7 @@ pub struct RustLiveKitTransport {
     token_endpoint: TokenEndpoint,
     options: ConnectOptions,
     remote: Remote,
+    sources: VideoSources,
 }
 
 impl RustLiveKitTransport {
@@ -62,7 +67,14 @@ impl RustLiveKitTransport {
             token_endpoint: TokenEndpoint::default(),
             options: ConnectOptions::default(),
             remote: Remote::default(),
+            sources: VideoSources::default(),
         }
+    }
+
+    /// Where the camera and screen share it publishes come from.
+    pub fn with_video_sources(mut self, sources: VideoSources) -> Self {
+        self.sources = sources;
+        self
     }
 
     /// Where received cameras and screen shares go, for the program to show,
@@ -221,6 +233,7 @@ impl MediaTransport for RustLiveKitTransport {
             connection_key: connection_key.to_owned(),
             room,
             remote: self.remote.clone(),
+            sources: self.sources.clone(),
         };
         Ok((Box::new(connection), receiver))
     }
@@ -231,6 +244,7 @@ struct RustConnection {
     connection_key: String,
     room: Arc<Room>,
     remote: Remote,
+    sources: VideoSources,
 }
 
 #[async_trait]
@@ -249,9 +263,7 @@ impl TransportConnection for RustConnection {
                 ("screen_share_audio", TrackSource::ScreenShareAudio)
             }
             MediaStreamKind::Camera | MediaStreamKind::ScreenShare => {
-                return Err(TransportError::Unsupported(
-                    "video needs the hardware encoder, which isn't connected yet".to_owned(),
-                ));
+                return sending::publish(&self.room, &self.sources, &options).await;
             }
             MediaStreamKind::Data => {
                 return Err(TransportError::Unsupported("data tracks".to_owned()));
@@ -375,7 +387,12 @@ async fn translate(
             }
             RoomEvent::VideoSubscribed { track } => {
                 let kind = stream_kind(track.source());
-                tracing::debug!(identity = track.participant(), ?kind, sid = track.sid(), "video subscribed");
+                tracing::debug!(
+                    identity = track.participant(),
+                    ?kind,
+                    sid = track.sid(),
+                    "video subscribed"
+                );
                 if remote.is_declined(track.participant(), kind) {
                     room.set_subscribed(track.sid(), false).await;
                     continue;
