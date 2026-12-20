@@ -22,6 +22,10 @@ pub(crate) mod panels;
 pub(crate) mod reaction_tip;
 pub(crate) mod reactions;
 pub(crate) mod search_filters;
+#[allow(
+    clippy::module_inception,
+    reason = "the group's folder becomes a crate of its own, whose root this is"
+)]
 pub(crate) mod timeline;
 pub(crate) mod timeline_edges;
 pub(crate) mod viewer;

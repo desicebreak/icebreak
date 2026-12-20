@@ -9,6 +9,10 @@ pub(crate) mod desktop_scheme;
 pub(crate) mod keybinds;
 pub(crate) mod legacy;
 pub(crate) mod mfa;
+#[allow(
+    clippy::module_inception,
+    reason = "the group's folder becomes a crate of its own, whose root this is"
+)]
 pub(crate) mod settings;
 pub(crate) mod signin;
 pub(crate) mod signin_compact;

@@ -420,7 +420,7 @@ fn buttons(w: &Window, mut input_row: El, chrome: &Look) -> El {
                 true,
             )
             .on_press(|w: &mut Window| {
-                w.open_picker(crate::areas::composer::picker::PickerTab::Stickers)
+                w.open_picker(crate::areas::composer::picker::PickerTab::Stickers);
             }),
         );
     }
