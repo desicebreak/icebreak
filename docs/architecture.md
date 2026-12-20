@@ -26,7 +26,7 @@ model crate depends on no Discord crate: `cargo tree -p icebreak-model -e normal
 names none.
 [`crates/icebreak-protocol`](../crates/icebreak-protocol) is what the window and the
 networks say to each other: `Command` and `Event` with their payloads
-(`chat.rs`), the `Desktop` trait the window asks the desktop through, the
+(`chat/`: `command.rs`, `discord_command.rs`, `event.rs` and the payloads by area), the `Desktop` trait the window asks the desktop through, the
 keybinds both read and the background runtime. It changes with every
 feature, which is why the model it carries is the crate below it.
 [`crates/icebreak-plugin-types`](../crates/icebreak-plugin-types) is what the chat
