@@ -324,9 +324,14 @@ A theme can make the window see-through with a `window` layer, at the top
 level for every variant or in a variant, whose keys win
 (`icebreak_core::themes::window`):
 
-```json
-"window": { "see_through": 40, "look": "frosted", "frost": 40,
-            "edges": true, "grain": true, "each_pane": true }
+```toml
+[window]
+see_through = 40
+look = "frosted"
+frost = 40
+edges = true
+grain = true
+each_pane = true
 ```
 
 `see_through` is how much of the desktop shows through the window's grounds,
@@ -513,25 +518,29 @@ export`). The editor owns the window's colours while it is open, so a file
 picked meanwhile (the picker can outlast opening the editor) is turned away
 with a note.
 
-A theme file is JSON, the format `layout.toml` already uses for a custom
-theme, so there is nothing new to learn or parse, and people can edit one in
-any text editor. It is named after the theme, `Plum.icebreak-theme.toml`; the
-picker lists every `.json` file, so a renamed file loads as well.
+A theme file is TOML, the format `theme.toml` uses, so there is nothing new
+to learn or parse, and people can edit one in any text editor. It is named
+after the theme, `Plum.icebreak-theme.toml`; the picker lists every `.toml`
+file, so a renamed file loads as well. Text in the old JSON form (a Yapfast
+theme file) isn't read: it is turned away like any other file that isn't a
+theme.
 
-```json
-{
-  "format": "icebreak-theme",
-  "version": 1,
-  "name": "Plum",
-  "base": "yap",
-  "dark": true,
-  "colours": { "rail": "#111215", "chat": "#2a1a3a", "row-hover": "#1a1b20" }
-}
+```toml
+format = "icebreak-theme"
+version = 1
+name = "Plum"
+base = "yap"
+dark = true
+
+[colours]
+rail = "#111215"
+chat = "#2a1a3a"
+row-hover = "#1a1b20"
 ```
 
 It differs from a custom theme in `layout.toml` in two ways. `format` and
-`version` come first: a file without `"format": "icebreak-theme"` is turned
-away, so that no other JSON, `layout.toml`'s own entries included, loads as
+`version` come first: a file without `format = "icebreak-theme"` is turned
+away, so that no other TOML, `layout.toml`'s own entries included, loads as
 a theme by accident, and one with a higher `version` than the app knows is
 turned away with a note to update. `version` grows only for a change an older
 Icebreak would read wrongly; a colour added later doesn't need it, as a missing

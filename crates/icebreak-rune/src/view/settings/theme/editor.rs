@@ -355,7 +355,7 @@ fn export(w: &mut Window) {
         w,
         Purpose::ThemeExport,
         tr("Export theme"),
-        vec![(tr("Icebreak theme"), &["json"])],
+        vec![(tr("Icebreak theme"), &["toml"])],
         name,
     );
 }

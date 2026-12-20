@@ -1,6 +1,6 @@
-//! `theme.json`: what a theme says, read into named values.
+//! `theme.toml`: what a theme says, read into named values.
 //!
-//! The file is strict JSON. Every layer is optional, so a theme can be one
+//! The file is TOML. Every layer is optional, so a theme can be one
 //! colour or a full redesign. Layers at the top level apply to every variant;
 //! a variant (`dark`, `light`) names its built-in base and may override any
 //! layer for itself. [`Package::resolve`] turns one variant into [`Resolved`],
@@ -22,7 +22,7 @@ use super::{MANIFEST, PART_CONTRACTS, PARTS, THEME_API};
 pub mod art;
 
 /// The colours a theme sets: every colour of the window's
-/// [`Theme`](crate::theme::Theme), by its name as `theme.json` writes it
+/// [`Theme`](crate::theme::Theme), by its name as `theme.toml` writes it
 /// ([`Theme::TOKENS`](crate::theme::Theme::TOKENS)). A built-in base sets
 /// each.
 pub const COLOURS: &[&str] = crate::theme::Theme::TOKENS;
@@ -835,7 +835,7 @@ pub struct Spacing {
 }
 
 impl Spacing {
-    /// Each value's name in `theme.json`, its range, and where it is.
+    /// Each value's name in `theme.toml`, its range, and where it is.
     const FIELDS: [(&'static str, f32, f32); 8] = [
         ("message_gap", 0.0, 16.0),
         ("message_group_gap", 0.0, 40.0),
@@ -1074,7 +1074,7 @@ impl Mode {
     }
 }
 
-/// Why a `theme.json` can't be used, as one sentence.
+/// Why a `theme.toml` can't be used, as one sentence.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Error(pub String);
 
@@ -1090,7 +1090,7 @@ macro_rules! bail {
     ($($arg:tt)*) => { return Err(Error(format!($($arg)*))) };
 }
 
-/// A theme as its `theme.json` describes it.
+/// A theme as its `theme.toml` describes it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Package {
     pub id: String,
@@ -1122,7 +1122,7 @@ pub struct Package {
     pub options: Vec<super::options::ThemeOption>,
 }
 
-/// The top-level keys of `theme.json`.
+/// The top-level keys of `theme.toml`.
 const TOP_KEYS: [&str; 18] = [
     "theme_api",
     "id",
@@ -1218,13 +1218,8 @@ impl Package {
     /// than refused; a value of the wrong kind or out of its range is refused
     /// with the place it's at.
     pub fn parse(text: &str) -> Result<Self, Error> {
-        let value: Value = if crate::legacy::is_json(text) {
-            serde_json::from_str(text)
-                .map_err(|error| Error(format!("{MANIFEST} isn't valid JSON: {error}")))?
-        } else {
-            toml::from_str(text)
-                .map_err(|error| Error(format!("{MANIFEST} isn't valid TOML: {error}")))?
-        };
+        let value: Value = toml::from_str(text)
+            .map_err(|error| Error(format!("{MANIFEST} isn't valid TOML: {error}")))?;
         let Value::Object(top) = &value else {
             bail!("{MANIFEST} has to be a table");
         };
@@ -1838,7 +1833,7 @@ fn licence_like(path: &Path) -> bool {
 }
 
 /// Writes an exported theme into `folder`, made if it isn't there: its
-/// `theme.json`, every file it names, copied from `source` (the custom
+/// `theme.toml`, every file it names, copied from `source` (the custom
 /// theme's own folder), the licences and credits there, and a licence to
 /// fill in when `source` has none at its top. Returns the files written, by
 /// their path in the folder.

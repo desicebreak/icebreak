@@ -88,7 +88,7 @@ macro_rules! theme {
             pub const NAMES: &[&str] = &[$(stringify!($name),)*];
 
             /// Each colour's name as `layout.toml` and a theme package's
-            /// `theme.json` write it (`row-hover`), in the order of
+            /// `theme.toml` write it (`row-hover`), in the order of
             /// [`Self::colour`]: [`Self::NAMES`] with `-` for `_`.
             pub const TOKENS: &[&str] = &[$({
                 const BYTES: [u8; stringify!($name).len()] = token_bytes(stringify!($name));
@@ -1503,11 +1503,7 @@ pub fn import(bytes: &[u8]) -> Result<Imported, ImportError> {
         return Err(ImportError::TooLarge);
     }
     let text = std::str::from_utf8(bytes).map_err(|_| ImportError::NotATheme)?;
-    let shared: Shared = if crate::legacy::is_json(text) {
-        serde_json::from_str(text).map_err(|_| ImportError::NotATheme)?
-    } else {
-        toml::from_str(text).map_err(|_| ImportError::NotATheme)?
-    };
+    let shared: Shared = toml::from_str(text).map_err(|_| ImportError::NotATheme)?;
     if shared.format != FILE_FORMAT && shared.format != crate::legacy::THEME_FORMAT {
         return Err(ImportError::NotATheme);
     }

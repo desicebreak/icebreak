@@ -1,7 +1,7 @@
-//! Themes as packages: a `theme.json` and the files it names, which change how
+//! Themes as packages: a `theme.toml` and the files it names, which change how
 //! Icebreak looks and never what it does. See `docs/themes.md`.
 //!
-//! A theme is data. [`package`] reads `theme.json` into named values, and
+//! A theme is data. [`package`] reads `theme.toml` into named values, and
 //! [`check`] decides whether a folder may be applied or listed: every colour
 //! readable, every file bundled and of a kind Icebreak decodes, nothing reaching
 //! outside the folder. [`motion`] works out a declared animation's value at a
@@ -90,7 +90,7 @@ fn shown_within(text: &str, most: usize) -> String {
 }
 
 /// A path inside a theme as its messages show it: parts joined with `/`, as
-/// `theme.json` writes them, on Windows too, where the path itself holds `\`.
+/// `theme.toml` writes them, on Windows too, where the path itself holds `\`.
 pub fn theme_path(path: &std::path::Path) -> String {
     path.components()
         .map(|part| part.as_os_str().to_string_lossy())

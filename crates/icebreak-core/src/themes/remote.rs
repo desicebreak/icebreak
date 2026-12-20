@@ -59,7 +59,7 @@ pub struct Repository {
     pub name: String,
     /// A branch, tag or commit; `None` for the repository's default branch.
     pub reference: Option<String>,
-    /// The folder `theme.json` is in, `/`-separated; empty for the root.
+    /// The folder `theme.toml` is in, `/`-separated; empty for the root.
     pub path: String,
 }
 
@@ -189,11 +189,11 @@ pub fn read_commit(body: &[u8]) -> Result<String, String> {
 /// An entry whose path is absolute or climbs out with `..` refuses the whole
 /// archive. Links and anything else that isn't a file or a folder are left
 /// out, as a theme's files are its own. Of what's in `folder`, the same
-/// files a local folder's reading keeps are kept, `theme.json`, the files it
+/// files a local folder's reading keeps are kept, `theme.toml`, the files it
 /// names and a licence, under the same size limits.
 pub fn unpack(archive: &[u8], folder: &str) -> Result<Files, String> {
     let folder: PathBuf = folder.split('/').filter(|part| !part.is_empty()).collect();
-    // First `theme.json` alone, for what it names; then only those files and
+    // First `theme.toml` alone, for what it names; then only those files and
     // a licence are kept, so the rest of a repository is never held.
     let mut manifest = BTreeMap::new();
     let mut too_large: Vec<PathBuf> = Vec::new();
@@ -399,13 +399,13 @@ pub struct Catalog {
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Listing {
-    /// The `id` in its `theme.json`, which an install checks.
+    /// The `id` in its `theme.toml`, which an install checks.
     pub id: String,
     pub name: String,
     pub author: String,
     /// Its repository, `https://github.com/<owner>/<repository>`.
     pub repo: String,
-    /// The folder `theme.json` is in; empty for the repository's root.
+    /// The folder `theme.toml` is in; empty for the repository's root.
     #[serde(default)]
     pub path: String,
     /// The commit it's listed at.

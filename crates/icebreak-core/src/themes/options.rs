@@ -1,7 +1,7 @@
 //! Theme options: switches, choices and sliders a theme offers the person,
 //! each changing the theme's own fields. See `docs/themes.md`.
 //!
-//! An option is data like the rest of `theme.json`: it names fields of the
+//! An option is data like the rest of `theme.toml`: it names fields of the
 //! theme by their path (`art.overlays.grain`, `layout.messages`) and the
 //! values they take while it's on, chosen or slid, or a named set of such
 //! changes from the theme's `sets`. Applying it rewrites the theme's JSON

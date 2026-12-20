@@ -1,7 +1,7 @@
 //! A theme's art: pictures and textures on surfaces, overlays above the
 //! content, glass panes, text shadows and outlines, particles and the event
 //! effects. Everything here is data from closed lists, as the rest of
-//! `theme.json`, which the interface draws. See `docs/theme-packages.md`,
+//! `theme.toml`, which the interface draws. See `docs/theme-packages.md`,
 //! *Art*.
 
 use std::collections::BTreeMap;

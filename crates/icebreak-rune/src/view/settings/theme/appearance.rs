@@ -190,7 +190,7 @@ fn theme_card(w: &Window) -> El {
                             w,
                             Purpose::ThemeImport,
                             tr("Import theme"),
-                            vec![(tr("Icebreak theme"), &["json"])],
+                            vec![(tr("Icebreak theme"), &["toml"])],
                             false,
                         );
                     },

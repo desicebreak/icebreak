@@ -24,7 +24,7 @@ pub struct Start {
     pub dark: bool,
     /// Colours over `base`, by their name in
     /// [`COLOURS`](super::package::COLOURS), as
-    /// `theme.json` writes them: `#rrggbb`, `#rrggbbaa` or a gradient.
+    /// `theme.toml` writes them: `#rrggbb`, `#rrggbbaa` or a gradient.
     pub colours: serde_json::Map<String, Value>,
 }
 
@@ -160,7 +160,7 @@ pub fn manifest(new: &NewTheme) -> Result<String, String> {
 }
 
 /// Writes the new theme into `folder`, which has to be missing or empty: its
-/// `theme.json`, the template's files it names and a licence to fill in.
+/// `theme.toml`, the template's files it names and a licence to fill in.
 /// Returns the files written, by their path in the folder.
 pub fn create(folder: &Path, new: &NewTheme) -> Result<Vec<PathBuf>, String> {
     let text = manifest(new)?;

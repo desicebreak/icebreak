@@ -28,7 +28,7 @@ pub const MAX_CARD_CHOICES: usize = 6;
 /// than its card.
 pub const MAX_CARD_ART_WIDTH: f32 = 1600.0;
 
-/// Declares a closed list of names: the enum, its names in `theme.json`, and
+/// Declares a closed list of names: the enum, its names in `theme.toml`, and
 /// its index, which the interface reads as an int.
 macro_rules! closed {
     ($(#[$meta:meta])* $name:ident { $($(#[$vmeta:meta])* $variant:ident => $text:literal),+ $(,)? }) => {
