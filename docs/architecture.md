@@ -18,6 +18,11 @@ networks fill in: rooms, servers, members, messages, pictures, the people in a
 call, and the ids that name a network's rooms. It sits above the text crate and
 below the commands and events that carry it, and builds the one C file the
 pictures need (`native/picture.c`, libyuv's scaling and conversion).
+[`crates/icebreak-protocol`](../crates/icebreak-protocol) is what the window and the
+networks say to each other: `Command` and `Event` with their payloads
+(`chat.rs`), the `Desktop` trait the window asks the desktop through, the
+keybinds both read and the background runtime. It changes with every
+feature, which is why the model it carries is the crate below it.
 [`crates/icebreak-plugin-types`](../crates/icebreak-plugin-types) is what the chat
 protocol and the Discord text service name of the plugin system (`MoreCall`,
 `Output`, `Note`, `News`, and the helpers that build an event), so neither

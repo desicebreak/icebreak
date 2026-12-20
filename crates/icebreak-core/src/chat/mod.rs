@@ -11,12 +11,11 @@
 //! Every name is re-exported here, so `chat::X` paths hold.
 
 mod decode;
-mod protocol;
 mod runner;
 #[cfg(test)]
 mod tests;
 
 pub use decode::*;
 pub use icebreak_model::chat::*;
-pub use protocol::*;
+pub use icebreak_protocol::chat::*;
 pub use runner::*;

@@ -2,7 +2,7 @@
 //! the payloads they carry.
 use std::{collections::HashMap, path::PathBuf, sync::Arc};
 
-use crate::{network::Network, voice};
+use icebreak_model::{network::Network, voice};
 
 use icebreak_model::chat::*;
 
@@ -2290,7 +2290,7 @@ pub enum MemberChange {
 
 /// Who carries out a command.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Route {
+pub enum Route {
     Voice,
     Matrix,
     Discord,
@@ -2301,7 +2301,7 @@ pub(crate) enum Route {
 impl Command {
     /// Which network a command is for: the one whose room or account it
     /// names, or every network when it changes which room is open.
-    pub(crate) fn route(&self) -> Route {
+    pub fn route(&self) -> Route {
         let network = |room: &str| match Network::of(room) {
             Network::Discord => Route::Discord,
             Network::Matrix => Route::Matrix,
@@ -2614,7 +2614,7 @@ pub enum Event {
     SoundboardVolumeSet(Result<(), String>),
     /// [`DiscordCommand::SoundCatalog`]'s sounds, in groups as the
     /// soundboard shows them, or why they didn't come.
-    SoundCatalog(Result<Arc<[crate::voice::SoundGroup]>, String>),
+    SoundCatalog(Result<Arc<[icebreak_model::voice::SoundGroup]>, String>),
     /// Whether [`DiscordCommand::SetJoinSound`] changed it, or why not.
     JoinSoundSet(Result<(), String>),
     /// [`DiscordCommand::Unlink`] forgot the account, or

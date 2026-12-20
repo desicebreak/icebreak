@@ -6,7 +6,7 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 use crate::{network::Network, voice};
 
-use super::protocol::*;
+use icebreak_protocol::chat::*;
 
 /// Whether Icebreak can start without the sign-in screen: with a saved Matrix
 /// session, or always in a build without Matrix, where Discord uses the

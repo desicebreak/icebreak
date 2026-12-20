@@ -4013,6 +4013,7 @@ dependencies = [
  "icebreak-plugin-api",
  "icebreak-plugin-types",
  "icebreak-plugins",
+ "icebreak-protocol",
  "icebreak-text",
  "image",
  "jni 0.21.1",
@@ -4305,6 +4306,20 @@ dependencies = [
  "toml",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "icebreak-protocol"
+version = "0.1.0"
+dependencies = [
+ "icebreak-discord",
+ "icebreak-model",
+ "icebreak-plugin-api",
+ "icebreak-plugin-types",
+ "image",
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]

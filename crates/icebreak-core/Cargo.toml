@@ -23,7 +23,7 @@ default = ["discord"]
 # Matrix: sign-in, encrypted rooms and MatrixRTC voice.
 matrix = ["dep:keyring", "dep:matrix-sdk", "dep:matrix-sdk-ui", "dep:matrix-sdk-crypto", "dep:matrix-rtc-livekit", "dep:matrix-rtc-core", "dep:matrix-rtc-media", "dep:mime"]
 # Discord through the account linked on this device; see docs/discord/README.md.
-discord = ["icebreak-model/discord", "dep:icebreak-discord", "dep:rand", "dep:base64", "dep:nnnoiseless", "dep:df", "dep:ndarray", "dep:x264-src", "dep:ffmpeg-src", "dep:thorvg-sys"]
+discord = ["icebreak-model/discord", "icebreak-protocol/discord", "dep:icebreak-discord", "dep:rand", "dep:base64", "dep:nnnoiseless", "dep:df", "dep:ndarray", "dep:x264-src", "dep:ffmpeg-src", "dep:thorvg-sys"]
 # Sample states other crates' tests start from, such as a Discord server
 # whose member menu they check; and meters that open no microphone, so the
 # window's tests never read the one of whoever runs them.
@@ -44,7 +44,7 @@ test-fixtures = []
 # plugin reaches — a message, a member, a sticker, a sound — is a Discord type,
 # so a build with plugins and without Discord is not a build this repository
 # checks or ships.
-plugins = ["discord", "icebreak-plugin-types/plugins", "dep:icebreak-plugins", "dep:fjall", "dep:rmp-serde"]
+plugins = ["discord", "icebreak-protocol/plugins", "icebreak-plugin-types/plugins", "dep:icebreak-plugins", "dep:fjall", "dep:rmp-serde"]
 
 [dependencies]
 anyhow.workspace = true
@@ -100,6 +100,8 @@ serde.workspace = true
 icebreak-text = { path = "../icebreak-text" }
 # The chat model, ids, voice types and pictures; see `crates/icebreak-model`.
 icebreak-model = { path = "../icebreak-model" }
+# What the window and the networks say to each other; see `crates/icebreak-protocol`.
+icebreak-protocol = { path = "../icebreak-protocol" }
 # The wire types the plugin helper speaks, and the ones plugin code behind the
 # feature names: serde and serde_json over plain data, small enough to compile
 # in every build, so that the code outside `plugins` needn't be gated to name

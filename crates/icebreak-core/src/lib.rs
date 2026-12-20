@@ -13,6 +13,9 @@ pub use icebreak_discord;
 /// The chat model, ids, voice types and pictures live in `icebreak-model`, and
 /// keep their paths here.
 pub use icebreak_model::{call_details, emoji, frames, ids, network, picture, voice_roster};
+/// What the window and the networks say to each other, and the keybinds and
+/// the desktop's side, live in `icebreak-protocol`, and keep their paths here.
+pub use icebreak_protocol::{desktop, keybinds, runtime};
 /// The text modules live in `icebreak-text`, and keep their paths here.
 pub use icebreak_text::{
     clock_format, discord_markdown, i18n, link_host, links, matrix_markdown, mention, new_tags,
@@ -43,7 +46,6 @@ mod declick;
 pub mod decode;
 #[cfg(feature = "discord")]
 mod dereverb;
-pub mod desktop;
 pub mod discord;
 #[cfg(feature = "discord")]
 pub mod discord_audio;
@@ -65,7 +67,6 @@ pub mod experiment;
 #[cfg(feature = "discord")]
 mod hearing;
 
-pub mod keybinds;
 pub mod layout_file;
 pub mod legacy;
 pub mod leveling;
@@ -89,7 +90,6 @@ pub mod plugins;
 pub mod push_to_talk;
 #[cfg(feature = "discord")]
 pub mod ring;
-pub mod runtime;
 #[cfg(feature = "matrix")]
 pub mod session;
 #[cfg(feature = "discord")]
