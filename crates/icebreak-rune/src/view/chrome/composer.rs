@@ -8,7 +8,7 @@ use crate::plugins::look::WindowPluginsLook;
 use crate::plugins::look::on::WindowPluginsLookOn;
 #[cfg(feature = "plugins")]
 use crate::plugins::look::surfaces::WindowPluginsLookSurfaces3;
-use crate::view::message_keys::WindowMessageKeys;
+use crate::view::chrome::emoji_suggest::WindowChromeEmojiSuggest;
 use crate::view::picker::WindowPicker;
 use icebreak_core::{
     application::{Action, AppState},
@@ -272,7 +272,9 @@ pub(crate) fn view(w: &Window, room: &ChatRoom) -> El {
     if !inert {
         field = field
             .on_edit(|w: &mut Window| &mut w.composer)
-            .on_input_key(|w: &mut Window, event, tx| w.composer_key(event, tx))
+            .on_input_key(|w: &mut Window, event, tx| {
+                w.emoji_key(event, tx) || w.composer_steps_in(event, tx)
+            })
             .on_input_paste(|w: &mut Window, content, _| {
                 crate::clipboard::mask_paste(&mut w.composer, content)
             })

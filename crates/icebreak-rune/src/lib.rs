@@ -82,6 +82,9 @@ pub use updates::{Build, Exit};
 pub(crate) fn app_spec() -> AppSpec<Window> {
     icebreak_rune_kit::hooks::install(icebreak_rune_kit::hooks::Hooks {
         escape: Window::escape_layers,
+        open_settings_on: view::settings::open_on,
+        play: <Window as desktop::WindowDesktop>::play_sound,
+        composer_steps_in: <Window as view::message_keys::WindowMessageKeys>::step_into_messages,
     });
     let mut spec = AppSpec::without_init("Icebreak", SIZE, area::display::view);
     // Narrower than the compact layout's breakpoint the window shows one page at a time.

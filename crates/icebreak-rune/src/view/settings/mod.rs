@@ -47,9 +47,6 @@ use crate::{look::type_, window::Window};
 
 pub(crate) trait WindowSettings {
     fn open_settings(&mut self);
-    /// Settings, open on `section`, as a notification of a release opens
-    /// About.
-    fn open_settings_on(&mut self, section: Section);
     fn toggle_settings(&mut self);
 }
 
@@ -60,11 +57,6 @@ impl WindowSettings for Window {
         self.dispatch(Action::Voice(icebreak_core::voice::Command::Devices));
     }
 
-    fn open_settings_on(&mut self, section: Section) {
-        self.open_settings();
-        self.show_section(section);
-    }
-
     fn toggle_settings(&mut self) {
         if self.settings.open {
             self.settings.open = false;
@@ -72,6 +64,13 @@ impl WindowSettings for Window {
             self.open_settings();
         }
     }
+}
+
+/// Settings, open on `section`: the hook the areas below Settings open it
+/// with (`Window::open_settings_on`).
+pub(crate) fn open_on(w: &mut Window, section: Section) {
+    w.open_settings();
+    w.show_section(section);
 }
 
 pub(crate) trait WindowSettings2 {

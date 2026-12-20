@@ -1,7 +1,6 @@
 //! The device menus: the device to use, its volume, and on the input side
 //! the microphone's level and noise suppression.
 
-use crate::view::settings::WindowSettings;
 use icebreak_core::{
     application::Action,
     i18n::{self, tr},

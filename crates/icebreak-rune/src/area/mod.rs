@@ -21,15 +21,7 @@ use rune::{El, Tx};
 
 use crate::window::Window;
 
-/// Where in the Escape chain a hook runs: dialogs before the core's
-/// modals, overlays before Settings closes, menus before the composer's
-/// states.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Layer {
-    Dialog,
-    Overlay,
-    Menu,
-}
+pub use icebreak_rune_kit::layer::Layer;
 
 /// True when an area closed something at `layer`.
 pub(crate) fn escape(w: &mut Window, layer: Layer) -> bool {
@@ -59,6 +51,7 @@ pub(crate) fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     changed |= profile::sync(w, tx);
     changed |= search::sync(w, tx);
     changed |= server_admin::sync(w, tx);
+    changed |= crate::view::peek::sync(w, tx);
     changed |= servers::sync(w, tx);
     changed |= settings::sync(w, tx);
     changed |= themes::sync(w, tx);
@@ -70,6 +63,7 @@ pub(crate) fn overlays(w: &Window) -> Vec<El> {
     let mut out = Vec::new();
     servers::overlays(w, &mut out);
     server_admin::overlays(w, &mut out);
+    out.extend(crate::view::peek::view(w));
     profile::overlays(w, &mut out);
     search::overlays(w, &mut out);
     settings::overlays(w, &mut out);

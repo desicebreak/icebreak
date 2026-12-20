@@ -36,7 +36,6 @@ pub(super) fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     };
     let mut changed = w.lists.options(&query, voice_all);
     changed |= mfa_wait(w, tx);
-    changed |= crate::view::peek::sync(w, tx);
     verification_answers(w);
     changed
 }
@@ -47,9 +46,6 @@ pub(super) fn overlays(w: &Window, out: &mut Vec<El>) {
         && let Some(dialog) = crate::view::boosts::dialog(w)
     {
         out.push(dialog);
-    }
-    if let Some(peek) = crate::view::peek::view(w) {
-        out.push(peek);
     }
 }
 

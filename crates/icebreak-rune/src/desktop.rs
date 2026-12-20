@@ -11,7 +11,6 @@ use crate::autostart::WindowAutostart;
 use crate::desktop::scheme::WindowDesktopScheme;
 use crate::keybinds::heard::WindowKeybindsHeard;
 use crate::updates::WindowUpdates;
-use crate::view::settings::WindowSettings;
 use std::sync::Arc;
 
 use icebreak_core::{
@@ -86,7 +85,7 @@ pub(crate) trait WindowDesktop {
     /// One of Icebreak's sounds at `share` of its loudness, as Settings →
     /// Sounds has it; none while deafened in a call, but deafening's own,
     /// or while streamer mode silences sounds.
-    fn play(&self, sound: Sound, share: f32);
+    fn play_sound(&self, sound: Sound, share: f32);
     /// Stores a newly decoded custom sound file or displays its decode/save error.
     fn custom_sound_ready(
         &mut self,
@@ -309,7 +308,7 @@ impl WindowDesktop for Window {
         }
     }
 
-    fn play(&self, sound: Sound, share: f32) {
+    fn play_sound(&self, sound: Sound, share: f32) {
         let voice = &self.client.state().voice;
         let streamer = self.prefs.streamer.active(voice.sharing.is_some());
         if !self.around.sounds

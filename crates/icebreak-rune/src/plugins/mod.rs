@@ -7,8 +7,6 @@
 #[cfg(feature = "plugins")]
 use crate::plugins::look::on::WindowPluginsLookOn;
 #[cfg(feature = "plugins")]
-use crate::view::settings::WindowSettings;
-#[cfg(feature = "plugins")]
 pub(crate) mod column;
 #[cfg(feature = "plugins")]
 pub(crate) mod fold;

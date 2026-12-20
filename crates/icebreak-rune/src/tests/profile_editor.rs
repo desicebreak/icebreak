@@ -1,7 +1,6 @@
 //! The profile editor: the card over the window, Settings' Profiles page
 //! and the Display Name Style window.
 
-use crate::view::settings::WindowSettings;
 use icebreak_core::application::ProfileEditor;
 use rune::{Key, KeyEvent, Mods, Runtime};
 

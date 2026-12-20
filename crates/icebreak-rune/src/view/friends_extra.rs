@@ -1,7 +1,6 @@
 //! The parts of the Friends screen around its list: the Add Friend page,
 //! the note about blocked accounts, and the empty states.
 
-use crate::view::settings::WindowSettings;
 use icebreak_core::{
     application::{Action, AddFriend},
     i18n::{self, tr},
@@ -11,7 +10,7 @@ use rune::{TextEdit, col, el, row, text, text_input};
 use super::kit::{Kind, button, small_button};
 use crate::{look::type_, window::Window};
 
-use super::settings::Section;
+use crate::ui::settings::Section;
 
 /// Discord's Add Friend page, in place of the list: the title, then the
 /// username and its button in one box.

@@ -2,7 +2,6 @@
 //! profile's Activity tab; on one's own game, Manage Privacy opens
 //! Settings' Game Activity.
 
-use crate::view::settings::WindowSettings;
 use icebreak_core::{application::Action, i18n::tr};
 
 use super::{Act, Menu, Row};

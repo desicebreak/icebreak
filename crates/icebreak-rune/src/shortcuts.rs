@@ -7,7 +7,6 @@
 use crate::view::chrome::unreads::WindowChromeUnreads;
 use crate::view::inbox::WindowInbox;
 use crate::view::picker::WindowPicker;
-use crate::view::settings::WindowSettings;
 use crate::window::keys::WindowKeys;
 use std::sync::LazyLock;
 

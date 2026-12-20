@@ -4,7 +4,6 @@
 
 #[cfg(feature = "plugins")]
 use crate::plugins::look::on::WindowPluginsLookOnTests;
-use crate::view::settings::WindowSettings;
 use rune::Runtime;
 
 use super::{preview, settled};

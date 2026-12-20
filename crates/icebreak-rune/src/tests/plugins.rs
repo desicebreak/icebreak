@@ -1,7 +1,6 @@
 //! Headless tests for Plugin Slice 1: safe-mode crash dialog, host consent,
 //! link confirmation, floating toast cards, tree renderer, and settings route.
 
-use crate::view::settings::WindowSettings;
 use icebreak_core::{
     application::{
         Effect,

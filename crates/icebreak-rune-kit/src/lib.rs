@@ -25,6 +25,7 @@ pub mod hooks;
 pub mod idle;
 pub mod info_cards;
 pub mod leave_ask;
+pub mod layer;
 pub mod link_tip;
 pub mod links;
 pub mod lists;

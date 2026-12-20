@@ -8,7 +8,6 @@
 //! the composer. While it steps the window's focus is on nobody, so the keys
 //! come to the window.
 
-use crate::view::chrome::emoji_suggest::WindowChromeEmojiSuggest;
 use crate::view::message_menu::WindowMessageMenu;
 use crate::view::message_menu::WindowMessageMenu2;
 use crate::view::message_quick::WindowMessageQuick;
@@ -78,8 +77,6 @@ pub(crate) trait WindowMessageKeys {
     fn message_keys(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool;
     /// Steps off a message that is gone.
     fn sync_keys(&mut self) -> bool;
-    /// The composer's key: Alt+Up steps into the messages.
-    fn composer_key(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool;
 }
 
 impl WindowMessageKeys for Window {
@@ -210,9 +207,5 @@ impl WindowMessageKeys for Window {
             self.leave_messages();
         }
         gone
-    }
-
-    fn composer_key(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool {
-        self.emoji_key(event, tx) || self.step_into_messages(event, tx)
     }
 }
