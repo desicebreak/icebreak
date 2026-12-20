@@ -16,10 +16,10 @@ Settings → Window uses the application icon's choice in the tray by
 default. Turn off “Use the application icon in the tray” to choose a
 separate icon while Icebreak runs. A custom image keeps the unread dot in
 its lower-right corner. A separate choice is kept as `tray_icon` in
-`layout.json`, with an imported image saved as `tray-icon.png` beside it.
+`layout.toml`, with an imported image saved as `tray-icon.png` beside it.
 
 Settings → Window has "Close to tray", on unless turned off
-(`close_to_tray` in `layout.json`). Off, or with no tray to show the icon,
+(`close_to_tray` in `layout.toml`). Off, or with no tray to show the icon,
 closing the window quits Icebreak; the setting's description
 says when there's no tray. A tray that starts after Icebreak, or comes back,
 still gets the icon.
@@ -28,27 +28,23 @@ still gets the icon.
 
 Starting Icebreak while it runs on the same data folder brings the running
 one's window forward, making it again if it was closed to the tray, and the
-new start ends (`src/instance.rs`). A start can carry one link (see
+new start ends (`crates/icebreak-rune/src/instance.rs`). A start can carry one link (see
 [Links from other apps](#links-from-other-apps)), which the running Icebreak
 opens. A start with `--background`, as at sign-in, just ends. Settings → Window → "Allow multiple windows"
-(`multiple_windows` in `layout.json`, off unless turned on) starts another
+(`multiple_windows` in `layout.toml`, off unless turned on) starts another
 Icebreak instead, with its own window and tray icon. Each folder is its own:
 another `--data-dir` always starts. The preview never asks.
 
-The first start holds a lock on `instance.lock` in the folder, which the
-system lets go of when the process ends, so a crash leaves nothing to clean
-up. It listens on `instance.socket` beside it on Linux; on Windows on a
-named event, `Local\icebreak-` and a hash of the folder's path. A later start
-that finds the lock taken asks for the window there, trying for 5 seconds
-while the first may still be starting or restarting with another renderer,
-and starts anyway if nothing answers. On Linux it passes on the activation
-token and link the desktop launched it with (`XDG_ACTIVATION_TOKEN` on Wayland,
-`DESKTOP_STARTUP_ID` on X11), so the window can take the focus: a window made
-again takes it through winit, and a shown one through Icebreak's own
-`xdg_activation_v1` on winit's Wayland connection. On Windows the later start
-lets any process take the foreground, which the first then does. Its link
-waits as a small file in `instance-links` for the first to take and remove;
-a new first start clears any left there by one that has gone.
+The name a data folder's Icebreak claims is the app id for the usual folder
+and the id with a hash of the folder for another, so each folder is its
+own. On Linux the first start binds `$XDG_RUNTIME_DIR/rune-instance-<id>.sock`
+and serves `org.freedesktop.Application` on the session bus; a later start
+sends its arguments and the activation token the desktop launched it with
+(`XDG_ACTIVATION_TOKEN` on Wayland, `DESKTOP_STARTUP_ID` on X11) and ends,
+and the token goes to the window that opens or comes forward. On Windows
+the first start listens on a named pipe and lets the later one take the
+foreground. Before Icebreak starts itself again (Restart, an update) it
+releases the folder, so the next start claims it at once.
 
 ## Links from other apps
 
@@ -68,51 +64,55 @@ socket. Icebreak opens the place once Discord is online, and a first start
 waits for its snapshot in the same way. A link that comes while a dialog is
 open waits until it closes, so a link from another app or a web page never
 swaps what an Authorize, Redeem or Join click is for. The restart a changed renderer setting
-makes doesn't open it again; the one after a failed GPU start does, as nothing
-opened it yet.
+makes doesn't open it again.
 
 Settings → Advanced → "Open Discord links in Icebreak" claims `discord://`
 for this Icebreak, and its own `icebreak://` with it; turning it off gives each
-back as it was (`src/protocol.rs`). Showing the switch reads a file or the
-registry and starts no process.
+back as it was (`crates/icebreak-rune/src/desktop/scheme.rs`, on Rune's
+`AppHandle::claim_url_scheme` and `restore_url_scheme`). Showing the switch
+asks Rune, which reads a file or the registry and starts no process. Rune
+returns an opaque token for what was there before; the tokens wait in
+`url-scheme-previous` in the data folder, and turning the switch off, or
+`icebreak.exe --release-discord-links`, hands them back, so each scheme goes
+back to the app that had it. Where Rune has no token, the claim is just taken
+off.
 
 - **Windows**: the switch is the current user's
-  `Software\Classes\discord` command. The one there before is kept, in its
-  own registry type, under `Software\Icebreak\DiscordProtocol`. The installer
-  registers only `icebreak://`; uninstalling runs `icebreak.exe
-  --release-discord-links`, which gives `discord://` back, and removes the key.
-- **Linux**: the switch is the person's own `mimeapps.list`, in
-  `$XDG_CONFIG_HOME` or `~/.config`, and it's on while its
-  `[Default Applications]` name Icebreak's entry first for
-  `x-scheme-handler/discord`. Claiming keeps each scheme's line as it was, or
-  that there was none, in `discord-protocol-previous` in the data folder;
-  turning the switch off puts that line back or takes Icebreak's out, and
-  leaves a default someone chose since. The list is written where a link to
-  it points, as home-manager or a dotfiles folder links it, keeping its
-  permissions; one that can't be written, as in a read-only store, fails the
-  switch and stays as it was. Icebreak's desktop entry declares only
-  `x-scheme-handler/icebreak`. gio and xdg-open follow a default to an entry
-  that doesn't declare the scheme, so the claim works, and without a Discord
-  app installed the desktop doesn't fall back to Icebreak for Discord's links.
+  `Software\Classes\discord` command. The installer registers only
+  `icebreak://`; uninstalling runs `icebreak.exe --release-discord-links`
+  (`crates/icebreak-rune/src/desktop/release.rs`, which restores from the data
+  folder without opening a window), which gives `discord://` back.
+- **Linux**: the switch is the person's own `mimeapps.list`: it's on while
+  its `[Default Applications]` name Icebreak's entry for
+  `x-scheme-handler/discord`, and turning it off puts back what was there.
+  Icebreak's desktop entry declares only `x-scheme-handler/icebreak`. gio and
+  xdg-open follow a default to an entry that doesn't declare the scheme, so
+  the claim works, and without a Discord app installed the desktop doesn't
+  fall back to Icebreak for Discord's links.
+
+A claim an older, iced-window build made kept its own backup (the registry
+key `Software\Icebreak\DiscordProtocol`, or `discord-protocol-previous` in the
+data folder); this build no longer reads them, so releasing such a claim takes
+Icebreak's handler off without naming a successor.
 
 ## Starting at sign-in
 
 Settings → Window has Discord's two switches: "Automatically open Icebreak
 when your computer starts up" starts Icebreak when the person signs in to their
-computer (`src/autostart.rs`), and "Start Icebreak minimized", greyed out while
+computer (`crates/icebreak-rune/src/autostart.rs`, on Rune's `rune::login_item`), and "Start Icebreak minimized", greyed out while
 the first is off, adds `--background`. The entry is the setting, not
-`layout.json`: on Windows a value named
+`layout.toml`: on Windows a value named
 `Icebreak` in `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, on Linux
 `io.github.desicebreak.Icebreak.desktop` in `$XDG_CONFIG_HOME/autostart`. Each
 window reads it, so turning Icebreak off in Task Manager's Startup apps (an odd
 first byte in `Explorer\StartupApproved\Run`), or a desktop setting
 `Hidden=true` or deleting the file, shows as off. Turning it on here clears
 Task Manager's record too. Each start, outside the preview, rewrites an entry
-that's on with this Icebreak's path, so moving its folder or an update keeps it
+that's on with this Icebreak's path (`Window::refresh_autostart`), so moving its folder or an update keeps it
 working. The entry keeps `--data-dir` if Icebreak had one; an AppImage's entry
 names the AppImage, not its temporary mount. The preview, and platforms
 without either, don't show the switches. Whether the entry has `--background`
-is the minimized switch; `layout.json`'s `start_minimized` keeps it for while
+is the minimized switch; `layout.toml`'s `start_minimized` keeps it for while
 the entry is off (as Discord keeps `START_MINIMIZED`), taken from the entry
 each time Settings reads one that's on, so one Task Manager turned off comes
 back as it was. The Windows installer's "Start Icebreak
@@ -123,22 +123,20 @@ showing the window, or shows it when there's no session to restore, since
 signing in needs it, and when the start brings a link to open. Windows knows at once whether the icon went into the
 notification area; without it the window shows. On Linux the bus says a
 moment later, and a tray that's missing, or goes while the window is closed,
-opens the window. The renderer starts with the first window, so one made
-late, from the tray, with a GPU that fails ends Icebreak as a first window's
-does, and Icebreak starts again on the CPU with its window showing
+opens the window. A GPU that can't start leaves Rune on its CPU painter
 ([renderers](client/window.md#building-and-running)).
 
 ## The window
 
-`crates/icebreak-iced/src/shell.rs` holds the window. Icebreak runs as an iced
-daemon, which lives without one. Closing the window drops it, its renderer,
-its widgets and every picture and icon made to draw, rather than hiding it.
-What only the window used stops with it (`App::forget_window`): Settings
-close as their own button closes them, with the microphone meters and the
-camera test that Voice settings run; an open menu, the picker and a card go;
-the call's popup goes with the microphone its level reads, and the call's
-cameras make no frames until the window is back. Half a second later
-Icebreak gives freed memory back (`release_memory` in `src/desktop.rs`):
+`crates/icebreak-rune/src/desktop.rs` holds the window's desktop. Icebreak
+lives without a window (Rune's `App::keep_running`). Closing the window
+drops it and every picture and icon made to draw, rather than hiding it.
+What only the window used stops with it: Settings close as their own button
+closes them, with the microphone meters and the camera test that Voice
+settings run; an open menu, the picker and a card go; the call's popup goes
+with the microphone its level reads, and the call's cameras make no frames
+until the window is back. Half a second later Icebreak gives freed memory
+back (`release_memory` in `src/desktop.rs`):
 `malloc_trim` on Linux; on Windows `HeapCompact` on the process heap, which
 Rust allocates from, and `SetProcessWorkingSetSize(-1, -1)`, which empties
 the working set. Task Manager's Memory column is the private working set,
@@ -146,18 +144,13 @@ which the window's pages would otherwise stay in; they come back from the
 standby list if touched.
 
 Closing to the tray also drops the shared cache of decoded Discord
-previews and dismisses an open profile card. After three seconds minimized,
-the window releases its converted pictures, icons and shared preview cache.
-Restoring it before the timer expires keeps them. Minimizing leaves the
-window and the call running.
-
+previews and dismisses an open profile card. 
 The core's state stays, and so does each area's own (the rail, the sidebar,
 the timeline, the composer), so a new window shows them without asking the
 core again.
 
-Opening makes the window again at the size of the last one, maximized if
-that was, on the same conversation, and everything else from the
-application's state. Icebreak's event loop runs until quit, so Quit, the
+Opening makes the window again on the same conversation, and everything
+else from the application's state. Icebreak runs until quit, so Quit, the
 renderer restart and closing without a tray end it.
 
 Without a window, backend events still apply. After each burst Icebreak rings for
@@ -166,36 +159,25 @@ clicked while the window is closed opens it on that conversation.
 
 ## Linux
 
-The icon is a StatusNotifierItem through [`ksni`](https://crates.io/crates/ksni),
-pure Rust over the zbus Icebreak already has for notifications, with ksni's
-async-io and blocking features, so it adds only `ksni`, `task-local`,
-`arc-swap` and `crossbeam-queue` to `Cargo.lock`. It connects to the session bus Icebreak is given. A thread
-(`icebreak-tray`) registers it and sends it the unread dot and the call as they
-change, since each update waits on the bus; ksni's own thread answers the
-tray. ksni follows the StatusNotifierWatcher: Icebreak counts the tray as there
-while the watcher is.
+The icon is a StatusNotifierItem with its dbusmenu (`rune::Tray`,
+`crates/icebreak-rune/src/tray.rs`). Icebreak counts the tray as there while
+the StatusNotifierWatcher is.
 
 KDE Plasma, and most bars such as Waybar, run a watcher. GNOME needs the
 AppIndicator extension; without it closing quits.
 
 On Wayland a window comes to the front only with an xdg-activation token
 from input the compositor saw. KDE Plasma sends one just before a click on the
-icon or Open Icebreak, and Icebreak raises the window with it, as it does with
-a later start's token. Without one, as with Waybar, Icebreak asks the compositor
-through winit's `request_user_attention`, and the compositor decides:
-Hyprland marks the window urgent, or focuses it with
-`misc:focus_on_activate`.
+icon, and Icebreak raises the window with it, as it does with a later start's
+token. A menu pick has no token, so Open Icebreak from the menu can't focus a
+Wayland window, though clicking the icon can.
 
 ## Windows
 
-The icon is `Shell_NotifyIconW` through `windows-sys`, already in the tree for
-winit, on a hidden window of the UI thread, whose messages winit's loop
-dispatches. A left click opens Icebreak; a right click shows the menu at the
-pointer with `TrackPopupMenu`, without reserving a column for check marks.
-Icebreak stops listening and releases the folder lock before starting its
-replacement. When Explorer starts again it sends `TaskbarCreated`, and
-Icebreak adds the icon again. If the notification area won't take the icon,
-closing quits.
+The icon is `Shell_NotifyIcon`, on a thread of its own (`rune::Tray`). A left
+click opens Icebreak and a right click shows the menu. Icebreak releases the
+folder before starting its replacement. If the notification area won't take
+the icon, closing quits.
 
 The bar is a cross-build and Wine (`scripts/build-windows`, see
 [the Windows beta](windows-beta.md)). On real Windows, check:

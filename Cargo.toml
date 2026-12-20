@@ -8,9 +8,9 @@ publish = false
 license = "GPL-3.0-or-later"
 
 [workspace]
-members = ["crates/icebreak-core", "crates/icebreak-discord", "crates/icebreak-iced", "crates/icebreak-iced-kit", "crates/icebreak-plugin-api", "crates/icebreak-plugin-host", "crates/icebreak-plugins", "testing/hosts"]
+members = ["crates/icebreak-core", "crates/icebreak-discord", "crates/icebreak-rune", "crates/icebreak-mobile", "crates/icebreak-plugin-api", "crates/icebreak-plugin-host", "crates/icebreak-plugins", "testing/hosts"]
 default-members = [".", "crates/icebreak-plugin-host"]
-exclude = ["vendor/matrix-rtc-livekit", "vendor/webrtc-sys", "vendor/webrtc-sys-build", "vendor/davey", "vendor/deep_filter", "vendor/x264-src", "vendor/ffmpeg-src", "vendor/smithay-clipboard", "pdk"]
+exclude = ["vendor/matrix-rtc-livekit", "vendor/webrtc-sys", "vendor/webrtc-sys-build", "vendor/davey", "vendor/deep_filter", "vendor/x264-src", "vendor/ffmpeg-src", "vendor/rune-text-fonts", "pdk"]
 # icebreak-plugin-host links Luau (mlua) and gix for a helper that only runs
 # while a plugin does. It is a default member because the plugin system is on
 # by default: a build without the helper has the feature and can't run a plugin
@@ -54,34 +54,34 @@ workspace = true
 # The release's features: the window, with Discord. Matrix is optional beside
 # it; scripts/check --matrix checks the builds with Matrix.
 default = ["desktop", "discord", "plugins"]
-matrix = ["icebreak-core/matrix", "icebreak-iced?/matrix"]
+matrix = ["icebreak-core/matrix", "icebreak-rune?/matrix"]
 # icebreak-core/default too, though it adds only discord: --workspace selects
 # icebreak-core with its default features, and without them here a plain
 # cargo build would have a feature set of its own and compile icebreak-core,
 # the window and the binary again beside scripts/check's build.
 discord = ["icebreak-core/discord", "icebreak-core/default"]
-# The window (crates/icebreak-iced, which shows Discord in every build) and
-# what the desktop gives it: the tray, notifications, the single instance,
-# links, starting at sign-in, updates, the icon, pasted and copied pictures
-# and keybinds. Without it the program has only the commands that need no
-# window.
-desktop = ["discord", "dep:icebreak-iced", "dep:raw-window-handle", "dep:resvg", "dep:ksni", "dep:zbus", "dep:windows-sys", "dep:windows", "dep:reqwest", "dep:rustls", "dep:sha2", "dep:minisign-verify", "dep:wayland-client", "dep:wayland-backend", "dep:wayland-protocols", "dep:arboard", "dep:image", "dep:tempfile", "dep:wl-clipboard-rs", "dep:smithay-clipboard", "dep:x11rb", "dep:futures-util", "dep:winit"]
+# The window (crates/icebreak-rune, which shows Discord in every build) and
+# what the desktop gives it that Rune doesn't: links, starting at sign-in,
+# updates, the icons' artwork, idle time on Linux and keybinds. Without it
+# the program has only the commands that need no window.
+desktop = ["discord", "dep:icebreak-rune", "dep:resvg", "dep:zbus", "dep:windows-sys", "dep:reqwest", "dep:rustls", "dep:sha2", "dep:minisign-verify", "dep:semver", "dep:wayland-client", "dep:wayland-protocols", "dep:image", "dep:tempfile", "dep:x11rb", "dep:ashpd", "dep:futures-util", "dep:handy-keys", "dep:rune-window", "dep:xdg", "dep:freedesktop-desktop-entry"]
 # The plugin system, on by default: the registry, the permissions and the
 # network gate, the bridge to the `icebreak-plugins` helper, and the window's
 # plugins and plugin-settings screens. `--no-plugins` turns it off for one run,
 # and a build with the feature off carries none of it.
-plugins = ["icebreak-core/plugins", "icebreak-iced?/plugins"]
+plugins = ["icebreak-core/plugins", "icebreak-rune?/plugins"]
 
 [dependencies]
 anyhow.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+toml.workspace = true
 icebreak-core = { path = "crates/icebreak-core", default-features = false }
-icebreak-iced = { path = "crates/icebreak-iced", optional = true }
-# Pictures copied from messages.
-arboard = { version = "3.7", default-features = false, features = ["image-data", "wayland-data-control"], optional = true }
-# Saves pictures pasted as pixels to PNG files to attach, after decoding the
-# bitmaps Windows pastes, and reads pictures copied from messages.
+icebreak-rune = { path = "crates/icebreak-rune", optional = true }
+# Its scan code tables, which keybinds heard in other apps are named by, as
+# the window records them: the same crate and rev the window's own is.
+rune-window = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", optional = true }
+# Reads the icons a person picks, and writes them as PNG files.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "ico"], optional = true }
 tempfile = { workspace = true, optional = true }
 tracing.workspace = true
@@ -93,50 +93,54 @@ rustls = { workspace = true, optional = true }
 sha2 = { workspace = true, optional = true }
 # Checks the minisign signature on those sums, with the keys in packaging/keys.
 minisign-verify = { version = "0.3", optional = true }
-# The window's handles, which bringing it forward, following a drag over it
-# and its icon on Windows act on; the version winit's are.
-raw-window-handle = { version = "0.6.2", optional = true }
+# Versions, and which of them is newer.
+semver = { version = "1", optional = true }
 # The tray's and the window's icons drawn from their SVGs; the version
 # icebreak-core already builds, without text.
 resvg = { version = "0.51", default-features = false, optional = true }
 
-# Desktop notifications through the freedesktop service, on the session bus
-# the keyring already uses.
+# The session bus the keyring already uses: what the keybinds' portal crate
+# talks over.
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus = { version = "5.19", default-features = false, features = ["async-io", "blocking-api"], optional = true }
-# Pasted pictures as their copied bytes, through Wayland's data-control protocol.
-wl-clipboard-rs = { version = "0.9.5", optional = true }
-# Join Iced's Wayland clipboard device to file drops on the window.
-smithay-clipboard = { version = "0.7.3", optional = true }
-# Already in the tree through winit.
+# How long since anyone used the computer, from the compositor's
+# `ext-idle-notify-v1` (the staging protocols).
 wayland-client = { version = "0.31.15", optional = true }
-wayland-backend = { version = "0.3.17", features = ["client_system"], optional = true }
-# Bringing the window forward when Icebreak starts again, with the token the
-# desktop gave that start or the tray click's; see src/instance.rs. Already in
-# the tree through winit.
 wayland-protocols = { version = "0.32.13", features = ["client", "staging"], optional = true }
-# The tray icon, as a StatusNotifierItem on the same bus; pure Rust, on the zbus above.
-ksni = { version = "0.3.9", default-features = false, features = ["async-io", "blocking"], optional = true }
-# Keybinds in any app: the GlobalShortcuts portal's signals as a stream and
-# XInput 2's raw key events on X11. Both are already in the tree, through
-# zbus and winit. x11rb also reads the X11 clipboard for a paste, and, with
-# its screensaver extension, how long since anyone used the computer.
+# Keybinds in any app on Wayland: the GlobalShortcuts portal, through the
+# crate that wraps the XDG portals (0.13 shares zbus 5 with the keyring; 0.14
+# would add a second zbus). Its async-io runtime is the one zbus has here.
+ashpd = { version = "0.13.13", default-features = false, features = ["async-io", "global_shortcuts"], optional = true }
+# The portal's signals as streams to wait on.
 futures-util = { workspace = true, optional = true }
+# XInput 2's raw key and button events on X11. x11rb also asks, with its
+# screensaver extension, how long since anyone used the computer.
 x11rb = { version = "0.14.0", default-features = false, features = ["screensaver", "xinput"], optional = true }
+# The desktop entries an AppImage adds itself: where they go, and whether an
+# app manager already gave the AppImage one.
+xdg = { version = "3", optional = true }
+freedesktop-desktop-entry = { version = "0.8", default-features = false, optional = true }
 
-# The tray icon, giving memory back while the window is closed, the event a
-# later start sets to show the window, the clipboard's files and pictures for
-# a paste, and keybinds' keys. Already in the tree through winit.
+# Giving memory back while the window is closed, the console, and letting go
+# of the raw input that keeps the keybind hooks quiet while Icebreak has the
+# focus.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_System_Console", "Win32_System_DataExchange", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_Security", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_UI_HiDpi", "Win32_UI_Input", "Win32_UI_Controls", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"], optional = true }
-# Keybinds' hook names keys as the window's winit does.
-winit = { version = "0.30.13", default-features = false, optional = true }
-# Toasts, through WinRT, in the version icebreak-core already builds.
-windows = { version = "0.62", features = ["Data_Xml_Dom", "UI_Notifications"], optional = true }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Console", "Win32_System_Memory", "Win32_System_Threading", "Win32_UI_Input"], optional = true }
+
+# Keybinds in any app on Windows (low-level keyboard and mouse hooks) and macOS
+# (an event tap): hotkey hooks that report presses and releases, for push to
+# talk. Linux uses the portal and X11 above, not its evdev readers.
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+handy-keys = { version = "0.3.6", optional = true }
 
 [dev-dependencies]
 icebreak-core = { path = "crates/icebreak-core", default-features = false, features = ["test-fixtures"] }
 tempfile.workspace = true
+
+# The key mapping the Windows and macOS hooks use is tested here too, on the
+# crate's own types, which build on every platform.
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+handy-keys = "0.3.6"
 
 [workspace.dependencies]
 anyhow = "1"
@@ -160,8 +164,12 @@ mlua = { version = "0.12.2", default-features = false, features = ["luau", "serd
 # reqwest over rustls matches the TLS stack the rest of Icebreak uses.
 gix = { version = "0.91", default-features = false, features = ["blocking-http-transport-reqwest-rust-tls", "revision", "sha1"] }
 sha2 = "0.11"
+# Embedded pure-Rust LSM-tree KV database for caches, plugin storage, and retained messages.
+fjall = "3"
+rmp-serde = "1"
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
+toml = "1"
 tempfile = "3"
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "net"] }
 tracing = { version = "0.1", default-features = false, features = ["std"] }
@@ -176,15 +184,10 @@ webrtc-sys-build = { path = "vendor/webrtc-sys-build" }
 davey = { path = "vendor/davey" }
 tungstenite = { path = "vendor/tungstenite" }
 const_panic = { git = "https://github.com/jplatte/const_panic", rev = "e0b317a9a7bde2d48a7d15b6a60d70e4a41d3b5f" }
-# iced 0.14's renderers with Icebreak's patches; see docs/building.md.
-iced_tiny_skia = { path = "vendor/iced_tiny_skia" }
-iced_wgpu = { path = "vendor/iced_wgpu" }
-cryoglyph = { path = "vendor/cryoglyph" }
-# cosmic-text with a hook for characters no loaded font has; see
-# vendor/cosmic-text/README.icebreak.md.
-cosmic-text = { path = "vendor/cosmic-text" }
-# Keep file drops on the same Wayland device as Iced's clipboard.
-smithay-clipboard = { path = "vendor/smithay-clipboard" }
+
+# Icebreak reads Rune's system fonts from /nix/store through a mapping (README.icebreak.md).
+[patch."https://github.com/anomalyco/rune"]
+rune-text-fonts = { path = "vendor/rune-text-fonts" }
 
 [profile.dev]
 debug = "line-tables-only"

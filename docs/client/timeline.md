@@ -1,6 +1,6 @@
 # Header and timeline
 
-The header (`header.rs`) shows a DM's avatar and
+The header (`view/header.rs`) shows a DM's avatar and
 presence or a channel's icon, a thread's channel (which leads back to it),
 the name, a channel's topic on one line after a dot (ending in an
 ellipsis where it is wider than the room the buttons leave it), what a DM's person is
@@ -11,7 +11,7 @@ the member list, the profile) and the search box.
 
 The header's popovers (`header_popovers.rs`) open under
 their button, its right edge level with theirs (each header button's
-place is noted as it's pressed, `App::header_spot`), and close on Escape, a
+place is noted as it's pressed), and close on Escape, a
 click outside or what they're for; a click on a channel's topic shows it
 in full under its line, its left edge level with the line's, with its
 own line breaks, mentions and links, until Escape, a click outside or
@@ -30,16 +30,16 @@ Edit Group, a dialog (see [dialogs](dialogs.md)) rather than a popover.
 A thread open in its place has the header's More, its menu as the
 sidebar's.
 
-The search box (`search.rs`, `header_search`) is Discord's 244 by 32 px, in the
+The search box (`area/search.rs`, `view/search_filters/`) is Discord's 244 by 32 px, in the
 dark theme's measured inks; it names where it looks, widens
 while it holds something and clears with its X; Enter searches the DM, or
 the channel's server. What it found shows beside the conversation in the
 member list's place (`search::view`), 420 px wide: how many, the newest
 first as found cards, a server's under their channels' names, Show more
 for the next page, a click jumping to the message in its room. A right
-click on a result opens its menu (`search::open_found_menu`): Copy Message
+click on a result opens its menu: Copy Message
 Link, and with Developer Mode on Copy Message ID and Copy Author ID. Its
-rows carry what they copy in their `key` (`MenuAct::CopyTextLink`), as a
+rows carry what they copy in their `key`, as a
 result needn't be in the timeline; a result with no Discord id has no
 menu. Close, Escape or clearing the box ends the search and lets go of
 the cards.
@@ -105,27 +105,25 @@ and its words in Discord's wording. An app's answer still to come says
 "{app} is thinking…", and "The application did not respond" once it's 15
 minutes old.
 
-Accessibility's Compact display (`message/compact.rs`, as Discord's
+Accessibility's Compact display (as Discord's
 `.compact` CSS) puts every message on its own line, grouped or not: the
 clock alone at 0.6875 of the text size, the avatar at the text size if
 Messages' Show user avatars is on, the name and its tags, then the text,
-whose first line runs on after the name (the shared text widget's lead,
-em spaces before its first line that its links, selection and copying
+whose first line runs on after the name (em spaces lead its first line, which links, selection and copying
 skip) and whose wrapped lines, pictures, embeds and reactions keep to a
 column 5rem in. A first part that isn't a line of words (code, a quote)
 starts under the name. A reply's quote sits over the line from where the
 name starts, its spine reaching down over the time. Groups have no gap
-until Space between message groups gives one (`timeline::row_spacing`,
-which also sets Default's). A theme with its own message layout keeps it.
+until Space between message groups gives one (which also sets Default's). A theme with its own message layout keeps it.
 
 The author's avatar and name open their card, and a right click on either
 opens their menu, not the message's; the name is underlined under the
-pointer, drawn by the widget with no message sent. On the line over an
+pointer. On the line over an
 app's answer, the person who used the command opens their card, and a
 slash command, where one may write, is written in the composer
 (`Action::SlashQuery`) with the keys there.
 
-- Pictures (`media.rs`): one shows at its own size, several as square
+- Pictures: one shows at its own size, several as square
   tiles two to a row, scaled down to the room there is. A tile has a
   placeholder until the picture or its fitted still is ready. The message
   then shows through transparent pixels and around smaller pictures.
@@ -135,23 +133,22 @@ slash command, where one may write, is written in the composer
   pointed at, covered or loading, as Discord's does, the star taking its place
   under the pointer. A spoiler's
   picture is blurred under a cover until clicked. Copies at a tile's size
-  are made off the window's thread (`pictures::Fitter`) and dropped once
+  are made off the window's thread and dropped once
   no view shows them. On the message under the pointer each picture and
   video has Save in its top right corner, and a GIF under the pointer a
-  star in its top left (iced's `hover`, so pointing at it costs no
-  message) that adds it to the favourite GIFs or takes it out, asking for
+  star in its top left that adds it to the favourite GIFs or takes it out, asking for
   them as the pointer comes onto it. A link preview's pictures have
   neither; a video's poster there that doesn't play here (YouTube's) shows
   a play mark and opens the video's page. A thumbnail beside a card's
-  text is pressed as a gallery's picture is (`attachments::pressed`). A
-  picture clicked shows large (`image_viewer.rs`):
+  text is pressed as a gallery's picture is. A
+  picture clicked shows large:
   the core's full picture once it
   comes, the preview until then at the size it opened at, fitted beside
   its bars in the current window layout; its name and place among the
   message's pictures, Zoom In, Save and Close above, round buttons
   and the arrow keys stepping through them, and a note while the full one
   loads or why it can't. Escape, Close or a click outside closes it, and
-  the core lets go of it. Zoom is Discord's one toggle (`media_zoom`): Zoom In, or a click on the
+  the core lets go of it. Zoom is Discord's one toggle (`view/viewer_zoom.rs`: `El::scale` and `El::offset` inside a clipped room): Zoom In, or a click on the
   picture, grows it to 2.5 times its fitted size (about the point clicked),
   over as much of the room as it then covers; a drag or the wheel moves it
   there, and a click without a drag or Zoom Out fits it back. Stepping to
@@ -166,46 +163,45 @@ slash command, where one may write, is written in the composer
   the destination only after it finishes.
 - A video (`playback.rs`) shows its poster with a play mark; clicked, it
   plays in its cell, its frames coming through the stream worker's shared
-  mapping as a watched stream's do (`video::Sources::clip`). While the
+  mapping as a watched stream's do. While the
   pointer is on it, or it's paused, a bar along its foot plays or pauses
   it, shows its time, moves through it and mutes it; a volume slider rises
   over the mute button under the pointer, the wheel over either turning it
   5 % a step (a touchpad by the part of a step it moved, a turn sideways
   not at all), and the last button shows it full screen in the viewer
-  (`viewer::Viewer`), its name, Save and Exit full screen above it and the
+  (`view/viewer.rs`), its name, Save and Exit full screen above it and the
   same bar below. Its frames follow the viewer's size as the window
   layout changes. In full screen it takes the keys
-  (`playback::clip_key`): Space plays or pauses, Left and
+ : Space plays or pauses, Left and
   Right move five seconds, Escape brings it back; a right click on it
   opens the video's rows of the menu alone.
 - Stickers show at 160 px, playing if they move (Lottie ones as the core
   renders them).
 - Custom emoji are pictures in the text's line, larger when the message is
   only emoji; a copy gives back their `:name:`. An animated one plays
-  while pictures play (`Ctx::playing_emoji`): in a message's text or reply
+  while pictures play: in a message's text or reply
   quote in the timeline or the thread beside it, which hands it to the piece as a
   moving picture over its span (`Piece::moving`), in its reaction chip,
   and in the hover bar's and the menu's quick reactions when this
   account may use it there. Text in no timeline row (a bio, a topic, a
   found card, or the composer's reply bar) shows its still.
-- A poll (`polls.rs`) lists its answers to pick, one or several, then
+- A poll lists its answers to pick, one or several, then
   Vote; once voted or ended it shows each answer's share with a bar, and
   Show results looks without voting. Its time left counts down. With the
   shares showing, a click on an answer opens the Reactions window on who
-  voted for it (`reactions.rs`, "Votes", the answers down its left), and
+  voted for it ("Votes", the answers down its left), and
   one on the votes so far opens it on the first answer. In a found card
-  (`polls::found_view`) the poll is the same card that nothing is done
+  (`view/poll.rs`) the poll is the same card that nothing is done
   in: its shares show once this account voted or it closed, and its foot
   says "View original message to interact", or the votes and "Poll
   closed"; a click on it goes to the card.
-- A sound file (`playback::audio_card`) shows as a file's card with a note
+- A sound file shows as a file's card with a note
   for its icon over a video's controls, on Discord's black at 40 % with
   rounded corners, without full screen. Until it plays they hold Play and
-  "0:00"; Play plays it as a video (`Clip::Play`). A video's and a sound
+  "0:00"; Play plays it as a video. A video's and a sound
   file's volume slider, like a voice message's, rises from the mute in a
-  `Popover`, in iced's overlay layer, so it takes presses before what it
-  covers, such as the card's Save, and hides the pointer from it, its
-  padding too. Its time is the core's
+  popover that takes presses before what it covers, such as the card's
+  Save, and hides the pointer from it, its padding too. Its time is the core's
   (`Video::played_ms`), not a frame's, and why it stopped shows in place of
   its time, with Play to try again.
 - A voice message (`playback.rs`) plays and pauses from its button; its
@@ -213,24 +209,25 @@ slash command, where one may write, is written in the composer
   (pausing while held); its time counts down. While the pointer is on it,
   or always with animations off, its speed and mute show; on the mute,
   the volume opens over it, an upright slider 120 px tall that the wheel
-  turns 5 % a step, staying while the pointer is on either (a `Popover`
-  `centred` on the button, in iced's overlay layer, so a press on it isn't
-  the text's under it). Pressing
+  turns 5 % a step, staying while the pointer is on either (a popover centred on the button that takes
+  presses before the text under it). Pressing
   the slider takes the keys from the fields, once a press; while it's open, keys no
-  field took turn it (`playback::voice_key`: Up and Down 5 %, Page Up and
+  field took turn it (Up and Down 5 %, Page Up and
   Page Down 20 %) or close it (Escape). The core plays it.
-- An app's components (`components.rs`): text beside a thumbnail or a button,
+- An app's components: text beside a thumbnail or a button,
   galleries and files, gaps and dividers, rows of buttons and menus, in a
   frame with the colour's bar when they're in a container. A link button
   opens its page; one that asks its app does, and the message's other
   controls wait until the app answers; why one failed shows under them.
-  A menu opens its dropdown under it (`bot_select.rs`, over it without
+  A menu opens its dropdown under it (over it without
   room): its options with their emoji and descriptions, a search for
   members, roles and channels, a tick by those picked; a menu of one
   option sends the one clicked, one of several what changed when it
   closes, by a press outside or Escape.
-- With `collapse_long` in `layout.json`, a long message folds to its first
-  lines with Show more.
+- With `collapse_long` in `layout.toml`, a long message folds to its first
+  lines with Show more. Rune measures the body as it is laid out (`view/fold.rs`):
+  one over fifteen lines tall is cut to twelve at the next frame, Show less once it
+  is shown whole.
 - Under the pointer a message shows its hover bar: the three reactions
   this device uses most, Add reaction, Edit (one's own) or Reply, Forward,
   and More, which opens the message's menu. Holding Shift swaps the
@@ -246,7 +243,7 @@ slash command, where one may write, is written in the composer
   aside, unless what it opened keeps it, so the line under it, a grouped
   message's only one, shows its selection; it comes back when the button
   is let go. A bubble's bar, beside it, stays.
-- A message's reaction chips (`message/reaction_chips.rs`) are 30 px
+- A message's reaction chips are 30 px
   tall and wrap onto as
   many lines as its width asks; after the last one, Discord's add
   button (34 by 30 px, a smiling face with a plus, its edge lit under the
@@ -278,37 +275,56 @@ slash command, where one may write, is written in the composer
   scroll between the question and the action buttons. Close and Cancel
   dismiss it. Holding Shift while clicking Delete Message skips confirmation.
   Holding Delete and left-clicking a message you can delete also skips it.
-- The keyboard steps through messages (`timeline/keys.rs`): Alt+Up from the
+- The keyboard steps through messages: Alt+Up from the
   composer lands on the newest, lit with its hover bar and a 3 px
-  marigold edge down its left (`Lanes::keyed`); the arrows, Page
+  marigold edge down its left; the arrows, Page
   Up and Down, Home and End step; Enter (or the Menu key, or Shift+F10)
   opens its menu, A or + reacts, R replies, E edits, P pins or unpins,
   Delete or Backspace deletes, C copies, L copies its link,
   F forwards, T opens or starts its thread, U or Alt+Enter marks it
   unread, and Escape goes back to the composer. The message's menu shows
-  these keys at its rows' ends (`MenuRow::shortcut`, drawn muted by the
-  kit's `context_item_keyed`, as Slack's message menu shows its keys), and
-  `menus::menu_key` chooses the row whose key is pressed while no submenu
-  has the keys. With Number keys for quick reactions on (Settings →
+  these keys at its rows' ends, drawn muted as Slack's message menu shows its keys; the
+  row whose key is pressed is chosen while no submenu has the keys. With Number keys for quick reactions on (Settings →
   Messages, `reaction_digits`, off by default), 1 to 4 add its quick
   reactions, numbered in their corners; where the layout types something else on the digits (Czech's
-  ě, š, č, ř), the keys in their place do (`App::pressed_physical`). A press anywhere but on the list takes the keys from the
-  messages too (`follow_press`, before each update, against the list's
-  place as it last said it; while stepping, the window's press spot sends
-  a message with each press, so one that sends nothing else is heard).
+  ě, š, č, ř), the keys in their place do. A press anywhere but on the list takes the keys from the
+  messages too.
 - A message from someone this account blocked shows as "Blocked user"
   and "Blocked message." with Show it, as Discord's does, until asked; with
   blocked messages hidden in Settings, the core leaves them out.
   Messages from ignored accounts show as "Ignored message." with Show.
-- A masked link (words that aren't where they go) asks first: Go back,
-  or Visit site. The text, and its embeds', is laid out once per message (`markdown.rs`):
-the core's blocks (headings, subtext, quotes, fenced code) apart, and in
-each the inline styles as runs, with mentions of people, roles and
+- A web link tells where it goes before it is followed. Hovering it, in a
+  message, an embed's title or a description, shows within 0.15 s a tooltip
+  with the real host as the network sees it (an internationalised name in
+  punycode, with its Unicode form beside it only when each label keeps to one
+  alphabet) and, for a masked link, its address cut to 90 characters
+  (`link_tip.rs`, from `icebreak-core`'s `link_host.rs`). Two warnings, in the
+  tooltip and in red in the question: the link's text reads as an address or
+  a domain (`paypal.com`, `https://www.paypal.com/x`) whose registrable
+  domain (by the Public Suffix List, so `www.`, subdomains, ports and a
+  trailing dot don't count, and `alice.github.io` and `bob.github.io` are two
+  sites) isn't the address's; and a host label mixes alphabets (Latin with
+  Cyrillic or Greek, as in a Cyrillic "а" among Latin letters; Latin with
+  Chinese, Japanese or Korean writing is allowed, as in Unicode's UTS 39
+  "highly restrictive" profile). Words that merely mention a domain, a
+  file name whose ending isn't a domain suffix (`file.txt`; `main.rs` and
+  `readme.md` are Serbian and Moldovan, so they do warn), and a link whose
+  text is its address make no warning. A masked link's id carries
+  the domain its text shows (`icebreak:leave-as/DOMAIN/ADDRESS`, `LEAVE_AS`
+  in `links.rs`) so the question can say so. Every web link asks first,
+  with no trusted domains: Go back, or Visit site.
+  The text, and its embeds', is read once per message by the core's
+  [Discord Markdown parser](../../crates/icebreak-core/src/discord_markdown/mod.rs)
+  (Matrix's by `matrix_markdown.rs`) and laid out by `markdown.rs` and
+  `rich_text.rs`: its blocks (headings, subtext, quotes, lists, fenced code)
+  apart, and in each the inline styles as runs, with a table in its own
+  sideways scroll (`message_table.rs`), a task's box read only, a swatch beside
+  a colour's code, mentions of people, roles and
 everyone on pills of their colour (a channel's and a notice's coloured text
 in its colour alone),
 links, and spoilers covered until clicked. A web address opens the browser; a
 mention or a notice's name opens the person's card, and a role's mention
-the role's card beside it (`info_cards.rs`):
+the role's card beside it (`view/info_cards.rs`):
 the role in its colour, then who Icebreak has seen with it, each opening
 their card over it, or "Loading..." until Discord answers; Escape or a
 click outside closes their card first, then the role's. An emoji in a

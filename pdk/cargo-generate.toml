@@ -2,7 +2,7 @@
 [template]
 cargo_generate_version = ">=0.26.0"
 ignore = ["cargo-generate.toml"]
-include = ["README.md", "icebreak-plugin.json"]
+include = ["README.md", "icebreak-plugin.toml"]
 
 [placeholders.plugin_id]
 type = "string"

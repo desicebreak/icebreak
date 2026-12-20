@@ -18,3 +18,4 @@ doctest = false
 # must stay small: serde and nothing else.
 serde.workspace = true
 serde_json.workspace = true
+toml.workspace = true

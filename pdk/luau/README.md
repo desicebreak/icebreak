@@ -7,7 +7,7 @@ required.
 ## Module shape
 
 A plugin's entry module (by convention `plugin.luau`, declared as `"entry"` in
-`icebreak-plugin.json`) evaluates to a table of handler functions:
+`icebreak-plugin.toml`) evaluates to a table of handler functions:
 
 ```luau
 --!strict

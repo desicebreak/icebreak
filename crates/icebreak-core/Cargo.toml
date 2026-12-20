@@ -21,7 +21,7 @@ doctest = false
 [features]
 default = ["discord"]
 # Matrix: sign-in, encrypted rooms and MatrixRTC voice.
-matrix = ["dep:keyring", "dep:matrix-sdk", "dep:matrix-sdk-ui", "dep:matrix-sdk-crypto", "dep:matrix-rtc-livekit", "dep:matrix-rtc-core", "dep:matrix-rtc-media", "dep:mime", "dep:url"]
+matrix = ["dep:keyring", "dep:matrix-sdk", "dep:matrix-sdk-ui", "dep:matrix-sdk-crypto", "dep:matrix-rtc-livekit", "dep:matrix-rtc-core", "dep:matrix-rtc-media", "dep:mime"]
 # Discord through the account linked on this device; see docs/discord/README.md.
 discord = ["dep:icebreak-discord", "dep:rand", "dep:base64", "dep:nnnoiseless", "dep:df", "dep:ndarray", "dep:x264-src", "dep:ffmpeg-src", "dep:thorvg-sys"]
 # Sample states other crates' tests start from, such as a Discord server
@@ -44,7 +44,7 @@ test-fixtures = []
 # plugin reaches — a message, a member, a sticker, a sound — is a Discord type,
 # so a build with plugins and without Discord is not a build this repository
 # checks or ships.
-plugins = ["discord", "dep:icebreak-plugins"]
+plugins = ["discord", "dep:icebreak-plugins", "dep:fjall", "dep:rmp-serde"]
 
 [dependencies]
 anyhow.workspace = true
@@ -61,6 +61,7 @@ directories.workspace = true
 # Unicode's emoji, their names and shortcodes: what `:name` finds and the
 # names Discord's settings keep emoji by (`emoji.rs`).
 emojis = "0.9"
+fjall = { workspace = true, optional = true }
 futures-util.workspace = true
 # Decode received images with bounded dimensions before the UI sees them.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
@@ -93,8 +94,11 @@ matrix-rtc-livekit = { workspace = true, optional = true }
 matrix-rtc-core = { workspace = true, optional = true }
 matrix-rtc-media = { workspace = true, optional = true }
 mime = { version = "0.3", optional = true }
-# Plain-text reply snippets from Markdown; the SDK already uses it to format messages.
+# Plain-text reply snippets and Matrix's CommonMark; the SDK already uses it to format messages.
 pulldown-cmark = { version = "0.13", default-features = false }
+# The parser combinators Discord's Markdown rules are written with.
+winnow = { version = "1", default-features = false, features = ["std"] }
+rmp-serde = { workspace = true, optional = true }
 rustls.workspace = true
 serde.workspace = true
 # The wire types the plugin helper speaks, and the ones plugin code behind the
@@ -108,6 +112,7 @@ icebreak-plugins = { path = "../icebreak-plugins", optional = true }
 # The digests that name installed themes' files and check plugin modules.
 sha2 = { workspace = true }
 serde_json.workspace = true
+toml.workspace = true
 icebreak-discord = { path = "../icebreak-discord", optional = true }
 # Go Live's and the camera's H264 encoder, built from source; see native/h264.c.
 x264-src = { path = "../../vendor/x264-src", optional = true }
@@ -127,7 +132,18 @@ tracing-subscriber.workspace = true
 # CPU rendering of Discord's Lottie stickers, without file access or expressions.
 thorvg-sys = { version = "0.4", default-features = false, features = ["vendored", "lottie", "threads"], optional = true }
 uuid.workspace = true
-url = { workspace = true, optional = true }
+# Where a link really goes: the address parsed (and an internationalised host
+# turned to punycode) by `url`, its registrable domain by the Public Suffix
+# List compiled in by `psl`, its scripts by the Unicode tables `idna` already
+# carries (`icu_properties`); see `link_host.rs`.
+url.workspace = true
+psl = "2"
+icu_properties = "2"
+idna = "1"
+# Icebreak's own sound on Linux, macOS, iOS and Android, and Windows's second
+# choice: ALSA, WASAPI, CoreAudio and AAudio behind one API; see
+# `audio_io/portable.rs`.
+cpal = { version = "0.18", default-features = false }
 # Levels the voice in LiveKit's calls, and sends the camera from pooled
 # buffers, through Icebreak's patch to its WebRTC bindings.
 webrtc-sys = "=0.3.35"
@@ -141,12 +157,23 @@ cc = "1"
 webrtc-sys-build = "=0.3.18"
 
 [target.'cfg(target_os = "linux")'.dependencies]
+# cpal's PulseAudio host, a client of the sound server that needs no libpulse,
+# and talks to PipeWire's PulseAudio server too; devices go by the server's
+# descriptions, as LiveKit's do.
+cpal = { version = "0.18", default-features = false, features = ["pulseaudio"] }
 # Real-time priority for the audio threads.
 libc = "0.2"
 # The input meter reads the microphone locally through PulseAudio, the sound
 # server WebRTC already uses on Linux, without involving a call.
 libpulse-binding = { version = "2", default-features = false }
 libpulse-simple-binding = { version = "2", default-features = false }
+
+[target.'cfg(target_os = "android")'.dependencies]
+# cpal opens AAudio through the Java VM and a context, and libwebrtc
+# finds its Java classes through them; `audio_io` hands both.
+ndk-context = "0.1"
+# LiveKit's libwebrtc takes the VM and context as these, the version it uses.
+jni = "0.21"
 
 [target.'cfg(windows)'.dependencies]
 # Icebreak's own sound goes through WASAPI. sysinfo already builds this

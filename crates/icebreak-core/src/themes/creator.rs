@@ -81,7 +81,7 @@ pub struct ImportedFont {
     pub partial: bool,
 }
 
-/// Everything the creator asks, as `layout.json` keeps it with the custom
+/// Everything the creator asks, as `layout.toml` keeps it with the custom
 /// theme it made.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -1361,9 +1361,7 @@ pub fn manifest(spec: &Spec, name: &str, id: &str, derived: &Derived) -> String 
     if !art.is_empty() {
         object.insert("art".to_owned(), Value::Object(art));
     }
-    let mut text = serde_json::to_string_pretty(&theme).expect("JSON values serialise");
-    text.push('\n');
-    text
+    super::package::value_to_toml(&theme)
 }
 
 /// What the theme says of itself: made with the creator, and its fonts.

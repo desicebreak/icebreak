@@ -29,7 +29,7 @@ channel selected shows it without joining.
 
 The native LiveKit audio engine captures and plays audio through system
 devices. Settings › Voice & video selects the microphone and speakers too.
-Icebreak remembers the choice in `devices.json` in its data folder; it never
+Icebreak remembers the choice in `devices.toml` in its data folder; it never
 leaves the machine. A remembered device that is unplugged gives way to the
 system default until it returns. Refresh devices in Settings after plugging in
 hardware. No microphone track is created until Unmute. Leaving releases the
@@ -74,7 +74,7 @@ asked for shows only once the backend says so.
 ## Cameras
 
 Settings › Voice & video chooses the camera, beside the microphone and
-speakers, and remembers it in `devices.json`. "Test video" films with it in a
+speakers, and remembers it in `devices.toml`. "Test video" films with it in a
 preview there until stopped, or until settings close. An unplugged camera
 gives way to the first one listed until it returns, as audio devices do.
 `--audio-devices` lists cameras too.
@@ -111,18 +111,13 @@ beneath; a click beside it shows the grid again. [Several streams
 watched](discord/go-live.md) each keep their own tile in it. The large tile goes full
 screen from its button or a double click, over the whole window, until
 Escape. The window keeps which tile is large (`Focus` in
-`crates/icebreak-iced/src/call/stage/layout.rs`), by whose it is, so it stays
-as people come and go. Whenever the tiles, their size, the scroll or the
-large tile change, `call::stage::place_videos` tells each feed where its
-tile shows, so each feed is made at its tile's size in physical pixels, and
-only while the tile is in view. A tile scrolled away, or a call whose window
-is closed to the tray, makes no pictures and keeps no buffers. While the
-call is off screen, one camera shows in the corner (`call/corner.rs`), made
-at the corner's size: the large tile's, or else, with no stream to show
-there, the first of someone else's. The others make none. The CPU renderer
-copies or scales each frame from the feed's buffer into the window with
-libyuv, and the GPU uploads it as any picture (`video.rs`; see
-[calls](client/calls.md)). Preview, Matrix and Discord calls carry video.
+`crates/icebreak-rune/src/view/call/stage_layout.rs`), by whose it is, so it
+stays as people come and go. A call whose window is closed to the tray makes
+no pictures and keeps no buffers. While the call is off screen, one camera
+shows in the corner (`crates/icebreak-rune/src/view/call/corner.rs`): the
+large tile's, or else, with no stream to show there, the first of someone
+else's. Frames come from the core's feeds (`crates/icebreak-core/src/video.rs`;
+see [calls](client/calls.md)). Preview, Matrix and Discord calls carry video.
 
 A camera takes a moment to open, and longer to send its first picture, so it
 opens on a blocking thread (`Camera::start`) while the call goes on. Until
@@ -213,7 +208,7 @@ Windows, like ringing. Settings › Sounds chooses the set and the volume, from
 0% to 200%. A slider's percentage becomes a gain by its square, which spreads
 the quiet settings along more of it. At 100%, the default, the loudest sounds
 peak 12 dB under full scale, and at 200% they reach it. Each sound can also
-have its own volume up to 100%, as a share of that one. `layout.json` remembers
+have its own volume up to 100%, as a share of that one. `layout.toml` remembers
 them. Desktop notifications ask the desktop to stay quiet, since Icebreak sounds
 itself; someone who had turned the desktop's sound off starts with messages and
 mentions at 0%.
@@ -229,9 +224,11 @@ headphones that drop out end the stream on Windows, and on PulseAudio the
 server moves it to another device and leaves it there when they return.
 So a stream that fails opens again, on its device or on the default while
 that's gone, and every 2 s it checks which endpoint it would open now and
-moves there if that's another one. On PulseAudio that endpoint is the
-sink's or source's name with its index, which a device gets anew each time
-it comes back, so even a short gap brings the stream back. On Windows it's
+moves there if that's another one. On cpal's PulseAudio host that endpoint is
+the sink's or source's name, the default's while none is chosen, since cpal's
+streams stay on the device they opened on; on libpulse it's the name with its
+index, which a device gets anew each time it comes back, so even a short gap
+brings the stream back. On Windows it's
 the endpoint id, the default's while the chosen device is gone, so the
 default also follows Windows when it changes. While nothing opens, the
 stream keeps time with silence and tries again every half second. Settings
@@ -251,7 +248,7 @@ and 40% a gain of 0.077; above it each 100% adds 6 dB (`volume::from_slider`).
 A linear slider had a music bot at 4% to sound as Discord's 40% did. A
 stream's sound plays at Discord's default gain of 0.18, about 54% on the
 slider, and voices at 1.0. Icebreak remembers the gains by Discord or Matrix
-user id in `layout.json`, so they hold in every call and after a restart. Discord
+user id in `layout.toml`, so they hold in every call and after a restart. Discord
 voice scales each person as it mixes the call, and a watched stream's worker
 scales its sound. Icebreak calls play remote audio inside WebRTC, which LiveKit's
 Rust API can't adjust per track, so Icebreak's patch to `webrtc-sys` sets each
@@ -261,7 +258,7 @@ Settings › Voice & video has a volume under each device, as Discord's
 does: "Microphone volume" sets how loud every call sends you, and "Speaker
 volume" how loud every call plays, both from 0% to 400% on the same curve
 as a person's volume, with 100% at the center. Dragging plays each step at once,
-and letting go saves the value in `layout.json` (`microphone_volume`,
+and letting go saves the value in `layout.toml` (`microphone_volume`,
 `speaker_volume`). Everyone in a call, and their stream's sound, plays at
 their own volume times the speakers' (`volume::heard`), so Icebreak calls
 set it on each track as above, up to WebRTC's gain limit of 10, and Discord
@@ -294,6 +291,54 @@ works while muted, outside calls and in the preview, and it never touches the
 call: muted, nothing is published or sent. It shows as "Input level" in the
 system's recording streams on Linux. On Windows it reads the microphone
 through WASAPI.
+
+## Sound backends
+
+Every stream of Icebreak's own opens through `audio_io/streams.rs`, on one of
+three backends with the same blocking `write` and `read`:
+
+- **cpal** (`audio_io/portable.rs`), the choice on macOS, iOS and Android:
+  CoreAudio and AAudio through one API, and on Linux, with
+  `ICEBREAK_AUDIO=cpal`, its PulseAudio host, a client of the sound server
+  written in Rust that PipeWire's PulseAudio server answers too. cpal calls back from the device's thread, so
+  a fixed ring (`portable/queue.rs`, allocated when the stream opens) sits
+  between it and the caller, which waits for room or for samples as it does on
+  the others. A stream asks for 10 ms periods, and for the device's own
+  choice when it refuses.
+- **The system's own**, `audio_io/pulse.rs` (libpulse) and
+  `audio_io/wasapi.rs`. It is Windows's first choice, since cpal can't
+  open a microphone in WASAPI's raw mode ("Let Windows process your
+  microphone"), and where Windows's streams follow the default endpoint
+  and its priority tuning were made. It is Linux's first choice too: cpal's
+  PulseAudio host costs about 0.9 MB more for the life of the process, and
+  its streams go unnamed in the mixer (below).
+- **Silent**, while `silence_audio` holds, for tests.
+
+`ICEBREAK_AUDIO=cpal` or `native` chooses one for a run. On cpal's
+PulseAudio host a stream appears in the system's volume mixer as
+`cpal-pulseaudio-<pid>`, since cpal names neither the client nor its streams,
+where libpulse names them `Icebreak` and the stream's purpose; a mixer's
+remembered volume for Icebreak doesn't carry over. What cpal can't do
+stays in the platform module on Linux and Windows: hearing other
+applications' sound for Go Live (`others`, `playback_apps`, Windows'
+`window_audio`), and raising audio threads' priority.
+
+A device is named by the id LiveKit lists. cpal's PulseAudio host describes
+a sink or source by the server's description, which is what `name:` ids
+carry, so one name finds the same device on both; an id that is an
+endpoint's own, as on Windows, matches cpal's device id. cpal's streams stay
+on the device they opened on, so on Linux the endpoint that
+`LastingOutput` and `LastingInput` follow is the device's id, the default's
+while none is chosen, and a stream moves when the default does. When
+LiveKit can't list devices, `voice::list_devices` lists cpal's, as
+`name:` and its description.
+
+LiveKit's calls (Matrix) still choose their devices in libwebrtc's own audio
+device module, which also holds the echo canceller; feeding cpal's frames to
+and from LiveKit instead would be a separate change. On Android, `icebreak_core::initialize_android` gives
+cpal the Java VM and the application's context from the app's entry point, which
+Rune's own JNI layer doesn't, and libwebrtc the same for its Java classes; on iOS the app configures its `AVAudioSession`
+(play and record) before a stream opens.
 
 ## Run the local demo
 

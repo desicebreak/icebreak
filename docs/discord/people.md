@@ -127,7 +127,7 @@ shows a timer, and a row with Rich Presence's details and state where an
 activity has them. Clicking a card's head opens its first friend's menu. The
 cards are made only while the friends page shows, as Discord makes them only
 while its column is mounted, from the presence and voice states the list
-already keeps (`crates/icebreak-iced/src/active_now.rs`); nothing more
+already keeps (`crates/icebreak-rune/src/view/chrome/active_now/`); nothing more
 is asked of Discord. Unlike Discord's, Active Now doesn't leave out a
 server's AFK channel or someone streaming without an activity, which Icebreak
 doesn't track, sorts by display name rather than username, and doesn't add
@@ -174,7 +174,7 @@ the context menu.
 Right-clicking a DM offers, besides Profile and copying, these:
 
 - Pin keeps a DM or group DM at the top of the list. Discord's desktop client
-  doesn't pin DMs, so Icebreak keeps the pins in `layout.json`, on this device.
+  doesn't pin DMs, so Icebreak keeps the pins in `layout.toml`, on this device.
 - Start call joins the DM's call, as the phone in its header does.
 - Add note writes this account's note on the other person:
   `GET /users/@me/notes/{id}` fills the dialog, a 404 meaning there's none,
@@ -349,7 +349,7 @@ threads](servers.md#a-channels-list-of-threads).
   puts in at the caret, and the place's History: its last five searches,
   each started search kept as the client keeps them (one already there
   goes first, one that goes on from the newest replaces it), in
-  `layout.json` per server or DM, with "Clear Search History". With words
+  `layout.toml` per server or DM, with "Clear Search History". With words
   typed it offers "Search for" them, then the people and the server's
   channels the word under the caret may be, three of each under "From
   User", "In Channel" and "Mentions User", which turn the word into that
@@ -416,7 +416,7 @@ server's banner, member count (from READY's `member_count`), channel count
 and "Go to server". Mutual friends show their avatar and status dot;
 clicking one opens their profile card beside it, or their full profile from
 a full profile; the person icon in the DM's header
-hides or shows it, and Icebreak remembers the choice in `layout.json`. Icebreak fetches the
+hides or shows it, and Icebreak remembers the choice in `layout.toml`. Icebreak fetches the
 profile once each time the open DM changes to someone else. Icebreak fetches it
 from `GET /users/{id}/profile` with the open server's id, so the server's
 nickname, avatar, banner, bio and pronouns win over the person's own, and the
@@ -488,8 +488,7 @@ to at least half of full. A light theme lies under 60% white, with text in
 black at 96%, 88% and 76% for the strong, subtle and muted kinds, and tiles
 and boxes in 24% white; a dark one lies under 60% black, with the same text in
 white. Icebreak's own theme, light or dark, changes none of it, as Discord's
-light and dark themes don't (`Inks` in
-`crates/icebreak-iced/src/profile/look.rs`). A profile
+light and dark themes don't. A profile
 without a theme is drawn in Icebreak's colours.
 
 The profile shows each of the person's activities as a card, as Discord's does:
@@ -623,9 +622,8 @@ skipped. A badge with no entry, such as Nitro's, keeps the plain tooltip, and
 so does every badge when the request fails. The SVGs are drawn by
 `decode_svg`, with resvg, and only for addresses under Discord's
 `/assets/content/`: an attachment or avatar never reaches it. A badge's icon is
-decoded at 40px at most. The
-card is `badge_level_tip` in `crates/icebreak-iced/src/profile/body.rs`,
-shown as the badge's tooltip above everything else, with
+decoded at 40px at most. The card is shown as the badge's tooltip above
+everything else, with
 Discord's own values: 200px wide, 8px corners, the picture 64px high, the
 kind and progress in 14px medium and the level in 16px black.
 
@@ -658,7 +656,7 @@ Discord's client ticks seconds. Other content types and the feed's badges (new
 player, streak, marathon and so on) don't show. Three cards show until the
 header opens the rest, whose pictures aren't asked for until then, and the eye
 in the header hides them all, as Discord's "Hide Activity Cards" does. Icebreak
-remembers that in `layout.json`, and clicking the header brings them back.
+remembers that in `layout.toml`, and clicking the header brings them back.
 
 Icebreak asks for the feed only while a server's channel shows, when the window
 is focused, the gateway connected and someone used Icebreak in the last 15
@@ -799,8 +797,7 @@ nameplate among `collectibles` takes them off.
   bottom of the sidebar and in My account. Not on the small avatar in a reply's
   quote or in a mention, where Discord shows none either. Where the status dot
   sits on an avatar, the dot is drawn over the decoration, on a ring of the
-  row's colour, where Discord cuts a hole for it (`Ctx::face` in
-  `crates/icebreak-iced/src/pictures.rs`).
+  row's colour, where Discord cuts a hole for it.
 - **Nameplate**, `collectibles.nameplate: {sku_id, asset, label, palette}`: a
   strip behind a member's row, a one-to-one DM's row and this account's card.
   A DM's row shows it only while the row is selected, pointed at or focused, as
@@ -813,7 +810,7 @@ nameplate among `collectibles` takes them off.
   selected). Under the row's text the picture shows at 30% of that, fading to
   full 10 to 60 pixels after the text's end, where Discord masks the picture
   with `mask-image`; Icebreak draws the row's colour over it in the same
-  gradient (`PlateRow` in `crates/icebreak-iced-kit/src/widgets/cosmetic.rs`).
+  gradient.
   The account card's plate is a 10% to 40% gradient
   under the picture at 40% opacity, with no fade, filling the card and a pixel
   over its top and bottom. A row with a plate keeps 12 pixels free at its
@@ -824,7 +821,7 @@ nameplate among `collectibles` takes them off.
   (`collectibles.rs`); a palette it
   doesn't know, such as `custom_palette`, shows the plate's picture without
   the gradient. Show nameplates in Appearance (on unless turned off, kept in
-  `layout.json` as `nameplates`) hides every plate: none is fetched or drawn.
+  `layout.toml` as `nameplates`) hides every plate: none is fetched or drawn.
 
 Both pictures are served by `https://cdn.discordapp.com/media/v1/collectibles-shop/{sku_id}/static`,
 a PNG: 288 by 288 for a decoration, 448 by 84 or 672 by 126 for a plate. The
@@ -919,7 +916,7 @@ the account or the profile editor stays while that view needs it.
 
 A Nitro avatar, a person's own or one they set for a server, has a hash
 that starts with `a_`, and Discord serves it as a GIF beside the PNG at the
-same address (`looks::moving_avatar`). The GIF plays where Discord's client
+same address. The GIF plays where Discord's client
 plays it, while the pointer is on it: a message's avatar while any message
 of its group is pointed at, a member list's row, a DM's row, and the
 profile card, the DM's panel and the full profile as their decoration does.
@@ -943,14 +940,10 @@ frame then go with the next trim, as an avatar off screen does.
 
 A name can carry a style, `display_name_styles: {font_id, effect_id, colors}`,
 on a user object or a member object (which wins in its server, as the
-decorations do): a font, an effect and up to five colours. Icebreak draws it
-where Discord's client does: a message's author, a member list's rows, a
-one-to-one DM's row and the profile card's name. `looks::name_look`
-(`crates/icebreak-iced/src/looks.rs`) makes the colours, as the client's
-`lZ` does: lighter against a dark theme's background and darker against a light
-one's, until they read, and against #333 for toon on either. A name with
-its effect is painted whole as a picture (`paint::styled_name`), since iced's
-text draws no gradients or strokes.
+decorations do): a font, an effect and up to five colours. Discord's client
+draws it on a message's author, a member list's rows, a one-to-one DM's row
+and the profile card's name; the window shows it only in the editor's Display
+Name Style window, and draws those names plain elsewhere.
 
 - **Fonts**, by `font_id`: 11 is the usual font, then Sakura 3, Jellybean 4,
   Modern 6, Medieval 7, 8Bit 8, Vampyre 10, Tempo 12, Monkey Bars 13,
@@ -973,9 +966,9 @@ text draws no gradients or strokes.
   prism); the shades neon, toon and pop use are derived from the first with
   the client's HSL steps (`$0`).
 
-In a server, a message's author and a member row show the style's font
+In Discord's client, in a server a message's author and a member row show the style's font
 alone, in the row's own colour, with none of its colours or effect, even
-while pointed at (`in_server` in `looks::name_look`), so a busy channel
+while pointed at, so a busy channel
 stays calm;
 DMs, profile cards and the style's editor show all of it.
 
@@ -991,12 +984,12 @@ stops its stylesheet doesn't show.
 Settings → Appearance → Profiles has a switch for each cosmetic that
 downloads or animates pictures, as `CONTRIBUTING.md` asks, and one for
 name styles (`Cosmetics` in `application/cosmetics.rs`). They're kept in
-`layout.json`, unset meaning the
+`layout.toml`, unset meaning the
 default, and what's off is left out before anything is fetched: the core
 asks for none of its pictures (`pictures_on_screen`), and the rows the
 window draws carry no address for it, so the window asks for nothing either.
 
-| Switch (`layout.json` key) | Off | Default |
+| Switch (`layout.toml` key) | Off | Default |
 | --- | --- | --- |
 | Play profile effects (`profile_effects`) | No `/user-profile-effects` or `/collectibles-products/` request for a profile's effect (`DiscordCommand::Profile`'s `effect`), and none of its layers | On |
 | Show avatar decorations (`decorations`) | No decoration on messages, member lists, DM rows, profile cards or the account | On |
@@ -1030,7 +1023,7 @@ none of these pictures and draws none of them.
 Edit Profile, in the account's menu bottom left, or Edit profile in My
 account, opens Icebreak's version of the "Main Profile" tab of Discord's
 Profiles settings (`application/profile_editor.rs`, the editor in
-`crates/icebreak-iced/src/profile/editor/`, which it shares with the [server
+`crates/icebreak-rune/src/view/profile_editor/`, which it shares with the [server
 profile's](#editing-ones-server-profile)). It reads the profile with `GET
 /users/@me/profile` and edits the fields Discord's tab has:
 
@@ -1079,8 +1072,7 @@ colour's code; one colour alone is used for both. The display name style's
 tile opens Discord's window for it: a font, an effect (Solid, Gradient, Neon,
 Toon, Pop, Gummy or Prism) and its colours, from Discord's presets or one's
 own, with the name on a profile card, a message and a member row, in light or
-dark, and Surprise Me. The window draws each name as names are drawn
-everywhere else (`looks::name_look`, `paint::styled_name`), and
+dark, and Surprise Me. The window draws the name with its style and
 offers Discord's eleven fonts, bundled in `assets/fonts`.
 The usual font in
 Discord's usual white is no style at all. The server tag's chip beside the
@@ -1450,11 +1442,11 @@ Rich Presence comes first, then the custom games, Discord's list and Steam.
 A custom game is an executable and the name to show after Playing: a file
 name matches the executable in any folder, a full path only there, and
 Windows and Wine paths ignore case. Custom games are this device's, kept in
-`layout.json`, and a change rescans at once.
+`layout.toml`, and a change rescans at once.
 
 Settings → Game activity → Never show as a game lists the programs this
 device never shows as the game played, for a program that Discord's list or
-Steam takes for a game and isn't one (`blocked_games` in `layout.json`, handed
+Steam takes for a game and isn't one (`blocked_games` in `layout.toml`, handed
 over with `discord::set_blocked_games`, and like the custom games a change
 rescans at once). An entry is an executable, a file name or a full path
 matched as a custom game's is, or the name that would show after Playing,
@@ -1463,9 +1455,9 @@ whichever list matched it. It doesn't reach Rich Presence, which a program
 sends for itself.
 
 Each entry has a switch: on, it's hidden; off, it's allowed to show as a game
-again, and stays listed to be hidden with one press. `layout.json` keeps each
+again, and stays listed to be hidden with one press. `layout.toml` keeps each
 as `{"name": "...", "on": true}` (`BlockedGame`). Detection is handed only the
-names that are on (`Prefs::apply_blocked_games`), so turning one off or on
+names that are on, so turning one off or on
 rescans at once, as adding or removing one does, and one that's off isn't left
 out of the detected games below. Adding a name that's listed and off, from
 that menu or the field, turns it on.

@@ -14,9 +14,10 @@
 //! there is nothing to ship and nothing to configure: `spd-say` on the desktop
 //! Linux uses, `say` on macOS, and SAPI through PowerShell on Windows.
 
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+use std::process::{Command, Stdio};
 use std::{
     collections::HashMap,
-    process::{Command, Stdio},
     sync::{Arc, LazyLock, Mutex, PoisonError},
 };
 
@@ -422,10 +423,12 @@ impl Voice {
     }
 
     /// The pace, held to half and twice the system's.
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
     fn rate(&self) -> Option<u16> {
         self.rate.map(|rate| rate.clamp(50, 200))
     }
 
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
     fn volume(&self) -> Option<u8> {
         self.volume.map(|volume| volume.min(100))
     }

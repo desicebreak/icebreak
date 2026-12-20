@@ -5,12 +5,11 @@ use std::{
     path::Path,
 };
 
-use icebreak_core::theme::{self, Theme};
-use icebreak_iced::{IconChoice, IconTarget};
+use icebreak_core::{
+    desktop::{IconChoice, IconTarget},
+    theme::{self, Theme},
+};
 use image::{ImageFormat, ImageReader, RgbaImage, imageops};
-
-#[cfg(any(target_os = "linux", windows))]
-pub use crate::APP_ID;
 
 /// A picture as straight (not premultiplied) RGBA, four bytes a pixel.
 pub struct Rgba {
@@ -20,6 +19,36 @@ pub struct Rgba {
 }
 
 const ICON_SIZE: u32 = 256;
+
+/// The window's icon at full size, as the PNG Rune's `set_app_icon` takes:
+/// Windows' title bar, taskbar and Alt+Tab.
+#[cfg(windows)]
+pub fn window_png(artwork: &Artwork) -> Option<Vec<u8>> {
+    let icon = artwork.window(ICON_SIZE)?;
+    let image = RgbaImage::from_raw(icon.width, icon.height, icon.pixels)?;
+    let mut png = Cursor::new(Vec::new());
+    image.write_to(&mut png, ImageFormat::Png).ok()?;
+    Some(png.into_inner())
+}
+
+/// The 256-pixel picture in Icebreak's icon file, which is stored as a PNG:
+/// the icon Windows shows on its notifications.
+#[cfg(any(windows, test))]
+pub fn notification_png() -> Option<&'static [u8]> {
+    const ICON: &[u8] = include_bytes!("../assets/icons/app/icebreak.ico");
+    let count = u16::from_le_bytes(ICON.get(4..6)?.try_into().ok()?);
+    (0..usize::from(count)).find_map(|index| {
+        let entry = ICON.get(6 + index * 16..)?.get(..16)?;
+        // A width of 0 is 256.
+        if entry[0] != 0 {
+            return None;
+        }
+        let size = u32::from_le_bytes(entry[8..12].try_into().ok()?) as usize;
+        let start = u32::from_le_bytes(entry[12..16].try_into().ok()?) as usize;
+        ICON.get(start..start.checked_add(size)?)
+    })
+}
+
 const MAX_FILE: u64 = 8 * 1024 * 1024;
 const MAX_SIDE: u32 = 4096;
 
@@ -216,190 +245,15 @@ pub fn rasterize(svg: &[u8], size: u32) -> Option<Rgba> {
     })
 }
 
-/// The icon in packaging/windows/icebreak.rc.
-#[cfg(windows)]
-const RESOURCE: u16 = 1;
-
-#[cfg(windows)]
-pub(crate) struct NativeIcon(pub windows_sys::Win32::UI::WindowsAndMessaging::HICON);
-
-#[cfg(windows)]
-impl NativeIcon {
-    pub fn from_rgba(mut image: Rgba) -> Option<Self> {
-        use windows_sys::Win32::{
-            System::LibraryLoader::GetModuleHandleW, UI::WindowsAndMessaging::CreateIcon,
-        };
-        for pixel in image.pixels.as_chunks_mut::<4>().0 {
-            pixel.swap(0, 2);
-        }
-        // Rows of the 1-bit mask are padded to 16 bits.
-        let mask = vec![0u8; image.width.div_ceil(16) as usize * 2 * image.height as usize];
-        // SAFETY: both buffers hold the requested number of rows and live across the call.
-        let handle = unsafe {
-            CreateIcon(
-                GetModuleHandleW(std::ptr::null()),
-                image.width as i32,
-                image.height as i32,
-                1,
-                32,
-                mask.as_ptr(),
-                image.pixels.as_ptr(),
-            )
-        };
-        (!handle.is_null()).then(|| Self(handle))
-    }
-
-    fn from_resource(size: i32) -> Option<Self> {
-        use windows_sys::Win32::{
-            System::LibraryLoader::GetModuleHandleW,
-            UI::WindowsAndMessaging::{IMAGE_ICON, LR_DEFAULTCOLOR, LoadImageW},
-        };
-        // SAFETY: RESOURCE identifies the icon in this executable's resource table.
-        let handle = unsafe {
-            LoadImageW(
-                GetModuleHandleW(std::ptr::null()),
-                RESOURCE as usize as *const u16,
-                IMAGE_ICON,
-                size,
-                size,
-                LR_DEFAULTCOLOR,
-            )
-        };
-        (!handle.is_null()).then(|| Self(handle))
-    }
-}
-
-#[cfg(windows)]
-impl Drop for NativeIcon {
-    fn drop(&mut self) {
-        // SAFETY: this icon is owned here and no longer in use.
-        unsafe { windows_sys::Win32::UI::WindowsAndMessaging::DestroyIcon(self.0) };
-    }
-}
-
-#[cfg(windows)]
-type WindowIcons = [NativeIcon; 2];
-#[cfg(windows)]
-const ICON_PROPERTY: windows_sys::core::PCWSTR = windows_sys::w!("IcebreakWindowIcons");
-
-/// Gives the running window its own icons at the Windows title bar and
-/// taskbar sizes. The window owns both until they are replaced or it closes.
-#[cfg(windows)]
-pub fn set_on(window: windows_sys::Win32::Foundation::HWND, artwork: &Artwork, unread: u8) {
-    use windows_sys::Win32::{
-        Foundation::{HWND, LPARAM, LRESULT, WPARAM},
-        UI::{
-            Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
-            WindowsAndMessaging::{
-                GetPropW, GetSystemMetrics, ICON_SMALL, RemovePropW, SM_CXICON, SM_CXSMICON,
-                SendMessageW, SetPropW, WM_NCDESTROY, WM_SETICON,
-            },
-        },
-    };
-
-    const SUBCLASS_ID: usize = 0;
-
-    unsafe extern "system" fn dispose(
-        window: HWND,
-        message: u32,
-        wparam: WPARAM,
-        lparam: LPARAM,
-        id: usize,
-        _: usize,
-    ) -> LRESULT {
-        // SAFETY: the subclass runs on the window's thread. On destruction
-        // its property owns the box installed by set_on.
-        unsafe {
-            if message == WM_NCDESTROY {
-                RemoveWindowSubclass(window, Some(dispose), id);
-                let icons = RemovePropW(window, ICON_PROPERTY).cast::<WindowIcons>();
-                let result = DefSubclassProc(window, message, wparam, lparam);
-                if !icons.is_null() {
-                    drop(Box::from_raw(icons));
-                }
-                return result;
-            }
-            DefSubclassProc(window, message, wparam, lparam)
-        }
-    }
-
-    let load = |metric| {
-        // SAFETY: the metric has no pointer arguments and is a system icon size.
-        let size = unsafe { GetSystemMetrics(metric) }.clamp(16, ICON_SIZE as i32);
-        if matches!(artwork, Artwork::Default)
-            && let Some(icon) = NativeIcon::from_resource(size)
-        {
-            return Some(icon);
-        }
-        NativeIcon::from_rgba(artwork.window(size as u32)?)
-    };
-    let (Some(small), Some(big)) = (load(SM_CXSMICON), load(SM_CXICON)) else {
-        return;
-    };
-    let small_handle = small.0;
-    let icons = Box::into_raw(Box::new([small, big]));
-    // SAFETY: the caller owns the live window on this thread. The subclass
-    // releases its icon property on destruction. Only the previous box can
-    // be released after replacing the icons.
-    unsafe {
-        let previous = GetPropW(window, ICON_PROPERTY).cast::<WindowIcons>();
-        if SetWindowSubclass(window, Some(dispose), SUBCLASS_ID, 0) == 0
-            || SetPropW(window, ICON_PROPERTY, icons.cast()) == 0
-        {
-            drop(Box::from_raw(icons));
-            return;
-        }
-        SendMessageW(
-            window,
-            WM_SETICON,
-            ICON_SMALL as usize,
-            small_handle as isize,
-        );
-        set_taskbar(window, unread);
-        if !previous.is_null() {
-            drop(Box::from_raw(previous));
-        }
-    }
-}
-
-#[cfg(windows)]
-pub fn set_taskbar(window: windows_sys::Win32::Foundation::HWND, unread: u8) {
-    use std::{mem::ManuallyDrop, sync::OnceLock};
-    use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetPropW, GetSystemMetrics, ICON_BIG, SM_CXICON, SendMessageW, WM_SETICON,
-    };
-
-    static BADGES: [OnceLock<isize>; 10] = [const { OnceLock::new() }; 10];
-    // SAFETY: calls for this window run on its owning thread. Its icon
-    // property, when present, is the box installed by set_on.
-    let base = unsafe {
-        GetPropW(window, ICON_PROPERTY)
-            .cast::<WindowIcons>()
-            .as_ref()
-    }
-    .map_or(0, |icons| icons[1].0 as isize);
-    let icon = if unread == 0 {
-        base
-    } else {
-        let badge = *BADGES[usize::from(unread.min(10) - 1)].get_or_init(|| {
-            // SAFETY: the metric has no pointer arguments.
-            let size = unsafe { GetSystemMetrics(SM_CXICON) }.clamp(16, ICON_SIZE as i32);
-            crate::tray::taskbar_badge(size as u32, unread)
-                .and_then(NativeIcon::from_rgba)
-                .map_or(0, |icon| ManuallyDrop::new(icon).0 as isize)
-        });
-        if badge == 0 { base } else { badge }
-    };
-    if icon != 0 {
-        // SAFETY: the window is live and the icon is owned by its property
-        // or held in the process-lifetime badge cache.
-        unsafe { SendMessageW(window, WM_SETICON, ICON_BIG as usize, icon) };
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_notification_icon_has_a_png_picture() {
+        let png = notification_png().unwrap();
+        assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
+    }
 
     #[cfg(target_os = "linux")]
     #[test]

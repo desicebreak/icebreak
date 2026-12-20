@@ -3,7 +3,7 @@
 
   scripts/ui-session start [--discord [--fake-args '--servers 3 --dms 50']]
                            [--size 1120x760] [--renderer software|gpu] [--tray]
-                           [--zoom 1.2] [--cursor [SIZE]] [--desktop] [--profile fast|measure]
+                           [--cursor [SIZE]] [--desktop] [--profile fast|measure]
                            [--refresh 60]
                            [--bin PATH | --no-build]
                            [-- ICEBREAK_ARGS...]
@@ -22,8 +22,6 @@ measurements of memory and CPU are taken with. relaunch keeps the profile.
 The display is the window's size, so coordinates are window coordinates (but see --desktop).
 --tray also runs testing/tray_host.rs, a stand-in tray on the session's bus,
 which Icebreak's tray icon registers with; without it there is no tray.
---zoom opens Icebreak zoomed to one of its levels, as Ctrl and + would, with the
-level in its layout.json: 0.5 to 1.5 in steps of 0.05, then to 2 in 0.1.
 --desktop runs Weston's desktop shell instead of its kiosk shell, which makes the
 window full screen: the window can then be moved, resized and maximized, as for
 Icebreak's own title bar on Linux. The display is then 240x160 larger than --size,
@@ -56,6 +54,9 @@ do commands, run in order; the first error stops the rest:
   keydown NAME|CODE | keyup NAME|CODE   holds a key down until keyup, as
       push to talk's key is held
   type TEXT (US layout letters, digits and common punctuation)
+  again [ARGS...]   starts Icebreak a second time on the same data folder (with
+      the first one running, as a link or the menu does) and says how that
+      start ended; with --discord, the first one takes it and it exits 0
   sleep SECONDS | pid
   shot NAME [X Y W H]   saves .local/ui-session/shots/NAME.png, cropped if asked
   pick avatar|banner|icon|server-banner|splash|role-icon|emoji|sticker PATH
@@ -178,15 +179,6 @@ def send(commands, timeout=60):
         print(f'{command}: {output}' if output else command)
 
 
-def zoom_level(text):
-    """One of Icebreak's zoom levels, as crates/icebreak-core/src/zoom.rs lists them; Icebreak ignores others."""
-    percent = round(float(text) * 100)
-    if abs(float(text) * 100 - percent) > .01 or not (
-            50 <= percent <= 150 and percent % 5 == 0 or 150 < percent <= 200 and percent % 10 == 0):
-        raise argparse.ArgumentTypeError('Icebreak zooms from 0.5 to 1.5 in steps of 0.05, then to 2 in 0.1')
-    return percent / 100
-
-
 def repaint_window(refresh):
     """A repaint window of the headless output's whole frame timer and more,
     so Weston repaints a busy display on every frame; see --refresh."""
@@ -212,10 +204,6 @@ def start(args):
             if entry.name not in ('icebreak', 'tray-host', 'record-host', 'build.log', 'videos'):
                 shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
     STATE.mkdir(parents=True, exist_ok=True)
-    if args.zoom is not None:
-        # Icebreak reads the level from its layout at start (crates/icebreak-iced/src/layout.rs).
-        (STATE / 'data').mkdir()
-        (STATE / 'data/layout.json').write_text(json.dumps({'zoom': args.zoom}))
     if args.bin:
         shutil.copy2(args.bin, STATE / 'icebreak')
     if not (args.bin or args.no_build):
@@ -300,7 +288,6 @@ starting.add_argument('--tray', action='store_true', help='run a stand-in tray o
 starting.add_argument('--desktop', action='store_true', help="Weston's desktop shell rather than kiosk: the window isn't full screen")
 starting.add_argument('--refresh', type=refresh_rate, default=60.0, metavar='HZ',
                       help="the display's refresh rate, 60 unless given; see above")
-starting.add_argument('--zoom', type=zoom_level, help="open Icebreak zoomed to this level, such as 1.2")
 starting.add_argument('--cursor', type=int, nargs='?', const=24, metavar='SIZE',
                       help='show the pointer, this many pixels tall (24)')
 binary = starting.add_mutually_exclusive_group()

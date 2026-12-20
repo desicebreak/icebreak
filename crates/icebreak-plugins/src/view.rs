@@ -29,7 +29,7 @@ use icebreak_plugin_api::PluginId;
 /// What the page reads from disk, kept between draws.
 ///
 /// The page is drawn again for every plugin status and log line while it is
-/// open, on the thread that draws, and each draw read `lock.json`, every
+/// open, on the thread that draws, and each draw read `lock.toml`, every
 /// manifest, every icon and every settings file. Now a draw looks at two
 /// modification times: the store's directories are named by their content, so
 /// a plugin's icon and settings schema are read once per install, and the lock

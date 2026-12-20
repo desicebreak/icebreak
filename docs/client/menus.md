@@ -1,0 +1,52 @@
+# Menus in the Rune window
+
+A right click opens a menu at the pointer (`view/menu/`). `area/menus.rs`
+keeps the open one (`Ui::menu`), draws it over the window with a backdrop
+that closes it, and closes it on Escape.
+
+- A row has its label, an optional subtitle, a tick (a level in force, or a
+  checkbox for a switch), a line above it (`separated`) and a submenu that
+  opens beside it (unless folded, below), on hover or a press. A row with `click` does that on a
+  press instead of opening its submenu: Mute server mutes until it's turned
+  back on, the times being its submenu.
+  Appearance's Submenus chooses where a submenu opens: beside the menu
+  (`submenus_beside`, the default), or folded down under its row, indented
+  (`fold.rs`; a press opens and closes it, and `submenus_slide` glides the
+  fold).
+- `place.rs` builds the menu of a place from the core's `menu_choices`,
+  `header_choices` and `thread_more_choices`: a server's, a channel's, a
+  category's, a folder's, a thread's or a DM's, in Discord's wording
+  (`labels.rs`), with Copy ID only under Developer Mode. Right-click a
+  server on the rail, a room in the sidebar, or the sidebar's header for the
+  server's own menu.
+- `person.rs` builds someone's menu from `person_choices`, in Discord's
+  order. Right-click a member in the member list. A choice that needs asking
+  first (a note, unfriending, blocking, a timeout, a kick, a ban) opens the
+  person dialog; the rest send the core's `Action` at once.
+- `notify.rs` has the mute times and the notification levels and switches a
+  server's, folder's, category's and channel's menus share, and the
+  Servers list of a folder's menu.
+- `choose.rs` carries out the chosen row. Copy ID and Copy link go to the
+  clipboard, and View Server Icon opens the large icon in the browser, on
+  the next frame (`Ui::copy`, `Ui::open`).
+
+In the compact layout the same rows draw as a bottom sheet (docs/client/rune.md,
+"Compact layout").
+
+Close all folders closes every open folder, and shows only while the core has
+one open (the Rune rail draws no folders yet). A profile activity's More menu
+(`menu/activity.rs`) has View All Activity and, on one's own game, Manage
+Privacy; a message's menu has Copy selection while words are selected in the
+timeline (`Ui::selected`, kept as the selection changes and carried by the menu
+as it opens).
+
+Plugin rows are in the place menus and a person's (see [Rune](rune.md)).
+
+Not ported: icons in the rows, plugin rows in the message, composer, picture
+and emoji menus, the boosts dialog behind Server Boost, and a menu staying open to tick several switches (a chosen row closes
+the menu).
+
+Beside the menus, `view/info_cards.rs` has the role card (who has the role)
+and the mutual server card (what it is, and Go to server), and
+`view/browse.rs` Browse Channels, with its search, Follow category switches
+and a button on each channel.

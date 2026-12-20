@@ -32,7 +32,7 @@ events, and host-call crossings **2.6–65×** faster.
 ## Guest module contract
 
 A Luau plugin is a single `.luau` source file (referenced by `"entry"` in
-`icebreak-plugin.json`) returning a table of handler functions matching the ABI
+`icebreak-plugin.toml`) returning a table of handler functions matching the ABI
 names (`yf_activate`, `yf_deactivate`, `yf_event`, `yf_hook`, `yf_command`, and
 optionally `yf_input`, `yf_decorate`, `yf_member_decorate`, `yf_identity`,
 `yf_code_block`, plus any export called via `plugin.call`).

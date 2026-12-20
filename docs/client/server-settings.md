@@ -2,9 +2,9 @@
 
 ## Server settings
 
-A Discord server's settings (`server_settings/`) open from the server's
+A Discord server's settings (`view/server_settings/`) open from the server's
 menu (Server settings): on
-the settings frame (`sheet.rs`), a card over the window dimmed by 70%,
+the settings frame (`view/sheet.rs`), a card over the window dimmed by 70%,
 48 px in from its edges, the pages this account may change down its left
 on the sidebar's ground, headed by the server's name and grouped under
 Expression, People and Moderation as Discord's are, with Delete Server
@@ -14,12 +14,12 @@ holds, what this account may do there and what saving sends are the
 core's (`ServerSettings`); the screen keeps only its own (an open
 dropdown, the description's field, the bar's shake) and lets go of it,
 and of the pages' pictures, when they close. Once a page's draft differs
-from what Discord has, the form kit's `Unsaved` bar floats over its foot
+from what Discord has, the unsaved-changes bar floats over its foot
 with Reset and Save Changes; leaving the page or the settings then shakes
 it red instead, as Discord's does. Escape closes an open dropdown, then a
 dialog over the page, then the settings.
 
-- Server Profile (`profile.rs`): the name, the icon with Change and
+- Server Profile (`general.rs`): the name, the icon with Change and
   Remove (the file dialog, then the core reads it), and the description
   with what's left of its 300 characters.
 - Engagement: the system messages' channel and its four switches, which
@@ -62,7 +62,7 @@ dialog over the page, then the settings.
   second as it's drawn, and roles; dimmed while paused, the X under
   the pointer revokes.
 - Safety Setup (`moderation.rs`): the verification levels and content
-  filters as the kit's radio `options`, in Discord's colours, and those a
+  filters as radio options in Discord's colours, and those a
   Community server can't choose in Discord's words why; the switch
   requiring 2FA for moderators, locked with why unless its owner has 2FA,
   with Discord's note. Each choice goes to Discord as it's made.
@@ -100,7 +100,7 @@ dialog over the page, then the settings.
 
 ## Channel settings
 
-A Discord channel's or category's settings (`channel_settings.rs`) open
+A Discord channel's or category's settings (`view/channel_settings/`) open
 from Edit channel (or Edit
 category) in its menu; a category's heading in the sidebar opens its menu
 on a right click. They sit on the same settings frame: the channel's name
@@ -111,8 +111,7 @@ is the core's (`ChannelSettingsScreen`); the screen keeps only the bar's
 shake, whether Add's search has had the keys, and the sidebar's pages and
 Delete as they were while Discord was last online (the core names no page
 while it's away, and the sidebar stays as it was), takes the keys from the
-composer as it opens and gives them back when it closes. The form kit's
-`Unsaved` bar saves the page's draft, and leaving the page or the
+composer as it opens and gives them back when it closes. The unsaved-changes bar saves the page's draft, and leaving the page or the
 settings with changes shakes it. Escape closes Add, then the question,
 then the settings.
 

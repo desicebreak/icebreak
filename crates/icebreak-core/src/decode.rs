@@ -63,8 +63,11 @@ type FreeFn = unsafe extern "C" fn(*mut Raw);
 /// The codecs a viewer tells Discord it decodes, most wanted first: AV1
 /// everywhere, H265 only where FFmpeg's HEVC decoder is built in with its
 /// assembly, on Windows and Linux x86-64. aarch64's is built without, which
-/// makes H265 cost several times H264, so it plays only files there.
-pub const DECODES: &[Codec] = if cfg!(all(hevcdec, not(target_arch = "aarch64"))) {
+/// makes H265 cost several times H264, so it plays only files there. Android
+/// has only AV1: its libwebrtc has no FFmpeg for the others.
+pub const DECODES: &[Codec] = if cfg!(target_os = "android") {
+    &[Codec::Av1]
+} else if cfg!(all(hevcdec, not(target_arch = "aarch64"))) {
     &[Codec::Av1, Codec::H265, Codec::H264, Codec::Vp8]
 } else {
     &[Codec::Av1, Codec::H264, Codec::Vp8]

@@ -1,4 +1,5 @@
-//! Terminal desktop failures are reported by a separate process.
+//! A failed desktop start or a panic in the window ends in a saved report and
+//! the system's own dialog.
 
 use std::{
     backtrace::Backtrace,
@@ -7,8 +8,6 @@ use std::{
     panic::{self, AssertUnwindSafe},
     path::{Path, PathBuf},
 };
-
-pub const ARGUMENT: &str = "--crash-dialog";
 
 thread_local! {
     static PANIC_DETAILS: RefCell<Option<String>> = const { RefCell::new(None) };
@@ -49,17 +48,11 @@ fn report(root: &Path, detail: &str) {
             tracing::error!(%error, "could not save crash report");
         })
         .ok();
-    if let Err(error) = std::env::current_exe().and_then(|program| {
-        let mut command = std::process::Command::new(program);
-        command.arg(ARGUMENT).args(path);
-        if icebreak_core::logging::desktop_level() == icebreak_core::logging::LogLevel::Off {
-            command
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null());
-        }
-        command.spawn()
-    }) {
-        tracing::error!(%error, "could not show crash dialog");
+    // The system's own dialog (`zenity` or `kdialog` on Linux), from this
+    // process: it needs no window or GPU, which a failed start may not have.
+    // Where there is none, the report and the log are what is left.
+    if !icebreak_rune::show_crash_dialog(path.as_deref()) {
+        tracing::error!(report = ?path, "Icebreak failed, and the system has no dialog to say so");
     }
 }
 

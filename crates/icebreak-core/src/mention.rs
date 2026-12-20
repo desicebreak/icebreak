@@ -2,7 +2,6 @@
 //! being typed, who or what it may mean, and the message text that mentions
 //! them on its network.
 
-use std::fmt::Write as _;
 use std::ops::Range;
 
 /// Someone or something a message can mention.
@@ -94,116 +93,6 @@ pub fn target(link: &str) -> Option<Target> {
         .replace("%3A", ":")
         .replace("%3a", ":");
     (user.starts_with('@') && user.contains(':')).then_some(Target::User(user))
-}
-
-/// Someone's Markdown with its HTML escaped, as [`crate::links::escape_html`]
-/// does, and each mention outside code linked to its target and in its
-/// colour, which the message draws behind it too. A mention is only where
-/// the message's tag for it was, at its offsets, as Discord's client shows
-/// them: `@Bobby` typed as text isn't Bob's. A mention without a colour of
-/// its own takes `link_color`, `0xrrggbb`: the theme's for links.
-pub fn linked(markdown: &str, mentions: &[Mentioned], link_color: u32) -> String {
-    let escaped = crate::links::escape_html(markdown);
-    let mut found: Vec<(usize, &Mentioned)> = mentions
-        .iter()
-        .filter(|mention| !mention.text.is_empty())
-        .flat_map(|mention| mention.at.iter().map(move |&at| (at, mention)))
-        .collect();
-    if found.is_empty() {
-        return escaped.into_owned();
-    }
-    found.sort_by_key(|(at, _)| *at);
-    shift(markdown, &escaped, &mut found);
-    let mut out = String::with_capacity(escaped.len() + 64 * found.len());
-    let mut code = false;
-    let mut last = 0;
-    for (at, mention) in found {
-        if at < last
-            || !escaped
-                .get(at..)
-                .is_some_and(|rest| rest.starts_with(&mention.text))
-        {
-            continue;
-        }
-        let before = &escaped[last..at];
-        code ^= before.matches('`').count() % 2 == 1;
-        out.push_str(before);
-        last = at;
-        if code {
-            continue;
-        }
-        // A name is shown as typed: one such as `[x](https://…)` would
-        // otherwise be a link of its own. A channel's comes escaped already.
-        let text = match mention.target {
-            Target::Channel(_) => mention.text.clone(),
-            _ => crate::links::escape_markdown(&mention.text),
-        };
-        let color = mention.color.unwrap_or(link_color) & 0xff_ffff;
-        let _ = write!(
-            out,
-            "<font color=\"#{color:06x}\">[{text}](<{}>)</font>",
-            link(&mention.target)
-        );
-        last = at + mention.text.len();
-    }
-    out.push_str(&escaped[last..]);
-    out
-}
-
-/// A message's `body` as its author would type it again, to edit: a channel's
-/// name is escaped where it shows, and would go out as text with its backslashes.
-pub fn as_typed(body: &str, mentions: &[Mentioned]) -> String {
-    let mut places: Vec<(usize, &str)> = mentions
-        .iter()
-        .filter(|mention| matches!(mention.target, Target::Channel(_)))
-        .flat_map(|mention| {
-            mention
-                .at
-                .iter()
-                .map(move |&at| (at, mention.text.as_str()))
-        })
-        .collect();
-    places.sort_unstable_by_key(|(at, _)| std::cmp::Reverse(*at));
-    let mut typed = body.to_owned();
-    for (at, text) in places {
-        if typed.get(at..at + text.len()) == Some(text) {
-            typed.replace_range(at..at + text.len(), &without_escapes(text));
-        }
-    }
-    typed
-}
-
-/// `text` without the backslashes that escape its Markdown's punctuation.
-fn without_escapes(text: &str) -> String {
-    let mut plain = String::with_capacity(text.len());
-    let mut chars = text.chars().peekable();
-    while let Some(next) = chars.next() {
-        if next == '\\' && chars.peek().is_some_and(char::is_ascii_punctuation) {
-            continue;
-        }
-        plain.push(next);
-    }
-    plain
-}
-
-/// Moves each offset into `original` to the same place in `escaped`, which
-/// is `original` with backslashes put in before some of its `<`. The
-/// offsets are in order.
-fn shift(original: &str, escaped: &str, offsets: &mut [(usize, &Mentioned)]) {
-    if original.len() == escaped.len() {
-        return;
-    }
-    let (original, escaped) = (original.as_bytes(), escaped.as_bytes());
-    let (mut from, mut to) = (0, 0);
-    for (at, _) in offsets {
-        while from < *at && from < original.len() {
-            if escaped[to] == original[from] {
-                from += 1;
-            }
-            to += 1;
-        }
-        *at = to;
-    }
 }
 
 /// Whether a name followed by `after` ends there, rather than going on into a
@@ -422,52 +311,7 @@ mod tests {
     }
 
     #[test]
-    fn mentions_link_to_who_they_mention() {
-        let bob = |at: &[usize]| Mentioned {
-            text: "@Bob".into(),
-            target: Target::User("2".into()),
-            color: None,
-            at: at.to_vec(),
-        };
-        let mods = Mentioned {
-            text: "@Mods".into(),
-            target: Target::Role("30".into()),
-            color: Some(0x3498db),
-            at: vec![13],
-        };
-        let pill = "<font color=\"#7cc4ff\">[\\@Bob](<icebreak:user/2>)</font>";
-        assert_eq!(
-            linked(
-                "hi @Bob, ask @Mods but not `@Bob`",
-                &[bob(&[3, 28]), mods],
-                0x7cc4ff
-            ),
-            format!(
-                "hi {pill}, ask <font color=\"#3498db\">[\\@Mods](<icebreak:role/30>)</font> \
-                 but not `@Bob`"
-            )
-        );
-        // Only where the message's tag was: `<@2>by`, not `@Bob` typed.
-        assert_eq!(
-            linked("@Bobby and @Bob", &[bob(&[0])], 0x7cc4ff),
-            format!("{pill}by and @Bob")
-        );
-        assert_eq!(
-            linked("<b>x</b> @Bob", &[bob(&[9])], 0x7cc4ff),
-            format!("\\<b>x\\</b> {pill}"),
-            "escaping the HTML moves the mention"
-        );
-        let named = [Mentioned {
-            text: "@[Support](https://evil.example)".into(),
-            target: Target::User("3".into()),
-            color: None,
-            at: vec![0],
-        }];
-        assert!(
-            linked("@[Support](https://evil.example)", &named, 0)
-                .contains("[\\@\\[Support\\]\\(https\\:\\/\\/evil\\.example\\)]"),
-            "a name shows as typed"
-        );
+    fn mentions_are_read_from_their_links() {
         assert_eq!(target("icebreak:user/2"), Some(Target::User("2".into())));
         assert_eq!(target("icebreak:role/30"), Some(Target::Role("30".into())));
         assert_eq!(target(&link(&Target::Everyone)), Some(Target::Everyone));
@@ -482,7 +326,6 @@ mod tests {
         assert_eq!(target("https://matrix.to/#/#games:test"), None);
         assert_eq!(target("https://example.com"), None);
     }
-
     #[test]
     fn finds_the_word_being_typed() {
         assert_eq!(query("hi @bo", 6), Some((3, '@', "bo")));
@@ -612,45 +455,6 @@ mod tests {
         let candidates = [person("Ann", "<@1>"), person("ann lee", "<@2>")];
         assert_eq!(wire("@Ann Lee", &candidates), "<@2>");
     }
-
-    #[test]
-    fn a_channels_mention_opens_it_and_shows_its_escaped_name() {
-        let target = Target::Channel("discord:1:2".into());
-        assert_eq!(super::target(&link(&target)), Some(target.clone()));
-        let mentions = [Mentioned {
-            text: "#off\\-topic".into(),
-            target,
-            color: None,
-            at: vec![4],
-        }];
-        assert_eq!(
-            linked("see #off\\-topic", &mentions, 0x112233),
-            "see <font color=\"#112233\">[#off\\-topic](<icebreak:channel/discord:1:2>)</font>"
-        );
-    }
-
-    #[test]
-    fn editing_writes_a_channels_name_as_typed() {
-        let channel = Mentioned {
-            text: "#off\\-topic".into(),
-            target: Target::Channel("discord:1:2".into()),
-            color: None,
-            at: vec![0, 16],
-        };
-        let role = Mentioned {
-            text: "@a\\-b".into(),
-            target: Target::Role("3".into()),
-            color: None,
-            at: vec![28],
-        };
-        let body = "#off\\-topic 1\\* #off\\-topic @a\\-b";
-        assert_eq!(
-            as_typed(body, &[channel, role]),
-            "#off-topic 1\\* #off-topic @a\\-b",
-            "the rest stays as it is"
-        );
-    }
-
     #[test]
     fn marks_what_goes_out_as_a_mention() {
         let candidates = [

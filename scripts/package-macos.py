@@ -79,7 +79,7 @@ def main():
         "cargo_features": " ".join(FEATURES),
         "rustc": subprocess.check_output(["rustc", "--version"], text=True, timeout=10).strip(),
         "deployment_target": args.deployment_target,
-        "ui_framework": "iced 0.14, with the patches in vendor/iced_wgpu and vendor/iced_tiny_skia",
+        "ui_framework": "Rune, pinned in crates/icebreak-rune/Cargo.toml",
         "cargo_lock_sha256": digest(ROOT / "Cargo.lock"),
         "executable_sha256": digest(args.executable),
         "webrtc_tag": WEBRTC_TAG,

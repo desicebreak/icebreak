@@ -57,13 +57,10 @@ application icon chosen in Settings → Window.
 
 ## Rendering on Windows
 
-Icebreak draws on the CPU, with tiny-skia, unless "Render with the GPU" in
-Settings → Advanced is on. With it on, wgpu draws on the GPU: on Windows it
-has Direct3D 12, Vulkan and OpenGL to choose from, and `WGPU_BACKEND` names
-one for a start. If the GPU can't start, Icebreak restarts itself on the CPU,
-says so in the window and turns the setting off
-(`crates/icebreak-iced/src/graphics.rs`, `relaunch` in `src/main.rs`); see
-[the window](client/window.md#building-and-running).
+Icebreak draws on the GPU, and falls back to Rune's own CPU painter by itself
+when no GPU starts. "Render with the GPU" in Settings → Advanced turns the
+GPU off from the next start, and `--renderer gpu|software` chooses for one
+start; see [the window](client/window.md#building-and-running).
 
 ## First two-machine check
 
@@ -202,16 +199,18 @@ Windows a click anywhere else closes it.
 
 ## Notifications on Windows
 
-Desktop notifications are WinRT toasts, shown from a thread of their own
-(`src/notify.rs`). Windows shows a toast only from an app ID it knows. Setting
-one on the process would also have to go on the Start menu shortcut, or the
-taskbar would group the window apart from it, and a portable copy has no
-shortcut. So each start registers `io.github.desicebreak.Icebreak` under
-`HKCU\Software\Classes\AppUserModelId` instead, with Icebreak's name and the
-256-pixel picture from its icon, written to `notifications\icon.png` in the
-data folder; uninstalling removes the key. Each toast's author picture goes in
-`notifications\0.png` to `19.png`, in turn. Toasts are silent, since Icebreak
-plays its own sounds.
+Desktop notifications are WinRT toasts, posted through `rune-notify` from a
+thread of its own (`crates/icebreak-rune/src/notify.rs`). Windows shows a toast
+only from an app ID it knows. Setting one on the process would also have to go
+on the Start menu shortcut, or the taskbar would group the window apart from
+it, and a portable copy has no shortcut. So each start registers
+`io.github.desicebreak.Icebreak` under `HKCU\Software\Classes\AppUserModelId`
+instead, with Icebreak's name and the 256-pixel picture from its icon, written
+to `notifications\icon.png` in the data folder; uninstalling removes the key.
+`rune-notify` writes each author picture to a private folder under the temp
+directory. Toasts are silent, since Icebreak plays its own sounds. Real
+Windows has not run it yet: check a toast shows with Icebreak's name and
+icon, and that a click opens its conversation.
 
 Clicking a toast while Icebreak runs opens its conversation, through the toast's
 `Activated` event, for the last 20 shown: as many as the notification center
@@ -392,13 +391,12 @@ There are two ways to show the window, and each misses something:
   screen, and the window can be moved, resized and maximized. Stop the extra
   Xwayland by its PID after `scripts/ui-session stop`.
 
-`--renderer gpu` starts wgpu, which under Wine has only Mesa's software
-Vulkan behind it, so it shows the path works but nothing about a real card.
-`--renderer software` draws on the CPU whatever the setting says. To see
-a GPU that can't start, hide Vulkan from Wine in the script, with
+`--renderer gpu` starts the GPU path, which under Wine has only Mesa's
+software Vulkan behind it, so it shows the path works but nothing about a
+real card. `--renderer software` draws on the CPU whatever the setting says.
+To see a GPU that can't start, hide Vulkan from Wine in the script, with
 `VK_DRIVER_FILES=/nonexistent.json VK_ICD_FILENAMES=/nonexistent.json`:
-wgpu finds no adapter, and Icebreak starts again on the CPU with its
-banner.
+no adapter is found, and the window draws on the CPU painter.
 
 ## What's open
 

@@ -1,40 +1,36 @@
 # The manifest schema
 
 [`icebreak-plugin.schema.json`](icebreak-plugin.schema.json) is a JSON Schema
-(draft 2020-12) for `icebreak-plugin.json`. The manifest is strict: the parser
+(draft 2020-12) for `icebreak-plugin.toml`. The manifest is strict: the parser
 refuses a field it doesn't know, so a misspelled key refuses the plugin at
 install with a serde message. An editor that validates against this file prints
 the same objection while the manifest is being typed instead.
 
 ## In VS Code
 
-Either put `"$schema"` in the manifest, which needs no setting at all:
+With the Even Better TOML extension, name the schema on the manifest's first
+line, which needs no setting at all:
 
-```json
-{
-  "$schema": "../../schemas/icebreak-plugin.schema.json",
-  "api": 1,
-  "id": "com.example.plugin"
-}
+```toml
+#:schema ../../schemas/icebreak-plugin.schema.json
+api = 1
+id = "com.example.plugin"
 ```
 
-or point every `icebreak-plugin.json` in the workspace at the schema, in
+or point every `icebreak-plugin.toml` in the workspace at the schema, in
 `.vscode/settings.json`:
 
 ```json
 {
-  "json.schemas": [
-    {
-      "fileMatch": ["**/icebreak-plugin.json"],
-      "url": "./schemas/icebreak-plugin.schema.json"
-    }
-  ]
+  "evenBetterToml.schema.associations": {
+    "icebreak-plugin\\.toml$": "./schemas/icebreak-plugin.schema.json"
+  }
 }
 ```
 
-`url` is resolved from the workspace root, so the copy in this repository points
-at this file. A plugin that lives in its own repository can name the schema by
-its raw URL instead, in either place:
+The path is resolved from the workspace root, so the copy in this repository
+points at this file. A plugin that lives in its own repository can name the
+schema by its raw URL instead, in either place:
 
 ```text
 https://raw.githubusercontent.com/desicebreak/icebreak/main/schemas/icebreak-plugin.schema.json

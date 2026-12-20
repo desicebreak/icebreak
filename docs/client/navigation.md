@@ -1,6 +1,6 @@
 # Rail and sidebar
 
-The rail (`rail.rs`) holds, from the top: the DM home (the logo; its
+The rail (`view/rail.rs`) holds, from the top: the DM home (the logo; its
 badge counts DM mentions and friend
 requests), the DMs with unread messages, a line, then the servers and
 folders, then the "Add a server" tile after the last of them, which opens Join a Server (a plus
@@ -23,12 +23,6 @@ an account that may Manage Server (`ChatServer::invites_paused_until`,
 which the core leaves empty for anyone else), as Discord's server tooltip
 does; the line is made under the pointer only, which checks when they
 resume.
-On the standard left rail, drag a Discord server onto another server to
-create a folder, or onto an existing folder to add it. The dragged icon
-follows the pointer. An outline
-marks a tile that will take the server, and a line marks an insertion point
-between tiles. Drag a folder by its icon to move it with all its servers.
-Discord saves the resulting folders and order to your account.
 The speaker is green while this account is in a call there, and grey
 while others are in a Discord server's voice channels. It follows
 Discord's server list (GuildMediaStateStore): a screen when someone
@@ -66,64 +60,17 @@ while Discord is connected and knows each server's settings, Mute folder
 it's turned back on; Unmute folder once all are muted, with when the last
 mute ends) and Notification settings (a level checked when every server
 has it, the switches ticked when every server has them on) change all its
-servers in one request (`place_menus::folder_levels`). Servers lists them
+servers in one request. Servers lists them
 beside the menu, each saying how it notifies, and a click goes to one; a
-right click on one opens its own choices beside the list
-(`place_menus::server_choices`, `Menu::side`): mute for each time or
+right click on one opens its own choices beside the list: mute for each time or
 Unmute server, its levels and its two switches, which change that server
 alone and leave the menu open, a level or a switch checked in place.
 Close all folders comes last while a folder is open.
 A middle click on a server or a folder marks it all read, as its menu's
 Mark as read does.
 
-Themes can list servers by name on a vertical rail. Set `chrome.rail.mode`
-to `text` for names alone or `hybrid` for an icon beside each name. Hybrid
-rows use initials when a server has no picture. Hiding `server-icons` in
-`chrome.hide` keeps the names alone. Set `chrome.rail.width` (96–320 px)
-to leave room for names and counts. Both list modes conflict with
-`layout.rail_tiles`.
-
-Under `chrome.rail.rows`, themes can set the row `height` (16–48 px),
-corner `radius` (0–24, at most half the height), `gap` (0–12), horizontal
-`padding` (0–16), `spacing` between items (0–16), hybrid `icon` size
-(12–24, limited to the row height) and `text` size (11–18). The selected
-row uses the accent colour unless `selected` is `neutral`, which gives
-it a faint background in the theme's text colour.
-
-With Peek at channels on (Settings → Messages, `peek_channels`), holding Alt
-alone over a channel or DM row shows its newest messages beside the
-sidebar (`peek.rs`), as found cards, newest at the bottom; the row is asked
-for once the pointer stays on it 120 ms, and letting go of Alt, leaving the
-row or the window losing the focus closes it. The pointer's place is
-followed only while Alt is held with the switch on.
-
-The sidebar's right edge and the member list's left are each a kit
-`Splitter` laid over the panel's edge (`app/view.rs`, `members.rs`): a drag
-sets `sidebar_width` or `members_width` in the layout, within the panel's
-limits and what leaves the conversation 420 px, and letting go writes it;
-a double click unsets it. Everything that places itself by either panel
-reads `sidebar::width`, `members::width` or `conversation::navigation`,
-never the panels' own widths.
-
-A theme can make a vertical text rail resizable. Set `chrome.rail.resize`
-to the id of an active slider that sets `chrome.rail.width` within 96–320 px.
-For example, a slider with `"id": "width"` and
-`"paths": ["chrome.rail.width"]` pairs with `"resize": "width"`.
-Dragging the rail's inner edge previews the width in the slider's steps.
-Releasing it saves the same option as Settings. Double-clicking the edge
-restores the slider's default.
-
-The sidebar builds rows near the visible area using the scroll position
-reported on redraw. When the list shrinks, it limits that position to the
-new scroll range before choosing which rows to build. A list that fits
-starts directly below its header and reports a scroll position of zero.
-DM Home, Favorites and each server remember their own scroll position while
-the app is open. The combined server tree has one position of its own.
-When a plugin opens the sidebar over chat, only the open panel reports
-its scroll position. The folded strip's space stays reserved beside the rail.
-
-The sidebar (`sidebar/`: its rows' model in `rows.rs`, the top, channels,
-voice and DM rows each a file) shows, on the DM
+The sidebar (`view/channels.rs`, `sidebar_rows.rs`, `view/sidebar_top.rs`)
+shows, on the DM
 home, the search field (which keeps the DMs whose names hold its text,
 and empties as the rail goes elsewhere), or with "Search DMs with the
 quick switcher" on (`dm_search_switcher`, off by default) "Find or start a
@@ -166,7 +113,7 @@ Activity panel's cards' and Active Now's); under the pointer, a card beside its 
 away by a click or its menu until the pointer leaves. A voice channel with a chat offers Open chat on its row under
 the pointer or while selected, which shows the chat without joining; the
 header's button goes back to the call's view, or to the chat again. A right click on
-a row opens its menu (`place_menus.rs`), built from the core's
+a row opens its menu (`view/menu/`), built from the core's
 `menu_choices`, at the pointer, each row with its icon. A server's
 menu mutes it (for a time, in a submenu, or until it's turned back on
 with a click on the row itself) or unmutes it, saying until when; its
@@ -184,72 +131,31 @@ taller than the window scrolls, kept inside it. A
 DM's menu mutes it for a time and, for its person, offers what their own
 menu does, with Invite to server and Apps in submenus.
 
-While someone else types in a DM or group DM, its row's avatar shows
-Discord's typing badge in place of the status dot (`typing::badge`): the
-status's colour, or online's green for a group DM, as a pill two and a
-half dots wide in the dot's ring, centred on it and reaching past the
-avatar's edge, with the composer strip's three dots pulsing in white
-within. The core keeps those DMs in `AppState::typing_dms` as each typing
-change comes, so a row looks itself up once. A Discord DM's stays as other
-rooms open, and goes with the account when it's switched or signed out. A
-Matrix one's counts only while its room is open, and goes as it closes,
-since Matrix says who types only there. The dots ask for frames only
-while a row shows them, so a DM list nobody types in draws nothing; while
-moving pictures don't play they stand still.
-
-In a Discord server, channels and categories drag to move them
-(`arrange.rs`): each category and
-each channel showing outside a folded one has a place, as Discord's client
-lists them (pinned channels and threads stay put). A row pressed and moved
-4 px (`widgets::Drags`) starts a drag where the core lets this account
-move it; a press let go sooner is a click. While it's dragged, a faint copy
-follows the pointer, the rows it can't land among dim (all under a
-category, voice and text channels under each other), the green line
-(`drop_line_view`) marks where it would land, across the top of the row it's
-over when dragged up and the foot when dragged down, and the list scrolls
-8 px each 16 ms while the pointer is within 40 px of its ends. Let go over
-a place it may land on, the core moves it there; a channel moved into a
-category whose permissions it could take asks first, "Sync permissions?",
-Sync Permissions or Keep Current Permissions, closing it leaving the
-channel where it was.
-
-Someone listed under a voice channel drags the same way onto another
-voice channel of the server, which moves them as their menu's Move to
-does (`Application::move_to`: this account joins it, someone else is
-moved there), where Move to offers one. While they're dragged the channels
-it offers stay bright and the rest of the list dims, the one under the
-pointer is outlined in the same green, they follow the pointer just below
-it, and the list scrolls near its ends; let go anywhere else, beside the
-list included, or Escape, and nothing moves. The drag stops once no
-channel listed takes them, as when another list shows. The servers on the
-rail don't drag.
-
 A server's top: with a banner, the picture with a
 shade over its top and the name and chevron in white on it, the banner
 asked for only while the server is open; Invite people beside the name for
 those who may invite; under it, while the server shows its Boost progress
 bar, the Boost Goal pill (its boosts of 33, filled in pink; in a narrow
 sidebar its count drops "Boosts", then its chevron, before "Boost Goal" is
-cut); then, drawn as channel rows (`sidebar/top.rs`), the Events row on a
+cut); then, drawn as channel rows, the Events row on a
 server with events or one where this account may create them, and the
 Server Boosts row for an administrator. Events' menu lists
 each event with "Happening now" or when it starts and where, or "No
 upcoming events" greyed; an event's row does nothing. Server Boosts, and
 Server Boost first in the server's dropdown, open the boosts dialog
-(`sidebar/boosts.rs`): the level, the boosts on a bar to Level 3, what the
+(`view/boosts.rs`): the level, the boosts on a bar to Level 3, what the
 next level takes and each level's perks. A verified
 server's name has Discord's green badge before it
-(`Look::drawn`, an icon in its own colours), a Community server's the
+(an icon in its own colours), a Community server's the
 Community badge, and another at Boost level 1 to 3 has the level, its
 number in a scallop, before the name.
 
-The account's card (`account.rs`) spans the foot of both: the avatar with
+The account's card (`view/account.rs`) spans the foot of both: the avatar with
 its decoration and presence, in a green ring while the microphone carries
 voice in a call (without a Discord presence, in the preview or a Matrix
 build, a dot instead: the accent in the preview, green online, grey
 offline), the name and status (the username under the
-pointer), with the account's nameplate filling the card (`PlateRow::account`:
-.4 strong, .6 and playing under the pointer, its palette from .1 to .4), and
+pointer), and
 the mic, headphones and Settings. As Discord's, the buttons keep their
 carets at every width and the name and status are cut with "…" to what
 they leave. When Discord is connected and no activity or custom status
@@ -264,7 +170,7 @@ one they set whether the next call starts unmuted or deafened. The carets
 beside the mic and headphones, or a right click on either, open the input
 and output menus, and a muted
 or deafened one sits on a dark ground with a faint seam before its caret. Settings
-open on the section they last showed (`Window::settings_section`), My
+open on the section they last showed, My
 Account at first. While
 Icebreak is offline (not in the preview), Reconnect stands before Settings
 and connects again at once (`Action::RetrySync`), greyed while a sync
@@ -279,30 +185,19 @@ row opens their card at the pointer, and a right click their voice menu.
 In a narrow sidebar the name gives way first, cut with an ellipsis but
 keeping its start, and then the server tag and a plugin's badges drop,
 each whole, so that LIVE and the mute marks keep their room and nothing
-is drawn over them (`NameLine` in the kit, as the member list's).
+is drawn over them.
 
 Open folders, folded categories and Developer Mode (which shows Copy ID)
-are kept in the data folder's `layout.json` (`layout.rs`), and so is what
-the core counts of this device's use, handed back to it as the window
-opens (`Layout::remember`, `Layout::keep_uses`): each server's channel
-last open, which a click on the server opens again, how often each
-reaction was added, and the stickers sent and kept. The last channels
-are handed back again whenever a backend starts (`Client::started`), as
-signing out forgets them. Each change
-sets its one key in the file as
-it's kept in memory, and a thread of its own writes it a second after the
-changes stop (reading it, and the window ending, write what waits first),
-through a file beside it renamed over it (`icebreak_core::layout_file`).
-A key that doesn't read loses
-only itself, and a file that isn't a layout is kept aside as
-`layout.json.unread` rather than overwritten.
+are kept in the data folder's `layout.toml`. Each change sets its one key
+in the file, written through a file beside it renamed over it
+(`icebreak_core::layout_file`), and a key that doesn't read loses only itself.
 
 A link, a mention or any other way into a conversation in another server
 or the DMs shows that conversation at once, as Discord's client goes
 straight to a link's channel: the channel last open there doesn't show
 on the way, so a forum there isn't read.
 
-Browse Channels (`browse_channels.rs`),
+Browse Channels (`view/discover.rs`),
 from the top of a Community server's list, takes the conversation's place:
 a search of the channels' names, then each category's heading with its
 Follow category switch and its channels, each with its icon, name, topic,
@@ -310,3 +205,39 @@ View, Open or Join, which does what a click on the channel in the list
 does (Join joins a voice channel's call), and a box ticked while the
 channel list follows it; a
 click on the row ticks it or clears it, unless its category follows it.
+
+## The rail in Rune
+
+`crates/icebreak-rune/src/rail.rs` works out the rail's rows from the core
+(the DM home's marks, the unread DMs, Favorites, each server and each
+folder with its servers while it's open, Add and Discover) only when what
+they're made from changes: one hash of the core's list version, the open
+place, the voice call, the friend requests and the plain-icons choice is
+compared each frame, and nothing is allocated for it. `view/rail/` draws
+them: a tile's pill is tall while it's open and a dot while it's unread, its
+mentions are a red count, and a speaker on its corner (green in a call this
+account is in) says people are in its voice channels. An open folder wraps
+its servers in its colour. The folders left open are the core's
+`open_folders`, kept in `layout.toml` under the iced window's key and told
+to the core as the window starts (`area/rail.rs`). A right click opens the
+place's menu and a middle click marks it read.
+
+A server or folder is dragged with Rune's payload drag (`view/rail/drag.rs`):
+over a tile's edge a line says the drop is before or after it, over a
+server's middle an outline says it makes or joins a folder, and the drop
+sends `Action::FileServer` as the iced window does. What iced's tooltip says
+under a server (who is in which voice channel) isn't drawn: Rune's tooltip is
+a text. The pill is half tall under the pointer (the tile is a hover group,
+and its pointed pill and its dot swap on `group_opacity`).
+
+A channel or category of a Discord server is dragged the same way in the
+sidebar (`view/arrange.rs`): the list works out its places (`lists::Places`,
+the categories and channels after the pinned ones and before the voice
+channels left over; none while it is filtered), the core says which this
+account may drag (`Application::draggable`) and drop on (`droppable`,
+`landing`), the rows it can't land among dim, a line shows where it lands
+(above a row when dragged up, below when down), and the drop sends
+`Action::MoveChannel`, which may first ask about the category's
+permissions. Rune draws the ghost, scrolls the list near its ends and
+cancels on Escape. A category with no channel in it lists no heading, so
+it can't be dropped on.

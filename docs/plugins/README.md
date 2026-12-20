@@ -1,7 +1,7 @@
 # Plugins
 
 A plugin is a [Luau](https://luau.org/) module (`plugin.luau`) and a manifest,
-`icebreak-plugin.json`, read from a git repository and pinned there to one
+`icebreak-plugin.toml`, read from a git repository and pinned there to one
 commit. Icebreak runs the module in a helper process of its own,
 [`icebreak-plugins`](../../crates/icebreak-plugin-host), and talks to it over a
 pipe of JSON frames. The helper holds no Discord token, no Matrix session, no
@@ -21,7 +21,7 @@ Luau nor `gix`, and carries no plugin state.
 | This one | What the plugin system is, what exists, and what doesn't yet |
 | [`interface.md`](interface.md) | What a plugin changes in the interface: slots, widgets, named parts |
 | [`settings.md`](settings.md) | A plugin's own settings: declaring them, the page that draws them |
-| [`manifest.md`](manifest.md) | Every field of `icebreak-plugin.json` |
+| [`manifest.md`](manifest.md) | Every field of `icebreak-plugin.toml` |
 | [`abi.md`](abi.md) | The frames on the pipe, and the five exports a guest has |
 | [`host.md`](host.md) | The helper: its threads, lanes, deadlines, faults and sandbox |
 | [`permissions.md`](permissions.md) | Capabilities, consent, and the network gate |
@@ -243,10 +243,11 @@ Everything is in the data directory (the one `--data-dir` names), under
 
 ```text
 <data>/plugins/
-  lock.json               what is installed, with its pinned commit and hashes
-  grants.json             what the person allowed, per plugin and per host
-  store/<sha256>/         content-addressed: plugin.luau and manifest.json
-  data/<id>/              the plugin's own storage.json and settings.json
+  lock.toml               what is installed, with its pinned commit and hashes
+  grants.toml             what the person allowed, per plugin and per host
+  store/<sha256>/         content-addressed: plugin.luau and manifest.toml
+  kv.db/                  every plugin's key-value storage (fjall)
+  data/<id>/              the plugin's own settings.toml
 <data>/plugins-http/      a response body too big for one answer, one file each
 ```
 
@@ -268,7 +269,7 @@ before.
 
 | Page | What it covers |
 | --- | --- |
-| [Manifest](manifest.md) | Every field of `icebreak-plugin.json`, its limits and what validation refuses |
+| [Manifest](manifest.md) | Every field of `icebreak-plugin.toml`, its limits and what validation refuses |
 | [ABI](abi.md) | The pipe frames, the guest's exports and host globals, and the JSON each one carries |
 | [Permissions](permissions.md) | Every capability and its sentence, the network gate, grants and revoking them |
 | [The helper](host.md) | The helper's threads, lanes, deadlines, faults, eviction, sandbox and crashes |

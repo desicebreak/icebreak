@@ -63,7 +63,7 @@ CHARACTERS.update({' ': (57, False), '-': (12, False), '=': (13, False), ';': (3
                    '%': (6, True), '^': (7, True), '&': (8, True), '*': (9, True), '+': (13, True)})
 
 fake = None
-# Icebreak reads window commands here; see crates/icebreak-iced/src/control_file.rs.
+# Icebreak reads window commands here; see crates/icebreak-rune/src/control_file.rs.
 window_control = state / 'window-control'
 environment = dict(os.environ, ICEBREAK_UI_TEST_SIZE=args.size, ICEBREAK_UI_TEST_CONTROL=str(window_control))
 if args.cursor:
@@ -155,6 +155,23 @@ def launch(extra=()):
     time.sleep(2)
     if icebreak.poll() is not None:
         raise RuntimeError(f'Icebreak exited with {icebreak.returncode}; see {state / "icebreak.log"}')
+
+
+def again(extra):
+    """Starts Icebreak a second time on the same data folder, as the desktop
+    does for a link or the menu, and says how it ended: with the single
+    instance, the first Icebreak takes it and this one exits at once."""
+    started = time.monotonic()
+    second = subprocess.Popen([str(args.bin), '--renderer', args.renderer, *icebreak_args, *extra,
+                               '--data-dir', str(data)],
+                              env=environment, stdout=(state / 'icebreak.log').open('ab'),
+                              stderr=subprocess.STDOUT, start_new_session=True)
+    try:
+        code = second.wait(20)
+    except subprocess.TimeoutExpired:
+        stop(second)
+        raise RuntimeError('the second Icebreak kept running; it should have handed over and ended')
+    return f'exit {code} after {time.monotonic() - started:.1f} s'
 
 
 def stop(process):
@@ -411,6 +428,8 @@ def perform(command):
         stop(icebreak)
         launch(values)
         return f'pid {icebreak.pid}'
+    if verb == 'again':
+        return again(values)
     if verb == 'pid':
         return str(icebreak.pid)
     if verb == 'sleep':

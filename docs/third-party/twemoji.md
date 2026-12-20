@@ -1,39 +1,39 @@
 # Twemoji for Icebreak
 
-This is `assets/72x72/` from Twemoji, the emoji artwork Discord's client draws,
-as the Discord organisation keeps it: https://github.com/discord/twemoji, at
-commit `187e1b77ee80532eb584bcf62a2266942fa39cf9` (Twemoji v17.0, Unicode 17.0).
-
-Icebreak draws emoji from these pictures instead of the system emoji font, so
-they look as Discord's do. `crates/icebreak-iced/build.rs` makes them one font
-the program carries, each picture the glyph of the emoji its file name spells:
-the emoji's code points in lower-case hexadecimal, joined by `-`.
+The window draws emoji in `assets/fonts/twemoji-mozilla/TwemojiMozilla.ttf`,
+`Twemoji.Mozilla.ttf` from the **v0.7.0** release of Mozilla's
+[twemoji-colr](https://github.com/mozilla/twemoji-colr): Twemoji v14.0 (Unicode
+14.0) packed as a COLR colour font, with the joins for flags, skin tones and ZWJ
+sequences in it. The file is copied as published and the window carries it
+(`crates/icebreak-rune/src/fonts.rs`; how it's registered and why only the
+emoji the text holds are read is there). An emoji newer than Unicode 14.0 isn't
+in it, so Rune draws it with the system's emoji font.
 
 ## Licence
 
-The graphics are licensed under **CC-BY 4.0**. The full text is in
-`assets/licenses/twemoji/LICENSE-GRAPHICS` and ships in releases as
-`licenses/twemoji-LICENSE-GRAPHICS`.
+The artwork is licensed under **CC-BY 4.0**; the font's code and build are under
+the **Apache License 2.0**. The full texts are in
+`assets/licenses/twemoji/LICENSE-GRAPHICS` (CC-BY 4.0) and
+`assets/licenses/twemoji/LICENSE-TWEMOJI-COLR.md` (the repository's own licence
+file), and ship in releases as `licenses/twemoji-LICENSE-GRAPHICS` and
+`licenses/twemoji-colr-LICENSE.md`.
 
-- **Title:** Twemoji
+- **Title:** Twemoji, as twemoji-colr packs it
 - **Authors:** Twitter and the Twemoji contributors and designers listed in the
-  [upstream credits](https://github.com/discord/twemoji/blob/187e1b77ee80532eb584bcf62a2266942fa39cf9/README.md#committers-and-contributors)
-- **Source:** https://github.com/discord/twemoji at the commit above,
-  `assets/72x72/`
-- **Licence:** CC-BY 4.0, https://creativecommons.org/licenses/by/4.0/
-- **Changes:** the files here are copied as published. When the program is
-  built, each picture gets a transparent margin 4 pixels wide, and the program
-  holds them in a font instead of shipping them as files.
+  [twemoji-colr README](https://github.com/mozilla/twemoji-colr#readme);
+  the font by Mozilla
+- **Source:** https://github.com/mozilla/twemoji-colr, release v0.7.0
+- **Licence:** CC-BY 4.0, https://creativecommons.org/licenses/by/4.0/ (artwork);
+  Apache-2.0 (code)
+- **Changes:** none; the file is copied as published.
 
-`scripts/release_package.py` puts this licence and attribution beside the other
-dependencies' in each package's `licenses/` folder and `THIRD-PARTY.json`, under
-the revision `REVISION` names.
+`scripts/release_package.py` puts these licences and this attribution beside the
+other dependencies' in each package's `licenses/` folder and `THIRD-PARTY.json`.
 
 ## Updating
 
-Copy the new revision's `assets/72x72/` into `assets/twemoji/` and
-`LICENSE-GRAPHICS` into `assets/licenses/twemoji/`. Update
-`assets/twemoji/REVISION` and the revision and credits link on this page.
-
-A code point these pictures lack stays a system-font glyph, so a new Twemoji
-release adds look rather than fixing anything.
+Replace `assets/fonts/twemoji-mozilla/TwemojiMozilla.ttf` with the new
+release's `Twemoji.Mozilla.ttf` and `assets/licenses/twemoji/LICENSE-TWEMOJI-COLR.md`
+with its `LICENSE.md`. Update the release and Twemoji version on this page and
+`version` in `scripts/release_package.py`. If the font's family name changes,
+`TWEMOJI` in `crates/icebreak-rune/src/fonts.rs` follows it.

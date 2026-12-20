@@ -2,7 +2,7 @@
 
 ## Writing
 
-The composer (`composer.rs`) shows, in a message
+The composer (`view/chrome/composer.rs`) shows, in a message
 request's place, its Accept and Ignore; over the field, the reply's bar
 with "@ On" or "@ Off" (whether the reply mentions its author) and its
 cancel; in a channel this account may not write in, Discord's one bar
@@ -15,23 +15,34 @@ draft for the open room, which
 also tells the room this account is typing; its outline lightens while
 it has the keys. Enter sends, Shift+Enter breaks the line, Up in an
 empty composer edits the last message of one's own, Ctrl+E opens the
-emoji picker, Ctrl+G the GIFs. In a field built on `field.rs` (the
-composer, the edit, a thread's and a post's, the searches) a click with
-Shift held extends the selection, text selected with the pointer becomes
-the desktop's primary selection, and a middle click pastes it at the
-pointer, taking no autoscroll; the field that took the keys last, by any
-button, holds them alone.
+emoji picker, Ctrl+G the GIFs. In the composer, the edit, a thread's and a post's, and the searches, a
+click with Shift held extends the selection and the field that took the
+keys last, by any button, holds them alone.
 
 When replying to a message with an attached image, the reply bar shows
 an image icon in place of the reply arrow and keeps any caption.
 
+Pasting one web address (`http://` or `https://`, nothing else on the
+clipboard) over selected words turns them into a masked link, the words in
+square brackets and the address after them in parentheses, in the composer
+(also while editing a message), the thread beside's and a new thread's first
+message, as Discord's composer does (`icebreak-core`'s `paste_link.rs`, hooked
+by `clipboard::mask_paste`). A selection over more than one line, one that is
+or holds an `http(s)://` address (Discord's markdown refuses such link text)
+or only blank space is replaced as in any paste; blank space around the words
+stays outside the brackets, and unpaired brackets in them are escaped. It is
+one edit, so one undo brings the plain selection back.
+
 The eye button (Preview formatting) by a composer shows its draft above
-it, laid out as the timeline will show the message, by Discord's rules
-(`composer::draft_preview`); it follows the typing and closes when the
+it, laid out as the timeline will show the message, by Discord's rules; it follows the typing and closes when the
 draft empties. Enter sends the text as typed.
 
 Typing with no field focused takes the text reported by the keyboard layout
 into the composer. A dead key waits for the next key to produce text.
+
+(In the Rune window the file dialog, the paste and the drops go through
+Rune, not the root crate: see [the Rune window](rune.md), `dialogs.rs` and
+`clipboard.rs`.)
 
 Files go with the next message (`uploads.rs`) from the system's file
 dialog (the + where nothing else can start, or the + menu's "Upload a
@@ -40,20 +51,14 @@ Poll opens Create a Poll, see [dialogs](dialogs.md)), from Ctrl+V in the
 channel's composer, the thread beside's, the New Thread form's or a new
 forum post's message (files
 copied in a file manager, or a picture, which
-the root crate's `paste.rs` reads and saves as `image.<extension>` in a
+`clipboard.rs` saves as `image.<extension>` in a
 folder removed as Icebreak closes; text otherwise; files are looked for
 even with ten waiting, so the core says why they can't go, and not where
 files never go, the preview or a channel not to write in, which take the
 text), or dropped on the
-window (winit's drops on X11 and Windows, Iced's clipboard device on
-Wayland, where winit takes none). Files over the thread
+window (Rune's per-element file drops). Files over the thread
 beside below its head go to the thread instead, and over the New Thread
-form to its first message (`uploads.rs`'s `over_aside` and
-`drop_place`): on Wayland the desktop says where the drag is; on X11 and
-Windows, where winit says nothing of where, the root crate's
-`drop::Pointer` asks the platform where the pointer is (`Desktop::pointer`,
-made once as files come over the window) every 40 ms while they hover
-and as they're let go. A drag
+form to its first message. A drag
 shows Discord's card, "Upload to #general", and a drop that can't go whole
 says why until Got It. They wait over the text as
 tiles: a picture's preview (made off the window's thread at 240 px and
@@ -61,7 +66,7 @@ let go with its file) or a file's icon, either under the SPOILER cover
 once marked, the name and size, the spoiler button where the room has
 spoilers, and the X.
 
-A message of one's own is edited in its row (`edit.rs`), tinted with
+A message of one's own is edited in its row, tinted with
 Discord's edit tint: the text becomes a field of its own there, with the
 emoji button beside it and "escape to cancel • enter to save" under it,
 both links. The room's draft and a reply being written stay as they
@@ -74,13 +79,12 @@ field keeps vertical wheel input at its ends. Dragging a selection past the top 
 scrolls faster the farther the pointer moves, while extending the selection.
 Enter saves (the core asks whether to delete a message emptied), and Escape cancels.
 
-Over the field typed in last (`suggest.rs`), `@` suggests people and roles
+Over the field typed in last, `@` suggests people and roles
 and `#` suggests channels. Typing any part of a name or username works,
 regardless of case. Within each group, matches at the start of a name,
 username or later word come first. For example, `@bo` finds Bob and
 Status Bot before Rainbow. A `:name` word of two letters or more suggests
-the emoji whose names hold it, a server's own first
-(`icebreak_core::emoji`). Up and Down
+the emoji whose names hold it, a server's own first (`icebreak_core::emoji`). Up and Down
 light one, Tab, Enter or a click takes it, Escape closes them until the
 word is left.
 
@@ -96,15 +100,14 @@ pills, a click takes one (a file's opens the file dialog), Enter runs the
 command (or asks for a file option's file), Escape closes the list and
 then the command (at once where no list shows, emptying the composer),
 and Backspace in the empty first option puts the
-command's name back. What they show and do is the core's
-(`application/slash.rs`): the draft carries the query and each option's
+command's name back. What they show and do is the core's: the draft carries the query and each option's
 text, and `Action::Send` runs the command.
 
 The expression picker (`picker/`): in a Discord
 room the composer's GIF, sticker and emoji buttons open one panel of three
 tabs over them (498 by 486; its left edge drags it wider, up to 8 px
 right of the server rail or the window's edge, its grids following, the
-width kept in `layout.json` as `picker_width`, and a double click puts it
+width kept in `layout.toml` as `picker_width`, and a double click puts it
 back); elsewhere, and for the edit or a reaction,
 the emoji alone at the reaction popup's size (408 by 432). The emoji tab
 lists the Discord account's Favorites, its Frequently Used (for a
@@ -125,38 +128,21 @@ found few, the GIFs in a masonry of columns about 200 px wide; a click
 sends one, Shift and a click puts it in the composer, its star ("Add to
 Favorites", "Remove from Favorites") keeps it, Back goes home,
 Escape goes home and then closes, and Ctrl+G closes: the one-line search
-passes Ctrl+G on, and the window's keys hand it to `picker::gifs_key`
-first. In Trending the search stays under the title, out of sight, so
+passes Ctrl+G on, and the window's keys take it first. In Trending the search stays under the title, out of sight, so
 typing still searches, and a search, which changes the header, asks for
 the keys to stay in its field. The stickers tab lists Favorites,
 Frequently Used, every server's own (the open server's first) and
 Discord's packs in 96 px tiles; the foot names the sticker pointed at, or
 the collection on the rail. A click anywhere in the picker leaves the keys
-with its search (a press nothing in it takes comes to the frame as
-`Event::Pressed`), so typing goes on searching. The tabs share
-`picker::kit`; each holds
+with its search, so typing goes on searching. Each tab holds
 its layout while it shows and lets go of it, and of the pictures it made,
 when another shows or the picker closes, and the GIFs' and stickers'
 pictures are asked of the core only for the tiles in sight. GIF preview
 loads run four at a time. Scrolling past a tile or closing the picker cancels
 its waiting work, including a favourite waiting for a thumbnail encoder.
 Downloads already started may finish, and obsolete results are discarded.
-The core keeps the custom emoji pictures. As the grid scrolls into other
-rows (`emoji_reach`), those within three screens are asked for with
-`Action::LoadPicturesFirst`, those in sight first, and the rest let go of
-with `Action::KeepEmojiPictures`, which the root sends with every
-picture the rest of the window shows (`Request::KeepEmoji`,
-`App::pictures_shown`), so a status's or a profile's emoji stays, and
-the one just picked for a status being written or a poll's answer;
-those already asked for aren't asked for again. An animated custom emoji
-plays in its grid cell, greyed or not, from the tab's own players, which
-go with the cells that scroll out of the built rows and with the tab; the
-rail and the foot show its still. Leaving
-the tab lets go of them all the same way (the window going, with
-`Action::UnloadEmojiPictures`, as no settle follows), and opening it starts
-`Action::CacheEmojiPictures`.
 
-Over the composer is a 16 px strip of the chat's own ground (`typing.rs`),
+Over the composer is a 16 px strip of the chat's own ground,
 laid out as Discord's in a text channel, whose 24 px strip fills the 24 px
 between the last message and the box; here the list's 8 px tail is part
 of those 24 px. The list ends above the strip, so
@@ -165,18 +151,15 @@ types or not, so nothing moves as its line comes and goes. On its left is
 who else is typing, or why this account can't send when it can't. The
 typing line has three dots under the avatars, 24 px from the chat's edge,
 that pulse in turn as Discord's do (each from 80% and a third of the text
-colour to full and back in the first half of its 1.2 s), drawn in their
-own widget at twenty frames a second while they show; then, where the
+colour to full and back in the first half of its 1.2 s), drawn at twenty frames a second while they show; then, where the
 messages' text starts, the core's `typing_line` in 12 px, the names
 semibold in the text colour and the rest medium in the secondary one:
 "**Sam** is typing...", "**Sam** and **Riley** are typing...", "**A**,
 **B** and **C** are typing...", then "**Several people** are typing...".
 One to three names too long for the strip give "**Multiple people** are
-typing..." (`typing_line_short`). While nobody types there are no dots
+typing...". While nobody types there are no dots
 and no frames are asked for; while moving pictures don't play
-(`pictures::plays`) the dots stand full and still. The same dots, smaller
-and white, stand in a DM row's status dot while someone else types there
-(`typing::badge`; see [navigation](navigation.md)).
+the dots stand full and still.
 
 On the strip's right, wherever the channel has a slowmode
 (`ChatRoom::slowmode`), Discord's note by a stopwatch: "Slowmode Immune"
@@ -196,15 +179,14 @@ up ("Sending..." with Cancel on Matrix), "Not sent yet" while the
 connection is down, "Not sent" with Retry; under an answer only this
 account sees, "Only you can see this · Dismiss message".
 
-Rows are built only near the view at heights worked out ahead; once built,
-`Rows` measures them and the rows keep their real heights. While earlier
+Rows are built only near the view; once built, the rows keep their real heights. While earlier
 messages are read, the message at the view's top stays where it is as
 rows change height, new messages come, or the oldest go; sending goes
 back to the newest message.
 
 ## Apps' forms and commands
 
-An app's form (`bot_modal.rs`) shows over
+An app's form shows over
 the dimmed window: its title, then its parts in order (Markdown to read,
 a line or a paragraph to write, a select menu with its dropdown, radio
 buttons, checkboxes, a checkbox of its own, files to upload with Choose

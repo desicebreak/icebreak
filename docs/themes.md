@@ -19,18 +19,24 @@ themes are a full set of the colours of `Theme` in
 `icebreak_core::theme` (`crates/icebreak-core/src/theme.rs`), plus whether it's
 dark, which sets the scrollbars' shade and the colours worked out from the
 others. The core holds the built-in ones as `BUILT_IN` and reads custom
-themes and hex colours; `crates/icebreak-iced/src/themes.rs` makes the chosen
-one the kit's `Theme` (`crates/icebreak-iced-kit/src/theme.rs`), which every
+themes and hex colours; `crates/icebreak-rune/src/look.rs` reads the chosen
+one into the colours (`Look`) which every
 widget paints with. An installed package is read from the core theme store,
 resolved with `Package::resolve_with`, and converted at that same boundary;
 see [the client's theme](client/window.md#theme). The
-choice is kept in `layout.json` as `theme`, the theme's id, and applied
+choice is kept in `layout.toml` as `theme`, the theme's id, and applied
 before the window's first frame, and again to a window made anew. With none
 kept, the window shows Bonfire. An id Icebreak doesn't know, or a deleted
 theme's, shows Yap. The window-control command `theme ID` chooses and keeps
 one as Appearance and Themes do.
 
 ## Installed themes
+
+What the window draws of an installed package is its colours (`crates/icebreak-rune/src/look.rs`); its
+art, glass, fonts, sounds and motion, and the performance and transition
+choices that govern them, are resolved and kept by the core and the Themes
+page, and the window does not draw them yet. The sections below describe the
+package as the core resolves it.
 
 Settings → Themes reads installed packages from `<data>/themes` through
 `icebreak_core::themes::install::Themes`. Their layout ids are
@@ -46,7 +52,7 @@ settings pages have them: Applied theme (the theme's own options, people's
 content and its sounds) and Performance and motion. Settings' search finds
 them, and Appearance shows the applied theme's options in a Theme options card.
 A trial shows as a pill over Settings' foot. Try shows the package for 30
-seconds without changing `layout.json`; its banner offers **Keep** and
+seconds without changing `layout.toml`; its banner offers **Keep** and
 **Revert**, and expiry reverts automatically. A reviewed remote package can be
 tried from checked files in a private temporary folder and is installed only
 if Keep is chosen. The applied row offers **Turn off theme**, which keeps
@@ -68,9 +74,10 @@ danger colours; danger text is darkened or lightened, keeping its hue, until
 it reads at 4.5:1 on the theme's chat. Started with `--default-theme`, Icebreak shows the default
 look for that run only, keeping the theme chosen (Back offers it). A package missing its preferred dark
 variant uses its light variant. A dual-variant package's Auto choice follows
-the system's live light/dark mode without changing its persisted package id: iced's
-reading, or on Linux, where winit can't tell it, the desktop portal's
-`org.freedesktop.appearance` `color-scheme`. Until a portal answers, or where the desktop
+the system's live light/dark mode without changing its persisted package id: on
+Linux the desktop portal's `org.freedesktop.appearance` `color-scheme` (GSettings,
+GTK and `kdeglobals` where there is no portal), elsewhere the system's own. Until a
+portal answers, or where the desktop
 states no preference, as GNOME's Default style, Auto shows the dark variant.
 
 Only the themes showing (the chosen one, one on trial, the creator's
@@ -92,7 +99,7 @@ the core remains visible under **Themes that couldn't be opened**, together
 with the verification error; it is never silently treated as uninstalled.
 
 The page also keeps `theme_performance` (`full`, `balanced`, or `light`) and
-`reduce_motion` in `layout.json`. Balanced is the default. These settings are
+`reduce_motion` in `layout.toml`. Balanced is the default. These settings are
 shared by installed themes; Light still permits colours, fonts, shapes and
 spacing, while package animation is disabled. Reduce motion independently
 turns off package flourish; both choices keep the stock look's short transitions
@@ -102,7 +109,7 @@ also stills GIFs, emoji and stickers and can follow the desktop's wish (see
 [Settings](client/settings.md)); what reduces motion is
 `Layout::reduced_motion`.
 
-Resolved package metrics travel inside the kit `Theme` (`with_metrics`), so a
+Resolved package metrics travel inside the theme, so a
 theme value draws the same wherever it's copied, and a colour-only theme has
 none. Surface radii, outlines and shadows now reach the
 shared buttons, fields, composer, toggles, chips, menus, dialogs, tooltips,
@@ -114,7 +121,7 @@ the exact stock style.
 
 Spacing controls timeline message and group gaps, avatar size, chat padding,
 channel and member row heights, and the sidebar and member-pane widths. A pane
-width the person resized explicitly in `layout.json` wins over the theme's
+width the person resized explicitly in `layout.toml` wins over the theme's
 suggested width. Popup duration, curve, opening and closing style apply to the
 app's animated layers; hover and press choices apply to shared action and icon
 buttons and rail icons. Performance and Reduce motion are applied when these
@@ -135,7 +142,7 @@ and closing on its own. A place's mark (`▸`/`▾`, drawn as pixel triangles wh
 the theme keeps those glyphs) or a category's line opens and closes it; a
 place's name goes there, or, there already, opens and closes it. The place
 the window is in is open and the others closed unless changed; changes are
-kept per place in `layout.json` (`tree_open`), and going to a place opens it
+kept per place in `layout.toml` (`tree_open`), and going to a place opens it
 again. Categories fold through the stock `collapsed` state, and opening a
 channel (a click, a notification, a mention jump) unfolds its category and
 opens its folder by the one/many folder rule. A closed place or category
@@ -174,7 +181,7 @@ honoured. List-art sprite sheets follow Performance and Reduce motion just as
 surface art does. Rail tiles take their reflections and lean (see the cards
 below); magnify list motion is not applied.
 
-Package icon replacements are decoded once and flow through the kit's existing
+Package icon replacements are decoded once and flow through the existing
 glyph calls. Package app/ring sounds replace the corresponding core samples;
 menu, popup, toggle, send, reaction and theme-applied cues use the interface
 sound slots. Settings → Themes separately lets each applied package replace
@@ -185,8 +192,7 @@ built-in `theme-sounds` option still participates in its own resolved sound
 levels. `theme_transitions` keeps a separate Transitions between channels
 permission. When enabled in Full performance without Reduce motion,
 the resolved theme fade or dissolve transition is drawn over the retained
-previous chat surface. Iced 0.14 has no public live-window snapshot API, so
-the transition covers the conversation rather than the whole window. Theme art layers are decoded once, with their blur, blend and dim baked
+previous chat surface; the transition covers the conversation rather than the whole window. Theme art layers are decoded once, with their blur, blend and dim baked
 over the surface ground, and can cover, contain, stretch or tile the window, rail,
 sidebar, account, chat, header, members, aside, profile pane, call, Settings,
 menu, actions, embed, code, label, picker, toast, selected rows, cards,
@@ -200,8 +206,7 @@ declared window or chat scope. Tooltip art and glass draw over a tooltip's
 ground; tooltip art plays its frames and drift.
 Procedural scanline, LCD-grid, grain, vignette, rolling-band and flare overlays
 use the same scope and performance rules. LCD `ghost` keeps the grid but not
-the previous conversation image: capturing that image needs a renderer hook
-iced 0.14 doesn't offer, and isn't among the vendored renderer's patches yet. Declared
+the previous conversation image. Declared
 drift runs at 60 Hz in Full and 30 Hz in Balanced (heavy layers rest in
 Balanced), and rests in Light or Reduce motion. A sprite sheet that doesn't
 drift asks for a frame only when its picture changes, grain once a period, and
@@ -285,8 +290,8 @@ pattern.
 
 ## Making a theme
 
-A theme is a folder: `theme.json` and the files it names. Four commands work
-on one with no window (`crates/icebreak-iced/src/theme_cli.rs`):
+A theme is a folder: `theme.toml` and the files it names. Four commands work
+on one with no window (`crates/icebreak-rune/src/theme_cli.rs`):
 
 - `icebreak theme new NAME [--light] [--from THEME] [--author NAME] [--id ID]
   [--dir FOLDER] [--data-dir PATH]` makes `NAME`'s folder from `assets/themes/template/`, or with
@@ -294,14 +299,14 @@ on one with no window (`crates/icebreak-iced/src/theme_cli.rs`):
   one, checks it and says what to do next.
 - `icebreak --theme-dev FOLDER` shows the theme in `FOLDER` over the theme
   chosen and shows it again each time a file in it is saved (looked at twice
-  a second, two folders deep, off the window's thread). What fails the checks
+  a second, two folders deep). What fails the checks
   is logged and the look before stays, and the folder isn't checked again
   until the next save. Ctrl+Shift+T turns the dev theme off for the rest of
   the run.
 - `icebreak theme check FOLDER [--marketplace]` prints the checks an install
   runs, and with `--marketplace` those for a listing, and on a pass the
   `sha256` a catalog entry pins. A theme gets into the marketplace with a pull
-  request adding its entry to `catalog.json` in
+  request adding its entry to `catalog.toml` in
   [yapfast/themes](https://github.com/yapfast/themes), whose README says how.
 - `icebreak theme install FOLDER [--data-dir PATH]` installs a checked local
   folder into the store, as Add from URL does a repository's.
@@ -356,7 +361,7 @@ over restores the recipe that opened. Colours offers up to five of the newest
 pictures from Pictures and its Wallpapers folders beside the file chooser.
 Every draft is resolved through the same
 temporary package registry as installed themes, so colours, shapes, fonts,
-picture art and glass preview across the iced window immediately without
+picture art and glass are resolved as an installed theme's are, without
 becoming a saved theme.
 
 Save writes the creator recipe and package folder, keeps the custom theme and
@@ -365,13 +370,13 @@ licence, picture and fonts. The person remains responsible for permission to
 share pictures and imported fonts. Cancel, leaving Themes or closing settings
 shows the theme from before and removes the draft. The separate Colour editor
 keeps the earlier palette-only workflow: each colour's swatch opens a
-`ColourPad` card under it (keeping any alpha on `#rrggbbaa` tokens), and its
+colour pad under it (keeping any alpha on `#rrggbbaa` tokens), and its
 hex field accepts `#rgb`, `#rrggbb` or `#rrggbbaa` and marks anything else. A saved theme's card has a
 pencil that opens it again to rename, change or delete it; deleting the chosen
 one shows Yap. Closing the window to the
 [tray](tray.md) closes Settings, so it drops the unsaved edit too.
 
-`layout.json` keeps them in `custom_themes`, in the order Appearance shows
+`layout.toml` keeps them in `custom_themes`, in the order Appearance shows
 them after the built-in ones and Themes shows them under Your themes:
 
 ```json
@@ -396,7 +401,7 @@ colours follow theirs: the pill the text, the header the chat, whose ground
 then shows under the header as it does for every built-in theme. The colour
 editor lists them after the other colours; while one isn't set, its field
 shows the colour it follows and moves with it, so a new chat moves the
-header and a new text the pills. `layout.json` keeps one only once it's
+header and a new text the pills. `layout.toml` keeps one only once it's
 set, so a theme saved before they existed, or one that never set them,
 draws as before. Exported (`icebreak theme export`), and in a theme's
 folder, they're written by those package names, over any the folder gives.
@@ -482,8 +487,8 @@ on it), red `--control-critical-primary-background-default` (#d22d39), live
 no Discord name or logo.
 
 A few things that Discord's client draws off its palette, Bonfire draws in
-the inks measured from it (`Theme::bonfire` in the core, `bonfire` on the
-kit's theme): a mention's text, the channel list's names and glyphs, a
+the inks measured from it (`Theme::bonfire` in the core, `bonfire` on
+the window's look): a mention's text, the channel list's names and glyphs, a
 message's time, the header's search box and the Jump to present pill. A
 custom theme made from Bonfire keeps them while its link colour is
 Bonfire's; every other theme draws those from its own colours.
@@ -508,9 +513,9 @@ export`). The editor owns the window's colours while it is open, so a file
 picked meanwhile (the picker can outlast opening the editor) is turned away
 with a note.
 
-A theme file is JSON, the format `layout.json` already uses for a custom
+A theme file is JSON, the format `layout.toml` already uses for a custom
 theme, so there is nothing new to learn or parse, and people can edit one in
-any text editor. It is named after the theme, `Plum.icebreak-theme.json`; the
+any text editor. It is named after the theme, `Plum.icebreak-theme.toml`; the
 picker lists every `.json` file, so a renamed file loads as well.
 
 ```json
@@ -524,9 +529,9 @@ picker lists every `.json` file, so a renamed file loads as well.
 }
 ```
 
-It differs from a custom theme in `layout.json` in two ways. `format` and
+It differs from a custom theme in `layout.toml` in two ways. `format` and
 `version` come first: a file without `"format": "icebreak-theme"` is turned
-away, so that no other JSON, `layout.json`'s own entries included, loads as
+away, so that no other JSON, `layout.toml`'s own entries included, loads as
 a theme by accident, and one with a higher `version` than the app knows is
 turned away with a note to update. `version` grows only for a change an older
 Icebreak would read wrongly; a colour added later doesn't need it, as a missing
@@ -534,11 +539,11 @@ colour takes the base's. And there is no `id`: Icebreak gives the imported
 theme the next free `custom:` id, so importing a file twice makes two themes
 and a shared file never collides with the reader's.
 
-Reading follows the same rules as `layout.json`. A colour that is missing or
+Reading follows the same rules as `layout.toml`. A colour that is missing or
 isn't a colour takes the base's value, and a name Icebreak doesn't know is
 ignored, so a file from a newer or older version loads; the note after the
 import counts the colours that weren't colours. A `pill` or `header` the
-file names is the theme's own part, as in `layout.json`; one it doesn't name
+file names is the theme's own part, as in `layout.toml`; one it doesn't name
 follows the theme's colour. A file with no colour name
 Icebreak knows isn't a theme, and is turned away. The name loses control
 characters and stops at 48 characters; a file without one imports as
@@ -555,47 +560,21 @@ it gave ("Regular, Bold Italic") and a Remove button. Choosing again adds to
 the files already loaded, and Reset to default removes them all and goes back
 to DM Sans. The monospace code font and the emoji font are not changed.
 
-The window draws every text in the family named DM Sans, so the files' faces
-are put in the font database under that name, not the names the files carry
-(the weights of one typeface often have a family name each), and DM Sans's own
-faces leave it while they're in. cosmic-text then picks the face for a bold or
-italic request through fontdb's query, from the weight and style each file
-declares in its own tables, so a family given as one file per weight and a
-variable font both work; a variable font is one face, drawn at each weight
-the text asks for, as DM Sans is. A weight the files don't have takes the
-nearest one they do, and without an italic file emphasis draws upright; neither
-is synthesised.
+The files are read on a thread and registered with Rune (`Tx::add_font`), then
+put in front of Rune's sans family (`Tx::set_font_families`, ending in DM
+Sans for the glyphs a file lacks), so the whole window changes at once,
+with no restart (`crates/icebreak-rune/src/apply.rs`).
 
-While the files are loaded they also stand in for the body face an installed
-theme brings: its colours and other faces stay, and Reset to default
-gives its body face back.
+The formats are TrueType and OpenType (TTF, OTF), collections (TTC) and WOFF.
+WOFF2 isn't supported, and says so in the list. A file is told by its first
+four bytes, not its extension. A file that isn't a font, or gives no face, is
+refused with a short reason and isn't kept. Rune keeps the registered bytes in
+memory and has no way to unregister them, so removing a file frees nothing until
+the next start. At most 64 files load.
 
-The formats are TrueType and OpenType (TTF, OTF), collections (TTC, which
-register all of their faces) and WOFF. WOFF2 isn't supported, and says so in
-the list. A file is told by its first four bytes, not its extension. A file
-that isn't a font, or gives no face, is refused with a short reason and isn't
-kept. TTF, OTF and TTC files are memory-mapped by fontdb, not read, so loading
-costs no heap and the operating system pages in the glyphs that draw. A WOFF
-file's tables are compressed, so it is unwrapped into a TrueType or OpenType
-font in memory (`crates/icebreak-iced-kit/src/woff.rs`) and the compressed file
-is released; that is the only copy a font makes. At most 64 files load.
-
-`layout.json` keeps the files in `ui_font_files`, as absolute paths in the
+`layout.toml` keeps the files in `ui_font_files`, as absolute paths in the
 order they were added. They are loaded at startup, before the window opens. A
 path that is missing or isn't a usable font is skipped with a note under the
 list, the rest are used, and when none loads DM Sans stays. A missing file
 stays saved, in case its drive comes back; a file refused when chosen is not
 saved.
-
-Changing the files takes the earlier set's faces out of the font database and
-puts the new set in, then moves the font system's version so iced shapes all
-its text again (`fonts::shape_again`); the timeline's rows are measured again,
-as when the message text size changes. The text engine's cached fonts of the
-faces taken out are let go then too (`forget_removed_fonts`, patch 4 in
-`vendor/cosmic-text/README.icebreak.md`), with the files' mappings and an
-unwrapped WOFF's memory.
-
-Known limitation: the text keeps the sizes the window's design gives it, so a
-font with large or small proportions reads larger or smaller than DM Sans
-does, and the emoji font's vertical metrics are tuned to DM Sans, so emoji can
-sit a little high or low against the text of a font with other proportions.

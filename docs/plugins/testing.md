@@ -33,7 +33,7 @@ in memory at load, and calls each export function in the returned table.
 | `spin_hook.luau` | Activates, then never leaves `yf_hook` | A `deadline` fault, the chain answering without it, and a helper still serving — M4's second |
 
 `testing/plugins/showcase/` is a plugin to install whole, from a folder:
-`plugin.luau`, `icebreak-plugin.json`, and a sound and a picture under `assets`.
+`plugin.luau`, `icebreak-plugin.toml`, and a sound and a picture under `assets`.
 Its commands send `audio.play` with its own asset, `files.save`, `voice.state`
 and `assets.list`, and its `yf_decorate` answers a line, two marks and a card.
 `e2e.rs` runs it through the real helper
@@ -166,7 +166,7 @@ repository are both made on disk, read through `file://`, and the catalog is
 checked entry by entry while the install is compared with the entry that listed
 it.
 
-The Settings → Plugins page itself is checked in `src/ui/tests.rs`: binding the
+The Settings → Plugins page itself is checked in `crates/icebreak-rune/src/tests/plugins.rs`: binding the
 window gives the page the runtime, and a view handed over while it is open is
 what it draws.
 

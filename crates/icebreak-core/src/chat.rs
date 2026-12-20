@@ -1659,6 +1659,8 @@ pub enum Searched {
 pub struct Topic {
     pub body: String,
     pub mentions: Vec<crate::mention::Mentioned>,
+    /// Where the body shows mentions, emoji and times in place of tags.
+    pub marks: Vec<crate::rich::Mark>,
     pub emoji: Vec<CustomEmoji>,
 }
 
@@ -2420,6 +2422,9 @@ pub struct ChatMessage {
     pub cards: Vec<Card>,
     /// Who and what the body mentions, which it links to.
     pub mentions: Vec<crate::mention::Mentioned>,
+    /// Where the body shows a mention, an emoji or a time in place of the tag
+    /// the network wrote; see [`crate::rich::Mark`].
+    pub marks: Vec<crate::rich::Mark>,
     /// The Discord custom emoji its body and reactions show.
     pub emoji: Vec<CustomEmoji>,
     pub can_reply: bool,
@@ -6581,7 +6586,7 @@ pub fn notification_text(markdown: &str) -> String {
 /// account linked on this device.
 pub fn can_restore(root: &std::path::Path) -> bool {
     #[cfg(feature = "matrix")]
-    return root.join("active.json").exists();
+    return root.join("active.toml").exists();
     #[cfg(all(not(feature = "matrix"), feature = "discord"))]
     return {
         let _ = root;

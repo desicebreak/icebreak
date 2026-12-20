@@ -2,8 +2,7 @@
 
 Settings → Plugins is section 10 of the settings screen. It exists only in a
 build of the `plugins` Cargo feature, which is on by default: without it,
-Settings doesn't list the page. The page is behind an `if` in
-`ui/icebreak.slint`, so it costs nothing until it's opened.
+Settings doesn't list the page.
 
 The plugin system opens itself: a session starting opens it, and so does any
 request from the page, so installing a plugin with nothing running installs it
@@ -15,13 +14,13 @@ conversations and the plugins a person installed aren't part of them.
 It has four tabs at the top:
 
 - **Marketplace**: a search field with the list/cards switch beside it (the
-  switch the Themes page has, kept in `layout.json` as `plugin_market_cards`),
+  switch the Themes page has, kept in `layout.toml` as `plugin_market_cards`),
   the count with a **Tags** dropdown and a **Sort by** dropdown, as the Installed
   tab has them, and the registry's plugins (its themes, `kind: "theme"`,
   aren't listed here). Tags is the plugins' tags and categories as one list,
   each with how many carry it and a checkbox: several can be on at once, a plugin
   shows when it has any of them, those on lead the list under a Clear row, and
-  the button says how many are on (`Tags · 2`); they are kept in `layout.json`
+  the button says how many are on (`Tags · 2`); they are kept in `layout.toml`
   (`plugin_market_tags`). Sort by is Name, Author or Fewest permissions
   (`plugin_market_sort`). Rows are the default, one line of the page each: the
   plugin's icon, its name with who made it and its tags beside it, one line of
@@ -44,7 +43,7 @@ It has four tabs at the top:
   plugin is on, *Something not working right?* with **Turn all plugins off**
   ([safe mode](#safe-mode)); once pressed, *All plugins were turned off*
   names the ones that were on, with **Turn them back on**. Then a row per plugin: the
-  kit's `form::switch` under its name and
+  switch under its name and
   description, which takes effect at once, its version and status (*Idle*,
   *Running*, *Suspended: ran out of memory*), *UPDATE 1.0 to 1.2* with what
   the registry says changed when there is one, and its buttons: **Update** then
@@ -62,7 +61,7 @@ It has four tabs at the top:
   are on ([below](#devtools)), and Uninstall, which asks whether to delete its
   data too. Below the rows, the memory the plugins use while the helper runs.
 - **Add from URL**: a git repository's address and *Find plugin*. Progress and
-  errors are said plainly, as *That repository has no icebreak-plugin.json.*
+  errors are said plainly, as *That repository has no icebreak-plugin.toml.*
 - **Advanced**: local plugin installation, development folders, the memory
   budget and idle eviction, and **Skip the review for plugins that ask for
   nothing risky** (off; `plugin_skip_review`): a marketplace plugin that asks
@@ -162,7 +161,7 @@ one — a module on its own would be a plugin nothing could call, which is exact
 what a person installing one would then spend an hour puzzling over.
 
 What it becomes is installed and **off**: the row then offers the switch, and the
-store's `lock.json` is what remembers that the person turned it on.
+store's `lock.toml` is what remembers that the person turned it on.
 
 ## A plugin's own settings
 
@@ -207,6 +206,12 @@ a letter, up to 64 bytes, each once), a `type`, a one-line `label` of up to
 | `heading` | | None: it holds no value | A heading over the settings after it, with its description |
 | `widget` | | None: it holds no value | What the plugin draws |
 
+The window draws a `heading` as a heading, a `bool` as a switch, a `select` as
+a row of its options, a `widget` as the plugin's drawing, and `string`,
+`text`, `number`, `integer`, `slider` and `color` as text fields; a `list` and
+a `person`, `channel`, `server` or `role` show *Managed via plugin* until the
+window has their controls.
+
 A default, given or not, must suit the setting's own rules. `pattern` is a
 regular expression of up to 256 bytes that a whole non-empty value must
 match; an empty value always may be, so a list's new row can start empty.
@@ -235,8 +240,8 @@ it a widget tree, the form shows *The plugin draws this while it runs.*
 
 `Schema::defaults` gives each setting's default, and `Values::to_json` the
 values as an object by key, a list as an array of objects, which is what
-`settings.json` holds and `settings.get` will give the plugin. Each plugin's
-values are kept in `data/<id>/settings.json` under the plugins' folder,
+`settings.toml` holds and `settings.get` will give the plugin. Each plugin's
+values are kept in `data/<id>/settings.toml` under the plugins' folder,
 `<data>/plugins`, where `<data>` is Icebreak's data folder or `--data-dir`.
 
 `settings::load` reads one plugin's file, of up to 1 MiB, and keeps each
@@ -250,7 +255,7 @@ A `Store` writes values on a thread of its own, so the interface never waits
 on the disk. `save` hands it a plugin's values; it writes them once 500 ms
 pass without another change, or 3 s after the first while changes keep
 coming, and only if the file would change, to a temporary file in the same
-folder that is then renamed over `settings.json`. The thread starts with the
+folder that is then renamed over `settings.toml`. The thread starts with the
 first change and ends after 30 s of none, and dropping the store writes what
 waits.
 
@@ -284,18 +289,11 @@ restarts, and nothing is kept for an instance that isn't running: the next one
 reads the values with `settings.get`, which answers what the person set.
 Uninstalling with *delete its data* removes the file with the plugin's storage.
 
-In the [window](../../crates/icebreak-iced/src/settings/pages/plugins.rs),
-each list entry has a numbered row with **Move up**, **Move down** and
-**Remove** where available. Labels stay above the fields, with switches
-grouped below. The two columns stack when space is tight. **Add** puts a
-new row at the end. **Reset to defaults** asks first, as it resets all rows.
-
-Single-line fields, including those in a list, save after a pause in typing.
-Pressing Enter, editing another field, using a button or switch in the form,
-or leaving the page saves the current edit immediately. A row moves with
-its edits. A refused value stays in the field with the reason below it,
-and the plugin keeps the last valid value. Multi-line text has a **Save**
-button. Switches, sliders and drop-downs take effect immediately.
+In the [window](../../crates/icebreak-rune/src/view/settings/plugins/detail.rs),
+a plugin's form draws its settings and widget settings. A list, a pick and a
+heading show *Managed via plugin* in place of a field. A
+refused value stays in the field with the reason below it, and the plugin keeps
+the last valid value.
 
 The plugin draws a `widget` setting with the same widgets it uses in a slot.
 The page sends interactions back to the plugin as `Request::SettingWidget`
@@ -321,7 +319,7 @@ drawn the page shows its `settings` form instead, saying so.
 The values are Icebreak's, not the plugin's: **a cell whose id is one of its
 settings' keys is that setting.** It shows the saved value (`Local::bound`), and
 using it changes the setting exactly as the form does (`Request::Setting`), so
-it is checked, kept in `settings.json`, refused with the reason under the page,
+it is checked, kept in `settings.toml`, refused with the reason under the page,
 and told to the running plugin with `settings.on_change`. A toggle bound to a
 `bool` saves `true` or `false`; any other cell saves its text, which the setting
 parses as its own type. Any other cell goes to the plugin as a slot's cell
@@ -345,7 +343,7 @@ this session: its share of one processor core over the last ten seconds and the
 memory its instance holds (*0.4% processor · 3.3 MiB*). **Sort by** beside the
 count orders each group (on, then off) by name, by processor time in the last
 ten seconds, by memory, or by processor time since Icebreak started, the most
-first; the choice is kept in `layout.json` (`plugin_sort`). A plugin over either
+first; the choice is kept in `layout.toml` (`plugin_sort`). A plugin over either
 mark is **HEAVY** on its row, in the warning tone, with what it took, and the
 count says how many are ("12 installed · 1 heavy"). The marks are the Advanced
 tab's *Heavy plugins*: 5% of a core and 64 MiB until changed, each from a few
@@ -432,7 +430,7 @@ session's and isn't counted.
 What a plugin draws looks as Icebreak's own does: no caption over it. Each
 surface names its plugin on hover instead ([the interface](interface.md#slots)).
 Settings → Plugins → Advanced → Look has **Name the plugin over what it draws**,
-off until turned on and kept in `layout.json` (`plugin_credits`): on, a small
+off until turned on and kept in `layout.toml` (`plugin_credits`): on, a small
 *Name plugin* line sits over a plugin's drawings under messages, its notices,
 dialogs, picker tabs and the parts it replaces, and *Styled by Name* under words
 it styled. **Plugin rows in a menu** (`plugin_menu_rows`, 6 unless chosen; 3, 4,
@@ -443,7 +441,7 @@ in a menu pins it, `plugin_menu_pins`) with Unpin.
 ## Devtools
 
 Settings → Plugins → Advanced has **Plugin devtools**, off until turned on and
-kept in `layout.json` (`plugin_devtools`). While they're on, each plugin's page
+kept in `layout.toml` (`plugin_devtools`). While they're on, each plugin's page
 shows, under *Devtools*:
 
 - what it used: the processor time its code took in the helper, the host calls it
@@ -472,13 +470,10 @@ clock elsewhere) and reports each plugin's total at most once a second
 
 `crates/icebreak-plugins/src/page.rs` holds what the page shows, `View`,
 what it asks for, `Request`, and the plain words for capabilities, statuses
-and fetch errors. `ui/plugin_settings.slint` draws the page from the
-`PluginPage` global, and `src/ui/plugin_settings.rs` fills that global from a
-`View` and turns the page's callbacks into requests.
-The plugin runtime is the page's `Source`, and `src/ui/plugin_settings.rs`
-implements it over the application: `plugin_settings::attach` gives it to the
-page while the window is built, and `plugin_settings::set_view` hands it a fresh
-`View` whenever one moves, which redraws the page if it's open.
+and fetch errors. `crates/icebreak-rune/src/view/settings/plugins/` draws the
+page from a `View` and turns the page's buttons into requests, which the
+window sends to the application (`Client::plugins_page_request`); the window
+keeps a fresh `View` whenever one moves, which redraws the page if it's open.
 
 The `View` itself is built in `crates/icebreak-plugins/src/view.rs` from the
 registry, the store's lock file and the grant file: a copy, taken when the page

@@ -26,6 +26,13 @@ pub fn is_scheme(scheme: &str) -> bool {
     scheme.eq_ignore_ascii_case(SCHEME)
 }
 
+/// Whether a theme's text is the old JSON form: Yapfast's themes were JSON
+/// (`theme.json`, and a shared `.json` file), Icebreak's are TOML, which never
+/// starts with `{`.
+pub fn is_json(text: &str) -> bool {
+    text.trim_start().starts_with('{')
+}
+
 /// What a theme file written by Yapfast calls its `format`.
 pub const THEME_FORMAT: &str = "yapfast-theme";
 

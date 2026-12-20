@@ -2,8 +2,8 @@
 //! entry verifier. Each caller decides which repositories it may read.
 
 /// The file at the repository's root that says what it lists.
-pub const INDEX: &str = "index.json";
-/// The folder the per-plugin entry files sit in, one `<id>.json` each.
+pub const INDEX: &str = "index.toml";
+/// The folder the per-plugin entry files sit in, one `<id>.toml` each.
 pub const ENTRIES: &str = "plugins";
 /// The folder the icons sit in, one `<id>.webp` each.
 pub const ICONS: &str = "icons";
@@ -13,11 +13,11 @@ pub const ICON_SIDE: u32 = 128;
 /// An icon is at most 24 KiB (`docs/plugins/marketplace.md`).
 pub const ICON_BYTES: usize = 24 << 10;
 
-/// The id an entry's file names: `plugins/com.example.word-filter.json` is
+/// The id an entry's file names: `plugins/com.example.word-filter.toml` is
 /// `com.example.word-filter`.
 pub fn id_of(file: &str) -> Option<&str> {
     let name = file.rsplit('/').next()?;
-    let id = name.strip_suffix(".json")?;
+    let id = name.strip_suffix(".toml")?;
     (!id.is_empty()).then_some(id)
 }
 

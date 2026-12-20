@@ -227,7 +227,7 @@ impl Application {
         if !message.can_edit || !self.state.can_write_in(&room) {
             return vec![];
         }
-        let text = mention::as_typed(&message.body, &message.mentions);
+        let text = message.body.clone();
         #[cfg(feature = "plugins")]
         self.cancel_held_edit();
         self.state.edit = Some(Editing {

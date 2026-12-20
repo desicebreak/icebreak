@@ -24,6 +24,12 @@ pub fn reserved(letters: &str) -> bool {
     letters.contains("yapfast")
 }
 
+/// Whether a manifest's text is the old JSON form: Yapfast's manifest was JSON,
+/// and a plugin kept under its file name still is. TOML never starts with `{`.
+pub fn is_json(text: &str) -> bool {
+    text.trim_start().starts_with('{')
+}
+
 /// The manifest in `folder`: the current one, or the old name's file when only
 /// that is there. With neither, the current name, for the error to name.
 pub fn manifest_in(folder: &Path, current: &str) -> PathBuf {
@@ -48,17 +54,26 @@ mod tests {
     }
 
     #[test]
+    fn a_manifest_in_the_old_json_form_is_still_read() {
+        let text = r#"{ "api": 1, "id": "com.example.old", "name": "Old", "version": "1.0.0", "entry": "plugin.luau" }"#;
+        assert!(is_json(text));
+        assert!(!is_json("api = 1\nid = \"com.example.old\"\n"));
+        let manifest = crate::PluginManifest::parse(text).expect("the old form reads");
+        assert_eq!(manifest.name, "Old");
+    }
+
+    #[test]
     fn the_old_manifest_name_is_found_when_it_is_the_only_one() {
         let folder = folder("manifest");
-        let current = folder.join("icebreak-plugin.json");
-        assert_eq!(manifest_in(&folder, "icebreak-plugin.json"), current);
+        let current = folder.join("icebreak-plugin.toml");
+        assert_eq!(manifest_in(&folder, "icebreak-plugin.toml"), current);
         std::fs::write(folder.join(MANIFEST_FILE), "{}").unwrap();
         assert_eq!(
-            manifest_in(&folder, "icebreak-plugin.json"),
+            manifest_in(&folder, "icebreak-plugin.toml"),
             folder.join(MANIFEST_FILE)
         );
         std::fs::write(&current, "{}").unwrap();
-        assert_eq!(manifest_in(&folder, "icebreak-plugin.json"), current);
+        assert_eq!(manifest_in(&folder, "icebreak-plugin.toml"), current);
         let _ = std::fs::remove_dir_all(&folder);
     }
 

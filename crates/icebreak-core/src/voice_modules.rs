@@ -2,7 +2,7 @@
 //! patched voice modules for Discord's app offer: a stereo microphone, the
 //! Opus bitrate, a boost before anything else, and a raw microphone that
 //! skips all of Icebreak's processing. One [`Modules`] holds them, kept in
-//! `layout.json` under `voice_modules`, so whatever reads Icebreak's settings
+//! `layout.toml` under `voice_modules`, so whatever reads Icebreak's settings
 //! (the window, a plugin) reads them in one place; [`get`] is what calls use
 //! now.
 

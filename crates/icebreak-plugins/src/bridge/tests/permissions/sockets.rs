@@ -94,7 +94,11 @@ fn an_endpoint_listens_on_loopback_behind_its_token_and_hands_requests_to_the_pl
 #[test]
 fn a_socket_opens_carries_bytes_and_closes_behind_the_powerful_gates() {
     let directory = tempfile::tempdir().expect("a directory");
-    let plugin = powerful_plugin(directory.path(), &["net.socket"], r#","socket-local":true"#);
+    let plugin = powerful_plugin(
+        directory.path(),
+        &["net.socket"],
+        r#", "socket-local" = true"#,
+    );
     let (wake, _notices) = notice_channel();
     let shared = shared(directory.path(), wake);
     shared.powerful.set_enabled(true).expect("saved");
@@ -223,7 +227,11 @@ fn switching_off_powerful_plugins_disconnects_a_socket_without_a_listener() {
     use tokio::io::AsyncReadExt;
 
     let directory = tempfile::tempdir().unwrap();
-    let plugin = powerful_plugin(directory.path(), &["net.socket"], r#","socket-local":true"#);
+    let plugin = powerful_plugin(
+        directory.path(),
+        &["net.socket"],
+        r#", "socket-local" = true"#,
+    );
     let (wake, _notices) = notice_channel();
     let mut bridge = bridge(directory.path(), wake);
     bridge.set_powerful_enabled(true).unwrap();

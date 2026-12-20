@@ -197,6 +197,9 @@ pub fn check() -> Result<()> {
             _ => Ok(()),
         };
     }
+    if crate::token_store::installed().is_some() {
+        return Ok(());
+    }
     match InFile::chosen() {
         Some(file) => file.items().map(drop),
         None => named(SERVICE, INDEX).map(drop),
@@ -208,7 +211,7 @@ pub fn check() -> Result<()> {
 static TEST_IN_FILE: AtomicBool = AtomicBool::new(false);
 
 /// Keeps the logins in a file from now on, as the person chose where linking
-/// said no keyring is running: `discord-logins.json` in Icebreak's data
+/// said no keyring is running: `discord-logins.toml` in Icebreak's data
 /// folder, which only their user reads. The file being there is the choice,
 /// so it holds across restarts, and through a keyring installed since.
 pub fn keep_in_file() -> Result<()> {
@@ -238,7 +241,7 @@ pub fn kept_in_file() -> bool {
     InFile::chosen().is_some()
 }
 
-/// The credentials in one JSON file, by name, that only the person's user
+/// The credentials in one TOML file, by name, that only the person's user
 /// reads: what a Linux desktop without a keyring keeps them in, once chosen.
 struct InFile(PathBuf);
 
@@ -272,12 +275,12 @@ impl InFile {
                 );
             }
         }
-        let bytes =
-            std::fs::read(&self.0).context("could not read the file your login is kept in")?;
-        if bytes.is_empty() {
+        let text = std::fs::read_to_string(&self.0)
+            .context("could not read the file your login is kept in")?;
+        if text.trim().is_empty() {
             return Ok(HashMap::new());
         }
-        serde_json::from_slice(&bytes).context("the file your login is kept in is damaged")
+        toml::from_str(&text).context("the file your login is kept in is damaged")
     }
 
     /// Writes `items` in its place whole: a new file, readable by its owner
@@ -286,7 +289,8 @@ impl InFile {
         let folder = self.0.parent().context("Icebreak has no data folder")?;
         let mut file = tempfile::NamedTempFile::new_in(folder)
             .context("could not make the file your login is kept in")?;
-        file.write_all(&serde_json::to_vec(items)?)
+        let text = toml::to_string_pretty(items)?;
+        file.write_all(text.as_bytes())
             .and_then(|()| file.as_file().sync_all())
             .context("could not write the file your login is kept in")?;
         file.persist(&self.0)
@@ -321,6 +325,23 @@ trait Vault {
     fn read(&self, name: &str) -> Result<Option<String>>;
     fn write(&self, name: &str, value: &str) -> Result<()>;
     fn delete(&self, name: &str) -> Result<()>;
+}
+
+/// The store the app installed, where the OS has none `keyring` reaches.
+struct Installed(&'static dyn crate::token_store::Secrets);
+
+impl Vault for Installed {
+    fn read(&self, name: &str) -> Result<Option<String>> {
+        self.0.read(name)
+    }
+
+    fn write(&self, name: &str, value: &str) -> Result<()> {
+        self.0.write(name, value)
+    }
+
+    fn delete(&self, name: &str) -> Result<()> {
+        self.0.delete(name)
+    }
 }
 
 mod carried;
@@ -442,6 +463,8 @@ fn with_vault<T>(run: impl FnOnce(&dyn Vault) -> Result<T>) -> Result<T> {
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     if crate::client::test_server().is_some() {
         run(test_vault())
+    } else if let Some(store) = crate::token_store::installed() {
+        run(&Installed(store))
     } else if let Some(file) = InFile::chosen() {
         run(&file)
     } else {
@@ -831,7 +854,7 @@ pub(crate) fn cache_key() -> Result<crate::cache::Key> {
     }
     // Without a keyring the key is in the file with the logins, beside what
     // it encrypts: the files are then as private as that one, no more.
-    if InFile::chosen().is_some() {
+    if InFile::chosen().is_some() || crate::token_store::installed().is_some() {
         return with_vault(|vault| {
             if let Some(key) = vault
                 .read(CACHE_KEY)?
@@ -940,6 +963,46 @@ mod tests {
             "could not save the login",
         );
         assert_eq!(other.to_string(), "could not save the login");
+    }
+
+    /// Secrets in a map, as the app's own store keeps them.
+    #[derive(Default)]
+    struct Mine(Memory);
+
+    impl crate::token_store::Secrets for Mine {
+        fn read(&self, name: &str) -> Result<Option<String>> {
+            self.0.read(name)
+        }
+        fn write(&self, name: &str, value: &str) -> Result<()> {
+            self.0.write(name, value)
+        }
+        fn delete(&self, name: &str) -> Result<()> {
+            self.0.delete(name)
+        }
+    }
+
+    #[test]
+    fn a_store_the_app_brings_keeps_the_logins() {
+        let mine: &'static Mine = Box::leak(Box::default());
+        let vault = Installed(mine);
+        let first = login("100000000000000001", "a.b");
+        link(&vault, &first, true, Some(Origin::Pasted)).unwrap();
+        assert_eq!(ids(&vault), ["100000000000000001"]);
+        // What went through it is in the app's store, under the same names.
+        assert!(
+            Vault::read(&mine.0, &account_name("100000000000000001"))
+                .unwrap()
+                .is_some()
+        );
+        assert_eq!(
+            read_saved(&vault, "100000000000000001")
+                .unwrap()
+                .unwrap()
+                .token,
+            first
+        );
+        forget_in(&vault, "100000000000000001").unwrap();
+        assert!(ids(&vault).is_empty());
     }
 
     #[test]

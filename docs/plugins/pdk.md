@@ -1,7 +1,7 @@
 # Writing a plugin
 
 A plugin is a [Luau](https://luau.org/) source file (`plugin.luau`) and a
-manifest (`icebreak-plugin.json`). No compiler toolchain, cross-target, or build
+manifest (`icebreak-plugin.toml`). No compiler toolchain, cross-target, or build
 step is needed: Icebreak reads the `.luau` file directly, compiles it to Luau
 bytecode in memory (~0.5 ms), and runs each active plugin inside its own
 sandboxed Luau VM.
@@ -32,12 +32,12 @@ cargo generate --git https://github.com/desicebreak/icebreak.git pdk \
 The same template works locally as `cargo generate --path pdk` from a checkout.
 Install the generated folder with **Settings → Plugins → Advanced → Load
 development folder** and type `/hello`. Saving `plugin.luau` or
-`icebreak-plugin.json` reloads the plugin automatically within a second.
+`icebreak-plugin.toml` reloads the plugin automatically within a second.
 
 ## The manifest, checked as you type
 
 To catch misspelled keys as you type, configure your editor to validate
-`icebreak-plugin.json` against
+`icebreak-plugin.toml` against
 [`schemas/icebreak-plugin.schema.json`](../../schemas/icebreak-plugin.schema.json).
 You can also put the schema's raw URL in the manifest's `"$schema"` field.
 Icebreak ignores that field.
@@ -112,7 +112,7 @@ return M
 ```
 
 `plugin.luau` beside the manifest is what `"entry"` names in
-`icebreak-plugin.json`, and what an install copies into the store.
+`icebreak-plugin.toml`, and what an install copies into the store.
 
 ## Host globals
 

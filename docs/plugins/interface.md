@@ -26,10 +26,10 @@ parts, buttons and names again. What the plugins still on drew stays drawn.
 For trying a manifest without installing it, `ICEBREAK_PLUGINS_DIR` names a
 folder that a build with plugins reads beside the store's plugins, ahead of
 them: one subfolder each, with its
-`icebreak-plugin.json`, in the order of the subfolders' names, which is the order
+`icebreak-plugin.toml`, in the order of the subfolders' names, which is the order
 their changes win in. Nothing of it is installed and no module of it runs, so it
 is the loop for trying a manifest's changes of Icebreak's own interface, and a
-`slots.json` beside the manifest for trying what a plugin would draw. A manifest
+`slots.toml` beside the manifest for trying what a plugin would draw. A manifest
 that can't be used is skipped and logged, and so is each change refused; run
 with `ICEBREAK_LOG=info` to see them.
 [`testing/plugins`](../../testing/plugins) has examples:
@@ -45,13 +45,16 @@ keeps it.
 
 ## The manifest's interface changes
 
-The iced window applies everything below: the menu rows a manifest adds, its
-rail items and its header buttons, and `ui`'s colours, its hidden and replaced
-parts, its hidden, relabelled and moved menu rows, and every size, with the
-limits a theme has ([In the window](#in-the-window)).
+The window draws what a plugin puts in its slots, its settings page,
+toasts, dialogs and overlay, and Settings → Plugins
+([In the window](#in-the-window), `crates/icebreak-rune/src/plugins/`). The
+manifest's menu rows, rail items, header buttons and `ui` changes (colours,
+hidden and replaced parts, relabelled and moved menu rows, sizes) are read,
+checked and kept by the core, and the window doesn't apply them yet; the
+sections below describe them as the core takes them.
 
 [`crates/icebreak-plugins/src/lib.rs`](../../crates/icebreak-plugins/src/lib.rs)
-reads a manifest, `icebreak-plugin.json`. It's strict JSON, and must name
+reads a manifest, `icebreak-plugin.toml`. It's strict TOML, and must name
 `"api": 1`, a reverse-DNS `id` and a `name` of up to 48 characters, on one
 line, with no character that hides or turns text around, and not spelling
 "Icebreak" (`crates/icebreak-plugin-api/src/text.rs`). The
@@ -93,9 +96,9 @@ rest, in words a plugin's page can show:
   `header_buttons` need no capability.
 - **Rail items and header buttons** are the plugin's own: a `label` of 1 to 64
   characters and an `action`, drawn at the foot of the server rail
-  ([`rail.rs`](../../crates/icebreak-iced/src/rail.rs)) once the iced window
+  ([`rail/mod.rs`](../../crates/icebreak-rune/src/view/rail/mod.rs)) once the window
   draws them, and at the end of the conversation's header
-  ([`header.rs`](../../crates/icebreak-iced/src/header.rs)). Choosing one is a
+  ([`header.rs`](../../crates/icebreak-rune/src/view/header.rs)). Choosing one is a
   menu row's path exactly: the action goes to the runtime as `Input::Menu`,
   with the open conversation as its target.
 - **Menu rows** are named by `target` and the row's id. `target` is a closed
@@ -141,7 +144,7 @@ rest, in words a plugin's page can show:
   is skipped with *this part no longer exists*; one naming something no
   plugin can touch, such as `composer.send` or anything under `call.`, is
   refused as such.
-- **Colours** are the token names of `ui/theme.slint` (`COLOURS`).
+- **Colours** are the token names of `COLOURS` in `crates/icebreak-plugins/src/ui.rs`.
   `danger`, `danger-hover` and `on-danger` can't be set, and a text colour
   must be opaque. Readability depends on the theme, so it's checked when
   the colours are laid over one; see [Colours](#colours).
@@ -157,7 +160,7 @@ the interface tests one `Option` where a change could apply. Two plugins
 hiding the same part, or setting a colour or size to the same value, agree.
 Any other overlap is a `Conflict`: the first plugin keeps the change unless
 the choices passed in name the other, and the plugin that loses keeps its
-other changes. Nothing stores those choices yet; `grants.json` will.
+other changes. Nothing stores those choices yet; `grants.toml` will.
 
 ## Setting points
 
@@ -191,11 +194,8 @@ or thread exists for them. The window reads what they want through the
 application, and a change applies where Icebreak already builds that part:
 
 - **Menus.** A menu is built in
-  [`menus.rs`](../../crates/icebreak-iced/src/menus.rs),
-  [`place_menus.rs`](../../crates/icebreak-iced/src/place_menus.rs) and
-  [`person_menu.rs`](../../crates/icebreak-iced/src/person_menu.rs) as rows,
-  then `plugins_ui::edit_rows` hides, relabels and moves the rows the
-  manifests name. A row is found by `row_name`, which names only the rows in
+  [`view/menu/`](../../crates/icebreak-rune/src/view/menu) as rows, then the
+  manifests' edits hide, relabel and move the rows they name. A row is found by `row_name`, which names only the rows in
   `EDITABLE_ROWS`, so a danger row, a call row or a friend row is never
   touched; a relabelled row says *Renamed by the Name plugin* under its label,
   and a row moved before or after one this menu doesn't have stays where it
@@ -239,8 +239,7 @@ application, and a change applies where Icebreak already builds that part:
   Messages chose, and the rows are measured again when it changes.
   `sidebar-width` and `members-width` are the sidebar's and the member list's
   widths before the person drags them, and what a double click returns them
-  to (`Layout::plugin_sidebar_width`, kept by the window and never written to
-  `layout.json`). `message-group-gap` is the gap above a group of messages,
+  to (never written to `layout.toml`). `message-group-gap` is the gap above a group of messages,
   and `message-gap` the gap between two messages of a group, half above and
   half under each, in measuring and in drawing. `channel-row-height` is a
   channel row's height in the sidebar, a thread's line included; a DM's row
@@ -258,21 +257,21 @@ application, and a change applies where Icebreak already builds that part:
   after a dot.
 - **A plugin's sound.** While a plugin's `audio.play` sound plays, a line over
   the conversation says *The Name plugin is playing a sound*.
-- **Colours.** [`plugins_ui.rs`](../../crates/icebreak-iced/src/plugins_ui.rs)
-  keeps the person's theme and the same theme with the plugins' colours laid
-  over it (`Looks`), made again when the theme or the plugins change, so they
-  follow every change of theme and the theme editor's preview. A colour that
+- **Colours.** The window keeps the person's theme and the same theme with
+  the plugins' colours laid over it, made again when the theme or the plugins
+  change, so they follow every change of theme and the theme editor's
+  preview. A colour that
   would bring text under 4.5:1 on a surface it's drawn on is left out
   ([Colours](#colours)) and logged.
 - **Protected screens.** Signing in and its security question, a plugin's
   question about a site, the question before following a link, and Settings →
   Plugins show the person's theme without any plugin's colours
-  (`plugins_ui::protected`), so no plugin can restyle the screens that decide
+  so no plugin can restyle the screens that decide
   what it may do, or hide the switch that turns it off. The theme shown is
   worked out after every update, and swapped only when what shows changes.
 - **Turning them off.** A plugin's page lists each change it makes to
   Icebreak's look in words, and each refused with why, under *Apply its changes
-  to Icebreak's look*. Off (kept in `layout.json` as `plugin_looks_off`), the
+  to Icebreak's look*. Off (kept in `layout.toml` as `plugin_looks_off`), the
   plugin keeps running and drawing in its slots, and its colours, sizes and
   hidden parts go. `icebreak --no-plugins` still turns every plugin's off.
 
@@ -291,8 +290,8 @@ refuse every muted colour on those themes.
 
 What a plugin draws in a slot is a `Tree`: rows of cells, and a few kinds of
 cell hold rows or cells of their own. It is data, never code: a plugin says
-what to show, and the window draws it with the theme's tokens and the kit's
-widgets, so a theme styles a plugin's drawing as it styles Icebreak's.
+what to show, and the window draws it with the theme's tokens,
+so a theme styles a plugin's drawing as it styles Icebreak's.
 
 | Kind | What it draws | Its fields |
 | --- | --- | --- |
@@ -305,18 +304,18 @@ widgets, so a theme styles a plugin's drawing as it styles Icebreak's.
 | `settings_form` | The manifest's settings form, drawn and saved as the plugin's page draws it, where this row is: only on the plugin's own settings page (`settings.page`), nothing anywhere else | `options`: the settings' keys it shows, every shown one when empty |
 | `tile` | A picture (or, with no `src`, one of Icebreak's icons by `icon`) over its label in one card of a fixed width (96 px unless `width`), so a grid of them lines up, lit under the pointer and on the chosen ground while `selected`, as a picker's choices; a button when it has an `id` | `src`, `text`, `id`, and the picture fields below |
 | `button`, `link` | A button, or a link's words; a button with a `src` wears that picture (a service's logo) before its words, 16 px, once it has come | `id`, `text`, `enabled`, and a button's `icon`, `src`, `variant` and `small` |
-| `toggle` | The kit's switch, its label before it; with a `description`, Settings' own switch row: the label, the description under it, the switch at the row's end, and a click anywhere on the row flips it | `id`, `text`, `checked`, `description` |
+| `toggle` | A switch, its label before it; with a `description`, Settings' own switch row: the label, the description under it, the switch at the row's end, and a click anywhere on the row flips it | `id`, `text`, `checked`, `description` |
 | `empty` | What a list or page shows with nothing in it, centred: one of Icebreak's icons (`icon`, 40 px and faint), what isn't there (`text`) and what to do about it (`description`) | `icon`, `text`, `description` |
 | `item` | One row of a list as Settings draws one: a picture (`src`, 32 px with a `description`, else 24; round when `round`), its name (`text`, semibold, as a list's names are) with the `description` under it, and its `cells`, its actions, at the end, a button among them drawn small; with an `id` the whole row is pressed, lit while `selected`. Each line of the `description` is a line of its own; `width` sizes the picture, and a row with a `width` keeps the picture's box with Icebreak's avatar initial (the name's first letter, white, on the tint the name picks) when it has no `src` or its picture hasn't come, so a list with and without pictures lines up; `hover_src` is a picture shown large while the pointer rests on the small one; `small` is a player's compact row: the name 14 px semibold over 12 px lines, each on one line and cut short | `src`, `round`, `width`, `hover_src`, `text`, `description`, `cells`, `id`, `selected`, `small` |
 | `setting` | A setting's row as Settings draws one: `text` (15 px) with `description` (13 px, muted) under it at the start, and its `cells`, the controls, at the end, a button among them drawn small | `text`, `description`, `cells` |
 | `select` | Its options as a row of buttons, the chosen one lit | `id`, `options`, `value` |
 | `segmented` | Settings' own row of choices: its options side by side on the sunken ground, the chosen one raised and bold, for two to four short options worth seeing at once; its label over it when `text` has one | `id`, `options`, `value`, `text` |
-| `dropdown` | The kit's drop-down, its label over it, 200 px or its row's width with `fill`; with `icons`, a round picture before each option's name (a server's icon, a person's avatar), one `src` per option by its place, an empty one none | `id`, `text`, `options`, `value`, `icons`, `fill` |
+| `dropdown` | A drop-down, its label over it, 200 px or its row's width with `fill`; with `icons`, a round picture before each option's name (a server's icon, a person's avatar), one `src` per option by its place, an empty one none | `id`, `text`, `options`, `value`, `icons`, `fill` |
 | `input` | A one-line field, Icebreak's own (`form::field`: the sunken ground, no edge at rest, the accent ring with the keys); on the plugin's settings page, whose cards may be the field's colour, with a 1 px edge | `id`, `text` (its placeholder), `value` |
 | `textarea` | A field of four lines, its label over it | `id`, `text`, `value` |
 | `number` | A field with − and + beside it | `id`, `text`, `value`, `min`, `max`, `step` |
 | `color` | A swatch, the `#rrggbb` field and eight colours to pick | `id`, `text`, `value` |
-| `slider` | The kit's slider, showing the plugin's own number: 200 px, or its row's width with `fill` | `id`, `text`, `value`, `min`, `max`, `fill` |
+| `slider` | A slider, showing the plugin's own number: 200 px, or its row's width with `fill` | `id`, `text`, `value`, `min`, `max`, `fill` |
 | `progress` | A bar, its label over it: 200 px, or its row's width with `fill`; 6 px tall, or 3 with `small` (a player's seek bar, filled in the text's ink); with an `id`, a seek bar: dragged at once, the plugin told the value where it's let go | `text`, `value`, `min`, `max`, `tone`, `fill`, `small`, `id` |
 | `spinner` | Eight dots turning, beside its label | `text`, `tone` |
 | `list` | Its items, numbered when `ordered`, each markdown | `items`, `ordered` |
@@ -355,7 +354,7 @@ over a `setting` row, a toggle with a `description` and a row of `end` cells.
 A row with `framed` is a card: a light wash over the ground it lies on and a
 hairline round it, so it shows on a settings page, in a dialog and on a toast
 alike. Under a message it is Icebreak's own embed card instead
-(`message::card_frame`, what a link's and a bot's embeds are drawn in): the
+(what a link's and a bot's embeds are drawn in): the
 bar at its left in the row's `colour` (`#rrggbb`; the card's own grey without
 one), the embed's ground and line, its padding, a theme's embed dress, at most
 432 px wide, and a button of words in it a bot card's button. A drawing under
@@ -430,7 +429,8 @@ store entry, so its pictures are read from its folder, at most 1 MiB and never
 through a link out of it (`plugin_slots::read_picture`). A picture from the web
 is not fetched by the window: its cell keeps its room and shows its `text`.
 
-**What the window keeps.** A drawing's [`Local`](../../crates/icebreak-iced/src/plugin_tree.rs)
+**What the window keeps.** A drawing's local state
+([`tree.rs`](../../crates/icebreak-rune/src/plugins/tree.rs))
 is what the window holds of it between the plugin's draws, by plugin and slot:
 what was typed into a field, a text area's editor, which tab shows, whether a
 section is open and whether a drop-down is. A field shows what was typed at
@@ -621,8 +621,8 @@ plugin dressed them.
 badges after the author's name: `[{ "text": "MOD", "tone": "accent", "tooltip":
 "Moderator" }]`, each 1 to 24 characters in one of the annotation tones, saying
 whose it is on hover. Each is drawn as one of Icebreak's own marks after a name
-(`plugin_tree::badge_face`): `"look": "solid"` the APP tag's face
-(`looks::tag`: its colour's ground, its words white or black, whichever reads),
+: `"look": "solid"` the APP tag's face
+(its colour's ground, its words white or black, whichever reads),
 `"tint"` a faint ground of its colour with its words in it, `"plain"` its words
 alone in its colour, 12 px semibold as the time is. Left out, a badge in a
 coloured tone or a colour of its own is solid, and one in `normal` or `muted` is
@@ -654,7 +654,7 @@ badges of the same plugin drawn after it, each with its own `tone`
 platform a person is on, drawn 2 px apart when a badge's are icons alone, at
 the size Vencord draws a platform mark (`platform-*` icons: 20 px, the phone
 17, 3 less in a member list).
-An author badge may be `danger` or a status tone too, and a line takes four. `ui/people.slint` draws a member
+An author badge may be `danger` or a status tone too, and a line takes four. The member list draws a member
 row's badges beside Discord's own, each saying whose it is to a screen reader,
 and a member list whose snapshot changed — a role, a name, someone leaving —
 forgets them all and asks again, because what a plugin said about a person may
@@ -675,8 +675,8 @@ asked for, so a rail nobody marks pays one test while it draws
 | --- | --- | --- |
 | `server` | the server's id, as `servers.list` names it (`discord:<guild>` is taken too) | A server's tile on the rail, in a folder or not: the first badge's words are the pill at its corner, where Discord counts mentions; `name` is its tooltip and initials; `icon` a Discord CDN picture for its tile, or one from a host the manifest's `network` lists, with `images.web`; `unread` forces the dot; `colour` tints it inside an open folder; `hidden` takes it off the rail |
 | `folder` | the folder's id | A folder: the same, `colour` is the folder's own, `icon` a picture shown on the closed folder, and `hidden` takes the folder and its servers away |
-| `home` | none | The DM home at the top: `icon` one of the kit's icons in place of the logo, a badge, the dot and tooltip lines |
-| `rail_item` | one of the plugin's own `rail_items` actions | That button: `name` its label, `icon` a kit icon, the first badge's words its pill, `unread` its dot, the tooltip's lines under its label, and `hidden` takes it off the rail until a mark without it (as when there is nothing to count). A manifest's own `icon` is drawn too |
+| `home` | none | The DM home at the top: `icon` one of Icebreak's icons in place of the logo, a badge, the dot and tooltip lines |
+| `rail_item` | one of the plugin's own `rail_items` actions | That button: `name` its label, `icon` an icon, the first badge's words its pill, `unread` its dot, the tooltip's lines under its label, and `hidden` takes it off the rail until a mark without it (as when there is nothing to count). A manifest's own `icon` is drawn too |
 | `friend` | the person's id | Their row on the friends page, in every tab: badges after the name, the tooltip on hover, `name` in place of the name it shows, `hidden` off the list, and `order` where it sorts, lowest first; rows no plugin orders keep Icebreak's order after them |
 
 Badges are member badges' shapes, three a plugin on one place, and a tooltip is
@@ -766,7 +766,7 @@ one test.
   voice channel's card does, its plugin named under each plugin's words.
 - **Buttons** are the row's own icon buttons, as Create invite and Open chat
   are, shown while the pointer is on the row (or it's open); an icon from the
-  kit's set, its `label` the tooltip. A press reaches the plugin as a `widget`
+  Icebreak's set, its `label` the tooltip. A press reaches the plugin as a `widget`
   input from the `channel.rows` slot, with the button's `id`, the room as its
   `subject` and, on a person's row, the person as its `value`; it is a gesture,
   so the plugin may open or join something then.
@@ -810,7 +810,7 @@ for being idle, go when it is turned off, and don't show where it is turned
 off ([where it runs](settings.md)). The window keeps at most 4,096 marks from
 all plugins together; past that a new one waits until one goes.
 [`slots.rs`](../../crates/icebreak-plugins/src/slots.rs) keeps them by room,
-and the sidebar (`plugin_slots::row_marks`) reads them as it draws a row.
+and the sidebar reads them as it draws a row.
 
 ## Keeping a deleted row, and hiding one
 
@@ -929,7 +929,7 @@ tokens, `{}` taking them back. Both are kept with the plugin's other asks
 (`Slots::hidden_parts`, `Slots::colours`), so they go when the plugin stops
 or is turned off where the person is, and one wrong id or colour refuses the
 whole call. The window lays them over the manifests' overrides
-(`plugins_ui::with_asked`) when it builds them again (`Effect::Interface`):
+when it builds them again (`Effect::Interface`):
 a part either hides is hidden, a manifest's colour wins over a call's, the
 first plugin to set a colour wins, a colour that would leave text hard to read
 is left out (`ui::unreadable`) and the protected screens (signing in, the
@@ -946,7 +946,7 @@ It needs no capability.
 `ui.set_tabs`, with `ui.modify`, gives the window a row of tabs over the
 conversation's header (or under its composer, `position: "bottom"`), as a
 browser's and as ChannelTabs draws them, which the window draws in Icebreak's
-own look (`plugin_tabs.rs`, `Slot::Tabs`, id `tabs`): the plugin lists the
+own look (`Slot::Tabs`, id `tabs`): the plugin lists the
 tabs and the window does the rest.
 
 ```json
@@ -960,7 +960,7 @@ tabs and the window does the rest.
 ```
 
 - **A tab** is `id` (the plugin's own, what its inputs name), `label`,
-  `room`, `icon` (one of the kit's icons or a picture's `https://` address
+  `room`, `icon` (one of Icebreak's icons or a picture's `https://` address
   from the plugin's `images.web` hosts or Discord's CDN), `unread`,
   `mentions`, `compact` (the face alone, as the original's compact tabs),
   `active` (one at a time, lit on the raised ground with the accent round
@@ -1000,8 +1000,7 @@ tabs and the window does the rest.
 
 `ui.set_column`, with `ui.modify`, gives the window a narrow column of the
 plugin's own between the server rail and the channel list, as wide as the
-rail and on its ground, drawn with the rail's own tiles (`plugin_column.rs`,
-`rail::column_view`, `Slot::Column`, id `rail.column`), as BetterFolders
+rail and on its ground, drawn with the rail's own tiles (`Slot::Column`, id `rail.column`), as BetterFolders
 puts an open folder's servers in a bar of their own.
 
 ```json
@@ -1051,25 +1050,23 @@ state. A folder the rail doesn't have is refused.
 A room a plugin shows in split view (`ui.open_beside`) is the panel a
 thread opens in, and it stays beside the friends list and a call too, as the
 owner's split view does. It keeps a width of its own (`split_width` in
-layout.json), half the room beside the sidebar until its edge is dragged, and
+layout.toml), half the room beside the sidebar until its edge is dragged, and
 a double click on the edge takes it back to half. Its head draws the
 `aside.header` slot's buttons before its own More, Open in full view and
 Close. `ui.mark_beside`, with `channels.decorate`, puts an 8 px dot in the
-text's ink by its name (`thread::aside_view`) while any plugin asks for one.
-`ui.focus_beside` moves typing between its composer and the conversation's
-(`thread::plugin_focus`, which takes the ask once as the window syncs), and
-the window tells the core where typing is as it moves (`Action::BesideFocus`,
-`thread::tell_beside_focus`), which plugins hear as `beside_focus`.
+text's ink by its name while any plugin asks for one.
+`ui.focus_beside` moves typing between its composer and the conversation's,
+and the window tells the core where typing is as it moves
+(`Action::BesideFocus`), which plugins hear as `beside_focus`.
 
 A manifest's keybind may say `"scope": "window"`: its keys are left out of
-the desktop's watcher and heard only while Icebreak's window has the keys
-(`keybinds::window_keys`), and with `"when": { "beside": "split" }` only while
+the desktop's watcher and heard only while Icebreak's window has the keys,
+and with `"when": { "beside": "split" }` only while
 a room shows in split view, so keys every app uses (`Ctrl+Tab`, `Ctrl+W`) are
 safe defaults. The window listens for keys only while one of them may run.
 
 A manifest's `row_drags: ["beside"]`, with `channels.decorate`, arms a drag
-on the sidebar's channel, thread and DM rows (`row_drag.rs`, from the owner's
-split_drag): once the pointer has moved 8 px with the button down, a faint
+on the sidebar's channel, thread and DM rows: once the pointer has moved 8 px with the button down, a faint
 copy of the row follows it and the conversation's right half shows a drop
 zone with left and right arrows, lit while the pointer is over it, in the
 theme's accent. Let go there and the plugin hears `row_drop { room, zone:
@@ -1081,8 +1078,8 @@ armed, and the first enabled plugin that names the zone takes it.
 ### Folding panes
 
 `ui.fold_panes`, with `ui.modify`, folds the channel list and the member list
-as the owner's folding panels did (`pane_fold.rs`). Folded, the channel list
-is a sliver beside the rail (`sidebar/fold.rs`): each row keeps its place and
+as the owner's folding panels did. Folded, the channel list
+is a sliver beside the rail: each row keeps its place and
 its icon, an unread channel's bright with the rail's notch at the edge and its
 mentions counted on the icon's corner, a DM's picture at 24 px with its
 status dot, up to three faces of who's in a voice channel under its icon and
@@ -1112,30 +1109,30 @@ plugins draw, in `AppState::plugins`, which is `None` with no plugin enabled.
 The plugin runtime changes it by sending `Event::PluginSlot` with an `Output`:
 `SetSlot` and `ClearSlot` for a slot, and `Decorate` for what a plugin draws
 under a message. The same tree again changes nothing. `Reach::of` sends that
-event to `show_plugin_slots` alone, which builds again only the slots whose
+event to the slots alone, which are built again only when their
 count of changes moved, and only the message rows whose decorations changed.
 
 | Slot | Id | Where | Draws | Plugins shown | Tree |
 | --- | --- | --- | --- | --- | --- |
-| Banner | `banner` | A strip across the top of the conversation, under Icebreak's own notices and drawn as they are (`banners::strip`): the notice's mark, the drawing, Dismiss | Any widget | 4 | 256 |
+| Banner | `banner` | A strip across the top of the conversation, under Icebreak's own notices and drawn as they are: the notice's mark, the drawing, Dismiss | Any widget | 4 | 256 |
 | Toast | `toast` | A card of its own floating in a corner of the window, over everything but dialogs (Settings › Plugins › Advanced › Toasts: corner, order, how many at once, how long), one per `ui.toast` (keyed by `Tree::subject`, at most `slots::TOASTS_EACH` per plugin); a tree drawn with `ui.set_slot` is one more card. Gone after the person's time (6 s unless changed; held while the pointer is on the toasts), or when closed or taken back; the plugin hears `dismissed` when its last one goes | Any widget | all (the window shows as many as chosen, "+N more" for the rest) | 64 |
-| Composer | `composer` | Beside the composer's GIF, sticker and emoji buttons, an icon button drawn as theirs (`composer::composer_face`: 32 px, a 22 px glyph in the secondary ink, the text's ink while `selected`), words as a ghost button | 3 buttons | 4 | 64 |
-| Hover bar | `message.actions` | On a message's hover bar, before More, in the open channel, an icon button drawn as Reply is (`hover_bar::bar_button`: 32 px, a 20 px glyph, the theme's `actions-hover` wash; the text's ink while `selected`), words as a ghost button | 2 buttons | 2 | 64 |
+| Composer | `composer` | Beside the composer's GIF, sticker and emoji buttons, an icon button drawn as theirs (32 px, a 22 px glyph in the secondary ink, the text's ink while `selected`), words as a ghost button | 3 buttons | 4 | 64 |
+| Hover bar | `message.actions` | On a message's hover bar, before More, in the open channel, an icon button drawn as Reply is (32 px, a 20 px glyph, the theme's `actions-hover` wash; the text's ink while `selected`), words as a ghost button | 2 buttons | 2 | 64 |
 | Message | `message` | Under a message's text, attachments and cards, before its reactions | Any widget | — | 64 |
-| Dialog | `dialog` | Over the window, modal, drawn as Icebreak's own dialogs: the first row's title (or heading) on the first line with the close button, else the plugin's name; the body's plain words in the secondary ink; the kit's scroller. One per plugin, so another replaces it, and one shown at a time. Escape always wins: one the person closed can't come back for 3 seconds without a click of theirs, and after three closed inside a minute every later one needs the click (`ui.open_dialog` in abi.md). `ui.open_dialog` with `lock` (under `ui.lock`) draws it without the close button and keeps Escape and clicks outside from closing it (`Tree::lock`), until the plugin clears the slot or is turned off; the Settings layer lies under it, so a locked dialog covers Settings too, and the review says so | Any widget | 3 | 256 |
+| Dialog | `dialog` | Over the window, modal, drawn as Icebreak's own dialogs: the first row's title (or heading) on the first line with the close button, else the plugin's name; the body's plain words in the secondary ink; a scroller. One per plugin, so another replaces it, and one shown at a time. Escape always wins: one the person closed can't come back for 3 seconds without a click of theirs, and after three closed inside a minute every later one needs the click (`ui.open_dialog` in abi.md). `ui.open_dialog` with `lock` (under `ui.lock`) draws it without the close button and keeps Escape and clicks outside from closing it (`Tree::lock`), until the plugin clears the slot or is turned off; the Settings layer lies under it, so a locked dialog covers Settings too, and the review says so | Any widget | 3 | 256 |
 | Profile badges | `profile.badges` | On the open person's card, under their own details and above its notes: a drawing of pictures alone (images, icons) is a row of 20 px badges in Discord's badge pill as the person's own are, each saying its words and plugin on hover; anything else is drawn as it is, its plugin named on hover | Any widget | 4 | 64 |
 | Message menu | `menu.message` | A message's right-click menu: each button a row, after Icebreak's, one line over the plugin's rows, its icon beside it (the Plugins glyph when it names none, so it stands as Icebreak's icon rows do), each toggle a row with a checkbox at its end, a danger button a danger row, its plugin's name under it only where another row has its words. A picture's and a sticker's plugin rows go with these, at the menu's end. All plugins' rows are one section under one line; past the few a menu shows (Settings, 6 by default) the rest fold under *N more from plugins*, which opens them inline; pinned rows always show | 4 buttons or toggles | 4 | 64 |
 | Person menu | `menu.user` | A person's menu, the same way | 4 buttons or toggles | 4 | 64 |
-| Profile section | `profile.section` | On a person's card and full profile, after Icebreak's own sections (Member Since, Roles, the note), each one of the card's own sections (`profile::body::section_box`): its title, as written, in the card's ink (a theme's section frame round it), the drawing's first row when that is a title, heading or caption alone, else the plugin's name; in the card's own inks on a person's profile colours | Any widget | 4 | 256 |
+| Profile section | `profile.section` | On a person's card and full profile, after Icebreak's own sections (Member Since, Roles, the note), each one of the card's own sections: its title, as written, in the card's ink (a theme's section frame round it), the drawing's first row when that is a title, heading or caption alone, else the plugin's name; in the card's own inks on a person's profile colours | Any widget | 4 | 256 |
 | Voice panel | `voice.panel` | In the voice panel over the account while in a call, on a line under Icebreak's buttons | 3 buttons | 4 | 64 |
 | Account panel | `account.panel` | Over the account at the sidebar's foot, always shown, in or out of a call: on the voice panel's ground, 12 px in with a line under it, as Vencord's players there, the plugin named in a tooltip beside it: a small player, a status, buttons | Any widget | 2 | 64 |
 | Side panel | `aside` | Beside the conversation, where a thread or the member list shows, as wide as the thread's panel and on its ground and edge (so a theme and the see-through window colour it the same): a head with the drawing's first row when that is a title or heading (else the plugin's name) and Close, whose tooltip names the plugin, over the drawing, which scrolls. Icebreak's search, a thread and a room beside come first; closing it sends `dismissed`. Its widgets' subject is the open conversation | Any widget | 1 | 256 |
-| Beside header | `aside.header` | In the head of the pane beside the conversation while it shows a room in split view (`ui.open_beside`), after the room's name and before the pane's own More, Open in full view and Close, an icon button drawn as theirs (`look.icon_button`, its tooltip under it; the text's ink while `selected`), words as a ghost button; its widgets' subject is that room, so Swap sides (`arrows-left-right`) acts on it. Not drawn over a thread | 3 buttons | 2 | 64 |
+| Beside header | `aside.header` | In the head of the pane beside the conversation while it shows a room in split view (`ui.open_beside`), after the room's name and before the pane's own More, Open in full view and Close, an icon button drawn as theirs (its tooltip under it; the text's ink while `selected`), words as a ghost button; its widgets' subject is that room, so Swap sides (`arrows-left-right`) acts on it. Not drawn over a thread | 3 buttons | 2 | 64 |
 | Add Friend | `friends.add` | On the friends list's Add Friend page, under the username's box, as Discord's own sections there: a line over each, its title (the drawing's first row when that is a title, heading or caption alone, else the plugin's name) in the page's heading ink, over the drawing; the page scrolls once they outgrow it. Its widgets' subject is empty | Any widget | 4 | 256 |
 | Tab strip | `tabs` | Over the conversation's header (or under its composer): the tabs a plugin lists with `ui.set_tabs`, drawn by the window ([the tab strip](#the-tab-strip)); `ui.set_slot` refuses it | Tabs | 1 | — |
 | Column | `rail.column` | Between the rail and the channel list: the folders, servers and items a plugin lists with `ui.set_column`, drawn as the rail's tiles ([the column by the rail](#the-column-by-the-rail)); `ui.set_slot` refuses it | Entries | 1 | — |
 | Channel rows | `channel.rows` | Marks on the channel list's rows and the people under a voice channel, from `ui.mark_row` and not a tree ([Marking the channel list](#marking-the-channel-list)); `ui.set_slot` refuses it, and its buttons' presses come from it | Badges, a tooltip, 3 buttons | — | — |
-| Call controls | `call.actions` | In a call's controls, after a line, before Leave, an icon button drawn as Mute is (`controls::round_button`: 52 px round, a 22 px glyph in the text's ink, the live wash while `selected`) | 2 buttons | 2 | 64 |
+| Call controls | `call.actions` | In a call's controls, after a line, before Leave, an icon button drawn as Mute is (52 px round, a 22 px glyph in the text's ink, the live wash while `selected`) | 2 buttons | 2 | 64 |
 | Picker tab | `picker.tab` | A tab of the composer's emoji and sticker picker, named by the plugin, after Icebreak's three, its drawing from the panel's edge | Any widget | 4 | 256 |
 | Settings page | `settings.page` | The plugin's own page under Settings → Plugins ([settings](settings.md#a-plugins-own-page)) | Any widget | its own | 256 |
 | Sidebar banner | `sidebar.banner` | In place of a server's banner over its channels, for the plugin whose manifest replaces it | Any widget | 1 | 64 |
@@ -1218,7 +1215,7 @@ answers the call, not the interface, so a guest never waits on a frame:
   reaches the interface while nothing is queued, so an idle plugin wakes no
   timer.
 - **The interface touches only what changed.** The application keeps the trees
-  in `Slots`, which counts changes per slot, and `show_plugin_slots` builds
+  in `Slots`, which counts changes per slot, and the window builds
   again only the slots whose count moved; the same tree again changes nothing
   and draws nothing.
 - **What a plugin drew goes when it stops running.** Turning it off, suspending
@@ -1246,12 +1243,13 @@ at all: the thread's rows are built from their own timeline, which nothing asks
 the runtime about.
 
 Settings → Plugins is
-[`plugins.rs`](../../crates/icebreak-iced/src/settings/pages/plugins.rs): the
+[`view/settings/plugins/`](../../crates/icebreak-rune/src/view/settings/plugins): the
 helper's state, a row per installed plugin and the switch that runs it, from
-`Application::plugins_page` and back as a `page::Request`. Every surface a
-plugin draws is in that window: its settings form and page, each of the
-fourteen slots ([`plugin_slots.rs`](../../crates/icebreak-iced/src/plugin_slots.rs),
-drawn with `plugin_tree`), its rail items and header buttons, and its menu rows. The
+`Application::plugins_page` and back as a `page::Request`. The window draws
+a plugin's settings form and page and its slots
+([`plugins/slots.rs`](../../crates/icebreak-rune/src/plugins/slots.rs), drawn
+with [`plugins/tree.rs`](../../crates/icebreak-rune/src/plugins/tree.rs)); its
+rail items, header buttons and menu rows aren't drawn yet. The
 colours it gives code blocks are drawn in its tones (above). The core keeps what
 they all draw in
 [`slots.rs`](../../crates/icebreak-plugins/src/slots.rs) and
@@ -1276,15 +1274,15 @@ cell shows *Loading picture…*, or its own words, until it arrives, and its
 words if it never does, on a faint wash that shows on any ground. A round
 picture with words (an avatar) shows Icebreak's own avatar without a picture
 instead, as a list row's missing picture does: the first letter of its words in
-white on the tint those words pick (`pictures::initial_face`).
+white on the tint those words pick.
 
 A `src` on Discord's own CDN (`cdn.discordapp.com`, `media.discordapp.net`: an
 avatar `people.get` gave, a server's icon) needs neither: the window asks the
-core's picture store for it with the avatars on screen (`plugin_slots::cdn_pictures`),
+core's picture store for it with the avatars on screen,
 through Icebreak's own session, and shows it while the store holds it
 (`Source::discord_cdn`).
 
-What the person does goes back as `Message::PluginAct`, which keeps what only
+What the person does goes back as an action, which keeps what only
 the window keeps ([What the window keeps](#widget-trees)) and hands the rest to
 the runtime as `Input::Widget`: the plugin, the slot, the cell's id, its value
 (`true` or `false` for a toggle, the option, the text, the number, `#rrggbb` for
@@ -1347,17 +1345,14 @@ which slot a named part is drawn in, or `None` while none is on screen. The
 same tree under another name is a change, since a theme may draw it
 differently.
 
-In the window, `PluginPart` carries it as `part-id`, empty for a tree no
-manifest named, and `PluginWidgets`, `PluginBanner`, `PluginToast` and
-`PluginDialog` expose it as an `out` property of the same name. That is the
-whole hook: nothing draws differently for a name, so a part looks exactly as an
-unnamed tree does until a theme styles it, and a plugin that names nothing
-costs one empty string per tree.
+The window carries the name with the tree, empty for a tree no manifest
+named. That is the whole hook: nothing draws differently for a name, so a
+part looks exactly as an unnamed tree does until a theme styles it, and a
+plugin that names nothing costs one empty string per tree.
 
-`slots.json` beside a manifest in `ICEBREAK_PLUGINS_DIR` stands in for the
-runtime, for trying widgets without writing a `.luau` module: an object from a
-slot's id, or `message:` and a message's id, to a tree, shown as the plugins
-load.
+`slots.toml` beside a manifest in `ICEBREAK_PLUGINS_DIR` stands in for the
+runtime, for trying widgets without writing a plugin: an object from a slot's
+id, or `message:` and a message's id, to a tree, shown as the plugins load.
 Its trees go through the same checks, and each is the first part its manifest
 names for its slot. [`testing/plugins/widgets`](../../testing/plugins/widgets)
 shows each widget that way.

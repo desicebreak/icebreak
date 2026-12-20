@@ -4,15 +4,7 @@
 // `has_console`.
 #![cfg_attr(all(windows, feature = "desktop"), windows_subsystem = "windows")]
 
-#[cfg(feature = "desktop")]
-mod autostart;
-#[cfg(feature = "desktop")]
-mod blur;
 mod build_info;
-#[cfg(all(feature = "desktop", target_os = "linux"))]
-mod color_scheme;
-#[cfg(feature = "desktop")]
-mod copy;
 #[cfg(feature = "desktop")]
 mod crash;
 #[cfg(feature = "desktop")]
@@ -20,43 +12,31 @@ mod desktop;
 #[cfg(all(feature = "desktop", target_os = "linux"))]
 mod desktop_entry;
 #[cfg(feature = "desktop")]
-mod drop;
-#[cfg(feature = "desktop")]
 mod icon;
 #[cfg(feature = "desktop")]
 mod idle;
 #[cfg(feature = "desktop")]
-mod instance;
-#[cfg(feature = "desktop")]
 mod keybinds;
-#[cfg(feature = "desktop")]
+#[cfg(all(feature = "desktop", target_os = "linux"))]
 mod legacy;
 #[cfg(feature = "desktop")]
-mod motion;
+mod relaunch;
 #[cfg(feature = "desktop")]
-mod notify;
-#[cfg(feature = "desktop")]
-mod paste;
-#[cfg(feature = "desktop")]
-mod protocol;
-#[cfg(all(feature = "desktop", target_os = "linux"))]
-mod taskbar;
+mod rune_window;
 
 /// The window's app ID on Linux, and the name of its desktop entry and
 /// icon; keybinds' portal session goes by it too.
 #[cfg(feature = "desktop")]
 pub const APP_ID: &str = "io.github.desicebreak.Icebreak";
 #[cfg(feature = "desktop")]
-mod tray;
-#[cfg(feature = "desktop")]
 mod update;
-#[cfg(all(windows, feature = "desktop"))]
-mod window_place;
 
 use anyhow::{Context, Result, bail};
 use icebreak_core::{cli, logging, runtime::BackgroundRuntime};
 #[cfg(feature = "matrix")]
 use icebreak_core::{experiment, voice_demo};
+#[cfg(feature = "desktop")]
+use relaunch::{relaunch, relaunch_program};
 
 /// glibc maps a block of 128 KiB or more on its own and unmaps it when freed,
 /// but each such free raises that threshold to the block's size, up to 32 MiB:
@@ -90,16 +70,6 @@ fn main() -> Result<()> {
         logging::init_to_stderr();
         return icebreak_core::stream_worker::run();
     }
-    #[cfg(feature = "desktop")]
-    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new(crash::ARGUMENT)) {
-        icebreak_iced::show_crash_dialog(
-            std::env::args_os()
-                .nth(2)
-                .as_deref()
-                .map(std::path::Path::new),
-        );
-        return Ok(());
-    }
     let mut arguments: Vec<_> = std::env::args().skip(1).collect();
     // `icebreak theme check | install | new | export`: a theme's tools, with
     // no window.
@@ -114,7 +84,7 @@ fn main() -> Result<()> {
         #[cfg(all(windows, feature = "desktop"))]
         let _ = has_console();
         logging::init_to_stderr();
-        std::process::exit(icebreak_iced::theme_cli::run(&arguments[1..]));
+        std::process::exit(icebreak_rune::theme_cli::run(&arguments[1..]));
     }
     // First, so nothing a desktop handed over with the link is read as an option.
     let handed = handed_link(&mut arguments);
@@ -182,10 +152,12 @@ fn main() -> Result<()> {
         #[cfg(feature = "matrix")]
         [command, rest @ ..] if command == "session" => runtime.block_on(cli::session(rest)),
         #[cfg(feature = "desktop")]
-        [argument] if argument == RELEASE_DISCORD_LINKS => {
-            protocol::set_discord_enabled(&icebreak_core::default_directory()?, false)
-                .context("could not give Discord links back")
-        }
+        [argument] if argument == RELEASE_DISCORD_LINKS => runtime
+            .block_on(icebreak_rune::release_discord_links(
+                APP_ID,
+                &icebreak_core::default_directory()?,
+            ))
+            .context("could not give Discord links back"),
         [argument] if argument == "--smoke-test" => {
             runtime.block_on(runtime.spawn(icebreak_core::check_build()))?;
             println!(
@@ -267,8 +239,7 @@ fn has_console() -> bool {
 fn help() -> String {
     let window = if cfg!(feature = "desktop") {
         "Without arguments, opens Icebreak's window and restores a saved session.\n\
-         --renderer selects tiny-skia (software) or wgpu (gpu) for this start, over the setting.\n\
-         If wgpu fails to start, Icebreak restarts with tiny-skia.\n\
+         --renderer selects the CPU painter (software) or the GPU for this start, over the setting; with the GPU, the CPU painter takes over by itself where none starts.\n\
          --background starts in the system tray with a saved session, as starting at sign-in does.\n\
          --no-plugins starts without the plugin system for this run, keeping which plugins are enabled for the next.\n\
          LINK opens a Discord server, channel, message, profile or invite link in Icebreak.\n\
@@ -311,10 +282,6 @@ fn help() -> String {
          Session commands support password sign-in. Secrets are read from stdin."
     )
 }
-
-/// Set only for a process that replaces a failed GPU start.
-#[cfg(feature = "desktop")]
-const GPU_FALLBACK_REASON: &str = "ICEBREAK_GPU_FALLBACK_REASON";
 
 /// How Icebreak starts its window, besides its folder and the preview.
 #[cfg_attr(
@@ -372,7 +339,7 @@ impl Start<'_> {
 fn finish_update(prepared: update::install::Prepared, arguments: &[String]) -> Result<()> {
     use update::install::Prepared;
     match prepared {
-        Prepared::Replaced(program) => relaunch_program(&program, arguments, None, None),
+        Prepared::Replaced(program) => relaunch_program(&program, arguments),
         Prepared::Installer {
             mut installer,
             program,
@@ -385,59 +352,10 @@ fn finish_update(prepared: update::install::Prepared, arguments: &[String]) -> R
                 }
                 Err(error) => {
                     tracing::error!(%error, "could not run the installer; starting the old version");
-                    relaunch(arguments, None, None)
+                    relaunch(arguments)
                 }
             }
         }
-    }
-}
-
-/// The window system allows one renderer per process, so a failed GPU start,
-/// or a changed renderer setting, continues in a new process after this one
-/// released its session and runtime. `arguments` are
-/// [`Start::restart_arguments`].
-#[cfg(feature = "desktop")]
-fn relaunch(arguments: &[String], gpu_failure: Option<&str>, link: Option<&str>) -> Result<()> {
-    let program = std::env::current_exe().context("could not find Icebreak to restart it")?;
-    relaunch_program(&program, arguments, gpu_failure, link)
-}
-
-/// [`relaunch`] with another file, such as the AppImage an update replaced the
-/// running one with, whose old path inside its mount is gone.
-#[cfg(feature = "desktop")]
-fn relaunch_program(
-    program: &std::path::Path,
-    arguments: &[String],
-    gpu_failure: Option<&str>,
-    link: Option<&str>,
-) -> Result<()> {
-    let mut command = std::process::Command::new(program);
-    command.args(arguments);
-    #[cfg(feature = "plugins")]
-    if icebreak_core::plugins::safe_mode() {
-        command.arg(NO_PLUGINS);
-    }
-    match gpu_failure {
-        Some(reason) => command
-            .args(["--renderer", "software"])
-            .env(GPU_FALLBACK_REASON, reason),
-        None => command.env_remove(GPU_FALLBACK_REASON),
-    };
-    // Last, as nothing after it is read.
-    if let Some(link) = link {
-        command.args([OPEN_LINK, link]);
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        Err(command.exec()).context("could not restart Icebreak")
-    }
-    #[cfg(not(unix))]
-    {
-        // Waiting for the replacement would keep this process and its stopped
-        // window alive until the new client closes.
-        command.spawn().context("could not restart Icebreak")?;
-        std::process::exit(0);
     }
 }
 
@@ -451,35 +369,24 @@ fn launch(
     start: Start<'_>,
     link_notice: (Option<usize>, bool),
 ) -> Result<()> {
-    let config = std::fs::read(root.join("layout.json"))
+    let config = std::fs::read_to_string(root.join("layout.toml"))
         .ok()
-        .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok());
+        .and_then(|text| toml::from_str::<toml::Table>(&text).ok());
     let multiple_windows = config
         .as_ref()
         .and_then(|layout| layout.get("multiple_windows")?.as_bool())
         .unwrap_or(false);
     let log_level = config
-        .and_then(|mut layout| layout.as_object_mut()?.remove("log_level"))
-        .and_then(|level| serde_json::from_value(level).ok());
+        .and_then(|mut layout| layout.remove("log_level"))
+        .and_then(|level| level.try_into().ok());
     // Before the single-instance check, so what it says is kept.
     logging::init_desktop(&root, start.console, log_level);
     log_link_notice(link_notice);
-    let instance = if preview {
-        instance::Instance::default()
-    } else {
-        match instance::claim(
-            &root,
-            !multiple_windows,
-            start.background,
-            start.open_link.clone(),
-        ) {
-            instance::Start::Run(instance) => instance,
-            instance::Start::Handed => return Ok(()),
-        }
-    };
-    let result = crash::run(&root, || {
-        run_desktop(root.clone(), preview, start, instance)
-    });
+    // The preview never claims the folder.
+    if !preview && !rune_window::claim(&root, !multiple_windows) {
+        return Ok(());
+    }
+    let result = crash::run(&root, || run_desktop(root.clone(), preview, start));
     if result.is_err() && logging::desktop_level() == logging::LogLevel::Off {
         std::process::exit(1);
     }
@@ -487,66 +394,17 @@ fn launch(
 }
 
 #[cfg(feature = "desktop")]
-fn run_desktop(
-    root: std::path::PathBuf,
-    preview: bool,
-    start: Start<'_>,
-    instance: instance::Instance,
-) -> Result<()> {
+fn run_desktop(root: std::path::PathBuf, preview: bool, start: Start<'_>) -> Result<()> {
     let runtime = start_runtime()?;
     // Before the window maps, as the desktop looks up its icon then.
     #[cfg(target_os = "linux")]
     if !preview {
         desktop_entry::install();
     }
-    if !preview {
-        if protocol::SUPPORTED {
-            protocol::refresh(&root);
-        }
-        autostart::refresh();
-    }
     icebreak_core::keep_discord_files(&root);
     let runtime = std::sync::Arc::new(runtime);
-    let shell = desktop::Shell::new(runtime.clone(), preview, instance);
-    let ran = icebreak_iced::run(
-        runtime,
-        root,
-        icebreak_iced::Options {
-            preview,
-            renderer: start.renderer.map(|renderer| renderer == "gpu"),
-            gpu_failure: std::env::var(GPU_FALLBACK_REASON).ok(),
-            background: start.background,
-            default_theme: start.default_theme,
-            theme_dev: start.theme_dev.clone(),
-            open_link: start.open_link.clone(),
-            desktop: shell.clone(),
-            build: {
-                let build = build_info::current();
-                icebreak_iced::Build {
-                    headline: build.headline(),
-                    channel: build.channel().label(),
-                    details: build.details(),
-                    tone: build.channel().tone(),
-                    summary: build.summary(),
-                    version: build.version().to_owned(),
-                }
-            },
-        },
-    );
-    shell.closed();
-    let restart = start.restart_arguments();
-    match ran? {
-        icebreak_iced::Exit::Closed => Ok(()),
-        icebreak_iced::Exit::Update => match shell.take_prepared() {
-            Some(prepared) => finish_update(prepared, &restart),
-            None => Ok(()),
-        },
-        // The GPU failed before anything opened the link: the next start does.
-        icebreak_iced::Exit::UseSoftware(reason) => {
-            relaunch(&restart, Some(&reason), start.open_link.as_deref())
-        }
-        icebreak_iced::Exit::Restart => relaunch(&restart, None, None),
-    }
+    let shell = desktop::Shell::new(runtime.clone());
+    rune_window::run(runtime, root, preview, &start, &shell)
 }
 
 #[cfg(not(feature = "desktop"))]
@@ -610,7 +468,7 @@ fn link_arguments(arguments: &mut Vec<String>) -> Vec<String> {
 /// A link as one word, when it names a place this Icebreak can open.
 fn written_link(link: &str) -> Option<String> {
     #[cfg(feature = "desktop")]
-    return icebreak_core::discord::discord_link(link);
+    return icebreak_rune::link_to_open(link);
     #[cfg(not(feature = "desktop"))]
     {
         let _ = link;
