@@ -7,9 +7,10 @@ use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOnTests;
 use rune::Runtime;
 
 use super::{preview, settled};
-use crate::{look::Look, window::Window};
+use crate::window::Window;
+use icebreak_rune_kit::look::Look;
 
-fn manifest(ui: &str) -> icebreak_core::plugins::Manifest {
+fn manifest(ui: &str) -> icebreak_plugins_ui::Manifest {
     super::manifest_json(&format!(
         r##"{{ "api": 1, "id": "com.example.dress", "name": "Dresser",
             "permissions": {{ "capabilities": ["ui.modify"] }}, "ui": {ui} }}"##
@@ -104,7 +105,10 @@ fn settings_plugins_shows_the_theme_unchanged() {
 #[test]
 fn a_plugins_text_size_sets_messages_type() {
     let runtime = dressed(r#"{ "sizes": { "text-size": 18 } }"#);
-    assert_eq!(runtime.state.look.size, crate::look::Chat::new(18));
+    assert_eq!(
+        runtime.state.look.size,
+        icebreak_rune_kit::look::Chat::new(18)
+    );
     assert_ne!(runtime.state.look, Look::default());
 }
 
@@ -117,7 +121,7 @@ fn a_plugins_sizes_set_the_widths_and_rows() {
         .rows
         .iter()
         .find_map(|row| match row {
-            crate::lists::Row::Room(room) => Some(room.id.clone()),
+            icebreak_rune_kit::lists::Row::Room(room) => Some(room.id.clone()),
             _ => None,
         })
         .expect("a channel row");

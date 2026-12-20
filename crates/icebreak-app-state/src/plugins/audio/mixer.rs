@@ -15,7 +15,7 @@ use std::{
     time::Duration,
 };
 
-use crate::audio_io::{Output, RATE};
+use icebreak_audio::audio_io::{Output, RATE};
 
 /// Frames mixed at a time: 5 ms, so a sound waits at most this long to be
 /// mixed in.
@@ -147,7 +147,7 @@ fn mix(voices: &mut VecDeque<Voice>, out: &mut [f32]) -> bool {
 /// waits for the next sound while none does, and ends once none has come for
 /// [`LINGER`].
 fn run() {
-    crate::audio_io::raise_thread_priority("plugin sounds");
+    icebreak_audio::audio_io::raise_thread_priority("plugin sounds");
     let mut output = match Output::<f32>::open(None, "Plugin sounds", RATE, 2, Some(QUEUE)) {
         Ok(output) => output,
         Err(error) => {

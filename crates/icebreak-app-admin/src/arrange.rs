@@ -5,15 +5,15 @@
 #[cfg(feature = "discord")]
 use crate::prelude::*;
 use crate::*;
-#[cfg(feature = "discord")]
-use icebreak_app_state::chat::ChannelPlacement;
-#[cfg(feature = "discord")]
-use icebreak_app_state::chat::Permission;
 use icebreak_app_state::state::arrange::Landing;
 #[cfg(feature = "discord")]
 use icebreak_app_state::state::arrange::MoveSync;
 #[cfg(feature = "discord")]
-use icebreak_discord::marked::{MarkedChannel, MarkedServer};
+use icebreak_discord_proto::marked::{MarkedChannel, MarkedServer};
+#[cfg(feature = "discord")]
+use icebreak_model::chat::ChannelPlacement;
+#[cfg(feature = "discord")]
+use icebreak_model::chat::Permission;
 
 /// What the window asks of this area.
 pub trait ArrangeQueries {
@@ -335,7 +335,7 @@ impl ArrangeHelpers for Application {
                     .filter(|(which, _)| *which == id)
                     .map(|(_, parent)| parent.map(str::to_owned));
                 if position != at as i64 || parent.is_some() {
-                    placed.push(icebreak_discord::ready::Placement {
+                    placed.push(icebreak_discord_proto::ready::Placement {
                         id: id.to_owned(),
                         position: at as i64,
                         parent,
@@ -498,7 +498,7 @@ fn list<'a>(
     channels: impl Iterator<Item = MarkedChannel<'a>>,
 ) -> Vec<(&'a str, Option<&'a str>, i64)> {
     channels
-        .filter(|channel| channel.marks.access != icebreak_discord::ready::Access::Hidden)
+        .filter(|channel| channel.marks.access != icebreak_discord_proto::ready::Access::Hidden)
         .map(|MarkedChannel { channel, .. }| {
             (
                 channel.id.as_str(),

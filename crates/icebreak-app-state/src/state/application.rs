@@ -1,6 +1,10 @@
 //! `Application`: the state plus what the areas keep between actions.
 
 use super::*;
+#[cfg(feature = "discord")]
+use icebreak_model::chat::EMOJI_PICTURE_SIZE;
+use icebreak_model::chat::{CustomEmoji, Staged};
+use icebreak_protocol::chat::{Alert, Notification};
 
 /// A timeline as the app state holds it, sharing its messages.
 pub type TimelineArc = Arc<Vec<Arc<ChatMessage>>>;
@@ -21,7 +25,7 @@ pub struct DiscordEmojiLists {
 pub struct DiscordComposers {
     pub drafts: HashMap<String, String>,
     pub replies: HashMap<String, Compose>,
-    pub files: HashMap<String, Vec<chat::Staged>>,
+    pub files: HashMap<String, Vec<Staged>>,
 }
 
 #[derive(Default)]
@@ -84,7 +88,7 @@ pub struct Application {
     pub matrix_rooms: Vec<Arc<ChatRoom>>,
     pub matrix_servers: Vec<Arc<ChatServer>>,
     #[cfg(feature = "discord")]
-    pub discord: Option<Arc<icebreak_discord::service::Snapshot>>,
+    pub discord: Option<Arc<icebreak_discord_api::service::Snapshot>>,
     /// Discord's lists, made from `discord`.
     #[cfg(feature = "discord")]
     pub discord_index: discord::Index,
@@ -161,9 +165,9 @@ pub struct Application {
     /// applied to the call, and the feeds taken out of it for that, by the
     /// participant's id, to put back when a plugin shows them again.
     #[cfg(feature = "plugins")]
-    pub plugin_hidden_video: crate::plugins::prefs::HiddenVideo,
+    pub plugin_hidden_video: icebreak_plugins_ui::prefs::HiddenVideo,
     #[cfg(feature = "plugins")]
-    pub plugin_hidden_feeds: Vec<(String, crate::picture::Feed)>,
+    pub plugin_hidden_feeds: Vec<(String, icebreak_model::picture::Feed)>,
     /// Streamer mode as the window last told it (`privacy.state`'s answer
     /// and `privacy_change`'s payload); none until it has.
     #[cfg(feature = "plugins")]
@@ -186,7 +190,7 @@ pub struct Application {
     /// Files the `attachment.pre_upload` chain is holding, by the id it
     /// answered under, each with the room it was going to.
     #[cfg(feature = "plugins")]
-    pub pending_uploads: std::collections::BTreeMap<u64, (String, crate::chat::Staged)>,
+    pub pending_uploads: std::collections::BTreeMap<u64, (String, icebreak_model::chat::Staged)>,
     /// Set while a plugin's own `messages.send` is going out, so the
     /// interception chain doesn't see it: that chain is for what the person
     /// wrote, and a plugin that both intercepts and sends would meet itself.
@@ -261,7 +265,7 @@ pub struct Application {
     /// messages around it were asked for.
     pub read_marker: Option<(String, bool)>,
     /// What shows is what was kept, with the newest page on its way, so the
-    /// "New" divider isn't placed yet: see [`chat::Direction::Kept`].
+    /// "New" divider isn't placed yet: see [`Direction::Kept`].
     pub divider_waits: bool,
     /// The Discord channel or thread on screen that Mark Unread marked
     /// unread: it isn't read again until it's left, as in Discord's client.
@@ -331,7 +335,7 @@ impl Application {
         &'a self,
         at: &'a str,
     ) -> Option<(
-        &'a icebreak_discord::marked::MarkedServer,
+        &'a icebreak_discord_proto::marked::MarkedServer,
         Option<&'a str>,
         &'a str,
     )> {
@@ -343,8 +347,8 @@ impl Application {
 }
 
 impl Application {
-    pub fn alert(&self, notification: chat::Notification) -> chat::Alert {
-        let chat::Notification {
+    pub fn alert(&self, notification: Notification) -> Alert {
+        let Notification {
             room,
             author,
             body,
@@ -367,7 +371,7 @@ impl Application {
             (None, _) => author,
         };
         let picture = avatar.and_then(|avatar| self.state.pictures.get(&avatar).cloned());
-        chat::Alert {
+        Alert {
             room,
             title,
             body,
@@ -382,7 +386,7 @@ impl Application {
 }
 
 impl Application {
-    pub fn status_emoji(&self, name: &str) -> Result<chat::CustomEmoji, &'static str> {
+    pub fn status_emoji(&self, name: &str) -> Result<CustomEmoji, &'static str> {
         #[cfg(feature = "discord")]
         if let Some(snapshot) = &self.discord {
             if !snapshot
@@ -401,15 +405,15 @@ impl Application {
                         && (format!(":{}:", emoji.name) == name
                             || format!("{}:{}", emoji.name, emoji.id) == name)
                 })
-                .map(|emoji| chat::CustomEmoji {
+                .map(|emoji| CustomEmoji {
                     text: format!(":{}:", emoji.name),
                     id: emoji.id.clone(),
                     animated: emoji.animated,
                     usable: true,
-                    picture: icebreak_discord::ready::custom_emoji(
+                    picture: icebreak_discord_proto::ready::custom_emoji(
                         &emoji.id,
                         emoji.animated,
-                        chat::EMOJI_PICTURE_SIZE,
+                        EMOJI_PICTURE_SIZE,
                     ),
                 })
                 .ok_or("None of your servers has that emoji.");

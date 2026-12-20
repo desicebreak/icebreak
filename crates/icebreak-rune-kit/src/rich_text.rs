@@ -3,8 +3,8 @@
 //! turns each block into one text element, with its spans, links and the
 //! pictures that sit in its lines, and stacks the blocks.
 
-use icebreak_core::{
-    chat::CustomEmoji,
+use icebreak_model::chat::CustomEmoji;
+use icebreak_text::{
     links,
     mention::{self, Mentioned},
     rich::{self as model, Block, Inline, Item, Kind, Marked, RichText},

@@ -18,8 +18,8 @@ whole path.
    tracker (`src/service/tracker/`), with a test in the tracker's
    `mod tests`. Payload types the call returns go in
    `crates/icebreak-discord-proto`, and voice's transport in
-   `crates/icebreak-discord-voice-net`; `crates/icebreak-discord` re-exports
-   all three, so core names them as `icebreak_discord::x`.
+   `crates/icebreak-discord-voice-net`; consumers name each of the three
+   crates directly.
 3. **The fake.** Give the fake the route, in Discord's shape, and the
    gateway event it dispatches: the route in the function of its area in
    `testing/fake_discord/api/`, its state in the module of its area
@@ -45,7 +45,7 @@ whole path.
    its area's file in `application/tests/`, which drive `Application` with
    snapshots and actions; `application/tests.rs` has what they share.
 6. **A menu item, if it's one.** The variant and which menus offer it are
-   in `crates/icebreak-app-conversation/src/rooms.rs`, tested by
+   in `crates/icebreak-app-conversation/src/rooms/mod.rs`, tested by
    `menus_offer_what_fits_their_conversation_or_server` in
    `application/tests/menus.rs`. In `crates/icebreak-rune-people/src/menu`, a new
    `MenuChoice` needs its group for the lines between groups (`group_of`), its

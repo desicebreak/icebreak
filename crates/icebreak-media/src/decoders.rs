@@ -32,7 +32,7 @@ pub fn decode_picture_at(file: &std::path::Path, width: u32, height: u32) -> Opt
 }
 
 /// A Lottie sticker's JSON, decoded as [`decode_picture`] decodes a picture.
-/// Only what [`icebreak_discord::ready::lottie_sticker`] names comes here:
+/// Only what [`icebreak_discord_proto::ready::lottie_sticker`] names comes here:
 /// ThorVG's parser never sees pictures from anyone else.
 #[cfg(feature = "discord")]
 pub fn decode_lottie(data: &[u8], width: u32, height: u32) -> Option<Picture> {

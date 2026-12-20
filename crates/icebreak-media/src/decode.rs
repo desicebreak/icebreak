@@ -6,7 +6,7 @@
 use std::ffi::{c_int, c_uchar, c_uint};
 
 use anyhow::{Result, bail};
-use icebreak_discord::rtp::Codec;
+use icebreak_discord_voice_net::rtp::Codec;
 use livekit::webrtc::native::yuv_helper;
 
 #[repr(C)]
@@ -323,7 +323,7 @@ mod tests {
         // size.
         let unit = first_temporal_unit(&fixture("stream-av1.obu"));
         check(Codec::Av1, &unit);
-        let elements = icebreak_discord::rtp::obu_elements(&unit).unwrap();
+        let elements = icebreak_discord_voice_net::rtp::obu_elements(&unit).unwrap();
         let last = elements.last().unwrap();
         // Its header, then a size of one LEB128 byte, or two from 128 on.
         let sized_last = 1 + last.len() + usize::from(last.len() > 128);

@@ -10,11 +10,11 @@ use plugin_support::{fixture, helper, locate};
 
 use std::process::Command;
 
-use icebreak_core::plugins::installing;
-use icebreak_core::plugins::marketplace;
-use icebreak_core::plugins::page;
-use icebreak_core::plugins::registry::Registry;
-use icebreak_core::plugins::store::{self, Store};
+use icebreak_plugins_store::installing;
+use icebreak_plugins_store::registry::Registry;
+use icebreak_plugins_store::store::{self, Store};
+use icebreak_plugins_ui::marketplace;
+use icebreak_plugins_ui::page;
 
 const ID: &str = "dev.local.echo";
 const THEME: &str = "dev.local.night";

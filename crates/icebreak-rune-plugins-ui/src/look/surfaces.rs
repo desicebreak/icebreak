@@ -4,10 +4,8 @@
 
 #[cfg(feature = "plugins")]
 use crate::look::on::WindowPluginsLookOn;
-use icebreak_core::{
-    chat::ChatMessage,
-    plugins::ui::{NetworkName, Subject, Target},
-};
+use icebreak_model::chat::ChatMessage;
+use icebreak_plugins_ui::ui::{NetworkName, Subject, Target};
 
 use super::{
     Editable, Surface,
@@ -55,7 +53,7 @@ impl WindowPluginsLookSurfaces for Window {
         let room = state.selected_room();
         Subject {
             network: match room.map(|room| room.network) {
-                Some(icebreak_core::network::Network::Discord) => NetworkName::Discord,
+                Some(icebreak_model::network::Network::Discord) => NetworkName::Discord,
                 _ => NetworkName::Matrix,
             },
             own: false,
@@ -109,11 +107,11 @@ impl WindowPluginsLookSurfaces for Window {
             .map(|place| self.plugin_granted(place))
             .unwrap_or_default();
         // The author's roles where the member list knows them, for `when.role`.
-        let author = icebreak_core::discord::sender_user(&message.sender)
+        let author = icebreak_app_state::discord::sender_user(&message.sender)
             .and_then(|user| state.person(user));
         let subject = Subject {
             network: match room.map(|room| room.network) {
-                Some(icebreak_core::network::Network::Discord) => NetworkName::Discord,
+                Some(icebreak_model::network::Network::Discord) => NetworkName::Discord,
                 _ => NetworkName::Matrix,
             },
             own: message.own,
@@ -156,7 +154,7 @@ impl WindowPluginsLookSurfaces2 for Window {
         let Some(file) = message.attachments.get(index) else {
             return Vec::new();
         };
-        if file.placement == icebreak_core::chat::Placement::Sticker {
+        if file.placement == icebreak_model::chat::Placement::Sticker {
             let id = file
                 .url
                 .as_deref()
@@ -265,8 +263,8 @@ impl WindowPluginsLookSurfaces5 for Window {
             .state()
             .selected
             .as_deref()
-            .and_then(icebreak_core::discord::parse_room)
-            .filter(|(server, _)| *server != icebreak_core::discord::DM_GUILD)
+            .and_then(icebreak_app_state::discord::parse_room)
+            .filter(|(server, _)| *server != icebreak_app_state::discord::DM_GUILD)
         {
             Some((server, _)) => format!("{server}:{role}"),
             None => role.to_owned(),

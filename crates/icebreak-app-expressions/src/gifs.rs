@@ -7,7 +7,8 @@
 
 use crate::prelude::*;
 use crate::*;
-use icebreak_app_state::chat::{FavoriteGif, Gif, GifCategory};
+use icebreak_model::chat::{FavoriteGif, Gif, GifCategory};
+use icebreak_protocol::chat::SendOptions;
 
 #[doc(hidden)]
 pub trait GifsActions {
@@ -296,7 +297,7 @@ impl GifsActions for Application {
             Some(Compose::Reply { item, ping, .. }) => (Some(item.clone()), !ping),
             _ => (None, false),
         };
-        let options = chat::SendOptions {
+        let options = SendOptions {
             quiet_reply,
             silent: false,
         };

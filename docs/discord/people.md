@@ -313,7 +313,7 @@ threads](servers.md#a-channels-list-of-threads).
   `doing_deep_historical_index` on a page says older messages are still
   being indexed.
 - The box reads Discord's filters as its client's tokenizer does
-  (`icebreak_discord::search`). A key may start anywhere, even inside a
+  (`icebreak_discord_proto::search`). A key may start anywhere, even inside a
   word, any letter case, and its answer may follow a space: `from:` and
   `mentions:` an id of 17 to 19 digits, `@me`, an old `name#1234` or a
   username; `in:` a channel, voice channel or thread of the server by its
@@ -516,7 +516,7 @@ only then, with
 (`0` for an activity without an application), by the activity's
 `session_id`. Discord answers the activity's metadata, `button_urls` among
 it, or 204 with nothing. The answer is kept per person and activity
-(`crates/icebreak-app-account/src/profiles.rs`): Discord's client keeps it by person
+(`crates/icebreak-app-account/src/profiles/mod.rs`): Discord's client keeps it by person
 (`getActivityMetadata(userId)`) and forgets it on every change of that
 person's presence, so here it's kept with the activity's session and
 application, and another activity of the same person's is asked about

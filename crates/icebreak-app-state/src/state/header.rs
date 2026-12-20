@@ -2,7 +2,7 @@
 //! (the behaviour is in the conversation area; this file holds the types)
 
 #[cfg(feature = "discord")]
-pub use icebreak_discord::search::MAX_LENGTH;
+pub use icebreak_discord_proto::search::MAX_LENGTH;
 
 /// Without Discord nothing is searched: a search is Discord's.
 #[cfg(not(feature = "discord"))]

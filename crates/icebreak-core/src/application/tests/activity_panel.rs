@@ -1,6 +1,6 @@
 use super::*;
-use crate::chat::*;
 use icebreak_app_state::state::activity_panel::FEED_IDLE_MS;
+use icebreak_model::chat::*;
 
 /// An application showing a server's channel, connected to Discord.
 fn in_a_channel() -> Application {
@@ -27,7 +27,7 @@ fn asks_for_feed(effects: &[Effect]) -> bool {
 fn entry(author: &str) -> FeedEntry {
     FeedEntry {
         author: author.into(),
-        kind: icebreak_discord::activity_feed::Kind::Game,
+        kind: icebreak_discord_proto::activity_feed::Kind::Game,
         title: "Factorio".into(),
         picture: None,
         live: true,
@@ -56,7 +56,7 @@ fn waits_while_it_could_not_be_seen() {
     assert!(asks_for_feed(&app.window_focused(true)));
     app.show_activity_feed(Arc::default());
 
-    let long_ago = icebreak_app_state::clock::now_ms() - FEED_IDLE_MS - 1;
+    let long_ago = icebreak_text::clock::now_ms() - FEED_IDLE_MS - 1;
     app.feed_quiet_since(Some(long_ago));
     assert!(!asks_for_feed(&app.activity_feed_due()), "long idle");
     assert!(asks_for_feed(&app.feed_quiet_since(None)));

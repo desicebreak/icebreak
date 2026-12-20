@@ -5,12 +5,12 @@
 //! every one, those with Create Expressions only their own.
 
 use super::*;
-use icebreak_app_state::chat::{
-    EmojiAction, ServerEmoji, ServerSticker, StickerAction, StickerForm,
-};
 use icebreak_app_state::state::server_settings::expressions::{
     EMOJI_NAME_LIMIT, EmojiInput, EmojiPage, ExpressionRules, NO_SLOTS, STICKER_DESCRIPTION_LIMIT,
     STICKER_NAME_LIMIT, STICKER_TAGS_LIMIT, StickerDraft, StickerInput, StickersPage,
+};
+use icebreak_protocol::chat::{
+    EmojiAction, ServerEmoji, ServerSticker, StickerAction, StickerForm,
 };
 
 /// What the window asks of this area.
@@ -154,7 +154,7 @@ impl ServerSettingsExpressionsActions for Application {
                     return vec![];
                 };
                 if free == Some(0) {
-                    upload.error = Some(icebreak_app_state::i18n::tr(NO_SLOTS).to_owned());
+                    upload.error = Some(icebreak_text::i18n::tr(NO_SLOTS).to_owned());
                     return vec![];
                 }
                 upload.name = emoji_name(&upload.name);

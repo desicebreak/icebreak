@@ -1,7 +1,7 @@
 //! The close button of a full-window sheet (a server's or a channel's
 //! settings): round, with "ESC" under it, and "Close …" for its tip.
 
-use icebreak_core::i18n::{self, tr};
+use icebreak_text::i18n::{self, tr};
 use rune::{El, col, row, text};
 
 use crate::{look::type_, window::Window};

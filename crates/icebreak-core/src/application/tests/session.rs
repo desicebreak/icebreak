@@ -1,6 +1,8 @@
 //! Signing in, trust, and what happens when the connection or the session goes.
 
 use super::*;
+use icebreak_model::voice::State;
+use icebreak_protocol::chat::Start;
 
 #[test]
 fn stopped_transport_unblocks_retry_and_failed_logout_keeps_session() {
@@ -69,7 +71,9 @@ fn security_gates_are_shared_by_every_ui_adapter() {
     assert!(matches!(
         app.dispatch(Action::RequestJoinVoice("party-voice".into()))
             .as_slice(),
-        [Effect::Backend(Command::Voice(voice::Command::Join(_)))]
+        [Effect::Backend(Command::Voice(
+            icebreak_model::voice::Command::Join(_)
+        ))]
     ));
 }
 
@@ -91,7 +95,7 @@ fn login_recovery_and_error_state_do_not_depend_on_widgets() {
         password: " secret ".into(),
     });
     assert!(
-        matches!(effects.as_slice(), [Effect::Start(chat::Start::Login { homeserver, username, password })] if homeserver == "https://example.org" && username == "@alice:example.org" && password == " secret ")
+        matches!(effects.as_slice(), [Effect::Start(Start::Login { homeserver, username, password })] if homeserver == "https://example.org" && username == "@alice:example.org" && password == " secret ")
     );
     assert!(app.state.busy);
     assert!(app.dispatch(Action::Restore).is_empty());
@@ -106,7 +110,7 @@ fn login_recovery_and_error_state_do_not_depend_on_widgets() {
     assert!(app.state.busy);
     app.backend_failed(&Command::Recover("key".into()));
     assert!(!app.state.busy);
-    app.apply(Event::Voice(voice::State {
+    app.apply(Event::Voice(State {
         phase: Phase::Connected,
         room: Some("lounge".into()),
         ..Default::default()

@@ -4,14 +4,12 @@
 
 use std::sync::Arc;
 
-use icebreak_core::{
-    chat::ServerFolder,
-    plugins::{
-        Input,
-        prefs::{ColumnEntry, ColumnKind, Pref, SideColumn},
-        slots::{Output, Slots},
-        ui::PluginName,
-    },
+use icebreak_model::chat::ServerFolder;
+use icebreak_plugins_ui::{
+    Input,
+    prefs::{ColumnEntry, ColumnKind, Pref, SideColumn},
+    slots::{Output, Slots},
+    ui::PluginName,
 };
 use rune::Runtime;
 
@@ -136,7 +134,7 @@ fn clicks_tell_the_plugin_and_do_what_the_rails_do() {
     assert!(
         matches!(
             &runtime.state.client.state().navigation,
-            icebreak_core::application::Navigation::Server(id) if id == "discord:2"
+            icebreak_app_state::Navigation::Server(id) if id == "discord:2"
         ),
         "the server opened"
     );

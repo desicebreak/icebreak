@@ -23,19 +23,19 @@ use tokio::{
     task::JoinSet,
 };
 
-use crate::{
+use crate::discord::{self, KEPT_CHANNELS, KEPT_MESSAGES};
+use icebreak_model::{
     chat::{
         Attachment, Beside, ButtonStyle, Card, CardButton, CardRow, ChatMember, ChatMessage,
-        Command, Contact, CustomEmoji, Delivery, Direction, DiscordCommand, Embed, EmbedField,
-        Event, History, MAX_PREVIEW_DOWNLOAD_BYTES, MentionGroup, Notification, OutgoingFile,
-        Picture, Placement, Poll, PollAnswer, Profile, ProfileBadge, ProfileBadgeLevel,
-        ProfileConnection, ProfileFriend, ProfileRole, ProfileServer, Reaction, Reply, Role,
-        SearchHit, ThreadLink, Topic, Video, VideoCommand, VoicePlayback,
+        Contact, CustomEmoji, Delivery, Embed, EmbedField, MAX_PREVIEW_DOWNLOAD_BYTES,
+        MentionGroup, OutgoingFile, Picture, Placement, Poll, PollAnswer, Profile, ProfileBadge,
+        ProfileBadgeLevel, ProfileConnection, ProfileFriend, ProfileRole, ProfileServer, Reaction,
+        Reply, Role, SearchHit, ThreadLink, Topic, Video, VideoCommand, VoicePlayback,
     },
-    discord::{self, KEPT_CHANNELS, KEPT_MESSAGES},
-    mention::{Mentioned, Target},
     network::Network,
 };
+use icebreak_protocol::chat::{Command, Direction, DiscordCommand, Event, History, Notification};
+use icebreak_text::mention::{Mentioned, Target};
 
 mod account;
 mod app_commands;
@@ -201,8 +201,8 @@ pub enum Wake {
     TypingExpired,
     /// Time to put changed channels on disk.
     Save,
-    Video(crate::playback::Wake),
-    VoiceMessage(Option<crate::voice_message::Report>),
+    Video(icebreak_media::playback::Wake),
+    VoiceMessage(Option<icebreak_discord_voice::voice_message::Report>),
     /// The song the session shares changed, for a plugin's `spotify_state`.
     Music(Option<Option<Arc<serde_json::Value>>>),
 }
@@ -224,13 +224,13 @@ pub struct Chat {
     pictures: discord::Pictures,
     saving: tokio::time::Interval,
     /// The video playing in the open channel or the thread beside it.
-    video: Option<crate::playback::Playback>,
+    video: Option<icebreak_media::playback::Playback>,
     /// How loud the last video played, and whether muted: the next plays
     /// the same.
     video_sound: (f32, bool),
     /// The voice message playing, or paused, in the open channel or the
     /// thread beside it.
-    voice_message: Option<crate::voice_message::Player>,
+    voice_message: Option<icebreak_discord_voice::voice_message::Player>,
 }
 
 impl Drop for Chat {
@@ -523,7 +523,7 @@ impl Chat {
             Wake::Music(Some(song)) => {
                 let now = icebreak_discord_api::spotify::now_of_activity(
                     song.as_deref(),
-                    crate::clock::now_ms(),
+                    icebreak_text::clock::now_ms(),
                 );
                 let _ = events.send(Event::SpotifyShared(now));
             }

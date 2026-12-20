@@ -1,8 +1,8 @@
 use super::*;
-use crate::grants::Grants;
-use crate::network::NetworkGate;
 use icebreak_plugin_api::PluginManifest;
 use icebreak_plugin_api::event::Network;
+use icebreak_plugins_store::grants::Grants;
+use icebreak_plugins_store::network::NetworkGate;
 
 mod fixtures;
 mod harness;

@@ -18,7 +18,7 @@ pub enum PendingKind {
     Message {
         original: String,
         compose: Option<Compose>,
-        files: Vec<crate::chat::OutgoingFile>,
+        files: Vec<icebreak_model::chat::OutgoingFile>,
     },
     /// A picked sticker's own draft ([`Application::plugins_send_sticker`]):
     /// the composer's text and files were never taken, so nothing goes back.

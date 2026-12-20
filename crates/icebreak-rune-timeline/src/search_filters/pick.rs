@@ -3,7 +3,8 @@
 
 use crate::search_filters::WindowSearchFilters;
 use chrono::NaiveDate;
-use icebreak_core::{application::Action, icebreak_discord::search};
+use icebreak_app_state::Action;
+use icebreak_discord_proto::search;
 use rune::{KeyEvent, Tx};
 
 use super::popout::{Row, Shown, first_lit, flat, shown};

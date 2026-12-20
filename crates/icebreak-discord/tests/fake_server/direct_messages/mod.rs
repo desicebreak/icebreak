@@ -82,7 +82,7 @@ async fn lists_dms_and_notifies() {
         bob.is_some_and(|bob| !bob.unread && bob.mentions == 0)
     })
     .await;
-    let nonce = icebreak_discord::message::nonce();
+    let nonce = icebreak_discord_proto::message::nonce();
     let sent = discord
         .send(
             PRIVATE,

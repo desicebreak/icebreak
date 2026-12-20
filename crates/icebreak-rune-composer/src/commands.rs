@@ -3,11 +3,9 @@
 //! Typing `/` and each option's text flows through `Action::SetDraft`;
 //! `Action::Send` runs the command.
 
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{Action, CommandRow},
-    i18n::{self, tr},
-};
+use icebreak_app_account::prelude::*;
+use icebreak_app_state::{Action, CommandRow};
+use icebreak_text::i18n::{self, tr};
 use rune::{El, ScrollSpec, Tx, col, el, row, text};
 
 use icebreak_rune_kit::widgets::small_button;

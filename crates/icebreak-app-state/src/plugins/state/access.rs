@@ -57,7 +57,7 @@ impl PluginState {
     }
 
     /// What the person has allowed, for the page that asks and revokes.
-    pub fn grants(&self) -> &Arc<crate::plugins::grants::Grants> {
+    pub fn grants(&self) -> &Arc<icebreak_plugins_store::grants::Grants> {
         &self.grants
     }
 
@@ -71,7 +71,7 @@ impl PluginState {
         plugin: &PluginId,
         host: &icebreak_plugin_api::capability::HostPattern,
         allow: bool,
-        lasts: crate::plugins::grants::Lasts,
+        lasts: icebreak_plugins_store::grants::Lasts,
     ) -> anyhow::Result<()> {
         self.grants.answer(plugin, host, allow, lasts)?;
         let waiting = self.bridge.answer_consent(plugin, host, allow);
@@ -190,7 +190,7 @@ impl PluginState {
     }
 
     /// What the person allowed a plugin of the powerful tier.
-    pub fn powerful_granted(&self, plugin: &PluginId) -> crate::plugins::powerful::Granted {
+    pub fn powerful_granted(&self, plugin: &PluginId) -> icebreak_plugins_store::powerful::Granted {
         self.bridge.powerful_granted(plugin)
     }
 
@@ -198,7 +198,7 @@ impl PluginState {
     pub fn endpoint(
         &self,
         plugin: &PluginId,
-    ) -> Option<crate::plugins::bridge::supervisor_powerful::EndpointView> {
+    ) -> Option<icebreak_plugins::bridge::supervisor_powerful::EndpointView> {
         self.bridge.endpoint(plugin)
     }
 

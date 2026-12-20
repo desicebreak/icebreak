@@ -1,5 +1,5 @@
 use super::*;
-use crate::places::PlaceKind;
+use icebreak_plugins_ui::places::PlaceKind;
 
 const MARKER: &str = r#"
 api = 1
@@ -157,7 +157,7 @@ fn picker_options_need_ui_modify_and_suggestions_need_nothing() {
     session.paint(&shared, Instant::now());
     let suggested = notices.try_iter().any(|notice| {
         matches!(notice, Notice::Slot(slots::Output::Pref {
-            pref: crate::prefs::Pref::Suggestions(items), ..
+            pref: icebreak_plugins_ui::prefs::Pref::Suggestions(items), ..
         }) if items.len() == 1 && items[0].name == "shrug")
     });
     assert!(suggested);
@@ -196,9 +196,9 @@ permissions = { capabilities = ["ui.modify"] }
     session.paint(&shared, Instant::now());
     let asked = notices.try_iter().any(|notice| {
         matches!(notice, Notice::Slot(slots::Output::Pref {
-            pref: crate::prefs::Pref::Picker(Some(options)), ..
+            pref: icebreak_plugins_ui::prefs::Pref::Picker(Some(options)), ..
         }) if options.gif_insert == Some(true)
-            && options.suggest == Some(crate::prefs::Suggest::Here)
+            && options.suggest == Some(icebreak_plugins_ui::prefs::Suggest::Here)
             && options.gifs_favourites == Some(true))
     });
     assert!(asked);
@@ -237,7 +237,7 @@ permissions = { capabilities = ["ui.modify"] }
     session.paint(&shared, Instant::now());
     let asked = notices.try_iter().any(|notice| {
         matches!(notice, Notice::Slot(slots::Output::Pref {
-            pref: crate::prefs::Pref::Media(Some(options)), ..
+            pref: icebreak_plugins_ui::prefs::Pref::Media(Some(options)), ..
         }) if options.viewer_zoom == Some(true) && options.voice_speed == Some(1.5)
             && options.video_loop == Some(true))
     });
@@ -366,7 +366,7 @@ permissions = { capabilities = ["ui.modify"] }
     session.paint(&shared, Instant::now());
     let asked = std::iter::from_fn(|| notices.try_recv().ok()).any(|notice| {
         matches!(notice, Notice::Slot(slots::Output::Pref {
-            pref: crate::prefs::Pref::Picker(Some(options)), ..
+            pref: icebreak_plugins_ui::prefs::Pref::Picker(Some(options)), ..
         }) if options.locked_emoji == Some(true) && options.locked_stickers == Some(true))
     });
     assert!(asked);

@@ -17,7 +17,7 @@ fn a_code_block_is_asked_about_by_its_hash_and_comes_back_coloured() {
     let (mut session, written, _inbound) = session_stub();
 
     let text = "let x = 1;";
-    let block = crate::code_block::hash(Some("rust"), text);
+    let block = icebreak_plugins_store::code_block::hash(Some("rust"), text);
     let request = icebreak_plugin_api::code::CodeBlockRequest {
         block: block.clone(),
         language: Some("rust".to_owned()),

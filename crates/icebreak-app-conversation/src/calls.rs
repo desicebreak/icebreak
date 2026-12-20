@@ -2,8 +2,9 @@
 
 use crate::prelude::*;
 use crate::*;
-use icebreak_app_state::sounds::Sound;
-use icebreak_app_state::voice::ShareAudio;
+use icebreak_audio::sounds::Sound;
+use icebreak_media::voice_devices::ShareAudio;
+use icebreak_model::voice::{CameraPhase, Participant, State};
 
 #[doc(hidden)]
 pub trait CallsActions {
@@ -35,17 +36,17 @@ pub trait CallsActions {
     /// `voice_pre_leave` are asked first, and it closes once they answered.
     fn leave_voice(&mut self) -> Vec<Effect>;
     /// A call command, with the sound of muting or deafening in a call.
-    fn voice_command(&mut self, command: voice::Command) -> Vec<Effect>;
-    fn voice_command_quietly(&mut self, command: voice::Command) -> Vec<Effect>;
+    fn voice_command(&mut self, command: icebreak_model::voice::Command) -> Vec<Effect>;
+    fn voice_command_quietly(&mut self, command: icebreak_model::voice::Command) -> Vec<Effect>;
 }
 
 /// The sound a change in the call makes: this account joining or leaving it,
 /// or, while it's there, someone else connecting or going, or starting or
 /// stopping a stream. People arriving together make one sound. Reconnecting makes none,
 /// and nor do those a DM call is still ringing, until they answer.
-pub fn call_sounds(before: &voice::State, after: &voice::State) -> Vec<Effect> {
-    let here = |state: &voice::State| matches!(state.phase, Phase::Connected | Phase::Reconnecting);
-    let others = |state: &voice::State| -> HashSet<String> {
+pub fn call_sounds(before: &State, after: &State) -> Vec<Effect> {
+    let here = |state: &State| matches!(state.phase, Phase::Connected | Phase::Reconnecting);
+    let others = |state: &State| -> HashSet<String> {
         state
             .participants
             .iter()
@@ -79,14 +80,14 @@ pub fn call_sounds(before: &voice::State, after: &voice::State) -> Vec<Effect> {
 /// Those streaming as this account arrives, or as they arrive, make only the
 /// sound of joining, and those leaving mid-stream the sound of leaving, which
 /// come first.
-fn stream_sound(before: &voice::State, after: &voice::State) -> Option<Sound> {
+fn stream_sound(before: &State, after: &State) -> Option<Sound> {
     if before.phase != Phase::Connected
         || after.phase != Phase::Connected
         || before.room != after.room
     {
         return None;
     }
-    fn streaming(state: &voice::State) -> HashSet<&str> {
+    fn streaming(state: &State) -> HashSet<&str> {
         state
             .participants
             .iter()
@@ -106,7 +107,7 @@ fn stream_sound(before: &voice::State, after: &voice::State) -> Option<Sound> {
 
 /// Someone else starting or stopping watching this account's stream, or the
 /// one it watches, while that stream goes on.
-fn viewer_sound(before: &voice::State, after: &voice::State) -> Option<Sound> {
+fn viewer_sound(before: &State, after: &State) -> Option<Sound> {
     let me = after
         .participants
         .iter()
@@ -114,7 +115,7 @@ fn viewer_sound(before: &voice::State, after: &voice::State) -> Option<Sound> {
         .map(|person| person.id.as_str());
     // Each viewer by the stream they watch: this account's, as none, or the
     // streamer's id.
-    let viewers = |state: &voice::State| -> HashSet<(Option<String>, String)> {
+    let viewers = |state: &State| -> HashSet<(Option<String>, String)> {
         let mine = state
             .sharing
             .iter()
@@ -130,7 +131,7 @@ fn viewer_sound(before: &voice::State, after: &voice::State) -> Option<Sound> {
             .map(|(stream, viewer)| (stream, viewer.clone()))
             .collect()
     };
-    let streams = |state: &voice::State| -> HashSet<Option<String>> {
+    let streams = |state: &State| -> HashSet<Option<String>> {
         let mine = state.sharing.as_ref().map(|_| None);
         let watched = state
             .watching
@@ -164,7 +165,7 @@ impl CallsActions for Application {
             }
             vec![]
         } else {
-            self.voice_command(voice::Command::Join(id))
+            self.voice_command(icebreak_model::voice::Command::Join(id))
         }
     }
 
@@ -173,8 +174,8 @@ impl CallsActions for Application {
             return vec![];
         }
         if self.state.voice.active() && self.state.voice.room.as_ref() == Some(&id) {
-            if self.state.voice.camera_phase == voice::CameraPhase::Off {
-                return self.voice_command(voice::Command::Video(true));
+            if self.state.voice.camera_phase == CameraPhase::Off {
+                return self.voice_command(icebreak_model::voice::Command::Video(true));
             }
             return vec![];
         }
@@ -189,7 +190,7 @@ impl CallsActions for Application {
         });
         if ready {
             self.state.pending_camera = None;
-            return self.voice_command(voice::Command::Video(true));
+            return self.voice_command(icebreak_model::voice::Command::Video(true));
         }
         vec![]
     }
@@ -203,9 +204,9 @@ impl CallsActions for Application {
         let mut effects = vec![];
         if self.state.voice.room.as_ref() != Some(&id) || !self.state.voice.active() {
             if self.state.voice.active() {
-                effects.extend(self.voice_command(voice::Command::Leave));
+                effects.extend(self.voice_command(icebreak_model::voice::Command::Leave));
             }
-            effects.extend(self.voice_command(voice::Command::Join(id)));
+            effects.extend(self.voice_command(icebreak_model::voice::Command::Join(id)));
         }
         effects
     }
@@ -221,12 +222,12 @@ impl CallsActions for Application {
         // Leaving the call it's in keeps the stream it switches to watch.
         let watch = self.state.pending_watch.take();
         let mut effects = if self.state.voice.active() {
-            self.voice_command(voice::Command::Leave)
+            self.voice_command(icebreak_model::voice::Command::Leave)
         } else {
             vec![]
         };
         self.state.pending_watch = watch;
-        effects.extend(self.voice_command(voice::Command::Join(id)));
+        effects.extend(self.voice_command(icebreak_model::voice::Command::Join(id)));
         effects.extend(self.watch_when_connected());
         effects
     }
@@ -284,16 +285,17 @@ impl CallsActions for Application {
 
     fn watch(&mut self, user: String, alongside: bool) -> Vec<Effect> {
         let watching = &self.state.voice.watching;
-        let mut commands: Vec<voice::Command> = if alongside || watching.len() >= 2 {
+        let mut commands: Vec<icebreak_model::voice::Command> = if alongside || watching.len() >= 2
+        {
             Vec::new()
         } else {
             watching
                 .iter()
                 .filter(|watching| watching.user != user)
-                .map(|watching| voice::Command::StopWatching(watching.user.clone()))
+                .map(|watching| icebreak_model::voice::Command::StopWatching(watching.user.clone()))
                 .collect()
         };
-        commands.push(voice::Command::Watch(user));
+        commands.push(icebreak_model::voice::Command::Watch(user));
         commands
             .into_iter()
             .flat_map(|command| self.voice_command(command))
@@ -305,22 +307,24 @@ impl CallsActions for Application {
         if let Some(effects) = self.tap_plugins_hold_leave() {
             return effects;
         }
-        self.voice_command(voice::Command::Leave)
+        self.voice_command(icebreak_model::voice::Command::Leave)
     }
 
-    fn voice_command(&mut self, command: voice::Command) -> Vec<Effect> {
+    fn voice_command(&mut self, command: icebreak_model::voice::Command) -> Vec<Effect> {
         let connected = self.state.voice.phase == Phase::Connected;
         let sound = match &command {
             _ if !connected => None,
-            voice::Command::Deafen(true) | voice::Command::DeafenUnmuted => Some(Sound::Deafen),
+            icebreak_model::voice::Command::Deafen(true)
+            | icebreak_model::voice::Command::DeafenUnmuted => Some(Sound::Deafen),
             // Unmuting undeafens too.
-            voice::Command::Deafen(false) | voice::Command::Mute(false)
+            icebreak_model::voice::Command::Deafen(false)
+            | icebreak_model::voice::Command::Mute(false)
                 if self.state.voice.deafened =>
             {
                 Some(Sound::Undeafen)
             }
-            voice::Command::Mute(true) => Some(Sound::Mute),
-            voice::Command::Mute(false) => Some(Sound::Unmute),
+            icebreak_model::voice::Command::Mute(true) => Some(Sound::Mute),
+            icebreak_model::voice::Command::Mute(false) => Some(Sound::Unmute),
             _ => None,
         };
         let mut effects = self.voice_command_quietly(command);
@@ -328,8 +332,8 @@ impl CallsActions for Application {
         effects
     }
 
-    fn voice_command_quietly(&mut self, command: voice::Command) -> Vec<Effect> {
-        if matches!(command, voice::Command::Leave) {
+    fn voice_command_quietly(&mut self, command: icebreak_model::voice::Command) -> Vec<Effect> {
+        if matches!(command, icebreak_model::voice::Command::Leave) {
             self.state.switch_voice = None;
             self.state.pending_watch = None;
             self.state.pending_camera = None;
@@ -339,18 +343,18 @@ impl CallsActions for Application {
         }
         let before = self.state.voice.clone();
         match command {
-            voice::Command::Join(id) => {
+            icebreak_model::voice::Command::Join(id) => {
                 if let Some(room) = self
                     .state
                     .rooms
                     .iter()
                     .find(|room| room.id == id && room.voice)
                 {
-                    self.state.voice = voice::State {
+                    self.state.voice = State {
                         phase: Phase::Connected,
                         room: Some(id),
                         name: room.name.clone(),
-                        participants: vec![voice::Participant {
+                        participants: vec![Participant {
                             id: "preview-you".into(),
                             user: "You".into(),
                             person: "preview-you".into(),
@@ -372,8 +376,8 @@ impl CallsActions for Application {
                     };
                 }
             }
-            voice::Command::Leave => {
-                let filming = self.state.voice.camera_phase != voice::CameraPhase::Off;
+            icebreak_model::voice::Command::Leave => {
+                let filming = self.state.voice.camera_phase != CameraPhase::Off;
                 self.state.voice = self.preview_voice();
                 if filming {
                     let mut effects = call_sounds(&before, &self.state.voice);
@@ -381,34 +385,38 @@ impl CallsActions for Application {
                     return effects;
                 }
             }
-            voice::Command::Video(on) if self.state.voice.active() => {
-                let feed = on.then(icebreak_app_state::picture::Feed::new);
+            icebreak_model::voice::Command::Video(on) if self.state.voice.active() => {
+                let feed = on.then(icebreak_model::picture::Feed::new);
                 for person in &mut self.state.voice.participants {
                     if person.local {
                         person.video.clone_from(&feed);
                     }
                 }
                 self.state.voice.camera_phase = if on {
-                    voice::CameraPhase::On
+                    CameraPhase::On
                 } else {
-                    voice::CameraPhase::Off
+                    CameraPhase::Off
                 };
                 let camera = self.state.voice.camera.clone();
                 return vec![Effect::PreviewCamera(feed.map(|feed| (camera, feed)))];
             }
-            voice::Command::Devices => return vec![Effect::ListDevices],
-            voice::Command::Microphone(id) => self.state.voice.microphone = Some(id),
-            voice::Command::Speaker(id) => self.state.voice.speaker = Some(id),
-            voice::Command::Camera(id) => self.state.voice.camera = Some(id),
-            voice::Command::StreamAudio(audio) => self.state.voice.share_audio(audio),
-            voice::Command::Mute(muted) => {
+            icebreak_model::voice::Command::Devices => return vec![Effect::ListDevices],
+            icebreak_model::voice::Command::Microphone(id) => {
+                self.state.voice.microphone = Some(id);
+            }
+            icebreak_model::voice::Command::Speaker(id) => self.state.voice.speaker = Some(id),
+            icebreak_model::voice::Command::Camera(id) => self.state.voice.camera = Some(id),
+            icebreak_model::voice::Command::StreamAudio(audio) => {
+                self.state.voice.share_audio(audio);
+            }
+            icebreak_model::voice::Command::Mute(muted) => {
                 if !muted {
                     self.state.voice.deafened = false;
                 }
                 self.state.voice.muted = muted;
                 self.state.voice.unmute_on_undeafen = false;
             }
-            voice::Command::Deafen(false) => {
+            icebreak_model::voice::Command::Deafen(false) => {
                 let voice = &mut self.state.voice;
                 voice.deafened = false;
                 // The user's own mute is as it was before deafening.
@@ -416,10 +424,11 @@ impl CallsActions for Application {
                     voice.muted = false;
                 }
             }
-            command @ (voice::Command::Deafen(true) | voice::Command::DeafenUnmuted) => {
+            command @ (icebreak_model::voice::Command::Deafen(true)
+            | icebreak_model::voice::Command::DeafenUnmuted) => {
                 let voice = &mut self.state.voice;
-                voice.unmute_on_undeafen |=
-                    !voice.muted || matches!(command, voice::Command::DeafenUnmuted);
+                voice.unmute_on_undeafen |= !voice.muted
+                    || matches!(command, icebreak_model::voice::Command::DeafenUnmuted);
                 voice.deafened = true;
                 voice.muted = true;
             }

@@ -1,6 +1,12 @@
 //! `AppState`: everything the window draws and most of what the areas read.
 
 use super::*;
+use icebreak_model::chat::{
+    Activities, Blocked, CustomStatus, FavoriteGif, Friend, FriendRequest, Playing, ServerPreview,
+    Staged, TagServerAnswer, Topic, UnreadPage, Video, VoicePlayback, VoiceRegion, VoiceTuning,
+};
+use icebreak_model::voice::{SoundGroup, State};
+use icebreak_protocol::chat::DiscordAccount;
 
 #[derive(Default)]
 pub struct AppState {
@@ -16,13 +22,13 @@ pub struct AppState {
     pub interaction_failed: Option<(String, String)>,
     /// The choices of a bot's select menu, in a message or a form, open.
     pub select_menu: Option<SelectMenu>,
-    pub voice: voice::State,
+    pub voice: State,
     /// Discord is linked on this device and connected.
     pub discord_online: bool,
     /// Discord's connection ended and Icebreak stopped reconnecting, while
     /// it stays so.
     pub discord_stopped: Option<DiscordStopped>,
-    pub call_regions: Option<Result<Vec<chat::VoiceRegion>, String>>,
+    pub call_regions: Option<Result<Vec<VoiceRegion>, String>>,
     /// The linked Discord account's user id.
     pub discord_user: Option<String>,
     /// Its status as its settings keep it: `online`, `idle`, `dnd` or
@@ -31,12 +37,12 @@ pub struct AppState {
     /// Its friends, by user id, and friend requests waiting for an answer.
     pub discord_friends: Arc<[String]>,
     /// Those it blocked, by name, and those it ignores, by user id and by name.
-    pub discord_blocked: Vec<chat::Blocked>,
+    pub discord_blocked: Vec<Blocked>,
     pub discord_ignored: Arc<[String]>,
-    pub discord_ignored_list: Vec<chat::Blocked>,
+    pub discord_ignored_list: Vec<Blocked>,
     /// Who is who, as the Discord service knows them.
     #[cfg(feature = "discord")]
-    pub discord_names: Option<icebreak_discord::service::SharedNames>,
+    pub discord_names: Option<icebreak_discord_api::service::SharedNames>,
     /// DMs pinned to the top of the DM list on this device, by room id, the
     /// first pinned first.
     pub pinned: Vec<String>,
@@ -82,17 +88,17 @@ pub struct AppState {
     /// first one's prompt showing.
     pub mfa: Vec<MfaPrompt>,
     /// The same friends by name, as the friends list shows them.
-    pub friends: Vec<chat::Friend>,
-    pub friend_requests: Vec<chat::FriendRequest>,
+    pub friends: Vec<Friend>,
+    pub friend_requests: Vec<FriendRequest>,
     /// The Discord account's custom status, while it lasts.
-    pub custom_status: Option<chat::CustomStatus>,
+    pub custom_status: Option<CustomStatus>,
     /// Whether the Discord account shares the game it plays, and the game
     /// it shows.
     pub discord_show_game: bool,
-    pub discord_playing: Option<chat::Playing>,
+    pub discord_playing: Option<Playing>,
     /// What the Discord account shows it's doing, on this device and its
     /// others, as its own profile shows it.
-    pub discord_activities: chat::Activities,
+    pub discord_activities: Activities,
     /// How loud the Discord account's soundboard plays, as Discord keeps
     /// it: from 0 to 100, on its slider's curve.
     pub soundboard_volume: f32,
@@ -101,14 +107,14 @@ pub struct AppState {
     /// own server.
     pub join_sounds: Vec<JoinSound>,
     /// Every sound a join sound may be, once Settings asked for them.
-    pub sound_catalog: Option<Arc<[voice::SoundGroup]>>,
+    pub sound_catalog: Option<Arc<[SoundGroup]>>,
     /// A Discord account is linked on this device, whether or not it's
     /// connected, and linking one, while that's under way.
     pub discord_linked: bool,
     pub discord_link: Option<DiscordLink>,
     /// The Discord accounts linked on this device, in the order they were
     /// linked, and the active one's id, which is empty while none is.
-    pub discord_accounts: Vec<chat::DiscordAccount>,
+    pub discord_accounts: Vec<DiscordAccount>,
     pub discord_active: String,
     pub manage_accounts: Option<ManageAccounts>,
     /// The account last unlinked was linked with a pasted token, whose
@@ -153,9 +159,9 @@ pub struct AppState {
     pub skip_call_prompt: bool,
     /// The member list's Activity panel's feed, in Discord's order: what
     /// everyone this account knows is doing, not just one server.
-    pub activity_feed: Arc<[crate::chat::FeedEntry]>,
+    pub activity_feed: Arc<[icebreak_model::chat::FeedEntry]>,
     /// Who of that feed a room's panel may show, as last answered for it.
-    pub activity_people: Option<(String, Arc<[crate::chat::FeedPerson]>)>,
+    pub activity_people: Option<(String, Arc<[icebreak_model::chat::FeedPerson]>)>,
     /// The panel shows its header alone.
     pub activity_cards_hidden: bool,
     /// Which of the cosmetics people wear show, and are fetched.
@@ -192,7 +198,7 @@ pub struct AppState {
     /// The last run didn't close properly while plugins were on: what the
     /// window asks about it, until the person answers.
     #[cfg(feature = "plugins")]
-    pub plugin_crash: Option<crate::plugins::safe_mode::Crash>,
+    pub plugin_crash: Option<icebreak_plugins_store::safe_mode::Crash>,
     /// How kept deleted rows are drawn, as the retaining plugin chose.
     #[cfg(feature = "plugins")]
     pub retained_look: crate::plugins::retention::Look,
@@ -207,7 +213,7 @@ pub struct AppState {
     /// What paces the overlays: the window hands it a frame for each plugin
     /// that asked for them.
     #[cfg(feature = "plugins")]
-    pub plugin_overlay_ticker: Option<crate::plugins::bridge::OverlayTicker>,
+    pub plugin_overlay_ticker: Option<icebreak_plugins::bridge::OverlayTicker>,
     /// The plugin recording the microphone, which a red bar the plugin can't
     /// hide names for as long as it does, with Stop.
     #[cfg(feature = "plugins")]
@@ -264,8 +270,8 @@ pub struct AppState {
     pub account_decoration: Option<Arc<str>>,
     /// The profile effects fetched lately, oldest first, which the profiles
     /// shown name.
-    pub profile_effects: Vec<Arc<crate::chat::ProfileEffect>>,
-    pub account_nameplate: Option<crate::chat::Nameplate>,
+    pub profile_effects: Vec<Arc<icebreak_model::chat::ProfileEffect>>,
+    pub account_nameplate: Option<icebreak_model::chat::Nameplate>,
     /// The account's own Discord profile, for its card's banner, theme, name
     /// and badges, once its card asked for it.
     pub account_profile: Option<Arc<Profile>>,
@@ -282,10 +288,10 @@ pub struct AppState {
     /// What the card of a server's emoji shows of it beyond its name and icon,
     /// by server id, once Discord answered for it: how many of its members are
     /// online, and whether Discover lists it.
-    pub server_previews: HashMap<String, chat::ServerPreview>,
+    pub server_previews: HashMap<String, ServerPreview>,
     /// What Discord last answered for a server tag's card, by the id of the
     /// server it asked about; the card shows it while it's for its server.
-    pub tag_server: Option<(String, chat::TagServerAnswer)>,
+    pub tag_server: Option<(String, TagServerAnswer)>,
     /// Who else is typing, by room.
     pub typing: HashMap<String, Vec<String>>,
     /// The DMs and group DMs someone else is typing in, whose rows in the
@@ -403,7 +409,7 @@ pub struct AppState {
     /// while the room is open, as newer messages are read as they come.
     pub first_unread: Option<String>,
     /// The selected room's message that its new ones follow, as
-    /// [`chat::first_new`] takes it: the last read on opening the room, or
+    /// [`first_new`] takes it: the last read on opening the room, or
     /// once its timeline came without that one, the newest it had. A reply
     /// to this account's message is highlighted only while it's new.
     pub seen: Option<String>,
@@ -441,7 +447,7 @@ pub struct AppState {
     pub peek: Option<Peek>,
     /// The inbox's Unreads tab's messages while it shows, by room: `None`
     /// while asked for, then the page or why it didn't come.
-    pub unreads: HashMap<String, Option<Result<chat::UnreadPage, String>>>,
+    pub unreads: HashMap<String, Option<Result<UnreadPage, String>>>,
     pub search: Option<Search>,
     /// This account's recent Discord mentions, each with its room, the
     /// newest first, as its Mentions inbox lists them; see
@@ -449,7 +455,7 @@ pub struct AppState {
     /// a view can tell it changed by its pointer.
     pub recent_mentions: Arc<Vec<(String, Arc<ChatMessage>)>>,
     /// What they were last asked for, whose answer the list holds or will.
-    pub recent_mentions_query: Option<crate::chat::MentionsQuery>,
+    pub recent_mentions_query: Option<icebreak_model::chat::MentionsQuery>,
     /// The open Discord channel's list of its threads.
     pub threads: Option<ThreadList>,
     /// The Discord forum on screen.
@@ -466,7 +472,7 @@ pub struct AppState {
     /// The GIF picker, and the account's favourite GIFs once fetched,
     /// counting each change for the stars on messages' GIFs.
     pub gifs: GifPicker,
-    pub favorite_gifs: Option<Vec<chat::FavoriteGif>>,
+    pub favorite_gifs: Option<Vec<FavoriteGif>>,
     pub favorite_gifs_changed: u32,
     /// The sticker picker, and Discord's default packs once they came.
     pub stickers: StickerPicker,
@@ -475,17 +481,17 @@ pub struct AppState {
     /// Resolved inline invite cards for invite links seen in messages (bounded).
     pub inline_invites: HashMap<String, InlineInvite>,
     /// The selected Discord channel's topic, once the backend has said it.
-    pub topic: Option<Arc<chat::Topic>>,
+    pub topic: Option<Arc<Topic>>,
     /// The image viewer, open over the selected room.
     pub viewer: Option<Viewer>,
     /// The video playing in the selected room.
-    pub video: Option<chat::Video>,
+    pub video: Option<Video>,
     /// The voice message playing, or paused, in the selected room.
-    pub voice_message: Option<chat::VoicePlayback>,
+    pub voice_message: Option<VoicePlayback>,
     /// Active voice message being recorded in the composer.
     pub voice_recording: Option<VoiceRecording>,
     /// How fast and loud voice messages play, until Icebreak closes.
-    pub voice_tuning: chat::VoiceTuning,
+    pub voice_tuning: VoiceTuning,
     /// The profile card that's open, shared as [`Self::panel_profile`] is.
     pub profile: Option<Arc<ProfileView>>,
     pub role: Option<RoleView>,
@@ -497,9 +503,9 @@ pub struct AppState {
     pub compose: HashMap<String, Compose>,
     pub edit: Option<Editing>,
     /// Files waiting in each room's composer for the next message.
-    pub staged: HashMap<String, Vec<chat::Staged>>,
+    pub staged: HashMap<String, Vec<Staged>>,
     /// What plugins draw in the interface's slots; `None` with no plugin
     /// enabled.
     #[cfg(feature = "plugins")]
-    pub plugin_slots: Option<Box<crate::plugins::slots::Slots>>,
+    pub plugin_slots: Option<Box<icebreak_plugins_ui::slots::Slots>>,
 }

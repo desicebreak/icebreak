@@ -305,7 +305,7 @@ fn an_answer_for_read_access_cannot_approve_writes_after_an_update() {
     assert!(bridge.answer_powerful(&plugin, cap, true, None).is_err());
     assert_eq!(
         bridge.shared.powerful.check(&plugin, cap, &current),
-        Err(crate::powerful::Gate::Ask)
+        Err(icebreak_plugins_store::powerful::Gate::Ask)
     );
     bridge.shared.ask_powerful(&plugin, cap, &current);
     bridge.answer_powerful(&plugin, cap, true, None).unwrap();

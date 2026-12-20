@@ -255,7 +255,7 @@ fn check_tab(tab: &call::TabView, kind: &str, seen: &mut Vec<String>) -> Result<
     }
     if let Some(icon) = &tab.icon
         && !icon.starts_with("https://")
-        && !crate::ui::ICONS.contains(&icon.as_str())
+        && !icebreak_plugins_ui::ui::ICONS.contains(&icon.as_str())
     {
         return Err(format!(
             "a {kind}'s icon is one of the kit's icons or an https address, not `{icon}`"
@@ -376,7 +376,7 @@ fn check_column(asked: &call::UiSetColumn) -> Result<(), String> {
         }
         if let Some(icon) = &item.icon
             && !icon.starts_with("https://")
-            && !crate::ui::ICONS.contains(&icon.as_str())
+            && !icebreak_plugins_ui::ui::ICONS.contains(&icon.as_str())
         {
             return Err(format!(
                 "an entry's icon is one of the kit's icons or an https address, not `{icon}`"

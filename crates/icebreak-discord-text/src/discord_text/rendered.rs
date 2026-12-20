@@ -2,7 +2,7 @@
 
 use super::render::emoji_in;
 use super::*;
-use crate::{
+use icebreak_text::{
     discord_markdown,
     rich::{Mark, Marked},
 };
@@ -13,7 +13,7 @@ pub(super) struct Rendered {
     /// Who and what it mentions, and where, in `body`.
     pub mentions: Vec<Mentioned>,
     /// The places in `body` that are mentions, emoji, times and the like
-    /// rather than the words there, for [`crate::discord_markdown::parse`].
+    /// rather than the words there, for [`icebreak_text::discord_markdown::parse`].
     pub marks: Vec<Mark>,
     /// The custom emoji in it, which its marks are of.
     pub emoji: Vec<CustomEmoji>,

@@ -21,12 +21,12 @@ use icebreak_discord_voice_net::{
 };
 use tokio::sync::Notify;
 
-use crate::{
+use icebreak_media::{
     camera::{self, Camera},
     decode::Decoder,
     encode::{CLOCK, Effort, Encoder},
-    picture::{Feed, I420, Turn},
 };
+use icebreak_model::picture::{Feed, I420, Turn};
 
 /// The camera's bitrate, in kbit/s: about what Discord's clients send 720p
 /// at.

@@ -30,23 +30,22 @@ use icebreak_discord_api::service::{Discord, Snapshot};
 use icebreak_discord_proto::ready::PRIVATE;
 use tokio::sync::{mpsc, watch};
 
-use crate::{
-    discord_audio,
-    voice::{Command, State},
-};
+use crate::discord_audio;
+use icebreak_model::voice::{Command, State};
 use session::CallSession;
 
 #[cfg(test)]
-use {
-    crate::{
-        discord_video::Watching as Cameras,
-        voice::{Phase, SharePhase, Sharing},
-    },
-    icebreak_discord_api::service::Live,
-    join::{Step, join_failed},
-    participants::discord_participants,
-    std::sync::Arc,
-};
+use crate::discord_video::Watching as Cameras;
+#[cfg(test)]
+use icebreak_discord_api::service::Live;
+#[cfg(test)]
+use icebreak_model::voice::{Phase, SharePhase, Sharing};
+#[cfg(test)]
+use join::{Step, join_failed};
+#[cfg(test)]
+use participants::discord_participants;
+#[cfg(test)]
+use std::sync::Arc;
 
 /// The target of the call's log lines, whichever part of the call logs.
 const LOG: &str = module_path!();

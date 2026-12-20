@@ -1,10 +1,8 @@
 //! Inbox side panel: Unreads across channels and Recent Mentions with filters.
 
-use icebreak_core::{
-    application::{Action, DmScreen, Navigation},
-    chat::MentionsQuery,
-    i18n::tr,
-};
+use icebreak_app_state::{Action, DmScreen, Navigation};
+use icebreak_model::chat::MentionsQuery;
+use icebreak_text::i18n::tr;
 use rune::{El, col, el, row, text};
 
 pub use icebreak_rune_kit::ui::inbox::InboxTab;

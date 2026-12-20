@@ -118,7 +118,7 @@ impl OpenChannel {
                 .map(|people| {
                     people
                         .into_iter()
-                        .map(|person| crate::chat::Reactor {
+                        .map(|person| icebreak_model::chat::Reactor {
                             id: person.id,
                             name: person.name,
                             username: person.username,
@@ -217,7 +217,7 @@ impl OpenChannel {
                 .map(|people| {
                     people
                         .into_iter()
-                        .map(|person| crate::chat::Reactor {
+                        .map(|person| icebreak_model::chat::Reactor {
                             id: person.id,
                             name: person.name,
                             username: person.username,

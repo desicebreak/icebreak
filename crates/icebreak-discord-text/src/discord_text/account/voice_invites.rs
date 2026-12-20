@@ -6,7 +6,9 @@ pub(super) fn voice_invites(
     events: &UnboundedSender<Event>,
 ) -> Option<Command> {
     if let Command::Discord(DiscordCommand::StartVoiceRecording { room, device }) = command {
-        if let Err(error) = crate::voice_recorder::start(room, device, events.clone()) {
+        if let Err(error) =
+            icebreak_discord_voice::voice_recorder::start(room, device, events.clone())
+        {
             tracing::warn!(
                 error = format!("{error:#}"),
                 "could not start voice recording"
@@ -18,7 +20,7 @@ pub(super) fn voice_invites(
         return None;
     }
     if let Command::Discord(DiscordCommand::CancelVoiceRecording) = command {
-        tokio::task::spawn_blocking(crate::voice_recorder::cancel);
+        tokio::task::spawn_blocking(icebreak_discord_voice::voice_recorder::cancel);
         return None;
     }
     if let Command::Discord(DiscordCommand::SendVoiceRecording {
@@ -30,7 +32,7 @@ pub(super) fn voice_invites(
         let discord = match discord {
             Ok(discord) => discord.clone(),
             Err(why) => {
-                tokio::task::spawn_blocking(crate::voice_recorder::cancel);
+                tokio::task::spawn_blocking(icebreak_discord_voice::voice_recorder::cancel);
                 let _ = events.send(Event::VoiceRecordingEnded(Err(why.into())));
                 return None;
             }
@@ -41,7 +43,7 @@ pub(super) fn voice_invites(
                 .map(|(guild, channel)| (guild.to_owned(), channel.to_owned()));
             let room_for_finish = room.clone();
             let recorded = tokio::task::spawn_blocking(move || {
-                crate::voice_recorder::finish(&room_for_finish)
+                icebreak_discord_voice::voice_recorder::finish(&room_for_finish)
             })
             .await
             .map_err(|_| "Voice recording failed.".to_owned())

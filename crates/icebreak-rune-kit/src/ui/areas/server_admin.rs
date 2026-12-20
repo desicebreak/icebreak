@@ -1,6 +1,6 @@
 //! State the window keeps between frames for `area/server_admin`.
 
-use icebreak_core::application::Navigation;
+use icebreak_app_state::Navigation;
 use rune::TextEdit;
 use std::collections::HashSet;
 

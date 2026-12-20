@@ -4,7 +4,7 @@
 
 use crate::prelude::*;
 use crate::*;
-use icebreak_app_state::chat::Permission;
+use icebreak_model::chat::Permission;
 
 /// What the window asks of this area.
 pub trait PollsQueries {
@@ -133,7 +133,7 @@ impl PollsActions for Application {
         let Some(room) = self.state.room_of(&item).cloned() else {
             return vec![];
         };
-        let now = icebreak_app_state::clock::now_ms() / 1000;
+        let now = icebreak_text::clock::now_ms() / 1000;
         let Some(poll) = self
             .state
             .message(&item)
@@ -171,7 +171,7 @@ impl PollsActions for Application {
     }
 
     fn ask_end_poll(&mut self, item: String) -> Vec<Effect> {
-        let now = icebreak_app_state::clock::now_ms() / 1000;
+        let now = icebreak_text::clock::now_ms() / 1000;
         if self
             .state
             .message(&item)

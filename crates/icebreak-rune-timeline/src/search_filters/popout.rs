@@ -12,10 +12,8 @@
 
 use std::ops::Range;
 
-use icebreak_core::{
-    application::{AppState, Place},
-    icebreak_discord::search::{self, Filter},
-};
+use icebreak_app_state::{AppState, Place};
+use icebreak_discord_proto::search::{self, Filter};
 
 use super::{Face, channels, parse, people};
 
@@ -122,7 +120,7 @@ fn mode(text: &str, caret: usize, query: &search::Query) -> Mode {
 /// place, with the place's `history`.
 pub fn shown(text: &str, caret: usize, state: &AppState, history: &[String]) -> Option<Shown> {
     let place = state.search_place()?;
-    let server = icebreak_core::discord::parse_server(&place).map(str::to_owned);
+    let server = icebreak_app_state::discord::parse_server(&place).map(str::to_owned);
     let query = parse(text, state);
     let groups = match mode(text, caret, &query) {
         Mode::Empty => {

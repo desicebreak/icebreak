@@ -176,12 +176,12 @@ settings = [{ key = "bar", type = "bool", label = "Bar", default = true }]
 /// plugin, the page and the menus all read the newest value at once.
 #[test]
 fn an_edit_within_the_save_delay_reads_the_edit_before_it() {
-    use crate::settings::{Edit, Input};
+    use icebreak_plugins_ui::settings::{Edit, Input};
     let directory = tempfile::tempdir().expect("a data directory");
     let plugin = installed(directory.path(), SWITCHED);
     let (wake, _notices) = notice_channel();
     let bridge = bridge(directory.path(), wake);
-    let store = crate::settings::Store::new(directory.path().join("plugins"));
+    let store = icebreak_plugins_ui::settings::Store::new(directory.path().join("plugins"));
     let bar =
         |bridge: &Bridge| bridge.form(&plugin).expect("a form").values.to_json()["bar"].clone();
 
@@ -209,9 +209,10 @@ fn an_edit_within_the_save_delay_reads_the_edit_before_it() {
     assert_eq!(bar(&bridge), serde_json::json!(true));
 
     store.flush();
-    let path = crate::settings::path(&directory.path().join("plugins"), plugin.as_str());
+    let path =
+        icebreak_plugins_ui::settings::path(&directory.path().join("plugins"), plugin.as_str());
     assert!(
-        crate::settings::pending(&path).is_none(),
+        icebreak_plugins_ui::settings::pending(&path).is_none(),
         "written, so the file speaks again"
     );
     let written: serde_json::Value =

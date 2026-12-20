@@ -1,8 +1,8 @@
 //! Joining a Discord server by an invite: Join a Server, from the "+" at the
 //! (the behaviour is in the account area; this file holds the types)
 
-use super::*;
-use crate::chat::InvitePreview;
+use icebreak_model::chat::InvitePreview;
+use icebreak_protocol::chat::PickedPicture;
 
 /// Maximum length of a Discord server name, in characters.
 pub const SERVER_NAME_LIMIT: usize = 100;
@@ -11,7 +11,7 @@ pub const SERVER_NAME_LIMIT: usize = 100;
 #[derive(Clone, Debug, Default)]
 pub struct CreateServerDialog {
     pub name: String,
-    pub icon: Option<chat::PickedPicture>,
+    pub icon: Option<PickedPicture>,
     pub reading_icon: bool,
     pub creating: bool,
     pub error: Option<String>,

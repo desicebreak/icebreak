@@ -2,7 +2,7 @@
 //! (the behaviour is in the expressions area; this file holds the types)
 
 use super::*;
-use crate::chat::{PollAnswer, Reactor};
+use icebreak_model::chat::{PollAnswer, Reactor};
 
 /// How many people a reaction's tooltip asks for, and names.
 pub const TIP_PEOPLE: u32 = 3;

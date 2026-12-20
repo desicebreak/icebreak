@@ -3,11 +3,11 @@
 //! when leaving the section or closing settings.
 
 use super::*;
-use icebreak_app_state::chat::{ServerSettingsExtraAction, ServerSettingsExtraOutcome};
 use icebreak_app_state::state::server_settings::extras::{
     ServerExtraInput, TEMPLATE_DESCRIPTION_LIMIT, TEMPLATE_NAME_LIMIT, WEBHOOK_NAME_LIMIT,
     WEBHOOK_NAMES,
 };
+use icebreak_protocol::chat::{ServerSettingsExtraAction, ServerSettingsExtraOutcome};
 
 #[doc(hidden)]
 pub trait ServerSettingsExtrasActions {

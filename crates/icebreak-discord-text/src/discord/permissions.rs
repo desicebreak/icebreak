@@ -3,7 +3,7 @@
 
 use icebreak_discord_proto::ready::permission;
 
-use crate::chat::{Permission, Permissions};
+use icebreak_model::chat::{Permission, Permissions};
 
 /// The bits of Discord's that give `permission`; [`Permission::Settings`]
 /// is any of those that open a server's settings.

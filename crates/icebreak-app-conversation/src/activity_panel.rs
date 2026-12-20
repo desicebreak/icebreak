@@ -27,13 +27,13 @@ pub trait ActivityPanelActions {
     fn ask_activity(&mut self) -> Vec<Effect>;
     fn show_activity_feed(
         &mut self,
-        entries: Arc<[icebreak_app_state::chat::FeedEntry]>,
+        entries: Arc<[icebreak_model::chat::FeedEntry]>,
     ) -> Vec<Effect>;
     fn activity_feed_due(&mut self) -> Vec<Effect>;
     fn show_activity_people(
         &mut self,
         room: String,
-        people: Arc<[icebreak_app_state::chat::FeedPerson]>,
+        people: Arc<[icebreak_model::chat::FeedPerson]>,
     );
     fn window_focused(&mut self, focused: bool) -> Vec<Effect>;
     /// Input stopped, or came again after stopping.
@@ -76,7 +76,7 @@ impl ActivityPanelActions for Application {
             )));
         }
         let idle = asks.quiet_since.is_some_and(|since| {
-            icebreak_app_state::clock::now_ms().saturating_sub(since) > FEED_IDLE_MS
+            icebreak_text::clock::now_ms().saturating_sub(since) > FEED_IDLE_MS
         });
         let hidden_and_held = self.state.activity_cards_hidden && asks.held;
         if asks.due && !asks.fetching && asks.focused && !idle && !hidden_and_held {
@@ -103,7 +103,7 @@ impl ActivityPanelActions for Application {
 
     fn show_activity_feed(
         &mut self,
-        entries: Arc<[icebreak_app_state::chat::FeedEntry]>,
+        entries: Arc<[icebreak_model::chat::FeedEntry]>,
     ) -> Vec<Effect> {
         // One asked for before signing out isn't this account's.
         if !self.feed_asks.fetching {
@@ -124,7 +124,7 @@ impl ActivityPanelActions for Application {
     fn show_activity_people(
         &mut self,
         room: String,
-        people: Arc<[icebreak_app_state::chat::FeedPerson]>,
+        people: Arc<[icebreak_model::chat::FeedPerson]>,
     ) {
         if self.state.selected.as_deref() == Some(&room) {
             self.state.activity_people = Some((room, people));

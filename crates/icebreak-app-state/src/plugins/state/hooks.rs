@@ -16,8 +16,8 @@ impl PluginState {
         self.bridge.ask_code_blocks(blocks, room);
     }
 
-    /// Where a plugin runs (`crate::plugins::scopes`).
-    pub fn scope(&self, plugin: &PluginId) -> crate::plugins::scopes::Scope {
+    /// Where a plugin runs (`icebreak_plugins_store::scopes`).
+    pub fn scope(&self, plugin: &PluginId) -> icebreak_plugins_store::scopes::Scope {
         self.bridge.scope(plugin)
     }
 
@@ -26,18 +26,22 @@ impl PluginState {
     pub fn set_scope(
         &mut self,
         plugin: &PluginId,
-        scope: crate::plugins::scopes::Scope,
+        scope: icebreak_plugins_store::scopes::Scope,
     ) -> anyhow::Result<bool> {
         self.bridge.set_scope(plugin, scope)
     }
 
     /// Whether a plugin runs in `place`.
-    pub fn runs_in(&self, plugin: &PluginId, place: &crate::plugins::scopes::Place) -> bool {
+    pub fn runs_in(
+        &self,
+        plugin: &PluginId,
+        place: &icebreak_plugins_store::scopes::Place,
+    ) -> bool {
         self.bridge.runs_in(plugin, place)
     }
 
     /// The plugins turned off in `place`.
-    pub fn off_in(&self, place: &crate::plugins::scopes::Place) -> Vec<PluginId> {
+    pub fn off_in(&self, place: &icebreak_plugins_store::scopes::Place) -> Vec<PluginId> {
         self.bridge.off_in(place)
     }
 
@@ -46,8 +50,8 @@ impl PluginState {
     pub fn note_rate(
         &self,
         plugin: &PluginId,
-        note: &crate::plugins::rates::Note,
-    ) -> Option<crate::plugins::rates::Warning> {
+        note: &icebreak_plugins_store::rates::Note,
+    ) -> Option<icebreak_plugins_store::rates::Warning> {
         self.bridge.note_rate(plugin, note)
     }
 
@@ -87,7 +91,7 @@ impl PluginState {
     /// that arrives again with the same presences makes no event at all.
     pub fn presence_changes(
         &mut self,
-        people: &[crate::chat::ChatMember],
+        people: &[icebreak_model::chat::ChatMember],
     ) -> Vec<(String, &'static str)> {
         let first = self.presences.empty();
         self.presences.changes(people, first)
@@ -98,7 +102,7 @@ impl PluginState {
     pub fn roster_changes(
         &mut self,
         room: &str,
-        people: &[crate::chat::ChatMember],
+        people: &[icebreak_model::chat::ChatMember],
     ) -> (Vec<(String, String)>, Vec<String>) {
         self.roster.changes(room, people)
     }

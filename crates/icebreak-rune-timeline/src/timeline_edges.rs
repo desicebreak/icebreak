@@ -4,16 +4,13 @@
 //! a window of older ones, the NEW marker over the first unread message,
 //! and an empty conversation's opening.
 
-use icebreak_core::{
-    application::{Action, AppState, PersonAsk, Relation},
-    chat::ChatMessage,
-    i18n::{self, tr},
-    network::Network,
-};
+use icebreak_app_state::{Action, AppState, PersonAsk, Relation};
+use icebreak_model::{chat::ChatMessage, network::Network};
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
+use icebreak_text::i18n::{self, tr};
 use rune::{El, col, el, row, text};
 
 use icebreak_rune_kit::widgets::{Kind, initials, small_button};
@@ -37,8 +34,8 @@ fn unread_label(unread: &[std::sync::Arc<ChatMessage>], more: bool) -> String {
     let Some(first) = unread.first().filter(|first| first.time.contains(':')) else {
         return new;
     };
-    let on = icebreak_core::clock::day(first.timestamp);
-    if on.is_empty() || on == icebreak_core::clock::day(icebreak_core::clock::now_ms() / 1000) {
+    let on = icebreak_text::clock::day(first.timestamp);
+    if on.is_empty() || on == icebreak_text::clock::day(icebreak_text::clock::now_ms() / 1000) {
         i18n::fill(tr("{0} since {1}"), &[&new, &first.time])
     } else {
         i18n::fill(tr("{0} since {1} on {2}"), &[&new, &first.time, &on])
@@ -245,7 +242,7 @@ fn welcome(w: &Window, name: &str) -> Option<El> {
     if room.direct || room.voice || room.parent.is_some() {
         return None;
     }
-    let icebreak_core::application::Navigation::Server(id) = &state.navigation else {
+    let icebreak_app_state::Navigation::Server(id) = &state.navigation else {
         return None;
     };
     let server = state.servers.iter().find(|server| &server.id == id);
@@ -361,7 +358,7 @@ fn relation_buttons(w: &Window, state: &AppState, person: &str) -> El {
             move |w| {
                 w.dispatch(Action::ChangeRelationship {
                     user: user.clone(),
-                    change: icebreak_core::chat::RelationshipChange::Unblock,
+                    change: icebreak_protocol::chat::RelationshipChange::Unblock,
                     location: "ContextMenu",
                 });
             },

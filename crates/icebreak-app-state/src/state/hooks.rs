@@ -8,6 +8,9 @@
 //! calls it before it makes an [`Application`], and a test through its helper;
 //! `dispatch` before it panics.
 
+#[cfg(feature = "plugins")]
+use icebreak_model::chat::{Profile, Staged};
+use icebreak_protocol::chat::Start;
 use std::sync::OnceLock;
 
 use super::*;
@@ -39,16 +42,16 @@ pub struct PluginTaps {
     pub edit: fn(&mut Application) -> Option<Vec<Effect>>,
     pub typed_command: fn(&mut Application, &str) -> Option<Vec<Effect>>,
     pub send: fn(&mut Application, &str) -> Option<Vec<Effect>>,
-    pub upload: fn(&mut Application, &str, &chat::Staged) -> bool,
-    pub picker: fn(&Application) -> crate::plugins::prefs::PickerOptions,
+    pub upload: fn(&mut Application, &str, &Staged) -> bool,
+    pub picker: fn(&Application) -> icebreak_plugins_ui::prefs::PickerOptions,
     pub picked: fn(&mut Application, &str, &str, &str, Option<&str>, bool),
     pub send_sticker:
         fn(&mut Application, String, icebreak_plugin_api::hook::LockedSticker) -> Vec<Effect>,
     pub media_open: fn(&mut Application, &str, &str, usize),
-    pub media: fn(&Application) -> crate::plugins::prefs::MediaOptions,
+    pub media: fn(&Application) -> icebreak_plugins_ui::prefs::MediaOptions,
     pub icons: fn(&mut Application, Vec<String>) -> Vec<String>,
     pub hold_leave: fn(&mut Application) -> Option<Vec<Effect>>,
-    pub identify: fn(&mut Application, &str, &mut chat::Profile),
+    pub identify: fn(&mut Application, &str, &mut Profile),
 }
 
 static DRIVER: OnceLock<Driver> = OnceLock::new();
@@ -138,10 +141,10 @@ impl Application {
     pub fn tap_plugins_send(&mut self, room: &str) -> Option<Vec<Effect>> {
         (plugins().send)(self, room)
     }
-    pub fn tap_plugins_upload(&mut self, room: &str, file: &chat::Staged) -> bool {
+    pub fn tap_plugins_upload(&mut self, room: &str, file: &Staged) -> bool {
         (plugins().upload)(self, room, file)
     }
-    pub fn tap_plugin_picker(&self) -> crate::plugins::prefs::PickerOptions {
+    pub fn tap_plugin_picker(&self) -> icebreak_plugins_ui::prefs::PickerOptions {
         (plugins().picker)(self)
     }
     pub fn tap_plugins_picked(
@@ -164,7 +167,7 @@ impl Application {
     pub fn tap_plugins_media_open(&mut self, kind: &str, item: &str, index: usize) {
         (plugins().media_open)(self, kind, item, index);
     }
-    pub fn tap_plugin_media(&self) -> crate::plugins::prefs::MediaOptions {
+    pub fn tap_plugin_media(&self) -> icebreak_plugins_ui::prefs::MediaOptions {
         (plugins().media)(self)
     }
     pub fn tap_plugin_icons(&mut self, urls: Vec<String>) -> Vec<String> {
@@ -173,13 +176,13 @@ impl Application {
     pub fn tap_plugins_hold_leave(&mut self) -> Option<Vec<Effect>> {
         (plugins().hold_leave)(self)
     }
-    pub fn tap_plugins_identify(&mut self, room: &str, profile: &mut chat::Profile) {
+    pub fn tap_plugins_identify(&mut self, room: &str, profile: &mut Profile) {
         (plugins().identify)(self, room, profile);
     }
 }
 
 impl Application {
-    pub fn start(&mut self, start: chat::Start) -> Vec<Effect> {
+    pub fn start(&mut self, start: Start) -> Vec<Effect> {
         self.state.busy = true;
         self.state.notice = Some(if cfg!(feature = "matrix") {
             "Connecting to Matrix...".into()

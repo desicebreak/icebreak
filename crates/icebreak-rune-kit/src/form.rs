@@ -4,7 +4,7 @@
 //! changes something takes the [`Action`] it sends, so a page reads as the
 //! core's choices.
 
-use icebreak_core::application::Action;
+use icebreak_app_state::Action;
 use rune::{Align, Color, El, TextEdit, col, el, row, text, text_input};
 
 use crate::ui::server_settings::Drop;
@@ -328,13 +328,13 @@ pub fn pager(look: &Look, key: &str, page: usize, pages: usize, go: fn(usize) ->
         .gap(8.0)
         .items_center()
         .child(step(
-            icebreak_core::i18n::tr("Previous"),
+            icebreak_text::i18n::tr("Previous"),
             page.checked_sub(1),
             "previous",
         ))
         .child(
-            text(icebreak_core::i18n::fill(
-                icebreak_core::i18n::tr("Page {0} of {1}"),
+            text(icebreak_text::i18n::fill(
+                icebreak_text::i18n::tr("Page {0} of {1}"),
                 &[&(page + 1), &pages.max(1)],
             ))
             .font(type_::SMALL)
@@ -343,7 +343,7 @@ pub fn pager(look: &Look, key: &str, page: usize, pages: usize, go: fn(usize) ->
             .align(Align::Center),
         )
         .child(step(
-            icebreak_core::i18n::tr("Next"),
+            icebreak_text::i18n::tr("Next"),
             (page + 1 < pages).then_some(page + 1),
             "next",
         ))

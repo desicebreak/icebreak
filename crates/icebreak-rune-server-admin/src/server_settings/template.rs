@@ -1,10 +1,8 @@
 //! Server Settings > Server Template: generate a template from the server,
 //! inspect/sync it when dirty, copy its link, or delete it with confirmation.
 
-use icebreak_core::{
-    application::{Action, ServerExtraInput, TemplatePage},
-    i18n::{fill, tr},
-};
+use icebreak_app_state::{Action, ServerExtraInput, TemplatePage};
+use icebreak_text::i18n::{fill, tr};
 use rune::{El, col, row, text};
 
 use super::over;

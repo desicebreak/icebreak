@@ -3,9 +3,10 @@
 //! holds.
 
 use super::*;
-use crate::plugins::bridge::more_calls::{MoreCall, MoreNotice};
-use crate::plugins::state::AppCall;
+use icebreak_app_state::plugins::state::AppCall;
+use icebreak_model::voice::{Participant, Phase, SoundChoice, SoundGroup, State};
 use icebreak_plugin_api::call::{AudioPlayBuiltin, HostReturn, VoiceSoundboardPlay};
+use icebreak_plugins::bridge::more_calls::{MoreCall, MoreNotice};
 
 fn plugin() -> icebreak_plugin_api::PluginId {
     icebreak_plugin_api::PluginId::parse("com.example.sounds").expect("an id")
@@ -15,10 +16,10 @@ fn plugin() -> icebreak_plugin_api::PluginId {
 /// sound 1 and server 10's sound 2.
 fn in_a_call() -> Application {
     let mut app = connected();
-    app.apply(Event::Voice(voice::State {
-        phase: voice::Phase::Connected,
+    app.apply(Event::Voice(State {
+        phase: Phase::Connected,
         room: Some("discord:10:30".into()),
-        participants: vec![voice::Participant {
+        participants: vec![Participant {
             id: "me".into(),
             user: "Me".into(),
             person: "me".into(),
@@ -36,10 +37,10 @@ fn in_a_call() -> Application {
             avatar: None,
         }],
         soundboard: Some(
-            vec![voice::SoundGroup {
+            vec![SoundGroup {
                 name: "Sounds".into(),
                 sounds: vec![
-                    voice::SoundChoice {
+                    SoundChoice {
                         id: "1".into(),
                         name: "quack".into(),
                         emoji: String::new(),
@@ -47,7 +48,7 @@ fn in_a_call() -> Application {
                         favorite: false,
                         guild: None,
                     },
-                    voice::SoundChoice {
+                    SoundChoice {
                         id: "2".into(),
                         name: "boom".into(),
                         emoji: String::new(),
@@ -85,7 +86,7 @@ fn a_plugin_plays_a_soundboard_sound_the_call_offers() {
     assert_eq!(answer, HostReturn::Ok(serde_json::Value::Bool(true)));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Voice(voice::Command::Soundboard(id)))] if id == "2"
+        [Effect::Backend(Command::Voice(icebreak_model::voice::Command::Soundboard(id)))] if id == "2"
     ));
     // Discord's own, with no server named.
     let (_, answer) = soundboard(&mut app, "1", None);
@@ -119,14 +120,17 @@ fn a_plugin_plays_one_of_the_apps_sounds_at_its_volume() {
         })),
     );
     assert_eq!(answer, HostReturn::Ok(serde_json::Value::Bool(true)));
-    let played: Vec<(crate::sounds::Sound, f32)> = effects
+    let played: Vec<(icebreak_audio::sounds::Sound, f32)> = effects
         .iter()
         .filter_map(|effect| match effect {
             Effect::SoundAt(sound, share) => Some((*sound, *share)),
             _ => None,
         })
         .collect();
-    assert_eq!(played, vec![(crate::sounds::Sound::StreamStart, 0.25)]);
+    assert_eq!(
+        played,
+        vec![(icebreak_audio::sounds::Sound::StreamStart, 0.25)]
+    );
     assert!(
         app.state.plugin_playing.is_some(),
         "whose sound it is shows"
@@ -137,21 +141,23 @@ fn a_plugin_plays_one_of_the_apps_sounds_at_its_volume() {
 fn a_held_leave_closes_the_call_when_the_chain_ends() {
     let data = tempfile::tempdir().expect("a data folder");
     let mut app = in_a_call();
-    let wake: std::sync::Arc<dyn Fn(crate::plugins::state::Notice) + Send + Sync> =
+    let wake: std::sync::Arc<dyn Fn(icebreak_app_state::plugins::state::Notice) + Send + Sync> =
         std::sync::Arc::new(|_| {});
-    let plugins =
-        crate::plugins::state::PluginState::open(data.path(), "0.1.0", wake).expect("plugins");
+    let plugins = icebreak_app_state::plugins::state::PluginState::open(data.path(), "0.1.0", wake)
+        .expect("plugins");
     app.state.plugins = Some(Box::new(plugins));
     // No plugin asks: the call closes at once.
     assert!(matches!(
-        app.dispatch(Action::Voice(voice::Command::Leave))
+        app.dispatch(Action::Voice(icebreak_model::voice::Command::Leave))
             .as_slice(),
-        [Effect::Backend(Command::Voice(voice::Command::Leave))]
+        [Effect::Backend(Command::Voice(
+            icebreak_model::voice::Command::Leave
+        ))]
     ));
     // While a chain answers, the button again is the same leave.
     app.state.plugins.as_mut().expect("plugins").held_leave = Some(7);
     assert!(
-        app.dispatch(Action::Voice(voice::Command::Leave))
+        app.dispatch(Action::Voice(icebreak_model::voice::Command::Leave))
             .is_empty()
     );
     // Another chain's end is not this leave's.
@@ -162,7 +168,9 @@ fn a_held_leave_closes_the_call_when_the_chain_ends() {
     assert!(matches!(
         app.plugins_more_notice(MoreNotice::VoiceLeave { id: 7 })
             .as_slice(),
-        [Effect::Backend(Command::Voice(voice::Command::Leave))]
+        [Effect::Backend(Command::Voice(
+            icebreak_model::voice::Command::Leave
+        ))]
     ));
     assert_eq!(
         app.state.plugins.as_ref().expect("plugins").held_leave,
@@ -170,7 +178,7 @@ fn a_held_leave_closes_the_call_when_the_chain_ends() {
     );
     // A call that ended meanwhile isn't left twice.
     app.state.plugins.as_mut().expect("plugins").held_leave = Some(8);
-    app.state.voice.phase = voice::Phase::Disconnected;
+    app.state.voice.phase = Phase::Disconnected;
     assert!(
         app.plugins_more_notice(MoreNotice::VoiceLeave { id: 8 })
             .is_empty()

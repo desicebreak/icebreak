@@ -7,13 +7,14 @@ use std::{
 
 use anyhow::{Context, Result};
 #[cfg(feature = "discord")]
-use icebreak_discord::service::Discord;
+use icebreak_discord_api::service::Discord;
 #[cfg(feature = "matrix")]
 use icebreak_matrix::session::SessionLease;
 
 use tokio::sync::{mpsc, watch};
 
-use super::{Chosen, Command, Phase, ShareAudio, State, devices, said, trim_after_call};
+use icebreak_media::voice_devices::{Chosen, ShareAudio, devices, trim_after_call};
+use icebreak_model::voice::{Command, Phase, State, said};
 
 /// The networks whose voice channels can be joined, one call at a time.
 pub(crate) struct Calls {
@@ -221,11 +222,11 @@ async fn join(
     remembered: Option<&Path>,
 ) -> Result<()> {
     #[cfg(feature = "discord")]
-    if crate::network::Network::of(&id) == crate::network::Network::Discord {
+    if icebreak_model::network::Network::of(&id) == icebreak_model::network::Network::Discord {
         let discord = calls.discord.borrow().clone();
-        return match (discord, crate::discord::parse_room(&id)) {
+        return match (discord, icebreak_app_state::discord::parse_room(&id)) {
             (Some(discord), Some((guild, channel))) => {
-                crate::discord_voice::call(
+                icebreak_discord_voice::discord_voice::call(
                     &discord, guild, channel, state, commands, snapshots, remembered,
                 )
                 .await
@@ -252,7 +253,8 @@ async fn join(
 #[cfg(all(test, feature = "discord", not(feature = "matrix")))]
 mod tests {
     use super::*;
-    use crate::voice::{DEVICES, StreamAudio};
+    use icebreak_media::voice_devices::DEVICES;
+    use icebreak_model::voice::StreamAudio;
 
     /// The worker saves the stream's audio as it's chosen, in a call or
     /// not, and the next start shares the same.

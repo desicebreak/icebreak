@@ -5,18 +5,18 @@
 //! Revoke Ban, which takes Ban Members.
 
 #[cfg(test)]
-use icebreak_app_state::chat::Ban;
-#[cfg(test)]
 use icebreak_app_state::state::server_settings::bans::BANS_BATCH;
 #[cfg(test)]
 use icebreak_app_state::state::server_settings::bans::BANS_PER_PAGE;
 #[cfg(test)]
 use icebreak_app_state::state::server_settings::bans::BansPage;
+#[cfg(test)]
+use icebreak_protocol::chat::Ban;
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use icebreak_app_state::chat::RoleMember;
+    use icebreak_protocol::chat::RoleMember;
 
     fn ban(id: &str, name: &str, username: Option<&str>) -> Ban {
         Ban {

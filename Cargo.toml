@@ -55,7 +55,7 @@ workspace = true
 # The release's features: the window, with Discord. Matrix is optional beside
 # it; scripts/check --matrix checks the builds with Matrix.
 default = ["desktop", "discord", "plugins"]
-matrix = ["icebreak-core/matrix", "icebreak-rune?/matrix"]
+matrix = ["icebreak-core/matrix", "dep:icebreak-matrix", "icebreak-rune?/matrix"]
 # icebreak-core/default too, though it adds only discord: --workspace selects
 # icebreak-core with its default features, and without them here a plain
 # cargo build would have a feature set of its own and compile icebreak-core,
@@ -65,7 +65,7 @@ discord = ["icebreak-core/discord", "icebreak-core/default"]
 # what the desktop gives it that Rune doesn't: links, starting at sign-in,
 # updates, the icons' artwork, idle time on Linux and keybinds. Without it
 # the program has only the commands that need no window.
-desktop = ["discord", "dep:icebreak-rune", "dep:icebreak-themes", "dep:resvg", "dep:zbus", "dep:windows-sys", "dep:reqwest", "dep:rustls", "dep:sha2", "dep:minisign-verify", "dep:semver", "dep:wayland-client", "dep:wayland-protocols", "dep:image", "dep:tempfile", "dep:x11rb", "dep:ashpd", "dep:futures-util", "dep:handy-keys", "dep:rune-window", "dep:xdg", "dep:freedesktop-desktop-entry"]
+desktop = ["discord", "dep:icebreak-rune", "dep:icebreak-rune-kit", "dep:icebreak-themes", "dep:resvg", "dep:zbus", "dep:windows-sys", "dep:reqwest", "dep:rustls", "dep:sha2", "dep:minisign-verify", "dep:semver", "dep:wayland-client", "dep:wayland-protocols", "dep:image", "dep:tempfile", "dep:x11rb", "dep:ashpd", "dep:futures-util", "dep:handy-keys", "dep:rune-window", "dep:xdg", "dep:freedesktop-desktop-entry"]
 # The plugin system, on by default: the registry, the permissions and the
 # network gate, the bridge to the `icebreak-plugins` helper, and the window's
 # plugins and plugin-settings screens. `--no-plugins` turns it off for one run,
@@ -78,7 +78,15 @@ serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true
 icebreak-core = { path = "crates/icebreak-core", default-features = false }
+# What the binary names beside core: the state, the text and the protocol it
+# shares with the window, the push-to-talk keybinds, and Matrix's probes.
+icebreak-app-state = { path = "crates/icebreak-app-state" }
+icebreak-audio = { path = "crates/icebreak-audio" }
+icebreak-matrix = { path = "crates/icebreak-matrix", optional = true }
+icebreak-protocol = { path = "crates/icebreak-protocol" }
+icebreak-text = { path = "crates/icebreak-text" }
 icebreak-rune = { path = "crates/icebreak-rune", optional = true }
+icebreak-rune-kit = { path = "crates/icebreak-rune-kit", default-features = false, optional = true }
 # The themes the icons are drawn in.
 icebreak-themes = { path = "crates/icebreak-themes", default-features = false, optional = true }
 # Its scan code tables, which keybinds heard in other apps are named by, as

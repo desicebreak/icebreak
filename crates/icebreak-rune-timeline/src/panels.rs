@@ -1,11 +1,9 @@
 //! Right-hand side panels for Pinned Messages (`AppState::pins`) and Search
 //! Results (`AppState::search`).
 
-use icebreak_core::{
-    application::{Action, Pins, SEARCH_PAGE, SEARCH_PAGES, Search},
-    chat::{ChatMessage, SearchSort},
-    i18n::tr,
-};
+use icebreak_app_state::{Action, Pins, SEARCH_PAGE, SEARCH_PAGES, Search};
+use icebreak_model::chat::{ChatMessage, SearchSort};
+use icebreak_text::i18n::tr;
 use rune::{El, ScrollSpec, col, el, row, text};
 
 use icebreak_rune_kit::{look::type_, window::Window};

@@ -6,10 +6,8 @@
 
 use std::sync::Weak;
 
-use icebreak_core::{
-    application::{Action, ProfileView},
-    chat::RelationshipChange,
-};
+use icebreak_app_state::{Action, ProfileView};
+use icebreak_protocol::chat::RelationshipChange;
 use rune::TextEdit;
 
 use crate::{client::Client, lists::Lists, look::Look, prefs::Prefs, pump::Pump, qr};

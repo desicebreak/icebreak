@@ -3,10 +3,10 @@
 use crate::ui::search_suggest::{self as suggest, channels, people};
 use chrono::NaiveDate;
 use chrono::{Datelike, TimeZone};
-use icebreak_core::application::AppState;
-use icebreak_core::discord;
-use icebreak_core::icebreak_discord::search;
-use icebreak_core::icebreak_discord::search::Filter;
+use icebreak_app_state::AppState;
+use icebreak_app_state::discord;
+use icebreak_discord_proto::search;
+use icebreak_discord_proto::search::Filter;
 
 /// How a person's or channel's row looks.
 #[derive(Clone, Debug, PartialEq)]
@@ -250,7 +250,7 @@ pub const OPTIONS: usize = 8;
 pub fn parse(text: &str, state: &AppState) -> search::Query {
     struct Here<'a> {
         server: Option<&'a str>,
-        rooms: &'a [std::sync::Arc<icebreak_core::chat::ChatRoom>],
+        rooms: &'a [std::sync::Arc<icebreak_model::chat::ChatRoom>],
     }
     impl search::Context for Here<'_> {
         fn has_channels(&self) -> bool {

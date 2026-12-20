@@ -12,10 +12,8 @@ use icebreak_discord_proto::stream::{self, StreamServer};
 use tokio::sync::mpsc;
 
 use super::{LOG, kind, session::CallSession, streams::Starting};
-use crate::{
-    stream_worker::{Report, Worker},
-    voice::{State, Watching, said},
-};
+use icebreak_media::stream_worker::{Report, Worker};
+use icebreak_model::voice::{State, Watching, said};
 
 /// Watching someone's stream: Discord's answer, then a worker showing it.
 pub(super) struct Watch {
@@ -45,8 +43,8 @@ impl Watch {
     pub(super) fn volume(watches: &mut [Self]) {
         for watching in watches {
             if let Some((worker, _)) = watching.worker.as_mut()
-                && let Err(error) = worker.volume(crate::volume::heard(
-                    crate::volume::Kind::Stream,
+                && let Err(error) = worker.volume(icebreak_audio::volume::heard(
+                    icebreak_audio::volume::Kind::Stream,
                     &watching.user,
                 ))
             {
@@ -94,7 +92,8 @@ impl Watch {
     /// the server it was on before.
     fn open(&mut self, server: &StreamServer, state: &mut State) -> Result<()> {
         self.opening = None;
-        let volume = crate::volume::heard(crate::volume::Kind::Stream, &self.user);
+        let volume =
+            icebreak_audio::volume::heard(icebreak_audio::volume::Kind::Stream, &self.user);
         let (worker, frames, reports) =
             Worker::watch(server, state.speaker.clone(), state.deafened, volume)?;
         self.worker = Some((worker, reports));

@@ -1,7 +1,7 @@
 //! Safety Setup: what members must have done before they may talk, whose
 //! (the behaviour is in the admin area; this file holds the types)
 
-use crate::chat::{GuildSettings, ServerSettingsChange};
+use icebreak_protocol::chat::{GuildSettings, ServerSettingsChange};
 
 /// The highest verification level, a verified phone.
 pub const HIGHEST_VERIFICATION: u8 = 4;
@@ -94,7 +94,7 @@ impl SafetyPage {
         }
         match rule {
             MfaRule::May => None,
-            MfaRule::OwnerWithoutMfa => Some(crate::i18n::tr(
+            MfaRule::OwnerWithoutMfa => Some(icebreak_text::i18n::tr(
                 "To change this setting, first enable 2FA on your account.",
             )),
             MfaRule::NotOwner => Some(

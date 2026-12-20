@@ -1,4 +1,5 @@
 use super::*;
+use icebreak_model::chat::Picture;
 
 #[test]
 fn a_frames_layers_decode_larger_than_a_decorations_still() {
@@ -275,7 +276,7 @@ async fn cancelled_promoted_prefetch_requeues_and_can_be_promoted_again() {
 
     // An old decoder or guard finishing after the new promotion must not
     // send an obsolete result or remove the replacement's registration.
-    obsolete.show(chat::Picture::default());
+    obsolete.show(Picture::default());
     assert!(receiver.try_recv().is_err());
     assert!(obsolete.events().is_none());
     let old = Abortable::new(
@@ -291,7 +292,7 @@ async fn cancelled_promoted_prefetch_requeues_and_can_be_promoted_again() {
         &warming.batch,
     ));
     assert_eq!(locked(&pictures.loads.pending).len(), 1);
-    warming.show(chat::Picture::default());
+    warming.show(Picture::default());
     assert!(matches!(receiver.try_recv(), Ok(Event::Picture { url: shown, .. }) if shown == url));
     drop(warming);
     assert!(locked(&pictures.loads.pending).is_empty());
@@ -323,7 +324,7 @@ fn cancelled_foreground_requeues_prefetch_skipped_while_it_owned_the_url() {
     let (warming, _registration) = pictures.prefetch.next(&pictures.loads).unwrap();
     assert_eq!(warming.batch.load(Ordering::Relaxed), 0);
     assert_eq!(locked(&pictures.loads.pending).len(), 1);
-    obsolete.show(chat::Picture::default());
+    obsolete.show(Picture::default());
     assert!(receiver.try_recv().is_err());
     drop(obsolete);
     assert!(Arc::ptr_eq(
@@ -342,7 +343,7 @@ fn cancelled_foreground_requeues_prefetch_skipped_while_it_owned_the_url() {
     // A worker can finish cache-only: there is no foreground sender to
     // decode for, and completion removes this job rather than its intent
     // being silently lost when the queue first met the foreground job.
-    warming.show(chat::Picture::default());
+    warming.show(Picture::default());
     assert!(receiver.try_recv().is_err());
     assert!(warming.events().is_none());
     drop(warming);

@@ -12,7 +12,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::chat::{ChatMember, Presence};
+use icebreak_model::chat::{ChatMember, Presence};
 
 /// The presence a plugin is told about, as the plugin API names it.
 pub fn name(presence: Presence) -> &'static str {
@@ -151,7 +151,7 @@ mod tests {
             bot: false,
             name: id.to_owned(),
             username: None,
-            role: crate::chat::Role::Member,
+            role: icebreak_model::chat::Role::Member,
             avatar: None,
             decoration: None,
             nameplate: None,
@@ -163,7 +163,7 @@ mod tests {
             color: None,
             color_end: None,
             activity: None,
-            activities: crate::chat::Activities::default(),
+            activities: icebreak_model::chat::Activities::default(),
             roles: std::sync::Arc::from(Vec::new()),
             timed_out_until: None,
             tag: None,
@@ -264,8 +264,8 @@ impl Relationships {
     pub fn read(
         at: u64,
         friends: &[String],
-        requests: &[crate::chat::FriendRequest],
-        known: &[crate::chat::Friend],
+        requests: &[icebreak_model::chat::FriendRequest],
+        known: &[icebreak_model::chat::Friend],
     ) -> Self {
         let mut names: std::collections::BTreeMap<String, String> = known
             .iter()
@@ -330,8 +330,8 @@ impl Relationships {
 mod relationship_tests {
     use super::*;
 
-    fn request(id: &str, incoming: bool) -> crate::chat::FriendRequest {
-        crate::chat::FriendRequest {
+    fn request(id: &str, incoming: bool) -> icebreak_model::chat::FriendRequest {
+        icebreak_model::chat::FriendRequest {
             id: id.into(),
             name: id.into(),
             avatar: None,
@@ -393,8 +393,8 @@ impl Places {
     /// nor joined again when it comes back.
     pub fn read(
         at: u64,
-        servers: &[std::sync::Arc<crate::chat::ChatServer>],
-        rooms: &[std::sync::Arc<crate::chat::ChatRoom>],
+        servers: &[std::sync::Arc<icebreak_model::chat::ChatServer>],
+        rooms: &[std::sync::Arc<icebreak_model::chat::ChatRoom>],
     ) -> Self {
         Places {
             at,
@@ -408,7 +408,7 @@ impl Places {
                 .filter(|room| {
                     room.direct
                         && room.person.is_none()
-                        && room.network == crate::network::Network::Discord
+                        && room.network == icebreak_model::network::Network::Discord
                 })
                 .map(|room| (room.id.clone(), room.name.clone()))
                 .collect(),

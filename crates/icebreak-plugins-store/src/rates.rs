@@ -3,7 +3,7 @@
 //! Discord gives every route a bucket of requests that refills, and refusing
 //! too many of an account's requests gets it blocked for a while. Icebreak
 //! already waits rather than send a request Discord would refuse (that is
-//! `icebreak_discord::limits`); a plugin that asks for a lot is the one thing
+//! `icebreak_discord_proto::limits`); a plugin that asks for a lot is the one thing
 //! that waiting can't fix, so the person is told, and nothing is capped: the
 //! plugin goes on asking, Discord's own limits pace it, and the person decides.
 //!

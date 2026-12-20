@@ -7,11 +7,11 @@
 //! why not.
 
 use super::*;
-#[cfg(not(feature = "discord"))]
-use icebreak_app_state::chat::RoleMember;
 use icebreak_app_state::state::server_settings::ownership::{
     DeleteAsk, Ownership, OwnershipInput, TransferAsk,
 };
+#[cfg(not(feature = "discord"))]
+use icebreak_protocol::chat::RoleMember;
 
 /// What the window asks of this area.
 pub trait ServerSettingsOwnershipQueries {

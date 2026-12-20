@@ -6,11 +6,9 @@ mod emoji;
 mod gifs;
 mod stickers;
 
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{Action, GifPicture},
-    i18n::tr,
-};
+use icebreak_app_account::prelude::*;
+use icebreak_app_state::{Action, GifPicture};
+use icebreak_text::i18n::tr;
 use rune::{El, ScrollSpec, TextEdit, col, el, row, text};
 
 pub use icebreak_rune_kit::ui::picker::PickerTab;
@@ -301,7 +299,7 @@ fn tab_button(w: &Window, key: &str, label: &str, active: bool, tab: PickerTab) 
     )
 }
 
-pub(super) fn gif_pic(state: &icebreak_core::application::AppState, url: &str) -> Option<El> {
+pub(super) fn gif_pic(state: &icebreak_app_state::AppState, url: &str) -> Option<El> {
     match state.gifs.pictures.get(url).map(|p| &p.picture) {
         Some(GifPicture::Shown(picture)) => {
             icebreak_rune_kit::pictures::image_as(picture, icebreak_rune_kit::pictures::Kind::Gif)
@@ -351,7 +349,7 @@ impl WindowPicker2 for Window {
     fn pick_emoji(&mut self, key: &str, tx: &mut rune::Tx) {
         match std::mem::take(&mut self.picker.target) {
             PickerTarget::Composer => {
-                self.insert_emoji_text(&icebreak_core::emoji::composer_text(key));
+                self.insert_emoji_text(&icebreak_model::emoji::composer_text(key));
                 tx.focus_when_shown("composer", false);
             }
             PickerTarget::React(item) => self.dispatch(Action::React {

@@ -3,10 +3,8 @@
 
 use std::{path::PathBuf, sync::Arc};
 
-use icebreak_core::{
-    application::Action,
-    chat::{Attachment, Placement},
-};
+use icebreak_app_state::Action;
+use icebreak_model::chat::{Attachment, Placement};
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::{press, preview};

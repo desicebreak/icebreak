@@ -27,7 +27,7 @@ use icebreak_plugin_api::call::{AccountView, AppInfo, MemberView};
 use icebreak_plugin_api::event::{MessageView, PersonView, RoomView};
 use icebreak_plugin_api::frame::MAX_FRAME;
 
-use crate::chat::{ChatMember, ChatMessage, ChatRoom};
+use icebreak_model::chat::{ChatMember, ChatMessage, ChatRoom};
 pub use icebreak_plugin_types::web_avatar;
 
 use icebreak_plugins::bridge::world::MemberAnswer;
@@ -50,7 +50,7 @@ pub const MAX_MESSAGES: usize = 100;
 fn json_len(value: &impl serde::Serialize) -> usize {
     // A value that can't be serialized can't be written either, and measures as
     // nothing, which only makes the cap optimistic by one item's worth.
-    super::store::json_bytes(value).map_or(0, |bytes| bytes as usize + 1)
+    icebreak_plugins_store::store::json_bytes(value).map_or(0, |bytes| bytes as usize + 1)
 }
 
 /// The picture store as Icebreak keeps it: the Discord client's disk cache,
@@ -60,10 +60,10 @@ fn json_len(value: &impl serde::Serialize) -> usize {
 /// network gate never saw.
 pub struct Disk;
 
-impl super::media::Pictures for Disk {
+impl icebreak_plugins_store::media::Pictures for Disk {
     fn bytes(&self, url: &str) -> Option<Vec<u8>> {
         use std::io::Read;
-        let kept = icebreak_discord::cache::kept_picture(url)?;
+        let kept = icebreak_discord_api::cache::kept_picture(url)?;
         let mut reader = kept.open().ok()?;
         let mut bytes = Vec::new();
         reader.read_to_end(&mut bytes).ok()?;

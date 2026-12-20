@@ -10,6 +10,7 @@
 use crate::prelude::*;
 use crate::*;
 use icebreak_app_state::state::aside::Aside;
+use icebreak_protocol::chat::{Direction, History};
 
 #[doc(hidden)]
 pub trait AsideActions {
@@ -41,7 +42,7 @@ pub trait AsideActions {
     fn aside_earlier(&mut self) -> Vec<Effect>;
     /// The thread beside shows its newest messages, and reads them.
     fn aside_timeline(&mut self, messages: Vec<Arc<ChatMessage>>) -> Vec<Effect>;
-    fn aside_history(&mut self, direction: chat::Direction, history: chat::History);
+    fn aside_history(&mut self, direction: Direction, history: History);
     /// Reads the thread beside, as the open channel is read while it shows,
     /// unless Mark Unread marked it unread since it opened.
     fn mark_aside_read(&self) -> Vec<Effect>;
@@ -212,17 +213,17 @@ impl AsideActions for Application {
         effects
     }
 
-    fn aside_history(&mut self, direction: chat::Direction, history: chat::History) {
+    fn aside_history(&mut self, direction: Direction, history: History) {
         let Some(aside) = self.state.aside.as_mut() else {
             return;
         };
-        if direction != chat::Direction::Earlier {
+        if direction != Direction::Earlier {
             return;
         }
         aside.loading_history = false;
         match history {
-            chat::History::Loaded { start, .. } => aside.history_start = start,
-            chat::History::Failed => aside.history_failed = true,
+            History::Loaded { start, .. } => aside.history_start = start,
+            History::Failed => aside.history_failed = true,
         }
     }
 

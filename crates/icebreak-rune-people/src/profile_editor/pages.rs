@@ -1,11 +1,9 @@
 //! The tabs under the main profile's card: its Board, Activity and
 //! Wishlist as the profile will show them, in the editor's words.
 
-use icebreak_core::{
-    application::{Action, ProfileEditor},
-    chat::Wishlist,
-    i18n::{self, tr},
-};
+use icebreak_app_state::{Action, ProfileEditor};
+use icebreak_model::chat::Wishlist;
+use icebreak_text::i18n::{self, tr};
 use rune::{El, col, row, text};
 
 use super::EditorUi;

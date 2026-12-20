@@ -2,7 +2,7 @@
 //! is read by scrolling and doesn't squeeze the message. The parser keeps a
 //! table to 50 rows and 12 columns; a larger one stays text.
 
-use icebreak_core::rich::{Align, Inline, RichText, Table};
+use icebreak_text::rich::{Align, Inline, RichText, Table};
 use rune::{El, TextStyle, col, el, row};
 
 use crate::rich_text::{Ctx, line};

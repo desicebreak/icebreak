@@ -1,7 +1,7 @@
 //! Discord's permissions as a role's Permissions tab lists them: its
 //! (the behaviour is in the admin area; this file holds the types)
 
-use crate::i18n::later;
+use icebreak_text::i18n::later;
 
 /// A group of permissions under its heading.
 #[derive(Debug)]

@@ -9,7 +9,7 @@ use icebreak_discord_proto::ready::{
     },
 };
 
-use crate::chat::Permission;
+use icebreak_model::chat::Permission;
 
 use super::*;
 

@@ -336,7 +336,7 @@ pub(super) fn profile_view(
     profile: &icebreak_discord_proto::profile::Profile,
     role_names: Vec<String>,
     friend_since_ms: Option<u64>,
-    activities: &crate::chat::Activities,
+    activities: &icebreak_model::chat::Activities,
 ) -> icebreak_plugin_api::call::ProfileView {
     use icebreak_plugin_api::call::{
         ActivityView, ConnectionView, MutualServerView, ProfileView, RelationView,

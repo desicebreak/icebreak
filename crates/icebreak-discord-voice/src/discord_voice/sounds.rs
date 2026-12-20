@@ -192,7 +192,7 @@ impl CallSession<'_> {
         if played.channel == self.channel
             && played.user != self.me
             && !self.state.deafened
-            && !crate::volume::soundboard_muted(&played.user)
+            && !icebreak_audio::volume::soundboard_muted(&played.user)
         {
             let gain = crate::soundboard::gain(&self.discord_states.borrow());
             self.soundboard.play(

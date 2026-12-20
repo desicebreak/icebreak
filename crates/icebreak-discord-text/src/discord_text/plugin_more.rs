@@ -381,7 +381,7 @@ static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1)
 /// What the session asks before it publishes: the application, which runs
 /// the plugins' `activity_pre_publish` chain.
 struct PluginPresence {
-    events: tokio::sync::mpsc::UnboundedSender<crate::chat::Event>,
+    events: tokio::sync::mpsc::UnboundedSender<icebreak_protocol::chat::Event>,
 }
 
 impl icebreak_discord_api::presence_filter::PresenceFilter for PluginPresence {
@@ -403,7 +403,7 @@ impl icebreak_discord_api::presence_filter::PresenceFilter for PluginPresence {
         }
         let _ = self
             .events
-            .send(crate::chat::Event::PluginPresence { id, activities });
+            .send(icebreak_protocol::chat::Event::PluginPresence { id, activities });
         Box::pin(async move { answered.await.ok().flatten() })
     }
 }
@@ -412,7 +412,7 @@ impl icebreak_discord_api::presence_filter::PresenceFilter for PluginPresence {
 pub(super) fn filter_presence(
     discord: &Discord,
     connected: bool,
-    events: &tokio::sync::mpsc::UnboundedSender<crate::chat::Event>,
+    events: &tokio::sync::mpsc::UnboundedSender<icebreak_protocol::chat::Event>,
 ) {
     if !connected {
         return;

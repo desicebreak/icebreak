@@ -12,12 +12,10 @@ use std::{
     time::Duration,
 };
 
-use icebreak_core::{
-    application::Action,
-    i18n::tr,
-    stream_worker::{Shareable, Source},
-    voice::{Command, PlaybackApp, Resolution, StreamAudio},
-};
+use icebreak_app_state::Action;
+use icebreak_core::stream_worker::{Shareable, Source};
+use icebreak_model::voice::{Command, PlaybackApp, Resolution, StreamAudio};
+use icebreak_text::i18n::tr;
 use rune::{Pixels, Tx, WakeKey};
 
 use icebreak_rune_kit::window::Window;

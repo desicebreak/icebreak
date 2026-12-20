@@ -3,7 +3,7 @@
 //! that matches opens its page at it, and each place opens its page.
 
 use crate::settings::WindowSettings2;
-use icebreak_core::i18n::{self, later, tr};
+use icebreak_text::i18n::{self, later, tr};
 use rune::{El, col, row, text, text_input};
 
 use super::{
@@ -128,7 +128,7 @@ pub(super) fn offers(w: &Window, key: Key) -> bool {
         | Key::HideBlocked => linked,
         Key::PacketPriority => linked && cfg!(any(windows, target_os = "linux")),
         Key::WindowsEffects => linked && cfg!(windows),
-        Key::MicTest => icebreak_core::discord_audio::AVAILABLE,
+        Key::MicTest => icebreak_discord_voice::discord_audio::AVAILABLE,
         Key::FlashTaskbar => cfg!(windows),
         Key::OpenOnStartup | Key::StartMinimized => platform.autostart.is_some(),
         Key::DiscordLinks => platform.discord_links.is_some(),

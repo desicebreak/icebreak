@@ -12,13 +12,15 @@ use icebreak_core::zoom::Step;
 use rune::{Align, Cx, El, KeyEvent, Tx, WakeKey, WheelEvent, WindowPlacement, col, row, text};
 
 use crate::{
-    look::type_,
-    placement::Placement,
     theme_run::{self, Run},
     window::Window,
-    zoom::{self, Zoom},
 };
 use icebreak_rune_kit::layer::Layer;
+use icebreak_rune_kit::{
+    look::type_,
+    placement::Placement,
+    zoom::{self, Zoom},
+};
 
 /// `layout.toml`'s keys, as the iced window kept them.
 const ZOOM: &str = "zoom";
@@ -44,10 +46,10 @@ impl WindowAreaDisplay for Window {
             if let Some(chosen) = self.prefs.theme.take() {
                 self.prefs.put("previous_theme", &chosen);
             }
-            self.look = crate::look::Look::from_id(None).1;
+            self.look = icebreak_rune_kit::look::Look::from_id(None).1;
         }
         if let Some(theme) = theme.start() {
-            self.look = crate::look::Look::of(&theme);
+            self.look = icebreak_rune_kit::look::Look::of(&theme);
         }
         self.look.size = size;
         self.areas.display.theme = theme;
@@ -148,7 +150,7 @@ impl WindowAreaDisplay2 for Window {
 }
 
 /// The place the window opens at, if one was kept.
-pub fn kept(prefs: &crate::prefs::Prefs) -> Option<Placement> {
+pub fn kept(prefs: &icebreak_rune_kit::prefs::Prefs) -> Option<Placement> {
     prefs.get(PLACEMENT)
 }
 
@@ -173,7 +175,7 @@ pub(super) fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     if w.areas.display.theme.watching() {
         if let Some(theme) = w.areas.display.theme.saved(now) {
             let size = w.look.size;
-            w.look = crate::look::Look::of(&theme);
+            w.look = icebreak_rune_kit::look::Look::of(&theme);
             w.look.size = size;
             changed = true;
         }

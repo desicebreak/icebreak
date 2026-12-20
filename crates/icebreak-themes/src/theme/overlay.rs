@@ -34,7 +34,7 @@ pub fn over(theme: &Theme) -> Theme {
                 .and_then(|index| theme.colour(index))
                 .map(Colour::argb)
         };
-        let refused = icebreak_plugins::ui::unreadable(named, colours);
+        let refused = icebreak_plugins_ui::ui::unreadable(named, colours);
         for (token, why) in &refused {
             tracing::info!(token, why, "a plugin's colour was left out");
         }

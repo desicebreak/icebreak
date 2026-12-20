@@ -1,11 +1,9 @@
 //! The words of the menus' rows, which group each belongs to (the lines
 //! drawn between groups), and the colours and order Discord gives them.
 
-use icebreak_core::{
-    application::MenuChoice,
-    i18n::{self, tr},
-};
+use icebreak_app_state::MenuChoice;
 pub use icebreak_rune_kit::ui::menu::level_name;
+use icebreak_text::i18n::{self, tr};
 
 /// What a menu row says for a choice.
 pub fn label(choice: MenuChoice) -> &'static str {

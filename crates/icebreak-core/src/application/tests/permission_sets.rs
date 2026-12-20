@@ -6,7 +6,7 @@
 //! locks with them (risk R2 of the backend design).
 
 use super::*;
-use chat::{Permission, Permissions};
+use icebreak_model::chat::{Permission, Permissions};
 
 /// Asks `may` and the sets the same of every place listed from the last
 /// snapshot; returns how many places it compared.
@@ -58,7 +58,7 @@ fn the_sets_answer_as_may_does() {
     assert!(assert_sets_answer_as_may(&app) > 3);
     // Hidden channels listed too.
     app.state.show_hidden_channels = true;
-    let snapshot = icebreak_discord::service::Snapshot::clone(app.discord.as_ref().unwrap());
+    let snapshot = icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap());
     app.apply(discord_event(snapshot));
     assert_sets_answer_as_may(&app);
     // Mods given to this account.
@@ -70,7 +70,7 @@ fn the_sets_answer_as_may_does() {
 #[cfg(feature = "discord")]
 fn control(path: &str, body: &str) {
     use std::io::{Read, Write};
-    let server = icebreak_discord::client::test_server().unwrap();
+    let server = icebreak_discord_proto::client::test_server().unwrap();
     let address = server.trim_start_matches("http://").trim_end_matches('/');
     let mut stream = std::net::TcpStream::connect(address).unwrap();
     let request = format!(
@@ -88,11 +88,12 @@ fn control(path: &str, body: &str) {
 #[cfg(feature = "discord")]
 #[ignore = "needs testing/fake_discord.ts and ICEBREAK_DISCORD_TEST_SERVER"]
 fn the_sets_follow_roles_overwrites_and_timeouts_on_the_fake() {
-    use crate::{backend::Backend, chat::Start, runtime::BackgroundRuntime};
-    use icebreak_discord::ready::{Overwrite, permission};
+    use crate::backend::Backend;
+    use icebreak_discord_proto::ready::{Overwrite, permission};
+    use icebreak_protocol::{chat::Start, runtime::BackgroundRuntime};
     use std::time::{Duration, Instant};
     assert!(
-        icebreak_discord::client::test_server().is_some(),
+        icebreak_discord_proto::client::test_server().is_some(),
         "set ICEBREAK_DISCORD_TEST_SERVER to the fake Discord"
     );
     // The fake's "Server", #general, Alice, and her Crew role, below her
@@ -148,14 +149,16 @@ fn the_sets_follow_roles_overwrites_and_timeouts_on_the_fake() {
     // A second session of Alice's changes "Server" as its settings do.
     let changes = tokio::runtime::Runtime::new().unwrap();
     let discord = changes.block_on(async {
-        let discord =
-            icebreak_discord::service::Discord::start(icebreak_discord::token::load().unwrap())
-                .unwrap();
+        let discord = icebreak_discord_api::service::Discord::start(
+            icebreak_discord_api::token::load().unwrap(),
+        )
+        .unwrap();
         let mut snapshots = discord.snapshots();
         tokio::time::timeout(
             Duration::from_secs(10),
-            snapshots
-                .wait_for(|snapshot| snapshot.status == icebreak_discord::service::Status::Online),
+            snapshots.wait_for(|snapshot| {
+                snapshot.status == icebreak_discord_api::service::Status::Online
+            }),
         )
         .await
         .expect("the second session comes online")

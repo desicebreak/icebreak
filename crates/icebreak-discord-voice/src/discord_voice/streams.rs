@@ -9,12 +9,12 @@ use icebreak_discord_proto::stream::{self, StreamServer};
 use tokio::sync::mpsc;
 
 use super::{LOG, kind, session::CallSession};
-use crate::{
+use icebreak_media::{
     stream_worker::{self, Report, Worker},
-    voice::{
-        Chosen, Command, Resolution, ShareAudio, SharePhase, Sharing, State, StreamAudio,
-        StreamQuality, said,
-    },
+    voice_devices::{Chosen, ShareAudio},
+};
+use icebreak_model::voice::{
+    Command, Resolution, SharePhase, Sharing, State, StreamAudio, StreamQuality, said,
 };
 
 /// Going live: the worker capturing the screen, then the stream Discord

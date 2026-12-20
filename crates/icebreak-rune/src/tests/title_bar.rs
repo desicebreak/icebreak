@@ -1,11 +1,12 @@
 //! Headless tests for the title bar: Icebreak's own, Discord's under the
 //! desktop's, and the Inbox and Help moving between the bar and the header.
 
-use icebreak_core::application::Action;
+use icebreak_app_state::Action;
 use rune::Runtime;
 
 use super::{press, preview, settled};
-use crate::{titlebar, window::Window};
+use crate::window::Window;
+use icebreak_rune_kit::titlebar;
 
 /// The preview with the bar chosen: `own` frame or the desktop's, and
 /// Discord's parts in it or not.

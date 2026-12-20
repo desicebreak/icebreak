@@ -1,7 +1,7 @@
 //! State the window keeps between frames for `view/profile_editor`.
 
 use crate::ui::name_style::StyleDraft;
-use icebreak_core::application::ProfileText;
+use icebreak_app_state::ProfileText;
 use rune::TextEdit;
 
 /// A field the window types in, and what it last told the core, so a frame

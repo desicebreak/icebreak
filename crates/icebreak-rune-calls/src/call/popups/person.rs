@@ -1,10 +1,8 @@
 //! Someone's volumes, from a right click on them in a call: User volume,
 //! and Stream volume while they share, each over its mute.
 
-use icebreak_core::{
-    i18n::tr,
-    volume::{self, Kind, MAX_PERCENT},
-};
+use icebreak_audio::volume::{self, Kind, MAX_PERCENT};
+use icebreak_text::i18n::tr;
 use rune::{El, PointerPress, col, row, text};
 
 use super::{backdrop, close};

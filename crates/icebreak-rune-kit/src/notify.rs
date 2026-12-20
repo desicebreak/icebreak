@@ -21,11 +21,11 @@ use std::{
     },
 };
 
-use icebreak_core::{
+use icebreak_protocol::{
     chat::Alert,
     desktop::{Desktop, Heard, Notifier, Tell},
-    i18n::tr,
 };
+use icebreak_text::i18n::tr;
 use rune_notify::{Click, Identity, Notification, NotificationImage};
 
 use crate::activation::Token;

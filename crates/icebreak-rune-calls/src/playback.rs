@@ -1,13 +1,11 @@
 //! Inline audio and video attachment playback cards in the timeline.
-//! Decoded video frames arrive from `icebreak_core::frames::Frames` via
+//! Decoded video frames arrive from `icebreak_model::frames::Frames` via
 //! `Window::sync_video`; controls dispatch `Action::PlayVideo` and
 //! `Action::Video(VideoCommand::*)`.
 
-use icebreak_core::{
-    application::Action,
-    chat::{Attachment, Video, VideoCommand, file_size},
-    i18n::tr,
-};
+use icebreak_app_state::Action;
+use icebreak_model::chat::{Attachment, Video, VideoCommand, file_size};
+use icebreak_text::i18n::tr;
 use rune::{El, Pixels, SurfaceFit, col, el, row, text};
 
 use icebreak_rune_kit::widgets::{Kind, small_button};
@@ -504,7 +502,7 @@ pub fn fullscreen_overlay(w: &Window) -> Option<El> {
     );
     if !w.client.state().preview {
         let (item, index, name) = (video.item.clone(), video.index, file.name.clone());
-        let words = icebreak_core::i18n::fill(tr("Save {}"), &[&file.name]);
+        let words = icebreak_text::i18n::fill(tr("Save {}"), &[&file.name]);
         header = header.child(
             small_button(
                 look,

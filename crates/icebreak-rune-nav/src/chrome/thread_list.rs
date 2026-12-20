@@ -1,10 +1,10 @@
 //! A channel's Threads panel: its search, the joined, other active and older
 //! threads under their headings, and what it says with none.
 
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{Action, ThreadFrom, ThreadList},
-    chat::ListedThread,
+use icebreak_app_account::prelude::*;
+use icebreak_app_state::{Action, ThreadFrom, ThreadList};
+use icebreak_model::chat::ListedThread;
+use icebreak_text::{
     clock,
     i18n::{self, tr},
 };

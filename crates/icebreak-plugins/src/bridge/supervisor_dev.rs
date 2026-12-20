@@ -9,8 +9,8 @@ impl Bridge {
     /// settings live under `data/<id>/` and are kept across reloads, as they are
     /// across an update.
     pub fn load_folder(&mut self, folder: &Path) -> anyhow::Result<PluginId> {
-        let fetched =
-            crate::installing::from_folder(folder).map_err(|reason| anyhow::anyhow!(reason))?;
+        let fetched = icebreak_plugins_store::installing::from_folder(folder)
+            .map_err(|reason| anyhow::anyhow!(reason))?;
         let plugin = fetched.id.clone();
         {
             let mut store = self.shared.store();

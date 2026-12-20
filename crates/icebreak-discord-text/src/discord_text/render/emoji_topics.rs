@@ -36,7 +36,7 @@ pub(in super::super) fn custom_emoji(message: &Message) -> Vec<CustomEmoji> {
                 picture: icebreak_discord_proto::ready::custom_emoji(
                     id,
                     animated,
-                    crate::chat::EMOJI_PICTURE_SIZE,
+                    icebreak_model::chat::EMOJI_PICTURE_SIZE,
                 ),
             });
         }
@@ -58,8 +58,8 @@ pub(super) fn reply_snippet_with(
     render: impl FnOnce(&str) -> String,
     content: &str,
 ) -> (String, Vec<CustomEmoji>) {
-    let hidden = crate::spoiler::hide(content);
-    crate::chat::reply_snippet(&render(&hidden), emoji_in(&hidden))
+    let hidden = icebreak_text::spoiler::hide(content);
+    icebreak_model::chat::reply_snippet(&render(&hidden), emoji_in(&hidden))
 }
 
 /// The custom emoji in Discord's markup, each once, in order, outside code.
@@ -79,7 +79,7 @@ pub(in super::super) fn emoji_in(content: &str) -> Vec<CustomEmoji> {
             picture: icebreak_discord_proto::ready::custom_emoji(
                 id,
                 animated,
-                crate::chat::EMOJI_PICTURE_SIZE,
+                icebreak_model::chat::EMOJI_PICTURE_SIZE,
             ),
             id: id.to_owned(),
             animated,

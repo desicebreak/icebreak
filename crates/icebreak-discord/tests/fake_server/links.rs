@@ -10,7 +10,7 @@ async fn joins_by_an_invite_as_discords_client_does(
     server: &str,
     general: &str,
 ) {
-    use icebreak_discord::invite::JoinFrom;
+    use icebreak_discord_proto::invite::JoinFrom;
 
     let unknown = discord.invite("gone", None).await.unwrap_err();
     assert_eq!(
@@ -86,7 +86,7 @@ async fn authorizes_an_application() {
         guild,
         ..
     } = Fixture::start("authorizes_an_application").await;
-    use icebreak_discord::oauth::Request;
+    use icebreak_discord_proto::oauth::Request;
 
     let query = "client_id=157730590492196864&scope=bot%20applications.commands&permissions=2048";
     let request = Request::parse(query).unwrap();

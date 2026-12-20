@@ -111,7 +111,7 @@ pub(super) async fn two_streams_at_once() {
     assert_eq!(first.stream_key, bobs);
     assert_eq!(second.stream_key, carols);
     let decodes = || vec![Codec::H264, Codec::Vp8];
-    let watching = |watched: icebreak_discord::stream::StreamServer| {
+    let watching = |watched: icebreak_discord_proto::stream::StreamServer| {
         tokio::task::spawn_blocking(move || watch_frames(&watched, decodes(), 12))
     };
     let (mine, hers) = tokio::join!(watching(first), watching(second.clone()));
@@ -127,7 +127,7 @@ pub(super) async fn two_streams_at_once() {
 pub(super) async fn join_lounge(
     fixture: &Fixture,
     listener: Arc<Dropping>,
-) -> (icebreak_discord::service::VoiceServer, Call) {
+) -> (icebreak_discord_api::service::VoiceServer, Call) {
     let assigned = fixture
         .discord
         .join(&fixture.guild, &fixture.lounge)
@@ -288,7 +288,7 @@ pub(super) async fn a_call_disconnected_from_voice_ends_after_the_grace() {
         !listener.dropped.lock().unwrap().is_empty()
     })
     .await;
-    assert!(kicked.elapsed() >= icebreak_discord::voice::MOVE_GRACE);
+    assert!(kicked.elapsed() >= icebreak_discord_voice_net::voice::MOVE_GRACE);
     let late = call.move_to(&assigned, &fixture.lounge).await.unwrap_err();
     assert_eq!(late.to_string(), "the call has ended");
     let reasons = listener.dropped.lock().unwrap();

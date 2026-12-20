@@ -1,13 +1,23 @@
 //! The application's tests, one file per area in `tests/`. What more than
 //! one area builds on is here.
 
-use super::{preview::preview_room, *};
-use crate::{chat::RoomIndex, sounds::Sound};
+use crate::application::prelude::*;
+use icebreak_app_account::prelude::*;
+use icebreak_app_admin::prelude::*;
+use icebreak_app_conversation::preview::preview_room;
 #[cfg(feature = "discord")]
-use icebreak_discord::marked::{ChannelMarks, MarkedServer, ServerMarks};
+use icebreak_app_expressions::prelude::*;
+#[cfg(feature = "plugins")]
+use icebreak_app_plugins::prelude::*;
+use icebreak_app_state::prelude::*;
+use icebreak_audio::sounds::Sound;
+#[cfg(feature = "discord")]
+use icebreak_discord_proto::marked::{ChannelMarks, MarkedServer, ServerMarks};
+use icebreak_model::chat::RoomIndex;
+use icebreak_protocol::chat::{Direction, History};
 
 #[cfg(feature = "discord")]
-fn discord_event(snapshot: icebreak_discord::service::Snapshot) -> Event {
+fn discord_event(snapshot: icebreak_discord_api::service::Snapshot) -> Event {
     Event::Discord(Arc::new(snapshot))
 }
 
@@ -93,11 +103,11 @@ fn message(item: &str, own: bool) -> ChatMessage {
 }
 
 /// Messages in `direction` arrived; with `present` they reach the newest.
-fn window(room: &str, direction: chat::Direction, present: bool) -> Event {
+fn window(room: &str, direction: Direction, present: bool) -> Event {
     Event::HistoryLoaded {
         room: room.into(),
         direction,
-        history: chat::History::Loaded {
+        history: History::Loaded {
             start: false,
             present,
         },
@@ -108,8 +118,8 @@ fn window(room: &str, direction: chat::Direction, present: bool) -> Event {
 fn start(room: &str) -> Event {
     Event::HistoryLoaded {
         room: room.into(),
-        direction: chat::Direction::Earlier,
-        history: chat::History::Loaded {
+        direction: Direction::Earlier,
+        history: History::Loaded {
             start: true,
             present: true,
         },
@@ -147,10 +157,10 @@ fn member(id: &str, name: &str) -> ChatMember {
 /// hers, and her notification settings, which hide muted channels.
 #[cfg(feature = "discord")]
 fn discord_server() -> Application {
-    use icebreak_discord::{
+    use icebreak_discord_api::service::{Snapshot, Status};
+    use icebreak_discord_proto::{
         notifications::{Level, Mute, Notifications as Settings, Override},
         ready::{self, permission},
-        service::{Snapshot, Status},
     };
     let bits = |bits: u64| bits.to_string();
     let server = ready::server(&serde_json::json!({
@@ -175,7 +185,7 @@ fn discord_server() -> Application {
         ],
     }))
     .unwrap();
-    let soon = crate::clock::now_ms() + 3_600_000;
+    let soon = icebreak_text::clock::now_ms() + 3_600_000;
     let notifications = Arc::new(Settings {
         hide_muted_channels: true,
         suppress_roles: true,
@@ -248,8 +258,12 @@ fn discord_server_granting(bits: u64) -> Application {
 
 /// `app`'s Discord snapshot again, with its first server changed by `change`.
 #[cfg(feature = "discord")]
-fn change_server(app: &mut Application, change: impl FnOnce(&mut icebreak_discord::ready::Server)) {
-    let mut snapshot = icebreak_discord::service::Snapshot::clone(app.discord.as_ref().unwrap());
+fn change_server(
+    app: &mut Application,
+    change: impl FnOnce(&mut icebreak_discord_proto::ready::Server),
+) {
+    let mut snapshot =
+        icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap());
     let listed = &mut snapshot.servers[0];
     // Each channel keeps its marks, wherever the change puts it.
     let was: HashMap<String, ChannelMarks> = listed
@@ -268,7 +282,10 @@ fn change_server(app: &mut Application, change: impl FnOnce(&mut icebreak_discor
 /// `server` with `marks` for the channels they name by id, and the
 /// defaults for the rest.
 #[cfg(feature = "discord")]
-fn marked(server: icebreak_discord::ready::Server, marks: &[(&str, ChannelMarks)]) -> MarkedServer {
+fn marked(
+    server: icebreak_discord_proto::ready::Server,
+    marks: &[(&str, ChannelMarks)],
+) -> MarkedServer {
     MarkedServer::marked(server, ServerMarks::default(), |channel| {
         marks
             .iter()
@@ -281,9 +298,10 @@ fn marked(server: icebreak_discord::ready::Server, marks: &[(&str, ChannelMarks)
 #[cfg(feature = "discord")]
 fn change_marks(
     app: &mut Application,
-    change: impl FnOnce(&icebreak_discord::ready::Server, &mut ServerMarks),
+    change: impl FnOnce(&icebreak_discord_proto::ready::Server, &mut ServerMarks),
 ) {
-    let mut snapshot = icebreak_discord::service::Snapshot::clone(app.discord.as_ref().unwrap());
+    let mut snapshot =
+        icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap());
     let listed = &mut snapshot.servers[0];
     change(&listed.server, Arc::make_mut(&mut listed.marks));
     app.apply(discord_event(snapshot));

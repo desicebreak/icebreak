@@ -2,15 +2,13 @@
 //! list, cache only the extra heading positions, never copies of members.
 
 use crate::menu::person::WindowMenuPerson;
-use icebreak_core::application::prelude::*;
+use icebreak_app_account::prelude::*;
 use icebreak_rune_kit::theme_art::WindowThemeArt;
 use std::ops::Range;
 
-use icebreak_core::{
-    application::Action,
-    chat::{ChatMember, Presence},
-    i18n::{self, tr},
-};
+use icebreak_app_state::Action;
+use icebreak_model::chat::{ChatMember, Presence};
+use icebreak_text::i18n::{self, tr};
 use rune::{El, GrowthSpec, ScrollSpec, col, el, row, text};
 
 pub use icebreak_rune_kit::ui::members::Line;
@@ -134,7 +132,7 @@ fn member_menu(w: &Window) -> Option<El> {
             });
         },
     ));
-    if choices.contains(&icebreak_core::application::MenuChoice::Message) {
+    if choices.contains(&icebreak_app_state::MenuChoice::Message) {
         let id = user.clone();
         buttons = buttons.child(small_button(
             look,
@@ -147,7 +145,7 @@ fn member_menu(w: &Window) -> Option<El> {
             },
         ));
     }
-    if choices.contains(&icebreak_core::application::MenuChoice::AddFriend) {
+    if choices.contains(&icebreak_app_state::MenuChoice::AddFriend) {
         let id = user.clone();
         buttons = buttons.child(small_button(
             look,
@@ -159,7 +157,7 @@ fn member_menu(w: &Window) -> Option<El> {
                 w.dispatch(Action::Befriend(id.clone()));
             },
         ));
-    } else if choices.contains(&icebreak_core::application::MenuChoice::AcceptFriend) {
+    } else if choices.contains(&icebreak_app_state::MenuChoice::AcceptFriend) {
         let id = user.clone();
         buttons = buttons.child(small_button(
             look,
@@ -271,7 +269,7 @@ fn person(w: &Window, member: &ChatMember) -> El {
     {
         name = name.child(text("💎").font(type_::SMALL).help(i18n::fill(
             tr("Server boosting since {}"),
-            &[&icebreak_core::clock::day(since / 1000)],
+            &[&icebreak_text::clock::day(since / 1000)],
         )));
     }
     let mut details = col().grow(1.0).shrink().min_w(0.0).child(name);

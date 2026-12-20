@@ -407,7 +407,7 @@ command (`DiscordCommand::ForPlugin`), and the Discord client carries it out
 with a copy of the account's API that shares its login and its limits and tells
 the plugin how each request met them: how long Icebreak held it to stay inside a
 limit, what Discord said is left of the route's bucket, and whether Discord
-refused it as too many (`icebreak_discord::limits::RateNote`).
+refused it as too many (`icebreak_discord_proto::limits::RateNote`).
 
 When a route of a plugin's has a fifth of its bucket left or less, runs out,
 has a request held, or is refused, a strip over the conversation says so, as
@@ -478,7 +478,7 @@ keeps a fresh `View` whenever one moves, which redraws the page if it's open.
 The `View` itself is built in `crates/icebreak-plugins/src/view.rs` from the
 registry, the store's lock file and the grant file: a copy, taken when the page
 draws, so a page that is closed holds nothing and holds no lock while it is
-open. `crates/icebreak-app-plugins/src/page.rs` answers the page's requests: each request
+open. `crates/icebreak-app-plugins/src/page/mod.rs` answers the page's requests: each request
 is an `application::Action`, `Effect::Plugin` carries a status back to it, and
 `Effect::Plugin(Effect::Page)` redraws it once the runtime has applied a change.
 

@@ -3,7 +3,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use icebreak_core::keybinds::{Action, Key, MOUSE_4, MOUSE_5, Shortcut, Watched};
+use icebreak_protocol::keybinds::{Action, Key, MOUSE_4, MOUSE_5, Shortcut, Watched};
 
 use super::*;
 use crate::keybinds::Toggled;
@@ -29,7 +29,7 @@ fn the_side_buttons_are_mouse_4_and_5_and_no_other_button_is_a_keybind() {
 /// Waits up to two seconds for push to talk to be `held` or not.
 fn wait_held(held: bool) {
     let until = Instant::now() + Duration::from_secs(2);
-    while icebreak_core::push_to_talk::held() != held {
+    while icebreak_audio::push_to_talk::held() != held {
         assert!(Instant::now() < until, "the key wasn't held: {held}");
         std::thread::sleep(Duration::from_millis(10));
     }
@@ -81,7 +81,7 @@ fn x11_hears_the_keys_whatever_has_the_focus() {
     // Another key leaves it alone.
     xdotool(&["key", "b"]);
     std::thread::sleep(Duration::from_millis(100));
-    assert!(!icebreak_core::push_to_talk::held());
+    assert!(!icebreak_audio::push_to_talk::held());
     // The right Ctrl holds the combination as well as the left.
     xdotool(&["key", "Control_R+m"]);
     xdotool(&["key", "m"]);

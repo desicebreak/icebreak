@@ -12,6 +12,8 @@ use crate::*;
 #[cfg(feature = "discord")]
 use icebreak_app_state::state::browse::BrowsedKind;
 use icebreak_app_state::state::browse::{BrowseChannels, BrowsedChannel};
+#[cfg(feature = "discord")]
+use icebreak_model::chat::plain_snippet;
 
 #[doc(hidden)]
 pub trait BrowseActions {
@@ -100,7 +102,7 @@ impl BrowseActions for Application {
         }
         #[cfg(feature = "discord")]
         if let Some((known, Some(channel), _)) = self.discord_place(&room) {
-            use icebreak_discord::ready::Access;
+            use icebreak_discord_proto::ready::Access;
             let settings = &known.marks.notifications;
             if settings.follows_only() {
                 let flags = settings.of(channel).follow_flags(follow);
@@ -145,7 +147,7 @@ impl BrowseHelpers for Application {
     fn browse_rows(&self, server: &str) -> Option<Vec<BrowsedChannel>> {
         #[cfg(feature = "discord")]
         {
-            use icebreak_discord::ready::Access;
+            use icebreak_discord_proto::ready::Access;
             let (known, None, _) = self.discord_place(server)? else {
                 return None;
             };
@@ -196,7 +198,7 @@ impl BrowseHelpers for Application {
                     topic: channel
                         .topic
                         .as_deref()
-                        .map(|topic| chat::plain_snippet(&names.render(Some(known), topic)))
+                        .map(|topic| plain_snippet(&names.render(Some(known), topic)))
                         .unwrap_or_default(),
                     kind: if voice {
                         BrowsedKind::Voice

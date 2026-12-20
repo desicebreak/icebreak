@@ -1,4 +1,7 @@
 use super::*;
+use icebreak_model::chat::{
+    ChannelMark, GroupAvatar, RequestPreview, ServerEvent, notification_text,
+};
 
 /// A DM or group DM as the DM list shows it.
 pub(super) fn dm_room(snapshot: &Snapshot, dm: &Conversation, premium: u8, me: &str) -> ChatRoom {
@@ -51,7 +54,7 @@ pub(super) fn dm_room(snapshot: &Snapshot, dm: &Conversation, premium: u8, me: &
         avatar: dm.avatar.clone(),
         named: dm.named,
         group_avatars: dm.group_avatars.as_ref().map(|pair| {
-            pair.clone().map(|member| chat::GroupAvatar {
+            pair.clone().map(|member| GroupAvatar {
                 id: member.id,
                 name: member.name,
                 avatar: member.avatar,
@@ -72,12 +75,12 @@ pub(super) fn dm_room(snapshot: &Snapshot, dm: &Conversation, premium: u8, me: &
         official: dm.official,
         empty: dm.empty,
         preview: dm.preview.as_ref().map(|preview| {
-            Box::new(chat::RequestPreview {
+            Box::new(RequestPreview {
                 text: match (preview.text.trim(), preview.files) {
                     ("", 0) => String::new(),
                     ("", 1) => "Sent a file".into(),
                     ("", files) => format!("Sent {files} files"),
-                    (text, _) => one_line(&chat::notification_text(text)),
+                    (text, _) => one_line(&notification_text(text)),
                 },
                 at: icebreak_discord_proto::message::snowflake_ms(&preview.id),
             })
@@ -349,7 +352,7 @@ pub(super) fn server_rooms(
         // client (its module 347951). The permissions are worked out only
         // for a server whose invites are paused.
         invites_paused_until: server
-            .invites_paused(crate::clock::now_ms() / 1000)
+            .invites_paused(icebreak_text::clock::now_ms() / 1000)
             .filter(|_| {
                 server.server_permissions(me, &server.marks.roles)
                     & icebreak_discord_proto::ready::permission::MANAGE_GUILD
@@ -361,7 +364,7 @@ pub(super) fn server_rooms(
         events: server
             .events
             .iter()
-            .map(|event| chat::ServerEvent {
+            .map(|event| ServerEvent {
                 id: event.id.clone(),
                 name: event.name.clone(),
                 start: icebreak_discord_proto::message::iso_ms(&event.start)
@@ -441,9 +444,9 @@ pub(super) fn reacts(
 pub(super) fn mark(
     server: &MarkedServer,
     channel: &icebreak_discord_proto::ready::Channel,
-) -> chat::ChannelMark {
-    use chat::MarkKind;
-    chat::ChannelMark {
+) -> ChannelMark {
+    use icebreak_model::chat::MarkKind;
+    ChannelMark {
         kind: if server.rules_channel.as_deref() == Some(channel.id.as_str()) {
             MarkKind::Rules
         } else if channel.announcement {

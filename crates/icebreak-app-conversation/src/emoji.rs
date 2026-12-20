@@ -4,6 +4,8 @@ use super::pictures::visible_range;
 #[cfg(feature = "discord")]
 use crate::prelude::*;
 use icebreak_app_state::state::prelude::*;
+#[cfg(feature = "discord")]
+use icebreak_model::chat::{EMOJI_PICTURE_SIZE, Permission};
 
 /// What the window asks of this area.
 pub trait EmojiQueries {
@@ -21,10 +23,10 @@ pub trait EmojiQueries {
     /// the room it is looking at. The picker shows all of them, the ones it may
     /// not use greyed as Discord's does; everything else uses
     /// [`Application::usable_emoji`].
-    fn emoji_sets(&self) -> Vec<chat::EmojiSet>;
+    fn emoji_sets(&self) -> Vec<icebreak_model::chat::EmojiSet>;
     /// Each server's custom emoji, each saying whether this account may use
     /// it in `room`.
-    fn emoji_sets_for(&self, room: Option<&str>) -> Vec<chat::EmojiSet>;
+    fn emoji_sets_for(&self, room: Option<&str>) -> Vec<icebreak_model::chat::EmojiSet>;
     /// Each server's custom emoji as the message composer offers them in
     /// `room`: as [`Self::emoji_sets_for`], and while a plugin asked for
     /// them (`ui.picker_options` `locked_emoji`, FakeNitro's), those this
@@ -33,11 +35,11 @@ pub trait EmojiQueries {
     /// FakeNitro. A send then names them to the plugin
     /// ([`Self::locked_emoji_in`]). Reactions, a status and a poll keep
     /// [`Self::emoji_sets_for`].
-    fn chat_emoji_sets_for(&self, room: Option<&str>) -> Vec<chat::EmojiSet>;
+    fn chat_emoji_sets_for(&self, room: Option<&str>) -> Vec<icebreak_model::chat::EmojiSet>;
     /// The custom emoji the composer offers in the selected room
     /// ([`Self::chat_emoji_sets_for`]) that may be sent there, which the `:`
     /// suggestions offer.
-    fn chat_usable_emoji(&self) -> Vec<chat::EmojiSet>;
+    fn chat_usable_emoji(&self) -> Vec<icebreak_model::chat::EmojiSet>;
     /// Whether a running plugin asked for the emoji this account can't use to
     /// be offered (`ui.picker_options` `locked_emoji`).
     fn unlocks_emoji(&self) -> bool;
@@ -48,20 +50,24 @@ pub trait EmojiQueries {
     /// Those reports already include their short scroll margins. Animation
     /// pins must not cover the entire loaded history: picker downloads could
     /// otherwise make off-screen message animations unevictable.
-    fn visible_message_emoji(&self) -> impl Iterator<Item = &chat::CustomEmoji>;
+    fn visible_message_emoji(&self) -> impl Iterator<Item = &icebreak_model::chat::CustomEmoji>;
     /// The custom emoji among `ids`, as [`Application::emoji_sets`] has them,
     /// each saying whether this account may use it in the selected room, made
     /// for those alone: the picker asks for the ones near what it shows each
     /// time a row scrolls in, and making every server's emoji for that cost
     /// more than the scroll did.
-    fn emoji_by_id(&self, ids: &HashSet<&str>) -> Vec<chat::CustomEmoji>;
+    fn emoji_by_id(&self, ids: &HashSet<&str>) -> Vec<icebreak_model::chat::CustomEmoji>;
     /// The custom emoji among `ids`, each saying whether this account may use
     /// it in `room`.
-    fn emoji_by_id_in(&self, room: Option<&str>, ids: &HashSet<&str>) -> Vec<chat::CustomEmoji>;
+    fn emoji_by_id_in(
+        &self,
+        room: Option<&str>,
+        ids: &HashSet<&str>,
+    ) -> Vec<icebreak_model::chat::CustomEmoji>;
     /// The custom emoji this account may use in the selected room, by server, the
     /// room's own server first: with Nitro every server's, and without it only
     /// that server's, none animated.
-    fn usable_emoji(&self) -> Vec<chat::EmojiSet>;
+    fn usable_emoji(&self) -> Vec<icebreak_model::chat::EmojiSet>;
     /// The `count` reactions to offer first, by picker key. In a Discord
     /// room, as Discord's client offers them: the account's reaction
     /// frecency, which all its clients share (Discord seeds an account with
@@ -81,7 +87,11 @@ pub trait EmojiQueries {
 pub trait EmojiActions {
     /// Keep Discord's usability flags even when listing unavailable emoji.
     /// Sending needs them to prefer usable emoji with the same name.
-    fn emoji_sets_as(&self, room: Option<&str>, unlock: bool) -> Vec<chat::EmojiSet>;
+    fn emoji_sets_as(
+        &self,
+        room: Option<&str>,
+        unlock: bool,
+    ) -> Vec<icebreak_model::chat::EmojiSet>;
     /// Whether this account may use a server's custom emoji in `room`, as
     /// Discord's client has it: one its server's boosts no longer cover
     /// never; the room's own server's without Nitro if it is still; another
@@ -91,10 +101,10 @@ pub trait EmojiActions {
     fn emoji_rule(
         &self,
         room: Option<&str>,
-    ) -> impl Fn(&str, &icebreak_discord::ready::Emoji) -> bool;
+    ) -> impl Fn(&str, &icebreak_discord_proto::ready::Emoji) -> bool;
     /// An emoji's star: puts it among the Discord account's favourites, last,
     /// or takes it out, as Discord's client does, which keeps at most
-    /// [`icebreak_discord::frecency::MOST_FAVORITE_EMOJIS`]; every client of the
+    /// [`icebreak_discord_proto::frecency::MOST_FAVORITE_EMOJIS`]; every client of the
     /// account shares them.
     #[cfg(feature = "discord")]
     fn favorite_emoji(&mut self, name: String) -> Vec<Effect>;
@@ -113,7 +123,9 @@ pub trait EmojiActions {
 
 trait EmojiHelpers {
     /// `sets` with the emoji that may be used alone, and no set left empty.
-    fn only_usable(sets: Vec<chat::EmojiSet>) -> Vec<chat::EmojiSet>;
+    fn only_usable(
+        sets: Vec<icebreak_model::chat::EmojiSet>,
+    ) -> Vec<icebreak_model::chat::EmojiSet>;
 }
 
 impl EmojiQueries for Application {
@@ -156,15 +168,15 @@ impl EmojiQueries for Application {
         None
     }
 
-    fn emoji_sets(&self) -> Vec<chat::EmojiSet> {
+    fn emoji_sets(&self) -> Vec<icebreak_model::chat::EmojiSet> {
         self.emoji_sets_for(self.state.selected.as_deref())
     }
 
-    fn emoji_sets_for(&self, room: Option<&str>) -> Vec<chat::EmojiSet> {
+    fn emoji_sets_for(&self, room: Option<&str>) -> Vec<icebreak_model::chat::EmojiSet> {
         self.emoji_sets_as(room, false)
     }
 
-    fn chat_emoji_sets_for(&self, room: Option<&str>) -> Vec<chat::EmojiSet> {
+    fn chat_emoji_sets_for(&self, room: Option<&str>) -> Vec<icebreak_model::chat::EmojiSet> {
         let unlock = self.unlocks_emoji();
         let mut sets = self.emoji_sets_as(room, unlock);
         if unlock {
@@ -175,7 +187,7 @@ impl EmojiQueries for Application {
         sets
     }
 
-    fn chat_usable_emoji(&self) -> Vec<chat::EmojiSet> {
+    fn chat_usable_emoji(&self) -> Vec<icebreak_model::chat::EmojiSet> {
         Self::only_usable(self.chat_emoji_sets_for(self.state.selected.as_deref()))
     }
 
@@ -193,7 +205,7 @@ impl EmojiQueries for Application {
         false
     }
 
-    fn visible_message_emoji(&self) -> impl Iterator<Item = &chat::CustomEmoji> {
+    fn visible_message_emoji(&self) -> impl Iterator<Item = &icebreak_model::chat::CustomEmoji> {
         fn shown<'a>(messages: &'a [Arc<ChatMessage>], ids: &[String]) -> &'a [Arc<ChatMessage>] {
             visible_range(messages, ids).map_or(&[], |range| &messages[range])
         }
@@ -209,11 +221,15 @@ impl EmojiQueries for Application {
             .flat_map(|message| message.all_emoji())
     }
 
-    fn emoji_by_id(&self, ids: &HashSet<&str>) -> Vec<chat::CustomEmoji> {
+    fn emoji_by_id(&self, ids: &HashSet<&str>) -> Vec<icebreak_model::chat::CustomEmoji> {
         self.emoji_by_id_in(self.state.selected.as_deref(), ids)
     }
 
-    fn emoji_by_id_in(&self, room: Option<&str>, ids: &HashSet<&str>) -> Vec<chat::CustomEmoji> {
+    fn emoji_by_id_in(
+        &self,
+        room: Option<&str>,
+        ids: &HashSet<&str>,
+    ) -> Vec<icebreak_model::chat::CustomEmoji> {
         #[cfg(feature = "discord")]
         if let Some(snapshot) = &self.discord {
             if ids.is_empty() {
@@ -224,8 +240,7 @@ impl EmojiQueries for Application {
                 .account
                 .as_ref()
                 .is_some_and(|account| account.premium_type > 0);
-            let external =
-                nitro && self.may_use_external_in(room, chat::Permission::UseExternalEmojis);
+            let external = nitro && self.may_use_external_in(room, Permission::UseExternalEmojis);
             return snapshot
                 .servers
                 .iter()
@@ -244,15 +259,15 @@ impl EmojiQueries for Application {
                             (emoji, usable)
                         })
                 })
-                .map(|(emoji, usable)| chat::CustomEmoji {
+                .map(|(emoji, usable)| icebreak_model::chat::CustomEmoji {
                     text: format!(":{}:", emoji.name),
                     id: emoji.id.clone(),
                     animated: emoji.animated,
                     usable,
-                    picture: icebreak_discord::ready::custom_emoji(
+                    picture: icebreak_discord_proto::ready::custom_emoji(
                         &emoji.id,
                         emoji.animated,
-                        chat::EMOJI_PICTURE_SIZE,
+                        EMOJI_PICTURE_SIZE,
                     ),
                 })
                 .collect();
@@ -262,7 +277,7 @@ impl EmojiQueries for Application {
         Vec::new()
     }
 
-    fn usable_emoji(&self) -> Vec<chat::EmojiSet> {
+    fn usable_emoji(&self) -> Vec<icebreak_model::chat::EmojiSet> {
         Self::only_usable(self.emoji_sets())
     }
 
@@ -298,21 +313,21 @@ impl EmojiQueries for Application {
             )
             .collect();
         let custom = self.emoji_by_id_in(room, &custom_ids);
-        let by_id: HashMap<&str, &chat::CustomEmoji> = custom
+        let by_id: HashMap<&str, &icebreak_model::chat::CustomEmoji> = custom
             .iter()
             .map(|emoji| (emoji.id.as_str(), emoji))
             .collect();
         let synced = synced.iter().filter_map(|name| {
-            icebreak_app_state::emoji::discord_key(name, &by_id)
+            icebreak_model::emoji::discord_key(name, &by_id)
                 .filter(|(_, usable)| *usable)
                 .map(|(key, _)| key)
         });
         let usable = |key: &String| match key.rsplit_once(':') {
             Some((_, id)) => by_id.get(id).is_some_and(|emoji| emoji.usable),
             None => {
-                icebreak_app_state::emoji::regional_indicator(key).is_some()
+                icebreak_model::emoji::regional_indicator(key).is_some()
                     || emojis::get(key)
-                        .is_some_and(|emoji| icebreak_app_state::emoji::offered(emoji, |_| true))
+                        .is_some_and(|emoji| icebreak_model::emoji::offered(emoji, |_| true))
             }
         };
         let mut frequent: Vec<String> = Vec::with_capacity(count);
@@ -336,7 +351,11 @@ impl EmojiQueries for Application {
 }
 
 impl EmojiActions for Application {
-    fn emoji_sets_as(&self, room: Option<&str>, unlock: bool) -> Vec<chat::EmojiSet> {
+    fn emoji_sets_as(
+        &self,
+        room: Option<&str>,
+        unlock: bool,
+    ) -> Vec<icebreak_model::chat::EmojiSet> {
         #[cfg(feature = "discord")]
         if let Some(snapshot) = &self.discord {
             let usable = self.emoji_rule(room);
@@ -345,7 +364,7 @@ impl EmojiActions for Application {
             servers.sort_by_key(|server| Some(server.id.as_str()) != here);
             return servers
                 .into_iter()
-                .map(|server| chat::EmojiSet {
+                .map(|server| icebreak_model::chat::EmojiSet {
                     id: server.id.clone(),
                     server: server.name.clone(),
                     icon: server.icon.clone(),
@@ -353,15 +372,15 @@ impl EmojiActions for Application {
                         .emojis
                         .iter()
                         .filter(|emoji| emoji.available || unlock)
-                        .map(|emoji| chat::CustomEmoji {
+                        .map(|emoji| icebreak_model::chat::CustomEmoji {
                             text: format!(":{}:", emoji.name),
                             id: emoji.id.clone(),
                             animated: emoji.animated,
                             usable: usable(&server.id, emoji),
-                            picture: icebreak_discord::ready::custom_emoji(
+                            picture: icebreak_discord_proto::ready::custom_emoji(
                                 &emoji.id,
                                 emoji.animated,
-                                chat::EMOJI_PICTURE_SIZE,
+                                EMOJI_PICTURE_SIZE,
                             ),
                         })
                         .collect(),
@@ -378,13 +397,13 @@ impl EmojiActions for Application {
     fn emoji_rule(
         &self,
         room: Option<&str>,
-    ) -> impl Fn(&str, &icebreak_discord::ready::Emoji) -> bool {
+    ) -> impl Fn(&str, &icebreak_discord_proto::ready::Emoji) -> bool {
         let here = room
             .and_then(discord::parse_room)
             .map(|(guild, _)| guild.to_owned());
         let nitro = self.discord_nitro();
-        let external = nitro && self.may_use_external_in(room, chat::Permission::UseExternalEmojis);
-        move |server: &str, emoji: &icebreak_discord::ready::Emoji| {
+        let external = nitro && self.may_use_external_in(room, Permission::UseExternalEmojis);
+        move |server: &str, emoji: &icebreak_discord_proto::ready::Emoji| {
             emoji.available
                 && if here.as_deref() == Some(server) {
                     nitro || !emoji.animated
@@ -404,10 +423,10 @@ impl EmojiActions for Application {
             Some(index) => {
                 favorites.remove(index);
             }
-            None if favorites.len() >= icebreak_discord::frecency::MOST_FAVORITE_EMOJIS => {
+            None if favorites.len() >= icebreak_discord_proto::frecency::MOST_FAVORITE_EMOJIS => {
                 self.state.notice = Some(format!(
                     "You can have up to {} favourite emoji.",
-                    icebreak_discord::frecency::MOST_FAVORITE_EMOJIS
+                    icebreak_discord_proto::frecency::MOST_FAVORITE_EMOJIS
                 ));
                 return vec![];
             }
@@ -439,9 +458,11 @@ impl EmojiActions for Application {
 }
 
 impl EmojiHelpers for Application {
-    fn only_usable(sets: Vec<chat::EmojiSet>) -> Vec<chat::EmojiSet> {
+    fn only_usable(
+        sets: Vec<icebreak_model::chat::EmojiSet>,
+    ) -> Vec<icebreak_model::chat::EmojiSet> {
         sets.into_iter()
-            .map(|set| chat::EmojiSet {
+            .map(|set| icebreak_model::chat::EmojiSet {
                 emoji: set.emoji.into_iter().filter(|emoji| emoji.usable).collect(),
                 ..set
             })

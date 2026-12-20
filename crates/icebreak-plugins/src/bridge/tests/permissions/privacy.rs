@@ -75,7 +75,9 @@ fn privacy_state_and_its_event_need_no_capability() {
     assert_eq!(state.capability(), None);
     assert!(!state.answered_later());
     assert_eq!(
-        crate::permissions::event_capability(icebreak_plugin_api::event::EventKind::PrivacyChange),
+        icebreak_plugins_store::permissions::event_capability(
+            icebreak_plugin_api::event::EventKind::PrivacyChange
+        ),
         None
     );
     assert_eq!(
@@ -89,7 +91,7 @@ fn privacy_state_and_its_event_need_no_capability() {
 /// none leave it as it is.
 #[test]
 fn a_cell_may_be_marked_private() {
-    let tree = crate::ui::Tree::parse(
+    let tree = icebreak_plugins_ui::ui::Tree::parse(
         r#"{ "rows": [{ "cells": [
             { "kind": "text", "text": "a", "private": true },
             { "kind": "text", "text": "b", "private": "usernames" },
@@ -115,7 +117,9 @@ fn a_cell_may_be_marked_private() {
         ]
     );
     assert!(
-        crate::ui::Tree::parse(r#"{ "rows": [{ "cells": [{ "kind": "text", "private": 3 }] }] }"#)
-            .is_err()
+        icebreak_plugins_ui::ui::Tree::parse(
+            r#"{ "rows": [{ "cells": [{ "kind": "text", "private": 3 }] }] }"#
+        )
+        .is_err()
     );
 }

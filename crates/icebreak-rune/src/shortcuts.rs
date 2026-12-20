@@ -10,14 +10,14 @@ use icebreak_rune_nav::chrome::unreads::WindowChromeUnreads;
 use icebreak_rune_nav::inbox::WindowInbox;
 use std::sync::LazyLock;
 
-use icebreak_core::application::{Action, Navigation, network_link};
+use icebreak_app_state::{Action, Navigation, network_link};
 use rune::{Key, KeyEvent};
 use serde::Deserialize;
 
-pub use crate::ui::shortcuts::Binding;
-pub use crate::ui::shortcuts::Shortcut;
 use crate::window::Window;
 use icebreak_rune_composer::picker::PickerTab;
+pub use icebreak_rune_kit::ui::shortcuts::Binding;
+pub use icebreak_rune_kit::ui::shortcuts::Shortcut;
 use icebreak_rune_nav::account;
 use icebreak_rune_settings::settings::Section;
 use icebreak_rune_timeline::header;
@@ -155,7 +155,7 @@ impl WindowShortcuts for Window {
     }
 
     fn shortcut_voice(&mut self, deafen: bool) {
-        use icebreak_core::voice::{Command, Phase};
+        use icebreak_model::voice::{Command, Phase};
         let voice = &self.client.state().voice;
         if !voice.active() {
             account::toggle_on_join(self, deafen);

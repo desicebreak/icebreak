@@ -5,14 +5,13 @@
 //! leaves room for (`Cx::chrome_insets`). Without Discord's parts an own
 //! frame is a slim band for moving the window.
 
-use icebreak_core::{
-    application::{Action, DmScreen, Navigation},
-    i18n::tr,
-};
+use icebreak_app_state::{Action, DmScreen, Navigation};
+use icebreak_text::i18n::tr;
 use rune::{Cx, El, Tx, col, row, text};
 
-use crate::{look::type_, titlebar, window::Window};
+use crate::window::Window;
 use icebreak_rune_calls::call::stage;
+use icebreak_rune_kit::{look::type_, titlebar};
 use icebreak_rune_timeline::header;
 
 /// What the bar is this frame.

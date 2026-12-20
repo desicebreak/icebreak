@@ -3,8 +3,8 @@
 
 use std::sync::Arc;
 
-use icebreak_core::{
-    application::{Action, ForumView, Navigation, NewDm},
+use icebreak_app_state::{Action, ForumView, Navigation, NewDm};
+use icebreak_model::{
     chat::{ChatMessage, Contact, ListedThread, MentionGroup, ThreadLink},
     network::Network,
 };

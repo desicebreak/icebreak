@@ -216,7 +216,7 @@ application, and a change applies where Icebreak already builds that part:
 - **Choosing a plugin's row.** `choose` checks for the `plugin/` prefix
   before anything else and sends `Action::PluginInput(Input::Menu)`, carrying
   the row's target and its action. No `Effect` carries it back: `plugin_input`
-  in [`dispatch/actions.rs`](../../crates/icebreak-core/src/application/dispatch/actions.rs) hands it
+  in [`dispatch/actions/overlays.rs`](../../crates/icebreak-core/src/application/dispatch/actions/overlays.rs) hands it
   to `PluginState::deliver`, which sends `Request::Input` down the pipe, and
   the helper activates the plugin if it was evicted, then calls `ib_input`
   with it ([the ABI](abi.md)). Nothing answers, so nothing waits on it: a

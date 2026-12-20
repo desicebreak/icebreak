@@ -4,11 +4,11 @@
 //! channel, which differ from a role's. Those only behind Discord's
 //! experiments aren't listed.
 
-use icebreak_app_state::chat::ChannelKind;
-use icebreak_app_state::i18n::later;
 use icebreak_app_state::state::channel_settings::permissions::{
     APPS, EVENTS, GENERAL, MEMBERSHIP, TEXT, VOICE, VOICE_CHAT,
 };
+use icebreak_model::chat::ChannelKind;
+use icebreak_text::i18n::later;
 
 /// The groups of permissions a channel of `kind` shows, as headings with
 /// their permissions' bit numbers.

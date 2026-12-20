@@ -5,7 +5,7 @@ impl CaptureRequest {
     /// chosen, and returns the one it used, or `denoiser` if the microphone
     /// didn't open.
     pub(super) fn run(self, denoiser: Option<Denoiser>) -> Option<Denoiser> {
-        let mut channels = crate::voice_modules::get().channels();
+        let mut channels = icebreak_audio::voice_modules::get().channels();
         let mut stream = match open_microphone(self.microphone.as_deref(), channels) {
             Ok(stream) => {
                 let _ = self.opened.send(Ok(()));
@@ -34,7 +34,7 @@ impl CaptureRequest {
         let mut sending = false;
         let mut processed = true;
         while !self.stop.load(Ordering::Relaxed) {
-            let modules = crate::voice_modules::get();
+            let modules = icebreak_audio::voice_modules::get();
             if modules.channels() != asked {
                 asked = modules.channels();
                 match open_microphone(self.microphone.as_deref(), asked) {
@@ -143,23 +143,23 @@ impl CaptureRequest {
 #[ignore = "needs ICEBREAK_AUDIO_IN and ICEBREAK_AUDIO_OUT"]
 fn processes_a_recording() {
     if let Ok(name) = std::env::var("ICEBREAK_SUPPRESSOR") {
-        crate::noise::set(serde_json::from_value(name.into()).unwrap());
+        icebreak_audio::noise::set(serde_json::from_value(name.into()).unwrap());
     }
     if let Ok(limit) = std::env::var("ICEBREAK_NOISE_LIMIT") {
-        crate::noise::set_limit(limit.parse().unwrap());
+        icebreak_audio::noise::set_limit(limit.parse().unwrap());
     }
     if std::env::var("ICEBREAK_DEREVERB").is_ok_and(|value| value == "on") {
-        crate::noise::set_dereverb(true);
+        icebreak_audio::noise::set_dereverb(true);
     }
     if std::env::var("ICEBREAK_DECLICK").is_ok_and(|value| value == "off") {
-        crate::noise::set_declick(false);
+        icebreak_audio::noise::set_declick(false);
     }
     if std::env::var("ICEBREAK_LEVELING").is_ok_and(|value| value == "off") {
-        crate::leveling::set_enabled(false);
+        icebreak_audio::leveling::set_enabled(false);
     }
     match std::env::var("ICEBREAK_NOISE_LIFT").as_deref() {
-        Ok("off") => crate::noise::set_lifting(false),
-        Ok(lift) => crate::noise::set_lift(lift.parse().unwrap()),
+        Ok("off") => icebreak_audio::noise::set_lifting(false),
+        Ok(lift) => icebreak_audio::noise::set_lift(lift.parse().unwrap()),
         Err(_) => {}
     }
     let input = std::fs::read(std::env::var("ICEBREAK_AUDIO_IN").unwrap()).unwrap();
@@ -178,7 +178,7 @@ fn processes_a_recording() {
     let keys = std::env::var("ICEBREAK_PUSH_TO_TALK")
         .ok()
         .map(|path| std::fs::read(path).unwrap());
-    crate::push_to_talk::set_on(keys.is_some());
+    icebreak_audio::push_to_talk::set_on(keys.is_some());
     // The same echo cancellation alone, to hear what it leaves.
     let mut echo = AudioProcessingModule::new(true, false, true, false);
     let mut echoed = Vec::new();
@@ -222,7 +222,7 @@ fn processes_a_recording() {
         // thread reads it.
         if let Some(keys) = &keys {
             let last = blocks as usize + PAIR - 1;
-            crate::push_to_talk::hold(keys.get(last).is_some_and(|key| *key != 0));
+            icebreak_audio::push_to_talk::hold(keys.get(last).is_some_and(|key| *key != 0));
         }
         let started = std::time::Instant::now();
         let out = processing.pair(&mut pair, false).to_vec();

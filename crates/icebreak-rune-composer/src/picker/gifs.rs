@@ -2,10 +2,8 @@
 //! GIFs, and category cards), Trending/Search/Favorites grids, and starring.
 
 use crate::picker::WindowPicker;
-use icebreak_core::{
-    application::{Action, AppState, GifView},
-    i18n::tr,
-};
+use icebreak_app_state::{Action, AppState, GifView};
+use icebreak_text::i18n::tr;
 use rune::{Align, El, col, row, text, text_input};
 
 use super::{gif_pic, placeholder_box};

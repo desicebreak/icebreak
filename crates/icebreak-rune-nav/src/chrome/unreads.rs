@@ -3,12 +3,10 @@
 //! and "You're all caught up!" when nothing is.
 
 use crate::inbox::WindowInbox;
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::Action,
-    chat::{ChatRoom, ChatServer, NotifyLevel},
-    i18n::{self, tr},
-};
+use icebreak_app_account::prelude::*;
+use icebreak_app_state::Action;
+use icebreak_model::chat::{ChatRoom, ChatServer, NotifyLevel};
+use icebreak_text::i18n::{self, tr};
 use rune::{El, col, el, row, text};
 
 use icebreak_rune_kit::chrome::modal;

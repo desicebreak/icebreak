@@ -2,8 +2,10 @@
 //! preview), Invite People, Leave Server/Group confirmation, Channel create /
 //! duplicate / delete dialog, and the server header menu.
 
-use icebreak_core::application::prelude::*;
-use icebreak_core::{application::Action, chat::ChannelKind, i18n::tr};
+use icebreak_app_admin::prelude::*;
+use icebreak_app_state::Action;
+use icebreak_model::chat::ChannelKind;
+use icebreak_text::i18n::tr;
 use rune::{El, TextEdit, col, el, row, text};
 
 use icebreak_rune_kit::widgets::line;

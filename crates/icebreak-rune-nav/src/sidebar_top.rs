@@ -1,12 +1,11 @@
 //! The sidebar's top beyond the title: a server's boost goal and its Events
 //! and Server Boosts rows, the DMs' filter and the Invite people button.
 
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{Action, Navigation},
-    chat::{ChatServer, Permission},
-    i18n::{fill, tr},
-};
+use icebreak_app_account::prelude::*;
+use icebreak_app_admin::prelude::*;
+use icebreak_app_state::{Action, Navigation};
+use icebreak_model::chat::{ChatServer, Permission};
+use icebreak_text::i18n::{fill, tr};
 use rune::{Align, El, col, el, row, text, text_input};
 
 use super::channels::WIDTH;
@@ -79,7 +78,7 @@ pub fn invite_button(w: &Window, server: &str) -> Option<El> {
     w.client
         .app
         .header_choices(server)
-        .contains(&icebreak_core::application::MenuChoice::Invite)
+        .contains(&icebreak_app_state::MenuChoice::Invite)
         .then(|| {
             let id = server.to_owned();
             row()

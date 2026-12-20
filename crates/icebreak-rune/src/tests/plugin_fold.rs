@@ -2,7 +2,7 @@
 //! that stays, the pointer's rest unrolling the pane over the chat or into
 //! its room, the pin, and what the plugin is told.
 
-use icebreak_core::plugins::{
+use icebreak_plugins_ui::{
     prefs::{Fold, FoldPane, Pref},
     slots::{Output, Slots},
     ui::PluginName,

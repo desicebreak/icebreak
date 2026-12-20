@@ -335,7 +335,7 @@ fn lists_channels_under_their_server() {
 #[test]
 fn only_one_who_may_manage_a_server_hears_its_invites_are_paused() {
     use icebreak_discord_proto::ready::permission::MANAGE_GUILD;
-    let now = crate::clock::now_ms() / 1000;
+    let now = icebreak_text::clock::now_ms() / 1000;
     // This account, 1, with @everyone's permissions `everyone`.
     let paused = |everyone: u64, disabled: bool, until: Option<u64>| {
         let snapshot = Snapshot {

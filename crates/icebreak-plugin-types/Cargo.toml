@@ -18,10 +18,12 @@ doctest = false
 # itself is `icebreak-plugins`; its parts come in with the `plugins` feature,
 # which `icebreak-core`'s feature turns on.
 [features]
-plugins = ["dep:icebreak-plugin-api", "dep:icebreak-plugins", "dep:icebreak-text", "dep:serde_json"]
+plugins = ["dep:icebreak-plugin-api", "dep:icebreak-plugins", "dep:icebreak-plugins-store", "dep:icebreak-plugins-ui", "dep:icebreak-text", "dep:serde_json"]
 
 [dependencies]
 icebreak-plugin-api = { path = "../icebreak-plugin-api", optional = true }
 icebreak-plugins = { path = "../icebreak-plugins", optional = true }
+icebreak-plugins-store = { path = "../icebreak-plugins-store", optional = true }
+icebreak-plugins-ui = { path = "../icebreak-plugins-ui", optional = true }
 icebreak-text = { path = "../icebreak-text", optional = true }
 serde_json = { workspace = true, optional = true }

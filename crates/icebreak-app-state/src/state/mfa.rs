@@ -1,7 +1,7 @@
 //! The prompt Discord's client shows when Discord holds a request back for
 //! (the behaviour is in the account area; this file holds the types)
 
-use crate::chat::MfaMethod;
+use icebreak_protocol::chat::MfaMethod;
 
 /// A prompt for a request Discord holds back.
 #[derive(Clone, Debug, PartialEq, Eq)]

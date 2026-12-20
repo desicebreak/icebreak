@@ -15,10 +15,10 @@
 
 use crate::prelude::*;
 use crate::*;
-#[cfg(feature = "discord")]
-use icebreak_app_state::chat::CommandIndex;
-use icebreak_app_state::chat::CommandRun;
 use icebreak_app_state::state::commands::{CommandTarget, SlashCommand};
+#[cfg(feature = "discord")]
+use icebreak_model::chat::CommandIndex;
+use icebreak_protocol::chat::CommandRun;
 
 /// What the window asks of this area.
 pub trait CommandsQueries {
@@ -85,7 +85,10 @@ trait CommandsHelpers {
     /// in a server's age-restricted channel or in an age-restricted server,
     /// and in DMs when its settings offer them.
     #[cfg(feature = "discord")]
-    fn command_place<'a>(&'a self, room: &'a str) -> Option<icebreak_discord::commands::Place<'a>>;
+    fn command_place<'a>(
+        &'a self,
+        room: &'a str,
+    ) -> Option<icebreak_discord_api::commands::Place<'a>>;
 }
 
 impl CommandsQueries for Application {
@@ -103,7 +106,7 @@ impl CommandsQueries for Application {
         if let Some(index) = self.state.app_commands.index(room)
             && let Some(place) = self.command_place(room)
         {
-            use icebreak_discord::commands::{MESSAGE, USER};
+            use icebreak_discord_api::commands::{MESSAGE, USER};
             let kind = match target {
                 CommandTarget::Message => MESSAGE,
                 CommandTarget::User => USER,
@@ -122,7 +125,9 @@ impl CommandsQueries for Application {
                         app_name: app.map(|app| app.name.clone()).unwrap_or_default(),
                         app_icon: app.and_then(|app| {
                             let icon = app.icon.as_deref()?;
-                            Some(icebreak_discord::ready::application_icon(&app.id, icon))
+                            Some(icebreak_discord_proto::ready::application_icon(
+                                &app.id, icon,
+                            ))
                         }),
                     }
                 })
@@ -361,7 +366,7 @@ impl CommandsHelpers for Application {
         index: &CommandIndex,
         query: &str,
     ) -> Vec<SlashCommand> {
-        use icebreak_discord::commands::CHAT_INPUT;
+        use icebreak_discord_api::commands::CHAT_INPUT;
         let Some(place) = self.command_place(room) else {
             return vec![];
         };
@@ -392,7 +397,9 @@ impl CommandsHelpers for Application {
                         app_name: app.map(|app| app.name.clone()).unwrap_or_default(),
                         app_icon: app.and_then(|app| {
                             let icon = app.icon.as_deref()?;
-                            Some(icebreak_discord::ready::application_icon(&app.id, icon))
+                            Some(icebreak_discord_proto::ready::application_icon(
+                                &app.id, icon,
+                            ))
                         }),
                     })
                     .collect::<Vec<_>>()
@@ -401,8 +408,11 @@ impl CommandsHelpers for Application {
     }
 
     #[cfg(feature = "discord")]
-    fn command_place<'a>(&'a self, room: &'a str) -> Option<icebreak_discord::commands::Place<'a>> {
-        use icebreak_discord::commands::Place;
+    fn command_place<'a>(
+        &'a self,
+        room: &'a str,
+    ) -> Option<icebreak_discord_api::commands::Place<'a>> {
+        use icebreak_discord_api::commands::Place;
         let (guild, channel) = discord::parse_room(room)?;
         let account = self.discord.as_ref()?.account.as_ref();
         let adult = account.is_some_and(|account| account.nsfw_allowed);

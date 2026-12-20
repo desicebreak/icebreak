@@ -1,7 +1,7 @@
 //! Dragging a Discord server's channels and categories to move them in its
 //! (the behaviour is in the admin area; this file holds the types)
 
-use crate::chat::ChannelPlacement;
+use icebreak_model::chat::ChannelPlacement;
 
 /// Where a dragged channel or category lands.
 #[derive(Clone, Debug, PartialEq, Eq)]

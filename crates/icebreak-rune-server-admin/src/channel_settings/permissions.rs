@@ -2,15 +2,15 @@
 //! and the overwrites beside the shown one's permissions, each denied, left
 //! to the roles or allowed.
 
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{
-        Action, ChannelInput, ChannelSection, ChannelSettingsScreen, OverwriteState, Overwrites,
-        channel_groups, channel_permission,
-    },
-    chat::{ChannelKind, ChannelOverwrite},
-    i18n::{fill, later, tr},
+use icebreak_app_account::prelude::*;
+use icebreak_app_admin::prelude::*;
+use icebreak_app_admin::{channel_groups, channel_permission};
+use icebreak_app_state::{
+    Action, ChannelInput, ChannelSection, ChannelSettingsScreen, OverwriteState, Overwrites,
 };
+use icebreak_model::chat::ChannelKind;
+use icebreak_protocol::chat::ChannelOverwrite;
+use icebreak_text::i18n::{fill, later, tr};
 use rune::{El, col, row, text};
 
 use icebreak_rune_kit::{

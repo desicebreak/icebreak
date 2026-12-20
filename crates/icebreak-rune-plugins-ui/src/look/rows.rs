@@ -6,10 +6,8 @@
 
 use std::borrow::Cow;
 
-use icebreak_core::{
-    application::MenuChoice,
-    plugins::ui::{self, Subject, Target, UiOverrides},
-};
+use icebreak_app_state::MenuChoice;
+use icebreak_plugins_ui::ui::{self, Subject, Target, UiOverrides};
 
 use super::Editable;
 use icebreak_rune_kit::ui::menu::{Act, Row};

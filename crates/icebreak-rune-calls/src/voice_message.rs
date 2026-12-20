@@ -2,11 +2,9 @@
 //! clickable waveform progress bars, elapsed/total duration, speed cycle, and
 //! mute toggle.
 
-use icebreak_core::{
-    application::Action,
-    chat::{ChatMessage, VoiceMessage},
-    i18n::tr,
-};
+use icebreak_app_state::Action;
+use icebreak_model::chat::{ChatMessage, VoiceMessage};
+use icebreak_text::i18n::tr;
 use rune::{El, col, el, row, text};
 
 use icebreak_rune_kit::widgets::{Kind, small_button};

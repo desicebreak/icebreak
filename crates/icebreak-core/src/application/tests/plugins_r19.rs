@@ -7,8 +7,8 @@ use super::*;
 /// nothing of them.
 #[test]
 fn a_room_says_its_unread_and_mentions() {
-    use crate::application::preview::preview_room;
-    use crate::plugins::world::room_view;
+    use icebreak_app_conversation::preview::preview_room;
+    use icebreak_app_state::plugins::world::room_view;
     let busy = ChatRoom {
         unread: 1,
         mentions: 3,

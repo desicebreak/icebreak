@@ -1,11 +1,10 @@
 //! The controls under the stage, in this order: mute and deafen, the
 //! soundboard, the camera, Go Live, More Options and leave.
 
-use icebreak_core::{
-    application::Action,
-    i18n::tr,
-    voice::{self, CameraPhase, Command},
-};
+use icebreak_app_state::Action;
+use icebreak_model::voice::Phase;
+use icebreak_model::voice::{CameraPhase, Command};
+use icebreak_text::i18n::tr;
 use rune::{El, row};
 
 use super::{
@@ -138,7 +137,7 @@ pub fn controls(w: &Window) -> El {
         "stage/leave",
         tr("Leave voice"),
         Kind::Danger,
-        (voice.phase != voice::Phase::Leaving).then_some(
+        (voice.phase != Phase::Leaving).then_some(
             (|w: &mut Window| w.dispatch(Action::Voice(Command::Leave))) as fn(&mut Window),
         ),
     ))

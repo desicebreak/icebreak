@@ -2,11 +2,13 @@
 //! while the pointer is on the row: a line summing them up, the first
 //! eight with their camera and LIVE, and how many more.
 
-use icebreak_core::{
+use icebreak_model::{
     chat::{ChatRoom, VoicePerson},
+    voice_roster::Roster,
+};
+use icebreak_text::{
     clock,
     i18n::{self, tr},
-    voice_roster::Roster,
 };
 use rune::{Align, El, Side, col, row, text};
 

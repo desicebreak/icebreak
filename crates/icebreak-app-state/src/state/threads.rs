@@ -2,7 +2,8 @@
 //! (the behaviour is in the conversation area; this file holds the types)
 
 use super::*;
-use crate::chat::ListedThread;
+use icebreak_model::chat::ListedThread;
+use icebreak_model::chat::{MAX_FILES, Refusal, Staged};
 
 /// How many archived threads a page holds, as Discord's client asks.
 pub const THREAD_PAGE: u32 = 25;
@@ -51,7 +52,7 @@ pub struct NewThread {
     /// the files that go with it, which Discord's form takes as its
     /// channel's composer does.
     pub body: String,
-    pub files: Vec<chat::Staged>,
+    pub files: Vec<Staged>,
     pub private: bool,
     /// The form offers a private thread, and offers only that.
     pub can_private: bool,
@@ -281,7 +282,7 @@ impl AppState {
             !form.starting
                 && !self.preview
                 && self.first_room().is_some_and(|room| room.can_attach)
-                && form.files.len() < chat::MAX_FILES
+                && form.files.len() < MAX_FILES
         })
     }
 
@@ -293,8 +294,8 @@ impl AppState {
 
     /// Why files dropped on the form can't go with its first message, if
     /// they can't.
-    pub fn first_drop_refusal(&self, paths: &[PathBuf]) -> Option<chat::Refusal> {
+    pub fn first_drop_refusal(&self, paths: &[PathBuf]) -> Option<Refusal> {
         let staged = self.new_thread().map_or(0, |form| form.files.len());
-        chat::Refusal::of(paths, staged, self.first_upload_limit())
+        Refusal::of(paths, staged, self.first_upload_limit())
     }
 }

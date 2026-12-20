@@ -6,11 +6,9 @@
 //! "Show results" was pressed) is kept among `revealed`, as
 //! `{item}/pick{id}` and `{item}/results`.
 
-use icebreak_core::{
-    application::Action,
-    chat::{ChatMessage, Poll},
-    i18n::{self, tr},
-};
+use icebreak_app_state::Action;
+use icebreak_model::chat::{ChatMessage, Poll};
+use icebreak_text::i18n::{self, tr};
 use rune::{El, col, el, row, text};
 
 use crate::widgets::{Kind, small_button};
@@ -54,7 +52,7 @@ pub fn found_view(w: &Window, message: &ChatMessage, poll: &Poll) -> El {
 fn card(w: &Window, message: &ChatMessage, poll: &Poll, interactive: bool) -> El {
     let look = &w.look;
     let item = &message.item;
-    let now = icebreak_core::clock::now_ms() / 1000;
+    let now = icebreak_text::clock::now_ms() / 1000;
     let closed = poll.closed(now);
     let voted = poll.voted();
     let shown = interactive && w.revealed.contains(&results_key(item));

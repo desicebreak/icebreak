@@ -246,7 +246,8 @@ impl Shared {
     /// recently enough for an edit, a delete or a reaction of their own
     /// message to stand behind it.
     pub(in super::super) fn sent_through(&self, plugin: &PluginId) -> bool {
-        self.sent_through.path(plugin, Instant::now()) == crate::permissions::SendPath::Gesture
+        self.sent_through.path(plugin, Instant::now())
+            == icebreak_plugins_store::permissions::SendPath::Gesture
     }
 
     /// Whether `plugin`, holding `startup.open`, may open a room now without
@@ -267,7 +268,8 @@ impl Shared {
     /// Whether a person did something recently enough for a plugin's send to
     /// stand behind it.
     pub(in super::super) fn has_gesture(&self, plugin: &PluginId) -> bool {
-        self.gestures.path(plugin, Instant::now()) == crate::permissions::SendPath::Gesture
+        self.gestures.path(plugin, Instant::now())
+            == icebreak_plugins_store::permissions::SendPath::Gesture
     }
 
     /// Check a capability and release the registry before touching other state.
@@ -281,8 +283,10 @@ impl Shared {
             Some(entry) => &entry.manifest.permissions,
             None => &Default::default(),
         };
-        crate::permissions::check(permissions, capability).map_err(|denial| HostReturn::Denied {
-            reason: denial.reason().to_owned(),
+        icebreak_plugins_store::permissions::check(permissions, capability).map_err(|denial| {
+            HostReturn::Denied {
+                reason: denial.reason().to_owned(),
+            }
         })
     }
 
@@ -381,15 +385,15 @@ impl Shared {
                 layer: Some(_),
             } => self.is_silenced(plugin.as_str()),
             Notice::Slot(output) => self.is_silenced(match output {
-                crate::slots::Output::SetSlot { plugin, .. }
-                | crate::slots::Output::ClearSlot { plugin, .. }
-                | crate::slots::Output::Decorate { plugin, .. }
-                | crate::slots::Output::MemberBadge { plugin, .. }
-                | crate::slots::Output::MarkPlace { plugin, .. }
-                | crate::slots::Output::ClearPlaces { plugin, .. }
-                | crate::slots::Output::Pref { plugin, .. }
-                | crate::slots::Output::MarkRow { plugin, .. }
-                | crate::slots::Output::ClearRows { plugin, .. } => plugin,
+                icebreak_plugins_ui::slots::Output::SetSlot { plugin, .. }
+                | icebreak_plugins_ui::slots::Output::ClearSlot { plugin, .. }
+                | icebreak_plugins_ui::slots::Output::Decorate { plugin, .. }
+                | icebreak_plugins_ui::slots::Output::MemberBadge { plugin, .. }
+                | icebreak_plugins_ui::slots::Output::MarkPlace { plugin, .. }
+                | icebreak_plugins_ui::slots::Output::ClearPlaces { plugin, .. }
+                | icebreak_plugins_ui::slots::Output::Pref { plugin, .. }
+                | icebreak_plugins_ui::slots::Output::MarkRow { plugin, .. }
+                | icebreak_plugins_ui::slots::Output::ClearRows { plugin, .. } => plugin,
             }),
             _ => false,
         };
@@ -435,7 +439,9 @@ impl Shared {
     }
 
     /// The held uploads.
-    pub(in super::super) fn uploads(&self) -> std::sync::MutexGuard<'_, crate::uploads::Uploads> {
+    pub(in super::super) fn uploads(
+        &self,
+    ) -> std::sync::MutexGuard<'_, icebreak_plugins_store::uploads::Uploads> {
         self.uploads.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -531,7 +537,9 @@ impl Shared {
     }
 
     /// The network gate, if the application installed one.
-    pub(in super::super) fn gate(&self) -> Option<Arc<crate::network::NetworkGate>> {
+    pub(in super::super) fn gate(
+        &self,
+    ) -> Option<Arc<icebreak_plugins_store::network::NetworkGate>> {
         self.gate
             .lock()
             .unwrap_or_else(PoisonError::into_inner)

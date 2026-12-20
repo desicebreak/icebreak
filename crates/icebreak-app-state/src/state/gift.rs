@@ -1,7 +1,7 @@
 //! A Discord gift, such as Nitro, that a clicked gift link opens. The
 //! (the behaviour is in the account area; this file holds the types)
 
-use crate::chat::GiftPreview;
+use icebreak_protocol::chat::GiftPreview;
 
 /// The gift dialog, while it's open.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

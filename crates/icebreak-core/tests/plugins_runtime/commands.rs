@@ -66,7 +66,7 @@ fn the_sample_ping_plugin_loads_and_declares_its_command() {
     let id = fetched.id;
     store.set_enabled(&id, true).expect("it is on");
 
-    let wake: Arc<dyn Fn(plugins::state::Notice) + Send + Sync> = Arc::new(|_| {});
+    let wake: Arc<dyn Fn(state::Notice) + Send + Sync> = Arc::new(|_| {});
     let mut state = PluginState::open(directory.path(), "0.3.0", wake).expect("the plugin system");
     let started = Instant::now();
     state.set_enabled(&id, true).expect("it wakes");
@@ -145,7 +145,7 @@ fn an_enabled_plugin_answers_its_command_after_a_start() {
     // What starting the app does: nothing is asked for yet, so nothing runs.
     let answers = Arc::new(std::sync::Mutex::new(Vec::new()));
     let recorded = Arc::clone(&answers);
-    let wake: Arc<dyn Fn(plugins::state::Notice) + Send + Sync> = Arc::new(move |notice| {
+    let wake: Arc<dyn Fn(state::Notice) + Send + Sync> = Arc::new(move |notice| {
         recorded.lock().unwrap().push(notice);
     });
     let mut state = PluginState::open(directory.path(), "0.3.0", wake).expect("the plugin system");
@@ -191,13 +191,12 @@ fn an_enabled_plugin_answers_its_command_after_a_start() {
     );
 
     let started = Instant::now();
-    let answered = || {
-        answers
-            .lock()
-            .unwrap()
-            .iter()
-            .any(|notice| matches!(notice, plugins::state::Notice::Command { text, .. } if text == "pong"))
-    };
+    let answered =
+        || {
+            answers.lock().unwrap().iter().any(
+                |notice| matches!(notice, state::Notice::Command { text, .. } if text == "pong"),
+            )
+        };
     while started.elapsed() < START && !answered() {
         std::thread::sleep(Duration::from_millis(50));
     }
@@ -249,7 +248,7 @@ fn a_startup_plugin_runs_when_the_app_starts() {
     store.set_enabled(&id, true).expect("it is on");
     drop(store);
 
-    let wake: Arc<dyn Fn(plugins::state::Notice) + Send + Sync> = Arc::new(|_| {});
+    let wake: Arc<dyn Fn(state::Notice) + Send + Sync> = Arc::new(|_| {});
     let mut state = PluginState::open(directory.path(), "0.3.0", wake).expect("the plugin system");
     // What the application does when a session starts.
     state.start();

@@ -2,7 +2,8 @@
 //! (the behaviour is in the admin area; this file holds the types)
 
 use super::*;
-use crate::chat::{ChannelKind, ChannelSettings};
+use icebreak_model::chat::ServerPrivacy;
+use icebreak_model::chat::{ChannelKind, ChannelSettings};
 
 /// A Discord category as the channel list heads its channels with it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -37,7 +38,7 @@ pub struct ServerPrivacyDialog {
     /// The server's id (`discord:{guild}`) and name.
     pub server: String,
     pub name: String,
-    pub privacy: chat::ServerPrivacy,
+    pub privacy: ServerPrivacy,
     pub saving: bool,
     pub error: Option<String>,
 }

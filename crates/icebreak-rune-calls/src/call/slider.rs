@@ -1,7 +1,7 @@
 //! The call's volume track: a row of fill and rest the pointer drags,
 //! with a mark at its middle and its value in words.
 
-use icebreak_core::volume::MAX_PERCENT;
+use icebreak_audio::volume::MAX_PERCENT;
 use rune::{Drag, El, Phase, col, el, row, text};
 
 use icebreak_rune_kit::{look::type_, window::Window};

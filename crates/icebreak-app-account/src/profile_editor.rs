@@ -10,8 +10,9 @@
 
 use crate::prelude::*;
 use crate::*;
-use icebreak_app_state::chat::{OwnProfile, Permission, PickedPicture, ProfilePicture, Wishlist};
 use icebreak_app_state::state::profile_editor::*;
+use icebreak_model::chat::{Permission, Wishlist};
+use icebreak_protocol::chat::{OwnProfile, PickedPicture, ProfilePicture};
 
 #[doc(hidden)]
 pub trait ProfileEditorActions {

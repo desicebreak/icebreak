@@ -5,13 +5,13 @@
 #[cfg(test)]
 use icebreak_app_state::PictureEdit;
 #[cfg(test)]
-use icebreak_app_state::chat::GuildSettings;
-#[cfg(test)]
-use icebreak_app_state::chat::ServerPicture;
-#[cfg(test)]
-use icebreak_app_state::chat::ServerSettingsChange;
-#[cfg(test)]
 use icebreak_app_state::state::server_settings::boost::BoostPage;
+#[cfg(test)]
+use icebreak_protocol::chat::GuildSettings;
+#[cfg(test)]
+use icebreak_protocol::chat::ServerPicture;
+#[cfg(test)]
+use icebreak_protocol::chat::ServerSettingsChange;
 
 #[cfg(test)]
 mod tests {

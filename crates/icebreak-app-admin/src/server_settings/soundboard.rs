@@ -4,10 +4,10 @@
 //! with Create Expressions may upload and change their own.
 
 use super::*;
-use icebreak_app_state::chat::{PickedSound, ServerSound, SoundAction, SoundForm};
 use icebreak_app_state::state::server_settings::soundboard::{
     SOUND_EMOJI_LIMIT, SOUND_NAME_LIMIT, SoundDraft, SoundInput, SoundboardPage,
 };
+use icebreak_protocol::chat::{PickedSound, ServerSound, SoundAction, SoundForm};
 
 #[doc(hidden)]
 pub trait ServerSettingsSoundboardActions {

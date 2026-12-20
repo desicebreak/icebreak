@@ -4,7 +4,7 @@
 //! docs/discord/people.md.
 
 use crate::*;
-use icebreak_app_state::chat::{ConnectedApps, LinkedAccount};
+use icebreak_protocol::chat::{ConnectedApps, LinkedAccount};
 
 #[doc(hidden)]
 pub trait ConnectedAppsActions {

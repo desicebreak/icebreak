@@ -158,8 +158,10 @@ impl Session {
                     .to_owned(),
             };
         }
-        let mut tree = match crate::ui::Tree::parse_within(&request.tree.to_string(), slot.limits())
-        {
+        let mut tree = match icebreak_plugins_ui::ui::Tree::parse_within(
+            &request.tree.to_string(),
+            slot.limits(),
+        ) {
             Ok(tree) => tree,
             Err(reason) => {
                 return HostReturn::Denied {
@@ -167,8 +169,12 @@ impl Session {
                 };
             }
         };
-        tree.part = match crate::ui::part_id(plugin.as_str(), parts, slot, request.part.as_deref())
-        {
+        tree.part = match icebreak_plugins_ui::ui::part_id(
+            plugin.as_str(),
+            parts,
+            slot,
+            request.part.as_deref(),
+        ) {
             Ok(part) => part,
             Err(reason) => {
                 return HostReturn::Denied {
@@ -253,7 +259,7 @@ impl Session {
     /// A toast of its own (`ui.toast`): its words as the tree's one text cell,
     /// its picture an image cell before it (so the window fetches it as it
     /// fetches any plugin picture), and the rest of what the plugin gave as
-    /// the tree's [`ToastCard`](crate::ui::ToastCard). It is the plugin's
+    /// the tree's [`ToastCard`](icebreak_plugins_ui::ui::ToastCard). It is the plugin's
     /// drawing in the toast slot named by its `key`, or by a new name, so it
     /// joins the plugin's other toasts rather than replacing them.
     pub(super) fn paint_toast(

@@ -1,15 +1,15 @@
 //! The plugin build's half of [`super`].
 
-use icebreak_core::application::prelude::*;
+use icebreak_app_account::prelude::*;
+#[cfg(feature = "plugins")]
+use icebreak_app_plugins::prelude::*;
 use std::{collections::BTreeSet, sync::Arc};
 
-use icebreak_core::{
-    application::Action,
-    chat::Permission,
-    plugins::{
-        Input, Manifest,
-        ui::{self, Checked, NetworkName, Subject, Target, UiOverrides},
-    },
+use icebreak_app_state::Action;
+use icebreak_model::chat::Permission;
+use icebreak_plugins_ui::{
+    Input, Manifest,
+    ui::{self, Checked, NetworkName, Subject, Target, UiOverrides},
 };
 use rune::{El, row, text};
 
@@ -158,7 +158,7 @@ pub trait WindowPluginsLookOn {
 
 impl WindowPluginsLookOn for Window {
     fn refresh_plugins(&mut self) {
-        let found = icebreak_core::plugins::load_from_environment();
+        let found = icebreak_app_state::plugins::load_from_environment();
         // What a development folder's `slots.json` shows, once: a stand-in
         // for what its module would draw, for trying the widgets.
         let previews: Vec<_> = if self.plugins_ui.look.previewed {
@@ -167,7 +167,7 @@ impl WindowPluginsLookOn for Window {
             self.plugins_ui.look.previewed = true;
             found
                 .iter()
-                .flat_map(icebreak_core::plugins::preview)
+                .flat_map(icebreak_plugins_ui::preview)
                 .collect()
         };
         let mut manifests: Vec<Manifest> = found.into_iter().map(|found| found.manifest).collect();
@@ -225,7 +225,7 @@ impl WindowPluginsLookOn for Window {
         self.plugins_ui.look.version += 1;
         for output in previews {
             self.client
-                .apply(icebreak_core::chat::Event::PluginSlot(output));
+                .apply(icebreak_protocol::chat::Event::PluginSlot(output));
         }
     }
 
@@ -286,7 +286,7 @@ impl WindowPluginsLookOn for Window {
         let granted = self.plugin_granted(id);
         let subject = Subject {
             network: match room.map(|room| room.network) {
-                Some(icebreak_core::network::Network::Discord) => NetworkName::Discord,
+                Some(icebreak_model::network::Network::Discord) => NetworkName::Discord,
                 _ => NetworkName::Matrix,
             },
             own: false,
@@ -324,7 +324,7 @@ impl WindowPluginsLookOn for Window {
         let room = state.selected_room();
         let subject = Subject {
             network: match room.map(|room| room.network) {
-                Some(icebreak_core::network::Network::Discord) => NetworkName::Discord,
+                Some(icebreak_model::network::Network::Discord) => NetworkName::Discord,
                 _ => NetworkName::Matrix,
             },
             // The account by its Discord id, as the menu's person is named.

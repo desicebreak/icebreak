@@ -8,14 +8,12 @@
 
 #[cfg(feature = "plugins")]
 use crate::look::surfaces::WindowPluginsLookSurfaces;
-use icebreak_core::{
-    application::Action,
-    chat::ChatRoom,
-    plugins::{
-        Input, TabAct,
-        prefs::{Numbers, StripPlace, Tab, TabStrip},
-        ui::{self, PluginName},
-    },
+use icebreak_app_state::Action;
+use icebreak_model::chat::ChatRoom;
+use icebreak_plugins_ui::{
+    Input, TabAct,
+    prefs::{Numbers, StripPlace, Tab, TabStrip},
+    ui::{self, PluginName},
 };
 use rune::{DragPayload, El, PayloadHover, PointerEvent, Tx, el, row, text};
 

@@ -2,7 +2,7 @@
 //! (the behaviour is in the conversation area; this file holds the types)
 
 use super::*;
-use crate::chat::Muting;
+use icebreak_model::chat::Muting;
 
 /// What a conversation's or server's menu offers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

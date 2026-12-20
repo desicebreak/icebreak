@@ -14,7 +14,7 @@ use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 mod title_bar;
 
-use icebreak_core::application::{DmScreen, Navigation};
+use icebreak_app_state::{DmScreen, Navigation};
 use icebreak_rune_calls::{playback, voice};
 use icebreak_rune_composer::{composer_tools, forward, new_thread, picker};
 use icebreak_rune_kit::{mobile, uploads};
