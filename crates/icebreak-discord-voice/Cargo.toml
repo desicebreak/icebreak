@@ -1,0 +1,44 @@
+[package]
+name = "icebreak-discord-voice"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+license = "GPL-3.0-or-later"
+
+[lints]
+workspace = true
+
+[lib]
+# No documentation examples run as tests: rustdoc would read the whole
+# crate on every `cargo test` for none.
+doctest = false
+
+# Meters and the microphone open no device, so a crate's tests never read the
+# one of whoever runs them.
+[features]
+test-fixtures = ["icebreak-audio/test-fixtures"]
+
+# Discord's calls, voice messages and soundboard. The session and the transport
+# are the Discord crates below; the devices, the sound and the video are
+# `icebreak-audio` and `icebreak-media`, with the Discord features on.
+[dependencies]
+icebreak-audio = { path = "../icebreak-audio", features = ["discord"] }
+icebreak-discord-api = { path = "../icebreak-discord-api" }
+icebreak-discord-proto = { path = "../icebreak-discord-proto" }
+icebreak-discord-voice-net = { path = "../icebreak-discord-voice-net" }
+icebreak-media = { path = "../icebreak-media", features = ["discord"] }
+icebreak-model = { path = "../icebreak-model", features = ["discord"] }
+icebreak-protocol = { path = "../icebreak-protocol", features = ["discord"] }
+anyhow.workspace = true
+# Levels the voice in LiveKit's calls through its audio processing module.
+livekit.workspace = true
+rand = "0.10"
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+# Tests that play or record start silent stand-ins, not the real devices.
+icebreak-audio = { path = "../icebreak-audio", features = ["discord", "test-fixtures"] }
+rustls.workspace = true

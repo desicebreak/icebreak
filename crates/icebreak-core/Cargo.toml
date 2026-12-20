@@ -23,11 +23,11 @@ default = ["discord"]
 # Matrix: sign-in, encrypted rooms and MatrixRTC voice.
 matrix = ["icebreak-media/matrix", "dep:keyring", "dep:matrix-sdk", "dep:matrix-sdk-ui", "dep:matrix-sdk-crypto", "dep:matrix-rtc-livekit", "dep:matrix-rtc-core", "dep:matrix-rtc-media", "dep:mime"]
 # Discord through the account linked on this device; see docs/discord/README.md.
-discord = ["icebreak-audio/discord", "icebreak-media/discord", "icebreak-model/discord", "icebreak-protocol/discord", "dep:icebreak-discord", "dep:rand", "dep:base64"]
+discord = ["icebreak-audio/discord", "icebreak-media/discord", "icebreak-model/discord", "icebreak-protocol/discord", "dep:icebreak-discord", "dep:icebreak-discord-text", "dep:icebreak-discord-voice", "dep:rand", "dep:base64"]
 # Sample states other crates' tests start from, such as a Discord server
 # whose member menu they check; and meters that open no microphone, so the
 # window's tests never read the one of whoever runs them.
-test-fixtures = ["icebreak-audio/test-fixtures"]
+test-fixtures = ["icebreak-audio/test-fixtures", "icebreak-discord-voice?/test-fixtures"]
 # The plugin system's state: manifests, the changes they make to the
 # interface and their settings (docs/plugins/interface.md), the registry of
 # what is enabled, the permissions and network gate in front of it, and the
@@ -44,7 +44,7 @@ test-fixtures = ["icebreak-audio/test-fixtures"]
 # plugin reaches — a message, a member, a sticker, a sound — is a Discord type,
 # so a build with plugins and without Discord is not a build this repository
 # checks or ships.
-plugins = ["discord", "icebreak-audio/plugins", "icebreak-protocol/plugins", "icebreak-plugin-types/plugins", "dep:icebreak-plugins", "dep:fjall", "dep:rmp-serde"]
+plugins = ["discord", "icebreak-audio/plugins", "icebreak-protocol/plugins", "icebreak-plugin-types/plugins", "icebreak-discord-text/plugins", "dep:icebreak-plugins", "dep:fjall", "dep:rmp-serde"]
 
 [dependencies]
 anyhow.workspace = true
@@ -65,8 +65,6 @@ livekit.workspace = true
 livekit-api = "=0.5.3"
 livekit-protocol = "=0.7.9"
 rand = { version = "0.10", optional = true }
-# The stream worker hands video frames to the UI through a shared mapping.
-memmap2 = "0.9"
 matrix-sdk = { workspace = true, optional = true }
 matrix-sdk-ui = { workspace = true, optional = true }
 matrix-sdk-crypto = { workspace = true, optional = true }
@@ -104,6 +102,10 @@ icebreak-plugins = { path = "../icebreak-plugins", optional = true }
 serde_json.workspace = true
 toml.workspace = true
 icebreak-discord = { path = "../icebreak-discord", optional = true }
+# Discord's text chat and its voice, which the backend runner starts; see
+# `crates/icebreak-discord-text` and `crates/icebreak-discord-voice`.
+icebreak-discord-text = { path = "../icebreak-discord-text", optional = true }
+icebreak-discord-voice = { path = "../icebreak-discord-voice", optional = true }
 tempfile.workspace = true
 tokio.workspace = true
 tracing.workspace = true

@@ -15,9 +15,10 @@ workspace = true
 doctest = false
 
 [features]
-# Discord's own types, which the model re-exports and the pictures kept on
-# disk are read through; see docs/discord/README.md.
-discord = ["dep:icebreak-discord"]
+# The types Discord's payloads become, which the model names: activities, the
+# activity feed, apps' commands, permission bits and the pictures its cache keeps;
+# see docs/discord/README.md. No Discord crate is under this crate.
+discord = []
 
 # What the window shows and the networks fill in: rooms, servers, members,
 # messages, pictures, who is in a call. No commands and no events: those are
@@ -25,10 +26,11 @@ discord = ["dep:icebreak-discord"]
 # rarely.
 [dependencies]
 icebreak-text = { path = "../icebreak-text" }
-icebreak-discord = { path = "../icebreak-discord", optional = true }
 # Plain-text reply snippets, from the CommonMark the SDK formats messages with.
 pulldown-cmark = { version = "0.13", default-features = false }
 serde.workspace = true
+# Apps' commands are read from Discord's JSON, which keeps their options' values as it is.
+serde_json.workspace = true
 tokio.workspace = true
 tempfile.workspace = true
 tracing.workspace = true
