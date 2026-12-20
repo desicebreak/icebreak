@@ -13,7 +13,7 @@
 //!
 //! Every source hands key events, or the portal's matched shortcuts, to one
 //! [`Matcher`], which says when each keybind goes down and up. Holding
-//! keybinds (push to talk, push to mute) set [`icebreak_core::push_to_talk`]'s
+//! keybinds (push to talk, push to mute) set [`icebreak_audio::push_to_talk`]'s
 //! atomics from the thread that hears the key, so the microphone never waits
 //! on the window; the others go to the window's event loop through
 //! [`Toggled`].
@@ -38,7 +38,7 @@ use std::sync::{
 };
 
 pub use focused::window_key;
-pub use icebreak_core::keybinds::*;
+pub use icebreak_protocol::keybinds::*;
 pub use watcher::Watcher;
 
 /// Hears toggling keybinds, from any thread; see [`Action`].
@@ -58,8 +58,8 @@ impl Sink {
     pub(crate) fn act(&self, action: Action, down: bool) {
         match action {
             Action::Unassigned => {}
-            Action::PushToTalk => icebreak_core::push_to_talk::hold(down),
-            Action::PushToMute => icebreak_core::push_to_talk::hold_mute(down),
+            Action::PushToTalk => icebreak_audio::push_to_talk::hold(down),
+            Action::PushToMute => icebreak_audio::push_to_talk::hold_mute(down),
             toggles if down => (self.toggled)(toggles),
             _ => {}
         }

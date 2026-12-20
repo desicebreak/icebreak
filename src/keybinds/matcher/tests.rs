@@ -1,6 +1,6 @@
 use std::sync::Mutex;
 
-use icebreak_core::keybinds::{Key, MOUSE_4, Shortcut};
+use icebreak_protocol::keybinds::{Key, MOUSE_4, Shortcut};
 
 use super::*;
 

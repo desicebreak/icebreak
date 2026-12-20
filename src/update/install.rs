@@ -32,11 +32,11 @@ use std::{
     },
 };
 
-use icebreak_core::runtime::BackgroundRuntime;
+use icebreak_protocol::runtime::BackgroundRuntime;
 use sha2::{Digest, Sha256};
 
 use super::{Asset, Release, Source, signature};
-use icebreak_core::i18n::{self, later, tr};
+use icebreak_text::i18n::{self, later, tr};
 
 /// What an update will replace, and with which of the release's files.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -582,7 +582,7 @@ pub fn run_installer(_: &Path, _: &Path, _: &[String]) -> Result<(), String> {
 mod tests {
     use super::*;
     use crate::update::Version;
-    use icebreak_core::runtime::BackgroundRuntime;
+    use icebreak_protocol::runtime::BackgroundRuntime;
 
     #[test]
     fn aborting_an_update_cleans_only_its_own_staging_file() {
