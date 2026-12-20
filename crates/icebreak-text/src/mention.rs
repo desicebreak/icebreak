@@ -13,7 +13,7 @@ pub struct Candidate {
     pub username: Option<String>,
     /// How a message says it on its network, such as `<@20>` on Discord.
     pub mention: String,
-    /// The address of their avatar; see [`crate::chat::DiscordCommand::Pictures`].
+    /// The address of their avatar; see `DiscordCommand::Pictures`.
     pub avatar: Option<String>,
     /// The RGB colour of the name.
     pub color: Option<u32>,
@@ -163,7 +163,7 @@ fn rank(candidate: &Candidate, query: &str) -> Option<Rank> {
 
 /// A full list of substring matches can still have room for better matches
 /// from Discord's member search.
-pub(crate) fn enough_member_prefixes(candidates: &[Candidate], query: &str, limit: usize) -> bool {
+pub fn enough_member_prefixes(candidates: &[Candidate], query: &str, limit: usize) -> bool {
     let query = query.to_lowercase();
     candidates
         .iter()

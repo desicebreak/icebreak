@@ -10,6 +10,12 @@
 #[cfg(feature = "discord")]
 pub use icebreak_discord;
 
+/// The text modules live in `icebreak-text`, and keep their paths here.
+pub use icebreak_text::{
+    clock_format, discord_markdown, i18n, link_host, links, matrix_markdown, mention, new_tags,
+    paste_link, rich, search_words, spoiler,
+};
+
 pub mod application;
 mod audio_io;
 /// The rate every sound plays at, which a theme's sounds are made to match.
@@ -27,9 +33,7 @@ pub mod cli;
 #[cfg(feature = "discord")]
 pub mod clip;
 pub mod clock;
-pub mod clock_format;
 mod data_directory;
-pub mod discord_markdown;
 pub use data_directory::{default_directory, pictures_directory, set_default_directory};
 #[cfg(feature = "discord")]
 mod declick;
@@ -60,50 +64,40 @@ pub mod experiment;
 pub mod frames;
 #[cfg(feature = "discord")]
 mod hearing;
-pub mod i18n;
 pub mod ids;
 
 pub mod keybinds;
 pub mod layout_file;
 pub mod legacy;
 pub mod leveling;
-pub mod link_host;
-pub mod links;
 pub mod logging;
 #[cfg(feature = "discord")]
 mod lottie;
 #[cfg(feature = "matrix")]
 mod matrix_chat;
-pub mod matrix_markdown;
 #[cfg(feature = "matrix")]
 mod matrix_media;
 #[cfg(feature = "matrix")]
 mod matrix_video;
 #[cfg(feature = "matrix")]
 mod matrix_voice;
-pub mod mention;
 pub mod meter;
 pub mod network;
-pub mod new_tags;
 pub mod noise;
-pub mod paste_link;
 pub mod picture;
 #[cfg(feature = "discord")]
 pub mod playback;
 #[cfg(feature = "plugins")]
 pub mod plugins;
 pub mod push_to_talk;
-pub mod rich;
 #[cfg(feature = "discord")]
 pub mod ring;
 pub mod runtime;
-pub mod search_words;
 #[cfg(feature = "matrix")]
 pub mod session;
 #[cfg(feature = "discord")]
 pub mod soundboard;
 pub mod sounds;
-pub mod spoiler;
 pub mod startup;
 #[cfg(feature = "discord")]
 pub mod stream_audio;

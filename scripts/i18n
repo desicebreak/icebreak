@@ -22,7 +22,7 @@ POT = TRANSLATIONS / "icebreak-ui.pot"
 DOMAIN = "icebreak-ui"
 
 # The forms of each language's counted texts: Plural-Forms of its file, and how
-# many forms it has. Must match `Plural::index` in crates/icebreak-core/src/i18n.rs.
+# many forms it has. Must match `Plural::index` in crates/icebreak-text/src/i18n.rs.
 PLURALS = {
     "single": ("nplurals=1; plural=0;", 1),
     "one-other": ("nplurals=2; plural=(n != 1);", 2),
@@ -94,7 +94,7 @@ RUST_CALLS = [
     (re.compile(r"\btrn_in\(\s*[^,()]+(?:\([^()]*\))?\s*,\s*" + LITERAL + r"\s*,\s*" + LITERAL), lambda m: (None, m[1], m[2])),
     (re.compile(r"\btr_ctx\(\s*" + LITERAL + r"\s*,\s*" + LITERAL + r"\s*,?\s*\)"), lambda m: (m[1], m[2], None)),
 ]
-# A text said through a helper of crates/icebreak-core/src/clock.rs.
+# A text said through a helper of crates/icebreak-text/src/clock.rs.
 CLOCK_SAYS = re.compile(r"\b(?:say|phrase\([^,()]+(?:\([^()]*\))?,\s*)\(?\s*" + LITERAL)
 CTX_IN = re.compile(r"\btr_ctx_in\(")
 

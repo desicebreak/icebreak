@@ -474,7 +474,7 @@ Icebreak is back, rather than showing an error.
   `waveform`.
 - Markdown shows as Discord's client shows it, which is not CommonMark.
   One parser reads a message once, in one pass, into the neutral `RichText`
-  of `crates/icebreak-core/src/rich.rs`: `discord_markdown/` in `icebreak-core`
+  of `crates/icebreak-text/src/rich.rs`: `discord_markdown/` in `icebreak-text`
   (built on `winnow`; `mod.rs` has the rules, `block.rs`, `inline.rs`,
   `rules.rs`, `table.rs` and `tag.rs` the parts), kept apart from the window
   and from other networks so it can move to `icebreak-discord`. Each piece of

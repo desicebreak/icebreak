@@ -4011,8 +4011,7 @@ dependencies = [
  "icebreak-discord",
  "icebreak-plugin-api",
  "icebreak-plugins",
- "icu_properties",
- "idna",
+ "icebreak-text",
  "image",
  "jni 0.21.1",
  "keyring",
@@ -4034,7 +4033,6 @@ dependencies = [
  "ndk-context",
  "nnnoiseless",
  "png",
- "psl",
  "pulldown-cmark",
  "rand 0.10.5",
  "realfft",
@@ -4044,7 +4042,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.3",
- "sys-locale",
  "tempfile",
  "thorvg-sys",
  "tokio",
@@ -4057,7 +4054,6 @@ dependencies = [
  "webrtc-sys-build",
  "windows 0.62.2",
  "windows-core 0.62.2",
- "winnow",
  "x264-src",
 ]
 
@@ -4322,6 +4318,20 @@ dependencies = [
  "wayland-client",
  "wayland-scanner",
  "zbus",
+]
+
+[[package]]
+name = "icebreak-text"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "icu_properties",
+ "idna",
+ "psl",
+ "pulldown-cmark",
+ "sys-locale",
+ "url",
+ "winnow",
 ]
 
 [[package]]

@@ -5,11 +5,7 @@
 
 use std::{env, path::PathBuf, process::Command};
 
-#[path = "build/translations.rs"]
-mod translations;
-
 fn main() {
-    translations::compile();
     for file in [
         "vp8.c",
         "h264.c",

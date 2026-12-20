@@ -85,8 +85,6 @@ nnnoiseless = { version = "0.5.2", default-features = false, optional = true }
 rand = { version = "0.10", optional = true }
 # The stream worker hands video frames to the UI through a shared mapping.
 memmap2 = "0.9"
-# The system's language, to start in it.
-sys-locale = "0.3"
 matrix-sdk = { workspace = true, optional = true }
 matrix-sdk-ui = { workspace = true, optional = true }
 matrix-sdk-crypto = { workspace = true, optional = true }
@@ -94,13 +92,14 @@ matrix-rtc-livekit = { workspace = true, optional = true }
 matrix-rtc-core = { workspace = true, optional = true }
 matrix-rtc-media = { workspace = true, optional = true }
 mime = { version = "0.3", optional = true }
-# Plain-text reply snippets and Matrix's CommonMark; the SDK already uses it to format messages.
+# Plain-text reply snippets, from the CommonMark the SDK formats messages with.
 pulldown-cmark = { version = "0.13", default-features = false }
-# The parser combinators Discord's Markdown rules are written with.
-winnow = { version = "1", default-features = false, features = ["std"] }
 rmp-serde = { workspace = true, optional = true }
 rustls.workspace = true
 serde.workspace = true
+# The text the app reads and writes: Markdown, links, the clock and the
+# translated strings; see `crates/icebreak-text`.
+icebreak-text = { path = "../icebreak-text" }
 # The wire types the plugin helper speaks, and the ones plugin code behind the
 # feature names: serde and serde_json over plain data, small enough to compile
 # in every build, so that the code outside `plugins` needn't be gated to name
@@ -125,14 +124,8 @@ tracing-subscriber.workspace = true
 # CPU rendering of Discord's Lottie stickers, without file access or expressions.
 thorvg-sys = { version = "0.4", default-features = false, features = ["vendored", "lottie", "threads"], optional = true }
 uuid.workspace = true
-# Where a link really goes: the address parsed (and an internationalised host
-# turned to punycode) by `url`, its registrable domain by the Public Suffix
-# List compiled in by `psl`, its scripts by the Unicode tables `idna` already
-# carries (`icu_properties`); see `link_host.rs`.
+# Where the Matrix homeserver is.
 url.workspace = true
-psl = "2"
-icu_properties = "2"
-idna = "1"
 # Icebreak's own sound on Linux, macOS, iOS and Android, and Windows's second
 # choice: ALSA, WASAPI, CoreAudio and AAudio behind one API; see
 # `audio_io/portable.rs`.

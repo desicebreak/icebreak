@@ -314,7 +314,7 @@ slash command, where one may write, is written in the composer
   in `links.rs`) so the question can say so. Every web link asks first,
   with no trusted domains: Go back, or Visit site.
   The text, and its embeds', is read once per message by the core's
-  [Discord Markdown parser](../../crates/icebreak-core/src/discord_markdown/mod.rs)
+  [Discord Markdown parser](../../crates/icebreak-text/src/discord_markdown/mod.rs)
   (Matrix's by `matrix_markdown.rs`) and laid out by `markdown.rs` and
   `rich_text.rs`: its blocks (headings, subtext, quotes, lists, fenced code)
   apart, and in each the inline styles as runs, with a table in its own

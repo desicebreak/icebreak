@@ -7,7 +7,10 @@ window. The root `icebreak` package is the executable: the command-line entry
 point and what the desktop gives the window that Rune doesn't (links, starting
 at sign-in, keybinds, updates, the icons' artwork).
 [`crates/icebreak-core`](../crates/icebreak-core) holds application behavior and the
-native Matrix, Discord and voice backend.
+(../crates/icebreak-text) is the text the app reads and writes, a leaf
+below core: Discord's and Matrix's Markdown, links and mentions, the clock and the
+translated strings, with the build step that compiles the catalogues. Core
+re-exports each module at its old path.
 [`crates/icebreak-themes`](../crates/icebreak-themes) holds the themes: the window's
 colours as data, themes as packages and the template `icebreak theme new`
 writes. It builds on core, which does not name it; the window reaches it as

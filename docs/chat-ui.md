@@ -6,7 +6,7 @@ For the client modules and UI tests, start with
 
 The chat window for Matrix and Discord, laid out after Discord's client.
 Matrix messages are sent through the SDK's Markdown feature. Each message is
-read once into the neutral `RichText` of `crates/icebreak-core/src/rich.rs`:
+read once into the neutral `RichText` of `crates/icebreak-text/src/rich.rs`:
 Discord's Markdown by the `winnow` parser in `discord_markdown/` (one pass,
 its text borrowing the message), Matrix's CommonMark by `matrix_markdown.rs`
 on `pulldown-cmark`. The window draws `RichText` itself
@@ -138,7 +138,7 @@ errors make it taller than the minimum window. SSO and OAuth are still pending.
 - Write Markdown. Messages with formatting render bold, italic, strikethrough,
   inline code, lists and links as runs of styled text, and headings, subtext,
   quotes and fenced code as blocks, all read by one parser built on Discord's
-  rules (`crates/icebreak-core/src/discord_markdown/`; `view/markdown.rs` lays
+  rules (`crates/icebreak-text/src/discord_markdown/`; `view/markdown.rs` lays
   them out); see [Discord](discord/README.md) for the details. Message text,
   authors and times are selectable across messages: Rune keeps the
   selection; Ctrl+C or the menu's Copy

@@ -61,8 +61,7 @@ impl DateFormat {
     }
 
     /// Discord's `<t:…>` timestamps in digits, in English.
-    #[cfg(feature = "discord")]
-    fn numeric(self) -> &'static str {
+    pub fn numeric(self) -> &'static str {
         match self {
             Self::DayMonthYear => "%d/%m/%Y",
             Self::MonthDayYear => "%m/%d/%Y",
@@ -71,8 +70,7 @@ impl DateFormat {
     }
 
     /// Discord's `<t:…>` timestamps in words, in English.
-    #[cfg(feature = "discord")]
-    fn long(self) -> &'static str {
+    pub fn long(self) -> &'static str {
         match self {
             Self::DayMonthYear => "%-d %B %Y",
             Self::MonthDayYear => "%B %-d, %Y",
@@ -96,7 +94,8 @@ pub fn set_date_format(format: Option<DateFormat>) {
     FORMAT.store(format, Ordering::Relaxed);
 }
 
-fn format_for(twelve_hour: bool) -> DateFormat {
+/// The date format the setting chose, or the language's own.
+pub fn format_for(twelve_hour: bool) -> DateFormat {
     match FORMAT.load(Ordering::Relaxed) {
         AUTO_FORMAT => DateFormat::default_for(twelve_hour),
         chosen => DateFormat::ALL[usize::from(chosen - 1).min(2)],
@@ -187,34 +186,6 @@ pub fn now_ms() -> u64 {
         })
 }
 
-/// `text` with Discord's `<t:…>` timestamps written as times; as it is
-/// without Discord.
-pub fn render_timestamps(text: &str) -> String {
-    #[cfg(feature = "discord")]
-    return icebreak_discord::message::render_timestamps(text);
-    #[cfg(not(feature = "discord"))]
-    text.to_owned()
-}
-
-/// Writes the `<t:…>` timestamps in Discord messages on a 12-hour clock from
-/// now on, or a 24-hour one, as the app's setting says, and their dates in
-/// the format [`set_date_format`] set.
-pub fn set_twelve_hour_clock(on: bool) {
-    #[cfg(feature = "discord")]
-    {
-        let dates = format_for(on);
-        icebreak_discord::message::set_timestamp_format(
-            icebreak_discord::message::TimestampFormat {
-                twelve_hour: on,
-                short_date: dates.numeric(),
-                long_date: dates.long(),
-            },
-        );
-    }
-    #[cfg(not(feature = "discord"))]
-    let _ = on;
-}
-
 /// The clock time of a Unix time, such as `14:05`.
 pub fn time(seconds: u64) -> String {
     time_on(seconds, false)
@@ -266,7 +237,6 @@ where
     at(zone, seconds).format("%b %-d, %Y").to_string()
 }
 
-#[cfg(feature = "plugins")]
 pub fn time_with_seconds(seconds: u64) -> String {
     time_in(&Local, seconds, false, true)
 }
