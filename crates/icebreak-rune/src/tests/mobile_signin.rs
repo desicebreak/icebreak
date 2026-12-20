@@ -16,7 +16,6 @@ fn rect(runtime: &Runtime<Window>, key: &str) -> [f32; 4] {
 }
 
 #[test]
-#[cfg(not(feature = "matrix"))]
 fn sign_in_is_one_column_with_finger_sized_buttons() {
     let mut runtime = signed_out();
     runtime.set_viewport((390.0, 844.0), 1.0);
