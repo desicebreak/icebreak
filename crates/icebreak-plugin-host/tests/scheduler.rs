@@ -2377,7 +2377,7 @@ fn what_a_person_clicked_reaches_the_plugin_that_drew_it() {
 }
 
 #[test]
-fn a_plugin_that_didnt_write_yf_input_is_not_called_for_one() {
+fn a_plugin_that_didnt_write_ib_input_is_not_called_for_one() {
     let harness = Harness::new(config(1));
     let a = plugin("a");
     harness.load(&a, 256);
