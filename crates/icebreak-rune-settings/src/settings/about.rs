@@ -3,7 +3,7 @@
 //! is the desktop's (`crate::updates`), asked as About draws, which reads
 //! no files.
 
-use crate::areas::settings::updates::WindowUpdates;
+use crate::updates::WindowUpdates;
 use icebreak_core::{
     desktop::{UpdateStatus, UpdatesShown},
     i18n::{self, tr},

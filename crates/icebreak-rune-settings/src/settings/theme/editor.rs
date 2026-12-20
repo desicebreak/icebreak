@@ -3,7 +3,7 @@
 //! colour as text. The window shows each change as it's made; Save keeps
 //! it and Cancel puts the theme from before back.
 
-use crate::areas::settings::settings::WindowSettings2;
+use crate::settings::WindowSettings2;
 use std::path::Path;
 
 use icebreak_core::i18n::{fill, tr};
@@ -88,7 +88,7 @@ fn open(w: &mut Window, editor: Editor) {
 
 /// Takes what was typed in the colours' fields: the theme takes each that
 /// is a colour, and the window shows it. True when something changed.
-pub(crate) fn sync(w: &mut Window) -> bool {
+pub fn sync(w: &mut Window) -> bool {
     let Some(editor) = w.areas.themes.editor.as_mut() else {
         return false;
     };

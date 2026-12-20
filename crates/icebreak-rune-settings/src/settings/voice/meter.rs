@@ -35,7 +35,7 @@ fn voice_ready(w: &Window) -> bool {
 /// Each frame: the meter runs while Voice shows and wants it, the mic test
 /// ends as the call it deafened hears again, and the camera being tried
 /// stops once Voice is left. True while something on the page moves.
-pub(in crate::areas::settings::settings) fn sync(w: &mut Window, tx: &mut Tx) -> bool {
+pub(in crate::settings) fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     let showing = w.settings.open && w.settings.section == Section::Voice;
     if !showing {
         end_test(w);

@@ -77,7 +77,7 @@ fn options(app_id: &str, mode: Autostart) -> LoginItemOptions {
     options.args(launch_args(mode, std::env::args_os().skip(1)))
 }
 
-pub(crate) trait WindowAutostart {
+pub trait WindowAutostart {
     fn autostart_options(&self, mode: Autostart) -> LoginItemOptions;
     /// How Icebreak starts at sign-in, or none where it can't, in the
     /// preview, or without a window to ask for it.
@@ -110,7 +110,7 @@ impl WindowAutostart for Window {
             LoginItemStatus::Disabled | LoginItemStatus::RequiresApproval => Some(Autostart::Off),
             // An entry the old name made is the setting until Icebreak's own
             // replaces it (`refresh_autostart`).
-            LoginItemStatus::NotFound if crate::areas::settings::legacy::autostart_exists() => {
+            LoginItemStatus::NotFound if crate::legacy::autostart_exists() => {
                 Some(self.legacy_entry_mode())
             }
             LoginItemStatus::NotFound | LoginItemStatus::Unsupported => None,
@@ -118,9 +118,10 @@ impl WindowAutostart for Window {
     }
 
     fn legacy_entry_mode(&self) -> Autostart {
-        let tray = self.prefs.autostart_tray.unwrap_or_else(|| {
-            legacy::mode(crate::areas::settings::legacy::autostart_name()) == Autostart::Tray
-        });
+        let tray = self
+            .prefs
+            .autostart_tray
+            .unwrap_or_else(|| legacy::mode(crate::legacy::autostart_name()) == Autostart::Tray);
         if tray {
             Autostart::Tray
         } else {
@@ -152,7 +153,7 @@ impl WindowAutostart for Window {
         };
         match result {
             Ok(_) => {
-                crate::areas::settings::legacy::remove_autostart();
+                crate::legacy::remove_autostart();
                 windows_approval(entry_name(self.around.desktop().app_id()));
                 if mode != Autostart::Off {
                     self.prefs.set_autostart_tray(mode == Autostart::Tray);
@@ -167,8 +168,7 @@ impl WindowAutostart for Window {
             return;
         }
         let status = login_item::status_with(&self.autostart_options(Autostart::Window));
-        let old = status == LoginItemStatus::NotFound
-            && crate::areas::settings::legacy::autostart_exists();
+        let old = status == LoginItemStatus::NotFound && crate::legacy::autostart_exists();
         if status != LoginItemStatus::Enabled && !old {
             return;
         }
@@ -181,7 +181,7 @@ impl WindowAutostart for Window {
             tracing::warn!(%error, "could not update starting at sign-in");
         } else {
             // Icebreak's entry replaces the one the old name made.
-            crate::areas::settings::legacy::remove_autostart();
+            crate::legacy::remove_autostart();
         }
     }
 }

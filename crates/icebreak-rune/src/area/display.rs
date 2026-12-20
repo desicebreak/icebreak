@@ -117,7 +117,7 @@ impl WindowAreaDisplay2 for Window {
         }
         if event.is_command('t') && event.mods.primary() && event.mods.shift && !event.mods.alt {
             self.areas.display.theme.turn_off();
-            crate::areas::settings::settings::turn_off_theme(self);
+            icebreak_rune_settings::settings::turn_off_theme(self);
             return true;
         }
         false

@@ -3,8 +3,8 @@
 //! `keybinds/record.rs` takes), whether it's on, and where keybinds work
 //! as the desktop said.
 
-use crate::areas::settings::keybinds::WindowKeybinds;
-use crate::areas::settings::keybinds::record::WindowKeybindsRecord;
+use crate::keybinds::WindowKeybinds;
+use crate::keybinds::record::WindowKeybindsRecord;
 use std::sync::LazyLock;
 
 use icebreak_core::{
@@ -14,7 +14,7 @@ use icebreak_core::{
 use rune::{El, col, row, text};
 
 use super::{form, toggle_row};
-use crate::areas::settings::keybinds::Target;
+use crate::keybinds::Target;
 use icebreak_rune_kit::{
     look::type_,
     widgets::{Kind, small_button},
@@ -102,10 +102,8 @@ struct Group {
 }
 
 static DEFAULTS: LazyLock<Keymap> = LazyLock::new(|| {
-    toml::from_str(include_str!(
-        "../../../../../../assets/keybinds/default.toml"
-    ))
-    .expect("assets/keybinds/default.toml holds the built-in keymap")
+    toml::from_str(include_str!("../../../../assets/keybinds/default.toml"))
+        .expect("assets/keybinds/default.toml holds the built-in keymap")
 });
 
 pub(super) fn keybinds_page(w: &Window) -> El {

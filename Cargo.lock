@@ -4384,6 +4384,7 @@ dependencies = [
  "icebreak-rune-people",
  "icebreak-rune-plugins-ui",
  "icebreak-rune-server-admin",
+ "icebreak-rune-settings",
  "icebreak-themes",
  "rune",
  "rune-el",
@@ -4475,6 +4476,30 @@ dependencies = [
  "icebreak-rune-kit",
  "icebreak-rune-people",
  "rune",
+]
+
+[[package]]
+name = "icebreak-rune-settings"
+version = "0.1.0"
+dependencies = [
+ "directories",
+ "freedesktop-desktop-entry",
+ "icebreak-core",
+ "icebreak-plugin-api",
+ "icebreak-rune-calls",
+ "icebreak-rune-kit",
+ "icebreak-rune-people",
+ "icebreak-rune-plugins-ui",
+ "icebreak-themes",
+ "rune",
+ "rune-window",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml",
+ "tracing",
+ "windows-registry",
+ "xkeysym",
 ]
 
 [[package]]

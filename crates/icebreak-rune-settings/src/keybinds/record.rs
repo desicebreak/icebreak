@@ -5,7 +5,7 @@
 //! Settings shows it, and on Linux its keysym, which the desktop portal
 //! takes, as the iced window records them.
 
-use crate::areas::settings::keybinds::WindowKeybinds;
+use crate::keybinds::WindowKeybinds;
 use icebreak_core::keybinds::{Key, Recorder, Shortcut};
 use rune::PhysicalKeyCode as Code;
 use rune_window::{keyboard::PhysicalKey, platform::scancode::PhysicalKeyExtScancode};
@@ -14,7 +14,7 @@ pub use icebreak_rune_kit::ui::keybinds::Recording;
 pub use icebreak_rune_kit::ui::keybinds::Target;
 use icebreak_rune_kit::window::Window;
 
-pub(crate) trait WindowKeybindsRecord {
+pub trait WindowKeybindsRecord {
     /// Starts recording `target`'s keys, or stops without keeping any.
     fn record(&mut self, target: Option<Target>);
     /// While recording, every key goes to it: true, so nothing else hears

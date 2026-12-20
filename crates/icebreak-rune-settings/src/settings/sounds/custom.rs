@@ -7,7 +7,7 @@ use icebreak_themes::themes::media::SoundSlot;
 
 use icebreak_rune_kit::window::Window;
 
-pub(crate) trait WindowCustomSounds {
+pub trait WindowCustomSounds {
     /// Stores a newly decoded custom sound file or displays its decode/save error.
     fn custom_sound_ready(&mut self, slot: SoundSlot, result: Result<Arc<[i16]>, String>);
     /// Removes a custom sound file and reverts its slot to the default sound.
@@ -22,7 +22,7 @@ impl WindowCustomSounds for Window {
                 self.around.custom_sounds.insert(slot, samples);
                 self.prefs
                     .set_custom_sound_choice(slot, icebreak_rune_kit::custom_sounds::Choice::File);
-                crate::areas::settings::settings::apply_rings(self);
+                crate::settings::apply_rings(self);
             }
             Err(error) => {
                 self.around.custom_sound_error = Some(error);
@@ -42,6 +42,6 @@ impl WindowCustomSounds for Window {
         self.around.custom_sounds.remove(&slot);
         self.prefs
             .set_custom_sound_choice(slot, icebreak_rune_kit::custom_sounds::Choice::Default);
-        crate::areas::settings::settings::apply_rings(self);
+        crate::settings::apply_rings(self);
     }
 }

@@ -75,7 +75,7 @@ fn change(w: &mut Window, change: impl FnOnce(&mut See)) {
     w.prefs.put("see_through", &see);
 }
 
-pub(in crate::areas::settings::settings) fn cards(w: &Window) -> El {
+pub(in crate::settings) fn cards(w: &Window) -> El {
     let mut out = col().w_full().gap(14.0);
     if w.around.desktop().supports_desktop_icons() {
         out = out.child(icons_card(w));
@@ -215,11 +215,7 @@ fn choose_icon(w: &mut Window, target: IconTarget, choice: IconChoice) {
 }
 
 /// The picture chosen for an icon: made an icon and saved, then chosen.
-pub(in crate::areas::settings::settings) fn picked_icon(
-    w: &mut Window,
-    application: bool,
-    path: &std::path::Path,
-) {
+pub(in crate::settings) fn picked_icon(w: &mut Window, application: bool, path: &std::path::Path) {
     let target = if application {
         IconTarget::Application
     } else {

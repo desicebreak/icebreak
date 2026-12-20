@@ -8,7 +8,7 @@
 //! While it shows it may run two things, each gone when it's left: the
 //! camera being tried and the Discord gate's meter (`meter.rs`).
 
-use crate::areas::settings::keybinds::WindowKeybinds;
+use crate::keybinds::WindowKeybinds;
 mod meter;
 mod video;
 
@@ -26,7 +26,7 @@ use super::{
     form,
     keybinds::keys_row,
 };
-use crate::areas::settings::keybinds::Target;
+use crate::keybinds::Target;
 use icebreak_rune_kit::{
     look::type_,
     widgets::{Kind, small_button},

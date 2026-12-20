@@ -2,7 +2,7 @@
 //! putting back those that aren't, as their own controls would. A device,
 //! a key, a file or a choice with no default of its own has none.
 
-use crate::areas::settings::keybinds::WindowKeybinds;
+use crate::keybinds::WindowKeybinds;
 use icebreak_core::{
     noise::{DEFAULT_SENSITIVITY, Strength, Suppressor},
     push_to_talk::DEFAULT_RELEASE_DELAY,

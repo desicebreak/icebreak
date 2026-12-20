@@ -8,11 +8,11 @@ pub mod display;
 pub mod titlebar;
 
 use crate::areas::nav::area::rail;
-use crate::areas::settings::area::{profile, settings, themes};
 use crate::areas::timeline::area::{messages, search};
 use icebreak_rune_calls::area::calls;
 use icebreak_rune_people::area::menus;
 use icebreak_rune_server_admin::area::{server_admin, servers};
+use icebreak_rune_settings::area::{profile, settings, themes};
 
 use rune::{El, Tx};
 

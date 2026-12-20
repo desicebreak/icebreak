@@ -4,9 +4,9 @@
 //! at sign-in and of the links is read as Settings opens, not each frame,
 //! as it reads files.
 
-use crate::areas::settings::autostart::WindowAutostart;
-use crate::areas::settings::desktop_scheme::AroundDesktopScheme;
-use crate::areas::settings::desktop_scheme::WindowDesktopScheme;
+use crate::autostart::WindowAutostart;
+use crate::desktop_scheme::AroundDesktopScheme;
+use crate::desktop_scheme::WindowDesktopScheme;
 use icebreak_core::{
     desktop::Autostart,
     i18n::{self, tr},
@@ -22,7 +22,7 @@ use super::{
 pub use icebreak_rune_kit::ui::settings::Platform;
 use icebreak_rune_kit::window::Window;
 
-pub(crate) trait WindowSettingsDesktop {
+pub trait WindowSettingsDesktop {
     /// Reads what the desktop says of starting at sign-in and the links.
     fn read_platform(&mut self);
     fn set_autostart(&mut self, mode: Autostart);

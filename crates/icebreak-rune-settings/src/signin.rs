@@ -114,7 +114,7 @@ fn discord_form(w: &Window) -> El {
 }
 
 /// Discord's linking, phase by phase.
-pub(crate) fn link_panel(w: &Window) -> El {
+pub fn link_panel(w: &Window) -> El {
     let look = &w.look;
     let state = w.client.state();
     match state.discord_link.as_ref() {

@@ -10,20 +10,20 @@
 //! its callers to end the compatibility.
 
 #[cfg(target_os = "linux")]
-pub(crate) use linux::*;
+pub use linux::*;
 #[cfg(not(target_os = "linux"))]
-pub(crate) use other::*;
+pub use other::*;
 
 #[cfg(not(target_os = "linux"))]
 mod other {
-    pub(crate) fn autostart_exists() -> bool {
+    pub fn autostart_exists() -> bool {
         false
     }
-    pub(crate) fn autostart_name() -> &'static str {
+    pub fn autostart_name() -> &'static str {
         ""
     }
-    pub(crate) fn remove_autostart() {}
-    pub(crate) fn retarget_defaults(_current: &str) {}
+    pub fn remove_autostart() {}
+    pub fn retarget_defaults(_current: &str) {}
 }
 
 #[cfg(target_os = "linux")]
@@ -34,7 +34,7 @@ mod linux {
     const APP_ID: &str = "io.github.yapfast.Yapfast";
 
     /// The name Yapfast's autostart entry has in the autostart folder.
-    pub(crate) fn autostart_name() -> &'static str {
+    pub fn autostart_name() -> &'static str {
         APP_ID
     }
 
@@ -47,12 +47,12 @@ mod linux {
     }
 
     /// Whether Yapfast's autostart entry is still there.
-    pub(crate) fn autostart_exists() -> bool {
+    pub fn autostart_exists() -> bool {
         config().is_some_and(|config| autostart_entry(&config).exists())
     }
 
     /// Takes Yapfast's autostart entry away, as Icebreak's own replaces it.
-    pub(crate) fn remove_autostart() {
+    pub fn remove_autostart() {
         if let Some(config) = config() {
             let _ = std::fs::remove_file(autostart_entry(&config));
         }
@@ -68,7 +68,7 @@ mod linux {
 
     /// Points a default that names Yapfast's entry at `current`, an entry's
     /// file name, in the person's `mimeapps.list`.
-    pub(crate) fn retarget_defaults(current: &str) {
+    pub fn retarget_defaults(current: &str) {
         let Some(list) = config().map(|config| config.join("mimeapps.list")) else {
             return;
         };

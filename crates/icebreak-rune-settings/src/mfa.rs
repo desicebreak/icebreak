@@ -17,7 +17,7 @@ use icebreak_rune_kit::{
     window::Window,
 };
 
-pub(crate) trait WindowMfa {
+pub trait WindowMfa {
     fn sync_mfa(&mut self);
 }
 

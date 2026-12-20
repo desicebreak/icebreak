@@ -9,22 +9,22 @@ use std::sync::Arc;
 
 use icebreak_core::{application::Action as CoreAction, keybinds::Action, voice};
 
-pub(crate) mod record;
+pub mod record;
 
 pub use record::Target;
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 pub use record::recorded_key;
 
 pub use icebreak_rune_kit::ui::keybinds::Told;
 use icebreak_rune_kit::{pump::Inbound, window::Window};
 
-pub(crate) trait WindowKeybinds {
+pub trait WindowKeybinds {
     /// Watches the keybinds as `layout.toml` has them now, if they changed:
     /// the old watcher goes first, ending its portal session.
     fn watch_keybinds(&mut self);
     /// The watcher told something, by the watch's count.
     fn keybind_told(&mut self, count: u64, told: Told);
-    #[cfg(test)]
+    #[cfg(any(test, feature = "testing"))]
     fn keybind_toggled_for_test(&mut self, action: Action);
     /// A toggling keybind went down.
     fn keybind_toggled(&mut self, action: Action);
@@ -65,7 +65,7 @@ impl WindowKeybinds for Window {
         }
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "testing"))]
     fn keybind_toggled_for_test(&mut self, action: Action) {
         self.keybind_toggled(action);
     }

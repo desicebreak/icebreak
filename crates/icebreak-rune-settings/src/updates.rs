@@ -47,14 +47,14 @@ pub enum Exit {
 /// How the window ended, set as it ends.
 static EXIT: Mutex<Exit> = Mutex::new(Exit::Closed);
 
-pub(crate) fn exit_for(exit: Exit) {
+pub fn exit_for(exit: Exit) {
     *EXIT
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner) = exit;
 }
 
 /// How the window ended, read once it has.
-pub(crate) fn exit() -> Exit {
+pub fn exit() -> Exit {
     std::mem::take(
         &mut *EXIT
             .lock()
@@ -62,7 +62,7 @@ pub(crate) fn exit() -> Exit {
     )
 }
 
-pub(crate) trait WindowUpdates {
+pub trait WindowUpdates {
     fn with_build(self, build: Build) -> Self;
     /// What the person chose of updates: nightlies or not, and the release
     /// skipped.

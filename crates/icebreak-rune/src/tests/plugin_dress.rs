@@ -87,7 +87,7 @@ fn the_core_is_told_the_persons_theme_not_the_plugins() {
 
 #[test]
 fn settings_plugins_shows_the_theme_unchanged() {
-    use crate::areas::settings::settings::Section;
+    use icebreak_rune_settings::settings::Section;
     let stock = preview().state.look;
     let mut runtime = dressed(r##"{ "colors": { "accent": "#8a0070" } }"##);
     assert_ne!(runtime.state.look, stock);

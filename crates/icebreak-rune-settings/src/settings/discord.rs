@@ -38,7 +38,7 @@ pub(super) fn page(w: &Window) -> El {
                 w,
                 tr("Link your Discord account to see its servers and DMs in Icebreak, and join its calls. The login stays on this computer."),
             ))
-            .child(crate::areas::settings::signin::link_panel(w));
+            .child(crate::signin::link_panel(w));
     }
     let state = w.client.state();
     let prefs = &w.prefs;

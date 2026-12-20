@@ -17,11 +17,10 @@ use icebreak_core::{
 };
 
 use super::{press, preview};
-use crate::{
-    areas::settings::{settings::Section, updates, updates::Exit},
-    desktop::Around,
-    prefs::Prefs,
-    window::Window,
+use crate::{desktop::Around, prefs::Prefs, window::Window};
+use icebreak_rune_settings::{
+    settings::Section,
+    updates::{self, Exit},
 };
 
 #[derive(Default)]

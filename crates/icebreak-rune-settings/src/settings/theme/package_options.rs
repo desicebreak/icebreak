@@ -10,7 +10,7 @@ use rune::El;
 use serde_json::{Number, Value};
 
 use super::{Shelf, chosen_id, colours};
-use crate::areas::settings::settings::form;
+use crate::settings::form;
 use icebreak_rune_kit::{look::Look, window::Window};
 
 /// The options of the applied installed package that show, as rows.

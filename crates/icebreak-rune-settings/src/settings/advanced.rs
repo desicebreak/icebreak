@@ -1,7 +1,7 @@
 //! Advanced: the GPU for drawing, Developer Mode, Discord links, how much
 //! the log takes, and the log itself.
 
-use crate::areas::settings::settings::desktop::WindowSettingsDesktop;
+use crate::settings::desktop::WindowSettingsDesktop;
 use icebreak_core::{
     i18n::{self, tr},
     logging::{self, LogLevel},
@@ -96,9 +96,7 @@ pub(super) fn restart_row(w: &Window, words: &str) -> El {
                 |_| {},
             )
             .on_press(|w: &mut Window, tx: &mut Tx| {
-                crate::areas::settings::updates::exit_for(
-                    crate::areas::settings::updates::Exit::Restart,
-                );
+                crate::updates::exit_for(crate::updates::Exit::Restart);
                 w.around.quit();
                 tx.quit();
             }),

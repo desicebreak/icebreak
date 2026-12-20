@@ -18,7 +18,7 @@ use icebreak_rune_kit::{
     window::Window,
 };
 
-pub(in crate::areas::settings::settings) fn plugins_page(w: &Window) -> El {
+pub(in crate::settings) fn plugins_page(w: &Window) -> El {
     let Some(view) = w.plugins_ui.page.as_ref() else {
         return col()
             .w_full()

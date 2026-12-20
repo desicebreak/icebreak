@@ -54,7 +54,7 @@ pub(super) fn choose(w: &mut Window, id: &str) {
 
 /// Shows the default theme, keeping none chosen: it stays off at the next
 /// start, and the theme that showed is the one Revert returns to.
-pub(crate) fn turn_off(w: &mut Window) {
+pub fn turn_off(w: &mut Window) {
     if let Some(shown) = w.prefs.theme.take() {
         w.prefs.put("previous_theme", &shown);
     }
@@ -161,7 +161,7 @@ pub(super) fn paste(tx: &mut rune::Tx) {
 }
 
 /// Settings opened Appearance or Themes: the themes are read again.
-pub(crate) fn opened(w: &mut Window) {
+pub fn opened(w: &mut Window) {
     if !w.areas.themes.shelf.loaded || w.areas.themes.editor.is_none() {
         Shelf::load(w);
     }

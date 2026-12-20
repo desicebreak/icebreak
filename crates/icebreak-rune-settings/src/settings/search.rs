@@ -2,7 +2,7 @@
 //! and what a search found, which shows in place of a page: each setting
 //! that matches opens its page at it, and each place opens its page.
 
-use crate::areas::settings::settings::WindowSettings2;
+use crate::settings::WindowSettings2;
 use icebreak_core::i18n::{self, later, tr};
 use rune::{El, col, row, text, text_input};
 
@@ -231,7 +231,7 @@ fn result(
 }
 
 /// Opens `key`'s page, outlining its row, with its card open.
-pub(crate) fn jump(w: &mut Window, key: Key) {
+pub fn jump(w: &mut Window, key: Key) {
     let section = key.section();
     let card = key.card();
     let ui = &mut w.areas.settings;

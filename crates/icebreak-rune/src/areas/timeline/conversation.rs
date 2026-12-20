@@ -55,13 +55,13 @@ pub fn view(w: &Window, members: bool) -> El {
         .children(w.plugin_strip(false))
         .child(header)
         .child(line(look));
-    if let Some(bar) = crate::areas::settings::signin_matrix::verify_banner(w) {
+    if let Some(bar) = icebreak_rune_settings::signin_matrix::verify_banner(w) {
         conversation = conversation.child(bar);
     }
     if let Some(bar) = super::forum::post_bar(w) {
         conversation = conversation.child(bar);
     }
-    if let Some(banners) = crate::areas::settings::mfa::global_banners(w) {
+    if let Some(banners) = icebreak_rune_settings::mfa::global_banners(w) {
         conversation = conversation.child(banners);
     }
     if let Some(banner) = icebreak_rune_server_admin::onboarding::banner(w) {

@@ -16,7 +16,6 @@ mod title_bar;
 
 use crate::areas::{
     nav::{account, browse, chrome::thread_list, discover, inbox, rail, switcher},
-    settings::{mfa, settings, signin},
     timeline::{aside, conversation, interaction_modals, panels, viewer},
 };
 use icebreak_core::application::{DmScreen, Navigation};
@@ -27,6 +26,7 @@ use icebreak_rune_people::{chrome::active_now, friends, new_dm, person_dialog, p
 use icebreak_rune_server_admin::{
     channel_settings, onboarding, server_dialogs, server_settings, servers,
 };
+use icebreak_rune_settings::{mfa, settings, signin};
 use rune::{Cx, El, el, row};
 
 use crate::window::Window;

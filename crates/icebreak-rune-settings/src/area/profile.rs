@@ -2,7 +2,7 @@
 
 use rune::{El, Tx};
 
-use crate::areas::settings::{
+use crate::{
     accounts,
     settings::{account as account_page, connected_apps},
 };
@@ -11,7 +11,7 @@ use icebreak_rune_kit::{device_menu, window::Window};
 use icebreak_rune_people::{profile_editor, profile_full, status::editor as status_editor};
 
 /// True when this area closed something at `layer`.
-pub(crate) fn escape(w: &mut Window, layer: Layer) -> bool {
+pub fn escape(w: &mut Window, layer: Layer) -> bool {
     match layer {
         Layer::Dialog => {
             profile_full::escape(w)
@@ -26,7 +26,7 @@ pub(crate) fn escape(w: &mut Window, layer: Layer) -> bool {
 }
 
 /// True when this area changed what the view shows.
-pub(crate) fn sync(w: &mut Window, _tx: &mut Tx) -> bool {
+pub fn sync(w: &mut Window, _tx: &mut Tx) -> bool {
     let mut changed = status_editor::sync(w);
     changed |= accounts::sync(w);
     changed |= account_page::sync(w);
@@ -37,7 +37,7 @@ pub(crate) fn sync(w: &mut Window, _tx: &mut Tx) -> bool {
 }
 
 /// Pushes this area's overlays over the workspace.
-pub(crate) fn overlays(w: &Window, out: &mut Vec<El>) {
+pub fn overlays(w: &Window, out: &mut Vec<El>) {
     profile_editor::overlays(w, out);
     profile_full::overlays(w, out);
     out.extend(accounts::dialog(w));

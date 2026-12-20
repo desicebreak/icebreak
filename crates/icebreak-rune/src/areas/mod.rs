@@ -3,5 +3,4 @@
 //! people, calls, server_admin, settings, composer, nav, timeline.
 
 pub(crate) mod nav;
-pub(crate) mod settings;
 pub(crate) mod timeline;

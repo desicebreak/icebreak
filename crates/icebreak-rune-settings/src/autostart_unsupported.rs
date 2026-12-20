@@ -7,11 +7,11 @@ use icebreak_core::desktop::Autostart;
 use icebreak_rune_kit::window::Window;
 
 impl Window {
-    pub(crate) fn read_autostart(&mut self) -> Option<Autostart> {
+    pub fn read_autostart(&mut self) -> Option<Autostart> {
         None
     }
 
-    pub(crate) fn change_autostart(&mut self, _mode: Autostart) {}
+    pub fn change_autostart(&mut self, _mode: Autostart) {}
 
-    pub(crate) fn refresh_autostart(&mut self) {}
+    pub fn refresh_autostart(&mut self) {}
 }

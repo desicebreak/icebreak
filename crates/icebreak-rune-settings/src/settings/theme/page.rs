@@ -35,7 +35,7 @@ const TABS: [Tab; 4] = [
     Tab::Create,
 ];
 
-pub(in crate::areas::settings::settings) fn page(w: &Window) -> El {
+pub(in crate::settings) fn page(w: &Window) -> El {
     let ui = &w.areas.themes;
     let mut page = col().w_full().gap(16.0).child(form::note(
         w,
@@ -473,7 +473,7 @@ fn trial_banner(w: &Window, trial: &Trial) -> El {
 
 /// Counts the trial down a second at a time, and ends it when it's up.
 /// True when the view changed.
-pub(crate) fn sync(w: &mut Window, tx: &mut Tx) -> bool {
+pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     let Some(trial) = &w.areas.themes.trial else {
         return false;
     };

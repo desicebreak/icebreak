@@ -2,7 +2,7 @@
 //! with Discord linked the soundboard's volume and entrance sounds.
 
 mod board;
-pub(crate) mod custom;
+pub mod custom;
 mod streamer;
 
 use self::custom::WindowCustomSounds;
@@ -83,7 +83,7 @@ fn select(w: &mut Window, slot: SoundSlot, choice: Choice) {
 }
 
 /// Hands the call tones' files to the ringer while the custom set is on.
-pub(crate) fn apply_rings(w: &Window) {
+pub fn apply_rings(w: &Window) {
     let custom = w.prefs.sounds.custom_sound_set;
     ring::set_custom(Tone::ALL.map(|tone| {
         let slot = match tone {

@@ -7,7 +7,7 @@ use rune::{El, col, text};
 use super::super::toggle_row;
 use icebreak_rune_kit::{look::type_, window::Window};
 
-pub(in crate::areas::settings::settings) fn streamer_page(w: &Window) -> El {
+pub(in crate::settings) fn streamer_page(w: &Window) -> El {
     let s = &w.prefs.streamer;
     let sharing = w.client.state().voice.sharing.is_some();
     let active = s.active(sharing);

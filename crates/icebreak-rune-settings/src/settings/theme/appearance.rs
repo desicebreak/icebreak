@@ -2,7 +2,7 @@
 //! Browse themes, Import and New theme), the font, text, menus, the
 //! sidebar and people's profiles.
 
-use crate::areas::settings::settings::WindowSettings2;
+use crate::settings::WindowSettings2;
 use std::path::PathBuf;
 
 use icebreak_core::i18n::{fill, tr};
@@ -40,7 +40,7 @@ pub(super) fn note(w: &Window) -> Option<El> {
     )
 }
 
-pub(in crate::areas::settings::settings) fn page(w: &Window) -> El {
+pub(in crate::settings) fn page(w: &Window) -> El {
     let mut page = col().w_full().gap(14.0);
     if let Some(note) = note(w) {
         page = page.child(note);

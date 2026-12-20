@@ -7,7 +7,7 @@
 //! window the switch isn't offered; the uninstaller gives the links back with
 //! no window through [`release`].
 
-use crate::areas::settings::settings::desktop::WindowSettingsDesktop;
+use crate::settings::desktop::WindowSettingsDesktop;
 use std::{fmt::Write as _, path::Path};
 
 use rune::{AppHandle, UrlSchemeRestore, UrlSchemeRestoreToken};
@@ -16,13 +16,13 @@ use icebreak_rune_kit::window::Window;
 
 /// What the switch claims: Discord's links, and Icebreak's own, which
 /// another app may have been chosen for.
-pub(crate) const SCHEMES: [&str; 2] = ["discord", "icebreak"];
+pub const SCHEMES: [&str; 2] = ["discord", "icebreak"];
 
 /// In the data folder: each claimed scheme, a space and what Rune keeps to
 /// give its previous handler back.
-pub(crate) const KEPT: &str = "url-scheme-previous";
+pub const KEPT: &str = "url-scheme-previous";
 
-pub(crate) trait WindowDesktopScheme {
+pub trait WindowDesktopScheme {
     /// Reads whether Discord's links open here, which the system answers on
     /// a thread of its own; Settings shows it once it has.
     fn read_discord_links(&mut self);
@@ -120,7 +120,7 @@ async fn give_back(handle: &AppHandle<Window>, root: &Path) {
     }
 }
 
-pub(crate) fn read_kept(root: &Path) -> Vec<(String, UrlSchemeRestoreToken)> {
+pub fn read_kept(root: &Path) -> Vec<(String, UrlSchemeRestoreToken)> {
     std::fs::read_to_string(root.join(KEPT)).map_or_else(|_| Vec::new(), |text| parse_kept(&text))
 }
 
@@ -148,7 +148,7 @@ fn kept_text(kept: &[(String, UrlSchemeRestoreToken)]) -> String {
     text
 }
 
-pub(crate) trait AroundDesktopScheme {
+pub trait AroundDesktopScheme {
     /// Whether Discord's links open here, as the system last said; none
     /// until it has, and where they can't.
     fn discord_links(&self) -> Option<bool>;

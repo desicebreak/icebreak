@@ -2,16 +2,16 @@
 //! Persists window preferences to `layout.toml` via `Prefs` and dispatches
 //! core preference and voice-device actions immediately.
 
-use crate::areas::settings::settings::desktop::WindowSettingsDesktop;
+use crate::settings::desktop::WindowSettingsDesktop;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::WindowPlugins;
 mod about;
 mod accessibility;
-pub(crate) mod account;
+pub mod account;
 mod advanced;
 mod catalog;
-pub(crate) mod connected_apps;
-pub(crate) mod desktop;
+pub mod connected_apps;
+pub mod desktop;
 mod discord;
 mod form;
 mod games;
@@ -21,31 +21,31 @@ mod pages;
 mod picking;
 #[cfg(feature = "plugins")]
 mod plugins;
-pub(crate) mod profiles;
+pub mod profiles;
 mod restore;
 mod search;
-pub(crate) mod sounds;
+pub mod sounds;
 mod theme;
 mod voice;
 
 use icebreak_core::{application::Action, i18n::tr};
 use rune::{El, ScrollSpec, Tx, col, el, row, text};
 
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 pub use catalog::Key;
 pub use catalog::Tab;
-#[cfg(test)]
-pub(crate) use icebreak_rune_kit::ui::settings::theme_look;
-pub(crate) use sounds::apply_rings;
-#[cfg(test)]
-pub(crate) use theme::Packaged;
-pub(crate) use theme::turn_off as turn_off_theme;
+#[cfg(any(test, feature = "testing"))]
+pub use icebreak_rune_kit::ui::settings::theme_look;
+pub use sounds::apply_rings;
+#[cfg(any(test, feature = "testing"))]
+pub use theme::Packaged;
+pub use theme::turn_off as turn_off_theme;
 
 pub use icebreak_rune_kit::ui::settings::Section;
 use icebreak_rune_kit::widgets::{Kind, button, line};
 use icebreak_rune_kit::{look::type_, window::Window};
 
-pub(crate) trait WindowSettings {
+pub trait WindowSettings {
     fn show_settings(&mut self);
     fn toggle_settings(&mut self);
 }
@@ -68,12 +68,12 @@ impl WindowSettings for Window {
 
 /// Settings, open on `section`: the hook the areas below Settings open it
 /// with (`Window::open_settings_on`).
-pub(crate) fn open_on(w: &mut Window, section: Section) {
+pub fn open_on(w: &mut Window, section: Section) {
     w.show_settings();
     w.show_section(section);
 }
 
-pub(crate) trait WindowSettings2 {
+pub trait WindowSettings2 {
     /// Shows `section`, as its row in the list does: what it reads as it
     /// opens is read again.
     fn show_section(&mut self, section: Section);
@@ -101,18 +101,18 @@ impl WindowSettings2 for Window {
 
 /// What Settings keeps that the core and the desktop take as the window
 /// opens, past Voice's own.
-pub(crate) fn apply(prefs: &icebreak_rune_kit::prefs::Prefs) {
+pub fn apply(prefs: &icebreak_rune_kit::prefs::Prefs) {
     games::apply(prefs);
     language_time::apply_clock(prefs);
 }
 
 /// Settings' work each frame: Voice's meter and camera while it shows,
 /// gone once it doesn't.
-pub(crate) fn sync(w: &mut Window, tx: &mut Tx) -> bool {
+pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     voice::sync(w, tx)
 }
 
-pub(crate) fn picked(w: &mut Window, purpose: picking::Purpose, paths: &[std::path::PathBuf]) {
+pub fn picked(w: &mut Window, purpose: picking::Purpose, paths: &[std::path::PathBuf]) {
     use picking::Purpose;
     match purpose {
         Purpose::Game | Purpose::NeverGame => {
@@ -329,6 +329,6 @@ pub(super) fn toggle_row(
 
 /// The theme pages' work each frame: the editor's colours as typed, and a
 /// theme on trial counting down.
-pub(crate) fn themes_sync(w: &mut Window, tx: &mut Tx) -> bool {
+pub fn themes_sync(w: &mut Window, tx: &mut Tx) -> bool {
     theme::sync(w, tx)
 }
