@@ -62,6 +62,7 @@ fn decode_kept_lottie(
             plays: 0,
             file: AnimationFile::of(data, kept),
             format: AnimationFormat::Lottie,
+            decoder: FrameDecoder(animation_frames),
         }),
     })
 }
@@ -115,6 +116,7 @@ fn decode_kept_picture(
         picture.rgba = Pixels(Storage::Icon(Box::new(Icon {
             source: std::sync::Mutex::new(source),
             full: std::sync::OnceLock::new(),
+            restore: restore_icon,
         })));
         return Some(picture);
     }
@@ -268,6 +270,7 @@ fn decode_animation(
             },
             file: AnimationFile::of(data, kept),
             format,
+            decoder: FrameDecoder(animation_frames),
         }),
     })
 }
@@ -452,6 +455,73 @@ pub fn fit(width: u32, height: u32, max_width: u32, max_height: u32) -> (u32, u3
     );
     let side = |side: u32| ((f64::from(side) * scale).round() as u32).max(1);
     (side(width), side(height))
+}
+
+/// A video's animation, whose frames show for `delays`: `data`, read from
+/// `kept` when that's its file.
+#[cfg(feature = "discord")]
+pub(crate) fn video_animation(
+    data: &[u8],
+    kept: Option<&std::path::Path>,
+    delays: Vec<u32>,
+) -> Animation {
+    Animation {
+        delays,
+        plays: 0,
+        file: AnimationFile::of(data, kept),
+        format: AnimationFormat::Video,
+        decoder: FrameDecoder(animation_frames),
+    }
+}
+
+/// An icon's pixels again, from the PNG [`Icon`] kept.
+#[cfg(feature = "discord")]
+fn restore_icon(png: &[u8]) -> Option<Pixels> {
+    decode_picture(png, ICON_SIDE, ICON_SIDE).map(|picture| picture.rgba)
+}
+
+/// An animation's frames from the first, as RGBA at `width` by `height`, each
+/// decoded as it's taken: what [`FrameDecoder`] hands every animation these
+/// decoders make.
+pub(crate) fn animation_frames(
+    format: AnimationFormat,
+    file: AnimationReader,
+    width: u32,
+    height: u32,
+) -> Box<dyn Iterator<Item = Vec<u8>>> {
+    match format {
+        #[cfg(feature = "discord")]
+        AnimationFormat::Lottie => {
+            let frames = match file {
+                // The JSON held already, rather than a copy of it.
+                AnimationReader::Memory(data) => {
+                    crate::lottie::Frames::new(data.get_ref(), width, height)
+                }
+                file => {
+                    use std::io::Read;
+                    let mut data = Vec::new();
+                    file.take(crate::lottie::MAX_BYTES as u64 + 1)
+                        .read_to_end(&mut data)
+                        .ok()
+                        .and_then(|_| crate::lottie::Frames::new(&data, width, height))
+                }
+            };
+            match frames {
+                Some(frames) => Box::new(frames),
+                None => Box::new(std::iter::empty()),
+            }
+        }
+        #[cfg(feature = "discord")]
+        AnimationFormat::Video => crate::video::frames(file, width, height),
+        format => match image_frames(file, format) {
+            Some((_, frames)) => Box::new(
+                frames
+                    .map_while(Result::ok)
+                    .map(move |frame| shrink(frame.into_buffer(), width, height)),
+            ),
+            None => Box::new(std::iter::empty()),
+        },
+    }
 }
 
 #[cfg(test)]

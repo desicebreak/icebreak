@@ -30,7 +30,7 @@ use crate::{
     camera::{self, Opening},
     matrix_video::{Filming, Watching},
     session::SessionLease,
-    voice::{CameraPhase, Chosen, Command, Participant, Phase, State, devices, said},
+    voice::{CameraPhase, Chosen, Command, Participant, Phase, ShareAudio, State, devices, said},
 };
 
 /// The MatrixRTC slot every Icebreak voice channel uses.

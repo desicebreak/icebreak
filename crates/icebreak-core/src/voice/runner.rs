@@ -13,7 +13,9 @@ use tokio::sync::{mpsc, watch};
 
 #[cfg(test)]
 use super::Resolution;
-use super::{Command, Devices, Phase, PlaybackApp, State, StreamAudio, StreamQuality, said};
+use super::{
+    Command, Devices, Phase, PlaybackApp, ShareAudio, State, StreamAudio, StreamQuality, said,
+};
 #[cfg(feature = "matrix")]
 use crate::session::SessionLease;
 

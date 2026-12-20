@@ -9,3 +9,22 @@ mod types;
 pub(crate) use runner::{Calls, Chosen, devices, trim_after_call};
 pub use runner::{Controller, DEVICES, list_devices};
 pub use types::*;
+
+/// Sharing sound with a stream, which asks the system what a window is.
+pub trait ShareAudio {
+    /// Shares `audio` with the stream from now on: a window's application
+    /// is remembered by its program, where the system names it.
+    fn share_audio(&mut self, audio: StreamAudio);
+}
+
+impl ShareAudio for State {
+    fn share_audio(&mut self, audio: StreamAudio) {
+        let program = match audio {
+            StreamAudio::Window(window) => {
+                crate::audio_io::window_programs(&[window]).pop().flatten()
+            }
+            _ => None,
+        };
+        self.share_audio_of(audio, program);
+    }
+}

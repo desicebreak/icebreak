@@ -26,8 +26,9 @@ use crate::{
     soundboard::Soundboard,
     stream_worker::{self, Report, Worker},
     voice::{
-        CameraPhase, Chosen, Command, Link, LinkStats, Participant, Phase, Quality, SharePhase,
-        Sharing, State, StreamQuality, StreamStats, WatchStats, Watching, devices, said,
+        CameraPhase, Chosen, Command, Link, LinkStats, Participant, Phase, Quality, ShareAudio,
+        SharePhase, Sharing, State, StreamQuality, StreamStats, WatchStats, Watching, devices,
+        said,
     },
 };
 

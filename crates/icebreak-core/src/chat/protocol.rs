@@ -2288,15 +2288,6 @@ pub enum MemberChange {
     Move(Option<String>),
 }
 
-/// How long a Discord DM, server, channel or category stays muted.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Muting {
-    Off,
-    Minutes(u32),
-    /// Until it's unmuted.
-    Always,
-}
-
 /// Who carries out a command.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Route {

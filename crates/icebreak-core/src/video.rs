@@ -12,7 +12,7 @@ use std::{
 use anyhow::{Context, Result, bail};
 
 pub use crate::chat::fit;
-use crate::chat::{Animation, AnimationReader, Picture, Pixels};
+use crate::chat::{AnimationReader, Picture, Pixels};
 
 #[repr(C)]
 struct Raw {
@@ -382,7 +382,7 @@ pub(crate) fn decode_kept_animation(
         _ => delay,
     });
     let rgba = first?;
-    let animation = (delays.len() > 1).then(|| Animation::video(data, kept, delays));
+    let animation = (delays.len() > 1).then(|| crate::chat::video_animation(data, kept, delays));
     Some(Picture {
         width,
         height,

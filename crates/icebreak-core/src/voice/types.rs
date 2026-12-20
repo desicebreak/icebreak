@@ -421,19 +421,14 @@ impl State {
         self.phase != Phase::Disconnected
     }
 
-    /// Shares `audio` with the stream from now on: a window's application
-    /// is remembered by its program, where the system names it.
-    pub(crate) fn share_audio(&mut self, audio: StreamAudio) {
+    /// Shares `audio` with the stream from now on, remembering a window's
+    /// application by its `program`, where the system names it.
+    pub fn share_audio_of(&mut self, audio: StreamAudio, program: Option<String>) {
         self.stream_audio = audio;
-        self.stream_app = match self.stream_audio {
-            StreamAudio::Window(window) => {
-                crate::audio_io::window_programs(&[window]).pop().flatten()
-            }
-            _ => None,
-        };
+        self.stream_app = program;
     }
 
-    pub(crate) fn disconnected(&mut self) {
+    pub fn disconnected(&mut self) {
         self.phase = Phase::Disconnected;
         self.room = None;
         self.participants.clear();

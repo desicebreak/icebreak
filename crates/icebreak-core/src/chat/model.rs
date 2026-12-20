@@ -4,8 +4,6 @@ use std::{fmt::Write as _, num::NonZeroU64, path::PathBuf, sync::Arc};
 
 use crate::network::{Capabilities, Network};
 
-use super::{decode::*, protocol::*};
-
 /// The text limit Icebreak enforces before queueing a message or an edit.
 pub const MAX_MESSAGE_BYTES: usize = 16_000;
 /// Larger downloads only get a file card, never an inline preview.
@@ -797,6 +795,15 @@ pub struct ServerNotifications {
     /// Its channel list shows every channel, not only those this account
     /// follows; none where it can't choose, outside a Community server.
     pub show_all: Option<bool>,
+}
+
+/// How long a Discord DM, server, channel or category stays muted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Muting {
+    Off,
+    Minutes(u32),
+    /// Until it's unmuted.
+    Always,
 }
 
 /// A change to a Discord server's, channel's or category's notification
@@ -1691,9 +1698,9 @@ pub struct Picture {
 /// ([`set_pixel_buffers`]), they're made in one, in its format, which it shows
 /// without a copy; until then, and without a UI, they're a plain vector of
 /// straight RGBA. Anything leaving Icebreak takes [`Pixels::straight_rgba`].
-pub struct Pixels(pub(super) Storage);
+pub struct Pixels(pub Storage);
 
-pub(super) enum Storage {
+pub enum Storage {
     Ready(Box<dyn PixelBuffer>),
     #[cfg(feature = "discord")]
     Icon(Box<Icon>),
@@ -1703,15 +1710,17 @@ pub(super) enum Storage {
 /// its first fit the decoded pixels. A second size, a profile colour or
 /// a full-size view promotes it to a permanent full-size buffer instead.
 #[cfg(feature = "discord")]
-pub(super) struct Icon {
-    pub(super) source: std::sync::Mutex<IconSource>,
-    pub(super) full: std::sync::OnceLock<Pixels>,
+pub struct Icon {
+    pub source: std::sync::Mutex<IconSource>,
+    pub full: std::sync::OnceLock<Pixels>,
+    /// Decodes the icon's PNG again, as the decoder that kept it does.
+    pub restore: fn(&[u8]) -> Option<Pixels>,
 }
 
 #[cfg(feature = "discord")]
-pub(super) struct IconSource {
-    pub(super) first: Option<Pixels>,
-    pub(super) png: Box<[u8]>,
+pub struct IconSource {
+    pub first: Option<Pixels>,
+    pub png: Box<[u8]>,
 }
 
 #[cfg(feature = "discord")]
@@ -1723,9 +1732,7 @@ impl Icon {
             source.first.take().unwrap_or_else(|| {
                 // The very same immutable, size-checked 128 px PNG already
                 // decoded on the worker. No disk or network access here.
-                decode_picture(&png, ICON_SIDE, ICON_SIDE)
-                    .expect("previously decoded icon")
-                    .rgba
+                (self.restore)(&png).expect("previously decoded icon")
             })
         })
     }
@@ -1831,14 +1838,42 @@ pub struct Animation {
     /// How many times its file says it plays, before holding its last frame;
     /// 0 for ever.
     pub plays: u32,
-    pub(super) file: AnimationFile,
-    pub(super) format: AnimationFormat,
+    pub file: AnimationFile,
+    pub format: AnimationFormat,
+    /// Decodes its frames, as the code that made it does.
+    pub decoder: FrameDecoder,
 }
+
+/// Reads an animation's frames from the start, as RGBA at `width` by `height`,
+/// each decoded as it's taken.
+pub type DecodeFrames =
+    fn(AnimationFormat, AnimationReader, u32, u32) -> Box<dyn Iterator<Item = Vec<u8>>>;
+
+/// The function that decodes an animation's frames. The pictures are made by
+/// the decoders, which know the formats; this crate only holds the animation.
+#[derive(Clone, Copy)]
+pub struct FrameDecoder(pub DecodeFrames);
+
+impl std::fmt::Debug for FrameDecoder {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("FrameDecoder")
+    }
+}
+
+// What decodes an animation follows from its format, so two animations of
+// one file are equal whichever function they hold.
+impl PartialEq for FrameDecoder {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for FrameDecoder {}
 
 /// Where an animation's file is: in memory, or on disk, where Icebreak keeps
 /// the pictures it downloaded, and where it takes no memory.
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum AnimationFile {
+pub enum AnimationFile {
     Memory(Arc<[u8]>),
     Disk(PathBuf),
     /// As Discord's cache keeps it, perhaps encrypted.
@@ -1848,7 +1883,7 @@ pub(super) enum AnimationFile {
 
 impl AnimationFile {
     /// `data`, or `kept` when that's its file.
-    pub(super) fn of(data: &[u8], kept: Option<&std::path::Path>) -> Self {
+    pub fn of(data: &[u8], kept: Option<&std::path::Path>) -> Self {
         kept.map_or_else(
             || Self::Memory(Arc::from(data)),
             |file| Self::Disk(file.to_owned()),
@@ -1873,7 +1908,7 @@ impl AnimationFile {
 }
 
 /// An animation's file, read from the start.
-pub(crate) enum AnimationReader {
+pub enum AnimationReader {
     Memory(std::io::Cursor<Arc<[u8]>>),
     Disk(std::io::BufReader<std::fs::File>),
     #[cfg(feature = "discord")]
@@ -1923,7 +1958,7 @@ impl std::io::Seek for AnimationReader {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum AnimationFormat {
+pub enum AnimationFormat {
     Gif,
     Png,
     WebP,
@@ -1944,39 +1979,7 @@ impl Picture {
         let Some(file) = animation.file.open() else {
             return Box::new(std::iter::empty());
         };
-        let frames: Box<dyn Iterator<Item = Vec<u8>>> = match animation.format {
-            #[cfg(feature = "discord")]
-            AnimationFormat::Lottie => {
-                let frames = match file {
-                    // The JSON held already, rather than a copy of it.
-                    AnimationReader::Memory(data) => {
-                        crate::lottie::Frames::new(data.get_ref(), width, height)
-                    }
-                    file => {
-                        use std::io::Read;
-                        let mut data = Vec::new();
-                        file.take(crate::lottie::MAX_BYTES as u64 + 1)
-                            .read_to_end(&mut data)
-                            .ok()
-                            .and_then(|_| crate::lottie::Frames::new(&data, width, height))
-                    }
-                };
-                match frames {
-                    Some(frames) => Box::new(frames),
-                    None => Box::new(std::iter::empty()),
-                }
-            }
-            #[cfg(feature = "discord")]
-            AnimationFormat::Video => crate::video::frames(file, width, height),
-            format => match image_frames(file, format) {
-                Some((_, frames)) => Box::new(
-                    frames
-                        .map_while(Result::ok)
-                        .map(move |frame| shrink(frame.into_buffer(), width, height)),
-                ),
-                None => Box::new(std::iter::empty()),
-            },
-        };
+        let frames = (animation.decoder.0)(animation.format, file, width, height);
         Box::new(frames.take(animation.delays.len()))
     }
 
@@ -2764,20 +2767,6 @@ pub fn sort_members(members: &mut [ChatMember]) {
             .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
             .then_with(|| a.id.cmp(&b.id))
     });
-}
-
-#[cfg(feature = "discord")]
-impl Animation {
-    /// A video's, whose frames show for `delays`: `data`, read from `kept`
-    /// when that's its file.
-    pub(crate) fn video(data: &[u8], kept: Option<&std::path::Path>, delays: Vec<u32>) -> Self {
-        Self {
-            delays,
-            plays: 0,
-            file: AnimationFile::of(data, kept),
-            format: AnimationFormat::Video,
-        }
-    }
 }
 
 /// The first line of a Markdown body as plain text, for reply quotes.
