@@ -2075,10 +2075,6 @@ msgstr "Cores e efeitos não aparecem em servidores e podem parecer diferentes n
 msgid "Colours, fonts, shapes and spacing only: no theme animation, effect or motion."
 msgstr "Cores, fontes, formas e espaçamento apenas: sem animações, efeitos ou movimento."
 
-#: crates/icebreak-rune/src/view/settings/catalog/table.rs
-msgid "Colours, language labels and a Copy button on code; diagrams in mermaid blocks; math in math blocks and between $$."
-msgstr ""
-
 #: crates/icebreak-rune/src/view/server_settings/template.rs
 msgid "Community Template"
 msgstr "Modelo da comunidade"
@@ -2860,7 +2856,7 @@ msgid "Discord shows"
 msgstr "Discord mostra"
 
 #: crates/icebreak-rune/src/view/settings/catalog/table.rs
-msgid "Discord shows all of it as the text typed. Off shows code as Discord does."
+msgid "Discord shows all of it as the text typed. Off shows messages as Discord does."
 msgstr ""
 
 #: crates/icebreak-rune/src/view/chrome/composer.rs
@@ -7769,6 +7765,10 @@ msgstr "Exibindo {} membros"
 msgid "Showing {}, an installed theme. Choose one above, or manage it in Themes."
 msgstr "Exibindo {}, um tema instalado. Escolha um acima ou gerencie no Temas."
 
+#: crates/icebreak-rune/src/view/chrome/extras_hint.rs
+msgid "Shows as plain text in Discord's app"
+msgstr ""
+
 #: crates/icebreak-rune/src/view/settings/catalog/table.rs
 msgid "Shows your own stream's preview at its resolution and frame rate."
 msgstr "Mostra a prévia do seu próprio stream na resolução e taxa de quadros."
@@ -8276,6 +8276,10 @@ msgstr "Idioma do sistema"
 #: crates/icebreak-rune/src/view/server_settings/general.rs
 msgid "SYSTEM MESSAGES CHANNEL"
 msgstr "Canal de mensagens do sistema"
+
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Tables, task lists and colour swatches; colours, language labels and a Copy button on code; diagrams in mermaid blocks; math in math blocks and between $$."
+msgstr ""
 
 #: crates/icebreak-rune/src/view/forum/post_form.rs
 msgid "TAGS"

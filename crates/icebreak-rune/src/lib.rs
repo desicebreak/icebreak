@@ -27,8 +27,8 @@ mod fonts;
 mod idle;
 #[cfg(desktop)]
 mod instance;
-mod legacy;
 mod keybinds;
+mod legacy;
 mod links;
 mod lists;
 mod look;

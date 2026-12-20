@@ -2075,10 +2075,6 @@ msgstr "Les couleurs et les effets ne s'affichent pas sur les serveurs et peuven
 msgid "Colours, fonts, shapes and spacing only: no theme animation, effect or motion."
 msgstr "Couleurs, polices, formes et espacements seulement : aucune animation, aucun effet ni mouvement de thème."
 
-#: crates/icebreak-rune/src/view/settings/catalog/table.rs
-msgid "Colours, language labels and a Copy button on code; diagrams in mermaid blocks; math in math blocks and between $$."
-msgstr ""
-
 #: crates/icebreak-rune/src/view/server_settings/template.rs
 msgid "Community Template"
 msgstr "Modèle communautaire"
@@ -2860,7 +2856,7 @@ msgid "Discord shows"
 msgstr "Discord affiche"
 
 #: crates/icebreak-rune/src/view/settings/catalog/table.rs
-msgid "Discord shows all of it as the text typed. Off shows code as Discord does."
+msgid "Discord shows all of it as the text typed. Off shows messages as Discord does."
 msgstr ""
 
 #: crates/icebreak-rune/src/view/chrome/composer.rs
@@ -7769,6 +7765,10 @@ msgstr "{} membres affichés"
 msgid "Showing {}, an installed theme. Choose one above, or manage it in Themes."
 msgstr "{} est affiché, un thème installé. Choisissez-en un ci-dessus ou gérez-le dans Thèmes."
 
+#: crates/icebreak-rune/src/view/chrome/extras_hint.rs
+msgid "Shows as plain text in Discord's app"
+msgstr ""
+
 #: crates/icebreak-rune/src/view/settings/catalog/table.rs
 msgid "Shows your own stream's preview at its resolution and frame rate."
 msgstr "Affiche l'aperçu de votre stream à sa résolution et sa fréquence d'images."
@@ -8276,6 +8276,10 @@ msgstr "Langue du système"
 #: crates/icebreak-rune/src/view/server_settings/general.rs
 msgid "SYSTEM MESSAGES CHANNEL"
 msgstr "SALON DES MESSAGES SYSTÈME"
+
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Tables, task lists and colour swatches; colours, language labels and a Copy button on code; diagrams in mermaid blocks; math in math blocks and between $$."
+msgstr ""
 
 #: crates/icebreak-rune/src/view/forum/post_form.rs
 msgid "TAGS"

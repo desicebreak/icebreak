@@ -2073,10 +2073,6 @@ msgstr "颜色和效果在服务器中不会显示，且在 Discord 中可能显
 msgid "Colours, fonts, shapes and spacing only: no theme animation, effect or motion."
 msgstr "颜色、字体、形状和间距：不包含主题动画、特效或运动"
 
-#: crates/icebreak-rune/src/view/settings/catalog/table.rs
-msgid "Colours, language labels and a Copy button on code; diagrams in mermaid blocks; math in math blocks and between $$."
-msgstr ""
-
 #: crates/icebreak-rune/src/view/server_settings/template.rs
 msgid "Community Template"
 msgstr "社区模板"
@@ -2858,7 +2854,7 @@ msgid "Discord shows"
 msgstr "仅 Discord 显示"
 
 #: crates/icebreak-rune/src/view/settings/catalog/table.rs
-msgid "Discord shows all of it as the text typed. Off shows code as Discord does."
+msgid "Discord shows all of it as the text typed. Off shows messages as Discord does."
 msgstr ""
 
 #: crates/icebreak-rune/src/view/chrome/composer.rs
@@ -7764,6 +7760,10 @@ msgstr "显示 {} 名成员"
 msgid "Showing {}, an installed theme. Choose one above, or manage it in Themes."
 msgstr "当前显示 {}, 一个已安装的主题。选择上方的某个主题，或在主题中管理它"
 
+#: crates/icebreak-rune/src/view/chrome/extras_hint.rs
+msgid "Shows as plain text in Discord's app"
+msgstr ""
+
 #: crates/icebreak-rune/src/view/settings/catalog/table.rs
 msgid "Shows your own stream's preview at its resolution and frame rate."
 msgstr "以实际分辨率和帧率显示你的直播预览"
@@ -8271,6 +8271,10 @@ msgstr "系统语言"
 #: crates/icebreak-rune/src/view/server_settings/general.rs
 msgid "SYSTEM MESSAGES CHANNEL"
 msgstr "系统消息频道"
+
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Tables, task lists and colour swatches; colours, language labels and a Copy button on code; diagrams in mermaid blocks; math in math blocks and between $$."
+msgstr ""
 
 #: crates/icebreak-rune/src/view/forum/post_form.rs
 msgid "TAGS"

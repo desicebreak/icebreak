@@ -2073,10 +2073,6 @@ msgstr "Màu sắc và hiệu ứng không hiển thị trên các server, và c
 msgid "Colours, fonts, shapes and spacing only: no theme animation, effect or motion."
 msgstr "Màu sắc, font, hình dạng và khoảng cách chỉ: không có hiệu ứng, chuyển động hay hoạt động chủ đề."
 
-#: crates/icebreak-rune/src/view/settings/catalog/table.rs
-msgid "Colours, language labels and a Copy button on code; diagrams in mermaid blocks; math in math blocks and between $$."
-msgstr ""
-
 #: crates/icebreak-rune/src/view/server_settings/template.rs
 msgid "Community Template"
 msgstr "Mẫu cộng đồng"
@@ -2858,7 +2854,7 @@ msgid "Discord shows"
 msgstr "Hiển thị trên Discord"
 
 #: crates/icebreak-rune/src/view/settings/catalog/table.rs
-msgid "Discord shows all of it as the text typed. Off shows code as Discord does."
+msgid "Discord shows all of it as the text typed. Off shows messages as Discord does."
 msgstr ""
 
 #: crates/icebreak-rune/src/view/chrome/composer.rs
@@ -7764,6 +7760,10 @@ msgstr "Đang hiển thị {} thành viên"
 msgid "Showing {}, an installed theme. Choose one above, or manage it in Themes."
 msgstr "Đang hiển thị {}, một chủ đề đã cài đặt. Chọn một trên đây, hoặc quản lý ở Chủ đề."
 
+#: crates/icebreak-rune/src/view/chrome/extras_hint.rs
+msgid "Shows as plain text in Discord's app"
+msgstr ""
+
 #: crates/icebreak-rune/src/view/settings/catalog/table.rs
 msgid "Shows your own stream's preview at its resolution and frame rate."
 msgstr "Hiển thị trước mắt dòng stream của bạn ở độ phân giải và tần số khung hình của nó"
@@ -8271,6 +8271,10 @@ msgstr "Ngôn ngữ hệ thống"
 #: crates/icebreak-rune/src/view/server_settings/general.rs
 msgid "SYSTEM MESSAGES CHANNEL"
 msgstr "Kênh Tin Nhắn Hệ Thống"
+
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Tables, task lists and colour swatches; colours, language labels and a Copy button on code; diagrams in mermaid blocks; math in math blocks and between $$."
+msgstr ""
 
 #: crates/icebreak-rune/src/view/forum/post_form.rs
 msgid "TAGS"

@@ -2077,10 +2077,6 @@ msgstr "Barvy a efekty se nezobrazují v serverech a mohou vypadat jinak v Disco
 msgid "Colours, fonts, shapes and spacing only: no theme animation, effect or motion."
 msgstr "Barvy, písma, tvar a vzdálenost pouze: žádné tématické animace, efekty nebo pohyb."
 
-#: crates/icebreak-rune/src/view/settings/catalog/table.rs
-msgid "Colours, language labels and a Copy button on code; diagrams in mermaid blocks; math in math blocks and between $$."
-msgstr ""
-
 #: crates/icebreak-rune/src/view/server_settings/template.rs
 msgid "Community Template"
 msgstr "Šablona komunity"
@@ -2862,7 +2858,7 @@ msgid "Discord shows"
 msgstr "Discord zobrazuje"
 
 #: crates/icebreak-rune/src/view/settings/catalog/table.rs
-msgid "Discord shows all of it as the text typed. Off shows code as Discord does."
+msgid "Discord shows all of it as the text typed. Off shows messages as Discord does."
 msgstr ""
 
 #: crates/icebreak-rune/src/view/chrome/composer.rs
@@ -7774,6 +7770,10 @@ msgstr "Zobrazováno {} členů"
 msgid "Showing {}, an installed theme. Choose one above, or manage it in Themes."
 msgstr "Zobrazuje se {}, nainstalované téma. Vyberte jedno z výše uvedených nebo jej spravte v Tématu."
 
+#: crates/icebreak-rune/src/view/chrome/extras_hint.rs
+msgid "Shows as plain text in Discord's app"
+msgstr ""
+
 #: crates/icebreak-rune/src/view/settings/catalog/table.rs
 msgid "Shows your own stream's preview at its resolution and frame rate."
 msgstr "Zobrazí přehled svého streamu v jeho rozlišení a rámci."
@@ -8281,6 +8281,10 @@ msgstr "Jazyk systému"
 #: crates/icebreak-rune/src/view/server_settings/general.rs
 msgid "SYSTEM MESSAGES CHANNEL"
 msgstr "Kanál systémových zpráv"
+
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Tables, task lists and colour swatches; colours, language labels and a Copy button on code; diagrams in mermaid blocks; math in math blocks and between $$."
+msgstr ""
 
 #: crates/icebreak-rune/src/view/forum/post_form.rs
 msgid "TAGS"
