@@ -279,7 +279,7 @@ class LoadParticipants:
                 [
                     executable,
                     "--exact",
-                    "voice::tests::load_participants",
+                    "voice::tests::participants::load_participants",
                     "--ignored",
                     "--nocapture",
                 ],
@@ -330,7 +330,7 @@ class LoadParticipants:
 
 
 class Participant:
-    """One headless person (voice::tests::stress_participant) in its own process, driven by a command file."""
+    """One headless person (voice::tests::stress::stress_participant) in its own process, driven by a command file."""
 
     def __init__(self, executable, fixture, account, index, count):
         self.account = account
@@ -342,7 +342,7 @@ class Participant:
             [
                 executable,
                 "--exact",
-                "voice::tests::stress_participant",
+                "voice::tests::stress::stress_participant",
                 "--ignored",
                 "--nocapture",
             ],

@@ -717,7 +717,7 @@ messages remain later work.
 
 ## Validation
 
-The Matrix chat integration tests in `crates/icebreak-matrix/src/chat.rs`
+The Matrix chat integration tests in `crates/icebreak-matrix/src/chat/tests.rs` and `chat/tests/`
 create disposable accounts and cover restoration, encryption and its gates,
 Spaces, Markdown, replies, reactions, edits, deletion, attachments, drafts,
 offline sending across a restart, and messages missed while a room was
