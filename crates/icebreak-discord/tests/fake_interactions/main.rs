@@ -110,6 +110,20 @@ impl Fixture {
             _ => None,
         })
         .await;
+        // The control posts Status Bot's release report right after it, in the
+        // same channel. A test that marks the channel read before the report
+        // came would find it unread again, so the fixture waits for it.
+        live_where(&mut live, |live| match live {
+            Live::Created(message)
+                if message.channel_id == deploy.channel_id
+                    && message.author_id == deploy.author_id
+                    && message.id != deploy.id =>
+            {
+                Some(())
+            }
+            _ => None,
+        })
+        .await;
         Fixture {
             _fake: fake,
             discord,
