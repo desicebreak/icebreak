@@ -4,10 +4,10 @@
 //! arrow, wherever the keys are, a field's too. Voice controls work while a
 //! dialog is open, like the account buttons; the rest wait for it.
 
-use crate::areas::composer::picker::WindowPicker;
 use crate::areas::nav::chrome::unreads::WindowChromeUnreads;
 use crate::areas::nav::inbox::WindowInbox;
 use crate::window::keys::WindowKeys;
+use icebreak_rune_composer::picker::WindowPicker;
 use std::sync::LazyLock;
 
 use icebreak_core::application::{Action, Navigation, network_link};
@@ -17,11 +17,10 @@ use serde::Deserialize;
 pub use crate::ui::shortcuts::Binding;
 pub use crate::ui::shortcuts::Shortcut;
 use crate::{
-    areas::{
-        composer::picker::PickerTab, nav::account, settings::settings::Section, timeline::header,
-    },
+    areas::{nav::account, settings::settings::Section, timeline::header},
     window::Window,
 };
+use icebreak_rune_composer::picker::PickerTab;
 
 #[derive(Deserialize)]
 struct Keymap {

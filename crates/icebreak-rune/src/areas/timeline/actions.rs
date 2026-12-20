@@ -236,10 +236,10 @@ pub fn reply(w: &Window, composer: El) -> El {
                         .grow(1.0)
                         .truncate(),
                 )
-                .child(crate::areas::composer::chrome::composer::ping_toggle(
+                .child(icebreak_rune_composer::chrome::composer::ping_toggle(
                     w, *ping,
                 ))
-                .child(crate::areas::composer::chrome::composer::cancel_reply(w)),
+                .child(icebreak_rune_composer::chrome::composer::cancel_reply(w)),
         )
         .child(composer)
 }

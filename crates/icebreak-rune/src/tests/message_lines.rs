@@ -1,8 +1,8 @@
 //! Headless tests for the lines around a message's text, its right-click
 //! menu, the reaction picker and the poll card's own state.
 
-use crate::areas::composer::picker::WindowPicker2;
 use crate::areas::timeline::message_menu::WindowMessageMenu;
+use icebreak_rune_composer::picker::WindowPicker2;
 use std::sync::Arc;
 
 use icebreak_core::{
@@ -118,7 +118,7 @@ fn add_reaction_opens_the_emoji_picker_and_a_pick_reacts() {
     settle(&mut runtime);
     runtime
         .state
-        .open_emoji_picker_for(crate::areas::composer::picker::PickerTarget::React(item));
+        .open_emoji_picker_for(icebreak_rune_composer::picker::PickerTarget::React(item));
     settle(&mut runtime);
     assert!(runtime.state.picker.open);
     assert!(shows(&runtime, "Pick an emoji to react with."));

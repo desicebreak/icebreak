@@ -27,7 +27,7 @@ const MAX_KEPT_EMOJI: usize = 120;
 const MAX_SHOWN_GIFS: usize = 48;
 const MAX_SHOWN_STICKERS: usize = 60;
 
-pub(crate) trait WindowPicker {
+pub trait WindowPicker {
     /// Open the expression picker on `tab`, requesting the tab's data from core.
     fn open_picker(&mut self, tab: PickerTab);
     /// Switch the open picker to `tab`.
@@ -331,7 +331,7 @@ pub(super) fn placeholder_box(
         )
 }
 
-pub(crate) trait WindowPicker2 {
+pub trait WindowPicker2 {
     /// Opens the emoji tab to pick the emoji a message is reacted to with,
     /// or the custom status's.
     fn open_emoji_picker_for(&mut self, target: PickerTarget);

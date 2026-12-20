@@ -199,7 +199,7 @@ fn send(w: &mut Window) {
     w.dispatch(Action::Forward(note));
 }
 
-pub(crate) trait WindowForward {
+pub trait WindowForward {
     fn sync_forward(&mut self);
 }
 

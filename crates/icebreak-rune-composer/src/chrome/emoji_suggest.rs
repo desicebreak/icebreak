@@ -18,7 +18,7 @@ const MOST: usize = 10;
 /// A suggested emoji's picture, in its slot.
 const SIDE: f32 = 20.0;
 
-pub(crate) trait WindowChromeEmojiSuggest {
+pub trait WindowChromeEmojiSuggest {
     /// The caret moved or the composer's words changed: the `:name` word at
     /// it is found, unless Escape closed its suggestions. True when what
     /// shows changed.

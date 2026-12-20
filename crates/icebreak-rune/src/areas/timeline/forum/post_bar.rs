@@ -2,7 +2,6 @@
 //! client shows it: React to post (for its first message, while that has
 //! loaded), Follow or Following, and Copy link.
 
-use crate::areas::composer::picker::WindowPicker;
 use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{Action, network_link},
@@ -10,9 +9,10 @@ use icebreak_core::{
     i18n::tr,
     network::Network,
 };
+use icebreak_rune_composer::picker::WindowPicker;
 use rune::{El, el, row, text};
 
-use crate::areas::composer::picker::PickerTab;
+use icebreak_rune_composer::picker::PickerTab;
 use icebreak_rune_kit::widgets::line;
 use icebreak_rune_kit::{look::type_, window::Window};
 

@@ -1,7 +1,7 @@
 //! GIFs tab inside the Expression Picker: search, Home (Favorites, Trending
 //! GIFs, and category cards), Trending/Search/Favorites grids, and starring.
 
-use crate::areas::composer::picker::WindowPicker;
+use crate::picker::WindowPicker;
 use icebreak_core::{
     application::{Action, AppState, GifView},
     i18n::tr,

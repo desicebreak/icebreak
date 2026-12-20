@@ -1,7 +1,7 @@
 //! Composer tools and modals: mention/channel autocomplete bar, Create Poll
 //! dialog, New DM dialog, and the quick-insert composer tools strip.
 
-use crate::areas::composer::picker::WindowPicker;
+use crate::picker::WindowPicker;
 use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{Action, POLL_HOURS, PollDraft, PollEdit, ThreadFrom},
@@ -25,7 +25,7 @@ use icebreak_rune_plugins_ui::look::Surface;
 
 const QUICK_EMOJI: &[&str] = &["👍", "❤️", "😂", "🔥", "🎉", "👀", "🙏", "✅"];
 
-pub(crate) trait WindowComposerTools {
+pub trait WindowComposerTools {
     fn sync_composer_tools(&mut self);
     fn sync_poll_draft(&mut self);
     fn sync_new_dm(&mut self);

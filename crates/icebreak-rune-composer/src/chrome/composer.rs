@@ -2,8 +2,8 @@
 //! it can't send, the reply bar, a message request's answer, and the
 //! formatting preview (docs/client/writing.md).
 
-use crate::areas::composer::chrome::emoji_suggest::WindowChromeEmojiSuggest;
-use crate::areas::composer::picker::WindowPicker;
+use crate::chrome::emoji_suggest::WindowChromeEmojiSuggest;
+use crate::picker::WindowPicker;
 use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{Action, AppState},
@@ -20,7 +20,7 @@ use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces3;
 use rune::{Align, El, col, el, row, text, text_input};
 
-use crate::areas::composer::composer_tools;
+use crate::composer_tools;
 use icebreak_rune_kit::{
     look::type_,
     widgets::{Kind, button, small_button},
@@ -29,7 +29,7 @@ use icebreak_rune_kit::{
 use icebreak_rune_plugins_ui::look::Part;
 
 /// What the composer shows for the open room .
-pub(crate) struct Look {
+pub struct Look {
     pub enabled: bool,
     pub locked: bool,
     pub hint: String,
@@ -120,7 +120,7 @@ fn placeholder(w: &Window, room: &ChatRoom) -> String {
         tr("Write a reply").to_owned()
     } else if room.read_only {
         tr("You do not have permission to send messages in this channel.").to_owned()
-    } else if let Some(command) = crate::areas::composer::commands::placeholder(w) {
+    } else if let Some(command) = crate::commands::placeholder(w) {
         command
     } else {
         match (room.direct, room.person.is_some(), room.parent.is_some()) {
@@ -242,7 +242,7 @@ fn tool(w: &Window, key: &str, label: &str, glyph: &str, lit: bool, on: bool) ->
     button
 }
 
-pub(crate) fn view(w: &Window, room: &ChatRoom) -> El {
+pub fn view(w: &Window, room: &ChatRoom) -> El {
     let look = &w.look;
     let state = w.client.state();
     let chrome = look_of(w, room);
@@ -323,14 +323,14 @@ pub(crate) fn view(w: &Window, room: &ChatRoom) -> El {
     if let Some(strip) = strip(w, &chrome) {
         frame = frame.child(strip);
     }
-    if let Some(commands) = crate::areas::composer::commands::list_bar(w) {
+    if let Some(commands) = crate::commands::list_bar(w) {
         frame = frame.child(commands);
     } else if let Some(mentions) = composer_tools::mentions_bar(w) {
         frame = frame.child(mentions);
     } else if let Some(emoji) = super::emoji_suggest::bar(w) {
         frame = frame.child(emoji);
     }
-    if let Some(pills) = crate::areas::composer::commands::pills_bar(w) {
+    if let Some(pills) = crate::commands::pills_bar(w) {
         frame = frame.child(pills);
     }
     if let Some(tools) = composer_tools::tools_bar(w) {
@@ -406,9 +406,8 @@ fn buttons(w: &Window, mut input_row: El, chrome: &Look) -> El {
     let picker = w.picker.open;
     if state.can_pick_gifs() && !w.plugin_hides(Part::ComposerGif) {
         input_row = input_row.child(
-            tool(w, "composer/gif", tr("Open GIF picker"), "GIF", false, true).on_press(
-                |w: &mut Window| w.open_picker(crate::areas::composer::picker::PickerTab::Gifs),
-            ),
+            tool(w, "composer/gif", tr("Open GIF picker"), "GIF", false, true)
+                .on_press(|w: &mut Window| w.open_picker(crate::picker::PickerTab::Gifs)),
         );
     }
     if state.can_pick_stickers() && !w.plugin_hides(Part::ComposerSticker) {
@@ -422,7 +421,7 @@ fn buttons(w: &Window, mut input_row: El, chrome: &Look) -> El {
                 true,
             )
             .on_press(|w: &mut Window| {
-                w.open_picker(crate::areas::composer::picker::PickerTab::Stickers);
+                w.open_picker(crate::picker::PickerTab::Stickers);
             }),
         );
     }
@@ -438,7 +437,7 @@ fn buttons(w: &Window, mut input_row: El, chrome: &Look) -> El {
             picker,
             true,
         )
-        .on_press(|w: &mut Window| w.open_picker(crate::areas::composer::picker::PickerTab::Emoji)),
+        .on_press(|w: &mut Window| w.open_picker(crate::picker::PickerTab::Emoji)),
     )
 }
 
@@ -472,7 +471,7 @@ fn preview(w: &Window) -> Option<El> {
 }
 
 /// The reply bar's mention toggle: `@ On` pings the person replied to.
-pub(crate) fn ping_toggle(w: &Window, ping: bool) -> El {
+pub fn ping_toggle(w: &Window, ping: bool) -> El {
     let look = &w.look;
     row()
         .key("reply/ping")
@@ -494,7 +493,7 @@ pub(crate) fn ping_toggle(w: &Window, ping: bool) -> El {
 }
 
 /// A small button that cancels the reply.
-pub(crate) fn cancel_reply(w: &Window) -> El {
+pub fn cancel_reply(w: &Window) -> El {
     small_button(
         &w.look,
         "reply/cancel",

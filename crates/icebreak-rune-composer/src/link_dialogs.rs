@@ -28,7 +28,7 @@ fn twelve(w: &Window) -> bool {
     w.twelve_hour()
 }
 
-pub(crate) trait WindowLinkDialogs {
+pub trait WindowLinkDialogs {
     /// The open dialog's picture, to ask for; and the dialogs' own state
     /// reset once none is open.
     fn sync_link_dialogs(&mut self) -> bool;

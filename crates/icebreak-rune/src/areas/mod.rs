@@ -2,7 +2,6 @@
 //! imports only the kit and the groups below it, in this order: plugins_ui,
 //! people, calls, server_admin, settings, composer, nav, timeline.
 
-pub(crate) mod composer;
 pub(crate) mod nav;
 pub(crate) mod server_admin;
 pub(crate) mod settings;

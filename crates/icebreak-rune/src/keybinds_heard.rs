@@ -5,9 +5,9 @@
 //! goes to the root crate, by scan code, which runs keybinds by it while no
 //! other app hears the key, and on to the window as well.
 
-use crate::areas::composer::commands::WindowCommands;
 use crate::areas::settings::keybinds::record::WindowKeybindsRecord;
 use crate::shortcuts::WindowShortcuts;
+use icebreak_rune_composer::commands::WindowCommands;
 use rune::{App, Key, KeyEvent, Modifier, Mods, PhysicalKeyCode as Code, Tx};
 use rune_window::{keyboard::PhysicalKey, platform::scancode::PhysicalKeyExtScancode};
 

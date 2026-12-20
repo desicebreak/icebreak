@@ -8,10 +8,8 @@ use icebreak_core::application::Action;
 use icebreak_rune_kit::times::WindowTimes2;
 use rune::{El, TextEdit, Tx};
 
-use crate::areas::{
-    composer::header_popovers,
-    timeline::{media_menu, message_menu, reactions},
-};
+use crate::areas::timeline::{media_menu, message_menu, reactions};
+use icebreak_rune_composer::header_popovers;
 use icebreak_rune_kit::layer::Layer;
 use icebreak_rune_kit::window::Window;
 

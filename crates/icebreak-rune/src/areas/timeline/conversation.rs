@@ -108,7 +108,7 @@ pub fn view(w: &Window, members: bool) -> El {
     } else {
         conversation.child(super::actions::reply(
             w,
-            crate::areas::composer::chrome::composer::view(w, room),
+            icebreak_rune_composer::chrome::composer::view(w, room),
         ))
     };
     conversation

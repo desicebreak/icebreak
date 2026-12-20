@@ -2,9 +2,9 @@
 //! lists it, with the keys that do each from the menu. Add reaction opens
 //! the emoji picker for it; View Reactions, who reacted.
 
-use crate::areas::composer::picker::WindowPicker2;
 use crate::areas::timeline::message_quick::WindowMessageQuick;
 use icebreak_core::application::prelude::*;
+use icebreak_rune_composer::picker::WindowPicker2;
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
@@ -21,7 +21,7 @@ use icebreak_core::{
 use rune::{Align, El, Side, Tx, col, el, row, text};
 
 use super::message_extras::{EPHEMERAL, LOADING};
-use crate::areas::composer::picker::PickerTarget;
+use icebreak_rune_composer::picker::PickerTarget;
 pub use icebreak_rune_kit::ui::message_menu::Menu;
 use icebreak_rune_kit::{look::type_, window::Window};
 

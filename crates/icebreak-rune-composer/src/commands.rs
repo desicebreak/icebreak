@@ -18,7 +18,7 @@ use icebreak_rune_kit::{
 
 const LIST_MAX_H: f32 = 260.0;
 
-pub(crate) trait WindowCommands {
+pub trait WindowCommands {
     /// Tab / Shift+Tab cycles between the active slash command's options.
     fn step_command_option(&mut self, back: bool) -> bool;
     /// Open the file picker for a slash command's attachment option.

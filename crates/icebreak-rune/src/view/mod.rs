@@ -15,7 +15,6 @@ use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 mod title_bar;
 
 use crate::areas::{
-    composer::{composer_tools, forward, new_thread, picker},
     nav::{account, browse, chrome::thread_list, discover, inbox, rail, switcher},
     server_admin::{channel_settings, onboarding, server_dialogs, server_settings, servers},
     settings::{mfa, settings, signin},
@@ -23,6 +22,7 @@ use crate::areas::{
 };
 use icebreak_core::application::{DmScreen, Navigation};
 use icebreak_rune_calls::{playback, voice};
+use icebreak_rune_composer::{composer_tools, forward, new_thread, picker};
 use icebreak_rune_kit::{mobile, uploads};
 use icebreak_rune_people::{chrome::active_now, friends, new_dm, person_dialog, profile};
 use rune::{Cx, El, el, row};
