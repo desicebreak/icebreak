@@ -328,7 +328,10 @@ fn index_paths(snapshot: &git::Snapshot, text: &str) -> anyhow::Result<Vec<Strin
         if paths.contains(&path) {
             bail!("`{INDEX_FILE}` lists `{path}` twice");
         }
-        if snapshot.file(&Path::new(&path).join(MANIFEST_FILE), MANIFEST_CAP)?.is_none() {
+        if snapshot
+            .file(&Path::new(&path).join(MANIFEST_FILE), MANIFEST_CAP)?
+            .is_none()
+        {
             bail!("`{INDEX_FILE}` lists `{listed}`, which holds no `{MANIFEST_FILE}`");
         }
         paths.push(path);
