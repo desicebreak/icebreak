@@ -6,7 +6,7 @@
 //! feature-detect rather than fail to link, and `api` in the manifest changes
 //! only for a breaking change.
 //!
-//! All of it is JSON in the first version, because every PDK language has it
+//! All of it is JSON in the first version, because every plugin kit language has it
 //! and a payload can be read in a log.
 
 use serde::{Deserialize, Serialize};

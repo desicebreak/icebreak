@@ -8,7 +8,7 @@ running Icebreak. Everything runs in the dev shell, with the `fast` profile, as
 
 ## Standalone starter
 
-From a checkout, run `cargo generate --path pdk --name greeter --define
+From a checkout, run `cargo generate --path plugin-kit --name greeter --define
 plugin_id=com.example.greeter --no-workspace` with an output directory outside
 Icebreak. Follow the generated README. Check that the root manifest names
 `plugin.luau` under `"entry"`. Install the project root, then try `/hello name:

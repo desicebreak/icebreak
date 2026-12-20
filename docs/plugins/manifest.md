@@ -139,7 +139,7 @@ names a path, and never reaches another plugin's assets.
 A page is 64 KiB of guest memory. The limit is a ceiling and not a
 reservation, so only pages the guest touches cost anything, and the default is
 about half of Icebreak's own idle memory: one ordinary plugin shouldn't be able
-to dominate the app. Below 32 pages there is no room for a Rust PDK plugin's
+to dominate the app. Below 32 pages there is no room for a Rust plugin kit plugin's
 stack and its input, and above 1024 the review dialog's memory line stops
 meaning anything. Asking for more than the default is a request someone
 approves, and the dialog states the amount.

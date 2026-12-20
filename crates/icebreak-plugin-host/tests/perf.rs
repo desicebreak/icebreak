@@ -57,7 +57,7 @@ fn perf_helper() {
     let cache = std::env::temp_dir().join("icebreak-plugins-perf/cache");
     let _ = std::fs::remove_dir_all(&cache);
 
-    // Activation of the PDK plugin: cold, then from the compile cache in a new
+    // Activation of the plugin kit plugin: cold, then from the compile cache in a new
     // helper.
     let ping = plugin("ping");
     let ping_entry = repository().join("plugins/ping/plugin.luau");
@@ -94,7 +94,7 @@ fn perf_helper() {
     // One at a time.
     for (name, chain) in [
         ("send hook, echo", vec![echo.clone()]),
-        ("send hook, ping (PDK)", vec![ping.clone()]),
+        ("send hook, ping (plugin kit)", vec![ping.clone()]),
         (
             "send hook, chain of 3",
             vec![echo.clone(), filter.clone(), ping.clone()],
@@ -143,7 +143,7 @@ fn perf_helper() {
     table.row("decorate, echo", &mut times);
     for (name, target) in [
         ("1 KiB event, filter", &filter),
-        ("1 KiB event, ping (PDK)", &ping),
+        ("1 KiB event, ping (plugin kit)", &ping),
     ] {
         // Size the event once, outside the timed exchange. The pipe still
         // serializes the whole message and reads the helper's response.
@@ -166,7 +166,7 @@ fn perf_helper() {
     // Bursts: a thousand written back to back, then every answer awaited.
     for (name, target) in [
         ("1000 events, filter", &filter),
-        ("1000 events, ping (PDK)", &ping),
+        ("1000 events, ping (plugin kit)", &ping),
     ] {
         let per = helper.burst(BURST, |helper, id| {
             helper.send(

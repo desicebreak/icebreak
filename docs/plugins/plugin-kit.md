@@ -7,8 +7,8 @@ bytecode in memory (~0.5 ms), and runs each active plugin inside its own
 sandboxed Luau VM.
 
 Type declarations for Luau LSP and editor completion live in
-[`pdk/luau/icebreak.d.luau`](../../pdk/luau/icebreak.d.luau) (see
-[`pdk/luau/README.md`](../../pdk/luau/README.md)).
+[`plugin-kit/luau/icebreak.d.luau`](../../plugin-kit/luau/icebreak.d.luau) (see
+[`plugin-kit/luau/README.md`](../../plugin-kit/luau/README.md)).
 
 ## Starting here
 
@@ -18,18 +18,18 @@ declarations:
 
 ```sh
 cargo install cargo-generate --version 0.26.1 --locked
-cargo generate --git https://github.com/desicebreak/icebreak.git pdk
+cargo generate --git https://github.com/desicebreak/icebreak.git plugin-kit
 ```
 
 Choose a name and a reverse-DNS plugin id at the prompts. For a non-interactive
 start:
 
 ```sh
-cargo generate --git https://github.com/desicebreak/icebreak.git pdk \
+cargo generate --git https://github.com/desicebreak/icebreak.git plugin-kit \
   --name my-plugin --define plugin_id=com.example.my-plugin --no-workspace
 ```
 
-The same template works locally as `cargo generate --path pdk` from a checkout.
+The same template works locally as `cargo generate --path plugin-kit` from a checkout.
 Install the generated folder with **Settings → Plugins → Advanced → Load
 development folder** and type `/hello`. Saving `plugin.luau` or
 `icebreak-plugin.toml` reloads the plugin automatically within a second.

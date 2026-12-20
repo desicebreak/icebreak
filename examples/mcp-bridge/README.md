@@ -5,7 +5,7 @@ Code, or anything else that speaks the Model Context Protocol — can read the
 conversations you can see and, if you allow it, send messages for you. This
 folder holds the manifest the plugin would ship with and the design; the module
 itself is the next step, written in Luau against the type declarations in
-`pdk/luau`.
+`plugin-kit/luau`.
 
 ## What it is made of
 

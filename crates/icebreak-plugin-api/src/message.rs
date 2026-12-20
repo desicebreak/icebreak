@@ -1831,10 +1831,10 @@ pub enum FromHelper {
     Bye { reason: String },
 }
 
-/// The guest exports the helper requires, in the order a PDK generates them.
+/// The guest exports the helper requires, in the order a plugin kit generates them.
 ///
 /// A guest that doesn't export one gets [`FaultKind::BadModule`] at activation,
-/// so a PDK that forgets `ib_event` fails early and clearly rather than on the
+/// so a plugin kit that forgets `ib_event` fails early and clearly rather than on the
 /// first message. `ib_decorate` is not here: drawing beside a row is the
 /// interface half of the API, which doesn't exist yet.
 pub const EXPORTS: [&str; 5] = [

@@ -1223,7 +1223,7 @@ and an instance with one pending isn't evicted under it. A plugin may hold 16.
 What arrives when one fires is an `ib_event` call whose `timers` names it by
 its `tag`, `{ "events": [], "results": [], "timers": ["refresh"] }`; timers that
 fire while the plugin is busy ride in one call, each named once, and a tick is
-never dropped to make room in a full lane. The PDK calls `timer` with each tag.
+never dropped to make room in a full lane. The plugin kit calls `timer` with each tag.
 `app.now` answers the time in Unix milliseconds, since a plugin has no clock of
 its own.
 
@@ -1281,7 +1281,7 @@ A late reply cannot start an instance or reach a replacement.
 An `http.fetch` answer whose body is larger than one frame carries, in place of
 `body_base64`, a `body_id` with `bytes`, its size: the body is kept on disk,
 and `http.read` `{ body, offset?, length? }` answers it 512 KiB at a time as
-`{ data_base64, offset, bytes, eof }` (the PDK's `http::body` reads it whole).
+`{ data_base64, offset, bytes, eof }` (the plugin kit's `http::body` reads it whole).
 `http.release` `{ body }` lets it go; one left unread goes after ten minutes. A call
 answered later still counts as work: an instance with one in flight is not idle,
 and is not evicted under it.

@@ -245,7 +245,7 @@ fn the_sample_plugin_answers_every_kind_of_hook() {
 /// A plugin reads one of its settings inside a hook and gets the value, not
 /// `pending`: the guest's `ib_call` waits for the parent's answer within the
 /// hook's own deadline. Before, every forwarded call answered `pending` and a
-/// PDK's `settings::get` could never return.
+/// plugin kit's `settings::get` could never return.
 #[test]
 fn a_setting_read_inside_a_hook_is_answered_in_the_same_call() {
     let mut helper = Helper::start("settings-hook");

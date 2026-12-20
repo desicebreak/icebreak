@@ -260,7 +260,7 @@ impl Channel {
 /// or another plugin, or that answer more than once: holding the guest's
 /// thread for them would only spend [`answers::SYNC_WAIT`] to say `pending`
 /// anyway, and a `plugin.call` needs a worker of its own to run in. The
-/// account's own calls stay answered later as their PDK wrappers expect.
+/// account's own calls stay answered later as their plugin kit wrappers expect.
 fn waits_for_answer(name: &str) -> bool {
     !matches!(
         name,

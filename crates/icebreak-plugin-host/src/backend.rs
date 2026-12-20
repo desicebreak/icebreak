@@ -279,7 +279,7 @@ impl HookRun {
 /// Host calls answered while the guest waits for them.
 ///
 /// A guest's `ib_call` used to answer `pending` for everything, with the real
-/// answer only in the next `ib_event` batch, which left a PDK's plain reads —
+/// answer only in the next `ib_event` batch, which left a plugin kit's plain reads —
 /// a setting, a stored value, the open room — unable to return anything.
 /// Most calls are answered by the parent in well under a millisecond, so the
 /// thread running the guest now waits for the answer, up to [`SYNC_WAIT`] and

@@ -1,4 +1,4 @@
-# Icebreak Luau PDK
+# Icebreak Luau plugin kit
 
 Icebreak plugins are plain Luau source files (`.luau`). The host compiles them
 directly into sandboxed Luau bytecode — no external toolchain or build step is

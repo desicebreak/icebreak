@@ -26,7 +26,7 @@ pub const MAX_CLIPBOARD_BYTES: usize = 1 << 20;
 
 /// Pages of guest memory an instance gets when its manifest doesn't say: 16 MiB.
 pub const DEFAULT_MEMORY_PAGES: u32 = 256;
-/// Fewer pages than this can't hold a Rust PDK plugin and its input.
+/// Fewer pages than this can't hold a Rust plugin kit plugin and its input.
 pub const MIN_MEMORY_PAGES: u32 = 32;
 /// The most a manifest may ask for, with visible consent: 64 MiB.
 pub const MAX_MEMORY_PAGES: u32 = 1024;
