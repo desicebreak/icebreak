@@ -230,6 +230,12 @@ To compare two builds, use glibc's heap in use, which reclaim doesn't move:
 append `stats` to `.local/ui-session/window-control`, and Icebreak writes
 glibc's `malloc_stats` to `.local/ui-session/icebreak.log`.
 
+Build the commit before a change in a worktree of its own, with its own target
+directory, and save each binary under its own name. Two checkouts that share a
+target directory share the build script's run: it watches the Git files of the
+checkout that ran it first, so the other checkout's binary reports the first
+one's commit in `--version` and in crash reports.
+
 `scripts/measure-process PID --seconds N` samples one process once a second
 and prints the mean and peak RSS, mean PSS and CPU, with one core as 100%; it
 doesn't read `RssAnon`. For a process's lifetime peak, read `VmHWM` from
