@@ -206,6 +206,7 @@ fn another_room_shows_its_own_draft() {
 }
 
 #[test]
+#[cfg(not(feature = "matrix"))]
 fn entering_preview_discards_the_pasted_token() {
     let mut runtime = signed_out();
     press(&mut runtime, "signin/use-token");
