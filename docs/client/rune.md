@@ -177,7 +177,7 @@ on the core’s preview
   The first row to draw it creates a Rune handle sharing those bytes.
   Rune’s visible row ranges drive DM and author avatar requests, attachment
   decoding and history paging. Visibility alone does not mark a room read.
-- `look.rs` reads a theme's colours (`icebreak_core::theme`) into Rune's: a built-in theme, one of the
+- `look.rs` reads a theme's colours (`icebreak_themes::theme`) into Rune's: a built-in theme, one of the
   person's own (`custom_themes`), or an installed package resolved to its
   colours. Rune draws a package's colours alone; its art, fonts, sounds
   and motion aren't drawn yet.

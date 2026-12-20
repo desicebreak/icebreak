@@ -9,10 +9,8 @@
 mod drag;
 mod tile;
 
-use icebreak_core::{
-    application::{Action, DmScreen, Navigation},
-    themes::package::art::ArtSurface,
-};
+use icebreak_core::application::{Action, DmScreen, Navigation};
+use icebreak_themes::themes::package::art::ArtSurface;
 use rune::{El, ScrollSpec, col, el};
 
 use super::kit::line;

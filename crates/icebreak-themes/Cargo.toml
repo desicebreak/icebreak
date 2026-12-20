@@ -1,0 +1,49 @@
+[package]
+name = "icebreak-themes"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+license = "GPL-3.0-or-later"
+
+[lints]
+workspace = true
+
+[lib]
+# No documentation examples run as tests: rustdoc would read the whole
+# crate on every `cargo test` for none.
+doctest = false
+
+[features]
+default = ["discord"]
+# A theme's .ogg, .opus and .mp3 sounds, which core decodes with the video
+# file reader of its Discord build.
+discord = ["icebreak-core/discord"]
+# The colours plugins lay over a theme, and the check that they stay readable.
+plugins = ["dep:icebreak-plugins"]
+
+[dependencies]
+anyhow.workspace = true
+# Core's event sounds, their decoder and sample rate, and the old names a
+# theme file may still carry (`legacy`): what keeps this crate under core
+# until the audio crate exists.
+icebreak-core = { path = "../icebreak-core", default-features = false }
+# The check that a colour a plugin sets stays readable.
+icebreak-plugins = { path = "../icebreak-plugins", optional = true }
+# Reads a theme's pictures and checks their size before the window draws them.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+resvg = { version = "0.51", default-features = false }
+serde.workspace = true
+serde_json.workspace = true
+# The digests that name installed themes' files.
+sha2 = { workspace = true }
+tempfile.workspace = true
+# A theme from GitHub comes as the .tar.gz archive of one commit; both are
+# versions Icebreak's dependencies already build.
+flate2 = "1"
+tar = { version = "0.4", default-features = false }
+toml.workspace = true
+tracing.workspace = true
+# A theme's fonts are parsed whole before anything draws with them; the
+# version Icebreak's dependencies already build.
+ttf-parser = "0.25"

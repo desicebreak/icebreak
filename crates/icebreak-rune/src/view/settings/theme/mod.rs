@@ -12,8 +12,8 @@ mod window_look;
 
 use std::{collections::BTreeMap, path::Path};
 
-use icebreak_core::{
-    i18n::{fill, tr, trn},
+use icebreak_core::i18n::{fill, tr, trn};
+use icebreak_themes::{
     theme::{self as palette, Custom},
     themes::{
         install::Themes,
@@ -40,7 +40,7 @@ pub struct Packaged {
     pub authors: Vec<String>,
     pub palette: palette::Theme,
     /// What its person can switch, choose or slide in it.
-    pub options: Vec<icebreak_core::themes::options::ThemeOption>,
+    pub options: Vec<icebreak_themes::themes::options::ThemeOption>,
     /// What it makes of the window behind it, if anything.
     pub window: Option<window::Window>,
 }
@@ -62,7 +62,7 @@ fn custom_of(prefs: &Prefs) -> Vec<Custom> {
 
 /// The colours an installed package resolves to, dark where it has both.
 pub(crate) fn palette_of(
-    package: &icebreak_core::themes::package::Package,
+    package: &icebreak_themes::themes::package::Package,
     choices: &Choices,
 ) -> Result<(palette::Theme, Option<window::Window>), String> {
     let wanted = match choices.get(options::MODE).and_then(|v| v.as_str()) {

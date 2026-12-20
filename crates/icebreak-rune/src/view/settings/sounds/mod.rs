@@ -8,8 +8,8 @@ use icebreak_core::{
     i18n::{fill, later, tr},
     ring::{self, Ringer, Tone},
     sounds::{Sound, SoundSet},
-    themes::media::SoundSlot,
 };
+use icebreak_themes::themes::media::SoundSlot;
 use rune::{El, col, row, text};
 
 pub(super) use streamer::streamer_page;

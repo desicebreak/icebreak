@@ -65,7 +65,7 @@ discord = ["icebreak-core/discord", "icebreak-core/default"]
 # what the desktop gives it that Rune doesn't: links, starting at sign-in,
 # updates, the icons' artwork, idle time on Linux and keybinds. Without it
 # the program has only the commands that need no window.
-desktop = ["discord", "dep:icebreak-rune", "dep:resvg", "dep:zbus", "dep:windows-sys", "dep:reqwest", "dep:rustls", "dep:sha2", "dep:minisign-verify", "dep:semver", "dep:wayland-client", "dep:wayland-protocols", "dep:image", "dep:tempfile", "dep:x11rb", "dep:ashpd", "dep:futures-util", "dep:handy-keys", "dep:rune-window", "dep:xdg", "dep:freedesktop-desktop-entry"]
+desktop = ["discord", "dep:icebreak-rune", "dep:icebreak-themes", "dep:resvg", "dep:zbus", "dep:windows-sys", "dep:reqwest", "dep:rustls", "dep:sha2", "dep:minisign-verify", "dep:semver", "dep:wayland-client", "dep:wayland-protocols", "dep:image", "dep:tempfile", "dep:x11rb", "dep:ashpd", "dep:futures-util", "dep:handy-keys", "dep:rune-window", "dep:xdg", "dep:freedesktop-desktop-entry"]
 # The plugin system, on by default: the registry, the permissions and the
 # network gate, the bridge to the `icebreak-plugins` helper, and the window's
 # plugins and plugin-settings screens. `--no-plugins` turns it off for one run,
@@ -79,6 +79,8 @@ serde_json.workspace = true
 toml.workspace = true
 icebreak-core = { path = "crates/icebreak-core", default-features = false }
 icebreak-rune = { path = "crates/icebreak-rune", optional = true }
+# The themes the icons are drawn in.
+icebreak-themes = { path = "crates/icebreak-themes", default-features = false, optional = true }
 # Its scan code tables, which keybinds heard in other apps are named by, as
 # the window records them: the same crate and rev the window's own is.
 rune-window = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", optional = true }

@@ -8,6 +8,10 @@ point and what the desktop gives the window that Rune doesn't (links, starting
 at sign-in, keybinds, updates, the icons' artwork).
 [`crates/icebreak-core`](../crates/icebreak-core) holds application behavior and the
 native Matrix, Discord and voice backend.
+[`crates/icebreak-themes`](../crates/icebreak-themes) holds the themes: the window's
+colours as data, themes as packages and the template `icebreak theme new`
+writes. It builds on core, which does not name it; the window reaches it as
+`icebreak_themes`.
 [`crates/icebreak-discord`](../crates/icebreak-discord) is the Discord facade: it
 re-exports the three crates that hold the Discord protocol, so
 `icebreak_discord::x` names each module wherever it lives, and it keeps the

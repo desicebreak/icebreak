@@ -26,9 +26,9 @@ pub const MAX_FONT_BYTES: u64 = 4 << 20;
 pub const MAX_IMAGE_BYTES: u64 = 2 << 20;
 /// The largest picture, in pixels on either side.
 pub const MAX_IMAGE_SIDE: u32 = 3840;
-/// The most a whole theme may hold, `theme.json` and licence included.
+/// The most a whole theme may hold, `theme.toml` and licence included.
 pub const MAX_THEME_BYTES: u64 = 24 << 20;
-/// The largest `theme.json`.
+/// The largest `theme.toml`.
 pub const MAX_MANIFEST_BYTES: u64 = 256 << 10;
 
 /// Licence files a theme's folder may hold, one of which a listed theme
@@ -63,7 +63,7 @@ pub enum Strictness {
     Marketplace,
 }
 
-/// A theme's files, read: `theme.json` and every file it names, by their
+/// A theme's files, read: `theme.toml` and every file it names, by their
 /// path inside the folder.
 #[derive(Clone, Debug, Default)]
 pub struct Files {
@@ -74,7 +74,7 @@ pub struct Files {
 }
 
 impl Files {
-    /// Reads a theme's folder: `theme.json`, the files it names and a licence
+    /// Reads a theme's folder: `theme.toml`, the files it names and a licence
     /// file, refusing anything too large before reading it.
     pub fn read(folder: &Path) -> Result<Self, String> {
         let manifest_path = folder.join(MANIFEST);

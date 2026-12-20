@@ -13,7 +13,7 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 
-use icebreak_core::{
+use icebreak_themes::{
     theme::Theme,
     themes::{
         check::{self, Files, Strictness},
@@ -153,7 +153,7 @@ fn newest(folder: &Path) -> Option<SystemTime> {
 mod tests {
     use super::*;
 
-    use icebreak_core::themes::scaffold::{self, NewTheme, Start};
+    use icebreak_themes::themes::scaffold::{self, NewTheme, Start};
 
     /// A new theme with `accent` over Bonfire.
     fn new_theme(accent: &str) -> NewTheme {

@@ -1,8 +1,8 @@
 //! The window's colours and type. The colours are the core's built-in
-//! themes (`icebreak_core::theme`), the same ones icebreak-iced draws, read
+//! themes (`icebreak_themes::theme`), the same ones icebreak-iced draws, read
 //! into Rune's colours once at start; the type sizes follow icebreak-iced's.
 
-use icebreak_core::theme::{BUILT_IN, Colour, Theme};
+use icebreak_themes::theme::{BUILT_IN, Colour, Theme};
 use rune::{Color, TextStyle};
 
 /// The theme the window starts in until Appearance is ported.

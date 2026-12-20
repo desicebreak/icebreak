@@ -324,7 +324,7 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
             .px(16.0)
             .gap(8.0)
             .items_center()
-            .children(w.art_under(icebreak_core::themes::package::art::ArtSurface::Header))
+            .children(w.art_under(icebreak_themes::themes::package::art::ArtSurface::Header))
             .child(name)
             .child(el().grow(1.0))
     };

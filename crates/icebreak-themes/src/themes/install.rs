@@ -28,7 +28,7 @@ const LOCK_VERSION: u64 = 1;
 #[derive(Clone, Debug)]
 pub struct Fetched {
     pub source: String,
-    /// The folder in the repository, empty when `theme.json` is at its root.
+    /// The folder in the repository, empty when `theme.toml` is at its root.
     pub path: String,
     pub reference: String,
     /// The commit read, which is the pin.
@@ -159,7 +159,7 @@ impl Themes {
     }
 
     /// Every installed theme whose files are where the lock file says and
-    /// whose `theme.json` is the one installed. One that isn't is left out,
+    /// whose `theme.toml` is the one installed. One that isn't is left out,
     /// with a warning; the rest still show.
     pub fn installed(&self) -> Vec<Installed> {
         self.installed_and_refused().0

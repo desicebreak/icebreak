@@ -6,9 +6,8 @@
 use icebreak_core::{
     desktop::{IconChoice, IconTarget},
     i18n::{fill, tr, tr_ctx},
-    theme::BUILT_IN,
-    themes::window::Look,
 };
+use icebreak_themes::{theme::BUILT_IN, themes::window::Look};
 use rune::{El, col, row, text};
 use serde::{Deserialize, Serialize};
 

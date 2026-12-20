@@ -1242,7 +1242,7 @@ pub fn built_in_files(spec: &Spec) -> Vec<&'static str> {
     files
 }
 
-/// The theme's `theme.json`: its id is `local.creator.<id>`.
+/// The theme's `theme.toml`: its id is `local.creator.<id>`.
 pub fn manifest(spec: &Spec, name: &str, id: &str, derived: &Derived) -> String {
     let mode = if derived.dark { "dark" } else { "light" };
     let colours: serde_json::Map<String, Value> = derived
@@ -1441,7 +1441,7 @@ pub fn licence(spec: &Spec) -> String {
     text
 }
 
-/// Writes a creator theme's folder: `theme.json`, `LICENSE`, the built-in
+/// Writes a creator theme's folder: `theme.toml`, `LICENSE`, the built-in
 /// fonts it names (from `font_bytes`, by file name) and the backdrop glass
 /// shows. Its picture and imported fonts are already there, from
 /// [`store_picture`] and [`store_font`]; files it no longer names are left,

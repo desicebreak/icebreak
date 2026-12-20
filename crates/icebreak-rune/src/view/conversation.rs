@@ -40,7 +40,7 @@ pub fn view(w: &Window, members: bool) -> El {
         .h_full()
         .min_h(0.0)
         .fill(look.chat)
-        .children(w.art_under(icebreak_core::themes::package::art::ArtSurface::Chat))
+        .children(w.art_under(icebreak_themes::themes::package::art::ArtSurface::Chat))
         .children(w.plugin_strip(false))
         .child(header)
         .child(line(look));

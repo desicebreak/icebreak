@@ -10,15 +10,13 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use icebreak_core::{
-    chat::Picture,
-    themes::{
-        install::Themes,
-        options::{self, Choices},
-        package::{
-            Mode,
-            art::{ArtSurface, Fit, Source},
-        },
+use icebreak_core::chat::Picture;
+use icebreak_themes::themes::{
+    install::Themes,
+    options::{self, Choices},
+    package::{
+        Mode,
+        art::{ArtSurface, Fit, Source},
     },
 };
 use rune::{Color, El, SurfaceFit, el, row};

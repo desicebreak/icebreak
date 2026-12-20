@@ -3968,6 +3968,7 @@ dependencies = [
  "handy-keys",
  "icebreak-core",
  "icebreak-rune",
+ "icebreak-themes",
  "image",
  "minisign-verify",
  "reqwest 0.13.5",
@@ -4005,7 +4006,6 @@ dependencies = [
  "emojis",
  "ffmpeg-src",
  "fjall",
- "flate2",
  "futures-util",
  "gif",
  "icebreak-discord",
@@ -4045,14 +4045,12 @@ dependencies = [
  "serde_json",
  "sha2 0.11.3",
  "sys-locale",
- "tar",
  "tempfile",
  "thorvg-sys",
  "tokio",
  "toml",
  "tracing",
  "tracing-subscriber",
- "ttf-parser",
  "url",
  "uuid",
  "webrtc-sys",
@@ -4292,6 +4290,7 @@ dependencies = [
  "freedesktop-desktop-entry",
  "icebreak-core",
  "icebreak-plugin-api",
+ "icebreak-themes",
  "mermaid-rs-renderer",
  "qrcode",
  "rune",
@@ -4323,6 +4322,26 @@ dependencies = [
  "wayland-client",
  "wayland-scanner",
  "zbus",
+]
+
+[[package]]
+name = "icebreak-themes"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "flate2",
+ "icebreak-core",
+ "icebreak-plugins",
+ "image",
+ "resvg",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tar",
+ "tempfile",
+ "toml",
+ "tracing",
+ "ttf-parser",
 ]
 
 [[package]]

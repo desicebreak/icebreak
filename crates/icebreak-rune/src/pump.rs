@@ -48,7 +48,7 @@ pub enum Inbound {
     Fonts(u64, Vec<crate::apply::FontFile>),
     /// A custom app sound decoded and saved off the UI thread.
     CustomSound(
-        icebreak_core::themes::media::SoundSlot,
+        icebreak_themes::themes::media::SoundSlot,
         Result<std::sync::Arc<[i16]>, String>,
     ),
     /// Files chosen in the system's file dialog to attach to a message.

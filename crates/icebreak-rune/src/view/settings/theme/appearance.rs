@@ -4,10 +4,8 @@
 
 use std::path::PathBuf;
 
-use icebreak_core::{
-    i18n::{fill, tr},
-    theme::{self as palette, BUILT_IN},
-};
+use icebreak_core::i18n::{fill, tr};
+use icebreak_themes::theme::{self as palette, BUILT_IN};
 use rune::{El, col, el, row, text};
 
 use super::super::{
@@ -190,7 +188,7 @@ fn theme_card(w: &Window) -> El {
                             w,
                             Purpose::ThemeImport,
                             tr("Import theme"),
-                            vec![(tr("Icebreak theme"), &["json"])],
+                            vec![(tr("Icebreak theme"), &["toml"])],
                             false,
                         );
                     },
