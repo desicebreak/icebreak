@@ -2,6 +2,7 @@
 //! edits a draft the bar saves. A picture's button opens the system's file
 //! dialog; what's chosen is read by the core and shows before it's saved.
 
+use icebreak_core::application::prelude::*;
 use std::sync::Arc;
 
 use icebreak_core::{

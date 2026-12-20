@@ -1,6 +1,7 @@
 //! The sidebar's top beyond the title: a server's boost goal and its Events
 //! and Server Boosts rows, the DMs' filter and the Invite people button.
 
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{Action, Navigation},
     chat::{ChatServer, Permission},

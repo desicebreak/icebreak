@@ -2,6 +2,7 @@
 //! animated emoji in a table each, with the uploader, inline rename and
 //! delete, and the upload dialog.
 
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{Action, EmojiInput, EmojiPage, ExpressionRules, ServerSettings},
     chat::{ServerEmoji, ServerPicture},

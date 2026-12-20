@@ -2,6 +2,7 @@
 //! Safety Setup goes to Discord as it's made; Bans lists the server's bans a
 //! page at a time, found by username or id, a ban's dialog lifting it.
 
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{
         Action, BanInput, BansPage, MfaRule, SafetyChoice, SafetyPage, ServerSettings,

@@ -2,6 +2,7 @@
 //! client shows it: React to post (for its first message, while that has
 //! loaded), Follow or Following, and Copy link.
 
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{Action, network_link},
     chat::Reacts,

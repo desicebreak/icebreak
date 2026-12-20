@@ -2,6 +2,7 @@
 //! stickers with Edit and Delete where this account may change one, an
 //! Upload Sticker tile where the next sticker goes, and the sticker form.
 
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{
         Action, ExpressionRules, LEVEL_BOOSTS, ServerSettings, StickerInput, StickersPage,

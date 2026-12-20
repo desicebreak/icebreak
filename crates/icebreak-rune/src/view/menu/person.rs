@@ -4,6 +4,7 @@
 //! question and a server's moderation ask first in the person dialog.
 //! Roles, Invite to server, Mute and Apps open submenus beside their rows.
 
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{
         Action, Application, CommandTarget, MenuChoice, OwnershipInput, PersonAsk, network_id,
