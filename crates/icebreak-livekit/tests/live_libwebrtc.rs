@@ -8,13 +8,20 @@
 //! ```
 //!
 //! The Rust side publishes a 440 Hz tone, the libwebrtc side 660 Hz, and each
-//! must receive the other's tone, not its own and not silence.
+//! must receive the other's tone, not its own and not silence: once in the
+//! clear, and once with LiveKit's frame encryption under a shared key, which
+//! checks the frame format against libwebrtc's frame cryptor.
 //! `ICEBREAK_LIVEKIT_URL`, `_KEY` and `_SECRET` point it at another server.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::StreamExt;
-use icebreak_livekit::{ConnectOptions, Room as RustRoom, RoomEvent as RustEvent, TrackSource};
+use icebreak_livekit::{
+    ConnectOptions, KeyRing, Room as RustRoom, RoomEvent as RustEvent, TrackSource,
+};
+use livekit::e2ee::key_provider::{KeyDerivationAlgorithm, KeyProvider, KeyProviderOptions};
+use livekit::e2ee::{E2eeOptions, EncryptionType};
 use livekit::options::TrackPublishOptions;
 use livekit::track::{LocalAudioTrack, LocalTrack, RemoteTrack};
 use livekit::webrtc::audio_frame::AudioFrame;
@@ -33,6 +40,7 @@ const RUST_TONE: f32 = 440.0;
 const LIBWEBRTC_TONE: f32 = 660.0;
 /// How much decoded audio each side judges.
 const LISTEN: Duration = Duration::from_secs(2);
+const SHARED_KEY: &[u8] = b"icebreak live test shared key";
 
 fn setting(name: &str, default: &str) -> String {
     std::env::var(name).unwrap_or_else(|_| default.to_owned())
@@ -98,6 +106,16 @@ fn assert_hears(who: &str, samples: &[i16], expected: f32, other: f32) {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "needs a LiveKit server: scripts/test-stack up"]
 async fn rust_engine_and_libwebrtc_hear_each_other() {
+    hear_each_other(false).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs a LiveKit server: scripts/test-stack up"]
+async fn rust_engine_and_libwebrtc_hear_each_other_encrypted() {
+    hear_each_other(true).await;
+}
+
+async fn hear_each_other(encrypted: bool) {
     let _ = tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_env("ICEBREAK_LOG")
@@ -105,7 +123,7 @@ async fn rust_engine_and_libwebrtc_hear_each_other() {
         )
         .try_init();
     let url = setting("ICEBREAK_LIVEKIT_URL", "ws://localhost:17880");
-    let room = format!("rust-webrtc-{}", std::process::id());
+    let room = format!("rust-webrtc-{}-{encrypted}", std::process::id());
     let api = url.replacen("ws", "http", 1);
     RoomClient::with_api_key(
         &api,
@@ -121,10 +139,18 @@ async fn rust_engine_and_libwebrtc_hear_each_other() {
 
     // The Rust engine joins and sends 440 Hz.
     let started = Instant::now();
-    let (rust, mut rust_events) =
-        RustRoom::connect(&url, &token(&room, "rust"), ConnectOptions::default())
-            .await
-            .expect("the Rust engine joins");
+    let encryption = encrypted.then(|| {
+        let keys = KeyRing::default();
+        keys.set_shared_key(0, SHARED_KEY);
+        Arc::new(keys)
+    });
+    let options = ConnectOptions {
+        encryption,
+        ..ConnectOptions::default()
+    };
+    let (rust, mut rust_events) = RustRoom::connect(&url, &token(&room, "rust"), options)
+        .await
+        .expect("the Rust engine joins");
     let microphone = rust
         .publish_audio("microphone", TrackSource::Microphone, false)
         .await
@@ -148,10 +174,20 @@ async fn rust_engine_and_libwebrtc_hear_each_other() {
     });
 
     // libwebrtc joins and sends 660 Hz.
-    let (libwebrtc, mut lk_events) =
-        LkRoom::connect(&url, &token(&room, "libwebrtc"), RoomOptions::default())
-            .await
-            .expect("libwebrtc joins");
+    let mut lk_options = RoomOptions::default();
+    if encrypted {
+        let key_options = KeyProviderOptions {
+            key_derivation_algorithm: KeyDerivationAlgorithm::HKDF,
+            ..Default::default()
+        };
+        lk_options.encryption = Some(E2eeOptions {
+            encryption_type: EncryptionType::Gcm,
+            key_provider: KeyProvider::with_shared_key(key_options, SHARED_KEY.to_vec()),
+        });
+    }
+    let (libwebrtc, mut lk_events) = LkRoom::connect(&url, &token(&room, "libwebrtc"), lk_options)
+        .await
+        .expect("libwebrtc joins");
     let source = NativeAudioSource::new(AudioSourceOptions::default(), RATE, 1, 100);
     let track =
         LocalAudioTrack::create_audio_track("microphone", RtcAudioSource::Native(source.clone()));
@@ -209,9 +245,17 @@ async fn rust_engine_and_libwebrtc_hear_each_other() {
             match lk_events.recv().await.expect("libwebrtc room events") {
                 LkEvent::TrackSubscribed {
                     track: RemoteTrack::Audio(track),
+                    publication,
                     participant,
-                    ..
-                } if participant.identity().as_str() == "rust" => break track,
+                } if participant.identity().as_str() == "rust" => {
+                    let expected = if encrypted {
+                        EncryptionType::Gcm
+                    } else {
+                        EncryptionType::None
+                    };
+                    assert_eq!(publication.encryption_type(), expected);
+                    break track;
+                }
                 _ => {}
             }
         };

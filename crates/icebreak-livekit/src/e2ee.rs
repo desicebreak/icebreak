@@ -1,0 +1,223 @@
+//! LiveKit's end-to-end frame encryption, as its GCM frame cryptor does it,
+//! so peers on libwebrtc or in a browser decrypt what this side sends.
+//!
+//! Each frame keeps its codec header in the clear (one byte for Opus) and
+//! authenticates it; the rest is AES-128-GCM ciphertext and tag, followed by
+//! the 12-byte IV, the IV's length and the key index. Keys are imported as
+//! material and derived with HKDF-SHA256 (salt `LKFrameEncryptionKey`, 128
+//! zero bytes of info), as MSC4195 asks of MatrixRTC's per-participant keys.
+
+use std::collections::HashMap;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicU8, AtomicU32, Ordering};
+
+use aes_gcm::aead::{Aead, KeyInit, Payload};
+use aes_gcm::{Aes128Gcm, Nonce};
+
+use crate::room::lock;
+
+const SALT: &[u8] = b"LKFrameEncryptionKey";
+const IV_LENGTH: usize = 12;
+/// Opus frames keep their TOC byte in the clear.
+const AUDIO_CLEAR_BYTES: usize = 1;
+/// IV, its length and the key index.
+const TRAILER: usize = IV_LENGTH + 2;
+const TAG: usize = 16;
+
+/// The keys a room encrypts and decrypts frames with: one ring of up to 256
+/// per participant identity, or one shared key for everyone. Clone the
+/// `Arc` the room was given to import keys while it runs.
+pub struct KeyRing {
+    keys: Mutex<HashMap<String, HashMap<u8, Aes128Gcm>>>,
+    shared: Mutex<HashMap<u8, Aes128Gcm>>,
+    local_identity: Mutex<String>,
+    /// The index this side encrypts with.
+    local_index: AtomicU8,
+}
+
+impl Default for KeyRing {
+    fn default() -> Self {
+        Self {
+            keys: Mutex::new(HashMap::new()),
+            shared: Mutex::new(HashMap::new()),
+            local_identity: Mutex::new(String::new()),
+            local_index: AtomicU8::new(0),
+        }
+    }
+}
+
+impl KeyRing {
+    /// Imports `material` as `identity`'s key at `index`. Our own identity's
+    /// key is the one frames are sent with.
+    pub fn set_key(&self, identity: &str, index: u8, material: &[u8]) {
+        lock(&self.keys)
+            .entry(identity.to_owned())
+            .or_default()
+            .insert(index, derive(material));
+    }
+
+    /// Imports a key everyone uses, for rooms with one shared secret.
+    pub fn set_shared_key(&self, index: u8, material: &[u8]) {
+        lock(&self.shared).insert(index, derive(material));
+    }
+
+    /// Switches the key frames are sent with.
+    pub fn set_local_index(&self, index: u8) {
+        self.local_index.store(index, Ordering::Release);
+    }
+
+    pub(crate) fn set_local_identity(&self, identity: &str) {
+        identity.clone_into(&mut lock(&self.local_identity));
+    }
+
+    fn with_key<T>(
+        &self,
+        identity: &str,
+        index: u8,
+        use_key: impl FnOnce(&Aes128Gcm) -> T,
+    ) -> Option<T> {
+        if let Some(key) = lock(&self.keys)
+            .get(identity)
+            .and_then(|ring| ring.get(&index))
+        {
+            return Some(use_key(key));
+        }
+        lock(&self.shared).get(&index).map(use_key)
+    }
+}
+
+fn derive(material: &[u8]) -> Aes128Gcm {
+    let mut key = [0; 16];
+    hkdf::Hkdf::<sha2::Sha256>::new(Some(SALT), material)
+        .expand(&[0; 128], &mut key)
+        .expect("16 bytes is a valid HKDF-SHA256 length");
+    Aes128Gcm::new_from_slice(&key).expect("a 16-byte key")
+}
+
+/// Encrypts one publication's frames.
+pub(crate) struct FrameEncryptor {
+    /// Stands in the IV where libwebrtc puts the SSRC: only uniqueness
+    /// matters, and the receiver reads the IV from the frame.
+    stream: u32,
+    count: AtomicU32,
+}
+
+impl FrameEncryptor {
+    pub(crate) fn new() -> Self {
+        Self {
+            stream: uuid::Uuid::new_v4().as_u128() as u32,
+            count: AtomicU32::new(uuid::Uuid::new_v4().as_u128() as u32 % 0xFFFF),
+        }
+    }
+
+    /// Encrypts an audio frame sent at RTP time `timestamp`. `None` while
+    /// there's no key to send with: the frame is dropped, not sent in clear.
+    pub(crate) fn encrypt_audio(
+        &self,
+        keys: &KeyRing,
+        timestamp: u32,
+        frame: &[u8],
+    ) -> Option<Vec<u8>> {
+        let clear = AUDIO_CLEAR_BYTES.min(frame.len());
+        let (header, payload) = frame.split_at(clear);
+        let count = self.count.fetch_add(1, Ordering::Relaxed);
+        let mut iv = [0; IV_LENGTH];
+        iv[..4].copy_from_slice(&self.stream.to_be_bytes());
+        iv[4..8].copy_from_slice(&timestamp.to_be_bytes());
+        iv[8..].copy_from_slice(&timestamp.wrapping_sub(count % 0xFFFF).to_be_bytes());
+        let index = keys.local_index.load(Ordering::Acquire);
+        let identity = lock(&keys.local_identity).clone();
+        let sealed = keys.with_key(&identity, index, |key| {
+            key.encrypt(
+                &Nonce::from(iv),
+                Payload {
+                    msg: payload,
+                    aad: header,
+                },
+            )
+        })?;
+        let sealed = sealed.ok()?;
+        let mut out = Vec::with_capacity(clear + sealed.len() + TRAILER);
+        out.extend_from_slice(header);
+        out.extend_from_slice(&sealed);
+        out.extend_from_slice(&iv);
+        out.extend_from_slice(&[IV_LENGTH as u8, index]);
+        Some(out)
+    }
+}
+
+/// Decrypts an audio frame from `identity`. `None` when it isn't one this
+/// side can decrypt: no key at its index, or it doesn't authenticate.
+pub(crate) fn decrypt_audio(keys: &KeyRing, identity: &str, frame: &[u8]) -> Option<Vec<u8>> {
+    if frame.len() < AUDIO_CLEAR_BYTES + TAG + TRAILER {
+        return None;
+    }
+    let (rest, trailer) = frame.split_at(frame.len() - 2);
+    let (iv_length, index) = (usize::from(trailer[0]), trailer[1]);
+    if iv_length != IV_LENGTH {
+        return None;
+    }
+    let (rest, iv) = rest.split_at(rest.len() - IV_LENGTH);
+    let (header, sealed) = rest.split_at(AUDIO_CLEAR_BYTES);
+    let nonce = Nonce::try_from(iv).ok()?;
+    let opened = keys.with_key(identity, index, |key| {
+        key.decrypt(
+            &nonce,
+            Payload {
+                msg: sealed,
+                aad: header,
+            },
+        )
+    })?;
+    let mut out = header.to_vec();
+    out.extend_from_slice(&opened.ok()?);
+    Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn round_trips_and_authenticates() {
+        let keys = KeyRing::default();
+        keys.set_local_identity("alice");
+        keys.set_key("alice", 3, b"alice's key material");
+        keys.set_local_index(3);
+        let encryptor = FrameEncryptor::new();
+        let frame = [0x78, 1, 2, 3, 4, 5];
+        let sealed = encryptor.encrypt_audio(&keys, 960, &frame).unwrap();
+        assert_eq!(sealed[0], 0x78, "the TOC byte stays in the clear");
+        assert_eq!(&sealed[sealed.len() - 2..], &[12, 3]);
+        assert_eq!(sealed.len(), frame.len() + TAG + TRAILER);
+        assert_eq!(decrypt_audio(&keys, "alice", &sealed).unwrap(), frame);
+
+        let mut tampered = sealed.clone();
+        tampered[0] ^= 1;
+        assert!(
+            decrypt_audio(&keys, "alice", &tampered).is_none(),
+            "the header is authenticated"
+        );
+        assert!(
+            decrypt_audio(&keys, "bob", &sealed).is_none(),
+            "Bob has no key"
+        );
+    }
+
+    #[test]
+    fn never_sends_without_a_key() {
+        let keys = KeyRing::default();
+        keys.set_local_identity("alice");
+        assert!(
+            FrameEncryptor::new()
+                .encrypt_audio(&keys, 0, &[1, 2])
+                .is_none()
+        );
+        keys.set_shared_key(0, b"shared");
+        assert!(
+            FrameEncryptor::new()
+                .encrypt_audio(&keys, 0, &[1, 2])
+                .is_some()
+        );
+    }
+}

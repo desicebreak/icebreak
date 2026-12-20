@@ -15,6 +15,7 @@
 //! The design, and what is still missing, is in `docs/matrix/rust-webrtc.md`.
 
 mod audio;
+mod e2ee;
 mod engine;
 mod error;
 mod peer;
@@ -23,6 +24,7 @@ mod signal;
 mod track;
 
 pub use audio::{AudioCodecs, AudioDecoder, AudioEncoder, OpusRs};
+pub use e2ee::KeyRing;
 pub use error::Error;
 pub use room::{ConnectOptions, Room, RoomEvent, RoomEvents, Speaker};
 pub use track::{LocalAudioTrack, PcmFrame, RemoteAudioTrack, TrackSource};

@@ -4444,13 +4444,16 @@ dependencies = [
 name = "icebreak-livekit"
 version = "0.1.0"
 dependencies = [
+ "aes-gcm 0.11.1",
  "futures-util",
+ "hkdf 0.13.0",
  "livekit",
  "livekit-api",
  "livekit-protocol",
  "opus-rs",
  "serde",
  "serde_json",
+ "sha2 0.11.3",
  "str0m",
  "thiserror 2.0.21",
  "tokio",

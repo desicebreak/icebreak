@@ -9,21 +9,39 @@ use tracing::debug;
 
 use crate::Error;
 use crate::audio::{AudioCodecs, AudioDecoder, AudioEncoder, FRAME_MS, OPUS_CLOCK_HZ, audio_level};
+use crate::e2ee::{FrameEncryptor, KeyRing, decrypt_audio};
 use crate::peer::Command;
-use crate::room::Shared;
+use crate::room::{ConnectOptions, Shared};
 
 /// What a track carries, as LiveKit names it to other participants.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TrackSource {
     Microphone,
+    Camera,
+    ScreenShare,
     ScreenShareAudio,
+    /// A source this client doesn't know, or none.
+    Unknown,
 }
 
 impl TrackSource {
     pub(crate) fn to_proto(self) -> livekit_protocol::TrackSource {
         match self {
             Self::Microphone => livekit_protocol::TrackSource::Microphone,
+            Self::Camera => livekit_protocol::TrackSource::Camera,
+            Self::ScreenShare => livekit_protocol::TrackSource::ScreenShare,
             Self::ScreenShareAudio => livekit_protocol::TrackSource::ScreenShareAudio,
+            Self::Unknown => livekit_protocol::TrackSource::Unknown,
+        }
+    }
+
+    pub(crate) fn from_proto(source: livekit_protocol::TrackSource) -> Self {
+        match source {
+            livekit_protocol::TrackSource::Microphone => Self::Microphone,
+            livekit_protocol::TrackSource::Camera => Self::Camera,
+            livekit_protocol::TrackSource::ScreenShare => Self::ScreenShare,
+            livekit_protocol::TrackSource::ScreenShareAudio => Self::ScreenShareAudio,
+            _ => Self::Unknown,
         }
     }
 }
@@ -49,6 +67,9 @@ struct LocalInner {
     shared: Arc<Shared>,
     frames: mpsc::Sender<Command>,
     codecs: Arc<dyn AudioCodecs>,
+    /// The keys and IV state frames are encrypted with, on an encrypted
+    /// publication.
+    encryption: Option<(Arc<KeyRing>, FrameEncryptor)>,
     muted: AtomicBool,
     unpublished: AtomicBool,
     encoding: Mutex<Encoding>,
@@ -70,7 +91,7 @@ impl LocalAudioTrack {
         mid: Mid,
         shared: Arc<Shared>,
         frames: mpsc::Sender<Command>,
-        codecs: Arc<dyn AudioCodecs>,
+        options: &ConnectOptions,
         muted: bool,
     ) -> Self {
         Self {
@@ -79,7 +100,11 @@ impl LocalAudioTrack {
                 mid,
                 shared,
                 frames,
-                codecs,
+                codecs: Arc::clone(&options.audio_codecs),
+                encryption: options
+                    .encryption
+                    .clone()
+                    .map(|keys| (keys, FrameEncryptor::new())),
                 muted: AtomicBool::new(muted),
                 unpublished: AtomicBool::new(false),
                 encoding: Mutex::default(),
@@ -129,11 +154,22 @@ impl LocalAudioTrack {
                 continue;
             }
             encoder.encode(frame, &mut encoding.packet)?;
+            let data: Arc<[u8]> = match &inner.encryption {
+                None => encoding.packet.as_slice().into(),
+                // The RTP time in the IV wraps as RTP's does.
+                Some((keys, encryptor)) => {
+                    match encryptor.encrypt_audio(keys, rtp_time as u32, &encoding.packet) {
+                        Some(sealed) => sealed.into(),
+                        // No key to send with yet: drop the frame.
+                        None => continue,
+                    }
+                }
+            };
             let command = Command::WriteAudio {
                 mid: inner.mid,
                 rtp_time,
                 level: audio_level(frame),
-                data: encoding.packet.as_slice().into(),
+                data,
             };
             inner
                 .frames
@@ -145,11 +181,19 @@ impl LocalAudioTrack {
         Ok(())
     }
 
-    /// Mutes or unmutes the track at the server, which tells everyone.
-    pub async fn set_muted(&self, muted: bool) -> Result<(), Error> {
-        self.inner.muted.store(muted, Ordering::Release);
-        self.inner.shared.set_muted(&self.inner.sid, muted).await;
-        Ok(())
+    /// Mutes or unmutes the track: frames stop or resume at once, and the
+    /// server, told in the background, tells everyone.
+    pub fn set_muted(&self, muted: bool) {
+        if self.inner.muted.swap(muted, Ordering::AcqRel) == muted {
+            return;
+        }
+        let inner = Arc::clone(&self.inner);
+        // Sends the state when it runs, so quick toggles that race still
+        // leave the server with the last one.
+        tokio::spawn(async move {
+            let muted = inner.muted.load(Ordering::Acquire);
+            inner.shared.set_muted(&inner.sid, muted).await;
+        });
     }
 
     pub fn is_muted(&self) -> bool {
@@ -174,6 +218,9 @@ pub struct RemoteAudioTrack {
 struct RemoteInner {
     sid: String,
     participant: String,
+    source: TrackSource,
+    /// The keys frames are decrypted with, on an encrypted track.
+    keys: Option<Arc<KeyRing>>,
     frames: broadcast::Sender<PcmFrame>,
     packets: AtomicU64,
 }
@@ -191,7 +238,9 @@ impl RemoteAudioTrack {
     pub(crate) fn start(
         sid: String,
         participant: String,
+        source: TrackSource,
         codecs: &dyn AudioCodecs,
+        keys: Option<Arc<KeyRing>>,
     ) -> Result<(Self, Packets), Error> {
         let decoder = codecs.decoder(OPUS_CLOCK_HZ, PLAYBACK_CHANNELS)?;
         let (frames, _) = broadcast::channel(FRAME_BACKLOG);
@@ -199,6 +248,8 @@ impl RemoteAudioTrack {
             inner: Arc::new(RemoteInner {
                 sid,
                 participant,
+                source,
+                keys,
                 frames,
                 packets: AtomicU64::new(0),
             }),
@@ -210,6 +261,11 @@ impl RemoteAudioTrack {
 
     pub fn sid(&self) -> &str {
         &self.inner.sid
+    }
+
+    /// What the publisher says the track carries.
+    pub fn source(&self) -> TrackSource {
+        self.inner.source
     }
 
     /// The publishing participant's identity.
@@ -240,7 +296,21 @@ async fn decode(
         if inner.frames.receiver_count() == 0 {
             continue;
         }
-        if let Err(error) = decoder.decode(&packet, &mut pcm) {
+        let opened;
+        let packet = match &inner.keys {
+            None => &*packet,
+            Some(keys) => match decrypt_audio(keys, &inner.participant, &packet) {
+                Some(frame) => {
+                    opened = frame;
+                    &opened
+                }
+                None => {
+                    debug!(sid = inner.sid, "undecryptable frame");
+                    continue;
+                }
+            },
+        };
+        if let Err(error) = decoder.decode(packet, &mut pcm) {
             debug!(sid = inner.sid, %error, "undecodable packet");
             continue;
         }

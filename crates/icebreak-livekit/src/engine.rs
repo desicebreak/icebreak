@@ -12,17 +12,24 @@ use str0m::media::{MediaKind, Mid};
 use tokio::sync::mpsc;
 use tracing::{debug, info, warn};
 
-use crate::audio::AudioCodecs;
 use crate::peer::{Command, Peer, PeerEvent, Role};
-use crate::room::{RoomEvent, Shared, Speaker, lock};
+use crate::room::{ConnectOptions, RoomEvent, Shared, Speaker, lock};
 use crate::signal::parse_candidate;
-use crate::track::{Packets, RemoteAudioTrack};
+use crate::track::{Packets, RemoteAudioTrack, TrackSource};
 
 /// A remote participant, as far as the room needs one.
 struct Participant {
     identity: String,
-    /// Each published track's sid, and whether it's muted.
-    tracks: HashMap<String, bool>,
+    /// Each published track, by sid.
+    tracks: HashMap<String, TrackState>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct TrackState {
+    source: TrackSource,
+    muted: bool,
+    /// Published with LiveKit's frame encryption.
+    encrypted: bool,
 }
 
 /// A subscribed m-line and the track on it.
@@ -35,7 +42,7 @@ struct Subscribed {
 pub(crate) struct Engine {
     shared: Arc<Shared>,
     subscriber: Peer,
-    codecs: Arc<dyn AudioCodecs>,
+    options: ConnectOptions,
     local_sid: String,
     /// By participant sid.
     participants: HashMap<String, Participant>,
@@ -50,14 +57,14 @@ impl Engine {
     pub(crate) fn new(
         shared: Arc<Shared>,
         subscriber: Peer,
-        codecs: Arc<dyn AudioCodecs>,
+        options: ConnectOptions,
         local_sid: String,
         events: mpsc::UnboundedSender<RoomEvent>,
     ) -> Self {
         Self {
             shared,
             subscriber,
-            codecs,
+            options,
             local_sid,
             participants: HashMap::new(),
             subscribed: HashMap::new(),
@@ -209,21 +216,33 @@ impl Engine {
             }
             return;
         }
-        let tracks: HashMap<String, bool> = info
+        let tracks: HashMap<String, TrackState> = info
             .tracks
             .into_iter()
-            .map(|track| (track.sid, track.muted))
+            .map(|track| {
+                let state = TrackState {
+                    source: TrackSource::from_proto(track.source()),
+                    muted: track.muted,
+                    encrypted: track.encryption() != proto::encryption::Type::None,
+                };
+                (track.sid, state)
+            })
             .collect();
         let identity = info.identity;
         match self.participants.get_mut(&info.sid) {
             Some(known) => {
                 let mut events = Vec::new();
-                for (sid, &muted) in &tracks {
-                    if known.tracks.get(sid).is_some_and(|&was| was != muted) {
+                for (sid, state) in &tracks {
+                    if known
+                        .tracks
+                        .get(sid)
+                        .is_some_and(|was| was.muted != state.muted)
+                    {
                         events.push(RoomEvent::TrackMuted {
                             identity: identity.clone(),
                             sid: sid.clone(),
-                            muted,
+                            source: state.source,
+                            muted: state.muted,
                         });
                     }
                 }
@@ -294,7 +313,14 @@ impl Engine {
             return;
         };
         let identity = owner.identity.clone();
-        match RemoteAudioTrack::start(sid.clone(), identity.clone(), &*self.codecs) {
+        let state = owner.tracks[&sid];
+        let keys = if state.encrypted {
+            self.options.encryption.clone()
+        } else {
+            None
+        };
+        let codecs = &*self.options.audio_codecs;
+        match RemoteAudioTrack::start(sid.clone(), identity.clone(), state.source, codecs, keys) {
             Ok((track, packets)) => {
                 self.subscribed.insert(
                     mid,

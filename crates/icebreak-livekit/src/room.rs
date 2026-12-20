@@ -13,6 +13,7 @@ use tokio::task::JoinHandle;
 
 use crate::Error;
 use crate::audio::{AudioCodecs, OpusRs};
+use crate::e2ee::KeyRing;
 use crate::engine::Engine;
 use crate::peer::{Command, Peer, Role};
 use crate::signal::{candidate_init, server_address};
@@ -29,6 +30,9 @@ pub struct ConnectOptions {
     pub auto_subscribe: bool,
     /// The Opus implementation for sending and receiving audio.
     pub audio_codecs: Arc<dyn AudioCodecs>,
+    /// Encrypt published frames and decrypt encrypted tracks with these
+    /// keys, as LiveKit's E2EE does. `None` sends in the clear.
+    pub encryption: Option<Arc<KeyRing>>,
 }
 
 impl Default for ConnectOptions {
@@ -36,6 +40,7 @@ impl Default for ConnectOptions {
         Self {
             auto_subscribe: true,
             audio_codecs: Arc::new(OpusRs),
+            encryption: None,
         }
     }
 }
@@ -67,6 +72,7 @@ pub enum RoomEvent {
     TrackMuted {
         identity: String,
         sid: String,
+        source: TrackSource,
         muted: bool,
     },
     ActiveSpeakers(Vec<Speaker>),
@@ -99,6 +105,7 @@ impl std::fmt::Debug for RoomEvent {
                 identity,
                 sid,
                 muted,
+                ..
             } => {
                 write!(f, "TrackMuted({sid} from {identity}: {muted})")
             }
@@ -188,7 +195,7 @@ impl Shared {
 /// A joined room.
 pub struct Room {
     shared: Arc<Shared>,
-    codecs: Arc<dyn AudioCodecs>,
+    options: ConnectOptions,
     identity: String,
     engine: JoinHandle<()>,
 }
@@ -217,6 +224,9 @@ impl Room {
         let publisher = Peer::start(Role::Publisher, server, peer_events.clone()).await?;
         let subscriber = Peer::start(Role::Subscriber, server, peer_events).await?;
         let local = join.participant.unwrap_or_default();
+        if let Some(keys) = &options.encryption {
+            keys.set_local_identity(&local.identity);
+        }
         let shared = Arc::new(Shared {
             signal: Arc::new(signal),
             publisher,
@@ -230,7 +240,7 @@ impl Room {
         let engine = Engine::new(
             Arc::clone(&shared),
             subscriber,
-            Arc::clone(&options.audio_codecs),
+            options.clone(),
             local.sid,
             events,
         );
@@ -239,7 +249,7 @@ impl Room {
         Ok((
             Self {
                 shared,
-                codecs: options.audio_codecs,
+                options,
                 identity: local.identity,
                 engine,
             },
@@ -275,6 +285,11 @@ impl Room {
                 muted,
                 // The offer carries plain Opus, without RED.
                 disable_red: true,
+                encryption: if self.options.encryption.is_some() {
+                    proto::encryption::Type::Gcm as i32
+                } else {
+                    proto::encryption::Type::None as i32
+                },
                 ..Default::default()
             }))
             .await;
@@ -293,13 +308,13 @@ impl Room {
             mid,
             Arc::clone(shared),
             shared.publisher.commands(),
-            Arc::clone(&self.codecs),
+            &self.options,
             muted,
         ))
     }
 
-    /// Leaves the room. Published tracks stop with it.
-    pub async fn close(self) {
+    /// Leaves the room. Published tracks stop with it. Closing twice is fine.
+    pub async fn close(&self) {
         self.shared
             .signal
             .send(Request::Leave(proto::LeaveRequest {
