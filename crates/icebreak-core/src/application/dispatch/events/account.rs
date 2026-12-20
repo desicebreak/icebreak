@@ -31,8 +31,8 @@ impl EventsAccount for Application {
                     self.state.compose.extend(kept.replies);
                     self.state.staged.extend(kept.files);
                 }
-                self.state.discord_accounts = accounts;
-                self.state.discord_active = active;
+                self.state.discord_mut().saved = accounts;
+                self.state.discord_mut().active = active;
                 // The list is what was stored, which may not have the connected
                 // account's name yet.
                 #[cfg(feature = "discord")]
@@ -48,11 +48,13 @@ impl EventsAccount for Application {
                 if let Some((username, name, avatar)) = own {
                     self.describe_active_account(&username, &name, &avatar);
                 }
-                if self.state.discord_accounts.is_empty() {
+                if self.state.discord().saved.is_empty() {
                     self.state.manage_accounts = None;
                 }
             }
-            Event::Account(AccountEvent::SessionKept) => self.state.discord_session_kept = true,
+            Event::Account(AccountEvent::SessionKept) => {
+                self.state.discord_mut().session_kept = true;
+            }
             Event::People(PeopleEvent::Note { user, result }) => {
                 if let Ok(note) = &result {
                     for view in [&mut self.state.profile, &mut self.state.panel_profile]
@@ -148,7 +150,7 @@ impl EventsAccount for Application {
             },
             Event::Account(AccountEvent::ShowGameSet(result)) => {
                 if let Err(error) = result {
-                    self.state.discord_show_game = !self.state.discord_show_game;
+                    self.state.discord_mut().show_game = !self.state.discord().show_game;
                     self.state.notice = Some(format!(
                         "Couldn't change sharing the game you play: {error}"
                     ));

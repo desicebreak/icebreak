@@ -15,8 +15,8 @@ use icebreak_protocol::chat::{AccountView, Alert};
 pub trait AccountViews {
     /// Shows what an account's view says, where it changed.
     fn show_view(&mut self, view: Arc<AccountView>) -> Vec<Effect>;
-    /// A network signed in: the app leaves the sign-in screen.
-    fn signed_in(&mut self, user: String, trusted: bool, storage: &'static str);
+    /// An account on `network` signed in: the app leaves the sign-in screen.
+    fn signed_in(&mut self, network: Network, user: String, trusted: bool, storage: &'static str);
 }
 
 /// A DM call that started ringing this account: the room, the caller (id
@@ -33,7 +33,12 @@ impl AccountViews for Application {
                 .and_then(|before| before.signed_in.as_ref())
                 .is_none_or(|before| before.user != signed_in.user)
         {
-            self.signed_in(signed_in.user.clone(), signed_in.trusted, signed_in.storage);
+            self.signed_in(
+                view.network,
+                signed_in.user.clone(),
+                signed_in.trusted,
+                signed_in.storage,
+            );
         }
         #[cfg(feature = "discord")]
         if view.network == Network::Discord {
@@ -48,14 +53,15 @@ impl AccountViews for Application {
         effects
     }
 
-    fn signed_in(&mut self, user: String, trusted: bool, storage: &'static str) {
+    fn signed_in(&mut self, network: Network, user: String, trusted: bool, storage: &'static str) {
         #[cfg(feature = "plugins")]
         let told = user.clone();
-        self.state.account = Some(user);
+        let account = self.state.account_on_mut(network);
+        account.signed_in = Some(user);
+        account.trusted = trusted;
+        account.storage = Some(storage);
         #[cfg(feature = "plugins")]
         self.plugins_account_ready(&told, trusted);
-        self.state.trusted = trusted;
-        self.state.storage = Some(storage);
         self.state.busy = false;
         self.state.notice = None;
     }

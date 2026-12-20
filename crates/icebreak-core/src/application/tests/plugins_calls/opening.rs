@@ -52,7 +52,7 @@ fn answering_the_dialog_records_the_answer_and_closes_the_question() {
 #[test]
 fn a_plugins_presence_goes_where_the_persons_own_switches_go() {
     let mut app = connected();
-    app.state.discord_user = Some("1".into());
+    app.state.discord_mut().user = Some("1".into());
 
     let (effects, answer) = app.plugins_call(
         &plugin(),
@@ -111,7 +111,7 @@ fn a_plugins_presence_goes_where_the_persons_own_switches_go() {
         &plugin(),
         icebreak_app_state::plugins::state::AppCall::SetActivity { enabled: true },
     );
-    assert!(app.state.discord_show_game);
+    assert!(app.state.discord().show_game);
     assert!(matches!(
         effects.as_slice(),
         [AppEffect::Backend(Command::Account(
@@ -122,7 +122,7 @@ fn a_plugins_presence_goes_where_the_persons_own_switches_go() {
         &plugin(),
         icebreak_app_state::plugins::state::AppCall::SetActivity { enabled: false },
     );
-    assert!(!app.state.discord_show_game);
+    assert!(!app.state.discord().show_game);
     assert!(matches!(
         effects.as_slice(),
         [AppEffect::Backend(Command::Account(
@@ -299,7 +299,7 @@ fn a_plugin_looks_up_an_invite_and_opens_it() {
     use icebreak_app_state::plugins::state::AppCall;
     use icebreak_protocol::chat::{PluginAsk, PluginCommand, ServerCommand};
     let mut app = connected();
-    app.state.discord_user = Some("1".into());
+    app.state.discord_mut().user = Some("1".into());
     let effects = app.plugins_ask(
         &plugin(),
         8,
@@ -329,7 +329,7 @@ fn a_plugin_looks_up_an_invite_and_opens_it() {
         },
     );
     assert!(matches!(answer, HostReturn::Error { .. }), "offline");
-    app.state.discord_online = true;
+    app.state.discord_mut().online = true;
     let (effects, answer) = app.plugins_call(
         &plugin(),
         AppCall::OpenInvite {

@@ -80,9 +80,9 @@ impl PluginsEventsHelpers for Application {
         }
         let now = Relationships::read(
             at,
-            &self.state.discord_friends,
-            &self.state.friend_requests,
-            &self.state.friends,
+            &self.state.discord().friend_ids,
+            &self.state.discord().friend_requests,
+            &self.state.discord().friends,
         );
         let Some(before) = self.plugin_relationships.replace(now.clone()) else {
             return;
@@ -113,7 +113,7 @@ impl PluginsEventsHelpers for Application {
 
     fn plugins_places(&mut self) {
         use icebreak_app_state::plugins::presence::{PlaceChange, Places};
-        if !self.state.discord_online {
+        if !self.state.discord().online {
             self.plugin_places = None;
             return;
         }
@@ -213,7 +213,7 @@ impl PluginsEventsHelpers for Application {
         // costs a lookup. After a refresh, all of them again.
         let reask = std::mem::take(&mut self.plugin_identity_reask);
         if messages_new || members_new || reask {
-            let me = self.state.discord_user.clone();
+            let me = self.state.discord().user.clone();
             let mut asked: std::collections::HashSet<String> = std::collections::HashSet::new();
             let mut requests = Vec::new();
             for message in messages_made.iter().rev().take(60) {
@@ -361,6 +361,7 @@ impl PluginsEventsHelpers for Application {
         }
         let now: std::collections::BTreeMap<String, &'static str> = self
             .state
+            .discord()
             .friends
             .iter()
             .map(|friend| {
@@ -383,6 +384,7 @@ impl PluginsEventsHelpers for Application {
             }
             let name = self
                 .state
+                .discord()
                 .friends
                 .iter()
                 .find(|friend| friend.id == *person)
@@ -399,7 +401,7 @@ impl PluginsEventsHelpers for Application {
     }
 
     fn plugins_game(&mut self) {
-        let playing = self.state.discord_playing.as_ref();
+        let playing = self.state.discord().playing.as_ref();
         let now = playing.map(|playing| playing.name.clone());
         let Some(before) = self.plugin_game.replace(now.clone()) else {
             return;
@@ -421,7 +423,8 @@ impl PluginsEventsHelpers for Application {
         if let Some(name) = now {
             let started = self
                 .state
-                .discord_playing
+                .discord()
+                .playing
                 .as_ref()
                 .and_then(|playing| playing.started_ms);
             self.plugins_observe(envelope(

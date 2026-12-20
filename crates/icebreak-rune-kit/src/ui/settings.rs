@@ -105,7 +105,8 @@ impl Section {
             Self::Keybinds | Self::Window => !w.compact(),
             Self::Discord | Self::Games | Self::ConnectedApps => !state.preview,
             Self::Profiles => {
-                !state.preview && (state.discord_linked || state.servers.iter().any(|s| s.discord))
+                !state.preview
+                    && (state.discord().linked || state.servers.iter().any(|s| s.discord))
             }
             _ => true,
         }

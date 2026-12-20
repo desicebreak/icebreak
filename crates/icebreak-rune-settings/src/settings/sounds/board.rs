@@ -19,7 +19,7 @@ use icebreak_rune_kit::{
 
 pub(super) fn card(w: &Window) -> El {
     let state = w.client.state();
-    let now = volume::to_slider(state.soundboard_volume / 100.0)
+    let now = volume::to_slider(state.discord().soundboard_volume / 100.0)
         .round()
         .clamp(0.0, 100.0) as u32;
     let step = move |w: &mut Window, by: i32| {
@@ -68,6 +68,7 @@ fn entrance_sound(w: &Window, state: &AppState) -> El {
     let server = servers[chosen].0.clone();
     let catalog = state.sound_catalog.as_deref();
     let sound = state
+        .discord()
         .join_sounds
         .iter()
         .find(|join| join.server == server)

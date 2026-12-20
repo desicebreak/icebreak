@@ -353,6 +353,7 @@ fn friends_page(w: &Window, profile: &Profile) -> El {
             continue;
         }
         let presence = state
+            .discord()
             .friends
             .iter()
             .find(|known| known.id == friend.id)

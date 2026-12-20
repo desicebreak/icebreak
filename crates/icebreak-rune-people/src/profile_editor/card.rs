@@ -283,7 +283,7 @@ fn names(w: &Window, core: &ProfileEditor, ui: &EditorUi) -> El {
 /// shop and More.
 fn own_actions(w: &Window, ui: &EditorUi) -> El {
     let look = &w.look;
-    let id = w.client.state().discord_user.clone().unwrap_or_default();
+    let id = w.client.state().discord().user.clone().unwrap_or_default();
     let mut more = col().gap(4.0).child(small_button(
         look,
         "profile-editor/more",
@@ -460,7 +460,7 @@ fn about(w: &Window, core: &ProfileEditor) -> El {
                         .radius(4.0)
                         .hover(look.hover)
                         .on_press(|w: &mut Window| {
-                            if let Some(user) = w.client.state().discord_user.clone() {
+                            if let Some(user) = w.client.state().discord().user.clone() {
                                 w.dispatch(Action::Settings(SettingsAction::AskPerson {
                                     user,
                                     ask: PersonAsk::Note,

@@ -82,7 +82,11 @@ impl EventsSession for Application {
                 user,
                 trusted,
                 storage,
-            }) => self.signed_in(user, trusted, storage),
+            }) => {
+                // The Discord-only build's start, which signs in for the window.
+                let network = self.state.primary().network;
+                self.signed_in(network, user, trusted, storage);
+            }
             Event::Media(MediaEvent::Image {
                 request,
                 room,

@@ -246,7 +246,7 @@ fn global_banners_dismiss_and_alt_arrows_walk_navigation_history() {
     let (first, second) = {
         let state = &mut runtime.state.client.app.state;
         state.notice = Some("Saved settings".into());
-        state.discord_stopped = Some(DiscordStopped {
+        state.discord_mut().stopped = Some(DiscordStopped {
             reason: "Session expired".into(),
             relink: true,
         });

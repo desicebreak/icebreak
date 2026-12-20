@@ -29,7 +29,7 @@ pub trait ScheduledEventActions {
 
 impl ScheduledEventActions for Application {
     fn open_event_link(&mut self, guild: String, event: String) -> Vec<Effect> {
-        if !self.state.discord_online && !self.state.preview {
+        if !self.state.discord().online && !self.state.preview {
             return vec![];
         }
         self.state.scheduled_event = Some(EventDialog {

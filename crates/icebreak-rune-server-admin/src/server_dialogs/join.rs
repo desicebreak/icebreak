@@ -134,7 +134,7 @@ pub fn join_modal(w: &Window, dialog: &JoinDialog) -> El {
             Some(|w| w.dispatch(Action::Place(PlaceAction::OpenJoinCaptcha))),
         ));
     }
-    if !dialog.from_link && state.discord_online && !state.preview {
+    if !dialog.from_link && state.discord().online && !state.preview {
         buttons.push(button(
             look,
             "server/switch-create",

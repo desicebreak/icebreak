@@ -53,7 +53,7 @@ impl Window {
     /// wants asking.
     pub fn ask_notifications(&mut self) {
         let state = self.client.state();
-        if self.around.permissions.notifications_asked || state.account.is_none() {
+        if self.around.permissions.notifications_asked || state.primary().signed_in.is_none() {
             return;
         }
         self.around.permissions.notifications_asked = true;

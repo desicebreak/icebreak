@@ -55,7 +55,8 @@ impl WindowKeys for Window {
         if self.display_key(event, tx) {
             return true;
         }
-        let signed_in = self.client.state().preview || self.client.state().account.is_some();
+        let signed_in =
+            self.client.state().preview || self.client.state().primary().signed_in.is_some();
         if signed_in && event.mods.alt && !event.mods.primary() {
             match event.key {
                 Key::Left => {

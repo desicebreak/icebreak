@@ -95,7 +95,7 @@ fn a_folder_changes_its_servers_notifications_in_one_command() {
         !app.menu_choices("discord-folder:7")
             .contains(&MenuChoice::MuteFolder)
     );
-    app.state.discord_online = true;
+    app.state.discord_mut().online = true;
     let sent: Vec<_> = ask(&mut app)
         .into_iter()
         .filter_map(|effect| match effect {

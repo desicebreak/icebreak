@@ -300,7 +300,7 @@ fn only_the_current_activity_request_can_change_the_display() {
     let success = || HostReturn::Ok(Value::Bool(true));
     assert!(app.plugins_ask(&plugin, 1, set("Offline")).is_empty());
     assert!(app.pending_activity.is_none());
-    app.state.discord_user = Some("1".into());
+    app.state.discord_mut().user = Some("1".into());
     app.plugins_ask(&plugin, 2, set("Earlier"));
     app.plugins_ask(&plugin, 3, set("Current"));
     app.plugins_answered("dev.local.other", 3, success());
@@ -346,7 +346,7 @@ fn an_account_call_is_asked_of_discord_and_answered_later() {
         "no Discord account, nothing asked: {}",
         effects.len()
     );
-    app.state.discord_user = Some("1".into());
+    app.state.discord_mut().user = Some("1".into());
     let effects = app.plugins_news(News::Notice(Notice::Call {
         plugin: plugin.clone(),
         call: 3,

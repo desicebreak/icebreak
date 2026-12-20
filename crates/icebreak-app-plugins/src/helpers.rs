@@ -209,7 +209,11 @@ impl PluginsHelpers for Application {
         self.state.selected.as_deref().map_or_else(
             || {
                 plugin_network(Network::of(
-                    self.state.account.as_deref().unwrap_or_default(),
+                    self.state
+                        .primary()
+                        .signed_in
+                        .as_deref()
+                        .unwrap_or_default(),
                 ))
             },
             |room| plugin_network(Network::of(room)),

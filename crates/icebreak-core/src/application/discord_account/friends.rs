@@ -95,7 +95,7 @@ impl DiscordFriends for Application {
             self.state.username_error = Some("Enter your current password.".into());
             return vec![];
         }
-        if self.state.account_username.as_deref() == Some(username.as_str()) {
+        if self.state.discord().username.as_deref() == Some(username.as_str()) {
             self.state.username_error = Some("That's already your username.".into());
             return vec![];
         }
@@ -115,7 +115,7 @@ impl DiscordFriends for Application {
                 // avatar shown are Matrix's, not this Discord account's.
                 #[cfg(feature = "discord")]
                 self.describe_active_account(&username, "", "");
-                self.state.account_username = Some(username);
+                self.state.discord_mut().username = Some(username);
             }
             Err(error) => {
                 self.state.username_error = Some(error);
@@ -160,7 +160,7 @@ impl DiscordFriends for Application {
 
     fn answer_request(&self, accept: bool) -> Vec<Effect> {
         match self.state.selected_room() {
-            Some(room) if room.request && self.state.discord_online => {
+            Some(room) if room.request && self.state.discord().online => {
                 vec![Effect::Backend(Command::People(
                     PeopleCommand::AnswerRequest {
                         room: room.id.clone(),
@@ -232,7 +232,7 @@ impl DiscordFriends for Application {
         change: RelationshipChange,
         location: &'static str,
     ) -> Vec<Effect> {
-        if self.state.discord_user.is_none() || self.state.preview {
+        if self.state.discord().user.is_none() || self.state.preview {
             return vec![];
         }
         vec![Effect::Backend(Command::People(
@@ -245,7 +245,7 @@ impl DiscordFriends for Application {
     }
 
     fn ask_person(&mut self, user: String, ask: PersonAsk, location: &'static str) -> Vec<Effect> {
-        if self.state.discord_user.is_none()
+        if self.state.discord().user.is_none()
             || self.state.preview
             || self.state.relation(&user) == Relation::Me
             || user.starts_with('@')
@@ -255,7 +255,12 @@ impl DiscordFriends for Application {
         if ask == PersonAsk::Call && self.state.skip_call_prompt {
             return self.call_person(user);
         }
-        let friend = self.state.friends.iter().find(|friend| friend.id == user);
+        let friend = self
+            .state
+            .discord()
+            .friends
+            .iter()
+            .find(|friend| friend.id == user);
         // As their DM names them, or the open channel, or their profile.
         let name = self
             .state
@@ -409,7 +414,7 @@ impl DiscordFriends for Application {
     ) {
         match result {
             // One that came after the account was unlinked isn't kept.
-            Ok(_) if self.state.discord_user.is_none() => {}
+            Ok(_) if self.state.discord().user.is_none() => {}
             Ok(_) if self.state.recent_mentions_query.as_ref() != Some(&query) => {
                 tracing::info!(?query, "dropped recent mentions for an old filter");
             }

@@ -186,7 +186,7 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
                 .truncate(),
         );
     // A group's name edits in place, as Discord's does.
-    if state.discord_online && room.direct && room.person.is_none() {
+    if state.discord().online && room.direct && room.person.is_none() {
         let id = room.id.clone();
         name = name
             .role("button")
@@ -257,7 +257,7 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
             |w, _| toggle_pins(w),
         ));
     }
-    if state.discord_online
+    if state.discord().online
         && state
             .dm_that(|can| can.contains(Capability::GroupDms))
             .is_some()

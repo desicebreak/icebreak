@@ -40,6 +40,8 @@ base64 = { version = "0.23", optional = true }
 fjall = { workspace = true, optional = true }
 rand = { version = "0.10", optional = true }
 rmp-serde = { workspace = true, optional = true }
+# The accounts, held inline: a build signs in to one or two.
+smallvec = "1"
 serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true

@@ -193,9 +193,9 @@ fn shares_the_game_as_the_account_settings_say() {
         ..Default::default()
     };
     app.apply(discord_event(snapshot(true, Some("Game"))));
-    assert!(app.state.discord_show_game);
+    assert!(app.state.discord().show_game);
     assert_eq!(
-        app.state.discord_playing,
+        app.state.discord().playing,
         Some(icebreak_model::chat::Playing {
             name: "Game".into(),
             started_ms: Some(5)
@@ -211,15 +211,18 @@ fn shares_the_game_as_the_account_settings_say() {
             false
         )))]
     ));
-    assert!(!app.state.discord_show_game, "the switch moves at once");
+    assert!(!app.state.discord().show_game, "the switch moves at once");
     app.apply(Event::Account(AccountEvent::ShowGameSet(Err(
         "Discord said no.".into(),
     ))));
-    assert!(app.state.discord_show_game, "and back when Discord refuses");
+    assert!(
+        app.state.discord().show_game,
+        "and back when Discord refuses"
+    );
     assert!(app.state.notice.is_some());
     app.apply(discord_event(snapshot(false, None)));
-    assert!(!app.state.discord_show_game);
-    assert_eq!(app.state.discord_playing, None);
+    assert!(!app.state.discord().show_game);
+    assert_eq!(app.state.discord().playing, None);
 }
 
 #[test]
@@ -250,7 +253,7 @@ fn sets_the_status_and_holds_notifications_while_busy() {
     app.apply(Event::Account(AccountEvent::StatusSet(Ok(()))));
     app.apply(discord_event(snapshot("dnd")));
     assert_eq!(
-        app.state.discord_presence,
+        app.state.discord().presence,
         Some(AccountPresence::DoNotDisturb)
     );
     let notify = |app: &mut Application| {
@@ -299,23 +302,23 @@ fn going_idle_while_signed_out_tells_nobody() {
 #[cfg(feature = "discord")]
 fn says_a_pasted_tokens_session_stays_signed_in_until_linking_again() {
     let mut app = connected();
-    app.state.discord_linked = true;
+    app.state.discord_mut().linked = true;
     app.dispatch(Action::Settings(SettingsAction::UnlinkDiscord));
     app.apply(Event::Account(AccountEvent::Unlinked));
     app.apply(Event::Account(AccountEvent::SessionKept));
-    assert!(app.state.discord_session_kept);
+    assert!(app.state.discord().session_kept);
     app.dispatch(Action::Settings(SettingsAction::LinkDiscordToken(
         "abc.def.ghi".into(),
     )));
-    assert!(!app.state.discord_session_kept);
+    assert!(!app.state.discord().session_kept);
 
     // Signing out of a build without Matrix: the screen it resets to says so.
     let mut app = connected();
     app.apply(Event::Account(AccountEvent::LoggedOut));
     app.apply(Event::Account(AccountEvent::SessionKept));
-    assert!(app.state.discord_session_kept);
+    assert!(app.state.discord().session_kept);
     app.dispatch(Action::Settings(SettingsAction::LinkDiscord));
-    assert!(!app.state.discord_session_kept);
+    assert!(!app.state.discord().session_kept);
 }
 
 #[test]
@@ -354,9 +357,9 @@ fn a_stopped_connection_says_why_until_it_reconnects() {
         },
         ..Default::default()
     }));
-    assert!(!app.state.discord_online);
+    assert!(!app.state.discord().online);
     assert_eq!(
-        app.state.discord_stopped,
+        app.state.discord().stopped,
         Some(icebreak_app_state::DiscordStopped {
             reason: refused.into(),
             relink: true,
@@ -367,5 +370,5 @@ fn a_stopped_connection_says_why_until_it_reconnects() {
         status: Status::Offline("Can't reach Discord. Reconnecting...".into()),
         ..Default::default()
     }));
-    assert_eq!(app.state.discord_stopped, None);
+    assert_eq!(app.state.discord().stopped, None);
 }

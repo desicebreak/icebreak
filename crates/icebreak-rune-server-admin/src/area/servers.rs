@@ -100,7 +100,7 @@ pub trait WindowAreaServers {
 impl WindowAreaServers for Window {
     fn sync_sign_in(&mut self) -> bool {
         let state = self.client.state();
-        let signed = state.preview || state.account.is_some();
+        let signed = state.preview || state.primary().signed_in.is_some();
         let ui = &mut self.areas.servers;
         if signed {
             let was = ui.token_open;

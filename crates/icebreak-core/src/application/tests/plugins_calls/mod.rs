@@ -16,11 +16,11 @@ use std::sync::Arc;
 /// An application whose one conversation is open and may take a message.
 fn connected() -> Application {
     let mut app = new_application();
-    app.apply(Event::Account(AccountEvent::Connected {
-        user: "@alice:test".into(),
-        trusted: true,
-        storage: "test",
-    }));
+    app.apply(
+        ViewBuilder::new(Network::Matrix)
+            .signed_in("@alice:test")
+            .event(),
+    );
     app.apply(Event::Account(AccountEvent::Sync(true)));
     app.apply(matrix_index(RoomIndex {
         rooms: vec![preview_room("dm", "DM", true, 2)],
@@ -64,7 +64,7 @@ fn edited(effects: &[AppEffect]) -> Option<String> {
 /// linked behind it.
 fn with_message(message: icebreak_model::chat::ChatMessage) -> Application {
     let mut app = connected();
-    app.state.discord_user = Some("1".into());
+    app.state.discord_mut().user = Some("1".into());
     app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: vec![Arc::new(message)],
@@ -93,12 +93,12 @@ fn plugin() -> icebreak_plugin_api::PluginId {
 /// A conversation with something unread, and a Discord DM beside it.
 fn unread_and_a_discord_dm() -> Application {
     let mut app = new_application();
-    app.state.discord_user = Some("1".into());
-    app.apply(Event::Account(AccountEvent::Connected {
-        user: "@alice:test".into(),
-        trusted: true,
-        storage: "test",
-    }));
+    app.state.discord_mut().user = Some("1".into());
+    app.apply(
+        ViewBuilder::new(Network::Matrix)
+            .signed_in("@alice:test")
+            .event(),
+    );
     app.apply(Event::Account(AccountEvent::Sync(true)));
     app.apply(matrix_index(icebreak_model::chat::RoomIndex {
         rooms: vec![

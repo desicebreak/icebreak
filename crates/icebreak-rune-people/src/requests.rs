@@ -11,6 +11,7 @@ use icebreak_rune_kit::{look::type_, window::Window};
 /// Incoming friend requests and message requests waiting for an answer.
 pub fn waiting(state: &AppState) -> usize {
     let mut count = state
+        .discord()
         .friend_requests
         .iter()
         .filter(|req| !req.spam && req.incoming)
@@ -21,6 +22,7 @@ pub fn waiting(state: &AppState) -> usize {
     {
         let duplicate = room.person.as_deref().is_some_and(|person| {
             state
+                .discord()
                 .friend_requests
                 .iter()
                 .any(|req| !req.spam && req.incoming && req.id == person)
@@ -58,7 +60,7 @@ fn collect(
         .filter(|r| r.category == discord::SPAM)
         .collect();
     let (mut incoming, mut sent, mut spam) = (Vec::new(), Vec::new(), Vec::new());
-    for req in state.friend_requests.iter() {
+    for req in state.discord().friend_requests.iter() {
         let room = msg_reqs
             .iter()
             .chain(&spam_rooms)
@@ -81,7 +83,7 @@ fn collect(
         }
     }
     let has_friend_req = |person: Option<&str>| {
-        person.is_some_and(|id| state.friend_requests.iter().any(|r| r.id == id))
+        person.is_some_and(|id| state.discord().friend_requests.iter().any(|r| r.id == id))
     };
     for room in msg_reqs {
         if !has_friend_req(room.person.as_deref()) {

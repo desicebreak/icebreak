@@ -258,7 +258,7 @@ impl WindowDesktop for Window {
 
     fn open_pending_link(&mut self) {
         let state = self.client.state();
-        if self.around.pending_link.is_none() || !state.discord_online || state.dialog_open() {
+        if self.around.pending_link.is_none() || !state.discord().online || state.dialog_open() {
             return;
         }
         let Some(link) = self.around.pending_link.take() else {

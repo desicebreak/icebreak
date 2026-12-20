@@ -24,7 +24,7 @@ pub trait GiftActions {
 
 impl GiftActions for Application {
     fn open_gift_link(&mut self, code: String) -> Vec<Effect> {
-        if !self.state.discord_online && !self.state.preview {
+        if !self.state.discord().online && !self.state.preview {
             return vec![];
         }
         self.state.gift = Some(GiftDialog {

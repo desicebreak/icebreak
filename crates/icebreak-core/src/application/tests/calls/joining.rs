@@ -226,7 +226,7 @@ fn a_voice_channel_whose_chat_mentions_you_opens_its_chat_as_it_joins() {
     let mut room = preview_room(id, "Lounge", false, 3);
     room.voice = true;
     room.mentions = 1;
-    app.state.discord_online = true;
+    app.state.discord_mut().online = true;
     app.state.rooms.push(Arc::new(room));
     Arc::make_mut(&mut app.state.servers[0])
         .channels
@@ -257,7 +257,7 @@ fn a_discord_voice_channels_chat_opens_without_joining_it() {
     let mut room = preview_room(id, "Lounge", false, 3);
     room.voice = true;
     room.join_locked = true;
-    app.state.discord_online = true;
+    app.state.discord_mut().online = true;
     app.state.rooms.push(Arc::new(room));
     Arc::make_mut(&mut app.state.servers[0])
         .channels

@@ -117,7 +117,7 @@ impl PluginsEventsVoice for Application {
         if first {
             return;
         }
-        let account = self.state.discord_user.clone();
+        let account = self.state.discord().user.clone();
         let mut envelopes = Vec::new();
         for (room, person, name) in voice_moves(&before, &self.plugin_voice_told) {
             let network = self
@@ -297,7 +297,7 @@ impl PluginsEventsVoice for Application {
             server,
             ..icebreak_app_state::plugins::world::room_view(
                 listed,
-                self.state.discord_user.as_deref(),
+                self.state.discord().user.as_deref(),
                 &self.state.folded_categories,
             )
         };

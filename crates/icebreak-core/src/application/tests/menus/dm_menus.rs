@@ -306,8 +306,8 @@ fn channel_favorites_navigate_without_crossing_to_the_source_server() {
     rooms[1].network = Network::Discord;
     rooms[1].capabilities = Network::Discord.capabilities();
     app.state.rooms = rooms.into_iter().map(Arc::new).collect();
-    app.state.discord_online = true;
-    app.state.channel_favorites = ["42", "43"]
+    app.state.discord_mut().online = true;
+    app.state.discord_mut().favorites = ["42", "43"]
         .into_iter()
         .map(|id| icebreak_model::chat::ChannelFavorite {
             id: id.into(),
@@ -345,7 +345,7 @@ fn channel_favorites_navigate_without_crossing_to_the_source_server() {
     ))));
     assert!(app.state.is_channel_favorite("discord:10:43"));
     assert!(app.state.notice.as_deref().unwrap().contains("Offline"));
-    app.state.discord_online = false;
+    app.state.discord_mut().online = false;
     assert!(
         !app.state
             .menu_choices("discord:10:43")

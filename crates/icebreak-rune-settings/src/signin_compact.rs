@@ -77,7 +77,7 @@ pub fn start_panel(w: &Window) -> El {
     let look = &w.look;
     let state = w.client.state();
     let mut panel = col().gap(12.0).w_full();
-    if state.discord_session_kept {
+    if state.discord().session_kept {
         panel = panel.child(super::signin::words(
             look,
             "Icebreak forgot your login on this computer. If you pasted a token, the app or browser you copied it from is still signed in.",
@@ -94,7 +94,7 @@ pub fn start_panel(w: &Window) -> El {
                 tr("Discord doesn't allow apps like Icebreak on personal accounts. Linking puts your account at some risk of being suspended."),
             )),
     );
-    if let Some(DiscordLink::Failed(note)) = &state.discord_link {
+    if let Some(DiscordLink::Failed(note)) = &state.discord().link {
         panel = panel.child(
             text(note.clone())
                 .font(type_::BODY)
@@ -116,7 +116,7 @@ pub fn start_panel(w: &Window) -> El {
         .fill(look.field)
         .on_edit(|w: &mut Window| &mut w.token)
         .on_submit(|w: &mut Window, _| super::signin::link_token(w));
-    let again = state.discord_link.is_some();
+    let again = state.discord().link.is_some();
     panel
         .child(text(tr("TOKEN")).font(type_::HEADING).color(look.muted))
         .child(token)

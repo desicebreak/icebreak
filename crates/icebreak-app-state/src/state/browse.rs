@@ -44,7 +44,7 @@ impl AppState {
     /// Whether a server's channel list opens Browse Channels: a Community
     /// server's, while Discord is connected.
     pub fn offers_browse(&self, server: &str) -> bool {
-        self.discord_online
+        self.discord().online
             && self
                 .servers
                 .iter()

@@ -26,7 +26,7 @@ fn settle(runtime: &mut Runtime<Window>) {
 #[test]
 fn the_popover_lists_its_rows_and_opens_settings() {
     let mut runtime = preview();
-    runtime.state.client.app.state.discord_user = Some("100".into());
+    runtime.state.client.app.state.discord_mut().user = Some("100".into());
     press(&mut runtime, "account/card");
     for key in [
         "account/edit-profile",
@@ -48,7 +48,7 @@ fn the_popover_lists_its_rows_and_opens_settings() {
 #[test]
 fn the_custom_status_dialog_opens_from_the_core_and_closes_on_escape() {
     let mut runtime = preview();
-    runtime.state.client.app.state.discord_user = Some("100".into());
+    runtime.state.client.app.state.discord_mut().user = Some("100".into());
     runtime.state.client.app.state.status_editor = Some(StatusEditor::default());
     settle(&mut runtime);
     assert!(runtime.find("status/dialog").is_some());
@@ -68,7 +68,7 @@ fn the_custom_status_dialog_opens_from_the_core_and_closes_on_escape() {
 fn manage_accounts_lists_accounts_and_adds_one() {
     let mut runtime = preview();
     let state = &mut runtime.state.client.app.state;
-    state.discord_accounts = vec![
+    state.discord_mut().saved = vec![
         DiscordAccount {
             id: "1".into(),
             username: "first".into(),
@@ -82,7 +82,7 @@ fn manage_accounts_lists_accounts_and_adds_one() {
             avatar: None,
         },
     ];
-    state.discord_active = "1".into();
+    state.discord_mut().active = "1".into();
     state.manage_accounts = Some(ManageAccounts::default());
     settle(&mut runtime);
     assert!(runtime.find("accounts").is_some());
@@ -110,10 +110,10 @@ fn the_account_page_edits_the_username_in_a_dialog() {
     {
         let state = &mut runtime.state.client.app.state;
         state.preview = false;
-        state.account = Some("me".into());
-        state.discord_linked = true;
-        state.discord_user = Some("100".into());
-        state.account_username = Some("me_user".into());
+        state.primary_mut().signed_in = Some("me".into());
+        state.discord_mut().linked = true;
+        state.discord_mut().user = Some("100".into());
+        state.discord_mut().username = Some("me_user".into());
     }
     runtime.state.open_settings();
     settle(&mut runtime);
@@ -144,8 +144,8 @@ fn connected_apps_lists_links_and_confirms_before_unlinking() {
     {
         let state = &mut runtime.state.client.app.state;
         state.preview = false;
-        state.account = Some("me".into());
-        state.discord_linked = true;
+        state.primary_mut().signed_in = Some("me".into());
+        state.discord_mut().linked = true;
         state.connected_apps.accounts = vec![LinkedAccount {
             id: "7".into(),
             kind: "spotify".into(),

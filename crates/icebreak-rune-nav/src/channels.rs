@@ -163,7 +163,7 @@ pub fn view(w: &Window) -> El {
         );
     }
     if let Navigation::Server(server_id) = &state.navigation
-        && state.discord_online
+        && state.discord().online
         && state
             .servers
             .iter()

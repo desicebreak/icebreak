@@ -137,11 +137,19 @@ impl RoomsViewActions for Application {
         let state = &mut self.state;
         let rooms = sync_list(
             &mut state.rooms,
-            state.views.iter().flat_map(|view| view.rooms.iter()),
+            state
+                .accounts
+                .iter()
+                .filter_map(|account| account.view.as_ref())
+                .flat_map(|view| view.rooms.iter()),
         );
         let servers = sync_list(
             &mut state.servers,
-            state.views.iter().flat_map(|view| view.servers.iter()),
+            state
+                .accounts
+                .iter()
+                .filter_map(|account| account.view.as_ref())
+                .flat_map(|view| view.servers.iter()),
         );
         if rooms || servers {
             self.state.list_changes = self.state.list_changes.wrapping_add(1);

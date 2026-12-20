@@ -236,7 +236,7 @@ impl AppState {
     /// the open thread; not a forum.
     pub fn threads_channel(&self) -> Option<&str> {
         let room = self.conversation_that(|can| can.contains(Capability::Threads))?;
-        if room.direct || room.voice || !self.discord_online {
+        if room.direct || room.voice || !self.discord().online {
             return None;
         }
         let channel = room.parent.as_deref().unwrap_or(&room.id);

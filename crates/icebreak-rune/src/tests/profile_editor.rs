@@ -25,7 +25,7 @@ fn escape(runtime: &mut Runtime<Window>) {
 
 fn open_card(runtime: &mut Runtime<Window>) {
     let state = &mut runtime.state.client.app.state;
-    state.discord_user = Some("100".into());
+    state.discord_mut().user = Some("100".into());
     state.profile_editor = Some(ProfileEditor {
         profile: Some(Default::default()),
         premium: 2,
@@ -113,8 +113,8 @@ fn settings_profiles_opens_the_editor_and_switches_tabs() {
     {
         let state = &mut runtime.state.client.app.state;
         state.preview = false;
-        state.account = Some("me".into());
-        state.discord_user = Some("100".into());
+        state.primary_mut().signed_in = Some("me".into());
+        state.discord_mut().user = Some("100".into());
     }
     runtime.state.open_settings_on(Section::Profiles);
     settle(&mut runtime);

@@ -5,7 +5,7 @@ use icebreak_model::chat::*;
 /// An application showing a server's channel, connected to Discord.
 fn in_a_channel() -> Application {
     let mut app = new_application();
-    app.state.discord_online = true;
+    app.state.discord_mut().online = true;
     let room = ChatRoom {
         id: icebreak_app_state::discord::room_id("1", "2"),
         ..preview_room("x", "general", false, 3)
@@ -62,9 +62,9 @@ fn waits_while_it_could_not_be_seen() {
     assert!(asks_for_feed(&app.feed_quiet_since(None)));
     app.show_activity_feed(Arc::default());
 
-    app.state.discord_online = false;
+    app.state.discord_mut().online = false;
     assert!(!asks_for_feed(&app.activity_feed_due()), "disconnected");
-    app.state.discord_online = true;
+    app.state.discord_mut().online = true;
     assert!(asks_for_feed(&app.ask_activity()));
     app.show_activity_feed(Arc::default());
 

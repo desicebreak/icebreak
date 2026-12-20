@@ -246,7 +246,7 @@ impl Window {
         if let Some(progress) = self.client.take_linking() {
             self.pump.follow_linking(&runtime, progress);
         }
-        if self.client.state().discord_link.is_none() {
+        if self.client.state().discord().link.is_none() {
             self.pump.stop_linking();
         }
     }

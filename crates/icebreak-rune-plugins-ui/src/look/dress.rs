@@ -102,7 +102,7 @@ pub trait WindowPluginsLookDress {
 impl WindowPluginsLookDress for Window {
     fn plugin_protected(&self) -> bool {
         let state = self.client.state();
-        !(state.preview || state.account.is_some())
+        !(state.preview || state.primary().signed_in.is_some())
             || !state.mfa.is_empty()
             || state.plugin_consent.is_some()
             || self.plugins_ui.confirm_open.is_some()

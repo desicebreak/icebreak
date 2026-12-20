@@ -128,7 +128,7 @@ impl PlacesActions for Application {
     }
 
     fn open_server_privacy(&mut self, server: String) -> Vec<Effect> {
-        if !self.state.discord_online || !self.discord_server(&server) {
+        if !self.state.discord().online || !self.discord_server(&server) {
             return vec![];
         }
         let name = self

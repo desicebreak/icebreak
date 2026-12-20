@@ -291,7 +291,7 @@ impl EmojiQueries for Application {
         let local = used.into_iter().map(|(key, _)| key.clone());
         let on_discord = room.and_then(ids::split_room).is_some();
         let (synced, fallback): (Vec<String>, &[&str]) = if on_discord {
-            let names = &self.state.discord_emojis.reactions;
+            let names = &self.state.discord().emojis.reactions;
             let names: Vec<String> = if names.is_empty() {
                 DISCORD_SEEDED_REACTIONS.map(str::to_owned).to_vec()
             } else {
@@ -418,7 +418,7 @@ impl EmojiActions for Application {
         if name.is_empty() || self.state.preview {
             return vec![];
         }
-        let favorites = &mut self.state.discord_emojis.favorites;
+        let favorites = &mut self.state.discord_mut().emojis.favorites;
         match favorites.iter().position(|known| *known == name) {
             Some(index) => {
                 favorites.remove(index);

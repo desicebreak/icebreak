@@ -218,7 +218,7 @@ impl ArrangeActions for Application {
 impl ArrangeHelpers for Application {
     #[cfg(feature = "discord")]
     fn drags(&self, server: &MarkedServer, kinds: &Kinds<'_>, id: &str) -> bool {
-        if !self.state.discord_online
+        if !self.state.discord().online
             || server.follows_only()
             || server.marks.notifications.of(id).pinned()
         {

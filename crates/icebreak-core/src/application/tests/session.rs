@@ -20,15 +20,21 @@ fn stopped_transport_unblocks_retry_and_failed_logout_keeps_session() {
     ));
     app.backend_failed(&Command::Account(AccountCommand::Logout));
     assert!(!app.state.busy);
-    assert_eq!(app.state.account.as_deref(), Some("@alice:test"));
+    assert_eq!(
+        app.state.primary().signed_in.as_deref(),
+        Some("@alice:test")
+    );
     app.dispatch(Action::Logout);
     app.apply(Event::Error(
         "Sign-out failed. Your session is kept.".into(),
     ));
-    assert_eq!(app.state.account.as_deref(), Some("@alice:test"));
+    assert_eq!(
+        app.state.primary().signed_in.as_deref(),
+        Some("@alice:test")
+    );
     app.dispatch(Action::Logout);
     app.apply(Event::Account(AccountEvent::LoggedOut));
-    assert!(app.state.account.is_none());
+    assert!(app.state.primary().signed_in.is_none());
     assert!(app.state.rooms.is_empty());
     assert!(app.state.draft().is_empty());
     assert_eq!(app.state.reset_version, 1);
@@ -38,13 +44,13 @@ fn stopped_transport_unblocks_retry_and_failed_logout_keeps_session() {
 fn security_gates_are_shared_by_every_ui_adapter() {
     let mut app = connected();
     app.dispatch(Action::SetDraft("Hello".into()));
-    app.state.trusted = false;
+    app.state.primary_mut().trusted = false;
     assert!(app.dispatch(Action::Send).is_empty());
     assert!(
         app.dispatch(Action::RequestJoinVoice("lounge".into()))
             .is_empty()
     );
-    app.state.trusted = true;
+    app.state.primary_mut().trusted = true;
     app.state
         .rooms
         .iter_mut()

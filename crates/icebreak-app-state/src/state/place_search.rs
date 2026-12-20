@@ -320,7 +320,8 @@ impl<'a> Ranking<'a> {
                 // People get more for being friends, and for a DM.
                 let friend = self
                     .state
-                    .discord_friends
+                    .discord()
+                    .friend_ids
                     .iter()
                     .any(|friend| friend == person);
                 let boost = boost + if friend { 0.2 } else { 0.0 } + 0.1;

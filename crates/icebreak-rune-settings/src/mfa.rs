@@ -67,12 +67,12 @@ pub fn global_banners(w: &Window) -> Option<El> {
     let look = &w.look;
     let state = w.client.state();
     let has_any =
-        state.discord_stopped.is_some() || state.notice.is_some() || state.voice.error.is_some();
+        state.discord().stopped.is_some() || state.notice.is_some() || state.voice.error.is_some();
     if !has_any {
         return None;
     }
     let mut stack = col().w_full();
-    if let Some(stopped) = &state.discord_stopped {
+    if let Some(stopped) = &state.discord().stopped {
         let mut bar = row()
             .key("banner/discord-stopped")
             .w_full()

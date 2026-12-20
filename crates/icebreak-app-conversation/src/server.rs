@@ -359,7 +359,7 @@ impl ServerActions for Application {
                 .filter(|server| server.discord)
                 .map(|server| server.id.clone())
                 .collect();
-            if !self.state.discord_online || servers.is_empty() {
+            if !self.state.discord().online || servers.is_empty() {
                 return vec![];
             }
             return vec![Effect::Backend(Command::Server(
@@ -373,7 +373,7 @@ impl ServerActions for Application {
                 | NotificationChange::SuppressRoles(_)
         );
         if let Some((joined, _)) = self.thread_state(&place) {
-            return if !server_only && self.state.discord_online && joined {
+            return if !server_only && self.state.discord().online && joined {
                 vec![Effect::Backend(Command::Room(
                     RoomCommand::ThreadNotifications {
                         room: place,
@@ -389,7 +389,7 @@ impl ServerActions for Application {
             .map(|_| false)
             .or_else(|| ids::split_server(&place).map(|_| true));
         match known {
-            Some(server) if self.state.discord_online && (server || !server_only) => {
+            Some(server) if self.state.discord().online && (server || !server_only) => {
                 vec![Effect::Backend(Command::Room(RoomCommand::Notifications {
                     place,
                     change,
@@ -401,7 +401,7 @@ impl ServerActions for Application {
 
     fn preview_server(&self, server: String) -> Vec<Effect> {
         if self.state.preview
-            || !self.state.discord_online
+            || !self.state.discord().online
             || self.state.server_previews.contains_key(&server)
             || !Network::of(&server)
                 .info()
@@ -435,7 +435,7 @@ impl ServerActions for Application {
         {
             return vec![];
         }
-        if !self.state.discord_online {
+        if !self.state.discord().online {
             let failed = Err("Discord is out of reach".to_owned());
             self.state.tag_server = Some((server, failed));
             return vec![];

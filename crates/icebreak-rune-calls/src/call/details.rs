@@ -364,7 +364,7 @@ fn note(look: &Look, words: String, ink: rune::Color) -> El {
 pub fn region_room(w: &Window) -> Option<&ChatRoom> {
     let state = w.client.state();
     let id = state.voice.room.as_ref()?;
-    state.discord_online.then_some(())?;
+    state.discord().online.then_some(())?;
     state.rooms.iter().map(std::sync::Arc::as_ref).find(|room| {
         &room.id == id && room.direct && room.capabilities.contains(Capability::DmCalls)
     })

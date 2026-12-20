@@ -16,7 +16,7 @@ pub trait PreviewActions {
 
 impl PreviewActions for Application {
     fn start_preview(&mut self) -> Vec<Effect> {
-        if self.state.busy || self.state.account.is_some() || self.state.preview {
+        if self.state.busy || self.state.primary().signed_in.is_some() || self.state.preview {
             return vec![];
         }
         self.state.preview = true;

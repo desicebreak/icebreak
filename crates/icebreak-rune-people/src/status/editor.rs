@@ -28,7 +28,7 @@ pub fn sync(w: &mut Window) -> bool {
     let open = w.client.state().status_editor.is_some();
     match (open, w.areas.profile.status.is_some()) {
         (true, false) => {
-            let current = w.client.state().custom_status.as_ref();
+            let current = w.client.state().discord().custom_status.as_ref();
             w.areas.profile.status_text = TextEdit::new(
                 current
                     .map(|status| status.text.clone())
@@ -143,7 +143,7 @@ pub fn dialog(w: &Window) -> Option<El> {
         parts.push(form::error(look, error));
     }
     let mut foot = row().w_full().gap(8.0).items_center();
-    if state.custom_status.is_some() {
+    if state.discord().custom_status.is_some() {
         foot = foot.child(button(
             look,
             "status/clear-status",

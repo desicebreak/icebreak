@@ -267,7 +267,7 @@ impl Window {
             .servers
             .iter()
             .filter_map(|s| s.icon.as_deref())
-            .chain(state.account_avatar.as_deref())
+            .chain(state.discord().avatar.as_deref())
             .chain(self.areas.rail.model.items.iter().flat_map(|item| {
                 let faces = item
                     .group

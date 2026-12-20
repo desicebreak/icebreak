@@ -27,7 +27,7 @@ fn the_sticker_picker_lists_the_servers_own_stickers_from_discord() {
         }
     };
     let deadline = Instant::now() + Duration::from_secs(30);
-    while !app.state.discord_online {
+    while !app.state.discord().online {
         let Ok(event) = events.try_recv() else {
             assert!(
                 Instant::now() < deadline,
@@ -117,7 +117,7 @@ fn discord_emoji_favourites_and_uses_rank_and_last_through_partial_updates() {
     )));
     // Used most lately first; even an old use counts for something, but one
     // with no recent uses isn't frequent.
-    let lists = &app.state.discord_emojis;
+    let lists = &app.state.discord().emojis;
     assert_eq!(lists.frequent, ["joy", "thumbsup"]);
     assert_eq!(lists.reactions, ["fire"]);
     // An update that leaves the uses out didn't change them.
@@ -127,7 +127,7 @@ fn discord_emoji_favourites_and_uses_rank_and_last_through_partial_updates() {
             ..Default::default()
         },
     )));
-    let lists = &app.state.discord_emojis;
+    let lists = &app.state.discord().emojis;
     assert_eq!(lists.favorites, ["heart"]);
     assert_eq!(lists.frequent, ["joy", "thumbsup"]);
     assert_eq!(lists.reactions, ["fire"]);
@@ -248,7 +248,7 @@ fn another_servers_emoji_and_stickers_need_the_channels_leave() {
         "not where it denies Use External Emojis and Stickers, Nitro or not"
     );
     // emoji_by_id, frequent_reactions and new custom reactions respect Use External Emojis too.
-    app.state.discord_emojis.reactions = vec!["5".into()];
+    app.state.discord_mut().emojis.reactions = vec!["5".into()];
     app.dispatch(Action::SelectRoom("discord:10:21".into()));
     assert!(
         app.emoji_by_id(&["5"].into_iter().collect())[0].usable,
@@ -325,7 +325,7 @@ fn an_emoji_star_keeps_the_discord_accounts_favourites() {
         ])
     );
     assert_eq!(
-        app.state.discord_emojis.favorites,
+        app.state.discord().emojis.favorites,
         ["skull_crossbones", "1400000000000000300"]
     );
     // Starred again, it goes.
@@ -336,12 +336,12 @@ fn an_emoji_star_keeps_the_discord_accounts_favourites() {
         Some(vec!["1400000000000000300".to_owned()])
     );
     // Discord keeps 250 at most, as its client says.
-    app.state.discord_emojis.favorites = (0..250).map(|index| index.to_string()).collect();
+    app.state.discord_mut().emojis.favorites = (0..250).map(|index| index.to_string()).collect();
     assert_eq!(
         saved(app.dispatch(Action::Picker(PickerAction::FavoriteEmoji("joy".into())))),
         None
     );
-    assert_eq!(app.state.discord_emojis.favorites.len(), 250);
+    assert_eq!(app.state.discord().emojis.favorites.len(), 250);
     assert!(app.state.notice.is_some());
 }
 
@@ -366,7 +366,7 @@ fn only_as_many_frequent_emoji_as_discord_keeps_stay() {
             ..Default::default()
         },
     )));
-    let frequent = &app.state.discord_emojis.frequent;
+    let frequent = &app.state.discord().emojis.frequent;
     assert_eq!(frequent.len(), 42);
     assert_eq!(frequent[0], "emoji000");
 }

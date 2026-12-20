@@ -231,7 +231,7 @@ impl ActionsMessages for Application {
             Action::LoadPictures(urls) => self.load_pictures(urls),
             Action::ReleasePictures(urls) => self.release_pictures(urls),
             Action::ReleasePreviews => {
-                if self.state.discord_linked {
+                if self.state.discord().linked {
                     vec![Effect::Backend(Command::Media(
                         MediaCommand::ReleasePreviews,
                     ))]

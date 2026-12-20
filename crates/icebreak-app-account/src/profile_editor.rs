@@ -67,7 +67,7 @@ trait ProfileEditorHelpers {
 const NITRO_PAGE: &str = "https://discord.com/nitro";
 impl ProfileEditorActions for Application {
     fn edit_profile(&mut self, page: bool) -> Vec<Effect> {
-        if self.state.discord_user.is_none() {
+        if self.state.discord().user.is_none() {
             return vec![];
         }
         self.state.profile_editor_changed();

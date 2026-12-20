@@ -252,7 +252,7 @@ impl ChannelSettingsActions for Application {
     fn follow_channel_settings(&mut self) -> Vec<Effect> {
         // While Discord is away nothing may change, but the draft waits
         // for it rather than closing with the settings.
-        if !self.state.discord_online {
+        if !self.state.discord().online {
             return vec![];
         }
         let Some(room) = self

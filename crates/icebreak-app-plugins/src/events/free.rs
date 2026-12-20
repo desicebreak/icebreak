@@ -51,9 +51,10 @@ pub fn voice_moves(
 /// The account as plugins name it: the Discord account's own id, as every
 /// message, member and menu names people, or the Matrix account's.
 pub fn plugin_account(state: &icebreak_app_state::AppState) -> Option<String> {
-    state.discord_user.clone().or_else(|| {
+    state.discord().user.clone().or_else(|| {
         state
-            .account
+            .primary()
+            .signed_in
             .clone()
             .filter(|account| account != OLD_ACCOUNT)
     })

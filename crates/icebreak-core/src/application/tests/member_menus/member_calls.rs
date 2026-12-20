@@ -34,7 +34,7 @@ fn calling_someone_starts_the_dm_and_then_its_call() {
             .is_empty(),
         "not oneself"
     );
-    app.state.discord_blocked = vec![Blocked {
+    app.state.discord_mut().blocked = vec![Blocked {
         id: "3".into(),
         name: "Cara".into(),
         username: None,

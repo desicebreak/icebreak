@@ -112,7 +112,7 @@ impl EventsMessages for Application {
             },
             Event::Account(AccountEvent::Trust { trusted, error }) => {
                 self.state.busy = false;
-                self.state.trusted = trusted;
+                self.state.primary_mut().trusted = trusted;
                 self.state.notice = error.map(str::to_owned).or_else(|| {
                     (!trusted).then(|| "This device is still unverified. Verify it in another client or enter your recovery key.".into())
                 });

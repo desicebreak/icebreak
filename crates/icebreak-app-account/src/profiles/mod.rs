@@ -159,7 +159,12 @@ impl ProfilesActions for Application {
             .chain(&self.state.panel_profile)
             .flat_map(|view| &view.profile.friends)
             .find(|friend| friend.id == user);
-        let friend = self.state.friends.iter().find(|friend| friend.id == user);
+        let friend = self
+            .state
+            .discord()
+            .friends
+            .iter()
+            .find(|friend| friend.id == user);
         let Some(name) = friend
             .map(|friend| &friend.name)
             .or(listed.map(|listed| &listed.name))
@@ -289,7 +294,8 @@ impl ProfilesActions for Application {
     fn load_own_profile(&self) -> Vec<Effect> {
         let Some(user) = self
             .state
-            .discord_user
+            .discord()
+            .user
             .clone()
             .filter(|_| !self.state.preview)
         else {
@@ -419,7 +425,7 @@ impl ProfilesActions for Application {
     }
 
     fn save_note(&mut self, user: String, note: String) -> Vec<Effect> {
-        if self.state.discord_user.is_none() || user.starts_with('@') {
+        if self.state.discord().user.is_none() || user.starts_with('@') {
             return vec![];
         }
         let note = note.trim().to_owned();

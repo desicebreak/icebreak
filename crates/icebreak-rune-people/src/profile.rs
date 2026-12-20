@@ -115,7 +115,7 @@ pub(super) fn parts(w: &Window, view: &ProfileView) -> (El, El) {
     if !state.preview
         && !profile.id.is_empty()
         && !profile.id.starts_with('@')
-        && state.discord_user.as_deref() != Some(profile.id.as_str())
+        && state.discord().user.as_deref() != Some(profile.id.as_str())
     {
         details = note_editor(w, &profile.id, details);
     }

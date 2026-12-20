@@ -33,7 +33,7 @@ impl ServerSettingsSoundboardActions for Application {
         };
         let rules = self.expression_rules(&server);
         let (manage, create) = (rules.manage, rules.create);
-        let me = self.state.discord_user.clone();
+        let me = self.state.discord().user.clone();
         let may_change = |owner: Option<&str>| {
             manage || (create && me.as_deref().is_some() && owner == me.as_deref())
         };

@@ -62,7 +62,7 @@ fn saved(effects: Vec<Effect>) -> ServerSettingsChange {
 /// `managing`'s settings open at `section`, with `settings` from Discord.
 fn guild_page(section: SettingsSection, settings: GuildSettings) -> Application {
     let mut app = managing();
-    app.state.discord_online = true;
+    app.state.discord_mut().online = true;
     app.dispatch(Action::Settings(SettingsAction::OpenServerSettings(
         "discord:10".into(),
     )));
@@ -145,7 +145,7 @@ fn roles_page() -> Application {
 
 fn roles_page_with(roles: ServerRoles) -> Application {
     let mut app = managing();
-    app.state.discord_online = true;
+    app.state.discord_mut().online = true;
     app.dispatch(Action::Settings(SettingsAction::OpenServerSettings(
         "discord:10".into(),
     )));

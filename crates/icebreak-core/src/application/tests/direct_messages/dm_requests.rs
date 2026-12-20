@@ -182,7 +182,7 @@ fn leaving_a_group_dm_asks_first_and_may_tell_no_one() {
 
     // Discord takes it only while connected.
     let mut app = discord_dms(vec![]);
-    app.state.discord_online = false;
+    app.state.discord_mut().online = false;
     assert!(!app.state.menu_choices(&group).contains(&LeaveGroup));
 }
 

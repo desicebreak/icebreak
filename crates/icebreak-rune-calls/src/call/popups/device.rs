@@ -189,7 +189,7 @@ pub fn menu(w: &Window, input: bool) -> El {
     );
     if input {
         menu = menu.child(line(look)).child(input_level(w));
-        if state.discord_user.is_some() {
+        if state.discord().user.is_some() {
             menu = menu.child(line(look)).child(noise_choices(w));
         }
     }
@@ -282,7 +282,7 @@ fn noise_choices(w: &Window) -> El {
 /// The soundboard's volume, from the soundboard button.
 pub fn soundboard_slider(w: &Window) -> El {
     let value = w.areas.calls.soundboard_volume.unwrap_or_else(|| {
-        icebreak_audio::volume::to_slider(w.client.state().soundboard_volume / 100.0)
+        icebreak_audio::volume::to_slider(w.client.state().discord().soundboard_volume / 100.0)
             .round()
             .clamp(0.0, 100.0) as u32
     });

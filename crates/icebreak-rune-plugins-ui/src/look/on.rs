@@ -334,8 +334,8 @@ impl WindowPluginsLookOn for Window {
                 _ => NetworkName::Matrix,
             },
             // The account by its Discord id, as the menu's person is named.
-            own: state.discord_user.as_deref() == Some(user)
-                || state.account.as_deref() == Some(user),
+            own: state.discord().user.as_deref() == Some(user)
+                || state.primary().signed_in.as_deref() == Some(user),
             dm: room.is_some_and(|room| room.direct),
             has_attachment: false,
             has_embeds: false,

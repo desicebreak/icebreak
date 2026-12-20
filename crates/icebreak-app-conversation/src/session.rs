@@ -23,7 +23,7 @@ trait SessionHelpers {
 
 impl SessionActions for Application {
     fn login(&mut self, homeserver: String, username: String, password: String) -> Vec<Effect> {
-        if self.state.busy || self.state.account.is_some() || self.state.preview {
+        if self.state.busy || self.state.primary().signed_in.is_some() || self.state.preview {
             return vec![];
         }
         let homeserver = homeserver.trim().to_owned();
@@ -40,7 +40,7 @@ impl SessionActions for Application {
     }
 
     fn recover(&mut self, key: String) -> Vec<Effect> {
-        if self.state.busy || self.state.preview || self.state.account.is_none() {
+        if self.state.busy || self.state.preview || self.state.primary().signed_in.is_none() {
             return vec![];
         }
         if self.state.voice.active() {
@@ -66,7 +66,7 @@ impl SessionActions for Application {
         if self.state.preview {
             self.reset();
             vec![]
-        } else if self.state.account.is_some() {
+        } else if self.state.primary().signed_in.is_some() {
             self.state.busy = true;
             self.state.notice = Some("Signing out...".into());
             vec![Effect::Backend(Command::Account(AccountCommand::Logout))]
@@ -124,7 +124,7 @@ impl SessionActions for Application {
         self.state.sending = None;
         self.state.loading_history = false;
         self.stop_waiting();
-        if self.state.account.is_some() && (self.state.notice.is_none() || was_busy) {
+        if self.state.primary().signed_in.is_some() && (self.state.notice.is_none() || was_busy) {
             self.state.notice = Some(STOPPED.into());
         }
     }

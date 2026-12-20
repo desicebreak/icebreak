@@ -93,12 +93,18 @@ impl AppState {
 
     /// How this Discord account stands with a Discord user.
     pub fn relation(&self, user: &str) -> Relation {
-        if self.discord_user.as_deref() == Some(user) {
+        if self.discord().user.as_deref() == Some(user) {
             Relation::Me
-        } else if self.discord_friends.iter().any(|friend| friend == user) {
+        } else if self
+            .discord()
+            .friend_ids
+            .iter()
+            .any(|friend| friend == user)
+        {
             Relation::Friend
         } else {
             match self
+                .discord()
                 .friend_requests
                 .iter()
                 .find(|request| request.id == user)
@@ -119,7 +125,7 @@ impl AppState {
 
     /// What the account on `network` looks like now, once it said.
     pub fn view(&self, network: Network) -> Option<&Arc<AccountView>> {
-        self.views.iter().find(|view| view.network == network)
+        self.account_on(network).view.as_ref()
     }
 
     /// The account on `network`'s answers about people and places; one
@@ -133,7 +139,8 @@ impl AppState {
 
     /// Whether this Discord account blocked a Discord user.
     pub fn is_blocked(&self, user: &str) -> bool {
-        self.discord_blocked
+        self.discord()
+            .blocked
             .iter()
             .any(|blocked| blocked.id == user)
     }
@@ -223,7 +230,8 @@ impl AppState {
         };
         let query = picker.query.trim().to_lowercase();
         let present = self.dm_people();
-        self.friends
+        self.discord()
+            .friends
             .iter()
             .filter(|friend| !present.contains(friend.id.as_str()))
             .filter(|friend| {
@@ -244,10 +252,10 @@ impl AppState {
                     && !room.locked
                     && !room.join_locked
                     && if room.network == Network::Discord {
-                        self.discord_online && !self.busy
+                        self.discord().online && !self.busy
                     } else {
                         self.preview
-                            || (self.trusted && self.online && room.encrypted && !self.busy)
+                            || (self.primary().trusted && self.online && room.encrypted && !self.busy)
                     }
             })
     }

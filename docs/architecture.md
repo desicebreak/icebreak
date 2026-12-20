@@ -148,8 +148,13 @@ reads Discord's own types reaches the snapshot through
 `Application::discord_snapshot` until those types move into the Discord
 crates.
 
-`AppState::views` holds each account's last view. `show_view` in
-`crates/icebreak-core/src/application/account_view.rs` applies a new one:
+`AppState::accounts` holds an `AccountState` for each network the build
+signs in to (`icebreak-app-state`'s `state/accounts.rs`): the account's
+last view, its connection, people and settings, and what its card shows.
+The window reads them through accessors: `state.discord()`, the account a
+room belongs to (`account_of`), and `primary()`, the account the window
+signed in with first, Matrix's in a build with Matrix. `show_view` in
+`crates/icebreak-core/src/application/account_view.rs` applies a new view:
 `AppState::show_discord_view` (`icebreak-app-state`'s
 `state/account_view.rs`) takes what it says of the account where it
 changed, `show_lists` merges every account's rooms and servers, a call that

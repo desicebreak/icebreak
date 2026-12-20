@@ -7,6 +7,7 @@ mod accessors_a;
 mod accessors_b;
 mod accessors_c;
 mod account_view;
+mod accounts;
 pub mod activity_panel;
 mod app_state;
 mod application;
@@ -50,6 +51,7 @@ pub mod threads;
 
 pub use super::action::*;
 mod hooks;
+pub use accounts::{AccountState, Accounts};
 pub use app_state::*;
 pub use application::*;
 pub use arrange::{Landing, MoveSync};

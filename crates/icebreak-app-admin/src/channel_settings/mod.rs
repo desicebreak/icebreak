@@ -70,7 +70,7 @@ mod permissions;
 impl ChannelSettingsQueries for Application {
     fn channel_sections(&self, room: &str) -> Vec<ChannelSection> {
         let mut sections = vec![];
-        if !self.state.discord_online {
+        if !self.state.discord().online {
             return sections;
         }
         if self.may(room, Permission::ManageChannels) {
@@ -271,7 +271,7 @@ impl ChannelSettingsHelpers for Application {
             return vec![];
         };
         let me = self.overwrite_rules(room).me;
-        let online = self.state.discord_online;
+        let online = self.state.discord().online;
         let Some(screen) = self.state.channel_settings.as_mut() else {
             return vec![];
         };

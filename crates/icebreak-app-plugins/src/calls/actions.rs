@@ -265,7 +265,7 @@ impl PluginsCallsActions for Application {
     }
 
     fn ready_for_discord(&self) -> Result<(), String> {
-        if self.state.preview || self.state.discord_user.is_none() {
+        if self.state.preview || self.state.discord().user.is_none() {
             return Err("this Icebreak has no Discord account signed in".to_owned());
         }
         Ok(())

@@ -44,7 +44,7 @@ pub trait OnboardingActions {
 
 impl OnboardingActions for Application {
     fn maybe_open_onboarding(&mut self, server: &str) -> Vec<Effect> {
-        if !self.state.discord_online
+        if !self.state.discord().online
             || self.state.onboarding.is_some()
             || self.dismissed_onboarding.contains(server)
         {
@@ -63,7 +63,7 @@ impl OnboardingActions for Application {
     }
 
     fn open_onboarding(&mut self, server: String, edit_prompts: bool) -> Vec<Effect> {
-        if !self.state.discord_online {
+        if !self.state.discord().online {
             return vec![];
         }
         let Some(known) = self

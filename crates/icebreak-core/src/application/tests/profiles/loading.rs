@@ -194,8 +194,8 @@ fn decorations_and_nameplates_reach_profiles_and_the_account() {
     );
     // Without Matrix the account is Discord's, and its card has both.
     if cfg!(not(feature = "matrix")) {
-        assert_eq!(app.state.account_decoration.as_deref(), Some("mine.png"));
-        let plate = app.state.account_nameplate.as_ref().unwrap();
+        assert_eq!(app.state.discord().decoration.as_deref(), Some("mine.png"));
+        let plate = app.state.discord().nameplate.as_ref().unwrap();
         assert_eq!(
             (&*plate.picture, plate.colors),
             ("plate.png", Some([0x730bc8, 0x972fed]))

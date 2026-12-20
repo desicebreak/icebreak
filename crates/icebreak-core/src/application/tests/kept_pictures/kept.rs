@@ -26,7 +26,7 @@ fn closing_a_card_forgets_a_pending_banner_but_keeps_the_accounts() {
     app.apply(arrival());
     assert!(!app.state.pictures.contains_key(banner));
 
-    app.state.account_profile = Some(Arc::new(profile));
+    app.state.discord_mut().profile = Some(Arc::new(profile));
     app.state.profile = Some(card);
     app.request_pictures();
     app.apply(arrival());

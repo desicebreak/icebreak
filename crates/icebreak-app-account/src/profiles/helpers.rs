@@ -40,7 +40,7 @@ pub(super) trait ProfilesHelpers {
 
 impl ProfilesHelpers for Application {
     fn show_linked_discord_profile(&mut self, user: String, large: bool) -> Vec<Effect> {
-        if !self.state.discord_online
+        if !self.state.discord().online
             || user.is_empty()
             || !user.bytes().all(|byte| byte.is_ascii_digit())
         {
@@ -115,8 +115,8 @@ impl ProfilesHelpers for Application {
     }
 
     fn keep_own_profile(&mut self, user: &str, profile: &Profile) {
-        if self.state.discord_user.as_deref() == Some(user) && profile.joined.is_none() {
-            self.state.account_profile = Some(Arc::new(profile.clone()));
+        if self.state.discord().user.as_deref() == Some(user) && profile.joined.is_none() {
+            self.state.discord_mut().profile = Some(Arc::new(profile.clone()));
         }
     }
 

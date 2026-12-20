@@ -52,11 +52,11 @@ fn the_requests_screen_stands_in_for_a_conversation() {
 #[test]
 fn locked_channels_show_without_asking_for_their_messages() {
     let mut app = new_application();
-    app.apply(Event::Account(AccountEvent::Connected {
-        user: "@alice:test".into(),
-        trusted: true,
-        storage: "test",
-    }));
+    app.apply(
+        ViewBuilder::new(Network::Matrix)
+            .signed_in("@alice:test")
+            .event(),
+    );
     app.apply(matrix_index(RoomIndex {
         rooms: vec![
             preview_room("general", "general", false, 3),

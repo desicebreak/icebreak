@@ -37,7 +37,7 @@ fn discord_links_icebreak_cant_show_are_left_to_the_browser() {
         "an unknown DM"
     );
 
-    app.state.discord_online = false;
+    app.state.discord_mut().online = false;
     let state = &app.state;
     assert!(state.opens_discord_route(&channel("10", "11")), "listed");
     assert!(!state.opens_discord_route(&channel("10", "77")));
@@ -284,9 +284,9 @@ fn creating_a_server_validates_name_reads_icon_and_dispatches_create() {
     app.dispatch(Action::Place(PlaceAction::OpenCreateServer));
     assert_eq!(app.state.create_server.as_ref().unwrap().name, "");
     // The Discord account's name, not the one Matrix may show.
-    app.state.account_name = Some("Matrix Alice".into());
-    app.state.discord_active = "1".into();
-    app.state.discord_accounts = vec![DiscordAccount {
+    app.state.discord_mut().name = Some("Matrix Alice".into());
+    app.state.discord_mut().active = "1".into();
+    app.state.discord_mut().saved = vec![DiscordAccount {
         id: "1".into(),
         username: "alice".into(),
         name: "Alice".into(),

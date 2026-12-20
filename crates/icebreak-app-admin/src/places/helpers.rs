@@ -83,11 +83,11 @@ impl PlacesHelpers for Application {
         if listed.contains(&MenuChoice::MarkRead) {
             choices.push(MenuChoice::MarkRead);
         }
-        if self.state.discord_online && self.invite_channel(id).is_some() {
+        if self.state.discord().online && self.invite_channel(id).is_some() {
             choices.push(MenuChoice::Invite);
         }
         // Discord takes changes only while it's connected.
-        if self.state.discord_online
+        if self.state.discord().online
             && let Some(notifications) = self.server_notifications(id)
         {
             choices.push(if notifications.own.muted {
@@ -102,17 +102,17 @@ impl PlacesHelpers for Application {
             }
             choices.push(MenuChoice::HideMuted);
         }
-        if self.state.discord_online && !self.settings_sections(id).is_empty() {
+        if self.state.discord().online && !self.settings_sections(id).is_empty() {
             choices.push(MenuChoice::ServerSettings);
         }
         // One's own profile there, which anyone may change something of.
-        if self.state.discord_online && self.state.discord_user.is_some() {
+        if self.state.discord().online && self.state.discord().user.is_some() {
             choices.push(MenuChoice::EditServerProfile);
         }
         if self.manages(id) {
             choices.extend([MenuChoice::CreateChannel, MenuChoice::CreateCategory]);
         }
-        if self.state.discord_online && self.may_leave(id) {
+        if self.state.discord().online && self.may_leave(id) {
             choices.push(MenuChoice::LeaveServer);
         }
         choices.extend([MenuChoice::CopyLink, MenuChoice::CopyId]);
@@ -124,7 +124,7 @@ impl PlacesHelpers for Application {
             .folder_notifications(id)
             .map(|(_, notifications)| notifications)
             .collect();
-        if let (true, Some(all)) = (self.state.discord_online, notifications)
+        if let (true, Some(all)) = (self.state.discord().online, notifications)
             && !all.is_empty()
         {
             listed.push(if all.iter().all(|known| known.own.muted) {
@@ -147,7 +147,7 @@ impl PlacesHelpers for Application {
     }
 
     fn manages(&self, place: &str) -> bool {
-        self.state.discord_online && self.may(place, Permission::ManageChannels)
+        self.state.discord().online && self.may(place, Permission::ManageChannels)
     }
 
     fn edits(&self, place: &str) -> bool {
@@ -165,13 +165,13 @@ impl PlacesHelpers for Application {
                 .position(|choice| *choice == MenuChoice::CopyLink)
                 .unwrap_or(choices.len());
             choices.splice(at..at, self.thread_edit_choices(id));
-            if self.state.discord_online && joined {
+            if self.state.discord().online && joined {
                 choices.splice(
                     at..at,
                     [MenuChoice::ChannelMute, MenuChoice::ChannelNotifications],
                 );
             }
-            if self.state.discord_online && !archived {
+            if self.state.discord().online && !archived {
                 let at = usize::from(choices.first() == Some(&MenuChoice::MarkRead));
                 choices.insert(
                     at,
@@ -184,7 +184,7 @@ impl PlacesHelpers for Application {
             }
             return choices;
         }
-        if self.state.discord_online
+        if self.state.discord().online
             && self.invite_channel(id).is_some()
             && let Some(at) = choices
                 .iter()
@@ -194,7 +194,7 @@ impl PlacesHelpers for Application {
         }
         // Pinning it goes between inviting to it and its link, as in
         // Discord's menu; Discord takes it only while connected.
-        if self.state.discord_online
+        if self.state.discord().online
             && let Some(at) = choices
                 .iter()
                 .position(|choice| *choice == MenuChoice::CopyLink)
@@ -260,7 +260,7 @@ impl PlacesHelpers for Application {
 
     fn thread_edit_choices(&self, room: &str) -> Vec<MenuChoice> {
         #[cfg(feature = "discord")]
-        if self.state.discord_online
+        if self.state.discord().online
             && let Some((server, Some(id), me)) = self.discord_place(room)
             && let Some(channel) = server.server.channel(id)
             && let Some(thread) = channel.thread.as_ref()
@@ -307,7 +307,7 @@ impl PlacesHelpers for Application {
 
     fn list_choice(&self, id: &str) -> Option<MenuChoice> {
         #[cfg(feature = "discord")]
-        if self.state.discord_online
+        if self.state.discord().online
             && let Some((server, Some(channel), _)) = self.discord_place(id)
             && server.follows_only()
         {

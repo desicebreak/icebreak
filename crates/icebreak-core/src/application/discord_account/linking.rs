@@ -79,7 +79,7 @@ impl DiscordLinking for Application {
     fn linking(&mut self, progress: icebreak_discord_text::discord_link::Progress) -> Vec<Effect> {
         use icebreak_discord_text::discord_link::Progress;
         // Linking that was stopped says nothing more.
-        let Some(link) = &mut self.state.discord_link else {
+        let Some(link) = &mut self.state.discord_mut().link else {
             return vec![];
         };
         match progress {
@@ -105,11 +105,11 @@ impl DiscordLinking for Application {
             Progress::NoKeyring => *link = DiscordLink::NoKeyring,
             Progress::Failed(error) => *link = DiscordLink::Failed(error),
             Progress::Linked => {
-                self.state.discord_link = None;
-                self.state.discord_linked = true;
+                self.state.discord_mut().link = None;
+                self.state.discord_mut().linked = true;
                 // A running Icebreak connects the account; one without Matrix
                 // signs in with it.
-                return if self.state.account.is_some() {
+                return if self.state.primary().signed_in.is_some() {
                     vec![Effect::Backend(Command::Account(AccountCommand::Start))]
                 } else {
                     self.start(Start::Restore)
@@ -121,12 +121,11 @@ impl DiscordLinking for Application {
 
     #[cfg(feature = "discord")]
     fn describe_active_account(&mut self, username: &str, name: &str, avatar: &str) {
-        let active = self.state.discord_active.as_str();
-        let Some(row) = self
-            .state
-            .discord_accounts
+        let discord = self.state.discord_mut();
+        let Some(row) = discord
+            .saved
             .iter_mut()
-            .find(|account| account.id == active)
+            .find(|account| account.id == discord.active)
         else {
             return;
         };
@@ -145,18 +144,19 @@ impl DiscordLinking for Application {
         let state = &self.state;
         cfg!(feature = "discord")
             && !state.preview
-            && (!state.discord_linked || state.manage_accounts.is_some())
+            && (!state.discord().linked || state.manage_accounts.is_some())
     }
 
     fn linked_account(&self, id: &str) -> bool {
         self.state
-            .discord_accounts
+            .discord()
+            .saved
             .iter()
             .any(|account| account.id == id)
     }
 
     fn switched_discord(&mut self) -> Vec<Effect> {
-        let active = self.state.discord_active.clone();
+        let active = self.state.discord().active.clone();
         if !active.is_empty() {
             let old = DiscordComposers {
                 drafts: self
@@ -180,7 +180,7 @@ impl DiscordLinking for Application {
         let state = &mut self.state;
         state.manage_accounts = None;
         // The account now connecting says for itself whether it stops.
-        state.discord_stopped = None;
+        state.discord_mut().stopped = None;
         state.connected_apps = Default::default();
         state.add_friend = None;
         state.status_editor = None;
@@ -206,15 +206,16 @@ impl DiscordLinking for Application {
         state.select_menu = None;
         state.profile = None;
         state.panel_profile = None;
-        state.account_name = None;
-        state.account_username = None;
         state.username_saving = false;
         state.username_error = None;
-        state.account_avatar = None;
-        state.account_decoration = None;
-        state.account_nameplate = None;
-        state.account_profile = None;
-        state.discord_presence = None;
+        let discord = state.discord_mut();
+        discord.name = None;
+        discord.username = None;
+        discord.avatar = None;
+        discord.decoration = None;
+        discord.nameplate = None;
+        discord.profile = None;
+        discord.presence = None;
         state.pending_watch = None;
         state.pending_camera = None;
         // As in Discord's client, the switch goes Home, to the friends list,
@@ -234,7 +235,7 @@ impl DiscordLinking for Application {
         state.dm_screen = Some(DmScreen::Friends);
         let mut effects = self.deselect();
         effects.extend(self.forget_discord());
-        self.state.discord_linked = true;
+        self.state.discord_mut().linked = true;
         effects
     }
 
@@ -266,25 +267,16 @@ impl DiscordLinking for Application {
         }
         self.forwards
             .retain(|sent| Network::of(&sent.forwarding.room) != Network::Discord);
-        self.state
-            .views
-            .retain(|view| view.network != Network::Discord);
         #[cfg(feature = "discord")]
         {
             self.emoji_prefetched.clear();
             self.emoji_cache_current = false;
         }
-        self.state.discord_linked = false;
-        self.state.discord_online = false;
+        self.state.discord_mut().forget();
         self.state.username_saving = false;
         self.state.username_error = None;
         self.state.call_regions = None;
         self.state.connected_apps = Default::default();
-        self.state.discord_user = None;
-        self.state.discord_friends = Arc::default();
-        self.state.discord_blocked = Arc::default();
-        self.state.discord_ignored = Arc::default();
-        self.state.discord_ignored_list = Arc::default();
         self.state.recent_mentions = Arc::default();
         self.state.recent_mentions_query = None;
         self.forget_activity_feed();
@@ -299,14 +291,7 @@ impl DiscordLinking for Application {
         self.pending_server = None;
         self.dismissed_onboarding.clear();
         self.state.mfa.clear();
-        self.state.friends = Arc::default();
-        self.state.friend_requests = Arc::default();
         self.state.people_changed();
-        self.state.custom_status = None;
-        self.state.discord_show_game = false;
-        self.state.discord_playing = None;
-        self.state.discord_activities = Default::default();
-        self.state.join_sounds = Arc::default();
         self.state.sound_catalog = None;
         // Its typers' ends would come from the session that's gone, so
         // they go now, as Discord's TypingStore empties when it connects.

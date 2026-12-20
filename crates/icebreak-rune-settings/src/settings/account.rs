@@ -33,7 +33,8 @@ fn edit_username(w: &mut Window) {
     let current = w
         .client
         .state()
-        .account_username
+        .discord()
+        .username
         .clone()
         .unwrap_or_default();
     w.areas.profile.username_text = TextEdit::new(current);
@@ -168,13 +169,14 @@ pub fn username_dialog(w: &Window) -> Option<El> {
 pub(super) fn page(w: &Window) -> El {
     let look = &w.look;
     let state = w.client.state();
-    let linked = state.discord_linked || state.servers.iter().any(|server| server.discord);
+    let linked = state.discord().linked || state.servers.iter().any(|server| server.discord);
     let name = state
-        .account_name
+        .discord()
+        .name
         .clone()
-        .or_else(|| state.account.clone())
+        .or_else(|| state.primary().signed_in.clone())
         .unwrap_or_else(|| tr("Preview").to_owned());
-    let detail = state.account.as_deref().unwrap_or("");
+    let detail = state.primary().signed_in.as_deref().unwrap_or("");
     let hidden = w.prefs.streamer.on;
     let mut identity = row()
         .w_full()
@@ -182,10 +184,10 @@ pub(super) fn page(w: &Window) -> El {
         .items_center()
         .child(avatar(
             w,
-            state.account_avatar.as_deref(),
+            state.discord().avatar.as_deref(),
             &name,
             64.0,
-            Some(dot(state.discord_presence, state.preview)),
+            Some(dot(state.discord().presence, state.preview)),
             look.raised,
         ))
         .child(
@@ -216,7 +218,7 @@ pub(super) fn page(w: &Window) -> El {
             Some(if hidden {
                 tr("Hidden by streamer mode")
             } else {
-                state.account_username.as_deref().unwrap_or(tr("Not set"))
+                state.discord().username.as_deref().unwrap_or(tr("Not set"))
             }),
             Some(small_button(
                 look,
@@ -235,7 +237,7 @@ pub(super) fn page(w: &Window) -> El {
             Some(small_button(
                 look,
                 "account/custom-status-edit",
-                if state.custom_status.is_some() {
+                if state.discord().custom_status.is_some() {
                     tr("Change custom status")
                 } else {
                     tr("Set a custom status")
@@ -249,7 +251,7 @@ pub(super) fn page(w: &Window) -> El {
         ));
     }
     let mut device = Vec::new();
-    if let Some(storage) = state.storage {
+    if let Some(storage) = state.primary().storage {
         device.push(setting(
             look,
             tr("Where your login is kept"),

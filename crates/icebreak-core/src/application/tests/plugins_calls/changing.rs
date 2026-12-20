@@ -278,7 +278,7 @@ fn a_plugin_is_given_the_accounts_own_id() {
         Some(true),
         "account_ready waits for Discord to say whose account it is"
     );
-    app.state.discord_user = Some("1111".into());
+    app.state.discord_mut().user = Some("1111".into());
     assert_eq!(
         icebreak_app_plugins::events::plugin_account(&app.state).as_deref(),
         Some("1111")

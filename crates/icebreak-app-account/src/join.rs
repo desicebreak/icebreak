@@ -71,7 +71,7 @@ trait JoinHelpers {
 
 impl JoinActions for Application {
     fn open_discover(&mut self) -> Vec<Effect> {
-        if !self.state.discord_online && !self.state.preview {
+        if !self.state.discord().online && !self.state.preview {
             return vec![];
         }
         let mut effects = Vec::new();
@@ -186,7 +186,7 @@ impl JoinActions for Application {
     }
 
     fn open_join(&mut self) -> Vec<Effect> {
-        if self.state.discord_online || self.state.preview {
+        if self.state.discord().online || self.state.preview {
             self.state.create_server = None;
             self.state.join = Some(JoinDialog::default());
         }
@@ -194,15 +194,16 @@ impl JoinActions for Application {
     }
 
     fn open_create_server(&mut self) -> Vec<Effect> {
-        if !self.state.discord_online || self.state.preview {
+        if !self.state.discord().online || self.state.preview {
             return vec![];
         }
         self.state.join = None;
         let name = self
             .state
-            .discord_accounts
+            .discord()
+            .saved
             .iter()
-            .find(|account| account.id == self.state.discord_active)
+            .find(|account| account.id == self.state.discord().active)
             .map(|account| account.name.as_str())
             .filter(|name| !name.is_empty())
             .map(|name| format!("{name}'s server"))
@@ -341,7 +342,7 @@ impl JoinActions for Application {
     }
 
     fn open_invite_link(&mut self, code: String) -> Vec<Effect> {
-        if !self.state.discord_online && !self.state.preview {
+        if !self.state.discord().online && !self.state.preview {
             return vec![];
         }
         self.state.join = Some(JoinDialog {
@@ -354,7 +355,7 @@ impl JoinActions for Application {
     }
 
     fn resolve_inline_invite(&mut self, code: String) -> Vec<Effect> {
-        if !self.state.discord_online
+        if !self.state.discord().online
             || self.state.preview
             || self.state.inline_invites.contains_key(&code)
         {

@@ -261,7 +261,7 @@ fn discord_rooms_offer_the_accounts_reactions_as_discord_does() {
     // Discord seeds an account that never reacted with 100 and thumbs up
     // and down counted twice.
     assert_eq!(app.frequent_reactions(3), ["💯", "👍", "👎"]);
-    app.state.discord_emojis.reactions = vec!["sob".into(), "skull".into()];
+    app.state.discord_mut().emojis.reactions = vec!["sob".into(), "skull".into()];
     assert_eq!(
         app.frequent_reactions(3),
         ["😭", "💀", "💯"],
@@ -269,7 +269,11 @@ fn discord_rooms_offer_the_accounts_reactions_as_discord_does() {
     );
     // A custom emoji this account can't reach, and one this device used,
     // would be empty squares: they're left out.
-    app.state.discord_emojis.reactions.insert(0, "4242".into());
+    app.state
+        .discord_mut()
+        .emojis
+        .reactions
+        .insert(0, "4242".into());
     app.remember_reaction_uses(HashMap::from([
         ("gone:4243".into(), 9),
         ("🔥".into(), 2),
@@ -452,7 +456,7 @@ fn deletion_needs_confirmation_and_queue_actions_need_a_pending_message() {
         app.dispatch(Action::React { item: "e:$bob".into(), key: "👍".into() }).as_slice(),
         [Effect::Backend(Command::Room(RoomCommand::React { key, .. }))] if key == "👍"
     ));
-    app.state.trusted = false;
+    app.state.primary_mut().trusted = false;
     assert!(
         app.dispatch(Action::React {
             item: "e:$bob".into(),

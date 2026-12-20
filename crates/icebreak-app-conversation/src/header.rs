@@ -195,7 +195,7 @@ impl HeaderActions for Application {
         let room = self
             .state
             .dm_that(|can| can.contains(Capability::GroupDms))
-            .filter(|_| self.state.discord_online)
+            .filter(|_| self.state.discord().online)
             .map(|room| room.id.clone());
         if let Some(room) = room {
             self.state.pins = None;

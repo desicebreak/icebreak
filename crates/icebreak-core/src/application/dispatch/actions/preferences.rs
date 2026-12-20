@@ -19,7 +19,7 @@ impl ActionsPreferences for Application {
                 target,
                 before,
             } => {
-                if self.state.preview || self.state.discord_user.is_none() || server == target {
+                if self.state.preview || self.state.discord().user.is_none() || server == target {
                     return vec![];
                 }
                 let source_folder = icebreak_app_state::discord::parse_folder(&server);
@@ -46,8 +46,8 @@ impl ActionsPreferences for Application {
             }
             Action::SetStatus(status) => {
                 if self.state.preview
-                    || self.state.discord_user.is_none()
-                    || self.state.discord_presence == Some(status)
+                    || self.state.discord().user.is_none()
+                    || self.state.discord().presence == Some(status)
                 {
                     return vec![];
                 }
@@ -57,13 +57,13 @@ impl ActionsPreferences for Application {
             }
             Action::ShowGame(shown) => {
                 if self.state.preview
-                    || self.state.discord_user.is_none()
-                    || self.state.discord_show_game == shown
+                    || self.state.discord().user.is_none()
+                    || self.state.discord().show_game == shown
                 {
                     return vec![];
                 }
                 // The switch moves at once; a refusal moves it back.
-                self.state.discord_show_game = shown;
+                self.state.discord_mut().show_game = shown;
                 vec![Effect::Backend(Command::Account(AccountCommand::ShowGame(
                     shown,
                 )))]
@@ -72,18 +72,18 @@ impl ActionsPreferences for Application {
                 // Discord keeps the volume on its slider's curve.
                 let volume = icebreak_audio::volume::from_slider(slider.clamp(0.0, 100.0)) * 100.0;
                 if self.state.preview
-                    || self.state.discord_user.is_none()
-                    || (self.state.soundboard_volume - volume).abs() < 0.01
+                    || self.state.discord().user.is_none()
+                    || (self.state.discord().soundboard_volume - volume).abs() < 0.01
                 {
                     return vec![];
                 }
-                self.state.soundboard_volume = volume;
+                self.state.discord_mut().soundboard_volume = volume;
                 vec![Effect::Backend(Command::Expressions(
                     ExpressionCommand::SoundboardVolume(volume),
                 ))]
             }
             Action::LoadSoundCatalog => {
-                if self.state.preview || self.state.discord_user.is_none() {
+                if self.state.preview || self.state.discord().user.is_none() {
                     return vec![];
                 }
                 vec![Effect::Backend(Command::Expressions(
@@ -91,7 +91,7 @@ impl ActionsPreferences for Application {
                 ))]
             }
             Action::SetJoinSound { server, sound } => {
-                if self.state.preview || self.state.discord_user.is_none() {
+                if self.state.preview || self.state.discord().user.is_none() {
                     return vec![];
                 }
                 // The sound's own server, from the sounds Settings offered.
@@ -110,7 +110,7 @@ impl ActionsPreferences for Application {
                     }
                 };
                 // Shown at once; the settings Discord sends back confirm it.
-                let mut joins: Vec<JoinSound> = (self.state.join_sounds.iter())
+                let mut joins: Vec<JoinSound> = (self.state.discord().join_sounds.iter())
                     .filter(|join| join.server != server)
                     .cloned()
                     .collect();
@@ -121,7 +121,7 @@ impl ActionsPreferences for Application {
                         guild: guild.clone(),
                     });
                 }
-                self.state.join_sounds = joins.into();
+                self.state.discord_mut().join_sounds = joins.into();
                 vec![Effect::Backend(Command::Expressions(
                     ExpressionCommand::SetJoinSound { server, sound },
                 ))]
@@ -172,7 +172,7 @@ impl ActionsPreferences for Application {
                 // Discord keeps it through reconnecting, so it goes even
                 // before Discord connects. On the sign-in screen nothing
                 // runs to hear it.
-                let signed_out = self.state.account.is_none() && !self.state.busy;
+                let signed_out = self.state.primary().signed_in.is_none() && !self.state.busy;
                 if self.state.preview || signed_out {
                     return vec![];
                 }

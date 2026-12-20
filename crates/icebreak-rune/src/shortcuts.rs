@@ -63,7 +63,9 @@ pub(crate) trait WindowShortcuts {
 impl WindowShortcuts for Window {
     fn shortcut_key(&mut self, event: &KeyEvent) -> bool {
         let state = self.client.state();
-        if !(state.preview || state.account.is_some()) || self.keybinds.recording.is_some() {
+        if !(state.preview || state.primary().signed_in.is_some())
+            || self.keybinds.recording.is_some()
+        {
             return false;
         }
         // Shift+Page Up jumps to the channel's oldest unread message.

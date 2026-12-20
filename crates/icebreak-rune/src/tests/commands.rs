@@ -15,7 +15,7 @@ fn in_discord_channel() -> (Runtime<Window>, String) {
     use icebreak_discord_proto::ready::{Channel, Server};
     let mut rt = preview();
     let room = "discord:10:21".to_owned();
-    rt.state.client.app.state.account = Some("1".into());
+    rt.state.client.app.state.primary_mut().signed_in = Some("1".into());
     rt.state.client.app.state.preview = false;
     rt.state.client.app.state.busy = false;
     rt.state.client.app.state.room_ready = true;

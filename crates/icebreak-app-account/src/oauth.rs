@@ -27,7 +27,7 @@ pub trait OauthActions {
 
 impl OauthActions for Application {
     fn open_oauth_link(&mut self, query: String) -> Vec<Effect> {
-        if !self.state.discord_online && !self.state.preview {
+        if !self.state.discord().online && !self.state.preview {
             return vec![];
         }
         self.state.oauth = Some(OAuthDialog {

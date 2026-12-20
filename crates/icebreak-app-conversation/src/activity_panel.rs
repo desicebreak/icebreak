@@ -53,7 +53,7 @@ impl ActivityPanelActions for Application {
         else {
             return vec![];
         };
-        if self.state.preview || !self.state.discord_online {
+        if self.state.preview || !self.state.discord().online {
             return vec![];
         }
         let asks = &mut self.feed_asks;

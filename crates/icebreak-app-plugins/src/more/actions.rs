@@ -324,7 +324,8 @@ impl PluginsMoreActions for Application {
             dnd,
             status: self
                 .state
-                .discord_presence
+                .discord()
+                .presence
                 .map_or("", icebreak_model::chat::AccountPresence::as_wire)
                 .to_owned(),
             silent: notification.silent,

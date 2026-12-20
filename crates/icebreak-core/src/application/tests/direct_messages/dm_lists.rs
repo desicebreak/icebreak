@@ -112,7 +112,7 @@ fn discord_text_channels_write_without_matrix_trust_and_read_once_read() {
         ..Default::default()
     };
     let mut app = connected();
-    app.state.trusted = false;
+    app.state.primary_mut().trusted = false;
     app.dispatch(Action::SyncDiscordReads(true));
     app.apply(discord_event(snapshot(true)));
     app.dispatch(Action::Overlay(OverlayAction::Navigate(
@@ -197,7 +197,7 @@ fn discord_text_channels_write_without_matrix_trust_and_read_once_read() {
 fn discord_dms_list_with_their_pictures_and_read_once_read() {
     use icebreak_discord_api::service::{Conversation, Snapshot, Status};
     let mut app = connected();
-    app.state.trusted = false;
+    app.state.primary_mut().trusted = false;
     let effects = app.apply(discord_event(Snapshot {
         status: Status::Online,
         conversations: vec![
@@ -322,7 +322,7 @@ fn discord_friends_are_listed_and_messaged() {
             .any(|room| room.id == "discord:@me:30")
     );
     assert_eq!(
-        app.state.friends[0],
+        app.state.discord().friends[0],
         icebreak_model::chat::Friend {
             decoration: None,
             id: "2".into(),

@@ -95,7 +95,7 @@ fn discord_form(w: &Window) -> El {
         form = form.child(link_panel(w));
     }
     if let Some(notice) = &state.notice
-        && (state.busy || state.discord_link.is_none())
+        && (state.busy || state.discord().link.is_none())
     {
         let ink = if state.busy {
             look.secondary
@@ -117,7 +117,7 @@ fn discord_form(w: &Window) -> El {
 pub fn link_panel(w: &Window) -> El {
     let look = &w.look;
     let state = w.client.state();
-    match state.discord_link.as_ref() {
+    match state.discord().link.as_ref() {
         Some(DiscordLink::NoKeyring) => col()
             .gap(8.0)
             .child(heading(look, tr("No keyring is running")))
@@ -173,7 +173,7 @@ fn start_panel(w: &Window) -> El {
     let look = &w.look;
     let state = w.client.state();
     let mut panel = col().gap(12.0).w_full();
-    if state.discord_session_kept {
+    if state.discord().session_kept {
         panel = panel.child(words(
             look,
             "Icebreak forgot your login on this computer. If you pasted a token, the app or browser you copied it from is still signed in.",
@@ -190,7 +190,7 @@ fn start_panel(w: &Window) -> El {
                 tr("Discord doesn't allow apps like Icebreak on personal accounts. Linking puts your account at some risk of being suspended."),
             )),
     );
-    if let Some(DiscordLink::Failed(note)) = &state.discord_link {
+    if let Some(DiscordLink::Failed(note)) = &state.discord().link {
         panel = panel.child(
             text(note.clone())
                 .font(type_::BODY)
@@ -200,7 +200,7 @@ fn start_panel(w: &Window) -> El {
         );
     }
     let token_open = w.areas.servers.token_open;
-    let again = state.discord_link.is_some() && !token_open;
+    let again = state.discord().link.is_some() && !token_open;
     let mut buttons = row().gap(8.0).child(button(
         look,
         "signin/code",

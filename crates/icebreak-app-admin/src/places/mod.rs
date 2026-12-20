@@ -118,7 +118,7 @@ impl PlacesQueries for Application {
         }
         let mut offered = self.menu_choices(server);
         // Every Discord server has boosts to show, while Discord is there.
-        if self.state.discord_online {
+        if self.state.discord().online {
             offered.push(MenuChoice::ServerBoost);
         }
         HEADER
@@ -181,7 +181,7 @@ impl PlacesQueries for Application {
 
     fn thread_followed(&self, room: &str) -> Option<bool> {
         let (joined, archived) = self.thread_state(room)?;
-        (self.state.discord_online && !archived).then_some(joined)
+        (self.state.discord().online && !archived).then_some(joined)
     }
 
     fn thread_more_choices(&self, room: &str) -> Vec<MenuChoice> {
@@ -251,12 +251,12 @@ impl PlacesQueries for Application {
             let listed = |list: &[String]| list.iter().any(|listed| listed == user);
             let bot = state.is_discord_bot(user);
             let person = !state.preview
-                && state.discord_online
+                && state.discord().online
                 && !user.starts_with('@')
                 && state.relation(user) != Relation::Me
                 && !bot
                 && !state.is_blocked(user)
-                && !listed(&state.discord_ignored);
+                && !listed(&state.discord().ignored);
             if !person {
                 return vec![];
             }

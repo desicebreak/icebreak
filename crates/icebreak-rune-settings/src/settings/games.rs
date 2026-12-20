@@ -220,7 +220,7 @@ fn edit_ref<'a>(w: &'a Window, id: &str) -> &'a TextEdit {
 pub(super) fn page(w: &Window) -> El {
     let state = w.client.state();
     let linked = linked(w);
-    let shown = state.discord_show_game;
+    let shown = state.discord().show_game;
     let mut share = vec![if linked {
         form::switch(w, "settings/share-game", Key::ShareGame, shown, move |w| {
             w.dispatch(Action::ShowGame(!shown));

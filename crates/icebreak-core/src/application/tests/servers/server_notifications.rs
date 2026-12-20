@@ -38,7 +38,7 @@ fn a_cross_server_link_does_not_read_the_servers_remembered_forum() {
 #[cfg(feature = "discord")]
 fn a_cross_server_link_still_offers_the_servers_onboarding() {
     let mut app = connected();
-    app.state.discord_online = true;
+    app.state.discord_mut().online = true;
     let server = "discord:30";
     let target = "discord:30:31";
     app.state.servers.push(Arc::new(ChatServer {

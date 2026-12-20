@@ -185,13 +185,13 @@ fn discord_forwards_skip_the_note_in_slowmode_and_take_silent() {
     ]
     .map(Arc::new)
     .into();
-    app.state.discord_online = true;
+    app.state.discord_mut().online = true;
     app.state.selected = Some(app.state.rooms[0].id.clone());
     let mut sent = message("d:5", false);
     sent.can_forward = true;
     app.state.messages = Arc::new(timeline(vec![sent]));
     // A Discord message forwards without Matrix's verified device.
-    app.state.trusted = false;
+    app.state.primary_mut().trusted = false;
     app.dispatch(Action::StartForward("d:5".into()));
     app.dispatch(Action::ChooseForward(app.state.rooms[1].id.clone()));
     app.dispatch(Action::ChooseForward(app.state.rooms[2].id.clone()));
@@ -234,7 +234,7 @@ fn discord_forwards_list_places_as_discords_dialog_does() {
     .into();
     let id = |channel| icebreak_app_state::discord::room_id("10", channel);
     let (games, chat) = (id("12"), id("14"));
-    app.state.discord_online = true;
+    app.state.discord_mut().online = true;
     app.state
         .places_used
         .visit(&games, icebreak_text::clock::now_ms());
@@ -303,7 +303,7 @@ fn discord_forwards_list_eight_places_opened_lately_that_can_take_them() {
         ..preview_room("x", "x", false, 3)
     };
     app.state.rooms = (11..=20).map(channel).map(Arc::new).collect();
-    app.state.discord_online = true;
+    app.state.discord_mut().online = true;
     // Matrix rooms opened in between take room among those kept, but not
     // among those listed.
     for id in 11..=20 {

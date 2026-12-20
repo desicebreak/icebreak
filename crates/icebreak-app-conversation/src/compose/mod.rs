@@ -28,7 +28,7 @@ impl ComposeQueries for Application {
         !self.state.preview
             && self.state.conversation_that(|_| true).is_some_and(|room| {
                 room.capabilities.contains(Capability::VoiceMessages)
-                    && self.state.discord_online
+                    && self.state.discord().online
                     && self.state.forum().is_none()
                     && self.state.can_write_in(&room.id)
                     && (room.direct

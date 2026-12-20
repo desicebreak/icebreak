@@ -62,7 +62,8 @@ impl AppState {
 
     pub fn is_channel_favorite(&self, room: &str) -> bool {
         ids::split_room(room).is_some_and(|(_, id)| {
-            self.channel_favorites
+            self.discord()
+                .favorites
                 .iter()
                 .any(|entry| entry.reference && entry.id == id)
         })
@@ -107,7 +108,8 @@ impl AppState {
         navigation: &Navigation,
     ) -> impl Iterator<Item = &'a ChatRoom> + use<'a> {
         let favorites = (*navigation == Navigation::Favorites).then(|| {
-            self.channel_favorites
+            self.discord()
+                .favorites
                 .iter()
                 .filter(|entry| entry.reference)
                 .map(|entry| entry.id.as_str())

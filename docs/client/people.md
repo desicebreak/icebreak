@@ -239,7 +239,7 @@ glyph cache. The card shows if the restore fails.
   the field instead; Link checks it with Discord. Under the buttons, a note
   says a pasted token can make Discord sign its app out, and that the QR
   code is the safe way. After unlinking or signing out of the last account
-  when it was a pasted token's (the core's `discord_session_kept`), the panel
+  when it was a pasted token's (the Discord account's `session_kept` in the core's `AccountState`), the panel
   says Icebreak forgot the login and that the app a pasted token came from is
   still signed in, until linking starts again. In the compact layout
   (`crates/icebreak-rune-settings/src/signin_compact.rs`) the screen is one scrolling column under the safe

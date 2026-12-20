@@ -72,7 +72,7 @@ impl ServerSettingsExpressionsQueries for Application {
         ExpressionRules {
             manage: self.may(server, Permission::ManageExpressions),
             create: self.may(server, Permission::CreateExpressions),
-            me: self.state.discord_user.as_deref(),
+            me: self.state.discord().user.as_deref(),
         }
     }
 }

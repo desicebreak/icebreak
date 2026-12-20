@@ -89,7 +89,7 @@ pub(super) fn no_friends(w: &Window) -> rune::El {
                 .color(look.muted)
                 .wrap(),
         );
-    if w.client.state().discord_user.is_some() {
+    if w.client.state().discord().user.is_some() {
         empty = empty.child(row().child(small_button(
             look,
             "friends/empty-add",
@@ -121,8 +121,8 @@ pub(super) fn no_blocked(w: &Window, filtered: bool) -> rune::El {
 /// the settings. It shows once some account is, and can be closed.
 pub(super) fn blocked_note(w: &Window) -> Option<rune::El> {
     let state = w.client.state();
-    let user = state.discord_user.as_ref()?;
-    if (state.discord_blocked.is_empty() && state.discord_ignored.is_empty())
+    let user = state.discord().user.as_ref()?;
+    if (state.discord().blocked.is_empty() && state.discord().ignored.is_empty())
         || w.prefs.blocked_notice_closed(user)
     {
         return None;

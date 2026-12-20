@@ -2,12 +2,10 @@
 
 use super::*;
 use icebreak_model::chat::{
-    Activities, Blocked, ChannelFavorite, CustomStatus, FavoriteGif, Friend, FriendRequest,
-    Playing, ServerPreview, Staged, TagServerAnswer, Topic, UnreadPage, Video, VoicePlayback,
+    FavoriteGif, ServerPreview, Staged, TagServerAnswer, Topic, UnreadPage, Video, VoicePlayback,
     VoiceRegion, VoiceTuning,
 };
 use icebreak_model::voice::{SoundGroup, State};
-use icebreak_protocol::chat::{AccountView, DiscordAccount};
 
 #[derive(Default)]
 pub struct AppState {
@@ -24,26 +22,10 @@ pub struct AppState {
     /// The choices of a bot's select menu, in a message or a form, open.
     pub select_menu: Option<SelectMenu>,
     pub voice: State,
-    /// Discord is linked on this device and connected.
-    pub discord_online: bool,
-    /// Discord's connection ended and Icebreak stopped reconnecting, while
-    /// it stays so.
-    pub discord_stopped: Option<DiscordStopped>,
+    /// Every account this build signs in to, with what the app keeps of
+    /// each; see [`Self::discord`] and [`Self::primary`].
+    pub accounts: Accounts,
     pub call_regions: Option<Result<Vec<VoiceRegion>, String>>,
-    /// The linked Discord account's user id.
-    pub discord_user: Option<String>,
-    /// Its status as its settings keep it: `online`, `idle`, `dnd` or
-    /// `invisible`.
-    pub discord_presence: Option<AccountPresence>,
-    /// Its friends, by user id, and friend requests waiting for an answer.
-    pub discord_friends: Arc<[String]>,
-    /// Those it blocked, by name, and those it ignores, by user id and by name.
-    pub discord_blocked: Arc<[Blocked]>,
-    pub discord_ignored: Arc<[String]>,
-    pub discord_ignored_list: Arc<[Blocked]>,
-    /// What each signed-in account looks like now, as its network last
-    /// published it, Matrix's first; see [`Self::view`].
-    pub views: Vec<Arc<AccountView>>,
     /// DMs pinned to the top of the DM list on this device, by room id, the
     /// first pinned first.
     pub pinned: Vec<String>,
@@ -88,40 +70,9 @@ pub struct AppState {
     /// Requests Discord holds back for two-factor authentication, the
     /// first one's prompt showing.
     pub mfa: Vec<MfaPrompt>,
-    /// The same friends by name, as the friends list shows them.
-    pub friends: Arc<[Friend]>,
-    pub friend_requests: Arc<[FriendRequest]>,
-    /// The Discord account's custom status, while it lasts.
-    pub custom_status: Option<CustomStatus>,
-    /// Whether the Discord account shares the game it plays, and the game
-    /// it shows.
-    pub discord_show_game: bool,
-    pub discord_playing: Option<Playing>,
-    /// What the Discord account shows it's doing, on this device and its
-    /// others, as its own profile shows it.
-    pub discord_activities: Activities,
-    /// How loud the Discord account's soundboard plays, as Discord keeps
-    /// it: from 0 to 100, on its slider's curve.
-    pub soundboard_volume: f32,
-    /// The Discord account's join sounds: each one's server, none for
-    /// every server without its own, then its sound's id and its sound's
-    /// own server.
-    pub join_sounds: Arc<[JoinSound]>,
     /// Every sound a join sound may be, once Settings asked for them.
     pub sound_catalog: Option<Arc<[SoundGroup]>>,
-    /// A Discord account is linked on this device, whether or not it's
-    /// connected, and linking one, while that's under way.
-    pub discord_linked: bool,
-    pub discord_link: Option<DiscordLink>,
-    /// The Discord accounts linked on this device, in the order they were
-    /// linked, and the active one's id, which is empty while none is.
-    pub discord_accounts: Vec<DiscordAccount>,
-    pub discord_active: String,
     pub manage_accounts: Option<ManageAccounts>,
-    /// The account last unlinked was linked with a pasted token, whose
-    /// session in the app or browser it came from stays signed in, as the
-    /// sign-in screen says until linking starts again.
-    pub discord_session_kept: bool,
     pub add_friend: Option<AddFriend>,
     /// A screen of the DM list open in place of a conversation.
     pub dm_screen: Option<DmScreen>,
@@ -254,34 +205,18 @@ pub struct AppState {
     pub nav_forward: Vec<HistoryPlace>,
     /// A step through that history is under way: it records no visit.
     pub nav_walking: bool,
-    pub account: Option<String>,
-    /// The account's name, avatar address and connection status, where the
-    /// network gives them; a Discord-only build shows Discord's.
-    pub account_name: Option<String>,
-    /// The account's Discord username, shown in place of its status while
-    /// the pointer is on the account card.
-    pub account_username: Option<String>,
     /// Whether a Discord username change request is in flight.
     pub username_saving: bool,
     /// Error from the last Discord username change attempt, if any.
     pub username_error: Option<String>,
-    pub account_avatar: Option<String>,
-    /// The decoration around the account's avatar and its nameplate, which
-    /// the account card at the bottom of the sidebar shows; Discord's.
-    pub account_decoration: Option<Arc<str>>,
     /// The profile effects fetched lately, oldest first, which the profiles
     /// shown name.
     pub profile_effects: Vec<Arc<icebreak_model::chat::ProfileEffect>>,
-    pub account_nameplate: Option<icebreak_model::chat::Nameplate>,
-    /// The account's own Discord profile, for its card's banner, theme, name
-    /// and badges, once its card asked for it.
-    pub account_profile: Option<Arc<Profile>>,
-    pub account_status: Option<String>,
     pub preview: bool,
     pub busy: bool,
-    pub trusted: bool,
+    /// The window's session is connected: Matrix's sync, or in a build
+    /// without Matrix, Discord's connection, until the backend stops.
     pub online: bool,
-    pub storage: Option<&'static str>,
     pub notice: Option<String>,
     /// Shared with the networks' lists they're shown from.
     pub rooms: Vec<Arc<ChatRoom>>,
@@ -358,17 +293,12 @@ pub struct AppState {
     /// `presence.idle_options` left it: `stay` keeps it past the window's
     /// return until `presence.wake`.
     pub away_since: Option<u64>,
-    /// Counts changes to the people lists: [`Self::friends`],
-    /// [`Self::friend_requests`], [`Self::discord_friends`],
-    /// [`Self::discord_blocked`] and [`Self::pinned`], so a client can
+    /// Counts changes to the people lists: an account's friends, friend
+    /// requests and blocked ([`AccountState`]), and [`Self::pinned`], so a client can
     /// tell when what it made from them is out of date without comparing
     /// them.
     pub people_changes: u64,
     pub navigation: Navigation,
-    pub channel_favorites: Arc<[ChannelFavorite]>,
-    pub favorites_visible: bool,
-    /// Favorites muted as a whole: their tile shows mentions but no unread mark.
-    pub favorites_muted: bool,
     pub selected: Option<String>,
     /// The selected voice channel shows its chat in place of its call.
     pub voice_chat: bool,
@@ -434,9 +364,6 @@ pub struct AppState {
     /// A message being forwarded, while its dialog is open.
     pub forwarding: Option<Forwarding>,
     pub places_used: PlacesUsed,
-    /// The Discord account's favourite emoji and the emoji it uses, which the
-    /// emoji picker shows first.
-    pub discord_emojis: DiscordEmojiLists,
     /// What the quick switcher searches for, while it's open.
     pub switcher: Option<String>,
     pub new_dm: Option<NewDm>,

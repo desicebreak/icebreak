@@ -268,6 +268,7 @@ impl PicturesHelpers for Application {
             return;
         }
         let before = state.pictures.len();
+        let own = state.discord().profile.clone();
         self.effect_pictures.retain(|url| {
             let shown = views().any(|view| {
                 let profile = &view.profile;
@@ -291,11 +292,7 @@ impl PicturesHelpers for Application {
                 return true;
             }
             // The account and its editor may still show the same banner.
-            let shared = state
-                .account_profile
-                .as_ref()
-                .and_then(|profile| profile.banner.as_ref())
-                == Some(url)
+            let shared = own.as_ref().and_then(|profile| profile.banner.as_ref()) == Some(url)
                 || state
                     .profile_editor
                     .as_ref()

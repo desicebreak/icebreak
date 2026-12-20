@@ -75,13 +75,13 @@ pub(super) fn look(state: &AppState, room: Option<&ChatRoom>) -> Look {
         ""
     } else if let Some(timed_out) = &timed_out {
         timed_out.as_str()
-    } else if let Some(stopped) = state.discord_stopped.as_ref().filter(|_| discord) {
+    } else if let Some(stopped) = state.discord().stopped.as_ref().filter(|_| discord) {
         stopped.reason.as_str()
-    } else if discord && !state.discord_online {
+    } else if discord && !state.discord().online {
         tr("Discord is disconnected. Icebreak is reconnecting.")
     } else if discord {
         ""
-    } else if !state.trusted {
+    } else if !state.primary().trusted {
         tr("Sending is locked until this device is verified.")
     } else if room.is_some_and(|room| !room.encrypted) {
         tr("Unencrypted room. Reading only in this build.")
@@ -89,7 +89,8 @@ pub(super) fn look(state: &AppState, room: Option<&ChatRoom>) -> Look {
         ""
     };
     let relink = state
-        .discord_stopped
+        .discord()
+        .stopped
         .as_ref()
         .is_some_and(|stopped| stopped.relink && hint == stopped.reason);
     Look {

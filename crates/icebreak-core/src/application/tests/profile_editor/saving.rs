@@ -5,7 +5,7 @@ use super::*;
 fn a_chosen_server_tag_saves_and_the_account_profile_is_fetched_again() {
     use icebreak_protocol::chat::OwnProfile;
     let mut app = discord_server();
-    app.state.discord_user = Some("1".into());
+    app.state.discord_mut().user = Some("1".into());
     app.dispatch(Action::Place(PlaceAction::EditProfile));
     app.apply(Event::Account(AccountEvent::OwnProfile {
         server: None,
@@ -119,7 +119,7 @@ fn a_chosen_server_tag_saves_and_the_account_profile_is_fetched_again() {
 fn what_is_written_while_a_save_is_read_back_stays() {
     use icebreak_protocol::chat::OwnProfile;
     let mut app = discord_server();
-    app.state.discord_user = Some("1".into());
+    app.state.discord_mut().user = Some("1".into());
     app.dispatch(Action::Place(PlaceAction::EditProfile));
     let profile = |name: &str, bio: &str| OwnProfile {
         name: name.into(),
@@ -176,7 +176,7 @@ fn what_is_written_while_a_save_is_read_back_stays() {
 fn a_save_that_fails_part_way_keeps_what_was_written_and_reads_back_the_rest() {
     use icebreak_protocol::chat::OwnProfile;
     let mut app = discord_server();
-    app.state.discord_user = Some("1".into());
+    app.state.discord_mut().user = Some("1".into());
     app.dispatch(Action::Place(PlaceAction::EditProfile));
     app.apply(Event::Account(AccountEvent::OwnProfile {
         server: None,
@@ -229,7 +229,7 @@ fn a_save_that_fails_part_way_keeps_what_was_written_and_reads_back_the_rest() {
 fn the_profile_editor_names_its_boards_games_once() {
     use icebreak_protocol::chat::OwnProfile;
     let mut app = discord_server();
-    app.state.discord_user = Some("1".into());
+    app.state.discord_mut().user = Some("1".into());
     let opened = app.dispatch(Action::Place(PlaceAction::EditProfile));
     assert!(
         matches!(
@@ -389,7 +389,7 @@ fn settings_profiles_keep_their_editor_where_the_cards_closes_when_nothing_chang
 #[test]
 fn changing_username_validates_dispatches_and_updates_account_state() {
     let mut app = new_application();
-    app.state.account_username = Some("alice".into());
+    app.state.discord_mut().username = Some("alice".into());
 
     // Rejects invalid inputs locally without hitting the backend.
     assert!(
@@ -450,5 +450,5 @@ fn changing_username_validates_dispatches_and_updates_account_state() {
     ))));
     assert!(!app.state.username_saving);
     assert_eq!(app.state.username_error, None);
-    assert_eq!(app.state.account_username.as_deref(), Some("alice_2"));
+    assert_eq!(app.state.discord().username.as_deref(), Some("alice_2"));
 }

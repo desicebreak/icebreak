@@ -97,7 +97,7 @@ impl BrowseActions for Application {
         else {
             return vec![];
         };
-        if row.followed == follow || row.by_category || !self.state.discord_online {
+        if row.followed == follow || row.by_category || !self.state.discord().online {
             return vec![];
         }
         #[cfg(feature = "discord")]

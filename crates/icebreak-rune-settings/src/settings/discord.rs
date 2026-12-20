@@ -105,23 +105,23 @@ pub(super) fn page(w: &Window) -> El {
     ];
     page = page.child(form::card(w, Card::DiscordSync, sync));
     let ui = &w.areas.settings;
-    if !state.discord_blocked.is_empty() {
+    if !state.discord().blocked.is_empty() {
         page = page.child(people(
             w,
             "blocked",
             tr("Blocked accounts"),
-            &state.discord_blocked,
+            &state.discord().blocked,
             ui.blocked_open,
             tr("Unblock"),
             RelationshipChange::Unblock,
         ));
     }
-    if !state.discord_ignored_list.is_empty() {
+    if !state.discord().ignored_list.is_empty() {
         page = page.child(people(
             w,
             "ignored",
             tr("Ignored accounts"),
-            &state.discord_ignored_list,
+            &state.discord().ignored_list,
             ui.ignored_open,
             tr("Unignore"),
             RelationshipChange::Unignore,

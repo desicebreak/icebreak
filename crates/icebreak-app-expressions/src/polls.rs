@@ -34,7 +34,7 @@ impl PollsQueries for Application {
     fn can_create_polls(&self) -> bool {
         self.state.conversation_that(|_| true).is_some_and(|room| {
             room.capabilities.contains(Capability::Polls)
-                && self.state.discord_online
+                && self.state.discord().online
                 && self.state.forum().is_none()
                 && self.state.can_write_in(&room.id)
                 && (room.direct || self.may(&room.id, Permission::SendPolls))

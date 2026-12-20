@@ -20,7 +20,8 @@ impl ActionsSession for Application {
                 password,
             } => self.login(homeserver, username, password),
             Action::Restore => {
-                if self.state.busy || self.state.account.is_some() || self.state.preview {
+                if self.state.busy || self.state.primary().signed_in.is_some() || self.state.preview
+                {
                     vec![]
                 } else {
                     self.start(Start::Restore)
@@ -28,7 +29,8 @@ impl ActionsSession for Application {
             }
             Action::Recover(key) => self.recover(key),
             Action::RefreshTrust => {
-                if self.state.busy || self.state.preview || self.state.account.is_none() {
+                if self.state.busy || self.state.preview || self.state.primary().signed_in.is_none()
+                {
                     return vec![];
                 }
                 self.state.busy = true;
@@ -42,10 +44,10 @@ impl ActionsSession for Application {
                 }
                 // Each account that is offline tries again.
                 let mut effects = vec![];
-                if self.state.discord_linked && !self.state.discord_online {
+                if self.state.discord().linked && !self.state.discord().online {
                     effects.push(Effect::Backend(Command::Account(AccountCommand::Reconnect)));
                 }
-                if self.state.account.is_some() {
+                if self.state.primary().signed_in.is_some() {
                     effects.push(Effect::Backend(Command::Account(AccountCommand::RetrySync)));
                 }
                 effects
@@ -57,7 +59,7 @@ impl ActionsSession for Application {
             Action::NavigateBack => self.walk_history(true),
             Action::NavigateForward => self.walk_history(false),
             Action::LoadCallRegions => {
-                if !self.state.discord_online
+                if !self.state.discord().online
                     || self.state.call_regions.as_ref().is_some_and(Result::is_ok)
                 {
                     return vec![];
@@ -66,7 +68,7 @@ impl ActionsSession for Application {
                 vec![Effect::Backend(Command::Room(RoomCommand::CallRegions))]
             }
             Action::SetCallRegion { room, region } => {
-                let eligible = self.state.discord_online
+                let eligible = self.state.discord().online
                     && self.state.voice.phase == Phase::Connected
                     && self.state.voice.room.as_ref() == Some(&room)
                     && self.state.rooms.iter().any(|known| {

@@ -317,7 +317,7 @@ fn integrations_asks_only_for_what_this_account_may_see() {
         hooks_only.settings_sections("discord:10"),
         [SettingsSection::Integrations]
     );
-    hooks_only.state.discord_online = true;
+    hooks_only.state.discord_mut().online = true;
     assert!(matches!(
         hooks_only
             .dispatch(Action::Settings(SettingsAction::OpenServerSettings(
@@ -335,7 +335,7 @@ fn integrations_asks_only_for_what_this_account_may_see() {
 
     // Manage Server alone: the bots and apps only.
     let mut app = managing();
-    app.state.discord_online = true;
+    app.state.discord_mut().online = true;
     app.dispatch(Action::Settings(SettingsAction::OpenServerSettings(
         "discord:10".into(),
     )));
@@ -361,7 +361,7 @@ fn integrations_makes_webhooks_and_asks_before_deleting_one() {
     };
 
     let mut app = managing();
-    app.state.discord_online = true;
+    app.state.discord_mut().online = true;
     app.dispatch(Action::Settings(SettingsAction::OpenServerSettings(
         "discord:10".into(),
     )));
@@ -450,7 +450,7 @@ fn server_template_makes_syncs_and_asks_before_deleting() {
     };
 
     let mut app = managing();
-    app.state.discord_online = true;
+    app.state.discord_mut().online = true;
     app.dispatch(Action::Settings(SettingsAction::OpenServerSettings(
         "discord:10".into(),
     )));

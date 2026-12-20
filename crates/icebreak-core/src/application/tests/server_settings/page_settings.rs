@@ -22,7 +22,7 @@ fn scheduling_events_takes_create_events_or_administrator() {
 fn server_settings_open_only_with_a_page_she_may_change() {
     use MenuChoice::*;
     let mut app = discord_server();
-    app.state.discord_online = true;
+    app.state.discord_mut().online = true;
     // Kick Members alone opens none of them.
     change_server(&mut app, |server| {
         server.put_role(
@@ -87,7 +87,7 @@ fn server_settings_open_only_with_a_page_she_may_change() {
 #[test]
 fn server_profile_saves_what_changed_and_waits_for_reset_or_save_to_leave() {
     let mut app = managing();
-    app.state.discord_online = true;
+    app.state.discord_mut().online = true;
     app.dispatch(Action::Settings(SettingsAction::OpenServerSettings(
         "discord:10".into(),
     )));
@@ -169,7 +169,7 @@ fn server_profile_saves_what_changed_and_waits_for_reset_or_save_to_leave() {
 #[test]
 fn server_profile_follows_a_rename_elsewhere_unless_its_draft_renamed_it() {
     let mut app = managing();
-    app.state.discord_online = true;
+    app.state.discord_mut().online = true;
     app.dispatch(Action::Settings(SettingsAction::OpenServerSettings(
         "discord:10".into(),
     )));
@@ -199,7 +199,7 @@ fn server_profile_follows_a_rename_elsewhere_unless_its_draft_renamed_it() {
 #[test]
 fn an_icon_is_read_then_saved_and_an_animated_one_takes_level_1() {
     let mut app = managing();
-    app.state.discord_online = true;
+    app.state.discord_mut().online = true;
     app.dispatch(Action::Settings(SettingsAction::OpenServerSettings(
         "discord:10".into(),
     )));

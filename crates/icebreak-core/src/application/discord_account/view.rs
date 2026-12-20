@@ -39,38 +39,38 @@ impl DiscordViews for Application {
         self.state.show_discord_view(before, view);
         // The account is ready when Discord's gateway first says so, which is
         // the moment `startup_timing` measures to.
-        if self.state.discord_online {
+        if self.state.discord().online {
             icebreak_app_state::startup::ready();
             #[cfg(feature = "plugins")]
             self.plugins_startup_timing();
         }
         if let Some(account) = &view.account {
-            self.state.account_username =
+            self.state.discord_mut().username =
                 Some(account.username.clone()).filter(|name| !name.is_empty());
             self.describe_active_account(&account.username, &account.name, &account.avatar);
         }
-        // Without Matrix, the account is Discord's.
+        // Without Matrix, the card shows Discord's account, and the session
+        // is its connection.
         #[cfg(not(feature = "matrix"))]
         {
             use icebreak_protocol::chat::Connection;
-            self.state.online = self.state.discord_online;
+            self.state.online = self.state.discord().online;
+            let discord = self.state.discord_mut();
             if let Some(account) = &view.account {
-                self.state.account_name = Some(account.name.clone());
-                self.state.account_avatar = Some(account.avatar.clone());
-                self.state
-                    .account_decoration
-                    .clone_from(&account.decoration);
-                self.state.account_nameplate.clone_from(&account.nameplate);
+                discord.name = Some(account.name.clone());
+                discord.avatar = Some(account.avatar.clone());
+                discord.decoration.clone_from(&account.decoration);
+                discord.nameplate.clone_from(&account.nameplate);
             }
-            self.state.account_status = Some(match &view.status {
+            discord.status = Some(match &view.status {
                 Connection::Online => "Online".into(),
                 Connection::Connecting => "Connecting to Discord...".into(),
                 Connection::Offline(reason) | Connection::Stopped { reason, .. } => reason.clone(),
             });
         }
-        self.state.discord_linked = true;
+        self.state.discord_mut().linked = true;
         // Set the initial destination before the room index can select a DM.
-        if self.state.discord_user.is_none()
+        if self.state.discord().user.is_none()
             && view.user.is_some()
             && self.state.navigation == Navigation::DirectMessages
             && self.state.selected.is_none()
@@ -79,12 +79,12 @@ impl DiscordViews for Application {
         {
             self.state.dm_screen = Some(DmScreen::Friends);
         }
-        if self.state.discord_user != view.user {
+        if self.state.discord().user != view.user {
             self.forget_activity_links();
         }
-        self.state.discord_user.clone_from(&view.user);
+        self.state.discord_mut().user.clone_from(&view.user);
         #[cfg(feature = "plugins")]
-        if let Some(user) = self.state.discord_user.clone()
+        if let Some(user) = self.state.discord().user.clone()
             && let Some(trusted) = self.plugin_account_waiting.take()
         {
             self.plugins_account_ready(&user, trusted);

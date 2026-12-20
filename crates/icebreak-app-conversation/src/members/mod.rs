@@ -252,10 +252,11 @@ impl MembersQueries for Application {
 
 impl MembersActions for Application {
     fn can_manage_group_member(&self, user: &str) -> bool {
-        let Some(me) = self.state.discord_user.as_deref() else {
+        let Some(me) = self.state.discord().user.as_deref() else {
             return false;
         };
-        if !self.state.discord_online || self.state.preview || user.starts_with('@') || me == user {
+        if !self.state.discord().online || self.state.preview || user.starts_with('@') || me == user
+        {
             return false;
         }
         let in_group = matches!(
@@ -351,7 +352,7 @@ impl MembersActions for Application {
             let Some((server, _, _)) = self.discord_place(&place).filter(|_| allowed) else {
                 return vec![];
             };
-            if !self.state.discord_online {
+            if !self.state.discord().online {
                 return vec![];
             }
             let guild = server.id.clone();
@@ -418,7 +419,7 @@ impl MembersActions for Application {
             };
             let server = self
                 .discord_place(&place)
-                .filter(|_| allowed && self.state.discord_online)
+                .filter(|_| allowed && self.state.discord().online)
                 .map(|(server, _, _)| discord::server_id(&server.id));
             if let Some(server) = server {
                 return vec![Effect::Backend(Command::People(PeopleCommand::Member {

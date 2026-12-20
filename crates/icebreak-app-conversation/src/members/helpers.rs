@@ -48,7 +48,7 @@ impl MembersHelpers for Application {
     fn is_member_place(&self, place: &str, user: &str) -> bool {
         let state = &self.state;
         !state.preview
-            && state.discord_user.is_some()
+            && state.discord().user.is_some()
             && !user.starts_with('@')
             && self.discord_place(place).is_some()
     }
@@ -72,7 +72,12 @@ impl MembersHelpers for Application {
                 choices.push(MenuChoice::Call);
             }
             choices.push(MenuChoice::AddNote);
-            match state.friends.iter().find(|friend| friend.id == user) {
+            match state
+                .discord()
+                .friends
+                .iter()
+                .find(|friend| friend.id == user)
+            {
                 Some(friend) if friend.nickname.is_some() => choices.push(MenuChoice::EditNickname),
                 Some(_) => choices.push(MenuChoice::AddNickname),
                 None => {}
@@ -88,7 +93,7 @@ impl MembersHelpers for Application {
         // One's own, as Discord's menu has it, opens the per-server profile
         // editor, of which the nickname is a part.
         if me {
-            if state.discord_online {
+            if state.discord().online {
                 choices.push(MenuChoice::EditServerProfile);
             }
         } else if self.may_rename(place, user) {
@@ -176,7 +181,7 @@ impl MembersHelpers for Application {
         !user.starts_with('@')
             && !matches!(state.relation(user), Relation::Me | Relation::Bot)
             && !state.is_blocked(user)
-            && state.discord_online
+            && state.discord().online
             && !state.busy
     }
 

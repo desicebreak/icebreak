@@ -160,7 +160,7 @@ impl ThreadsQueries for Application {
     }
 
     fn can_start_threads(&self) -> bool {
-        self.state.discord_online
+        self.state.discord().online
             && self
                 .state
                 .conversation_that(|can| can.contains(Capability::Threads))
@@ -278,7 +278,7 @@ impl ThreadsActions for Application {
                 .filter(|room| room.parent.is_none())
                 .map(|room| room.id.clone()),
         };
-        let Some(room) = room.filter(|_| self.state.discord_online) else {
+        let Some(room) = room.filter(|_| self.state.discord().online) else {
             return vec![];
         };
         let (public, private) = self.thread_starts(&room);

@@ -16,10 +16,10 @@ fn discord_room() -> Runtime<Window> {
     let mut rt = preview();
     let state = &mut rt.state.client.app.state;
     state.preview = false;
-    state.account = Some("1".to_owned());
+    state.primary_mut().signed_in = Some("1".to_owned());
     state.busy = false;
     state.room_ready = true;
-    state.discord_online = true;
+    state.discord_mut().online = true;
     if let Some(selected) = state.selected.clone()
         && let Some(room) = state.rooms.iter_mut().find(|r| r.id == selected)
     {

@@ -97,7 +97,7 @@ impl RoomsActions for Application {
         self.state.switcher = Some(String::new());
         // It ranks places by how much they're used, which Discord's
         // settings count.
-        if self.state.discord_linked {
+        if self.state.discord().linked {
             return self.ask_places_used();
         }
         vec![]
@@ -139,7 +139,7 @@ impl RoomsActions for Application {
         let in_server = ids::in_server(&id)
             && ids::server_of(&id)
                 .is_some_and(|server| self.state.servers.iter().any(|known| known.id == server));
-        if !in_server || self.state.preview || !self.state.discord_online {
+        if !in_server || self.state.preview || !self.state.discord().online {
             return vec![];
         }
         if beside {

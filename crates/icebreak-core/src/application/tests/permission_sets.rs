@@ -169,7 +169,7 @@ fn the_sets_follow_roles_overwrites_and_timeouts_on_the_fake() {
             .map(|server| server.allowed)
     };
     until(&mut app, "online with #general", &|app| {
-        app.state.discord_online && room(app).is_some()
+        app.state.discord().online && room(app).is_some()
     });
     let compared = assert_sets_answer_as_may(&app);
     assert!(compared > 3, "only {compared} places compared");

@@ -199,14 +199,14 @@ impl WindowWindow for Window {
         changed |= icebreak_rune_kit::code::poll();
         self.follow();
         let state = self.client.state();
-        if (state.preview || state.account.is_some() || state.discord_linked)
+        if (state.preview || state.primary().signed_in.is_some() || state.discord().linked)
             && state.manage_accounts.is_none()
             && !self.token.text.is_empty()
         {
             // Drop the editor and its undo history on leaving sign-in.
             self.token = TextEdit::new("").secure();
         }
-        let address = match &state.discord_link {
+        let address = match &state.discord().link {
             Some(DiscordLink::Code(address)) => Some(address.as_str()),
             _ => None,
         };

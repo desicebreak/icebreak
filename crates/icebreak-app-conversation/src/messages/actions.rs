@@ -254,7 +254,7 @@ impl MessagesActions for Application {
         // device.
         let network = Network::of(&room).info();
         let open = !network.rooms.contains(Capability::Encryption);
-        let allowed = self.state.preview || self.state.trusted || open;
+        let allowed = self.state.preview || self.state.primary().trusted || open;
         self.state.forwarding = self
             .state
             .message(&item)

@@ -7,7 +7,7 @@ use icebreak_model::chat::{RecentActivity, Wishlist, WishlistItem, WishlistPlace
 #[test]
 fn the_account_card_keeps_the_main_profile_not_a_servers() {
     let mut app = new_application();
-    app.state.discord_user = Some("1".into());
+    app.state.discord_mut().user = Some("1".into());
     let main = Profile {
         id: "1".into(),
         bio: "main".into(),
@@ -35,7 +35,7 @@ fn the_account_card_keeps_the_main_profile_not_a_servers() {
             ..main.clone()
         })),
     }));
-    assert_eq!(app.state.account_profile.as_deref(), Some(&main));
+    assert_eq!(app.state.discord().profile.as_deref(), Some(&main));
 }
 
 #[cfg(feature = "discord")]

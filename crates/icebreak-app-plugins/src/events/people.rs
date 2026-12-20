@@ -342,6 +342,7 @@ impl PluginsEventsPeople for Application {
         let Some(members) = self.members_made().cloned() else {
             return;
         };
+        let me = self.state.discord().user.clone();
         let Some(slots) = self.state.plugin_slots.as_deref_mut() else {
             return;
         };
@@ -372,7 +373,7 @@ impl PluginsEventsPeople for Application {
                             room: room.to_owned(),
                             member: member.id.clone(),
                             name: member.name.clone(),
-                            own: self.state.discord_user.as_deref() == Some(member.id.as_str()),
+                            own: me.as_deref() == Some(member.id.as_str()),
                             bot: member.bot,
                             roles: member.roles.to_vec(),
                             role_names: guild

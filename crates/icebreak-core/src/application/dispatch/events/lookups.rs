@@ -130,7 +130,7 @@ impl EventsLookups for Application {
             }
             Event::Expressions(ExpressionEvent::DiscordEmojis(emojis)) => {
                 let (known, now) = (
-                    &mut self.state.discord_emojis,
+                    &mut self.state.discord_mut().emojis,
                     icebreak_text::clock::now_ms(),
                 );
                 if let Some(favorites) = emojis.favorites {

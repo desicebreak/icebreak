@@ -38,7 +38,7 @@ fn thread_link_opens_aside_panel_syncs_draft_and_closes_on_escape() {
     let thread_id = "discord:10:thread-1".to_owned();
     {
         let state = &mut runtime.state.client.app.state;
-        state.discord_online = true;
+        state.discord_mut().online = true;
         if let Some(selected) = state.selected.clone()
             && let Some(room) = state.rooms.iter_mut().find(|r| r.id == selected)
         {
@@ -122,7 +122,7 @@ fn forum_channel_renders_posts_and_new_post_form_discard_flow() {
     let post_id = "discord:10:post-1".to_owned();
     {
         let state = &mut runtime.state.client.app.state;
-        state.discord_online = true;
+        state.discord_mut().online = true;
         let mut forum_room = (*state.rooms[0]).clone();
         forum_room.id = forum_id.clone();
         forum_room.name = "showcase".into();
@@ -192,7 +192,7 @@ fn create_poll_modal_edits_question_answers_and_closes_on_escape() {
     let mut runtime = preview();
     {
         let state = &mut runtime.state.client.app.state;
-        state.discord_online = true;
+        state.discord_mut().online = true;
         if let Some(selected) = state.selected.clone()
             && let Some(room) = state.rooms.iter_mut().find(|r| r.id == selected)
         {

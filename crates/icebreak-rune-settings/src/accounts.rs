@@ -54,7 +54,7 @@ pub fn escape(w: &mut Window) -> bool {
 pub fn sync(w: &mut Window) -> bool {
     let state = w.client.state();
     let open = state.manage_accounts.is_some();
-    let linked = state.discord_accounts.len();
+    let linked = state.discord().saved.len();
     let accounts = &mut w.areas.profile.accounts;
     if open != accounts.shown {
         accounts.shown = open;
@@ -98,7 +98,7 @@ pub fn dialog(w: &Window) -> Option<El> {
         )));
     } else {
         let mut list = col().w_full().gap(8.0);
-        for account in &state.discord_accounts {
+        for account in &state.discord().saved {
             let menu = manage.menu.as_deref() == Some(account.id.as_str());
             list = list.child(card(w, account, menu));
         }
@@ -113,7 +113,7 @@ pub fn dialog(w: &Window) -> Option<El> {
                     String::new(),
                 )));
                 w.areas.profile.accounts.adding = true;
-                w.areas.profile.accounts.linked = w.client.state().discord_accounts.len();
+                w.areas.profile.accounts.linked = w.client.state().discord().saved.len();
             }),
         ));
     }
@@ -140,7 +140,7 @@ pub fn dialog(w: &Window) -> Option<El> {
 /// under it.
 fn card(w: &Window, account: &DiscordAccount, menu: bool) -> El {
     let look = &w.look;
-    let active = account.id == w.client.state().discord_active;
+    let active = account.id == w.client.state().discord().active;
     let mut names = col().grow(1.0).min_w(0.0).child(
         text(account.label())
             .font(type_::NAME)

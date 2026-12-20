@@ -166,7 +166,7 @@ impl CommandsActions for Application {
 
     fn ask_command_index(&mut self) -> Option<Effect> {
         let room = self.state.selected.clone()?;
-        if !self.state.discord_online || !is_discord_room(&room) {
+        if !self.state.discord().online || !is_discord_room(&room) {
             return None;
         }
         let commands = &mut self.state.app_commands;
