@@ -12,7 +12,7 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 
 use crate::Error;
-use crate::audio::{AudioCodecs, OpusRs};
+use crate::audio::{AudioCodecs, Ropus};
 use crate::e2ee::KeyRing;
 use crate::engine::Engine;
 use crate::peer::{Command, Peer, Role};
@@ -39,7 +39,7 @@ impl Default for ConnectOptions {
     fn default() -> Self {
         Self {
             auto_subscribe: true,
-            audio_codecs: Arc::new(OpusRs),
+            audio_codecs: Arc::new(Ropus),
             encryption: None,
         }
     }

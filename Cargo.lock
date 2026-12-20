@@ -4438,13 +4438,13 @@ dependencies = [
  "davey",
  "futures-util",
  "icebreak-discord-proto",
+ "icebreak-opus",
  "libc",
  "openmls",
  "openmls_basic_credential",
  "openmls_rust_crypto",
  "rand 0.10.5",
  "reqwest 0.13.5",
- "ropus",
  "serde",
  "serde_json",
  "serenity-voice-model",
@@ -4452,7 +4452,6 @@ dependencies = [
  "tokio-tungstenite 0.26.2",
  "tracing",
  "url",
- "webrtc-sys",
 ]
 
 [[package]]
@@ -4460,12 +4459,13 @@ name = "icebreak-livekit"
 version = "0.1.0"
 dependencies = [
  "aes-gcm 0.11.1",
+ "anyhow",
  "futures-util",
  "hkdf 0.13.0",
+ "icebreak-opus",
  "livekit",
  "livekit-api",
  "livekit-protocol",
- "opus-rs",
  "serde",
  "serde_json",
  "sha2 0.11.3",
@@ -4582,6 +4582,15 @@ dependencies = [
  "tracing",
  "webrtc-sys",
  "webrtc-sys-build",
+]
+
+[[package]]
+name = "icebreak-opus"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "ropus",
+ "webrtc-sys",
 ]
 
 [[package]]
@@ -7418,12 +7427,6 @@ name = "option-ext"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
-
-[[package]]
-name = "opus-rs"
-version = "0.1.42"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bafbcaf2ed381cdf68ced4ed8d16517de90ffd7424e36f0b9e45d67fbe30b1f9"
 
 [[package]]
 name = "ordered-float"

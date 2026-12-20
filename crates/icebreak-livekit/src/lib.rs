@@ -23,7 +23,7 @@ mod room;
 mod signal;
 mod track;
 
-pub use audio::{AudioCodecs, AudioDecoder, AudioEncoder, OpusRs};
+pub use audio::{AudioCodecs, AudioDecoder, AudioEncoder, Ropus};
 pub use e2ee::KeyRing;
 pub use error::Error;
 pub use room::{ConnectOptions, Room, RoomEvent, RoomEvents, Speaker};

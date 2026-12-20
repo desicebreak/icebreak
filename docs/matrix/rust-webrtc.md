@@ -81,9 +81,9 @@ Muting stops packets at once and tells the server, which tells everyone.
 A subscribed track decodes to 48 kHz mono PCM, shared as `Arc<[i16]>` by its
 listeners, and decodes nothing while no one listens.
 
-Opus is behind the `AudioCodecs` trait. The default, `OpusRs`, is the
-pure-Rust `opus-rs` encoder and decoder; Discord's audio may settle on
-another, which goes in through `ConnectOptions::audio_codecs`.
+Opus is behind the `AudioCodecs` trait. The default, `Ropus`, is
+`icebreak-opus`: the ropus wrapper Discord's calls use, so one Opus serves
+both. Another implementation goes in through `ConnectOptions::audio_codecs`.
 
 ## Frame encryption
 
@@ -182,7 +182,7 @@ cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc rust_
 ## Licences
 
 `icebreak-livekit` is GPL-3.0-or-later and depends on no MatrixRTC crate.
-str0m and its crates are MIT or Apache-2.0, `opus-rs` BSD-3-Clause. The
+str0m and its crates are MIT or Apache-2.0, ropus BSD-3-Clause. The
 transport in `icebreak-matrix` implements matrix-rust-rtc's traits
 (AGPL-3.0-only or Element's commercial licence), which Icebreak already links
 through the vendored `matrix-rtc-livekit`; it adds no new licence to the

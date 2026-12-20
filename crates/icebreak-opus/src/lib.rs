@@ -1,8 +1,9 @@
-//! Opus at 48 kHz, through ropus: a Rust port of libopus that encodes and
-//! decodes bit-exactly as libopus's fixed-point build does, with libopus's
-//! own controls, so it stands in for it control for control. The A/B test
-//! beside it ([`libopus_ab`]) compares it with the libopus in libwebrtc's
-//! archive, which Discord voice used before.
+//! Opus at 48 kHz for every call, Discord's and Matrix's, through ropus: a
+//! Rust port of libopus that encodes and decodes bit-exactly as libopus's
+//! fixed-point build does, with libopus's own controls, so it stands in for
+//! it control for control. The A/B test beside it ([`libopus_ab`]) compares
+//! it with the libopus in libwebrtc's archive, which Discord voice used
+//! before.
 
 use anyhow::{Result, bail};
 use ropus::{OpusDecoder, OpusEncoder};
@@ -80,10 +81,22 @@ impl Encoder {
     pub fn encode_float(&mut self, pcm: &[f32], out: &mut [u8]) -> Result<usize> {
         let frame = (pcm.len() / self.channels) as i32;
         let room = out.len().min(i32::MAX as usize) as i32;
-        match self.raw.encode_float(pcm, frame, out, room) {
-            Ok(length) if length >= 0 => Ok(length as usize),
-            Ok(error) | Err(error) => bail!("Opus couldn't encode a frame ({error})"),
-        }
+        encoded(self.raw.encode_float(pcm, frame, out, room))
+    }
+
+    /// Encodes one frame of interleaved 16-bit samples into `out`, as
+    /// [`Self::encode_float`] does.
+    pub fn encode(&mut self, pcm: &[i16], out: &mut [u8]) -> Result<usize> {
+        let frame = (pcm.len() / self.channels) as i32;
+        let room = out.len().min(i32::MAX as usize) as i32;
+        encoded(self.raw.encode(pcm, frame, out, room))
+    }
+}
+
+fn encoded(outcome: Result<i32, i32>) -> Result<usize> {
+    match outcome {
+        Ok(length) if length >= 0 => Ok(length as usize),
+        Ok(error) | Err(error) => bail!("Opus couldn't encode a frame ({error})"),
     }
 }
 

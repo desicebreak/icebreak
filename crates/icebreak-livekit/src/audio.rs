@@ -3,9 +3,11 @@
 //! LiveKit carries audio only as Opus, so the seam is Opus-shaped: whole
 //! 20 ms packets out of an encoder, packets (or a gap) into a decoder. The
 //! transport owns framing, RTP timestamps and the audio-level header; the
-//! codec only turns PCM into packets and back. [`OpusRs`] is the pure-Rust
-//! default; another implementation (the one Discord's audio settles on, say)
-//! goes in through [`ConnectOptions::audio_codecs`](crate::ConnectOptions).
+//! codec only turns PCM into packets and back. [`Ropus`], the ropus wrapper
+//! Discord's calls use, is the default; another implementation goes in
+//! through [`ConnectOptions::audio_codecs`](crate::ConnectOptions).
+
+use icebreak_opus::{Application, Decoder, Encoder};
 
 use crate::Error;
 
@@ -17,6 +19,8 @@ pub(crate) const FRAME_MS: u32 = 20;
 const MAX_PACKET_BYTES: usize = 4_000;
 /// The longest frame a packet can hold, 120 ms, in samples per channel at 48 kHz.
 const MAX_FRAME_SAMPLES: usize = 5_760;
+/// One 20 ms frame, in samples per channel at 48 kHz.
+const FRAME_SAMPLES: usize = 960;
 
 /// Makes the encoders and decoders a room's audio tracks use.
 pub trait AudioCodecs: Send + Sync {
@@ -40,93 +44,72 @@ pub trait AudioDecoder: Send {
     fn decode(&mut self, packet: &[u8], out: &mut Vec<i16>) -> Result<(), Error>;
 }
 
-/// The pure-Rust Opus from the `opus-rs` crate.
+/// Opus through `icebreak-opus`, the ropus wrapper Discord's calls use too.
+/// It runs at 48 kHz only, the rate calls capture and play at.
 #[derive(Clone, Copy, Debug, Default)]
-pub struct OpusRs;
+pub struct Ropus;
 
-impl AudioCodecs for OpusRs {
+/// WebRTC's bit rate for a voice track. The encoder adds in-band FEC, so a
+/// lost packet is partly recovered from the next.
+const VOICE_BITRATE: i32 = 32_000;
+
+impl AudioCodecs for Ropus {
     fn encoder(&self, sample_rate: u32, channels: u16) -> Result<Box<dyn AudioEncoder>, Error> {
-        let mut encoder = opus_rs::OpusEncoder::new(
-            rate(sample_rate)?,
-            usize::from(channels),
-            opus_rs::Application::Voip,
-        )
-        .map_err(codec)?;
-        // WebRTC's defaults for a voice track: 32 kb/s with in-band FEC, so
-        // a lost packet is partly recovered from the next.
-        encoder.bitrate_bps = 32_000;
-        encoder.use_inband_fec = true;
-        encoder.packet_loss_perc = 5;
-        Ok(Box::new(OpusRsEncoder {
-            encoder,
-            frame_samples: (sample_rate * FRAME_MS / 1000) as usize,
-        }))
+        at_48_khz(sample_rate)?;
+        let encoder = Encoder::new(channels, Application::Voice, VOICE_BITRATE).map_err(codec)?;
+        Ok(Box::new(RopusEncoder(encoder)))
     }
 
     fn decoder(&self, sample_rate: u32, channels: u16) -> Result<Box<dyn AudioDecoder>, Error> {
-        let decoder =
-            opus_rs::OpusDecoder::new(rate(sample_rate)?, usize::from(channels)).map_err(codec)?;
-        Ok(Box::new(OpusRsDecoder {
-            decoder,
+        at_48_khz(sample_rate)?;
+        Ok(Box::new(RopusDecoder {
+            decoder: Decoder::new(channels).map_err(codec)?,
             channels: usize::from(channels),
-            frame_samples: (sample_rate * FRAME_MS / 1000) as usize,
-            scratch: vec![0.0; MAX_FRAME_SAMPLES * usize::from(channels)],
         }))
     }
 }
 
-fn rate(sample_rate: u32) -> Result<i32, Error> {
-    i32::try_from(sample_rate).map_err(|_| Error::Codec(format!("{sample_rate} Hz")))
+fn at_48_khz(sample_rate: u32) -> Result<(), Error> {
+    if sample_rate == OPUS_CLOCK_HZ {
+        Ok(())
+    } else {
+        Err(Error::Codec(format!(
+            "Opus here runs at 48 kHz, not {sample_rate} Hz"
+        )))
+    }
 }
 
-fn codec(message: &'static str) -> Error {
-    Error::Codec(message.to_owned())
+fn codec(error: anyhow::Error) -> Error {
+    Error::Codec(error.to_string())
 }
 
-struct OpusRsEncoder {
-    encoder: opus_rs::OpusEncoder,
-    frame_samples: usize,
-}
+struct RopusEncoder(Encoder);
 
-impl AudioEncoder for OpusRsEncoder {
+impl AudioEncoder for RopusEncoder {
     fn encode(&mut self, pcm: &[i16], out: &mut Vec<u8>) -> Result<(), Error> {
         out.resize(MAX_PACKET_BYTES, 0);
-        let written = self
-            .encoder
-            .encode_i16(pcm, self.frame_samples, out)
-            .map_err(codec)?;
+        let written = self.0.encode(pcm, out).map_err(codec)?;
         out.truncate(written);
         Ok(())
     }
 }
 
-struct OpusRsDecoder {
-    decoder: opus_rs::OpusDecoder,
+struct RopusDecoder {
+    decoder: Decoder,
     channels: usize,
-    /// How much a lost packet conceals: one 20 ms frame.
-    frame_samples: usize,
-    /// opus-rs decodes to f32; reused for every packet.
-    scratch: Vec<f32>,
 }
 
-impl AudioDecoder for OpusRsDecoder {
+impl AudioDecoder for RopusDecoder {
     fn decode(&mut self, packet: &[u8], out: &mut Vec<i16>) -> Result<(), Error> {
         let samples = if packet.is_empty() {
-            let concealed = self.frame_samples * self.channels;
-            self.decoder
-                .decode(&[], self.frame_samples, &mut self.scratch[..concealed])
-                .map_err(codec)?
+            // A lost packet conceals one 20 ms frame.
+            out.resize(FRAME_SAMPLES * self.channels, 0);
+            self.decoder.conceal(out).map_err(codec)?
         } else {
-            self.decoder
-                .decode(packet, MAX_FRAME_SAMPLES, &mut self.scratch)
-                .map_err(codec)?
+            out.resize(MAX_FRAME_SAMPLES * self.channels, 0);
+            self.decoder.decode(packet, out, false).map_err(codec)?
         };
-        out.clear();
-        out.extend(
-            self.scratch[..samples * self.channels]
-                .iter()
-                .map(|&sample| (sample * 32_768.0).clamp(-32_768.0, 32_767.0) as i16),
-        );
+        out.truncate(samples * self.channels);
         Ok(())
     }
 }
@@ -159,9 +142,9 @@ mod tests {
     }
 
     #[test]
-    fn opus_rs_round_trips_a_tone() {
-        let mut encoder = OpusRs.encoder(OPUS_CLOCK_HZ, 1).unwrap();
-        let mut decoder = OpusRs.decoder(OPUS_CLOCK_HZ, 1).unwrap();
+    fn ropus_round_trips_a_tone() {
+        let mut encoder = Ropus.encoder(OPUS_CLOCK_HZ, 1).unwrap();
+        let mut decoder = Ropus.decoder(OPUS_CLOCK_HZ, 1).unwrap();
         let pcm = tone(440.0, 960 * 10);
         let (mut packet, mut decoded, mut out) = (Vec::new(), Vec::new(), Vec::new());
         for frame in pcm.chunks(960) {

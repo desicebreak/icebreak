@@ -114,14 +114,15 @@ through a made-up room, then talks over it: both take 39 dB of echo out
 (ERLE), keep the near voice about as well in double talk, and raise a
 -50 dBFS voice to within 1 dB of each other.
 
-Opus is [ropus](https://crates.io/crates/ropus) (`icebreak_discord::opus`), a
-Rust port of libopus that encodes and decodes bit-exactly as libopus's
+Opus is [ropus](https://crates.io/crates/ropus) (`crates/icebreak-opus`, re-exported as
+`icebreak_discord::opus`, and the Opus of Matrix calls on the Rust engine
+too), a Rust port of libopus that encodes and decodes bit-exactly as libopus's
 fixed-point build does and takes libopus's controls, so the wrapper sets
 the same ones (bitrate, variable bitrate, and FEC with a 5% loss estimate
 for voice). It was picked over opus-rs, the other Rust Opus with an encoder,
 for that conformance claim, a tenth of the `unsafe`, and an API that is
 libopus's own, including decoding into 16-bit samples, FEC from the next
-packet and concealment. `opus::libopus_ab` compares it with the libopus in
+packet and concealment. `icebreak-opus`'s `libopus_ab` compares it with the libopus in
 libwebrtc's archive, which Discord voice used before and the crate's tests
 still link: on a spoken sentence at a call's settings it comes within
 0.6 dB of libopus's signal-to-noise ratio, spends the same bytes to

@@ -1,0 +1,25 @@
+[package]
+name = "icebreak-opus"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+license = "GPL-3.0-or-later"
+
+[lints]
+workspace = true
+
+[lib]
+# No documentation examples run as tests: rustdoc would read the whole
+# crate on every `cargo test` for none.
+doctest = false
+
+# Opus for every call, Discord's and Matrix's: one wrapper over one codec.
+[dependencies]
+anyhow.workspace = true
+# Opus, in Rust: libopus ported, bit-exact with its fixed-point build.
+ropus = "0.13.0"
+
+[dev-dependencies]
+# The libopus in libwebrtc's archive, which `libopus_ab` compares ropus with.
+webrtc-sys = "=0.3.35"

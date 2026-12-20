@@ -23,15 +23,16 @@ doctest = false
 # channels, with RustCrypto for its cryptography. No C or C++ is compiled for
 # it. docs/matrix/rust-webrtc.md describes the design.
 [dependencies]
+anyhow.workspace = true
 # LiveKit's GCM frame encryption, in RustCrypto.
 aes-gcm = "0.11"
 hkdf = "0.13"
+# Opus, the ropus wrapper Discord's calls use, behind the `AudioCodecs` seam.
+icebreak-opus = { path = "../icebreak-opus" }
 # The same LiveKit API and protocol versions the libwebrtc path pins, so both
 # share one build of them.
 livekit-api = { version = "=0.5.3", features = ["signal-client-tokio", "rustls-tls-native-roots", "rustls-tls-webpki-roots"] }
 livekit-protocol = "=0.7.9"
-# Pure-Rust Opus, behind the `AudioCodecs` seam.
-opus-rs = "0.1.42"
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
