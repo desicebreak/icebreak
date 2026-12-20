@@ -89,14 +89,14 @@ pub fn view(w: &Window, members: bool) -> El {
         );
     }
     if room.voice && !room.direct && !state.voice_chat {
-        return conversation.child(crate::areas::calls::voice::stage(w, room));
+        return conversation.child(icebreak_rune_calls::voice::stage(w, room));
     }
     if room.forum
         && let Some(forum) = state.forum()
     {
         return conversation.child(super::forum::view(w, room, forum));
     }
-    if let Some(call) = crate::areas::calls::call::dm::panel(w) {
+    if let Some(call) = icebreak_rune_calls::call::dm::panel(w) {
         conversation = conversation.child(call);
     }
     conversation = conversation.child(timeline::view(w));

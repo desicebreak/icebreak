@@ -23,14 +23,14 @@ pub fn view(w: &Window, item: &str, index: usize, file: &Attachment) -> El {
     }
     if file.video {
         return super::media_menu::attach(
-            crate::areas::calls::playback::video_card(w, item, index, file),
+            icebreak_rune_calls::playback::video_card(w, item, index, file),
             item,
             index,
             file,
         );
     }
     if file.audio {
-        return crate::areas::calls::playback::audio_card(w, item, index, file);
+        return icebreak_rune_calls::playback::audio_card(w, item, index, file);
     }
     if let Some(picture) = &file.preview
         && let Some(image) = pictures::image_as(

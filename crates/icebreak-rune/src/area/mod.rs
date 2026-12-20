@@ -7,11 +7,11 @@ pub mod chrome;
 pub mod display;
 pub mod titlebar;
 
-use crate::areas::calls::area::calls;
 use crate::areas::nav::area::rail;
 use crate::areas::server_admin::area::{server_admin, servers};
 use crate::areas::settings::area::{profile, settings, themes};
 use crate::areas::timeline::area::{messages, search};
+use icebreak_rune_calls::area::calls;
 use icebreak_rune_people::area::menus;
 
 use rune::{El, Tx};

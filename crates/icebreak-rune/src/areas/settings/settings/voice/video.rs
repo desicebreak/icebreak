@@ -49,7 +49,7 @@ pub(super) fn take_frame(w: &mut Window) -> bool {
     let Some((_, feed)) = ui.camera.as_ref() else {
         return false;
     };
-    match crate::areas::calls::call_video::take_feed_frame(feed) {
+    match icebreak_rune_calls::call_video::take_feed_frame(feed) {
         Some(pixels) => {
             ui.camera_frame = Some(pixels);
             true

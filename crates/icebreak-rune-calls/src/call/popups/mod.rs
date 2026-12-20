@@ -59,7 +59,7 @@ pub fn open(w: &mut Window, popup: Popup) {
         Popup::Share => {
             w.areas.calls.share = Some(share::Share::open(w));
         }
-        Popup::Link => crate::areas::calls::call::details::read_link(w),
+        Popup::Link => crate::call::details::read_link(w),
         Popup::SoundboardVolume | Popup::MoreOptions => {}
     }
     w.areas.calls.popup = Some(popup);
@@ -68,7 +68,7 @@ pub fn open(w: &mut Window, popup: Popup) {
 pub fn close(w: &mut Window) {
     let calls = &mut w.areas.calls;
     if calls.popup == Some(Popup::Link) {
-        calls.details.tab = crate::areas::calls::call::details::Tab::Connection;
+        calls.details.tab = crate::call::details::Tab::Connection;
     }
     calls.popup = None;
     calls.region_picker = None;
@@ -97,7 +97,7 @@ pub fn overlay(w: &Window, out: &mut Vec<El>) {
         Popup::MoreOptions => more_options(w),
         Popup::SoundboardVolume => Some(device::soundboard_slider(w)),
         Popup::Soundboard => Some(soundboard::soundboard(w)),
-        Popup::Link => Some(crate::areas::calls::call::details::card(w)),
+        Popup::Link => Some(crate::call::details::card(w)),
     }) else {
         return;
     };
@@ -225,7 +225,7 @@ fn more_options(w: &Window) -> Option<El> {
             Some(calls.focus.is_none()),
             Some(|w: &mut Window| {
                 let grid = w.areas.calls.focus.is_none();
-                crate::areas::calls::call::stage::focus_tile(w, grid.then_some(0));
+                crate::call::stage::focus_tile(w, grid.then_some(0));
             }),
         ))
         .child(popup_row(
@@ -256,8 +256,8 @@ fn more_options(w: &Window) -> Option<El> {
                 w.open_settings_on(Section::Voice);
             }),
         ));
-    if let Some(room) = crate::areas::calls::call::details::region_room(w) {
-        rows = rows.child(crate::areas::calls::call::details::region_picker(w, room));
+    if let Some(room) = crate::call::details::region_room(w) {
+        rows = rows.child(crate::call::details::region_picker(w, room));
     }
     Some(rows)
 }

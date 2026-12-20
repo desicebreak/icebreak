@@ -152,7 +152,7 @@ fn view(w: &Window, cx: &mut Cx<Window>) -> El {
         .child(picture)
 }
 
-pub(crate) trait WindowCallPopoutWindow {
+pub trait WindowCallPopoutWindow {
     /// The window closed, by its button or the window's own: its tile goes
     /// back to the stage.
     fn popout_closed(&mut self, tx: &mut Tx);

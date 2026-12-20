@@ -8,7 +8,7 @@ use icebreak_core::{
 use rune::{El, PointerPress, col, row, text};
 
 use super::{backdrop, close};
-use crate::areas::calls::call::slider;
+use crate::call::slider;
 pub use icebreak_rune_kit::ui::call::Menu;
 use icebreak_rune_kit::{look::type_, widgets::small_button, window::Window};
 

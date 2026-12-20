@@ -260,7 +260,7 @@ pub fn view(w: &Window) -> El {
         );
     }
     sidebar = sidebar.child(list);
-    if let Some(dock) = crate::areas::calls::voice::dock(w) {
+    if let Some(dock) = icebreak_rune_calls::voice::dock(w) {
         sidebar = sidebar.child(dock);
     }
     if w.plugin_hides(Part::AccountPanel) {
@@ -428,7 +428,7 @@ fn room_row(w: &Window, room: &ChatRoom, index: usize) -> El {
         );
     }
     if room.voice && !room.people.is_empty() {
-        item = crate::areas::calls::call::roster::mark(item, room);
+        item = icebreak_rune_calls::call::roster::mark(item, room);
     }
     item = super::peek::track(w, item, &room.id);
     if room.voice && occupants > 0 {

@@ -21,7 +21,7 @@ const MAX_VIDEO_W: f32 = 400.0;
 const MAX_VIDEO_H: f32 = 300.0;
 const TRACK_SEGMENTS: usize = 24;
 
-pub(crate) trait WindowPlayback {
+pub trait WindowPlayback {
     /// Exits video fullscreen on Escape if active.
     fn escape_video_fullscreen(&mut self) -> bool;
     /// Pulls any newly decoded frame from the active video into `self.playback`.

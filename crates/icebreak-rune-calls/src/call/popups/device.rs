@@ -12,7 +12,7 @@ use icebreak_core::{
 use rune::{El, ScrollSpec, col, el, row, text};
 
 use super::{close, popup_row};
-use crate::areas::calls::call::slider;
+use crate::call::slider;
 use icebreak_rune_kit::{look::type_, ui::settings::Section, widgets::line, window::Window};
 
 /// A device menu's rows before its list scrolls.

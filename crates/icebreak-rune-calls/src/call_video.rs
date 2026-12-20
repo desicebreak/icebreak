@@ -39,7 +39,7 @@ pub fn install_frames() {
     });
 }
 
-pub(crate) fn take_feed_frame(feed: &Feed) -> Option<Pixels> {
+pub fn take_feed_frame(feed: &Feed) -> Option<Pixels> {
     feed.take(|buffer| {
         let frame = (buffer as &dyn Any).downcast_ref::<Frame>()?;
         Some(Pixels::from_rgba(
@@ -51,7 +51,7 @@ pub(crate) fn take_feed_frame(feed: &Feed) -> Option<Pixels> {
     .flatten()
 }
 
-pub(crate) trait WindowCallVideo {
+pub trait WindowCallVideo {
     /// Handles queued device-listing and camera-preview effects from the core
     /// and pulls any newly arrived camera/stream frames. Returns true when a
     /// new frame arrived.

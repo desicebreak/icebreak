@@ -1,11 +1,11 @@
 //! Calls: the stage, the dock, call details, device and share popups, DM calls and the pop-out.
 
-use crate::areas::calls::call::popout_window::WindowCallPopoutWindow;
+use crate::call::popout_window::WindowCallPopoutWindow;
 use std::{collections::BTreeSet, time::Duration};
 
 use rune::{El, Tx, WakeKey};
 
-use crate::areas::calls::{call, call::Popup};
+use crate::{call, call::Popup};
 use icebreak_rune_kit::layer::Layer;
 use icebreak_rune_kit::window::Window;
 
@@ -13,7 +13,7 @@ const CLOCK: WakeKey = WakeKey::new(0x6361_6c6c_636b);
 const LEVEL: WakeKey = WakeKey::new(0x6361_6c6c_6c76);
 
 /// True when this area closed something at `layer`.
-pub(crate) fn escape(w: &mut Window, layer: Layer) -> bool {
+pub fn escape(w: &mut Window, layer: Layer) -> bool {
     match layer {
         Layer::Menu => {
             if call::popups::person::escape(w) {
@@ -33,7 +33,7 @@ pub(crate) fn escape(w: &mut Window, layer: Layer) -> bool {
 }
 
 /// True when this area changed what the view shows.
-pub(crate) fn sync(w: &mut Window, tx: &mut Tx) -> bool {
+pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     let mut changed = false;
     call::dock::time_call(w);
     w.sync_popouts();
@@ -76,7 +76,7 @@ pub(crate) fn sync(w: &mut Window, tx: &mut Tx) -> bool {
 }
 
 /// Pushes this area's overlays over the workspace.
-pub(crate) fn overlays(w: &Window, out: &mut Vec<El>) {
+pub fn overlays(w: &Window, out: &mut Vec<El>) {
     if let Some(card) = call::dm::incoming_card(w) {
         out.push(card);
     }

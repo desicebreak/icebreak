@@ -220,7 +220,7 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool) -> El {
         );
     }
     if let Some(voice) = &message.voice {
-        body = body.child(crate::areas::calls::voice_message::view(w, message, voice));
+        body = body.child(icebreak_rune_calls::voice_message::view(w, message, voice));
     }
     if let Some(poll) = &message.poll {
         body = body.child(icebreak_rune_kit::poll::view(w, message, poll));

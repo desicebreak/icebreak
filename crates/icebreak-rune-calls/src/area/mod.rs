@@ -1,3 +1,3 @@
 //! calls: the area modules of this group.
 
-pub(crate) mod calls;
+pub mod calls;

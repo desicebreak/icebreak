@@ -4,8 +4,6 @@
 //! and after every handler, which is where the backend's events and the
 //! composer's text meet the core.
 
-use crate::areas::calls::call_video::WindowCallVideo;
-use crate::areas::calls::playback::WindowPlayback;
 use crate::areas::composer::composer_tools::WindowComposerTools;
 use crate::areas::composer::forward::WindowForward;
 use crate::areas::composer::picker::WindowPicker;
@@ -27,6 +25,8 @@ use crate::away::WindowAway;
 use crate::desktop::WindowDesktop;
 use crate::theme_art::WindowThemeArt;
 use crate::window::control::WindowControl;
+use icebreak_rune_calls::call_video::WindowCallVideo;
+use icebreak_rune_calls::playback::WindowPlayback;
 use icebreak_rune_kit::threads::WindowThreads;
 use icebreak_rune_people::person_dialog::WindowPersonDialog;
 use icebreak_rune_people::profile::WindowProfile;

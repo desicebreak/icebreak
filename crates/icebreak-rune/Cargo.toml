@@ -16,9 +16,9 @@ doctest = false
 [features]
 default = ["plugins"]
 # Matrix beside Discord, as icebreak-iced's feature of the same name.
-matrix = ["icebreak-core/matrix", "icebreak-rune-kit/matrix", "icebreak-rune-plugins-ui/matrix", "icebreak-rune-people/matrix"]
+matrix = ["icebreak-core/matrix", "icebreak-rune-kit/matrix", "icebreak-rune-plugins-ui/matrix", "icebreak-rune-people/matrix", "icebreak-rune-calls/matrix"]
 # The plugin system's screens, slots, overlays, toasts, and keybinds.
-plugins = ["icebreak-core/plugins", "icebreak-themes/plugins", "dep:icebreak-plugin-api", "icebreak-rune-kit/plugins", "icebreak-rune-plugins-ui/plugins", "icebreak-rune-people/plugins"]
+plugins = ["icebreak-core/plugins", "icebreak-themes/plugins", "dep:icebreak-plugin-api", "icebreak-rune-kit/plugins", "icebreak-rune-plugins-ui/plugins", "icebreak-rune-people/plugins", "icebreak-rune-calls/plugins"]
 # Rune's headless flags (`--snap`, `--tree`, `--script`) in a build that
 # isn't a debug one, as docs/client/rune.md uses them: `ICEBREAK_RUNE_ARGS`
 # passes them.
@@ -34,6 +34,7 @@ rune-window = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15d
 icebreak-core = { path = "../icebreak-core", default-features = false, features = ["discord"] }
 icebreak-themes = { path = "../icebreak-themes", default-features = false, features = ["discord"] }
 icebreak-rune-kit = { path = "../icebreak-rune-kit", default-features = false }
+icebreak-rune-calls = { path = "../icebreak-rune-calls", default-features = false }
 icebreak-rune-people = { path = "../icebreak-rune-people", default-features = false }
 icebreak-rune-plugins-ui = { path = "../icebreak-rune-plugins-ui", default-features = false }
 icebreak-plugin-api = { path = "../icebreak-plugin-api", optional = true }

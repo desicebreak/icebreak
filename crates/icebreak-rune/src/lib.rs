@@ -136,7 +136,7 @@ pub fn run(
     options: Options,
 ) -> anyhow::Result<Exit> {
     pictures::install();
-    areas::calls::call_video::install_frames();
+    icebreak_rune_calls::call_video::install_frames();
     let restore = !options.preview && icebreak_core::chat::can_restore(&root);
     let prefs = Prefs::load(&root);
     prefs.voice.apply();
