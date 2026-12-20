@@ -3,8 +3,14 @@ use crate::bridge::more_calls::MoreCall;
 use yapfast_plugin_api::message::InputEvent;
 
 /// A plugin that draws in the beside pane's head.
-const SPLITTER: &str = r#"{"api":1,"id":"com.example.split","name":"Split","version":"1.0.0",
-    "wasm":"plugin.wasm","permissions":{"capabilities":["channels.decorate","servers.read"]}}"#;
+const SPLITTER: &str = r#"
+api = 1
+id = "com.example.split"
+name = "Split"
+version = "1.0.0"
+wasm = "plugin.wasm"
+permissions = { capabilities = ["channels.decorate", "servers.read"] }
+"#;
 
 /// `aside.header` is a slot of icon buttons in the head of a room in split
 /// view, which `ui.set_slot` takes like the composer's, and Swap sides'
@@ -141,42 +147,42 @@ fn pin_pane_needs_ui_modify_and_a_click() {
 fn a_keybind_may_work_in_the_window_alone_while_a_split_shows() {
     let manifest = |keybinds: &str| {
         yapfast_plugin_api::PluginManifest::parse(&format!(
-            r#"{{"api":1,"id":"com.example.split","name":"Split","version":"1.0.0",
-                "wasm":"plugin.wasm","keybinds":{keybinds},
-                "permissions":{{"capabilities":["keybinds"]}}}}"#
+            "api = 1\nid = \"com.example.split\"\nname = \"Split\"\nversion = \"1.0.0\"\nwasm = \"plugin.wasm\"\nkeybinds = {keybinds}\npermissions = {{ capabilities = [\"keybinds\"] }}\n"
         ))
     };
     let fine = manifest(
-        r#"[{"action":"other","label":"Other side","default":"Ctrl+Tab",
-            "scope":"window","when":{"beside":"split"}},
-           {"action":"swap","label":"Swap sides","scope":"global"}]"#,
+        r#"[{ action = "other", label = "Other side", default = "Ctrl+Tab", scope = "window", when = { beside = "split" } }, { action = "swap", label = "Swap sides", scope = "global" }]"#,
     )
     .expect("window keybinds");
     assert!(fine.keybinds[0].in_window() && fine.keybinds[0].when_split());
     assert!(!fine.keybinds[1].in_window());
     assert!(
-        manifest(r#"[{"action":"a","label":"A","scope":"app"}]"#).is_err(),
+        manifest(r#"[{ action = "a", label = "A", scope = "app" }]"#).is_err(),
         "global or window"
     );
     assert!(
-        manifest(r#"[{"action":"a","label":"A","when":{"beside":"split"}}]"#).is_err(),
+        manifest(r#"[{ action = "a", label = "A", when = { beside = "split" } }]"#).is_err(),
         "when needs the window's scope"
     );
     assert!(
-        manifest(r#"[{"action":"a","label":"A","scope":"window","when":{"beside":"thread"}}]"#)
-            .is_err(),
+        manifest(
+            r#"[{ action = "a", label = "A", scope = "window", when = { beside = "thread" } }]"#
+        )
+        .is_err(),
         "split alone"
     );
     let directory = tempfile::tempdir().expect("a temporary directory");
     installed(
         directory.path(),
-        r#"{"api":1,"id":"com.example.split","name":"Split","version":"1.0.0",
-            "wasm":"plugin.wasm","keybinds":[
-                {"action":"other","label":"Other side","default":"Ctrl+Tab",
-                 "scope":"window","when":{"beside":"split"}},
-                {"action":"close","label":"Close","default":"Ctrl+W","scope":"window"},
-                {"action":"swap","label":"Swap sides"}],
-            "permissions":{"capabilities":["keybinds"]}}"#,
+        r#"
+api = 1
+id = "com.example.split"
+name = "Split"
+version = "1.0.0"
+wasm = "plugin.wasm"
+keybinds = [{ action = "other", label = "Other side", default = "Ctrl+Tab", scope = "window", when = { beside = "split" } }, { action = "close", label = "Close", default = "Ctrl+W", scope = "window" }, { action = "swap", label = "Swap sides" }]
+permissions = { capabilities = ["keybinds"] }
+"#,
     );
     let (wake, _notices) = notice_channel();
     let shared = shared(directory.path(), wake);
@@ -203,9 +209,15 @@ fn a_row_drop_is_taken_only_by_a_plugin_that_names_its_zone() {
     let directory = tempfile::tempdir().expect("a temporary directory");
     let plugin = installed(
         directory.path(),
-        r#"{"api":1,"id":"com.example.split","name":"Split","version":"1.0.0",
-            "wasm":"plugin.wasm","row_drags":["beside"],
-            "permissions":{"capabilities":["channels.decorate"]}}"#,
+        r#"
+api = 1
+id = "com.example.split"
+name = "Split"
+version = "1.0.0"
+wasm = "plugin.wasm"
+row_drags = ["beside"]
+permissions = { capabilities = ["channels.decorate"] }
+"#,
     );
     let (wake, _notices) = notice_channel();
     let shared = shared(directory.path(), wake);
@@ -213,16 +225,15 @@ fn a_row_drop_is_taken_only_by_a_plugin_that_names_its_zone() {
     assert_eq!(shared.row_drag_taker("rail"), None);
     let parse = |more: &str| {
         yapfast_plugin_api::PluginManifest::parse(&format!(
-            r#"{{"api":1,"id":"com.example.split","name":"Split","version":"1.0.0",
-                "wasm":"plugin.wasm",{more}}}"#
+            "api = 1\nid = \"com.example.split\"\nname = \"Split\"\nversion = \"1.0.0\"\nwasm = \"plugin.wasm\"\n{more}\n"
         ))
     };
     assert!(
-        parse(r#""row_drags":["beside"],"permissions":{"capabilities":[]}"#).is_err(),
+        parse("row_drags = [\"beside\"]\npermissions = { capabilities = [] }").is_err(),
         "row_drags needs channels.decorate"
     );
     assert!(
-        parse(r#""row_drags":["rail"],"permissions":{"capabilities":["channels.decorate"]}"#)
+        parse("row_drags = [\"rail\"]\npermissions = { capabilities = [\"channels.decorate\"] }")
             .is_err(),
         "beside alone"
     );
@@ -243,9 +254,15 @@ fn a_row_click_is_taken_only_by_a_plugin_that_names_it() {
     let directory = tempfile::tempdir().expect("a temporary directory");
     let plugin = installed(
         directory.path(),
-        r#"{"api":1,"id":"com.example.split","name":"Split","version":"1.0.0",
-            "wasm":"plugin.wasm","row_clicks":["ctrl","middle"],
-            "permissions":{"capabilities":["channels.decorate"]}}"#,
+        r#"
+api = 1
+id = "com.example.split"
+name = "Split"
+version = "1.0.0"
+wasm = "plugin.wasm"
+row_clicks = ["ctrl", "middle"]
+permissions = { capabilities = ["channels.decorate"] }
+"#,
     );
     let (wake, _notices) = notice_channel();
     let shared = shared(directory.path(), wake);
@@ -255,18 +272,30 @@ fn a_row_click_is_taken_only_by_a_plugin_that_names_it() {
     assert_eq!(shared.row_click_taker("plain"), None);
     assert!(
         yapfast_plugin_api::PluginManifest::parse(
-            r#"{"api":1,"id":"com.example.split","name":"Split","version":"1.0.0",
-                "wasm":"plugin.wasm","row_clicks":["ctrl"],
-                "permissions":{"capabilities":[]}}"#
+            r#"
+api = 1
+id = "com.example.split"
+name = "Split"
+version = "1.0.0"
+wasm = "plugin.wasm"
+row_clicks = ["ctrl"]
+permissions = { capabilities = [] }
+"#
         )
         .is_err(),
         "row_clicks needs channels.decorate"
     );
     assert!(
         yapfast_plugin_api::PluginManifest::parse(
-            r#"{"api":1,"id":"com.example.split","name":"Split","version":"1.0.0",
-                "wasm":"plugin.wasm","row_clicks":["left"],
-                "permissions":{"capabilities":["channels.decorate"]}}"#
+            r#"
+api = 1
+id = "com.example.split"
+name = "Split"
+version = "1.0.0"
+wasm = "plugin.wasm"
+row_clicks = ["left"]
+permissions = { capabilities = ["channels.decorate"] }
+"#
         )
         .is_err(),
         "a plain click is never a plugin's"

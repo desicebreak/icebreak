@@ -375,7 +375,7 @@ pub(super) fn tile(w: &Window, id: &str, name: &str, colours: &palette::Theme, o
         .child(label)
 }
 
-/// The font files the window draws in, as `layout.json` keeps them.
+/// The font files the window draws in, as `layout.toml` keeps them.
 fn font_files(w: &Window) -> Vec<String> {
     w.prefs.get("ui_font_files").unwrap_or_default()
 }

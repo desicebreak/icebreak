@@ -218,8 +218,8 @@ pub struct Delisted {
 /// wrong with it, because the person who can fix it is the one who wrote it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Refusal {
-    /// The file isn't a JSON object, and why.
-    NotJson(String),
+    /// The file isn't a TOML table, and why.
+    NotToml(String),
     /// It names an API version this Yapfast doesn't speak; `None` when it
     /// names none.
     Api(Option<u64>),
@@ -255,7 +255,7 @@ pub enum Refusal {
 impl Refusal {
     pub fn text(&self) -> String {
         match self {
-            Refusal::NotJson(why) => format!("it isn't JSON Yapfast reads: {why}"),
+            Refusal::NotToml(why) => format!("it isn't TOML Yapfast reads: {why}"),
             Refusal::Api(Some(api)) => {
                 format!("it is for plugin API {api}, and this Yapfast speaks API {API_VERSION}")
             }
@@ -352,11 +352,11 @@ struct Permissions {
 }
 
 impl Entry {
-    /// Reads one entry file, `plugins/<id>.json`, and checks everything a
+    /// Reads one entry file, `plugins/<id>.toml`, and checks everything a
     /// listing promises.
     pub fn parse(text: &str, file: &str) -> Result<Entry, Refusal> {
         let written: Written =
-            serde_json::from_str(text).map_err(|error| Refusal::NotJson(error.to_string()))?;
+            toml::from_str(text).map_err(|error| Refusal::NotToml(error.to_string()))?;
         match written.api {
             Some(api) if api == u64::from(API_VERSION) => {}
             other => return Err(Refusal::Api(other)),
@@ -529,10 +529,10 @@ struct WrittenDelisted {
 }
 
 impl Index {
-    /// Reads `index.json`.
+    /// Reads `index.toml`.
     pub fn parse(text: &str) -> Result<Index, Refusal> {
         let written: WrittenIndex =
-            serde_json::from_str(text).map_err(|error| Refusal::NotJson(error.to_string()))?;
+            toml::from_str(text).map_err(|error| Refusal::NotToml(error.to_string()))?;
         match written.api {
             Some(api) if api == u64::from(API_VERSION) => {}
             other => return Err(Refusal::Api(other)),
@@ -621,7 +621,7 @@ impl Catalog {
         let mut bytes: BTreeMap<String, Arc<[u8]>> = BTreeMap::new();
         let mut refused: Vec<String> = Vec::new();
         for id in &index.plugins {
-            let file = format!("{ENTRIES}/{id}.json");
+            let file = format!("{ENTRIES}/{id}.toml");
             let Some((_, text)) = entries.iter().find(|(path, _)| path == &file) else {
                 refused.push(format!("`{file}` is listed and isn't in the registry"));
                 continue;
@@ -876,24 +876,26 @@ mod tests {
 
     fn entry_text(id: &str) -> String {
         format!(
-            r#"{{
-                "api": 1,
-                "id": "{id}",
-                "name": "Word Filter",
-                "version": "1.4.0",
-                "description": "Hides words you'd rather not read.",
-                "authors": ["Ada"],
-                "repo": "https://codeberg.org/ada/word-filter",
-                "path": "",
-                "rev": "051b765bb6abe4fe95d5e4f489f03ad7b137edbc",
-                "sha256": "{}",
-                "category": "Chat",
-                "tags": ["filtering"],
-                "source": "https://codeberg.org/ada/word-filter",
-                "license": "MIT",
-                "icon": "icons/{id}.webp",
-                "permissions": {{ "capabilities": ["messages.read"], "network": ["api.example.com"] }}
-            }}"#,
+            r#"api = 1
+id = "{id}"
+name = "Word Filter"
+version = "1.4.0"
+description = "Hides words you'd rather not read."
+authors = ["Ada"]
+repo = "https://codeberg.org/ada/word-filter"
+path = ""
+rev = "051b765bb6abe4fe95d5e4f489f03ad7b137edbc"
+sha256 = "{}"
+category = "Chat"
+tags = ["filtering"]
+source = "https://codeberg.org/ada/word-filter"
+license = "MIT"
+icon = "icons/{id}.webp"
+
+[permissions]
+capabilities = ["messages.read"]
+network = ["api.example.com"]
+"#,
             "0".repeat(64)
         )
     }
@@ -901,7 +903,7 @@ mod tests {
     fn index_text(ids: &[&str]) -> String {
         let listed: Vec<String> = ids.iter().map(|id| format!("\"{id}\"")).collect();
         format!(
-            r#"{{ "api": 1, "plugins": [{}], "delisted": [] }}"#,
+            "api = 1\nplugins = [{}]\ndelisted = []\n",
             listed.join(", ")
         )
     }
@@ -909,7 +911,7 @@ mod tests {
     fn registry(ids: &[&str]) -> Catalog {
         let entries: Vec<(String, String)> = ids
             .iter()
-            .map(|id| (format!("{ENTRIES}/{id}.json"), entry_text(id)))
+            .map(|id| (format!("{ENTRIES}/{id}.toml"), entry_text(id)))
             .collect();
         let icons: Vec<(String, Vec<u8>)> = ids
             .iter()
@@ -958,15 +960,18 @@ mod tests {
     /// and an update carries what the entry says.
     #[test]
     fn an_entry_may_say_what_a_version_changed_and_an_update_carries_it() {
-        let file = "plugins/com.example.word-filter.json";
+        let file = "plugins/com.example.word-filter.toml";
         let old = entry_text("com.example.word-filter");
         let plain = Entry::parse(&old, file).expect("an entry without changes");
         assert_eq!(plain.changes, "");
 
         let with = |changes: &str| {
             old.replacen(
-                "\"api\": 1,",
-                &format!("\"api\": 1, \"changes\": {},", serde_json::json!(changes)),
+                "api = 1\n",
+                &format!(
+                    "api = 1\nchanges = {}\n",
+                    toml::Value::String(changes.into())
+                ),
                 1,
             )
         };
@@ -1000,19 +1005,31 @@ mod tests {
     /// the importer matches by; a map that can't be read loses only itself.
     #[test]
     fn an_entry_carries_what_it_ports_and_its_import_map() {
-        let file = "plugins/com.example.word-filter.json";
-        let text = entry_text("com.example.word-filter").replacen(
-            "\"api\": 1,",
-            r#""api": 1,
-               "ported_from": [
-                   {"mod": "Vencord", "name": "WordFilter", "url": "https://example.invalid"},
-                   {"mod": "oneko.js (loaded by Vencord)", "name": "oneko.js", "url": "https://example.invalid"},
-                   {"mod": "Vencord", "name": "", "url": "https://example.invalid"}
-               ],
-               "import": {"names": {"BetterDiscord": ["Censor"]},
-                          "settings": {"Vencord": {"words": {"to": "words", "how": "list"}}}},"#,
-            1,
-        );
+        let file = "plugins/com.example.word-filter.toml";
+        let extra = r#"
+[[ported_from]]
+mod = "Vencord"
+name = "WordFilter"
+url = "https://example.invalid"
+
+[[ported_from]]
+mod = "oneko.js (loaded by Vencord)"
+name = "oneko.js"
+url = "https://example.invalid"
+
+[[ported_from]]
+mod = "Vencord"
+name = ""
+url = "https://example.invalid"
+
+[import.names]
+BetterDiscord = ["Censor"]
+
+[import.settings.Vencord.words]
+to = "words"
+how = "list"
+"#;
+        let text = format!("{}{extra}", entry_text("com.example.word-filter"));
         let entry = Entry::parse(&text, file).expect("an entry");
         assert_eq!(
             entry.ported_from,
@@ -1039,9 +1056,10 @@ mod tests {
             1
         );
 
-        let broken = text
-            .replacen("\"import\": {", "\"import\": [{", 1)
-            .replacen("}}},", "}}}],", 1);
+        let broken = format!(
+            "{}\nimport = [\"not a map\"]\n",
+            entry_text("com.example.word-filter")
+        );
         let entry = Entry::parse(&broken, file).expect("still listed");
         assert!(entry.import.is_none());
     }
@@ -1050,19 +1068,14 @@ mod tests {
     /// plugin, as every entry was before themes were listed.
     #[test]
     fn an_entry_is_a_plugin_unless_it_says_it_is_a_theme() {
-        let file = "plugins/com.example.word-filter.json";
+        let file = "plugins/com.example.word-filter.toml";
         let old = entry_text("com.example.word-filter");
         let entry = Entry::parse(&old, file).expect("an entry without a kind");
         assert_eq!(entry.kind, Kind::Plugin);
         assert_eq!(entry.listing(true).kind, Kind::Plugin);
 
-        let with = |kind: &str| {
-            old.replacen(
-                "\"api\": 1,",
-                &format!("\"api\": 1, \"kind\": \"{kind}\","),
-                1,
-            )
-        };
+        let with =
+            |kind: &str| old.replacen("api = 1\n", &format!("api = 1\nkind = \"{kind}\"\n"), 1);
         let plugin = Entry::parse(&with("plugin"), file).expect("a plugin entry");
         assert_eq!(plugin.kind, Kind::Plugin);
 
@@ -1071,10 +1084,9 @@ mod tests {
             Entry::parse(&with("theme"), file),
             Err(Refusal::ThemePermissions)
         );
-        let theme = with("theme").replace(
-            r#""permissions": { "capabilities": ["messages.read"], "network": ["api.example.com"] }"#,
-            r#""permissions": {}"#,
-        );
+        let theme = with("theme")
+            .replace("capabilities = [\"messages.read\"]\n", "")
+            .replace("network = [\"api.example.com\"]\n", "");
         let theme = Entry::parse(&theme, file).expect("a theme entry");
         assert_eq!(theme.kind, Kind::Theme);
         assert_eq!(theme.listing(true).kind, Kind::Theme);
@@ -1092,11 +1104,11 @@ mod tests {
     fn a_broken_entry_is_refused_and_the_rest_are_listed() {
         let entries = vec![
             (
-                format!("{ENTRIES}/com.example.word-filter.json"),
+                format!("{ENTRIES}/com.example.word-filter.toml"),
                 entry_text("com.example.word-filter"),
             ),
             (
-                format!("{ENTRIES}/com.example.broken.json"),
+                format!("{ENTRIES}/com.example.broken.toml"),
                 entry_text("com.example.broken").replace("\"MIT\"", "\"WTFPL\""),
             ),
         ];
@@ -1125,10 +1137,10 @@ mod tests {
     /// code review read.
     #[test]
     fn an_entry_without_a_license_or_a_source_is_refused() {
-        let file = format!("{ENTRIES}/com.example.word-filter.json");
+        let file = format!("{ENTRIES}/com.example.word-filter.toml");
         let text = entry_text("com.example.word-filter");
 
-        let unlicensed = text.replace("\"license\": \"MIT\",", "");
+        let unlicensed = text.replace("license = \"MIT\"\n", "");
         assert_eq!(
             Entry::parse(&unlicensed, &file),
             Err(Refusal::License(String::new()))
@@ -1139,7 +1151,7 @@ mod tests {
                 .contains("OSI-approved")
         );
 
-        let unlinked = text.replace("\"source\": \"https://codeberg.org/ada/word-filter\",", "");
+        let unlinked = text.replace("source = \"https://codeberg.org/ada/word-filter\"\n", "");
         assert_eq!(
             Entry::parse(&unlinked, &file),
             Err(Refusal::Source(String::new()))
@@ -1152,8 +1164,8 @@ mod tests {
 
         // A link to someone else's repository isn't the code that was listed.
         let elsewhere = text.replace(
-            "\"source\": \"https://codeberg.org/ada/word-filter\"",
-            "\"source\": \"https://codeberg.org/someone/other\"",
+            "source = \"https://codeberg.org/ada/word-filter\"",
+            "source = \"https://codeberg.org/someone/other\"",
         );
         assert!(matches!(
             Entry::parse(&elsewhere, &file),
@@ -1164,15 +1176,15 @@ mod tests {
     /// A bare `*` is every host there is, which is what a capability is for.
     #[test]
     fn a_bare_star_host_is_refused() {
-        let file = format!("{ENTRIES}/com.example.word-filter.json");
+        let file = format!("{ENTRIES}/com.example.word-filter.toml");
         let text = entry_text("com.example.word-filter")
-            .replace("\"network\": [\"api.example.com\"]", "\"network\": [\"*\"]");
+            .replace("network = [\"api.example.com\"]", "network = [\"*\"]");
         assert_eq!(Entry::parse(&text, &file), Err(Refusal::Host("*".into())));
         assert!(Refusal::Host("*".into()).text().contains("bare `*`"));
         // A wildcard below a domain is a host pattern, and is allowed.
         let allowed = entry_text("com.example.word-filter").replace(
-            "\"network\": [\"api.example.com\"]",
-            "\"network\": [\"*.example.com\"]",
+            "network = [\"api.example.com\"]",
+            "network = [\"*.example.com\"]",
         );
         assert!(Entry::parse(&allowed, &file).is_ok());
     }
@@ -1181,7 +1193,7 @@ mod tests {
     /// leaves nothing to check an install against.
     #[test]
     fn an_entry_pins_a_commit_and_a_hash() {
-        let file = format!("{ENTRIES}/com.example.word-filter.json");
+        let file = format!("{ENTRIES}/com.example.word-filter.toml");
         let text = entry_text("com.example.word-filter");
         let branch = text.replace("051b765bb6abe4fe95d5e4f489f03ad7b137edbc", "main");
         assert!(matches!(Entry::parse(&branch, &file), Err(Refusal::Rev(_))));
@@ -1208,9 +1220,8 @@ mod tests {
             path: entry.path.clone(),
             reference: entry.rev.clone(),
             rev: entry.rev.clone(),
-            manifest:
-                r#"{"api":1,"id":"com.example.word-filter","name":"Word Filter","version":"1.4.0"}"#
-                    .into(),
+            manifest: "api = 1\nid = \"com.example.word-filter\"\nname = \"Word Filter\"\nversion = \"1.4.0\"\n"
+                .into(),
             module: Some(module.clone()),
             icon: None,
             assets: Vec::new(),
@@ -1326,20 +1337,24 @@ mod tests {
     /// it, and one merely delisted is not.
     #[test]
     fn a_security_delisting_warns_only_those_who_have_it() {
-        let index = r#"{
-            "api": 1,
-            "plugins": ["com.example.word-filter"],
-            "delisted": [
-                { "id": "org.example.leaky", "reason": "it sent your token to a server", "security": true },
-                { "id": "org.example.abandoned", "security": false }
-            ]
-        }"#;
+        let index = r#"api = 1
+plugins = ["com.example.word-filter"]
+
+[[delisted]]
+id = "org.example.leaky"
+reason = "it sent your token to a server"
+security = true
+
+[[delisted]]
+id = "org.example.abandoned"
+security = false
+"#;
         let catalog = Catalog::read(
             REGISTRY,
             &"a".repeat(40),
             index,
             &[(
-                format!("{ENTRIES}/com.example.word-filter.json"),
+                format!("{ENTRIES}/com.example.word-filter.toml"),
                 entry_text("com.example.word-filter"),
             )],
             &[],
@@ -1382,7 +1397,7 @@ mod tests {
         assert!(check_icon("icons/a.webp", &too_big).is_err());
 
         // An entry's icon has to be the one file the registry would hold for it.
-        let file = format!("{ENTRIES}/com.example.word-filter.json");
+        let file = format!("{ENTRIES}/com.example.word-filter.toml");
         let elsewhere = entry_text("com.example.word-filter").replace(
             "icons/com.example.word-filter.webp",
             "https://example.com/icon.webp",
@@ -1396,23 +1411,23 @@ mod tests {
     #[test]
     fn an_index_lists_each_plugin_once_and_speaks_this_api() {
         assert_eq!(
-            Index::parse(r#"{ "api": 2, "plugins": ["a.b"] }"#),
+            Index::parse("api = 2\nplugins = [\"a.b\"]\n"),
             Err(Refusal::Api(Some(2)))
         );
         assert_eq!(
-            Index::parse(r#"{ "api": 1, "plugins": [] }"#),
+            Index::parse("api = 1\nplugins = []\n"),
             Ok(Index::default())
         );
-        assert!(Index::parse(r#"{ "api": 1 }"#).is_err());
+        assert!(Index::parse("api = 1\n").is_err());
         assert_eq!(
-            Index::parse(r#"{ "api": 1, "plugins": ["com.example.a", "com.example.a"] }"#),
+            Index::parse("api = 1\nplugins = [\"com.example.a\", \"com.example.a\"]\n"),
             Err(Refusal::Duplicate("com.example.a".into()))
         );
         assert_eq!(
-            Index::parse(r#"{ "api": 1, "plugins": ["not an id"] }"#),
+            Index::parse("api = 1\nplugins = [\"not an id\"]\n"),
             Err(Refusal::Id("not an id".into()))
         );
-        assert!(Index::parse(r#"{ "api": 1, "plugins": ["com.example.a"] }"#).is_ok());
+        assert!(Index::parse("api = 1\nplugins = [\"com.example.a\"]\n").is_ok());
     }
 
     /// A license expression is OSI-approved only if every license in it is.
@@ -1431,12 +1446,12 @@ mod tests {
 
     #[test]
     fn a_repository_and_its_folder_are_what_a_listing_installs() {
-        let file = format!("{ENTRIES}/com.example.word-filter.json");
+        let file = format!("{ENTRIES}/com.example.word-filter.toml");
         let in_a_monorepo = entry_text("com.example.word-filter")
-            .replace("\"path\": \"\"", "\"path\": \"plugins/word-filter\"")
+            .replace("path = \"\"", "path = \"plugins/word-filter\"")
             .replace(
-                "\"source\": \"https://codeberg.org/ada/word-filter\"",
-                "\"source\": \"https://codeberg.org/ada/word-filter#path=plugins/word-filter\"",
+                "source = \"https://codeberg.org/ada/word-filter\"",
+                "source = \"https://codeberg.org/ada/word-filter#path=plugins/word-filter\"",
             );
         let entry = Entry::parse(&in_a_monorepo, &file).expect("a folder inside a repository");
         assert_eq!(entry.path, "plugins/word-filter");
@@ -1448,8 +1463,8 @@ mod tests {
             )
         );
 
-        let climbing = entry_text("com.example.word-filter")
-            .replace("\"path\": \"\"", "\"path\": \"../elsewhere\"");
+        let climbing =
+            entry_text("com.example.word-filter").replace("path = \"\"", "path = \"../elsewhere\"");
         assert!(matches!(
             Entry::parse(&climbing, &file),
             Err(Refusal::Path(_))

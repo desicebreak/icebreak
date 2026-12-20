@@ -393,7 +393,7 @@ plugins from the store.
 `yapfast-plugins fetch <URL>` runs for seconds in a process of its own, so the
 git machinery leaves with it. It fetches one commit of the repository, shallowly
 and without a checkout, into a temporary bare repository that is deleted before
-it exits; it then reads `yapfast-plugin.json` at the folder the URL names, the
+it exits; it then reads `yapfast-plugin.toml` at the folder the URL names, the
 module that manifest names, and its icon, straight from the tree objects. Every
 one of those is measured from its git object header before its bytes are
 decoded, so a file over its cap is refused without ever being held whole.
@@ -405,7 +405,7 @@ What it found comes back as **one JSON object on stdout**, tagged by `kind`:
  "reference":"main","rev":"051b765b…","manifest":"{…}",
  "wasm":"/tmp/.yapfast-plugin-1-0/plugin.wasm","icon":null}
 {"kind":"index","source":"https://codeberg.org/ada/plugins","paths":["plugins/word-filter"]}
-{"kind":"error","error":"That repository has no yapfast-plugin.json at its root."}
+{"kind":"error","error":"That repository has no yapfast-plugin.toml at its root."}
 ```
 
 An error is an object like any other and comes with a non-zero exit status. The
@@ -457,7 +457,7 @@ and only the application's exit waits for it on its own thread.
 ## Development reload
 
 A plugin can be loaded from a folder on this computer instead of a repository:
-`Request::LoadFolder` reads the folder's `yapfast-plugin.json` and the module it
+`Request::LoadFolder` reads the folder's `yapfast-plugin.toml` and the module it
 names into the store, turns the plugin on, and remembers the folder. The folder
 is what the lock file records as its `source`, so a folder plugin and a
 repository plugin can't take each other's place. Its storage and settings live

@@ -44,7 +44,7 @@ test-fixtures = []
 # plugin reaches — a message, a member, a sticker, a sound — is a Discord type,
 # so a build with plugins and without Discord is not a build this repository
 # checks or ships.
-plugins = ["discord", "dep:yapfast-plugins"]
+plugins = ["discord", "dep:yapfast-plugins", "dep:fjall", "dep:rmp-serde"]
 
 [dependencies]
 anyhow.workspace = true
@@ -61,6 +61,7 @@ directories.workspace = true
 # Unicode's emoji, their names and shortcodes: what `:name` finds and the
 # names Discord's settings keep emoji by (`emoji.rs`).
 emojis = "0.9"
+fjall = { workspace = true, optional = true }
 futures-util.workspace = true
 # Decode received images with bounded dimensions before the UI sees them.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
@@ -97,6 +98,7 @@ mime = { version = "0.3", optional = true }
 pulldown-cmark = { version = "0.13", default-features = false }
 # The parser combinators Discord's Markdown rules are written with.
 winnow = { version = "1", default-features = false, features = ["std"] }
+rmp-serde = { workspace = true, optional = true }
 rustls.workspace = true
 serde.workspace = true
 # The wire types the plugin helper speaks, and the ones plugin code behind the
@@ -110,6 +112,7 @@ yapfast-plugins = { path = "../yapfast-plugins", optional = true }
 # The digests that name installed themes' files and check plugin modules.
 sha2 = { workspace = true }
 serde_json.workspace = true
+toml.workspace = true
 yapfast-discord = { path = "../yapfast-discord", optional = true }
 # Go Live's and the camera's H264 encoder, built from source; see native/h264.c.
 x264-src = { path = "../../vendor/x264-src", optional = true }

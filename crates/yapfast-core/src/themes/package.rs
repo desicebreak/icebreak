@@ -1213,14 +1213,14 @@ pub const MAX_PREVIEWS: usize = 6;
 pub const MAX_ANIMATIONS: usize = 16;
 
 impl Package {
-    /// Reads `theme.json`'s text. Names Yapfast doesn't know are noted rather
+    /// Reads `theme.toml`'s text. Names Yapfast doesn't know are noted rather
     /// than refused; a value of the wrong kind or out of its range is refused
     /// with the place it's at.
     pub fn parse(text: &str) -> Result<Self, Error> {
-        let value: Value = serde_json::from_str(text)
-            .map_err(|error| Error(format!("{MANIFEST} isn't valid JSON: {error}")))?;
+        let value: Value = toml::from_str(text)
+            .map_err(|error| Error(format!("{MANIFEST} isn't valid TOML: {error}")))?;
         let Value::Object(top) = &value else {
-            bail!("{MANIFEST} has to be an object");
+            bail!("{MANIFEST} has to be a table");
         };
         let mut notes = Vec::new();
         let api = top
@@ -1649,16 +1649,28 @@ pub fn slug(name: &str) -> String {
     }
 }
 
+/// Serializes a JSON value tree (with no `null` leaves) as pretty TOML.
+/// Converting through `toml::Value` ensures scalar fields are emitted before
+/// table sections regardless of map key order.
+pub(crate) fn value_to_toml(value: &Value) -> String {
+    let toml_value = toml::Value::try_from(value).expect("TOML values serialise");
+    let mut text = toml::to_string_pretty(&toml_value).expect("TOML values serialise");
+    if !text.ends_with('\n') {
+        text.push('\n');
+    }
+    text
+}
+
 /// The licence file an exported or new theme starts with, until its author
 /// writes their own.
 pub const LICENCE_PLACEHOLDER: &str = "\
-This theme's licence goes here. theme.json names CC0-1.0, which gives the
+This theme's licence goes here. theme.toml names CC0-1.0, which gives the
 theme to the public domain (https://creativecommons.org/publicdomain/zero/1.0/);
 change both if you choose another, and list every font, picture and sound you
 add with its own licence.
 ";
 
-/// A theme.json for one of the person's own colour themes, so it can be
+/// A theme.toml for one of the person's own colour themes, so it can be
 /// shared as a package: every colour it has, over the built-in theme it
 /// began as. `colours` are by their name in [`COLOURS`], as ARGB.
 pub fn export(name: &str, author: &str, base: &str, dark: bool, colours: &[(&str, u32)]) -> String {
@@ -1681,12 +1693,10 @@ pub fn export(name: &str, author: &str, base: &str, dark: bool, colours: &[(&str
         "preview": [],
         "variants": { mode: { "base": base, "colours": colours } },
     });
-    let mut text = serde_json::to_string_pretty(&value).expect("JSON values serialise");
-    text.push('\n');
-    text
+    value_to_toml(&value)
 }
 
-/// One of the person's own themes as a package's `theme.json`, through
+/// One of the person's own themes as a package's `theme.toml`, through
 /// [`export_with`]: its colours, and the parts it colours on its own under a
 /// package's names for them, its pill as the `pill` colour and its header
 /// as the `header` surface's ground. Like its colours, they win over its
@@ -1715,7 +1725,7 @@ pub fn export_custom(
     let Some(header) = custom.parts.header else {
         return Ok(text);
     };
-    let mut value: Value = serde_json::from_str(&text).expect("just written");
+    let mut value: Value = toml::from_str(&text).expect("just written");
     let mode = if custom.theme.dark { "dark" } else { "light" };
     let variant = &mut value["variants"][mode];
     if !variant["shape"].is_object() {
@@ -1725,8 +1735,7 @@ pub fn export_custom(
         variant["shape"]["header"] = Value::Object(serde_json::Map::new());
     }
     variant["shape"]["header"]["ground"] = Value::String(hex(header.argb()));
-    let mut text = serde_json::to_string_pretty(&value).expect("JSON values serialise");
-    text.push('\n');
+    let text = value_to_toml(&value);
     Package::parse(&text).map_err(|error| error.0)?;
     Ok(text)
 }
@@ -1740,7 +1749,7 @@ pub fn folder_name(name: &str) -> String {
 /// custom theme's folder: [`export_with`].
 const OWN_FIELDS: [&str; 6] = ["theme_api", "id", "name", "version", "authors", "source"];
 
-/// [`export`], with the layers of a custom theme's own `theme.json` beside
+/// [`export`], with the layers of a custom theme's own `theme.toml` beside
 /// its colours: its type, art, sounds and every other layer, its variant's
 /// layers beside the colours (the custom theme's colours win), and its
 /// `license` and `description` when it names them. The files those layers
@@ -1757,11 +1766,11 @@ pub fn export_with(
     let Some(layers) = layers else {
         return Ok(text);
     };
-    let mut value: Value = serde_json::from_str(&text).expect("just written");
-    let layers: Value = serde_json::from_str(layers)
+    let mut value: Value = toml::from_str(&text).expect("just written");
+    let layers: Value = toml::from_str(layers)
         .map_err(|error| format!("the theme's {MANIFEST} doesn't read: {error}"))?;
     let Value::Object(layers) = layers else {
-        return Err(format!("the theme's {MANIFEST} isn't an object"));
+        return Err(format!("the theme's {MANIFEST} isn't a table"));
     };
     let mode = if dark { "dark" } else { "light" };
     let top = value.as_object_mut().expect("written as an object");
@@ -1800,8 +1809,7 @@ pub fn export_with(
             }
         }
     }
-    let mut text = serde_json::to_string_pretty(&value).expect("JSON values serialise");
-    text.push('\n');
+    let text = value_to_toml(&value);
     Package::parse(&text).map_err(|error| error.0)?;
     Ok(text)
 }
@@ -2785,13 +2793,15 @@ fn parts_notes(parts: &Value, notes: &mut Vec<String>) {
 mod tests {
     use super::*;
 
-    const SMALL: &str = r##"{
-        "theme_api": 1,
-        "id": "com.example.plum",
-        "name": "Plum",
-        "version": "1.0.0",
-        "variants": { "dark": { "base": "yap", "colours": { "chat": "#2a1a3a" } } }
-    }"##;
+    const SMALL: &str = r##"theme_api = 1
+id = "com.example.plum"
+name = "Plum"
+version = "1.0.0"
+
+[variants.dark]
+base = "yap"
+colours = { chat = "#2a1a3a" }
+"##;
 
     #[test]
     fn reads_a_theme_of_one_colour() {
@@ -2805,9 +2815,9 @@ mod tests {
     }
 
     fn with(key: &str, value: Value) -> Result<Package, Error> {
-        let mut top: Value = serde_json::from_str(SMALL).unwrap();
+        let mut top: Value = toml::from_str(SMALL).unwrap();
         top[key] = value;
-        Package::parse(&top.to_string())
+        Package::parse(&value_to_toml(&top))
     }
 
     #[test]
@@ -2866,15 +2876,26 @@ mod tests {
     #[test]
     fn a_variant_overrides_the_shared_layers() {
         let package = Package::parse(
-            r##"{
-            "theme_api": 1, "id": "com.example.two", "name": "Two", "version": "1.0",
-            "colours": { "accent": "#ff0000", "chat": "#101010" },
-            "shape": { "button": { "radius": 999 } },
-            "variants": {
-                "dark": { "base": "yap" },
-                "light": { "base": "sakura", "colours": { "chat": "#fafafa" }, "shape": { "button": { "radius": 2 } } }
-            }
-        }"##,
+            r##"theme_api = 1
+id = "com.example.two"
+name = "Two"
+version = "1.0"
+
+[colours]
+accent = "#ff0000"
+chat = "#101010"
+
+[shape.button]
+radius = 999
+
+[variants.dark]
+base = "yap"
+
+[variants.light]
+base = "sakura"
+colours = { chat = "#fafafa" }
+shape = { button = { radius = 2 } }
+"##,
         )
         .unwrap();
         let dark = package.resolve(Mode::Dark).unwrap();
@@ -2890,14 +2911,24 @@ mod tests {
     #[test]
     fn shapes_the_screens_beyond_the_conversation() {
         let package = Package::parse(
-            r##"{
-            "theme_api": 1, "id": "com.example.reach", "name": "Reach", "version": "1.0",
-            "shape": { "call": { "radius": 4 }, "stream": { "border": 2 }, "toast": { "radius": 999 },
-                       "picker": { "radius": 18 }, "popout": { "radius": 6 },
-                       "scrollbar": { "radius": 1, "width": 4, "hover_width": 9 },
-                       "toast_bar": { "radius": 1 }, "call_x": { "width": 3 } },
-            "variants": { "dark": { "base": "yap" } }
-        }"##,
+            r##"theme_api = 1
+id = "com.example.reach"
+name = "Reach"
+version = "1.0"
+
+[shape]
+call = { radius = 4 }
+stream = { border = 2 }
+toast = { radius = 999 }
+picker = { radius = 18 }
+popout = { radius = 6 }
+scrollbar = { radius = 1, width = 4, hover_width = 9 }
+toast_bar = { radius = 1 }
+call_x = { width = 3 }
+
+[variants.dark]
+base = "yap"
+"##,
         )
         .unwrap();
         let dark = package.resolve(Mode::Dark).unwrap();
@@ -2913,11 +2944,7 @@ mod tests {
         );
         assert_eq!(package.notes.len(), 2, "{:?}", package.notes);
         // Only scrollbars take a width, and only within their range.
-        let other = Package::parse(&SMALL.replace(
-            r#""variants""#,
-            r#""shape": { "call": { "width": 3 } }, "variants""#,
-        ))
-        .unwrap();
+        let other = Package::parse(&format!("{SMALL}\n[shape.call]\nwidth = 3\n")).unwrap();
         assert!(
             other
                 .notes
@@ -2926,24 +2953,15 @@ mod tests {
             "{:?}",
             other.notes
         );
-        assert!(
-            Package::parse(&SMALL.replace(
-                r#""variants""#,
-                r#""shape": { "scrollbar": { "width": 20 } }, "variants""#,
-            ))
-            .is_err()
-        );
+        assert!(Package::parse(&format!("{SMALL}\n[shape.scrollbar]\nwidth = 20\n")).is_err());
     }
 
     #[test]
     fn follows_the_app_when_it_ships_both_and_keeps_its_one_otherwise() {
         let only_dark = Package::parse(SMALL).unwrap();
         assert_eq!(only_dark.mode_for(Mode::Light), Mode::Dark);
-        let both = Package::parse(&SMALL.replace(
-            r#""variants": { "dark""#,
-            r#""variants": { "light": { "base": "sakura" }, "dark""#,
-        ))
-        .unwrap();
+        let both =
+            Package::parse(&format!("{SMALL}\n[variants.light]\nbase = \"sakura\"\n")).unwrap();
         assert_eq!(both.mode_for(Mode::Light), Mode::Light);
         assert_eq!(both.mode_for(Mode::Dark), Mode::Dark);
     }
@@ -2951,15 +2969,24 @@ mod tests {
     #[test]
     fn unknown_names_are_noted_not_refused() {
         let package = Package::parse(
-            r##"{
-            "theme_api": 1, "id": "com.example.later", "name": "Later", "version": "1.0.0",
-            "haptics": { "press": "short" },
-            "parts": { "message-row": { "contract": "1.0" }, "whole-window": {} },
-            "variants": { "dark": { "base": "yap",
-                "colours": { "sparkle": "#ffffff", "danger": "#00ff00" },
-                "shape": { "hologram": { "radius": 2 } },
-                "effects": { "footer": "decrypt" } } }
-        }"##,
+            r##"theme_api = 1
+id = "com.example.later"
+name = "Later"
+version = "1.0.0"
+
+[haptics]
+press = "short"
+
+[parts]
+message-row = { contract = "1.0" }
+whole-window = {}
+
+[variants.dark]
+base = "yap"
+colours = { sparkle = "#ffffff", danger = "#00ff00" }
+shape = { hologram = { radius = 2 } }
+effects = { footer = "decrypt" }
+"##,
         )
         .unwrap();
         let notes = package.notes.join("\n");
@@ -2986,8 +3013,15 @@ mod tests {
     #[test]
     fn refuses_values_out_of_range_with_their_place() {
         let error = Package::parse(
-            r##"{ "theme_api": 1, "id": "com.example.big", "name": "Big", "version": "1.0.0",
-            "variants": { "dark": { "base": "yap", "spacing": { "avatar_size": 400 } } } }"##,
+            r##"theme_api = 1
+id = "com.example.big"
+name = "Big"
+version = "1.0.0"
+
+[variants.dark]
+base = "yap"
+spacing = { avatar_size = 400 }
+"##,
         )
         .unwrap_err();
         assert!(
@@ -2999,7 +3033,7 @@ mod tests {
 
     #[test]
     fn refuses_another_api_and_a_bad_id() {
-        let later = SMALL.replace("\"theme_api\": 1", "\"theme_api\": 2");
+        let later = SMALL.replace("theme_api = 1", "theme_api = 2");
         assert!(
             Package::parse(&later)
                 .unwrap_err()
@@ -3020,15 +3054,15 @@ mod tests {
             ("fonts/Body.woff2", ".ttf or .otf"),
         ] {
             let text = SMALL.replace(
-                r##""colours": { "chat": "#2a1a3a" }"##,
-                &format!(r#""type": {{ "body": {{ "font": "{path}" }} }}"#),
+                r##"colours = { chat = "#2a1a3a" }"##,
+                &format!(r#"type = {{ body = {{ font = "{path}" }} }}"#),
             );
             let error = Package::parse(&text).unwrap_err();
             assert!(error.0.contains(says), "{path}: {error}");
         }
         let fine = SMALL.replace(
-            r##""colours": { "chat": "#2a1a3a" }"##,
-            r#""type": { "body": { "font": "./fonts/Body.ttf", "size": 15 } }"#,
+            r##"colours = { chat = "#2a1a3a" }"##,
+            r#"type = { body = { font = "./fonts/Body.ttf", size = 15 } }"#,
         );
         let package = Package::parse(&fine).unwrap();
         assert_eq!(package.files(), vec![PathBuf::from("fonts/Body.ttf")]);
@@ -3046,8 +3080,8 @@ mod tests {
             })
         );
         let text = SMALL.replace(
-            r##""chat": "#2a1a3a""##,
-            r##""text": "linear(#ffffff, #000000)""##,
+            r##"chat = "#2a1a3a""##,
+            r##"text = "linear(#ffffff, #000000)""##,
         );
         assert!(
             Package::parse(&text)
@@ -3060,12 +3094,12 @@ mod tests {
     #[test]
     fn reads_declared_animations_and_effects() {
         let text = SMALL.replace(
-            r##""colours": { "chat": "#2a1a3a" }"##,
-            r##""animations": [
-                { "slot": "window", "property": "opacity", "values": [0, 0.04, 0], "period": 120, "steps": 3 },
-                { "slot": "unread", "property": "scale", "values": [1, 1.2], "period": 800, "easing": "ease-in-out", "repeat": "alternate" }
-            ],
-            "effects": { "channel.name": "decrypt", "profile.name": { "effect": "typewriter", "duration": 900 } }"##,
+            r##"colours = { chat = "#2a1a3a" }"##,
+            r##"animations = [
+    { slot = "window", property = "opacity", values = [0, 0.04, 0], period = 120, steps = 3 },
+    { slot = "unread", property = "scale", values = [1, 1.2], period = 800, easing = "ease-in-out", repeat = "alternate" }
+]
+effects = { "channel.name" = "decrypt", "profile.name" = { effect = "typewriter", duration = 900 } }"##,
         );
         let resolved = Package::parse(&text).unwrap().resolve(Mode::Dark).unwrap();
         assert_eq!(resolved.animations.len(), 2);
@@ -3075,15 +3109,15 @@ mod tests {
         );
         assert_eq!(resolved.animations[1].repeat, Repeat::Alternate);
         assert_eq!(resolved.effects.len(), 2);
-        let wrong = text.replace("\"property\": \"scale\"", "\"property\": \"tint\"");
+        let wrong = text.replace("property = \"scale\"", "property = \"tint\"");
         assert!(Package::parse(&wrong).unwrap_err().0.contains("only moves"));
     }
 
     #[test]
     fn a_density_is_a_starting_point_for_named_spacing() {
         let text = SMALL.replace(
-            r##""colours": { "chat": "#2a1a3a" }"##,
-            r#""spacing": { "density": "compact", "avatar_size": 28 }"#,
+            r##"colours = { chat = "#2a1a3a" }"##,
+            r#"spacing = { density = "compact", avatar_size = 28 }"#,
         );
         let spacing = Package::parse(&text)
             .unwrap()
@@ -3097,9 +3131,9 @@ mod tests {
     #[test]
     fn reads_header_and_title_sizes_and_the_newer_colours() {
         let text = SMALL.replace(
-            r##""colours": { "chat": "#2a1a3a" }"##,
-            r##""colours": { "pill": "#3fd6b8", "row-selected": "#2a4c5c", "code": "#101010", "composer-focus": "#ffffff80" },
-                "type": { "headings": { "header_size": 18, "title_size": 28 }, "body": { "weight": 300 } }"##,
+            r##"colours = { chat = "#2a1a3a" }"##,
+            r##"colours = { pill = "#3fd6b8", row-selected = "#2a4c5c", code = "#101010", composer-focus = "#ffffff80" }
+type = { headings = { header_size = 18, title_size = 28 }, body = { weight = 300 } }"##,
         );
         let resolved = Package::parse(&text).unwrap().resolve(Mode::Dark).unwrap();
         assert_eq!(resolved.paint("pill"), Some(&Paint::Colour(0xff3f_d6b8)));
@@ -3134,14 +3168,26 @@ mod tests {
 
     #[test]
     fn a_custom_themes_own_parts_export_by_a_packages_names() {
-        let mut custom: crate::theme::Custom = serde_json::from_str(
-            r##"{"id": "custom:1", "name": "Frame", "base": "nord",
-                "colours": {"chat": "#000000", "header": "#0a141d", "pill": "#d5a85a"}}"##,
+        let mut custom: crate::theme::Custom = toml::from_str(
+            r##"id = "custom:1"
+name = "Frame"
+base = "nord"
+
+[colours]
+chat = "#000000"
+header = "#0a141d"
+pill = "#d5a85a"
+"##,
         )
         .unwrap();
         // The folder's own header keeps its text; the theme's ground wins.
-        let layers = r##"{ "shape": { "header": { "ground": "#ffffff", "text": "#eeeeee" } },
-            "variants": { "dark": { "shape": { "header": { "ground": "#ff0000" } } } } }"##;
+        let layers = r##"[shape.header]
+ground = "#ffffff"
+text = "#eeeeee"
+
+[variants.dark.shape.header]
+ground = "#ff0000"
+"##;
         let text = export_custom(&custom, "", Some(layers)).unwrap();
         let resolved = Package::parse(&text).unwrap().resolve(Mode::Dark).unwrap();
         assert_eq!(resolved.paint("pill"), Some(&Paint::Colour(0xffd5_a85a)));
@@ -3161,9 +3207,8 @@ mod tests {
     fn a_part_for_a_contract_yapfast_offers_is_quiet() {
         // No part is offered yet, so every declared part is noted; this keeps
         // the note's wording for the major mismatch honest once one is.
-        let package = Package::parse(&SMALL.replace(
-            "\"variants\"",
-            r#""parts": { "member-row": { "contract": "2.0" } }, "variants""#,
+        let package = Package::parse(&format!(
+            "{SMALL}\n[parts.member-row]\ncontract = \"2.0\"\n"
         ))
         .unwrap();
         assert!(package.notes.iter().any(|note| note.contains("member-row")));

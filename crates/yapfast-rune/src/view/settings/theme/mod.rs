@@ -1,5 +1,5 @@
 //! The themes Settings offers and the one the window shows: the built-in
-//! ones, the person's own (colours alone, kept in `layout.json` as
+//! ones, the person's own (colours alone, kept in `layout.toml` as
 //! `custom_themes`), and installed packages, of which Rune draws the
 //! colours. Choosing one keeps it (`theme`, and
 //! `previous_theme` for Revert); Turn off theme shows the default.
@@ -55,7 +55,7 @@ pub struct Shelf {
     pub refused: Vec<(String, String)>,
 }
 
-/// The person's own themes, as `layout.json` keeps them.
+/// The person's own themes, as `layout.toml` keeps them.
 fn custom_of(prefs: &Prefs) -> Vec<Custom> {
     prefs.get("custom_themes").unwrap_or_default()
 }
@@ -119,7 +119,7 @@ fn colours(id: &str, custom: &[Custom], packaged: &[Packaged]) -> Option<palette
         .map(|package| package.palette)
 }
 
-/// The window's look as it starts: the theme `layout.json` chose, read
+/// The window's look as it starts: the theme `layout.toml` chose, read
 /// from disk only when it's an installed package.
 pub(crate) fn look(prefs: &Prefs, root: &Path) -> Look {
     let Some(id) = prefs.theme.as_deref() else {
@@ -207,7 +207,7 @@ pub(super) fn revert(w: &mut Window) {
     }
 }
 
-/// Keeps the person's themes in `layout.json`.
+/// Keeps the person's themes in `layout.toml`.
 fn keep_custom(w: &mut Window) {
     let custom = std::mem::take(&mut w.areas.themes.shelf.custom);
     w.prefs.put("custom_themes", &custom);

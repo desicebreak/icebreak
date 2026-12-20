@@ -27,9 +27,14 @@ fn typing(room: &str) -> HookSubject {
     })
 }
 
-const TYPING_MANIFEST: &str = r#"{"api":1,"id":"com.example.typing","name":"Typing","version":"1.0.0",
-        "wasm":"plugin.wasm",
-        "permissions":{"capabilities":["typing.intercept"]}}"#;
+const TYPING_MANIFEST: &str = r#"
+api = 1
+id = "com.example.typing"
+name = "Typing"
+version = "1.0.0"
+wasm = "plugin.wasm"
+permissions = { capabilities = ["typing.intercept"] }
+"#;
 
 #[test]
 fn typing_waits_for_the_chain_and_only_goes_out_if_allowed() {

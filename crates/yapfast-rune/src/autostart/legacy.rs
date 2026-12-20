@@ -1,7 +1,7 @@
 //! How an entry that is already there starts Yapfast: `--background` right
 //! after the program means the tray. Rune writes an entry and says whether it
 //! is there but not what its command holds, and the installer's and the iced
-//! window's entries have no note of it in `layout.json` yet, so it is read
+//! window's entries have no note of it in `layout.toml` yet, so it is read
 //! from the entry once. The entry's own command is the only record.
 
 use yapfast_core::desktop::Autostart;

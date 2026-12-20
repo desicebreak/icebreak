@@ -18,7 +18,7 @@ use sha2::{Digest, Sha256};
 use super::check::{self, Files, Report, Strictness};
 use super::{MANIFEST, Package, theme_path};
 
-const LOCK: &str = "lock.json";
+const LOCK: &str = "lock.toml";
 const STORE: &str = "store";
 /// The lock file version this reads and writes.
 const LOCK_VERSION: u64 = 1;
@@ -217,11 +217,11 @@ impl Themes {
         let text = fs::read_to_string(folder.join(MANIFEST))
             .with_context(|| format!("{} is missing", folder.display()))?;
         if hex(&Sha256::digest(text.as_bytes())) != entry.manifest_sha256 {
-            anyhow::bail!("its theme.json changed since it was installed");
+            anyhow::bail!("its {MANIFEST} changed since it was installed");
         }
         let package = Package::parse(&text).map_err(|error| anyhow::anyhow!(error.0))?;
         if package.id != id {
-            anyhow::bail!("its theme.json is for {}", package.id);
+            anyhow::bail!("its {MANIFEST} is for {}", package.id);
         }
         Ok(Installed {
             id: id.to_owned(),
@@ -231,7 +231,7 @@ impl Themes {
         })
     }
 
-    /// Writes a fetched theme into `store/` and `lock.json`: the version it
+    /// Writes a fetched theme into `store/` and `lock.toml`: the version it
     /// replaces is kept to roll back to, the one before is removed.
     pub fn install(&self, fetched: &Fetched) -> Result<()> {
         let package = fetched.package();
@@ -290,12 +290,12 @@ impl Themes {
         self.write_folder(&fetched.files, &address)?;
         let object = lock
             .as_object_mut()
-            .context("the lock file isn't an object")?;
+            .context("the lock file isn't a table")?;
         object
             .entry("themes")
             .or_insert_with(|| Value::Object(Default::default()))
             .as_object_mut()
-            .context("the lock file's themes aren't an object")?
+            .context("the lock file's themes aren't a table")?
             .insert(id.to_owned(), entry);
         self.write_lock(&lock)?;
         self.prune(&before, &lock);
@@ -344,7 +344,7 @@ impl Themes {
                 return Err(error).with_context(|| format!("could not read {}", path.display()));
             }
         };
-        let lock: Value = serde_json::from_str(&text)
+        let lock: Value = toml::from_str(&text)
             .with_context(|| format!("{} isn't a lock file", path.display()))?;
         let version = lock.get("version").and_then(Value::as_u64).unwrap_or(0);
         if version > LOCK_VERSION {
@@ -357,8 +357,13 @@ impl Themes {
     }
 
     fn write_lock(&self, lock: &Value) -> Result<()> {
-        let text = serde_json::to_vec_pretty(lock).context("could not write the lock file")?;
-        write_atomically(&self.root.join(LOCK), &text)
+        let toml_value = toml::Value::try_from(lock).context("could not encode the lock file")?;
+        let mut text =
+            toml::to_string_pretty(&toml_value).context("could not write the lock file")?;
+        if !text.ends_with('\n') {
+            text.push('\n');
+        }
+        write_atomically(&self.root.join(LOCK), text.as_bytes())
     }
 
     /// Every store directory the lock file's themes name.
@@ -442,13 +447,13 @@ fn holds(folder: &Path, files: &Files) -> bool {
             .is_none_or(|(licence, bytes)| same(folder.join(licence), bytes))
 }
 
-/// A theme's files named by one digest: `theme.json`'s, then each file's path
+/// A theme's files named by one digest: `theme.toml`'s, then each file's path
 /// and digest. Two versions that differ in one font have two; it names the
 /// store directory a version is installed in, and is the `sha256` the
 /// marketplace's catalog pins a listed theme to.
 pub fn digest(files: &Files) -> String {
     let mut digest = Sha256::new();
-    digest.update(b"theme.json:");
+    digest.update(b"theme.toml:");
     digest.update(hex(&Sha256::digest(files.manifest.as_bytes())).as_bytes());
     for (path, bytes) in &files.files {
         digest.update(b"\n");
@@ -515,8 +520,7 @@ mod tests {
     fn files(version: &str, chat: &str) -> Files {
         Files {
             manifest: format!(
-                r##"{{ "theme_api": 1, "id": "com.example.plum", "name": "Plum", "version": "{version}",
-                "variants": {{ "dark": {{ "base": "yap", "colours": {{ "chat": "{chat}" }} }} }} }}"##
+                "theme_api = 1\nid = \"com.example.plum\"\nname = \"Plum\"\nversion = \"{version}\"\n\n[variants.dark]\nbase = \"yap\"\n\n[variants.dark.colours]\nchat = \"{chat}\"\n"
             ),
             ..Files::default()
         }
@@ -569,7 +573,7 @@ mod tests {
         fs::create_dir_all(themes.root()).unwrap();
         fs::write(
             themes.root().join(LOCK),
-            r#"{ "version": 1, "themes": {}, "note": "kept" }"#,
+            "version = 1\nnote = \"kept\"\n\n[themes]\n",
         )
         .unwrap();
         themes.install(&fetched("1.0.0", "#2a1a3a")).unwrap();
@@ -583,7 +587,7 @@ mod tests {
             "1.0.0-commit"
         );
         let lock: Value =
-            serde_json::from_str(&fs::read_to_string(themes.root().join(LOCK)).unwrap()).unwrap();
+            toml::from_str(&fs::read_to_string(themes.root().join(LOCK)).unwrap()).unwrap();
         assert_eq!(lock["note"], "kept", "the rest of the lock file stays");
 
         themes.roll_back("com.example.plum").unwrap();
@@ -640,15 +644,15 @@ mod tests {
         let themes = Themes::open(directory.path());
         themes.install(&fetched("1.0.0", "#2a1a3a")).unwrap();
         let path = themes.root().join(LOCK);
-        let mut lock: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        let mut lock: Value = toml::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         lock["themes"]["com.example.broken"] = serde_json::json!({ "store": 7 });
-        fs::write(&path, serde_json::to_vec(&lock).unwrap()).unwrap();
+        fs::write(&path, crate::themes::package::value_to_toml(&lock)).unwrap();
         let (installed, refused) = themes.installed_and_refused();
         assert_eq!(installed.len(), 1);
         assert_eq!(refused.len(), 1);
         assert_eq!(refused[0].0, "com.example.broken");
 
-        fs::write(&path, "not json").unwrap();
+        fs::write(&path, "not = [toml").unwrap();
         let (installed, refused) = themes.installed_and_refused();
         assert!(installed.is_empty());
         assert_eq!(
@@ -664,7 +668,7 @@ mod tests {
     }
 
     #[test]
-    fn a_changed_theme_json_in_the_store_is_left_out() {
+    fn a_changed_theme_toml_in_the_store_is_left_out() {
         let directory = tempfile::tempdir().unwrap();
         let themes = Themes::open(directory.path());
         themes.install(&fetched("1.0.0", "#2a1a3a")).unwrap();
@@ -677,7 +681,7 @@ mod tests {
         assert!(
             refused[0]
                 .1
-                .contains("theme.json changed since it was installed"),
+                .contains("theme.toml changed since it was installed"),
             "{}",
             refused[0].1
         );
@@ -707,10 +711,22 @@ mod tests {
         fs::write(own.join("fonts/OFL.txt"), "SIL Open Font License 1.1").unwrap();
         fs::write(own.join("art/sky.png"), picture).unwrap();
         fs::write(own.join("notes.txt"), "not part of it").unwrap();
-        let layers = r##"{ "license": "CC0-1.0 AND OFL-1.1",
-            "type": { "body": { "font": "fonts/Journal.ttf", "size": 16 } },
-            "art": { "surfaces": { "window": { "image": "art/sky.png" } } },
-            "variants": { "dark": { "base": "nord", "colours": { "chat": "#000000", "link": "#7fb4ff" } } } }"##;
+        let layers = r##"license = "CC0-1.0 AND OFL-1.1"
+
+[type.body]
+font = "fonts/Journal.ttf"
+size = 16
+
+[art.surfaces.window]
+image = "art/sky.png"
+
+[variants.dark]
+base = "nord"
+
+[variants.dark.colours]
+chat = "#000000"
+link = "#7fb4ff"
+"##;
         let text =
             package::export_with("Plum Night", "Ada", "yap", true, &colours, Some(layers)).unwrap();
         let folder = directory.path().join(package::folder_name("Plum Night"));
@@ -782,7 +798,7 @@ mod tests {
             "yap",
             true,
             &[],
-            Some(r#"{ "art": { "surfaces": { "window": { "image": "art/gone.png" } } } }"#),
+            Some("[art.surfaces.window]\nimage = \"art/gone.png\"\n"),
         )
         .unwrap();
         let directory = tempfile::tempdir().unwrap();

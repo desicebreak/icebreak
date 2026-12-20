@@ -163,8 +163,14 @@ fn a_plugin_without_uploads_intercept_reads_no_upload() {
     let directory = tempfile::tempdir().expect("a temporary directory");
     let plugin = installed(
         directory.path(),
-        r#"{"api":1,"id":"com.example.quiet","name":"Quiet","version":"1.0.0",
-            "wasm":"plugin.wasm","permissions":{"capabilities":["storage"]}}"#,
+        r#"
+api = 1
+id = "com.example.quiet"
+name = "Quiet"
+version = "1.0.0"
+wasm = "plugin.wasm"
+permissions = { capabilities = ["storage"] }
+"#,
     );
     let (wake, _notices) = notice_channel();
     let shared = shared(directory.path(), wake);

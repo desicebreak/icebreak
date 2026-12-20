@@ -1,5 +1,5 @@
 //! Language & Time: the app's language, and the formats used to show dates
-//! and times, kept in `layout.json` and handed
+//! and times, kept in `layout.toml` and handed
 //! to the core's clock.
 
 use rune::{El, col, row, text};

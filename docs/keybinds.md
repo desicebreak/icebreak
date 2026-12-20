@@ -8,7 +8,7 @@ work in Discord and Matrix calls alike.
 
 Ctrl+/ opens Settings → Keybinds, which also lists the built-in shortcuts
 (Discord's Ctrl+/ shows the same list in a dialog of its own).
-The window embeds [the default keymap](../assets/keybinds/default.json)
+The window embeds [the default keymap](../assets/keybinds/default.toml)
 for its shortcut matches and for the list on that page. Widget-specific
 shortcuts are handled by their widgets and appear in the same list.
 The list keeps the groups, order and words of Discord's own list (its
@@ -56,7 +56,7 @@ button (Stop while recording), delete and an enable switch, and Discord's
 words for what the action does under them. Add a Keybind, at the card's
 title, adds an enabled row doing nothing (Unassigned) with no keys, as
 Discord's does. Disabling a row preserves its action and keys,
-but stops watching it; `enabled` is kept with the binding in `layout.json`,
+but stops watching it; `enabled` is kept with the binding in `layout.toml`,
 and older bindings without the field remain enabled.
 The actions offered are Discord's Push to Talk
 (Normal), Push to Mute, Toggle Mute, Toggle Deafen and Toggle VAD (push to
@@ -86,10 +86,10 @@ key Yapfast uses. A press tells the plugin that its action ran and nothing
 about the keys; a binding whose plugin is off or gone does nothing and says so.
 Keys a manifest suggests (`keybinds[].default`) are bound once, when the plugin
 is first on, as a keybind of the page's own; `plugin_keybind_defaults` in
-`layout.json` lists the actions offered so, so one removed isn't bound again,
+`layout.toml` lists the actions offered so, so one removed isn't bound again,
 and suggested keys another keybind has are skipped.
 
-## Kept in layout.json
+## Kept in layout.toml
 
 A key is kept by its scan code, as Rune gives it (evdev's on Linux, set 1's on
 Windows, the virtual key codes on macOS), so it's the same key on any keyboard
@@ -97,16 +97,23 @@ layout, with its name and, for the portal below, its keysym. Mouse 4 and 5
 have reserved values in the same field, the same on every system. The keys of a keybind are kept as
 its last key, with the others before it in `with`:
 
-```json
-"push_to_talk_key": { "scancode": 50, "name": "M", "trigger": "m",
-                      "with": [{ "scancode": 29, "name": "Left Ctrl", "trigger": "Control_L" }] },
-"keybinds": [{ "id": 1, "action": "toggle_deafen", "keys": { "scancode": 32, "name": "D" } },
-             { "id": 2, "action": "plugin", "plugin": { "plugin": "com.example.controls", "action": "next" },
-               "keys": { "scancode": 49, "name": "N" } }]
+```toml
+push_to_talk_key = { scancode = 50, name = "M", trigger = "m", with = [{ scancode = 29, name = "Left Ctrl", trigger = "Control_L" }] }
+
+[[keybinds]]
+id = 1
+action = "toggle_deafen"
+keys = { scancode = 32, name = "D" }
+
+[[keybinds]]
+id = 2
+action = "plugin"
+plugin = { plugin = "com.example.controls", action = "next" }
+keys = { scancode = 49, name = "N" }
 ```
 
 A single key is kept as before keybinds had more, and a build from then
-reads a combination as its last key: `layout.json` that fails to read loses
+reads a combination as its last key: `layout.toml` that fails to read loses
 every setting, so nothing here may fail on an older or newer file. An action
 from a later build reads as Unassigned. Each keybind's `id` names its shortcut
 for the portal (`keybind-<id>`), so the desktop keeps what it allowed when
@@ -114,7 +121,7 @@ others are removed; the Voice page's is `push-to-talk`, as before.
 
 ## Matching keys
 
-What a keybind is (its keys, its action, what `layout.json` keeps, the
+What a keybind is (its keys, its action, what `layout.toml` keeps, the
 recorder and the notes on where keybinds work) is the core's
 (`yapfast_core::keybinds`), which both clients read. `src/keybinds/matcher.rs`
 turns key events into keybinds on whichever thread hears

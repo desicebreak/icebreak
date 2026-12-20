@@ -349,16 +349,21 @@ fn draw(app: &mut Application, plugin: &str) {
 /// Installs a plugin that runs at startup into the store in `directory`, on.
 fn install_startup(directory: &Path) {
     let manifest = format!(
-        r#"{{
-  "api": 1,
-  "id": "{ONE}",
-  "name": "One",
-  "version": "0.1.0",
-  "wasm": "plugin.wasm",
-  "limits": {{ "memory_pages": 64 }},
-  "activation": {{ "on": ["startup"] }},
-  "permissions": {{ "capabilities": [], "network": [] }}
-}}
+        r#"api = 1
+id = "{ONE}"
+name = "One"
+version = "0.1.0"
+wasm = "plugin.wasm"
+
+[limits]
+memory_pages = 64
+
+[activation]
+on = ["startup"]
+
+[permissions]
+capabilities = []
+network = []
 "#
     );
     let module = std::fs::read(fixture("bad_answer.wasm")).expect("the fixture");
@@ -386,17 +391,18 @@ fn install_startup(directory: &Path) {
 fn write_plugin(folder: &Path, id: &str, wasm: &str) {
     std::fs::create_dir_all(folder).expect("the plugin's folder");
     let manifest = format!(
-        r#"{{
-  "api": 1,
-  "id": "{id}",
-  "name": "Echo",
-  "version": "0.1.0",
-  "wasm": "{wasm}",
-  "permissions": {{ "capabilities": [], "network": [] }}
-}}
+        r#"api = 1
+id = "{id}"
+name = "Echo"
+version = "0.1.0"
+wasm = "{wasm}"
+
+[permissions]
+capabilities = []
+network = []
 "#
     );
-    std::fs::write(folder.join("yapfast-plugin.json"), manifest).expect("its manifest");
+    std::fs::write(folder.join("yapfast-plugin.toml"), manifest).expect("its manifest");
 }
 
 /// Waits until the plugin system has the helper an enabled startup plugin asked

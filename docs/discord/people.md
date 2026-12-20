@@ -174,7 +174,7 @@ the context menu.
 Right-clicking a DM offers, besides Profile and copying, these:
 
 - Pin keeps a DM or group DM at the top of the list. Discord's desktop client
-  doesn't pin DMs, so Yapfast keeps the pins in `layout.json`, on this device.
+  doesn't pin DMs, so Yapfast keeps the pins in `layout.toml`, on this device.
 - Start call joins the DM's call, as the phone in its header does.
 - Add note writes this account's note on the other person:
   `GET /users/@me/notes/{id}` fills the dialog, a 404 meaning there's none,
@@ -349,7 +349,7 @@ threads](servers.md#a-channels-list-of-threads).
   puts in at the caret, and the place's History: its last five searches,
   each started search kept as the client keeps them (one already there
   goes first, one that goes on from the newest replaces it), in
-  `layout.json` per server or DM, with "Clear Search History". With words
+  `layout.toml` per server or DM, with "Clear Search History". With words
   typed it offers "Search for" them, then the people and the server's
   channels the word under the caret may be, three of each under "From
   User", "In Channel" and "Mentions User", which turn the word into that
@@ -416,7 +416,7 @@ server's banner, member count (from READY's `member_count`), channel count
 and "Go to server". Mutual friends show their avatar and status dot;
 clicking one opens their profile card beside it, or their full profile from
 a full profile; the person icon in the DM's header
-hides or shows it, and Yapfast remembers the choice in `layout.json`. Yapfast fetches the
+hides or shows it, and Yapfast remembers the choice in `layout.toml`. Yapfast fetches the
 profile once each time the open DM changes to someone else. Yapfast fetches it
 from `GET /users/{id}/profile` with the open server's id, so the server's
 nickname, avatar, banner, bio and pronouns win over the person's own, and the
@@ -656,7 +656,7 @@ Discord's client ticks seconds. Other content types and the feed's badges (new
 player, streak, marathon and so on) don't show. Three cards show until the
 header opens the rest, whose pictures aren't asked for until then, and the eye
 in the header hides them all, as Discord's "Hide Activity Cards" does. Yapfast
-remembers that in `layout.json`, and clicking the header brings them back.
+remembers that in `layout.toml`, and clicking the header brings them back.
 
 Yapfast asks for the feed only while a server's channel shows, when the window
 is focused, the gateway connected and someone used Yapfast in the last 15
@@ -821,7 +821,7 @@ nameplate among `collectibles` takes them off.
   (`collectibles.rs`); a palette it
   doesn't know, such as `custom_palette`, shows the plate's picture without
   the gradient. Show nameplates in Appearance (on unless turned off, kept in
-  `layout.json` as `nameplates`) hides every plate: none is fetched or drawn.
+  `layout.toml` as `nameplates`) hides every plate: none is fetched or drawn.
 
 Both pictures are served by `https://cdn.discordapp.com/media/v1/collectibles-shop/{sku_id}/static`,
 a PNG: 288 by 288 for a decoration, 448 by 84 or 672 by 126 for a plate. The
@@ -984,12 +984,12 @@ stops its stylesheet doesn't show.
 Settings → Appearance → Profiles has a switch for each cosmetic that
 downloads or animates pictures, as `CONTRIBUTING.md` asks, and one for
 name styles (`Cosmetics` in `application/cosmetics.rs`). They're kept in
-`layout.json`, unset meaning the
+`layout.toml`, unset meaning the
 default, and what's off is left out before anything is fetched: the core
 asks for none of its pictures (`pictures_on_screen`), and the rows the
 window draws carry no address for it, so the window asks for nothing either.
 
-| Switch (`layout.json` key) | Off | Default |
+| Switch (`layout.toml` key) | Off | Default |
 | --- | --- | --- |
 | Play profile effects (`profile_effects`) | No `/user-profile-effects` or `/collectibles-products/` request for a profile's effect (`DiscordCommand::Profile`'s `effect`), and none of its layers | On |
 | Show avatar decorations (`decorations`) | No decoration on messages, member lists, DM rows, profile cards or the account | On |
@@ -1442,11 +1442,11 @@ Rich Presence comes first, then the custom games, Discord's list and Steam.
 A custom game is an executable and the name to show after Playing: a file
 name matches the executable in any folder, a full path only there, and
 Windows and Wine paths ignore case. Custom games are this device's, kept in
-`layout.json`, and a change rescans at once.
+`layout.toml`, and a change rescans at once.
 
 Settings → Game activity → Never show as a game lists the programs this
 device never shows as the game played, for a program that Discord's list or
-Steam takes for a game and isn't one (`blocked_games` in `layout.json`, handed
+Steam takes for a game and isn't one (`blocked_games` in `layout.toml`, handed
 over with `discord::set_blocked_games`, and like the custom games a change
 rescans at once). An entry is an executable, a file name or a full path
 matched as a custom game's is, or the name that would show after Playing,
@@ -1455,7 +1455,7 @@ whichever list matched it. It doesn't reach Rich Presence, which a program
 sends for itself.
 
 Each entry has a switch: on, it's hidden; off, it's allowed to show as a game
-again, and stays listed to be hidden with one press. `layout.json` keeps each
+again, and stays listed to be hidden with one press. `layout.toml` keeps each
 as `{"name": "...", "on": true}` (`BlockedGame`). Detection is handed only the
 names that are on, so turning one off or on
 rescans at once, as adding or removing one does, and one that's off isn't left

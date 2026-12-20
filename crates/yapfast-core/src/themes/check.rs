@@ -1604,8 +1604,15 @@ mod tests {
         }
     }
 
-    const PLUM: &str = r##"{ "theme_api": 1, "id": "com.example.plum", "name": "Plum", "version": "1.0.0",
-        "variants": { "dark": { "base": "yap", "colours": { "chat": "#2a1a3a" } } } }"##;
+    const PLUM: &str = r##"theme_api = 1
+id = "com.example.plum"
+name = "Plum"
+version = "1.0.0"
+
+[variants.dark]
+base = "yap"
+colours = { chat = "#2a1a3a" }
+"##;
 
     #[test]
     fn a_reason_quoting_the_theme_stays_one_line() {
@@ -1635,12 +1642,12 @@ mod tests {
 
     /// PLUM with `options` (and anything else) added at its top level.
     fn with_options(extra: &str) -> String {
-        PLUM.replace(r#""variants""#, &format!(r#"{extra}, "variants""#))
+        PLUM.replace("[variants.dark]", &format!("{extra}\n\n[variants.dark]"))
     }
 
     #[test]
     fn two_files_a_letter_case_apart_are_refused() {
-        let manifest = with_options(r#""preview": ["art/Sky.png", "art/sky.png"]"#);
+        let manifest = with_options(r#"preview = ["art/Sky.png", "art/sky.png"]"#);
         let report = check(&files(&manifest), Strictness::Install);
         assert!(
             report
@@ -1665,7 +1672,7 @@ mod tests {
         std::os::unix::fs::symlink(&outside, theme.join("art")).unwrap();
         std::fs::write(
             theme.join(MANIFEST),
-            with_options(r#""preview": ["art/private.png", "own/p.png"]"#),
+            with_options(r#"preview = ["art/private.png", "own/p.png"]"#),
         )
         .unwrap();
         let read = Files::read(&theme).unwrap();
@@ -1679,14 +1686,11 @@ mod tests {
     #[test]
     fn options_that_keep_text_readable_pass_and_name_their_flips() {
         let manifest = with_options(
-            r##""colours": { "accent": "#ffbf47" },
-            "options": [
-              { "id": "dim", "label": "Dim chat", "kind": "toggle", "default": false,
-                "on": { "variants.dark.colours.chat": "#140c1c" } },
-              { "id": "side", "label": "Rail side", "kind": "choice", "default": "left",
-                "choices": [{ "value": "left", "label": "Left" },
-                            { "value": "right", "label": "Right", "set": { "layout.rail": "right" } }] }
-            ]"##,
+            r##"colours = { accent = "#ffbf47" }
+options = [
+  { id = "dim", label = "Dim chat", kind = "toggle", default = false, on = { "variants.dark.colours.chat" = "#140c1c" } },
+  { id = "side", label = "Rail side", kind = "choice", default = "left", choices = [{ value = "left", label = "Left" }, { value = "right", label = "Right", set = { "layout.rail" = "right" } }] }
+]"##,
         );
         let report = check(&files(&manifest), Strictness::Install);
         assert!(report.passed(), "{:?}", report.errors);
@@ -1696,8 +1700,7 @@ mod tests {
     #[test]
     fn an_option_that_makes_text_unreadable_is_refused_naming_it() {
         let manifest = with_options(
-            r##""options": [{ "id": "pale", "label": "Pale", "kind": "toggle", "default": false,
-                "on": { "variants.dark.colours.chat": "#d8d8d8" } }]"##,
+            r##"options = [{ id = "pale", label = "Pale", kind = "toggle", default = false, on = { "variants.dark.colours.chat" = "#d8d8d8" } }]"##,
         );
         let report = check(&files(&manifest), Strictness::Install);
         let reason = report.reason().unwrap();
@@ -1710,8 +1713,7 @@ mod tests {
     #[test]
     fn an_option_naming_a_field_yapfast_doesnt_read_is_refused() {
         let unknown = with_options(
-            r##""options": [{ "id": "x", "label": "X", "kind": "toggle",
-                "off": { "layout.wobble": true } }]"##,
+            r##"options = [{ id = "x", label = "X", kind = "toggle", off = { "layout.wobble" = true } }]"##,
         );
         let report = check(&files(&unknown), Strictness::Install);
         assert!(
@@ -1720,8 +1722,7 @@ mod tests {
             report.errors
         );
         let missing = with_options(
-            r##""options": [{ "id": "grain", "label": "Grain", "kind": "toggle",
-                "off": { "art.overlays.grain": null } }]"##,
+            r##"options = [{ id = "grain", label = "Grain", kind = "toggle", off = { unset = "art.overlays.grain" } }]"##,
         );
         let report = check(&files(&missing), Strictness::Install);
         assert!(
@@ -1730,8 +1731,7 @@ mod tests {
             report.errors
         );
         let out_of_range = with_options(
-            r##""options": [{ "id": "pad", "label": "Padding", "kind": "slider", "min": 0,
-                "max": 200, "default": 16, "paths": ["spacing.chat_padding"] }]"##,
+            r##"options = [{ id = "pad", label = "Padding", kind = "slider", min = 0, max = 200, default = 16, paths = ["spacing.chat_padding"] }]"##,
         );
         let report = check(&files(&out_of_range), Strictness::Install);
         assert!(!report.passed());
@@ -1747,7 +1747,7 @@ mod tests {
 
     #[test]
     fn a_theme_with_ransom_names_offers_them_as_an_option() {
-        let manifest = with_options(r##""type": { "names": { "style": "ransom" } }"##);
+        let manifest = with_options(r##"type = { names = { style = "ransom" } }"##);
         let package = Package::parse(&manifest).unwrap();
         let option = &package.options[0];
         assert_eq!(option.id, super::super::options::RANSOM);
@@ -1796,12 +1796,11 @@ mod tests {
             "{:?}",
             plain.notes
         );
-        let mut theme = files(&PLUM.replace(
-            "\"variants\"",
-            r#""type": { "names": { "font": "fonts/HurtFraktur-Bold.ttf", "style": "ransom" },
-                         "labels": { "font": "fonts/Silkscreen-Regular.ttf" },
-                         "headings": { "font": "fonts/PixelifySans.ttf" } },
-               "variants""#,
+        let mut theme = files(&with_options(
+            r#"[type]
+names = { font = "fonts/HurtFraktur-Bold.ttf", style = "ransom" }
+labels = { font = "fonts/Silkscreen-Regular.ttf" }
+headings = { font = "fonts/PixelifySans.ttf" }"#,
         ));
         for font in [
             "fonts/HurtFraktur-Bold.ttf",
@@ -1851,12 +1850,9 @@ mod tests {
     #[test]
     fn a_content_name_colour_must_read_and_content_shows_in_the_cost() {
         let content = |colour: &str| {
-            PLUM.replace(
-                r#""variants""#,
-                &format!(
-                    r#""content": {{ "media": "mono", "names": {{ "colours": "theme", "colour": "{colour}" }} }}, "variants""#
-                ),
-            )
+            with_options(&format!(
+                r#"content = {{ media = "mono", names = {{ colours = "theme", colour = "{colour}" }} }}"#
+            ))
         };
         let report = check(&files(&content("#3a2a4a")), Strictness::Install);
         assert!(!report.passed());
@@ -1918,8 +1914,8 @@ mod tests {
     #[test]
     fn a_named_file_has_to_be_there() {
         let manifest = PLUM.replace(
-            r##""colours": { "chat": "#2a1a3a" }"##,
-            r#""type": { "body": { "font": "fonts/Body.ttf" } }"#,
+            r##"colours = { chat = "#2a1a3a" }"##,
+            r#"type = { body = { font = "fonts/Body.ttf" } }"#,
         );
         let report = check(&files(&manifest), Strictness::Install);
         assert!(
@@ -2010,9 +2006,9 @@ mod tests {
             .unwrap();
         let theme = |opacity: f32| {
             let manifest = PLUM.replace(
-                r##""colours": { "chat": "#2a1a3a" }"##,
+                r##"colours = { chat = "#2a1a3a" }"##,
                 &format!(
-                    r##""art": {{ "surfaces": {{ "chat": {{ "image": "art/white.png", "opacity": {opacity} }} }} }}"##
+                    r##"art = {{ surfaces = {{ chat = {{ image = "art/white.png", opacity = {opacity} }} }} }}"##
                 ),
             );
             let mut files = files(&manifest);
@@ -2042,8 +2038,8 @@ mod tests {
     #[test]
     fn a_named_picture_has_to_be_there() {
         let manifest = PLUM.replace(
-            r##""colours": { "chat": "#2a1a3a" }"##,
-            r##""art": { "surfaces": { "window": { "image": "art/sky.jpg" } } }"##,
+            r##"colours = { chat = "#2a1a3a" }"##,
+            r##"art = { surfaces = { window = { image = "art/sky.jpg" } } }"##,
         );
         let report = check(&files(&manifest), Strictness::Install);
         assert!(
@@ -2069,11 +2065,11 @@ mod tests {
 
     #[test]
     fn gradient_bubbles_and_a_see_through_member_list_are_checked() {
-        let with = |layers: &str| PLUM.replace(r##""colours": { "chat": "#2a1a3a" }"##, layers);
+        let with = |layers: &str| PLUM.replace(r##"colours = { chat = "#2a1a3a" }"##, layers);
         // Each stop of a gradient bubble holds the text on it.
         let report = check(
             &files(&with(
-                r##""layout": { "messages": "bubbles", "bubbles": { "own": "linear(#1a1a40, #ffffff)", "own_text": "#ffffff" } }"##,
+                r##"layout = { messages = "bubbles", bubbles = { own = "linear(#1a1a40, #ffffff)", own_text = "#ffffff" } }"##,
             )),
             Strictness::Install,
         );
@@ -2087,7 +2083,7 @@ mod tests {
         );
         let report = check(
             &files(&with(
-                r##""layout": { "messages": "bubbles", "bubbles": { "own": { "ground": "linear(#101030, #202050)", "art": { "texture": "grain" } }, "own_text": "#ffffff" } }"##,
+                r##"layout = { messages = "bubbles", bubbles = { own = { ground = "linear(#101030, #202050)", art = { texture = "grain" } }, own_text = "#ffffff" } }"##,
             )),
             Strictness::Install,
         );
@@ -2105,7 +2101,7 @@ mod tests {
         // on a clear white ground reads over the dark chat.
         let report = check(
             &files(&with(
-                r##""colours": { "chat": "#2a1a3a", "members": "#ffffff00" }"##,
+                r##"colours = { chat = "#2a1a3a", members = "#ffffff00" }"##,
             )),
             Strictness::Install,
         );
@@ -2113,7 +2109,7 @@ mod tests {
         // But not over a light one.
         let report = check(
             &files(&with(
-                r##""colours": { "chat": "#f0f0f0", "members": "#ffffff00" }"##,
+                r##"colours = { chat = "#f0f0f0", members = "#ffffff00" }"##,
             )),
             Strictness::Install,
         );
@@ -2131,19 +2127,19 @@ mod tests {
     fn bubbles_and_cards_have_to_read() {
         let with = |layout: &str| {
             PLUM.replace(
-                r##""colours": { "chat": "#2a1a3a" }"##,
-                &format!(r#""layout": {layout}"#),
+                r##"colours = { chat = "#2a1a3a" }"##,
+                &format!(r#"layout = {layout}"#),
             )
         };
         // Yap's on-accent on its accent, and text on raised, read.
         let report = check(
-            &files(&with(r#"{ "messages": "bubbles" }"#)),
+            &files(&with(r#"{ messages = "bubbles" }"#)),
             Strictness::Install,
         );
         assert!(report.passed(), "{:?}", report.errors);
         let report = check(
             &files(&with(
-                r##"{ "messages": "bubbles", "bubbles": { "own": "#ffffff", "own_text": "#eeeeee" } }"##,
+                r##"{ messages = "bubbles", bubbles = { own = "#ffffff", own_text = "#eeeeee" } }"##,
             )),
             Strictness::Install,
         );
@@ -2156,7 +2152,7 @@ mod tests {
             report.errors
         );
         let report = check(
-            &files(&with(r##"{ "bubbles": { "other": "#e0e0e0" } }"##)),
+            &files(&with(r##"{ bubbles = { other = "#e0e0e0" } }"##)),
             Strictness::Install,
         );
         assert!(
@@ -2169,7 +2165,7 @@ mod tests {
         );
         let report = check(
             &files(&with(
-                r##"{ "messages": "cards", "cards": { "ground": "#dddddd" } }"##,
+                r##"{ messages = "cards", cards = { ground = "#dddddd" } }"##,
             )),
             Strictness::Install,
         );
@@ -2184,8 +2180,8 @@ mod tests {
         // The hover bar's ground carries its "Delete for everyone?".
         let report = check(
             &files(&PLUM.replace(
-                r##""colours": { "chat": "#2a1a3a" }"##,
-                r##""colours": { "actions": "#e8e8e8" }"##,
+                r##"colours = { chat = "#2a1a3a" }"##,
+                r##"colours = { actions = "#e8e8e8" }"##,
             )),
             Strictness::Install,
         );
@@ -2200,8 +2196,8 @@ mod tests {
         // Outline colours are decoration.
         let report = check(
             &files(&PLUM.replace(
-                r##""colours": { "chat": "#2a1a3a" }"##,
-                r##""shape": { "borders": { "card": { "style": "dashed", "colour": "#1e1f24" } } }"##,
+                r##"colours = { chat = "#2a1a3a" }"##,
+                r##"shape = { borders = { card = { style = "dashed", colour = "#1e1f24" } } }"##,
             )),
             Strictness::Install,
         );
@@ -2212,15 +2208,13 @@ mod tests {
     fn a_gel_keeps_its_gloss_off_the_text() {
         let with = |layout: &str| {
             PLUM.replace(
-                r##""colours": { "chat": "#2a1a3a" }"##,
-                &format!(r#""layout": {layout}"#),
+                r##"colours = { chat = "#2a1a3a" }"##,
+                &format!(r#"layout = {layout}"#),
             )
         };
         let gel = |gloss: &str, padding: &str| {
             with(&format!(
-                r##"{{ "messages": "bubbles", "bubbles": {{ {padding}
-                    "own": {{ "ground": "linear(#0c4cc0, #0a3f9e)", "gloss": {gloss} }},
-                    "own_text": "#ffffff" }} }}"##
+                r##"{{ messages = "bubbles", bubbles = {{ {padding} own = {{ ground = "linear(#0c4cc0, #0a3f9e)", gloss = {gloss} }}, own_text = "#ffffff" }} }}"##
             ))
         };
         let refused = |report: &Report| {
@@ -2232,15 +2226,15 @@ mod tests {
         // White text on deep blue reads; a bright gloss over its first
         // line doesn't.
         let report = check(
-            &files(&gel(r#"{ "from": 0.7, "to": 0.3, "max": 30 }"#, "")),
+            &files(&gel(r#"{ from = 0.7, to = 0.3, max = 30 }"#, "")),
             Strictness::Install,
         );
         assert!(refused(&report), "{:?}", report.errors);
         // The same gloss, ending above the text, reads.
         let report = check(
             &files(&gel(
-                r#"{ "from": 0.7, "to": 0.3, "max": 8, "inset": 1 }"#,
-                r#""padding": [12, 10],"#,
+                r#"{ from = 0.7, to = 0.3, max = 8, inset = 1 }"#,
+                r#"padding = [12, 10],"#,
             )),
             Strictness::Install,
         );
@@ -2248,8 +2242,8 @@ mod tests {
         // So does a faint one that fades as it reaches the text.
         let report = check(
             &files(&gel(
-                r#"{ "from": 0.35, "to": 0.0, "max": 20 }"#,
-                r#""padding": [12, 10],"#,
+                r#"{ from = 0.35, to = 0.0, max = 20 }"#,
+                r#"padding = [12, 10],"#,
             )),
             Strictness::Install,
         );
@@ -2257,7 +2251,7 @@ mod tests {
         // A glow is held to the last line the same way.
         let report = check(
             &files(&with(
-                r##"{ "messages": "bubbles", "bubbles": { "own": { "ground": "#0c4cc0", "glow": { "colour": "#ffffff", "height": 30 } }, "own_text": "#ffffff" } }"##,
+                r##"{ messages = "bubbles", bubbles = { own = { ground = "#0c4cc0", glow = { colour = "#ffffff", height = 30 } }, own_text = "#ffffff" } }"##,
             )),
             Strictness::Install,
         );
@@ -2274,8 +2268,8 @@ mod tests {
     #[test]
     fn ransom_fonts_are_named_files_and_parsed() {
         let manifest = PLUM.replace(
-            r##""colours": { "chat": "#2a1a3a" }"##,
-            r#""type": { "names": { "style": "ransom", "fonts": ["a.ttf", "b.otf"] } }"#,
+            r##"colours = { chat = "#2a1a3a" }"##,
+            r#"type = { names = { style = "ransom", fonts = ["a.ttf", "b.otf"] } }"#,
         );
         let mut theme = files(&manifest);
         let report = check(&theme, Strictness::Install);
@@ -2300,8 +2294,8 @@ mod tests {
     #[test]
     fn the_cost_names_the_chrome() {
         let manifest = PLUM.replace(
-            r##""colours": { "chat": "#2a1a3a" }"##,
-            r#""chrome": { "rail": { "mode": "text" }, "hide": ["member-avatars"], "composer": { "prompt": "$" } }"#,
+            r##"colours = { chat = "#2a1a3a" }"##,
+            r#"chrome = { rail = { mode = "text" }, hide = ["member-avatars"], composer = { prompt = "$" } }"#,
         );
         let report = check(&files(&manifest), Strictness::Install);
         assert!(report.passed(), "{:?}", report.errors);
@@ -2311,8 +2305,8 @@ mod tests {
             "{text}"
         );
         let broken = PLUM.replace(
-            r##""colours": { "chat": "#2a1a3a" }"##,
-            r#""chrome": { "labels": { "new": "{server}" } }"#,
+            r##"colours = { chat = "#2a1a3a" }"##,
+            r#"chrome = { labels = { new = "{server}" } }"#,
         );
         assert!(!check(&files(&broken), Strictness::Install).passed());
     }
@@ -2320,8 +2314,8 @@ mod tests {
     #[test]
     fn the_cost_names_the_layout() {
         let manifest = PLUM.replace(
-            r##""colours": { "chat": "#2a1a3a" }"##,
-            r#""layout": { "messages": "irc", "rail": "top" }, "type": { "names": { "style": "ransom" } }"#,
+            r##"colours = { chat = "#2a1a3a" }"##,
+            "layout = { messages = \"irc\", rail = \"top\" }\ntype = { names = { style = \"ransom\" } }",
         );
         let report = check(&files(&manifest), Strictness::Install);
         assert!(report.passed(), "{:?}", report.errors);
@@ -2341,11 +2335,11 @@ mod tests {
     #[test]
     fn the_cost_counts_fonts_and_animations() {
         let manifest = PLUM.replace(
-            r##""colours": { "chat": "#2a1a3a" }"##,
-            r#""animations": [
-                { "slot": "window", "property": "opacity", "values": [0, 0.04], "period": 100, "steps": 2 },
-                { "slot": "unread", "property": "scale", "values": [1, 1.1], "period": 1000 }
-            ]"#,
+            r##"colours = { chat = "#2a1a3a" }"##,
+            r#"animations = [
+  { slot = "window", property = "opacity", values = [0, 0.04], period = 100, steps = 2 },
+  { slot = "unread", property = "scale", values = [1, 1.1], period = 1000 }
+]"#,
         );
         let report = check(&files(&manifest), Strictness::Install);
         assert_eq!(report.cost.animations, 2);
@@ -2380,8 +2374,7 @@ mod tests {
     fn a_long_description_fails_the_check_naming_its_length() {
         let long = "x".repeat(301);
         let manifest = format!(
-            r#"{{ "theme_api": 1, "id": "com.example.long", "name": "Long", "version": "1.0.0",
-                 "description": "{long}", "variants": {{ "dark": {{ "base": "yap" }} }} }}"#
+            "theme_api = 1\nid = \"com.example.long\"\nname = \"Long\"\nversion = \"1.0.0\"\ndescription = \"{long}\"\n\n[variants.dark]\nbase = \"yap\"\n"
         );
         let files = Files {
             manifest,
@@ -2397,10 +2390,21 @@ mod tests {
 
     #[test]
     fn sounds_are_decoded_and_held_to_their_slots_length() {
-        let manifest = r##"{ "theme_api": 1, "id": "com.example.pops", "name": "Pops", "version": "1.0.0",
-            "sounds": { "hover": "sounds/short.wav", "join": "sounds/long.wav" },
-            "icons": { "hash": "icons/hash.svg" },
-            "variants": { "dark": { "base": "yap" } } }"##;
+        let manifest = r##"theme_api = 1
+id = "com.example.pops"
+name = "Pops"
+version = "1.0.0"
+
+[sounds]
+hover = "sounds/short.wav"
+join = "sounds/long.wav"
+
+[icons]
+hash = "icons/hash.svg"
+
+[variants.dark]
+base = "yap"
+"##;
         let svg = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/></svg>"#;
         let mut theme = files(manifest);
         theme.files.insert("sounds/short.wav".into(), tone(0.1));
@@ -2423,8 +2427,8 @@ mod tests {
 
         // A blip slot takes no long sound, and a broken file is refused.
         let mut theme = files(&manifest.replace(
-            "\"hover\": \"sounds/short.wav\"",
-            "\"hover\": \"sounds/long.wav\"",
+            "hover = \"sounds/short.wav\"",
+            "hover = \"sounds/long.wav\"",
         ));
         theme.files.insert("sounds/long.wav".into(), tone(2.0));
         theme.files.insert("icons/hash.svg".into(), svg.to_vec());
@@ -2451,27 +2455,25 @@ mod tests {
     /// Plum with Hurt's always-on motion, which Yapfast measured (see
     /// `budget`), and `extra` fields beside it.
     fn hurt_motion(grain: u32, extra: &str) -> String {
-        PLUM.replace(
-            r#""variants""#,
-            &format!(
-                r##""art": {{
-                    "overlays": [
-                        {{ "kind": "flare", "on": "chat", "at": [0.72, 0.78], "size": 900, "colour": "#9E263B", "opacity": 0.1, "period": 9000 }},
-                        {{ "kind": "vignette", "colour": "#000000", "opacity": 0.38 }},
-                        {{ "kind": "grain", "period": {grain}, "opacity": 0.085 }}
-                    ],
-                    "particles": [ {{ "preset": "dust", "on": "ambient", "colours": ["#D8D5D622"], "count": 14, "rate": 1, "size": 2, "life": 9000 }} ]
-                }},
-                "animations": [
-                    {{ "slot": "window", "property": "tint", "values": ["#9E263B00", "#9E263B0C", "#9E263B00"], "period": 9000, "easing": "ease-in-out", "heavy": true }},
-                    {{ "slot": "home", "property": "rotation", "values": [0, 360], "period": 7200, "easing": "linear" }},
-                    {{ "slot": "unread", "property": "opacity", "values": [1, 0.55, 1], "period": 2400 }},
-                    {{ "slot": "mention", "property": "scale", "values": [1, 1.1, 1, 1, 1], "period": 2400 }},
-                    {{ "slot": "typing", "property": "opacity", "values": [1, 0.25], "period": 800, "steps": 2 }},
-                    {{ "slot": "channel.name", "property": "x", "values": [0, 0, 0, 3, -2, 0], "period": 5120, "steps": 6, "repeat": "once" }}
-                ]{extra}, "variants""##
-            ),
-        )
+        with_options(&format!(
+            r##"animations = [
+  {{ slot = "window", property = "tint", values = ["#9E263B00", "#9E263B0C", "#9E263B00"], period = 9000, easing = "ease-in-out", heavy = true }},
+  {{ slot = "home", property = "rotation", values = [0, 360], period = 7200, easing = "linear" }},
+  {{ slot = "unread", property = "opacity", values = [1, 0.55, 1], period = 2400 }},
+  {{ slot = "mention", property = "scale", values = [1, 1.1, 1, 1, 1], period = 2400 }},
+  {{ slot = "typing", property = "opacity", values = [1, 0.25], period = 800, steps = 2 }},
+  {{ slot = "channel.name", property = "x", values = [0, 0, 0, 3, -2, 0], period = 5120, steps = 6, repeat = "once" }}
+]
+{extra}
+
+[art]
+overlays = [
+  {{ kind = "flare", on = "chat", at = [0.72, 0.78], size = 900, colour = "#9E263B", opacity = 0.1, period = 9000 }},
+  {{ kind = "vignette", colour = "#000000", opacity = 0.38 }},
+  {{ kind = "grain", period = {grain}, opacity = 0.085 }}
+]
+particles = [{{ preset = "dust", on = "ambient", colours = ["#D8D5D622"], count = 14, rate = 1, size = 2, life = 9000 }}]"##
+        ))
     }
 
     #[test]
@@ -2575,9 +2577,8 @@ mod tests {
 
     #[test]
     fn small_motion_under_the_budget_doesnt_warn() {
-        let manifest = PLUM.replace(
-            r#""variants""#,
-            r#""animations": [ { "slot": "typing", "property": "opacity", "values": [1, 0.25], "period": 800, "steps": 2 } ], "variants""#,
+        let manifest = with_options(
+            r#"animations = [{ slot = "typing", property = "opacity", values = [1, 0.25], period = 800, steps = 2 }]"#,
         );
         let report = check(&files(&manifest), Strictness::Install);
         assert!(report.cost.idle > 0.0 && report.cost.idle < budget::WARN_CORES);
@@ -2596,14 +2597,11 @@ mod tests {
             .iter()
             .map(|slot| {
                 format!(
-                    r#"{{ "slot": "{slot}", "property": "opacity", "values": [1, 0.5, 1], "period": 100, "steps": 60 }}"#
+                    r#"{{ slot = "{slot}", property = "opacity", values = [1, 0.5, 1], period = 100, steps = 60 }}"#
                 )
             })
             .collect();
-        let manifest = PLUM.replace(
-            r#""variants""#,
-            &format!(r#""animations": [{}], "variants""#, animations.join(", ")),
-        );
+        let manifest = with_options(&format!("animations = [{}]", animations.join(", ")));
         let report = check(&files(&manifest), Strictness::Install);
         let together: Vec<&String> = report
             .warnings
@@ -2617,12 +2615,9 @@ mod tests {
     #[test]
     fn a_stepped_window_flicker_is_priced_by_its_steps() {
         let flicker = |period: u32| {
-            PLUM.replace(
-                r#""variants""#,
-                &format!(
-                    r##""animations": [ {{ "slot": "window", "property": "tint", "values": ["#00ff4100", "#00ff410a"], "period": {period}, "steps": 2 }} ], "variants""##
-                ),
-            )
+            with_options(&format!(
+                r##"animations = [{{ slot = "window", property = "tint", values = ["#00ff4100", "#00ff410a"], period = {period}, steps = 2 }}]"##
+            ))
         };
         let idle = |period| {
             check(&files(&flicker(period)), Strictness::Install)
@@ -2635,16 +2630,23 @@ mod tests {
 
     #[test]
     fn an_older_themes_cursors_are_a_note_not_an_error() {
-        let manifest = r##"{ "theme_api": 1, "id": "com.example.paws", "name": "Paws", "version": "1.0.0",
-            "cursors": {
-                "default": { "image": "cursors/arrow.png", "hotspot": [1, 1] }
-            },
-            "options": [{ "id": "paw", "label": "Paw", "kind": "choice", "default": "plain",
-                "choices": [{ "value": "plain", "label": "Plain" },
-                            { "value": "paw", "label": "Paw", "set": "paw" }] }],
-            "sets": { "paw": { "cursors.default.image": "cursors/paw.png", "colours.accent": "#7aa2ff" } },
-            "variants": { "dark": { "base": "yap",
-                "cursors": { "pointer": { "image": "cursors/paw.png", "hotspot": [10, 2] } } } } }"##;
+        let manifest = r##"theme_api = 1
+id = "com.example.paws"
+name = "Paws"
+version = "1.0.0"
+options = [{ id = "paw", label = "Paw", kind = "choice", default = "plain", choices = [{ value = "plain", label = "Plain" }, { value = "paw", label = "Paw", set = "paw" }] }]
+
+[cursors]
+default = { image = "cursors/arrow.png", hotspot = [1, 1] }
+
+[sets.paw]
+"cursors.default.image" = "cursors/paw.png"
+"colours.accent" = "#7aa2ff"
+
+[variants.dark]
+base = "yap"
+cursors = { pointer = { image = "cursors/paw.png", hotspot = [10, 2] } }
+"##;
         let mut theme = files(manifest);
         theme.files.insert("cursors/arrow.png".into(), vec![0; 16]);
         let report = check(&theme, Strictness::Install);
@@ -2679,10 +2681,9 @@ mod tests {
     fn unfocused_motion_is_read() {
         use crate::themes::package::Unfocused;
         let with = |value: &str| {
-            Package::parse(&PLUM.replace(
-                r#""variants""#,
-                &format!(r#""motion": {{ "unfocused": {value} }}, "variants""#),
-            ))
+            Package::parse(&with_options(&format!(
+                r#"motion = {{ unfocused = {value} }}"#
+            )))
         };
         let shown = with(r#""still""#)
             .unwrap()
@@ -2711,12 +2712,9 @@ mod tests {
     #[test]
     fn a_window_too_see_through_for_its_text_is_a_warning() {
         let warned = |amount: u32| {
-            let theme = files(&PLUM.replace(
-                "\"variants\"",
-                &format!(
-                    r#""window": {{ "see_through": {amount}, "look": "frosted" }}, "variants""#
-                ),
-            ));
+            let theme = files(&with_options(&format!(
+                r#"window = {{ see_through = {amount}, look = "frosted" }}"#
+            )));
             let report = check(&theme, Strictness::Install);
             assert!(report.passed(), "{:?}", report.errors);
             report
@@ -2737,11 +2735,19 @@ mod lists_summary {
     #[test]
     fn the_summary_names_the_lists() {
         let package = Package::parse(
-            r##"{ "theme_api": 1, "id": "dev.example.lists", "name": "Lists", "version": "1.0.0",
-                "layout": { "rail_tiles": { "shape": "card", "label": "inside", "selected": { "offset": [6, 0] } },
-                            "channel_rows": { "height": 40, "meta": { "voice": "voice · {n}" } },
-                            "member_rows": { "avatar": { "size": 0 }, "meta": { "online": "online" } } },
-                "variants": { "dark": { "base": "yap" } } }"##,
+            r##"theme_api = 1
+id = "dev.example.lists"
+name = "Lists"
+version = "1.0.0"
+
+[layout]
+rail_tiles = { shape = "card", label = "inside", selected = { offset = [6, 0] } }
+channel_rows = { height = 40, meta = { voice = "voice · {n}" } }
+member_rows = { avatar = { size = 0 }, meta = { online = "online" } }
+
+[variants.dark]
+base = "yap"
+"##,
         )
         .unwrap();
         let lines = looks(&package.resolve(Mode::Dark).unwrap());

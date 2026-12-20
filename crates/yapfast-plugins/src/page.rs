@@ -501,12 +501,12 @@ impl FetchError {
             FetchError::Ssh => {
                 "SSH addresses can't be installed. Use the repository's https:// address.".into()
             }
-            FetchError::NoManifest => "That repository has no yapfast-plugin.json.".into(),
+            FetchError::NoManifest => "That repository has no yapfast-plugin.toml.".into(),
             FetchError::LfsPointer(path) => {
                 format!("{path} is a Git LFS pointer; check in the file itself.")
             }
             FetchError::BadManifest(why) => {
-                format!("Its yapfast-plugin.json can't be used: {why}.")
+                format!("Its yapfast-plugin.toml can't be used: {why}.")
             }
             FetchError::TooLarge => "That repository is over 64 MiB.".into(),
             FetchError::TimedOut => "Fetching that repository took over 2 minutes.".into(),
@@ -1601,7 +1601,7 @@ impl Fixture {
     /// Word Filter's settings, which use every type a setting can have.
     fn word_filter_settings() -> Form {
         let manifest = super::Manifest::parse(include_str!(
-            "../../../testing/plugins/word-filter/yapfast-plugin.json"
+            "../../../testing/plugins/word-filter/yapfast-plugin.toml"
         ))
         .expect("the sample's manifest is valid");
         let schema = Arc::clone(&manifest.settings);
@@ -2304,7 +2304,7 @@ mod tests {
         );
         assert_eq!(
             FetchError::NoManifest.text(),
-            "That repository has no yapfast-plugin.json."
+            "That repository has no yapfast-plugin.toml."
         );
         assert_eq!(
             FetchError::LfsPointer("plugin.wasm".into()).text(),

@@ -1,6 +1,6 @@
 //! The see-through window's backdrop: what the desktop is asked to draw
 //! behind a window made transparent (Settings → Appearance → See-through,
-//! kept in `layout.json` as `see_through`, as the iced window keeps it).
+//! kept in `layout.toml` as `see_through`, as the iced window keeps it).
 //! Rune asks the desktop for it, by the protocol each offers: on Wayland
 //! `ext-background-effect-v1`, with KDE's `org_kde_kwin_blur` as the older
 //! one; on Windows 11 the system backdrop, Acrylic, Mica or Mica Alt. X11
@@ -12,7 +12,7 @@
 //! the default window is drawn as it always was.
 
 use rune::{Tx, WindowBackdrop};
-use serde_json::{Map, Value};
+use toml::{Table, Value};
 
 use crate::window::Window;
 
@@ -29,14 +29,14 @@ pub struct SeeThrough {
 }
 
 impl SeeThrough {
-    pub fn read(raw: &Map<String, Value>) -> Self {
-        let own = raw.get("see_through").and_then(Value::as_object);
+    pub fn read(raw: &Table) -> Self {
+        let own = raw.get("see_through").and_then(Value::as_table);
         let text = |key: &str| own.and_then(|own| own.get(key)).and_then(Value::as_str);
         Self {
             amount: own
                 .and_then(|own| own.get("amount"))
-                .and_then(Value::as_u64)
-                .map_or(0, |amount| amount.min(100) as u8),
+                .and_then(Value::as_integer)
+                .map_or(0, |amount| amount.clamp(0, 100) as u8),
             blur: matches!(text("look"), Some("blurred" | "frosted")),
             material: match text("backdrop") {
                 Some("mica") => WindowBackdrop::Mica,
@@ -62,7 +62,7 @@ impl SeeThrough {
 
 impl Default for SeeThrough {
     fn default() -> Self {
-        Self::read(&Map::new())
+        Self::read(&Table::new())
     }
 }
 
@@ -86,10 +86,8 @@ impl Window {
 mod tests {
     use super::*;
 
-    fn read(json: &str) -> SeeThrough {
-        let Value::Object(raw) = serde_json::from_str(json).unwrap() else {
-            panic!("an object");
-        };
+    fn read(text: &str) -> SeeThrough {
+        let raw: Table = toml::from_str(text).unwrap();
         SeeThrough::read(&raw)
     }
 
@@ -100,27 +98,27 @@ mod tests {
             (false, WindowBackdrop::None)
         );
         assert_eq!(
-            read(r#"{"see_through": {"amount": 0, "look": "blurred"}}"#).wanted(true),
+            read(r#"see_through = { amount = 0, look = "blurred" }"#).wanted(true),
             (false, WindowBackdrop::None)
         );
     }
 
     #[test]
     fn a_clear_window_is_transparent_without_a_backdrop() {
-        let clear = read(r#"{"see_through": {"amount": 40, "look": "clear"}}"#);
+        let clear = read(r#"see_through = { amount = 40, look = "clear" }"#);
         assert_eq!(clear.wanted(true), (true, WindowBackdrop::None));
     }
 
     #[test]
     fn the_cpu_painter_stays_solid() {
-        let blurred = read(r#"{"see_through": {"amount": 40, "look": "frosted"}}"#);
+        let blurred = read(r#"see_through = { amount = 40, look = "frosted" }"#);
         assert_eq!(blurred.wanted(false), (false, WindowBackdrop::None));
     }
 
     #[test]
     fn a_blurred_window_asks_the_desktop_by_what_it_has() {
         let blurred =
-            read(r#"{"see_through": {"amount": 60, "look": "blurred", "backdrop": "mica_alt"}}"#);
+            read(r#"see_through = { amount = 60, look = "blurred", backdrop = "mica_alt" }"#);
         let (transparent, backdrop) = blurred.wanted(true);
         assert!(transparent);
         assert_eq!(
@@ -135,6 +133,6 @@ mod tests {
 
     #[test]
     fn the_amount_stops_at_a_hundred() {
-        assert_eq!(read(r#"{"see_through": {"amount": 900}}"#).amount, 100);
+        assert_eq!(read(r#"see_through = { amount = 900 }"#).amount, 100);
     }
 }

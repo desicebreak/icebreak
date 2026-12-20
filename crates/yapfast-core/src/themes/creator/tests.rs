@@ -369,7 +369,7 @@ fn corners_run_from_square_to_round_with_stock_in_the_middle() {
 fn the_default_spec_is_a_plain_theme() {
     let spec = Spec::default();
     let text = manifest(&spec, "Mine", "custom:4", &derive(&spec));
-    let value: Value = serde_json::from_str(&text).expect("JSON");
+    let value: Value = toml::from_str(&text).expect("TOML");
     assert_eq!(value["id"], "local.creator.custom-4");
     for layer in ["shape", "type", "spacing", "layout", "art", "window"] {
         assert!(value.get(layer).is_none(), "{layer} set by default");
@@ -390,7 +390,7 @@ fn every_built_in_font_ships_and_passes() {
 }
 
 #[test]
-fn a_spec_round_trips_through_layout_json() {
+fn a_spec_round_trips_through_layout_toml() {
     let spec = Spec {
         messages: Messages::Irc,
         background: Background::Picture,
@@ -401,10 +401,10 @@ fn a_spec_round_trips_through_layout_json() {
         headings: Some("pixel".to_owned()),
         ..Spec::default()
     };
-    let text = serde_json::to_string(&spec).expect("serialises");
-    assert_eq!(serde_json::from_str::<Spec>(&text).expect("reads"), spec);
+    let text = toml::to_string_pretty(&spec).expect("serialises");
+    assert_eq!(toml::from_str::<Spec>(&text).expect("reads"), spec);
     // Missing fields take their defaults.
-    let old: Spec = serde_json::from_str(r#"{ "accent": 255 }"#).expect("reads");
+    let old: Spec = toml::from_str("accent = 255\n").expect("reads");
     assert_eq!(old.accent, 255);
     assert_eq!(old.corners, 50);
 }
@@ -474,7 +474,7 @@ fn an_imported_font_is_copied_into_the_theme_and_carried_by_it() {
         "the theme names its font"
     );
     assert_eq!(check(&files, Strictness::Install).reason(), None);
-    let value: Value = serde_json::from_str(&files.manifest).expect("JSON");
+    let value: Value = toml::from_str(&files.manifest).expect("TOML");
     assert_eq!(value["type"]["headings"]["font"], json!(imported.file));
     assert!(
         value["description"]
@@ -493,7 +493,7 @@ fn an_imported_font_is_copied_into_the_theme_and_carried_by_it() {
 #[test]
 fn an_export_never_removes_what_is_already_there() {
     let theme = tempfile::tempdir().expect("a temporary folder");
-    std::fs::write(theme.path().join("theme.json"), "{}").expect("written");
+    std::fs::write(theme.path().join("theme.toml"), "").expect("written");
     let home = tempfile::tempdir().expect("a temporary folder");
     let projects = home.path().join("projects");
     std::fs::create_dir(&projects).expect("made");
@@ -503,13 +503,13 @@ fn an_export_never_removes_what_is_already_there() {
         std::fs::read_to_string(projects.join("notes.txt")).expect("kept"),
         "mine"
     );
-    assert!(!projects.join("theme.json").exists());
+    assert!(!projects.join("theme.toml").exists());
     // A file of that name is refused too; an empty folder takes the export.
     std::fs::write(home.path().join("file"), "x").expect("written");
     assert!(export_folder(theme.path(), &home.path().join("file")).is_err());
     std::fs::create_dir(home.path().join("empty")).expect("made");
     export_folder(theme.path(), &home.path().join("empty")).expect("exported");
-    assert!(home.path().join("empty").join("theme.json").is_file());
+    assert!(home.path().join("empty").join("theme.toml").is_file());
 }
 
 #[test]
@@ -517,21 +517,21 @@ fn a_save_that_fails_halfway_keeps_the_saved_theme() {
     let saved = tempfile::tempdir().expect("a temporary folder");
     let target = saved.path().join("1");
     std::fs::create_dir(&target).expect("made");
-    std::fs::write(target.join("theme.json"), "saved").expect("written");
+    std::fs::write(target.join("theme.toml"), "saved").expect("written");
     // A draft that isn't there can't be copied: the saved theme stays.
     let missing = saved.path().join("no draft");
     assert!(copy_folder(&missing, &target).is_err());
     assert_eq!(
-        std::fs::read_to_string(target.join("theme.json")).expect("kept"),
+        std::fs::read_to_string(target.join("theme.toml")).expect("kept"),
         "saved"
     );
     assert!(!saved.path().join("1.incoming").exists());
     // A draft that is replaces it whole.
     let draft = tempfile::tempdir().expect("a temporary folder");
-    std::fs::write(draft.path().join("theme.json"), "new").expect("written");
+    std::fs::write(draft.path().join("theme.toml"), "new").expect("written");
     copy_folder(draft.path(), &target).expect("copied");
     assert_eq!(
-        std::fs::read_to_string(target.join("theme.json")).expect("read"),
+        std::fs::read_to_string(target.join("theme.toml")).expect("read"),
         "new"
     );
 }

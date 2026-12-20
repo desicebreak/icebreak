@@ -341,7 +341,7 @@ const MANIFEST_SEARCH: usize = 6;
 fn manifest_for(picked: &Path) -> Option<std::path::PathBuf> {
     if picked
         .extension()
-        .is_some_and(|extension| extension == "json")
+        .is_some_and(|extension| extension == "toml")
         && picked.is_file()
     {
         return Some(picked.to_path_buf());
@@ -358,10 +358,10 @@ fn manifest_for(picked: &Path) -> Option<std::path::PathBuf> {
 /// for the first time.
 fn missing_manifest(picked: &Path) -> String {
     format!(
-        "There's no yapfast-plugin.json for {} — not in its folder, and not in the folders above it. \
+        "There's no yapfast-plugin.toml for {} — not in its folder, and not in the folders above it. \
          The manifest is what says what a plugin is called, which commands it answers and what it may \
          reach, so a module on its own can't be one. Build the plugin the way its README says, or \
-         choose the plugin.wasm in the folder that holds its yapfast-plugin.json.",
+         choose the plugin.wasm in the folder that holds its yapfast-plugin.toml.",
         picked.display()
     )
 }
@@ -422,7 +422,7 @@ pub fn fetch(url: &str) -> Result<Outcome, String> {
             checked_assets(&assets)?;
             let id = PluginManifest::parse(&manifest)
                 .map(|manifest| manifest.id)
-                .map_err(|error| format!("its yapfast-plugin.json can't be used: {error}"))?;
+                .map_err(|error| format!("its yapfast-plugin.toml can't be used: {error}"))?;
             Ok(Outcome::Plugin(Fetched {
                 id,
                 source,
@@ -454,7 +454,7 @@ fn remove_scratch(file: &str) {
         .and_then(|name| name.to_str())
         .is_some_and(|name| name.starts_with(".yapfast-plugin-"))
         || directory.join("plugin.wasm").exists()
-        || directory.join("yapfast-plugin.json").exists()
+        || directory.join("yapfast-plugin.toml").exists()
     {
         let _ = std::fs::remove_dir_all(directory);
     }
@@ -472,15 +472,17 @@ mod tests {
             path: "plugins/echo".to_owned(),
             reference: "main".to_owned(),
             rev: "0".repeat(40),
-            manifest: r#"{
-                "api": 1,
-                "id": "dev.local.echo",
-                "name": "Echo",
-                "version": "0.1.0",
-                "wasm": "plugin.wasm",
-                "limits": { "memory_pages": 64 },
-                "permissions": { "capabilities": ["messages.read"], "network": ["api.example.com"] }
-            }"#
+            manifest: r#"api = 1
+id = "dev.local.echo"
+name = "Echo"
+version = "0.1.0"
+wasm = "plugin.wasm"
+limits = { memory_pages = 64 }
+
+[permissions]
+capabilities = ["messages.read"]
+network = ["api.example.com"]
+"#
             .to_owned(),
             module: Some(vec![0, 97, 115, 109]),
             icon: None,
@@ -503,7 +505,7 @@ mod tests {
     #[test]
     fn a_manifest_that_makes_no_sense_does_not_panic_the_review() {
         let fetched = Fetched {
-            manifest: "{".to_owned(),
+            manifest: "not =".to_owned(),
             ..Fetched {
                 id: yapfast_plugin_api::PluginId::parse("dev.local.echo").expect("a plugin id"),
                 source: "https://example.org/x".to_owned(),

@@ -19,7 +19,7 @@ outside or the close button.
 Its state lives only while it's open, and closing it lets go of
 the theme being edited, the camera being tried, the gate's meter and the
 recording. Each change is kept at once in
-`layout.json` under its own key (`prefs.rs` and
+`layout.toml` under its own key (`prefs.rs` and
 `voice_prefs.rs` read them) and handed to the core.
 
 ## Streamer mode
@@ -170,13 +170,13 @@ place leads to the page and no further.
   Escape, pressed first, stops without changing anything; the page records
   keys only, not mouse buttons (a bound Mouse 4 or 5 is still heard). Each key is kept as its scan code, its name
   and its keysym, and the keybinds are kept in
-  `layout.json` as `keybinds`. While one records, keybinds rest (the root
+  `layout.toml` as `keybinds`. While one records, keybinds rest (the root
   crate's `pause`). The root crate's watcher watches push to talk's and
   the page's as one list, started again as they change; a toggle's press
   comes as a message and mutes, deafens or switches the input mode as
   its button does. [Keybinds](../keybinds.md) has the rest.
   Default keybinds follows, as Discord's list (the groups in
-  `assets/keybinds/default.json`, its words and order, keeping those the
+  `assets/keybinds/default.toml`, its words and order, keeping those the
   app has): the shortcut-list key in a card of
   its own, then Messages, Navigation, Chat, Voice and Video, and
   Miscellaneous. Each group is a card of rows, labels on
@@ -203,7 +203,7 @@ place leads to the page and no further.
 - Language & Time follows the system language
   until the user picks a [language](../i18n.md). Choosing System language
   restores that default. Time format offers Auto, 12-hour and 24-hour.
-  Auto is the default when `twelve_hour_clock` is unset in `layout.json`.
+  Auto is the default when `twelve_hour_clock` is unset in `layout.toml`.
   It reads the system's format once: GNOME's `clock-format` or
   Cinnamon's `clock-use-24h`, else the locale's time format on Linux, the
   user locale's short time on Windows and macOS. A Show seconds switch
@@ -276,7 +276,7 @@ place leads to the page and no further.
   joining a call, as Discord Drover does (the packets in hex, a packet of
   the person's own, and the wait, applying from the next call), and a
   proxy for Discord's HTTPS, WebSockets and captchas (`http://`,
-  `socks5://` or `socks5h://`, kept as `network` in `layout.json`), which
+  `socks5://` or `socks5h://`, kept as `network` in `layout.toml`), which
   takes a restart and shows Restart Yapfast until then; see
   [Voice](../discord/voice.md) and [linking](../discord/README.md#account-linking).
   Developer has Developer Mode, Open Discord links in Yapfast (outside
@@ -305,7 +305,7 @@ place leads to the page and no further.
   their font; each file is listed with the faces it gave and a Remove, a file
   that isn't a font is left out with the reason under the list, and Reset to
   default goes back to the default font. The paths are kept as `ui_font_files` in
-  `layout.json` and loaded at startup. The Font smoothing list offers None, Grayscale
+  `layout.toml` and loaded at startup. The Font smoothing list offers None, Grayscale
   (the default) and Subpixel. Changes take effect after restarting Yapfast.
   Subpixel samples each colour a third of a pixel apart in RGB order, for
   panels with red, green and blue stripes left to right. It works in
@@ -386,6 +386,6 @@ place leads to the page and no further.
 
 A setting that came with an update has a NEW tag after its name, and its
 page's row in the list one too, until Settings leaves that page; what was
-seen is kept in `layout.json` (`seen_new`), with the version a fresh
+seen is kept in `layout.toml` (`seen_new`), with the version a fresh
 install has met (`first_version`). Which settings are tagged and when one
 is new is the core's (`yapfast_core::new_tags`).

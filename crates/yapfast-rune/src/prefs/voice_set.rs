@@ -1,5 +1,5 @@
 //! Voice & Video's settings as their controls change them: each kept in
-//! `layout.json` under the iced window's key and told to the core at once,
+//! `layout.toml` under the iced window's key and told to the core at once,
 //! as [`crate::voice_prefs::VoicePrefs::apply`] does as the window opens.
 
 use yapfast_core::{

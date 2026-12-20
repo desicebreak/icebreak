@@ -720,23 +720,37 @@ mod tests {
 
     fn theme(content: &str) -> Result<Package, Error> {
         Package::parse(&format!(
-            r#"{{ "theme_api": 1, "id": "com.example.own", "name": "Own", "version": "1.0.0",
-                "content": {content},
-                "variants": {{ "dark": {{ "base": "yap" }} }} }}"#
+            "theme_api = 1\nid = \"com.example.own\"\nname = \"Own\"\nversion = \"1.0.0\"\n\n[content]\n{content}\n\n[variants.dark]\nbase = \"yap\"\n"
         ))
     }
 
     #[test]
     fn reads_every_content_field() {
         let package = theme(
-            r##"{
-                "media": { "duotone": { "dark": "#03110a", "light": "#5cff85" } },
-                "avatars": { "shape": { "rounded": 6 }, "decorations": "hide", "ring": { "colour": "#5cff85", "width": 2 } },
-                "names": { "colours": "clamp", "colour": "#5cff85", "saturation": [0.2, 0.5], "lightness": [0.6, 0.8],
-                           "styles": "theme", "nameplates": "tint" },
-                "profiles": { "themes": "theme", "effects": "hide" },
-                "embeds": "theme", "activity": "theme"
-            }"##,
+            r##"embeds = "theme"
+activity = "theme"
+
+[content.media.duotone]
+dark = "#03110a"
+light = "#5cff85"
+
+[content.avatars]
+shape = { rounded = 6 }
+decorations = "hide"
+ring = { colour = "#5cff85", width = 2 }
+
+[content.names]
+colours = "clamp"
+colour = "#5cff85"
+saturation = [0.2, 0.5]
+lightness = [0.6, 0.8]
+styles = "theme"
+nameplates = "tint"
+
+[content.profiles]
+themes = "theme"
+effects = "hide"
+"##,
         )
         .unwrap();
         assert!(package.notes.is_empty(), "{:?}", package.notes);
@@ -770,27 +784,27 @@ mod tests {
 
     #[test]
     fn short_forms_and_stock() {
-        let package = theme(r#"{ "media": "mono", "avatars": { "shape": "square" } }"#).unwrap();
+        let package = theme("media = \"mono\"\navatars = { shape = \"square\" }").unwrap();
         let content = package.resolve(Mode::Dark).unwrap().content;
         assert_eq!(content.media, Media::Mono);
         assert_eq!(content.avatars.shape, AvatarShape::Square);
-        let tint = theme(r##"{ "media": { "tint": { "colour": "#ff0000" } } }"##).unwrap();
+        let tint = theme("media = { tint = { colour = \"#ff0000\" } }").unwrap();
         assert!(matches!(
             tint.resolve(Mode::Dark).unwrap().content.media,
             Media::Tint { amount, .. } if amount == 0.35
         ));
-        let stock = theme("{}").unwrap();
+        let stock = theme("").unwrap();
         assert!(stock.resolve(Mode::Dark).unwrap().content.is_stock());
     }
 
     #[test]
     fn refuses_values_out_of_their_lists() {
-        assert!(theme(r#"{ "media": "sepia" }"#).is_err());
-        assert!(theme(r#"{ "avatars": { "shape": "hexagon" } }"#).is_err());
-        assert!(theme(r#"{ "avatars": { "shape": { "rounded": 99 } } }"#).is_err());
-        assert!(theme(r#"{ "names": { "lightness": [0.9, 0.1] } }"#).is_err());
-        assert!(theme(r#"{ "embeds": "loud" }"#).is_err());
-        let noted = theme(r#"{ "sparkle": true }"#).unwrap();
+        assert!(theme("media = \"sepia\"").is_err());
+        assert!(theme("avatars = { shape = \"hexagon\" }").is_err());
+        assert!(theme("avatars = { shape = { rounded = 99 } }").is_err());
+        assert!(theme("names = { lightness = [0.9, 0.1] }").is_err());
+        assert!(theme("embeds = \"loud\"").is_err());
+        let noted = theme("sparkle = true").unwrap();
         assert!(
             noted
                 .notes
@@ -801,7 +815,7 @@ mod tests {
 
     fn green() -> Dither {
         match theme(
-            r##"{ "media": { "dither": { "palette": ["#B8FFC8", "#020A04", "#2F8A4A"], "matrix": 2 } } }"##,
+            r##"media = { dither = { palette = ["#B8FFC8", "#020A04", "#2F8A4A"], matrix = 2 } }"##,
         )
         .unwrap()
         .resolve(Mode::Dark)
@@ -820,7 +834,7 @@ mod tests {
         assert_eq!(dither.palette(), [0xff020a04, 0xff2f8a4a, 0xffb8ffc8]);
         assert_eq!((dither.matrix, dither.scale), (2, 1));
         let stock =
-            theme(r##"{ "media": { "dither": { "palette": ["#000000", "#ffffff"] } } }"##).unwrap();
+            theme(r##"media = { dither = { palette = ["#000000", "#ffffff"] } }"##).unwrap();
         assert!(matches!(
             stock.resolve(Mode::Dark).unwrap().content.media,
             Media::Dither(Dither {
@@ -839,24 +853,18 @@ mod tests {
                 .unwrap()
                 .contains("dither pictures")
         );
-        assert!(theme(r##"{ "media": { "dither": { "palette": ["#000000"] } } }"##).is_err());
+        assert!(theme(r##"media = { dither = { palette = ["#000000"] } }"##).is_err());
         assert!(
-            theme(
-                r##"{ "media": { "dither": { "palette": ["#000000", "#ffffff"], "matrix": 3 } } }"##
-            )
-            .is_err()
+            theme(r##"media = { dither = { palette = ["#000000", "#ffffff"], matrix = 3 } }"##)
+                .is_err()
         );
         assert!(
-            theme(
-                r##"{ "media": { "dither": { "palette": ["#000000", "#ffffff"], "scale": 9 } } }"##
-            )
-            .is_err()
+            theme(r##"media = { dither = { palette = ["#000000", "#ffffff"], scale = 9 } }"##)
+                .is_err()
         );
         assert!(
-            theme(
-                r##"{ "media": { "dither": { "palette": ["#000000", "#ffffff"], "glow": 1 } } }"##
-            )
-            .is_err()
+            theme(r##"media = { dither = { palette = ["#000000", "#ffffff"], glow = 1 } }"##)
+                .is_err()
         );
     }
 
@@ -902,9 +910,18 @@ mod tests {
     #[test]
     fn reads_illuminated_initials() {
         let package = theme(
-            r##"{ "avatars": { "mode": "initial", "initial": { "font": "names", "colour": "#9e263b",
-                  "size": 0.9, "ground": "#09090b", "border": { "colour": "#29252a" }, "hover": "initial",
-                  "members": true } } }"##,
+            r##"[content.avatars]
+mode = "initial"
+
+[content.avatars.initial]
+font = "names"
+colour = "#9e263b"
+size = 0.9
+ground = "#09090b"
+border = { colour = "#29252a" }
+hover = "initial"
+members = true
+"##,
         )
         .unwrap();
         assert!(package.notes.is_empty(), "{:?}", package.notes);
@@ -915,12 +932,12 @@ mod tests {
         assert_eq!(initials.border, Some((0xff29252a, 1.0)));
         assert!(!initials.reveal && initials.members);
         assert!(content.phrase().unwrap().contains("illuminated initials"));
-        let plain = theme(r#"{ "avatars": { "mode": "initial" } }"#).unwrap();
+        let plain = theme("avatars = { mode = \"initial\" }").unwrap();
         let initials = plain.resolve(Mode::Dark).unwrap().content.avatars.initials;
         assert_eq!(initials, Some(Initials::default()));
-        assert!(theme(r#"{ "avatars": { "mode": "letters" } }"#).is_err());
-        assert!(theme(r#"{ "avatars": { "initial": { "size": 3 } } }"#).is_err());
-        assert!(theme(r#"{ "avatars": { "initial": { "font": "fraktur.ttf" } } }"#).is_err());
+        assert!(theme("avatars = { mode = \"letters\" }").is_err());
+        assert!(theme("avatars = { initial = { size = 3 } }").is_err());
+        assert!(theme("avatars = { initial = { font = \"fraktur.ttf\" } }").is_err());
         assert_eq!(initial_letter("bob"), Some("B".into()));
         assert_eq!(initial_letter("  élodie"), Some("É".into()));
         assert_eq!(initial_letter("Ωmega"), Some("Ω".into()));

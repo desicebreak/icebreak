@@ -22,10 +22,10 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use yapfast_plugin_api::PluginId;
 
-use crate::json_file::write_atomically;
+use crate::toml_file::write_atomically;
 
 /// The file's name, in the plugins directory.
-const FILE: &str = "scopes.json";
+const FILE: &str = "scopes.toml";
 
 /// The shape this build writes.
 const VERSION: u32 = 1;
@@ -223,18 +223,18 @@ struct Stored {
 }
 
 impl Scopes {
-    /// Reads `<plugins>/scopes.json`, or nothing: every plugin everywhere.
+    /// Reads `<plugins>/scopes.toml`, or nothing: every plugin everywhere.
     pub fn load(plugins: &Path) -> Scopes {
         let path = plugins.join(FILE);
-        let bytes = match std::fs::read(&path) {
-            Ok(bytes) => bytes,
+        let text = match std::fs::read_to_string(&path) {
+            Ok(text) => text,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Scopes::default(),
             Err(error) => {
                 tracing::warn!(path = %path.display(), %error, "the plugins' scopes couldn't be read; every plugin runs everywhere");
                 return Scopes::default();
             }
         };
-        match serde_json::from_slice::<Stored>(&bytes) {
+        match toml::from_str::<Stored>(&text) {
             Ok(stored) if stored.version == VERSION => Scopes {
                 scopes: stored
                     .plugins
@@ -254,15 +254,14 @@ impl Scopes {
         }
     }
 
-    /// Writes them down, replacing `scopes.json` whole.
+    /// Writes them down, replacing `scopes.toml` whole.
     pub fn save(&self, plugins: &Path) -> Result<()> {
         let stored = Stored {
             version: VERSION,
             plugins: self.scopes.clone(),
         };
-        let text =
-            serde_json::to_vec_pretty(&stored).context("could not write the scopes as JSON")?;
-        write_atomically(&plugins.join(FILE), &text)
+        let text = toml::to_string_pretty(&stored).context("could not write the scopes as TOML")?;
+        write_atomically(&plugins.join(FILE), text.as_bytes())
     }
 
     /// One plugin's scope: everywhere unless the person chose otherwise.

@@ -74,14 +74,14 @@ impl SessionStore {
     }
 
     pub fn load(&self) -> Result<Option<(Uuid, SecretStorage, SavedSession)>> {
-        let path = self.root.join("active.json");
+        let path = self.root.join("active.toml");
         reject_symlink(&path)?;
-        let bytes = match fs::read(path) {
-            Ok(bytes) => bytes,
+        let text = match fs::read_to_string(path) {
+            Ok(text) => text,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
             Err(_) => bail!("could not read session metadata"),
         };
-        let active: ActiveSession = serde_json::from_slice(&bytes)
+        let active: ActiveSession = toml::from_str(&text)
             .context("session metadata is damaged; preserve the stores before repairing it")?;
         if active.version != 1 {
             bail!("this session was written by an unsupported Yapfast version")
@@ -99,7 +99,12 @@ impl SessionStore {
                 }
             }
         };
-        let saved = serde_json::from_slice(&bytes).map_err(|_| {
+        let saved_text = std::str::from_utf8(&bytes).map_err(|_| {
+            anyhow::anyhow!(
+                "session credentials are damaged; preserve the crypto store before repairing them"
+            )
+        })?;
+        let saved = toml::from_str(saved_text).map_err(|_| {
             anyhow::anyhow!(
                 "session credentials are damaged; preserve the crypto store before repairing them"
             )
@@ -156,38 +161,36 @@ impl SessionStore {
                 )?;
             }
         }
-        atomic_write(
-            &self.sdk_path(id).join("store-key.json"),
-            &serde_json::to_vec(&ActiveSession {
-                version: 1,
-                id,
-                storage,
-            })?,
-        )
+        let meta = toml::to_string_pretty(&ActiveSession {
+            version: 1,
+            id,
+            storage,
+        })?;
+        atomic_write(&self.sdk_path(id).join("store-key.toml"), meta.as_bytes())
     }
 
     pub fn save(&self, id: Uuid, storage: SecretStorage, saved: &SavedSession) -> Result<()> {
         self.save_store_key(id, storage, &saved.passphrase)?;
-        let bytes = serde_json::to_vec(saved).context("could not encode session credentials")?;
+        let encoded =
+            toml::to_string_pretty(saved).context("could not encode session credentials")?;
+        let bytes = encoded.as_bytes();
         match storage {
-            SecretStorage::Keyring => entry(id)?.set_secret(&bytes).map_err(|_| {
+            SecretStorage::Keyring => entry(id)?.set_secret(bytes).map_err(|_| {
                 anyhow::anyhow!("could not save credentials in the OS credential store")
             })?,
             SecretStorage::PrivateFile => {
                 #[cfg(not(target_os = "linux"))]
                 bail!("private-file credentials are supported only on Linux");
                 #[cfg(target_os = "linux")]
-                atomic_write(&self.secret_path(id), &bytes)?;
+                atomic_write(&self.secret_path(id), bytes)?;
             }
         }
-        atomic_write(
-            &self.root.join("active.json"),
-            &serde_json::to_vec(&ActiveSession {
-                version: 1,
-                id,
-                storage,
-            })?,
-        )
+        let meta = toml::to_string_pretty(&ActiveSession {
+            version: 1,
+            id,
+            storage,
+        })?;
+        atomic_write(&self.root.join("active.toml"), meta.as_bytes())
     }
 
     /// Keep encrypted SDK stores. Logging out must never silently delete history keys.
@@ -206,7 +209,7 @@ impl SessionStore {
                 Err(_) => bail!("could not remove private session credentials"),
             },
         }
-        fs::remove_file(self.root.join("active.json"))
+        fs::remove_file(self.root.join("active.toml"))
             .context("could not clear active session metadata")
     }
 }
@@ -309,7 +312,7 @@ mod tests {
             },
         };
         store.save(id, SecretStorage::PrivateFile, &saved).unwrap();
-        let metadata = fs::read_to_string(store.root.join("active.json")).unwrap();
+        let metadata = fs::read_to_string(store.root.join("active.toml")).unwrap();
         assert!(!metadata.contains("test-access-token"));
         assert!(!metadata.contains("test-store-password"));
         let (_, _, restored) = store.load().unwrap().unwrap();
@@ -334,8 +337,8 @@ mod tests {
     fn damaged_metadata_never_becomes_a_new_session() {
         let dir = tempfile::tempdir().unwrap();
         let store = SessionStore::open(dir.path().join("session")).unwrap();
-        atomic_write(&store.root.join("active.json"), b"broken").unwrap();
+        atomic_write(&store.root.join("active.toml"), b"broken").unwrap();
         assert!(store.load().is_err());
-        assert_eq!(fs::read(store.root.join("active.json")).unwrap(), b"broken");
+        assert_eq!(fs::read(store.root.join("active.toml")).unwrap(), b"broken");
     }
 }

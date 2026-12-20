@@ -1,9 +1,9 @@
-//! `layout.json`'s keys that only Settings reads, by name: read where a
+//! `layout.toml`'s keys that only Settings reads, by name: read where a
 //! page draws them and written as their control changes, so they need no
 //! field of their own. The same keys and values as the iced window's.
 
 use serde::{Serialize, de::DeserializeOwned};
-use serde_json::Value;
+use toml::Value;
 
 use super::Prefs;
 

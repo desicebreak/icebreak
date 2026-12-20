@@ -1477,8 +1477,8 @@ impl std::fmt::Display for ImportError {
     }
 }
 
-/// A theme as the text of a file to share, indented so that people can read
-/// and edit it.
+/// A theme as the text of a file to share, formatted as TOML so that people
+/// can read and edit it.
 pub fn export(name: &str, base: &str, theme: &Theme, parts: &Parts) -> String {
     let shared = Shared {
         format: FILE_FORMAT.into(),
@@ -1488,19 +1488,22 @@ pub fn export(name: &str, base: &str, theme: &Theme, parts: &Parts) -> String {
         dark: Some(theme.dark),
         colours: written(theme, parts),
     };
-    let mut text = serde_json::to_string_pretty(&shared).expect("a theme serializes");
-    text.push('\n');
+    let mut text = toml::to_string_pretty(&shared).expect("a theme serializes");
+    if !text.ends_with('\n') {
+        text.push('\n');
+    }
     text
 }
 
 /// Reads a theme file. A name or colour it doesn't know is left out, and a
-/// colour it lacks takes the base's, as in `layout.json`, so that a file
+/// colour it lacks takes the base's, as in `layout.toml`, so that a file
 /// from another version of Yapfast loads.
 pub fn import(bytes: &[u8]) -> Result<Imported, ImportError> {
     if bytes.len() as u64 > FILE_LIMIT {
         return Err(ImportError::TooLarge);
     }
-    let shared: Shared = serde_json::from_slice(bytes).map_err(|_| ImportError::NotATheme)?;
+    let text = std::str::from_utf8(bytes).map_err(|_| ImportError::NotATheme)?;
+    let shared: Shared = toml::from_str(text).map_err(|_| ImportError::NotATheme)?;
     if shared.format != FILE_FORMAT {
         return Err(ImportError::NotATheme);
     }
@@ -1539,7 +1542,7 @@ fn clean_name(name: &str) -> String {
 }
 
 /// A name for a theme file to save as: the theme's name with what a file name
-/// shouldn't hold swapped for `-`, then `.yapfast-theme.json`.
+/// shouldn't hold swapped for `-`, then `.yapfast-theme.toml`.
 pub fn file_name(name: &str) -> String {
     let stem: String = name
         .chars()
@@ -1552,8 +1555,8 @@ pub fn file_name(name: &str) -> String {
         })
         .collect();
     match stem.trim().trim_matches('-') {
-        "" => "theme.yapfast-theme.json".into(),
-        stem => format!("{stem}.yapfast-theme.json"),
+        "" => "theme.yapfast-theme.toml".into(),
+        stem => format!("{stem}.yapfast-theme.toml"),
     }
 }
 
@@ -1876,8 +1879,8 @@ mod tests {
         midnight.dark = false;
         midnight.chat = parse("#11223344").unwrap();
         let text = export("Midnight", "nord", &midnight, &Parts::default());
-        assert!(text.contains("\"format\": \"yapfast-theme\""));
-        assert!(!text.contains("\"id\""), "ids are the reader's to give");
+        assert!(text.contains("format = \"yapfast-theme\""));
+        assert!(!text.contains("id ="), "ids are the reader's to give");
         let imported = import(text.as_bytes()).unwrap();
         assert_eq!(imported.name, "Midnight");
         assert_eq!(imported.base, "nord");
@@ -1914,10 +1917,17 @@ mod tests {
     fn a_theme_file_made_by_hand_or_another_version_still_loads() {
         // Colours it lacks take the base's; names and values it can't use are
         // dropped, and the unusable values counted.
-        let file = br##"{
-            "format": "yapfast-theme", "version": 1, "name": "Plum", "base": "dracula",
-            "colours": { "chat": "#2a1a3a", "from-the-future": "#ffffff", "rail": "purple" }
-        }"##;
+        let file = br##"
+format = "yapfast-theme"
+version = 1
+name = "Plum"
+base = "dracula"
+
+[colours]
+chat = "#2a1a3a"
+from-the-future = "#ffffff"
+rail = "purple"
+"##;
         let imported = import(file).unwrap();
         let dracula = find("dracula").unwrap().theme;
         assert_eq!(imported.base, "dracula");
@@ -1931,7 +1941,12 @@ mod tests {
         );
 
         // An unknown or missing base is Yap, and a missing name gets one.
-        let file = br##"{"format": "yapfast-theme", "version": 1, "base": "gone", "colours": {"chat": "#102030"}}"##;
+        let file = br##"
+format = "yapfast-theme"
+version = 1
+base = "gone"
+colours = { chat = "#102030" }
+"##;
         let imported = import(file).unwrap();
         assert_eq!(
             (imported.base, imported.name.as_str()),
@@ -1941,7 +1956,7 @@ mod tests {
         // A name loses control characters and stops at a card's width.
         let long = "x".repeat(200);
         let file = format!(
-            r##"{{"format": "yapfast-theme", "version": 1, "name": "A\u0000\nB{long}", "colours": {{"chat": "#102030"}}}}"##
+            "format = \"yapfast-theme\"\nversion = 1\nname = \"A\\u0000\\nB{long}\"\n[colours]\nchat = \"#102030\"\n"
         );
         let name = import(file.as_bytes()).unwrap().name;
         assert!(name.starts_with("AB"));
@@ -1952,45 +1967,38 @@ mod tests {
     fn a_file_that_is_not_a_theme_is_turned_away_with_a_reason() {
         use ImportError::*;
         let refused = |text: &str| import(text.as_bytes()).unwrap_err();
-        assert_eq!(refused("not json"), NotATheme);
+        assert_eq!(refused("not toml"), NotATheme);
         assert_eq!(refused("[]"), NotATheme);
         assert_eq!(
-            refused(r##"{"name": "x", "colours": {"chat": "#102030"}}"##),
+            refused("name = \"x\"\ncolours = { chat = \"#102030\" }\n"),
             NotATheme
         );
-        assert_eq!(refused(r##"{"format": "other", "version": 1}"##), NotATheme);
-        // A custom theme as layout.json keeps it is not a file to share.
+        assert_eq!(refused("format = \"other\"\nversion = 1\n"), NotATheme);
+        // A custom theme as layout.toml keeps it is not a file to share.
         assert_eq!(
             refused(
-                r##"{"id": "custom:1", "name": "x", "base": "yap", "colours": {"chat": "#102030"}}"##
+                "id = \"custom:1\"\nname = \"x\"\nbase = \"yap\"\ncolours = { chat = \"#102030\" }\n"
             ),
             NotATheme
         );
         assert_eq!(
-            refused(
-                r##"{"format": "yapfast-theme", "version": 2, "colours": {"chat": "#102030"}}"##
-            ),
+            refused("format = \"yapfast-theme\"\nversion = 2\ncolours = { chat = \"#102030\" }\n"),
             Newer
         );
         assert_eq!(
-            refused(
-                r##"{"format": "yapfast-theme", "version": 1, "colours": {"nope": "#102030"}}"##
-            ),
+            refused("format = \"yapfast-theme\"\nversion = 1\ncolours = { nope = \"#102030\" }\n"),
             Empty
         );
-        assert_eq!(
-            refused(r##"{"format": "yapfast-theme", "version": 1}"##),
-            Empty
-        );
+        assert_eq!(refused("format = \"yapfast-theme\"\nversion = 1\n"), Empty);
         let big = vec![b' '; FILE_LIMIT as usize + 1];
         assert_eq!(import(&big).unwrap_err(), TooLarge);
     }
 
     #[test]
     fn a_theme_file_is_named_after_the_theme_without_what_file_names_forbid() {
-        assert_eq!(file_name("Plum"), "Plum.yapfast-theme.json");
-        assert_eq!(file_name("a/b\\c:d*?"), "a-b-c-d.yapfast-theme.json");
-        assert_eq!(file_name("../.."), "theme.yapfast-theme.json");
-        assert_eq!(file_name("Rosé Pine"), "Rosé Pine.yapfast-theme.json");
+        assert_eq!(file_name("Plum"), "Plum.yapfast-theme.toml");
+        assert_eq!(file_name("a/b\\c:d*?"), "a-b-c-d.yapfast-theme.toml");
+        assert_eq!(file_name("../.."), "theme.yapfast-theme.toml");
+        assert_eq!(file_name("Rosé Pine"), "Rosé Pine.yapfast-theme.toml");
     }
 }

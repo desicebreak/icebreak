@@ -1702,12 +1702,10 @@ mod tests {
         // A plugin is its manifest: the module alone declares no command and
         // nothing to reach.
         std::fs::write(
-            source.path().join("yapfast-plugin.json"),
-            r#"{
-                "api": 1, "id": "local.echo", "name": "Echo", "version": "0.1.0",
-                "wasm": "echo.wasm", "limits": { "memory_pages": 64 },
-                "permissions": { "capabilities": [], "network": [] }
-            }"#,
+            source.path().join("yapfast-plugin.toml"),
+            "api = 1\nid = \"local.echo\"\nname = \"Echo\"\nversion = \"0.1.0\"\n\
+             wasm = \"echo.wasm\"\n[limits]\nmemory_pages = 64\n\
+             [permissions]\ncapabilities = []\nnetwork = []\n",
         )
         .expect("its manifest");
 
@@ -1833,17 +1831,35 @@ mod tests {
     /// A plugin whose manifest declares two settings, installed but off: the
     /// form is the manifest's, so it exists without anything running.
     fn settings_plugin() -> installing::Fetched {
-        let manifest = r#"{
-            "api": 1, "id": "local.settings", "name": "Settings", "version": "0.1.0",
-            "wasm": "plugin.wasm", "limits": { "memory_pages": 64 },
-            "permissions": { "capabilities": [], "network": [] },
-            "settings": [
-                { "key": "mode", "type": "select", "label": "When a word matches",
-                  "default": "replace", "options": ["hide", "replace"] },
-                { "key": "shortest", "type": "integer", "label": "Shortest word",
-                  "min": 1, "max": 20, "default": 3 }
-            ]
-        }"#;
+        let manifest = "\
+api = 1
+id = \"local.settings\"
+name = \"Settings\"
+version = \"0.1.0\"
+wasm = \"plugin.wasm\"
+
+[limits]
+memory_pages = 64
+
+[permissions]
+capabilities = []
+network = []
+
+[[settings]]
+key = \"mode\"
+type = \"select\"
+label = \"When a word matches\"
+default = \"replace\"
+options = [\"hide\", \"replace\"]
+
+[[settings]]
+key = \"shortest\"
+type = \"integer\"
+label = \"Shortest word\"
+min = 1
+max = 20
+default = 3
+";
         let mut fetched = fetched_plugin("local.settings", "Settings", &[]);
         fetched.manifest = manifest.to_owned();
         fetched.source = "https://codeberg.org/ada/sample".into();
@@ -2000,7 +2016,7 @@ mod tests {
                 "permissions" | "powerful" => {
                     fetched.manifest = fetched
                         .manifest
-                        .replace(r#""capabilities": []"#, r#""capabilities": ["fs.full"]"#);
+                        .replace("capabilities = []", r#"capabilities = ["fs.full"]"#);
                 }
                 "closed" => app.plugin_page.registry = None,
                 _ => unreachable!(),
@@ -2071,14 +2087,11 @@ mod tests {
                 "host" => {
                     fetched.manifest = fetched
                         .manifest
-                        .replace("\"network\":[]", "\"network\":[\"example.org\"]");
+                        .replace("network = []", r#"network = ["example.org"]"#);
                     assert_eq!(fetched.review().network, ["example.org"]);
                 }
                 "blocking" => {
-                    fetched.manifest =
-                        fetched
-                            .manifest
-                            .replacen('{', r#"{"on_failure":"block","#, 1);
+                    fetched.manifest = format!("on_failure = \"block\"\n{}", fetched.manifest);
                     assert!(fetched.review().blocks);
                 }
                 _ => {}
@@ -2262,13 +2275,12 @@ mod tests {
         .expect("a module");
         let capabilities = serde_json::json!(capabilities);
         std::fs::write(
-            source.path().join("yapfast-plugin.json"),
-            serde_json::json!({
+            source.path().join("yapfast-plugin.toml"),
+            crate::themes::package::value_to_toml(&serde_json::json!({
                 "api": 1, "id": id, "name": name, "version": "1.0.0",
                 "wasm": "plugin.wasm", "limits": { "memory_pages": 64 },
                 "permissions": { "capabilities": capabilities, "network": [] }
-            })
-            .to_string(),
+            })),
         )
         .expect("its manifest");
         let mut fetched = installing::from_folder(source.path()).expect("a plugin");
@@ -2298,21 +2310,23 @@ mod tests {
         let mut ids = Vec::new();
         for (fetched, name, listed) in plugins {
             let id = fetched.id.to_string();
-            let written = serde_json::json!({
+            let written = crate::themes::package::value_to_toml(&serde_json::json!({
                 "api": 1, "id": id, "name": name, "version": "1.0.0",
                 "repo": "https://codeberg.org/ada/sample", "path": "",
                 "rev": fetched.rev,
                 "sha256": crate::plugins::store::sha256(fetched.module.as_deref().unwrap_or_default()),
                 "source": "https://codeberg.org/ada/sample", "license": "MIT",
                 "permissions": { "capabilities": listed, "network": [] }
-            });
-            entries.push((format!("plugins/{id}.json"), written.to_string()));
+            }));
+            entries.push((format!("plugins/{id}.toml"), written));
             ids.push(id);
         }
         let catalog = crate::plugins::marketplace::Catalog::read(
             marketplace::REGISTRY,
             &"a".repeat(40),
-            &serde_json::json!({ "api": 1, "plugins": ids, "delisted": [] }).to_string(),
+            &crate::themes::package::value_to_toml(
+                &serde_json::json!({ "api": 1, "plugins": ids, "delisted": [] }),
+            ),
             &entries,
             &[],
         )
@@ -2633,9 +2647,9 @@ mod tests {
             &mut Vec::new(),
         );
         assert_eq!(app.plugins_page().plugin(id).unwrap().commit, fetched.rev);
-        let mut manifest: serde_json::Value = serde_json::from_str(&fetched.manifest).unwrap();
+        let mut manifest: serde_json::Value = toml::from_str(&fetched.manifest).unwrap();
         manifest["permissions"]["files"] = serde_json::json!({"write":true, "scope":"disk"});
-        fetched.manifest = manifest.to_string();
+        fetched.manifest = crate::themes::package::value_to_toml(&manifest);
         fetched.rev = "c".repeat(40);
         app.plugins_marketplace_fetched(
             ask(),
@@ -2682,9 +2696,9 @@ mod tests {
         assert_eq!(app.plugins_page().installed.len(), 1);
         let mut changed = original;
         changed.rev = "b".repeat(40);
-        let mut manifest: serde_json::Value = serde_json::from_str(&changed.manifest).unwrap();
+        let mut manifest: serde_json::Value = toml::from_str(&changed.manifest).unwrap();
         manifest["on_failure"] = serde_json::json!("block");
-        changed.manifest = manifest.to_string();
+        changed.manifest = crate::themes::package::value_to_toml(&manifest);
         assert!(changed.review().blocks);
         app.plugins_marketplace_fetched(ask(), changed.source.clone(), changed, &mut Vec::new());
         assert_eq!(
@@ -2720,10 +2734,10 @@ mod tests {
         crate::plugins::marketplace::Catalog::read(
             marketplace::REGISTRY,
             &"a".repeat(40),
-            r#"{ "api": 1, "plugins": ["com.example.word-filter"], "delisted": [] }"#,
+            "api = 1\nplugins = [\"com.example.word-filter\"]\ndelisted = []\n",
             &[(
-                "plugins/com.example.word-filter.json".to_owned(),
-                written.to_string(),
+                "plugins/com.example.word-filter.toml".to_owned(),
+                crate::themes::package::value_to_toml(&written),
             )],
             &icons,
         )
@@ -2751,19 +2765,21 @@ mod tests {
         rev: &str,
     ) -> crate::plugins::marketplace::Catalog {
         let id = fetched.id.to_string();
-        let written = serde_json::json!({
+        let written = crate::themes::package::value_to_toml(&serde_json::json!({
             "api": 1, "id": id, "name": "Alpha", "version": "1.0.0",
             "repo": "https://codeberg.org/ada/sample", "path": "",
             "rev": rev,
             "sha256": crate::plugins::store::sha256(fetched.module.as_deref().unwrap_or_default()),
             "source": "https://codeberg.org/ada/sample", "license": "MIT",
             "permissions": { "capabilities": ["storage"], "network": [] }
-        });
+        }));
         crate::plugins::marketplace::Catalog::read(
             marketplace::REGISTRY,
             &"a".repeat(40),
-            &serde_json::json!({ "api": 1, "plugins": [id], "delisted": [] }).to_string(),
-            &[(format!("plugins/{id}.json"), written.to_string())],
+            &crate::themes::package::value_to_toml(
+                &serde_json::json!({ "api": 1, "plugins": [id], "delisted": [] }),
+            ),
+            &[(format!("plugins/{id}.toml"), written)],
             &[],
         )
         .expect("a registry")

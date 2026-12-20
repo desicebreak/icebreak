@@ -1,0 +1,501 @@
+//! Binary media cache directories beside `discord.db`:
+//! - `discord-pictures/`: public CDN avatars, banners, icons, emoji, stickers.
+//! - `discord-previews/`: encrypted media-proxy previews of attachments/links.
+//! - `discord-gifs/`: favourite GIF thumbnails.
+//! - `discord-gif-home/`: trending GIF home thumbnails.
+//! - `discord-videos/`: active playback scratch files.
+
+use std::{
+    io::{Read, Seek, Write},
+    path::{Path, PathBuf},
+};
+
+use super::{current_key, current_login, dir, hash, sealed};
+
+/// Where on Discord's CDN the pictures Yapfast keeps live.
+const PICTURE_PATHS: [&str; 11] = [
+    "/assets/",
+    "/app-assets/",
+    "/app-icons/",
+    "/avatars/",
+    "/banners/",
+    "/embed/avatars/",
+    "/guilds/",
+    "/icons/",
+    "/media/v1/collectibles-shop/",
+    "/emojis/",
+    "/stickers/",
+];
+/// The most the kept pictures take; the least lately shown go first.
+pub(super) const PICTURES_SIZE: u64 = 64 * 1024 * 1024;
+/// The most the kept previews take; the least lately shown go first.
+pub(super) const PREVIEWS_SIZE: u64 = 192 * 1024 * 1024;
+/// The most the favourite GIFs' thumbnails take; the least lately shown go
+/// first. A start fetches ahead no further than [`prune`] brings them down to,
+/// so it doesn't fetch again what pruning just let go.
+pub(super) const GIFS_SIZE: u64 = 200 * 1024 * 1024;
+/// Downloads larger than this aren't kept, such as a file being saved.
+const LARGEST_PICTURE: usize = 8 * 1024 * 1024;
+
+pub(super) fn pictures() -> Option<PathBuf> {
+    Some(dir()?.join("discord-pictures"))
+}
+
+pub(super) fn previews() -> Option<PathBuf> {
+    Some(dir()?.join("discord-previews"))
+}
+
+pub(super) fn gifs() -> Option<PathBuf> {
+    Some(dir()?.join("discord-gifs"))
+}
+
+pub(super) fn gif_home() -> Option<PathBuf> {
+    Some(dir()?.join("discord-gif-home"))
+}
+
+/// Where a video downloads while it plays, on disk rather than in memory,
+/// as the temporary directory may be. The file goes when playing stops.
+pub fn videos() -> Option<PathBuf> {
+    Some(dir()?.join("discord-videos"))
+}
+
+/// How many pictures this login has kept, for telling a start that has never
+/// shown one from one whose cache was filled before.
+pub fn pictures_kept() -> usize {
+    pictures().map(|folder| kept_in(&folder)).unwrap_or(0)
+}
+
+fn kept_in(folder: &Path) -> usize {
+    std::fs::read_dir(folder)
+        .map(|entries| entries.filter_map(Result::ok).count())
+        .unwrap_or(0)
+}
+
+fn gif_file(url: &str) -> Option<PathBuf> {
+    Some(gifs()?.join(hash(url)))
+}
+
+/// The thumbnail kept of the favourite GIF whose picture is at `url`.
+pub fn kept_gif(url: &str) -> Option<PathBuf> {
+    let file = gif_file(url).filter(|file| file.is_file())?;
+    touch(&file);
+    Some(file)
+}
+
+/// Whether a thumbnail is kept of the favourite GIF whose picture is at `url`,
+/// without counting as showing it.
+pub fn has_gif(url: &str) -> bool {
+    gif_file(url).is_some_and(|file| file.is_file())
+}
+
+/// Remembers that a start shouldn't ask for the favourite GIF at `url` again,
+/// being too large to fetch ahead or gone.
+pub fn skip_gif_ahead(url: &str) {
+    if let Some(file) = gif_file(url) {
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create(true).truncate(true);
+        let _ = open_in_folder(&options, &file.with_extension("skip"));
+    }
+}
+
+/// Whether [`skip_gif_ahead`] remembers the favourite GIF at `url`.
+pub fn gif_ahead_skipped(url: &str) -> bool {
+    gif_file(url).is_some_and(|file| file.with_extension("skip").is_file())
+}
+
+/// How many more bytes a start may fetch ahead into `discord-gifs/`.
+pub fn gif_room() -> u64 {
+    let Some(directory) = gifs() else { return 0 };
+    let mut used = 0;
+    for_each_file(&directory, |file| {
+        used += std::fs::metadata(file).map_or(0, |metadata| metadata.len());
+    });
+    (GIFS_SIZE / 4 * 3).saturating_sub(used)
+}
+
+pub(super) fn for_each_file(directory: &Path, mut each: impl FnMut(&Path)) {
+    let Ok(entries) = std::fs::read_dir(directory) else {
+        return;
+    };
+    for entry in entries.filter_map(Result::ok) {
+        each(&entry.path());
+    }
+}
+
+pub(super) fn is_gif_download(file: &Path) -> bool {
+    file.extension()
+        .is_some_and(|extension| extension == "download")
+}
+
+/// The home's picture kept for the GIF at `url`, which a tile reads.
+pub fn kept_gif_home(url: &str) -> Option<PathBuf> {
+    let file = gif_home()?.join(hash(url));
+    file.is_file().then_some(file)
+}
+
+/// Keeps the home's picture at `url`, downloaded to `from`, as it came, for
+/// its tile to animate from.
+pub fn keep_gif_home(url: &str, from: &Path) -> Option<PathBuf> {
+    let file = gif_home()?.join(hash(url));
+    if let Some(parent) = file.parent() {
+        std::fs::create_dir_all(parent).ok()?;
+    }
+    match std::fs::rename(from, &file) {
+        Ok(()) => Some(file),
+        Err(error) => {
+            tracing::warn!(%error, "could not keep one of the home's GIFs");
+            None
+        }
+    }
+}
+
+/// Keeps the home's pictures of exactly the GIFs at `urls`.
+pub fn retain_gif_home(urls: &[String]) {
+    if let Some(directory) = gif_home() {
+        retain_gifs_in(&directory, urls);
+    }
+}
+
+/// Keeps thumbnails of no GIFs but the favourites at `urls`.
+pub fn retain_gif_thumbnails(urls: &[String]) {
+    if let Some(directory) = gifs() {
+        retain_gifs_in(&directory, urls);
+    }
+}
+
+pub(super) fn retain_gifs_in(directory: &Path, urls: &[String]) {
+    let keep: std::collections::HashSet<PathBuf> =
+        urls.iter().map(|url| directory.join(hash(url))).collect();
+    for_each_file(directory, |file| {
+        if !keep.contains(&file.with_extension("")) && !is_gif_download(file) {
+            let _ = std::fs::remove_file(file);
+        }
+    });
+}
+
+/// A new file to download the picture at `url` into, before it becomes the
+/// favourite's thumbnail or makes one.
+pub fn gif_download(url: &str) -> Option<(PathBuf, std::fs::File)> {
+    static DOWNLOADS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let number = DOWNLOADS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let file = gif_file(url)?.with_extension(format!("{number}.download"));
+    std::fs::create_dir_all(file.parent()?).ok()?;
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true).write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let opened = options.open(&file).ok()?;
+    Some((file, opened))
+}
+
+/// Keeps `thumbnail` as the favourite's at `url`.
+pub fn keep_gif(url: &str, thumbnail: KeptGif<'_>) -> Option<PathBuf> {
+    let file = gif_file(url)?;
+    let kept = match thumbnail {
+        KeptGif::File(from) => std::fs::rename(from, &file).map_err(anyhow::Error::from),
+        KeptGif::Bytes(data) => write_bytes(&file, data),
+    };
+    match kept {
+        Ok(()) => Some(file),
+        Err(error) => {
+            tracing::warn!(%error, "could not keep a favourite GIF's thumbnail");
+            None
+        }
+    }
+}
+
+/// A favourite GIF's thumbnail to keep.
+pub enum KeptGif<'a> {
+    File(&'a Path),
+    Bytes(&'a [u8]),
+}
+
+fn picture_file(url: &str) -> Option<KeptPicture> {
+    let (host, path) = url.split_once("://")?.1.split_once('/')?;
+    let path = format!("/{path}");
+    let proxied = host == "media.discordapp.net"
+        || host.starts_with("images-ext-") && host.ends_with(".discordapp.net")
+        || crate::client::test_server().is_some_and(|server| url.starts_with(server));
+    let public = PICTURE_PATHS.iter().any(|kept| path.starts_with(kept));
+    let name = hash(&unsigned(url));
+    if public {
+        Some(KeptPicture::Plain(pictures()?.join(name)))
+    } else if proxied {
+        Some(KeptPicture::Sealed(previews()?.join(name)))
+    } else {
+        None
+    }
+}
+
+/// Whether the picture at `url` is kept on disk, without reading it.
+pub fn picture_is_kept(url: &str) -> bool {
+    picture_file(url).is_some_and(|kept| kept.file().is_file())
+}
+
+/// A picture kept on disk: plain, or encrypted.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum KeptPicture {
+    Plain(PathBuf),
+    Sealed(PathBuf),
+}
+
+impl KeptPicture {
+    pub(super) fn file(&self) -> &Path {
+        match self {
+            Self::Plain(file) | Self::Sealed(file) => file,
+        }
+    }
+
+    /// How long the picture is, without its encryption.
+    pub fn length(&self) -> Option<u64> {
+        let size = std::fs::metadata(self.file()).ok()?.len();
+        match self {
+            Self::Plain(_) => Some(size),
+            Self::Sealed(_) => sealed::length(size),
+        }
+    }
+
+    /// The picture, read as it's needed, from wherever it seeks.
+    pub fn open(&self) -> std::io::Result<KeptReader> {
+        Ok(match self {
+            Self::Plain(file) => KeptReader::Plain(std::fs::File::open(file)?),
+            Self::Sealed(file) => KeptReader::Sealed(open_sealed_file(file)?),
+        })
+    }
+
+    fn read(&self) -> std::io::Result<Vec<u8>> {
+        match self {
+            Self::Plain(file) => std::fs::read(file),
+            Self::Sealed(file) => {
+                let mut opening = open_sealed_file(file)?;
+                let mut data = Vec::with_capacity(opening.length() as usize);
+                opening.read_to_end(&mut data)?;
+                Ok(data)
+            }
+        }
+    }
+
+    fn write(&self, data: &[u8]) -> anyhow::Result<()> {
+        match self {
+            Self::Plain(file) => {
+                let folder = file
+                    .parent()
+                    .ok_or_else(|| std::io::Error::other("missing picture directory"))?;
+                std::fs::create_dir_all(folder)?;
+                let mut partial = tempfile::NamedTempFile::new_in(folder)?;
+                partial.write_all(data)?;
+                #[cfg(not(windows))]
+                partial.persist(file)?;
+                #[cfg(windows)]
+                {
+                    let path = partial.into_temp_path().keep()?;
+                    if let Err(error) = std::fs::rename(&path, file) {
+                        let _ = std::fs::remove_file(path);
+                        return Err(error.into());
+                    }
+                }
+                Ok(())
+            }
+            Self::Sealed(file) => write_sealed_file(file, data),
+        }
+    }
+}
+
+fn open_sealed_file(file: &Path) -> std::io::Result<sealed::Opening<std::fs::File>> {
+    let denied = || std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+    let (Some(key), Some(login)) = (current_key(), current_login()) else {
+        return Err(denied());
+    };
+    let (owner, opening) = sealed::open(file, &key)?;
+    if owner != login {
+        return Err(denied());
+    }
+    Ok(opening)
+}
+
+fn write_sealed_file(file: &Path, data: &[u8]) -> anyhow::Result<()> {
+    let (Some(key), Some(login)) = (current_key(), current_login()) else {
+        return Ok(());
+    };
+    write_with(file, |writer| {
+        let mut sealing = sealed::seal(writer, &key, &login)?;
+        sealing.write_all(data)?;
+        sealing.finish()?;
+        Ok(())
+    })
+}
+
+/// A kept picture as it's read.
+pub enum KeptReader {
+    Plain(std::fs::File),
+    Sealed(sealed::Opening<std::fs::File>),
+}
+
+impl KeptReader {
+    /// How long the picture is, without its encryption.
+    pub fn length(&self) -> Option<u64> {
+        match self {
+            Self::Plain(file) => file.metadata().ok().map(|kept| kept.len()),
+            Self::Sealed(opening) => Some(opening.length()),
+        }
+    }
+}
+
+impl Read for KeptReader {
+    fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+        match self {
+            Self::Plain(file) => file.read(out),
+            Self::Sealed(opening) => opening.read(out),
+        }
+    }
+}
+
+impl Seek for KeptReader {
+    fn seek(&mut self, to: std::io::SeekFrom) -> std::io::Result<u64> {
+        match self {
+            Self::Plain(file) => file.seek(to),
+            Self::Sealed(opening) => opening.seek(to),
+        }
+    }
+}
+
+fn unsigned(url: &str) -> String {
+    let Some((address, query)) = url.split_once('?') else {
+        return url.to_owned();
+    };
+    let kept: Vec<&str> = query
+        .split('&')
+        .filter(|pair| {
+            !["ex=", "is=", "hm="]
+                .iter()
+                .any(|signed| pair.starts_with(signed))
+        })
+        .collect();
+    if kept.is_empty() {
+        address.to_owned()
+    } else {
+        format!("{address}?{}", kept.join("&"))
+    }
+}
+
+/// Opens a picture for decoding on a blocking worker, checking the
+/// length on the open file before allocating or mapping anything.
+pub fn open_picture(url: &str, limit: usize) -> Option<KeptReader> {
+    let kept = picture_file(url)?;
+    let reader = kept.open().ok()?;
+    if reader.length()? > limit as u64 {
+        return None;
+    }
+    touch(kept.file());
+    Some(reader)
+}
+
+/// The picture at `url`, if it was kept.
+pub(crate) async fn picture(url: &str) -> Option<Vec<u8>> {
+    let kept = picture_file(url)?;
+    tokio::task::spawn_blocking(move || {
+        let data = kept.read().ok()?;
+        touch(kept.file());
+        Some(data)
+    })
+    .await
+    .ok()?
+}
+
+/// The picture at `url` as it's kept, if it is.
+pub fn kept_picture(url: &str) -> Option<KeptPicture> {
+    picture_file(url).filter(|kept| kept.file().is_file())
+}
+
+/// Keeps the picture downloaded from `url`, if it's one Yapfast keeps, and
+/// gives it back; none only when keeping it panicked.
+pub(crate) async fn keep_picture(url: &str, data: Vec<u8>) -> Option<Vec<u8>> {
+    let kept = picture_file(url).filter(|_| data.len() <= LARGEST_PICTURE);
+    let Some(kept) = kept else {
+        return Some(data);
+    };
+    let (data, written) = tokio::task::spawn_blocking(move || {
+        let written = kept.write(&data);
+        (data, written)
+    })
+    .await
+    .ok()?;
+    if let Err(error) = written {
+        tracing::warn!(%error, "could not keep a Discord picture");
+    }
+    Some(data)
+}
+
+fn touch(file: &Path) {
+    if let Ok(kept) = std::fs::File::options().write(true).open(file) {
+        let _ = kept.set_modified(std::time::SystemTime::now());
+    }
+}
+
+/// Deletes the least lately used files until those left take under three
+/// quarters of `size` and number under three quarters of `count`, once
+/// they pass either.
+pub(super) fn prune(directory: &Path, size: u64, count: usize) {
+    let Ok(entries) = std::fs::read_dir(directory) else {
+        return;
+    };
+    let mut kept: Vec<_> = entries
+        .filter_map(|entry| {
+            let entry = entry.ok()?;
+            let metadata = entry.metadata().ok()?;
+            Some((metadata.modified().ok()?, metadata.len(), entry.path()))
+        })
+        .collect();
+    let mut total: u64 = kept.iter().map(|(_, length, _)| length).sum();
+    let mut left = kept.len();
+    if total <= size && left <= count {
+        return;
+    }
+    kept.sort();
+    for (_, length, path) in kept {
+        if total <= size / 4 * 3 && left <= count.saturating_mul(3) / 4 {
+            break;
+        }
+        if std::fs::remove_file(path).is_ok() {
+            total -= length;
+            left -= 1;
+        }
+    }
+}
+
+pub(super) fn write_bytes(file: &Path, data: &[u8]) -> anyhow::Result<()> {
+    write_with(file, |writer| Ok(writer.write_all(data)?))
+}
+
+pub(super) fn write_with(
+    file: &Path,
+    fill: impl FnOnce(&mut std::io::BufWriter<std::fs::File>) -> anyhow::Result<()>,
+) -> anyhow::Result<()> {
+    let partial = file.with_extension("partial");
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let mut writer = std::io::BufWriter::new(open_in_folder(&options, &partial)?);
+    fill(&mut writer)?;
+    writer.flush()?;
+    drop(writer);
+    std::fs::rename(&partial, file)?;
+    Ok(())
+}
+
+/// Opens `file` with `options`, making its folder first if it's gone.
+pub(crate) fn open_in_folder(
+    options: &std::fs::OpenOptions,
+    file: &Path,
+) -> std::io::Result<std::fs::File> {
+    match options.open(file) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            if let Some(folder) = file.parent() {
+                std::fs::create_dir_all(folder)?;
+            }
+            options.open(file)
+        }
+        opened => opened,
+    }
+}

@@ -28,7 +28,7 @@ windows (`Tx::open_shared_window`, `AppHandle::open_shared_window`).
 | Server badge counts as Discord counts them (muted, unlisted, voice chats) | `rail.rs` (`marks`) | done | `rail.rs` ports iced's marks |
 | Middle click marks a server or folder read | `rail.rs` (`Event::MarkRead`) | done | |
 | Drag a server or folder to reorder it, or onto a folder (`Action::FileServer`) | `rail.rs` (`Drag`, `Destination`) | done | Rune's payload drag, `view/rail/drag.rs` |
-| Plain folder icons (`plain_folder_icons`) | `rail.rs` | done | read from `layout.json`; boost goal is `view/sidebar_top.rs` |
+| Plain folder icons (`plain_folder_icons`) | `rail.rs` | done | read from `layout.toml`; boost goal is `view/sidebar_top.rs` |
 | Plugin buttons at the rail's foot (`ui.rail`) | `rail.rs` | done | see Plugins |
 | Rail resizing by a theme, text rail, a theme's tiles, ground and foot art | `rail.rs` (`RailTiles`), `theme_art.rs` | partial | a theme's picture layers on the rail draw (`art/rail`); no rail resizing, text rail, tiles or foot art |
 | Plugin column in the rail (`plugin_column`) | `plugin_column.rs` | done | `plugins/column.rs`: folders (with faces), servers, lines and the plugin's tiles; its folders stay shut in the rail; clicks tell the plugin; a badge that isn't a number shows as an unread dot |
@@ -78,7 +78,7 @@ windows (`Tx::open_shared_window`, `AppHandle::open_shared_window`).
 | Cosmetics of others: decorations, nameplates, profile effects, frames, backgrounds, name styles, server tags, connections (`profile_effects`, …) | `looks.rs`, `profile/cosmetic.rs`, `members.rs` | partial | Rune draws badges and name colours |
 | Streamer mode's cover (names, tags, links hidden), the pill on the account card, the toast | `privacy.rs`, `privacy_notice.rs` | partial | Rune silences sounds and notifications only |
 | The DM search in the switcher (`dm_search_switcher`) | `switcher.rs` | done | `view/sidebar_top.rs`'s `search`: with the setting, the DM list's top is Discord's Find or start a conversation button (opening the quick switcher) in place of the filter field, and the list isn't filtered |
-| Search history kept across starts (`layout.json`'s `search_history`) | `search.rs` | done | read at the first frame, written when a search adds to it |
+| Search history kept across starts (`layout.toml`'s `search_history`) | `search.rs` | done | read at the first frame, written when a search adds to it |
 | Search's From filter and member search | `search_filters.rs` | done | iced's From filter suggests from the same `mention_candidates` Rune uses; there is no other member search |
 | Drag and drop of files onto the window, the aside's composer and a new thread; the hover highlight | `uploads.rs`, `drop.rs` | done | Rune's `on_drop_files`, `on_drop_hover` |
 | Search popout, Filters dialog | `search_popout.rs`, `search_filters.rs` | done | |

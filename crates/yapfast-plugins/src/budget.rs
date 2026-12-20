@@ -1,7 +1,7 @@
 //! What the person allows the helper, kept between runs.
 //!
 //! The two Advanced settings — the helper's whole memory budget and how long
-//! an instance may sit without a call — live in `budget.json` in the plugins
+//! an instance may sit without a call — live in `budget.toml` in the plugins
 //! directory, beside the lock file, so a choice made once is still there next
 //! time. The defaults are [`Limits::default`]: 2 GiB and five minutes.
 //!
@@ -18,14 +18,14 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use yapfast_plugin_api::limits::Limits;
 
-use crate::json_file::write_atomically;
+use crate::toml_file::write_atomically;
 
-/// The shape of `budget.json`. A file with another number was written by
+/// The shape of `budget.toml`. A file with another number was written by
 /// another version: its numbers are not read as if they were this one's.
 const VERSION: u32 = 1;
 
 /// The file's name, in the plugins directory.
-const FILE: &str = "budget.json";
+const FILE: &str = "budget.toml";
 
 /// The file's contents.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -46,7 +46,7 @@ impl From<Limits> for Stored {
     }
 }
 
-/// Reads `<plugins>/budget.json`, or the defaults.
+/// Reads `<plugins>/budget.toml`, or the defaults.
 ///
 /// A missing file is a fresh start and says nothing. Anything else that can't
 /// be read as what this build writes — malformed, another version, an
@@ -55,8 +55,8 @@ impl From<Limits> for Stored {
 /// the nearest rather than refused, as [`Limits::snapped`] explains.
 pub(crate) fn load(plugins: &Path) -> Limits {
     let path = plugins.join(FILE);
-    let bytes = match std::fs::read(&path) {
-        Ok(bytes) => bytes,
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Limits::default(),
         Err(error) => {
             tracing::warn!(
@@ -67,7 +67,7 @@ pub(crate) fn load(plugins: &Path) -> Limits {
             return Limits::default();
         }
     };
-    match serde_json::from_slice::<Stored>(&bytes) {
+    match toml::from_str::<Stored>(&text) {
         Ok(stored) if stored.version == VERSION => Limits {
             memory_mib: stored.memory_mib,
             idle_minutes: stored.idle_minutes,
@@ -95,14 +95,14 @@ pub(crate) fn load(plugins: &Path) -> Limits {
     }
 }
 
-/// Writes the choice down, replacing `budget.json` whole.
+/// Writes the choice down, replacing `budget.toml` whole.
 ///
 /// The caller has already [`Limits::snapped`] what it passes here: what is
 /// written is what the person chose, and reading it back gives the same pair.
 pub(crate) fn save(plugins: &Path, limits: Limits) -> Result<()> {
-    let text = serde_json::to_vec_pretty(&Stored::from(limits))
-        .context("could not write the plugins' budget as JSON")?;
-    write_atomically(&plugins.join(FILE), &text)
+    let text = toml::to_string_pretty(&Stored::from(limits))
+        .context("could not write the plugins' budget as TOML")?;
+    write_atomically(&plugins.join(FILE), text.as_bytes())
 }
 
 #[cfg(test)]
@@ -125,7 +125,7 @@ mod tests {
         let directory = tempfile::tempdir().expect("a temporary directory");
         std::fs::write(
             directory.path().join(FILE),
-            r#"{"version":1,"memory_mib":300,"idle_minutes":3}"#,
+            "version = 1\nmemory_mib = 300\nidle_minutes = 3\n",
         )
         .expect("a hand-edited file");
         assert_eq!(
@@ -143,9 +143,9 @@ mod tests {
         let directory = tempfile::tempdir().expect("a temporary directory");
         let path = directory.path().join(FILE);
         for nonsense in [
-            &b"not json at all"[..],
-            br#"{"version":99,"memory_mib":512,"idle_minutes":15}"#,
-            br#"{"version":1,"memory_mib":512,"idle_minutes":15,"extra":true}"#,
+            &b"not toml at all ="[..],
+            b"version = 99\nmemory_mib = 512\nidle_minutes = 15\n",
+            b"version = 1\nmemory_mib = 512\nidle_minutes = 15\nextra = true\n",
         ] {
             std::fs::write(&path, nonsense).expect("a file to refuse");
             assert_eq!(

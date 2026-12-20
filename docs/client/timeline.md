@@ -224,7 +224,7 @@ slash command, where one may write, is written in the composer
   members, roles and channels, a tick by those picked; a menu of one
   option sends the one clicked, one of several what changed when it
   closes, by a press outside or Escape.
-- With `collapse_long` in `layout.json`, a long message folds to its first
+- With `collapse_long` in `layout.toml`, a long message folds to its first
   lines with Show more. Rune measures the body as it is laid out (`view/fold.rs`):
   one over fifteen lines tall is cut to twelve at the next frame, Show less once it
   is shown whole.

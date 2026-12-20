@@ -181,10 +181,10 @@ mod tests {
         folder
     }
 
-    /// A save of `theme.json` with another accent.
+    /// A save of `theme.toml` with another accent.
     fn write(folder: &Path, accent: &str) {
         let text = scaffold::manifest(&new_theme(accent)).unwrap();
-        std::fs::write(folder.join("theme.json"), text).unwrap();
+        std::fs::write(folder.join("theme.toml"), text).unwrap();
     }
 
     #[test]
@@ -212,7 +212,7 @@ mod tests {
         let mut run = Run::new(false, Some(dir.path().to_owned()));
         assert!(run.start().is_some());
         std::thread::sleep(Duration::from_millis(20));
-        std::fs::write(dir.path().join("theme.json"), "not json").unwrap();
+        std::fs::write(dir.path().join("theme.toml"), "not toml = [").unwrap();
         let now = Instant::now();
         assert!(run.saved(now + EVERY * 2).is_none(), "it fails its checks");
         assert!(run.saved(now + EVERY * 4).is_none(), "and isn't read again");

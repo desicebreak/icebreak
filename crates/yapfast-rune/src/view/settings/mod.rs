@@ -1,5 +1,5 @@
 //! User Settings overlay (`Ctrl+,` or Account bar gear button).
-//! Persists window preferences to `layout.json` via `Prefs` and dispatches
+//! Persists window preferences to `layout.toml` via `Prefs` and dispatches
 //! core preference and voice-device actions immediately.
 
 mod about;

@@ -960,7 +960,7 @@ mod tests {
     #[test]
     fn keeps_a_favourites_thumbnail_as_vp9_unless_small() {
         let directory = tempfile::tempdir().unwrap();
-        yapfast_discord::cache::keep_in(directory.path().join("discord-account.json"));
+        yapfast_discord::cache::keep_in(directory.path().to_path_buf());
         let download = |url: &str, data: &[u8]| {
             let (path, mut file) = yapfast_discord::cache::gif_download(url).unwrap();
             std::io::Write::write_all(&mut file, data).unwrap();

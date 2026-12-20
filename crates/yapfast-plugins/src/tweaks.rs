@@ -242,7 +242,7 @@ mod tests {
 
     fn plugin(id: &str, tweaks: &str) -> Checked {
         let manifest = Manifest::parse(&format!(
-            r#"{{ "api": 1, "id": "com.example.{id}", "name": "{id}", "tweaks": {tweaks} }}"#
+            "api = 1\nid = \"com.example.{id}\"\nname = \"{id}\"\ntweaks = {tweaks}\n"
         ))
         .unwrap();
         check::<Sample>(&manifest)
@@ -253,7 +253,7 @@ mod tests {
         assert_eq!(Sample::POINTS[1].doc, "How many messages a group holds.");
         let checked = plugin(
             "a",
-            r#"{ "messages.attachments.mosaic": false, "messages.group.size": 50, "messages.nope": 1, "messages.group.size2": true }"#,
+            r#"{ "messages.attachments.mosaic" = false, "messages.group.size" = 50, "messages.nope" = 1, "messages.group.size2" = true }"#,
         );
         assert_eq!(
             checked.set,
@@ -289,7 +289,12 @@ mod tests {
         );
         // Yapfast lists no points yet, so a manifest's are refused.
         let manifest = Manifest::parse(
-            r#"{ "api": 1, "id": "com.example.a", "name": "A", "tweaks": { "messages.attachments.mosaic": false } }"#,
+            r#"
+api = 1
+id = "com.example.a"
+name = "A"
+tweaks = { "messages.attachments.mosaic" = false }
+"#,
         )
         .unwrap();
         let checked = check::<Tweaks>(&manifest);
@@ -300,11 +305,11 @@ mod tests {
 
     #[test]
     fn two_plugins_setting_a_point_differently_are_named() {
-        let first = plugin("first", r#"{ "messages.group.size": 3 }"#);
-        let agrees = plugin("agrees", r#"{ "messages.group.size": 3 }"#);
+        let first = plugin("first", r#"{ "messages.group.size" = 3 }"#);
+        let agrees = plugin("agrees", r#"{ "messages.group.size" = 3 }"#);
         let second = plugin(
             "second",
-            r#"{ "messages.group.size": 9, "messages.attachments.mosaic": false }"#,
+            r#"{ "messages.group.size" = 9, "messages.attachments.mosaic" = false }"#,
         );
         let plugins = [first, agrees, second];
         let (tweaks, conflicts) = derive::<Sample>(&plugins, &BTreeMap::new());

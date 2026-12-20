@@ -91,8 +91,8 @@ pub enum Error {
     /// An index asked for by an address that names a folder, though an index is
     /// at the repository's root.
     IndexSource,
-    /// An index that isn't JSON, or not the JSON this reads, and why.
-    IndexNotJson(String),
+    /// An index that isn't TOML, or not the TOML this reads, and why.
+    IndexNotToml(String),
     /// An index for another API version; `None` when it names none.
     IndexApi(Option<u64>),
     /// An index that lists no plugin.
@@ -148,19 +148,19 @@ impl Error {
             Error::IndexSource => {
                 "That address names a folder, but a repository's index is at its root.".into()
             }
-            Error::IndexNotJson(why) => {
-                format!("That repository's yapfast-plugins.json can't be read: {why}.")
+            Error::IndexNotToml(why) => {
+                format!("That repository's yapfast-plugins.toml can't be read: {why}.")
             }
             Error::IndexApi(Some(api)) => format!(
-                "That repository's yapfast-plugins.json is for plugin API {api}; this Yapfast \
+                "That repository's yapfast-plugins.toml is for plugin API {api}; this Yapfast \
                  reads API {API}."
             ),
             Error::IndexApi(None) => {
-                "That repository's yapfast-plugins.json doesn't name its plugin API.".into()
+                "That repository's yapfast-plugins.toml doesn't name its plugin API.".into()
             }
-            Error::IndexEmpty => "That repository's yapfast-plugins.json lists no plugins.".into(),
+            Error::IndexEmpty => "That repository's yapfast-plugins.toml lists no plugins.".into(),
             Error::IndexDuplicate(path) => {
-                format!("That repository's yapfast-plugins.json lists `{path}` twice.")
+                format!("That repository's yapfast-plugins.toml lists `{path}` twice.")
             }
         }
     }
@@ -192,7 +192,7 @@ pub fn parse(url: &str) -> Result<Spec, Error> {
     }
 }
 
-/// A repository's `yapfast-plugins.json`: the folders that hold a plugin, in the
+/// A repository's `yapfast-plugins.toml`: the folders that hold a plugin, in the
 /// order the file lists them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Index {
@@ -208,10 +208,9 @@ pub fn parse_index(source: &str, text: &str) -> Result<Index, Error> {
     if !repository.path.is_empty() {
         return Err(Error::IndexSource);
     }
-    let value: Value =
-        serde_json::from_str(text).map_err(|why| Error::IndexNotJson(why.to_string()))?;
+    let value: Value = toml::from_str(text).map_err(|why| Error::IndexNotToml(why.to_string()))?;
     let Value::Object(listed) = &value else {
-        return Err(Error::IndexNotJson("it isn't a JSON object".to_owned()));
+        return Err(Error::IndexNotToml("it isn't a TOML table".to_owned()));
     };
     // The API version first: a file written for another Yapfast may mean
     // something else by everything below it.
@@ -227,7 +226,7 @@ pub fn parse_index(source: &str, text: &str) -> Result<Index, Error> {
     let mut plugins: Vec<Spec> = Vec::with_capacity(entries.len());
     for entry in entries {
         let Some(written) = entry.as_str() else {
-            return Err(Error::IndexNotJson(
+            return Err(Error::IndexNotToml(
                 "a plugin it lists isn't a folder name".to_owned(),
             ));
         };
@@ -645,7 +644,7 @@ mod tests {
     fn reads_an_index_into_installable_folders() {
         let index = parse_index(
             REPO,
-            r#"{"api": 1, "plugins": ["plugins/word-filter", "plugins/quiet-hours"]}"#,
+            "api = 1\nplugins = [\"plugins/word-filter\", \"plugins/quiet-hours\"]\n",
         )
         .unwrap();
         assert_eq!(
@@ -663,15 +662,15 @@ mod tests {
         // An index read at a ref offers its folders at that ref.
         let pinned = parse_index(
             &format!("{REPO}@v2"),
-            r#"{"api": 1, "plugins": ["plugins/a"]}"#,
+            "api = 1\nplugins = [\"plugins/a\"]\n",
         )
         .unwrap();
         assert_eq!(pinned.plugins, [spec(REPO, Some("v2"), "plugins/a")]);
-        // Anything else in the object is the repository's own business.
+        // Anything else in the table is the repository's own business.
         assert_eq!(
             parse_index(
                 REPO,
-                r#"{"api": 1, "name": "ada's", "plugins": ["plugins/a"]}"#
+                "api = 1\nname = \"ada's\"\nplugins = [\"plugins/a\"]\n"
             )
             .unwrap(),
             Index {
@@ -683,37 +682,37 @@ mod tests {
     #[test]
     fn refuses_an_index_that_cannot_be_used() {
         let refused = |text: &str| parse_index(REPO, text).unwrap_err();
-        assert!(matches!(refused("not json"), Error::IndexNotJson(_)));
-        assert!(matches!(refused("[]"), Error::IndexNotJson(_)));
+        assert!(matches!(refused("not toml ="), Error::IndexNotToml(_)));
+        assert!(matches!(refused("[]"), Error::IndexNotToml(_)));
         assert!(matches!(
-            refused(r#"{"api": 1, "plugins": [1]}"#),
-            Error::IndexNotJson(_)
+            refused("api = 1\nplugins = [1]\n"),
+            Error::IndexNotToml(_)
         ));
         assert_eq!(
-            refused(r#"{"api": 2, "plugins": ["a"]}"#),
+            refused("api = 2\nplugins = [\"a\"]\n"),
             Error::IndexApi(Some(2))
         );
-        assert_eq!(refused(r#"{"plugins": ["a"]}"#), Error::IndexApi(None));
-        assert_eq!(refused(r#"{"api": 1}"#), Error::IndexEmpty);
-        assert_eq!(refused(r#"{"api": 1, "plugins": []}"#), Error::IndexEmpty);
-        assert_eq!(refused(r#"{"api": 1, "plugins": "a"}"#), Error::IndexEmpty);
+        assert_eq!(refused("plugins = [\"a\"]\n"), Error::IndexApi(None));
+        assert_eq!(refused("api = 1\n"), Error::IndexEmpty);
+        assert_eq!(refused("api = 1\nplugins = []\n"), Error::IndexEmpty);
+        assert_eq!(refused("api = 1\nplugins = \"a\"\n"), Error::IndexEmpty);
         assert_eq!(
-            refused(r#"{"api": 1, "plugins": ["../elsewhere"]}"#),
+            refused("api = 1\nplugins = [\"../elsewhere\"]\n"),
             Error::Path("../elsewhere".to_owned())
         );
         assert_eq!(
-            refused(r#"{"api": 1, "plugins": ["plugins/a", "plugins/a"]}"#),
+            refused("api = 1\nplugins = [\"plugins/a\", \"plugins/a\"]\n"),
             Error::IndexDuplicate("plugins/a".to_owned())
         );
         // Two spellings of one folder are one folder.
         assert_eq!(
-            refused(r#"{"api": 1, "plugins": ["plugins/a", "./plugins/a"]}"#),
+            refused("api = 1\nplugins = [\"plugins/a\", \"./plugins/a\"]\n"),
             Error::IndexDuplicate("plugins/a".to_owned())
         );
         // An index is at the repository's root, not in a folder.
         let error = parse_index(
             "https://github.com/owner/repo#path=plugins/a",
-            r#"{"api": 1, "plugins": ["plugins/a"]}"#,
+            "api = 1\nplugins = [\"plugins/a\"]\n",
         )
         .unwrap_err();
         assert_eq!(error, Error::IndexSource);
@@ -742,7 +741,7 @@ mod tests {
             Error::EmptyRef,
             Error::StrayRef,
             Error::IndexSource,
-            Error::IndexNotJson("expected value at line 1 column 1".to_owned()),
+            Error::IndexNotToml("expected value at line 1 column 1".to_owned()),
             Error::IndexApi(Some(2)),
             Error::IndexApi(None),
             Error::IndexEmpty,

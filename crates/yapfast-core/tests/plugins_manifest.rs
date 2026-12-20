@@ -30,17 +30,18 @@ fn quiet() -> PathBuf {
 
 /// The fixture's manifest, exactly as the file holds it.
 fn quiet_manifest() -> Value {
-    let path = quiet().join("yapfast-plugin.json");
+    let path = quiet().join("yapfast-plugin.toml");
     let text = std::fs::read_to_string(&path)
         .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
-    serde_json::from_str(&text).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+    toml::from_str(&text).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
 }
 
-/// The fixture's manifest with a change made to it, written back as JSON.
+/// The fixture's manifest with a change made to it, written back as TOML.
 fn changed(edit: impl FnOnce(&mut serde_json::Map<String, Value>)) -> String {
     let mut manifest = quiet_manifest();
     edit(manifest.as_object_mut().expect("a manifest is an object"));
-    serde_json::to_string_pretty(&manifest).expect("a manifest writes as JSON")
+    let toml_value = toml::Value::try_from(&manifest).expect("a manifest converts to TOML");
+    toml::to_string_pretty(&toml_value).expect("a manifest writes as TOML")
 }
 
 /// The fixture with the two button sections it doesn't have, which is the
@@ -109,7 +110,7 @@ fn a_field_nobody_knows_is_still_refused() {
         manifest.insert("width".to_owned(), json!(3));
     });
     let error = PluginManifest::parse(&outside).expect_err("`width` is no field of a manifest");
-    assert!(matches!(&error, ManifestError::Json(_)), "{error}");
+    assert!(matches!(&error, ManifestError::Toml(_)), "{error}");
     assert!(error.to_string().contains("width"), "{error}");
 
     let inside = changed(|manifest| {
@@ -184,7 +185,7 @@ fn more_buttons_than_the_interface_draws_is_refused() {
 #[test]
 fn an_install_keeps_the_sections_the_interface_draws() {
     let folder = tempfile::tempdir().expect("a folder");
-    std::fs::write(folder.path().join("yapfast-plugin.json"), with_buttons())
+    std::fs::write(folder.path().join("yapfast-plugin.toml"), with_buttons())
         .expect("its manifest");
     // The fixture names no module, so the file the person picks is the module it
     // means: the manifest is the plugin, as it is for one that only draws.
@@ -267,7 +268,7 @@ fn the_review_leaves_out_a_capability_nothing_checks() {
 #[test]
 fn the_settings_the_page_draws_are_the_settings_an_install_reads() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testing/plugins/word-filter");
-    let text = std::fs::read_to_string(folder.join("yapfast-plugin.json")).expect("the fixture");
+    let text = std::fs::read_to_string(folder.join("yapfast-plugin.toml")).expect("the fixture");
     let manifest = PluginManifest::parse(&text).expect("the documented settings shape reads");
 
     // Not vacuous: the fixture has to actually carry the fields the old parser
@@ -321,7 +322,8 @@ fn a_setting_field_nobody_knows_is_still_refused() {
         "label": "Words",
         "max_lenght": 40
     }]);
-    let text = serde_json::to_string(&manifest).expect("json");
+    let value = toml::Value::try_from(&manifest).expect("toml value");
+    let text = toml::to_string_pretty(&value).expect("toml");
     let error = PluginManifest::parse(&text).expect_err("a typo in a setting is refused");
-    assert!(matches!(error, ManifestError::Json(_)), "{error}");
+    assert!(matches!(error, ManifestError::Toml(_)), "{error}");
 }

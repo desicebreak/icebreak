@@ -4,11 +4,12 @@
 //! Everything lives under `<data>/plugins`:
 //!
 //! ```text
-//! lock.json            what is installed, and which plugins are on
-//! grants.json          what the person allowed; read by `permissions`
-//! store/<sha256>/      manifest.json and plugin.wasm, content-addressed; the
+//! lock.toml            what is installed, and which plugins are on
+//! grants.toml          what the person allowed; read by `permissions`
+//! kv.db/               every plugin's key-value storage (fjall)
+//! store/<sha256>/      manifest.toml and plugin.wasm, content-addressed; the
 //!                      current version and the one a roll back returns to
-//! data/<id>/           a plugin's storage and settings
+//! data/<id>/           a plugin's settings (`settings.toml`)
 //! cache/               the helper's compile cache; safe to delete
 //! ```
 //!
@@ -19,14 +20,15 @@
 //!
 //! Writes are the other half of what this file is for. A plugin's storage is
 //! held in memory and written once the plugin has been quiet for a moment: a
-//! plugin that saves on every message would otherwise rewrite a file per
-//! message, and the last write before a crash is worth less than the disk
-//! traffic of all of them.
+//! plugin that saves on every message would otherwise flush on every message,
+//! and the last write before a crash is worth less than the disk traffic of
+//! all of them.
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
 use anyhow::{Context, Result};
@@ -35,8 +37,12 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use yapfast_plugin_api::{PluginId, PluginManifest};
 
+use crate::kv::PluginKv;
+
 /// The file naming what is installed.
-const LOCK: &str = "lock.json";
+const LOCK: &str = "lock.toml";
+/// The manifest file inside each version directory of `store/`.
+const MANIFEST_FILE: &str = "manifest.toml";
 /// Where content-addressed plugin files sit, inside the plugin directory.
 const STORE: &str = "store";
 /// Where a module and an icon go when the manifest names neither.
@@ -44,12 +50,10 @@ const MODULE_FILE: &str = "plugin.wasm";
 const ICON_FILE: &str = "icon.png";
 /// Where a version's assets go, one file per name the manifest gives.
 const ASSETS: &str = "assets";
-/// Where a plugin's storage and settings sit, inside the plugin directory.
+/// Where a plugin's settings sit, inside the plugin directory.
 const DATA: &str = "data";
-/// One plugin's key-value store.
-const STORAGE: &str = "storage.json";
 /// One plugin's settings, as the person set them.
-const SETTINGS: &str = "settings.json";
+const SETTINGS: &str = "settings.toml";
 
 /// How long a plugin's storage waits after its last change before it is written.
 const SAVE_DEBOUNCE: Duration = Duration::from_millis(500);
@@ -70,7 +74,7 @@ pub struct Package {
     pub reference: String,
     /// The commit, which is the pin.
     pub rev: String,
-    /// The manifest's text, written as `manifest.json`.
+    /// The manifest's text, written as `manifest.toml`.
     pub manifest: String,
     /// The module, written as `plugin.wasm`.
     pub module: Vec<u8>,
@@ -84,6 +88,8 @@ pub struct Package {
 /// The plugin directory, and the storage it has read so far.
 pub struct Store {
     root: PathBuf,
+    /// Embedded `fjall` key-value store, opened lazily on first storage use.
+    kv: Option<Arc<PluginKv>>,
     /// Storage loaded for plugins that have used it, with its byte count and
     /// whether it is waiting to be written.
     storage: BTreeMap<PluginId, Stored>,
@@ -97,9 +103,22 @@ impl Store {
     pub fn open(data_dir: &Path) -> Result<Store> {
         Ok(Store {
             root: data_dir.join("plugins"),
+            kv: None,
             storage: BTreeMap::new(),
             dirty_since: None,
         })
+    }
+
+    /// Opens (or returns the cached handle for) `<data>/plugins/kv.db`.
+    fn kv(&mut self, create: bool) -> Result<Option<Arc<PluginKv>>> {
+        if let Some(kv) = &self.kv {
+            return Ok(Some(Arc::clone(kv)));
+        }
+        let opened = crate::kv::open(&self.root, create)?;
+        if let Some(kv) = &opened {
+            self.kv = Some(Arc::clone(kv));
+        }
+        Ok(opened)
     }
 
     /// The plugin directory this store reads.
@@ -116,10 +135,10 @@ impl Store {
             .with_context(|| format!("{} isn't a lock file", path.display()))
     }
 
-    /// The lock file as JSON, which is how it is written: it is edited as JSON
-    /// rather than parsed into this module's own types and printed back, so
-    /// fields another part of the plugin system adds survive an install as well
-    /// as a toggle.
+    /// The lock file as a structured value, which is how it is edited rather
+    /// than parsed into this module's own types and printed back, so fields
+    /// another part of the plugin system adds survive an install as well as a
+    /// toggle.
     ///
     /// A version this build can't read is refused here, before anything is
     /// written to it.
@@ -134,7 +153,7 @@ impl Store {
                 return Err(error).with_context(|| format!("could not read {}", path.display()));
             }
         };
-        let lock: Value = serde_json::from_str(&text)
+        let lock: Value = toml::from_str(&text)
             .with_context(|| format!("{} isn't a lock file", path.display()))?;
         let version = lock.get("version").and_then(Value::as_u64).unwrap_or(0);
         if version > u64::from(LOCK_VERSION) {
@@ -147,7 +166,7 @@ impl Store {
         Ok(lock)
     }
 
-    /// Writes a checked package into `store/` and `lock.json`: the current
+    /// Writes a checked package into `store/` and `lock.toml`: the current
     /// version becomes the previous one, which Roll back returns to, and the
     /// one before that is dropped.
     pub fn install(&mut self, package: &Package) -> Result<()> {
@@ -286,7 +305,7 @@ impl Store {
     }
 
     /// Removes a plugin's files and its lock entry; `delete_data` also removes
-    /// `data/<id>/`, its storage and settings.
+    /// `data/<id>/` (its settings) and its stored key-value entries.
     pub fn uninstall(&mut self, plugin: &PluginId, delete_data: bool) -> Result<()> {
         let mut lock = self.lock_json()?;
         let before = lock_dirs(&self.root, &lock);
@@ -302,8 +321,11 @@ impl Store {
         self.prune(&before, &lock);
         if delete_data {
             remove_all(&self.data_dir(plugin))?;
+            if let Some(kv) = self.kv(false)? {
+                kv.delete_plugin(plugin)?;
+            }
             // Storage read into memory goes too, or the next flush would write
-            // it back into the directory that was just removed.
+            // it back into the store that was just cleared.
             self.storage.remove(plugin);
         }
         Ok(())
@@ -313,8 +335,8 @@ impl Store {
     /// the new ones.
     fn write_lock(&self, lock: &Value) -> Result<()> {
         let path = self.root.join(LOCK);
-        let text = serde_json::to_vec_pretty(lock).context("could not write the lock file")?;
-        write_atomically(&path, &text)
+        let text = toml::to_string_pretty(lock).context("could not write the lock file")?;
+        write_atomically(&path, text.as_bytes())
     }
 
     /// Writes one version's files, addressed by the module's digest, in a
@@ -330,10 +352,10 @@ impl Store {
             .with_context(|| format!("could not create {}", store.display()))?;
         let directory = store.join(address);
         // At the names its manifest gives them, not names of this side's
-        // choosing: `module` reads `manifest.wasm` beside `manifest.json`, so a
+        // choosing: `module` reads `manifest.wasm` beside `manifest.toml`, so a
         // plugin whose module is `ping.wasm` has to find a `ping.wasm` there.
         let (module_name, icon_name) = names(package);
-        if directory.join("manifest.json").is_file()
+        if directory.join(MANIFEST_FILE).is_file()
             && directory.join(&module_name).is_file()
             && (package.icon.is_none() || directory.join(&icon_name).is_file())
             && package
@@ -354,10 +376,7 @@ impl Store {
         remove_all(&temporary)?;
         fs::create_dir_all(&temporary)
             .with_context(|| format!("could not create {}", temporary.display()))?;
-        write_file(
-            &temporary.join("manifest.json"),
-            package.manifest.as_bytes(),
-        )?;
+        write_file(&temporary.join(MANIFEST_FILE), package.manifest.as_bytes())?;
         if let Some(parent) = temporary.join(&module_name).parent() {
             fs::create_dir_all(parent)
                 .with_context(|| format!("could not create {}", parent.display()))?;
@@ -412,14 +431,15 @@ impl Store {
     /// Records that a plugin is on or off, leaving the rest of the lock file's
     /// text alone.
     ///
-    /// The lock file is written by whatever installs plugins, so it is edited as
-    /// JSON rather than parsed into this module's own types and printed back:
-    /// fields another part of the plugin system adds must survive a toggle.
+    /// The lock file is written by whatever installs plugins, so it is edited
+    /// structurally rather than parsed into this module's own types and printed
+    /// back: fields another part of the plugin system adds must survive a
+    /// toggle.
     pub fn set_enabled(&self, plugin: &PluginId, enabled: bool) -> Result<()> {
         let path = self.root.join(LOCK);
         let text = fs::read_to_string(&path)
             .with_context(|| format!("could not read {}", path.display()))?;
-        let mut lock: Value = serde_json::from_str(&text)
+        let mut lock: Value = toml::from_str(&text)
             .with_context(|| format!("{} isn't a lock file", path.display()))?;
         let entry = lock
             .get_mut("plugins")
@@ -428,11 +448,11 @@ impl Store {
             .and_then(Value::as_object_mut)
             .with_context(|| format!("{} isn't in the lock file", plugin))?;
         entry.insert("enabled".to_owned(), Value::Bool(enabled));
-        let text = serde_json::to_vec_pretty(&lock).context("could not write the lock file")?;
-        write_atomically(&path, &text)
+        let text = toml::to_string_pretty(&lock).context("could not write the lock file")?;
+        write_atomically(&path, text.as_bytes())
     }
 
-    /// Edits the lock file as JSON and writes it back in one step, leaving
+    /// Edits the lock file structurally and writes it back in one step, leaving
     /// every field `edit` doesn't touch as it was: how safe mode keeps what it
     /// remembers beside what is installed. A missing file is an empty lock, and
     /// one `edit` leaves unchanged isn't written at all.
@@ -443,11 +463,11 @@ impl Store {
         if lock == before {
             return Ok(());
         }
-        let text = serde_json::to_vec_pretty(&lock).context("could not write the lock file")?;
-        write_atomically(&self.root.join(LOCK), &text)
+        let text = toml::to_string_pretty(&lock).context("could not write the lock file")?;
+        write_atomically(&self.root.join(LOCK), text.as_bytes())
     }
 
-    /// The lock file as JSON, for safe mode's reads (`edit_lock` writes).
+    /// The lock file as a structured value, for safe mode's reads (`edit_lock` writes).
     pub(crate) fn lock_value(&self) -> Result<Value> {
         self.lock_json()
     }
@@ -526,7 +546,7 @@ impl Store {
         let directory = self
             .store_dir(entry)
             .context("its files are missing from the plugin store")?;
-        let path = directory.join("manifest.json");
+        let path = directory.join(MANIFEST_FILE);
         fs::read_to_string(&path).with_context(|| format!("could not read {}", path.display()))
     }
 
@@ -546,7 +566,7 @@ impl Store {
             .into_iter()
             .filter(|sha| !sha.is_empty())
             .map(|sha| self.root.join(STORE).join(sha.to_ascii_lowercase()))
-            .find(|directory| directory.join("manifest.json").is_file())
+            .find(|directory| directory.join(MANIFEST_FILE).is_file())
     }
 
     /// The verified module a lock entry and its manifest describe.
@@ -695,14 +715,27 @@ impl Store {
         }
         let path = self.data_dir(plugin).join(SETTINGS);
         // What was saved and isn't written yet is the setting already.
-        let held = crate::settings::pending(&path);
-        let read = match &held {
-            Some(held) => Ok(held.to_string()),
-            None => fs::read_to_string(&path),
+        let loaded = if let Some(held) = crate::settings::pending(&path) {
+            Some(held)
+        } else {
+            match fs::read_to_string(&path) {
+                Ok(text) => match toml::from_str::<Value>(&text) {
+                    Ok(value) => Some(value),
+                    Err(error) => {
+                        tracing::warn!(%plugin, %error, "the settings file isn't TOML");
+                        None
+                    }
+                },
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+                Err(error) => {
+                    tracing::warn!(%plugin, %error, "could not read the settings file");
+                    None
+                }
+            }
         };
-        match read {
-            Ok(text) => match serde_json::from_str::<Value>(&text) {
-                Ok(Value::Object(set)) => {
+        if let Some(value) = loaded {
+            match value {
+                Value::Object(set) => {
                     for (key, value) in set {
                         // Only settings the manifest declares: the file belongs
                         // to the page, and a plugin asking for a key it never
@@ -712,11 +745,8 @@ impl Store {
                         }
                     }
                 }
-                Ok(_) => tracing::warn!(%plugin, "the settings file isn't an object"),
-                Err(error) => tracing::warn!(%plugin, %error, "the settings file isn't JSON"),
-            },
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => tracing::warn!(%plugin, %error, "could not read the settings file"),
+                _ => tracing::warn!(%plugin, "the settings file isn't a table"),
+            }
         }
         Value::Object(settings)
     }
@@ -745,21 +775,23 @@ impl Store {
     /// Writes every plugin's storage that changed, now.
     pub fn flush(&mut self) {
         self.dirty_since = None;
-        let root = self.root.clone();
+        if !self.storage.values().any(|stored| stored.dirty) {
+            return;
+        }
+        let kv = match self.kv(true) {
+            Ok(Some(kv)) => kv,
+            Ok(None) => return,
+            Err(error) => {
+                tracing::warn!(%error, "could not open the plugin storage database");
+                return;
+            }
+        };
         for (plugin, stored) in &mut self.storage {
             if !stored.dirty {
                 continue;
             }
-            let path = root.join(DATA).join(plugin.as_str()).join(STORAGE);
-            let text = match serde_json::to_vec(&stored.values) {
-                Ok(text) => text,
-                Err(error) => {
-                    tracing::warn!(%plugin, %error, "could not serialize a plugin's storage");
-                    continue;
-                }
-            };
-            match write_atomically(&path, &text) {
-                // Marked clean only once the bytes are on disk, so a failed
+            match kv.save_plugin(plugin, &stored.values) {
+                // Marked clean only once the batch is committed, so a failed
                 // write is tried again on the next flush rather than lost.
                 Ok(()) => stored.dirty = false,
                 Err(error) => tracing::warn!(%plugin, %error, "could not save a plugin's storage"),
@@ -767,8 +799,7 @@ impl Store {
         }
     }
 
-    /// Where a plugin's storage and settings sit.
-    /// Where `lock.json` is, for a reader that checks whether it changed
+    /// Where `lock.toml` is, for a reader that checks whether it changed
     /// before reading it again.
     pub fn lock_path(&self) -> PathBuf {
         self.root.join(LOCK)
@@ -785,27 +816,23 @@ impl Store {
 
     /// A plugin's storage, read from disk the first time it is asked for.
     fn stored(&mut self, plugin: &PluginId) -> &mut Stored {
-        let root = self.root.clone();
-        self.storage.entry(plugin.clone()).or_insert_with(|| {
-            let path = root.join(DATA).join(plugin.as_str()).join(STORAGE);
+        if !self.storage.contains_key(plugin) {
             let mut stored = Stored::default();
-            match fs::read_to_string(&path) {
-                Ok(text) => match serde_json::from_str::<BTreeMap<String, Value>>(&text) {
+            match self.kv(false) {
+                Ok(Some(kv)) => match kv.load_plugin(plugin) {
                     Ok(values) => stored = Stored::new(values),
                     Err(error) => {
-                        // A file that isn't a map is left on disk untouched and
-                        // treated as empty: rewriting it would destroy whatever
-                        // it was.
-                        tracing::warn!(%plugin, %error, path = %path.display(), "a plugin's storage isn't JSON");
+                        tracing::warn!(%plugin, %error, "could not read a plugin's storage");
                     }
                 },
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Ok(None) => {}
                 Err(error) => {
-                    tracing::warn!(%plugin, %error, path = %path.display(), "could not read a plugin's storage");
+                    tracing::warn!(%plugin, %error, "could not open the plugin storage database");
                 }
             }
-            stored
-        })
+            self.storage.insert(plugin.clone(), stored);
+        }
+        self.storage.get_mut(plugin).expect("just inserted")
     }
 }
 
@@ -1150,7 +1177,7 @@ mod tests {
             reference: "main".to_owned(),
             rev: version.to_owned(),
             manifest: format!(
-                r#"{{"api":1,"id":"{id_text}","name":"M","version":"{version}","wasm":"plugin.wasm"}}"#
+                "api = 1\nid = \"{id_text}\"\nname = \"M\"\nversion = \"{version}\"\nwasm = \"plugin.wasm\"\n"
             ),
             module: module.to_vec(),
             icon: None,
@@ -1183,7 +1210,7 @@ mod tests {
 
     /// What the lock file costs on the interface thread with a catalog's worth
     /// installed: an install, a switch and an uninstall each rewrite
-    /// `lock.json` whole, and the thread that asked waits for the write. A
+    /// `lock.toml` whole, and the thread that asked waits for the write. A
     /// measurement rather than a check, so it is ignored by default:
     ///
     /// ```sh
@@ -1211,7 +1238,7 @@ mod tests {
             println!("{what:<44} {:>8.2} ms each", each.as_secs_f64() * 1000.0);
         };
         println!(
-            "200 installs: {:.0} ms total, {:.2} ms each; lock.json is {} KiB",
+            "200 installs: {:.0} ms total, {:.2} ms each; lock.toml is {} KiB",
             installs.as_secs_f64() * 1000.0,
             installs.as_secs_f64() * 1000.0 / 200.0,
             lock >> 10
@@ -1323,7 +1350,7 @@ mod tests {
             package.module
         );
         assert_eq!(
-            fs::read_to_string(directory.join("manifest.json")).expect("the manifest"),
+            fs::read_to_string(directory.join(MANIFEST_FILE)).expect("the manifest"),
             package.manifest
         );
         assert_eq!(
@@ -1348,7 +1375,7 @@ mod tests {
         assert!(installed.previous.is_none());
 
         let text = fs::read_to_string(store.root().join(LOCK)).expect("the lock file");
-        assert!(text.contains("\"origin\": \"url\""), "{text}");
+        assert!(text.contains("origin = \"url\""), "{text}");
     }
 
     #[test]
@@ -1361,7 +1388,7 @@ mod tests {
         // What the person set sits in its data folder, which an update leaves.
         let settings = store.settings_path(&plugin);
         fs::create_dir_all(settings.parent().expect("its folder")).expect("the data folder");
-        fs::write(&settings, r#"{"shortest":3}"#).expect("a setting");
+        fs::write(&settings, "shortest = 3\n").expect("a setting");
         store
             .install(&package("com.example.roll", "2.0.0", b"module two"))
             .expect("it updates");
@@ -1373,7 +1400,7 @@ mod tests {
         );
         assert_eq!(
             fs::read_to_string(&settings).expect("the settings are still there"),
-            r#"{"shortest":3}"#,
+            "shortest = 3\n",
             "and so do the person's settings"
         );
         assert_eq!(
@@ -1465,15 +1492,28 @@ mod tests {
             .expect("it fits");
         store.flush();
         let data = store.data_dir(&plugin);
-        assert!(data.join(STORAGE).is_file());
+        fs::create_dir_all(&data).expect("a data folder");
+        fs::write(store.settings_path(&plugin), "mode = \"hide\"\n").expect("settings");
+        assert!(
+            store
+                .kv(false)
+                .expect("kv")
+                .expect("open")
+                .has_plugin(&plugin)
+        );
 
         store.uninstall(&plugin, false).expect("it uninstalls");
         assert!(versions(&store).is_empty(), "{:?}", versions(&store));
         assert!(store.lock().expect("the lock file").plugins.is_empty());
         assert!(
-            data.join(STORAGE).is_file(),
+            store
+                .kv(false)
+                .expect("kv")
+                .expect("open")
+                .has_plugin(&plugin),
             "storage and settings stay unless they are asked for"
         );
+        assert!(store.settings_path(&plugin).is_file());
 
         store
             .install(&package("com.example.remove", "1.0.0", b"module one"))
@@ -1484,7 +1524,15 @@ mod tests {
         assert!(error.to_string().contains("isn't installed"), "{error}");
 
         store.uninstall(&plugin, true).expect("it uninstalls");
-        assert!(!data.is_dir(), "its storage and settings go with it");
+        assert!(!data.is_dir(), "its settings go with it");
+        assert!(
+            !store
+                .kv(false)
+                .expect("kv")
+                .expect("open")
+                .has_plugin(&plugin),
+            "its storage goes with it"
+        );
         assert!(versions(&store).is_empty(), "{:?}", versions(&store));
     }
 
@@ -1516,8 +1564,7 @@ mod tests {
             .storage_set(&plugin, "seen", serde_json::json!(3), 4096)
             .expect("it fits");
         store.flush();
-        let storage = store.data_dir(&plugin).join(STORAGE);
-        assert!(storage.is_file());
+        assert!(store.root().join(crate::kv::DB_DIR).is_dir());
 
         let mut reopened = Store::open(directory.path()).expect("the store again");
         assert_eq!(
@@ -1580,15 +1627,15 @@ mod tests {
         fs::create_dir_all(&root).expect("the plugin directory");
         fs::write(
             root.join(LOCK),
-            r#"{"version":1,"plugins":{"com.example.lock":{"rev":"abc","origin":"url","enabled":false}}}"#,
+            "version = 1\n\n[plugins.\"com.example.lock\"]\nrev = \"abc\"\norigin = \"url\"\nenabled = false\n",
         )
         .expect("a lock file");
         store
             .set_enabled(&id("com.example.lock"), true)
             .expect("it toggles");
         let text = fs::read_to_string(root.join(LOCK)).expect("the lock file");
-        assert!(text.contains("\"enabled\": true"), "{text}");
-        assert!(text.contains("\"origin\": \"url\""), "{text}");
+        assert!(text.contains("enabled = true"), "{text}");
+        assert!(text.contains("origin = \"url\""), "{text}");
     }
 
     #[test]
@@ -1596,14 +1643,14 @@ mod tests {
         let (directory, store) = store();
         let directory = directory.path().join("plugins").join(STORE).join("aa");
         fs::create_dir_all(&directory).expect("a store directory");
-        fs::write(directory.join("manifest.json"), "{}").expect("a manifest");
+        fs::write(directory.join(MANIFEST_FILE), "").expect("a manifest");
         fs::write(directory.join("plugin.wasm"), b"not the module").expect("a module");
         let entry = LockEntry {
             wasm_sha256: "aa".to_owned(),
             ..LockEntry::default()
         };
         let manifest = PluginManifest::parse(
-            r#"{"api":1,"id":"com.example.module","name":"M","version":"1.0.0","wasm":"plugin.wasm"}"#,
+            "api = 1\nid = \"com.example.module\"\nname = \"M\"\nversion = \"1.0.0\"\nwasm = \"plugin.wasm\"\n",
         )
         .expect("a manifest");
         let error = store.module(&entry, &manifest).expect_err("a mismatch");
@@ -1617,7 +1664,7 @@ mod tests {
     fn assets_are_stored_by_name_and_checked_again_when_read() {
         let (_directory, mut store) = store();
         let mut with_assets = package("dev.local.sounds", "1.0.0", b"\0asm");
-        with_assets.manifest = r#"{"api":1,"id":"dev.local.sounds","name":"Sounds","version":"1.0.0","wasm":"plugin.wasm","assets":{"beep":"sounds/beep.wav","logo":"logo.png"}}"#.to_owned();
+        with_assets.manifest = "api = 1\nid = \"dev.local.sounds\"\nname = \"Sounds\"\nversion = \"1.0.0\"\nwasm = \"plugin.wasm\"\n\n[assets]\nbeep = \"sounds/beep.wav\"\nlogo = \"logo.png\"\n".to_owned();
         with_assets.assets = vec![
             ("beep".to_owned(), b"RIFF\0\0\0\0WAVEfmt ".to_vec()),
             ("logo".to_owned(), b"\x89PNG\r\n\x1a\nIHDR".to_vec()),
@@ -1636,7 +1683,7 @@ mod tests {
         assert_eq!(kind, yapfast_plugin_api::assets::AssetKind::Wav);
         assert_eq!(bytes, b"RIFF\0\0\0\0WAVEfmt ");
         assert!(
-            store.asset(entry, &manifest, "../lock.json").is_err(),
+            store.asset(entry, &manifest, "../lock.toml").is_err(),
             "a name is a key, never a path"
         );
         assert!(store.asset(entry, &manifest, "other").is_err());

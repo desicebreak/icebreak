@@ -1,6 +1,6 @@
 //! Settings' choices that the window applies to Rune or the desktop: the text
 //! size in chat, the font files and how glyphs are smoothed, how animated
-//! pictures play, the icons, and whether typing is shared. `layout.json`
+//! pictures play, the icons, and whether typing is shared. `layout.toml`
 //! holds them under the keys the iced window reads (`prefs/applied.rs`).
 //!
 //! Each is applied when the file's revision moves (a setting changed), once

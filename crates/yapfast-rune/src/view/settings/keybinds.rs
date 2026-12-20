@@ -100,8 +100,8 @@ struct Group {
 }
 
 static DEFAULTS: LazyLock<Keymap> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("../../../../../assets/keybinds/default.json"))
-        .expect("assets/keybinds/default.json holds the built-in keymap")
+    toml::from_str(include_str!("../../../../../assets/keybinds/default.toml"))
+        .expect("assets/keybinds/default.toml holds the built-in keymap")
 });
 
 pub(super) fn keybinds_page(w: &Window) -> El {

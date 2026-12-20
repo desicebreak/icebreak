@@ -60,15 +60,6 @@ pub fn read_key(hex: &str) -> Option<Key> {
     Some(key)
 }
 
-/// Whether `file` starts as one sealed here does. One from before Yapfast
-/// encrypted them doesn't.
-pub fn is_sealed(file: &Path) -> bool {
-    let mut start = [0; MAGIC.len()];
-    std::fs::File::open(file)
-        .and_then(|mut file| file.read_exact(&mut start))
-        .is_ok_and(|()| &start == MAGIC)
-}
-
 /// Writes what follows to `out` sealed with `key`, as `login`'s.
 pub fn seal<W: Write>(mut out: W, key: &Key, login: &str) -> std::io::Result<Sealing<W>> {
     if login.len() != LOGIN {
@@ -273,6 +264,63 @@ pub fn relabel(file: &Path, earlier: &str, login: &str) -> std::io::Result<()> {
     }
     file.seek(SeekFrom::Start(MAGIC.len() as u64))?;
     file.write_all(login.as_bytes())
+}
+
+/// Seals `data` into a byte vector with `key` for `login`.
+pub fn seal_bytes(data: &[u8], key: &Key, login: &str) -> std::io::Result<Vec<u8>> {
+    let mut sealing = seal(Vec::with_capacity(data.len() + HEADER + TAG), key, login)?;
+    sealing.write_all(data)?;
+    sealing.finish()
+}
+
+/// Returns the login hash stored in the unencrypted header of sealed `bytes`.
+pub fn owner_of_bytes(bytes: &[u8]) -> Option<&str> {
+    if bytes.len() < HEADER || &bytes[..MAGIC.len()] != MAGIC {
+        return None;
+    }
+    std::str::from_utf8(&bytes[MAGIC.len()..MAGIC.len() + LOGIN]).ok()
+}
+
+/// Opens sealed `bytes` with `key`, returning its login hash and plaintext.
+pub fn open_bytes(bytes: &[u8], key: &Key) -> std::io::Result<(String, Vec<u8>)> {
+    let invalid = |why| std::io::Error::new(std::io::ErrorKind::InvalidData, why);
+    if bytes.len() < HEADER {
+        return Err(invalid("cut short"));
+    }
+    let (magic, rest) = bytes[..HEADER].split_at(MAGIC.len());
+    let (login, prefix) = rest.split_at(LOGIN);
+    if magic != MAGIC {
+        return Err(invalid("not data Yapfast encrypted"));
+    }
+    let size = bytes.len() as u64;
+    let (length, chunk_count) = chunks(size).ok_or_else(|| invalid("cut short"))?;
+    let mut opening = Opening {
+        input: std::io::Cursor::new(bytes),
+        stream: StreamBE32::new(key.into(), GenericArray::from_slice(prefix)),
+        length,
+        chunks: chunk_count,
+        last: size - HEADER as u64 - (chunk_count - 1) * SEALED_CHUNK,
+        open: None,
+        chunk: Vec::with_capacity(SEALED_CHUNK as usize),
+        position: 0,
+    };
+    let mut out = Vec::with_capacity(length as usize);
+    opening.read_to_end(&mut out)?;
+    Ok((String::from_utf8_lossy(login).into_owned(), out))
+}
+
+/// Updates the login header in `bytes` from `earlier` to `login` in place.
+pub fn relabel_bytes(bytes: &mut [u8], earlier: &str, login: &str) -> bool {
+    if login.len() != LOGIN || bytes.len() < MAGIC.len() + LOGIN {
+        return false;
+    }
+    if &bytes[..MAGIC.len()] != MAGIC
+        || &bytes[MAGIC.len()..MAGIC.len() + LOGIN] != earlier.as_bytes()
+    {
+        return false;
+    }
+    bytes[MAGIC.len()..MAGIC.len() + LOGIN].copy_from_slice(login.as_bytes());
+    true
 }
 
 #[cfg(test)]

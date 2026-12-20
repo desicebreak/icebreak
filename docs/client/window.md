@@ -15,7 +15,7 @@ instead of linking Discord. `--data-dir`, `--preview`, `--stream-worker`,
 
 The window draws on the GPU and falls back to Rune's CPU painter by itself
 when no GPU starts. Settings → Advanced → Render with the GPU turns the GPU
-off from the next start (`software_rendering` in `layout.json`), which
+off from the next start (`software_rendering` in `layout.toml`), which
 Advanced's Restart Yapfast makes, and `--renderer gpu|software` chooses for
 one start over the setting. With software chosen, only the CPU painter
 draws. `RUNE_CPU_FIRST` overrides both, for debugging. The window has no
@@ -81,7 +81,7 @@ own, which the window's pump hands to Rune as events; nothing polls.
   (`links.rs`; see [Rune](rune.md)).
   Each start installs the desktop entry and keeps the link handler and
   autostart entry pointing at this executable, outside the preview.
-- See-through (`see_through.rs`, `see_through` in `layout.json`):
+- See-through (`see_through.rs`, `see_through` in `layout.toml`):
   Settings → Window's amount, 0 to 100%, lets that much of the desktop show
   through the window's grounds, while text, outlines and what rises over
   the window (menus, popouts, cards, dialogs, tooltips) stay solid. At 0%,
@@ -119,11 +119,11 @@ flags of this run.
   (`display::view` wraps the whole view for it), and zooming in stops where the
   window has no room for the layout's least size; a level kept from a larger
   screen comes down to what fits, once, without being kept. It is kept in
-  `layout.json` as `zoom`. Rune sends a Ctrl chord as the character of the US
+  `layout.toml` as `zoom`. Rune sends a Ctrl chord as the character of the US
   key in its place, so the keys are the same on every layout. There is no
   Settings control for it.
 - **Placement.** The window's size, position and whether it was maximized are
-  kept in `layout.json` as `placement` (`placement.rs`) a moment after it stops
+  kept in `layout.toml` as `placement` (`placement.rs`) a moment after it stops
   changing, and when the window closes; the next start puts the window back
   there, and Rune drops a position no connected display shows. A minimized
   or full screen window keeps what it had. Where Rune doesn't tell the window's
@@ -154,9 +154,9 @@ package resolved to its colours (`yapfast_core::theme`, see
 window names a colour, but for Discord's own (the crown, blurple, role and
 name colours, the nameplates' two grounds).
 
-It's the theme `layout.json` names, with the person's custom themes from
+It's the theme `layout.toml` names, with the person's custom themes from
 the same file; with none it's Bonfire. Settings' Appearance chooses
 another (see [settings](settings.md)), as does the
 window-control command `theme ID`: either writes `theme` into
-`layout.json`, leaving the rest as it was. A switch costs no picture:
+`layout.toml`, leaving the rest as it was. A switch costs no picture:
 avatars, emoji and attachments are the same buffers.

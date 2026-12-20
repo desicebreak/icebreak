@@ -306,11 +306,9 @@ mod tests {
     /// Installs a plugin with a setting into `directory`'s store, on or off.
     fn install(directory: &Path, id: &str, name: &str, enabled: bool) {
         let manifest = format!(
-            r#"{{
-            "api": 1, "id": "{id}", "name": "{name}", "version": "0.1.0",
-            "wasm": "plugin.wasm", "limits": {{ "memory_pages": 64 }},
-            "permissions": {{ "capabilities": [], "network": [] }}
-        }}"#
+            "api = 1\nid = \"{id}\"\nname = \"{name}\"\nversion = \"0.1.0\"\n\
+             wasm = \"plugin.wasm\"\n[limits]\nmemory_pages = 64\n\
+             [permissions]\ncapabilities = []\nnetwork = []\n"
         );
         let module = std::fs::read(
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testing/plugins/bad_answer.wasm"),
@@ -355,8 +353,8 @@ mod tests {
         let sessions = directory.join("plugins").join(safe_mode::SESSIONS);
         std::fs::create_dir_all(&sessions).expect("folder");
         std::fs::write(
-            sessions.join("99-1.json"),
-            serde_json::to_vec(record).expect("JSON"),
+            sessions.join("99-1.toml"),
+            toml::to_string_pretty(record).expect("TOML"),
         )
         .expect("a record");
     }
@@ -536,7 +534,7 @@ mod tests {
         assert_eq!(on(&app), remembered, "exactly the set that was on");
         assert!(app.plugins_page().all_off.is_empty(), "and forgotten");
         let lock =
-            std::fs::read_to_string(directory.path().join("plugins/lock.json")).expect("the lock");
+            std::fs::read_to_string(directory.path().join("plugins/lock.toml")).expect("the lock");
         assert!(!lock.contains("safe_mode"), "nothing left in the lock file");
     }
 

@@ -23,11 +23,11 @@ fn echo() -> Vec<u8> {
 /// A manifest for a plugin of one module, and an icon when it names one.
 fn manifest(wasm: &str, icon: Option<&str>) -> String {
     let icon = match icon {
-        Some(icon) => format!(r#","icon":"{icon}""#),
+        Some(icon) => format!("\nicon = \"{icon}\""),
         None => String::new(),
     };
     format!(
-        r#"{{"api":1,"id":"com.example.echo","name":"Echo","version":"1.0.0","wasm":"{wasm}"{icon}}}"#
+        "api = 1\nid = \"com.example.echo\"\nname = \"Echo\"\nversion = \"1.0.0\"\nwasm = \"{wasm}\"{icon}\n"
     )
 }
 
@@ -129,7 +129,7 @@ fn a_plugin_in_a_folder_of_a_repository() {
     let text = manifest("plugin.wasm", None);
     let commit = repository.commit(
         &[
-            ("plugins/foo/yapfast-plugin.json", text.as_bytes()),
+            ("plugins/foo/yapfast-plugin.toml", text.as_bytes()),
             ("plugins/foo/plugin.wasm", &echo()),
         ],
         "a plugin in a folder",
@@ -168,7 +168,7 @@ fn a_plugin_at_the_root_of_a_repository() {
     let text = manifest("echo.wasm", None);
     repository.commit(
         &[
-            ("yapfast-plugin.json", text.as_bytes()),
+            ("yapfast-plugin.toml", text.as_bytes()),
             ("echo.wasm", &echo()),
         ],
         "a plugin at the root",
@@ -188,7 +188,7 @@ fn an_icon_is_written_beside_the_module() {
     let picture = b"\x89PNG\r\n\x1a\nnot really a picture".to_vec();
     repository.commit(
         &[
-            ("yapfast-plugin.json", text.as_bytes()),
+            ("yapfast-plugin.toml", text.as_bytes()),
             ("plugin.wasm", &echo()),
             ("icons/icon.png", &picture),
         ],
@@ -217,7 +217,7 @@ fn an_icon_over_64_kib_is_refused() {
     let picture = vec![0x89u8; (64 << 10) + 1];
     repository.commit(
         &[
-            ("yapfast-plugin.json", text.as_bytes()),
+            ("yapfast-plugin.toml", text.as_bytes()),
             ("plugin.wasm", &echo()),
             ("icon.png", &picture),
         ],
@@ -234,14 +234,14 @@ fn an_icon_over_64_kib_is_refused() {
 #[test]
 fn the_index_of_a_repository_that_holds_several_plugins() {
     let repository = Repository::new();
-    let index = br#"{"api":1,"plugins":["plugins/one","plugins/two"]}"#;
+    let index = b"api = 1\nplugins = [\"plugins/one\", \"plugins/two\"]\n";
     let text = manifest("plugin.wasm", None);
     repository.commit(
         &[
-            ("yapfast-plugins.json", index),
-            ("plugins/one/yapfast-plugin.json", text.as_bytes()),
+            ("yapfast-plugins.toml", index),
+            ("plugins/one/yapfast-plugin.toml", text.as_bytes()),
             ("plugins/one/plugin.wasm", &echo()),
-            ("plugins/two/yapfast-plugin.json", text.as_bytes()),
+            ("plugins/two/yapfast-plugin.toml", text.as_bytes()),
             ("plugins/two/plugin.wasm", &echo()),
         ],
         "a repository of several plugins",
@@ -264,7 +264,7 @@ fn a_repository_with_no_plugin_says_what_to_do() {
 
     let error = fetch::fetch(&repository.url("")).expect_err("there is no plugin");
     let text = error.to_string();
-    assert!(text.contains("has no `yapfast-plugin.json`"), "{text}");
+    assert!(text.contains("has no `yapfast-plugin.toml`"), "{text}");
     assert!(text.contains("#path=plugins/<name>"), "{text}");
 }
 
@@ -274,7 +274,7 @@ fn a_folder_that_has_no_manifest_says_so() {
     repository.commit(
         &[
             (
-                "plugins/one/yapfast-plugin.json",
+                "plugins/one/yapfast-plugin.toml",
                 manifest("plugin.wasm", None).as_bytes(),
             ),
             ("plugins/one/plugin.wasm", &echo()),
@@ -286,7 +286,7 @@ fn a_folder_that_has_no_manifest_says_so() {
     let error = fetch::fetch(&repository.url("#path=plugins/two")).expect_err("no manifest there");
     let text = error.to_string();
     assert!(text.contains("`plugins/two`"), "{text}");
-    assert!(text.contains("has no `yapfast-plugin.json`"), "{text}");
+    assert!(text.contains("has no `yapfast-plugin.toml`"), "{text}");
 }
 
 #[test]
@@ -296,7 +296,7 @@ fn a_module_that_is_a_git_lfs_pointer_says_to_check_it_in() {
     repository.commit(
         &[
             (
-                "yapfast-plugin.json",
+                "yapfast-plugin.toml",
                 manifest("plugin.wasm", None).as_bytes(),
             ),
             ("plugin.wasm", pointer),
@@ -316,7 +316,7 @@ fn a_module_named_outside_the_plugin_is_refused() {
     repository.commit(
         &[
             (
-                "yapfast-plugin.json",
+                "yapfast-plugin.toml",
                 manifest("../outside.wasm", None).as_bytes(),
             ),
             ("outside.wasm", &echo()),
@@ -340,7 +340,7 @@ fn the_helper_prints_one_json_object() {
     repository.commit(
         &[
             (
-                "yapfast-plugin.json",
+                "yapfast-plugin.toml",
                 manifest("plugin.wasm", None).as_bytes(),
             ),
             ("plugin.wasm", &echo()),
@@ -400,7 +400,7 @@ fn a_failure_is_one_json_object_and_a_non_zero_status() {
         json["error"]
             .as_str()
             .expect("a sentence")
-            .contains("has no `yapfast-plugin.json`"),
+            .contains("has no `yapfast-plugin.toml`"),
         "{json}"
     );
 }

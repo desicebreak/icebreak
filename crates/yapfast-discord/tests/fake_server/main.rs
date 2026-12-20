@@ -138,7 +138,7 @@ impl Games {
             .unwrap();
         let paths = [
             directory.path().to_owned(),
-            directory.path().join("games.json"),
+            directory.path().join("games.db"),
             directory.path().join("steam"),
         ];
         for (variable, path) in Self::VARIABLES.into_iter().zip(paths) {

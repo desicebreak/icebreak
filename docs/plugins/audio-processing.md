@@ -85,7 +85,7 @@ does it inside `yf_audio`, with its asset's samples, under the same budget.
 - **Before the first use**, the stage asks once, in the same kind of dialog as a
   network host: *Voice Changer wants to hear and change your microphone in this
   call*, Allow for this call, Always allow, Don't allow. The answer is kept in
-  `grants.json` beside the hosts, and revoked on the plugin's page.
+  `grants.toml` beside the hosts, and revoked on the plugin's page.
 - **While it is engaged**, the call panel shows a chip that can't be hidden by
   `ui.modify` — *Voice Changer is changing your voice* — with the plugin's name
   and icon and a button that disengages it for the rest of the call. The chip is

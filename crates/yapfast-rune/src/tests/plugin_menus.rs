@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use rune::Runtime;
-use yapfast_core::{chat::Attachment, plugins::Manifest};
+use yapfast_core::chat::Attachment;
 
 use super::{press, preview, settled};
 use crate::{plugins::look::Surface, window::Window};
@@ -28,7 +28,7 @@ const PLUGIN: &str = r##"{
 
 fn with_plugin() -> Runtime<Window> {
     let mut runtime = preview();
-    let manifest = Manifest::parse(PLUGIN).expect("a manifest");
+    let manifest = super::manifest_json(PLUGIN);
     runtime.state.use_plugin_manifests(&[manifest]);
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);
@@ -206,7 +206,7 @@ fn a_plugins_kit_icons_draw_in_its_buttons_rows_and_cells() {
     let mut runtime = preview();
     runtime
         .state
-        .use_plugin_manifests(&[Manifest::parse(ICONS).expect("a manifest")]);
+        .use_plugin_manifests(&[super::manifest_json(ICONS)]);
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);
     settled(&mut runtime, "rail/plugin/0");

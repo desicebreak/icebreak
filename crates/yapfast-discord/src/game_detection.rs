@@ -18,7 +18,8 @@ use tokio::sync::{mpsc, oneshot, watch};
 mod catalog;
 pub mod custom_games;
 mod steam;
-use catalog::{Catalog, GameInfo};
+pub use catalog::inspect_cache;
+use catalog::{Catalog, GameInfo, StoreTarget};
 
 const STEAM_INTERVAL: Duration = Duration::from_secs(60);
 
@@ -68,21 +69,26 @@ async fn run(
     mut rescan: mpsc::UnboundedReceiver<oneshot::Sender<()>>,
     detected: &custom_games::Detection,
 ) -> Result<()> {
-    let cache = std::env::var_os("YAPFAST_DISCORD_GAMES_CACHE")
-        .map(PathBuf::from)
-        .or_else(crate::cache::games_file);
-    let path = custom.clone().or_else(|| cache.clone());
+    let target = std::env::var_os("YAPFAST_DISCORD_GAMES_CACHE")
+        .map(|p| StoreTarget::Standalone(PathBuf::from(p)))
+        .or_else(|| crate::cache::db().is_some().then_some(StoreTarget::Shared));
+    let custom_load = custom.clone();
+    let target_load = target.clone();
     let (initial, age) = tokio::task::spawn_blocking(move || {
-        let age = path.as_deref().and_then(catalog::age);
-        let catalog = path.as_ref().and_then(|p| match Catalog::read(p) {
-            Ok(catalog) => Some(catalog),
-            Err(error) => {
-                tracing::debug!(%error, "no cached game catalogue");
-                None
-            }
-        });
-        let age = age.filter(|_| catalog.is_some());
-        (catalog.unwrap_or_default(), age)
+        if let Some(path) = custom_load {
+            let catalog = match Catalog::read(&path) {
+                Ok(catalog) => catalog,
+                Err(error) => {
+                    tracing::debug!(%error, "no custom game catalogue");
+                    Catalog::default()
+                }
+            };
+            return (catalog, None);
+        }
+        match target_load.as_ref().and_then(Catalog::load_store) {
+            Some((catalog, age)) => (catalog, age),
+            None => (Catalog::default(), None),
+        }
     })
     .await?;
     let mut detector = Detector::new(initial, steam::roots());
@@ -94,7 +100,7 @@ async fn run(
     // comes again only if it changed.
     let mut cached = age.is_some();
     let mut due = custom.is_none() && age.is_none_or(|age| age >= catalog::MAX_AGE);
-    let mut refresh = Box::pin(catalog::refresh(&api, cache.clone(), cached));
+    let mut refresh = Box::pin(catalog::refresh(&api, target.clone(), cached));
     let mut next_refresh =
         Instant::now() + age.map_or(catalog::MAX_AGE, |age| catalog::MAX_AGE.saturating_sub(age));
     let mut scanned_for_rpc = None;
@@ -133,7 +139,7 @@ async fn run(
             }
             _ = ticks.tick() => {
                 if custom.is_none() && !due && Instant::now() >= next_refresh {
-                    refresh = Box::pin(catalog::refresh(&api, cache.clone(), cached));
+                    refresh = Box::pin(catalog::refresh(&api, target.clone(), cached));
                     due = true;
                 }
                 let scanned = tokio::task::spawn_blocking(move || {

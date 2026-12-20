@@ -1,6 +1,6 @@
 //! Theme options: what the applied package lets its person switch, choose
-//! or slide (`theme.json`'s `options`). Each is kept as `theme_options` in
-//! `layout.json`, per theme, only where it isn't the default; the colours
+//! or slide (`theme.toml`'s `options`). Each is kept as `theme_options` in
+//! `layout.toml`, per theme, only where it isn't the default; the colours
 //! it changes are drawn again at once.
 
 use std::collections::BTreeMap;

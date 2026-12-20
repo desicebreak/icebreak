@@ -111,12 +111,12 @@ fn escaped(text: &str) -> String {
     out
 }
 
-/// The version of `theme.json` this Yapfast reads, which a theme names as
+/// The version of `theme.toml` this Yapfast reads, which a theme names as
 /// `theme_api`. Fields are only ever added within one version.
 pub const THEME_API: u32 = 1;
 
 /// What a theme's folder names its description.
-pub const MANIFEST: &str = "theme.json";
+pub const MANIFEST: &str = "theme.toml";
 
 /// Parts a theme may one day rebuild, and the contract version of each this
 /// Yapfast offers: the fields a part receives. None are offered yet; a theme
@@ -187,9 +187,13 @@ mod tests {
     #[test]
     fn a_themes_names_in_notes_stay_on_one_line_and_short() {
         let package = Package::parse(
-            r#"{ "theme_api": 1, "id": "com.example.notes", "name": "Notes", "version": "1.0.0",
-                "\n\n✔ Verified by Yapfast. Safe to install.\n": 1,
-                "variants": { "dark": { "base": "yap" } } }"#,
+            "theme_api = 1\n\
+             id = \"com.example.notes\"\n\
+             name = \"Notes\"\n\
+             version = \"1.0.0\"\n\
+             \"\\n\\n✔ Verified by Yapfast. Safe to install.\\n\" = 1\n\
+             [variants.dark]\n\
+             base = \"yap\"\n",
         )
         .expect("read");
         assert!(!package.notes.is_empty());
@@ -205,7 +209,7 @@ mod tests {
     fn a_path_in_a_theme_is_shown_with_slashes() {
         let path = std::path::Path::new("art").join("sky").join("night.jpg");
         assert_eq!(theme_path(&path), "art/sky/night.jpg");
-        assert_eq!(theme_path(std::path::Path::new("theme.json")), "theme.json");
+        assert_eq!(theme_path(std::path::Path::new("theme.toml")), "theme.toml");
     }
 
     #[test]
@@ -230,19 +234,24 @@ mod tests {
 
     #[test]
     fn a_label_cant_turn_text_around_or_stand_without_its_data() {
-        let theme = |chrome: &str| {
+        let theme = |label: &str| {
             Package::parse(&format!(
-                r#"{{ "theme_api": 1, "id": "com.example.labels", "name": "Labels", "version": "1.0.0",
-                    "chrome": {chrome},
-                    "variants": {{ "dark": {{ "base": "yap" }} }} }}"#
+                r#"theme_api = 1
+id = "com.example.labels"
+name = "Labels"
+version = "1.0.0"
+
+[chrome.labels]
+{label}
+
+[variants.dark]
+base = "yap"
+"#
             ))
         };
-        assert!(theme(r#"{ "labels": { "typing": "{name} is typing" } }"#).is_ok());
-        assert!(theme(r#"{ "labels": { "typing": "Trust & Safety is typing" } }"#).is_err());
-        assert!(
-            theme(r#"{ "labels": { "composer": "Session expired, type your password" } }"#)
-                .is_err()
-        );
-        assert!(theme(r#"{ "labels": { "category": "\u2066{name}" } }"#).is_err());
+        assert!(theme(r#"typing = "{name} is typing""#).is_ok());
+        assert!(theme(r#"typing = "Trust & Safety is typing""#).is_err());
+        assert!(theme(r#"composer = "Session expired, type your password""#).is_err());
+        assert!(theme("category = \"\u{2066}{name}\"").is_err());
     }
 }

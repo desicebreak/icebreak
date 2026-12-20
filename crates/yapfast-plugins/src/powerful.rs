@@ -24,10 +24,10 @@ use serde::{Deserialize, Serialize};
 use yapfast_plugin_api::PluginId;
 use yapfast_plugin_api::capability::{Capability, FileAccess, FileScope, Permissions};
 
-use crate::json_file::write_atomically;
+use crate::toml_file::write_atomically;
 
 /// The file's name, in the plugins directory.
-pub const FILE: &str = "powerful.json";
+pub const FILE: &str = "powerful.toml";
 
 const VERSION: u32 = 1;
 
@@ -39,7 +39,10 @@ pub(crate) enum Scope {
     Basic,
     Files(FileAccess),
     LocalSocket(bool),
-    Listen(Option<u16>),
+    Listen {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        port: Option<u16>,
+    },
     Agent(u8),
 }
 
@@ -52,7 +55,9 @@ impl Scope {
                 scope: FileScope::Home,
             }),
             Capability::NetSocket => Self::LocalSocket(permissions.socket_local),
-            Capability::NetListen => Self::Listen(permissions.listen_port),
+            Capability::NetListen => Self::Listen {
+                port: permissions.listen_port,
+            },
             Capability::MessagesSendAgent => Self::Agent(permissions.agent_per_minute()),
             _ => Self::Basic,
         }
@@ -171,16 +176,16 @@ pub struct Powerful {
 }
 
 impl Powerful {
-    /// Reads `<plugins>/powerful.json`, or starts with nothing allowed.
+    /// Reads `<plugins>/powerful.toml`, or starts with nothing allowed.
     pub fn load(plugins: &Path) -> Self {
         let path = plugins.join(FILE);
-        let stored = match std::fs::read(&path) {
+        let stored = match std::fs::read_to_string(&path) {
             Err(_) => Stored::default(),
-            Ok(bytes) => match serde_json::from_slice::<Stored>(&bytes) {
+            Ok(text) => match toml::from_str::<Stored>(&text) {
                 Ok(stored) if stored.version == VERSION => stored,
                 _ => {
-                    let aside = path.with_extension("json.invalid");
-                    tracing::warn!(path = %path.display(), "powerful.json isn't one this build reads; it is moved aside and nothing powerful is allowed");
+                    let aside = path.with_extension("toml.invalid");
+                    tracing::warn!(path = %path.display(), "powerful.toml isn't one this build reads; it is moved aside and nothing powerful is allowed");
                     let _ = std::fs::rename(&path, aside);
                     Stored::default()
                 }
@@ -193,8 +198,8 @@ impl Powerful {
     }
 
     fn save(&self, stored: &Stored) -> Result<()> {
-        let text = serde_json::to_vec_pretty(stored)?;
-        write_atomically(&self.path, &text)
+        let text = toml::to_string_pretty(stored)?;
+        write_atomically(&self.path, text.as_bytes())
     }
 
     fn edit(&self, change: impl FnOnce(&mut Stored)) -> Result<()> {
@@ -495,9 +500,9 @@ mod tests {
     #[test]
     fn a_file_this_build_cant_read_allows_nothing() {
         let directory = tempfile::tempdir().expect("a directory");
-        std::fs::write(directory.path().join(FILE), b"{ \"enabled\": true").expect("written");
+        std::fs::write(directory.path().join(FILE), b"enabled = ").expect("written");
         let powerful = Powerful::load(directory.path());
         assert!(!powerful.enabled());
-        assert!(directory.path().join("powerful.json.invalid").exists());
+        assert!(directory.path().join("powerful.toml.invalid").exists());
     }
 }

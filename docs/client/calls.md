@@ -77,7 +77,7 @@ The call's views and what they do are in `crates/yapfast-rune/src/view/call/`.
   their state changes, both here and on the account panel.
 - The device menus (`popups/`): the device to use (one chosen that
   went away shows as not connected), its volume, which plays while it's
-  dragged and is kept in `layout.json` when let go, and on the input side
+  dragged and is kept in `layout.toml` when let go, and on the input side
   the microphone's level, measured only while the menu shows and read
   as it's drawn, and the noise suppression kind. Right-clicking deafen
   opens the output menu, as Discord's does, and right-clicking the
@@ -197,7 +197,7 @@ The call's views and what they do are in `crates/yapfast-rune/src/view/call/`.
   picture in picture: the width follows the pointer across only, 320 px
   at first, from 200 px up to the window's room (where Discord's stops at
   960 px), and settles on the nearest 40 px when let go. The grip takes
-  its press before the stop button under it (the picture sat top left). The width is kept in `layout.json` (`corner_width`), narrowed
+  its press before the stop button under it (the picture sat top left). The width is kept in `layout.toml` (`corner_width`), narrowed
   while the window has less room, and its frames are made at it.
 - Sounds play as the core says (joining, leaving, muting, someone
   streaming), and a DM's call rings while it's incoming. Push to talk's
@@ -205,7 +205,7 @@ The call's views and what they do are in `crates/yapfast-rune/src/view/call/`.
   `yapfast_core::push_to_talk::changes` only during a push-to-talk call.
 - Push to talk and the other keybinds (the root `src/keybinds/`,
   started by `crates/yapfast-rune/src/keybinds/`, which runs with Settings closed): the
-  keybinds kept in `layout.json` are watched through the
+  keybinds kept in `layout.toml` are watched through the
   desktop portal's global shortcuts, X11, or `handy-keys` on Windows and macOS, beside the
   window. In a call, unmuted, the last key of a push to talk keybind
   (told by its scan code) types nothing into the composer it would go
@@ -246,7 +246,7 @@ previews, the connection card's stats, the input meter) and `overlays`.
 - `corner.rs` is the call while it isn't on screen: the stream watched, this
   account's screen or someone's camera in a corner (a click returns to the
   call, a drag to another corner moves it, its grip resizes it and
-  `corner_width` in `layout.json` keeps the width).
+  `corner_width` in `layout.toml` keeps the width).
 - `roster.rs` is the card beside a voice channel's sidebar row, while the
   pointer is on it: who is there, their cameras and LIVE, and how long.
 - Rune has no tooltip or icon API, so controls are small buttons carrying

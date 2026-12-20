@@ -4,7 +4,7 @@
 
 use rune::Runtime;
 use yapfast_core::plugins::{
-    Input, Manifest, TabAct,
+    Input, TabAct,
     prefs::{Numbers, Pref, StripPlace, Tab, TabStrip},
     slots::{Output, Slots},
     ui::PluginName,
@@ -215,12 +215,11 @@ fn a_tab_dragged_over_another_marks_and_tells_where_it_lands() {
 #[test]
 fn a_right_click_on_a_tab_opens_the_plugins_rows() {
     let mut runtime = preview();
-    let manifest = Manifest::parse(
+    let manifest = super::manifest_json(
         r##"{ "api": 1, "id": "com.example.tabs", "name": "Tabber",
             "permissions": { "capabilities": ["ui.modify"] },
             "menus": [{ "target": "tab", "label": "Pin tab", "action": "pin" }] }"##,
-    )
-    .expect("a manifest");
+    );
     runtime.state.use_plugin_manifests(&[manifest]);
     let mut slots = Slots::new(vec![PluginName {
         id: ID.into(),

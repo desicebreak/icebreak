@@ -1,5 +1,5 @@
 //! Headless tests for account popover, Quick Switcher (Ctrl+K), Settings modal,
-//! and layout.json preference persistence.
+//! and layout.toml preference persistence.
 
 use rune::{Key, KeyEvent, Mods};
 use yapfast_core::theme::BUILT_IN;
@@ -100,10 +100,10 @@ fn settings_persists_theme_and_toggles_preserving_unknown_layout_keys() {
     let runtime = preview();
     let root = runtime.state.client.root().to_path_buf();
 
-    // Seed an unrelated Iced key in layout.json before opening Settings.
+    // Seed an unrelated Iced key in layout.toml before opening Settings.
     let layout_path = root.join(yapfast_core::layout_file::LAYOUT);
     std::fs::create_dir_all(&root).expect("temp dir");
-    std::fs::write(&layout_path, r#"{"zoom": 1.25}"#).expect("seed layout.json");
+    std::fs::write(&layout_path, "zoom = 1.25\n").expect("seed layout.toml");
 
     // Re-open window against the same data folder so Prefs loads the seeded file.
     let mut runtime = signed_out_in(root.clone());
@@ -149,11 +149,11 @@ fn settings_persists_theme_and_toggles_preserving_unknown_layout_keys() {
     assert!(runtime.state.prefs.software_rendering);
     assert!(runtime.state.gpu, "this start keeps its renderer");
 
-    // Verify layout.json kept the unknown Iced key alongside our new values.
-    let raw: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(&layout_path).expect("read layout.json"))
-            .expect("valid json");
-    assert_eq!(raw.get("zoom").and_then(|v| v.as_f64()), Some(1.25));
+    // Verify layout.toml kept the unknown Iced key alongside our new values.
+    let raw: toml::Table =
+        toml::from_str(&std::fs::read_to_string(&layout_path).expect("read layout.toml"))
+            .expect("valid toml");
+    assert_eq!(raw.get("zoom").and_then(|v| v.as_float()), Some(1.25));
     assert_eq!(
         raw.get("theme").and_then(|v| v.as_str()),
         Some(target_theme)
@@ -188,7 +188,7 @@ fn sounds_and_streamer_mode_settings_persist_and_preserve_unknown_keys() {
     let root = runtime.state.client.root().to_path_buf();
     let layout_path = root.join(yapfast_core::layout_file::LAYOUT);
     std::fs::create_dir_all(&root).expect("temp dir");
-    std::fs::write(&layout_path, r#"{"streamer_mode":{"peek":false}}"#).expect("seed layout");
+    std::fs::write(&layout_path, "[streamer_mode]\npeek = false\n").expect("seed layout");
 
     let mut runtime = signed_out_in(root.clone());
     press(&mut runtime, "signin/preview");
@@ -235,21 +235,25 @@ fn sounds_and_streamer_mode_settings_persist_and_preserve_unknown_keys() {
     assert!(!runtime.state.prefs.streamer.on);
 
     // Unknown streamer_mode keys survive persistence.
-    let raw: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(&layout_path).expect("read layout.json"))
-            .expect("valid json");
+    let raw: toml::Table =
+        toml::from_str(&std::fs::read_to_string(&layout_path).expect("read layout.toml"))
+            .expect("valid toml");
     assert_eq!(raw.get("sound_set").and_then(|v| v.as_str()), Some("felt"));
-    assert_eq!(raw.get("sound_volume").and_then(|v| v.as_u64()), Some(90));
+    assert_eq!(
+        raw.get("sound_volume").and_then(|v| v.as_integer()),
+        Some(90)
+    );
     assert_eq!(
         raw.get("custom_sound_set").and_then(|v| v.as_bool()),
         Some(true)
     );
     assert_eq!(
-        raw.pointer("/streamer_mode/peek").and_then(|v| v.as_bool()),
+        raw["streamer_mode"].get("peek").and_then(|v| v.as_bool()),
         Some(false)
     );
     assert_eq!(
-        raw.pointer("/streamer_mode/silence_notifications")
+        raw["streamer_mode"]
+            .get("silence_notifications")
             .and_then(|v| v.as_bool()),
         Some(true)
     );

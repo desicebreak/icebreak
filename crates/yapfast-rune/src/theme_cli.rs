@@ -16,20 +16,20 @@ use yapfast_core::{
     },
 };
 
-/// The themes of their own in `layout.json` under `root`, each read on its
+/// The themes of their own in `layout.toml` under `root`, each read on its
 /// own so one the file can't read leaves the others.
 fn custom_themes(root: &Path) -> Vec<palette::Custom> {
-    let layout = std::fs::read(root.join(yapfast_core::layout_file::LAYOUT))
+    let layout = std::fs::read_to_string(root.join(yapfast_core::layout_file::LAYOUT))
         .ok()
-        .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok());
-    let Some(serde_json::Value::Array(themes)) =
-        layout.and_then(|mut layout| layout.get_mut("custom_themes").map(serde_json::Value::take))
+        .and_then(|text| toml::from_str::<toml::Table>(&text).ok());
+    let Some(toml::Value::Array(themes)) =
+        layout.and_then(|mut layout| layout.remove("custom_themes"))
     else {
         return Vec::new();
     };
     themes
         .into_iter()
-        .filter_map(|theme| serde_json::from_value(theme).ok())
+        .filter_map(|theme| theme.try_into().ok())
         .collect()
 }
 
@@ -289,7 +289,7 @@ fn names(wanted: &str, id: &str, name: &str) -> bool {
     wanted == id || wanted.eq_ignore_ascii_case(name)
 }
 
-/// Every colour of a palette theme by its `theme.json` name, as ARGB; never
+/// Every colour of a palette theme by its `theme.toml` name, as ARGB; never
 /// the protected ones.
 fn colours_of(shown: &palette::Theme) -> Vec<(String, u32)> {
     palette::Theme::TOKENS
@@ -300,7 +300,7 @@ fn colours_of(shown: &palette::Theme) -> Vec<(String, u32)> {
         .collect()
 }
 
-/// A colour or gradient as `theme.json` writes it.
+/// A colour or gradient as `theme.toml` writes it.
 fn paint_text(paint: &Paint) -> String {
     match paint {
         Paint::Colour(colour) => package::hex(*colour),

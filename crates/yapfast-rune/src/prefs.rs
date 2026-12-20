@@ -1,4 +1,4 @@
-//! Window preferences stored in the data folder's `layout.json`.
+//! Window preferences stored in the data folder's `layout.toml`.
 //! Reads and writes the same top-level keys as `yapfast-iced`, leaving any
 //! unknown keys untouched so switching between windows preserves everything.
 
@@ -7,7 +7,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use serde_json::{Map, Value};
+use toml::{Table, Value};
 use yapfast_core::{
     application::Action,
     desktop::{IconChoice, IconTarget},
@@ -27,7 +27,7 @@ mod voice_set;
 #[derive(Clone, Debug)]
 pub struct Prefs {
     root: PathBuf,
-    raw: Map<String, Value>,
+    raw: Table,
     pub theme: Option<String>,
     pub interface_language: Option<String>,
     pub message_display_compact: bool,
@@ -64,7 +64,7 @@ pub struct Prefs {
     pub tray_icon: Option<IconChoice>,
     pub tray_uses_application_icon: Option<bool>,
     pub sounds: SoundPrefs,
-    /// Streamer Mode settings (`layout.json`'s `streamer_mode`).
+    /// Streamer Mode settings (`layout.toml`'s `streamer_mode`).
     pub streamer: StreamerPrefs,
     /// Voice's settings and the keybinds.
     pub voice: VoicePrefs,
@@ -78,7 +78,7 @@ pub struct Prefs {
     revision: u64,
 }
 
-/// Subset of `layout.json`'s `streamer_mode` used by the Rune window.
+/// Subset of `layout.toml`'s `streamer_mode` used by the Rune window.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StreamerPrefs {
     pub on: bool,
@@ -99,8 +99,8 @@ impl Default for StreamerPrefs {
 }
 
 impl StreamerPrefs {
-    fn read(raw: &Map<String, Value>) -> Self {
-        let Some(obj) = raw.get("streamer_mode").and_then(Value::as_object) else {
+    fn read(raw: &Table) -> Self {
+        let Some(obj) = raw.get("streamer_mode").and_then(Value::as_table) else {
             return Self::default();
         };
         let flag =
@@ -132,7 +132,7 @@ pub struct SoundPrefs {
 }
 
 impl SoundPrefs {
-    fn read(raw: &Map<String, Value>) -> Self {
+    fn read(raw: &Table) -> Self {
         Self {
             sound_set: parsed(raw, "sound_set").unwrap_or_default(),
             sound_volume: parsed(raw, "sound_volume"),
@@ -173,13 +173,9 @@ impl SoundPrefs {
 
 impl Prefs {
     pub fn load(root: &Path) -> Self {
-        let raw = std::fs::read(root.join(LAYOUT))
+        let raw = std::fs::read_to_string(root.join(LAYOUT))
             .ok()
-            .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
-            .and_then(|value| match value {
-                Value::Object(map) => Some(map),
-                _ => None,
-            })
+            .and_then(|text| toml::from_str::<Table>(&text).ok())
             .unwrap_or_default();
 
         let string = |key: &str| {
@@ -432,13 +428,13 @@ impl Prefs {
         self.voice.keybinds = keybinds;
     }
 
-    /// A `layout.json` key's value, as iced's layout wrote it, if it reads.
+    /// A `layout.toml` key's value, as iced's layout wrote it, if it reads.
     pub(crate) fn value<T: serde::de::DeserializeOwned>(&self, key: &str) -> Option<T> {
         parsed(&self.raw, key)
     }
 
     pub(crate) fn set_value(&mut self, key: &str, value: &impl serde::Serialize) {
-        match serde_json::to_value(value) {
+        match Value::try_from(value) {
             Ok(value) => {
                 self.raw.insert(key.into(), value);
                 self.save();
@@ -569,32 +565,32 @@ impl Prefs {
         let entry = self
             .raw
             .entry("streamer_mode".to_owned())
-            .or_insert_with(|| Value::Object(Map::new()));
-        if !entry.is_object() {
-            *entry = Value::Object(Map::new());
+            .or_insert_with(|| Value::Table(Table::new()));
+        if !entry.is_table() {
+            *entry = Value::Table(Table::new());
         }
-        if let Some(obj) = entry.as_object_mut() {
-            obj.insert(key.to_owned(), Value::Bool(value));
+        if let Some(obj) = entry.as_table_mut() {
+            obj.insert(key.to_owned(), Value::Boolean(value));
         }
         self.save();
     }
 
     fn set_bool(&mut self, key: &str, value: bool) {
-        self.raw.insert(key.into(), Value::Bool(value));
+        self.raw.insert(key.into(), Value::Boolean(value));
         self.save();
     }
 
     fn save(&mut self) {
         self.revision += 1;
-        if let Ok(bytes) = serde_json::to_vec_pretty(&self.raw)
-            && let Err(error) = layout_file::write(&self.root, &bytes)
+        if let Ok(text) = toml::to_string_pretty(&self.raw)
+            && let Err(error) = layout_file::write(&self.root, text.as_bytes())
         {
-            tracing::warn!(%error, "could not write layout.json");
+            tracing::warn!(%error, "could not write layout.toml");
         }
     }
 }
 
 /// `key`'s value as iced's layout wrote it, if it reads as one.
-fn parsed<T: serde::de::DeserializeOwned>(raw: &Map<String, Value>, key: &str) -> Option<T> {
-    T::deserialize(raw.get(key)?).ok()
+fn parsed<T: serde::de::DeserializeOwned>(raw: &Table, key: &str) -> Option<T> {
+    raw.get(key)?.clone().try_into().ok()
 }

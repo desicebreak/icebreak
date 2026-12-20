@@ -46,8 +46,8 @@ mermaid-rs-renderer = { version = "0.3.1", default-features = false }
 # Display math, run in the sandbox Rune gives it (a RaTeX module in wasmi, with its own
 # limits), only when a formula is drawn.
 rune-kit-core = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", default-features = false, features = ["markdown", "math"] }
-toml = { version = "1", default-features = false, features = ["parse", "serde"] }
 tracing.workspace = true
+toml.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 # The code Discord's phone app scans to link an account, as yapfast-iced

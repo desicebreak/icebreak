@@ -191,10 +191,15 @@ fn a_line_is_drawn_in_the_banner_or_the_toast_and_an_empty_one_is_an_error() {
 
 #[test]
 fn a_tree_is_drawn_as_a_part_its_manifest_names() {
-    const NAMING: &str = r#"{"api":1,"id":"com.example.painter","name":"Painter",
-        "version":"1.0.0","wasm":"plugin.wasm",
-        "permissions":{"capabilities":["ui.modify"]},
-        "parts":[{"name":"digest","slot":"banner"},{"name":"ask","slot":"dialog"}]}"#;
+    const NAMING: &str = r#"
+api = 1
+id = "com.example.painter"
+name = "Painter"
+version = "1.0.0"
+wasm = "plugin.wasm"
+permissions = { capabilities = ["ui.modify"] }
+parts = [{ name = "digest", slot = "banner" }, { name = "ask", slot = "dialog" }]
+"#;
     let (_directory, plugin, shared, notices) = setup(NAMING);
     let mut session = session_stub().0;
 
@@ -291,16 +296,28 @@ fn an_overlay_is_drawn_from_the_packages_pictures() {
     let directory = tempfile::tempdir().expect("a temporary directory");
     let plugin = installed(
         directory.path(),
-        r#"{"api":1,"id":"com.example.cat","name":"Cat","version":"1.0.0",
-            "wasm":"plugin.wasm","assets":{"cat":"cat.png"},
-            "permissions":{"capabilities":["overlay"]}}"#,
+        r#"
+api = 1
+id = "com.example.cat"
+name = "Cat"
+version = "1.0.0"
+wasm = "plugin.wasm"
+assets = { cat = "cat.png" }
+permissions = { capabilities = ["overlay"] }
+"#,
     );
     let elsewhere = tempfile::tempdir().expect("a temporary directory");
     let quiet = installed(
         elsewhere.path(),
-        r#"{"api":1,"id":"com.example.quiet","name":"Quiet","version":"1.0.0",
-            "wasm":"plugin.wasm","assets":{"cat":"cat.png"},
-            "permissions":{"capabilities":[]}}"#,
+        r#"
+api = 1
+id = "com.example.quiet"
+name = "Quiet"
+version = "1.0.0"
+wasm = "plugin.wasm"
+assets = { cat = "cat.png" }
+permissions = { capabilities = [] }
+"#,
     );
     let (wake, notices) = notice_channel();
     let shared = shared(directory.path(), wake);
@@ -362,9 +379,15 @@ fn what_a_stopped_plugin_still_had_in_flight_is_not_drawn() {
     let directory = tempfile::tempdir().expect("a temporary directory");
     let plugin = installed(
         directory.path(),
-        r#"{"api":1,"id":"com.example.cat","name":"Cat","version":"1.0.0",
-            "wasm":"plugin.wasm","assets":{"cat":"cat.png"},
-            "permissions":{"capabilities":["overlay"]}}"#,
+        r#"
+api = 1
+id = "com.example.cat"
+name = "Cat"
+version = "1.0.0"
+wasm = "plugin.wasm"
+assets = { cat = "cat.png" }
+permissions = { capabilities = ["overlay"] }
+"#,
     );
     let (wake, notices) = notice_channel();
     let shared = shared(directory.path(), wake);
@@ -458,8 +481,14 @@ fn a_fault_takes_away_what_the_plugin_drew() {
     let directory = tempfile::tempdir().expect("a temporary directory");
     let plugin = installed(
         directory.path(),
-        r#"{"api":1,"id":"com.example.cat","name":"Cat","version":"1.0.0",
-            "wasm":"plugin.wasm","permissions":{"capabilities":["overlay"]}}"#,
+        r#"
+api = 1
+id = "com.example.cat"
+name = "Cat"
+version = "1.0.0"
+wasm = "plugin.wasm"
+permissions = { capabilities = ["overlay"] }
+"#,
     );
     let (wake, notices) = notice_channel();
     let shared = shared(directory.path(), wake);

@@ -3,17 +3,15 @@
 //! kept off the screens no plugin may restyle.
 
 use rune::Runtime;
-use yapfast_core::plugins::Manifest;
 
 use super::{preview, settled};
 use crate::{look::Look, window::Window};
 
-fn manifest(ui: &str) -> Manifest {
-    Manifest::parse(&format!(
+fn manifest(ui: &str) -> yapfast_core::plugins::Manifest {
+    super::manifest_json(&format!(
         r##"{{ "api": 1, "id": "com.example.dress", "name": "Dresser",
             "permissions": {{ "capabilities": ["ui.modify"] }}, "ui": {ui} }}"##
     ))
-    .expect("a manifest")
 }
 
 fn dressed(ui: &str) -> Runtime<Window> {

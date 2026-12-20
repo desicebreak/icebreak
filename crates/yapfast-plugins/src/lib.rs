@@ -28,7 +28,7 @@ pub mod fetch;
 pub mod files;
 pub mod grants;
 pub mod installing;
-mod json_file;
+mod kv;
 pub mod listen;
 pub mod marketplace;
 pub mod media;
@@ -48,6 +48,7 @@ pub mod slots;
 pub mod socket;
 pub mod spawn;
 pub mod store;
+mod toml_file;
 pub mod transport;
 pub mod tweaks;
 pub mod ui;
@@ -64,7 +65,7 @@ use serde::Deserialize;
 pub const API: u32 = 1;
 
 /// What a plugin's folder names its manifest.
-pub const MANIFEST: &str = "yapfast-plugin.json";
+pub const MANIFEST: &str = "yapfast-plugin.toml";
 
 /// The variable naming a folder of plugins to load as they are, one
 /// subfolder each, for writing and trying a plugin.
@@ -242,7 +243,7 @@ impl Manifest {
     /// A manifest from its file's text, refused with the reason when it
     /// isn't one this Yapfast can use.
     pub fn parse(text: &str) -> Result<Self, String> {
-        let manifest: Self = serde_json::from_str(text).map_err(|error| error.to_string())?;
+        let manifest: Self = toml::from_str(text).map_err(|error| error.to_string())?;
         if manifest.api != API {
             return Err(format!(
                 "it needs plugin API {}, and this Yapfast has {API}",
@@ -468,25 +469,24 @@ pub fn load_folder(folder: &Path) -> Vec<Found> {
     found
 }
 
-/// What a plugin's folder shows as it loads, from its `slots.json`: an
-/// object from a slot's id to a widget tree, or from `message:` and a
+/// What a plugin's folder shows as it loads, from its `slots.toml`: a
+/// table from a slot's id to a widget tree, or from `message:` and a
 /// message's id to what the plugin draws under that message. A stand-in for
 /// the runtime's `ui.set_slot` and decorate replies while there is none,
 /// for trying the widgets; a file that can't be used is logged and shows
 /// nothing.
 pub fn preview(found: &Found) -> Vec<slots::Output> {
-    let path = found.folder.join("slots.json");
+    let path = found.folder.join("slots.toml");
     let Ok(text) = std::fs::read_to_string(&path) else {
         return Vec::new();
     };
-    let trees: std::collections::BTreeMap<String, serde_json::Value> =
-        match serde_json::from_str(&text) {
-            Ok(trees) => trees,
-            Err(error) => {
-                tracing::warn!(path = %path.display(), %error, "skipped a plugin's slots");
-                return Vec::new();
-            }
-        };
+    let trees: std::collections::BTreeMap<String, serde_json::Value> = match toml::from_str(&text) {
+        Ok(trees) => trees,
+        Err(error) => {
+            tracing::warn!(path = %path.display(), %error, "skipped a plugin's slots");
+            return Vec::new();
+        }
+    };
     let plugin = &found.manifest.id;
     trees
         .into_iter()
@@ -549,21 +549,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_manifest_is_strict_json_with_the_api_this_yapfast_speaks() {
-        let good = r#"{ "api": 1, "id": "com.example.quiet", "name": "Quiet", "activation": {} }"#;
+    fn a_manifest_is_toml_with_the_api_this_yapfast_speaks() {
+        let good = "api = 1\nid = \"com.example.quiet\"\nname = \"Quiet\"\nactivation = {}\n";
         let manifest = Manifest::parse(good).unwrap();
         assert_eq!(manifest.name, "Quiet");
         assert!(manifest.ui.is_none());
-        // Comments and trailing commas are refused, as JSON refuses them.
-        assert!(Manifest::parse(r#"{ "api": 1, "id": "a.b", "name": "x", }"#).is_err());
-        assert!(Manifest::parse("{ // no\n \"api\": 1 }").is_err());
+        // Invalid TOML syntax is refused.
+        assert!(Manifest::parse("api = 1\nid =").is_err());
+        assert!(Manifest::parse("{ \"api\": 1, \"id\": \"a.b\", \"name\": \"x\" }").is_err());
         assert!(
-            Manifest::parse(r#"{ "api": 2, "id": "a.b", "name": "x" }"#)
+            Manifest::parse("api = 2\nid = \"a.b\"\nname = \"x\"\n")
                 .unwrap_err()
                 .contains("API 2")
         );
-        assert!(Manifest::parse(r#"{ "api": 1, "id": "Quiet", "name": "x" }"#).is_err());
-        assert!(Manifest::parse(r#"{ "api": 1, "id": "a.b", "name": " " }"#).is_err());
+        assert!(Manifest::parse("api = 1\nid = \"Quiet\"\nname = \"x\"\n").is_err());
+        assert!(Manifest::parse("api = 1\nid = \"a.b\"\nname = \" \"\n").is_err());
     }
 
     #[test]
@@ -575,13 +575,11 @@ mod tests {
         for plugin in found {
             let checked = ui::check(&plugin.manifest);
             assert!(checked.refused.is_empty(), "{:?}", checked.refused);
-            let slots = plugin.folder.join("slots.json");
+            let slots = plugin.folder.join("slots.toml");
             if slots.exists() {
-                let keys = serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(
-                    &std::fs::read_to_string(slots).unwrap(),
-                )
-                .unwrap()
-                .len();
+                let keys = toml::from_str::<toml::Table>(&std::fs::read_to_string(slots).unwrap())
+                    .unwrap()
+                    .len();
                 assert_eq!(preview(&plugin).len(), keys, "every slot shows");
                 previews += keys;
             }
@@ -598,13 +596,10 @@ mod tests {
             std::fs::create_dir_all(root.join(folder)).unwrap();
             std::fs::write(root.join(folder).join(MANIFEST), text).unwrap();
         };
-        write("b", r#"{ "api": 1, "id": "com.example.b", "name": "B" }"#);
-        write("a", r#"{ "api": 1, "id": "com.example.a", "name": "A" }"#);
-        write(
-            "c",
-            r#"{ "api": 1, "id": "com.example.a", "name": "Again" }"#,
-        );
-        write("d", "not json");
+        write("b", "api = 1\nid = \"com.example.b\"\nname = \"B\"\n");
+        write("a", "api = 1\nid = \"com.example.a\"\nname = \"A\"\n");
+        write("c", "api = 1\nid = \"com.example.a\"\nname = \"Again\"\n");
+        write("d", "not toml =");
         let found = load_folder(&root);
         let names: Vec<_> = found
             .iter()

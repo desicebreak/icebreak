@@ -47,7 +47,7 @@ use yapfast_plugin_api::marketplace::{
 
 /// What a theme is: this one file and what it names. A theme's entry pins its
 /// hash where a plugin's pins its module's.
-pub const THEME_FILE: &str = "theme.json";
+pub const THEME_FILE: &str = "theme.toml";
 
 /// An index and an entry are metadata: kilobytes, like a manifest.
 const INDEX_CAP: Cap = Cap {
@@ -167,7 +167,7 @@ impl Entry {
     }
 
     fn read(text: &str, file: &str, local_ok: bool) -> anyhow::Result<Entry> {
-        let entry: Entry = serde_json::from_str(text)
+        let entry: Entry = toml::from_str(text)
             .with_context(|| format!("`{file}` isn't an entry Yapfast reads"))?;
         entry.check(file, local_ok)?;
         Ok(entry)
@@ -283,7 +283,7 @@ pub fn catalog(snapshot: &Snapshot, out: &Scratch) -> anyhow::Result<Catalog> {
         .with_context(|| format!("this repository has no `{INDEX_FILE}` at its root"))?;
     let index =
         String::from_utf8(index).map_err(|_| anyhow::anyhow!("`{INDEX_FILE}` isn't UTF-8 text"))?;
-    let listed: Index = serde_json::from_str(&index)
+    let listed: Index = toml::from_str(&index)
         .with_context(|| format!("`{INDEX_FILE}` isn't an index Yapfast reads"))?;
     if listed.api != API_VERSION {
         bail!(
@@ -317,7 +317,7 @@ pub fn catalog(snapshot: &Snapshot, out: &Scratch) -> anyhow::Result<Catalog> {
         // The app checks each entry; here the file only has to be read, so a
         // broken entry is one row the app refuses rather than a catalog that
         // doesn't load.
-        let path = format!("{ENTRY_DIR}/{id}.json");
+        let path = format!("{ENTRY_DIR}/{id}.toml");
         let Some(text) = snapshot.file(Path::new(&path), ENTRY_CAP).ok().flatten() else {
             continue;
         };
@@ -325,7 +325,7 @@ pub fn catalog(snapshot: &Snapshot, out: &Scratch) -> anyhow::Result<Catalog> {
             Ok(text) => text,
             Err(_) => continue,
         };
-        let icon = serde_json::from_str::<Entry>(&text)
+        let icon = toml::from_str::<Entry>(&text)
             .ok()
             .and_then(|entry| entry.icon);
         entries.push((path, text));
@@ -426,8 +426,10 @@ fn verify_theme(entry: &Entry, snapshot: &Snapshot) -> anyhow::Result<String> {
     struct Declared {
         id: String,
     }
-    let declared: Declared = serde_json::from_slice(&text)
-        .with_context(|| format!("its `{THEME_FILE}` doesn't name its id"))?;
+    let text = std::str::from_utf8(&text)
+        .map_err(|_| anyhow::anyhow!("`{THEME_FILE}` isn't UTF-8 text"))?;
+    let declared: Declared =
+        toml::from_str(text).with_context(|| format!("its `{THEME_FILE}` doesn't name its id"))?;
     if declared.id != entry.id {
         bail!(
             "the entry is for `{}`, and the theme declares `{}`",
@@ -717,24 +719,26 @@ mod tests {
 
     fn entry_text(id: &str) -> String {
         format!(
-            r#"{{
-                "api": 1,
-                "id": "{id}",
-                "name": "Word Filter",
-                "version": "1.4.0",
-                "description": "Hides words.",
-                "authors": ["Ada"],
-                "repo": "https://codeberg.org/ada/word-filter",
-                "path": "",
-                "rev": "{}",
-                "sha256": "{}",
-                "category": "Chat",
-                "tags": [],
-                "source": "https://codeberg.org/ada/word-filter",
-                "license": "MIT",
-                "icon": "icons/{id}.webp",
-                "permissions": {{ "capabilities": ["messages.read"], "network": ["api.example.com"] }}
-            }}"#,
+            r#"api = 1
+id = "{id}"
+name = "Word Filter"
+version = "1.4.0"
+description = "Hides words."
+authors = ["Ada"]
+repo = "https://codeberg.org/ada/word-filter"
+path = ""
+rev = "{}"
+sha256 = "{}"
+category = "Chat"
+tags = []
+source = "https://codeberg.org/ada/word-filter"
+license = "MIT"
+icon = "icons/{id}.webp"
+
+[permissions]
+capabilities = ["messages.read"]
+network = ["api.example.com"]
+"#,
             "a".repeat(40),
             "0".repeat(64)
         )
@@ -742,7 +746,7 @@ mod tests {
 
     #[test]
     fn an_entry_is_checked_for_what_a_listing_promises() {
-        let file = "plugins/com.example.word-filter.json";
+        let file = "plugins/com.example.word-filter.toml";
         assert!(Entry::parse(&entry_text("com.example.word-filter"), file).is_ok());
 
         // A license a listing may not carry.
@@ -752,15 +756,15 @@ mod tests {
 
         // A source link review didn't read.
         let elsewhere = entry_text("com.example.word-filter").replace(
-            "\"source\": \"https://codeberg.org/ada/word-filter\"",
-            "\"source\": \"https://example.net/other\"",
+            "source = \"https://codeberg.org/ada/word-filter\"",
+            "source = \"https://example.net/other\"",
         );
         let error = Entry::parse(&elsewhere, file).expect_err("not that repository");
         assert!(error.to_string().contains("review read"), "{error}");
 
         // A bare `*` is every host there is.
         let every = entry_text("com.example.word-filter")
-            .replace("\"network\": [\"api.example.com\"]", "\"network\": [\"*\"]");
+            .replace("network = [\"api.example.com\"]", "network = [\"*\"]");
         let error = Entry::parse(&every, file).expect_err("a bare `*` is refused");
         assert!(error.to_string().contains("bare `*`"), "{error}");
 
@@ -776,15 +780,15 @@ mod tests {
     /// program of the repository's choosing.
     #[test]
     fn an_entry_may_not_name_a_file_url() {
-        let file = "plugins/com.example.word-filter.json";
+        let file = "plugins/com.example.word-filter.toml";
         let local = entry_text("com.example.word-filter")
             .replace(
-                "\"repo\": \"https://codeberg.org/ada/word-filter\"",
-                "\"repo\": \"file:///home/you/word-filter\"",
+                "repo = \"https://codeberg.org/ada/word-filter\"",
+                "repo = \"file:///home/you/word-filter\"",
             )
             .replace(
-                "\"source\": \"https://codeberg.org/ada/word-filter\"",
-                "\"source\": \"file:///home/you/word-filter\"",
+                "source = \"https://codeberg.org/ada/word-filter\"",
+                "source = \"file:///home/you/word-filter\"",
             );
         let error = Entry::parse(&local, file).expect_err("not an address a listing may name");
         assert!(error.to_string().contains("https://"), "{error}");
@@ -794,7 +798,7 @@ mod tests {
     fn an_entry_file_names_the_plugin_it_holds() {
         let error = Entry::parse(
             &entry_text("com.example.word-filter"),
-            "plugins/com.example.other.json",
+            "plugins/com.example.other.toml",
         )
         .expect_err("the file name says another plugin");
         assert!(error.to_string().contains("file name"), "{error}");
@@ -820,21 +824,16 @@ mod tests {
 
     #[test]
     fn an_entry_is_a_plugin_unless_it_says_it_is_a_theme() {
-        let file = "plugins/com.example.word-filter.json";
+        let file = "plugins/com.example.word-filter.toml";
         let old = entry_text("com.example.word-filter");
         let entry = Entry::parse(&old, file).expect("an entry from before themes");
         assert_eq!(entry.kind, Kind::Plugin);
 
-        let with = |kind: &str| {
-            old.replacen(
-                "\"api\": 1,",
-                &format!("\"api\": 1, \"kind\": \"{kind}\","),
-                1,
-            )
-        };
+        let with =
+            |kind: &str| old.replacen("api = 1\n", &format!("api = 1\nkind = \"{kind}\"\n"), 1);
         let theme = with("theme").replace(
-            r#""permissions": { "capabilities": ["messages.read"], "network": ["api.example.com"] }"#,
-            r#""permissions": {}"#,
+            "capabilities = [\"messages.read\"]\nnetwork = [\"api.example.com\"]\n",
+            "",
         );
         assert_eq!(
             Entry::parse(&theme, file).expect("a theme").kind,

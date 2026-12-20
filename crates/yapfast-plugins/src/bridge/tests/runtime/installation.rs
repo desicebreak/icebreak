@@ -6,7 +6,7 @@ use super::*;
 /// manifest names. `module` is the file's bytes, so a test can change it.
 fn plugin_folder(manifest: &str, module: &[u8]) -> tempfile::TempDir {
     let folder = tempfile::tempdir().expect("a folder");
-    std::fs::write(folder.path().join("yapfast-plugin.json"), manifest).expect("a manifest");
+    std::fs::write(folder.path().join("yapfast-plugin.toml"), manifest).expect("a manifest");
     std::fs::write(folder.path().join("plugin.wasm"), module).expect("a module");
     folder
 }
@@ -41,7 +41,7 @@ fn a_fifth_fetch_does_not_cancel_an_earlier_result() {
 fn a_folder_installs_once_and_reloads_when_its_module_changes() {
     let directory = tempfile::tempdir().expect("a data directory");
     let folder = plugin_folder(
-        r#"{"api":1,"id":"dev.local.base","name":"Base","version":"0.1.0","wasm":"plugin.wasm"}"#,
+        "api = 1\nid = \"dev.local.base\"\nname = \"Base\"\nversion = \"0.1.0\"\nwasm = \"plugin.wasm\"\n",
         b"\0asm first",
     );
     let (wake, _notices) = notice_channel();
@@ -137,8 +137,16 @@ fn capture_requests(bridge: &mut Bridge) -> tokio::sync::mpsc::UnboundedReceiver
 }
 
 /// A plugin that may reach one host, which it declares.
-const FOLDER_FETCHER: &str = r#"{"api":1,"id":"dev.local.fetcher","name":"Fetcher","version":"0.1.0",
-        "wasm":"plugin.wasm","permissions":{"capabilities":["network"],"network":["api.example.com"]}}"#;
+const FOLDER_FETCHER: &str = r#"api = 1
+id = "dev.local.fetcher"
+name = "Fetcher"
+version = "0.1.0"
+wasm = "plugin.wasm"
+
+[permissions]
+capabilities = ["network"]
+network = ["api.example.com"]
+"#;
 
 /// Settings' Load folder turns the plugin on, and on means its manifest's
 /// hosts are declared to the gate: its first request goes, rather than being
@@ -153,7 +161,7 @@ fn a_plugin_loaded_from_a_folder_may_reach_its_hosts_at_once() {
     // As the application does when the plugin system opens, before any folder
     // is loaded.
     let grants =
-        Arc::new(Grants::load(directory.path().join("grants.json")).expect("a grants file"));
+        Arc::new(Grants::load(directory.path().join("grants.toml")).expect("a grants file"));
     let gate = Arc::new(
         NetworkGate::new(
             grants,
@@ -184,7 +192,7 @@ fn a_plugin_loaded_from_a_folder_may_reach_its_hosts_at_once() {
 fn the_samples_manifests_read_and_their_interface_changes_all_apply() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins");
     for sample in ["extras", "socket-echo"] {
-        let text = std::fs::read_to_string(root.join(sample).join("yapfast-plugin.json"))
+        let text = std::fs::read_to_string(root.join(sample).join("yapfast-plugin.toml"))
             .expect("the sample's manifest");
         PluginManifest::parse(&text).unwrap_or_else(|error| panic!("{sample}: {error}"));
         let manifest =
@@ -197,7 +205,7 @@ fn the_samples_manifests_read_and_their_interface_changes_all_apply() {
         );
     }
     let extras = PluginManifest::parse(
-        &std::fs::read_to_string(root.join("extras/yapfast-plugin.json")).unwrap(),
+        &std::fs::read_to_string(root.join("extras/yapfast-plugin.toml")).unwrap(),
     )
     .unwrap();
     for capability in [

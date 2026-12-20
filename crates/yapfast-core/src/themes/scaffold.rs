@@ -59,7 +59,7 @@ pub fn default_id(name: &str, author: &str) -> String {
     }
 }
 
-/// The new theme's `theme.json`: the template's, with its id, name, author
+/// The new theme's `theme.toml`: the template's, with its id, name, author
 /// and description filled in, `source` left for the author to set, and one
 /// variant.
 pub fn manifest(new: &NewTheme) -> Result<String, String> {
@@ -82,16 +82,16 @@ pub fn manifest(new: &NewTheme) -> Result<String, String> {
         ));
     }
     let template =
-        std::str::from_utf8(template_file(MANIFEST).ok_or("the template has no theme.json")?)
-            .map_err(|_| "the template's theme.json isn't text")?;
-    let parsed: Value = serde_json::from_str(template)
-        .map_err(|error| format!("the template's theme.json doesn't read: {error}"))?;
+        std::str::from_utf8(template_file(MANIFEST).ok_or("the template has no theme.toml")?)
+            .map_err(|_| "the template's theme.toml isn't text")?;
+    let parsed: Value = toml::from_str(template)
+        .map_err(|error| format!("the template's theme.toml doesn't read: {error}"))?;
     let id = new
         .id
         .clone()
         .unwrap_or_else(|| default_id(name, &new.author));
     let author = new.author.trim();
-    let quote = |text: &str| Value::String(text.to_owned()).to_string();
+    let quote = |text: &str| toml::Value::String(text.to_owned()).to_string();
     let description = match &new.start {
         Some(start) => format!("{name}, from {}'s colours.", start.from),
         None => format!("{name}, a theme for Yapfast."),
@@ -114,16 +114,25 @@ pub fn manifest(new: &NewTheme) -> Result<String, String> {
         ),
         ("source", quote("")),
     ] {
-        let was = parsed
-            .get(field)
-            .ok_or_else(|| format!("the template's theme.json has no \"{field}\""))?;
-        let line = format!("\"{field}\": {was}");
-        if !text.contains(&line) {
+        let prefix = format!("{field} = ");
+        let mut replaced = false;
+        text = text
+            .split('\n')
+            .map(|line| {
+                if !replaced && line.starts_with(&prefix) {
+                    replaced = true;
+                    format!("{prefix}{value}")
+                } else {
+                    line.to_owned()
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        if !replaced {
             return Err(format!(
-                "the template's theme.json doesn't write \"{field}\" on one line"
+                "the template's theme.toml doesn't write \"{field}\" on one line"
             ));
         }
-        text = text.replacen(&line, &format!("\"{field}\": {value}"), 1);
     }
     let mode = if new.light { Mode::Light } else { Mode::Dark };
     let variant = match &new.start {
@@ -133,16 +142,16 @@ pub fn manifest(new: &NewTheme) -> Result<String, String> {
     if variant.is_null() {
         return Err(format!("the template has no {} variant", mode.name()));
     }
-    // `variants` is the template's last field: everything from it is
+    // `[variants]` is the template's last section: everything from it is
     // written again with the one variant.
     let cut = text
-        .find("\n  \"variants\":")
-        .ok_or("the template's theme.json doesn't end with its variants")?;
+        .find("\n[variants]\n")
+        .ok_or("the template's theme.toml doesn't end with its variants")?;
     text.truncate(cut);
-    let variants = serde_json::to_string_pretty(&serde_json::json!({ mode.name(): variant }))
-        .expect("JSON values serialise")
-        .replace('\n', "\n  ");
-    let _ = write!(text, "\n  \"variants\": {variants}\n}}\n");
+    let variants = package::value_to_toml(&serde_json::json!({
+        "variants": { mode.name(): variant }
+    }));
+    let _ = write!(text, "\n\n{variants}");
     let package = Package::parse(&text).map_err(|error| error.0)?;
     if package.id != id {
         return Err(format!("\"{id}\" isn't an id a theme can have"));
@@ -209,7 +218,7 @@ pub fn next_steps(folder: &Path, written: &[PathBuf], report: &check::Report) ->
          yapfast --theme-dev {shown}            # shows it, and again on each save\n  \
          yapfast theme check {shown}            # the checks an install runs\n  \
          yapfast theme check {shown} --marketplace   # and those for listing\n\n\
-         Edit theme.json: the template sets every layer, so delete what you don't want.\n\
+         Edit theme.toml: the template sets every layer, so delete what you don't want.\n\
          Before you publish, set \"source\" to its GitHub repository, add a preview, and\n\
          put your licence in LICENSE and \"license\".\n"
     );
@@ -274,10 +283,8 @@ mod tests {
         // The template's own layout survives: its blank lines and the order
         // of its fields.
         let text = std::fs::read_to_string(folder.join(MANIFEST)).unwrap();
-        assert!(
-            text.starts_with("{\n  \"theme_api\": 1,\n  \"id\": \"io.github.ada-lovelace.tide\"")
-        );
-        assert!(text.contains("\"source\": \"\""));
+        assert!(text.starts_with("theme_api = 1\nid = \"io.github.ada-lovelace.tide\""));
+        assert!(text.contains("source = \"\""));
     }
 
     #[test]
@@ -288,7 +295,7 @@ mod tests {
         light.author = String::new();
         create(&directory.path().join("paper"), &light).unwrap();
         let package = Package::parse(
-            &std::fs::read_to_string(directory.path().join("paper/theme.json")).unwrap(),
+            &std::fs::read_to_string(directory.path().join("paper/theme.toml")).unwrap(),
         )
         .unwrap();
         assert_eq!(package.id, "local.paper-moon");

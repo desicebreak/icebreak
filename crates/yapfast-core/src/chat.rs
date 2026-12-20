@@ -6586,7 +6586,7 @@ pub fn notification_text(markdown: &str) -> String {
 /// account linked on this device.
 pub fn can_restore(root: &std::path::Path) -> bool {
     #[cfg(feature = "matrix")]
-    return root.join("active.json").exists();
+    return root.join("active.toml").exists();
     #[cfg(all(not(feature = "matrix"), feature = "discord"))]
     return {
         let _ = root;

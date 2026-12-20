@@ -1,7 +1,7 @@
 # The manifest
 
-`yapfast-plugin.json` says what a plugin is, what it needs, and everything it
-puts on screen before it runs. It is strict JSON, read with the `serde_json`
+`yapfast-plugin.toml` says what a plugin is, what it needs, and everything it
+puts on screen before it runs. It is strict TOML, read with the `serde_json`
 Yapfast already depends on, so the plugin system adds no format parser of its
 own. Comments and trailing commas aren't allowed, and a field Yapfast doesn't
 know is an error rather than something ignored: a misspelled `permission` that

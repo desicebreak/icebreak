@@ -2,14 +2,24 @@ use super::*;
 
 /// A manifest for a plugin that declares the base plugin as a dependency, so
 /// it may call it.
-const BASE_MANIFEST: &str = r#"{"api":1,"id":"com.example.base","name":"Base","version":"1.0.0",
-        "wasm":"plugin.wasm",
-        "permissions":{"capabilities":[]}}"#;
+const BASE_MANIFEST: &str = r#"
+api = 1
+id = "com.example.base"
+name = "Base"
+version = "1.0.0"
+wasm = "plugin.wasm"
+permissions = { capabilities = [] }
+"#;
 
-const TOP_MANIFEST: &str = r#"{"api":1,"id":"com.example.top","name":"Top","version":"1.0.0",
-        "wasm":"plugin.wasm",
-        "dependencies":{"com.example.base":"^1"},
-        "permissions":{"capabilities":[]}}"#;
+const TOP_MANIFEST: &str = r#"
+api = 1
+id = "com.example.top"
+name = "Top"
+version = "1.0.0"
+wasm = "plugin.wasm"
+dependencies = { "com.example.base" = "^1" }
+permissions = { capabilities = [] }
+"#;
 
 /// A `plugin.call` host call, as a guest builds one.
 fn call_request(to: &PluginId, function: &str) -> HostCall {
@@ -113,9 +123,15 @@ fn a_call_that_would_come_back_around_names_the_chain() {
     let ids = install_all(
         directory.path(),
         &[
-            r#"{"api":1,"id":"com.example.base","name":"Base","version":"1.0.0",
-                    "wasm":"plugin.wasm","dependencies":{"com.example.top":"^1"},
-                    "permissions":{"capabilities":[]}}"#,
+            r#"
+api = 1
+id = "com.example.base"
+name = "Base"
+version = "1.0.0"
+wasm = "plugin.wasm"
+dependencies = { "com.example.top" = "^1" }
+permissions = { capabilities = [] }
+"#,
             TOP_MANIFEST,
         ],
     );

@@ -1,6 +1,6 @@
 # Plugins
 
-A plugin is a WebAssembly module and a manifest, `yapfast-plugin.json`, read
+A plugin is a WebAssembly module and a manifest, `yapfast-plugin.toml`, read
 from a git repository and pinned there to one commit. Yapfast runs the module in
 a helper process of its own, [`yapfast-plugins`](../../crates/yapfast-plugin-host),
 and talks to it over a pipe of JSON frames. The helper holds no Discord token,
@@ -20,7 +20,7 @@ wasmtime nor `gix`, and carries no plugin state.
 | This one | What the plugin system is, what exists, and what doesn't yet |
 | [`interface.md`](interface.md) | What a plugin changes in the interface: slots, widgets, named parts |
 | [`settings.md`](settings.md) | A plugin's own settings: declaring them, the page that draws them |
-| [`manifest.md`](manifest.md) | Every field of `yapfast-plugin.json` |
+| [`manifest.md`](manifest.md) | Every field of `yapfast-plugin.toml` |
 | [`abi.md`](abi.md) | The frames on the pipe, and the five exports a guest has |
 | [`host.md`](host.md) | The helper: its threads, lanes, deadlines, faults and cache |
 | [`permissions.md`](permissions.md) | Capabilities, consent, and the network gate |
@@ -240,10 +240,10 @@ Everything is in the data directory (the one `--data-dir` names), under
 
 ```text
 <data>/plugins/
-  lock.json               what is installed, with its pinned commit and hashes
-  grants.json             what the person allowed, per plugin and per host
+  lock.toml               what is installed, with its pinned commit and hashes
+  grants.toml             what the person allowed, per plugin and per host
   store/<sha256>/         content-addressed: plugin.wasm and manifest.json
-  data/<id>/              the plugin's own storage.json and settings.json
+  data/<id>/              the plugin's own kv.db (fjall) and settings.toml
   cache/                  wasmtime's compile cache, safe to delete
 <data>/plugins-http/      a response body too big for one answer, one file each
 ```
@@ -265,7 +265,7 @@ when it first installs a plugin and not before.
 
 | Page | What it covers |
 | --- | --- |
-| [Manifest](manifest.md) | Every field of `yapfast-plugin.json`, its limits and what validation refuses |
+| [Manifest](manifest.md) | Every field of `yapfast-plugin.toml`, its limits and what validation refuses |
 | [ABI](abi.md) | The pipe frames, the guest's exports and imports, and the JSON each one carries |
 | [Permissions](permissions.md) | Every capability and its sentence, the network gate, grants and revoking them |
 | [The helper](host.md) | The helper's threads, lanes, deadlines, faults, eviction, cache and crashes |

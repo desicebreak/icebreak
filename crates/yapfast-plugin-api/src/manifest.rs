@@ -932,9 +932,9 @@ pub const ROW_CLICKS: [&str; 5] = ["ctrl", "shift", "alt", "ctrl+shift", "middle
 pub const ROW_DRAGS: [&str; 1] = ["beside"];
 
 impl PluginManifest {
-    /// Reads a manifest from its JSON text, refusing one newer than this build.
+    /// Reads a manifest from its TOML text, refusing one newer than this build.
     pub fn parse(text: &str) -> Result<Self, ManifestError> {
-        let manifest: PluginManifest = serde_json::from_str(text).map_err(ManifestError::Json)?;
+        let manifest: PluginManifest = toml::from_str(text).map_err(ManifestError::Toml)?;
         manifest.problems()?;
         Ok(manifest)
     }
@@ -1478,8 +1478,8 @@ fn check_relative_path(path: Option<&Path>, field: &'static str) -> Result<(), M
 /// Why a manifest was refused.
 #[derive(Debug)]
 pub enum ManifestError {
-    /// Not JSON, or not this shape.
-    Json(serde_json::Error),
+    /// Not TOML, or not this shape.
+    Toml(toml::de::Error),
     /// Built for another version of the plugin API.
     UnsupportedApi {
         asked: u32,
@@ -1503,7 +1503,7 @@ pub enum ManifestError {
         field: &'static str,
         capability: &'static str,
     },
-    /// `on_failure: "block"` without the capability that may stop a message.
+    /// `on_failure = "block"` without the capability that may stop a message.
     BlockWithoutCapability,
     /// A command with no name or an empty description.
     Command,
@@ -1546,7 +1546,7 @@ pub const AUTHOR_CHARS: usize = 64;
 impl fmt::Display for ManifestError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ManifestError::Json(error) => write!(f, "the manifest isn't valid JSON: {error}"),
+            ManifestError::Toml(error) => write!(f, "the manifest isn't valid TOML: {error}"),
             ManifestError::UnsupportedApi { asked, ours } => write!(
                 f,
                 "this plugin is for plugin API {asked}; this Yapfast speaks {ours}"
@@ -1572,7 +1572,7 @@ impl fmt::Display for ManifestError {
                 f.write_str("`local-port` needs the `network.local` capability")
             }
             ManifestError::BlockWithoutCapability => {
-                f.write_str("`on_failure: \"block\"` needs the `messages.intercept` capability")
+                f.write_str("`on_failure = \"block\"` needs the `messages.intercept` capability")
             }
             ManifestError::Command => f.write_str("a command needs a name and a description"),
             ManifestError::Label { field } => {
@@ -1607,7 +1607,7 @@ impl fmt::Display for ManifestError {
 impl std::error::Error for ManifestError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            ManifestError::Json(error) => Some(error),
+            ManifestError::Toml(error) => Some(error),
             _ => None,
         }
     }
@@ -1617,31 +1617,39 @@ impl std::error::Error for ManifestError {
 mod tests {
     use super::*;
 
-    const WORD_FILTER: &str = r#"{
-        "api": 1,
-        "id": "com.example.word-filter",
-        "name": "Word Filter",
-        "version": "1.4.0",
-        "wasm": "plugin.wasm",
-        "limits": { "memory_pages": 128 },
-        "activation": { "on": ["event:message_create", "command"] },
-        "permissions": {
-            "capabilities": ["messages.read", "storage"],
-            "network": ["api.example.com", "*.cdn.example.com"]
-        },
-        "commands": [
-            { "name": "filter", "description": "Add a word", "options": [
-                { "name": "word", "type": "string", "required": true },
-                { "name": "mode", "type": "choice", "choices": ["hide", "replace"] } ] }
-        ],
-        "menus": [
-            { "target": "message", "label": "Filter this word", "action": "filter_selected",
-              "when": { "network": "discord", "own": false } }
-        ],
-        "settings": [
-            { "key": "replacement", "type": "string", "label": "Replacement text", "default": "***" }
-        ]
-    }"#;
+    const WORD_FILTER: &str = r#"
+api = 1
+id = "com.example.word-filter"
+name = "Word Filter"
+version = "1.4.0"
+wasm = "plugin.wasm"
+limits = { memory_pages = 128 }
+activation = { on = ["event:message_create", "command"] }
+
+[permissions]
+capabilities = ["messages.read", "storage"]
+network = ["api.example.com", "*.cdn.example.com"]
+
+[[commands]]
+name = "filter"
+description = "Add a word"
+options = [
+    { name = "word", type = "string", required = true },
+    { name = "mode", type = "choice", choices = ["hide", "replace"] },
+]
+
+[[menus]]
+target = "message"
+label = "Filter this word"
+action = "filter_selected"
+when = { network = "discord", own = false }
+
+[[settings]]
+key = "replacement"
+type = "string"
+label = "Replacement text"
+default = "***"
+"#;
 
     #[test]
     fn reads_the_plan_s_example() {
@@ -1657,15 +1665,12 @@ mod tests {
         assert!(manifest.permissions.allows(Capability::Storage));
     }
 
-    /// A name is what the install review and the site question show: one
-    /// that hides characters, turns the line around or reads as Yapfast's own
-    /// is refused, and so is a description that does.
     #[test]
     fn a_name_that_hides_text_or_reads_as_yapfast_is_refused() {
         let named = |name: &str| {
             PluginManifest::parse(&WORD_FILTER.replace(
-                "\"name\": \"Word Filter\"",
-                &format!("\"name\": {}", serde_json::to_string(name).unwrap()),
+                "name = \"Word Filter\"",
+                &format!("name = {}", serde_json::to_string(name).unwrap()),
             ))
         };
         assert!(named("Word Filter").is_ok());
@@ -1680,8 +1685,8 @@ mod tests {
             assert!(named(name).is_err(), "{name:?} is accepted");
         }
         let described = WORD_FILTER.replace(
-            "\"name\": \"Word Filter\"",
-            "\"name\": \"Word Filter\", \"description\": \"safe\\u202Eevil\"",
+            "name = \"Word Filter\"",
+            "name = \"Word Filter\"\ndescription = \"safe\\u202Eevil\"",
         );
         assert!(PluginManifest::parse(&described).is_err());
     }
@@ -1711,7 +1716,7 @@ mod tests {
 
     #[test]
     fn refuses_a_newer_api() {
-        let text = WORD_FILTER.replace("\"api\": 1", "\"api\": 2");
+        let text = WORD_FILTER.replace("api = 1", "api = 2");
         assert!(matches!(
             PluginManifest::parse(&text),
             Err(ManifestError::UnsupportedApi { asked: 2, .. })
@@ -1722,30 +1727,29 @@ mod tests {
     fn a_powerful_field_goes_with_its_capability_and_says_something_agreeable() {
         let with = |permissions: &str| {
             PluginManifest::parse(&format!(
-                r#"{{"api":1,"id":"com.example.p","name":"P","version":"1.0.0","wasm":"p.wasm",
-                    "permissions":{permissions}}}"#
+                "api = 1\nid = \"com.example.p\"\nname = \"P\"\nversion = \"1.0.0\"\nwasm = \"p.wasm\"\n[permissions]\n{permissions}\n"
             ))
         };
         assert!(matches!(
-            with(r#"{"capabilities":[],"files":{"write":true}}"#),
+            with("capabilities = []\nfiles = { write = true }"),
             Err(ManifestError::Unpaired { .. })
         ));
         assert!(matches!(
-            with(r#"{"capabilities":[],"listen-port":8123}"#),
+            with("capabilities = []\nlisten-port = 8123"),
             Err(ManifestError::Unpaired { .. })
         ));
         assert!(
-            with(r#"{"capabilities":["net.listen"],"listen-port":80}"#).is_err(),
+            with("capabilities = [\"net.listen\"]\nlisten-port = 80").is_err(),
             "a privileged port"
         );
         assert!(matches!(
-            with(r#"{"capabilities":["messages.attach"]}"#),
+            with("capabilities = [\"messages.attach\"]"),
             Err(ManifestError::Unpaired { .. })
         ));
-        assert!(with(r#"{"capabilities":["messages.send.agent"],"agent-per-minute":50}"#).is_err());
+        assert!(with("capabilities = [\"messages.send.agent\"]\nagent-per-minute = 50").is_err());
         let fine = with(
-            r#"{"capabilities":["fs.full","net.listen","messages.send.agent"],
-                "files":{"write":true,"scope":"home"},"listen-port":8123,"agent-per-minute":4}"#,
+            "capabilities = [\"fs.full\", \"net.listen\", \"messages.send.agent\"]\n\
+             files = { write = true, scope = \"home\" }\nlisten-port = 8123\nagent-per-minute = 4",
         )
         .expect("a powerful manifest");
         let permissions = &fine.permissions;
@@ -1772,10 +1776,10 @@ mod tests {
             "the install dialog shows the tier in red"
         );
         assert!(
-            with(r#"{"capabilities":[],"socket-local":true}"#).is_err(),
+            with("capabilities = []\nsocket-local = true").is_err(),
             "loopback sockets without net.socket"
         );
-        let sockets = with(r#"{"capabilities":["net.socket"],"socket-local":true}"#)
+        let sockets = with("capabilities = [\"net.socket\"]\nsocket-local = true")
             .expect("a socket plugin that reaches this computer");
         assert!(
             sockets
@@ -1790,39 +1794,38 @@ mod tests {
     fn an_offer_names_its_link_hosts_and_schemes_and_web_pictures_their_hosts() {
         let with = |permissions: &str| {
             PluginManifest::parse(&format!(
-                r#"{{"api":1,"id":"com.example.p","name":"P","version":"1.0.0","wasm":"p.wasm",
-                    "permissions":{permissions}}}"#
+                "api = 1\nid = \"com.example.p\"\nname = \"P\"\nversion = \"1.0.0\"\nwasm = \"p.wasm\"\n[permissions]\n{permissions}\n"
             ))
         };
         assert!(matches!(
-            with(r#"{"capabilities":[],"link-hosts":["open.spotify.com"]}"#),
+            with("capabilities = []\nlink-hosts = [\"open.spotify.com\"]"),
             Err(ManifestError::Unpaired { .. })
         ));
         assert!(
-            with(r#"{"capabilities":["links.offer"],"schemes":["spotify"]}"#).is_err(),
+            with("capabilities = [\"links.offer\"]\nschemes = [\"spotify\"]").is_err(),
             "no link hosts"
         );
         assert!(
-            with(r#"{"capabilities":["links.offer"],"link-hosts":["open.spotify.com"]}"#).is_err(),
+            with("capabilities = [\"links.offer\"]\nlink-hosts = [\"open.spotify.com\"]").is_err(),
             "no scheme to open them in"
         );
         let offers = with(
-            r#"{"capabilities":["links.offer"],"link-hosts":["open.spotify.com"],"schemes":["spotify"]}"#,
+            "capabilities = [\"links.offer\"]\nlink-hosts = [\"open.spotify.com\"]\nschemes = [\"spotify\"]",
         )
         .expect("an app link plugin");
         assert!(offers.permissions.link_hosts[0].matches("open.spotify.com"));
         assert!(
-            with(r#"{"capabilities":["images.web"]}"#).is_err(),
+            with("capabilities = [\"images.web\"]").is_err(),
             "web pictures with no host"
         );
-        assert!(with(r#"{"capabilities":["images.web"],"network":["i.example.com"]}"#).is_ok());
+        assert!(with("capabilities = [\"images.web\"]\nnetwork = [\"i.example.com\"]").is_ok());
     }
 
     #[test]
     fn the_example_plugins_manifests_are_ones_yapfast_reads() {
         for text in [
-            include_str!("../../../examples/mcp-bridge/yapfast-plugin.json"),
-            include_str!("../../../examples/media-picker/yapfast-plugin.json"),
+            include_str!("../../../examples/mcp-bridge/yapfast-plugin.toml"),
+            include_str!("../../../examples/media-picker/yapfast-plugin.toml"),
         ] {
             let manifest = PluginManifest::parse(text).expect("an example manifest");
             assert!(!manifest.permissions.powerful().is_empty());
@@ -1843,17 +1846,11 @@ mod tests {
         }
     }
 
-    /// What `parts` declares: names a theme can address, each once.
     #[test]
     fn a_part_is_named_once_in_lowercase_letters_digits_and_dashes() {
-        let with = |parts: &str| {
-            PluginManifest::parse(&WORD_FILTER.replace(
-                "\"settings\": [",
-                &format!("\"parts\": {parts},\n\"settings\": ["),
-            ))
-        };
+        let with = |parts: &str| PluginManifest::parse(&format!("parts = {parts}\n{WORD_FILTER}"));
         let manifest = with(
-            r#"[{ "name": "now-playing", "slot": "banner" }, { "name": "queue2", "slot": "dialog" }]"#,
+            r#"[{ name = "now-playing", slot = "banner" }, { name = "queue2", slot = "dialog" }]"#,
         )
         .unwrap();
         assert_eq!(manifest.parts.len(), 2);
@@ -1862,7 +1859,7 @@ mod tests {
             "com.example.word-filter/now-playing"
         );
         let longest = "a".repeat(PART_NAME_CHARS);
-        assert!(with(&format!(r#"[{{ "name": "{longest}", "slot": "banner" }}]"#)).is_ok());
+        assert!(with(&format!(r#"[{{ name = "{longest}", slot = "banner" }}]"#)).is_ok());
         for name in [
             "",
             "Now",
@@ -1876,28 +1873,28 @@ mod tests {
         ] {
             assert!(
                 matches!(
-                    with(&format!(r#"[{{ "name": "{name}", "slot": "banner" }}]"#)),
+                    with(&format!(r#"[{{ name = "{name}", slot = "banner" }}]"#)),
                     Err(ManifestError::PartName)
                 ),
                 "{name:?} should be refused"
             );
         }
         assert!(matches!(
-            with(r#"[{ "name": "a", "slot": "banner" }, { "name": "a", "slot": "dialog" }]"#),
+            with(r#"[{ name = "a", slot = "banner" }, { name = "a", slot = "dialog" }]"#),
             Err(ManifestError::DuplicatePart)
         ));
         assert!(matches!(
-            with(r#"[{ "name": "a", "slot": "side panel" }]"#),
+            with(r#"[{ name = "a", slot = "side panel" }]"#),
             Err(ManifestError::Name {
                 field: "a part's slot"
             })
         ));
         assert!(
-            with(r#"[{ "name": "a", "slot": "banner", "style": "x" }]"#).is_err(),
+            with(r#"[{ name = "a", slot = "banner", style = "x" }]"#).is_err(),
             "a part takes no field it doesn't know"
         );
         let many: Vec<String> = (0..=CHANGES)
-            .map(|index| format!(r#"{{ "name": "p{index}", "slot": "banner" }}"#))
+            .map(|index| format!(r#"{{ name = "p{index}", slot = "banner" }}"#))
             .collect();
         assert!(matches!(
             with(&format!("[{}]", many.join(","))),
@@ -1914,21 +1911,24 @@ mod tests {
         assert!(!manifest.permissions.allows(Capability::Network));
     }
 
-    /// The plan's example plus the sections the interface draws, which the
-    /// install path used to refuse as fields it didn't know.
     #[test]
     fn the_sections_the_interface_draws_are_part_of_the_manifest() {
-        let text = WORD_FILTER.replace(
-            "\"settings\": [",
-            r##""rail_items": [{ "label": "Notes", "action": "notes" }],
-        "header_buttons": [{ "label": "Summarise", "action": "summarise" }],
-        "ui": {
-            "menu": [{ "target": "user", "row": "copy-id", "label": "Copy user ID" }],
-            "parts": { "hide": ["timeline.typing"] },
-            "colors": { "accent": "#7aa2ff" },
-            "sizes": { "message-group-gap": 8 }
-        },
-        "settings": ["##,
+        let text = format!(
+            r##"{WORD_FILTER}
+[[rail_items]]
+label = "Notes"
+action = "notes"
+
+[[header_buttons]]
+label = "Summarise"
+action = "summarise"
+
+[ui]
+menu = [{{ target = "user", row = "copy-id", label = "Copy user ID" }}]
+parts = {{ hide = ["timeline.typing"] }}
+colors = {{ accent = "#7aa2ff" }}
+sizes = {{ message-group-gap = 8 }}
+"##
         );
         let manifest = PluginManifest::parse(&text).unwrap();
         let ui = manifest.ui.as_ref().expect("its ui section");
@@ -1938,19 +1938,17 @@ mod tests {
         assert_eq!(manifest.header_buttons[0].label, "Summarise");
     }
 
-    /// A plugin that only changes the interface runs no code and adds no row,
-    /// and is still a plugin with something to do.
     #[test]
     fn a_plugin_that_only_changes_the_interface_does_something() {
-        let text = r##"{
-            "api": 1,
-            "id": "com.example.accent",
-            "name": "Accent",
-            "version": "1.0.0",
-            "permissions": { "capabilities": ["ui.modify"] },
-            "ui": { "colors": { "accent": "#7aa2ff" } },
-            "rail_items": [{ "label": "Notes", "action": "notes" }]
-        }"##;
+        let text = r##"
+api = 1
+id = "com.example.accent"
+name = "Accent"
+version = "1.0.0"
+permissions = { capabilities = ["ui.modify"] }
+ui = { colors = { accent = "#7aa2ff" } }
+rail_items = [{ label = "Notes", action = "notes" }]
+"##;
         let manifest = PluginManifest::parse(text).unwrap();
         assert_eq!(
             manifest.ui.as_ref().expect("its ui section").colors.len(),
@@ -1959,39 +1957,28 @@ mod tests {
         assert_eq!(manifest.rail_items.len(), 1);
     }
 
-    /// `when` takes the conditions the interface tests, and only those: a
-    /// condition nothing looks at would be one a person read and never saw
-    /// applied.
     #[test]
     fn a_menu_row_takes_the_conditions_the_interface_tests() {
-        let with_role = WORD_FILTER.replace(r#""own": false"#, r#""own": false, "role": "30""#);
+        let with_role = WORD_FILTER.replace("own = false", "own = false, role = \"30\"");
         let manifest = PluginManifest::parse(&with_role).unwrap();
         let when = manifest.menus[0].when.as_ref().expect("a condition");
         assert_eq!(when.role.as_deref(), Some("30"));
 
-        let with_link = WORD_FILTER.replace(r#""own": false"#, r#""has_link": true"#);
+        let with_link = WORD_FILTER.replace("own = false", "has_link = true");
         assert!(matches!(
             PluginManifest::parse(&with_link),
-            Err(ManifestError::Json(_))
+            Err(ManifestError::Toml(_))
         ));
     }
 
-    /// A hook fails open unless the manifest says otherwise, and saying it needs
-    /// the capability that may stop a message: a plugin can't start stopping
-    /// sends through an update nobody would look twice at.
     #[test]
     fn blocking_on_failure_needs_the_intercept_capability() {
-        let refusing = WORD_FILTER.replace(
-            "\"permissions\": {",
-            "\"on_failure\": \"block\",\n        \"permissions\": {",
-        );
+        let refusing = format!("on_failure = \"block\"\n{WORD_FILTER}");
         assert!(matches!(
             PluginManifest::parse(&refusing),
             Err(ManifestError::BlockWithoutCapability)
         ));
 
-        // The same manifest with the capability reads, and starts with the app
-        // because intercepting is what it asked for.
         let allowed = refusing.replace("\"storage\"", "\"storage\", \"messages.intercept\"");
         let manifest = PluginManifest::parse(&allowed).unwrap();
         assert!(manifest.on_failure.blocks());
@@ -2000,22 +1987,18 @@ mod tests {
             "a hook is ready before the first send"
         );
 
-        // Left out, it is fail open: the message goes as the person wrote it.
         let manifest = PluginManifest::parse(WORD_FILTER).unwrap();
         assert!(manifest.on_failure.is_fail_open());
         assert_eq!(manifest.on_failure, OnFailure::FailOpen);
-        // …and a fail-open manifest writes no field at all.
-        let text = serde_json::to_string(&manifest).unwrap();
+        let text = toml::to_string(&manifest).unwrap();
         assert!(!text.contains("on_failure"), "{text}");
     }
 
     #[test]
     fn refuses_memory_outside_the_range() {
         for pages in [16, 1025] {
-            let text = WORD_FILTER.replace(
-                "\"memory_pages\": 128",
-                &format!("\"memory_pages\": {pages}"),
-            );
+            let text =
+                WORD_FILTER.replace("memory_pages = 128", &format!("memory_pages = {pages}"));
             assert!(matches!(
                 PluginManifest::parse(&text),
                 Err(ManifestError::MemoryPages { .. })
@@ -2025,13 +2008,15 @@ mod tests {
 
     #[test]
     fn reads_a_manifest_only_plugin() {
-        let text = r#"{
-            "api": 1,
-            "id": "com.example.no-mosaic",
-            "name": "No Mosaic",
-            "version": "1.0.0",
-            "tweaks": { "messages.attachments.mosaic": false }
-        }"#;
+        let text = r#"
+api = 1
+id = "com.example.no-mosaic"
+name = "No Mosaic"
+version = "1.0.0"
+
+[tweaks]
+"messages.attachments.mosaic" = false
+"#;
         let manifest = PluginManifest::parse(text).unwrap();
         assert!(manifest.wasm.is_none());
         assert_eq!(manifest.limits.memory_pages, limits::DEFAULT_MEMORY_PAGES);
@@ -2075,11 +2060,11 @@ mod tests {
     fn an_oauth_service_needs_its_capability_and_addresses_yapfast_can_use() {
         let with = |capabilities: &str, oauth: &str| {
             PluginManifest::parse(&format!(
-                r#"{{"api":1,"id":"com.example.o","name":"O","version":"1.0.0","wasm":"o.wasm",
-                    "permissions":{{"capabilities":[{capabilities}]}},"oauth":{oauth}}}"#
+                "api = 1\nid = \"com.example.o\"\nname = \"O\"\nversion = \"1.0.0\"\nwasm = \"o.wasm\"\n\
+                 permissions = {{ capabilities = [{capabilities}] }}\noauth = {oauth}\n"
             ))
         };
-        let spotify = r#"[{"provider":"spotify","client_id":"abc123","scopes":["user-read-playback-state"]}]"#;
+        let spotify = r#"[{ provider = "spotify", client_id = "abc123", scopes = ["user-read-playback-state"] }]"#;
         assert!(matches!(
             with("", spotify),
             Err(ManifestError::Unpaired { .. })
@@ -2093,43 +2078,47 @@ mod tests {
             )
         );
         for wrong in [
-            r#"[{"provider":"spotify","client_id":"has space"}]"#,
-            r#"[{"provider":"spotify","client_id":"a","token":"https://evil.example/t"}]"#,
-            r#"[{"provider":"own","client_id":"a","authorize":"http://a.example","token":"https://a.example/t"}]"#,
-            r#"[{"provider":"spotify","client_id":"a"},{"provider":"spotify","client_id":"b"}]"#,
+            r#"[{ provider = "spotify", client_id = "has space" }]"#,
+            r#"[{ provider = "spotify", client_id = "a", token = "https://evil.example/t" }]"#,
+            r#"[{ provider = "own", client_id = "a", authorize = "http://a.example", token = "https://a.example/t" }]"#,
+            r#"[{ provider = "spotify", client_id = "a" }, { provider = "spotify", client_id = "b" }]"#,
         ] {
             assert!(with(r#""oauth.login""#, wrong).is_err(), "{wrong}");
         }
         assert!(
             with(
                 r#""oauth.login""#,
-                r#"[{"provider":"own","client_id":"a","authorize":"https://a.example/auth","token":"https://a.example/token"}]"#
+                r#"[{ provider = "own", client_id = "a", authorize = "https://a.example/auth", token = "https://a.example/token" }]"#
             )
             .is_ok()
         );
-        // A service whose own server takes the redirect: no token address.
         let server = with(
             r#""oauth.login""#,
-            r#"[{"provider":"reviewdb","client_id":"915703782174752809","scopes":["identify"],
-                "authorize":"https://discord.com/oauth2/authorize",
-                "redirect":"https://manti.vendicated.dev/api/reviewdb/auth"}]"#,
+            r#"[{ provider = "reviewdb", client_id = "915703782174752809", scopes = ["identify"],
+                authorize = "https://discord.com/oauth2/authorize",
+                redirect = "https://manti.vendicated.dev/api/reviewdb/auth" }]"#,
         )
         .expect("ReviewDB");
         assert!(server.oauth[0].redirect.is_some());
         for wrong in [
-            r#"[{"provider":"own","client_id":"a","authorize":"https://a.example/auth","redirect":"http://a.example/r"}]"#,
-            r#"[{"provider":"own","client_id":"a","authorize":"https://a.example/auth","redirect":"https://a.example/r","token":"https://a.example/t"}]"#,
-            r#"[{"provider":"spotify","client_id":"a","redirect":"https://a.example/r"}]"#,
-            r#"[{"provider":"spotify","client_id_setting":"nothing"}]"#,
+            r#"[{ provider = "own", client_id = "a", authorize = "https://a.example/auth", redirect = "http://a.example/r" }]"#,
+            r#"[{ provider = "own", client_id = "a", authorize = "https://a.example/auth", redirect = "https://a.example/r", token = "https://a.example/t" }]"#,
+            r#"[{ provider = "spotify", client_id = "a", redirect = "https://a.example/r" }]"#,
+            r#"[{ provider = "spotify", client_id_setting = "nothing" }]"#,
         ] {
             assert!(with(r#""oauth.login""#, wrong).is_err(), "{wrong}");
         }
-        // The person's own app, from a string setting.
         let own = PluginManifest::parse(
-            r#"{"api":1,"id":"com.example.o","name":"O","version":"1.0.0","wasm":"o.wasm",
-                "permissions":{"capabilities":["oauth.login"]},
-                "settings":[{"key":"app","type":"string","label":"Your Spotify app's client id"}],
-                "oauth":[{"provider":"spotify","client_id_setting":"app"}]}"#,
+            r#"
+api = 1
+id = "com.example.o"
+name = "O"
+version = "1.0.0"
+wasm = "o.wasm"
+permissions = { capabilities = ["oauth.login"] }
+settings = [{ key = "app", type = "string", label = "Your Spotify app's client id" }]
+oauth = [{ provider = "spotify", client_id_setting = "app" }]
+"#,
         )
         .expect("a client id from a setting");
         assert_eq!(own.oauth[0].client_id_setting.as_deref(), Some("app"));
@@ -2139,67 +2128,67 @@ mod tests {
     fn keybinds_and_sounds_need_their_capability_and_their_names() {
         let with = |permissions: &str, rest: &str| {
             PluginManifest::parse(&format!(
-                r#"{{"api":1,"id":"com.example.k","name":"K","version":"1.0.0","wasm":"k.wasm",
-                    "assets":{{"ding":"ding.wav"}},"permissions":{permissions},{rest}}}"#
+                "api = 1\nid = \"com.example.k\"\nname = \"K\"\nversion = \"1.0.0\"\nwasm = \"k.wasm\"\n\
+                 assets = {{ ding = \"ding.wav\" }}\npermissions = {permissions}\n{rest}\n"
             ))
         };
-        let keybinds = r#""keybinds":[{"action":"next","label":"Next song"}]"#;
+        let keybinds = r#"keybinds = [{ action = "next", label = "Next song" }]"#;
         assert!(matches!(
-            with(r#"{"capabilities":[]}"#, keybinds),
+            with("{ capabilities = [] }", keybinds),
             Err(ManifestError::Unpaired { .. })
         ));
-        let fine = with(r#"{"capabilities":["keybinds"]}"#, keybinds).expect("a keybind");
+        let fine = with(r#"{ capabilities = ["keybinds"] }"#, keybinds).expect("a keybind");
         assert_eq!(fine.keybinds[0].action, "next");
         assert!(
             with(
-                r#"{"capabilities":["keybinds"]}"#,
-                r#""keybinds":[{"action":"a","label":"A"},{"action":"a","label":"B"}]"#
+                r#"{ capabilities = ["keybinds"] }"#,
+                r#"keybinds = [{ action = "a", label = "A" }, { action = "a", label = "B" }]"#
             )
             .is_err(),
             "two actions with one name"
         );
         let suggested = with(
-            r#"{"capabilities":["keybinds"]}"#,
-            r#""keybinds":[{"action":"up","label":"Reply up","default":"Ctrl+Up"}]"#,
+            r#"{ capabilities = ["keybinds"] }"#,
+            r#"keybinds = [{ action = "up", label = "Reply up", default = "Ctrl+Up" }]"#,
         )
         .expect("a keybind with keys suggested");
         assert_eq!(suggested.keybinds[0].default.as_deref(), Some("Ctrl+Up"));
         assert!(
             matches!(
                 with(
-                    r#"{"capabilities":["keybinds"]}"#,
-                    r#""keybinds":[{"action":"x","label":"X","default":"X"}]"#
+                    r#"{ capabilities = ["keybinds"] }"#,
+                    r#"keybinds = [{ action = "x", label = "X", default = "X" }]"#
                 ),
                 Err(ManifestError::Text { .. })
             ),
             "a key that types, alone"
         );
-        let sounds = r#""sounds":{"message":"ding"}"#;
+        let sounds = r#"sounds = { message = "ding" }"#;
         assert!(matches!(
-            with(r#"{"capabilities":[]}"#, sounds),
+            with("{ capabilities = [] }", sounds),
             Err(ManifestError::Unpaired { .. })
         ));
-        assert!(with(r#"{"capabilities":["sounds.replace"]}"#, sounds).is_ok());
+        assert!(with(r#"{ capabilities = ["sounds.replace"] }"#, sounds).is_ok());
         assert!(
             with(
-                r#"{"capabilities":["sounds.replace"]}"#,
-                r#""sounds":{"message":"missing"}"#
+                r#"{ capabilities = ["sounds.replace"] }"#,
+                r#"sounds = { message = "missing" }"#
             )
             .is_err(),
             "a sound that isn't an asset"
         );
         assert!(
             with(
-                r#"{"capabilities":["sounds.replace"]}"#,
-                r#""sounds":{"login":"ding"}"#
+                r#"{ capabilities = ["sounds.replace"] }"#,
+                r#"sounds = { login = "ding" }"#
             )
             .is_err(),
             "an event Yapfast has no sound for"
         );
         assert!(
             with(
-                r#"{"capabilities":["messages.attach","messages.send"]}"#,
-                r#""tweaks":{}"#
+                r#"{ capabilities = ["messages.attach", "messages.send"] }"#,
+                "tweaks = {}"
             )
             .is_ok(),
             "attaching needs sending, and no folder"

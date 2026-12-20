@@ -23,10 +23,10 @@ use super::MANIFEST;
 use super::check::{self, Files, LICENCE_FILES, MAX_FONT_BYTES, MAX_IMAGE_BYTES, MAX_THEME_BYTES};
 use super::install::digest;
 
-/// Where the marketplace's catalog is read from: `catalog.json` in the
+/// Where the marketplace's catalog is read from: `catalog.toml` in the
 /// project's yapfast/themes repository, which a theme's author asks to be
 /// listed in with a pull request (its README says how).
-pub const CATALOG_URL: &str = "https://raw.githubusercontent.com/yapfast/themes/main/catalog.json";
+pub const CATALOG_URL: &str = "https://raw.githubusercontent.com/yapfast/themes/main/catalog.toml";
 
 /// The catalog version this Yapfast reads. A later one is refused whole, as
 /// its entries may mean something this build doesn't know.
@@ -487,10 +487,10 @@ impl Listing {
 struct CatalogFile {
     version: u64,
     #[serde(default)]
-    themes: Vec<serde_json::Value>,
+    themes: Vec<toml::Value>,
 }
 
-/// Reads the catalog. One that isn't JSON, or is a version this Yapfast
+/// Reads the catalog. One that isn't TOML, or is a version this Yapfast
 /// doesn't read, is refused; an entry that's wrong is left out and named in
 /// [`Catalog::skipped`], and the rest still list. A second entry with an id
 /// already listed is left out too.
@@ -498,7 +498,9 @@ pub fn read_catalog(bytes: &[u8]) -> Result<Catalog, String> {
     if bytes.len() as u64 > MAX_CATALOG_BYTES {
         return Err("The theme catalog is too large to read".into());
     }
-    let file: CatalogFile = serde_json::from_slice(bytes)
+    let text = std::str::from_utf8(bytes)
+        .map_err(|error| format!("The theme catalog couldn't be read: {error}"))?;
+    let file: CatalogFile = toml::from_str(text)
         .map_err(|error| format!("The theme catalog couldn't be read: {error}"))?;
     if file.version == 0 || file.version > CATALOG_VERSION {
         return Err(format!(
@@ -508,7 +510,7 @@ pub fn read_catalog(bytes: &[u8]) -> Result<Catalog, String> {
     }
     let mut catalog = Catalog::default();
     for (index, value) in file.themes.into_iter().enumerate() {
-        let listing = match serde_json::from_value::<Listing>(value) {
+        let listing = match value.try_into::<Listing>() {
             Ok(listing) => listing,
             Err(error) => {
                 catalog
@@ -541,8 +543,8 @@ mod tests {
 
     fn manifest(id: &str) -> String {
         format!(
-            r##"{{ "theme_api": 1, "id": "{id}", "name": "Plum", "version": "1.0.0",
-            "variants": {{ "dark": {{ "base": "yap", "colours": {{ "chat": "#2a1a3a" }} }} }} }}"##
+            "theme_api = 1\nid = \"{id}\"\nname = \"Plum\"\nversion = \"1.0.0\"\n\
+             [variants.dark]\nbase = \"yap\"\ncolours = {{ chat = \"#2a1a3a\" }}\n"
         )
     }
 
@@ -569,14 +571,24 @@ mod tests {
         out
     }
 
-    fn listing() -> String {
-        format!(
-            r#"{{ "id": "com.example.plum", "name": "Plum", "author": "Ada",
-            "repo": "https://github.com/ada/plum", "commit": "{COMMIT}", "sha256": "{}",
-            "description": "Dusk.", "preview": "https://raw.githubusercontent.com/ada/plum/{COMMIT}/preview.png",
-            "dark": true }}"#,
+    fn listing() -> toml::Table {
+        let text = format!(
+            "id = \"com.example.plum\"\n\
+             name = \"Plum\"\n\
+             author = \"Ada\"\n\
+             repo = \"https://github.com/ada/plum\"\n\
+             commit = \"{COMMIT}\"\n\
+             sha256 = \"{}\"\n\
+             description = \"Dusk.\"\n\
+             preview = \"https://raw.githubusercontent.com/ada/plum/{COMMIT}/preview.png\"\n\
+             dark = true\n",
             "a".repeat(64)
-        )
+        );
+        toml::from_str(&text).unwrap()
+    }
+
+    fn listing_block(table: &toml::Table) -> String {
+        format!("[[themes]]\n{}", toml::to_string_pretty(table).unwrap())
     }
 
     #[test]
@@ -603,7 +615,7 @@ mod tests {
             "http://github.com/ada/plum",
             "https://gitlab.com/ada/plum",
             "https://github.com/ada",
-            "https://github.com/ada/plum/blob/main/theme.json",
+            "https://github.com/ada/plum/blob/main/theme.toml",
             "https://github.com/ada/plum/tree/main/../etc",
             "https://github.com/../plum",
         ] {
@@ -625,16 +637,16 @@ mod tests {
         let manifest = manifest("com.example.plum");
         let bytes = archive(&[
             ("ada-plum-0123/README.md", b"not the theme's"),
-            ("ada-plum-0123/dusk/theme.json", manifest.as_bytes()),
+            ("ada-plum-0123/dusk/theme.toml", manifest.as_bytes()),
             ("ada-plum-0123/dusk/LICENSE", b"CC0"),
             ("ada-plum-0123/dusk/notes.txt", b"not named"),
         ]);
         let files = unpack(&bytes, "dusk").unwrap();
         assert_eq!(files.manifest, manifest);
-        assert!(files.files.is_empty(), "only what theme.json names");
+        assert!(files.files.is_empty(), "only what theme.toml names");
         assert_eq!(files.licence.unwrap().0, PathBuf::from("LICENSE"));
         let error = unpack(&bytes, "").unwrap_err();
-        assert!(error.contains("no theme.json"), "{error}");
+        assert!(error.contains("no theme.toml"), "{error}");
     }
 
     #[test]
@@ -646,7 +658,7 @@ mod tests {
             "ada-plum-0123/dusk/../../../x",
         ] {
             let bytes = archive(&[
-                ("ada-plum-0123/theme.json", manifest.as_bytes()),
+                ("ada-plum-0123/theme.toml", manifest.as_bytes()),
                 (hostile, b"x"),
             ]);
             let error = unpack(&bytes, "").unwrap_err();
@@ -664,13 +676,13 @@ mod tests {
         let error = unpack(&archive(&entries), "").unwrap_err();
         assert!(error.contains("more than 4096 files"), "{error}");
 
-        // A font over the limit, named by theme.json.
-        let manifest = r##"{ "theme_api": 1, "id": "com.example.plum", "name": "Plum", "version": "1.0.0",
-            "type": { "body": { "font": "fonts/Big.ttf" } },
-            "variants": { "dark": { "base": "yap" } } }"##;
+        // A font over the limit, named by theme.toml.
+        let manifest = "theme_api = 1\nid = \"com.example.plum\"\nname = \"Plum\"\nversion = \"1.0.0\"\n\
+             [type.body]\nfont = \"fonts/Big.ttf\"\n\
+             [variants.dark]\nbase = \"yap\"\n";
         let big = vec![0u8; (MAX_FONT_BYTES + 1) as usize];
         let bytes = archive(&[
-            ("ada-plum-0123/theme.json", manifest.as_bytes()),
+            ("ada-plum-0123/theme.toml", manifest.as_bytes()),
             ("ada-plum-0123/fonts/Big.ttf", &big),
         ]);
         let error = unpack(&bytes, "").unwrap_err();
@@ -681,28 +693,28 @@ mod tests {
         use crate::themes::media::{ICONS, SoundSlot};
         let icons: Vec<String> = ICONS
             .iter()
-            .map(|icon| format!(r#""{icon}": "icons/{icon}.svg""#))
+            .map(|icon| format!("\"{icon}\" = \"icons/{icon}.svg\""))
             .collect();
         let sounds: Vec<String> = SoundSlot::ALL
             .iter()
             .map(|slot| {
                 let files: Vec<String> = (0..8)
-                    .map(|index| format!(r#""sounds/{}-{index}.wav""#, slot.name()))
+                    .map(|index| format!("\"sounds/{}-{index}.wav\"", slot.name()))
                     .collect();
-                format!(r#""{}": [{}]"#, slot.name(), files.join(", "))
+                format!("\"{}\" = [{}]", slot.name(), files.join(", "))
             })
             .collect();
         let many = format!(
-            r#"{{ "theme_api": 1, "id": "com.example.plum", "name": "Plum", "version": "1.0.0",
-            "icons": {{ {} }}, "sounds": {{ {} }}, "variants": {{ "dark": {{ "base": "yap" }} }} }}"#,
-            icons.join(", "),
-            sounds.join(", ")
+            "theme_api = 1\nid = \"com.example.plum\"\nname = \"Plum\"\nversion = \"1.0.0\"\n\
+             [icons]\n{}\n[sounds]\n{}\n[variants.dark]\nbase = \"yap\"\n",
+            icons.join("\n"),
+            sounds.join("\n")
         );
         assert!(
             crate::themes::Package::parse(&many).unwrap().files().len() > MAX_THEME_FILES,
             "the fixture names enough files"
         );
-        let bytes = archive(&[("ada-plum-0123/theme.json", many.as_bytes())]);
+        let bytes = archive(&[("ada-plum-0123/theme.toml", many.as_bytes())]);
         let error = unpack(&bytes, "").unwrap_err();
         assert!(error.contains("at most 256"), "{error}");
 
@@ -713,7 +725,7 @@ mod tests {
     #[test]
     fn a_listed_theme_installs_only_with_the_files_it_was_listed_with() {
         let manifest = manifest("com.example.plum");
-        let bytes = archive(&[("ada-plum-0123/theme.json", manifest.as_bytes())]);
+        let bytes = archive(&[("ada-plum-0123/theme.toml", manifest.as_bytes())]);
         let files = unpack(&bytes, "").unwrap();
         let pinned = digest(&files);
         verify(&files, &pinned).unwrap();
@@ -741,20 +753,23 @@ mod tests {
 
     #[test]
     fn a_catalog_lists_its_good_entries_and_names_the_rest() {
+        let good = listing_block(&listing());
+        let digest = "b".repeat(64);
         let text = format!(
-            r#"{{ "version": 1, "themes": [
-                {good},
-                {good},
-                {{ "id": "com.example.bad", "name": "Bad", "author": "", "repo": "https://gitlab.com/a/b",
-                   "commit": "{COMMIT}", "sha256": "{digest}" }},
-                {{ "id": "com.example.short", "name": "Short", "author": "", "repo": "https://github.com/a/b",
-                   "commit": "abc", "sha256": "{digest}" }},
-                {{ "id": "com.example.far", "name": "Far", "author": "", "repo": "https://github.com/a/b",
-                   "commit": "{COMMIT}", "sha256": "{digest}", "preview": "https://example.com/p.png" }},
-                {{ "name": 3 }}
-            ] }}"#,
-            good = listing(),
-            digest = "b".repeat(64),
+            "version = 1\n\
+             {good}\n\
+             {good}\n\
+             [[themes]]\n\
+             id = \"com.example.bad\"\nname = \"Bad\"\nauthor = \"\"\nrepo = \"https://gitlab.com/a/b\"\n\
+             commit = \"{COMMIT}\"\nsha256 = \"{digest}\"\n\
+             [[themes]]\n\
+             id = \"com.example.short\"\nname = \"Short\"\nauthor = \"\"\nrepo = \"https://github.com/a/b\"\n\
+             commit = \"abc\"\nsha256 = \"{digest}\"\n\
+             [[themes]]\n\
+             id = \"com.example.far\"\nname = \"Far\"\nauthor = \"\"\nrepo = \"https://github.com/a/b\"\n\
+             commit = \"{COMMIT}\"\nsha256 = \"{digest}\"\npreview = \"https://example.com/p.png\"\n\
+             [[themes]]\n\
+             name = 3\n"
         );
         let catalog = read_catalog(text.as_bytes()).unwrap();
         assert_eq!(catalog.themes.len(), 1);
@@ -777,32 +792,27 @@ mod tests {
             ("author", "Ada\nYapfast team"),
             ("description", "Safe\u{200b}."),
         ] {
-            let mut entry: serde_json::Value = serde_json::from_str(&listing()).unwrap();
-            entry[key] = value.into();
-            let text = format!(r#"{{ "version": 1, "themes": [{entry}] }}"#);
+            let mut entry = listing();
+            entry.insert(key.into(), toml::Value::String(value.into()));
+            let text = format!("version = 1\n{}", listing_block(&entry));
             let catalog = read_catalog(text.as_bytes()).unwrap();
             assert!(catalog.themes.is_empty(), "{key}");
             assert!(catalog.skipped[0].contains(key), "{:?}", catalog.skipped);
         }
-        let mut entry: serde_json::Value = serde_json::from_str(&listing()).unwrap();
-        entry["author"] = "a".repeat(10_000).into();
-        let text = format!(r#"{{ "version": 1, "themes": [{entry}] }}"#);
+        let mut entry = listing();
+        entry.insert("author".into(), toml::Value::String("a".repeat(10_000)));
+        let text = format!("version = 1\n{}", listing_block(&entry));
         assert!(read_catalog(text.as_bytes()).unwrap().themes.is_empty());
     }
 
     #[test]
     fn a_bad_or_later_catalog_is_refused_whole() {
         assert!(read_catalog(b"<html>offline</html>").is_err());
-        let later = read_catalog(br#"{ "version": 2, "themes": [] }"#).unwrap_err();
+        let later = read_catalog(b"version = 2\nthemes = []\n").unwrap_err();
         assert!(later.contains("version 2"), "{later}");
-        assert!(read_catalog(br#"{ "themes": [] }"#).is_err());
+        assert!(read_catalog(b"themes = []\n").is_err());
         let huge = vec![b' '; (MAX_CATALOG_BYTES + 1) as usize];
         assert!(read_catalog(&huge).is_err());
-        assert!(
-            read_catalog(br#"{ "version": 1 }"#)
-                .unwrap()
-                .themes
-                .is_empty()
-        );
+        assert!(read_catalog(b"version = 1\n").unwrap().themes.is_empty());
     }
 }

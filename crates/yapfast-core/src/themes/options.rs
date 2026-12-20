@@ -735,6 +735,29 @@ fn read_changes(
 ) -> Result<Overrides, Error> {
     let mut read = Vec::new();
     for (path, value) in changes {
+        if path == "unset" {
+            match value {
+                Value::String(target) => {
+                    check_path(target, at, layers)?;
+                    read.push((target.clone(), Value::Null));
+                }
+                Value::Array(targets) => {
+                    for target in targets {
+                        let Some(target) = target.as_str() else {
+                            return Err(Error(format!("\"{at}.unset\" lists paths as text")));
+                        };
+                        check_path(target, at, layers)?;
+                        read.push((target.to_owned(), Value::Null));
+                    }
+                }
+                _ => {
+                    return Err(Error(format!(
+                        "\"{at}.unset\" is a path or a list of paths"
+                    )));
+                }
+            }
+            continue;
+        }
         check_path(path, at, layers)?;
         read.push((path.clone(), value.clone()));
     }

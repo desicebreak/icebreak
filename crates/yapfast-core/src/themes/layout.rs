@@ -1073,9 +1073,7 @@ mod tests {
 
     fn theme(layers: &str) -> Result<Package, Error> {
         Package::parse(&format!(
-            r#"{{ "theme_api": 1, "id": "com.example.lay", "name": "Lay", "version": "1.0.0",
-                {layers}
-                "variants": {{ "dark": {{ "base": "yap" }} }} }}"#
+            "theme_api = 1\nid = \"com.example.lay\"\nname = \"Lay\"\nversion = \"1.0.0\"\n\n{layers}\n\n[variants.dark]\nbase = \"yap\"\n"
         ))
     }
 
@@ -1086,26 +1084,41 @@ mod tests {
         use crate::themes::package::art::{ArtSurface, TextRole};
         use crate::themes::package::{Role, Surface};
         let package = theme(
-            r##""colours": { "mention-chip": "#5cff85" },
-            "shape": {
-                "label": { "ground": "linear(90deg, #ff4fa8, #e0458f)", "text": "#0c0a0e", "radius": 4, "case": "lower" },
-                "header": { "ground": "#131016", "text": "#f6eef3", "border": 2, "border_colour": "#ff4fa8" },
-                "card_section": { "ground": "#1b161e", "bar": "#a3175f", "bar_text": "#ffffff" },
-                "row": { "stripe": { "colour": "#241521", "lists": ["channels", "members"] } }
-            },
-            "type": { "small": { "size": 12 }, "time": { "size": 11, "weight": 600 } },
-            "art": { "surfaces": { "header": { "texture": "grain" }, "label": { "texture": "paper" },
-                                   "footer": { "texture": "halftone", "fit": "contain" } },
-                     "footer_height": 80,
-                     "text": { "body": { "glow": { "colour": "#5cff85", "size": 2 } } } },
-            "layout": { "messages": "cards", "rail": "tree", "tree": { "expand": "many" },
-                        "members_style": "grid", "grid": { "columns": 3, "size": 50 },
-                        "cards": { "tab": { "text": "{name}", "font": "labels", "colour": "#0c0a0e" } } },
-            "content": { "names": { "palette": ["#5cff85", "#c8ff4a", "#7affc0"] } },
-            "chrome": { "prefix": { "member_by_role": ["@", "+"] },
-                        "labels": { "topic": "[{topic}]", "member_count": "{n} users", "day": "-- Day changed to {date} --" },
-                        "system": { "join": "-->", "leave": "<--", "notice": "-!-" },
-                        "status": { "text": "[{time}] [{name}] [{server}/{channel}] {typing}", "position": "below" } },"##,
+            r##"[colours]
+mention-chip = "#5cff85"
+
+[shape]
+label = { ground = "linear(90deg, #ff4fa8, #e0458f)", text = "#0c0a0e", radius = 4, case = "lower" }
+header = { ground = "#131016", text = "#f6eef3", border = 2, border_colour = "#ff4fa8" }
+card_section = { ground = "#1b161e", bar = "#a3175f", bar_text = "#ffffff" }
+row = { stripe = { colour = "#241521", lists = ["channels", "members"] } }
+
+[type]
+small = { size = 12 }
+time = { size = 11, weight = 600 }
+
+[art]
+surfaces = { header = { texture = "grain" }, label = { texture = "paper" }, footer = { texture = "halftone", fit = "contain" } }
+footer_height = 80
+text = { body = { glow = { colour = "#5cff85", size = 2 } } }
+
+[layout]
+messages = "cards"
+rail = "tree"
+tree = { expand = "many" }
+members_style = "grid"
+grid = { columns = 3, size = 50 }
+cards = { tab = { text = "{name}", font = "labels", colour = "#0c0a0e" } }
+
+[content]
+names = { palette = ["#5cff85", "#c8ff4a", "#7affc0"] }
+
+[chrome]
+prefix = { member_by_role = ["@", "+"] }
+labels = { topic = "[{topic}]", member_count = "{n} users", day = "-- Day changed to {date} --" }
+system = { join = "-->", leave = "<--", notice = "-!-" }
+status = { text = "[{time}] [{name}] [{server}/{channel}] {typing}", position = "below" }
+"##,
         )
         .unwrap();
         assert!(package.notes.is_empty(), "{:?}", package.notes);
@@ -1144,15 +1157,15 @@ mod tests {
     #[test]
     fn refuses_trim_out_of_its_lists() {
         for layers in [
-            r#""layout": { "grid": { "columns": 9 } },"#,
-            r#""layout": { "tree": { "expand": "all" } },"#,
-            r#""layout": { "cards": { "tab": { "text": "{server}" } } },"#,
-            r#""chrome": { "status": { "text": "{weather}" } },"#,
-            r#""chrome": { "status": { "position": "middle", "text": "x" } },"#,
-            r#""chrome": { "prefix": { "member_by_role": [] } },"#,
-            r##""shape": { "row": { "stripe": { "colour": "#000", "lists": ["dms"] } } },"##,
-            r#""shape": { "label": { "case": "title" } },"#,
-            r##""content": { "names": { "palette": ["#fff"] } },"##,
+            r#"layout = { grid = { columns = 9 } }"#,
+            r#"layout = { tree = { expand = "all" } }"#,
+            r#"layout = { cards = { tab = { text = "{server}" } } }"#,
+            r#"chrome = { status = { text = "{weather}" } }"#,
+            r#"chrome = { status = { position = "middle", text = "x" } }"#,
+            r#"chrome = { prefix = { member_by_role = [] } }"#,
+            r##"shape = { row = { stripe = { colour = "#000", lists = ["dms"] } } }"##,
+            r#"shape = { label = { case = "title" } }"#,
+            r##"content = { names = { palette = ["#fff"] } }"##,
         ] {
             assert!(theme(layers).is_err(), "{layers}");
         }
@@ -1161,17 +1174,25 @@ mod tests {
     #[test]
     fn reads_every_layout_field() {
         let package = theme(
-            r##""layout": {
-                "rail": "top", "members": "left", "composer": "top", "messages": "irc",
-                "chat_max_width": 900, "chat_avatars": false,
-                "irc": { "time_width": 56, "nick_width": 120, "separator": "│", "rule": true },
-                "bubbles": { "max_width": 70, "own": "#ff71ce", "other": "#202020", "own_text": "#000000", "radius": 18 },
-                "cards": { "tilt": 1.5, "gap": 8, "padding": 12, "ground": "#202020" }
-            },
-            "shape": { "outline_width": 2, "toggle": { "radius": 0 },
-                "borders": { "card": "dashed", "divider": { "style": "dotted", "gap": 3, "width": 2, "colour": "#141414" } } },
-            "type": { "names": { "size": 15, "style": "ransom", "fonts": ["a.ttf", "b.otf"],
-                           "papers": [["#ffffff", "#000000"], ["#ff71ce", "#141414"]] } },"##,
+            r##"[layout]
+rail = "top"
+members = "left"
+composer = "top"
+messages = "irc"
+chat_max_width = 900
+chat_avatars = false
+irc = { time_width = 56, nick_width = 120, separator = "│", rule = true }
+bubbles = { max_width = 70, own = "#ff71ce", other = "#202020", own_text = "#000000", radius = 18 }
+cards = { tilt = 1.5, gap = 8, padding = 12, ground = "#202020" }
+
+[shape]
+outline_width = 2
+toggle = { radius = 0 }
+borders = { card = "dashed", divider = { style = "dotted", gap = 3, width = 2, colour = "#141414" } }
+
+[type]
+names = { size = 15, style = "ransom", fonts = ["a.ttf", "b.otf"], papers = [["#ffffff", "#000000"], ["#ff71ce", "#141414"]] }
+"##,
         )
         .unwrap();
         assert!(package.notes.is_empty(), "{:?}", package.notes);
@@ -1230,19 +1251,30 @@ mod tests {
     #[test]
     fn reads_the_hover_bar_rows_and_card_extras() {
         let package = theme(
-            r##""colours": { "actions": "#202020", "actions-hover": "#ff71ce33" },
-            "shape": { "actions": { "radius": 0, "border": 2, "border_colour": "#141414",
-                                    "shadow": { "blur": 0, "x": 4, "y": 4, "colour": "#ff48b0" } },
-                       "row": { "radius": 6, "inset": [8, 2] },
-                       "borders": { "actions": "dashed" } },
-            "art": { "surfaces": { "actions": { "texture": "paper", "opacity": 0.3 } },
-                     "glass": { "surfaces": ["actions"] },
-                     "events": { "row": { "effect": "highlighter", "colour": "#f3e37a" } } },
-            "layout": { "messages": "cards",
-                "cards": { "shadow": { "blur": 0, "x": 5, "y": 6, "colour": "#14141440" },
-                           "art": [{ "image": "art/tape.png", "position": "bottom right", "size": [84, 22],
-                                     "offset": [-12, 3], "rotation": -5 },
-                                   { "texture": "kraft" }] } },"##,
+            r##"[colours]
+actions = "#202020"
+actions-hover = "#ff71ce33"
+
+[shape]
+actions = { radius = 0, border = 2, border_colour = "#141414", shadow = { blur = 0, x = 4, y = 4, colour = "#ff48b0" } }
+row = { radius = 6, inset = [8, 2] }
+borders = { actions = "dashed" }
+
+[art]
+surfaces = { actions = { texture = "paper", opacity = 0.3 } }
+glass = { surfaces = ["actions"] }
+events = { row = { effect = "highlighter", colour = "#f3e37a" } }
+
+[layout]
+messages = "cards"
+
+[layout.cards]
+shadow = { blur = 0, x = 5, y = 6, colour = "#14141440" }
+art = [
+    { image = "art/tape.png", position = "bottom right", size = [84, 22], offset = [-12, 3], rotation = -5 },
+    { texture = "kraft" }
+]
+"##,
         )
         .unwrap();
         assert!(package.notes.is_empty(), "{:?}", package.notes);
@@ -1274,8 +1306,7 @@ mod tests {
         assert!(package.files().contains(&PathBuf::from("art/tape.png")));
 
         // A row's inset alone, and an inset on any other surface is noted.
-        let package =
-            theme(r#""shape": { "row": { "inset": 4 }, "card": { "inset": 4 } },"#).unwrap();
+        let package = theme("shape = { row = { inset = 4 }, card = { inset = 4 } }").unwrap();
         let resolved = package.resolve(Mode::Dark).unwrap();
         assert_eq!(resolved.shapes[&Surface::Row].inset, Some((4.0, 0.0)));
         assert!(
@@ -1291,19 +1322,34 @@ mod tests {
     #[test]
     fn reads_gel_bubbles_card_choices_and_the_collapsed_list() {
         let package = theme(
-            r##""layout": { "messages": "bubbles", "members": "collapsed",
-                "bubbles": {
-                    "own": { "ground": "linear(180deg, #7fd4ff, #2a7fff)",
-                             "art": [{ "image": "art/gloss.png", "fit": "stretch", "opacity": 0.6 },
-                                     { "texture": "grain", "size": [40, 12], "position": "top right" }] },
-                    "other": "linear(#ffffff, #e8eef8 80%)" },
-                "cards": { "stagger": 18, "tint_art": true,
-                           "art": [{ "image": ["art/tape-a.png", "art/tape-b.png", "art/tape-c.png"],
-                                     "position": "top", "size": [72, 20] },
-                                   { "texture": "paper", "position": "bottom", "size": ["full", 10] },
-                                   { "texture": "kraft" }, { "texture": "grain" }] } },
-            "art": { "glass": { "gap": 48 },
-                     "surfaces": { "profile-pane": { "image": "art/pad.png", "size": [96, 96], "position": [0.5, 0.9] } } },"##,
+            r##"[layout]
+messages = "bubbles"
+members = "collapsed"
+
+[layout.bubbles]
+other = "linear(#ffffff, #e8eef8 80%)"
+
+[layout.bubbles.own]
+ground = "linear(180deg, #7fd4ff, #2a7fff)"
+art = [
+    { image = "art/gloss.png", fit = "stretch", opacity = 0.6 },
+    { texture = "grain", size = [40, 12], position = "top right" }
+]
+
+[layout.cards]
+stagger = 18
+tint_art = true
+art = [
+    { image = ["art/tape-a.png", "art/tape-b.png", "art/tape-c.png"], position = "top", size = [72, 20] },
+    { texture = "paper", position = "bottom", size = ["full", 10] },
+    { texture = "kraft" },
+    { texture = "grain" }
+]
+
+[art]
+glass = { gap = 48 }
+surfaces = { profile-pane = { image = "art/pad.png", size = [96, 96], position = [0.5, 0.9] } }
+"##,
         )
         .unwrap();
         assert!(package.notes.is_empty(), "{:?}", package.notes);
@@ -1354,15 +1400,20 @@ mod tests {
     #[test]
     fn reads_a_drawn_gel_on_bubbles() {
         let package = theme(
-            r##""layout": { "messages": "bubbles",
-                "bubbles": {
-                    "padding": [14, 9],
-                    "own": { "ground": "linear(180deg, #2a7fff, #0b4fb8)",
-                             "gloss": { "from": 0.5, "to": 0.05, "height": 0.45, "max": 20, "inset": [3, 1], "radius": 8 },
-                             "glow": { "colour": "#8fd8ff80", "height": 10 },
-                             "rim": { "light": "#ffffffaa", "dark": "#06307a" },
-                             "shadow": { "blur": 6, "y": 2, "colour": "#0b3a8040" } },
-                    "other": { "ground": "#ffffff", "gloss": {} } } },"##,
+            r##"[layout]
+messages = "bubbles"
+
+[layout.bubbles]
+padding = [14, 9]
+other = { ground = "#ffffff", gloss = {} }
+
+[layout.bubbles.own]
+ground = "linear(180deg, #2a7fff, #0b4fb8)"
+gloss = { from = 0.5, to = 0.05, height = 0.45, max = 20, inset = [3, 1], radius = 8 }
+glow = { colour = "#8fd8ff80", height = 10 }
+rim = { light = "#ffffffaa", dark = "#06307a" }
+shadow = { blur = 6, y = 2, colour = "#0b3a8040" }
+"##,
         )
         .unwrap();
         assert!(package.notes.is_empty(), "{:?}", package.notes);
@@ -1393,7 +1444,7 @@ mod tests {
         assert_eq!((plain.from, plain.to, plain.max), (0.6, 0.1, 24.0));
         assert!(bubbles.other_gel.glow.is_none());
         // Unset, nothing is drawn.
-        let stock = theme(r#""layout": { "messages": "bubbles" },"#).unwrap();
+        let stock = theme("layout = { messages = \"bubbles\" }").unwrap();
         let stock = stock.resolve(Mode::Dark).unwrap();
         assert!(
             stock.layout.bubbles.own_gel.is_empty() && stock.layout.bubbles.other_gel.is_empty()
@@ -1441,27 +1492,27 @@ mod tests {
     fn a_gel_is_read_carefully() {
         for (layout, place) in [
             (
-                r#""layout": { "bubbles": { "own": { "gloss": { "from": 2 } } } },"#,
+                r#"layout = { bubbles = { own = { gloss = { from = 2 } } } }"#,
                 "layout.bubbles.own.gloss.from",
             ),
             (
-                r#""layout": { "bubbles": { "own": { "gloss": { "max": 200 } } } },"#,
+                r#"layout = { bubbles = { own = { gloss = { max = 200 } } } }"#,
                 "layout.bubbles.own.gloss.max",
             ),
             (
-                r#""layout": { "bubbles": { "other": { "glow": { "height": 1 } } } },"#,
+                r#"layout = { bubbles = { other = { glow = { height = 1 } } } }"#,
                 "layout.bubbles.other.glow.height",
             ),
             (
-                r#""layout": { "bubbles": { "other": { "rim": { "light": "white-ish" } } } },"#,
+                r#"layout = { bubbles = { other = { rim = { light = "white-ish" } } } }"#,
                 "layout.bubbles.other.rim.light",
             ),
             (
-                r#""layout": { "bubbles": { "padding": [1, 2, 3] } },"#,
+                r#"layout = { bubbles = { padding = [1, 2, 3] } }"#,
                 "layout.bubbles.padding",
             ),
             (
-                r#""layout": { "bubbles": { "padding": 40 } },"#,
+                r#"layout = { bubbles = { padding = 40 } }"#,
                 "layout.bubbles.padding",
             ),
         ] {
@@ -1474,11 +1525,14 @@ mod tests {
     fn a_pane_keeps_its_content_clear_of_its_art() {
         use crate::themes::package::art::{ArtSurface, Reserve};
         let package = theme(
-            r#""art": { "surfaces": {
-                "sidebar": [{ "texture": "paper" },
-                            { "image": "art/keys.png", "size": [200, 280], "position": "bottom", "reserve": { "bottom": 300 } },
-                            { "texture": "grain", "reserve": { "bottom": 120, "left": 8 } }],
-                "rail": { "texture": "paper", "reserve": { "top": 40 } } } },"#,
+            r#"[art.surfaces]
+sidebar = [
+    { texture = "paper" },
+    { image = "art/keys.png", size = [200, 280], position = "bottom", reserve = { bottom = 300 } },
+    { texture = "grain", reserve = { bottom = 120, left = 8 } }
+]
+rail = { texture = "paper", reserve = { top = 40 } }
+"#,
         )
         .unwrap();
         let resolved = package.resolve(Mode::Dark).unwrap();
@@ -1500,8 +1554,10 @@ mod tests {
             "{:?}",
             package.notes
         );
-        let error = theme(r#""art": { "surfaces": { "chat": { "texture": "paper", "reserve": { "top": 5000 } } } },"#)
-            .unwrap_err();
+        let error = theme(
+            r#"art = { surfaces = { chat = { texture = "paper", reserve = { top = 5000 } } } }"#,
+        )
+        .unwrap_err();
         assert!(
             error.0.contains("art.surfaces.chat[0].reserve.top"),
             "{}",
@@ -1513,54 +1569,51 @@ mod tests {
     fn refuses_card_art_that_moves_or_crowds() {
         for (layers, place) in [
             (
-                r#""layout": { "cards": { "art": [{ "texture": "paper", "drift": [4, 0] }] } },"#,
+                r#"layout = { cards = { art = [{ texture = "paper", drift = [4, 0] }] } }"#,
                 "layout.cards.art[0]",
             ),
             (
-                r#""layout": { "cards": { "art": [{ "texture": "paper" }, { "texture": "paper" }, { "texture": "paper" }, { "texture": "paper" }, { "texture": "paper" }] } },"#,
+                r#"layout = { cards = { art = [{ texture = "paper" }, { texture = "paper" }, { texture = "paper" }, { texture = "paper" }, { texture = "paper" }] } }"#,
                 "layout.cards.art",
             ),
             (
-                r#""layout": { "cards": { "art": { "image": ["a.png", "b.png", "c.png", "d.png", "e.png", "f.png", "g.png"] } } },"#,
+                r#"layout = { cards = { art = { image = ["a.png", "b.png", "c.png", "d.png", "e.png", "f.png", "g.png"] } } }"#,
                 "layout.cards.art[0].image",
             ),
             (
-                r#""layout": { "cards": { "art": { "texture": "paper", "size": [2000, 10] } } },"#,
+                r#"layout = { cards = { art = { texture = "paper", size = [2000, 10] } } }"#,
                 "layout.cards.art[0].size[0]",
             ),
             (
-                r#""layout": { "cards": { "stagger": 80 } },"#,
+                r#"layout = { cards = { stagger = 80 } }"#,
                 "layout.cards.stagger",
             ),
             (
-                r#""layout": { "bubbles": { "own": { "art": { "texture": "paper", "drift": [3, 0] } } } },"#,
+                r#"layout = { bubbles = { own = { art = { texture = "paper", drift = [3, 0] } } } }"#,
                 "layout.bubbles.own.art[0]",
             ),
             (
-                r#""layout": { "bubbles": { "other": "linear(nope)" } },"#,
+                r#"layout = { bubbles = { other = "linear(nope)" } }"#,
                 "layout.bubbles.other",
             ),
             (
-                r#""art": { "surfaces": { "chat": { "texture": "paper", "size": [2, 40] } } },"#,
+                r#"art = { surfaces = { chat = { texture = "paper", size = [2, 40] } } }"#,
                 "art.surfaces.chat[0].size[0]",
             ),
-            (r#""art": { "glass": { "gap": 80 } },"#, "art.glass.gap"),
+            (r#"art = { glass = { gap = 80 } }"#, "art.glass.gap"),
             (
-                r#""layout": { "cards": { "art": { "texture": "paper", "size": [2, 10] } } },"#,
+                r#"layout = { cards = { art = { texture = "paper", size = [2, 10] } } }"#,
                 "layout.cards.art[0].size[0]",
             ),
             (
-                r#""layout": { "cards": { "art": { "texture": "paper", "rotation": 90 } } },"#,
+                r#"layout = { cards = { art = { texture = "paper", rotation = 90 } } }"#,
                 "layout.cards.art[0].rotation",
             ),
             (
-                r#""shape": { "row": { "inset": [8, 20] } },"#,
+                r#"shape = { row = { inset = [8, 20] } }"#,
                 "shape.row.inset[1]",
             ),
-            (
-                r#""art": { "events": { "row": "gloss" } },"#,
-                "art.events.row",
-            ),
+            (r#"art = { events = { row = "gloss" } }"#, "art.events.row"),
         ] {
             let error = theme(layers)
                 .and_then(|package| package.resolve(Mode::Dark))
@@ -1572,38 +1625,32 @@ mod tests {
     #[test]
     fn refuses_values_out_of_range_with_their_place() {
         for (layers, place) in [
-            (r#""layout": { "rail": "bottom" },"#, "layout.rail"),
+            (r#"layout = { rail = "bottom" }"#, "layout.rail"),
             (
-                r#""layout": { "chat_max_width": 100 },"#,
+                r#"layout = { chat_max_width = 100 }"#,
                 "layout.chat_max_width",
             ),
-            (r#""shape": { "outline_width": 9 },"#, "shape.outline_width"),
+            (r#"shape = { outline_width = 9 }"#, "shape.outline_width"),
+            (r#"layout = { cards = { tilt = 30 } }"#, "layout.cards.tilt"),
             (
-                r#""layout": { "cards": { "tilt": 30 } },"#,
-                "layout.cards.tilt",
-            ),
-            (
-                r#""layout": { "irc": { "separator": "-->>" } },"#,
+                r#"layout = { irc = { separator = "-->>" } }"#,
                 "layout.irc.separator",
             ),
             (
-                r#""shape": { "borders": { "card": "wavy" } },"#,
+                r#"shape = { borders = { card = "wavy" } }"#,
                 "shape.borders.card",
             ),
+            (r#"layout = { chat_avatars = "no" }"#, "layout.chat_avatars"),
             (
-                r#""layout": { "chat_avatars": "no" },"#,
-                "layout.chat_avatars",
-            ),
-            (
-                r#""type": { "names": { "style": "plain" } },"#,
+                r#"type = { names = { style = "plain" } }"#,
                 "type.names.style",
             ),
             (
-                r#""type": { "names": { "style": "ransom", "fonts": ["a.ttf"] } },"#,
+                r#"type = { names = { style = "ransom", fonts = ["a.ttf"] } }"#,
                 "type.names.fonts",
             ),
             (
-                r##""type": { "names": { "style": "ransom", "papers": [["#ffffff"]] } },"##,
+                r##"type = { names = { style = "ransom", papers = [["#ffffff"]] } }"##,
                 "type.names.papers[0]",
             ),
         ] {
@@ -1615,10 +1662,10 @@ mod tests {
     #[test]
     fn unknown_names_are_noted() {
         let package = theme(
-            r#""layout": { "sidebar": "right", "irc": { "colour": "red" } },
-               "shape": { "borders": { "rail": "dashed" } },
-               "type": { "names": { "style": "ransom", "tilt": 3 } },
-               "parts": { "composer": { "variant": "prompt" } },"#,
+            r#"layout = { sidebar = "right", irc = { colour = "red" } }
+shape = { borders = { rail = "dashed" } }
+type = { names = { style = "ransom", tilt = 3 } }
+parts = { composer = { variant = "prompt" } }"#,
         )
         .unwrap();
         let notes = package.notes.join("\n");
@@ -1636,12 +1683,22 @@ mod tests {
     #[test]
     fn a_variant_overrides_the_shared_layout() {
         let package = Package::parse(
-            r#"{ "theme_api": 1, "id": "com.example.lay", "name": "Lay", "version": "1.0.0",
-                "layout": { "messages": "irc", "rail": "right" },
-                "variants": {
-                    "dark": { "base": "yap" },
-                    "light": { "base": "sakura", "layout": { "messages": "bubbles" } }
-                } }"#,
+            r#"theme_api = 1
+id = "com.example.lay"
+name = "Lay"
+version = "1.0.0"
+
+[layout]
+messages = "irc"
+rail = "right"
+
+[variants.dark]
+base = "yap"
+
+[variants.light]
+base = "sakura"
+layout = { messages = "bubbles" }
+"#,
         )
         .unwrap();
         let dark = package.resolve(Mode::Dark).unwrap();
@@ -1654,7 +1711,7 @@ mod tests {
     #[test]
     fn the_template_reads_without_notes() {
         let package = Package::parse(include_str!(
-            "../../../../assets/themes/template/theme.json"
+            "../../../../assets/themes/template/theme.toml"
         ))
         .unwrap();
         assert!(package.notes.is_empty(), "{:?}", package.notes);

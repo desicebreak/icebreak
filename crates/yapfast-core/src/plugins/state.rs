@@ -219,7 +219,7 @@ impl PluginState {
         // to open one with; until it is installed here, every `http.fetch`
         // answers `unsupported` and no plugin can reach the network at all.
         let grants = Arc::new(crate::plugins::grants::Grants::load(
-            data_dir.join("grants.json"),
+            data_dir.join("grants.toml"),
         )?);
         let gate = Arc::new(
             crate::plugins::network::NetworkGate::new(
@@ -237,7 +237,7 @@ impl PluginState {
         Ok(PluginState {
             bridge,
             attach_dir: data_dir.join("plugins-attach"),
-            retained: crate::plugins::retention::Kept::new(data_dir.join("plugins-retained")),
+            retained: crate::plugins::retention::Kept::new(data_dir.join("plugins-retained.db")),
             world,
             grants,
             settings: settings::Store::new(data_dir.join("plugins")),

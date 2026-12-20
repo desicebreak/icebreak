@@ -46,14 +46,12 @@ async fn plays_through_rpc(discord: &Discord, server: &str, directory: &std::pat
         })
         .await;
         let cache = std::path::PathBuf::from(cache);
-        let cached: Value = serde_json::from_slice(&std::fs::read(&cache).unwrap()).unwrap();
-        assert!(
-            cached[0].get("description").is_none(),
-            "discard unused remote metadata"
-        );
+        let (rules, etag) = yapfast_discord::game_detection::inspect_cache(&cache)
+            .expect("game catalogue should be cached in fjall");
+        assert!(rules > 0, "compacted game rules persisted in fjall");
         assert_eq!(
-            std::fs::read_to_string(cache.with_extension("etag")).unwrap(),
-            r#"W/"fixture-games""#,
+            etag.as_deref(),
+            Some(r#"W/"fixture-games""#),
             "the CDN's version, to ask with tomorrow"
         );
         Some(process)

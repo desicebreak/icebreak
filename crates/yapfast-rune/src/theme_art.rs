@@ -1,5 +1,5 @@
 //! The pictures an installed theme package puts on the window's surfaces
-//! (`theme.json`'s `art.surfaces`): each is decoded once, when the theme or
+//! (`theme.toml`'s `art.surfaces`): each is decoded once, when the theme or
 //! its options change, and drawn under the content of its pane, over the
 //! pane's ground, with the fit, opacity and dimming the theme gave
 //! (docs/client/rune.md, "Theme packages").

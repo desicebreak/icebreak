@@ -560,7 +560,7 @@ pwmqnE4oTEVRnVO6XmSOAmeSOfoxy4KeWg7z8dQWhUALv1MTatMEvu8o
         use yapfast_plugin_api::capability::{Capability, Permissions};
         let folder = tempfile::tempdir().expect("a folder");
         let grants = Arc::new(
-            crate::grants::Grants::load(folder.path().join("grants.json")).expect("grants"),
+            crate::grants::Grants::load(folder.path().join("grants.toml")).expect("grants"),
         );
         let gate = crate::network::NetworkGate::new(
             grants,

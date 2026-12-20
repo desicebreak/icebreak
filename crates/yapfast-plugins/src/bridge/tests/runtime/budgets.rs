@@ -10,7 +10,7 @@ fn limits_persist_without_starting_the_helper() {
     let mut opened = bridge(directory.path(), wake);
     assert!(opened.enabled());
     assert_eq!(opened.limits(), limits::Limits::default());
-    let grants = Grants::load(directory.path().join("grants.json")).expect("a grants file");
+    let grants = Grants::load(directory.path().join("grants.toml")).expect("a grants file");
     let view = opened.page(&grants, &|at| at.to_string());
     assert_eq!(
         view.advanced.memory_budget, 2048,
@@ -28,11 +28,11 @@ fn limits_persist_without_starting_the_helper() {
     assert!(opened.shared().helper_pid().is_none());
     assert!(opened.supervisor.is_none());
     assert_eq!(opened.helper(), HelperState::Stopped);
-    let stored: serde_json::Value = serde_json::from_slice(
-        &std::fs::read(directory.path().join("plugins").join("budget.json"))
-            .expect("the choice is in budget.json"),
+    let stored: serde_json::Value = toml::from_str(
+        &std::fs::read_to_string(directory.path().join("plugins").join("budget.toml"))
+            .expect("the choice is in budget.toml"),
     )
-    .expect("budget.json is JSON");
+    .expect("budget.toml is TOML");
     assert_eq!(stored["memory_mib"], 512);
     assert_eq!(stored["idle_minutes"], 15);
     let view = opened.page(&grants, &|at| at.to_string());

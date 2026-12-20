@@ -14,13 +14,13 @@ conversations and the plugins a person installed aren't part of them.
 It has four tabs at the top:
 
 - **Marketplace**: a search field with the list/cards switch beside it (the
-  switch the Themes page has, kept in `layout.json` as `plugin_market_cards`),
+  switch the Themes page has, kept in `layout.toml` as `plugin_market_cards`),
   the count with a **Tags** dropdown and a **Sort by** dropdown, as the Installed
   tab has them, and the registry's plugins (its themes, `kind: "theme"`,
   aren't listed here). Tags is the plugins' tags and categories as one list,
   each with how many carry it and a checkbox: several can be on at once, a plugin
   shows when it has any of them, those on lead the list under a Clear row, and
-  the button says how many are on (`Tags · 2`); they are kept in `layout.json`
+  the button says how many are on (`Tags · 2`); they are kept in `layout.toml`
   (`plugin_market_tags`). Sort by is Name, Author or Fewest permissions
   (`plugin_market_sort`). Rows are the default, one line of the page each: the
   plugin's icon, its name with who made it and its tags beside it, one line of
@@ -61,7 +61,7 @@ It has four tabs at the top:
   are on ([below](#devtools)), and Uninstall, which asks whether to delete its
   data too. Below the rows, the memory the plugins use while the helper runs.
 - **Add from URL**: a git repository's address and *Find plugin*. Progress and
-  errors are said plainly, as *That repository has no yapfast-plugin.json.*
+  errors are said plainly, as *That repository has no yapfast-plugin.toml.*
 - **Advanced**: local plugin installation, development folders, the memory
   budget and idle eviction, and **Skip the review for plugins that ask for
   nothing risky** (off; `plugin_skip_review`): a marketplace plugin that asks
@@ -163,7 +163,7 @@ nothing could call, which is exactly what a person installing one would then
 spend an hour puzzling over.
 
 What it becomes is installed and **off**: the row then offers the switch, and the
-store's `lock.json` is what remembers that the person turned it on.
+store's `lock.toml` is what remembers that the person turned it on.
 
 ## A plugin's own settings
 
@@ -242,8 +242,8 @@ it a widget tree, the form shows *The plugin draws this while it runs.*
 
 `Schema::defaults` gives each setting's default, and `Values::to_json` the
 values as an object by key, a list as an array of objects, which is what
-`settings.json` holds and `settings.get` will give the plugin. Each plugin's
-values are kept in `data/<id>/settings.json` under the plugins' folder,
+`settings.toml` holds and `settings.get` will give the plugin. Each plugin's
+values are kept in `data/<id>/settings.toml` under the plugins' folder,
 `<data>/plugins`, where `<data>` is Yapfast's data folder or `--data-dir`.
 
 `settings::load` reads one plugin's file, of up to 1 MiB, and keeps each
@@ -257,7 +257,7 @@ A `Store` writes values on a thread of its own, so the interface never waits
 on the disk. `save` hands it a plugin's values; it writes them once 500 ms
 pass without another change, or 3 s after the first while changes keep
 coming, and only if the file would change, to a temporary file in the same
-folder that is then renamed over `settings.json`. The thread starts with the
+folder that is then renamed over `settings.toml`. The thread starts with the
 first change and ends after 30 s of none, and dropping the store writes what
 waits.
 
@@ -321,7 +321,7 @@ drawn the page shows its `settings` form instead, saying so.
 The values are Yapfast's, not the plugin's: **a cell whose id is one of its
 settings' keys is that setting.** It shows the saved value (`Local::bound`), and
 using it changes the setting exactly as the form does (`Request::Setting`), so
-it is checked, kept in `settings.json`, refused with the reason under the page,
+it is checked, kept in `settings.toml`, refused with the reason under the page,
 and told to the running plugin with `settings.on_change`. A toggle bound to a
 `bool` saves `true` or `false`; any other cell saves its text, which the setting
 parses as its own type. Any other cell goes to the plugin as a slot's cell
@@ -345,7 +345,7 @@ this session: its share of one processor core over the last ten seconds and the
 memory its instance holds (*0.4% processor · 3.3 MiB*). **Sort by** beside the
 count orders each group (on, then off) by name, by processor time in the last
 ten seconds, by memory, or by processor time since Yapfast started, the most
-first; the choice is kept in `layout.json` (`plugin_sort`). A plugin over either
+first; the choice is kept in `layout.toml` (`plugin_sort`). A plugin over either
 mark is **HEAVY** on its row, in the warning tone, with what it took, and the
 count says how many are ("12 installed · 1 heavy"). The marks are the Advanced
 tab's *Heavy plugins*: 5% of a core and 64 MiB until changed, each from a few
@@ -436,7 +436,7 @@ session's and isn't counted.
 What a plugin draws looks as Yapfast's own does: no caption over it. Each
 surface names its plugin on hover instead ([the interface](interface.md#slots)).
 Settings → Plugins → Advanced → Look has **Name the plugin over what it draws**,
-off until turned on and kept in `layout.json` (`plugin_credits`): on, a small
+off until turned on and kept in `layout.toml` (`plugin_credits`): on, a small
 *Name plugin* line sits over a plugin's drawings under messages, its notices,
 dialogs, picker tabs and the parts it replaces, and *Styled by Name* under words
 it styled. **Plugin rows in a menu** (`plugin_menu_rows`, 6 unless chosen; 3, 4,
@@ -447,7 +447,7 @@ in a menu pins it, `plugin_menu_pins`) with Unpin.
 ## Devtools
 
 Settings → Plugins → Advanced has **Plugin devtools**, off until turned on and
-kept in `layout.json` (`plugin_devtools`). While they're on, each plugin's page
+kept in `layout.toml` (`plugin_devtools`). While they're on, each plugin's page
 shows, under *Devtools*:
 
 - what it used: the processor time its code took in the helper, the host calls it

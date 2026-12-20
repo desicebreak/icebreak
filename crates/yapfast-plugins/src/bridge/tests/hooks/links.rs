@@ -2,11 +2,15 @@ use super::*;
 use crate::bridge::more_calls::{self, MoreCall};
 use yapfast_plugin_api::hook::LinkOffer;
 
-const OFFER_MANIFEST: &str = r#"{"api":1,"id":"com.example.openinapp","name":"Open In App",
-        "version":"1.0.0","wasm":"plugin.wasm",
-        "activation":{"on":["event:app_focus"]},
-        "permissions":{"capabilities":["links.offer"],"link-hosts":["open.spotify.com"],
-                       "schemes":["spotify"]}}"#;
+const OFFER_MANIFEST: &str = r#"
+api = 1
+id = "com.example.openinapp"
+name = "Open In App"
+version = "1.0.0"
+wasm = "plugin.wasm"
+activation = { on = ["event:app_focus"] }
+permissions = { capabilities = ["links.offer"], link-hosts = ["open.spotify.com"], schemes = ["spotify"] }
+"#;
 
 fn link(offer: Option<LinkOffer>) -> HookSubject {
     HookSubject::Link(LinkPending {
@@ -113,9 +117,15 @@ fn link_options_need_ui_modify() {
     assert!(!parsed.answered_later());
 }
 
-const SPOTIFY_MANIFEST: &str = r#"{"api":1,"id":"com.example.spotify","name":"Spot","version":"1.0.0",
-    "wasm":"plugin.wasm","permissions":{"capabilities":["oauth.login"],"network":["api.spotify.com"]},
-    "oauth":[{"provider":"spotify","client_id":"abc123","scopes":["user-read-playback-state"]}]}"#;
+const SPOTIFY_MANIFEST: &str = r#"
+api = 1
+id = "com.example.spotify"
+name = "Spot"
+version = "1.0.0"
+wasm = "plugin.wasm"
+permissions = { capabilities = ["oauth.login"], network = ["api.spotify.com"] }
+oauth = [{ provider = "spotify", client_id = "abc123", scopes = ["user-read-playback-state"] }]
+"#;
 
 fn oauth_call(shared: &Arc<Shared>, plugin: &PluginId, method: &str, provider: &str) -> HostReturn {
     let (mut session, written, _inbound) = session_stub();

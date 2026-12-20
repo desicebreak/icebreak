@@ -29,7 +29,7 @@ channel selected shows it without joining.
 
 The native LiveKit audio engine captures and plays audio through system
 devices. Settings › Voice & video selects the microphone and speakers too.
-Yapfast remembers the choice in `devices.json` in its data folder; it never
+Yapfast remembers the choice in `devices.toml` in its data folder; it never
 leaves the machine. A remembered device that is unplugged gives way to the
 system default until it returns. Refresh devices in Settings after plugging in
 hardware. No microphone track is created until Unmute. Leaving releases the
@@ -74,7 +74,7 @@ asked for shows only once the backend says so.
 ## Cameras
 
 Settings › Voice & video chooses the camera, beside the microphone and
-speakers, and remembers it in `devices.json`. "Test video" films with it in a
+speakers, and remembers it in `devices.toml`. "Test video" films with it in a
 preview there until stopped, or until settings close. An unplugged camera
 gives way to the first one listed until it returns, as audio devices do.
 `--audio-devices` lists cameras too.
@@ -208,7 +208,7 @@ Windows, like ringing. Settings › Sounds chooses the set and the volume, from
 0% to 200%. A slider's percentage becomes a gain by its square, which spreads
 the quiet settings along more of it. At 100%, the default, the loudest sounds
 peak 12 dB under full scale, and at 200% they reach it. Each sound can also
-have its own volume up to 100%, as a share of that one. `layout.json` remembers
+have its own volume up to 100%, as a share of that one. `layout.toml` remembers
 them. Desktop notifications ask the desktop to stay quiet, since Yapfast sounds
 itself; someone who had turned the desktop's sound off starts with messages and
 mentions at 0%.
@@ -248,7 +248,7 @@ and 40% a gain of 0.077; above it each 100% adds 6 dB (`volume::from_slider`).
 A linear slider had a music bot at 4% to sound as Discord's 40% did. A
 stream's sound plays at Discord's default gain of 0.18, about 54% on the
 slider, and voices at 1.0. Yapfast remembers the gains by Discord or Matrix
-user id in `layout.json`, so they hold in every call and after a restart. Discord
+user id in `layout.toml`, so they hold in every call and after a restart. Discord
 voice scales each person as it mixes the call, and a watched stream's worker
 scales its sound. Yapfast calls play remote audio inside WebRTC, which LiveKit's
 Rust API can't adjust per track, so Yapfast's patch to `webrtc-sys` sets each
@@ -258,7 +258,7 @@ Settings › Voice & video has a volume under each device, as Discord's
 does: "Microphone volume" sets how loud every call sends you, and "Speaker
 volume" how loud every call plays, both from 0% to 400% on the same curve
 as a person's volume, with 100% at the center. Dragging plays each step at once,
-and letting go saves the value in `layout.json` (`microphone_volume`,
+and letting go saves the value in `layout.toml` (`microphone_volume`,
 `speaker_volume`). Everyone in a call, and their stream's sound, plays at
 their own volume times the speakers' (`volume::heard`), so Yapfast calls
 set it on each track as above, up to WebRTC's gain limit of 10, and Discord

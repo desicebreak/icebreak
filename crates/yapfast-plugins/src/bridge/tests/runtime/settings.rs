@@ -162,9 +162,14 @@ fn a_plugins_settings_go_to_the_helper_before_its_module() {
 }
 
 /// A plugin with one switch, on unless the person turns it off.
-const SWITCHED: &str = r#"{"api":1,"id":"com.example.switched","name":"Switched","version":"1.0.0",
-        "wasm":"plugin.wasm",
-        "settings":[{"key":"bar","type":"bool","label":"Bar","default":true}]}"#;
+const SWITCHED: &str = r#"
+api = 1
+id = "com.example.switched"
+name = "Switched"
+version = "1.0.0"
+wasm = "plugin.wasm"
+settings = [{ key = "bar", type = "bool", label = "Bar", default = true }]
+"#;
 
 /// The file is written half a second after a save; an edit in that time reads
 /// what was saved, not the file: a switch flipped twice comes back on, and the
@@ -210,7 +215,7 @@ fn an_edit_within_the_save_delay_reads_the_edit_before_it() {
         "written, so the file speaks again"
     );
     let written: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(&path).expect("the file")).expect("JSON");
+        toml::from_str(&std::fs::read_to_string(&path).expect("the file")).expect("TOML");
     assert_eq!(
         written["bar"],
         serde_json::json!(true),

@@ -54,9 +54,9 @@ browsing reads one repository:
 | `name`, `version` | What the row shows. They are the manifest's, and CI compares them. |
 | `description`, `authors`, `category`, `tags` | What the row shows and the tab filters on: the Tags dropdown lists the categories and tags together, "fun" and "Fun" as one tag in one case. |
 | `repo` | The repository the plugin installs from: `https`. `file` is for development only. |
-| `path` | The folder inside it holding `yapfast-plugin.json`, empty for the root. It can't be absolute or climb out with `..`. |
+| `path` | The folder inside it holding `yapfast-plugin.toml`, empty for the root. It can't be absolute or climb out with `..`. |
 | `rev` | The pin: the full 40-character commit. A branch or a short id leaves nothing to check an install against. |
-| `sha256` | The SHA-256 of the module at that commit, in lowercase hex; for a theme, of its `theme.json`. |
+| `sha256` | The SHA-256 of the module at that commit, in lowercase hex; for a theme, of its `theme.toml`. |
 | `source` | The public link a maintainer read. It must name `repo`, or the folder or ref in it: review read the code that is installed. |
 | `license` | An OSI-approved license, as SPDX writes it: `MIT`, `Apache-2.0`, `GPL-3.0-or-later`, `MIT OR Apache-2.0`. The manifest's `license` must be the same. |
 | `changes` | Optional: one line on what this version changed, at most 200 characters (the first line is kept, and a longer one is cut with an ellipsis). A plugin installed from an older commit shows it on its row and in the update's review as *What changed*; without it they say only the two versions, `1.0.0 to 1.1.0`. |
@@ -69,7 +69,7 @@ browsing reads one repository:
 
 A theme is listed by the same registry, in the same `plugins/` folder and the
 same `index.json`, as an entry with `"kind": "theme"`. It has no module and no
-manifest: `rev` pins its commit, `sha256` pins its `theme.json`, and `id` is the
+manifest: `rev` pins its commit, `sha256` pins its `theme.toml`, and `id` is the
 id that file declares. Everything else is a plugin entry's, except
 `permissions`, which a theme leaves out. Settings → Plugins lists only plugins;
 the catalog keeps the theme listings beside them, marked by
@@ -112,7 +112,7 @@ target/fast/yapfast-plugins verify-entry plugins/com.example.word-filter.json
 ```
 
 `verify-entry` checks what a machine can check (a theme's entry: the first
-three, then `theme.json`'s hash and id in place of 4 to 6, then the icon):
+three, then `theme.toml`'s hash and id in place of 4 to 6, then the icon):
 
 1. the schema, the entry's file name against its `id`, the API version;
 2. an OSI-approved `license`, and a `source` that names the repository;

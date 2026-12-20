@@ -1128,7 +1128,7 @@ mod tests {
             let voice_id = manifest["voice"].as_str().unwrap().to_string();
             let session = match std::env::var("YAPFAST_TEST_LOGIN") {
                 // "<homeserver> <user>": a new device of an existing fixture account.
-                Ok(login) if !root.join(&name).join("active.json").exists() => {
+                Ok(login) if !root.join(&name).join("active.toml").exists() => {
                     let (homeserver, user) = login.split_once(' ').unwrap();
                     Session::login(root.join(&name), homeserver, user, "talk-test-only").await.unwrap()
                 }
@@ -1310,7 +1310,7 @@ mod tests {
             let mut sessions = vec![bob];
             for index in 0..extra {
                 let directory = root.join(format!("load-{index}"));
-                let session = if directory.join("active.json").exists() {
+                let session = if directory.join("active.toml").exists() {
                     Session::restore(directory).await.unwrap()
                 } else {
                     let username = format!("yapfast_load_{}_{index}", uuid::Uuid::new_v4().simple());

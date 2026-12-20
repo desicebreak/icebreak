@@ -463,7 +463,7 @@ impl Inner {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .take();
-        let path = self.dir.join(format!("{}.json", self.stem));
+        let path = self.dir.join(format!("{}.toml", self.stem));
         // The lock is let go before its file goes: a system that won't delete
         // an open file (Windows) deletes it then.
         drop(lock);
@@ -550,7 +550,7 @@ impl Session {
 
     /// The record's file.
     pub fn path(&self) -> PathBuf {
-        self.inner.dir.join(format!("{}.json", self.inner.stem))
+        self.inner.dir.join(format!("{}.toml", self.inner.stem))
     }
 
     /// The plugins on now, by id and name, after anything changed them.
@@ -658,13 +658,13 @@ impl Session {
                 }
             }
         }
-        let Ok(bytes) = serde_json::to_vec_pretty(&record) else {
+        let Ok(text) = toml::to_string_pretty(&record) else {
             return;
         };
         let path = self.path();
         let temporary = path.with_extension("tmp");
         let written =
-            std::fs::write(&temporary, bytes).and_then(|()| std::fs::rename(&temporary, &path));
+            std::fs::write(&temporary, text).and_then(|()| std::fs::rename(&temporary, &path));
         if let Err(error) = written {
             tracing::warn!(%error, "could not write this session's plugin record");
         }
@@ -729,7 +729,7 @@ pub fn previous(plugins_dir: &Path) -> Option<Record> {
     let mut newest: Option<Record> = None;
     for entry in entries.flatten() {
         let path = entry.path();
-        if path.extension().and_then(|extension| extension.to_str()) != Some("json") {
+        if path.extension().and_then(|extension| extension.to_str()) != Some("toml") {
             continue;
         }
         let Some(stem) = path.file_stem().and_then(|stem| stem.to_str()) else {
@@ -745,9 +745,9 @@ pub fn previous(plugins_dir: &Path) -> Option<Record> {
             // Another Yapfast holds it: running, not dead.
             continue;
         }
-        let record = std::fs::read(&path)
+        let record = std::fs::read_to_string(&path)
             .ok()
-            .and_then(|bytes| serde_json::from_slice::<Record>(&bytes).ok());
+            .and_then(|text| toml::from_str::<Record>(&text).ok());
         let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(&lock);
         // A record cut off as it was written is still a session that died.
@@ -986,7 +986,7 @@ mod tests {
         let session = Session::begin(folder.path(), on(&[("a.one", "One")]));
         // Another process's view: copy the files under a stem that isn't
         // this process's own, and hold the copy's lock as that process would.
-        let other = folder.path().join(SESSIONS).join("1-1.json");
+        let other = folder.path().join(SESSIONS).join("1-1.toml");
         std::fs::copy(session.path(), &other).expect("copied");
         let held = File::create(other.with_extension("lock")).expect("lock");
         held.try_lock().expect("held");
@@ -1006,7 +1006,7 @@ mod tests {
         session.changed("b.two", "Two", How::TurnedOn);
         // The process dies: its record stays and its lock is let go. Here the
         // session is only forgotten, so it is renamed as another process's.
-        let dead = folder.path().join(SESSIONS).join("7-7.json");
+        let dead = folder.path().join(SESSIONS).join("7-7.toml");
         std::fs::copy(session.path(), &dead).expect("copied");
         let found = previous(folder.path()).expect("an unclean exit");
         let crash = found.blame().expect("plugins were on");
@@ -1124,7 +1124,7 @@ mod tests {
             drop(second);
             assert!(hung_now(), "the first session is still hung");
             let written: Record =
-                serde_json::from_slice(&std::fs::read(session.path()).expect("written"))
+                toml::from_str(&std::fs::read_to_string(session.path()).expect("written"))
                     .expect("a record");
             let hang = written.hung.expect("the hang is on disk");
             assert_eq!(hang.plugin, "a.one");
@@ -1169,9 +1169,7 @@ mod tests {
         std::fs::create_dir_all(store.root()).expect("folder");
         std::fs::write(
             store.lock_path(),
-            r#"{ "version": 1, "plugins": {
-                "a.one": { "enabled": true, "rev": "x" },
-                "b.two": { "enabled": false } } }"#,
+            "version = 1\n\n[plugins.\"a.one\"]\nenabled = true\nrev = \"x\"\n\n[plugins.\"b.two\"]\nenabled = false\n",
         )
         .expect("a lock");
         let kept = Kept {

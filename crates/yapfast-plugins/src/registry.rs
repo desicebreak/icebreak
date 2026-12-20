@@ -764,8 +764,14 @@ mod tests {
     #[test]
     fn a_manifest_subscribes_through_its_event_triggers() {
         let one = entry(
-            r#"{"api":1,"id":"com.example.events","name":"E","version":"1.0.0","wasm":"plugin.wasm",
-                "activation":{"on":["event:message_create","event:typing","command"]}}"#,
+            r#"
+api = 1
+id = "com.example.events"
+name = "E"
+version = "1.0.0"
+wasm = "plugin.wasm"
+activation = { on = ["event:message_create", "event:typing", "command"] }
+"#,
         );
         assert!(one.subscriptions.wants(EventKind::MessageCreate));
         assert!(one.subscriptions.wants(EventKind::Typing));
@@ -774,11 +780,15 @@ mod tests {
 
     #[test]
     fn the_summary_says_whether_an_event_has_any_subscriber() {
-        let registry = registry(&[
-            r#"{"api":1,"id":"com.example.a","name":"A","version":"1.0.0","wasm":"plugin.wasm",
-                "permissions":{"capabilities":["messages.read"]},
-                "activation":{"on":["event:message_create"]}}"#,
-        ]);
+        let registry = registry(&[r#"
+api = 1
+id = "com.example.a"
+name = "A"
+version = "1.0.0"
+wasm = "plugin.wasm"
+permissions = { capabilities = ["messages.read"] }
+activation = { on = ["event:message_create"] }
+"#]);
         assert!(registry.summary().enabled);
         assert_ne!(
             registry.summary().wanted & Subscriptions::bit(EventKind::MessageCreate),
@@ -793,11 +803,15 @@ mod tests {
 
     #[test]
     fn a_plugin_off_in_a_server_hears_nothing_from_it_and_holds_no_send_there() {
-        let mut registry = registry(&[
-            r#"{"api":1,"id":"com.example.a","name":"A","version":"1.0.0","wasm":"plugin.wasm",
-                "permissions":{"capabilities":["messages.read","messages.intercept"]},
-                "activation":{"on":["event:message_create"]}}"#,
-        ]);
+        let mut registry = registry(&[r#"
+api = 1
+id = "com.example.a"
+name = "A"
+version = "1.0.0"
+wasm = "plugin.wasm"
+permissions = { capabilities = ["messages.read", "messages.intercept"] }
+activation = { on = ["event:message_create"] }
+"#]);
         let a = id("com.example.a");
         let mut scope = crate::scopes::Scope::default();
         scope.set(&crate::scopes::Place::Server("discord:1".into()), false);
@@ -825,10 +839,14 @@ mod tests {
     fn a_subscription_without_the_capability_is_wanted_by_nobody() {
         // Reading what people say is `messages.read`; a plugin that subscribed
         // without it must not make the parent serialize a single message.
-        let registry = registry(&[
-            r#"{"api":1,"id":"com.example.blind","name":"B","version":"1.0.0","wasm":"plugin.wasm",
-                "activation":{"on":["event:message_create"]}}"#,
-        ]);
+        let registry = registry(&[r#"
+api = 1
+id = "com.example.blind"
+name = "B"
+version = "1.0.0"
+wasm = "plugin.wasm"
+activation = { on = ["event:message_create"] }
+"#]);
         assert_eq!(
             registry.summary().wanted & Subscriptions::bit(EventKind::MessageCreate),
             0
@@ -843,21 +861,37 @@ mod tests {
     #[test]
     fn only_a_plugin_that_may_read_people_is_asked_how_they_look() {
         let faces = registry(&[
-            r#"{"api":1,"id":"com.example.faces","name":"F","version":"1.0.0","wasm":"plugin.wasm",
-                "activation":{"on":["identity"]},
-                "permissions":{"capabilities":["people.read"]}}"#,
+            r#"
+api = 1
+id = "com.example.faces"
+name = "F"
+version = "1.0.0"
+wasm = "plugin.wasm"
+activation = { on = ["identity"] }
+permissions = { capabilities = ["people.read"] }
+"#,
             // The trigger without the capability: a plugin that says how people
             // look reads profiles, so it is not asked at all.
-            r#"{"api":1,"id":"com.example.blind","name":"B","version":"1.0.0","wasm":"plugin.wasm",
-                "activation":{"on":["identity"]}}"#,
+            r#"
+api = 1
+id = "com.example.blind"
+name = "B"
+version = "1.0.0"
+wasm = "plugin.wasm"
+activation = { on = ["identity"] }
+"#,
         ]);
         assert_eq!(faces.identities(), vec![id("com.example.faces")]);
         assert!(faces.summary().identifies);
 
-        let asked_nobody = registry(&[
-            r#"{"api":1,"id":"com.example.blind","name":"B","version":"1.0.0","wasm":"plugin.wasm",
-                "activation":{"on":["identity"]}}"#,
-        ]);
+        let asked_nobody = registry(&[r#"
+api = 1
+id = "com.example.blind"
+name = "B"
+version = "1.0.0"
+wasm = "plugin.wasm"
+activation = { on = ["identity"] }
+"#]);
         assert!(asked_nobody.identities().is_empty());
         assert!(!asked_nobody.summary().identifies);
     }
@@ -865,13 +899,31 @@ mod tests {
     #[test]
     fn a_chain_runs_dependencies_first_and_only_interceptors() {
         let plugged = registry(&[
-            r#"{"api":1,"id":"com.example.top","name":"T","version":"1.0.0","wasm":"plugin.wasm",
-                "permissions":{"capabilities":["messages.intercept"]},
-                "dependencies":{"com.example.base":"^1"}}"#,
-            r#"{"api":1,"id":"com.example.base","name":"B","version":"1.2.0","wasm":"plugin.wasm",
-                "permissions":{"capabilities":["messages.intercept"]}}"#,
-            r#"{"api":1,"id":"com.example.quiet","name":"Q","version":"1.0.0","wasm":"plugin.wasm",
-                "activation":{"on":["event:message_create"]}}"#,
+            r#"
+api = 1
+id = "com.example.top"
+name = "T"
+version = "1.0.0"
+wasm = "plugin.wasm"
+permissions = { capabilities = ["messages.intercept"] }
+dependencies = { "com.example.base" = "^1" }
+"#,
+            r#"
+api = 1
+id = "com.example.base"
+name = "B"
+version = "1.2.0"
+wasm = "plugin.wasm"
+permissions = { capabilities = ["messages.intercept"] }
+"#,
+            r#"
+api = 1
+id = "com.example.quiet"
+name = "Q"
+version = "1.0.0"
+wasm = "plugin.wasm"
+activation = { on = ["event:message_create"] }
+"#,
         ]);
         assert_eq!(
             plugged.chain(HookKind::MessagePreSend),
@@ -883,13 +935,31 @@ mod tests {
         // still runs after `zed`, which it depends on. Within a layer the chain
         // is by id, so `mid` sits between them.
         let ordered = registry(&[
-            r#"{"api":1,"id":"com.example.aardvark","name":"A","version":"1.0.0","wasm":"plugin.wasm",
-                "permissions":{"capabilities":["messages.intercept"]},
-                "dependencies":{"com.example.zed":"^1"}}"#,
-            r#"{"api":1,"id":"com.example.zed","name":"Z","version":"1.2.0","wasm":"plugin.wasm",
-                "permissions":{"capabilities":["messages.intercept"]}}"#,
-            r#"{"api":1,"id":"com.example.mid","name":"M","version":"1.0.0","wasm":"plugin.wasm",
-                "permissions":{"capabilities":["messages.intercept"]}}"#,
+            r#"
+api = 1
+id = "com.example.aardvark"
+name = "A"
+version = "1.0.0"
+wasm = "plugin.wasm"
+permissions = { capabilities = ["messages.intercept"] }
+dependencies = { "com.example.zed" = "^1" }
+"#,
+            r#"
+api = 1
+id = "com.example.zed"
+name = "Z"
+version = "1.2.0"
+wasm = "plugin.wasm"
+permissions = { capabilities = ["messages.intercept"] }
+"#,
+            r#"
+api = 1
+id = "com.example.mid"
+name = "M"
+version = "1.0.0"
+wasm = "plugin.wasm"
+permissions = { capabilities = ["messages.intercept"] }
+"#,
         ]);
         assert_eq!(
             ordered.chain(HookKind::MessagePreSend),
@@ -904,11 +974,15 @@ mod tests {
 
     #[test]
     fn only_subscribers_of_a_wanted_kind_are_woken() {
-        let registry = registry(&[
-            r#"{"api":1,"id":"com.example.typing","name":"T","version":"1.0.0","wasm":"plugin.wasm",
-                "permissions":{"capabilities":["messages.read"]},
-                "activation":{"on":["event:typing"]}}"#,
-        ]);
+        let registry = registry(&[r#"
+api = 1
+id = "com.example.typing"
+name = "T"
+version = "1.0.0"
+wasm = "plugin.wasm"
+permissions = { capabilities = ["messages.read"] }
+activation = { on = ["event:typing"] }
+"#]);
         assert_eq!(
             registry.subscribers(&event(EventKind::Typing, Some("room-1"), false)),
             vec![id("com.example.typing")]
@@ -922,11 +996,15 @@ mod tests {
 
     #[test]
     fn a_disabled_plugin_is_woken_by_nothing() {
-        let mut registry = registry(&[
-            r#"{"api":1,"id":"com.example.off","name":"O","version":"1.0.0","wasm":"plugin.wasm",
-                "activation":{"on":["event:message_create"]},
-                "permissions":{"capabilities":["messages.intercept"]}}"#,
-        ]);
+        let mut registry = registry(&[r#"
+api = 1
+id = "com.example.off"
+name = "O"
+version = "1.0.0"
+wasm = "plugin.wasm"
+activation = { on = ["event:message_create"] }
+permissions = { capabilities = ["messages.intercept"] }
+"#]);
         let plugin = id("com.example.off");
         registry
             .entries
@@ -945,9 +1023,13 @@ mod tests {
 
     #[test]
     fn the_log_ring_forgets_the_oldest_line() {
-        let mut registry = registry(&[
-            r#"{"api":1,"id":"com.example.log","name":"L","version":"1.0.0","wasm":"plugin.wasm"}"#,
-        ]);
+        let mut registry = registry(&[r#"
+api = 1
+id = "com.example.log"
+name = "L"
+version = "1.0.0"
+wasm = "plugin.wasm"
+"#]);
         let plugin = id("com.example.log");
         for index in 0..(LOG_RING + 5) {
             registry.note_log(
@@ -977,12 +1059,36 @@ mod tests {
     #[test]
     fn dependents_come_outermost_first_and_the_reverse_starts_them() {
         let registry = ordered(&[
-            r#"{"api":1,"id":"b.base","name":"B","version":"1.0.0","wasm":"plugin.wasm"}"#,
-            r#"{"api":1,"id":"c.mid","name":"C","version":"1.0.0","wasm":"plugin.wasm",
-                "dependencies":{"b.base":"^1"}}"#,
-            r#"{"api":1,"id":"z.top","name":"Z","version":"1.0.0","wasm":"plugin.wasm",
-                "dependencies":{"c.mid":"^1"}}"#,
-            r#"{"api":1,"id":"d.other","name":"D","version":"1.0.0","wasm":"plugin.wasm"}"#,
+            r#"
+api = 1
+id = "b.base"
+name = "B"
+version = "1.0.0"
+wasm = "plugin.wasm"
+"#,
+            r#"
+api = 1
+id = "c.mid"
+name = "C"
+version = "1.0.0"
+wasm = "plugin.wasm"
+dependencies = { "b.base" = "^1" }
+"#,
+            r#"
+api = 1
+id = "z.top"
+name = "Z"
+version = "1.0.0"
+wasm = "plugin.wasm"
+dependencies = { "c.mid" = "^1" }
+"#,
+            r#"
+api = 1
+id = "d.other"
+name = "D"
+version = "1.0.0"
+wasm = "plugin.wasm"
+"#,
         ]);
         assert_eq!(
             registry.dependents(&id("b.base")),
@@ -995,9 +1101,21 @@ mod tests {
     #[test]
     fn a_plugin_declares_its_dependencies_and_only_those() {
         let registry = ordered(&[
-            r#"{"api":1,"id":"b.base","name":"B","version":"1.0.0","wasm":"plugin.wasm"}"#,
-            r#"{"api":1,"id":"c.mid","name":"C","version":"1.0.0","wasm":"plugin.wasm",
-                "optional_dependencies":{"b.base":"^1"}}"#,
+            r#"
+api = 1
+id = "b.base"
+name = "B"
+version = "1.0.0"
+wasm = "plugin.wasm"
+"#,
+            r#"
+api = 1
+id = "c.mid"
+name = "C"
+version = "1.0.0"
+wasm = "plugin.wasm"
+optional_dependencies = { "b.base" = "^1" }
+"#,
         ]);
         assert!(registry.declares(&id("c.mid"), &id("b.base")));
         assert!(registry.callable(&id("b.base")));
@@ -1010,8 +1128,20 @@ mod tests {
     #[test]
     fn a_topic_reaches_whoever_asked_for_it_and_not_the_publisher() {
         let mut registry = ordered(&[
-            r#"{"api":1,"id":"b.base","name":"B","version":"1.0.0","wasm":"plugin.wasm"}"#,
-            r#"{"api":1,"id":"c.mid","name":"C","version":"1.0.0","wasm":"plugin.wasm"}"#,
+            r#"
+api = 1
+id = "b.base"
+name = "B"
+version = "1.0.0"
+wasm = "plugin.wasm"
+"#,
+            r#"
+api = 1
+id = "c.mid"
+name = "C"
+version = "1.0.0"
+wasm = "plugin.wasm"
+"#,
         ]);
         registry
             .subscribe(&id("b.base"), "notes", true)
@@ -1032,9 +1162,13 @@ mod tests {
 
     #[test]
     fn a_topic_costs_a_name_of_its_own_shape() {
-        let mut registry = ordered(&[
-            r#"{"api":1,"id":"b.base","name":"B","version":"1.0.0","wasm":"plugin.wasm"}"#,
-        ]);
+        let mut registry = ordered(&[r#"
+api = 1
+id = "b.base"
+name = "B"
+version = "1.0.0"
+wasm = "plugin.wasm"
+"#]);
         assert!(registry.subscribe(&id("b.base"), "", true).is_err());
         assert!(
             registry

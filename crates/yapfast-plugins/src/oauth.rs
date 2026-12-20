@@ -212,11 +212,11 @@ pub fn kept_from(answer: &serde_json::Value, now_ms: u64, old: Option<&Kept>) ->
 
 /// Where a service's tokens are kept for a plugin.
 pub fn kept_path(data_dir: &Path, provider: &str) -> PathBuf {
-    data_dir.join("oauth").join(format!("{provider}.json"))
+    data_dir.join("oauth").join(format!("{provider}.toml"))
 }
 
 pub fn read_kept(path: &Path) -> Option<Kept> {
-    serde_json::from_slice(&std::fs::read(path).ok()?).ok()
+    toml::from_str(&std::fs::read_to_string(path).ok()?).ok()
 }
 
 /// Keeps the tokens where only this account can read them.
@@ -230,7 +230,8 @@ pub fn write_kept(path: &Path, kept: &Kept) -> Result<()> {
         file.as_file()
             .set_permissions(std::fs::Permissions::from_mode(0o600))?;
     }
-    std::io::Write::write_all(&mut file, &serde_json::to_vec(kept)?)?;
+    let text = toml::to_string_pretty(kept)?;
+    std::io::Write::write_all(&mut file, text.as_bytes())?;
     file.persist(path)?;
     Ok(())
 }

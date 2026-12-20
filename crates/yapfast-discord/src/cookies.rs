@@ -4,27 +4,26 @@
 //! bot management. Dropping them makes every request look like a new device.
 //!
 //! One jar serves every Discord request in the process, as a browser's does.
-//! Persistent cookies are saved in Yapfast's data directory and load on the next
-//! start; session cookies end with the process. With a test server the jar
-//! stays in memory.
+//! Persistent cookies are stored in the embedded `fjall` database (`discord.db`,
+//! `meta` keyspace) and load on the next start; session cookies end with the
+//! process. With a test server the jar stays in memory.
 
-use std::{
-    io::Write,
-    path::PathBuf,
-    sync::{Arc, LazyLock, Mutex},
-};
+use std::sync::{Arc, LazyLock, Mutex};
 
-use cookie_store::{CookieStore, RawCookie};
+use cookie_store::{Cookie, CookieStore, RawCookie};
 use reqwest::header::HeaderValue;
 use url::Url;
 
-use crate::client;
+use crate::{
+    client,
+    db::{DiscordDb, META_COOKIES},
+};
 
-/// The cookies, and the file they're saved in.
+/// The cookies, and the `fjall` database they're persisted in.
 #[derive(Default)]
 pub struct Jar {
     store: Mutex<CookieStore>,
-    file: Mutex<Option<PathBuf>>,
+    db: Mutex<Option<Arc<DiscordDb>>>,
 }
 
 static JAR: LazyLock<Arc<Jar>> = LazyLock::new(Arc::default);
@@ -34,47 +33,55 @@ pub(crate) fn jar() -> Arc<Jar> {
     JAR.clone()
 }
 
-/// Loads cookies saved in `file`, and saves them there from now on.
-pub fn keep_in(file: PathBuf) {
+/// Loads cookies saved in the Discord `fjall` database, and saves them there
+/// from now on. Call after [`crate::cache::keep_in`].
+pub fn keep_in_cache() {
     if client::test_server().is_some() {
         return;
     }
-    match std::fs::File::open(&file) {
-        Ok(saved) => match cookie_store::serde::json::load(std::io::BufReader::new(saved)) {
-            Ok(store) => *JAR.store.lock().unwrap() = store,
-            Err(error) => tracing::warn!(%error, "could not read the saved Discord cookies"),
-        },
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(error) => tracing::warn!(%error, "could not open the saved Discord cookies"),
-    }
-    *JAR.file.lock().unwrap() = Some(file);
+    let Some(db) = crate::cache::db() else {
+        return;
+    };
+    JAR.attach(db);
 }
 
 impl Jar {
+    fn attach(&self, db: Arc<DiscordDb>) {
+        if let Some(bytes) = db.get(&db.meta, META_COOKIES) {
+            match decode_store(&bytes) {
+                Ok(store) => *self.store.lock().unwrap() = store,
+                Err(error) => tracing::warn!(%error, "could not read the saved Discord cookies"),
+            }
+        }
+        *self.db.lock().unwrap() = Some(db);
+    }
+
     fn save(&self, store: &CookieStore) {
-        let Some(file) = self.file.lock().unwrap().clone() else {
+        let Some(db) = self.db.lock().unwrap().clone() else {
             return;
         };
-        if let Err(error) = write(&file, store) {
+        if let Err(error) = write_store(&db, store) {
             tracing::warn!(%error, "could not save the Discord cookies");
         }
     }
 }
 
-/// Writes the jar beside `file`, readable only by this user, then swaps it in.
-fn write(file: &std::path::Path, store: &CookieStore) -> anyhow::Result<()> {
-    let partial = file.with_extension("partial");
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true).create(true).truncate(true);
-    #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-    let mut writer = std::io::BufWriter::new(crate::cache::open_in_folder(&options, &partial)?);
-    cookie_store::serde::json::save(store, &mut writer)
-        .map_err(|error| anyhow::anyhow!("{error}"))?;
-    writer.flush()?;
-    drop(writer);
-    std::fs::rename(&partial, file)?;
-    Ok(())
+fn write_store(db: &DiscordDb, store: &CookieStore) -> anyhow::Result<()> {
+    let persistent: Vec<&Cookie<'static>> = store
+        .iter_any()
+        .filter(|cookie| cookie.is_persistent())
+        .collect();
+    let bytes = rmp_serde::to_vec_named(&persistent)?;
+    db.put(&db.meta, META_COOKIES, &bytes)
+}
+
+fn decode_store(bytes: &[u8]) -> anyhow::Result<CookieStore> {
+    let cookies: Vec<Cookie<'static>> = rmp_serde::from_slice(bytes)?;
+    CookieStore::from_cookies(
+        cookies.into_iter().map(Ok::<_, std::convert::Infallible>),
+        false,
+    )
+    .map_err(|error| anyhow::anyhow!("{error}"))
 }
 
 impl reqwest::cookie::CookieStore for Jar {
@@ -129,7 +136,6 @@ mod tests {
         let sent = sent.to_str().unwrap();
         assert!(sent.contains("__dcfduid=device"), "{sent}");
         assert!(sent.contains("__cf_bm=bot"), "{sent}");
-        // Not to other sites, nor over plain HTTP.
         assert!(
             jar.cookies(&Url::parse("https://example.com/").unwrap())
                 .is_none()
@@ -142,10 +148,10 @@ mod tests {
 
     #[test]
     fn saves_persistent_cookies_and_loads_them_again() {
-        let file =
-            std::env::temp_dir().join(format!("yapfast-cookies-{}.json", std::process::id()));
+        let dir = tempfile::tempdir().unwrap();
+        let db = Arc::new(DiscordDb::open(dir.path()).unwrap());
         let jar = Jar::default();
-        *jar.file.lock().unwrap() = Some(file.clone());
+        jar.attach(db.clone());
         let api = Url::parse("https://discord.com/api/v9/users/@me").unwrap();
         jar.set_cookies(
             &mut [
@@ -155,14 +161,9 @@ mod tests {
             .iter(),
             &api,
         );
-        let saved = std::fs::read_to_string(&file).unwrap();
-        let store =
-            cookie_store::serde::json::load(std::io::BufReader::new(saved.as_bytes())).unwrap();
-        std::fs::remove_file(&file).unwrap();
-        let names: Vec<_> = store
-            .get_request_values(&api)
-            .map(|(name, _)| name)
-            .collect();
-        assert_eq!(names, ["__dcfduid"]);
+        let reloaded = Jar::default();
+        reloaded.attach(db);
+        let sent = reloaded.cookies(&api).unwrap();
+        assert_eq!(sent.to_str().unwrap(), "__dcfduid=device");
     }
 }

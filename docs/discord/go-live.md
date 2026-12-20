@@ -195,7 +195,7 @@ shares at Source for that stream. Its "Higher quality" checkbox, which
 Discord's client doesn't have, has the encoder work harder on each frame: x264
 with "Encode streams with the GPU" off, and with it on the GPU's encoder, or
 x264 where the GPU has none. Yapfast remembers the choice, the checkbox apart
-for each, beside the chosen audio devices (`devices.json`), and starts at
+for each, beside the chosen audio devices (`devices.toml`), and starts at
 1080p30 with both off.
 The menu lists every screen, window and camera, and is never taller than
 the window: where they don't all fit, as with many windows open or the window
@@ -297,7 +297,7 @@ an audio error and keeps the video running without falling back to all applicati
 Choosing No audio stops and releases capture; choosing another source opens a
 fresh capture on the same stream connection.
 
-Yapfast remembers the choice with the stream's quality (`devices.json`, its
+Yapfast remembers the choice with the stream's quality (`devices.toml`, its
 `audio`), as Discord's client keeps its Share Audio switch with the resolution
 and frame rate (`soundshareEnabled` in its `ApplicationStreamingSettingsStore`).
 On Windows a window's id ends with its window, so an application is remembered by its
@@ -511,7 +511,7 @@ a stream's H264 goes to the graphics card's encoder where it has one:
 (AMD) and on Linux its VA-API one (AMD and Intel), and x264 when none opens.
 It's on by default because it takes almost no processor time and looks better
 than x264 at low bitrates. Intel graphics encode with x264 on Windows so far.
-The setting lives in `layout.json` and reaches the worker with each
+The setting lives in `layout.toml` and reaches the worker with each
 `Job::Share`; the camera stays on x264. When the GPU's H264 encoder fails
 during a stream, x264 takes over from that frame with a keyframe. When a
 stream that had a GPU encoder goes on with x264, the voice panel shows a

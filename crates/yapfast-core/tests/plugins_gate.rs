@@ -308,7 +308,7 @@ impl Fixture {
     fn build(declared: Permissions, resolver: Arc<Table>, recorder: Recorder) -> Self {
         let directory = tempfile::tempdir().expect("a temporary directory");
         let grants = Arc::new(
-            Grants::load(directory.path().join("grants.json")).expect("a fresh grants file"),
+            Grants::load(directory.path().join("grants.toml")).expect("a fresh grants file"),
         );
         let gate = NetworkGate::new(
             Arc::clone(&grants),
@@ -674,14 +674,16 @@ fn a_grant_is_used_until_it_is_revoked_and_not_once_more() {
 #[test]
 fn a_bare_wildcard_is_refused_by_the_manifest() {
     assert!(HostPattern::parse("*").is_err());
-    let manifest = r#"{
-        "api": 1,
-        "id": "com.example.anywhere",
-        "name": "Anywhere",
-        "version": "1.0.0",
-        "wasm": "plugin.wasm",
-        "permissions": { "capabilities": ["network"], "network": ["*"] }
-    }"#;
+    let manifest = r#"api = 1
+id = "com.example.anywhere"
+name = "Anywhere"
+version = "1.0.0"
+wasm = "plugin.wasm"
+
+[permissions]
+capabilities = ["network"]
+network = ["*"]
+"#;
     assert!(
         PluginManifest::parse(manifest).is_err(),
         "a plugin that may reach anywhere says nothing useful at install"
@@ -1091,7 +1093,7 @@ fn the_total_limit_stops_the_seventeenth_request_across_plugins() {
 fn a_real_name_resolves_to_addresses_the_gate_accepts() {
     let directory = tempfile::tempdir().expect("a temporary directory");
     let grants =
-        Arc::new(Grants::load(directory.path().join("grants.json")).expect("a fresh file"));
+        Arc::new(Grants::load(directory.path().join("grants.toml")).expect("a fresh file"));
     let recorder = Recorder::new(vec![Reply::ok(&[b"hi"])]);
     let gate = NetworkGate::new(
         grants,

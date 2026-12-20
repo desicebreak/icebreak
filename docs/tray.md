@@ -16,10 +16,10 @@ Settings → Window uses the application icon's choice in the tray by
 default. Turn off “Use the application icon in the tray” to choose a
 separate icon while Yapfast runs. A custom image keeps the unread dot in
 its lower-right corner. A separate choice is kept as `tray_icon` in
-`layout.json`, with an imported image saved as `tray-icon.png` beside it.
+`layout.toml`, with an imported image saved as `tray-icon.png` beside it.
 
 Settings → Window has "Close to tray", on unless turned off
-(`close_to_tray` in `layout.json`). Off, or with no tray to show the icon,
+(`close_to_tray` in `layout.toml`). Off, or with no tray to show the icon,
 closing the window quits Yapfast; the setting's description
 says when there's no tray. A tray that starts after Yapfast, or comes back,
 still gets the icon.
@@ -31,7 +31,7 @@ one's window forward, making it again if it was closed to the tray, and the
 new start ends (`crates/yapfast-rune/src/instance.rs`). A start can carry one link (see
 [Links from other apps](#links-from-other-apps)), which the running Yapfast
 opens. A start with `--background`, as at sign-in, just ends. Settings → Window → "Allow multiple windows"
-(`multiple_windows` in `layout.json`, off unless turned on) starts another
+(`multiple_windows` in `layout.toml`, off unless turned on) starts another
 Yapfast instead, with its own window and tray icon. Each folder is its own:
 another `--data-dir` always starts. The preview never asks.
 
@@ -101,7 +101,7 @@ Settings → Window has Discord's two switches: "Automatically open Yapfast
 when your computer starts up" starts Yapfast when the person signs in to their
 computer (`crates/yapfast-rune/src/autostart.rs`, on Rune's `rune::login_item`), and "Start Yapfast minimized", greyed out while
 the first is off, adds `--background`. The entry is the setting, not
-`layout.json`: on Windows a value named
+`layout.toml`: on Windows a value named
 `Yapfast` in `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, on Linux
 `io.github.yapfast.Yapfast.desktop` in `$XDG_CONFIG_HOME/autostart`. Each
 window reads it, so turning Yapfast off in Task Manager's Startup apps (an odd
@@ -112,7 +112,7 @@ that's on with this Yapfast's path (`Window::refresh_autostart`), so moving its 
 working. The entry keeps `--data-dir` if Yapfast had one; an AppImage's entry
 names the AppImage, not its temporary mount. The preview, and platforms
 without either, don't show the switches. Whether the entry has `--background`
-is the minimized switch; `layout.json`'s `start_minimized` keeps it for while
+is the minimized switch; `layout.toml`'s `start_minimized` keeps it for while
 the entry is off (as Discord keeps `START_MINIMIZED`), taken from the entry
 each time Settings reads one that's on, so one Task Manager turned off comes
 back as it was. The Windows installer's "Start Yapfast
