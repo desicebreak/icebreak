@@ -17,9 +17,9 @@ use std::{
 };
 
 use anyhow::{Context, Result, anyhow};
-use icebreak_discord::voice::{CHANNELS, Microphone, SAMPLE_RATE, Surplus, Track};
+use icebreak_discord_voice_net::voice::{CHANNELS, Microphone, SAMPLE_RATE, Surplus, Track};
 #[cfg(test)]
-use icebreak_discord::voice::{FRAME, Listener};
+use icebreak_discord_voice_net::voice::{FRAME, Listener};
 use livekit::webrtc::native::apm::AudioProcessingModule;
 
 use crate::{
@@ -1349,21 +1349,23 @@ mod tests {
     /// fake's address, and leaves.
     fn in_the_lounge<T>(during: impl AsyncFnOnce(&str) -> T) -> T {
         use crate::voice::{Command, Phase, State};
-        let server = icebreak_discord::client::test_server().expect("ICEBREAK_DISCORD_TEST_SERVER");
+        let server =
+            icebreak_discord_proto::client::test_server().expect("ICEBREAK_DISCORD_TEST_SERVER");
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
             .unwrap();
         runtime.block_on(tokio::task::LocalSet::new().run_until(async {
             let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-            let discord =
-                icebreak_discord::service::Discord::start(icebreak_discord::token::load().unwrap())
-                    .unwrap();
+            let discord = icebreak_discord_api::service::Discord::start(
+                icebreak_discord_api::token::load().unwrap(),
+            )
+            .unwrap();
             let mut online = discord.snapshots();
             tokio::time::timeout(
                 Duration::from_secs(10),
                 online.wait_for(|snapshot| {
-                    snapshot.status == icebreak_discord::service::Status::Online
+                    snapshot.status == icebreak_discord_api::service::Status::Online
                 }),
             )
             .await

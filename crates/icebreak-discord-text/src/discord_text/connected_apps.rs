@@ -3,7 +3,7 @@
 //! accounts, linking new ones and taking back an app's authorization. See
 //! "Connected Apps" in docs/discord/people.md.
 
-use icebreak_discord::connected_apps::{Authorization, Connection};
+use icebreak_discord_proto::connected_apps::{Authorization, Connection};
 
 use super::*;
 use crate::chat::{AuthorizedApp, ConnectedApps, LinkedAccount};

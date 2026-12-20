@@ -12,9 +12,9 @@ use std::{
 };
 
 use anyhow::{Context, Result, bail};
-use icebreak_discord::{
+use icebreak_discord_api::service::{Discord, Live, Snapshot};
+use icebreak_discord_proto::{
     ready::{self, PRIVATE, permission},
-    service::{Discord, Live, Snapshot},
     soundboard::{DEFAULT_VOLUME, JoinSound, MOST_FAVORITES, Sound},
 };
 
@@ -461,7 +461,7 @@ pub fn decode(data: &[u8]) -> Result<Vec<i16>> {
 /// A sound's file decoded a piece at a time, each piece as 48 kHz interleaved
 /// stereo handed to `each`, until the file ends or `each` says stop: what a
 /// long sound plays from without being held whole.
-pub(crate) fn stream(data: &[u8], mut each: impl FnMut(&[i16]) -> bool) -> Result<()> {
+pub fn stream(data: &[u8], mut each: impl FnMut(&[i16]) -> bool) -> Result<()> {
     let mut file = Video::open_sound(Cursor::new(data)).context("not a sound Icebreak can play")?;
     let (rate, channels) = file.sound.context("the file has no sound")?;
     let mut resampler = Resampler::new(rate, channels);

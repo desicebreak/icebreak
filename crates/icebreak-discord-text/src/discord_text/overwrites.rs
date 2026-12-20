@@ -2,7 +2,7 @@
 //! and the names of the members they're for. See "Channel settings" in
 //! docs/discord/server-settings.md.
 
-use icebreak_discord::ready::Overwrite;
+use icebreak_discord_proto::ready::Overwrite;
 
 use super::{commands::NOT_DISCORD, *};
 use crate::chat::{ChannelOverwrite, OverwriteChange, RoleMember};

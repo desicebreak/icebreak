@@ -1,16 +1,16 @@
 //! Discord connection preferences shared by the window and startup.
-use icebreak_discord::net;
+use icebreak_discord_proto::net;
 use serde::Deserialize;
 use std::time::Duration;
 
 pub fn set_voice_priority(enabled: bool) {
-    icebreak_discord::voice_qos::set_enabled(enabled);
+    icebreak_discord_voice_net::voice_qos::set_enabled(enabled);
 }
 
 /// Settings → Advanced → Network, for places where Discord is blocked or
 /// slowed: packets sent before a call's address discovery, as Discord
 /// Drover sends them, and a proxy for Discord's HTTPS and WebSockets. Off
-/// unless turned on; see `icebreak_discord::net`.
+/// unless turned on; see `icebreak_discord_proto::net`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, serde::Serialize)]
 #[serde(default)]
 pub struct Network {

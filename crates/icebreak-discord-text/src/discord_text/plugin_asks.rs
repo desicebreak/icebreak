@@ -111,7 +111,7 @@ pub(super) fn command(
                 let guild = server
                     .as_deref()
                     .map(|server| discord::parse_server(server).unwrap_or(server).to_owned())
-                    .unwrap_or_else(|| icebreak_discord::ready::PRIVATE.to_owned());
+                    .unwrap_or_else(|| icebreak_discord_proto::ready::PRIVATE.to_owned());
                 let person = person
                     .strip_prefix("discord:")
                     .unwrap_or(&person)
@@ -160,7 +160,8 @@ pub(super) fn command(
                             let (unread, mentions) = held
                                 .channels()
                                 .filter(|channel| {
-                                    channel.marks.access != icebreak_discord::ready::Access::Hidden
+                                    channel.marks.access
+                                        != icebreak_discord_proto::ready::Access::Hidden
                                 })
                                 .fold((0u64, 0u64), |(unread, mentions), channel| {
                                     (
@@ -318,9 +319,9 @@ pub(super) fn command(
                 }
             }
             PluginAsk::Arrange(entries) => {
-                let folders: Vec<icebreak_discord::settings::Folder> = entries
+                let folders: Vec<icebreak_discord_proto::settings::Folder> = entries
                     .into_iter()
-                    .map(|entry| icebreak_discord::settings::Folder {
+                    .map(|entry| icebreak_discord_proto::settings::Folder {
                         id: entry.folder,
                         name: entry.name,
                         color: entry.color,
@@ -360,7 +361,7 @@ pub(super) fn command(
                 let guild = server
                     .as_deref()
                     .map(|server| discord::parse_server(server).unwrap_or(server).to_owned())
-                    .unwrap_or_else(|| icebreak_discord::ready::PRIVATE.to_owned());
+                    .unwrap_or_else(|| icebreak_discord_proto::ready::PRIVATE.to_owned());
                 let person = person
                     .strip_prefix("discord:")
                     .unwrap_or(&person)
@@ -422,8 +423,8 @@ pub(super) fn listed<T: serde::Serialize>(value: T) -> HostReturn {
 /// A plugin's activity as the Discord crate shows one.
 pub(crate) fn gateway_activity(
     activity: ActivitySet,
-) -> icebreak_discord::plugin_activity::PluginActivity {
-    icebreak_discord::plugin_activity::PluginActivity {
+) -> icebreak_discord_api::plugin_activity::PluginActivity {
+    icebreak_discord_api::plugin_activity::PluginActivity {
         kind: activity.activity_type().unwrap_or(0),
         name: activity.name.trim().to_owned(),
         details: activity.details,
@@ -446,8 +447,8 @@ pub(crate) fn gateway_activity(
     }
 }
 
-fn spotify_command(action: SpotifyAction) -> icebreak_discord::spotify::Command {
-    use icebreak_discord::spotify::Command;
+fn spotify_command(action: SpotifyAction) -> icebreak_discord_api::spotify::Command {
+    use icebreak_discord_api::spotify::Command;
     match action {
         SpotifyAction::Now => Command::Now,
         SpotifyAction::Play => Command::Play,
@@ -490,7 +491,7 @@ async fn messages(
     (before, after): (Option<String>, Option<String>),
     limit: Option<usize>,
 ) -> HostReturn {
-    use icebreak_discord::api::Span;
+    use icebreak_discord_api::api::Span;
     let Some((guild, channel)) = discord::parse_room(room) else {
         return HostReturn::Error {
             message: format!("{room} isn't a Discord conversation"),
@@ -575,8 +576,8 @@ async fn voice(
             };
         }
     };
-    let nonce = icebreak_discord::message::nonce();
-    let options = icebreak_discord::api::Sending {
+    let nonce = icebreak_discord_proto::message::nonce();
+    let options = icebreak_discord_api::api::Sending {
         nonce: &nonce,
         reply: None,
         ping_reply: false,
@@ -606,9 +607,9 @@ async fn affinities(
 ) -> HostReturn {
     use icebreak_plugin_api::account::AffinityOf;
     let which = match (request.of, request.detailed) {
-        (AffinityOf::Servers, _) => icebreak_discord::service::Affinities::Servers,
-        (AffinityOf::Users, false) => icebreak_discord::service::Affinities::Users,
-        (AffinityOf::Users, true) => icebreak_discord::service::Affinities::UsersDetailed,
+        (AffinityOf::Servers, _) => icebreak_discord_api::service::Affinities::Servers,
+        (AffinityOf::Users, false) => icebreak_discord_api::service::Affinities::Users,
+        (AffinityOf::Users, true) => icebreak_discord_api::service::Affinities::UsersDetailed,
     };
     match discord.affinities(which).await {
         Ok(answer) => listed(affinities_of(&answer)),
@@ -697,13 +698,13 @@ async fn search(
             &guild,
             channel.as_deref(),
             &request.query,
-            icebreak_discord::search::Sort::Newest,
+            icebreak_discord_proto::search::Sort::Newest,
             request.offset,
             &|| {},
         )
         .await;
     match searched {
-        Ok(icebreak_discord::service::Searched::Found(page)) => {
+        Ok(icebreak_discord_api::service::Searched::Found(page)) => {
             let hits = hits_in(discord, &guild, &page.messages, &page.threads)
                 .into_iter()
                 .take(icebreak_plugin_api::account::SEARCH_PAGE)
@@ -721,7 +722,7 @@ async fn search(
                 indexing: page.indexing_older,
             })
         }
-        Ok(icebreak_discord::service::Searched::Indexing) => listed(SearchPage {
+        Ok(icebreak_discord_api::service::Searched::Indexing) => listed(SearchPage {
             indexing: true,
             ..SearchPage::default()
         }),
@@ -732,14 +733,17 @@ async fn search(
 /// What the account may do in a server, as `servers.list` and
 /// `servers.details` give it: its roles' permissions as a decimal string, none
 /// while nobody is signed in.
-fn own_permissions(held: &icebreak_discord::marked::MarkedServer, me: Option<&str>) -> String {
+fn own_permissions(
+    held: &icebreak_discord_proto::marked::MarkedServer,
+    me: Option<&str>,
+) -> String {
     me.map_or(0, |me| held.server_permissions(me, &held.marks.roles))
         .to_string()
 }
 
 /// `servers.details`' answer for a server the account is in.
 fn server_details(
-    server: &icebreak_discord::ready::Server,
+    server: &icebreak_discord_proto::ready::Server,
     permissions: String,
 ) -> icebreak_plugin_api::call::ServerDetailsView {
     use icebreak_plugin_api::call::{
@@ -808,7 +812,7 @@ fn server_details(
 
 /// `people.profile`'s answer from a fetched profile.
 fn profile_view(
-    profile: &icebreak_discord::profile::Profile,
+    profile: &icebreak_discord_proto::profile::Profile,
     role_names: Vec<String>,
     friend_since_ms: Option<u64>,
     activities: &crate::chat::Activities,

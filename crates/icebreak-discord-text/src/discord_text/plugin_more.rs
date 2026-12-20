@@ -2,7 +2,7 @@
 //! task as `plugin_asks.rs`'s are.
 
 use super::plugin_asks::{failed, listed};
-use icebreak_discord::service::Discord;
+use icebreak_discord_api::service::Discord;
 use icebreak_plugin_api::call::HostReturn;
 use icebreak_plugin_api::event::EmbedView;
 use icebreak_plugin_types::MoreCall;
@@ -62,7 +62,7 @@ pub(super) async fn run(discord: &Discord, call: MoreCall) -> HostReturn {
                             let id = user["id"].as_str()?;
                             let username = user["username"].as_str().unwrap_or_default();
                             let name = discord.name(
-                                guild.unwrap_or(icebreak_discord::ready::PRIVATE),
+                                guild.unwrap_or(icebreak_discord_proto::ready::PRIVATE),
                                 id,
                             );
                             Some(serde_json::json!({
@@ -262,7 +262,7 @@ fn overwrites(discord: &Discord, room: &str) -> HostReturn {
             message: format!("{room} isn't a channel of a server the account is in"),
         };
     };
-    let view = |overwrite: &icebreak_discord::ready::Overwrite| OverwriteView {
+    let view = |overwrite: &icebreak_discord_proto::ready::Overwrite| OverwriteView {
         id: overwrite.id.clone(),
         kind: if overwrite.member { "member" } else { "role" }.to_owned(),
         allow: overwrite.allow.to_string(),
@@ -275,7 +275,7 @@ fn overwrites(discord: &Discord, room: &str) -> HostReturn {
             overwrites: found.overwrites.iter().map(view).collect(),
             permissions: permissions.to_string(),
             hidden: found.obfuscated
-                || permissions & icebreak_discord::ready::permission::VIEW_CHANNEL == 0,
+                || permissions & icebreak_discord_proto::ready::permission::VIEW_CHANNEL == 0,
         });
     }
     match held.categories.get(channel) {
@@ -308,7 +308,7 @@ fn hidden_rooms(discord: &Discord, server: &str) -> HostReturn {
         .filter(|(channel, _)| {
             channel.obfuscated
                 || held.channel_permissions(channel, me, &held.marks.roles)
-                    & icebreak_discord::ready::permission::VIEW_CHANNEL
+                    & icebreak_discord_proto::ready::permission::VIEW_CHANNEL
                     == 0
         })
         .map(|(channel, voice)| {
@@ -384,7 +384,7 @@ struct PluginPresence {
     events: tokio::sync::mpsc::UnboundedSender<crate::chat::Event>,
 }
 
-impl icebreak_discord::presence_filter::PresenceFilter for PluginPresence {
+impl icebreak_discord_api::presence_filter::PresenceFilter for PluginPresence {
     fn filter(
         &self,
         activities: serde_json::Value,
@@ -435,9 +435,9 @@ pub(super) fn presence_answered(id: u64, activities: Option<serde_json::Value>) 
 
 /// What `servers.details` says of a server besides its roles and expressions.
 pub(super) fn server_about(
-    server: &icebreak_discord::ready::Server,
+    server: &icebreak_discord_proto::ready::Server,
 ) -> icebreak_plugin_api::call::ServerAbout {
-    use icebreak_discord::message::{iso_ms, snowflake_ms};
+    use icebreak_discord_proto::message::{iso_ms, snowflake_ms};
     let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
     icebreak_plugin_api::call::ServerAbout {
         owner: server.owner_id.clone(),
@@ -468,7 +468,7 @@ mod tests {
 
     #[test]
     fn a_servers_details_say_who_owns_it_when_it_began_and_its_counts() {
-        let server = icebreak_discord::ready::Server {
+        let server = icebreak_discord_proto::ready::Server {
             id: "175928847299117063".into(),
             name: "Test".into(),
             owner_id: Some("42".into()),

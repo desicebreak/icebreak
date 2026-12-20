@@ -4,7 +4,7 @@
 use super::rendered::{Rendered, rendered};
 use super::{channels::SharedPreviews, *};
 use crate::discord_markdown;
-use icebreak_discord::ready::Access;
+use icebreak_discord_proto::ready::Access;
 
 /// A new Discord message as a notification: who wrote it, by their name in the server,
 /// and what it says, or what it carries when it has no text.
@@ -21,7 +21,7 @@ pub(super) fn notification(
         "" => message
             .components
             .iter()
-            .flat_map(icebreak_discord::components::Card::texts)
+            .flat_map(icebreak_discord_proto::components::Card::texts)
             .next()
             .unwrap_or_default(),
         content => content,
@@ -55,25 +55,28 @@ pub(super) fn notification(
     }
     // Who the message it replies to is by, by their name where it was sent.
     let (reply_author_id, reply_author) = match &message.reply {
-        Some(icebreak_discord::message::Reply::Message {
+        Some(icebreak_discord_proto::message::Reply::Message {
             author_id,
             author,
             webhook: Some(_),
             ..
         }) => (author_id.clone(), author.clone()),
-        Some(icebreak_discord::message::Reply::Message {
+        Some(icebreak_discord_proto::message::Reply::Message {
             author_id, author, ..
         }) => (
             author_id.clone(),
             discord
-                .name(guild.unwrap_or(icebreak_discord::ready::PRIVATE), author_id)
+                .name(
+                    guild.unwrap_or(icebreak_discord_proto::ready::PRIVATE),
+                    author_id,
+                )
                 .unwrap_or_else(|| author.clone()),
         ),
         _ => (String::new(), String::new()),
     };
     Notification {
         room: crate::discord::room_id(
-            guild.unwrap_or(icebreak_discord::ready::PRIVATE),
+            guild.unwrap_or(icebreak_discord_proto::ready::PRIVATE),
             &message.channel_id,
         ),
         author,
@@ -100,7 +103,7 @@ const SUPPRESS_NOTIFICATIONS: u64 = 1 << 12;
 /// [`with_previews`] brings its pictures.
 pub(super) fn found(
     discord: &Discord,
-    server: Option<&icebreak_discord::ready::Server>,
+    server: Option<&icebreak_discord_proto::ready::Server>,
     message: &Message,
 ) -> ChatMessage {
     let guild = server.map(|server| server.id.as_str());
@@ -189,7 +192,7 @@ pub(super) fn found(
 pub(super) fn used_command(
     discord: &Discord,
     guild: Option<&str>,
-    server: Option<&icebreak_discord::ready::Server>,
+    server: Option<&icebreak_discord_proto::ready::Server>,
     message: &Message,
 ) -> Option<crate::chat::UsedCommand> {
     if message.reply.is_some() {
@@ -200,13 +203,16 @@ pub(super) fn used_command(
     let user = interaction.user_id.as_str();
     let named = |user: &str, fallback: &str| {
         discord
-            .name(guild.unwrap_or(icebreak_discord::ready::PRIVATE), user)
+            .name(
+                guild.unwrap_or(icebreak_discord_proto::ready::PRIVATE),
+                user,
+            )
             .unwrap_or_else(|| fallback.to_owned())
     };
     // The deprecated object, without a type, answers a slash command.
     let slash = interaction
         .command_type
-        .is_none_or(|kind| kind == icebreak_discord::message::CHAT_INPUT);
+        .is_none_or(|kind| kind == icebreak_discord_proto::message::CHAT_INPUT);
     Some(crate::chat::UsedCommand {
         user: named(user, &interaction.user),
         sender: discord::sender_id(user),
@@ -244,16 +250,16 @@ pub(super) fn chat_voice(message: &Message) -> Option<crate::chat::VoiceMessage>
 pub(super) fn chat_notice(
     discord: &Discord,
     guild: Option<&str>,
-    server: Option<&icebreak_discord::ready::Server>,
+    server: Option<&icebreak_discord_proto::ready::Server>,
     message: &Message,
 ) -> Option<crate::chat::Notice> {
     use crate::chat::NoticeKind;
-    use icebreak_discord::message::Notice;
+    use icebreak_discord_proto::message::Notice;
     let group = guild.is_none();
     let resolve = |target: &Option<(String, String)>| {
         target.as_ref().map(|(id, fallback)| {
             let name = discord
-                .name(guild.unwrap_or(icebreak_discord::ready::PRIVATE), id)
+                .name(guild.unwrap_or(icebreak_discord_proto::ready::PRIVATE), id)
                 .unwrap_or_else(|| fallback.clone());
             (id.clone(), name)
         })
@@ -326,7 +332,7 @@ pub(super) fn system_body(author: &str, system: &str) -> String {
 
 /// A Discord poll as a message shows it; `own` is this account's, which
 /// may end it.
-pub(super) fn chat_poll(poll: &icebreak_discord::message::Poll, own: bool) -> Poll {
+pub(super) fn chat_poll(poll: &icebreak_discord_proto::message::Poll, own: bool) -> Poll {
     Poll {
         question: poll.question.clone(),
         answers: poll
@@ -409,8 +415,8 @@ pub(super) async fn with_previews(
 pub(super) async fn preview(discord: &Discord, url: &str) -> Option<Arc<Picture>> {
     // A sticker is decoded at the size a message shows it, as Discord draws
     // it, whatever the timeline's preview size is.
-    let size = if icebreak_discord::ready::is_sticker(url) {
-        let side = icebreak_discord::stickers::MESSAGE_SIZE;
+    let size = if icebreak_discord_proto::ready::is_sticker(url) {
+        let side = icebreak_discord_proto::stickers::MESSAGE_SIZE;
         (side, side)
     } else {
         (crate::chat::PREVIEW_WIDTH, crate::chat::PREVIEW_HEIGHT)
@@ -434,12 +440,12 @@ pub(super) async fn preview(discord: &Discord, url: &str) -> Option<Arc<Picture>
 /// needs one decrypted chunk at a time. On a miss or an animation, the
 /// regular download path handles the file, including its frame index.
 pub(super) async fn cached_still(url: &str, (width, height): (u32, u32)) -> Option<Arc<Picture>> {
-    if icebreak_discord::ready::is_sticker(url) {
+    if icebreak_discord_proto::ready::is_sticker(url) {
         return None;
     }
     let url = url.to_owned();
     tokio::task::spawn_blocking(move || {
-        let reader = icebreak_discord::cache::open_picture(&url, MAX_PREVIEW_DOWNLOAD_BYTES)?;
+        let reader = icebreak_discord_api::cache::open_picture(&url, MAX_PREVIEW_DOWNLOAD_BYTES)?;
         crate::chat::read_still(std::io::BufReader::new(reader), width, height).map(Arc::new)
     })
     .await
@@ -449,7 +455,7 @@ pub(super) async fn cached_still(url: &str, (width, height): (u32, u32)) -> Opti
 /// A picture downloaded from `url`, decoded to fit `width` by `height`: as
 /// Lottie when `url` is a Lottie sticker's, which nothing else is.
 pub(super) fn decode(url: &str, data: &[u8], (width, height): (u32, u32)) -> Option<Picture> {
-    let picture = if icebreak_discord::ready::lottie_sticker(url) {
+    let picture = if icebreak_discord_proto::ready::lottie_sticker(url) {
         crate::chat::decode_lottie(data, width, height)
     } else {
         crate::chat::decode_picture(data, width, height)
@@ -471,7 +477,7 @@ pub(super) fn found_in(discord: &Discord, room: &str, messages: &[Message]) -> V
 
 /// This account's recent mentions, as [`found`] shows them, each with its
 /// room: in the server its message says, or with
-/// [`icebreak_discord::ready::PRIVATE`] a DM. A message without a server is
+/// [`icebreak_discord_proto::ready::PRIVATE`] a DM. A message without a server is
 /// looked up in each server's channels; threads list under their own id.
 /// What calls on this account is worked out as the timeline works it out,
 /// so a reply that pings it counts as well as a mention by name: the
@@ -493,7 +499,7 @@ pub(super) fn mentioned(discord: &Discord, messages: &[Message]) -> Vec<(String,
                         .find(|server| server.server.channel(&message.channel_id).is_some())
                         .map(|server| server.id.as_str())
                 })
-                .unwrap_or(icebreak_discord::ready::PRIVATE);
+                .unwrap_or(icebreak_discord_proto::ready::PRIVATE);
             let marked = snapshot.servers.iter().find(|server| server.id == guild);
             let server = marked.map(|marked| &*marked.server);
             let mut shown = found(discord, server, message);
@@ -505,7 +511,7 @@ pub(super) fn mentioned(discord: &Discord, messages: &[Message]) -> Vec<(String,
         .collect()
 }
 
-/// Messages a search found in a server, or with [`icebreak_discord::ready::PRIVATE`]
+/// Messages a search found in a server, or with [`icebreak_discord_proto::ready::PRIVATE`]
 /// in DMs, as [`found`] shows them, each with its room.
 pub(super) fn hits_in(
     discord: &Discord,
@@ -570,7 +576,7 @@ pub(super) fn custom_emoji(message: &Message) -> Vec<CustomEmoji> {
                 id: id.to_owned(),
                 animated,
                 usable: true,
-                picture: icebreak_discord::ready::custom_emoji(
+                picture: icebreak_discord_proto::ready::custom_emoji(
                     id,
                     animated,
                     crate::chat::EMOJI_PICTURE_SIZE,
@@ -585,7 +591,7 @@ pub(super) fn custom_emoji(message: &Message) -> Vec<CustomEmoji> {
 /// that appear in it (each once, with its static or animated picture URL).
 pub(super) fn reply_snippet(
     discord: &Discord,
-    server: Option<&icebreak_discord::ready::Server>,
+    server: Option<&icebreak_discord_proto::ready::Server>,
     content: &str,
 ) -> (String, Vec<CustomEmoji>) {
     reply_snippet_with(|text| discord.render(server, text), content)
@@ -613,7 +619,7 @@ pub(super) fn emoji_in(content: &str) -> Vec<CustomEmoji> {
             text: format!(":{name}:"),
             // Its address says whether it moves, which is how its frames come:
             // Discord serves an animated emoji as a GIF and a still one as a PNG.
-            picture: icebreak_discord::ready::custom_emoji(
+            picture: icebreak_discord_proto::ready::custom_emoji(
                 id,
                 animated,
                 crate::chat::EMOJI_PICTURE_SIZE,
@@ -635,7 +641,7 @@ pub(super) fn send_topic(
     events: &UnboundedSender<Event>,
     opened: bool,
 ) {
-    if channel.guild == icebreak_discord::ready::PRIVATE {
+    if channel.guild == icebreak_discord_proto::ready::PRIVATE {
         return;
     }
     let snapshot = discord.snapshots().borrow().clone();
@@ -671,7 +677,7 @@ pub(super) fn send_topic(
 /// A channel's topic, from Discord's markup, as Icebreak shows it.
 fn topic(
     discord: &Discord,
-    server: Option<&icebreak_discord::ready::Server>,
+    server: Option<&icebreak_discord_proto::ready::Server>,
     raw: &str,
 ) -> Arc<Topic> {
     let Rendered {
@@ -754,7 +760,9 @@ pub(super) fn mention_groups(discord: &Discord, room: &str) -> Vec<MentionGroup>
 /// A Discord profile as Icebreak's profile card shows it, with the server's role
 /// names, colours and names known now.
 /// A profile's badges, as the card shows them.
-pub(super) fn chat_badges(badges: Vec<icebreak_discord::profile::Badge>) -> Vec<ProfileBadge> {
+pub(super) fn chat_badges(
+    badges: Vec<icebreak_discord_proto::profile::Badge>,
+) -> Vec<ProfileBadge> {
     badges
         .into_iter()
         .map(|badge| ProfileBadge {
@@ -774,7 +782,7 @@ pub(super) fn chat_badges(badges: Vec<icebreak_discord::profile::Badge>) -> Vec<
 pub(super) fn chat_profile(
     discord: &Discord,
     guild: &str,
-    profile: icebreak_discord::profile::Profile,
+    profile: icebreak_discord_proto::profile::Profile,
 ) -> Profile {
     let snapshot = discord.snapshots().borrow().clone();
     let server = snapshot
@@ -906,8 +914,8 @@ pub(super) fn chat_profile(
 }
 
 /// The emoji of a row's buttons and menu options, in Discord's markup.
-fn button_emoji(row: &icebreak_discord::components::Row) -> Vec<&str> {
-    use icebreak_discord::components::{Beside, Row};
+fn button_emoji(row: &icebreak_discord_proto::components::Row) -> Vec<&str> {
+    use icebreak_discord_proto::components::{Beside, Row};
     if let Row::Select { options, .. } = row {
         return options
             .iter()
@@ -932,11 +940,11 @@ fn button_emoji(row: &icebreak_discord::components::Row) -> Vec<&str> {
 /// names.
 pub(super) fn chat_card(
     discord: &Discord,
-    server: Option<&icebreak_discord::ready::Server>,
-    card: &icebreak_discord::components::Card,
+    server: Option<&icebreak_discord_proto::ready::Server>,
+    card: &icebreak_discord_proto::components::Card,
 ) -> Card {
-    use icebreak_discord::components::{Beside as DiscordBeside, Row, Style};
-    let button = |button: &icebreak_discord::components::Button| CardButton {
+    use icebreak_discord_proto::components::{Beside as DiscordBeside, Row, Style};
+    let button = |button: &icebreak_discord_proto::components::Button| CardButton {
         label: match &button.emoji {
             Some(emoji) => format!("{} {}", discord.render(server, emoji), button.label)
                 .trim_end()
@@ -1020,8 +1028,8 @@ pub(super) fn chat_card(
 /// An embed as Icebreak shows it, its mentions written as names.
 pub(super) fn chat_embed(
     discord: &Discord,
-    server: Option<&icebreak_discord::ready::Server>,
-    embed: &icebreak_discord::embed::Embed,
+    server: Option<&icebreak_discord_proto::ready::Server>,
+    embed: &icebreak_discord_proto::embed::Embed,
 ) -> Embed {
     let text = |text: &Option<String>| text.clone().unwrap_or_default();
     Embed {
@@ -1124,7 +1132,7 @@ mod tests {
 
     #[test]
     fn reply_snippets_keep_static_and_animated_custom_emoji_for_the_first_line() {
-        let names = icebreak_discord::message::Names::default();
+        let names = icebreak_discord_proto::message::Names::default();
         let (body, emoji) = reply_snippet_with(
             |text| names.render(None, text),
             "**hi** <:AMkiss:123> <a:party:7> `<:code:5>` ||<:secret:9>||\n<:line2:8>",

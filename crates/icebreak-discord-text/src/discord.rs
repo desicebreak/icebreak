@@ -2,8 +2,9 @@
 //! channels and DMs with ids that can't collide with Matrix ones, so the
 //! rail, channel list, DM list, timeline, voice dock and the one-call rule
 //! cover them. A DM's id takes `@me` for its server, as in Discord's links.
-//! The ids are known in every build; listing needs the `discord` feature.
-#[cfg(feature = "discord")]
+//! The ids are `icebreak-model`'s, and every build has them: `icebreak-core`'s
+//! `discord` module is this one with `discord`, and no-ops without it.
+
 use std::{
     collections::{HashMap, HashSet, VecDeque},
     sync::{
@@ -13,29 +14,23 @@ use std::{
     time::{Duration, Instant},
 };
 
-#[cfg(feature = "discord")]
 use futures_util::future::{AbortHandle, AbortRegistration, Abortable};
-#[cfg(feature = "discord")]
-use icebreak_discord::{
+use icebreak_discord_api::service::{Conversation, Discord, Snapshot, VoiceMember};
+use icebreak_discord_proto::{
     marked::{ChannelMarks, MarkedChannel, MarkedServer},
     ready::{Access, PRIVATE},
-    service::{Conversation, Discord, Snapshot, VoiceMember},
 };
-#[cfg(feature = "discord")]
 use tokio::{
     sync::{Notify, mpsc::UnboundedSender},
     task::JoinSet,
 };
 
-#[cfg(feature = "discord")]
 use crate::{
     chat::{self, ChatRoom, ChatServer, Event, Reacts, VoicePerson},
     network::Network,
 };
 
-#[cfg(feature = "discord")]
 // The ids moved to `ids`; these keep the old path working.
-#[cfg(feature = "discord")]
 use crate::ids::FOLDER_PREFIX;
 pub use crate::ids::{
     DM_GUILD, PREFIX, item_order, parse_folder, parse_room, parse_server, room_id, sender_id,
@@ -50,114 +45,85 @@ pub const KEPT_MESSAGES: usize = 200;
 /// The games this device names itself: an executable, by file name or full
 /// path, and the game to show for it. Detection running takes them at once.
 pub fn set_custom_games(games: &[(String, String)]) {
-    #[cfg(feature = "discord")]
-    icebreak_discord::game_detection::custom_games::set(
+    icebreak_discord_api::game_detection::custom_games::set(
         games
             .iter()
-            .map(
-                |(executable, name)| icebreak_discord::game_detection::custom_games::CustomGame {
+            .map(|(executable, name)| {
+                icebreak_discord_api::game_detection::custom_games::CustomGame {
                     executable: executable.clone(),
                     name: name.clone(),
-                },
-            )
+                }
+            })
             .collect(),
     );
-    #[cfg(not(feature = "discord"))]
-    let _ = games;
 }
 
 /// The programs and games this device never shows as the game being played,
 /// each an executable (a file name or a full path) or the name shown after
 /// Playing. Detection running takes them at once.
 pub fn set_blocked_games(blocked: &[String]) {
-    #[cfg(feature = "discord")]
-    icebreak_discord::game_detection::custom_games::set_blocked(blocked.to_vec());
-    #[cfg(not(feature = "discord"))]
-    let _ = blocked;
+    icebreak_discord_api::game_detection::custom_games::set_blocked(blocked.to_vec());
 }
 
 /// The games the running programs are taken for now, each by the name that
 /// would show after Playing; none while detection isn't scanning, as when
 /// sharing the game is off.
 pub fn detected_games() -> Vec<String> {
-    #[cfg(feature = "discord")]
-    {
-        icebreak_discord::game_detection::custom_games::detected()
-    }
-    #[cfg(not(feature = "discord"))]
-    {
-        Vec::new()
-    }
+    icebreak_discord_api::game_detection::custom_games::detected()
 }
 
-#[cfg(feature = "discord")]
 use crate::chat::is_frame_layer;
 
 /// The categories message requests are listed under in the DM list.
 pub const REQUESTS: &str = "Message requests";
 pub const SPAM: &str = "Spam";
 /// Icons and avatars are small; anything larger isn't one.
-#[cfg(feature = "discord")]
 const MAX_PICTURE_BYTES: usize = 4 * 1024 * 1024;
 /// Profile banners, at the full profile's width; Discord's are 5:2.
-#[cfg(feature = "discord")]
 const BANNER_SIZE: (u32, u32) = (600, 240);
 /// Decorations and nameplates. A decoration is 288 pixels square, shrunk to
 /// show on the card's 96 pixels as sharply as an avatar on its 80. A nameplate,
 /// 448x84 or 672x126, is shrunk to the smaller, twice a row's height.
-#[cfg(feature = "discord")]
 const COLLECTIBLE_SIZE: (u32, u32) = (448, 160);
 /// A layer of a profile frame, about as wide as a card draws it past its
 /// sides; a rail runs the card's height. Shrinking one twice as wide when
 /// it's drawn leaves its edges jagged.
-#[cfg(feature = "discord")]
 const FRAME_SIZE: (u32, u32) = (460, 1600);
 /// The most a profile badge's icon is decoded at: twice the 20px it shows at.
-#[cfg(feature = "discord")]
 const BADGE_SIZE: u32 = 40;
 /// The most a profile effect's picture is decoded at: Discord's are 450 by 880
 /// pixels, and cover a card of 340 pixels or so.
-#[cfg(feature = "discord")]
 const EFFECT_SIZE: (u32, u32) = (340, 680);
 /// Pictures downloading at once. They have turns of their own, apart from
 /// the previews' (see `Api::download`), so neither waits behind the other.
-#[cfg(feature = "discord")]
 const PARALLEL_DOWNLOADS: usize = 8;
 /// Pictures decoding at once, from disk or the network.
-#[cfg(feature = "discord")]
 const PARALLEL_DECODES: usize = 4;
 /// Encoded pictures held while downloading or decoding. Keeping room for
 /// both preserves the eight network slots without reading an unbounded
 /// number of cached pictures ahead of the four decoders.
-#[cfg(feature = "discord")]
 const PARALLEL_BUFFERS: usize = PARALLEL_DOWNLOADS + PARALLEL_DECODES;
 /// Background cache-fill workers, shared across every prefetch call, enough
 /// to use all network slots when no foreground picture is waiting.
-#[cfg(feature = "discord")]
 const PREFETCH_WORKERS: usize = PARALLEL_DOWNLOADS;
 /// Tries per picture whose download may work later, before its initial
 /// shows for good.
-#[cfg(feature = "discord")]
 const PICTURE_TRIES: u32 = 6;
 /// How long downloads wait after a failure, doubling with each one after.
-#[cfg(feature = "discord")]
 const FIRST_WAIT: Duration = Duration::from_secs(10);
-#[cfg(feature = "discord")]
 const LAST_WAIT: Duration = Duration::from_secs(5 * 60);
 
 /// Encoded bytes held until a decoder takes its turn. Public pictures
 /// above one cache chunk can be read in place. Small files stay cheaper
 /// to read directly, and private pictures stay encrypted on disk.
-#[cfg(feature = "discord")]
 enum Encoded {
     Bytes(Vec<u8>),
     Mapped(memmap2::Mmap),
 }
 
-#[cfg(feature = "discord")]
 impl Encoded {
     fn cached(url: &str) -> Option<Self> {
-        use icebreak_discord::cache::{KeptReader, open_picture};
+        use icebreak_discord_api::cache::{KeptReader, open_picture};
         use std::io::Read;
 
         let mut reader = open_picture(url, MAX_PICTURE_BYTES)?;
@@ -187,10 +153,9 @@ impl Encoded {
 /// A picture decoded from what was downloaded from `url`. When it's an
 /// animation and Icebreak keeps the file on disk, its frames read from there
 /// rather than from a copy in memory.
-#[cfg(feature = "discord")]
 pub(crate) fn read_kept(url: &str, mut picture: chat::Picture) -> chat::Picture {
     if picture.animation.is_some()
-        && let Some(file) = icebreak_discord::cache::kept_picture(url)
+        && let Some(file) = icebreak_discord_api::cache::kept_picture(url)
     {
         picture.read_from(std::sync::Arc::new(file));
     }
@@ -198,30 +163,25 @@ pub(crate) fn read_kept(url: &str, mut picture: chat::Picture) -> chat::Picture 
 }
 
 /// A place in Discord named by one of Discord's own links.
-#[cfg(feature = "discord")]
-pub use icebreak_discord::link::Route as DiscordRoute;
+pub use icebreak_discord_proto::link::Route as DiscordRoute;
 
 /// The Discord route a link names, when Icebreak can open it itself.
-#[cfg(feature = "discord")]
 pub fn discord_route(link: &str) -> Option<DiscordRoute> {
-    icebreak_discord::link::parse(link)
+    icebreak_discord_proto::link::parse(link)
 }
 
 /// A link Icebreak can open itself, written as one word, as
-/// [`icebreak_discord::link::parse_written`] writes it.
-#[cfg(feature = "discord")]
+/// [`icebreak_discord_proto::link::parse_written`] writes it.
 pub fn discord_link(link: &str) -> Option<String> {
-    icebreak_discord::link::parse_written(link).map(|(_, link)| link)
+    icebreak_discord_proto::link::parse_written(link).map(|(_, link)| link)
 }
 
 /// How many coded links Discord's client takes from one message.
-#[cfg(feature = "discord")]
 const CODED_LINKS: usize = 10;
 
 /// The hosts a link may be written without `http://` for, at a word's
 /// start, as Discord's client reads them: its invite, template and web
 /// hosts.
-#[cfg(feature = "discord")]
 const BARE_HOSTS: [&str; 4] = ["discord.gg", "discord.new", "discord.com", "discordapp.com"];
 
 /// The invite codes linked in `body`, each once and in order, as Discord's
@@ -230,12 +190,6 @@ const BARE_HOSTS: [&str; 4] = ["discord.gg", "discord.new", "discord.com", "disc
 /// punctuation, `discord.gg/...` taken without its `https://`, and a link
 /// in `<...>` still taken. At most 10, as the client takes.
 pub fn invite_codes(body: &str) -> Vec<String> {
-    #[cfg(not(feature = "discord"))]
-    {
-        let _ = body;
-        Vec::new()
-    }
-    #[cfg(feature = "discord")]
     {
         if !body
             .as_bytes()
@@ -277,7 +231,7 @@ pub fn invite_codes(body: &str) -> Vec<String> {
                 link.to_owned()
             };
             if let Some((DiscordRoute::Invite { code }, _)) =
-                icebreak_discord::link::parse_written(&link)
+                icebreak_discord_proto::link::parse_written(&link)
                 && !codes.contains(&code)
             {
                 codes.push(code);
@@ -291,7 +245,6 @@ pub fn invite_codes(body: &str) -> Vec<String> {
 /// `body` with its code blanked to spaces, as Discord's client blanks it
 /// before looking for links: a block in three or more backticks, to the
 /// next three or the end, and a span in one or two.
-#[cfg(feature = "discord")]
 fn without_code(body: &str) -> String {
     let mut text = body.as_bytes().to_vec();
     let ticks = |at: usize| {
@@ -345,10 +298,9 @@ fn without_code(body: &str) -> String {
 
 /// A custom status or what someone is doing, as it shows: the address of the
 /// picture of the custom emoji it starts with, and its words. See
-/// `icebreak_discord::member_list::activity`.
+/// `icebreak_discord_proto::member_list::activity`.
 pub fn status_parts(status: &str) -> (Option<String>, &str) {
-    #[cfg(feature = "discord")]
-    if let Some((emoji, words)) = icebreak_discord::member_list::status_emoji(status) {
+    if let Some((emoji, words)) = icebreak_discord_proto::member_list::status_emoji(status) {
         return (emoji_picture(&emoji.id), words);
     }
     (None, status)
@@ -359,9 +311,8 @@ pub fn status_parts(status: &str) -> (Option<String>, &str) {
 /// emoji, each once, with their pictures: what a plugin's replacement says
 /// draws as a message's own emoji do. Text without any comes back as it was.
 pub fn emoji_markup(text: &str) -> (String, Vec<crate::chat::CustomEmoji>) {
-    #[cfg(feature = "discord")]
     {
-        let found = icebreak_discord::message::custom_emoji(text);
+        let found = icebreak_discord_proto::message::custom_emoji(text);
         if found.is_empty() {
             return (text.to_owned(), Vec::new());
         }
@@ -378,7 +329,7 @@ pub fn emoji_markup(text: &str) -> (String, Vec<crate::chat::CustomEmoji>) {
                 }
                 chat::CustomEmoji {
                     text: named,
-                    picture: icebreak_discord::ready::custom_emoji(
+                    picture: icebreak_discord_proto::ready::custom_emoji(
                         &emoji.id,
                         emoji.animated,
                         chat::EMOJI_PICTURE_SIZE,
@@ -391,28 +342,19 @@ pub fn emoji_markup(text: &str) -> (String, Vec<crate::chat::CustomEmoji>) {
             .collect();
         (shown, emoji)
     }
-    #[cfg(not(feature = "discord"))]
-    (text.to_owned(), Vec::new())
 }
 
 /// The address of a custom emoji's picture; none in a build without Discord.
 pub fn emoji_picture(id: &str) -> Option<String> {
-    #[cfg(feature = "discord")]
-    return Some(icebreak_discord::ready::custom_emoji(
+    return Some(icebreak_discord_proto::ready::custom_emoji(
         id,
         false,
         crate::chat::EMOJI_PICTURE_SIZE,
     ));
-    #[cfg(not(feature = "discord"))]
-    {
-        let _ = id;
-        None
-    }
 }
 
 /// When the session of a voice channel with people in it started; none
 /// once it's empty, though Discord's word that it ended may lag.
-#[cfg(feature = "discord")]
 fn voice_started(snapshot: &Snapshot, channel: &str) -> Option<u64> {
     snapshot
         .voice
@@ -423,7 +365,6 @@ fn voice_started(snapshot: &Snapshot, channel: &str) -> Option<u64> {
 }
 
 /// Who is in a voice channel or DM call.
-#[cfg(feature = "discord")]
 fn in_voice(snapshot: &Snapshot, channel: &str) -> Vec<VoicePerson> {
     snapshot
         .voice
@@ -434,9 +375,8 @@ fn in_voice(snapshot: &Snapshot, channel: &str) -> Vec<VoicePerson> {
         .collect()
 }
 
-#[cfg(feature = "discord")]
 /// A server tag as Icebreak's chat shows it.
-pub fn server_tag(tag: Option<icebreak_discord::message::Tag>) -> Option<chat::ServerTag> {
+pub fn server_tag(tag: Option<icebreak_discord_proto::message::Tag>) -> Option<chat::ServerTag> {
     let tag = tag?;
     Some(chat::ServerTag {
         text: tag.text,
@@ -445,10 +385,9 @@ pub fn server_tag(tag: Option<icebreak_discord::message::Tag>) -> Option<chat::S
     })
 }
 
-#[cfg(feature = "discord")]
 /// Discord's presence as Icebreak's chat names it.
-pub fn presence(presence: icebreak_discord::member_list::Presence) -> chat::Presence {
-    use icebreak_discord::member_list::Presence as Discord;
+pub fn presence(presence: icebreak_discord_proto::member_list::Presence) -> chat::Presence {
+    use icebreak_discord_proto::member_list::Presence as Discord;
     match presence {
         Discord::Online => chat::Presence::Online,
         Discord::Mobile => chat::Presence::Mobile,
@@ -458,8 +397,7 @@ pub fn presence(presence: icebreak_discord::member_list::Presence) -> chat::Pres
     }
 }
 
-#[cfg(feature = "discord")]
-fn voice_person(member: &icebreak_discord::service::VoiceMember) -> VoicePerson {
+fn voice_person(member: &icebreak_discord_api::service::VoiceMember) -> VoicePerson {
     VoicePerson {
         id: member.user_id.clone(),
         name: member.name.clone(),
@@ -478,7 +416,6 @@ fn voice_person(member: &icebreak_discord::service::VoiceMember) -> VoicePerson 
     }
 }
 
-#[cfg(feature = "discord")]
 /// The servers, channels and DMs to list, in Discord's order: by category,
 /// text channels before voice channels in each, and the latest DM first.
 /// They stay listed while Discord reconnects; joining and sending wait for
@@ -501,7 +438,6 @@ pub fn index(snapshot: &Snapshot, show_hidden: bool) -> (Vec<Arc<ChatRoom>>, Vec
 /// thousands of channels aren't remade for every change. Rooms and servers
 /// that come out the same as before are kept, so the application's lists go
 /// on sharing them.
-#[cfg(feature = "discord")]
 #[derive(Default)]
 pub struct Index {
     /// The DMs, the latest first.
@@ -514,7 +450,6 @@ pub struct Index {
 }
 
 /// One DM's room, and what it was made from.
-#[cfg(feature = "discord")]
 struct IndexedDm {
     /// Compared by address: the tracker shares a DM between snapshots while
     /// it doesn't change.
@@ -526,7 +461,6 @@ struct IndexedDm {
 }
 
 /// One server's rooms, and what they were made from.
-#[cfg(feature = "discord")]
 struct Indexed {
     /// Compared by address: the server and its marks are each shared
     /// between snapshots while they don't change.
@@ -537,7 +471,7 @@ struct Indexed {
     /// id, and when its session started.
     voice: Vec<(
         String,
-        Vec<icebreak_discord::service::VoiceMember>,
+        Vec<icebreak_discord_api::service::VoiceMember>,
         Option<u64>,
     )>,
     /// The member count of its channel whose list was on screen.
@@ -548,15 +482,14 @@ struct Indexed {
     server: Arc<ChatServer>,
 }
 
-#[cfg(feature = "discord")]
 impl Indexed {
     fn voice<'a>(
         snapshot: &'a Snapshot,
-        server: &'a icebreak_discord::ready::Server,
+        server: &'a icebreak_discord_proto::ready::Server,
     ) -> impl Iterator<
         Item = (
             &'a String,
-            &'a Vec<icebreak_discord::service::VoiceMember>,
+            &'a Vec<icebreak_discord_api::service::VoiceMember>,
             Option<u64>,
         ),
     > {
@@ -571,7 +504,7 @@ impl Indexed {
 
     fn listed<'a>(
         snapshot: &'a Snapshot,
-        server: &icebreak_discord::ready::Server,
+        server: &icebreak_discord_proto::ready::Server,
     ) -> Option<&'a (String, u64)> {
         snapshot
             .listed
@@ -579,7 +512,7 @@ impl Indexed {
             .filter(|(channel, _)| server.text_channels.iter().any(|text| &text.id == channel))
     }
 
-    fn viewing(snapshot: &Snapshot, server: &icebreak_discord::ready::Server) -> Vec<String> {
+    fn viewing(snapshot: &Snapshot, server: &icebreak_discord_proto::ready::Server) -> Vec<String> {
         snapshot
             .viewing
             .iter()
@@ -616,7 +549,6 @@ impl Indexed {
     }
 }
 
-#[cfg(feature = "discord")]
 impl Index {
     /// The DMs, then each server's rooms, as listed from the last snapshot.
     pub fn rooms(&self) -> impl Iterator<Item = &Arc<ChatRoom>> {
@@ -643,7 +575,7 @@ impl Index {
                 .into_iter()
                 .map(|indexed| (indexed.source.id.clone(), indexed))
                 .collect();
-        let folders: std::collections::HashMap<&str, &icebreak_discord::settings::Folder> =
+        let folders: std::collections::HashMap<&str, &icebreak_discord_proto::settings::Folder> =
             snapshot
                 .folders
                 .iter()
@@ -758,17 +690,15 @@ impl Index {
 }
 
 /// Discord's epoch, in Unix milliseconds, from which snowflakes count.
-#[cfg(feature = "discord")]
 const DISCORD_EPOCH: u64 = 1_420_070_400_000;
 
 /// A thread of `server` with its `marks` as a list of its threads shows
 /// it, naming people as `names` knows them; none for a channel that isn't a
 /// thread.
-#[cfg(feature = "discord")]
 pub fn listed_thread(
-    server: &icebreak_discord::ready::Server,
-    names: &icebreak_discord::message::Names,
-    thread: &icebreak_discord::ready::Channel,
+    server: &icebreak_discord_proto::ready::Server,
+    names: &icebreak_discord_proto::message::Names,
+    thread: &icebreak_discord_proto::ready::Channel,
     marks: ChannelMarks,
 ) -> Option<chat::ListedThread> {
     let details = thread.thread.as_deref()?;
@@ -812,18 +742,16 @@ pub fn listed_thread(
 }
 
 /// When a snowflake was made, in Unix milliseconds.
-#[cfg(feature = "discord")]
 pub fn snowflake_ms(snowflake: u64) -> u64 {
     (snowflake >> 22) + DISCORD_EPOCH
 }
 
 /// A thread's newest message in `server`, naming its author as `names`
 /// knows them.
-#[cfg(feature = "discord")]
 pub fn recent_message(
-    server: &icebreak_discord::ready::Server,
-    names: &icebreak_discord::message::Names,
-    recent: &icebreak_discord::ready::Recent,
+    server: &icebreak_discord_proto::ready::Server,
+    names: &icebreak_discord_proto::message::Names,
+    recent: &icebreak_discord_proto::ready::Recent,
 ) -> chat::RecentMessage {
     chat::RecentMessage {
         author: thread_person(server, names, &recent.author),
@@ -836,10 +764,9 @@ pub fn recent_message(
 
 /// Someone a forum's card or a list of threads names, as `names` knows
 /// them in `server`; "Unknown" for someone it doesn't.
-#[cfg(feature = "discord")]
 fn thread_person(
-    server: &icebreak_discord::ready::Server,
-    names: &icebreak_discord::message::Names,
+    server: &icebreak_discord_proto::ready::Server,
+    names: &icebreak_discord_proto::message::Names,
     user: &str,
 ) -> chat::ThreadPerson {
     chat::ThreadPerson {
@@ -850,11 +777,10 @@ fn thread_person(
 }
 
 /// A forum post's first message, as its card shows it.
-#[cfg(feature = "discord")]
 pub fn post_starter(
-    server: &icebreak_discord::ready::Server,
-    names: &icebreak_discord::message::Names,
-    starter: &icebreak_discord::forum::Starter,
+    server: &icebreak_discord_proto::ready::Server,
+    names: &icebreak_discord_proto::message::Names,
+    starter: &icebreak_discord_proto::forum::Starter,
 ) -> chat::PostStarter {
     chat::PostStarter {
         author: thread_person(server, names, &starter.author),
@@ -871,15 +797,13 @@ pub fn post_starter(
 }
 
 /// Text on one line, its runs of space as one.
-#[cfg(feature = "discord")]
 fn one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// A forum's emoji as a tag or a card shows it.
-#[cfg(feature = "discord")]
-pub fn shown_emoji(emoji: &icebreak_discord::forum::Emoji) -> chat::ShownEmoji {
-    use icebreak_discord::forum::Emoji;
+pub fn shown_emoji(emoji: &icebreak_discord_proto::forum::Emoji) -> chat::ShownEmoji {
+    use icebreak_discord_proto::forum::Emoji;
     match emoji {
         Emoji::Unicode(text) => chat::ShownEmoji {
             text: text.clone(),
@@ -887,14 +811,13 @@ pub fn shown_emoji(emoji: &icebreak_discord::forum::Emoji) -> chat::ShownEmoji {
         },
         Emoji::Custom { id, name } => chat::ShownEmoji {
             text: format!(":{name}:"),
-            picture: Some(icebreak_discord::ready::custom_emoji(id, false, 48)),
+            picture: Some(icebreak_discord_proto::ready::custom_emoji(id, false, 48)),
         },
     }
 }
 
 /// The tags a forum's posts may take, in its order.
-#[cfg(feature = "discord")]
-pub fn forum_tags(forum: &icebreak_discord::forum::Forum) -> Vec<chat::ForumTag> {
+pub fn forum_tags(forum: &icebreak_discord_proto::forum::Forum) -> Vec<chat::ForumTag> {
     forum
         .tags
         .iter()
@@ -908,13 +831,11 @@ pub fn forum_tags(forum: &icebreak_discord::forum::Forum) -> Vec<chat::ForumTag>
 }
 
 /// The item of the last message read in a channel, from its snowflake.
-#[cfg(feature = "discord")]
 fn read_item(last_read: u64) -> Option<String> {
     (last_read != 0).then(|| format!("d:{last_read}"))
 }
 
 /// A DM or group DM as the DM list shows it.
-#[cfg(feature = "discord")]
 fn dm_room(snapshot: &Snapshot, dm: &Conversation, premium: u8, me: &str) -> ChatRoom {
     ChatRoom {
         id: room_id(PRIVATE, &dm.id),
@@ -974,7 +895,7 @@ fn dm_room(snapshot: &Snapshot, dm: &Conversation, premium: u8, me: &str) -> Cha
         decoration: dm.decoration.clone(),
         nameplate: dm.nameplate.clone().map(|plate| Arc::new(plate.into())),
         style: dm.style.map(|style| Arc::new(style.into())),
-        upload_limit: icebreak_discord::api::upload_limit(premium, None),
+        upload_limit: icebreak_discord_api::api::upload_limit(premium, None),
         presence: dm.presence.map(presence),
         activity: dm.activity.clone(),
         activities: dm.activities.clone(),
@@ -993,7 +914,7 @@ fn dm_room(snapshot: &Snapshot, dm: &Conversation, premium: u8, me: &str) -> Cha
                     ("", files) => format!("Sent {files} files"),
                     (text, _) => one_line(&chat::notification_text(text)),
                 },
-                at: icebreak_discord::message::snowflake_ms(&preview.id),
+                at: icebreak_discord_proto::message::snowflake_ms(&preview.id),
             })
         }),
         voice_started: None,
@@ -1001,7 +922,6 @@ fn dm_room(snapshot: &Snapshot, dm: &Conversation, premium: u8, me: &str) -> Cha
 }
 
 /// A server's channels to list, in Discord's order, and the server.
-#[cfg(feature = "discord")]
 fn server_rooms(
     snapshot: &Snapshot,
     server: &MarkedServer,
@@ -1062,7 +982,7 @@ fn server_rooms(
     // ones left out list after the categories, as Discord's client lists
     // them.
     let follows_only = server.follows_only();
-    let unlisted = |channel: &icebreak_discord::ready::Channel| {
+    let unlisted = |channel: &icebreak_discord_proto::ready::Channel| {
         follows_only
             && !server.marks.notifications.of(&channel.id).pinned()
             && !server
@@ -1135,7 +1055,7 @@ fn server_rooms(
                 presence: None,
                 activity: None,
                 activities: Default::default(),
-                upload_limit: icebreak_discord::api::upload_limit(
+                upload_limit: icebreak_discord_api::api::upload_limit(
                     premium,
                     Some(server.premium_tier),
                 ),
@@ -1196,7 +1116,7 @@ fn server_rooms(
                 presence: None,
                 activity: None,
                 activities: Default::default(),
-                upload_limit: icebreak_discord::api::upload_limit(
+                upload_limit: icebreak_discord_api::api::upload_limit(
                     premium,
                     Some(server.premium_tier),
                 ),
@@ -1250,7 +1170,7 @@ fn server_rooms(
             .invites_paused(crate::clock::now_ms() / 1000)
             .filter(|_| {
                 server.server_permissions(me, &server.marks.roles)
-                    & icebreak_discord::ready::permission::MANAGE_GUILD
+                    & icebreak_discord_proto::ready::permission::MANAGE_GUILD
                     != 0
             }),
         boosts: server.boost_bar.then_some(server.boosts),
@@ -1262,7 +1182,7 @@ fn server_rooms(
             .map(|event| chat::ServerEvent {
                 id: event.id.clone(),
                 name: event.name.clone(),
-                start: icebreak_discord::message::iso_ms(&event.start)
+                start: icebreak_discord_proto::message::iso_ms(&event.start)
                     .map_or(0, |ms| i64::try_from(ms / 1000).unwrap_or(0)),
                 location: event.location.clone(),
                 active: event.status == 2,
@@ -1279,9 +1199,12 @@ fn server_rooms(
 /// thread that's locked or that `me` couldn't open again by sending in it;
 /// any reaction with Add Reactions; and else only adding to those already
 /// there.
-#[cfg(feature = "discord")]
-fn reacts(server: &MarkedServer, channel: &icebreak_discord::ready::Channel, me: &str) -> Reacts {
-    use icebreak_discord::ready::permission::{
+fn reacts(
+    server: &MarkedServer,
+    channel: &icebreak_discord_proto::ready::Channel,
+    me: &str,
+) -> Reacts {
+    use icebreak_discord_proto::ready::permission::{
         ADD_REACTIONS, ALL, READ_MESSAGE_HISTORY, SEND_MESSAGES, SEND_MESSAGES_IN_THREADS,
     };
     // Without the server's roles, only the timeout is known.
@@ -1309,8 +1232,10 @@ fn reacts(server: &MarkedServer, channel: &icebreak_discord::ready::Channel, me:
 /// What a server channel's icon shows besides, as Discord's client marks
 /// it: the rules channel above all, then its kind, and whether @everyone is
 /// kept out of it or it's age-restricted.
-#[cfg(feature = "discord")]
-fn mark(server: &MarkedServer, channel: &icebreak_discord::ready::Channel) -> chat::ChannelMark {
+fn mark(
+    server: &MarkedServer,
+    channel: &icebreak_discord_proto::ready::Channel,
+) -> chat::ChannelMark {
     use chat::MarkKind;
     chat::ChannelMark {
         kind: if server.rules_channel.as_deref() == Some(channel.id.as_str()) {
@@ -1330,7 +1255,6 @@ fn mark(server: &MarkedServer, channel: &icebreak_discord::ready::Channel) -> ch
 }
 
 /// A thread as it lists under `parent`, its channel's room.
-#[cfg(feature = "discord")]
 fn thread_room(
     server: &MarkedServer,
     thread: MarkedChannel<'_>,
@@ -1380,7 +1304,7 @@ fn thread_room(
         presence: None,
         activity: None,
         activities: Default::default(),
-        upload_limit: icebreak_discord::api::upload_limit(premium, Some(server.premium_tier)),
+        upload_limit: icebreak_discord_api::api::upload_limit(premium, Some(server.premium_tier)),
         parent: Some(parent.id.clone()),
         forum: false,
         mark: Default::default(),
@@ -1395,7 +1319,6 @@ fn thread_room(
 
 /// Downloads server icons and avatars, and reports each as [`Event::Picture`].
 /// Dropping it cancels the downloads.
-#[cfg(feature = "discord")]
 pub(crate) struct Pictures {
     /// Counts the batches asked for, which take turns newest first.
     batches: u64,
@@ -1406,7 +1329,6 @@ pub(crate) struct Pictures {
 }
 
 /// Foreground and background share jobs by URL, as well as all their limits.
-#[cfg(feature = "discord")]
 struct PictureLoads {
     turns: Arc<Turns>,
     /// Both queues take the newest batch first, before reading any encoded
@@ -1424,7 +1346,6 @@ struct PictureLoads {
 /// A picture on its way: the batch it goes in, what calls it off, and where
 /// to show it. A prefetch promoted to the foreground gains an event sender
 /// and a newer batch without starting a second download.
-#[cfg(feature = "discord")]
 struct Waiting {
     batch: Arc<AtomicU64>,
     cancel: AbortHandle,
@@ -1432,14 +1353,12 @@ struct Waiting {
 }
 
 /// Only URLs are queued; a fixed number of workers owns the active jobs.
-#[cfg(feature = "discord")]
 #[derive(Default)]
 struct Prefetch {
     queue: Mutex<PrefetchQueue>,
     ready: Notify,
 }
 
-#[cfg(feature = "discord")]
 #[derive(Default)]
 struct PrefetchQueue {
     urls: VecDeque<Arc<str>>,
@@ -1447,7 +1366,6 @@ struct PrefetchQueue {
 }
 
 /// Locks `mutex`, through a poisoning: what it guards stays whole.
-#[cfg(feature = "discord")]
 fn locked<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex
         .lock()
@@ -1457,12 +1375,10 @@ fn locked<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 /// Turns to download, the newest batch asked for going first, in its own
 /// order: rows scrolled past wait behind those on screen now, which go top
 /// to bottom.
-#[cfg(feature = "discord")]
 struct Turns {
     state: Mutex<TurnState>,
 }
 
-#[cfg(feature = "discord")]
 struct TurnState {
     free: usize,
     /// With their batch, which can move to a newer one while it waits, in
@@ -1470,7 +1386,6 @@ struct TurnState {
     waiting: Vec<TurnWaiter>,
 }
 
-#[cfg(feature = "discord")]
 struct TurnWaiter {
     /// A batch can be shared by several waits; cancellation names this wait
     /// alone, even if another for the same batch has since been registered.
@@ -1480,13 +1395,11 @@ struct TurnWaiter {
 }
 
 /// Removes a queued wait as soon as its future is cancelled.
-#[cfg(feature = "discord")]
 struct QueuedTurn {
     turns: Arc<Turns>,
     identity: Arc<()>,
 }
 
-#[cfg(feature = "discord")]
 impl Drop for QueuedTurn {
     fn drop(&mut self) {
         self.turns
@@ -1499,10 +1412,8 @@ impl Drop for QueuedTurn {
 /// A turn to download, passed on to the newest waiting when dropped.
 /// An undelivered handoff can be disarmed without forgetting its Arc or
 /// recursively returning the turn while its scheduler is locked.
-#[cfg(feature = "discord")]
 struct Turn(Option<Arc<Turns>>);
 
-#[cfg(feature = "discord")]
 impl Turns {
     fn new(turns: usize) -> Arc<Self> {
         Arc::new(Self {
@@ -1550,7 +1461,6 @@ impl Turns {
     }
 }
 
-#[cfg(feature = "discord")]
 impl Drop for Turn {
     fn drop(&mut self) {
         let Some(turns) = self.0.take() else { return };
@@ -1581,14 +1491,12 @@ impl Drop for Turn {
 /// failure that may pass doubles the wait, from [`FIRST_WAIT`] to
 /// [`LAST_WAIT`], and a download that works ends it, so a CDN in trouble
 /// hears from Icebreak rarely rather than once per picture.
-#[cfg(feature = "discord")]
 #[derive(Debug, Default)]
 struct Backoff {
     wait: Duration,
     until: Option<Instant>,
 }
 
-#[cfg(feature = "discord")]
 impl Backoff {
     /// When downloads may go again, if not yet at `now`.
     fn until(&self, now: Instant) -> Option<Instant> {
@@ -1612,7 +1520,6 @@ impl Backoff {
     }
 }
 
-#[cfg(feature = "discord")]
 impl Pictures {
     pub(crate) fn new() -> Self {
         Self {
@@ -1716,7 +1623,6 @@ impl Pictures {
     }
 }
 
-#[cfg(feature = "discord")]
 impl PictureLoads {
     fn new() -> Arc<Self> {
         Arc::new(Self {
@@ -1845,7 +1751,7 @@ impl PictureLoads {
             // Blocking work cannot be stopped by aborting the async task.
             // Keep both bounds in force until that work actually finishes.
             let (_buffer, _decoding) = (buffer, decoding);
-            let picture = if icebreak_discord::ready::is_asset_svg(&address) {
+            let picture = if icebreak_discord_proto::ready::is_asset_svg(&address) {
                 chat::decode_svg(data.bytes(), width, height)
             } else if (width, height) == (chat::ICON_SIDE, chat::ICON_SIDE)
                 && let Encoded::Bytes(bytes) = data
@@ -1867,7 +1773,6 @@ impl PictureLoads {
     }
 }
 
-#[cfg(feature = "discord")]
 impl Prefetch {
     fn enqueue(&self, loads: &PictureLoads, urls: Vec<String>) {
         {
@@ -1919,7 +1824,6 @@ impl Prefetch {
 }
 
 /// A picture on its way, which [`PictureLoads::pending`] lists until it ends.
-#[cfg(feature = "discord")]
 struct Pending {
     url: String,
     /// Its own batch, so it ends its own wait rather than a later one for
@@ -1928,7 +1832,6 @@ struct Pending {
     pending: Arc<Mutex<HashMap<String, Waiting>>>,
 }
 
-#[cfg(feature = "discord")]
 impl Pending {
     /// Finishes a cache-only job atomically with checking for promotion.
     /// A foreground request arriving afterwards creates a new cache read;
@@ -1962,7 +1865,6 @@ impl Pending {
     }
 }
 
-#[cfg(feature = "discord")]
 impl Drop for Pending {
     fn drop(&mut self) {
         let mut pending = locked(&self.pending);
@@ -1978,7 +1880,6 @@ impl Drop for Pending {
 /// Waits out the shared backoff without holding a network turn. A request
 /// may have queued before another download failed, so it must check again
 /// after getting its turn, not just before joining the queue.
-#[cfg(feature = "discord")]
 async fn download_turn(
     turns: &Arc<Turns>,
     batch: &Arc<AtomicU64>,
@@ -2006,7 +1907,6 @@ async fn download_turn(
 /// downloading. A failure says whether it was for good, as an answer that
 /// there is no such picture is, rather than one that may work later or a
 /// download called off.
-#[cfg(feature = "discord")]
 async fn download(
     discord: &Discord,
     url: &str,
@@ -2026,7 +1926,7 @@ async fn download(
                 return Ok(data);
             }
             Err(error) => {
-                let retryable = icebreak_discord::api::may_work_later(&error);
+                let retryable = icebreak_discord_api::api::may_work_later(&error);
                 if retryable {
                     // Publish the wait before handing the turn to a queued
                     // request, including when this URL used its last try.
@@ -2044,9 +1944,9 @@ async fn download(
     }
 }
 
-#[cfg(all(test, feature = "discord"))]
+#[cfg(test)]
 mod tests {
-    use icebreak_discord::{
+    use icebreak_discord_proto::{
         marked::ServerMarks,
         ready::{Channel, Server},
     };
@@ -2588,7 +2488,7 @@ mod tests {
             voice_channels: vec![channel("31", Some("1"), 0), channel("32", None, 0)],
             categories: [("1", "Talk", 1), ("2", "Games", 2)]
                 .map(|(id, name, position)| {
-                    let category = icebreak_discord::ready::Category {
+                    let category = icebreak_discord_proto::ready::Category {
                         name: name.into(),
                         position,
                         ..Default::default()
@@ -2628,7 +2528,7 @@ mod tests {
                 id: id.into(),
                 name: format!("thread {id}"),
                 parent: Some(parent.into()),
-                thread: Some(Box::new(icebreak_discord::ready::Thread {
+                thread: Some(Box::new(icebreak_discord_proto::ready::Thread {
                     joined,
                     archived,
                     ..Default::default()
@@ -2654,7 +2554,7 @@ mod tests {
             categories: Arc::new(
                 [(
                     "1".to_owned(),
-                    icebreak_discord::ready::Category {
+                    icebreak_discord_proto::ready::Category {
                         name: "Talk".into(),
                         ..Default::default()
                     },
@@ -2723,7 +2623,7 @@ mod tests {
                 id: id.into(),
                 name: format!("thread {id}"),
                 parent: Some("21".into()),
-                thread: Some(Box::new(icebreak_discord::ready::Thread {
+                thread: Some(Box::new(icebreak_discord_proto::ready::Thread {
                     joined: true,
                     ..Default::default()
                 })),
@@ -2802,7 +2702,7 @@ mod tests {
                 ..Default::default()
             })
         };
-        let ann = icebreak_discord::service::VoiceMember {
+        let ann = icebreak_discord_api::service::VoiceMember {
             joined: None,
             user_id: "2".into(),
             name: "Ann".into(),
@@ -2851,7 +2751,7 @@ mod tests {
             },
             // The servers go into a folder, unchanged themselves.
             Snapshot {
-                folders: vec![icebreak_discord::settings::Folder {
+                folders: vec![icebreak_discord_proto::settings::Folder {
                     id: "7".into(),
                     name: Some("Games".into()),
                     color: Some(0x5865f2),
@@ -2999,7 +2899,7 @@ mod tests {
 
     #[test]
     fn reacting_follows_add_reactions_rather_than_sending() {
-        use icebreak_discord::ready::{
+        use icebreak_discord_proto::ready::{
             Overwrite, Thread, Timeout,
             permission::{
                 ADD_REACTIONS, READ_MESSAGE_HISTORY, SEND_MESSAGES, SEND_MESSAGES_IN_THREADS,
@@ -3081,7 +2981,7 @@ mod tests {
             name: id.into(),
             ..Default::default()
         };
-        let ann = icebreak_discord::service::VoiceMember {
+        let ann = icebreak_discord_api::service::VoiceMember {
             joined: None,
             user_id: "2".into(),
             name: "Ann".into(),
@@ -3170,7 +3070,7 @@ mod tests {
             voice: [
                 (
                     "11".to_owned(),
-                    vec![icebreak_discord::service::VoiceMember {
+                    vec![icebreak_discord_api::service::VoiceMember {
                         joined: None,
                         user_id: "2".into(),
                         name: "Ann".into(),
@@ -3190,7 +3090,7 @@ mod tests {
                 // Discord sends who is in a hidden voice channel too.
                 (
                     "13".to_owned(),
-                    vec![icebreak_discord::service::VoiceMember {
+                    vec![icebreak_discord_api::service::VoiceMember {
                         joined: None,
                         user_id: "3".into(),
                         name: "Bea".into(),
@@ -3264,7 +3164,7 @@ mod tests {
 
     #[test]
     fn only_one_who_may_manage_a_server_hears_its_invites_are_paused() {
-        use icebreak_discord::ready::permission::MANAGE_GUILD;
+        use icebreak_discord_proto::ready::permission::MANAGE_GUILD;
         let now = crate::clock::now_ms() / 1000;
         // This account, 1, with @everyone's permissions `everyone`.
         let paused = |everyone: u64, disabled: bool, until: Option<u64>| {

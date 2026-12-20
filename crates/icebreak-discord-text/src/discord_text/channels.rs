@@ -281,7 +281,7 @@ impl Channels {
 pub(super) fn save(saved: Option<(String, Vec<Message>)>) {
     if let Some((channel, messages)) = saved {
         tokio::task::spawn_blocking(move || {
-            icebreak_discord::cache::save_messages(&channel, messages);
+            icebreak_discord_api::cache::save_messages(&channel, messages);
         });
     }
 }

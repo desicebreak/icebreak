@@ -1,6 +1,6 @@
 use super::{open_channel::*, render::*, rendered::rendered, *};
 use crate::chat::{self, ForwardFailure};
-use icebreak_discord::ready::Deletes;
+use icebreak_discord_proto::ready::Deletes;
 
 fn message(id: &str, nonce: Option<&str>) -> Message {
     Message {
@@ -166,7 +166,7 @@ fn ids(open: &OpenChannel) -> Vec<u64> {
 fn shown(messages: Vec<Message>) -> Page {
     Page {
         oldest: messages.first().map(Message::order),
-        full: messages.len() >= icebreak_discord::api::PAGE,
+        full: messages.len() >= icebreak_discord_api::api::PAGE,
         newest: false,
         messages,
     }
@@ -261,7 +261,7 @@ fn messages_icebreak_does_not_show_still_fill_a_page() {
 fn closed_channels_keep_metadata_without_pinning_previews() {
     let mut open = OpenChannel::new("discord:10:11").unwrap();
     let with_image = |id: u64| Message {
-        attachments: vec![icebreak_discord::message::Attachment {
+        attachments: vec![icebreak_discord_proto::message::Attachment {
             name: "a.png".into(),
             size: None,
             url: "".into(),
@@ -313,7 +313,7 @@ fn closed_channels_keep_metadata_without_pinning_previews() {
 fn changes_render_again_only_the_messages_they_change() {
     let mut open = OpenChannel::new("discord:10:11").unwrap();
     let with_image = Message {
-        attachments: vec![icebreak_discord::message::Attachment {
+        attachments: vec![icebreak_discord_proto::message::Attachment {
             name: "a.png".into(),
             size: None,
             url: "".into(),
@@ -381,7 +381,7 @@ fn animated_custom_emoji_reactions_keep_animated_url_without_appearing_in_text()
     let mut open = OpenChannel::new("discord:10:11").unwrap();
     let msg = Message {
         content: "plain text".into(),
-        reactions: vec![icebreak_discord::message::Reaction {
+        reactions: vec![icebreak_discord_proto::message::Reaction {
             key: ":party:".into(),
             emoji: "party:7".into(),
             animated: true,
@@ -423,7 +423,7 @@ fn animated_custom_emoji_reactions_keep_animated_url_without_appearing_in_text()
 
 #[test]
 fn votes_count_live_and_last_through_an_update_without_them() {
-    use icebreak_discord::message::{Poll, PollAnswer};
+    use icebreak_discord_proto::message::{Poll, PollAnswer};
     let poll = |counted, votes: [usize; 2]| Poll {
         question: "Lunch?".into(),
         answers: votes
@@ -474,7 +474,7 @@ fn votes_count_live_and_last_through_an_update_without_them() {
 
 #[test]
 fn a_reply_keeps_its_original_through_an_update_that_leaves_it_out() {
-    use icebreak_discord::message::Reply;
+    use icebreak_discord_proto::message::Reply;
     let reply = |reply, content: &str| Message {
         reply: Some(reply),
         content: content.into(),
@@ -503,7 +503,7 @@ fn a_reply_keeps_its_original_through_an_update_that_leaves_it_out() {
 
 #[test]
 fn a_reply_on_screen_looks_its_original_up_once() {
-    use icebreak_discord::message::Reply;
+    use icebreak_discord_proto::message::Reply;
     let unknown = |id: &str, original: &str| Message {
         reply: Some(Reply::Unknown {
             id: original.into(),
@@ -560,11 +560,11 @@ fn a_reply_on_screen_looks_its_original_up_once() {
 
 #[test]
 fn messages_render_again_once_what_they_show_changes() {
-    use icebreak_discord::marked::{ChannelMarks, MarkedServer, ServerMarks};
+    use icebreak_discord_proto::marked::{ChannelMarks, MarkedServer, ServerMarks};
     let server = |name: &str, unread: bool| {
-        let server = icebreak_discord::ready::Server {
+        let server = icebreak_discord_proto::ready::Server {
             id: "10".into(),
-            text_channels: vec![icebreak_discord::ready::Channel {
+            text_channels: vec![icebreak_discord_proto::ready::Channel {
                 id: "11".into(),
                 name: name.into(),
                 ..Default::default()
@@ -658,7 +658,7 @@ fn messages_render_again_once_what_they_show_changes() {
 #[test]
 fn a_moderator_sees_the_timeouts_of_those_it_outranks() {
     // 1 moderates with the Mods role, above Helpers; 99 owns the server.
-    let server = icebreak_discord::ready::Server {
+    let server = icebreak_discord_proto::ready::Server {
         id: "10".into(),
         owner_id: Some("99".into()),
         role_positions: Arc::new(
@@ -997,11 +997,11 @@ const FAKE_GENERAL: &str = "1400000000000000102";
 /// that use it with scripts/test-fake-discord.
 async fn fake_discord() -> Discord {
     assert!(
-        icebreak_discord::client::test_server().is_some(),
+        icebreak_discord_proto::client::test_server().is_some(),
         "set ICEBREAK_DISCORD_TEST_SERVER to the fake Discord"
     );
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-    let discord = Discord::start(icebreak_discord::token::load().unwrap()).unwrap();
+    let discord = Discord::start(icebreak_discord_api::token::load().unwrap()).unwrap();
     let mut snapshots = discord.snapshots();
     tokio::time::timeout(
         Duration::from_secs(10),
@@ -1019,7 +1019,7 @@ async fn one_webhook_can_post_as_different_people() {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     let discord = fake_discord().await;
-    let server = icebreak_discord::client::test_server().unwrap();
+    let server = icebreak_discord_proto::client::test_server().unwrap();
     let address = server.trim_start_matches("http://").trim_end_matches('/');
     let mut control = tokio::net::TcpStream::connect(address).await.unwrap();
     let request = format!(
@@ -1035,7 +1035,7 @@ async fn one_webhook_can_post_as_different_people() {
         .history(
             FAKE_GUILD,
             FAKE_GENERAL,
-            icebreak_discord::api::Span::Latest,
+            icebreak_discord_api::api::Span::Latest,
         )
         .await
         .unwrap();
@@ -1122,7 +1122,7 @@ async fn earlier_history_loads_a_page_at_a_time_until_the_first_message() {
     )
     .await;
     // The fake's boost is on it, unless the service tests have posted since.
-    let page = icebreak_discord::api::PAGE;
+    let page = icebreak_discord_api::api::PAGE;
     assert!(
         (page - 1..=page).contains(&first),
         "the latest page, less a boost on it"
@@ -1313,7 +1313,7 @@ async fn a_thread_beside_the_open_channel_loads_its_page_and_owns_its_video() {
         .map(|thread| (discord::room_id(FAKE_GUILD, &thread.id), thread.id.clone()))
         .expect("the fake's Plans thread");
     // The clip is there before the thread opens, so its first page has it.
-    let server = icebreak_discord::client::test_server().unwrap();
+    let server = icebreak_discord_proto::client::test_server().unwrap();
     let address = server.trim_start_matches("http://").trim_end_matches('/');
     let mut control = tokio::net::TcpStream::connect(address).await.unwrap();
     control
@@ -1460,7 +1460,7 @@ async fn a_jump_shows_the_messages_around_one_then_newer_pages_to_the_present() 
     .await;
     assert_eq!(window[0].item, format!("d:{welcome}"), "the first message");
     assert!(
-        window.len() <= icebreak_discord::api::PAGE / 2 + 1,
+        window.len() <= icebreak_discord_api::api::PAGE / 2 + 1,
         "half a page of newer messages, and nothing before the first"
     );
     assert!(channels.open.as_ref().unwrap().detached());
@@ -1713,7 +1713,7 @@ fn changing_the_view_drops_old_previews_and_ignores_late_downloads() {
         Load::Latest,
         shown(vec![
             Message {
-                attachments: vec![icebreak_discord::message::Attachment {
+                attachments: vec![icebreak_discord_proto::message::Attachment {
                     name: "a.png".into(),
                     size: None,
                     url: "image".into(),
@@ -1781,7 +1781,7 @@ async fn previews_follow_the_view_and_share_cache_across_channels() {
     let (done, mut finished) = tokio::sync::mpsc::unbounded_channel();
     let previews = channels::SharedPreviews::default();
     let with_image = |id: &str| Message {
-        attachments: vec![icebreak_discord::message::Attachment {
+        attachments: vec![icebreak_discord_proto::message::Attachment {
             name: "a.png".into(),
             size: None,
             url: "".into(),
@@ -1789,7 +1789,7 @@ async fn previews_follow_the_view_and_share_cache_across_channels() {
             dimensions: Some((720, 540)),
             preview_url: Some(format!(
                 "{}/external/viewport-{id}/720x540.png",
-                icebreak_discord::client::test_server().unwrap()
+                icebreak_discord_proto::client::test_server().unwrap()
             )),
             view_url: None,
             still_url: None,
@@ -1868,7 +1868,7 @@ async fn a_members_mention_has_no_colour_of_its_own_but_a_roles_has() {
         .history(
             FAKE_GUILD,
             FAKE_GENERAL,
-            icebreak_discord::api::Span::Latest,
+            icebreak_discord_api::api::Span::Latest,
         )
         .await
         .unwrap();
@@ -2159,7 +2159,7 @@ async fn recent_mentions_come_newest_first_with_their_rooms() {
     let (events, mut received) = tokio::sync::mpsc::unbounded_channel();
     let mut channels = Channels::default();
     // Bob mentions her in #general, as Discord's Mentions inbox would list it.
-    let server = icebreak_discord::client::test_server().unwrap();
+    let server = icebreak_discord_proto::client::test_server().unwrap();
     let address = server.trim_start_matches("http://").trim_end_matches('/');
     let mut control = tokio::net::TcpStream::connect(address).await.unwrap();
     control
@@ -2314,7 +2314,7 @@ async fn forwards_with_the_message_added_and_refuses_what_cant_go() {
         .history(
             FAKE_GUILD,
             FAKE_GENERAL,
-            icebreak_discord::api::Span::Latest,
+            icebreak_discord_api::api::Span::Latest,
         )
         .await
         .unwrap();
@@ -2459,17 +2459,19 @@ async fn a_server_tags_card_shows_its_servers_profile() {
 fn a_message_too_long_names_the_accounts_own_limit() {
     use super::too_long;
     assert!(
-        too_long(icebreak_discord::api::message_limit(0)).ends_with("at most 2,000 characters.")
+        too_long(icebreak_discord_api::api::message_limit(0))
+            .ends_with("at most 2,000 characters.")
     );
     assert!(
-        too_long(icebreak_discord::api::message_limit(2)).ends_with("at most 4,000 characters.")
+        too_long(icebreak_discord_api::api::message_limit(2))
+            .ends_with("at most 4,000 characters.")
     );
 }
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs testing/fake_discord.ts and ICEBREAK_DISCORD_TEST_SERVER"]
 async fn an_apps_answer_says_who_used_which_command() {
-    use icebreak_discord::message::{CHAT_INPUT, Interaction, USER_COMMAND};
+    use icebreak_discord_proto::message::{CHAT_INPUT, Interaction, USER_COMMAND};
     let discord = fake_discord().await;
     let snapshot = discord.snapshots().borrow().clone();
     let server = snapshot
@@ -2524,7 +2526,7 @@ async fn an_apps_answer_says_who_used_which_command() {
     });
     assert!(found(&discord, server, &button).used.is_none());
     let quoting = Message {
-        reply: Some(icebreak_discord::message::Reply::Deleted),
+        reply: Some(icebreak_discord_proto::message::Reply::Deleted),
         ..answer(Interaction {
             name: Some("Quote".into()),
             ..Default::default()

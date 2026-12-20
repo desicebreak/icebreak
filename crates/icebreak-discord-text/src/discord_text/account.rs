@@ -63,7 +63,7 @@ pub(super) fn command(
             let result = discord
                 .open_dm(&id)
                 .await
-                .map(|channel| discord::room_id(icebreak_discord::ready::PRIVATE, &channel))
+                .map(|channel| discord::room_id(icebreak_discord_proto::ready::PRIVATE, &channel))
                 .map_err(|error| format!("Could not start the DM: {error}"));
             let _ = events.send(Event::DmStarted(result));
         });
@@ -118,7 +118,7 @@ pub(super) fn command(
     }
     if let Command::Discord(DiscordCommand::SearchMembers { room, query }) = command {
         if let (Ok(discord), Some((guild, _))) = (discord, discord::parse_room(&room))
-            && guild != icebreak_discord::ready::PRIVATE
+            && guild != icebreak_discord_proto::ready::PRIVATE
         {
             let (discord, events, guild) = (discord.clone(), events.clone(), guild.to_owned());
             let searches = searches.clone();
@@ -217,7 +217,7 @@ pub(super) fn command(
                 let (discord, events, guild) = (discord.clone(), events.clone(), guild.to_owned());
                 tokio::spawn(async move {
                     // A frame the shop described already comes with the card.
-                    let framed = |profile: icebreak_discord::profile::Profile| {
+                    let framed = |profile: icebreak_discord_proto::profile::Profile| {
                         let layers = profile
                             .frame
                             .as_deref()
@@ -420,7 +420,7 @@ pub(super) fn command(
         match discord {
             Ok(discord) => {
                 let events = events.clone();
-                let custom = custom.map(|custom| icebreak_discord::settings::CustomStatus {
+                let custom = custom.map(|custom| icebreak_discord_proto::settings::CustomStatus {
                     text: custom.text,
                     emoji_name: custom.emoji,
                     emoji_id: custom.emoji_id,
@@ -638,7 +638,7 @@ pub(super) fn command(
     }
     if let Command::Discord(DiscordCommand::SetCallRegion { room, region }) = command {
         if let (Ok(discord), Some((guild, channel))) = (discord, discord::parse_room(&room))
-            && guild == icebreak_discord::ready::PRIVATE
+            && guild == icebreak_discord_proto::ready::PRIVATE
         {
             let (discord, events, channel) = (discord.clone(), events.clone(), channel.to_owned());
             tokio::spawn(async move {
@@ -1017,15 +1017,15 @@ pub(super) fn command(
                         let _ = events.send(found(Ok(Searched::Indexing { again: true })));
                     };
                     let sort = match sort {
-                        SearchSort::Newest => icebreak_discord::search::Sort::Newest,
-                        SearchSort::Oldest => icebreak_discord::search::Sort::Oldest,
-                        SearchSort::Relevant => icebreak_discord::search::Sort::Relevant,
+                        SearchSort::Newest => icebreak_discord_proto::search::Sort::Newest,
+                        SearchSort::Oldest => icebreak_discord_proto::search::Sort::Oldest,
+                        SearchSort::Relevant => icebreak_discord_proto::search::Sort::Relevant,
                     };
                     let searched = discord
                         .search(&guild, channel.as_deref(), &query, sort, offset, &indexing)
                         .await;
                     let result = match searched {
-                        Ok(icebreak_discord::service::Searched::Found(page)) => {
+                        Ok(icebreak_discord_api::service::Searched::Found(page)) => {
                             let mut hits = hits_in(&discord, &guild, &page.messages, &page.threads);
                             let mut found: Vec<_> = hits
                                 .iter_mut()
@@ -1042,7 +1042,7 @@ pub(super) fn command(
                                 indexing_older: page.indexing_older,
                             })
                         }
-                        Ok(icebreak_discord::service::Searched::Indexing) => {
+                        Ok(icebreak_discord_api::service::Searched::Indexing) => {
                             Ok(Searched::Indexing { again: false })
                         }
                         Err(error) => {
@@ -1079,10 +1079,9 @@ pub(super) fn command(
                     .await
                     .map(|()| room.clone()),
                 (Some(_), None) => Err(anyhow::anyhow!(NOT_DISCORD)),
-                (None, _) => discord
-                    .create_group(&users)
-                    .await
-                    .map(|channel| discord::room_id(icebreak_discord::ready::PRIVATE, &channel)),
+                (None, _) => discord.create_group(&users).await.map(|channel| {
+                    discord::room_id(icebreak_discord_proto::ready::PRIVATE, &channel)
+                }),
             };
             let result = result.map_err(|error| {
                 tracing::warn!(error = format!("{error:#}"), "could not add to a group DM");
@@ -1285,9 +1284,9 @@ pub(super) fn command(
             .and_then(|res| res.map_err(|error| format!("Could not finish recording: {error}")));
             let result = match (parsed, recorded) {
                 (Some((guild, channel)), Ok(recorded)) => {
-                    let nonce = icebreak_discord::message::nonce();
+                    let nonce = icebreak_discord_proto::message::nonce();
                     let reply_id = reply_to.as_deref().and_then(|item| item.strip_prefix("d:"));
-                    let options = icebreak_discord::api::Sending {
+                    let options = icebreak_discord_api::api::Sending {
                         nonce: &nonce,
                         reply: reply_id,
                         ping_reply: reply_ping,
@@ -1462,7 +1461,7 @@ pub(super) fn command(
     if let Command::Discord(DiscordCommand::JoinServer { preview, from_link }) = command {
         let code = preview.code.clone();
         let invite = discord::parse_room(&preview.room).map(|(guild, channel)| {
-            icebreak_discord::invite::Preview {
+            icebreak_discord_proto::invite::Preview {
                 code: preview.code.clone(),
                 guild: guild.to_owned(),
                 name: preview.name.clone(),
@@ -1478,7 +1477,7 @@ pub(super) fn command(
             (Ok(discord), Some(invite)) => {
                 let (discord, events) = (discord.clone(), events.clone());
                 tokio::spawn(async move {
-                    use icebreak_discord::invite::JoinFrom;
+                    use icebreak_discord_proto::invite::JoinFrom;
                     let from = if from_link {
                         JoinFrom::Link
                     } else {
@@ -1760,7 +1759,7 @@ pub(super) fn command(
         return None;
     }
     if let Command::Discord(DiscordCommand::ResolveOAuth { query }) = command {
-        let request = icebreak_discord::oauth::Request::parse(&query);
+        let request = icebreak_discord_proto::oauth::Request::parse(&query);
         match (discord, request) {
             (Ok(discord), Some(request)) => {
                 let (discord, events) = (discord.clone(), events.clone());
@@ -1792,7 +1791,7 @@ pub(super) fn command(
         return None;
     }
     if let Command::Discord(DiscordCommand::AuthorizeOAuth { query, guild }) = command {
-        let request = icebreak_discord::oauth::Request::parse(&query);
+        let request = icebreak_discord_proto::oauth::Request::parse(&query);
         match (discord, request) {
             (Ok(discord), Some(request)) => {
                 let (discord, events) = (discord.clone(), events.clone());
@@ -1976,7 +1975,7 @@ fn set_server_privacy(
     };
     let events = events.clone();
     tokio::spawn(async move {
-        let settings = icebreak_discord::settings::ServerPrivacy {
+        let settings = icebreak_discord_proto::settings::ServerPrivacy {
             direct_messages: privacy.direct_messages,
             message_requests: privacy.message_requests,
             activity_status: privacy.activity_status,
@@ -1998,7 +1997,7 @@ fn set_server_privacy(
 }
 
 fn voice_regions(
-    regions: Vec<icebreak_discord::service::VoiceRegion>,
+    regions: Vec<icebreak_discord_api::service::VoiceRegion>,
 ) -> Vec<crate::chat::VoiceRegion> {
     regions
         .into_iter()
@@ -2030,7 +2029,7 @@ fn manage_channel(
     };
     let events = events.clone();
     let channel = |room: &str| discord::parse_room(room).map(|(_, channel)| channel.to_owned());
-    let settings = |settings: &ChannelSettings| icebreak_discord::service::ChannelSettings {
+    let settings = |settings: &ChannelSettings| icebreak_discord_api::service::ChannelSettings {
         name: settings.name.clone(),
         topic: settings.topic.clone(),
         slowmode: settings.slowmode,
@@ -2170,8 +2169,10 @@ fn mute(muting: Muting) -> (bool, Option<u64>) {
 }
 
 /// A change to notification settings as the Discord service takes it.
-fn notification_change(change: NotificationChange) -> icebreak_discord::notifications::Change {
-    use icebreak_discord::notifications::{Change, Level};
+fn notification_change(
+    change: NotificationChange,
+) -> icebreak_discord_proto::notifications::Change {
+    use icebreak_discord_proto::notifications::{Change, Level};
     match change {
         NotificationChange::Mute(muting) => {
             let (muted, seconds) = mute(muting);
@@ -2396,7 +2397,7 @@ fn change_person(
                     Some((guild, channel)) => discord.channel_flags(guild, channel, flags).await,
                     None => Err(anyhow::anyhow!(NOT_DISCORD)),
                 };
-                let pinned = flags & icebreak_discord::notifications::PINNED != 0;
+                let pinned = flags & icebreak_discord_proto::notifications::PINNED != 0;
                 (
                     result,
                     if pinned {
@@ -2416,7 +2417,7 @@ fn change_person(
                 };
                 let placements: Vec<_> = placements
                     .iter()
-                    .map(|placement| icebreak_discord::ready::Placement {
+                    .map(|placement| icebreak_discord_proto::ready::Placement {
                         id: id(&placement.room),
                         position: placement.position,
                         parent: placement
@@ -2443,7 +2444,7 @@ fn change_person(
                     Some((guild, channel)) => discord.channel_flags(guild, channel, flags).await,
                     None => Err(anyhow::anyhow!(NOT_DISCORD)),
                 };
-                let followed = icebreak_discord::notifications::Override {
+                let followed = icebreak_discord_proto::notifications::Override {
                     flags,
                     ..Default::default()
                 }
@@ -2504,9 +2505,9 @@ fn change_person(
 /// Forum posts' first messages from Discord, by room id, as their cards
 /// show them.
 fn post_starters(
-    server: &icebreak_discord::ready::Server,
-    names: &icebreak_discord::message::Names,
-    starters: &icebreak_discord::service::Starters,
+    server: &icebreak_discord_proto::ready::Server,
+    names: &icebreak_discord_proto::message::Names,
+    starters: &icebreak_discord_api::service::Starters,
 ) -> crate::chat::PostStarters {
     starters
         .iter()
@@ -2523,7 +2524,7 @@ fn post_starters(
 
 /// The places used as [`Event::PlacesUsed`] carries them.
 pub(super) fn places_used(
-    places: Vec<(String, icebreak_discord::frecency::Uses)>,
+    places: Vec<(String, icebreak_discord_proto::frecency::Uses)>,
 ) -> Vec<(String, crate::chat::PlaceUses)> {
     places
         .into_iter()
@@ -2538,7 +2539,9 @@ pub(super) fn places_used(
 }
 
 /// The favourite and used emoji, as the application keeps them.
-pub(super) fn emojis(emojis: icebreak_discord::frecency::Emojis) -> crate::chat::DiscordEmojis {
+pub(super) fn emojis(
+    emojis: icebreak_discord_proto::frecency::Emojis,
+) -> crate::chat::DiscordEmojis {
     crate::chat::DiscordEmojis {
         favorites: emojis.favorites,
         used: emojis.used.map(places_used),
@@ -2549,7 +2552,7 @@ pub(super) fn emojis(emojis: icebreak_discord::frecency::Emojis) -> crate::chat:
 }
 
 /// What an invite shows, as the application keeps it.
-fn invite_preview(preview: &icebreak_discord::invite::Preview) -> InvitePreview {
+fn invite_preview(preview: &icebreak_discord_proto::invite::Preview) -> InvitePreview {
     InvitePreview {
         code: preview.code.clone(),
         server: discord::server_id(&preview.guild),
@@ -2564,7 +2567,7 @@ fn invite_preview(preview: &icebreak_discord::invite::Preview) -> InvitePreview 
     }
 }
 
-fn event_preview(preview: &icebreak_discord::scheduled_event::Preview) -> EventPreview {
+fn event_preview(preview: &icebreak_discord_proto::scheduled_event::Preview) -> EventPreview {
     EventPreview {
         event: preview.id.clone(),
         guild: preview.guild.clone(),
@@ -2592,7 +2595,7 @@ fn unix_seconds(timestamp: &str) -> u64 {
         .unwrap_or_default()
 }
 
-fn gift_preview(preview: icebreak_discord::gift::Preview) -> GiftPreview {
+fn gift_preview(preview: icebreak_discord_proto::gift::Preview) -> GiftPreview {
     GiftPreview {
         name: preview.name,
         plan: preview.plan,
@@ -2605,8 +2608,8 @@ fn gift_preview(preview: icebreak_discord::gift::Preview) -> GiftPreview {
 
 fn oauth_preview(
     query: &str,
-    preview: &icebreak_discord::oauth::Preview,
-    request: &icebreak_discord::oauth::Request,
+    preview: &icebreak_discord_proto::oauth::Preview,
+    request: &icebreak_discord_proto::oauth::Request,
 ) -> OAuthPreview {
     OAuthPreview {
         query: query.to_owned(),
@@ -2617,7 +2620,7 @@ fn oauth_preview(
         wants: request
             .scopes
             .iter()
-            .filter_map(|scope| icebreak_discord::oauth::scope_wants(scope))
+            .filter_map(|scope| icebreak_discord_proto::oauth::scope_wants(scope))
             .collect(),
         permissions: request.permissions,
         controls_client: request.controls_client(),
@@ -2671,9 +2674,11 @@ const FEED_WAIT_MS: u64 = 5 * 60 * 1000;
 const FEED_LEAST_WAIT_MS: u64 = 60 * 1000;
 
 fn to_chat_verification(
-    form: icebreak_discord::onboarding::VerificationForm,
+    form: icebreak_discord_proto::onboarding::VerificationForm,
 ) -> chat::VerificationForm {
-    use icebreak_discord::onboarding::{VerificationKind as DKind, VerificationResponse as DResp};
+    use icebreak_discord_proto::onboarding::{
+        VerificationKind as DKind, VerificationResponse as DResp,
+    };
     chat::VerificationForm {
         version: form.version,
         description: form.description,
@@ -2704,9 +2709,11 @@ fn to_chat_verification(
 
 fn to_discord_verification_field(
     field: chat::VerificationField,
-) -> icebreak_discord::onboarding::VerificationField {
-    use icebreak_discord::onboarding::{VerificationKind as DKind, VerificationResponse as DResp};
-    icebreak_discord::onboarding::VerificationField {
+) -> icebreak_discord_proto::onboarding::VerificationField {
+    use icebreak_discord_proto::onboarding::{
+        VerificationKind as DKind, VerificationResponse as DResp,
+    };
+    icebreak_discord_proto::onboarding::VerificationField {
         kind: match field.kind {
             chat::VerificationKind::Terms => DKind::Terms,
             chat::VerificationKind::TextInput => DKind::TextInput,

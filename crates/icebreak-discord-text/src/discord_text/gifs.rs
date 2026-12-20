@@ -81,14 +81,15 @@ pub(super) fn command(
                 // The home Discord last answered shows at once, and one answered
                 // within a day is shown without asking again: its terms are
                 // trending ones, which move daily.
-                let kept = tokio::task::spawn_blocking(icebreak_discord::cache::gif_home_answer)
-                    .await
-                    .ok()
-                    .flatten();
+                let kept =
+                    tokio::task::spawn_blocking(icebreak_discord_api::cache::gif_home_answer)
+                        .await
+                        .ok()
+                        .flatten();
                 if let Some(home) = &kept {
                     let (categories, preview) = kept_home(home);
                     let _ = events.send(Event::GifCategories(Ok((categories, preview))));
-                    if icebreak_discord::cache::gif_home_is_fresh(home.fetched) {
+                    if icebreak_discord_api::cache::gif_home_is_fresh(home.fetched) {
                         let urls = home.terms.iter().map(|term| term.src.clone()).collect();
                         keep_home_pictures(&discord, urls).await;
                         return;
@@ -104,12 +105,12 @@ pub(super) fn command(
                                 src: category.src.clone(),
                             })
                             .collect();
-                        let home = icebreak_discord::cache::KeptHome {
+                        let home = icebreak_discord_api::cache::KeptHome {
                             fetched: now_ms(),
                             terms: trending
                                 .categories
                                 .iter()
-                                .map(|category| icebreak_discord::cache::KeptTerm {
+                                .map(|category| icebreak_discord_api::cache::KeptTerm {
                                     name: category.name.clone(),
                                     src: category.src.clone(),
                                 })
@@ -117,7 +118,7 @@ pub(super) fn command(
                             preview: trending.preview.as_ref().map(kept_gif),
                         };
                         let _ = tokio::task::spawn_blocking(move || {
-                            icebreak_discord::cache::keep_gif_home_answer(&home);
+                            icebreak_discord_api::cache::keep_gif_home_answer(&home);
                         })
                         .await;
                         let preview = trending.preview.map(gif);
@@ -189,9 +190,9 @@ pub(super) fn command(
         }
         DiscordCommand::SetFavoriteGifs(favorites) => {
             tokio::spawn(async move {
-                let kept: Vec<icebreak_discord::gifs::Favorite> = favorites
+                let kept: Vec<icebreak_discord_proto::gifs::Favorite> = favorites
                     .into_iter()
-                    .map(|favorite| icebreak_discord::gifs::Favorite {
+                    .map(|favorite| icebreak_discord_proto::gifs::Favorite {
                         url: favorite.url,
                         src: favorite.src,
                         video: favorite.video,
@@ -229,8 +230,8 @@ pub(super) fn command(
             tokio::spawn(async move {
                 // The favourites are exactly these, so the cache lets the others go.
                 let Ok((urls, room)) = tokio::task::spawn_blocking(move || {
-                    icebreak_discord::cache::retain_gif_thumbnails(&urls);
-                    (urls, icebreak_discord::cache::gif_room())
+                    icebreak_discord_api::cache::retain_gif_thumbnails(&urls);
+                    (urls, icebreak_discord_api::cache::gif_room())
                 })
                 .await
                 else {
@@ -239,7 +240,7 @@ pub(super) fn command(
                 let favorites = urls.len();
                 let tenor = urls
                     .iter()
-                    .filter(|url| icebreak_discord::gifs::small_video(url).is_some())
+                    .filter(|url| icebreak_discord_proto::gifs::small_video(url).is_some())
                     .count();
                 let ahead = Arc::new(std::sync::Mutex::new(FetchedAhead::default()));
                 // Four at a time: nobody is waiting on these.
@@ -333,10 +334,11 @@ async fn picture(
     // The home's pictures are fetched ahead into the home's cache, and its tiles
     // read them from there.
     let lookup = url.to_owned();
-    let kept = tokio::task::spawn_blocking(move || icebreak_discord::cache::kept_gif_home(&lookup))
-        .await
-        .ok()
-        .flatten();
+    let kept =
+        tokio::task::spawn_blocking(move || icebreak_discord_api::cache::kept_gif_home(&lookup))
+            .await
+            .ok()
+            .flatten();
     if *cancelled.borrow() {
         return None;
     }
@@ -378,7 +380,7 @@ async fn favorite_picture(
     let lookup = url.to_owned();
     let tile = cancelled.clone();
     let kept = tokio::task::spawn_blocking(move || {
-        icebreak_discord::cache::kept_gif(&lookup).map(|path| {
+        icebreak_discord_api::cache::kept_gif(&lookup).map(|path| {
             if *tile.borrow() {
                 return None;
             }
@@ -426,7 +428,7 @@ enum NoDownload {
 
 impl NoDownload {
     fn of(error: &anyhow::Error) -> Self {
-        use icebreak_discord::api::{Refused, TooLarge};
+        use icebreak_discord_api::api::{Refused, TooLarge};
         let refused = error.downcast_ref::<Refused>();
         if error.is::<TooLarge>() {
             Self::TooLarge
@@ -452,12 +454,12 @@ async fn download_gif(
     use std::io::Seek;
     let target = url.to_owned();
     let (download, mut file) =
-        tokio::task::spawn_blocking(move || icebreak_discord::cache::gif_download(&target))
+        tokio::task::spawn_blocking(move || icebreak_discord_api::cache::gif_download(&target))
             .await
             .ok()
             .flatten()
             .ok_or(NoDownload::Failed)?;
-    let video = icebreak_discord::gifs::small_video(url).map(|video| (video, video_limit));
+    let video = icebreak_discord_proto::gifs::small_video(url).map(|video| (video, video_limit));
     let mut end = NoDownload::Failed;
     for (source, limit) in video.into_iter().chain([(url.to_owned(), limit)]) {
         if file.set_len(0).and_then(|()| file.rewind()).is_err() {
@@ -563,7 +565,7 @@ fn names_video(url: &str) -> bool {
 /// would cost far more than waiting. One too large or gone isn't asked for again
 /// at a start.
 async fn fetch_favorite_ahead(discord: &Discord, url: &str) -> Ahead {
-    use icebreak_discord::cache::{gif_ahead_skipped, has_gif, skip_gif_ahead};
+    use icebreak_discord_api::cache::{gif_ahead_skipped, has_gif, skip_gif_ahead};
     let known = url.to_owned();
     let found = tokio::task::spawn_blocking(move || {
         if has_gif(&known) {
@@ -601,9 +603,9 @@ async fn fetch_favorite_ahead(discord: &Discord, url: &str) -> Ahead {
                 skip_gif_ahead(&url);
                 Ahead::LeftForTile
             }
-            Ok(size) => icebreak_discord::cache::keep_gif(
+            Ok(size) => icebreak_discord_api::cache::keep_gif(
                 &url,
-                icebreak_discord::cache::KeptGif::File(&download),
+                icebreak_discord_api::cache::KeptGif::File(&download),
             )
             .map_or(Ahead::Failed, |_| Ahead::Fetched(size)),
             Err(_) => Ahead::Failed,
@@ -631,7 +633,7 @@ async fn keep_home_pictures(discord: &Discord, mut urls: Vec<String>) {
     urls.sort_unstable();
     urls.dedup();
     let Ok(urls) = tokio::task::spawn_blocking(move || {
-        icebreak_discord::cache::retain_gif_home(&urls);
+        icebreak_discord_api::cache::retain_gif_home(&urls);
         urls
     })
     .await
@@ -652,7 +654,7 @@ async fn keep_home_pictures(discord: &Discord, mut urls: Vec<String>) {
 }
 
 /// The home Discord last answered, as the picker shows it.
-fn kept_home(home: &icebreak_discord::cache::KeptHome) -> (Vec<GifCategory>, Option<Gif>) {
+fn kept_home(home: &icebreak_discord_api::cache::KeptHome) -> (Vec<GifCategory>, Option<Gif>) {
     let categories = home
         .terms
         .iter()
@@ -673,8 +675,8 @@ fn kept_home(home: &icebreak_discord::cache::KeptHome) -> (Vec<GifCategory>, Opt
 }
 
 /// One of the home's GIFs as it is kept.
-fn kept_gif(gif: &icebreak_discord::gifs::Gif) -> icebreak_discord::cache::KeptHomeGif {
-    icebreak_discord::cache::KeptHomeGif {
+fn kept_gif(gif: &icebreak_discord_proto::gifs::Gif) -> icebreak_discord_api::cache::KeptHomeGif {
+    icebreak_discord_api::cache::KeptHomeGif {
         id: gif.id.clone(),
         url: gif.url.clone(),
         src: gif.src.clone(),
@@ -696,9 +698,10 @@ fn now_ms() -> u64 {
 /// already.
 async fn keep_home_picture(discord: &Discord, url: &str) -> Option<()> {
     let known = url.to_owned();
-    let kept = tokio::task::spawn_blocking(move || icebreak_discord::cache::kept_gif_home(&known))
-        .await
-        .ok()?;
+    let kept =
+        tokio::task::spawn_blocking(move || icebreak_discord_api::cache::kept_gif_home(&known))
+            .await
+            .ok()?;
     if kept.is_some() {
         return None;
     }
@@ -706,7 +709,7 @@ async fn keep_home_picture(discord: &Discord, url: &str) -> Option<()> {
     let download = download_gif(discord, url, limit, limit).await.ok()?;
     let url = url.to_owned();
     tokio::task::spawn_blocking(move || {
-        let kept = icebreak_discord::cache::keep_gif_home(&url, &download);
+        let kept = icebreak_discord_api::cache::keep_gif_home(&url, &download);
         let _ = std::fs::remove_file(&download);
         kept.map(|_| ())
     })
@@ -718,7 +721,7 @@ async fn keep_home_picture(discord: &Discord, url: &str) -> Option<()> {
 /// itself when it's a video or small, and otherwise a VP9 WebM of it at
 /// `width`, a tenth of a WebP's size.
 fn thumbnail(url: &str, download: &std::path::Path, width: u32) -> Option<PathBuf> {
-    use icebreak_discord::cache::{KeptGif, keep_gif};
+    use icebreak_discord_api::cache::{KeptGif, keep_gif};
     let size = std::fs::metadata(download).ok()?.len();
     if is_own_thumbnail(download, size) {
         return keep_gif(url, KeptGif::File(download));
@@ -735,7 +738,9 @@ fn thumbnail(url: &str, download: &std::path::Path, width: u32) -> Option<PathBu
 /// A message's picture as a GIF to keep among the favourites, as Discord's
 /// client offers it on any picture that moves: by the address it was linked
 /// by, a GIF's page or the picture's own, or an attached file's address.
-pub(crate) fn favorite_gif(attachment: &icebreak_discord::message::Attachment) -> Option<Gif> {
+pub(crate) fn favorite_gif(
+    attachment: &icebreak_discord_proto::message::Attachment,
+) -> Option<Gif> {
     // Messages kept before Icebreak knew what moves have the name to go by.
     let moves = attachment.animated
         || attachment.link_url.is_some()
@@ -807,11 +812,11 @@ fn discord_host(host: &str, known: &str) -> bool {
 }
 
 /// The favourites another client changed, as Icebreak shows them.
-pub(super) fn favorites(favorites: &[icebreak_discord::gifs::Favorite]) -> Vec<FavoriteGif> {
+pub(super) fn favorites(favorites: &[icebreak_discord_proto::gifs::Favorite]) -> Vec<FavoriteGif> {
     favorites.iter().cloned().map(favorite).collect()
 }
 
-fn gif(gif: icebreak_discord::gifs::Gif) -> Gif {
+fn gif(gif: icebreak_discord_proto::gifs::Gif) -> Gif {
     Gif {
         id: gif.id,
         url: gif.url,
@@ -822,7 +827,7 @@ fn gif(gif: icebreak_discord::gifs::Gif) -> Gif {
     }
 }
 
-fn favorite(favorite: icebreak_discord::gifs::Favorite) -> FavoriteGif {
+fn favorite(favorite: icebreak_discord_proto::gifs::Favorite) -> FavoriteGif {
     FavoriteGif {
         url: favorite.url,
         src: favorite.src,
@@ -889,7 +894,7 @@ mod tests {
         // A favourite saved under a direct link to the file, sent from the
         // favourites: Discord unfurls it into an image embed of the link.
         let link = "https://static.klipy.com/ii/wave.webp";
-        let message = icebreak_discord::message::parse(&serde_json::json!({
+        let message = icebreak_discord_proto::message::parse(&serde_json::json!({
             "id": "1", "channel_id": "2", "content": link,
             "author": {"id": "3", "username": "alice"},
             "timestamp": "2026-10-15T10:00:00+00:00",
@@ -960,9 +965,9 @@ mod tests {
     #[test]
     fn keeps_a_favourites_thumbnail_as_vp9_unless_small() {
         let directory = tempfile::tempdir().unwrap();
-        icebreak_discord::cache::keep_in(directory.path().to_path_buf());
+        icebreak_discord_api::cache::keep_in(directory.path().to_path_buf());
         let download = |url: &str, data: &[u8]| {
-            let (path, mut file) = icebreak_discord::cache::gif_download(url).unwrap();
+            let (path, mut file) = icebreak_discord_api::cache::gif_download(url).unwrap();
             std::io::Write::write_all(&mut file, data).unwrap();
             path
         };
@@ -973,7 +978,10 @@ mod tests {
         assert!(large.len() as u64 > KEPT_AS_IS);
         let url = "https://media.tenor.com/abc/large.gif";
         let kept = thumbnail(url, &download(url, &large), 32).unwrap();
-        assert_eq!(icebreak_discord::cache::kept_gif(url), Some(kept.clone()));
+        assert_eq!(
+            icebreak_discord_api::cache::kept_gif(url),
+            Some(kept.clone())
+        );
         let webm = std::fs::read(&kept).unwrap();
         assert!(crate::video::is_video(&webm) && webm.len() < large.len() / 4);
         let picture = crate::chat::decode_picture_at(&kept, 32, 128).unwrap();
@@ -989,7 +997,7 @@ mod tests {
         assert_eq!(std::fs::read(kept).unwrap(), small);
 
         // Only what needs no encoding is fetched ahead.
-        let (mp4, mut file) = icebreak_discord::cache::gif_download("video").unwrap();
+        let (mp4, mut file) = icebreak_discord_api::cache::gif_download("video").unwrap();
         let start = [0, 0, 0, 24, b'f', b't', b'y', b'p'];
         std::io::Write::write_all(&mut file, &start).unwrap();
         assert!(is_own_thumbnail(&mp4, KEPT_AS_IS + 1));
@@ -1000,7 +1008,7 @@ mod tests {
 
     #[test]
     fn tells_why_a_download_gave_up() {
-        use icebreak_discord::api::TooLarge;
+        use icebreak_discord_api::api::TooLarge;
         assert_eq!(NoDownload::of(&TooLarge.into()), NoDownload::TooLarge);
         assert_eq!(NoDownload::of(&anyhow::anyhow!("gone")), NoDownload::Failed);
     }

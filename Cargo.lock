@@ -4036,6 +4036,8 @@ dependencies = [
  "futures-util",
  "icebreak-audio",
  "icebreak-discord",
+ "icebreak-discord-text",
+ "icebreak-discord-voice",
  "icebreak-media",
  "icebreak-model",
  "icebreak-plugin-api",
@@ -4055,7 +4057,6 @@ dependencies = [
  "matrix-sdk",
  "matrix-sdk-crypto",
  "matrix-sdk-ui",
- "memmap2",
  "mime",
  "png",
  "rand 0.10.5",
@@ -4148,6 +4149,56 @@ dependencies = [
 ]
 
 [[package]]
+name = "icebreak-discord-text"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64 0.23.1",
+ "chrono",
+ "futures-util",
+ "icebreak-discord-api",
+ "icebreak-discord-proto",
+ "icebreak-discord-voice",
+ "icebreak-discord-voice-net",
+ "icebreak-media",
+ "icebreak-model",
+ "icebreak-plugin-api",
+ "icebreak-plugin-types",
+ "icebreak-protocol",
+ "icebreak-text",
+ "image",
+ "memmap2",
+ "rand 0.10.5",
+ "rustls",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "icebreak-discord-voice"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "icebreak-audio",
+ "icebreak-discord-api",
+ "icebreak-discord-proto",
+ "icebreak-discord-voice-net",
+ "icebreak-media",
+ "icebreak-model",
+ "icebreak-protocol",
+ "livekit",
+ "rand 0.10.5",
+ "rustls",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "icebreak-discord-voice-net"
 version = "0.1.0"
 dependencies = [
@@ -4196,6 +4247,7 @@ dependencies = [
  "tempfile",
  "thorvg-sys",
  "tokio",
+ "toml",
  "tracing",
  "tracing-subscriber",
  "webrtc-sys",

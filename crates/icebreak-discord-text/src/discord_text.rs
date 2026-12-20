@@ -9,10 +9,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use icebreak_discord::{
+use icebreak_discord_api::service::{Discord, Live, Snapshot, Status};
+use icebreak_discord_proto::{
     member_list::ListedMember,
     message::{Message, Page, Reply as DiscordReply, Shown},
-    service::{Discord, Live, Snapshot, Status},
 };
 use tokio::{
     sync::{
@@ -46,7 +46,7 @@ mod connected_apps;
 /// A server's Emoji and Stickers, and the pictures a person brings for them.
 /// `pub(crate)` for `discord.add_emoji` and `discord.add_sticker`: a plugin's
 /// picture takes the reader a person's does.
-pub(crate) mod expressions;
+pub mod expressions;
 mod gifs;
 mod interactions;
 mod open_channel;
@@ -74,7 +74,7 @@ pub use open_channel::{Load, OpenChannel};
 pub const MAX_CHARS: usize = 2000;
 
 /// The longest message the linked account may send, in characters, by its
-/// Nitro; see [`icebreak_discord::api::message_limit`].
+/// Nitro; see [`icebreak_discord_api::api::message_limit`].
 fn max_chars(discord: &Discord) -> usize {
     let premium = discord
         .snapshots()
@@ -82,7 +82,7 @@ fn max_chars(discord: &Discord) -> usize {
         .account
         .as_ref()
         .map_or(0, |account| account.premium_type);
-    icebreak_discord::api::message_limit(premium)
+    icebreak_discord_api::api::message_limit(premium)
 }
 
 /// Why a message can't go: it's empty or over `limit` characters.
@@ -100,7 +100,7 @@ const TYPING_AGAIN: Duration = Duration::from_secs(8);
 /// How long an open channel waits for its member list before saying none came.
 const MEMBERS_WAIT: Duration = Duration::from_secs(8);
 /// How often changed channels' newest messages go to disk; see
-/// [`icebreak_discord::cache`].
+/// [`icebreak_discord_api::cache`].
 const SAVE_EVERY: Duration = Duration::from_secs(20);
 /// The download limit for saving an attachment to disk.
 const MAX_SAVE_BYTES: u64 = 100 * 1024 * 1024;
@@ -183,7 +183,7 @@ pub enum Done {
 }
 
 /// What woke the Discord side of the chat actor.
-pub(crate) enum Wake {
+pub enum Wake {
     Snapshot(Option<Arc<Snapshot>>),
     Live(Option<Result<Live, RecvError>>),
     Finished(Done),
@@ -198,7 +198,7 @@ pub(crate) enum Wake {
 
 /// The linked Discord account in the chat actor: its connection and the open
 /// channel. The chat actor owns it beside Matrix and voice.
-pub(crate) struct Chat {
+pub struct Chat {
     discord: Discord,
     // Each becomes None once the connection is gone.
     states: Option<watch::Receiver<Arc<Snapshot>>>,
@@ -232,7 +232,7 @@ impl Drop for Chat {
             .chain(&mut self.channels.recent)
         {
             if let Some((id, messages)) = channel.take_changes() {
-                icebreak_discord::cache::save_messages(&id, messages);
+                icebreak_discord_api::cache::save_messages(&id, messages);
             }
         }
     }
@@ -241,10 +241,10 @@ impl Drop for Chat {
 impl Chat {
     /// Connects when this device has a linked account; without one, there's
     /// nothing to start.
-    pub(crate) fn start() -> anyhow::Result<Option<Self>> {
-        let token = match icebreak_discord::token::load() {
+    pub fn start() -> anyhow::Result<Option<Self>> {
+        let token = match icebreak_discord_api::token::load() {
             Ok(token) => token,
-            Err(error) if error.is::<icebreak_discord::token::NotLinked>() => return Ok(None),
+            Err(error) if error.is::<icebreak_discord_api::token::NotLinked>() => return Ok(None),
             Err(error) => return Err(error),
         };
         let discord = Discord::start(token)?;
@@ -271,20 +271,20 @@ impl Chat {
         }))
     }
 
-    pub(crate) fn service(&self) -> Discord {
+    pub fn service(&self) -> Discord {
         self.discord.clone()
     }
 
-    pub(crate) fn command(&mut self, command: Command, events: &UnboundedSender<Event>) {
+    pub fn command(&mut self, command: Command, events: &UnboundedSender<Event>) {
         // A plugin's command is carried out as any other, with the account's
         // requests made for the plugin: whatever it starts holds that copy.
         #[cfg(feature = "plugins")]
         if let Command::Discord(DiscordCommand::ForPlugin { plugin, command }) = command {
             let told = events.clone();
             let name = plugin.clone();
-            let asker = icebreak_discord::limits::Asker {
+            let asker = icebreak_discord_proto::limits::Asker {
                 name: plugin.into(),
-                tell: std::sync::Arc::new(move |note: icebreak_discord::limits::RateNote| {
+                tell: std::sync::Arc::new(move |note: icebreak_discord_proto::limits::RateNote| {
                     let _ = told.send(Event::PluginRate {
                         plugin: name.clone(),
                         note: icebreak_plugin_types::Note {
@@ -531,7 +531,7 @@ impl Chat {
             return;
         };
         video.audio = audio;
-        let directory = icebreak_discord::cache::videos()
+        let directory = icebreak_discord_api::cache::videos()
             .unwrap_or_else(|| std::env::temp_dir().join("icebreak-videos"));
         let discord = self.discord.clone();
         let fetch = move |from, to| {
@@ -564,7 +564,7 @@ impl Chat {
     }
 
     /// Waits for Discord. Cancel safe: the chat actor handles what it returns.
-    pub(crate) async fn wait(&mut self) -> Wake {
+    pub async fn wait(&mut self) -> Wake {
         let typing_deadline = self.channels.typing_deadline;
         tokio::select! {
             snapshot = changed(&mut self.states) => Wake::Snapshot(snapshot),
@@ -578,7 +578,7 @@ impl Chat {
         }
     }
 
-    pub(crate) fn handle(&mut self, wake: Wake, events: &UnboundedSender<Event>) {
+    pub fn handle(&mut self, wake: Wake, events: &UnboundedSender<Event>) {
         match wake {
             Wake::Snapshot(Some(snapshot)) => {
                 let online = snapshot.status == Status::Online;
@@ -656,7 +656,7 @@ impl Chat {
             }
             #[cfg(feature = "plugins")]
             Wake::Music(Some(song)) => {
-                let now = icebreak_discord::spotify::now_of_activity(
+                let now = icebreak_discord_api::spotify::now_of_activity(
                     song.as_deref(),
                     crate::clock::now_ms(),
                 );
@@ -738,7 +738,7 @@ async fn next_live(
 }
 
 /// Why Discord commands fail when no account is linked.
-pub(crate) const NOT_LINKED: &str = "Discord isn't linked on this device.";
+pub const NOT_LINKED: &str = "Discord isn't linked on this device.";
 
 /// Whether a plugin may want what Discord's gateway says.
 ///
@@ -896,7 +896,9 @@ pub fn plugins_observed(
             events,
             EventKind::Typing,
             crate::discord::room_id(
-                guild.as_deref().unwrap_or(icebreak_discord::ready::PRIVATE),
+                guild
+                    .as_deref()
+                    .unwrap_or(icebreak_discord_proto::ready::PRIVATE),
                 channel,
             ),
             Some(user.clone()),
@@ -978,14 +980,16 @@ fn plugin_room(discord: &Discord, channels: &Channels, channel: &str) -> String 
             .then(|| server.id.clone())
     });
     crate::discord::room_id(
-        guild.as_deref().unwrap_or(icebreak_discord::ready::PRIVATE),
+        guild
+            .as_deref()
+            .unwrap_or(icebreak_discord_proto::ready::PRIVATE),
         channel,
     )
 }
 
 /// Answers a command for Discord while Discord isn't running, which `why`
 /// explains: it fails, so nothing waits on it.
-pub(crate) fn without(command: Command, why: &str, events: &UnboundedSender<Event>) {
+pub fn without(command: Command, why: &str, events: &UnboundedSender<Event>) {
     #[cfg(feature = "plugins")]
     if let Command::Discord(DiscordCommand::ForPlugin { command, .. }) = command {
         return without(*command, why, events);

@@ -24,7 +24,7 @@ pub(super) struct Rendered {
 /// after a backslash is no tag here either.
 pub(super) fn rendered(
     discord: &Discord,
-    server: Option<&icebreak_discord::ready::Server>,
+    server: Option<&icebreak_discord_proto::ready::Server>,
     content: &str,
 ) -> Rendered {
     let emoji = emoji_in(content);

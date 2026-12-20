@@ -3,7 +3,7 @@
 //! without it, a code Discord emails confirms a transfer. See "Delete
 //! Server and Transfer Ownership" in docs/discord/server-settings.md.
 
-use icebreak_discord::api;
+use icebreak_discord_api::api;
 
 use super::{commands::NOT_DISCORD, *};
 

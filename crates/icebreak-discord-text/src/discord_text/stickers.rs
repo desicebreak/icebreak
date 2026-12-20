@@ -46,7 +46,7 @@ pub(super) fn command(
                 // day old: Discord is asked only once it is.
                 let mut ask = true;
                 if let Some(kept) = discord.kept_sticker_packs().await {
-                    ask = !icebreak_discord::cache::sticker_packs_are_fresh(kept.fetched);
+                    ask = !icebreak_discord_api::cache::sticker_packs_are_fresh(kept.fetched);
                     let _ = events.send(Event::KeptStickerPacks(
                         kept.packs.into_iter().map(collection).collect(),
                     ));
@@ -100,7 +100,7 @@ pub(super) fn command(
 }
 
 /// A sticker as the picker sends and names it.
-fn sticker(sticker: icebreak_discord::stickers::Sticker) -> Sticker {
+fn sticker(sticker: icebreak_discord_proto::stickers::Sticker) -> Sticker {
     Sticker {
         picture: sticker.picture(),
         id: sticker.id,
@@ -112,7 +112,7 @@ fn sticker(sticker: icebreak_discord::stickers::Sticker) -> Sticker {
 }
 
 /// A pack as the picker lists it.
-fn collection(collection: icebreak_discord::stickers::Collection) -> StickerCollection {
+fn collection(collection: icebreak_discord_proto::stickers::Collection) -> StickerCollection {
     StickerCollection {
         id: collection.id,
         name: collection.name,
@@ -132,8 +132,8 @@ async fn sticker_picture(discord: &Discord, url: &str) -> Option<Picture> {
             return None;
         }
     };
-    let lottie = icebreak_discord::ready::lottie_sticker(url);
-    let size = icebreak_discord::stickers::TILE_SIZE;
+    let lottie = icebreak_discord_proto::ready::lottie_sticker(url);
+    let size = icebreak_discord_proto::stickers::TILE_SIZE;
     tokio::task::spawn_blocking(move || {
         // Only a Lottie sticker's address reaches ThorVG's parser.
         if lottie {

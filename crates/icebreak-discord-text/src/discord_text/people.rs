@@ -5,10 +5,8 @@
 
 use std::time::Duration;
 
-use icebreak_discord::{
-    api::MembersSearch,
-    server_settings::{FoundMember, Invite, parse_members_search},
-};
+use icebreak_discord_api::api::MembersSearch;
+use icebreak_discord_proto::server_settings::{FoundMember, Invite, parse_members_search};
 use serde_json::{Map, Value, json};
 
 use super::{commands::NOT_DISCORD, *};

@@ -14,7 +14,7 @@ use std::{
 };
 
 use anyhow::Result;
-use icebreak_discord::{
+use icebreak_discord_voice_net::{
     call_video::{CameraSender, VideoFrame},
     stream_connection::{Frame, SEND_CODEC},
     voice::Call,

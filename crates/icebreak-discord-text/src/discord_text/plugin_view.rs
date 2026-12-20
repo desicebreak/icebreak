@@ -3,14 +3,13 @@
 use icebreak_plugin_types::{content_type, web_avatar};
 
 /// The stickers a Discord message carries.
-#[cfg(feature = "discord")]
 fn discord_stickers(
-    message: &icebreak_discord::message::Message,
+    message: &icebreak_discord_proto::message::Message,
 ) -> Vec<icebreak_plugin_api::event::StickerView> {
     message
         .attachments
         .iter()
-        .filter(|file| file.shown == icebreak_discord::message::Shown::Sticker)
+        .filter(|file| file.shown == icebreak_discord_proto::message::Shown::Sticker)
         .filter_map(|file| {
             let id = icebreak_plugin_api::event::StickerView::id_of(&file.url)?;
             Some(icebreak_plugin_api::event::StickerView {
@@ -22,17 +21,16 @@ fn discord_stickers(
 }
 
 /// A Discord message as a plugin sees it, and whether the account wrote it.
-#[cfg(feature = "discord")]
 pub(crate) fn message_view(
-    discord: &icebreak_discord::service::Discord,
+    discord: &icebreak_discord_api::service::Discord,
     room: &str,
-    message: &icebreak_discord::message::Message,
+    message: &icebreak_discord_proto::message::Message,
 ) -> (icebreak_plugin_api::event::MessageView, bool) {
     use icebreak_plugin_api::event::{MessageView, PersonView};
     let snapshot = discord.snapshots().borrow().clone();
     let me = snapshot.user_id.clone().unwrap_or_default();
     let guild = crate::discord::parse_room(room)
-        .map_or(icebreak_discord::ready::PRIVATE, |(guild, _)| guild);
+        .map_or(icebreak_discord_proto::ready::PRIVATE, |(guild, _)| guild);
     let server = snapshot.servers.iter().find(|server| server.id == guild);
     let own = message.author_id == me;
     let (name, avatar) = discord.message_author(Some(guild), message);
@@ -78,8 +76,10 @@ pub(crate) fn message_view(
             })
             .collect(),
         reply_to: match &message.reply {
-            Some(icebreak_discord::message::Reply::Message { id, .. }) => Some(format!("d:{id}")),
-            Some(icebreak_discord::message::Reply::Unknown { id }) if !id.is_empty() => {
+            Some(icebreak_discord_proto::message::Reply::Message { id, .. }) => {
+                Some(format!("d:{id}"))
+            }
+            Some(icebreak_discord_proto::message::Reply::Unknown { id }) if !id.is_empty() => {
                 Some(format!("d:{id}"))
             }
             _ => None,

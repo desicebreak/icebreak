@@ -6,9 +6,9 @@
 use std::path::Path;
 
 use base64::Engine;
-use icebreak_discord::{
-    api,
-    server_settings::{BannedUser, GuildEmoji, GuildSoundboardSound, GuildSticker},
+use icebreak_discord_api::api;
+use icebreak_discord_proto::server_settings::{
+    BannedUser, GuildEmoji, GuildSoundboardSound, GuildSticker,
 };
 use image::{ImageFormat, imageops::FilterType};
 
@@ -187,7 +187,7 @@ async fn tag_server(discord: &Discord, guild: &str) -> TagServerAnswer {
         description: profile.description,
         members: profile.members,
         online: profile.online,
-        created_ms: icebreak_discord::message::snowflake_ms(guild),
+        created_ms: icebreak_discord_proto::message::snowflake_ms(guild),
         banner: profile.banner,
         color: profile.color,
         traits: profile.traits,
@@ -334,7 +334,7 @@ async fn soundboard_admin(
 
 fn server_sound(sound: GuildSoundboardSound) -> ServerSound {
     let emoji_picture = sound.emoji_id.as_deref().map(|id| {
-        icebreak_discord::ready::custom_emoji(id, false, crate::chat::EMOJI_PICTURE_SIZE)
+        icebreak_discord_proto::ready::custom_emoji(id, false, crate::chat::EMOJI_PICTURE_SIZE)
     });
     ServerSound {
         emoji_picture,
@@ -403,8 +403,11 @@ fn sound_mime(data: &[u8], path: &Path) -> Option<&'static str> {
 }
 
 fn server_emoji(emoji: GuildEmoji) -> ServerEmoji {
-    let picture =
-        icebreak_discord::ready::custom_emoji(&emoji.id, false, crate::chat::EMOJI_PICTURE_SIZE);
+    let picture = icebreak_discord_proto::ready::custom_emoji(
+        &emoji.id,
+        false,
+        crate::chat::EMOJI_PICTURE_SIZE,
+    );
     ServerEmoji {
         picture,
         id: emoji.id,
@@ -417,8 +420,8 @@ fn server_emoji(emoji: GuildEmoji) -> ServerEmoji {
 
 pub(super) fn server_sticker(sticker: GuildSticker) -> ServerSticker {
     // Lottie stickers draw only in messages.
-    let picture = (u64::from(sticker.format) != icebreak_discord::ready::STICKER_LOTTIE)
-        .then(|| icebreak_discord::ready::sticker(&sticker.id, sticker.format.into()));
+    let picture = (u64::from(sticker.format) != icebreak_discord_proto::ready::STICKER_LOTTIE)
+        .then(|| icebreak_discord_proto::ready::sticker(&sticker.id, sticker.format.into()));
     ServerSticker {
         picture,
         id: sticker.id,
@@ -458,7 +461,7 @@ fn too_big_emoji() -> String {
 
 /// The picture at `path` as a new emoji: its middle, square, at most 128
 /// pixels; a GIF goes as it is, so it stays animated.
-pub(crate) fn read_emoji(path: &Path) -> Result<PickedPicture, String> {
+pub fn read_emoji(path: &Path) -> Result<PickedPicture, String> {
     let picked = read_shaped(path, EMOJI, EMOJI_PREVIEW, "an emoji")?;
     if picked.data.len() > EMOJI_LIMIT {
         return Err(too_big_emoji());
@@ -470,7 +473,7 @@ pub(crate) fn read_emoji(path: &Path) -> Result<PickedPicture, String> {
 /// a GIF or an animated PNG goes as it is; a JPEG, or a PNG over 512 KB,
 /// becomes a PNG within 320 pixels, keeping its shape. Over 512 KB after
 /// that, it's refused.
-pub(crate) fn read_sticker(path: &Path) -> Result<PickedPicture, String> {
+pub fn read_sticker(path: &Path) -> Result<PickedPicture, String> {
     let name = path
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())

@@ -2,9 +2,9 @@
 //! beside the chat backend, so a build without Matrix can link before
 //! anything else runs. The login goes into the OS credential store beside
 //! the accounts already linked, and becomes the active one; see
-//! `icebreak_discord::remote_auth` and `icebreak_discord::token`.
+//! `icebreak_discord_api::remote_auth` and `icebreak_discord_api::token`.
 
-use icebreak_discord::{
+use icebreak_discord_api::{
     api::{Api, Refused},
     remote_auth::{self, Step, Stopped},
     token,
@@ -13,7 +13,7 @@ use tokio::sync::mpsc::{self, UnboundedReceiver};
 
 use crate::runtime::{BackgroundRuntime, BackgroundTask};
 
-/// How linking goes, for [`crate::application::Application::linking`].
+/// How linking goes, for `Application::linking` in `icebreak-core`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Progress {
     /// The code to show, as the address it carries.
@@ -28,7 +28,7 @@ pub enum Progress {
     Expired,
     /// No keyring is running on this Linux desktop to keep the login in: the
     /// screen offers to keep it in a file ([`keep_login_in_file`]), and
-    /// [`crate::application::KEYRING_GUIDE`].
+    /// `KEYRING_GUIDE` in `icebreak-core`.
     NoKeyring,
     Failed(String),
 }

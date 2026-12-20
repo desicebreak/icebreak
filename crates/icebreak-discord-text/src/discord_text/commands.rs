@@ -6,7 +6,7 @@ use super::{
     *,
 };
 use crate::chat::ForwardFailure;
-use icebreak_discord::server_settings::GuildSettings as DiscordSettings;
+use icebreak_discord_proto::server_settings::GuildSettings as DiscordSettings;
 
 /// Why a Discord command fails for a room that isn't Discord's.
 pub(super) const NOT_DISCORD: &str = "That isn't a Discord room.";
@@ -738,7 +738,7 @@ pub fn live(
     }
     if let Ok(Live::FavoriteGifs(favorites)) = &event {
         let _ = events.send(Event::FavoriteGifs(Ok(gifs::favorites(favorites))));
-        tokio::spawn(icebreak_discord::service::keep_favorite_gifs(
+        tokio::spawn(icebreak_discord_api::service::keep_favorite_gifs(
             favorites.clone(),
         ));
         return;
@@ -826,7 +826,9 @@ pub fn live(
             return;
         }
         let room = discord::room_id(
-            guild.as_deref().unwrap_or(icebreak_discord::ready::PRIVATE),
+            guild
+                .as_deref()
+                .unwrap_or(icebreak_discord_proto::ready::PRIVATE),
             channel,
         );
         channels.started_typing(&room, user, name, Instant::now() + TYPING, events);
@@ -941,12 +943,12 @@ fn send_poll(
             return;
         }
     };
-    let poll = icebreak_discord::api::NewPoll {
+    let poll = icebreak_discord_api::api::NewPoll {
         question: poll.question,
         answers: poll
             .answers
             .into_iter()
-            .map(|answer| icebreak_discord::api::NewAnswer {
+            .map(|answer| icebreak_discord_api::api::NewAnswer {
                 text: answer.text,
                 emoji: answer.emoji,
             })

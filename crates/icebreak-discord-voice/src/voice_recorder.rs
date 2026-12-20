@@ -13,7 +13,7 @@ use std::{
 };
 
 use anyhow::{Context, Result, bail};
-use icebreak_discord::{
+use icebreak_discord_voice_net::{
     ogg_opus::{OggOpusWriter, downsample_waveform},
     opus::{Application, Encoder},
 };

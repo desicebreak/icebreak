@@ -6,7 +6,7 @@
 use std::path::Path;
 
 use base64::Engine;
-use icebreak_discord::profile::PICTURE_LIMIT;
+use icebreak_discord_proto::profile::PICTURE_LIMIT;
 use image::{DynamicImage, GenericImageView, ImageFormat, imageops::FilterType};
 use serde_json::{Map, Value};
 
@@ -57,7 +57,7 @@ pub(super) fn command(
                         if let (Some(card), Some(user)) = (card, me) {
                             let card = super::render::chat_profile(
                                 &discord,
-                                icebreak_discord::ready::PRIVATE,
+                                icebreak_discord_proto::ready::PRIVATE,
                                 card,
                             );
                             let _ = events.send(Event::Profile {
@@ -112,7 +112,7 @@ pub(super) fn command(
             };
             let discord = discord.clone();
             tokio::spawn(async move {
-                let mut asked: Vec<icebreak_discord::widgets::Widget> =
+                let mut asked: Vec<icebreak_discord_proto::widgets::Widget> =
                     widgets.iter().map(asked_widget).collect();
                 discord.name_widgets(&mut asked).await;
                 let widgets = widgets
@@ -268,15 +268,15 @@ pub(super) fn command(
 }
 
 /// A widget as the service names it.
-fn asked_widget(widget: &crate::chat::ProfileWidget) -> icebreak_discord::widgets::Widget {
-    icebreak_discord::widgets::Widget {
+fn asked_widget(widget: &crate::chat::ProfileWidget) -> icebreak_discord_proto::widgets::Widget {
+    icebreak_discord_proto::widgets::Widget {
         title: widget.title.clone(),
         application: widget.application.clone(),
         lists_games: widget.lists_games,
         games: widget
             .games
             .iter()
-            .map(|game| icebreak_discord::widgets::WidgetGame {
+            .map(|game| icebreak_discord_proto::widgets::WidgetGame {
                 id: game.id.clone(),
                 comment: None,
                 name: game.name.clone(),
@@ -290,7 +290,7 @@ fn asked_widget(widget: &crate::chat::ProfileWidget) -> icebreak_discord::widget
 /// A widget with the names the service found, and the comments it was asked with.
 fn named_widget(
     widget: crate::chat::ProfileWidget,
-    named: icebreak_discord::widgets::Widget,
+    named: icebreak_discord_proto::widgets::Widget,
 ) -> crate::chat::ProfileWidget {
     crate::chat::ProfileWidget {
         title: named.title,
@@ -314,7 +314,7 @@ fn named_widget(
 /// What Discord refusing a wishlist means: it's hidden from this account when
 /// it's forbidden or said not to exist, as a private one is to anyone else.
 fn wishlist_refusal(error: &anyhow::Error) -> Wishlist {
-    use icebreak_discord::api::Refused;
+    use icebreak_discord_api::api::Refused;
     match error.downcast_ref::<Refused>() {
         Some(Refused(status)) if matches!(status.as_u16(), 403 | 404) => Wishlist::Hidden,
         _ => {
@@ -338,7 +338,7 @@ fn guild(server: Option<&str>) -> Option<Option<String>> {
 fn own_profile(
     discord: &Discord,
     guild: Option<&str>,
-    profile: icebreak_discord::profile::OwnProfile,
+    profile: icebreak_discord_proto::profile::OwnProfile,
 ) -> OwnProfile {
     OwnProfile {
         name: profile.name,

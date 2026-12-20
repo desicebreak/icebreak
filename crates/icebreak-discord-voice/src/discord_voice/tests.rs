@@ -22,7 +22,7 @@ fn a_failed_join_shows_the_step_that_failed() {
 /// reports it, whether or not Discord's voice state says so yet.
 #[test]
 fn the_own_stream_is_live_in_the_call_once_it_is() {
-    let member = |user: &str| icebreak_discord::service::VoiceMember {
+    let member = |user: &str| icebreak_discord_api::service::VoiceMember {
         user_id: user.into(),
         name: user.into(),
         avatar: String::new(),
@@ -38,7 +38,7 @@ fn the_own_stream_is_live_in_the_call_once_it_is() {
         style: None,
         tag: None,
     };
-    let mut snapshot = icebreak_discord::service::Snapshot::default();
+    let mut snapshot = icebreak_discord_api::service::Snapshot::default();
     snapshot
         .voice
         .insert("5".into(), vec![member("me"), member("you")]);
@@ -80,7 +80,7 @@ static CALLS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 /// Posts to one of the fake Discord's controls.
 async fn control(path: &str) -> String {
-    let server = icebreak_discord::client::test_server().unwrap();
+    let server = icebreak_discord_proto::client::test_server().unwrap();
     let address = server.trim_start_matches("http://").trim_end_matches('/');
     let mut stream = tokio::net::TcpStream::connect(address).await.unwrap();
     stream
@@ -102,12 +102,12 @@ async fn control(path: &str) -> String {
 #[ignore = "needs testing/fake_discord.ts and ICEBREAK_DISCORD_TEST_SERVER"]
 async fn a_call_that_cant_connect_says_why() {
     assert!(
-        icebreak_discord::client::test_server().is_some(),
+        icebreak_discord_proto::client::test_server().is_some(),
         "set ICEBREAK_DISCORD_TEST_SERVER to the fake Discord"
     );
     let _alone = CALLS.lock().await;
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-    let discord = Discord::start(icebreak_discord::token::load().unwrap()).unwrap();
+    let discord = Discord::start(icebreak_discord_api::token::load().unwrap()).unwrap();
     let mut online = discord.snapshots();
     tokio::time::timeout(
         Duration::from_secs(10),
@@ -156,12 +156,12 @@ async fn a_call_that_cant_connect_says_why() {
 #[ignore = "needs testing/fake_discord.ts and ICEBREAK_DISCORD_TEST_SERVER"]
 async fn undeafening_leaves_the_mute_as_it_was() {
     assert!(
-        icebreak_discord::client::test_server().is_some(),
+        icebreak_discord_proto::client::test_server().is_some(),
         "set ICEBREAK_DISCORD_TEST_SERVER to the fake Discord"
     );
     let _alone = CALLS.lock().await;
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-    let discord = Discord::start(icebreak_discord::token::load().unwrap()).unwrap();
+    let discord = Discord::start(icebreak_discord_api::token::load().unwrap()).unwrap();
     let mut online = discord.snapshots();
     tokio::time::timeout(
         Duration::from_secs(10),
@@ -274,12 +274,12 @@ async fn join_then_leave(discord: &Discord, guild: &str, channel: &str, what: &s
 #[ignore = "needs testing/fake_discord.ts and ICEBREAK_DISCORD_TEST_SERVER"]
 async fn switching_calls_joins_each_next_one() {
     assert!(
-        icebreak_discord::client::test_server().is_some(),
+        icebreak_discord_proto::client::test_server().is_some(),
         "set ICEBREAK_DISCORD_TEST_SERVER to the fake Discord"
     );
     let _alone = CALLS.lock().await;
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-    let discord = Discord::start(icebreak_discord::token::load().unwrap()).unwrap();
+    let discord = Discord::start(icebreak_discord_api::token::load().unwrap()).unwrap();
     let mut online = discord.snapshots();
     tokio::time::timeout(
         Duration::from_secs(10),
@@ -441,7 +441,7 @@ async fn after_bob_hangs_up(
 #[ignore = "needs testing/fake_discord.ts and ICEBREAK_DISCORD_TEST_SERVER"]
 async fn a_dm_call_left_alone_ends_with_a_note() {
     assert!(
-        icebreak_discord::client::test_server().is_some(),
+        icebreak_discord_proto::client::test_server().is_some(),
         "set ICEBREAK_DISCORD_TEST_SERVER to the fake Discord"
     );
     let _alone = CALLS.lock().await;
@@ -458,7 +458,7 @@ async fn a_dm_call_left_alone_ends_with_a_note() {
     const WAIT: Duration = Duration::from_secs(2);
     *IDLE_WAIT.lock().unwrap() = Some(WAIT);
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-    let discord = Discord::start(icebreak_discord::token::load().unwrap()).unwrap();
+    let discord = Discord::start(icebreak_discord_api::token::load().unwrap()).unwrap();
     let mut online = discord.snapshots();
     tokio::time::timeout(
         Duration::from_secs(10),

@@ -1,11 +1,8 @@
 //! The open channel: its loaded messages, sends waiting for Discord, and
 //! the messages as the timeline last showed them.
 
-use icebreak_discord::{
-    api::{Refused, Span, Stalled},
-    marked::MarkedServer,
-    ready::Deletes,
-};
+use icebreak_discord_api::api::{Refused, Span, Stalled};
+use icebreak_discord_proto::{marked::MarkedServer, ready::Deletes};
 
 use std::{
     sync::Mutex,
@@ -247,7 +244,7 @@ impl OpenChannel {
         {
             open.members_of = parent;
         }
-        for message in icebreak_discord::cache::messages(&open.channel) {
+        for message in icebreak_discord_api::cache::messages(&open.channel) {
             open.shown.messages.insert(message.order(), message);
             open.loaded = true;
         }
@@ -628,7 +625,7 @@ impl OpenChannel {
         let kept = || newest.values().filter(|message| !message.ephemeral);
         let skip = kept()
             .count()
-            .saturating_sub(icebreak_discord::cache::CHANNEL_MESSAGES);
+            .saturating_sub(icebreak_discord_api::cache::CHANNEL_MESSAGES);
         Some((self.channel.clone(), kept().skip(skip).cloned().collect()))
     }
 
@@ -782,7 +779,7 @@ impl OpenChannel {
         if (body.trim().is_empty() && files.is_empty()) || body.chars().count() > limit {
             return Err(super::too_long(limit));
         }
-        if files.len() > icebreak_discord::api::MAX_FILES {
+        if files.len() > icebreak_discord_api::api::MAX_FILES {
             return Err("A Discord message carries up to 10 files.");
         }
         let files = files
@@ -828,7 +825,7 @@ impl OpenChannel {
         options: SendOptions,
         files: Vec<PendingFile>,
     ) {
-        let nonce = icebreak_discord::message::nonce();
+        let nonce = icebreak_discord_proto::message::nonce();
         self.sent.insert(nonce.clone());
         self.pending.push(Pending {
             nonce: nonce.clone(),
@@ -873,7 +870,7 @@ impl OpenChannel {
         let total = files.iter().map(|file| file.2).sum::<u64>();
         pending.upload_percent = if total == 0 { 100 } else { 0 };
         tokio::spawn(async move {
-            let sending = icebreak_discord::api::Sending {
+            let sending = icebreak_discord_api::api::Sending {
                 nonce: &nonce,
                 reply: reply.as_deref(),
                 ping_reply: !options.quiet_reply,
@@ -1475,7 +1472,7 @@ impl OpenChannel {
         &self,
         item: &str,
         index: usize,
-    ) -> Option<&icebreak_discord::message::Attachment> {
+    ) -> Option<&icebreak_discord_proto::message::Attachment> {
         sent_id(item)
             .and_then(|id| self.message(id.parse().unwrap_or_default()))
             .and_then(|message| message.attachments.get(index))
@@ -1637,7 +1634,7 @@ impl OpenChannel {
         let may_pin = server.as_ref().is_none_or(|server| {
             server.server.channel(&self.channel).is_some_and(|channel| {
                 server.channel_permissions(channel, &me, &server.marks.roles)
-                    & icebreak_discord::ready::permission::PIN_MESSAGES
+                    & icebreak_discord_proto::ready::permission::PIN_MESSAGES
                     != 0
             })
         });
@@ -1659,7 +1656,7 @@ impl OpenChannel {
         // marks a timed out author (canManageUser).
         let moderates = server.as_ref().is_some_and(|server| {
             server.server_permissions(&me, &server.marks.roles)
-                & icebreak_discord::ready::permission::MODERATE_MEMBERS
+                & icebreak_discord_proto::ready::permission::MODERATE_MEMBERS
                 != 0
         });
         let rendering = Rendering {
@@ -1825,7 +1822,8 @@ impl OpenChannel {
             marks: text_marks,
             ..
         } = rendered(discord, server, &message.content);
-        let guild = (self.guild != icebreak_discord::ready::PRIVATE).then_some(self.guild.as_str());
+        let guild =
+            (self.guild != icebreak_discord_proto::ready::PRIVATE).then_some(self.guild.as_str());
         let notice = chat_notice(discord, guild, server, message);
         let body = match notice
             .as_ref()
@@ -1963,9 +1961,9 @@ impl OpenChannel {
                 .iter()
                 .any(|attachment| attachment.shown == Shown::Sticker);
         let may_suppress = match self.rendered_with.deletes {
-            icebreak_discord::ready::Deletes::Any => true,
-            icebreak_discord::ready::Deletes::Own => own,
-            icebreak_discord::ready::Deletes::None => false,
+            icebreak_discord_proto::ready::Deletes::Any => true,
+            icebreak_discord_proto::ready::Deletes::Own => own,
+            icebreak_discord_proto::ready::Deletes::None => false,
         };
         ChatMessage {
             id,
@@ -1994,7 +1992,7 @@ impl OpenChannel {
             // last week, unless the server itself is that new.
             new_member: server.is_some() && !message.bot && {
                 let now = crate::clock::now_ms();
-                now.saturating_sub(icebreak_discord::message::snowflake_ms(&self.guild))
+                now.saturating_sub(icebreak_discord_proto::message::snowflake_ms(&self.guild))
                     >= NEW_MEMBER_MS
                     && discord
                         .joined_at(&self.guild, &message.author_id)
@@ -2056,7 +2054,7 @@ impl OpenChannel {
                 && !message.forwarded
                 && has_embeds
                 && keeps_more
-                && message.flags & icebreak_discord::message::SUPPRESS_EMBEDS == 0
+                && message.flags & icebreak_discord_proto::message::SUPPRESS_EMBEDS == 0
                 && may_suppress,
             thread: self
                 .thread_link(&snapshot.names, server, message)
@@ -2074,8 +2072,8 @@ impl OpenChannel {
         &self,
         discord: &Discord,
         server: Option<(
-            &icebreak_discord::ready::Server,
-            &icebreak_discord::marked::ServerMarks,
+            &icebreak_discord_proto::ready::Server,
+            &icebreak_discord_proto::marked::ServerMarks,
         )>,
         me: &str,
         author: &str,
@@ -2117,8 +2115,8 @@ impl OpenChannel {
 
     fn thread_link(
         &self,
-        names: &icebreak_discord::service::SharedNames,
-        server: Option<&icebreak_discord::ready::Server>,
+        names: &icebreak_discord_api::service::SharedNames,
+        server: Option<&icebreak_discord_proto::ready::Server>,
         message: &Message,
     ) -> Option<ThreadLink> {
         let link = message.thread.as_ref()?;
@@ -2166,7 +2164,7 @@ impl OpenChannel {
 /// Discord's client asks (canManageUser), so never on the owner, on itself
 /// or on someone whose highest role is as high.
 pub(super) fn shown_timeout(
-    server: &icebreak_discord::ready::Server,
+    server: &icebreak_discord_proto::ready::Server,
     (me, my_roles): (&str, &[String]),
     (author, roles): (&str, &[String]),
     until: u64,
@@ -2203,7 +2201,7 @@ impl Rendering {
     /// with its channels' unread state, which messages don't show.
     pub(super) fn alike(&self, other: &Self) -> bool {
         fn channels(
-            server: &icebreak_discord::ready::Server,
+            server: &icebreak_discord_proto::ready::Server,
         ) -> impl Iterator<Item = (&String, &String)> {
             server
                 .text_channels

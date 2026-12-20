@@ -49,18 +49,14 @@ pub mod clock;
 mod data_directory;
 pub use data_directory::{default_directory, pictures_directory, set_default_directory};
 pub mod discord;
+/// Discord's text chat and voice live in `icebreak-discord-text` and
+/// `icebreak-discord-voice`, and keep their paths here.
 #[cfg(feature = "discord")]
-pub mod discord_audio;
+pub use icebreak_discord_text::{discord_link, discord_network, discord_text};
 #[cfg(feature = "discord")]
-pub mod discord_link;
-#[cfg(feature = "discord")]
-pub mod discord_network;
-#[cfg(feature = "discord")]
-pub mod discord_text;
-#[cfg(feature = "discord")]
-mod discord_video;
-#[cfg(feature = "discord")]
-mod discord_voice;
+pub use icebreak_discord_voice::{
+    discord_audio, discord_video, discord_voice, soundboard, voice_message, voice_recorder,
+};
 #[cfg(feature = "matrix")]
 pub mod experiment;
 
@@ -79,8 +75,6 @@ mod matrix_voice;
 pub mod plugins;
 #[cfg(feature = "matrix")]
 pub mod session;
-#[cfg(feature = "discord")]
-pub mod soundboard;
 pub mod startup;
 #[cfg(feature = "discord")]
 pub mod stream_worker;
@@ -90,10 +84,6 @@ pub use icebreak_plugins::tweaks;
 pub mod voice;
 #[cfg(feature = "matrix")]
 pub mod voice_demo;
-#[cfg(feature = "discord")]
-mod voice_message;
-#[cfg(feature = "discord")]
-pub(crate) mod voice_recorder;
 pub mod zoom;
 
 /// Install the TLS provider before starting Matrix or calling services.

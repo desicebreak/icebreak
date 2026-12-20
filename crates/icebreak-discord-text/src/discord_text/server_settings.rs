@@ -3,11 +3,9 @@
 //! two-factor prompts Discord asks of moderation and of the settings. See
 //! "Server settings" in docs/discord/server-settings.md.
 
-use icebreak_discord::{
-    mfa,
-    server_settings::{
-        Ban as DiscordBan, GuildSettings as DiscordSettings, ServerProfile as DiscordProfile,
-    },
+use icebreak_discord_api::mfa;
+use icebreak_discord_proto::server_settings::{
+    Ban as DiscordBan, GuildSettings as DiscordSettings, ServerProfile as DiscordProfile,
 };
 use serde_json::{Map, Value};
 
@@ -607,7 +605,7 @@ async fn extra(
     let _ = events.send(Event::ServerSettingsExtraDone { server, result });
 }
 
-fn webhook(value: icebreak_discord::server_settings::Webhook) -> ServerWebhook {
+fn webhook(value: icebreak_discord_proto::server_settings::Webhook) -> ServerWebhook {
     ServerWebhook {
         id: value.id,
         kind: value.kind,
@@ -617,7 +615,7 @@ fn webhook(value: icebreak_discord::server_settings::Webhook) -> ServerWebhook {
     }
 }
 
-fn integration(value: icebreak_discord::server_settings::Integration) -> ServerIntegration {
+fn integration(value: icebreak_discord_proto::server_settings::Integration) -> ServerIntegration {
     ServerIntegration {
         id: value.id,
         name: value.name,
@@ -627,7 +625,7 @@ fn integration(value: icebreak_discord::server_settings::Integration) -> ServerI
     }
 }
 
-fn template(value: icebreak_discord::server_settings::GuildTemplate) -> ServerTemplate {
+fn template(value: icebreak_discord_proto::server_settings::GuildTemplate) -> ServerTemplate {
     ServerTemplate {
         code: value.code,
         name: value.name,

@@ -6,7 +6,7 @@
 
 use super::*;
 use crate::chat::{CommandRun, Interaction};
-use icebreak_discord::interactions::{self, CommandUse, Interaction as DiscordInteraction};
+use icebreak_discord_api::interactions::{self, CommandUse, Interaction as DiscordInteraction};
 
 /// What a message says under the control that failed, as Discord's client.
 const FAILED: &str = "This interaction failed";
@@ -19,7 +19,7 @@ const TOO_FAST: &str = "Slow down! You're clicking too fast.";
 /// it: a refusal in its words, anything else in Icebreak's.
 fn refused(error: &anyhow::Error) -> String {
     tracing::debug!("Discord refused an interaction: {error:#}");
-    match error.downcast_ref::<icebreak_discord::api::Refused>() {
+    match error.downcast_ref::<icebreak_discord_api::api::Refused>() {
         Some(refused) if refused.rate_limited() => TOO_FAST.to_owned(),
         Some(_) => FAILED.to_owned(),
         // Not connected, a file not read, or asked too often: Icebreak's.
@@ -275,9 +275,9 @@ pub(super) fn live(live: Live, events: &UnboundedSender<Event>) -> Option<Live> 
         Live::AutocompleteChoices { .. } => return None,
         Live::CommandIndexStale(stale) => Event::CommandIndexChanged {
             guild: match stale {
-                icebreak_discord::commands::Stale::Guild { guild, .. } => Some(guild),
-                icebreak_discord::commands::Stale::All
-                | icebreak_discord::commands::Stale::User => None,
+                icebreak_discord_api::commands::Stale::Guild { guild, .. } => Some(guild),
+                icebreak_discord_api::commands::Stale::All
+                | icebreak_discord_api::commands::Stale::User => None,
             },
         },
         other => return Some(other),

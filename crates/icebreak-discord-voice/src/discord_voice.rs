@@ -10,12 +10,12 @@ use std::{
 };
 
 use anyhow::{Result, bail, ensure};
-use icebreak_discord::{
+use icebreak_discord_api::service::{Discord, Live, Snapshot, Status, VoiceServer};
+use icebreak_discord_proto::{
     ready::PRIVATE,
-    service::{Discord, Live, Snapshot, Status, VoiceServer},
     stream::{self, StreamServer},
-    voice::{Call as DiscordCall, live_microphone},
 };
+use icebreak_discord_voice_net::voice::{Call as DiscordCall, live_microphone};
 use tokio::sync::{mpsc, watch};
 
 use crate::{
@@ -177,7 +177,7 @@ fn idle(snapshot: &Snapshot, guild: &str, channel: &str) -> bool {
 /// What the soundboard's requests came to.
 enum SoundEvent {
     /// Discord's own sounds.
-    Defaults(Result<Arc<[icebreak_discord::soundboard::Sound]>>),
+    Defaults(Result<Arc<[icebreak_discord_proto::soundboard::Sound]>>),
     /// The account's favourite sounds.
     Favorites(Result<Vec<String>>),
     /// Discord didn't play a sound for the others.
@@ -374,7 +374,7 @@ async fn watch_event(watches: &mut [Watch]) -> (usize, WatchEvent) {
 
 /// A Discord voice call, from asking Discord to join until leaving. Commands
 /// stay responsive throughout, as in a Matrix call.
-pub(crate) async fn call(
+pub async fn call(
     discord: &Discord,
     guild: &str,
     channel: &str,
@@ -1284,8 +1284,8 @@ fn open_discord_speakers(
 fn open_discord_microphone(
     state: &State,
     reverse: &discord_audio::Reverse,
-    microphone: &icebreak_discord::voice::Microphone,
-    track: &icebreak_discord::voice::Track,
+    microphone: &icebreak_discord_voice_net::voice::Microphone,
+    track: &icebreak_discord_voice_net::voice::Track,
     thread: &discord_audio::MicrophoneThread,
 ) -> Result<Capture> {
     let open = |id: Option<&str>| {
@@ -1315,7 +1315,7 @@ fn open_discord_microphone(
     reason = "each says something about a different person"
 )]
 fn discord_participants(
-    snapshot: &icebreak_discord::service::Snapshot,
+    snapshot: &icebreak_discord_api::service::Snapshot,
     channel: &str,
     me: &str,
     state: &State,
@@ -1423,7 +1423,7 @@ fn discord_participants(
 /// Shows the call in `channel`, where someone moved this account.
 fn moved_to(state: &mut State, snapshot: &Snapshot, guild: &str, channel: &str) {
     tracing::info!("moved to another voice channel");
-    state.room = Some(crate::discord::room_id(guild, channel));
+    state.room = Some(icebreak_model::ids::room_id(guild, channel));
     if let Some(name) = call_name(snapshot, guild, channel) {
         name.clone_into(&mut state.name);
     }
@@ -1448,7 +1448,7 @@ fn call_name<'a>(snapshot: &'a Snapshot, guild: &str, channel: &str) -> Option<&
 }
 
 /// Whether nobody but this account is in a call.
-fn alone(snapshot: &icebreak_discord::service::Snapshot, channel: &str, me: &str) -> bool {
+fn alone(snapshot: &icebreak_discord_api::service::Snapshot, channel: &str, me: &str) -> bool {
     snapshot
         .voice
         .get(channel)
