@@ -23,6 +23,7 @@ pub mod stream_worker;
 pub mod video;
 #[cfg(feature = "discord")]
 pub mod video_player;
+pub mod voice_choice;
 
 // libwebrtc's archive, where libyuv and the camera's C++ symbols are, for the
 // tests of the decoders and the camera.
