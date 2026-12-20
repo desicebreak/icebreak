@@ -8,7 +8,7 @@ know is an error rather than something ignored: a misspelled `permission` that
 silently granted nothing would be worse than a refused install.
 
 The types are in
-[`crates/icebreak-plugin-api/src/manifest.rs`](../../crates/icebreak-plugin-api/src/manifest.rs).
+[`crates/icebreak-plugin-api/src/manifest/mod.rs`](../../crates/icebreak-plugin-api/src/manifest/mod.rs).
 
 ## A complete example
 

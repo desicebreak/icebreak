@@ -296,8 +296,8 @@ to run every few seconds for a graph. A Matrix call's detail line says
 
 ## How calls carry video
 
-Calls run on the connection Go Live uses (`voice_connection.rs`, shared by
-`stream_connection.rs` and `call_connection.rs`), not on songbird with video
+Calls run on the connection Go Live uses (`voice_connection/`, shared by
+`stream_connection/` and `call_connection/`), not on songbird with video
 added. Video in songbird would have meant patching most of its driver, which
 speaks version 4 of the voice gateway and has DAVE for Opus only, and keeping
 those patches through its releases, while Icebreak already had a version 8
@@ -342,7 +342,7 @@ marks the packets with DSCP 46. The call continues normally if the OS
 rejects the request. Network equipment decides whether to honor the priority.
 
 Received audio waits in a jitter buffer per speaker (`Speaker` in
-`call_connection.rs`). Playing starts once 60 ms has arrived, and each 20 ms
+`call_connection/`). Playing starts once 60 ms has arrived, and each 20 ms
 tick of the call's thread decodes one frame from everyone and mixes them
 (`Hearing` in `hearing.rs`). A packet that hasn't come yet plays as
 Opus's loss concealment, and the packet itself plays next when it comes, so

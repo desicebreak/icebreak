@@ -76,7 +76,7 @@ admission against the helper's budget are tested without loading a module. That
 separation is why `backend.rs` exists: the scheduler decides when and in what
 order, and knows nothing about Luau.
 
-The fixtures are what `crates/icebreak-plugin-host/tests/e2e.rs` drives: it starts
+The fixtures are what `crates/icebreak-plugin-host/tests/e2e/main.rs` drives: it starts
 `icebreak-plugins run` on a pair of pipes, says `hello`, loads a fixture, and reads
 the frames back, checking the fault kinds and statuses in the table above. Each
 test starts its own helper and kills it when it ends, so a scenario that hangs is
@@ -118,7 +118,7 @@ plugin goes out once, in order, and a chain that fails or runs late lets it go
 unchanged.
 
 A hook's budgets are tested where they are enforced, which is two places. In the
-helper, `crates/icebreak-plugin-host/tests/e2e.rs` sends a chain to
+helper, `crates/icebreak-plugin-host/tests/e2e/main.rs` sends a chain to
 `spin_hook.luau` and measures the whole thing from the frame to `HookDone`: the
 plugin's own 25 ms, not the chain's 100 and not an activation's two seconds, with
 a `deadline` fault against it and the helper still serving afterwards. The same
@@ -219,7 +219,7 @@ python3 testing/measure_plugins.py --helper target/measure/icebreak-plugins \
 
 ## Speed
 
-`crates/icebreak-plugin-host/tests/perf.rs` measures what a plugin costs in
+`crates/icebreak-plugin-host/tests/perf/main.rs` measures what a plugin costs in
 time, on the real helper with the OS sandbox on: the start to `Ready`, an
 activation, a send hook, a typing hook, a
 decoration and a 1 KiB event one at a time at p50 and p99, a thousand of them written

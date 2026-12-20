@@ -16,7 +16,7 @@ not persist anything until Install. An
 installed theme shown in Appearance links
 back to that page. Built-in and custom
 themes are a full set of the colours of `Theme` in
-`icebreak_themes::theme` (`crates/icebreak-themes/src/theme.rs`), plus whether it's
+`icebreak_themes::theme` (`crates/icebreak-themes/src/theme/mod.rs`), plus whether it's
 dark, which sets the scrollbars' shade and the colours worked out from the
 others. `icebreak-themes` holds the built-in ones as `BUILT_IN` and reads custom
 themes and hex colours; `crates/icebreak-rune/src/look.rs` reads the chosen

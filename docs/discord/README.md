@@ -245,7 +245,7 @@ first time it's read, with how it was linked from `discord-token-origin` (`qr`
 or `pasted` and the SHA-256 of the token it's for), which goes too; without
 one, or with one for another token, it counts as pasted. The name and picture each row shows are kept with the
 account once it has connected, so the list is complete without connecting
-every account. `crates/icebreak-discord-api/src/token.rs` holds all of it; a login
+every account. `crates/icebreak-discord-api/src/token/mod.rs` holds all of it; a login
 Discord refreshes (`auth_token` in READY) goes to the account it belongs to,
 whichever is active by then.
 

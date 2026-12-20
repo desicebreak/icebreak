@@ -64,8 +64,8 @@ screens are built from are `view/kit.rs`. The root crate's `src/` holds
 which `desktop.rs` hands the window as its desktop:
 `icebreak_core::desktop::Desktop`.
 
-The Discord connection is `crates/icebreak-discord-api/src/service.rs`, with its
-parts in `service/`: `tracker.rs` keeps the account's servers, voice, DMs,
+The Discord connection is `crates/icebreak-discord-api/src/service/mod.rs`, with its
+parts in `service/`: `tracker/` keeps the account's servers, voice, DMs,
 friends and settings current from gateway events, `publisher.rs` sends out
 snapshots of it, and `member_lists.rs` keeps the member lists beside
 channels. The service publishes an `Arc<Snapshot>` on a watch channel;
@@ -218,7 +218,7 @@ sides of a pipe. [`icebreak-plugin-api`](../crates/icebreak-plugin-api) is the
 contract: the frames, the payloads a guest's exports and imports carry, the
 manifest, the capabilities and the limits, with `serde` and no other dependency
 because both processes build it. [`icebreak-plugin-host`](../crates/icebreak-plugin-host)
-is the helper: `host.rs` is its main loop, `scheduler.rs` its mailboxes, lanes and
+is the helper: `host.rs` is its main loop, `scheduler/` its mailboxes, lanes and
 deadlines, `runtime/` the Luau (`mlua`) side, `pipe.rs` the frames on
 stdin and stdout, `logging.rs` the rule that the helper's own lines go to stderr,
 and `fetch/` the git install. The helper links `mlua` (Luau) and `gix`

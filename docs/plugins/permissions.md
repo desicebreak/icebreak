@@ -455,7 +455,7 @@ in `application_id`: a web address becomes an `mp:` key through
 Presence bridge does it for a game, and any other name is looked up in that
 application's assets. How often it changes is Discord's: the gateway takes
 five presence updates in twenty seconds and Icebreak's gateway already holds
-the rest back to the latest (`icebreak-discord-api/src/gateway.rs`). While the
+the rest back to the latest (`icebreak-discord-api/src/gateway/mod.rs`). While the
 account is invisible no plugin activity is sent, as no song is. One plugin's
 activity shows at a time. Settings → Plugins shows the owner and name once
 the Discord session accepts the change. A failed replacement leaves the
@@ -558,7 +558,7 @@ inside one frame. A response body above 752 KiB is written to
 The gate is handed a transport by the application,
 [`transport.rs`](../../crates/icebreak-plugins-store/src/transport.rs), because
 `icebreak-plugins` has no HTTP client and no trust roots of its own:
-[`network.rs`](../../crates/icebreak-plugins-store/src/network.rs) defines `Transport`
+[`network.rs`](../../crates/icebreak-plugins-store/src/network/mod.rs) defines `Transport`
 and `Resolver` and leaves them to the crate that owns the client.
 A successful response too large to fit inline carries a `body_id` and its length
 in `bytes`. The plugin can read up to 512 KiB at a time with `http.read` and
