@@ -328,7 +328,7 @@ The hooks are `message.pre_send`, `message.pre_edit`, `typing.pre_send`,
 colours for a block are kept, though nothing draws them yet.
 `activity.pre_publish` runs before the Discord session publishes the account's
 activities: the session asks a filter the application installs
-(`icebreak-discord/src/presence_filter.rs`), which runs the chain and answers
+(`icebreak-discord-api/src/presence_filter.rs`), which runs the chain and answers
 within 150 ms. `media.get`
 reads the picture store — what a conversation has already shown — and never
 fetches anything. `messages.retain` keeps a row the backend dropped, flagged

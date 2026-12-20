@@ -91,7 +91,7 @@ Matrix shares.
 
 `scripts/test-fake-discord` runs the Discord service tests against
 `testing/fake_discord.ts`, and needs Bun, Python and curl. Run it when you change
-`crates/icebreak-discord`, `discord_text` or the fake; while you work, name the
+`crates/icebreak-discord*`, `discord_text` or the fake; while you work, name the
 area you changed, as `scripts/test-fake-discord forum`.
 
 On Windows, run the checks directly through Cargo. Say which additional

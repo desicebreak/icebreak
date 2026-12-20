@@ -8,7 +8,8 @@ publish = false
 license = "GPL-3.0-or-later"
 
 [workspace]
-members = ["crates/icebreak-core", "crates/icebreak-discord", "crates/icebreak-rune", "crates/icebreak-mobile", "crates/icebreak-plugin-api", "crates/icebreak-plugin-host", "crates/icebreak-plugins", "crates/icebreak-plugins-spawn", "crates/icebreak-plugins-store", "crates/icebreak-plugins-ui", "testing/hosts"]
+# Every crate under crates/ is a member, so a new crate needs no line here.
+members = ["crates/*", "testing/hosts"]
 default-members = [".", "crates/icebreak-plugin-host"]
 exclude = ["vendor/matrix-rtc-livekit", "vendor/webrtc-sys", "vendor/webrtc-sys-build", "vendor/davey", "vendor/deep_filter", "vendor/x264-src", "vendor/ffmpeg-src", "vendor/rune-text-fonts", "plugin-kit"]
 # icebreak-plugin-host links Luau (mlua) and gix for a helper that only runs

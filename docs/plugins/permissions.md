@@ -455,7 +455,7 @@ in `application_id`: a web address becomes an `mp:` key through
 Presence bridge does it for a game, and any other name is looked up in that
 application's assets. How often it changes is Discord's: the gateway takes
 five presence updates in twenty seconds and Icebreak's gateway already holds
-the rest back to the latest (`icebreak-discord/src/gateway.rs`). While the
+the rest back to the latest (`icebreak-discord-api/src/gateway.rs`). While the
 account is invisible no plugin activity is sent, as no song is. One plugin's
 activity shows at a time. Settings → Plugins shows the owner and name once
 the Discord session accepts the change. A failed replacement leaves the
@@ -493,7 +493,7 @@ them, and servers as `rooms.list` does; each list is highest first.
 
 **Spotify.** Discord lends the account's linked Spotify an access token
 (`GET /users/@me/connections/spotify/{id}/access-token`), which is how Icebreak
-already shows "Listening to Spotify" (`icebreak-discord/src/spotify.rs`) and how
+already shows "Listening to Spotify" (`icebreak-discord-api/src/spotify.rs`) and how
 Vencord's SpotifyControls controls playback. Icebreak makes the requests to
 `api.spotify.com/v1/me/player` itself, and the token never leaves
 `icebreak-discord`: a plugin names what it wants. Spotify's reference says of

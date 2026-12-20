@@ -255,7 +255,7 @@ member from before the server turned it on has neither), or when its
 member record is still
 `pending` under `MEMBER_VERIFICATION_GATE_ENABLED`, opening the server opens
 the onboarding and membership verification flow in place of the conversation
-(`icebreak-discord/src/onboarding.rs`, `application/onboarding.rs`,
+(`icebreak-discord-proto/src/onboarding.rs`, `application/onboarding.rs`,
 `icebreak-rune/src/view/onboarding.rs`).
 
 - `GET /guilds/{id}/onboarding` loads the server's prompts and options;

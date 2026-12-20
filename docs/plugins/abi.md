@@ -298,7 +298,7 @@ These are sent as they happen:
 | Event | Payload | Needs, and tapped where |
 | --- | --- | --- |
 | `startup_timing` | `{ "window_ms": …, "ready_ms": … }` | `app.timing`. Once a session, when Discord's gateway first says the account is online: milliseconds from the process starting to its window being built and to that moment, each `null` when it wasn't measured. Time spent signing in counts, so a start that waited on a person reads long |
-| `relationship_add` | `{ "person": …, "name": … }` | `relationships.read`. The friends list Icebreak keeps from Discord's `RELATIONSHIP_ADD`, `UPDATE` and `REMOVE` (`icebreak-discord/src/service/tracker.rs`), once per person who became a friend, an accepted request included |
+| `relationship_add` | `{ "person": …, "name": … }` | `relationships.read`. The friends list Icebreak keeps from Discord's `RELATIONSHIP_ADD`, `UPDATE` and `REMOVE` (`icebreak-discord-api/src/service/tracker.rs`), once per person who became a friend, an accepted request included |
 | `relationship_remove` | `{ "person": …, "name": …, "was": "friend"\|"request" }` | The same lists, once per friend or request that went |
 | `relationship_request` | `{ "person": …, "name": …, "incoming": true\|false }` | The same lists, once per friend request that arrived or was sent |
 | `room_selected` | The room, as `rooms.get` answers it, and `start: true` when it is the room that was open as the plugin started | `servers.read`. The person opened a conversation, or the same one again to retry it; a plugin that starts (turned on, restarted, woken by a menu row or a keybind) with one open hears of it first |

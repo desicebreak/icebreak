@@ -11,11 +11,15 @@ whole path.
    them (which menu lists it, defaults, dialogs, query flags such as
    `silent`) is only in Discord's web bundle; see the area doc for what
    Icebreak already matches.
-2. **The call and the state, in `crates/icebreak-discord`.** The request
+2. **The call and the state, in `crates/icebreak-discord-api`.** The request
    goes in `src/api.rs`, wrapped by a method on `Discord` in
    `src/service.rs`. Anything the UI shows from the gateway is a field of
-   `Snapshot` (`src/service.rs`), filled by the tracker
-   (`src/service/tracker.rs`), with a test in the tracker's `mod tests`.
+   `Snapshot` (`crates/icebreak-discord-proto/src/snapshot.rs`), filled by the
+   tracker (`src/service/tracker.rs`), with a test in the tracker's
+   `mod tests`. Payload types the call returns go in
+   `crates/icebreak-discord-proto`, and voice's transport in
+   `crates/icebreak-discord-voice-net`; `crates/icebreak-discord` re-exports
+   all three, so core names them as `icebreak_discord::x`.
 3. **The fake.** Give `testing/fake_discord.ts` the route, in Discord's
    shape, and the gateway event it dispatches. Record what the client sent
    in a list that a `GET /_control/...` route returns, and describe both in

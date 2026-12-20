@@ -72,7 +72,7 @@ before anything reads a login, so the file and `keyring` aren't used there. The 
 encrypts, so they are only as private as that file. What Icebreak keeps is the
 account, recent messages, profiles, favourite GIFs and the previews of
 attachments and links, each file encrypted with XChaCha20-Poly1305
-(`crates/icebreak-discord/src/cache/sealed.rs`). The names of the messages'
+(`crates/icebreak-discord-api/src/cache/sealed.rs`). The names of the messages'
 and profiles' files carry channel and user ids. Avatars, emoji and other
 pictures public on Discord's CDN are kept plain, as is the video playing,
 deleted once it stops. Unlinking deletes the files and the key. With several
