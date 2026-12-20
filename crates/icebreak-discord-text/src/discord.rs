@@ -346,11 +346,11 @@ pub fn emoji_markup(text: &str) -> (String, Vec<crate::chat::CustomEmoji>) {
 
 /// The address of a custom emoji's picture; none in a build without Discord.
 pub fn emoji_picture(id: &str) -> Option<String> {
-    return Some(icebreak_discord_proto::ready::custom_emoji(
+    Some(icebreak_discord_proto::ready::custom_emoji(
         id,
         false,
         crate::chat::EMOJI_PICTURE_SIZE,
-    ));
+    ))
 }
 
 /// When the session of a voice channel with people in it started; none
