@@ -354,13 +354,29 @@ async fn a_members_mention_has_no_colour_of_its_own_but_a_roles_has() {
         )
         .await
         .unwrap();
-    let snapshot = discord.snapshots().borrow().clone();
+    let bob = "1400000000000000002";
+    // The history's members reach the snapshot on the service's own task, a
+    // moment after `history` returns.
+    let mut snapshots = discord.snapshots();
+    let snapshot = tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        snapshots.wait_for(|snapshot| {
+            snapshot
+                .servers
+                .iter()
+                .find(|server| server.id == FAKE_GUILD)
+                .is_some_and(|server| discord.color(server, bob).is_some())
+        }),
+    )
+    .await
+    .expect("Bob's roles arrive with the history")
+    .expect("the service is running")
+    .clone();
     let server = snapshot
         .servers
         .iter()
         .find(|server| server.id == FAKE_GUILD)
         .expect("the fake's server");
-    let bob = "1400000000000000002";
     let mods = "1400000000000000110";
     // Bob's name is in the Mods colour, which his mention doesn't take.
     assert_eq!(discord.color(server, bob), Some(0x3498db), "Bob is a Mod");
