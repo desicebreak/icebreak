@@ -13,9 +13,9 @@ pub mod voice_message;
 pub mod voice_recorder;
 
 // What these modules name by the paths they had in `icebreak-core`.
-pub(crate) use icebreak_audio::{
-    audio_io, dereverb, hearing, leveling, noise, push_to_talk, ring, voice_modules, volume,
-};
+pub(crate) use icebreak_audio::{audio_io, hearing, noise, ring, voice_modules, volume};
+#[cfg(test)]
+pub(crate) use icebreak_audio::{leveling, push_to_talk};
 pub(crate) use icebreak_media::{camera, decode, encode, stream_worker, video, video_player};
 #[cfg(test)]
 pub(crate) use icebreak_model::frames;

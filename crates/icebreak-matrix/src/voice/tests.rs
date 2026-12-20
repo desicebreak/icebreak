@@ -182,6 +182,7 @@ fn cancel_pending_join() {
 #[test]
 #[ignore = "child process of the virtual-device integration test"]
 fn native_receiver() {
+    a_tone_opens_the_gate();
     let root = std::path::PathBuf::from(
         std::env::var("ICEBREAK_TEST_VOICE_ROOT").expect("test harness only"),
     );
@@ -267,6 +268,7 @@ fn join_errors_keep_the_cause_users_can_act_on() {
 #[ignore = "requires scripts/test-voice and scripts/test-stack up; uses virtual audio only"]
 fn persistent_encrypted_voice_and_native_audio() {
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+    a_tone_opens_the_gate();
     let runtime = icebreak_protocol::runtime::BackgroundRuntime::new().unwrap();
     runtime.block_on(async {
         let root = crate::voice_demo::provision().await.unwrap();
@@ -361,6 +363,25 @@ fn persistent_encrypted_voice_and_native_audio() {
             signal > 50.0,
             "native encrypted microphone did not reach virtual speakers: {signal}"
         );
+        #[cfg(feature = "matrix-rust-webrtc")]
+        {
+            // The whole chain runs: DeepFilterNet takes the steady tone out
+            // as noise and hears no speech in it, so the gate shuts.
+            icebreak_audio::noise::set(icebreak_audio::noise::Suppressor::DeepFilterNet);
+            tokio::time::sleep(Duration::from_secs(2)).await;
+            let suppressed = output_energy().await;
+            assert!(
+                suppressed < signal * 0.05,
+                "DeepFilterNet and the gate let the tone through: {suppressed} vs {signal}"
+            );
+            a_tone_opens_the_gate();
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            let reopened = output_energy().await;
+            assert!(
+                reopened > signal * 0.25,
+                "the gate didn't open again: {reopened} vs {signal}"
+            );
+        }
         receiver_command(&root, "deafen").await;
         tokio::time::sleep(Duration::from_secs(1)).await;
         let deafened = output_energy().await;
@@ -428,3 +449,10 @@ fn persistent_encrypted_voice_and_native_audio() {
 
 mod participants;
 mod stress;
+
+/// A tone isn't speech, but it's loud enough to open the gate with the
+/// suppressor off, which would take a steady tone out. On the pure-Rust
+/// engine the microphone runs Discord's chain; libwebrtc doesn't read it.
+fn a_tone_opens_the_gate() {
+    icebreak_audio::noise::set(icebreak_audio::noise::Suppressor::Off);
+}

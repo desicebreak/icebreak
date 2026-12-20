@@ -21,7 +21,7 @@ doctest = false
 # MatrixRTC media on the pure-Rust LiveKit engine instead of libwebrtc, beside
 # the default transport while it's proven; docs/matrix/rust-webrtc.md.
 [features]
-matrix-rust-webrtc = ["dep:icebreak-livekit", "dep:async-trait", "dep:reqwest", "icebreak-audio/apm"]
+matrix-rust-webrtc = ["dep:icebreak-livekit", "dep:async-trait", "dep:reqwest", "icebreak-audio/processing"]
 
 # Matrix: sign-in, encrypted rooms and MatrixRTC voice. The Matrix SDK, the
 # MatrixRTC crates and the LiveKit bindings they sit on are compiled here and

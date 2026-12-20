@@ -673,7 +673,11 @@ runs, in 10 ms blocks: WebRTC's echo cancellation and high-pass filter; if
 asked, taking the room's echo out; a noise suppressor, which also tells the
 gate which blocks are speech; WebRTC's gain control on what's left; then
 Icebreak's leveling and the microphone's volume, from
-[Settings](../voice.md#sounds). On Windows the microphone skips the system's
+[Settings](../voice.md#sounds); then the gate, or the push-to-talk keys. The
+chain is `icebreak_audio::microphone`, whose `Chain` runs it a pair of blocks
+at a time on the microphone's thread; Matrix calls on the pure-Rust engine run
+the same one ([its doc](../matrix/rust-webrtc.md#the-matrixrtc-transport)).
+On Windows the microphone skips the system's
 own effects unless asked; see [Windows](../windows-beta.md#discord-voice-on-windows).
 
 Echo cancellation takes each block as it's read, between what the speakers
@@ -723,7 +727,7 @@ call going on switches at its next pair, after DeepFilterNet's 60 ms load if
 switching to it.
 
 The microphone's thread keeps an estimate of how much audio waits in the
-microphone's buffer (`Pace` in `discord_audio.rs`): a read that waits found
+microphone's buffer (`Pace` in `icebreak_audio::microphone`): a read that waits found
 it empty, and one that doesn't took a block of what waited while the last
 block was processed. Once 40 ms waits, past what a device's larger packets
 leave, DeepFilterNet runs only its encoder, as in a pause, but passes the

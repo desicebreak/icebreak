@@ -14,33 +14,33 @@ use std::{
         mpsc::{self, Receiver, RecvTimeoutError, SyncSender, TrySendError},
     },
     thread,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use anyhow::{Context, Result, anyhow};
 use icebreak_discord_voice_net::voice::{CHANNELS, Microphone, SAMPLE_RATE, Surplus, Track};
 
 mod devices;
-mod gate;
 mod processing;
 mod request;
 mod speakers;
 
 pub use devices::{Capture, GateMeter, MicrophoneThread, Reverse, Speakers};
 use devices::{CaptureRequest, MeterShared};
-use gate::{BEFORE_OPENING, Gate};
+#[cfg(test)]
 use icebreak_audio::apm::Apm;
+use icebreak_audio::microphone::{Chain, Processing, Raw, boost};
 #[cfg(test)]
 use icebreak_discord_voice_net::voice::{FRAME, Listener};
 pub use processing::capture;
-use processing::{Processing, Raw, boost, measure};
+use processing::measure;
 use request::open_microphone;
+use speakers::BLOCK;
 pub use speakers::speakers;
-use speakers::{BLOCK, ECHO_DELAY_MS, Pace};
 
 use crate::{
     audio_io::{LastingInput, LastingOutput},
-    noise::{Denoiser, PAIR, Sent},
+    noise::{Denoiser, PAIR},
 };
 
 /// Whether Discord voice has audio on this platform yet.

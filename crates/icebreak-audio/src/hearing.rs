@@ -201,18 +201,7 @@ fn mix(
     }
 }
 
-/// RMS level in dBFS.
-pub fn decibels(samples: &[i16]) -> f32 {
-    if samples.is_empty() {
-        return -100.0;
-    }
-    let power = samples
-        .iter()
-        .map(|sample| (f32::from(*sample) / 32768.0).powi(2))
-        .sum::<f32>()
-        / samples.len() as f32;
-    10.0 * power.max(1e-10).log10()
-}
+pub use crate::microphone::decibels;
 
 #[cfg(test)]
 mod tests {

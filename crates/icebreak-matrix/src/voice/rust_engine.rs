@@ -4,33 +4,40 @@
 //! not libwebrtc's audio device module: a thread reads the microphone 10 ms at
 //! a time into the published track, and another mixes every remote track's
 //! frames, which the engine has already put in order and concealed, onto the
-//! speakers. The microphone goes through WebRTC's echo cancellation (against
-//! what that mix played) and gain control, as Discord's does
-//! (`icebreak_audio::apm`). Cameras and screen sharing aren't on this engine
-//! yet.
+//! speakers. The microphone runs through the same chain as Discord's, in
+//! the same order and with the same settings (`icebreak_audio::microphone`):
+//! WebRTC's echo cancellation (against what that mix played), the chosen
+//! noise suppression, WebRTC's gain control, Icebreak's leveling and volume,
+//! and the voice gate or the push-to-talk keys. While the gate is shut the
+//! track sends silence, so its RTP clock and the listeners' buffers keep
+//! running. Cameras and screen sharing aren't on this engine yet.
 use std::{
     collections::VecDeque,
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
+        mpsc::{Receiver, SyncSender, sync_channel},
     },
     thread::JoinHandle,
 };
 
 use futures_util::StreamExt;
 use icebreak_audio::{
-    apm::{Apm, ECHO_DELAY_MS},
     audio_io::{Input, Output, listing::audio_devices},
+    microphone::Chain,
+    noise::{BLOCK, Denoiser, PAIR},
 };
 use matrix_rtc_media::{AudioFrame, EndedReason, PublishOptions};
 
 use super::*;
 
 const RATE: u32 = 48_000;
-/// The microphone is read and sent 10 ms at a time.
-const CHUNK: usize = RATE as usize / 100;
-/// The speakers are written 20 ms at a time, the engine's frame.
+/// The microphone is sent, and the speakers written, 20 ms at a time: the
+/// engine's frame, and a pair of the chain's blocks.
 const FRAME: usize = RATE as usize / 50;
+const _: () = assert!(FRAME == PAIR * BLOCK);
+/// Frames the speakers played that wait for the echo canceller.
+const PLAYED_WAITING: usize = 8;
 /// The most of one person's audio that waits for the speakers: beyond, the
 /// oldest goes, so a stall never turns into lasting delay.
 const MOST_WAITING: usize = FRAME * 5;
@@ -38,9 +45,9 @@ const STREAM_NAME: &str = "Icebreak voice";
 
 /// Each remote speaker's decoded audio, waiting to be mixed.
 type Voices = Arc<Mutex<HashMap<String, VecDeque<i16>>>>;
-/// The echo canceller the speakers' thread tells what it played and the
-/// microphone's thread takes that out with.
-type Echo = Arc<Mutex<Apm>>;
+/// What the speakers played, 20 ms a frame, for the microphone's echo
+/// canceller; whichever microphone thread is running holds it.
+type Played = Arc<Mutex<Receiver<Vec<i16>>>>;
 
 fn locked<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex
@@ -86,12 +93,13 @@ async fn run(
         .await
         .map_err(|_| anyhow::anyhow!("Could not send your microphone. Leave and rejoin."))?;
     let (frames, mut captured) = mpsc::channel::<AudioFrame>(8);
-    let echo: Echo = Arc::new(Mutex::new(Apm::echo(1)));
-    locked(&echo).set_stream_delay_ms(ECHO_DELAY_MS);
+    let (playing, played) = sync_channel(PLAYED_WAITING);
+    let played: Played = Arc::new(Mutex::new(played));
     let mut capture = Some(Capture::start(
         state.microphone.clone(),
         frames.clone(),
-        Arc::clone(&echo),
+        Arc::clone(&played),
+        None,
     ));
     let voices: Voices = Arc::default();
     let deafened = Arc::new(AtomicBool::new(state.deafened));
@@ -99,7 +107,7 @@ async fn run(
         state.speaker.clone(),
         Arc::clone(&voices),
         Arc::clone(&deafened),
-        Arc::clone(&echo),
+        playing.clone(),
     ));
     let mut roster = call.subscribe_participants();
     let mut events = call.subscribe_call_events();
@@ -158,10 +166,10 @@ async fn run(
         snapshots.send_replace(state.clone());
         tokio::select! {
             changed = roster.changed() => if changed.is_err() { break None },
+            // Muted, the track drops what it encodes but keeps its clock;
+            // the gate and the keys choose silence in the chain.
             Some(frame) = captured.recv() => {
-                if !state.muted && icebreak_audio::push_to_talk::sending() {
-                    let _ = microphone.capture_audio(frame).await;
-                }
+                let _ = microphone.capture_audio(frame).await;
             }
             event = events.recv() => match event {
                 Ok(CallEvent::StreamStarted { member_id, kind: MediaStreamKind::Microphone }) => {
@@ -213,14 +221,15 @@ async fn run(
                 }
                 Some(Command::Microphone(id)) => {
                     state.microphone = Some(id);
-                    drop(capture.take());
-                    capture = Some(Capture::start(state.microphone.clone(), frames.clone(), Arc::clone(&echo)));
+                    // The next microphone keeps the suppressor, and what it learned.
+                    let denoiser = capture.take().and_then(Capture::finish);
+                    capture = Some(Capture::start(state.microphone.clone(), frames.clone(), Arc::clone(&played), denoiser));
                     Chosen::write(remembered, state);
                 }
                 Some(Command::Speaker(id)) => {
                     state.speaker = Some(id);
                     drop(playback.take());
-                    playback = Some(Playback::start(state.speaker.clone(), Arc::clone(&voices), Arc::clone(&deafened), Arc::clone(&echo)));
+                    playback = Some(Playback::start(state.speaker.clone(), Arc::clone(&voices), Arc::clone(&deafened), playing.clone()));
                     Chosen::write(remembered, state);
                 }
                 Some(Command::Camera(id)) => state.camera = Some(id),
@@ -282,55 +291,94 @@ async fn listen(
 /// The microphone's thread, until dropped.
 struct Capture {
     stop: Arc<AtomicBool>,
-    thread: Option<JoinHandle<()>>,
+    thread: Option<JoinHandle<Option<Denoiser>>>,
 }
 
 impl Capture {
-    fn start(device: Option<String>, frames: mpsc::Sender<AudioFrame>, echo: Echo) -> Self {
+    /// Reads `device` through the microphone chain into `frames`, with
+    /// `denoiser` if it's the suppressor chosen, hearing `played` for echo.
+    fn start(
+        device: Option<String>,
+        frames: mpsc::Sender<AudioFrame>,
+        played: Played,
+        denoiser: Option<Denoiser>,
+    ) -> Self {
         let stop = Arc::new(AtomicBool::new(false));
         let stopping = Arc::clone(&stop);
         let thread = std::thread::Builder::new()
             .name("matrix-microphone".into())
             .spawn(move || {
                 icebreak_audio::audio_io::raise_thread_priority("matrix-microphone");
-                let opened = Input::<i16>::open(
-                    device.as_deref(),
-                    STREAM_NAME,
-                    RATE,
-                    1,
-                    Duration::from_millis(10),
-                )
-                .or_else(|_| Input::open(None, STREAM_NAME, RATE, 1, Duration::from_millis(10)));
+                let block_time = Duration::from_millis(10);
+                let opened =
+                    Input::<i16>::open(device.as_deref(), STREAM_NAME, RATE, 1, block_time)
+                        .or_else(|_| Input::open(None, STREAM_NAME, RATE, 1, block_time));
                 let mut input = match opened {
                     Ok(input) => input,
                     Err(error) => {
                         tracing::warn!(%error, "couldn't open the microphone");
-                        return;
+                        return denoiser;
                     }
                 };
-                let mut gain = Apm::gain();
-                let mut chunk = vec![0i16; CHUNK];
+                let played = locked(&played);
+                // Drop what played before the microphone opened.
+                while played.try_recv().is_ok() {}
+                // The suppressors aren't Send, so the chain lives on this thread.
+                let mut chain = Chain::new(1, denoiser);
+                let mut waiting = VecDeque::<f32>::with_capacity(
+                    (icebreak_audio::microphone::BEFORE_OPENING + PAIR) * BLOCK,
+                );
+                let mut sending = false;
                 while !stopping.load(Ordering::Relaxed) {
-                    if input.read(&mut chunk).is_err() {
+                    let mut failed = false;
+                    let sent = chain.pair(
+                        1,
+                        |block| failed |= input.read(block).is_err(),
+                        |hear| {
+                            while let Ok(frame) = played.try_recv() {
+                                hear(&frame);
+                            }
+                        },
+                    );
+                    if failed {
                         break;
                     }
-                    // Muted too, so the canceller and gain stay adapted.
-                    locked(&echo).capture(&mut chunk);
-                    gain.capture(&mut chunk);
+                    // As Discord's call does, what the gate kept from before
+                    // it opened goes out first, and speech that much later.
+                    let open = sent.is_some();
+                    if open && !sending {
+                        waiting.clear();
+                    }
+                    sending = open;
+                    waiting.extend(sent.unwrap_or_default());
+                    let mut data = vec![0i16; FRAME];
+                    if open {
+                        let take = waiting.len().min(FRAME);
+                        for (sample, value) in data.iter_mut().zip(waiting.drain(..take)) {
+                            *sample = (value * 32768.0).clamp(-32768.0, 32767.0) as i16;
+                        }
+                    }
                     let frame = AudioFrame {
-                        data: chunk.clone(),
+                        data,
                         sample_rate: RATE,
                         num_channels: 1,
-                        samples_per_channel: CHUNK as u32,
+                        samples_per_channel: FRAME as u32,
                     };
                     // A full queue means the network is behind: drop, as it would.
                     if let Err(mpsc::error::TrySendError::Closed(_)) = frames.try_send(frame) {
                         break;
                     }
                 }
+                Some(chain.processing.denoiser)
             })
             .ok();
         Self { stop, thread }
+    }
+
+    /// Stops the thread and returns its suppressor, for the next one.
+    fn finish(mut self) -> Option<Denoiser> {
+        self.stop.store(true, Ordering::Relaxed);
+        self.thread.take()?.join().ok().flatten()
     }
 }
 
@@ -355,7 +403,7 @@ impl Playback {
         device: Option<String>,
         voices: Voices,
         deafened: Arc<AtomicBool>,
-        echo: Echo,
+        played: SyncSender<Vec<i16>>,
     ) -> Self {
         let stop = Arc::new(AtomicBool::new(false));
         let stopping = Arc::clone(&stop);
@@ -398,8 +446,9 @@ impl Playback {
                             (*sum).clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16
                         };
                     }
-                    // Silence played is silence the canceller should expect.
-                    locked(&echo).render(&out);
+                    // Silence played is silence the canceller should expect;
+                    // with the microphone closed, nothing hears it.
+                    let _ = played.try_send(out.clone());
                     if output.write(&out).is_err() {
                         break;
                     }

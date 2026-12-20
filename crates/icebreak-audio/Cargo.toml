@@ -17,7 +17,11 @@ doctest = false
 [features]
 # Discord's voice: the sound it needs (noise suppression, the soundboard,
 # streams' sound, voice messages), and its encoder's settings.
-discord = ["apm", "icebreak-model/discord", "dep:icebreak-discord", "dep:nnnoiseless", "dep:df", "dep:ndarray", "dep:rand"]
+discord = ["processing", "icebreak-model/discord", "dep:icebreak-discord", "dep:rand"]
+# A call's microphone chain (`microphone`): echo and gain (`apm`), reverb,
+# DeepFilterNet's or RNNoise's noise suppression, leveling and the voice
+# gate. Discord's calls and Matrix's on the pure-Rust engine.
+processing = ["apm", "dep:nnnoiseless", "dep:df", "dep:ndarray"]
 # WebRTC's echo cancellation, high-pass filter and gain control on the
 # microphone, in sonora's Rust port (`apm`): Discord's calls and Matrix's on
 # the pure-Rust engine.
