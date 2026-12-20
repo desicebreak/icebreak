@@ -20,10 +20,12 @@ whole path.
    `crates/icebreak-discord-proto`, and voice's transport in
    `crates/icebreak-discord-voice-net`; `crates/icebreak-discord` re-exports
    all three, so core names them as `icebreak_discord::x`.
-3. **The fake.** Give `testing/fake_discord.ts` the route, in Discord's
-   shape, and the gateway event it dispatches. Record what the client sent
-   in a list that a `GET /_control/...` route returns, and describe both in
-   the header comment at the top of the file. Then test it in
+3. **The fake.** Give the fake the route, in Discord's shape, and the
+   gateway event it dispatches: the route in the function of its area in
+   `testing/fake_discord/api/`, its state in the module of its area
+   ([the fake's layout](fake.md)). Record what the client sent
+   in a list that a `GET /_control/...` route returns (`testing/fake_discord/http/`),
+   and describe both in the header comment of `testing/fake_discord.ts`. Then test it in
    `crates/icebreak-discord/tests/fake_server/`, in its area's file and the
    test of its area there,
    and run that test alone, as
