@@ -390,4 +390,3 @@ pub struct ConsentAsk {
     /// The host, as the request named it and the grant would be written.
     pub host: String,
 }
-
