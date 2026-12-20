@@ -29,7 +29,7 @@ scrolls them when the window is shorter than they are.
   in use, then Manage Accounts; choosing one switches to it
  . Pressing the row itself opens Manage
   Accounts, as Discord's client does.
-- Manage Accounts (`view/accounts.rs`), from that list or the row
+- Manage Accounts (`crates/icebreak-rune/src/areas/settings/accounts.rs`), from that list or the row
   (`manage_accounts` in the core's state), under "Switch accounts, sign in,
   sign out, go wild.": a 64 px card for each linked account with its picture,
   username and "Active account" under the one in use, Switch on the others,
@@ -45,7 +45,7 @@ scrolls them when the window is shorter than they are.
   the dialog, beside its button; its badge takes it off), the words, and
   Clear After; it starts from the status set, and Save, Clear status and
   Cancel go to the core, which says while it saves and why it couldn't.
-- The quick switcher (`view/switcher.rs`), from Ctrl+K wherever the keys are
+- The quick switcher (`crates/icebreak-rune/src/areas/nav/switcher.rs`), from Ctrl+K wherever the keys are
   (the key in K's place where the layout has no Latin letters, as every
   shortcut's letter the window takes):
   the core's `switcher_places` for what's typed (PREVIOUS CHANNELS while
@@ -58,7 +58,7 @@ scrolls them when the window is shorter than they are.
   answer, the duration, Allow Multiple Answers, what's too long, and Post.
 
 The dialogs a server's and a channel's menus lead to are
-`view/server_dialogs/`.
+`crates/icebreak-rune/src/areas/server_admin/server_dialogs/`.
 
 An opening one's field takes the keys, else nothing under it does, and
 Escape closes it.
@@ -95,7 +95,7 @@ Escape closes it.
   saves, and a failed save puts the switch back with why. Done closes it.
 
 A clicked event, gift or authorization link opens its dialog
-(`view/link_dialogs.rs`), saying what the core's `event_prompt`, `gift_prompt`
+(`crates/icebreak-rune/src/areas/composer/link_dialogs.rs`), saying what the core's `event_prompt`, `gift_prompt`
 and `oauth_prompt` say. Each has its title
 with a close button, what it found on the sunken ground, how it goes, why
 it couldn't, and Close, or Cancel beside its main button.

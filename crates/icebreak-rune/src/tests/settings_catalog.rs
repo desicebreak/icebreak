@@ -2,10 +2,9 @@
 //! a card's Reset, and the pages drawn from the table.
 
 use super::{press, preview};
-use crate::view::settings::WindowSettings;
 use crate::{
+    areas::settings::settings::{Key, Section},
     prefs::Prefs,
-    view::settings::{Key, Section},
     window::Window,
 };
 use rune::Runtime;

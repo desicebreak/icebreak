@@ -26,6 +26,7 @@ pub use icebreak_text::{
 #[cfg(feature = "matrix")]
 pub use icebreak_matrix::{calls, experiment, session, voice_demo};
 pub mod application;
+pub use application::install;
 /// The rate every sound plays at, which a theme's sounds are made to match.
 pub use audio_io::RATE as SAMPLE_RATE;
 #[cfg(target_os = "android")]
@@ -50,26 +51,20 @@ pub mod clock;
 mod data_directory;
 pub use data_directory::{default_directory, pictures_directory, set_default_directory};
 pub mod discord;
+/// Discord's text chat and voice live in `icebreak-discord-text` and
+/// `icebreak-discord-voice`, and keep their paths here.
 #[cfg(feature = "discord")]
-pub mod discord_audio;
+pub use icebreak_discord_text::{discord_link, discord_network, discord_text};
 #[cfg(feature = "discord")]
-pub mod discord_link;
-#[cfg(feature = "discord")]
-pub mod discord_network;
-#[cfg(feature = "discord")]
-pub mod discord_text;
-#[cfg(feature = "discord")]
-mod discord_video;
-#[cfg(feature = "discord")]
-mod discord_voice;
+pub use icebreak_discord_voice::{
+    discord_audio, discord_video, discord_voice, soundboard, voice_message, voice_recorder,
+};
 
 pub mod layout_file;
 pub mod legacy;
 pub mod logging;
 #[cfg(feature = "plugins")]
 pub mod plugins;
-#[cfg(feature = "discord")]
-pub mod soundboard;
 pub mod startup;
 #[cfg(feature = "discord")]
 pub mod stream_worker;
@@ -77,10 +72,6 @@ pub mod stream_worker;
 pub use icebreak_plugins::tweaks;
 
 pub mod voice;
-#[cfg(feature = "discord")]
-mod voice_message;
-#[cfg(feature = "discord")]
-pub(crate) mod voice_recorder;
 pub mod zoom;
 
 /// Install the TLS provider before starting Matrix or calling services.

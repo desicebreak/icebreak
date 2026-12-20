@@ -3,9 +3,133 @@
 
 use super::*;
 
-impl Application {
+/// What the window asks of this area.
+pub trait PluginsMoreQueries {
     /// What plugins asked of the expression picker and the suggestions.
-    pub fn plugin_picker(&self) -> crate::plugins::prefs::PickerOptions {
+    fn plugin_picker(&self) -> crate::plugins::prefs::PickerOptions;
+    /// Whether a plugin listens for keys (`key_down` or `key_up`), which the
+    /// window asks before it listens for every key itself.
+    fn plugins_hear_keys(&self) -> bool;
+    /// What plugins asked of the picture viewer and the players.
+    fn plugin_media(&self) -> crate::plugins::prefs::MediaOptions;
+    /// How links open, as plugins asked (`ui.link_options`).
+    fn plugin_links(&self) -> crate::plugins::prefs::LinkOptions;
+    /// What running plugins say of streamer mode (`privacy.request`).
+    fn plugin_privacy(&self) -> crate::plugins::prefs::PrivacyAsks;
+    /// How the account goes idle, as a plugin asked
+    /// (`presence.idle_options`).
+    fn plugin_idle_options(&self) -> Option<crate::plugins::prefs::IdleOptions>;
+    /// The parts of the window plugins hide while they run
+    /// (`ui.hide_parts`), over what their manifests hide, each with its
+    /// plugin's id.
+    fn plugin_hidden_parts(&self) -> Vec<(crate::plugins::ui::Part, String)>;
+    /// The colours plugins lay over the theme while they run
+    /// (`ui.set_colors`): token, colour and the plugin's id.
+    fn plugin_colours(&self) -> Vec<(&'static str, u32, String)>;
+    /// Whether a plugin listens for clicks on messages, which the timeline
+    /// asks before it listens for them itself.
+    fn plugins_hear_clicks(&self) -> bool;
+}
+
+#[doc(hidden)]
+pub trait PluginsMoreActions {
+    /// The person picked an emoji, a sticker or a GIF (`kind`), in the
+    /// picker or the suggestions: the plugins subscribed to `expression_pick`
+    /// are told what and where, which is their gesture. `inserted` says it
+    /// went into the composer rather than being sent or reacted with.
+    fn plugins_picked(
+        &mut self,
+        kind: &str,
+        key: &str,
+        name: &str,
+        url: Option<&str>,
+        inserted: bool,
+    );
+    /// A key went down (`down`) or came up while an Icebreak window had the
+    /// keyboard: the plugins subscribed to `key_down` or `key_up` are told
+    /// its `code` (the web's `KeyboardEvent.code` name), `key` (the web's
+    /// `KeyboardEvent.key`, only for a key that types nothing) and whether
+    /// it is the key held down repeating, as a page's listener on
+    /// `document` is. Not a gesture: a key is not a click on what a plugin
+    /// drew, and a send on every key would be one without the person.
+    fn plugins_key(&mut self, down: bool, code: &str, key: Option<&str>, repeat: bool);
+    /// Streamer mode as the window last told it, or off.
+    fn plugin_privacy_state(&self) -> Value;
+    /// The window worked streamer mode out (`state` as `privacy.state`
+    /// answers it): kept, and when it differs from what was told last, the
+    /// plugins subscribed to `privacy_change` are told. The first telling
+    /// says nothing unless it's on.
+    fn plugins_privacy(&mut self, state: Value);
+    /// A message's picture opened in the viewer, or its video, sound file or
+    /// voice message (`kind`) started: the plugins subscribed to
+    /// `media_open` are told which, with its address and size.
+    fn plugins_media_open(&mut self, kind: &str, item: &str, index: usize);
+    /// Keeps the cameras plugins hide (`voice.hide_video`) out of the call:
+    /// a hidden participant's feed is told it shows nowhere, so its video
+    /// stops coming, and is taken out of the call's state, so every surface
+    /// draws them as with their camera off; one shown again gets it back.
+    /// `fresh` after the call's state came anew, with every camera in it;
+    /// otherwise only a change of what plugins hide does anything.
+    fn plugins_hide_video(&mut self, fresh: bool);
+    /// The person started a reply in `room`: the plugins subscribed to
+    /// `reply_start` hear the message it answers, its author, and the reply
+    /// bar's @ as it starts, which `composer.reply_ping` may set.
+    fn plugins_reply_start(&mut self, room: &str, reply: &Compose);
+    /// One of round 14b's calls the application answers now; those Discord
+    /// answers go by `plugins_ask`.
+    fn plugins_more_call(
+        &mut self,
+        plugin: &PluginId,
+        call: crate::plugins::bridge::more_calls::MoreCall,
+    ) -> (Vec<AppEffect>, HostReturn);
+    /// Whether a plugin gates notifications (`notification_pre_show`).
+    fn plugins_gate_notifications(&self) -> bool;
+    /// Holds a notification while the plugins that gate them answer; it
+    /// shows as Icebreak would when none is asked.
+    fn plugins_hold_alert(&mut self, notification: crate::chat::Notification) -> Vec<AppEffect>;
+    /// Holds the person's leave of the call while the plugins with
+    /// `voice_pre_leave` answer, which [`MoreNotice::VoiceLeave`] ends; `None`
+    /// when no plugin is asked, and the call closes now.
+    ///
+    /// [`MoreNotice::VoiceLeave`]: crate::plugins::bridge::more_calls::MoreNotice::VoiceLeave
+    fn plugins_hold_leave(&mut self) -> Option<Vec<AppEffect>>;
+    /// One of round 14b's notices from the bridge.
+    fn plugins_more_notice(
+        &mut self,
+        notice: crate::plugins::bridge::more_calls::MoreNotice,
+    ) -> Vec<AppEffect>;
+    /// The person clicked (`clicks` 1) or double-clicked (2) a message with
+    /// these keys held: the plugins subscribed to `message_click` are told,
+    /// and it is their gesture.
+    fn plugins_message_click(&mut self, item: &str, clicks: u8, keys: [bool; 4]);
+    /// The Discord session is about to publish `activities`: the plugins'
+    /// `activity_pre_publish` chain is asked, or the session told at once to
+    /// publish them as they are.
+    fn plugins_activities(&mut self, id: u64, activities: Value) -> Vec<AppEffect>;
+}
+
+trait PluginsMoreHelpers {
+    /// Tells Discord again of the absence the window last reported, as the
+    /// plugins' say changed.
+    fn retell_discord_away(&mut self) -> Vec<AppEffect>;
+    /// Keeps a plugin's ask about the window's look (its hidden parts, its
+    /// colours) with its other asks, which go when it stops, and has the
+    /// window build its overrides again when the ask changed anything.
+    fn plugins_set_look(
+        &mut self,
+        plugin: &PluginId,
+        pref: crate::plugins::prefs::Pref,
+    ) -> (Vec<AppEffect>, HostReturn);
+    /// The chain's answer about held activities, for the session.
+    fn plugins_activities_answered(
+        &mut self,
+        held: u64,
+        activities: Option<Value>,
+    ) -> Vec<AppEffect>;
+}
+
+impl PluginsMoreQueries for Application {
+    fn plugin_picker(&self) -> crate::plugins::prefs::PickerOptions {
         self.state
             .plugin_slots
             .as_deref()
@@ -13,11 +137,70 @@ impl Application {
             .unwrap_or_default()
     }
 
-    /// The person picked an emoji, a sticker or a GIF (`kind`), in the
-    /// picker or the suggestions: the plugins subscribed to `expression_pick`
-    /// are told what and where, which is their gesture. `inserted` says it
-    /// went into the composer rather than being sent or reacted with.
-    pub fn plugins_picked(
+    fn plugins_hear_keys(&self) -> bool {
+        self.plugins_on()
+            && self.state.plugins.as_ref().is_some_and(|plugins| {
+                plugins.subscribes(EventKind::KeyDown) || plugins.subscribes(EventKind::KeyUp)
+            })
+    }
+    fn plugin_media(&self) -> crate::plugins::prefs::MediaOptions {
+        self.state
+            .plugin_slots
+            .as_deref()
+            .map(crate::plugins::slots::Slots::media_options)
+            .unwrap_or_default()
+    }
+
+    fn plugin_links(&self) -> crate::plugins::prefs::LinkOptions {
+        self.state
+            .plugin_slots
+            .as_deref()
+            .map(crate::plugins::slots::Slots::link_options)
+            .unwrap_or_default()
+    }
+
+    fn plugin_privacy(&self) -> crate::plugins::prefs::PrivacyAsks {
+        self.state
+            .plugin_slots
+            .as_deref()
+            .map(crate::plugins::slots::Slots::privacy_asks)
+            .unwrap_or_default()
+    }
+
+    fn plugin_idle_options(&self) -> Option<crate::plugins::prefs::IdleOptions> {
+        self.state
+            .plugin_slots
+            .as_deref()
+            .and_then(crate::plugins::slots::Slots::idle_options)
+    }
+
+    fn plugin_hidden_parts(&self) -> Vec<(crate::plugins::ui::Part, String)> {
+        self.state
+            .plugin_slots
+            .as_deref()
+            .map(crate::plugins::slots::Slots::hidden_parts)
+            .unwrap_or_default()
+    }
+
+    fn plugin_colours(&self) -> Vec<(&'static str, u32, String)> {
+        self.state
+            .plugin_slots
+            .as_deref()
+            .map(crate::plugins::slots::Slots::colours)
+            .unwrap_or_default()
+    }
+    fn plugins_hear_clicks(&self) -> bool {
+        self.plugins_on()
+            && self
+                .state
+                .plugins
+                .as_ref()
+                .is_some_and(|plugins| plugins.subscribes(EventKind::MessageClick))
+    }
+}
+
+impl PluginsMoreActions for Application {
+    fn plugins_picked(
         &mut self,
         kind: &str,
         key: &str,
@@ -51,23 +234,7 @@ impl Application {
         }
     }
 
-    /// Whether a plugin listens for keys (`key_down` or `key_up`), which the
-    /// window asks before it listens for every key itself.
-    pub fn plugins_hear_keys(&self) -> bool {
-        self.plugins_on()
-            && self.state.plugins.as_ref().is_some_and(|plugins| {
-                plugins.subscribes(EventKind::KeyDown) || plugins.subscribes(EventKind::KeyUp)
-            })
-    }
-
-    /// A key went down (`down`) or came up while an Icebreak window had the
-    /// keyboard: the plugins subscribed to `key_down` or `key_up` are told
-    /// its `code` (the web's `KeyboardEvent.code` name), `key` (the web's
-    /// `KeyboardEvent.key`, only for a key that types nothing) and whether
-    /// it is the key held down repeating, as a page's listener on
-    /// `document` is. Not a gesture: a key is not a click on what a plugin
-    /// drew, and a send on every key would be one without the person.
-    pub fn plugins_key(&mut self, down: bool, code: &str, key: Option<&str>, repeat: bool) {
+    fn plugins_key(&mut self, down: bool, code: &str, key: Option<&str>, repeat: bool) {
         let kind = if down {
             EventKind::KeyDown
         } else {
@@ -87,57 +254,8 @@ impl Application {
             plugins.observe(event);
         }
     }
-}
 
-/// A `key_down` or `key_up` as the plugins are told it: the whole window's,
-/// as `document`'s listener is, so it has no room and a room filter never
-/// narrows it to one conversation; `key` only for a key that types nothing,
-/// and a key coming up never repeats.
-pub(crate) fn key_envelope(
-    kind: EventKind,
-    network: icebreak_plugin_api::event::Network,
-    code: &str,
-    key: Option<&str>,
-    repeat: bool,
-) -> EventEnvelope {
-    let mut payload =
-        serde_json::json!({ "code": code, "repeat": repeat && kind == EventKind::KeyDown });
-    if let Some(key) = key {
-        payload["key"] = serde_json::Value::from(key);
-    }
-    envelope(kind, network, None, None, false, payload)
-}
-
-impl Application {
-    /// What plugins asked of the picture viewer and the players.
-    pub fn plugin_media(&self) -> crate::plugins::prefs::MediaOptions {
-        self.state
-            .plugin_slots
-            .as_deref()
-            .map(crate::plugins::slots::Slots::media_options)
-            .unwrap_or_default()
-    }
-
-    /// How links open, as plugins asked (`ui.link_options`).
-    pub fn plugin_links(&self) -> crate::plugins::prefs::LinkOptions {
-        self.state
-            .plugin_slots
-            .as_deref()
-            .map(crate::plugins::slots::Slots::link_options)
-            .unwrap_or_default()
-    }
-
-    /// What running plugins say of streamer mode (`privacy.request`).
-    pub fn plugin_privacy(&self) -> crate::plugins::prefs::PrivacyAsks {
-        self.state
-            .plugin_slots
-            .as_deref()
-            .map(crate::plugins::slots::Slots::privacy_asks)
-            .unwrap_or_default()
-    }
-
-    /// Streamer mode as the window last told it, or off.
-    pub(in crate::application) fn plugin_privacy_state(&self) -> Value {
+    fn plugin_privacy_state(&self) -> Value {
         self.plugin_privacy.clone().unwrap_or_else(|| {
             serde_json::json!({
                 "on": false,
@@ -149,11 +267,7 @@ impl Application {
         })
     }
 
-    /// The window worked streamer mode out (`state` as `privacy.state`
-    /// answers it): kept, and when it differs from what was told last, the
-    /// plugins subscribed to `privacy_change` are told. The first telling
-    /// says nothing unless it's on.
-    pub fn plugins_privacy(&mut self, state: Value) {
+    fn plugins_privacy(&mut self, state: Value) {
         if self.plugin_privacy.as_ref() == Some(&state) {
             return;
         }
@@ -180,54 +294,7 @@ impl Application {
         self.plugins_observe(event);
     }
 
-    /// How the account goes idle, as a plugin asked
-    /// (`presence.idle_options`).
-    pub fn plugin_idle_options(&self) -> Option<crate::plugins::prefs::IdleOptions> {
-        self.state
-            .plugin_slots
-            .as_deref()
-            .and_then(crate::plugins::slots::Slots::idle_options)
-    }
-
-    /// Tells Discord again of the absence the window last reported, as the
-    /// plugins' say changed.
-    fn retell_discord_away(&mut self) -> Vec<AppEffect> {
-        match self.state.away_told {
-            Some((since, show_idle)) => self.tell_discord_away(since, show_idle),
-            None => Vec::new(),
-        }
-    }
-
-    /// The parts of the window plugins hide while they run
-    /// (`ui.hide_parts`), over what their manifests hide, each with its
-    /// plugin's id.
-    pub fn plugin_hidden_parts(&self) -> Vec<(crate::plugins::ui::Part, String)> {
-        self.state
-            .plugin_slots
-            .as_deref()
-            .map(crate::plugins::slots::Slots::hidden_parts)
-            .unwrap_or_default()
-    }
-
-    /// The colours plugins lay over the theme while they run
-    /// (`ui.set_colors`): token, colour and the plugin's id.
-    pub fn plugin_colours(&self) -> Vec<(&'static str, u32, String)> {
-        self.state
-            .plugin_slots
-            .as_deref()
-            .map(crate::plugins::slots::Slots::colours)
-            .unwrap_or_default()
-    }
-
-    /// A message's picture opened in the viewer, or its video, sound file or
-    /// voice message (`kind`) started: the plugins subscribed to
-    /// `media_open` are told which, with its address and size.
-    pub(in crate::application) fn plugins_media_open(
-        &mut self,
-        kind: &str,
-        item: &str,
-        index: usize,
-    ) {
+    fn plugins_media_open(&mut self, kind: &str, item: &str, index: usize) {
         if !self.plugins_on()
             || !self
                 .state
@@ -267,16 +334,7 @@ impl Application {
         );
         self.plugins_observe(event);
     }
-}
-
-impl Application {
-    /// Keeps the cameras plugins hide (`voice.hide_video`) out of the call:
-    /// a hidden participant's feed is told it shows nowhere, so its video
-    /// stops coming, and is taken out of the call's state, so every surface
-    /// draws them as with their camera off; one shown again gets it back.
-    /// `fresh` after the call's state came anew, with every camera in it;
-    /// otherwise only a change of what plugins hide does anything.
-    pub(in crate::application) fn plugins_hide_video(&mut self, fresh: bool) {
+    fn plugins_hide_video(&mut self, fresh: bool) {
         let wanted = self
             .state
             .plugin_slots
@@ -320,61 +378,7 @@ impl Application {
         self.plugin_hidden_feeds = kept;
         self.plugin_hidden_video = wanted;
     }
-}
-
-/// The source `voice.go_live` names, from what Go Live's menu would list:
-/// a screen, a window or a camera by its id or a name its title contains.
-/// Where the system's dialog picks (a Wayland session), a screen or a window
-/// is whatever it picks.
-fn share_source(
-    asked: &icebreak_plugin_api::call::ShareSource,
-) -> Result<crate::stream_worker::Source, String> {
-    use crate::stream_worker::Source;
-    let name = asked.name.as_deref().map(str::to_lowercase);
-    let named = |title: &str, program: Option<&str>| {
-        name.as_deref().is_none_or(|name| {
-            title.to_lowercase().contains(name)
-                || program.is_some_and(|program| program.to_lowercase().contains(name))
-        })
-    };
-    let id_is = |id: &str| asked.id.as_deref().is_none_or(|wanted| wanted == id);
-    if asked.kind == "camera" {
-        return crate::camera::list()
-            .into_iter()
-            .find(|device| id_is(&device.id) && named(&device.name, None))
-            .map(|device| Source::Camera(device.id))
-            .ok_or_else(|| "no camera like that is here".to_owned());
-    }
-    if crate::stream_worker::portal_picks() {
-        return Ok(Source::Screen);
-    }
-    let window = asked.kind == "window";
-    crate::stream_worker::shareable()
-        .into_iter()
-        .find(|listed| match listed.source {
-            Source::Display(id) if !window => id_is(&id.to_string()) && named(&listed.title, None),
-            Source::Window(id) if window => {
-                (asked.id.is_some() || asked.name.is_some())
-                    && id_is(&id.to_string())
-                    && named(&listed.title, listed.program.as_deref())
-            }
-            _ => false,
-        })
-        .map(|listed| listed.source)
-        .ok_or_else(|| {
-            if window {
-                "no window like that is open: give its id or a name its title holds".to_owned()
-            } else {
-                "no screen like that is here".to_owned()
-            }
-        })
-}
-
-impl Application {
-    /// The person started a reply in `room`: the plugins subscribed to
-    /// `reply_start` hear the message it answers, its author, and the reply
-    /// bar's @ as it starts, which `composer.reply_ping` may set.
-    pub(in crate::application) fn plugins_reply_start(&mut self, room: &str, reply: &Compose) {
+    fn plugins_reply_start(&mut self, room: &str, reply: &Compose) {
         let Compose::Reply { item, ping, .. } = reply;
         if !self.plugins_on()
             || !self
@@ -410,18 +414,7 @@ impl Application {
         );
         self.plugins_observe(event);
     }
-}
-
-fn not_in_a_call() -> HostReturn {
-    HostReturn::Error {
-        message: "this account isn't in a call".to_owned(),
-    }
-}
-
-impl Application {
-    /// One of round 14b's calls the application answers now; those Discord
-    /// answers go by `plugins_ask`.
-    pub(in crate::application) fn plugins_more_call(
+    fn plugins_more_call(
         &mut self,
         plugin: &PluginId,
         call: crate::plugins::bridge::more_calls::MoreCall,
@@ -982,33 +975,8 @@ impl Application {
             ),
         }
     }
-}
 
-impl Application {
-    /// Keeps a plugin's ask about the window's look (its hidden parts, its
-    /// colours) with its other asks, which go when it stops, and has the
-    /// window build its overrides again when the ask changed anything.
-    fn plugins_set_look(
-        &mut self,
-        plugin: &PluginId,
-        pref: crate::plugins::prefs::Pref,
-    ) -> (Vec<AppEffect>, HostReturn) {
-        let changed = self.state.plugin_slots.as_mut().is_some_and(|slots| {
-            slots.apply(crate::plugins::slots::Output::Pref {
-                plugin: plugin.to_string(),
-                pref,
-            })
-        });
-        let effects = if changed {
-            vec![AppEffect::Plugin(Effect::Interface)]
-        } else {
-            Vec::new()
-        };
-        (effects, HostReturn::Ok(Value::Bool(true)))
-    }
-
-    /// Whether a plugin gates notifications (`notification_pre_show`).
-    pub(in crate::application) fn plugins_gate_notifications(&self) -> bool {
+    fn plugins_gate_notifications(&self) -> bool {
         self.plugins_on()
             && self
                 .state
@@ -1017,12 +985,7 @@ impl Application {
                 .is_some_and(|plugins| plugins.gates_notifications())
     }
 
-    /// Holds a notification while the plugins that gate them answer; it
-    /// shows as Icebreak would when none is asked.
-    pub(in crate::application) fn plugins_hold_alert(
-        &mut self,
-        notification: crate::chat::Notification,
-    ) -> Vec<AppEffect> {
+    fn plugins_hold_alert(&mut self, notification: crate::chat::Notification) -> Vec<AppEffect> {
         let dnd = self.state.do_not_disturb();
         let direct = self
             .state
@@ -1081,12 +1044,7 @@ impl Application {
         }
     }
 
-    /// Holds the person's leave of the call while the plugins with
-    /// `voice_pre_leave` answer, which [`MoreNotice::VoiceLeave`] ends; `None`
-    /// when no plugin is asked, and the call closes now.
-    ///
-    /// [`MoreNotice::VoiceLeave`]: crate::plugins::bridge::more_calls::MoreNotice::VoiceLeave
-    pub(in crate::application) fn plugins_hold_leave(&mut self) -> Option<Vec<AppEffect>> {
+    fn plugins_hold_leave(&mut self) -> Option<Vec<AppEffect>> {
         if !self.state.voice.active() {
             return None;
         }
@@ -1101,8 +1059,7 @@ impl Application {
         Some(Vec::new())
     }
 
-    /// One of round 14b's notices from the bridge.
-    pub(in crate::application) fn plugins_more_notice(
+    fn plugins_more_notice(
         &mut self,
         notice: crate::plugins::bridge::more_calls::MoreNotice,
     ) -> Vec<AppEffect> {
@@ -1205,24 +1162,8 @@ impl Application {
             }
         }
     }
-}
 
-impl Application {
-    /// Whether a plugin listens for clicks on messages, which the timeline
-    /// asks before it listens for them itself.
-    pub fn plugins_hear_clicks(&self) -> bool {
-        self.plugins_on()
-            && self
-                .state
-                .plugins
-                .as_ref()
-                .is_some_and(|plugins| plugins.subscribes(EventKind::MessageClick))
-    }
-
-    /// The person clicked (`clicks` 1) or double-clicked (2) a message with
-    /// these keys held: the plugins subscribed to `message_click` are told,
-    /// and it is their gesture.
-    pub fn plugins_message_click(&mut self, item: &str, clicks: u8, keys: [bool; 4]) {
+    fn plugins_message_click(&mut self, item: &str, clicks: u8, keys: [bool; 4]) {
         if !self.plugins_hear_clicks() {
             return;
         }
@@ -1253,17 +1194,7 @@ impl Application {
             plugins.observe_gesture(event);
         }
     }
-}
-
-impl Application {
-    /// The Discord session is about to publish `activities`: the plugins'
-    /// `activity_pre_publish` chain is asked, or the session told at once to
-    /// publish them as they are.
-    pub(in crate::application) fn plugins_activities(
-        &mut self,
-        id: u64,
-        activities: Value,
-    ) -> Vec<AppEffect> {
+    fn plugins_activities(&mut self, id: u64, activities: Value) -> Vec<AppEffect> {
         let as_is = |id: u64| {
             vec![AppEffect::Backend(Command::Discord(
                 crate::chat::DiscordCommand::PluginPresence {
@@ -1289,8 +1220,34 @@ impl Application {
             None => as_is(id),
         }
     }
+}
 
-    /// The chain's answer about held activities, for the session.
+impl PluginsMoreHelpers for Application {
+    fn retell_discord_away(&mut self) -> Vec<AppEffect> {
+        match self.state.away_told {
+            Some((since, show_idle)) => self.tap_tell_discord_away(since, show_idle),
+            None => Vec::new(),
+        }
+    }
+    fn plugins_set_look(
+        &mut self,
+        plugin: &PluginId,
+        pref: crate::plugins::prefs::Pref,
+    ) -> (Vec<AppEffect>, HostReturn) {
+        let changed = self.state.plugin_slots.as_mut().is_some_and(|slots| {
+            slots.apply(crate::plugins::slots::Output::Pref {
+                plugin: plugin.to_string(),
+                pref,
+            })
+        });
+        let effects = if changed {
+            vec![AppEffect::Plugin(Effect::Interface)]
+        } else {
+            Vec::new()
+        };
+        (effects, HostReturn::Ok(Value::Bool(true)))
+    }
+
     fn plugins_activities_answered(
         &mut self,
         held: u64,
@@ -1328,6 +1285,79 @@ impl Application {
         vec![AppEffect::Backend(Command::Discord(
             crate::chat::DiscordCommand::PluginPresence { id, activities },
         ))]
+    }
+}
+
+/// A `key_down` or `key_up` as the plugins are told it: the whole window's,
+/// as `document`'s listener is, so it has no room and a room filter never
+/// narrows it to one conversation; `key` only for a key that types nothing,
+/// and a key coming up never repeats.
+pub(crate) fn key_envelope(
+    kind: EventKind,
+    network: icebreak_plugin_api::event::Network,
+    code: &str,
+    key: Option<&str>,
+    repeat: bool,
+) -> EventEnvelope {
+    let mut payload =
+        serde_json::json!({ "code": code, "repeat": repeat && kind == EventKind::KeyDown });
+    if let Some(key) = key {
+        payload["key"] = serde_json::Value::from(key);
+    }
+    envelope(kind, network, None, None, false, payload)
+}
+
+/// The source `voice.go_live` names, from what Go Live's menu would list:
+/// a screen, a window or a camera by its id or a name its title contains.
+/// Where the system's dialog picks (a Wayland session), a screen or a window
+/// is whatever it picks.
+fn share_source(
+    asked: &icebreak_plugin_api::call::ShareSource,
+) -> Result<crate::stream_worker::Source, String> {
+    use crate::stream_worker::Source;
+    let name = asked.name.as_deref().map(str::to_lowercase);
+    let named = |title: &str, program: Option<&str>| {
+        name.as_deref().is_none_or(|name| {
+            title.to_lowercase().contains(name)
+                || program.is_some_and(|program| program.to_lowercase().contains(name))
+        })
+    };
+    let id_is = |id: &str| asked.id.as_deref().is_none_or(|wanted| wanted == id);
+    if asked.kind == "camera" {
+        return crate::camera::list()
+            .into_iter()
+            .find(|device| id_is(&device.id) && named(&device.name, None))
+            .map(|device| Source::Camera(device.id))
+            .ok_or_else(|| "no camera like that is here".to_owned());
+    }
+    if crate::stream_worker::portal_picks() {
+        return Ok(Source::Screen);
+    }
+    let window = asked.kind == "window";
+    crate::stream_worker::shareable()
+        .into_iter()
+        .find(|listed| match listed.source {
+            Source::Display(id) if !window => id_is(&id.to_string()) && named(&listed.title, None),
+            Source::Window(id) if window => {
+                (asked.id.is_some() || asked.name.is_some())
+                    && id_is(&id.to_string())
+                    && named(&listed.title, listed.program.as_deref())
+            }
+            _ => false,
+        })
+        .map(|listed| listed.source)
+        .ok_or_else(|| {
+            if window {
+                "no window like that is open: give its id or a name its title holds".to_owned()
+            } else {
+                "no screen like that is here".to_owned()
+            }
+        })
+}
+
+fn not_in_a_call() -> HostReturn {
+    HostReturn::Error {
+        message: "this account isn't in a call".to_owned(),
     }
 }
 

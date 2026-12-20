@@ -19,6 +19,9 @@ doctest = false
 # (`websocket`). No gateway session, no API calls and no voice: see
 # icebreak-discord-api and icebreak-discord-voice-net.
 [dependencies]
+# The types the payloads become: activities, the feed's entries, apps' commands
+# and permission bits; see `crates/icebreak-model`.
+icebreak-model = { path = "../icebreak-model", features = ["discord"] }
 anyhow.workspace = true
 base64 = "0.23"
 chrono.workspace = true

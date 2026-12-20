@@ -1,6 +1,6 @@
 # Calls
 
-The call's views and what they do are in `crates/icebreak-rune/src/view/call/`.
+The call's views and what they do are in `crates/icebreak-rune/src/areas/calls/call/`.
 
 - A voice channel this account isn't in shows its name, who is there and
   Join voice (Switch voice channel while in another call), or why it can't
@@ -204,7 +204,7 @@ The call's views and what they do are in `crates/icebreak-rune/src/view/call/`.
   sounds are the window's own: it hears the key through
   `icebreak_core::push_to_talk::changes` only during a push-to-talk call.
 - Push to talk and the other keybinds (the root `src/keybinds/`,
-  started by `crates/icebreak-rune/src/keybinds/`, which runs with Settings closed): the
+  started by `crates/icebreak-rune/src/areas/settings/keybinds/`, which runs with Settings closed): the
   keybinds kept in `layout.toml` are watched through the
   desktop portal's global shortcuts, X11, or `handy-keys` on Windows and macOS, beside the
   window. In a call, unmuted, the last key of a push to talk keybind
@@ -213,7 +213,7 @@ The call's views and what they do are in `crates/icebreak-rune/src/view/call/`.
 
 ## Files
 
-`crates/icebreak-rune/src/view/call/` draws the call; `area/calls.rs` holds
+`crates/icebreak-rune/src/areas/calls/call/` draws the call; `crates/icebreak-rune/src/areas/calls/area/calls.rs` holds
 its state (`Ui`) and the hooks the window calls: `escape` (a popup closes
 with Escape, the person menu and the share-side list first), `sync` (the
 dock's clock, the incoming ring and its pulse, the share listing and its

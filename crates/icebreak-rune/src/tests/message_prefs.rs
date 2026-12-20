@@ -1,7 +1,8 @@
 //! Settings → Messages' choices the views read: Compact display's avatars,
 //! the quick reactions' digits, and the boost gem on a member.
 
-use crate::view::message_menu::WindowMessageMenu;
+use crate::areas::timeline::message_menu::WindowMessageMenu;
+use icebreak_core::application::prelude::*;
 use std::sync::Arc;
 
 use icebreak_core::chat::ChatMessage;

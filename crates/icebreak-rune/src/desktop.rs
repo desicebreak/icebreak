@@ -7,12 +7,10 @@
 //! tests, the desktop is `Nothing`, and each does nothing.
 
 use crate::area::display::WindowAreaDisplay2;
-use crate::autostart::WindowAutostart;
-use crate::desktop::scheme::WindowDesktopScheme;
-use crate::keybinds::heard::WindowKeybindsHeard;
-use crate::updates::WindowUpdates;
-use crate::view::settings::WindowSettings;
-use std::sync::Arc;
+use crate::areas::settings::autostart::WindowAutostart;
+use crate::areas::settings::desktop_scheme::WindowDesktopScheme;
+use crate::areas::settings::updates::WindowUpdates;
+use crate::keybinds_heard::WindowKeybindsHeard;
 
 use icebreak_core::{
     application::Action,
@@ -25,13 +23,12 @@ use rune::{AppHandle, CloseResponse, Tx};
 
 #[cfg(desktop)]
 mod release;
-pub(crate) mod scheme;
 
 #[cfg(desktop)]
 pub use release::release_discord_links;
 
 pub use crate::ui::desktop::Around;
-use crate::{activation::Token, view::settings::Section, window::Window};
+use crate::{activation::Token, areas::settings::settings::Section, window::Window};
 
 /// What the desktop heard that must happen even while the window is
 /// closed, on the thread that heard it: opening, bringing forward or
@@ -50,7 +47,9 @@ fn first(handle: &AppHandle<Window>, token: &Token, heard: &Heard) {
         },
         // `main` starts Icebreak again once the window ends.
         Heard::Tray(TrayChoice::Restart) => {
-            crate::updates::exit_for(crate::updates::Exit::Restart);
+            crate::areas::settings::updates::exit_for(
+                crate::areas::settings::updates::Exit::Restart,
+            );
             handle.quit();
         }
         Heard::Tray(TrayChoice::Quit) => handle.quit(),
@@ -86,15 +85,7 @@ pub(crate) trait WindowDesktop {
     /// One of Icebreak's sounds at `share` of its loudness, as Settings →
     /// Sounds has it; none while deafened in a call, but deafening's own,
     /// or while streamer mode silences sounds.
-    fn play(&self, sound: Sound, share: f32);
-    /// Stores a newly decoded custom sound file or displays its decode/save error.
-    fn custom_sound_ready(
-        &mut self,
-        slot: icebreak_themes::themes::media::SoundSlot,
-        result: Result<Arc<[i16]>, String>,
-    );
-    /// Removes a custom sound file and reverts its slot to the default sound.
-    fn remove_custom_sound(&mut self, slot: icebreak_themes::themes::media::SoundSlot);
+    fn play_sound(&self, sound: Sound, share: f32);
     /// Rune's `on_focus`: the core counts what's read and notifies by it.
     fn on_focus(&mut self, focused: bool, tx: &mut Tx);
     /// Rune's `on_close_request`: the window closes into the tray where
@@ -120,9 +111,9 @@ impl WindowDesktop for Window {
         self.around.started = true;
         let desktop = self.around.desktop.clone();
         self.around.custom_sounds = crate::custom_sounds::load(self.client.root());
-        crate::view::settings::apply_rings(self);
+        crate::areas::settings::settings::apply_rings(self);
         desktop.start(tell.clone());
-        crate::legacy::retarget_defaults(&format!("{}.desktop", desktop.app_id()));
+        crate::areas::settings::legacy::retarget_defaults(&format!("{}.desktop", desktop.app_id()));
         self.read_discord_links();
         self.refresh_autostart();
         let root = self.client.root();
@@ -309,7 +300,7 @@ impl WindowDesktop for Window {
         }
     }
 
-    fn play(&self, sound: Sound, share: f32) {
+    fn play_sound(&self, sound: Sound, share: f32) {
         let voice = &self.client.state().voice;
         let streamer = self.prefs.streamer.active(voice.sharing.is_some());
         if !self.around.sounds
@@ -330,40 +321,6 @@ impl WindowDesktop for Window {
             }
         }
         sounds::play(prefs.sound_set, sound, gain, voice.speaker.as_deref());
-    }
-
-    fn custom_sound_ready(
-        &mut self,
-        slot: icebreak_themes::themes::media::SoundSlot,
-        result: Result<Arc<[i16]>, String>,
-    ) {
-        match result {
-            Ok(samples) => {
-                self.around.custom_sound_error = None;
-                self.around.custom_sounds.insert(slot, samples);
-                self.prefs
-                    .set_custom_sound_choice(slot, crate::custom_sounds::Choice::File);
-                crate::view::settings::apply_rings(self);
-            }
-            Err(error) => {
-                self.around.custom_sound_error = Some(error);
-            }
-        }
-    }
-
-    fn remove_custom_sound(&mut self, slot: icebreak_themes::themes::media::SoundSlot) {
-        if let Err(error) = crate::custom_sounds::remove(self.client.root(), slot) {
-            self.around.custom_sound_error = Some(icebreak_core::i18n::fill(
-                icebreak_core::i18n::tr("Couldn't remove the sound. {}"),
-                &[&error.to_string()],
-            ));
-            return;
-        }
-        self.around.custom_sound_error = None;
-        self.around.custom_sounds.remove(&slot);
-        self.prefs
-            .set_custom_sound_choice(slot, crate::custom_sounds::Choice::Default);
-        crate::view::settings::apply_rings(self);
     }
 
     fn on_focus(&mut self, focused: bool, tx: &mut Tx) {

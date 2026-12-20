@@ -2,7 +2,7 @@
 
 ## Writing
 
-The composer (`view/chrome/composer.rs`) shows, in a message
+The composer (`crates/icebreak-rune/src/areas/composer/chrome/composer.rs`) shows, in a message
 request's place, its Accept and Ignore; over the field, the reply's bar
 with "@ On" or "@ Off" (whether the reply mentions its author) and its
 cancel; in a channel this account may not write in, Discord's one bar

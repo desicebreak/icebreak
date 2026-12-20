@@ -10,7 +10,7 @@ use super::{
     mobile_nav::{back, phone},
     press, preview,
 };
-use crate::window::mobile::Pane;
+use icebreak_rune_kit::window_mobile::Pane;
 
 fn rect(runtime: &rune::Runtime<crate::window::Window>, key: &str) -> [f32; 4] {
     runtime
@@ -131,7 +131,7 @@ fn a_card_is_no_wider_than_a_phone() {
 
 #[test]
 fn a_menu_is_a_sheet_from_the_bottom_with_submenus_as_pages() {
-    use crate::view::menu::{Act, Menu, Row};
+    use crate::areas::people::menu::{Act, Menu, Row};
     let mut runtime = phone();
     let mute = Row {
         submenu: vec![
@@ -174,7 +174,7 @@ fn a_menu_is_a_sheet_from_the_bottom_with_submenus_as_pages() {
 
 #[test]
 fn a_menu_is_a_pointer_menu_on_the_desktop() {
-    use crate::view::menu::{Act, Menu, Row};
+    use crate::areas::people::menu::{Act, Menu, Row};
     let mut runtime = preview();
     runtime.state.areas.menus.menu = Some(Menu::new(
         (300.0, 200.0),

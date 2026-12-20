@@ -139,7 +139,7 @@ fn an_activitys_menu_shows_all_activity_or_its_privacy() {
     assert!(view.large, "the full profile");
     assert_eq!(
         runtime.state.areas.profile.full.tab,
-        Some(crate::view::profile_look::Tab::Activity)
+        Some(icebreak_rune_kit::profile_look::Tab::Activity)
     );
     // One's own game offers its privacy too, which opens Settings.
     profile.id = "1".into();
@@ -152,6 +152,6 @@ fn an_activitys_menu_shows_all_activity_or_its_privacy() {
     assert!(runtime.state.client.app.state.profile.is_none());
     assert_eq!(
         runtime.state.settings.section,
-        crate::view::settings::Section::Games
+        crate::areas::settings::settings::Section::Games
     );
 }

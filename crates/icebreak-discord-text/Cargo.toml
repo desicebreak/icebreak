@@ -1,0 +1,54 @@
+[package]
+name = "icebreak-discord-text"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+license = "GPL-3.0-or-later"
+
+[lints]
+workspace = true
+
+[lib]
+# No documentation examples run as tests: rustdoc would read the whole
+# crate on every `cargo test` for none.
+doctest = false
+
+[features]
+# What the service does for plugins: the events it hands them and the calls
+# they make; see docs/plugins/interface.md.
+plugins = ["icebreak-protocol/plugins", "icebreak-plugin-types/plugins"]
+
+# Discord's text chat. The session and the payloads are the Discord crates below;
+# the pictures, the commands and events and the text it formats are the lower
+# crates', with the Discord features on.
+[dependencies]
+icebreak-discord-api = { path = "../icebreak-discord-api" }
+icebreak-discord-proto = { path = "../icebreak-discord-proto" }
+icebreak-discord-voice = { path = "../icebreak-discord-voice" }
+icebreak-discord-voice-net = { path = "../icebreak-discord-voice-net" }
+icebreak-media = { path = "../icebreak-media", features = ["discord"] }
+icebreak-model = { path = "../icebreak-model", features = ["discord"] }
+icebreak-plugin-api = { path = "../icebreak-plugin-api" }
+icebreak-plugin-types = { path = "../icebreak-plugin-types" }
+icebreak-protocol = { path = "../icebreak-protocol", features = ["discord"] }
+icebreak-text = { path = "../icebreak-text" }
+anyhow.workspace = true
+# A Go Live stream's preview and an uploaded picture go to Discord as data URIs.
+base64 = "0.23"
+chrono.workspace = true
+futures-util.workspace = true
+# Decode received images with bounded dimensions before the UI sees them.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+# Large pictures are read in place from the cache's files.
+memmap2 = "0.9"
+rand = "0.10"
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+rustls.workspace = true
+tracing-subscriber = { workspace = true, features = ["env-filter"] }

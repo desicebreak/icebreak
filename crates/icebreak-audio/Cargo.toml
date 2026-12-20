@@ -20,8 +20,9 @@ doctest = false
 discord = ["icebreak-model/discord", "dep:icebreak-discord", "dep:nnnoiseless", "dep:df", "dep:ndarray", "dep:rand"]
 # Sounds plugins carry in place of the built-in ones.
 plugins = ["discord"]
-# Meters that open no microphone, so the window's tests never read the one of
-# whoever runs them.
+# Meters that open no microphone, and every stream a silent stand-in from
+# the start, so no test of a crate that turns this on reads the microphone or
+# plays on the speakers of whoever runs it.
 test-fixtures = []
 
 # Everything with a thread of its own for audio, and nothing that knows a

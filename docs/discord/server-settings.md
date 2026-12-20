@@ -2,7 +2,7 @@
 
 Server settings, in a server's menu after Hide muted channels and in its
 header's dropdown after Invite, open Icebreak's version of Discord's Server
-Settings (`application/server_settings/`): a screen over the window, as
+Settings (`application/admin/server_settings/`): a screen over the window, as
 Icebreak's own settings are, with the server's name heading a sidebar of the
 pages this account may change and the open page beside it. Discord's
 client offers its settings to anyone with Manage Server, Manage Roles,
@@ -371,7 +371,7 @@ says "This is Awkward", and a refused older one only stops loading, as in
 Discord's client.
 
 Each page Discord sends is put into words once, as it arrives
-(`application/server_settings/audit_log.rs`), and only the words are kept.
+(`application/admin/server_settings/audit_log.rs`), and only the words are kept.
 They are Discord's, from its web client's templates:
 
 - **Rows.** Entries by the same moderator, of the same action, to the same
@@ -496,8 +496,8 @@ choose a region for the channel. Saving applies the selection to the channel
 for everyone.
 
 Edit channel, in a channel's or category's menu, opens its settings over
-the window, as Discord's client does (`application/channel_settings/`,
-`crates/icebreak-rune/src/view/channel_settings/`), with the server settings'
+the window, as Discord's client does (`application/admin/channel_settings/`,
+`crates/icebreak-rune/src/areas/server_admin/channel_settings/`), with the server settings'
 frame and
 unsaved changes bar. The menu offers it with Manage Channels or Manage
 Permissions (Discord's Manage Roles) there, and each page shows only with
@@ -579,8 +579,8 @@ kicks, bans, and voice), channel changes and server settings' saves:
 `Discord::stepping_up` in `icebreak-discord` runs the request, and on
 60003 sends `Live::MfaRequired` and waits for the prompt's answer, then
 runs it again inside the token's scope, so whatever asked keeps waiting
-for its usual answer. The prompt (`application/mfa.rs`,
-`crates/icebreak-rune/src/view/mfa.rs`)
+for its usual answer. The prompt (`application/account/mfa.rs`,
+`crates/icebreak-rune/src/areas/settings/mfa.rs`)
 starts at Discord's first method and lists the rest under "Verify with
 something else", as Discord's does: a code from an authenticator app or a
 text, six digits; the password; or a backup code, eight to eleven

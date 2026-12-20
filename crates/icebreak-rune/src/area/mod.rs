@@ -3,33 +3,22 @@
 //! sync and the overlays over the workspace. A new dialog, menu or popover
 //! adds itself in its area's file and nowhere else.
 
-pub mod calls;
 pub mod chrome;
 pub mod display;
-pub mod menus;
-pub mod messages;
-pub mod profile;
-pub mod rail;
-pub mod search;
-pub mod server_admin;
-pub mod servers;
-pub mod settings;
-pub mod themes;
 pub mod titlebar;
+
+use crate::areas::calls::area::calls;
+use crate::areas::nav::area::rail;
+use crate::areas::people::area::menus;
+use crate::areas::server_admin::area::{server_admin, servers};
+use crate::areas::settings::area::{profile, settings, themes};
+use crate::areas::timeline::area::{messages, search};
 
 use rune::{El, Tx};
 
 use crate::window::Window;
 
-/// Where in the Escape chain a hook runs: dialogs before the core's
-/// modals, overlays before Settings closes, menus before the composer's
-/// states.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Layer {
-    Dialog,
-    Overlay,
-    Menu,
-}
+pub use icebreak_rune_kit::layer::Layer;
 
 /// True when an area closed something at `layer`.
 pub(crate) fn escape(w: &mut Window, layer: Layer) -> bool {
@@ -59,6 +48,7 @@ pub(crate) fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     changed |= profile::sync(w, tx);
     changed |= search::sync(w, tx);
     changed |= server_admin::sync(w, tx);
+    changed |= crate::areas::nav::peek::sync(w, tx);
     changed |= servers::sync(w, tx);
     changed |= settings::sync(w, tx);
     changed |= themes::sync(w, tx);
@@ -70,6 +60,7 @@ pub(crate) fn overlays(w: &Window) -> Vec<El> {
     let mut out = Vec::new();
     servers::overlays(w, &mut out);
     server_admin::overlays(w, &mut out);
+    out.extend(crate::areas::nav::peek::view(w));
     profile::overlays(w, &mut out);
     search::overlays(w, &mut out);
     settings::overlays(w, &mut out);

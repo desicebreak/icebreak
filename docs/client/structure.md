@@ -29,8 +29,8 @@ each area of its own (`ui/`).
   over `&mut Window` and Rune's `Tx`. It either changes the window's own
   state or calls `Window::dispatch(Action)`, which runs the core and carries
   out the effects it returns.
-- **Application.** `Application::dispatch` is in
-  `crates/icebreak-core/src/application.rs`; see
+- **Application.** `Application::dispatch` calls the core's
+  `crates/icebreak-core/src/application/dispatch/`; see
   [architecture](../architecture.md#how-a-ui-change-flows-through-the-code).
 - **Events.** The backend's events come through `pump.rs`: a task per stream
   on the core's runtime hands batches to a channel and wakes Rune, which
@@ -70,37 +70,63 @@ view code, and an area reaches another through it):
   `code/` (code blocks: highlighting, labels, Mermaid and math), `link_tip.rs`,
   `uploads.rs`, `qr.rs`, `profile_kit.rs`, `profile_look.rs`, `rail.rs`,
   `sidebar_rows.rs`, `mobile/` (the phone's bar and pages);
-- `hooks.rs`: what the kit asks of the whole window (Escape), set by
-  `icebreak-rune` in `app_spec`.
+- the shared screens: `times.rs`, `poll.rs`, `info_cards.rs`, `device_menu.rs`,
+  `leave_ask.rs`, `sheet.rs`, `threads.rs`, `chrome/` (the modal card, the
+  system notice, small dialogs, a server tag's card), `theme_art.rs`,
+  `system_clock.rs`: what more than one area draws or needs, written over the
+  kit's state alone;
+- `hooks.rs`: what the kit asks of the areas above it, set by `icebreak-rune`
+  in `app_spec`: Escape, opening Settings (`open_settings`,
+  `open_settings_on`), playing a sound and the composer's Alt+Up. A low area
+  calls the kit's `Window::open_settings_on`, never Settings' own function.
 
 `crates/icebreak-rune/src`:
 
 - the window: `lib.rs`, `window/` (`setup`, `poll`, `keys.rs` for the
-  keyboard, `control.rs` for the test control file's commands);
+  keyboard, `control.rs` for the test control file's commands), `view/mod.rs`
+  (the page: what sits beside what) and `view/title_bar.rs`, `area/mod.rs` (the
+  Escape chain, the sync and the overlays of all the areas, in one order) with
+  `area/display.rs`, `area/chrome.rs` and `area/titlebar.rs`;
 - the desktop around it: `desktop.rs` and `desktop/`, `tray.rs`, `instance.rs`,
-  `autostart.rs`, `updates.rs`, `away.rs`, `keybinds/`, `crash_dialog.rs`;
-- `area/`: one file for each area that has its own state (`calls`,
-  `chrome`, `menus`, `messages`, `profile`, `search`, `server_admin`,
-  `servers`, `settings`, `themes`). Each hooks itself in once with free
-  functions: `escape` (the Escape chain), `sync` (after the backend's events)
-  and `overlays` (what it draws over the workspace); its state is in the
-  kit's `ui/areas/`;
-- `view/`: the screens, a module or a folder for each (`signin`, `rail`,
-  `channels`, `conversation`, `timeline`, `composer_tools`, `settings/`,
-  `server_settings/`, `call/`, `profile_editor/`, `menu/`, `picker/`
-  and so on; [the Rune window](rune.md#how-its-built) lists them).
-  `Window` is the kit's, so a screen's methods of `Window` are traits
-  (`WindowTimes`, `WindowPeek`, ...) imported where they are called; `view/mod.rs`
-  and `lib.rs` re-export the kit's modules under the names screens use;
-- `plugins/`: the plugin system's screens, slots, overlays and toasts;
+  `shortcuts.rs`, `away.rs`, `keybinds_heard.rs`, `crash_dialog.rs`,
+  `theme_run.rs`, `fold_off.rs` (the sidebar and members when plugins are off);
+- `areas/`: the screens and what hooks them in, in eight folders, one for each
+  group of areas (below). A folder holds the screens of its area (`signin.rs`,
+  `channels.rs`, `call/`, `settings/` and so on; [the Rune window](rune.md#how-its-built)
+  lists them), `area/` (one file for each area that keeps state of its own, each
+  hooking itself in with free functions: `escape`, `sync` after the backend's
+  events and `overlays` over the workspace; the state is in the kit's `ui/areas/`)
+  and `chrome/` where the group has parts of the composer's and the timeline's
+  chrome. `Window` is the kit's, so a screen's methods of `Window` are traits
+  (`WindowTimes`, `WindowPeek`, ...) imported where they are called;
 - `tests/`: the window run headless.
+
+### The areas' order
+
+The eight folders of `areas/` form a DAG: a module imports the kit
+(`icebreak_rune_kit`) and the groups before its own in this list, never one after
+it and never the crate's own `view`, `window`, `area` or `desktop` (they are the
+top; `areas/mod.rs` says it too). The groups are cut out of `icebreak-rune`
+into crates of their own along these lines, so a call upward goes through the
+kit's `hooks.rs`, or through state: the caller sets what opens the screen.
+
+| Group (`areas/`) | What is in it | Names |
+|---|---|---|
+| `plugins_ui` | the plugin system's screens: slots, tree, toasts, tabs, the look and the `plugin_*` calls | kit |
+| `people` | profiles, friends, the member list, requests, the status, the person's, place and activity menus (`menu/`) | `plugins_ui` |
+| `calls` | the call (`call/`), the dock, video, playback and voice messages | `plugins_ui` |
+| `server_admin` | server and channel settings, the server dialogs, boosts, onboarding | `people` |
+| `settings` | Settings, signing in, accounts, MFA, and what Settings changes on the desktop: keybinds, autostart, updates, the `discord:` links | `plugins_ui`, `people`, `calls` |
+| `composer` | the composer, the pickers, slash commands, the link dialogs, forwarding, new threads | `plugins_ui` |
+| `nav` | the rail, the sidebar, the inbox, the switcher, Browse, Discover, peeking, the plugin column and folds | `plugins_ui`, `people`, `calls`, `server_admin`, `settings` |
+| `timeline` | the conversation, its header, messages, reactions, forum, search and side panels | all of the above |
 
 The root crate's `src/` holds `main.rs` and a module for each part of the
 desktop that Rune doesn't give (`desktop.rs` hands them to the window as a
 `icebreak_core::desktop::Desktop`).
 
 Keep each file under 600 lines (`AGENTS.md`): an area grows into a folder of
-modules, as `view/` has.
+modules, as the groups of `areas/` have.
 
 ## Adding a screen
 
@@ -112,7 +138,9 @@ A dialog, menu or panel opened over the window takes these:
    in the area's `Ui` (`ui/*.rs` in the kit), or a field of `Window` when it is the
    window's alone. A `TextEdit` holds a field's text.
 2. **View.** A free function of `&Window` and its state in its own file under
-   `view/`, built from the kit's `widgets.rs` (`modal_card` for a dialog that is a
+   its group in `areas/` (the one that names only the groups it needs: a call
+   to a screen of a later group goes through the kit's `hooks.rs`, or the
+   caller sets the state that opens it), built from the kit's `widgets.rs` (`modal_card` for a dialog that is a
    page on a phone) with the colours and sizes of `w.look`, never a literal.
    Every button, row and field has a stable `.key(..)`, such as `rail/discord:1400000000000000100`.
    Words go through `tr`, so the translations find them

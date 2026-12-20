@@ -125,7 +125,7 @@ async fn worker(
                 }
                 state.disconnected();
             }
-            Voice::Devices => match icebreak_media::voice_choice::devices(&mut state) {
+            Voice::Devices => match icebreak_media::voice_devices::devices(&mut state) {
                 Ok(()) => state.error = None,
                 Err(error) => state.error = Some(error.to_string()),
             },

@@ -8,9 +8,11 @@ use crate::tests::{press, preview};
 fn open_form(runtime: &mut rune::Runtime<crate::window::Window>) {
     let state = &mut runtime.state.client.app.state;
     let room = state.selected.clone().expect("a room");
-    let mut form = NewThread::default();
-    form.room = room;
-    form.can_private = true;
+    let form = NewThread {
+        room,
+        can_private: true,
+        ..NewThread::default()
+    };
     state.new_thread = Some(form);
     settle(runtime);
 }

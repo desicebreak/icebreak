@@ -3,7 +3,6 @@
 //! About, About's buttons, and the window ending once an update is ready.
 
 use crate::desktop::WindowDesktop;
-use crate::view::settings::WindowSettings;
 use std::{
     path::Path,
     sync::{Arc, Mutex},
@@ -19,10 +18,9 @@ use icebreak_core::{
 
 use super::{press, preview};
 use crate::{
+    areas::settings::{settings::Section, updates, updates::Exit},
     desktop::Around,
     prefs::Prefs,
-    updates::{self, Exit},
-    view::settings::Section,
     window::Window,
 };
 

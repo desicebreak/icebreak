@@ -4035,6 +4035,8 @@ dependencies = [
  "futures-util",
  "icebreak-audio",
  "icebreak-discord",
+ "icebreak-discord-text",
+ "icebreak-discord-voice",
  "icebreak-matrix",
  "icebreak-media",
  "icebreak-model",
@@ -4046,7 +4048,6 @@ dependencies = [
  "image",
  "libc",
  "livekit",
- "memmap2",
  "png",
  "rand 0.10.5",
  "rmp-serde",
@@ -4094,6 +4095,7 @@ dependencies = [
  "getrandom 0.4.4",
  "icebreak-discord-proto",
  "icebreak-discord-voice-net",
+ "icebreak-model",
  "keyring",
  "libc",
  "rand 0.10.5",
@@ -4121,6 +4123,7 @@ dependencies = [
  "base64 0.23.1",
  "chrono",
  "iana-time-zone",
+ "icebreak-model",
  "rand 0.10.5",
  "reqwest 0.13.5",
  "rustls",
@@ -4131,6 +4134,56 @@ dependencies = [
  "tokio-tungstenite 0.26.2",
  "tracing",
  "url",
+]
+
+[[package]]
+name = "icebreak-discord-text"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64 0.23.1",
+ "chrono",
+ "futures-util",
+ "icebreak-discord-api",
+ "icebreak-discord-proto",
+ "icebreak-discord-voice",
+ "icebreak-discord-voice-net",
+ "icebreak-media",
+ "icebreak-model",
+ "icebreak-plugin-api",
+ "icebreak-plugin-types",
+ "icebreak-protocol",
+ "icebreak-text",
+ "image",
+ "memmap2",
+ "rand 0.10.5",
+ "rustls",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "icebreak-discord-voice"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "icebreak-audio",
+ "icebreak-discord-api",
+ "icebreak-discord-proto",
+ "icebreak-discord-voice-net",
+ "icebreak-media",
+ "icebreak-model",
+ "icebreak-protocol",
+ "livekit",
+ "rand 0.10.5",
+ "rustls",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -4251,11 +4304,11 @@ dependencies = [
  "cc",
  "emojis",
  "futures-util",
- "icebreak-discord",
  "icebreak-text",
  "memmap2",
  "pulldown-cmark",
  "serde",
+ "serde_json",
  "tempfile",
  "tokio",
  "tracing",

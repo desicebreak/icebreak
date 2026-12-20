@@ -27,7 +27,7 @@ use tokio::{
 use icebreak_audio::audio_io::listing::{audio, collect_devices, device_id};
 use icebreak_media::{
     camera::{self, Opening},
-    voice_choice::{Chosen, ShareAudio, devices},
+    voice_devices::{Chosen, ShareAudio, devices},
 };
 use icebreak_model::voice::{CameraPhase, Command, Participant, Phase, State, said};
 
@@ -504,7 +504,7 @@ async fn connected(
                         opening = None;
                         if let Some(filming) = &mut filming {
                             filming.pause();
-                            icebreak_media::voice_choice::trim_after_call();
+                            icebreak_media::voice_devices::trim_after_call();
                         }
                         state.camera_phase = CameraPhase::Off;
                     }

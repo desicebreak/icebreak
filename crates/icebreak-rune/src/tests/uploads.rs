@@ -10,7 +10,8 @@ use icebreak_core::{
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::{press, preview};
-use crate::{view::uploads::Place, window::Window};
+use crate::window::Window;
+use icebreak_rune_kit::uploads::Place;
 
 fn temp_file(name: &str, bytes: &[u8]) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("icebreak-rune-upload-{}", std::process::id()));
