@@ -1,6 +1,7 @@
 //! What this account may do in a Discord server, and how the server notifies
 //! (the behaviour is in the conversation area; this file holds the types)
 
+#[cfg(feature = "discord")]
 use super::*;
 
 /// The Discord server and, for a room id, the channel or category a place

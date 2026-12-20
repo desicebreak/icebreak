@@ -20,10 +20,8 @@ use matrix_rtc_livekit::Call;
 use matrix_rtc_media::{Dimensions, MediaConstraints, MediaStreamKind, VideoDetail};
 use tokio::{sync::Notify, task::JoinHandle};
 
-use crate::{
-    camera::{self, Camera},
-    picture::{Feed, I420},
-};
+use icebreak_media::camera::{self, Camera};
+use icebreak_model::picture::{Feed, I420};
 
 /// The native side of a camera's video source, which copies each picture
 /// into a pooled buffer.

@@ -54,18 +54,37 @@ use tokio::{
     time::Instant,
 };
 
-use crate::{
+use icebreak_media::decoders::{decode_preview, decode_view};
+use icebreak_model::{
     chat::{
-        Attachment, ChatMember, ChatMessage, ChatRoom, ChatServer, Command, Contact, Delivery,
-        Direction, Event, ForwardFailure, History, MAX_MESSAGE_BYTES, MAX_PREVIEW_DOWNLOAD_BYTES,
-        Notification, Picture, Placement, Reaction, Reactor, Reacts, Reply, Role, RoomIndex, Start,
-        decode_preview, decode_view, notification_text, plain_snippet, sort_members,
+        Attachment, ChatMember, ChatMessage, ChatRoom, ChatServer, Contact, Delivery,
+        MAX_MESSAGE_BYTES, MAX_PREVIEW_DOWNLOAD_BYTES, Picture, Placement, Reaction, Reactor,
+        Reacts, Reply, Role, RoomIndex, notification_text, plain_snippet, sort_members,
     },
-    matrix_media,
     network::Network,
-    session::Session,
     voice,
 };
+use icebreak_protocol::chat::{
+    Command, Direction, Event, ForwardFailure, History, Notification, Start,
+};
+
+use crate::{
+    media,
+    session::{Session, SessionLease, SessionSync},
+};
+
+/// The voice worker the chat actor drives: what Matrix asks of it while the
+/// account signs in and out, recovers its keys and checks its trust.
+pub trait VoiceControl {
+    /// Sends `command` to the worker, which says whether it is still running.
+    fn command(&self, command: voice::Command) -> bool;
+    /// Whether a call is joined or joining.
+    fn active(&self) -> bool;
+    /// Waits for the worker to leave its call and end.
+    fn stop(&mut self) -> impl Future<Output = ()>;
+    /// Starts the worker again after `stop`, as after a failed sign-out.
+    fn restart(&mut self, session: SessionLease);
+}
 
 /// Synapse's default upload limit; the send queue holds the whole file in memory.
 const MAX_ATTACHMENT_BYTES: u64 = 50 * 1024 * 1024;
@@ -153,7 +172,7 @@ impl OpenRoom {
 }
 
 /// Restore the saved session or sign in.
-pub(crate) async fn open(root: PathBuf, start: Start) -> anyhow::Result<Session> {
+pub async fn open(root: PathBuf, start: Start) -> anyhow::Result<Session> {
     match start {
         Start::Restore => Session::restore(root).await,
         Start::Login {
@@ -174,7 +193,7 @@ impl Drop for AbortOnDrop {
 }
 
 /// What woke the Matrix side of the chat actor.
-pub(crate) enum Wake {
+pub enum Wake {
     Rooms,
     Members(String),
     Timeline,
@@ -186,7 +205,7 @@ pub(crate) enum Wake {
 
 /// The signed-in Matrix account: sync, the room list, the open room and the
 /// send queue. The chat actor owns it beside Discord and voice.
-pub(crate) struct Matrix {
+pub struct Matrix {
     session: Session,
     client: Client,
     trusted: bool,
@@ -202,7 +221,7 @@ pub(crate) struct Matrix {
     member_handler: EventHandlerHandle,
     media_sender: UnboundedSender<(String, String, Option<Arc<Picture>>)>,
     media: UnboundedReceiver<(String, String, Option<Arc<Picture>>)>,
-    sync: Option<crate::session::SessionSync>,
+    sync: Option<SessionSync>,
     sync_states: Pin<Box<dyn Stream<Item = State> + Send>>,
     open: Option<OpenRoom>,
     updates: Updates,
@@ -212,7 +231,7 @@ pub(crate) struct Matrix {
 }
 
 impl Matrix {
-    pub(crate) async fn connect(session: Session, events: &UnboundedSender<Event>) -> Self {
+    pub async fn connect(session: Session, events: &UnboundedSender<Event>) -> Self {
         let client = session.client.clone();
         let trusted = session.device_is_trusted().await.unwrap_or(false);
         let _ = events.send(Event::Connected {
@@ -308,7 +327,7 @@ impl Matrix {
     }
 
     /// Starts sync, or restarts it after recovery or a retry.
-    pub(crate) async fn restart_sync(&mut self, events: &UnboundedSender<Event>) {
+    pub async fn restart_sync(&mut self, events: &UnboundedSender<Event>) {
         if !std::mem::take(&mut self.restart_sync) {
             return;
         }
@@ -327,7 +346,7 @@ impl Matrix {
     }
 
     /// Waits for the SDK. Cancel safe: the chat actor handles what it returns.
-    pub(crate) async fn wait(&mut self) -> Wake {
+    pub async fn wait(&mut self) -> Wake {
         let retry_at = self.queue_retry;
         tokio::select! {
             Some(_) = self.rooms_changes.recv() => Wake::Rooms,
@@ -343,10 +362,10 @@ impl Matrix {
         }
     }
 
-    pub(crate) async fn handle(
+    pub async fn handle(
         &mut self,
         wake: Wake,
-        voice: &voice::Controller,
+        voice: &impl VoiceControl,
         events: &UnboundedSender<Event>,
     ) {
         let client = &self.client;
@@ -435,10 +454,10 @@ impl Matrix {
 
     /// Carries out a command for a Matrix room or the account. Returns false
     /// once signed out, which ends the chat actor.
-    pub(crate) async fn command(
+    pub async fn command(
         &mut self,
         command: Command,
-        voice: &mut voice::Controller,
+        voice: &mut impl VoiceControl,
         events: &UnboundedSender<Event>,
     ) -> bool {
         let session = &self.session;
@@ -832,7 +851,7 @@ impl Matrix {
                 }
             }
             Command::Recover(key) => {
-                if voice.states.borrow().active() {
+                if voice.active() {
                     let _ = events.send(Event::Error(
                         "Leave voice before recovering this device.".into(),
                     ));
@@ -901,7 +920,7 @@ impl Matrix {
         true
     }
 
-    pub(crate) async fn stop(mut self) {
+    pub async fn stop(mut self) {
         if let Some(service) = self.sync.take() {
             service.stop().await;
         }
@@ -1706,21 +1725,20 @@ async fn view_image(
     };
     let (client, events) = (client.clone(), events.clone());
     open.tasks.spawn(async move {
-        let picture =
-            match matrix_media::content(&client, &source, MAX_PREVIEW_DOWNLOAD_BYTES).await {
-                Ok(data) => tokio::task::spawn_blocking(move || decode_view(&data))
-                    .await
-                    .ok()
-                    .flatten()
-                    .map(Arc::new)
-                    .ok_or("Icebreak can't show this image. Save it to open it elsewhere."),
-                Err(matrix_media::Failed::TooLarge) => {
-                    Err("This image is too large to show here. Save it to open it elsewhere.")
-                }
-                Err(_) => Err(
-                    "Icebreak couldn't download this image. Check your connection and try again.",
-                ),
-            };
+        let picture = match media::content(&client, &source, MAX_PREVIEW_DOWNLOAD_BYTES).await {
+            Ok(data) => tokio::task::spawn_blocking(move || decode_view(&data))
+                .await
+                .ok()
+                .flatten()
+                .map(Arc::new)
+                .ok_or("Icebreak can't show this image. Save it to open it elsewhere."),
+            Err(media::Failed::TooLarge) => {
+                Err("This image is too large to show here. Save it to open it elsewhere.")
+            }
+            Err(_) => {
+                Err("Icebreak couldn't download this image. Check your connection and try again.")
+            }
+        };
         let _ = events.send(Event::Image {
             request,
             room,
@@ -1750,14 +1768,14 @@ async fn save_attachment(
         .and_then(attachment_source)
         .map(|(source, _)| source)
         .ok_or("This file is no longer available.")?;
-    matrix_media::save(client, &source, MAX_SAVE_BYTES, path)
+    media::save(client, &source, MAX_SAVE_BYTES, path)
         .await
         .map_err(|failed| match failed {
-            matrix_media::Failed::TooLarge => "This file is larger than Icebreak saves.",
-            matrix_media::Failed::Write => {
+            media::Failed::TooLarge => "This file is larger than Icebreak saves.",
+            media::Failed::Write => {
                 "Icebreak could not write the file there. Choose another folder."
             }
-            matrix_media::Failed::Download | matrix_media::Failed::Decrypt => {
+            media::Failed::Download | media::Failed::Decrypt => {
                 "Icebreak could not download or decrypt this file. Check your connection and retry."
             }
         })
@@ -1968,7 +1986,7 @@ async fn publish_timeline(
                                 let picture = if too_large {
                                     None
                                 } else {
-                                    match matrix_media::content(
+                                    match media::content(
                                         &client,
                                         &source,
                                         MAX_PREVIEW_DOWNLOAD_BYTES,
@@ -2158,7 +2176,7 @@ async fn publish_timeline(
             && matches!(content.kind, MsgLikeKind::Message(_))
             && event.event_id().is_some();
         let seconds: u64 = event.timestamp().as_secs().into();
-        message.time = crate::clock::time(seconds);
+        message.time = icebreak_text::clock::time(seconds);
         message.timestamp = seconds;
         messages.push(Arc::new(message));
     }
@@ -2182,18 +2200,13 @@ async fn publish_timeline(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::chat::{PREVIEW_HEIGHT, PREVIEW_WIDTH};
+    use crate::live_fixtures::{HOMESERVER, encrypted_room, register};
+    use icebreak_model::chat::{PREVIEW_HEIGHT, PREVIEW_WIDTH};
     use matrix_sdk::ruma::{
-        api::client::{
-            account::register,
-            room::{create_room, get_room_event},
-            uiaa::{AuthData, Dummy},
-        },
+        api::client::room::{create_room, get_room_event},
         events::room::message::RoomMessageEventContent,
         serde::Raw,
     };
-
-    const HOMESERVER: &str = "http://localhost:18008";
 
     #[test]
     fn mentions_are_the_people_linked() {
@@ -2233,35 +2246,6 @@ mod tests {
             _ => None,
         })
         .await
-    }
-
-    async fn register() -> String {
-        let account = format!("icebreak_chat_{}", uuid::Uuid::new_v4().simple());
-        let registration = Client::builder()
-            .homeserver_url(HOMESERVER)
-            .build()
-            .await
-            .unwrap();
-        let mut request = register::v3::Request::new();
-        request.username = Some(account.clone());
-        request.password = Some("talk-test-only".into());
-        request.inhibit_login = true;
-        request.auth = Some(AuthData::Dummy(Dummy::new()));
-        registration.send(request).await.unwrap();
-        account
-    }
-
-    async fn encrypted_room(session: &Session, name: &str) -> OwnedRoomId {
-        let mut request = create_room::v3::Request::new();
-        request.name = Some(name.into());
-        request.initial_state = vec![Raw::from_json_string(serde_json::json!({"type":"m.room.encryption","state_key":"","content":{"algorithm":"m.megolm.v1.aes-sha2"}}).to_string()).unwrap()];
-        session
-            .client
-            .create_room(request)
-            .await
-            .unwrap()
-            .room_id()
-            .to_owned()
     }
 
     async fn opened(session: &Session, id: &OwnedRoomId) -> OpenRoom {
@@ -2314,7 +2298,7 @@ mod tests {
     ) {
         let (commands, receiver) = tokio::sync::mpsc::unbounded_channel();
         let (sender, mut events) = tokio::sync::mpsc::unbounded_channel();
-        let actor = tokio::spawn(crate::chat::run(
+        let actor = tokio::spawn(crate::test_support::run(
             root.to_owned(),
             Start::Restore,
             receiver,
@@ -2392,8 +2376,8 @@ mod tests {
     #[ignore = "requires scripts/test-stack up; creates disposable accounts"]
     fn encrypted_chat_restore_send_retry_and_security_gates() {
         let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-        crate::logging::init();
-        let runtime = crate::runtime::BackgroundRuntime::new().unwrap();
+        crate::test_support::logging();
+        let runtime = icebreak_protocol::runtime::BackgroundRuntime::new().unwrap();
         runtime.block_on(async {
             let root = tempfile::tempdir().unwrap();
             let account = register().await;
@@ -2638,8 +2622,8 @@ mod tests {
     #[ignore = "requires scripts/test-stack up; creates disposable accounts"]
     fn opening_a_room_shows_messages_missed_while_it_was_closed() {
         let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-        crate::logging::init();
-        let runtime = crate::runtime::BackgroundRuntime::new().unwrap();
+        crate::test_support::logging();
+        let runtime = icebreak_protocol::runtime::BackgroundRuntime::new().unwrap();
         runtime.block_on(async {
             let root = tempfile::tempdir().unwrap();
             let data = root.path().join("alice");
@@ -2763,8 +2747,8 @@ mod tests {
     #[ignore = "requires scripts/test-stack up; creates disposable accounts"]
     fn jumping_shows_the_messages_around_one_until_newer_pages_reach_the_present() {
         let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-        crate::logging::init();
-        let runtime = crate::runtime::BackgroundRuntime::new().unwrap();
+        crate::test_support::logging();
+        let runtime = icebreak_protocol::runtime::BackgroundRuntime::new().unwrap();
         runtime.block_on(async {
             let root = tempfile::tempdir().unwrap();
             let data = root.path().join("alice");
@@ -2908,135 +2892,12 @@ mod tests {
         });
     }
 
-    /// Opening a Discord channel closes the Matrix room that was open, so
-    /// that room's new messages stay unread. Run it with the fake Discord:
-    /// `bun testing/fake_discord.ts --port 18400` and
-    /// `ICEBREAK_DISCORD_TEST_SERVER=http://127.0.0.1:18400`.
-    #[cfg(feature = "discord")]
-    #[test]
-    #[ignore = "requires scripts/test-stack up and testing/fake_discord.ts; creates disposable accounts"]
-    fn opening_a_discord_channel_leaves_the_matrix_room_unread() {
-        assert!(
-            icebreak_discord::client::test_server().is_some(),
-            "set ICEBREAK_DISCORD_TEST_SERVER to the fake Discord"
-        );
-        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-        crate::logging::init();
-        let runtime = crate::runtime::BackgroundRuntime::new().unwrap();
-        runtime.block_on(async {
-            let root = tempfile::tempdir().unwrap();
-            let data = root.path().join("alice");
-            let alice = Session::login(
-                data.clone(),
-                HOMESERVER,
-                &register().await,
-                "talk-test-only",
-            )
-            .await
-            .unwrap();
-            let bob = Session::login(
-                root.path().join("bob"),
-                HOMESERVER,
-                &register().await,
-                "talk-test-only",
-            )
-            .await
-            .unwrap();
-            alice.synchronize().await.unwrap();
-            bob.synchronize().await.unwrap();
-            let encrypted = encrypted_room(&alice, "Left for Discord").await;
-            alice
-                .client
-                .get_room(&encrypted)
-                .unwrap()
-                .invite_user_by_id(bob.client.user_id().unwrap())
-                .await
-                .unwrap();
-            bob.client.join_room_by_id(&encrypted).await.unwrap();
-            alice.synchronize().await.unwrap();
-            drop(alice);
-            let (commands, mut events, actor) = start(&data).await;
-            receive(&mut events, |event| match event {
-                Event::Sync(true) => Some(()),
-                _ => None,
-            })
-            .await;
-            commands.send(Command::Open(encrypted.to_string())).unwrap();
-            timeline_where(&mut events, |_| true).await;
-            receive(&mut events, |event| match event {
-                Event::Discord(snapshot)
-                    if snapshot.status == icebreak_discord::service::Status::Online =>
-                {
-                    Some(())
-                }
-                _ => None,
-            })
-            .await;
-            // The fake's #general.
-            let general = crate::discord::room_id("1400000000000000100", "1400000000000000102");
-            commands.send(Command::Open(general.clone())).unwrap();
-            receive(&mut events, |event| match event {
-                Event::Timeline { room, .. } if room == general => Some(()),
-                Event::RoomError { message, .. } => panic!("{message}"),
-                _ => None,
-            })
-            .await;
-
-            bob.synchronize().await.unwrap();
-            bob.client
-                .get_room(&encrypted)
-                .unwrap()
-                .send(
-                    RoomMessageEventContentWithoutRelation::text_plain("while on Discord")
-                        .with_relation(None),
-                )
-                .await
-                .unwrap();
-            let unread = |index: &RoomIndex| {
-                index
-                    .rooms
-                    .iter()
-                    .find(|room| room.id == encrypted.as_str())
-                    .map(|room| room.unread)
-            };
-            // A room still open would show the message, then read it.
-            let shown = "the closed Matrix room showed a new message";
-            receive(&mut events, |event| match event {
-                Event::Rooms(index) if unread(&index) > Some(0) => Some(()),
-                Event::Timeline { room, .. } if room == encrypted.as_str() => panic!("{shown}"),
-                _ => None,
-            })
-            .await;
-            let settle = tokio::time::sleep(Duration::from_secs(3));
-            tokio::pin!(settle);
-            loop {
-                tokio::select! {
-                    () = &mut settle => break,
-                    event = events.recv() => match event.expect("the chat actor stopped") {
-                        Event::Timeline { room, .. } if room == encrypted.as_str() => {
-                            panic!("{shown}")
-                        }
-                        Event::Rooms(index) if unread(&index) == Some(0) => {
-                            panic!("the closed Matrix room was marked read")
-                        }
-                        _ => {}
-                    },
-                }
-            }
-            drop(commands);
-            tokio::time::timeout(Duration::from_secs(10), actor)
-                .await
-                .unwrap()
-                .unwrap();
-        });
-    }
-
     #[test]
     #[ignore = "requires scripts/test-stack up; creates disposable accounts"]
     fn markdown_replies_reactions_edits_attachments_and_drafts() {
         let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-        crate::logging::init();
-        let runtime = crate::runtime::BackgroundRuntime::new().unwrap();
+        crate::test_support::logging();
+        let runtime = icebreak_protocol::runtime::BackgroundRuntime::new().unwrap();
         runtime.block_on(async {
             let root = tempfile::tempdir().unwrap();
             let data = root.path().join("alice");
@@ -3486,8 +3347,8 @@ mod tests {
     #[ignore = "requires scripts/test-stack up; creates disposable accounts"]
     fn offline_messages_wait_survive_restart_and_send_once() {
         let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-        crate::logging::init();
-        let runtime = crate::runtime::BackgroundRuntime::new().unwrap();
+        crate::test_support::logging();
+        let runtime = icebreak_protocol::runtime::BackgroundRuntime::new().unwrap();
         runtime.block_on(async {
             let root = tempfile::tempdir().unwrap();
             let data = root.path().join("alice");
@@ -3652,7 +3513,7 @@ mod tests {
         let manifest: serde_json::Value =
             serde_json::from_slice(&std::fs::read(root.join("rooms.json")).unwrap()).unwrap();
         let room = manifest["text"].as_str().unwrap().to_owned();
-        let runtime = crate::runtime::BackgroundRuntime::new().unwrap();
+        let runtime = icebreak_protocol::runtime::BackgroundRuntime::new().unwrap();
         runtime.block_on(async {
             let (commands, mut events, actor) = start(&root.join("bob")).await;
             receive(&mut events, |event| match event {

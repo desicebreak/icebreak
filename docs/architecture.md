@@ -52,6 +52,15 @@ provider and log through `stream_worker::set_host`; core's `stream_worker.rs`
 supplies them.
 `voice_devices` in the same crate is what every network's calls share: the device lists, the
 choices kept in `devices.toml` and sharing a window's sound.
+[`crates/icebreak-matrix`](../crates/icebreak-matrix) is Matrix: sign-in and the session store,
+encrypted rooms and their timelines (`chat.rs`), and MatrixRTC calls over LiveKit
+(`voice.rs`, `calls.rs`, `video.rs`), with the Matrix SDK, the MatrixRTC crates and
+the LiveKit bindings they sit on, so no other crate waits for them. It sits above
+the model, protocol, audio and media crates. The chat actor in core drives it
+through `chat::Matrix` and gives it the voice worker as a `chat::VoiceControl`;
+core re-exports `calls`, `experiment`, `session` and `voice_demo` at their old
+paths. `live_fixtures.rs` makes the disposable accounts and rooms the live tests
+need, here and in core.
 [`crates/icebreak-themes`](../crates/icebreak-themes) holds the themes: the window's
 colours as data, themes as packages and the template `icebreak theme new`
 writes. It builds on core, which does not name it; the window reaches it as
@@ -160,7 +169,7 @@ Plugins, behind the `plugins` feature, are the plugin system's own half in
 drawing them; see [plugins](plugins/README.md).
 
 Two experiments stay in the tree: `experiment.rs` behind `--call-experiment`
-and `voice_demo.rs` behind `--voice-demo`, both in icebreak-core and
+and `voice_demo.rs` behind `--voice-demo`, both in icebreak-matrix and
 dispatched from `src/main.rs`.
 
 ## Shared application behavior
@@ -263,7 +272,7 @@ A visible change usually touches each of these steps:
    network its room id names, or to voice. `voice/types.rs` holds what a call is
    made of and `voice/runner.rs` drives one; `audio_io/listing.rs` lists the
    audio devices. Matrix lives
-   in `matrix_chat.rs` and `matrix_voice.rs` under `crates/icebreak-core/src/`; Discord in
+   in `crates/icebreak-matrix` (`chat.rs`, `voice.rs`); Discord in
    `discord.rs`, `discord_text.rs` with its modules in `discord_text/` and
    `discord_link.rs`, in `crates/icebreak-discord-text/src/`, and `discord_voice.rs`,
    `discord_audio.rs` and `discord_video.rs`, in `crates/icebreak-discord-voice/src/`. The Discord protocol itself is in

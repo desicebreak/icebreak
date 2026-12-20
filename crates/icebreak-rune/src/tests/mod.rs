@@ -35,6 +35,8 @@ mod messages;
 mod mobile_nav;
 mod mobile_pages;
 mod mobile_settings;
+// The Matrix build asks for a Matrix ID first, with no token field.
+#[cfg(not(feature = "matrix"))]
 mod mobile_signin;
 mod peek;
 mod people;
@@ -206,6 +208,7 @@ fn another_room_shows_its_own_draft() {
 }
 
 #[test]
+#[cfg(not(feature = "matrix"))]
 fn entering_preview_discards_the_pasted_token() {
     let mut runtime = signed_out();
     press(&mut runtime, "signin/use-token");

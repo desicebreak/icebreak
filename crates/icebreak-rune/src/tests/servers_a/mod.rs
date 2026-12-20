@@ -3,6 +3,8 @@
 
 mod dialogs;
 mod discover;
+// The Matrix build asks for a Matrix ID first, with no token field.
+#[cfg(not(feature = "matrix"))]
 mod signin;
 mod threads;
 

@@ -23,13 +23,13 @@ pub struct Session {
 }
 
 /// Keep the process lock alive wherever a background consumer owns the client.
-pub(crate) struct SessionLease {
+pub struct SessionLease {
     pub client: Client,
     _store: Arc<SessionStore>,
 }
 
 impl Session {
-    pub(crate) fn lease(&self) -> SessionLease {
+    pub fn lease(&self) -> SessionLease {
         SessionLease {
             client: self.client.clone(),
             _store: self.store.clone(),

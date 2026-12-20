@@ -8,11 +8,12 @@ use std::{
 use anyhow::{Context, Result};
 #[cfg(feature = "discord")]
 use icebreak_discord::service::Discord;
+#[cfg(feature = "matrix")]
+use icebreak_matrix::session::SessionLease;
+
 use tokio::sync::{mpsc, watch};
 
 use super::{Chosen, Command, Phase, ShareAudio, State, devices, said, trim_after_call};
-#[cfg(feature = "matrix")]
-use crate::session::SessionLease;
 
 /// The networks whose voice channels can be joined, one call at a time.
 pub(crate) struct Calls {
@@ -37,16 +38,6 @@ pub struct Controller {
 }
 
 impl Controller {
-    #[cfg(all(test, feature = "matrix", target_os = "linux"))]
-    pub(crate) fn start(session: SessionLease) -> Result<Self> {
-        let calls = Calls {
-            session,
-            #[cfg(feature = "discord")]
-            discord: watch::channel(None).1,
-        };
-        Self::start_remembering(calls, None)
-    }
-
     /// Starts with the devices chosen earlier on this machine, and saves each
     /// new choice to `devices`, a file that never leaves it.
     pub(crate) fn start_remembering(calls: Calls, devices: Option<PathBuf>) -> Result<Self> {
@@ -124,6 +115,25 @@ impl Controller {
     }
 }
 
+#[cfg(feature = "matrix")]
+impl icebreak_matrix::chat::VoiceControl for Controller {
+    fn command(&self, command: Command) -> bool {
+        Self::command(self, command)
+    }
+
+    fn active(&self) -> bool {
+        self.states.borrow().active()
+    }
+
+    async fn stop(&mut self) {
+        Self::stop(self).await;
+    }
+
+    fn restart(&mut self, session: SessionLease) {
+        Self::restart(self, session);
+    }
+}
+
 impl Drop for Controller {
     fn drop(&mut self) {
         self.commands.take();
@@ -190,7 +200,7 @@ async fn worker(
                 Chosen::write(remembered.as_deref(), &state);
             }
             #[cfg(feature = "matrix")]
-            Command::LeaveStale => crate::matrix_voice::leave_stale(&calls.session).await,
+            Command::LeaveStale => icebreak_matrix::voice::leave_stale(&calls.session).await,
             _ => {}
         }
         snapshots.send_replace(state.clone());
@@ -224,8 +234,15 @@ async fn join(
         };
     }
     #[cfg(feature = "matrix")]
-    return crate::matrix_voice::call(&calls.session, id, state, commands, snapshots, remembered)
-        .await;
+    return icebreak_matrix::voice::call(
+        &calls.session,
+        id,
+        state,
+        commands,
+        snapshots,
+        remembered,
+    )
+    .await;
     #[cfg(not(feature = "matrix"))]
     Err(anyhow::anyhow!(
         "This build of Icebreak has no Matrix voice."

@@ -1,6 +1,7 @@
 //! The emoji and stickers this account may use, where, and the ones it uses most.
 
 use super::pictures::visible_range;
+#[cfg(feature = "discord")]
 use crate::application::conversation::prelude::*;
 use crate::application::state::prelude::*;
 

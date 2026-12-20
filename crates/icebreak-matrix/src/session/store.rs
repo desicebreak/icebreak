@@ -10,7 +10,7 @@ use matrix_sdk::authentication::matrix::MatrixSession;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::i18n::later;
+use icebreak_text::i18n::later;
 
 const SERVICE: &str = "io.github.desicebreak.Icebreak";
 
@@ -88,7 +88,7 @@ impl SessionStore {
         }
         if matches!(active.storage, SecretStorage::Keyring) {
             // Logins saved before the rename move to Icebreak's own entries.
-            use crate::legacy::matrix_keyring::{Kind, carry};
+            use crate::legacy::{Kind, carry};
             carry(SERVICE, &active.id.to_string(), Kind::Secret);
             carry(SERVICE, &format!("{}-store-key", active.id), Kind::Password);
         }

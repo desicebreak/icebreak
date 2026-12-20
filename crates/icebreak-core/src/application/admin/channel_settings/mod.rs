@@ -6,11 +6,13 @@
 //! bar, as server settings do. See "Channel settings" in docs/discord/server-settings.md.
 
 use crate::application::admin::prelude::*;
+#[cfg(feature = "discord")]
+use crate::application::state::channel_settings::MANAGE_ROLES;
 use crate::application::state::channel_settings::overwrites::{
     OverwriteConfirm, OverwriteRules, Overwrites,
 };
 use crate::application::state::channel_settings::{
-    CONNECT, ChannelInput, ChannelSection, ChannelSettingsScreen, MANAGE_ROLES, VIEW_CHANNEL,
+    CONNECT, ChannelInput, ChannelSection, ChannelSettingsScreen, VIEW_CHANNEL,
 };
 use crate::application::*;
 use crate::chat::{

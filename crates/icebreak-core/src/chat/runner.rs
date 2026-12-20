@@ -4,7 +4,9 @@ use std::path::PathBuf;
 
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
-use crate::{network::Network, voice};
+#[cfg(feature = "discord")]
+use crate::network::Network;
+use crate::voice;
 
 use icebreak_protocol::chat::*;
 
@@ -35,7 +37,7 @@ enum Wake {
     Command(Option<Command>),
     Voice(bool),
     #[cfg(feature = "matrix")]
-    Matrix(crate::matrix_chat::Wake),
+    Matrix(icebreak_matrix::chat::Wake),
     #[cfg(feature = "discord")]
     Discord(crate::discord_text::Wake),
 }
@@ -48,7 +50,7 @@ pub async fn run(
 ) {
     let remembered = root.join(voice::DEVICES);
     #[cfg(feature = "matrix")]
-    let session = match crate::matrix_chat::open(root, start).await {
+    let session = match icebreak_matrix::chat::open(root, start).await {
         Ok(session) => session,
         Err(error) => {
             let _ = events.send(Event::Error(error.to_string()));
@@ -102,7 +104,7 @@ pub async fn run(
         return;
     };
     #[cfg(feature = "matrix")]
-    let mut matrix = crate::matrix_chat::Matrix::connect(session, &events).await;
+    let mut matrix = icebreak_matrix::chat::Matrix::connect(session, &events).await;
     #[cfg(feature = "discord")]
     if let Some(error) = &discord_error {
         let _ = events.send(Event::Error(error.clone()));
