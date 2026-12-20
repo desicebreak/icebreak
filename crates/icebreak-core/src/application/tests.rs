@@ -329,6 +329,8 @@ mod onboarding;
 mod ownership;
 #[cfg(feature = "discord")]
 mod people;
+#[cfg(feature = "discord")]
+mod permission_sets;
 mod pickers;
 #[cfg(all(feature = "plugins", feature = "discord"))]
 mod plugins_calls;
