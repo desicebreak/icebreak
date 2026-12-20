@@ -3,7 +3,6 @@
 //! interested, or no longer interested, waits for the click, as joining
 //! a server by an invite does.
 
-use crate::application::account::prelude::*;
 use crate::application::state::scheduled_event::*;
 use crate::application::*;
 use crate::chat::EventPreview;

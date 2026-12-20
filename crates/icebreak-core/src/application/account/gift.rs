@@ -5,7 +5,6 @@
 //! Discord can redeem, one that needs a payment source or is from a
 //! promotion, offers its link in the browser instead.
 
-use crate::application::account::prelude::*;
 use crate::application::state::gift::*;
 use crate::application::*;
 use crate::chat::GiftPreview;

@@ -7,7 +7,7 @@
 use crate::application::expressions::prelude::*;
 use crate::application::state::reactions::*;
 use crate::application::*;
-use crate::chat::{Permission, PollAnswer, Reactor};
+use crate::chat::{Permission, Reactor};
 
 #[doc(hidden)]
 pub trait ReactionsActions {

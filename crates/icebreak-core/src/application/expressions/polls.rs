@@ -5,7 +5,7 @@
 use crate::application::expressions::prelude::*;
 use crate::application::state::polls::*;
 use crate::application::*;
-use crate::chat::{NewPoll, NewPollAnswer, Permission};
+use crate::chat::Permission;
 
 /// What the window asks of this area.
 pub trait PollsQueries {

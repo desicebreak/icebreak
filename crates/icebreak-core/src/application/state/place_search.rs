@@ -1,8 +1,8 @@
 //! Places to go, searched as Discord's clients search them: where a
 //! (the behaviour is in the conversation area; this file holds the types)
 
-use super::{AppState, Application, Effect, PlacesUsed};
-use crate::chat::{ChatRoom, ChatServer, Command, DiscordCommand, PlaceUses};
+use super::{AppState, PlacesUsed};
+use crate::chat::{ChatRoom, ChatServer, PlaceUses};
 use crate::discord;
 use crate::network::Network;
 use std::{cell::OnceCell, collections::HashMap, sync::Arc};

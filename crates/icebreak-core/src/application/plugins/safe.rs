@@ -16,12 +16,14 @@ use super::PluginsHelpers;
 use super::{Effect, News};
 use crate::application::plugins::prelude::*;
 use crate::application::state::plugins::safe::CrashAnswer;
-use crate::plugins::safe_mode::{self, AllOff, Kept};
+#[cfg(test)]
+use crate::plugins::safe_mode::Kept;
+use crate::plugins::safe_mode::{self, AllOff};
 use crate::plugins::state::Notice;
 use crate::plugins::store::Store;
 use icebreak_plugin_api::PluginId;
 use icebreak_plugin_api::message::PluginStatus;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 #[doc(hidden)]
 pub trait PluginsSafeActions {

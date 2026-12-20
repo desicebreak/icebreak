@@ -2,7 +2,6 @@
 //! (the behaviour is in the conversation area; this file holds the types)
 
 use super::*;
-use crate::chat::ForumTag;
 
 /// The longest title a post may have, in characters, as Discord's client
 /// allows.

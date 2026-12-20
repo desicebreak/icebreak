@@ -1,24 +1,14 @@
 //! The application's side of the plugin system: what the interface asks the
 //! (the behaviour is in the plugins area; this file holds the types)
 
-use super::{Action as AppAction, Application, Compose, Effect as AppEffect, prelude::*};
-use crate::chat::Command;
-use crate::chat::Event;
-use crate::network::Network;
-use crate::plugins::PluginState;
-use crate::plugins::state::{Notice, PreSend};
+use crate::plugins::state::Notice;
 pub use account::{ActivityShown, RecordingShown};
 use icebreak_plugin_api::PluginId;
-use icebreak_plugin_api::call::{CommandInvocation, HostReturn, ReactionCount};
-use icebreak_plugin_api::event::{EventEnvelope, EventKind, Network as PluginNetwork, RoomView};
-use icebreak_plugin_api::hook::{AttachmentPending, Draft, LockedEmoji, LockedSticker};
-use icebreak_plugin_api::manifest::{CommandDecl, OptionKind};
+use icebreak_plugin_api::call::CommandInvocation;
+use icebreak_plugin_api::event::EventEnvelope;
 use icebreak_plugin_api::message::PluginStatus;
 pub use safe::{CrashAnswer, SafeState};
-use serde_json::Value;
-use std::path::Path;
 use std::sync::Arc;
-use tokio::sync::mpsc::UnboundedSender;
 
 pub mod account;
 pub mod calls;

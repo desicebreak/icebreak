@@ -481,3 +481,27 @@ impl AppState {
 pub fn unread(room: &ChatRoom) -> bool {
     room.unread > 0 || room.mentions > 0
 }
+
+/// A link to a room or server that its network's apps open: Discord's own,
+/// or matrix.to's, through the server a Matrix id names when it names one.
+pub fn network_link(id: &str) -> String {
+    match id.strip_prefix(discord::PREFIX) {
+        Some(discord) => format!(
+            "https://discord.com/channels/{}",
+            discord.replacen(':', "/", 1)
+        ),
+        None => match id.split_once(':') {
+            Some((_, server)) => format!("https://matrix.to/#/{id}?via={server}"),
+            None => format!("https://matrix.to/#/{id}"),
+        },
+    }
+}
+
+/// A room's or server's id as its network knows it: a Discord channel's or
+/// server's, or a Matrix room's or Space's.
+pub fn network_id(id: &str) -> &str {
+    match id.strip_prefix(discord::PREFIX) {
+        Some(discord) => discord.rsplit(':').next().unwrap_or(discord),
+        None => id,
+    }
+}

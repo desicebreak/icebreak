@@ -2,8 +2,7 @@
 //! the ones around them and the emoji in use.
 
 use crate::application::conversation::prelude::*;
-use crate::application::*;
-use crate::application::{prelude::*, state::prelude::*};
+use crate::application::state::prelude::*;
 
 /// What the window asks of this area.
 pub trait PicturesQueries {

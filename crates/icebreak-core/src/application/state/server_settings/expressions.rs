@@ -2,10 +2,7 @@
 //! (the behaviour is in the admin area; this file holds the types)
 
 use super::*;
-use crate::chat::{
-    EmojiAction, GuildSettings, PickedPicture, ServerEmoji, ServerSticker, StickerAction,
-    StickerForm,
-};
+use crate::chat::{GuildSettings, PickedPicture, ServerEmoji, ServerSticker, StickerForm};
 
 /// Each kind's emoji slots without boosts, and with `MORE_EMOJI`.
 pub const EMOJI_SLOTS: usize = 50;

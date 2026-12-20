@@ -2,10 +2,18 @@
 //! nothing are notified, and where idle members move, as Discord's client
 //! shows them on that page and saves them with `PATCH /guilds/{id}`.
 
-use crate::application::state::server_settings::engagement::{
-    BOOSTED, EngagementPage, SETUP_TIPS, WELCOME,
-};
-use crate::chat::{GuildSettings, ServerSettingsChange};
+#[cfg(test)]
+use crate::application::state::server_settings::engagement::BOOSTED;
+#[cfg(test)]
+use crate::application::state::server_settings::engagement::EngagementPage;
+#[cfg(test)]
+use crate::application::state::server_settings::engagement::SETUP_TIPS;
+#[cfg(test)]
+use crate::application::state::server_settings::engagement::WELCOME;
+#[cfg(test)]
+use crate::chat::GuildSettings;
+#[cfg(test)]
+use crate::chat::ServerSettingsChange;
 
 #[cfg(test)]
 mod tests {

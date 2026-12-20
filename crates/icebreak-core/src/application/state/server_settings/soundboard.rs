@@ -2,7 +2,7 @@
 //! (the behaviour is in the admin area; this file holds the types)
 
 use super::*;
-use crate::chat::{GuildSettings, PickedSound, ServerSound, SoundAction, SoundForm};
+use crate::chat::{GuildSettings, PickedSound, ServerSound, SoundForm};
 
 /// Soundboard slots by boost tier (levels 0 to 3).
 pub const SOUNDBOARD_SLOTS: [usize; 4] = [8, 24, 36, 48];

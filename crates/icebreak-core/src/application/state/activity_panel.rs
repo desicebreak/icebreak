@@ -1,9 +1,6 @@
 //! When the member list's Activity panel asks for its feed, and for who of it
 //! (the behaviour is in the conversation area; this file holds the types)
 
-use super::*;
-use std::sync::Arc;
-
 /// How long without input counts as idle for the feed, in milliseconds.
 #[cfg(feature = "discord")]
 pub const FEED_IDLE_MS: u64 = 15 * 60 * 1000;

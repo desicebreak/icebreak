@@ -2,7 +2,7 @@
 //! (the behaviour is in the account area; this file holds the types)
 
 use super::*;
-use crate::chat::{InvitePreview, JoinedServer};
+use crate::chat::InvitePreview;
 
 /// Maximum length of a Discord server name, in characters.
 pub const SERVER_NAME_LIMIT: usize = 100;

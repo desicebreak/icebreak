@@ -14,8 +14,7 @@ use crate::application::state::forum::{
 };
 use crate::application::state::threads::ThreadList;
 use crate::application::*;
-use crate::chat::{ForumTag, ListedThread, PostStarter, PostStarters};
-use std::collections::HashMap;
+use crate::chat::{ListedThread, PostStarters};
 
 /// What the window asks of this area.
 pub trait ForumQueries {

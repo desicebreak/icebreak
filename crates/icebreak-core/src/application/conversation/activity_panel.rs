@@ -5,6 +5,7 @@
 //! a feed held.
 
 use crate::application::conversation::prelude::*;
+#[cfg(feature = "discord")]
 use crate::application::state::activity_panel::FEED_IDLE_MS;
 use crate::application::state::activity_panel::FeedAsks;
 use crate::application::*;

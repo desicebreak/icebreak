@@ -2,7 +2,7 @@
 //! (the behaviour is in the admin area; this file holds the types)
 
 use super::*;
-use crate::chat::{InvitesAction, ListedMember, MembersQuery, ServerInvite};
+use crate::chat::MembersQuery;
 
 pub fn members(server: String, query: MembersQuery) -> Effect {
     Effect::Backend(Command::Discord(DiscordCommand::Members { server, query }))

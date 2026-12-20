@@ -9,7 +9,7 @@ pub use actions::*;
 pub use driver::*;
 pub use events::*;
 
-use crate::application::{prelude::*, state::prelude::*};
+use crate::application::prelude::*;
 
 /// Fills the hook tables with this crate's `dispatch`, `apply` and taps. A program calls it once
 /// before it makes an [`Application`]; making one calls it again, which does nothing.
@@ -40,7 +40,7 @@ pub fn install() {
             upload: |app, room, file| app.plugins_upload(room, file),
             picker: |app| app.plugin_picker(),
             picked: |app, kind, key, name, url, inserted| {
-                app.plugins_picked(kind, key, name, url, inserted)
+                app.plugins_picked(kind, key, name, url, inserted);
             },
             send_sticker: |app, room, sticker| app.plugins_send_sticker(room, sticker),
             media_open: |app, kind, item, index| app.plugins_media_open(kind, item, index),

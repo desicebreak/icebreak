@@ -2,8 +2,6 @@
 //! (the behaviour is in the plugins area; this file holds the types)
 
 use super::*;
-use crate::chat::{DiscordCommand, PluginAsk};
-use crate::plugins::state::AppCall;
 
 /// The activity a plugin shows on the account, for the window to say so.
 #[derive(Clone, Debug, PartialEq, Eq)]

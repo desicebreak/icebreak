@@ -2,10 +2,7 @@
 //! (the behaviour is in the admin area; this file holds the types)
 
 use super::*;
-use crate::chat::{
-    ChannelKind, ChannelOverwrite, ChannelSettings, MarkKind, OverwriteChange, Permission,
-    RoleMember,
-};
+use crate::chat::{ChannelKind, ChannelSettings, RoleMember};
 pub use overwrites::{OverwriteConfirm, OverwriteRules, OverwriteState, Overwrites};
 
 pub mod overwrites;

@@ -2,7 +2,6 @@
 //! events of what the person picked.
 
 use super::*;
-use crate::application::plugins::prelude::*;
 
 /// What the window asks of this area.
 pub trait PluginsMoreQueries {

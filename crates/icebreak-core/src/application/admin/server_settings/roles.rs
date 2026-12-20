@@ -6,14 +6,24 @@
 //! deleting a role, and giving it or taking it from members, happen at
 //! once, as in Discord.
 
-use super::*;
-use crate::application::state::server_settings::roles::{
-    PermissionLock, RoleDraft, RoleLock, RoleRules, RoleTab, RolesPage,
-};
-use crate::{
-    application::PictureEdit,
-    chat::{RoleChange, RoleDetail, RoleMember, ServerRoles},
-};
+#[cfg(test)]
+use crate::application::state::server_settings::roles::PermissionLock;
+#[cfg(test)]
+use crate::application::state::server_settings::roles::RoleDraft;
+#[cfg(test)]
+use crate::application::state::server_settings::roles::RoleLock;
+#[cfg(test)]
+use crate::application::state::server_settings::roles::RoleRules;
+#[cfg(test)]
+use crate::application::state::server_settings::roles::RoleTab;
+#[cfg(test)]
+use crate::application::state::server_settings::roles::RolesPage;
+#[cfg(test)]
+use crate::chat::RoleDetail;
+#[cfg(test)]
+use crate::chat::ServerRoles;
+#[cfg(test)]
+use crate::chat::ServerSettingsChange;
 
 #[cfg(test)]
 mod tests {

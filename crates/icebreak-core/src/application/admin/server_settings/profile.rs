@@ -2,12 +2,18 @@
 //! client shows them on that page and saves them with `PATCH
 //! /guilds/{id}/profile`.
 
-use super::*;
-use crate::application::state::server_settings::profile::{NAME_LIMIT, ProfilePage, SettingsText};
-use crate::{
-    application::PictureEdit,
-    chat::{ServerProfile, ServerSettingsChange},
-};
+#[cfg(test)]
+use crate::application::PictureEdit;
+#[cfg(test)]
+use crate::application::state::server_settings::profile::NAME_LIMIT;
+#[cfg(test)]
+use crate::application::state::server_settings::profile::ProfilePage;
+#[cfg(test)]
+use crate::application::state::server_settings::profile::SettingsText;
+#[cfg(test)]
+use crate::chat::ServerProfile;
+#[cfg(test)]
+use crate::chat::ServerSettingsChange;
 
 #[cfg(test)]
 mod tests {

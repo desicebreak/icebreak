@@ -113,7 +113,7 @@ impl Application {
 
     /// Adds "Invite to server" to a person's menu where the admin area allows it.
     pub fn tap_offer_invite(&self, user: &str, choices: &mut Vec<MenuChoice>) {
-        (admin().offer_invite)(self, user, choices)
+        (admin().offer_invite)(self, user, choices);
     }
 
     /// Whether the server's ownership may go to `user`.
@@ -125,16 +125,16 @@ impl Application {
 #[cfg(feature = "plugins")]
 impl Application {
     pub fn tap_plugins_composer(&mut self, room: &str, text: &str) {
-        (plugins().composer)(self, room, text)
+        (plugins().composer)(self, room, text);
     }
     pub fn tap_plugins_typing(&mut self, room: &str) -> bool {
         (plugins().typing)(self, room)
     }
     pub fn tap_plugins_reply_start(&mut self, room: &str, reply: &Compose) {
-        (plugins().reply_start)(self, room, reply)
+        (plugins().reply_start)(self, room, reply);
     }
     pub fn tap_cancel_held_edit(&mut self) {
-        (plugins().cancel_held_edit)(self)
+        (plugins().cancel_held_edit)(self);
     }
     pub fn tap_plugins_edit(&mut self) -> Option<Vec<Effect>> {
         (plugins().edit)(self)
@@ -159,7 +159,7 @@ impl Application {
         url: Option<&str>,
         inserted: bool,
     ) {
-        (plugins().picked)(self, kind, key, name, url, inserted)
+        (plugins().picked)(self, kind, key, name, url, inserted);
     }
     pub fn tap_plugins_send_sticker(
         &mut self,
@@ -169,7 +169,7 @@ impl Application {
         (plugins().send_sticker)(self, room, sticker)
     }
     pub fn tap_plugins_media_open(&mut self, kind: &str, item: &str, index: usize) {
-        (plugins().media_open)(self, kind, item, index)
+        (plugins().media_open)(self, kind, item, index);
     }
     pub fn tap_plugin_media(&self) -> crate::plugins::prefs::MediaOptions {
         (plugins().media)(self)
@@ -181,7 +181,7 @@ impl Application {
         (plugins().hold_leave)(self)
     }
     pub fn tap_plugins_identify(&mut self, room: &str, profile: &mut chat::Profile) {
-        (plugins().identify)(self, room, profile)
+        (plugins().identify)(self, room, profile);
     }
 }
 

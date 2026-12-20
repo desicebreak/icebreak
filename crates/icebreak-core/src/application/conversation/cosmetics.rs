@@ -4,6 +4,7 @@
 //! effect, decoration or tag badge that's off is neither fetched nor
 //! decoded. Nameplates have their own switch, `AppState::hide_nameplates`.
 
+#[cfg(test)]
 use crate::application::state::cosmetics::Cosmetics;
 
 #[cfg(test)]

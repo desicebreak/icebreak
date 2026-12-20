@@ -4,7 +4,13 @@
 //! id, and filters those fetched. A ban opens a dialog with its reason and
 //! Revoke Ban, which takes Ban Members.
 
-use crate::application::state::server_settings::bans::{BANS_BATCH, BANS_PER_PAGE, BansPage};
+#[cfg(test)]
+use crate::application::state::server_settings::bans::BANS_BATCH;
+#[cfg(test)]
+use crate::application::state::server_settings::bans::BANS_PER_PAGE;
+#[cfg(test)]
+use crate::application::state::server_settings::bans::BansPage;
+#[cfg(test)]
 use crate::chat::Ban;
 
 #[cfg(test)]

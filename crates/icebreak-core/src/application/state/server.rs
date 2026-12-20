@@ -2,14 +2,6 @@
 //! (the behaviour is in the conversation area; this file holds the types)
 
 use super::*;
-#[cfg(feature = "discord")]
-use crate::chat::NotifyLevel;
-use crate::chat::{
-    DiscordCommand, NotificationChange, Notifications, Permission, ServerNotifications,
-    ServerPreview, ServerRole, TagServerAnswer,
-};
-#[cfg(feature = "discord")]
-use icebreak_discord::{marked::MarkedServer, notifications::Level, ready::permission};
 
 /// The Discord server and, for a room id, the channel or category a place
 /// names: a server id or a room id.

@@ -1,12 +1,7 @@
 //! Dragging a Discord server's channels and categories to move them in its
 //! (the behaviour is in the admin area; this file holds the types)
 
-use super::*;
 use crate::chat::ChannelPlacement;
-#[cfg(feature = "discord")]
-use crate::chat::Permission;
-#[cfg(feature = "discord")]
-use icebreak_discord::marked::{MarkedChannel, MarkedServer};
 
 /// Where a dragged channel or category lands.
 #[derive(Clone, Debug, PartialEq, Eq)]

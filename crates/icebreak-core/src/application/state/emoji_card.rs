@@ -1,10 +1,7 @@
 //! The cards a click on an emoji in a message's text, or on a message's
 //! (the behaviour is in the conversation area; this file holds the types)
 
-use crate::{
-    application::{AppState, Application, prelude::*},
-    chat::ChatServer,
-};
+use crate::{application::AppState, chat::ChatServer};
 
 /// The link an emoji's glyph opens, then the emoji's code points in lower-case
 /// hexadecimal, such as `1f62d`, or `c/` and a custom emoji's id.

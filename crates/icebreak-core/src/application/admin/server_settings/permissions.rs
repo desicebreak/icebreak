@@ -3,8 +3,8 @@
 //! Discord shows only in some servers say where; those only behind its
 //! experiments, or on servers that sell subscriptions, aren't listed.
 
+#[cfg(test)]
 use crate::application::state::server_settings::permissions::ROLE_PERMISSIONS;
-use crate::i18n::later;
 
 #[cfg(test)]
 mod tests {

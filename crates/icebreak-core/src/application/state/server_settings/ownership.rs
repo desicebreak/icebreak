@@ -1,7 +1,6 @@
 //! Delete Server and Transfer Ownership, as Discord's client offers them to
 //! (the behaviour is in the admin area; this file holds the types)
 
-use super::*;
 use crate::chat::RoleMember;
 
 /// Something done in Delete Server's or Transfer Ownership's dialogs.

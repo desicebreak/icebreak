@@ -6,8 +6,7 @@
 use crate::application::admin::prelude::*;
 use crate::application::state::places::{
     CHANNEL_NAME_LIMIT, CHANNEL_TOPIC_LIMIT, ChannelAsk, ChannelDialog, FIRST_INVITE, HEADER,
-    INVITE_AGES, INVITE_USES, InviteDialog, LeaveDialog, ListedCategory, SLOWMODES,
-    ServerPrivacyDialog,
+    INVITE_AGES, INVITE_USES, InviteDialog, LeaveDialog, SLOWMODES, ServerPrivacyDialog,
 };
 use crate::application::*;
 use crate::chat::{ChannelKind, ChannelSettings, Permission, ServerNotifications};

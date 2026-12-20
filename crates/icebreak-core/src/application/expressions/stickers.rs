@@ -13,7 +13,6 @@
 //! open.
 
 use crate::application::expressions::prelude::*;
-use crate::application::place_search;
 use crate::application::state::stickers::*;
 use crate::application::*;
 use crate::chat::{Permission, PlaceUses, Sticker, StickerCollection};
@@ -199,7 +198,6 @@ impl StickersActions for Application {
             reason = "builds with Discord change it"
         )
     )]
-
     fn prefetch_stickers(&mut self) -> Vec<Effect> {
         let picker = &mut self.state.stickers;
         let mut wanted = vec![];

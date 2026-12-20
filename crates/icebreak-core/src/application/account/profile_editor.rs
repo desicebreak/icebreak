@@ -11,7 +11,7 @@
 use crate::application::account::prelude::*;
 use crate::application::state::profile_editor::*;
 use crate::application::*;
-use crate::chat::{OwnProfile, Permission, PickedPicture, ProfileChange, ProfilePicture, Wishlist};
+use crate::chat::{OwnProfile, Permission, PickedPicture, ProfilePicture, Wishlist};
 
 #[doc(hidden)]
 pub trait ProfileEditorActions {

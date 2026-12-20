@@ -9,10 +9,7 @@ use crate::application::state::server_settings::expressions::{
     EMOJI_NAME_LIMIT, EmojiInput, EmojiPage, ExpressionRules, NO_SLOTS, STICKER_DESCRIPTION_LIMIT,
     STICKER_NAME_LIMIT, STICKER_TAGS_LIMIT, StickerDraft, StickerInput, StickersPage,
 };
-use crate::chat::{
-    EmojiAction, GuildSettings, PickedPicture, ServerEmoji, ServerSticker, StickerAction,
-    StickerForm,
-};
+use crate::chat::{EmojiAction, ServerEmoji, ServerSticker, StickerAction, StickerForm};
 
 /// What the window asks of this area.
 pub trait ServerSettingsExpressionsQueries {

@@ -1,6 +1,5 @@
 //! What each `Action` does: the one `match` that calls into the areas.
 
-use crate::application::*;
 use crate::application::{prelude::*, state::prelude::*};
 
 #[doc(hidden)]

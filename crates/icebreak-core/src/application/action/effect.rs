@@ -1,7 +1,6 @@
 //! `Effect`: what the application asks of the backend, the sound and the window.
 
 use crate::application::state::prelude::*;
-use crate::application::*;
 
 /// A Rich Presence button clicked on someone's activity card: whose it is,
 /// the activity's session and application, by which Discord gives its

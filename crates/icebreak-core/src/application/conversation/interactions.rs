@@ -7,12 +7,15 @@
 use crate::application::conversation::prelude::*;
 use crate::application::state::interactions::{
     CHECKBOX, CHECKBOX_GROUP, FILE_UPLOAD, InteractionModal, MOST_FILES, ModalField, NO_ANSWER,
-    Pending, RADIO_GROUP, SelectChoice, SelectMenu, TEXT_DISPLAY, TEXT_INPUT, UNSUPPORTED, emoji,
-    interaction_nonce, select_kind,
+    Pending, RADIO_GROUP, SelectChoice, SelectMenu, TEXT_INPUT, select_kind,
 };
+#[cfg(test)]
+use crate::application::state::interactions::{TEXT_DISPLAY, UNSUPPORTED, interaction_nonce};
 use crate::application::*;
 use crate::chat::Interaction;
-use serde_json::{Value, json};
+use serde_json::Value;
+#[cfg(test)]
+use serde_json::json;
 
 #[doc(hidden)]
 pub trait InteractionsActions {

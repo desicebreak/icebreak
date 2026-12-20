@@ -1,8 +1,7 @@
 //! Discord polls: making one, as Discord's "Create a Poll" dialog does,
 //! (the behaviour is in the expressions area; this file holds the types)
 
-use super::*;
-use crate::chat::{NewPoll, NewPollAnswer, Permission};
+use crate::chat::{NewPoll, NewPollAnswer};
 
 /// How long a new poll takes votes, in hours, as Discord's dialog offers:
 /// from an hour to two weeks.

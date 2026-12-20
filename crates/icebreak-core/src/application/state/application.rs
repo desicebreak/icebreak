@@ -277,7 +277,7 @@ pub struct Application {
     pub shown: Vec<Shown>,
     /// The addresses Discord gave for people's activities' Rich Presence
     /// buttons, for this account.
-    pub activity_links: profiles::ActivityLinks,
+    pub activity_links: crate::application::state::profiles::ActivityLinks,
 }
 
 pub enum SentDraft {

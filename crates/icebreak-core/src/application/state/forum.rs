@@ -2,7 +2,7 @@
 //! (the behaviour is in the conversation area; this file holds the types)
 
 use super::*;
-use crate::chat::{ForumTag, ListedThread, PostStarter, PostStarters};
+use crate::chat::{ForumTag, ListedThread, PostStarter};
 use std::collections::HashMap;
 use threads::ThreadList;
 

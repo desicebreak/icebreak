@@ -1,14 +1,8 @@
 //! Safe mode, from the application's side: what a start makes of a session
 //! (the behaviour is in the plugins area; this file holds the types)
 
-use super::super::{Application, Effect as AppEffect};
-use super::{Effect, News};
-use crate::plugins::safe_mode::{self, AllOff, Kept};
-use crate::plugins::state::Notice;
-use crate::plugins::store::Store;
-use icebreak_plugin_api::PluginId;
-use icebreak_plugin_api::message::PluginStatus;
-use std::path::{Path, PathBuf};
+use crate::plugins::safe_mode::Kept;
+use std::path::PathBuf;
 
 /// What safe mode holds for this run.
 #[derive(Default)]

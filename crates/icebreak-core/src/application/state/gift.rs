@@ -1,7 +1,6 @@
 //! A Discord gift, such as Nitro, that a clicked gift link opens. The
 //! (the behaviour is in the account area; this file holds the types)
 
-use super::*;
 use crate::chat::GiftPreview;
 
 /// The gift dialog, while it's open.

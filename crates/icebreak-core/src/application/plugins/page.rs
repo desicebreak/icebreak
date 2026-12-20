@@ -24,8 +24,8 @@ use crate::plugins::page::{
 };
 use crate::plugins::spawn;
 use icebreak_plugin_api::PluginId;
-use icebreak_plugin_api::capability::{HostPattern, Permissions};
-use std::sync::{Arc, Weak};
+use icebreak_plugin_api::capability::HostPattern;
+use std::sync::Arc;
 
 /// What the window asks of this area.
 pub trait PluginsPageQueries {

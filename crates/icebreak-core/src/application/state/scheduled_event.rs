@@ -1,7 +1,6 @@
 //! A Discord server's scheduled event that a clicked event link opens.
 //! (the behaviour is in the account area; this file holds the types)
 
-use super::*;
 use crate::chat::EventPreview;
 
 /// The scheduled event dialog, while it's open.

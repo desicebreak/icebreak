@@ -2,7 +2,7 @@
 //! (the behaviour is in the admin area; this file holds the types)
 
 use super::*;
-use crate::chat::{ChannelKind, ChannelSettings, Permission, ServerNotifications};
+use crate::chat::{ChannelKind, ChannelSettings};
 
 /// A Discord category as the channel list heads its channels with it.
 #[derive(Clone, Debug, PartialEq, Eq)]

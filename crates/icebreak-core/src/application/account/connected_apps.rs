@@ -3,11 +3,8 @@
 //! Discord says the links changed. See "Connected Apps" in
 //! docs/discord/people.md.
 
-use crate::application::account::prelude::*;
-use crate::application::state::connected_apps::*;
 use crate::application::*;
-use crate::chat::{AuthorizedApp, ConnectedApps, LinkedAccount};
-use std::collections::HashSet;
+use crate::chat::{ConnectedApps, LinkedAccount};
 
 #[doc(hidden)]
 pub trait ConnectedAppsActions {

@@ -2,8 +2,6 @@
 //! (the behaviour is in the conversation area; this file holds the types)
 
 use super::*;
-#[cfg(feature = "discord")]
-use crate::chat::Permission;
 use crate::chat::{MemberChange, ServerRole};
 
 /// How long [`MenuChoice::Timeout`] times someone out, in seconds, as

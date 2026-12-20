@@ -1,7 +1,6 @@
 //! Peeking at a room's newest messages from the channel list, without
 //! opening it or marking it read.
 
-use crate::application::conversation::prelude::*;
 use crate::application::*;
 
 #[doc(hidden)]

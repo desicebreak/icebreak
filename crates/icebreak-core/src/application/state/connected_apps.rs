@@ -1,8 +1,7 @@
 //! Settings' Connected Apps: the accounts linked to the Discord account and
 //! (the behaviour is in the account area; this file holds the types)
 
-use super::*;
-use crate::chat::{AuthorizedApp, ConnectedApps, LinkedAccount};
+use crate::chat::{AuthorizedApp, LinkedAccount};
 use std::collections::HashSet;
 
 /// What Connected Apps shows.

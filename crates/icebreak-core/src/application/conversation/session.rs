@@ -1,6 +1,5 @@
 //! Signing in, restoring and recovering a session, and signing out.
 
-use crate::application::conversation::prelude::*;
 use crate::application::*;
 
 #[doc(hidden)]

@@ -1,7 +1,6 @@
 //! The inbox's Unreads tab: each listed room's unread messages, asked for
 //! as the tab shows the room, without opening it or marking it read.
 
-use crate::application::conversation::prelude::*;
 use crate::application::*;
 
 #[doc(hidden)]

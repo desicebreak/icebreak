@@ -1,9 +1,8 @@
 //! The sticker picker, as Discord's client has it beside the GIFs and the
 //! (the behaviour is in the expressions area; this file holds the types)
 
-use super::place_search;
 use super::*;
-use crate::chat::{Permission, PlaceUses, Sticker, StickerCollection};
+use crate::chat::{PlaceUses, Sticker, StickerCollection};
 
 /// A picture the picker shows, by its address.
 #[derive(Clone, Debug)]

@@ -2,7 +2,7 @@
 //! (the behaviour is in the account area; this file holds the types)
 
 use super::*;
-use crate::chat::{OwnProfile, Permission, PickedPicture, ProfileChange, ProfilePicture, Wishlist};
+use crate::chat::{OwnProfile, PickedPicture, ProfileChange, ProfilePicture, Wishlist};
 
 /// The longest name, pronouns and bio Discord takes, in characters: a
 /// server nickname and a display name alike.

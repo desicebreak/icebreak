@@ -9,14 +9,22 @@
 //! Forward To lists its rooms as the sidebar does, those whose name holds
 //! the search.
 
-use crate::application::state::place_search::{
-    DAY_MS, FREQUENT_EMOJIS, SAMPLES, frecency, frecency_by, name_score, person_score,
-};
-use crate::application::{AppState, Application, Effect, PlacesUsed};
-use crate::chat::{ChatRoom, ChatServer, Command, DiscordCommand, PlaceUses};
-use crate::discord;
-use crate::network::Network;
-use std::{cell::OnceCell, collections::HashMap, sync::Arc};
+#[cfg(test)]
+use crate::application::PlacesUsed;
+#[cfg(test)]
+use crate::application::state::place_search::DAY_MS;
+#[cfg(test)]
+use crate::application::state::place_search::SAMPLES;
+#[cfg(test)]
+use crate::application::state::place_search::frecency;
+#[cfg(test)]
+use crate::application::state::place_search::name_score;
+#[cfg(test)]
+use crate::application::state::place_search::person_score;
+use crate::application::{Application, Effect};
+#[cfg(test)]
+use crate::chat::PlaceUses;
+use crate::chat::{Command, DiscordCommand};
 
 #[doc(hidden)]
 pub trait PlaceSearchActions {

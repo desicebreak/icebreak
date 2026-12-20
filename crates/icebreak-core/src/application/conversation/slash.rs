@@ -18,7 +18,7 @@ use crate::application::conversation::prelude::*;
 use crate::application::state::slash::{
     ANSWERS_KEPT, ATTACHMENT, CHANNEL, CommandDraft, CommandRow, MENTIONABLE, OPTION_SUGGESTIONS,
     OptionDraft, SENT_COMMAND, SUB_COMMAND, SUB_COMMAND_GROUP, SentCommand, Suggestion, USER, kind,
-    list, mention_id, number, text,
+    list, mention_id, text,
 };
 use crate::application::*;
 use crate::chat::CommandRun;

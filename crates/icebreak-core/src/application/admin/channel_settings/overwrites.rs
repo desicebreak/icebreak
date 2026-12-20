@@ -1,10 +1,16 @@
 //! Channel Permissions' draft: the channel's overwrites as Discord has
 //! them, and those the draft changes, whole.
 
-use crate::application::state::channel_settings::overwrites::{
-    OverwriteRules, OverwriteState, Overwrites,
-};
-use crate::chat::{ChannelOverwrite, OverwriteChange, RoleMember};
+#[cfg(test)]
+use crate::application::state::channel_settings::overwrites::OverwriteRules;
+#[cfg(test)]
+use crate::application::state::channel_settings::overwrites::OverwriteState;
+#[cfg(test)]
+use crate::application::state::channel_settings::overwrites::Overwrites;
+#[cfg(test)]
+use crate::chat::ChannelOverwrite;
+#[cfg(test)]
+use crate::chat::OverwriteChange;
 
 #[cfg(test)]
 mod tests {

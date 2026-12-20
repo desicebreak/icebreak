@@ -2,7 +2,6 @@
 //! (the behaviour is in the conversation area; this file holds the types)
 
 use super::*;
-use crate::chat::Interaction;
 use serde_json::{Value, json};
 
 pub fn interaction_nonce() -> String {

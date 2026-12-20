@@ -3,7 +3,7 @@
 //! Each looks at the server the latest snapshot shares, rather than copying
 //! roles and settings into every room or member.
 
-use crate::application::conversation::prelude::*;
+#[cfg(feature = "discord")]
 use crate::application::state::server::place;
 use crate::application::*;
 #[cfg(feature = "discord")]
@@ -13,7 +13,7 @@ use crate::chat::{
     ServerPreview, ServerRole, TagServerAnswer,
 };
 #[cfg(feature = "discord")]
-use icebreak_discord::{marked::MarkedServer, notifications::Level, ready::permission};
+use icebreak_discord::{notifications::Level, ready::permission};
 
 /// What the window asks of this area.
 pub trait ServerQueries {

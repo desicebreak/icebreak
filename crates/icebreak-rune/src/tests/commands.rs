@@ -1,6 +1,5 @@
 //! Headless tests for slash command builder UI and inline voice message playback.
 
-use icebreak_core::application::prelude::*;
 use std::sync::Arc;
 
 use icebreak_core::{

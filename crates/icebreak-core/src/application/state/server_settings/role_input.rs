@@ -2,7 +2,6 @@
 //! (the behaviour is in the admin area; this file holds the types)
 
 use super::*;
-use crate::chat::{RoleAction, RoleChange, RoleDetail, RoleMember};
 
 /// Something done on Roles.
 #[derive(Clone, Debug, PartialEq, Eq)]

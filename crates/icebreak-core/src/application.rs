@@ -12,10 +12,10 @@ pub mod plugins;
 pub mod state;
 pub use dispatch::install;
 
-pub(crate) use account::{ActivityLinks, dm_profile, keep_board, names_games, same_board};
 pub use account::{
     account_key, connected_apps, gift, join, mfa, oauth, profile_editor, profiles, scheduled_event,
 };
+pub(crate) use account::{dm_profile, keep_board, names_games, same_board};
 pub use admin::{
     arrange, channel_groups, channel_permission, channel_settings, emoji_name, places,
     server_settings,
@@ -23,15 +23,12 @@ pub use admin::{
 pub use conversation::{
     activity_panel, aside, browse, calls, commands, compose, cosmetics, custom_link,
     default_thread_name, emoji, emoji_card, emoji_for, ephemeral, forum, header, interactions,
-    member_server, members, messages, network_id, network_link, new_post, onboarding, pack_sticker,
-    peek, pictures, place_search, preview, remembered, rooms, server, session, slash, sticker,
-    threads, unicode_link, unreads, with_clubs,
+    members, messages, new_post, onboarding, pack_sticker, peek, pictures, place_search, preview,
+    remembered, rooms, server, session, slash, sticker, threads, unicode_link, unreads,
 };
-pub(crate) use conversation::{
-    call_sounds, has_markdown, preview_members, preview_room, sample_actions, stage_files,
-    too_many_files,
-};
-pub(crate) use expressions::room_server;
+pub(crate) use conversation::{call_sounds, has_markdown, preview_members, sample_actions};
+#[cfg(all(feature = "discord", any(test, feature = "test-fixtures")))]
+pub use conversation::{member_server, with_clubs};
 pub use expressions::{gifs, polls, reactions, stickers};
 pub use state::*;
 

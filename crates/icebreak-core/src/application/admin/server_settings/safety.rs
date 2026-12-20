@@ -4,8 +4,16 @@
 //! made, without the bar: the first two with `PATCH /guilds/{id}`, the
 //! last with `POST /guilds/{id}/mfa`.
 
-use crate::application::state::server_settings::safety::{MfaRule, SafetyChoice, SafetyPage};
-use crate::chat::{GuildSettings, ServerSettingsChange};
+#[cfg(test)]
+use crate::application::state::server_settings::safety::MfaRule;
+#[cfg(test)]
+use crate::application::state::server_settings::safety::SafetyChoice;
+#[cfg(test)]
+use crate::application::state::server_settings::safety::SafetyPage;
+#[cfg(test)]
+use crate::chat::GuildSettings;
+#[cfg(test)]
+use crate::chat::ServerSettingsChange;
 
 #[cfg(test)]
 mod tests {

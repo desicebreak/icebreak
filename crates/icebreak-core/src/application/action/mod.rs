@@ -1,7 +1,6 @@
 //! `Action`: what the window asks of the application, and `Effect`, what it asks of the world.
 
 use crate::application::state::prelude::*;
-use crate::application::*;
 
 mod effect;
 

@@ -10,7 +10,7 @@ pub mod profiles;
 pub mod scheduled_event;
 
 pub use connected_apps::account_key;
-pub(crate) use profiles::{ActivityLinks, dm_profile, keep_board, names_games, same_board};
+pub(crate) use profiles::{dm_profile, keep_board, names_games, same_board};
 
 /// The area's traits.
 pub mod traits {

@@ -10,6 +10,7 @@ use super::*;
 use crate::application::state::server_settings::ownership::{
     DeleteAsk, Ownership, OwnershipInput, TransferAsk,
 };
+#[cfg(not(feature = "discord"))]
 use crate::chat::RoleMember;
 
 /// What the window asks of this area.

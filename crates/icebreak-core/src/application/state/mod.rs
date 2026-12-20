@@ -3,9 +3,6 @@
 
 mod imports;
 use imports::*;
-// Until every area's types are in `state`: the root's names.
-#[allow(unused_imports)]
-use crate::application::*;
 
 mod accessors_a;
 mod accessors_b;
@@ -41,6 +38,7 @@ pub mod places;
 pub mod plugins;
 pub mod polls;
 pub mod profile_editor;
+pub mod profiles;
 pub mod reactions;
 pub mod rooms;
 pub mod scheduled_event;
@@ -89,7 +87,7 @@ pub use profile_editor::{
     parse_colour,
 };
 pub use reactions::{ReactionTip, ReactionsWindow, TIP_PEOPLE};
-pub use rooms::{MUTE_TIMES, MenuChoice};
+pub use rooms::{MUTE_TIMES, MenuChoice, network_id, network_link};
 pub use scheduled_event::EventDialog;
 pub use server_settings::{
     ADD_MEMBERS_LIMIT, AFK_TIMEOUTS, AUDIT_ACTIONS, AUDIT_PAGE, AddMembers, AuditInput, AuditKind,

@@ -6,16 +6,19 @@
 //! An emoji in a text is a link ([`unicode_link`], [`custom_link`]) that
 //! [`target`] reads back.
 
+#[cfg(test)]
+use crate::application::state::emoji_card::CardServer;
+#[cfg(test)]
+use crate::application::state::emoji_card::DISCOVERABLE;
 use crate::application::state::emoji_card::LINK;
 pub use crate::application::state::emoji_card::grouped;
+#[cfg(test)]
+use crate::application::state::emoji_card::target;
 use crate::application::state::emoji_card::{
-    Card, CardServer, DISCOVERABLE, HERE_STICKER, HERE_STICKER_NO_NITRO, OTHER_STICKER,
-    SERVER_STICKER, SERVER_STICKER_NO_NITRO, Target, card_server, emoji, target,
+    Card, HERE_STICKER, HERE_STICKER_NO_NITRO, OTHER_STICKER, SERVER_STICKER,
+    SERVER_STICKER_NO_NITRO, Target, card_server, emoji,
 };
-use crate::{
-    application::{AppState, Application, prelude::*},
-    chat::ChatServer,
-};
+use crate::application::{Application, prelude::*};
 
 /// The link that opens the card of the emoji with these code points.
 pub fn unicode_link(emoji: &str) -> String {

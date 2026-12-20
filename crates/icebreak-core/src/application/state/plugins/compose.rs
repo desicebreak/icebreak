@@ -1,7 +1,6 @@
 //! A plugin's hold on a send.
 //! (the behaviour is in the plugins area; this file holds the types)
 
-use super::*;
 use crate::application::Compose;
 
 /// Only the request that started a hold can finish it. A message carries the

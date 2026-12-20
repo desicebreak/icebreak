@@ -1,9 +1,6 @@
 //! Discord's permissions as a channel's or category's Permissions page
 //! (the behaviour is in the admin area; this file holds the types)
 
-use crate::chat::ChannelKind;
-use crate::i18n::later;
-
 pub const GENERAL: &[u32] = &[10, 4, 28, 29];
 pub const MEMBERSHIP: &[u32] = &[0];
 pub const TEXT: &[u32] = &[

@@ -7,7 +7,7 @@
 
 use crate::application::admin::prelude::*;
 use crate::application::state::channel_settings::overwrites::{
-    OverwriteConfirm, OverwriteRules, OverwriteState, Overwrites,
+    OverwriteConfirm, OverwriteRules, Overwrites,
 };
 use crate::application::state::channel_settings::{
     CONNECT, ChannelInput, ChannelSection, ChannelSettingsScreen, MANAGE_ROLES, VIEW_CHANNEL,

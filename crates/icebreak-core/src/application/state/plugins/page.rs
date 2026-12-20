@@ -1,16 +1,10 @@
 //! Settings → Plugins, from the application's side: what the page shows, and
 //! (the behaviour is in the plugins area; this file holds the types)
 
-use super::super::{Action as AppAction, Application, Effect as AppEffect, prelude::*};
-use super::Action as PluginAction;
 use crate::plugins::installing;
 use crate::plugins::marketplace::{self, Catalog as Registry};
-use crate::plugins::page::{
-    self, Bulk, BulkRow, BulkState, Catalog, FetchError, Find, Helper, Progress, Request, Step,
-};
-use crate::plugins::spawn;
-use icebreak_plugin_api::PluginId;
-use icebreak_plugin_api::capability::{HostPattern, Permissions};
+use crate::plugins::page::{self, BulkRow, BulkState, Catalog, Find, Progress};
+use icebreak_plugin_api::capability::Permissions;
 use std::sync::{Arc, Weak};
 
 /// What Settings → Plugins is in the middle of, which the runtime's view doesn't

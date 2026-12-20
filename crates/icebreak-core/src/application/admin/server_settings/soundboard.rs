@@ -7,7 +7,7 @@ use super::*;
 use crate::application::state::server_settings::soundboard::{
     SOUND_EMOJI_LIMIT, SOUND_NAME_LIMIT, SoundDraft, SoundInput, SoundboardPage,
 };
-use crate::chat::{GuildSettings, PickedSound, ServerSound, SoundAction, SoundForm};
+use crate::chat::{PickedSound, ServerSound, SoundAction, SoundForm};
 
 #[doc(hidden)]
 pub trait ServerSettingsSoundboardActions {

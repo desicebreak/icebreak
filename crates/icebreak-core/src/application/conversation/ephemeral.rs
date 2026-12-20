@@ -4,7 +4,6 @@
 //! channel lets go of it, and none is ever kept on disk
 //! (`discord_text/open_channel.rs`).
 
-use crate::application::conversation::prelude::*;
 use crate::application::state::ephemeral::EPHEMERAL;
 use crate::application::*;
 

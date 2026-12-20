@@ -4,12 +4,10 @@
 //! this flow natively in place of the conversation so they can answer the
 //! questions, accept the rules, and start talking without leaving the app.
 
-use crate::application::conversation::prelude::*;
 use crate::application::state::onboarding::OnboardingScreen;
 use crate::application::*;
 use crate::chat::{
-    OnboardingData, OnboardingPrompt, OnboardingSubmission, VerificationAnswer, VerificationForm,
-    VerificationKind,
+    OnboardingData, OnboardingPrompt, OnboardingSubmission, VerificationAnswer, VerificationKind,
 };
 use std::collections::HashMap;
 

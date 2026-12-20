@@ -4,12 +4,16 @@
 //! kept. The templates are Discord's own, from its web client; see "Audit
 //! Log" in docs/discord/server-settings.md.
 
-use super::*;
-use crate::application::state::server_settings::audit_log::{Piece, Span, Words, b, t};
-use crate::chat::{AuditChange, AuditEntry, AuditLog, AuditQuery, AuditUser};
-use crate::i18n::later;
-use serde_json::Value;
-use std::collections::HashMap;
+#[cfg(test)]
+use crate::application::state::server_settings::audit_log::Piece;
+#[cfg(test)]
+use crate::application::state::server_settings::audit_log::Span;
+#[cfg(test)]
+use crate::application::state::server_settings::audit_log::Words;
+#[cfg(test)]
+use crate::application::state::server_settings::audit_log::b;
+#[cfg(test)]
+use crate::application::state::server_settings::audit_log::t;
 
 #[cfg(test)]
 mod tests {

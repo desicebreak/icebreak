@@ -1,7 +1,6 @@
 //! Authorizing a Discord application from a clicked authorization
 //! (the behaviour is in the account area; this file holds the types)
 
-use super::*;
 use crate::chat::OAuthPreview;
 
 /// The authorization dialog, while it's open.

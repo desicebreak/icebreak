@@ -2,12 +2,16 @@
 //! bar, each at the boost level that unlocks it, as Discord's client shows
 //! them on that page and saves them with `PATCH /guilds/{id}`.
 
+#[cfg(test)]
+use crate::application::PictureEdit;
+#[cfg(test)]
 use crate::application::state::server_settings::boost::BoostPage;
-use crate::{
-    application::PictureEdit,
-    chat::{GuildSettings, Picture, ServerPicture, ServerSettingsChange},
-};
-use std::sync::Arc;
+#[cfg(test)]
+use crate::chat::GuildSettings;
+#[cfg(test)]
+use crate::chat::ServerPicture;
+#[cfg(test)]
+use crate::chat::ServerSettingsChange;
 
 #[cfg(test)]
 mod tests {

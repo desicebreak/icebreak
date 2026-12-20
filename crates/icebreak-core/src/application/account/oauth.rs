@@ -4,7 +4,6 @@
 //! waits for the click — even when Discord would skip asking because
 //! the account authorized it before.
 
-use crate::application::account::prelude::*;
 use crate::application::state::oauth::*;
 use crate::application::*;
 use crate::chat::OAuthPreview;

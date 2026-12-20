@@ -5,11 +5,11 @@
 //! names, only when a menu opens or a choice is made.
 
 use crate::application::conversation::prelude::*;
-use crate::application::state::members::{RoleChoice, change};
+use crate::application::state::members::RoleChoice;
 use crate::application::*;
+use crate::chat::MemberChange;
 #[cfg(feature = "discord")]
 use crate::chat::Permission;
-use crate::chat::{MemberChange, ServerRole};
 #[cfg(all(feature = "discord", any(test, feature = "test-fixtures")))]
 pub use fixture::{member_server, with_clubs};
 

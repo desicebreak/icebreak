@@ -7,6 +7,11 @@
 //! helper process doesn't exist at all. A tap that costs more than that —
 //! building an event, serializing a message — happens only past it.
 
+#![allow(
+    hidden_glob_reexports,
+    reason = "the behaviour modules share names with the state's, which are `state::plugins::…`"
+)]
+
 use super::{Action as AppAction, Application, Compose, Effect as AppEffect};
 use crate::application::plugins::prelude::*;
 use crate::chat::Command;
@@ -19,7 +24,6 @@ use icebreak_plugin_api::call::{CommandInvocation, HostReturn, ReactionCount};
 use icebreak_plugin_api::event::{EventEnvelope, EventKind, Network as PluginNetwork, RoomView};
 use icebreak_plugin_api::hook::{AttachmentPending, Draft, LockedEmoji, LockedSticker};
 use icebreak_plugin_api::manifest::{CommandDecl, OptionKind};
-use icebreak_plugin_api::message::PluginStatus;
 use serde_json::Value;
 use std::path::Path;
 use std::sync::Arc;
@@ -3218,7 +3222,5 @@ pub mod traits {
 /// What the plugins' behaviour may call: the traits of every area below it and its own.
 pub(crate) mod prelude {
     pub use super::traits::*;
-    pub use crate::application::{
-        account::traits::*, admin::traits::*, conversation::traits::*, expressions::traits::*,
-    };
+    pub use crate::application::{account::traits::*, admin::traits::*, conversation::traits::*};
 }

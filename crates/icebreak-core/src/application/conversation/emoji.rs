@@ -2,7 +2,7 @@
 
 use super::pictures::visible_range;
 use crate::application::conversation::prelude::*;
-use crate::application::{prelude::*, state::prelude::*};
+use crate::application::state::prelude::*;
 
 /// What the window asks of this area.
 pub trait EmojiQueries {

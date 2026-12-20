@@ -7,10 +7,7 @@ use crate::application::state::server_settings::extras::{
     ServerExtraInput, TEMPLATE_DESCRIPTION_LIMIT, TEMPLATE_NAME_LIMIT, WEBHOOK_NAME_LIMIT,
     WEBHOOK_NAMES,
 };
-use crate::chat::{
-    ServerIntegration, ServerSettingsExtraAction, ServerSettingsExtraOutcome, ServerTemplate,
-    ServerWebhook,
-};
+use crate::chat::{ServerSettingsExtraAction, ServerSettingsExtraOutcome};
 
 #[doc(hidden)]
 pub trait ServerSettingsExtrasActions {

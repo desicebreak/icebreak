@@ -31,14 +31,14 @@ pub mod threads;
 pub mod unreads;
 
 pub(crate) use calls::call_sounds;
-pub(crate) use compose::{has_markdown, stage_files, too_many_files};
+pub(crate) use compose::has_markdown;
 pub use emoji_card::{custom_link, emoji_for, pack_sticker, sticker, unicode_link};
+#[cfg(all(feature = "discord", any(test, feature = "test-fixtures")))]
 pub use members::{member_server, with_clubs};
 
-pub(crate) use preview::{preview_members, preview_room, sample_actions};
+pub(crate) use preview::{preview_members, sample_actions};
 #[cfg(test)]
 pub(crate) use remembered::shelved;
-pub use rooms::{network_id, network_link};
 pub use threads::default_thread_name;
 
 /// The area's traits.

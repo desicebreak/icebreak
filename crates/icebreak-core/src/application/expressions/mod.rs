@@ -5,8 +5,6 @@ pub mod polls;
 pub mod reactions;
 pub mod stickers;
 
-pub(crate) use stickers::room_server;
-
 /// The area's traits.
 pub mod traits {
     pub use super::gifs::GifsActions;
