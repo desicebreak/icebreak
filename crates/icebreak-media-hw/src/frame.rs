@@ -36,6 +36,15 @@ mod linux {
     pub const DRM_FORMAT_NV12: u32 = u32::from_le_bytes(*b"NV12");
     /// DRM's fourcc for P010: NV12's layout at 10 bits a sample.
     pub const DRM_FORMAT_P010: u32 = u32::from_le_bytes(*b"P010");
+    /// DRM's 32-bit RGB formats, named by their order in a little-endian
+    /// word: XRGB8888 is B, G, R, then an unused byte in memory. What a
+    /// compositor shares a screen in.
+    pub const DRM_FORMAT_XRGB8888: u32 = u32::from_le_bytes(*b"XR24");
+    pub const DRM_FORMAT_ARGB8888: u32 = u32::from_le_bytes(*b"AR24");
+    pub const DRM_FORMAT_XBGR8888: u32 = u32::from_le_bytes(*b"XB24");
+    pub const DRM_FORMAT_ABGR8888: u32 = u32::from_le_bytes(*b"AB24");
+    /// Rows of pixels one after another, untiled.
+    pub const DRM_FORMAT_MOD_LINEAR: u64 = 0;
     /// A modifier no one may import by: Rune refuses it.
     pub const DRM_FORMAT_MOD_INVALID: u64 = 0x00ff_ffff_ffff_ffff;
 

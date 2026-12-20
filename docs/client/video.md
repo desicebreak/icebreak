@@ -82,6 +82,28 @@ tied to a service:
    buffer back to the decoder. The Stream tab names the engine, such as
    `VA-API (renderD128 (iHD))`.
 
+## Encoding on Linux
+
+`VaapiEncoder` encodes H264 from a screen capture's DMA-BUF through the
+GPU's VA-API driver, with no pixel on the CPU:
+
+1. `prime::import` hands the captured buffer to the driver as a DRM PRIME
+   surface: one plane of XRGB8888, ARGB8888, XBGR8888 or ABGR8888 with an
+   explicit modifier, imported once per buffer (`Converter` keeps the last
+   eight a capture cycles through).
+2. Video processing (VideoProc, `Converter::convert`) turns it into BT.709
+   NV12 of video's range, scaled to the stream's size, in the top left of
+   a surface of the encoder's pool, whose size is the stream's rounded up
+   to whole 16-pixel blocks.
+3. cros-codecs' stateless encoder ([vendored](../building.md#dependency-sources))
+   compresses it: Main profile at a constant bitrate, a keyframe every 360
+   frames and whenever Discord asks, each an IDR picture with its SPS and
+   PPS, and each start code four bytes long, which cros-codecs' own
+   decoder needs.
+
+Intel's iHD encodes H264 and H265, but not AV1; NVIDIA's VA-API driver
+encodes nothing. Go Live doesn't use the encoder yet.
+
 ## Still on the CPU
 
 - Video in a GPU-drawn window whose GPU doesn't decode the stream's codec

@@ -1,5 +1,6 @@
-//! VA-API on Linux: what a GPU's driver decodes and encodes, and decoding
-//! through cros-codecs into DMA-BUFs the window imports.
+//! VA-API on Linux: what a GPU's driver decodes and encodes, decoding
+//! through cros-codecs into DMA-BUFs the window imports, and encoding a
+//! capture's DMA-BUFs after converting them on the GPU.
 //!
 //! libva picks the driver from `LIBVA_DRIVER_NAME`, or from the kernel
 //! driver when it's unset; the window starts the stream worker with the
@@ -15,12 +16,17 @@ use cros_codecs::libva::{
 use super::nodes::RenderNode;
 use crate::{Capabilities, VideoCodec};
 
+mod convert;
 mod decoder;
+mod encoder;
 mod export;
 mod obus;
 mod pool;
+mod prime;
 
 pub use decoder::{Unshowable, VaapiDecoder};
+pub use encoder::VaapiEncoder;
+pub use prime::CAPTURED_FORMATS;
 
 /// The 8-bit 4:2:0 profiles each codec decodes and encodes in: what
 /// Discord's streams use, and what the decoder imports buffers for.

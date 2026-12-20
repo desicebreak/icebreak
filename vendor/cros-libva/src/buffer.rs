@@ -11,6 +11,8 @@ mod hevc;
 mod mpeg2;
 mod vp8;
 mod vp9;
+// Icebreak: video processing.
+mod vpp;
 
 pub use av1::*;
 pub use enc_misc::*;
@@ -19,6 +21,7 @@ pub use hevc::*;
 pub use mpeg2::*;
 pub use vp8::*;
 pub use vp9::*;
+pub use vpp::*;
 
 use std::rc::Rc;
 
@@ -33,6 +36,9 @@ use crate::VaError;
 pub struct Buffer {
     context: Rc<Context>,
     id: bindings::VABufferID,
+    // Icebreak: a video processing buffer's rectangles, which libva reads
+    // when the picture ends.
+    _regions: Option<Box<[bindings::VARectangle; 2]>>,
 }
 
 impl Buffer {
@@ -251,6 +257,11 @@ impl Buffer {
                     std::mem::size_of_val(wrapper.inner_mut()),
                 ),
             },
+
+            BufferType::ProcPipelineParameter(ref mut wrapper) => (
+                wrapper.inner_mut() as *mut _ as *mut std::ffi::c_void,
+                std::mem::size_of_val(wrapper.inner_mut()),
+            ),
         };
 
         // Safe because `self` represents a valid `VAContext`. `ptr` and `size` are also ensured to
@@ -271,6 +282,10 @@ impl Buffer {
         Ok(Self {
             context,
             id: buffer_id,
+            _regions: match type_ {
+                BufferType::ProcPipelineParameter(wrapper) => Some(wrapper.regions),
+                _ => None,
+            },
         })
     }
 
@@ -319,6 +334,8 @@ pub enum BufferType {
     EncCodedBuffer(usize),
     /// Abstraction over `VAEncMiscParameterBuffer`.
     EncMiscParameter(EncMiscParameter),
+    /// Icebreak: abstraction over `VAProcPipelineParameterBufferType`.
+    ProcPipelineParameter(vpp::ProcPipelineParameterBuffer),
 }
 
 impl BufferType {
@@ -350,6 +367,10 @@ impl BufferType {
             BufferType::EncCodedBuffer(_) => bindings::VABufferType::VAEncCodedBufferType,
 
             BufferType::EncMiscParameter(_) => bindings::VABufferType::VAEncMiscParameterBufferType,
+
+            BufferType::ProcPipelineParameter(_) => {
+                bindings::VABufferType::VAProcPipelineParameterBufferType
+            }
         }
     }
 }

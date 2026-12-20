@@ -104,7 +104,13 @@ where
         while let Some((input, meta)) = self.queue.pop_front() {
             self.pop_tunings()?;
 
-            if self.counter == 0 || meta.force_keyframe {
+            // Icebreak: a keyframe asked for starts a new sequence, an IDR
+            // picture with its parameter sets, which a viewer who joins
+            // midway can start from; an I picture inside the sequence isn't.
+            if meta.force_keyframe {
+                self.counter = 0;
+            }
+            if self.counter == 0 {
                 log::trace!("Requesting keyframe/IDR for timestamp={}", meta.timestamp);
                 // If first frame in the sequence or forced IDR then clear references and create
                 // keyframe request.

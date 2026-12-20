@@ -161,3 +161,5 @@ fn decodes_av1_on_the_gpu() {
     let dave: Vec<&[u8]> = dave.iter().map(Vec::as_slice).collect();
     decodes(VideoCodec::Av1, &dave, AV1_LAST);
 }
+
+mod encode;
