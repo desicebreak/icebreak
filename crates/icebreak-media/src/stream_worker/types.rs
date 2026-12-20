@@ -1,0 +1,304 @@
+use super::*;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Job {
+    /// Captures `source`, writing frames that fit `width` by `height` to the
+    /// frames file at `frames`.
+    Share {
+        source: Source,
+        #[serde(default)]
+        hide_cursor: bool,
+        #[serde(default)]
+        audio: StreamAudio,
+        frames: PathBuf,
+        width: u32,
+        height: u32,
+        fps: u32,
+        /// How hard the encoder works on each frame.
+        #[serde(default)]
+        effort: Effort,
+        /// Encoding on the GPU's encoder, where it has one.
+        #[serde(default)]
+        hardware: bool,
+        #[serde(default)]
+        gpu_effort: Effort,
+        #[serde(default)]
+        enhanced_preview: bool,
+    },
+    /// Receives and decodes the stream at `server`, writing pictures that
+    /// fit `width` by `height` to the frames file at `frames`.
+    Watch {
+        server: StreamServer,
+        frames: PathBuf,
+        width: u32,
+        height: u32,
+        /// Where the stream's sound plays: the call's speakers, or the
+        /// default output.
+        #[serde(default)]
+        speakers: Option<String>,
+        /// Deafened in the call, so the stream's sound stays quiet.
+        #[serde(default)]
+        deafened: bool,
+        /// How loud its sound plays; see [`icebreak_audio::volume`].
+        #[serde(default = "as_it_comes")]
+        volume: f32,
+    },
+    /// Plays the video file at `file`, which may still be downloading,
+    /// writing pictures that fit `width` by `height` to the frames file at
+    /// `frames`; see [`crate::video_player`]. With `audio`, it's a sound
+    /// file, whose sound alone plays.
+    Play {
+        file: PathBuf,
+        /// Its size, when known before it's downloaded.
+        size: Option<u64>,
+        frames: PathBuf,
+        width: u32,
+        height: u32,
+        speakers: Option<String>,
+        volume: f32,
+        #[serde(default)]
+        audio: bool,
+    },
+    /// Takes a picture of each screen and window, by the ids [`shareable`]
+    /// listed them with, scaled down to fit `width` by `height`, for the
+    /// share menu to show. Each comes as a [`Report::Screen`].
+    Glance {
+        screens: Vec<u64>,
+        #[serde(default)]
+        windows: Vec<u64>,
+        width: u32,
+        height: u32,
+    },
+}
+
+impl Job {
+    /// What the job is, for the log.
+    pub(super) fn kind(&self) -> &'static str {
+        match self {
+            Self::Share { .. } => "share",
+            Self::Watch { .. } => "watch",
+            Self::Play { .. } => "play",
+            Self::Glance { .. } => "glance",
+        }
+    }
+
+    /// The size its pictures fit in.
+    pub(super) fn bounds(&self) -> (u32, u32) {
+        match *self {
+            Self::Share { width, height, .. }
+            | Self::Watch { width, height, .. }
+            | Self::Play { width, height, .. }
+            | Self::Glance { width, height, .. } => (width, height),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Source {
+    /// A screen or window the person picks in the system's dialog, or what
+    /// they picked from [`shareable`] where there's none.
+    Screen,
+    /// A screen by the id [`shareable`] listed it with.
+    Display(u64),
+    /// A window by the id [`shareable`] listed it with.
+    Window(u64),
+    /// A camera by its id in [`crate::camera::list`], such as OBS's virtual
+    /// camera.
+    Camera(String),
+    /// Moving colour bars, for testing without a screen to capture.
+    TestPattern,
+}
+
+/// Whether the system's dialog, the screen sharing portal, picks the screen or
+/// window to share, rather than Icebreak listing them: in a Wayland session.
+/// libwebrtc captures through the portal only there, and through X11 in any
+/// other Linux session, as it decides by the same variables; its X11
+/// capturers list what there is, as Windows' do. XFCE, for one, has no
+/// screen sharing portal on X11.
+pub fn portal_picks() -> bool {
+    cfg!(target_os = "linux")
+        && wayland_session(
+            std::env::var("XDG_SESSION_TYPE").ok().as_deref(),
+            std::env::var_os("WAYLAND_DISPLAY").is_some(),
+        )
+}
+
+/// Whether a session of this `kind`, in `XDG_SESSION_TYPE`, with a Wayland
+/// display named or not, is one libwebrtc captures through the portal in.
+pub(super) fn wayland_session(kind: Option<&str>, wayland_display: bool) -> bool {
+    kind.is_some_and(|kind| kind.starts_with("wayland")) && wayland_display
+}
+
+/// A screen, window or camera [`shareable`] lists.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Shareable {
+    pub source: Source,
+    pub title: String,
+    /// The program a window belongs to, where the system names it
+    /// ([`icebreak_audio::audio_io::window_programs`]).
+    pub program: Option<String>,
+}
+
+/// What Icebreak can share: the screens, then the windows, unless
+/// [`portal_picks`], then the cameras. On Windows, Icebreak's own windows
+/// aren't among them, nor its console's.
+pub fn shareable() -> Vec<Shareable> {
+    let mut listed = desktop_capture::screens_and_windows();
+    listed.extend(crate::camera::list().into_iter().map(|device| Shareable {
+        source: Source::Camera(device.id),
+        title: device.name,
+        program: None,
+    }));
+    listed
+}
+
+/// What [`Source::Screen`] shares: the pick from [`shareable`] in the share
+/// menu, until another. Where [`portal_picks`], the pick may be
+/// [`Source::Screen`] itself, which the system's dialog picks.
+pub(super) static PICKED: Mutex<Source> = Mutex::new(Source::Screen);
+
+/// Shares `source` from now on where [`Source::Screen`] is asked for.
+pub fn pick(source: Source) {
+    *PICKED
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) = source;
+}
+
+/// `source`, with [`Source::Screen`] as what was picked.
+pub(super) fn picked(source: Source) -> Source {
+    match source {
+        Source::Screen => PICKED
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone(),
+        source => source,
+    }
+}
+
+/// What Icebreak tells a running job.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Control {
+    /// Send the video to the server Discord started the stream on.
+    Send(StreamServer),
+    /// Share this screen or window in place of the one shared, once it gives
+    /// a picture; where [`portal_picks`], what the system's dialog picks. The
+    /// stream goes on with the one shared until then, and when the dialog is
+    /// cancelled.
+    Switch(Source),
+    /// Change outgoing audio independently of the picture.
+    Audio(StreamAudio),
+    Quality {
+        resolution: Resolution,
+        fps: u32,
+    },
+    /// Play a watched stream's sound, or not, as being deafened changes.
+    Hear(bool),
+    /// Play a watched stream's or a video's sound this loud.
+    Volume(f32),
+    /// Play the video, from the start once it has ended.
+    Play,
+    Pause,
+    /// Move to this many milliseconds into the video.
+    Seek(u64),
+    /// Draw the video's pictures to fit this.
+    Size {
+        width: u32,
+        height: u32,
+    },
+    /// These bytes of the video's file arrived, `from` up to `to`; `size`
+    /// is the whole file's, once known.
+    Arrived {
+        from: u64,
+        to: u64,
+        size: Option<u64>,
+    },
+    /// The video's file finished downloading, with this size; none when the
+    /// download failed.
+    Downloaded {
+        size: Option<u64>,
+    },
+}
+
+pub(super) fn as_it_comes() -> f32 {
+    1.0
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Report {
+    /// The worker opened the frames file.
+    Ready,
+    /// Audio could not be captured; video continues without it.
+    AudioError(String),
+    /// Whether the stream is on x264 after a GPU encoder it had failed, or
+    /// gave way to an H264 the GPU doesn't encode.
+    GpuEncodingFallback { active: bool },
+    /// Frames are flowing, at this size after scaling.
+    Sharing { width: u32, height: u32 },
+    /// The source dimensions before scaling, for the live quality menu.
+    SourceSize { width: u32, height: u32 },
+    /// The current capture has produced its first frame.
+    SourceTitle(String),
+    /// Sharing: the video reaches the stream server. Watching: the first
+    /// picture is on screen.
+    Streaming,
+    /// Sharing: how the stream goes out, once a second while it's live.
+    Sending(StreamStats),
+    /// Watching: how the stream comes in and shows, once a second.
+    Receiving(WatchStats),
+    /// Sharing: a preview of the stream for Discord to show, a JPEG as a
+    /// data URI. The first comes once a picture isn't black, then one every
+    /// 5 minutes, as Discord's client sends them.
+    Preview { thumbnail: String },
+    /// The video file opened: how long it plays, when it says, its
+    /// pictures' size, and whether its sound plays.
+    Opened {
+        duration_ms: Option<u64>,
+        width: u32,
+        height: u32,
+        sound: bool,
+    },
+    /// The video waits for this byte of its file, which hasn't arrived.
+    Needs { at: u64 },
+    /// The video played to its end, and waits there.
+    Finished,
+    /// A sound file, which has no pictures to carry its time, has played
+    /// this far, a few times a second and after each move.
+    Played { time_ms: u64 },
+    /// A picture of the screen [`shareable`] listed by `id`, for
+    /// [`Job::Glance`]: RGBA pixels, `width` by `height`.
+    Screen {
+        id: u64,
+        source_width: u32,
+        source_height: u32,
+        /// A window thumbnail, rather than a display thumbnail.
+        #[serde(default)]
+        window: bool,
+        width: u32,
+        height: u32,
+        #[serde(with = "base64_pixels")]
+        rgba: Vec<u8>,
+    },
+    /// The job ended: without an error when it was told to stop.
+    Ended { error: Option<String> },
+}
+
+/// Pixels in a report as base64: a third bigger than they are, where JSON's
+/// array of numbers would be up to four times.
+mod base64_pixels {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(pixels: &[u8], serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&STANDARD.encode(pixels))
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<u8>, D::Error> {
+        // base64 has nothing JSON escapes, so the line lends it as it is.
+        let text = <&str>::deserialize(deserializer)?;
+        STANDARD.decode(text).map_err(serde::de::Error::custom)
+    }
+}
