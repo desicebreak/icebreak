@@ -84,9 +84,11 @@ build() {
   if check_option debug y; then
     RUSTFLAGS=$(sed -E 's/(^| )-C ?debuginfo=[^ ]*//g' <<<"$RUSTFLAGS")
     export CARGO_PROFILE_RELEASE_DEBUG=line-tables-only CARGO_PROFILE_RELEASE_STRIP=false
+    # Every workspace crate: each folder under crates/ is one, named as its folder.
     local _crate
-    for _crate in icebreak icebreak-core icebreak-discord icebreak-rune; do
-      _debug+=(--config "profile.release.package.$_crate.debug=\"full\"")
+    for _crate in icebreak crates/*/; do
+      _crate=${_crate%/}
+      _debug+=(--config "profile.release.package.${_crate#crates/}.debug=\"full\"")
     done
   fi
   cargo build --frozen "${_debug[@]}" --release --no-default-features --features desktop,discord,plugins
