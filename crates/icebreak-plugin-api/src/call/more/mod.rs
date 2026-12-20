@@ -1,0 +1,429 @@
+//! The payloads of the calls added for the plugins ported from Vencord,
+//! Equicord and BetterDiscord in round 14b, one section per call.
+
+use serde::{Deserialize, Serialize};
+
+use serde_json::Value;
+
+mod relationship_remove;
+mod ui_clear_tabs;
+
+pub use relationship_remove::*;
+pub use ui_clear_tabs::*;
+
+/// `ui.mark_place`: what a plugin puts on a place Icebreak lists that isn't a
+/// channel's row. `place` is `server`, `folder`, `home` (no `id`),
+/// `rail_item` (the plugin's own rail button, by its action) or `friend`.
+///
+/// `badges` are member badges' shapes (`text`, `tone`, `look`, `icon`,
+/// `colour`, `text_colour`) and `tooltip` some lines on hover; both are the
+/// plugin's own marks and need no capability. `hidden`, `name`, `icon`,
+/// `unread`, `colour` and `order` change Icebreak's own list and need
+/// `ui.modify`. A place marked with nothing takes the plugin's mark away.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MarkPlace {
+    pub place: String,
+    #[serde(default)]
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub badges: Vec<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tooltip: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
+    /// The name shown in place of the place's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// An `https://` picture (Discord's CDN, or a host the plugin's
+    /// `images.web` reaches) or one of the kit's icons, by name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    /// The unread dot forced on (`true`) or off (`false`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unread: Option<bool>,
+    /// A folder's colour, or a tile's ground: `#rrggbb`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub colour: Option<String>,
+    /// Where it sorts in its list, lowest first: the friends page's rows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order: Option<i32>,
+}
+
+impl MarkPlace {
+    /// How many badges one plugin puts on one place.
+    pub const BADGES: usize = 3;
+    /// The longest tooltip, in characters.
+    pub const TOOLTIP_CHARS: usize = 200;
+    /// The most lines a tooltip runs to.
+    pub const TOOLTIP_LINES: usize = 4;
+    /// The longest name, in characters: Discord's own for a server.
+    pub const NAME_CHARS: usize = 100;
+    /// The longest id or icon address, in bytes.
+    pub const ID_BYTES: usize = 512;
+}
+
+/// `ui.clear_places`: everything the plugin marked, every place of one list,
+/// or one place.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClearPlaces {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+}
+
+/// `ui.picker_options`: how the expression picker and the `:` suggestions
+/// behave while the plugin runs, with `ui.modify`. Each field left out stays
+/// as Icebreak has it; where two plugins ask, the first wins, and the servers
+/// they hide add up. A call replaces the plugin's last; `{}` takes it back.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PickerOptions {
+    /// `send` (Icebreak's) or `insert`: a picked GIF's link goes into the
+    /// composer instead of being sent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gif_pick: Option<String>,
+    /// `send` or `insert`: a picked sticker's link goes into the composer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sticker_pick: Option<String>,
+    /// Emoji this account can't use where it is are left out of the picker.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hide_unavailable: Option<bool>,
+    /// Servers whose emoji are left out of the picker and the suggestions.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hide_servers: Vec<String>,
+    /// Which emoji `:` suggests: `all`, `unicode` or `here` (Unicode's and
+    /// the open server's).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suggest: Option<String>,
+    /// The account's favourite emoji first among the suggestions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub favourites_first: Option<bool>,
+    /// `trending` (Icebreak's) or `favourites`: what the GIF tab opens on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gif_tab: Option<String>,
+    /// Custom emoji this account can't use where it writes (another
+    /// server's without Nitro, an animated one, one the server's boosts no
+    /// longer cover) are offered as any other in the message composer's
+    /// picker, its `:` suggestions and an edit's, and a message carrying
+    /// them reaches `message_pre_send` and `message_pre_edit` with
+    /// [`Draft::locked_emoji`](crate::hook::Draft::locked_emoji). Reactions,
+    /// a status and a poll keep Discord's rule. Needs `messages.intercept`
+    /// (alone or with the fields above, which need `ui.modify`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub locked_emoji: Option<bool>,
+    /// Stickers this account can't send where it is are offered as any
+    /// other in the sticker picker, and one picked reaches
+    /// `message_pre_send` as [`Draft::stickers`](crate::hook::Draft::stickers)
+    /// with [`Draft::locked_stickers`](crate::hook::Draft::locked_stickers).
+    /// Needs `messages.intercept`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub locked_stickers: Option<bool>,
+}
+
+impl PickerOptions {
+    /// Whether it sets anything `ui.modify` grants, beside what
+    /// `messages.intercept` does (`locked_emoji`, `locked_stickers`).
+    pub fn modifies_ui(&self) -> bool {
+        *self
+            != Self {
+                locked_emoji: self.locked_emoji,
+                locked_stickers: self.locked_stickers,
+                ..Self::default()
+            }
+    }
+
+    /// Whether it asks for locked emoji or stickers.
+    pub fn unlocks(&self) -> bool {
+        self.locked_emoji.is_some() || self.locked_stickers.is_some()
+    }
+
+    /// The most servers one plugin hides.
+    pub const SERVERS: usize = 512;
+}
+
+/// `ui.set_suggestions`: what the plugin offers after `:` and two letters,
+/// among Icebreak's emoji, in place of its last list; an empty list takes
+/// them away. Needs no capability: choosing one writes its `insert` where
+/// the person was typing, and nothing else.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SetSuggestions {
+    #[serde(default)]
+    pub items: Vec<SuggestionItem>,
+}
+
+/// One suggestion: its `name` (what the typing matches, letters, digits,
+/// `_`, `-` and `+`, as an emoji's), what choosing it writes, and a few
+/// words beside it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SuggestionItem {
+    pub name: String,
+    pub insert: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub detail: String,
+}
+
+impl SuggestionItem {
+    /// The longest name, in characters, as a `:name` Icebreak looks up.
+    pub const NAME_CHARS: usize = 32;
+    /// The most a suggestion writes, in characters: Discord's message.
+    pub const INSERT_CHARS: usize = 2000;
+    /// The longest line beside it.
+    pub const DETAIL_CHARS: usize = 64;
+}
+
+/// `ui.media_options`: how the picture viewer and the players behave while
+/// the plugin runs, with `ui.modify`. Each field left out stays as Icebreak
+/// has it; the first plugin to set one wins. `{}` takes them back.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MediaOptions {
+    /// The viewer zooms with the wheel, around the pointer, and pans with a
+    /// drag while zoomed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub viewer_zoom: Option<bool>,
+    /// How much a notch of the wheel zooms: 0.1 to 5, 0.5 by default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zoom_speed: Option<f32>,
+    /// The most it zooms in: 1 to 50 times, 10 by default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_zoom: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub invert_scroll: Option<bool>,
+    /// A video or a sound file in the timeline starts again when it ends.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub video_loop: Option<bool>,
+    /// A voice message starts again when it ends, until it is paused.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_loop: Option<bool>,
+    /// How fast voice messages play: 0.5 to 2 times, the range Icebreak's
+    /// player keeps its pitch over.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_speed: Option<f32>,
+}
+
+/// `messages.suppress_embeds`: hide a message's embeds for everyone, as the
+/// X on Discord's own embed does, or show them again; the person's own
+/// message, or one they may manage messages in.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SuppressEmbeds {
+    pub room: String,
+    pub message: String,
+    #[serde(default = "yes")]
+    pub suppress: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+/// `discord.unfurl`: the embeds Discord would make for these links, as its
+/// client asks before sending them, answered later as `[{ url, embeds }]`
+/// with each embed an [`EmbedView`](crate::event::EmbedView).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Unfurl {
+    pub urls: Vec<String>,
+}
+
+impl Unfurl {
+    /// The most links one call asks about.
+    pub const URLS: usize = 10;
+}
+
+/// `messages.reveal_spoilers`: shows the spoilers of one message, or of every
+/// message of the room on screen, as clicking each would.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RevealSpoilers {
+    pub room: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+}
+
+/// `messages.pin`: pins a message to its channel, or unpins it, as its menu
+/// does, where the person may.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PinMessage {
+    pub room: String,
+    pub message: String,
+    #[serde(default = "yes")]
+    pub pinned: bool,
+}
+
+/// `voice.set_person_volume`: how loud a person sounds in calls, or their
+/// stream's sound with `stream`, on Icebreak's own volume slider's scale:
+/// 0 to 400 percent, 100 as they come. With `voice.control`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PersonVolume {
+    pub person: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stream: bool,
+    pub percent: u16,
+}
+
+/// `voice.person_volume`: how loud a person sounds now, answered as
+/// `{ percent, muted }`. With `voice.read`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PersonVolumeGet {
+    pub person: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stream: bool,
+}
+
+/// What `servers.details` says of a server besides its roles, emoji and
+/// stickers: as Discord sent it to the account, nothing fetched.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ServerAbout {
+    /// The owner's id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner: Option<String>,
+    /// When it was made, in Unix milliseconds, from its id.
+    #[serde(default)]
+    pub created_ms: u64,
+    /// When this account joined it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub joined_ms: Option<u64>,
+    /// How many members Discord last said it has.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub member_count: Option<u64>,
+    /// Its banner's address.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub banner: Option<String>,
+    /// Its boosts and its boost level, 0 to 3.
+    #[serde(default)]
+    pub boosts: u32,
+    #[serde(default)]
+    pub boost_tier: u8,
+    /// Verified or Partnered, a Community server, its invites paused for
+    /// good, marked age-restricted as a whole, moderators need two-factor.
+    #[serde(default)]
+    pub verified: bool,
+    #[serde(default)]
+    pub community: bool,
+    #[serde(default)]
+    pub invites_disabled: bool,
+    /// When paused invites resume, in Unix seconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub invites_paused_until: Option<u64>,
+    #[serde(default)]
+    pub age_restricted: bool,
+    #[serde(default)]
+    pub mfa: bool,
+    /// How many text and voice channels, categories and roles it has.
+    #[serde(default)]
+    pub text_channels: u32,
+    #[serde(default)]
+    pub voice_channels: u32,
+    #[serde(default)]
+    pub categories: u32,
+    #[serde(default)]
+    pub role_count: u32,
+    /// Its rules and inactive channels.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rules_channel: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub afk_channel: Option<String>,
+}
+
+/// `discord.reaction_users`: who reacted to a message with one emoji, as
+/// Discord's reaction list shows them, a page of up to 100 `after` a user's
+/// id; `burst` for super reactions. Answered later as `[{ id, name,
+/// username, avatar? }]`, with `messages.read`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReactionUsers {
+    pub room: String,
+    pub message: String,
+    /// The emoji as Discord writes it: the emoji itself, or `name:id`.
+    pub emoji: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub burst: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<u32>,
+}
+
+/// `ui.time_options`: the patterns a message's time is shown in on its
+/// author line, by its day, in moment.js's tokens (`YYYY`, `MMMM`, `MMM`,
+/// `MM`, `M`, `DD`, `D`, `Do`, `dddd`, `ddd`, `HH`, `H`, `hh`, `h`, `mm`,
+/// `m`, `ss`, `s`, `A`, `a`, words in `[brackets]`), with `ui.modify`. A day
+/// left out keeps Icebreak's own words; `{}` takes them all back.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TimeOptions {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub same_day: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_day: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_week: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub other: Option<String>,
+}
+
+impl TimeOptions {
+    /// The longest pattern, in characters.
+    pub const PATTERN_CHARS: usize = 64;
+}
+
+/// `rooms.overwrites`: a server channel's (or category's) permission
+/// overwrites, and what the account may do there. With `servers.read`,
+/// answered later as [`RoomAccess`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RoomOverwrites {
+    pub room: String,
+}
+
+/// A channel's overwrites and what the account may do in it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RoomAccess {
+    pub overwrites: Vec<OverwriteView>,
+    /// The account's permissions there, Discord's bit field as a decimal
+    /// string, the server's roles and these overwrites together.
+    pub permissions: String,
+    /// The account can't see it: Discord sends it with no name or topic.
+    pub hidden: bool,
+}
+
+/// One overwrite: a role's (`kind` `role`, the server's id for @everyone)
+/// or a member's, with the bits it allows and denies as decimal strings.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OverwriteView {
+    pub id: String,
+    pub kind: String,
+    pub allow: String,
+    pub deny: String,
+}
+
+/// `rooms.hidden`: the channels of a server the account can't see, which
+/// its channel list leaves out. With `servers.read`, answered later as
+/// `[{ room, name, kind, parent?, position, voice }]`, `name` empty where
+/// Discord sends none.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HiddenRooms {
+    pub server: String,
+}
+
+/// `relationships.add`: a friend request to `person` (by id) or to whoever
+/// has `username`, or accepting theirs; with `relationships.write` and a
+/// click, answered later.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RelationshipAdd {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub person: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub username: Option<String>,
+}
