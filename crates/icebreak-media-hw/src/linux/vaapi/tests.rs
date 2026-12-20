@@ -6,50 +6,12 @@
 //! docs/building.md.
 
 use super::*;
-use crate::{Direction, HwDecoder, frame::Orientation, linux::nodes::render_nodes};
-
-fn fixture(name: &str) -> Vec<u8> {
-    std::fs::read(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../testing/fixtures")
-            .join(name),
-    )
-    .unwrap()
-}
-
-/// The access units of an Annex B recording, split before each delimiter
-/// NAL unit, whose header byte is `delimiter`.
-fn access_units(file: &[u8], delimiter: u8) -> Vec<&[u8]> {
-    let starts: Vec<usize> = (0..file.len().saturating_sub(4))
-        .filter(|&at| file[at..at + 5] == [0, 0, 0, 1, delimiter])
-        .collect();
-    starts
-        .iter()
-        .zip(starts.iter().skip(1).chain([&file.len()]))
-        .map(|(&start, &end)| &file[start..end])
-        .collect()
-}
-
-/// The temporal units of an AV1 recording of OBUs that each give their
-/// size: each starts with a temporal delimiter (OBU type 2).
-fn temporal_units(file: &[u8]) -> Vec<&[u8]> {
-    let (mut units, mut start, mut at) = (vec![], 0, 0);
-    while at < file.len() {
-        let (mut size, mut used) = (0usize, 0);
-        while file[at + 1 + used] & 0x80 != 0 {
-            size |= usize::from(file[at + 1 + used] & 0x7f) << (7 * used);
-            used += 1;
-        }
-        size |= usize::from(file[at + 1 + used]) << (7 * used);
-        if at > start && (file[at] >> 3) & 0x0f == 2 {
-            units.push(&file[start..at]);
-            start = at;
-        }
-        at += 2 + used + size;
-    }
-    units.push(&file[start..]);
-    units
-}
+use crate::{
+    Direction, HwDecoder,
+    fixtures::{recording, units},
+    frame::Orientation,
+    linux::nodes::render_nodes,
+};
 
 /// Each node whose driver opens, with what it does. A driver named for
 /// another GPU is skipped: NVIDIA's opens on any node, and decodes on its
@@ -167,20 +129,20 @@ fn decodes(codec: VideoCodec, units: &[&[u8]], last: u64) {
 
 #[test]
 fn decodes_h264_on_the_gpu() {
-    let file = fixture("stream-h264.h264");
+    let file = recording(VideoCodec::H264);
     decodes(
         VideoCodec::H264,
-        &access_units(&file, 9),
+        &units(VideoCodec::H264, &file),
         0x2612_6229_2325_dcf0,
     );
 }
 
 #[test]
 fn decodes_h265_on_the_gpu() {
-    let file = fixture("stream-h265.h265");
+    let file = recording(VideoCodec::H265);
     decodes(
         VideoCodec::H265,
-        &access_units(&file, 35 << 1),
+        &units(VideoCodec::H265, &file),
         0x685e_92a1_2ba0_e8e6,
     );
 }
@@ -188,8 +150,8 @@ fn decodes_h265_on_the_gpu() {
 #[test]
 fn decodes_av1_on_the_gpu() {
     const AV1_LAST: u64 = 0x6808_3602_0a42_c689;
-    let file = fixture("stream-av1.obu");
-    let units = temporal_units(&file);
+    let file = recording(VideoCodec::Av1);
+    let units = units(VideoCodec::Av1, &file);
     decodes(VideoCodec::Av1, &units, AV1_LAST);
     // As DAVE leaves a frame: its last OBU without its size.
     let dave: Vec<Vec<u8>> = units
@@ -198,11 +160,4 @@ fn decodes_av1_on_the_gpu() {
         .collect();
     let dave: Vec<&[u8]> = dave.iter().map(Vec::as_slice).collect();
     decodes(VideoCodec::Av1, &dave, AV1_LAST);
-}
-
-#[test]
-fn splits_the_recordings() {
-    assert!(access_units(&fixture("stream-h264.h264"), 9).len() > 10);
-    assert!(access_units(&fixture("stream-h265.h265"), 35 << 1).len() > 10);
-    assert!(temporal_units(&fixture("stream-av1.obu")).len() > 10);
 }

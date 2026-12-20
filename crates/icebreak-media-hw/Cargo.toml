@@ -18,6 +18,8 @@ doctest = false
 # Hardware decoding through VA-API on Linux, with cros-codecs, for the stream
 # worker. A binary with it links libva and libva-drm.
 vaapi = ["dep:cros-codecs", "dep:tracing"]
+# The test recordings, split into frames, for other crates' tests.
+fixtures = []
 
 # Video on the GPU: what each GPU decodes and encodes in hardware, the frames
 # it hands between processes as GPU buffers (DMA-BUFs on Linux), and the

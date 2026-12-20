@@ -1,0 +1,75 @@
+//! The 320×180 test recordings in `testing/fixtures`, split into the units
+//! a decoder takes, for this crate's tests and the window's.
+
+use crate::VideoCodec;
+
+/// The recording of `codec`'s stream, read whole.
+pub fn recording(codec: VideoCodec) -> Vec<u8> {
+    let name = match codec {
+        VideoCodec::H264 => "stream-h264.h264",
+        VideoCodec::H265 => "stream-h265.h265",
+        VideoCodec::Av1 => "stream-av1.obu",
+        other => panic!("no {other:?} recording"),
+    };
+    std::fs::read(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../testing/fixtures")
+            .join(name),
+    )
+    .unwrap()
+}
+
+/// `recording`'s frames, each as a decoder takes it.
+pub fn units(codec: VideoCodec, recording: &[u8]) -> Vec<&[u8]> {
+    match codec {
+        VideoCodec::H264 => access_units(recording, 9),
+        VideoCodec::H265 => access_units(recording, 35 << 1),
+        _ => temporal_units(recording),
+    }
+}
+
+/// The access units of an Annex B recording, split before each delimiter
+/// NAL unit, whose header byte is `delimiter`.
+fn access_units(file: &[u8], delimiter: u8) -> Vec<&[u8]> {
+    let starts: Vec<usize> = (0..file.len().saturating_sub(4))
+        .filter(|&at| file[at..at + 5] == [0, 0, 0, 1, delimiter])
+        .collect();
+    starts
+        .iter()
+        .zip(starts.iter().skip(1).chain([&file.len()]))
+        .map(|(&start, &end)| &file[start..end])
+        .collect()
+}
+
+/// The temporal units of an AV1 recording of OBUs that each give their
+/// size: each starts with a temporal delimiter (OBU type 2).
+fn temporal_units(file: &[u8]) -> Vec<&[u8]> {
+    let (mut units, mut start, mut at) = (vec![], 0, 0);
+    while at < file.len() {
+        let (mut size, mut used) = (0usize, 0);
+        while file[at + 1 + used] & 0x80 != 0 {
+            size |= usize::from(file[at + 1 + used] & 0x7f) << (7 * used);
+            used += 1;
+        }
+        size |= usize::from(file[at + 1 + used]) << (7 * used);
+        if at > start && (file[at] >> 3) & 0x0f == 2 {
+            units.push(&file[start..at]);
+            start = at;
+        }
+        at += 2 + used + size;
+    }
+    units.push(&file[start..]);
+    units
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn splits_the_recordings() {
+        for codec in [VideoCodec::H264, VideoCodec::H265, VideoCodec::Av1] {
+            assert!(units(codec, &recording(codec)).len() > 10, "{codec:?}");
+        }
+    }
+}

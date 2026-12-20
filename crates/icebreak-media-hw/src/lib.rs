@@ -10,6 +10,8 @@
 
 mod codec;
 pub mod display;
+#[cfg(any(test, feature = "fixtures"))]
+pub mod fixtures;
 pub mod frame;
 #[cfg(target_os = "linux")]
 pub mod linux;
