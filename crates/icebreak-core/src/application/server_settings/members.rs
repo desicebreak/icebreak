@@ -3,11 +3,8 @@
 //! id. Discord sends them in chunks; the page keeps those fetched and asks
 //! for the next once a page goes past them, as Discord's client does.
 
+pub use crate::chat::MEMBERS_CHUNK;
 use crate::chat::{ListedMember, MembersQuery};
-
-/// How many members Discord sends at a time, at least, as Discord's client
-/// asks: five pages, or 250; a chunk this full may have more after it.
-pub const MEMBERS_CHUNK: usize = 250;
 
 /// The page sizes Members offers, as Discord's footer does.
 pub const MEMBER_PAGE_SIZES: [usize; 4] = [12, 25, 50, 100];

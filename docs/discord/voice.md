@@ -344,7 +344,7 @@ rejects the request. Network equipment decides whether to honor the priority.
 Received audio waits in a jitter buffer per speaker (`Speaker` in
 `call_connection.rs`). Playing starts once 60 ms has arrived, and each 20 ms
 tick of the call's thread decodes one frame from everyone and mixes them
-(`Hearing` in `discord_audio.rs`). A packet that hasn't come yet plays as
+(`Hearing` in `hearing.rs`). A packet that hasn't come yet plays as
 Opus's loss concealment, and the packet itself plays next when it comes, so
 nothing is cut; a packet lost while the next has come is rebuilt from the
 next one's forward error correction. A packet that has come but that Opus

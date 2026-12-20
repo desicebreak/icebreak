@@ -140,9 +140,9 @@ pub fn voice_view(state: &crate::voice::State) -> Option<icebreak_plugin_api::ca
         Phase::Connected => "connected",
         Phase::Reconnecting => "reconnecting",
     };
-    let server = crate::discord::parse_room(&room)
+    let server = crate::ids::parse_room(&room)
         .map(|(guild, _)| guild.to_owned())
-        .filter(|guild| guild != crate::discord::DM_GUILD);
+        .filter(|guild| guild != crate::ids::DM_GUILD);
     let watching = state.watching.first().map(|watching| {
         state
             .participants
@@ -618,9 +618,9 @@ const OLD_ACCOUNT: &str = "Discord";
 /// The server a room id belongs to, for Discord's channel ids; nothing for a
 /// DM or a Matrix room, which no server holds.
 fn room_server(room: &str) -> Option<String> {
-    crate::discord::parse_room(room)
+    crate::ids::parse_room(room)
         .map(|(server, _)| server.to_owned())
-        .filter(|server| server != crate::discord::DM_GUILD)
+        .filter(|server| server != crate::ids::DM_GUILD)
 }
 
 /// A room as a plugin sees it: what the sidebar shows of it, and the server it
@@ -779,7 +779,7 @@ fn message_view(message: &ChatMessage, room: &str) -> MessageView {
     // A Discord message by its own id, `d:<id>`, as live events, decorations
     // and menus name it: the row id of a message this client sent this
     // session is its nonce (`n:<nonce>`), which names nothing on Discord.
-    let id = if crate::discord::parse_room(room).is_some() && message.item.starts_with("d:") {
+    let id = if crate::ids::parse_room(room).is_some() && message.item.starts_with("d:") {
         message.item.clone()
     } else {
         message.id.clone()
@@ -788,7 +788,7 @@ fn message_view(message: &ChatMessage, room: &str) -> MessageView {
         room: room.to_owned(),
         author: PersonView {
             // The person as every surface names them: the bare snowflake.
-            id: crate::discord::sender_user(&message.sender)
+            id: crate::ids::sender_user(&message.sender)
                 .unwrap_or(&message.sender)
                 .to_owned(),
             name: message.author.clone(),
@@ -852,7 +852,7 @@ pub fn raw_body(message: &ChatMessage, room: &str) -> String {
     if message.body.is_empty() && !message.left_out.is_empty() {
         return message.left_out.clone();
     }
-    if crate::discord::parse_room(room).is_none()
+    if crate::ids::parse_room(room).is_none()
         || (message.mentions.is_empty() && message.emoji.is_empty())
     {
         return message.body.clone();
@@ -880,7 +880,7 @@ pub fn raw_body(message: &ChatMessage, room: &str) -> String {
         let token = match &mention.target {
             Target::User(id) => format!("<@{id}>"),
             Target::Role(id) => format!("<@&{id}>"),
-            Target::Channel(room) => match crate::discord::parse_room(room) {
+            Target::Channel(room) => match crate::ids::parse_room(room) {
                 Some((_, channel)) => format!("<#{channel}>"),
                 None => continue,
             },

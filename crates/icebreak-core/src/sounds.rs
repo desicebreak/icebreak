@@ -17,6 +17,8 @@ use realfft::RealFftPlanner;
 use serde::{Deserialize, Serialize};
 
 use crate::audio_io::Output;
+
+pub mod decoded;
 pub use crate::audio_io::RATE;
 
 const TAU: f32 = std::f32::consts::TAU;
@@ -523,7 +525,7 @@ pub fn play_replaced(file: Vec<u8>, volume: f32, speaker: Option<&str>) {
         .spawn(move || {
             // Decoded once and kept, so a sound a plugin put in place of a
             // message's isn't decoded again for each message.
-            let played = crate::plugins::audio::decoded(&file).and_then(|decoded| {
+            let played = decoded::decoded(&file).and_then(|decoded| {
                 let samples = decoded
                     .iter()
                     .map(|sample| f32::from(*sample) / f32::from(i16::MAX) * volume);

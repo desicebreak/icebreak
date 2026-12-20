@@ -2,9 +2,8 @@
 //! client shows it, and the thread it started.
 
 use icebreak_core::{
-    application::{Action, InlineInvite},
+    application::{Action, InlineInvite, emoji_card::grouped},
     chat::ThreadLink,
-    emoji::card::grouped,
     i18n::{self, tr},
 };
 use rune::{El, col, el, row, text};

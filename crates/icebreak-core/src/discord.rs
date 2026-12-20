@@ -33,7 +33,16 @@ use crate::{
     network::Network,
 };
 
-pub(crate) const PREFIX: &str = "discord:";
+#[cfg(feature = "discord")]
+mod conversions;
+
+// The ids moved to `ids`; these keep the old path working.
+#[cfg(feature = "discord")]
+use crate::ids::FOLDER_PREFIX;
+pub use crate::ids::{
+    DM_GUILD, PREFIX, item_order, parse_folder, parse_room, parse_server, room_id, sender_id,
+    sender_user, server_id,
+};
 /// Discord channels kept after closing, so going back to one shows it at
 /// once, and of each, the newest messages kept. Decoded previews use one
 /// eight MiB cache across these channels and come back from disk after eviction.
@@ -138,9 +147,6 @@ const FIRST_WAIT: Duration = Duration::from_secs(10);
 #[cfg(feature = "discord")]
 const LAST_WAIT: Duration = Duration::from_secs(5 * 60);
 
-/// The server part of a DM's room id.
-pub const DM_GUILD: &str = "@me";
-
 /// Encoded bytes held until a decoder takes its turn. Public pictures
 /// above one cache chunk can be read in place. Small files stay cheaper
 /// to read directly, and private pictures stay encrypted on disk.
@@ -191,37 +197,6 @@ pub(crate) fn read_kept(url: &str, mut picture: chat::Picture) -> chat::Picture 
         picture.read_from(file);
     }
     picture
-}
-
-/// The start of a Discord folder's [`chat::ServerFolder::id`].
-const FOLDER_PREFIX: &str = "discord-folder:";
-
-/// The Discord folder a rail tile names.
-pub fn parse_folder(id: &str) -> Option<&str> {
-    id.strip_prefix(FOLDER_PREFIX)
-}
-
-pub fn server_id(guild: &str) -> String {
-    format!("{PREFIX}{guild}")
-}
-
-pub fn room_id(guild: &str, channel: &str) -> String {
-    format!("{PREFIX}{guild}:{channel}")
-}
-
-/// The sender of a Discord user's messages in Icebreak's timeline.
-pub fn sender_id(user: &str) -> String {
-    format!("{PREFIX}{user}")
-}
-
-/// The Discord user a timeline message's sender names; none for Matrix.
-pub fn sender_user(sender: &str) -> Option<&str> {
-    sender.strip_prefix(PREFIX)
-}
-
-/// The Discord server and channel of a channel's room id.
-pub fn parse_room(id: &str) -> Option<(&str, &str)> {
-    id.strip_prefix(PREFIX)?.split_once(':')
 }
 
 /// A place in Discord named by one of Discord's own links.
@@ -368,11 +343,6 @@ fn without_code(body: &str) -> String {
     }
     // Only whole characters became spaces, between backticks.
     String::from_utf8(text).unwrap_or_default()
-}
-
-/// The Discord server a server id names, as [`server_id`] makes it.
-pub fn parse_server(id: &str) -> Option<&str> {
-    id.strip_prefix(PREFIX).filter(|guild| !guild.contains(':'))
 }
 
 /// A custom status or what someone is doing, as it shows: the address of the
@@ -943,11 +913,6 @@ pub fn forum_tags(forum: &icebreak_discord::forum::Forum) -> Vec<chat::ForumTag>
 #[cfg(feature = "discord")]
 fn read_item(last_read: u64) -> Option<String> {
     (last_read != 0).then(|| format!("d:{last_read}"))
-}
-
-/// Where a Discord message's item falls in its channel: its snowflake.
-pub fn item_order(item: &str) -> Option<u64> {
-    item.strip_prefix("d:")?.parse().ok()
 }
 
 /// A DM or group DM as the DM list shows it.

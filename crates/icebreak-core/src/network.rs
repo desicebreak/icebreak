@@ -15,7 +15,7 @@ pub enum Network {
 impl Network {
     /// The network a room or server id names.
     pub fn of(id: &str) -> Self {
-        if id.starts_with(crate::discord::PREFIX) {
+        if id.starts_with(crate::ids::PREFIX) {
             Self::Discord
         } else {
             Self::Matrix
@@ -81,17 +81,14 @@ mod tests {
         assert_eq!(Network::of("!room:example.org"), Network::Matrix);
         assert_eq!(Network::of("@ann:example.org"), Network::Matrix);
         assert_eq!(
-            Network::of(&crate::discord::room_id("10", "11")),
+            Network::of(&crate::ids::room_id("10", "11")),
             Network::Discord
         );
         assert_eq!(
-            Network::of(&crate::discord::room_id(crate::discord::DM_GUILD, "20")),
+            Network::of(&crate::ids::room_id(crate::ids::DM_GUILD, "20")),
             Network::Discord
         );
-        assert_eq!(
-            Network::of(&crate::discord::server_id("10")),
-            Network::Discord
-        );
+        assert_eq!(Network::of(&crate::ids::server_id("10")), Network::Discord);
         assert_eq!(Network::of(""), Network::Matrix);
     }
 }

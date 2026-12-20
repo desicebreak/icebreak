@@ -2,7 +2,7 @@
 //! playing one for everyone, hearing it first, its favourites, its join
 //! sound, and hearing the sounds others play. Discord only passes on who
 //! played what; each client downloads the sound and mixes it into its own
-//! speakers, which [`crate::discord_audio::Hearing`] does here, so echo
+//! speakers, which [`crate::hearing::Hearing`] does here, so echo
 //! cancellation hears it too.
 
 use std::{
@@ -19,7 +19,7 @@ use icebreak_discord::{
 };
 
 use crate::{
-    discord_audio::Hearing,
+    hearing::Hearing,
     video::Video,
     video_player::Resampler,
     voice::{SoundChoice, SoundGroup},

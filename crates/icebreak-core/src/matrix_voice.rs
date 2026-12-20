@@ -25,14 +25,12 @@ use tokio::{
 };
 
 use crate::{
+    audio_io::listing::{audio, collect_devices, device_id},
     calls::require_trusted_encrypted_room,
     camera::{self, Opening},
     matrix_video::{Filming, Watching},
     session::SessionLease,
-    voice::{
-        CameraPhase, Chosen, Command, Participant, Phase, State, audio, collect_devices, device_id,
-        devices, said,
-    },
+    voice::{CameraPhase, Chosen, Command, Participant, Phase, State, devices, said},
 };
 
 /// The MatrixRTC slot every Icebreak voice channel uses.

@@ -43,11 +43,40 @@ pub use icebreak_plugins::*;
 
 pub use state::PluginState;
 
+/// The argument that keeps the plugin system off for this run.
+pub const NO_PLUGINS: &str = "--no-plugins";
+
+/// What `--help` says about [`NO_PLUGINS`], in the manner of the other flags.
+pub const NO_PLUGINS_HELP: &str = "--no-plugins starts without the plugin system for this run, keeping which plugins are enabled for the next.";
+
+/// Whether this run asked for no plugins, from [`parse_no_plugins`].
+static ASKED_OFF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Takes `--no-plugins` out of the arguments Icebreak was started with, and
+/// records it: a flag read before anything else is opened can't be left for the
+/// window to find, since the window isn't there yet.
+///
+/// The application asks [`plugins_allowed`] once, at startup, and opens no
+/// plugin state when this run asked for none.
+pub fn parse_no_plugins(arguments: &mut Vec<String>) -> bool {
+    let asked = arguments.iter().any(|argument| argument == NO_PLUGINS);
+    arguments.retain(|argument| argument != NO_PLUGINS);
+    ASKED_OFF.store(asked, std::sync::atomic::Ordering::Relaxed);
+    asked
+}
+
+/// Whether a plugin may run in this process at all: false when this run was
+/// started with [`NO_PLUGINS`], and true otherwise, whether or not any plugin
+/// is enabled.
+pub fn plugins_allowed() -> bool {
+    !ASKED_OFF.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// Started with `--no-plugins`, the way back from an interface a plugin
 /// made unusable: no plugin's `ui` section applies, and which plugins are
-/// enabled stays. [`crate::cli::parse_no_plugins`] reads the flag.
+/// enabled stays. [`parse_no_plugins`] reads the flag.
 pub fn safe_mode() -> bool {
-    !crate::cli::plugins_allowed()
+    !plugins_allowed()
 }
 
 /// The plugins in the folder [`FOLDER_VARIABLE`] names: none when it names

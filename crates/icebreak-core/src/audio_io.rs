@@ -86,8 +86,9 @@ fn endpoint(device: Option<&str>, output: bool) -> String {
     }
 }
 
-#[cfg(feature = "discord")]
 mod lasting;
+#[cfg(feature = "discord")]
+pub mod listing;
 #[cfg(feature = "discord")]
 pub use lasting::{LastingInput, LastingOutput};
 

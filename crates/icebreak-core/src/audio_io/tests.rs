@@ -78,7 +78,7 @@ fn opens_every_listed_device() {
         microphones,
         speakers,
         ..
-    } = crate::voice::list_devices().unwrap();
+    } = crate::audio_io::listing::list_devices().unwrap();
     assert!(
         !microphones.is_empty() && !speakers.is_empty(),
         "no devices"

@@ -72,7 +72,9 @@ channels. The service publishes an `Arc<Snapshot>` on a watch channel;
 `crates/icebreak-core/src/discord_text.rs` receives it and passes it on as
 `Event::Discord`, which `show_snapshot` in `application/discord_account.rs`
 applies. `discord.rs` turns a snapshot into rooms and servers, making again
-only those that changed.
+only those that changed. `ids.rs` holds the room, server and sender id helpers
+(`room_id`, `parse_room`, `DM_GUILD`…) that the other modules share; `discord.rs`
+re-exports them.
 
 Media in `crates/icebreak-core/src/`: `playback.rs` is the video playing in
 the conversation view, which `video_player.rs` plays in the stream worker.
@@ -177,8 +179,10 @@ A visible change usually touches each of these steps:
    `crates/icebreak-core/src/application.rs`, which routes each action to the
    module for its area in `crates/icebreak-core/src/application/`.
 4. **Backend.** An `Effect::Backend(Command)` goes through `Backend::send` to
-   the chat actor in `crates/icebreak-core/src/chat.rs`, which routes it to the
-   network its room id names, or to voice. Matrix lives
+   the chat actor in `crates/icebreak-core/src/chat/runner.rs`, which routes it to the
+   network its room id names, or to voice. `voice/types.rs` holds what a call is
+   made of and `voice/runner.rs` drives one; `audio_io/listing.rs` lists the
+   audio devices. Matrix lives
    in `matrix_chat.rs` and `matrix_voice.rs`; Discord in `discord.rs`,
    `discord_text.rs` with its modules in `discord_text/`, `discord_voice.rs`,
    `discord_audio.rs` and `discord_link.rs`, all under

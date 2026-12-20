@@ -28,7 +28,7 @@ whole path.
    test of its area there,
    and run that test alone, as
    `scripts/test-fake-discord makes_group_dms`.
-4. **The command and its answer, in `crates/icebreak-core/src/chat.rs`.**
+4. **The command and its answer, in `crates/icebreak-core/src/chat/protocol.rs`.**
    Add a `DiscordCommand` variant, and an `Event` that says whether it
    worked. `discord_text/commands.rs` passes a command through each module's
    `command` in turn; handle it in the module of its area
