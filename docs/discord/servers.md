@@ -34,7 +34,7 @@ Discord's `GuildChannelUserContextMenu`. In a voice channel it has more; see
 [Someone's menu in a voice channel](#someones-menu-in-a-voice-channel).
 What shows depends on this account's permissions and on its
 highest role against theirs, checked when the menu opens
-(`crates/icebreak-app-conversation/src/members.rs`). The member's roles and timeout come from the
+(`crates/icebreak-app-conversation/src/members/mod.rs`). The member's roles and timeout come from the
 service's names, which each snapshot shares as `SharedNames` rather than
 copying them.
 

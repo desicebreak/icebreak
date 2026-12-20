@@ -47,14 +47,18 @@ pub mod traits {
     pub use super::browse::BrowseActions;
     pub use super::calls::CallsActions;
     pub use super::commands::{CommandsActions, CommandsQueries};
-    pub use super::compose::{ComposeActions, ComposeQueries};
+    pub use super::compose::{ComposeActions, ComposeQueries, ComposeSendActions};
     pub use super::emoji::{EmojiActions, EmojiQueries};
     pub use super::ephemeral::EphemeralActions;
     pub use super::forum::{ForumActions, ForumQueries};
     pub use super::header::HeaderActions;
-    pub use super::interactions::{InteractionsActions, InteractionsHelpers};
+    pub use super::interactions::{
+        InteractionsActions, InteractionsHelpers, InteractionsModalActions,
+    };
     pub use super::members::{MembersActions, MembersQueries};
-    pub use super::messages::{MessagesActions, MessagesQueries};
+    pub use super::messages::{
+        MessagesActions, MessagesHistoryActions, MessagesQueries, MessagesViewerActions,
+    };
     pub use super::new_post::{NewPostActions, NewPostQueries};
     pub use super::onboarding::OnboardingActions;
     pub use super::peek::PeekActions;
@@ -62,7 +66,7 @@ pub mod traits {
     pub use super::place_search::PlaceSearchActions;
     pub use super::preview::PreviewActions;
     pub use super::remembered::{RememberedActions, RememberedQueries};
-    pub use super::rooms::RoomsActions;
+    pub use super::rooms::{RoomsActions, RoomsPeopleActions, RoomsViewActions};
     pub use super::server::{ServerActions, ServerQueries};
     pub use super::session::SessionActions;
     pub use super::slash::{SlashActions, SlashQueries};
