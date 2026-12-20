@@ -1,0 +1,132 @@
+//! The `Action`s for signing in, calls, friends, pins and unreads: arms of the `match` in `mod.rs`, which sends this file only its own.
+
+use crate::application::{prelude::*, state::prelude::*};
+
+/// The arms of the `match` in `mod.rs` for signing in, calls, friends, pins and unreads. It sends this only the [`Action`]s of this group.
+pub(super) trait ActionsSession {
+    fn actions_session(&mut self, action: Action) -> Vec<Effect>;
+}
+
+impl ActionsSession for Application {
+    fn actions_session(&mut self, action: Action) -> Vec<Effect> {
+        match action {
+            Action::Login {
+                homeserver,
+                username,
+                password,
+            } => self.login(homeserver, username, password),
+            Action::Restore => {
+                if self.state.busy || self.state.account.is_some() || self.state.preview {
+                    vec![]
+                } else {
+                    self.start(chat::Start::Restore)
+                }
+            }
+            Action::Recover(key) => self.recover(key),
+            Action::RefreshTrust => {
+                if self.state.busy || self.state.preview || self.state.account.is_none() {
+                    return vec![];
+                }
+                self.state.busy = true;
+                vec![Effect::Backend(Command::RefreshTrust)]
+            }
+            Action::RetrySync => {
+                if self.state.busy || self.state.preview {
+                    return vec![];
+                }
+                // Each account that is offline tries again.
+                let mut effects = vec![];
+                if self.state.discord_linked && !self.state.discord_online {
+                    effects.push(Effect::Backend(Command::Discord(DiscordCommand::Reconnect)));
+                }
+                if self.state.account.is_some() {
+                    effects.push(Effect::Backend(Command::RetrySync));
+                }
+                effects
+            }
+            Action::Logout => self.logout(),
+            Action::Preview => self.start_preview(),
+            Action::RequestJoinVoice(id) => self.request_join_voice(id),
+            Action::StartVideoCall(id) => self.request_video_call(id),
+            Action::NavigateBack => self.walk_history(true),
+            Action::NavigateForward => self.walk_history(false),
+            Action::LoadCallRegions => {
+                if !self.state.discord_online
+                    || self.state.call_regions.as_ref().is_some_and(Result::is_ok)
+                {
+                    return vec![];
+                }
+                self.state.call_regions = None;
+                vec![Effect::Backend(Command::Discord(
+                    DiscordCommand::CallRegions,
+                ))]
+            }
+            Action::SetCallRegion { room, region } => {
+                let eligible = self.state.discord_online
+                    && self.state.voice.phase == voice::Phase::Connected
+                    && self.state.voice.room.as_ref() == Some(&room)
+                    && self.state.rooms.iter().any(|known| {
+                        known.id == room
+                            && known.direct
+                            && known.call_region.as_deref() != Some(&region)
+                    })
+                    && self
+                        .state
+                        .call_regions
+                        .as_ref()
+                        .and_then(|known| known.as_ref().ok())
+                        .is_some_and(|known| known.iter().any(|known| known.id == region));
+                if !eligible {
+                    return vec![];
+                }
+                vec![Effect::Backend(Command::Discord(
+                    DiscordCommand::SetCallRegion { room, region },
+                ))]
+            }
+            Action::AcceptCall(id) => self.accept_call(id),
+            Action::DeclineCall(room) => vec![Effect::Backend(Command::Discord(
+                DiscordCommand::DeclineCall { room },
+            ))],
+            // Discord takes no request to someone blocked.
+            Action::Befriend(user) => match self.state.relation(&user) {
+                Relation::Stranger | Relation::Incoming if !self.state.is_blocked(&user) => {
+                    vec![Effect::Backend(Command::Discord(DiscordCommand::Friend {
+                        user,
+                        add: true,
+                    }))]
+                }
+                _ => vec![],
+            },
+            Action::RemoveFriendRequest(user) => match self.state.relation(&user) {
+                Relation::Incoming | Relation::Outgoing => {
+                    vec![Effect::Backend(Command::Discord(DiscordCommand::Friend {
+                        user,
+                        add: false,
+                    }))]
+                }
+                _ => vec![],
+            },
+            Action::Pin { room, pinned } => self.pin(room, pinned),
+            Action::SetPinned(pinned) => {
+                self.state.pinned = pinned;
+                self.state.people_changed();
+                vec![]
+            }
+            Action::CloseDm(room) => self.close_dm(room),
+            Action::ShowPins(shown) => self.show_pins(shown),
+            Action::Peek(room) => self.peek(room),
+            Action::LoadUnreads(rooms) => self.load_unreads(rooms),
+            Action::UndoMarkRead {
+                room,
+                last_read,
+                mentions,
+            } => self.undo_mark_read(room, &last_read, mentions),
+            Action::ForgetUnreads => {
+                self.state.unreads.clear();
+                vec![]
+            }
+            Action::LoadRecentMentions(query) => self.load_recent_mentions(query),
+            _ => unreachable!("the `match` in `mod.rs` sends only this group's actions here"),
+        }
+    }
+}
