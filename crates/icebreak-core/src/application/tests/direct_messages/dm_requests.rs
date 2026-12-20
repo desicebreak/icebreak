@@ -1,4 +1,5 @@
 use super::*;
+use icebreak_model::capability::Capability;
 use icebreak_model::chat::{SearchHit, SearchSort, Searched};
 
 #[test]
@@ -282,7 +283,11 @@ fn a_dms_pins_load_when_shown_and_close_with_the_conversation() {
     let mut app = discord_dms(vec![]);
     let dm = "discord:@me:30".to_owned();
     app.dispatch(Action::SelectRoom(dm.clone()));
-    assert!(app.state.conversation_that(|can| can.pins).is_some());
+    assert!(
+        app.state
+            .conversation_that(|can| can.contains(Capability::Pins))
+            .is_some()
+    );
     assert!(matches!(
         app.dispatch(Action::ShowPins(true)).as_slice(),
         [Effect::Backend(Command::Discord(DiscordCommand::Pins { room }))] if *room == dm

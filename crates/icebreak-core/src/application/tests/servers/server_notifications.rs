@@ -1,4 +1,5 @@
 use super::*;
+use icebreak_model::capability::Capability;
 
 #[test]
 fn a_cross_server_link_does_not_read_the_servers_remembered_forum() {
@@ -242,7 +243,11 @@ fn server_channels_list_their_pins_and_search_them() {
     ));
     // A voice channel has neither.
     app.dispatch(Action::Open("discord:10:14".into()));
-    assert!(app.state.conversation_that(|can| can.pins).is_none());
+    assert!(
+        app.state
+            .conversation_that(|can| can.contains(Capability::Pins))
+            .is_none()
+    );
     assert!(app.dispatch(Action::ShowPins(true)).is_empty());
 }
 

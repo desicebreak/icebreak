@@ -3,6 +3,7 @@
 //! highest role against theirs. Each check reads the server the latest
 //! snapshot shares, and the member's roles and timeout from the service's
 //! names, only when a menu opens or a choice is made.
+use icebreak_model::capability::Capability;
 
 use crate::prelude::*;
 use crate::*;
@@ -265,7 +266,7 @@ impl MembersActions for Application {
             && self.state.selected_room().is_some_and(|room| {
                 room.direct
                     && room.person.is_none()
-                    && room.capabilities.group_dms
+                    && room.capabilities.contains(Capability::GroupDms)
                     && self.server_owner(&room.id).as_deref() == Some(me)
             })
     }

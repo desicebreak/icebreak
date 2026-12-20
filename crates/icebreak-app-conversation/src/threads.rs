@@ -9,6 +9,7 @@
 //! menu, opens Discord's "New Thread" form beside the channel, in place of
 //! its member list: a name, whether it's private, and the first message,
 //! which Icebreak sends once the thread opens beside the channel.
+use icebreak_model::capability::Capability;
 
 use crate::prelude::*;
 use crate::*;
@@ -162,7 +163,7 @@ impl ThreadsQueries for Application {
         self.state.discord_online
             && self
                 .state
-                .conversation_that(|can| can.threads)
+                .conversation_that(|can| can.contains(Capability::Threads))
                 .is_some_and(|room| !room.direct && !room.voice && room.parent.is_none())
             && self
                 .state

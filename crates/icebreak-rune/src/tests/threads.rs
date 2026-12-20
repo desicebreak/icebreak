@@ -1,5 +1,6 @@
 //! Headless tests for Threads, Forum channels, Create Poll modal, New DM modal,
 //! and composer mention autocomplete.
+use icebreak_model::capability::Capability;
 
 use std::sync::Arc;
 
@@ -52,7 +53,7 @@ fn thread_link_opens_aside_panel_syncs_draft_and_closes_on_escape() {
         thread_room.forum = false;
         thread_room.read_only = false;
         thread_room.parent = state.selected.clone();
-        thread_room.capabilities.threads = true;
+        thread_room.capabilities.insert(Capability::Threads);
         state.rooms.push(Arc::new(thread_room));
         let msgs = Arc::make_mut(&mut state.messages);
         if let Some(last) = msgs.last_mut() {
@@ -130,7 +131,7 @@ fn forum_channel_renders_posts_and_new_post_form_discard_flow() {
         forum_room.voice = false;
         forum_room.forum = true;
         forum_room.read_only = false;
-        forum_room.capabilities.threads = true;
+        forum_room.capabilities.insert(Capability::Threads);
         state.rooms.push(Arc::new(forum_room));
         state.selected = Some(forum_id.clone());
         let mut forum = ForumView::default();

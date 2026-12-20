@@ -318,9 +318,9 @@ on the caller's thread in the caller's own buffers. That's libpulse on Linux
 Android, and WASAPI in shared mode on Windows, with
 WebRTC's device ids naming its endpoints; see [Sound backends](voice.md#sound-backends).
 
-Each `ChatRoom` carries its `network` and its `capabilities`, such as
-whether its messages can be forwarded or its channels sit under
-categories, which its backend sets
+Each `ChatRoom` carries its `network` and its `capabilities`, a set of
+`Capability`, such as whether its messages can be forwarded or its
+channels sit under categories, which its backend sets
 ([`network.rs`](../crates/icebreak-model/src/network.rs)). The application and
 the UI ask a room for these rather than reading its id; code that holds
 only an id reads its network with `Network::of`.

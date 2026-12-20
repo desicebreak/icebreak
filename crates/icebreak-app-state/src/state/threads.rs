@@ -1,5 +1,6 @@
 //! A Discord channel's list of its threads, as its header's Threads button
 //! (the behaviour is in the conversation area; this file holds the types)
+use icebreak_model::capability::Capability;
 
 use super::*;
 use icebreak_model::chat::ListedThread;
@@ -234,7 +235,7 @@ impl AppState {
     /// open Discord server text or announcement channel, or the channel of
     /// the open thread; not a forum.
     pub fn threads_channel(&self) -> Option<&str> {
-        let room = self.conversation_that(|can| can.threads)?;
+        let room = self.conversation_that(|can| can.contains(Capability::Threads))?;
         if room.direct || room.voice || !self.discord_online {
             return None;
         }
@@ -289,7 +290,7 @@ impl AppState {
     /// Whether the form's files can be marked as spoilers.
     pub fn can_mark_first_spoilers(&self) -> bool {
         self.first_room()
-            .is_some_and(|room| room.capabilities.spoilers)
+            .is_some_and(|room| room.capabilities.contains(Capability::Spoilers))
     }
 
     /// Why files dropped on the form can't go with its first message, if

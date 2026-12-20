@@ -1,4 +1,5 @@
 //! Staging files and sending what the composer holds.
+use icebreak_model::capability::Capability;
 
 use super::*;
 use icebreak_model::chat::{MAX_MESSAGE_BYTES, OutgoingFile};
@@ -75,7 +76,7 @@ impl ComposeSendActions for Application {
             .rooms
             .iter()
             .find(|listed| listed.id == room)
-            .is_some_and(|listed| listed.capabilities.spoilers);
+            .is_some_and(|listed| listed.capabilities.contains(Capability::Spoilers));
         if spoilers
             && let Some(file) = self
                 .state

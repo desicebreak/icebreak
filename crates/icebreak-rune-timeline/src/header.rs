@@ -2,6 +2,7 @@
 //! threads, notifications, pins, the people it holds, search, the inbox and
 //! help. Each button's name is its label and its tooltip, as Discord's
 //! toolbar words them.
+use icebreak_model::capability::Capability;
 
 use crate::search_filters::pick::WindowSearchFiltersPick;
 use icebreak_app_state::{Action, MenuChoice};
@@ -67,7 +68,7 @@ fn search_label(w: &Window, room: &ChatRoom) -> String {
 fn calls(w: &Window, room: &ChatRoom, out: &mut Vec<El>) {
     let state = w.client.state();
     let here = state.voice.room.as_deref() == Some(room.id.as_str());
-    if !room.direct || !room.capabilities.dm_calls || room.request || here {
+    if !room.direct || !room.capabilities.contains(Capability::DmCalls) || room.request || here {
         return;
     }
     let going = !room.people.is_empty();
@@ -243,7 +244,7 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
             |w, _| w.areas.messages.bell = !w.areas.messages.bell,
         ));
     }
-    if room.capabilities.pins && !room.forum {
+    if room.capabilities.contains(Capability::Pins) && !room.forum {
         let open = state.pins.is_some();
         tools.push(tool(
             w,
@@ -254,7 +255,12 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
             |w, _| toggle_pins(w),
         ));
     }
-    if state.discord_online && state.dm_that(|can| can.group_dms).is_some() && room.direct {
+    if state.discord_online
+        && state
+            .dm_that(|can| can.contains(Capability::GroupDms))
+            .is_some()
+        && room.direct
+    {
         let label = if room.person.is_some() {
             tr("Add friends to DM")
         } else {

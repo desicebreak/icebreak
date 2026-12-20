@@ -3,6 +3,7 @@
 //! Ctrl+Shift or Ctrl+Alt with a letter, a punctuation mark, Enter or an
 //! arrow, wherever the keys are, a field's too. Voice controls work while a
 //! dialog is open, like the account buttons; the rest wait for it.
+use icebreak_model::capability::Capability;
 
 use crate::window::keys::WindowKeys;
 use icebreak_rune_composer::picker::WindowPicker;
@@ -96,7 +97,10 @@ impl WindowShortcuts for Window {
         let state = self.client.state();
         let room = state.selected_room();
         match shortcut {
-            Pins if room.is_some_and(|room| room.capabilities.pins && !room.forum) => {
+            Pins if room.is_some_and(|room| {
+                room.capabilities.contains(Capability::Pins) && !room.forum
+            }) =>
+            {
                 header::toggle_pins(self);
             }
             Inbox => self.toggle_inbox(),
@@ -131,7 +135,8 @@ impl WindowShortcuts for Window {
                 }
             }
             StartCall => {
-                if let Some(room) = room.filter(|room| room.direct && room.capabilities.dm_calls)
+                if let Some(room) = room
+                    .filter(|room| room.direct && room.capabilities.contains(Capability::DmCalls))
                     && state.can_join_voice(&room.id)
                 {
                     let id = room.id.clone();

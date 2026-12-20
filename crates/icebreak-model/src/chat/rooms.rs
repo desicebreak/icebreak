@@ -15,7 +15,7 @@ pub struct ChatRoom {
     /// The network it's on, which its id names too.
     pub network: Network,
     /// What its network lets Icebreak do here.
-    pub capabilities: Capabilities,
+    pub capabilities: RoomCapabilities,
     pub name: String,
     pub direct: bool,
     pub voice: bool,

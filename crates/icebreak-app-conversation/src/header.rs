@@ -1,6 +1,7 @@
 //! What a conversation's header opens: its pinned messages, a search of a
 //! DM's messages or a whole server's, and the picker that adds friends to a
 //! DM.
+use icebreak_model::capability::Capability;
 
 use crate::prelude::*;
 use crate::*;
@@ -63,7 +64,7 @@ impl HeaderActions for Application {
         self.state.pins = None;
         let Some(room) = self
             .state
-            .conversation_that(|can| can.pins)
+            .conversation_that(|can| can.contains(Capability::Pins))
             // A forum's messages are its posts'.
             .filter(|room| shown && !room.forum)
             .map(|room| room.id.clone())
@@ -195,7 +196,7 @@ impl HeaderActions for Application {
     fn open_add_people(&mut self) -> Vec<Effect> {
         let room = self
             .state
-            .dm_that(|can| can.group_dms)
+            .dm_that(|can| can.contains(Capability::GroupDms))
             .filter(|_| self.state.discord_online)
             .map(|room| room.id.clone());
         if let Some(room) = room {

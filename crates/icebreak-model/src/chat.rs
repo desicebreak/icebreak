@@ -2,7 +2,7 @@
 //! small values around them. The protocol that carries them is `protocol`.
 use std::{fmt::Write as _, num::NonZeroU64, path::PathBuf, sync::Arc};
 
-use crate::network::{Capabilities, Network};
+use crate::{capability::RoomCapabilities, network::Network};
 
 mod discovery;
 mod embeds;

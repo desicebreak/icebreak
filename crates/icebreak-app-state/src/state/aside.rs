@@ -1,5 +1,6 @@
 //! A Discord thread shown beside the open channel, in place of its member
 //! (the behaviour is in the conversation area; this file holds the types)
+use icebreak_model::capability::Capability;
 
 use super::*;
 use icebreak_model::chat::{MAX_FILES, Refusal, Staged};
@@ -76,7 +77,7 @@ impl AppState {
     /// Whether the thread beside's next files can be marked as spoilers.
     pub fn aside_can_mark_spoilers(&self) -> bool {
         self.aside_room()
-            .is_some_and(|room| room.capabilities.spoilers)
+            .is_some_and(|room| room.capabilities.contains(Capability::Spoilers))
     }
 
     /// Whether a listed room can show beside the open one: a Discord channel,

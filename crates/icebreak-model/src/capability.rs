@@ -8,10 +8,9 @@
 
 use enumset::{EnumSet, EnumSetType};
 
-/// What Icebreak can do in a room of a network. It takes in the eight
-/// questions of [`Capabilities`](crate::network::Capabilities), which rooms
-/// answer today, with the server's and account's among them, so a room
-/// answers them alone.
+/// What Icebreak can do in a room of a network. A room answers for its
+/// server and account too (categories, DM calls, group DMs), so the UI asks
+/// the room alone.
 #[derive(Debug, Hash, EnumSetType)]
 pub enum Capability {
     /// Messages can be forwarded into it, and from it, within its network.

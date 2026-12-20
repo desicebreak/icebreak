@@ -1,5 +1,6 @@
 //! Headless tests for Voice & Calls: voice stage, sidebar dock, mute/deafen,
 //! voice chat toggle, switch-voice confirmation, and incoming call banner.
+use icebreak_model::capability::Capability;
 
 use std::sync::Arc;
 
@@ -153,7 +154,7 @@ fn incoming_dm_call_shows_banner_with_accept_and_decline() {
             .expect("preview has a DM");
         let dm = Arc::make_mut(dm);
         dm.voice = true;
-        dm.capabilities.dm_calls = true;
+        dm.capabilities.insert(Capability::DmCalls);
         dm.incoming = true;
         dm.id.clone()
     };

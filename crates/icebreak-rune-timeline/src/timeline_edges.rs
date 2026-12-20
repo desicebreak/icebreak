@@ -3,6 +3,7 @@
 //! where a conversation starts, or Earlier messages), Newer messages under
 //! a window of older ones, the NEW marker over the first unread message,
 //! and an empty conversation's opening.
+use icebreak_model::capability::Capability;
 
 use icebreak_app_state::{Action, AppState, PersonAsk, Relation};
 use icebreak_model::{chat::ChatMessage, network::Network};
@@ -236,7 +237,7 @@ fn welcome(w: &Window, name: &str) -> Option<El> {
     if room.network != Network::Discord {
         return None;
     }
-    if room.direct && room.person.is_some() && room.capabilities.dm_calls {
+    if room.direct && room.person.is_some() && room.capabilities.contains(Capability::DmCalls) {
         return Some(direct_welcome(w, name));
     }
     if room.direct || room.voice || room.parent.is_some() {

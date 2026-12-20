@@ -1,4 +1,5 @@
 //! Reading `AppState`: what the window and the areas ask of it.
+use icebreak_model::capability::Capability;
 
 use super::*;
 use icebreak_model::chat::{Friend, MAX_FILES, Refusal};
@@ -74,7 +75,7 @@ impl AppState {
     /// Whether the next message's files can be marked as spoilers.
     pub fn can_mark_spoilers(&self) -> bool {
         self.selected_room()
-            .is_some_and(|room| room.capabilities.spoilers)
+            .is_some_and(|room| room.capabilities.contains(Capability::Spoilers))
     }
 
     /// Whether a message of room `from` can be forwarded into this
@@ -83,7 +84,7 @@ impl AppState {
     pub fn can_forward_to(&self, from: &str, room: &ChatRoom) -> bool {
         !self.busy
             && room.network == Network::of(from)
-            && room.capabilities.forward
+            && room.capabilities.contains(Capability::Forward)
             && !room.forum
             && self.writable(room)
     }
@@ -133,16 +134,16 @@ impl AppState {
     /// lets it do what `can` asks, and not a message request.
     pub fn dm_that(
         &self,
-        can: impl Fn(&icebreak_model::network::Capabilities) -> bool,
+        can: impl Fn(icebreak_model::capability::RoomCapabilities) -> bool,
     ) -> Option<&ChatRoom> {
         self.selected_room()
-            .filter(|room| room.direct && !room.request && can(&room.capabilities))
+            .filter(|room| room.direct && !room.request && can(room.capabilities))
     }
 
     /// Where a search from the selected conversation looks: a DM itself,
     /// and a Discord server channel's whole server, as Discord's does.
     pub fn search_place(&self) -> Option<String> {
-        let room = self.conversation_that(|can| can.search)?;
+        let room = self.conversation_that(|can| can.contains(Capability::Search))?;
         Some(match discord::parse_room(&room.id) {
             Some((guild, _)) if !room.direct => discord::server_id(guild),
             _ => room.id.clone(),
@@ -153,7 +154,7 @@ impl AppState {
     /// It runs on every frame, so it compares the places without writing
     /// [`Self::search_place`] out.
     pub fn search_shown(&self) -> Option<&Search> {
-        let room = self.conversation_that(|can| can.search)?;
+        let room = self.conversation_that(|can| can.contains(Capability::Search))?;
         let search = self.search.as_ref()?;
         let here = match discord::parse_room(&room.id) {
             Some((guild, _)) if !room.direct => discord::parse_server(&search.place) == Some(guild),
@@ -167,10 +168,10 @@ impl AppState {
     /// request.
     pub fn conversation_that(
         &self,
-        can: impl Fn(&icebreak_model::network::Capabilities) -> bool,
+        can: impl Fn(icebreak_model::capability::RoomCapabilities) -> bool,
     ) -> Option<&ChatRoom> {
         self.selected_room().filter(|room| {
-            self.shows_text() && !room.locked && !room.request && can(&room.capabilities)
+            self.shows_text() && !room.locked && !room.request && can(room.capabilities)
         })
     }
 
@@ -229,7 +230,7 @@ impl AppState {
                 room.id == id
                     // A Discord DM or group DM has a call; a request waits for an answer.
                     && (room.voice
-                        || (room.direct && room.capabilities.dm_calls && !room.request))
+                        || (room.direct && room.capabilities.contains(Capability::DmCalls) && !room.request))
                     && !room.locked
                     && !room.join_locked
                     && if room.network == Network::Discord {

@@ -1,5 +1,6 @@
 //! Moving between servers, DMs and rooms, and starting DMs.
 //! (the behaviour is in the conversation area; this file holds the types)
+use icebreak_model::capability::Capability;
 
 use super::*;
 use icebreak_model::chat::Muting;
@@ -354,7 +355,7 @@ impl AppState {
         if discord
             && room.person.is_none()
             && !room.request
-            && room.capabilities.group_dms
+            && room.capabilities.contains(Capability::GroupDms)
             && self.discord_online
         {
             choices.push(MenuChoice::EditGroup);
