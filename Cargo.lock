@@ -4048,7 +4048,6 @@ dependencies = [
  "icebreak-media",
  "icebreak-plugin-api",
  "icebreak-plugin-types",
- "icebreak-plugins",
  "serde_json",
  "tokio",
  "tracing",
@@ -4122,11 +4121,8 @@ name = "icebreak-core"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "base64 0.23.1",
  "chrono",
  "directories",
- "emojis",
- "fjall",
  "futures-util",
  "icebreak-app-account",
  "icebreak-app-admin",
@@ -4142,15 +4138,12 @@ dependencies = [
  "icebreak-media",
  "icebreak-model",
  "icebreak-plugin-api",
- "icebreak-plugin-types",
  "icebreak-plugins",
  "icebreak-protocol",
  "icebreak-text",
  "libc",
  "livekit",
  "png",
- "rand 0.10.5",
- "rmp-serde",
  "rustls",
  "serde",
  "serde_json",
@@ -4159,7 +4152,6 @@ dependencies = [
  "toml",
  "tracing",
  "tracing-subscriber",
- "uuid",
  "windows 0.62.2",
 ]
 

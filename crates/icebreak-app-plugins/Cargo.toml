@@ -35,7 +35,6 @@ icebreak-discord-text = { path = "../icebreak-discord-text", features = ["plugin
 icebreak-media = { path = "../icebreak-media" }
 icebreak-plugin-api = { path = "../icebreak-plugin-api" }
 icebreak-plugin-types = { path = "../icebreak-plugin-types", features = ["plugins"] }
-icebreak-plugins = { path = "../icebreak-plugins" }
 anyhow.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
