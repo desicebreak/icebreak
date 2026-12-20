@@ -26,13 +26,13 @@ mod processing;
 mod request;
 mod speakers;
 
+use apm::Apm;
 pub use devices::{Capture, GateMeter, MicrophoneThread, Reverse, Speakers};
 use devices::{CaptureRequest, MeterShared};
 use gate::{BEFORE_OPENING, Gate};
 #[cfg(test)]
 use icebreak_discord_voice_net::voice::{FRAME, Listener};
 pub use processing::capture;
-use apm::Apm;
 use processing::{Processing, Raw, boost, measure};
 use request::open_microphone;
 pub use speakers::speakers;

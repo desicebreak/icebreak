@@ -63,7 +63,10 @@ impl LibEncoder {
         // SAFETY: each request takes one int, as libopus's macros pass it.
         unsafe {
             assert_eq!(opus_encoder_ctl(raw.as_ptr(), 4002, bitrate), 0);
-            assert_eq!(opus_encoder_ctl(raw.as_ptr(), 4006, c_int::from(!constant)), 0);
+            assert_eq!(
+                opus_encoder_ctl(raw.as_ptr(), 4006, c_int::from(!constant)),
+                0
+            );
             if voip {
                 assert_eq!(opus_encoder_ctl(raw.as_ptr(), 4012, 1), 0);
                 assert_eq!(opus_encoder_ctl(raw.as_ptr(), 4014, 5), 0);
@@ -260,11 +263,46 @@ fn ropus_sounds_as_libopus_does_at_a_calls_settings() {
     // Discord's default channel rate; constant; and a voice message's
     // mono voice with FEC, losing every tenth packet.
     let cases = [
-        ("call, 128 kbit/s VBR", 2, Application::Audio, 128_000, false, 0),
-        ("call, 64 kbit/s VBR", 2, Application::Audio, 64_000, false, 0),
-        ("call, 64 kbit/s CBR", 2, Application::Audio, 64_000, true, 0),
-        ("voice, 32 kbit/s FEC", 1, Application::Voice, 32_000, false, 0),
-        ("voice, 32 kbit/s, 10% lost", 1, Application::Voice, 32_000, false, 10),
+        (
+            "call, 128 kbit/s VBR",
+            2,
+            Application::Audio,
+            128_000,
+            false,
+            0,
+        ),
+        (
+            "call, 64 kbit/s VBR",
+            2,
+            Application::Audio,
+            64_000,
+            false,
+            0,
+        ),
+        (
+            "call, 64 kbit/s CBR",
+            2,
+            Application::Audio,
+            64_000,
+            true,
+            0,
+        ),
+        (
+            "voice, 32 kbit/s FEC",
+            1,
+            Application::Voice,
+            32_000,
+            false,
+            0,
+        ),
+        (
+            "voice, 32 kbit/s, 10% lost",
+            1,
+            Application::Voice,
+            32_000,
+            false,
+            10,
+        ),
     ];
     let speech = speech();
     for (name, channels, application, bitrate, constant, lose) in cases {
@@ -283,8 +321,14 @@ fn ropus_sounds_as_libopus_does_at_a_calls_settings() {
         );
         // ropus is libopus's fixed-point build, libwebrtc's the floating-
         // point one: the waveforms differ a little, the quality hardly.
-        assert!(ours > theirs - 1.0, "{name}: {ours:.2} dB beside {theirs:.2}");
-        assert!(crossed > ours - 0.5, "{name}: libopus plays ropus's packets");
+        assert!(
+            ours > theirs - 1.0,
+            "{name}: {ours:.2} dB beside {theirs:.2}"
+        );
+        assert!(
+            crossed > ours - 0.5,
+            "{name}: libopus plays ropus's packets"
+        );
         assert!(back > theirs - 0.5, "{name}: ropus plays libopus's packets");
         assert!(decoders > 25.0, "{name}: the two decoders agree");
         let (ours, theirs) = (run.ropus_bytes as f64, run.lib_bytes as f64);

@@ -35,8 +35,8 @@ fn every_application_still_encodes_after_configuring() {
     // come out of `new` working, with those controls accepted.
     let mut packet = [0u8; 1500];
     for (application, name) in [(Application::Voice, "voice"), (Application::Audio, "audio")] {
-        let mut encoder = Encoder::new(2, application, 64_000)
-            .unwrap_or_else(|error| panic!("{name}: {error}"));
+        let mut encoder =
+            Encoder::new(2, application, 64_000).unwrap_or_else(|error| panic!("{name}: {error}"));
         let length = encoder
             .encode_float(&tone(), &mut packet)
             .unwrap_or_else(|error| panic!("{name}: {error}"));
@@ -144,8 +144,7 @@ fn a_tone_survives_encoding_and_loss() {
     for frame in 0..10 {
         let tone: Vec<f32> = (0..960)
             .map(|at| {
-                ((frame * 960 + at) as f32 * 440.0 * std::f32::consts::TAU / 48_000.0).sin()
-                    * 0.5
+                ((frame * 960 + at) as f32 * 440.0 * std::f32::consts::TAU / 48_000.0).sin() * 0.5
             })
             .collect();
         let length = encoder.encode_float(&tone, &mut packet).unwrap();

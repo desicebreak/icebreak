@@ -78,7 +78,7 @@ impl Apm {
 
     /// Processes mono microphone in place, in whole 10 ms blocks.
     pub(super) fn capture(&mut self, samples: &mut [i16]) {
-        for block in samples.chunks_exact_mut(BLOCK) {
+        for block in samples.as_chunks_mut::<BLOCK>().0 {
             self.copy.clear();
             self.copy.extend_from_slice(block);
             if let Err(error) = self.inner.process_capture_i16(&self.copy, block) {

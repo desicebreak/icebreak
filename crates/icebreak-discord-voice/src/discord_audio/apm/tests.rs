@@ -80,7 +80,9 @@ fn scene() -> (Vec<i16>, Vec<i16>, Vec<f32>) {
 }
 
 fn energy(samples: impl Iterator<Item = f32>) -> f64 {
-    samples.map(|sample| f64::from(sample) * f64::from(sample)).sum()
+    samples
+        .map(|sample| f64::from(sample) * f64::from(sample))
+        .sum()
 }
 
 /// The most the processing may delay the microphone by, in samples.
@@ -101,11 +103,13 @@ fn score(mut process: impl FnMut(&[i16], &mut [i16])) -> Scores {
     let (played, microphone, near_alone) = scene();
     let mut out = Vec::with_capacity(microphone.len());
     for (block, played) in microphone
-        .chunks_exact(BLOCK)
-        .zip(played.chunks_exact(BLOCK * 2))
+        .as_chunks::<BLOCK>()
+        .0
+        .iter()
+        .zip(played.as_chunks::<{ BLOCK * 2 }>().0)
     {
         let mut block = block.to_vec();
-        process(played, &mut block);
+        process(&played[..], &mut block);
         out.extend(block);
     }
     let second = |seconds: f32| (seconds * 48_000.0) as usize;
@@ -152,7 +156,11 @@ fn sonora_cancels_echo_as_libwebrtc_did() {
          sonora {:.1} dB, libwebrtc {:.1} dB",
         ours.erle, theirs.erle, ours.near, theirs.near
     );
-    assert!(ours.erle > 15.0, "sonora takes the echo out: {:.1} dB", ours.erle);
+    assert!(
+        ours.erle > 15.0,
+        "sonora takes the echo out: {:.1} dB",
+        ours.erle
+    );
     assert!(
         ours.erle > theirs.erle - 6.0,
         "{:.1} dB beside {:.1}",
@@ -179,13 +187,14 @@ fn sonora_raises_a_quiet_voice_as_libwebrtc_did() {
         .collect();
     let level = |process: &mut dyn FnMut(&mut [i16])| {
         let mut out = Vec::new();
-        for block in quiet.chunks_exact(BLOCK) {
+        for block in quiet.as_chunks::<BLOCK>().0 {
             let mut block = block.to_vec();
             process(&mut block);
             out.extend(block);
         }
         let tail = &out[out.len() / 3..];
-        10.0 * (energy(tail.iter().map(|s| f32::from(*s))) / tail.len() as f64
+        10.0 * (energy(tail.iter().map(|s| f32::from(*s)))
+            / tail.len() as f64
             / (32768.0 * 32768.0))
             .log10()
     };
@@ -197,6 +206,12 @@ fn sonora_raises_a_quiet_voice_as_libwebrtc_did() {
     let mut sonora = Apm::gain();
     let ours = level(&mut |block| sonora.capture(block));
     println!("gain: in {input:.1} dBFS; out sonora {ours:.1} dBFS, libwebrtc {theirs:.1} dBFS");
-    assert!(ours > input + 6.0, "sonora raises it: {ours:.1} from {input:.1}");
-    assert!((ours - theirs).abs() < 3.0, "{ours:.1} dBFS beside {theirs:.1}");
+    assert!(
+        ours > input + 6.0,
+        "sonora raises it: {ours:.1} from {input:.1}"
+    );
+    assert!(
+        (ours - theirs).abs() < 3.0,
+        "{ours:.1} dBFS beside {theirs:.1}"
+    );
 }
