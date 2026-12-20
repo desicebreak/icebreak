@@ -10,7 +10,7 @@ use rune::{El, col, row, text};
 use icebreak_rune_kit::{look::type_, window::Window};
 
 /// The heading over the results: how many, or what it says instead.
-pub(crate) fn count(search: &Search) -> String {
+pub fn count(search: &Search) -> String {
     match search {
         search if search.loading && search.total == 0 => tr("Searching…").to_owned(),
         search if search.total == 0 => tr("No Results").to_owned(),
@@ -19,7 +19,7 @@ pub(crate) fn count(search: &Search) -> String {
 }
 
 /// Discord's `Indexing` link, which says how far indexing has come.
-pub(crate) fn indexing(w: &Window, search: &Search) -> Option<El> {
+pub fn indexing(w: &Window, search: &Search) -> Option<El> {
     if !(search.indexing_older && !search.loading) {
         return None;
     }
@@ -46,7 +46,7 @@ fn bots_mostly(search: &Search) -> bool {
 }
 
 /// The question about filtering bots out, with the filter to add.
-pub(crate) fn bots(w: &Window, search: &Search) -> Option<El> {
+pub fn bots(w: &Window, search: &Search) -> Option<El> {
     if !bots_mostly(search) {
         return None;
     }
@@ -86,7 +86,7 @@ pub(crate) fn bots(w: &Window, search: &Search) -> Option<El> {
 }
 
 /// The header field's clear button.
-pub(crate) fn clear(w: &Window) -> El {
+pub fn clear(w: &Window) -> El {
     let look = &w.look;
     row()
         .key("search/clear")
@@ -107,10 +107,9 @@ pub(crate) fn clear(w: &Window) -> El {
 
 /// Discord's Filters button over the results, with how many the search
 /// has.
-pub(crate) fn filters(w: &Window, search: &Search) -> El {
+pub fn filters(w: &Window, search: &Search) -> El {
     let look = &w.look;
-    let set =
-        crate::areas::timeline::search_filters::parse(&search.query, w.client.state()).filters();
+    let set = crate::search_filters::parse(&search.query, w.client.state()).filters();
     let label = if set == 0 {
         tr("Filters").to_owned()
     } else {
@@ -127,5 +126,5 @@ pub(crate) fn filters(w: &Window, search: &Search) -> El {
         .radius(6.0)
         .hover(look.hover)
         .child(text(label).font(type_::SMALL).color(look.secondary))
-        .on_press(crate::areas::timeline::search_filters::open_dialog)
+        .on_press(crate::search_filters::open_dialog)
 }

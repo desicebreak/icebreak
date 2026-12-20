@@ -1,7 +1,7 @@
 //! Message actions live on the row they affect. The core owns the reply,
 //! pending deletion and edit. Rune's edit field is separate from the draft.
 
-use crate::areas::timeline::message_menu::WindowMessageMenu;
+use crate::message_menu::WindowMessageMenu;
 use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{Action, Compose},
@@ -297,7 +297,7 @@ fn save(w: &mut Window) {
     w.dispatch(Action::SaveEdit);
 }
 
-pub(crate) trait WindowActions {
+pub trait WindowActions {
     fn sync_editor(&mut self);
 }
 

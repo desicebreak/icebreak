@@ -14,7 +14,6 @@ use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 mod title_bar;
 
-use crate::areas::timeline::{aside, conversation, interaction_modals, panels, viewer};
 use icebreak_core::application::{DmScreen, Navigation};
 use icebreak_rune_calls::{playback, voice};
 use icebreak_rune_composer::{composer_tools, forward, new_thread, picker};
@@ -25,6 +24,7 @@ use icebreak_rune_server_admin::{
     channel_settings, onboarding, server_dialogs, server_settings, servers,
 };
 use icebreak_rune_settings::{mfa, settings, signin};
+use icebreak_rune_timeline::{aside, conversation, interaction_modals, panels, viewer};
 use rune::{Cx, El, el, row};
 
 use crate::window::Window;

@@ -11,9 +11,9 @@ use icebreak_core::{
 };
 use rune::{Cx, El, Tx, col, row, text};
 
-use crate::areas::timeline::header;
 use crate::{look::type_, titlebar, window::Window};
 use icebreak_rune_calls::call::stage;
+use icebreak_rune_timeline::header;
 
 /// What the bar is this frame.
 pub(super) struct Bar {

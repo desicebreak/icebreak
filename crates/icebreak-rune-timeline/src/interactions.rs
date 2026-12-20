@@ -14,7 +14,7 @@ use icebreak_rune_kit::{
     window::Window,
 };
 
-pub(crate) trait WindowInteractions {
+pub trait WindowInteractions {
     fn sync_interactions(&mut self);
 }
 

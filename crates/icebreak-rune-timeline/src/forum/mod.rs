@@ -23,7 +23,7 @@ use icebreak_rune_kit::{
     window::Window,
 };
 
-pub(crate) trait WindowForum {
+pub trait WindowForum {
     fn sync_forum(&mut self);
     /// Clearing the search box shows the posts again.
     fn sync_forum_search(&mut self);

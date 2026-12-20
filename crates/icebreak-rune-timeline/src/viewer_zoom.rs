@@ -80,7 +80,7 @@ pub fn room(drawn: Drawn, content: El) -> El {
         })
 }
 
-pub(crate) trait WindowViewerZoom {
+pub trait WindowViewerZoom {
     /// The shown picture's place and natural size.
     fn viewer_picture(&self) -> Option<(String, usize, [f32; 2])>;
     /// The bar's toggle: in about the picture's middle, or out.

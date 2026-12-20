@@ -485,7 +485,7 @@ fn file_upload(w: &Window, idx: usize, field: &ModalField) -> El {
     files
 }
 
-pub(crate) trait WindowInteractionModals {
+pub trait WindowInteractionModals {
     /// The system's file dialog for a bot form's file upload.
     fn pick_modal_files(&mut self, index: usize);
 }

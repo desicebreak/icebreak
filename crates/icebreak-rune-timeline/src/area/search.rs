@@ -1,9 +1,9 @@
 //! Search: the popout under the header's box and the Filters dialog.
 
-use crate::areas::timeline::search_filters::pick::WindowSearchFiltersPick;
+use crate::search_filters::pick::WindowSearchFiltersPick;
 use rune::{El, Tx};
 
-use crate::areas::timeline::search_filters;
+use crate::search_filters;
 use icebreak_rune_kit::layer::Layer;
 use icebreak_rune_kit::window::Window;
 
@@ -12,7 +12,7 @@ const HISTORY: usize = 5;
 
 /// True when this area closed something at `layer`: the dialog, then the
 /// popout.
-pub(crate) fn escape(w: &mut Window, layer: Layer) -> bool {
+pub fn escape(w: &mut Window, layer: Layer) -> bool {
     let ui = &mut w.areas.search;
     match layer {
         Layer::Dialog => match ui.filters.as_mut() {
@@ -36,17 +36,17 @@ pub(crate) fn escape(w: &mut Window, layer: Layer) -> bool {
 }
 
 /// True when this area changed what the view shows.
-pub(crate) fn sync(w: &mut Window, tx: &Tx) -> bool {
+pub fn sync(w: &mut Window, tx: &Tx) -> bool {
     w.sync_search(tx)
 }
 
 /// Pushes this area's overlays over the workspace.
-pub(crate) fn overlays(w: &Window, out: &mut Vec<El>) {
+pub fn overlays(w: &Window, out: &mut Vec<El>) {
     out.extend(search_filters::popout_view(w));
     out.extend(search_filters::dialog_view(w));
 }
 
-pub(crate) trait WindowAreaSearch {
+pub trait WindowAreaSearch {
     /// The popout opens and closes with the box's keys, and each search that
     /// starts is kept in its place's history.
     fn sync_search(&mut self, tx: &Tx) -> bool;

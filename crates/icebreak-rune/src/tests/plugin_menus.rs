@@ -2,7 +2,6 @@
 //! picture, sticker, emoji and role menus, and the edits they make to a
 //! message's own rows.
 
-use crate::areas::timeline::message_menu::WindowMessageMenu;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 #[cfg(feature = "plugins")]
@@ -13,6 +12,7 @@ use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces;
 use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces2;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces3;
+use icebreak_rune_timeline::message_menu::WindowMessageMenu;
 use std::sync::Arc;
 
 use icebreak_core::chat::Attachment;

@@ -4,9 +4,6 @@
 //! and after every handler, which is where the backend's events and the
 //! composer's text meet the core.
 
-use crate::areas::timeline::actions::WindowActions;
-use crate::areas::timeline::forum::WindowForum;
-use crate::areas::timeline::interactions::WindowInteractions;
 use crate::away::WindowAway;
 use crate::desktop::WindowDesktop;
 use crate::theme_art::WindowThemeArt;
@@ -35,6 +32,9 @@ use icebreak_rune_settings::keybinds::WindowKeybinds;
 use icebreak_rune_settings::mfa::WindowMfa;
 use icebreak_rune_settings::settings::sounds::custom::WindowCustomSounds;
 use icebreak_rune_settings::updates::WindowUpdates;
+use icebreak_rune_timeline::actions::WindowActions;
+use icebreak_rune_timeline::forum::WindowForum;
+use icebreak_rune_timeline::interactions::WindowInteractions;
 mod control;
 pub(crate) mod keys;
 pub use icebreak_rune_kit::window::Window;

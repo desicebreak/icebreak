@@ -17,7 +17,7 @@ pub(super) const QUICK: usize = 4;
 const SIDE: f32 = 40.0;
 const FACE: f32 = 24.0;
 
-pub(crate) trait WindowMessageQuick {
+pub trait WindowMessageQuick {
     /// The reactions to offer on `item`'s menu, if it may be reacted to with
     /// any, with their pictures asked for.
     fn quick_reactions(&mut self, item: &str) -> Vec<Quick>;

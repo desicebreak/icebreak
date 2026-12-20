@@ -1,8 +1,8 @@
 //! Headless tests for the lines around a message's text, its right-click
 //! menu, the reaction picker and the poll card's own state.
 
-use crate::areas::timeline::message_menu::WindowMessageMenu;
 use icebreak_rune_composer::picker::WindowPicker2;
+use icebreak_rune_timeline::message_menu::WindowMessageMenu;
 use std::sync::Arc;
 
 use icebreak_core::{
@@ -243,7 +243,7 @@ fn a_pictures_menu_offers_copy_save_and_links() {
         description: None,
     }];
     let item = message.item.clone();
-    runtime.state.areas.messages.media = Some(crate::areas::timeline::media_menu::Menu {
+    runtime.state.areas.messages.media = Some(icebreak_rune_timeline::media_menu::Menu {
         item,
         index: 0,
         at: (300.0, 300.0),
@@ -287,7 +287,7 @@ fn hovering_a_reaction_asks_for_who_reacted() {
 
 #[test]
 fn a_tooltip_names_who_reacted() {
-    use crate::areas::timeline::reaction_tip::words;
+    use icebreak_rune_timeline::reaction_tip::words;
     let names = vec!["Ann".to_owned(), "Bo".to_owned()];
     assert_eq!(words(":tada:", &names, 2), ":tada: reacted by Ann and Bo");
     assert_eq!(

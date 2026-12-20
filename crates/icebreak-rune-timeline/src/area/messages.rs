@@ -2,19 +2,19 @@
 //! voted), the reaction picker, the timeline's lines around the rows, and
 //! what the header's bell and add-friends buttons open.
 
-use crate::areas::timeline::message_keys::WindowMessageKeys;
-use crate::areas::timeline::reactions::WindowReactions;
+use crate::message_keys::WindowMessageKeys;
+use crate::reactions::WindowReactions;
 use icebreak_core::application::Action;
 use icebreak_rune_kit::times::WindowTimes2;
 use rune::{El, TextEdit, Tx};
 
-use crate::areas::timeline::{media_menu, message_menu, reactions};
+use crate::{media_menu, message_menu, reactions};
 use icebreak_rune_composer::header_popovers;
 use icebreak_rune_kit::layer::Layer;
 use icebreak_rune_kit::window::Window;
 
 /// True when this area closed something at `layer`.
-pub(crate) fn escape(w: &mut Window, layer: Layer) -> bool {
+pub fn escape(w: &mut Window, layer: Layer) -> bool {
     match layer {
         Layer::Dialog if w.client.state().add_people.is_some() => {
             w.dispatch(Action::CloseAddPeople);
@@ -34,7 +34,7 @@ pub(crate) fn escape(w: &mut Window, layer: Layer) -> bool {
 }
 
 /// True when this area changed what the view shows.
-pub(crate) fn sync(w: &mut Window, tx: &mut Tx) -> bool {
+pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     let state = w.client.state();
     // A menu about a message that is gone, or a room left, closes.
     let gone = w
@@ -64,7 +64,7 @@ pub(crate) fn sync(w: &mut Window, tx: &mut Tx) -> bool {
 }
 
 /// Pushes this area's overlays over the workspace.
-pub(crate) fn overlays(w: &Window, out: &mut Vec<El>) {
+pub fn overlays(w: &Window, out: &mut Vec<El>) {
     if let Some(menu) = &w.areas.messages.menu {
         out.push(message_menu::view(w, menu));
     }

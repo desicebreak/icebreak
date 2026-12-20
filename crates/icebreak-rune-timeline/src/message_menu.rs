@@ -2,7 +2,7 @@
 //! lists it, with the keys that do each from the menu. Add reaction opens
 //! the emoji picker for it; View Reactions, who reacted.
 
-use crate::areas::timeline::message_quick::WindowMessageQuick;
+use crate::message_quick::WindowMessageQuick;
 use icebreak_core::application::prelude::*;
 use icebreak_rune_composer::picker::WindowPicker2;
 #[cfg(not(feature = "plugins"))]
@@ -98,7 +98,7 @@ impl icebreak_rune_plugins_ui::look::Editable for Row {
     }
 }
 
-pub(crate) trait WindowMessageMenu {
+pub trait WindowMessageMenu {
     /// Opens the menu of the message `item`, at the pointer's place.
     fn open_message_menu(&mut self, item: &str, at: (f32, f32));
 }
@@ -471,7 +471,7 @@ fn run(w: &mut Window, tx: &mut Tx, act: Act, item: &str) {
     }
 }
 
-pub(crate) trait WindowMessageMenu2 {
+pub trait WindowMessageMenu2 {
     /// A key pressed while a message's menu is open does its row's shortcut:
     /// a letter, or Delete or Backspace for Delete message. True when it did.
     fn message_menu_key(&mut self, event: &rune::KeyEvent, tx: &mut Tx) -> bool;

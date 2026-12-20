@@ -8,9 +8,9 @@
 //! the composer. While it steps the window's focus is on nobody, so the keys
 //! come to the window.
 
-use crate::areas::timeline::message_menu::WindowMessageMenu;
-use crate::areas::timeline::message_menu::WindowMessageMenu2;
-use crate::areas::timeline::message_quick::WindowMessageQuick;
+use crate::message_menu::WindowMessageMenu;
+use crate::message_menu::WindowMessageMenu2;
+use crate::message_quick::WindowMessageQuick;
 use icebreak_core::chat::Delivery;
 use rune::{El, Key, KeyEvent, PointerEvent, Tx};
 
@@ -62,7 +62,7 @@ pub fn follow_press(w: &Window, timeline: El) -> El {
     )
 }
 
-pub(crate) trait WindowMessageKeys {
+pub trait WindowMessageKeys {
     /// Alt+Up in the composer: the newest message is the one stepped on.
     fn step_into_messages(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool;
     /// Stops stepping, as Escape or a press elsewhere does.

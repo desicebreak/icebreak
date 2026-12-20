@@ -54,7 +54,7 @@
   Linux service checks not run. Matrix and LiveKit: `scripts/test-stack up`.
 - Where code lives, and how a UI change flows from the window to
   `application/`: `docs/architecture.md`. Changing the window
-  (`crates/icebreak-rune`, on Rune): where an
+  (`crates/icebreak-rune` and the `crates/icebreak-rune-*` it assembles, on Rune): where an
   area's code goes and adding a screen, `docs/client/structure.md`; how each
   area behaves, its doc in `docs/client/`. Shells, logging (`ICEBREAK_LOG`,
   not `RUST_LOG`), dependency sources and media libraries:

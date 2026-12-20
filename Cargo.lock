@@ -4386,6 +4386,7 @@ dependencies = [
  "icebreak-rune-plugins-ui",
  "icebreak-rune-server-admin",
  "icebreak-rune-settings",
+ "icebreak-rune-timeline",
  "icebreak-themes",
  "rune",
  "rune-el",
@@ -4517,6 +4518,24 @@ dependencies = [
  "tracing",
  "windows-registry",
  "xkeysym",
+]
+
+[[package]]
+name = "icebreak-rune-timeline"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "icebreak-core",
+ "icebreak-rune-calls",
+ "icebreak-rune-composer",
+ "icebreak-rune-kit",
+ "icebreak-rune-nav",
+ "icebreak-rune-people",
+ "icebreak-rune-plugins-ui",
+ "icebreak-rune-server-admin",
+ "icebreak-rune-settings",
+ "icebreak-themes",
+ "rune",
 ]
 
 [[package]]

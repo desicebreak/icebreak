@@ -15,7 +15,6 @@ use crate::window::keys::WindowKeys;
 use icebreak_rune_nav::peek::WindowPeek;
 use icebreak_rune_settings::updates::WindowUpdates;
 mod area;
-mod areas;
 mod away;
 #[cfg(desktop)]
 mod crash_dialog;
@@ -83,7 +82,7 @@ pub(crate) fn app_spec() -> AppSpec<Window> {
         open_settings_on: icebreak_rune_settings::settings::open_on,
         play: <Window as desktop::WindowDesktop>::play_sound,
         composer_steps_in:
-            <Window as areas::timeline::message_keys::WindowMessageKeys>::step_into_messages,
+            <Window as icebreak_rune_timeline::message_keys::WindowMessageKeys>::step_into_messages,
     });
     let mut spec = AppSpec::without_init("Icebreak", SIZE, area::display::view);
     // Narrower than the compact layout's breakpoint the window shows one page at a time.

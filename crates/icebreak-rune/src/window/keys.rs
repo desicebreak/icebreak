@@ -2,8 +2,6 @@
 //! arrows, and Escape closing the topmost layer.
 
 use crate::area::display::WindowAreaDisplay2;
-use crate::areas::timeline::message_keys::WindowMessageKeys;
-use crate::areas::timeline::message_menu::WindowMessageMenu2;
 use crate::keybinds_heard::WindowKeybindsHeard;
 use icebreak_core::application::Action;
 use icebreak_rune_calls::playback::WindowPlayback;
@@ -15,6 +13,8 @@ use icebreak_rune_plugins_ui::WindowPlugins;
 use icebreak_rune_server_admin::channel_settings::WindowChannelSettings;
 use icebreak_rune_server_admin::server_settings::state::WindowServerSettingsState;
 use icebreak_rune_settings::settings::WindowSettings;
+use icebreak_rune_timeline::message_keys::WindowMessageKeys;
+use icebreak_rune_timeline::message_menu::WindowMessageMenu2;
 use rune::{Key, KeyEvent, Tx};
 
 use super::Window;

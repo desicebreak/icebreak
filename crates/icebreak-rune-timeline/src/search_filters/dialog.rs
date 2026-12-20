@@ -2,7 +2,7 @@
 //! chips in a box that opens on a search and the options for it, the date
 //! rows with their calendar, and the foot with Clear Filters and Apply.
 
-use crate::areas::timeline::search_filters::WindowSearchFilters;
+use crate::search_filters::WindowSearchFilters;
 use icebreak_core::i18n::tr;
 use rune::{Align, El, ScrollSpec, col, el, row, text, text_input};
 

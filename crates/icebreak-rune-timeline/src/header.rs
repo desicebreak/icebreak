@@ -3,7 +3,7 @@
 //! help. Each button's name is its label and its tooltip, as Discord's
 //! toolbar words them.
 
-use crate::areas::timeline::search_filters::pick::WindowSearchFiltersPick;
+use crate::search_filters::pick::WindowSearchFiltersPick;
 use icebreak_core::{
     application::{Action, MenuChoice},
     chat::ChatRoom,
@@ -110,7 +110,7 @@ fn calls(w: &Window, room: &ChatRoom, out: &mut Vec<El>) {
 }
 
 /// A panel opens over the right column, so the ones it replaces close first.
-pub(crate) fn close_side_panels(w: &mut Window) {
+pub fn close_side_panels(w: &mut Window) {
     if w.client.state().profile.is_some() {
         w.save_profile_note();
         w.dispatch(Action::CloseProfile);
@@ -118,7 +118,7 @@ pub(crate) fn close_side_panels(w: &mut Window) {
 }
 
 /// The pins panel opens or closes.
-pub(crate) fn toggle_pins(w: &mut Window) {
+pub fn toggle_pins(w: &mut Window) {
     let open = w.client.state().pins.is_some();
     if !open {
         close_side_panels(w);
@@ -128,7 +128,7 @@ pub(crate) fn toggle_pins(w: &mut Window) {
 
 /// The member list opens, or closes while it `showing`; a panel that covers
 /// it closes first.
-pub(crate) fn toggle_members(w: &mut Window, showing: bool) {
+pub fn toggle_members(w: &mut Window, showing: bool) {
     let covered = w.client.state().profile.is_some()
         || w.client.state().pins.is_some()
         || w.client.state().search_shown().is_some();
@@ -143,7 +143,7 @@ pub(crate) fn toggle_members(w: &mut Window, showing: bool) {
 }
 
 /// The Inbox, lit while its panel is open.
-pub(crate) fn inbox_tool(w: &Window) -> El {
+pub fn inbox_tool(w: &Window) -> El {
     tool(
         w,
         "inbox/toggle",
@@ -155,7 +155,7 @@ pub(crate) fn inbox_tool(w: &Window) -> El {
 }
 
 /// Help, which opens Discord's support site.
-pub(crate) fn help_tool(w: &Window) -> El {
+pub fn help_tool(w: &Window) -> El {
     tool(w, "help/open", "?", tr("Help"), false, |_, tx| {
         let _ = tx.open_url(SUPPORT);
     })

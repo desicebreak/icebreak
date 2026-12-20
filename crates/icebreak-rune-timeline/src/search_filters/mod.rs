@@ -11,7 +11,7 @@
 //! The state is the `search` area's ([`crate::area::search`]); the dialog's
 //! view is [`dialog`], the popout's [`popout`].
 
-use crate::areas::timeline::search_filters::pick::WindowSearchFiltersPick;
+use crate::search_filters::pick::WindowSearchFiltersPick;
 use chrono::{Datelike, NaiveDate};
 use icebreak_core::{
     application::AppState,
@@ -24,7 +24,7 @@ use icebreak_rune_kit::window::Window;
 mod calendar;
 mod dialog;
 mod dialog_fields;
-pub(crate) mod pick;
+pub mod pick;
 mod popout;
 mod popout_view;
 pub use icebreak_rune_kit::ui::search_suggest as suggest;
@@ -38,19 +38,19 @@ pub use icebreak_rune_kit::ui::search_filters::capitalized;
 pub use icebreak_rune_kit::ui::search_filters::parse;
 pub use popout::first_lit;
 pub use popout_view::{open_dialog, overlay as popout_view};
-pub(crate) use suggest::{channels, people};
+pub use suggest::{channels, people};
 
 /// The most date rows, and options a field lists under it.
-pub(crate) const DATES: usize = 4;
+pub const DATES: usize = 4;
 /// The kinds of date row, as Discord's dropdown names them.
-pub(crate) const DATE_KINDS: [(Filter, &str); 3] = [
+pub const DATE_KINDS: [(Filter, &str); 3] = [
     (Filter::Before, "Before"),
     (Filter::After, "After"),
     (Filter::During, "During"),
 ];
 
 /// Whether the box's search is in a server, where `in:` is a filter.
-pub(crate) fn server_of(state: &AppState) -> Option<String> {
+pub fn server_of(state: &AppState) -> Option<String> {
     state
         .search_place()
         .and_then(|place| discord::parse_server(&place).map(str::to_owned))
@@ -75,7 +75,7 @@ pub enum Event {
     Back,
 }
 
-pub(crate) trait WindowSearchFilters {
+pub trait WindowSearchFilters {
     /// The dialog opens on what the box holds.
     fn open_filters(&mut self);
     /// Applies what the dialog's control did.

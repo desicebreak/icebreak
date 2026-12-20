@@ -2,7 +2,7 @@
 //! the dropdowns (a date's kind, Pinned) and the date rows with their
 //! calendar.
 
-use crate::areas::timeline::search_filters::WindowSearchFilters;
+use crate::search_filters::WindowSearchFilters;
 use icebreak_core::i18n::tr;
 use rune::{El, Tx, col, row, text};
 

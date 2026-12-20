@@ -251,7 +251,7 @@ fn person(w: &Window, index: usize) -> El {
     line
 }
 
-pub(crate) trait WindowReactions {
+pub trait WindowReactions {
     /// The list of people neared its end: the next page comes, as in
     /// Discord's client.
     fn reactors_visible(&mut self, range: Range<usize>) -> bool;

@@ -1,7 +1,7 @@
 //! What a popout row does when taken, and the keys that step through the
 //! rows: the box's words and caret change, a search runs, a place opens.
 
-use crate::areas::timeline::search_filters::WindowSearchFilters;
+use crate::search_filters::WindowSearchFilters;
 use chrono::NaiveDate;
 use icebreak_core::{application::Action, icebreak_discord::search};
 use rune::{KeyEvent, Tx};
@@ -9,7 +9,7 @@ use rune::{KeyEvent, Tx};
 use super::popout::{Row, Shown, first_lit, flat, shown};
 use icebreak_rune_kit::window::Window;
 
-pub(crate) trait WindowSearchFiltersPick {
+pub trait WindowSearchFiltersPick {
     /// What the popout shows now.
     fn popout(&self) -> Option<Shown>;
     /// Puts `before` and `after` in the box, the caret between them.
@@ -64,7 +64,7 @@ impl WindowSearchFiltersPick for Window {
             self.dispatch(Action::Search(String::new()));
             return;
         }
-        crate::areas::timeline::header::close_side_panels(self);
+        crate::header::close_side_panels(self);
         if self.client.state().pins.is_some() {
             self.dispatch(Action::ShowPins(false));
         }

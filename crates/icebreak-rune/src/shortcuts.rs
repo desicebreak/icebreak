@@ -16,10 +16,11 @@ use serde::Deserialize;
 
 pub use crate::ui::shortcuts::Binding;
 pub use crate::ui::shortcuts::Shortcut;
-use crate::{areas::timeline::header, window::Window};
+use crate::window::Window;
 use icebreak_rune_composer::picker::PickerTab;
 use icebreak_rune_nav::account;
 use icebreak_rune_settings::settings::Section;
+use icebreak_rune_timeline::header;
 
 #[derive(Deserialize)]
 struct Keymap {
