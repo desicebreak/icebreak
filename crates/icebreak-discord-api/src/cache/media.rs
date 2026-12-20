@@ -500,3 +500,23 @@ pub(crate) fn open_in_folder(
         opened => opened,
     }
 }
+
+impl icebreak_model::kept::KeptFile for KeptPicture {
+    fn file(&self) -> &Path {
+        Self::file(self)
+    }
+
+    fn length(&self) -> Option<u64> {
+        Self::length(self)
+    }
+
+    fn open(&self) -> std::io::Result<Box<dyn icebreak_model::kept::KeptRead>> {
+        Ok(Box::new(Self::open(self)?))
+    }
+}
+
+impl icebreak_model::kept::KeptRead for KeptReader {
+    fn length(&self) -> Option<u64> {
+        Self::length(self)
+    }
+}

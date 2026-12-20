@@ -17,7 +17,13 @@ the translated strings, with the build step that compiles the catalogues.
 networks fill in: rooms, servers, members, messages, pictures, the people in a
 call, and the ids that name a network's rooms. It sits above the text crate and
 below the commands and events that carry it, and builds the one C file the
-pictures need (`native/picture.c`, libyuv's scaling and conversion).
+pictures need (`native/picture.c`, libyuv's scaling and conversion). With `discord` it
+also holds the data types Discord's payloads become and the window names:
+activities (`activity.rs`), the activity feed's entries, apps' commands
+(`commands.rs`), permission bits and the `kept` traits for pictures Discord's
+cache keeps. Reading them from Discord's JSON is `icebreak-discord-proto`'s, so the
+model crate depends on no Discord crate: `cargo tree -p icebreak-model -e normal`
+names none.
 [`crates/icebreak-protocol`](../crates/icebreak-protocol) is what the window and the
 networks say to each other: `Command` and `Event` with their payloads
 (`chat.rs`), the `Desktop` trait the window asks the desktop through, the
@@ -32,9 +38,10 @@ defined there and defines `News` itself.
 its own for sound and nothing that knows a network: the devices (`audio_io`) and what
 plays through them, the sounds, a stream's sound, and the microphone's processing
 (noise suppression, de-reverb, the declicker, levelling, push to talk). It sits above
-the model crate. The soundboard, voice messages and the voice recorder stay in core,
-because they need the decoders and the protocol's events; core installs the decoder
-for plugin sounds into `sounds::decoded::set_decoder`.
+the model crate. The soundboard, voice messages and the voice recorder are in
+`icebreak-discord-voice`, because they need the decoders and the protocol's events and
+name Discord; core installs the decoder for plugin sounds into
+`sounds::decoded::set_decoder`.
 [`crates/icebreak-media`](../crates/icebreak-media) is what turns bytes into pictures
 and video: the decoders for pictures, stickers and video files, Go Live's encoders
 and decoders, the camera, the video player and the stream worker that runs them in
@@ -43,6 +50,8 @@ headers, x264 and FFmpeg, a slow build that rarely changes, so editing the core
 doesn't repeat it. The stream worker asks the application above it for its TLS
 provider and log through `stream_worker::set_host`; core's `stream_worker.rs`
 supplies them.
+`voice_devices` in the same crate is what every network's calls share: the device lists, the
+choices kept in `devices.toml` and sharing a window's sound.
 [`crates/icebreak-themes`](../crates/icebreak-themes) holds the themes: the window's
 colours as data, themes as packages and the template `icebreak theme new`
 writes. It builds on core, which does not name it; the window reaches it as
@@ -52,12 +61,21 @@ re-exports the three crates that hold the Discord protocol, so
 `icebreak_discord::x` names each module wherever it lives, and it keeps the
 fake-server tests. [`icebreak-discord-proto`](../crates/icebreak-discord-proto)
 holds what Discord says (payload and data types, the HTTP client's setup, the
-gateway's WebSocket) and the account's `Snapshot`;
+gateway's WebSocket) and the account's `Snapshot`, on top of `icebreak-model`;
 [`icebreak-discord-voice-net`](../crates/icebreak-discord-voice-net) is voice's
 transport (RTP, congestion control, DAVE, Opus), which knows no account;
 [`icebreak-discord-api`](../crates/icebreak-discord-api) is the session: login,
 the gateway, the HTTP API, the cache on disk, Rich Presence and the service.
-Each depends on the ones before it, in that order.
+(../crates/icebreak-discord-text) is Discord's text chat:
+the service that answers the window's commands (`discord_text`), the rooms and servers
+it lists (`discord`), linking the account (`discord_link`) and the network settings.
+[`crates/icebreak-discord-voice`](../crates/icebreak-discord-voice) is Discord's calls
+(`discord_voice`, `discord_audio`, `discord_video`), the soundboard, and voice messages and
+their recorder. Both build on the Discord crates above and on the audio, media and
+protocol crates, and depend on no core; text uses voice for its voice messages. The
+backend runner and the voice runner in core start them directly, and core keeps
+`icebreak_core::discord_text` and the other old paths as `pub use`s. They are not in the
+`icebreak-discord` facade, which the audio and media crates sit below.
 [`crates/icebreak-rune`](../crates/icebreak-rune) is the window, written in
 [Rune](https://github.com/anomalyco/rune); see [the client](client/README.md).
 [`crates/icebreak-rune-kit`](../crates/icebreak-rune-kit) is what the window's areas share:
@@ -107,7 +125,7 @@ parts in `service/`: `tracker/` keeps the account's servers, voice, DMs,
 friends and settings current from gateway events, `publisher.rs` sends out
 snapshots of it, and `member_lists.rs` keeps the member lists beside
 channels. The service publishes an `Arc<Snapshot>` on a watch channel;
-`crates/icebreak-core/src/discord_text.rs` receives it and passes it on as
+`crates/icebreak-discord-text/src/discord_text.rs` receives it and passes it on as
 `Event::Discord`, which `show_snapshot` in `application/discord_account.rs`
 applies. `discord.rs` turns a snapshot into rooms and servers, making again
 only those that changed. `ids.rs` holds the room, server and sender id helpers
@@ -236,10 +254,10 @@ A visible change usually touches each of these steps:
    network its room id names, or to voice. `voice/types.rs` holds what a call is
    made of and `voice/runner.rs` drives one; `audio_io/listing.rs` lists the
    audio devices. Matrix lives
-   in `matrix_chat.rs` and `matrix_voice.rs`; Discord in `discord.rs`,
-   `discord_text.rs` with its modules in `discord_text/`, `discord_voice.rs`,
-   `discord_audio.rs` and `discord_link.rs`, all under
-   `crates/icebreak-core/src/`. The Discord protocol itself is in
+   in `matrix_chat.rs` and `matrix_voice.rs` under `crates/icebreak-core/src/`; Discord in
+   `discord.rs`, `discord_text.rs` with its modules in `discord_text/` and
+   `discord_link.rs`, in `crates/icebreak-discord-text/src/`, and `discord_voice.rs`,
+   `discord_audio.rs` and `discord_video.rs`, in `crates/icebreak-discord-voice/src/`. The Discord protocol itself is in
    `crates/icebreak-discord-api` (payloads in `crates/icebreak-discord-proto`, voice
    in `crates/icebreak-discord-voice-net`), and `src/event.rs` of the proto crate
    names the gateway's events. Backend events come back through `Application::apply`.

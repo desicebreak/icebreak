@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs crates/icebreak-discord/tests/fake_server/, fake_interactions.rs and
-# fake_commands.rs, then icebreak-core's ignored Discord text, voice and
-# sticker picker tests, against testing/fake_discord.ts, then
+# fake_commands.rs, then the ignored Discord text and voice tests of
+# icebreak-discord-text and icebreak-discord-voice, and icebreak-core's sticker
+# picker tests, against testing/fake_discord.ts, then
 # crates/icebreak-discord/tests/fake_env.rs against it with an environment.
 # Usage: scripts/test-fake-discord [FILTER…], test names or parts of them
 # (`scripts/test-fake-discord forum`).
@@ -10,7 +11,7 @@
 # crates/icebreak-discord/tests/fake_server` lists them. cargo nextest
 # runs them side by side, eight at a time (.config/nextest.toml); without
 # it, cargo test runs them one after another.
-# For the icebreak-core tests it starts one fake, waits until it answers,
+# For those tests it starts one fake, waits until it answers,
 # runs them one at a time with the `fast` profile, then stops it; its log is
 # target/fake-discord.log. Then it does the same for fake_env.rs, against
 # a fake running testing/envs/example.json, whose log is
@@ -78,8 +79,10 @@ if command -v cargo-nextest >/dev/null; then
   # The core's tests share a fake. Run them serially across Nextest's processes.
   start_fake target/fake-discord.log
   ICEBREAK_DISCORD_TEST_SERVER=$server "${nextest[@]}" --test-threads 1 "${no_tests[@]}" \
-    -E 'package(icebreak-core) & kind(lib)
-      & (test(discord_text::tests::) | test(discord_voice::tests::) | test(application::tests::pickers::))' \
+    -E 'kind(lib) & (
+      (package(icebreak-discord-text) & test(discord_text::tests::))
+      | (package(icebreak-discord-voice) & test(discord_voice::tests::))
+      | (package(icebreak-core) & test(application::tests::pickers::)))' \
     "$@"
 
   start_fake target/fake-discord-env.log --env testing/envs/example.json
@@ -92,31 +95,40 @@ cargo test --locked --profile fast -p icebreak-discord --test fake_server -- --i
   --skip waits_as_detected_game "$@"
 cargo test --locked --profile fast -p icebreak-discord --test fake_interactions -- --ignored "$@"
 cargo test --locked --profile fast -p icebreak-discord --test fake_commands -- --ignored "$@"
-# Libtest combines name filters with OR. Match them against the ignored
-# tests in these modules before giving libtest the exact names to run.
-core=(cargo test --locked --profile fast -p icebreak-core --lib)
-listed=$("${core[@]}" -- --ignored --list --format terse \
-  discord_text::tests:: discord_voice::tests:: application::tests::pickers::)
-core_tests=()
-while IFS= read -r line; do
-  line=${line%$'\r'}
-  [[ $line == *': test' ]] || continue
-  name=${line%: test}
-  if [[ $# == 0 ]]; then
-    core_tests+=("$name")
-    continue
-  fi
-  for filter in "$@"; do
-    if [[ $name == *"$filter"* ]]; then
-      core_tests+=("$name")
-      break
+# Runs the ignored tests of `package` whose names start with one of the
+# prefixes, and match a FILTER if there are any, against one fake. Libtest
+# combines name filters with OR, so the names are matched against the ignored
+# tests in these modules before libtest is given the exact names to run.
+run_ignored() {
+  local package=$1
+  shift
+  local core=(cargo test --locked --profile fast -p "$package" --lib)
+  local listed tests=() line name filter
+  listed=$("${core[@]}" -- --ignored --list --format terse "$@")
+  while IFS= read -r line; do
+    line=${line%$'\r'}
+    [[ $line == *': test' ]] || continue
+    name=${line%: test}
+    if [[ ${FILTERS[0]-} == "" ]]; then
+      tests+=("$name")
+      continue
     fi
-  done
-done <<< "$listed"
-if [[ ${#core_tests[@]} -gt 0 ]]; then
-  start_fake target/fake-discord.log
-  ICEBREAK_DISCORD_TEST_SERVER=$server "${core[@]}" -- --ignored --test-threads 1 --exact "${core_tests[@]}"
-fi
+    for filter in "${FILTERS[@]}"; do
+      if [[ $name == *"$filter"* ]]; then
+        tests+=("$name")
+        break
+      fi
+    done
+  done <<< "$listed"
+  if [[ ${#tests[@]} -gt 0 ]]; then
+    ICEBREAK_DISCORD_TEST_SERVER=$server "${core[@]}" -- --ignored --test-threads 1 --exact "${tests[@]}"
+  fi
+}
+FILTERS=("$@")
+start_fake target/fake-discord.log
+run_ignored icebreak-discord-text discord_text::tests::
+run_ignored icebreak-discord-voice discord_voice::tests::
+run_ignored icebreak-core application::tests::pickers::
 # The example environment, in a fake of its own.
 start_fake target/fake-discord-env.log --env testing/envs/example.json
 ICEBREAK_DISCORD_TEST_SERVER=$server \

@@ -29,7 +29,7 @@ pub const VIEW_AVATAR: &str = "#avatar-view";
 /// What someone is doing on Discord: a game, music, a stream or a Hang
 /// status, shared as the gateway parsed it.
 #[cfg(feature = "discord")]
-pub use icebreak_discord::activity::{
+pub use crate::activity::{
     Activities, Activity, ActivityButton, Kind as ActivityKind, RichButtons,
 };
 
@@ -57,7 +57,7 @@ pub struct MemberRows {
 
 /// What the member list's Activity panel shows, from Discord's feed.
 #[cfg(feature = "discord")]
-pub use icebreak_discord::activity_feed::{Entry as FeedEntry, Person as FeedPerson};
+pub use crate::activity_feed::{Entry as FeedEntry, Person as FeedPerson};
 
 /// Only Discord has a feed.
 #[cfg(not(feature = "discord"))]
@@ -68,9 +68,9 @@ pub enum FeedEntry {}
 pub enum FeedPerson {}
 
 /// The apps' commands a place offers, as Discord's command indexes list
-/// them; see `icebreak_discord::commands`.
+/// them; see [`crate::commands`].
 #[cfg(feature = "discord")]
-pub use icebreak_discord::commands::CommandIndex;
+pub use crate::commands::CommandIndex;
 
 /// Only Discord has apps' commands.
 #[cfg(not(feature = "discord"))]
@@ -900,7 +900,7 @@ pub struct Nameplate {
 }
 
 /// A Discord display name style: how someone's name is drawn, with up to
-/// five colours. See `icebreak_discord::collectibles::Style` for the ids.
+/// five colours. See Discord's collectibles `Style` for the ids.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct NameStyle {
     pub font: u8,
@@ -1061,7 +1061,7 @@ pub struct Profile {
     pub recent_came: bool,
 }
 
-/// One picture of a profile frame; see `icebreak_discord::profile::FrameLayer`.
+/// One picture of a profile frame; see Discord's profile `FrameLayer`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ProfileFrameLayer {
     pub src: String,
@@ -1878,7 +1878,7 @@ pub enum AnimationFile {
     Disk(PathBuf),
     /// As Discord's cache keeps it, perhaps encrypted.
     #[cfg(feature = "discord")]
-    Kept(icebreak_discord::cache::KeptPicture),
+    Kept(Arc<dyn crate::kept::KeptFile>),
 }
 
 impl AnimationFile {
@@ -1912,7 +1912,7 @@ pub enum AnimationReader {
     Memory(std::io::Cursor<Arc<[u8]>>),
     Disk(std::io::BufReader<std::fs::File>),
     #[cfg(feature = "discord")]
-    Kept(std::io::BufReader<icebreak_discord::cache::KeptReader>),
+    Kept(std::io::BufReader<Box<dyn crate::kept::KeptRead>>),
 }
 
 impl std::io::Read for AnimationReader {
@@ -1987,7 +1987,7 @@ impl Picture {
     /// keeping its bytes in memory: `kept` is the picture it was decoded
     /// from, kept on disk. One of another size isn't, and is left alone.
     #[cfg(feature = "discord")]
-    pub fn read_from(&mut self, kept: icebreak_discord::cache::KeptPicture) {
+    pub fn read_from(&mut self, kept: Arc<dyn crate::kept::KeptFile>) {
         let Some(animation) = &mut self.animation else {
             return;
         };
