@@ -387,7 +387,10 @@ Watching works the same way in reverse. Clicking someone's LIVE badge, or their
 tile in the call, sends op 20 and starts a worker with a watch job, one for
 each stream. The worker
 connects as a viewer, offers AV1, H265, H264 and VP8 for decoding only (H265
-only where it's built with its assembly, on Windows and Linux x86-64), and asks for video with op 15. It
+only where it's built with its assembly, on Windows and Linux x86-64), and asks for video with op 15.
+On Linux, a worker whose window draws on a GPU that decodes in hardware
+offers that GPU's AV1, H265 and H264, then VP8, and one whose window draws
+on the CPU offers no video ([video on the GPU](../client/video.md)). It
 learns the streamer's SSRCs and codec from op 12 and op 14, taking the RTX
 SSRC from the entry in `streams` that matches the advertised video SSRC.
 The first media packet starts the sequence. Padding can't start it, and
@@ -447,7 +450,9 @@ asked for, the packets that carried a transport-wide sequence number
 came (`extensions`, as bits). Every voice and stream connection logs at
 connect, at the default level, the experiments the server's ready message
 offered and the bandwidth estimation experiment its session description
-picked, if any. The worker decodes with libvpx or with the FFmpeg H264 decoder in
+picked, if any. On Linux, the GPU the window draws on decodes the codecs it
+has and the window draws its pictures as they are
+([video on the GPU](../client/video.md)). Otherwise the worker decodes with libvpx or with the FFmpeg H264 decoder in
 libwebrtc's archive (`native/decode.c`), AV1 with the dav1d in the same
 archive (`native/av1.c`), a picture out for each frame in, or H265 with the
 HEVC decoder of `vendor/ffmpeg-src`'s FFmpeg (`native/hevc.c`), which

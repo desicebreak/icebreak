@@ -68,3 +68,5 @@ rune = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a0
 [target.'cfg(target_os = "linux")'.dependencies]
 # KWin's blur property on an X11 window (`native/x11_blur.rs`).
 x11rb = { version = "0.14", default-features = false }
+# Watched streams decoded on the GPU arrive as DMA-BUFs (`ui/call_video.rs`).
+icebreak-media-hw = { path = "../icebreak-media-hw" }

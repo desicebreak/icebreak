@@ -6,6 +6,10 @@ use icebreak_core::{
     i18n::{self, tr},
     voice::{self, Command, SharePhase},
 };
+use icebreak_media_hw::{
+    Direction, VideoCodec,
+    display::{self, Unavailable},
+};
 use rune::{El, PointerPress, SurfaceFit, col, el, row, text};
 
 use super::{
@@ -14,6 +18,7 @@ use super::{
 };
 use icebreak_rune_kit::{
     look::{Look, rgb, type_},
+    ui::call_video::StreamPicture,
     widgets::avatar,
     window::Window,
 };
@@ -63,8 +68,52 @@ pub fn watch_status(watching: &voice::Watching) -> String {
     }
     if watching.opening {
         i18n::fill(tr("Connecting to {}'s stream..."), &[&watching.name])
+    } else if let Some(why) = video_unavailable() {
+        why
     } else {
         i18n::fill(tr("Waiting for {}'s picture..."), &[&watching.name])
+    }
+}
+
+/// Why no stream's video shows in this window, if none can: on Linux,
+/// where video decodes on the GPU, the CPU renderer shows none.
+fn video_unavailable() -> Option<String> {
+    if !cfg!(target_os = "linux") {
+        return None;
+    }
+    let shown = display::get()?;
+    (!shown.gpu).then(|| unavailable_words(Unavailable::NeedsGpuRenderer))
+}
+
+/// What the window says when video can't run one way; see
+/// [`icebreak_media_hw::display::unavailable`].
+pub fn unavailable_words(why: Unavailable) -> String {
+    let codec_name = |codec: VideoCodec| match codec {
+        VideoCodec::H264 => "H.264",
+        VideoCodec::H265 => "H.265",
+        VideoCodec::Av1 => "AV1",
+        VideoCodec::Vp9 => "VP9",
+        VideoCodec::Vp8 => "VP8",
+    };
+    match why {
+        Unavailable::NeedsGpuRenderer => {
+            tr("Video needs the GPU renderer. Turn on Render with the GPU in Settings → Advanced.")
+                .to_owned()
+        }
+        Unavailable::NoHardware(Direction::Decode) => {
+            tr("This GPU can't decode video in hardware, so video can't play.").to_owned()
+        }
+        Unavailable::NoHardware(Direction::Encode) => {
+            tr("This GPU can't encode video in hardware, so video can't be sent.").to_owned()
+        }
+        Unavailable::NoHardwareFor(codec, Direction::Decode) => i18n::fill(
+            tr("This GPU can't decode {} video in hardware."),
+            &[&codec_name(codec)],
+        ),
+        Unavailable::NoHardwareFor(codec, Direction::Encode) => i18n::fill(
+            tr("This GPU can't encode {} video in hardware."),
+            &[&codec_name(codec)],
+        ),
     }
 }
 
@@ -84,6 +133,14 @@ pub fn tile(
     let (width, height) = (bounds.width, bounds.height);
     let frame = |pixels: &rune::Pixels| {
         let framed = el().pixels_fit(pixels, SurfaceFit::Fit).size(width, height);
+        if large && calls.zoom > 1.0 {
+            framed.scale(calls.zoom)
+        } else {
+            framed
+        }
+    };
+    let stream_frame = |picture: &StreamPicture| {
+        let framed = picture.fill(el().size(width, height), SurfaceFit::Fit);
         if large && calls.zoom > 1.0 {
             framed.scale(calls.zoom)
         } else {
@@ -155,9 +212,9 @@ pub fn tile(
             let content = if let Some(watching) = watched(&person.id) {
                 stop = Some(person.id.clone());
                 match w.call_video.watching_frames.get(&person.id) {
-                    Some(pixels) => {
+                    Some(picture) => {
                         zooms = true;
-                        frame(pixels)
+                        stream_frame(picture)
                     }
                     None => note(watch_status(watching)),
                 }
@@ -187,9 +244,9 @@ pub fn tile(
             } else if let Some(watching) = streaming {
                 stop = Some(person.id.clone());
                 match w.call_video.watching_frames.get(&person.id) {
-                    Some(pixels) => {
+                    Some(picture) => {
                         zooms = true;
-                        frame(pixels)
+                        stream_frame(picture)
                     }
                     None => note(watch_status(watching)),
                 }

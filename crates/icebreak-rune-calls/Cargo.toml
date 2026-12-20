@@ -30,5 +30,7 @@ rune = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a0
 icebreak-core = { path = "../icebreak-core", default-features = false, features = ["discord"] }
 icebreak-rune-kit = { path = "../icebreak-rune-kit", default-features = false }
 icebreak-rune-plugins-ui = { path = "../icebreak-rune-plugins-ui", default-features = false }
+# What the window draws with, for video on the GPU (`call_video.rs`).
+icebreak-media-hw = { path = "../icebreak-media-hw" }
 tokio.workspace = true
 tracing.workspace = true
