@@ -127,6 +127,8 @@ pub struct Surface<D: SurfaceMemoryDescriptor> {
     descriptor: D,
     width: u32,
     height: u32,
+    // Icebreak: false for a handle on a surface another `Surface` owns.
+    owned: bool,
 }
 
 impl From<i32> for bindings::VAGenericValue {
@@ -244,12 +246,38 @@ impl<D: SurfaceMemoryDescriptor> Surface<D> {
                     descriptor,
                     width,
                     height,
+                    owned: true,
                 }),
                 Err(e) => return Err(e),
             }
         }
 
         Ok(surfaces)
+    }
+
+    /// Icebreak: a second handle on the surface `id` of `display`, `width`
+    /// by `height`, which another `Surface` owns and only it destroys. A
+    /// decoder can then decode into a surface the driver allocated, as
+    /// often as it likes, and the surface can be exported once the driver
+    /// has given it memory, which some drivers do only on the first decode.
+    ///
+    /// # Safety
+    ///
+    /// The owning `Surface` must outlive the handle.
+    pub unsafe fn borrowed(
+        display: Rc<Display>,
+        id: VASurfaceID,
+        (width, height): (u32, u32),
+        descriptor: D,
+    ) -> Self {
+        Self {
+            display,
+            id,
+            descriptor,
+            width,
+            height,
+            owned: false,
+        }
     }
 
     pub(crate) fn display(&self) -> &Rc<Display> {
@@ -348,6 +376,16 @@ impl<D: SurfaceMemoryDescriptor> Surface<D> {
 
     /// Returns a PRIME descriptor for this surface.
     pub fn export_prime(&self) -> Result<DrmPrimeSurfaceDescriptor, VaError> {
+        self.export_prime_as(bindings::VA_EXPORT_SURFACE_COMPOSED_LAYERS)
+    }
+
+    /// Icebreak: returns a PRIME descriptor for this surface with each plane
+    /// in a layer of its own, the only way nvidia-vaapi-driver exports.
+    pub fn export_prime_separate(&self) -> Result<DrmPrimeSurfaceDescriptor, VaError> {
+        self.export_prime_as(bindings::VA_EXPORT_SURFACE_SEPARATE_LAYERS)
+    }
+
+    fn export_prime_as(&self, layers: u32) -> Result<DrmPrimeSurfaceDescriptor, VaError> {
         let mut desc: bindings::VADRMPRIMESurfaceDescriptor = Default::default();
 
         va_check(unsafe {
@@ -355,7 +393,7 @@ impl<D: SurfaceMemoryDescriptor> Surface<D> {
                 self.display.handle(),
                 self.id(),
                 bindings::VA_SURFACE_ATTRIB_MEM_TYPE_DRM_PRIME_2,
-                bindings::VA_EXPORT_SURFACE_READ_ONLY | bindings::VA_EXPORT_SURFACE_COMPOSED_LAYERS,
+                bindings::VA_EXPORT_SURFACE_READ_ONLY | layers,
                 &mut desc as *mut _ as *mut c_void,
             )
         })?;
@@ -421,6 +459,9 @@ impl<D: SurfaceMemoryDescriptor> AsMut<D> for Surface<D> {
 
 impl<D: SurfaceMemoryDescriptor> Drop for Surface<D> {
     fn drop(&mut self) {
+        if !self.owned {
+            return;
+        }
         // Safe because `self` represents a valid VASurface.
         unsafe { bindings::vaDestroySurfaces(self.display.handle(), &mut self.id, 1) };
     }
