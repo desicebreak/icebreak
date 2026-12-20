@@ -110,6 +110,12 @@ pub struct Dereverb {
     bands: Vec<Band>,
 }
 
+impl Default for Dereverb {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Dereverb {
     pub fn new() -> Self {
         let mut planner = RealFftPlanner::<f32>::new();

@@ -1814,11 +1814,11 @@ impl Worker {
             .context("could not start the stream worker")?;
         let mut stdin = child.stdin.take();
         let stdout = child.stdout.take();
-        if let Some(stderr) = child.stderr.take() {
-            if let Some(host) = HOST.get() {
-                (host.forward_stderr)(stderr)
-                    .context("could not read the stream worker's diagnostics")?;
-            }
+        if let Some(stderr) = child.stderr.take()
+            && let Some(host) = HOST.get()
+        {
+            (host.forward_stderr)(stderr)
+                .context("could not read the stream worker's diagnostics")?;
         }
         let line = serde_json::to_string(job)?;
         if let Some(stdin) = stdin.as_mut() {
