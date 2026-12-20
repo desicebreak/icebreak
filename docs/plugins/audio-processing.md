@@ -18,7 +18,7 @@ What is built today, and what the two would use:
 
 The microphone's processing is `discord_audio::Processing`: a 10 ms block of
 48 kHz mono goes through WebRTC's echo canceller, the chosen noise suppressor,
-WebRTC's gain control, Yapfast's leveller and the gate, on a thread that has to
+WebRTC's gain control, Icebreak's leveller and the gate, on a thread that has to
 finish each block inside the 10 ms it lasts and that already runs the suppressor
 lightly when it falls behind (`Pace`). Everything a plugin does today crosses a
 pipe of JSON frames to a helper process and is answered in tens of
@@ -42,7 +42,7 @@ mic ─► echo ─► suppressor ─► gain ─► [plugin stage] ─► level
 **Where it sits.** After the suppressor and the gain control, before the
 leveller and the gate, so a plugin is given clean speech at a steady level, and
 what it gives back is still levelled and gated like the person's own voice: a
-plugin can't hold the gate open, and push-to-talk and mute stay Yapfast's.
+plugin can't hold the gate open, and push-to-talk and mute stay Icebreak's.
 Muted, deafened or gated audio never reaches the stage at all.
 
 **How the audio crosses.** Two single-producer single-consumer rings in a shared

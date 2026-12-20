@@ -16,7 +16,7 @@ use ashpd::{
     },
 };
 use futures_util::{StreamExt, stream};
-use yapfast_core::{
+use icebreak_core::{
     i18n::tr,
     keybinds::{Reach, Status, Watched},
     runtime::BackgroundRuntime,
@@ -57,7 +57,7 @@ pub(super) fn start(
                 "no global keybinds through the portal"
             );
             report(super::watcher::focused_only(tr(
-                "Your desktop doesn't offer Yapfast global shortcuts",
+                "Your desktop doesn't offer Icebreak global shortcuts",
             )));
         }
     });
@@ -65,7 +65,7 @@ pub(super) fn start(
 }
 
 /// A shortcut to bind for each keybind: its id, what settings call its
-/// action, and the keys Yapfast would like for it.
+/// action, and the keys Icebreak would like for it.
 fn wanted(watched: &[Watched]) -> Vec<NewShortcut> {
     watched
         .iter()
@@ -83,7 +83,7 @@ async fn run(
     sink: &Sink,
     report: &Report,
 ) -> Result<()> {
-    // Names Yapfast to the portal, which outside a sandbox can't tell the
+    // Names Icebreak to the portal, which outside a sandbox can't tell the
     // app otherwise; older portals don't have it.
     if let Ok(app) = AppID::try_from(crate::APP_ID) {
         let _ = ashpd::register_host_app(app).await;

@@ -1,6 +1,6 @@
-//! HTTP through Yapfast's network gate.
+//! HTTP through Icebreak's network gate.
 //!
-//! A plugin has no sockets. Every request goes through Yapfast, which checks it
+//! A plugin has no sockets. Every request goes through Icebreak, which checks it
 //! against the hosts the manifest asked for, shows the person a consent dialog
 //! the first time, and enforces the response cap. A host that isn't in the
 //! manifest is refused whatever the plugin does, so this returns an error
@@ -64,7 +64,7 @@ impl HttpRequest {
     }
 
     /// The same request with a held upload as its body, streamed from disk by
-    /// Yapfast: whole, or as the `field` of a `multipart/form-data` form after
+    /// Icebreak: whole, or as the `field` of a `multipart/form-data` form after
     /// the text `fields`.
     pub fn with_upload(mut self, upload: u64, form: Option<wire::UploadForm>) -> Self {
         self.body_base64 = None;

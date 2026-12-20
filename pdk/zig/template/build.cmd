@@ -1,5 +1,5 @@
 @echo off
-rem Builds this plugin into plugin.wasm, which is what yapfast-plugin.json
+rem Builds this plugin into plugin.wasm, which is what icebreak-plugin.json
 rem names. The Windows twin of build.sh.
 rem
 rem Needs Zig on PATH. The --export= flags are not optional: a module's export
@@ -19,8 +19,8 @@ zig build-exe ^
     --export=yf_event ^
     --export=yf_hook ^
     --export=yf_command ^
-    --dep yapfast -Mroot=hello.zig ^
-    -Myapfast=..\src\yapfast.zig
+    --dep icebreak -Mroot=hello.zig ^
+    -Micebreak=..\src\icebreak.zig
 if errorlevel 1 exit /b 1
 
 rem A module starts with the bytes every WebAssembly file starts with.

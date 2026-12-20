@@ -4,7 +4,7 @@
 cargo_generate_version = ">=0.26.0"
 ignore = ["cargo-generate.toml"]
 # Only the project files use Liquid. The PDK sources are copied verbatim.
-include = ["README.md", "yapfast-plugin.json",
+include = ["README.md", "icebreak-plugin.json",
            "rust/template/Cargo.toml", "rust/template/src/lib.rs"]
 
 [hooks]

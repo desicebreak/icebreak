@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds this plugin into `plugin.wasm`, which is what `yapfast-plugin.json`
+# Builds this plugin into `plugin.wasm`, which is what `icebreak-plugin.json`
 # names.
 #
 # `wasm32-freestanding` is the module Extism runs: no WASI, so nothing to preopen
@@ -24,8 +24,8 @@ zig build-exe \
     --export=yf_event \
     --export=yf_hook \
     --export=yf_command \
-    --dep yapfast -Mroot=shout.zig \
-    -Myapfast=../../src/yapfast.zig
+    --dep icebreak -Mroot=shout.zig \
+    -Micebreak=../../src/icebreak.zig
 
 magic=$(od -An -tx1 -N4 plugin.wasm | tr -s ' ')
 if [ "$magic" != " 00 61 73 6d" ]; then

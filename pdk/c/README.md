@@ -1,14 +1,14 @@
 # Plugins in C
 
-A plugin is a WebAssembly module Extism runs, and the ABI between it and Yapfast
+A plugin is a WebAssembly module Extism runs, and the ABI between it and Icebreak
 is five exports and two imports around JSON. This folder is everything a C plugin
 needs to speak it: no C library, no WASI, no SDK, and nothing to install beyond a
 clang that can target `wasm32`.
 
 | File | Is |
 | --- | --- |
-| `yapfast.h` | The PDK: views of bytes, host calls, reading and writing JSON, and the five handlers a plugin writes |
-| `yapfast.c` | The five exports, the three buffers, and defaults for handlers a plugin leaves out |
+| `icebreak.h` | The PDK: views of bytes, host calls, reading and writing JSON, and the five handlers a plugin writes |
+| `icebreak.c` | The five exports, the three buffers, and defaults for handlers a plugin leaves out |
 | `json.c` | Scanning JSON as it arrives, and writing small answers back |
 | `freestanding.c` | The four memory functions a module with no C library has to bring itself |
 | `examples/shout` | A whole plugin: one command, one host call, no state |
@@ -20,15 +20,15 @@ cd examples/shout && ./build.sh && ls -l plugin.wasm
 
 ## What a plugin writes
 
-Five functions, and only the ones it needs: `yapfast_activate`,
-`yapfast_deactivate`, `yapfast_event`, `yapfast_hook` and `yapfast_command`.
-`yapfast.c` defines the rest as weak defaults, so a plugin that adds one command
+Five functions, and only the ones it needs: `icebreak_activate`,
+`icebreak_deactivate`, `icebreak_event`, `icebreak_hook` and `icebreak_command`.
+`icebreak.c` defines the rest as weak defaults, so a plugin that adds one command
 is one function long:
 
 ```c
-#include "yapfast.h"
+#include "icebreak.h"
 
-void yapfast_command(yf_str invocation, yf_buf *answer) {
+void icebreak_command(yf_str invocation, yf_buf *answer) {
     yf_str text;
     if (!yf_path(invocation, YF_STR("options.text"), &text)) {
         yf_failed(answer, YF_STR("say what to shout"));
@@ -86,7 +86,7 @@ relies on one. `yf_answer_ok` is the shorthand for the common case.
 
 A call can answer later: `messages.send` and an `http.fetch` that needs a person's
 consent both do. The plugin gets `pending` and returns, and the answer arrives
-before the events of a later batch, where `yapfast_result` reads it. That is why
+before the events of a later batch, where `icebreak_result` reads it. That is why
 an event handler has to handle its own replies.
 
 `yf_log` is a post and never fails a handler: a log line is a hint, and storage

@@ -1,9 +1,9 @@
-//! Marks on the places Yapfast lists: a server, a folder or the DM home on the
+//! Marks on the places Icebreak lists: a server, a folder or the DM home on the
 //! rail, one of the plugin's own rail buttons, and a person's row on the
 //! friends page (`ui.mark_place`, `ui.clear_places`).
 //!
 //! Badges and a tooltip need no capability. Hiding a place, renaming it, a
-//! picture, the unread dot, a colour and an order change Yapfast's own list
+//! picture, the unread dot, a colour and an order change Icebreak's own list
 //! and need `ui.modify`.
 
 use serde::Serialize;

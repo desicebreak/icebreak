@@ -2,7 +2,7 @@
 //! `microphone`.
 //!
 //! [`start`] is answered when the recording ends, as a [`Pending`]: stopped by
-//! [`stop`], by the person from the red bar Yapfast shows while it records, or
+//! [`stop`], by the person from the red bar Icebreak shows while it records, or
 //! by its length. The answer is `{ recording, format, duration_ms, bytes,
 //! waveform, stopped_by }`; [`read`] reads the file and [`send_voice`] sends an
 //! Opus one as a Discord voice message, with its waveform. The person is asked

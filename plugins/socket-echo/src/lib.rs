@@ -2,11 +2,11 @@
 //!
 //! It connects to the port on this computer (`socket-local` in the manifest,
 //! which the red install box says), sends `hello`, logs what comes back and
-//! closes. The first time, Yapfast asks the person in a red dialog, and the
+//! closes. The first time, Icebreak asks the person in a red dialog, and the
 //! connection goes ahead once they say yes.
 
-use yapfast_pdk::json::json;
-use yapfast_pdk::prelude::*;
+use icebreak_pdk::json::json;
+use icebreak_pdk::prelude::*;
 
 #[derive(Default)]
 struct SocketEcho {
@@ -54,4 +54,4 @@ impl Plugin for SocketEcho {
     }
 }
 
-yapfast_plugin!(SocketEcho);
+icebreak_plugin!(SocketEcho);

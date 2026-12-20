@@ -17,12 +17,12 @@ TICKS = os.sysconf("SC_CLK_TCK")
 
 
 # The other people, the fixture and the tests run from the `fast` profile, which
-# everyday builds keep current. The Yapfast a script measures comes separately,
+# everyday builds keep current. The Icebreak a script measures comes separately,
 # from the `measure` profile.
 
 
 def test_binary():
-    """The yapfast-core test executable, which runs the other people."""
+    """The icebreak-core test executable, which runs the other people."""
     output = subprocess.run(
         [
             "cargo",
@@ -31,7 +31,7 @@ def test_binary():
             "--profile",
             "fast",
             "-p",
-            "yapfast-core",
+            "icebreak-core",
             "--features",
             "matrix",
             "--no-run",
@@ -47,11 +47,11 @@ def test_binary():
         if (
             message.get("reason") == "compiler-artifact"
             and message.get("executable")
-            and message["target"]["name"] == "yapfast_core"
+            and message["target"]["name"] == "icebreak_core"
             and "lib" in message["target"]["kind"]
         ):
             return message["executable"]
-    raise SystemExit("could not find the yapfast-core test executable")
+    raise SystemExit("could not find the icebreak-core test executable")
 
 
 def provision(env=None):
@@ -82,7 +82,7 @@ def provision(env=None):
 
 def capture(folder, name):
     time.sleep(0.3)
-    with tempfile.TemporaryDirectory(prefix="yapfast-voice-shot-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="icebreak-voice-shot-") as temporary:
         subprocess.run(
             ["weston-screenshooter"],
             env=dict(os.environ, XDG_PICTURES_DIR=temporary),
@@ -112,7 +112,7 @@ def capture(folder, name):
 
 
 def locate_rail(picture, minimum_height=HEIGHT // 2):
-    """Top-left corner of Yapfast's window content in screenshot pixels, found by the rail's exact colour."""
+    """Top-left corner of Icebreak's window content in screenshot pixels, found by the rail's exact colour."""
     # Fresh iced layouts use Bonfire (#121214); older fixtures can keep Yap
     # (#111215). Both rails form the window's long left edge.
     output_width, output_height = (
@@ -171,7 +171,7 @@ def locate_rail(picture, minimum_height=HEIGHT // 2):
             if pixels[(y * output_width + x) * 3 : (y * output_width + x) * 3 + 3] == target
         )
         return x, y
-    raise RuntimeError(f"Yapfast rail was not found; inspect {picture}")
+    raise RuntimeError(f"Icebreak rail was not found; inspect {picture}")
 
 
 class Container:
@@ -291,8 +291,8 @@ class LoadParticipants:
                 start_new_session=True,
                 env=dict(
                     os.environ if env is None else env,
-                    YAPFAST_TEST_VOICE_ROOT=str(fixture),
-                    YAPFAST_TEST_EXTRA_ACCOUNTS=str(extra),
+                    ICEBREAK_TEST_VOICE_ROOT=str(fixture),
+                    ICEBREAK_TEST_EXTRA_ACCOUNTS=str(extra),
                 ),
             )
 
@@ -354,10 +354,10 @@ class Participant:
             start_new_session=True,
             env=dict(
                 os.environ,
-                YAPFAST_TEST_VOICE_ROOT=str(fixture),
-                YAPFAST_TEST_ACCOUNT_DIR=str(account),
-                YAPFAST_TEST_INDEX=str(index),
-                YAPFAST_TEST_COUNT=str(count),
+                ICEBREAK_TEST_VOICE_ROOT=str(fixture),
+                ICEBREAK_TEST_ACCOUNT_DIR=str(account),
+                ICEBREAK_TEST_INDEX=str(index),
+                ICEBREAK_TEST_COUNT=str(count),
             ),
         )
 

@@ -1,7 +1,7 @@
 # Rune window parity with iced
 
-What the iced window (`crates/yapfast-iced`) does that the Rune window
-(`crates/yapfast-rune`) must do before the cutover deletes iced. The string
+What the iced window (`crates/icebreak-iced`) does that the Rune window
+(`crates/icebreak-rune`) must do before the cutover deletes iced. The string
 measure (every iced UI string used by Rune) is complete, but a feature with no
 new text isn't caught by it, so this list walks the docs under `docs/client/`
 and iced's module tree instead. A row is **done** (Rune does it), **partial**,
@@ -42,13 +42,13 @@ windows (`Tx::open_shared_window`, `AppHandle::open_shared_window`).
 
 | Feature | iced | Rune | Notes |
 |---|---|---|---|
-| Yapfast's title bar: Back and Forward, Inbox, Help, minimize, maximize, close, a drag to move, a double click to maximize | `window_bar.rs`, `frame.rs` | done | `titlebar.rs` (policy), `view/title_bar.rs` (band), `App::titlebar(.own_frame(true))` at start; Rune draws the caption buttons, move and maximize by `.window_drag()`. Rune draws the resize edges too. The arrows and tools are text faces with a help string, not iced's glyphs and tips |
+| Icebreak's title bar: Back and Forward, Inbox, Help, minimize, maximize, close, a drag to move, a double click to maximize | `window_bar.rs`, `frame.rs` | done | `titlebar.rs` (policy), `view/title_bar.rs` (band), `App::titlebar(.own_frame(true))` at start; Rune draws the caption buttons, move and maximize by `.window_drag()`. Rune draws the resize edges too. The arrows and tools are text faces with a help string, not iced's glyphs and tips |
 | Title bar setting (`system_title_bar`, `discord_bar`), applying from the next start | `frame.rs` | done | the frame at the next start, `discord_bar` at once (`Cx::titlebar_height`); the Inbox and Help move between the bar and the header |
 | Window zoom (Ctrl+`=`, Ctrl+`-`, Ctrl+0) | `shell.rs` | missing | |
 | A call tile popped out (Pop Out Stream, Video, User) with Stay On Top and Return | `call/popout.rs` | done | `view/call/popout_window.rs`: `Tx::open_shared_window` with a `SharedWindowSpec` whose view fn reads the same `Window` (the host shares the state itself, so `Window` needed no change); the window's key says which tile it shows, Stay On Top is `WindowHandle::set_always_on_top`, `on_close` returns the tile, and the call ending closes it. Not seen in a headless test (no secondary windows there): the state and the key are tested, the window by `scripts/ui-session` |
-| Several Yapfast windows (`multiple_windows`) | `instance.rs` | done | Rune's `single_instance` skip |
+| Several Icebreak windows (`multiple_windows`) | `instance.rs` | done | Rune's `single_instance` skip |
 | Placement kept across starts | `shell.rs` | impossible | Rune restores a frame on macOS only (`remember_frame`) |
-| Flash the taskbar on Windows (`flash_taskbar`) | `shell.rs` | done | `native.rs`: `WindowHandle::flash`, which Rune does with `FlashWindowEx`, on a message that arrives while Yapfast isn't focused (not a call), stopped when the window is focused again. The handle comes from `App::on_window`, not a `Tx` call. Written for Windows and checked only as types: no Windows machine here |
+| Flash the taskbar on Windows (`flash_taskbar`) | `shell.rs` | done | `native.rs`: `WindowHandle::flash`, which Rune does with `FlashWindowEx`, on a message that arrives while Icebreak isn't focused (not a call), stopped when the window is focused again. The handle comes from `App::on_window`, not a `Tx` call. Written for Windows and checked only as types: no Windows machine here |
 | GPU-failure banner | `graphics.rs` | impossible | Rune opens on the CPU painter and hands over, with no failure to report |
 | Blur behind a see-through window on X11 | `src/blur.rs` | done | `native/x11_blur.rs`: `x11rb` sets `_KDE_NET_WM_BLUR_BEHIND_REGION` on the window id from `WindowHandle::with_raw_handle`, when the window is made and when Appearance's look changes. Tested against Xvfb; on KWin's X11 session only, which isn't here |
 | Closing into the tray, tray menu, notifications, sounds, single instance, links, autostart, updates, away | `shell.rs`, `desktop.rs` | done | see [rune.md](rune.md) |
@@ -85,7 +85,7 @@ windows (`Tx::open_shared_window`, `AppHandle::open_shared_window`).
 | Peeking at channels (`peek_channels`) | `peek.rs` | done | as above |
 | Submenus beside or sliding (`submenus_beside`, `submenus_slide`) | `menus.rs` | done | `menu/fold.rs`: with `submenus_beside` off a row's submenu folds down under it, indented 12, a press toggling it and hover not opening it; `submenus_slide` glides the height with `fold_glide` |
 | Theme packages: art, fonts, sounds, motion, chrome, text effects, transitions, readable text, text glow (`theme_art.rs`, `theme_chrome.rs`, `theme_effects.rs`, `theme_transition.rs`) | `theme*.rs` | partial | colours, window look and static picture layers on the rail, sidebar, chat, members and header (`theme_art.rs`); not drawn: tile, textures, blur/blend, drift, sprite frames, overlays, glass (need Rune shader and backdrop-blur APIs), text looks and glow, transitions, particles, events, foil, sounds, chrome words |
-| Notification's click when Yapfast isn't running | `notify.rs` | partial | Windows: done as written, with `Identity::activation("yapfast")`: a toast opens `yapfast://notification/<id>?room=…`, which starts Yapfast or reaches the running one, and `notify::room_of_link` reads the conversation from it (unit-tested; no Windows machine here). Linux: impossible, as a notification server hands a click back only to the process that posted it, so the desktop entry hint raises a Yapfast that runs, and cannot carry the room to one that doesn't |
+| Notification's click when Icebreak isn't running | `notify.rs` | partial | Windows: done as written, with `Identity::activation("icebreak")`: a toast opens `icebreak://notification/<id>?room=…`, which starts Icebreak or reaches the running one, and `notify::room_of_link` reads the conversation from it (unit-tested; no Windows machine here). Linux: impossible, as a notification server hands a click back only to the process that posted it, so the desktop entry hint raises an Icebreak that runs, and cannot carry the room to one that doesn't |
 | The tray menu's Open focusing a Wayland window | `tray.rs` | impossible | Rune hands an xdg-activation token only with the icon's click (`TrayEvent::Activate`); `TrayEvent::Menu(String)` carries none and its dbusmenu never reads the token the host provides. The app can't make a token itself: one needs the serial of an input event on its own surface, and a window closed into the tray has none. Needs Rune to put the token in `TrayEvent::Menu` |
 | Font smoothing's restart note | `settings/font.rs` | impossible | Rune switches smoothing live |
 | Linux idle on sway, Hyprland, COSMIC and X11 | `idle.rs` | partial | the root crate's helper stays |

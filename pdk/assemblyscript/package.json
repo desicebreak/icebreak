@@ -1,7 +1,7 @@
 {
-  "name": "@yapfast/as-pdk",
+  "name": "@icebreak/as-pdk",
   "version": "0.1.0",
-  "description": "Write Yapfast plugins in AssemblyScript, compiled to WebAssembly",
+  "description": "Write Icebreak plugins in AssemblyScript, compiled to WebAssembly",
   "private": true,
   "license": "GPL-3.0-or-later",
   "main": "assembly/index.ts",

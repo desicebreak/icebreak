@@ -1,14 +1,14 @@
 # The manifest
 
-`yapfast-plugin.json` says what a plugin is, what it needs, and everything it
+`icebreak-plugin.json` says what a plugin is, what it needs, and everything it
 puts on screen before it runs. It is strict JSON, read with the `serde_json`
-Yapfast already depends on, so the plugin system adds no format parser of its
-own. Comments and trailing commas aren't allowed, and a field Yapfast doesn't
+Icebreak already depends on, so the plugin system adds no format parser of its
+own. Comments and trailing commas aren't allowed, and a field Icebreak doesn't
 know is an error rather than something ignored: a misspelled `permission` that
 silently granted nothing would be worse than a refused install.
 
 The types are in
-[`crates/yapfast-plugin-api/src/manifest.rs`](../../crates/yapfast-plugin-api/src/manifest.rs).
+[`crates/icebreak-plugin-api/src/manifest.rs`](../../crates/icebreak-plugin-api/src/manifest.rs).
 
 ## A complete example
 
@@ -23,7 +23,7 @@ The types are in
   "license": "MIT",
   "homepage": "https://example.com/word-filter",
   "source": "https://codeberg.org/ada/word-filter",
-  "min_yapfast": "0.5.0",
+  "min_icebreak": "0.5.0",
 
   "wasm": "plugin.wasm",
   "icon": "icon.png",
@@ -62,7 +62,7 @@ The types are in
 
 The `tweaks` line is refused in this build, though the rest of that manifest is
 read as written: nothing registers a setting point yet, so every point a manifest
-sets comes back as one this Yapfast doesn't have
+sets comes back as one this Icebreak doesn't have
 ([interface](interface.md#setting-points)).
 
 ## The plugin
@@ -74,7 +74,7 @@ sets comes back as one this Yapfast doesn't have
 | `name` | What the page shows. |
 | `version` | `major.minor[.patch]`, so `1.4` reads as `1.4.0`. A pre-release or build suffix, as in `1.0.0-beta.2`, is compared by its numbers, since installs pin commits rather than tags. |
 | `description`, `authors`, `license`, `homepage`, `source` | Shown on the plugin's page and in the review dialog. `source` is where the code that was reviewed lives. |
-| `min_yapfast` | The oldest Yapfast the plugin runs on. The review shows it so a person can see what they are installing; what decides whether a plugin loads is `api`. |
+| `min_icebreak` | The oldest Icebreak the plugin runs on. The review shows it so a person can see what they are installing; what decides whether a plugin loads is `api`. |
 | `wasm` | The module, relative to the manifest. Absent for a plugin that only sets `tweaks` or only contributes commands, menus or settings. The file is at most 8 MiB, and must start with `\0asm`: WebAssembly text and Extism's own module formats are refused. |
 | `icon` | A path relative to the manifest, like `wasm`. |
 | `assets` | The pictures and sounds the plugin carries, by a name of its own and a path relative to the manifest: `{ "beep": "sounds/beep.wav", "logo": "logo.png" }`. See [assets](#assets). |
@@ -139,7 +139,7 @@ names a path, and never reaches another plugin's assets.
 
 A page is 64 KiB of guest memory. The limit is a ceiling and not a
 reservation, so only pages the guest touches cost anything, and the default is
-about half of Yapfast's own idle memory: one ordinary plugin shouldn't be able
+about half of Icebreak's own idle memory: one ordinary plugin shouldn't be able
 to dominate the app. Below 32 pages there is no room for a Rust PDK plugin's
 stack and its input, and above 1024 the review dialog's memory line stops
 meaning anything. Asking for more than the default is a request someone
@@ -232,7 +232,7 @@ Menus are data, so a row appears without loading any WebAssembly: the row's
 label and `when` are all the interface needs. `target` is one of `message`,
 `user`, `user_profile`, `channel`, `thread`, `dm`, `group_dm`, `server`,
 `server_header`, `folder`, `category`, `role`, `emoji`, `sticker`, `image`, `voice_message`, `tab`, `stream`, `game`,
-`forum_tag`, `composer` and `attach`, and Yapfast draws the rows of the menus it
+`forum_tag`, `composer` and `attach`, and Icebreak draws the rows of the menus it
 has. `action` names what the plugin receives when the row is chosen, with the
 menu's subject as its `target`:
 
@@ -257,7 +257,7 @@ menu's subject as its `target`:
 `stream`, `game` and `forum_tag` are checked, and no menu draws them yet. `icon` names
 one of the kit's icons, the same names a button's `icon` takes, and the row draws it
 beside its label; a row without one draws the Plugins glyph, so every row of the menu
-has an icon and stands as tall as Yapfast's own. A picture in the plugin's directory
+has an icon and stands as tall as Icebreak's own. A picture in the plugin's directory
 isn't drawn yet.
 
 All plugins' rows sit after the menu's own as one section, under one line, with no
@@ -268,7 +268,7 @@ under one *N more from plugins* row at the section's end, which opens them under
 itself in the same menu and shuts them again. A row pinned there, or with a right
 click on it in a menu, shows whatever the count (`plugin_menu_pins`). A menu taller
 than the window scrolls inside itself. A row shows its plugin's name under it only where another row of the menu has the
-same words, so it never passes for Yapfast's own. A row added to both `user` and
+same words, so it never passes for Icebreak's own. A row added to both `user` and
 `user_profile` shows once in a profile's menu.
 
 `when` is a closed set of conditions, not an expression language:
@@ -288,7 +288,7 @@ same words, so it never passes for Yapfast's own. A row added to both `user` and
 
 ## Rail items and header buttons
 
-A plugin can put a button where Yapfast draws a row of its own: at the foot of
+A plugin can put a button where Icebreak draws a row of its own: at the foot of
 the server rail, and in a conversation's header. Both are data like a menu row,
 so they show for a plugin that has never run, and both take the same fields:
 
@@ -301,7 +301,7 @@ so they show for a plugin that has never run, and both take the same fields:
 | --- | --- |
 | `label` | What the button says: plain text on one line, 1 to 64 characters |
 | `action` | What choosing it tells the plugin, as a plain name of up to 64 characters: letters, digits, `-`, `_`, `.`, `:` and `@` |
-| `icon` | Optional: one of Yapfast's icons, by the names a widget's `icon` takes. A header button with one is one of the header's own icon buttons (30 px, a 20 px glyph), its label and plugin in its tooltip; without one it is its words. An unknown name is left out |
+| `icon` | Optional: one of Icebreak's icons, by the names a widget's `icon` takes. A header button with one is one of the header's own icon buttons (30 px, a 20 px glyph), its label and plugin in its tooltip; without one it is its words. An unknown name is left out |
 
 A plugin may add up to 64 of each, and needs no capability for either: a button
 is the plugin's own surface. The rail's buttons sit under a line at the rail's
@@ -327,7 +327,7 @@ key (`A` to `Z`, `0` to `9`, `F1` to `F24`, `Up`, `Down`, `Left`, `Right`,
 `Enter`, `Escape`, `Space`, `Tab`, `Backspace`, `Delete`, `Insert`, `Home`,
 `End`, `PageUp`, `PageDown`, or a mark such as `/` or `Slash`), any case; a
 key that types needs `Ctrl`, `Alt` or `Super` with it, since keybinds work in
-every app. When the plugin is first on, Yapfast binds the action to them as a
+every app. When the plugin is first on, Icebreak binds the action to them as a
 keybind of the page's own, which the person changes, turns off or removes as
 any other; it isn't bound again once removed, and keys another keybind or push
 to talk has are left for the person to choose.
@@ -338,14 +338,14 @@ to talk has are left for the person to choose.
 ```
 
 `scope` says where its keys work: `global` (left out) wherever the desktop
-lets Yapfast watch keys, as above, or `window`, only while Yapfast's own window
+lets Icebreak watch keys, as above, or `window`, only while Icebreak's own window
 has the keys: the desktop's watcher never has them, and anywhere else they type
 as they would, so keys every app uses (`Ctrl+Tab`, `Ctrl+W`) are safe to
 suggest. A window keybind's `when` narrows it further: `{ "beside": "split" }`
 works only while a room shows in split view (`ui.open_beside`); the window
 listens for keys only while one of them may run, and the binding runs on its
 last key going down with exactly its modifiers held. `sounds`, with `sounds.replace`,
-names one of the manifest's sound `assets` for each of Yapfast's sound events
+names one of the manifest's sound `assets` for each of Icebreak's sound events
 it replaces: `join`, `leave`, `mute`, `unmute`, `deafen`, `undeafen`,
 `message`, `mention`, `viewer_join`, `viewer_leave`, `stream_start` and
 `stream_stop`. A plugin with nothing but sounds needs no module. The plugin's page lists each event it replaces under **Sounds**, where the
@@ -394,7 +394,7 @@ plugin in the plugin list that names a zone takes it.
 
 `oauth`, with `oauth.login`, names each service the plugin signs the person in
 to with an app of the author's own, for `oauth.login`
-([the ABI](abi.md#signing-in-to-a-service)). `spotify` is one Yapfast knows the
+([the ABI](abi.md#signing-in-to-a-service)). `spotify` is one Icebreak knows the
 addresses of; any other is a short lowercase name with `authorize` and `token`,
 each an `https` address. `client_id` is the app's, from the service's developer
 page, and `scopes` are the service's own words. `redirect_port` fixes the
@@ -424,7 +424,7 @@ The server trades the code itself and gives a token back
 
 ## Named parts
 
-A plugin can name what it draws in a slot, so Yapfast knows which of its parts
+A plugin can name what it draws in a slot, so Icebreak knows which of its parts
 is on screen and a theme can style one by name. `parts` declares each name
 with the slot it is drawn in:
 
@@ -451,9 +451,9 @@ otherwise. A name a theme couldn't address, or one used twice, refuses the
 manifest; a slot this build doesn't have is refused on the plugin's page, as a
 `ui` change is. Up to 64 names.
 
-## The interface Yapfast already draws
+## The interface Icebreak already draws
 
-`ui` names changes to Yapfast's own interface, and needs the `ui.modify`
+`ui` names changes to Icebreak's own interface, and needs the `ui.modify`
 capability; without it nothing in the section applies. Its four parts:
 
 ```json
@@ -536,12 +536,12 @@ enabled over a dependency that is off would be one whose calls were all refused.
 Updating or rolling back a plugin stops its dependents in reverse dependency
 order, swaps the version, and starts them again in dependency order.
 
-`tweaks` are named switches that parts of Yapfast offer, such as
+`tweaks` are named switches that parts of Icebreak offer, such as
 `messages.attachments.mosaic`. A plugin may set them without holding a
-capability, because each one is a behaviour Yapfast already has. No part offers
+capability, because each one is a behaviour Icebreak already has. No part offers
 one yet: the registry in
-[`tweaks.rs`](../../crates/yapfast-plugins/src/tweaks.rs) is empty, so every point a
-manifest names comes back refused as one this Yapfast doesn't have, and nothing
+[`tweaks.rs`](../../crates/icebreak-plugins/src/tweaks.rs) is empty, so every point a
+manifest names comes back refused as one this Icebreak doesn't have, and nothing
 in the window changes.
 
 ## What validation refuses
@@ -551,7 +551,7 @@ in the window changes.
 | Not JSON, or not this shape | A syntax error, an unknown field, an id or host pattern that isn't one |
 | Another API | `api` isn't 1 |
 | A path outside the plugin | `wasm`, `icon` or an asset's path is absolute, empty, or climbs out |
-| An asset that isn't one | More than 32, a name that isn't a plain key, a file over 512 KiB or all of them over 4 MiB, or a file that isn't a picture or a sound Yapfast reads (checked at install) |
+| An asset that isn't one | More than 32, a name that isn't a plain key, a file over 512 KiB or all of them over 4 MiB, or a file that isn't a picture or a sound Icebreak reads (checked at install) |
 | Nothing to do | No `wasm`, and no command, menu, setting, rail item, header button, change to the interface or tweak |
 | Memory outside the range | `memory_pages` is below 32 or above 1024 |
 | A quota too high | `http_response_bytes` or `storage_bytes` is above the most consent may allow |

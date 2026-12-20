@@ -1,4 +1,4 @@
-//! Starting Yapfast again in a new process: after an update, or for a
+//! Starting Icebreak again in a new process: after an update, or for a
 //! restart from Settings or the tray.
 
 use anyhow::{Context, Result};
@@ -8,7 +8,7 @@ use anyhow::{Context, Result};
 /// its session and runtime. `arguments` are
 /// [`Start::restart_arguments`](crate::Start::restart_arguments).
 pub fn relaunch(arguments: &[String]) -> Result<()> {
-    let program = std::env::current_exe().context("could not find Yapfast to restart it")?;
+    let program = std::env::current_exe().context("could not find Icebreak to restart it")?;
     relaunch_program(&program, arguments)
 }
 
@@ -18,19 +18,19 @@ pub fn relaunch_program(program: &std::path::Path, arguments: &[String]) -> Resu
     let mut command = std::process::Command::new(program);
     command.args(arguments);
     #[cfg(feature = "plugins")]
-    if yapfast_core::plugins::safe_mode() {
+    if icebreak_core::plugins::safe_mode() {
         command.arg(crate::NO_PLUGINS);
     }
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
-        Err(command.exec()).context("could not restart Yapfast")
+        Err(command.exec()).context("could not restart Icebreak")
     }
     #[cfg(not(unix))]
     {
         // Waiting for the replacement would keep this process and its stopped
         // window alive until the new client closes.
-        command.spawn().context("could not restart Yapfast")?;
+        command.spawn().context("could not restart Icebreak")?;
         std::process::exit(0);
     }
 }

@@ -1,6 +1,6 @@
 # A plugin to start from
 
-AssemblyScript, which is what a new Yapfast plugin should be written in: it is
+AssemblyScript, which is what a new Icebreak plugin should be written in: it is
 the cheapest one measured — 11.4 KiB and **one page (64 KiB)** of linear memory,
 against the Rust PDK's 160.8 KiB and 17 pages — and it compiles in a second with
 nothing installed but `bun`.
@@ -9,7 +9,7 @@ nothing installed but `bun`.
 
 | File | What it is for |
 | --- | --- |
-| `yapfast-plugin.json` | The manifest: the plugin's id, version, permissions and the command the composer lists |
+| `icebreak-plugin.json` | The manifest: the plugin's id, version, permissions and the command the composer lists |
 | `index.ts` | The handlers — five exports naming the PDK's, and one class with a `command` |
 | `build.sh` | What makes `plugin.wasm`, which is what the manifest names |
 | `plugin.wasm` | Not here yet: `build.sh` makes it |
@@ -31,7 +31,7 @@ my-plugin/
   assembly/            # the PDK, copied from pdk/assemblyscript/assembly
   index.ts             # this file
   build.sh             # adjust the two paths at the top
-  yapfast-plugin.json
+  icebreak-plugin.json
 ```
 
 On Windows, `build.cmd` is the same build, run through `bun`.

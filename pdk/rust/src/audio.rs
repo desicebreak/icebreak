@@ -10,7 +10,7 @@ use crate::call::{self, method};
 
 /// Plays one of the app's sounds by name, at `volume` percent of its loudness
 /// (0 to 100, 100 when `None`): a name of
-/// `yapfast_plugin_api::account::SOUND_EVENTS` (`join`, `stream_start`, ...)
+/// `icebreak_plugin_api::account::SOUND_EVENTS` (`join`, `stream_start`, ...)
 /// or Discord's own name for it (`user_join`, `stream_started`,
 /// `mention1`, ...), as `SoundUtils.playSound` takes. `audio.play`.
 pub fn play_builtin(sound: &str, volume: Option<u8>) -> Result<()> {
@@ -30,7 +30,7 @@ pub struct Loaded {
     pub duration_ms: u64,
 }
 
-/// Decodes a sound file once and keeps it in Yapfast (`audio.load`), as a
+/// Decodes a sound file once and keeps it in Icebreak (`audio.load`), as a
 /// browser's `Audio` with `preload` loads its file: [`play_loaded`] then plays
 /// it by name, carrying no bytes. WAV, and MP3 and Ogg in a build with
 /// Discord's media stack. `audio.play`.

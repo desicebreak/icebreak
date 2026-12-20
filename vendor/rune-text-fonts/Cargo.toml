@@ -1,4 +1,4 @@
-# Yapfast: workspace = true keys written out from Rune's workspace at this rev; see README.yapfast.md.
+# Icebreak: workspace = true keys written out from Rune's workspace at this rev; see README.icebreak.md.
 [package]
 name = "rune-text-fonts"
 version = "0.0.1"
@@ -70,7 +70,7 @@ rune-win32 = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de
 [target.'cfg(unix)'.dependencies]
 libc = "0.2.191"
 
-# Yapfast: the workspace's lints, written out; this crate is not in a workspace here.
+# Icebreak: the workspace's lints, written out; this crate is not in a workspace here.
 [lints.rust]
 # shared-lints begin
 unsafe_op_in_unsafe_fn = "deny"

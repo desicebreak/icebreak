@@ -1,4 +1,4 @@
-# Yapfast's Discord-only build, as the releases ship it, for the flake at the
+# Icebreak's Discord-only build, as the releases ship it, for the flake at the
 # repository's root. `pkgs` carries rust-overlay, for the pinned toolchain.
 # `commit` and `date` name what it's built from, which its build script can't
 # ask Git for in the sandbox, and `release` makes it call itself a stable
@@ -11,7 +11,7 @@ let
   toolchain = pkgs.rust-bin.fromRustupToolchainFile ../rust-toolchain.toml;
   rustPlatform = pkgs.makeRustPlatform { cargo = toolchain; rustc = toolchain; };
   llvmPackages = pkgs.llvmPackages_23;
-  id = "io.github.yapfast.Yapfast";
+  id = "io.github.desicebreak.Icebreak";
   # glibc 2.43 and 2.44 changed the default versions of these libm symbols.
   # Tail-call their compatibility versions to keep the AppImage's ABI floor.
   isAarch64 = pkgs.stdenv.hostPlatform.isAarch64;
@@ -34,7 +34,7 @@ let
   '');
 in
 rustPlatform.buildRustPackage {
-  pname = "yapfast";
+  pname = "icebreak";
   inherit ((lib.importTOML ../Cargo.toml).package) version;
   # Only what the build reads, so a change to the docs or tests rebuilds nothing.
   src = lib.fileset.toSource {
@@ -43,7 +43,7 @@ rustPlatform.buildRustPackage {
       ../Cargo.toml ../Cargo.lock ../build.rs ../src ../crates ../vendor ../packaging
       ../assets/fonts ../assets/icons ../assets/translations ../assets/keybinds ../assets/sounds ../assets/themes
       # The plugins page's preview fixture.
-      ../testing/plugins/word-filter/yapfast-plugin.json
+      ../testing/plugins/word-filter/icebreak-plugin.json
       # A workspace member, which cargo reads even though the build leaves it out.
       ../testing/hosts/Cargo.toml ../testing/tray_host.rs ../testing/record_host.rs
     ];
@@ -86,9 +86,9 @@ rustPlatform.buildRustPackage {
     # ARM64 libwebrtc archive, as .cargo/config.toml does outside Nix.
     CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS = "-C link-arg=-fuse-ld=lld";
   }
-  // lib.optionalAttrs (commit != "") { YAPFAST_COMMIT = commit; }
-  // lib.optionalAttrs (date != "") { YAPFAST_COMMIT_DATE = date; }
-  // lib.optionalAttrs release { YAPFAST_RELEASE = "1"; };
+  // lib.optionalAttrs (commit != "") { ICEBREAK_COMMIT = commit; }
+  // lib.optionalAttrs (date != "") { ICEBREAK_COMMIT_DATE = date; }
+  // lib.optionalAttrs release { ICEBREAK_RELEASE = "1"; };
   # The tests need a display and the fake Discord server.
   doCheck = false;
   # buildRustPackage turns off the release profile's strip and leaves it to
@@ -103,19 +103,19 @@ rustPlatform.buildRustPackage {
     # NixOS keeps the GPU driver's in /run/opengl-driver. fc-match finds the
     # system's font for a script or character the UI font lacks; the
     # system's own comes first, and NixOS may have none on its PATH.
-    wrapProgram "$out/bin/yapfast" \
+    wrapProgram "$out/bin/icebreak" \
       --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath native.runtimeLibraries} \
       --suffix LD_LIBRARY_PATH : /run/opengl-driver/lib \
       --suffix PATH : ${lib.makeBinPath [ pkgs.fontconfig ]}
     # The plugin helper is installed beside the app and needs the same libraries.
-    wrapProgram "$out/bin/yapfast-plugins" \
+    wrapProgram "$out/bin/icebreak-plugins" \
       --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath native.runtimeLibraries}
   '';
   meta = {
     description = "Native Discord client that stays light on memory";
-    homepage = "https://github.com/yapfast/yapfast";
+    homepage = "https://github.com/desicebreak/icebreak";
     license = lib.licenses.gpl3Plus;
-    mainProgram = "yapfast";
+    mainProgram = "icebreak";
     platforms = [ "x86_64-linux" "aarch64-linux" ];
   };
 }

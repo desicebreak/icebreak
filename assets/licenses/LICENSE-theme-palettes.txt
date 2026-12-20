@@ -1,4 +1,4 @@
-Third-party palette notices for Yapfast's built-in themes
+Third-party palette notices for Icebreak's built-in themes
 
 Catppuccin Latte, Frappé, Macchiato, and Mocha
 https://github.com/catppuccin/palette

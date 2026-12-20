@@ -138,7 +138,7 @@ mod tests {
             ### Fixes\n\n- fix(voice)!: keep the call: all of it by @a in 1234567\n\
             - Add navigation, calls and extras by @Fayberr in 1eb921958c4e5b3b2e87d9f2d4330dbaedc9fb0b\n\n\
             <details><summary>Other changes (1)</summary>\n\n- docs: hidden by @a in 1234567\n\n</details>\n\n\
-            All changes: https://github.com/yapfast/yapfast/compare/a...b\n\nOn Arch Linux, install it.";
+            All changes: https://github.com/desicebreak/icebreak/compare/a...b\n\nOn Arch Linux, install it.";
         assert_eq!(
             notes_of(body),
             "Features\n\u{2022} Fold long messages with Show more\n\u{2022} Add Developer Mode\n\n\

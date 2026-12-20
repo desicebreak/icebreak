@@ -1,13 +1,13 @@
 [package]
-name = "yapfast-pdk"
+name = "icebreak-pdk"
 version = "0.1.0"
 edition = "2024"
 # Edition 2024's own floor. Plugin authors may be on an older toolchain than
-# Yapfast itself, so this is lower than the app's.
+# Icebreak itself, so this is lower than the app's.
 rust-version = "1.85"
-description = "Write Yapfast plugins in Rust, compiled to WebAssembly"
+description = "Write Icebreak plugins in Rust, compiled to WebAssembly"
 license = "GPL-3.0-or-later"
-keywords = ["yapfast", "extism", "wasm", "plugin"]
+keywords = ["icebreak", "extism", "wasm", "plugin"]
 categories = ["wasm"]
 publish = true
 

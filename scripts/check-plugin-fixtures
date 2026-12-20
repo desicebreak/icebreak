@@ -5,7 +5,7 @@
 compiles to beside it, and `plugins/ping/plugin.wasm` is built from
 `plugins/ping/src`. Nothing in this repository rebuilds either: there is no
 WebAssembly toolchain in the dev shell, and there should not be, since building
-Yapfast never produces a module. So both modules are committed, and what keeps
+Icebreak never produces a module. So both modules are committed, and what keeps
 them from silently going stale is a record of hashes beside them, written by
 `--update` after a rebuild and checked here:
 
@@ -42,7 +42,7 @@ SAMPLE_MODULE = "plugin.wasm"
 # A module is built from more than `src/`: the profile in `.cargo/config.toml`
 # and the dependency versions in `Cargo.lock` both change what comes out.
 SAMPLE_SOURCES = ("Cargo.toml", "Cargo.lock", ".cargo/config.toml")
-API_VERSION = ROOT / "crates" / "yapfast-plugin-api" / "src" / "lib.rs"
+API_VERSION = ROOT / "crates" / "icebreak-plugin-api" / "src" / "lib.rs"
 
 # Every fixture exports all six of the ABI's functions, so any of them can be
 # loaded by any path. The sample plugin is one a person wrote, so it exports what
@@ -154,9 +154,9 @@ def folder_samples():
 def folder_sources(folder):
     """What a folder sample's module is recorded with: its text, its manifest,
     and every asset the manifest names, since the install reads all of them."""
-    sources = ["plugin.wat", "yapfast-plugin.json"]
+    sources = ["plugin.wat", "icebreak-plugin.json"]
     try:
-        manifest = json.loads((folder / "yapfast-plugin.json").read_text())
+        manifest = json.loads((folder / "icebreak-plugin.json").read_text())
     except (OSError, ValueError):
         return sources
     for relative in sorted(set((manifest.get("assets") or {}).values())):
@@ -226,20 +226,20 @@ def api_version():
 def sample_problems(problems):
     """The manifest beside the module still says what the module is."""
     label = SAMPLE.relative_to(ROOT)
-    path = SAMPLE / "yapfast-plugin.json"
+    path = SAMPLE / "icebreak-plugin.json"
     try:
         manifest = json.loads(path.read_text())
     except (OSError, ValueError) as error:
-        problems.append(f"error: {label / 'yapfast-plugin.json'} does not read: {error}")
+        problems.append(f"error: {label / 'icebreak-plugin.json'} does not read: {error}")
         return
     if manifest.get("id") != SAMPLE_ID:
         problems.append(
-            f"error: {label / 'yapfast-plugin.json'} declares id {manifest.get('id')!r}, "
+            f"error: {label / 'icebreak-plugin.json'} declares id {manifest.get('id')!r}, "
             f"and the test that installs this plugin expects {SAMPLE_ID!r}"
         )
     if manifest.get("wasm") != SAMPLE_MODULE:
         problems.append(
-            f"error: {label / 'yapfast-plugin.json'} names {manifest.get('wasm')!r} as its "
+            f"error: {label / 'icebreak-plugin.json'} names {manifest.get('wasm')!r} as its "
             f"module, and this folder holds {SAMPLE_MODULE}"
         )
     speaking = api_version()
@@ -250,7 +250,7 @@ def sample_problems(problems):
         )
     elif manifest.get("api") != speaking:
         problems.append(
-            f"error: {label / 'yapfast-plugin.json'} says api {manifest.get('api')}, and this "
+            f"error: {label / 'icebreak-plugin.json'} says api {manifest.get('api')}, and this "
             f"build speaks api {speaking}: the module carries the api it was compiled for, so "
             f"rebuild {label / SAMPLE_MODULE} with the current pdk and set the manifest to "
             f"{speaking}; editing the json alone would lie about the module"

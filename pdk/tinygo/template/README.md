@@ -11,8 +11,8 @@ second in [the measurements' order](../../../docs/plugins/pdk.md).
 
 | File | What it is for |
 | --- | --- |
-| `yapfast-plugin.json` | The manifest: the plugin's id, version, permissions and the command the composer lists. `"wasi": true` is not optional — see below |
-| `plugin.go` | The five exports Yapfast calls, a handler for each, and the little JSON that reads one option |
+| `icebreak-plugin.json` | The manifest: the plugin's id, version, permissions and the command the composer lists. `"wasi": true` is not optional — see below |
+| `plugin.go` | The five exports Icebreak calls, a handler for each, and the little JSON that reads one option |
 | `go.mod` / `go.sum` | The module, pinning the Extism Go PDK (`github.com/extism/go-pdk` v1.1.3). Nothing is vendored |
 | `build.sh` / `build.cmd` | The build, for a Unix shell and for Windows: makes `plugin.wasm`, which is what the manifest names |
 | `plugin.wasm` | Not here yet: the build makes it |
@@ -100,7 +100,7 @@ room. It answers the one line the manifest's command promises.
 ## To take it out of the repository
 
 Copy the whole folder. `go.mod`'s module path is a placeholder
-(`example.com/yapfast-hello`) and is worth renaming; nothing in Yapfast reads it,
+(`example.com/icebreak-hello`) and is worth renaming; nothing in Icebreak reads it,
 and the only thing that has to resolve is `github.com/extism/go-pdk`.
 
 ## Next
@@ -111,7 +111,7 @@ and the only thing that has to resolve is `github.com/extism/go-pdk`.
   first and TinyGo second.
 * `pdk/assemblyscript/examples/shout` — the next step up: a plugin that sends
   a message. There is no Go example yet; this template is the whole of the Go
-  PDK's Yapfast side.
+  PDK's Icebreak side.
 
 **Memory is not given back.** A guest's pages stay with its instance until it is
 evicted, so handle one event at a time and let values go when the batch ends;

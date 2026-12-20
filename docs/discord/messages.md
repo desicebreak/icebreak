@@ -1,13 +1,13 @@
 # Channels and messages
 
-Yapfast shows Discord live from its own Discord connection. Every server, channel
+Icebreak shows Discord live from its own Discord connection. Every server, channel
 and DM is visible without copying anything into Matrix.
 
 Discord REST requests have a 60-second timeout per attempt. JSON responses
 are limited to 16 MiB, including when the length is unknown. Media downloads
 have separate limits.
 
-Yapfast lists the linked account's Discord servers in the rail with their
+Icebreak lists the linked account's Discord servers in the rail with their
 channels. Channels the account's roles and channel overwrites keep it out of
 show greyed out with a lock, as in Discord; channels hidden from it appear the
 same way only with the "Show channels you can't access" setting, which is off
@@ -17,9 +17,9 @@ category, is named "No Access", as Discord's client names it, has no topic,
 and counts as hidden whatever its overwrites say. A hidden voice channel
 still lists who is in it, from the voice states Discord sends for every
 voice channel, as any voice channel does; a click on it joins nothing. Server text channels are listed under their Discord categories and
-open in Yapfast's timeline. Clicking a category's heading collapses it, leaving
+open in Icebreak's timeline. Clicking a category's heading collapses it, leaving
 the open channel, unread ones and voice channels with people in them, as in
-Discord; Yapfast remembers which categories are collapsed, per server. History
+Discord; Icebreak remembers which categories are collapsed, per server. History
 loads from Discord 50 messages at a time (`GET /channels/{id}/messages` with
 `before` the oldest loaded message and `limit=50`) as the timeline scrolls near
 its top, one page at a time per channel, until a short page shows the channel's
@@ -27,7 +27,7 @@ first message is there; and new messages, edits, deletions and reactions arrive
 live. A jump to a message that isn't loaded shows the messages around it; see
 [jumping to a message](#jumping-to-a-message). Opening a channel subscribes to
 its server, as the web client does, because Discord sends large servers'
-messages only to subscribers. Yapfast sends, replies, edits, deletes, reacts
+messages only to subscribers. Icebreak sends, replies, edits, deletes, reacts
 and sends files through Discord's cloud uploads. Mentions show as text, and
 timestamps (`<t:SECONDS:STYLE>`) as Discord's client writes each style (`t`,
 `T`, `d`, `D`, `f`, `F`, `s`, `S`, `R`), with the app's date format and
@@ -52,18 +52,18 @@ count past the real one. Bots and webhooks have an APP tag after their name.
 Each webhook post keeps its own name and avatar, including in reply quotes.
 A change to either starts a new message group even on the same webhook.
 An author's name takes their highest coloured role's colour, once their roles are
-known: live messages carry them, and for history Yapfast asks Discord for the
+known: live messages carry them, and for history Icebreak asks Discord for the
 authors' member profiles. A profile that's opened and a member list that
 arrives teach them too, and the open channel and the thread beside it
 re-render with the colours.
 
-Yapfast keeps the open channel's messages in memory, and those of the 40
+Icebreak keeps the open channel's messages in memory, and those of the 40
 channels open before it, so going back to one shows it at once. A closed
 channel keeps its newest 200 messages as metadata and follows new messages,
 edits, deletions and reactions while it's kept. Opening it again shows those
 without asking Discord, as long as it kept up: its latest page came, and no
 live event went by without it since, as when the connection drops for a new
-session (a resume replays what was missed) or Yapfast falls behind on
+session (a resume replays what was missed) or Icebreak falls behind on
 events. Otherwise it loads the latest page in the background and fits it
 in: messages kept within the page's
 span that it lacks were deleted meanwhile, and when a full page starts after
@@ -116,16 +116,16 @@ Discord's client does.
 Reading an unread channel marks it read, as Discord's client does: once its
 newest message is in view, with the window in front and the "New" divider
 placed, so opening a channel at its divider and leaving it doesn't. A
-channel whose new messages don't show, deleted, of a kind Yapfast leaves out
+channel whose new messages don't show, deleted, of a kind Icebreak leaves out
 or hidden as blocked, has no divider once its newest page has come, and reads
 then. With the "Mark messages read on Discord" setting, on by default,
-Yapfast collects reads for one second. It acknowledges a single channel
+Icebreak collects reads for one second. It acknowledges a single channel
 on its own and sends several, as when a server is marked read from its menu,
 in batches of up to 100 channels with `POST /read-states/ack-bulk`, as the
 official client does. Each session sends one batch at a time. Mark Unread
 withdraws a read from any batch still waiting to go. Ending the session
 cancels the sender and drops any remaining reads.
-Before marking a channel read, Yapfast notes its last read message, from
+Before marking a channel read, Icebreak notes its last read message, from
 READY's read state or the last acknowledgement since. The "New" divider goes above the
 first message after it from someone else. Snowflakes order messages, so the
 divider finds its place even when the last read message was deleted. When
@@ -148,7 +148,7 @@ in their highest coloured role's colour, and their custom status or what
 they're playing below it. As in Discord's client, the list is one scrolling
 list sized to everyone in it: a heading over each group, then a row for each
 of its members, from the groups' sizes Discord sends. Discord sends rows in
-ranges of 100, headings included, only those subscribed with op 37. Yapfast
+ranges of 100, headings included, only those subscribed with op 37. Icebreak
 asks for the ranges its client does (module 361610 of the web client, from
 the member list's `updateSubscription`, 50 ms after scrolling stops): the
 rows in view and half a view's rows over and under them, in whole ranges,
@@ -157,40 +157,40 @@ comes; rows of a range Discord stops sending (INVALIDATE) go back to
 placeholders. Discord keeps one list for all channels with the same readers, and
 its id says who they are: `everyone` when @everyone sees the channel and no
 overwrite hides it, else a MurmurHash3 of the overwrites that allow or deny
-seeing it, as Discord's client computes it. Yapfast keys its lists by that id, so
+seeing it, as Discord's client computes it. Icebreak keys its lists by that id, so
 moving between such channels shows the same list and asks Discord for
-nothing, and an update applies only to the list it names. Yapfast keeps the last
+nothing, and an update applies only to the list it names. Icebreak keeps the last
 40 lists, each its first range of rows. An INVALIDATE of a list no longer on
 screen, by which Discord stops sending it, leaves its rows as they were, to
 show when their channel is again. One Discord still sends, or sent within 10
 minutes, shows without asking again while its first range is in view. An older one shows at
-once while Yapfast subscribes, and Discord's sync replaces it. A list
+once while Icebreak subscribes, and Discord's sync replaces it. A list
 on screen that Discord doesn't send is asked for again once it's 10 minutes
 old. When no list comes within 8 seconds of opening a channel, the panel
 says Discord didn't send one instead of loading on, and the header says
 "Members" until a count is known. A build without Matrix shows the Discord
 account's name, avatar and connection in the bottom-left panel.
 
-Yapfast starts from Discord as it last saw it, kept in the data directory by
-`yapfast_discord::cache`, and Discord's answers replace it as they arrive:
+Icebreak starts from Discord as it last saw it, kept in the data directory by
+`icebreak_discord::cache`, and Discord's answers replace it as they arrive:
 
 - `discord-account.json` holds the account's name and avatar, its servers
   with their channels, roles and emoji, its DMs, friends, friend requests and
-  status. It also holds the names Yapfast learned (users, server nicknames,
+  status. It also holds the names Icebreak learned (users, server nicknames,
   server avatars and members' roles), which messages and member lists show
   people by, and the member lists shown lately. Every message Discord sends
-  from any server teaches Yapfast its author, so it keeps the 20,000 people it
+  from any server teaches Icebreak its author, so it keeps the 20,000 people it
   learned most lately and forgets a quarter of them, those learned longest
   ago, once there are more. It's written at most every 20
   seconds while connected. Calls and who is in voice aren't saved. On the
-  next start Yapfast shows it all at once, identifies with the saved status, and
-  READY replaces it. A saved member list shows at once, even before Yapfast
+  next start Icebreak shows it all at once, identifies with the saved status, and
+  READY replaces it. A saved member list shows at once, even before Icebreak
   connects, and Discord's sync replaces it. The list on screen is kept with
   them when the connection drops, so it shows again at once after
   reconnecting.
 - `discord-messages/` holds, for each channel shown lately, its newest 100
   messages, written within 20 seconds of a change, when the channel leaves
-  the 40 kept in memory, and when Yapfast closes. The 300 channels used last are
+  the 40 kept in memory, and when Icebreak closes. The 300 channels used last are
   kept. Opening a channel shows its saved messages, and the latest page fits
   in as it does for a channel kept in memory.
 - `discord-pictures/` holds public avatars, server icons, emoji and stickers.
@@ -204,19 +204,19 @@ Yapfast starts from Discord as it last saw it, kept in the data directory by
   The folder is pruned past 192 MiB. Both folders keep pictures up to
   8 MiB each and drop the least recently shown first.
 - `discord-build-number` holds the web client's build number as its page
-  last gave it, which Yapfast sends with every request and the gateway's
+  last gave it, which Icebreak sends with every request and the gateway's
   identify, as the web client does. A start with it kept connects at once
   and reads the page meanwhile, keeping what it finds for the next start;
   without it, the page is read before connecting.
 
-Yapfast encrypts the account, messages, profiles, favourite GIFs and
+Icebreak encrypts the account, messages, profiles, favourite GIFs and
 previews with a key kept beside the token in the system credential store.
 The encrypted files identify their login by a hash of the token. Another
 linked account starts empty, and unlinking deletes the files. Each write
 creates a file beside the old one and swaps it in. If the folder has gone,
 the write creates it again. While Discord is
 unreachable, an open channel shows what was saved, waits, and loads once
-Yapfast is back, rather than showing an error.
+Icebreak is back, rather than showing an error.
 
 - Discord servers appear in the server rail with a Discord badge, and Discord
   DMs appear in the DM list with the same badge. A build without Matrix leaves
@@ -233,7 +233,7 @@ Yapfast is back, rather than showing an error.
   colour holding its first four servers' icons, with the pill, unread dot
   and mention count of all its servers; its tooltip is its name, or its
   servers' names when it has none. Clicking opens it: a folder icon in its
-  colour, its servers below it on a strip of that colour. Yapfast remembers the
+  colour, its servers below it on a strip of that colour. Icebreak remembers the
   open folders on this device, in `layout.json`, as Discord's client keeps
   them per device. Settings entries with an id are folders, read with their
   name and colour (`GuildFolder` fields 2 to 4, each in a wrapper); one
@@ -250,20 +250,20 @@ Yapfast is back, rather than showing an error.
   known, until its `GUILD_CREATE` brings it back. Only a `GUILD_DELETE`
   without `unavailable`, as when the account leaves, removes it.
 - Server icons and avatars come from Discord's CDN, which needs no login.
-  Yapfast asks for each one once it shows: in the rail, beside people in a
+  Icebreak asks for each one once it shows: in the rail, beside people in a
   voice channel of the open server, in the call, or beside a message. A
-  member's server avatar wins over their own. Yapfast decodes them at 128px
+  member's server avatar wins over their own. Icebreak decodes them at 128px
   before the UI sees them. For a still 128 × 128 PNG under 48 KiB the
   window can trade the original decoded pixels for the first fitted copy
   and keep the PNG in memory. A second size or a request for the original
   restores the full pixels once and releases the PNG. Neither step needs
   another download. Once more than 400 have arrived, those off
-  screen go, and Yapfast asks for them again, from disk, when they show.
+  screen go, and Icebreak asks for them again, from disk, when they show.
   Custom emoji stay, since the picker asks for hundreds at once.
   Initials show until a picture arrives or when it fails. A download that
   may work later, when the CDN is out of reach, fails or answers 429, is
   tried up to six times; every download then waits together, 10 seconds
-  and doubling up to five minutes, so a CDN in trouble hears from Yapfast
+  and doubling up to five minutes, so a CDN in trouble hears from Icebreak
   rarely. One Discord refuses, such as a 404, isn't tried again. A server
   without an icon keeps its initials, and a person without
   an avatar gets Discord's default avatar for their account.
@@ -314,7 +314,7 @@ Yapfast is back, rather than showing an error.
   message says. A link straight to a video file, which Discord embeds as the
   video alone, plays under the message as an attached video does, its first
   frame from the media proxy as its poster. Pictures come through Discord's
-  media proxy (`images-ext-*.discordapp.net`), so Yapfast never contacts the
+  media proxy (`images-ext-*.discordapp.net`), so Icebreak never contacts the
   linked site, and embeds of a message marked to hide them don't show. Link
   previews that arrive as `type: "components"` embeds show as app cards.
   Only their link buttons are active. A spoiler around the link covers the
@@ -329,7 +329,7 @@ Yapfast is back, rather than showing an error.
   `flags | SUPPRESS_EMBEDS` (`1 << 2`) to remove every embed on that message
   for everyone, leaving only the raw link without marking the message edited.
 - Discord's own links to a server, channel, message or person open that
-  place in Yapfast, DM links included; an invite opens Join a Server first,
+  place in Icebreak, DM links included; an invite opens Join a Server first,
   an event link shows the scheduled event with its Interested button
   ([Event links](servers.md#event-links)), and a gift link
   (`discord.gift/…`, `/gifts/…`) shows the gift and redeems it on the click,
@@ -338,11 +338,11 @@ Yapfast is back, rather than showing an error.
   a payment source, or is from a promotion, offers its link in the browser
   instead, since only Discord redeems those. A dialog closed while its gift
   is redeeming and opened again shows it still redeeming, and Discord's
-  answer. The same reader takes web, `discord://` and `yapfast://` links
+  answer. The same reader takes web, `discord://` and `icebreak://` links
   handed to a start. Only Discord's own hosts and snowflake ids match, so a
-  look-alike stays an ordinary web link. Discord pages Yapfast has no screen for, such
+  look-alike stays an ordinary web link. Discord pages Icebreak has no screen for, such
   as the shop and server templates, still open in the browser, as does a
-  link Yapfast can't show: to a server the account isn't in, or any while
+  link Icebreak can't show: to a server the account isn't in, or any while
   Discord is offline (`AppState::opens_discord_route`).
 - An authorization link (`/oauth2/authorize`) shows what the application
   asks for, in the words of Discord's page, and authorizes it only on the
@@ -351,14 +351,14 @@ Yapfast is back, rather than showing an error.
   for Administrator; a bot's permissions no role switch names count as
   "N more". A link that locks its server shows that server and can't be
   moved to another: if the account can't add apps there, the dialog says so
-  and offers no Authorize. Like Discord's client, Yapfast sends only the
+  and offers no Authorize. Like Discord's client, Icebreak sends only the
   fields it read (`client_id`, `scope`, `response_type`, `redirect_uri`,
   `state`, `nonce`, the PKCE pair, `integration_type`), rebuilt into each
   query, with the server and permissions in the body; a link naming one of
   them twice opens in the browser, as do links without scopes (install
   links, whose scopes Discord's page reads from the application), links
   asking for `webhook.incoming` (which needs a channel picked) and links
-  with a scope Yapfast can't describe. Afterwards Yapfast goes where
+  with a scope Icebreak can't describe. Afterwards Icebreak goes where
   Discord's answer (`location`) says: a page of Discord's own ends the
   dialog at "Authorized", a web page opens in the browser, and any other
   address, such as an app's `myapp://`, is shown to copy and never opened,
@@ -414,11 +414,11 @@ Yapfast is back, rather than showing an error.
   mute button a slider sets how loud, as does the wheel; its travel is
   squared, so its middle sounds about half as loud. Turning it to nothing
   mutes, and unmuting brings back the level it had. The next video plays as
-  loud, until Yapfast closes.
+  loud, until Icebreak closes.
 - Attached sound files play in their cards, as Discord's audio player has
   them: a file whose name ends `.mp3`, `.m4a`, `.ogg`, `.opus`, `.wav` or
   `.flac`, in any case, and that has no picture's width and height, which is
-  Discord's client's own test (`plays_as_audio` in `yapfast-discord`). The
+  Discord's client's own test (`plays_as_audio` in `icebreak-discord`). The
   card is the file's, with a note for its icon, over the controls of a video
   without full screen: Play, its time, the track to move through it, and
   the mute with its volume, which a video's sets too. It plays as a video
@@ -451,10 +451,10 @@ Yapfast is back, rather than showing an error.
   Once pressed it takes the keys: Up and Down turn it 5%, Page Up and Page
   Down 20%, and Escape closes it. Moving it unmutes, and 0 mutes.
   All of them apply to the one playing at once and to the next, until
-  Yapfast closes. The recording downloads whole, up to 16
+  Icebreak closes. The recording downloads whole, up to 16
   MiB, and is kept in memory while it's the last one played; it decodes a
   packet at a time on a thread of its own (`voice_message.rs`), is sped up
-  at the same pitch by WSOLA, as FFmpeg's `atempo` does (Yapfast's FFmpeg
+  at the same pitch by WSOLA, as FFmpeg's `atempo` does (Icebreak's FFmpeg
   has no filters), and plays on the call's speakers through `audio_io.rs`,
   on Linux and Windows. One plays at a time: playing another stops it, as
   does closing its channel, or its thread beside the channel. Paused, it
@@ -474,13 +474,13 @@ Yapfast is back, rather than showing an error.
   `waveform`.
 - Markdown shows as Discord's client shows it, which is not CommonMark.
   One parser reads a message once, in one pass, into the neutral `RichText`
-  of `crates/yapfast-core/src/rich.rs`: `discord_markdown/` in `yapfast-core`
+  of `crates/icebreak-core/src/rich.rs`: `discord_markdown/` in `icebreak-core`
   (built on `winnow`; `mod.rs` has the rules, `block.rs`, `inline.rs`,
   `rules.rs`, `table.rs` and `tag.rs` the parts), kept apart from the window
-  and from other networks so it can move to `yapfast-discord`. Each piece of
+  and from other networks so it can move to `icebreak-discord`. Each piece of
   text in `RichText` borrows the message, so a parse allocates its lists and
   nothing for the text. The window draws it (`view/markdown.rs`,
-  `rich_text.rs`, `message_table.rs` in `yapfast-rune`).
+  `rich_text.rs`, `message_table.rs` in `icebreak-rune`).
   The rules are Discord's web client's, which is Khan Academy's
   `simple-markdown`: each rule is tried in order at the leftmost place it
   matches, and what matches nothing is text.
@@ -501,7 +501,7 @@ Yapfast is back, rather than showing an error.
     inside code or after a backslash are not read.
   - Blocks start a line: headings `#` to `###` (up to three leading spaces
     are not part of the line) and subtext `-# `, which Discord shows only in
-    messages from 22 March 2023 and Yapfast shows in older ones too; lists
+    messages from 22 March 2023 and Icebreak shows in older ones too; lists
     of `-` or `*` and `1.`, nested by two spaces; quotes of `> ` lines, or
     `>>> ` and the rest of the message, which don't nest; and code fenced by
     three backticks, anywhere in a line (`~~~` and indented lines are not
@@ -516,7 +516,7 @@ Yapfast is back, rather than showing an error.
     (`discord_markdown::tags`), writes each as the text it shows and keeps
     each as a `Mark`: a place the second parse takes as one piece, so a
     name that is `**x**` styles nothing, and two emoji of one name stay two.
-  - Beyond Discord, in Yapfast's window only, and shown as typed in Discord's
+  - Beyond Discord, in Icebreak's window only, and shown as typed in Discord's
     own app: GFM tables (up to 50 rows and 12 columns, past that they stay
     text), task lists (`- [ ]`, `- [x]`, read only boxes), a swatch of the
     colour beside `#rgb` and `#rrggbb` in inline code, and formulas between
@@ -535,7 +535,7 @@ Yapfast is back, rather than showing an error.
   what Discord shows as plain text more richly. Nothing typed is hidden or
   changed, Copy gives the code as typed, and Discord's users still read the
   raw text. Off, code is plain monospace as Discord draws it. The code is
-  `crates/yapfast-rune/src/view/code/`, which `rich_text.rs` hands a fence's
+  `crates/icebreak-rune/src/view/code/`, which `rich_text.rs` hands a fence's
   language and text (the parser reads the language from the fence) and the
   text between `$$`, which the parser keeps apart as a formula when Extra
   formatting is on. The tables, task lists and colour swatches below are in
@@ -591,7 +591,7 @@ Yapfast is back, rather than showing an error.
   channel is open, and covers again once another opens, as Discord's
   client's do: it keeps the reveal only in the message on screen. The eye
   on a file waiting in the composer marks it as a spoiler, which blurs its
-  thumbnail; Yapfast uploads it as `SPOILER_` and its name, as Discord's client
+  thumbnail; Icebreak uploads it as `SPOILER_` and its name, as Discord's client
   does. Matrix has no spoiler for a file, so its rooms don't offer the eye.
 - Custom emoji show as pictures: in messages, as reactions and in the emoji
   picker, which lists them by server after the frequently used ones, the open
@@ -608,12 +608,12 @@ Yapfast is back, rather than showing an error.
   many of the server's members are online and whether Discover lists it, so
   the card shows "3,999 Online" beside "Discoverable Server". It is asked
   for once for each server and kept; until it answers the count is left out,
-  and the note follows whether Yapfast has the server as a Community. An
+  and the note follows whether Icebreak has the server as a Community. An
   emoji of a server that can't be reached, one this account never joined or
   one that's gone, draws no server: its card says it is from a server that is
   either invite-only or unavailable, as Discord's does. The card
   follows the emoji through a link on its run
-  (`yapfast:emoji/` and the emoji's code points, or `c/`
+  (`icebreak:emoji/` and the emoji's code points, or `c/`
   and a custom emoji's id), as a mention follows its own.
   The picker, suggestions and reaction buttons show the picture itself; a
   quiet square holds each place until its picture arrives. A message of only
@@ -626,15 +626,15 @@ Yapfast is back, rather than showing an error.
   `FrecencyUserSettings`, the second settings protobuf. They come with the
   favourite GIFs' request when Discord connects, and through
   USER_SETTINGS_PROTO_UPDATE, where a partial update's missing field keeps what
-  Yapfast had. They're ranked when they come, as Discord's client ranks them
+  Icebreak had. They're ranked when they come, as Discord's client ranks them
   (`rank_emojis`, the top 42), which weighs a use by its age otherwise than a
   place's. This computer's reaction counts follow them. The settings name a
   custom emoji by its id, shown greyed if it's locked here and not at all if
   the account has left its server, and a Unicode emoji by Discord's name, such
-  as `slight_smile`; `crates/yapfast-core/src/emoji/names.rs`, which
+  as `slight_smile`; `crates/icebreak-core/src/emoji/names.rs`, which
   `scripts/discord-emoji-names` writes from emojibase-data (MIT, whose licence
   packages carry), holds those that differ from GitHub's shortcodes, which the
-  `emojis` crate knows. A flag comes from its country's two letters. Yapfast
+  `emojis` crate knows. A flag comes from its country's two letters. Icebreak
   doesn't change them yet.
 - Stickers show as pictures 160px square, as Discord draws them, whatever size
   their picture came at: the 160px one the CDN gives, decoded at that size
@@ -646,10 +646,10 @@ Yapfast is back, rather than showing an error.
   ThorVG's parser, whatever their bytes.
 - Messages from people this account blocked show collapsed as "Blocked
   message", which "Show it" opens, and they don't notify or show typing.
-  Yapfast learns the blocked from READY's relationships (type 2) and keeps them
+  Icebreak learns the blocked from READY's relationships (type 2) and keeps them
   current from RELATIONSHIP_ADD and RELATIONSHIP_REMOVE.
 - Messages from ignored users show collapsed in the timeline with a Show
-  button and don't notify. Yapfast reads `user_ignored` from relationships.
+  button and don't notify. Icebreak reads `user_ignored` from relationships.
 - A reply's quoted line jumps to the original and highlights it for a
   moment, as described under [jumping to a message](#jumping-to-a-message).
   It says the original was deleted only when `referenced_message` is
@@ -681,17 +681,17 @@ Yapfast is back, rather than showing an error.
   notify unless muted; message requests and spam don't. Apps' answers to
   slash commands and context menu commands notify as people's messages do;
   joins, pins and call notices don't. Nothing notifies while the account's
-  status is Do Not Disturb. They show while Yapfast
+  status is Do Not Disturb. They show while Icebreak
   isn't in front, titled with who wrote where, and clicking one opens the
   conversation. On Linux they go to the freedesktop notification service; on
   Windows they're toasts ([Windows](../windows-beta.md#notifications-on-windows)).
-  Each also plays Yapfast's message sound, or its mention sound, unless it's in
+  Each also plays Icebreak's message sound, or its mention sound, unless it's in
   the conversation in front; see [voice](../voice.md#sounds).
 - Mentions in messages are links on a light fill, in the role's colour for a
   role and the theme's mention colour for anyone else, as Discord shows them:
   a person's mention is not in their role's colour, though their name in a
   message and in the suggestions is. A person's opens their profile
-  card beside the mention, and a role's lists the members Yapfast has seen with it (from member lists, messages
+  card beside the mention, and a role's lists the members Icebreak has seen with it (from member lists, messages
   and member requests), each opening their card in turn.
 - Typing `@` suggests who to mention: the channel's listed members, those who
   wrote lately, this account among them as in Discord's client, and server
@@ -715,9 +715,9 @@ Yapfast is back, rather than showing an error.
   tells Discord Alice is typing, at most every eight seconds, unless a
   setting turns it off.
 - Clicking the account's avatar or name, bottom left, opens a menu of Online,
-  Idle, Do Not Disturb and Invisible, as in Discord. Yapfast saves the choice in
+  Idle, Do Not Disturb and Invisible, as in Discord. Icebreak saves the choice in
   the settings below and sends it with opcode 3. Do Not Disturb holds back
-  Yapfast's message notifications. Closing Yapfast takes the person offline, like
+  Icebreak's message notifications. Closing Icebreak takes the person offline, like
   closing the Discord app.
 - The same menu ends with Edit Profile, which opens the [main profile's
   editor](people.md#editing-ones-main-profile), as Edit profile in My account does.
@@ -726,13 +726,13 @@ Yapfast is back, rather than showing an error.
   picker, words, and when it clears (never, 30 minutes, an hour, four hours,
   or at midnight). Discord keeps it in the account's settings, a protobuf
   (`PreloadedUserSettings`, field 11), which arrive in READY as
-  `user_settings_proto` and change in USER_SETTINGS_PROTO_UPDATE. Yapfast reads
+  `user_settings_proto` and change in USER_SETTINGS_PROTO_UPDATE. Icebreak reads
   only the status and custom status from it, and changes either with `PATCH
   /users/@me/settings-proto/1`, whose body sets nothing else. Discord resets
   what such a body leaves out of a top-level field, so each change of the
   status, the custom status or [game sharing](people.md#game-detection)
   sends the whole `StatusSettings` with the one field changed, fields
-  Yapfast doesn't know included: a new custom status keeps Do Not Disturb.
+  Icebreak doesn't know included: a new custom status keeps Do Not Disturb.
   As in Discord's client, a change starts from the `StatusSettings` READY
   or the last update brought, never from a GET, and joins the changes still
   on their way, each PATCH carrying all of them, so changes made quickly
@@ -741,7 +741,7 @@ Yapfast is back, rather than showing an error.
   `status_created_at_ms` to now, or keeps it for the same status; a new
   custom status says when it was set in its `created_at_ms`. A cleared one
   is left out, and an update whose `status` has no custom status clears it,
-  as when another device clears it or it runs out there. Each session shows the status to others itself, so Yapfast sends it with
+  as when another device clears it or it runs out there. Each session shows the status to others itself, so Icebreak sends it with
   opcode 3 once connected, whenever the settings change, and clears it when
   it ends. A custom emoji in a status needs Nitro.
 
@@ -753,7 +753,7 @@ unread messages or a mention, a DM only with a mention, nothing muted
 with mentions, rooms notifying for all messages, the rest, and those whose
 notifications are off last, under "Notifications disabled"). For each room
 near its top, and more as it's scrolled (ten at a time, and on by itself
-while fewer than six show), Yapfast asks for its unread messages without
+while fewer than six show), Icebreak asks for its unread messages without
 opening or reading it:
 `GET /channels/{id}/messages?limit=26&after={last read}` (or the newest 26
 for a room never read), keeping the oldest 25 and knowing from the 26th
@@ -772,7 +772,7 @@ with `manual`).
 
 ## Recent mentions
 
-When the inbox's Mentions tab first shows, as Discord's client asks, Yapfast
+When the inbox's Mentions tab first shows, as Discord's client asks, Icebreak
 asks Discord for this account's recent mentions,
 `GET /users/@me/mentions?limit=100&roles=…&everyone=…[&guild_id=…]`: the
 messages that called on it in the past week, by name, by a reply that
@@ -811,7 +811,7 @@ device (`recent_mention_filter` in `layout.json`), not with the account.
 All of this is from the client's code (the menu, the store's defaults and
 its `SET_RECENT_MENTIONS_FILTER` and `CHANNEL_SELECT` handlers, and
 `fetchRecentMentions`); which kind a ping in the open rooms is comes from
-the mentions its text shows, Yapfast's own reading.
+the mentions its text shows, Icebreak's own reading.
 
 ## Bots' buttons, menus and forms
 
@@ -829,7 +829,7 @@ click or a submit sends one, and none is sent again on its own.
 - A message's controls wait while one of them waits for its bot, and only
   that message's, as Discord's client queues one interaction a message;
   another bot's message can still be used. The gateway's word, by nonce,
-  ends the wait. Once Discord took the request, Yapfast waits 15 seconds
+  ends the wait. Once Discord took the request, Icebreak waits 15 seconds
   for it, which a reconnect can lose; with none, the bot "did not respond",
   in Discord's words. Discord itself fails a bot after 3 s.
 - A failure says why under the message's controls, as Discord's client
@@ -838,10 +838,10 @@ click or a submit sends one, and none is sent again on its own.
   when Discord refused the request for that (429). The line stays until the
   channel changes or a control of that message is used again. Another
   refusal says "This interaction failed"; a request that couldn't be sent
-  gives Yapfast's reason.
+  gives Icebreak's reason.
 - The app a control names is the message's `application_id`, or else its
   author's id, which a bot's user shares with its app, as Discord's client
-  sends it; Yapfast asks nothing more just to send a click. A menu's picks
+  sends it; Icebreak asks nothing more just to send a click. A menu's picks
   go as `values`, with the menu's kind as `type` beside them.
 - A select menu opens as a dropdown under itself, above when there's no room
   below, with each option's emoji and description. A menu of one option
@@ -849,7 +849,7 @@ click or a submit sends one, and none is sent again on its own.
   has only closes it. A menu of several sends when it closes, by a click
   outside or Escape, and only if what's picked changed and is as many as it
   takes. Menus of people, roles and channels have a search field.
-- `INTERACTION_MODAL_CREATE` opens the app's form wherever Yapfast is, since
+- `INTERACTION_MODAL_CREATE` opens the app's form wherever Icebreak is, since
   Discord sends it only to the session that asked, even after its control
   stopped waiting; when it leaves out the server, the control's room, or
   else the form's channel, gives it. A form shows its text (TEXT_DISPLAY, as
@@ -862,12 +862,12 @@ click or a submit sends one, and none is sent again on its own.
   a command's are (see "Sending apps' commands"), `data.attachments` naming
   each by its place, and the upload's `values` holding those places as
   numbers. A radio group left alone goes as `"value": null`, as Discord's
-  client sends it. A part Yapfast can't fill shows as such,
-  and the form can't be sent from Yapfast; a form Yapfast can't read at all
+  client sends it. A part Icebreak can't fill shows as such,
+  and the form can't be sent from Icebreak; a form Icebreak can't read at all
   says so. A form that fails, or isn't complete, stays open with what was
   entered and why, in the form, until something is changed.
 - The people, role, mentionable and channel menus offer the people, roles and
-  channels Yapfast knows, and searching people asks Discord for the server's
+  channels Icebreak knows, and searching people asks Discord for the server's
   members who match. Channel menus keep to the bot's channel types, visible
   categories included, and a default pick shows its name, or its id when the
   name isn't known. An optional single pick can be cleared.
@@ -875,13 +875,13 @@ click or a submit sends one, and none is sent again on its own.
   and opens the SKU's store page in the browser,
   `discord.com/application-directory/{app}/store/{sku}` (Discord's own docs,
   "Managing SKUs"), `{app}` the message's application, or the bot's own id
-  when the message doesn't name one; nothing is bought through Yapfast, and
+  when the message doesn't name one; nothing is bought through Icebreak, and
   the SKU's name and price aren't asked for.
 - Pictures in a gallery or beside a section are read by a screen reader by
   their alt text (`description`), as an attached picture's is.
 - An app that answers with a web page in a window
   (INTERACTION_IFRAME_MODAL_CREATE) says to use Discord for it.
-- Yapfast doesn't unarchive a thread before a control in it is used, as
+- Icebreak doesn't unarchive a thread before a control in it is used, as
   Discord's client does, and doesn't count a bot's reply carrying the nonce
   as its answer; Discord sends `INTERACTION_SUCCESS` as well.
 - An app's answer only this account sees (message flag EPHEMERAL, `1 << 6`)
@@ -890,7 +890,7 @@ click or a submit sends one, and none is sent again on its own.
   this account's session alone, perhaps without `guild_id`, so it's placed in
   the server of its channel rather than taken for a DM's message, and it
   counts as neither unread nor read up to. Its channel's history never lists
-  it: it stays until it's dismissed or Yapfast closes, and it's never kept on
+  it: it stays until it's dismissed or Icebreak closes, and it's never kept on
   disk. Dismiss message hides it for good without asking Discord, which has
   no endpoint for it.
 - An answer still to come (flag LOADING, `1 << 7`) shows "{app} is
@@ -993,7 +993,7 @@ composer offers the slash commands:
   required options filled, whole numbers and numbers within `min_value` and
   `max_value`, text within `min_length` and `max_length`, a choice's name or
   a known person, role or channel. Until then each wrong pill says why in red,
-  and the first takes the composer. The wording is Yapfast's; Discord's isn't
+  and the first takes the composer. The wording is Icebreak's; Discord's isn't
   documented.
 
 ### Apps
@@ -1006,7 +1006,7 @@ The same rules decide which the person may use there as for slash commands.
 
 - A message's menu has Apps on a Discord message that was sent, not on one
   still sending or failed, an answer only the account sees or one still
-  thinking (flag LOADING), or Yapfast's
+  thinking (flag LOADING), or Icebreak's
   "Sending command…" row. It opens beside the menu on hover or a click, on
   the left near the window's right edge. A message in the thread beside the
   channel has none: Apps offers the open channel's commands.
@@ -1056,7 +1056,7 @@ again; a click on a bot's control or an autocomplete isn't.
   its place; INTERACTION_SUCCESS, or a form, ends it too. A command Discord
   or the app refused, or that Discord never confirmed, says why there
   instead, with Retry, which sends it again with a new nonce, and Cancel.
-  The row is Yapfast's own and lives only while Yapfast runs.
+  The row is Icebreak's own and lives only while Icebreak runs.
 - An option whose app completes it (`autocomplete`) asks the app for its
   choices with a type 4 interaction, debounced as Discord's client does it:
   the first keystroke asks at once, and the others once typing pauses for
@@ -1072,7 +1072,7 @@ again; a click on a bot's control or an autocomplete isn't.
 
 An app's answer names the interaction it answers in `interaction_metadata`
 (docs.discord.food, "Message Interaction Metadata Object"), or, on older
-messages, only in the deprecated `interaction`, which Yapfast reads
+messages, only in the deprecated `interaction`, which Icebreak reads
 without the other. Over the answer, where a reply would quote, a line says
 who used which command, as Discord's client heads one:
 
@@ -1096,7 +1096,7 @@ composer, as typing it
 would, so the picker offers it again; subcommands are left for the picker.
 The names are the server's, as the timeline's are. Discord's exact
 wording for a user command's target, and whether its client writes a
-clicked command in the composer, aren't documented; Yapfast's follow the
+clicked command in the composer, aren't documented; Icebreak's follow the
 docs' fields and Discord's client as remembered.
 
 ## GIFs
@@ -1104,7 +1104,7 @@ docs' fields and Discord's client as remembered.
 The GIF button left of the emoji button, or Ctrl+G, opens a picker with two
 tabs, GIFs and Emoji, as Discord's does; Ctrl+E opens it on Emoji. The two
 share the window: its left edge drags it wider, and each tab fits what it shows
-to that width. Discord finds GIFs through Klipy, and Yapfast asks Discord as
+to that width. Discord finds GIFs through Klipy, and Icebreak asks Discord as
 its desktop client does:
 
 - The home is `GET /gifs/trending?media_format=tinywebp&locale=en-US`:
@@ -1119,7 +1119,7 @@ its desktop client does:
   buttons under the results ("Your perfect GIF is in another castle").
 - A click sends the GIF's page URL as a message, keeping a reply that was
   being written, and a search's pick is reported with `POST /gifs/select`
-  `{id, q}`. Discord unfurls the URL into a gifv embed, whose picture Yapfast
+  `{id, q}`. Discord unfurls the URL into a gifv embed, whose picture Icebreak
   plays. Shift and a click puts the URL in the message instead.
 - A favourite's thumbnail is kept in `discord-gifs/`: a video, or a file up to
   256 KiB, as it came, and any other as a VP9 WebM at the tile's width, which
@@ -1170,7 +1170,7 @@ its desktop client does:
   `/attachments/` or `/ephemeral-attachments/` loses its `ex`, `is` and
   `hm`, the signature that expires; any other stays as it is.
 - Favourites show at once, without waiting on Discord or the GIF providers.
-  Yapfast keeps the list on disk, shows it when the picker opens and replaces
+  Icebreak keeps the list on disk, shows it when the picker opens and replaces
   it when Discord answers; a star used meanwhile shows at once and is
   applied to Discord's list once it comes, so a change made on another
   device stays. Each favourite shown gets a thumbnail in `discord-gifs/`,
@@ -1180,7 +1180,7 @@ its desktop client does:
   - The picture itself, when it's a video or no larger than 64 KB, which
     keeps a small GIF's transparency.
   - Otherwise a VP9 WebM of it at the tiles' width, made once, off the UI
-    thread, with the VP9 encoder already in Yapfast's libwebrtc. It's about
+    thread, with the VP9 encoder already in Icebreak's libwebrtc. It's about
     a fifth of an animated WebP at the same quality, and a fifth of its
     decoding work. A transparent GIF goes over the panel's tone, as VP9
     keeps no transparency.
@@ -1196,7 +1196,7 @@ sent message of a Discord channel, thread or DM. Alt+Enter on a message,
 Discord's key for it, marks it unread too. Copy Message Link copies
 `https://discord.com/channels/{server or @me}/{channel}/{message}`, and Copy
 Message ID the message's snowflake. Discord's client shows Copy Message ID
-only with Developer Mode on; Yapfast has no such setting, and offers it as
+only with Developer Mode on; Icebreak has no such setting, and offers it as
 it offers Copy ID on channels, servers and people.
 
 Mark Unread does what Discord's client does: the channel is read up to the
@@ -1204,18 +1204,18 @@ newest loaded message before the one chosen, or up to the millisecond before
 it when none is loaded, and `POST
 /channels/{channel}/messages/{that one}/ack` says so with `{"manual": true,
 "mention_count": n}`, where n counts the loaded messages after it that call
-on this account; in a DM every one from someone else counts, as Yapfast
+on this account; in a DM every one from someone else counts, as Icebreak
 counts DM mentions everywhere. Discord sends back
 `MESSAGE_ACK` with `manual` and that count, which sets the channel's read
-state as any acknowledgement does. Yapfast sets it at once, drops a read of
+state as any acknowledgement does. Icebreak sets it at once, drops a read of
 the channel still waiting to go, and puts the "New" divider above the
-message. With "Mark messages read on Discord" off it stays in Yapfast, as
+message. With "Mark messages read on Discord" off it stays in Icebreak, as
 reads do. The channel then isn't read again while it shows, even with its
 newest message in view, until another channel or thread opens, as in
 Discord's client.
 
 Discord's client also marks a thread it isn't in, or an archived one, after
-joining it or opening it again; Yapfast offers Mark Unread only in threads
+joining it or opening it again; Icebreak offers Mark Unread only in threads
 this account is in that aren't archived. Its Bookmark Message, which saves a
 message to the inbox's "For Later" list with `PUT
 /users/@me/saved-messages/{channel}/{message}`, isn't here: it needs that
@@ -1258,7 +1258,7 @@ the width is the same for all three tabs and comes back at the next start
   star is refused with a notice, as Discord's client refuses it. Without a
   Discord account a star is this device's, and Favorites also lists the
   stickers this device starred before. The rail
-  buttons carry a star and a clock, Yapfast's own drawing, rather than a
+  buttons carry a star and a clock, Icebreak's own drawing, rather than a
   system emoji.
 - A collection's rail button is its picture, 32px: a server's icon, or a
   pack's cover sticker (`cover_sticker_id`, as Discord's rail has it). A server's heading carries the same icon at 16px
@@ -1272,7 +1272,7 @@ the width is the same for all three tabs and comes back at the next start
   the snapshot as it opens, follows a change while it is open, and lets go of
   them as it closes.
 - The default packs are `GET /sticker-packs`, with the sticker packs' ids,
-  names and stickers. Yapfast keeps them in `discord-sticker-packs.json`,
+  names and stickers. Icebreak keeps them in `discord-sticker-packs.json`,
   public and unsealed, which unlinking deletes, and shows them at once at a
   start within a day of
   Discord's answer; past that it asks again, which the snapshot asks at every
@@ -1306,22 +1306,22 @@ the width is the same for all three tabs and comes back at the next start
 ## Jumping to a message
 
 A reply's quote, a pin, a search result and the banner over the messages
-jump to a message. A loaded one scrolls into view. Otherwise Yapfast asks for
+jump to a message. A loaded one scrolls into view. Otherwise Icebreak asks for
 `GET /channels/{id}/messages?around={id}&limit=50`, as Discord's client does,
 and the messages around it show in place of the timeline: a window of older
 messages, with "You're viewing older messages" and "Jump to present" in a pill
 over its end. Discord answers around a snowflake even when no message has it,
-so a deleted message's place shows, and Yapfast says it couldn't find the
+so a deleted message's place shows, and Icebreak says it couldn't find the
 message. A jump into another channel opens that channel at the message.
 
 Scrolling down the window loads the 50 `after` its newest message, and up,
 the 50 `before` its oldest, a page at a time. Discord sends at most half a
-page from before the snowflake, and as its client does, Yapfast takes fewer
+page from before the snowflake, and as its client does, Icebreak takes fewer
 than that, less one (under 24), as the channel's start, so a window around
 the first unread message of a new channel asks for nothing before it.
 Otherwise it learns where the channel starts from a page before. It learns
 that the window reached the newest message from a short page after, or once
-it reaches the newest messages Yapfast kept.
+it reaches the newest messages Icebreak kept.
 
 While the window shows, the channel's newest messages wait beside it, at
 most 200 as a closed channel keeps, and follow new messages, edits,
@@ -1360,7 +1360,7 @@ Each forward is `POST /channels/{target}/messages` with no content and a
 `message_reference` of type 1 (FORWARD) naming the original's message,
 channel and server, with `X-Context-Properties` of `{"location":
 "forwarding"}`, as Discord's client sends it. Discord copies the original
-into the new message's `message_snapshots`, which Yapfast shows under
+into the new message's `message_snapshots`, which Icebreak shows under
 "Forwarded". Discord takes no text with a forward (error 160011), so the
 message added goes after it as one of its own, with the same location, to
 each conversation the forward reached. A slowmode channel this account
@@ -1386,7 +1386,7 @@ forward again. In a server, the account needs Read Message History in the
 channel, and the server mustn't list `FORWARDING_DISABLED` among its
 features. Targets are the DMs, group DMs, channels and threads this account
 may send in, but not forums, whose posts start with a title, nor Matrix
-rooms. Once each conversation answers, Yapfast says "Message forwarded.",
+rooms. Once each conversation answers, Icebreak says "Message forwarded.",
 or opens the dialog again with those it failed in chosen, the message
 added kept, and Discord's reason, so Send retries them. If the forward went
 but the message added didn't, a notice says where. Each send tracks its
@@ -1406,9 +1406,9 @@ to date by USER_SETTINGS_PROTO_UPDATE. It maps each channel's id to how
 often it was used and the times of the last ten uses. A use counts 100 on
 its day, 70 a day later, 50 at two or three days, 30 up to a week, then 10; a
 place's frecency is its uses in all times that sum, over the number of
-recent uses. Each conversation opened in Yapfast counts as a use, added
+recent uses. Each conversation opened in Icebreak counts as a use, added
 again to each count that comes, as Discord's client does until it saves
-its own. Yapfast doesn't save them.
+its own. Icebreak doesn't save them.
 
 A search lists every place whose name matches, ranked as Discord's search
 ranks them. A channel or group DM scores 10 for its whole name, 7 for its
@@ -1419,10 +1419,10 @@ letters in order. Each score is raised by up to double for a place used
 most, and a person's by 0.2 more for a friend and 0.1 for the DM. `@`
 searches people only, `#` channels only. Choosing a place clears the
 search. Discord's search also finds people with no DM yet and opens one
-to forward to; Yapfast lists only DMs that exist.
+to forward to; Icebreak lists only DMs that exist.
 
 Discord's client also greys out a channel where the original's files,
-embeds or stickers couldn't be posted, and an age-restricted one. Yapfast
+embeds or stickers couldn't be posted, and an age-restricted one. Icebreak
 lists those, and Discord's refusal shows when the forward fails there.
 Mentions and custom emoji in the message added go as typed.
 
@@ -1431,13 +1431,13 @@ Mentions and custom emoji in the message added go as typed.
 Discord keeps the account's notification settings per server, and one set
 for DMs: READY lists them in `user_guild_settings`, and
 USER_GUILD_SETTINGS_UPDATE replaces a server's
-(`yapfast_discord::notifications`). Each holds the server's mute, with
+(`icebreak_discord::notifications`). Each holds the server's mute, with
 `mute_config`'s `end_time` when it ends, its level (every message, mentions
 only, nothing, or the server's own default, `default_message_notifications`),
 whether @everyone and @here, and role mentions, call on the account, whether
 muted channels hide, and `channel_overrides`: each channel's and
 category's own mute and level, where 3 means the category's or server's.
-Yapfast publishes each server's settings with the server, shared between
+Icebreak publishes each server's settings with the server, shared between
 snapshots until Discord changes them, and marks each channel muted when it
 or its category is. A muted channel shows faint, as a muted DM does, and a
 server set to hide muted channels leaves them out of the channel list, but
@@ -1458,7 +1458,7 @@ server's switches. A server's menu and its header's dropdown offer the
 server's own.
 
 A server text channel and a category offer their own mute and level, as
-Discord's do, built alike in `crates/yapfast-rune/src/view/menu/notify.rs`:
+Discord's do, built alike in `crates/icebreak-rune/src/view/menu/notify.rs`:
 
 - The bell in the channel's header opens a menu of "Mute channel", whose
   submenu mutes for 15 minutes, 1, 3, 8 or 24 hours, or until unmuted, or
@@ -1473,7 +1473,7 @@ Discord's do, built alike in `crates/yapfast-rune/src/view/menu/notify.rs`:
 - Right-clicking a category's heading, or the Menu key on it, offers "Mute
   category" or "Unmute category" and "Notification settings", for the
   category's own override; a muted category's channels show muted. The
-  heading names its first channel, and Yapfast finds the channel's category
+  heading names its first channel, and Icebreak finds the channel's category
   (`Application::category_of`); an empty category's heading names the
   category itself.
 

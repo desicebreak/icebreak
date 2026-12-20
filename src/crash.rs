@@ -20,7 +20,7 @@ pub fn run(root: &Path, launch: impl FnOnce() -> anyhow::Result<()>) -> anyhow::
         if std::thread::current().id() == desktop_thread {
             PANIC_DETAILS.set(Some(format!("{info}\n\n{}", Backtrace::force_capture())));
         }
-        if tracing::enabled!(target: "yapfast", tracing::Level::ERROR) {
+        if tracing::enabled!(target: "icebreak", tracing::Level::ERROR) {
             previous(info);
         }
     }));
@@ -34,7 +34,7 @@ pub fn run(root: &Path, launch: impl FnOnce() -> anyhow::Result<()>) -> anyhow::
             (error, detail)
         }
         Err(_) => (
-            anyhow::anyhow!("Yapfast panicked"),
+            anyhow::anyhow!("Icebreak panicked"),
             panic.unwrap_or_else(|| "The desktop thread panicked.".to_owned()),
         ),
     };
@@ -51,15 +51,15 @@ fn report(root: &Path, detail: &str) {
     // The system's own dialog (`zenity` or `kdialog` on Linux), from this
     // process: it needs no window or GPU, which a failed start may not have.
     // Where there is none, the report and the log are what is left.
-    if !yapfast_rune::show_crash_dialog(path.as_deref()) {
-        tracing::error!(report = ?path, "Yapfast failed, and the system has no dialog to say so");
+    if !icebreak_rune::show_crash_dialog(path.as_deref()) {
+        tracing::error!(report = ?path, "Icebreak failed, and the system has no dialog to say so");
     }
 }
 
 fn save(root: &Path, detail: &str) -> io::Result<PathBuf> {
     let directory = root.join("crash-reports");
     let mut builder = tempfile::Builder::new();
-    builder.prefix("yapfast-crash-").suffix(".txt");
+    builder.prefix("icebreak-crash-").suffix(".txt");
     let mut file = std::fs::create_dir_all(&directory)
         .and_then(|()| builder.tempfile_in(&directory))
         .or_else(|_| builder.tempfile())?;
@@ -78,7 +78,7 @@ mod tests {
     #[test]
     fn crash_reports_are_kept_separately_from_the_log() {
         let root = tempfile::tempdir().unwrap();
-        std::fs::write(root.path().join("yapfast.log"), "previous log line").unwrap();
+        std::fs::write(root.path().join("icebreak.log"), "previous log line").unwrap();
         let first = super::save(root.path(), "first failure").unwrap();
         let second = super::save(root.path(), "second failure").unwrap();
         assert_eq!(

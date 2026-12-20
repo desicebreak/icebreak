@@ -69,13 +69,13 @@ jobs:
         if: matrix.arch == 'x86_64'
       - name: Smoke-test the AppImage
         run: |
-          "target/dist/linux/Yapfast-$VERSION-$RELEASE_ARCH.AppImage" --appimage-extract-and-run --smoke-test
+          "target/dist/linux/Icebreak-$VERSION-$RELEASE_ARCH.AppImage" --appimage-extract-and-run --smoke-test
       - uses: actions/upload-artifact@v7
         with:
           name: linux-${{ matrix.arch }}
           path: |
-            target/dist/linux/Yapfast-*
-            target/dist/linux/yapfast-*.pkg.tar.zst
+            target/dist/linux/Icebreak-*
+            target/dist/linux/icebreak-*.pkg.tar.zst
           if-no-files-found: error
           compression-level: 0
 
@@ -141,7 +141,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: windows-${{ matrix.arch }}
-          path: target/dist/discord/Yapfast-*
+          path: target/dist/discord/Icebreak-*
           if-no-files-found: error
           compression-level: 0
 
@@ -161,19 +161,19 @@ jobs:
           name: windows-x64
           path: dist
       - name: Build the x64 Setup EXE
-        run: python scripts/package-windows.py --installer-from-zip "dist/Yapfast-$env:VERSION-windows-x64.zip" --output installer
+        run: python scripts/package-windows.py --installer-from-zip "dist/Icebreak-$env:VERSION-windows-x64.zip" --output installer
       - name: Install and smoke-test the x64 Setup EXE
         run: |
-          $setup = (Resolve-Path "installer/Yapfast-$env:VERSION-windows-x64-setup.exe").Path
-          $installDir = Join-Path $env:RUNNER_TEMP yapfast-setup
-          $log = Join-Path $env:RUNNER_TEMP yapfast-setup.log
+          $setup = (Resolve-Path "installer/Icebreak-$env:VERSION-windows-x64-setup.exe").Path
+          $installDir = Join-Path $env:RUNNER_TEMP icebreak-setup
+          $log = Join-Path $env:RUNNER_TEMP icebreak-setup.log
           $arguments = '/SP- /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS="" /DIR="{0}" /LOG="{1}"' -f $installDir, $log
           $install = Start-Process $setup -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
           if ($install.ExitCode -ne 0) {
             Get-Content $log -Tail 100
             exit $install.ExitCode
           }
-          $program = Join-Path $installDir yapfast.exe
+          $program = Join-Path $installDir icebreak.exe
           exit (Start-Process $program -ArgumentList '--smoke-test' -Wait -PassThru -WindowStyle Hidden).ExitCode
       - uses: actions/upload-artifact@v7
         with:
@@ -196,9 +196,9 @@ jobs:
           path: dist
       - name: Extract and smoke-test the ZIP
         run: |
-          $name = "Yapfast-$env:VERSION-windows-arm64"
+          $name = "Icebreak-$env:VERSION-windows-arm64"
           Expand-Archive "dist/$name.zip" -DestinationPath $env:RUNNER_TEMP
-          $program = Join-Path $env:RUNNER_TEMP "$name/yapfast.exe"
+          $program = Join-Path $env:RUNNER_TEMP "$name/icebreak.exe"
           exit (Start-Process $program -ArgumentList '--smoke-test' -Wait -PassThru -WindowStyle Hidden).ExitCode
 
   release:
@@ -232,7 +232,7 @@ jobs:
           set -o pipefail
           # The builds zip the commit's source; SOURCE.txt and each BUILD.json
           # name the one file the release carries.
-          source="Yapfast-$VERSION-source.zip"
+          source="Icebreak-$VERSION-source.zip"
           for build in linux-aarch64 windows-x64 windows-arm64; do
             cmp "dist/linux-x86_64/$source" "dist/$build/$source"
           done
@@ -242,15 +242,15 @@ jobs:
             cp dist/linux-"$arch"/*.AppImage{,.zsync} release/
           done
           cp dist/windows-x64/*-windows-x64.zip dist/windows-arm64/*-windows-arm64.zip release/
-          cp "dist/installer/Yapfast-$VERSION-windows-x64-setup.exe" release/
+          cp "dist/installer/Icebreak-$VERSION-windows-x64-setup.exe" release/
           (cd release && sha256sum -- * > SHA256SUMS.txt)
           # The updater installs a nightly only with the nightly key's
           # signature, naming its tag. The key has no password: the secret
           # is what guards it.
           key="$RUNNER_TEMP/nightly.key"
           (umask 077 && printf '%s\n' "${NIGHTLY_SIGNING_KEY:?the nightly environment has no NIGHTLY_SIGNING_KEY}" > "$key")
-          comment="yapfast v$VERSION SHA256SUMS.txt"
-          minisign -S -W -s "$key" -m release/SHA256SUMS.txt -t "$comment" -c "Yapfast v$VERSION"
+          comment="icebreak v$VERSION SHA256SUMS.txt"
+          minisign -S -W -s "$key" -m release/SHA256SUMS.txt -t "$comment" -c "Icebreak v$VERSION"
           rm "$key"
           test "$(minisign -V -p packaging/keys/nightly.pub -m release/SHA256SUMS.txt -Q)" = "$comment"
           # The newest nightly, or before the first one the latest release.
@@ -278,4 +278,4 @@ jobs:
           # Titled as the stable releases are, with the commit: the version
           # already says it's a nightly.
           gh release create "v$VERSION" release/* --prerelease --target "$COMMIT" \
-            --title "Yapfast $VERSION (${COMMIT:0:7})" --notes-file notes.md
+            --title "Icebreak $VERSION (${COMMIT:0:7})" --notes-file notes.md

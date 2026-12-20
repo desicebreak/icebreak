@@ -1,6 +1,6 @@
-//! The Yapfast plugin development kit.
+//! The Icebreak plugin development kit.
 //!
-//! A Yapfast plugin is a WebAssembly module that a separate helper process
+//! An Icebreak plugin is a WebAssembly module that a separate helper process
 //! runs. The module is small and deliberately dumb: it exports one function per
 //! kind of call, imports one request-and-answer host function and one
 //! fire-and-forget one, and speaks JSON to both. This crate is the Rust side of
@@ -8,7 +8,7 @@
 //! never written by hand.
 //!
 //! ```ignore
-//! use yapfast_pdk::prelude::*;
+//! use icebreak_pdk::prelude::*;
 //!
 //! #[derive(Default)]
 //! struct Shout;
@@ -21,7 +21,7 @@
 //!     }
 //! }
 //!
-//! yapfast_plugin!(Shout);
+//! icebreak_plugin!(Shout);
 //! ```
 //!
 //! Two things shape a plugin more than the API does.
@@ -84,7 +84,7 @@ pub mod wire;
 
 /// The modules and types a plugin's `lib.rs` wants, in one line.
 ///
-/// `use yapfast_pdk::prelude::*;` brings in the trait to implement, the types
+/// `use icebreak_pdk::prelude::*;` brings in the trait to implement, the types
 /// its handlers are given and answer with, the macro that exports them, the
 /// call modules, and [`mod@json`] for a payload a plugin defines itself.
 pub mod prelude {
@@ -92,7 +92,7 @@ pub mod prelude {
     pub use crate::Result;
     pub use crate::json;
     pub use crate::wire::method;
-    pub use crate::yapfast_plugin;
+    pub use crate::icebreak_plugin;
     pub use crate::{
         access, account, actions, app, call, clipboard, discord, embeds, friends, http, image, log,
         media, microphone, oauth, overlay, picker, places, servers, settings, storage, timers, ui,

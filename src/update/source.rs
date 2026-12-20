@@ -1,10 +1,10 @@
-//! How this copy of Yapfast was put on the computer, which decides who
+//! How this copy of Icebreak was put on the computer, which decides who
 //! updates it: an AppImage and Windows' installer replace themselves, and a
 //! package manager's copy is its manager's.
 
-use yapfast_core::i18n::later;
+use icebreak_core::i18n::later;
 
-/// How this copy of Yapfast was put on the computer, which decides who
+/// How this copy of Icebreak was put on the computer, which decides who
 /// updates it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Source {
@@ -84,42 +84,46 @@ mod tests {
     fn the_install_decides_who_updates() {
         let manager = |exe| classify(exe, false, false).manager();
         assert_eq!(
-            classify("/tmp/.mount_Yap/usr/bin/yapfast", true, false),
+            classify("/tmp/.mount_Yap/usr/bin/icebreak", true, false),
             Source::AppImage
         );
         assert_eq!(
-            classify("/app/bin/yapfast", false, true).manager(),
+            classify("/app/bin/icebreak", false, true).manager(),
             Some("Flatpak")
         );
         assert_eq!(
-            manager(r"C:\Users\Ann\scoop\apps\yapfast\current\yapfast.exe"),
+            manager(r"C:\Users\Ann\scoop\apps\icebreak\current\icebreak.exe"),
             Some("Scoop")
         );
         assert_eq!(
-            manager(r"C:\ProgramData\chocolatey\lib\yapfast\yapfast.exe"),
+            manager(r"C:\ProgramData\chocolatey\lib\icebreak\icebreak.exe"),
             Some("Chocolatey")
         );
-        assert_eq!(manager("/nix/store/abc-yapfast/bin/yapfast"), Some("Nix"));
+        assert_eq!(manager("/nix/store/abc-icebreak/bin/icebreak"), Some("Nix"));
         assert_eq!(
-            manager("/home/linuxbrew/.linuxbrew/Cellar/yapfast/1/bin/yapfast"),
+            manager("/home/linuxbrew/.linuxbrew/Cellar/icebreak/1/bin/icebreak"),
             Some("Homebrew")
         );
-        assert_eq!(manager("/usr/bin/yapfast"), Some("your package manager"));
-        assert_eq!(manager("/usr/local/bin/yapfast"), None);
+        assert_eq!(manager("/usr/bin/icebreak"), Some("your package manager"));
+        assert_eq!(manager("/usr/local/bin/icebreak"), None);
         assert_eq!(
             classify(
-                r"C:\Users\Ann\AppData\Local\Programs\Yapfast\yapfast.exe",
+                r"C:\Users\Ann\AppData\Local\Programs\Icebreak\icebreak.exe",
                 false,
                 false
             ),
             Source::Installer
         );
         assert_eq!(
-            classify("/home/ann/src/yapfast/target/release/yapfast", false, false),
+            classify(
+                "/home/ann/src/icebreak/target/release/icebreak",
+                false,
+                false
+            ),
             Source::Other
         );
         assert_eq!(
-            classify(r"X:\Dev\yapfast\target\release\yapfast.exe", false, false),
+            classify(r"X:\Dev\icebreak\target\release\icebreak.exe", false, false),
             Source::Other
         );
     }

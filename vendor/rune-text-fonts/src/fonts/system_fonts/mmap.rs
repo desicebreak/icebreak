@@ -50,7 +50,7 @@ pub fn is_immutable_system_font_path(path: &Path) -> bool {
     }
     #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
     {
-        // Yapfast: the Nix store counts too. Its files are root-owned, mode 0444 and never
+        // Icebreak: the Nix store counts too. Its files are root-owned, mode 0444 and never
         // rewritten in place (the store is mounted read-only; garbage collection unlinks, which
         // leaves a mapping valid), and NixOS keeps every font there, so without this each fallback
         // font file was read whole into the heap: 22 MB of anonymous memory at idle.
@@ -88,7 +88,7 @@ pub fn is_immutable_system_font_path(path: &Path) -> bool {
     }
 }
 
-/// Yapfast: whether the canonical `path` is inside the Nix store, not the store's directory itself.
+/// Icebreak: whether the canonical `path` is inside the Nix store, not the store's directory itself.
 /// `Path::starts_with` compares whole components, so `/nix/store-x` doesn't match.
 #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
 fn is_nix_store_file(canonical: &Path) -> bool {
@@ -274,7 +274,7 @@ mod nix_store_tests {
 
     use super::is_nix_store_file;
 
-    // Yapfast: the Nix store is an immutable font directory.
+    // Icebreak: the Nix store is an immutable font directory.
     #[test]
     fn files_inside_the_nix_store_are_immutable_and_lookalikes_are_not() {
         for yes in [

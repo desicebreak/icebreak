@@ -4230,6 +4230,258 @@ dependencies = [
 ]
 
 [[package]]
+name = "icebreak"
+version = "0.5.1"
+dependencies = [
+ "anyhow",
+ "ashpd",
+ "freedesktop-desktop-entry",
+ "futures-util",
+ "handy-keys",
+ "icebreak-core",
+ "icebreak-rune",
+ "image",
+ "minisign-verify",
+ "reqwest 0.13.5",
+ "resvg",
+ "rune-window",
+ "rustls",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "tracing",
+ "wayland-client",
+ "wayland-protocols",
+ "windows-sys 0.61.2",
+ "x11rb",
+ "xdg",
+ "zbus",
+]
+
+[[package]]
+name = "icebreak-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64 0.23.1",
+ "bytemuck",
+ "cc",
+ "chrono",
+ "cpal",
+ "cxx",
+ "deep_filter",
+ "directories",
+ "emojis",
+ "ffmpeg-src",
+ "flate2",
+ "futures-util",
+ "gif",
+ "icebreak-discord",
+ "icebreak-plugin-api",
+ "icebreak-plugins",
+ "icu_properties",
+ "idna",
+ "image",
+ "jni 0.21.1",
+ "keyring",
+ "libc",
+ "libpulse-binding",
+ "libpulse-simple-binding",
+ "livekit",
+ "livekit-api",
+ "livekit-protocol",
+ "matrix-rtc-core",
+ "matrix-rtc-livekit",
+ "matrix-rtc-media",
+ "matrix-sdk",
+ "matrix-sdk-crypto",
+ "matrix-sdk-ui",
+ "memmap2",
+ "mime",
+ "ndarray",
+ "ndk-context",
+ "nnnoiseless",
+ "png",
+ "psl",
+ "pulldown-cmark",
+ "rand 0.10.5",
+ "realfft",
+ "resvg",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "sys-locale",
+ "tar",
+ "tempfile",
+ "thorvg-sys",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "ttf-parser",
+ "url",
+ "uuid",
+ "webrtc-sys",
+ "webrtc-sys-build",
+ "windows 0.62.2",
+ "windows-core 0.62.2",
+ "winnow 1.0.5",
+ "x264-src",
+]
+
+[[package]]
+name = "icebreak-discord"
+version = "0.1.0"
+dependencies = [
+ "aes-gcm",
+ "anyhow",
+ "base64 0.23.1",
+ "chacha20poly1305 0.10.1",
+ "chrono",
+ "cookie_store",
+ "davey",
+ "flate2",
+ "futures-util",
+ "getrandom 0.4.4",
+ "iana-time-zone",
+ "keyring",
+ "libc",
+ "openmls",
+ "openmls_basic_credential",
+ "openmls_rust_crypto",
+ "rand 0.10.5",
+ "reqwest 0.13.5",
+ "rsa",
+ "rustls",
+ "rustls-platform-verifier",
+ "serde",
+ "serde_json",
+ "serenity-voice-model",
+ "sha2 0.11.3",
+ "sysinfo",
+ "tempfile",
+ "tokio",
+ "tokio-tungstenite 0.26.2",
+ "tracing",
+ "tracing-subscriber",
+ "url",
+ "webrtc-sys",
+]
+
+[[package]]
+name = "icebreak-mobile"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "icebreak-core",
+ "icebreak-rune",
+ "jni 0.21.1",
+ "jni 0.22.4",
+ "rune",
+ "rune-notify",
+ "rustls-platform-verifier",
+ "tracing",
+]
+
+[[package]]
+name = "icebreak-plugin-api"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "icebreak-plugin-host"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "extism",
+ "gix",
+ "icebreak-plugin-api",
+ "libc",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "tracing",
+ "tracing-subscriber",
+ "wasmtime",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "icebreak-plugins"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64 0.23.1",
+ "futures-util",
+ "icebreak-plugin-api",
+ "image",
+ "regex",
+ "reqwest 0.13.5",
+ "rustls",
+ "rustls-platform-verifier",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "tokio",
+ "tokio-rustls",
+ "tokio-tungstenite 0.26.2",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "icebreak-rune"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "directories",
+ "freedesktop-desktop-entry",
+ "icebreak-core",
+ "icebreak-plugin-api",
+ "mermaid-rs-renderer",
+ "qrcode",
+ "rune",
+ "rune-el",
+ "rune-highlights",
+ "rune-kit-core",
+ "rune-notify",
+ "rune-shell",
+ "rune-window",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "toml 1.2.3+spec-1.1.0",
+ "tracing",
+ "windows-registry",
+ "x11rb",
+ "xkeysym",
+]
+
+[[package]]
+name = "icebreak-test-hosts"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "memmap2",
+ "tempfile",
+ "wayland-backend",
+ "wayland-client",
+ "wayland-scanner",
+ "zbus",
+]
+
+[[package]]
 name = "icu_collections"
 version = "2.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -12140,258 +12392,6 @@ name = "xxhash-rust"
 version = "0.8.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "40de123dbb523ebcc00d61ec01840ad192578afc378d859f3429caa38308fad5"
-
-[[package]]
-name = "yapfast"
-version = "0.5.1"
-dependencies = [
- "anyhow",
- "ashpd",
- "freedesktop-desktop-entry",
- "futures-util",
- "handy-keys",
- "image",
- "minisign-verify",
- "reqwest 0.13.5",
- "resvg",
- "rune-window",
- "rustls",
- "semver",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "tempfile",
- "tracing",
- "wayland-client",
- "wayland-protocols",
- "windows-sys 0.61.2",
- "x11rb",
- "xdg",
- "yapfast-core",
- "yapfast-rune",
- "zbus",
-]
-
-[[package]]
-name = "yapfast-core"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "base64 0.23.1",
- "bytemuck",
- "cc",
- "chrono",
- "cpal",
- "cxx",
- "deep_filter",
- "directories",
- "emojis",
- "ffmpeg-src",
- "flate2",
- "futures-util",
- "gif",
- "icu_properties",
- "idna",
- "image",
- "jni 0.21.1",
- "keyring",
- "libc",
- "libpulse-binding",
- "libpulse-simple-binding",
- "livekit",
- "livekit-api",
- "livekit-protocol",
- "matrix-rtc-core",
- "matrix-rtc-livekit",
- "matrix-rtc-media",
- "matrix-sdk",
- "matrix-sdk-crypto",
- "matrix-sdk-ui",
- "memmap2",
- "mime",
- "ndarray",
- "ndk-context",
- "nnnoiseless",
- "png",
- "psl",
- "pulldown-cmark",
- "rand 0.10.5",
- "realfft",
- "resvg",
- "rustls",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "sys-locale",
- "tar",
- "tempfile",
- "thorvg-sys",
- "tokio",
- "tracing",
- "tracing-subscriber",
- "ttf-parser",
- "url",
- "uuid",
- "webrtc-sys",
- "webrtc-sys-build",
- "windows 0.62.2",
- "windows-core 0.62.2",
- "winnow 1.0.5",
- "x264-src",
- "yapfast-discord",
- "yapfast-plugin-api",
- "yapfast-plugins",
-]
-
-[[package]]
-name = "yapfast-discord"
-version = "0.1.0"
-dependencies = [
- "aes-gcm",
- "anyhow",
- "base64 0.23.1",
- "chacha20poly1305 0.10.1",
- "chrono",
- "cookie_store",
- "davey",
- "flate2",
- "futures-util",
- "getrandom 0.4.4",
- "iana-time-zone",
- "keyring",
- "libc",
- "openmls",
- "openmls_basic_credential",
- "openmls_rust_crypto",
- "rand 0.10.5",
- "reqwest 0.13.5",
- "rsa",
- "rustls",
- "rustls-platform-verifier",
- "serde",
- "serde_json",
- "serenity-voice-model",
- "sha2 0.11.3",
- "sysinfo",
- "tempfile",
- "tokio",
- "tokio-tungstenite 0.26.2",
- "tracing",
- "tracing-subscriber",
- "url",
- "webrtc-sys",
-]
-
-[[package]]
-name = "yapfast-mobile"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "jni 0.21.1",
- "jni 0.22.4",
- "rune",
- "rune-notify",
- "rustls-platform-verifier",
- "tracing",
- "yapfast-core",
- "yapfast-rune",
-]
-
-[[package]]
-name = "yapfast-plugin-api"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "yapfast-plugin-host"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "extism",
- "gix",
- "libc",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "tempfile",
- "tracing",
- "tracing-subscriber",
- "wasmtime",
- "windows-sys 0.61.2",
- "yapfast-plugin-api",
-]
-
-[[package]]
-name = "yapfast-plugins"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "base64 0.23.1",
- "futures-util",
- "image",
- "regex",
- "reqwest 0.13.5",
- "rustls",
- "rustls-platform-verifier",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "tempfile",
- "tokio",
- "tokio-rustls",
- "tokio-tungstenite 0.26.2",
- "tracing",
- "tracing-subscriber",
- "uuid",
- "windows-sys 0.61.2",
- "yapfast-plugin-api",
-]
-
-[[package]]
-name = "yapfast-rune"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "chrono",
- "directories",
- "freedesktop-desktop-entry",
- "mermaid-rs-renderer",
- "qrcode",
- "rune",
- "rune-el",
- "rune-highlights",
- "rune-kit-core",
- "rune-notify",
- "rune-shell",
- "rune-window",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "toml 1.2.3+spec-1.1.0",
- "tracing",
- "windows-registry",
- "x11rb",
- "xkeysym",
- "yapfast-core",
- "yapfast-plugin-api",
-]
-
-[[package]]
-name = "yapfast-test-hosts"
-version = "0.1.0"
-dependencies = [
- "libc",
- "memmap2",
- "tempfile",
- "wayland-backend",
- "wayland-client",
- "wayland-scanner",
- "zbus",
-]
 
 [[package]]
 name = "yoke"

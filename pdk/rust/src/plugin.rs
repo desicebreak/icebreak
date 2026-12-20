@@ -2,7 +2,7 @@
 //! the helper calls.
 //!
 //! An author implements [`Plugin`] for a type of their own, overrides the
-//! handlers they need, and writes [`yapfast_plugin!`](crate::yapfast_plugin)
+//! handlers they need, and writes [`icebreak_plugin!`](crate::icebreak_plugin)
 //! once. Handlers they don't override do nothing, which is why a plugin that
 //! only adds a command never writes a hook.
 
@@ -181,7 +181,7 @@ pub trait Plugin: Default + 'static {
 /// Written once, after the implementation:
 ///
 /// ```ignore
-/// use yapfast_pdk::prelude::*;
+/// use icebreak_pdk::prelude::*;
 ///
 /// #[derive(Default)]
 /// struct Greeter;
@@ -193,7 +193,7 @@ pub trait Plugin: Default + 'static {
 ///     }
 /// }
 ///
-/// yapfast_plugin!(Greeter);
+/// icebreak_plugin!(Greeter);
 /// ```
 ///
 /// The handlers nobody overrides are generated as no-ops, so a plugin exports
@@ -203,56 +203,56 @@ pub trait Plugin: Default + 'static {
 // that makes them exports names `extism_pdk` in the code it writes, so that
 // crate has to be in scope where they are written.
 #[macro_export]
-macro_rules! yapfast_plugin {
+macro_rules! icebreak_plugin {
     ($plugin:ty) => {
         ::std::thread_local! {
             // One instance's worth of plugin state. The helper calls one
             // export at a time and never re-enters, so a `RefCell` is enough,
             // and it costs nothing on a target without threads.
-            static YAPFAST_PLUGIN: ::core::cell::RefCell<$plugin> =
+            static ICEBREAK_PLUGIN: ::core::cell::RefCell<$plugin> =
                 ::core::cell::RefCell::new(<$plugin as ::core::default::Default>::default());
         }
 
-        mod __yapfast_exports {
-            use super::YAPFAST_PLUGIN;
-            use ::yapfast_pdk::extism_pdk;
+        mod __icebreak_exports {
+            use super::ICEBREAK_PLUGIN;
+            use ::icebreak_pdk::extism_pdk;
 
-            #[::yapfast_pdk::extism_pdk::plugin_fn]
+            #[::icebreak_pdk::extism_pdk::plugin_fn]
             pub fn yf_activate(input: String) -> extism_pdk::FnResult<String> {
-                let answer = YAPFAST_PLUGIN.with(|plugin| {
-                    ::yapfast_pdk::plugin::__private::activate(&mut *plugin.borrow_mut(), &input)
+                let answer = ICEBREAK_PLUGIN.with(|plugin| {
+                    ::icebreak_pdk::plugin::__private::activate(&mut *plugin.borrow_mut(), &input)
                 })?;
                 Ok(answer)
             }
 
-            #[::yapfast_pdk::extism_pdk::plugin_fn]
+            #[::icebreak_pdk::extism_pdk::plugin_fn]
             pub fn yf_deactivate(input: String) -> extism_pdk::FnResult<String> {
-                let answer = YAPFAST_PLUGIN.with(|plugin| {
-                    ::yapfast_pdk::plugin::__private::deactivate(&mut *plugin.borrow_mut(), &input)
+                let answer = ICEBREAK_PLUGIN.with(|plugin| {
+                    ::icebreak_pdk::plugin::__private::deactivate(&mut *plugin.borrow_mut(), &input)
                 })?;
                 Ok(answer)
             }
 
-            #[::yapfast_pdk::extism_pdk::plugin_fn]
+            #[::icebreak_pdk::extism_pdk::plugin_fn]
             pub fn yf_event(input: String) -> extism_pdk::FnResult<String> {
-                let answer = YAPFAST_PLUGIN.with(|plugin| {
-                    ::yapfast_pdk::plugin::__private::event(&mut *plugin.borrow_mut(), &input)
+                let answer = ICEBREAK_PLUGIN.with(|plugin| {
+                    ::icebreak_pdk::plugin::__private::event(&mut *plugin.borrow_mut(), &input)
                 })?;
                 Ok(answer)
             }
 
-            #[::yapfast_pdk::extism_pdk::plugin_fn]
+            #[::icebreak_pdk::extism_pdk::plugin_fn]
             pub fn yf_hook(input: String) -> extism_pdk::FnResult<String> {
-                let answer = YAPFAST_PLUGIN.with(|plugin| {
-                    ::yapfast_pdk::plugin::__private::hook(&mut *plugin.borrow_mut(), &input)
+                let answer = ICEBREAK_PLUGIN.with(|plugin| {
+                    ::icebreak_pdk::plugin::__private::hook(&mut *plugin.borrow_mut(), &input)
                 })?;
                 Ok(answer)
             }
 
-            #[::yapfast_pdk::extism_pdk::plugin_fn]
+            #[::icebreak_pdk::extism_pdk::plugin_fn]
             pub fn yf_command(input: String) -> extism_pdk::FnResult<String> {
-                let answer = YAPFAST_PLUGIN.with(|plugin| {
-                    ::yapfast_pdk::plugin::__private::command(&mut *plugin.borrow_mut(), &input)
+                let answer = ICEBREAK_PLUGIN.with(|plugin| {
+                    ::icebreak_pdk::plugin::__private::command(&mut *plugin.borrow_mut(), &input)
                 })?;
                 Ok(answer)
             }
@@ -261,10 +261,10 @@ macro_rules! yapfast_plugin {
             // asks a module whether it has this one before calling it, and a
             // plugin that has it and ignores it is a plugin that chose not to
             // listen, not one that is asked a question it can't answer.
-            #[::yapfast_pdk::extism_pdk::plugin_fn]
+            #[::icebreak_pdk::extism_pdk::plugin_fn]
             pub fn yf_input(input: String) -> extism_pdk::FnResult<String> {
-                let answer = YAPFAST_PLUGIN.with(|plugin| {
-                    ::yapfast_pdk::plugin::__private::input(&mut *plugin.borrow_mut(), &input)
+                let answer = ICEBREAK_PLUGIN.with(|plugin| {
+                    ::icebreak_pdk::plugin::__private::input(&mut *plugin.borrow_mut(), &input)
                 })?;
                 Ok(answer)
             }
@@ -331,7 +331,7 @@ pub mod __private {
 
     /// The answer to `yf_hook`.
     pub fn hook<P: Plugin>(plugin: &mut P, input: &str) -> Result<String> {
-        // A hook this PDK doesn't know yet, from a newer Yapfast, is answered
+        // A hook this PDK doesn't know yet, from a newer Icebreak, is answered
         // the way every failure is: unchanged. Refusing it would trap, and the
         // helper would throw the instance away over a question it could have
         // left alone.

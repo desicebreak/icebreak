@@ -11,7 +11,7 @@
 //!   filesystem. The running copy keeps working from the file it has open.
 //! - **Windows' installer** put the program in a folder with its uninstaller
 //!   beside it. The release's installer is downloaded to the temporary folder
-//!   and checked; after Yapfast has quit, a hidden `cmd` runs it silently,
+//!   and checked; after Icebreak has quit, a hidden `cmd` runs it silently,
 //!   waits, and starts the program again, as a silent Inno Setup run starts
 //!   nothing itself.
 //!
@@ -32,11 +32,11 @@ use std::{
     },
 };
 
+use icebreak_core::runtime::BackgroundRuntime;
 use sha2::{Digest, Sha256};
-use yapfast_core::runtime::BackgroundRuntime;
 
 use super::{Asset, Release, Source, signature};
-use yapfast_core::i18n::{self, later, tr};
+use icebreak_core::i18n::{self, later, tr};
 
 /// What an update will replace, and with which of the release's files.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -88,7 +88,7 @@ impl Target {
 }
 
 /// How a download's file is named until it is checked, after a random part.
-const STAGING_PREFIX: &str = ".yapfast-download-";
+const STAGING_PREFIX: &str = ".icebreak-download-";
 
 /// Removes the files attempts that died (a crash, a power cut) left in
 /// `folder`, as each attempt's file has a name of its own and none is reused.
@@ -130,8 +130,8 @@ pub const FLAVOUR: &str = if cfg!(feature = "matrix") {
 const FLAVOURS: [&str; 1] = ["-full-preview"];
 
 /// Whether a release file `name` is `flavour`'s file for this platform,
-/// whose names end in `platform`: `Yapfast-0.5.0-x86_64.AppImage` is the
-/// release's and `Yapfast-0.5.0-full-preview-x86_64.AppImage` the full
+/// whose names end in `platform`: `Icebreak-0.5.0-x86_64.AppImage` is the
+/// release's and `Icebreak-0.5.0-full-preview-x86_64.AppImage` the full
 /// preview's, though both end the same.
 fn of_flavour(name: &str, platform: &str, flavour: &str) -> bool {
     let Some(stem) = name.strip_suffix(platform) else {
@@ -196,19 +196,19 @@ pub fn target_for(
                 .to_path_buf();
             let folder = current.parent().ok_or(tr("The AppImage has no folder."))?;
             if !writable(folder) {
-                return Err(tr("Yapfast can't write to the AppImage's folder.").into());
+                return Err(tr("Icebreak can't write to the AppImage's folder.").into());
             }
             Ok(Target::AppImage { asset, current })
         }
         _ => {
-            let folder = program.parent().ok_or(tr("Yapfast has no folder."))?;
+            let folder = program.parent().ok_or(tr("Icebreak has no folder."))?;
             if !writable(folder) {
-                return Err(tr("Yapfast can't write to its own folder.").into());
+                return Err(tr("Icebreak can't write to its own folder.").into());
             }
             Ok(Target::Installer {
                 asset,
                 program: program.to_path_buf(),
-                download_dir: std::env::temp_dir().join("yapfast-update"),
+                download_dir: std::env::temp_dir().join("icebreak-update"),
             })
         }
     }
@@ -235,7 +235,7 @@ pub fn target(release: &Release) -> Result<Target, String> {
 /// Whether a file can be made in `folder`.
 fn writable(folder: &Path) -> bool {
     tempfile::Builder::new()
-        .prefix(".yapfast-write-test")
+        .prefix(".icebreak-write-test")
         .tempfile_in(folder)
         .is_ok()
 }
@@ -549,7 +549,7 @@ pub fn windows_command(
     ))
 }
 
-/// Runs the installer once Yapfast has quit, then starts the program again.
+/// Runs the installer once Icebreak has quit, then starts the program again.
 /// The caller returns right after, so the files can be replaced.
 #[cfg(windows)]
 pub fn run_installer(installer: &Path, program: &Path, arguments: &[String]) -> Result<(), String> {
@@ -582,13 +582,13 @@ pub fn run_installer(_: &Path, _: &Path, _: &[String]) -> Result<(), String> {
 mod tests {
     use super::*;
     use crate::update::Version;
-    use yapfast_core::runtime::BackgroundRuntime;
+    use icebreak_core::runtime::BackgroundRuntime;
 
     #[test]
     fn aborting_an_update_cleans_only_its_own_staging_file() {
         let folder = tempfile::tempdir().unwrap();
         let target = Target::AppImage {
-            asset: asset("Yapfast.AppImage"),
+            asset: asset("Icebreak.AppImage"),
             current: folder.path().join("current.AppImage"),
         };
         let first = target.staging().unwrap();
@@ -604,7 +604,7 @@ mod tests {
     fn a_new_update_removes_only_files_left_long_ago() {
         let folder = tempfile::tempdir().unwrap();
         let target = Target::AppImage {
-            asset: asset("Yapfast.AppImage"),
+            asset: asset("Icebreak.AppImage"),
             current: folder.path().join("current.AppImage"),
         };
         let left = folder.path().join(format!("{STAGING_PREFIX}crashed.part"));
@@ -675,12 +675,12 @@ mod tests {
             page: String::new(),
             notes: String::new(),
             assets: vec![
-                asset("Yapfast-0.4.1-x86_64.AppImage"),
-                asset("Yapfast-0.4.1-x86_64.AppImage.zsync"),
-                asset("Yapfast-0.4.1-aarch64.AppImage"),
-                asset("Yapfast-0.4.1-windows-arm64.zip"),
-                asset("Yapfast-0.4.1-windows-x64-setup.exe"),
-                asset("Yapfast-0.4.1-windows-x64.zip"),
+                asset("Icebreak-0.4.1-x86_64.AppImage"),
+                asset("Icebreak-0.4.1-x86_64.AppImage.zsync"),
+                asset("Icebreak-0.4.1-aarch64.AppImage"),
+                asset("Icebreak-0.4.1-windows-arm64.zip"),
+                asset("Icebreak-0.4.1-windows-x64-setup.exe"),
+                asset("Icebreak-0.4.1-windows-x64.zip"),
                 asset("SHA256SUMS.txt"),
                 asset("SHA256SUMS.txt.minisig"),
             ],
@@ -690,8 +690,8 @@ mod tests {
     #[test]
     fn only_the_installs_that_own_their_files_are_updated() {
         let folder = tempfile::tempdir().unwrap();
-        let app = folder.path().join("Yapfast.AppImage");
-        let program = folder.path().join("yapfast.exe");
+        let app = folder.path().join("Icebreak.AppImage");
+        let program = folder.path().join("icebreak.exe");
         let release = release();
         let reason = |source| {
             target_for(&release, source, &program, Some(&app), "").expect_err("not updated here")
@@ -705,7 +705,7 @@ mod tests {
         let target = target_for(&release, Source::AppImage, &program, Some(&app), "").unwrap();
         assert_eq!(
             target.asset().name,
-            format!("Yapfast-0.4.1-{}.AppImage", std::env::consts::ARCH)
+            format!("Icebreak-0.4.1-{}.AppImage", std::env::consts::ARCH)
         );
         assert_eq!(target.staging_dir(), folder.path());
         assert!(
@@ -723,10 +723,10 @@ mod tests {
         }
         std::fs::write(folder.path().join("unins000.exe"), b"").unwrap();
         let target = target_for(&release, Source::Installer, &program, None, "").unwrap();
-        assert_eq!(target.asset().name, "Yapfast-0.4.1-windows-x64-setup.exe");
+        assert_eq!(target.asset().name, "Icebreak-0.4.1-windows-x64-setup.exe");
         assert_eq!(
             target.staging_dir(),
-            std::env::temp_dir().join("yapfast-update")
+            std::env::temp_dir().join("icebreak-update")
         );
     }
 
@@ -734,14 +734,14 @@ mod tests {
     #[test]
     fn each_flavour_installs_its_own_file_whatever_the_order() {
         let folder = tempfile::tempdir().unwrap();
-        let app = folder.path().join("Yapfast.AppImage");
-        let program = folder.path().join("yapfast.exe");
+        let app = folder.path().join("Icebreak.AppImage");
+        let program = folder.path().join("icebreak.exe");
         std::fs::write(folder.path().join("unins000.exe"), b"").unwrap();
         let names = [
-            "Yapfast-0.4.1-full-preview-x86_64.AppImage",
-            "Yapfast-0.4.1-x86_64.AppImage",
-            "Yapfast-0.4.1-full-preview-windows-x64-setup.exe",
-            "Yapfast-0.4.1-windows-x64-setup.exe",
+            "Icebreak-0.4.1-full-preview-x86_64.AppImage",
+            "Icebreak-0.4.1-x86_64.AppImage",
+            "Icebreak-0.4.1-full-preview-windows-x64-setup.exe",
+            "Icebreak-0.4.1-windows-x64-setup.exe",
             "SHA256SUMS.txt",
             "SHA256SUMS.txt.minisig",
         ];
@@ -757,19 +757,19 @@ mod tests {
             };
             assert_eq!(
                 file(Source::AppImage, "").unwrap(),
-                "Yapfast-0.4.1-x86_64.AppImage"
+                "Icebreak-0.4.1-x86_64.AppImage"
             );
             assert_eq!(
                 file(Source::AppImage, "-full-preview").unwrap(),
-                "Yapfast-0.4.1-full-preview-x86_64.AppImage"
+                "Icebreak-0.4.1-full-preview-x86_64.AppImage"
             );
             assert_eq!(
                 file(Source::Installer, "").unwrap(),
-                "Yapfast-0.4.1-windows-x64-setup.exe"
+                "Icebreak-0.4.1-windows-x64-setup.exe"
             );
             assert_eq!(
                 file(Source::Installer, "-full-preview").unwrap(),
-                "Yapfast-0.4.1-full-preview-windows-x64-setup.exe"
+                "Icebreak-0.4.1-full-preview-windows-x64-setup.exe"
             );
         }
         // The release alone, as every release before the previews.
@@ -791,8 +791,8 @@ mod tests {
     #[test]
     fn a_release_without_its_file_sums_or_signature_is_not_installed() {
         let folder = tempfile::tempdir().unwrap();
-        let app = folder.path().join("Yapfast.AppImage");
-        let program = folder.path().join("yapfast.exe");
+        let app = folder.path().join("Icebreak.AppImage");
+        let program = folder.path().join("icebreak.exe");
         std::fs::write(folder.path().join("unins000.exe"), b"").unwrap();
         let mut release = release();
         release
@@ -825,30 +825,30 @@ mod tests {
     fn sums_are_read_as_sha256sum_writes_them() {
         let hash = "a".repeat(64);
         let text = format!(
-            "{hash}  Yapfast-1.AppImage\n{hash} *binary.exe\nnot a sum line\n{} short\n{} nothex.bin\n",
+            "{hash}  Icebreak-1.AppImage\n{hash} *binary.exe\nnot a sum line\n{} short\n{} nothex.bin\n",
             "b".repeat(8),
             "z".repeat(64),
         );
         let sums = parse_sums(&text);
         assert_eq!(sums.len(), 2);
-        assert_eq!(sums["Yapfast-1.AppImage"], hash);
+        assert_eq!(sums["Icebreak-1.AppImage"], hash);
         assert_eq!(sums["binary.exe"], hash);
     }
 
     #[test]
     fn the_windows_command_quotes_every_path_and_refuses_odd_ones() {
         let line = windows_command(
-            Path::new(r"C:\Temp\yapfast-update\Setup.exe"),
-            Path::new(r"C:\Users\Jörg Müller\AppData\Local\Programs\Yapfast\yapfast.exe"),
+            Path::new(r"C:\Temp\icebreak-update\Setup.exe"),
+            Path::new(r"C:\Users\Jörg Müller\AppData\Local\Programs\Icebreak\icebreak.exe"),
             &[],
-            Path::new(r"C:\Temp\yapfast-update\Setup.log"),
+            Path::new(r"C:\Temp\icebreak-update\Setup.log"),
         )
         .unwrap();
         assert_eq!(
             line,
-            "start \"\" /wait \"C:\\Temp\\yapfast-update\\Setup.exe\" /SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /MERGETASKS=\"!startonsignin\" /LOG=\"C:\\Temp\\yapfast-update\\Setup.log\" & start \"\" \"C:\\Users\\Jörg Müller\\AppData\\Local\\Programs\\Yapfast\\yapfast.exe\" & del /q \"C:\\Temp\\yapfast-update\\Setup.exe\""
+            "start \"\" /wait \"C:\\Temp\\icebreak-update\\Setup.exe\" /SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /MERGETASKS=\"!startonsignin\" /LOG=\"C:\\Temp\\icebreak-update\\Setup.log\" & start \"\" \"C:\\Users\\Jörg Müller\\AppData\\Local\\Programs\\Icebreak\\icebreak.exe\" & del /q \"C:\\Temp\\icebreak-update\\Setup.exe\""
         );
-        for odd in [r"C:\100%\yapfast.exe", "C:\\a\"b\\yapfast.exe"] {
+        for odd in [r"C:\100%\icebreak.exe", "C:\\a\"b\\icebreak.exe"] {
             assert_eq!(
                 windows_command(Path::new("s.exe"), Path::new(odd), &[], Path::new("s.log")),
                 None
@@ -939,7 +939,7 @@ mod tests {
         let runtime = BackgroundRuntime::new().unwrap();
         runtime.block_on(async {
             let new = b"#!/bin/sh\nexit 0\n".to_vec();
-            let name = "Yapfast-0.4.1-windows-x64-setup.exe";
+            let name = "Icebreak-0.4.1-windows-x64-setup.exe";
             let sums = format!("{}  {name}\n", sha(&new)).into_bytes();
             for (signature, error) in [
                 (Some(b"".to_vec()), "doesn't check out"),
@@ -957,7 +957,7 @@ mod tests {
                         .find(|asset| asset.name == name)
                         .unwrap()
                         .clone(),
-                    program: folder.path().join("yapfast.exe"),
+                    program: folder.path().join("icebreak.exe"),
                     download_dir: folder.path().join("download"),
                 };
                 let progress = Arc::new(Progress::default());
@@ -989,16 +989,16 @@ mod tests {
 
     async fn matching_download(runtime: &BackgroundRuntime) {
         let new = b"#!/bin/sh\nexit 0\n".to_vec();
-        let name = "Yapfast-0.4.1-windows-x64-setup.exe";
+        let name = "Icebreak-0.4.1-windows-x64-setup.exe";
         let sums = format!("{}  {name}\n", sha(&new)).into_bytes();
         let base = serve(vec![
-            ("Yapfast-0.4.1-windows-x64-setup.exe", new.clone()),
+            ("Icebreak-0.4.1-windows-x64-setup.exe", new.clone()),
             ("SHA256SUMS.txt", sums),
             ("SHA256SUMS.txt.minisig", signed("installer")),
         ]);
         let release = served_release(&base);
         let folder = tempfile::tempdir().unwrap();
-        let program = folder.path().join("yapfast.exe");
+        let program = folder.path().join("icebreak.exe");
         let target = Target::Installer {
             asset: release
                 .assets
@@ -1032,11 +1032,11 @@ mod tests {
     }
 
     async fn mismatched_download(runtime: &BackgroundRuntime) {
-        let name = "Yapfast-0.4.1-windows-x64-setup.exe";
+        let name = "Icebreak-0.4.1-windows-x64-setup.exe";
         let sums = format!("{}  {name}\n", sha(b"what was published")).into_bytes();
         let base = serve(vec![
             (
-                "Yapfast-0.4.1-windows-x64-setup.exe",
+                "Icebreak-0.4.1-windows-x64-setup.exe",
                 b"something else".to_vec(),
             ),
             ("SHA256SUMS.txt", sums),
@@ -1051,7 +1051,7 @@ mod tests {
                 .find(|a| a.name == name)
                 .unwrap()
                 .clone(),
-            program: folder.path().join("yapfast.exe"),
+            program: folder.path().join("icebreak.exe"),
             download_dir: folder.path().join("download"),
         };
         let before = staging_files(&target);
@@ -1068,7 +1068,7 @@ mod tests {
         assert_eq!(staging_files(&target), before);
         // A release that publishes no sum for the file isn't trusted either.
         let base = serve(vec![
-            ("Yapfast-0.4.1-windows-x64-setup.exe", b"x".to_vec()),
+            ("Icebreak-0.4.1-windows-x64-setup.exe", b"x".to_vec()),
             ("SHA256SUMS.txt", b"".to_vec()),
             ("SHA256SUMS.txt.minisig", signed("empty")),
         ]);
@@ -1098,9 +1098,9 @@ mod tests {
         if !cfg!(target_arch = "x86_64") {
             return;
         }
-        let name = "Yapfast-0.4.1-x86_64.AppImage";
+        let name = "Icebreak-0.4.1-x86_64.AppImage";
         let folder = tempfile::tempdir().unwrap();
-        let current = folder.path().join("Yapfast.AppImage");
+        let current = folder.path().join("Icebreak.AppImage");
         std::fs::write(&current, b"old").unwrap();
         for (script, works, signature) in [
             (&b"#!/bin/sh\nexit 0\n"[..], true, "appimage-works"),
@@ -1108,7 +1108,7 @@ mod tests {
         ] {
             let sums = format!("{}  {name}\n", sha(script)).into_bytes();
             let base = serve(vec![
-                ("Yapfast-0.4.1-x86_64.AppImage", script.to_vec()),
+                ("Icebreak-0.4.1-x86_64.AppImage", script.to_vec()),
                 ("SHA256SUMS.txt", sums),
                 ("SHA256SUMS.txt.minisig", signed(signature)),
             ]);

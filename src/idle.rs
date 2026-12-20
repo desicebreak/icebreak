@@ -294,7 +294,7 @@ mod linux {
 mod tests {
     use super::*;
 
-    /// By hand, on a desktop: `cargo test -p yapfast idle -- --ignored
+    /// By hand, on a desktop: `cargo test -p icebreak idle -- --ignored
     /// --nocapture`, and leave the keyboard and mouse alone, then touch them.
     #[test]
     #[ignore = "reads the real desktop's idle time for 40 s"]

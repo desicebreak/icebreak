@@ -7,11 +7,11 @@ system is off. This measures all three, plus the two ways the cost is supposed
 to go away again: the helper exits when the last instance is evicted, and the
 parent is back at its earlier level with plugins off.
 
-The helper half drives `yapfast-plugins run` over its pipe, with the frames in
-`yapfast_plugin_api::frame`: the same binary the parent starts, with nothing
+The helper half drives `icebreak-plugins run` over its pipe, with the frames in
+`icebreak_plugin_api::frame`: the same binary the parent starts, with nothing
 stubbed on the way in. Every plugin it holds is the module given with
 `--plugin`, loaded once per plugin id. The parent half installs `--plugin-dir`
-with `yapfast-plugins fetch`, starts `--parent` with that data directory, and
+with `icebreak-plugins fetch`, starts `--parent` with that data directory, and
 samples the parent and the helper it spawns.
 
 Memory is `RssAnon` from `/proc/PID/status`: the private anonymous memory, which
@@ -24,11 +24,11 @@ One line per measurement, with the spread across runs. The budgets are read by
 a person, so this exits 0 whenever every measurement was taken, whatever the
 numbers say; it exits non-zero only when one could not be.
 
-    nix develop path:./nix --command cargo build --profile measure --bin yapfast
-    nix develop path:./nix --command cargo build --profile measure -p yapfast-plugin-host
+    nix develop path:./nix --command cargo build --profile measure --bin icebreak
+    nix develop path:./nix --command cargo build --profile measure -p icebreak-plugin-host
     testing/measure_plugins.py \\
-        --parent target/measure/yapfast \\
-        --helper target/measure/yapfast-plugins \\
+        --parent target/measure/icebreak \\
+        --helper target/measure/icebreak-plugins \\
         --plugin testing/plugins/echo.wasm \\
         --plugin-dir testing/plugins
 """
@@ -63,7 +63,7 @@ def frame(kind, id, message):
 
 
 class Helper:
-    """`yapfast-plugins run`, on its own pipe."""
+    """`icebreak-plugins run`, on its own pipe."""
 
     def __init__(self, binary, cache, log_path):
         self.process = subprocess.Popen(
@@ -230,7 +230,7 @@ def parent_run(args, run, data, off, log_path):
                 raise Failed('the parent exited before it settled; see the log in '
                              f'{log_path}')
             helpers = [pid for pid in children(process.pid)
-                       if b'yapfast-plugins' in Path(f'/proc/{pid}/cmdline').read_bytes()]
+                       if b'icebreak-plugins' in Path(f'/proc/{pid}/cmdline').read_bytes()]
             if helpers or off:
                 break
             time.sleep(.1)
@@ -282,7 +282,7 @@ def main():
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--helper', type=Path, required=True,
-                        help='the built yapfast-plugins')
+                        help='the built icebreak-plugins')
     parser.add_argument('--plugin', type=Path, required=True,
                         help='the module the helper holds, once per plugin id')
     parser.add_argument('--pages', type=int, default=256,
@@ -295,7 +295,7 @@ def main():
     parser.add_argument('--timeout', type=float, default=120.0,
                         help='seconds to wait for a process to reach its state')
     parser.add_argument('--parent', type=Path,
-                        help='the built yapfast, to measure with plugins off and on')
+                        help='the built icebreak, to measure with plugins off and on')
     parser.add_argument('--plugin-dir', type=Path,
                         help='a plugin folder (manifest.json and its module) to install '
                              'for the parent measurement')
@@ -308,7 +308,7 @@ def main():
     if args.parent and not args.plugin_dir:
         parser.error('--parent needs --plugin-dir, or there is no plugin to measure')
 
-    work = Path(tempfile.mkdtemp(prefix='yapfast-plugins-measure-'))
+    work = Path(tempfile.mkdtemp(prefix='icebreak-plugins-measure-'))
     log_path = work / 'logs'
     log_path.mkdir()
     try:
@@ -336,7 +336,7 @@ def main():
                  '--store', str(data / 'plugins')],
                 capture_output=True, text=True)
             if installed.returncode != 0:
-                raise Failed(f'`yapfast-plugins fetch` failed: {installed.stderr.strip()}')
+                raise Failed(f'`icebreak-plugins fetch` failed: {installed.stderr.strip()}')
             off = [parent_run(args, run, data, True, log_path)
                    for run in range(1, args.runs + 1)]
             on = [parent_run(args, run, data, False, log_path)

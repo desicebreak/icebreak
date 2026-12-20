@@ -1,11 +1,11 @@
 name: Feature request
-description: Share an idea for Yapfast, from a small tweak to a new feature.
+description: Share an idea for Icebreak, from a small tweak to a new feature.
 title: "[Feature]: "
 labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
-      value: Thanks for helping make Yapfast better!
+      value: Thanks for helping make Icebreak better!
   - type: textarea
     id: problem
     attributes:

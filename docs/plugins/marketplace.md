@@ -5,14 +5,14 @@ browsing fetches the registry the way installing fetches a plugin, reads JSON an
 pictures out of it, and keeps nothing once Settings → Plugins is closed.
 
 ```
-yapfast-plugins/
+icebreak-plugins/
   plugins/com.example.word-filter.json   one entry per plugin or theme
   icons/com.example.word-filter.webp     128×128, at most 24 KiB
   index.json                             what the repository lists, built by CI
 ```
 
 The registry lives at <https://github.com/yapfast/plugins>. A build can
-be pointed at another one with `YAPFAST_PLUGIN_REGISTRY=<url>`, which is how a
+be pointed at another one with `ICEBREAK_PLUGIN_REGISTRY=<url>`, which is how a
 registry is tried before it is published, and how the tests reach a repository on
 this disk (`file:///…`).
 
@@ -48,13 +48,13 @@ browsing reads one repository:
 
 | Field | What it is, and what is refused |
 | --- | --- |
-| `kind` | `plugin` or `theme`. An entry without one is a plugin, so a registry written before themes still reads; a kind this Yapfast doesn't know is refused rather than listed as a plugin. |
+| `kind` | `plugin` or `theme`. An entry without one is a plugin, so a registry written before themes still reads; a kind this Icebreak doesn't know is refused rather than listed as a plugin. |
 | `api` | The plugin API version. Names another one and the entry isn't read. |
 | `id` | Reverse-DNS, the plugin's own id. It is the entry's file name: `plugins/<id>.json`. |
 | `name`, `version` | What the row shows. They are the manifest's, and CI compares them. |
 | `description`, `authors`, `category`, `tags` | What the row shows and the tab filters on: the Tags dropdown lists the categories and tags together, "fun" and "Fun" as one tag in one case. |
 | `repo` | The repository the plugin installs from: `https`. `file` is for development only. |
-| `path` | The folder inside it holding `yapfast-plugin.json`, empty for the root. It can't be absolute or climb out with `..`. |
+| `path` | The folder inside it holding `icebreak-plugin.json`, empty for the root. It can't be absolute or climb out with `..`. |
 | `rev` | The pin: the full 40-character commit. A branch or a short id leaves nothing to check an install against. |
 | `sha256` | The SHA-256 of the module at that commit, in lowercase hex; for a theme, of its `theme.json`. |
 | `source` | The public link a maintainer read. It must name `repo`, or the folder or ref in it: review read the code that is installed. |
@@ -63,7 +63,7 @@ browsing reads one repository:
 | `icon` | `icons/<id>.webp`, a 128×128 WebP of at most 24 KiB, in the registry itself. Pointing at an image host is refused: browsing contacts one repository, and no plugin author learns who is looking. |
 | `permissions.capabilities`, `permissions.network` | What the plugin reaches, which is what the row sums up as `messages, 1 host`. A bare `*` host is refused; a wildcard is `*.example.com`. A theme has no code, and a theme entry that asks for either is refused. |
 | `ported_from` | Optional: the plugins it ports, `[{ "mod": "Vencord", "name": "ViewIcons", "url": "..." }]`. Settings → Plugins → From another client matches another client's plugins by these names (ignoring case, spaces, `-` and `_`); a `mod` that isn't Vencord, Equicord or BetterDiscord is kept and never matched. |
-| `import` | Optional: how another client's saved settings become this plugin's. `names` lists, per mod, names that client stores it under when they differ from `ported_from`; `settings` maps, per mod, their setting key (a dotted path into a BetterDiscord plugin's config) to a key of the manifest's `settings`, as is or through a transform (`map`, `colour`, `list`, `rows`, `not`, `scale`, `number`, `join`, `replace`); `"Equicord": "Vencord"` reuses a map. Each value is still checked by its setting's own rules when it is brought over, and an `import` this Yapfast can't read loses only the map, never the listing. |
+| `import` | Optional: how another client's saved settings become this plugin's. `names` lists, per mod, names that client stores it under when they differ from `ported_from`; `settings` maps, per mod, their setting key (a dotted path into a BetterDiscord plugin's config) to a key of the manifest's `settings`, as is or through a transform (`map`, `colour`, `list`, `rows`, `not`, `scale`, `number`, `join`, `replace`); `"Equicord": "Vencord"` reuses a map. Each value is still checked by its setting's own rules when it is brought over, and an `import` this Icebreak can't read loses only the map, never the listing. |
 
 ### Themes
 
@@ -107,8 +107,8 @@ is simply not listed.
 request adds one entry and its icon, and CI runs:
 
 ```
-cargo build --profile fast -p yapfast-plugin-host
-target/fast/yapfast-plugins verify-entry plugins/com.example.word-filter.json
+cargo build --profile fast -p icebreak-plugin-host
+target/fast/icebreak-plugins verify-entry plugins/com.example.word-filter.json
 ```
 
 `verify-entry` checks what a machine can check (a theme's entry: the first
@@ -136,7 +136,7 @@ for. A URL install shows *Unreviewed source* instead, because nobody read it.
 The registry is a repository like any other: merging the pull request publishes
 the entry, and taking an entry out of `index.json` delists it.
 
-## What Yapfast does with it
+## What Icebreak does with it
 
 **Browsing.** The catalog is read when the page opens, once per time it is open,
 and it is held in memory only while the page is open. `Request::Close` drops
@@ -172,14 +172,14 @@ the directory `store/<sha256>/`, the lock entry, and the reviewed dialog's
 permissions, as for any install.
 
 **Updating.** A new registry commit can change a plugin’s manifest or assets
-even when the version and WebAssembly module stay the same. Yapfast offers the
+even when the version and WebAssembly module stay the same. Icebreak offers the
 update and keeps the installed pin until the whole package has been fetched,
 checked and installed. An older version is skipped. Adding a capability, host,
 memory allowance or permission to block messages opens the review again.
 Roll back restores the previous package.
 
 URL installs keep their repository, chosen branch or tag, and subfolder.
-Yapfast checks that the returned plugin has the requested id before installing
+Icebreak checks that the returned plugin has the requested id before installing
 an update. A listing for a different source or folder cannot redirect it.
 
 ## What is not there yet
@@ -202,7 +202,7 @@ its own would be a new setting rather than something the page already carries.
 - The registry repository itself is not in this repository: the schema, the
   validator and the checks above are what this tree ships.
 - Nothing signs the registry itself. An entry pins a full commit and its
-  module's SHA-256, so a listed plugin can't change under Yapfast, but whoever
+  module's SHA-256, so a listed plugin can't change under Icebreak, but whoever
   controls the registry repository chooses which commit and hash are listed.
-  A key shipped in Yapfast that signs `index.json` and its entries is the
+  A key shipped in Icebreak that signs `index.json` and its entries is the
   follow-up.

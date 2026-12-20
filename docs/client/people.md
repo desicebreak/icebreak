@@ -78,7 +78,7 @@ member list and the DMs build on it.
   Activity's settings; someone else's with their Rich Presence buttons
   after Watch, small plain actions whose click sends
   `Action::OpenActivityButton`: the core answers with
-  `Effect::AskToOpen`, the "Leaving Yapfast" question a masked link
+  `Effect::AskToOpen`, the "Leaving Icebreak" question a masked link
   asks), the mutual line
   (which opens the full profile on its tab; in the docked card with no
   mutual friend it leads with the first three mutual servers' icons, 16 px
@@ -170,7 +170,7 @@ member list and the DMs build on it.
   closes it. Escape closes the pad, then the window. The main profile
   shows its Board, Activity and Wishlist tabs where the card is 880 px or
   wider, in the editor's words ("Your Widgets", "N Items", "Current
-  activity", that adding more from Yapfast is coming soon, and the board's
+  activity", that adding more from Icebreak is coming soon, and the board's
   note while the profile loads or after it failed to). A server's has what it edits over its banner and Nitro's offer
   over what takes it. Once something changed the
   unsaved-changes bar offers Reset and Save Changes, which waits while a text is
@@ -240,7 +240,7 @@ glyph cache. The card shows if the restore fails.
   says a pasted token can make Discord sign its app out, and that the QR
   code is the safe way. After unlinking or signing out of the last account
   when it was a pasted token's (the core's `discord_session_kept`), the panel
-  says Yapfast forgot the login and that the app a pasted token came from is
+  says Icebreak forgot the login and that the app a pasted token came from is
   still signed in, until linking starts again. In the compact layout
   (`view/signin_compact.rs`) the screen is one scrolling column under the safe
   area, its buttons 48 points tall, and the token's field and Link come first:

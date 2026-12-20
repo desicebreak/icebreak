@@ -1,6 +1,6 @@
 # Code of Conduct
 
-Yapfast welcomes people of all backgrounds and experience levels. These rules
+Icebreak welcomes people of all backgrounds and experience levels. These rules
 apply in the project's issues, pull requests, and community spaces.
 
 ## How we work together

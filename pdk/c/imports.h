@@ -5,8 +5,8 @@
 //! the PDK's own sources do, which is also why these names are short and
 //! prefixed with `yf_import_` rather than looking like an API.
 
-#ifndef YAPFAST_IMPORTS_H
-#define YAPFAST_IMPORTS_H
+#ifndef ICEBREAK_IMPORTS_H
+#define ICEBREAK_IMPORTS_H
 
 #include <stddef.h>
 #include <stdint.h>

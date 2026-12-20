@@ -1,30 +1,30 @@
 #!/usr/bin/env python3
-"""Run Yapfast on a private Weston display and drive it, for screenshots and UI checks.
+"""Run Icebreak on a private Weston display and drive it, for screenshots and UI checks.
 
   scripts/ui-session start [--discord [--fake-args '--servers 3 --dms 50']]
                            [--size 1120x760] [--renderer software|gpu] [--tray]
                            [--cursor [SIZE]] [--desktop] [--profile fast|measure]
                            [--refresh 60]
                            [--bin PATH | --no-build]
-                           [-- YAPFAST_ARGS...]
+                           [-- ICEBREAK_ARGS...]
   scripts/ui-session do 'click X Y' 'type Hello' 'key enter' 'shot NAME' ...
-  scripts/ui-session relaunch [-- YAPFAST_ARGS...]   rebuild, then restart Yapfast
+  scripts/ui-session relaunch [-- ICEBREAK_ARGS...]   rebuild, then restart Icebreak
                                   on the same display, with these arguments added
                                   this once, such as -- --background
   scripts/ui-session status
   scripts/ui-session stop
 
-start builds Yapfast with the `fast` profile and runs a copy of it, so later
+start builds Icebreak with the `fast` profile and runs a copy of it, so later
 builds don't disturb it: with --discord against testing/fake_discord.ts, which
 it starts on a free port, and otherwise with --preview.
 --profile measure builds with the `measure` profile instead, the one
 measurements of memory and CPU are taken with. relaunch keeps the profile.
 The display is the window's size, so coordinates are window coordinates (but see --desktop).
 --tray also runs testing/tray_host.rs, a stand-in tray on the session's bus,
-which Yapfast's tray icon registers with; without it there is no tray.
+which Icebreak's tray icon registers with; without it there is no tray.
 --desktop runs Weston's desktop shell instead of its kiosk shell, which makes the
 window full screen: the window can then be moved, resized and maximized, as for
-Yapfast's own title bar on Linux. The display is then 240x160 larger than --size,
+Icebreak's own title bar on Linux. The display is then 240x160 larger than --size,
 for Weston's panel and room around the window, and coordinates are the display's.
 --cursor shows the pointer, 24 pixels tall unless SIZE says; without it
 screenshots and videos have none.
@@ -54,7 +54,7 @@ do commands, run in order; the first error stops the rest:
   keydown NAME|CODE | keyup NAME|CODE   holds a key down until keyup, as
       push to talk's key is held
   type TEXT (US layout letters, digits and common punctuation)
-  again [ARGS...]   starts Yapfast a second time on the same data folder (with
+  again [ARGS...]   starts Icebreak a second time on the same data folder (with
       the first one running, as a link or the menu does) and says how that
       start ended; with --discord, the first one takes it and it exits 0
   sleep SECONDS | pid
@@ -71,7 +71,7 @@ do commands, run in order; the first error stops the rest:
   theme ID   chooses a theme, such as yap, sakura or custom:1, as Appearance does
   window close|open|destroy|create|hide|show|trim|stats   acts on the window:
       close as its close button does (to the tray, or quit without one),
-      open as the tray's Open Yapfast; stats writes glibc's heap to yapfast.log
+      open as the tray's Open Icebreak; stats writes glibc's heap to icebreak.log
   tray activate [TOKEN [after]] | menu | click LABEL | icon NAME | off | on
       with --tray: clicks the icon (with an xdg-activation token sent before
       the click, or 5 ms after), prints or chooses its menu's items, saves
@@ -89,8 +89,8 @@ do commands, run in order; the first error stops the rest:
       tells how far a list moved on each repaint and which repaints missed
 Without arguments, do reads one command per line from standard input.
 
-Logs: .local/ui-session/{yapfast,fake,session,build,record}.log. Yapfast's PID is in
-.local/ui-session/yapfast.pid. Nothing reaches the desktop or a real account.
+Logs: .local/ui-session/{icebreak,fake,session,build,record}.log. Icebreak's PID is in
+.local/ui-session/icebreak.pid. Nothing reaches the desktop or a real account.
 """
 import argparse
 import json
@@ -125,12 +125,12 @@ def tail(path, lines=20):
         print('\n'.join(path.read_text(errors='replace').splitlines()[-lines:]), file=sys.stderr)
 
 
-def build(profile, yapfast=True, tray=False, record=False):
+def build(profile, icebreak=True, tray=False, record=False):
     # The hosts are a package of their own (testing/hosts), so this builds
-    # the same yapfast as a plain cargo build and scripts/check do.
+    # the same icebreak as a plain cargo build and scripts/check do.
     hosts = [*(['--bin', 'tray_host'] if tray else []), *(['--bin', 'record_host'] if record else [])]
-    targets = [*(['-p', 'yapfast', '--bin', 'yapfast'] if yapfast else []),
-               *(['-p', 'yapfast-test-hosts', *hosts] if hosts else [])]
+    targets = [*(['-p', 'icebreak', '--bin', 'icebreak'] if icebreak else []),
+               *(['-p', 'icebreak-test-hosts', *hosts] if hosts else [])]
     command = ['nix', 'develop', 'path:./nix', '--command', 'cargo', 'build', '--locked', '--profile', profile,
                *targets]
     print('Building:', shlex.join(command[4:]), flush=True)
@@ -140,7 +140,7 @@ def build(profile, yapfast=True, tray=False, record=False):
         tail(log, 40)
         raise SystemExit(f'The build failed; see {log.relative_to(ROOT)}')
     # Replace, never overwrite, so a running copy keeps its file.
-    built = [('yapfast', f'target/{profile}/yapfast')] if yapfast else []
+    built = [('icebreak', f'target/{profile}/icebreak')] if icebreak else []
     built += [('tray-host', f'target/{profile}/tray_host')] if tray else []
     built += [('record-host', f'target/{profile}/record_host')] if record else []
     for name, path in built:
@@ -201,32 +201,32 @@ def start(args):
         width, height = width + 240, height + 160
     if STATE.exists():
         for entry in STATE.iterdir():
-            if entry.name not in ('yapfast', 'tray-host', 'record-host', 'build.log', 'videos'):
+            if entry.name not in ('icebreak', 'tray-host', 'record-host', 'build.log', 'videos'):
                 shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
     STATE.mkdir(parents=True, exist_ok=True)
     if args.bin:
-        shutil.copy2(args.bin, STATE / 'yapfast')
+        shutil.copy2(args.bin, STATE / 'icebreak')
     if not (args.bin or args.no_build):
         build(args.profile, tray=args.tray, record=True)
     else:
         tray = args.tray and not (args.no_build and (STATE / 'tray-host').exists())
         record = not (args.no_build and (STATE / 'record-host').exists())
         if tray or record:
-            build(args.profile, yapfast=False, tray=tray, record=record)
-    if not (STATE / 'yapfast').exists():
-        raise SystemExit('No Yapfast binary yet; start without --no-build.')
-    yapfast_args = args.yapfast_args[1:] if args.yapfast_args[:1] == ['--'] else args.yapfast_args
-    if not args.discord and '--preview' not in yapfast_args:
-        yapfast_args = ['--preview', *yapfast_args]
+            build(args.profile, icebreak=False, tray=tray, record=record)
+    if not (STATE / 'icebreak').exists():
+        raise SystemExit('No Icebreak binary yet; start without --no-build.')
+    icebreak_args = args.icebreak_args[1:] if args.icebreak_args[:1] == ['--'] else args.icebreak_args
+    if not args.discord and '--preview' not in icebreak_args:
+        icebreak_args = ['--preview', *icebreak_args]
     SETTINGS.write_text(json.dumps({'discord': args.discord, 'profile': args.profile,
                                     'build': not (args.bin or args.no_build)}))
-    driver = ['python3', 'testing/ui_session.py', '--state', str(STATE), '--bin', str(STATE / 'yapfast'),
+    driver = ['python3', 'testing/ui_session.py', '--state', str(STATE), '--bin', str(STATE / 'icebreak'),
               '--size', args.size, '--renderer', args.renderer,
               *(['--discord', '--fake-args', args.fake_args] if args.discord else []),
               *(['--tray', str(STATE / 'tray-host')] if args.tray else []),
               '--record', str(STATE / 'record-host'),
-              *(['--cursor', str(args.cursor)] if args.cursor else []), '--', *yapfast_args]
-    display = (f'scripts/run-framework-isolated --audio --alsa-plugins "$YAPFAST_FRAMEWORK_ALSA_PLUGINS" '
+              *(['--cursor', str(args.cursor)] if args.cursor else []), '--', *icebreak_args]
+    display = (f'scripts/run-framework-isolated --audio --alsa-plugins "$ICEBREAK_FRAMEWORK_ALSA_PLUGINS" '
                f'--no-services {"" if args.desktop else "--kiosk "}--width {width} --height {height} '
                f'--refresh-rate {round(args.refresh * 1000)} --repaint-window {repaint_window(args.refresh)} '
                f'--compositor-log {shlex.quote(str(STATE / "weston.log"))} -- {shlex.join(driver)}')
@@ -238,12 +238,12 @@ def start(args):
     while not (STATE / 'ready').exists():
         if session.poll() is not None or time.monotonic() > deadline:
             tail(STATE / 'session.log')
-            tail(STATE / 'yapfast.log')
+            tail(STATE / 'icebreak.log')
             tail(STATE / 'fake.log')
             stop()
             raise SystemExit('The UI session did not start.')
         time.sleep(.2)
-    print(f'Yapfast is running on a private {width}x{height} display, PID {(STATE / "yapfast.pid").read_text().strip()}.')
+    print(f'Icebreak is running on a private {width}x{height} display, PID {(STATE / "icebreak.pid").read_text().strip()}.')
     print('Drive it with scripts/ui-session do; shots go to .local/ui-session/shots/, videos to videos/.')
 
 
@@ -253,7 +253,7 @@ def relaunch():
     settings = json.loads(SETTINGS.read_text())
     if settings['build']:
         build(settings.get('profile', 'fast'))
-    extra = args.yapfast_args[1:] if args.yapfast_args[:1] == ['--'] else args.yapfast_args
+    extra = args.icebreak_args[1:] if args.icebreak_args[:1] == ['--'] else args.icebreak_args
     send([' '.join(['relaunch', *extra])])
 
 
@@ -291,13 +291,13 @@ starting.add_argument('--refresh', type=refresh_rate, default=60.0, metavar='HZ'
 starting.add_argument('--cursor', type=int, nargs='?', const=24, metavar='SIZE',
                       help='show the pointer, this many pixels tall (24)')
 binary = starting.add_mutually_exclusive_group()
-binary.add_argument('--bin', type=Path, help='run this Yapfast binary instead of building')
+binary.add_argument('--bin', type=Path, help='run this Icebreak binary instead of building')
 binary.add_argument('--no-build', action='store_true', help='run the copy from the last start')
-starting.add_argument('yapfast_args', nargs=argparse.REMAINDER, help='after --, arguments for Yapfast')
+starting.add_argument('icebreak_args', nargs=argparse.REMAINDER, help='after --, arguments for Icebreak')
 doing = actions.add_parser('do')
 doing.add_argument('commands', nargs='*')
-actions.add_parser('relaunch').add_argument('yapfast_args', nargs=argparse.REMAINDER,
-                                            help='after --, arguments for Yapfast this once')
+actions.add_parser('relaunch').add_argument('icebreak_args', nargs=argparse.REMAINDER,
+                                            help='after --, arguments for Icebreak this once')
 actions.add_parser('status')
 actions.add_parser('stop')
 args = parser.parse_args()
@@ -310,6 +310,6 @@ elif args.action == 'relaunch':
     relaunch()
 elif args.action == 'status':
     pid = running()
-    print(f'Running; Yapfast PID {(STATE / "yapfast.pid").read_text().strip()}.' if pid else 'Not running.')
+    print(f'Running; Icebreak PID {(STATE / "icebreak.pid").read_text().strip()}.' if pid else 'Not running.')
 else:
     stop()

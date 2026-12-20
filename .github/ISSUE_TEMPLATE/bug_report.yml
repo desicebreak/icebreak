@@ -1,37 +1,37 @@
 name: Bug report
-description: Tell us what's broken in Yapfast.
+description: Tell us what's broken in Icebreak.
 title: "[Bug]: "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for helping make Yapfast better!
+        Thanks for helping make Icebreak better!
 
         > [!TIP]
-        > Pick **Support** for help getting set up or using Yapfast, or **Performance** if it feels slow.
+        > Pick **Support** for help getting set up or using Icebreak, or **Performance** if it feels slow.
 
         > [!CAUTION]
-        > Keep tokens, passwords, and private messages out of public issues and attachments. Use [Security Advisories](https://github.com/yapfast/yapfast/security/advisories) to report a possible vulnerability privately.
+        > Keep tokens, passwords, and private messages out of public issues and attachments. Use [Security Advisories](https://github.com/desicebreak/icebreak/security/advisories) to report a possible vulnerability privately.
   - type: input
     id: version
     attributes:
-      label: Yapfast version
-      description: Copy it from **Settings → About → Copy version** or run `yapfast --version`. If you built Yapfast yourself, add the commit.
+      label: Icebreak version
+      description: Copy it from **Settings → About → Copy version** or run `icebreak --version`. If you built Icebreak yourself, add the commit.
     validations:
       required: true
   - type: textarea
     id: system
     attributes:
       label: System and installation
-      description: Share your OS and version, CPU type (x64 or ARM64), and how you got Yapfast (installer, ZIP, AppImage, Arch package, Nix, or source). On Linux, mention Wayland or X11 if you know.
+      description: Share your OS and version, CPU type (x64 or ARM64), and how you got Icebreak (installer, ZIP, AppImage, Arch package, Nix, or source). On Linux, mention Wayland or X11 if you know.
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
       label: Steps to reproduce
-      description: Walk us through it from opening Yapfast. Does it happen every time?
+      description: Walk us through it from opening Icebreak. Does it happen every time?
       placeholder: |
         1. Open ...
         2. Select ...

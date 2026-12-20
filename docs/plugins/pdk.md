@@ -41,7 +41,7 @@ standalone plugin with its manifest, `/hello` handler, PDK and build scripts:
 
 ```sh
 cargo install cargo-generate --version 0.26.1 --locked
-cargo generate --git https://github.com/yapfast/yapfast.git pdk
+cargo generate --git https://github.com/desicebreak/icebreak.git pdk
 ```
 
 The prompt asks which language to use, in recommendation order:
@@ -56,8 +56,8 @@ The prompt asks which language to use, in recommendation order:
 5. **Zig** — no runtime, with its default 1 MiB stack.
 
 Choose a name and a reverse-DNS plugin id at the other prompts. The generator
-copies the selected language's PDK and starter from the same Yapfast revision.
-The project builds independently of Yapfast. The first build can still fetch
+copies the selected language's PDK and starter from the same Icebreak revision.
+The project builds independently of Icebreak. The first build can still fetch
 dependencies from the language's package manager.
 
 Run the build script under `<language>/template/` from the generated project
@@ -69,7 +69,7 @@ install, commit the module at the path listed in the manifest.
 For a non-interactive start, give the language and id explicitly, for example:
 
 ```sh
-cargo generate --git https://github.com/yapfast/yapfast.git pdk \
+cargo generate --git https://github.com/desicebreak/icebreak.git pdk \
   --name my-plugin --define language=assemblyscript \
   --define plugin_id=com.example.my-plugin --no-workspace
 ```
@@ -84,24 +84,24 @@ copying them across. Keep your manifest and the files you edited under
 ## The manifest, checked as you type
 
 To catch misspelled keys as you type, configure your editor to validate
-`yapfast-plugin.json` against
-[`schemas/yapfast-plugin.schema.json`](../../schemas/yapfast-plugin.schema.json).
+`icebreak-plugin.json` against
+[`schemas/icebreak-plugin.schema.json`](../../schemas/icebreak-plugin.schema.json).
 You can also put the schema's raw URL in the manifest's `"$schema"` field.
-Yapfast ignores that field.
+Icebreak ignores that field.
 
 The parser's own rules that are not about one field's shape — a plugin that
 depends on itself, two settings with one key, `min` above `max` — stay with
-Yapfast, and the schema says so in its `$comment`.
+Icebreak, and the schema says so in its `$comment`.
 
 ## Rust
 
-The generated Rust plugin depends on [`yapfast-pdk`](../../pdk/rust) by
+The generated Rust plugin depends on [`icebreak-pdk`](../../pdk/rust) by
 relative path. Its sources live in `rust/src/` alongside the plugin in
-`rust/template/`. No registry publication or Yapfast checkout is required.
+`rust/template/`. No registry publication or Icebreak checkout is required.
 It uses `extism-pdk`, with Extism's own HTTP
 and MessagePack support off, since neither is part of this ABI and both would be
 carried in the module. The crate's own floor is Rust 1.85, below the app's, so a
-plugin author isn't forced onto Yapfast's toolchain.
+plugin author isn't forced onto Icebreak's toolchain.
 
 Underneath the crate is the guest ABI described in [the ABI](abi.md): five
 exports, two imports, and JSON written by the crate and not by you. The four the
@@ -113,7 +113,7 @@ answers one of the other four writes that export by hand.
 ## Starting from an example
 
 [`pdk/rust/examples/shout`](../../pdk/rust/examples/shout) is a whole plugin in
-two files: `yapfast-plugin.json`, which is [the manifest](manifest.md), and
+two files: `icebreak-plugin.json`, which is [the manifest](manifest.md), and
 `src/lib.rs`. It adds `/shout`, which sends the person's text in capitals, and it
 is the smallest thing that does something useful.
 
@@ -124,14 +124,14 @@ Its `Cargo.toml` is a crate that produces a WebAssembly module and nothing else:
 crate-type = ["cdylib"]
 
 [dependencies]
-yapfast-pdk = { path = "../.." }
+icebreak-pdk = { path = "../.." }
 
 [workspace]
 ```
 
 `crate-type = ["cdylib"]` is what makes a module out of the crate. The empty
 `[workspace]` keeps a plugin out of whatever workspace it is dropped into: a
-plugin is not built by Yapfast, and building one must not need Yapfast's
+plugin is not built by Icebreak, and building one must not need Icebreak's
 toolchain.
 
 ```sh
@@ -158,7 +158,7 @@ answer, waiting through the red first-use dialog on its first run.
 ## A plugin end to end
 
 ```rust
-use yapfast_pdk::prelude::*;
+use icebreak_pdk::prelude::*;
 
 /// A plugin is one type, created once per instance.
 #[derive(Default)]
@@ -177,18 +177,18 @@ impl Plugin for Shout {
     }
 }
 
-// Exports the functions Yapfast calls; the handlers not written above do nothing.
-yapfast_plugin!(Shout);
+// Exports the functions Icebreak calls; the handlers not written above do nothing.
+icebreak_plugin!(Shout);
 ```
 
 Reading it in order: what the person typed arrives as a `Command`, whose options
 are the ones the manifest declared, so `text` is a string that is there.
-`call::ok` asks Yapfast to send, which is a host call with an answer, and it
+`call::ok` asks Icebreak to send, which is a host call with an answer, and it
 fails if the answer isn't an `ok` — a refusal, a method this build doesn't have,
 or a failure all become an error with a sentence in it. `Reply::None` says there
 is nothing else to show, since the send is the visible result.
 
-`yapfast_plugin!` writes the guest's five exports once, and the handlers you
+`icebreak_plugin!` writes the guest's five exports once, and the handlers you
 don't implement are generated as no-ops, which is why a plugin that only adds a
 command never writes a hook. Of the five exports the interface's half adds, only
 `yf_input` has a handler in the crate — it arrives at `Plugin::input`, with the
@@ -218,7 +218,7 @@ changes one field copies the rest from what it was given.
 
 ## Host calls
 
-A plugin acts by asking Yapfast. Each group has a module, and each method a typed
+A plugin acts by asking Icebreak. Each group has a module, and each method a typed
 wrapper:
 
 | Module | Does |
@@ -227,7 +227,7 @@ wrapper:
 | `settings` | `get`: one of the settings the manifest declares, as the person set it |
 | `http` | `fetch`: one request through the network gate |
 | `timers` | `after`, `every`, `cancel`: wake me later |
-| `app` | `version`, `version_string`: what Yapfast this is |
+| `app` | `version`, `version_string`: what Icebreak this is |
 | `log` | `error`, `warn`, `info`: lines in the plugin's own ring, shown on its page |
 | `account` | `attach`, `set_activity`, `clear_activity`, `set_profile`, `search`, `drafts`, `sessions`, `affinities`, `server_affinities`, and `account::spotify`'s `now`, `play`, `pause`, `next`, `previous`, `seek`, `volume`, `shuffle`, `repeat`: each answered later, as a [`Pending`](#a-call-that-answers-later) ([the account's own calls](abi.md#the-accounts-own-calls)) |
 | `uploads` | `read`, `read_all`, `write` and `finish`, the bytes of the file an `attachment_pre_upload` hook is about, with `HookOutcome::hold` to keep it and `HttpRequest::with_upload` to send it to a host of the plugin's own, streamed from disk ([a file's bytes](abi.md#a-files-bytes)) |
@@ -242,7 +242,7 @@ what arrives is the `topic` handler.
 
 A method newer than the crate you depend on is still reachable with `call::send`
 and a method name, and answers `unsupported` rather than failing to link, which
-is how a plugin checks whether a Yapfast has something before relying on it.
+is how a plugin checks whether an Icebreak has something before relying on it.
 
 ### A call that answers later
 
@@ -252,12 +252,12 @@ nothing needs caching at activation. The ones that wait on the network, a
 person or another plugin may not: an HTTP request, because the person may have
 to allow the host first, anything that waits on a dialog, `plugin.call`, and the
 account's own calls. Those answer `pending` with a tag, and the helper calls
-the plugin again when the answer arrives. A plain read that Yapfast couldn't
+the plugin again when the answer arrives. A plain read that Icebreak couldn't
 answer within the call's deadline is `pending` too, rare as that is; `call::ok`
 returns it as an error saying so, which a plugin may treat as "try again".
 
 ```rust
-use yapfast_pdk::prelude::*;
+use icebreak_pdk::prelude::*;
 
 #[derive(Default)]
 struct Weather {
@@ -298,7 +298,7 @@ worker is free, and the answer arrives in the next batch.
 
 ## The eviction contract
 
-**An instance may vanish between any two calls.** Yapfast evicts idle instances
+**An instance may vanish between any two calls.** Icebreak evicts idle instances
 after five minutes, at once when the window closes to the tray, and when its
 memory budget is full, and an instance that hit its page limit is discarded
 because WebAssembly memory can't shrink. Nothing tells a plugin it is about to
@@ -420,7 +420,7 @@ the ones it leaves out do nothing, and the JSON is never written by hand.
 
 ```c
 // pdk/c/examples/shout/shout.c
-void yapfast_command(yf_str invocation, yf_buf *answer) {
+void icebreak_command(yf_str invocation, yf_buf *answer) {
     yf_str text;
     if (!yf_path(invocation, YF_STR("options.text"), &text)) {
         yf_failed(answer, YF_STR("say what to shout"));

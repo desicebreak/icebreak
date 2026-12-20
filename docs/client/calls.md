@@ -1,6 +1,6 @@
 # Calls
 
-The call's views and what they do are in `crates/yapfast-rune/src/view/call/`.
+The call's views and what they do are in `crates/icebreak-rune/src/view/call/`.
 
 - A voice channel this account isn't in shows its name, who is there and
   Join voice (Switch voice channel while in another call), or why it can't
@@ -13,7 +13,7 @@ The call's views and what they do are in `crates/yapfast-rune/src/view/call/`.
   edge (Hide Members) hides the strip under it, so its cameras stop
   decoding and the large tile fills the stage's height; the pill then sits
   just over the controls (Show Members) to bring it back. Each voice
-  channel keeps its choice while Yapfast runs, through leaving and joining
+  channel keeps its choice while Icebreak runs, through leaving and joining
   again, as Discord's client keeps it. The stage takes the height left
   between the line over it and the controls, laid out where it is drawn, so a banner over the call (the preview's line, a notice)
   never pushes the tiles under the controls; Everyone fits while
@@ -59,7 +59,7 @@ The call's views and what they do are in `crates/yapfast-rune/src/view/call/`.
   large that pops out isn't large any more. Under the pointer it has a
   stream's zoom controls (its own zoom, the wheel and a drag as on the
   stage), Stay On Top (Remove From Top while it is), and Return to
-  Yapfast, which closes it. A right click opens the same menu on the card
+  Icebreak, which closes it. A right click opens the same menu on the card
   without Pop Out. A stream popped out that isn't watched is watched,
   beside any others, and one stopped elsewhere offers Watch Stream in the
   window. Someone sharing without a camera keeps their own tile, with
@@ -131,7 +131,7 @@ The call's views and what they do are in `crates/yapfast-rune/src/view/call/`.
   pointer and starred as a favourite.
 - Right-click a participant to adjust User volume or mute their voice.
   Disable Video replaces their camera with their avatar and leaves their
-  screen share alone. Yapfast remembers this choice per person across
+  screen share alone. Icebreak remembers this choice per person across
   restarts. On Discord it requests zero camera quality. On Matrix it asks
   LiveKit to pause camera delivery and keeps the subscription for quick resume.
   In a Discord server, Profile and Message come first. Mute Soundboard
@@ -143,7 +143,7 @@ The call's views and what they do are in `crates/yapfast-rune/src/view/call/`.
   stream puts Stream volume first, then User volume for their voice.
   Each slider sits above
   its mute control in the same menu, including in pop-outs. Mute Stream
-  appears while watching and affects only that stream. Yapfast remembers
+  appears while watching and affects only that stream. Icebreak remembers
   mutes and volumes per person. Both sliders run from 0% to 400% with
   100% in the middle. Drag a slider to hear changes and release
   to save, or select it with Up or Down and adjust with Left or Right.
@@ -153,7 +153,7 @@ The call's views and what they do are in `crates/yapfast-rune/src/view/call/`.
   kind last used, leave; with Voice & video's switch on (`dock_people`, off
   by default), who else is in the call, up to eight rows then "and N more",
   each a click from their card and a right click from their voice menu
-  (Yapfast's own list, not Discord's; see `docs/discord/voice.md`);
+  (Icebreak's own list, not Discord's; see `docs/discord/voice.md`);
   while sharing its state with a stop; the soundboard, camera and Go Live
   buttons; an error with Dismiss. In a narrow sidebar the connection's
   status ends in an ellipsis so the full call time stays visible.
@@ -202,9 +202,9 @@ The call's views and what they do are in `crates/yapfast-rune/src/view/call/`.
 - Sounds play as the core says (joining, leaving, muting, someone
   streaming), and a DM's call rings while it's incoming. Push to talk's
   sounds are the window's own: it hears the key through
-  `yapfast_core::push_to_talk::changes` only during a push-to-talk call.
+  `icebreak_core::push_to_talk::changes` only during a push-to-talk call.
 - Push to talk and the other keybinds (the root `src/keybinds/`,
-  started by `crates/yapfast-rune/src/keybinds/`, which runs with Settings closed): the
+  started by `crates/icebreak-rune/src/keybinds/`, which runs with Settings closed): the
   keybinds kept in `layout.json` are watched through the
   desktop portal's global shortcuts, X11, or `handy-keys` on Windows and macOS, beside the
   window. In a call, unmuted, the last key of a push to talk keybind
@@ -213,7 +213,7 @@ The call's views and what they do are in `crates/yapfast-rune/src/view/call/`.
 
 ## Files
 
-`crates/yapfast-rune/src/view/call/` draws the call; `area/calls.rs` holds
+`crates/icebreak-rune/src/view/call/` draws the call; `area/calls.rs` holds
 its state (`Ui`) and the hooks the window calls: `escape` (a popup closes
 with Escape, the person menu and the share-side list first), `sync` (the
 dock's clock, the incoming ring and its pulse, the share listing and its
@@ -240,7 +240,7 @@ previews, the connection card's stats, the input meter) and `overlays`.
   (`Tx::open_shared_window`) keyed `popout/own`, `popout/stream/{id}` or
   `popout/person/{id}`, whose view reads the same `Window` as the main one, so
   it follows the call's frames with no copy. It has the picture, Return to
-  Yapfast (closes it) and Stay On Top / Remove From Top (the window's level,
+  Icebreak (closes it) and Stay On Top / Remove From Top (the window's level,
   `WindowHandle::set_always_on_top`). Closing it, however, returns the tile
   to the stage (`on_close`), and the call ending closes it.
 - `corner.rs` is the call while it isn't on screen: the stream watched, this

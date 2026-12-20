@@ -5,9 +5,9 @@
 //! the host, and say what the person should see.
 
 const std = @import("std");
-const yf = @import("yapfast");
+const yf = @import("icebreak");
 
-// The five exports Yapfast calls.
+// The five exports Icebreak calls.
 comptime {
     yf.exports();
 }
@@ -17,7 +17,7 @@ comptime {
 var shouted: [1024]u8 = undefined;
 var send_payload: [1200]u8 = undefined;
 
-/// The command the manifest declares. Yapfast checked `text` against the
+/// The command the manifest declares. Icebreak checked `text` against the
 /// manifest before calling, so it is a string and it is there.
 pub fn command(invocation: []const u8) ?[]const u8 {
     const parsed = yf.parse(std.json.Value, invocation) orelse return "\"none\"";
@@ -52,5 +52,5 @@ pub fn command(invocation: []const u8) ?[]const u8 {
     {
         return "\"none\"";
     }
-    return "{\"failed\":{\"message\":\"Yapfast wouldn't send that\"}}";
+    return "{\"failed\":{\"message\":\"Icebreak wouldn't send that\"}}";
 }

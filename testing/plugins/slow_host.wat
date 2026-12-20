@@ -1,4 +1,4 @@
-;; A plugin whose event handler asks Yapfast something, for the path where the
+;; A plugin whose event handler asks Icebreak something, for the path where the
 ;; answer is not ready yet. `yf_event` calls `yf_call` with an `http.fetch`,
 ;; which the parent's network gate answers later: the helper forwards the call
 ;; as a FromHelper::Call frame, the parent answers with a Return, and the answer

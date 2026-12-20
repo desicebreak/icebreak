@@ -69,16 +69,16 @@ def main():
         )
     )
     version = next(
-        package["version"] for package in metadata["packages"] if package["name"] == "yapfast"
+        package["version"] for package in metadata["packages"] if package["name"] == "icebreak"
     )
     webrtc = Path(os.environ["LK_CUSTOM_WEBRTC"])
     output = args.output or ROOT / "target/dist/linux"
     output.mkdir(parents=True, exist_ok=True)
-    base = f"Yapfast-{version}"
+    base = f"Icebreak-{version}"
     image = output / f"{base}-{arch}.AppImage"
     source_path = output / f"{base}-source.zip"
     build = json.loads((parts / "build.json").read_text())
-    with tempfile.TemporaryDirectory(prefix="yapfast-linux-package-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="icebreak-linux-package-") as temporary:
         temporary = Path(temporary)
         rtc = source_snapshot(metadata, base, temporary, source_path)
         if rtc:
@@ -91,7 +91,7 @@ def main():
             *(path for path in appdir.rglob("*") if path.is_dir() and not path.is_symlink()),
         ]:
             directory.chmod(0o755)
-        executable = appdir / "usr/bin/yapfast"
+        executable = appdir / "usr/bin/icebreak"
         with (
             executable.open("rb") as stream,
             mmap(stream.fileno(), 0, access=ACCESS_READ) as contents,
@@ -101,14 +101,14 @@ def main():
                     f"{executable} names {Path.home()}; it should come from the Nix build"
                 )
 
-        doc = appdir / "usr/share/doc/yapfast"
+        doc = appdir / "usr/share/doc/icebreak"
         doc.mkdir(parents=True)
         shutil.copy2(ROOT / "LICENSE", doc / "LICENSE")
         (doc / "SOURCE.txt").write_text(
-            f"The source code of this build of Yapfast {version} is published with it:\n\n"
-            f"  https://github.com/yapfast/yapfast/releases/tag/v{version}\n"
+            f"The source code of this build of Icebreak {version} is published with it:\n\n"
+            f"  https://github.com/desicebreak/icebreak/releases/tag/v{version}\n"
             f"  {source_path.name}, SHA-256 in BUILD.json\n\n"
-            "and in the repository, https://github.com/yapfast/yapfast. The licenses folder\n"
+            "and in the repository, https://github.com/desicebreak/icebreak. The licenses folder\n"
             "holds every dependency's own license and notices.\n",
             encoding="utf-8",
         )
@@ -124,7 +124,7 @@ def main():
             "cargo_features": " ".join(FEATURES),
             "built_by": f"nix build {APPDIR}",
             "nixpkgs_revision": lock["rev"],
-            "ui_framework": "Rune, at the revision in crates/yapfast-rune/Cargo.toml",
+            "ui_framework": "Rune, at the revision in crates/icebreak-rune/Cargo.toml",
             "renderer_default": "gpu, with the CPU painter where none starts",
             "renderers": "gpu, cpu (Settings: Render with the GPU)",
             "cargo_lock_sha256": digest(ROOT / "Cargo.lock"),

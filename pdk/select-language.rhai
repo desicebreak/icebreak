@@ -7,7 +7,7 @@ for folder in ["assemblyscript", "tinygo", "rust", "c", "zig"] {
 }
 for path in ["examples", "README.md", ".gitignore", "target", "Cargo.lock",
              "node_modules", "build", "template/README.md", "template/.gitignore",
-             "template/yapfast-plugin.json", "template/plugin.wasm", "template/target",
+             "template/icebreak-plugin.json", "template/plugin.wasm", "template/target",
              "template/Cargo.lock", "template/.zig-cache"] {
     file::delete(language + "/" + path);
 }

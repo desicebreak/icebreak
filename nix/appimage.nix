@@ -8,9 +8,9 @@
 # libraries every desktop has, and loads the GPU, display, audio and screen
 # capture ones at runtime. The glibc it was built against sets the oldest
 # distribution it runs on.
-{ pkgs, yapfast }:
+{ pkgs, icebreak }:
 let
-  id = "io.github.yapfast.Yapfast";
+  id = "io.github.desicebreak.Icebreak";
   native = import ./native.nix { inherit pkgs; };
   arch = pkgs.stdenv.hostPlatform.parsed.cpu.name;
   interpreter = {
@@ -38,7 +38,7 @@ let
     }.${arch};
   };
   # Where AppImageUpdate and the AppImage managers look for a newer release.
-  updateInformation = "gh-releases-zsync|yapfast|yapfast|latest|Yapfast-*-${arch}.AppImage.zsync";
+  updateInformation = "gh-releases-zsync|desicebreak|icebreak|latest|Icebreak-*-${arch}.AppImage.zsync";
   # What scripts/package-linux.py adds to the release's BUILD.json.
   build = builtins.toJSON {
     glibc_floor = glibcFloor;
@@ -49,9 +49,9 @@ let
     update_information = updateInformation;
   };
 in
-pkgs.runCommand "yapfast-appdir-${yapfast.version}" {
+pkgs.runCommand "icebreak-appdir-${icebreak.version}" {
   nativeBuildInputs = with pkgs; [ patchelf binutils librsvg ];
-  inherit (yapfast) version;
+  inherit (icebreak) version;
   inherit updateInformation build;
 } ''
   appdir="$out/AppDir"
@@ -59,36 +59,36 @@ pkgs.runCommand "yapfast-appdir-${yapfast.version}" {
   printf '%s\n' "$build" > "$out/build.json"
   mkdir -p "$appdir/usr/bin"
   # wrapProgram's wrapper sets Nix's library path; the binary itself is beside it.
-  cp ${yapfast}/bin/.yapfast-wrapped "$appdir/usr/bin/yapfast"
+  cp ${icebreak}/bin/.icebreak-wrapped "$appdir/usr/bin/icebreak"
   # The plugin system's helper: an AppDir with only the app has the feature and
   # no way to run a plugin.
-  cp ${yapfast}/bin/.yapfast-plugins-wrapped "$appdir/usr/bin/yapfast-plugins"
-  chmod u+w "$appdir/usr/bin/yapfast" "$appdir/usr/bin/yapfast-plugins"
-  patchelf --set-interpreter ${interpreter} --remove-rpath "$appdir/usr/bin/yapfast" "$appdir/usr/bin/yapfast-plugins"
+  cp ${icebreak}/bin/.icebreak-plugins-wrapped "$appdir/usr/bin/icebreak-plugins"
+  chmod u+w "$appdir/usr/bin/icebreak" "$appdir/usr/bin/icebreak-plugins"
+  patchelf --set-interpreter ${interpreter} --remove-rpath "$appdir/usr/bin/icebreak" "$appdir/usr/bin/icebreak-plugins"
 
-  needed=$(readelf -d "$appdir/usr/bin/yapfast" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p')
+  needed=$(readelf -d "$appdir/usr/bin/icebreak" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p')
   for library in $needed; do
     case " ${toString hostLibraries} " in
       *" $library "*) ;;
-      *) echo "yapfast links $library, which not every distribution has; bundle it or load it at runtime" >&2; exit 1 ;;
+      *) echo "icebreak links $library, which not every distribution has; bundle it or load it at runtime" >&2; exit 1 ;;
     esac
   done
   newest() {
-    readelf -V "$appdir/usr/bin/yapfast" | grep -o "Name: $1_[0-9.]*" | sed "s/Name: $1_//" | sort -uV | tail -1
+    readelf -V "$appdir/usr/bin/icebreak" | grep -o "Name: $1_[0-9.]*" | sed "s/Name: $1_//" | sort -uV | tail -1
   }
   for pair in GLIBC:${glibcFloor} GLIBCXX:${libstdcxxFloor}; do
     name=''${pair%%:*} floor=''${pair#*:} asked=$(newest "''${pair%%:*}")
     if [ "$(printf '%s\n' "$asked" "$floor" | sort -V | tail -1)" != "$floor" ]; then
-      echo "yapfast asks for $name $asked, newer than the $floor the AppImage promises" >&2
-      readelf --dyn-syms --wide "$appdir/usr/bin/yapfast" | grep -F "@''${name}_$asked " >&2
+      echo "icebreak asks for $name $asked, newer than the $floor the AppImage promises" >&2
+      readelf --dyn-syms --wide "$appdir/usr/bin/icebreak" | grep -F "@''${name}_$asked " >&2
       exit 1
     fi
   done
 
-  share=${yapfast}/share
+  share=${icebreak}/share
   cp -r "$share" "$appdir/usr/share"
   chmod -R u+w "$appdir/usr/share"
-  ln -s usr/bin/yapfast "$appdir/AppRun"
+  ln -s usr/bin/icebreak "$appdir/AppRun"
   ln -s usr/share/applications/${id}.desktop "$appdir/${id}.desktop"
   ln -s usr/share/icons/hicolor/scalable/apps/${id}.svg "$appdir/${id}.svg"
   # File managers show .DirIcon as the AppImage's thumbnail, and want a PNG.

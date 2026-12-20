@@ -1,6 +1,6 @@
 # Ping
 
-The first Yapfast plugin: one command, no capability, and nothing but an answer.
+The first Icebreak plugin: one command, no capability, and nothing but an answer.
 What it answers is its one setting, `reply` (`pong` unless changed), read with
 `settings::get` inside the command: a plain read is answered while the
 plugin's function runs, so nothing is cached at activation.
@@ -8,11 +8,11 @@ plugin's function runs, so nothing is cached at activation.
 ```sh
 # Run from this folder. The prefixes keep this machine's paths out of the
 # module: the panic locations a dependency carries name /cargo/registry and
-# /yapfast instead of a home directory or a scoop folder.
+# /icebreak instead of a home directory or a scoop folder.
 REPO=$(cd ../.. && pwd)
 RUSTFLAGS="--remap-path-prefix=$HOME/.cargo/registry/src=/cargo/registry/src \
   --remap-path-prefix=$HOME/.cargo/git/checkouts=/cargo/git \
-  --remap-path-prefix=$REPO=/yapfast" \
+  --remap-path-prefix=$REPO=/icebreak" \
   cargo build --locked --release --target wasm32-unknown-unknown
 cp target/wasm32-unknown-unknown/release/ping.wasm plugin.wasm
 strings plugin.wasm | grep -iE '/home|/users|scoop' && echo "a local path is in the module"
@@ -22,14 +22,14 @@ strings plugin.wasm | grep -iE '/home|/users|scoop' && echo "a local path is in 
 On Windows, `$HOME/.cargo` is `%USERPROFILE%\.cargo` (or scoop's
 `CARGO_HOME`), and that is the prefix to remap.
 
-`plugin.wasm` beside `yapfast-plugin.json` is what an install copies into the
+`plugin.wasm` beside `icebreak-plugin.json` is what an install copies into the
 store. With the feature on, put this folder in the data directory's plugin store
 and enable `com.example.ping`; the helper is started by the first `/ping` and
 exits when the last instance goes.
 
 ## The module, and what keeps it current
 
-Building a plugin needs a WebAssembly toolchain, and Yapfast's build has none:
+Building a plugin needs a WebAssembly toolchain, and Icebreak's build has none:
 the repository builds the app, not the plugins in it. So `plugin.wasm` is
 committed beside its manifest and nothing compiles it, and what keeps it from
 silently going stale is `plugin.wasm.sha256`, a `sha256sum -c` file (from the
@@ -77,7 +77,7 @@ scope of what a plugin can do here today:
 
 ## The context-menu declaration
 
-`yapfast-plugin.json` carries a `menus` entry:
+`icebreak-plugin.json` carries a `menus` entry:
 
 ```json
 { "target": "message", "label": "Ping this message", "action": "ping-message" }
@@ -87,7 +87,7 @@ That is the shape the API is built around, and it is deliberately a manifest
 field rather than code: the interface can show the row without loading any
 WebAssembly, which is what keeps the helper process out of every menu that has
 one row in it. The row is drawn — `MenuDecl` is read where the manifest is
-(`crates/yapfast-core/src/plugins.rs`) and becomes the interface's own menu row,
+(`crates/icebreak-core/src/plugins.rs`) and becomes the interface's own menu row,
 and a click on it is dispatched as `Input::Menu` with this plugin's id and the
 row's action (`src/ui/plugins.rs`).
 

@@ -6,7 +6,7 @@ folder you choose. Picking one sends it in the conversation you are in.
 | Piece | Where it comes from |
 | --- | --- |
 | The folder | `fs.folder` with `"files": { "write": false }`: the person picks it in the system's folder picker the first time, and the plugin sees nothing else |
-| The grid | `fs.list` of the folder, then `fs.thumbnail` for each picture in view, 128 px, decoded by Yapfast off every thread a person waits on and capped at a 32 MiB source |
+| The grid | `fs.list` of the folder, then `fs.thumbnail` for each picture in view, 128 px, decoded by Icebreak off every thread a person waits on and capped at a 32 MiB source |
 | The tab | the `picker.tab` slot, which the interface branch adds to the picker; until it is merged, `ui.set_slot { "slot": "picker.tab" }` answers `{ "drawn": false }` and the plugin falls back to its command |
 | Sending | `messages.send { room, body: "", files: ["holiday/beach.jpg"] }` with `messages.attach`, behind the click on the tile |
 

@@ -154,10 +154,10 @@ jobs:
       # dependencies. Check the standalone core on the shorter Clippy job.
       - name: Clippy for the standalone plugin core
         if: matrix.name == 'clippy'
-        run: cargo clippy --locked --profile fast --all-targets -p yapfast-core --no-default-features --features plugins -- -D warnings
+        run: cargo clippy --locked --profile fast --all-targets -p icebreak-core --no-default-features --features plugins -- -D warnings
       - name: Link standalone core tests
         if: matrix.name == 'clippy'
-        run: cargo test --locked --profile fast -p yapfast-core --no-default-features --features plugins --no-run
+        run: cargo test --locked --profile fast -p icebreak-core --no-default-features --features plugins --no-run
       # The tests job then runs the Discord tests against the fake Discord
       # (testing/fake_discord.ts), on top of the build above.
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -175,7 +175,7 @@ jobs:
         if: matrix.name == 'tests'
         run: |
           cargo build --locked --profile fast --workspace
-          target/fast/yapfast --smoke-test
+          target/fast/icebreak --smoke-test
       # Only main writes the cache; PRs just read it. Each run saves a new
       # entry and GitHub drops the oldest past the repo's 10 GB.
       - name: trim the kache store to max-size and stop writing to it

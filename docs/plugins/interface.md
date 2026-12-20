@@ -2,7 +2,7 @@
 
 Plugins are behind the `plugins` Cargo feature, which is on by default, so a
 plain build carries them. This document is the interface's side of the system:
-reading and checking what a plugin's manifest changes in Yapfast's own
+reading and checking what a plugin's manifest changes in Icebreak's own
 interface, and what a running plugin draws in it
 ([`settings.md`](settings.md) is the Plugins page).
 
@@ -10,7 +10,7 @@ interface, and what a running plugin draws in it
 
 Installing a plugin from a repository is what ships: Settings → Plugins has a
 marketplace and *Add from URL*, the page's request turns into
-`yapfast-plugins fetch`, which is the helper's other subcommand, and what it
+`icebreak-plugins fetch`, which is the helper's other subcommand, and what it
 reads is reviewed, installed and then turned on from the Installed list
 ([the marketplace](marketplace.md)). The Advanced tab also installs a local
 plugin from its `.wasm` file through the system's file picker, or loads a local
@@ -23,22 +23,22 @@ and installs, checked when a status arrives, so a plugin going idle reads no
 manifest), reads the enabled manifests from the store, and builds their colours,
 parts, buttons and names again. What the plugins still on drew stays drawn.
 
-For trying a manifest without installing it, `YAPFAST_PLUGINS_DIR` names a
+For trying a manifest without installing it, `ICEBREAK_PLUGINS_DIR` names a
 folder that a build with plugins reads beside the store's plugins, ahead of
 them: one subfolder each, with its
-`yapfast-plugin.json`, in the order of the subfolders' names, which is the order
+`icebreak-plugin.json`, in the order of the subfolders' names, which is the order
 their changes win in. Nothing of it is installed and no module of it runs, so it
-is the loop for trying a manifest's changes of Yapfast's own interface, and a
+is the loop for trying a manifest's changes of Icebreak's own interface, and a
 `slots.json` beside the manifest for trying what a plugin would draw. A manifest
 that can't be used is skipped and logged, and so is each change refused; run
-with `YAPFAST_LOG=info` to see them.
+with `ICEBREAK_LOG=info` to see them.
 [`testing/plugins`](../../testing/plugins) has examples:
 
 ```sh
-YAPFAST_PLUGINS_DIR=testing/plugins cargo run --profile fast -- --preview
+ICEBREAK_PLUGINS_DIR=testing/plugins cargo run --profile fast -- --preview
 ```
 
-`yapfast --no-plugins` starts in safe mode: no plugin's changes apply, and
+`icebreak --no-plugins` starts in safe mode: no plugin's changes apply, and
 which plugins are enabled stays as it was. It's the way back from an
 interface a plugin made unusable. A restart, such as after the GPU fails,
 keeps it.
@@ -47,21 +47,21 @@ keeps it.
 
 The window draws what a plugin puts in its slots, its settings page,
 toasts, dialogs and overlay, and Settings → Plugins
-([In the window](#in-the-window), `crates/yapfast-rune/src/plugins/`). The
+([In the window](#in-the-window), `crates/icebreak-rune/src/plugins/`). The
 manifest's menu rows, rail items, header buttons and `ui` changes (colours,
 hidden and replaced parts, relabelled and moved menu rows, sizes) are read,
 checked and kept by the core, and the window doesn't apply them yet; the
 sections below describe them as the core takes them.
 
-[`crates/yapfast-plugins/src/lib.rs`](../../crates/yapfast-plugins/src/lib.rs)
-reads a manifest, `yapfast-plugin.json`. It's strict JSON, and must name
+[`crates/icebreak-plugins/src/lib.rs`](../../crates/icebreak-plugins/src/lib.rs)
+reads a manifest, `icebreak-plugin.json`. It's strict JSON, and must name
 `"api": 1`, a reverse-DNS `id` and a `name` of up to 48 characters, on one
 line, with no character that hides or turns text around, and not spelling
-"Yapfast" (`crates/yapfast-plugin-api/src/text.rs`). The
+"Icebreak" (`crates/icebreak-plugin-api/src/text.rs`). The
 interface reads only `id`, `name`, `wasm`, `permissions`, `menus`, `rail_items`,
 `header_buttons`, `ui`, `settings` and `tweaks`, and leaves the rest of the
 manifest to the runtime. Inside `menus`, `rail_items`, `header_buttons`, `ui` and
-each setting a field Yapfast doesn't know is an error, so a misspelt change fails
+each setting a field Icebreak doesn't know is an error, so a misspelt change fails
 loudly. `wasm` is optional: a plugin
 without it only changes what its manifest names. Its own settings, the
 `settings` array, are in [`settings.md`](settings.md#a-plugins-own-settings).
@@ -87,7 +87,7 @@ without it only changes what its manifest names. Its own settings, the
 }
 ```
 
-[`plugins/ui.rs`](../../crates/yapfast-plugins/src/ui.rs) checks each
+[`plugins/ui.rs`](../../crates/icebreak-plugins/src/ui.rs) checks each
 change with `check`, which keeps what applies and says why it refused the
 rest, in words a plugin's page can show:
 
@@ -96,14 +96,14 @@ rest, in words a plugin's page can show:
   `header_buttons` need no capability.
 - **Rail items and header buttons** are the plugin's own: a `label` of 1 to 64
   characters and an `action`, drawn at the foot of the server rail
-  ([`rail/mod.rs`](../../crates/yapfast-rune/src/view/rail/mod.rs)) once the window
+  ([`rail/mod.rs`](../../crates/icebreak-rune/src/view/rail/mod.rs)) once the window
   draws them, and at the end of the conversation's header
-  ([`header.rs`](../../crates/yapfast-rune/src/view/header.rs)). Choosing one is a
+  ([`header.rs`](../../crates/icebreak-rune/src/view/header.rs)). Choosing one is a
   menu row's path exactly: the action goes to the runtime as `Input::Menu`,
   with the open conversation as its target.
 - **Menu rows** are named by `target` and the row's id. `target` is a closed
   list (`message`, `user`, `channel`, `thread`, `dm`, `group_dm`, `server`,
-  `server_header` and the rest), and Yapfast applies the rows of a menu it has.
+  `server_header` and the rest), and Icebreak applies the rows of a menu it has.
   The input of a row the plugin added names what the menu was about by its
   one id ([Ids](abi.md#ids)): a message `d:<id>`, a person's bare snowflake, a
   server's bare guild, a room `discord:<guild>:<channel>`, a picture
@@ -136,7 +136,7 @@ rest, in words a plugin's page can show:
   `sidebar` (the channel list, with its splitter), `header` (the
   conversation's header, in a call too) and `account.panel` (mute and deafen
   keep their shortcuts, Shift+M and Shift+D). The way back is always there:
-  the plugin turning off, or its "changes Yapfast's look" switch on its page
+  the plugin turning off, or its "changes Icebreak's look" switch on its page
   (Settings opens with its shortcut, Ctrl+/ for the keybinds page), safe mode
   and `--no-plugins` all bring every pane back. `sidebar.banner`,
   `account.identity` and `timeline.intro` can be replaced, which needs
@@ -144,7 +144,7 @@ rest, in words a plugin's page can show:
   is skipped with *this part no longer exists*; one naming something no
   plugin can touch, such as `composer.send` or anything under `call.`, is
   refused as such.
-- **Colours** are the token names of `COLOURS` in `crates/yapfast-plugins/src/ui.rs`.
+- **Colours** are the token names of `COLOURS` in `crates/icebreak-plugins/src/ui.rs`.
   `danger`, `danger-hover` and `on-danger` can't be set, and a text colour
   must be opaque. Readability depends on the theme, so it's checked when
   the colours are laid over one; see [Colours](#colours).
@@ -164,9 +164,9 @@ other changes. Nothing stores those choices yet; `grants.json` will.
 
 ## Setting points
 
-A setting point is a behaviour of Yapfast a manifest switches by name, in
+A setting point is a behaviour of Icebreak a manifest switches by name, in
 `tweaks`, with no code: `{ "tweaks": { "messages.attachments.mosaic": false } }`.
-[`tweaks.rs`](../../crates/yapfast-plugins/src/tweaks.rs) is their registry: the
+[`tweaks.rs`](../../crates/icebreak-plugins/src/tweaks.rs) is their registry: the
 `points!` list in it declares each point once, as a field of `Tweaks` with
 its type (`bool`, or a whole number in a range), its default and a doc
 line, and the point's name. Code reads the field where the behaviour
@@ -174,7 +174,7 @@ applies.
 
 `check` keeps a manifest's points that the registry lists with a value of
 their type, up to 64, and refuses the rest with the reason: a point this
-Yapfast doesn't have, perhaps one a newer one does, or a value of the wrong
+Icebreak doesn't have, perhaps one a newer one does, or a value of the wrong
 type. `derive` lays the enabled plugins' points over the defaults, in their
 order, into one `Option<Arc<Tweaks>>`, `None` while no plugin sets a point,
 so nothing is held for them otherwise. Two plugins setting a point to the
@@ -183,18 +183,18 @@ plugins, and the first keeps it unless the choices passed in name the
 other. The window logs refusals and conflicts as it loads plugins.
 
 Points are added one at a time, as a behaviour is worth exposing, and
-Yapfast lists none yet, so every point a manifest sets is refused as
+Icebreak lists none yet, so every point a manifest sets is refused as
 unknown.
 
 ## In the window
 
-[`state.rs`](../../crates/yapfast-core/src/plugins/state.rs) holds a session's
+[`state.rs`](../../crates/icebreak-core/src/plugins/state.rs) holds a session's
 plugins as `Option<Box<PluginState>>`: `None` without any, so no model, timer
 or thread exists for them. The window reads what they want through the
-application, and a change applies where Yapfast already builds that part:
+application, and a change applies where Icebreak already builds that part:
 
 - **Menus.** A menu is built in
-  [`view/menu/`](../../crates/yapfast-rune/src/view/menu) as rows, then the
+  [`view/menu/`](../../crates/icebreak-rune/src/view/menu) as rows, then the
   manifests' edits hide, relabel and move the rows they name. A row is found by `row_name`, which names only the rows in
   `EDITABLE_ROWS`, so a danger row, a call row or a friend row is never
   touched; a relabelled row says *Renamed by the Name plugin* under its label,
@@ -203,7 +203,7 @@ application, and a change applies where Yapfast already builds that part:
   rows follow, under a line, after the built-in rows and before a last
   group holding a danger row, one line over each plugin's run of them. A
   row shows its plugin's name under its label where another row of the menu
-  has the same words, so no plugin's row passes for Yapfast's own, and a
+  has the same words, so no plugin's row passes for Icebreak's own, and a
   button's `icon` draws beside it. Its id is
   `plugin/<index>/<action>`, by the plugin's place in `UiOverrides`. A
   server's menu is `server`, its header's dropdown `server_header`; a
@@ -216,24 +216,24 @@ application, and a change applies where Yapfast already builds that part:
 - **Choosing a plugin's row.** `choose` checks for the `plugin/` prefix
   before anything else and sends `Action::PluginInput(Input::Menu)`, carrying
   the row's target and its action. No `Effect` carries it back: `plugin_input`
-  in [`application.rs`](../../crates/yapfast-core/src/application.rs) hands it
+  in [`application.rs`](../../crates/icebreak-core/src/application.rs) hands it
   to `PluginState::deliver`, which sends `Request::Input` down the pipe, and
   the helper activates the plugin if it was evicted, then calls `yf_input`
   with it ([the ABI](abi.md)). Nothing answers, so nothing waits on it: a
   plugin that wants to be seen draws again or calls a host method.
-- **Parts.** [`ui.rs`](../../crates/yapfast-plugins/src/ui.rs) names the parts
+- **Parts.** [`ui.rs`](../../crates/icebreak-plugins/src/ui.rs) names the parts
   that can be hidden, and each is drawn behind a test of
   `plugins_ui::hides`: the server banner over the channel list (the header is
   then as tall as without one), who's typing, and the hover bar's Reply, Add
   Reaction and More. Shift's Delete takes More's place whether or not More is
   hidden. A part a manifest replaces is drawn by its plugin, through the slot
   of the part's own name (`sidebar.banner`, `account.identity`,
-  `timeline.intro`), in the box Yapfast's own part takes, so nothing around it
-  moves; until the plugin draws, Yapfast's own part shows. Each names its
+  `timeline.intro`), in the box Icebreak's own part takes, so nothing around it
+  moves; until the plugin draws, Icebreak's own part shows. Each names its
   plugin in a tooltip; with **Name the plugin over what it draws** on
   (`plugin_credits`) the banner and the welcome carry a small *Name plugin*
   line over what it drew too; the
-  picture, the status menu and the call buttons beside it stay Yapfast's, and
+  picture, the status menu and the call buttons beside it stay Icebreak's, and
   a DM's welcome, which holds Block, isn't replaced.
 - **Sizes.** `text-size` is the timeline's text size, in place of the one
   Messages chose, and the rows are measured again when it changes.
@@ -253,7 +253,7 @@ application, and a change applies where Yapfast already builds that part:
 - **The quick switcher.** A plugin with `switcher.rank` is asked about each
   search, and the list takes its order when it answers, with *Sorted by the
   Name plugin* under it.
-- **The title.** `window.set_title`'s words go after Yapfast's own title,
+- **The title.** `window.set_title`'s words go after Icebreak's own title,
   after a dot.
 - **A plugin's sound.** While a plugin's `audio.play` sound plays, a line over
   the conversation says *The Name plugin is playing a sound*.
@@ -270,10 +270,10 @@ application, and a change applies where Yapfast already builds that part:
   what it may do, or hide the switch that turns it off. The theme shown is
   worked out after every update, and swapped only when what shows changes.
 - **Turning them off.** A plugin's page lists each change it makes to
-  Yapfast's look in words, and each refused with why, under *Apply its changes
-  to Yapfast's look*. Off (kept in `layout.json` as `plugin_looks_off`), the
+  Icebreak's look in words, and each refused with why, under *Apply its changes
+  to Icebreak's look*. Off (kept in `layout.json` as `plugin_looks_off`), the
   plugin keeps running and drawing in its slots, and its colours, sizes and
-  hidden parts go. `yapfast --no-plugins` still turns every plugin's off.
+  hidden parts go. `icebreak --no-plugins` still turns every plugin's off.
 
 ### Colours
 
@@ -291,27 +291,27 @@ refuse every muted colour on those themes.
 What a plugin draws in a slot is a `Tree`: rows of cells, and a few kinds of
 cell hold rows or cells of their own. It is data, never code: a plugin says
 what to show, and the window draws it with the theme's tokens,
-so a theme styles a plugin's drawing as it styles Yapfast's.
+so a theme styles a plugin's drawing as it styles Icebreak's.
 
 | Kind | What it draws | Its fields |
 | --- | --- | --- |
-| `text`, `muted`, `heading` | Markdown: bold, italic, strikethrough, inline code and links; a custom emoji named by Discord's markup (`<:name:id>`, `<a:name:id>`, as a message's text or `messages.history` carries it) draws as its picture, fetched from Discord's CDN with the tree's other pictures (16 of them a cell at most), `:name:` until it comes; with `icon`, one of Yapfast's icons before the words, 16 px in their tone (the secondary ink when plain), as a row's icon (in a notice, the notice's mark) | `text`, `icon` |
+| `text`, `muted`, `heading` | Markdown: bold, italic, strikethrough, inline code and links; a custom emoji named by Discord's markup (`<:name:id>`, `<a:name:id>`, as a message's text or `messages.history` carries it) draws as its picture, fetched from Discord's CDN with the tree's other pictures (16 of them a cell at most), `:name:` until it comes; with `icon`, one of Icebreak's icons before the words, 16 px in their tone (the secondary ink when plain), as a row's icon (in a notice, the notice's mark) | `text`, `icon` |
 | `title` | A dialog's or page's title, 20 px bold | `text` |
 | `caption` | A group's heading as Settings draws one (THEME, PROFILES): 12 px bold capitals in the muted ink, whatever case it was written in | `text` |
 | `code` | Monospaced text on the sunken ground | `text` |
-| `badge` | A small mark in its tone, as Yapfast's marks after a name are: a coloured tone or `colour` solid as the APP tag, `normal` and `muted` plain words; `variant` `ghost` or `link` plain, `primary`, `danger` or `success` solid; `icon` before its words, or alone without them | `text`, `tone`, `colour`, `variant`, `icon` |
-| `icon`, `image` | A picture, 16 px square or up to 240 × 135 (an image of another shape sits at the left of its box at the size it fits to, and one under 48 px that hasn't come leaves its room empty), round when `round`; an `icon` cell with no `src` that names one of Yapfast's icons is that glyph, 16 px (or `width`), in its tone | `src`, `icon`, `text` while it isn't there, `round` |
+| `badge` | A small mark in its tone, as Icebreak's marks after a name are: a coloured tone or `colour` solid as the APP tag, `normal` and `muted` plain words; `variant` `ghost` or `link` plain, `primary`, `danger` or `success` solid; `icon` before its words, or alone without them | `text`, `tone`, `colour`, `variant`, `icon` |
+| `icon`, `image` | A picture, 16 px square or up to 240 × 135 (an image of another shape sits at the left of its box at the size it fits to, and one under 48 px that hasn't come leaves its room empty), round when `round`; an `icon` cell with no `src` that names one of Icebreak's icons is that glyph, 16 px (or `width`), in its tone | `src`, `icon`, `text` while it isn't there, `round` |
 | `settings_form` | The manifest's settings form, drawn and saved as the plugin's page draws it, where this row is: only on the plugin's own settings page (`settings.page`), nothing anywhere else | `options`: the settings' keys it shows, every shown one when empty |
-| `tile` | A picture (or, with no `src`, one of Yapfast's icons by `icon`) over its label in one card of a fixed width (96 px unless `width`), so a grid of them lines up, lit under the pointer and on the chosen ground while `selected`, as a picker's choices; a button when it has an `id` | `src`, `text`, `id`, and the picture fields below |
+| `tile` | A picture (or, with no `src`, one of Icebreak's icons by `icon`) over its label in one card of a fixed width (96 px unless `width`), so a grid of them lines up, lit under the pointer and on the chosen ground while `selected`, as a picker's choices; a button when it has an `id` | `src`, `text`, `id`, and the picture fields below |
 | `button`, `link` | A button, or a link's words; a button with a `src` wears that picture (a service's logo) before its words, 16 px, once it has come | `id`, `text`, `enabled`, and a button's `icon`, `src`, `variant` and `small` |
 | `toggle` | A switch, its label before it; with a `description`, Settings' own switch row: the label, the description under it, the switch at the row's end, and a click anywhere on the row flips it | `id`, `text`, `checked`, `description` |
-| `empty` | What a list or page shows with nothing in it, centred: one of Yapfast's icons (`icon`, 40 px and faint), what isn't there (`text`) and what to do about it (`description`) | `icon`, `text`, `description` |
-| `item` | One row of a list as Settings draws one: a picture (`src`, 32 px with a `description`, else 24; round when `round`), its name (`text`, semibold, as a list's names are) with the `description` under it, and its `cells`, its actions, at the end, a button among them drawn small; with an `id` the whole row is pressed, lit while `selected`. Each line of the `description` is a line of its own; `width` sizes the picture, and a row with a `width` keeps the picture's box with Yapfast's avatar initial (the name's first letter, white, on the tint the name picks) when it has no `src` or its picture hasn't come, so a list with and without pictures lines up; `hover_src` is a picture shown large while the pointer rests on the small one; `small` is a player's compact row: the name 14 px semibold over 12 px lines, each on one line and cut short | `src`, `round`, `width`, `hover_src`, `text`, `description`, `cells`, `id`, `selected`, `small` |
+| `empty` | What a list or page shows with nothing in it, centred: one of Icebreak's icons (`icon`, 40 px and faint), what isn't there (`text`) and what to do about it (`description`) | `icon`, `text`, `description` |
+| `item` | One row of a list as Settings draws one: a picture (`src`, 32 px with a `description`, else 24; round when `round`), its name (`text`, semibold, as a list's names are) with the `description` under it, and its `cells`, its actions, at the end, a button among them drawn small; with an `id` the whole row is pressed, lit while `selected`. Each line of the `description` is a line of its own; `width` sizes the picture, and a row with a `width` keeps the picture's box with Icebreak's avatar initial (the name's first letter, white, on the tint the name picks) when it has no `src` or its picture hasn't come, so a list with and without pictures lines up; `hover_src` is a picture shown large while the pointer rests on the small one; `small` is a player's compact row: the name 14 px semibold over 12 px lines, each on one line and cut short | `src`, `round`, `width`, `hover_src`, `text`, `description`, `cells`, `id`, `selected`, `small` |
 | `setting` | A setting's row as Settings draws one: `text` (15 px) with `description` (13 px, muted) under it at the start, and its `cells`, the controls, at the end, a button among them drawn small | `text`, `description`, `cells` |
 | `select` | Its options as a row of buttons, the chosen one lit | `id`, `options`, `value` |
 | `segmented` | Settings' own row of choices: its options side by side on the sunken ground, the chosen one raised and bold, for two to four short options worth seeing at once; its label over it when `text` has one | `id`, `options`, `value`, `text` |
 | `dropdown` | A drop-down, its label over it, 200 px or its row's width with `fill`; with `icons`, a round picture before each option's name (a server's icon, a person's avatar), one `src` per option by its place, an empty one none | `id`, `text`, `options`, `value`, `icons`, `fill` |
-| `input` | A one-line field, Yapfast's own (`form::field`: the sunken ground, no edge at rest, the accent ring with the keys); on the plugin's settings page, whose cards may be the field's colour, with a 1 px edge | `id`, `text` (its placeholder), `value` |
+| `input` | A one-line field, Icebreak's own (`form::field`: the sunken ground, no edge at rest, the accent ring with the keys); on the plugin's settings page, whose cards may be the field's colour, with a 1 px edge | `id`, `text` (its placeholder), `value` |
 | `textarea` | A field of four lines, its label over it | `id`, `text`, `value` |
 | `number` | A field with − and + beside it | `id`, `text`, `value`, `min`, `max`, `step` |
 | `color` | A swatch, the `#rrggbb` field and eight colours to pick | `id`, `text`, `value` |
@@ -321,27 +321,27 @@ so a theme styles a plugin's drawing as it styles Yapfast's.
 | `list` | Its items, numbered when `ordered`, each markdown | `items`, `ordered` |
 | `table` | Its column names over its rows, each cell markdown | `header`, `table` |
 | `grid` | Its cells in `columns` (1 to 8) of equal width | `cells`, `columns` |
-| `tabs` | Its tabs' labels as Yapfast's own tabs (`controls::tab`, as a full profile's: bold in the text's ink with a 2 px bar under it while chosen, the muted ink otherwise, 20 px apart) over a line, and the chosen tab's rows | `id`, `tabs`: `{ "label", "rows" }` |
+| `tabs` | Its tabs' labels as Icebreak's own tabs (`controls::tab`, as a full profile's: bold in the text's ink with a 2 px bar under it while chosen, the muted ink otherwise, 20 px apart) over a line, and the chosen tab's rows | `id`, `tabs`: `{ "label", "rows" }` |
 | `section` | A heading that folds its rows open and shut; in the sidebar's slots (the voice and account panels, the sidebar banner) a channel list's category heading: 14 px semibold in the read channel's ink, the chevron after it | `id`, `text`, `rows`, `collapsed` |
 | `divider`, `spacer` | A line, or a gap | |
 
-A button's `variant` is its face, as Yapfast's own buttons have them:
+A button's `variant` is its face, as Icebreak's own buttons have them:
 `primary` (the accent, for the one main action of a dialog or page),
 `secondary` (the neutral face, and what a button without one has), `danger`
 (red, for what deletes or can't be undone), `ghost` (no face until the pointer
 is on it, as a list row's Remove), `link` (the accent's words) or `success`. A
 `small` button is 28 px tall rather than 36, as Settings' buttons in a row are.
 
-A button may name one of Yapfast's own icons in `icon` — `previous`, `play`,
+A button may name one of Icebreak's own icons in `icon` — `previous`, `play`,
 `shuffle`, `repeat`, `repeat-one`,
 `pause`, `next`, `stop`, `volume`, `volume-off`, `music`, `star`, `bell`,
 `pin`, `link`, `download`, `refresh`, `search`, `settings`, `inbox`, `users`, `user`, `message`, `image`, `clock`, `eye`, `eye-off`, `shield`, `file`, `sticker`, `gif`, `trash`, `copy`, `pencil`, `plus`, `check`, `close`, `mic`, `hash`, `palette`, `history`, `ban`, `at`, `calendar`, `globe`, `smile`, `forward`, `bell-off`, `pin-off`, `folder`, `headphones`, `mic-off`, `crown`, `gamepad`, `platform-desktop`, `platform-web`, `platform-mobile`, `platform-console`, `platform-vr`, `lock`, `reply`, `translate`, `bold`, `italic`, `strikethrough`, `code`, `pencil-off`, `text-case`, `bot`, `sparkles`, `chevron-left`, `chevron-right`, `id`, `external`, `chain` or `arrows-left-right` — and is drawn as
 an icon button with its `text` as what the tooltip and a screen reader say, so
 it looks like the buttons beside it (28 px, or `width` across with a glyph
 three quarters of that; `selected` draws its glyph in its tone, the accent's
-when `normal`, as Yapfast's toggles show they're on, on no ground). Beside the
+when `normal`, as Icebreak's toggles show they're on, on no ground). Beside the
 composer, on the hover bar and in a call it is drawn by that row's own builder,
-with one tooltip, as Yapfast's own: the cell's `tooltip`, else its words (with
+with one tooltip, as Icebreak's own: the cell's `tooltip`, else its words (with
 **Name the plugin over what it draws** on, its plugin too: *Translate ·
 Translator plugin*). A name this build doesn't have draws the text. In the
 voice panel each button is a tile of the panel's own row, its tooltip saying
@@ -353,7 +353,7 @@ over a `setting` row, a toggle with a `description` and a row of `end` cells.
 
 A row with `framed` is a card: a light wash over the ground it lies on and a
 hairline round it, so it shows on a settings page, in a dialog and on a toast
-alike. Under a message it is Yapfast's own embed card instead
+alike. Under a message it is Icebreak's own embed card instead
 (what a link's and a bot's embeds are drawn in): the
 bar at its left in the row's `colour` (`#rrggbb`; the card's own grey without
 one), the embed's ground and line, its padding, a theme's embed dress, at most
@@ -363,7 +363,7 @@ a picture) is one such card as a whole; words and buttons alone are a line
 under the message; `indent` (0 to 3) steps a row in from the start, and `center` puts its
 cells in the middle of its width, as a player's buttons sit.
 
-Any cell takes `private`: streamer mode covers it as it covers Yapfast's own
+Any cell takes `private`: streamer mode covers it as it covers Icebreak's own
 private things (blurred, as shapes or under a bar, by the level the person
 chose), `true` under the What plugins mark private switch, or a detail's name
 (`usernames`, `display_names`, `avatars`, `messages`, `profiles`, `statuses`,
@@ -373,7 +373,7 @@ the cover still takes clicks; its tooltip shows only while the person peeks.
 Any cell takes a `tooltip`, plain text shown when the pointer rests on it, and
 `end`: the row's cells with `end` sit together at its end, in their order, and
 the rest wrap from its start, so a dialog's Cancel and Delete sit at its right
-as Yapfast's own do; in a grid, an `end` cell sits at its column's end. A
+as Icebreak's own do; in a grid, an `end` cell sits at its column's end. A
 cell's `tone` is `normal`, `muted`, `accent`, `success`, `warning`, `danger` or
 `link` (a link's ink, as an embed's title that leads somewhere), or
 `status_online`, `status_idle` or `status_dnd` (the colours of Discord's status
@@ -398,7 +398,7 @@ draws it:
   id (letters, digits, `-`, `_`, `.`, `:` and `@`, up to 64, so a DM's
   `discord:@me:123` is one).
 - **Text.** Characters that hide themselves or turn a line around (N5,
-  `yapfast_plugin_api::text`) are taken out of every text, value, item, cell,
+  `icebreak_plugin_api::text`) are taken out of every text, value, item, cell,
   label and tooltip; a cell's text is cut to 4 KiB, a label or an option to 64
   characters and a tooltip to 256.
 - **Values.** A `color` whose value isn't `#rgb`, `#rrggbb` or `#rrggbbaa`, and a
@@ -424,13 +424,13 @@ draws it:
 **Pictures.** An `asset:` picture is one of the plugin's own assets, named as
 its manifest's `assets` names it, and the window reads it from the store the way
 `assets.get` does (`Bridge::picture`): checked again as it is read, within the
-asset caps, and only when it is a picture. A `YAPFAST_PLUGINS_DIR` preview has no
+asset caps, and only when it is a picture. A `ICEBREAK_PLUGINS_DIR` preview has no
 store entry, so its pictures are read from its folder, at most 1 MiB and never
 through a link out of it (`plugin_slots::read_picture`). A picture from the web
 is not fetched by the window: its cell keeps its room and shows its `text`.
 
 **What the window keeps.** A drawing's local state
-([`tree.rs`](../../crates/yapfast-rune/src/plugins/tree.rs))
+([`tree.rs`](../../crates/icebreak-rune/src/plugins/tree.rs))
 is what the window holds of it between the plugin's draws, by plugin and slot:
 what was typed into a field, a text area's editor, which tab shows, whether a
 section is open and whether a drop-down is. A field shows what was typed at
@@ -483,7 +483,7 @@ answer may carry these, each optional:
 | `tree` | A small drawing under the message, from the widget set, as its own accessories are | `decorate` |
 | `annotation` | One line under the text, such as a translation or a tag: `{ "text": "hello (French)", "tone": "muted" }`, at most 280 characters, in `normal`, `muted`, `accent`, `success` or `warning` | `decorate` (a plugin without `messages.read` has no words to echo, and may still say "2 more hidden") |
 | `marks` | Styles over words the text already says: `[{ "text": "bonjour", "style": "highlight" }]`, at most 16, each naming 1 to 200 characters, styled `bold`, `italic`, `strike`, `highlight`, `spoiler` (covered until clicked, as a spoiler is), `link` (with `"url"`, an `http` or `https` address, which asks before it leaves as a masked link does), `wiggle` or `rainbow` (the letters bob, or run through the rainbow, 20 frames a second while the row is on screen, and still when pictures don't play); any mark may carry a `"tooltip"` shown while the pointer is on its words | `messages.read` |
-| `pictures` | Small pictures set into the text, before (or with `"after": true` after) words it says, a person's mentions or a role's: `[{ "src": "https://cdn.discordapp.com/avatars/1/a.png", "mention": "1", "round": true }]`, `{ "src": "https://cdn.discordapp.com/role-icons/30/i.png", "role": "30" }` (in every `@role` pill, the icon `servers.details` lists for it) or `{ "src": "emoji:<id>", "text": "France", "after": true }`; `src` is a Discord CDN address (`cdn.discordapp.com`, `media.discordapp.net`, fetched through Yapfast's own session) or `emoji:<id>`; at most 16, each with an optional `tooltip` | `messages.read` |
+| `pictures` | Small pictures set into the text, before (or with `"after": true` after) words it says, a person's mentions or a role's: `[{ "src": "https://cdn.discordapp.com/avatars/1/a.png", "mention": "1", "round": true }]`, `{ "src": "https://cdn.discordapp.com/role-icons/30/i.png", "role": "30" }` (in every `@role` pill, the icon `servers.details` lists for it) or `{ "src": "emoji:<id>", "text": "France", "after": true }`; `src` is a Discord CDN address (`cdn.discordapp.com`, `media.discordapp.net`, fetched through Icebreak's own session) or `emoji:<id>`; at most 16, each with an optional `tooltip` | `messages.read` |
 | `reactions` | Pictures and words added to the message's reaction chips, as WhoReacted shows who reacted: `[{ "key": "👍", "avatars": ["https://cdn.discordapp.com/avatars/1/a.png"], "text": "+3", "tooltip": "Ada, Bob and 3 others" }]`; `key` is the reaction as the message's `reactions` name it (the emoji, or `name:id` for a custom one), `avatars` up to 8 Discord CDN addresses or `emoji:<id>` drawn 16 px round and stacked after the count, `text` up to 24 characters after them, `tooltip` one line shown on hover with the plugin's name; at most 20 chips; a chip whose key no reaction has draws nothing. The people come from `discord.reaction_users` | `decorate` |
 | `tooltips` | A line shown while the pointer is on a link the message has, or a person's mentions: `[{ "link": "https://bit.ly/x", "text": "goes to example.com" }, { "mention": "1", "text": "Ada, the admin" }]`, at most 16 | `messages.read` |
 | `emoji` | Emoji hidden from the text, or shown as something else: `[{ "emoji": "<custom id>" }, { "emoji": ":kekw:", "with": "lol" }, { "emoji": "\u2764", "with_emoji": "<custom id>" }]`; `emoji` is a custom emoji's id or `:name:` or a typed emoji; `with` is up to 32 characters, `with_emoji` another custom emoji's picture; at most 64 | `messages.read` |
@@ -498,7 +498,7 @@ A bare widget tree is still an answer, so a plugin that only draws a card says
 what it always said.
 
 **What it can never touch.** The author's line, the time, the reply line and
-Yapfast's own badges are drawn above the text, and nothing in the answer reaches
+Icebreak's own badges are drawn above the text, and nothing in the answer reaches
 them: a plugin's line and drawing are drawn under the text, as the message's
 own accessories, on no ground of their own, and name their plugin once the
 pointer rests on them (with **Name the plugin over what it draws** on, under one
@@ -509,12 +509,12 @@ say anything it doesn't. A mark never applies to a mention, a custom emoji, a
 spoiler or a code block, so it can't dress one up as another. On a web link's
 words it styles and colours them, but a `spoiler` or `link` mark passes a link
 by, so its words are never covered or sent somewhere else. A mark has
-no tone at all, so nothing a plugin styles looks like Yapfast's warning or
+no tone at all, so nothing a plugin styles looks like Icebreak's warning or
 danger. A `link` mark's words always ask before they leave, since they aren't
 the address, and a `spoiler` mark is counted apart from the message's own
 spoilers, so revealing one never reveals the other. With the credits on, a
 message a plugin styled without adding a line says so under the text, *Styled
-by Translator*. An annotation in a tone Yapfast keeps for itself, a mark
+by Translator*. An annotation in a tone Icebreak keeps for itself, a mark
 list past its cap, or text with a control or direction character is dropped
 where it arrives and the rest of the answer still draws.
 
@@ -568,10 +568,10 @@ shows a hundred people. What comes back is a description of a person: a display
 name, a name colour, an avatar, a banner, a decoration, a pronouns line,
 badges and the two colours of their profile's theme, every one of them
 optional. The fields and their caps are in
-[`abi.md`](abi.md#the-payloads); a field Yapfast won't draw is dropped and the
+[`abi.md`](abi.md#the-payloads); a field Icebreak won't draw is dropped and the
 rest of the answer still applies.
 
-[`plugins/identity.rs`](../../crates/yapfast-core/src/plugins/identity.rs)
+[`plugins/identity.rs`](../../crates/icebreak-core/src/plugins/identity.rs)
 keeps the answers, and is the whole cost of the feature when nothing is drawn
 from it:
 
@@ -603,7 +603,7 @@ from it:
 - **The timeline**: each message's author line and avatar (name, colour, avatar,
   decoration) and the people it mentions (a mention says `@` and the plugin's
   name in the plugin's colour), from
-  [`plugins/dress.rs`](../../crates/yapfast-core/src/plugins/dress.rs), which
+  [`plugins/dress.rs`](../../crates/icebreak-core/src/plugins/dress.rs), which
   copies only the rows a plugin changed.
 - **The member list's rows**, the **voice list** and the **typing strip**: the
   same name, colour, avatar and decoration.
@@ -612,21 +612,21 @@ from it:
 
 The people on screen are asked about as they come: the last sixty authors of the
 open conversation and the first two hundred of its member list, each a lookup
-when a fresh answer is kept. What Yapfast made is kept beside what is shown, so
-a plugin turned off puts Yapfast's own back, and a plugin reading `messages.get`,
-`people.get` or the events sees people as Yapfast made them, never as another
+when a fresh answer is kept. What Icebreak made is kept beside what is shown, so
+a plugin turned off puts Icebreak's own back, and a plugin reading `messages.get`,
+`people.get` or the events sees people as Icebreak made them, never as another
 plugin dressed them.
 
 **The author line.** A decoration may also answer `author`, up to three small
 badges after the author's name: `[{ "text": "MOD", "tone": "accent", "tooltip":
 "Moderator" }]`, each 1 to 24 characters in one of the annotation tones, saying
-whose it is on hover. Each is drawn as one of Yapfast's own marks after a name
+whose it is on hover. Each is drawn as one of Icebreak's own marks after a name
 : `"look": "solid"` the APP tag's face
 (its colour's ground, its words white or black, whichever reads),
 `"tint"` a faint ground of its colour with its words in it, `"plain"` its words
 alone in its colour, 12 px semibold as the time is. Left out, a badge in a
 coloured tone or a colour of its own is solid, and one in `normal` or `muted` is
-plain. `"icon"` names one of Yapfast's icons before its words, and with no
+plain. `"icon"` names one of Icebreak's icons before its words, and with no
 words it is the icon alone, 16 px in its colour, as a role's icon beside a
 name. It needs no capability: it says something about the
 author, not the text. `people.badges` reads a person's own Discord badges
@@ -645,7 +645,7 @@ beside a name in a list it already shows.
 The parent asks with `yf_member_decorate` for the rows the list is showing as it
 scrolls, one person at a time, and what comes back is a few characters and a
 tone — a mark rather than a tree, with the author badge's `look` and `icon`
-(an icon alone needs no text). [`plugins/slots.rs`](../../crates/yapfast-plugins/src/slots.rs)
+(an icon alone needs no text). [`plugins/slots.rs`](../../crates/icebreak-plugins/src/slots.rs)
 keeps them under `BADGES`: at most 640 people, 3 badges a person and 16
 characters a badge, so a name stays a name. A badge may carry a `tooltip`
 (its words on hover, before the plugin's name) and `also`, up to five more
@@ -662,9 +662,9 @@ no longer hold.
 
 ## Marking the rail and the friends page
 
-A plugin marks a place Yapfast lists with `ui.mark_place`, pushed rather than
+A plugin marks a place Icebreak lists with `ui.mark_place`, pushed rather than
 asked for, so a rail nobody marks pays one test while it draws
-([`places.rs`](../../crates/yapfast-plugins/src/places.rs)):
+([`places.rs`](../../crates/icebreak-plugins/src/places.rs)):
 
 ```json
 { "place": "server", "id": "1", "badges": [{ "text": "3", "tone": "accent" }],
@@ -675,13 +675,13 @@ asked for, so a rail nobody marks pays one test while it draws
 | --- | --- | --- |
 | `server` | the server's id, as `servers.list` names it (`discord:<guild>` is taken too) | A server's tile on the rail, in a folder or not: the first badge's words are the pill at its corner, where Discord counts mentions; `name` is its tooltip and initials; `icon` a Discord CDN picture for its tile, or one from a host the manifest's `network` lists, with `images.web`; `unread` forces the dot; `colour` tints it inside an open folder; `hidden` takes it off the rail |
 | `folder` | the folder's id | A folder: the same, `colour` is the folder's own, `icon` a picture shown on the closed folder, and `hidden` takes the folder and its servers away |
-| `home` | none | The DM home at the top: `icon` one of Yapfast's icons in place of the logo, a badge, the dot and tooltip lines |
+| `home` | none | The DM home at the top: `icon` one of Icebreak's icons in place of the logo, a badge, the dot and tooltip lines |
 | `rail_item` | one of the plugin's own `rail_items` actions | That button: `name` its label, `icon` an icon, the first badge's words its pill, `unread` its dot, the tooltip's lines under its label, and `hidden` takes it off the rail until a mark without it (as when there is nothing to count). A manifest's own `icon` is drawn too |
-| `friend` | the person's id | Their row on the friends page, in every tab: badges after the name, the tooltip on hover, `name` in place of the name it shows, `hidden` off the list, and `order` where it sorts, lowest first; rows no plugin orders keep Yapfast's order after them |
+| `friend` | the person's id | Their row on the friends page, in every tab: badges after the name, the tooltip on hover, `name` in place of the name it shows, `hidden` off the list, and `order` where it sorts, lowest first; rows no plugin orders keep Icebreak's order after them |
 
 Badges are member badges' shapes, three a plugin on one place, and a tooltip is
 at most 200 characters on 4 lines: both are the plugin's own marks and need no
-capability. Anything that changes the list Yapfast draws (`hidden`, `name`,
+capability. Anything that changes the list Icebreak draws (`hidden`, `name`,
 `icon`, `unread`, `colour`, `order`) needs `ui.modify`. Each plugin's mark is
 its own, kept apart from another's: two plugins badge a server side by side, and
 the first that renames it wins. The server on screen and the server of the call
@@ -694,10 +694,10 @@ list's or all of them.
 
 `ui.picker_options`, with `ui.modify`, changes how the picker and the `:`
 suggestions behave while the plugin runs; each field left out stays as
-Yapfast has it, the first plugin to set one wins, and the servers they hide add
+Icebreak has it, the first plugin to set one wins, and the servers they hide add
 up. `locked_emoji` and `locked_stickers` need `messages.intercept` instead,
 so the plugin can replace them before sending. If the hook leaves one
-unchanged, Yapfast tries the original and Discord may reject it. While a
+unchanged, Icebreak tries the original and Discord may reject it. While a
 message or edit is pending, picking a locked sticker to send leaves the
 picker open to try again.
 
@@ -714,7 +714,7 @@ picker open to try again.
 | `locked_stickers` | `true`, `false` | Stickers this account can't send where it is (another server's without Nitro or Use External Stickers, one its server's boosts no longer cover) are offered as any other in the sticker picker; one picked reaches `message_pre_send` as a draft of its own, `stickers` and `locked_stickers` set and `body` empty, and the answer's `stickers: []` sends its text in the sticker's place |
 
 `ui.set_suggestions { items: [{ name, insert, detail? }] }` offers the
-plugin's own suggestions after `:` and two letters, after Yapfast's emoji
+plugin's own suggestions after `:` and two letters, after Icebreak's emoji
 (ten at most): a name that starts with what was typed first, then one that
 holds it. Choosing one writes its `insert` in place of the `:name`; its row
 shows the first characters of what it writes and the `detail` beside its
@@ -727,7 +727,7 @@ with `drafts.read` that subscribe to `expression_pick`, as a gesture.
 ## The picture viewer and the players
 
 `ui.media_options`, with `ui.modify`, changes the viewer and the players
-while the plugin runs; each field left out stays as Yapfast has it and the
+while the plugin runs; each field left out stays as Icebreak has it and the
 first plugin to set one wins:
 
 | Field | Values | What it does |
@@ -738,7 +738,7 @@ first plugin to set one wins:
 | `invert_scroll` | `true`, `false` | The wheel the other way |
 | `video_loop` | `true`, `false` | A video or a sound file in the timeline starts again when it ends |
 | `voice_loop` | `true`, `false` | A voice message starts again when it plays to its end, until it is paused |
-| `voice_speed` | 0.5 to 2 | How fast voice messages play, over the range Yapfast's player keeps their pitch |
+| `voice_speed` | 0.5 to 2 | How fast voice messages play, over the range Icebreak's player keeps their pitch |
 
 The viewer zooms the picture it has, the full one once it came. A video's
 speed, a player of the plugin's own and a picture-in-picture window aren't
@@ -766,7 +766,7 @@ one test.
   voice channel's card does, its plugin named under each plugin's words.
 - **Buttons** are the row's own icon buttons, as Create invite and Open chat
   are, shown while the pointer is on the row (or it's open); an icon from the
-  Yapfast's set, its `label` the tooltip. A press reaches the plugin as a `widget`
+  Icebreak's set, its `label` the tooltip. A press reaches the plugin as a `widget`
   input from the `channel.rows` slot, with the button's `id`, the room as its
   `subject` and, on a person's row, the person as its `value`; it is a gesture,
   so the plugin may open or join something then.
@@ -799,7 +799,7 @@ one test.
   the order they first appear, and the heading folds as a category's does,
   keeping only the open DM and unread ones. `section_colour` (`#rrggbb`)
   draws the heading in the section's colour, the first mark naming one for
-  a section winning. While any DM has a section, Yapfast's own "Direct
+  a section winning. While any DM has a section, Icebreak's own "Direct
   Messages" heading (with Add a friend and New message) leaves the top of
   the list and sits under the sections, spaced as any heading, before the
   DMs no plugin grouped, as Vencord's PinDMs moves Discord's header; it is
@@ -809,7 +809,7 @@ A plugin's marks are its own, as its slots are: they stay while it is evicted
 for being idle, go when it is turned off, and don't show where it is turned
 off ([where it runs](settings.md)). The window keeps at most 4,096 marks from
 all plugins together; past that a new one waits until one goes.
-[`slots.rs`](../../crates/yapfast-plugins/src/slots.rs) keeps them by room,
+[`slots.rs`](../../crates/icebreak-plugins/src/slots.rs) keeps them by room,
 and the sidebar reads them as it draws a row.
 
 ## Keeping a deleted row, and hiding one
@@ -818,7 +818,7 @@ A plugin that declares `messages.retain` keeps a deleted row on screen. When a
 backend's timeline no longer holds a message the timeline had, the parent keeps
 the row it had, in place, flagged `deleted`, with its text and without its
 reactions or its actions
-([`plugins/retention.rs`](../../crates/yapfast-core/src/plugins/retention.rs)).
+([`plugins/retention.rs`](../../crates/icebreak-core/src/plugins/retention.rs)).
 The merge is one pass over the messages already in memory, and nothing at all
 while no plugin declares the capability. A plugin stores what a message said from
 the `message_delete` event it is already sent, and draws it as a decoration.
@@ -830,7 +830,7 @@ plugin that asked: a row any of them hides is hidden.
 
 **Which surfaces draw it.** The kept row is drawn by the timeline like any other,
 with the `deleted` flag the row already had. What a plugin hides is kept in
-[`plugins/slots.rs`](../../crates/yapfast-plugins/src/slots.rs) and consumed
+[`plugins/slots.rs`](../../crates/icebreak-plugins/src/slots.rs) and consumed
 where the channel's timeline is built. A hidden row is filtered out of every
 message whose `hidden(message).row` is set, for the list the window shows and
 for the one it compares against, so a hidden row takes its place away rather
@@ -857,7 +857,7 @@ reports the visible rows is the one that reads their markdown for fences
 (`code_block::fences`), and a block whose answer is already kept is never asked
 about again.
 
-[`plugins/code_block.rs`](../../crates/yapfast-plugins/src/code_block.rs)
+[`plugins/code_block.rs`](../../crates/icebreak-plugins/src/code_block.rs)
 keeps the answers:
 
 - **Keyed by the content hash**, language included, so a block never goes stale
@@ -894,24 +894,24 @@ spans that doesn't spell its block is dropped here as the helper drops it.
 ## How links open
 
 `ui.link_options`, with `ui.modify`, changes how links open while the plugin
-runs; a field left out stays as Yapfast has it and the first plugin to set
+runs; a field left out stays as Icebreak has it and the first plugin to set
 one wins. `ask_masked: false` opens a masked link (a link whose words aren't
 its address) at once, as Vencord's AlwaysTrust does, instead of showing where
 it goes with Go back and Visit site; a plugin that offers to open the link
 (the `link_open` hook) still makes the dialog show, so its offer is there.
 `{}` takes the ask back, and it goes with the plugin. The review names the
-plugin as one that changes Yapfast's interface, since it removes a question
-Yapfast asks to keep a person from being misled.
+plugin as one that changes Icebreak's interface, since it removes a question
+Icebreak asks to keep a person from being misled.
 
-`ui.open_page { "page": … }` opens one of Yapfast's own pages as a click on its
+`ui.open_page { "page": … }` opens one of Icebreak's own pages as a click on its
 button does: `friends` (the friends list), `requests` (friend and message
 requests), `dms` (the DM home), `favorites`, `settings` (on My Account) or
 `settings/<section>` (`account`, `voice`, `messages`, `accessibility`,
 `notifications`, `discord`, `sounds`, `advanced`, `appearance`, `themes`,
 `games`, `keybinds`, `plugins`, `about`). It is a navigation, so it needs a
 click of the person's, or `startup.open`, which lets a plugin open one page
-once in the first minute after Yapfast starts (what StartUpPage does; a room
-goes through `discord.open_room`). Yapfast has no Discover, Shop or Quests page.
+once in the first minute after Icebreak starts (what StartUpPage does; a room
+goes through `discord.open_room`). Icebreak has no Discover, Shop or Quests page.
 
 ## Hiding parts and colouring the window while running
 
@@ -945,7 +945,7 @@ It needs no capability.
 
 `ui.set_tabs`, with `ui.modify`, gives the window a row of tabs over the
 conversation's header (or under its composer, `position: "bottom"`), as a
-browser's and as ChannelTabs draws them, which the window draws in Yapfast's
+browser's and as ChannelTabs draws them, which the window draws in Icebreak's
 own look (`Slot::Tabs`, id `tabs`): the plugin lists the
 tabs and the window does the rest.
 
@@ -960,7 +960,7 @@ tabs and the window does the rest.
 ```
 
 - **A tab** is `id` (the plugin's own, what its inputs name), `label`,
-  `room`, `icon` (one of Yapfast's icons or a picture's `https://` address
+  `room`, `icon` (one of Icebreak's icons or a picture's `https://` address
   from the plugin's `images.web` hosts or Discord's CDN), `unread`,
   `mentions`, `compact` (the face alone, as the original's compact tabs),
   `active` (one at a time, lit on the raised ground with the accent round
@@ -989,7 +989,7 @@ tabs and the window does the rest.
   marked in the accent while the drag is on) and `tab_add {}` (the plus
   button). A right click on a tab or bookmark opens the plugin's rows on
   the `tab` menu target, the tab's `id` as the target; the strip has no
-  rows of Yapfast's own. Keybinds (Ctrl+W, Ctrl+Tab, Ctrl+1...) are the
+  rows of Icebreak's own. Keybinds (Ctrl+W, Ctrl+Tab, Ctrl+1...) are the
   plugin's manifest `keybinds`, with their suggested keys, as any plugin's.
 - One plugin's strip shows at a time, the first to set one; a plugin
   turned off where the person is shows none. The strip is the plugin's
@@ -1060,7 +1060,7 @@ and the window tells the core where typing is as it moves
 (`Action::BesideFocus`), which plugins hear as `beside_focus`.
 
 A manifest's keybind may say `"scope": "window"`: its keys are left out of
-the desktop's watcher and heard only while Yapfast's window has the keys,
+the desktop's watcher and heard only while Icebreak's window has the keys,
 and with `"when": { "beside": "split" }` only while
 a room shows in split view, so keys every app uses (`Ctrl+Tab`, `Ctrl+W`) are
 safe defaults. The window listens for keys only while one of them may run.
@@ -1104,7 +1104,7 @@ button staying.
 
 ## Slots
 
-[`plugins/slots.rs`](../../crates/yapfast-plugins/src/slots.rs) keeps what
+[`plugins/slots.rs`](../../crates/icebreak-plugins/src/slots.rs) keeps what
 plugins draw, in `AppState::plugins`, which is `None` with no plugin enabled.
 The plugin runtime changes it by sending `Event::PluginSlot` with an `Output`:
 `SetSlot` and `ClearSlot` for a slot, and `Decorate` for what a plugin draws
@@ -1114,26 +1114,26 @@ count of changes moved, and only the message rows whose decorations changed.
 
 | Slot | Id | Where | Draws | Plugins shown | Tree |
 | --- | --- | --- | --- | --- | --- |
-| Banner | `banner` | A strip across the top of the conversation, under Yapfast's own notices and drawn as they are: the notice's mark, the drawing, Dismiss | Any widget | 4 | 256 |
+| Banner | `banner` | A strip across the top of the conversation, under Icebreak's own notices and drawn as they are: the notice's mark, the drawing, Dismiss | Any widget | 4 | 256 |
 | Toast | `toast` | A card of its own floating in a corner of the window, over everything but dialogs (Settings › Plugins › Advanced › Toasts: corner, order, how many at once, how long), one per `ui.toast` (keyed by `Tree::subject`, at most `slots::TOASTS_EACH` per plugin); a tree drawn with `ui.set_slot` is one more card. Gone after the person's time (6 s unless changed; held while the pointer is on the toasts), or when closed or taken back; the plugin hears `dismissed` when its last one goes | Any widget | all (the window shows as many as chosen, "+N more" for the rest) | 64 |
 | Composer | `composer` | Beside the composer's GIF, sticker and emoji buttons, an icon button drawn as theirs (32 px, a 22 px glyph in the secondary ink, the text's ink while `selected`), words as a ghost button | 3 buttons | 4 | 64 |
 | Hover bar | `message.actions` | On a message's hover bar, before More, in the open channel, an icon button drawn as Reply is (32 px, a 20 px glyph, the theme's `actions-hover` wash; the text's ink while `selected`), words as a ghost button | 2 buttons | 2 | 64 |
 | Message | `message` | Under a message's text, attachments and cards, before its reactions | Any widget | — | 64 |
-| Dialog | `dialog` | Over the window, modal, drawn as Yapfast's own dialogs: the first row's title (or heading) on the first line with the close button, else the plugin's name; the body's plain words in the secondary ink; a scroller. One per plugin, so another replaces it, and one shown at a time. Escape always wins: one the person closed can't come back for 3 seconds without a click of theirs, and after three closed inside a minute every later one needs the click (`ui.open_dialog` in abi.md). `ui.open_dialog` with `lock` (under `ui.lock`) draws it without the close button and keeps Escape and clicks outside from closing it (`Tree::lock`), until the plugin clears the slot or is turned off; the Settings layer lies under it, so a locked dialog covers Settings too, and the review says so | Any widget | 3 | 256 |
+| Dialog | `dialog` | Over the window, modal, drawn as Icebreak's own dialogs: the first row's title (or heading) on the first line with the close button, else the plugin's name; the body's plain words in the secondary ink; a scroller. One per plugin, so another replaces it, and one shown at a time. Escape always wins: one the person closed can't come back for 3 seconds without a click of theirs, and after three closed inside a minute every later one needs the click (`ui.open_dialog` in abi.md). `ui.open_dialog` with `lock` (under `ui.lock`) draws it without the close button and keeps Escape and clicks outside from closing it (`Tree::lock`), until the plugin clears the slot or is turned off; the Settings layer lies under it, so a locked dialog covers Settings too, and the review says so | Any widget | 3 | 256 |
 | Profile badges | `profile.badges` | On the open person's card, under their own details and above its notes: a drawing of pictures alone (images, icons) is a row of 20 px badges in Discord's badge pill as the person's own are, each saying its words and plugin on hover; anything else is drawn as it is, its plugin named on hover | Any widget | 4 | 64 |
-| Message menu | `menu.message` | A message's right-click menu: each button a row, after Yapfast's, one line over the plugin's rows, its icon beside it (the Plugins glyph when it names none, so it stands as Yapfast's icon rows do), each toggle a row with a checkbox at its end, a danger button a danger row, its plugin's name under it only where another row has its words. A picture's and a sticker's plugin rows go with these, at the menu's end. All plugins' rows are one section under one line; past the few a menu shows (Settings, 6 by default) the rest fold under *N more from plugins*, which opens them inline; pinned rows always show | 4 buttons or toggles | 4 | 64 |
+| Message menu | `menu.message` | A message's right-click menu: each button a row, after Icebreak's, one line over the plugin's rows, its icon beside it (the Plugins glyph when it names none, so it stands as Icebreak's icon rows do), each toggle a row with a checkbox at its end, a danger button a danger row, its plugin's name under it only where another row has its words. A picture's and a sticker's plugin rows go with these, at the menu's end. All plugins' rows are one section under one line; past the few a menu shows (Settings, 6 by default) the rest fold under *N more from plugins*, which opens them inline; pinned rows always show | 4 buttons or toggles | 4 | 64 |
 | Person menu | `menu.user` | A person's menu, the same way | 4 buttons or toggles | 4 | 64 |
-| Profile section | `profile.section` | On a person's card and full profile, after Yapfast's own sections (Member Since, Roles, the note), each one of the card's own sections: its title, as written, in the card's ink (a theme's section frame round it), the drawing's first row when that is a title, heading or caption alone, else the plugin's name; in the card's own inks on a person's profile colours | Any widget | 4 | 256 |
-| Voice panel | `voice.panel` | In the voice panel over the account while in a call, on a line under Yapfast's buttons | 3 buttons | 4 | 64 |
+| Profile section | `profile.section` | On a person's card and full profile, after Icebreak's own sections (Member Since, Roles, the note), each one of the card's own sections: its title, as written, in the card's ink (a theme's section frame round it), the drawing's first row when that is a title, heading or caption alone, else the plugin's name; in the card's own inks on a person's profile colours | Any widget | 4 | 256 |
+| Voice panel | `voice.panel` | In the voice panel over the account while in a call, on a line under Icebreak's buttons | 3 buttons | 4 | 64 |
 | Account panel | `account.panel` | Over the account at the sidebar's foot, always shown, in or out of a call: on the voice panel's ground, 12 px in with a line under it, as Vencord's players there, the plugin named in a tooltip beside it: a small player, a status, buttons | Any widget | 2 | 64 |
-| Side panel | `aside` | Beside the conversation, where a thread or the member list shows, as wide as the thread's panel and on its ground and edge (so a theme and the see-through window colour it the same): a head with the drawing's first row when that is a title or heading (else the plugin's name) and Close, whose tooltip names the plugin, over the drawing, which scrolls. Yapfast's search, a thread and a room beside come first; closing it sends `dismissed`. Its widgets' subject is the open conversation | Any widget | 1 | 256 |
+| Side panel | `aside` | Beside the conversation, where a thread or the member list shows, as wide as the thread's panel and on its ground and edge (so a theme and the see-through window colour it the same): a head with the drawing's first row when that is a title or heading (else the plugin's name) and Close, whose tooltip names the plugin, over the drawing, which scrolls. Icebreak's search, a thread and a room beside come first; closing it sends `dismissed`. Its widgets' subject is the open conversation | Any widget | 1 | 256 |
 | Beside header | `aside.header` | In the head of the pane beside the conversation while it shows a room in split view (`ui.open_beside`), after the room's name and before the pane's own More, Open in full view and Close, an icon button drawn as theirs (its tooltip under it; the text's ink while `selected`), words as a ghost button; its widgets' subject is that room, so Swap sides (`arrows-left-right`) acts on it. Not drawn over a thread | 3 buttons | 2 | 64 |
 | Add Friend | `friends.add` | On the friends list's Add Friend page, under the username's box, as Discord's own sections there: a line over each, its title (the drawing's first row when that is a title, heading or caption alone, else the plugin's name) in the page's heading ink, over the drawing; the page scrolls once they outgrow it. Its widgets' subject is empty | Any widget | 4 | 256 |
 | Tab strip | `tabs` | Over the conversation's header (or under its composer): the tabs a plugin lists with `ui.set_tabs`, drawn by the window ([the tab strip](#the-tab-strip)); `ui.set_slot` refuses it | Tabs | 1 | — |
 | Column | `rail.column` | Between the rail and the channel list: the folders, servers and items a plugin lists with `ui.set_column`, drawn as the rail's tiles ([the column by the rail](#the-column-by-the-rail)); `ui.set_slot` refuses it | Entries | 1 | — |
 | Channel rows | `channel.rows` | Marks on the channel list's rows and the people under a voice channel, from `ui.mark_row` and not a tree ([Marking the channel list](#marking-the-channel-list)); `ui.set_slot` refuses it, and its buttons' presses come from it | Badges, a tooltip, 3 buttons | — | — |
 | Call controls | `call.actions` | In a call's controls, after a line, before Leave, an icon button drawn as Mute is (52 px round, a 22 px glyph in the text's ink, the live wash while `selected`) | 2 buttons | 2 | 64 |
-| Picker tab | `picker.tab` | A tab of the composer's emoji and sticker picker, named by the plugin, after Yapfast's three, its drawing from the panel's edge | Any widget | 4 | 256 |
+| Picker tab | `picker.tab` | A tab of the composer's emoji and sticker picker, named by the plugin, after Icebreak's three, its drawing from the panel's edge | Any widget | 4 | 256 |
 | Settings page | `settings.page` | The plugin's own page under Settings → Plugins ([settings](settings.md#a-plugins-own-page)) | Any widget | its own | 256 |
 | Sidebar banner | `sidebar.banner` | In place of a server's banner over its channels, for the plugin whose manifest replaces it | Any widget | 1 | 64 |
 | Account | `account.identity` | In place of the account's name over the voice panel, the same way | Any widget | 1 | 64 |
@@ -1141,7 +1141,7 @@ count of changes moved, and only the message rows whose decorations changed.
 
 *Plugins shown* is how many plugins a slot shows at once (`Slot::most_plugins`):
 the first to draw there show, and the others' trees wait until one of them goes,
-so no crowd of plugins pushes Yapfast's own controls away. A slot of buttons
+so no crowd of plugins pushes Icebreak's own controls away. A slot of buttons
 keeps that many of one plugin's buttons (`Slot::buttons_each`) and drops the
 rest of its tree. *Tree* is the most rows and cells the slot takes. Every surface
 names the plugin, without a caption a native surface doesn't have: a notice's
@@ -1162,12 +1162,12 @@ slot and the part around it can share one.
 
 A guest asks with `ui.set_slot` and `ui.clear_slot`; `ui.notice` is the
 same thing in one line, and `ui.open_dialog` is `ui.set_slot` on the
-`dialog` slot. A notice is the strip Yapfast's own notices are: the notice's
+`dialog` slot. A notice is the strip Icebreak's own notices are: the notice's
 mark (the warning triangle in the accent) unless the drawing starts with an
 icon or a picture of its own (a text cell naming an icon, an image, a list row
 with a picture) or is more than a line of words, the drawing (a framed row in
 it drawn without its card, as a notice has none) with its words at 15 px, and
-Dismiss, whose tooltip names the plugin. Yapfast's warning about a plugin and
+Dismiss, whose tooltip names the plugin. Icebreak's warning about a plugin and
 Discord's rate limits is the first of them.
 
 A toast (`ui.toast`) is a card of its own (`plugin_toasts`): the bridge makes
@@ -1190,12 +1190,12 @@ X: `Input::Clicked`, which opens the room (`JumpInRoom` with a `message`),
 clears that toast and hands the plugin
 `clicked`. `notify.send` takes the same two; its `Alert` carries a
 `PluginAlert`, and the shell hands the notifier a name of its own
-(`yapfast:plugin-alert:<n>`) in place of the room, so the click comes back to
+(`icebreak:plugin-alert:<n>`) in place of the room, so the click comes back to
 the plugin that sent it and to no other. None of them needs a capability: a slot is a
-plugin's own surface, and only changes to Yapfast's own interface need
+plugin's own surface, and only changes to Icebreak's own interface need
 `ui.modify`.
 
-The bridge in [`plugins/bridge/`](../../crates/yapfast-plugins/src/bridge/)
+The bridge in [`plugins/bridge/`](../../crates/icebreak-plugins/src/bridge/)
 answers the call, not the interface, so a guest never waits on a frame:
 
 - **The tree is checked first.** `Tree::parse` refuses one over the cap or an
@@ -1203,7 +1203,7 @@ answers the call, not the interface, so a guest never waits on a frame:
   author can act on: *"the tree can't be drawn: it has 80 rows and cells, over
   64"*.
 - **A slot this build has no place for is refused, not dropped.** `panel`,
-  a name this build doesn't have (the side panel is `aside`), answers *"Yapfast has no slot called `panel`;
+  a name this build doesn't have (the side panel is `aside`), answers *"Icebreak has no slot called `panel`;
   the slots are banner, toast, composer, …"*, naming them all, and the
   `message` slot answers that what a plugin draws under a message is a
   `message.decorate` answer, not a slot. A tree is checked against its slot's
@@ -1243,17 +1243,17 @@ at all: the thread's rows are built from their own timeline, which nothing asks
 the runtime about.
 
 Settings → Plugins is
-[`view/settings/plugins/`](../../crates/yapfast-rune/src/view/settings/plugins): the
+[`view/settings/plugins/`](../../crates/icebreak-rune/src/view/settings/plugins): the
 helper's state, a row per installed plugin and the switch that runs it, from
 `Application::plugins_page` and back as a `page::Request`. The window draws
 a plugin's settings form and page and its slots
-([`plugins/slots.rs`](../../crates/yapfast-rune/src/plugins/slots.rs), drawn
-with [`plugins/tree.rs`](../../crates/yapfast-rune/src/plugins/tree.rs)); its
+([`plugins/slots.rs`](../../crates/icebreak-rune/src/plugins/slots.rs), drawn
+with [`plugins/tree.rs`](../../crates/icebreak-rune/src/plugins/tree.rs)); its
 rail items, header buttons and menu rows aren't drawn yet. The
 colours it gives code blocks are drawn in its tones (above). The core keeps what
 they all draw in
-[`slots.rs`](../../crates/yapfast-plugins/src/slots.rs) and
-[`ui.rs`](../../crates/yapfast-plugins/src/ui.rs).
+[`slots.rs`](../../crates/icebreak-plugins/src/slots.rs) and
+[`ui.rs`](../../crates/icebreak-plugins/src/ui.rs).
 
 **Pictures that are buttons, frames and pixel art.** An `image` or a `tile`
 takes `crop: [x, y, width, height]`, the part of its picture shown in the
@@ -1272,14 +1272,14 @@ blocking thread to at most 512 px a side. The core keeps the last 48 pictures
 (`WebPictures`), each asked for once, and forgets a plugin's when it stops. The
 cell shows *Loading picture…*, or its own words, until it arrives, and its
 words if it never does, on a faint wash that shows on any ground. A round
-picture with words (an avatar) shows Yapfast's own avatar without a picture
+picture with words (an avatar) shows Icebreak's own avatar without a picture
 instead, as a list row's missing picture does: the first letter of its words in
 white on the tint those words pick.
 
 A `src` on Discord's own CDN (`cdn.discordapp.com`, `media.discordapp.net`: an
 avatar `people.get` gave, a server's icon) needs neither: the window asks the
 core's picture store for it with the avatars on screen,
-through Yapfast's own session, and shows it while the store holds it
+through Icebreak's own session, and shows it while the store holds it
 (`Source::discord_cdn`).
 
 What the person does goes back as an action, which keeps what only
@@ -1329,7 +1329,7 @@ them. It costs little by construction:
   works as if it weren't there, except a sprite the plugin made
   `"clickable": true`, which comes back as `{ "kind": "overlay_click", "id": … }`.
 
-The layer is over everything plugins draw and under Yapfast's own questions:
+The layer is over everything plugins draw and under Icebreak's own questions:
 the leaving dialog, a plugin's site question and the MFA prompt are never
 covered. At most 64 sprites a layer.
 
@@ -1350,7 +1350,7 @@ named. That is the whole hook: nothing draws differently for a name, so a
 part looks exactly as an unnamed tree does until a theme styles it, and a
 plugin that names nothing costs one empty string per tree.
 
-`slots.json` beside a manifest in `YAPFAST_PLUGINS_DIR` stands in for the
+`slots.json` beside a manifest in `ICEBREAK_PLUGINS_DIR` stands in for the
 runtime, for trying widgets without writing a `.wasm`: an object from a slot's
 id, or `message:` and a message's id, to a tree, shown as the plugins load.
 Its trees go through the same checks, and each is the first part its manifest

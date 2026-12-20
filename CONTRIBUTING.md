@@ -2,7 +2,7 @@
 
 Bug fixes and features are both welcome. Before a large change, say what you're
 building in an issue or on the
-[Yapfast Discord server](https://yapfast.com/discord-invite). A small fix can go
+[Icebreak Discord server](https://yapfast.com/discord-invite). A small fix can go
 straight to a pull request.
 
 Follow the [Code of Conduct](CODE_OF_CONDUCT.md) when taking part in the
@@ -11,7 +11,7 @@ privately.
 
 ## Before you start
 
-- Search [open and draft PRs](https://github.com/yapfast/yapfast/pulls) by issue,
+- Search [open and draft PRs](https://github.com/desicebreak/icebreak/pulls) by issue,
   feature, or symptom. Coordinate with the author if an existing PR overlaps.
 - Run `git fetch` and branch from `origin/main`. Use a descriptive name such
   as `fix/cpu-emoji-rendering`.
@@ -91,7 +91,7 @@ Matrix shares.
 
 `scripts/test-fake-discord` runs the Discord service tests against
 `testing/fake_discord.ts`, and needs Bun, Python and curl. Run it when you change
-`crates/yapfast-discord`, `discord_text` or the fake; while you work, name the
+`crates/icebreak-discord`, `discord_text` or the fake; while you work, name the
 area you changed, as `scripts/test-fake-discord forum`.
 
 On Windows, run the checks directly through Cargo. Say which additional
@@ -112,7 +112,7 @@ For a Discord feature, follow
 it layer by layer. Look up the endpoint, payload or gateway event on
 https://docs.discord.food, and give the fake the same shape.
 
-The window (`crates/yapfast-rune`) is laid out in
+The window (`crates/icebreak-rune`) is laid out in
 [How the client is built](docs/client/structure.md): a state, a view that
 only reads it, and a module per area with its own state and events. A
 new screen or dialog follows
@@ -120,25 +120,25 @@ new screen or dialog follows
 behaviour is written down in its doc under [docs/client](docs/client/README.md).
 
 To see a Discord change, run your build against the fake, with the fake in one
-terminal and Yapfast in another:
+terminal and Icebreak in another:
 
 ```sh
 bun testing/fake_discord.ts --port 18400
-YAPFAST_DISCORD_TEST_SERVER=http://127.0.0.1:18400 cargo run --locked --profile fast -- --data-dir .local/fake-discord
+ICEBREAK_DISCORD_TEST_SERVER=http://127.0.0.1:18400 cargo run --locked --profile fast -- --data-dir .local/fake-discord
 ```
 
-`YAPFAST_DISCORD_TEST_SERVER` makes Yapfast use a test token kept in memory and
+`ICEBREAK_DISCORD_TEST_SERVER` makes Icebreak use a test token kept in memory and
 leave the system's credential store alone. Keep it on every run: without it,
-Yapfast signs in to any Discord account linked on your machine. `--data-dir`
+Icebreak signs in to any Discord account linked on your machine. `--data-dir`
 keeps the run's settings and cache apart from your own, and lets it run beside a
-Yapfast you already have open. Add `YAPFAST_DISCORD_TEST_UNLINKED=1` to go through
+Icebreak you already have open. Add `ICEBREAK_DISCORD_TEST_UNLINKED=1` to go through
 linking an account against the fake. The comment at the top of
 `testing/fake_discord.ts` lists its options, such as `--servers 3` and `--dms 50`.
 
 In PowerShell, set the fake server before the Cargo command:
 
 ```powershell
-$env:YAPFAST_DISCORD_TEST_SERVER = 'http://127.0.0.1:18400'
+$env:ICEBREAK_DISCORD_TEST_SERVER = 'http://127.0.0.1:18400'
 cargo run --locked --profile fast -- --data-dir .local/fake-discord
 ```
 
@@ -204,10 +204,10 @@ Linux jobs use Ubuntu and the toolchain in `rust-toolchain.toml`. Two runners
 share the work, each with its own compiler cache.
 
 - The Clippy job checks the workspace, then lints and links the tests for
-  `yapfast-core` with only the `plugins` feature and its dependencies.
+  `icebreak-core` with only the `plugins` feature and its dependencies.
 - The tests job checks packaging font notices, runs the workspace with
   `cargo nextest` and runs `scripts/test-fake-discord`. It then builds the
-  default workspace binaries and runs `yapfast --smoke-test`.
+  default workspace binaries and runs `icebreak --smoke-test`.
 
 The other jobs run prek (including rustfmt), `cargo audit --deny warnings`
 with the exceptions in `.cargo/audit.toml`, and `cargo machete`. Use
@@ -216,7 +216,7 @@ That workflow needs network access for the live DNS test.
 
 - Describe the problem and the resulting behavior. Link each GitHub issue the
   PR addresses. Use `Fixes #123` when merging completes the issue, or
-  `Refs #123` when the PR covers part of it. For work tracked on the Yapfast
+  `Refs #123` when the PR covers part of it. For work tracked on the Icebreak
   Discord server, link the issue thread or message and summarize the relevant
   context for reviewers who cannot open it.
 - A change in behavior updates its doc in the same commit. Docs describe how
@@ -230,10 +230,10 @@ That workflow needs network access for the live DNS test.
   or another contributor.
 
 Your contribution is licensed under the [GPL, version 3 or later](LICENSE), as
-the rest of Yapfast is.
+the rest of Icebreak is.
 
 ## Reporting a bug
 
-Give the Yapfast version, your system and the steps that show the bug, and add a
+Give the Icebreak version, your system and the steps that show the bug, and add a
 screenshot or video if it's visual. For voice and streaming problems, include
 your graphics card and the settings you used.

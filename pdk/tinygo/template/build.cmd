@@ -1,5 +1,5 @@
 @echo off
-rem Builds this plugin into plugin.wasm, which is what yapfast-plugin.json
+rem Builds this plugin into plugin.wasm, which is what icebreak-plugin.json
 rem names. The Windows twin of build.sh.
 rem
 rem Needs TinyGo on PATH. TinyGo and never the standard Go toolchain: the
@@ -40,7 +40,7 @@ tinygo build ^
 if errorlevel 1 exit /b 1
 
 rem A module starts with the bytes every WebAssembly file starts with, and the
-rem helper refuses one that doesn't. This is that check without needing Yapfast.
+rem helper refuses one that doesn't. This is that check without needing Icebreak.
 powershell -NoProfile -Command ^
   "$b=[IO.File]::ReadAllBytes('plugin.wasm'); if ($b.Length -lt 4 -or $b[0] -ne 0 -or $b[1] -ne 0x61 -or $b[2] -ne 0x73 -or $b[3] -ne 0x6d) { exit 1 }"
 if errorlevel 1 (

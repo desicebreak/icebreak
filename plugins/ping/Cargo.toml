@@ -13,8 +13,8 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-yapfast-pdk = { path = "../../pdk/rust" }
+icebreak-pdk = { path = "../../pdk/rust" }
 
-# Its own workspace: a plugin is not built by Yapfast, and building it must not
-# need Yapfast's toolchain.
+# Its own workspace: a plugin is not built by Icebreak, and building it must not
+# need Icebreak's toolchain.
 [workspace]
