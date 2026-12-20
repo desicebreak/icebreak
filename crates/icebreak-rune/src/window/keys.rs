@@ -4,8 +4,6 @@
 use crate::area::display::WindowAreaDisplay2;
 use crate::areas::nav::inbox::WindowInbox;
 use crate::areas::nav::switcher::WindowSwitcher;
-use crate::areas::server_admin::channel_settings::WindowChannelSettings;
-use crate::areas::server_admin::server_settings::state::WindowServerSettingsState;
 use crate::areas::settings::settings::WindowSettings;
 use crate::areas::timeline::message_keys::WindowMessageKeys;
 use crate::areas::timeline::message_menu::WindowMessageMenu2;
@@ -15,6 +13,8 @@ use icebreak_rune_calls::playback::WindowPlayback;
 use icebreak_rune_composer::picker::WindowPicker;
 use icebreak_rune_people::profile::WindowProfile;
 use icebreak_rune_plugins_ui::WindowPlugins;
+use icebreak_rune_server_admin::channel_settings::WindowChannelSettings;
+use icebreak_rune_server_admin::server_settings::state::WindowServerSettingsState;
 use rune::{Key, KeyEvent, Tx};
 
 use super::Window;

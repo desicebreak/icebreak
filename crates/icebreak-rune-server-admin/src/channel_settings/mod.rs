@@ -38,7 +38,7 @@ fn sync_field(edit: &mut TextEdit, told: &mut String, core: &str) -> Option<Stri
     None
 }
 
-pub(crate) trait WindowChannelSettings {
+pub trait WindowChannelSettings {
     fn sync_channel_settings(&mut self);
     fn escape_channel_settings(&mut self) -> bool;
 }

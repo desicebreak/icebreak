@@ -4383,6 +4383,7 @@ dependencies = [
  "icebreak-rune-kit",
  "icebreak-rune-people",
  "icebreak-rune-plugins-ui",
+ "icebreak-rune-server-admin",
  "icebreak-themes",
  "rune",
  "rune-el",
@@ -4464,6 +4465,16 @@ dependencies = [
  "icebreak-rune-kit",
  "rune",
  "tracing",
+]
+
+[[package]]
+name = "icebreak-rune-server-admin"
+version = "0.1.0"
+dependencies = [
+ "icebreak-core",
+ "icebreak-rune-kit",
+ "icebreak-rune-people",
+ "rune",
 ]
 
 [[package]]

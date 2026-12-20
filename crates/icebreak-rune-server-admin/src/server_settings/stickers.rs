@@ -2,7 +2,7 @@
 //! stickers with Edit and Delete where this account may change one, an
 //! Upload Sticker tile where the next sticker goes, and the sticker form.
 
-use crate::areas::server_admin::server_settings::state::WindowServerSettingsState;
+use crate::server_settings::state::WindowServerSettingsState;
 use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{

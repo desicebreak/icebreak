@@ -11,7 +11,7 @@
 
 mod audit;
 mod expressions;
-pub(crate) use icebreak_rune_kit::form;
+pub use icebreak_rune_kit::form;
 mod general;
 mod integrations;
 mod invites;
@@ -20,7 +20,7 @@ mod ownership;
 mod people;
 mod roles;
 mod soundboard;
-pub(crate) mod state;
+pub mod state;
 mod stickers;
 mod template;
 
@@ -378,7 +378,7 @@ pub(super) fn audit(input: AuditInput) -> Action {
 }
 
 /// Something over the dimmed window, in its middle.
-pub(crate) fn over(look: &icebreak_rune_kit::look::Look, card: El) -> El {
+pub fn over(look: &icebreak_rune_kit::look::Look, card: El) -> El {
     col()
         .absolute(0.0, 0.0)
         .w_full()

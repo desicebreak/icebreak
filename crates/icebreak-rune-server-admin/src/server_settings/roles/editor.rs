@@ -2,7 +2,7 @@
 //! hoist, mentionable), Permissions (grouped switches with lock explanations),
 //! and Members tab delegation.
 
-use crate::areas::server_admin::server_settings::state::WindowServerSettingsState;
+use crate::server_settings::state::WindowServerSettingsState;
 use icebreak_core::{
     application::{
         Action, DEFAULT_ROLE_COLOR, PermissionLock, ROLE_COLORS, ROLE_PERMISSIONS, RoleDraft,

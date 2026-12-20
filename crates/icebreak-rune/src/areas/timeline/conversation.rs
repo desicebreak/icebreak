@@ -64,7 +64,7 @@ pub fn view(w: &Window, members: bool) -> El {
     if let Some(banners) = crate::areas::settings::mfa::global_banners(w) {
         conversation = conversation.child(banners);
     }
-    if let Some(banner) = crate::areas::server_admin::onboarding::banner(w) {
+    if let Some(banner) = icebreak_rune_server_admin::onboarding::banner(w) {
         conversation = conversation.child(banner);
     }
     if let Some(banner) = icebreak_rune_plugins_ui::plugin_banner(w) {

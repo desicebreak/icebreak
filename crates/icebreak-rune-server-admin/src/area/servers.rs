@@ -4,12 +4,12 @@ use icebreak_core::application::prelude::*;
 use icebreak_core::application::{Action, ChannelAsk, INVITE_AGES, INVITE_USES};
 use rune::{El, TextEdit, Tx};
 
-use crate::areas::server_admin::server_dialogs;
+use crate::server_dialogs;
 use icebreak_rune_kit::layer::Layer;
 use icebreak_rune_kit::window::Window;
 
 /// True when this area closed something at `layer`.
-pub(crate) fn escape(w: &mut Window, layer: Layer) -> bool {
+pub fn escape(w: &mut Window, layer: Layer) -> bool {
     if layer == Layer::Menu && w.forum_ui.sort_menu {
         w.forum_ui.sort_menu = false;
         return true;
@@ -40,7 +40,7 @@ pub(crate) fn escape(w: &mut Window, layer: Layer) -> bool {
 }
 
 /// True when this area changed what the view shows.
-pub(crate) fn sync(w: &mut Window, _tx: &mut Tx) -> bool {
+pub fn sync(w: &mut Window, _tx: &mut Tx) -> bool {
     let mut changed = false;
     let state = w.client.state();
     let invite = state
@@ -86,7 +86,7 @@ pub(crate) fn sync(w: &mut Window, _tx: &mut Tx) -> bool {
     changed | w.sync_group_edit()
 }
 
-pub(crate) trait WindowAreaServers {
+pub trait WindowAreaServers {
     /// The sign-in screen: whether a saved Matrix session can be tried
     /// again, and Discord's token field closing once linked.
     fn sync_sign_in(&mut self) -> bool;
@@ -157,7 +157,7 @@ impl WindowAreaServers for Window {
 }
 
 /// Pushes this area's overlays over the workspace.
-pub(crate) fn overlays(w: &Window, out: &mut Vec<El>) {
+pub fn overlays(w: &Window, out: &mut Vec<El>) {
     let state = w.client.state();
     if let Some(edit) = &state.group_edit {
         out.push(server_dialogs::group_edit_modal(w, edit));

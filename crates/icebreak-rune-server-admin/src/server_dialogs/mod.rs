@@ -128,7 +128,7 @@ pub(super) fn choices(
 }
 
 /// A checkbox: a box, filled with a tick when on.
-pub(crate) fn checkbox(look: &Look, on: bool) -> El {
+pub fn checkbox(look: &Look, on: bool) -> El {
     let mut face =
         el().size(18.0, 18.0)
             .radius(4.0)

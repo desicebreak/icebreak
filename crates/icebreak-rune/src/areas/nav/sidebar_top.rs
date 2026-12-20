@@ -10,11 +10,11 @@ use icebreak_core::{
 use rune::{Align, El, col, el, row, text, text_input};
 
 use super::channels::WIDTH;
-use crate::areas::server_admin::boosts::PINK;
 use icebreak_rune_kit::{
     look::{rgb, type_},
     window::Window,
 };
+use icebreak_rune_server_admin::boosts::PINK;
 
 /// The boosts the goal counts to, as Discord's bar.
 const BOOST_GOAL: u32 = 33;

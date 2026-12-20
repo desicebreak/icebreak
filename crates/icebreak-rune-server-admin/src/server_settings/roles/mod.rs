@@ -29,7 +29,7 @@ pub fn roles(w: &Window, core: &ServerSettings, page: &RolesPage) -> El {
 }
 
 /// Why a role can't be changed, in Discord's words.
-pub(crate) fn lock_text(lock: Option<RoleLock>) -> &'static str {
+pub fn lock_text(lock: Option<RoleLock>) -> &'static str {
     match lock {
         Some(RoleLock::Highest) => tr(
             "Role is locked because it is your highest ranked role. Please ask a higher rank or Server Owner for help.",

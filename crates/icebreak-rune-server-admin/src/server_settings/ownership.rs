@@ -3,7 +3,7 @@
 //! asks for the acknowledgement, then the code Discord emailed. Each waits
 //! for Discord's answer and shows why not.
 
-use crate::areas::server_admin::server_settings::state::WindowServerSettingsState;
+use crate::server_settings::state::WindowServerSettingsState;
 use icebreak_core::{
     application::{Action, DeleteAsk, Ownership, OwnershipInput, ServerSettings, TransferAsk},
     i18n::{self, later, tr},

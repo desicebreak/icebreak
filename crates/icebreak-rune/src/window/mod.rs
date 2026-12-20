@@ -8,9 +8,6 @@ use crate::areas::nav::discover::WindowDiscover;
 #[cfg(feature = "plugins")]
 use crate::areas::nav::plugins::fold::WindowPluginsFold;
 use crate::areas::nav::switcher::WindowSwitcher;
-use crate::areas::server_admin::channel_settings::WindowChannelSettings;
-use crate::areas::server_admin::server_settings::state::WindowServerSettingsState;
-use crate::areas::server_admin::servers::WindowServers;
 use crate::areas::settings::keybinds::WindowKeybinds;
 use crate::areas::settings::mfa::WindowMfa;
 use crate::areas::settings::settings::sounds::custom::WindowCustomSounds;
@@ -35,6 +32,9 @@ use icebreak_rune_plugins_ui::WindowPlugins;
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::dress::WindowPluginsLookDress;
+use icebreak_rune_server_admin::channel_settings::WindowChannelSettings;
+use icebreak_rune_server_admin::server_settings::state::WindowServerSettingsState;
+use icebreak_rune_server_admin::servers::WindowServers;
 mod control;
 pub(crate) mod keys;
 pub use icebreak_rune_kit::window::Window;

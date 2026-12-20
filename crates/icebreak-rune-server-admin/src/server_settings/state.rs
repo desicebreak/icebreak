@@ -16,7 +16,7 @@ pub use icebreak_rune_kit::ui::server_settings::ServerSettingsUi;
 pub use icebreak_rune_kit::ui::server_settings::Typed;
 use icebreak_rune_kit::window::Window;
 
-pub(crate) trait WindowServerSettingsState {
+pub trait WindowServerSettingsState {
     /// Follows the core's settings: fresh fields as they open (or open on
     /// another server), typing to the core, the core's texts to the fields.
     fn sync_server_settings(&mut self);

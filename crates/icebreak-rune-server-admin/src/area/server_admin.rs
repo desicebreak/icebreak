@@ -9,7 +9,7 @@ use icebreak_rune_kit::layer::Layer;
 use icebreak_rune_kit::window::Window;
 
 /// True when this area closed something at `layer`.
-pub(crate) fn escape(w: &mut Window, layer: Layer) -> bool {
+pub fn escape(w: &mut Window, layer: Layer) -> bool {
     if layer == Layer::Overlay && w.areas.server_admin.boosts_open {
         w.areas.server_admin.boosts_open = false;
         return true;
@@ -18,7 +18,7 @@ pub(crate) fn escape(w: &mut Window, layer: Layer) -> bool {
 }
 
 /// True when this area changed what the view shows.
-pub(crate) fn sync(w: &mut Window, tx: &mut Tx) -> bool {
+pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     let place = w.client.state().navigation.clone();
     let ui = &mut w.areas.server_admin;
     if ui.filtered_in.as_ref() != Some(&place) {
@@ -41,9 +41,9 @@ pub(crate) fn sync(w: &mut Window, tx: &mut Tx) -> bool {
 }
 
 /// Pushes this area's overlays over the workspace.
-pub(crate) fn overlays(w: &Window, out: &mut Vec<El>) {
+pub fn overlays(w: &Window, out: &mut Vec<El>) {
     if w.areas.server_admin.boosts_open
-        && let Some(dialog) = crate::areas::server_admin::boosts::dialog(w)
+        && let Some(dialog) = crate::boosts::dialog(w)
     {
         out.push(dialog);
     }

@@ -9,7 +9,7 @@ use rune::{El, TextEdit, col, el, row, text};
 use icebreak_rune_kit::widgets::line;
 use icebreak_rune_kit::{look::type_, window::Window};
 
-pub(crate) trait WindowServers {
+pub trait WindowServers {
     fn sync_servers(&mut self);
 }
 

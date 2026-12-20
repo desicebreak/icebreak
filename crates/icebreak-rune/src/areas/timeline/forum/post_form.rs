@@ -317,7 +317,7 @@ fn tags_menu(w: &Window, choices: &[ForumTag], chosen: &[String], more: bool) ->
                     .color(if enabled { look.text } else { look.faint })
                     .grow(1.0),
             )
-            .child(crate::areas::server_admin::server_dialogs::checkbox(
+            .child(icebreak_rune_server_admin::server_dialogs::checkbox(
                 look, ticked,
             ));
         if enabled {
