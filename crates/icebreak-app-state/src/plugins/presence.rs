@@ -408,7 +408,9 @@ impl Places {
                 .filter(|room| {
                     room.direct
                         && room.person.is_none()
-                        && room.network == icebreak_model::network::Network::Discord
+                        && room
+                            .capabilities
+                            .contains(icebreak_model::capability::Capability::GroupDms)
                 })
                 .map(|room| (room.id.clone(), room.name.clone()))
                 .collect(),

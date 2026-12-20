@@ -134,7 +134,7 @@ impl AsideActions for Application {
         };
         let can = self.state.rooms.iter().any(|room| {
             room.id == main
-                && room.network == Network::Discord
+                && room.capabilities.contains(Capability::Beside)
                 && !room.voice
                 && !room.forum
                 && !room.locked

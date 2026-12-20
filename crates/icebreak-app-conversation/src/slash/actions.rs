@@ -65,7 +65,11 @@ impl SlashActions for Application {
         {
             return Some(self.edit_option(room, body));
         }
-        let writing = Network::of(room) == Network::Discord && !self.state.preview;
+        let writing = Network::of(room)
+            .info()
+            .rooms
+            .contains(Capability::Commands)
+            && !self.state.preview;
         let query = body.strip_prefix('/').filter(|_| writing);
         let Some(query) = query else {
             self.state.slash.query = None;

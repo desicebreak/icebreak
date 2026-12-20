@@ -223,8 +223,7 @@ impl SlashHelpers for Application {
 
     fn search_option_members(&mut self, room: &str, typed: &str) -> Vec<Effect> {
         let query = typed.trim().trim_start_matches('@');
-        let in_server =
-            discord::parse_room(room).is_some_and(|(guild, _)| guild != discord::DM_GUILD);
+        let in_server = ids::split_room(room).is_some_and(|(guild, _)| guild != ids::DM);
         if self.state.preview
             || !in_server
             || query.is_empty()
@@ -269,9 +268,9 @@ impl SlashHelpers for Application {
         sent.failed = None;
         let run = sent.run.clone();
         // A form it answers with opens as a control's does.
-        let guild = discord::parse_room(&run.room)
+        let guild = ids::split_room(&run.room)
             .map(|(guild, _)| guild)
-            .filter(|guild| *guild != discord::DM_GUILD)
+            .filter(|guild| *guild != ids::DM)
             .map(str::to_owned);
         self.state.interactions.command_sent(nonce, guild);
         self.show_sent_commands();

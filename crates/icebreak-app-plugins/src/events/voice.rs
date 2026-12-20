@@ -289,9 +289,9 @@ impl PluginsEventsVoice for Application {
             return;
         };
         let network = plugin_network(listed.network);
-        let server = icebreak_app_state::discord::parse_room(&listed.id)
+        let server = ids::split_room(&listed.id)
             .map(|(guild, _)| guild.to_owned())
-            .filter(|guild| guild != icebreak_app_state::discord::DM_GUILD);
+            .filter(|guild| guild != ids::DM);
         let view = RoomView {
             network,
             server,

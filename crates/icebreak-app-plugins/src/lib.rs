@@ -16,7 +16,8 @@ use crate::prelude::*;
 use icebreak_app_state::plugins::PluginState;
 use icebreak_app_state::plugins::state::{Notice, PreSend};
 use icebreak_app_state::{Action as AppAction, Application, Compose, Effect as AppEffect};
-use icebreak_model::network::Network;
+use icebreak_model::ids;
+use icebreak_model::network::{Markup, Network};
 use icebreak_plugin_api::PluginId;
 use icebreak_plugin_api::call::{CommandInvocation, HostReturn, ReactionCount};
 use icebreak_plugin_api::event::{EventEnvelope, EventKind, Network as PluginNetwork, RoomView};
@@ -84,8 +85,7 @@ impl PluginsQueries for Application {
                     .rooms
                     .iter()
                     .find(|room| {
-                        icebreak_app_state::discord::parse_room(&room.id)
-                            .is_some_and(|(_, channel)| channel == segment)
+                        ids::split_room(&room.id).is_some_and(|(_, channel)| channel == segment)
                     })
                     .map(|room| format!("#{}", room.name)),
                 "guilds" => self

@@ -188,13 +188,13 @@ impl PluginsComposeActions for Application {
 
     fn locked_emoji_in(&self, room: &str, text: &str) -> (String, Vec<LockedEmoji>) {
         let none = || (text.to_owned(), Vec::new());
-        if !self.unlocks_emoji() || Network::of(room) != Network::Discord {
+        if !self.unlocks_emoji() || Network::of(room).info().markup != Markup::ChatMarkdown {
             return none();
         }
         #[cfg(feature = "discord")]
         if let Some(snapshot) = &self.discord {
             let usable = self.emoji_rule(Some(room));
-            let here = icebreak_app_state::discord::parse_room(room).map(|(guild, _)| guild);
+            let here = ids::split_room(room).map(|(guild, _)| guild);
             let mut servers: Vec<_> = snapshot.servers.iter().collect();
             servers.sort_by_key(|server| Some(server.id.as_str()) != here);
             let usable_names: std::collections::HashSet<&str> = servers

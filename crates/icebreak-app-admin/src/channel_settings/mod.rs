@@ -86,9 +86,9 @@ impl ChannelSettingsQueries for Application {
         if let Some(listed) = self.state.rooms.iter().find(|known| known.id == room) {
             return listed.name.clone();
         }
-        discord::parse_room(room)
-            .and_then(|(guild, _)| {
-                self.categories(&discord::server_id(guild))
+        ids::server_of(room)
+            .and_then(|server| {
+                self.categories(server)
                     .into_iter()
                     .find(|known| known.id == room)
             })
@@ -220,7 +220,7 @@ impl ChannelSettingsQueries for Application {
 
 impl ChannelSettingsHelpers for Application {
     fn everyone_of(&self, room: &str) -> String {
-        discord::parse_room(room)
+        ids::split_room(room)
             .map(|(guild, _)| guild.to_owned())
             .unwrap_or_default()
     }

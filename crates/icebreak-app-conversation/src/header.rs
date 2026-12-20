@@ -96,7 +96,7 @@ impl HeaderActions for Application {
             self.state.search = None;
             return vec![];
         };
-        if !asks_anything(&query, discord::parse_server(&place).is_some()) {
+        if !asks_anything(&query, ids::split_server(&place).is_some()) {
             return vec![];
         }
         let sort = SearchSort::Newest;

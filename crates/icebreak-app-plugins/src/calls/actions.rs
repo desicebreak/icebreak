@@ -199,7 +199,7 @@ impl PluginsCallsActions for Application {
     }
 
     fn plugin_server(&self, server: &str) -> Option<String> {
-        let guild = icebreak_app_state::discord::parse_server(server).unwrap_or(server);
+        let guild = ids::split_server(server).unwrap_or(server);
         let place = icebreak_app_state::discord::server_id(guild);
         self.state
             .servers

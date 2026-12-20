@@ -68,7 +68,7 @@ impl Known<'_> {
 
     /// The server's id, as Discord has it.
     pub fn guild_id(&self) -> &str {
-        discord::parse_server(self.server).unwrap_or_default()
+        ids::split_server(self.server).unwrap_or_default()
     }
 }
 

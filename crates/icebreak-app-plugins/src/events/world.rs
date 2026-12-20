@@ -396,9 +396,9 @@ impl PluginsEventsWorld for Application {
         let selected = self.state.selected.clone();
         let server = selected
             .as_deref()
-            .and_then(icebreak_app_state::discord::parse_room)
+            .and_then(ids::split_room)
             .map(|(guild, _)| guild.to_owned())
-            .filter(|guild| guild != icebreak_app_state::discord::DM_GUILD);
+            .filter(|guild| guild != ids::DM);
         let network = self.on_screen_network();
         for (person, large, panel) in open {
             if told.contains(&person) {

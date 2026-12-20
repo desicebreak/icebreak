@@ -9,7 +9,7 @@ pub const PLUGIN_FILE_LIMIT: u64 = icebreak_plugin_api::call::SendMessage::MAX_F
 /// payload gives a message in, which a plugin that kept a bare Discord id
 /// from an older build still reaches.
 pub fn message_item(room: &str, message: &str) -> String {
-    if crate::discord::parse_room(room).is_some()
+    if icebreak_model::ids::split_room(room).is_some()
         && !message.is_empty()
         && message.bytes().all(|byte| byte.is_ascii_digit())
     {

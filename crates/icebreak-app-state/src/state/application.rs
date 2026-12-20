@@ -340,7 +340,7 @@ impl Application {
         &'a str,
     )> {
         let snapshot = self.discord.as_ref()?;
-        let (guild, channel) = crate::state::server::place(at)?;
+        let (guild, channel) = ids::split_place(at)?;
         let server = snapshot.servers.iter().find(|server| server.id == guild)?;
         Some((server, channel, snapshot.user_id.as_deref()?))
     }

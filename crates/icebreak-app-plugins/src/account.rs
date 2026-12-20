@@ -372,7 +372,7 @@ impl PluginsAccountActions for Application {
             .servers
             .iter()
             .filter(|server| server.discord)
-            .filter_map(|server| icebreak_app_state::discord::parse_server(&server.id))
+            .filter_map(|server| ids::split_server(&server.id))
             .collect();
         if joined.is_empty() {
             return Err("the account has no Discord servers to arrange".to_owned());
@@ -394,7 +394,7 @@ impl PluginsAccountActions for Application {
         for entry in entries {
             let mut servers = Vec::new();
             for server in &entry.servers {
-                let guild = icebreak_app_state::discord::parse_server(server).unwrap_or(server);
+                let guild = ids::split_server(server).unwrap_or(server);
                 if !joined.contains(&guild) {
                     return Err(format!("the account isn't in a server `{server}`"));
                 }
@@ -497,7 +497,7 @@ pub fn moderation(
         ));
     }
     let bare = |id: &str| -> Option<String> {
-        let id = icebreak_app_state::discord::parse_server(id)
+        let id = ids::split_server(id)
             .or_else(|| id.strip_prefix("discord:"))
             .unwrap_or(id);
         (!id.is_empty() && id.bytes().all(|byte| byte.is_ascii_digit())).then(|| id.to_owned())
@@ -520,7 +520,7 @@ pub fn moderation(
         }
         "move" => {
             let channel = asked.channel.as_deref().map(|channel| {
-                icebreak_app_state::discord::parse_room(channel)
+                ids::split_room(channel)
                     .map_or(channel, |(_, channel)| channel)
                     .to_owned()
             });

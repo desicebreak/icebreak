@@ -33,7 +33,7 @@ pub trait PollsActions {
 impl PollsQueries for Application {
     fn can_create_polls(&self) -> bool {
         self.state.conversation_that(|_| true).is_some_and(|room| {
-            room.network == Network::Discord
+            room.capabilities.contains(Capability::Polls)
                 && self.state.discord_online
                 && self.state.forum().is_none()
                 && self.state.can_write_in(&room.id)

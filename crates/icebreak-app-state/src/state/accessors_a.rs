@@ -66,7 +66,7 @@ impl AppState {
                     // One not listed may be a thread, which opening asks for.
                     || (self.discord_online
                         && !self.preview
-                        && guild != discord::DM_GUILD
+                        && guild != ids::DM
                         && server(guild))
             }
             DiscordRoute::User { user } => {
@@ -119,7 +119,7 @@ impl AppState {
     /// its id, as Copy Message ID does; none for any other message.
     pub fn message_link(&self, item: &str) -> Option<(String, String)> {
         let room = self.room_of(item)?;
-        let id = discord::item_order(item)?;
+        let id = ids::item_order(item)?;
         if Network::of(room) != Network::Discord || self.message(item)?.delivery != Delivery::Sent {
             return None;
         }
@@ -130,7 +130,7 @@ impl AppState {
     /// them, from its room and item: for one found by a search, which
     /// needn't be in the timeline. None for any other network's.
     pub fn found_link(room: &str, item: &str) -> Option<(String, String)> {
-        let id = discord::item_order(item)?;
+        let id = ids::item_order(item)?;
         (Network::of(room) == Network::Discord)
             .then(|| (format!("{}/{id}", network_link(room)), id.to_string()))
     }

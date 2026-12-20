@@ -295,8 +295,10 @@ fn channel_favorites_navigate_without_crossing_to_the_source_server() {
     let mut rooms = owned(&app.state.rooms);
     rooms[0].id = "discord:@me:42".into();
     rooms[0].network = Network::Discord;
+    rooms[0].capabilities = Network::Discord.capabilities();
     rooms[1].id = "discord:10:43".into();
     rooms[1].network = Network::Discord;
+    rooms[1].capabilities = Network::Discord.capabilities();
     app.state.rooms = rooms.into_iter().map(Arc::new).collect();
     app.state.discord_online = true;
     app.state.channel_favorites = ["42", "43"]

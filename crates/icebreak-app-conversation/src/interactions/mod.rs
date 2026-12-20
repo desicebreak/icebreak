@@ -359,7 +359,7 @@ impl InteractionsHelpers for Application {
             );
         }
         if kind == 8
-            && let Some((guild, _)) = discord::parse_room(room)
+            && let Some((guild, _)) = ids::split_room(room)
         {
             let prefix = format!("discord:{guild}:");
             let allowed = self.select_channels(room, channel_types);
@@ -404,7 +404,7 @@ impl InteractionsHelpers for Application {
         let Some(room) = self.state.room_of(&item) else {
             return vec![];
         };
-        let Some((guild, channel)) = discord::parse_room(room) else {
+        let Some((guild, channel)) = ids::split_room(room) else {
             return vec![];
         };
         let Some(message) = self.state.message(&item) else {
@@ -418,12 +418,12 @@ impl InteractionsHelpers for Application {
         let Some(application) = message
             .application_id
             .as_deref()
-            .or_else(|| discord::sender_user(&message.sender))
+            .or_else(|| ids::sender_of(&message.sender))
             .map(str::to_owned)
         else {
             return vec![];
         };
-        let guild = (guild != discord::DM_GUILD).then(|| guild.to_owned());
+        let guild = (guild != ids::DM).then(|| guild.to_owned());
         let nonce = self.state.interactions.nonce();
         let interaction = Interaction::Component {
             nonce: nonce.clone(),

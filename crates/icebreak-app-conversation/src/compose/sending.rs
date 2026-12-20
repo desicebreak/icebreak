@@ -192,12 +192,12 @@ impl ComposeSendActions for Application {
         compose: Option<Compose>,
         files: Vec<OutgoingFile>,
     ) -> Vec<Effect> {
-        // Discord's `@silent` at the start sends a message that notifies
-        // nobody; Matrix has no such thing. An edit can't change it.
+        // `@silent` at the start sends a message that notifies nobody, where
+        // the network has that (Discord; Matrix has no such thing). An edit can't change it.
         let silent_text = draft
             .strip_prefix("@silent")
             .filter(|rest| rest.is_empty() || rest.starts_with(char::is_whitespace))
-            .filter(|_| Network::of(&id) == Network::Discord);
+            .filter(|_| Network::of(&id).info().rooms.contains(Capability::Silent));
         let silent = silent_text.is_some();
         let text = silent_text.map_or(draft.as_str(), str::trim_start);
         let body = self.outgoing_body(&id, text, Vec::new());

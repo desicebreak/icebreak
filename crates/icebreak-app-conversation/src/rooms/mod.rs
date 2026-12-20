@@ -136,14 +136,9 @@ impl RoomsActions for Application {
     }
 
     fn open_thread(&mut self, id: String, beside: bool) -> Vec<Effect> {
-        let in_server = discord::parse_room(&id).is_some_and(|(guild, _)| {
-            guild != discord::DM_GUILD
-                && self
-                    .state
-                    .servers
-                    .iter()
-                    .any(|server| server.id == discord::server_id(guild))
-        });
+        let in_server = ids::in_server(&id)
+            && ids::server_of(&id)
+                .is_some_and(|server| self.state.servers.iter().any(|known| known.id == server));
         if !in_server || self.state.preview || !self.state.discord_online {
             return vec![];
         }
@@ -396,7 +391,7 @@ impl RoomsHelpers for Application {
             // The backend answers from what it kept when that reaches it.
             if self.state.messages.is_empty()
                 && let Some((marker, false)) = self.read_marker.clone()
-                && discord::item_order(&marker).is_some()
+                && ids::item_order(&marker).is_some()
             {
                 self.read_marker = Some((marker.clone(), true));
                 effects.extend(self.focus(marker));

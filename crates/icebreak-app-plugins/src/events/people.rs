@@ -355,9 +355,9 @@ impl PluginsEventsPeople for Application {
         if decorators == 0 {
             return;
         }
-        let server = icebreak_app_state::discord::parse_room(room)
+        let server = ids::split_room(room)
             .map(|(guild, _)| guild.to_owned())
-            .filter(|guild| guild != icebreak_app_state::discord::DM_GUILD)
+            .filter(|guild| guild != ids::DM)
             .unwrap_or_default();
         let asked: Vec<icebreak_plugin_api::message::DecorateMemberRequest> = ids
             .iter()

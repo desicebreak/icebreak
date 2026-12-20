@@ -91,12 +91,20 @@ impl PlacesQueries for Application {
             return self.discord_channel_choices(id, &listed);
         }
         let mut listed = listed;
-        // A one-to-one Discord DM's menu invites its person, and offers
+        // A one-to-one DM's menu, where its network has servers to invite to,
+        // invites its person, and offers
         // the apps' user commands for them once the DM's index came.
         if let Some(person) = self.state.rooms.iter().find_map(|room| {
-            (room.id == id && room.direct && !room.request && room.network == Network::Discord)
-                .then_some(room.person.as_deref())
-                .flatten()
+            (room.id == id
+                && room.direct
+                && !room.request
+                && room
+                    .network
+                    .info()
+                    .servers
+                    .contains(ServerCapability::Invites))
+            .then_some(room.person.as_deref())
+            .flatten()
         }) {
             self.offer_invite(person, &mut listed);
             self.offer_apps(id, person, &mut listed);
@@ -122,7 +130,7 @@ impl PlacesQueries for Application {
     fn server_privacy(&self, server: &str) -> ServerPrivacy {
         #[cfg(feature = "discord")]
         {
-            let Some(guild) = discord::parse_server(server) else {
+            let Some(guild) = ids::split_server(server) else {
                 return ServerPrivacy::default();
             };
             let Some(snapshot) = self.discord.as_deref() else {
@@ -274,14 +282,14 @@ impl PlacesQueries for Application {
             }
             let shown_in = self
                 .member_place(user)
-                .and_then(discord::parse_room)
+                .and_then(ids::split_room)
                 .map(|(guild, _)| guild);
             state
                 .servers
                 .iter()
                 .map(Arc::as_ref)
                 .filter(|server| server.discord && !server.unavailable)
-                .filter(|server| discord::parse_server(&server.id) != shown_in)
+                .filter(|server| ids::split_server(&server.id) != shown_in)
                 .filter(|server| self.may(&server.id, Permission::CreateInvite))
                 .filter(|server| self.person_invite_channel(&server.id).is_some())
                 .collect()

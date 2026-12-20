@@ -1,23 +1,47 @@
-//! The permission sets Discord's rooms and servers carry (`allowed`) answer
-//! as `Application::may` does, for every server, category, channel and
-//! thread listed and every permission, so the window and app can ask the
-//! sets instead. Against the fake Discord, they keep doing so as roles,
-//! this account's roles, overwrites and a timeout change, and the composer
-//! locks with them (risk R2 of the backend design).
+//! `Application::may` answers from the permission sets Discord's rooms and
+//! servers carry (`allowed`), and answers as it did when it worked them out
+//! from the snapshot's roles and overwrites: for every server, category,
+//! channel and thread listed and every permission. A channel not listed,
+//! such as one hidden from this account, answers no. Against the fake
+//! Discord, they keep doing so as roles, this account's roles, overwrites
+//! and a timeout change, and the composer locks with them (risk R2 of the
+//! backend design).
 
 use super::*;
+use icebreak_discord_text::discord::permissions::bits;
 use icebreak_model::chat::{Permission, Permissions};
 
-/// Asks `may` and the sets the same of every place listed from the last
-/// snapshot; returns how many places it compared.
+/// What `may` answered before it asked the sets: the snapshot's roles and
+/// overwrites for a channel, a category, or the server.
+fn snapshot_may(app: &Application, place: &str, permission: Permission) -> bool {
+    let Some((server, id, me)) = app.discord_place(place) else {
+        return false;
+    };
+    let roles = &server.marks.roles;
+    let channel = id.and_then(|id| server.server.channel(id));
+    let held = match (channel, id) {
+        (Some(channel), _) => server.channel_permissions(channel, me, roles),
+        (None, Some(id)) => server
+            .category_permissions(id, me, roles)
+            .unwrap_or_else(|| server.server_permissions(me, roles)),
+        (None, None) => server.server_permissions(me, roles),
+    };
+    held & bits(permission) != 0
+}
+
+/// Asks `may`, the sets and the snapshot the same of every place listed
+/// from the last snapshot, and `may` of each channel not listed; returns
+/// how many listed places it compared.
 fn assert_sets_answer_as_may(app: &Application) -> usize {
     let snapshot = app.discord.as_ref().expect("a Discord snapshot");
     let same = |place: &str, held: Permissions| {
         for permission in Permissions::all() {
+            let may = app.may(place, permission);
+            assert_eq!(may, held.contains(permission), "{place}: {permission:?}");
             assert_eq!(
-                app.may(place, permission),
-                held.contains(permission),
-                "{place}: {permission:?}"
+                may,
+                snapshot_may(app, place, permission),
+                "{place}: {permission:?} as the snapshot says"
             );
         }
     };
@@ -38,9 +62,16 @@ fn assert_sets_answer_as_may(app: &Application) -> usize {
         compared += 1 + listed.category_allowed.len();
         for channel in server.channels() {
             let id = discord::room_id(&server.id, &channel.id);
-            if let Some(room) = app.state.rooms.iter().find(|room| room.id == id) {
-                same(&id, room.allowed);
-                compared += 1;
+            match app.state.rooms.iter().find(|room| room.id == id) {
+                Some(room) => {
+                    same(&id, room.allowed);
+                    compared += 1;
+                }
+                None if server.categories.contains_key(&channel.id) => {}
+                None => assert!(
+                    Permissions::all().iter().all(|p| !app.may(&id, p)),
+                    "{id} isn't listed, so it answers no"
+                ),
             }
         }
     }

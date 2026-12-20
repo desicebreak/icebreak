@@ -49,20 +49,36 @@ impl ProfilesHelpers for Application {
         let room = self
             .state
             .selected_room()
-            .filter(|room| room.network == Network::Discord)
+            .filter(|room| {
+                room.network
+                    .info()
+                    .accounts
+                    .contains(AccountCapability::Profiles)
+            })
             .map(|room| room.id.clone())
             .or_else(|| {
                 self.state
                     .rooms
                     .iter()
-                    .find(|room| room.network == Network::Discord && room.direct)
+                    .find(|room| {
+                        room.network
+                            .info()
+                            .accounts
+                            .contains(AccountCapability::Profiles)
+                            && room.direct
+                    })
                     .map(|room| room.id.clone())
             })
             .or_else(|| {
                 self.state
                     .rooms
                     .iter()
-                    .find(|room| room.network == Network::Discord)
+                    .find(|room| {
+                        room.network
+                            .info()
+                            .accounts
+                            .contains(AccountCapability::Profiles)
+                    })
                     .map(|room| room.id.clone())
             });
         let Some(room) = room else {
@@ -226,8 +242,13 @@ pub fn keep_board(new: &mut Profile, old: &mut Profile) {
 pub fn dm_profile(room: &ChatRoom, person: String) -> Profile {
     Profile {
         name: room.name.clone(),
-        // A Discord username comes with the profile.
-        handle: if room.network == Network::Discord {
+        // A username comes with a fetched profile.
+        handle: if room
+            .network
+            .info()
+            .accounts
+            .contains(AccountCapability::Profiles)
+        {
             String::new()
         } else {
             person.clone()

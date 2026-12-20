@@ -49,7 +49,7 @@ impl ActivityPanelActions for Application {
         let Some(room) = self
             .state
             .selected_room()
-            .filter(|room| !room.direct && !room.forum && discord::parse_room(&room.id).is_some())
+            .filter(|room| !room.direct && !room.forum && ids::split_room(&room.id).is_some())
         else {
             return vec![];
         };

@@ -269,8 +269,7 @@ impl PluginsMoreActions for Application {
         let Some(message) = self.state.message(item) else {
             return;
         };
-        let author =
-            icebreak_app_state::discord::sender_user(&message.sender).unwrap_or(&message.sender);
+        let author = ids::sender_of(&message.sender).unwrap_or(&message.sender);
         let payload = serde_json::json!({
             "room": room,
             "message": item,

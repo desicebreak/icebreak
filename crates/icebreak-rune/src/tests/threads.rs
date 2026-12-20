@@ -198,6 +198,7 @@ fn create_poll_modal_edits_question_answers_and_closes_on_escape() {
         {
             let r = Arc::make_mut(room);
             r.network = Network::Discord;
+            r.capabilities = Network::Discord.capabilities();
             r.direct = true;
         }
     }

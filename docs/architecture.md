@@ -322,8 +322,10 @@ Each `ChatRoom` carries its `network` and its `capabilities`, a set of
 `Capability`, such as whether its messages can be forwarded or its
 channels sit under categories, which its backend sets
 ([`network.rs`](../crates/icebreak-model/src/network.rs)). The application and
-the UI ask a room for these rather than reading its id; code that holds
-only an id reads its network with `Network::of`.
+the UI ask a room for these rather than its network's name; code that
+holds only an id reads its network with `Network::of`, and its parts with
+`icebreak_model::ids` (`split_room`, `server_of`, `is_dm`…), which read the
+ids of every network whose ids start with a prefix.
 
 Each network's static facts are a `NetworkInfo` (`Network::info`): its
 stable id, the name and icon shown, the prefix of its ids, its markup, and
@@ -338,9 +340,10 @@ and a timeout ([Servers](discord/servers.md#permissions-and-roles)),
 Matrix's from a room's power levels
 ([`power.rs`](../crates/icebreak-matrix/src/chat/power.rs)), read once per
 room and again when an `m.room.power_levels` event changes them. A Discord
-DM and a Matrix space hold none. `Application::may` still works its answer out
-from the snapshot; the sets answer the same, as
-`application::tests::permission_sets` checks.
+DM and a Matrix space hold none. `Application::may` answers from these
+sets (`AppState::may`), where the room's or server's network does what the
+permission needs (`Permission::needs`): Matrix's power levels let a
+moderator kick, but Matrix has no roles to kick by, so it answers no there.
 
 ## Plugins
 

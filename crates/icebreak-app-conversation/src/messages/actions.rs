@@ -67,7 +67,10 @@ impl MessagesActions for Application {
         // server, or Nitro with Use External Emojis). Adding to one already
         // on the message needs neither.
         if there.is_none()
-            && Network::of(&room) == Network::Discord
+            && Network::of(&room)
+                .info()
+                .servers
+                .contains(ServerCapability::Expressions)
             && let Some((_, id)) = key.rsplit_once(':')
             && id.bytes().all(|byte| byte.is_ascii_digit())
             && !id.is_empty()
@@ -141,10 +144,9 @@ impl MessagesActions for Application {
         if !self.marks_unread(&item) {
             return vec![];
         }
-        let (Some(room), Some(order)) = (
-            self.state.room_of(&item).cloned(),
-            discord::item_order(&item),
-        ) else {
+        let (Some(room), Some(order)) =
+            (self.state.room_of(&item).cloned(), ids::item_order(&item))
+        else {
             return vec![];
         };
         let aside = self
@@ -159,16 +161,15 @@ impl MessagesActions for Application {
             };
             let last = messages
                 .iter()
-                .filter_map(|message| discord::item_order(&message.item))
+                .filter_map(|message| ids::item_order(&message.item))
                 .filter(|&earlier| earlier < order)
                 .max()
                 .unwrap_or(((order >> 22).saturating_sub(1)) << 22);
-            let dm =
-                discord::parse_room(&room).is_some_and(|(guild, _)| guild == discord::DM_GUILD);
+            let dm = ids::split_room(&room).is_some_and(|(guild, _)| guild == ids::DM);
             let mentions = messages
                 .iter()
                 .filter(|message| {
-                    discord::item_order(&message.item).is_some_and(|later| later > last)
+                    ids::item_order(&message.item).is_some_and(|later| later > last)
                         && !message.own
                         && (dm || message.mentions_me)
                 })
@@ -241,9 +242,11 @@ impl MessagesActions for Application {
         let Some(room) = self.state.room_of(&item).cloned() else {
             return vec![];
         };
-        // Matrix forwards only from a verified device.
-        let discord = Network::of(&room) == Network::Discord;
-        let allowed = self.state.preview || self.state.trusted || discord;
+        // An end-to-end encrypted network (Matrix) forwards only from a verified
+        // device.
+        let network = Network::of(&room).info();
+        let open = !network.rooms.contains(Capability::Encryption);
+        let allowed = self.state.preview || self.state.trusted || open;
         self.state.forwarding = self
             .state
             .message(&item)
@@ -257,9 +260,11 @@ impl MessagesActions for Application {
                 item,
                 ..Default::default()
             });
-        // Discord's dialog ranks places by how much they're used, which
-        // Discord's settings count.
-        if self.state.forwarding.is_some() && discord {
+        // The dialog ranks places by how much they're used, where the
+        // network's settings count it, as Discord's does.
+        if self.state.forwarding.is_some()
+            && network.accounts.contains(AccountCapability::PlacesUsed)
+        {
             return self.ask_places_used();
         }
         vec![]
@@ -357,7 +362,12 @@ impl MessagesActions for Application {
         let silent_note = note
             .strip_prefix("@silent")
             .filter(|rest| rest.is_empty() || rest.starts_with(char::is_whitespace))
-            .filter(|_| Network::of(&forwarding.room) == Network::Discord);
+            .filter(|_| {
+                Network::of(&forwarding.room)
+                    .info()
+                    .rooms
+                    .contains(Capability::Silent)
+            });
         let silent = silent_note.is_some();
         let added = silent_note.unwrap_or(&note).trim();
         self.forward_request = self.forward_request.wrapping_add(1);

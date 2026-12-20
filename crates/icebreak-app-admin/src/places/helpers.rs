@@ -48,7 +48,7 @@ pub(super) trait PlacesHelpers {
     /// A category's menu: marking its channels read, then its notification
     /// choices, then copying its id, as Discord's has them.
     fn category_choices(&self, id: &str, listed: &[MenuChoice]) -> Vec<MenuChoice>;
-    /// The server id of the Discord server a room id names.
+    /// The server id of the server a room id names.
     fn server_of(&self, room: &str) -> Option<String>;
     fn open_channel_dialog(
         &mut self,
@@ -70,7 +70,7 @@ impl PlacesHelpers for Application {
     }
 
     fn discord_channel(&self, id: &str) -> bool {
-        discord::parse_room(id).is_some_and(|(guild, _)| guild != discord::DM_GUILD)
+        ids::split_room(id).is_some_and(|(guild, _)| guild != ids::DM)
             && self
                 .state
                 .rooms
@@ -240,7 +240,7 @@ impl PlacesHelpers for Application {
         }
         let around = self
             .category_of(id)
-            .or_else(|| discord::parse_room(id).map(|(guild, _)| discord::server_id(guild)));
+            .or_else(|| ids::server_of(id).map(str::to_owned));
         if around.is_some_and(|place| self.manages(&place)) {
             managing.push(MenuChoice::CreateChannel);
         }
@@ -371,7 +371,7 @@ impl PlacesHelpers for Application {
     }
 
     fn server_of(&self, room: &str) -> Option<String> {
-        discord::parse_room(room).map(|(guild, _)| discord::server_id(guild))
+        ids::server_of(room).map(str::to_owned)
     }
 
     fn open_channel_dialog(

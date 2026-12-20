@@ -141,13 +141,15 @@ impl AppState {
     }
 
     /// Where a search from the selected conversation looks: a DM itself,
-    /// and a Discord server channel's whole server, as Discord's does.
+    /// and a server channel's whole server, as Discord's does.
     pub fn search_place(&self) -> Option<String> {
         let room = self.conversation_that(|can| can.contains(Capability::Search))?;
-        Some(match discord::parse_room(&room.id) {
-            Some((guild, _)) if !room.direct => discord::server_id(guild),
-            _ => room.id.clone(),
-        })
+        Some(
+            ids::server_of(&room.id)
+                .filter(|_| !room.direct)
+                .unwrap_or(&room.id)
+                .to_owned(),
+        )
     }
 
     /// The search showing beside the selected conversation.
@@ -156,10 +158,10 @@ impl AppState {
     pub fn search_shown(&self) -> Option<&Search> {
         let room = self.conversation_that(|can| can.contains(Capability::Search))?;
         let search = self.search.as_ref()?;
-        let here = match discord::parse_room(&room.id) {
-            Some((guild, _)) if !room.direct => discord::parse_server(&search.place) == Some(guild),
-            _ => search.place == room.id,
-        };
+        let here = search.place
+            == ids::server_of(&room.id)
+                .filter(|_| !room.direct)
+                .unwrap_or(&room.id);
         here.then_some(search)
     }
 

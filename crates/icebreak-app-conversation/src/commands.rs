@@ -289,8 +289,7 @@ impl CommandsHelpers for Application {
         let of_guild = |room: &str| {
             #[cfg(feature = "discord")]
             return guild.is_none_or(|guild| {
-                discord::parse_room(room)
-                    .is_none_or(|(its, _)| its == guild || its == discord::DM_GUILD)
+                ids::split_room(room).is_none_or(|(its, _)| its == guild || its == ids::DM)
             });
             #[cfg(not(feature = "discord"))]
             {
@@ -413,10 +412,10 @@ impl CommandsHelpers for Application {
         room: &'a str,
     ) -> Option<icebreak_discord_api::commands::Place<'a>> {
         use icebreak_discord_api::commands::Place;
-        let (guild, channel) = discord::parse_room(room)?;
+        let (guild, channel) = ids::split_room(room)?;
         let account = self.discord.as_ref()?.account.as_ref();
         let adult = account.is_some_and(|account| account.nsfw_allowed);
-        if guild == discord::DM_GUILD {
+        if guild == ids::DM {
             let dm = self
                 .discord
                 .as_ref()?
@@ -459,7 +458,7 @@ impl CommandsHelpers for Application {
 
 fn is_discord_room(room: &str) -> bool {
     #[cfg(feature = "discord")]
-    return discord::parse_room(room).is_some();
+    return ids::split_room(room).is_some();
     #[cfg(not(feature = "discord"))]
     {
         let _ = room;

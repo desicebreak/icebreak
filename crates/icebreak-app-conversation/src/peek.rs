@@ -47,7 +47,7 @@ impl PeekActions for Application {
             .rooms
             .iter()
             .any(|listed| listed.id == room && listed.forum);
-        if forum || discord::parse_room(&room).is_none() {
+        if forum || ids::split_room(&room).is_none() {
             self.state.peek = None;
             return vec![];
         }

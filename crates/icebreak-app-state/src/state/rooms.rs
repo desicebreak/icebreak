@@ -194,12 +194,12 @@ impl AppState {
     /// in the server that names none of its rooms. Only a category's heading
     /// asks for a menu by one.
     pub fn is_category(&self, id: &str) -> bool {
-        discord::parse_room(id).is_some_and(|(guild, _)| {
-            guild != discord::DM_GUILD
+        ids::split_room(id).is_some_and(|(guild, _)| {
+            guild != ids::DM
                 && self
                     .servers
                     .iter()
-                    .any(|server| discord::parse_server(&server.id) == Some(guild))
+                    .any(|server| ids::split_server(&server.id) == Some(guild))
                 && !self.rooms.iter().any(|room| room.id == id)
         })
     }
@@ -280,8 +280,8 @@ impl AppState {
     pub fn discord_server_open(&self) -> bool {
         self.selected
             .as_deref()
-            .and_then(discord::parse_room)
-            .is_some_and(|(guild, _)| guild != discord::DM_GUILD)
+            .and_then(ids::split_room)
+            .is_some_and(|(guild, _)| guild != ids::DM)
     }
 
     /// The listed one-to-one DM with someone.
@@ -321,7 +321,7 @@ impl AppState {
         }
         // Adding to Favorites comes early and taking it off near the end, as
         // in Discord's menus.
-        let favorite = (room.network == Network::Discord
+        let favorite = (room.capabilities.contains(Capability::Favorites)
             && !room.locked
             && !room.request
             && !self.preview
@@ -333,7 +333,11 @@ impl AppState {
         if room.direct && !connected && self.can_join_voice(id) {
             choices.push(MenuChoice::Call);
         }
-        let discord = room.network == Network::Discord
+        let discord = room
+            .network
+            .info()
+            .accounts
+            .contains(AccountCapability::Friends)
             && room.direct
             && !self.preview
             && self.discord_user.is_some();
@@ -373,7 +377,7 @@ impl AppState {
             choices.push(MenuChoice::LeaveGroup);
         }
         // A thread's notifications are its own, which Icebreak doesn't change yet.
-        if room.network == Network::Discord
+        if room.capabilities.contains(Capability::Notifications)
             && !room.direct
             && !room.voice
             && !room.locked

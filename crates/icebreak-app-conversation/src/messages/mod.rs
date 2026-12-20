@@ -45,8 +45,11 @@ impl MessagesQueries for Application {
         let Some(room) = self.state.room_of(item) else {
             return false;
         };
-        Network::of(room) == Network::Discord
-            && discord::item_order(item).is_some()
+        Network::of(room)
+            .info()
+            .rooms
+            .contains(Capability::MarkUnread)
+            && ids::item_order(item).is_some()
             && self
                 .state
                 .message(item)
@@ -174,8 +177,7 @@ impl MessagesHelpers for Application {
         };
         self.placing_seen = false;
         let known = self.state.seen.as_deref().is_some_and(|seen| {
-            discord::item_order(seen).is_some()
-                || messages.iter().any(|message| message.item == seen)
+            ids::item_order(seen).is_some() || messages.iter().any(|message| message.item == seen)
         });
         if !known {
             self.state.seen = Some(newest.item.clone());

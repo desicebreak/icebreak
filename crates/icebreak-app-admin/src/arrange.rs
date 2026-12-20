@@ -243,7 +243,7 @@ impl ArrangeHelpers for Application {
         onto: usize,
     ) -> Option<Landing> {
         let row = |at: usize| {
-            let (guild, id) = discord::parse_room(shown.get(at)?)?;
+            let (guild, id) = ids::split_room(shown.get(at)?)?;
             let &(kind, parent) = kinds.get(id).filter(|_| guild == server.id)?;
             Some(Row { id, kind, parent })
         };
@@ -254,7 +254,7 @@ impl ArrangeHelpers for Application {
             Landing::First(id) => Landing::First(id.map(room)),
             Landing::Last(id) => Landing::Last(id.map(room)),
         };
-        let (_, id) = discord::parse_room(&shown[dragged])?;
+        let (_, id) = ids::split_room(&shown[dragged])?;
         self.may_land(server, kinds, id, &landing)
             .then_some(landing)
     }
@@ -478,7 +478,7 @@ fn kinds(server: &MarkedServer) -> Kinds<'_> {
 /// A channel's or category's id, by its room id.
 #[cfg(feature = "discord")]
 fn raw(room: &str) -> Option<&str> {
-    discord::parse_room(room).map(|(_, id)| id)
+    ids::split_room(room).map(|(_, id)| id)
 }
 
 /// Where a channel's category comes as the list orders by it: those

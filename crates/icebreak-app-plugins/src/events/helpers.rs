@@ -217,7 +217,7 @@ impl PluginsEventsHelpers for Application {
             let mut asked: std::collections::HashSet<String> = std::collections::HashSet::new();
             let mut requests = Vec::new();
             for message in messages_made.iter().rev().take(60) {
-                let Some(person) = icebreak_app_state::discord::sender_user(&message.sender) else {
+                let Some(person) = ids::sender_of(&message.sender) else {
                     continue;
                 };
                 if person.is_empty() || !asked.insert(person.to_owned()) {

@@ -96,7 +96,11 @@ impl ProfilesActions for Application {
             return self.show_linked_discord_profile(user, large);
         };
         let member = &member;
-        let discord = room.network == Network::Discord;
+        let fetched = room
+            .network
+            .info()
+            .accounts
+            .contains(AccountCapability::Profiles);
         let role = match member.role {
             Role::Admin => Some("Admin"),
             Role::Moderator => Some("Moderator"),
@@ -105,8 +109,8 @@ impl ProfilesActions for Application {
         let profile = Profile {
             id: member.id.clone(),
             name: member.name.clone(),
-            // A Discord username comes with the profile.
-            handle: if discord {
+            // A username comes with a fetched profile.
+            handle: if fetched {
                 String::new()
             } else {
                 member.id.clone()
@@ -117,9 +121,9 @@ impl ProfilesActions for Application {
             presence: member.presence,
             activity: member.activity.clone(),
             activities: member.activities.clone(),
-            // Discord's roles come with the profile too.
+            // Roles come with a fetched profile too.
             roles: role
-                .filter(|_| !discord)
+                .filter(|_| !fetched)
                 .map(|name| ProfileRole {
                     id: name.to_owned(),
                     name: name.into(),
@@ -209,7 +213,12 @@ impl ProfilesActions for Application {
             color: None,
             members: None,
         });
-        if self.state.preview || Network::of(&room) != Network::Discord {
+        if self.state.preview
+            || !Network::of(&room)
+                .info()
+                .servers
+                .contains(ServerCapability::Roles)
+        {
             return vec![];
         }
         vec![Effect::Backend(Command::Discord(
@@ -218,7 +227,11 @@ impl ProfilesActions for Application {
     }
 
     fn open_profile(&mut self, room: String, profile: Profile, large: bool) -> Vec<Effect> {
-        let fetch = Network::of(&room) == Network::Discord && !self.state.preview;
+        let fetch = Network::of(&room)
+            .info()
+            .accounts
+            .contains(AccountCapability::Profiles)
+            && !self.state.preview;
         let user = profile.id.clone();
         let profile = self.plugin_dressed(&room, profile);
         self.state.profile = Some(Arc::new(ProfileView {
@@ -282,7 +295,7 @@ impl ProfilesActions for Application {
         else {
             return vec![];
         };
-        let room = icebreak_app_state::discord::room_id(icebreak_app_state::discord::DM_GUILD, "0");
+        let room = icebreak_app_state::discord::room_id(ids::DM, "0");
         vec![Effect::Backend(Command::Discord(DiscordCommand::Profile {
             room,
             user,

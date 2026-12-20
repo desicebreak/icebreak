@@ -235,7 +235,7 @@ impl EmojiQueries for Application {
             if ids.is_empty() {
                 return Vec::new();
             }
-            let here = room.and_then(discord::parse_room).map(|(guild, _)| guild);
+            let here = room.and_then(ids::split_room).map(|(guild, _)| guild);
             let nitro = snapshot
                 .account
                 .as_ref()
@@ -289,7 +289,7 @@ impl EmojiQueries for Application {
         let mut used: Vec<_> = self.reaction_uses.iter().collect();
         used.sort_by(|a, b| b.1.cmp(a.1).then_with(|| a.0.cmp(b.0)));
         let local = used.into_iter().map(|(key, _)| key.clone());
-        let on_discord = room.and_then(discord::parse_room).is_some();
+        let on_discord = room.and_then(ids::split_room).is_some();
         let (synced, fallback): (Vec<String>, &[&str]) = if on_discord {
             let names = &self.state.discord_emojis.reactions;
             let names: Vec<String> = if names.is_empty() {
@@ -359,7 +359,7 @@ impl EmojiActions for Application {
         #[cfg(feature = "discord")]
         if let Some(snapshot) = &self.discord {
             let usable = self.emoji_rule(room);
-            let here = room.and_then(discord::parse_room).map(|(guild, _)| guild);
+            let here = room.and_then(ids::split_room).map(|(guild, _)| guild);
             let mut servers: Vec<_> = snapshot.servers.iter().collect();
             servers.sort_by_key(|server| Some(server.id.as_str()) != here);
             return servers
@@ -399,7 +399,7 @@ impl EmojiActions for Application {
         room: Option<&str>,
     ) -> impl Fn(&str, &icebreak_discord_proto::ready::Emoji) -> bool {
         let here = room
-            .and_then(discord::parse_room)
+            .and_then(ids::split_room)
             .map(|(guild, _)| guild.to_owned());
         let nitro = self.discord_nitro();
         let external = nitro && self.may_use_external_in(room, Permission::UseExternalEmojis);

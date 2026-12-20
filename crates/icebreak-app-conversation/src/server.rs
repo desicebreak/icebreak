@@ -5,9 +5,7 @@
 
 use crate::*;
 #[cfg(feature = "discord")]
-use icebreak_app_state::state::server::place;
-#[cfg(feature = "discord")]
-use icebreak_discord_proto::{notifications::Level, ready::permission};
+use icebreak_discord_proto::notifications::Level;
 #[cfg(feature = "discord")]
 use icebreak_model::chat::NotifyLevel;
 use icebreak_model::chat::{
@@ -24,13 +22,14 @@ pub trait ServerQueries {
     /// A Discord server's roles, highest first, without @everyone; empty for
     /// a place that isn't one, or a server whose roles aren't known.
     fn server_roles(&self, place: &str) -> Vec<ServerRole>;
-    /// Whether this account may do what `permission` names in a Discord
-    /// server, by its server id, or in a channel or category of it, by its
-    /// room id, as its roles and the channel's overwrites say.
+    /// Whether this account may do what `permission` names in a server, by
+    /// its server id, or in a room or category of it, by its room id: the
+    /// bit of the set its network worked out; see
+    /// [`icebreak_app_state::state::AppState::may`].
     fn may(&self, place: &str, permission: Permission) -> bool;
-    /// Whether this account may do what `permission` names in the Discord
-    /// server a place is in, whatever that channel's overwrites say, as
-    /// Discord's member menu asks for Manage Roles.
+    /// Whether this account may do what `permission` names in the server a
+    /// place is in, whatever that room's own overwrites say, as Discord's
+    /// member menu asks for Manage Roles.
     fn may_in_server(&self, place: &str, permission: Permission) -> bool;
     /// Whether this account outranks `user`, holding `roles`, in the Discord
     /// server a place names, as kicking, banning, timing out, renaming or
@@ -106,44 +105,6 @@ fn level(level: Level) -> NotifyLevel {
     }
 }
 
-#[cfg(feature = "discord")]
-fn bits(permission: Permission) -> u64 {
-    match permission {
-        Permission::CreateInvite => permission::CREATE_INSTANT_INVITE,
-        Permission::Kick => permission::KICK_MEMBERS,
-        Permission::Ban => permission::BAN_MEMBERS,
-        Permission::Moderate => permission::MODERATE_MEMBERS,
-        Permission::ManageRoles => permission::MANAGE_ROLES,
-        Permission::ManageChannels => permission::MANAGE_CHANNELS,
-        Permission::ManageServer => permission::MANAGE_GUILD,
-        Permission::ChangeNickname => permission::CHANGE_NICKNAME,
-        Permission::ManageNicknames => permission::MANAGE_NICKNAMES,
-        Permission::ViewChannel => permission::VIEW_CHANNEL,
-        Permission::SendMessages => permission::SEND_MESSAGES,
-        Permission::ReadHistory => permission::READ_MESSAGE_HISTORY,
-        Permission::CreatePublicThreads => permission::CREATE_PUBLIC_THREADS,
-        Permission::CreatePrivateThreads => permission::CREATE_PRIVATE_THREADS,
-        Permission::ManageMessages => permission::MANAGE_MESSAGES,
-        Permission::SendPolls => permission::SEND_POLLS,
-        Permission::SendVoiceMessages => permission::SEND_VOICE_MESSAGES,
-        Permission::ManageThreads => permission::MANAGE_THREADS,
-        Permission::Connect => permission::CONNECT,
-        Permission::Settings => permission::SETTINGS,
-        Permission::MuteMembers => permission::MUTE_MEMBERS,
-        Permission::DeafenMembers => permission::DEAFEN_MEMBERS,
-        Permission::MoveMembers => permission::MOVE_MEMBERS,
-        Permission::ViewAuditLog => permission::VIEW_AUDIT_LOG,
-        Permission::ManageExpressions => permission::MANAGE_GUILD_EXPRESSIONS,
-        Permission::CreateExpressions => permission::CREATE_GUILD_EXPRESSIONS,
-        Permission::UseExternalEmojis => permission::USE_EXTERNAL_EMOJIS,
-        Permission::UseExternalStickers => permission::USE_EXTERNAL_STICKERS,
-        Permission::EmbedLinks => permission::EMBED_LINKS,
-        Permission::AttachFiles => permission::ATTACH_FILES,
-        Permission::CreateEvents => permission::CREATE_EVENTS,
-        Permission::Administrator => permission::ADMINISTRATOR,
-        Permission::ManageWebhooks => permission::MANAGE_WEBHOOKS,
-    }
-}
 impl ServerQueries for Application {
     fn server_owner(&self, place: &str) -> Option<String> {
         #[cfg(feature = "discord")]
@@ -152,7 +113,7 @@ impl ServerQueries for Application {
         }
         // A group DM's creator, whom its member list crowns, as Discord's does.
         #[cfg(feature = "discord")]
-        if let Some((_, Some(channel))) = self::place(place)
+        if let Some((_, Some(channel))) = ids::split_place(place)
             && let Some(snapshot) = self.discord.as_ref()
         {
             return snapshot
@@ -188,30 +149,12 @@ impl ServerQueries for Application {
     }
 
     fn may(&self, place: &str, permission: Permission) -> bool {
-        #[cfg(feature = "discord")]
-        if let Some((server, id, me)) = self.discord_place(place) {
-            let roles = &server.marks.roles;
-            let channel = id.and_then(|id| server.server.channel(id));
-            let held = match (channel, id) {
-                (Some(channel), _) => server.channel_permissions(channel, me, roles),
-                // A category, or a channel Icebreak doesn't know.
-                (None, Some(id)) => server
-                    .category_permissions(id, me, roles)
-                    .unwrap_or_else(|| server.server_permissions(me, roles)),
-                (None, None) => server.server_permissions(me, roles),
-            };
-            return held & bits(permission) != 0;
-        }
-        let _ = (place, permission);
-        false
+        self.state.may(place, permission)
     }
 
     fn may_in_server(&self, place: &str, permission: Permission) -> bool {
-        #[cfg(feature = "discord")]
-        if let Some((server, _, _)) = self.discord_place(place) {
-            return self.may(&discord::server_id(&server.id), permission);
-        }
-        self.may(place, permission)
+        self.state
+            .may(ids::server_of(place).unwrap_or(place), permission)
     }
 
     fn outranks(&self, place: &str, user: &str, roles: &[String]) -> bool {
@@ -370,7 +313,7 @@ impl ServerQueries for Application {
     fn thread_state(&self, room: &str) -> Option<(bool, bool)> {
         #[cfg(feature = "discord")]
         {
-            let (guild, channel) = discord::parse_room(room)?;
+            let (guild, channel) = ids::split_room(room)?;
             let snapshot = self.discord.as_ref()?;
             let server = snapshot.servers.iter().find(|server| server.id == guild)?;
             server
@@ -461,10 +404,10 @@ impl ServerActions for Application {
                 vec![]
             };
         }
-        let known = discord::parse_room(&place)
-            .filter(|(guild, _)| *guild != discord::DM_GUILD)
+        let known = ids::split_room(&place)
+            .filter(|(guild, _)| *guild != ids::DM)
             .map(|_| false)
-            .or_else(|| discord::parse_server(&place).map(|_| true));
+            .or_else(|| ids::split_server(&place).map(|_| true));
         match known {
             Some(server) if self.state.discord_online && (server || !server_only) => {
                 vec![Effect::Backend(Command::Discord(
@@ -479,7 +422,10 @@ impl ServerActions for Application {
         if self.state.preview
             || !self.state.discord_online
             || self.state.server_previews.contains_key(&server)
-            || Network::of(&server) != Network::Discord
+            || !Network::of(&server)
+                .info()
+                .servers
+                .contains(ServerCapability::Discovery)
         {
             return vec![];
         }
@@ -500,7 +446,12 @@ impl ServerActions for Application {
     }
 
     fn open_server_tag(&mut self, server: String) -> Vec<Effect> {
-        if self.state.preview || Network::of(&server) != Network::Discord {
+        if self.state.preview
+            || !Network::of(&server)
+                .info()
+                .servers
+                .contains(ServerCapability::ServerTag)
+        {
             return vec![];
         }
         if !self.state.discord_online {

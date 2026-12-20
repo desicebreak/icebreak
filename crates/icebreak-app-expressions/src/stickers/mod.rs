@@ -541,7 +541,7 @@ impl StickersHelpers for Application {
 /// The server the room `id` names, if it is in one: a DM's room names `@me`
 /// where a server's names its id, and a DM has no server stickers.
 pub(crate) fn room_server(id: &str) -> Option<String> {
-    let (guild, _) = discord::parse_room(id)?;
+    let (guild, _) = ids::split_room(id)?;
     guild
         .bytes()
         .all(|byte| byte.is_ascii_digit())

@@ -47,8 +47,7 @@ impl ChannelSettingsActions for Application {
         let Some(&section) = self.channel_sections(&room).first() else {
             return vec![];
         };
-        let Some(server) = discord::parse_room(&room).map(|(guild, _)| discord::server_id(guild))
-        else {
+        let Some(server) = ids::server_of(&room).map(str::to_owned) else {
             return vec![];
         };
         let kind = self.channel_kind(&room);

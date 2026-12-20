@@ -64,9 +64,9 @@ pub(crate) fn plugin_network(network: Network) -> PluginNetwork {
 /// DM or a room no server holds, which is one answer for that person
 /// everywhere.
 pub(crate) fn plugin_server(room: &str) -> Option<String> {
-    icebreak_app_state::discord::parse_room(room)
+    ids::split_room(room)
         .map(|(server, _)| server.to_owned())
-        .filter(|server| server != icebreak_app_state::discord::DM_GUILD)
+        .filter(|server| server != ids::DM)
 }
 
 /// Draws a profile as a plugin says its person looks.

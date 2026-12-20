@@ -70,7 +70,7 @@ pub fn decorate_request(
     // The row above, when it is a message of its own; a notice is nobody's.
     let before = before.filter(|before| before.notice.is_none());
     let bare = |message: &icebreak_model::chat::ChatMessage| -> String {
-        icebreak_app_state::discord::sender_user(&message.sender)
+        ids::sender_of(&message.sender)
             .unwrap_or(&message.sender)
             .to_owned()
     };
@@ -81,7 +81,7 @@ pub fn decorate_request(
             .is_none_or(|before| !icebreak_model::chat::continues_group(before, message)),
         room: room.to_owned(),
         message: message.item.clone(),
-        author: icebreak_app_state::discord::sender_user(&message.sender)
+        author: ids::sender_of(&message.sender)
             .unwrap_or(&message.sender)
             .to_owned(),
         author_name: message.author.clone(),

@@ -141,7 +141,7 @@ impl ForumQueries for Application {
                         // so opening a result updates its card without another search.
                         #[cfg(feature = "discord")]
                         if let Some(known) = server.and_then(|server| {
-                            let (_, id) = discord::parse_room(&thread.room)?;
+                            let (_, id) = ids::split_room(&thread.room)?;
                             server.channel(id)
                         }) {
                             let mut post = post;

@@ -112,7 +112,7 @@ impl PlacesChannelActions for Application {
             .iter()
             .any(|listed| listed.id == server)
             && let Some(channel) = self.person_invite_channel(&server)
-            && let Some(guild) = discord::parse_server(&server)
+            && let Some(guild) = ids::split_server(&server)
         {
             let room = discord::room_id(guild, &channel.id);
             return vec![Effect::Backend(Command::Discord(

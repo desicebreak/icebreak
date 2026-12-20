@@ -41,7 +41,7 @@ impl InteractionsModalActions for Application {
             return vec![];
         }
         let room = discord::room_id(
-            modal.guild_id.as_deref().unwrap_or(discord::DM_GUILD),
+            modal.guild_id.as_deref().unwrap_or(ids::DM),
             &modal.channel_id,
         );
         let mut choices = field.options.clone();
@@ -99,15 +99,15 @@ impl InteractionsModalActions for Application {
                     .state
                     .rooms
                     .iter()
-                    .filter_map(|room| discord::parse_room(&room.id))
+                    .filter_map(|room| ids::split_room(&room.id))
                     .find(|(_, channel)| *channel == modal.channel_id)
                     .map(|(guild, _)| guild)
-                    .filter(|guild| *guild != discord::DM_GUILD)
+                    .filter(|guild| *guild != ids::DM)
                     .map(str::to_owned),
             };
         }
         let room = discord::room_id(
-            modal.guild_id.as_deref().unwrap_or(discord::DM_GUILD),
+            modal.guild_id.as_deref().unwrap_or(ids::DM),
             &modal.channel_id,
         );
         for index in 0..modal.fields.len() {

@@ -121,11 +121,12 @@ impl AppState {
             .any(|favorite| favorite.url == url)
     }
 
-    /// The GIF picker is offered: in a Discord room this account can write in.
+    /// The GIF picker is offered: in a room whose network searches GIFs, which
+    /// this account can write in.
     pub fn can_pick_gifs(&self) -> bool {
         !self.preview
             && self.selected.as_deref().is_some_and(|room| {
-                Network::of(room) == Network::Discord && self.can_write_in(room)
+                Network::of(room).info().rooms.contains(Capability::Gifs) && self.can_write_in(room)
             })
     }
 }

@@ -97,7 +97,10 @@ impl ReactionsActions for Application {
         };
         self.state.hovered_reaction = None;
         self.state.reactions = Some(ReactionsWindow {
-            can_remove: Network::of(&room) == Network::Discord
+            can_remove: Network::of(&room)
+                .info()
+                .rooms
+                .contains(Capability::RemoveReactions)
                 && self.may(&room, Permission::ManageMessages),
             room,
             item,

@@ -83,9 +83,7 @@ impl ProfileEditorActions for Application {
     }
 
     fn edit_server_profile(&mut self, place: String) -> Vec<Effect> {
-        let guild = discord::parse_server(&place)
-            .or_else(|| discord::parse_room(&place).map(|(guild, _)| guild));
-        let Some(server) = guild.map(discord::server_id) else {
+        let Some(server) = ids::server_of(&place).map(str::to_owned) else {
             return vec![];
         };
         if !self
