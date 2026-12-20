@@ -657,7 +657,7 @@ own effects unless asked; see [Windows](../windows-beta.md#discord-voice-on-wind
 
 Echo cancellation takes each block as it's read, between what the speakers
 played before and after it; the rest takes the blocks two at a time, a call's
-20 ms frame (`PAIR` in `noise.rs`). DeepFilterNet runs its networks once for
+20 ms frame (`PAIR` in `noise/denoise.rs`). DeepFilterNet runs its networks once for
 both, which took it from 188 µs to 143 µs per 10 ms on a Ryzen 9 9900X, and
 each block comes out as it would alone. The call sends only whole 20 ms
 frames, so the first block waited for the second anyway, and what's sent is
@@ -736,7 +736,7 @@ mix of the input it lines up with, a block earlier. Below 20 dB, typing that
 DeepFilterNet left got past the gate's level after gain control, so there's no
 lighter step.
 
-A quiet microphone is lifted for DeepFilterNet (`Lift` in `noise.rs`). The
+A quiet microphone is lifted for DeepFilterNet (`Lift` in `noise/denoise.rs`). The
 network goes by the level itself, not only by how far speech is above the
 noise: it does best with speech between -32 and -26 dBFS, takes the first
 words after a pause for noise when they're quieter, and from about -46 dBFS
