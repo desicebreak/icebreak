@@ -112,6 +112,9 @@ fn orient(turns: u8, flip: bool) -> Orient {
 }
 
 #[cfg(test)]
+mod colour_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

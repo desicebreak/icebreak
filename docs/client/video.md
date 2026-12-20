@@ -70,7 +70,12 @@ tied to a service:
    buffers.
 6. `sync_call_video` takes the newest picture (`Frames::take_gpu`), imports
    its buffer into Rune once (`DmabufBuffer::from_planes`), and pushes it
-   to the stream's `NativeSurface`, turned as the sender says. Rune converts
+   to the stream's `NativeSurface`, turned as the sender says. Rune
+   ([vendored](../building.md#dependency-sources)) takes the picture's
+   two planes as an R8 and an RG8 texture: on Intel it imports the buffer
+   as one NV12 image and copies each plane out on the GPU; on NVIDIA,
+   whose one-image import reads the chroma wrongly, it imports each plane
+   as an image of its own and samples them where they are. It converts
    NV12 to RGB and scales it on the GPU as it draws the tile
    (`El::native_surface`). Once Rune has read the picture, or dropped it
    unread for a newer one, the window tells the worker, which gives the
@@ -89,9 +94,6 @@ tied to a service:
 
 ## Known gaps
 
-- On NVIDIA, Rune reads nvidia-vaapi-driver's chroma wrongly: zeros from
-  its one-object-per-plane buffers, so the picture is green, and mis-tiled
-  with `NVD_SINGLE_BUFFER=1`.
 - nvidia-vaapi-driver tiles the two planes of a picture up to about 144
   rows tall differently, which the window can't import as one picture, so
   such a stream decodes on the CPU on NVIDIA. A taller surface doesn't

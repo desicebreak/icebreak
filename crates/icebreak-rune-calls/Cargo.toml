@@ -34,3 +34,8 @@ icebreak-rune-plugins-ui = { path = "../icebreak-rune-plugins-ui", default-featu
 icebreak-media-hw = { path = "../icebreak-media-hw" }
 tokio.workspace = true
 tracing.workspace = true
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+# Decodes the test recordings on the GPU, for the window to draw
+# (`gpu_pictures/colour_tests.rs`).
+icebreak-media-hw = { path = "../icebreak-media-hw", features = ["vaapi", "fixtures"] }

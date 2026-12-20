@@ -149,6 +149,8 @@ dependency in Cargo.toml:
   fonts from `/nix/store` instead of reading them into the heap.
 - `rune-gpu`: Rune's GPU backends at the window's rev, whose Vulkan backend
   offers NV12 and copies NV12's planes, for the DMA-BUFs video decodes into.
+- `rune-media-surface`: Rune's video surfaces at the window's rev, importing
+  NVIDIA's NV12 DMA-BUFs one plane per image, whose chroma Rune read as zeros.
 - `cros-codecs`: cros-codecs 0.0.6, decoding on NVIDIA's VA-API driver,
   showing each H264 and H265 picture once it's decoded, and failing on an
   AV1 frame that would have panicked its parser.
@@ -281,6 +283,10 @@ On an Intel GPU, the development shell has Intel's driver:
 LIBVA_DRIVERS_PATH=$ICEBREAK_IHD_DRIVERS LIBVA_DRIVER_NAME=iHD \
   cargo test --profile fast -p icebreak-media-hw --features vaapi -- --nocapture
 ```
+
+`icebreak-rune-calls`' colour tests (`colour`) decode the same recordings
+there, draw them as the window does on a Vulkan device of the same GPU, and
+check the colour bars, so a GPU whose pictures Rune imports wrongly fails.
 
 `git config core.hooksPath .githooks` turns on the pre-commit hook, which
 checks formatting only, so commits stay quick.
