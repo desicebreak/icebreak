@@ -19,9 +19,11 @@ workspace = true
 doctest = false
 
 # MatrixRTC media on the pure-Rust LiveKit engine instead of libwebrtc, beside
-# the default transport while it's proven; docs/matrix/rust-webrtc.md.
+# the default transport while it's proven; docs/matrix/rust-webrtc.md. Its
+# video decodes with the decoder Discord's streams use, which icebreak-media
+# builds with Discord, and which names codecs as Discord's RTP does.
 [features]
-matrix-rust-webrtc = ["dep:icebreak-livekit", "dep:async-trait", "dep:reqwest", "icebreak-audio/processing"]
+matrix-rust-webrtc = ["dep:icebreak-livekit", "dep:async-trait", "dep:reqwest", "icebreak-audio/processing", "icebreak-media/discord", "dep:icebreak-discord-voice-net"]
 
 # Matrix: sign-in, encrypted rooms and MatrixRTC voice. The Matrix SDK, the
 # MatrixRTC crates and the LiveKit bindings they sit on are compiled here and
@@ -31,6 +33,7 @@ anyhow.workspace = true
 async-trait = { version = "0.1", optional = true }
 futures-util.workspace = true
 icebreak-audio = { path = "../icebreak-audio", features = ["livekit"] }
+icebreak-discord-voice-net = { path = "../icebreak-discord-voice-net", optional = true }
 icebreak-livekit = { path = "../icebreak-livekit", optional = true }
 # The decoders Matrix's pictures use.
 icebreak-media = { path = "../icebreak-media", features = ["matrix"] }

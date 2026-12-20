@@ -4504,6 +4504,7 @@ dependencies = [
  "cxx",
  "futures-util",
  "icebreak-audio",
+ "icebreak-discord-voice-net",
  "icebreak-livekit",
  "icebreak-media",
  "icebreak-model",

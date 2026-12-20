@@ -5,13 +5,21 @@ use std::sync::Arc;
 use icebreak_livekit::{ConnectOptions, KeyRing};
 use matrix_rtc_livekit::backend::{ExternalMedia, MediaBackend, MediaSetup};
 
-use super::{RustLiveKitTransport, msc4195_key_handler};
+use super::{RustLiveKitTransport, Videos, msc4195_key_handler};
 
 /// Gives a [`matrix_rtc_livekit::call::Call`] the pure-Rust transport: one
 /// key ring encrypts our frames, decrypts everyone's, and takes the keys
-/// MatrixRTC signals.
-#[derive(Debug, Default)]
-pub struct RustBackend;
+/// MatrixRTC signals. The video it receives goes to `videos`.
+#[derive(Default)]
+pub struct RustBackend {
+    pub videos: Videos,
+}
+
+impl std::fmt::Debug for RustBackend {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("RustBackend")
+    }
+}
 
 impl MediaBackend for RustBackend {
     fn build(&self, setup: MediaSetup) -> ExternalMedia {
@@ -24,7 +32,8 @@ impl MediaBackend for RustBackend {
         let transport = RustLiveKitTransport::new(setup.http, setup.token_source)
             .with_identity_mapper(setup.identity_mapper)
             .with_token_endpoint(setup.token_endpoint)
-            .with_options(options);
+            .with_options(options)
+            .with_videos(self.videos.clone());
         ExternalMedia {
             transport: Arc::new(transport),
             keys: Arc::new(msc4195_key_handler(Arc::clone(&keys))),

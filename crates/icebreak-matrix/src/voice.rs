@@ -55,12 +55,10 @@ pub async fn call(
     match joining(session, id, state, commands, snapshots).await? {
         // The pure-Rust engine brings its own audio, not libwebrtc's.
         #[cfg(feature = "matrix-rust-webrtc")]
-        Some((call, None)) => {
-            rust_engine::connected(call, state, commands, snapshots, remembered).await
+        Some((call, Media::Rust(videos))) => {
+            rust_engine::connected(call, videos, state, commands, snapshots, remembered).await
         }
-        #[cfg(not(feature = "matrix-rust-webrtc"))]
-        Some((_, None)) => unreachable!("only another engine joins without libwebrtc's audio"),
-        Some((call, Some(audio))) => {
+        Some((call, Media::Libwebrtc(audio))) => {
             connected(
                 call,
                 audio,
@@ -97,7 +95,7 @@ async fn joining(
     state: &mut State,
     commands: &mut mpsc::UnboundedReceiver<Command>,
     snapshots: &watch::Sender<State>,
-) -> Result<Option<(Call, Option<PlatformAudio>)>> {
+) -> Result<Option<(Call, Media)>> {
     let id = OwnedRoomId::try_from(id)?;
     let room = session
         .client
@@ -117,11 +115,13 @@ async fn joining(
             result = require_voice_channel(&room) => result?,
         }
         let mut options = call_options(&room)?;
-        options.media_backend = media_backend();
         // libwebrtc's audio device module, unless another engine carries media.
-        let audio = match options.media_backend {
-            Some(_) => None,
-            None => Some(audio()?),
+        let media = match media_backend() {
+            Some((backend, media)) => {
+                options.media_backend = Some(backend);
+                media
+            }
+            None => Media::Libwebrtc(audio()?),
         };
         // A membership left by a crash would otherwise appear beside the new one.
         leave_stale_memberships(&session.client, &room).await;
@@ -132,11 +132,11 @@ async fn joining(
             return Ok(None);
         };
         // The Rust engine always encrypts, with the call's key ring.
-        if audio.is_some() && !call.session().room().e2ee_manager().enabled() {
+        if matches!(media, Media::Libwebrtc(_)) && !call.session().room().e2ee_manager().enabled() {
             let _ = tokio::time::timeout(Duration::from_secs(10), call.leave()).await;
             bail!("Voice encryption is unavailable. This connection was refused.");
         }
-        Ok::<_, anyhow::Error>(Some((call, audio)))
+        Ok::<_, anyhow::Error>(Some((call, media)))
     };
     tokio::pin!(result);
     let deadline = tokio::time::sleep(Duration::from_secs(35));
@@ -173,7 +173,7 @@ async fn joining(
                 // publish Connected for a join the user has cancelled.
                 if cancelled {
                     return match result {
-                        Ok(Some((call, _audio))) => {
+                        Ok(Some((call, _media))) => {
                             tokio::time::timeout(Duration::from_secs(10), call.leave()).await
                                 .context("Voice departure timed out. Check the connection before retrying.")?
                                 .map_err(|_| anyhow::anyhow!("Could not finish leaving voice. Check the connection before retrying."))?;
@@ -268,15 +268,28 @@ fn call_options(room: &Room) -> Result<CallOptions> {
     })
 }
 
+/// What carries a joined call's media.
+enum Media {
+    /// libwebrtc, through its audio device module.
+    Libwebrtc(PlatformAudio),
+    /// The pure-Rust engine, and the video it receives.
+    #[cfg(feature = "matrix-rust-webrtc")]
+    Rust(crate::rust_webrtc::Videos),
+}
+
+type Backend = std::sync::Arc<dyn matrix_rtc_livekit::backend::MediaBackend>;
+
 /// The media engine other than libwebrtc a call runs on: the pure-Rust one,
-/// in builds with `matrix-rust-webrtc`, for audio.
+/// in builds with `matrix-rust-webrtc`.
 #[cfg(feature = "matrix-rust-webrtc")]
-fn media_backend() -> Option<std::sync::Arc<dyn matrix_rtc_livekit::backend::MediaBackend>> {
-    Some(std::sync::Arc::new(crate::rust_webrtc::RustBackend))
+fn media_backend() -> Option<(Backend, Media)> {
+    let backend = crate::rust_webrtc::RustBackend::default();
+    let media = Media::Rust(backend.videos.clone());
+    Some((std::sync::Arc::new(backend), media))
 }
 
 #[cfg(not(feature = "matrix-rust-webrtc"))]
-fn media_backend() -> Option<std::sync::Arc<dyn matrix_rtc_livekit::backend::MediaBackend>> {
+fn media_backend() -> Option<(Backend, Media)> {
     None
 }
 
@@ -322,6 +335,8 @@ mod connected;
 mod controls;
 #[cfg(feature = "matrix-rust-webrtc")]
 mod rust_engine;
+#[cfg(feature = "matrix-rust-webrtc")]
+mod rust_video;
 #[cfg(all(test, target_os = "linux"))]
 mod tests;
 

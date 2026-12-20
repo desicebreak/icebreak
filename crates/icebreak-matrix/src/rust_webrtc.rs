@@ -16,6 +16,7 @@ mod keys;
 mod tests;
 mod tracks;
 pub mod video;
+mod videos;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -28,7 +29,8 @@ use matrix_rtc_livekit::token::{MemberClaims, SfuToken, get_legacy_token, get_to
 use matrix_rtc_livekit::{OpenIdTokenSource, TokenEndpoint};
 use matrix_rtc_media::{
     ConnectionContext, ConnectionEvent, LocalTrackHandle, MediaStreamKind, MediaTransport,
-    PublishOptions, ResolvedConstraints, SpeakingParticipant, TransportConnection, TransportError,
+    PublishOptions, RemoteTrackHandle, ResolvedConstraints, SpeakingParticipant,
+    TransportConnection, TransportError,
 };
 
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
@@ -36,6 +38,8 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 pub use backend::RustBackend;
 pub use keys::msc4195_key_handler;
 use tracks::{RustLocalTrack, RustRemoteTrack};
+use videos::RustRemoteVideo;
+pub use videos::Videos;
 
 /// The MSC4195 LiveKit transport on the pure-Rust engine.
 pub struct RustLiveKitTransport {
@@ -46,6 +50,7 @@ pub struct RustLiveKitTransport {
     identity_mapper: RtcIdentityMapper,
     token_endpoint: TokenEndpoint,
     options: ConnectOptions,
+    videos: Videos,
 }
 
 impl RustLiveKitTransport {
@@ -56,7 +61,14 @@ impl RustLiveKitTransport {
             identity_mapper: Arc::new(pseudonymous_identity),
             token_endpoint: TokenEndpoint::default(),
             options: ConnectOptions::default(),
+            videos: Videos::default(),
         }
+    }
+
+    /// Where received cameras and screen shares go, for the program to show.
+    pub fn with_videos(mut self, videos: Videos) -> Self {
+        self.videos = videos;
+        self
     }
 
     pub fn with_identity_mapper(mut self, identity_mapper: RtcIdentityMapper) -> Self {
@@ -198,10 +210,11 @@ impl MediaTransport for RustLiveKitTransport {
             .await
             .map_err(|error| TransportError::Connect(error.to_string()))?;
         let (sender, receiver) = unbounded_channel();
-        tokio::spawn(translate(events, sender));
+        tokio::spawn(translate(events, sender, self.videos.clone()));
         let connection = RustConnection {
             connection_key: connection_key.to_owned(),
             room: Arc::new(room),
+            videos: self.videos.clone(),
         };
         Ok((Box::new(connection), receiver))
     }
@@ -211,6 +224,7 @@ impl MediaTransport for RustLiveKitTransport {
 struct RustConnection {
     connection_key: String,
     room: Arc<Room>,
+    videos: Videos,
 }
 
 #[async_trait]
@@ -246,13 +260,14 @@ impl TransportConnection for RustConnection {
         Ok(Arc::new(RustLocalTrack::new(options.kind, track)))
     }
 
+    /// A video track's constraints choose its simulcast layer, or pause it.
     async fn apply_constraints(
         &self,
-        _identity: &str,
-        _kind: MediaStreamKind,
-        _resolved: ResolvedConstraints,
+        identity: &str,
+        kind: MediaStreamKind,
+        resolved: ResolvedConstraints,
     ) -> Result<(), TransportError> {
-        // Constraints choose video layers; there is no video yet.
+        self.videos.constrain(identity, kind, resolved).await;
         Ok(())
     }
 
@@ -260,6 +275,23 @@ impl TransportConnection for RustConnection {
         self.room.close().await;
         Ok(())
     }
+}
+
+/// Notes `sid` as `key`'s track. One that replaces another reports the old
+/// one removed first; false once the engine stopped listening.
+fn replace(
+    current: &mut HashMap<(String, MediaStreamKind), String>,
+    sender: &UnboundedSender<ConnectionEvent>,
+    key: (String, MediaStreamKind),
+    sid: String,
+) -> bool {
+    let (identity, kind) = key.clone();
+    if current.insert(key, sid).is_none() {
+        return true;
+    }
+    sender
+        .send(ConnectionEvent::TrackRemoved { identity, kind })
+        .is_ok()
 }
 
 fn stream_kind(source: TrackSource) -> MediaStreamKind {
@@ -272,7 +304,11 @@ fn stream_kind(source: TrackSource) -> MediaStreamKind {
 }
 
 /// Turns the room's events into the transport-neutral vocabulary.
-async fn translate(mut events: RoomEvents, sender: UnboundedSender<ConnectionEvent>) {
+async fn translate(
+    mut events: RoomEvents,
+    sender: UnboundedSender<ConnectionEvent>,
+    videos: Videos,
+) {
     // Each person's track of each kind. The engine keys streams by person
     // and kind, so a track published again (in stereo, say) replaces the
     // old one: the old one's removal goes first, and if the server only
@@ -284,25 +320,30 @@ async fn translate(mut events: RoomEvents, sender: UnboundedSender<ConnectionEve
             RoomEvent::ParticipantLeft { identity } => ConnectionEvent::RemoteLeft { identity },
             RoomEvent::TrackSubscribed { track } => {
                 let kind = stream_kind(track.source());
-                let identity = track.participant().to_owned();
-                let key = (identity.clone(), kind);
-                if current.insert(key, track.sid().to_owned()).is_some() {
-                    let replaced = ConnectionEvent::TrackRemoved {
-                        identity: identity.clone(),
-                        kind,
-                    };
-                    if sender.send(replaced).is_err() {
-                        break;
-                    }
+                let (identity, sid) = (track.participant().to_owned(), track.sid().to_owned());
+                let track: Arc<dyn RemoteTrackHandle> = Arc::new(RustRemoteTrack::new(kind, track));
+                if !replace(&mut current, &sender, (identity.clone(), kind), sid) {
+                    break;
                 }
                 ConnectionEvent::TrackAdded {
                     identity,
                     kind,
-                    track: Arc::new(RustRemoteTrack::new(kind, track)),
+                    track,
                 }
             }
-            // The program doesn't show this engine's video yet.
-            RoomEvent::VideoSubscribed { .. } => continue,
+            RoomEvent::VideoSubscribed { track } => {
+                let kind = stream_kind(track.source());
+                let (identity, sid) = (track.participant().to_owned(), track.sid().to_owned());
+                if !replace(&mut current, &sender, (identity.clone(), kind), sid) {
+                    break;
+                }
+                videos.insert(identity.clone(), kind, track);
+                ConnectionEvent::TrackAdded {
+                    identity,
+                    kind,
+                    track: Arc::new(RustRemoteVideo { kind }),
+                }
+            }
             RoomEvent::TrackUnsubscribed { identity, sid } => {
                 let Some(key) = current
                     .iter()
@@ -312,6 +353,7 @@ async fn translate(mut events: RoomEvents, sender: UnboundedSender<ConnectionEve
                     continue;
                 };
                 current.remove(&key);
+                videos.remove(&identity, key.1);
                 ConnectionEvent::TrackRemoved {
                     identity,
                     kind: key.1,

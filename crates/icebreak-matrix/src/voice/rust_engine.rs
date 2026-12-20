@@ -10,7 +10,8 @@
 //! noise suppression, WebRTC's gain control, Icebreak's leveling and volume,
 //! and the voice gate or the push-to-talk keys. While the gate is shut the
 //! track sends silence, so its RTP clock and the listeners' buffers keep
-//! running. Cameras and screen sharing aren't on this engine yet.
+//! running. Everyone else's cameras show through `rust_video`; this engine
+//! doesn't send video or show screen shares yet.
 use std::{
     collections::VecDeque,
     sync::{
@@ -60,12 +61,13 @@ fn locked<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 pub(super) async fn connected(
     call: Call,
+    videos: crate::rust_webrtc::Videos,
     state: &mut State,
     commands: &mut mpsc::UnboundedReceiver<Command>,
     snapshots: &watch::Sender<State>,
     remembered: Option<&Path>,
 ) -> Result<()> {
-    let result = run(&call, state, commands, snapshots, remembered).await;
+    let result = run(&call, videos, state, commands, snapshots, remembered).await;
     state.phase = Phase::Leaving;
     snapshots.send_replace(state.clone());
     let departure = tokio::time::timeout(Duration::from_secs(10), call.leave()).await;
@@ -79,6 +81,7 @@ pub(super) async fn connected(
 
 async fn run(
     call: &Call,
+    videos: crate::rust_webrtc::Videos,
     state: &mut State,
     commands: &mut mpsc::UnboundedReceiver<Command>,
     snapshots: &watch::Sender<State>,
@@ -111,6 +114,11 @@ async fn run(
     let mut events = call.subscribe_call_events();
     let mut speaking = HashSet::new();
     let mut listening: HashMap<String, tokio::task::JoinHandle<()>> = HashMap::new();
+    let mut cameras = super::rust_video::Cameras::new(videos);
+    let (tracks_changed, sizes) = (cameras.changed(), Arc::clone(&cameras.sizes));
+    let identity = matrix_rtc_livekit::identity_mapper(ElementCallCompat::default());
+    // The LiveKit identity of each member, to match cameras to people.
+    let mut members: HashMap<String, String> = HashMap::new();
     state.phase = Phase::Connected;
     state.end_to_end = true;
     state.can_film = false;
@@ -126,6 +134,18 @@ async fn run(
             if speaks && !listening.contains_key(&person.member_id) {
                 attach(call, person.member_id.clone(), &mut listening, &voices);
             }
+        }
+        let known = std::mem::take(&mut members);
+        members = people
+            .iter()
+            .filter_map(|person| {
+                let device = person.device_id.as_deref()?;
+                let sfu = identity(&person.user_id, device, &person.member_id);
+                Some((sfu, person.member_id.clone()))
+            })
+            .collect();
+        if members != known {
+            cameras.constrain_all(call, &members);
         }
         state.participants = people
             .iter()
@@ -152,7 +172,7 @@ async fn run(
                 problem: None,
                 avatar: None,
                 streaming: false,
-                video: None,
+                video: shown_camera(person, &cameras, &identity),
             })
             .collect();
         state.participants.sort_by(|a, b| {
@@ -164,6 +184,14 @@ async fn run(
         snapshots.send_replace(state.clone());
         tokio::select! {
             changed = roster.changed() => if changed.is_err() { break None },
+            // A camera came or went, or its tile came into sight, went, or
+            // changed size.
+            () = tracks_changed.notified() => {
+                if cameras.refresh() {
+                    cameras.constrain_all(call, &members);
+                }
+            }
+            () = sizes.notified() => cameras.constrain_all(call, &members),
             // Muted, the track drops what it encodes but keeps its clock;
             // the gate and the keys choose silence in the chain.
             Some(frame) = captured.recv() => {
@@ -240,7 +268,7 @@ async fn run(
                 }
                 Some(Command::Camera(id)) => state.camera = Some(id),
                 Some(Command::Video(true) | Command::GoLive { .. } | Command::Watch(_)) => {
-                    state.error = Some("Video isn't available on this build's voice engine yet.".into());
+                    state.error = Some("Sending video and watching streams aren't available on this build's voice engine yet.".into());
                 }
                 Some(_) => {}
             },
@@ -272,6 +300,29 @@ async fn publish(call: &Call, channels: u16, muted: bool) -> Result<Arc<dyn Loca
     })
     .await
     .map_err(|_| anyhow::anyhow!("Could not send your microphone. Leave and rejoin."))
+}
+
+/// What `person`'s tile shows: their camera, while they film. A muted
+/// camera's tile shows the avatar: its buffers go, and the server stops
+/// sending it.
+fn shown_camera(
+    person: &matrix_rtc_media::Participant,
+    cameras: &super::rust_video::Cameras,
+    identity: &matrix_rtc_core::RtcIdentityMapper,
+) -> Option<icebreak_model::picture::Feed> {
+    if person.is_local {
+        return None;
+    }
+    let device = person.device_id.as_deref()?;
+    let feed = cameras.feed(&identity(&person.user_id, device, &person.member_id))?;
+    let filmed = person
+        .streams
+        .iter()
+        .any(|stream| stream.kind == MediaStreamKind::Camera && !stream.muted);
+    if !filmed {
+        feed.show_at(None);
+    }
+    filmed.then(|| feed.clone())
 }
 
 /// Starts mixing one person's microphone, if the engine has subscribed it.

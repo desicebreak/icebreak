@@ -258,7 +258,12 @@ engine. It exchanges the Matrix OpenID token for an SFU token as the
 libwebrtc transport does (MSC4195 `/get_token`, or the legacy `/sfu/get`),
 keys connections by `livekit_service_url`, and maps memberships to the same
 pseudonymous identities. It publishes microphone and screen-share audio;
-video publications are refused as unsupported, and constraints are ignored.
+video publications are refused as unsupported. Received cameras and screen
+shares go into a `Videos` registry, keyed by person and kind, rather than
+through matrix-rtc-media's `video_frames`, which would hand over decoded
+pictures; `apply_constraints` turns a stream's demand into the track's view:
+a tile's size, 320×180 for low, 640×360 for medium, the best layer for high,
+or paused when the stream isn't wanted.
 `msc4195_key_handler` builds `matrix-rtc-media`'s `MediaKeyHandler` over a
 `KeyRing`, so the keys `matrix-rtc-core` signals reach the engine; given the
 same ring in its options, the transport encrypts as Element Call does.
@@ -298,8 +303,15 @@ and concealed, a stereo voice averaged down to one channel, 20 ms at a
 time, keeping at most 100 ms of each person waiting.
 It attaches a remote microphone when the engine announces it or
 when the roster shows one it missed. Mute, deafen, device choice, speaking
-and the roster work as on libwebrtc; video, screen sharing and watching
-streams report that this engine has no video yet.
+and the roster work as on libwebrtc. A remote camera shows in its person's
+tile, as on libwebrtc: a thread per camera starts at a keyframe, decodes
+each frame with the decoder Discord's watched streams use
+(`icebreak_media::decode`, H264, H265 or AV1) into the tile's `Feed`, and
+on a gap or a decoding error drops the decoder and asks for a keyframe.
+The track's view follows the tile's size. Sending video, sharing the screen
+and watching a remote screen share report that this engine can't yet;
+screen shares arrive in the registry, but Matrix calls on either engine
+don't offer watching them yet.
 
 ## What is missing
 
@@ -322,7 +334,11 @@ streams report that this engine has no video yet.
   ICE restarts with it. Joining is 90 to 125 ms to published on the local
   stack now, with both handshakes at once.
 - **Stats**: only packets received per track.
-- **Video in the program**, which needs the hardware layer above.
+- **Sending video in the program**, which needs the hardware layer above,
+  and watching screen shares.
+- **VP8**: Element Call and the LiveKit SDK publish cameras in VP8 unless
+  told otherwise, and this engine receives no VP8, so those cameras don't
+  show.
 
 ## Tests
 
@@ -379,6 +395,11 @@ cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc rust_
 # process, through virtual PulseAudio devices: encrypted audio both ways,
 # mute, deafen, push to talk, a cancelled join and leaving.
 scripts/test-voice --fast --matrix-rust-webrtc
+# A remote camera on the engine: Bob, on libwebrtc in his own process
+# (`filming_participant`, filming for ICEBREAK_TEST_FILM_SECONDS), publishes
+# an encrypted H264 camera; Alice's voice worker shows it in Bob's tile,
+# decoded at most 320×180 once the tile is that size.
+cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc rust_engine_shows_a_remote_camera -- --ignored --nocapture
 ```
 
 `scripts/check --matrix` runs Clippy on `icebreak-matrix` with the feature.

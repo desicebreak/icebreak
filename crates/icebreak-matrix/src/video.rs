@@ -224,7 +224,8 @@ impl Drop for Watching {
     }
 }
 
-fn constrain(call: &Call, member: &str, feed: &Feed) {
+/// Asks for `member`'s camera at the size its feed shows, or pauses it.
+pub(crate) fn constrain(call: &Call, member: &str, feed: &Feed) {
     let shown = feed.shown_at();
     call.set_constraints(
         member,
