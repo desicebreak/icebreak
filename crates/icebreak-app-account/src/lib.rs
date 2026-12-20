@@ -1,5 +1,7 @@
 //! The account area: profiles, sign-in prompts and the dialogs that join, gift and connect.
 
+use icebreak_app_state::prelude::*;
+
 pub mod connected_apps;
 pub mod gift;
 pub mod join;
@@ -10,7 +12,7 @@ pub mod profiles;
 pub mod scheduled_event;
 
 pub use connected_apps::account_key;
-pub(crate) use profiles::{dm_profile, keep_board, names_games, same_board};
+pub use profiles::{dm_profile, keep_board, names_games, same_board};
 
 /// The area's traits.
 pub mod traits {
@@ -25,7 +27,7 @@ pub mod traits {
 }
 
 /// What this area's behaviour may call: the traits of the areas below it and its own.
-pub(crate) mod prelude {
+pub mod prelude {
     pub use super::traits::*;
-    pub use crate::application::conversation::prelude::*;
+    pub use icebreak_app_conversation::prelude::*;
 }

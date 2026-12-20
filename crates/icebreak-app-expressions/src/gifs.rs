@@ -5,10 +5,9 @@
 //! and none once it closes. A picture whose tile grows, as the picker widens,
 //! is fetched again larger, the smaller one showing until it comes.
 
-use crate::application::expressions::prelude::*;
-use crate::application::state::gifs::*;
-use crate::application::*;
-use crate::chat::{FavoriteGif, Gif, GifCategory};
+use crate::prelude::*;
+use crate::*;
+use icebreak_app_state::chat::{FavoriteGif, Gif, GifCategory};
 
 #[doc(hidden)]
 pub trait GifsActions {

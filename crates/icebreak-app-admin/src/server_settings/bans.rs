@@ -5,18 +5,18 @@
 //! Revoke Ban, which takes Ban Members.
 
 #[cfg(test)]
-use crate::application::state::server_settings::bans::BANS_BATCH;
+use icebreak_app_state::chat::Ban;
 #[cfg(test)]
-use crate::application::state::server_settings::bans::BANS_PER_PAGE;
+use icebreak_app_state::state::server_settings::bans::BANS_BATCH;
 #[cfg(test)]
-use crate::application::state::server_settings::bans::BansPage;
+use icebreak_app_state::state::server_settings::bans::BANS_PER_PAGE;
 #[cfg(test)]
-use crate::chat::Ban;
+use icebreak_app_state::state::server_settings::bans::BansPage;
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::chat::RoleMember;
+    use icebreak_app_state::chat::RoleMember;
 
     fn ban(id: &str, name: &str, username: Option<&str>) -> Ban {
         Ban {

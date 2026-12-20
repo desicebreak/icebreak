@@ -4,9 +4,8 @@
 //! waits for the click — even when Discord would skip asking because
 //! the account authorized it before.
 
-use crate::application::state::oauth::*;
-use crate::application::*;
-use crate::chat::OAuthPreview;
+use crate::*;
+use icebreak_app_state::chat::OAuthPreview;
 
 #[doc(hidden)]
 pub trait OauthActions {
@@ -150,7 +149,7 @@ impl OauthActions for Application {
             }
             // The application's own address, with its code: the browser
             // takes the person there, as Discord's page would.
-            Ok(url) if crate::links::openable(&url) => {
+            Ok(url) if icebreak_app_state::links::openable(&url) => {
                 self.state.oauth = None;
                 vec![Effect::OpenPage(url)]
             }

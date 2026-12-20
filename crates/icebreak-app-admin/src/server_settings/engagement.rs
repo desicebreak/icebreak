@@ -3,17 +3,17 @@
 //! shows them on that page and saves them with `PATCH /guilds/{id}`.
 
 #[cfg(test)]
-use crate::application::state::server_settings::engagement::BOOSTED;
+use icebreak_app_state::chat::GuildSettings;
 #[cfg(test)]
-use crate::application::state::server_settings::engagement::EngagementPage;
+use icebreak_app_state::chat::ServerSettingsChange;
 #[cfg(test)]
-use crate::application::state::server_settings::engagement::SETUP_TIPS;
+use icebreak_app_state::state::server_settings::engagement::BOOSTED;
 #[cfg(test)]
-use crate::application::state::server_settings::engagement::WELCOME;
+use icebreak_app_state::state::server_settings::engagement::EngagementPage;
 #[cfg(test)]
-use crate::chat::GuildSettings;
+use icebreak_app_state::state::server_settings::engagement::SETUP_TIPS;
 #[cfg(test)]
-use crate::chat::ServerSettingsChange;
+use icebreak_app_state::state::server_settings::engagement::WELCOME;
 
 #[cfg(test)]
 mod tests {

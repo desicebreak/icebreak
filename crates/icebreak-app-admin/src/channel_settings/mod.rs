@@ -5,19 +5,19 @@
 //! edits a draft against what Discord has, with Discord's unsaved changes
 //! bar, as server settings do. See "Channel settings" in docs/discord/server-settings.md.
 
-use crate::application::admin::prelude::*;
-#[cfg(feature = "discord")]
-use crate::application::state::channel_settings::MANAGE_ROLES;
-use crate::application::state::channel_settings::overwrites::{
-    OverwriteConfirm, OverwriteRules, Overwrites,
-};
-use crate::application::state::channel_settings::{
-    CONNECT, ChannelInput, ChannelSection, ChannelSettingsScreen, VIEW_CHANNEL,
-};
-use crate::application::*;
-use crate::chat::{
+use crate::prelude::*;
+use crate::*;
+use icebreak_app_state::chat::{
     ChannelKind, ChannelOverwrite, ChannelSettings, MarkKind, OverwriteChange, Permission,
     RoleMember,
+};
+#[cfg(feature = "discord")]
+use icebreak_app_state::state::channel_settings::MANAGE_ROLES;
+use icebreak_app_state::state::channel_settings::overwrites::{
+    OverwriteConfirm, OverwriteRules, Overwrites,
+};
+use icebreak_app_state::state::channel_settings::{
+    CONNECT, ChannelInput, ChannelSection, ChannelSettingsScreen, VIEW_CHANNEL,
 };
 pub use permissions::{channel_groups, channel_permission};
 
@@ -519,7 +519,7 @@ impl ChannelSettingsActions for Application {
                 return vec![Effect::Backend(Command::Discord(
                     DiscordCommand::RoleAction {
                         server: screen.server.clone(),
-                        action: crate::chat::RoleAction::FindMembers(query),
+                        action: icebreak_app_state::chat::RoleAction::FindMembers(query),
                     },
                 ))];
             }

@@ -3,9 +3,8 @@
 //! interested, or no longer interested, waits for the click, as joining
 //! a server by an invite does.
 
-use crate::application::state::scheduled_event::*;
-use crate::application::*;
-use crate::chat::EventPreview;
+use crate::*;
+use icebreak_app_state::chat::EventPreview;
 
 #[doc(hidden)]
 pub trait ScheduledEventActions {

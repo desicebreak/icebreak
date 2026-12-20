@@ -7,23 +7,23 @@
 //! once, as in Discord.
 
 #[cfg(test)]
-use crate::application::state::server_settings::roles::PermissionLock;
+use icebreak_app_state::chat::RoleDetail;
 #[cfg(test)]
-use crate::application::state::server_settings::roles::RoleDraft;
+use icebreak_app_state::chat::ServerRoles;
 #[cfg(test)]
-use crate::application::state::server_settings::roles::RoleLock;
+use icebreak_app_state::chat::ServerSettingsChange;
 #[cfg(test)]
-use crate::application::state::server_settings::roles::RoleRules;
+use icebreak_app_state::state::server_settings::roles::PermissionLock;
 #[cfg(test)]
-use crate::application::state::server_settings::roles::RoleTab;
+use icebreak_app_state::state::server_settings::roles::RoleDraft;
 #[cfg(test)]
-use crate::application::state::server_settings::roles::RolesPage;
+use icebreak_app_state::state::server_settings::roles::RoleLock;
 #[cfg(test)]
-use crate::chat::RoleDetail;
+use icebreak_app_state::state::server_settings::roles::RoleRules;
 #[cfg(test)]
-use crate::chat::ServerRoles;
+use icebreak_app_state::state::server_settings::roles::RoleTab;
 #[cfg(test)]
-use crate::chat::ServerSettingsChange;
+use icebreak_app_state::state::server_settings::roles::RolesPage;
 
 #[cfg(test)]
 mod tests {

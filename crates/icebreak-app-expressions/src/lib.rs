@@ -1,5 +1,7 @@
 //! The expressions area: GIFs, stickers, polls and reactions.
 
+use icebreak_app_state::prelude::*;
+
 pub mod gifs;
 pub mod polls;
 pub mod reactions;
@@ -14,7 +16,7 @@ pub mod traits {
 }
 
 /// What this area's behaviour may call: the traits of the areas below it and its own.
-pub(crate) mod prelude {
+pub mod prelude {
     pub use super::traits::*;
-    pub use crate::application::conversation::prelude::*;
+    pub use icebreak_app_conversation::prelude::*;
 }

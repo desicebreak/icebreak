@@ -3991,6 +3991,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "icebreak-app-account"
+version = "0.1.0"
+dependencies = [
+ "icebreak-app-conversation",
+ "icebreak-app-state",
+ "icebreak-discord",
+ "tracing",
+]
+
+[[package]]
+name = "icebreak-app-admin"
+version = "0.1.0"
+dependencies = [
+ "icebreak-app-conversation",
+ "icebreak-app-state",
+ "icebreak-discord",
+]
+
+[[package]]
 name = "icebreak-app-conversation"
 version = "0.1.0"
 dependencies = [
@@ -4001,6 +4020,18 @@ dependencies = [
  "serde_json",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "icebreak-app-expressions"
+version = "0.1.0"
+dependencies = [
+ "icebreak-app-conversation",
+ "icebreak-app-state",
+ "icebreak-discord",
+ "icebreak-plugin-api",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -4076,7 +4107,10 @@ dependencies = [
  "emojis",
  "fjall",
  "futures-util",
+ "icebreak-app-account",
+ "icebreak-app-admin",
  "icebreak-app-conversation",
+ "icebreak-app-expressions",
  "icebreak-app-state",
  "icebreak-audio",
  "icebreak-discord",

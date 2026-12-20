@@ -1,8 +1,8 @@
 //! What's done on Members and Invites, and what Discord answers.
 
 use super::*;
-use crate::application::state::server_settings::people_input::members;
-use crate::chat::{InvitesAction, ListedMember, MembersQuery, ServerInvite};
+use icebreak_app_state::chat::{InvitesAction, ListedMember, MembersQuery, ServerInvite};
+use icebreak_app_state::state::server_settings::people_input::members;
 
 #[doc(hidden)]
 pub trait ServerSettingsPeopleInputActions {
@@ -101,7 +101,7 @@ impl ServerSettingsPeopleInputActions for Application {
     }
 
     fn invite_input(&mut self, input: InviteInput) -> Vec<Effect> {
-        let now = crate::clock::now_ms() / 1000;
+        let now = icebreak_app_state::clock::now_ms() / 1000;
         let Some((server, page)) = self.invites_page(None) else {
             return vec![];
         };

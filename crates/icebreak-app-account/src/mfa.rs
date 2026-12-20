@@ -4,9 +4,8 @@
 //! once each get a prompt, one after another. See "Two-factor
 //! authentication" in docs/discord/server-settings.md.
 
-use crate::application::state::mfa::*;
-use crate::application::*;
-use crate::chat::MfaMethod;
+use crate::*;
+use icebreak_app_state::chat::MfaMethod;
 
 /// What the window asks of this area.
 pub trait MfaQueries {

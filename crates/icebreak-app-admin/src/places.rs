@@ -3,13 +3,13 @@
 //! there and how the server notifies it. A server's header opens the same
 //! choices as its menu in the rail, in the order Discord's dropdown has.
 
-use crate::application::admin::prelude::*;
-use crate::application::state::places::{
+use crate::prelude::*;
+use crate::*;
+use icebreak_app_state::chat::{ChannelKind, ChannelSettings, Permission, ServerNotifications};
+use icebreak_app_state::state::places::{
     CHANNEL_NAME_LIMIT, CHANNEL_TOPIC_LIMIT, ChannelAsk, ChannelDialog, FIRST_INVITE, HEADER,
     INVITE_AGES, INVITE_USES, InviteDialog, LeaveDialog, SLOWMODES, ServerPrivacyDialog,
 };
-use crate::application::*;
-use crate::chat::{ChannelKind, ChannelSettings, Permission, ServerNotifications};
 
 /// What the window asks of this area.
 pub trait PlacesQueries {

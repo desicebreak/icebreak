@@ -1,8 +1,8 @@
 //! Profile cards, the profile beside a DM, and role cards.
 
-use crate::application::state::profiles::{ACTIVITY_LINKS, ActivityLinks, Kept, Links};
-use crate::application::*;
-use crate::chat::{ProfileWidget, Wishlist};
+use crate::*;
+use icebreak_app_state::chat::{ProfileWidget, Wishlist};
+use icebreak_app_state::state::profiles::{ACTIVITY_LINKS, ActivityLinks, Kept, Links};
 
 #[doc(hidden)]
 pub trait ProfilesActions {
@@ -32,9 +32,9 @@ pub trait ProfilesActions {
     fn show_profile_presence(
         &mut self,
         user: &str,
-        presence: crate::chat::Presence,
+        presence: icebreak_app_state::chat::Presence,
         activity: Option<String>,
-        activities: crate::chat::Activities,
+        activities: icebreak_app_state::chat::Activities,
     );
     /// A tab of the full profile opened: it asks Discord once for what it
     /// shows, and only for the full profile, never for a card.
@@ -45,9 +45,17 @@ pub trait ProfilesActions {
     fn profile_board_named(&mut self, user: &str, widgets: Vec<ProfileWidget>);
     /// Gives the profiles on screen of `user` the levels of their badges, which
     /// come after the rest.
-    fn show_badge_levels(&mut self, user: &str, badges: Vec<crate::chat::ProfileBadge>);
+    fn show_badge_levels(
+        &mut self,
+        user: &str,
+        badges: Vec<icebreak_app_state::chat::ProfileBadge>,
+    );
     /// Puts the frame the shop described on the profiles of `user` on screen.
-    fn show_profile_frame(&mut self, user: &str, frame: &Arc<[crate::chat::ProfileFrameLayer]>);
+    fn show_profile_frame(
+        &mut self,
+        user: &str,
+        frame: &Arc<[icebreak_app_state::chat::ProfileFrameLayer]>,
+    );
     /// Saves this account's note on a Discord user, which the profiles on
     /// screen show at once; Discord keeps no empty notes.
     fn save_note(&mut self, user: String, note: String) -> Vec<Effect>;
@@ -86,11 +94,18 @@ trait ProfilesHelpers {
     /// that shows a person today. A card opened before the answer comes is
     /// drawn as Icebreak knows them and drawn again when it does.
     #[cfg(feature = "plugins")]
-    fn plugin_dressed(&mut self, room: &str, profile: crate::chat::Profile)
-    -> crate::chat::Profile;
+    fn plugin_dressed(
+        &mut self,
+        room: &str,
+        profile: icebreak_app_state::chat::Profile,
+    ) -> icebreak_app_state::chat::Profile;
     /// The same without the plugin system: nothing decorates a card.
     #[cfg(not(feature = "plugins"))]
-    fn plugin_dressed(&self, _room: &str, profile: crate::chat::Profile) -> crate::chat::Profile;
+    fn plugin_dressed(
+        &self,
+        _room: &str,
+        profile: icebreak_app_state::chat::Profile,
+    ) -> icebreak_app_state::chat::Profile;
     /// Keeps a profile that's the account's own for its card: the main one.
     /// A server's says when they joined it, and its banner, bio and theme
     /// win over the main profile's, so a card opened in a server is left out.
@@ -304,7 +319,7 @@ impl ProfilesActions for Application {
         else {
             return vec![];
         };
-        let room = crate::discord::room_id(crate::discord::DM_GUILD, "0");
+        let room = icebreak_app_state::discord::room_id(icebreak_app_state::discord::DM_GUILD, "0");
         vec![Effect::Backend(Command::Discord(DiscordCommand::Profile {
             room,
             user,
@@ -317,9 +332,9 @@ impl ProfilesActions for Application {
     fn show_profile_presence(
         &mut self,
         user: &str,
-        presence: crate::chat::Presence,
+        presence: icebreak_app_state::chat::Presence,
         activity: Option<String>,
-        activities: crate::chat::Activities,
+        activities: icebreak_app_state::chat::Activities,
     ) {
         for view in [&mut self.state.profile, &mut self.state.panel_profile]
             .into_iter()
@@ -401,7 +416,11 @@ impl ProfilesActions for Application {
         }
     }
 
-    fn show_badge_levels(&mut self, user: &str, badges: Vec<crate::chat::ProfileBadge>) {
+    fn show_badge_levels(
+        &mut self,
+        user: &str,
+        badges: Vec<icebreak_app_state::chat::ProfileBadge>,
+    ) {
         for view in [&mut self.state.profile, &mut self.state.panel_profile]
             .into_iter()
             .filter_map(Option::as_mut)
@@ -412,7 +431,11 @@ impl ProfilesActions for Application {
         }
     }
 
-    fn show_profile_frame(&mut self, user: &str, frame: &Arc<[crate::chat::ProfileFrameLayer]>) {
+    fn show_profile_frame(
+        &mut self,
+        user: &str,
+        frame: &Arc<[icebreak_app_state::chat::ProfileFrameLayer]>,
+    ) {
         for view in [&mut self.state.profile, &mut self.state.panel_profile]
             .into_iter()
             .filter_map(Option::as_mut)
@@ -568,14 +591,18 @@ impl ProfilesHelpers for Application {
     fn plugin_dressed(
         &mut self,
         room: &str,
-        mut profile: crate::chat::Profile,
-    ) -> crate::chat::Profile {
+        mut profile: icebreak_app_state::chat::Profile,
+    ) -> icebreak_app_state::chat::Profile {
         self.tap_plugins_identify(room, &mut profile);
         profile
     }
 
     #[cfg(not(feature = "plugins"))]
-    fn plugin_dressed(&self, _room: &str, profile: crate::chat::Profile) -> crate::chat::Profile {
+    fn plugin_dressed(
+        &self,
+        _room: &str,
+        profile: icebreak_app_state::chat::Profile,
+    ) -> icebreak_app_state::chat::Profile {
         profile
     }
 
@@ -646,7 +673,7 @@ impl ProfilesHelpers for Application {
 }
 
 /// Whether a board has games or applications to name.
-pub(crate) fn names_games(widgets: &[ProfileWidget]) -> bool {
+pub fn names_games(widgets: &[ProfileWidget]) -> bool {
     widgets
         .iter()
         .any(|widget| !widget.games.is_empty() || widget.application.is_some())
@@ -683,7 +710,7 @@ fn fill_profile(view: &mut ProfileView, profile: &Profile) {
 }
 
 /// Whether `new` has the board `old` already asked Discord to name.
-pub(crate) fn same_board(old: &Profile, new: &Profile) -> bool {
+pub fn same_board(old: &Profile, new: &Profile) -> bool {
     let game_ids = |widgets: &[ProfileWidget]| -> Vec<String> {
         widgets
             .iter()
@@ -697,14 +724,14 @@ pub(crate) fn same_board(old: &Profile, new: &Profile) -> bool {
 }
 
 /// Moves the board `old` asked to name, and its names, to `new`.
-pub(crate) fn keep_board(new: &mut Profile, old: &mut Profile) {
+pub fn keep_board(new: &mut Profile, old: &mut Profile) {
     new.widgets = std::mem::take(&mut old.widgets);
     new.board_asked = old.board_asked;
     new.board_named = old.board_named;
 }
 
 /// What a one-to-one DM knows of its other person's profile.
-pub(crate) fn dm_profile(room: &ChatRoom, person: String) -> Profile {
+pub fn dm_profile(room: &ChatRoom, person: String) -> Profile {
     Profile {
         name: room.name.clone(),
         // A Discord username comes with the profile.

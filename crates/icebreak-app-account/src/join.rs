@@ -3,10 +3,9 @@
 //! invite link opens the same dialog with it. Either looks the invite up
 //! and shows its server before anyone joins; joining waits for the click.
 
-use crate::application::account::prelude::*;
-use crate::application::state::join::*;
-use crate::application::*;
-use crate::chat::{InvitePreview, JoinedServer};
+use crate::prelude::*;
+use crate::*;
+use icebreak_app_state::chat::{InvitePreview, JoinedServer};
 
 #[doc(hidden)]
 pub trait JoinActions {

@@ -5,15 +5,15 @@
 //! last with `POST /guilds/{id}/mfa`.
 
 #[cfg(test)]
-use crate::application::state::server_settings::safety::MfaRule;
+use icebreak_app_state::chat::GuildSettings;
 #[cfg(test)]
-use crate::application::state::server_settings::safety::SafetyChoice;
+use icebreak_app_state::chat::ServerSettingsChange;
 #[cfg(test)]
-use crate::application::state::server_settings::safety::SafetyPage;
+use icebreak_app_state::state::server_settings::safety::MfaRule;
 #[cfg(test)]
-use crate::chat::GuildSettings;
+use icebreak_app_state::state::server_settings::safety::SafetyChoice;
 #[cfg(test)]
-use crate::chat::ServerSettingsChange;
+use icebreak_app_state::state::server_settings::safety::SafetyPage;
 
 #[cfg(test)]
 mod tests {

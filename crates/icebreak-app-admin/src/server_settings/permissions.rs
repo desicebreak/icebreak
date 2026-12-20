@@ -4,7 +4,7 @@
 //! experiments, or on servers that sell subscriptions, aren't listed.
 
 #[cfg(test)]
-use crate::application::state::server_settings::permissions::ROLE_PERMISSIONS;
+use icebreak_app_state::state::server_settings::permissions::ROLE_PERMISSIONS;
 
 #[cfg(test)]
 mod tests {

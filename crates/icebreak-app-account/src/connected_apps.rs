@@ -3,8 +3,8 @@
 //! Discord says the links changed. See "Connected Apps" in
 //! docs/discord/people.md.
 
-use crate::application::*;
-use crate::chat::{ConnectedApps, LinkedAccount};
+use crate::*;
+use icebreak_app_state::chat::{ConnectedApps, LinkedAccount};
 
 #[doc(hidden)]
 pub trait ConnectedAppsActions {

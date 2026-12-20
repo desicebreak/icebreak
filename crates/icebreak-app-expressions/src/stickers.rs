@@ -12,10 +12,10 @@
 //! decoded for the tiles, and the lists, are held only while the picker is
 //! open.
 
-use crate::application::expressions::prelude::*;
-use crate::application::state::stickers::*;
-use crate::application::*;
-use crate::chat::{Permission, PlaceUses, Sticker, StickerCollection};
+use crate::prelude::*;
+use crate::*;
+use icebreak_app_state::chat::{Permission, PlaceUses, Sticker, StickerCollection};
+use icebreak_app_state::state::stickers::*;
 
 /// What the window asks of this area.
 pub trait StickersQueries {
@@ -319,7 +319,7 @@ impl StickersActions for Application {
         // The account's own count too, as Discord's client counts a send, so
         // Frequently Used lists it at once; the account's settings aren't
         // written, as an emoji's aren't.
-        let now = crate::clock::now_ms();
+        let now = icebreak_app_state::clock::now_ms();
         let used = &mut self.state.stickers.discord_used;
         let entry = match used.iter().position(|(known, _)| *known == sticker.id) {
             Some(index) => &mut used[index].1,
@@ -551,7 +551,7 @@ pub(crate) fn room_server(id: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::{PlaceUses, SEARCH_RESULTS, ServerStickers, StickerPicker, room_server};
-    use crate::chat::{Sticker, StickerCollection};
+    use icebreak_app_state::chat::{Sticker, StickerCollection};
 
     fn sticker(id: &str, name: &str, tags: &str) -> Sticker {
         Sticker {
@@ -669,7 +669,7 @@ mod tests {
     #[test]
     fn favorites_and_most_used_come_from_the_discord_account() {
         let mut picker = picker();
-        let now = crate::clock::now_ms();
+        let now = icebreak_app_state::clock::now_ms();
         let used = |total: u32| PlaceUses {
             total,
             recent: vec![now; total as usize],

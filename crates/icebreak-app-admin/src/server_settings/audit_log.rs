@@ -5,15 +5,15 @@
 //! Log" in docs/discord/server-settings.md.
 
 #[cfg(test)]
-use crate::application::state::server_settings::audit_log::Piece;
+use icebreak_app_state::state::server_settings::audit_log::Piece;
 #[cfg(test)]
-use crate::application::state::server_settings::audit_log::Span;
+use icebreak_app_state::state::server_settings::audit_log::Span;
 #[cfg(test)]
-use crate::application::state::server_settings::audit_log::Words;
+use icebreak_app_state::state::server_settings::audit_log::Words;
 #[cfg(test)]
-use crate::application::state::server_settings::audit_log::b;
+use icebreak_app_state::state::server_settings::audit_log::b;
 #[cfg(test)]
-use crate::application::state::server_settings::audit_log::t;
+use icebreak_app_state::state::server_settings::audit_log::t;
 
 #[cfg(test)]
 mod tests {

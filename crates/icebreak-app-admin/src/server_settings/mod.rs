@@ -5,36 +5,36 @@
 //! differs, Discord's bar offers to reset or save it, and leaving the page
 //! waits until one is chosen. See "Server settings" in docs/discord/server-settings.md.
 
-use crate::application::admin::prelude::*;
-use crate::application::state::server_settings::audit_log::Known;
-use crate::application::state::server_settings::audit_log::{AuditInput, AuditLogPage};
-use crate::application::state::server_settings::bans::{BanInput, BansPage};
-use crate::application::state::server_settings::boost::BoostPage;
-use crate::application::state::server_settings::engagement::{AFK_TIMEOUTS, EngagementPage};
-use crate::application::state::server_settings::expressions::EmojiUpload;
-use crate::application::state::server_settings::invites::{InviteInput, InvitesPage, PAUSE_HOURS};
-use crate::application::state::server_settings::members::{MemberInput, MembersPage};
-use crate::application::state::server_settings::ownership::{DeleteAsk, Ownership, TransferAsk};
-use crate::application::state::server_settings::profile::SettingsText;
-use crate::application::state::server_settings::roles::{
+use crate::prelude::*;
+use crate::*;
+pub use expressions::emoji_name;
+pub use expressions::{ServerSettingsExpressionsActions, ServerSettingsExpressionsQueries};
+pub use extras::ServerSettingsExtrasActions;
+use icebreak_app_state::state::server_settings::audit_log::Known;
+use icebreak_app_state::state::server_settings::audit_log::{AuditInput, AuditLogPage};
+use icebreak_app_state::state::server_settings::bans::{BanInput, BansPage};
+use icebreak_app_state::state::server_settings::boost::BoostPage;
+use icebreak_app_state::state::server_settings::engagement::{AFK_TIMEOUTS, EngagementPage};
+use icebreak_app_state::state::server_settings::expressions::EmojiUpload;
+use icebreak_app_state::state::server_settings::invites::{InviteInput, InvitesPage, PAUSE_HOURS};
+use icebreak_app_state::state::server_settings::members::{MemberInput, MembersPage};
+use icebreak_app_state::state::server_settings::ownership::{DeleteAsk, Ownership, TransferAsk};
+use icebreak_app_state::state::server_settings::profile::SettingsText;
+use icebreak_app_state::state::server_settings::roles::{
     ADD_MEMBERS_LIMIT, AddMembers, DEFAULT_ROLE_COLOR, ROLE_ICON_LIMIT, RoleConfirm, RoleDraft,
     RoleRules, RoleTab, RolesPage,
 };
-use crate::application::state::server_settings::safety::{MfaRule, SafetyChoice};
-use crate::application::state::server_settings::{
+use icebreak_app_state::state::server_settings::safety::{MfaRule, SafetyChoice};
+use icebreak_app_state::state::server_settings::{
     Page, ServerSettings, SettingsChoice, SettingsToggle,
 };
-use crate::application::*;
-use crate::{
-    application::PictureEdit,
+use icebreak_app_state::{
     chat::{
         AuditLog, AuditQuery, Ban, BansAction, GuildSettings, Permission, PickedPicture,
         ServerPicture, ServerSettingsPage, SettingsSection,
     },
+    state::PictureEdit,
 };
-pub use expressions::emoji_name;
-pub use expressions::{ServerSettingsExpressionsActions, ServerSettingsExpressionsQueries};
-pub use extras::ServerSettingsExtrasActions;
 pub use ownership::{ServerSettingsOwnershipActions, ServerSettingsOwnershipQueries};
 pub use people_input::ServerSettingsPeopleInputActions;
 pub use role_input::{ServerSettingsRoleInputActions, ServerSettingsRoleInputQueries};
@@ -641,9 +641,10 @@ impl ServerSettingsActions for Application {
         };
         let gif = picked.mime == "image/gif";
         settings.error = match (&mut settings.page, kind) {
-            (Some(Page::Profile(_)), ServerPicture::Icon) if gif && !animated_icon => {
-                Some(crate::i18n::tr("An animated icon unlocks at boost level 1.").to_owned())
-            }
+            (Some(Page::Profile(_)), ServerPicture::Icon) if gif && !animated_icon => Some(
+                icebreak_app_state::i18n::tr("An animated icon unlocks at boost level 1.")
+                    .to_owned(),
+            ),
             (Some(Page::Profile(page)), ServerPicture::Icon) => {
                 page.icon = PictureEdit::New(picked);
                 None
@@ -666,12 +667,12 @@ impl ServerSettingsActions for Application {
                 None
             }
             (Some(Page::Roles(_)), ServerPicture::RoleIcon) if gif => {
-                Some(crate::i18n::tr("A role icon can't be animated.").to_owned())
+                Some(icebreak_app_state::i18n::tr("A role icon can't be animated.").to_owned())
             }
             (Some(Page::Roles(_)), ServerPicture::RoleIcon)
                 if picked.data.len() > ROLE_ICON_LIMIT =>
             {
-                Some(crate::i18n::tr("Role icons must be under 256 KB.").to_owned())
+                Some(icebreak_app_state::i18n::tr("Role icons must be under 256 KB.").to_owned())
             }
             (Some(Page::Roles(page)), ServerPicture::RoleIcon) => {
                 if let Some(draft) = &mut page.open {

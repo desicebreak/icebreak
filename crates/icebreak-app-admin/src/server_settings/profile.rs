@@ -3,17 +3,17 @@
 //! /guilds/{id}/profile`.
 
 #[cfg(test)]
-use crate::application::PictureEdit;
+use icebreak_app_state::PictureEdit;
 #[cfg(test)]
-use crate::application::state::server_settings::profile::NAME_LIMIT;
+use icebreak_app_state::chat::ServerProfile;
 #[cfg(test)]
-use crate::application::state::server_settings::profile::ProfilePage;
+use icebreak_app_state::chat::ServerSettingsChange;
 #[cfg(test)]
-use crate::application::state::server_settings::profile::SettingsText;
+use icebreak_app_state::state::server_settings::profile::NAME_LIMIT;
 #[cfg(test)]
-use crate::chat::ServerProfile;
+use icebreak_app_state::state::server_settings::profile::ProfilePage;
 #[cfg(test)]
-use crate::chat::ServerSettingsChange;
+use icebreak_app_state::state::server_settings::profile::SettingsText;
 
 #[cfg(test)]
 mod tests {

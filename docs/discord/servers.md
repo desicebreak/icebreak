@@ -243,7 +243,7 @@ refusal in the dialog.
 
 The in-app join stays in the code, unreached: `POST /invites/{code}` with
 `{"session_id": ...}` and Discord's `X-Context-Properties`, its captcha,
-and its refusals (`application/account/join.rs`, `invite.rs`).
+and its refusals (`crates/icebreak-app-account/src/join.rs`, `invite.rs`).
 
 ## Server onboarding and membership verification
 
@@ -279,7 +279,7 @@ happens, who made it, how many are interested and what it says, with
 Discord's Interested button, which becomes Remove interest once pressed. A
 link to one occurrence of a recurring event, with a third id, shows the
 whole series, and interest in it is for the series (`link.rs`,
-`application/account/scheduled_event.rs`). Links to a server the account isn't in,
+`crates/icebreak-app-account/src/scheduled_event.rs`). Links to a server the account isn't in,
 the guildless `/events/{event}`, and any while Discord is offline open in
 the browser.
 
@@ -810,7 +810,7 @@ Discord's client sends a settings group whole; Discord broadcasts
 ## Server Discovery
 
 The Discover tile at the foot of the server rail opens Discord's public server
-directory (`DmScreen::Discover`, `application/account/join.rs`, `discover.rs`). It
+directory (`DmScreen::Discover`, `crates/icebreak-app-account/src/join.rs`, `discover.rs`). It
 fetches discoverable communities from `GET /discoverable-guilds` and searches
 with `GET /discoverable-guilds/search`, paging through results with `offset`
 and `limit`. As Discord's client does, the directory takes the category as

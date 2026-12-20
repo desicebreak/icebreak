@@ -2,15 +2,15 @@
 //! them, and those the draft changes, whole.
 
 #[cfg(test)]
-use crate::application::state::channel_settings::overwrites::OverwriteRules;
+use icebreak_app_state::chat::ChannelOverwrite;
 #[cfg(test)]
-use crate::application::state::channel_settings::overwrites::OverwriteState;
+use icebreak_app_state::chat::OverwriteChange;
 #[cfg(test)]
-use crate::application::state::channel_settings::overwrites::Overwrites;
+use icebreak_app_state::state::channel_settings::overwrites::OverwriteRules;
 #[cfg(test)]
-use crate::chat::ChannelOverwrite;
+use icebreak_app_state::state::channel_settings::overwrites::OverwriteState;
 #[cfg(test)]
-use crate::chat::OverwriteChange;
+use icebreak_app_state::state::channel_settings::overwrites::Overwrites;
 
 #[cfg(test)]
 mod tests {

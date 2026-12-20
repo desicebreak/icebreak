@@ -1,21 +1,21 @@
 //! Shared client behavior. UI adapters dispatch actions and render the resulting state.
 
-mod account;
-mod admin;
+use icebreak_app_account as account;
+use icebreak_app_admin as admin;
 use icebreak_app_conversation as conversation;
 mod discord_account;
 mod dispatch;
-mod expressions;
+use icebreak_app_expressions as expressions;
 #[cfg(feature = "plugins")]
 pub mod plugins;
 pub use dispatch::{install, new_application};
 /// The state and the actions live in `icebreak-app-state`, and keep their paths here.
 pub use icebreak_app_state::{action, state};
 
+pub(crate) use account::dm_profile;
 pub use account::{
     account_key, connected_apps, gift, join, mfa, oauth, profile_editor, profiles, scheduled_event,
 };
-pub(crate) use account::{dm_profile, keep_board, names_games, same_board};
 pub use admin::{
     arrange, channel_groups, channel_permission, channel_settings, emoji_name, places,
     server_settings,

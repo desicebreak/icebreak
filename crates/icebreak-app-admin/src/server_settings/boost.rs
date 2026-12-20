@@ -3,15 +3,15 @@
 //! them on that page and saves them with `PATCH /guilds/{id}`.
 
 #[cfg(test)]
-use crate::application::PictureEdit;
+use icebreak_app_state::PictureEdit;
 #[cfg(test)]
-use crate::application::state::server_settings::boost::BoostPage;
+use icebreak_app_state::chat::GuildSettings;
 #[cfg(test)]
-use crate::chat::GuildSettings;
+use icebreak_app_state::chat::ServerPicture;
 #[cfg(test)]
-use crate::chat::ServerPicture;
+use icebreak_app_state::chat::ServerSettingsChange;
 #[cfg(test)]
-use crate::chat::ServerSettingsChange;
+use icebreak_app_state::state::server_settings::boost::BoostPage;
 
 #[cfg(test)]
 mod tests {

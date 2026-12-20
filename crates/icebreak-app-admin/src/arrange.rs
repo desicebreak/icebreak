@@ -3,15 +3,15 @@
 //! drop on a row lands, and the positions Discord is asked for.
 
 #[cfg(feature = "discord")]
-use crate::application::admin::prelude::*;
-use crate::application::state::arrange::Landing;
+use crate::prelude::*;
+use crate::*;
 #[cfg(feature = "discord")]
-use crate::application::state::arrange::MoveSync;
-use crate::application::*;
+use icebreak_app_state::chat::ChannelPlacement;
 #[cfg(feature = "discord")]
-use crate::chat::ChannelPlacement;
+use icebreak_app_state::chat::Permission;
+use icebreak_app_state::state::arrange::Landing;
 #[cfg(feature = "discord")]
-use crate::chat::Permission;
+use icebreak_app_state::state::arrange::MoveSync;
 #[cfg(feature = "discord")]
 use icebreak_discord::marked::{MarkedChannel, MarkedServer};
 

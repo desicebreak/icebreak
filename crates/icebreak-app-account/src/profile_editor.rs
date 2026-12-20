@@ -8,10 +8,10 @@
 //! Profile edits the main one over the window. See "Editing one's profile"
 //! in docs/discord/people.md.
 
-use crate::application::account::prelude::*;
-use crate::application::state::profile_editor::*;
-use crate::application::*;
-use crate::chat::{OwnProfile, Permission, PickedPicture, ProfilePicture, Wishlist};
+use crate::prelude::*;
+use crate::*;
+use icebreak_app_state::chat::{OwnProfile, Permission, PickedPicture, ProfilePicture, Wishlist};
+use icebreak_app_state::state::profile_editor::*;
 
 #[doc(hidden)]
 pub trait ProfileEditorActions {
