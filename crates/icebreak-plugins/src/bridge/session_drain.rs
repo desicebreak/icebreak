@@ -151,12 +151,12 @@ impl Session {
 
 /// Records what a message hands its plugins, while the devtools are on.
 fn devtools_handed(message: &ToHelper, bytes: usize) {
-    if !crate::devtools::on() {
+    if !icebreak_plugins_store::devtools::on() {
         return;
     }
-    if let Some((what, plugins)) = crate::devtools::handed_to(message) {
+    if let Some((what, plugins)) = icebreak_plugins_store::devtools::handed_to(message) {
         for plugin in plugins {
-            crate::devtools::handed(plugin, what, bytes);
+            icebreak_plugins_store::devtools::handed(plugin, what, bytes);
         }
     }
 }

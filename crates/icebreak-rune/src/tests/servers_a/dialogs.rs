@@ -1,7 +1,5 @@
-use icebreak_core::{
-    application::{ChannelAsk, ChannelDialog, CreateServerDialog, GroupEdit, InviteDialog},
-    chat::ChannelKind,
-};
+use icebreak_app_state::{ChannelAsk, ChannelDialog, CreateServerDialog, GroupEdit, InviteDialog};
+use icebreak_model::chat::ChannelKind;
 
 use super::{escape, settle};
 use crate::tests::{press, preview};

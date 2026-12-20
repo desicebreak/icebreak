@@ -6,10 +6,11 @@ The window is `crates/icebreak-rune`, a library on [Rune](https://github.com/ano
 that the root crate starts (`src/rune_window.rs`). It assembles the screens of eight
 crates, one for each group of areas (`crates/icebreak-rune-timeline`, `-nav` and so on,
 [below](#the-areas-order)), over `crates/icebreak-rune-kit`, which holds what the
-areas share. They know the core
-(`icebreak-core`) and draw its state; the root crate gives it the desktop
-around it (see [architecture](../architecture.md) and
-[the Rune window](rune.md)).
+areas share. They draw the application's state (`icebreak-app-state`, with the
+`icebreak-app-*` area crates for queries), take from `icebreak-core` only
+what [the table below](#what-the-window-takes-from-core) lists, and the root
+crate gives them the desktop around it (see [architecture](../architecture.md)
+and [the Rune window](rune.md)).
 
 `lib.rs`'s `run` starts the core's client (the preview, a saved session or
 the sign-in screen) and hands Rune an `AppSpec`: the view (`view::view`),
@@ -31,8 +32,8 @@ each area of its own (`ui/`).
   over `&mut Window` and Rune's `Tx`. It either changes the window's own
   state or calls `Window::dispatch(Action)`, which runs the core and carries
   out the effects it returns.
-- **Application.** `Application::dispatch` calls the core's
-  `crates/icebreak-core/src/application/dispatch/`; see
+- **Application.** `Application::dispatch` calls, through the hook
+  table, core's `crates/icebreak-core/src/application/dispatch/`; see
   [architecture](../architecture.md#how-a-ui-change-flows-through-the-code).
 - **Events.** The backend's events come through `pump.rs`: a task per stream
   on the core's runtime hands batches to a channel and wakes Rune, which
@@ -130,7 +131,33 @@ forwarded from `icebreak-rune` down the whole chain, as the kit takes them.
 
 The root crate's `src/` holds `main.rs` and a module for each part of the
 desktop that Rune doesn't give (`desktop.rs` hands them to the window as a
-`icebreak_core::desktop::Desktop`).
+`icebreak_protocol::desktop::Desktop`).
+
+### What the window takes from core
+
+Every import names the crate that defines the type: `icebreak-model`,
+`icebreak-protocol`, `icebreak-text`, `icebreak-app-state` and the `icebreak-app-*`
+area crates (each has a `prelude` of its traits to import), and for Discord the
+`icebreak-discord-*` crates. A window crate depends on `icebreak-core` only for what
+core itself defines:
+
+| Crate | What it takes from core |
+|---|---|
+| `kit` | `new_application` and `Backend` (`client.rs`), `layout_file` (`prefs.rs`), `zoom`, `stream_worker` (what a call can share), and the `DiscordLinking` trait |
+| `calls` | `stream_worker` (the share picker) |
+| `settings` | `logging` and `legacy` |
+| `server_admin`, `rune` | `chat::can_restore`; `rune` also `default_directory` and `layout_file` |
+| `timeline`, `composer`, `people`, `nav`, `plugins_ui` | nothing |
+
+`icebreak-mobile` and the root crate also take the start-up code (`init_tls`,
+`default_directory`, `logging`, `cli`).
+
+`scripts/crate-graph --check` holds the first column of the table: a window
+crate not in it that gains a dependency on `icebreak-core` fails the check, and
+the fix is to put the type it wants below core (in `icebreak-model`,
+`icebreak-protocol`, `icebreak-app-state` or an area crate), or to add the crate
+to `WINDOW_CORE_EDGES` in the script and a row here with the reason. Only the
+root and `icebreak-mobile` depend on `icebreak-rune`.
 
 Keep each file under 600 lines (`AGENTS.md`): an area grows into a folder of
 modules, as the group crates have.
@@ -168,7 +195,10 @@ A dialog, menu or panel opened over the window takes these:
 ## Tests
 
 `cargo test --locked --profile fast -p icebreak-rune` runs the window headless
-on the core's preview. Rune's `Runtime` lays it out and takes pointer and
+on the application's preview. The group crates and the kit have unit tests of
+their own (`cargo test --locked --profile fast -p icebreak-rune-kit`); the
+headless tests of every screen are `icebreak-rune`'s, which turns on each
+crate's `testing` feature. Rune's `Runtime` lays it out and takes pointer and
 key input as a person's, with no display. `tests/mod.rs` has the helpers
 (`preview`, `signed_out`, `press` by key) and each area its file beside it.
 A test names an element by its key, so a key that changes is a test that

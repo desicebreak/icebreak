@@ -104,8 +104,8 @@ pub fn set(modules: Modules) {
         .unwrap_or_else(|poisoned| poisoned.into_inner()) = modules;
     #[cfg(feature = "discord")]
     {
-        icebreak_discord::voice::set_bitrate(modules.bitrate());
-        icebreak_discord::voice::set_constant_bitrate(modules.constant_bitrate);
+        icebreak_discord_voice_net::voice::set_bitrate(modules.bitrate());
+        icebreak_discord_voice_net::voice::set_constant_bitrate(modules.constant_bitrate);
     }
 }
 
@@ -160,7 +160,7 @@ mod tests {
     fn the_default_is_what_calls_sent_before() {
         assert_eq!(
             Modules::default().bitrate(),
-            icebreak_discord::voice::DEFAULT_BITRATE
+            icebreak_discord_voice_net::voice::DEFAULT_BITRATE
         );
     }
 
@@ -169,7 +169,7 @@ mod tests {
     fn the_most_is_what_calls_send_at_most() {
         assert_eq!(
             MOST_KBPS as i32 * 1000,
-            icebreak_discord::voice::MOST_BITRATE
+            icebreak_discord_voice_net::voice::MOST_BITRATE
         );
     }
 

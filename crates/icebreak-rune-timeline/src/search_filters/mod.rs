@@ -13,11 +13,8 @@
 
 use crate::search_filters::pick::WindowSearchFiltersPick;
 use chrono::{Datelike, NaiveDate};
-use icebreak_core::{
-    application::AppState,
-    discord,
-    icebreak_discord::search::{self, Filter},
-};
+use icebreak_app_state::{AppState, discord};
+use icebreak_discord_proto::search::{self, Filter};
 
 use icebreak_rune_kit::window::Window;
 

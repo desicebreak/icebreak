@@ -1,11 +1,10 @@
 //! A tile of the call's stage: its picture or avatar, name chip, marks, and
 //! the buttons over it (Watch stream, Stop watching, zoom, full screen).
 
-use icebreak_core::{
-    application::Action,
-    i18n::{self, tr},
-    voice::{self, Command, SharePhase},
-};
+use icebreak_app_state::Action;
+use icebreak_model::voice::{Command, SharePhase};
+use icebreak_model::voice::{Participant, Watching};
+use icebreak_text::i18n::{self, tr};
 use icebreak_media_hw::{
     Direction, VideoCodec,
     display::{self, Unavailable},
@@ -62,7 +61,7 @@ fn glass_face(look: &Look, key: String, label: &str) -> El {
         .child(text(label).font(type_::SMALL).color(look.text))
 }
 
-pub fn watch_status(watching: &voice::Watching) -> String {
+pub fn watch_status(watching: &Watching) -> String {
     if watching.frames.is_none() {
         return tr("Waiting for stream...").to_owned();
     }
@@ -434,7 +433,7 @@ pub fn tile(
 }
 
 /// A camera shows unless this account disabled it for them.
-fn stage_layout_camera(w: &Window, person: &voice::Participant) -> bool {
+fn stage_layout_camera(w: &Window, person: &Participant) -> bool {
     stage::camera_shown(person, Some(&w.areas.calls.disabled_video))
         && !(person.local && w.areas.calls.hide_own_camera)
 }

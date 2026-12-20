@@ -48,7 +48,7 @@ fn answer_about(
     allow: bool,
 ) -> usize {
     let pattern = HostPattern::parse(host).expect("a test host");
-    let lasts = crate::grants::Lasts::Session;
+    let lasts = icebreak_plugins_store::grants::Lasts::Session;
     if allow {
         grants.allow(plugin, &pattern, lasts).expect("an allow");
         shared.answer_held(plugin, host, Answered::Allowed)
@@ -227,13 +227,13 @@ fn unread_fetched_bodies_are_capped_oldest_first() {
 #[test]
 fn a_new_gate_sweeps_the_bodies_of_the_last_one() {
     let directory = tempfile::tempdir().expect("a temporary directory");
-    let scratch = crate::network::scratch_dir(directory.path());
+    let scratch = icebreak_plugins_store::network::scratch_dir(directory.path());
     std::fs::create_dir_all(&scratch).expect("a scratch directory");
     std::fs::write(scratch.join("old.body"), b"stale").expect("a stale body");
     std::fs::write(scratch.join("notes.txt"), b"mine").expect("another file");
-    crate::network::sweep_scratch(&scratch);
+    icebreak_plugins_store::network::sweep_scratch(&scratch);
     assert!(!scratch.join("old.body").exists(), "a stale body goes");
     assert!(scratch.join("notes.txt").exists(), "other files stay");
     // A folder that isn't there yet is nothing to sweep.
-    crate::network::sweep_scratch(&directory.path().join("missing"));
+    icebreak_plugins_store::network::sweep_scratch(&directory.path().join("missing"));
 }

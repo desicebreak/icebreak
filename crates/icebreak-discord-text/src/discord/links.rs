@@ -1,4 +1,5 @@
 use super::*;
+use icebreak_model::chat::{CustomEmoji, EMOJI_PICTURE_SIZE};
 
 /// The Discord route a link names, when Icebreak can open it itself.
 pub fn discord_route(link: &str) -> Option<DiscordRoute> {
@@ -146,7 +147,7 @@ pub fn status_parts(status: &str) -> (Option<String>, &str) {
 /// `<a:name:id>`) written as the timeline writes it, `:name:`, and those
 /// emoji, each once, with their pictures: what a plugin's replacement says
 /// draws as a message's own emoji do. Text without any comes back as it was.
-pub fn emoji_markup(text: &str) -> (String, Vec<crate::chat::CustomEmoji>) {
+pub fn emoji_markup(text: &str) -> (String, Vec<icebreak_model::chat::CustomEmoji>) {
     {
         let found = icebreak_discord_proto::message::custom_emoji(text);
         if found.is_empty() {
@@ -163,12 +164,12 @@ pub fn emoji_markup(text: &str) -> (String, Vec<crate::chat::CustomEmoji>) {
                 ] {
                     shown = shown.replace(&markup, &named);
                 }
-                chat::CustomEmoji {
+                CustomEmoji {
                     text: named,
                     picture: icebreak_discord_proto::ready::custom_emoji(
                         &emoji.id,
                         emoji.animated,
-                        chat::EMOJI_PICTURE_SIZE,
+                        EMOJI_PICTURE_SIZE,
                     ),
                     id: emoji.id,
                     animated: emoji.animated,
@@ -185,6 +186,6 @@ pub fn emoji_picture(id: &str) -> Option<String> {
     Some(icebreak_discord_proto::ready::custom_emoji(
         id,
         false,
-        crate::chat::EMOJI_PICTURE_SIZE,
+        icebreak_model::chat::EMOJI_PICTURE_SIZE,
     ))
 }

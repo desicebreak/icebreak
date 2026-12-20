@@ -27,7 +27,7 @@ pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
         w.areas.menus.told_skip = true;
         if w.prefs.skip_call_prompt() {
             w.client
-                .dispatch(icebreak_core::application::Action::SkipCallPrompt(true));
+                .dispatch(icebreak_app_state::Action::SkipCallPrompt(true));
         }
     }
     if w.client.state().browse.is_none() && !w.areas.menus.browse_filter.text.is_empty() {

@@ -11,7 +11,7 @@ use std::{
 };
 
 use anyhow::{Result, bail};
-use icebreak_discord::{
+use icebreak_discord_voice_net::{
     pool::{Encoded, Pool},
     rtp::Codec,
 };

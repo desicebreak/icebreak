@@ -8,8 +8,8 @@
 //! that isn't a setting (an editor, a list, a button) is a [`Place`] in
 //! [`PLACES`]: the search finds it and opens its page.
 
-use icebreak_core::i18n::{later, tr};
 pub use icebreak_rune_kit::ui::settings_catalog::{CATALOG, Entry, Key};
+use icebreak_text::i18n::{later, tr};
 
 use super::Section;
 pub use icebreak_rune_kit::ui::settings::Card;

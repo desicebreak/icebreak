@@ -2,12 +2,9 @@
 //! opening their card, what it tells of (a pin with links to the message
 //! and the pinned messages), then when.
 
-use icebreak_core::{
-    application::Action,
-    chat::{ChatMessage, Notice, NoticeKind},
-    discord,
-    i18n::tr,
-};
+use icebreak_app_state::{Action, discord};
+use icebreak_model::chat::{ChatMessage, Notice, NoticeKind};
+use icebreak_text::i18n::tr;
 use rune::{El, Link, Span, rich, row};
 
 use crate::{

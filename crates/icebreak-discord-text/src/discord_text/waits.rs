@@ -9,8 +9,8 @@ pub(super) async fn wait_for_typing_expiry(deadline: Option<Instant>) {
 
 /// What the playing video next does, or never without one.
 pub(super) async fn next_video(
-    video: &mut Option<crate::playback::Playback>,
-) -> crate::playback::Wake {
+    video: &mut Option<icebreak_media::playback::Playback>,
+) -> icebreak_media::playback::Wake {
     match video {
         Some(playback) => playback.wait().await,
         None => std::future::pending().await,
@@ -19,8 +19,8 @@ pub(super) async fn next_video(
 
 /// What the voice message playing next tells, or never without one.
 pub(super) async fn next_voice_message(
-    player: &mut Option<crate::voice_message::Player>,
-) -> Option<crate::voice_message::Report> {
+    player: &mut Option<icebreak_discord_voice::voice_message::Player>,
+) -> Option<icebreak_discord_voice::voice_message::Report> {
     match player {
         Some(player) => player.wait().await,
         None => std::future::pending().await,

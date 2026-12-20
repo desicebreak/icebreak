@@ -100,7 +100,7 @@ impl Session {
             _ => None,
         };
         if let Some(capability) = capability
-            && let Err(denial) = crate::permissions::check(permissions, capability)
+            && let Err(denial) = icebreak_plugins_store::permissions::check(permissions, capability)
         {
             return HostReturn::Denied {
                 reason: denial.reason().to_owned(),

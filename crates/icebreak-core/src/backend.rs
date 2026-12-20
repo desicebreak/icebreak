@@ -1,11 +1,12 @@
 //! Matrix and voice task ownership shared by native UI adapters.
 
+use crate::chat::run;
 use std::{path::PathBuf, sync::Arc};
 
 use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
 
-use crate::{
-    chat::{self, Command, Event, Start},
+use icebreak_protocol::{
+    chat::{Command, Event, Start},
     runtime::{BackgroundRuntime, BackgroundTask},
 };
 
@@ -28,7 +29,7 @@ impl Backend {
     ) -> (Self, UnboundedReceiver<Event>) {
         let (commands, receiver) = mpsc::unbounded_channel();
         let (sender, events) = mpsc::unbounded_channel();
-        let actor = runtime.spawn(chat::run(root, start, receiver, sender));
+        let actor = runtime.spawn(run(root, start, receiver, sender));
         (
             Self {
                 commands,

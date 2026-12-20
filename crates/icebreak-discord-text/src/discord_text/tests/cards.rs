@@ -1,4 +1,5 @@
 use super::*;
+use icebreak_protocol::chat::History;
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs testing/fake_discord.ts and ICEBREAK_DISCORD_TEST_SERVER"]
@@ -260,14 +261,14 @@ fn earlier_pages_past_what_is_kept_make_a_window() {
     );
     assert!(matches!(
         open.history(),
-        chat::History::Loaded { present: true, .. }
+        History::Loaded { present: true, .. }
     ));
     start -= 50;
     open.loaded(Load::Earlier, shown(page(start..start + 50)));
     assert!(open.detached());
     assert!(matches!(
         open.history(),
-        chat::History::Loaded { present: false, .. }
+        History::Loaded { present: false, .. }
     ));
     assert_eq!(
         ids(&open),

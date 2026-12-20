@@ -2,18 +2,19 @@
 //! dialog, New DM dialog, and the quick-insert composer tools strip.
 
 use crate::picker::WindowPicker;
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{Action, POLL_HOURS, PollDraft, PollEdit, ThreadFrom},
-    i18n::tr,
-    mention::{self, Candidate},
-};
+use icebreak_app_account::prelude::*;
+use icebreak_app_expressions::prelude::*;
+use icebreak_app_state::{Action, POLL_HOURS, PollDraft, PollEdit, ThreadFrom};
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces;
+use icebreak_text::{
+    i18n::tr,
+    mention::{self, Candidate},
+};
 use rune::{Align, El, ScrollSpec, TextEdit, Tx, col, el, row, text, text_input};
 
 use icebreak_rune_kit::widgets::{Kind, button, line, small_button};

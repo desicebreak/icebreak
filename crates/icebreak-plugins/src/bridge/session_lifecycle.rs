@@ -19,7 +19,7 @@ impl Session {
     /// as the plugin budget the parent's walls enforce where they can.
     pub(super) fn start(
         data_dir: &Path,
-        stderr: fn() -> spawn::Stderr,
+        stderr: fn() -> icebreak_plugins_spawn::Stderr,
         memory_bytes: u64,
     ) -> Result<Session> {
         let Helper {
@@ -27,7 +27,7 @@ impl Session {
             stdin,
             stdout,
             job,
-        } = spawn::start(data_dir, stderr(), memory_bytes)?;
+        } = icebreak_plugins_spawn::start(data_dir, stderr(), memory_bytes)?;
         let (frames, inbound) = tokio::sync::mpsc::unbounded_channel();
         let reader = std::thread::Builder::new()
             .name("icebreak-plugins-read".to_owned())
@@ -278,13 +278,13 @@ fn sandbox_lines(version: &str, sandbox: &icebreak_plugin_api::message::Sandbox)
             "sandbox: NOT complete".to_owned()
         },
     ];
-    if let Some(started) = crate::spawn::start_summary() {
+    if let Some(started) = icebreak_plugins_spawn::start_summary() {
         lines.push(format!("started: {started}"));
     }
     if let Some(short) = windows_in_short(&sandbox.applied) {
         lines.push(format!("in short: {short}"));
     }
-    if let Some(cache) = crate::spawn::cache_note() {
+    if let Some(cache) = icebreak_plugins_spawn::cache_note() {
         lines.push(format!("cache: {cache}"));
     }
     if sandbox.applied.is_empty() {
@@ -297,10 +297,10 @@ fn sandbox_lines(version: &str, sandbox: &icebreak_plugin_api::message::Sandbox)
         lines.push("missing:".to_owned());
         lines.extend(sandbox.missing.iter().map(|why| format!("  {why}")));
     }
-    if let Some(why) = crate::spawn::container_failure() {
+    if let Some(why) = icebreak_plugins_spawn::container_failure() {
         lines.push(format!("the AppContainer could not be made: {why}"));
     }
-    if let Some(note) = crate::spawn::selftest_note() {
+    if let Some(note) = icebreak_plugins_spawn::selftest_note() {
         lines.push(format!("start-up self-test: {note}"));
     }
     lines.join("\n")

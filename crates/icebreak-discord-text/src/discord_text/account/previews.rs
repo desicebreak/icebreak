@@ -1,4 +1,5 @@
 use super::*;
+use icebreak_protocol::chat::{VerificationAnswer, VerificationField, VerificationForm};
 
 /// Forum posts' first messages from Discord, by room id, as their cards
 /// show them.
@@ -6,7 +7,7 @@ pub(super) fn post_starters(
     server: &icebreak_discord_proto::ready::Server,
     names: &icebreak_discord_proto::message::Names,
     starters: &icebreak_discord_api::service::Starters,
-) -> crate::chat::PostStarters {
+) -> icebreak_model::chat::PostStarters {
     starters
         .iter()
         .map(|(post, starter)| {
@@ -23,11 +24,11 @@ pub(super) fn post_starters(
 /// The places used as [`Event::PlacesUsed`] carries them.
 pub(in super::super) fn places_used(
     places: Vec<(String, icebreak_discord_proto::frecency::Uses)>,
-) -> Vec<(String, crate::chat::PlaceUses)> {
+) -> Vec<(String, icebreak_model::chat::PlaceUses)> {
     places
         .into_iter()
         .map(|(id, uses)| {
-            let uses = crate::chat::PlaceUses {
+            let uses = icebreak_model::chat::PlaceUses {
                 total: uses.total,
                 recent: uses.recent,
             };
@@ -39,8 +40,8 @@ pub(in super::super) fn places_used(
 /// The favourite and used emoji, as the application keeps them.
 pub(in super::super) fn emojis(
     emojis: icebreak_discord_proto::frecency::Emojis,
-) -> crate::chat::DiscordEmojis {
-    crate::chat::DiscordEmojis {
+) -> icebreak_model::chat::DiscordEmojis {
+    icebreak_model::chat::DiscordEmojis {
         favorites: emojis.favorites,
         used: emojis.used.map(places_used),
         reactions: emojis.reactions.map(places_used),
@@ -175,32 +176,34 @@ pub(super) const FEED_LEAST_WAIT_MS: u64 = 60 * 1000;
 
 pub(super) fn to_chat_verification(
     form: icebreak_discord_proto::onboarding::VerificationForm,
-) -> chat::VerificationForm {
+) -> VerificationForm {
     use icebreak_discord_proto::onboarding::{
         VerificationKind as DKind, VerificationResponse as DResp,
     };
-    chat::VerificationForm {
+    VerificationForm {
         version: form.version,
         description: form.description,
         fields: form
             .fields
             .into_iter()
-            .map(|field| chat::VerificationField {
+            .map(|field| VerificationField {
                 kind: match field.kind {
-                    DKind::Terms => chat::VerificationKind::Terms,
-                    DKind::TextInput => chat::VerificationKind::TextInput,
-                    DKind::Paragraph => chat::VerificationKind::Paragraph,
-                    DKind::MultipleChoice => chat::VerificationKind::MultipleChoice,
-                    DKind::Other(other) => chat::VerificationKind::Other(other),
+                    DKind::Terms => icebreak_protocol::chat::VerificationKind::Terms,
+                    DKind::TextInput => icebreak_protocol::chat::VerificationKind::TextInput,
+                    DKind::Paragraph => icebreak_protocol::chat::VerificationKind::Paragraph,
+                    DKind::MultipleChoice => {
+                        icebreak_protocol::chat::VerificationKind::MultipleChoice
+                    }
+                    DKind::Other(other) => icebreak_protocol::chat::VerificationKind::Other(other),
                 },
                 label: field.label,
                 required: field.required,
                 values: field.values,
                 choices: field.choices,
                 answer: field.response.map(|response| match response {
-                    DResp::Terms(agreed) => chat::VerificationAnswer::Terms(agreed),
-                    DResp::Text(text) => chat::VerificationAnswer::Text(text),
-                    DResp::Choice(choice) => chat::VerificationAnswer::Choice(choice),
+                    DResp::Terms(agreed) => VerificationAnswer::Terms(agreed),
+                    DResp::Text(text) => VerificationAnswer::Text(text),
+                    DResp::Choice(choice) => VerificationAnswer::Choice(choice),
                 }),
             })
             .collect(),
@@ -208,27 +211,27 @@ pub(super) fn to_chat_verification(
 }
 
 pub(super) fn to_discord_verification_field(
-    field: chat::VerificationField,
+    field: VerificationField,
 ) -> icebreak_discord_proto::onboarding::VerificationField {
     use icebreak_discord_proto::onboarding::{
         VerificationKind as DKind, VerificationResponse as DResp,
     };
     icebreak_discord_proto::onboarding::VerificationField {
         kind: match field.kind {
-            chat::VerificationKind::Terms => DKind::Terms,
-            chat::VerificationKind::TextInput => DKind::TextInput,
-            chat::VerificationKind::Paragraph => DKind::Paragraph,
-            chat::VerificationKind::MultipleChoice => DKind::MultipleChoice,
-            chat::VerificationKind::Other(other) => DKind::Other(other),
+            icebreak_protocol::chat::VerificationKind::Terms => DKind::Terms,
+            icebreak_protocol::chat::VerificationKind::TextInput => DKind::TextInput,
+            icebreak_protocol::chat::VerificationKind::Paragraph => DKind::Paragraph,
+            icebreak_protocol::chat::VerificationKind::MultipleChoice => DKind::MultipleChoice,
+            icebreak_protocol::chat::VerificationKind::Other(other) => DKind::Other(other),
         },
         label: field.label,
         required: field.required,
         values: field.values,
         choices: field.choices,
         response: field.answer.map(|answer| match answer {
-            chat::VerificationAnswer::Terms(agreed) => DResp::Terms(agreed),
-            chat::VerificationAnswer::Text(text) => DResp::Text(text),
-            chat::VerificationAnswer::Choice(choice) => DResp::Choice(choice),
+            VerificationAnswer::Terms(agreed) => DResp::Terms(agreed),
+            VerificationAnswer::Text(text) => DResp::Text(text),
+            VerificationAnswer::Choice(choice) => DResp::Choice(choice),
         }),
     }
 }

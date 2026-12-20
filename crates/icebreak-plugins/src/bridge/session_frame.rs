@@ -128,7 +128,7 @@ impl Session {
                     &plugin,
                     &message,
                     tree,
-                    crate::slots::Hidden {
+                    icebreak_plugins_ui::slots::Hidden {
                         row: hide,
                         media: hide_media,
                         blur: blur_media,
@@ -209,7 +209,7 @@ impl Session {
                 memory_bytes,
             } => {
                 let cpu = Duration::from_micros(cpu_micros);
-                crate::devtools::used(plugin.as_str(), cpu);
+                icebreak_plugins_store::devtools::used(plugin.as_str(), cpu);
                 shared
                     .usage
                     .lock()

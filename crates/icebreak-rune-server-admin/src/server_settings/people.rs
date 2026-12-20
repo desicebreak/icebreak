@@ -2,12 +2,13 @@
 //! found by name or id on Enter, each row opening its member's profile and
 //! its More Options their moderation.
 
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{
-        Action, MEMBER_PAGE_SIZES, MEMBER_SORTS, MemberInput, MembersPage, ServerSettings,
-    },
-    chat::{JoinMethod, ListedMember, Permission, ServerRole},
+use icebreak_app_account::prelude::*;
+use icebreak_app_state::{
+    Action, MEMBER_PAGE_SIZES, MEMBER_SORTS, MemberInput, MembersPage, ServerSettings,
+};
+use icebreak_model::chat::{Permission, ServerRole};
+use icebreak_protocol::chat::{JoinMethod, ListedMember};
+use icebreak_text::{
     clock,
     i18n::{self, tr},
 };

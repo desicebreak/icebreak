@@ -1,10 +1,8 @@
 //! The Server Tag picker on the card: the tag worn, and the servers whose
 //! tags can be.
 
-use icebreak_core::{
-    application::{Action, ProfileEditor},
-    i18n::tr,
-};
+use icebreak_app_state::{Action, ProfileEditor};
+use icebreak_text::i18n::tr;
 use rune::{El, ScrollSpec, col, row, text};
 
 use super::{EditorUi, Pop};

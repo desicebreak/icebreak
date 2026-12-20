@@ -5,7 +5,7 @@
 
 use std::{path::PathBuf, sync::Arc};
 
-use icebreak_core::runtime::BackgroundRuntime;
+use icebreak_protocol::runtime::BackgroundRuntime;
 
 use crate::{Start, build_info, desktop::Shell, finish_update, relaunch};
 

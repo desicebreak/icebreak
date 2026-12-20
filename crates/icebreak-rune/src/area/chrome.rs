@@ -1,9 +1,9 @@
 //! Chrome: the composer's strip and bars, the dialogs and panels around the
 //! timeline, search, the activity panel and the server tag card.
 
-use icebreak_core::i18n::tr;
 use icebreak_rune_composer::chrome::emoji_suggest::WindowChromeEmojiSuggest;
 use icebreak_rune_composer::link_dialogs::WindowLinkDialogs;
+use icebreak_text::i18n::tr;
 use rune::{El, Tx};
 
 use crate::window::Window;
@@ -12,7 +12,7 @@ use icebreak_rune_kit::layer::Layer;
 /// True when this area closed something at `layer`.
 pub(super) fn escape(w: &mut Window, layer: Layer) -> bool {
     if layer == Layer::Dialog && icebreak_rune_people::friends_extra::dialog_open(w) {
-        w.dispatch(icebreak_core::application::Action::CloseAddFriend);
+        w.dispatch(icebreak_app_state::Action::CloseAddFriend);
         return true;
     }
     if layer == Layer::Dialog && icebreak_rune_composer::link_dialogs::escape(w) {

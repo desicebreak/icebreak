@@ -4,11 +4,9 @@
 //! again from the same lists, so unrolling the pane moves nothing but its
 //! width.
 
-use icebreak_core::{
-    application::{Action, Navigation},
-    chat::ChatRoom,
-    plugins::prefs::Fold,
-};
+use icebreak_app_state::{Action, Navigation};
+use icebreak_model::chat::ChatRoom;
+use icebreak_plugins_ui::prefs::Fold;
 use rune::{El, GrowthSpec, ScrollSpec, col, el, row};
 
 use icebreak_rune_kit::{
@@ -74,7 +72,7 @@ fn fold_server_icon(w: &Window) -> bool {
         .state()
         .plugin_slots
         .as_deref()
-        .and_then(|slots| slots.fold(icebreak_core::plugins::prefs::FoldPane::Sidebar))
+        .and_then(|slots| slots.fold(icebreak_plugins_ui::prefs::FoldPane::Sidebar))
         .is_some_and(|(_, fold)| fold.server_icon)
 }
 

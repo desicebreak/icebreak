@@ -2,9 +2,9 @@
 
 use crate::ui::settings::Card;
 use crate::ui::settings_catalog::Key;
-use icebreak_core::camera::Camera;
-use icebreak_core::discord_audio::GateMeter;
-use icebreak_core::picture::Feed;
+use icebreak_discord_voice::discord_audio::GateMeter;
+use icebreak_media::camera::Camera;
+use icebreak_model::picture::Feed;
 use rune::Pixels;
 use rune::TextEdit;
 

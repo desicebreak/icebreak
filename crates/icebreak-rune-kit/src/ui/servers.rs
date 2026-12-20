@@ -1,6 +1,6 @@
 //! State the window keeps between frames for `view/servers`.
 
-use icebreak_core::chat::ChannelKind;
+use icebreak_model::chat::ChannelKind;
 use rune::TextEdit;
 
 /// Window-local inputs for server and channel dialogs.

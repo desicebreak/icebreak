@@ -7,10 +7,8 @@
 use crate::autostart::WindowAutostart;
 use crate::desktop_scheme::AroundDesktopScheme;
 use crate::desktop_scheme::WindowDesktopScheme;
-use icebreak_core::{
-    desktop::Autostart,
-    i18n::{self, tr},
-};
+use icebreak_protocol::desktop::Autostart;
+use icebreak_text::i18n::{self, tr};
 use rune::{El, col};
 
 use super::{

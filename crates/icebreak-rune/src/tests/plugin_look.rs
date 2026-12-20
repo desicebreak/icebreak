@@ -1,7 +1,7 @@
 //! Headless tests for what plugins change in the window's own interface:
 //! buttons on the rail and in the header, rows in a menu, parts hidden.
 
-use icebreak_core::application::MenuChoice;
+use icebreak_app_state::MenuChoice;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 #[cfg(feature = "plugins")]

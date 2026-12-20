@@ -1,11 +1,12 @@
 //! Settings' "Animate GIFs, stickers, emoji and other images" each hold one
 //! kind of picture on its first frame.
 
-use icebreak_core::chat::{Picture, decode_picture};
+use icebreak_media::decoders::decode_picture;
+use icebreak_model::chat::Picture;
 use rune::SurfaceFit;
 
 use super::preview;
-use crate::pictures::{self, Kind};
+use icebreak_rune_kit::pictures::{self, Kind};
 
 /// A 2 × 2 GIF of two frames, 100 ms each.
 fn two_frames() -> Picture {

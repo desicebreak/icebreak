@@ -11,7 +11,7 @@ pub(super) async fn manages_channels_and_categories() {
     } = Fixture::start("manages_channels_and_categories").await;
     // Channels and categories, which her Crew role may manage: one made
     // shows once its CHANNEL_CREATE comes, with Discord's name for it.
-    use icebreak_discord::service::ChannelSettings;
+    use icebreak_discord_api::service::ChannelSettings;
     let named = |name: &str| ChannelSettings {
         name: name.into(),
         ..Default::default()
@@ -190,18 +190,19 @@ pub(super) async fn acts_from_a_members_menu() {
     let mods = "1400000000000000110";
     let mut members = discord.live();
     discord.view(&guild, Some(&general));
-    let listed =
-        |live: Live,
-         check: &dyn Fn(Option<&icebreak_discord::member_list::ListedMember>) -> bool| {
-            let Live::Members {
-                channel, members, ..
-            } = live
-            else {
-                return None;
-            };
-            (channel == general && check(members.iter().find(|member| member.user_id == dave)))
-                .then_some(())
+    let listed = |live: Live,
+                  check: &dyn Fn(
+        Option<&icebreak_discord_proto::member_list::ListedMember>,
+    ) -> bool| {
+        let Live::Members {
+            channel, members, ..
+        } = live
+        else {
+            return None;
         };
+        (channel == general && check(members.iter().find(|member| member.user_id == dave)))
+            .then_some(())
+    };
     discord.set_member_nick(&guild, &me, "Ally").await.unwrap();
     discord
         .set_member_nick(&guild, dave, "Davey")

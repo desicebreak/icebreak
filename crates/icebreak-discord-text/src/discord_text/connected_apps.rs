@@ -6,7 +6,7 @@
 use icebreak_discord_proto::connected_apps::{Authorization, Connection};
 
 use super::*;
-use crate::chat::{AuthorizedApp, ConnectedApps, LinkedAccount};
+use icebreak_protocol::chat::{AuthorizedApp, ConnectedApps, LinkedAccount};
 
 /// Carries out a Connected Apps command, or gives back any other.
 pub(super) fn command(

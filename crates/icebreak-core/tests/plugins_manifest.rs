@@ -15,11 +15,11 @@
 
 use std::path::{Path, PathBuf};
 
-use icebreak_core::plugins::registry::Registry;
-use icebreak_core::plugins::{installing, store::Store};
 use icebreak_plugin_api::capability::Capability;
 use icebreak_plugin_api::manifest::ManifestError;
 use icebreak_plugin_api::{PluginId, PluginManifest};
+use icebreak_plugins_store::registry::Registry;
+use icebreak_plugins_store::{installing, store::Store};
 use serde_json::{Value, json};
 
 /// The parts of a plugin's folder this test reads, and the section it and the
@@ -80,7 +80,7 @@ fn a_manifest_with_ui_rail_items_and_header_buttons_reads() {
     // The other read of the same file draws the same sections: the folder's
     // read keeps what `ui.rs` applies, not a second copy of the shape.
     let drawn =
-        icebreak_core::plugins::Manifest::parse(&text).expect("the manifest a folder is read as");
+        icebreak_plugins_ui::Manifest::parse(&text).expect("the manifest a folder is read as");
     assert_eq!(drawn.ui.expect("its ui section").menu.len(), 3);
     assert_eq!(drawn.rail_items.len(), 1);
     assert_eq!(drawn.header_buttons.len(), 1);

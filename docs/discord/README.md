@@ -156,11 +156,11 @@ safe way.
 HTTPS requests and WebSockets alike trust the certificates the system trusts,
 through `rustls-platform-verifier`, so a reverse proxy whose CA is in the
 system's store works. The WebSockets share one TLS setup,
-`icebreak_discord::websocket`.
+`icebreak_discord_proto::websocket`.
 
 The remote login gateway (`wss://remote-auth-gateway.discord.gg/?v=2`, with
 Discord's web origin) works as Discord's own login page does,
-`icebreak_discord::remote_auth`:
+`icebreak_discord_api::remote_auth`:
 
 1. Icebreak makes a 2048-bit RSA key and sends its public half, as base64 DER.
 2. Discord sends a nonce encrypted to it (RSA-OAEP with SHA-256), and Icebreak
@@ -307,7 +307,8 @@ channel on screen. Measure settled idle and a Discord call with the method in
 
 ## Testing
 
-`testing/fake_discord.ts` is a local Discord: the gateway, the parts of the
+`testing/fake_discord.ts` is a local Discord (its code is in
+`testing/fake_discord/`, laid out in [the fake](fake.md)): the gateway, the parts of the
 HTTP API Icebreak uses, a voice server that answers the handshake without DAVE,
 Go Live signalling, and the remote login gateway. Set
 `ICEBREAK_DISCORD_TEST_SERVER` to it, and Icebreak uses a test token instead of

@@ -7,10 +7,8 @@ use std::sync::{
     atomic::{AtomicBool, AtomicU32, Ordering},
 };
 
-use icebreak_core::{
-    application::Action,
-    desktop::{Desktop, Heard},
-};
+use icebreak_app_state::Action;
+use icebreak_protocol::desktop::{Desktop, Heard};
 
 use super::preview;
 use crate::desktop::Around;
@@ -48,7 +46,7 @@ fn a_call_waits_for_the_microphone_prompt_and_then_goes_ahead() {
         let state = &mut runtime.state.client.app.state;
         state.discord_online = true;
         let room = state.rooms.iter_mut().find(|r| r.voice).unwrap();
-        Arc::make_mut(room).network = icebreak_core::network::Network::Discord;
+        Arc::make_mut(room).network = icebreak_model::network::Network::Discord;
         room.id.clone()
     };
     let phone = Phone::default();
@@ -89,7 +87,7 @@ fn clicking_a_voice_channel_asks_before_it_joins() {
         let state = &mut runtime.state.client.app.state;
         state.discord_online = true;
         let room = state.rooms.iter_mut().find(|r| r.voice).unwrap();
-        Arc::make_mut(room).network = icebreak_core::network::Network::Discord;
+        Arc::make_mut(room).network = icebreak_model::network::Network::Discord;
         room.id.clone()
     };
     let phone = Phone::default();

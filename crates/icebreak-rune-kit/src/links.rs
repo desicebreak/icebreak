@@ -6,11 +6,11 @@
 
 use std::ffi::OsString;
 
-use icebreak_core::{
-    application::{Action, AppState, Navigation},
+use icebreak_app_state::{
+    Action, AppState, Navigation,
     discord::{self, DiscordRoute},
-    links,
 };
+use icebreak_text::links;
 use rune::{App, LaunchArgs, Tx};
 
 use crate::window::Window;

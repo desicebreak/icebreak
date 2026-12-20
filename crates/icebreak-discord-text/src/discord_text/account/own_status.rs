@@ -286,16 +286,17 @@ pub(super) fn own_status(
             Ok(discord) => {
                 let (discord, events) = (discord.clone(), events.clone());
                 tokio::spawn(async move {
-                    let result = match crate::soundboard::Catalog::load(&discord).await {
-                        Ok(catalog) => Ok(catalog.groups(&discord.snapshots().borrow()).into()),
-                        Err(error) => {
-                            tracing::warn!(
-                                error = format!("{error:#}"),
-                                "could not list the soundboard's sounds"
-                            );
-                            Err(error.to_string())
-                        }
-                    };
+                    let result =
+                        match icebreak_discord_voice::soundboard::Catalog::load(&discord).await {
+                            Ok(catalog) => Ok(catalog.groups(&discord.snapshots().borrow()).into()),
+                            Err(error) => {
+                                tracing::warn!(
+                                    error = format!("{error:#}"),
+                                    "could not list the soundboard's sounds"
+                                );
+                                Err(error.to_string())
+                            }
+                        };
                     let _ = events.send(Event::SoundCatalog(result));
                 });
             }

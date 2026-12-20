@@ -1,9 +1,7 @@
 //! The custom status's dialog: an emoji, words, and when it clears.
 
-use icebreak_core::{
-    application::{Action, ClearAfter},
-    i18n::{later, tr},
-};
+use icebreak_app_state::{Action, ClearAfter};
+use icebreak_text::i18n::{later, tr};
 use rune::{El, TextEdit, row, text};
 
 pub use icebreak_rune_kit::ui::status::Draft;

@@ -59,7 +59,8 @@ fn read(root: &std::path::Path, id: &str, choices: &Choices) -> Art {
                 Fit::Tile => continue,
             };
             let file = theme.folder.join(path);
-            let Some(picture) = icebreak_core::chat::decode_picture_at(&file, MOST, MOST) else {
+            let Some(picture) = icebreak_media::decoders::decode_picture_at(&file, MOST, MOST)
+            else {
                 tracing::warn!(theme = id, file = %file.display(), "a theme's picture couldn't be read");
                 continue;
             };

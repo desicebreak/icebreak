@@ -7,7 +7,7 @@ use super::*;
 pub(super) fn send_poll(
     discord: Result<&Discord, &str>,
     room: String,
-    poll: crate::chat::NewPoll,
+    poll: icebreak_model::chat::NewPoll,
     events: &UnboundedSender<Event>,
 ) {
     let place =
@@ -149,7 +149,7 @@ pub(super) fn peek(
     let previews = channels.previews.clone();
     if let Some(kept) = channels
         .get_mut(&room)
-        .and_then(|kept| kept.newest(crate::chat::PEEK_MESSAGES))
+        .and_then(|kept| kept.newest(icebreak_model::chat::PEEK_MESSAGES))
     {
         let result = Ok(peeked(discord, &room, &kept, &previews));
         let _ = events.send(Event::Peeked { room, result });
@@ -158,7 +158,7 @@ pub(super) fn peek(
     let (discord, events) = (discord.clone(), events.clone());
     tokio::spawn(async move {
         let result = match discord
-            .peek(&guild, &channel, crate::chat::PEEK_MESSAGES)
+            .peek(&guild, &channel, icebreak_model::chat::PEEK_MESSAGES)
             .await
         {
             Ok(messages) => Ok(peeked(&discord, &room, &messages, &previews)),
@@ -172,7 +172,7 @@ pub(super) fn peek(
 }
 
 /// Shows a room's unread messages in the inbox, without opening it or
-/// reading it: the oldest [`crate::chat::INBOX_UNREADS`] after the last
+/// reading it: the oldest [`icebreak_model::chat::INBOX_UNREADS`] after the last
 /// item read there, asked of Discord, keeping nothing. Their pictures show
 /// as a peek's do.
 pub(super) fn unreads(
@@ -203,11 +203,11 @@ pub(super) fn unreads(
                 &guild,
                 &channel,
                 after.as_deref(),
-                crate::chat::INBOX_UNREADS,
+                icebreak_model::chat::INBOX_UNREADS,
             )
             .await
         {
-            Ok((messages, more)) => Ok(crate::chat::UnreadPage {
+            Ok((messages, more)) => Ok(icebreak_model::chat::UnreadPage {
                 messages: peeked(&discord, &room, &messages, &previews),
                 more,
             }),

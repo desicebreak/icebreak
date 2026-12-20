@@ -27,12 +27,13 @@ pub mod toasts;
 pub mod tree;
 
 #[cfg(feature = "plugins")]
-use icebreak_core::application::prelude::*;
+use icebreak_app_plugins::Action as PluginAction;
 #[cfg(feature = "plugins")]
-use icebreak_core::{
-    application::{Action, plugins::Action as PluginAction},
-    plugins::page::Request,
-};
+use icebreak_app_plugins::prelude::*;
+#[cfg(feature = "plugins")]
+use icebreak_app_state::Action;
+#[cfg(feature = "plugins")]
+use icebreak_plugins_ui::page::Request;
 #[cfg(feature = "plugins")]
 use rune::{El, TextEdit};
 
@@ -55,7 +56,7 @@ pub trait WindowPlugins {
         &mut self,
         plugin: icebreak_plugin_api::PluginId,
         call: u64,
-        opened: Result<Option<icebreak_core::application::plugins::OpenedFile>, String>,
+        opened: Result<Option<icebreak_app_plugins::OpenedFile>, String>,
     );
     fn plugin_file(&mut self, path: std::path::PathBuf);
     fn open_settings_section_by_name(&mut self, name: &str);
@@ -148,7 +149,7 @@ impl WindowPlugins for Window {
         &mut self,
         plugin: icebreak_plugin_api::PluginId,
         call: u64,
-        opened: Result<Option<icebreak_core::application::plugins::OpenedFile>, String>,
+        opened: Result<Option<icebreak_app_plugins::OpenedFile>, String>,
     ) {
         self.dispatch(Action::Plugin(PluginAction::Opened {
             plugin,

@@ -11,7 +11,7 @@ pub(super) async fn changes_server_settings_as_discords_client_does() {
     let discord = &fixture.discord;
     let server = fixture.server;
     let guild = fixture.guild.as_str();
-    use icebreak_discord::mfa::Method;
+    use icebreak_discord_api::mfa::Method;
     use serde_json::json;
     let profile = discord.guild_profile(guild).await.unwrap();
     assert_eq!(
@@ -229,7 +229,7 @@ pub(super) async fn changes_roles_as_discords_client_does() {
         "1400000000000000110",
     );
     let (alice, dave) = ("1400000000000000001", "1400000000000000004");
-    let names = |roles: &[icebreak_discord::server_settings::Role]| -> Vec<String> {
+    let names = |roles: &[icebreak_discord_proto::server_settings::Role]| -> Vec<String> {
         roles.iter().map(|role| role.name.clone()).collect()
     };
     let page = discord.roles_page(guild).await.unwrap();
@@ -340,9 +340,9 @@ pub(super) async fn changes_channel_permissions_as_discords_client_does() {
     let discord = &fixture.discord;
     let server = fixture.server;
     let guild = fixture.guild.as_str();
-    use icebreak_discord::ready::{Overwrite, permission};
+    use icebreak_discord_proto::ready::{Overwrite, permission};
     let (general, crew) = ("1400000000000000102", "1400000000000000112");
-    let overwrites = |known: &icebreak_discord::service::Snapshot| -> Option<Vec<Overwrite>> {
+    let overwrites = |known: &icebreak_discord_api::service::Snapshot| -> Option<Vec<Overwrite>> {
         let server = known.servers.iter().find(|server| server.id == guild)?;
         Some(server.channel(general)?.overwrites.to_vec())
     };

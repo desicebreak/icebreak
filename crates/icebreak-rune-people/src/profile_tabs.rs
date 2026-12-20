@@ -5,12 +5,10 @@
 use crate::menu::activity::WindowMenuActivity;
 use std::{collections::HashSet, sync::Arc};
 
-use icebreak_core::{
-    application::{Action, ActivityButtonPress, Relation},
-    chat::{Profile, ProfileGame, ProfileWidget, WishlistItem},
-    i18n::{self, tr},
-    icebreak_discord::activity::{self, Activity},
-};
+use icebreak_app_state::{Action, ActivityButtonPress, Relation};
+use icebreak_discord_proto::activity::{self, Activity};
+use icebreak_model::chat::{Profile, ProfileGame, ProfileWidget, WishlistItem};
+use icebreak_text::i18n::{self, tr};
 use rune::{El, SurfaceFit, Tx, col, el, row, text};
 
 pub use icebreak_rune_kit::profile_look::pictures;
@@ -187,7 +185,7 @@ fn activity_card(w: &Window, activity: &Activity, profile: &Profile, own: bool) 
     if activity.kind != activity::Kind::Streaming
         && let Some(since) = activity.start.or(activity.created).map(|ms| ms / 1000)
     {
-        let ran = (icebreak_core::clock::now_ms() / 1000).saturating_sub(since);
+        let ran = (icebreak_text::clock::now_ms() / 1000).saturating_sub(since);
         card = card.child(
             text(timer(ran))
                 .font(type_::SMALL)

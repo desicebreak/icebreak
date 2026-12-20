@@ -6,11 +6,11 @@ pub mod custom;
 mod streamer;
 
 use self::custom::WindowCustomSounds;
-use icebreak_core::{
-    i18n::{fill, later, tr},
+use icebreak_audio::{
     ring::{self, Ringer, Tone},
     sounds::{Sound, SoundSet},
 };
+use icebreak_text::i18n::{fill, later, tr};
 use icebreak_themes::themes::media::SoundSlot;
 use rune::{El, col, row, text};
 

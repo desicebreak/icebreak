@@ -3,9 +3,9 @@
 //! the visible rows are built, and unchanged bodies reuse the mounted
 //! subtree.
 
-use icebreak_core::{
-    application::Action,
-    chat::ChatMessage,
+use icebreak_app_state::Action;
+use icebreak_model::chat::ChatMessage;
+use icebreak_text::{
     discord_markdown::{self, Options},
     links, matrix_markdown, mention,
     rich::RichText,

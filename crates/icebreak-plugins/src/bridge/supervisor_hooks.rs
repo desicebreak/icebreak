@@ -63,7 +63,14 @@ impl Bridge {
             .chain_in(HookKind::AttachmentPreUpload, &room);
         self.shared.uploads().hold(
             id,
-            crate::uploads::Held::new(&room, &pending.name, path, pending.bytes, limit, chain),
+            icebreak_plugins_store::uploads::Held::new(
+                &room,
+                &pending.name,
+                path,
+                pending.bytes,
+                limit,
+                chain,
+            ),
         );
         let held = self.hold_hook(
             HookKind::AttachmentPreUpload,

@@ -1,6 +1,6 @@
 //! State the window keeps between frames for `view/accounts`.
 
-use icebreak_core::application::AppState;
+use icebreak_app_state::AppState;
 
 /// What the window keeps of the dialog: whether Add Account's step shows
 /// and how many accounts were linked as it began, to tell another came.

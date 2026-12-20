@@ -5,7 +5,8 @@
 //! won't open. The notifications' (Android 13 and later) is asked once an
 //! account is linked.
 
-use icebreak_core::{application::Action, voice::Command};
+use icebreak_app_state::Action;
+use icebreak_model::voice::Command;
 
 use crate::window::Window;
 

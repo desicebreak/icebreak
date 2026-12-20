@@ -9,11 +9,11 @@
 
 use std::{sync::Mutex, time::Duration};
 
-use icebreak_core::{
+use icebreak_protocol::{
     chat::Alert,
     desktop::{ABOUT, Offered, UpdateChoices, UpdateStatus, UpdatesShown},
-    i18n::{self, tr},
 };
+use icebreak_text::i18n::{self, tr};
 use rune::{Tx, WakeKey};
 
 pub use icebreak_rune_kit::ui::updates::Build;

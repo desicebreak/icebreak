@@ -1,11 +1,9 @@
 //! Server Settings > Integrations: incoming webhooks (with create and delete
 //! confirmation) and connected bots/apps.
 
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{Action, IntegrationsPage, ServerExtraInput, ServerSettings},
-    i18n::{fill, tr},
-};
+use icebreak_app_admin::prelude::*;
+use icebreak_app_state::{Action, IntegrationsPage, ServerExtraInput, ServerSettings};
+use icebreak_text::i18n::{fill, tr};
 use rune::{El, col, row, text};
 
 use super::{Drop, over};
@@ -51,7 +49,7 @@ fn webhooks_section(
     w: &Window,
     core: &ServerSettings,
     page: &IntegrationsPage,
-    webhooks: &[icebreak_core::chat::ServerWebhook],
+    webhooks: &[icebreak_protocol::chat::ServerWebhook],
 ) -> El {
     let look = &w.look;
     let channels = w.client.app.settings_channels(&core.server, false);
@@ -177,7 +175,7 @@ fn webhooks_section(
     section
 }
 
-fn bots_section(look: &Look, list: &[icebreak_core::chat::ServerIntegration]) -> El {
+fn bots_section(look: &Look, list: &[icebreak_protocol::chat::ServerIntegration]) -> El {
     let mut section = col()
         .w_full()
         .gap(10.0)

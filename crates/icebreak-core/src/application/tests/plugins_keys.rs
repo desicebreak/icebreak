@@ -3,8 +3,8 @@
 //! web page's `document` listener hears it.
 
 use super::*;
-use crate::plugins::store::{Package, Store};
 use icebreak_plugin_api::event::{EventKind, Network as PluginNetwork};
+use icebreak_plugins_store::store::{Package, Store};
 
 /// A data folder with one plugin installed and on, subscribed to the keys,
 /// with or without the capability that lets it hear them.
@@ -44,10 +44,10 @@ capabilities = [{capabilities}]
         })
         .expect("it installs");
     store.set_enabled(&id, true).expect("the plugin is on");
-    let wake: std::sync::Arc<dyn Fn(crate::plugins::state::Notice) + Send + Sync> =
+    let wake: std::sync::Arc<dyn Fn(icebreak_app_state::plugins::state::Notice) + Send + Sync> =
         std::sync::Arc::new(|_| {});
-    let plugins =
-        crate::plugins::state::PluginState::open(data.path(), "0.1.0", wake).expect("plugins");
+    let plugins = icebreak_app_state::plugins::state::PluginState::open(data.path(), "0.1.0", wake)
+        .expect("plugins");
     let mut app = connected();
     app.state.plugins = Some(Box::new(plugins));
     (data, app)
@@ -70,7 +70,7 @@ fn the_window_listens_for_keys_only_for_a_plugin_that_may_hear_them() {
 
 #[test]
 fn a_key_is_the_web_s_code_and_named_key_with_no_room() {
-    use crate::application::plugins::key_envelope;
+    use icebreak_app_plugins::key_envelope;
     let down = key_envelope(
         EventKind::KeyDown,
         PluginNetwork::Discord,

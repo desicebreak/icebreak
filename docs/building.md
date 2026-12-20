@@ -112,7 +112,51 @@ checks: `cargo build --profile fast` or `cargo test --profile fast`. Builds to
 measure then stay apart from the ones everyday work replaces, and don't run
 the app's own code at opt-level 1.
 
-The Linux x86-64 Nix dev shell links Rust binaries with mold through Clang.
+The Linux x86-64 Nix dev shell links Rust binaries with mold through Clang
+(`CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER`, set in `nix/flake.nix`), which
+links the binary and every test binary faster than the system linker does;
+outside that shell the system linker is used. Linux aarch64 links
+with lld, and Windows with `lld-link` (`.cargo/config.toml`).
+
+### Building and testing one crate
+
+The workspace is 38 crates under `crates/` ([architecture](architecture.md#the-crates)
+lists them by layer), so an edit rarely needs more than the crate it is in:
+
+```sh
+cargo check --locked --profile fast -p icebreak-app-admin
+cargo test --locked --profile fast -p icebreak-app-admin
+cargo test --locked --profile fast -p icebreak-core history   # a name filter
+cargo clippy --locked --profile fast -p icebreak-rune-kit --all-targets -- -D warnings
+```
+
+Cargo builds the crate and what it depends on, once for each set of features.
+A run of one crate with `-p` turns on only that crate's own default features,
+not the ones `--workspace` unifies from the others. So a crate whose code is
+behind `discord` or `plugins` and doesn't default to them (the `icebreak-app-*`
+crates other than `app-plugins`, `icebreak-audio`, `icebreak-media`,
+`icebreak-model`, `icebreak-protocol`) is checked with the feature named, as
+`-p icebreak-app-admin --features discord`, or through a crate that turns it on
+(`-p icebreak-core`, whose default feature turns Discord on in the area
+crates). The window crates default to `plugins` and always have
+Discord. `scripts/check` builds the workspace, which has the features the
+release has, so run it once before the last commit; a single-crate run is for
+while you work.
+
+The features:
+
+| Feature | Where | What it turns on |
+|---|---|---|
+| `desktop` | root | the window, the desktop around it and `discord` |
+| `discord` | root, core, `icebreak-app-*`, audio, media, model, protocol, themes | Discord's code; the window shows it in every build |
+| `matrix` | root, core, app-state, media, window crates | Matrix beside Discord (`icebreak-matrix`) |
+| `plugins` | root, core, `icebreak-app-*`, audio, discord-text, plugin-types, protocol, themes, window crates | the plugin system; requires `discord` |
+| `test-fixtures` | core, `icebreak-app-*`, audio, discord-voice | sample states, and audio that opens no device; turn it on in `[dev-dependencies]` |
+| `testing` | window crates | the hooks and items the headless tests read; `icebreak-rune`'s dev-dependencies turn it on |
+| `tooling` | `icebreak-rune` | Rune's headless flags in a release build |
+
+LiveKit is a dependency of the audio, media, Matrix and Discord voice crates,
+not a feature. [Networks](#networks) has the builds' combinations.
 
 A plain `cargo build`, `cargo build --workspace` (`scripts/check`'s) and
 `scripts/ui-session`'s build give `icebreak-core`, the window and the binary
@@ -235,7 +279,7 @@ or Intel's driver.
 `scripts/check` enters the development shell itself when Nix is installed, and
 uses the tools already installed otherwise. `scripts/check --fast`
 builds with the `fast` profile, as local work does. It checks formatting,
-documentation links and plugin fixtures, runs Clippy with warnings denied,
+documentation links, the crate graph and plugin fixtures, runs Clippy with warnings denied,
 and tests the workspace. It then builds the default workspace binaries and
 runs `target/fast/icebreak --smoke-test`. The default desktop build includes
 Discord and plugins (see [Networks](#networks)).
@@ -297,8 +341,15 @@ check the colour bars, so a GPU whose pictures Rune imports wrongly fails.
 `git config core.hooksPath .githooks` turns on the pre-commit hook, which
 checks formatting only, so commits stay quick.
 
-Tests open no sound device. The core's tests, and the clients' once they
-make their window's state, play to and record from silent stand-ins that
+`scripts/crate-graph --check` reads `cargo metadata --no-deps --offline`,
+compiles nothing and fails on a dependency edge the layers
+([architecture](architecture.md#the-crates)) don't allow, in a second; run
+`scripts/crate-graph` to see the graph by depth, and `--edges` to list each
+crate's dependencies.
+
+Tests open no sound device. A crate's tests, with `icebreak-audio`'s
+`test-fixtures` feature on (the crates whose tests play or record turn it on
+in `[dev-dependencies]`), play to and record from silent stand-ins that
 take and give samples at a device's pace (`audio_io::silence_audio`), so a
 test is never heard and never hears the room. The ignored device tests use
 the system's devices when `ICEBREAK_TEST_AUDIO` is set; set it only with
@@ -396,7 +447,8 @@ fake of its own, so none depends on another and a filter runs any alone. `cargo
 nextest`, in the development shell, runs them side by side, eight at a time
 (`.config/nextest.toml`), and the whole file takes about 15 seconds; without
 it, `cargo test` runs them one after another in about a minute. The script uses
-the same runner for icebreak-core's Discord tests, which take turns on one fake,
+the same runner for the ignored Discord tests of `icebreak-discord-text`,
+`icebreak-discord-voice` and `icebreak-core`, which take turns on one fake,
 and for `crates/icebreak-discord/tests/fake_env.rs`, which loads the example
 environment on a separate fake.
 
@@ -537,8 +589,8 @@ so a command names the target's. `ICEBREAK_ANDROID_WEBRTC_AARCH64` and
 default shell sets would fail the link.
 
 `scripts/check-android [aarch64|x86_64]...` enters the shell and runs
-`cargo check --locked --profile fast` for `icebreak-core`, `icebreak-discord` and `icebreak-rune`
-on each target, or on both without arguments, into `target/android-<triple>`.
+`cargo check --locked --profile fast` for `icebreak-core`, `icebreak-discord`, `icebreak-rune` and
+`icebreak-mobile` on each target, or on both without arguments, into `target/android-<triple>`.
 To run another command, set the target's archive, as the script does:
 
 ```sh
@@ -578,9 +630,9 @@ list is in `icebreak-rune`'s `Cargo.toml`, and Cargo unions features, so each
 names the same one), and `icebreak-rune`'s `shell` module does nothing there for
 the three desktop calls the window makes (idle time, the taskbar badge and the
 desktop id). What weighs the APK is `libicebreak_mobile.so`: libwebrtc's and
-Rune's code. FFmpeg isn't in Android's libwebrtc, so `icebreak-core` links `native/no_ffmpeg.c` there
+Rune's code. FFmpeg isn't in Android's libwebrtc, so `icebreak-media` links `native/no_ffmpeg.c` there
 instead of the video reader and the H264 and VP8 decoders, and tells Discord it
-decodes AV1 only. libwebrtc has no screen capture there either, so `icebreak-core`
+decodes AV1 only. libwebrtc has no screen capture there either, so `icebreak-media`
 lists no screen or window to share and fails to start one; a camera is all it
 can share.
 

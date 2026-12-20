@@ -1,10 +1,8 @@
 //! The parts of the Friends screen around its list: the Add Friend page,
 //! the note about blocked accounts, and the empty states.
 
-use icebreak_core::{
-    application::{Action, AddFriend},
-    i18n::{self, tr},
-};
+use icebreak_app_state::{Action, AddFriend};
+use icebreak_text::i18n::{self, tr};
 use rune::{TextEdit, col, el, row, text, text_input};
 
 use icebreak_rune_kit::widgets::{Kind, button, small_button};
@@ -172,8 +170,8 @@ pub(super) fn blocked_note(w: &Window) -> Option<rune::El> {
 
 /// Whether Discord's Add Friend page, not its dialog, shows the form: the
 /// friends list is the screen.
-fn on_page(state: &icebreak_core::application::AppState) -> bool {
-    use icebreak_core::application::{DmScreen, Navigation};
+fn on_page(state: &icebreak_app_state::AppState) -> bool {
+    use icebreak_app_state::{DmScreen, Navigation};
     state.navigation == Navigation::DirectMessages
         && state.selected.is_none()
         && state.dm_screen == Some(DmScreen::Friends)

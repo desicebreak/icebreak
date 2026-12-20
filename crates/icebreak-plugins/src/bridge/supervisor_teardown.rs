@@ -25,7 +25,7 @@ impl Bridge {
 
     /// Every installed plugin's manifest, state and recent log, for the page
     /// that lists them.
-    pub fn listed(&self) -> Vec<crate::registry::Listed> {
+    pub fn listed(&self) -> Vec<icebreak_plugins_store::registry::Listed> {
         self.shared.registry().listed()
     }
 

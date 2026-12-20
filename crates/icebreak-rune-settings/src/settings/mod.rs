@@ -28,7 +28,8 @@ pub mod sounds;
 mod theme;
 mod voice;
 
-use icebreak_core::{application::Action, i18n::tr};
+use icebreak_app_state::Action;
+use icebreak_text::i18n::tr;
 use rune::{El, ScrollSpec, Tx, col, el, row, text};
 
 #[cfg(any(test, feature = "testing"))]
@@ -54,7 +55,7 @@ impl WindowSettings for Window {
     fn show_settings(&mut self) {
         self.settings.open = true;
         self.read_platform();
-        self.dispatch(Action::Voice(icebreak_core::voice::Command::Devices));
+        self.dispatch(Action::Voice(icebreak_model::voice::Command::Devices));
     }
 
     fn toggle_settings(&mut self) {
@@ -92,7 +93,7 @@ impl WindowSettings2 for Window {
             #[cfg(feature = "plugins")]
             Section::Plugins => self.open_plugin_page(),
             Section::Advanced => advanced::read_logs(self),
-            Section::Voice => self.dispatch(Action::Voice(icebreak_core::voice::Command::Devices)),
+            Section::Voice => self.dispatch(Action::Voice(icebreak_model::voice::Command::Devices)),
             Section::Appearance | Section::Themes | Section::Window => theme::opened(self),
             _ => {}
         }

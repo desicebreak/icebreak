@@ -2,11 +2,10 @@
 
 use crate::menu::activity::WindowMenuActivity;
 use crate::menu::person::WindowMenuPerson;
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{Action, ChannelAsk, MenuChoice, network_id, network_link},
-    chat::{ChannelKind, MemberChange, NotificationChange},
-};
+use icebreak_app_account::prelude::*;
+use icebreak_app_state::{Action, ChannelAsk, MenuChoice, network_id, network_link};
+use icebreak_model::chat::{ChannelKind, NotificationChange};
+use icebreak_protocol::chat::MemberChange;
 use icebreak_rune_kit::rail_folders::WindowAreaRail;
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
@@ -114,9 +113,9 @@ pub fn choose(w: &mut Window, row: &Row) {
                 target: Some(target),
             });
         }
-        Act::GoServer => w.dispatch(Action::Navigate(
-            icebreak_core::application::Navigation::Server(row.key.clone()),
-        )),
+        Act::GoServer => w.dispatch(Action::Navigate(icebreak_app_state::Navigation::Server(
+            row.key.clone(),
+        ))),
         Act::ViewServerIcon => w.view_server_icon(&place),
         Act::CloseFolders => w.keep_folders(Default::default()),
         Act::AllActivity => w.show_all_activity(),
@@ -266,7 +265,7 @@ impl WindowMenuChoose for Window {
                 if size.parse::<u32>().is_ok()
                     && (base.contains("/avatars/") || base.contains("/icons/")) =>
             {
-                format!("{base}?size={}", icebreak_core::chat::VIEW_AVATAR_SIDE)
+                format!("{base}?size={}", icebreak_model::chat::VIEW_AVATAR_SIDE)
             }
             _ => icon,
         };

@@ -4,9 +4,9 @@
 
 use std::{path::Path, sync::Arc};
 
-use icebreak_core::desktop::{Desktop, IconChoice, IconTarget, Tell};
+use icebreak_protocol::desktop::{Desktop, IconChoice, IconTarget, Tell};
 
-use crate::activation::Token;
+use icebreak_rune_kit::activation::Token;
 
 /// Never a tray, so closing the window ends Icebreak, as where no tray host
 /// runs.
@@ -17,6 +17,6 @@ pub fn start(
     _source: IconTarget,
     _choice: &IconChoice,
     _token: Arc<Token>,
-) -> Option<Box<dyn icebreak_core::desktop::Tray>> {
+) -> Option<Box<dyn icebreak_protocol::desktop::Tray>> {
     None
 }

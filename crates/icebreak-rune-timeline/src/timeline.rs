@@ -11,7 +11,9 @@ use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces4;
 use std::sync::Arc;
 
-use icebreak_core::{application::Action, chat::ChatMessage, i18n::tr};
+use icebreak_app_state::Action;
+use icebreak_model::chat::ChatMessage;
+use icebreak_text::i18n::tr;
 use rune::{El, GrowthSpec, ScrollSpec, col, el, row, text};
 
 use super::{message_cards, message_extras, timeline_edges};
@@ -95,7 +97,7 @@ fn joins(before: &ChatMessage, message: &ChatMessage) -> bool {
     !before.deleted
         && !before.blocked
         && !before.ignored
-        && icebreak_core::chat::continues_group(before, message)
+        && icebreak_model::chat::continues_group(before, message)
 }
 
 fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool) -> El {
@@ -199,7 +201,7 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool) -> El {
         for (index, file) in message.attachments.iter().enumerate() {
             if matches!(
                 file.placement,
-                icebreak_core::chat::Placement::Message | icebreak_core::chat::Placement::Sticker
+                icebreak_model::chat::Placement::Message | icebreak_model::chat::Placement::Sticker
             ) {
                 body = body.child(super::attachment::view(w, &message.item, index, file));
             }

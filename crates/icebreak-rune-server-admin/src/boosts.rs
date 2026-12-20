@@ -3,10 +3,8 @@
 //! Boost page shows them. Boosting itself is for Discord's own client, so
 //! the dialog offers no button for it.
 
-use icebreak_core::{
-    chat::ChatServer,
-    i18n::{fill, later, tr, trn},
-};
+use icebreak_model::chat::ChatServer;
+use icebreak_text::i18n::{fill, later, tr, trn};
 use rune::{El, col, el, row, text};
 
 use icebreak_rune_kit::widgets::{Kind, button};
@@ -94,7 +92,7 @@ pub fn dialog(w: &Window) -> Option<El> {
     let look = &w.look;
     let state = w.client.state();
     let server: &ChatServer = match &state.navigation {
-        icebreak_core::application::Navigation::Server(id) => {
+        icebreak_app_state::Navigation::Server(id) => {
             state.servers.iter().find(|server| server.id == *id)?
         }
         _ => return None,

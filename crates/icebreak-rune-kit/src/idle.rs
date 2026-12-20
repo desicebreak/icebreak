@@ -17,7 +17,7 @@ use std::{
     time::Duration,
 };
 
-use icebreak_core::{
+use icebreak_protocol::{
     desktop::Desktop,
     runtime::{BackgroundRuntime, BackgroundTask},
 };

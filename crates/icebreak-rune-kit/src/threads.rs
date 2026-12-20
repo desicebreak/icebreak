@@ -1,7 +1,7 @@
 //! Discord threads: message thread link cards, the channel's thread list panel,
 //! the beside thread timeline/composer (`Aside`), and the "New Thread" form.
 
-use icebreak_core::application::Action;
+use icebreak_app_state::Action;
 use rune::TextEdit;
 
 use crate::window::Window;

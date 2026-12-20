@@ -5,7 +5,8 @@
 
 mod cards;
 
-use icebreak_core::{application::Action, clock, i18n::tr};
+use icebreak_app_state::Action;
+use icebreak_text::{clock, i18n::tr};
 use rune::{El, ScrollSpec, col, el, row, text};
 
 use self::cards::{Card, CardRow, RowKind, cards, elapsed, since};

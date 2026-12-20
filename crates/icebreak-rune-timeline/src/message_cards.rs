@@ -1,11 +1,10 @@
 //! The cards under a message: the Discord invite it links, as Discord's
 //! client shows it, and the thread it started.
 
-use icebreak_core::{
-    application::{Action, InlineInvite, emoji_card::grouped},
-    chat::ThreadLink,
-    i18n::{self, tr},
-};
+use icebreak_app_conversation::emoji_card::grouped;
+use icebreak_app_state::{Action, InlineInvite};
+use icebreak_model::chat::ThreadLink;
+use icebreak_text::i18n::{self, tr};
 use rune::{El, col, el, row, text};
 
 use icebreak_rune_kit::widgets::{Kind, small_button};
@@ -23,7 +22,7 @@ pub fn invites(w: &Window, own: bool, body: &str) -> Vec<El> {
     if !w.prefs.link_previews {
         return Vec::new();
     }
-    icebreak_core::discord::invite_codes(body)
+    icebreak_app_state::discord::invite_codes(body)
         .iter()
         .filter_map(|code| invite(w, own, code))
         .collect()
@@ -179,7 +178,7 @@ fn initials_of(name: &str) -> String {
 /// message under them with how long ago the thread was active.
 pub fn thread(w: &Window, thread: &ThreadLink, notice: bool) -> El {
     let look = &w.look;
-    let id = icebreak_core::discord::parse_room(&thread.room)
+    let id = icebreak_app_state::discord::parse_room(&thread.room)
         .and_then(|(_, id)| id.parse().ok())
         .unwrap_or(u64::MAX);
     let room = thread.room.clone();
@@ -241,7 +240,7 @@ pub fn thread(w: &Window, thread: &ThreadLink, notice: bool) -> El {
     }
     if !thread.archived && thread.messages.unwrap_or_default() > 0 {
         bottom = bottom.child(
-            text(ago(thread.active_ms, icebreak_core::clock::now_ms()))
+            text(ago(thread.active_ms, icebreak_text::clock::now_ms()))
                 .font(type_::SMALL)
                 .color(look.muted),
         );
@@ -276,6 +275,6 @@ fn ago(at_ms: u64, now_ms: u64) -> String {
         HOUR..DAY => i18n::fill(tr("{}h ago"), &[&(seconds / HOUR)]),
         _ if seconds < 30 * DAY => i18n::fill(tr("{}d ago"), &[&(seconds / DAY)]),
         _ if seconds < 360 * DAY => tr(">30d ago").into(),
-        _ => icebreak_core::clock::day(at_ms / 1000),
+        _ => icebreak_text::clock::day(at_ms / 1000),
     }
 }

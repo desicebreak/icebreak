@@ -20,7 +20,7 @@ fn the_beside_header_takes_icon_buttons_with_the_swap_arrows() {
     assert_eq!(Slot::from_id("aside.header"), Some(Slot::AsideHeader));
     assert!(Slot::AsideHeader.buttons_only());
     assert_eq!(Slot::AsideHeader.buttons_each(), 3);
-    assert!(crate::ui::ICONS.contains(&"arrows-left-right"));
+    assert!(icebreak_plugins_ui::ui::ICONS.contains(&"arrows-left-right"));
     let (_directory, plugin, shared, _notices) = setup(SPLITTER);
     let mut session = session_stub().0;
     let answer = session.answer(

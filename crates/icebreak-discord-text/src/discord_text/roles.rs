@@ -10,7 +10,7 @@ use icebreak_discord_proto::server_settings::{
 use serde_json::{Value, json};
 
 use super::{channels::SEARCH_PAUSE, commands::NOT_DISCORD, own_profile::picture, *};
-use crate::chat::{
+use icebreak_protocol::chat::{
     RoleAction, RoleChange, RoleDetail, RoleManager, RoleMember, ServerRoles, ServerSettingsPage,
 };
 

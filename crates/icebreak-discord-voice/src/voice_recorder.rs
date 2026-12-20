@@ -19,10 +19,8 @@ use icebreak_discord_voice_net::{
 };
 use tokio::sync::mpsc::UnboundedSender;
 
-use crate::{
-    audio_io::{Input, RATE},
-    chat::Event,
-};
+use icebreak_audio::audio_io::{Input, RATE};
+use icebreak_protocol::chat::Event;
 
 /// 20 ms mono frame at 48 kHz.
 const FRAME_SAMPLES: usize = 960;

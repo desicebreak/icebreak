@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+"""Prints the workspace crate graph by layer; --check fails on a forbidden edge.
+
+Usage: scripts/crate-graph [--check] [--edges]
+
+It reads `cargo metadata --no-deps --offline`, so it compiles nothing and
+needs no network. Every edge between workspace crates counts, whether it is a
+normal, build or dev dependency and whether or not a feature switches it on.
+
+Each crate has one kind, from its name (`kind`). The rules, which
+docs/architecture.md describes as the layers:
+
+  leaf     model, media-hw, protocol, text, plugin-types, plugin-api,
+           discord-proto: depend on no app, core or window crate. Of the
+           service crates they name only those in LEAF_SERVICE_EDGES.
+  service  discord-*, matrix, audio, media, plugins-*, themes and the plugin
+           helper: depend on no `icebreak-app-*`, `icebreak-core` or
+           `icebreak-rune*` crate.
+  app      `icebreak-app-*`: depend on no `icebreak-core` or `icebreak-rune*`.
+  core     `icebreak-core`: the assembler; depends on no window crate.
+  window   `icebreak-rune*`: depend on `icebreak-core` only where
+           WINDOW_CORE_EDGES lists it. No window crate depends on
+           `icebreak-rune`.
+  program  the root `icebreak`, `icebreak-mobile` and the test hosts: the
+           only crates that may depend on `icebreak-rune` (the root and
+           mobile).
+
+A crate of no kind fails the check, so a new crate is given one here.
+"""
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+LEAF = {
+    "icebreak-model",
+    "icebreak-media-hw",
+    "icebreak-protocol",
+    "icebreak-text",
+    "icebreak-plugin-types",
+    "icebreak-plugin-api",
+    "icebreak-discord-proto",
+}
+SERVICE = {
+    "icebreak-discord",
+    "icebreak-matrix",
+    "icebreak-audio",
+    "icebreak-media",
+    "icebreak-themes",
+    "icebreak-plugin-host",
+}
+SERVICE_PREFIXES = ("icebreak-discord-", "icebreak-plugins")
+PROGRAMS = {"icebreak", "icebreak-mobile", "icebreak-test-hosts"}
+# Only these depend on `icebreak-rune`, the window's assembler.
+RUNE_USERS = {"icebreak", "icebreak-mobile"}
+
+# The service crates a leaf crate names: the protocol carries Discord's
+# snapshot in `Event::Discord` (its `discord` feature), and the plugin types
+# are re-exported from the plugin crates that define them (its `plugins`
+# feature).
+LEAF_SERVICE_EDGES = {
+    "icebreak-protocol": {"icebreak-discord-api", "icebreak-discord-proto"},
+    "icebreak-plugin-types": {
+        "icebreak-plugins",
+        "icebreak-plugins-store",
+        "icebreak-plugins-ui",
+    },
+}
+
+# The window crates that take something from `icebreak-core` itself; see
+# "What the window takes from core" in docs/client/structure.md. A new edge
+# from a window crate to core fails the check: put the type below core, or
+# add the crate here with the reason in that table.
+WINDOW_CORE_EDGES = {
+    "icebreak-rune",
+    "icebreak-rune-kit",
+    "icebreak-rune-calls",
+    "icebreak-rune-settings",
+    "icebreak-rune-server-admin",
+}
+
+
+def kind(name):
+    if name in PROGRAMS:
+        return "program"
+    if name == "icebreak-core":
+        return "core"
+    if name.startswith("icebreak-app-"):
+        return "app"
+    if name == "icebreak-rune" or name.startswith("icebreak-rune-"):
+        return "window"
+    if name in LEAF:
+        return "leaf"
+    if name in SERVICE or name.startswith(SERVICE_PREFIXES):
+        return "service"
+    return None
+
+
+def load():
+    root = Path(__file__).resolve().parent.parent
+    out = subprocess.run(
+        ["cargo", "metadata", "--no-deps", "--offline", "--format-version", "1"],
+        cwd=root,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    packages = json.loads(out)["packages"]
+    names = {p["name"] for p in packages}
+    graph = {}
+    for p in packages:
+        edges = {}
+        for d in p["dependencies"]:
+            if d["name"] in names and d["name"] != p["name"]:
+                edges.setdefault(d["name"], set()).add(d["kind"] or "normal")
+        graph[p["name"]] = edges
+    return graph
+
+
+def levels(graph):
+    """Each crate's depth: one more than the deepest crate it depends on."""
+    depth = {}
+
+    def of(name, path=()):
+        if name in path:
+            raise SystemExit("cycle: " + " -> ".join((*path, name)))
+        if name not in depth:
+            depth[name] = 1 + max(
+                (of(d, (*path, name)) for d in graph[name]), default=-1
+            )
+        return depth[name]
+
+    for name in graph:
+        of(name)
+    return depth
+
+
+def violations(graph):
+    found = []
+    for name, edges in sorted(graph.items()):
+        mine = kind(name)
+        if mine is None:
+            found.append(f"{name}: no kind; classify it in scripts/crate-graph")
+            continue
+        for dep, uses in sorted(edges.items()):
+            theirs = kind(dep)
+            how = "/".join(sorted(uses))
+            bad = None
+            if theirs is None:
+                bad = "has no kind"
+            elif dep == "icebreak-rune" and name not in RUNE_USERS:
+                bad = "is the window's assembler, which only the root and mobile use"
+            elif mine == "leaf":
+                if theirs in ("app", "core", "window", "program"):
+                    bad = f"is a {theirs} crate, above a data crate"
+                elif theirs == "service" and dep not in LEAF_SERVICE_EDGES.get(
+                    name, ()
+                ):
+                    bad = "is a service crate, which a data crate may not name"
+            elif mine == "service":
+                if theirs in ("app", "core", "window", "program"):
+                    bad = f"is a {theirs} crate, above a service"
+            elif mine == "app":
+                if theirs in ("core", "window", "program"):
+                    bad = f"is a {theirs} crate, above an area crate"
+            elif mine == "core":
+                if theirs in ("window", "program"):
+                    bad = f"is a {theirs} crate, above core"
+            elif mine == "window":
+                if dep == "icebreak-core" and name not in WINDOW_CORE_EDGES:
+                    bad = "is core; this window crate does not take anything from it"
+                elif theirs == "program":
+                    bad = "is a program, above the window"
+            if bad:
+                found.append(f"{name} -> {dep} ({how}): {dep} {bad}")
+    return found
+
+
+def show(graph, edges):
+    depth = levels(graph)
+    for level in range(max(depth.values()) + 1):
+        row = sorted(n for n, d in depth.items() if d == level)
+        print(f"L{level}")
+        for name in row:
+            print(f"  {name} [{kind(name) or '?'}]")
+            if edges:
+                for dep in sorted(graph[name]):
+                    print(f"      -> {dep}")
+
+
+def main():
+    args = sys.argv[1:]
+    if any(a not in ("--check", "--edges") for a in args):
+        sys.exit(__doc__.split("\n\n")[1].strip())
+    graph = load()
+    if "--check" in args:
+        levels(graph)  # also fails on a cycle
+        found = violations(graph)
+        for line in found:
+            print(line)
+        if found:
+            print(f"crate-graph: {len(found)} forbidden edge(s)")
+            sys.exit(1)
+        print(f"crate-graph: {len(graph)} crates, no forbidden edge")
+    else:
+        show(graph, "--edges" in args)
+
+
+main()

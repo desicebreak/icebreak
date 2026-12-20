@@ -36,7 +36,7 @@ pub(super) struct Gate {
 impl Default for Gate {
     fn default() -> Self {
         Self {
-            sensitivity: crate::noise::DEFAULT_SENSITIVITY,
+            sensitivity: icebreak_audio::noise::DEFAULT_SENSITIVITY,
             hold: 0,
             heard: 0,
             opening: 0,

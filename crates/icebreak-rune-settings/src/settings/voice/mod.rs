@@ -12,13 +12,13 @@ use crate::keybinds::WindowKeybinds;
 mod meter;
 mod video;
 
-use icebreak_core::{
-    application::Action,
-    i18n::{later, tr},
+use icebreak_app_state::Action;
+use icebreak_audio::{
     noise::{Strength, Suppressor},
     push_to_talk::{DEFAULT_RELEASE_DELAY, MOST_RELEASE_DELAY},
-    voice::{self, Command, Device},
 };
+use icebreak_model::voice::{Command, Device};
+use icebreak_text::i18n::{later, tr};
 use rune::{El, Tx, col, row, text};
 
 use super::{
@@ -177,7 +177,7 @@ fn devices_card(w: &Window) -> El {
         "settings/refresh-devices",
         tr("Refresh devices"),
         Kind::Plain,
-        |w| w.dispatch(Action::Voice(voice::Command::Devices)),
+        |w| w.dispatch(Action::Voice(icebreak_model::voice::Command::Devices)),
     );
     let mut rows = vec![
         device_row(w, true),
@@ -185,7 +185,7 @@ fn devices_card(w: &Window) -> El {
         device_row(w, false),
         volume_row(w, false),
     ];
-    if icebreak_core::discord_audio::AVAILABLE {
+    if icebreak_discord_voice::discord_audio::AVAILABLE {
         rows.push(meter::mic_test(w));
     }
     form::card_with(w, Card::Devices, Some(refresh), rows)

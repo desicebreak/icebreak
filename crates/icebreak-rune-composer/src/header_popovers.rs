@@ -1,12 +1,10 @@
 //! What the header's buttons open: the bell's mute and levels under it, and
 //! the dialog for adding friends to a DM or group.
 
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{Action, MUTE_TIMES},
-    chat::{Muting, NotificationChange, NotifyLevel},
-    i18n::{self, tr},
-};
+use icebreak_app_account::prelude::*;
+use icebreak_app_state::{Action, MUTE_TIMES};
+use icebreak_model::chat::{Muting, NotificationChange, NotifyLevel};
+use icebreak_text::i18n::{self, tr};
 use rune::{Align, El, ScrollSpec, Side, col, el, row, text, text_input};
 
 use icebreak_rune_kit::widgets::{Kind, avatar, small_button};

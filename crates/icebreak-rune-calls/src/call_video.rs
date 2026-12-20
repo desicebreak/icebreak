@@ -1,14 +1,12 @@
 //! The frames of a call's video: cameras, the screen share preview and
-//! watched streams, which `view/call` draws. Frames arrive from `icebreak_core::picture::Feed` (cameras) and
-//! `icebreak_core::frames::Frames` (screen shares).
+//! watched streams, which `view/call` draws. Frames arrive from `icebreak_model::picture::Feed` (cameras) and
+//! `icebreak_model::frames::Frames` (screen shares).
 
+use icebreak_model::voice::Command;
 use std::any::Any;
 
-use icebreak_core::{
-    application::Action,
-    picture::{self, Feed, FrameBuffer},
-    voice,
-};
+use icebreak_app_state::Action;
+use icebreak_model::picture::{self, Feed, FrameBuffer};
 use rune::Pixels;
 
 #[cfg(target_os = "linux")]
@@ -66,7 +64,7 @@ impl WindowCallVideo for Window {
             let runtime = self.client.runtime().clone();
             self.pump.list_devices(&runtime);
             // Also ask the active voice backend to refresh devices.
-            self.client.dispatch(Action::Voice(voice::Command::Devices));
+            self.client.dispatch(Action::Voice(Command::Devices));
         }
         if let Some(next) = self.client.take_preview_camera() {
             self.call_video.preview_feed = next.map(|(_, feed)| {

@@ -45,14 +45,14 @@ network = []
 
 /// The notices a plugin system reports, kept for the test to read: a hook's
 /// answer arrives as one rather than as a return value.
-type Notices = Arc<std::sync::Mutex<Vec<plugins::state::Notice>>>;
+type Notices = Arc<std::sync::Mutex<Vec<state::Notice>>>;
 
 /// Opens the plugin system on a directory and starts it the way a session
 /// does, with every notice it reports kept.
 fn open_started(directory: &Path) -> (PluginState, Notices) {
     let notices: Notices = Arc::new(std::sync::Mutex::new(Vec::new()));
     let recorded = Arc::clone(&notices);
-    let wake: Arc<dyn Fn(plugins::state::Notice) + Send + Sync> = Arc::new(move |notice| {
+    let wake: Arc<dyn Fn(state::Notice) + Send + Sync> = Arc::new(move |notice| {
         recorded.lock().expect("the notices lock").push(notice);
     });
     let mut state = PluginState::open(directory, "0.3.0", wake).expect("the plugin system");
@@ -97,7 +97,7 @@ fn wait_send_ready(
             .expect("the notices lock")
             .iter()
             .find_map(|notice| match notice {
-                plugins::state::Notice::SendReady { draft, .. } => Some(draft.clone()),
+                state::Notice::SendReady { draft, .. } => Some(draft.clone()),
                 _ => None,
             })
         {
@@ -152,7 +152,7 @@ fn a_filter_rewrites_the_text_a_send_goes_out_with() {
     // and what the chain answered is what the send carries: the room and the
     // body are both the fixture's, not the composer's.
     let decided = state.pre_send(a_draft("hi"));
-    let plugins::state::PreSend::Held { id } = decided else {
+    let state::PreSend::Held { id } = decided else {
         panic!("a chain with an interceptor in it holds the send");
     };
     let (took, answered) = wait_send_ready(&notices, Duration::from_secs(5));
@@ -185,7 +185,7 @@ fn a_plugin_that_hangs_in_a_hook_costs_the_chain_s_budget_and_not_the_send() {
     let (mut state, notices) = open_started(directory.path());
     wait_active(&state, std::slice::from_ref(&plugin));
 
-    let plugins::state::PreSend::Held { id } = state.pre_send(a_draft("hi")) else {
+    let state::PreSend::Held { id } = state.pre_send(a_draft("hi")) else {
         panic!("a chain with an interceptor in it holds the send");
     };
     let (took, answered) = wait_send_ready(&notices, Duration::from_secs(5));

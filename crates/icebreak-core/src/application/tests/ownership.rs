@@ -1,7 +1,9 @@
 //! Delete Server and Transfer Ownership in a Discord server's settings.
 
 use super::*;
-use crate::chat::{JoinMethod, ListedMember, RoleMember, ServerSettingsPage, SettingsSection};
+use icebreak_protocol::chat::{
+    JoinMethod, ListedMember, RoleMember, ServerSettingsPage, SettingsSection,
+};
 
 const SERVER: &str = "discord:10";
 
@@ -15,8 +17,9 @@ fn owned(mfa: bool, email: bool) -> Application {
 }
 
 fn account(app: &mut Application, mfa: bool, email: bool) {
-    let mut snapshot = icebreak_discord::service::Snapshot::clone(app.discord.as_ref().unwrap());
-    snapshot.account = Some(icebreak_discord::service::Account {
+    let mut snapshot =
+        icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap());
+    snapshot.account = Some(icebreak_discord_api::service::Account {
         username: String::new(),
         name: "Alice".into(),
         avatar: String::new(),

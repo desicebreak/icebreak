@@ -48,7 +48,7 @@ pub(super) async fn sends_edits_and_deletes_messages() {
     .await;
 
     // Sending, reacting, editing and deleting.
-    let nonce = icebreak_discord::message::nonce();
+    let nonce = icebreak_discord_proto::message::nonce();
     let sent = discord
         .send(
             &guild,
@@ -135,7 +135,7 @@ pub(super) async fn sends_edits_and_deletes_messages() {
         snapshot.servers[0].my_timeout.is_some()
     })
     .await;
-    let access = |snapshot: &icebreak_discord::service::Snapshot| {
+    let access = |snapshot: &icebreak_discord_api::service::Snapshot| {
         snapshot.servers[0]
             .text_channels()
             .next()
@@ -144,7 +144,7 @@ pub(super) async fn sends_edits_and_deletes_messages() {
             .access
     };
     assert_eq!(access(&timed_out), Access::Locked);
-    let nonce = icebreak_discord::message::nonce();
+    let nonce = icebreak_discord_proto::message::nonce();
     assert!(
         discord
             .send(&guild, &general, "let me in", sending(&nonce, None), vec![])
@@ -156,7 +156,7 @@ pub(super) async fn sends_edits_and_deletes_messages() {
     })
     .await;
     assert_eq!(access(&lifted), Access::Join);
-    let nonce = icebreak_discord::message::nonce();
+    let nonce = icebreak_discord_proto::message::nonce();
     discord
         .send(&guild, &general, "back", sending(&nonce, None), vec![])
         .await
@@ -231,14 +231,14 @@ pub(super) async fn votes_in_and_posts_polls() {
     );
 
     // Posting a poll, as Discord's "Create a Poll" dialog does.
-    let new_poll = icebreak_discord::api::NewPoll {
+    let new_poll = icebreak_discord_api::api::NewPoll {
         question: "Movie tonight?".into(),
         answers: vec![
-            icebreak_discord::api::NewAnswer {
+            icebreak_discord_api::api::NewAnswer {
                 text: "Yes".into(),
                 emoji: Some("🍿".into()),
             },
-            icebreak_discord::api::NewAnswer {
+            icebreak_discord_api::api::NewAnswer {
                 text: "No".into(),
                 emoji: None,
             },
@@ -267,7 +267,8 @@ pub(super) async fn votes_in_and_posts_polls() {
         [(1, "Yes", Some(("🍿".to_owned(), None))), (2, "No", None)]
     );
     let expiry = posted.expiry.unwrap();
-    let now = icebreak_discord::message::snowflake_ms(&icebreak_discord::message::nonce());
+    let now =
+        icebreak_discord_proto::message::snowflake_ms(&icebreak_discord_proto::message::nonce());
     assert!(
         expiry.abs_diff(now + 4 * 3_600_000) < 60_000,
         "it takes votes for four hours"

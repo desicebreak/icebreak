@@ -4,20 +4,20 @@
 //! question and a server's moderation ask first in the person dialog.
 //! Roles, Invite to server, Mute and Apps open submenus beside their rows.
 
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{
-        Action, Application, CommandTarget, MenuChoice, OwnershipInput, PersonAsk, network_id,
-        network_link,
-    },
-    chat::{MemberChange, Muting, RelationshipChange},
-    i18n::tr,
+use icebreak_app_account::prelude::*;
+use icebreak_app_admin::prelude::*;
+use icebreak_app_state::{
+    Action, Application, CommandTarget, MenuChoice, OwnershipInput, PersonAsk, network_id,
+    network_link,
 };
+use icebreak_model::chat::Muting;
+use icebreak_protocol::chat::{MemberChange, RelationshipChange};
 pub use icebreak_rune_kit::ui::menu::CONTEXT_MENU;
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
+use icebreak_text::i18n::tr;
 
 use super::{
     Act, Check, Menu, Row,

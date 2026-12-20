@@ -9,13 +9,8 @@ license = "GPL-3.0-or-later"
 [lints]
 workspace = true
 
-[lib]
-# No documentation examples run as tests: rustdoc would read the whole
-# crate on every `cargo test` for none.
-doctest = false
-
-# The facade: `icebreak_discord::x` still names every module of the crates
-# below, so nothing downstream changes when a module moves between them.
+# No library: this package holds the fake-server tests in tests/ and the
+# probes in src/bin, which run the crates below against Discord or its fake.
 [dependencies]
 icebreak-discord-proto = { path = "../icebreak-discord-proto" }
 icebreak-discord-voice-net = { path = "../icebreak-discord-voice-net" }

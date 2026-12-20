@@ -1,7 +1,7 @@
 use super::*;
 
 /// Gives `found`, as [`found`] made them from `messages`, the previews of
-/// their first [`crate::chat::FOUND_PICTURES`] pictures each, as the timeline shows
+/// their first [`icebreak_model::chat::FOUND_PICTURES`] pictures each, as the timeline shows
 /// them: from the previews the recent channels share, or downloaded a few
 /// at a time. One that can't be had is marked so.
 pub(in super::super) async fn with_previews(
@@ -25,7 +25,7 @@ pub(in super::super) async fn with_previews(
                 .filter_map(|(index, (attachment, _))| {
                     Some((at, index, attachment.preview_url.clone()?))
                 })
-                .take(crate::chat::FOUND_PICTURES),
+                .take(icebreak_model::chat::FOUND_PICTURES),
         );
     }
     let cached = |url: &str| {
@@ -66,7 +66,10 @@ pub(in super::super) async fn preview(discord: &Discord, url: &str) -> Option<Ar
         let side = icebreak_discord_proto::stickers::MESSAGE_SIZE;
         (side, side)
     } else {
-        (crate::chat::PREVIEW_WIDTH, crate::chat::PREVIEW_HEIGHT)
+        (
+            icebreak_model::chat::PREVIEW_WIDTH,
+            icebreak_model::chat::PREVIEW_HEIGHT,
+        )
     };
     if let Some(picture) = cached_still(url, size).await {
         return Some(picture);
@@ -96,7 +99,8 @@ pub(in super::super) async fn cached_still(
     let url = url.to_owned();
     tokio::task::spawn_blocking(move || {
         let reader = icebreak_discord_api::cache::open_picture(&url, MAX_PREVIEW_DOWNLOAD_BYTES)?;
-        crate::chat::read_still(std::io::BufReader::new(reader), width, height).map(Arc::new)
+        icebreak_media::decoders::read_still(std::io::BufReader::new(reader), width, height)
+            .map(Arc::new)
     })
     .await
     .ok()?
@@ -110,9 +114,9 @@ pub(in super::super) fn decode(
     (width, height): (u32, u32),
 ) -> Option<Picture> {
     let picture = if icebreak_discord_proto::ready::lottie_sticker(url) {
-        crate::chat::decode_lottie(data, width, height)
+        icebreak_media::decoders::decode_lottie(data, width, height)
     } else {
-        crate::chat::decode_picture(data, width, height)
+        icebreak_media::decoders::decode_picture(data, width, height)
     };
     picture.map(|picture| crate::discord::read_kept(url, picture))
 }

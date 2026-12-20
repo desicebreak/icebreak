@@ -1,10 +1,8 @@
 //! Members tab and Add Members dialog for Server Settings > Roles.
 
-use icebreak_core::{
-    application::{Action, RoleDraft, RoleInput, RolesPage},
-    chat::RoleMember,
-    i18n::{fill, tr},
-};
+use icebreak_app_state::{Action, RoleDraft, RoleInput, RolesPage};
+use icebreak_protocol::chat::RoleMember;
+use icebreak_text::i18n::{fill, tr};
 use rune::{El, col, el, row, text};
 
 use super::super::over;

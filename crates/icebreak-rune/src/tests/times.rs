@@ -8,7 +8,7 @@ fn a_messages_time_follows_the_twelve_hour_clock_and_seconds() {
     let mut runtime = preview();
     let mut message = (*runtime.state.client.state().messages[0]).clone();
     // A few days back, so the core words it by its date.
-    message.timestamp = icebreak_core::clock::now_ms() / 1000 - 5 * 86_400;
+    message.timestamp = icebreak_text::clock::now_ms() / 1000 - 5 * 86_400;
     runtime.state.prefs.put("twelve_hour_clock", &false);
     let plain = runtime.state.sent_time(&message);
     assert_eq!(plain.matches(':').count(), 1, "{plain}");

@@ -8,7 +8,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use icebreak_core::{
+use icebreak_protocol::{
     chat::Alert,
     desktop::{
         ABOUT, Desktop, Heard, Notifier, Offered, Tell, TrayChoice, UpdateChoices, UpdateStatus,
@@ -17,7 +17,8 @@ use icebreak_core::{
 };
 
 use super::{press, preview};
-use crate::{desktop::Around, prefs::Prefs, window::Window};
+use crate::{desktop::Around, window::Window};
+use icebreak_rune_kit::prefs::Prefs;
 use icebreak_rune_settings::{
     settings::Section,
     updates::{self, Exit},

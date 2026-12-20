@@ -4,10 +4,10 @@
 use crate::desktop::WindowDesktop;
 use rune::Tx;
 
-use crate::{
+use crate::window::Window;
+use icebreak_rune_kit::{
     control_file::{Command, allocator_stats, parse, trim},
     look::Look,
-    window::Window,
 };
 
 pub(crate) trait WindowControl {

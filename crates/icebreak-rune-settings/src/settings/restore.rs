@@ -3,7 +3,7 @@
 //! a key, a file or a choice with no default of its own has none.
 
 use crate::keybinds::WindowKeybinds;
-use icebreak_core::{
+use icebreak_audio::{
     noise::{DEFAULT_SENSITIVITY, Strength, Suppressor},
     push_to_talk::DEFAULT_RELEASE_DELAY,
     voice_modules::DEFAULT_KBPS,
@@ -129,7 +129,7 @@ pub(super) fn card(w: &mut Window, card: Card) {
 }
 
 fn restore(w: &mut Window, key: Key) {
-    use icebreak_core::application::Action;
+    use icebreak_app_state::Action;
     if let Some((name, _)) = plain_flag(key) {
         w.prefs.unset(name);
         return;

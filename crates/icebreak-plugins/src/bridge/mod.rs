@@ -10,7 +10,7 @@
 //!
 //! Three properties shape the code here. An event that no enabled plugin
 //! subscribed to must cost one load of an atomic counter and nothing else, so the
-//! subscriptions are a bitmask in [`crate::registry`] and are checked
+//! subscriptions are a bitmask in [`icebreak_plugins_store::registry`] and are checked
 //! before anything is locked or serialized. A hook is on the path a person waits
 //! on, so a chain has the budget the contract gives it and fails open. And the
 //! task never blocks: the pipes are read and written by threads of their own,
@@ -27,11 +27,6 @@
 use crate::bridge::messages::{AppCall, Notice, PreSend};
 use crate::bridge::tasks::{Spawn, Task};
 use crate::bridge::world::World;
-use crate::registry::{Registry, Subscriptions};
-use crate::settings;
-use crate::slots::{self, Slot};
-use crate::spawn::{self, Helper, Restarts};
-use crate::store::{Module, Store};
 use anyhow::{Context, Result};
 use icebreak_plugin_api::call::{
     self, AddEmoji, AddSticker, ClearSlot, CommandInvocation, CommandOutcome, CopyText,
@@ -55,6 +50,11 @@ use icebreak_plugin_api::message::{
     Activation, Fault, FromHelper, LogLevel, LogRecord, PluginStatus, ToHelper,
 };
 use icebreak_plugin_api::{API_VERSION, PluginId};
+use icebreak_plugins_spawn::{Helper, Restarts};
+use icebreak_plugins_store::registry::{Registry, Subscriptions};
+use icebreak_plugins_store::store::{Module, Store};
+use icebreak_plugins_ui::settings;
+use icebreak_plugins_ui::slots::{self, Slot};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
@@ -138,7 +138,7 @@ pub struct Host {
     /// The helper's standard error, which is the application's log: a helper
     /// that fails before its pipe is up still says why somewhere a person can
     /// read it. A function rather than a pipe, because each start needs one.
-    pub stderr: fn() -> spawn::Stderr,
+    pub stderr: fn() -> icebreak_plugins_spawn::Stderr,
 }
 
 /// The parent's half of the plugin system.

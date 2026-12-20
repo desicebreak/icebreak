@@ -6,7 +6,7 @@ use icebreak_themes::theme::BUILT_IN;
 use rune::{Key, KeyEvent, Mods};
 
 use super::{press, preview, signed_out_in};
-use crate::look::Look;
+use icebreak_rune_kit::look::Look;
 
 fn key(runtime: &mut rune::Runtime<crate::window::Window>, key: Key, mods: Mods) {
     runtime.key(KeyEvent { key, mods });
@@ -202,7 +202,7 @@ fn sounds_and_streamer_mode_settings_persist_and_preserve_unknown_keys() {
     super::settings_catalog::tap(&mut runtime, "settings/sound-set/1");
     assert_eq!(
         runtime.state.prefs.sounds.sound_set,
-        icebreak_core::sounds::SoundSet::Felt
+        icebreak_audio::sounds::SoundSet::Felt
     );
     super::settings_catalog::tap(&mut runtime, "settings/sound-volume/down");
     assert_eq!(runtime.state.prefs.sounds.sound_volume, Some(90));
@@ -217,7 +217,7 @@ fn sounds_and_streamer_mode_settings_persist_and_preserve_unknown_keys() {
             .prefs
             .sounds
             .each_sound
-            .get(&icebreak_core::sounds::Sound::Join),
+            .get(&icebreak_audio::sounds::Sound::Join),
         Some(&90)
     );
 
@@ -232,7 +232,7 @@ fn sounds_and_streamer_mode_settings_persist_and_preserve_unknown_keys() {
     // ToggleStreamerMode keybind turns it back off.
     runtime
         .state
-        .keybind_toggled_for_test(icebreak_core::keybinds::Action::ToggleStreamerMode);
+        .keybind_toggled_for_test(icebreak_protocol::keybinds::Action::ToggleStreamerMode);
     assert!(!runtime.state.prefs.streamer.on);
 
     // Unknown streamer_mode keys survive persistence.

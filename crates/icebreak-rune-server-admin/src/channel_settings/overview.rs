@@ -1,11 +1,9 @@
 //! Overview: the name, a voice channel's region override, and a text
 //! channel's topic, slowmode and age restriction.
 
-use icebreak_core::{
-    application::{Action, ChannelInput, ChannelSettingsScreen, SLOWMODES},
-    chat::ChannelKind,
-    i18n::{later, tr},
-};
+use icebreak_app_state::{Action, ChannelInput, ChannelSettingsScreen, SLOWMODES};
+use icebreak_model::chat::ChannelKind;
+use icebreak_text::i18n::{later, tr};
 use rune::{Align, El, col, row, text};
 
 use icebreak_rune_kit::{form, look::type_, window::Window};
@@ -122,7 +120,7 @@ pub(super) fn overview(w: &Window, core: &ChannelSettingsScreen) -> El {
 fn region(
     w: &Window,
     core: &ChannelSettingsScreen,
-    draft: &icebreak_core::chat::ChannelSettings,
+    draft: &icebreak_model::chat::ChannelSettings,
     ready: bool,
 ) -> El {
     let look = &w.look;

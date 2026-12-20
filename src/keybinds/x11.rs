@@ -15,10 +15,8 @@ use std::{
 };
 
 use anyhow::{Result, bail};
-use icebreak_core::{
-    i18n::tr,
-    keybinds::{MOUSE_4, MOUSE_5},
-};
+use icebreak_protocol::keybinds::{MOUSE_4, MOUSE_5};
+use icebreak_text::i18n::tr;
 use x11rb::{
     connection::Connection as _,
     protocol::{

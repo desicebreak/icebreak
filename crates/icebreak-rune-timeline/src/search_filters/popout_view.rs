@@ -3,7 +3,7 @@
 
 use crate::search_filters::WindowSearchFilters;
 use crate::search_filters::pick::WindowSearchFiltersPick;
-use icebreak_core::i18n::tr;
+use icebreak_text::i18n::tr;
 use rune::{Align, El, ScrollSpec, Side, Tx, col, el, row, text};
 
 use super::{

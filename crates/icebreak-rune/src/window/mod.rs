@@ -6,13 +6,13 @@
 
 use crate::away::WindowAway;
 use crate::desktop::WindowDesktop;
-use crate::theme_art::WindowThemeArt;
 use crate::window::control::WindowControl;
 use icebreak_rune_calls::call_video::WindowCallVideo;
 use icebreak_rune_calls::playback::WindowPlayback;
 use icebreak_rune_composer::composer_tools::WindowComposerTools;
 use icebreak_rune_composer::forward::WindowForward;
 use icebreak_rune_composer::picker::WindowPicker;
+use icebreak_rune_kit::theme_art::WindowThemeArt;
 use icebreak_rune_kit::threads::WindowThreads;
 use icebreak_rune_nav::discover::WindowDiscover;
 #[cfg(feature = "plugins")]
@@ -39,11 +39,11 @@ mod control;
 pub(crate) mod keys;
 pub use icebreak_rune_kit::window::Window;
 
-use icebreak_core::application::prelude::*;
-use icebreak_core::application::{Action, DiscordLink};
+use icebreak_app_account::prelude::*;
+use icebreak_app_state::{Action, DiscordLink};
 use rune::{TextEdit, Tx};
 
-use crate::pump::Inbound;
+use icebreak_rune_kit::pump::Inbound;
 
 pub(crate) trait WindowWindow {
     fn setup(&mut self, waker: rune::Waker);
@@ -84,13 +84,17 @@ impl WindowWindow for Window {
                 }
                 Inbound::PickedIcon(target, path) => {
                     self.client.dispatch(match target {
-                        crate::pump::DialogIcon::NewServer => Action::CreateServerIcon(Some(path)),
-                        crate::pump::DialogIcon::Group => Action::GroupEditIcon(Some(path)),
+                        icebreak_rune_kit::pump::DialogIcon::NewServer => {
+                            Action::CreateServerIcon(Some(path))
+                        }
+                        icebreak_rune_kit::pump::DialogIcon::Group => {
+                            Action::GroupEditIcon(Some(path))
+                        }
                     });
                 }
                 Inbound::PickedSound(path) => {
                     self.client.dispatch(Action::Soundboard(
-                        icebreak_core::application::SoundInput::PickFile(path),
+                        icebreak_app_state::SoundInput::PickFile(path),
                     ));
                 }
                 Inbound::CustomSound(slot, result) => {
@@ -176,8 +180,8 @@ impl WindowWindow for Window {
         changed |= self.sync_look();
         changed |= self.sync_art();
         self.sync_backdrop(tx);
-        if crate::pictures::has_active() {
-            changed |= crate::pictures::tick(now, self.pictures_still(), tx);
+        if icebreak_rune_kit::pictures::has_active() {
+            changed |= icebreak_rune_kit::pictures::tick(now, self.pictures_still(), tx);
         }
         changed |= icebreak_rune_kit::code::poll();
         self.follow();

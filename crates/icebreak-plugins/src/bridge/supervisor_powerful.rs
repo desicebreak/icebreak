@@ -120,7 +120,7 @@ impl Bridge {
     }
 
     /// What the person allowed one plugin of the powerful tier.
-    pub fn powerful_granted(&self, plugin: &PluginId) -> crate::powerful::Granted {
+    pub fn powerful_granted(&self, plugin: &PluginId) -> icebreak_plugins_store::powerful::Granted {
         let mut granted = self.shared.powerful.granted(plugin);
         if let Some(permissions) = self.permissions(plugin) {
             for capability in permissions.powerful() {
@@ -152,7 +152,7 @@ impl Shared {
         plugin: &PluginId,
         capability: Capability,
         folder: Option<PathBuf>,
-        asked: Option<crate::powerful::Scope>,
+        asked: Option<icebreak_plugins_store::powerful::Scope>,
     ) -> anyhow::Result<()> {
         let registry = self.registry();
         let entry = registry
@@ -161,7 +161,11 @@ impl Shared {
         let permissions = &entry.manifest.permissions;
         anyhow::ensure!(
             permissions.allows(capability)
-                && asked == Some(crate::powerful::Scope::requested(capability, permissions)),
+                && asked
+                    == Some(icebreak_plugins_store::powerful::Scope::requested(
+                        capability,
+                        permissions
+                    )),
             "The plugin's permissions changed. Review the new request before allowing it."
         );
         self.powerful.allow(plugin, capability, folder, permissions)

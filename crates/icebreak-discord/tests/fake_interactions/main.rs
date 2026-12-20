@@ -4,12 +4,14 @@
 
 use std::{sync::Arc, time::Duration};
 
-use icebreak_discord::{
-    client,
+use icebreak_discord_api::{
     interactions::{self, Interaction},
-    message::{self, Message, Reply},
     service::{Discord, Live, Snapshot, Status},
     token,
+};
+use icebreak_discord_proto::{
+    client,
+    message::{self, Message, Reply},
 };
 
 use serde_json::{Value, json};
@@ -107,6 +109,20 @@ impl Fixture {
         control(server, "POST", "/_control/components", "");
         let deploy = live_where(&mut live, |live| match live {
             Live::Created(message) if message.content.starts_with("Deploy") => Some(message),
+            _ => None,
+        })
+        .await;
+        // The control posts Status Bot's release report right after it, in the
+        // same channel. A test that marks the channel read before the report
+        // came would find it unread again, so the fixture waits for it.
+        live_where(&mut live, |live| match live {
+            Live::Created(message)
+                if message.channel_id == deploy.channel_id
+                    && message.author_id == deploy.author_id
+                    && message.id != deploy.id =>
+            {
+                Some(())
+            }
             _ => None,
         })
         .await;

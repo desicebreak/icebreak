@@ -11,7 +11,8 @@ fn main() -> Result<()> {
         .map(|s| s.to_string_lossy().parse())
         .transpose()?
         .unwrap_or(30);
-    let report = icebreak_discord::game_detection::measure(std::path::Path::new(&file), samples)?;
+    let report =
+        icebreak_discord_api::game_detection::measure(std::path::Path::new(&file), samples)?;
     println!("{}", serde_json::to_string_pretty(&report)?);
     Ok(())
 }

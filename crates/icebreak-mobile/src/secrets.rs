@@ -1,16 +1,16 @@
 //! The Discord logins on a phone: Rune's credential store, which is the
 //! Android Keystore (an AES key that never leaves it, with the encrypted
 //! values in the app's private preferences) or the iOS Keychain. Desktop
-//! keeps them with `keyring`; see `icebreak_discord::token`.
+//! keeps them with `keyring`; see `icebreak_discord_api::token`.
 
 use anyhow::{Result, anyhow};
-use icebreak_core::icebreak_discord::token_store::Secrets;
+use icebreak_discord_api::token_store::Secrets;
 use rune::credentials::{CredentialError, Credentials};
 
 /// The service every credential is kept under, as `keyring` gets it on desktop.
 const SERVICE: &str = "io.github.desicebreak.Icebreak";
 
-/// Rune's store, as `icebreak_discord::token` keeps logins in one.
+/// Rune's store, as `icebreak_discord_api::token` keeps logins in one.
 pub struct Keystore(Credentials);
 
 impl Keystore {

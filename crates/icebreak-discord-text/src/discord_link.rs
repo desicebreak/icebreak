@@ -11,7 +11,7 @@ use icebreak_discord_api::{
 };
 use tokio::sync::mpsc::{self, UnboundedReceiver};
 
-use crate::runtime::{BackgroundRuntime, BackgroundTask};
+use icebreak_protocol::runtime::{BackgroundRuntime, BackgroundTask};
 
 /// How linking goes, for `Application::linking` in `icebreak-core`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -59,11 +59,11 @@ pub fn keep_login_in_file() {
 /// translates it where it shows it (`tr` there), since it is sent once.
 pub fn login_storage() -> &'static str {
     if token::kept_in_file() {
-        crate::i18n::later(
+        icebreak_text::i18n::later(
             "The Discord token is stored in a file on this computer that only your user can read.",
         )
     } else {
-        crate::i18n::later("The Discord token is stored in the OS credential store.")
+        icebreak_text::i18n::later("The Discord token is stored in the OS credential store.")
     }
 }
 

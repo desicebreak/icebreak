@@ -2,10 +2,8 @@
 //! the person's picture, with its title) and the window it pops out into
 //! (`popout_window.rs`); the stage and the corner leave out what is popped.
 
-use icebreak_core::{
-    i18n::{self, tr},
-    voice::{Command, SharePhase},
-};
+use icebreak_model::voice::{Command, SharePhase};
+use icebreak_text::i18n::{self, tr};
 use rune::{El, Pixels, SurfaceFit, Tx, col, el, text};
 
 use super::{

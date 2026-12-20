@@ -5,8 +5,8 @@
 //! a command sent or a keystroke; none is sent again on its own.
 
 use super::*;
-use crate::chat::{CommandRun, Interaction};
 use icebreak_discord_api::interactions::{self, CommandUse, Interaction as DiscordInteraction};
+use icebreak_protocol::chat::{CommandRun, Interaction};
 
 /// What a message says under the control that failed, as Discord's client.
 const FAILED: &str = "This interaction failed";

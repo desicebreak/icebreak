@@ -1,7 +1,7 @@
 //! Headless tests for the sidebar's server extras: the DM filter, the
 //! boosts dialog and the rows' empty notes.
 
-use icebreak_core::application::Navigation;
+use icebreak_app_state::Navigation;
 use rune::{Key, KeyEvent, Mods};
 
 use super::{press, preview};
@@ -66,7 +66,7 @@ fn the_dm_filter_narrows_the_rows_and_says_when_none_match() {
             .lists
             .rows
             .iter()
-            .any(|row| matches!(row, crate::lists::Row::Empty(_)))
+            .any(|row| matches!(row, icebreak_rune_kit::lists::Row::Empty(_)))
     );
 }
 

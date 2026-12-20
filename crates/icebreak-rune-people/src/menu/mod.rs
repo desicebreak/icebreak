@@ -111,7 +111,7 @@ fn sheet(w: &Window, menu: &Menu) -> El {
             row()
                 .key("menu/sub-back")
                 .role("button")
-                .label(icebreak_core::i18n::tr("Back"))
+                .label(icebreak_text::i18n::tr("Back"))
                 .focusable(true)
                 .w_full()
                 .h(48.0)

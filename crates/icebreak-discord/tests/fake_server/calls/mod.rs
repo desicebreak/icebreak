@@ -197,11 +197,11 @@ async fn cameras_in_call(
 }
 
 /// Speaks `frames` 20 ms frames of a tone into the microphone, in time.
-async fn say(microphone: &icebreak_discord::voice::Microphone, frames: usize) {
+async fn say(microphone: &icebreak_discord_voice_net::voice::Microphone, frames: usize) {
     for frame in 0..frames {
-        let tone: Vec<f32> = (0..icebreak_discord::voice::FRAME)
+        let tone: Vec<f32> = (0..icebreak_discord_voice_net::voice::FRAME)
             .map(|at| {
-                let t = (frame * icebreak_discord::voice::FRAME + at) as f32 / 48_000.0;
+                let t = (frame * icebreak_discord_voice_net::voice::FRAME + at) as f32 / 48_000.0;
                 (t * 440.0 * std::f32::consts::TAU).sin() * 0.4
             })
             .collect();
@@ -249,7 +249,7 @@ fn recording(codec: Codec) -> Vec<Vec<u8>> {
             frames
                 .iter()
                 .map(|unit| {
-                    let elements = icebreak_discord::rtp::obu_elements(unit).unwrap();
+                    let elements = icebreak_discord_voice_net::rtp::obu_elements(unit).unwrap();
                     let mut frame = vec![];
                     for (index, element) in elements.iter().enumerate() {
                         if index + 1 == elements.len() {
@@ -306,7 +306,7 @@ fn recording(codec: Codec) -> Vec<Vec<u8>> {
 /// Watches Bob's stream, decoding `decodes`, until `count` frames arrive,
 /// and checks his sound came too: the fake sends Opus silence.
 fn watch_frames(
-    watched: &icebreak_discord::stream::StreamServer,
+    watched: &icebreak_discord_proto::stream::StreamServer,
     decodes: Vec<Codec>,
     count: usize,
 ) -> Vec<(Codec, Vec<u8>, bool)> {

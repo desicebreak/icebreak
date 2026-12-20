@@ -14,7 +14,7 @@ use icebreak_media_hw::{
 };
 
 use super::*;
-use icebreak_discord::rtp::Orientation;
+use icebreak_discord_voice_net::rtp::Orientation;
 
 /// The codecs a stream can come in, most wanted first, as the GPU's.
 const CODECS: [(Codec, VideoCodec); 3] = [

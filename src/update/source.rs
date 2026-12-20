@@ -2,7 +2,7 @@
 //! updates it: an AppImage and Windows' installer replace themselves, and a
 //! package manager's copy is its manager's.
 
-use icebreak_core::i18n::later;
+use icebreak_text::i18n::later;
 
 /// How this copy of Icebreak was put on the computer, which decides who
 /// updates it.

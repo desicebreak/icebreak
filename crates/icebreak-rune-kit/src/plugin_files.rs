@@ -2,7 +2,7 @@
 //! installing a local `.luau` file), shown through Rune's `Tx` as the other
 //! dialogs are (`dialogs.rs`).
 
-use icebreak_core::application::plugins::{OpenAsk, SaveAsk, hold_opened};
+use icebreak_app_plugins::{OpenAsk, SaveAsk, hold_opened};
 use rune::{FileHandleResult, Tx};
 
 use crate::{dialogs::options, pump::Inbound, window::Window};

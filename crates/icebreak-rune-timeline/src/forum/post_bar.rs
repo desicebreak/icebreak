@@ -2,14 +2,11 @@
 //! client shows it: React to post (for its first message, while that has
 //! loaded), Follow or Following, and Copy link.
 
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{Action, network_link},
-    chat::Reacts,
-    i18n::tr,
-    network::Network,
-};
+use icebreak_app_admin::prelude::*;
+use icebreak_app_state::{Action, network_link};
+use icebreak_model::{chat::Reacts, network::Network};
 use icebreak_rune_composer::picker::WindowPicker;
+use icebreak_text::i18n::tr;
 use rune::{El, el, row, text};
 
 use icebreak_rune_composer::picker::PickerTab;

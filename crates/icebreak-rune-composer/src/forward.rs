@@ -1,10 +1,8 @@
 //! Forward-message modal overlay driven by `AppState::forwarding`.
 
-use icebreak_core::{
-    application::{Action, FORWARD_LIMIT, Forwarding},
-    i18n::{self, tr},
-    network::Network,
-};
+use icebreak_app_state::{Action, FORWARD_LIMIT, Forwarding};
+use icebreak_model::network::Network;
+use icebreak_text::i18n::{self, tr};
 use rune::{El, ScrollSpec, TextEdit, col, row, text, text_input};
 
 use icebreak_rune_kit::widgets::{Kind, button, line};

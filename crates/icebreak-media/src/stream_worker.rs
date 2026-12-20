@@ -24,10 +24,10 @@ use std::{
 };
 
 use anyhow::{Context, Result, anyhow, bail};
-use icebreak_discord::{
+use icebreak_discord_proto::stream::StreamServer;
+use icebreak_discord_voice_net::{
     congestion,
     rtp::Codec,
-    stream::StreamServer,
     stream_connection::{self, Link, ReceivedSoFar, StreamReceiver, StreamSender},
 };
 use serde::{Deserialize, Serialize};

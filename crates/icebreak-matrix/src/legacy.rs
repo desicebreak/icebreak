@@ -2,7 +2,7 @@
 //!
 //! Matrix logins kept under Yapfast's name in the OS credential store, moved to
 //! Icebreak's when the session is loaded, as the Discord ones are
-//! (`icebreak_discord::legacy`).
+//! (`icebreak_discord_proto::legacy`).
 
 use keyring::Entry;
 

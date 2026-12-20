@@ -10,13 +10,20 @@ pub use driver::*;
 pub use events::*;
 
 use crate::application::prelude::*;
+use icebreak_app_admin::prelude::*;
+#[cfg(feature = "plugins")]
+use icebreak_app_plugins::prelude::*;
+use icebreak_app_state::Application;
 
 /// Fills the hook tables with this crate's `dispatch`, `apply` and taps. A program calls it once
-/// before it makes an [`Application`]; making one calls it again, which does nothing.
+/// before it makes an [`Application`], or makes it with [`new_application`], which does; calling it
+/// again does nothing.
 pub fn install() {
     #[cfg(feature = "plugins")]
-    use crate::application::state::PluginTaps;
-    use crate::application::state::{AdminTaps, Driver, install_hooks};
+    use icebreak_app_state::state::PluginTaps;
+    use icebreak_app_state::state::{AdminTaps, Driver, install_hooks};
+    #[cfg(feature = "plugins")]
+    icebreak_app_state::plugins::set_log_file(crate::logging::log_file);
     install_hooks(
         Driver {
             dispatch: |app, action| app.drive(action),
@@ -50,4 +57,11 @@ pub fn install() {
             identify: |app, room, profile| app.plugins_identify(room, profile),
         },
     );
+}
+
+/// An application with the hook tables filled: what a program or a test makes one with, since
+/// an [`Application`] cannot dispatch before [`install`] has run.
+pub fn new_application() -> Application {
+    install();
+    Application::default()
 }

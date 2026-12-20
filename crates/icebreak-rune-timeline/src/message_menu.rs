@@ -3,7 +3,7 @@
 //! the emoji picker for it; View Reactions, who reacted.
 
 use crate::message_quick::WindowMessageQuick;
-use icebreak_core::application::prelude::*;
+use icebreak_app_account::prelude::*;
 use icebreak_rune_composer::picker::WindowPicker2;
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
@@ -13,11 +13,9 @@ use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces;
 use std::borrow::Cow;
 
-use icebreak_core::{
-    application::{Action, CommandTarget, ThreadFrom},
-    chat::{ChatMessage, Delivery, Reacts},
-    i18n::tr,
-};
+use icebreak_app_state::{Action, CommandTarget, ThreadFrom};
+use icebreak_model::chat::{ChatMessage, Delivery, Reacts};
+use icebreak_text::i18n::tr;
 use rune::{Align, El, Side, Tx, col, el, row, text};
 
 use super::message_extras::{EPHEMERAL, LOADING};

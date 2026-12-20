@@ -1,7 +1,8 @@
 //! My Account: this account's card with its profile and status, reconnect
 //! and sign out; and Discord's "Change your username" dialog over Settings.
 
-use icebreak_core::{application::Action, i18n::tr};
+use icebreak_app_state::Action;
+use icebreak_text::i18n::tr;
 use rune::{El, TextEdit, col, row, text};
 
 pub use icebreak_rune_kit::ui::settings::UsernameDraft;

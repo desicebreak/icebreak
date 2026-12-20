@@ -7,12 +7,10 @@ mod dialogs;
 mod overview;
 mod permissions;
 
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{Action, ChannelInput, ChannelSection, ChannelSettingsScreen},
-    chat::ChannelKind,
-    i18n::tr,
-};
+use icebreak_app_admin::prelude::*;
+use icebreak_app_state::{Action, ChannelInput, ChannelSection, ChannelSettingsScreen};
+use icebreak_model::chat::ChannelKind;
+use icebreak_text::i18n::tr;
 use rune::{El, ScrollSpec, TextEdit, col, el, row, text};
 
 use super::server_settings::over;

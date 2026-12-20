@@ -3,13 +3,9 @@
 //! (docs/client/navigation.md). Rows are virtualized, so a server with
 //! hundreds of channels builds only those in view.
 
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{Action, Navigation},
-    chat::ChatRoom,
-    i18n::{fill, tr},
-    network::Network,
-};
+use icebreak_app_admin::prelude::*;
+use icebreak_app_state::{Action, Navigation};
+use icebreak_model::{chat::ChatRoom, network::Network};
 use icebreak_rune_kit::theme_art::WindowThemeArt;
 use icebreak_rune_people::menu::place::WindowMenuPlace;
 #[cfg(not(feature = "plugins"))]
@@ -18,6 +14,7 @@ use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::row_drag::WindowPluginsRowDrag;
+use icebreak_text::i18n::{fill, tr};
 use rune::{El, GrowthSpec, ScrollSpec, col, el, row, text};
 
 use icebreak_rune_kit::widgets::{count_pill, initials, line};
@@ -207,37 +204,36 @@ pub fn view(w: &Window) -> El {
             .then_some(state.dm_screen)
             .flatten();
         let pending = icebreak_rune_people::requests::waiting(state) as u64;
-        let nav_row =
-            |key: &str, label: &str, target: icebreak_core::application::DmScreen, badge: u64| {
-                let active = screen == Some(target);
-                let mut r = row()
-                    .key(key)
-                    .role("button")
-                    .label(label)
-                    .focusable(true)
-                    .w_full()
-                    .h(row_h - 2.0)
-                    .px(8.0)
-                    .gap(8.0)
-                    .items_center()
-                    .radius(6.0)
-                    .hover(look.hover)
-                    .on_press(move |w: &mut Window| w.dispatch(Action::OpenDmScreen(target)))
-                    .child(
-                        text(label)
-                            .font(if active { type_::NAME } else { type_::ROW })
-                            .color(if active { look.text } else { look.muted })
-                            .grow(1.0)
-                            .truncate(),
-                    );
-                if active {
-                    r = r.fill(look.active);
-                }
-                if badge > 0 {
-                    r = r.child(count_pill(look, badge));
-                }
-                r
-            };
+        let nav_row = |key: &str, label: &str, target: icebreak_app_state::DmScreen, badge: u64| {
+            let active = screen == Some(target);
+            let mut r = row()
+                .key(key)
+                .role("button")
+                .label(label)
+                .focusable(true)
+                .w_full()
+                .h(row_h - 2.0)
+                .px(8.0)
+                .gap(8.0)
+                .items_center()
+                .radius(6.0)
+                .hover(look.hover)
+                .on_press(move |w: &mut Window| w.dispatch(Action::OpenDmScreen(target)))
+                .child(
+                    text(label)
+                        .font(if active { type_::NAME } else { type_::ROW })
+                        .color(if active { look.text } else { look.muted })
+                        .grow(1.0)
+                        .truncate(),
+                );
+            if active {
+                r = r.fill(look.active);
+            }
+            if badge > 0 {
+                r = r.child(count_pill(look, badge));
+            }
+            r
+        };
         sidebar = sidebar.child(
             col()
                 .w_full()
@@ -248,13 +244,13 @@ pub fn view(w: &Window) -> El {
                 .child(nav_row(
                     "dm/friends",
                     tr("Friends"),
-                    icebreak_core::application::DmScreen::Friends,
+                    icebreak_app_state::DmScreen::Friends,
                     0,
                 ))
                 .child(nav_row(
                     "dm/requests",
                     tr("Requests"),
-                    icebreak_core::application::DmScreen::Requests,
+                    icebreak_app_state::DmScreen::Requests,
                     pending,
                 )),
         );
@@ -405,11 +401,11 @@ fn room_row(w: &Window, room: &ChatRoom, index: usize) -> El {
     if open
         && !room.direct
         && room.parent.is_none()
-        && let icebreak_core::application::Navigation::Server(server) = &state.navigation
+        && let icebreak_app_state::Navigation::Server(server) = &state.navigation
         && w.client
             .app
             .header_choices(server)
-            .contains(&icebreak_core::application::MenuChoice::Invite)
+            .contains(&icebreak_app_state::MenuChoice::Invite)
     {
         let place = room.id.clone();
         item = item.child(

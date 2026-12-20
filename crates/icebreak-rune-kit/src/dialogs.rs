@@ -9,11 +9,9 @@
 
 use std::{collections::VecDeque, path::PathBuf, sync::Arc};
 
-use icebreak_core::{
-    application::Action,
-    chat::ServerPicture,
-    i18n::{fill, tr},
-};
+use icebreak_app_state::Action;
+use icebreak_protocol::chat::ServerPicture;
+use icebreak_text::i18n::{fill, tr};
 use icebreak_themes::themes::media::{SOUND_EXTENSIONS, SoundSlot};
 use rune::{FileDialogOptions, FileHandle, FileHandleResult, FileHandlesResult, Tx};
 
@@ -34,7 +32,7 @@ pub enum Ask {
     /// The icon of a server being made or a group being edited.
     DialogIcon(DialogIcon),
     /// The avatar or banner of this account's own profile.
-    ProfilePicture(icebreak_core::chat::ProfilePicture),
+    ProfilePicture(icebreak_protocol::chat::ProfilePicture),
     /// A soundboard audio file.
     Sound,
     /// A custom app sound, decoded and saved under `root`.
@@ -54,9 +52,9 @@ pub enum Ask {
     /// A file for a Settings page: a game, a theme, fonts, an icon.
     Settings(SettingsAsk),
     #[cfg(feature = "plugins")]
-    PluginSave(icebreak_core::application::plugins::SaveAsk),
+    PluginSave(icebreak_app_plugins::SaveAsk),
     #[cfg(feature = "plugins")]
-    PluginOpen(icebreak_core::application::plugins::OpenAsk),
+    PluginOpen(icebreak_app_plugins::OpenAsk),
     #[cfg(feature = "plugins")]
     PluginFile,
 }
@@ -106,8 +104,8 @@ impl Ask {
             }
             Ask::ProfilePicture(kind) => {
                 let title = match kind {
-                    icebreak_core::chat::ProfilePicture::Avatar => tr("Change Avatar"),
-                    icebreak_core::chat::ProfilePicture::Banner => tr("Change Banner"),
+                    icebreak_protocol::chat::ProfilePicture::Avatar => tr("Change Avatar"),
+                    icebreak_protocol::chat::ProfilePicture::Banner => tr("Change Banner"),
                 };
                 let options = options(title).filter(tr("Pictures"), PICTURES);
                 tx.pick_file(options, move |w: &mut Window, result, _| {
