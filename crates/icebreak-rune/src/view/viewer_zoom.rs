@@ -10,7 +10,6 @@
 use rune::{Cursor, Drag, El, Phase, Tx, WheelEvent};
 
 pub use crate::ui::viewer_zoom::Drawn;
-pub use crate::ui::viewer_zoom::ViewerZoom;
 use crate::window::Window;
 
 /// How large a zoomed picture is, as Discord's media viewer zooms.

@@ -9,7 +9,6 @@ use icebreak_core::{
 use rune::{Align, El, ScrollSpec, TextEdit, Tx, col, el, row, text, text_input};
 
 use super::kit::{Kind, button, line, small_button};
-pub use crate::ui::composer_tools::ComposerToolsUi;
 use crate::{
     look::{rgb, type_},
     plugins::look::Surface,

@@ -9,7 +9,6 @@ use icebreak_core::{
 use rune::{El, TextEdit, col, el, row, text};
 
 use super::kit::line;
-pub use crate::ui::interactions::InteractionsUi;
 use crate::{
     look::{rgb, type_},
     window::Window,

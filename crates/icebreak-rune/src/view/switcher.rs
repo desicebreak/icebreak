@@ -8,7 +8,6 @@ use icebreak_core::{
 use rune::{El, ScrollSpec, TextEdit, col, row, text, text_input};
 
 use super::kit::{Kind, button, count_pill};
-pub use crate::ui::switcher::SwitcherUi;
 use crate::{look::type_, window::Window};
 
 struct Entry {

@@ -24,7 +24,7 @@ mod state;
 mod stickers;
 mod template;
 
-pub use state::{Drop, ServerSettingsUi};
+pub use state::Drop;
 
 use icebreak_core::{
     application::{Action, AuditInput, OwnershipInput, ServerSettings, SettingsPage},

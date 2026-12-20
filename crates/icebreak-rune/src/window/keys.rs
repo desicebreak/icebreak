@@ -115,7 +115,7 @@ impl Window {
         if self.uploads.refusal.take().is_some() {
             return true;
         }
-        if self.areas_escape(Layer::Dialog) {
+        if crate::area::escape(self, Layer::Dialog) {
             return true;
         }
         if let Some(action) = self.escape_dialog_action() {
@@ -133,7 +133,7 @@ impl Window {
             self.close_picker();
             return true;
         }
-        if self.areas_escape(Layer::Overlay) {
+        if crate::area::escape(self, Layer::Overlay) {
             return true;
         }
         if self.settings.open && self.mobile_detail_back() {
@@ -161,7 +161,7 @@ impl Window {
         if self.menu.take().is_some() || self.member_menu.take().is_some() {
             return true;
         }
-        if self.areas_escape(Layer::Menu) {
+        if crate::area::escape(self, Layer::Menu) {
             return true;
         }
         if let Some(action) = self.escape_composer_action() {

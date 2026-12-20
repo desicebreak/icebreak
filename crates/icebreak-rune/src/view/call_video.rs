@@ -11,7 +11,6 @@ use icebreak_core::{
 };
 use rune::Pixels;
 
-pub use crate::ui::call_video::CallVideoUi;
 use crate::window::Window;
 
 struct Frame {

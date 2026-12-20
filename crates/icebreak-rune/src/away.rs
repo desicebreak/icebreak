@@ -11,7 +11,6 @@ use std::{
 use icebreak_core::application::Action;
 use rune::{Tx, WakeKey};
 
-pub use crate::ui::away::Away;
 use crate::window::Window;
 
 /// How long without input before telling Discord nobody is using the computer.

@@ -19,7 +19,6 @@ pub mod titlebar;
 
 use rune::{El, Tx};
 
-pub use crate::ui::areas::Areas;
 use crate::window::Window;
 
 /// Where in the Escape chain a hook runs: dialogs before the core's
@@ -32,56 +31,54 @@ pub enum Layer {
     Menu,
 }
 
-impl Window {
-    /// True when an area closed something at `layer`.
-    pub(crate) fn areas_escape(&mut self, layer: Layer) -> bool {
-        calls::escape(self, layer)
-            || chrome::escape(self, layer)
-            || display::escape(self, layer)
-            || menus::escape(self, layer)
-            || rail::escape(self, layer)
-            || messages::escape(self, layer)
-            || profile::escape(self, layer)
-            || search::escape(self, layer)
-            || server_admin::escape(self, layer)
-            || servers::escape(self, layer)
-            || settings::escape(self, layer)
-            || themes::escape(self, layer)
-    }
+/// True when an area closed something at `layer`.
+pub(crate) fn escape(w: &mut Window, layer: Layer) -> bool {
+    calls::escape(w, layer)
+        || chrome::escape(w, layer)
+        || display::escape(w, layer)
+        || menus::escape(w, layer)
+        || rail::escape(w, layer)
+        || messages::escape(w, layer)
+        || profile::escape(w, layer)
+        || search::escape(w, layer)
+        || server_admin::escape(w, layer)
+        || servers::escape(w, layer)
+        || settings::escape(w, layer)
+        || themes::escape(w, layer)
+}
 
-    /// Each frame, after the backend's events: true when an area changed
-    /// what the view shows.
-    pub(crate) fn areas_sync(&mut self, tx: &mut Tx) -> bool {
-        let mut changed = calls::sync(self, tx);
-        changed |= chrome::sync(self, tx);
-        changed |= display::sync(self, tx);
-        changed |= menus::sync(self, tx);
-        changed |= rail::sync(self, tx);
-        changed |= messages::sync(self, tx);
-        changed |= profile::sync(self, tx);
-        changed |= search::sync(self, tx);
-        changed |= server_admin::sync(self, tx);
-        changed |= servers::sync(self, tx);
-        changed |= settings::sync(self, tx);
-        changed |= themes::sync(self, tx);
-        changed
-    }
+/// Each frame, after the backend's events: true when an area changed
+/// what the view shows.
+pub(crate) fn sync(w: &mut Window, tx: &mut Tx) -> bool {
+    let mut changed = calls::sync(w, tx);
+    changed |= chrome::sync(w, tx);
+    changed |= display::sync(w, tx);
+    changed |= menus::sync(w, tx);
+    changed |= rail::sync(w, tx);
+    changed |= messages::sync(w, tx);
+    changed |= profile::sync(w, tx);
+    changed |= search::sync(w, tx);
+    changed |= server_admin::sync(w, tx);
+    changed |= servers::sync(w, tx);
+    changed |= settings::sync(w, tx);
+    changed |= themes::sync(w, tx);
+    changed
+}
 
-    /// The areas' overlays, bottom first.
-    pub(crate) fn areas_overlays(&self) -> Vec<El> {
-        let mut out = Vec::new();
-        servers::overlays(self, &mut out);
-        server_admin::overlays(self, &mut out);
-        profile::overlays(self, &mut out);
-        search::overlays(self, &mut out);
-        settings::overlays(self, &mut out);
-        themes::overlays(self, &mut out);
-        calls::overlays(self, &mut out);
-        chrome::overlays(self, &mut out);
-        display::overlays(self, &mut out);
-        menus::overlays(self, &mut out);
-        rail::overlays(self, &mut out);
-        messages::overlays(self, &mut out);
-        out
-    }
+/// The areas' overlays, bottom first.
+pub(crate) fn overlays(w: &Window) -> Vec<El> {
+    let mut out = Vec::new();
+    servers::overlays(w, &mut out);
+    server_admin::overlays(w, &mut out);
+    profile::overlays(w, &mut out);
+    search::overlays(w, &mut out);
+    settings::overlays(w, &mut out);
+    themes::overlays(w, &mut out);
+    calls::overlays(w, &mut out);
+    chrome::overlays(w, &mut out);
+    display::overlays(w, &mut out);
+    menus::overlays(w, &mut out);
+    rail::overlays(w, &mut out);
+    messages::overlays(w, &mut out);
+    out
 }

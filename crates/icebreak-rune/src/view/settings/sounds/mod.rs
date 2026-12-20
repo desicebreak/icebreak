@@ -18,7 +18,6 @@ use super::{
     catalog::{Card, Key},
     form,
 };
-pub use crate::ui::settings::SoundsUi;
 use crate::{
     custom_sounds::Choice,
     look::type_,

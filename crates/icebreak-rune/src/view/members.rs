@@ -12,7 +12,6 @@ use rune::{El, GrowthSpec, ScrollSpec, col, el, row, text};
 
 use super::kit::{Kind, avatar, small_button};
 pub use crate::ui::members::Line;
-pub use crate::ui::members::Roster;
 pub use crate::ui::members::people;
 use crate::{
     look::{rgb, type_},

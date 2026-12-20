@@ -5,30 +5,16 @@
 //! composer's text meet the core.
 
 pub(crate) mod keys;
-pub use crate::kit::window_mobile as mobile;
 pub use crate::kit::window::Window;
+pub use crate::kit::window_mobile as mobile;
 
-use std::sync::Weak;
-
-use icebreak_core::{
-    application::{Action, DiscordLink, ProfileView},
-    chat::RelationshipChange,
-};
+use icebreak_core::application::{Action, DiscordLink};
 use rune::{TextEdit, Tx};
 
-use crate::{
-    client::Client,
-    lists::Lists,
-    look::Look,
-    prefs::Prefs,
-    pump::{Inbound, Pump},
-    view::qr,
-};
-
-
+use crate::pump::Inbound;
 
 impl Window {
-pub fn setup(&mut self, waker: rune::Waker) {
+    pub fn setup(&mut self, waker: rune::Waker) {
         crate::view::code::set_waker(waker.clone());
         self.pump.set_waker(waker);
         self.pump.watch_control(self.client.runtime());
@@ -38,7 +24,7 @@ pub fn setup(&mut self, waker: rune::Waker) {
         self.follow();
     }
 
-pub fn poll(&mut self, now: f64, tx: &mut Tx) -> bool {
+    pub fn poll(&mut self, now: f64, tx: &mut Tx) -> bool {
         let mut changed = false;
         self.ask_notifications();
         while let Some(inbound) = self.pump.next() {
@@ -138,7 +124,7 @@ pub fn poll(&mut self, now: f64, tx: &mut Tx) -> bool {
         self.sync_desktop();
         self.sync_plugins(tx);
         self.run_dialogs(tx);
-        changed |= self.areas_sync(tx);
+        changed |= crate::area::sync(self, tx);
         changed |= self.mobile_sync();
         for url in self.client.take_open_urls() {
             if let Err(error) = tx.open_url(&url) {

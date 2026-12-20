@@ -11,7 +11,6 @@
 use icebreak_core::chat::Delivery;
 use rune::{El, Key, KeyEvent, PointerEvent, Tx};
 
-pub use crate::ui::message_keys::Keys;
 use crate::window::Window;
 
 /// The letters that leave the messages for what they open; the rest (copy,

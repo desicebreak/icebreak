@@ -21,7 +21,6 @@ use icebreak_core::themes::{
 use rune::{Color, El, SurfaceFit, el, row};
 
 pub use crate::ui::theme_art::Art;
-pub use crate::ui::theme_art::Held;
 pub use crate::ui::theme_art::Placed;
 use crate::{pictures::image_fit, window::Window};
 

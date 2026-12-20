@@ -7,11 +7,7 @@
 
 use std::sync::Arc;
 
-use icebreak_core::{
-    application::Action as CoreAction,
-    keybinds::{Action, Status},
-    voice,
-};
+use icebreak_core::{application::Action as CoreAction, keybinds::Action, voice};
 
 mod heard;
 mod record;
@@ -21,10 +17,8 @@ pub use record::Target;
 #[cfg(test)]
 pub use record::recorded_key;
 
-pub use crate::ui::keybinds::Keybinds;
-use crate::{pump::Inbound, window::Window};
 pub use crate::ui::keybinds::Told;
-
+use crate::{pump::Inbound, window::Window};
 
 impl Window {
     /// Watches the keybinds as `layout.toml` has them now, if they changed:

@@ -18,19 +18,13 @@ use icebreak_core::{
 };
 
 pub(super) use appearance::page as appearance_page;
-pub use editor::Editor;
-pub use page::Trial;
 pub(super) use page::page as themes_page;
 pub(super) use window_look::{cards as window_cards, picked_icon};
 
 pub use crate::ui::settings::Packaged;
 pub use crate::ui::settings::Shelf;
-pub use crate::ui::settings::custom_of;
-pub use crate::ui::settings::installed;
-pub use crate::ui::settings::theme_look as look;
 use crate::ui::settings::colours;
-pub use crate::ui::settings::palette_of;
-use crate::{look::Look, prefs::Prefs, window::Window};
+use crate::{look::Look, window::Window};
 
 /// The theme shown, by id: the default while none is chosen.
 pub(super) fn chosen_id(w: &Window) -> &str {

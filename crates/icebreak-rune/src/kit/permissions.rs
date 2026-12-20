@@ -7,7 +7,6 @@
 
 use icebreak_core::{application::Action, voice::Command};
 
-pub use crate::ui::permissions::Waiting;
 use crate::window::Window;
 
 impl Window {

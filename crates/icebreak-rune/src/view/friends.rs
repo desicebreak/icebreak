@@ -12,7 +12,6 @@ use rune::{El, GrowthSpec, ScrollSpec, TextEdit, col, el, row, text, text_input}
 
 use super::kit::{Kind, avatar, line, small_button};
 pub use crate::ui::friends::FriendTab;
-pub use crate::ui::friends::FriendsState;
 use crate::{look::type_, window::Window};
 
 const ROW: f32 = 58.0;

@@ -10,7 +10,6 @@ use icebreak_core::{
 };
 use rune::{El, Key, KeyEvent, Tx, col, row, text};
 
-pub use crate::ui::chrome::Suggest;
 use crate::{look::type_, window::Window};
 
 /// The most emoji a `:name` suggests.

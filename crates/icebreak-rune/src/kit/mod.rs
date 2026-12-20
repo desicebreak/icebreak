@@ -47,7 +47,7 @@ pub mod titlebar;
 pub mod ui;
 pub mod uploads;
 pub mod voice_prefs;
+pub mod widgets;
 pub mod window;
 pub mod window_mobile;
-pub mod widgets;
 pub mod zoom;

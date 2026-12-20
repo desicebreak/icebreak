@@ -14,7 +14,7 @@ use std::path::PathBuf;
 use icebreak_core::{chat, paste_link};
 use rune::{ClipboardContent, ClipboardImage, TextEdit, Tx};
 
-use crate::{pump::Inbound, view::uploads::Place, window::Window};
+use crate::{pump::Inbound, uploads::Place, window::Window};
 
 /// Picture types Discord shows inline, best first, with their extensions.
 const PICTURES: [(&str, &str); 4] = [

@@ -88,7 +88,7 @@ mod voice_message;
 
 // Shared modules now in `kit/`, at the paths the views use.
 pub(crate) use crate::kit::{
-    code, link_tip, markdown, mobile, profile_kit, profile_look, qr, uploads, widgets as kit,
+    code, link_tip, markdown, mobile, profile_kit, profile_look, uploads, widgets as kit,
 };
 
 use icebreak_core::application::{DmScreen, Navigation};
@@ -187,7 +187,7 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
         });
     let drop_card = uploads::drop_overlay(w);
     let video_full = playback::fullscreen_overlay(w);
-    let area_overlays = w.areas_overlays();
+    let area_overlays = crate::area::overlays(w);
     let has_overlay = drop_card.is_some()
         || video_full.is_some()
         || !area_overlays.is_empty()

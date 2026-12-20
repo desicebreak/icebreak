@@ -311,4 +311,3 @@ pub fn bar(w: &Window) -> El {
 }
 
 pub use super::status::popover;
-pub use crate::ui::account::AccountUi;

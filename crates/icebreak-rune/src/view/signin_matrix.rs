@@ -6,7 +6,6 @@ use icebreak_core::{application::Action, i18n::tr};
 use rune::{Align, El, TextEdit, col, row, text, text_input};
 
 use super::kit::{Kind, button};
-pub use crate::ui::signin_matrix::Fields;
 use crate::{
     look::{Look, type_},
     window::Window,

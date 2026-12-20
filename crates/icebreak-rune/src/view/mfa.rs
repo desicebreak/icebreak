@@ -12,7 +12,6 @@ use super::{
     kit::{Kind, button, line, small_button},
     server_settings::form::gated,
 };
-pub use crate::ui::mfa::MfaUi;
 use crate::{
     look::{rgb, type_},
     window::Window,

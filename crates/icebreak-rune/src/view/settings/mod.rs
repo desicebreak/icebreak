@@ -29,21 +29,17 @@ use icebreak_core::{application::Action, i18n::tr};
 use rune::{El, ScrollSpec, Tx, col, el, row, text};
 
 #[cfg(test)]
+pub(crate) use crate::ui::settings::theme_look;
+#[cfg(test)]
 pub use catalog::Key;
 pub use catalog::Tab;
-pub use games::GamesUi;
-pub(crate) use picking::Purpose as PickPurpose;
-pub use sounds::SoundsUi;
 pub(crate) use sounds::apply_rings;
 #[cfg(test)]
 pub(crate) use theme::Packaged;
-pub(crate) use theme::look as theme_look;
-pub use theme::{Editor, Shelf, Trial};
-pub(crate) use theme::{palette_of, turn_off as turn_off_theme};
+pub(crate) use theme::turn_off as turn_off_theme;
 
 use super::kit::{Kind, button, line};
 pub use crate::ui::settings::Section;
-pub use crate::ui::settings::SettingsUi;
 use crate::{look::type_, window::Window};
 
 impl Window {

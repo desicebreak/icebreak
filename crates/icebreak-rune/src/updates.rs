@@ -17,7 +17,6 @@ use icebreak_core::{
 use rune::{Tx, WakeKey};
 
 pub use crate::ui::updates::Build;
-pub use crate::ui::updates::UpdatesUi;
 use crate::window::Window;
 
 /// How long between looks while Icebreak runs. GitHub allows an address 60

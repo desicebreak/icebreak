@@ -15,7 +15,6 @@ use super::Section;
 pub use crate::ui::settings::Card;
 pub use crate::ui::settings::Tab;
 
-
 /// The settings on `card`, in their order.
 pub fn keys(card: Card) -> impl Iterator<Item = Key> {
     CATALOG

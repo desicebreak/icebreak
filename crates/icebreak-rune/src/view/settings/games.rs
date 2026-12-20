@@ -14,7 +14,6 @@ use super::{
     picking::{Purpose, pick},
     voice::linked,
 };
-pub use crate::ui::settings::GamesUi;
 use crate::{
     look::type_,
     view::kit::{Kind, small_button},

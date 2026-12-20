@@ -7,19 +7,12 @@
 use std::sync::Weak;
 
 use icebreak_core::{
-    application::{Action, DiscordLink, ProfileView},
+    application::{Action, ProfileView},
     chat::RelationshipChange,
 };
 use rune::TextEdit;
 
-use crate::{
-    client::Client,
-    lists::Lists,
-    look::Look,
-    prefs::Prefs,
-    pump::Pump,
-    qr,
-};
+use crate::{client::Client, lists::Lists, look::Look, prefs::Prefs, pump::Pump, qr};
 
 pub struct Window {
     pub client: Client,
@@ -113,7 +106,7 @@ impl Window {
         Self::with_prefs(client, prefs, true)
     }
 
-pub fn with_prefs(mut client: Client, prefs: Prefs, gpu: bool) -> Self {
+    pub fn with_prefs(mut client: Client, prefs: Prefs, gpu: bool) -> Self {
         let applied = crate::apply::Applied::at_start(&prefs);
         let mut look = crate::ui::settings::theme_look(&prefs, client.root());
         look.size = applied.chat();
@@ -186,12 +179,12 @@ pub fn with_prefs(mut client: Client, prefs: Prefs, gpu: bool) -> Self {
         }
     }
 
-pub fn with_desktop(mut self, around: crate::ui::desktop::Around) -> Self {
+    pub fn with_desktop(mut self, around: crate::ui::desktop::Around) -> Self {
         self.around = around;
         self
     }
 
-pub fn send(&mut self) {
+    pub fn send(&mut self) {
         self.sync_composer();
         self.client.dispatch(Action::Send);
         self.composer
@@ -200,19 +193,19 @@ pub fn send(&mut self) {
         self.follow();
     }
 
-pub fn dispatch(&mut self, action: Action) {
+    pub fn dispatch(&mut self, action: Action) {
         if let Some(action) = self.gate_microphone(action) {
             self.dispatch_now(action);
         }
     }
 
-pub fn dispatch_now(&mut self, action: Action) {
+    pub fn dispatch_now(&mut self, action: Action) {
         self.mobile_enter(&action);
         self.client.dispatch(action);
         self.follow();
     }
 
-pub fn sync_composer(&mut self) -> bool {
+    pub fn sync_composer(&mut self) -> bool {
         let selection = self.client.state().selection_version;
         if selection != self.composer_selection {
             self.composer_selection = selection;
@@ -242,7 +235,7 @@ pub fn sync_composer(&mut self) -> bool {
         false
     }
 
-pub fn follow(&mut self) {
+    pub fn follow(&mut self) {
         if let Some(url) = self.client.take_ask_to_open() {
             self.leaving = Some(url);
         }

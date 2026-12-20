@@ -9,7 +9,6 @@ use rune::{El, col, el, row, text};
 
 use super::kit::{Kind, line, small_button};
 pub use crate::ui::inbox::InboxTab;
-pub use crate::ui::inbox::InboxUi;
 use crate::{look::type_, window::Window};
 
 impl Window {

@@ -4,7 +4,6 @@
 
 use icebreak_core::chat::ChatMessage;
 
-pub use crate::ui::times::Day;
 use crate::window::Window;
 
 impl Window {

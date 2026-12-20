@@ -587,7 +587,6 @@ pub fn colours(id: &str, custom: &[Custom], packaged: &[Packaged]) -> Option<pal
         .map(|package| package.palette)
 }
 
-
 /// The window's look as it starts: the theme `layout.toml` chose, read
 /// from disk only when it's an installed package.
 pub fn theme_look(prefs: &Prefs, root: &Path) -> Look {

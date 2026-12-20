@@ -11,7 +11,6 @@ use icebreak_core::{
 use rune::{El, Pixels, SurfaceFit, col, el, row, text};
 
 use super::kit::{Kind, small_button};
-pub use crate::ui::playback::PlaybackUi;
 use crate::{
     look::{Look, rgb, type_},
     pictures,

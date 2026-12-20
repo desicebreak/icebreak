@@ -40,13 +40,21 @@ mod tests;
 
 // What the areas share lives in `kit/` (the `icebreak-rune-kit` crate once it is cut);
 // each module keeps the path it had.
-#[allow(unused_imports, reason = "kit's modules by the names the rest of the crate has always used")]
+#[allow(
+    unused_imports,
+    reason = "kit's modules by the names the rest of the crate has always used"
+)]
+#[cfg(feature = "plugins")]
+pub(crate) use kit::plugin_files;
+#[allow(
+    unused_imports,
+    reason = "kit's modules by the names the rest of the crate has always used"
+)]
 pub(crate) use kit::{
     activation, appearance, apply, client, clipboard, code, control_file, custom_sounds, dialogs,
-    fonts, form, idle, link_tip, links, lists, look, markdown, message_table, notify, pictures,
-    mobile, permissions, placement, prefs, profile_kit, profile_look, pump, qr, rail, rich_text,
-    see_through,
-    sidebar_rows, staging, titlebar, ui, uploads, voice_prefs, widgets, zoom,
+    fonts, form, idle, link_tip, links, lists, look, markdown, message_table, mobile, notify,
+    permissions, pictures, placement, prefs, profile_kit, profile_look, pump, qr, rail, rich_text,
+    see_through, sidebar_rows, staging, titlebar, ui, uploads, voice_prefs, widgets, zoom,
 };
 
 use std::{path::PathBuf, sync::Arc};

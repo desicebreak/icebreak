@@ -15,10 +15,9 @@
 use icebreak_core::application::Action;
 use rune::{BackGestureEvent, El, Tx};
 
-use crate::window::Window;
 pub use crate::ui::mobile::Layout;
-pub use crate::ui::mobile::Mobile;
 pub use crate::ui::mobile::Pane;
+use crate::window::Window;
 
 /// Narrower than this many logical points, the window draws one page at a
 /// time.
@@ -51,14 +50,14 @@ impl Window {
     /// a page.
     pub fn back_lead(&self) -> Option<El> {
         self.compact()
-            .then(|| crate::view::mobile::back(self, "mobile/back"))
+            .then(|| crate::mobile::back(self, "mobile/back"))
     }
 
     /// `desktop` points on the desktop, and a finger's 44 on a phone: the
     /// height of a row or button that is pressed.
     pub fn tap(&self, desktop: f32) -> f32 {
         if self.compact() {
-            desktop.max(crate::view::mobile::TAP)
+            desktop.max(crate::mobile::TAP)
         } else {
             desktop
         }
@@ -91,7 +90,7 @@ impl Window {
     pub fn sidebar_width(&self, wide: f32) -> f32 {
         let layout = self.mobile.layout();
         if layout.compact {
-            (layout.width - crate::view::mobile::rail_width()).max(0.0)
+            (layout.width - crate::mobile::rail_width()).max(0.0)
         } else {
             wide
         }
@@ -144,8 +143,7 @@ impl Window {
         {
             self.mobile.detail = false;
         }
-        if !layout.compact || crate::view::mobile::panel_open(self, self.roster.open == Some(true))
-        {
+        if !layout.compact || crate::mobile::panel_open(self, self.roster.open == Some(true)) {
             self.mobile.more_open = false;
         }
         before != (self.mobile.pane, self.mobile.more_open, self.mobile.detail)

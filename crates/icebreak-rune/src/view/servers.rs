@@ -6,7 +6,6 @@ use icebreak_core::{application::Action, chat::ChannelKind, i18n::tr};
 use rune::{El, TextEdit, col, el, row, text};
 
 use super::kit::line;
-pub use crate::ui::servers::ServersUi;
 use crate::{look::type_, window::Window};
 
 impl Window {

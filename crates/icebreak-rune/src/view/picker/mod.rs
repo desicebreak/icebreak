@@ -15,7 +15,6 @@ use rune::{El, ScrollSpec, TextEdit, col, el, row, text};
 use super::kit::{Kind, line, small_button};
 pub use crate::ui::picker::PickerTab;
 pub use crate::ui::picker::PickerTarget;
-pub use crate::ui::picker::PickerUi;
 use crate::{
     look::{rgb, type_},
     window::Window,

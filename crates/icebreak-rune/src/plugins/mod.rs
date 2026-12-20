@@ -7,8 +7,6 @@
 #[cfg(feature = "plugins")]
 pub(crate) mod column;
 #[cfg(feature = "plugins")]
-pub(crate) use crate::kit::plugin_files as files;
-#[cfg(feature = "plugins")]
 pub(crate) mod fold;
 #[cfg(feature = "plugins")]
 pub(crate) mod keys;
@@ -40,7 +38,6 @@ use icebreak_core::{
 #[cfg(feature = "plugins")]
 use rune::{El, TextEdit};
 
-pub use crate::ui::plugins::PluginsUi;
 use crate::window::Window;
 
 #[cfg(feature = "plugins")]

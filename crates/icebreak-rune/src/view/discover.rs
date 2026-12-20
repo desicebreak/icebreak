@@ -9,7 +9,6 @@ use icebreak_core::{
 use rune::{Align, El, ScrollSpec, col, row, text, text_input};
 
 use super::kit::{Kind, initials, line, small_button};
-pub use crate::ui::discover::DiscoverUi;
 use crate::{look::type_, window::Window};
 
 const CATEGORIES: &[(u32, &str)] = &[

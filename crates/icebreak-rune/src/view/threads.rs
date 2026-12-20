@@ -4,7 +4,6 @@
 use icebreak_core::application::Action;
 use rune::TextEdit;
 
-pub use crate::ui::threads::ThreadsUi;
 use crate::window::Window;
 
 impl Window {

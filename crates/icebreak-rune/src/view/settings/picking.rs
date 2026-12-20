@@ -4,19 +4,10 @@
 //! comes back as [`Inbound::SettingsFiles`] once each file has a local
 //! path; where to save goes straight to the page, which writes to a path.
 
-use std::path::PathBuf;
-
-use rune::Tx;
-
-use crate::{
-    dialogs::{Ask, options},
-    pump::Inbound,
-    window::Window,
-};
-pub use crate::ui::settings::Purpose;
 pub use crate::ui::settings::Filters;
+pub use crate::ui::settings::Purpose;
 pub use crate::ui::settings::SettingsAsk;
-
+use crate::{dialogs::Ask, window::Window};
 
 /// Opens the dialog for `purpose`, titled `title`, with `filters` (a name
 /// and extensions each); `many` lets it choose more than one.
@@ -55,4 +46,3 @@ pub(super) fn save(
         picked: super::picked,
     }));
 }
-

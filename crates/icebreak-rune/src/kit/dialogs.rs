@@ -159,11 +159,11 @@ impl Ask {
                 );
             }
             #[cfg(feature = "plugins")]
-            Ask::PluginSave(ask) => crate::plugins::files::show_save(ask, tx),
+            Ask::PluginSave(ask) => crate::plugin_files::show_save(ask, tx),
             #[cfg(feature = "plugins")]
-            Ask::PluginOpen(ask) => crate::plugins::files::show_open(ask, tx),
+            Ask::PluginOpen(ask) => crate::plugin_files::show_open(ask, tx),
             #[cfg(feature = "plugins")]
-            Ask::PluginFile => crate::plugins::files::show_file(tx),
+            Ask::PluginFile => crate::plugin_files::show_file(tx),
         }
     }
 }

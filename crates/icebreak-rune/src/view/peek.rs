@@ -14,7 +14,6 @@ use icebreak_core::{application::Action, chat::ChatMessage, i18n::tr};
 use rune::{El, Mods, Tx, WakeKey, col, el, row, text};
 
 use super::{channels, kit::initials, rail};
-pub use crate::ui::peek::Peeking;
 use crate::{look::type_, window::Window};
 
 /// How long the pointer stays on a row before its messages are asked for.
