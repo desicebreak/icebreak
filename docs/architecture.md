@@ -10,7 +10,11 @@ at sign-in, keybinds, updates, the icons' artwork).
 (../crates/icebreak-text) is the text the app reads and writes, a leaf
 below core: Discord's and Matrix's Markdown, links and mentions, the clock and the
 translated strings, with the build step that compiles the catalogues. Core
-re-exports each module at its old path.
+(../crates/icebreak-plugin-types) is what the chat
+protocol and the Discord text service name of the plugin system (`MoreCall`,
+`Output`, `Note`, `News`, and the helpers that build an event), so neither
+reaches into the plugin crates' modules; it re-exports the three that are
+defined there and defines `News` itself.
 [`crates/icebreak-themes`](../crates/icebreak-themes) holds the themes: the window's
 colours as data, themes as packages and the template `icebreak theme new`
 writes. It builds on core, which does not name it; the window reaches it as

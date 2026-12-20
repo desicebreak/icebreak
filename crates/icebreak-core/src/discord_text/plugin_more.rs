@@ -2,7 +2,7 @@
 //! task as `plugin_asks.rs`'s are.
 
 use super::plugin_asks::{failed, listed};
-use crate::plugins::bridge::more_calls::MoreCall;
+use icebreak_plugin_types::MoreCall;
 use icebreak_discord::service::Discord;
 use icebreak_plugin_api::call::HostReturn;
 use icebreak_plugin_api::event::EmbedView;

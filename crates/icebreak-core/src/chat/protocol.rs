@@ -580,7 +580,7 @@ pub struct CommandRun {
 #[derive(Clone, Debug)]
 pub enum PluginAsk {
     /// Round 14b's calls Discord answers (`discord_text/plugin_more.rs`).
-    More(crate::plugins::bridge::more_calls::MoreCall),
+    More(icebreak_plugin_types::MoreCall),
     /// `activity.set` and `activity.clear`.
     Activity(Option<Box<icebreak_plugin_api::account::ActivitySet>>),
     /// `profile.set`'s bio and pronouns; the custom status goes the way a
@@ -2536,12 +2536,12 @@ pub enum Event {
     /// by the same path as every other event, which is how a held send
     /// completes without anything polling for it.
     #[cfg(feature = "plugins")]
-    Plugin(crate::application::plugins::News),
+    Plugin(icebreak_plugin_types::News),
     /// How one Discord request made for a plugin met Discord's rate limits.
     #[cfg(feature = "plugins")]
     PluginRate {
         plugin: String,
-        note: crate::plugins::rates::Note,
+        note: icebreak_plugin_types::Note,
     },
     /// The Discord session is about to publish these activities on the
     /// account: the plugins' `activity_pre_publish` chain may rewrite them,
@@ -3201,7 +3201,7 @@ pub enum Event {
     LoggedOut,
     /// The plugin runtime changed what a plugin draws.
     #[cfg(feature = "plugins")]
-    PluginSlot(crate::plugins::slots::Output),
+    PluginSlot(icebreak_plugin_types::Output),
 }
 
 /// A Discord account linked on this device, as the account switcher lists it.

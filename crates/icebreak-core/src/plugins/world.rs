@@ -28,6 +28,7 @@ use icebreak_plugin_api::event::{MessageView, PersonView, RoomView};
 use icebreak_plugin_api::frame::MAX_FRAME;
 
 use crate::chat::{ChatMember, ChatMessage, ChatRoom};
+pub use icebreak_plugin_types::web_avatar;
 
 use icebreak_plugins::bridge::world::MemberAnswer;
 /// The room an id names, as the room list answers it.
@@ -759,15 +760,6 @@ fn person(member: &ChatMember) -> PersonView {
         bot: member.bot,
         avatar: web_avatar(member.avatar.as_deref()),
     }
-}
-
-/// An avatar's address as a plugin is given it: an `https` one only (a
-/// Discord CDN address, which an image cell shows through Icebreak's own
-/// session), never a Matrix `mxc://` or a local path.
-pub fn web_avatar(avatar: Option<&str>) -> Option<String> {
-    avatar
-        .filter(|url| url.starts_with("https://"))
-        .map(str::to_owned)
 }
 
 /// A message of the open room as a plugin sees it.

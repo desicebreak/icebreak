@@ -26,6 +26,8 @@ use crate::chat::Event;
 use crate::network::Network;
 use crate::plugins::PluginState;
 use crate::plugins::state::{Notice, PreSend};
+pub use icebreak_plugin_types::News;
+pub(crate) use icebreak_plugin_types::{content_type, envelope};
 
 /// Something a person or a plugin asks the plugin system to do.
 pub enum Action {
@@ -452,19 +454,6 @@ pub struct ConsentAsk {
     pub name: String,
     /// The host, as the request named it and the grant would be written.
     pub host: String,
-}
-
-/// What the plugin system tells the application, arriving as
-/// [`crate::chat::Event::Plugin`] by the same path as every other event.
-#[allow(
-    clippy::large_enum_variant,
-    reason = "nearly every one is a notice, so boxing it would only add an allocation each"
-)]
-pub enum News {
-    /// From the bridge: a hook's answer, or a plugin's state.
-    Notice(Notice),
-    /// From a tap: something the plugins subscribed to saw.
-    Observed(EventEnvelope),
 }
 
 mod account;
@@ -1370,133 +1359,6 @@ fn redraw_code_blocks_if(changed: bool) -> Vec<AppEffect> {
     }
 }
 
-/// One event, with its payload written out here: the bridge hands the same
-/// bytes to every subscriber, so this is the only place it's written.
-pub(crate) fn envelope(
-    kind: EventKind,
-    network: PluginNetwork,
-    room: Option<String>,
-    author: Option<String>,
-    own: bool,
-    payload: Value,
-) -> EventEnvelope {
-    EventEnvelope {
-        kind,
-        network,
-        at: crate::clock::now_ms(),
-        room,
-        author,
-        own,
-        payload,
-    }
-}
-
-/// The stickers a Discord message carries.
-#[cfg(feature = "discord")]
-fn discord_stickers(
-    message: &icebreak_discord::message::Message,
-) -> Vec<icebreak_plugin_api::event::StickerView> {
-    message
-        .attachments
-        .iter()
-        .filter(|file| file.shown == icebreak_discord::message::Shown::Sticker)
-        .filter_map(|file| {
-            let id = icebreak_plugin_api::event::StickerView::id_of(&file.url)?;
-            Some(icebreak_plugin_api::event::StickerView {
-                id: id.to_owned(),
-                name: file.name.clone(),
-            })
-        })
-        .collect()
-}
-
-/// A Discord message as a plugin sees it, and whether the account wrote it.
-#[cfg(feature = "discord")]
-pub(crate) fn message_view(
-    discord: &icebreak_discord::service::Discord,
-    room: &str,
-    message: &icebreak_discord::message::Message,
-) -> (icebreak_plugin_api::event::MessageView, bool) {
-    use icebreak_plugin_api::event::{MessageView, PersonView};
-    let snapshot = discord.snapshots().borrow().clone();
-    let me = snapshot.user_id.clone().unwrap_or_default();
-    let guild = crate::discord::parse_room(room)
-        .map_or(icebreak_discord::ready::PRIVATE, |(guild, _)| guild);
-    let server = snapshot.servers.iter().find(|server| server.id == guild);
-    let own = message.author_id == me;
-    let (name, avatar) = discord.message_author(Some(guild), message);
-    let author = PersonView {
-        id: message.author_id.clone(),
-        name,
-        display_name: None,
-        own,
-        bot: message.bot,
-        avatar: crate::plugins::world::web_avatar(Some(&avatar)),
-    };
-    // The message as the timeline names it, `d:<id>`, which is what
-    // `messages.get`, a decoration, a menu row and every call about a message
-    // use, so one id goes everywhere.
-    let view = MessageView {
-        id: format!("d:{}", message.id),
-        room: room.to_owned(),
-        author,
-        // The text as the timeline shows it, names for its mentions, and as
-        // Discord wrote it: the same two a message of the open room has.
-        body: discord.render(server.map(|held| &*held.server), &message.content),
-        body_raw: match &message.left_out {
-            Some(link) if message.content.is_empty() => link.clone(),
-            _ => message.content.clone(),
-        },
-        at: message.timestamp() * 1000,
-        edited: message.edited,
-        deleted: false,
-        // Each file with its address, which `media.get` reads once Icebreak
-        // has the bytes: a plugin gets no token, and the address is Discord's
-        // signed CDN link, as the message itself carries it.
-        attachments: message
-            .attachments
-            .iter()
-            .enumerate()
-            .map(|(index, file)| icebreak_plugin_api::event::AttachmentView {
-                // `<message>:<index>`, the message as every surface names it.
-                id: format!("d:{}:{index}", message.id),
-                name: file.name.clone(),
-                bytes: file.size.unwrap_or_default(),
-                media: file.url.to_string(),
-                content_type: content_type(&file.name),
-            })
-            .collect(),
-        reply_to: match &message.reply {
-            Some(icebreak_discord::message::Reply::Message { id, .. }) => Some(format!("d:{id}")),
-            Some(icebreak_discord::message::Reply::Unknown { id }) if !id.is_empty() => {
-                Some(format!("d:{id}"))
-            }
-            _ => None,
-        },
-        mentions_me: message.mentions_me(&me, server.map(|server| &*server.marks)),
-        pinned: message.pinned,
-        webhook: message.webhook.is_some(),
-        stickers: discord_stickers(message),
-        flags: message.flags,
-        embeds: message
-            .embeds
-            .iter()
-            .map(|embed| icebreak_plugin_api::event::EmbedView {
-                url: embed.url.clone().unwrap_or_default(),
-                title: embed.title.clone().unwrap_or_default(),
-                description: embed.description.clone().unwrap_or_default(),
-                provider: embed.provider.clone().unwrap_or_default(),
-                author: embed.author.clone().unwrap_or_default(),
-                footer: embed.footer.clone().unwrap_or_default(),
-                colour: embed.color,
-                video: embed.video,
-                ..Default::default()
-            })
-            .collect(),
-    };
-    (view, own)
-}
-
 /// The command `/name option…` names among those `declared`, with its options
 /// as the manifest types them.
 ///
@@ -1591,32 +1453,6 @@ fn typed(value: &str, kind: OptionKind) -> Option<Value> {
             .and_then(serde_json::Number::from_f64)
             .map(Value::Number),
     }
-}
-
-/// The type a file names, from its extension, for the
-/// `attachment.pre_upload` chain: the same name the network would guess, said
-/// once here so a plugin can decide without reading the file.
-pub(crate) fn content_type(name: &str) -> Option<String> {
-    let extension = name
-        .rsplit_once('.')
-        .map(|(_, extension)| extension.to_ascii_lowercase())?;
-    let kind = match extension.as_str() {
-        "png" => "image/png",
-        "jpg" | "jpeg" => "image/jpeg",
-        "gif" => "image/gif",
-        "webp" => "image/webp",
-        "txt" | "log" => "text/plain",
-        "md" => "text/markdown",
-        "json" => "application/json",
-        "pdf" => "application/pdf",
-        "mp3" => "audio/mpeg",
-        "ogg" => "audio/ogg",
-        "mp4" => "video/mp4",
-        "webm" => "video/webm",
-        "zip" => "application/zip",
-        _ => return None,
-    };
-    Some(kind.to_owned())
 }
 
 /// A plugin's picture where the reader that prepares an emoji or a sticker

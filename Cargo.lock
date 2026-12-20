@@ -4010,6 +4010,7 @@ dependencies = [
  "gif",
  "icebreak-discord",
  "icebreak-plugin-api",
+ "icebreak-plugin-types",
  "icebreak-plugins",
  "icebreak-text",
  "image",
@@ -4195,6 +4196,16 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "icebreak-plugin-types"
+version = "0.1.0"
+dependencies = [
+ "icebreak-plugin-api",
+ "icebreak-plugins",
+ "icebreak-text",
+ "serde_json",
 ]
 
 [[package]]

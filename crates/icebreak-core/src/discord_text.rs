@@ -58,6 +58,8 @@ mod people;
 mod plugin_asks;
 #[cfg(feature = "plugins")]
 mod plugin_more;
+#[cfg(feature = "plugins")]
+mod plugin_view;
 mod render;
 mod rendered;
 mod roles;
@@ -285,7 +287,7 @@ impl Chat {
                 tell: std::sync::Arc::new(move |note: icebreak_discord::limits::RateNote| {
                     let _ = told.send(Event::PluginRate {
                         plugin: name.clone(),
-                        note: crate::plugins::rates::Note {
+                        note: icebreak_plugin_types::Note {
                             route: note.route,
                             held_ms: u64::try_from(note.held.as_millis()).unwrap_or(u64::MAX),
                             remaining: note.remaining,
@@ -750,7 +752,7 @@ static PLUGIN_WATCH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBo
 
 /// The kinds of gateway event a plugin subscribed to, one bit per
 /// [`EventKind`](icebreak_plugin_api::event::EventKind), in the layout
-/// [`Subscriptions::bit`](crate::plugins::registry::Subscriptions::bit) gives
+/// [`Subscriptions::bit`](icebreak_plugin_types::Subscriptions::bit) gives
 /// them: the same number the bridge reads before it writes an event, so a kind
 /// it would drop is one the gateway never builds.
 ///
@@ -775,7 +777,7 @@ pub fn watch_messages(watching: bool, wanted: u64) {
 #[cfg(feature = "plugins")]
 fn wants(kind: icebreak_plugin_api::event::EventKind) -> bool {
     PLUGIN_WANTS.load(std::sync::atomic::Ordering::Relaxed)
-        & crate::plugins::registry::Subscriptions::bit(kind)
+        & icebreak_plugin_types::Subscriptions::bit(kind)
         != 0
 }
 
@@ -783,7 +785,7 @@ fn wants(kind: icebreak_plugin_api::event::EventKind) -> bool {
 /// plugin that asks for the account may read them.
 #[cfg(feature = "plugins")]
 pub fn plugins_ready(snapshot: &Snapshot, connected: bool, events: &UnboundedSender<Event>) {
-    use crate::application::plugins::{News, envelope};
+    use icebreak_plugin_types::{News, envelope};
     if !connected || !PLUGIN_WATCH.load(std::sync::atomic::Ordering::Relaxed) {
         return;
     }
@@ -848,7 +850,7 @@ pub fn plugins_observed(
             let (payload, author, own) = match kept {
                 Some(message) => {
                     let (view, own) =
-                        crate::application::plugins::message_view(discord, &room, message);
+                        self::plugin_view::message_view(discord, &room, message);
                     let author = view.author.id.clone();
                     (
                         serde_json::json!({ "id": format!("d:{id}"), "message": view }),
@@ -915,7 +917,7 @@ fn plugin_message(
     kind: icebreak_plugin_api::event::EventKind,
     message: &Message,
 ) {
-    use crate::application::plugins::message_view;
+    use crate::discord_text::plugin_view::message_view;
     let room = plugin_room(discord, channels, &message.channel_id);
     let (view, own) = message_view(discord, &room, message);
     plugin_said(
@@ -939,7 +941,7 @@ fn plugin_said(
     own: bool,
     payload: serde_json::Value,
 ) {
-    use crate::application::plugins::{News, envelope};
+    use icebreak_plugin_types::{News, envelope};
     let envelope = envelope(
         kind,
         icebreak_plugin_api::event::Network::Discord,

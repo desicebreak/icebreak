@@ -44,7 +44,7 @@ test-fixtures = []
 # plugin reaches — a message, a member, a sticker, a sound — is a Discord type,
 # so a build with plugins and without Discord is not a build this repository
 # checks or ships.
-plugins = ["discord", "dep:icebreak-plugins", "dep:fjall", "dep:rmp-serde"]
+plugins = ["discord", "icebreak-plugin-types/plugins", "dep:icebreak-plugins", "dep:fjall", "dep:rmp-serde"]
 
 [dependencies]
 anyhow.workspace = true
@@ -105,6 +105,9 @@ icebreak-text = { path = "../icebreak-text" }
 # in every build, so that the code outside `plugins` needn't be gated to name
 # them.
 icebreak-plugin-api = { path = "../icebreak-plugin-api" }
+# What the chat protocol and the Discord text service name of the plugin
+# system; see `crates/icebreak-plugin-types`.
+icebreak-plugin-types = { path = "../icebreak-plugin-types" }
 # The plugin system's knowledge: manifests, the store, permissions and the
 # gate in front of them; see `crates/icebreak-plugins`.
 icebreak-plugins = { path = "../icebreak-plugins", optional = true }
