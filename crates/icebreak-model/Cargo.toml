@@ -14,12 +14,6 @@ workspace = true
 # crate on every `cargo test` for none.
 doctest = false
 
-[features]
-# The types Discord's payloads become, which the model names: activities, the
-# activity feed, apps' commands, permission bits and the pictures its cache keeps;
-# see docs/discord/README.md. No Discord crate is under this crate.
-discord = []
-
 # What the window shows and the networks fill in: rooms, servers, members,
 # messages, pictures, who is in a call. No commands and no events: those are
 # `icebreak-protocol`, which changes with every feature where this changes

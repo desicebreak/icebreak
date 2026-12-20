@@ -26,7 +26,7 @@ testing = ["icebreak-rune-kit/testing", "icebreak-rune-plugins-ui/testing"]
 icebreak-app-admin = { path = "../icebreak-app-admin", features = ["discord"] }
 icebreak-app-state = { path = "../icebreak-app-state", features = ["discord"] }
 icebreak-audio = { path = "../icebreak-audio", features = ["discord"] }
-icebreak-model = { path = "../icebreak-model", features = ["discord"] }
+icebreak-model = { path = "../icebreak-model" }
 icebreak-text = { path = "../icebreak-text" }
 # Every Rune line names the same URL and rev (Rune's README, "Depending on
 # Rune"); bump them together. The kit picks Rune's features by platform, and

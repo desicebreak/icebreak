@@ -28,8 +28,8 @@ icebreak-app-admin = { path = "../icebreak-app-admin", features = ["discord"] }
 icebreak-app-conversation = { path = "../icebreak-app-conversation", features = ["discord"] }
 icebreak-app-state = { path = "../icebreak-app-state", features = ["discord"] }
 icebreak-discord-proto = { path = "../icebreak-discord-proto" }
-icebreak-model = { path = "../icebreak-model", features = ["discord"] }
-icebreak-protocol = { path = "../icebreak-protocol", features = ["discord"] }
+icebreak-model = { path = "../icebreak-model" }
+icebreak-protocol = { path = "../icebreak-protocol" }
 icebreak-text = { path = "../icebreak-text" }
 # Every Rune line names the same URL and rev (Rune's README, "Depending on
 # Rune"); bump them together. The kit picks Rune's features by platform, and

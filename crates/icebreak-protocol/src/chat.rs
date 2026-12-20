@@ -6,19 +6,13 @@ use icebreak_model::{network::Network, voice};
 
 use icebreak_model::chat::*;
 
-/// The services Discord's client offers to link, and their names and
-/// colours; see `icebreak_discord_proto::connected_apps`.
-#[cfg(feature = "discord")]
-pub use icebreak_discord_proto::connected_apps::{
-    ADDABLE as ADDABLE_SERVICES, service_colour, service_name,
-};
-
 mod account;
 mod actions;
 mod apps;
 mod command;
 mod event;
 mod profile;
+mod services;
 mod settings;
 mod view;
 
@@ -50,6 +44,7 @@ pub use event::{
 pub use profile::{
     MemberChange, OwnProfile, PickedPicture, ProfileChange, ProfilePicture, RelationshipChange,
 };
+pub use services::{ADDABLE as ADDABLE_SERVICES, service_colour, service_name};
 pub use settings::{
     AuditChange, AuditEntry, AuditLog, AuditQuery, AuditUser, Ban, ChannelOverwrite, GuildSettings,
     JoinMethod, ListedMember, MfaMethod, OverwriteChange, RoleChange, RoleDetail, RoleManager,

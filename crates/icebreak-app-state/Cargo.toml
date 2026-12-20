@@ -21,7 +21,7 @@ doctest = false
 matrix = []
 # Discord's own types in the state: the snapshot the account's lists are made
 # from, and the names Discord's ids are shown by.
-discord = ["icebreak-audio/discord", "icebreak-model/discord", "icebreak-protocol/discord", "dep:icebreak-discord-api", "dep:icebreak-discord-proto", "dep:icebreak-discord-voice-net", "dep:icebreak-discord-text", "dep:icebreak-discord-voice", "dep:rand", "dep:base64"]
+discord = ["icebreak-audio/discord", "dep:icebreak-discord-api", "dep:icebreak-discord-proto", "dep:icebreak-discord-voice-net", "dep:icebreak-discord-text", "dep:icebreak-discord-voice", "dep:rand", "dep:base64"]
 # Sample states other crates' tests start from, and the sounds that open no
 # device.
 test-fixtures = ["icebreak-audio/test-fixtures"]

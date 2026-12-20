@@ -11,7 +11,15 @@ use serde::{Deserialize, Serialize};
 
 use serde_json::{Number, Value};
 
-use crate::permission;
+/// The bits of Discord's permissions a command is checked against, as
+/// `icebreak-discord-proto`'s `ready::permission` has them all.
+pub(crate) mod permission {
+    pub const ALL: u64 = u64::MAX;
+    pub const ADMINISTRATOR: u64 = 1 << 3;
+    pub const VIEW_CHANNEL: u64 = 1 << 10;
+    pub const SEND_MESSAGES: u64 = 1 << 11;
+    pub const SEND_MESSAGES_IN_THREADS: u64 = 1 << 38;
+}
 
 /// `CHAT_INPUT`: a command typed after `/`.
 pub const CHAT_INPUT: u8 = 1;

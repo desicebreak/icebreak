@@ -33,9 +33,9 @@ icebreak-discord-proto = { path = "../icebreak-discord-proto" }
 icebreak-discord-text = { path = "../icebreak-discord-text" }
 icebreak-discord-voice = { path = "../icebreak-discord-voice" }
 icebreak-media = { path = "../icebreak-media", features = ["discord"] }
-icebreak-model = { path = "../icebreak-model", features = ["discord"] }
+icebreak-model = { path = "../icebreak-model" }
 icebreak-plugins-ui = { path = "../icebreak-plugins-ui", optional = true }
-icebreak-protocol = { path = "../icebreak-protocol", features = ["discord"] }
+icebreak-protocol = { path = "../icebreak-protocol" }
 icebreak-text = { path = "../icebreak-text" }
 # Every Rune line names the same URL and rev (Rune's README, "Depending on
 # Rune"); bump them together.

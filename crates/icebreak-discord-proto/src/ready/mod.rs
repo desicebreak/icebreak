@@ -64,7 +64,7 @@ pub const NO_ACCESS: &str = "No Access";
 
 /// Discord's permission bits, as roles and channel overwrites carry them;
 /// see <https://docs.discord.food/topics/permissions>.
-pub use icebreak_model::permission;
+pub mod permission;
 
 use permission::{
     ADMINISTRATOR, CONNECT, MANAGE_THREADS, MENTION_EVERYONE, SEND_MESSAGES,

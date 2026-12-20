@@ -19,7 +19,7 @@ own layer or below it, with the exceptions listed under the table. `cargo tree
 |---|---|---|
 | Data | [`text`](../crates/icebreak-text) | the text the app reads and writes: Discord's and Matrix's Markdown, links and mentions, the clock and the translated strings, with the build step that compiles the catalogues |
 | | [`plugin-api`](../crates/icebreak-plugin-api) | the wire types the app and the plugin helper both build: frames, manifest, capabilities, limits; no workspace crate below it |
-| | [`model`](../crates/icebreak-model) | what the window shows and the networks fill in: rooms, servers, members, messages, pictures, the people in a call, the ids that name a network's rooms; with `discord`, the data types Discord's payloads become (activities, apps' commands, permission bits). It builds `native/picture.c`, libyuv's scaling and conversion |
+| | [`model`](../crates/icebreak-model) | what the window shows and the networks fill in: rooms, servers, members, messages, pictures, the people in a call, the ids that name a network's rooms, and the activities, feed entries and apps' commands every network's people can have. It builds `native/picture.c`, libyuv's scaling and conversion |
 | | [`discord-proto`](../crates/icebreak-discord-proto) | what Discord says: payload types and their reading from JSON, the HTTP client's setup, the gateway's WebSocket, and the account's `Snapshot` |
 | | [`plugin-types`](../crates/icebreak-plugin-types) | what the protocol and Discord's text service name of the plugin system (`MoreCall`, `Output`, `Note`, `News`, `envelope`), so neither names the plugin crates' modules; with `plugins` |
 | | [`protocol`](../crates/icebreak-protocol) | what the window and the networks say to each other: `Command` and `Event` with their payloads (`chat/`), the `Desktop` trait the window asks the desktop through, the keybinds both read, and the background runtime |
@@ -49,10 +49,9 @@ runs it, and each says what to do instead:
 
 - A data crate (`text`, `model`, `plugin-api`, `plugin-types`, `protocol`,
   `discord-proto`) depends on no app, core or window crate. The only service
-  crates one names are the ones its features need: `protocol` names
-  `discord-proto` for the services Discord offers to link, and `plugin-types` re-exports
-  from the plugin crates that define its types. `text`, `model` and
-  `discord-proto` name no service.
+  crates one names are the ones its features need: `plugin-types` re-exports
+  from the plugin crates that define its types. `text`, `model`, `protocol`
+  and `discord-proto` name no service.
 - A service crate (the Discord, plugin, audio, media, Matrix and themes crates
   and the helper) depends on no `icebreak-app-*`, `icebreak-core` or
   `icebreak-rune*` crate. Discord's text and voice crates build on the other

@@ -26,7 +26,7 @@ testing = ["icebreak-rune-kit/testing", "icebreak-rune-plugins-ui/testing", "ice
 icebreak-app-account = { path = "../icebreak-app-account", features = ["discord"] }
 icebreak-app-admin = { path = "../icebreak-app-admin", features = ["discord"] }
 icebreak-app-state = { path = "../icebreak-app-state", features = ["discord"] }
-icebreak-model = { path = "../icebreak-model", features = ["discord"] }
+icebreak-model = { path = "../icebreak-model" }
 icebreak-plugins-ui = { path = "../icebreak-plugins-ui", optional = true }
 icebreak-text = { path = "../icebreak-text" }
 # Every Rune line names the same URL and rev (Rune's README, "Depending on

@@ -40,7 +40,6 @@ pub use pictures::{
     Animation, AnimationFile, AnimationFormat, AnimationReader, DecodeFrames, FrameDecoder,
     MakePixels, Picture, PixelBuffer, Pixels, Storage, set_pixel_buffers,
 };
-#[cfg(feature = "discord")]
 pub use pictures::{Icon, IconSource};
 pub use profile::{
     EFFECT_PICTURE, EffectLayer, NameStyle, Nameplate, Profile, ProfileBadge, ProfileBadgeLevel,
@@ -93,17 +92,9 @@ pub const VIEW_AVATAR: &str = "#avatar-view";
 
 /// What someone is doing on Discord: a game, music, a stream or a Hang
 /// status, shared as the gateway parsed it.
-#[cfg(feature = "discord")]
 pub use crate::activity::{
     Activities, Activity, ActivityButton, Kind as ActivityKind, RichButtons,
 };
-
-/// Only Discord says what people are doing.
-#[cfg(not(feature = "discord"))]
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum Activity {}
-#[cfg(not(feature = "discord"))]
-pub type Activities = Arc<[Activity]>;
 
 /// Where a member list's members fall in a list sized to its full count,
 /// as Discord's client lays out a server channel's: a heading over each
@@ -121,23 +112,8 @@ pub struct MemberRows {
 }
 
 /// What the member list's Activity panel shows, from Discord's feed.
-#[cfg(feature = "discord")]
 pub use crate::activity_feed::{Entry as FeedEntry, Person as FeedPerson};
-
-/// Only Discord has a feed.
-#[cfg(not(feature = "discord"))]
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum FeedEntry {}
-#[cfg(not(feature = "discord"))]
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum FeedPerson {}
 
 /// The apps' commands a place offers, as Discord's command indexes list
 /// them; see [`crate::commands`].
-#[cfg(feature = "discord")]
 pub use crate::commands::CommandIndex;
-
-/// Only Discord has apps' commands.
-#[cfg(not(feature = "discord"))]
-#[derive(Clone, Debug, PartialEq)]
-pub enum CommandIndex {}
