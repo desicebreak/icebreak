@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use icebreak_app_state::{Action, Navigation, OverlayAction};
 use icebreak_model::chat::{CommandIndex, VoiceMessage};
-use icebreak_protocol::chat::{AccountEvent, AppsEvent, Event, RoomEvent};
+use icebreak_protocol::chat::{AppsEvent, Event, RoomEvent};
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::{press, preview};
@@ -22,27 +22,25 @@ fn in_discord_channel() -> (Runtime<Window>, String) {
     rt.state
         .client
         .app
-        .apply(Event::Account(AccountEvent::DiscordSnapshot(Arc::new(
-            Snapshot {
-                status: Status::Online,
-                user_id: Some("1".into()),
-                servers: vec![
-                    Server {
-                        id: "10".into(),
-                        name: "Test".into(),
-                        owner_id: Some("1".into()),
-                        text_channels: vec![Channel {
-                            id: "21".into(),
-                            name: "general".into(),
-                            ..Default::default()
-                        }],
+        .apply(icebreak_core::application::discord_view(Snapshot {
+            status: Status::Online,
+            user_id: Some("1".into()),
+            servers: vec![
+                Server {
+                    id: "10".into(),
+                    name: "Test".into(),
+                    owner_id: Some("1".into()),
+                    text_channels: vec![Channel {
+                        id: "21".into(),
+                        name: "general".into(),
                         ..Default::default()
-                    }
-                    .into(),
-                ],
-                ..Default::default()
-            },
-        ))));
+                    }],
+                    ..Default::default()
+                }
+                .into(),
+            ],
+            ..Default::default()
+        }));
     rt.state
         .client
         .app

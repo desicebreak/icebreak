@@ -58,7 +58,7 @@ fn collect(
         .filter(|r| r.category == discord::SPAM)
         .collect();
     let (mut incoming, mut sent, mut spam) = (Vec::new(), Vec::new(), Vec::new());
-    for req in &state.friend_requests {
+    for req in state.friend_requests.iter() {
         let room = msg_reqs
             .iter()
             .chain(&spam_rooms)

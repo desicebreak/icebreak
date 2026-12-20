@@ -438,8 +438,7 @@ impl Application {
 impl Application {
     #[cfg(feature = "discord")]
     pub fn server_name(&self, id: &str) -> String {
-        self.discord
-            .as_ref()
+        self.discord_snapshot()
             .and_then(|snapshot| snapshot.servers.iter().find(|server| server.id == id))
             .map(|server| server.name.clone())
             .unwrap_or_default()

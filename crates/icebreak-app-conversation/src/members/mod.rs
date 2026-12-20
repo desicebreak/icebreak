@@ -216,9 +216,9 @@ impl MembersQueries for Application {
             return Arc::default();
         };
         let known = self
-            .discord
-            .as_ref()
-            .and_then(|snapshot| snapshot.names.read().shared_roles(&server.id, user));
+            .state
+            .directory(Network::Discord)
+            .member_roles(place, user);
         known
             .or_else(|| (user == me).then(|| server.marks.roles.as_slice().into()))
             .or_else(|| self.state.person(user).map(|person| person.roles))
@@ -355,17 +355,11 @@ impl MembersActions for Application {
                 return vec![];
             }
             let guild = server.id.clone();
-            let (name, nickname) = match &self.discord {
-                Some(snapshot) => {
-                    let names = snapshot.names.read();
-                    let owned = |name: Option<&str>| name.map(str::to_owned);
-                    (
-                        owned(names.name(&guild, &user)),
-                        owned(names.nickname(&guild, &user)),
-                    )
-                }
-                None => (None, None),
-            };
+            let directory = self.state.directory(Network::Discord);
+            let (name, nickname) = (
+                directory.member_name(&place, &user),
+                directory.nickname(&place, &user),
+            );
             let name = name
                 .or_else(|| self.state.person(&user).map(|person| person.name))
                 .unwrap_or_else(|| "this member".into());

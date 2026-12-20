@@ -50,7 +50,7 @@ runs it, and each says what to do instead:
 - A data crate (`text`, `model`, `plugin-api`, `plugin-types`, `protocol`,
   `discord-proto`) depends on no app, core or window crate. The only service
   crates one names are the ones its features need: `protocol` names
-  `discord-api` for `AccountEvent::DiscordSnapshot`'s snapshot, and `plugin-types` re-exports
+  `discord-proto` for the services Discord offers to link, and `plugin-types` re-exports
   from the plugin crates that define its types. `text`, `model` and
   `discord-proto` name no service.
 - A service crate (the Discord, plugin, audio, media, Matrix and themes crates
@@ -128,10 +128,34 @@ friends and settings current from gateway events, `publisher.rs` sends out
 snapshots of it, and `member_lists/` keeps the member lists beside channels. The
 service publishes an `Arc<Snapshot>` (the type is in `icebreak-discord-proto`) on
 a watch channel; `crates/icebreak-discord-text/src/discord_text.rs` receives it
-and passes it on as `AccountEvent::DiscordSnapshot`, which `show_snapshot` in
-`crates/icebreak-core/src/application/discord_account/snapshot.rs` applies.
-`discord.rs` in the text crate turns a snapshot into rooms and servers, making
-again only those that changed. `ids.rs` in `icebreak-model` holds the room,
+and makes it the account's view, which it sends as `AccountEvent::View`.
+
+An account's view (`AccountView`, `icebreak-protocol`'s `chat/view.rs`) is
+what every network publishes of an account: its status, its own name and
+picture, its rooms and servers, its friends, blocked and ignored people,
+Favorites and the rest of what the window lists. The network builds it on
+its own task, off the UI thread, and shares every list that didn't change
+with the view before, so the app compares lists by address. Discord's
+`discord/view.rs` builds one per snapshot: its `Index` (`discord/index.rs`)
+turns a snapshot into rooms and servers, making again only those that
+changed, and lists the channels hidden from the account as
+`AccountCommand::ShowHiddenChannels` last said. Matrix sends one as it signs
+in and as its room list changes. The rare questions about people and
+places, such as a member's roles or whether someone is a bot, go to the
+view's `Directory` (`icebreak-model`'s `directory.rs`), which Discord's
+snapshot itself answers, so publishing it copies nothing. Code that still
+reads Discord's own types reaches the snapshot through
+`Application::discord_snapshot` until those types move into the Discord
+crates.
+
+`AppState::views` holds each account's last view. `show_view` in
+`crates/icebreak-core/src/application/account_view.rs` applies a new one:
+`AppState::show_discord_view` (`icebreak-app-state`'s
+`state/account_view.rs`) takes what it says of the account where it
+changed, `show_lists` merges every account's rooms and servers, a call that
+started ringing notifies, and `discord_account/view.rs` asks for what a
+Discord view calls for after, such as unread marks and pictures fetched
+ahead. `ids.rs` in `icebreak-model` holds the room,
 server and sender id helpers (`room_id`, `parse_room`, `DM_GUILD`…) that the
 other modules share; `discord.rs` re-exports them.
 

@@ -188,13 +188,11 @@ fn linking_opens_discords_sign_in_page_and_waits_for_the_account() {
 
     // Discord says the links changed: the open page lists them again, and
     // the note goes once the account is there.
-    let effects = app.apply(Event::Account(AccountEvent::DiscordSnapshot(Arc::new(
-        Snapshot {
-            status: Status::Online,
-            connections_changed: 1,
-            ..Default::default()
-        },
-    ))));
+    let effects = app.apply(discord_event(Snapshot {
+        status: Status::Online,
+        connections_changed: 1,
+        ..Default::default()
+    }));
     assert!(
         backend(&effects)
             .iter()
@@ -218,13 +216,11 @@ fn linking_opens_discords_sign_in_page_and_waits_for_the_account() {
 #[test]
 fn a_closed_page_loads_nothing_when_the_links_change() {
     let mut app = new_application();
-    let effects = app.apply(Event::Account(AccountEvent::DiscordSnapshot(Arc::new(
-        Snapshot {
-            status: Status::Online,
-            connections_changed: 3,
-            ..Default::default()
-        },
-    ))));
+    let effects = app.apply(discord_event(Snapshot {
+        status: Status::Online,
+        connections_changed: 3,
+        ..Default::default()
+    }));
     assert!(
         !backend(&effects)
             .iter()

@@ -189,6 +189,13 @@ impl Application {
         } else {
             "Connecting to Discord...".into()
         });
-        vec![Effect::Start(start)]
+        let mut effects = vec![Effect::Start(start)];
+        // The network lists its rooms by the preference from its start.
+        if self.state.show_hidden_channels {
+            effects.push(Effect::Backend(Command::Account(
+                AccountCommand::ShowHiddenChannels(true),
+            )));
+        }
+        effects
     }
 }

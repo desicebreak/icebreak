@@ -14,5 +14,6 @@ mod allowed;
 mod dm_lists;
 mod picture_loads;
 mod room_lists;
+mod views;
 
 use room_lists::marked;

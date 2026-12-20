@@ -2,11 +2,12 @@
 
 use super::*;
 use icebreak_model::chat::{
-    Activities, Blocked, CustomStatus, FavoriteGif, Friend, FriendRequest, Playing, ServerPreview,
-    Staged, TagServerAnswer, Topic, UnreadPage, Video, VoicePlayback, VoiceRegion, VoiceTuning,
+    Activities, Blocked, ChannelFavorite, CustomStatus, FavoriteGif, Friend, FriendRequest,
+    Playing, ServerPreview, Staged, TagServerAnswer, Topic, UnreadPage, Video, VoicePlayback,
+    VoiceRegion, VoiceTuning,
 };
 use icebreak_model::voice::{SoundGroup, State};
-use icebreak_protocol::chat::DiscordAccount;
+use icebreak_protocol::chat::{AccountView, DiscordAccount};
 
 #[derive(Default)]
 pub struct AppState {
@@ -37,12 +38,12 @@ pub struct AppState {
     /// Its friends, by user id, and friend requests waiting for an answer.
     pub discord_friends: Arc<[String]>,
     /// Those it blocked, by name, and those it ignores, by user id and by name.
-    pub discord_blocked: Vec<Blocked>,
+    pub discord_blocked: Arc<[Blocked]>,
     pub discord_ignored: Arc<[String]>,
-    pub discord_ignored_list: Vec<Blocked>,
-    /// Who is who, as the Discord service knows them.
-    #[cfg(feature = "discord")]
-    pub discord_names: Option<icebreak_discord_api::service::SharedNames>,
+    pub discord_ignored_list: Arc<[Blocked]>,
+    /// What each signed-in account looks like now, as its network last
+    /// published it, Matrix's first; see [`Self::view`].
+    pub views: Vec<Arc<AccountView>>,
     /// DMs pinned to the top of the DM list on this device, by room id, the
     /// first pinned first.
     pub pinned: Vec<String>,
@@ -88,8 +89,8 @@ pub struct AppState {
     /// first one's prompt showing.
     pub mfa: Vec<MfaPrompt>,
     /// The same friends by name, as the friends list shows them.
-    pub friends: Vec<Friend>,
-    pub friend_requests: Vec<FriendRequest>,
+    pub friends: Arc<[Friend]>,
+    pub friend_requests: Arc<[FriendRequest]>,
     /// The Discord account's custom status, while it lasts.
     pub custom_status: Option<CustomStatus>,
     /// Whether the Discord account shares the game it plays, and the game
@@ -105,7 +106,7 @@ pub struct AppState {
     /// The Discord account's join sounds: each one's server, none for
     /// every server without its own, then its sound's id and its sound's
     /// own server.
-    pub join_sounds: Vec<JoinSound>,
+    pub join_sounds: Arc<[JoinSound]>,
     /// Every sound a join sound may be, once Settings asked for them.
     pub sound_catalog: Option<Arc<[SoundGroup]>>,
     /// A Discord account is linked on this device, whether or not it's
@@ -364,7 +365,7 @@ pub struct AppState {
     /// them.
     pub people_changes: u64,
     pub navigation: Navigation,
-    pub channel_favorites: Vec<ChannelFavorite>,
+    pub channel_favorites: Arc<[ChannelFavorite]>,
     pub favorites_visible: bool,
     /// Favorites muted as a whole: their tile shows mentions but no unread mark.
     pub favorites_muted: bool,

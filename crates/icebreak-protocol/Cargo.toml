@@ -16,7 +16,7 @@ doctest = false
 
 [features]
 # Discord's own types, which some commands and events carry.
-discord = ["icebreak-model/discord", "dep:icebreak-discord-api", "dep:icebreak-discord-proto"]
+discord = ["icebreak-model/discord", "dep:icebreak-discord-proto"]
 # The plugin system's calls, drawings and news, which `Command` and `Event`
 # carry for it.
 plugins = ["discord", "icebreak-plugin-types/plugins"]
@@ -28,7 +28,6 @@ plugins = ["discord", "icebreak-plugin-types/plugins"]
 [dependencies]
 icebreak-model = { path = "../icebreak-model" }
 icebreak-plugin-types = { path = "../icebreak-plugin-types" }
-icebreak-discord-api = { path = "../icebreak-discord-api", optional = true }
 icebreak-discord-proto = { path = "../icebreak-discord-proto", optional = true }
 icebreak-plugin-api = { path = "../icebreak-plugin-api" }
 serde.workspace = true

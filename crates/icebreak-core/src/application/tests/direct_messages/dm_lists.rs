@@ -55,10 +55,10 @@ fn new_dms_find_people_on_both_networks_and_open_once_listed() {
     assert_eq!(app.state.selected.as_deref(), Some("dm"));
     let mut rooms = owned(&app.state.rooms);
     rooms.push(preview_room("!sam", "Sam", true, 2));
-    let effects = app.apply(Event::Account(AccountEvent::Rooms(RoomIndex {
+    let effects = app.apply(matrix_index(RoomIndex {
         rooms,
         servers: owned(&app.state.servers),
-    })));
+    }));
     assert_eq!(app.state.selected.as_deref(), Some("!sam"));
     assert!(
         effects

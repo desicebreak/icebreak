@@ -454,14 +454,9 @@ impl ProfileEditorActions for Application {
 
 impl ProfileEditorHelpers for Application {
     fn premium_type(&self) -> u8 {
-        #[cfg(feature = "discord")]
-        if let Some(account) = self
-            .discord
-            .as_ref()
-            .and_then(|snapshot| snapshot.account.as_ref())
-        {
-            return account.premium_type;
-        }
-        0
+        self.state
+            .view(Network::Discord)
+            .and_then(|view| view.account.as_ref())
+            .map_or(0, |account| account.premium)
     }
 }

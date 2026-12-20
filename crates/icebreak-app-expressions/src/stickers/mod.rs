@@ -199,6 +199,8 @@ impl StickersActions for Application {
         )
     )]
     fn prefetch_stickers(&mut self) -> Vec<Effect> {
+        #[cfg(feature = "discord")]
+        let view = self.state.view(Network::Discord).cloned();
         let picker = &mut self.state.stickers;
         let mut wanted = vec![];
         for pack in &picker.packs {
@@ -208,7 +210,11 @@ impl StickersActions for Application {
         }
         // Each server's list once, and again once it changed.
         #[cfg(feature = "discord")]
-        for server in self.discord.iter().flat_map(|snapshot| &snapshot.servers) {
+        for server in (view.as_deref())
+            .and_then(icebreak_app_state::discord_snapshot)
+            .into_iter()
+            .flat_map(|snapshot| &snapshot.servers)
+        {
             let fetched = picker.prefetched_servers.get(&server.id);
             if fetched.is_some_and(|fetched| Arc::ptr_eq(fetched, &server.stickers)) {
                 continue;
@@ -396,7 +402,7 @@ impl StickersActions for Application {
 
     fn favorite_sticker(&mut self, id: String) -> Vec<Effect> {
         #[cfg(feature = "discord")]
-        let account = !self.state.preview && self.discord.is_some();
+        let account = !self.state.preview && self.discord_snapshot().is_some();
         #[cfg(not(feature = "discord"))]
         let account = false;
         let picker = &mut self.state.stickers;
@@ -486,7 +492,7 @@ impl StickersActions for Application {
 impl StickersHelpers for Application {
     #[cfg(feature = "discord")]
     fn snapshot_stickers(&self) -> Vec<(String, String, Vec<Sticker>)> {
-        let Some(snapshot) = &self.discord else {
+        let Some(snapshot) = self.discord_snapshot() else {
             return vec![];
         };
         snapshot
@@ -522,7 +528,7 @@ impl StickersHelpers for Application {
 
     #[cfg(feature = "discord")]
     fn snapshot_unavailable_stickers(&self) -> HashSet<String> {
-        match &self.discord {
+        match self.discord_snapshot() {
             Some(snapshot) if self.state.stickers.unlocked => snapshot
                 .servers
                 .iter()

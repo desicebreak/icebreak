@@ -19,10 +19,7 @@ fn the_requests_screen_stands_in_for_a_conversation() {
     // The lists changing doesn't pick a conversation over it.
     let rooms = owned(&app.state.rooms);
     let servers = owned(&app.state.servers);
-    app.apply(Event::Account(AccountEvent::Rooms(RoomIndex {
-        rooms,
-        servers,
-    })));
+    app.apply(matrix_index(RoomIndex { rooms, servers }));
     assert_eq!(app.state.dm_screen, Some(DmScreen::Requests));
     assert_eq!(app.state.selected, None);
     // The friends list takes its place, with no conversation to close.
@@ -60,7 +57,7 @@ fn locked_channels_show_without_asking_for_their_messages() {
         trusted: true,
         storage: "test",
     }));
-    app.apply(Event::Account(AccountEvent::Rooms(RoomIndex {
+    app.apply(matrix_index(RoomIndex {
         rooms: vec![
             preview_room("general", "general", false, 3),
             ChatRoom {
@@ -82,7 +79,7 @@ fn locked_channels_show_without_asking_for_their_messages() {
             pinned: Vec::new(),
             ..Default::default()
         }],
-    })));
+    }));
     app.dispatch(Action::Overlay(OverlayAction::Navigate(
         Navigation::Server("friends".into()),
     )));
@@ -263,16 +260,13 @@ fn room_membership_loss_moves_selection_and_server_loss_returns_to_dms() {
         .map(|room| (**room).clone())
         .collect();
     let servers = owned(&app.state.servers);
-    app.apply(Event::Account(AccountEvent::Rooms(RoomIndex {
-        rooms,
-        servers,
-    })));
+    app.apply(matrix_index(RoomIndex { rooms, servers }));
     assert_eq!(app.state.selected.as_deref(), Some("general"));
     let rooms = owned(&app.state.rooms);
-    app.apply(Event::Account(AccountEvent::Rooms(RoomIndex {
+    app.apply(matrix_index(RoomIndex {
         rooms,
         servers: vec![],
-    })));
+    }));
     assert_eq!(app.state.navigation, Navigation::DirectMessages);
     assert_eq!(app.state.selected.as_deref(), Some("dm"));
 }
@@ -346,7 +340,14 @@ fn discord_channels_join_unless_locked_and_hidden_ones_show_on_request() {
             .any(|room| room.id == "discord:10:12")
     );
 
-    app.dispatch(Action::ShowHiddenChannels(true));
+    // The preference goes to the session, which lists the channels again.
+    assert!(matches!(
+        app.dispatch(Action::ShowHiddenChannels(true)).as_slice(),
+        [Effect::Backend(Command::Account(
+            AccountCommand::ShowHiddenChannels(true)
+        ))]
+    ));
+    app.apply(crate::application::discord_hidden(true).expect("a view listing them"));
     assert!(
         app.state
             .rooms

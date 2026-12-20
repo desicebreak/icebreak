@@ -17,6 +17,7 @@ pub mod capability;
 pub mod chat;
 #[cfg(feature = "discord")]
 pub mod commands;
+pub mod directory;
 pub mod emoji;
 pub mod frames;
 pub mod ids;

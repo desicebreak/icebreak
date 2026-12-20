@@ -112,17 +112,9 @@ impl ServerQueries for Application {
             return server.owner_id.clone();
         }
         // A group DM's creator, whom its member list crowns, as Discord's does.
-        #[cfg(feature = "discord")]
-        if let Some((_, Some(channel))) = ids::split_place(place)
-            && let Some(snapshot) = self.discord.as_ref()
-        {
-            return snapshot
-                .conversations
-                .iter()
-                .find(|conversation| conversation.id == channel && conversation.group)
-                .and_then(|conversation| conversation.owner.clone());
+        if let Some(view) = self.state.view(Network::of(place)) {
+            return view.directory.group_owner(place);
         }
-        let _ = place;
         None
     }
 
@@ -311,22 +303,10 @@ impl ServerQueries for Application {
     }
 
     fn thread_state(&self, room: &str) -> Option<(bool, bool)> {
-        #[cfg(feature = "discord")]
-        {
-            let (guild, channel) = ids::split_room(room)?;
-            let snapshot = self.discord.as_ref()?;
-            let server = snapshot.servers.iter().find(|server| server.id == guild)?;
-            server
-                .channel(channel)?
-                .thread
-                .as_ref()
-                .map(|thread| (thread.joined, thread.archived))
-        }
-        #[cfg(not(feature = "discord"))]
-        {
-            let _ = room;
-            None
-        }
+        self.state
+            .view(Network::of(room))?
+            .directory
+            .thread_state(room)
     }
 
     fn unread_in_category(&self, id: &str) -> Vec<String> {

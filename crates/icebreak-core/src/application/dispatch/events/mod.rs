@@ -50,7 +50,7 @@ impl ApplierActions for Application {
             | Event::Apps(AppsEvent::AutocompleteChoices { .. })
             | Event::Voice(..)
             | Event::Account(AccountEvent::Connected { .. })
-            | Event::Account(AccountEvent::Rooms(..))
+            | Event::Account(AccountEvent::View(..))
             | Event::Media(MediaEvent::Image { .. })
             | Event::Media(MediaEvent::Picture { .. })
             | Event::Media(MediaEvent::Video(..))
@@ -203,8 +203,6 @@ impl ApplierActions for Application {
             Event::Plugin(PluginEvent::Slot(..)) => self.events_session(event),
             #[cfg(feature = "plugins")]
             Event::Plugin(PluginEvent::Presence { .. }) => self.events_session(event),
-            #[cfg(feature = "discord")]
-            Event::Account(AccountEvent::DiscordSnapshot(..)) => self.events_session(event),
             #[cfg(feature = "plugins")]
             Event::Plugin(PluginEvent::News(..)) => self.events_messages(event),
             #[cfg(feature = "plugins")]

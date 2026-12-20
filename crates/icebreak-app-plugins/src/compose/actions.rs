@@ -192,7 +192,7 @@ impl PluginsComposeActions for Application {
             return none();
         }
         #[cfg(feature = "discord")]
-        if let Some(snapshot) = &self.discord {
+        if let Some(snapshot) = self.discord_snapshot() {
             let usable = self.emoji_rule(Some(room));
             let here = ids::split_room(room).map(|(guild, _)| guild);
             let mut servers: Vec<_> = snapshot.servers.iter().collect();

@@ -6,44 +6,47 @@ use icebreak_model::chat::{Card, CardRow};
 fn message_and_modal_channel_selects_only_offer_allowed_types() {
     use icebreak_discord_api::service::Snapshot;
     use icebreak_discord_proto::ready::{Category, Channel, Server};
-    let mut app = Application {
-        discord: Some(Arc::new(Snapshot {
-            user_id: Some("me".into()),
-            servers: vec![
-                Arc::new(Server {
-                    id: "10".into(),
-                    owner_id: Some("me".into()),
-                    categories: Arc::new(HashMap::from([(
-                        "4".into(),
-                        Category {
-                            name: "Projects".into(),
-                            ..Default::default()
-                        },
-                    )])),
-                    text_channels: [0, 5, 15, 16]
-                        .into_iter()
-                        .map(|kind| Channel {
-                            id: kind.to_string(),
-                            channel_type: Some(kind),
-                            ..Default::default()
-                        })
-                        .collect(),
-                    voice_channels: [2, 13]
-                        .into_iter()
-                        .map(|kind| Channel {
-                            id: kind.to_string(),
-                            channel_type: Some(kind),
-                            ..Default::default()
-                        })
-                        .collect(),
-                    ..Default::default()
-                })
-                .into(),
-            ],
-            ..Default::default()
-        })),
+    let snapshot = Arc::new(Snapshot {
+        user_id: Some("me".into()),
+        servers: vec![
+            Arc::new(Server {
+                id: "10".into(),
+                owner_id: Some("me".into()),
+                categories: Arc::new(HashMap::from([(
+                    "4".into(),
+                    Category {
+                        name: "Projects".into(),
+                        ..Default::default()
+                    },
+                )])),
+                text_channels: [0, 5, 15, 16]
+                    .into_iter()
+                    .map(|kind| Channel {
+                        id: kind.to_string(),
+                        channel_type: Some(kind),
+                        ..Default::default()
+                    })
+                    .collect(),
+                voice_channels: [2, 13]
+                    .into_iter()
+                    .map(|kind| Channel {
+                        id: kind.to_string(),
+                        channel_type: Some(kind),
+                        ..Default::default()
+                    })
+                    .collect(),
+                ..Default::default()
+            })
+            .into(),
+        ],
         ..Default::default()
-    };
+    });
+    let mut app = Application::default();
+    app.state
+        .keep_view(Arc::new(icebreak_protocol::chat::AccountView {
+            directory: snapshot,
+            ..icebreak_protocol::chat::AccountView::new(Network::Discord)
+        }));
     app.state.rooms = [0, 2, 5, 13, 15, 16]
         .into_iter()
         .map(|kind| {

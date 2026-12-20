@@ -106,7 +106,9 @@ async fn start(
         sender,
     ));
     let trusted = receive(&mut events, |event| match event {
-        Event::Account(AccountEvent::Connected { trusted, .. }) => Some(trusted),
+        Event::Account(AccountEvent::View(view)) => {
+            view.signed_in.as_ref().map(|signed_in| signed_in.trusted)
+        }
         Event::Error(error) => panic!("{error}"),
         _ => None,
     })
@@ -284,7 +286,7 @@ fn encrypted_chat_restore_send_retry_and_security_gates() {
         drop(client);
         let (commands, mut events, actor) = start(&root.path().join("first")).await;
         receive(&mut events, |event| match event {
-            Event::Account(AccountEvent::Rooms(index))
+            Event::Account(AccountEvent::View(index))
                 if index.rooms.iter().any(|room| room.id == encrypted.as_str()) =>
             {
                 Some(())
@@ -306,7 +308,7 @@ fn encrypted_chat_restore_send_retry_and_security_gates() {
             .await
             .unwrap();
         receive(&mut events, |event| match event {
-            Event::Account(AccountEvent::Rooms(index))
+            Event::Account(AccountEvent::View(index))
                 if index.servers.iter().any(|server| {
                     server.id == second_server.as_str() && server.channels.is_empty()
                 }) =>
@@ -495,7 +497,7 @@ fn opening_a_room_shows_messages_missed_while_it_was_closed() {
                 .unwrap();
         }
         receive(&mut events, |event| match event {
-            Event::Account(AccountEvent::Rooms(index))
+            Event::Account(AccountEvent::View(index))
                 if index
                     .rooms
                     .iter()
@@ -529,7 +531,7 @@ fn opening_a_room_shows_messages_missed_while_it_was_closed() {
         );
         // Showing the room reads it.
         receive(&mut events, |event| match event {
-            Event::Account(AccountEvent::Rooms(index))
+            Event::Account(AccountEvent::View(index))
                 if index
                     .rooms
                     .iter()

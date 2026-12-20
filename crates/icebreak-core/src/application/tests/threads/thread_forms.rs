@@ -229,12 +229,12 @@ fn a_thread_starts_from_discords_new_thread_form() {
         for channel in std::sync::Arc::make_mut(&mut server.threads) {
             channel.thread.as_mut().unwrap().joined = true;
         }
-        Event::Account(AccountEvent::DiscordSnapshot(Arc::new(Snapshot {
+        discord_event(Snapshot {
             status: Status::Online,
             user_id: Some("1".into()),
             servers: vec![MarkedServer::from(server)],
             ..Default::default()
-        })))
+        })
     };
     let mut app = new_application();
     app.apply(server(vec![]));

@@ -10,6 +10,7 @@ pub mod plugins;
 pub mod startup;
 pub mod state;
 pub mod timestamps;
+pub mod view_builder;
 pub use state::*;
 
 /// Everything an area's behaviour names: the state, the action and effect types and the

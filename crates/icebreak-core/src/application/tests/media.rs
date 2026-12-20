@@ -497,14 +497,12 @@ fn voice_recording_starts_tracks_progress_cancels_and_sends() {
     }))
     .unwrap();
     let mut app = new_application();
-    app.apply(Event::Account(AccountEvent::DiscordSnapshot(Arc::new(
-        Snapshot {
-            status: Status::Online,
-            user_id: Some("1".into()),
-            servers: vec![MarkedServer::from(server)],
-            ..Default::default()
-        },
-    ))));
+    app.apply(discord_event(Snapshot {
+        status: Status::Online,
+        user_id: Some("1".into()),
+        servers: vec![MarkedServer::from(server)],
+        ..Default::default()
+    }));
     app.dispatch(Action::Overlay(OverlayAction::Navigate(
         Navigation::Server("discord:10".into()),
     )));

@@ -66,6 +66,10 @@ pub async fn run(
         Ok(discord) => (discord, None),
         Err(error) => (None, Some(discord_failed(&error))),
     };
+    // Whether the Discord account lists the channels hidden from it, as
+    // the app's preference says.
+    #[cfg(feature = "discord")]
+    let mut show_hidden = false;
     // Voice reaches Discord through this, so linking and unlinking reach it too.
     #[cfg(feature = "discord")]
     let linked = tokio::sync::watch::Sender::new(
@@ -169,10 +173,25 @@ pub async fn run(
                 }
                 #[cfg(feature = "discord")]
                 Route::Discord => match command {
+                    // The preference outlives the account: the next one connected
+                    // lists by it too.
+                    Command::Account(AccountCommand::ShowHiddenChannels(show)) => {
+                        show_hidden = show;
+                        if let Some(discord) = discord.as_mut() {
+                            discord.command(command, &events);
+                        }
+                    }
                     Command::Account(AccountCommand::Start) => {
                         // Linking saved the login and made it the active one.
                         let replacing = discord.is_some();
-                        connect_discord(&mut discord, &mut discord_error, &linked, &voice, &events);
+                        connect_discord(
+                            &mut discord,
+                            &mut discord_error,
+                            &linked,
+                            &voice,
+                            &events,
+                            show_hidden,
+                        );
                         if replacing {
                             let _ = events.send(Event::Account(AccountEvent::Switched));
                         }
@@ -187,6 +206,7 @@ pub async fn run(
                                     &linked,
                                     &voice,
                                     &events,
+                                    show_hidden,
                                 );
                                 let _ = events.send(Event::Account(AccountEvent::Switched));
                             }
@@ -216,6 +236,7 @@ pub async fn run(
                                         &linked,
                                         &voice,
                                         &events,
+                                        show_hidden,
                                     );
                                     let _ = events.send(Event::Account(AccountEvent::Switched));
                                 }
@@ -295,6 +316,7 @@ pub async fn run(
                                         &linked,
                                         &voice,
                                         &events,
+                                        show_hidden,
                                     );
                                     let _ = events.send(Event::Account(AccountEvent::Switched));
                                     send_discord_accounts(&events);
@@ -352,12 +374,18 @@ fn connect_discord(
     linked: &tokio::sync::watch::Sender<Option<icebreak_discord_api::service::Discord>>,
     voice: &Controller,
     events: &UnboundedSender<Event>,
+    show_hidden: bool,
 ) {
     stop_discord(discord, linked, voice, false);
     let started = icebreak_discord_text::discord_text::Chat::start()
         .and_then(|started| started.ok_or_else(|| anyhow::anyhow!("its login wasn't saved")));
     match started {
         Ok(started) => {
+            let mut started = started;
+            started.command(
+                Command::Account(AccountCommand::ShowHiddenChannels(show_hidden)),
+                events,
+            );
             *discord = Some(started);
             *discord_error = None;
         }

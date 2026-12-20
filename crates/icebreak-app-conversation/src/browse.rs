@@ -153,7 +153,7 @@ impl BrowseHelpers for Application {
                 return None;
             };
             let settings = &known.marks.notifications;
-            let names = self.discord.as_ref()?.names.read();
+            let names = self.discord_snapshot()?.names.read();
             // Show All Channels on with none followed: Discord's client
             // shows every box ticked, as turning it off would follow them.
             let all = !settings.follows_only() && !settings.follows_any();

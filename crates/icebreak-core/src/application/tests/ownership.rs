@@ -18,7 +18,7 @@ fn owned(mfa: bool, email: bool) -> Application {
 
 fn account(app: &mut Application, mfa: bool, email: bool) {
     let mut snapshot =
-        icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap());
+        icebreak_discord_api::service::Snapshot::clone(app.discord_snapshot().unwrap());
     snapshot.account = Some(icebreak_discord_api::service::Account {
         username: String::new(),
         name: "Alice".into(),

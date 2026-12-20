@@ -19,10 +19,10 @@ fn a_folder_marks_its_servers_read() {
         folder: Some(folder),
         ..servers[0].clone()
     });
-    app.apply(Event::Account(AccountEvent::Rooms(RoomIndex {
+    app.apply(matrix_index(RoomIndex {
         rooms: rooms.clone(),
         servers: servers.clone(),
-    })));
+    }));
     // Offered, greyed in the menu as Discord's is, and marking nothing.
     assert_eq!(
         app.state.menu_choices("discord-folder:7"),
@@ -44,10 +44,7 @@ fn a_folder_marks_its_servers_read() {
     for (id, unread) in [("general", 4), ("standup", 1)] {
         rooms.iter_mut().find(|room| room.id == id).unwrap().unread = unread;
     }
-    app.apply(Event::Account(AccountEvent::Rooms(RoomIndex {
-        rooms,
-        servers,
-    })));
+    app.apply(matrix_index(RoomIndex { rooms, servers }));
     assert!(app.state.folder_unread("discord-folder:7"));
     let marked: Vec<String> = app
         .dispatch(Action::MarkRead("discord-folder:7".into()))
@@ -81,10 +78,10 @@ fn a_folder_changes_its_servers_notifications_in_one_command() {
         ..servers[0].clone()
     });
     let first = servers[0].id.clone();
-    app.apply(Event::Account(AccountEvent::Rooms(RoomIndex {
+    app.apply(matrix_index(RoomIndex {
         rooms: owned(&app.state.rooms),
         servers,
-    })));
+    }));
     let change = NotificationChange::Mute(Muting::Minutes(15));
     let ask = |app: &mut Application| {
         app.dispatch(Action::Place(PlaceAction::ChangeNotifications {
@@ -128,10 +125,7 @@ fn menus_offer_what_fits_their_conversation_or_server() {
         .unwrap()
         .mentions = 1;
     let servers = owned(&app.state.servers);
-    app.apply(Event::Account(AccountEvent::Rooms(RoomIndex {
-        rooms,
-        servers,
-    })));
+    app.apply(matrix_index(RoomIndex { rooms, servers }));
     assert_eq!(
         app.state.menu_choices("dm"),
         [Profile, Pin, CopyLink, CopyId]

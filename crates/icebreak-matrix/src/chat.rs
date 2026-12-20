@@ -59,14 +59,16 @@ use icebreak_model::{
     chat::{
         Attachment, ChatMember, ChatMessage, ChatRoom, ChatServer, Contact, Delivery,
         MAX_MESSAGE_BYTES, MAX_PREVIEW_DOWNLOAD_BYTES, Picture, Placement, Reaction, Reactor,
-        Reacts, Reply, Role, RoomIndex, notification_text, plain_snippet, sort_members,
+        Reacts, Reply, Role, RoomIndex, notification_text, plain_snippet, share_slice,
+        sort_members,
     },
     network::Network,
     voice,
 };
 use icebreak_protocol::chat::{
-    AccountCommand, AccountEvent, Command, Direction, Event, ForwardFailure, History, MediaCommand,
-    MediaEvent, Notification, PeopleCommand, PeopleEvent, RoomCommand, RoomEvent, Start,
+    AccountCommand, AccountEvent, AccountView, Command, Connection, Direction, Event,
+    ForwardFailure, History, MediaCommand, MediaEvent, Notification, PeopleCommand, PeopleEvent,
+    RoomCommand, RoomEvent, SignedIn, Start, ViewChanges,
 };
 
 use crate::{
@@ -232,6 +234,8 @@ pub struct Matrix {
     restart_sync: bool,
     stale_voice_checked: bool,
     powers: Powers,
+    /// What the account looks like now, as last sent.
+    view: Arc<AccountView>,
 }
 
 mod attachments;

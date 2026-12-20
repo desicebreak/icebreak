@@ -45,6 +45,7 @@ mod pictures;
 mod rooms;
 mod threads;
 mod turns;
+mod view;
 
 pub use index::{Index, index, presence, server_tag};
 use index::{in_voice, voice_person, voice_started};
@@ -59,6 +60,7 @@ pub use threads::{
 };
 use threads::{one_line, read_item};
 use turns::{Backoff, Turn, Turns, locked};
+pub use view::Views;
 
 /// Discord channels kept after closing, so going back to one shows it at
 /// once, and of each, the newest messages kept. Decoded previews use one

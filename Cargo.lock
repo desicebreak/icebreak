@@ -4631,7 +4631,6 @@ dependencies = [
 name = "icebreak-protocol"
 version = "0.1.0"
 dependencies = [
- "icebreak-discord-api",
  "icebreak-discord-proto",
  "icebreak-model",
  "icebreak-plugin-api",

@@ -151,25 +151,17 @@ impl ServerSettingsOwnershipActions for Application {
 
 impl ServerSettingsOwnershipHelpers for Application {
     fn own_mfa(&self) -> bool {
-        #[cfg(feature = "discord")]
-        return self
-            .discord
-            .as_ref()
-            .and_then(|snapshot| snapshot.account.as_ref())
-            .is_some_and(|account| account.mfa_enabled);
-        #[cfg(not(feature = "discord"))]
-        false
+        self.state
+            .view(Network::Discord)
+            .and_then(|view| view.account.as_ref())
+            .is_some_and(|account| account.mfa)
     }
 
     fn own_email(&self) -> bool {
-        #[cfg(feature = "discord")]
-        return self
-            .discord
-            .as_ref()
-            .and_then(|snapshot| snapshot.account.as_ref())
-            .is_some_and(|account| account.has_email);
-        #[cfg(not(feature = "discord"))]
-        false
+        self.state
+            .view(Network::Discord)
+            .and_then(|view| view.account.as_ref())
+            .is_some_and(|account| account.email)
     }
 
     fn ask_delete(&mut self, server: String) -> Vec<Effect> {

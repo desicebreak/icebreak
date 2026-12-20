@@ -3,17 +3,19 @@
 //! hook tables' `install`. The state is `icebreak-app-state` and the areas are the
 //! `icebreak-app-*` crates; see `docs/architecture.md`.
 
+mod account_view;
 pub mod discord_account;
 mod dispatch;
 pub use dispatch::{install, new_application};
 #[cfg(all(feature = "discord", any(test, feature = "test-fixtures")))]
 mod member_fixture;
 #[cfg(all(feature = "discord", any(test, feature = "test-fixtures")))]
-pub use member_fixture::{member_server, with_clubs};
+pub use member_fixture::{discord_hidden, discord_view, member_server, with_clubs};
 
 /// The traits this crate defines on `Application`: the linked Discord account's methods and
 /// the dispatcher's. The areas' traits come from their crates' preludes.
 pub(crate) mod prelude {
+    pub use super::account_view::AccountViews;
     pub use super::discord_account::traits::*;
     pub use super::dispatch::*;
 }

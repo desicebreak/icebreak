@@ -206,14 +206,14 @@ impl Indexed {
 
 impl Index {
     /// The DMs, then each server's rooms, as listed from the last snapshot.
-    pub fn rooms(&self) -> impl Iterator<Item = &Arc<ChatRoom>> {
+    pub fn rooms(&self) -> impl Iterator<Item = &Arc<ChatRoom>> + Clone {
         self.dms
             .iter()
             .chain(self.servers.iter().flat_map(|indexed| &indexed.rooms))
     }
 
     /// The servers, as listed from the last snapshot.
-    pub fn servers(&self) -> impl Iterator<Item = &Arc<ChatServer>> {
+    pub fn servers(&self) -> impl Iterator<Item = &Arc<ChatServer>> + Clone {
         self.servers.iter().map(|indexed| &indexed.server)
     }
 

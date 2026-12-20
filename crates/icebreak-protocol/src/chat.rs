@@ -20,6 +20,7 @@ mod command;
 mod event;
 mod profile;
 mod settings;
+mod view;
 
 pub use account::{Alert, DiscordAccount, ForwardFailure, Notification, PluginAlert};
 pub use actions::{
@@ -56,3 +57,4 @@ pub use settings::{
     ServerRoles, ServerSettingsChange, ServerSettingsExtraAction, ServerSettingsExtraOutcome,
     ServerSettingsPage, ServerSound, ServerSticker, ServerTemplate, ServerWebhook, SettingsSection,
 };
+pub use view::{AccountView, Connection, OwnAccount, SignedIn, ViewChanges};

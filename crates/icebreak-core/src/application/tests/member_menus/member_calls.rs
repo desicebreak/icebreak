@@ -34,12 +34,13 @@ fn calling_someone_starts_the_dm_and_then_its_call() {
             .is_empty(),
         "not oneself"
     );
-    app.state.discord_blocked.push(Blocked {
+    app.state.discord_blocked = vec![Blocked {
         id: "3".into(),
         name: "Cara".into(),
         username: None,
         avatar: None,
-    });
+    }]
+    .into();
     assert!(
         app.dispatch(Action::Settings(SettingsAction::CallPerson("3".into())))
             .is_empty(),

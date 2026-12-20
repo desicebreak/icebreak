@@ -36,8 +36,8 @@ impl EventsAccount for Application {
                 // The list is what was stored, which may not have the connected
                 // account's name yet.
                 #[cfg(feature = "discord")]
-                let own = self.discord.as_deref().and_then(|snapshot| {
-                    let account = snapshot.account.as_ref()?;
+                let own = self.state.view(Network::Discord).and_then(|view| {
+                    let account = view.account.as_ref()?;
                     Some((
                         account.username.clone(),
                         account.name.clone(),

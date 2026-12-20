@@ -57,16 +57,17 @@ pub use search::{
     Searched, Topic, UnreadPage, wire_emoji,
 };
 pub use servers::{
-    ChannelKind, ChannelPlacement, ChannelSettings, ChatServer, Muting, NotificationChange,
-    Notifications, NotifyLevel, Permission, Permissions, Role, ServerEvent, ServerFolder,
-    ServerNotifications, ServerPrivacy, ServerRole, ThreadEdit, VoicePerson, VoiceRegion,
+    ChannelFavorite, ChannelKind, ChannelPlacement, ChannelSettings, ChatServer, Muting,
+    NotificationChange, Notifications, NotifyLevel, Permission, Permissions, Role, ServerEvent,
+    ServerFolder, ServerNotifications, ServerPrivacy, ServerRole, ThreadEdit, VoicePerson,
+    VoiceRegion,
 };
 pub use snippets::{notification_text, plain_snippet, reply_snippet, sort_members};
 pub use threads::{
     CustomEmoji, ForumTag, ListedThread, PostStarter, PostStarters, RecentMessage, ShownEmoji,
     ThreadLink, ThreadPerson,
 };
-pub use uploads::{OutgoingFile, Refusal, Staged, file_size, share_list, sync_list};
+pub use uploads::{OutgoingFile, Refusal, Staged, file_size, share_list, share_slice, sync_list};
 
 /// The text limit Icebreak enforces before queueing a message or an edit.
 pub const MAX_MESSAGE_BYTES: usize = 16_000;

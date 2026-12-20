@@ -44,10 +44,14 @@ whole path.
    handling of the event, in the module of its area as methods of its
    `XActions` or `XQueries` trait, in the area's crate. `icebreak-core`'s
    `application/dispatch/` routes the action and the event to it. A snapshot
-   field reaches `AppState` in core's `application/discord_account/snapshot.rs`.
+   field reaches the app through the account's view: a field of
+   `AccountView` that `crates/icebreak-discord-text/src/discord/view.rs`
+   fills, sharing it while the snapshot does, and that
+   `AppState::show_discord_view` keeps; a question about one person or
+   place is a `Directory` method the snapshot answers instead.
    Test it in its area's file in core's `application/tests/`, which drive
-   `Application` with snapshots and actions; `application/tests.rs` has what
-   they share.
+   `Application` with snapshots, as the session's views of them, and
+   actions; `application/tests.rs` has what they share.
 6. **A menu item, if it's one.** The variant and which menus offer it are
    in `crates/icebreak-app-conversation/src/rooms/mod.rs`, tested by
    `menus_offer_what_fits_their_conversation_or_server` in

@@ -174,7 +174,7 @@ fn leaving_a_group_dm_asks_first_and_may_tell_no_one() {
     assert!(app.state.leave.is_none());
     // Its CHANNEL_DELETE takes it out of the DM list, and off the screen.
     let mut snapshot =
-        icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap());
+        icebreak_discord_api::service::Snapshot::clone(app.discord_snapshot().unwrap());
     snapshot.conversations.retain(|known| known.id != "31");
     app.apply(discord_event(snapshot));
     assert!(app.state.rooms.iter().all(|room| room.id != group));

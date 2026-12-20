@@ -92,7 +92,7 @@ fn join_a_server_shows_the_invite_and_joins_on_the_click() {
 
     // Once Discord lists the server, the pending open takes effect.
     let mut snapshot =
-        icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap());
+        icebreak_discord_api::service::Snapshot::clone(app.discord_snapshot().unwrap());
     let joined = icebreak_discord_proto::ready::server(&serde_json::json!({
         "id": "20", "owner_id": "99",
         "properties": {"name": "Builders"},
@@ -342,7 +342,7 @@ fn creating_a_server_validates_name_reads_icon_and_dispatches_create() {
         Navigation::Server("discord:999".into())
     );
     let mut snapshot =
-        icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap());
+        icebreak_discord_api::service::Snapshot::clone(app.discord_snapshot().unwrap());
     let made = icebreak_discord_proto::ready::server(&serde_json::json!({
         "id": "999", "owner_id": "1",
         "properties": {"name": "My New Guild"},

@@ -84,14 +84,6 @@ pub struct Application {
     #[cfg(feature = "plugins")]
     pub plugin_friend_presences: Option<(u64, std::collections::BTreeMap<String, &'static str>)>,
     pub feed_asks: crate::state::activity_panel::FeedAsks,
-    /// The lists from Matrix; `state` shows them with Discord's.
-    pub matrix_rooms: Vec<Arc<ChatRoom>>,
-    pub matrix_servers: Vec<Arc<ChatServer>>,
-    #[cfg(feature = "discord")]
-    pub discord: Option<Arc<icebreak_discord_api::service::Snapshot>>,
-    /// Discord's lists, made from `discord`.
-    #[cfg(feature = "discord")]
-    pub discord_index: discord::Index,
     pub last_selected: HashMap<Navigation, String>,
     pub samples: HashMap<String, Vec<Arc<ChatMessage>>>,
     /// How often this device added each reaction.
@@ -330,6 +322,14 @@ pub const KEPT_PICTURES: usize = 400;
 pub const PICTURED_AROUND: usize = 30;
 
 impl Application {
+    /// The Discord account's snapshot, which its view shares as its
+    /// directory: for the code that reads Discord's own types, until they
+    /// move into the Discord crates.
+    #[cfg(feature = "discord")]
+    pub fn discord_snapshot(&self) -> Option<&icebreak_discord_api::service::Snapshot> {
+        discord_snapshot(self.state.view(Network::Discord)?)
+    }
+
     #[cfg(feature = "discord")]
     pub fn discord_place<'a>(
         &'a self,
@@ -339,7 +339,7 @@ impl Application {
         Option<&'a str>,
         &'a str,
     )> {
-        let snapshot = self.discord.as_ref()?;
+        let snapshot = self.discord_snapshot()?;
         let (guild, channel) = ids::split_place(at)?;
         let server = snapshot.servers.iter().find(|server| server.id == guild)?;
         Some((server, channel, snapshot.user_id.as_deref()?))
@@ -388,7 +388,7 @@ impl Application {
 impl Application {
     pub fn status_emoji(&self, name: &str) -> Result<CustomEmoji, &'static str> {
         #[cfg(feature = "discord")]
-        if let Some(snapshot) = &self.discord {
+        if let Some(snapshot) = self.discord_snapshot() {
             if !snapshot
                 .account
                 .as_ref()
@@ -421,4 +421,13 @@ impl Application {
         let _ = name;
         Err("Discord isn't linked on this device.")
     }
+}
+
+/// The snapshot a Discord account's view shares as its directory; see
+/// [`Application::discord_snapshot`].
+#[cfg(feature = "discord")]
+pub fn discord_snapshot(
+    view: &icebreak_protocol::chat::AccountView,
+) -> Option<&icebreak_discord_api::service::Snapshot> {
+    view.directory.as_any().downcast_ref()
 }

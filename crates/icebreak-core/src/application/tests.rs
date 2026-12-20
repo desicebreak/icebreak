@@ -10,15 +10,17 @@ use icebreak_app_expressions::prelude::*;
 #[cfg(feature = "plugins")]
 use icebreak_app_plugins::prelude::*;
 use icebreak_app_state::prelude::*;
+use icebreak_app_state::view_builder::{ViewBuilder, matrix_index};
 use icebreak_audio::sounds::Sound;
 #[cfg(feature = "discord")]
 use icebreak_discord_proto::marked::{ChannelMarks, MarkedServer, ServerMarks};
 use icebreak_model::chat::RoomIndex;
 use icebreak_protocol::chat::{Direction, History};
 
+/// A Discord snapshot as the session publishes it: the view it makes.
 #[cfg(feature = "discord")]
 fn discord_event(snapshot: icebreak_discord_api::service::Snapshot) -> Event {
-    Event::Account(AccountEvent::DiscordSnapshot(Arc::new(snapshot)))
+    crate::application::discord_view(snapshot)
 }
 
 /// Copies of the rooms or servers a list shares, as a network sends them.
@@ -28,13 +30,13 @@ fn owned<T: Clone>(list: &[Arc<T>]) -> Vec<T> {
 
 fn connected() -> Application {
     let mut app = new_application();
-    app.apply(Event::Account(AccountEvent::Connected {
-        user: "@alice:test".into(),
-        trusted: true,
-        storage: "test",
-    }));
+    app.apply(
+        ViewBuilder::new(Network::Matrix)
+            .signed_in("@alice:test")
+            .event(),
+    );
     app.apply(Event::Account(AccountEvent::Sync(true)));
-    app.apply(Event::Account(AccountEvent::Rooms(RoomIndex {
+    app.apply(matrix_index(RoomIndex {
         rooms: vec![
             preview_room("dm", "DM", true, 2),
             preview_room("general", "general", false, 3),
@@ -67,7 +69,7 @@ fn connected() -> Application {
             pinned: Vec::new(),
             ..Default::default()
         }],
-    })));
+    }));
     app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![]),
@@ -263,7 +265,7 @@ fn change_server(
     change: impl FnOnce(&mut icebreak_discord_proto::ready::Server),
 ) {
     let mut snapshot =
-        icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap());
+        icebreak_discord_api::service::Snapshot::clone(app.discord_snapshot().unwrap());
     let listed = &mut snapshot.servers[0];
     // Each channel keeps its marks, wherever the change puts it.
     let was: HashMap<String, ChannelMarks> = listed
@@ -301,7 +303,7 @@ fn change_marks(
     change: impl FnOnce(&icebreak_discord_proto::ready::Server, &mut ServerMarks),
 ) {
     let mut snapshot =
-        icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap());
+        icebreak_discord_api::service::Snapshot::clone(app.discord_snapshot().unwrap());
     let listed = &mut snapshot.servers[0];
     change(&listed.server, Arc::make_mut(&mut listed.marks));
     app.apply(discord_event(snapshot));

@@ -22,10 +22,10 @@ fn connected() -> Application {
         storage: "test",
     }));
     app.apply(Event::Account(AccountEvent::Sync(true)));
-    app.apply(Event::Account(AccountEvent::Rooms(RoomIndex {
+    app.apply(matrix_index(RoomIndex {
         rooms: vec![preview_room("dm", "DM", true, 2)],
         servers: vec![],
-    })));
+    }));
     app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: vec![],
@@ -100,23 +100,21 @@ fn unread_and_a_discord_dm() -> Application {
         storage: "test",
     }));
     app.apply(Event::Account(AccountEvent::Sync(true)));
-    app.apply(Event::Account(AccountEvent::Rooms(
-        icebreak_model::chat::RoomIndex {
-            rooms: vec![
-                icebreak_model::chat::ChatRoom {
-                    unread: 3,
-                    ..preview_room("dm", "DM", true, 2)
-                },
-                icebreak_model::chat::ChatRoom {
-                    id: "discord:@me:7".into(),
-                    network: icebreak_model::network::Network::Discord,
-                    person: Some("7".into()),
-                    ..preview_room("discord:@me:7", "Sam", true, 2)
-                },
-            ],
-            servers: vec![],
-        },
-    )));
+    app.apply(matrix_index(icebreak_model::chat::RoomIndex {
+        rooms: vec![
+            icebreak_model::chat::ChatRoom {
+                unread: 3,
+                ..preview_room("dm", "DM", true, 2)
+            },
+            icebreak_model::chat::ChatRoom {
+                id: "discord:@me:7".into(),
+                network: icebreak_model::network::Network::Discord,
+                person: Some("7".into()),
+                ..preview_room("discord:@me:7", "Sam", true, 2)
+            },
+        ],
+        servers: vec![],
+    }));
     app
 }
 

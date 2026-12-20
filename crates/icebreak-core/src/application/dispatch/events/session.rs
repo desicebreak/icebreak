@@ -6,7 +6,6 @@ use icebreak_app_conversation::call_sounds;
 #[cfg(feature = "plugins")]
 use icebreak_app_plugins::prelude::*;
 use icebreak_app_state::prelude::*;
-use icebreak_model::chat::share_list;
 
 /// The arms of the `match` in `mod.rs` for interactions, voice, connecting, pictures, typing and the timeline. It sends this only the [`Event`]s of this group.
 pub(super) trait EventsSession {
@@ -83,23 +82,7 @@ impl EventsSession for Application {
                 user,
                 trusted,
                 storage,
-            }) => {
-                #[cfg(feature = "plugins")]
-                let told = user.clone();
-                self.state.account = Some(user);
-                #[cfg(feature = "plugins")]
-                self.plugins_account_ready(&told, trusted);
-                self.state.trusted = trusted;
-                self.state.storage = Some(storage);
-                self.state.busy = false;
-                self.state.notice = None;
-            }
-            Event::Account(AccountEvent::Rooms(index)) => {
-                // Those that didn't change stay shared with the state's.
-                share_list(&mut self.matrix_rooms, index.rooms);
-                share_list(&mut self.matrix_servers, index.servers);
-                return self.show_lists();
-            }
+            }) => self.signed_in(user, trusted, storage),
             Event::Media(MediaEvent::Image {
                 request,
                 room,
@@ -196,12 +179,11 @@ impl EventsSession for Application {
                     self.state.typing.insert(room, names);
                 }
             }
-            #[cfg(feature = "discord")]
-            Event::Account(AccountEvent::DiscordSnapshot(snapshot)) => {
+            Event::Account(AccountEvent::View(view)) => {
                 let _span =
                     tracing::debug_span!(target: "icebreak::account_view", "apply").entered();
                 let started = std::time::Instant::now();
-                let effects = self.show_snapshot(snapshot);
+                let effects = self.show_view(view);
                 tracing::debug!(
                     target: "icebreak::account_view",
                     micros = started.elapsed().as_micros() as u64,

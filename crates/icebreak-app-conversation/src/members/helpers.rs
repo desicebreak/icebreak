@@ -182,13 +182,13 @@ impl MembersHelpers for Application {
 
     #[cfg(feature = "discord")]
     fn timed_out(&self, place: &str, user: &str) -> bool {
-        let Some((server, _, _)) = self.discord_place(place) else {
+        if self.discord_place(place).is_none() {
             return false;
-        };
+        }
         let until = self
-            .discord
-            .as_ref()
-            .and_then(|snapshot| snapshot.names.read().timed_out_until(&server.id, user))
+            .state
+            .directory(Network::Discord)
+            .timed_out_until(place, user)
             .or_else(|| {
                 self.state
                     .person(user)

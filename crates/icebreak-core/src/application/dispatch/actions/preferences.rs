@@ -110,14 +110,18 @@ impl ActionsPreferences for Application {
                     }
                 };
                 // Shown at once; the settings Discord sends back confirm it.
-                self.state.join_sounds.retain(|join| join.server != server);
+                let mut joins: Vec<JoinSound> = (self.state.join_sounds.iter())
+                    .filter(|join| join.server != server)
+                    .cloned()
+                    .collect();
                 if let Some((id, guild)) = &sound {
-                    self.state.join_sounds.push(JoinSound {
+                    joins.push(JoinSound {
                         server: server.clone(),
                         sound: id.clone(),
                         guild: guild.clone(),
                     });
                 }
+                self.state.join_sounds = joins.into();
                 vec![Effect::Backend(Command::Expressions(
                     ExpressionCommand::SetJoinSound { server, sound },
                 ))]
@@ -283,7 +287,10 @@ impl ActionsPreferences for Application {
                     return vec![];
                 }
                 self.state.show_hidden_channels = shown;
-                self.list_discord()
+                // The network lists its rooms by it, and sends them again.
+                vec![Effect::Backend(Command::Account(
+                    AccountCommand::ShowHiddenChannels(shown),
+                ))]
             }
             Action::SyncDiscordReads(sync) => {
                 self.state.sync_discord_reads = sync;

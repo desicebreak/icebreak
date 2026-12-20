@@ -6,6 +6,7 @@ use imports::*;
 mod accessors_a;
 mod accessors_b;
 mod accessors_c;
+mod account_view;
 pub mod activity_panel;
 mod app_state;
 mod application;

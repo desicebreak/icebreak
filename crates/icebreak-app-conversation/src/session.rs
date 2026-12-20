@@ -81,6 +81,8 @@ impl SessionActions for Application {
             Command::Media(MediaCommand::Pictures(_) | MediaCommand::CancelPictures(_)) => {
                 return;
             }
+            // The backend's start sends the preference again.
+            Command::Account(AccountCommand::ShowHiddenChannels(_)) => return,
             Command::Voice(_) => {
                 self.state.voice.error = Some("Voice is unavailable. Reconnect and retry.".into());
                 return;

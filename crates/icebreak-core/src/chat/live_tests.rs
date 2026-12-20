@@ -114,8 +114,8 @@ fn opening_a_discord_channel_leaves_the_matrix_room_unread() {
             .unwrap();
         timeline_where(&mut events, |_| true).await;
         receive(&mut events, |event| match event {
-            Event::Account(AccountEvent::DiscordSnapshot(snapshot))
-                if snapshot.status == icebreak_discord_api::service::Status::Online =>
+            Event::Account(AccountEvent::View(view))
+                if view.network == icebreak_model::network::Network::Discord && view.online() =>
             {
                 Some(())
             }
@@ -137,7 +137,7 @@ fn opening_a_discord_channel_leaves_the_matrix_room_unread() {
 
         bob.synchronize().await.unwrap();
         say(&bob, &encrypted, "while on Discord").await;
-        let unread = |index: &RoomIndex| {
+        let unread = |index: &AccountView| {
             index
                 .rooms
                 .iter()
@@ -147,7 +147,7 @@ fn opening_a_discord_channel_leaves_the_matrix_room_unread() {
         // A room still open would show the message, then read it.
         let shown = "the closed Matrix room showed a new message";
         receive(&mut events, |event| match event {
-            Event::Account(AccountEvent::Rooms(index)) if unread(&index) > Some(0) => Some(()),
+            Event::Account(AccountEvent::View(index)) if unread(&index) > Some(0) => Some(()),
             Event::Room(RoomEvent::Timeline { room, .. }) if room == encrypted.as_str() => {
                 panic!("{shown}")
             }
@@ -163,7 +163,7 @@ fn opening_a_discord_channel_leaves_the_matrix_room_unread() {
                     Event::Room(RoomEvent::Timeline { room, .. }) if room == encrypted.as_str() => {
                         panic!("{shown}")
                     }
-                    Event::Account(AccountEvent::Rooms(index)) if unread(&index) == Some(0) => {
+                    Event::Account(AccountEvent::View(index)) if unread(&index) == Some(0) => {
                         panic!("the closed Matrix room was marked read")
                     }
                     _ => {}

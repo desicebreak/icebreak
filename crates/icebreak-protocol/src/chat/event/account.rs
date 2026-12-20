@@ -5,9 +5,9 @@ use super::*;
 
 /// What a network says of the account it's signed in to.
 pub enum AccountEvent {
-    /// Discord's servers, voice channels and who is in them.
-    #[cfg(feature = "discord")]
-    DiscordSnapshot(Arc<icebreak_discord_api::service::Snapshot>),
+    /// What the account looks like now: sent as it signs in and after each
+    /// change, sharing what didn't change with the view before.
+    View(Arc<AccountView>),
     /// [`AccountCommand::Unlink`] forgot the account, or
     /// [`AccountCommand::RemoveAccount`] forgot the last one.
     Unlinked,
@@ -87,12 +87,13 @@ pub enum AccountEvent {
     /// Discord asked for a captcha on an API action: `Some(page)` opens the
     /// challenge in the browser, and `None` clears the waiting notice.
     Captcha(Option<String>),
+    /// The network signed in, before it has a view of its own to send: the
+    /// Discord-only build's start, which has no sign-in of its own.
     Connected {
         user: String,
         trusted: bool,
         storage: &'static str,
     },
-    Rooms(RoomIndex),
     Trust {
         trusted: bool,
         error: Option<&'static str>,

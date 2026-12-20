@@ -123,7 +123,7 @@ fn a_server_profile_is_edited_as_discords_per_server_profile_editor_does() {
         );
     });
     let mut snapshot =
-        icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap());
+        icebreak_discord_api::service::Snapshot::clone(app.discord_snapshot().unwrap());
     snapshot.account = Some(icebreak_discord_api::service::Account {
         username: String::new(),
         name: "Alice".into(),
@@ -391,7 +391,7 @@ fn the_main_profile_is_edited_as_discords_profile_editor_does() {
     // With Nitro: a banner and an animated avatar, and no banner colour,
     // which Discord shows only without.
     let mut snapshot =
-        icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap());
+        icebreak_discord_api::service::Snapshot::clone(app.discord_snapshot().unwrap());
     snapshot.account = Some(icebreak_discord_api::service::Account {
         username: String::new(),
         name: "Alice".into(),

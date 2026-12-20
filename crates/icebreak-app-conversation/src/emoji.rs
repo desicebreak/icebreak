@@ -131,7 +131,7 @@ trait EmojiHelpers {
 impl EmojiQueries for Application {
     fn discord_nitro(&self) -> bool {
         #[cfg(feature = "discord")]
-        if let Some(snapshot) = &self.discord {
+        if let Some(snapshot) = self.discord_snapshot() {
             return snapshot
                 .account
                 .as_ref()
@@ -142,7 +142,7 @@ impl EmojiQueries for Application {
 
     fn emoji_server(&self, id: &str) -> Option<String> {
         #[cfg(feature = "discord")]
-        if let Some(snapshot) = &self.discord {
+        if let Some(snapshot) = self.discord_snapshot() {
             return snapshot
                 .servers
                 .iter()
@@ -156,7 +156,7 @@ impl EmojiQueries for Application {
 
     fn sticker_server(&self, id: &str) -> Option<String> {
         #[cfg(feature = "discord")]
-        if let Some(snapshot) = &self.discord {
+        if let Some(snapshot) = self.discord_snapshot() {
             return snapshot
                 .servers
                 .iter()
@@ -231,7 +231,7 @@ impl EmojiQueries for Application {
         ids: &HashSet<&str>,
     ) -> Vec<icebreak_model::chat::CustomEmoji> {
         #[cfg(feature = "discord")]
-        if let Some(snapshot) = &self.discord {
+        if let Some(snapshot) = self.discord_snapshot() {
             if ids.is_empty() {
                 return Vec::new();
             }
@@ -357,7 +357,7 @@ impl EmojiActions for Application {
         unlock: bool,
     ) -> Vec<icebreak_model::chat::EmojiSet> {
         #[cfg(feature = "discord")]
-        if let Some(snapshot) = &self.discord {
+        if let Some(snapshot) = self.discord_snapshot() {
             let usable = self.emoji_rule(room);
             let here = room.and_then(ids::split_room).map(|(guild, _)| guild);
             let mut servers: Vec<_> = snapshot.servers.iter().collect();

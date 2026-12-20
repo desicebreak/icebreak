@@ -33,7 +33,7 @@ fn snapshot_may(app: &Application, place: &str, permission: Permission) -> bool 
 /// from the last snapshot, and `may` of each channel not listed; returns
 /// how many listed places it compared.
 fn assert_sets_answer_as_may(app: &Application) -> usize {
-    let snapshot = app.discord.as_ref().expect("a Discord snapshot");
+    let snapshot = app.discord_snapshot().expect("a Discord snapshot");
     let same = |place: &str, held: Permissions| {
         for permission in Permissions::all() {
             let may = app.may(place, permission);
@@ -89,7 +89,7 @@ fn the_sets_answer_as_may_does() {
     assert!(assert_sets_answer_as_may(&app) > 3);
     // Hidden channels listed too.
     app.state.show_hidden_channels = true;
-    let snapshot = icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap());
+    let snapshot = icebreak_discord_api::service::Snapshot::clone(app.discord_snapshot().unwrap());
     app.apply(discord_event(snapshot));
     assert_sets_answer_as_may(&app);
     // Mods given to this account.

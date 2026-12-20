@@ -145,10 +145,10 @@ impl ServerSettingsQueries for Application {
             && known.owner_id.as_deref() == Some(me)
         {
             let on = self
-                .discord
-                .as_ref()
-                .and_then(|snapshot| snapshot.account.as_ref())
-                .is_some_and(|account| account.mfa_enabled);
+                .state
+                .view(Network::Discord)
+                .and_then(|view| view.account.as_ref())
+                .is_some_and(|account| account.mfa);
             return if on {
                 MfaRule::May
             } else {

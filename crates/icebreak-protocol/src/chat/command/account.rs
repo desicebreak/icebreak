@@ -16,6 +16,9 @@ pub enum AccountCommand {
     Start,
     /// Retry a disconnected gateway without resetting its limits.
     Reconnect,
+    /// List the channels hidden from the account, locked, or not, as the
+    /// preference says: sent as the app starts and as it changes.
+    ShowHiddenChannels(bool),
     /// Make the linked Discord account with this id the active one and
     /// connect it in place of the one running; [`AccountEvent::Switched`]
     /// and [`AccountEvent::Accounts`] follow, or [`Event::Error`] when it

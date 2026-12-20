@@ -54,12 +54,12 @@ PROGRAMS = {"icebreak", "icebreak-mobile", "icebreak-test-hosts"}
 # Only these depend on `icebreak-rune`, the window's assembler.
 RUNE_USERS = {"icebreak", "icebreak-mobile"}
 
-# The service crates a leaf crate names: the protocol carries Discord's
-# snapshot in `Event::Discord` (its `discord` feature), and the plugin types
-# are re-exported from the plugin crates that define them (its `plugins`
-# feature).
+# The service crates a leaf crate names: the protocol re-exports the
+# services Discord offers to link from `discord-proto` (its `discord`
+# feature), and the plugin types are re-exported from the plugin crates
+# that define them (its `plugins` feature).
 LEAF_SERVICE_EDGES = {
-    "icebreak-protocol": {"icebreak-discord-api", "icebreak-discord-proto"},
+    "icebreak-protocol": {"icebreak-discord-proto"},
     "icebreak-plugin-types": {
         "icebreak-plugins",
         "icebreak-plugins-store",

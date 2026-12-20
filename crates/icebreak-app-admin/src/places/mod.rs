@@ -128,27 +128,10 @@ impl PlacesQueries for Application {
     }
 
     fn server_privacy(&self, server: &str) -> ServerPrivacy {
-        #[cfg(feature = "discord")]
-        {
-            let Some(guild) = ids::split_server(server) else {
-                return ServerPrivacy::default();
-            };
-            let Some(snapshot) = self.discord.as_deref() else {
-                return ServerPrivacy::default();
-            };
-            let p = snapshot.privacy.for_server(guild);
-            ServerPrivacy {
-                direct_messages: p.direct_messages,
-                message_requests: p.message_requests,
-                activity_status: p.activity_status,
-                activity_joining: p.activity_joining,
-            }
-        }
-        #[cfg(not(feature = "discord"))]
-        {
-            let _ = server;
-            ServerPrivacy::default()
-        }
+        self.state
+            .directory(Network::of(server))
+            .server_privacy(server)
+            .unwrap_or_default()
     }
 
     fn may_create_channel(&self, category: &str) -> bool {
@@ -266,10 +249,7 @@ impl PlacesQueries for Application {
         {
             let state = &self.state;
             let listed = |list: &[String]| list.iter().any(|listed| listed == user);
-            let bot = self
-                .discord
-                .as_ref()
-                .is_some_and(|snapshot| snapshot.names.read().is_bot(user));
+            let bot = state.is_discord_bot(user);
             let person = !state.preview
                 && state.discord_online
                 && !user.starts_with('@')

@@ -415,15 +415,11 @@ impl CommandsHelpers for Application {
     ) -> Option<icebreak_discord_api::commands::Place<'a>> {
         use icebreak_discord_api::commands::Place;
         let (guild, channel) = ids::split_room(room)?;
-        let account = self.discord.as_ref()?.account.as_ref();
+        let snapshot = self.discord_snapshot()?;
+        let account = snapshot.account.as_ref();
         let adult = account.is_some_and(|account| account.nsfw_allowed);
         if guild == ids::DM {
-            let dm = self
-                .discord
-                .as_ref()?
-                .conversations
-                .iter()
-                .find(|dm| dm.id == channel)?;
+            let dm = snapshot.conversations.iter().find(|dm| dm.id == channel)?;
             return Some(Place {
                 guild: None,
                 channel,

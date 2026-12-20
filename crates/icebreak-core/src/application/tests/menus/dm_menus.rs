@@ -309,7 +309,7 @@ fn channel_favorites_navigate_without_crossing_to_the_source_server() {
     app.state.discord_online = true;
     app.state.channel_favorites = ["42", "43"]
         .into_iter()
-        .map(|id| ChannelFavorite {
+        .map(|id| icebreak_model::chat::ChannelFavorite {
             id: id.into(),
             reference: true,
             ..Default::default()

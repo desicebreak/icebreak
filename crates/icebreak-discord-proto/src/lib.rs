@@ -38,6 +38,7 @@ pub mod server_marks;
 pub mod server_settings;
 pub mod settings;
 pub mod snapshot;
+mod snapshot_directory;
 pub mod soundboard;
 pub mod stickers;
 pub mod stream;

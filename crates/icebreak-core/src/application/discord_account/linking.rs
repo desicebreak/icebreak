@@ -266,10 +266,11 @@ impl DiscordLinking for Application {
         }
         self.forwards
             .retain(|sent| Network::of(&sent.forwarding.room) != Network::Discord);
+        self.state
+            .views
+            .retain(|view| view.network != Network::Discord);
         #[cfg(feature = "discord")]
         {
-            self.discord = None;
-            self.discord_index = discord::Index::default();
             self.emoji_prefetched.clear();
             self.emoji_cache_current = false;
         }
@@ -281,17 +282,13 @@ impl DiscordLinking for Application {
         self.state.connected_apps = Default::default();
         self.state.discord_user = None;
         self.state.discord_friends = Arc::default();
-        self.state.discord_blocked.clear();
+        self.state.discord_blocked = Arc::default();
         self.state.discord_ignored = Arc::default();
-        self.state.discord_ignored_list.clear();
+        self.state.discord_ignored_list = Arc::default();
         self.state.recent_mentions = Arc::default();
         self.state.recent_mentions_query = None;
         self.forget_activity_feed();
         self.forget_activity_links();
-        #[cfg(feature = "discord")]
-        {
-            self.state.discord_names = None;
-        }
         self.state.person_dialog = None;
         self.state.server_privacy = None;
         self.state.server_settings = None;
@@ -302,14 +299,14 @@ impl DiscordLinking for Application {
         self.pending_server = None;
         self.dismissed_onboarding.clear();
         self.state.mfa.clear();
-        self.state.friends.clear();
-        self.state.friend_requests.clear();
+        self.state.friends = Arc::default();
+        self.state.friend_requests = Arc::default();
         self.state.people_changed();
         self.state.custom_status = None;
         self.state.discord_show_game = false;
         self.state.discord_playing = None;
         self.state.discord_activities = Default::default();
-        self.state.join_sounds.clear();
+        self.state.join_sounds = Arc::default();
         self.state.sound_catalog = None;
         // Its typers' ends would come from the session that's gone, so
         // they go now, as Discord's TypingStore empties when it connects.

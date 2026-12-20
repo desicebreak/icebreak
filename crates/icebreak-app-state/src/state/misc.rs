@@ -52,18 +52,6 @@ pub enum Navigation {
     Server(String),
 }
 
-/// A saved Discord channel reference or Favorites category.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct ChannelFavorite {
-    pub id: String,
-    pub name: String,
-    pub reference: bool,
-    pub category: bool,
-    pub parent: String,
-    pub position: u32,
-    pub collapsed: bool,
-}
-
 /// The dialog for starting a DM, while it's open.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct NewDm {

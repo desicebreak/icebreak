@@ -1,7 +1,7 @@
 //! A Discord server to check a member's menu in, for this crate's tests and
 //! other crates' through the `test-fixtures` feature.
 
-use std::sync::RwLock;
+use std::{cell::RefCell, sync::RwLock};
 
 use icebreak_discord_api::service::{SharedNames, Snapshot, Status};
 use icebreak_discord_proto::{
@@ -13,6 +13,28 @@ use serde_json::json;
 
 use crate::application::new_application;
 use icebreak_app_state::prelude::*;
+
+thread_local! {
+    /// The views made so far on this test's thread, as the Discord
+    /// session keeps them: each test runs on a thread of its own.
+    static VIEWS: RefCell<icebreak_discord_text::discord::Views> = RefCell::default();
+}
+
+/// The view the Discord session makes of `snapshot`, sharing what didn't
+/// change with the views of the snapshots before it on this thread, as
+/// the event that brings it.
+pub fn discord_view(snapshot: Snapshot) -> Event {
+    let view = VIEWS.with_borrow_mut(|views| views.build(Arc::new(snapshot)));
+    Event::Account(AccountEvent::View(view))
+}
+
+/// The view of the last snapshot again, listed by the preference to show
+/// the channels hidden from the account, when that changes it.
+pub fn discord_hidden(show: bool) -> Option<Event> {
+    VIEWS
+        .with_borrow_mut(|views| views.show_hidden(show))
+        .map(|view| Event::Account(AccountEvent::View(view)))
+}
 
 /// Alice, "1", is Staff in a server Owen, "99", owns. Her roles let her
 /// kick, ban, time out, rename and manage roles below Staff. Cara, a Lead,
@@ -82,70 +104,68 @@ pub fn member_server(alice: &[&str]) -> Application {
     }
     names.learn_user(&json!({"id": "8", "username": "helper", "bot": true}));
     let mut app = new_application();
-    app.apply(Event::Account(AccountEvent::DiscordSnapshot(Arc::new(
-        Snapshot {
-            status: Status::Online,
-            user_id: Some("1".into()),
-            servers: vec![MarkedServer {
-                server: Arc::new(server),
-                marks: Arc::new(marks),
-            }],
-            friends: vec!["4".into()].into(),
-            friend_list: vec![icebreak_discord_api::service::Friend {
-                decoration: None,
-                user_id: "4".into(),
-                name: "Dave".into(),
-                avatar: String::new(),
-                nickname: None,
-                since: None,
-                presence: None,
-                activity: None,
-                activities: Default::default(),
-                style: None,
-            }]
-            .into(),
-            names: SharedNames::new(Arc::new(RwLock::new(names))),
-            voice: [(
-                "12".to_owned(),
-                vec![
-                    icebreak_discord_api::service::VoiceMember {
-                        joined: None,
-                        user_id: "4".into(),
-                        name: "Dave".into(),
-                        avatar: String::new(),
-                        muted: true,
-                        deafened: false,
-                        server_muted: true,
-                        speaking_blocked: false,
-                        server_deafened: false,
-                        streaming: false,
-                        video: false,
-                        elsewhere: false,
-                        style: None,
-                        tag: None,
-                    },
-                    icebreak_discord_api::service::VoiceMember {
-                        joined: None,
-                        user_id: "1".into(),
-                        name: "Alice".into(),
-                        avatar: String::new(),
-                        muted: false,
-                        deafened: false,
-                        server_muted: false,
-                        speaking_blocked: false,
-                        server_deafened: false,
-                        streaming: false,
-                        video: false,
-                        elsewhere: true,
-                        style: None,
-                        tag: None,
-                    },
-                ],
-            )]
-            .into(),
-            ..Default::default()
-        },
-    ))));
+    app.apply(discord_view(Snapshot {
+        status: Status::Online,
+        user_id: Some("1".into()),
+        servers: vec![MarkedServer {
+            server: Arc::new(server),
+            marks: Arc::new(marks),
+        }],
+        friends: vec!["4".into()].into(),
+        friend_list: vec![icebreak_discord_api::service::Friend {
+            decoration: None,
+            user_id: "4".into(),
+            name: "Dave".into(),
+            avatar: String::new(),
+            nickname: None,
+            since: None,
+            presence: None,
+            activity: None,
+            activities: Default::default(),
+            style: None,
+        }]
+        .into(),
+        names: SharedNames::new(Arc::new(RwLock::new(names))),
+        voice: [(
+            "12".to_owned(),
+            vec![
+                icebreak_discord_api::service::VoiceMember {
+                    joined: None,
+                    user_id: "4".into(),
+                    name: "Dave".into(),
+                    avatar: String::new(),
+                    muted: true,
+                    deafened: false,
+                    server_muted: true,
+                    speaking_blocked: false,
+                    server_deafened: false,
+                    streaming: false,
+                    video: false,
+                    elsewhere: false,
+                    style: None,
+                    tag: None,
+                },
+                icebreak_discord_api::service::VoiceMember {
+                    joined: None,
+                    user_id: "1".into(),
+                    name: "Alice".into(),
+                    avatar: String::new(),
+                    muted: false,
+                    deafened: false,
+                    server_muted: false,
+                    speaking_blocked: false,
+                    server_deafened: false,
+                    streaming: false,
+                    video: false,
+                    elsewhere: true,
+                    style: None,
+                    tag: None,
+                },
+            ],
+        )]
+        .into(),
+        ..Default::default()
+    }));
     app.dispatch(Action::Overlay(OverlayAction::Navigate(
         Navigation::Server("discord:10".into()),
     )));
@@ -213,8 +233,7 @@ pub fn with_clubs(app: &mut Application) {
             {"id": "60", "type": 0, "allow": bits(permission::CREATE_INSTANT_INVITE), "deny": "0"}]}],
     }))
     .unwrap();
-    let mut snapshot =
-        icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap());
+    let mut snapshot = Snapshot::clone(app.discord_snapshot().unwrap());
     let mut test = ready::Server::clone(&snapshot.servers[0]);
     test.put_role(&json!({"id": "10", "name": "@everyone", "position": 0,
         "permissions": bits(permission::VIEW_CHANNEL | permission::SEND_MESSAGES
@@ -227,7 +246,5 @@ pub fn with_clubs(app: &mut Application) {
         club.into(),
         den.into(),
     ];
-    app.apply(Event::Account(AccountEvent::DiscordSnapshot(Arc::new(
-        snapshot,
-    ))));
+    app.apply(discord_view(snapshot));
 }

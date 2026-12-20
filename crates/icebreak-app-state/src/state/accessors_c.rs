@@ -3,6 +3,8 @@ use icebreak_model::capability::Capability;
 
 use super::*;
 use icebreak_model::chat::{Friend, MAX_FILES, Refusal};
+use icebreak_model::directory::{Directory, NoDirectory};
+use icebreak_protocol::chat::AccountView;
 
 impl AppState {
     /// What the word being typed may mean: for `@`, people, best first, then
@@ -111,15 +113,21 @@ impl AppState {
 
     /// Whether a Discord user is a bot or an app, as far as it's known.
     pub fn is_discord_bot(&self, user: &str) -> bool {
-        #[cfg(feature = "discord")]
-        return self
-            .discord_names
-            .as_ref()
-            .is_some_and(|names| names.read().is_bot(user));
-        #[cfg(not(feature = "discord"))]
-        {
-            let _ = user;
-            false
+        self.view(Network::Discord)
+            .is_some_and(|view| view.directory.is_bot(user))
+    }
+
+    /// What the account on `network` looks like now, once it said.
+    pub fn view(&self, network: Network) -> Option<&Arc<AccountView>> {
+        self.views.iter().find(|view| view.network == network)
+    }
+
+    /// The account on `network`'s answers about people and places; one
+    /// that knows nothing before it said.
+    pub fn directory(&self, network: Network) -> &dyn Directory {
+        match self.view(network) {
+            Some(view) => &*view.directory,
+            None => &NoDirectory,
         }
     }
 

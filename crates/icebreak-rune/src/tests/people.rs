@@ -89,13 +89,15 @@ fn friends_tabs_filter_and_add_friend_panel_work() {
             friend("1", "Ann", Presence::Online),
             friend("2", "Bob", Presence::Offline),
             friend("3", "Bea", Presence::Idle),
-        ];
+        ]
+        .into();
         state.discord_blocked = vec![Blocked {
             id: "20".into(),
             name: "Mallory".into(),
             username: Some("mallory_m".into()),
             avatar: None,
-        }];
+        }]
+        .into();
     }
     runtime
         .state
@@ -184,7 +186,8 @@ fn requests_screen_lists_incoming_sent_and_collapsible_spam() {
                 incoming: true,
                 spam: true,
             },
-        ];
+        ]
+        .into();
     }
     runtime
         .state
@@ -216,7 +219,7 @@ fn profile_block_requires_confirmation_before_acting() {
         state.account = Some("1".into());
         state.discord_user = Some("1".into());
         state.discord_friends = Arc::from(["2".into()]);
-        state.friends = vec![friend("2", "Sam", Presence::Online)];
+        state.friends = vec![friend("2", "Sam", Presence::Online)].into();
     }
     runtime.state.dispatch(Action::ShowFriendProfile {
         user: "2".into(),

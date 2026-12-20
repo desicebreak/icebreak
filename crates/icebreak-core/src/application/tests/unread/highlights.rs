@@ -88,7 +88,7 @@ fn opening_a_channel_shows_the_messages_around_its_last_read_one() {
 #[test]
 fn a_matrix_room_divider_follows_its_read_receipt_once_loaded() {
     let mut app = connected();
-    app.apply(Event::Account(AccountEvent::Rooms(RoomIndex {
+    app.apply(matrix_index(RoomIndex {
         rooms: vec![
             preview_room("dm", "DM", true, 2),
             ChatRoom {
@@ -111,7 +111,7 @@ fn a_matrix_room_divider_follows_its_read_receipt_once_loaded() {
             pinned: Vec::new(),
             ..Default::default()
         }],
-    })));
+    }));
     app.dispatch(Action::Overlay(OverlayAction::Navigate(
         Navigation::Server("friends".into()),
     )));
@@ -191,7 +191,7 @@ fn replies_to_this_account_are_highlighted_while_new_and_mentions_always() {
 fn a_matrix_rooms_new_replies_follow_its_receipt_or_its_newest_message() {
     let mut app = connected();
     let rooms = |last_read: &str| {
-        Event::Account(AccountEvent::Rooms(RoomIndex {
+        matrix_index(RoomIndex {
             rooms: vec![
                 ChatRoom {
                     last_read: Some(last_read.into()),
@@ -200,7 +200,7 @@ fn a_matrix_rooms_new_replies_follow_its_receipt_or_its_newest_message() {
                 preview_room("other", "Other", true, 2),
             ],
             servers: vec![],
-        }))
+        })
     };
     let show = |app: &mut Application, items: &[&str]| {
         app.apply(Event::Room(RoomEvent::Timeline {

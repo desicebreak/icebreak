@@ -237,6 +237,8 @@ pub struct Chat {
     /// The voice message playing, or paused, in the open channel or the
     /// thread beside it.
     voice_message: Option<icebreak_discord_voice::voice_message::Player>,
+    /// Each snapshot as the view the app shows.
+    views: discord::Views,
 }
 
 impl Drop for Chat {
@@ -285,6 +287,7 @@ impl Chat {
             video: None,
             video_sound: (1.0, false),
             voice_message: None,
+            views: discord::Views::default(),
         }))
     }
 
@@ -338,6 +341,12 @@ impl Chat {
             }
             Command::Account(AccountCommand::Reconnect) => {
                 self.discord.reconnect();
+                return;
+            }
+            Command::Account(AccountCommand::ShowHiddenChannels(show)) => {
+                if let Some(view) = self.views.show_hidden(show) {
+                    let _ = events.send(Event::Account(AccountEvent::View(view)));
+                }
                 return;
             }
             Command::Media(MediaCommand::PrefetchPictures(urls)) => {
@@ -492,7 +501,8 @@ impl Chat {
                         render::publish(channel, &self.discord, &self.done, events);
                     }
                 }
-                let _ = events.send(Event::Account(AccountEvent::DiscordSnapshot(snapshot)));
+                let view = self.views.build(snapshot);
+                let _ = events.send(Event::Account(AccountEvent::View(view)));
                 if let Some(channel) = &mut self.channels.open {
                     render::send_topic(channel, &self.discord, events, false);
                 }

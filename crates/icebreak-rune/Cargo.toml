@@ -82,6 +82,9 @@ rune = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a0
 # The headless tests lay the window out without a title bar, as the kit's own do.
 [dev-dependencies]
 chrono.workspace = true
+# A Discord snapshot shown as the session would show it, for the tests
+# that open a Discord server.
+icebreak-core = { path = "../icebreak-core", default-features = false, features = ["discord", "test-fixtures"] }
 icebreak-rune-kit = { path = "../icebreak-rune-kit", default-features = false, features = ["testing"] }
 icebreak-rune-plugins-ui = { path = "../icebreak-rune-plugins-ui", default-features = false, features = ["testing"] }
 icebreak-rune-settings = { path = "../icebreak-rune-settings", default-features = false, features = ["testing"] }

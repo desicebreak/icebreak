@@ -348,3 +348,15 @@ pub enum Role {
     Moderator,
     Member,
 }
+
+/// A channel saved to the account's Favorites, or a category there.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ChannelFavorite {
+    pub id: String,
+    pub name: String,
+    pub reference: bool,
+    pub category: bool,
+    pub parent: String,
+    pub position: u32,
+    pub collapsed: bool,
+}

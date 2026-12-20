@@ -477,7 +477,7 @@ impl ThreadsHelpers for Application {
     fn known_threads(&self, room: &str) -> Vec<ListedThread> {
         #[cfg(feature = "discord")]
         if let Some((server, Some(channel), _)) = self.discord_place(room)
-            && let Some(snapshot) = &self.discord
+            && let Some(snapshot) = self.discord_snapshot()
         {
             let names = snapshot.names.read();
             return server
