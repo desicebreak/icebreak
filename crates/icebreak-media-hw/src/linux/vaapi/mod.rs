@@ -7,7 +7,7 @@
 
 use std::rc::Rc;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
 use cros_codecs::libva::{
     self, Display, UsageHint, VA_FOURCC_NV12, VA_RT_FORMAT_YUV420, VAEntrypoint, VAProfile,
 };
@@ -16,10 +16,11 @@ use super::nodes::RenderNode;
 use crate::{Capabilities, VideoCodec};
 
 mod decoder;
+mod export;
 mod obus;
 mod pool;
 
-pub use decoder::VaapiDecoder;
+pub use decoder::{Unshowable, VaapiDecoder};
 
 /// The 8-bit 4:2:0 profiles each codec decodes and encodes in: what
 /// Discord's streams use, and what the decoder imports buffers for.
@@ -43,11 +44,9 @@ pub fn open(node: &RenderNode) -> Result<Rc<Display>> {
         .with_context(|| format!("VA-API didn't open {}", node.label()))
 }
 
-/// What `node`'s VA-API driver decodes and encodes in hardware. A codec
-/// counts as decoded only if a picture exported from the driver imports
-/// back into it, as the decoder's buffers do (some drivers decode only
-/// into memory of their own), and, when `importable` lists the window's
-/// `(fourcc, modifier)` pairs, only if the window imports that picture.
+/// What `node`'s VA-API driver decodes and encodes in hardware. When
+/// `importable` lists the window's `(fourcc, modifier)` pairs, a driver
+/// whose exported NV12 the window can't import decodes nothing.
 pub fn probe(node: &RenderNode, importable: &[(u32, u64)]) -> Result<Capabilities> {
     let display = open(node)?;
     let profiles = display
@@ -81,21 +80,25 @@ pub fn probe(node: &RenderNode, importable: &[(u32, u64)]) -> Result<Capabilitie
     {
         return Ok(capabilities);
     }
-    let shown = round_trip(&display).and_then(|format| {
-        if importable.is_empty() || importable.contains(&format) {
-            Ok(())
-        } else {
-            bail!(
-                "the window can't import its NV12 with modifier {:#x}",
-                format.1
-            )
+    // A picture tall enough that NVIDIA tiles both its planes alike; the
+    // decoder checks each stream's own pictures too.
+    let refused = match pool::exported_now(&display, (256, 256)) {
+        Ok(buffer) => {
+            let format = (buffer.fourcc, buffer.modifier);
+            (!importable.is_empty() && !importable.contains(&format)).then(|| {
+                format!(
+                    "the window can't import its NV12 with modifier {:#x}",
+                    format.1
+                )
+            })
         }
-    });
-    if let Err(error) = shown {
+        Err(error) => Some(format!("{error:#}")),
+    };
+    if let Some(refused) = refused {
         tracing::warn!(
             gpu = capabilities.gpu,
-            error = format!("{error:#}"),
-            "VA-API decodes, but not into buffers Icebreak can show"
+            refused,
+            "VA-API decodes, but not into buffers the window can show"
         );
         for codec in VideoCodec::ALL {
             if let Some(support) = capabilities.support_mut(codec) {
@@ -104,18 +107,6 @@ pub fn probe(node: &RenderNode, importable: &[(u32, u64)]) -> Result<Capabilitie
         }
     }
     Ok(capabilities)
-}
-
-/// Makes a small NV12 surface, exports it as a DMA-BUF and imports that
-/// back, as the decoder's pool does with every buffer. Its fourcc and
-/// modifier, which the decoder's buffers share.
-fn round_trip(display: &Rc<Display>) -> Result<(u32, u64)> {
-    let (frame, buffer) = pool::exported(display, (64, 64), (64, 64), 0)?;
-    use cros_codecs::video_frame::VideoFrame;
-    if let Err(error) = frame.to_native_handle(display) {
-        bail!("{error}");
-    }
-    Ok((buffer.fourcc, buffer.modifier))
 }
 
 /// A VA surface of `width` by `height` NV12 pixels for the decoder to write.

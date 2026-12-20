@@ -94,19 +94,46 @@ fn probes_each_gpu() {
     }
 }
 
+/// The picture in buffer `id`, read back through VA-API: its shown
+/// 320×180 rows of NV12, hashed with FNV-1a 64.
+fn hash_of(decoder: &VaapiDecoder, id: u64) -> u64 {
+    let (display, surface) = decoder.pool().surface(id).unwrap();
+    let format = display
+        .query_image_formats()
+        .unwrap()
+        .into_iter()
+        .find(|format| format.fourcc == VA_FOURCC_NV12)
+        .unwrap();
+    let image = libva::Image::create_from(surface, format, surface.size(), surface.size()).unwrap();
+    let (va, bytes) = (image.image(), image.as_ref());
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
+    for (plane, rows) in [(0, 180), (1, 90)] {
+        for row in 0..rows {
+            let start = va.offsets[plane] as usize + row * va.pitches[plane] as usize;
+            for &byte in &bytes[start..start + 320] {
+                hash = (hash ^ u64::from(byte)).wrapping_mul(0x100_0000_01b3);
+            }
+        }
+    }
+    hash
+}
+
 /// Decodes a whole 320×180 recording on each GPU that decodes its codec,
-/// into DMA-BUFs of the picture's size.
-fn decodes(codec: VideoCodec, units: &[&[u8]], held_back: usize) {
+/// into DMA-BUFs of the picture's size: a picture for each frame, as soon
+/// as it's decoded. The last must be the recording's last, bit for bit:
+/// `last` is the hash `hash_of` gives of FFmpeg's software decode of it.
+fn decodes(codec: VideoCodec, units: &[&[u8]], last: u64) {
     for (node, capabilities) in gpus() {
         if !capabilities.has(codec, Direction::Decode) {
             eprintln!("{} doesn't decode {codec:?} in hardware", node.label());
             continue;
         }
-        let mut decoder = VaapiDecoder::new(&node, codec).unwrap();
+        let mut decoder = VaapiDecoder::new(&node, codec, &[]).unwrap();
         let mut pictures = 0;
-        let mut buffers = std::collections::HashSet::new();
+        let (mut buffers, mut newest) = (std::collections::HashSet::new(), 0);
         for unit in units {
-            let Some(decoded) = decoder.decode(unit, Orientation::default()).unwrap() else {
+            let decoded = decoder.decode(unit, Orientation::default());
+            let Some(decoded) = decoded.unwrap_or_else(|error| panic!("{error:#}")) else {
                 continue;
             };
             pictures += 1;
@@ -117,6 +144,7 @@ fn decodes(codec: VideoCodec, units: &[&[u8]], held_back: usize) {
             assert_ne!(frame.buffer.modifier, crate::frame::DRM_FORMAT_MOD_INVALID);
             assert_eq!(frame.buffer.planes.len(), 2);
             buffers.insert(frame.buffer.id);
+            newest = frame.buffer.id;
         }
         eprintln!(
             "{}: {pictures} {codec:?} pictures from {} units, in {} buffers",
@@ -124,45 +152,52 @@ fn decodes(codec: VideoCodec, units: &[&[u8]], held_back: usize) {
             units.len(),
             buffers.len()
         );
-        // The recordings start at a keyframe. Pictures the decoder hands
-        // back together count as one: only the newest is shown.
-        assert!(
-            pictures + held_back >= units.len(),
-            "{pictures} of {}",
-            units.len()
-        );
+        // The recordings start at a keyframe and don't reorder.
+        assert_eq!(pictures, units.len(), "{codec:?}");
         // Pictures go back to the pool once dropped: a few buffers serve all.
         assert!(buffers.len() <= 16, "{} buffers", buffers.len());
+        assert_eq!(
+            hash_of(&decoder, newest),
+            last,
+            "{codec:?}: {:#x}",
+            hash_of(&decoder, newest)
+        );
     }
 }
 
 #[test]
 fn decodes_h264_on_the_gpu() {
     let file = fixture("stream-h264.h264");
-    // cros-codecs outputs H264 only once its DPB is full, whatever the
-    // stream says of reordering: three pictures here. libwebrtc senders
-    // keep the DPB at one picture.
-    decodes(VideoCodec::H264, &access_units(&file, 9), 10);
+    decodes(
+        VideoCodec::H264,
+        &access_units(&file, 9),
+        0x2612_6229_2325_dcf0,
+    );
 }
 
 #[test]
 fn decodes_h265_on_the_gpu() {
     let file = fixture("stream-h265.h265");
-    decodes(VideoCodec::H265, &access_units(&file, 35 << 1), 2);
+    decodes(
+        VideoCodec::H265,
+        &access_units(&file, 35 << 1),
+        0x685e_92a1_2ba0_e8e6,
+    );
 }
 
 #[test]
 fn decodes_av1_on_the_gpu() {
+    const AV1_LAST: u64 = 0x6808_3602_0a42_c689;
     let file = fixture("stream-av1.obu");
     let units = temporal_units(&file);
-    decodes(VideoCodec::Av1, &units, 2);
+    decodes(VideoCodec::Av1, &units, AV1_LAST);
     // As DAVE leaves a frame: its last OBU without its size.
     let dave: Vec<Vec<u8>> = units
         .iter()
         .map(|unit| super::obus::without_last_size(unit))
         .collect();
     let dave: Vec<&[u8]> = dave.iter().map(Vec::as_slice).collect();
-    decodes(VideoCodec::Av1, &dave, 2);
+    decodes(VideoCodec::Av1, &dave, AV1_LAST);
 }
 
 #[test]

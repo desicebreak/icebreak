@@ -143,7 +143,11 @@ dependency in Cargo.toml:
   repository at `d375b2d` (crates.io has only its 0.2.5), with the model it
   builds in, ported from tract 0.21 to tract 0.23.
 - `cros-libva`: cros-libva 0.0.12, the libva bindings cros-codecs drives,
-  building against libva 2.24, whose VP9 encoding parameters gained fields.
+  building against libva 2.24, whose VP9 encoding parameters gained fields,
+  with handles on surfaces it doesn't own and exports one layer per plane.
+- `cros-codecs`: cros-codecs 0.0.6, decoding on NVIDIA's VA-API driver,
+  showing each H264 and H265 picture once it's decoded, and failing on an
+  AV1 frame that would have panicked its parser.
 
 `vendor/x264-src` isn't a patched crate but x264's own C source, unchanged and
 trimmed to what an 8-bit encoder library uses, with a build script in place of

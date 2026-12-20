@@ -42,12 +42,31 @@ pub struct VaapiDecoder {
     forgotten: Vec<u64>,
     /// An AV1 frame given its OBUs' sizes, kept to be written again.
     sized: Vec<u8>,
+    /// The `(fourcc, modifier)` pairs the window imports; empty for any.
+    importable: Vec<(u32, u64)>,
 }
 
+/// A picture in a form the window can't import, which this GPU decodes
+/// the stream into: the stream has to decode elsewhere. Says why.
+#[derive(Debug)]
+pub struct Unshowable(pub String);
+
+impl std::fmt::Display for Unshowable {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for Unshowable {}
+
 impl VaapiDecoder {
-    pub fn new(node: &RenderNode, codec: VideoCodec) -> Result<Self> {
+    /// Decodes `codec` on `node` into pictures in one of the window's
+    /// `importable` `(fourcc, modifier)` pairs, or any when it's empty.
+    pub fn new(node: &RenderNode, codec: VideoCodec, importable: &[(u32, u64)]) -> Result<Self> {
         let display = super::open(node)?;
-        Self::on(display, node, codec)
+        let mut decoder = Self::on(display, node, codec)?;
+        decoder.importable = importable.to_vec();
+        Ok(decoder)
     }
 
     fn on(display: Rc<Display>, node: &RenderNode, codec: VideoCodec) -> Result<Self> {
@@ -73,6 +92,7 @@ impl VaapiDecoder {
             units: 0,
             forgotten: vec![],
             sized: vec![],
+            importable: vec![],
         })
     }
 
@@ -88,13 +108,15 @@ impl VaapiDecoder {
         self.pool.ids().collect()
     }
 
+    #[cfg(test)]
+    pub(super) fn pool(&self) -> &Pool {
+        &self.pool
+    }
+
     /// Handles what the decoder says: a picture ready, kept if it's the
     /// newest, or a new stream format, which the pool is made again for.
     /// Whether there was anything.
-    fn events(
-        &mut self,
-        newest: &mut Option<Box<dyn DecodedHandle<Frame = PoolFrame>>>,
-    ) -> Result<bool> {
+    fn events(&mut self, newest: &mut Option<Picture>) -> Result<bool> {
         let mut any = false;
         while let Some(event) = self.decoder.next_event() {
             any = true;
@@ -147,16 +169,63 @@ impl HwDecoder for VaapiDecoder {
     }
 }
 
+/// A picture the decoder gave.
+type Picture = Box<dyn DecodedHandle<Frame = PoolFrame>>;
+
+/// An access unit delimiter, for the decoder to finish a frame's picture
+/// on at its end instead of on the next frame's first slice: the RTP
+/// receiver gives whole frames. AV1 and VP9 frames end on their own.
+fn delimiter(codec: VideoCodec) -> &'static [u8] {
+    match codec {
+        // Its type, then any kind of picture.
+        VideoCodec::H264 => &[0, 0, 0, 1, 0x09, 0xf0],
+        // Its type, layer 0, temporal id 0, then any kind of picture.
+        VideoCodec::H265 => &[0, 0, 0, 1, 0x46, 0x01, 0x50],
+        _ => &[],
+    }
+}
+
 impl VaapiDecoder {
     /// Decodes a frame in the form cros-codecs' parser takes.
     fn decode_whole(&mut self, unit: &[u8], orientation: Orientation) -> Result<Option<Decoded>> {
         self.units += 1;
         let mut newest = None;
+        self.feed(unit, &mut newest)?;
+        self.feed(delimiter(self.codec), &mut newest)?;
+        self.events(&mut newest)?;
+        let Some(handle) = newest else {
+            return Ok(None);
+        };
+        let resolution = handle.display_resolution();
+        let frame = handle.video_frame();
+        // The picture's buffer stays out of the pool while this lives.
+        drop(handle);
+        let buffer = self.pool.exported(&frame)?;
+        let format = (buffer.fourcc, buffer.modifier);
+        if !self.importable.is_empty() && !self.importable.contains(&format) {
+            return Err(anyhow::Error::new(Unshowable(format!(
+                "the window can't import this GPU's NV12 with modifier {:#x}",
+                format.1
+            ))));
+        }
+        Ok(Some(Decoded {
+            frame: GpuFrame::Dmabuf(DmabufFrame {
+                buffer,
+                orientation,
+                hold: Hold::new(move || drop(frame)),
+            }),
+            width: resolution.width,
+            height: resolution.height,
+        }))
+    }
+
+    /// Hands `bytes` to the decoder, keeping the newest picture it gives.
+    fn feed(&mut self, bytes: &[u8], newest: &mut Option<Picture>) -> Result<()> {
         let mut at = 0;
         // Each call takes one NAL unit or OBU; the decoder asks for its
         // events to be handled before it takes the next when it needs to.
         let mut idle = 0;
-        while at < unit.len() {
+        while at < bytes.len() {
             let pool = &self.pool;
             let decoder = &mut self.decoder;
             let timestamp = self.units;
@@ -164,7 +233,7 @@ impl VaapiDecoder {
             // that panics one is an error, after which the caller starts a
             // new decoder.
             let decoded = panic::catch_unwind(AssertUnwindSafe(|| {
-                decoder.decode(timestamp, &unit[at..], &mut || pool.alloc())
+                decoder.decode(timestamp, &bytes[at..], &mut || pool.alloc())
             }))
             .map_err(|_| {
                 anyhow::anyhow!("VA-API's {:?} parser failed on a damaged frame", self.codec)
@@ -176,7 +245,7 @@ impl VaapiDecoder {
                     idle = 0;
                 }
                 Err(DecodeError::CheckEvents | DecodeError::NotEnoughOutputBuffers(_)) => {
-                    if !self.events(&mut newest)? {
+                    if !self.events(newest)? {
                         idle += 1;
                         if idle > 1 {
                             bail!("every decoding buffer is in use");
@@ -189,23 +258,6 @@ impl VaapiDecoder {
                 }
             }
         }
-        self.events(&mut newest)?;
-        let Some(handle) = newest else {
-            return Ok(None);
-        };
-        let resolution = handle.display_resolution();
-        let frame = handle.video_frame();
-        // The picture's buffer stays out of the pool while this lives.
-        drop(handle);
-        let buffer = frame.0.buffer.clone();
-        Ok(Some(Decoded {
-            frame: GpuFrame::Dmabuf(DmabufFrame {
-                buffer,
-                orientation,
-                hold: Hold::new(move || drop(frame)),
-            }),
-            width: resolution.width,
-            height: resolution.height,
-        }))
+        Ok(())
     }
 }

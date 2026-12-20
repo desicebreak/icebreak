@@ -7,7 +7,10 @@ use super::types::GpuTarget;
 use icebreak_media_hw::{
     Capabilities, Direction, GpuFrame, HwDecoder, VideoCodec,
     frame::Orientation as Turned,
-    linux::{FrameSender, RenderNode, vaapi::VaapiDecoder},
+    linux::{
+        FrameSender, RenderNode,
+        vaapi::{Unshowable, VaapiDecoder},
+    },
 };
 
 use super::*;
@@ -23,6 +26,8 @@ const CODECS: [(Codec, VideoCodec); 3] = [
 pub(super) struct GpuWatch {
     node: RenderNode,
     capabilities: Capabilities,
+    /// The `(fourcc, modifier)` pairs the window imports.
+    importable: Vec<(u32, u64)>,
     sender: FrameSender,
     decoder: Option<VaapiDecoder>,
 }
@@ -47,6 +52,7 @@ impl GpuWatch {
             .then_some(Self {
                 node,
                 capabilities,
+                importable: importable.to_vec(),
                 sender,
                 decoder: None,
             })
@@ -93,7 +99,7 @@ impl GpuWatch {
             .is_none_or(|decoder| decoder.codec() != hardware)
         {
             self.forget_all()?;
-            self.decoder = Some(VaapiDecoder::new(&self.node, hardware)?);
+            self.decoder = Some(VaapiDecoder::new(&self.node, hardware, &self.importable)?);
         }
         let Some(decoder) = self.decoder.as_mut() else {
             return Ok(None);
@@ -109,6 +115,16 @@ impl GpuWatch {
         let decoded = match decoded {
             Ok(decoded) => decoded,
             Err(error) => {
+                // A GPU whose pictures the window can't import decodes
+                // nothing more: the CPU takes the stream from its next
+                // keyframe, which the error asks for.
+                if error.downcast_ref::<Unshowable>().is_some() {
+                    tracing::warn!(
+                        error = format!("{error:#}"),
+                        "the CPU decodes the stream from here"
+                    );
+                    self.capabilities = Capabilities::default();
+                }
                 // Its state may be broken; the next keyframe starts afresh.
                 self.forget_all()?;
                 return Err(error);
@@ -181,10 +197,10 @@ mod tests {
             .collect();
         let named = std::env::var("LIBVA_DRIVER_NAME").ok();
         for node in render_nodes() {
-            // Not NVIDIA's: nvidia-vaapi-driver fails the probe, so it would
-            // test nothing, and loaded beside the GPU encoders' tests in this
-            // process it deadlocks them. The app never loads both in one
-            // process: watching and sharing have workers of their own.
+            // Not NVIDIA's: loaded beside the GPU encoders' tests in this
+            // process, nvidia-vaapi-driver deadlocks them. The app never
+            // loads both in one process: watching and sharing have workers
+            // of their own. icebreak-media-hw's tests cover its decoding.
             if node.va_driver().is_none_or(|driver| driver == "nvidia")
                 || node.va_driver() != named.as_deref()
             {
@@ -213,7 +229,7 @@ mod tests {
                 }
             }
             eprintln!("{}: {shown} pictures reached the window", watch.engine());
-            assert!(shown > units.len() / 2, "{shown} of {} shown", units.len());
+            assert_eq!(shown, units.len(), "each frame's picture is shown");
             assert!(!watch.unseen(), "the window took them all");
         }
     }

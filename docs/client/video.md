@@ -40,21 +40,27 @@ tied to a service:
    for another GPU doesn't apply. A window that never said, as in tests,
    gets pictures the CPU decodes.
 3. The worker probes the node (`probe`: the driver's profiles and
-   entrypoints, VLD to decode and EncSlice to encode, then a test surface
-   exported as a DMA-BUF; a driver that can't export decodes nothing, and
-   one whose NV12 modifier the window doesn't import decodes nothing for
-   it). If
-   it decodes AV1, H265 or H264, the worker tells Discord it decodes those
-   it has, most wanted first, then VP8; otherwise it declares the CPU's
-   list as before.
-4. `VaapiDecoder` decodes with cros-codecs' stateless VA-API decoders into
-   surfaces VA-API allocated, each exported once as NV12 with an explicit
-   modifier. A pool keeps the decoder's reference pictures plus four for
-   the window; a picture the window holds stays out of the pool. AV1 frames
-   come from the RTP receiver with their last OBU unsized, as DAVE leaves
-   them, and get their sizes back before cros-codecs' parser takes them. A
-   frame that panics the parser is an error: the worker starts a new
-   decoder and asks for a keyframe.
+   entrypoints, VLD to decode and EncSlice to encode, then a 256×256 test
+   surface exported as a DMA-BUF; a driver that can't export decodes
+   nothing, and one whose NV12 modifier the window doesn't import decodes
+   nothing for it). If it decodes AV1, H265 or H264, the worker tells
+   Discord it decodes those it has, most wanted first, then VP8; otherwise
+   it declares the CPU's list as before. Intel's iHD and NVIDIA's
+   nvidia-vaapi-driver decode all three.
+4. `VaapiDecoder` decodes with cros-codecs' stateless VA-API decoders
+   ([vendored](../building.md#dependency-sources)) into surfaces its pool
+   keeps: the decoder's reference pictures plus four for the window, of
+   the stream's coded size. Each is exported once, with its first picture,
+   as NV12 with an explicit modifier, each plane a layer of its own; a
+   picture the window holds stays out of the pool. Each frame gives its
+   picture as soon as it's decoded: H264 and H265 frames end with an
+   access unit delimiter, which finishes the picture, and H264 pictures
+   leave the DPB once more wait than the stream reorders. AV1 frames come
+   from the RTP receiver with their last OBU unsized, as DAVE leaves them,
+   and get their sizes back before cros-codecs' parser takes them. A frame
+   that panics the parser is an error: the worker starts a new decoder and
+   asks for a keyframe. A picture the window can't import (`Unshowable`)
+   makes the worker decode the stream on the CPU from its next keyframe.
 5. The worker sends each buffer's descriptors once over `SCM_RIGHTS`, then
    only its id per picture, and writes the frame line that wakes the
    window. It holds back once three pictures are out, and counts the window
@@ -83,11 +89,10 @@ tied to a service:
 
 ## Known gaps
 
-- cros-codecs' H264 decoder holds pictures back until its picture buffer is
-  full, ignoring a stream's `max_num_reorder_frames`, so a stream whose
-  pictures come in bursts shows the newest of each burst. Discord's clients
-  send a picture buffer of one, which this doesn't touch.
-- nvidia-vaapi-driver allocates a surface's memory only when it's decoded
-  into, so the probe's test export fails and NVIDIA GPUs decode on the CPU.
+- nvidia-vaapi-driver tiles the two planes of a picture up to about 144
+  rows tall differently, which the window can't import as one picture, so
+  such a stream decodes on the CPU on NVIDIA. A taller surface doesn't
+  help: the driver copies each picture's chroma from as far down as the
+  surface is tall.
 - On a machine with two GPUs, video decodes on the one the window draws
   on; one whose GPU decodes nothing doesn't borrow the other's decoder.
