@@ -112,7 +112,7 @@ For a Discord feature, follow
 it layer by layer. Look up the endpoint, payload or gateway event on
 https://docs.discord.food, and give the fake the same shape.
 
-The window (`crates/icebreak-rune`) is laid out in
+The window (`crates/icebreak-rune`, over `crates/icebreak-rune-kit` and a crate for each group of areas) is laid out in
 [How the client is built](docs/client/structure.md): a state, a view that
 only reads it, and a module per area with its own state and events. A
 new screen or dialog follows

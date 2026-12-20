@@ -1,6 +1,6 @@
 # Menus in the Rune window
 
-A right click opens a menu at the pointer (`crates/icebreak-rune/src/areas/people/menu/`). `crates/icebreak-rune/src/areas/people/area/menus.rs`
+A right click opens a menu at the pointer (`crates/icebreak-rune-people/src/menu/`). `crates/icebreak-rune-people/src/area/menus.rs`
 keeps the open one (`Ui::menu`), draws it over the window with a backdrop
 that closes it, and closes it on Escape.
 
@@ -48,5 +48,5 @@ the menu).
 
 Beside the menus, `crates/icebreak-rune-kit/src/info_cards.rs` has the role card (who has the role)
 and the mutual server card (what it is, and Go to server), and
-`crates/icebreak-rune/src/areas/nav/browse.rs` Browse Channels, with its search, Follow category switches
+`crates/icebreak-rune-nav/src/browse.rs` Browse Channels, with its search, Follow category switches
 and a button on each channel.

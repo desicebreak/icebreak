@@ -86,10 +86,19 @@ backend runner and the voice runner in core start them directly, and core keeps
 `icebreak_core::discord_text` and the other old paths as `pub use`s. They are not in the
 `icebreak-discord` facade, which the audio and media crates sit below.
 [`crates/icebreak-rune`](../crates/icebreak-rune) is the window, written in
-[Rune](https://github.com/anomalyco/rune); see [the client](client/README.md).
+[Rune](https://github.com/anomalyco/rune); see [the client](client/README.md). It is the
+assembler: the window's `view`, `setup` and `poll`, the desktop around it, and the Escape
+chain, sync and overlays of every area, over the crates below.
 [`crates/icebreak-rune-kit`](../crates/icebreak-rune-kit) is what the window's areas share:
 `Window` and the state each area keeps, the client and pump under it, the
 preferences and the look, and the widgets every screen is built from.
+The screens are in eight crates over the kit, one for each group of areas, in the order
+each only names the ones before it: [`icebreak-rune-plugins-ui`](../crates/icebreak-rune-plugins-ui),
+[`-people`](../crates/icebreak-rune-people), [`-calls`](../crates/icebreak-rune-calls),
+[`-composer`](../crates/icebreak-rune-composer), [`-server-admin`](../crates/icebreak-rune-server-admin),
+[`-settings`](../crates/icebreak-rune-settings), [`-nav`](../crates/icebreak-rune-nav) and
+[`-timeline`](../crates/icebreak-rune-timeline); [how the client is built](client/structure.md#the-areas-order)
+lists what is in each.
 [`crates/icebreak-mobile`](../crates/icebreak-mobile) is that window on a phone: the
 entry point Android loads, with Discord and no desktop around it, and the
 Kotlin activity that hands it the app's folder; see
@@ -119,11 +128,11 @@ flowchart LR
 
 ## Where things live
 
-The window is `crates/icebreak-rune/src` on top of `crates/icebreak-rune-kit/src`: `areas/` has a folder per group of
-screens (`timeline`, `nav`, `calls`, `settings` and so on, in an order each
-only names the groups before it), `area/` the order the areas hook in, and
+The window is `crates/icebreak-rune/src` on top of `crates/icebreak-rune-kit/src` and a crate for each group of
+screens (`icebreak-rune-timeline`, `-nav`, `-calls`, `-settings` and so on, in an order each
+only names the groups before it); `area/` in `icebreak-rune` is the order the areas hook in, and
 `tests/` the window run headless; [how the client is built](client/structure.md)
-lists them. The menus a right click opens are in `crates/icebreak-rune/src/areas/people/menu/`. The primitives
+lists them. The menus a right click opens are in `crates/icebreak-rune-people/src/menu/`. The primitives
 screens are built from are `crates/icebreak-rune-kit/src/widgets.rs`. The root crate's `src/` holds
 `main.rs` and one module per part of the desktop that Rune doesn't give,
 which `desktop.rs` hands the window as its desktop:
@@ -156,7 +165,7 @@ from crates.io, not `vendor/`.
 
 Plugins, behind the `plugins` feature, are the plugin system's own half in
 `crates/icebreak-plugins/` (with the three crates under it) and the application's in
-`crates/icebreak-core/src/plugins.rs` and `plugins/`, with `crates/icebreak-rune/src/areas/plugins_ui/`
+`crates/icebreak-core/src/plugins.rs` and `plugins/`, with `crates/icebreak-rune-plugins-ui/src/`
 drawing them; see [plugins](plugins/README.md).
 
 Two experiments stay in the tree: `experiment.rs` behind `--call-experiment`
@@ -244,7 +253,7 @@ need checking.
 A visible change usually touches each of these steps:
 
 1. **View.** Each screen of the window is a module of
-   `crates/icebreak-rune/src/areas` (its group's folder) with a free function that draws it from the
+   `crates/icebreak-rune-<group>/src` (its group's crate) with a free function that draws it from the
    state (`AppState`, through `&Window`) with `widgets.rs`'s primitives (the kit's).
    Rune builds the view again after each change and keeps what didn't change,
    so a view only reads. Colours come from the theme (`Window::look`). [How the client is built](client/structure.md) has the
@@ -331,7 +340,7 @@ and messages it filters. The application's side is
 `crates/icebreak-core/src/application/plugins/`: `mod.rs` turns the system on and
 off, `calls.rs` does what a plugin asks the application to do, `compose.rs` holds
 the send path's taps, `events.rs` what the system reports back, and `page.rs`
-Settings → Plugins. The interface's is `crates/icebreak-rune/src/areas/plugins_ui/`.
+Settings → Plugins. The interface's is `crates/icebreak-rune-plugins-ui/src/`.
 
 Nothing of it runs while no plugin is enabled: `AppState` carries no plugin
 state, the helper process doesn't exist, and the taps in the send path, the event
@@ -352,7 +361,7 @@ A change to what a plugin can do usually touches each of these steps:
    event, so a hook that looks synchronous is held in the application rather
    than in a thread.
 5. **Interface.** Rows a plugin contributes are data the window draws with its
-   own elements (`crates/icebreak-rune/src/areas/plugins_ui/`): a plugin sends data and
+   own elements (`crates/icebreak-rune-plugins-ui/src/`): a plugin sends data and
    never an element, and the window decides how it looks. The
    consent dialog's lines are the manifest's capabilities, in the order
    `Capability::ALL` gives them, so the dialog and the plugin's page can't
@@ -409,7 +418,7 @@ permissions and the network gate, the marketplace and what the Plugins page show
 — and `crates/icebreak-core/src/plugins/` is the application's: the bridge that
 starts the helper and answers a guest's calls, the session's plugin state, and the
 application's own data in the shapes the wire carries. Nothing in the second half
-runs while no plugin is enabled. The interface's half is `crates/icebreak-rune/src/areas/plugins_ui/`, behind the same
+runs while no plugin is enabled. The interface's half is `crates/icebreak-rune-plugins-ui/src/`, behind the same
 feature; see
 [plugins](plugins/README.md).
 

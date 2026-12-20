@@ -1,6 +1,6 @@
 # Header and timeline
 
-The header (`crates/icebreak-rune/src/areas/timeline/header.rs`) shows a DM's avatar and
+The header (`crates/icebreak-rune-timeline/src/header.rs`) shows a DM's avatar and
 presence or a channel's icon, a thread's channel (which leads back to it),
 the name, a channel's topic on one line after a dot (ending in an
 ellipsis where it is wider than the room the buttons leave it), what a DM's person is
@@ -30,7 +30,7 @@ Edit Group, a dialog (see [dialogs](dialogs.md)) rather than a popover.
 A thread open in its place has the header's More, its menu as the
 sidebar's.
 
-The search box (`crates/icebreak-rune/src/areas/timeline/area/search.rs`, `crates/icebreak-rune/src/areas/timeline/search_filters/`) is Discord's 244 by 32 px, in the
+The search box (`crates/icebreak-rune-timeline/src/area/search.rs`, `crates/icebreak-rune-timeline/src/search_filters/`) is Discord's 244 by 32 px, in the
 dark theme's measured inks; it names where it looks, widens
 while it holds something and clears with its X; Enter searches the DM, or
 the channel's server. What it found shows beside the conversation in the
@@ -148,7 +148,7 @@ slash command, where one may write, is written in the composer
   message's pictures, Zoom In, Save and Close above, round buttons
   and the arrow keys stepping through them, and a note while the full one
   loads or why it can't. Escape, Close or a click outside closes it, and
-  the core lets go of it. Zoom is Discord's one toggle (`crates/icebreak-rune/src/areas/timeline/viewer_zoom.rs`: `El::scale` and `El::offset` inside a clipped room): Zoom In, or a click on the
+  the core lets go of it. Zoom is Discord's one toggle (`crates/icebreak-rune-timeline/src/viewer_zoom.rs`: `El::scale` and `El::offset` inside a clipped room): Zoom In, or a click on the
   picture, grows it to 2.5 times its fitted size (about the point clicked),
   over as much of the room as it then covers; a drag or the wheel moves it
   there, and a click without a drag or Zoom Out fits it back. Stepping to
@@ -169,7 +169,7 @@ slash command, where one may write, is written in the composer
   over the mute button under the pointer, the wheel over either turning it
   5 % a step (a touchpad by the part of a step it moved, a turn sideways
   not at all), and the last button shows it full screen in the viewer
-  (`crates/icebreak-rune/src/areas/timeline/viewer.rs`), its name, Save and Exit full screen above it and the
+  (`crates/icebreak-rune-timeline/src/viewer.rs`), its name, Save and Exit full screen above it and the
   same bar below. Its frames follow the viewer's size as the window
   layout changes. In full screen it takes the keys
  : Space plays or pauses, Left and
@@ -225,7 +225,7 @@ slash command, where one may write, is written in the composer
   option sends the one clicked, one of several what changed when it
   closes, by a press outside or Escape.
 - With `collapse_long` in `layout.toml`, a long message folds to its first
-  lines with Show more. Rune measures the body as it is laid out (`crates/icebreak-rune/src/areas/timeline/fold.rs`):
+  lines with Show more. Rune measures the body as it is laid out (`crates/icebreak-rune-timeline/src/fold.rs`):
   one over fifteen lines tall is cut to twelve at the next frame, Show less once it
   is shown whole.
 - Under the pointer a message shows its hover bar: the three reactions

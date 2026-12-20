@@ -4,37 +4,37 @@
 //! and after every handler, which is where the backend's events and the
 //! composer's text meet the core.
 
-use crate::areas::calls::call_video::WindowCallVideo;
-use crate::areas::calls::playback::WindowPlayback;
-use crate::areas::composer::composer_tools::WindowComposerTools;
-use crate::areas::composer::forward::WindowForward;
-use crate::areas::composer::picker::WindowPicker;
-use crate::areas::nav::discover::WindowDiscover;
-#[cfg(feature = "plugins")]
-use crate::areas::nav::plugins::fold::WindowPluginsFold;
-use crate::areas::nav::switcher::WindowSwitcher;
-use crate::areas::people::person_dialog::WindowPersonDialog;
-use crate::areas::people::profile::WindowProfile;
-use crate::areas::plugins_ui::WindowPlugins;
-#[cfg(not(feature = "plugins"))]
-use crate::areas::plugins_ui::look::WindowPluginsLook;
-#[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::look::dress::WindowPluginsLookDress;
-use crate::areas::server_admin::channel_settings::WindowChannelSettings;
-use crate::areas::server_admin::server_settings::state::WindowServerSettingsState;
-use crate::areas::server_admin::servers::WindowServers;
-use crate::areas::settings::keybinds::WindowKeybinds;
-use crate::areas::settings::mfa::WindowMfa;
-use crate::areas::settings::settings::sounds::custom::WindowCustomSounds;
-use crate::areas::settings::updates::WindowUpdates;
-use crate::areas::timeline::actions::WindowActions;
-use crate::areas::timeline::forum::WindowForum;
-use crate::areas::timeline::interactions::WindowInteractions;
 use crate::away::WindowAway;
 use crate::desktop::WindowDesktop;
 use crate::theme_art::WindowThemeArt;
 use crate::window::control::WindowControl;
+use icebreak_rune_calls::call_video::WindowCallVideo;
+use icebreak_rune_calls::playback::WindowPlayback;
+use icebreak_rune_composer::composer_tools::WindowComposerTools;
+use icebreak_rune_composer::forward::WindowForward;
+use icebreak_rune_composer::picker::WindowPicker;
 use icebreak_rune_kit::threads::WindowThreads;
+use icebreak_rune_nav::discover::WindowDiscover;
+#[cfg(feature = "plugins")]
+use icebreak_rune_nav::plugins::fold::WindowPluginsFold;
+use icebreak_rune_nav::switcher::WindowSwitcher;
+use icebreak_rune_people::person_dialog::WindowPersonDialog;
+use icebreak_rune_people::profile::WindowProfile;
+use icebreak_rune_plugins_ui::WindowPlugins;
+#[cfg(not(feature = "plugins"))]
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use icebreak_rune_plugins_ui::look::dress::WindowPluginsLookDress;
+use icebreak_rune_server_admin::channel_settings::WindowChannelSettings;
+use icebreak_rune_server_admin::server_settings::state::WindowServerSettingsState;
+use icebreak_rune_server_admin::servers::WindowServers;
+use icebreak_rune_settings::keybinds::WindowKeybinds;
+use icebreak_rune_settings::mfa::WindowMfa;
+use icebreak_rune_settings::settings::sounds::custom::WindowCustomSounds;
+use icebreak_rune_settings::updates::WindowUpdates;
+use icebreak_rune_timeline::actions::WindowActions;
+use icebreak_rune_timeline::forum::WindowForum;
+use icebreak_rune_timeline::interactions::WindowInteractions;
 mod control;
 pub(crate) mod keys;
 pub use icebreak_rune_kit::window::Window;
@@ -102,7 +102,7 @@ impl WindowWindow for Window {
                     self.dispatch(Action::AddModalFiles { index, files });
                 }
                 Inbound::SettingsFiles(purpose, paths) => {
-                    crate::areas::settings::settings::picked(self, purpose, &paths);
+                    icebreak_rune_settings::settings::picked(self, purpose, &paths);
                 }
                 Inbound::CopyPicture(image) => {
                     tx.copy_rich(rune::ClipboardContent::default().with_image(image));

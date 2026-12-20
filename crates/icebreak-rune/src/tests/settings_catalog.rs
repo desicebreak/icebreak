@@ -2,11 +2,8 @@
 //! a card's Reset, and the pages drawn from the table.
 
 use super::{press, preview};
-use crate::{
-    areas::settings::settings::{Key, Section},
-    prefs::Prefs,
-    window::Window,
-};
+use crate::{prefs::Prefs, window::Window};
+use icebreak_rune_settings::settings::{Key, Section};
 use rune::Runtime;
 
 fn open(runtime: &mut Runtime<Window>, section: &str) {

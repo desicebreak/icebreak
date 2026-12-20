@@ -1,7 +1,7 @@
 //! Headless tests for a tile popped out of the stage, the corner and the
 //! sidebar's voice card.
 
-use crate::areas::calls::call::popout_window::WindowCallPopoutWindow;
+use icebreak_rune_calls::call::popout_window::WindowCallPopoutWindow;
 use std::sync::Arc;
 
 use icebreak_core::application::Action;
@@ -59,6 +59,6 @@ fn a_tile_pops_out_into_a_window_of_its_own_and_returns() {
 fn the_corner_picks_the_stream_or_camera_and_settles_widths() {
     let runtime = in_call();
     // Nothing is shared or filmed in the preview's call.
-    assert!(crate::areas::calls::call::corner::pip(&runtime.state).is_none());
+    assert!(icebreak_rune_calls::call::corner::pip(&runtime.state).is_none());
     assert!(runtime.find("voice/corner").is_none());
 }

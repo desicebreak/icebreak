@@ -9,13 +9,12 @@
 
 use crate::area::display::WindowAreaDisplay;
 use crate::area::display::WindowAreaDisplay2;
-use crate::areas::nav::peek::WindowPeek;
-use crate::areas::settings::updates::WindowUpdates;
 use crate::desktop::WindowDesktop;
 use crate::window::WindowWindow;
 use crate::window::keys::WindowKeys;
+use icebreak_rune_nav::peek::WindowPeek;
+use icebreak_rune_settings::updates::WindowUpdates;
 mod area;
-mod areas;
 mod away;
 #[cfg(desktop)]
 mod crash_dialog;
@@ -65,11 +64,11 @@ use rune::{App, AppSpec, ColorScheme, CpuFirst, Titlebar, WindowOptions};
 
 use crate::{client::Client, prefs::Prefs, window::Window};
 
-pub use areas::settings::updates::{Build, Exit};
 #[cfg(desktop)]
 pub use crash_dialog::show as show_crash_dialog;
 #[cfg(desktop)]
 pub use desktop::release_discord_links;
+pub use icebreak_rune_settings::updates::{Build, Exit};
 #[cfg(desktop)]
 pub use instance::{claim_instance, instance_id, release_instance};
 pub use links::link_to_open;
@@ -79,11 +78,11 @@ pub use links::link_to_open;
 pub(crate) fn app_spec() -> AppSpec<Window> {
     icebreak_rune_kit::hooks::install(icebreak_rune_kit::hooks::Hooks {
         escape: Window::escape_layers,
-        open_settings: <Window as areas::settings::settings::WindowSettings>::show_settings,
-        open_settings_on: areas::settings::settings::open_on,
+        open_settings: <Window as icebreak_rune_settings::settings::WindowSettings>::show_settings,
+        open_settings_on: icebreak_rune_settings::settings::open_on,
         play: <Window as desktop::WindowDesktop>::play_sound,
         composer_steps_in:
-            <Window as areas::timeline::message_keys::WindowMessageKeys>::step_into_messages,
+            <Window as icebreak_rune_timeline::message_keys::WindowMessageKeys>::step_into_messages,
     });
     let mut spec = AppSpec::without_init("Icebreak", SIZE, area::display::view);
     // Narrower than the compact layout's breakpoint the window shows one page at a time.
@@ -136,11 +135,11 @@ pub fn run(
     options: Options,
 ) -> anyhow::Result<Exit> {
     pictures::install();
-    areas::calls::call_video::install_frames();
+    icebreak_rune_calls::call_video::install_frames();
     let restore = !options.preview && icebreak_core::chat::can_restore(&root);
     let prefs = Prefs::load(&root);
     prefs.voice.apply();
-    areas::settings::settings::apply(&prefs);
+    icebreak_rune_settings::settings::apply(&prefs);
     let gpu = options.gpu.unwrap_or(!prefs.software_rendering);
     let mut client = Client::new(runtime, root);
     if options.preview {
@@ -242,7 +241,7 @@ pub fn run(
     .args(options.rune_args)
     .try_run()
     .map_err(|error| anyhow::anyhow!("the Rune window failed: {error}"))?;
-    Ok(areas::settings::updates::exit())
+    Ok(icebreak_rune_settings::updates::exit())
 }
 
 /// How Rune draws: on the GPU, falling back to its CPU painter by itself

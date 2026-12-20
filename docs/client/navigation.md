@@ -69,7 +69,7 @@ Close all folders comes last while a folder is open.
 A middle click on a server or a folder marks it all read, as its menu's
 Mark as read does.
 
-The sidebar (`crates/icebreak-rune/src/areas/nav/channels.rs`, `sidebar_rows.rs`, `crates/icebreak-rune/src/areas/nav/sidebar_top.rs`)
+The sidebar (`crates/icebreak-rune-nav/src/channels.rs`, `sidebar_rows.rs`, `crates/icebreak-rune-nav/src/sidebar_top.rs`)
 shows, on the DM
 home, the search field (which keeps the DMs whose names hold its text,
 and empties as the rail goes elsewhere), or with "Search DMs with the
@@ -113,7 +113,7 @@ Activity panel's cards' and Active Now's); under the pointer, a card beside its 
 away by a click or its menu until the pointer leaves. A voice channel with a chat offers Open chat on its row under
 the pointer or while selected, which shows the chat without joining; the
 header's button goes back to the call's view, or to the chat again. A right click on
-a row opens its menu (`crates/icebreak-rune/src/areas/people/menu/`), built from the core's
+a row opens its menu (`crates/icebreak-rune-people/src/menu/`), built from the core's
 `menu_choices`, at the pointer, each row with its icon. A server's
 menu mutes it (for a time, in a submenu, or until it's turned back on
 with a click on the row itself) or unmutes it, saying until when; its
@@ -143,14 +143,14 @@ Server Boosts row for an administrator. Events' menu lists
 each event with "Happening now" or when it starts and where, or "No
 upcoming events" greyed; an event's row does nothing. Server Boosts, and
 Server Boost first in the server's dropdown, open the boosts dialog
-(`crates/icebreak-rune/src/areas/server_admin/boosts.rs`): the level, the boosts on a bar to Level 3, what the
+(`crates/icebreak-rune-server-admin/src/boosts.rs`): the level, the boosts on a bar to Level 3, what the
 next level takes and each level's perks. A verified
 server's name has Discord's green badge before it
 (an icon in its own colours), a Community server's the
 Community badge, and another at Boost level 1 to 3 has the level, its
 number in a scallop, before the name.
 
-The account's card (`crates/icebreak-rune/src/areas/nav/account.rs`) spans the foot of both: the avatar with
+The account's card (`crates/icebreak-rune-nav/src/account.rs`) spans the foot of both: the avatar with
 its decoration and presence, in a green ring while the microphone carries
 voice in a call (without a Discord presence, in the preview or a Matrix
 build, a dot instead: the accent in the preview, green online, grey
@@ -197,7 +197,7 @@ or the DMs shows that conversation at once, as Discord's client goes
 straight to a link's channel: the channel last open there doesn't show
 on the way, so a forum there isn't read.
 
-Browse Channels (`crates/icebreak-rune/src/areas/nav/discover.rs`),
+Browse Channels (`crates/icebreak-rune-nav/src/discover.rs`),
 from the top of a Community server's list, takes the conversation's place:
 a search of the channels' names, then each category's heading with its
 Follow category switch and its channels, each with its icon, name, topic,
@@ -213,16 +213,16 @@ click on the row ticks it or clears it, unless its category follows it.
 folder with its servers while it's open, Add and Discover) only when what
 they're made from changes: one hash of the core's list version, the open
 place, the voice call, the friend requests and the plain-icons choice is
-compared each frame, and nothing is allocated for it. `crates/icebreak-rune/src/areas/nav/rail/` draws
+compared each frame, and nothing is allocated for it. `crates/icebreak-rune-nav/src/rail/` draws
 them: a tile's pill is tall while it's open and a dot while it's unread, its
 mentions are a red count, and a speaker on its corner (green in a call this
 account is in) says people are in its voice channels. An open folder wraps
 its servers in its colour. The folders left open are the core's
 `open_folders`, kept in `layout.toml` under the iced window's key and told
-to the core as the window starts (`crates/icebreak-rune/src/areas/nav/area/rail.rs`). A right click opens the
+to the core as the window starts (`crates/icebreak-rune-nav/src/area/rail.rs`). A right click opens the
 place's menu and a middle click marks it read.
 
-A server or folder is dragged with Rune's payload drag (`crates/icebreak-rune/src/areas/nav/rail/drag.rs`):
+A server or folder is dragged with Rune's payload drag (`crates/icebreak-rune-nav/src/rail/drag.rs`):
 over a tile's edge a line says the drop is before or after it, over a
 server's middle an outline says it makes or joins a folder, and the drop
 sends `Action::FileServer` as the iced window does. What iced's tooltip says
@@ -231,7 +231,7 @@ a text. The pill is half tall under the pointer (the tile is a hover group,
 and its pointed pill and its dot swap on `group_opacity`).
 
 A channel or category of a Discord server is dragged the same way in the
-sidebar (`crates/icebreak-rune/src/areas/nav/arrange.rs`): the list works out its places (`lists::Places`,
+sidebar (`crates/icebreak-rune-nav/src/arrange.rs`): the list works out its places (`lists::Places`,
 the categories and channels after the pinned ones and before the voice
 channels left over; none while it is filtered), the core says which this
 account may drag (`Application::draggable`) and drop on (`droppable`,

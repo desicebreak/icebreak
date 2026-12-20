@@ -5,7 +5,8 @@ use icebreak_core::application::ProfileEditor;
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::{press, preview};
-use crate::{areas::settings::settings::Section, window::Window};
+use crate::window::Window;
+use icebreak_rune_settings::settings::Section;
 
 fn settle(runtime: &mut Runtime<Window>) {
     runtime.invalidate();
