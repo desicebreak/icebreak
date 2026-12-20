@@ -3,6 +3,7 @@
 //! and Unicode emoji groups.
 
 use crate::areas::composer::picker::WindowPicker2;
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::Action,
     chat::{CustomEmoji, EmojiSet},

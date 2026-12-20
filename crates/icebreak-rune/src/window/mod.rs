@@ -39,6 +39,7 @@ mod control;
 pub(crate) mod keys;
 pub use icebreak_rune_kit::window::Window;
 
+use icebreak_core::application::prelude::*;
 use icebreak_core::application::{Action, DiscordLink};
 use rune::{TextEdit, Tx};
 

@@ -4,6 +4,7 @@
 //! the reason for the audit log. And the moderation a member's menu offers,
 //! as the core lists it (`Application::person_choices`), which opens it.
 
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{
         Action, AppState, BAN_HISTORY, MenuChoice, OwnershipInput, PersonAsk, PersonDialog,

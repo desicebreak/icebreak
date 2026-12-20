@@ -1,6 +1,7 @@
 //! Which pictures stay in memory and which are let go.
 
 use super::*;
+use crate::application::conversation::shelved;
 
 #[test]
 fn released_discover_pictures_ignore_late_results_until_requested_again() {

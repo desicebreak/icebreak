@@ -3,6 +3,7 @@
 //! and "You're all caught up!" when nothing is.
 
 use crate::areas::nav::inbox::WindowInbox;
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::Action,
     chat::{ChatRoom, ChatServer, NotifyLevel},

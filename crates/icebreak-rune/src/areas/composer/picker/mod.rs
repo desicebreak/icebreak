@@ -6,6 +6,7 @@ mod emoji;
 mod gifs;
 mod stickers;
 
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{Action, GifPicture},
     i18n::tr,

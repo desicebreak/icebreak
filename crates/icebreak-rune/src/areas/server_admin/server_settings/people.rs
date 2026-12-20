@@ -2,6 +2,7 @@
 //! found by name or id on Enter, each row opening its member's profile and
 //! its More Options their moderation.
 
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{
         Action, MEMBER_PAGE_SIZES, MEMBER_SORTS, MemberInput, MembersPage, ServerSettings,

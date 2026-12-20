@@ -8,6 +8,7 @@ use crate::areas::plugins_ui::look::WindowPluginsLook;
 use crate::areas::plugins_ui::look::on::WindowPluginsLookOn;
 #[cfg(feature = "plugins")]
 use crate::areas::plugins_ui::look::surfaces::WindowPluginsLookSurfaces;
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{Action, POLL_HOURS, PollDraft, PollEdit, ThreadFrom},
     i18n::tr,

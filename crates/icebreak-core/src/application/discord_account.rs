@@ -1,19 +1,111 @@
 //! The linked Discord account: its friends and requests, linking, the custom status, and what its snapshots list.
 
-use super::{members, *};
+use crate::application::prelude::*;
+use crate::application::*;
 
-/// A DM call that started ringing this account: the room, the caller (id
-/// and name) when known, and whether it is a group's call.
-#[cfg(feature = "plugins")]
-type RingingCall = (String, Option<(String, String)>, bool);
-
-impl Application {
+#[doc(hidden)]
+pub trait DiscordAccountActions {
     /// Tells Discord of the person's absence as the window reports it, with
     /// the plugins' say (`presence.idle_options`, with the plugin system):
     /// `stay` keeps the last absence past the window's return until
     /// `presence.wake`, and `after_minutes` sets when idle shows. The plugins
     /// hear `idle_change` as the absence starts or ends.
-    pub(super) fn tell_discord_away(&mut self, since: Option<u64>, show_idle: bool) -> Vec<Effect> {
+    fn tell_discord_away(&mut self, since: Option<u64>, show_idle: bool) -> Vec<Effect>;
+    fn add_friend(&mut self, username: String) -> Vec<Effect>;
+    fn change_username(&mut self, username: String, password: String) -> Vec<Effect>;
+    fn username_changed(&mut self, result: Result<String, String>);
+    fn set_custom_status(
+        &mut self,
+        emoji: Option<String>,
+        text: String,
+        clear_after: ClearAfter,
+    ) -> Vec<Effect>;
+    fn answer_request(&self, accept: bool) -> Vec<Effect>;
+    /// Keeps the profile beside a one-to-one DM to the open DM's other
+    /// person, fetching the rest of a Discord profile once per person.
+    fn show_panel_profile(&mut self) -> Vec<Effect>;
+    fn list_discord(&mut self) -> Vec<Effect>;
+    /// How linking a Discord account goes, from [`Effect::LinkDiscord`].
+    #[cfg(feature = "discord")]
+    fn linking(&mut self, progress: crate::discord_link::Progress) -> Vec<Effect>;
+    /// Sends the custom status to Discord from its dialog.
+    fn save_status(&mut self, status: Option<chat::CustomStatus>) -> Vec<Effect>;
+    fn change_relationship(
+        &self,
+        user: String,
+        change: chat::RelationshipChange,
+        location: &'static str,
+    ) -> Vec<Effect>;
+    /// Opens a dialog about a Discord user, from their DM's menu, their
+    /// menu as a server member or their profile's, which `location` names,
+    /// fetching the note it shows. A server's own dialogs open through
+    /// [`Self::ask_member`].
+    fn ask_person(&mut self, user: String, ask: PersonAsk, location: &'static str) -> Vec<Effect>;
+    /// Takes `user` out of the open group DM this account owns, with no
+    /// dialog first: Discord's client removes them as soon as Remove From
+    /// Group is chosen. A failure shows as a notice.
+    fn remove_from_group(&self, user: String) -> Vec<Effect>;
+    /// Carries out what the person dialog asks for: saving the note or
+    /// nickname written, unfriending or blocking, or a member's change with
+    /// its reason.
+    fn answer_person(&mut self, text: String) -> Vec<Effect>;
+    /// Takes what the connected account says of itself into its row of the
+    /// switcher. The list is read when Icebreak starts, before the account
+    /// has connected, so a login linked before there could be several has
+    /// no name or picture in it until now; the connection's own data fills
+    /// them in, and keeps them current when they change.
+    #[cfg(feature = "discord")]
+    fn describe_active_account(&mut self, username: &str, name: &str, avatar: &str);
+    /// Asks for this account's recent mentions under the Mentions inbox's
+    /// filter. A filter that may list what the kept ones lack (a kind turned
+    /// back on, another server or all of them) lets them go until the answer
+    /// comes, as Discord's client clears its list; a narrower one keeps
+    /// them, the view hiding what it leaves out.
+    fn load_recent_mentions(&mut self, query: crate::chat::MentionsQuery) -> Vec<Effect>;
+    /// The account's recent mentions came for `query`, each with its room:
+    /// the newest first, as Discord lists them, up to [`RECENT_MENTIONS`].
+    /// They take the place of those kept, as Discord's client's first page
+    /// does; an answer to a query since changed is dropped.
+    fn recent_mentions_came(
+        &mut self,
+        query: crate::chat::MentionsQuery,
+        result: Result<Vec<(String, ChatMessage)>, String>,
+    );
+    /// Shows what a Discord snapshot says about the account and its lists.
+    #[cfg(feature = "discord")]
+    fn show_snapshot(&mut self, snapshot: Arc<icebreak_discord::service::Snapshot>) -> Vec<Effect>;
+    /// Whether linking a Discord account can start: with none linked, or from
+    /// Manage Accounts, which adds one to those linked.
+    fn can_link_discord(&self) -> bool;
+    /// Whether a Discord account with this id is linked on this device.
+    fn linked_account(&self, id: &str) -> bool;
+    /// Leaves what belonged to the Discord account before after another
+    /// became the active one: everything it showed goes, and the new
+    /// account's snapshots fill it in again as they come.
+    fn switched_discord(&mut self) -> Vec<Effect>;
+    /// Forgets the Discord account after it was unlinked.
+    fn forget_discord(&mut self) -> Vec<Effect>;
+}
+
+trait DiscordAccountHelpers {
+    /// Fetches every server's icon into the disk cache ahead of the sticker
+    /// and emoji pickers, whose rails show them all: each is a small picture,
+    /// and asking for them as a picker opens leaves the rail blank meanwhile.
+    #[cfg(feature = "discord")]
+    fn prefetch_server_icons(&mut self) -> Option<Effect>;
+    /// Warms the account's custom emoji cache even if avatars or some emoji
+    /// were cached already. The URL set shared with the picker also catches
+    /// emoji added by a later snapshot without queuing the old ones again.
+    #[cfg(feature = "discord")]
+    fn prefetch_emoji(&mut self) -> Vec<Effect>;
+}
+
+/// A DM call that started ringing this account: the room, the caller (id
+/// and name) when known, and whether it is a group's call.
+#[cfg(feature = "plugins")]
+type RingingCall = (String, Option<(String, String)>, bool);
+impl DiscordAccountActions for Application {
+    fn tell_discord_away(&mut self, since: Option<u64>, show_idle: bool) -> Vec<Effect> {
         #[cfg(feature = "plugins")]
         let (stay, idle_after_ms) = {
             let options = self.plugin_idle_options();
@@ -48,24 +140,8 @@ impl Application {
         let _ = was_away;
         effects
     }
-    pub(super) fn open_dm_screen(&mut self, screen: DmScreen) -> Vec<Effect> {
-        if self.state.dm_screen == Some(screen)
-            || self.state.navigation != Navigation::DirectMessages
-        {
-            return vec![];
-        }
-        let open = self.state.dm_screen.is_some();
-        // The add-friend page is part of the friends screen.
-        self.state.add_friend = None;
-        if !self.state.nav_walking {
-            let previous = self.state.place();
-            self.state.record_visit(previous, &HistoryPlace::Dm(screen));
-        }
-        self.state.dm_screen = Some(screen);
-        if open { vec![] } else { self.deselect() }
-    }
 
-    pub(super) fn add_friend(&mut self, username: String) -> Vec<Effect> {
+    fn add_friend(&mut self, username: String) -> Vec<Effect> {
         let username = username.trim().trim_start_matches('@').to_lowercase();
         let Some(dialog) = self
             .state
@@ -85,7 +161,7 @@ impl Application {
         ))]
     }
 
-    pub(super) fn change_username(&mut self, username: String, password: String) -> Vec<Effect> {
+    fn change_username(&mut self, username: String, password: String) -> Vec<Effect> {
         if self.state.username_saving {
             return vec![];
         }
@@ -109,7 +185,7 @@ impl Application {
         ))]
     }
 
-    pub(super) fn username_changed(&mut self, result: Result<String, String>) {
+    fn username_changed(&mut self, result: Result<String, String>) {
         self.state.username_saving = false;
         match result {
             Ok(username) => {
@@ -126,7 +202,7 @@ impl Application {
         }
     }
 
-    pub(super) fn set_custom_status(
+    fn set_custom_status(
         &mut self,
         emoji: Option<String>,
         text: String,
@@ -161,7 +237,7 @@ impl Application {
         self.save_status(Some(status))
     }
 
-    pub(super) fn answer_request(&self, accept: bool) -> Vec<Effect> {
+    fn answer_request(&self, accept: bool) -> Vec<Effect> {
         match self.state.selected_room() {
             Some(room) if room.request && self.state.discord_online => {
                 vec![Effect::Backend(Command::Discord(
@@ -175,9 +251,7 @@ impl Application {
         }
     }
 
-    /// Keeps the profile beside a one-to-one DM to the open DM's other
-    /// person, fetching the rest of a Discord profile once per person.
-    pub(super) fn show_panel_profile(&mut self) -> Vec<Effect> {
+    fn show_panel_profile(&mut self) -> Vec<Effect> {
         let room = self.state.one_to_one().filter(|_| self.state.profile_panel);
         let Some((room, person)) = room.and_then(|room| Some((room, room.person.clone()?))) else {
             self.state.panel_profile = None;
@@ -215,32 +289,7 @@ impl Application {
         }
     }
 
-    /// Reading the newest messages of an unread Discord channel reads it,
-    /// as Discord's client does: once they're in view with the window in
-    /// front, and the "New" divider is placed, so the view isn't about to
-    /// jump to it, and Mark Unread didn't mark it unread since it opened. A
-    /// forum reads on showing it. Matrix rooms are read in the backend.
-    pub(super) fn mark_discord_read(&self) -> Vec<Effect> {
-        match self.state.selected_room() {
-            Some(room)
-                // A window of older messages doesn't read the newest.
-                if self.state.room_ready
-                    && !self.state.detached
-                    && (room.forum || self.state.reading && self.read_marker.is_none())
-                    && room.network == Network::Discord
-                    && (room.unread > 0 || room.mentions > 0)
-                    && self.held_unread.as_ref() != Some(&room.id) =>
-            {
-                vec![Effect::Backend(Command::MarkRead {
-                    room: room.id.clone(),
-                    sync: self.state.sync_discord_reads,
-                })]
-            }
-            _ => vec![],
-        }
-    }
-
-    pub(super) fn list_discord(&mut self) -> Vec<Effect> {
+    fn list_discord(&mut self) -> Vec<Effect> {
         #[allow(unused_mut, reason = "only builds with Discord add to it")]
         let mut effects = vec![];
         #[cfg(feature = "discord")]
@@ -314,9 +363,8 @@ impl Application {
         effects
     }
 
-    /// How linking a Discord account goes, from [`Effect::LinkDiscord`].
     #[cfg(feature = "discord")]
-    pub fn linking(&mut self, progress: crate::discord_link::Progress) -> Vec<Effect> {
+    fn linking(&mut self, progress: crate::discord_link::Progress) -> Vec<Effect> {
         use crate::discord_link::Progress;
         // Linking that was stopped says nothing more.
         let Some(link) = &mut self.state.discord_link else {
@@ -359,8 +407,7 @@ impl Application {
         vec![]
     }
 
-    /// Sends the custom status to Discord from its dialog.
-    pub(super) fn save_status(&mut self, status: Option<chat::CustomStatus>) -> Vec<Effect> {
+    fn save_status(&mut self, status: Option<chat::CustomStatus>) -> Vec<Effect> {
         let Some(editor) = self
             .state
             .status_editor
@@ -376,45 +423,7 @@ impl Application {
         ))]
     }
 
-    /// The custom emoji for a status, by its `:name:` or its `name:id` key,
-    /// which only Nitro may use.
-    pub(super) fn status_emoji(&self, name: &str) -> Result<chat::CustomEmoji, &'static str> {
-        #[cfg(feature = "discord")]
-        if let Some(snapshot) = &self.discord {
-            if !snapshot
-                .account
-                .as_ref()
-                .is_some_and(|account| account.premium_type > 0)
-            {
-                return Err("A custom emoji in a status needs Discord Nitro.");
-            }
-            return snapshot
-                .servers
-                .iter()
-                .flat_map(|server| server.emojis.iter())
-                .find(|emoji| {
-                    emoji.available
-                        && (format!(":{}:", emoji.name) == name
-                            || format!("{}:{}", emoji.name, emoji.id) == name)
-                })
-                .map(|emoji| chat::CustomEmoji {
-                    text: format!(":{}:", emoji.name),
-                    id: emoji.id.clone(),
-                    animated: emoji.animated,
-                    usable: true,
-                    picture: icebreak_discord::ready::custom_emoji(
-                        &emoji.id,
-                        emoji.animated,
-                        chat::EMOJI_PICTURE_SIZE,
-                    ),
-                })
-                .ok_or("None of your servers has that emoji.");
-        }
-        let _ = name;
-        Err("Discord isn't linked on this device.")
-    }
-
-    pub(super) fn change_relationship(
+    fn change_relationship(
         &self,
         user: String,
         change: chat::RelationshipChange,
@@ -432,16 +441,7 @@ impl Application {
         ))]
     }
 
-    /// Opens a dialog about a Discord user, from their DM's menu, their
-    /// menu as a server member or their profile's, which `location` names,
-    /// fetching the note it shows. A server's own dialogs open through
-    /// [`Self::ask_member`].
-    pub(super) fn ask_person(
-        &mut self,
-        user: String,
-        ask: PersonAsk,
-        location: &'static str,
-    ) -> Vec<Effect> {
+    fn ask_person(&mut self, user: String, ask: PersonAsk, location: &'static str) -> Vec<Effect> {
         if self.state.discord_user.is_none()
             || self.state.preview
             || self.state.relation(&user) == Relation::Me
@@ -512,10 +512,7 @@ impl Application {
         }
     }
 
-    /// Takes `user` out of the open group DM this account owns, with no
-    /// dialog first: Discord's client removes them as soon as Remove From
-    /// Group is chosen. A failure shows as a notice.
-    pub(super) fn remove_from_group(&self, user: String) -> Vec<Effect> {
+    fn remove_from_group(&self, user: String) -> Vec<Effect> {
         if !self.can_manage_group_member(&user) {
             return vec![];
         }
@@ -527,10 +524,7 @@ impl Application {
         ))]
     }
 
-    /// Carries out what the person dialog asks for: saving the note or
-    /// nickname written, unfriending or blocking, or a member's change with
-    /// its reason.
-    pub(super) fn answer_person(&mut self, text: String) -> Vec<Effect> {
+    fn answer_person(&mut self, text: String) -> Vec<Effect> {
         let Some(dialog) = self
             .state
             .person_dialog
@@ -572,7 +566,8 @@ impl Application {
                 let Some(server) = dialog.server.clone() else {
                     return vec![];
                 };
-                let change = members::change(dialog.ask, dialog.choice, text);
+                let change =
+                    crate::application::state::members::change(dialog.ask, dialog.choice, text);
                 DiscordCommand::Member {
                     server,
                     user,
@@ -585,13 +580,8 @@ impl Application {
         vec![Effect::Backend(Command::Discord(command))]
     }
 
-    /// Takes what the connected account says of itself into its row of the
-    /// switcher. The list is read when Icebreak starts, before the account
-    /// has connected, so a login linked before there could be several has
-    /// no name or picture in it until now; the connection's own data fills
-    /// them in, and keeps them current when they change.
     #[cfg(feature = "discord")]
-    pub(super) fn describe_active_account(&mut self, username: &str, name: &str, avatar: &str) {
+    fn describe_active_account(&mut self, username: &str, name: &str, avatar: &str) {
         let active = self.state.discord_active.as_str();
         let Some(row) = self
             .state
@@ -612,15 +602,7 @@ impl Application {
         }
     }
 
-    /// Asks for this account's recent mentions under the Mentions inbox's
-    /// filter. A filter that may list what the kept ones lack (a kind turned
-    /// back on, another server or all of them) lets them go until the answer
-    /// comes, as Discord's client clears its list; a narrower one keeps
-    /// them, the view hiding what it leaves out.
-    pub(super) fn load_recent_mentions(
-        &mut self,
-        query: crate::chat::MentionsQuery,
-    ) -> Vec<Effect> {
+    fn load_recent_mentions(&mut self, query: crate::chat::MentionsQuery) -> Vec<Effect> {
         if self
             .state
             .recent_mentions_query
@@ -639,11 +621,7 @@ impl Application {
         ))]
     }
 
-    /// The account's recent mentions came for `query`, each with its room:
-    /// the newest first, as Discord lists them, up to [`RECENT_MENTIONS`].
-    /// They take the place of those kept, as Discord's client's first page
-    /// does; an answer to a query since changed is dropped.
-    pub(super) fn recent_mentions_came(
+    fn recent_mentions_came(
         &mut self,
         query: crate::chat::MentionsQuery,
         result: Result<Vec<(String, ChatMessage)>, String>,
@@ -670,12 +648,8 @@ impl Application {
         }
     }
 
-    /// Shows what a Discord snapshot says about the account and its lists.
     #[cfg(feature = "discord")]
-    pub(super) fn show_snapshot(
-        &mut self,
-        snapshot: Arc<icebreak_discord::service::Snapshot>,
-    ) -> Vec<Effect> {
+    fn show_snapshot(&mut self, snapshot: Arc<icebreak_discord::service::Snapshot>) -> Vec<Effect> {
         let connections_changed = snapshot.connections_changed;
         self.state.discord_online = snapshot.status == icebreak_discord::service::Status::Online;
         self.state.discord_stopped = match &snapshot.status {
@@ -950,60 +924,21 @@ impl Application {
         effects
     }
 
-    /// Fetches every server's icon into the disk cache ahead of the sticker
-    /// and emoji pickers, whose rails show them all: each is a small picture,
-    /// and asking for them as a picker opens leaves the rail blank meanwhile.
-    #[cfg(feature = "discord")]
-    fn prefetch_server_icons(&mut self) -> Option<Effect> {
-        let prefetched = &mut self.server_icons_prefetched;
-        let icons: Vec<String> = self
-            .discord
-            .as_ref()?
-            .servers
-            .iter()
-            .filter_map(|server| server.icon.as_ref())
-            .filter_map(|url| {
-                if url.is_empty() || prefetched.contains(url) {
-                    return None;
-                }
-                prefetched.insert(url.clone());
-                (!icebreak_discord::cache::picture_is_kept(url)).then(|| url.clone())
-            })
-            .collect();
-        (!icons.is_empty()).then_some(Effect::Backend(Command::Discord(
-            DiscordCommand::PrefetchPictures(icons),
-        )))
-    }
-
-    /// Warms the account's custom emoji cache even if avatars or some emoji
-    /// were cached already. The URL set shared with the picker also catches
-    /// emoji added by a later snapshot without queuing the old ones again.
-    #[cfg(feature = "discord")]
-    fn prefetch_emoji(&mut self) -> Vec<Effect> {
-        self.cache_emoji_pictures()
-    }
-
-    /// Whether linking a Discord account can start: with none linked, or from
-    /// Manage Accounts, which adds one to those linked.
-    pub(super) fn can_link_discord(&self) -> bool {
+    fn can_link_discord(&self) -> bool {
         let state = &self.state;
         cfg!(feature = "discord")
             && !state.preview
             && (!state.discord_linked || state.manage_accounts.is_some())
     }
 
-    /// Whether a Discord account with this id is linked on this device.
-    pub(super) fn linked_account(&self, id: &str) -> bool {
+    fn linked_account(&self, id: &str) -> bool {
         self.state
             .discord_accounts
             .iter()
             .any(|account| account.id == id)
     }
 
-    /// Leaves what belonged to the Discord account before after another
-    /// became the active one: everything it showed goes, and the new
-    /// account's snapshots fill it in again as they come.
-    pub(super) fn switched_discord(&mut self) -> Vec<Effect> {
+    fn switched_discord(&mut self) -> Vec<Effect> {
         let active = self.state.discord_active.clone();
         if !active.is_empty() {
             let old = DiscordComposers {
@@ -1086,8 +1021,7 @@ impl Application {
         effects
     }
 
-    /// Forgets the Discord account after it was unlinked.
-    pub(super) fn forget_discord(&mut self) -> Vec<Effect> {
+    fn forget_discord(&mut self) -> Vec<Effect> {
         let dropped = self.drop_voice_recording();
         self.state
             .drafts
@@ -1171,6 +1105,35 @@ impl Application {
         let mut effects = self.show_lists();
         effects.extend(dropped);
         effects
+    }
+}
+
+impl DiscordAccountHelpers for Application {
+    #[cfg(feature = "discord")]
+    fn prefetch_server_icons(&mut self) -> Option<Effect> {
+        let prefetched = &mut self.server_icons_prefetched;
+        let icons: Vec<String> = self
+            .discord
+            .as_ref()?
+            .servers
+            .iter()
+            .filter_map(|server| server.icon.as_ref())
+            .filter_map(|url| {
+                if url.is_empty() || prefetched.contains(url) {
+                    return None;
+                }
+                prefetched.insert(url.clone());
+                (!icebreak_discord::cache::picture_is_kept(url)).then(|| url.clone())
+            })
+            .collect();
+        (!icons.is_empty()).then_some(Effect::Backend(Command::Discord(
+            DiscordCommand::PrefetchPictures(icons),
+        )))
+    }
+
+    #[cfg(feature = "discord")]
+    fn prefetch_emoji(&mut self) -> Vec<Effect> {
+        self.cache_emoji_pictures()
     }
 }
 

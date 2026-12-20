@@ -2,6 +2,7 @@
 //! friend, Block, and More actions.
 
 use crate::areas::people::profile::WindowProfile;
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{Action, MenuChoice, ProfileView},
     chat::{Profile, RelationshipChange},

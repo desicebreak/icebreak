@@ -11,6 +11,7 @@
 use crate::areas::plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
 use crate::areas::plugins_ui::look::on::WindowPluginsLookOn;
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::MenuChoice,
     chat::{Muting, NotificationChange},

@@ -7,39 +7,137 @@
 //! function makes.
 
 use super::*;
+use crate::application::state::plugins::compose::{PendingKind, PendingSend};
 
-/// Only the request that started a hold can finish it. A message carries the
-/// files and reply selected then, even if a different composer is now open.
-pub(in crate::application) struct PendingSend {
-    id: u64,
-    room: String,
-    kind: PendingKind,
-}
-
-enum PendingKind {
-    Edit {
-        item: String,
-    },
-    Message {
-        original: String,
-        compose: Option<Compose>,
-        files: Vec<crate::chat::OutgoingFile>,
-    },
-    /// A picked sticker's own draft ([`Application::plugins_send_sticker`]):
-    /// the composer's text and files were never taken, so nothing goes back.
-    Sticker {
-        compose: Option<Compose>,
-    },
-}
-
-impl Application {
+#[doc(hidden)]
+pub trait PluginsComposeActions {
     /// The send path's interception: hands a composer's draft to the
     /// `message.pre_send` chain, before any of the send itself is composed.
     ///
     /// `None` leaves the send exactly as it was, which is what a build
     /// without plugins, a run without one enabled, and a chain that answered
     /// without changing anything all do.
-    pub(in crate::application) fn plugins_send(&mut self, room: &str) -> Option<Vec<AppEffect>> {
+    fn plugins_send(&mut self, room: &str) -> Option<Vec<AppEffect>>;
+    /// The edit path's interception: hands an edit's text to the
+    /// `message.pre_edit` chain, before any of the edit itself is composed.
+    ///
+    /// `None` leaves the edit exactly as it was, which is what a build without
+    /// plugins, a run without one enabled, and a chain that answered without
+    /// changing anything all do. An edit has its own chain and its own answer:
+    /// a `Changed` draft replaces the text the person is editing, and a held
+    /// chain keeps the edit back until it answers rather than sending it.
+    #[cfg(feature = "plugins")]
+    fn plugins_edit(&mut self) -> Option<Vec<AppEffect>>;
+    /// Carries out what a chain decided about an edit.
+    ///
+    /// Separate from [`Self::plugins_edit`], as [`Self::plugins_answer`] is
+    /// from [`Self::plugins_send`], so that the answer can be replayed without
+    /// a bridge: a `Changed` draft has already replaced the edit's text, and a
+    /// hold leaves the edit where it is until the answer comes.
+    fn plugins_edit_answer(&mut self, decided: PreSend) -> Option<Vec<AppEffect>>;
+    /// The draft a hook sees: the composer's text as the person typed it,
+    /// before its mentions are wired and its `@silent` taken off; while a
+    /// plugin asked for them, the custom emoji in it this account can't use
+    /// written as Discord's markup and named ([`Draft::locked_emoji`]).
+    fn plugins_draft(&self, room: &str) -> Draft;
+    /// While a plugin asked for the emoji this account can't use
+    /// (`ui.picker_options` `locked_emoji`): those `draft`'s text names,
+    /// written in it as Discord's `<:name:id>` and listed, with what the
+    /// room allows of links and files. FakeNitro's pre-send listener reads
+    /// the same of Discord's message: its `validNonShortcutEmojis` and the
+    /// channel's permissions.
+    fn plugins_locked_facts(&self, draft: &mut Draft);
+    /// `text`, as the composer writes custom emoji (`:name:`), with those
+    /// this account can't use in `room` but the composer offers
+    /// ([`Application::chat_emoji_sets_for`]) as Discord's `<:name:id>`
+    /// (`<a:name:id>`), and each of them. A name an emoji usable there has
+    /// too stays that one's, as the send wires it. Nothing unless a plugin
+    /// asked for them.
+    fn locked_emoji_in(&self, room: &str, text: &str) -> (String, Vec<LockedEmoji>);
+    /// A sticker this account can't send where it is, picked while a plugin
+    /// asked for such stickers (`ui.picker_options` `locked_stickers`): it
+    /// goes through the `message.pre_send` chain as a draft carrying it
+    /// ([`Draft::stickers`], [`Draft::locked_stickers`]), as Discord's
+    /// client runs FakeNitro's pre-send listener on a sticker's
+    /// `stickerIds`. The answer is sent by [`Self::plugins_sticker_answer`];
+    /// the composer's own text stays where it is.
+    fn plugins_send_sticker(&mut self, room: String, sticker: LockedSticker) -> Vec<AppEffect>;
+    /// Carries out what a chain decided about a picked sticker: separate from
+    /// [`Self::plugins_send_sticker`], as [`Self::plugins_answer`] is from
+    /// [`Self::plugins_send`], so that the answer can be replayed without a
+    /// bridge.
+    fn plugins_sticker_decided(&mut self, room: String, decision: PreSend) -> Vec<AppEffect>;
+    /// What a chain's answer says of a reply's ping: the reply bar's switch
+    /// as the answer has it, so the send carries it.
+    fn plugins_reply_ping(&mut self, room: &str, draft: &Draft);
+    /// Carries out what a chain decided about a send.
+    ///
+    /// Separate from [`Self::plugins_send`] so that the answer can be replayed
+    /// without a bridge: the helper is another process, and this half is what
+    /// the application does with what it says.
+    fn plugins_answer(&mut self, room: &str, decision: PreSend) -> Option<Vec<AppEffect>>;
+    /// The `typing.pre_send` chain, asked before a typing indicator goes.
+    ///
+    /// True when a plugin may withhold it: the indicator then goes when the
+    /// chain answers, as [`Notice::Typing`], so the composer never waits on a
+    /// plugin. A chain that runs out of time lets it go, as every hook does.
+    fn plugins_typing(&mut self, room: &str) -> bool;
+    /// The `attachment.pre_upload` chain, asked about a file the composer is
+    /// taking.
+    ///
+    /// True when a plugin may rename or withhold it: the file stays here, in
+    /// [`Application::pending_uploads`], until [`Notice::Attachment`] says what
+    /// became of it, and the composer keeps working in the meantime.
+    fn plugins_upload(&mut self, room: &str, file: &crate::chat::Staged) -> bool;
+    /// Carries out what the `attachment.pre_upload` chain said about a file it
+    /// held: the name it gives it, or the reason it doesn't go.
+    fn plugins_upload_answered(
+        &mut self,
+        id: u64,
+        name: Option<String>,
+        blocked: Option<String>,
+    ) -> Vec<AppEffect>;
+    /// A plugin kept a file to work on its bytes: the composer says so, and
+    /// goes on without it until the plugin says what goes.
+    fn plugins_upload_held(&mut self, id: u64, plugin: &PluginId, name: &str) -> Vec<AppEffect>;
+    /// The plugin that held a file said what goes: the file it wrote or the
+    /// person's, under the name it gives, or nothing, and text for the
+    /// composer, such as a link to where it put the file.
+    fn plugins_upload_finished(
+        &mut self,
+        id: u64,
+        file: Option<(std::path::PathBuf, u64)>,
+        name: String,
+        insert: Option<String>,
+    ) -> Vec<AppEffect>;
+    fn cancel_held_edit(&mut self);
+    fn plugins_send_answer(&mut self, id: u64, answer: Result<Draft, String>) -> Vec<AppEffect>;
+    /// Runs a `/name option…` the composer holds, leaving the composer empty
+    /// when it does.
+    ///
+    /// `None` leaves a `/` as the text it is, which is what the composer has
+    /// always sent when nothing claims what was typed.
+    fn plugins_typed_command(&mut self, room: &str) -> Option<Vec<AppEffect>>;
+}
+
+trait PluginsComposeHelpers {
+    /// What the room a draft goes to allows: link previews (Embed Links) and
+    /// files (Attach Files), as Discord's client asks of a channel; a DM
+    /// allows both.
+    fn plugins_room_facts(&self, draft: &mut Draft);
+    /// Sends what the chain made of a picked sticker: the sticker, if the
+    /// answer kept it, and the text it answered with, the link in its place,
+    /// as a message of its own; the composer's text and files stay.
+    fn plugins_sticker_answer(
+        &mut self,
+        room: String,
+        draft: Draft,
+        compose: Option<Compose>,
+    ) -> Vec<AppEffect>;
+}
+
+impl PluginsComposeActions for Application {
+    fn plugins_send(&mut self, room: &str) -> Option<Vec<AppEffect>> {
         // A preview has no account and no helper to ask, and a plugin system
         // with nothing intercepting has nothing to ask either. A send a plugin
         // asked for isn't intercepted: the chain is for what the person wrote.
@@ -59,16 +157,8 @@ impl Application {
         self.plugins_answer(room, decision)
     }
 
-    /// The edit path's interception: hands an edit's text to the
-    /// `message.pre_edit` chain, before any of the edit itself is composed.
-    ///
-    /// `None` leaves the edit exactly as it was, which is what a build without
-    /// plugins, a run without one enabled, and a chain that answered without
-    /// changing anything all do. An edit has its own chain and its own answer:
-    /// a `Changed` draft replaces the text the person is editing, and a held
-    /// chain keeps the edit back until it answers rather than sending it.
     #[cfg(feature = "plugins")]
-    pub(in crate::application) fn plugins_edit(&mut self) -> Option<Vec<AppEffect>> {
+    fn plugins_edit(&mut self) -> Option<Vec<AppEffect>> {
         // A preview has no account and no helper to ask, and a plugin system
         // with nothing intercepting has nothing to ask either. An edit a plugin
         // asked for isn't intercepted: the chain is for what the person wrote.
@@ -99,13 +189,7 @@ impl Application {
         self.plugins_edit_answer(decided)
     }
 
-    /// Carries out what a chain decided about an edit.
-    ///
-    /// Separate from [`Self::plugins_edit`], as [`Self::plugins_answer`] is
-    /// from [`Self::plugins_send`], so that the answer can be replayed without
-    /// a bridge: a `Changed` draft has already replaced the edit's text, and a
-    /// hold leaves the edit where it is until the answer comes.
-    pub(super) fn plugins_edit_answer(&mut self, decided: PreSend) -> Option<Vec<AppEffect>> {
+    fn plugins_edit_answer(&mut self, decided: PreSend) -> Option<Vec<AppEffect>> {
         match decided {
             PreSend::Send(draft) => {
                 if let Some(edit) = self.state.edit.as_mut() {
@@ -128,11 +212,7 @@ impl Application {
         }
     }
 
-    /// The draft a hook sees: the composer's text as the person typed it,
-    /// before its mentions are wired and its `@silent` taken off; while a
-    /// plugin asked for them, the custom emoji in it this account can't use
-    /// written as Discord's markup and named ([`Draft::locked_emoji`]).
-    pub(super) fn plugins_draft(&self, room: &str) -> Draft {
+    fn plugins_draft(&self, room: &str) -> Draft {
         let mut draft = Draft {
             room: room.to_owned(),
             body: self.state.drafts.get(room).cloned().unwrap_or_default(),
@@ -153,13 +233,7 @@ impl Application {
         draft
     }
 
-    /// While a plugin asked for the emoji this account can't use
-    /// (`ui.picker_options` `locked_emoji`): those `draft`'s text names,
-    /// written in it as Discord's `<:name:id>` and listed, with what the
-    /// room allows of links and files. FakeNitro's pre-send listener reads
-    /// the same of Discord's message: its `validNonShortcutEmojis` and the
-    /// channel's permissions.
-    pub(super) fn plugins_locked_facts(&self, draft: &mut Draft) {
+    fn plugins_locked_facts(&self, draft: &mut Draft) {
         if !draft.body.contains(':') {
             return;
         }
@@ -172,28 +246,7 @@ impl Application {
         self.plugins_room_facts(draft);
     }
 
-    /// What the room a draft goes to allows: link previews (Embed Links) and
-    /// files (Attach Files), as Discord's client asks of a channel; a DM
-    /// allows both.
-    fn plugins_room_facts(&self, draft: &mut Draft) {
-        let room = Some(draft.room.as_str());
-        draft.embed_links =
-            Some(self.may_use_external_in(room, crate::chat::Permission::EmbedLinks));
-        draft.attach_files =
-            Some(self.may_use_external_in(room, crate::chat::Permission::AttachFiles));
-    }
-
-    /// `text`, as the composer writes custom emoji (`:name:`), with those
-    /// this account can't use in `room` but the composer offers
-    /// ([`Application::chat_emoji_sets_for`]) as Discord's `<:name:id>`
-    /// (`<a:name:id>`), and each of them. A name an emoji usable there has
-    /// too stays that one's, as the send wires it. Nothing unless a plugin
-    /// asked for them.
-    pub(in crate::application) fn locked_emoji_in(
-        &self,
-        room: &str,
-        text: &str,
-    ) -> (String, Vec<LockedEmoji>) {
+    fn locked_emoji_in(&self, room: &str, text: &str) -> (String, Vec<LockedEmoji>) {
         let none = || (text.to_owned(), Vec::new());
         if !self.unlocks_emoji() || Network::of(room) != Network::Discord {
             return none();
@@ -256,18 +309,7 @@ impl Application {
         none()
     }
 
-    /// A sticker this account can't send where it is, picked while a plugin
-    /// asked for such stickers (`ui.picker_options` `locked_stickers`): it
-    /// goes through the `message.pre_send` chain as a draft carrying it
-    /// ([`Draft::stickers`], [`Draft::locked_stickers`]), as Discord's
-    /// client runs FakeNitro's pre-send listener on a sticker's
-    /// `stickerIds`. The answer is sent by [`Self::plugins_sticker_answer`];
-    /// the composer's own text stays where it is.
-    pub(in crate::application) fn plugins_send_sticker(
-        &mut self,
-        room: String,
-        sticker: LockedSticker,
-    ) -> Vec<AppEffect> {
+    fn plugins_send_sticker(&mut self, room: String, sticker: LockedSticker) -> Vec<AppEffect> {
         let mut draft = Draft {
             room: room.clone(),
             body: String::new(),
@@ -298,15 +340,7 @@ impl Application {
         self.plugins_sticker_decided(room, decision)
     }
 
-    /// Carries out what a chain decided about a picked sticker: separate from
-    /// [`Self::plugins_send_sticker`], as [`Self::plugins_answer`] is from
-    /// [`Self::plugins_send`], so that the answer can be replayed without a
-    /// bridge.
-    pub(in crate::application) fn plugins_sticker_decided(
-        &mut self,
-        room: String,
-        decision: PreSend,
-    ) -> Vec<AppEffect> {
+    fn plugins_sticker_decided(&mut self, room: String, decision: PreSend) -> Vec<AppEffect> {
         let compose = self.state.compose.get(&room).cloned();
         match decision {
             PreSend::Send(draft) => self.plugins_sticker_answer(room, draft, compose),
@@ -326,47 +360,7 @@ impl Application {
         }
     }
 
-    /// Sends what the chain made of a picked sticker: the sticker, if the
-    /// answer kept it, and the text it answered with, the link in its place,
-    /// as a message of its own; the composer's text and files stay.
-    fn plugins_sticker_answer(
-        &mut self,
-        room: String,
-        draft: Draft,
-        mut compose: Option<Compose>,
-    ) -> Vec<AppEffect> {
-        if let (Some(answered), Some(Compose::Reply { ping, .. })) =
-            (draft.reply_ping, &mut compose)
-        {
-            *ping = answered;
-        }
-        let (reply, quiet_reply) = match &compose {
-            Some(Compose::Reply { item, ping, .. }) => (Some(item.clone()), !ping),
-            _ => (None, false),
-        };
-        let mut effects = Vec::new();
-        if !draft.body.trim().is_empty() {
-            effects = self.send_composed(room.clone(), draft.body, compose, Vec::new());
-            if self.state.sending.is_some() {
-                self.sent_draft = Some(crate::application::SentDraft::Separate);
-            }
-        }
-        if let Some(id) = draft.stickers.and_then(|mut ids| ids.pop()) {
-            effects.push(AppEffect::Backend(Command::Discord(
-                crate::chat::DiscordCommand::SendSticker {
-                    room,
-                    id,
-                    reply,
-                    quiet_reply,
-                },
-            )));
-        }
-        effects
-    }
-
-    /// What a chain's answer says of a reply's ping: the reply bar's switch
-    /// as the answer has it, so the send carries it.
-    pub(super) fn plugins_reply_ping(&mut self, room: &str, draft: &Draft) {
+    fn plugins_reply_ping(&mut self, room: &str, draft: &Draft) {
         if let (Some(answered), Some(Compose::Reply { ping, .. })) =
             (draft.reply_ping, self.state.compose.get_mut(room))
         {
@@ -374,16 +368,7 @@ impl Application {
         }
     }
 
-    /// Carries out what a chain decided about a send.
-    ///
-    /// Separate from [`Self::plugins_send`] so that the answer can be replayed
-    /// without a bridge: the helper is another process, and this half is what
-    /// the application does with what it says.
-    pub(super) fn plugins_answer(
-        &mut self,
-        room: &str,
-        decision: PreSend,
-    ) -> Option<Vec<AppEffect>> {
+    fn plugins_answer(&mut self, room: &str, decision: PreSend) -> Option<Vec<AppEffect>> {
         match decision {
             // Nothing intercepts sends, or the chain is done in one step: the
             // message goes as it always does, carrying whatever the chain made
@@ -421,12 +406,7 @@ impl Application {
         }
     }
 
-    /// The `typing.pre_send` chain, asked before a typing indicator goes.
-    ///
-    /// True when a plugin may withhold it: the indicator then goes when the
-    /// chain answers, as [`Notice::Typing`], so the composer never waits on a
-    /// plugin. A chain that runs out of time lets it go, as every hook does.
-    pub(in crate::application) fn plugins_typing(&mut self, room: &str) -> bool {
+    fn plugins_typing(&mut self, room: &str) -> bool {
         /// As often as the indicator itself goes out: Discord shows one for
         /// ten seconds, and Icebreak sends it again after eight.
         const ASK_AGAIN: std::time::Duration = std::time::Duration::from_secs(8);
@@ -454,17 +434,7 @@ impl Application {
         held
     }
 
-    /// The `attachment.pre_upload` chain, asked about a file the composer is
-    /// taking.
-    ///
-    /// True when a plugin may rename or withhold it: the file stays here, in
-    /// [`Application::pending_uploads`], until [`Notice::Attachment`] says what
-    /// became of it, and the composer keeps working in the meantime.
-    pub(in crate::application) fn plugins_upload(
-        &mut self,
-        room: &str,
-        file: &crate::chat::Staged,
-    ) -> bool {
+    fn plugins_upload(&mut self, room: &str, file: &crate::chat::Staged) -> bool {
         if self.state.preview || !self.plugins_on() {
             return false;
         }
@@ -497,9 +467,7 @@ impl Application {
         }
     }
 
-    /// Carries out what the `attachment.pre_upload` chain said about a file it
-    /// held: the name it gives it, or the reason it doesn't go.
-    pub(super) fn plugins_upload_answered(
+    fn plugins_upload_answered(
         &mut self,
         id: u64,
         name: Option<String>,
@@ -527,14 +495,7 @@ impl Application {
         vec![]
     }
 
-    /// A plugin kept a file to work on its bytes: the composer says so, and
-    /// goes on without it until the plugin says what goes.
-    pub(super) fn plugins_upload_held(
-        &mut self,
-        id: u64,
-        plugin: &PluginId,
-        name: &str,
-    ) -> Vec<AppEffect> {
+    fn plugins_upload_held(&mut self, id: u64, plugin: &PluginId, name: &str) -> Vec<AppEffect> {
         if self.pending_uploads.contains_key(&id) {
             let by = self.plugin_name(plugin);
             self.state.notice = Some(format!("{by} is working on {name}."));
@@ -542,10 +503,7 @@ impl Application {
         vec![]
     }
 
-    /// The plugin that held a file said what goes: the file it wrote or the
-    /// person's, under the name it gives, or nothing, and text for the
-    /// composer, such as a link to where it put the file.
-    pub(in crate::application) fn plugins_upload_finished(
+    fn plugins_upload_finished(
         &mut self,
         id: u64,
         file: Option<(std::path::PathBuf, u64)>,
@@ -592,7 +550,7 @@ impl Application {
         effects
     }
 
-    pub(in crate::application) fn cancel_held_edit(&mut self) {
+    fn cancel_held_edit(&mut self) {
         if self
             .pending_send
             .as_ref()
@@ -603,11 +561,7 @@ impl Application {
         }
     }
 
-    pub(super) fn plugins_send_answer(
-        &mut self,
-        id: u64,
-        answer: Result<Draft, String>,
-    ) -> Vec<AppEffect> {
+    fn plugins_send_answer(&mut self, id: u64, answer: Result<Draft, String>) -> Vec<AppEffect> {
         let Some(held) = self.pending_send.take_if(|held| held.id == id) else {
             return vec![];
         };
@@ -677,15 +631,7 @@ impl Application {
         }
     }
 
-    /// Runs a `/name option…` the composer holds, leaving the composer empty
-    /// when it does.
-    ///
-    /// `None` leaves a `/` as the text it is, which is what the composer has
-    /// always sent when nothing claims what was typed.
-    pub(in crate::application) fn plugins_typed_command(
-        &mut self,
-        room: &str,
-    ) -> Option<Vec<AppEffect>> {
+    fn plugins_typed_command(&mut self, room: &str) -> Option<Vec<AppEffect>> {
         if self.state.preview
             || !self.plugins_on()
             || self
@@ -709,5 +655,50 @@ impl Application {
         let mut effects = self.set_draft_in(room.to_owned(), String::new());
         effects.extend(self.dispatch(AppAction::Plugin(Action::Command { plugin, invocation })));
         Some(effects)
+    }
+}
+
+impl PluginsComposeHelpers for Application {
+    fn plugins_room_facts(&self, draft: &mut Draft) {
+        let room = Some(draft.room.as_str());
+        draft.embed_links =
+            Some(self.may_use_external_in(room, crate::chat::Permission::EmbedLinks));
+        draft.attach_files =
+            Some(self.may_use_external_in(room, crate::chat::Permission::AttachFiles));
+    }
+
+    fn plugins_sticker_answer(
+        &mut self,
+        room: String,
+        draft: Draft,
+        mut compose: Option<Compose>,
+    ) -> Vec<AppEffect> {
+        if let (Some(answered), Some(Compose::Reply { ping, .. })) =
+            (draft.reply_ping, &mut compose)
+        {
+            *ping = answered;
+        }
+        let (reply, quiet_reply) = match &compose {
+            Some(Compose::Reply { item, ping, .. }) => (Some(item.clone()), !ping),
+            _ => (None, false),
+        };
+        let mut effects = Vec::new();
+        if !draft.body.trim().is_empty() {
+            effects = self.send_composed(room.clone(), draft.body, compose, Vec::new());
+            if self.state.sending.is_some() {
+                self.sent_draft = Some(crate::application::SentDraft::Separate);
+            }
+        }
+        if let Some(id) = draft.stickers.and_then(|mut ids| ids.pop()) {
+            effects.push(AppEffect::Backend(Command::Discord(
+                crate::chat::DiscordCommand::SendSticker {
+                    room,
+                    id,
+                    reply,
+                    quiet_reply,
+                },
+            )));
+        }
+        effects
     }
 }

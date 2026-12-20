@@ -29,8 +29,8 @@ each area of its own (`ui/`).
   over `&mut Window` and Rune's `Tx`. It either changes the window's own
   state or calls `Window::dispatch(Action)`, which runs the core and carries
   out the effects it returns.
-- **Application.** `Application::dispatch` is in
-  `crates/icebreak-core/src/application.rs`; see
+- **Application.** `Application::dispatch` calls the core's
+  `crates/icebreak-core/src/application/dispatch/`; see
   [architecture](../architecture.md#how-a-ui-change-flows-through-the-code).
 - **Events.** The backend's events come through `pump.rs`: a task per stream
   on the core's runtime hands batches to a channel and wakes Rune, which

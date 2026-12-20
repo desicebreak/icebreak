@@ -10,6 +10,7 @@ use crate::areas::plugins_ui::look::WindowPluginsLook;
 use crate::areas::plugins_ui::look::on::WindowPluginsLookOn;
 #[cfg(feature = "plugins")]
 use crate::areas::plugins_ui::look::surfaces::WindowPluginsLookSurfaces3;
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{Action, AppState},
     chat::ChatRoom,

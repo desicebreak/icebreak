@@ -6,6 +6,7 @@ use crate::areas::plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
 use crate::areas::plugins_ui::look::on::WindowPluginsLookOn;
 use crate::areas::timeline::message_menu::WindowMessageMenu;
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{Action, Compose},
     chat::ChatMessage,

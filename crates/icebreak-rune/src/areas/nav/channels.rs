@@ -10,6 +10,7 @@ use crate::areas::plugins_ui::look::WindowPluginsLook;
 use crate::areas::plugins_ui::look::on::WindowPluginsLookOn;
 #[cfg(feature = "plugins")]
 use crate::areas::plugins_ui::row_drag::WindowPluginsRowDrag;
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{Action, Navigation},
     chat::ChatRoom,

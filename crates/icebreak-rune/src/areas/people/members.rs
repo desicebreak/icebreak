@@ -2,6 +2,7 @@
 //! list, cache only the extra heading positions, never copies of members.
 
 use crate::areas::people::menu::person::WindowMenuPerson;
+use icebreak_core::application::prelude::*;
 use icebreak_rune_kit::theme_art::WindowThemeArt;
 use std::ops::Range;
 

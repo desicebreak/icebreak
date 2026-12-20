@@ -10,6 +10,7 @@ use crate::areas::plugins_ui::look::on::WindowPluginsLookOn;
 #[cfg(feature = "plugins")]
 use crate::areas::plugins_ui::look::surfaces::WindowPluginsLookSurfaces;
 use crate::areas::timeline::message_quick::WindowMessageQuick;
+use icebreak_core::application::prelude::*;
 use std::borrow::Cow;
 
 use icebreak_core::{
