@@ -128,7 +128,7 @@ pub struct SoundPrefs {
     pub each_sound: BTreeMap<Sound, u8>,
     pub custom_sound_set: bool,
     pub custom_sound_choices:
-        BTreeMap<icebreak_core::themes::media::SoundSlot, crate::custom_sounds::Choice>,
+        BTreeMap<icebreak_themes::themes::media::SoundSlot, crate::custom_sounds::Choice>,
 }
 
 impl SoundPrefs {
@@ -162,7 +162,7 @@ impl SoundPrefs {
 
     pub fn custom_choice(
         &self,
-        slot: icebreak_core::themes::media::SoundSlot,
+        slot: icebreak_themes::themes::media::SoundSlot,
     ) -> crate::custom_sounds::Choice {
         self.custom_sound_choices
             .get(&slot)
@@ -513,7 +513,7 @@ impl Prefs {
 
     pub fn set_custom_sound_choice(
         &mut self,
-        slot: icebreak_core::themes::media::SoundSlot,
+        slot: icebreak_themes::themes::media::SoundSlot,
         choice: crate::custom_sounds::Choice,
     ) {
         if choice == crate::custom_sounds::Choice::Default {

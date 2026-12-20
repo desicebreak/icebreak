@@ -1674,6 +1674,12 @@ impl Application {
 mod tests {
     use super::*;
 
+    /// A JSON value tree as TOML text, as a plugin's manifest is written.
+    fn value_to_toml(value: &serde_json::Value) -> String {
+        let value = toml::Value::try_from(value).expect("TOML values serialise");
+        toml::to_string_pretty(&value).expect("TOML values serialise")
+    }
+
     /// A run with no plugin system open still answers the page: nothing is
     /// installed, and the only question left is whether plugins could run.
     #[test]
@@ -2276,7 +2282,7 @@ default = 3
         let capabilities = serde_json::json!(capabilities);
         std::fs::write(
             source.path().join("icebreak-plugin.toml"),
-            crate::themes::package::value_to_toml(&serde_json::json!({
+            value_to_toml(&serde_json::json!({
                 "api": 1, "id": id, "name": name, "version": "1.0.0",
                 "entry": "plugin.luau", "limits": { "memory_pages": 64 },
                 "permissions": { "capabilities": capabilities, "network": [] }
@@ -2310,7 +2316,7 @@ default = 3
         let mut ids = Vec::new();
         for (fetched, name, listed) in plugins {
             let id = fetched.id.to_string();
-            let written = crate::themes::package::value_to_toml(&serde_json::json!({
+            let written = value_to_toml(&serde_json::json!({
                 "api": 1, "id": id, "name": name, "version": "1.0.0",
                 "repo": "https://codeberg.org/ada/sample", "path": "",
                 "rev": fetched.rev,
@@ -2324,9 +2330,7 @@ default = 3
         let catalog = crate::plugins::marketplace::Catalog::read(
             marketplace::REGISTRY,
             &"a".repeat(40),
-            &crate::themes::package::value_to_toml(
-                &serde_json::json!({ "api": 1, "plugins": ids, "delisted": [] }),
-            ),
+            &value_to_toml(&serde_json::json!({ "api": 1, "plugins": ids, "delisted": [] })),
             &entries,
             &[],
         )
@@ -2649,7 +2653,7 @@ default = 3
         assert_eq!(app.plugins_page().plugin(id).unwrap().commit, fetched.rev);
         let mut manifest: serde_json::Value = toml::from_str(&fetched.manifest).unwrap();
         manifest["permissions"]["files"] = serde_json::json!({"write":true, "scope":"disk"});
-        fetched.manifest = crate::themes::package::value_to_toml(&manifest);
+        fetched.manifest = value_to_toml(&manifest);
         fetched.rev = "c".repeat(40);
         app.plugins_marketplace_fetched(
             ask(),
@@ -2698,7 +2702,7 @@ default = 3
         changed.rev = "b".repeat(40);
         let mut manifest: serde_json::Value = toml::from_str(&changed.manifest).unwrap();
         manifest["on_failure"] = serde_json::json!("block");
-        changed.manifest = crate::themes::package::value_to_toml(&manifest);
+        changed.manifest = value_to_toml(&manifest);
         assert!(changed.review().blocks);
         app.plugins_marketplace_fetched(ask(), changed.source.clone(), changed, &mut Vec::new());
         assert_eq!(
@@ -2737,7 +2741,7 @@ default = 3
             "api = 1\nplugins = [\"com.example.word-filter\"]\ndelisted = []\n",
             &[(
                 "plugins/com.example.word-filter.toml".to_owned(),
-                crate::themes::package::value_to_toml(&written),
+                value_to_toml(&written),
             )],
             &icons,
         )
@@ -2765,7 +2769,7 @@ default = 3
         rev: &str,
     ) -> crate::plugins::marketplace::Catalog {
         let id = fetched.id.to_string();
-        let written = crate::themes::package::value_to_toml(&serde_json::json!({
+        let written = value_to_toml(&serde_json::json!({
             "api": 1, "id": id, "name": "Alpha", "version": "1.0.0",
             "repo": "https://codeberg.org/ada/sample", "path": "",
             "rev": rev,
@@ -2776,9 +2780,7 @@ default = 3
         crate::plugins::marketplace::Catalog::read(
             marketplace::REGISTRY,
             &"a".repeat(40),
-            &crate::themes::package::value_to_toml(
-                &serde_json::json!({ "api": 1, "plugins": [id], "delisted": [] }),
-            ),
+            &value_to_toml(&serde_json::json!({ "api": 1, "plugins": [id], "delisted": [] })),
             &[(format!("plugins/{id}.toml"), written)],
             &[],
         )

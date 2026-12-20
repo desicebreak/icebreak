@@ -8,7 +8,7 @@
 
 use std::cell::Cell;
 
-use icebreak_core::themes::Mode;
+use icebreak_themes::themes::Mode;
 use rune::{Cx, WindowBackdrop};
 
 pub struct System {

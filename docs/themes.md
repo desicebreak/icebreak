@@ -16,9 +16,9 @@ not persist anything until Install. An
 installed theme shown in Appearance links
 back to that page. Built-in and custom
 themes are a full set of the colours of `Theme` in
-`icebreak_core::theme` (`crates/icebreak-core/src/theme.rs`), plus whether it's
+`icebreak_themes::theme` (`crates/icebreak-themes/src/theme.rs`), plus whether it's
 dark, which sets the scrollbars' shade and the colours worked out from the
-others. The core holds the built-in ones as `BUILT_IN` and reads custom
+others. `icebreak-themes` holds the built-in ones as `BUILT_IN` and reads custom
 themes and hex colours; `crates/icebreak-rune/src/look.rs` reads the chosen
 one into the colours (`Look`) which every
 widget paints with. An installed package is read from the core theme store,
@@ -39,7 +39,7 @@ page, and the window does not draw them yet. The sections below describe the
 package as the core resolves it.
 
 Settings → Themes reads installed packages from `<data>/themes` through
-`icebreak_core::themes::install::Themes`. Their layout ids are
+`icebreak_themes::themes::install::Themes`. Their layout ids are
 `installed:<package-id>`, keeping them separate from built-in and `custom:`
 ids. The page reads as the other settings pages: a title, what themes are,
 and underlined tabs (Installed, Marketplace, Add from URL, Create). Installed
@@ -322,7 +322,7 @@ it.
 
 A theme can make the window see-through with a `window` layer, at the top
 level for every variant or in a variant, whose keys win
-(`icebreak_core::themes::window`):
+(`icebreak_themes::themes::window`):
 
 ```toml
 [window]
@@ -356,7 +356,7 @@ fills the settings frame: a bar with the name, Undo, Start over, Cancel and
 Save; the steps; the controls scrolling beside a live preview of the window
 (above them where the frame is narrow); Export and Delete.
 Its Start, Colours, Shape, Fonts and Advanced steps derive the package through
-`icebreak_core::themes::creator`: accent, light/dark or a chosen picture,
+`icebreak_themes::themes::creator`: accent, light/dark or a chosen picture,
 picture blur and dim, message layout, corners, density, outlines, glass,
 the window's see-through look (Shape's Window: see-through, clear, blurred or
 frosted, frost, glass edges, grain and per-pane frost, written as the

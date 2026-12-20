@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use icebreak_core::themes::options::{Choices, Kind as Option_, ThemeOption};
+use icebreak_themes::themes::options::{Choices, Kind as Option_, ThemeOption};
 use rune::El;
 use serde_json::{Number, Value};
 

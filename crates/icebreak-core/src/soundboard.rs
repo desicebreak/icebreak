@@ -443,7 +443,7 @@ impl Files {
 }
 
 /// A sound's file, MP3 or Ogg, as 48 kHz interleaved stereo.
-pub(crate) fn decode(data: &[u8]) -> Result<Vec<i16>> {
+pub fn decode(data: &[u8]) -> Result<Vec<i16>> {
     let longest = LONGEST_SECONDS * crate::audio_io::RATE as usize * 2;
     let mut samples = Vec::new();
     stream(data, |piece| {

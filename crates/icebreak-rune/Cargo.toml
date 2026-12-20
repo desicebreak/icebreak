@@ -18,7 +18,7 @@ default = ["plugins"]
 # Matrix beside Discord, as icebreak-iced's feature of the same name.
 matrix = ["icebreak-core/matrix"]
 # The plugin system's screens, slots, overlays, toasts, and keybinds.
-plugins = ["icebreak-core/plugins", "dep:icebreak-plugin-api"]
+plugins = ["icebreak-core/plugins", "icebreak-themes/plugins", "dep:icebreak-plugin-api"]
 # Rune's headless flags (`--snap`, `--tree`, `--script`) in a build that
 # isn't a debug one, as docs/client/rune.md uses them: `ICEBREAK_RUNE_ARGS`
 # passes them.
@@ -34,6 +34,7 @@ rune-notify = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15d
 # crate Rune's own windowing is, at the same rev.
 rune-window = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d" }
 icebreak-core = { path = "../icebreak-core", default-features = false, features = ["discord"] }
+icebreak-themes = { path = "../icebreak-themes", default-features = false, features = ["discord"] }
 icebreak-plugin-api = { path = "../icebreak-plugin-api", optional = true }
 tokio.workspace = true
 # The days Search's Filters dialog dates and its calendar shows.

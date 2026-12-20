@@ -12,6 +12,8 @@ pub use icebreak_discord;
 
 pub mod application;
 mod audio_io;
+/// The rate every sound plays at, which a theme's sounds are made to match.
+pub use audio_io::RATE as SAMPLE_RATE;
 #[cfg(target_os = "android")]
 pub use audio_io::initialize_android;
 pub use audio_io::{set_windows_effects, silence_audio};
@@ -104,11 +106,9 @@ pub mod startup;
 pub mod stream_audio;
 #[cfg(feature = "discord")]
 pub mod stream_worker;
-pub mod theme;
 #[cfg(feature = "plugins")]
 pub use icebreak_plugins::tweaks;
 
-pub mod themes;
 #[cfg(feature = "discord")]
 pub mod video;
 #[cfg(feature = "discord")]

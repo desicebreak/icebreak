@@ -1504,7 +1504,7 @@ pub fn import(bytes: &[u8]) -> Result<Imported, ImportError> {
     }
     let text = std::str::from_utf8(bytes).map_err(|_| ImportError::NotATheme)?;
     let shared: Shared = toml::from_str(text).map_err(|_| ImportError::NotATheme)?;
-    if shared.format != FILE_FORMAT && shared.format != crate::legacy::THEME_FORMAT {
+    if shared.format != FILE_FORMAT && shared.format != icebreak_core::legacy::THEME_FORMAT {
         return Err(ImportError::NotATheme);
     }
     if shared.version > FILE_VERSION {
@@ -1663,7 +1663,7 @@ pub mod overlay {
                     .and_then(|index| theme.colour(index))
                     .map(Colour::argb)
             };
-            let refused = crate::plugins::ui::unreadable(named, colours);
+            let refused = icebreak_plugins::ui::unreadable(named, colours);
             for (token, why) in &refused {
                 tracing::info!(token, why, "a plugin's colour was left out");
             }

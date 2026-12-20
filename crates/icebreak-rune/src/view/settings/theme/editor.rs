@@ -5,10 +5,8 @@
 
 use std::path::Path;
 
-use icebreak_core::{
-    i18n::{fill, tr},
-    theme::{self as palette, Custom},
-};
+use icebreak_core::i18n::{fill, tr};
+use icebreak_themes::theme::{self as palette, Custom};
 use rune::{El, TextEdit, col, el, row, text, text_input};
 
 use super::super::{

@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
-use icebreak_core::{
+use icebreak_themes::{
     theme as palette,
     themes::{
         Mode,
@@ -219,7 +219,7 @@ fn export(mut arguments: Vec<String>) -> Result<String, Stop> {
     let source = custom.folder.as_deref().map(|own| data.join(own));
     let layers = match &source {
         Some(source) => {
-            match std::fs::read_to_string(source.join(icebreak_core::themes::MANIFEST)) {
+            match std::fs::read_to_string(source.join(icebreak_themes::themes::MANIFEST)) {
                 Ok(text) => Some(text),
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
                 Err(error) => return Err(Stop::Failed(format!("{}: {error}", source.display()))),

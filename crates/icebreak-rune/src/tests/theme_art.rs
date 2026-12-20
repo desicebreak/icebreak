@@ -1,6 +1,6 @@
 //! The pictures an installed theme package puts on the window's panes.
 
-use icebreak_core::themes::{
+use icebreak_themes::themes::{
     install::{Fetched, Themes},
     package::art::ArtSurface,
 };

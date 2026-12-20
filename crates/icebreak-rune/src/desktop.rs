@@ -480,7 +480,7 @@ impl Window {
         let prefs = &self.prefs.sounds;
         let gain = prefs.gain(sound) * share.clamp(0.0, 1.0);
         if prefs.custom_sound_set {
-            let slot = icebreak_core::themes::media::SoundSlot::of_sound(sound);
+            let slot = icebreak_themes::themes::media::SoundSlot::of_sound(sound);
             if prefs.custom_choice(slot) == crate::custom_sounds::Choice::File
                 && let Some(samples) = self.around.custom_sounds.get(&slot)
             {
@@ -494,7 +494,7 @@ impl Window {
     /// Stores a newly decoded custom sound file or displays its decode/save error.
     pub(crate) fn custom_sound_ready(
         &mut self,
-        slot: icebreak_core::themes::media::SoundSlot,
+        slot: icebreak_themes::themes::media::SoundSlot,
         result: Result<Arc<[i16]>, String>,
     ) {
         match result {
@@ -512,7 +512,7 @@ impl Window {
     }
 
     /// Removes a custom sound file and reverts its slot to the default sound.
-    pub(crate) fn remove_custom_sound(&mut self, slot: icebreak_core::themes::media::SoundSlot) {
+    pub(crate) fn remove_custom_sound(&mut self, slot: icebreak_themes::themes::media::SoundSlot) {
         if let Err(error) = crate::custom_sounds::remove(self.client.root(), slot) {
             self.around.custom_sound_error = Some(icebreak_core::i18n::fill(
                 icebreak_core::i18n::tr("Couldn't remove the sound. {}"),

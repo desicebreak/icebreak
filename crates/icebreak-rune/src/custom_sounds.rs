@@ -13,8 +13,8 @@ use std::{
 use icebreak_core::{
     i18n::{fill, tr},
     sounds::{RATE, Sound},
-    themes::media::{self, SoundSlot},
 };
+use icebreak_themes::themes::media::{self, SoundSlot};
 
 pub(crate) type CustomSounds = BTreeMap<SoundSlot, Arc<[i16]>>;
 

@@ -263,7 +263,7 @@ mod tests {
     }
 
     fn light() -> Look {
-        use icebreak_core::theme::BUILT_IN;
+        use icebreak_themes::theme::BUILT_IN;
         BUILT_IN
             .iter()
             .map(|b| Look::of(&b.theme))

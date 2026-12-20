@@ -122,7 +122,7 @@ pub(super) fn hsl(hue: f32, saturation: f32, lightness: f32) -> Color {
 
 #[cfg(test)]
 mod tests {
-    use icebreak_core::theme::BUILT_IN;
+    use icebreak_themes::theme::BUILT_IN;
 
     use super::*;
 

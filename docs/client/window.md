@@ -149,7 +149,7 @@ flags of this run.
 
 `look.rs` turns a theme's colours into the colours the views draw with: a
 built-in theme, one of the person's own (`custom_themes`), or an installed
-package resolved to its colours (`icebreak_core::theme`, see
+package resolved to its colours (`icebreak_themes::theme`, see
 [themes](../themes.md)). Views read them through `Look`; nothing else in the
 window names a colour, but for Discord's own (the crown, blurple, role and
 name colours, the nameplates' two grounds).

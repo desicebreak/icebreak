@@ -13,8 +13,8 @@ use icebreak_core::{
     application::Action,
     chat::ServerPicture,
     i18n::{fill, tr},
-    themes::media::{SOUND_EXTENSIONS, SoundSlot},
 };
+use icebreak_themes::themes::media::{SOUND_EXTENSIONS, SoundSlot};
 use rune::{FileDialogOptions, FileHandle, FileHandleResult, FileHandlesResult, Tx};
 
 use crate::{

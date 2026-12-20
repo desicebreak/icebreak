@@ -151,7 +151,7 @@ pub fn view(w: &Window) -> El {
         .h_full()
         .min_h(0.0)
         .fill(look.sidebar)
-        .children(w.art_under(icebreak_core::themes::package::art::ArtSurface::Members))
+        .children(w.art_under(icebreak_themes::themes::package::art::ArtSurface::Members))
         .child(
             row()
                 .w_full()

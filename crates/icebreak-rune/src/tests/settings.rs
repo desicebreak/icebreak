@@ -1,7 +1,7 @@
 //! Headless tests for account popover, Quick Switcher (Ctrl+K), Settings modal,
 //! and layout.toml preference persistence.
 
-use icebreak_core::theme::BUILT_IN;
+use icebreak_themes::theme::BUILT_IN;
 use rune::{Key, KeyEvent, Mods};
 
 use super::{press, preview, signed_out_in};

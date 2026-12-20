@@ -52,7 +52,7 @@ fn a_new_theme_shows_its_colours_as_typed_and_is_kept() {
     let kept = Prefs::load(runtime.state.client.root());
     let id = kept.theme.clone().expect("the new theme is chosen");
     assert!(id.starts_with("custom:"));
-    let custom: Vec<icebreak_core::theme::Custom> = kept.get("custom_themes").expect("kept");
+    let custom: Vec<icebreak_themes::theme::Custom> = kept.get("custom_themes").expect("kept");
     assert_eq!(custom.len(), 1);
     assert_eq!(custom[0].name, "Ember");
     let next = theme_look(&kept, runtime.state.client.root());
@@ -76,7 +76,7 @@ fn a_new_theme_shows_its_colours_as_typed_and_is_kept() {
     );
     tap(&mut runtime, "settings/theme-editor/delete");
     let kept = Prefs::load(runtime.state.client.root());
-    let custom: Vec<icebreak_core::theme::Custom> = kept.get("custom_themes").unwrap_or_default();
+    let custom: Vec<icebreak_themes::theme::Custom> = kept.get("custom_themes").unwrap_or_default();
     assert!(custom.is_empty());
 }
 
@@ -97,7 +97,7 @@ fn cancel_puts_the_theme_from_before_back() {
 fn a_built_in_tile_is_chosen_and_revert_goes_back() {
     let mut runtime = preview();
     open(&mut runtime, "appearance");
-    let light = icebreak_core::theme::BUILT_IN
+    let light = icebreak_themes::theme::BUILT_IN
         .iter()
         .find(|theme| !theme.theme.dark)
         .expect("a light theme");
@@ -149,7 +149,7 @@ fn a_colour_that_is_not_one_says_so_until_it_is_fixed() {
 #[test]
 fn the_applied_packages_options_are_kept_where_they_differ_from_the_default() {
     use crate::view::settings::Packaged;
-    use icebreak_core::themes::options::{Kind, ThemeOption};
+    use icebreak_themes::themes::options::{Kind, ThemeOption};
     let mut runtime = preview();
     open(&mut runtime, "appearance");
     assert!(runtime.find("settings/theme-option/dim").is_none());
@@ -159,7 +159,7 @@ fn the_applied_packages_options_are_kept_where_they_differ_from_the_default() {
         name: "Package".into(),
         description: String::new(),
         authors: Vec::new(),
-        palette: icebreak_core::theme::YAP,
+        palette: icebreak_themes::theme::YAP,
         options: vec![ThemeOption {
             id: "dim".into(),
             label: "Dim".into(),

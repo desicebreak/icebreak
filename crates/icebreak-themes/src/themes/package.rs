@@ -1134,7 +1134,7 @@ const TOP_KEYS: [&str; 18] = [
     "source",
     "based_on",
     "min_icebreak",
-    crate::legacy::THEME_MIN_VERSION_KEY,
+    icebreak_core::legacy::THEME_MIN_VERSION_KEY,
     "preview",
     "icon",
     "variants",
@@ -1359,7 +1359,7 @@ impl Package {
             based_on,
             min_icebreak: match string(top, "min_icebreak")? {
                 Some(version) => Some(version),
-                None => string(top, crate::legacy::THEME_MIN_VERSION_KEY)?,
+                None => string(top, icebreak_core::legacy::THEME_MIN_VERSION_KEY)?,
             },
             preview,
             icon,
