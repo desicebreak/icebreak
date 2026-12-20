@@ -56,6 +56,8 @@ pub mod encode;
 #[cfg(feature = "matrix")]
 pub mod experiment;
 pub mod frames;
+#[cfg(feature = "discord")]
+mod hearing;
 pub mod i18n;
 pub mod ids;
 

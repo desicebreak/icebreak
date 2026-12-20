@@ -514,8 +514,8 @@ fn stickers_changed_elsewhere_keep_who_uploaded_them() {
 #[test]
 fn a_stickers_card_says_where_it_is_from_as_discords_does() {
     use crate::{
+        application::emoji_card as card,
         chat::{Attachment, Placement, Sticker, StickerCollection},
-        emoji::card,
     };
     let mut app = discord_server();
     // The server's stickers come with the snapshot, whether or not the

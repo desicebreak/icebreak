@@ -149,7 +149,7 @@ pub fn emoji(target: &Target, server: Option<&ChatServer>, state: &AppState) -> 
     let id = match target {
         Target::Unicode(emoji) => {
             return Card {
-                name: super::shortcode(emoji),
+                name: crate::emoji::shortcode(emoji),
                 description: DEFAULT_EMOJI.into(),
                 ..Card::default()
             };

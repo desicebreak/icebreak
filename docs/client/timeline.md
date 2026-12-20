@@ -331,7 +331,7 @@ click outside closes their card first, then the role's. An emoji in a
 message's text is a link too (a shortcode sent unexpanded, such as
 `:sob:`, shows as its emoji), and a click on it, or on a message's
 sticker, opens its card 4 px under it, or above it without room (worked
-out by the core's `emoji::card`): the emoji or sticker at 48 px,
+out by the core's `application::emoji_card`): the emoji or sticker at 48 px,
 its name and what it is, and for one of a server's this account can reach
 the server it's from, whose card asks Discord how many are online there
 and what Discover says of it; a click on the server goes there. An emoji

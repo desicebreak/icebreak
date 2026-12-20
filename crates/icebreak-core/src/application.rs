@@ -30,6 +30,7 @@ mod compose;
 mod connected_apps;
 mod cosmetics;
 mod discord_account;
+pub mod emoji_card;
 mod ephemeral;
 mod forum;
 mod gifs;

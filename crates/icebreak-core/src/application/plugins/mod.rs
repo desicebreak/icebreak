@@ -508,7 +508,7 @@ impl Application {
     ) -> Vec<AppEffect> {
         // `--no-plugins` reads nothing and starts nothing, as a build without
         // the feature does.
-        if !crate::cli::plugins_allowed() {
+        if !crate::plugins::plugins_allowed() {
             return vec![];
         }
         // What the last run left, before anything reads the store: a run that
