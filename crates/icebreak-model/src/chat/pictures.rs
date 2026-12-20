@@ -1,0 +1,318 @@
+use super::*;
+
+/// A decoded, size-limited preview. Icebreak never hands undecoded media to the UI.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Picture {
+    pub width: u32,
+    pub height: u32,
+    /// The picture, or an animation's first frame.
+    pub rgba: Pixels,
+    /// What moves; none for a still.
+    pub animation: Option<Animation>,
+}
+
+/// A picture's pixels. Once the UI has said how to make its own buffers
+/// ([`set_pixel_buffers`]), they're made in one, in its format, which it shows
+/// without a copy; until then, and without a UI, they're a plain vector of
+/// straight RGBA. Anything leaving Icebreak takes [`Pixels::straight_rgba`].
+pub struct Pixels(pub Storage);
+
+pub enum Storage {
+    Ready(Box<dyn PixelBuffer>),
+    #[cfg(feature = "discord")]
+    Icon(Box<Icon>),
+}
+
+/// A small icon usually needs just one fitted copy in the window. Give
+/// its first fit the decoded pixels. A second size, a profile colour or
+/// a full-size view promotes it to a permanent full-size buffer instead.
+#[cfg(feature = "discord")]
+pub struct Icon {
+    pub source: std::sync::Mutex<IconSource>,
+    pub full: std::sync::OnceLock<Pixels>,
+    /// Decodes the icon's PNG again, as the decoder that kept it does.
+    pub restore: fn(&[u8]) -> Option<Pixels>,
+}
+
+#[cfg(feature = "discord")]
+pub struct IconSource {
+    pub first: Option<Pixels>,
+    pub png: Box<[u8]>,
+}
+
+#[cfg(feature = "discord")]
+impl Icon {
+    pub(super) fn full(&self) -> &Pixels {
+        self.full.get_or_init(|| {
+            let mut source = self.source.lock().unwrap();
+            let png = std::mem::take(&mut source.png);
+            source.first.take().unwrap_or_else(|| {
+                // The very same immutable, size-checked 128 px PNG already
+                // decoded on the worker. No disk or network access here.
+                (self.restore)(&png).expect("previously decoded icon")
+            })
+        })
+    }
+}
+
+/// Memory a picture's pixels live in.
+pub trait PixelBuffer: std::any::Any + Send + Sync {
+    fn bytes(&self) -> &[u8];
+
+    /// The pixels as straight RGBA, whatever format the buffer keeps.
+    fn straight_rgba(&self) -> Vec<u8> {
+        self.bytes().to_vec()
+    }
+}
+
+impl PixelBuffer for Vec<u8> {
+    fn bytes(&self) -> &[u8] {
+        self
+    }
+}
+
+/// Makes a buffer for a `width` by `height` picture holding `rgba`.
+pub type MakePixels = fn(u32, u32, Vec<u8>) -> Box<dyn PixelBuffer>;
+
+pub(super) static MAKE_PIXELS: std::sync::OnceLock<MakePixels> = std::sync::OnceLock::new();
+
+/// Makes every picture's pixels with `make` from now on.
+pub fn set_pixel_buffers(make: MakePixels) {
+    let _ = MAKE_PIXELS.set(make);
+}
+
+impl Pixels {
+    pub fn new(width: u32, height: u32, rgba: Vec<u8>) -> Self {
+        Self(Storage::Ready(match MAKE_PIXELS.get() {
+            Some(make) => make(width, height, rgba),
+            None => Box::new(rgba),
+        }))
+    }
+
+    fn inner(&self) -> &dyn PixelBuffer {
+        match &self.0 {
+            Storage::Ready(pixels) => pixels.as_ref(),
+            #[cfg(feature = "discord")]
+            Storage::Icon(icon) => icon.full().inner(),
+        }
+    }
+
+    /// The decoded source of a scaled copy. Call only on a cache miss.
+    pub fn take_for_fit(&self) -> Option<Self> {
+        #[cfg(feature = "discord")]
+        if let Storage::Icon(icon) = &self.0 {
+            return icon.source.lock().unwrap().first.take();
+        }
+        None
+    }
+
+    /// The buffer the pixels are in, when it's a `T`.
+    pub fn buffer<T: PixelBuffer>(&self) -> Option<&T> {
+        (self.inner() as &dyn std::any::Any).downcast_ref()
+    }
+
+    /// A copy as straight RGBA, as files, the clipboard and notifications
+    /// take pictures: the UI's own buffers may keep another byte order.
+    pub fn straight_rgba(&self) -> Vec<u8> {
+        self.inner().straight_rgba()
+    }
+}
+
+impl Default for Pixels {
+    fn default() -> Self {
+        Self(Storage::Ready(Box::new(Vec::new())))
+    }
+}
+
+impl std::ops::Deref for Pixels {
+    type Target = [u8];
+
+    fn deref(&self) -> &[u8] {
+        self.inner().bytes()
+    }
+}
+
+impl std::fmt::Debug for Pixels {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "Pixels({} bytes)", self.len())
+    }
+}
+
+impl PartialEq for Pixels {
+    fn eq(&self, other: &Self) -> bool {
+        **self == **other
+    }
+}
+
+impl Eq for Pixels {}
+
+/// An animation, kept as its file and decoded a frame at a time as it shows:
+/// decoded whole, a few seconds of a GIF take tens of megabytes.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Animation {
+    /// How long each frame shows, in milliseconds.
+    pub delays: Vec<u32>,
+    /// How many times its file says it plays, before holding its last frame;
+    /// 0 for ever.
+    pub plays: u32,
+    pub file: AnimationFile,
+    pub format: AnimationFormat,
+    /// Decodes its frames, as the code that made it does.
+    pub decoder: FrameDecoder,
+}
+
+/// Reads an animation's frames from the start, as RGBA at `width` by `height`,
+/// each decoded as it's taken.
+pub type DecodeFrames =
+    fn(AnimationFormat, AnimationReader, u32, u32) -> Box<dyn Iterator<Item = Vec<u8>>>;
+
+/// The function that decodes an animation's frames. The pictures are made by
+/// the decoders, which know the formats; this crate only holds the animation.
+#[derive(Clone, Copy)]
+pub struct FrameDecoder(pub DecodeFrames);
+
+impl std::fmt::Debug for FrameDecoder {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("FrameDecoder")
+    }
+}
+
+// What decodes an animation follows from its format, so two animations of
+// one file are equal whichever function they hold.
+impl PartialEq for FrameDecoder {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for FrameDecoder {}
+
+/// Where an animation's file is: in memory, or on disk, where Icebreak keeps
+/// the pictures it downloaded, and where it takes no memory.
+#[derive(Debug, PartialEq, Eq)]
+pub enum AnimationFile {
+    Memory(Arc<[u8]>),
+    Disk(PathBuf),
+    /// As Discord's cache keeps it, perhaps encrypted.
+    #[cfg(feature = "discord")]
+    Kept(Arc<dyn crate::kept::KeptFile>),
+}
+
+impl AnimationFile {
+    /// `data`, or `kept` when that's its file.
+    pub fn of(data: &[u8], kept: Option<&std::path::Path>) -> Self {
+        kept.map_or_else(
+            || Self::Memory(Arc::from(data)),
+            |file| Self::Disk(file.to_owned()),
+        )
+    }
+
+    pub(super) fn open(&self) -> Option<AnimationReader> {
+        match self {
+            Self::Memory(data) => Some(AnimationReader::Memory(std::io::Cursor::new(data.clone()))),
+            Self::Disk(path) => std::fs::File::open(path)
+                .inspect_err(|error| tracing::debug!(%error, "could not read an animation"))
+                .ok()
+                .map(|file| AnimationReader::Disk(std::io::BufReader::new(file))),
+            #[cfg(feature = "discord")]
+            Self::Kept(kept) => kept
+                .open()
+                .inspect_err(|error| tracing::debug!(%error, "could not read an animation"))
+                .ok()
+                .map(|file| AnimationReader::Kept(std::io::BufReader::new(file))),
+        }
+    }
+}
+
+/// An animation's file, read from the start.
+pub enum AnimationReader {
+    Memory(std::io::Cursor<Arc<[u8]>>),
+    Disk(std::io::BufReader<std::fs::File>),
+    #[cfg(feature = "discord")]
+    Kept(std::io::BufReader<Box<dyn crate::kept::KeptRead>>),
+}
+
+impl std::io::Read for AnimationReader {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        match self {
+            Self::Memory(reader) => reader.read(buffer),
+            Self::Disk(reader) => reader.read(buffer),
+            #[cfg(feature = "discord")]
+            Self::Kept(reader) => reader.read(buffer),
+        }
+    }
+}
+
+impl std::io::BufRead for AnimationReader {
+    fn fill_buf(&mut self) -> std::io::Result<&[u8]> {
+        match self {
+            Self::Memory(reader) => reader.fill_buf(),
+            Self::Disk(reader) => reader.fill_buf(),
+            #[cfg(feature = "discord")]
+            Self::Kept(reader) => reader.fill_buf(),
+        }
+    }
+
+    fn consume(&mut self, amount: usize) {
+        match self {
+            Self::Memory(reader) => reader.consume(amount),
+            Self::Disk(reader) => reader.consume(amount),
+            #[cfg(feature = "discord")]
+            Self::Kept(reader) => reader.consume(amount),
+        }
+    }
+}
+
+impl std::io::Seek for AnimationReader {
+    fn seek(&mut self, to: std::io::SeekFrom) -> std::io::Result<u64> {
+        match self {
+            Self::Memory(reader) => reader.seek(to),
+            Self::Disk(reader) => reader.seek(to),
+            #[cfg(feature = "discord")]
+            Self::Kept(reader) => reader.seek(to),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AnimationFormat {
+    Gif,
+    Png,
+    WebP,
+    #[cfg(feature = "discord")]
+    Video,
+    #[cfg(feature = "discord")]
+    Lottie,
+}
+
+impl Picture {
+    /// An animation's frames from the first, as RGBA at the picture's size,
+    /// each decoded as it's taken; none for a still.
+    pub fn frames(&self) -> Box<dyn Iterator<Item = Vec<u8>>> {
+        let Some(animation) = &self.animation else {
+            return Box::new(std::iter::empty());
+        };
+        let (width, height) = (self.width, self.height);
+        let Some(file) = animation.file.open() else {
+            return Box::new(std::iter::empty());
+        };
+        let frames = (animation.decoder.0)(animation.format, file, width, height);
+        Box::new(frames.take(animation.delays.len()))
+    }
+
+    /// Reads an animation's frames from `kept` from now on, rather than
+    /// keeping its bytes in memory: `kept` is the picture it was decoded
+    /// from, kept on disk. One of another size isn't, and is left alone.
+    #[cfg(feature = "discord")]
+    pub fn read_from(&mut self, kept: Arc<dyn crate::kept::KeptFile>) {
+        let Some(animation) = &mut self.animation else {
+            return;
+        };
+        let AnimationFile::Memory(data) = &animation.file else {
+            return;
+        };
+        if kept.length() == Some(data.len() as u64) {
+            animation.file = AnimationFile::Kept(kept);
+        }
+    }
+}
