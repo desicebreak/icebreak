@@ -360,8 +360,10 @@ when a new call connection opens. Windows uses qWAVE and Linux
 marks the packets with DSCP 46. The call continues normally if the OS
 rejects the request. Network equipment decides whether to honor the priority.
 
-Received audio waits in a jitter buffer per speaker (`Speaker` in
-`call_connection/`). Playing starts once 60 ms has arrived, and each 20 ms
+Received audio waits in a jitter buffer per speaker (`Playout` in
+`crates/icebreak-opus/src/playout.rs`, which Matrix calls on the Rust engine
+play through too; `Speaker` in `call_connection/` adds who and when last
+heard). Playing starts once 60 ms has arrived, and each 20 ms
 tick of the call's thread decodes one frame from everyone and mixes them
 (`Hearing` in `hearing.rs`). A packet that hasn't come yet plays as
 Opus's loss concealment, and the packet itself plays next when it comes, so

@@ -79,8 +79,9 @@ holds what Discord says (payload and data types, the HTTP client's setup, the
 gateway's WebSocket) and the account's `Snapshot`, on top of `icebreak-model`;
 [`icebreak-discord-voice-net`](../crates/icebreak-discord-voice-net) is voice's
 transport (RTP, congestion control, DAVE), which knows no account, and
-re-exports [`icebreak-opus`](../crates/icebreak-opus), the ropus wrapper Matrix
-calls on the Rust engine use too, as its `opus`;
+re-exports [`icebreak-opus`](../crates/icebreak-opus), the ropus wrapper and
+per-speaker jitter buffer Matrix calls on the Rust engine use too, as its
+`opus`;
 [`icebreak-discord-api`](../crates/icebreak-discord-api) is the session: login,
 the gateway, the HTTP API, the cache on disk, Rich Presence and the service.
 (../crates/icebreak-discord-text) is Discord's text chat:

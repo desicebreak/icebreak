@@ -14,11 +14,14 @@ workspace = true
 # crate on every `cargo test` for none.
 doctest = false
 
-# Opus for every call, Discord's and Matrix's: one wrapper over one codec.
+# Opus for every call, Discord's and Matrix's: one wrapper over one codec, and
+# the jitter buffer each speaker plays through.
 [dependencies]
 anyhow.workspace = true
 # Opus, in Rust: libopus ported, bit-exact with its fixed-point build.
 ropus = "0.13.0"
+# Why a packet that didn't decode was concealed, at debug level.
+tracing.workspace = true
 
 [dev-dependencies]
 # The libopus in libwebrtc's archive, which `libopus_ab` compares ropus with.

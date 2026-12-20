@@ -27,7 +27,8 @@ sockets or threads, and the engine drives it.
 - It has simulcast send and receive (RIDs), TWCC, send-side bandwidth
   estimation, NACK/RTX, PLI/FIR, and a public Dependency Descriptor parser
   for AV1 SVC.
-- It has no TURN client and no adaptive jitter buffer: see below.
+- It has no TURN client and no adaptive jitter buffer: see Connectivity
+  and Audio below.
 
 webrtc-rs's sans-I/O `rtc` 0.21 was the alternative: it has a TURN client
 and more interceptors (GCC, jitter buffer, FlexFEC), but writes RTP rather
@@ -126,12 +127,20 @@ sets the RFC 6464 audio level LiveKit's speaker detection reads. It waits
 while the peer's queue is full, so a capture loop runs at the network's pace.
 Muting stops packets at once and tells the server, which tells everyone.
 
-A subscribed track decodes to 48 kHz mono PCM, shared as `Arc<[i16]>` by its
-listeners, and decodes nothing while no one listens.
+A subscribed track plays out through the jitter buffer Discord's calls use
+(`icebreak-opus`'s `Playout`; docs/discord/voice.md describes it): str0m
+hands each packet over as it comes, in any order (`reordering_size_audio`
+0), with its RTP sequence number and timestamp, and every 20 ms the track
+plays the next frame, decoded, rebuilt from the next packet's FEC or
+concealed, and skips a quiet frame now and then if the sender's clock runs
+fast. A frame that doesn't decrypt plays as nothing, as DAVE's drops do.
+The 20 ms clock runs only while packets wait or a speaker plays. Frames are
+48 kHz mono, shared as `Arc<[i16]>` by the track's listeners, and nothing is
+decoded while no one listens.
 
-Opus is behind the `AudioCodecs` trait. The default, `Ropus`, is
+Sending goes through the `AudioCodecs` trait. The default, `Ropus`, is
 `icebreak-opus`: the ropus wrapper Discord's calls use, so one Opus serves
-both. Another implementation goes in through `ConnectOptions::audio_codecs`.
+both. Another encoder goes in through `ConnectOptions::audio_codecs`.
 
 ## Frame encryption
 
@@ -202,9 +211,6 @@ only, so nothing in the program uses this one yet.
   rejoins.
 - **Single peer connection mode**, which saves the second ICE and DTLS
   handshake and about a second of joining.
-- **Playout**: no jitter buffer, loss concealment or FEC decoding; remote
-  audio is decoded in arrival order. Icebreak's Discord playout does this
-  already and is to be shared.
 - **Stats**: only packets received per track.
 - **The program**: the vendored `Call` needs a way to take another
   transport before a call can use this one.

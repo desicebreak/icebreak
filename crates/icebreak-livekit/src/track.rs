@@ -8,7 +8,9 @@ use tokio::sync::{Mutex, broadcast, mpsc};
 use tracing::debug;
 
 use crate::Error;
-use crate::audio::{AudioCodecs, AudioDecoder, AudioEncoder, FRAME_MS, OPUS_CLOCK_HZ, audio_level};
+use icebreak_opus::Playout;
+
+use crate::audio::{AudioCodecs, AudioEncoder, FRAME_MS, OPUS_CLOCK_HZ, audio_level};
 use crate::e2ee::{FrameEncryptor, KeyRing, decrypt_audio};
 use crate::peer::Command;
 use crate::room::{ConnectOptions, Shared};
@@ -225,8 +227,16 @@ struct RemoteInner {
     packets: AtomicU64,
 }
 
-/// Where the room sends a remote track's encoded packets.
-pub(crate) type Packets = mpsc::Sender<Arc<[u8]>>;
+/// One received RTP packet's payload, still encoded (and encrypted).
+pub(crate) struct Packet {
+    pub(crate) sequence: u16,
+    /// The RTP timestamp: 48 kHz samples.
+    pub(crate) timestamp: u32,
+    pub(crate) data: Arc<[u8]>,
+}
+
+/// Where the room sends a remote track's packets.
+pub(crate) type Packets = mpsc::Sender<Packet>;
 
 /// Remote frames decode to 48 kHz mono, whatever the sender encoded.
 const PLAYBACK_CHANNELS: u16 = 1;
@@ -239,10 +249,10 @@ impl RemoteAudioTrack {
         sid: String,
         participant: String,
         source: TrackSource,
-        codecs: &dyn AudioCodecs,
         keys: Option<Arc<KeyRing>>,
     ) -> Result<(Self, Packets), Error> {
-        let decoder = codecs.decoder(OPUS_CLOCK_HZ, PLAYBACK_CHANNELS)?;
+        let playout =
+            Playout::new(PLAYBACK_CHANNELS).map_err(|error| Error::Codec(error.to_string()))?;
         let (frames, _) = broadcast::channel(FRAME_BACKLOG);
         let track = Self {
             inner: Arc::new(RemoteInner {
@@ -255,7 +265,7 @@ impl RemoteAudioTrack {
             }),
         };
         let (packets, receiver) = mpsc::channel(FRAME_BACKLOG);
-        tokio::spawn(decode(Arc::clone(&track.inner), decoder, receiver));
+        tokio::spawn(play(Arc::clone(&track.inner), playout, receiver));
         Ok((track, packets))
     }
 
@@ -285,39 +295,57 @@ impl RemoteAudioTrack {
     }
 }
 
-async fn decode(
-    inner: Arc<RemoteInner>,
-    mut decoder: Box<dyn AudioDecoder>,
-    mut packets: mpsc::Receiver<Arc<[u8]>>,
-) {
-    let mut pcm = Vec::new();
-    while let Some(packet) = packets.recv().await {
-        inner.packets.fetch_add(1, Ordering::Relaxed);
-        if inner.frames.receiver_count() == 0 {
-            continue;
-        }
-        let opened;
-        let packet = match &inner.keys {
-            None => &*packet,
-            Some(keys) => match decrypt_audio(keys, &inner.participant, &packet) {
-                Some(frame) => {
-                    opened = frame;
-                    &opened
-                }
-                None => {
-                    debug!(sid = inner.sid, "undecryptable frame");
+/// Plays a remote track out: each packet goes into the jitter buffer as it
+/// comes, in whatever order, and every 20 ms the next frame comes out,
+/// decoded, recovered from the next packet's FEC or concealed. The clock
+/// stops while nothing waits or plays.
+async fn play(inner: Arc<RemoteInner>, mut playout: Playout, mut packets: mpsc::Receiver<Packet>) {
+    let mut tick = tokio::time::interval(std::time::Duration::from_millis(FRAME_MS.into()));
+    let mut playing = false;
+    loop {
+        tokio::select! {
+            packet = packets.recv() => {
+                let Some(packet) = packet else { break };
+                inner.packets.fetch_add(1, Ordering::Relaxed);
+                if inner.frames.receiver_count() == 0 {
                     continue;
                 }
-            },
-        };
-        if let Err(error) = decoder.decode(packet, &mut pcm) {
-            debug!(sid = inner.sid, %error, "undecodable packet");
-            continue;
+                receive(&inner, &mut playout, &packet);
+                if !playing {
+                    playing = true;
+                    tick.reset();
+                }
+            }
+            _ = tick.tick(), if playing => {
+                match playout.play() {
+                    Some(pcm) => {
+                        let _ = inner.frames.send(PcmFrame {
+                            samples: pcm.into(),
+                            sample_rate: OPUS_CLOCK_HZ,
+                            channels: PLAYBACK_CHANNELS,
+                        });
+                    }
+                    None => playing = playout.queued() > 0,
+                }
+            }
         }
-        let _ = inner.frames.send(PcmFrame {
-            samples: pcm.as_slice().into(),
-            sample_rate: OPUS_CLOCK_HZ,
-            channels: PLAYBACK_CHANNELS,
-        });
     }
+}
+
+/// Queues one packet, decrypted. A frame that doesn't decrypt is skipped:
+/// it plays as nothing rather than as a lost frame, as Discord's calls
+/// play frames end-to-end encryption drops.
+fn receive(inner: &RemoteInner, playout: &mut Playout, packet: &Packet) {
+    let opus = match &inner.keys {
+        None => packet.data.to_vec(),
+        Some(keys) => match decrypt_audio(keys, &inner.participant, &packet.data) {
+            Some(frame) => frame,
+            None => {
+                debug!(sid = inner.sid, "undecryptable frame");
+                playout.skip(packet.sequence, packet.timestamp);
+                return;
+            }
+        },
+    };
+    playout.push(packet.sequence, packet.timestamp, opus);
 }

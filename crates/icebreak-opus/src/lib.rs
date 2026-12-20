@@ -139,6 +139,12 @@ impl Decoder {
     }
 }
 
+pub mod playout;
+mod surplus;
+
+pub use playout::Playout;
+pub use surplus::Surplus;
+
 #[cfg(test)]
 mod libopus_ab;
 #[cfg(test)]

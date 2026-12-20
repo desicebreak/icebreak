@@ -4606,6 +4606,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "ropus",
+ "tracing",
  "webrtc-sys",
 ]
 

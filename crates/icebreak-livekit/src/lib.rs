@@ -8,8 +8,9 @@
 //! this crate compiles C or C++.
 //!
 //! Media crosses the crate's boundary as encoded frames or PCM: audio is
-//! encoded and decoded through the [`AudioCodecs`] seam (pure-Rust Opus by
-//! default), and the transport never touches pixels, so a hardware encoder's
+//! encoded through the [`AudioCodecs`] seam (pure-Rust Opus by default) and
+//! played out through Icebreak's jitter buffer, and the transport never
+//! touches pixels, so a hardware encoder's
 //! bitstream can go straight to str0m's packetizer.
 //!
 //! The design, and what is still missing, is in `docs/matrix/rust-webrtc.md`.
@@ -26,7 +27,7 @@ mod signal;
 mod track;
 mod turn;
 
-pub use audio::{AudioCodecs, AudioDecoder, AudioEncoder, Ropus};
+pub use audio::{AudioCodecs, AudioEncoder, Ropus};
 pub use e2ee::KeyRing;
 pub use error::Error;
 pub use net::{Connectivity, IceServer};

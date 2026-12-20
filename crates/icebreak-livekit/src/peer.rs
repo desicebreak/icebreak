@@ -103,9 +103,12 @@ pub(crate) enum PeerEvent {
     MediaRemoved {
         mid: Mid,
     },
-    /// One depacketized, still encoded frame.
+    /// One depacketized, still encoded frame, with its first packet's RTP
+    /// sequence number and timestamp.
     Media {
         mid: Mid,
+        sequence: u16,
+        timestamp: u32,
         data: Arc<[u8]>,
     },
 }
@@ -132,6 +135,9 @@ impl Peer {
             .set_crypto_provider(Arc::new(str0m::crypto::from_feature_flags()))
             .clear_codecs()
             .enable_opus(true, false)
+            // Audio packets go out as they come, in any order: the track's
+            // jitter buffer orders them, and waits less than str0m would.
+            .set_reordering_size_audio(0)
             // Hardware-only video: H264 is the codec every LiveKit client
             // decodes and every GPU encodes. Declared, not used yet.
             .enable_h264(true)
@@ -333,6 +339,9 @@ impl Driver {
             // reuses m-lines, which str0m reports as no new media.
             Event::MediaData(data) => PeerEvent::Media {
                 mid: data.mid,
+                sequence: data.seq_range.start().as_u16(),
+                // RTP timestamps wrap at 32 bits.
+                timestamp: data.time.numer() as u32,
                 data: data.data,
             },
             Event::ChannelOpen(_, label) => {

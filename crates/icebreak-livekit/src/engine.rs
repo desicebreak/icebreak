@@ -17,7 +17,7 @@ use crate::peer::{Command, Peer, PeerEvent, Role};
 use crate::resume::Resuming;
 use crate::room::{ConnectOptions, RoomEvent, Shared, Speaker, lock};
 use crate::signal::parse_candidate;
-use crate::track::{Packets, RemoteAudioTrack, TrackSource};
+use crate::track::{Packet, Packets, RemoteAudioTrack, TrackSource};
 
 /// A remote participant, as far as the room needs one.
 struct Participant {
@@ -375,11 +375,23 @@ impl Engine {
                 self.subscribe(mid, sid);
             }
             (Role::Subscriber, PeerEvent::MediaRemoved { mid }) => self.unsubscribe(mid),
-            (Role::Subscriber, PeerEvent::Media { mid, data }) => {
+            (
+                Role::Subscriber,
+                PeerEvent::Media {
+                    mid,
+                    sequence,
+                    timestamp,
+                    data,
+                },
+            ) => {
                 if let Some(subscribed) = self.subscribed.get(&mid) {
                     // A full queue means the decoder is behind: drop, as a
                     // network would.
-                    let _ = subscribed.packets.try_send(data);
+                    let _ = subscribed.packets.try_send(Packet {
+                        sequence,
+                        timestamp,
+                        data,
+                    });
                 }
             }
             (Role::Publisher, event) => debug!(?event, "publisher event"),
@@ -403,8 +415,7 @@ impl Engine {
         } else {
             None
         };
-        let codecs = &*self.options.audio_codecs;
-        match RemoteAudioTrack::start(sid.clone(), identity.clone(), state.source, codecs, keys) {
+        match RemoteAudioTrack::start(sid.clone(), identity.clone(), state.source, keys) {
             Ok((track, packets)) => {
                 self.subscribed.insert(
                     mid,
