@@ -7,7 +7,7 @@
 
 use super::*;
 use crate::{
-    application::profile_editor::PictureEdit,
+    application::PictureEdit,
     chat::{
         AuditLog, AuditQuery, Ban, BansAction, GuildSettings, Permission, PickedPicture,
         ServerPicture, ServerSettingsChange, ServerSettingsPage, SettingsSection,

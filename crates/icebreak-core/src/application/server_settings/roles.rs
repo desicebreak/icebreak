@@ -8,7 +8,7 @@
 
 use super::*;
 use crate::{
-    application::profile_editor::PictureEdit,
+    application::PictureEdit,
     chat::{RoleChange, RoleDetail, RoleMember, ServerRoles},
 };
 

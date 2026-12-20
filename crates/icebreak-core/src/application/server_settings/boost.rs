@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use crate::{
-    application::profile_editor::PictureEdit,
+    application::PictureEdit,
     chat::{GuildSettings, Picture, ServerPicture, ServerSettingsChange},
 };
 

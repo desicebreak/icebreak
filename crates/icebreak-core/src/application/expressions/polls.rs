@@ -2,141 +2,36 @@
 //! voting, and closing this account's poll before its time, once asked to
 //! make sure. Who voted shows in the Reactions window; see `reactions`.
 
-use super::*;
+use crate::application::state::polls::*;
+use crate::application::*;
 use crate::chat::{NewPoll, NewPollAnswer, Permission};
 
-/// How long a new poll takes votes, in hours, as Discord's dialog offers:
-/// from an hour to two weeks.
-pub const POLL_HOURS: [u32; 7] = [1, 4, 8, 24, 72, 168, 336];
-/// A day, Discord's choice until another is made.
-const DEFAULT_DURATION: usize = 3;
-/// The most answers a poll has.
-pub const POLL_ANSWERS: usize = 10;
-/// The longest question and answer, in characters.
-pub const QUESTION_LIMIT: usize = 300;
-pub const ANSWER_LIMIT: usize = 55;
-
-/// A poll being made in the "Create a Poll" dialog, for the open Discord
-/// conversation.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PollDraft {
-    pub room: String,
-    pub question: String,
-    pub answers: Vec<DraftAnswer>,
-    /// The id the next answer added gets.
-    next: u32,
-    /// Its place in [`POLL_HOURS`].
-    pub duration: usize,
-    pub multiselect: bool,
-    /// On its way to Discord.
-    pub posting: bool,
-    pub error: Option<String>,
-}
-
-/// An answer of a poll being made. Its id tells it from the others while
-/// they come and go.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct DraftAnswer {
-    pub id: u32,
-    pub text: String,
-    /// The emoji itself, or a custom one's `name:id`.
-    pub emoji: Option<String>,
-}
-
-impl PollDraft {
-    /// An empty poll, with two answers to fill, as Discord's dialog starts.
-    fn new(room: String) -> Self {
-        Self {
-            room,
-            question: String::new(),
-            answers: (0..2)
-                .map(|id| DraftAnswer {
-                    id,
-                    ..Default::default()
-                })
-                .collect(),
-            next: 2,
-            duration: DEFAULT_DURATION,
-            multiselect: false,
-            posting: false,
-            error: None,
-        }
-    }
-
-    /// What's too long to post, if anything.
-    pub fn problem(&self) -> Option<&'static str> {
-        if self.question.chars().count() > QUESTION_LIMIT {
-            Some("The question can be at most 300 characters.")
-        } else if self
-            .answers
-            .iter()
-            .any(|answer| answer.text.chars().count() > ANSWER_LIMIT)
-        {
-            Some("Answers can be at most 55 characters.")
-        } else {
-            None
-        }
-    }
-
-    /// It has a question and an answer, none too long, and isn't on its way.
-    pub fn can_post(&self) -> bool {
-        !self.posting
-            && !self.question.trim().is_empty()
-            && self
-                .answers
-                .iter()
-                .any(|answer| !answer.text.trim().is_empty())
-            && self.problem().is_none()
-    }
-
-    /// Another answer can be added.
-    pub fn can_add(&self) -> bool {
-        self.answers.len() < POLL_ANSWERS
-    }
-
-    /// The poll it makes, without the answers left empty.
-    fn poll(&self) -> NewPoll {
-        NewPoll {
-            question: self.question.trim().to_owned(),
-            answers: self
-                .answers
-                .iter()
-                .filter(|answer| !answer.text.trim().is_empty())
-                .map(|answer| NewPollAnswer {
-                    text: answer.text.trim().to_owned(),
-                    emoji: answer.emoji.clone(),
-                })
-                .collect(),
-            hours: POLL_HOURS[self.duration],
-            multiselect: self.multiselect,
-        }
-    }
-}
-
-/// A change to the poll being made.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum PollEdit {
-    Question(String),
-    Answer {
-        index: usize,
-        text: String,
-    },
-    /// An answer's emoji, or none.
-    Emoji {
-        index: usize,
-        emoji: Option<String>,
-    },
-    AddAnswer,
-    RemoveAnswer(usize),
-    /// Its place in [`POLL_HOURS`].
-    Duration(usize),
-    Multiselect(bool),
-}
-
-impl Application {
+/// What the window asks of this area.
+pub trait PollsQueries {
     /// Whether a poll can be made in the open conversation: a Discord DM or
     /// channel this account may write in, and in a server, post polls.
-    pub fn can_create_polls(&self) -> bool {
+    fn can_create_polls(&self) -> bool;
+}
+
+#[doc(hidden)]
+pub trait PollsActions {
+    /// Open the "Create a Poll" dialog for the open conversation.
+    fn open_poll_draft(&mut self) -> Vec<Effect>;
+    fn edit_poll(&mut self, edit: PollEdit) -> Vec<Effect>;
+    /// Post the poll being made. The dialog closes once Discord has it.
+    fn post_poll(&mut self) -> Vec<Effect>;
+    fn poll_posted(&mut self, room: String, result: Result<(), String>);
+    /// Vote for `answers` of the poll in `item` in place of this account's
+    /// vote, or take it back with none.
+    fn vote(&mut self, item: String, answers: Vec<u64>) -> Vec<Effect>;
+    /// Ask to make sure before closing this account's poll in `item`.
+    fn ask_end_poll(&mut self, item: String) -> Vec<Effect>;
+    /// Close the poll asked about now.
+    fn end_poll(&mut self) -> Vec<Effect>;
+}
+
+impl PollsQueries for Application {
+    fn can_create_polls(&self) -> bool {
         self.state.conversation_that(|_| true).is_some_and(|room| {
             room.network == Network::Discord
                 && self.state.discord_online
@@ -145,9 +40,10 @@ impl Application {
                 && (room.direct || self.may(&room.id, Permission::SendPolls))
         })
     }
+}
 
-    /// Open the "Create a Poll" dialog for the open conversation.
-    pub(super) fn open_poll_draft(&mut self) -> Vec<Effect> {
+impl PollsActions for Application {
+    fn open_poll_draft(&mut self) -> Vec<Effect> {
         if self.can_create_polls()
             && let Some(room) = self.state.selected.clone()
         {
@@ -156,7 +52,7 @@ impl Application {
         vec![]
     }
 
-    pub(super) fn edit_poll(&mut self, edit: PollEdit) -> Vec<Effect> {
+    fn edit_poll(&mut self, edit: PollEdit) -> Vec<Effect> {
         let Some(draft) = &mut self.state.poll_draft else {
             return vec![];
         };
@@ -198,8 +94,7 @@ impl Application {
         vec![]
     }
 
-    /// Post the poll being made. The dialog closes once Discord has it.
-    pub(super) fn post_poll(&mut self) -> Vec<Effect> {
+    fn post_poll(&mut self) -> Vec<Effect> {
         let preview = self.state.preview;
         let Some(draft) = &mut self.state.poll_draft else {
             return vec![];
@@ -218,7 +113,7 @@ impl Application {
         })]
     }
 
-    pub(super) fn poll_posted(&mut self, room: String, result: Result<(), String>) {
+    fn poll_posted(&mut self, room: String, result: Result<(), String>) {
         let Some(draft) = &mut self.state.poll_draft else {
             return;
         };
@@ -234,9 +129,7 @@ impl Application {
         }
     }
 
-    /// Vote for `answers` of the poll in `item` in place of this account's
-    /// vote, or take it back with none.
-    pub(super) fn vote(&mut self, item: String, answers: Vec<u64>) -> Vec<Effect> {
+    fn vote(&mut self, item: String, answers: Vec<u64>) -> Vec<Effect> {
         let Some(room) = self.state.room_of(&item).cloned() else {
             return vec![];
         };
@@ -277,8 +170,7 @@ impl Application {
         })]
     }
 
-    /// Ask to make sure before closing this account's poll in `item`.
-    pub(super) fn ask_end_poll(&mut self, item: String) -> Vec<Effect> {
+    fn ask_end_poll(&mut self, item: String) -> Vec<Effect> {
         let now = crate::clock::now_ms() / 1000;
         if self
             .state
@@ -291,8 +183,7 @@ impl Application {
         vec![]
     }
 
-    /// Close the poll asked about now.
-    pub(super) fn end_poll(&mut self) -> Vec<Effect> {
+    fn end_poll(&mut self) -> Vec<Effect> {
         let Some(item) = self.state.confirm_end_poll.take() else {
             return vec![];
         };

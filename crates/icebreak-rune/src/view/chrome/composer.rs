@@ -2,6 +2,7 @@
 //! it can't send, the reply bar, a message request's answer, and the
 //! formatting preview (docs/client/writing.md).
 
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{Action, AppState},
     chat::ChatRoom,

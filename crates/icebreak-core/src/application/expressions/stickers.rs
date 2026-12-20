@@ -12,386 +12,107 @@
 //! decoded for the tiles, and the lists, are held only while the picker is
 //! open.
 
-use super::place_search;
-use super::*;
+use crate::application::place_search;
+use crate::application::state::stickers::*;
+use crate::application::*;
 use crate::chat::{Permission, PlaceUses, Sticker, StickerCollection};
 
-/// A picture the picker shows, by its address.
-#[derive(Clone, Debug)]
-pub enum StickerPicture {
-    Loading,
-    Shown(Arc<Picture>),
-    Failed,
+/// What the window asks of this area.
+pub trait StickersQueries {
+    /// The stickers this device sent, the most used first, for an adapter to
+    /// keep across runs.
+    fn sticker_uses(&self) -> &[StickerUse];
+    /// The stickers this device keeps, for an adapter to keep across runs.
+    fn sticker_favorites(&self) -> &[Sticker];
 }
 
-/// A sticker this device sent, and how often, which Frequently Used lists.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct StickerUse {
-    pub sticker: Sticker,
-    pub uses: u32,
+#[doc(hidden)]
+pub trait StickersActions {
+    fn open_stickers(&mut self) -> Vec<Effect>;
+    /// Closes the picker, letting go of the pictures it decoded and the
+    /// lists it made of the snapshot's, which its next opening makes again.
+    fn close_stickers(&mut self) -> Vec<Effect>;
+    /// Takes the open room's server, and the stickers the snapshot carries of
+    /// every server, while the picker is open.
+    fn follow_sticker_server(&mut self);
+    /// Asks Discord for its default sticker packs, unless Icebreak has them
+    /// for this session or is asking already.
+    fn load_sticker_packs(&mut self) -> Vec<Effect>;
+    /// The default packs as Discord answered them.
+    fn sticker_packs_came(&mut self, result: Result<Vec<StickerCollection>, String>)
+    -> Vec<Effect>;
+    /// The default packs as Icebreak kept them, shown until Discord's come.
+    fn kept_sticker_packs_came(&mut self, packs: Vec<StickerCollection>) -> Vec<Effect>;
+    /// Takes the server's stickers as a change gave them, when the picker
+    /// lists that server.
+    #[cfg_attr(
+        not(feature = "discord"),
+        allow(
+            clippy::needless_pass_by_ref_mut,
+            reason = "builds with Discord change it"
+        )
+    )]
+    fn follow_picker_stickers(&mut self, server: &str, stickers: &[crate::chat::ServerSticker]);
+    /// Fetches the pictures of every sticker the picker offers into the disk
+    /// cache, ahead of it showing them, once a collection: nothing is decoded
+    /// or held, and a tile then reads its picture from the disk.
+    fn prefetch_stickers(&mut self) -> Vec<Effect>;
+    /// The pictures of the picker's tiles in sight: those are asked for and
+    /// the rest let go, so a tile scrolled away or a closed picker costs no
+    /// memory.
+    fn stickers_shown(&mut self, shown: Vec<String>) -> Vec<Effect>;
+    /// A sticker's picture came, or failed to.
+    fn sticker_picture_came(&mut self, url: String, picture: Option<Arc<Picture>>);
+    /// A sticker clicked: sends it as a message of its own in the open room,
+    /// and the picker closes. One this account may not use goes nothing, as
+    /// the picker shows it locked.
+    fn pick_sticker(&mut self, id: String) -> Vec<Effect>;
+    /// The search field changed.
+    fn search_stickers(&mut self, query: String) -> Vec<Effect>;
+    /// A sticker's star: keeps it among the favorites, or lets it go. With a
+    /// Discord account the star is the account's, shared with its other
+    /// clients as an emoji's is, and refused past
+    /// [`icebreak_discord::frecency::MOST_FAVORITE_STICKERS`] as Discord's
+    /// client refuses it; without one it is this device's.
+    fn favorite_sticker(&mut self, id: String) -> Vec<Effect>;
+    /// A sticker was sent, or why it couldn't be.
+    fn sticker_sent(&mut self, room: String, result: Result<(), String>);
+    /// Restores what [`Self::sticker_uses`] kept, keeping any higher count.
+    fn remember_sticker_uses(&mut self, uses: Vec<StickerUse>);
+    /// Restores what [`Self::sticker_favorites`] kept.
+    fn remember_sticker_favorites(&mut self, favorites: Vec<Sticker>);
 }
 
-/// How many stickers Frequently Used offers: Discord's client keeps twenty.
-pub const FREQUENT_STICKERS: usize = 20;
-
-/// The id of the one collection a search lists, the stickers matching ranked
-/// as Discord's client ranks them, under no heading.
-pub const SEARCH_RESULTS: &str = "results";
-
-/// A server's own stickers, by its id.
-#[derive(Clone, Debug, Default)]
-pub struct ServerStickers {
-    pub id: String,
-    pub name: String,
-    pub stickers: Vec<Sticker>,
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct StickerPicker {
-    pub open: bool,
-    /// The open room's server: its stickers are usable without Nitro and list
-    /// first. A DM has none.
-    pub server_for: Option<String>,
-    /// The open room lets this account send another server's stickers, with
-    /// Nitro: a DM does, and a server's channel with Use External Stickers.
-    pub external: bool,
-    /// Every server's own stickers that came, as the snapshot or Discord gave
-    /// them.
-    pub servers: Vec<ServerStickers>,
-    /// What the search field says: the stickers whose names hold it list.
-    pub query: String,
-    /// The stickers this device sent, the most used first: Frequently Used.
-    pub uses: Vec<StickerUse>,
-    /// The stickers this device keeps, which Favorites lists after the
-    /// account's.
-    pub favorites: Vec<Sticker>,
-    /// The Discord account's favourite stickers, by id, in the order it
-    /// favourited them: every client of the account shares them.
-    pub discord_favorites: Vec<String>,
-    /// The stickers the Discord account uses, by id, which Frequently Used
-    /// ranks as its clients do.
-    pub discord_used: Vec<(String, PlaceUses)>,
-    /// Discord's default packs: those kept on disk until its answer comes.
-    pub packs: Vec<StickerCollection>,
-    /// Discord is being asked for the packs.
-    pub loading: bool,
-    /// Why the packs couldn't be fetched.
-    pub error: Option<String>,
-    /// The pictures of the tiles shown, and how to show them.
-    pub pictures: HashMap<String, StickerPicture>,
-    /// The packs and favourites whose pictures were fetched ahead, by id.
-    prefetched: HashSet<String>,
-    /// Each server's list of stickers whose pictures were fetched ahead, by
-    /// its id: the snapshot shares a list until it changes.
+trait StickersHelpers {
+    /// Every server this account is in, its name and the stickers the
+    /// snapshot gave it that its boosts cover, by id.
     #[cfg(feature = "discord")]
-    prefetched_servers: HashMap<String, Arc<Vec<icebreak_discord::stickers::Sticker>>>,
-    /// Discord was asked for the packs, so a snapshot doesn't ask again;
-    /// opening the picker does, which retries what failed.
-    pub(super) asked: bool,
-    /// A plugin asked for the stickers this account can't send here to be
-    /// offered (`ui.picker_options` `locked_stickers`, FakeNitro's): every
-    /// sticker lists as usable, those a server's boosts no longer cover too,
-    /// and one picked goes through the plugin's send hook.
-    pub unlocked: bool,
-    /// The servers' stickers their boosts no longer cover, by id, listed
-    /// only while `unlocked`.
-    pub unavailable: HashSet<String>,
+    fn snapshot_stickers(&self) -> Vec<(String, String, Vec<Sticker>)>;
+    #[cfg(not(feature = "discord"))]
+    fn snapshot_stickers(&self) -> Vec<(String, String, Vec<Sticker>)>;
+    /// The servers' stickers their boosts no longer cover, by id, while a
+    /// plugin has them offered; none otherwise, as none are listed.
+    #[cfg(feature = "discord")]
+    fn snapshot_unavailable_stickers(&self) -> HashSet<String>;
+    #[cfg(not(feature = "discord"))]
+    fn snapshot_unavailable_stickers(&self) -> HashSet<String>;
+    /// The name of the server `id`, as the snapshot has it.
+    #[cfg(feature = "discord")]
+    fn server_name(&self, id: &str) -> String;
 }
 
-/// A collection the picker lists, its stickers borrowed: what the grid lays
-/// out from, so a refresh with nothing new copies no sticker.
-pub struct ListedCollection<'a> {
-    pub id: &'a str,
-    pub name: &'a str,
-    /// A pack's cover sticker's id; empty for any other collection.
-    pub cover: &'a str,
-    /// Each sticker it lists, and whether this account may use it where the
-    /// picker is looking.
-    pub stickers: Vec<(&'a Sticker, bool)>,
-}
+impl StickersQueries for Application {
+    fn sticker_uses(&self) -> &[StickerUse] {
+        &self.state.stickers.uses
+    }
 
-impl<'a> ListedCollection<'a> {
-    /// The collection, or none when it has no sticker.
-    fn of(
-        id: &'a str,
-        name: &'a str,
-        cover: &'a str,
-        stickers: impl Iterator<Item = &'a Sticker>,
-        usable: impl Fn(&Sticker) -> bool,
-    ) -> Option<Self> {
-        let stickers: Vec<(&'a Sticker, bool)> =
-            stickers.map(|sticker| (sticker, usable(sticker))).collect();
-        (!stickers.is_empty()).then_some(Self {
-            id,
-            name,
-            cover,
-            stickers,
-        })
+    fn sticker_favorites(&self) -> &[Sticker] {
+        &self.state.stickers.favorites
     }
 }
 
-/// How well a sticker matches `query`, as Discord's client scores one: its
-/// name, its collection's name and a server sticker's tags (its related
-/// emoji, `tags` set for a server's only), each the whole of it, its start,
-/// or (names only) within it, weighted by which it is. Zero is no match.
-/// Discord's client matches a pack's stickers by their names and the pack's
-/// alone.
-fn search_score(sticker: &Sticker, collection: &str, tags: bool, query: &str) -> u32 {
-    fn field(value: &str, query: &str, weight: u32, within: bool) -> u32 {
-        let value = value.trim().to_lowercase();
-        if value == query {
-            10 * weight
-        } else if value.starts_with(query) {
-            7 * weight
-        } else if within && value.contains(query) {
-            5 * weight
-        } else {
-            0
-        }
-    }
-    let tags = if tags && !sticker.tags.is_empty() {
-        field(&sticker.tags, query, 1, false)
-    } else {
-        0
-    };
-    field(&sticker.name, query, 11, true)
-        .max(field(collection, query, 8, true))
-        .max(tags)
-}
-
-impl StickerPicker {
-    /// The collections the picker lists: Favorites, Frequently Used, then
-    /// every server's own stickers — the open server's first — and Discord's
-    /// default packs. A search lists the stickers matching it alone, ranked
-    /// as Discord's client ranks them. A sticker this account may not use
-    /// where it is looking is `usable` false, which the picker shows greyed
-    /// with a lock.
-    pub fn collections(&self, nitro: bool) -> Vec<StickerCollection> {
-        self.listed(nitro)
-            .into_iter()
-            .map(|listed| StickerCollection {
-                id: listed.id.to_owned(),
-                name: listed.name.to_owned(),
-                cover: listed.cover.to_owned(),
-                stickers: listed
-                    .stickers
-                    .into_iter()
-                    .map(|(sticker, usable)| Sticker {
-                        usable,
-                        ..sticker.clone()
-                    })
-                    .collect(),
-            })
-            .collect()
-    }
-
-    /// The same collections, their stickers borrowed: what the picker's grid
-    /// lays out from, so a scroll or a refresh that brings nothing new copies
-    /// no sticker.
-    pub fn listed(&self, nitro: bool) -> Vec<ListedCollection<'_>> {
-        let search = self.query.trim().to_lowercase();
-        let here = self.server_for.as_deref();
-        // Where each sticker is from, by id: Discord's packs are anyone's, the
-        // open server's are usable here without Nitro, and another server's
-        // with it, as Discord's client has them. One from nowhere this account
-        // is, as a favourite of a server it left, is no one's.
-        let mut from: HashMap<&str, Option<&str>> = HashMap::new();
-        let mut known: HashMap<&str, &Sticker> = HashMap::new();
-        for server in &self.servers {
-            for sticker in &server.stickers {
-                from.insert(sticker.id.as_str(), Some(server.id.as_str()));
-                known.insert(sticker.id.as_str(), sticker);
-            }
-        }
-        for pack in &self.packs {
-            for sticker in &pack.stickers {
-                from.insert(sticker.id.as_str(), None);
-                known.insert(sticker.id.as_str(), sticker);
-            }
-        }
-        let unlocked = self.unlocked;
-        let usable = |sticker: &Sticker| match from.get(sticker.id.as_str()) {
-            Some(None) => true,
-            Some(Some(server)) => unlocked || here == Some(*server) || (nitro && self.external),
-            None => false,
-        };
-        // The open server's first, then the rest in the order of the server
-        // list, as Discord's client and the emoji picker have them.
-        let mut servers: Vec<&ServerStickers> = self
-            .servers
-            .iter()
-            .filter(|server| !server.stickers.is_empty())
-            .collect();
-        servers.sort_by_key(|server| here != Some(server.id.as_str()));
-        let in_server = |server: &ServerStickers| {
-            let usable = unlocked || here == Some(server.id.as_str()) || (nitro && self.external);
-            move |_: &Sticker| usable
-        };
-        if !search.is_empty() {
-            // A search lists the matches alone, the best first.
-            let mut found: Vec<(u32, &Sticker, bool)> = vec![];
-            for server in &servers {
-                let usable = in_server(server);
-                for sticker in &server.stickers {
-                    found.push((
-                        search_score(sticker, &server.name, true, &search),
-                        sticker,
-                        usable(sticker),
-                    ));
-                }
-            }
-            for pack in &self.packs {
-                for sticker in &pack.stickers {
-                    found.push((
-                        search_score(sticker, &pack.name, false, &search),
-                        sticker,
-                        true,
-                    ));
-                }
-            }
-            found.retain(|(score, ..)| *score > 0);
-            // Those this account may send here first, then those it needs
-            // Nitro for, as Discord's client splits them; the best first in
-            // each.
-            found.sort_by_key(|(score, _, usable)| (!*usable, std::cmp::Reverse(*score)));
-            let mut seen = HashSet::new();
-            let stickers: Vec<(&Sticker, bool)> = found
-                .into_iter()
-                .filter(|(_, sticker, _)| seen.insert(sticker.id.as_str()))
-                .map(|(_, sticker, usable)| (sticker, usable))
-                .collect();
-            return if stickers.is_empty() {
-                vec![]
-            } else {
-                vec![ListedCollection {
-                    id: SEARCH_RESULTS,
-                    name: "Search results",
-                    cover: "",
-                    stickers,
-                }]
-            };
-        }
-        let mut listed = vec![];
-        if let Some(collection) = ListedCollection::of(
-            "favorites",
-            "Favorites",
-            "",
-            self.favorite_stickers(&known).into_iter(),
-            usable,
-        ) {
-            listed.push(collection);
-        }
-        if let Some(collection) = ListedCollection::of(
-            "frequent",
-            "Frequently Used",
-            "",
-            self.frequent_stickers(&known).into_iter(),
-            usable,
-        ) {
-            listed.push(collection);
-        }
-        for server in servers {
-            if let Some(collection) = ListedCollection::of(
-                &server.id,
-                &server.name,
-                "",
-                server.stickers.iter(),
-                in_server(server),
-            ) {
-                listed.push(collection);
-            }
-        }
-        for pack in &self.packs {
-            if let Some(collection) = ListedCollection::of(
-                &pack.id,
-                &pack.name,
-                &pack.cover,
-                pack.stickers.iter(),
-                |_| true,
-            ) {
-                listed.push(collection);
-            }
-        }
-        listed
-    }
-
-    /// Where the sticker `id` is from, by its server's id, when this account
-    /// can't send it where the picker looks, whatever `unlocked` offers:
-    /// another server's without Nitro or Use External Stickers there, or one
-    /// its server's boosts no longer cover. `None` for one it may send, a
-    /// pack's among them, or one the picker doesn't know.
-    pub fn locked_server(&self, nitro: bool, id: &str) -> Option<&str> {
-        let here = self.server_for.as_deref();
-        let server = self
-            .servers
-            .iter()
-            .find(|server| server.stickers.iter().any(|sticker| sticker.id == id))?;
-        let usable = !self.unavailable.contains(id)
-            && (here == Some(server.id.as_str()) || (nitro && self.external));
-        (!usable).then_some(server.id.as_str())
-    }
-
-    /// The stickers Favorites lists: the account's, in the order it
-    /// favourited them, those whose server or pack is known; then those only
-    /// this device keeps.
-    fn favorite_stickers<'a>(&'a self, known: &HashMap<&str, &'a Sticker>) -> Vec<&'a Sticker> {
-        let mut listed: Vec<&Sticker> = self
-            .discord_favorites
-            .iter()
-            .filter_map(|id| known.get(id.as_str()).copied())
-            .collect();
-        for sticker in &self.favorites {
-            if !self.discord_favorites.contains(&sticker.id) {
-                listed.push(sticker);
-            }
-        }
-        listed
-    }
-
-    /// Whether `id` is among the favourites, the account's or this device's.
-    pub fn is_favorite_sticker(&self, id: &str) -> bool {
-        self.discord_favorites.iter().any(|known| known == id)
-            || self.favorites.iter().any(|sticker| sticker.id == id)
-    }
-
-    /// The stickers Frequently Used lists: those the Discord account uses,
-    /// ranked as its clients rank them, and then the ones this device sent,
-    /// the most sent first; at most [`FREQUENT_STICKERS`].
-    fn frequent_stickers<'a>(&'a self, known: &HashMap<&str, &'a Sticker>) -> Vec<&'a Sticker> {
-        let now = crate::clock::now_ms();
-        let mut listed: Vec<&Sticker> = place_search::rank_used(self.discord_used.clone(), now)
-            .iter()
-            .filter_map(|id| known.get(id.as_str()).copied())
-            .collect();
-        listed.truncate(FREQUENT_STICKERS);
-        let mut used: Vec<&StickerUse> = self.uses.iter().filter(|used| used.uses > 0).collect();
-        used.sort_by(|a, b| {
-            b.uses
-                .cmp(&a.uses)
-                .then_with(|| a.sticker.name.cmp(&b.sticker.name))
-        });
-        for used in used {
-            if listed.len() >= FREQUENT_STICKERS {
-                break;
-            }
-            if !listed.iter().any(|known| known.id == used.sticker.id) {
-                listed.push(&used.sticker);
-            }
-        }
-        listed
-    }
-}
-
-impl AppState {
-    /// The sticker picker is offered: in a Discord room this account can
-    /// write in, as the GIFs are.
-    pub fn can_pick_stickers(&self) -> bool {
-        self.can_pick_gifs()
-    }
-}
-
-impl Application {
-    pub(super) fn open_stickers(&mut self) -> Vec<Effect> {
+impl StickersActions for Application {
+    fn open_stickers(&mut self) -> Vec<Effect> {
         // The stickers load even before the room says this account may write
         // in it: a channel's permissions come with its snapshot, and the
         // picker can open before it. The button that opens it is offered only
@@ -407,9 +128,7 @@ impl Application {
         effects
     }
 
-    /// Closes the picker, letting go of the pictures it decoded and the
-    /// lists it made of the snapshot's, which its next opening makes again.
-    pub(super) fn close_stickers(&mut self) -> Vec<Effect> {
+    fn close_stickers(&mut self) -> Vec<Effect> {
         let picker = &mut self.state.stickers;
         picker.open = false;
         picker.pictures = HashMap::new();
@@ -419,9 +138,7 @@ impl Application {
         vec![]
     }
 
-    /// Takes the open room's server, and the stickers the snapshot carries of
-    /// every server, while the picker is open.
-    pub(super) fn follow_sticker_server(&mut self) {
+    fn follow_sticker_server(&mut self) {
         self.state.stickers.server_for = self.state.selected.as_deref().and_then(room_server);
         self.state.stickers.external = self.may_use_external(Permission::UseExternalStickers);
         if !self.state.stickers.open {
@@ -436,78 +153,7 @@ impl Application {
             .collect();
     }
 
-    /// Every server this account is in, its name and the stickers the
-    /// snapshot gave it that its boosts cover, by id.
-    #[cfg(feature = "discord")]
-    fn snapshot_stickers(&self) -> Vec<(String, String, Vec<Sticker>)> {
-        let Some(snapshot) = &self.discord else {
-            return vec![];
-        };
-        snapshot
-            .servers
-            .iter()
-            .map(|server| {
-                let stickers = server
-                    .stickers
-                    .iter()
-                    .filter(|sticker| !sticker.unavailable || self.state.stickers.unlocked)
-                    .map(|sticker| Sticker {
-                        picture: icebreak_discord::ready::sticker_at(
-                            &sticker.id,
-                            sticker.format,
-                            icebreak_discord::stickers::TILE_SIZE,
-                        ),
-                        id: sticker.id.clone(),
-                        name: sticker.name.clone(),
-                        format: sticker.format,
-                        usable: true,
-                        tags: sticker.tags.clone(),
-                    })
-                    .collect();
-                (server.id.clone(), server.name.clone(), stickers)
-            })
-            .collect()
-    }
-
-    #[cfg(not(feature = "discord"))]
-    fn snapshot_stickers(&self) -> Vec<(String, String, Vec<Sticker>)> {
-        vec![]
-    }
-
-    /// The servers' stickers their boosts no longer cover, by id, while a
-    /// plugin has them offered; none otherwise, as none are listed.
-    #[cfg(feature = "discord")]
-    fn snapshot_unavailable_stickers(&self) -> HashSet<String> {
-        match &self.discord {
-            Some(snapshot) if self.state.stickers.unlocked => snapshot
-                .servers
-                .iter()
-                .flat_map(|server| server.stickers.iter())
-                .filter(|sticker| sticker.unavailable)
-                .map(|sticker| sticker.id.clone())
-                .collect(),
-            _ => HashSet::new(),
-        }
-    }
-
-    #[cfg(not(feature = "discord"))]
-    fn snapshot_unavailable_stickers(&self) -> HashSet<String> {
-        HashSet::new()
-    }
-
-    /// The name of the server `id`, as the snapshot has it.
-    #[cfg(feature = "discord")]
-    fn server_name(&self, id: &str) -> String {
-        self.discord
-            .as_ref()
-            .and_then(|snapshot| snapshot.servers.iter().find(|server| server.id == id))
-            .map(|server| server.name.clone())
-            .unwrap_or_default()
-    }
-
-    /// Asks Discord for its default sticker packs, unless Icebreak has them
-    /// for this session or is asking already.
-    pub(super) fn load_sticker_packs(&mut self) -> Vec<Effect> {
+    fn load_sticker_packs(&mut self) -> Vec<Effect> {
         let picker = &mut self.state.stickers;
         if picker.loading || picker.asked || !picker.packs.is_empty() {
             return vec![];
@@ -520,8 +166,7 @@ impl Application {
         ))]
     }
 
-    /// The default packs as Discord answered them.
-    pub(super) fn sticker_packs_came(
+    fn sticker_packs_came(
         &mut self,
         result: Result<Vec<StickerCollection>, String>,
     ) -> Vec<Effect> {
@@ -538,8 +183,7 @@ impl Application {
         self.prefetch_stickers()
     }
 
-    /// The default packs as Icebreak kept them, shown until Discord's come.
-    pub(super) fn kept_sticker_packs_came(&mut self, packs: Vec<StickerCollection>) -> Vec<Effect> {
+    fn kept_sticker_packs_came(&mut self, packs: Vec<StickerCollection>) -> Vec<Effect> {
         let picker = &mut self.state.stickers;
         picker.loading = false;
         if !picker.packs.is_empty() {
@@ -551,8 +195,6 @@ impl Application {
         self.prefetch_stickers()
     }
 
-    /// Takes the server's stickers as a change gave them, when the picker
-    /// lists that server.
     #[cfg_attr(
         not(feature = "discord"),
         allow(
@@ -560,11 +202,7 @@ impl Application {
             reason = "builds with Discord change it"
         )
     )]
-    pub(super) fn follow_picker_stickers(
-        &mut self,
-        server: &str,
-        stickers: &[crate::chat::ServerSticker],
-    ) {
+    fn follow_picker_stickers(&mut self, server: &str, stickers: &[crate::chat::ServerSticker]) {
         #[cfg(feature = "discord")]
         {
             let Some(guild) = server.strip_prefix("discord:") else {
@@ -605,10 +243,7 @@ impl Application {
         let _ = (server, stickers);
     }
 
-    /// Fetches the pictures of every sticker the picker offers into the disk
-    /// cache, ahead of it showing them, once a collection: nothing is decoded
-    /// or held, and a tile then reads its picture from the disk.
-    pub(super) fn prefetch_stickers(&mut self) -> Vec<Effect> {
+    fn prefetch_stickers(&mut self) -> Vec<Effect> {
         let picker = &mut self.state.stickers;
         let mut wanted = vec![];
         for pack in &picker.packs {
@@ -657,10 +292,7 @@ impl Application {
             .collect()
     }
 
-    /// The pictures of the picker's tiles in sight: those are asked for and
-    /// the rest let go, so a tile scrolled away or a closed picker costs no
-    /// memory.
-    pub(super) fn stickers_shown(&mut self, shown: Vec<String>) -> Vec<Effect> {
+    fn stickers_shown(&mut self, shown: Vec<String>) -> Vec<Effect> {
         let picker = &mut self.state.stickers;
         if !picker.open {
             return vec![];
@@ -680,8 +312,7 @@ impl Application {
         effects
     }
 
-    /// A sticker's picture came, or failed to.
-    pub(super) fn sticker_picture_came(&mut self, url: String, picture: Option<Arc<Picture>>) {
+    fn sticker_picture_came(&mut self, url: String, picture: Option<Arc<Picture>>) {
         let picker = &mut self.state.stickers;
         let Some(shown) = picker.pictures.get_mut(&url) else {
             return;
@@ -692,10 +323,7 @@ impl Application {
         };
     }
 
-    /// A sticker clicked: sends it as a message of its own in the open room,
-    /// and the picker closes. One this account may not use goes nothing, as
-    /// the picker shows it locked.
-    pub(super) fn pick_sticker(&mut self, id: String) -> Vec<Effect> {
+    fn pick_sticker(&mut self, id: String) -> Vec<Effect> {
         let Some(room) = self.state.selected.clone() else {
             return vec![];
         };
@@ -806,18 +434,12 @@ impl Application {
         effects
     }
 
-    /// The search field changed.
-    pub(super) fn search_stickers(&mut self, query: String) -> Vec<Effect> {
+    fn search_stickers(&mut self, query: String) -> Vec<Effect> {
         self.state.stickers.query = query;
         vec![]
     }
 
-    /// A sticker's star: keeps it among the favorites, or lets it go. With a
-    /// Discord account the star is the account's, shared with its other
-    /// clients as an emoji's is, and refused past
-    /// [`icebreak_discord::frecency::MOST_FAVORITE_STICKERS`] as Discord's
-    /// client refuses it; without one it is this device's.
-    pub(super) fn favorite_sticker(&mut self, id: String) -> Vec<Effect> {
+    fn favorite_sticker(&mut self, id: String) -> Vec<Effect> {
         #[cfg(feature = "discord")]
         let account = !self.state.preview && self.discord.is_some();
         #[cfg(not(feature = "discord"))]
@@ -863,8 +485,7 @@ impl Application {
         vec![]
     }
 
-    /// A sticker was sent, or why it couldn't be.
-    pub(super) fn sticker_sent(&mut self, room: String, result: Result<(), String>) {
+    fn sticker_sent(&mut self, room: String, result: Result<(), String>) {
         if result.is_ok() {
             self.slowmode_starts(&room);
             // Sent as the reply, as a message from the composer is.
@@ -880,14 +501,7 @@ impl Application {
         }
     }
 
-    /// The stickers this device sent, the most used first, for an adapter to
-    /// keep across runs.
-    pub fn sticker_uses(&self) -> &[StickerUse] {
-        &self.state.stickers.uses
-    }
-
-    /// Restores what [`Self::sticker_uses`] kept, keeping any higher count.
-    pub fn remember_sticker_uses(&mut self, uses: Vec<StickerUse>) {
+    fn remember_sticker_uses(&mut self, uses: Vec<StickerUse>) {
         for used in uses {
             match self
                 .state
@@ -902,13 +516,7 @@ impl Application {
         }
     }
 
-    /// The stickers this device keeps, for an adapter to keep across runs.
-    pub fn sticker_favorites(&self) -> &[Sticker] {
-        &self.state.stickers.favorites
-    }
-
-    /// Restores what [`Self::sticker_favorites`] kept.
-    pub fn remember_sticker_favorites(&mut self, favorites: Vec<Sticker>) {
+    fn remember_sticker_favorites(&mut self, favorites: Vec<Sticker>) {
         let kept = &mut self.state.stickers.favorites;
         for sticker in favorites {
             if !kept.iter().any(|known| known.id == sticker.id) {
@@ -918,23 +526,80 @@ impl Application {
     }
 }
 
+impl StickersHelpers for Application {
+    #[cfg(feature = "discord")]
+    fn snapshot_stickers(&self) -> Vec<(String, String, Vec<Sticker>)> {
+        let Some(snapshot) = &self.discord else {
+            return vec![];
+        };
+        snapshot
+            .servers
+            .iter()
+            .map(|server| {
+                let stickers = server
+                    .stickers
+                    .iter()
+                    .filter(|sticker| !sticker.unavailable || self.state.stickers.unlocked)
+                    .map(|sticker| Sticker {
+                        picture: icebreak_discord::ready::sticker_at(
+                            &sticker.id,
+                            sticker.format,
+                            icebreak_discord::stickers::TILE_SIZE,
+                        ),
+                        id: sticker.id.clone(),
+                        name: sticker.name.clone(),
+                        format: sticker.format,
+                        usable: true,
+                        tags: sticker.tags.clone(),
+                    })
+                    .collect();
+                (server.id.clone(), server.name.clone(), stickers)
+            })
+            .collect()
+    }
+
+    #[cfg(not(feature = "discord"))]
+    fn snapshot_stickers(&self) -> Vec<(String, String, Vec<Sticker>)> {
+        vec![]
+    }
+
+    #[cfg(feature = "discord")]
+    fn snapshot_unavailable_stickers(&self) -> HashSet<String> {
+        match &self.discord {
+            Some(snapshot) if self.state.stickers.unlocked => snapshot
+                .servers
+                .iter()
+                .flat_map(|server| server.stickers.iter())
+                .filter(|sticker| sticker.unavailable)
+                .map(|sticker| sticker.id.clone())
+                .collect(),
+            _ => HashSet::new(),
+        }
+    }
+
+    #[cfg(not(feature = "discord"))]
+    fn snapshot_unavailable_stickers(&self) -> HashSet<String> {
+        HashSet::new()
+    }
+
+    #[cfg(feature = "discord")]
+    fn server_name(&self, id: &str) -> String {
+        self.discord
+            .as_ref()
+            .and_then(|snapshot| snapshot.servers.iter().find(|server| server.id == id))
+            .map(|server| server.name.clone())
+            .unwrap_or_default()
+    }
+}
+
 /// The server the room `id` names, if it is in one: a DM's room names `@me`
 /// where a server's names its id, and a DM has no server stickers.
-pub(super) fn room_server(id: &str) -> Option<String> {
+pub(crate) fn room_server(id: &str) -> Option<String> {
     let (guild, _) = discord::parse_room(id)?;
     guild
         .bytes()
         .all(|byte| byte.is_ascii_digit())
         .then(|| guild.to_owned())
-}
-
-/// The pictures of a collection's stickers, at the size the picker's tiles
-/// show them.
-fn pictures(collection: &StickerCollection) -> impl Iterator<Item = String> + '_ {
-    collection
-        .stickers
-        .iter()
-        .map(|sticker| sticker.picture.clone())
 }
 
 #[cfg(test)]

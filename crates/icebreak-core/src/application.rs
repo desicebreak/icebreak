@@ -3,6 +3,7 @@
 pub mod action;
 mod conversation;
 mod dispatch;
+mod expressions;
 pub mod state;
 
 mod activity_panel;
@@ -19,7 +20,6 @@ mod discord_account;
 pub mod emoji_card;
 mod ephemeral;
 mod forum;
-mod gifs;
 mod gift;
 mod header;
 mod interactions;
@@ -36,21 +36,21 @@ mod place_search;
 mod places;
 #[cfg(feature = "plugins")]
 pub mod plugins;
-mod polls;
 mod preview;
 mod profile_editor;
 mod profiles;
-mod reactions;
 mod rooms;
 mod scheduled_event;
 mod server;
 mod server_settings;
 mod session;
 mod slash;
-mod stickers;
 mod threads;
 mod unreads;
 
+pub use conversation::{emoji, pictures, remembered};
+pub(crate) use expressions::room_server;
+pub use expressions::{gifs, polls, reactions, stickers};
 pub use state::*;
 
 pub use arrange::{Landing, MoveSync};
@@ -65,7 +65,6 @@ use compose::has_markdown;
 pub use connected_apps::{ConnectedAppsPage, account_key};
 pub use cosmetics::Cosmetics;
 pub use forum::{ForumInfo, ForumPost, ForumPosts, ForumView};
-pub use gifs::{AskedPicture, GifPicker, GifPicture, GifView};
 pub use gift::GiftDialog;
 pub use interactions::{InteractionModal, Interactions, ModalField, SelectChoice, SelectMenu};
 pub use join::{CreateServerDialog, InlineInvite, JoinDialog, SERVER_NAME_LIMIT};
@@ -82,16 +81,12 @@ pub use places::{
     ChannelAsk, ChannelDialog, INVITE_AGES, INVITE_USES, InviteDialog, LeaveDialog, ListedCategory,
     SLOWMODES, ServerPrivacyDialog,
 };
-pub use polls::{
-    ANSWER_LIMIT, DraftAnswer, POLL_ANSWERS, POLL_HOURS, PollDraft, PollEdit, QUESTION_LIMIT,
-};
 use preview::{preview_members, sample_actions};
 pub use profile_editor::{
     BIO_LIMIT, NAME_LIMIT, NotAColour, PRONOUNS_LIMIT, PictureEdit, ProfileEditor, ProfileText,
     parse_colour,
 };
 use profiles::{dm_profile, keep_board, names_games, same_board};
-pub use reactions::{ReactionTip, ReactionsWindow, TIP_PEOPLE};
 pub use rooms::{MUTE_TIMES, MenuChoice, network_id, network_link};
 pub use scheduled_event::EventDialog;
 pub use server_settings::{
@@ -110,9 +105,6 @@ pub use server_settings::{
     TemplatePage, TransferAsk, WELCOME, WELCOME_STICKER, emoji_name,
 };
 pub use slash::{CommandDraft, CommandRow, OptionDraft};
-pub use stickers::{
-    FREQUENT_STICKERS, SEARCH_RESULTS, ServerStickers, StickerPicker, StickerPicture, StickerUse,
-};
 pub use threads::{
     NewThread, THREAD_NAME_LIMIT, ThreadFrom, ThreadList, ThreadSearch, ThreadSections,
     default_thread_name,
@@ -120,8 +112,9 @@ pub use threads::{
 
 /// The traits of every area: what a caller needs in scope to call the application's methods.
 pub mod prelude {
-    pub use super::conversation::*;
+    pub use super::conversation::traits::*;
     pub use super::dispatch::*;
+    pub use super::expressions::traits::*;
     #[cfg(feature = "plugins")]
     pub use super::plugins::{PluginsGlueActions, PluginsGlueQueries};
 }

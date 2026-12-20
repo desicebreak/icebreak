@@ -1,6 +1,7 @@
 //! Composer tools and modals: mention/channel autocomplete bar, Create Poll
 //! dialog, New DM dialog, and the quick-insert composer tools strip.
 
+use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::{Action, POLL_HOURS, PollDraft, PollEdit, ThreadFrom},
     i18n::tr,

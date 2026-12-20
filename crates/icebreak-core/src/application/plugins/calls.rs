@@ -943,7 +943,7 @@ impl Application {
         }
         // The lengths Discord's own dialog offers; anything else takes the
         // longest, which is what pausing for good looks like there.
-        let offered = crate::application::server_settings::PAUSE_HOURS;
+        let offered = crate::application::PAUSE_HOURS;
         let hours = if offered.contains(&hours) {
             hours
         } else {

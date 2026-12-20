@@ -487,43 +487,43 @@ fn pictures_on_screen<'a>(
         )
         .chain(state.server_settings.iter().flat_map(|settings| {
             let (first, second) = match &settings.page {
-                Some(server_settings::Page::Profile(page)) => (page.original.icon.as_deref(), None),
-                Some(server_settings::Page::BoostPerks(page)) => (
+                Some(SettingsPage::Profile(page)) => (page.original.icon.as_deref(), None),
+                Some(SettingsPage::BoostPerks(page)) => (
                     page.original.banner.as_deref(),
                     page.original.splash.as_deref(),
                 ),
                 Some(
-                    server_settings::Page::Engagement(_)
-                    | server_settings::Page::Emoji(_)
-                    | server_settings::Page::Stickers(_)
-                    | server_settings::Page::Soundboard(_)
-                    | server_settings::Page::Members(_)
-                    | server_settings::Page::Roles(_)
-                    | server_settings::Page::Invites(_)
-                    | server_settings::Page::Safety(_)
-                    | server_settings::Page::AuditLog(_)
-                    | server_settings::Page::Bans(_)
-                    | server_settings::Page::Integrations(_)
-                    | server_settings::Page::Template(_),
+                    SettingsPage::Engagement(_)
+                    | SettingsPage::Emoji(_)
+                    | SettingsPage::Stickers(_)
+                    | SettingsPage::Soundboard(_)
+                    | SettingsPage::Members(_)
+                    | SettingsPage::Roles(_)
+                    | SettingsPage::Invites(_)
+                    | SettingsPage::Safety(_)
+                    | SettingsPage::AuditLog(_)
+                    | SettingsPage::Bans(_)
+                    | SettingsPage::Integrations(_)
+                    | SettingsPage::Template(_),
                 )
                 | None => (None, None),
             };
             // The page of Bans shown.
             let banned = match &settings.page {
-                Some(server_settings::Page::Bans(page)) => page.on_page(),
+                Some(SettingsPage::Bans(page)) => page.on_page(),
                 _ => vec![],
             }
             .into_iter()
             .map(|ban| ban.user.avatar.as_str());
             // The page of Members shown, and Invites' inviters.
             let listed = match &settings.page {
-                Some(server_settings::Page::Members(page)) => page.on_page(),
+                Some(SettingsPage::Members(page)) => page.on_page(),
                 _ => &[],
             }
             .iter()
             .map(|member| member.person.avatar.as_str());
             let inviters = match &settings.page {
-                Some(server_settings::Page::Invites(page)) => page.invites.as_slice(),
+                Some(SettingsPage::Invites(page)) => page.invites.as_slice(),
                 _ => &[],
             }
             .iter()
@@ -532,7 +532,7 @@ fn pictures_on_screen<'a>(
             // Audit Log's moderators, beside its rows and in its user
             // filter.
             let logged = match &settings.page {
-                Some(server_settings::Page::AuditLog(page)) => Some(page),
+                Some(SettingsPage::AuditLog(page)) => Some(page),
                 _ => None,
             };
             let moderators = logged
@@ -541,7 +541,7 @@ fn pictures_on_screen<'a>(
                 .filter(|avatar| !avatar.is_empty());
             // Emoji and their uploaders; stickers and theirs.
             let emojis = match &settings.page {
-                Some(server_settings::Page::Emoji(page)) => page.emojis.as_slice(),
+                Some(SettingsPage::Emoji(page)) => page.emojis.as_slice(),
                 _ => &[],
             }
             .iter()
@@ -552,7 +552,7 @@ fn pictures_on_screen<'a>(
             .flatten()
             .filter(|url| !url.is_empty());
             let stickers = match &settings.page {
-                Some(server_settings::Page::Stickers(page)) => page.stickers.as_slice(),
+                Some(SettingsPage::Stickers(page)) => page.stickers.as_slice(),
                 _ => &[],
             }
             .iter()
@@ -564,7 +564,7 @@ fn pictures_on_screen<'a>(
             .filter(|url| !url.is_empty());
             // Roles' icons, the open role's members and Add Members' finds.
             let roles = match &settings.page {
-                Some(server_settings::Page::Roles(page)) => Some(page),
+                Some(SettingsPage::Roles(page)) => Some(page),
                 _ => None,
             };
             let icons = roles
