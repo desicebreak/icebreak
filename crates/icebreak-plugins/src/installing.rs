@@ -260,7 +260,7 @@ pub fn from_file(path: &Path) -> Result<Fetched, String> {
 /// which is what keeps two folders that declare one id from replacing each
 /// other: the store refuses the second.
 pub fn from_folder(folder: &Path) -> Result<Fetched, String> {
-    let manifest = icebreak_plugin_api::legacy::manifest_in(folder, crate::MANIFEST);
+    let manifest = folder.join(crate::MANIFEST);
     if !manifest.is_file() {
         return Err(missing_manifest(folder));
     }
@@ -364,7 +364,7 @@ fn manifest_for(picked: &Path) -> Option<std::path::PathBuf> {
         .parent()?
         .ancestors()
         .take(MANIFEST_SEARCH)
-        .map(|folder| icebreak_plugin_api::legacy::manifest_in(folder, crate::MANIFEST))
+        .map(|folder| folder.join(crate::MANIFEST))
         .find(|candidate| candidate.is_file())
 }
 
@@ -469,9 +469,6 @@ fn remove_scratch(file: &str) {
         .is_some_and(|name| name.starts_with(".icebreak-plugin-"))
         || directory.join("plugin.luau").exists()
         || directory.join("icebreak-plugin.toml").exists()
-        || directory
-            .join(icebreak_plugin_api::legacy::MANIFEST_FILE)
-            .exists()
     {
         let _ = std::fs::remove_dir_all(directory);
     }

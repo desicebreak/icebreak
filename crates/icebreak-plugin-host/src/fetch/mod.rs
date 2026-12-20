@@ -42,7 +42,6 @@ use icebreak_plugin_api::{API_VERSION, limits};
 use serde::{Deserialize, Serialize};
 
 mod git;
-mod legacy;
 mod module;
 mod registry;
 mod url;
@@ -250,7 +249,7 @@ pub fn fetch(url: &str) -> anyhow::Result<Fetched> {
     let work = Scratch::new(".icebreak-fetch")?;
     let snapshot = git::Snapshot::open(&source, work.path())?;
 
-    let Some(text) = legacy::manifest(&snapshot, Path::new(""))? else {
+    let Some(text) = snapshot.file(Path::new(MANIFEST_FILE), MANIFEST_CAP)? else {
         return index_or_nothing(&source, &snapshot);
     };
     let text = String::from_utf8(text)
@@ -329,7 +328,7 @@ fn index_paths(snapshot: &git::Snapshot, text: &str) -> anyhow::Result<Vec<Strin
         if paths.contains(&path) {
             bail!("`{INDEX_FILE}` lists `{path}` twice");
         }
-        if legacy::manifest(snapshot, Path::new(&path))?.is_none() {
+        if snapshot.file(&Path::new(&path).join(MANIFEST_FILE), MANIFEST_CAP)?.is_none() {
             bail!("`{INDEX_FILE}` lists `{listed}`, which holds no `{MANIFEST_FILE}`");
         }
         paths.push(path);

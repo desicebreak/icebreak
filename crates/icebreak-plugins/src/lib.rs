@@ -243,12 +243,7 @@ impl Manifest {
     /// A manifest from its file's text, refused with the reason when it
     /// isn't one this Icebreak can use.
     pub fn parse(text: &str) -> Result<Self, String> {
-        // A manifest kept under the old product's file name is JSON.
-        let manifest: Self = if icebreak_plugin_api::legacy::is_json(text) {
-            serde_json::from_str(text).map_err(|error| error.to_string())?
-        } else {
-            toml::from_str(text).map_err(|error| error.to_string())?
-        };
+        let manifest: Self = toml::from_str(text).map_err(|error| error.to_string())?;
         if manifest.api != API {
             return Err(format!(
                 "it needs plugin API {}, and this Icebreak has {API}",
@@ -449,7 +444,7 @@ pub fn load_folder(folder: &Path) -> Vec<Found> {
         Ok(entries) => entries
             .filter_map(Result::ok)
             .map(|entry| entry.path())
-            .filter(|path| icebreak_plugin_api::legacy::manifest_in(path, MANIFEST).is_file())
+            .filter(|path| path.join(MANIFEST).is_file())
             .collect(),
         Err(error) => {
             tracing::warn!(folder = %folder.display(), %error, "could not read the plugins folder");
@@ -459,7 +454,7 @@ pub fn load_folder(folder: &Path) -> Vec<Found> {
     folders.sort();
     let mut found: Vec<Found> = Vec::new();
     for folder in folders {
-        let path = icebreak_plugin_api::legacy::manifest_in(&folder, MANIFEST);
+        let path = folder.join(MANIFEST);
         let read = std::fs::read_to_string(&path).map_err(|error| error.to_string());
         match read.and_then(|text| Manifest::parse(&text)) {
             Ok(manifest) if found.iter().any(|other| other.manifest.id == manifest.id) => {
@@ -561,8 +556,8 @@ mod tests {
         assert!(manifest.ui.is_none());
         // Invalid TOML syntax is refused.
         assert!(Manifest::parse("api = 1\nid =").is_err());
-        // The old JSON form is still read, for a manifest under the old file name.
-        assert!(Manifest::parse("{ \"api\": 1, \"id\": \"a.b\", \"name\": \"x\" }").is_ok());
+        // The old JSON form is not read.
+        assert!(Manifest::parse("{ \"api\": 1, \"id\": \"a.b\", \"name\": \"x\" }").is_err());
         assert!(
             Manifest::parse("api = 2\nid = \"a.b\"\nname = \"x\"\n")
                 .unwrap_err()

@@ -1,7 +1,6 @@
 //! A plugin's manifest: what it is, what it needs, and what it adds.
 //!
-//! The manifest is strict TOML (`icebreak-plugin.toml`). A manifest kept under the
-//! old product's file name is JSON, and is still read (`crate::legacy`).
+//! The manifest is strict TOML (`icebreak-plugin.toml`).
 //! Everything the interface shows before a plugin runs — its
 //! commands, menu rows, settings — is here, so a plugin that has never been
 //! activated still appears.
@@ -939,11 +938,7 @@ pub const ROW_DRAGS: [&str; 1] = ["beside"];
 impl PluginManifest {
     /// Reads a manifest from its TOML text, refusing one newer than this build.
     pub fn parse(text: &str) -> Result<Self, ManifestError> {
-        let manifest: PluginManifest = if crate::legacy::is_json(text) {
-            serde_json::from_str(text).map_err(ManifestError::Json)?
-        } else {
-            toml::from_str(text).map_err(ManifestError::Toml)?
-        };
+        let manifest: PluginManifest = toml::from_str(text).map_err(ManifestError::Toml)?;
         manifest.problems()?;
         Ok(manifest)
     }
@@ -1489,8 +1484,6 @@ fn check_relative_path(path: Option<&Path>, field: &'static str) -> Result<(), M
 pub enum ManifestError {
     /// Not TOML, or not this shape.
     Toml(toml::de::Error),
-    /// A manifest in the old JSON form, which is not this shape.
-    Json(serde_json::Error),
     /// Built for another version of the plugin API.
     UnsupportedApi {
         asked: u32,
@@ -1558,7 +1551,6 @@ impl fmt::Display for ManifestError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             ManifestError::Toml(error) => write!(f, "the manifest isn't valid TOML: {error}"),
-            ManifestError::Json(error) => write!(f, "the manifest isn't valid JSON: {error}"),
             ManifestError::UnsupportedApi { asked, ours } => write!(
                 f,
                 "this plugin is for plugin API {asked}; this Icebreak speaks {ours}"
@@ -1620,7 +1612,6 @@ impl std::error::Error for ManifestError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             ManifestError::Toml(error) => Some(error),
-            ManifestError::Json(error) => Some(error),
             _ => None,
         }
     }
