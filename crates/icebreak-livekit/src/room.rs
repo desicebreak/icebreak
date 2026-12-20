@@ -200,6 +200,7 @@ impl Shared {
         name: &str,
         source: TrackSource,
         muted: bool,
+        stereo: bool,
         encrypted: bool,
     ) -> Result<(String, str0m::media::Mid), Error> {
         let cid = format!("IB_{}", uuid::Uuid::new_v4().simple());
@@ -212,6 +213,12 @@ impl Shared {
                 r#type: proto::TrackType::Audio as i32,
                 source: source.to_proto() as i32,
                 muted,
+                // `stereo` itself is deprecated for this.
+                audio_features: if stereo {
+                    vec![proto::AudioTrackFeature::TfStereo as i32]
+                } else {
+                    Vec::new()
+                },
                 // The offer carries plain Opus, without RED.
                 disable_red: true,
                 encryption: if encrypted {
@@ -228,6 +235,7 @@ impl Shared {
             .publisher
             .ask(|reply| Command::OfferAudio {
                 track_id: cid.clone(),
+                stereo,
                 reply,
             })
             .await?;
@@ -399,19 +407,23 @@ impl Room {
 
     /// Publishes an audio track, fed with [`LocalAudioTrack::capture`].
     /// Publishing `muted` announces the track muted from the start, so peers
-    /// never see it live.
+    /// never see it live. A `stereo` track is announced to LiveKit as stereo,
+    /// and its m-line offers stereo Opus, for frames in two channels.
     pub async fn publish_audio(
         &self,
         name: &str,
         source: TrackSource,
         muted: bool,
+        stereo: bool,
     ) -> Result<LocalAudioTrack, Error> {
         let shared = self.current.shared();
         let encrypted = self.options.encryption.is_some();
-        let (sid, mid) = shared.add_audio(name, source, muted, encrypted).await?;
+        let (sid, mid) = shared
+            .add_audio(name, source, muted, stereo, encrypted)
+            .await?;
         let track = LocalAudioTrack::new(
             name,
-            source,
+            (source, stereo),
             (sid, mid, shared),
             Arc::clone(&self.current.closed),
             &self.options,

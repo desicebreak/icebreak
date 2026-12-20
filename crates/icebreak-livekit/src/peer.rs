@@ -5,7 +5,7 @@
 //! output after each, as str0m requires. The room talks to it over channels
 //! only.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Instant;
@@ -22,6 +22,7 @@ use tracing::{debug, trace, warn};
 
 use crate::Error;
 use crate::net::{Connectivity, Net, NetEvent};
+use crate::sdp;
 
 /// Which of the two LiveKit connections a peer is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,6 +53,8 @@ pub(crate) enum Command {
     /// `cid` for the track. The first offer also opens LiveKit's data channels.
     OfferAudio {
         track_id: String,
+        /// Opus in stereo on this m-line, in this and every later offer.
+        stereo: bool,
         reply: oneshot::Sender<Result<(String, Mid), Error>>,
     },
     /// Offer to stop sending an m-line.
@@ -151,6 +154,7 @@ impl Peer {
             ice: ice_sender,
             pending: None,
             channels_opened: false,
+            stereo: HashSet::new(),
             offered: HashMap::new(),
             ufrag: String::new(),
         };
@@ -190,6 +194,8 @@ struct Driver {
     ice: watch::Sender<bool>,
     pending: Option<SdpPendingOffer>,
     channels_opened: bool,
+    /// The m-lines whose Opus the offers mark stereo.
+    stereo: HashSet<Mid>,
     /// The msid track id last seen on each m-line the remote side offered.
     offered: HashMap<Mid, String>,
     /// The local ICE username fragment, which an ICE restart changes.
@@ -360,15 +366,19 @@ impl Driver {
                 self.note_ice_restart();
                 let _ = reply.send(answer);
             }
-            Command::OfferAudio { track_id, reply } => {
-                let _ = reply.send(self.offer_audio(track_id));
+            Command::OfferAudio {
+                track_id,
+                stereo,
+                reply,
+            } => {
+                let _ = reply.send(self.offer_audio(track_id, stereo));
             }
             Command::OfferStop { mid, reply } => {
                 let mut api = self.rtc.sdp_api();
                 api.set_direction(mid, Direction::Inactive);
                 let offer = api.apply().map(|(offer, pending)| {
                     self.pending = Some(pending);
-                    offer.to_sdp_string()
+                    sdp::mark_stereo(&offer.to_sdp_string(), &self.stereo)
                 });
                 let _ = reply.send(Ok(offer));
             }
@@ -377,7 +387,7 @@ impl Driver {
                 api.ice_restart(true);
                 let offer = api.apply().map(|(offer, pending)| {
                     self.pending = Some(pending);
-                    offer.to_sdp_string()
+                    sdp::mark_stereo(&offer.to_sdp_string(), &self.stereo)
                 });
                 let _ = reply
                     .send(offer.ok_or_else(|| Error::Protocol("nothing to restart".to_owned())));
@@ -409,34 +419,34 @@ impl Driver {
     /// moves a new track onto an m-line an old one left, so a changed msid
     /// counts as a new track, and an m-line that stopped sending as a
     /// removed one.
-    fn report_offered(&mut self, sdp: &str) {
-        for mid in sdp.lines().filter_map(|line| line.strip_prefix("a=mid:")) {
-            let mid = Mid::from(mid.trim());
+    fn report_offered(&mut self, offer: &str) {
+        for (mid, msid) in sdp::offered_tracks(offer) {
             let Some(media) = self.rtc.media(mid) else {
                 continue;
             };
+            let (stream_id, track_id) = msid.unwrap_or_default();
             let receiving = media.direction().is_receiving() && !media.disabled();
-            let event = if !receiving || media.track_id().is_empty() {
+            let event = if !receiving || track_id.is_empty() {
                 if self.offered.remove(&mid).is_none() {
                     continue;
                 }
                 PeerEvent::MediaRemoved { mid }
-            } else if self.offered.get(&mid).map(String::as_str) == Some(media.track_id()) {
+            } else if self.offered.get(&mid).map(String::as_str) == Some(track_id) {
                 continue;
             } else {
-                self.offered.insert(mid, media.track_id().to_owned());
+                self.offered.insert(mid, track_id.to_owned());
                 PeerEvent::MediaAdded {
                     mid,
                     kind: media.kind(),
-                    stream_id: media.stream_id().to_owned(),
-                    track_id: media.track_id().to_owned(),
+                    stream_id: stream_id.to_owned(),
+                    track_id: track_id.to_owned(),
                 }
             };
             let _ = self.events.send((self.role, event));
         }
     }
 
-    fn offer_audio(&mut self, track_id: String) -> Result<(String, Mid), Error> {
+    fn offer_audio(&mut self, track_id: String, stereo: bool) -> Result<(String, Mid), Error> {
         let mut api = self.rtc.sdp_api();
         if !self.channels_opened {
             // LiveKit's clients open these two on the publisher; the server
@@ -461,7 +471,10 @@ impl Driver {
             .apply()
             .ok_or_else(|| Error::Protocol("nothing to offer".to_owned()))?;
         self.pending = Some(pending);
-        Ok((offer.to_sdp_string(), mid))
+        if stereo {
+            self.stereo.insert(mid);
+        }
+        Ok((sdp::mark_stereo(&offer.to_sdp_string(), &self.stereo), mid))
     }
 
     fn accept_answer(&mut self, sdp: &str) -> Result<(), Error> {

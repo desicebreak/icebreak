@@ -23,6 +23,7 @@ mod net;
 mod peer;
 mod resume;
 mod room;
+mod sdp;
 mod session;
 mod signal;
 mod track;

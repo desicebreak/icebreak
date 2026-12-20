@@ -39,11 +39,21 @@ pub struct Ropus;
 /// WebRTC's bit rate for a voice track. The encoder adds in-band FEC, so a
 /// lost packet is partly recovered from the next.
 const VOICE_BITRATE: i32 = 32_000;
+/// WebRTC's bit rate for stereo Opus: below it, Opus folds the channels
+/// together.
+const STEREO_BITRATE: i32 = 64_000;
 
 impl AudioCodecs for Ropus {
     fn encoder(&self, sample_rate: u32, channels: u16) -> Result<Box<dyn AudioEncoder>, Error> {
         at_48_khz(sample_rate)?;
-        let encoder = Encoder::new(channels, Application::Voice, VOICE_BITRATE).map_err(codec)?;
+        // Stereo is a raw microphone, music as much as voice: tuned for any
+        // audio, as Discord's.
+        let encoder = if channels == 2 {
+            Encoder::new(channels, Application::Audio, STEREO_BITRATE)
+        } else {
+            Encoder::new(channels, Application::Voice, VOICE_BITRATE)
+        }
+        .map_err(codec)?;
         Ok(Box::new(RopusEncoder(encoder)))
     }
 }

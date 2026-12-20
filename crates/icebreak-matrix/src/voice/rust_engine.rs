@@ -26,8 +26,11 @@ use icebreak_audio::{
     audio_io::{Input, Output, listing::audio_devices},
     microphone::Chain,
     noise::{BLOCK, Denoiser, PAIR},
+    voice_modules,
 };
-use matrix_rtc_media::{AudioFrame, EndedReason, PublishOptions};
+use matrix_rtc_media::{
+    AudioFrame, AudioSourceConfig, EndedReason, LocalTrackHandle, PublishOptions,
+};
 
 use super::*;
 
@@ -85,13 +88,8 @@ async fn run(
         tracing::warn!(%error, "couldn't list audio devices");
     }
     Chosen::write(remembered, state);
-    let microphone = call
-        .publish(PublishOptions {
-            muted: state.muted,
-            ..PublishOptions::microphone()
-        })
-        .await
-        .map_err(|_| anyhow::anyhow!("Could not send your microphone. Leave and rejoin."))?;
+    let mut published = voice_modules::get().channels();
+    let mut microphone = publish(call, published, state.muted).await?;
     let (frames, mut captured) = mpsc::channel::<AudioFrame>(8);
     let (playing, played) = sync_channel(PLAYED_WAITING);
     let played: Played = Arc::new(Mutex::new(played));
@@ -169,6 +167,14 @@ async fn run(
             // Muted, the track drops what it encodes but keeps its clock;
             // the gate and the keys choose silence in the chain.
             Some(frame) = captured.recv() => {
+                // The stereo setting changed: Opus's channels are the track's.
+                let channels = frame.num_channels as u16;
+                if channels != published {
+                    let _ = microphone.unpublish().await;
+                    microphone = publish(call, channels, state.muted).await?;
+                    published = channels;
+                    tracing::info!(channels, "the microphone is published again");
+                }
                 let _ = microphone.capture_audio(frame).await;
             }
             event = events.recv() => match event {
@@ -254,6 +260,20 @@ async fn run(
     }
 }
 
+/// Publishes the microphone in `channels`: stereo Opus in two.
+async fn publish(call: &Call, channels: u16, muted: bool) -> Result<Arc<dyn LocalTrackHandle>> {
+    call.publish(PublishOptions {
+        muted,
+        audio: Some(AudioSourceConfig {
+            sample_rate: RATE,
+            num_channels: channels.into(),
+        }),
+        ..PublishOptions::microphone()
+    })
+    .await
+    .map_err(|_| anyhow::anyhow!("Could not send your microphone. Leave and rejoin."))
+}
+
 /// Starts mixing one person's microphone, if the engine has subscribed it.
 fn attach(
     call: &Call,
@@ -281,8 +301,11 @@ async fn listen(
     while let Some(frame) = stream.next().await {
         let mut voices = locked(&voices);
         let waiting = voices.entry(member.clone()).or_default();
+        // The speakers play one channel: a stereo voice is mixed down.
         let channels = frame.num_channels.max(1) as usize;
-        waiting.extend(frame.data.chunks(channels).map(|sample| sample[0]));
+        waiting.extend(frame.data.chunks(channels).map(|sample| {
+            (sample.iter().map(|&value| i32::from(value)).sum::<i32>() / sample.len() as i32) as i16
+        }));
         let excess = waiting.len().saturating_sub(MOST_WAITING);
         waiting.drain(..excess);
     }
@@ -310,10 +333,13 @@ impl Capture {
             .spawn(move || {
                 icebreak_audio::audio_io::raise_thread_priority("matrix-microphone");
                 let block_time = Duration::from_millis(10);
-                let opened =
-                    Input::<i16>::open(device.as_deref(), STREAM_NAME, RATE, 1, block_time)
-                        .or_else(|_| Input::open(None, STREAM_NAME, RATE, 1, block_time));
-                let mut input = match opened {
+                let open = |channels| {
+                    Input::<i16>::open(device.as_deref(), STREAM_NAME, RATE, channels, block_time)
+                        .or_else(|_| Input::open(None, STREAM_NAME, RATE, channels, block_time))
+                };
+                // In two channels while the stereo setting is on, as Discord's.
+                let mut channels = voice_modules::get().channels();
+                let mut input = match open(channels) {
                     Ok(input) => input,
                     Err(error) => {
                         tracing::warn!(%error, "couldn't open the microphone");
@@ -326,13 +352,33 @@ impl Capture {
                 // The suppressors aren't Send, so the chain lives on this thread.
                 let mut chain = Chain::new(1, denoiser);
                 let mut waiting = VecDeque::<f32>::with_capacity(
-                    (icebreak_audio::microphone::BEFORE_OPENING + PAIR) * BLOCK,
+                    (icebreak_audio::microphone::BEFORE_OPENING + PAIR) * BLOCK * 2,
                 );
                 let mut sending = false;
+                // The channels last asked for, opened or not, so a microphone
+                // that won't open in stereo isn't asked again every block.
+                let mut asked = channels;
                 while !stopping.load(Ordering::Relaxed) {
+                    let wanted = voice_modules::get().channels();
+                    if wanted != asked {
+                        asked = wanted;
+                        match open(asked) {
+                            Ok(opened) => {
+                                input = opened;
+                                channels = asked;
+                                waiting.clear();
+                                sending = false;
+                            }
+                            Err(error) => tracing::warn!(
+                                %error,
+                                channels = asked,
+                                "the microphone keeps its channels"
+                            ),
+                        }
+                    }
                     let mut failed = false;
                     let sent = chain.pair(
-                        1,
+                        channels,
                         |block| failed |= input.read(block).is_err(),
                         |hear| {
                             while let Ok(frame) = played.try_recv() {
@@ -351,9 +397,10 @@ impl Capture {
                     }
                     sending = open;
                     waiting.extend(sent.unwrap_or_default());
-                    let mut data = vec![0i16; FRAME];
+                    let length = FRAME * usize::from(channels);
+                    let mut data = vec![0i16; length];
                     if open {
-                        let take = waiting.len().min(FRAME);
+                        let take = waiting.len().min(length);
                         for (sample, value) in data.iter_mut().zip(waiting.drain(..take)) {
                             *sample = (value * 32768.0).clamp(-32768.0, 32767.0) as i16;
                         }
@@ -361,7 +408,7 @@ impl Capture {
                     let frame = AudioFrame {
                         data,
                         sample_rate: RATE,
-                        num_channels: 1,
+                        num_channels: channels.into(),
                         samples_per_channel: FRAME as u32,
                     };
                     // A full queue means the network is behind: drop, as it would.

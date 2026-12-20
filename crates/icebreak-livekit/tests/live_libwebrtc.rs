@@ -359,7 +359,7 @@ async fn hear_each_other(call: Call) {
         .await
         .expect("the Rust engine joins");
     let microphone = rust
-        .publish_audio("microphone", TrackSource::Microphone, false)
+        .publish_audio("microphone", TrackSource::Microphone, false, false)
         .await
         .expect("the Rust engine publishes");
     println!(

@@ -237,9 +237,10 @@ impl TransportConnection for RustConnection {
                 return Err(TransportError::Unsupported("data tracks".to_owned()));
             }
         };
+        let stereo = options.audio.is_some_and(|audio| audio.num_channels == 2);
         let track = self
             .room
-            .publish_audio(name, source, options.muted)
+            .publish_audio(name, source, options.muted, stereo)
             .await
             .map_err(|error| TransportError::Closed(error.to_string()))?;
         Ok(Arc::new(RustLocalTrack::new(options.kind, track)))
@@ -272,26 +273,47 @@ fn stream_kind(source: TrackSource) -> MediaStreamKind {
 
 /// Turns the room's events into the transport-neutral vocabulary.
 async fn translate(mut events: RoomEvents, sender: UnboundedSender<ConnectionEvent>) {
-    // A removed track's kind, which the engine's event doesn't repeat.
-    let mut kinds = HashMap::new();
+    // Each person's track of each kind. The engine keys streams by person
+    // and kind, so a track published again (in stereo, say) replaces the
+    // old one: the old one's removal goes first, and if the server only
+    // reports it after the new one is subscribed, it's dropped as stale.
+    let mut current: HashMap<(String, MediaStreamKind), String> = HashMap::new();
     while let Some(event) = events.recv().await {
         let event = match event {
             RoomEvent::ParticipantJoined { identity } => ConnectionEvent::RemoteJoined { identity },
             RoomEvent::ParticipantLeft { identity } => ConnectionEvent::RemoteLeft { identity },
             RoomEvent::TrackSubscribed { track } => {
                 let kind = stream_kind(track.source());
-                kinds.insert(track.sid().to_owned(), kind);
+                let identity = track.participant().to_owned();
+                let key = (identity.clone(), kind);
+                if current.insert(key, track.sid().to_owned()).is_some() {
+                    let replaced = ConnectionEvent::TrackRemoved {
+                        identity: identity.clone(),
+                        kind,
+                    };
+                    if sender.send(replaced).is_err() {
+                        break;
+                    }
+                }
                 ConnectionEvent::TrackAdded {
-                    identity: track.participant().to_owned(),
+                    identity,
                     kind,
                     track: Arc::new(RustRemoteTrack::new(kind, track)),
                 }
             }
             RoomEvent::TrackUnsubscribed { identity, sid } => {
-                let Some(kind) = kinds.remove(&sid) else {
+                let Some(key) = current
+                    .iter()
+                    .find(|((who, _), current)| *who == identity && **current == sid)
+                    .map(|(key, _)| key.clone())
+                else {
                     continue;
                 };
-                ConnectionEvent::TrackRemoved { identity, kind }
+                current.remove(&key);
+                ConnectionEvent::TrackRemoved {
+                    identity,
+                    kind: key.1,
+                }
             }
             RoomEvent::TrackMuted {
                 identity,

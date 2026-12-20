@@ -398,6 +398,23 @@ fn persistent_encrypted_voice_and_native_audio() {
                 reopened > signal * 0.25,
                 "the gate didn't open again: {reopened} vs {signal}"
             );
+            // The stereo setting publishes the microphone again as stereo
+            // Opus, and turning it off as mono: the tone gets through both.
+            for stereo in [true, false] {
+                use icebreak_audio::voice_modules;
+                voice_modules::set(voice_modules::Modules {
+                    stereo,
+                    ..voice_modules::get()
+                });
+                // Past the microphone opening again and the new track.
+                tokio::time::sleep(Duration::from_secs(2)).await;
+                let heard =
+                    energy_until(|energy| energy > signal * 0.25, Duration::from_secs(10)).await;
+                assert!(
+                    heard > signal * 0.25,
+                    "the tone didn't get through with stereo {stereo}: {heard} vs {signal}"
+                );
+            }
         }
         receiver_command(&root, "deafen").await;
         tokio::time::sleep(Duration::from_secs(1)).await;

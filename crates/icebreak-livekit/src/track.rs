@@ -66,6 +66,8 @@ pub struct LocalAudioTrack {
 pub(crate) struct LocalInner {
     name: String,
     source: TrackSource,
+    /// Published as stereo Opus, for frames in two channels.
+    stereo: bool,
     /// Where frames go now; a full reconnect publishes the track again
     /// and binds it anew.
     binding: std::sync::Mutex<Binding>,
@@ -114,7 +116,7 @@ struct Encoding {
 impl LocalAudioTrack {
     pub(crate) fn new(
         name: &str,
-        source: TrackSource,
+        (source, stereo): (TrackSource, bool),
         published: (String, Mid, Arc<Shared>),
         closed: Arc<AtomicBool>,
         options: &ConnectOptions,
@@ -124,6 +126,7 @@ impl LocalAudioTrack {
             inner: Arc::new(LocalInner {
                 name: name.to_owned(),
                 source,
+                stereo,
                 binding: std::sync::Mutex::new(Binding::new(published)),
                 closed,
                 codecs: Arc::clone(&options.audio_codecs),
@@ -160,7 +163,7 @@ impl LocalAudioTrack {
         let muted = inner.muted.load(Ordering::Acquire);
         let encrypted = inner.encryption.is_some();
         let (sid, mid) = shared
-            .add_audio(&inner.name, inner.source, muted, encrypted)
+            .add_audio(&inner.name, inner.source, muted, inner.stereo, encrypted)
             .await?;
         debug!(sid, "published again");
         *lock(&inner.binding) = Binding::new((sid, mid, Arc::clone(shared)));
@@ -303,8 +306,6 @@ pub(crate) struct Packet {
 /// Where the room sends a remote track's packets.
 pub(crate) type Packets = mpsc::Sender<Packet>;
 
-/// Remote frames decode to 48 kHz mono, whatever the sender encoded.
-const PLAYBACK_CHANNELS: u16 = 1;
 /// About a second of decoded frames per listener.
 const FRAME_BACKLOG: usize = 50;
 
@@ -313,11 +314,12 @@ impl RemoteAudioTrack {
     pub(crate) fn start(
         sid: String,
         participant: String,
-        source: TrackSource,
+        (source, stereo): (TrackSource, bool),
         keys: Option<Arc<KeyRing>>,
     ) -> Result<(Self, Packets), Error> {
-        let playout =
-            Playout::new(PLAYBACK_CHANNELS).map_err(|error| Error::Codec(error.to_string()))?;
+        // 48 kHz, in two channels for a stereo track and one otherwise.
+        let channels = if stereo { 2 } else { 1 };
+        let playout = Playout::new(channels).map_err(|error| Error::Codec(error.to_string()))?;
         let (frames, _) = broadcast::channel(FRAME_BACKLOG);
         let track = Self {
             inner: Arc::new(RemoteInner {
@@ -330,7 +332,11 @@ impl RemoteAudioTrack {
             }),
         };
         let (packets, receiver) = mpsc::channel(FRAME_BACKLOG);
-        tokio::spawn(play(Arc::clone(&track.inner), playout, receiver));
+        tokio::spawn(play(
+            Arc::clone(&track.inner),
+            (playout, channels),
+            receiver,
+        ));
         Ok((track, packets))
     }
 
@@ -364,7 +370,11 @@ impl RemoteAudioTrack {
 /// comes, in whatever order, and every 20 ms the next frame comes out,
 /// decoded, recovered from the next packet's FEC or concealed. The clock
 /// stops while nothing waits or plays.
-async fn play(inner: Arc<RemoteInner>, mut playout: Playout, mut packets: mpsc::Receiver<Packet>) {
+async fn play(
+    inner: Arc<RemoteInner>,
+    (mut playout, channels): (Playout, u16),
+    mut packets: mpsc::Receiver<Packet>,
+) {
     let mut tick = tokio::time::interval(std::time::Duration::from_millis(FRAME_MS.into()));
     let mut playing = false;
     loop {
@@ -387,7 +397,7 @@ async fn play(inner: Arc<RemoteInner>, mut playout: Playout, mut packets: mpsc::
                         let _ = inner.frames.send(PcmFrame {
                             samples: pcm.into(),
                             sample_rate: OPUS_CLOCK_HZ,
-                            channels: PLAYBACK_CHANNELS,
+                            channels,
                         });
                     }
                     None => playing = playout.queued() > 0,

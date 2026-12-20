@@ -60,9 +60,10 @@ turns everything into `RoomEvent`s: participants joining and leaving, tracks
 subscribed, unsubscribed and muted, active speakers, connected and
 disconnected. LiveKit names a track in its m-line's msid
 (`PA_participant|TR_track TR_track`), and moves a new track onto an m-line an
-old one left, which str0m doesn't report as new media; so the subscriber
-scans every offer it accepts and treats a changed msid as a new track and an
-m-line that stopped sending as a removed one.
+old one left, which str0m doesn't report as new media, and str0m keeps the
+m-line's first msid; so the subscriber reads each m-line's msid from every
+offer it accepts and treats a changed msid as a new track and an m-line
+that stopped sending as a removed one.
 
 The publisher connects in about 50 ms on the local stack, the subscriber
 about a second after it: the server's subscriber ICE is slower, as it was for
@@ -162,6 +163,18 @@ sets the RFC 6464 audio level LiveKit's speaker detection reads. It waits
 while the peer's queue is full, so a capture loop runs at the network's pace.
 Muting stops packets at once and tells the server, which tells everyone.
 
+A stereo track (`publish_audio`'s `stereo`) is announced with LiveKit's
+`TF_STEREO` audio feature and takes PCM in two channels, interleaved,
+encoded at 64 kbps for any audio rather than 32 kbps for voice: below
+that, Opus folds the channels together. str0m's codec parameters are the
+whole peer's, so the publisher marks Opus's `a=fmtp` line in each stereo
+track's m-line with `stereo=1;sprop-stereo=1` itself, in every offer. The
+server then offers `sprop-stereo=1` to subscribers. A subscriber decodes in
+two channels only if its answer asks for `stereo=1`: this engine decodes a
+track in two channels when its `TrackInfo` carries `TF_STEREO`, but
+libwebrtc's subscribers in two peer connection mode, Icebreak's default
+engine and LiveKit's Rust SDK among them, don't ask, and hear it in mono.
+
 A subscribed track plays out through the jitter buffer Discord's calls use
 (`icebreak-opus`'s `Playout`; docs/discord/voice.md describes it): str0m
 hands each packet over as it comes, in any order (`reordering_size_audio`
@@ -170,8 +183,9 @@ plays the next frame, decoded, rebuilt from the next packet's FEC or
 concealed, and skips a quiet frame now and then if the sender's clock runs
 fast. A frame that doesn't decrypt plays as nothing, as DAVE's drops do.
 The 20 ms clock runs only while packets wait or a speaker plays. Frames are
-48 kHz mono, shared as `Arc<[i16]>` by the track's listeners, and nothing is
-decoded while no one listens.
+48 kHz, in two channels for a stereo track and one otherwise, shared as
+`Arc<[i16]>` by the track's listeners, and nothing is decoded while no one
+listens.
 
 Sending goes through the `AudioCodecs` trait. The default, `Ropus`, is
 `icebreak-opus`: the ropus wrapper Discord's calls use, so one Opus serves
@@ -226,6 +240,10 @@ video publications are refused as unsupported, and constraints are ignored.
 `msc4195_key_handler` builds `matrix-rtc-media`'s `MediaKeyHandler` over a
 `KeyRing`, so the keys `matrix-rtc-core` signals reach the engine; given the
 same ring in its options, the transport encrypts as Element Call does.
+`matrix-rtc-media` keeps one stream per person and kind, so when a person
+publishes a track again (a microphone turning stereo, say) the transport
+reports the old one removed before the new one added, and drops the old
+one's removal when the server only sends it afterwards.
 
 `RustBackend` hands this transport and key handler to the vendored `Call`
 through its `media_backend` option, a small patch described in
@@ -248,11 +266,14 @@ opens, the 100 ms it kept from before goes first, and the voice that much
 later until it shuts, as Discord's call queues it. While the gate is shut,
 the keys hold it back or the track is muted, the track still takes a frame
 every 20 ms, silence or dropped, so its RTP clock keeps time and listeners'
-buffers see no jump when speech starts. A stereo microphone setting goes
-raw, in mono: this engine publishes one channel. The suppressor is kept
-when the microphone changes. The speakers'
-thread mixes every remote microphone's frames, already in order and
-concealed, 20 ms at a time, keeping at most 100 ms of each person waiting.
+buffers see no jump when speech starts. With the stereo microphone setting
+on, the microphone opens in two channels and goes raw, as Discord's does,
+and the track is published as stereo Opus; when the setting changes, the
+microphone opens again in the new channels and the track is published
+again in them. The suppressor is kept when the microphone changes. The
+speakers' thread mixes every remote microphone's frames, already in order
+and concealed, a stereo voice averaged down to one channel, 20 ms at a
+time, keeping at most 100 ms of each person waiting.
 It attaches a remote microphone when the engine announces it or
 when the roster shows one it missed. Mute, deafen, device choice, speaking
 and the roster work as on libwebrtc; video, screen sharing and watching
@@ -320,6 +341,9 @@ export SSL_CERT_FILE="$dir/ca.crt"
 # session resumed, over UDP and over ICE-TCP, and after its publisher broke
 # too, so it joined again (encrypted).
 cargo test --profile fast -p icebreak-livekit --test live_libwebrtc -- --ignored --nocapture
+# A stereo track from one engine to another: 440 Hz on the left and 550 Hz
+# on the right must arrive in two channels, each tone in its own.
+cargo test --profile fast -p icebreak-livekit --test live_stereo -- --ignored --nocapture
 # Two disposable Matrix accounts through RustLiveKitTransport, with SFU tokens
 # from the authorisation service and media under per-participant keys; and
 # the token source a rejoin uses, which joins as the same participant.

@@ -33,6 +33,8 @@ struct TrackState {
     muted: bool,
     /// Published with LiveKit's frame encryption.
     encrypted: bool,
+    /// Stereo Opus: decoded in two channels.
+    stereo: bool,
 }
 
 /// How long a peer's ICE may stay disconnected before the session resumes.
@@ -392,6 +394,9 @@ impl Engine {
                     source: TrackSource::from_proto(track.source()),
                     muted: track.muted,
                     encrypted: track.encryption() != proto::encryption::Type::None,
+                    stereo: track
+                        .audio_features
+                        .contains(&(proto::AudioTrackFeature::TfStereo as i32)),
                 };
                 (track.sid, state)
             })
@@ -506,7 +511,12 @@ impl Engine {
         } else {
             None
         };
-        match RemoteAudioTrack::start(sid.clone(), identity.clone(), state.source, keys) {
+        match RemoteAudioTrack::start(
+            sid.clone(),
+            identity.clone(),
+            (state.source, state.stereo),
+            keys,
+        ) {
             Ok((track, packets)) => {
                 self.subscribed.insert(
                     mid,
