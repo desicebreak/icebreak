@@ -19,13 +19,9 @@ use crate::session::SessionLease;
 
 /// The system's devices, listed without opening any of them.
 pub fn list_devices() -> Result<Devices> {
-    let mut state = State::default();
-    devices(&mut state)?;
-    Ok(Devices {
-        microphones: state.microphones,
-        speakers: state.speakers,
-        cameras: state.cameras,
-    })
+    let mut devices = crate::audio_io::listing::list_devices()?;
+    devices.cameras = crate::camera::list();
+    Ok(devices)
 }
 
 pub(crate) fn devices(state: &mut State) -> Result<()> {
@@ -352,6 +348,7 @@ mod tests {
     use super::*;
     use crate::audio_io::listing::device_id;
 
+    #[test]
     fn devices_without_a_guid_are_known_by_name_and_choices_stay_on_disk() {
         assert_eq!(device_id("", "Null Output"), "name:Null Output");
         assert_eq!(device_id("{0.0.1}", "Speakers"), "{0.0.1}");
