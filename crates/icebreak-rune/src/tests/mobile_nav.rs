@@ -1,6 +1,7 @@
 //! The compact (phone) layout at 390×844: Home, the Conversation page, a
 //! panel over it, and Back through Escape's own path.
 
+use icebreak_core::{application::Navigation, i18n::tr};
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::{press, preview, signed_out};
@@ -49,6 +50,28 @@ fn a_phone_starts_on_home_with_the_rail_and_the_channels() {
     assert!(shows(&runtime, "sidebar"), "the channels show");
     assert!(!shows(&runtime, "composer"), "the conversation waits");
     assert!(!shows(&runtime, "mobile/back"));
+}
+
+#[test]
+fn the_direct_messages_home_has_one_filter_field() {
+    let mut runtime = phone();
+    runtime.state.client.app.state.navigation = Navigation::DirectMessages;
+    runtime.invalidate();
+    for _ in 0..3 {
+        runtime.frame(1.0 / 60.0);
+    }
+    assert_eq!(runtime.state.mobile.pane, Pane::Home);
+    let named = |element: &rune::ElementInfo| {
+        element.key.as_deref() == Some("sidebar/filter")
+            || element.label.as_deref() == Some(tr("Find a conversation"))
+    };
+    let fields: Vec<_> = runtime
+        .elements()
+        .into_iter()
+        .filter(named)
+        .map(|element| (element.key, element.role, element.rect))
+        .collect();
+    assert_eq!(fields.len(), 1, "one find-a-conversation field: {fields:?}");
 }
 
 #[test]
