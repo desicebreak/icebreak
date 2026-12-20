@@ -4045,7 +4045,6 @@ dependencies = [
  "icebreak-plugins",
  "icebreak-protocol",
  "icebreak-text",
- "image",
  "libc",
  "livekit",
  "png",

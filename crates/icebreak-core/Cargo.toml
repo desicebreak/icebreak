@@ -53,8 +53,6 @@ directories.workspace = true
 emojis = "0.9"
 fjall = { workspace = true, optional = true }
 futures-util.workspace = true
-# Decode received images with bounded dimensions before the UI sees them.
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 livekit.workspace = true
 rand = { version = "0.10", optional = true }
 rmp-serde = { workspace = true, optional = true }
