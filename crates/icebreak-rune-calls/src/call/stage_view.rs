@@ -35,8 +35,22 @@ pub fn view(w: &Window, room: &ChatRoom) -> El {
         .child(body)
 }
 
+/// The large tile over the whole window, while it's full screen: the stage
+/// drawn alone, which its Exit full screen button leaves.
+pub fn full_overlay(w: &Window) -> Option<El> {
+    full_shown(w).then(|| {
+        col()
+            .key("voice/full")
+            .absolute(0.0, 0.0)
+            .w_full()
+            .h_full()
+            .fill(icebreak_rune_kit::look::rgb(0x000000))
+            .child(stage_el(w))
+    })
+}
+
 /// The call this account is in: the line over the stage, the stage (unless
-/// it's full screen), and the controls.
+/// it's full screen, when [`full_overlay`] draws it), and the controls.
 pub fn panel(w: &Window) -> El {
     let look = &w.look;
     let description = stage::description(w);

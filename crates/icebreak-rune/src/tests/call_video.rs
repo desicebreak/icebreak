@@ -12,6 +12,36 @@ use icebreak_rune_settings::settings::Section;
 
 #[test]
 fn voice_stage_renders_video_tiles_watch_button_and_share_controls() {
+    let rt = stage_watching_alice();
+
+    assert!(rt.find("voice/media").is_some());
+    assert!(rt.find("voice/video/u1").is_some());
+    assert!(rt.find("voice/watching/u1").is_some());
+    assert!(rt.find("voice/stop-watch/u1").is_some());
+    // u1 is already being watched, so Watch only appears on u2.
+    assert!(rt.find("voice/watch/u1").is_none());
+    assert!(rt.find("voice/watch/u2").is_some());
+    assert!(rt.find("stage/more").is_some());
+    assert!(rt.find("stage/leave").is_some());
+}
+
+#[test]
+fn a_watched_stream_goes_full_screen_and_back() {
+    let mut rt = stage_watching_alice();
+    // Shown large, it offers full screen.
+    press(&mut rt, "voice/watching/u1");
+    press(&mut rt, "stage/full");
+    assert!(rt.find("voice/full").is_some(), "the stage covers the window");
+    assert!(rt.find("voice/watching/u1").is_some());
+    assert!(rt.find("voice/video/u1").is_none(), "only the large tile shows");
+    press(&mut rt, "stage/full");
+    assert!(rt.find("voice/full").is_none());
+    assert!(rt.find("voice/video/u1").is_some());
+}
+
+/// A call's stage with Alice, filming and streaming, and Bob, streaming;
+/// Alice's stream is watched.
+fn stage_watching_alice() -> rune::Runtime<icebreak_rune_kit::window::Window> {
     let mut rt = preview();
     let voice_room = rt
         .state
@@ -84,16 +114,7 @@ fn voice_stage_renders_video_tiles_watch_button_and_share_controls() {
     }];
     rt.invalidate();
     rt.frame(1.0 / 60.0);
-
-    assert!(rt.find("voice/media").is_some());
-    assert!(rt.find("voice/video/u1").is_some());
-    assert!(rt.find("voice/watching/u1").is_some());
-    assert!(rt.find("voice/stop-watch/u1").is_some());
-    // u1 is already being watched, so Watch only appears on u2.
-    assert!(rt.find("voice/watch/u1").is_none());
-    assert!(rt.find("voice/watch/u2").is_some());
-    assert!(rt.find("stage/more").is_some());
-    assert!(rt.find("stage/leave").is_some());
+    rt
 }
 
 #[test]
