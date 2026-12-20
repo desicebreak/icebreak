@@ -151,6 +151,7 @@ fn find(host: &cpal::Host, id: Option<&str>, output: bool) -> Result<Device> {
 /// The device a stream for `id` would open on now, which changes when the
 /// default does: cpal's streams stay on the device they opened on. Empty
 /// when there is none.
+#[cfg(any(feature = "discord", test))]
 pub fn endpoint(id: Option<&str>, output: bool) -> String {
     device(id, output)
         .ok()
