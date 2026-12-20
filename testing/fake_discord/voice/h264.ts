@@ -73,7 +73,7 @@ async function decodeKeyframe(stream: Decoded, annexB: Buffer) {
   // P6, width, height and 255, each after whitespace, then RGB bytes.
   const header = /^P6\s+(\d+)\s+(\d+)\s+255\s/.exec(new TextDecoder().decode(new Uint8Array(ppm, 0, Math.min(ppm.byteLength, 32))));
   if (status !== 0 || !header) {
-    stream.decodeError = errors.trim() || `ffmpeg exited with `;
+    stream.decodeError = errors.trim() || `ffmpeg exited with ${status}`;
     return;
   }
   const [width, height] = [Number(header[1]), Number(header[2])];
