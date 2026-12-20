@@ -511,3 +511,6 @@ mod tests {
         assert_eq!(server_initials(""), "?");
     }
 }
+
+/// The rail's width, which the compact layout's channel list shares Home with.
+pub const WIDTH: f32 = 72.0;

@@ -6,13 +6,13 @@ use rune::TextEdit;
 #[derive(Default)]
 pub struct Ui {
     /// The tab Themes shows.
-    pub tab: crate::view::settings::Tab,
+    pub tab: crate::ui::settings::Tab,
     /// The themes Settings read: the person's own and those installed.
-    pub shelf: crate::view::settings::Shelf,
+    pub shelf: crate::ui::settings::Shelf,
     /// The colour editor, while a theme is edited.
-    pub editor: Option<crate::view::settings::Editor>,
+    pub editor: Option<crate::ui::settings::Editor>,
     /// An installed theme shown for a while, and the seconds last shown.
-    pub trial: Option<crate::view::settings::Trial>,
+    pub trial: Option<crate::ui::settings::Trial>,
     pub trial_shown: Option<u64>,
     /// How the last import, export or copy went, and whether it failed.
     pub note: Option<(String, bool)>,

@@ -1,6 +1,6 @@
 //! State the window keeps between frames for `area/menus`.
 
-use crate::view::menu;
+use crate::ui::menu;
 
 /// What this area keeps between frames.
 #[derive(Default)]

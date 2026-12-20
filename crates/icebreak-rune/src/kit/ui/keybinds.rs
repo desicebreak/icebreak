@@ -1,5 +1,6 @@
 //! State the window keeps between frames for `keybinds`, `keybinds/record`.
 
+use icebreak_core::keybinds::Action;
 use icebreak_core::keybinds::Recorder;
 use icebreak_core::keybinds::Status;
 use icebreak_core::keybinds::TALK_SHORTCUT;
@@ -50,4 +51,13 @@ impl Recording {
     pub fn shown(&self) -> String {
         self.recorder.shown()
     }
+}
+
+/// What the watcher tells, from its own threads.
+#[derive(Clone, Debug)]
+pub enum Told {
+    /// Where the keybinds work, and what the desktop gave each.
+    Status(Status),
+    /// A toggling keybind was pressed.
+    Toggled(Action),
 }

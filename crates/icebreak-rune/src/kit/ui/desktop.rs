@@ -16,7 +16,7 @@ use std::sync::Arc;
 pub struct Around {
     pub desktop: Arc<dyn Desktop>,
     /// What waits for the microphone's permission.
-    pub permissions: crate::permissions::Waiting,
+    pub permissions: crate::ui::permissions::Waiting,
     /// Opens, brings forward and closes the window from any thread; none
     /// in the tests, which have no window.
     pub handle: Option<AppHandle<Window>>,

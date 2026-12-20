@@ -7,7 +7,7 @@
 use icebreak_core::application::Action;
 use rune::{Align, Color, El, TextEdit, col, el, row, text, text_input};
 
-use crate::view::server_settings::Drop;
+use crate::ui::server_settings::Drop;
 
 /// What a control sends: built again each press, as `Action` isn't `Clone`.
 pub type Press = std::rc::Rc<dyn Fn() -> Action>;

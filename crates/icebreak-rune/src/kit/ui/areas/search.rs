@@ -1,6 +1,6 @@
 //! State the window keeps between frames for `area/search`.
 
-use crate::view::search_filters;
+use crate::ui::search_filters;
 use icebreak_core::chat::SearchSort;
 use rune::TextEdit;
 use std::collections::HashMap;

@@ -20,9 +20,9 @@ pub struct Ui {
     /// the Unreads tab until Discord's mark moves.
     pub read: std::collections::HashMap<String, Option<String>>,
     /// A server tag whose card shows.
-    pub tag: Option<crate::view::chrome::tag_card::Shown>,
+    pub tag: Option<crate::ui::chrome::Shown>,
     /// The composer's `:name` word and the emoji it suggests.
-    pub emoji: crate::view::chrome::emoji_suggest::Suggest,
+    pub emoji: crate::ui::chrome::Suggest,
     /// The link dialogs' server list and the address last copied.
-    pub link: crate::view::link_dialogs::LinkUi,
+    pub link: crate::ui::link_dialogs::LinkUi,
 }

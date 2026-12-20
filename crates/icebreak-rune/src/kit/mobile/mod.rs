@@ -47,7 +47,7 @@ pub fn note(w: &Window, cx: &Cx<Window>) {
 
 /// The rail's width, which the channel list shares Home with.
 pub fn rail_width() -> f32 {
-    super::rail::WIDTH
+    crate::rail::WIDTH
 }
 
 /// True on the compact layout's Home page.

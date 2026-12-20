@@ -32,7 +32,7 @@ use rune::{El, ScrollSpec, Tx, col, el, row, text};
 pub use catalog::Key;
 pub use catalog::Tab;
 pub use games::GamesUi;
-pub(crate) use picking::{Purpose as PickPurpose, SettingsAsk, show as show_dialog};
+pub(crate) use picking::Purpose as PickPurpose;
 pub use sounds::SoundsUi;
 pub(crate) use sounds::apply_rings;
 #[cfg(test)]

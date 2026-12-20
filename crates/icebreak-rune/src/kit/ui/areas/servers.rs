@@ -12,7 +12,7 @@ pub struct Ui {
     /// The message the picker is choosing a reaction for (a forum post's).
     pub react_item: Option<String>,
     /// Sign-in: Matrix's fields, and whether Discord's token field is open.
-    pub matrix: crate::view::signin_matrix::Fields,
+    pub matrix: crate::ui::signin_matrix::Fields,
     pub token_open: bool,
     pub invite_open: bool,
     /// The tags picked in the thread-tags dialog, while it's open.

@@ -13,16 +13,8 @@ use icebreak_core::i18n::{later, tr};
 
 use super::Section;
 pub use crate::ui::settings::Card;
+pub use crate::ui::settings::Tab;
 
-/// Themes' tabs, which a [`Place`] can open.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Tab {
-    #[default]
-    Installed,
-    Marketplace,
-    AddFromUrl,
-    Create,
-}
 
 /// The settings on `card`, in their order.
 pub fn keys(card: Card) -> impl Iterator<Item = Key> {

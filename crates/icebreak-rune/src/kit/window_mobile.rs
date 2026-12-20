@@ -15,7 +15,7 @@
 use icebreak_core::application::Action;
 use rune::{BackGestureEvent, El, Tx};
 
-use super::Window;
+use crate::window::Window;
 pub use crate::ui::mobile::Layout;
 pub use crate::ui::mobile::Mobile;
 pub use crate::ui::mobile::Pane;

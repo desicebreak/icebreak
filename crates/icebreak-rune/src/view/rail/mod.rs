@@ -22,7 +22,7 @@ use crate::{
     window::Window,
 };
 
-pub const WIDTH: f32 = 72.0;
+pub use crate::kit::rail::WIDTH;
 const ICON: f32 = 48.0;
 
 pub fn view(w: &Window) -> El {

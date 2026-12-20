@@ -531,3 +531,73 @@ pub fn palette_of(
     }
     Ok((colours, resolved.window))
 }
+
+/// Themes' tabs, which a [`Place`] can open.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Tab {
+    #[default]
+    Installed,
+    Marketplace,
+    AddFromUrl,
+    Create,
+}
+
+/// What a page asked a file for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Purpose {
+    /// Game Activity: a game's executable.
+    Game,
+    /// Game Activity: a program never shown as a game.
+    NeverGame,
+    /// Appearance: a theme file to import.
+    ThemeImport,
+    /// Themes' editor: where to save the theme as a file.
+    ThemeExport,
+    /// Appearance: font files to draw the window in.
+    Fonts,
+    /// Window: a picture for the app's icon, or the tray's when false.
+    Icon(bool),
+}
+
+/// A name and the extensions it takes, for a dialog's filter.
+pub type Filters = Vec<(&'static str, &'static [&'static str])>;
+
+/// A dialog a Settings page asked for.
+pub struct SettingsAsk {
+    /// Takes the files chosen, once each has a path: Settings' own.
+    pub picked: fn(&mut Window, Purpose, &[std::path::PathBuf]),
+    pub purpose: Purpose,
+    pub title: &'static str,
+    pub filters: Filters,
+    /// Open more than one file.
+    pub many: bool,
+    /// Ask where to save, suggesting this name.
+    pub save: Option<String>,
+}
+
+/// The colours theme `id` shows, from the built-in, the person's own or an
+/// installed package; none for one that's gone.
+pub fn colours(id: &str, custom: &[Custom], packaged: &[Packaged]) -> Option<palette::Theme> {
+    if let Some((_, theme, _)) = palette::lookup(id, custom) {
+        return Some(theme);
+    }
+    packaged
+        .iter()
+        .find(|package| package.id == id)
+        .map(|package| package.palette)
+}
+
+
+/// The window's look as it starts: the theme `layout.toml` chose, read
+/// from disk only when it's an installed package.
+pub fn theme_look(prefs: &Prefs, root: &Path) -> Look {
+    let Some(id) = prefs.theme.as_deref() else {
+        return Look::from_id(None).1;
+    };
+    let custom = custom_of(prefs);
+    if let Some((_, theme, _)) = palette::lookup(id, &custom) {
+        return Look::of(&theme);
+    }
+    let (packaged, _) = installed(prefs, root);
+    colours(id, &custom, &packaged).map_or_else(|| Look::from_id(None).1, |theme| Look::of(&theme))
+}

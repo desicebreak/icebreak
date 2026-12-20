@@ -18,7 +18,7 @@ use icebreak_core::{
 use rune::Waker;
 use tokio::sync::mpsc::UnboundedReceiver;
 
-use crate::view::uploads::Place as UploadPlace;
+use crate::uploads::Place as UploadPlace;
 
 /// The most events one batch carries, so a burst at sign-in still lets the
 /// window draw between batches.
@@ -56,7 +56,7 @@ pub enum Inbound {
     /// Files chosen in the system's file dialog for a bot form's file upload.
     ModalFiles(usize, Vec<PathBuf>),
     /// Files a Settings page's dialog opened, by what it asked them for.
-    SettingsFiles(crate::view::settings::PickPurpose, Vec<PathBuf>),
+    SettingsFiles(crate::ui::settings::Purpose, Vec<PathBuf>),
     /// A picture ready for the clipboard, as the PNG that Copy puts there.
     CopyPicture(rune::ClipboardImage),
     /// A staged image's thumbnail preview finished decoding.
@@ -72,7 +72,7 @@ pub enum Inbound {
     /// start of Icebreak.
     Heard(Heard),
     /// What the keybinds' watcher told, by the watch's count.
-    Keybind(u64, crate::keybinds::Told),
+    Keybind(u64, crate::ui::keybinds::Told),
     /// A command line from `ICEBREAK_UI_TEST_CONTROL` on the isolated test display.
     Control(String),
     #[cfg(feature = "plugins")]

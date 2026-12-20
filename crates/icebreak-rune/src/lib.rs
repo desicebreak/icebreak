@@ -21,7 +21,6 @@ mod keybinds;
 mod kit;
 mod legacy;
 mod native;
-mod permissions;
 mod plugins;
 mod shell;
 mod shortcuts;
@@ -29,7 +28,6 @@ mod system_clock;
 mod theme_art;
 pub mod theme_cli;
 mod theme_run;
-mod titlebar;
 #[cfg_attr(desktop, path = "tray.rs")]
 #[cfg_attr(not(desktop), path = "tray_unsupported.rs")]
 mod tray;
@@ -42,11 +40,13 @@ mod tests;
 
 // What the areas share lives in `kit/` (the `icebreak-rune-kit` crate once it is cut);
 // each module keeps the path it had.
+#[allow(unused_imports, reason = "kit's modules by the names the rest of the crate has always used")]
 pub(crate) use kit::{
     activation, appearance, apply, client, clipboard, code, control_file, custom_sounds, dialogs,
     fonts, form, idle, link_tip, links, lists, look, markdown, message_table, notify, pictures,
-    placement, prefs, pump, rail, rich_text, see_through, sidebar_rows, staging, ui, voice_prefs,
-    widgets, zoom,
+    mobile, permissions, placement, prefs, profile_kit, profile_look, pump, qr, rail, rich_text,
+    see_through,
+    sidebar_rows, staging, titlebar, ui, uploads, voice_prefs, widgets, zoom,
 };
 
 use std::{path::PathBuf, sync::Arc};

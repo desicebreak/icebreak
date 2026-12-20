@@ -23,15 +23,8 @@ pub use record::recorded_key;
 
 pub use crate::ui::keybinds::Keybinds;
 use crate::{pump::Inbound, window::Window};
+pub use crate::ui::keybinds::Told;
 
-/// What the watcher tells, from its own threads.
-#[derive(Clone, Debug)]
-pub enum Told {
-    /// Where the keybinds work, and what the desktop gave each.
-    Status(Status),
-    /// A toggling keybind was pressed.
-    Toggled(Action),
-}
 
 impl Window {
     /// Watches the keybinds as `layout.toml` has them now, if they changed:

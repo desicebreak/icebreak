@@ -4,7 +4,7 @@
 
 use icebreak_core::{
     application::{AppState, ProfileView, Relation},
-    chat::{Profile, Wishlist},
+    chat::{Profile, Wishlist, WishlistItem},
     i18n::{self, tr},
 };
 
@@ -260,4 +260,24 @@ mod tests {
         assert!(friend_found("an", "Anna"));
         assert!(!friend_found("zz", "Anna"));
     }
+}
+
+/// The addresses of the pictures the tabs show: the board's games, the
+/// wishlist's items and what was done lately.
+pub fn pictures(profile: &Profile) -> impl Iterator<Item = &str> {
+    let wishlist: &[WishlistItem] = match &profile.wishlist {
+        icebreak_core::chat::Wishlist::Loaded(items) => items,
+        _ => &[],
+    };
+    profile
+        .widgets
+        .iter()
+        .flat_map(|widget| widget.games.iter().filter_map(|game| game.icon.as_deref()))
+        .chain(wishlist.iter().filter_map(|item| item.picture.as_deref()))
+        .chain(
+            profile
+                .recent
+                .iter()
+                .filter_map(|entry| entry.picture.as_deref()),
+        )
 }

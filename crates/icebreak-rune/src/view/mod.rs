@@ -45,7 +45,6 @@ pub(crate) mod message_keys;
 pub(crate) mod message_menu;
 mod message_quick;
 pub(crate) mod mfa;
-pub(crate) mod mobile;
 pub(crate) mod name_style;
 mod new_dm;
 mod new_thread;
@@ -89,7 +88,7 @@ mod voice_message;
 
 // Shared modules now in `kit/`, at the paths the views use.
 pub(crate) use crate::kit::{
-    code, link_tip, markdown, profile_kit, profile_look, qr, uploads, widgets as kit,
+    code, link_tip, markdown, mobile, profile_kit, profile_look, qr, uploads, widgets as kit,
 };
 
 use icebreak_core::application::{DmScreen, Navigation};

@@ -1,6 +1,6 @@
 //! State the window keeps between frames for `view/profile_full`.
 
-use crate::view::profile_look::Tab;
+use crate::profile_look::Tab;
 use rune::TextEdit;
 use std::collections::HashSet;
 

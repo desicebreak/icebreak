@@ -7,7 +7,7 @@
 #[cfg(feature = "plugins")]
 pub(crate) mod column;
 #[cfg(feature = "plugins")]
-pub(crate) mod files;
+pub(crate) use crate::kit::plugin_files as files;
 #[cfg(feature = "plugins")]
 pub(crate) mod fold;
 #[cfg(feature = "plugins")]

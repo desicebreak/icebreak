@@ -64,7 +64,7 @@ pub struct EditorUi {
     pub style_code: TextEdit,
     pub tab: Tab,
     /// The tab under the card: Board, Activity or Wishlist.
-    pub tab_page: crate::view::profile_look::Tab,
+    pub tab_page: crate::profile_look::Tab,
     /// The board's widgets showing all their games.
     pub expanded: std::collections::HashSet<usize>,
     /// The server list's choices are open on the Servers tab.
@@ -95,7 +95,7 @@ impl Default for EditorUi {
             tag_query: TextEdit::default(),
             style_code: TextEdit::default(),
             tab: Tab::Main,
-            tab_page: crate::view::profile_look::Tab::Activity,
+            tab_page: crate::profile_look::Tab::Activity,
             expanded: std::collections::HashSet::new(),
             choosing: false,
             here: false,

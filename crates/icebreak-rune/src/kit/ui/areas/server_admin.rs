@@ -9,7 +9,7 @@ pub struct Ui {
     /// The DM list's filter, which goes when the rail goes elsewhere.
     pub filter: TextEdit,
     /// A channel or category being dragged in the sidebar.
-    pub arranging: Option<crate::view::arrange::Arranging>,
+    pub arranging: Option<crate::ui::arrange::Arranging>,
     pub filtered_in: Option<Navigation>,
     /// The servers whose list shows all their voice channels, by id.
     pub voice_all: HashSet<String>,
@@ -26,7 +26,7 @@ pub struct Ui {
     pub answers: Vec<TextEdit>,
     pub answers_told: Vec<String>,
     /// Peeking at a room with Alt held.
-    pub peek: crate::view::peek::Peeking,
+    pub peek: crate::ui::peek::Peeking,
     pub mfa_wait: Option<(u64, f64)>,
 }
 

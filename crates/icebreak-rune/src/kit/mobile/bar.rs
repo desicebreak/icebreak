@@ -74,5 +74,5 @@ pub fn panel_bar(w: &Window) -> El {
                 .items_center()
                 .child(back(w, "mobile/back")),
         )
-        .child(super::super::kit::line(&w.look))
+        .child(crate::widgets::line(&w.look))
 }

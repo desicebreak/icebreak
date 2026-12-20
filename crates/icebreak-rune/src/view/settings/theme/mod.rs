@@ -27,34 +27,10 @@ pub use crate::ui::settings::Packaged;
 pub use crate::ui::settings::Shelf;
 pub use crate::ui::settings::custom_of;
 pub use crate::ui::settings::installed;
+pub use crate::ui::settings::theme_look as look;
+use crate::ui::settings::colours;
 pub use crate::ui::settings::palette_of;
 use crate::{look::Look, prefs::Prefs, window::Window};
-
-/// The colours theme `id` shows, from the built-in, the person's own or an
-/// installed package; none for one that's gone.
-fn colours(id: &str, custom: &[Custom], packaged: &[Packaged]) -> Option<palette::Theme> {
-    if let Some((_, theme, _)) = palette::lookup(id, custom) {
-        return Some(theme);
-    }
-    packaged
-        .iter()
-        .find(|package| package.id == id)
-        .map(|package| package.palette)
-}
-
-/// The window's look as it starts: the theme `layout.toml` chose, read
-/// from disk only when it's an installed package.
-pub(crate) fn look(prefs: &Prefs, root: &Path) -> Look {
-    let Some(id) = prefs.theme.as_deref() else {
-        return Look::from_id(None).1;
-    };
-    let custom = custom_of(prefs);
-    if let Some((_, theme, _)) = palette::lookup(id, &custom) {
-        return Look::of(&theme);
-    }
-    let (packaged, _) = installed(prefs, root);
-    colours(id, &custom, &packaged).map_or_else(|| Look::from_id(None).1, |theme| Look::of(&theme))
-}
 
 /// The theme shown, by id: the default while none is chosen.
 pub(super) fn chosen_id(w: &Window) -> &str {

@@ -20,14 +20,15 @@ use rune::{FileDialogOptions, FileHandle, FileHandleResult, FileHandlesResult, T
 use crate::{
     pump::{DialogIcon, Inbound},
     staging::Staging,
-    view::uploads::Place,
+    ui::settings::SettingsAsk,
+    uploads::Place,
     window::Window,
 };
 
 const PICTURES: &[&str] = &["png", "jpg", "jpeg", "gif", "webp"];
 
 /// A dialog a view or a plugin asked for.
-pub(crate) enum Ask {
+pub enum Ask {
     /// One of a server's pictures.
     Picture(ServerPicture),
     /// The icon of a server being made or a group being edited.
@@ -51,7 +52,7 @@ pub(crate) enum Ask {
     /// Files for a bot form's file upload, by the form field's index.
     ModalFiles(usize),
     /// A file for a Settings page: a game, a theme, fonts, an icon.
-    Settings(crate::view::settings::SettingsAsk),
+    Settings(SettingsAsk),
     #[cfg(feature = "plugins")]
     PluginSave(icebreak_core::application::plugins::SaveAsk),
     #[cfg(feature = "plugins")]
@@ -145,7 +146,7 @@ impl Ask {
                     w.picked_many(result, move |files| Inbound::ModalFiles(index, files));
                 });
             }
-            Ask::Settings(ask) => crate::view::settings::show_dialog(ask, tx),
+            Ask::Settings(ask) => show_settings(ask, tx),
             Ask::CommandFile(index) => {
                 tx.pick_file(
                     options(tr("Choose a file")),
@@ -315,6 +316,47 @@ impl Window {
             if let Some(inbound) = then(results) {
                 send(inbound);
             }
+        });
+    }
+}
+
+/// Shows the dialog asked for, with the `Tx` the window's `poll` has.
+pub fn show_settings(ask: SettingsAsk, tx: &mut Tx) {
+    let SettingsAsk {
+        purpose,
+        title,
+        filters,
+        many,
+        save,
+        picked,
+    } = ask;
+    let mut options = options(title);
+    for (name, extensions) in filters {
+        options = options.filter(name, extensions);
+    }
+    let found = move |paths: Vec<PathBuf>| Inbound::SettingsFiles(purpose, paths);
+    if let Some(name) = save {
+        options.file_name = Some(name);
+        tx.pick_save_file(options, move |w: &mut Window, result, _| {
+            w.answered();
+            match result {
+                Ok(Some(handle)) => match handle.path() {
+                    Some(path) => picked(w, purpose, &[path.to_owned()]),
+                    None => {
+                        tracing::warn!(name = handle.name(), "saving needs a place with a path");
+                    }
+                },
+                Ok(None) => {}
+                Err(error) => tracing::warn!(%error, "could not show the save dialog"),
+            }
+        });
+    } else if many {
+        tx.pick_files(options, move |w: &mut Window, result, _| {
+            w.picked_many(result, found);
+        });
+    } else {
+        tx.pick_file(options, move |w: &mut Window, result, _| {
+            w.picked_one(result, move |path| found(vec![path]));
         });
     }
 }

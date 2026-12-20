@@ -5,7 +5,6 @@ use crate::ui::call::Focus;
 use crate::ui::call::Popup;
 use crate::ui::call::Share;
 use crate::ui::call::Size;
-use crate::view::call::popups::person;
 use icebreak_core::meter::InputMeter;
 use icebreak_core::noise::Suppressor;
 use icebreak_core::ring::Ringer;
@@ -27,7 +26,7 @@ pub struct Ui {
     /// The share menu's choices, once its sources are listed.
     pub share: Option<Share>,
     /// Someone's volume menu, from a right click on them.
-    pub person: Option<person::Menu>,
+    pub person: Option<crate::ui::call::Menu>,
     /// The DM call whose region picker is open.
     pub region_picker: Option<String>,
     /// Since when the call has been connected, by its room.

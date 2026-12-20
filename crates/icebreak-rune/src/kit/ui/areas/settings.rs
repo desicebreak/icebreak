@@ -31,9 +31,9 @@ pub struct Ui {
     /// Advanced: the log as last read, or why it couldn't be.
     pub logs: Option<Result<String, String>>,
     /// Game Activity's editors and what they last said.
-    pub games: crate::view::settings::GamesUi,
+    pub games: crate::ui::settings::GamesUi,
     /// The Sounds page's call tone preview and entrance sound chooser.
-    pub sounds: crate::view::settings::SoundsUi,
+    pub sounds: crate::ui::settings::SoundsUi,
     /// The Discord page's lists of accounts, opened past their first few.
     pub blocked_open: bool,
     pub ignored_open: bool,

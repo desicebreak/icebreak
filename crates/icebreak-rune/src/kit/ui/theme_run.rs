@@ -134,7 +134,7 @@ pub fn theme(folder: &Path) -> Result<Theme, String> {
         ));
     }
     let package = report.package.expect("a passed check has its package");
-    crate::view::settings::palette_of(&package, &Choices::default())
+    crate::ui::settings::palette_of(&package, &Choices::default())
         .map(|(theme, _)| theme)
         .map_err(|error| format!("--theme-dev: {}: {error}", folder.display()))
 }
