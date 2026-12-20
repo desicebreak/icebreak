@@ -285,6 +285,22 @@ Discord. Screenshots go to `.local/ui-session/shots/`, and `scripts/ui-session
 --help` lists every option and command. `start --tray` adds a stand-in tray on
 the session's bus; see [the tray](tray.md#testing).
 
+`start --matrix` builds with Matrix and signs in to the local stack
+(`scripts/test-stack up`) as a disposable account, Alice, which Icebreak's
+`--voice-demo` makes with Bob, a Space ("Icebreak voice test") and its voice
+room Lounge; `--matrix rust-webrtc` puts calls on the pure-Rust engine
+([its doc](matrix/rust-webrtc.md)). The accounts are made with no session
+bus, so their credentials go to a private file in the session's data folder,
+never to the desktop's keyring. A call on the engine, for example:
+
+```sh
+scripts/ui-session start --matrix rust-webrtc
+scripts/ui-session do 'click 36 101' 'click 141 99' 'sleep 3' 'click 141 99' 'shot call'
+```
+
+Run it outside `nix develop`, whose temporary folder makes Weston's socket
+path too long.
+
 For demo footage, the session records its display at 60 frames a second:
 
 ```sh

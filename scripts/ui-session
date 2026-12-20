@@ -2,6 +2,7 @@
 """Run Icebreak on a private Weston display and drive it, for screenshots and UI checks.
 
   scripts/ui-session start [--discord [--fake-args '--servers 3 --dms 50']]
+                           [--matrix [libwebrtc|rust-webrtc]]
                            [--size 1120x760] [--renderer software|gpu] [--tray]
                            [--cursor [SIZE]] [--desktop] [--profile fast|measure]
                            [--refresh 60]
@@ -16,7 +17,14 @@
 
 start builds Icebreak with the `fast` profile and runs a copy of it, so later
 builds don't disturb it: with --discord against testing/fake_discord.ts, which
-it starts on a free port, and otherwise with --preview.
+it starts on a free port; with --matrix signed in to the local Matrix stack
+(scripts/test-stack up) as a disposable account; and otherwise with --preview.
+--matrix builds with Matrix, its calls on libwebrtc or, with rust-webrtc, on the
+pure-Rust engine (docs/matrix/rust-webrtc.md). Icebreak's own --voice-demo makes
+the accounts, Alice and Bob, with a Space, "Icebreak voice test", holding a text
+room and the voice room Lounge; the session signs in as Alice. It runs with no
+session bus, so the credentials go to a private file in the session's data
+folder and never reach the desktop's keyring.
 --profile measure builds with the `measure` profile instead, the one
 measurements of memory and CPU are taken with. relaunch keeps the profile.
 The display is the window's size, so coordinates are window coordinates (but see --desktop).
@@ -125,11 +133,16 @@ def tail(path, lines=20):
         print('\n'.join(path.read_text(errors='replace').splitlines()[-lines:]), file=sys.stderr)
 
 
-def build(profile, icebreak=True, tray=False, record=False):
+# Icebreak's features for each --matrix.
+MATRIX_FEATURES = {'libwebrtc': 'icebreak/matrix', 'rust-webrtc': 'icebreak/matrix-rust-webrtc'}
+
+
+def build(profile, icebreak=True, tray=False, record=False, matrix=None):
     # The hosts are a package of their own (testing/hosts), so this builds
     # the same icebreak as a plain cargo build and scripts/check do.
     hosts = [*(['--bin', 'tray_host'] if tray else []), *(['--bin', 'record_host'] if record else [])]
     targets = [*(['-p', 'icebreak', '--bin', 'icebreak'] if icebreak else []),
+               *(['--features', MATRIX_FEATURES[matrix]] if icebreak and matrix else []),
                *(['-p', 'icebreak-test-hosts', *hosts] if hosts else [])]
     command = ['nix', 'develop', 'path:./nix', '--command', 'cargo', 'build', '--locked', '--profile', profile,
                *targets]
@@ -147,6 +160,22 @@ def build(profile, icebreak=True, tray=False, record=False):
         copy = STATE / f'{name}.new'
         shutil.copy2(ROOT / path, copy)
         os.replace(copy, STATE / name)
+
+
+def matrix_account():
+    """Makes the voice demo's accounts on the local stack and moves Alice's
+    session to the data folder Icebreak runs on. A session bus that isn't
+    there keeps the credentials out of the desktop's keyring: Icebreak keeps
+    them in a private file beside the session instead."""
+    environment = dict(os.environ, DBUS_SESSION_BUS_ADDRESS='unix:path=/nonexistent/icebreak-ui-session-bus')
+    made = subprocess.run([str(STATE / 'icebreak'), '--voice-demo'], cwd=STATE, env=environment,
+                          capture_output=True, text=True, timeout=120)
+    for line in made.stdout.splitlines():
+        if '--data-dir' in line and line.rstrip().endswith('/alice'):
+            os.replace(STATE / line.split('--data-dir', 1)[1].strip(), STATE / 'data')
+            return
+    print(made.stderr[-2000:], file=sys.stderr)
+    raise SystemExit('The Matrix accounts could not be made; is scripts/test-stack up running?')
 
 
 def send(commands, timeout=60):
@@ -207,7 +236,7 @@ def start(args):
     if args.bin:
         shutil.copy2(args.bin, STATE / 'icebreak')
     if not (args.bin or args.no_build):
-        build(args.profile, tray=args.tray, record=True)
+        build(args.profile, tray=args.tray, record=True, matrix=args.matrix)
     else:
         tray = args.tray and not (args.no_build and (STATE / 'tray-host').exists())
         record = not (args.no_build and (STATE / 'record-host').exists())
@@ -216,9 +245,11 @@ def start(args):
     if not (STATE / 'icebreak').exists():
         raise SystemExit('No Icebreak binary yet; start without --no-build.')
     icebreak_args = args.icebreak_args[1:] if args.icebreak_args[:1] == ['--'] else args.icebreak_args
-    if not args.discord and '--preview' not in icebreak_args:
+    if args.matrix:
+        matrix_account()
+    elif not args.discord and '--preview' not in icebreak_args:
         icebreak_args = ['--preview', *icebreak_args]
-    SETTINGS.write_text(json.dumps({'discord': args.discord, 'profile': args.profile,
+    SETTINGS.write_text(json.dumps({'discord': args.discord, 'matrix': args.matrix, 'profile': args.profile,
                                     'build': not (args.bin or args.no_build)}))
     driver = ['python3', 'testing/ui_session.py', '--state', str(STATE), '--bin', str(STATE / 'icebreak'),
               '--size', args.size, '--renderer', args.renderer,
@@ -252,7 +283,7 @@ def relaunch():
         raise SystemExit('No UI session is running.')
     settings = json.loads(SETTINGS.read_text())
     if settings['build']:
-        build(settings.get('profile', 'fast'))
+        build(settings.get('profile', 'fast'), matrix=settings.get('matrix'))
     extra = args.icebreak_args[1:] if args.icebreak_args[:1] == ['--'] else args.icebreak_args
     send([' '.join(['relaunch', *extra])])
 
@@ -280,6 +311,8 @@ actions = parser.add_subparsers(dest='action', required=True)
 starting = actions.add_parser('start')
 starting.add_argument('--discord', action='store_true', help='run against the fake Discord, not the preview')
 starting.add_argument('--fake-args', default='', help="arguments for testing/fake_discord.ts, such as '--dms 50'")
+starting.add_argument('--matrix', nargs='?', const='libwebrtc', choices=sorted(MATRIX_FEATURES),
+                      help='sign in to the local Matrix stack as a disposable account; see above')
 starting.add_argument('--size', default='1120x760')
 starting.add_argument('--renderer', choices=['software', 'gpu'], default='software')
 starting.add_argument('--profile', choices=['fast', 'measure'], default='fast',
