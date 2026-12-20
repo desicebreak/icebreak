@@ -1,7 +1,7 @@
 //! The operating system's preferred time format, read once per process, for
 //! Settings' Auto time format.
 
-pub(crate) fn twelve_hour() -> bool {
+pub fn twelve_hour() -> bool {
     // Tests see a 24-hour system whatever the host's locale.
     if cfg!(test) {
         return false;

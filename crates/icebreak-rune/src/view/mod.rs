@@ -27,7 +27,6 @@ pub(crate) mod chrome;
 pub(crate) mod commands;
 pub(crate) mod composer_tools;
 mod conversation;
-pub(crate) mod device_menu;
 pub(crate) mod discover;
 mod embed;
 mod fold;
@@ -38,10 +37,8 @@ pub(crate) mod friends_extra;
 pub(crate) mod header;
 pub(crate) mod header_popovers;
 pub(crate) mod inbox;
-pub(crate) mod info_cards;
 mod interaction_modals;
 pub(crate) mod interactions;
-mod leave_ask;
 pub(crate) mod link_dialogs;
 pub(crate) mod media_menu;
 pub(crate) mod members;
@@ -61,7 +58,6 @@ pub(crate) mod peek;
 pub(crate) mod person_dialog;
 pub(crate) mod picker;
 pub(crate) mod playback;
-mod poll;
 pub(crate) mod profile;
 pub(crate) mod profile_actions;
 pub(crate) mod profile_editor;
@@ -76,17 +72,14 @@ pub(crate) mod server_dialogs;
 pub(crate) mod server_settings;
 pub(crate) mod servers;
 pub(crate) mod settings;
-mod sheet;
 mod sidebar_top;
 pub(crate) mod signin;
 mod signin_compact;
 pub(crate) mod signin_matrix;
 pub(crate) mod status;
 pub(crate) mod switcher;
-pub(crate) mod threads;
 mod timeline;
 mod timeline_edges;
-pub(crate) mod times;
 mod title_bar;
 mod viewer;
 pub(crate) mod viewer_zoom;
@@ -95,7 +88,8 @@ mod voice_message;
 
 // Shared modules now in `kit/`, at the paths the views use.
 pub(crate) use icebreak_rune_kit::{
-    code, link_tip, markdown, mobile, profile_kit, profile_look, uploads, widgets as kit,
+    code, device_menu, info_cards, leave_ask, link_tip, markdown, mobile, poll, profile_kit,
+    profile_look, sheet, threads, times, uploads, widgets as kit,
 };
 
 use icebreak_core::application::{DmScreen, Navigation};

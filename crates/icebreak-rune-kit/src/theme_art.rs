@@ -76,7 +76,7 @@ fn read(root: &std::path::Path, id: &str, choices: &Choices) -> Art {
     art
 }
 
-pub(crate) trait WindowThemeArt {
+pub trait WindowThemeArt {
     /// Reads the applied theme's pictures again when the theme or its
     /// options changed; true then.
     fn sync_art(&mut self) -> bool;

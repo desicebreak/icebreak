@@ -13,7 +13,7 @@ use icebreak_core::{
 };
 use rune::{El, col, el, row, text};
 
-use super::kit::{Kind, small_button};
+use crate::widgets::{Kind, small_button};
 use crate::{look::type_, window::Window};
 
 fn results_key(item: &str) -> String {

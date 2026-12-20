@@ -4,7 +4,7 @@
 use icebreak_core::i18n::tr;
 use rune::{El, col, el, row, text};
 
-use super::kit::{Kind, button};
+use crate::widgets::{Kind, button};
 use crate::{
     look::{rgb, type_},
     window::Window,

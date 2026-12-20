@@ -4,7 +4,7 @@ use icebreak_core::i18n::{self, tr};
 
 /// How long ago `at_ms` was at `now_ms`: seconds, minutes, hours or days,
 /// then `>30d ago` and `>1y ago`.
-pub(crate) fn ago(at_ms: u64, now_ms: u64) -> String {
+pub fn ago(at_ms: u64, now_ms: u64) -> String {
     let seconds = now_ms.saturating_sub(at_ms) / 1000;
     match seconds {
         seconds if seconds < 60 => i18n::fill(tr("{}s ago"), &[&seconds]),

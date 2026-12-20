@@ -6,7 +6,7 @@ use rune::TextEdit;
 
 use crate::window::Window;
 
-pub(crate) trait WindowThreads {
+pub trait WindowThreads {
     fn sync_threads(&mut self);
     fn send_aside(&mut self);
 }

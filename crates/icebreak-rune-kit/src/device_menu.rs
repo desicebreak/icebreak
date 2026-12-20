@@ -6,7 +6,7 @@ use rune::{El, ScrollSpec, col, el, row, text};
 
 use crate::{look::type_, window::Window};
 
-pub(crate) trait WindowDeviceMenu {
+pub trait WindowDeviceMenu {
     /// The input or output menu opens, or closes when it's open.
     fn toggle_device_menu(&mut self, input: bool);
 }

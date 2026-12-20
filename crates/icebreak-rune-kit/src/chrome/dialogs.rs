@@ -5,10 +5,10 @@ use icebreak_core::{application::Action, i18n::tr};
 use rune::{El, Span, col, rich, text};
 
 use super::modal;
-use crate::{look::type_, view::kit::Kind, window::Window};
+use crate::{look::type_, widgets::Kind, window::Window};
 
 /// Discord's protip under Delete's question, "delete message" in bold.
-pub(crate) fn delete_tip(w: &Window) -> El {
+pub fn delete_tip(w: &Window) -> El {
     let look = &w.look;
     col()
         .key("delete/tip")
@@ -35,7 +35,7 @@ fn sentence(w: &Window) -> El {
 }
 
 /// The question before removing a message's embeds for everyone.
-pub(crate) fn suppress(w: &Window) -> El {
+pub fn suppress(w: &Window) -> El {
     let panel = modal::panel(
         w,
         "suppress",
@@ -68,7 +68,7 @@ pub(crate) fn suppress(w: &Window) -> El {
 }
 
 /// The × on an embed's card: asks first, unless Shift is held.
-pub(crate) fn suppress_button(w: &Window, item: &str) -> El {
+pub fn suppress_button(w: &Window, item: &str) -> El {
     let look = &w.look;
     let item = item.to_owned();
     rune::row()
@@ -92,7 +92,7 @@ pub(crate) fn suppress_button(w: &Window, item: &str) -> El {
 }
 
 /// What an empty pins list adds: who can pin.
-pub(crate) fn pin_tip(w: &Window) -> El {
+pub fn pin_tip(w: &Window) -> El {
     let look = &w.look;
     col()
         .key("pins/tip")

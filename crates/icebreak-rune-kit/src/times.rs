@@ -6,7 +6,7 @@ use icebreak_core::chat::ChatMessage;
 
 use crate::window::Window;
 
-pub(crate) trait WindowTimes {
+pub trait WindowTimes {
     /// Whether times show on a 12-hour clock: Settings' choice, or the
     /// system's while it's Auto.
     fn twelve_hour(&self) -> bool;
@@ -49,7 +49,7 @@ fn to_next_midnight() -> std::time::Duration {
         .unwrap_or(std::time::Duration::from_secs(3600))
 }
 
-pub(crate) trait WindowTimes2 {
+pub trait WindowTimes2 {
     /// Arms ONE timer to the next midnight while a timeline shows, and says
     /// true on the frame the day has turned, when "Yesterday at" and the
     /// dates move on. A time reads the minute only through its day, so

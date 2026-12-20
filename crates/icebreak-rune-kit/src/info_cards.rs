@@ -10,7 +10,7 @@ use icebreak_core::{
 };
 use rune::{Align, El, ScrollSpec, Side, col, el, row, text};
 
-use super::kit::initials;
+use crate::widgets::initials;
 use crate::{
     look::{rgb, type_},
     window::Window,
@@ -23,7 +23,7 @@ const SERVER_WIDTH: f32 = 300.0;
 const SERVER_BANNER: f32 = 90.0;
 const SERVER_ICON: f32 = 64.0;
 
-pub(crate) trait WindowInfoCards {
+pub trait WindowInfoCards {
     /// A role mention clicked at `at`: its card there.
     #[allow(
         dead_code,

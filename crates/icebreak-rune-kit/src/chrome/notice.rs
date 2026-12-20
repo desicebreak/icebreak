@@ -94,7 +94,7 @@ impl Words {
 }
 
 /// The notice's row, in place of a message's author and body.
-pub(crate) fn view(w: &Window, message: &ChatMessage, notice: &Notice) -> El {
+pub fn view(w: &Window, message: &ChatMessage, notice: &Notice) -> El {
     let look = &w.look;
     let ink = message.color.map_or(look.text, rgb);
     let sender = discord::sender_user(&message.sender).unwrap_or(&message.sender);

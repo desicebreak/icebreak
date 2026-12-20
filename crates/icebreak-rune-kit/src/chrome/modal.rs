@@ -4,12 +4,12 @@ use rune::{El, col, el, row, text};
 
 use crate::{
     look::{rgb, type_},
-    view::kit::{Kind, button},
+    widgets::{Kind, button},
     window::Window,
 };
 
 /// `card` centred over a backdrop that dismisses with `dismiss` when pressed.
-pub(crate) fn backdrop(key: &str, card: El, dismiss: fn(&mut Window)) -> El {
+pub fn backdrop(key: &str, card: El, dismiss: fn(&mut Window)) -> El {
     el().w_full()
         .h_full()
         .absolute(0.0, 0.0)
@@ -25,7 +25,7 @@ pub(crate) fn backdrop(key: &str, card: El, dismiss: fn(&mut Window)) -> El {
 }
 
 /// The dialog's panel: a title, its body and a row of buttons.
-pub(crate) fn panel(w: &Window, key: &str, title: &str, body: Vec<El>, buttons: Vec<El>) -> El {
+pub fn panel(w: &Window, key: &str, title: &str, body: Vec<El>, buttons: Vec<El>) -> El {
     let look = &w.look;
     let mut card = col()
         .key(key.to_owned())
@@ -49,7 +49,7 @@ pub(crate) fn panel(w: &Window, key: &str, title: &str, body: Vec<El>, buttons: 
 }
 
 /// A paragraph of a dialog.
-pub(crate) fn words(w: &Window, words: impl Into<String>) -> El {
+pub fn words(w: &Window, words: impl Into<String>) -> El {
     text(words.into())
         .font(type_::ROW)
         .color(w.look.secondary)
@@ -58,7 +58,7 @@ pub(crate) fn words(w: &Window, words: impl Into<String>) -> El {
 }
 
 /// A confirm dialog's two buttons: Cancel and the action.
-pub(crate) fn choice(
+pub fn choice(
     w: &Window,
     key: &str,
     cancel: fn(&mut Window),

@@ -29,8 +29,6 @@ mod legacy;
 mod plugins;
 mod shell;
 mod shortcuts;
-mod system_clock;
-mod theme_art;
 pub mod theme_cli;
 mod theme_run;
 #[cfg_attr(desktop, path = "tray.rs")]
@@ -59,7 +57,8 @@ pub(crate) use icebreak_rune_kit::{
     activation, appearance, apply, client, clipboard, code, control_file, custom_sounds, dialogs,
     fonts, form, idle, link_tip, links, lists, look, markdown, message_table, mobile, notify,
     permissions, pictures, placement, prefs, profile_kit, profile_look, pump, qr, rail, rich_text,
-    see_through, sidebar_rows, staging, titlebar, ui, uploads, voice_prefs, widgets, zoom,
+    see_through, sidebar_rows, staging, system_clock, theme_art, titlebar, ui, uploads, voice_prefs,
+    widgets, zoom,
 };
 
 use std::{path::PathBuf, sync::Arc};

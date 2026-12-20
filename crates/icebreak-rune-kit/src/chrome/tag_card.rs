@@ -17,7 +17,7 @@ use super::modal;
 pub use crate::ui::chrome::Shown;
 use crate::{
     look::type_,
-    view::kit::{Kind, button, small_button},
+    widgets::{Kind, button, small_button},
     window::Window,
 };
 
@@ -99,7 +99,7 @@ fn card(shown: &Shown, state: &AppState) -> Card {
 
 /// A tag's chip, which opens its server's card when Discord said which
 /// server it's from.
-pub(crate) fn chip(w: &Window, item: &str, tag: &ServerTag) -> El {
+pub fn chip(w: &Window, item: &str, tag: &ServerTag) -> El {
     let look = &w.look;
     let chip = row()
         .px(5.0)
@@ -131,7 +131,7 @@ pub(crate) fn chip(w: &Window, item: &str, tag: &ServerTag) -> El {
         })
 }
 
-pub(crate) fn overlay(w: &Window, shown: &Shown) -> El {
+pub fn overlay(w: &Window, shown: &Shown) -> El {
     let look = &w.look;
     let card = card(shown, w.client.state());
     let mut body = col()
@@ -146,7 +146,7 @@ pub(crate) fn overlay(w: &Window, shown: &Shown) -> El {
         card.icon
             .as_deref()
             .and_then(|url| w.icon(Some(url), 64.0, 18.0))
-            .unwrap_or_else(|| crate::view::kit::initials(look, &card.name, 64.0)),
+            .unwrap_or_else(|| crate::widgets::initials(look, &card.name, 64.0)),
     );
     let mut names = col().grow(1.0).min_w(0.0).gap(4.0);
     if !card.name.is_empty() {
