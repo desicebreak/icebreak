@@ -1,5 +1,5 @@
 //! A/B against libwebrtc's audio processing, through LiveKit's module as
-//! Discord voice used it before sonora (a dev-dependency now). A spoken
+//! Discord voice used it before sonora (a dev-dependency). A spoken
 //! sentence plays on the speakers and comes back into the microphone through
 //! a made-up room; halfway, someone near the microphone speaks over it. Each
 //! canceller is measured on how much echo it takes out while only the far
@@ -8,8 +8,7 @@
 
 use livekit::webrtc::native::apm::AudioProcessingModule;
 
-use super::{Apm, BLOCK};
-use crate::discord_audio::ECHO_DELAY_MS;
+use super::{Apm, BLOCK, ECHO_DELAY_MS};
 
 fn speech(bytes: &[u8]) -> Vec<f32> {
     bytes
@@ -22,13 +21,13 @@ fn speech(bytes: &[u8]) -> Vec<f32> {
 
 fn far() -> Vec<f32> {
     speech(include_bytes!(
-        "../../../../../testing/fixtures/speech/speech-far.s16"
+        "../../../../testing/fixtures/speech/speech-far.s16"
     ))
 }
 
 fn near() -> Vec<f32> {
     speech(include_bytes!(
-        "../../../../../testing/fixtures/speech/speech-near.s16"
+        "../../../../testing/fixtures/speech/speech-near.s16"
     ))
 }
 
@@ -145,7 +144,7 @@ fn sonora_cancels_echo_as_libwebrtc_did() {
         let _ = webrtc.process_reverse_stream(&mut played.to_vec(), 48_000, 2);
         let _ = webrtc.process_stream(block, 48_000, 1);
     });
-    let mut sonora = Apm::echo();
+    let mut sonora = Apm::echo(2);
     sonora.set_stream_delay_ms(ECHO_DELAY_MS);
     let ours = score(|played, block| {
         sonora.render(played);

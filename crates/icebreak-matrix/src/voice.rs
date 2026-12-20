@@ -54,9 +54,12 @@ pub async fn call(
 ) -> Result<()> {
     match joining(session, id, state, commands, snapshots).await? {
         // The pure-Rust engine brings its own audio, not libwebrtc's.
+        #[cfg(feature = "matrix-rust-webrtc")]
         Some((call, None)) => {
             rust_engine::connected(call, state, commands, snapshots, remembered).await
         }
+        #[cfg(not(feature = "matrix-rust-webrtc"))]
+        Some((_, None)) => unreachable!("only another engine joins without libwebrtc's audio"),
         Some((call, Some(audio))) => {
             connected(
                 call,
@@ -317,6 +320,7 @@ fn use_speakers(audio: &PlatformAudio, id: &str) -> Result<()> {
 
 mod connected;
 mod controls;
+#[cfg(feature = "matrix-rust-webrtc")]
 mod rust_engine;
 #[cfg(all(test, target_os = "linux"))]
 mod tests;

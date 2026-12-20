@@ -37,8 +37,9 @@ defined there and defines `News` itself.
 [`crates/icebreak-audio`](../crates/icebreak-audio) is everything with a thread of
 its own for sound and nothing that knows a network: the devices (`audio_io`) and what
 plays through them, the sounds, a stream's sound, and the microphone's processing
-(noise suppression, de-reverb, the declicker, levelling, push to talk). It sits above
-the model crate. The soundboard, voice messages and the voice recorder are in
+(echo cancellation and gain control in `apm`, which Discord's calls and Matrix's on
+the Rust engine share, noise suppression, de-reverb, the declicker, levelling, push to
+talk). It sits above the model crate. The soundboard, voice messages and the voice recorder are in
 `icebreak-discord-voice`, because they need the decoders and the protocol's events and
 name Discord; core installs the decoder for plugin sounds into
 `sounds::decoded::set_decoder`.

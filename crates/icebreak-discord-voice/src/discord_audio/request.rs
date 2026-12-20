@@ -180,7 +180,7 @@ fn processes_a_recording() {
         .map(|path| std::fs::read(path).unwrap());
     crate::push_to_talk::set_on(keys.is_some());
     // The same echo cancellation alone, to hear what it leaves.
-    let mut echo = Apm::echo();
+    let mut echo = Apm::echo(CHANNELS);
     let mut echoed = Vec::new();
     let mut processing = Processing::new(None);
     let (mut processed, mut sent) = (Vec::new(), Vec::new());

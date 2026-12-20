@@ -200,10 +200,14 @@ vendor/matrix-rtc-livekit/README.icebreak.md. With the feature on,
 `icebreak-matrix`'s voice worker sets it on every join and runs the call in
 `voice/rust_engine.rs` rather than through the LiveKit SDK's room: it
 publishes the microphone, reads it with Icebreak's own audio streams
-(`icebreak-audio`) 10 ms at a time while unmuted (and push to talk allows),
-and mixes every remote microphone's frames, already in order and concealed,
-onto the speakers 20 ms at a time, keeping at most 100 ms of each person
-waiting. It attaches a remote microphone when the engine announces it or
+(`icebreak-audio`) 10 ms at a time, runs it through the echo cancellation,
+high-pass filter and gain control Discord's calls use (`icebreak_audio::apm`,
+sonora's port of WebRTC's), and sends it while unmuted (and push to talk
+allows). The canceller's reference is the speakers' mix as written, silence
+included, expected back 60 ms later, as in Discord's calls. The speakers'
+thread mixes every remote microphone's frames, already in order and
+concealed, 20 ms at a time, keeping at most 100 ms of each person waiting.
+It attaches a remote microphone when the engine announces it or
 when the roster shows one it missed. Mute, deafen, device choice, speaking
 and the roster work as on libwebrtc; video, screen sharing and watching
 streams report that this engine has no video yet.
@@ -225,10 +229,8 @@ streams report that this engine has no video yet.
 - **Single peer connection mode**, which saves the second ICE and DTLS
   handshake and about a second of joining.
 - **Stats**: only packets received per track.
-- **Audio processing**: the microphone goes out as captured, with no echo
-  cancellation, noise suppression or gain control. Discord's calls run
-  sonora's processing in `icebreak-discord-voice`, which Matrix can't reach
-  until it moves to a shared crate.
+- **Noise suppression**: Discord's DeepFilterNet suppressor, its gate and
+  Icebreak's leveling don't run on this engine's microphone.
 - **Video in the program**, which needs the hardware layer above.
 
 ## Tests

@@ -5,7 +5,7 @@ pub(super) const QUEUE: usize = 4;
 /// What the speakers keep queued: three frames.
 pub(super) const SPEAKER_QUEUE: Duration = Duration::from_millis(60);
 /// Roughly how late the microphone hears what the speakers played.
-pub(super) const ECHO_DELAY_MS: i32 = 60;
+pub(super) use icebreak_audio::apm::ECHO_DELAY_MS;
 /// Capture works in WebRTC's 10 ms blocks, which are the suppressors'
 /// frames too.
 pub(super) const BLOCK: usize = SAMPLE_RATE as usize / 100;

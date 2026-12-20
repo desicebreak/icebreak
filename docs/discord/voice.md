@@ -99,7 +99,7 @@ captured audio straight to WebRTC and only plays remote WebRTC streams. So
 Discord voice gets a small path of its own, with no libwebrtc in it:
 `audio_io.rs` for the microphone and speakers at 48 kHz, WebRTC's audio
 processing in [sonora](https://crates.io/crates/sonora)'s Rust port
-(`discord_audio/apm.rs`) for echo cancellation and gain (noise suppression is
+(`icebreak-audio`'s `apm`, which Matrix calls on the Rust engine share) for echo cancellation and gain (noise suppression is
 DeepFilterNet; see [Microphone](#microphone)), then Icebreak's voice connection
 for Opus and DAVE. Feed the speaker mix to the processing module's reverse
 stream so echo cancellation has its reference.
@@ -108,7 +108,7 @@ sonora is configured as LiveKit's `AudioProcessingModule` configured
 libwebrtc's before it, with the defaults of the libwebrtc Icebreak links
 (`webrtc-51ef663`): AEC3 and the high-pass filter in one module, AGC2's
 adaptive digital controller alone in another, processing at up to 32 kHz,
-the speakers' stereo mixed to mono. `discord_audio::apm`'s A/B test,
+the speakers' stereo mixed to mono. `icebreak_audio::apm`'s A/B test,
 against LiveKit's module, plays a spoken sentence back into the microphone
 through a made-up room, then talks over it: both take 39 dB of echo out
 (ERLE), keep the near voice about as well in double talk, and raise a

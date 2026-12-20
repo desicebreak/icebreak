@@ -4,7 +4,10 @@
 //! not libwebrtc's audio device module: a thread reads the microphone 10 ms at
 //! a time into the published track, and another mixes every remote track's
 //! frames, which the engine has already put in order and concealed, onto the
-//! speakers. Cameras and screen sharing aren't on this engine yet.
+//! speakers. The microphone goes through WebRTC's echo cancellation (against
+//! what that mix played) and gain control, as Discord's does
+//! (`icebreak_audio::apm`). Cameras and screen sharing aren't on this engine
+//! yet.
 use std::{
     collections::VecDeque,
     sync::{
@@ -15,7 +18,10 @@ use std::{
 };
 
 use futures_util::StreamExt;
-use icebreak_audio::audio_io::{Input, Output, listing::audio_devices};
+use icebreak_audio::{
+    apm::{Apm, ECHO_DELAY_MS},
+    audio_io::{Input, Output, listing::audio_devices},
+};
 use matrix_rtc_media::{AudioFrame, EndedReason, PublishOptions};
 
 use super::*;
@@ -32,6 +38,15 @@ const STREAM_NAME: &str = "Icebreak voice";
 
 /// Each remote speaker's decoded audio, waiting to be mixed.
 type Voices = Arc<Mutex<HashMap<String, VecDeque<i16>>>>;
+/// The echo canceller the speakers' thread tells what it played and the
+/// microphone's thread takes that out with.
+type Echo = Arc<Mutex<Apm>>;
+
+fn locked<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
 
 pub(super) async fn connected(
     call: Call,
@@ -71,13 +86,20 @@ async fn run(
         .await
         .map_err(|_| anyhow::anyhow!("Could not send your microphone. Leave and rejoin."))?;
     let (frames, mut captured) = mpsc::channel::<AudioFrame>(8);
-    let mut capture = Some(Capture::start(state.microphone.clone(), frames.clone()));
+    let echo: Echo = Arc::new(Mutex::new(Apm::echo(1)));
+    locked(&echo).set_stream_delay_ms(ECHO_DELAY_MS);
+    let mut capture = Some(Capture::start(
+        state.microphone.clone(),
+        frames.clone(),
+        Arc::clone(&echo),
+    ));
     let voices: Voices = Arc::default();
     let deafened = Arc::new(AtomicBool::new(state.deafened));
     let mut playback = Some(Playback::start(
         state.speaker.clone(),
         Arc::clone(&voices),
         Arc::clone(&deafened),
+        Arc::clone(&echo),
     ));
     let mut roster = call.subscribe_participants();
     let mut events = call.subscribe_call_events();
@@ -153,7 +175,7 @@ async fn run(
                     if let Some(task) = listening.remove(&member_id) {
                         task.abort();
                     }
-                    voices.lock().unwrap_or_else(std::sync::PoisonError::into_inner).remove(&member_id);
+                    locked(&voices).remove(&member_id);
                 }
                 Ok(CallEvent::ActiveSpeakers { speakers }) => {
                     speaking = speakers.into_iter().map(|speaker| speaker.member_id).collect();
@@ -192,13 +214,13 @@ async fn run(
                 Some(Command::Microphone(id)) => {
                     state.microphone = Some(id);
                     drop(capture.take());
-                    capture = Some(Capture::start(state.microphone.clone(), frames.clone()));
+                    capture = Some(Capture::start(state.microphone.clone(), frames.clone(), Arc::clone(&echo)));
                     Chosen::write(remembered, state);
                 }
                 Some(Command::Speaker(id)) => {
                     state.speaker = Some(id);
                     drop(playback.take());
-                    playback = Some(Playback::start(state.speaker.clone(), Arc::clone(&voices), Arc::clone(&deafened)));
+                    playback = Some(Playback::start(state.speaker.clone(), Arc::clone(&voices), Arc::clone(&deafened), Arc::clone(&echo)));
                     Chosen::write(remembered, state);
                 }
                 Some(Command::Camera(id)) => state.camera = Some(id),
@@ -248,9 +270,7 @@ async fn listen(
     voices: Voices,
 ) {
     while let Some(frame) = stream.next().await {
-        let mut voices = voices
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut voices = locked(&voices);
         let waiting = voices.entry(member.clone()).or_default();
         let channels = frame.num_channels.max(1) as usize;
         waiting.extend(frame.data.chunks(channels).map(|sample| sample[0]));
@@ -266,7 +286,7 @@ struct Capture {
 }
 
 impl Capture {
-    fn start(device: Option<String>, frames: mpsc::Sender<AudioFrame>) -> Self {
+    fn start(device: Option<String>, frames: mpsc::Sender<AudioFrame>, echo: Echo) -> Self {
         let stop = Arc::new(AtomicBool::new(false));
         let stopping = Arc::clone(&stop);
         let thread = std::thread::Builder::new()
@@ -288,11 +308,15 @@ impl Capture {
                         return;
                     }
                 };
+                let mut gain = Apm::gain();
                 let mut chunk = vec![0i16; CHUNK];
                 while !stopping.load(Ordering::Relaxed) {
                     if input.read(&mut chunk).is_err() {
                         break;
                     }
+                    // Muted too, so the canceller and gain stay adapted.
+                    locked(&echo).capture(&mut chunk);
+                    gain.capture(&mut chunk);
                     let frame = AudioFrame {
                         data: chunk.clone(),
                         sample_rate: RATE,
@@ -327,7 +351,12 @@ struct Playback {
 }
 
 impl Playback {
-    fn start(device: Option<String>, voices: Voices, deafened: Arc<AtomicBool>) -> Self {
+    fn start(
+        device: Option<String>,
+        voices: Voices,
+        deafened: Arc<AtomicBool>,
+        echo: Echo,
+    ) -> Self {
         let stop = Arc::new(AtomicBool::new(false));
         let stopping = Arc::clone(&stop);
         let thread = std::thread::Builder::new()
@@ -353,9 +382,7 @@ impl Playback {
                 while !stopping.load(Ordering::Relaxed) {
                     mix.fill(0);
                     {
-                        let mut voices = voices
-                            .lock()
-                            .unwrap_or_else(std::sync::PoisonError::into_inner);
+                        let mut voices = locked(&voices);
                         for waiting in voices.values_mut() {
                             let take = waiting.len().min(FRAME);
                             for (sum, sample) in mix.iter_mut().zip(waiting.drain(..take)) {
@@ -371,6 +398,8 @@ impl Playback {
                             (*sum).clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16
                         };
                     }
+                    // Silence played is silence the canceller should expect.
+                    locked(&echo).render(&out);
                     if output.write(&out).is_err() {
                         break;
                     }

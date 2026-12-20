@@ -28,7 +28,7 @@ pub(super) struct Processing {
 impl Processing {
     /// Takes up `denoiser` if it's the suppressor chosen.
     pub(super) fn new(denoiser: Option<Denoiser>) -> Self {
-        let mut echo = Apm::echo();
+        let mut echo = Apm::echo(CHANNELS);
         echo.set_stream_delay_ms(ECHO_DELAY_MS);
         let chosen = crate::noise::chosen();
         Self {

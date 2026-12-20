@@ -2,7 +2,8 @@
 //! its own calls, so Discord voice opens the chosen microphone and speakers
 //! itself, through [`crate::audio_io`]. The microphone goes through WebRTC's
 //! echo cancellation, DeepFilterNet's noise suppression (or RNNoise's),
-//! WebRTC's gain control (both WebRTC's in sonora's Rust port; see [`apm`]),
+//! WebRTC's gain control (both WebRTC's in sonora's Rust port; see
+//! `icebreak_audio::apm`),
 //! Icebreak's leveling and the microphone's volume, and a gate that speech
 //! opens; or, raw, as it comes, in mono or stereo ([`crate::voice_modules`]).
 use std::{
@@ -19,17 +20,16 @@ use std::{
 use anyhow::{Context, Result, anyhow};
 use icebreak_discord_voice_net::voice::{CHANNELS, Microphone, SAMPLE_RATE, Surplus, Track};
 
-mod apm;
 mod devices;
 mod gate;
 mod processing;
 mod request;
 mod speakers;
 
-use apm::Apm;
 pub use devices::{Capture, GateMeter, MicrophoneThread, Reverse, Speakers};
 use devices::{CaptureRequest, MeterShared};
 use gate::{BEFORE_OPENING, Gate};
+use icebreak_audio::apm::Apm;
 #[cfg(test)]
 use icebreak_discord_voice_net::voice::{FRAME, Listener};
 pub use processing::capture;
