@@ -18,13 +18,20 @@ workspace = true
 # crate on every `cargo test` for none.
 doctest = false
 
+# MatrixRTC media on the pure-Rust LiveKit engine instead of libwebrtc, beside
+# the default transport while it's proven; docs/matrix/rust-webrtc.md.
+[features]
+matrix-rust-webrtc = ["dep:icebreak-livekit", "dep:async-trait", "dep:reqwest"]
+
 # Matrix: sign-in, encrypted rooms and MatrixRTC voice. The Matrix SDK, the
 # MatrixRTC crates and the LiveKit bindings they sit on are compiled here and
 # nowhere else; the window and Discord never wait for them.
 [dependencies]
 anyhow.workspace = true
+async-trait = { version = "0.1", optional = true }
 futures-util.workspace = true
 icebreak-audio = { path = "../icebreak-audio" }
+icebreak-livekit = { path = "../icebreak-livekit", optional = true }
 # The decoders Matrix's pictures use.
 icebreak-media = { path = "../icebreak-media", features = ["matrix"] }
 icebreak-model = { path = "../icebreak-model" }
@@ -43,6 +50,8 @@ matrix-sdk.workspace = true
 matrix-sdk-crypto.workspace = true
 matrix-sdk-ui.workspace = true
 mime = "0.3"
+# The HTTP client the vendored MatrixRTC token exchange takes, with its features.
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"], optional = true }
 serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true

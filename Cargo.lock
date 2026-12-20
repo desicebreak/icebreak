@@ -4467,9 +4467,11 @@ name = "icebreak-matrix"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "async-trait",
  "cxx",
  "futures-util",
  "icebreak-audio",
+ "icebreak-livekit",
  "icebreak-media",
  "icebreak-model",
  "icebreak-protocol",
@@ -4486,6 +4488,7 @@ dependencies = [
  "matrix-sdk-crypto",
  "matrix-sdk-ui",
  "mime",
+ "reqwest 0.12.28",
  "rustls",
  "serde",
  "serde_json",

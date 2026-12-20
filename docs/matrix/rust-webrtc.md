@@ -1,0 +1,189 @@
+# Matrix calls on a pure-Rust WebRTC stack
+
+Matrix calls (MatrixRTC over a LiveKit SFU) go through libwebrtc by default:
+the `livekit` crate, LiveKit's C++ WebRTC build and the vendored
+`matrix-rtc-livekit` transport. Beside it, `crates/icebreak-livekit` is
+LiveKit's client side in Rust alone, and `icebreak-matrix`'s
+`matrix-rust-webrtc` feature plugs it into matrix-rust-rtc as a second
+`MediaTransport`. The default build doesn't compile either. This page
+describes that engine and what it still lacks before it replaces libwebrtc.
+
+## The stack: str0m
+
+The engine uses [str0m](https://github.com/algesten/str0m) 0.26 for ICE,
+DTLS-SRTP, RTP/RTCP and SCTP data channels. str0m is sans-I/O: it owns no
+sockets or threads, and the engine drives it.
+
+- It takes and gives **encoded frames**: `Writer::write` packetizes an Opus
+  packet or an H264/H265/AV1/VP9 picture, and `MediaData` events hand back
+  depacketized frames. A hardware encoder's bitstream goes straight in, and
+  frame encryption (LiveKit's E2EE) works on the same bytes, between encoder
+  and packetizer, with no insertable-streams hook needed.
+- Its `rust-crypto` provider does DTLS and SRTP with RustCrypto (`dimpl`
+  for DTLS 1.2, `aes-gcm`, `p256`). Its self-signed certificate comes from
+  `rcgen` over aws-lc-rs, which rustls links in this workspace anyway.
+- It is one crate with four small ones under it (`str0m-proto`, `is` for
+  ICE, `dimpl`, `sctp-proto`).
+- It has simulcast send and receive (RIDs), TWCC, send-side bandwidth
+  estimation, NACK/RTX, PLI/FIR, and a public Dependency Descriptor parser
+  for AV1 SVC.
+- It has no TURN client and no adaptive jitter buffer: see below.
+
+webrtc-rs's sans-I/O `rtc` 0.21 was the alternative: it has a TURN client
+and more interceptors (GCC, jitter buffer, FlexFEC), but writes RTP rather
+than frames, and its cryptography is `ring` or aws-lc-rs only.
+
+## Joining a room
+
+`Room::connect(url, token, options)` connects LiveKit's Rust signal client
+(`livekit-api` 0.5.3's `SignalClient`, pure Rust: tokio-tungstenite and
+rustls) and opens two str0m peer connections, each on its own UDP socket and
+task (`peer.rs`):
+
+- the **subscriber**, which the server offers as soon as the client joins
+  (data channels first, then an m-line per subscribed track);
+- the **publisher**, which the engine offers when something is published,
+  with LiveKit's `_reliable` and `_lossy` data channels in its first offer.
+
+Each socket binds to the interface the system routes to the signal server
+(`signal.rs`), preferring IPv4, and its host candidate goes in the SDP and as
+a trickle. The server's candidates arrive as trickles in the browser's JSON
+form. A peer task feeds str0m one input at a time (a datagram, a command
+from the room, or a timeout) and drains its output after each, as str0m
+requires; the first input is a timeout, without which str0m's ICE agent has
+no clock and an answering peer never starts its checks.
+
+The room's task (`engine.rs`) reads the signal connection and both peers. It
+keeps the participants from the join response and `ParticipantUpdate`s and
+turns everything into `RoomEvent`s: participants joining and leaving, tracks
+subscribed, unsubscribed and muted, active speakers, connected and
+disconnected. LiveKit names a track in its m-line's msid
+(`PA_participant|TR_track TR_track`), and moves a new track onto an m-line an
+old one left, which str0m doesn't report as new media; so the subscriber
+scans every offer it accepts and treats a changed msid as a new track and an
+m-line that stopped sending as a removed one.
+
+The publisher connects in about 50 ms on the local stack, the subscriber
+about a second after it: the server's subscriber ICE is slower, as it was for
+libwebrtc with two peer connections. LiveKit's single peer connection mode,
+which the libwebrtc path uses, is not implemented here yet.
+
+## Audio
+
+`Room::publish_audio` sends `AddTrack`, waits for `TrackPublished`, then
+offers a send-only Opus m-line whose msid track id is the track's `cid`, which
+is how the server matches the two. `LocalAudioTrack::capture` takes PCM in any
+chunk size, encodes it in 20 ms packets, stamps RTP time in 48 kHz samples and
+sets the RFC 6464 audio level LiveKit's speaker detection reads. It waits
+while the peer's queue is full, so a capture loop runs at the network's pace.
+Muting stops packets at once and tells the server, which tells everyone.
+
+A subscribed track decodes to 48 kHz mono PCM, shared as `Arc<[i16]>` by its
+listeners, and decodes nothing while no one listens.
+
+Opus is behind the `AudioCodecs` trait. The default, `OpusRs`, is the
+pure-Rust `opus-rs` encoder and decoder; Discord's audio may settle on
+another, which goes in through `ConnectOptions::audio_codecs`.
+
+## Frame encryption
+
+With `ConnectOptions::encryption` set to a `KeyRing`, audio is encrypted as
+LiveKit's GCM frame cryptor does it, so libwebrtc and browser peers decrypt it:
+the Opus TOC byte stays in the clear and is authenticated, the rest is
+AES-128-GCM ciphertext and tag, followed by the 12-byte IV, the IV's length and
+the key index. Keys are imported as material and derived with HKDF-SHA256
+(salt `LKFrameEncryptionKey`), which is what MSC4195 asks of MatrixRTC's
+per-participant keys. Publications are announced as GCM-encrypted, and only
+tracks the server says are encrypted are decrypted.
+
+A `KeyRing` holds keys per participant identity, up to 256 indices each, and
+falls back to shared keys for rooms with one secret. `set_local_index`
+switches the key our frames go out under. While the ring has no key for us,
+frames are dropped, never sent in the clear; a frame that doesn't decrypt is
+dropped too. RustCrypto's `aes-gcm`, `hkdf` and `sha2` do the cryptography.
+
+## Video: the interface to the hardware layer
+
+There is no video yet. `icebreak-matrix`'s `rust_webrtc::video` defines what
+the transport needs from `icebreak-media`'s hardware encoders and decoders:
+
+- an `EncodedVideoSource` per publication: its codec and simulcast layers,
+  encoded frames (`EncodedFrame`: Annex B or OBUs in an `Arc<[u8]>`, key frame
+  flag, layer, capture time) sent to a channel the transport gives it, and
+  two controls the transport drives: `request_keyframe` (PLI/FIR, a new
+  subscriber) and `set_layer_bitrate` (bandwidth estimate and LiveKit's
+  `SubscribedQualityUpdate`; `None` pauses a layer for dynacast);
+- `VideoDecoders`: which codecs this machine decodes in hardware, which the
+  subscriber's SDP offers, and an `EncodedVideoSink` per subscribed track
+  taking whole decrypted frames, answering `NeedKeyframe` when it lost its
+  reference.
+
+The peers declare H264 only, the codec every LiveKit client decodes and
+every GPU encodes.
+
+## The MatrixRTC transport
+
+With the `matrix-rust-webrtc` feature, `icebreak_matrix::rust_webrtc::
+RustLiveKitTransport` implements matrix-rust-rtc's `MediaTransport`,
+`TransportConnection`, `LocalTrackHandle` and `RemoteTrackHandle` over the
+engine. It exchanges the Matrix OpenID token for an SFU token as the
+libwebrtc transport does (MSC4195 `/get_token`, or the legacy `/sfu/get`),
+keys connections by `livekit_service_url`, and maps memberships to the same
+pseudonymous identities. It publishes microphone and screen-share audio;
+video publications are refused as unsupported, and constraints are ignored.
+`msc4195_key_handler` builds `matrix-rtc-media`'s `MediaKeyHandler` over a
+`KeyRing`, so the keys `matrix-rtc-core` signals reach the engine; given the
+same ring in its options, the transport encrypts as Element Call does.
+
+The vendored `Call` builds its `CallEngine` with the libwebrtc transport
+only, so nothing in the program uses this one yet.
+
+## What is missing
+
+- **Frame encryption for video**: the clear headers differ by codec (H264
+  and H265 keep everything up to the first slice's NAL header and escape the
+  ciphertext as RBSP, VP8 keeps 10 bytes on key frames and 3 otherwise, AV1
+  none). Key ratcheting on decryption failure, which LiveKit's shared-key mode
+  can use and MatrixRTC doesn't, isn't implemented.
+- **Video**: the hardware layer above, H264 simulcast (three layers, one
+  encode each), dynacast, `UpdateTrackSettings` from constraints, and
+  keyframe requests both ways.
+- **Connectivity**: one host candidate on one interface. No server-reflexive
+  candidates from the join response's STUN servers, no TURN (str0m has no
+  client; `rtc-turn`, webrtc-rs's sans-I/O client, could supply relayed
+  candidates), no ICE over TCP.
+- **Resilience**: no resume or full reconnect, no ICE restart; a closed
+  signal connection ends the room.
+- **Single peer connection mode**, which saves the second ICE and DTLS
+  handshake and about a second of joining.
+- **Playout**: no jitter buffer, loss concealment or FEC decoding; remote
+  audio is decoded in arrival order. Icebreak's Discord playout does this
+  already and is to be shared.
+- **Stats**: only packets received per track.
+- **The program**: the vendored `Call` needs a way to take another
+  transport before a call can use this one.
+
+## Tests
+
+Both live tests need the local stack (`scripts/test-stack up`).
+
+```sh
+# The engine and the libwebrtc path (the `livekit` crate) in one room:
+# each sends a tone and must hear the other's, in the clear and encrypted
+# under a shared key.
+cargo test --profile fast -p icebreak-livekit --test live_libwebrtc -- --ignored --nocapture
+# Two disposable Matrix accounts through RustLiveKitTransport, with SFU tokens
+# from the authorisation service and media under per-participant keys.
+cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc rust_webrtc -- --ignored --nocapture
+```
+
+`scripts/check --matrix` runs Clippy on `icebreak-matrix` with the feature.
+
+## Licences
+
+`icebreak-livekit` is GPL-3.0-or-later and depends on no MatrixRTC crate.
+str0m and its crates are MIT or Apache-2.0, `opus-rs` BSD-3-Clause. The
+transport in `icebreak-matrix` implements matrix-rust-rtc's traits
+(AGPL-3.0-only or Element's commercial licence), which Icebreak already links
+through the vendored `matrix-rtc-livekit`; it adds no new licence to the
+build.

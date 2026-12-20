@@ -11,6 +11,8 @@ pub mod experiment;
 pub mod legacy;
 pub mod live_fixtures;
 mod media;
+#[cfg(feature = "matrix-rust-webrtc")]
+pub mod rust_webrtc;
 pub mod session;
 mod video;
 pub mod voice;

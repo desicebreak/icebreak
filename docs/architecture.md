@@ -61,6 +61,12 @@ through `chat::Matrix` and gives it the voice worker as a `chat::VoiceControl`;
 core re-exports `calls`, `experiment`, `session` and `voice_demo` at their old
 paths. `live_fixtures.rs` makes the disposable accounts and rooms the live tests
 need, here and in core.
+[`crates/icebreak-livekit`](../crates/icebreak-livekit) is LiveKit's client side on
+a pure-Rust WebRTC stack (str0m), with no libwebrtc: signalling, the publisher and
+subscriber connections, Opus audio and LiveKit's frame encryption.
+`icebreak-matrix` uses it only with its `matrix-rust-webrtc` feature, as a
+second MatrixRTC transport
+([Matrix calls on a pure-Rust WebRTC stack](matrix/rust-webrtc.md)).
 [`crates/icebreak-themes`](../crates/icebreak-themes) holds the themes: the window's
 colours as data, themes as packages and the template `icebreak theme new`
 writes. It builds on core, which does not name it; the window reaches it as

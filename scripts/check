@@ -90,12 +90,16 @@ if [[ $matrix ]]; then
   full=(--workspace --features icebreak/matrix,icebreak-core/matrix)
   run clippy-matrix "${clippy[@]}" "${full[@]}" -- -D warnings
   run test-matrix cargo test --locked "${profile[@]}" "${full[@]}"
+  # MatrixRTC on the pure-Rust LiveKit engine, off by default
+  # (docs/matrix/rust-webrtc.md).
+  run clippy-matrix-rust-webrtc "${clippy[@]}" -p icebreak-matrix -p icebreak-livekit \
+    --features icebreak-matrix/matrix-rust-webrtc -- -D warnings
   export CARGO_TARGET_DIR=target/check-combinations
   run clippy-matrix-only "${clippy[@]}" -p icebreak -p icebreak-core \
     --no-default-features --features icebreak/matrix,icebreak-core/matrix -- -D warnings
   run clippy-headless "${clippy[@]}" -p icebreak --no-default-features --features matrix,discord -- -D warnings
   run smoke-headless cargo run --locked -p icebreak "${profile[@]}" --no-default-features --features matrix,discord -- --smoke-test
-  steps+=(clippy-matrix test-matrix clippy-matrix-only clippy-headless smoke-headless)
+  steps+=(clippy-matrix test-matrix clippy-matrix-rust-webrtc clippy-matrix-only clippy-headless smoke-headless)
 fi
 
 failed=()
