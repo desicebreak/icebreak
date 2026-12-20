@@ -172,7 +172,7 @@ says Discord didn't send one instead of loading on, and the header says
 account's name, avatar and connection in the bottom-left panel.
 
 Icebreak starts from Discord as it last saw it, kept in the data directory by
-`icebreak_discord::cache`, and Discord's answers replace it as they arrive:
+`icebreak_discord_api::cache`, and Discord's answers replace it as they arrive:
 
 - `discord-account.json` holds the account's name and avatar, its servers
   with their channels, roles and emoji, its DMs, friends, friend requests and
@@ -1431,7 +1431,7 @@ Mentions and custom emoji in the message added go as typed.
 Discord keeps the account's notification settings per server, and one set
 for DMs: READY lists them in `user_guild_settings`, and
 USER_GUILD_SETTINGS_UPDATE replaces a server's
-(`icebreak_discord::notifications`). Each holds the server's mute, with
+(`icebreak_discord_proto::notifications`). Each holds the server's mute, with
 `mute_config`'s `end_time` when it ends, its level (every message, mentions
 only, nothing, or the server's own default, `default_message_notifications`),
 whether @everyone and @here, and role mentions, call on the account, whether

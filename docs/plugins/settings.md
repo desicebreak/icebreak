@@ -407,7 +407,7 @@ command (`DiscordCommand::ForPlugin`), and the Discord client carries it out
 with a copy of the account's API that shares its login and its limits and tells
 the plugin how each request met them: how long Icebreak held it to stay inside a
 limit, what Discord said is left of the route's bucket, and whether Discord
-refused it as too many (`icebreak_discord::limits::RateNote`).
+refused it as too many (`icebreak_discord_proto::limits::RateNote`).
 
 When a route of a plugin's has a fifth of its bucket left or less, runs out,
 has a request held, or is refused, a strip over the conversation says so, as

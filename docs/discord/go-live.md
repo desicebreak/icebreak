@@ -8,7 +8,7 @@ watches someone, op 22 pauses and op 19 ends either. Discord answers with
 STREAM_CREATE, naming the RTC server, then STREAM_SERVER_UPDATE with an
 endpoint and token. The stream gets a voice connection of its own to that
 server, reusing the call's voice session id; a stream waits for that id too,
-if this account's voice state arrives after both answers. `icebreak_discord::stream` names
+if this account's voice state arrives after both answers. `icebreak_discord_proto::stream` names
 streams by key (`guild:{server}:{channel}:{user}`) and
 `Discord::{go_live, watch, end_stream, pause_stream}` run the signalling. Voice
 states carry `self_stream`, which shows as a LIVE badge beside the person.
@@ -114,7 +114,7 @@ screens. `ICEBREAK_CAMERA_TEST_PATTERN=1` lists a test pattern camera to share.
 
 Once Discord has started the stream, Icebreak unpauses it with op 22, as
 Discord-video-stream does, and the worker gets its server and sends the video
-there (`icebreak_discord::stream_connection`). The connection is a call's
+there (`icebreak_discord_voice_net::stream_connection`). The connection is a call's
 (`voice_connection.rs`), on voice gateway version 8 as Discord's clients use:
 heartbeats acknowledge the last sequence number, and binary DAVE messages start
 with one. It identifies with the stream's RTC server and `video: true`,
@@ -129,7 +129,7 @@ run of them at a rate that just dropped would be lost in its turn; [Choosing the
 encoder](#choosing-the-h264-encoder) says how it's set up and why. Icebreak also
 has VP8 (`native/vp8.c`, still built and tested); every Go Live sender known to
 work sends H264. Each encoded frame owns the buffer it was encoded into
-(`icebreak_discord::pool`): the encoder takes one of three and the frame gives
+(`icebreak_discord_voice_net::pool`): the encoder takes one of three and the frame gives
 it back when it's dropped, so its bytes reach DAVE without another copy. The
 encoder says how big the unit it produced is before it is copied, and the
 buffer grows to hold it, so a picture is never encoded a second time and its
@@ -222,7 +222,7 @@ Discord's "Your stream is still running!" and "We’ve paused this preview to
 save your resources." Discord's thumbnails go on being made.
 
 Under the cap, the bitrate follows what the sender's uplink carries
-(`icebreak_discord::congestion`). Sending more than it carries fills its
+(`icebreak_discord_voice_net::congestion`). Sending more than it carries fills its
 router's queue, and everything else the sender does online waits in it: a
 game's ping climbs to hundreds of milliseconds and stays there while the
 stream lasts. Discord's client runs libwebrtc's delay-based control on

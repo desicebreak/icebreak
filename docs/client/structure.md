@@ -130,7 +130,26 @@ forwarded from `icebreak-rune` down the whole chain, as the kit takes them.
 
 The root crate's `src/` holds `main.rs` and a module for each part of the
 desktop that Rune doesn't give (`desktop.rs` hands them to the window as a
-`icebreak_core::desktop::Desktop`).
+`icebreak_protocol::desktop::Desktop`).
+
+### What the window takes from core
+
+Every import names the crate that defines the type: `icebreak-model`,
+`icebreak-protocol`, `icebreak-text`, `icebreak-app-state` and the `icebreak-app-*`
+area crates (each has a `prelude` of its traits to import), and for Discord the
+`icebreak-discord-*` crates. A window crate depends on `icebreak-core` only for what
+core itself defines:
+
+| Crate | What it takes from core |
+|---|---|
+| `kit` | `new_application` and `Backend` (`client.rs`), `layout_file` (`prefs.rs`), `zoom`, `stream_worker` (what a call can share), and the `DiscordLinking` trait |
+| `calls` | `stream_worker` (the share picker) |
+| `settings` | `logging` and `legacy` |
+| `server_admin`, `rune` | `chat::can_restore`; `rune` also `default_directory` and `layout_file` |
+| `timeline`, `composer`, `people`, `nav`, `plugins_ui` | nothing |
+
+`icebreak-mobile` and the root crate also take the start-up code (`init_tls`,
+`default_directory`, `logging`, `cli`).
 
 Keep each file under 600 lines (`AGENTS.md`): an area grows into a folder of
 modules, as the group crates have.

@@ -427,7 +427,7 @@ pins with `PATCH /users/@me/guilds/settings` and a body of
 `OPT_IN_ENABLED`, `1 << 12`, too if it wasn't. Unpinning sends the flags
 with `FAVORITED` cleared and the rest as they were. Discord answers with
 each server's settings, and USER_GUILD_SETTINGS_UPDATE tells every session.
-`icebreak_discord::notifications` reads the flags with each override and
+`icebreak_discord_proto::notifications` reads the flags with each override and
 writes the body (`Override::pin_flags`, `flags_body`); Icebreak changes the
 list when the update comes, as it does for a mute.
 

@@ -313,7 +313,7 @@ threads](servers.md#a-channels-list-of-threads).
   `doing_deep_historical_index` on a page says older messages are still
   being indexed.
 - The box reads Discord's filters as its client's tokenizer does
-  (`icebreak_discord::search`). A key may start anywhere, even inside a
+  (`icebreak_discord_proto::search`). A key may start anywhere, even inside a
   word, any letter case, and its answer may follow a space: `from:` and
   `mentions:` an id of 17 to 19 digits, `@me`, an old `name#1234` or a
   username; `in:` a channel, voice channel or thread of the server by its
