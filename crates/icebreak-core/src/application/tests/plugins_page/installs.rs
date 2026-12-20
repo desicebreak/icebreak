@@ -262,7 +262,7 @@ fn importing_skips_an_installed_copy_outside_the_review() {
             "revision" => fetched.rev = "b".repeat(40),
             "module" => {
                 fetched.module =
-                    Some(include_bytes!("../../../../../testing/plugins/echo.luau").to_vec());
+                    Some(include_bytes!("../../../../../../testing/plugins/echo.luau").to_vec());
             }
             "permissions" | "powerful" => {
                 fetched.manifest = fetched

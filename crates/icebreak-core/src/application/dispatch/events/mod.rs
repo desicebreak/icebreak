@@ -40,28 +40,28 @@ impl ApplierActions for Application {
 
     fn apply_event(&mut self, event: Event) -> Vec<Effect> {
         match event {
-            Event::InteractionModal { .. }
+            Event::InteractionModal(..)
             | Event::InteractionFailed { .. }
-            | Event::InteractionSucceeded { .. }
-            | Event::InteractionSettled { .. }
+            | Event::InteractionSucceeded(..)
+            | Event::InteractionSettled(..)
             | Event::InteractionCreated { .. }
             | Event::CommandIndex { .. }
             | Event::CommandIndexChanged { .. }
             | Event::AutocompleteChoices { .. }
-            | Event::Voice { .. }
+            | Event::Voice(..)
             | Event::Connected { .. }
-            | Event::Rooms { .. }
+            | Event::Rooms(..)
             | Event::Image { .. }
             | Event::Picture { .. }
-            | Event::Video { .. }
-            | Event::VoiceMessage { .. }
-            | Event::Notify { .. }
+            | Event::Video(..)
+            | Event::VoiceMessage(..)
+            | Event::Notify(..)
             | Event::Typing { .. }
             | Event::Timeline { .. }
             | Event::RoomError { .. } => self.events_session(event),
             Event::Profile { .. }
-            | Event::ActivityFeed { .. }
-            | Event::ActivityFeedDue { .. }
+            | Event::ActivityFeed(..)
+            | Event::ActivityFeedDue
             | Event::ActivityPeople { .. }
             | Event::KeptProfile { .. }
             | Event::Wishlist { .. }
@@ -71,26 +71,26 @@ impl ApplierActions for Application {
             | Event::BadgeLevels { .. }
             | Event::ProfileFrame { .. }
             | Event::ProfilePresence { .. }
-            | Event::ProfileEffect { .. }
+            | Event::ProfileEffect(..)
             | Event::Members { .. }
             | Event::MemberRows { .. }
             | Event::People { .. }
-            | Event::DmStarted { .. }
+            | Event::DmStarted(..)
             | Event::ThreadOpened { .. }
             | Event::Pins { .. }
             | Event::Peeked { .. }
             | Event::Unreads { .. }
             | Event::RecentMentions { .. }
-            | Event::GifCategories { .. }
+            | Event::GifCategories(..)
             | Event::Gifs { .. }
             | Event::GifSuggestions { .. }
-            | Event::FavoriteGifs { .. }
-            | Event::KeptFavoriteGifs { .. }
-            | Event::PlacesUsed { .. }
-            | Event::DiscordEmojis { .. }
+            | Event::FavoriteGifs(..)
+            | Event::KeptFavoriteGifs(..)
+            | Event::PlacesUsed(..)
+            | Event::DiscordEmojis(..)
             | Event::GifPicture { .. }
-            | Event::StickerPacks { .. }
-            | Event::KeptStickerPacks { .. }
+            | Event::StickerPacks(..)
+            | Event::KeptStickerPacks(..)
             | Event::StickerPicture { .. }
             | Event::StickerSent { .. }
             | Event::Reactors { .. }
@@ -100,21 +100,21 @@ impl ApplierActions for Application {
             | Event::ForumPosted { .. }
             | Event::Found { .. }
             | Event::Topic { .. } => self.events_lookups(event),
-            Event::GroupChanged { .. }
-            | Event::GroupIconRead { .. }
-            | Event::GroupEdited { .. }
+            Event::GroupChanged(..)
+            | Event::GroupIconRead(..)
+            | Event::GroupEdited(..)
             | Event::DiscoverLoaded { .. }
-            | Event::ServerCreateIconRead { .. }
-            | Event::ServerCreated { .. }
+            | Event::ServerCreateIconRead(..)
+            | Event::ServerCreated(..)
             | Event::VoiceRecordingProgress { .. }
-            | Event::VoiceRecordingEnded { .. }
+            | Event::VoiceRecordingEnded(..)
             | Event::InviteMade { .. }
             | Event::InviteSent { .. }
             | Event::InviteResolved { .. }
             | Event::JoinCaptcha { .. }
-            | Event::Captcha { .. }
+            | Event::Captcha(..)
             | Event::ServerJoined { .. }
-            | Event::ConnectedAppsLoaded { .. }
+            | Event::ConnectedAppsLoaded(..)
             | Event::LinkedAccountChanged { .. }
             | Event::LinkAccountAt { .. }
             | Event::Deauthorized { .. }
@@ -126,9 +126,9 @@ impl ApplierActions for Application {
             | Event::EventInterestSet { .. }
             | Event::GiftResolved { .. }
             | Event::GiftRedeemed { .. }
-            | Event::CallRegions { .. }
+            | Event::CallRegions(..)
             | Event::ChannelLoaded { .. }
-            | Event::ChannelSaved { .. }
+            | Event::ChannelSaved(..)
             | Event::OverwritesChanged { .. }
             | Event::OverwriteNames { .. }
             | Event::Left { .. }
@@ -139,7 +139,7 @@ impl ApplierActions for Application {
             | Event::OwnProfile { .. }
             | Event::ProfilePicture { .. }
             | Event::ProfileSaved { .. }
-            | Event::UsernameChanged { .. }
+            | Event::UsernameChanged(..)
             | Event::MfaRequired { .. }
             | Event::MfaFinished { .. }
             | Event::MfaTexted { .. }
@@ -169,21 +169,21 @@ impl ApplierActions for Application {
             | Event::RoleHolders { .. }
             | Event::RoleCount { .. }
             | Event::RoleCandidates { .. } => self.events_servers(event),
-            Event::FriendAdded { .. }
-            | Event::DiscordUnlinked { .. }
-            | Event::DiscordSwitched { .. }
+            Event::FriendAdded(..)
+            | Event::DiscordUnlinked
+            | Event::DiscordSwitched
             | Event::DiscordAccounts { .. }
-            | Event::DiscordSessionKept { .. }
+            | Event::DiscordSessionKept
             | Event::Note { .. }
-            | Event::PersonSaved { .. }
-            | Event::CustomStatusSet { .. }
-            | Event::ChannelFavorited { .. }
-            | Event::ServerFiled { .. }
-            | Event::StatusSet { .. }
-            | Event::SoundboardVolumeSet { .. }
-            | Event::JoinSoundSet { .. }
-            | Event::SoundCatalog { .. }
-            | Event::ShowGameSet { .. }
+            | Event::PersonSaved(..)
+            | Event::CustomStatusSet(..)
+            | Event::ChannelFavorited(..)
+            | Event::ServerFiled(..)
+            | Event::StatusSet(..)
+            | Event::SoundboardVolumeSet(..)
+            | Event::JoinSoundSet(..)
+            | Event::SoundCatalog(..)
+            | Event::ShowGameSet(..)
             | Event::RoleMembers { .. }
             | Event::MentionGroups { .. }
             | Event::MemberMatches { .. } => self.events_account(event),
@@ -194,25 +194,25 @@ impl ApplierActions for Application {
             | Event::PollPosted { .. }
             | Event::Draft { .. }
             | Event::Saved { .. }
-            | Event::Copied { .. }
+            | Event::Copied(..)
             | Event::Trust { .. }
-            | Event::Sync { .. }
-            | Event::Error { .. }
-            | Event::LoggedOut { .. } => self.events_messages(event),
+            | Event::Sync(..)
+            | Event::Error(..)
+            | Event::LoggedOut => self.events_messages(event),
             #[cfg(feature = "plugins")]
-            Event::PluginSlot { .. } => self.events_session(event),
+            Event::PluginSlot(..) => self.events_session(event),
             #[cfg(feature = "plugins")]
             Event::PluginPresence { .. } => self.events_session(event),
             #[cfg(feature = "discord")]
-            Event::Discord { .. } => self.events_session(event),
+            Event::Discord(..) => self.events_session(event),
             #[cfg(feature = "plugins")]
-            Event::Plugin { .. } => self.events_messages(event),
+            Event::Plugin(..) => self.events_messages(event),
             #[cfg(feature = "plugins")]
             Event::PluginAnswered { .. } => self.events_messages(event),
             #[cfg(feature = "plugins")]
             Event::PluginRate { .. } => self.events_messages(event),
             #[cfg(feature = "plugins")]
-            Event::SpotifyShared { .. } => self.events_messages(event),
+            Event::SpotifyShared(..) => self.events_messages(event),
         }
     }
 }
