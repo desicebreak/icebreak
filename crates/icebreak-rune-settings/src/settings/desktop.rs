@@ -51,9 +51,11 @@ impl WindowSettingsDesktop for Window {
 pub(super) fn notifications_page(w: &Window) -> El {
     let prefs = &w.prefs;
     let on = prefs.notifications;
-    let rules = if cfg!(feature = "matrix") && linked(w) {
+    let rules = if icebreak_app_state::signs_in(icebreak_model::network::Network::Matrix)
+        && linked(w)
+    {
         tr("Each Discord server's notification settings and your Matrix notification rules decide")
-    } else if cfg!(feature = "matrix") {
+    } else if icebreak_app_state::signs_in(icebreak_model::network::Network::Matrix) {
         tr("Your Matrix notification rules decide")
     } else {
         tr("Each Discord server's notification settings decide")

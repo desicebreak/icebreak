@@ -42,7 +42,7 @@ pub(super) fn page(w: &Window) -> El {
     let state = w.client.state();
     let prefs = &w.prefs;
     let mut page = col().w_full().gap(16.0);
-    if cfg!(feature = "matrix") {
+    if icebreak_app_state::signs_in(icebreak_model::network::Network::Matrix) {
         let unlink = form::line_row(
             w,
             "settings/discord/unlink",

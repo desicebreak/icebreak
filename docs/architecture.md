@@ -325,7 +325,9 @@ channels sit under categories, which its backend sets
 the UI ask a room for these rather than its network's name; code that
 holds only an id reads its network with `Network::of`, and its parts with
 `icebreak_model::ids` (`split_room`, `server_of`, `is_dm`…), which read the
-ids of every network whose ids start with a prefix.
+ids of every network whose ids start with a prefix. Which networks this
+build signs in to, the window asks `icebreak_app_state::networks()` and
+`signs_in`, rather than its own Cargo features.
 
 Each network's static facts are a `NetworkInfo` (`Network::info`): its
 stable id, the name and icon shown, the prefix of its ids, its markup, and

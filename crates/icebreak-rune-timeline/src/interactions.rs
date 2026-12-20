@@ -311,7 +311,7 @@ fn store_link(w: &Window, item: &str, btn: &CardButton) -> Option<String> {
     let app = message.application_id.clone().or_else(|| {
         message
             .bot
-            .then(|| icebreak_app_state::discord::sender_user(&message.sender))
+            .then(|| icebreak_model::ids::sender_of(&message.sender))
             .flatten()
             .map(str::to_owned)
     })?;

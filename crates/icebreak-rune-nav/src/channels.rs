@@ -5,7 +5,7 @@
 
 use icebreak_app_admin::prelude::*;
 use icebreak_app_state::{Action, Navigation};
-use icebreak_model::{chat::ChatRoom, network::Network};
+use icebreak_model::chat::ChatRoom;
 use icebreak_rune_kit::theme_art::WindowThemeArt;
 use icebreak_rune_people::menu::place::WindowMenuPlace;
 #[cfg(not(feature = "plugins"))]
@@ -363,7 +363,12 @@ fn room_row(w: &Window, room: &ChatRoom, index: usize) -> El {
                 ),
         );
     }
-    if room.direct && room.person.is_none() && room.network == Network::Discord {
+    if room.direct
+        && room.person.is_none()
+        && room
+            .capabilities
+            .contains(icebreak_model::capability::Capability::GroupDms)
+    {
         item = item.child(
             text(fill(tr("{} members"), &[&room.members]))
                 .font(type_::SMALL)

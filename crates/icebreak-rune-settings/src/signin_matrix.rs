@@ -161,7 +161,7 @@ fn recover(w: &mut Window) {
 /// key verifies it, or verifying it in another client and checking again.
 pub fn verify_banner(w: &Window) -> Option<El> {
     let state = w.client.state();
-    if state.preview || state.trusted || !super::signin::MATRIX {
+    if state.preview || state.trusted || !super::signin::matrix() {
         return None;
     }
     let look = &w.look;

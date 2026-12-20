@@ -178,7 +178,7 @@ fn initials_of(name: &str) -> String {
 /// message under them with how long ago the thread was active.
 pub fn thread(w: &Window, thread: &ThreadLink, notice: bool) -> El {
     let look = &w.look;
-    let id = icebreak_app_state::discord::parse_room(&thread.room)
+    let id = icebreak_model::ids::split_room(&thread.room)
         .and_then(|(_, id)| id.parse().ok())
         .unwrap_or(u64::MAX);
     let room = thread.room.clone();

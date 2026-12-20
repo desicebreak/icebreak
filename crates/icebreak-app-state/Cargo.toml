@@ -15,8 +15,9 @@ workspace = true
 doctest = false
 
 [features]
-# Matrix is only a different line of the "connecting" notice here; the crate
-# that holds the networks chooses it.
+# Matrix is a different line of the "connecting" notice here, and among the
+# networks `networks()` says this build signs in to; the crate that holds the
+# networks chooses it.
 matrix = []
 # Discord's own types in the state: the snapshot the account's lists are made
 # from, and the names Discord's ids are shown by.

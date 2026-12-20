@@ -4,7 +4,6 @@ use crate::ui::search_suggest::{self as suggest, channels, people};
 use chrono::NaiveDate;
 use chrono::{Datelike, TimeZone};
 use icebreak_app_state::AppState;
-use icebreak_app_state::discord;
 use icebreak_discord_proto::search;
 use icebreak_discord_proto::search::Filter;
 
@@ -262,7 +261,8 @@ pub fn parse(text: &str, state: &AppState) -> search::Query {
                 .filter(|room| {
                     !room.direct
                         && room.name == name
-                        && discord::parse_room(&room.id).map(|(server, _)| server) == self.server
+                        && icebreak_model::ids::split_room(&room.id).map(|(server, _)| server)
+                            == self.server
                 })
                 .map(|room| room.id.clone())
                 .collect()
@@ -273,7 +273,7 @@ pub fn parse(text: &str, state: &AppState) -> search::Query {
     }
     let place = state.search_place();
     let here = Here {
-        server: place.as_deref().and_then(discord::parse_server),
+        server: place.as_deref().and_then(icebreak_model::ids::split_server),
         rooms: &state.rooms,
     };
     search::Query::parse(text, &here, &chrono::Local::now())

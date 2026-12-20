@@ -14,12 +14,14 @@ use icebreak_rune_kit::{
 };
 
 /// Whether this build signs in with Matrix; one without links Discord.
-pub const MATRIX: bool = cfg!(feature = "matrix");
+pub fn matrix() -> bool {
+    icebreak_app_state::signs_in(icebreak_model::network::Network::Matrix)
+}
 
 pub fn view(w: &Window) -> El {
     let look = &w.look;
     let state = w.client.state();
-    let form = if MATRIX {
+    let form = if matrix() {
         super::signin_matrix::form(w)
     } else {
         discord_form(w)

@@ -107,7 +107,7 @@ impl WindowAreaServers for Window {
             ui.token_open = false;
             return was;
         }
-        if cfg!(feature = "matrix") {
+        if icebreak_app_state::signs_in(icebreak_model::network::Network::Matrix) {
             let available = icebreak_core::chat::can_restore(self.client.root());
             let ui = &mut self.areas.servers;
             let changed = ui.matrix.restore_available != available;

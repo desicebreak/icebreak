@@ -169,9 +169,8 @@ pub static MATRIX: NetworkInfo = NetworkInfo {
     ),
     // A space lists rooms, and no more yet.
     servers: ServerCapabilities::empty(),
-    calls: enum_set!(
-        CallCapability::ScreenShare | CallCapability::Video | CallCapability::Encrypted
-    ),
+    // Screen sharing waits on its MatrixRTC side.
+    calls: enum_set!(CallCapability::Video | CallCapability::Encrypted),
 };
 
 /// An account signed in on this device, whichever its network: an index

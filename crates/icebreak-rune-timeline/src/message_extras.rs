@@ -245,7 +245,9 @@ pub fn post_author(w: &Window) -> Option<&str> {
     let state = w.client.state();
     let room = state.selected_room()?;
     let parent = room.parent.as_deref()?;
-    if room.network != icebreak_model::network::Network::Discord
+    if !room
+        .capabilities
+        .contains(icebreak_model::capability::Capability::Forum)
         || !state
             .rooms
             .iter()

@@ -1,6 +1,6 @@
 //! The people and channels a search's words may name.
 
-use icebreak_app_state::{AppState, discord};
+use icebreak_app_state::AppState;
 use icebreak_text::mention;
 
 use crate::ui::search_filters::{Chosen, Face};
@@ -24,7 +24,11 @@ pub fn people(state: &AppState, word: &str, most: usize) -> Vec<(String, Face)> 
             .flatten()
             .find(|view| view.profile.id == *person && !view.profile.handle.is_empty())
             .map_or_else(
-                || discord::sender_user(person).unwrap_or(person).to_owned(),
+                || {
+                    icebreak_model::ids::sender_of(person)
+                        .unwrap_or(person)
+                        .to_owned()
+                },
                 |view| view.profile.handle.clone(),
             );
         if !candidates
@@ -73,7 +77,7 @@ pub fn channels(state: &AppState, server: &str, word: &str, most: usize) -> Vec<
             !room.direct
                 && !room.locked
                 && !room.forum
-                && discord::parse_room(&room.id).map(|(guild, _)| guild) == Some(server)
+                && icebreak_model::ids::split_room(&room.id).map(|(guild, _)| guild) == Some(server)
                 && room.name.to_lowercase().contains(&word)
         })
         .collect();

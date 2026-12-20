@@ -107,8 +107,8 @@ impl WindowPluginsLookSurfaces for Window {
             .map(|place| self.plugin_granted(place))
             .unwrap_or_default();
         // The author's roles where the member list knows them, for `when.role`.
-        let author = icebreak_app_state::discord::sender_user(&message.sender)
-            .and_then(|user| state.person(user));
+        let author =
+            icebreak_model::ids::sender_of(&message.sender).and_then(|user| state.person(user));
         let subject = Subject {
             network: match room.map(|room| room.network) {
                 Some(icebreak_model::network::Network::Discord) => NetworkName::Discord,
@@ -263,8 +263,8 @@ impl WindowPluginsLookSurfaces5 for Window {
             .state()
             .selected
             .as_deref()
-            .and_then(icebreak_app_state::discord::parse_room)
-            .filter(|(server, _)| *server != icebreak_app_state::discord::DM_GUILD)
+            .and_then(icebreak_model::ids::split_room)
+            .filter(|(server, _)| *server != icebreak_model::ids::DM)
         {
             Some((server, _)) => format!("{server}:{role}"),
             None => role.to_owned(),

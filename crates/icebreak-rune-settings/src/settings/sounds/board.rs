@@ -52,7 +52,7 @@ pub(super) fn card(w: &Window) -> El {
 fn servers(state: &AppState) -> Vec<(Option<String>, String)> {
     std::iter::once((None, tr("All servers").to_owned()))
         .chain(state.servers.iter().filter_map(|server| {
-            icebreak_app_state::discord::parse_server(&server.id)
+            icebreak_model::ids::split_server(&server.id)
                 .map(|guild| (Some(guild.to_owned()), server.name.clone()))
         }))
         .collect()

@@ -261,7 +261,12 @@ impl WindowPluginsLookOn for Window {
             ("manage_guild_expressions", Permission::ManageExpressions),
             ("create_events", Permission::CreateEvents),
         ];
-        if !place.starts_with("discord:") {
+        // The names are of a server's role permissions, as Discord's are.
+        if !icebreak_model::network::Network::of(place)
+            .info()
+            .servers
+            .contains(icebreak_model::capability::ServerCapability::Roles)
+        {
             return Vec::new();
         }
         let core = &self.client.app;

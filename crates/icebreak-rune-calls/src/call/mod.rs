@@ -51,15 +51,18 @@ pub fn share_status(voice: &State) -> &'static str {
     }
 }
 
-/// Whether this account can share its screen here: connected to a Discord
-/// call, outside the preview.
+/// Whether this account can share its screen here: connected to a call
+/// whose network shares screens, outside the preview.
 pub fn can_share(w: &Window) -> bool {
     let state = w.client.state();
     let voice = &state.voice;
     !state.preview
         && voice.phase == Phase::Connected
         && voice.room.as_deref().is_some_and(|room| {
-            icebreak_model::network::Network::of(room) == icebreak_model::network::Network::Discord
+            icebreak_model::network::Network::of(room)
+                .info()
+                .calls
+                .contains(icebreak_model::capability::CallCapability::ScreenShare)
         })
 }
 

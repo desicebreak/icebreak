@@ -116,7 +116,9 @@ impl Item {
     pub fn draggable(&self) -> bool {
         match &self.kind {
             Kind::Folder { .. } => true,
-            Kind::Server | Kind::Nested { .. } => discord::parse_server(&self.id).is_some(),
+            Kind::Server | Kind::Nested { .. } => {
+                icebreak_model::ids::split_server(&self.id).is_some()
+            }
             _ => false,
         }
     }
@@ -296,7 +298,9 @@ pub fn items(state: &AppState, plain: bool, folders: Folders<'_>) -> Vec<Item> {
         })
         .map(|room| Item {
             icon: room.avatar.clone(),
-            group: (room.network == icebreak_model::network::Network::Discord
+            group: (room
+                .capabilities
+                .contains(icebreak_model::capability::Capability::GroupDms)
                 && room.person.is_none()
                 && room.avatar.is_none())
             .then(|| room.group_avatars.clone())
@@ -472,7 +476,9 @@ fn favorites(state: &AppState) -> Item {
         .filter(|entry| entry.reference)
         .map(|entry| entry.id.as_str())
         .collect();
-    let is_saved = |room: &str| discord::parse_room(room).is_some_and(|(_, id)| saved.contains(id));
+    let is_saved = |room: &str| {
+        icebreak_model::ids::split_room(room).is_some_and(|(_, id)| saved.contains(id))
+    };
     let (unread, mentions) = state
         .rooms
         .iter()
