@@ -103,7 +103,7 @@ impl Window {
 
     /// How the entry the old name made starts Icebreak, as `layout.json` says
     /// or else as the entry does.
-    fn legacy_entry_mode(&mut self) -> Autostart {
+    fn legacy_entry_mode(&self) -> Autostart {
         let tray = self
             .prefs
             .autostart_tray
