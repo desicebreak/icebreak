@@ -141,7 +141,7 @@ fn pictures(w: &Window) -> Vec<String> {
 /// Entering Settings' Profiles opens the main profile's editor; leaving it
 /// closes the editor it opened.
 fn follow_page(w: &mut Window) -> bool {
-    let here = w.settings.open && w.settings.section == crate::view::settings::Section::Profiles;
+    let here = w.settings.open && w.settings.section == crate::ui::settings::Section::Profiles;
     let ui = &mut w.areas.profile.editor;
     if here == ui.here {
         return false;

@@ -13,7 +13,7 @@ use super::{
     Editable, Surface,
     rows::{added_rows, edit_rows},
 };
-use crate::{view::menu::Row, window::Window};
+use crate::{ui::menu::Row, window::Window};
 
 fn target(surface: Surface) -> Target {
     match surface {
@@ -90,7 +90,7 @@ impl WindowPluginsLookSurfaces for Window {
             return;
         };
         first.separated = false;
-        self.areas.menus.menu = Some(crate::view::menu::Menu::new(at, about, rows));
+        self.areas.menus.menu = Some(crate::ui::menu::Menu::new(at, about, rows));
     }
 
     fn plugin_edit_message_rows<R: Editable>(

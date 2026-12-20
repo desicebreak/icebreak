@@ -4,7 +4,6 @@
 //! Notifications and Window pages.
 
 use crate::desktop::WindowDesktop;
-use crate::view::settings::WindowSettings;
 use std::{
     path::Path,
     sync::{Arc, Mutex},

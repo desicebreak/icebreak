@@ -22,6 +22,8 @@ mod away;
 #[cfg(desktop)]
 mod crash_dialog;
 mod desktop;
+#[cfg(not(feature = "plugins"))]
+mod fold_off;
 #[cfg(desktop)]
 mod instance;
 mod keybinds;
@@ -57,8 +59,8 @@ pub(crate) use icebreak_rune_kit::{
     activation, appearance, apply, client, clipboard, code, control_file, custom_sounds, dialogs,
     fonts, form, idle, link_tip, links, lists, look, markdown, message_table, mobile, notify,
     permissions, pictures, placement, prefs, profile_kit, profile_look, pump, qr, rail, rich_text,
-    see_through, sidebar_rows, staging, system_clock, theme_art, titlebar, ui, uploads, voice_prefs,
-    widgets, zoom,
+    see_through, sidebar_rows, staging, system_clock, theme_art, titlebar, ui, uploads,
+    voice_prefs, widgets, zoom,
 };
 
 use std::{path::PathBuf, sync::Arc};
@@ -82,6 +84,7 @@ pub use updates::{Build, Exit};
 pub(crate) fn app_spec() -> AppSpec<Window> {
     icebreak_rune_kit::hooks::install(icebreak_rune_kit::hooks::Hooks {
         escape: Window::escape_layers,
+        open_settings: <Window as view::settings::WindowSettings>::show_settings,
         open_settings_on: view::settings::open_on,
         play: <Window as desktop::WindowDesktop>::play_sound,
         composer_steps_in: <Window as view::message_keys::WindowMessageKeys>::step_into_messages,

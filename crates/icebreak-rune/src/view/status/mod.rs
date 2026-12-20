@@ -5,7 +5,6 @@
 //! to choose the account to use or go on to Manage Accounts. The custom
 //! status's dialog is in `editor`.
 
-use crate::view::settings::WindowSettings;
 pub(crate) mod editor;
 
 use icebreak_core::{

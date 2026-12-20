@@ -2,7 +2,6 @@
 //! and layout.toml preference persistence.
 
 use crate::keybinds::WindowKeybinds;
-use crate::view::settings::WindowSettings;
 use icebreak_themes::theme::BUILT_IN;
 use rune::{Key, KeyEvent, Mods};
 

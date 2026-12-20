@@ -14,7 +14,8 @@ use rune::{El, col, el, row, text};
 pub use crate::ui::call::Popup;
 use crate::{
     look::{Look, type_},
-    view::{kit::line, settings::Section},
+    ui::settings::Section,
+    view::kit::line,
     window::Window,
 };
 

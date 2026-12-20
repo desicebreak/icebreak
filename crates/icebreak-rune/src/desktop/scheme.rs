@@ -154,7 +154,7 @@ pub(crate) trait AroundDesktopScheme {
     fn discord_links(&self) -> Option<bool>;
 }
 
-impl AroundDesktopScheme for super::Around {
+impl AroundDesktopScheme for crate::ui::desktop::Around {
     fn discord_links(&self) -> Option<bool> {
         self.discord_links.on()
     }

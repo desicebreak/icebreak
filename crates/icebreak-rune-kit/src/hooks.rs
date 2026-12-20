@@ -16,8 +16,10 @@ pub struct Hooks {
     /// Escape: closes the topmost layer, true when one closed
     /// (`window/keys.rs`).
     pub escape: fn(&mut Window) -> bool,
-    /// Opens Settings on a section (the Settings area), for the call
-    /// popups, the friends screen, a status, a menu and the plugins.
+    /// Opens Settings (the Settings area), for the call popups, the friends
+    /// screen, the account menu, a menu and the plugins.
+    pub open_settings: fn(&mut Window),
+    /// The same, open on a section.
     pub open_settings_on: fn(&mut Window, Section),
     /// One of Icebreak's sounds at a share of its loudness (the desktop
     /// around the window), for Settings → Sounds' previews.
@@ -39,6 +41,13 @@ impl Window {
     /// Escape, as the window's keys take it.
     pub fn escape(&mut self) -> bool {
         HOOKS.get().is_some_and(|hooks| (hooks.escape)(self))
+    }
+
+    /// Settings, as the avatar menu or a shortcut opens it.
+    pub fn open_settings(&mut self) {
+        if let Some(hooks) = HOOKS.get() {
+            (hooks.open_settings)(self);
+        }
     }
 
     /// Settings, open on `section`, as a notification of a release opens

@@ -8,6 +8,8 @@ use crate::away::WindowAway;
 use crate::desktop::WindowDesktop;
 use crate::keybinds::WindowKeybinds;
 use crate::plugins::WindowPlugins;
+#[cfg(feature = "plugins")]
+use crate::plugins::fold::WindowPluginsFold;
 #[cfg(not(feature = "plugins"))]
 use crate::plugins::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
@@ -29,6 +31,7 @@ use crate::view::playback::WindowPlayback;
 use crate::view::profile::WindowProfile;
 use crate::view::server_settings::state::WindowServerSettingsState;
 use crate::view::servers::WindowServers;
+use crate::view::settings::sounds::custom::WindowCustomSounds;
 use crate::view::switcher::WindowSwitcher;
 use crate::view::threads::WindowThreads;
 use crate::window::control::WindowControl;
@@ -169,6 +172,8 @@ impl WindowWindow for Window {
         changed |= self.sync_updates(now, tx);
         self.poll_away(now, tx);
         changed |= self.sync_prefs(tx);
+        #[cfg(feature = "plugins")]
+        self.sync_folds();
         changed |= self.sync_look();
         changed |= self.sync_art();
         self.sync_backdrop(tx);

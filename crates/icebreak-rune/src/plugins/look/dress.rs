@@ -8,8 +8,6 @@
 //! plugin away, or showing a screen no plugin may restyle, brings it back.
 
 #[cfg(feature = "plugins")]
-use crate::plugins::fold::WindowPluginsFold;
-#[cfg(feature = "plugins")]
 use crate::plugins::tabs::WindowPluginsTabs;
 use icebreak_core::{
     application::Action,
@@ -115,12 +113,11 @@ impl WindowPluginsLookDress for Window {
             || self.plugins_ui.confirm_open.is_some()
             || self.leaving.is_some()
             || (self.settings.open
-                && self.settings.section == crate::view::settings::Section::Plugins)
+                && self.settings.section == crate::ui::settings::Section::Plugins)
     }
 
     fn sync_look(&mut self) -> bool {
         self.load_strip_pictures();
-        self.sync_folds();
         let version = self.plugins_ui.look.version;
         let protected = self.plugin_protected();
         let current = self.look;

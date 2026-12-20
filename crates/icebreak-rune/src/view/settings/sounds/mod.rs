@@ -1,10 +1,11 @@
 //! Sounds: the sound set, volumes and the user's own sound files, and
 //! with Discord linked the soundboard's volume and entrance sounds.
 
-use crate::desktop::WindowDesktop;
 mod board;
+pub(crate) mod custom;
 mod streamer;
 
+use self::custom::WindowCustomSounds;
 use icebreak_core::{
     i18n::{fill, later, tr},
     ring::{self, Ringer, Tone},

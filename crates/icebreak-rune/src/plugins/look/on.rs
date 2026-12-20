@@ -16,7 +16,7 @@ use super::{
     Part, PlaceKind,
     rows::{SEPARATOR, added_rows, edit_rows},
 };
-use crate::{look::type_, view::menu::Row, window::Window};
+use crate::{look::type_, ui::menu::Row, window::Window};
 
 /// What these plugins' manifests ask of the interface, or nothing when none
 /// changes it.

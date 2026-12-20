@@ -24,7 +24,7 @@ mod plugins;
 pub(crate) mod profiles;
 mod restore;
 mod search;
-mod sounds;
+pub(crate) mod sounds;
 mod theme;
 mod voice;
 
@@ -46,12 +46,12 @@ pub use crate::ui::settings::Section;
 use crate::{look::type_, window::Window};
 
 pub(crate) trait WindowSettings {
-    fn open_settings(&mut self);
+    fn show_settings(&mut self);
     fn toggle_settings(&mut self);
 }
 
 impl WindowSettings for Window {
-    fn open_settings(&mut self) {
+    fn show_settings(&mut self) {
         self.settings.open = true;
         self.read_platform();
         self.dispatch(Action::Voice(icebreak_core::voice::Command::Devices));
@@ -61,7 +61,7 @@ impl WindowSettings for Window {
         if self.settings.open {
             self.settings.open = false;
         } else {
-            self.open_settings();
+            self.show_settings();
         }
     }
 }
@@ -69,7 +69,7 @@ impl WindowSettings for Window {
 /// Settings, open on `section`: the hook the areas below Settings open it
 /// with (`Window::open_settings_on`).
 pub(crate) fn open_on(w: &mut Window, section: Section) {
-    w.open_settings();
+    w.show_settings();
     w.show_section(section);
 }
 

@@ -166,7 +166,7 @@ impl WindowPlugins for Window {
     }
 
     fn open_settings_section_by_name(&mut self, name: &str) {
-        use crate::view::settings::Section;
+        use crate::ui::settings::Section;
         let section = match name {
             "account" => Section::Account,
             "voice" => Section::Voice,

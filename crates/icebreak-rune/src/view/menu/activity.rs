@@ -5,10 +5,7 @@
 use icebreak_core::{application::Action, i18n::tr};
 
 use super::{Act, Menu, Row};
-use crate::{
-    view::{profile_look::Tab, settings::Section},
-    window::Window,
-};
+use crate::{ui::settings::Section, view::profile_look::Tab, window::Window};
 
 pub(crate) trait WindowMenuActivity {
     /// The menu at `at` on the card of `user`; `privacy` adds Manage Privacy.

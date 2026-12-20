@@ -3,6 +3,8 @@
 //! the window takes in, and keeps what didn't change (keyed elements,
 //! virtualized rows), so a view only reads.
 
+#[cfg(not(feature = "plugins"))]
+use crate::fold_off::WindowPluginsFold;
 use crate::plugins::WindowPlugins;
 #[cfg(feature = "plugins")]
 use crate::plugins::fold::WindowPluginsFold;

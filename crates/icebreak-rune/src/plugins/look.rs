@@ -54,7 +54,7 @@ pub(crate) enum Surface {
 }
 
 #[cfg(not(feature = "plugins"))]
-use crate::view::menu::Row;
+use crate::ui::menu::Row;
 #[cfg(not(feature = "plugins"))]
 use crate::window::Window;
 
@@ -70,10 +70,6 @@ pub(crate) trait WindowPluginsLook {
     fn plugin_strip(&self, _: bool) -> Option<rune::El>;
     fn plugin_row_drag(&self, item: rune::El, _: &str) -> rune::El;
     fn plugin_row_zone(&self) -> Option<rune::El>;
-    fn plugin_sidebar(&self) -> rune::El;
-    fn plugin_members(&self) -> rune::El;
-    fn plugin_fold_overlays(&self, root: rune::El) -> rune::El;
-    fn plugin_has_fold_overlay(&self) -> bool;
     fn plugin_taken_folders(&self) -> &std::collections::BTreeSet<String>;
     fn follow_column(&mut self) -> bool;
     fn plugin_column_view(&self) -> Option<rune::El>;
@@ -126,22 +122,6 @@ impl WindowPluginsLook for Window {
 
     fn plugin_row_zone(&self) -> Option<rune::El> {
         None
-    }
-
-    fn plugin_sidebar(&self) -> rune::El {
-        crate::view::channels::view(self)
-    }
-
-    fn plugin_members(&self) -> rune::El {
-        crate::view::members::view(self)
-    }
-
-    fn plugin_fold_overlays(&self, root: rune::El) -> rune::El {
-        root
-    }
-
-    fn plugin_has_fold_overlay(&self) -> bool {
-        false
     }
 
     fn plugin_taken_folders(&self) -> &std::collections::BTreeSet<String> {

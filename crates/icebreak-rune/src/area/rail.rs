@@ -46,24 +46,4 @@ pub(super) fn sync(w: &mut Window, _tx: &mut Tx) -> bool {
 
 pub(super) fn overlays(_w: &Window, _out: &mut Vec<El>) {}
 
-pub(crate) trait WindowAreaRail {
-    /// Opens a folder or closes it, and keeps which are open for the next
-    /// start, as the iced window does in `layout.toml`.
-    fn toggle_folder(&mut self, id: &str);
-    fn keep_folders(&mut self, open: BTreeSet<String>);
-}
-
-impl WindowAreaRail for Window {
-    fn toggle_folder(&mut self, id: &str) {
-        let mut open = self.client.state().open_folders.clone();
-        if !open.remove(id) {
-            open.insert(id.to_owned());
-        }
-        self.keep_folders(open);
-    }
-
-    fn keep_folders(&mut self, open: BTreeSet<String>) {
-        self.prefs.set_value("open_folders", &open);
-        self.dispatch(Action::OpenFolders(open.into_iter().collect()));
-    }
-}
+pub(crate) use icebreak_rune_kit::rail_folders::WindowAreaRail;

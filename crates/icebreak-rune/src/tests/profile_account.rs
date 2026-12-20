@@ -1,7 +1,6 @@
 //! The account's popover, the custom status dialog, Manage Accounts and
 //! My Account's username dialog.
 
-use crate::view::settings::WindowSettings;
 use icebreak_core::{
     application::{ManageAccounts, StatusEditor},
     chat::DiscordAccount,

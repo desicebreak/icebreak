@@ -12,7 +12,7 @@ use icebreak_core::{
 };
 
 use super::Editable;
-use crate::view::menu::{Act, Row};
+use crate::ui::menu::{Act, Row};
 
 /// Splits what a plugin's added row keeps in its `key`: its id, what the
 /// menu was about, and `emoji` when that is an emoji's markup.

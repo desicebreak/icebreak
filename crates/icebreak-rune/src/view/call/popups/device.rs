@@ -14,7 +14,8 @@ use rune::{El, ScrollSpec, col, el, row, text};
 use super::{close, popup_row};
 use crate::{
     look::type_,
-    view::{call::slider, kit::line, settings::Section},
+    ui::settings::Section,
+    view::{call::slider, kit::line},
     window::Window,
 };
 

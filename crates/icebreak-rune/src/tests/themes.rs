@@ -2,7 +2,6 @@
 //! window shows each colour as it's typed), keeping it for the next start,
 //! turning it off, deleting it, and Window's see-through window.
 
-use crate::view::settings::WindowSettings;
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::{preview, settings_catalog::tap};
