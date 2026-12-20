@@ -4374,8 +4374,6 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "chrono",
- "directories",
- "freedesktop-desktop-entry",
  "icebreak-core",
  "icebreak-plugin-api",
  "icebreak-rune-calls",
@@ -4395,11 +4393,8 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
- "tokio",
  "toml",
  "tracing",
- "windows-registry",
- "xkeysym",
 ]
 
 [[package]]
