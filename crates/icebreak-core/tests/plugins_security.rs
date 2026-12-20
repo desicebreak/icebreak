@@ -12,9 +12,9 @@ use plugin_support::{fixture, helper};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use icebreak_core::application::Application;
 use icebreak_core::application::Effect as AppEffect;
 use icebreak_core::application::plugins::{Effect as PluginEffect, News};
+use icebreak_core::application::{Application, new_application};
 use icebreak_core::chat::Event;
 use icebreak_core::cli;
 use icebreak_core::plugins;
@@ -68,7 +68,7 @@ fn a_run_started_with_no_plugins_starts_nothing() {
     );
 
     let (events, _listener) = tokio::sync::mpsc::unbounded_channel();
-    let mut app = Application::default();
+    let mut app = new_application();
     let effects = app.open_plugins(directory.path(), "0.3.0", events);
     assert!(
         effects.is_empty(),
@@ -87,7 +87,7 @@ fn a_run_started_with_no_plugins_starts_nothing() {
     assert!(!cli::parse_no_plugins(&mut Vec::<String>::new()));
     assert!(cli::plugins_allowed());
     let (events, _listener) = tokio::sync::mpsc::unbounded_channel();
-    let mut app = Application::default();
+    let mut app = new_application();
     app.open_plugins(directory.path(), "0.3.0", events);
     let state = app
         .state
@@ -107,7 +107,7 @@ fn a_run_started_with_no_plugins_starts_nothing() {
 /// back — takes everything away, and says so once.
 #[test]
 fn disabling_a_plugin_takes_away_every_part_it_changed() {
-    let mut app = Application::default();
+    let mut app = new_application();
     app.enable_plugins(names());
     draw(&mut app, ONE);
     draw(&mut app, TWO);
@@ -183,7 +183,7 @@ fn disabling_a_plugin_takes_away_every_part_it_changed() {
 /// it. Another plugin's overlay and trees stay.
 #[test]
 fn turning_a_plugin_off_clears_its_overlay_toasts_menu_rows_and_buttons() {
-    let mut app = Application::default();
+    let mut app = new_application();
     app.enable_plugins(names());
     let tree = |words: &str| {
         Tree::parse(&format!(

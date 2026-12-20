@@ -14,8 +14,6 @@
 use super::PluginsHelpers;
 use super::{Effect, News};
 use crate::prelude::*;
-#[cfg(test)]
-use icebreak_app_state::plugins::safe_mode::Kept;
 use icebreak_app_state::plugins::safe_mode::{self, AllOff};
 use icebreak_app_state::plugins::state::Notice;
 use icebreak_app_state::plugins::store::Store;

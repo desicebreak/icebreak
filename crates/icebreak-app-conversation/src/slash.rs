@@ -615,7 +615,7 @@ impl SlashHelpers for Application {
             // A plugin turned off where the composer is offers nothing there.
             let place = self.state.selected.as_deref().map_or(
                 icebreak_app_state::plugins::scopes::Place::Unscoped,
-                |room| icebreak_app_state::plugins::scopes::Place::of_room(room),
+                icebreak_app_state::plugins::scopes::Place::of_room,
             );
             return plugins
                 .commands_named()

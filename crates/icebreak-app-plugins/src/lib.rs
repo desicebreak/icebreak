@@ -722,7 +722,7 @@ impl PluginsActions for Application {
         self.plugin_place_seen = Some((room.map(str::to_owned), changes));
         let place = room.map_or(
             icebreak_app_state::plugins::scopes::Place::Unscoped,
-            |room| icebreak_app_state::plugins::scopes::Place::of_room(room),
+            icebreak_app_state::plugins::scopes::Place::of_room,
         );
         let off = plugins.off_in(&place);
         let off: Vec<&str> = off.iter().map(PluginId::as_str).collect();
