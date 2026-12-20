@@ -37,7 +37,6 @@ use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::bridge::messages::Notice;
 use crate::store::Store;
 
 /// Where the running sessions' records sit, inside the plugin directory.
@@ -883,49 +882,6 @@ fn look_for_hangs(now: Instant) {
         .collect();
     for inner in live {
         Session { inner }.check_hang(now);
-    }
-}
-
-impl Notice {
-    /// The plugin a notice is from, when it names one: what the window is
-    /// handling while it applies it.
-    pub fn plugin(&self) -> Option<&str> {
-        use crate::slots::Output;
-        match self {
-            Notice::UploadHeld { plugin, .. }
-            | Notice::SignIn { plugin, .. }
-            | Notice::SignInEnded { plugin }
-            | Notice::Overlay { plugin, .. }
-            | Notice::RecordingEnded { plugin }
-            | Notice::Redecorate { plugin }
-            | Notice::RedecorateMembers { plugin }
-            | Notice::IdentityRefresh { plugin, .. }
-            | Notice::Status { plugin, .. }
-            | Notice::Command { plugin, .. }
-            | Notice::Call { plugin, .. }
-            | Notice::Consent { plugin, .. }
-            | Notice::Powerful { plugin, .. }
-            | Notice::AgentSent { plugin }
-            | Notice::Identity { plugin, .. }
-            | Notice::CodeBlock { plugin, .. }
-            | Notice::LinkOffer { plugin, .. }
-            | Notice::SwitcherRanked { plugin, .. }
-            | Notice::WebPicture { plugin, .. }
-            | Notice::WindowTitle { plugin, .. }
-            | Notice::SlotsGone(plugin) => Some(plugin.as_str()),
-            Notice::Slot(
-                Output::SetSlot { plugin, .. }
-                | Output::ClearSlot { plugin, .. }
-                | Output::Decorate { plugin, .. }
-                | Output::MemberBadge { plugin, .. }
-                | Output::MarkPlace { plugin, .. }
-                | Output::ClearPlaces { plugin, .. }
-                | Output::Pref { plugin, .. }
-                | Output::MarkRow { plugin, .. }
-                | Output::ClearRows { plugin, .. },
-            ) => Some(plugin.as_str()),
-            _ => None,
-        }
     }
 }
 

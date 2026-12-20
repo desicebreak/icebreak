@@ -456,7 +456,7 @@ impl Store {
     /// every field `edit` doesn't touch as it was: how safe mode keeps what it
     /// remembers beside what is installed. A missing file is an empty lock, and
     /// one `edit` leaves unchanged isn't written at all.
-    pub(crate) fn edit_lock(&self, edit: impl FnOnce(&mut Value) -> Result<()>) -> Result<()> {
+    pub fn edit_lock(&self, edit: impl FnOnce(&mut Value) -> Result<()>) -> Result<()> {
         let mut lock = self.lock_json()?;
         let before = lock.clone();
         edit(&mut lock)?;
@@ -468,7 +468,7 @@ impl Store {
     }
 
     /// The lock file as a structured value, for safe mode's reads (`edit_lock` writes).
-    pub(crate) fn lock_value(&self) -> Result<Value> {
+    pub fn lock_value(&self) -> Result<Value> {
         self.lock_json()
     }
 
@@ -714,7 +714,7 @@ impl Store {
         }
         let path = self.data_dir(plugin).join(SETTINGS);
         // What was saved and isn't written yet is the setting already.
-        let loaded = if let Some(held) = crate::settings::pending(&path) {
+        let loaded = if let Some(held) = crate::pending::pending(&path) {
             Some(held)
         } else {
             match fs::read_to_string(&path) {

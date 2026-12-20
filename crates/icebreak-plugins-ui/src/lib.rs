@@ -1,75 +1,31 @@
-//! The plugin system's knowledge: what a manifest may say ([`ui`]), its own
+//! The plugin system's interface half: what a manifest may say ([`ui`]), its own
 //! settings ([`settings`]), the points it switches in Icebreak's behaviour
-//! ([`tweaks`]), the marketplace and the store that hold what is installed
-//! ([`marketplace`], [`store`], [`registry`]), what a plugin may do and reach
-//! ([`permissions`], [`grants`], [`network`]), and what the Plugins page in
-//! settings shows ([`page`]).
+//! ([`tweaks`]), the slots a plugin draws in ([`slots`]), the marketplace
+//! ([`marketplace`]), and what the Plugins page in settings shows ([`page`]).
 //!
-//! This crate is the half of the plugin system that knows about plugins and
-//! nothing about Icebreak. It never names the application's state, a message, a
-//! window or a Discord route: the application hands it values and takes back
-//! decisions, and the tap points — the send path, the event path and the menus
-//! — live in `icebreak-core`, in `plugins`. Keeping that line is what makes this
-//! crate readable on its own, so a type from the application appearing here is
-//! the mistake to look for.
-//!
-//! [`bridge`] is the one part that talks to the helper process: it is here
-//! because what crosses the pipe is a plugin's business, and it asks the
-//! application for the two things it can't give itself — the threads its work
-//! runs on ([`bridge::tasks::Spawn`]) and the application's state as the wire
-//! carries it ([`bridge::world::World`]). See `docs/plugins/`.
+//! It builds on `icebreak-plugins-store`, which holds what is installed and what
+//! a plugin may reach, and knows nothing about Icebreak: it never names the
+//! application's state, a message, a window or a Discord route. The application
+//! hands it values and takes back decisions, and the tap points live in
+//! `icebreak-core`, in `plugins`. `icebreak-plugins` re-exports this crate's
+//! modules at the old paths. See `docs/plugins/`.
 
-pub mod bridge;
 pub mod bring;
-mod budget;
-pub mod code_block;
-pub mod devtools;
-pub mod fetch;
-pub mod files;
-pub mod grants;
-pub mod installing;
-mod kv;
-pub mod listen;
 pub mod marketplace;
-pub mod media;
-pub mod network;
-pub mod oauth;
 pub mod page;
-pub mod permissions;
 pub mod places;
-pub mod powerful;
 pub mod prefs;
-pub mod rates;
-pub mod registry;
-pub mod safe_mode;
-pub mod scopes;
 pub mod settings;
 pub mod slots;
-pub mod socket;
-pub mod spawn;
-pub mod store;
-mod toml_file;
-pub mod transport;
 pub mod tweaks;
 pub mod ui;
-pub mod uploads;
-pub mod usage;
-pub mod view;
 pub mod web_picture;
+
+pub use icebreak_plugins_store::{API, FOLDER_VARIABLE, MANIFEST};
 
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
-
-/// The plugin API version this Icebreak speaks; a manifest names it as `api`.
-pub const API: u32 = 1;
-
-/// What a plugin's folder names its manifest.
-pub const MANIFEST: &str = "icebreak-plugin.toml";
-
-/// The variable naming a folder of plugins to load as they are, one
-/// subfolder each, for writing and trying a plugin.
-pub const FOLDER_VARIABLE: &str = "ICEBREAK_PLUGINS_DIR";
 
 /// What the person did with something a plugin put in the interface, for
 /// the plugin runtime to deliver to that plugin.

@@ -4154,11 +4154,42 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
+ "futures-util",
+ "icebreak-plugin-api",
+ "icebreak-plugins-spawn",
+ "icebreak-plugins-store",
+ "icebreak-plugins-ui",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "toml",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "icebreak-plugins-spawn"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "icebreak-plugin-api",
+ "tempfile",
+ "tracing",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "icebreak-plugins-store"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64 0.23.1",
  "fjall",
  "futures-util",
  "icebreak-plugin-api",
+ "icebreak-plugins-spawn",
  "image",
- "regex",
  "reqwest 0.13.5",
  "rmp-serde",
  "rustls",
@@ -4174,7 +4205,26 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
- "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "icebreak-plugins-ui"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "fjall",
+ "icebreak-plugin-api",
+ "icebreak-plugins-spawn",
+ "icebreak-plugins-store",
+ "image",
+ "regex",
+ "rmp-serde",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]

@@ -20,7 +20,8 @@ Kotlin activity that hands it the app's folder; see
 Icebreak and the plugin helper both build,
 [`crates/icebreak-plugins`](../crates/icebreak-plugins) holds the plugin system's
 own knowledge — manifests, the store and marketplace, permissions, the network
-gate and what the Plugins page shows — and
+gate and what the Plugins page shows — split over three crates it re-exports
+(`icebreak-plugins-store`, `icebreak-plugins-spawn` and `icebreak-plugins-ui`), and
 [`crates/icebreak-plugin-host`](../crates/icebreak-plugin-host) is the last: it
 builds `icebreak-plugins`, a process that runs plugins and nothing else, as
 [plugins](plugins/README.md) describes.
@@ -74,7 +75,7 @@ tungstenite, plus x264's and FFmpeg's C source; see
 from crates.io, not `vendor/`.
 
 Plugins, behind the `plugins` feature, are the plugin system's own half in
-`crates/icebreak-plugins/` and the application's in
+`crates/icebreak-plugins/` (with the three crates under it) and the application's in
 `crates/icebreak-core/src/plugins.rs` and `plugins/`, with `crates/icebreak-rune/src/plugins/`
 drawing them; see [plugins](plugins/README.md).
 
@@ -205,14 +206,20 @@ stdin and stdout, `logging.rs` the rule that the helper's own lines go to stderr
 and `fetch/` the git install. The helper links `mlua` (Luau) and `gix`
 and runs only when needed.
 
-The parent's half is two crates. `crates/icebreak-plugins/` is what the plugin
-system knows: `lib.rs` reads a manifest, `registry.rs` holds what is enabled,
-`permissions.rs` checks each call against the manifest and `grants.rs` keeps the
-hosts a person allowed, `network.rs` is the gate a fetch goes through, `store.rs`
-reads the content-addressed store and its lock file, `marketplace.rs` and
-`installing.rs` take a plugin in, `settings.rs`, `page.rs`, `slots.rs` and `ui.rs`
-say what its page and its widgets show, and `spawn.rs` finds the helper's binary.
-`bridge/` is also the crate's: it owns the helper's pipes as one Tokio task and
+The parent's half is the plugin crates and the plugins part of `icebreak-core`.
+What the plugin system knows is in `crates/icebreak-plugins-store/`
+(`registry.rs` holds what is enabled, `permissions.rs` checks each call against
+the manifest and `grants.rs` keeps the hosts a person allowed, `network.rs` is
+the gate a fetch goes through, `store.rs` reads the content-addressed store and
+its lock file, `installing.rs` takes a plugin in, `safe_mode.rs` keeps what a
+crash asks), `crates/icebreak-plugins-ui/` (`lib.rs` reads a manifest,
+`marketplace.rs`, `settings.rs`, `page.rs`, `slots.rs` and `ui.rs` say what its
+page and its widgets show) and `crates/icebreak-plugins-spawn/` (it finds the
+helper's binary and builds its sandbox, with the Windows AppContainer code). The
+ui crate builds on the store; neither names the other back.
+`crates/icebreak-plugins/` re-exports all three under their old paths, so
+`icebreak_plugins::store` and the rest still resolve. `bridge/` and `view.rs` are
+that crate's own: it owns the helper's pipes as one Tokio task and
 turns frames into events, because what crosses the pipe is a plugin's business.
 The two things it can't give itself are the application's, and it asks for them
 by trait: `bridge/tasks.rs` is the runtime its work runs on, `bridge/world.rs` the
@@ -299,7 +306,7 @@ The app and helper are both default workspace members. `cargo run` selects
 the app, which asks Cargo to build the helper beside it during
 [development](development.md#the-development-shell). Packaged builds ship both.
 
-`crates/icebreak-plugins/` is the plugin system's own half — manifests, the store,
+`crates/icebreak-plugins/` (with its store, spawn and ui crates) is the plugin system's own half — manifests, the store,
 permissions and the network gate, the marketplace and what the Plugins page shows
 — and `crates/icebreak-core/src/plugins/` is the application's: the bridge that
 starts the helper and answers a guest's calls, the session's plugin state, and the

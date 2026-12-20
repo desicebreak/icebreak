@@ -13,7 +13,7 @@ use std::path::Path;
 use icebreak_plugin_api::PluginManifest;
 use serde::Deserialize;
 
-use crate::page::{Dependency, Review};
+use crate::review::{Dependency, Review};
 use crate::spawn;
 use crate::store::Package;
 

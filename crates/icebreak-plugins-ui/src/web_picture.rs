@@ -68,7 +68,7 @@ pub fn allowed(
     url: &str,
 ) -> Result<(), String> {
     use icebreak_plugin_api::capability::Capability;
-    crate::permissions::check(permissions, Capability::ImagesWeb)
+    icebreak_plugins_store::permissions::check(permissions, Capability::ImagesWeb)
         .map_err(|denial| denial.reason().to_owned())?;
     let Some(crate::ui::Source::Web { host, .. }) = crate::ui::source(url) else {
         return Err(format!("`{url}` isn't an https address of a picture"));

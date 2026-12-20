@@ -53,7 +53,7 @@ impl From<Limits> for Stored {
 /// unreadable file — warns and falls back to the defaults, leaving the file
 /// where it is. A number that isn't one of the offered steps is snapped to
 /// the nearest rather than refused, as [`Limits::snapped`] explains.
-pub(crate) fn load(plugins: &Path) -> Limits {
+pub fn load(plugins: &Path) -> Limits {
     let path = plugins.join(FILE);
     let text = match std::fs::read_to_string(&path) {
         Ok(text) => text,
@@ -99,7 +99,7 @@ pub(crate) fn load(plugins: &Path) -> Limits {
 ///
 /// The caller has already [`Limits::snapped`] what it passes here: what is
 /// written is what the person chose, and reading it back gives the same pair.
-pub(crate) fn save(plugins: &Path, limits: Limits) -> Result<()> {
+pub fn save(plugins: &Path, limits: Limits) -> Result<()> {
     let text = toml::to_string_pretty(&Stored::from(limits))
         .context("could not write the plugins' budget as TOML")?;
     write_atomically(&plugins.join(FILE), text.as_bytes())

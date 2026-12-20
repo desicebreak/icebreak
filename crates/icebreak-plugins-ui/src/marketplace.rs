@@ -48,8 +48,8 @@ use icebreak_plugin_api::marketplace::{id_of, inside, is_hex};
 use icebreak_plugin_api::{API_VERSION, PluginId};
 use serde::Deserialize;
 
-use super::installing::Fetched;
 use super::page::{Installed, Kind, Listing, Origin, Update};
+use icebreak_plugins_store::installing::Fetched;
 
 /// The scheme a listing's icon is asked for under: `plugin-icon://<id>`.
 pub const ICON_SCHEME: &str = "plugin-icon://";
@@ -699,7 +699,7 @@ impl Catalog {
             ));
         }
         let module = fetched.module.as_deref().unwrap_or_default();
-        let actual = super::store::sha256(module);
+        let actual = icebreak_plugins_store::store::sha256(module);
         if !actual.eq_ignore_ascii_case(&entry.sha256) {
             return Err(format!(
                 "the module the registry lists for {} isn't the one its repository holds ({} \
@@ -804,8 +804,8 @@ struct FileIcon {
 /// Fetches a registry and reads it: the helper does the git work, in a process
 /// that ends with it, and everything after that is JSON and bytes.
 fn fetch(url: &str) -> Result<cache::Snapshot, String> {
-    let program = super::spawn::program().map_err(|error| format!("{error:#}"))?;
-    let output = super::spawn::command(&program)
+    let program = icebreak_plugins_spawn::program().map_err(|error| format!("{error:#}"))?;
+    let output = icebreak_plugins_spawn::command(&program)
         .arg("catalog")
         .arg(url)
         .output()
@@ -1244,7 +1244,7 @@ how = "list"
 
         // The entry that pins what the repository holds is accepted.
         let pinned = Entry {
-            sha256: super::super::store::sha256(&module),
+            sha256: icebreak_plugins_store::store::sha256(&module),
             ..entry.clone()
         };
         assert!(catalog.verify(&pinned, &honest).is_ok());

@@ -21,7 +21,11 @@ use std::{
 use serde::Deserialize;
 use serde_json::Value as Json;
 
+use icebreak_plugins_store::pending::{self, hold};
+
 use super::ui;
+
+pub use icebreak_plugins_store::pending::pending;
 
 /// The most settings one plugin declares.
 pub const SETTINGS: usize = 64;
@@ -1805,29 +1809,6 @@ fn write_all(folder: &Path, waiting: &mut BTreeMap<String, Values>) {
     }
 }
 
-/// Values saved but not written yet, by settings file. The write waits
-/// [`DEBOUNCE`] so a slider's drag is one write, and in that time the file is
-/// out of date: an edit read from it lost the one before it.
-static PENDING: std::sync::LazyLock<Mutex<BTreeMap<PathBuf, Json>>> =
-    std::sync::LazyLock::new(|| Mutex::new(BTreeMap::new()));
-
-fn hold(path: &Path, json: Json) {
-    PENDING
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .insert(path.to_owned(), json);
-}
-
-/// What was saved for the settings file at `path` and isn't in it yet: the
-/// values that win over the file's.
-pub fn pending(path: &Path) -> Option<Json> {
-    PENDING
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .get(path)
-        .cloned()
-}
-
 /// The file at `path` as JSON, with what is saved and not written over it.
 pub fn read_with_pending(path: &Path) -> Option<Json> {
     let file = std::fs::read_to_string(path)
@@ -1849,11 +1830,8 @@ pub fn write(folder: &Path, plugin: &str, values: &Values) -> std::io::Result<()
     let written = write_at(&path, values);
     // On disk now: readers go back to the file, unless a newer save came.
     let json = values.to_json();
-    let mut held = PENDING
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    if written.is_ok() && held.get(&path) == Some(&json) {
-        held.remove(&path);
+    if written.is_ok() {
+        pending::written(&path, &json);
     }
     written
 }

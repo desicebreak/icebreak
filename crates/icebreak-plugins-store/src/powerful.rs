@@ -35,7 +35,7 @@ const VERSION: u32 = 1;
 /// An older file with only capability names must ask again for scoped access.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub(crate) enum Scope {
+pub enum Scope {
     Basic,
     Files(FileAccess),
     LocalSocket(bool),
@@ -47,7 +47,7 @@ pub(crate) enum Scope {
 }
 
 impl Scope {
-    pub(crate) fn requested(cap: Capability, permissions: &Permissions) -> Self {
+    pub fn requested(cap: Capability, permissions: &Permissions) -> Self {
         match cap {
             Capability::FsFull => Self::Files(permissions.files.unwrap_or_default()),
             Capability::FsFolder => Self::Files(FileAccess {
@@ -110,7 +110,7 @@ pub struct Granted {
 }
 
 impl Granted {
-    pub(crate) fn covers(&self, capability: Capability, permissions: &Permissions) -> bool {
+    pub fn covers(&self, capability: Capability, permissions: &Permissions) -> bool {
         self.allowed.contains(capability.as_str())
             && (capability != Capability::FsFolder || self.folder.is_some())
             && self
