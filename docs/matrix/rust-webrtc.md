@@ -208,10 +208,33 @@ switches the key our frames go out under. While the ring has no key for us,
 frames are dropped, never sent in the clear; a frame that doesn't decrypt is
 dropped too. RustCrypto's `aes-gcm`, `hkdf` and `sha2` do the cryptography.
 
+## Receiving video
+
+The subscriber takes H264, H265 and AV1, not VP8 or VP9: str0m depacketizes
+each m-line's packets into whole frames, Annex B with four-byte start codes
+for H264 and H265, OBUs for AV1. A video track comes as
+`RoomEvent::VideoSubscribed` with a `RemoteVideoTrack`, whose `frames()`
+hands every listener the same `EncodedFrame`s (codec, keyframe flag, 90 kHz
+RTP time, `Arc<[u8]>`) until the track is unsubscribed. A listener starts at
+the next keyframe, which `frames()` asks the sender for. After a gap (lost
+packets, a frame that didn't fit the track's queue or didn't depacketize, a
+frame that didn't decrypt) the track drops frames until the next keyframe
+and asks for one: PLI, or FIR where the m-line takes only that, at most
+twice a second, through the subscriber's peer. A frame that doesn't
+depacketize is dropped without failing the connection.
+
+`RemoteVideoTrack::set_view` sends LiveKit's `UpdateTrackSettings`: a size,
+which makes the server forward the simulcast layer nearest it, `(0, 0)` for
+its best, or `None` to pause the track. Encrypted frames are decrypted as
+LiveKit's cryptor makes them: H264 keeps everything up to its first slice's
+NAL header and one byte more in the clear, and RBSP-escapes the ciphertext,
+which is unescaped before decrypting; AV1 keeps nothing. Encrypted H265
+isn't decrypted: LiveKit's cryptor names no clear bytes for it.
+
 ## Video: the interface to the hardware layer
 
-There is no video yet. `icebreak-matrix`'s `rust_webrtc::video` defines what
-the transport needs from `icebreak-media`'s hardware encoders and decoders:
+`icebreak-matrix`'s `rust_webrtc::video` defines what the transport needs
+from `icebreak-media`'s hardware encoders and decoders to publish:
 
 - an `EncodedVideoSource` per publication: its codec and simulcast layers,
   encoded frames (`EncodedFrame`: Annex B or OBUs in an `Arc<[u8]>`, key frame
@@ -224,8 +247,7 @@ the transport needs from `icebreak-media`'s hardware encoders and decoders:
   taking whole decrypted frames, answering `NeedKeyframe` when it lost its
   reference.
 
-The peers declare H264 only, the codec every LiveKit client decodes and
-every GPU encodes.
+Nothing publishes video yet.
 
 ## The MatrixRTC transport
 
@@ -281,14 +303,11 @@ streams report that this engine has no video yet.
 
 ## What is missing
 
-- **Frame encryption for video**: the clear headers differ by codec (H264
-  and H265 keep everything up to the first slice's NAL header and escape the
-  ciphertext as RBSP, VP8 keeps 10 bytes on key frames and 3 otherwise, AV1
-  none). Key ratcheting on decryption failure, which LiveKit's shared-key mode
-  can use and MatrixRTC doesn't, isn't implemented.
-- **Video**: the hardware layer above, H264 simulcast (three layers, one
-  encode each), dynacast, `UpdateTrackSettings` from constraints, and
-  keyframe requests both ways.
+- **Frame encryption for sent video**, and for received H265. Key
+  ratcheting on decryption failure, which LiveKit's shared-key mode can use
+  and MatrixRTC doesn't, isn't implemented.
+- **Publishing video**: the hardware layer above, H264 simulcast (three
+  layers, one encode each), dynacast, and answering keyframe requests.
 - **Connectivity**: host candidates on one interface; TURN over DTLS.
 - **Single peer connection mode**, which saves the second ICE and DTLS
   handshake. The stack's server (livekit-server 1.10.1) serves it at
@@ -341,6 +360,11 @@ export SSL_CERT_FILE="$dir/ca.crt"
 # session resumed, over UDP and over ICE-TCP, and after its publisher broke
 # too, so it joined again (encrypted).
 cargo test --profile fast -p icebreak-livekit --test live_libwebrtc -- --ignored --nocapture
+# A camera libwebrtc publishes in H264 with simulcast, in the clear and
+# encrypted under a shared key: a keyframe with its parameter sets first,
+# frames after it, a keyframe within a second for a listener joining
+# later, and the smallest layer for a 320×180 view.
+cargo test --profile fast -p icebreak-livekit --test live_video -- --ignored --nocapture
 # A stereo track from one engine to another: 440 Hz on the left and 550 Hz
 # on the right must arrive in two channels, each tone in its own.
 cargo test --profile fast -p icebreak-livekit --test live_stereo -- --ignored --nocapture

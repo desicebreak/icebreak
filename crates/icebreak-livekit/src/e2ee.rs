@@ -16,6 +16,9 @@ use aes_gcm::{Aes128Gcm, Nonce};
 
 use crate::room::lock;
 
+mod video;
+pub(crate) use video::decrypt_video;
+
 const SALT: &[u8] = b"LKFrameEncryptionKey";
 const IV_LENGTH: usize = 12;
 /// Opus frames keep their TOC byte in the clear.
@@ -149,7 +152,19 @@ impl FrameEncryptor {
 /// Decrypts an audio frame from `identity`. `None` when it isn't one this
 /// side can decrypt: no key at its index, or it doesn't authenticate.
 pub(crate) fn decrypt_audio(keys: &KeyRing, identity: &str, frame: &[u8]) -> Option<Vec<u8>> {
-    if frame.len() < AUDIO_CLEAR_BYTES + TAG + TRAILER {
+    open(keys, identity, frame, AUDIO_CLEAR_BYTES, false)
+}
+
+/// Decrypts a frame whose first `clear` bytes are in the clear, its
+/// ciphertext RBSP-escaped if `escaped`, as H264's is.
+fn open(
+    keys: &KeyRing,
+    identity: &str,
+    frame: &[u8],
+    clear: usize,
+    escaped: bool,
+) -> Option<Vec<u8>> {
+    if frame.len() < clear + TAG + TRAILER {
         return None;
     }
     let (rest, trailer) = frame.split_at(frame.len() - 2);
@@ -158,7 +173,14 @@ pub(crate) fn decrypt_audio(keys: &KeyRing, identity: &str, frame: &[u8]) -> Opt
         return None;
     }
     let (rest, iv) = rest.split_at(rest.len() - IV_LENGTH);
-    let (header, sealed) = rest.split_at(AUDIO_CLEAR_BYTES);
+    let (header, sealed) = rest.split_at(clear);
+    let unescaped;
+    let sealed = if escaped && video::needs_unescaping(sealed) {
+        unescaped = video::unescape(sealed);
+        &unescaped[..]
+    } else {
+        sealed
+    };
     let nonce = Nonce::try_from(iv).ok()?;
     let opened = keys.with_key(identity, index, |key| {
         key.decrypt(
@@ -169,8 +191,10 @@ pub(crate) fn decrypt_audio(keys: &KeyRing, identity: &str, frame: &[u8]) -> Opt
             },
         )
     })?;
-    let mut out = header.to_vec();
-    out.extend_from_slice(&opened.ok()?);
+    let opened = opened.ok()?;
+    let mut out = Vec::with_capacity(header.len() + opened.len());
+    out.extend_from_slice(header);
+    out.extend_from_slice(&opened);
     Some(out)
 }
 

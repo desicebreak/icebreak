@@ -3,7 +3,8 @@
 //! The pure-Rust transport never touches pixels: a publication takes encoded
 //! frames from a hardware encoder and str0m packetizes them; a subscription
 //! hands depacketized, decrypted frames to a hardware decoder. These traits
-//! are that boundary. Nothing implements them yet.
+//! are that boundary. Nothing implements them yet: received video goes
+//! through `icebreak-livekit`'s `RemoteVideoTrack` instead.
 //!
 //! Simulcast is several encodes of one capture, at 1/1, 1/2 and 1/4 of its
 //! size, one per layer, each with its own bitrate; LiveKit's dynacast pauses

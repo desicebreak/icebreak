@@ -29,6 +29,7 @@ mod signal;
 mod track;
 mod turn;
 mod turn_link;
+mod video;
 
 pub use audio::{AudioCodecs, AudioEncoder, Ropus};
 pub use e2ee::KeyRing;
@@ -37,3 +38,4 @@ pub use net::{Connectivity, IceServer};
 pub use room::{ConnectOptions, Room, RoomEvent, RoomEvents, Speaker};
 pub use session::TokenSource;
 pub use track::{LocalAudioTrack, PcmFrame, RemoteAudioTrack, TrackSource};
+pub use video::{EncodedFrame, RemoteVideoTrack, VideoCodec};

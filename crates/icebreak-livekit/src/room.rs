@@ -20,6 +20,7 @@ use crate::peer::{Command, Peer, Role};
 use crate::session::{self, Current, TokenSource};
 use crate::signal::candidate_init;
 use crate::track::{LocalAudioTrack, RemoteAudioTrack, TrackSource};
+use crate::video::RemoteVideoTrack;
 
 /// How long the server gets to answer a request before the room gives up.
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(10);
@@ -77,6 +78,10 @@ pub enum RoomEvent {
     TrackSubscribed {
         track: RemoteAudioTrack,
     },
+    /// A remote video track is being received.
+    VideoSubscribed {
+        track: RemoteVideoTrack,
+    },
     TrackUnsubscribed {
         identity: String,
         sid: String,
@@ -114,6 +119,14 @@ impl std::fmt::Debug for RoomEvent {
                 write!(
                     f,
                     "TrackSubscribed({} from {})",
+                    track.sid(),
+                    track.participant()
+                )
+            }
+            Self::VideoSubscribed { track } => {
+                write!(
+                    f,
+                    "VideoSubscribed({} from {})",
                     track.sid(),
                     track.participant()
                 )

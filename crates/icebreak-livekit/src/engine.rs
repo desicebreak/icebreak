@@ -10,6 +10,9 @@ use livekit_protocol as proto;
 use proto::signal_request::Message as Request;
 use proto::signal_response::Message as Response;
 use str0m::media::{MediaKind, Mid};
+
+mod subscriptions;
+use subscriptions::Subscribed;
 use tokio::sync::mpsc;
 use tracing::{debug, info, warn};
 
@@ -18,7 +21,7 @@ use crate::resume::Resuming;
 use crate::room::{ConnectOptions, RoomEvent, Shared, Speaker, lock};
 use crate::session::{self, Current, Opened};
 use crate::signal::parse_candidate;
-use crate::track::{Packet, Packets, RemoteAudioTrack, TrackSource};
+use crate::track::TrackSource;
 
 /// A remote participant, as far as the room needs one.
 struct Participant {
@@ -35,6 +38,7 @@ struct TrackState {
     encrypted: bool,
     /// Stereo Opus: decoded in two channels.
     stereo: bool,
+    kind: MediaKind,
 }
 
 /// How long a peer's ICE may stay disconnected before the session resumes.
@@ -52,13 +56,6 @@ enum Next {
     Rejoin(String),
     /// End the room, for this reason.
     End(String),
-}
-
-/// A subscribed m-line and the track on it.
-struct Subscribed {
-    sid: String,
-    identity: String,
-    packets: Packets,
 }
 
 /// What a running recovery does, so its failure escalates rightly.
@@ -397,6 +394,11 @@ impl Engine {
                     stereo: track
                         .audio_features
                         .contains(&(proto::AudioTrackFeature::TfStereo as i32)),
+                    kind: if track.r#type() == proto::TrackType::Video {
+                        MediaKind::Video
+                    } else {
+                        MediaKind::Audio
+                    },
                 };
                 (track.sid, state)
             })
@@ -434,111 +436,6 @@ impl Engine {
         }
         for (mid, sid) in std::mem::take(&mut self.unresolved) {
             self.subscribe(mid, sid);
-        }
-    }
-
-    fn peer(&mut self, role: Role, event: PeerEvent) -> Next {
-        match (role, event) {
-            (_, PeerEvent::LocalCandidate(_)) => {}
-            (Role::Subscriber, PeerEvent::Connected) => self.emit(RoomEvent::Connected),
-            (role, PeerEvent::Connected) => debug!(?role, "connected"),
-            (_, PeerEvent::Disconnected) => {}
-            // str0m gave up on the connection: no ICE restart brings it
-            // back.
-            (role, PeerEvent::Failed) => {
-                return Next::Rejoin(format!("the {role:?} connection failed"));
-            }
-            (
-                Role::Subscriber,
-                PeerEvent::MediaAdded {
-                    mid,
-                    kind,
-                    stream_id,
-                    track_id,
-                },
-            ) => {
-                self.unsubscribe(mid);
-                if kind != MediaKind::Audio {
-                    debug!(%mid, track_id, "video isn't received yet");
-                    return Next::Continue;
-                }
-                // LiveKit's msid is `PA_participant|TR_track TR_track`.
-                let sid = if track_id.starts_with("TR_") {
-                    track_id
-                } else {
-                    stream_id.rsplit('|').next().unwrap_or_default().to_owned()
-                };
-                self.subscribe(mid, sid);
-            }
-            (Role::Subscriber, PeerEvent::MediaRemoved { mid }) => self.unsubscribe(mid),
-            (
-                Role::Subscriber,
-                PeerEvent::Media {
-                    mid,
-                    sequence,
-                    timestamp,
-                    data,
-                },
-            ) => {
-                if let Some(subscribed) = self.subscribed.get(&mid) {
-                    // A full queue means the decoder is behind: drop, as a
-                    // network would.
-                    let _ = subscribed.packets.try_send(Packet {
-                        sequence,
-                        timestamp,
-                        data,
-                    });
-                }
-            }
-            (Role::Publisher, event) => debug!(?event, "publisher event"),
-        }
-        Next::Continue
-    }
-
-    fn subscribe(&mut self, mid: Mid, sid: String) {
-        let owner = self
-            .participants
-            .values()
-            .find(|participant| participant.tracks.contains_key(&sid));
-        let Some(owner) = owner else {
-            self.unresolved.push((mid, sid));
-            return;
-        };
-        let identity = owner.identity.clone();
-        let state = owner.tracks[&sid];
-        let keys = if state.encrypted {
-            self.options.encryption.clone()
-        } else {
-            None
-        };
-        match RemoteAudioTrack::start(
-            sid.clone(),
-            identity.clone(),
-            (state.source, state.stereo),
-            keys,
-        ) {
-            Ok((track, packets)) => {
-                self.subscribed.insert(
-                    mid,
-                    Subscribed {
-                        sid,
-                        identity,
-                        packets,
-                    },
-                );
-                self.emit(RoomEvent::TrackSubscribed { track });
-            }
-            Err(error) => warn!(%error, sid, "no decoder for a remote track"),
-        }
-    }
-
-    fn unsubscribe(&mut self, mid: Mid) {
-        self.unresolved.retain(|(unresolved, _)| *unresolved != mid);
-        if let Some(gone) = self.subscribed.remove(&mid) {
-            self.emit(RoomEvent::TrackUnsubscribed {
-                identity: gone.identity,
-                sid: gone.sid,
-            });
         }
     }
 }

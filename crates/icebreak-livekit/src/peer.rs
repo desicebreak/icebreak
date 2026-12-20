@@ -23,6 +23,7 @@ use tracing::{debug, trace, warn};
 use crate::Error;
 use crate::net::{Connectivity, Net, NetEvent};
 use crate::sdp;
+use crate::video::VideoCodec;
 
 /// Which of the two LiveKit connections a peer is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -80,6 +81,10 @@ pub(crate) enum Command {
         level: i8,
         data: Arc<[u8]>,
     },
+    /// Ask the sender of a received video m-line for a keyframe.
+    RequestKeyframe {
+        mid: Mid,
+    },
     /// Stop the connection.
     Close,
 }
@@ -98,12 +103,15 @@ pub(crate) enum PeerEvent {
     /// `track_id` is its msid track id, which LiveKit sets to the track's sid.
     MediaAdded {
         mid: Mid,
-        kind: MediaKind,
         stream_id: String,
         track_id: String,
     },
     /// The remote side stopped sending on an m-line.
     MediaRemoved {
+        mid: Mid,
+    },
+    /// A frame on an m-line was lost: what follows may need a keyframe.
+    MediaLost {
         mid: Mid,
     },
     /// One depacketized, still encoded frame, with its first packet's RTP
@@ -113,7 +121,18 @@ pub(crate) enum PeerEvent {
         sequence: u16,
         timestamp: u32,
         data: Arc<[u8]>,
+        /// A video frame's codec and kind.
+        video: Option<VideoMeta>,
     },
+}
+
+/// What the room needs to know of a received video frame.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct VideoMeta {
+    pub(crate) codec: VideoCodec,
+    pub(crate) keyframe: bool,
+    /// False after packets went missing before it.
+    pub(crate) contiguous: bool,
 }
 
 /// A running peer connection.
@@ -141,9 +160,11 @@ impl Peer {
             // Audio packets go out as they come, in any order: the track's
             // jitter buffer orders them, and waits less than str0m would.
             .set_reordering_size_audio(0)
-            // Hardware-only video: H264 is the codec every LiveKit client
-            // decodes and every GPU encodes. Declared, not used yet.
+            // Video the program decodes: H264, which every LiveKit client
+            // decodes and every GPU encodes, H265 and AV1. Not VP8 or VP9.
             .enable_h264(true)
+            .enable_h265(true)
+            .enable_av1(true)
             .build(Instant::now());
         let (commands, receiver) = mpsc::channel(64);
         let (ice_sender, ice) = watch::channel(false);
@@ -257,6 +278,13 @@ impl Driver {
                 Ok(Output::Timeout(deadline)) => return Some(deadline),
                 Ok(Output::Transmit(transmit)) => net.send(transmit),
                 Ok(Output::Event(event)) => self.event(event),
+                // A frame that doesn't depacketize is dropped, and str0m
+                // goes on: a sender's fault, or a frame encryption that
+                // put a start code in its trailer, mustn't end the call.
+                Err(str0m::RtcError::Packet(mid, _, error)) => {
+                    debug!(role = ?self.role, %mid, %error, "dropped a frame");
+                    let _ = self.events.send((self.role, PeerEvent::MediaLost { mid }));
+                }
                 Err(error) => {
                     warn!(role = ?self.role, %error, "peer connection failed");
                     self.ice.send_replace(false);
@@ -334,13 +362,29 @@ impl Driver {
             }
             // Offers are scanned whole in `accept_offer` instead: LiveKit
             // reuses m-lines, which str0m reports as no new media.
-            Event::MediaData(data) => PeerEvent::Media {
-                mid: data.mid,
-                sequence: data.seq_range.start().as_u16(),
-                // RTP timestamps wrap at 32 bits.
-                timestamp: data.time.numer() as u32,
-                data: data.data,
-            },
+            Event::MediaData(data) => {
+                use str0m::format::CodecExtra;
+                let keyframe = match data.codec_extra {
+                    CodecExtra::H264(extra) => extra.is_keyframe,
+                    CodecExtra::H265(extra) => extra.is_keyframe,
+                    CodecExtra::Av1(extra) => extra.is_keyframe,
+                    _ => false,
+                };
+                let video =
+                    VideoCodec::from_str0m(data.params.spec().codec).map(|codec| VideoMeta {
+                        codec,
+                        keyframe,
+                        contiguous: data.contiguous,
+                    });
+                PeerEvent::Media {
+                    mid: data.mid,
+                    sequence: data.seq_range.start().as_u16(),
+                    // RTP timestamps wrap at 32 bits.
+                    timestamp: data.time.numer() as u32,
+                    data: data.data,
+                    video,
+                }
+            }
             Event::ChannelOpen(_, label) => {
                 debug!(?role, label, "data channel open");
                 return;
@@ -405,6 +449,23 @@ impl Driver {
                 level,
                 data,
             } => self.write_audio(mid, rtp_time, level, data),
+            Command::RequestKeyframe { mid } => self.request_keyframe(mid),
+        }
+    }
+
+    /// PLI where the m-line takes it, else FIR.
+    fn request_keyframe(&mut self, mid: Mid) {
+        use str0m::media::KeyframeRequestKind;
+        let Some(mut writer) = self.rtc.writer(mid) else {
+            return;
+        };
+        let kind = if writer.is_request_keyframe_possible(KeyframeRequestKind::Pli) {
+            KeyframeRequestKind::Pli
+        } else {
+            KeyframeRequestKind::Fir
+        };
+        if let Err(error) = writer.request_keyframe(None, kind) {
+            debug!(%mid, %error, "couldn't ask for a keyframe");
         }
     }
 
@@ -437,7 +498,6 @@ impl Driver {
                 self.offered.insert(mid, track_id.to_owned());
                 PeerEvent::MediaAdded {
                     mid,
-                    kind: media.kind(),
                     stream_id: stream_id.to_owned(),
                     track_id: track_id.to_owned(),
                 }

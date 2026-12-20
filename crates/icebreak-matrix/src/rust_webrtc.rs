@@ -301,6 +301,8 @@ async fn translate(mut events: RoomEvents, sender: UnboundedSender<ConnectionEve
                     track: Arc::new(RustRemoteTrack::new(kind, track)),
                 }
             }
+            // The program doesn't show this engine's video yet.
+            RoomEvent::VideoSubscribed { .. } => continue,
             RoomEvent::TrackUnsubscribed { identity, sid } => {
                 let Some(key) = current
                     .iter()
