@@ -208,9 +208,18 @@ mod tests {
 
     #[test]
     fn the_result_reads_back_as_the_link_it_made() {
-        use crate::links::{linkify, mark_masked};
         let made = mask_selection("paypal", "https://paypal.com.evil.example/x").unwrap();
         // Text that doesn't show its address asks before leaving.
-        assert!(mark_masked(&linkify(&made)).contains("icebreak:leave"));
+        let read = crate::discord_markdown::parse(
+            &made,
+            &[],
+            crate::discord_markdown::Options {
+                spoilers: true,
+                tags: false,
+                extras: false,
+            },
+        );
+        assert!(read.links[0].masked);
+        assert!(read.links[0].id().starts_with("icebreak:leave"));
     }
 }

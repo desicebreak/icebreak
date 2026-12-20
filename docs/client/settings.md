@@ -193,7 +193,7 @@ place leads to the page and no further.
   Discord's Show user avatars (`display_compact_avatars`, off), which
   only Compact uses, so in Default it rests on with Discord's note saying
   where Compact is, long messages folding, Extra formatting (`extra_formatting`,
-  on: colours, labels and Copy on code, diagrams and math; see
+  on: tables, task lists and colour swatches, colours, labels and Copy on code, diagrams and math; see
   `docs/discord/messages.md`), Number the lines of code (`code_line_numbers`,
   off) and boost gems in the member list. Sending: sharing
   that this account types (off, the core's typing commands go nowhere),

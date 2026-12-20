@@ -58,6 +58,7 @@ mod profile_account;
 mod profile_editor;
 mod profile_full;
 mod rail;
+mod rich_messages;
 mod search_filters;
 mod server_admin;
 mod server_settings;
@@ -478,6 +479,11 @@ fn a_linked_channel_mention_selects_its_room() {
         at: vec![4],
         text: "#games".into(),
         color: None,
+    });
+    message.marks.push(icebreak_core::rich::Mark {
+        at: 4,
+        len: 6,
+        what: icebreak_core::rich::Marked::Mention(0),
     });
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);

@@ -1,9 +1,7 @@
-//! Web addresses in message text become links the reader can click.
+//! Web addresses in message text: which ones a click opens, where they end,
+//! and what to take out of them.
 use std::borrow::Cow;
-use std::fmt::Write as _;
 use std::ops::Range;
-
-use pulldown_cmark::{Event, LinkType, Options, Parser, Tag, TagEnd};
 
 /// What a masked link leads to instead of its address: a click asks before
 /// opening the address that follows.
@@ -14,147 +12,9 @@ pub const LEAVE: &str = "icebreak:leave/";
 /// says so.
 pub const LEAVE_AS: &str = "icebreak:leave-as/";
 
-/// Turns bare web addresses in Markdown into links, leaving code, existing
-/// links and HTML alone.
-pub fn linkify(markdown: &str) -> String {
-    let mut skipped: Vec<Range<usize>> = Vec::new();
-    for (event, range) in
-        Parser::new_ext(markdown, Options::ENABLE_STRIKETHROUGH).into_offset_iter()
-    {
-        match event {
-            Event::Start(
-                Tag::Link { .. } | Tag::Image { .. } | Tag::CodeBlock(_) | Tag::HtmlBlock,
-            )
-            | Event::Code(_)
-            | Event::Html(_)
-            | Event::InlineHtml(_) => skipped.push(range),
-            _ => {}
-        }
-    }
-    let mut linked = String::with_capacity(markdown.len() + 16);
-    let mut copied = 0;
-    for url in addresses(markdown) {
-        if skipped
-            .iter()
-            .any(|skip| skip.start < url.end && url.start < skip.end)
-        {
-            continue;
-        }
-        linked.push_str(&markdown[copied..url.start]);
-        linked.push('<');
-        linked.push_str(&markdown[url.clone()]);
-        linked.push('>');
-        copied = url.end;
-    }
-    linked.push_str(&markdown[copied..]);
-    linked
-}
-
-/// Markdown with the HTML in it escaped, so it shows as typed rather than
-/// styling the text around it.
-pub fn escape_html(markdown: &str) -> Cow<'_, str> {
-    let mut html = Parser::new_ext(markdown, Options::ENABLE_STRIKETHROUGH)
-        .into_offset_iter()
-        .filter(|(event, _)| matches!(event, Event::Html(_) | Event::InlineHtml(_)))
-        .peekable();
-    if html.peek().is_none() {
-        return Cow::Borrowed(markdown);
-    }
-    let mut escaped = String::with_capacity(markdown.len() + 16);
-    let mut copied = 0;
-    for (_, range) in html {
-        for (at, _) in markdown[range.clone()].match_indices('<') {
-            let at = range.start + at;
-            if at >= copied {
-                escaped.push_str(&markdown[copied..at]);
-                escaped.push('\\');
-                copied = at;
-            }
-        }
-    }
-    escaped.push_str(&markdown[copied..]);
-    Cow::Owned(escaped)
-}
-
-/// Markdown whose links show other text than where they go, such as
-/// `[discord.com](https://evil.example)`, leading to [`LEAVE`] and the
-/// address instead, so a click asks before going there.
-pub fn mark_masked(markdown: &str) -> Cow<'_, str> {
-    struct Link {
-        start: usize,
-        // Where the text between the brackets ends.
-        text_end: usize,
-        text: String,
-        dest: String,
-    }
-    let mut marked = String::new();
-    let mut copied = 0;
-    let mut link: Option<Link> = None;
-    for (event, range) in
-        Parser::new_ext(markdown, Options::ENABLE_STRIKETHROUGH).into_offset_iter()
-    {
-        match event {
-            Event::Start(Tag::Link {
-                link_type,
-                dest_url,
-                ..
-            }) if !matches!(link_type, LinkType::Autolink | LinkType::Email)
-                && openable(&dest_url) =>
-            {
-                link = Some(Link {
-                    start: range.start,
-                    text_end: range.start + 1,
-                    text: String::new(),
-                    dest: dest_url.into_string(),
-                });
-            }
-            Event::End(TagEnd::Link) => {
-                let Some(link) = link.take() else { continue };
-                if shows(&link.text, &link.dest) || !markdown[link.start..].starts_with('[') {
-                    continue;
-                }
-                marked.push_str(&markdown[copied..link.start]);
-                marked.push_str(&markdown[link.start..link.text_end]);
-                marked.push_str("](<");
-                match crate::link_host::mismatch(&link.text, &link.dest) {
-                    Some(mismatch) => {
-                        marked.push_str(LEAVE_AS);
-                        marked.push_str(&mismatch.shown);
-                        marked.push('/');
-                    }
-                    None => marked.push_str(LEAVE),
-                }
-                for character in link.dest.chars() {
-                    match character {
-                        '<' | '>' | '\\' | ' ' => {
-                            let _ = write!(marked, "%{:02X}", character as u32);
-                        }
-                        character => marked.push(character),
-                    }
-                }
-                marked.push_str(">)");
-                copied = range.end;
-            }
-            event => {
-                if let Some(link) = link.as_mut() {
-                    if let Event::Text(text) | Event::Code(text) = event {
-                        link.text.push_str(&text);
-                    }
-                    link.text_end = link.text_end.max(range.end);
-                }
-            }
-        }
-    }
-    if copied == 0 {
-        return Cow::Borrowed(markdown);
-    }
-    marked.push_str(&markdown[copied..]);
-    Cow::Owned(marked)
-}
-
 /// Whether a link's text is its address, with or without the scheme or a
 /// trailing slash.
-fn shows(text: &str, dest: &str) -> bool {
+pub(crate) fn shows(text: &str, dest: &str) -> bool {
     let bare = |link: &str| {
         let link = link.trim().trim_end_matches('/');
         let lower = link.to_ascii_lowercase();
@@ -167,8 +27,8 @@ fn shows(text: &str, dest: &str) -> bool {
     bare(text) == bare(dest)
 }
 
-/// The address a masked link from [`mark_masked`] goes to, when it's one
-/// Icebreak opens.
+/// The address a masked link goes to, when it is one Icebreak opens: the
+/// window leads such a link to [`LEAVE`] and its address.
 pub fn masked(link: &str) -> Option<&str> {
     let address = match link.strip_prefix(LEAVE_AS) {
         Some(rest) => rest.split_once('/')?.1,
@@ -203,26 +63,6 @@ pub fn host(link: &str) -> &str {
     }
 }
 
-/// Plain text as Markdown with its web addresses as links, or `None`
-/// without any.
-pub fn plain_with_links(text: &str) -> Option<String> {
-    let urls = addresses(text);
-    if urls.is_empty() {
-        return None;
-    }
-    let mut linked = String::with_capacity(text.len() + 16);
-    let mut copied = 0;
-    for url in urls {
-        escape(&text[copied..url.start], &mut linked);
-        linked.push('<');
-        linked.push_str(&text[url.clone()]);
-        linked.push('>');
-        copied = url.end;
-    }
-    escape(&text[copied..], &mut linked);
-    Some(linked)
-}
-
 /// Whether Icebreak opens a clicked link: only web pages, never local files or
 /// other programs. A name and password before the host, as in
 /// `https://discord.com@evil.example`, and invisible or direction-changing
@@ -255,23 +95,6 @@ pub fn hidden(c: char) -> bool {
             | '\u{2066}'..='\u{2069}'
             | '\u{feff}'
     )
-}
-
-/// `text` with Markdown's punctuation escaped by backslashes, so it shows
-/// as typed.
-pub fn escape_markdown(text: &str) -> String {
-    let mut escaped = String::with_capacity(text.len() + 8);
-    escape(text, &mut escaped);
-    escaped
-}
-
-fn escape(text: &str, out: &mut String) {
-    for character in text.chars() {
-        if character.is_ascii_punctuation() {
-            out.push('\\');
-        }
-        out.push(character);
-    }
 }
 
 /// `text` with the tracking parameters taken out of its web addresses:
@@ -360,64 +183,71 @@ fn tracks(host: &str, name: &str) -> bool {
     };
     name.starts_with("utm_") || ANYWHERE.contains(&name) || shared.contains(&name)
 }
-
 /// Byte ranges of `http://` and `https://` addresses, without the
 /// punctuation that usually follows one in a sentence.
-fn addresses(text: &str) -> Vec<Range<usize>> {
-    let lower = text.to_ascii_lowercase();
+pub fn addresses(text: &str) -> Vec<Range<usize>> {
     let mut found = Vec::new();
     let mut from = 0;
-    while let Some(offset) = lower[from..].find("http") {
+    while let Some(offset) = text[from..]
+        .bytes()
+        .position(|byte| byte == b'h' || byte == b'H')
+    {
         let start = from + offset;
-        let scheme = ["https://", "http://"]
-            .into_iter()
-            .find(|scheme| lower[start..].starts_with(scheme));
-        // Inside a word, such as "xhttp://", it's not an address.
         let in_word = text[..start]
             .chars()
             .next_back()
             .is_some_and(|before| before.is_alphanumeric());
-        let Some(scheme) = scheme.filter(|_| !in_word) else {
-            from = start + 4;
-            continue;
-        };
-        let length = text[start..]
-            .find(|c: char| c.is_whitespace() || c.is_control() || matches!(c, '<' | '>' | '"'))
-            .unwrap_or(text.len() - start);
-        let mut end = start + length;
-        // Counted once and kept as the end moves back: counting again for
-        // each character let a run of brackets take seconds.
-        let count = |wanted: u8| {
-            text.as_bytes()[start..end]
-                .iter()
-                .filter(|&&byte| byte == wanted)
-                .count()
-        };
-        let (mut parentheses, mut brackets) =
-            ((count(b'('), count(b')')), (count(b'['), count(b']')));
-        while let Some(last) = text[start..end].chars().next_back() {
-            if matches!(
-                last,
-                '.' | ',' | ':' | ';' | '!' | '?' | '\'' | '*' | '~' | '|'
-            ) || (last == ')' && parentheses.0 < parentheses.1)
-                || (last == ']' && brackets.0 < brackets.1)
-            {
-                match last {
-                    ')' => parentheses.1 -= 1,
-                    ']' => brackets.1 -= 1,
-                    _ => {}
-                }
-                end -= last.len_utf8();
-            } else {
-                break;
+        match address_end(text, start).filter(|_| !in_word) {
+            Some(end) => {
+                found.push(start..end);
+                from = end;
             }
+            None => from = start + 1,
         }
-        if end > start + scheme.len() {
-            found.push(start..end);
-        }
-        from = end.max(start + scheme.len());
     }
     found
+}
+
+/// Where the `http://` or `https://` address that starts at `start` ends,
+/// without the punctuation that usually follows one in a sentence; none
+/// when there is no address there.
+pub fn address_end(text: &str, start: usize) -> Option<usize> {
+    let rest = text.get(start..)?;
+    let scheme = ["https://", "http://"].into_iter().find(|scheme| {
+        rest.get(..scheme.len())
+            .is_some_and(|head| head.eq_ignore_ascii_case(scheme))
+    })?;
+    let length = rest
+        .find(|c: char| c.is_whitespace() || c.is_control() || matches!(c, '<' | '>' | '"'))
+        .unwrap_or(rest.len());
+    let mut end = start + length;
+    // Counted once and kept as the end moves back: counting again for
+    // each character let a run of brackets take seconds.
+    let count = |wanted: u8| {
+        text.as_bytes()[start..end]
+            .iter()
+            .filter(|&&byte| byte == wanted)
+            .count()
+    };
+    let (mut parentheses, mut brackets) = ((count(b'('), count(b')')), (count(b'['), count(b']')));
+    while let Some(last) = text[start..end].chars().next_back() {
+        if matches!(
+            last,
+            '.' | ',' | ':' | ';' | '!' | '?' | '\'' | '*' | '~' | '|'
+        ) || (last == ')' && parentheses.0 < parentheses.1)
+            || (last == ']' && brackets.0 < brackets.1)
+        {
+            match last {
+                ')' => parentheses.1 -= 1,
+                ']' => brackets.1 -= 1,
+                _ => {}
+            }
+            end -= last.len_utf8();
+        } else {
+            break;
+        }
+    }
+    (end > start + scheme.len()).then_some(end)
 }
 
 #[cfg(test)]
@@ -442,60 +272,22 @@ mod tests {
     }
 
     #[test]
-    fn links_bare_addresses_only() {
+    fn finds_addresses_but_not_in_words() {
+        let text = "see https://example.com/a_b?c=1. and (http://x.org/wiki/A_(b))!";
+        let found: Vec<&str> = addresses(text).into_iter().map(|r| &text[r]).collect();
         assert_eq!(
-            linkify("see https://example.com/a_b?c=1. and (http://x.org/wiki/A_(b))!"),
-            "see <https://example.com/a_b?c=1>. and (<http://x.org/wiki/A_(b)>)!"
+            found,
+            ["https://example.com/a_b?c=1", "http://x.org/wiki/A_(b)"]
         );
-        assert_eq!(
-            linkify("**https://bold.example** `https://code.example` [site](https://a.example)"),
-            "**<https://bold.example>** `https://code.example` [site](https://a.example)"
-        );
-        assert_eq!(
-            linkify("<https://already.example>"),
-            "<https://already.example>"
-        );
-        assert_eq!(
-            linkify("https:// xhttps://no.example"),
-            "https:// xhttps://no.example"
-        );
-        assert_eq!(
-            plain_with_links("a*b https://e.example/x_y"),
-            Some("a\\*b <https://e.example/x_y>".into())
-        );
-        assert_eq!(plain_with_links("no links"), None);
+        assert!(addresses("https:// xhttps://no.example").is_empty());
+        assert_eq!(addresses("HTTPS://UP.example").len(), 1);
     }
 
     #[test]
-    fn marks_links_that_show_another_address() {
-        assert_eq!(
-            mark_masked("see [**discord.com**](<https://evil.example/a b>) now"),
-            "see [**discord.com**](<icebreak:leave-as/discord.com/https://evil.example/a%20b>) now"
-        );
-        for kept in [
-            "<https://a.example>",
-            "[https://a.example/](https://a.example)",
-            "[a.example](https://A.example/)",
-            "[@Bob](<icebreak:user/2>)",
-            "[x](file:///etc/passwd)",
-            "no links",
-        ] {
-            assert!(matches!(mark_masked(kept), Cow::Borrowed(_)), "{kept}");
-        }
-        // Text that names no site leaves no domain to warn about.
-        assert_eq!(
-            mark_masked("[click here](<https://evil.example>)"),
-            "[click here](<icebreak:leave/https://evil.example>)"
-        );
-        let shown = "icebreak:leave-as/paypal.com/https://evil.example/a%20b";
-        assert_eq!(masked(shown), Some("https://evil.example/a%20b"));
-        assert_eq!(masked_shown(shown), Some("paypal.com"));
-        assert_eq!(masked_shown("icebreak:leave/https://evil.example"), None);
-        assert_eq!(
-            masked("icebreak:leave-as/paypal.com/javascript:alert(1)"),
-            None
-        );
-        assert_eq!(masked("icebreak:leave-as/no-address"), None);
+    fn says_whether_a_link_shows_its_address() {
+        assert!(shows("https://a.example/", "https://a.example"));
+        assert!(shows("a.example", "https://A.example/"));
+        assert!(!shows("discord.com", "https://evil.example/a%20b"));
         assert_eq!(
             masked("icebreak:leave/https://evil.example/a%20b"),
             Some("https://evil.example/a%20b")
@@ -503,18 +295,6 @@ mod tests {
         assert_eq!(masked("icebreak:leave/javascript:alert(1)"), None);
         assert_eq!(host("https://evil.example:8080/x?y#z"), "evil.example");
         assert_eq!(host("https://[::1]:8/x"), "[::1]");
-    }
-
-    #[test]
-    fn escapes_html_only() {
-        assert_eq!(
-            escape_html("<font color=\"#5865f2\">@Admin</font> <u>x</u>"),
-            "\\<font color=\"#5865f2\">@Admin\\</font> \\<u>x\\</u>"
-        );
-        assert!(matches!(
-            escape_html("<https://a.example> a < b <3 `<u>` **b**"),
-            Cow::Borrowed(_)
-        ));
     }
 
     #[test]
@@ -534,7 +314,7 @@ mod tests {
     fn trims_long_bracket_runs_quickly() {
         let text = format!("http://a{}", ")".repeat(100_000));
         let started = std::time::Instant::now();
-        assert_eq!(plain_with_links(&text).unwrap().len(), text.len() * 2 - 6);
+        assert_eq!(addresses(&text).len(), 1);
         assert!(started.elapsed() < std::time::Duration::from_secs(1));
     }
 }

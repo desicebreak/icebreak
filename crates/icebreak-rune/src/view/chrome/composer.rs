@@ -330,6 +330,9 @@ pub(crate) fn view(w: &Window, room: &ChatRoom) -> El {
     if let Some(preview) = preview(w) {
         frame = frame.child(preview);
     }
+    if let Some(hint) = super::extras_hint::hint(w, room) {
+        frame = frame.child(hint);
+    }
     if let Some(tray) = crate::view::uploads::tray(w) {
         frame = frame.child(tray);
     }
