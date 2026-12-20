@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::StreamExt;
-use icebreak_livekit::{ConnectOptions, KeyRing};
+use icebreak_livekit::{ConnectOptions, KeyRing, Room, TokenSource};
 use matrix_rtc_livekit::identity::pseudonymous_identity;
 use matrix_rtc_media::{
     AudioFrame, ConnectionContext, ConnectionEvent, MediaStreamKind, MediaTransport,
@@ -36,7 +36,8 @@ struct Member {
     events: UnboundedReceiver<ConnectionEvent>,
 }
 
-async fn join(room_id: &str, keys: Arc<KeyRing>) -> Member {
+/// A new account, signed in, and the membership claims it joins with.
+async fn account() -> (Client, OwnMemberClaims) {
     let account = register().await;
     let client = Client::builder()
         .homeserver_url(HOMESERVER)
@@ -54,16 +55,25 @@ async fn join(room_id: &str, keys: Arc<KeyRing>) -> Member {
         user_id: client.user_id().unwrap().to_string(),
         device_id: client.device_id().unwrap().to_string(),
     };
+    (client, claims)
+}
+
+fn context(room_id: &str, claims: &OwnMemberClaims) -> ConnectionContext {
+    ConnectionContext {
+        room_id: room_id.to_owned(),
+        slot_id: "m.call#ROOM".to_owned(),
+        member: claims.clone(),
+    }
+}
+
+async fn join(room_id: &str, keys: Arc<KeyRing>) -> Member {
+    let (client, claims) = account().await;
     let transport = RustLiveKitTransport::new(reqwest::Client::new(), Arc::new(client))
         .with_options(ConnectOptions {
             encryption: Some(keys),
             ..ConnectOptions::default()
         });
-    let context = ConnectionContext {
-        room_id: room_id.to_owned(),
-        slot_id: "m.call#ROOM".to_owned(),
-        member: claims.clone(),
-    };
+    let context = context(room_id, &claims);
     let (connection, events) = transport.connect(SERVICE, &context).await.unwrap();
     Member {
         claims,
@@ -171,4 +181,28 @@ async fn rust_transport_carries_audio_between_members() {
     sender.abort();
     alice.connection.close().await.unwrap();
     bob.connection.close().await.unwrap();
+}
+
+/// Rejoining after a failed resume asks the authorisation service again:
+/// the token it gets joins the same room as the same participant.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs the local stack: scripts/test-stack up"]
+async fn rejoining_gets_a_token_for_the_same_participant() {
+    let room_id = format!(
+        "!rust-webrtc-rejoin-{}:synapse",
+        uuid::Uuid::new_v4().simple()
+    );
+    let (client, claims) = account().await;
+    let transport = RustLiveKitTransport::new(reqwest::Client::new(), Arc::new(client));
+    let tokens = transport.tokens(SERVICE, &context(&room_id, &claims));
+    let first = tokens.fetch().await.unwrap();
+    let again = tokens.token().await.unwrap();
+    let (room, _events) = Room::connect(&first.url, &again, ConnectOptions::default())
+        .await
+        .expect("the new token joins");
+    assert_eq!(
+        room.local_identity(),
+        pseudonymous_identity(&claims.user_id, &claims.device_id, &claims.member_id)
+    );
+    room.close().await;
 }

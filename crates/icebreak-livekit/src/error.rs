@@ -16,6 +16,9 @@ pub enum Error {
     /// answer in time.
     #[error("LiveKit protocol: {0}")]
     Protocol(String),
+    /// A [`crate::TokenSource`] couldn't give a new token.
+    #[error("a new token: {0}")]
+    Token(String),
     /// The audio codec refused a format or a frame.
     #[error("audio codec: {0}")]
     Codec(String),

@@ -1,7 +1,7 @@
 //! The room's task: reads the signal connection and both peers, keeps the
 //! participant list, and turns it all into [`RoomEvent`]s.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -16,6 +16,7 @@ use tracing::{debug, info, warn};
 use crate::peer::{Command, Peer, PeerEvent, Role};
 use crate::resume::Resuming;
 use crate::room::{ConnectOptions, RoomEvent, Shared, Speaker, lock};
+use crate::session::{self, Current, Opened};
 use crate::signal::parse_candidate;
 use crate::track::{Packet, Packets, RemoteAudioTrack, TrackSource};
 
@@ -45,6 +46,8 @@ enum Next {
     Continue,
     /// Resume the session, for this reason.
     Resume(String),
+    /// Join the room again as a new participant, for this reason.
+    Rejoin(String),
     /// End the room, for this reason.
     End(String),
 }
@@ -56,7 +59,17 @@ struct Subscribed {
     packets: Packets,
 }
 
+/// What a running recovery does, so its failure escalates rightly.
+#[derive(Clone, Copy, Debug)]
+enum Recovery {
+    Resume,
+    Republish,
+}
+
 pub(crate) struct Engine {
+    current: Arc<Current>,
+    url: String,
+    /// The current session's.
     shared: Arc<Shared>,
     subscriber: Peer,
     options: ConnectOptions,
@@ -71,14 +84,17 @@ pub(crate) struct Engine {
 
 impl Engine {
     pub(crate) fn new(
-        shared: Arc<Shared>,
+        current: Arc<Current>,
+        url: String,
         subscriber: Peer,
         options: ConnectOptions,
         local_sid: String,
         events: mpsc::UnboundedSender<RoomEvent>,
     ) -> Self {
         Self {
-            shared,
+            shared: current.shared(),
+            current,
+            url,
             subscriber,
             options,
             local_sid,
@@ -98,7 +114,9 @@ impl Engine {
         for participant in others {
             self.update_participant(participant);
         }
-        let mut resuming: Option<Resuming> = None;
+        let mut recovering: Option<(Recovery, Resuming)> = None;
+        // Whether `Reconnecting` went out without `Reconnected` yet.
+        let mut reconnecting = false;
         // Since when a peer's ICE has been disconnected, by role.
         let mut ice_lost: Option<(Role, tokio::time::Instant)> = None;
         let reason = loop {
@@ -135,39 +153,104 @@ impl Engine {
                         Next::Resume(format!("the {role:?} connection lost ICE"))
                     }
                 }
-                outcome = async { resuming.as_mut().expect("resuming").outcome().await },
-                    if resuming.is_some() =>
+                outcome = async { recovering.as_mut().expect("recovering").1.outcome().await },
+                    if recovering.is_some() =>
                 {
-                    resuming = None;
-                    match outcome {
-                        Ok(()) => {
+                    let (recovery, _) = recovering.take().expect("recovering");
+                    match (recovery, outcome) {
+                        (_, Ok(())) => {
+                            reconnecting = false;
                             self.emit(RoomEvent::Reconnected);
                             Next::Continue
                         }
-                        Err(reason) => Next::End(reason),
+                        (Recovery::Resume, Err(reason)) => Next::Rejoin(reason),
+                        (Recovery::Republish, Err(reason)) => Next::End(reason),
                     }
                 }
             };
             match next {
                 Next::Continue => {}
                 Next::End(reason) => break reason,
-                Next::Resume(reason) if self.shared.closed() => break reason,
-                // A resume restarting the signal closes the old connection.
-                Next::Resume(_) if resuming.is_some() => {}
+                Next::Resume(reason) | Next::Rejoin(reason) if self.current.closed() => {
+                    break reason;
+                }
+                // A resume restarting the signal closes the old connection,
+                // and the old session's last words don't matter while the
+                // room publishes again.
+                Next::Resume(_) if recovering.is_some() => {}
                 Next::Resume(reason) => {
                     info!(reason, "resuming the session");
-                    self.emit(RoomEvent::Reconnecting);
-                    resuming = Some(Resuming::start(
-                        Arc::clone(&self.shared),
-                        self.subscriber.ice(),
+                    if !std::mem::replace(&mut reconnecting, true) {
+                        self.emit(RoomEvent::Reconnecting);
+                    }
+                    recovering = Some((
+                        Recovery::Resume,
+                        Resuming::start(Arc::clone(&self.shared), self.subscriber.ice()),
                     ));
+                }
+                Next::Rejoin(reason) => {
+                    info!(reason, "joining the room again");
+                    drop(recovering.take());
+                    if !std::mem::replace(&mut reconnecting, true) {
+                        self.emit(RoomEvent::Reconnecting);
+                    }
+                    ice_lost = None;
+                    // The old session's streams go with it.
+                    match session::rejoin(&self.current, &self.url, &self.options).await {
+                        Ok(opened) => {
+                            (signal, peers) = self.adopt(opened).await;
+                            let republishing = session::republish(
+                                Arc::clone(&self.current),
+                                Arc::clone(&self.shared),
+                            );
+                            recovering = Some((Recovery::Republish, Resuming::spawn(republishing)));
+                        }
+                        Err(reason) => break reason,
+                    }
                 }
             }
         };
-        drop(resuming);
+        drop(recovering);
         info!(reason, "left the room");
         let _ = self.subscriber.send(Command::Close).await;
         self.emit(RoomEvent::Disconnected { reason });
+    }
+
+    /// Takes up a rejoined session: its peers, and who is in the room now.
+    /// Every subscription ends; the new subscriber's offer brings them back.
+    async fn adopt(
+        &mut self,
+        opened: Opened,
+    ) -> (SignalEvents, mpsc::UnboundedReceiver<(Role, PeerEvent)>) {
+        let _ = self.subscriber.send(Command::Close).await;
+        self.shared = opened.shared;
+        self.subscriber = opened.subscriber;
+        self.local_sid = opened.local.sid;
+        for (_, gone) in std::mem::take(&mut self.subscribed) {
+            self.emit(RoomEvent::TrackUnsubscribed {
+                identity: gone.identity,
+                sid: gone.sid,
+            });
+        }
+        self.unresolved.clear();
+        let present: HashSet<&str> = opened.others.iter().map(|info| info.sid.as_str()).collect();
+        let gone: Vec<String> = self
+            .participants
+            .keys()
+            .filter(|sid| !present.contains(sid.as_str()))
+            .cloned()
+            .collect();
+        for sid in gone {
+            if let Some(gone) = self.participants.remove(&sid) {
+                self.emit(RoomEvent::ParticipantLeft {
+                    identity: gone.identity,
+                });
+            }
+        }
+        for participant in opened.others {
+            self.update_participant(participant);
+        }
+        (opened.signal, opened.peers)
     }
 
     fn emit(&self, event: RoomEvent) {
@@ -225,9 +308,7 @@ impl Engine {
                     Action::Resume => {
                         Next::Resume(format!("the server asked to resume ({:?})", leave.reason()))
                     }
-                    // A full reconnect rejoins as a new participant: the
-                    // caller does that, with a new room.
-                    Action::Reconnect => Next::End(format!(
+                    Action::Reconnect => Next::Rejoin(format!(
                         "the server asked for a full reconnect ({:?})",
                         leave.reason()
                     )),
@@ -357,8 +438,10 @@ impl Engine {
             (Role::Subscriber, PeerEvent::Connected) => self.emit(RoomEvent::Connected),
             (role, PeerEvent::Connected) => debug!(?role, "connected"),
             (_, PeerEvent::Disconnected) => {}
+            // str0m gave up on the connection: no ICE restart brings it
+            // back.
             (role, PeerEvent::Failed) => {
-                return Next::End(format!("the {role:?} connection failed"));
+                return Next::Rejoin(format!("the {role:?} connection failed"));
             }
             (
                 Role::Subscriber,

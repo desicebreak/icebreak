@@ -13,7 +13,9 @@
 //! format against libwebrtc's frame cryptor; and with the Rust side limited
 //! to ICE over TCP, then to a TURN relay. Two more drop the Rust side's
 //! signal connection mid-call, over UDP and over ICE-TCP, and both must
-//! hear each other again once the session resumed. The TURN test needs a TURN server
+//! hear each other again once the session resumed; another also breaks its
+//! publisher's connection beyond an ICE restart, so resuming fails and the
+//! Rust side joins the room again and publishes anew. The TURN test needs a TURN server
 //! with loopback peers allowed (`ICEBREAK_TURN_URL`, `_USER`, `_PASSWORD`);
 //! docs/matrix/rust-webrtc.md gives a coturn command.
 //! `ICEBREAK_LIVEKIT_URL`, `_KEY` and `_SECRET` point it at another server.
@@ -23,8 +25,8 @@ use std::time::Duration;
 
 use futures_util::{FutureExt, StreamExt};
 use icebreak_livekit::{
-    ConnectOptions, Connectivity, IceServer, KeyRing, Room as RustRoom, RoomEvent as RustEvent,
-    TrackSource,
+    ConnectOptions, Connectivity, IceServer, KeyRing, RemoteAudioTrack, Room as RustRoom,
+    RoomEvent as RustEvent, RoomEvents as RustEvents, TrackSource,
 };
 use livekit::e2ee::key_provider::{KeyDerivationAlgorithm, KeyProvider, KeyProviderOptions};
 use livekit::e2ee::{E2eeOptions, EncryptionType};
@@ -121,7 +123,20 @@ async fn rust_engine_and_libwebrtc_hear_each_other() {
 async fn rust_engine_resumes_after_losing_the_signal() {
     Call {
         name: "resume",
-        resume: true,
+        fault: Some(Fault::Signal),
+        ..Call::default()
+    }
+    .run()
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs a LiveKit server: scripts/test-stack up"]
+async fn rust_engine_rejoins_when_resuming_fails() {
+    Call {
+        name: "rejoin",
+        encrypted: true,
+        fault: Some(Fault::Session),
         ..Call::default()
     }
     .run()
@@ -169,7 +184,7 @@ async fn rust_engine_resumes_over_ice_tcp() {
             tcp: true,
             relay: false,
         },
-        resume: true,
+        fault: Some(Fault::Signal),
         ..Call::default()
     }
     .run()
@@ -198,9 +213,18 @@ struct Call {
     name: &'static str,
     encrypted: bool,
     connectivity: Connectivity,
-    /// Drop the Rust side's signal connection once both hear each other,
-    /// and listen again after it resumed.
-    resume: bool,
+    /// What breaks on the Rust side once both hear each other; both
+    /// listen again after it recovered.
+    fault: Option<Fault>,
+}
+
+#[derive(Clone, Copy)]
+enum Fault {
+    /// The signal connection drops: the session resumes.
+    Signal,
+    /// The signal drops and the publisher breaks for good: resuming fails
+    /// and the room is joined again.
+    Session,
 }
 
 impl Default for Call {
@@ -209,7 +233,7 @@ impl Default for Call {
             name: "clear",
             encrypted: false,
             connectivity: Connectivity::default(),
-            resume: false,
+            fault: None,
         }
     }
 }
@@ -235,7 +259,7 @@ async fn hear_each_other(call: Call) {
         name,
         encrypted,
         connectivity,
-        resume,
+        fault,
     } = call;
     let _ = tracing_subscriber::fmt()
         .with_env_filter(
@@ -352,99 +376,128 @@ async fn hear_each_other(call: Call) {
         }
     });
 
-    // The Rust engine hears libwebrtc.
-    let rust_hears = async {
-        let track = loop {
-            match rust_events.recv().await.expect("Rust room events") {
-                RustEvent::TrackSubscribed { track } if track.participant() == "libwebrtc" => {
-                    break track;
-                }
-                other => println!("Rust engine: {other:?}"),
-            }
-        };
-        println!("Rust engine subscribed after {:?}", started.elapsed());
-        track
-    };
-
-    // libwebrtc hears the Rust engine.
-    let libwebrtc_hears = async {
-        let track = loop {
-            match lk_events.recv().await.expect("libwebrtc room events") {
-                LkEvent::TrackSubscribed {
-                    track: RemoteTrack::Audio(track),
-                    publication,
-                    participant,
-                } if participant.identity().as_str() == "rust" => {
-                    let expected = if encrypted {
-                        EncryptionType::Gcm
-                    } else {
-                        EncryptionType::None
-                    };
-                    assert_eq!(publication.encryption_type(), expected);
-                    break track;
-                }
-                _ => {}
-            }
-        };
-        println!("libwebrtc subscribed after {:?}", started.elapsed());
-        NativeAudioStream::new(track.rtc_track(), RATE as i32, 1)
-    };
-
     let (rust_track, mut stream) = timeout(Duration::from_secs(30), async {
-        tokio::join!(rust_hears, libwebrtc_hears)
+        tokio::join!(
+            rust_subscribes(&mut rust_events, None),
+            libwebrtc_subscribes(&mut lk_events, encrypted)
+        )
     })
     .await
     .expect("both sides subscribe within 30 s");
-    let mut frames = rust_track.frames();
-    let mut both_hear = async || {
-        // Only what arrives from now on counts.
-        while frames.try_recv().is_ok() {}
-        while stream.next().now_or_never().is_some() {}
-        let rust_heard = listen(async || {
-            loop {
-                match frames.recv().await {
-                    Ok(frame) => break frame.samples.to_vec(),
-                    Err(broadcast::error::RecvError::Lagged(_)) => {}
-                    Err(error) => panic!("decoded frames: {error}"),
-                }
-            }
-        });
-        let libwebrtc_heard =
-            listen(async || stream.next().await.expect("libwebrtc frames").data.to_vec());
-        let (rust_heard, libwebrtc_heard) = timeout(Duration::from_secs(30), async {
-            tokio::join!(rust_heard, libwebrtc_heard)
-        })
-        .await
-        .expect("both sides hear audio within 30 s");
-        assert_hears("Rust engine", &rust_heard, LIBWEBRTC_TONE, RUST_TONE);
-        assert_hears("libwebrtc", &libwebrtc_heard, RUST_TONE, LIBWEBRTC_TONE);
-    };
-    both_hear().await;
+    println!("both subscribed after {:?}", started.elapsed());
+    both_hear(&rust_track, &mut stream).await;
     println!(
         "Rust engine: {} packets received",
         rust_track.packets_received()
     );
 
-    if resume {
+    if let Some(fault) = fault {
         let lost = Instant::now();
-        rust.simulate_signal_loss().await;
-        timeout(Duration::from_secs(30), async {
+        match fault {
+            Fault::Signal => rust.simulate_signal_loss().await,
+            Fault::Session => rust.simulate_session_loss().await,
+        }
+        // A rejoined room subscribes anew, maybe before it says so.
+        let mut subscribed = None;
+        timeout(Duration::from_secs(60), async {
             loop {
                 match rust_events.recv().await.expect("Rust room events") {
                     RustEvent::Reconnected => break,
-                    RustEvent::Disconnected { reason } => panic!("the session ended: {reason}"),
+                    RustEvent::Disconnected { reason } => panic!("the room ended: {reason}"),
+                    RustEvent::TrackSubscribed { track } if track.participant() == "libwebrtc" => {
+                        subscribed = Some(track);
+                    }
                     other => println!("Rust engine: {other:?}"),
                 }
             }
         })
         .await
-        .expect("the session resumes within 30 s");
-        println!("Rust engine resumed in {:?}", lost.elapsed());
-        both_hear().await;
+        .expect("the Rust engine recovers within 60 s");
+        println!("Rust engine recovered in {:?}", lost.elapsed());
+        let (rust_track, mut stream) = match fault {
+            Fault::Signal => (rust_track, stream),
+            Fault::Session => timeout(Duration::from_secs(30), async {
+                tokio::join!(
+                    rust_subscribes(&mut rust_events, subscribed),
+                    libwebrtc_subscribes(&mut lk_events, encrypted)
+                )
+            })
+            .await
+            .expect("both sides subscribe again within 30 s"),
+        };
+        both_hear(&rust_track, &mut stream).await;
     }
 
     rust_sender.abort();
     lk_sender.abort();
     rust.close().await;
     let _ = libwebrtc.close().await;
+}
+
+/// The Rust engine's track of libwebrtc's tone, once subscribed.
+async fn rust_subscribes(
+    events: &mut RustEvents,
+    already: Option<RemoteAudioTrack>,
+) -> RemoteAudioTrack {
+    if let Some(track) = already {
+        return track;
+    }
+    loop {
+        match events.recv().await.expect("Rust room events") {
+            RustEvent::TrackSubscribed { track } if track.participant() == "libwebrtc" => {
+                break track;
+            }
+            other => println!("Rust engine: {other:?}"),
+        }
+    }
+}
+
+/// libwebrtc's stream of the Rust engine's tone, once subscribed.
+async fn libwebrtc_subscribes(
+    events: &mut tokio::sync::mpsc::UnboundedReceiver<LkEvent>,
+    encrypted: bool,
+) -> NativeAudioStream {
+    let track = loop {
+        match events.recv().await.expect("libwebrtc room events") {
+            LkEvent::TrackSubscribed {
+                track: RemoteTrack::Audio(track),
+                publication,
+                participant,
+            } if participant.identity().as_str() == "rust" => {
+                let expected = if encrypted {
+                    EncryptionType::Gcm
+                } else {
+                    EncryptionType::None
+                };
+                assert_eq!(publication.encryption_type(), expected);
+                break track;
+            }
+            _ => {}
+        }
+    };
+    NativeAudioStream::new(track.rtc_track(), RATE as i32, 1)
+}
+
+/// Each side hears the other's tone, from now on.
+async fn both_hear(rust_track: &RemoteAudioTrack, stream: &mut NativeAudioStream) {
+    let mut frames = rust_track.frames();
+    while stream.next().now_or_never().is_some() {}
+    let rust_heard = listen(async || {
+        loop {
+            match frames.recv().await {
+                Ok(frame) => break frame.samples.to_vec(),
+                Err(broadcast::error::RecvError::Lagged(_)) => {}
+                Err(error) => panic!("decoded frames: {error}"),
+            }
+        }
+    });
+    let libwebrtc_heard =
+        listen(async || stream.next().await.expect("libwebrtc frames").data.to_vec());
+    let (rust_heard, libwebrtc_heard) = timeout(Duration::from_secs(30), async {
+        tokio::join!(rust_heard, libwebrtc_heard)
+    })
+    .await
+    .expect("both sides hear audio within 30 s");
+    assert_hears("Rust engine", &rust_heard, LIBWEBRTC_TONE, RUST_TONE);
+    assert_hears("libwebrtc", &libwebrtc_heard, RUST_TONE, LIBWEBRTC_TONE);
 }

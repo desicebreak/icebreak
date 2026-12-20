@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use livekit_api::signal_client::{SignalClient, SignalOptions};
+use livekit_api::signal_client::SignalClient;
 use livekit_protocol as proto;
 use proto::signal_request::Message as Request;
 use tokio::sync::{mpsc, oneshot};
@@ -17,7 +17,8 @@ use crate::e2ee::KeyRing;
 use crate::engine::Engine;
 use crate::net::{Connectivity, IceServer};
 use crate::peer::{Command, Peer, Role};
-use crate::signal::{candidate_init, server_address};
+use crate::session::{self, Current, TokenSource};
+use crate::signal::candidate_init;
 use crate::track::{LocalAudioTrack, RemoteAudioTrack, TrackSource};
 
 /// How long the server gets to answer a request before the room gives up.
@@ -38,6 +39,9 @@ pub struct ConnectOptions {
     pub connectivity: Connectivity,
     /// STUN and TURN servers to use besides those the server names.
     pub ice_servers: Vec<IceServer>,
+    /// Where rejoining after a failed resume gets a new token; without it,
+    /// the token the server last refreshed.
+    pub tokens: Option<Arc<dyn TokenSource>>,
 }
 
 impl Default for ConnectOptions {
@@ -48,6 +52,7 @@ impl Default for ConnectOptions {
             encryption: None,
             connectivity: Connectivity::default(),
             ice_servers: Vec::new(),
+            tokens: None,
         }
     }
 }
@@ -88,10 +93,13 @@ pub enum RoomEvent {
     /// The signal connection or a peer connection broke, and the session
     /// is resuming: media may pause.
     Reconnecting,
-    /// The session resumed: the same participant, tracks and subscriptions.
+    /// The session resumed, with the same participant, tracks and
+    /// subscriptions; or, when it couldn't, the room was joined again as a
+    /// new participant and every track published again (with new sids),
+    /// after `TrackUnsubscribed` for every subscription, which come again.
     Reconnected,
-    /// The room is over: the server ended it, asked for a full reconnect,
-    /// or resuming failed.
+    /// The room is over: the server ended it, or neither resuming nor
+    /// rejoining worked.
     Disconnected {
         reason: String,
     },
@@ -150,8 +158,9 @@ pub(crate) struct Shared {
     /// What this side publishes, which resuming reports back.
     pub(crate) tracks: Mutex<Vec<(str0m::media::Mid, proto::TrackPublishedResponse)>>,
     pub(crate) auto_subscribe: bool,
-    /// Set by [`Room::close`]: the signal closing then isn't a fault.
-    closed: AtomicBool,
+    /// Set by [`Room::close`], for every session the room has: the signal
+    /// closing then isn't a fault.
+    closed: Arc<AtomicBool>,
 }
 
 /// One peer's local candidates: held until its first offer and answer,
@@ -163,6 +172,75 @@ struct Trickles {
 }
 
 impl Shared {
+    pub(crate) fn new(
+        signal: SignalClient,
+        publisher: Peer,
+        auto_subscribe: bool,
+        closed: Arc<AtomicBool>,
+    ) -> Self {
+        Self {
+            signal: Arc::new(signal),
+            publisher,
+            negotiation: tokio::sync::Mutex::new(()),
+            answer: Mutex::new(None),
+            published: Mutex::new(HashMap::new()),
+            trickles: Mutex::default(),
+            offer_id: AtomicU32::new(0),
+            subscriber_sdp: Mutex::new(None),
+            tracks: Mutex::new(Vec::new()),
+            auto_subscribe,
+            closed,
+        }
+    }
+
+    /// Publishes an audio track on this session: `AddTrack`, then an offer
+    /// with its m-line. Returns the track's sid and m-line.
+    pub(crate) async fn add_audio(
+        &self,
+        name: &str,
+        source: TrackSource,
+        muted: bool,
+        encrypted: bool,
+    ) -> Result<(String, str0m::media::Mid), Error> {
+        let cid = format!("IB_{}", uuid::Uuid::new_v4().simple());
+        let (reply, published) = oneshot::channel();
+        lock(&self.published).insert(cid.clone(), reply);
+        self.signal
+            .send(Request::AddTrack(proto::AddTrackRequest {
+                cid: cid.clone(),
+                name: name.to_owned(),
+                r#type: proto::TrackType::Audio as i32,
+                source: source.to_proto() as i32,
+                muted,
+                // The offer carries plain Opus, without RED.
+                disable_red: true,
+                encryption: if encrypted {
+                    proto::encryption::Type::Gcm as i32
+                } else {
+                    proto::encryption::Type::None as i32
+                },
+                ..Default::default()
+            }))
+            .await;
+        let info = within(published).await?;
+        let _negotiation = self.negotiation.lock().await;
+        let (offer, mid) = self
+            .publisher
+            .ask(|reply| Command::OfferAudio {
+                track_id: cid.clone(),
+                reply,
+            })
+            .await?;
+        self.negotiate(offer).await?;
+        let sid = info.sid.clone();
+        let published = proto::TrackPublishedResponse {
+            cid,
+            track: Some(info),
+        };
+        lock(&self.tracks).push((mid, published));
+        Ok((sid, mid))
+    }
+
     /// Who waits for the publisher to take the server's next answer.
     pub(crate) fn take_answer_waiter(&self) -> Option<oneshot::Sender<Result<(), Error>>> {
         lock(&self.answer).take()
@@ -272,7 +350,7 @@ impl Shared {
 
 /// A joined room.
 pub struct Room {
-    shared: Arc<Shared>,
+    current: Arc<Current>,
     options: ConnectOptions,
     identity: String,
     engine: JoinHandle<()>,
@@ -289,61 +367,25 @@ impl Room {
         token: &str,
         options: ConnectOptions,
     ) -> Result<(Self, RoomEvents), Error> {
-        let server = server_address(url).await?;
-        let mut signal_options = SignalOptions::default();
-        signal_options.auto_subscribe = options.auto_subscribe;
-        // Two peer connections, publisher and subscriber: every LiveKit
-        // server supports it. Single-PC mode needs the first offer in the
-        // join request.
-        signal_options.single_peer_connection = false;
-        let (signal, join, signal_events) =
-            SignalClient::connect(url, token, signal_options, None).await?;
-        let (peer_events, peer_receiver) = mpsc::unbounded_channel();
-        let mut ice = join.ice_servers.clone();
-        ice.extend(options.ice_servers.iter().map(IceServer::to_proto));
-        let (connectivity, ice) = (options.connectivity, &ice);
-        let publisher = Peer::start(
-            Role::Publisher,
-            server,
-            connectivity,
-            ice,
-            peer_events.clone(),
-        )
-        .await?;
-        let subscriber =
-            Peer::start(Role::Subscriber, server, connectivity, ice, peer_events).await?;
-        let local = join.participant.unwrap_or_default();
-        if let Some(keys) = &options.encryption {
-            keys.set_local_identity(&local.identity);
-        }
-        let shared = Arc::new(Shared {
-            signal: Arc::new(signal),
-            publisher,
-            negotiation: tokio::sync::Mutex::new(()),
-            answer: Mutex::new(None),
-            published: Mutex::new(HashMap::new()),
-            trickles: Mutex::default(),
-            offer_id: AtomicU32::new(0),
-            subscriber_sdp: Mutex::new(None),
-            tracks: Mutex::new(Vec::new()),
-            auto_subscribe: options.auto_subscribe,
-            closed: AtomicBool::new(false),
-        });
+        let closed = Arc::new(AtomicBool::new(false));
+        let opened = session::open(url, token, &options, Arc::clone(&closed)).await?;
+        let identity = opened.local.identity.clone();
+        let current = Arc::new(Current::new(Arc::clone(&opened.shared), closed));
         let (events, receiver) = mpsc::unbounded_channel();
         let engine = Engine::new(
-            Arc::clone(&shared),
-            subscriber,
+            Arc::clone(&current),
+            url.to_owned(),
+            opened.subscriber,
             options.clone(),
-            local.sid,
+            opened.local.sid,
             events,
         );
-        let engine =
-            tokio::spawn(engine.run(join.other_participants, signal_events, peer_receiver));
+        let engine = tokio::spawn(engine.run(opened.others, opened.signal, opened.peers));
         Ok((
             Self {
-                shared,
+                current,
                 options,
-                identity: local.identity,
+                identity,
                 engine,
             },
             receiver,
@@ -364,64 +406,43 @@ impl Room {
         source: TrackSource,
         muted: bool,
     ) -> Result<LocalAudioTrack, Error> {
-        let shared = &self.shared;
-        let cid = format!("IB_{}", uuid::Uuid::new_v4().simple());
-        let (reply, published) = oneshot::channel();
-        lock(&shared.published).insert(cid.clone(), reply);
-        shared
-            .signal
-            .send(Request::AddTrack(proto::AddTrackRequest {
-                cid: cid.clone(),
-                name: name.to_owned(),
-                r#type: proto::TrackType::Audio as i32,
-                source: source.to_proto() as i32,
-                muted,
-                // The offer carries plain Opus, without RED.
-                disable_red: true,
-                encryption: if self.options.encryption.is_some() {
-                    proto::encryption::Type::Gcm as i32
-                } else {
-                    proto::encryption::Type::None as i32
-                },
-                ..Default::default()
-            }))
-            .await;
-        let info = within(published).await?;
-        let _negotiation = shared.negotiation.lock().await;
-        let (offer, mid) = shared
-            .publisher
-            .ask(|reply| Command::OfferAudio {
-                track_id: cid.clone(),
-                reply,
-            })
-            .await?;
-        shared.negotiate(offer).await?;
-        let published = proto::TrackPublishedResponse {
-            cid,
-            track: Some(info.clone()),
-        };
-        lock(&shared.tracks).push((mid, published));
-        Ok(LocalAudioTrack::new(
-            info.sid,
-            mid,
-            Arc::clone(shared),
-            shared.publisher.commands(),
+        let shared = self.current.shared();
+        let encrypted = self.options.encryption.is_some();
+        let (sid, mid) = shared.add_audio(name, source, muted, encrypted).await?;
+        let track = LocalAudioTrack::new(
+            name,
+            source,
+            (sid, mid, shared),
+            Arc::clone(&self.current.closed),
             &self.options,
             muted,
-        ))
+        );
+        self.current.add_track(&track);
+        Ok(track)
     }
 
     /// Drops the signal connection as a network fault would, so the room
     /// resumes the session: for tests.
     #[doc(hidden)]
     pub async fn simulate_signal_loss(&self) {
-        self.shared.signal.close().await;
+        self.current.shared().signal.close().await;
+    }
+
+    /// Drops the signal connection and breaks the publisher's connection
+    /// beyond an ICE restart, so resuming fails and the room joins again:
+    /// for tests.
+    #[doc(hidden)]
+    pub async fn simulate_session_loss(&self) {
+        let shared = self.current.shared();
+        let _ = shared.publisher.send(Command::Close).await;
+        shared.signal.close().await;
     }
 
     /// Leaves the room. Published tracks stop with it. Closing twice is fine.
     pub async fn close(&self) {
-        self.shared.closed.store(true, Ordering::Release);
-        self.shared
+        self.current.closed.store(true, Ordering::Release);
+        let shared = self.current.shared();
+        shared
             .signal
             .send(Request::Leave(proto::LeaveRequest {
                 reason: proto::DisconnectReason::ClientInitiated as i32,
@@ -429,8 +450,8 @@ impl Room {
                 ..Default::default()
             }))
             .await;
-        self.shared.signal.close().await;
-        let _ = self.shared.publisher.send(Command::Close).await;
+        shared.signal.close().await;
+        let _ = shared.publisher.send(Command::Close).await;
         // The engine owns the subscriber; stopping it closes that peer too.
         self.engine.abort();
     }

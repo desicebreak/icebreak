@@ -21,7 +21,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use icebreak_livekit::{ConnectOptions, Room, RoomEvent, RoomEvents, TrackSource};
+use icebreak_livekit::{ConnectOptions, Room, RoomEvent, RoomEvents, TokenSource, TrackSource};
 use matrix_rtc_core::{JoinedMembership, RtcIdentityMapper, RtcTransport};
 use matrix_rtc_livekit::identity::pseudonymous_identity;
 use matrix_rtc_livekit::token::{MemberClaims, SfuToken, get_legacy_token, get_token};
@@ -76,20 +76,37 @@ impl RustLiveKitTransport {
         self
     }
 
-    /// An SFU token for the slot, from the authorisation service the focus
-    /// names, in the dialect the call speaks.
-    async fn token(
-        &self,
-        service_url: &str,
-        ctx: &ConnectionContext,
-    ) -> Result<SfuToken, TransportError> {
-        let connect = |error: &dyn std::fmt::Display| TransportError::Connect(error.to_string());
+    /// The token exchange for one connection, which rejoining uses again.
+    fn tokens(&self, service_url: &str, ctx: &ConnectionContext) -> SfuTokens {
+        SfuTokens {
+            http: self.http.clone(),
+            token_source: Arc::clone(&self.token_source),
+            token_endpoint: self.token_endpoint,
+            service_url: service_url.to_owned(),
+            ctx: ctx.clone(),
+        }
+    }
+}
+
+/// SFU tokens for one slot, from the authorisation service the focus names,
+/// in the dialect the call speaks: for joining, and for joining again when
+/// the engine couldn't resume.
+struct SfuTokens {
+    http: reqwest::Client,
+    token_source: Arc<dyn OpenIdTokenSource>,
+    token_endpoint: TokenEndpoint,
+    service_url: String,
+    ctx: ConnectionContext,
+}
+
+impl SfuTokens {
+    async fn fetch(&self) -> Result<SfuToken, String> {
         let openid = self
             .token_source
             .open_id_token()
             .await
-            .map_err(|e| connect(&e))?;
-        let member = &ctx.member;
+            .map_err(|e| e.to_string())?;
+        let (ctx, member) = (&self.ctx, &self.ctx.member);
         let token = match self.token_endpoint {
             TokenEndpoint::Msc4195 => {
                 let claims = MemberClaims {
@@ -99,7 +116,7 @@ impl RustLiveKitTransport {
                 };
                 get_token(
                     &self.http,
-                    service_url,
+                    &self.service_url,
                     &ctx.room_id,
                     &ctx.slot_id,
                     &claims,
@@ -110,7 +127,7 @@ impl RustLiveKitTransport {
             TokenEndpoint::LegacyElementCall => {
                 get_legacy_token(
                     &self.http,
-                    service_url,
+                    &self.service_url,
                     &ctx.room_id,
                     &member.device_id,
                     &openid,
@@ -118,7 +135,21 @@ impl RustLiveKitTransport {
                 .await
             }
         };
-        token.map_err(|e| connect(&e))
+        token.map_err(|e| e.to_string())
+    }
+}
+
+impl TokenSource for SfuTokens {
+    fn token(
+        &self,
+    ) -> std::pin::Pin<Box<dyn Future<Output = Result<String, icebreak_livekit::Error>> + Send + '_>>
+    {
+        Box::pin(async move {
+            self.fetch()
+                .await
+                .map(|token| token.jwt)
+                .map_err(icebreak_livekit::Error::Token)
+        })
     }
 }
 
@@ -157,8 +188,13 @@ impl MediaTransport for RustLiveKitTransport {
         ),
         TransportError,
     > {
-        let token = self.token(connection_key, ctx).await?;
-        let (room, events) = Room::connect(&token.url, &token.jwt, self.options.clone())
+        let tokens = self.tokens(connection_key, ctx);
+        let token = tokens.fetch().await.map_err(TransportError::Connect)?;
+        let options = ConnectOptions {
+            tokens: Some(Arc::new(tokens)),
+            ..self.options.clone()
+        };
+        let (room, events) = Room::connect(&token.url, &token.jwt, options)
             .await
             .map_err(|error| TransportError::Connect(error.to_string()))?;
         let (sender, receiver) = unbounded_channel();

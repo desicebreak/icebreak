@@ -13,7 +13,7 @@ use icebreak_opus::Playout;
 use crate::audio::{AudioCodecs, AudioEncoder, FRAME_MS, OPUS_CLOCK_HZ, audio_level};
 use crate::e2ee::{FrameEncryptor, KeyRing, decrypt_audio};
 use crate::peer::Command;
-use crate::room::{ConnectOptions, Shared};
+use crate::room::{ConnectOptions, Shared, lock};
 
 /// What a track carries, as LiveKit names it to other participants.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -63,11 +63,14 @@ pub struct LocalAudioTrack {
     inner: Arc<LocalInner>,
 }
 
-struct LocalInner {
-    sid: String,
-    mid: Mid,
-    shared: Arc<Shared>,
-    frames: mpsc::Sender<Command>,
+pub(crate) struct LocalInner {
+    name: String,
+    source: TrackSource,
+    /// Where frames go now; a full reconnect publishes the track again
+    /// and binds it anew.
+    binding: std::sync::Mutex<Binding>,
+    /// The room's: once closed, frames that can't be sent are an error.
+    closed: Arc<AtomicBool>,
     codecs: Arc<dyn AudioCodecs>,
     /// The keys and IV state frames are encrypted with, on an encrypted
     /// publication.
@@ -75,6 +78,27 @@ struct LocalInner {
     muted: AtomicBool,
     unpublished: AtomicBool,
     encoding: Mutex<Encoding>,
+}
+
+/// A publication on one session: the track's sid there, its m-line, and the
+/// publisher that sends it.
+struct Binding {
+    sid: String,
+    mid: Mid,
+    shared: Arc<Shared>,
+    frames: mpsc::Sender<Command>,
+}
+
+impl Binding {
+    fn new((sid, mid, shared): (String, Mid, Arc<Shared>)) -> Self {
+        let frames = shared.publisher.commands();
+        Self {
+            sid,
+            mid,
+            shared,
+            frames,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -89,19 +113,19 @@ struct Encoding {
 
 impl LocalAudioTrack {
     pub(crate) fn new(
-        sid: String,
-        mid: Mid,
-        shared: Arc<Shared>,
-        frames: mpsc::Sender<Command>,
+        name: &str,
+        source: TrackSource,
+        published: (String, Mid, Arc<Shared>),
+        closed: Arc<AtomicBool>,
         options: &ConnectOptions,
         muted: bool,
     ) -> Self {
         Self {
             inner: Arc::new(LocalInner {
-                sid,
-                mid,
-                shared,
-                frames,
+                name: name.to_owned(),
+                source,
+                binding: std::sync::Mutex::new(Binding::new(published)),
+                closed,
                 codecs: Arc::clone(&options.audio_codecs),
                 encryption: options
                     .encryption
@@ -114,9 +138,38 @@ impl LocalAudioTrack {
         }
     }
 
-    /// The track's sid, as the server named it.
-    pub fn sid(&self) -> &str {
-        &self.inner.sid
+    /// The track's sid, as the server named it. A full reconnect publishes
+    /// the track again, under a new one.
+    pub fn sid(&self) -> String {
+        lock(&self.inner.binding).sid.clone()
+    }
+
+    pub(crate) fn downgrade(&self) -> std::sync::Weak<LocalInner> {
+        Arc::downgrade(&self.inner)
+    }
+
+    pub(crate) fn upgrade(weak: &std::sync::Weak<LocalInner>) -> Option<Self> {
+        let inner = weak.upgrade()?;
+        (!inner.unpublished.load(Ordering::Acquire)).then_some(Self { inner })
+    }
+
+    /// Publishes the track on a rejoined session, as it is now (muted or
+    /// not), and sends its frames there from then on.
+    pub(crate) async fn republish(&self, shared: &Arc<Shared>) -> Result<(), Error> {
+        let inner = &self.inner;
+        let muted = inner.muted.load(Ordering::Acquire);
+        let encrypted = inner.encryption.is_some();
+        let (sid, mid) = shared
+            .add_audio(&inner.name, inner.source, muted, encrypted)
+            .await?;
+        debug!(sid, "published again");
+        *lock(&inner.binding) = Binding::new((sid, mid, Arc::clone(shared)));
+        // A mute that raced the publication reaches the new session too.
+        if inner.muted.load(Ordering::Acquire) != muted {
+            let sid = lock(&inner.binding).sid.clone();
+            shared.set_muted(&sid, !muted).await;
+        }
+        Ok(())
     }
 
     /// Encodes captured interleaved PCM and sends it, 20 ms at a time.
@@ -167,17 +220,21 @@ impl LocalAudioTrack {
                     }
                 }
             };
+            let (mid, frames) = {
+                let binding = lock(&inner.binding);
+                (binding.mid, binding.frames.clone())
+            };
             let command = Command::WriteAudio {
-                mid: inner.mid,
+                mid,
                 rtp_time,
                 level: audio_level(frame),
                 data,
             };
-            inner
-                .frames
-                .send(command)
-                .await
-                .map_err(|_| Error::Closed)?;
+            // A publisher gone while the room rejoins drops the frame; one
+            // gone with the room is the end.
+            if frames.send(command).await.is_err() && inner.closed.load(Ordering::Acquire) {
+                return Err(Error::Closed);
+            }
         }
         encoding.pending.drain(..start);
         Ok(())
@@ -194,7 +251,11 @@ impl LocalAudioTrack {
         // leave the server with the last one.
         tokio::spawn(async move {
             let muted = inner.muted.load(Ordering::Acquire);
-            inner.shared.set_muted(&inner.sid, muted).await;
+            let (shared, sid) = {
+                let binding = lock(&inner.binding);
+                (Arc::clone(&binding.shared), binding.sid.clone())
+            };
+            shared.set_muted(&sid, muted).await;
         });
     }
 
@@ -207,7 +268,11 @@ impl LocalAudioTrack {
         if self.inner.unpublished.swap(true, Ordering::AcqRel) {
             return Ok(());
         }
-        self.inner.shared.unpublish(self.inner.mid).await
+        let (shared, mid) = {
+            let binding = lock(&self.inner.binding);
+            (Arc::clone(&binding.shared), binding.mid)
+        };
+        shared.unpublish(mid).await
     }
 }
 

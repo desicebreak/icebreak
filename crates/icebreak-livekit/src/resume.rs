@@ -40,7 +40,15 @@ pub(crate) struct Resuming(JoinHandle<Result<(), String>>);
 impl Resuming {
     /// Starts resuming. `subscriber` follows the subscriber's ICE state.
     pub(crate) fn start(shared: Arc<Shared>, subscriber: watch::Receiver<bool>) -> Self {
-        Self(tokio::spawn(resume(shared, subscriber)))
+        Self::spawn(resume(shared, subscriber))
+    }
+
+    /// Runs another recovery, such as publishing again after rejoining, the
+    /// same way.
+    pub(crate) fn spawn(
+        recovery: impl Future<Output = Result<(), String>> + Send + 'static,
+    ) -> Self {
+        Self(tokio::spawn(recovery))
     }
 
     /// How it ended: `Err` with a reason when the session is lost.
@@ -69,6 +77,15 @@ async fn resume(shared: Arc<Shared>, subscriber: watch::Receiver<bool>) -> Resul
             Ok(()) => {
                 info!(attempt, "session resumed");
                 return Ok(());
+            }
+            // A peer connection that has stopped never comes back: only
+            // joining again helps, so there's no point trying again.
+            Err(Error::Closed) => {
+                warn!(
+                    attempt,
+                    "a peer connection is gone; the session can't resume"
+                );
+                return Err("a peer connection is gone".to_owned());
             }
             Err(error) => {
                 warn!(attempt, %error, "couldn't resume the session");

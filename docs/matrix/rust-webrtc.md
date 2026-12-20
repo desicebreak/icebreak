@@ -119,11 +119,31 @@ nominated), the room resumes the session as LiveKit's clients do (`resume.rs`) a
    still up, and sends what the signal client queued meanwhile (mutes,
    new tracks).
 
-Five attempts back off from 0 to 4.8 s. If all fail, or the server asks for
-a full reconnect (`Leave` with `Reconnect`) or ends the session, the room
-ends with `RoomEvent::Disconnected`: a full reconnect joins as a new
-participant, which is the caller's to do with a new room. The ICE servers in
-the reconnect response aren't used; the peers keep those from joining.
+Five attempts back off from 0 to 4.8 s; a peer connection that has stopped
+for good ends them at once. The ICE servers in the reconnect response aren't
+used; the peers keep those from joining.
+
+## Rejoining
+
+When resuming fails, the server asks for a full reconnect (`Leave` with
+`Reconnect`), or str0m gives up on a peer connection, the room joins again
+as a new participant, as LiveKit's clients escalate (`session.rs`):
+
+1. it closes what's left of the old signal connection and publisher;
+2. it joins with a new token, from `ConnectOptions::tokens` (the Matrix
+   transport asks the authorisation service again) or else the one the
+   server last refreshed, with new peer connections; four attempts back off
+   from 0 to 6 s;
+3. it ends every subscription with `TrackUnsubscribed`, says who left while
+   it was away, and subscribes anew from the new subscriber offer;
+4. it publishes every live track again, muted or not as it is now. Each
+   `LocalAudioTrack` keeps its handle: frames go to the new publisher from
+   then on (the track's sid changes), and frames sent while the room
+   rejoins are dropped.
+
+`RoomEvent::Reconnected` follows once the tracks are published. If joining
+fails four times, or publishing again fails, or the server ends the session,
+the room ends with `RoomEvent::Disconnected`.
 
 ## Audio
 
@@ -230,8 +250,6 @@ streams report that this engine has no video yet.
   keyframe requests both ways.
 - **Connectivity**: host candidates on one interface; no TURN over TCP or
   TLS (`turns:`).
-- **Full reconnect**: a session that can't resume ends; the caller
-  rejoins.
 - **Single peer connection mode**, which saves the second ICE and DTLS
   handshake and about a second of joining.
 - **Stats**: only packets received per track.
@@ -258,10 +276,12 @@ nix shell nixpkgs#coturn --command turnserver -n --listening-ip=127.0.0.1 \
 # each sends a tone and must hear the other's: in the clear, encrypted under
 # a shared key, over ICE-TCP alone, through TURN alone, and again after the
 # engine's signal connection dropped and the session resumed, over UDP and
-# over ICE-TCP.
+# over ICE-TCP, and after its publisher broke too, so it joined again
+# (encrypted).
 cargo test --profile fast -p icebreak-livekit --test live_libwebrtc -- --ignored --nocapture
 # Two disposable Matrix accounts through RustLiveKitTransport, with SFU tokens
-# from the authorisation service and media under per-participant keys.
+# from the authorisation service and media under per-participant keys; and
+# the token source a rejoin uses, which joins as the same participant.
 cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc rust_webrtc -- --ignored --nocapture
 ```
 
