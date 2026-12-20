@@ -87,7 +87,7 @@ without it only changes what its manifest names. Its own settings, the
 }
 ```
 
-[`plugins/ui.rs`](../../crates/icebreak-plugins-ui/src/ui.rs) checks each
+[`plugins/ui.rs`](../../crates/icebreak-plugins-ui/src/ui/mod.rs) checks each
 change with `check`, which keeps what applies and says why it refused the
 rest, in words a plugin's page can show:
 
@@ -144,7 +144,7 @@ rest, in words a plugin's page can show:
   is skipped with *this part no longer exists*; one naming something no
   plugin can touch, such as `composer.send` or anything under `call.`, is
   refused as such.
-- **Colours** are the token names of `COLOURS` in `crates/icebreak-plugins-ui/src/ui.rs`.
+- **Colours** are the token names of `COLOURS` in `crates/icebreak-plugins-ui/src/ui/mod.rs`.
   `danger`, `danger-hover` and `on-danger` can't be set, and a text colour
   must be opaque. Readability depends on the theme, so it's checked when
   the colours are laid over one; see [Colours](#colours).
@@ -221,7 +221,7 @@ application, and a change applies where Icebreak already builds that part:
   the helper activates the plugin if it was evicted, then calls `ib_input`
   with it ([the ABI](abi.md)). Nothing answers, so nothing waits on it: a
   plugin that wants to be seen draws again or calls a host method.
-- **Parts.** [`ui.rs`](../../crates/icebreak-plugins-ui/src/ui.rs) names the parts
+- **Parts.** [`ui.rs`](../../crates/icebreak-plugins-ui/src/ui/mod.rs) names the parts
   that can be hidden, and each is drawn behind a test of
   `plugins_ui::hides`: the server banner over the channel list (the header is
   then as tall as without one), who's typing, and the hover bar's Reply, Add
@@ -645,7 +645,7 @@ beside a name in a list it already shows.
 The parent asks with `ib_member_decorate` for the rows the list is showing as it
 scrolls, one person at a time, and what comes back is a few characters and a
 tone — a mark rather than a tree, with the author badge's `look` and `icon`
-(an icon alone needs no text). [`plugins/slots.rs`](../../crates/icebreak-plugins-ui/src/slots.rs)
+(an icon alone needs no text). [`plugins/slots.rs`](../../crates/icebreak-plugins-ui/src/slots/mod.rs)
 keeps them under `BADGES`: at most 640 people, 3 badges a person and 16
 characters a badge, so a name stays a name. A badge may carry a `tooltip`
 (its words on hover, before the plugin's name) and `also`, up to five more
@@ -809,7 +809,7 @@ A plugin's marks are its own, as its slots are: they stay while it is evicted
 for being idle, go when it is turned off, and don't show where it is turned
 off ([where it runs](settings.md)). The window keeps at most 4,096 marks from
 all plugins together; past that a new one waits until one goes.
-[`slots.rs`](../../crates/icebreak-plugins-ui/src/slots.rs) keeps them by room,
+[`slots.rs`](../../crates/icebreak-plugins-ui/src/slots/mod.rs) keeps them by room,
 and the sidebar reads them as it draws a row.
 
 ## Keeping a deleted row, and hiding one
@@ -830,7 +830,7 @@ plugin that asked: a row any of them hides is hidden.
 
 **Which surfaces draw it.** The kept row is drawn by the timeline like any other,
 with the `deleted` flag the row already had. What a plugin hides is kept in
-[`plugins/slots.rs`](../../crates/icebreak-plugins-ui/src/slots.rs) and consumed
+[`plugins/slots.rs`](../../crates/icebreak-plugins-ui/src/slots/mod.rs) and consumed
 where the channel's timeline is built. A hidden row is filtered out of every
 message whose `hidden(message).row` is set, for the list the window shows and
 for the one it compares against, so a hidden row takes its place away rather
@@ -1104,7 +1104,7 @@ button staying.
 
 ## Slots
 
-[`plugins/slots.rs`](../../crates/icebreak-plugins-ui/src/slots.rs) keeps what
+[`plugins/slots.rs`](../../crates/icebreak-plugins-ui/src/slots/mod.rs) keeps what
 plugins draw, in `AppState::plugins`, which is `None` with no plugin enabled.
 The plugin runtime changes it by sending `Event::PluginSlot` with an `Output`:
 `SetSlot` and `ClearSlot` for a slot, and `Decorate` for what a plugin draws
@@ -1252,8 +1252,8 @@ with [`plugins/tree.rs`](../../crates/icebreak-rune/src/plugins/tree.rs)); its
 rail items, header buttons and menu rows aren't drawn yet. The
 colours it gives code blocks are drawn in its tones (above). The core keeps what
 they all draw in
-[`slots.rs`](../../crates/icebreak-plugins-ui/src/slots.rs) and
-[`ui.rs`](../../crates/icebreak-plugins-ui/src/ui.rs).
+[`slots.rs`](../../crates/icebreak-plugins-ui/src/slots/mod.rs) and
+[`ui.rs`](../../crates/icebreak-plugins-ui/src/ui/mod.rs).
 
 **Pictures that are buttons, frames and pixel art.** An `image` or a `tile`
 takes `crop: [x, y, width, height]`, the part of its picture shown in the

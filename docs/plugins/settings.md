@@ -167,7 +167,7 @@ store's `lock.toml` is what remembers that the person turned it on.
 
 A manifest's `settings` array declares a plugin's settings, which its page
 draws as a form.
-[`plugins/settings.rs`](../../crates/icebreak-plugins-ui/src/settings.rs)
+[`plugins/settings.rs`](../../crates/icebreak-plugins-ui/src/settings/mod.rs)
 checks it as the manifest is read, into a `Schema`: a setting that can't be
 used refuses the whole manifest, with the reason, as
 `setting "mode": option "x" is there twice`. The plugin's page and its own

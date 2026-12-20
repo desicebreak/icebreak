@@ -33,23 +33,36 @@
 //! binary links the git machinery the app must never hold.
 
 use std::io::Write;
+
 use std::path::{Path, PathBuf};
+
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use anyhow::{Context, bail};
+
 use icebreak_plugin_api::manifest::PluginManifest;
+
 use icebreak_plugin_api::{API_VERSION, limits};
+
 use serde::{Deserialize, Serialize};
 
 mod git;
+
 mod module;
+
 mod registry;
+
 mod url;
 
 pub use registry::{run_catalog, run_verify};
 
 use git::Cap;
+
 use url::Source;
+
+mod scratch;
+
+use scratch::*;
 
 /// The manifest a plugin's folder holds.
 pub const MANIFEST_FILE: &str = "icebreak-plugin.toml";
@@ -388,236 +401,5 @@ fn icon(
     write(out, &relative, &bytes).map(Some)
 }
 
-/// Reads every asset the manifest names, checks each and their total, and
-/// writes them under `out` as `asset-<name>`, beside the module: a name is a
-/// key of plain characters, so none can land anywhere else.
-fn assets(
-    snapshot: &git::Snapshot,
-    manifest: &PluginManifest,
-    out: &Path,
-) -> anyhow::Result<Vec<AssetFile>> {
-    use icebreak_plugin_api::assets;
-    let mut written = Vec::with_capacity(manifest.assets.len());
-    let mut total = Vec::with_capacity(manifest.assets.len());
-    for (name, named) in &manifest.assets {
-        let shown = named.display().to_string();
-        let relative = manifest.resolve(named).with_context(|| {
-            format!(
-                "`{MANIFEST_FILE}` names `{shown}` for the asset `{name}`, which isn't a path \
-                 inside the plugin's folder"
-            )
-        })?;
-        let bytes = snapshot.file(&relative, ASSET_CAP)?.with_context(|| {
-            format!("`{MANIFEST_FILE}` names `{shown}` for the asset `{name}`, which isn't in the plugin")
-        })?;
-        assets::check(name, &bytes).map_err(|error| anyhow::anyhow!("{error}"))?;
-        total.push(bytes.len() as u64);
-        let path = write(out, Path::new(&format!("asset-{name}")), &bytes)?;
-        written.push(AssetFile {
-            name: name.clone(),
-            path,
-        });
-    }
-    assets::check_total(total).map_err(|error| anyhow::anyhow!("{error}"))?;
-    Ok(written)
-}
-
-/// Writes one file where the parent can copy it from, at its path inside the
-/// plugin, and returns the absolute path as text.
-fn write(out: &Path, relative: &Path, bytes: &[u8]) -> anyhow::Result<String> {
-    let target = out.join(relative);
-    if let Some(parent) = target.parent() {
-        std::fs::create_dir_all(parent)
-            .with_context(|| format!("`{}` couldn't be made", parent.display()))?;
-    }
-    std::fs::write(&target, bytes)
-        .with_context(|| format!("`{}` couldn't be written", target.display()))?;
-    let path = target.to_str().with_context(|| {
-        format!(
-            "`{}` isn't a path the parent can read as text",
-            target.display()
-        )
-    })?;
-    Ok(path.to_owned())
-}
-
-/// The one URL `fetch` was given.
-fn url(arguments: Vec<String>) -> anyhow::Result<String> {
-    let mut url = None;
-    for argument in arguments {
-        if argument.starts_with('-') {
-            bail!("unknown argument `{argument}`; try `icebreak-plugins --help`");
-        }
-        if let Some(first) = &url {
-            bail!("`fetch` takes one URL, not `{first}` and `{argument}`");
-        }
-        url = Some(argument);
-    }
-    url.context("`fetch` needs the URL of a plugin's repository")
-}
-
-/// Writes the one object the parent reads, on one line, and flushes it: the
-/// process may exit before a buffer would have gone out.
-fn print(report: &Report) -> anyhow::Result<()> {
-    let stdout = std::io::stdout();
-    let mut out = stdout.lock();
-    serde_json::to_writer(&mut out, report).context("the report isn't writable as JSON")?;
-    writeln!(out).context("the report couldn't be written")?;
-    out.flush().context("the report couldn't be written")
-}
-
-/// A directory of work that is removed when it goes out of scope.
-///
-/// `tempfile` isn't a dependency of this crate and the name only has to be
-/// unique within one process, so the process id and a counter are enough.
-#[derive(Debug)]
-struct Scratch {
-    path: PathBuf,
-    /// Set once the directory is the parent's to delete, so it must be left
-    /// alone here.
-    keep: bool,
-}
-
-impl Scratch {
-    fn new(prefix: &str) -> std::io::Result<Scratch> {
-        static NEXT: AtomicU64 = AtomicU64::new(0);
-        let parent = std::env::temp_dir();
-        for _ in 0..64 {
-            let path = parent.join(format!(
-                "{prefix}-{}-{}",
-                std::process::id(),
-                NEXT.fetch_add(1, Ordering::Relaxed)
-            ));
-            match std::fs::create_dir(&path) {
-                Ok(()) => {
-                    return Ok(Scratch { path, keep: false });
-                }
-                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
-                Err(error) => return Err(error),
-            }
-        }
-        Err(std::io::Error::other(
-            "a temporary directory couldn't be made",
-        ))
-    }
-
-    fn path(&self) -> &Path {
-        &self.path
-    }
-
-    /// Hands the directory over: the parent has been told where it is, and
-    /// deletes it after copying what it holds.
-    fn keep(mut self) {
-        self.keep = true;
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        if !self.keep {
-            let _ = std::fs::remove_dir_all(&self.path);
-        }
-    }
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_caps_are_the_ones_the_parent_refuses_at() {
-        assert_eq!(MODULE_CAP.bytes, limits::MAX_MODULE_BYTES);
-        assert_eq!(ICON_CAP.bytes, 64 << 10);
-        assert_eq!(ICON_CAP.bytes, limits::MAX_ICON_BYTES);
-        assert_eq!(
-            ASSET_CAP.bytes,
-            icebreak_plugin_api::assets::MAX_ASSET_BYTES
-        );
-    }
-
-    #[test]
-    fn a_plugin_report_names_its_fields() {
-        let report = Report::Plugin {
-            source: "https://example.com/ada/word-filter".into(),
-            path: String::new(),
-            reference: "main".into(),
-            rev: "051b765b".into(),
-            manifest: "{}".into(),
-            entry: Some("/tmp/x/plugin.luau".into()),
-            icon: None,
-            assets: Vec::new(),
-        };
-        let json: serde_json::Value =
-            serde_json::from_str(&serde_json::to_string(&report).expect("a report")).expect("JSON");
-        assert_eq!(json["kind"], "plugin");
-        assert_eq!(json["path"], "");
-        assert_eq!(json["reference"], "main");
-        assert_eq!(json["icon"], serde_json::Value::Null);
-        let mut fields: Vec<&str> = json
-            .as_object()
-            .expect("an object")
-            .keys()
-            .map(String::as_str)
-            .collect();
-        fields.sort_unstable();
-        assert_eq!(
-            fields,
-            [
-                "entry",
-                "icon",
-                "kind",
-                "manifest",
-                "path",
-                "reference",
-                "rev",
-                "source",
-            ]
-        );
-    }
-
-    #[test]
-    fn an_index_report_is_a_list_of_folders() {
-        let report = Report::Index {
-            source: "https://example.com/ada/plugins".into(),
-            paths: vec!["plugins/word-filter".into(), "plugins/quiet-hours".into()],
-        };
-        let json: serde_json::Value =
-            serde_json::from_str(&serde_json::to_string(&report).expect("a report")).expect("JSON");
-        assert_eq!(json["kind"], "index");
-        assert_eq!(json["paths"][1], "plugins/quiet-hours");
-    }
-
-    #[test]
-    fn an_error_report_is_a_sentence() {
-        let report = Report::Error {
-            error: "That repository has no icebreak-plugin.toml.".into(),
-        };
-        let json: serde_json::Value =
-            serde_json::from_str(&serde_json::to_string(&report).expect("a report")).expect("JSON");
-        assert_eq!(json["kind"], "error");
-        assert_eq!(
-            json["error"],
-            "That repository has no icebreak-plugin.toml."
-        );
-    }
-
-    #[test]
-    fn one_url_and_no_flags() {
-        assert_eq!(
-            url(vec!["https://example.com/a/b".into()]).expect("a URL"),
-            "https://example.com/a/b"
-        );
-        assert!(url(vec![]).is_err());
-        assert!(url(vec!["a".into(), "b".into()]).is_err());
-        assert!(url(vec!["--store".into()]).is_err());
-    }
-
-    #[test]
-    fn a_scratch_directory_goes_when_it_is_dropped() {
-        let scratch = Scratch::new(".icebreak-test").expect("a scratch directory");
-        let path = scratch.path().to_path_buf();
-        assert!(path.is_dir());
-        drop(scratch);
-        assert!(!path.exists(), "nothing is left behind");
-    }
-}
+mod tests;

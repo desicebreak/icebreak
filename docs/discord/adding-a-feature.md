@@ -12,10 +12,10 @@ whole path.
    `silent`) is only in Discord's web bundle; see the area doc for what
    Icebreak already matches.
 2. **The call and the state, in `crates/icebreak-discord-api`.** The request
-   goes in `src/api.rs`, wrapped by a method on `Discord` in
-   `src/service.rs`. Anything the UI shows from the gateway is a field of
+   goes in `src/api/`, wrapped by a method on `Discord` in
+   `src/service/mod.rs`. Anything the UI shows from the gateway is a field of
    `Snapshot` (`crates/icebreak-discord-proto/src/snapshot.rs`), filled by the
-   tracker (`src/service/tracker.rs`), with a test in the tracker's
+   tracker (`src/service/tracker/`), with a test in the tracker's
    `mod tests`. Payload types the call returns go in
    `crates/icebreak-discord-proto`, and voice's transport in
    `crates/icebreak-discord-voice-net`; `crates/icebreak-discord` re-exports
