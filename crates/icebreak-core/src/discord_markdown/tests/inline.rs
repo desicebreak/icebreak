@@ -284,7 +284,12 @@ fn marks_stand_for_their_text_whatever_it_says() {
 
 #[test]
 fn a_hundred_thousand_openers_take_no_longer_than_one_pass_should() {
-    let text = "*a ".repeat(30_000) + &"~~x ".repeat(30_000) + &"[a](b ".repeat(10_000);
+    let text = [
+        "*a ".repeat(30_000),
+        "~~x ".repeat(30_000),
+        "[a](b ".repeat(10_000),
+    ]
+    .concat();
     let started = std::time::Instant::now();
     let _ = crate::discord_markdown::parse(&text, &[], ALL);
     assert!(
