@@ -263,7 +263,7 @@ slash command, where one may write, is written in the composer
   and the selection highlight shows over inline code.
   A right click on a link in its text adds Copy Link and Open Link, with
   the web address the link goes to, which a masked link's words don't say;
-  a mention or one of Yapfast's own links adds none.
+  a mention or one of Icebreak's own links adds none.
   View Reactions opens who reacted (`reactions.rs`): the reactions down
   the left, the most first, and the people with the one chosen, a page at
   a time as the list nears its end; one's own reaction, or as a moderator
@@ -298,7 +298,7 @@ slash command, where one may write, is written in the composer
   with the real host as the network sees it (an internationalised name in
   punycode, with its Unicode form beside it only when each label keeps to one
   alphabet) and, for a masked link, its address cut to 90 characters
-  (`link_tip.rs`, from `yapfast-core`'s `link_host.rs`). Two warnings, in the
+  (`link_tip.rs`, from `icebreak-core`'s `link_host.rs`). Two warnings, in the
   tooltip and in red in the question: the link's text reads as an address or
   a domain (`paypal.com`, `https://www.paypal.com/x`) whose registrable
   domain (by the Public Suffix List, so `www.`, subdomains, ports and a
@@ -310,11 +310,11 @@ slash command, where one may write, is written in the composer
   file name whose ending isn't a domain suffix (`file.txt`; `main.rs` and
   `readme.md` are Serbian and Moldovan, so they do warn), and a link whose
   text is its address make no warning. A masked link's id carries
-  the domain its text shows (`yapfast:leave-as/DOMAIN/ADDRESS`, `LEAVE_AS`
+  the domain its text shows (`icebreak:leave-as/DOMAIN/ADDRESS`, `LEAVE_AS`
   in `links.rs`) so the question can say so. Every web link asks first,
   with no trusted domains: Go back, or Visit site.
   The text, and its embeds', is read once per message by the core's
-  [Discord Markdown parser](../../crates/yapfast-core/src/discord_markdown/mod.rs)
+  [Discord Markdown parser](../../crates/icebreak-core/src/discord_markdown/mod.rs)
   (Matrix's by `matrix_markdown.rs`) and laid out by `markdown.rs` and
   `rich_text.rs`: its blocks (headings, subtext, quotes, lists, fenced code)
   apart, and in each the inline styles as runs, with a table in its own
@@ -325,7 +325,7 @@ in its colour alone),
 links, and spoilers covered until clicked. A web address opens the browser; a
 mention or a notice's name opens the person's card, and a role's mention
 the role's card beside it (`view/info_cards.rs`):
-the role in its colour, then who Yapfast has seen with it, each opening
+the role in its colour, then who Icebreak has seen with it, each opening
 their card over it, or "Loading..." until Discord answers; Escape or a
 click outside closes their card first, then the role's. An emoji in a
 message's text is a link too (a shortcode sent unexpanded, such as
@@ -340,7 +340,7 @@ sticker's card says what Discord's does: from this server or another of
 this account's (with "Get Nitro to use it everywhere." without Nitro), as
 the snapshot lists every server's stickers; else from the default pack it
 is in, by name; else from a server "either invite-only or unavailable"
-(Discord's client asks `GET /stickers/{id}` first; Yapfast doesn't). A Discord link this
+(Discord's client asks `GET /stickers/{id}` first; Icebreak doesn't). A Discord link this
 account can follow stays in the app, as the core's `discord_route` reads
 it: an invite opens its Join dialog, an app's authorization, a gift and
 an event their dialogs (see [dialogs](dialogs.md)), a server, channel or

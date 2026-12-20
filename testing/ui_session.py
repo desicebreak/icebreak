@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Run Yapfast on the private display and act on commands from scripts/ui-session.
+"""Run Icebreak on the private display and act on commands from scripts/ui-session.
 
 scripts/ui-session starts this inside scripts/run-framework-isolated. It
-starts Yapfast (and, with --discord, testing/fake_discord.ts), then reads
+starts Icebreak (and, with --discord, testing/fake_discord.ts), then reads
 "ID<TAB>COMMAND" lines appended to STATE/commands and answers each with
 "ID<TAB>ok|error<TAB>JSON_OUTPUT" in STATE/results. See scripts/ui-session for the
 commands.
@@ -35,9 +35,9 @@ parser.add_argument('--fake-args', default='')
 parser.add_argument('--tray', type=Path, help='testing/tray_host.rs, built, to run as the tray')
 parser.add_argument('--record', type=Path, help='testing/record_host.rs, built, for record')
 parser.add_argument('--cursor', type=int, metavar='SIZE', help="show the pointer, Adwaita's, this many pixels tall")
-parser.add_argument('yapfast_args', nargs=argparse.REMAINDER)
+parser.add_argument('icebreak_args', nargs=argparse.REMAINDER)
 args = parser.parse_args()
-yapfast_args = args.yapfast_args[1:] if args.yapfast_args[:1] == ['--'] else args.yapfast_args
+icebreak_args = args.icebreak_args[1:] if args.icebreak_args[:1] == ['--'] else args.icebreak_args
 state = args.state
 
 KEYS = {
@@ -63,14 +63,14 @@ CHARACTERS.update({' ': (57, False), '-': (12, False), '=': (13, False), ';': (3
                    '%': (6, True), '^': (7, True), '&': (8, True), '*': (9, True), '+': (13, True)})
 
 fake = None
-# Yapfast reads window commands here; see crates/yapfast-rune/src/control_file.rs.
+# Icebreak reads window commands here; see crates/icebreak-rune/src/control_file.rs.
 window_control = state / 'window-control'
-environment = dict(os.environ, YAPFAST_UI_TEST_SIZE=args.size, YAPFAST_UI_TEST_CONTROL=str(window_control))
+environment = dict(os.environ, ICEBREAK_UI_TEST_SIZE=args.size, ICEBREAK_UI_TEST_CONTROL=str(window_control))
 if args.cursor:
     # Weston draws the pointer the window asks for, and winit finds none
     # without a theme; the shell gives one, as the desktop's isn't here.
     environment.update(XCURSOR_THEME='Adwaita', XCURSOR_SIZE=str(args.cursor),
-                       XCURSOR_PATH=os.environ['YAPFAST_FRAMEWORK_CURSORS'])
+                       XCURSOR_PATH=os.environ['ICEBREAK_FRAMEWORK_CURSORS'])
 if args.discord:
     with socket.socket() as probe:
         probe.bind(('127.0.0.1', 0))
@@ -89,10 +89,10 @@ if args.discord:
             if fake.poll() is not None or time.monotonic() > deadline:
                 raise SystemExit('The fake Discord did not start; see ' + str(state / 'fake.log'))
             time.sleep(.2)
-    environment['YAPFAST_DISCORD_TEST_SERVER'] = discord
+    environment['ICEBREAK_DISCORD_TEST_SERVER'] = discord
 
 data = state / 'data'
-yapfast = None
+icebreak = None
 tray = None
 # The pointer's position, where Weston puts it until the first move.
 pointer = [100., 100.]
@@ -137,40 +137,40 @@ def tray_command(rest):
     result = subprocess.run([str(args.tray), *values], capture_output=True, text=True, timeout=10)
     if result.returncode != 0:
         raise RuntimeError(result.stderr.strip() or f'tray_host exited with {result.returncode}')
-    # The window opens, or the menu acts, as Yapfast hears it.
+    # The window opens, or the menu acts, as Icebreak hears it.
     time.sleep(.8)
     return result.stdout.strip()
 
 
 def launch(extra=()):
-    global yapfast
-    # A new Yapfast would run every line again.
+    global icebreak
+    # A new Icebreak would run every line again.
     window_control.write_text('')
-    # Yapfast takes --preview only before --data-dir.
-    yapfast = subprocess.Popen([str(args.bin), '--renderer', args.renderer, *yapfast_args, *extra,
+    # Icebreak takes --preview only before --data-dir.
+    icebreak = subprocess.Popen([str(args.bin), '--renderer', args.renderer, *icebreak_args, *extra,
                                 '--data-dir', str(data)],
-                            env=environment, stdout=(state / 'yapfast.log').open('ab'),
+                            env=environment, stdout=(state / 'icebreak.log').open('ab'),
                             stderr=subprocess.STDOUT, start_new_session=True)
-    (state / 'yapfast.pid').write_text(f'{yapfast.pid}\n')
+    (state / 'icebreak.pid').write_text(f'{icebreak.pid}\n')
     time.sleep(2)
-    if yapfast.poll() is not None:
-        raise RuntimeError(f'Yapfast exited with {yapfast.returncode}; see {state / "yapfast.log"}')
+    if icebreak.poll() is not None:
+        raise RuntimeError(f'Icebreak exited with {icebreak.returncode}; see {state / "icebreak.log"}')
 
 
 def again(extra):
-    """Starts Yapfast a second time on the same data folder, as the desktop
+    """Starts Icebreak a second time on the same data folder, as the desktop
     does for a link or the menu, and says how it ended: with the single
-    instance, the first Yapfast takes it and this one exits at once."""
+    instance, the first Icebreak takes it and this one exits at once."""
     started = time.monotonic()
-    second = subprocess.Popen([str(args.bin), '--renderer', args.renderer, *yapfast_args, *extra,
+    second = subprocess.Popen([str(args.bin), '--renderer', args.renderer, *icebreak_args, *extra,
                                '--data-dir', str(data)],
-                              env=environment, stdout=(state / 'yapfast.log').open('ab'),
+                              env=environment, stdout=(state / 'icebreak.log').open('ab'),
                               stderr=subprocess.STDOUT, start_new_session=True)
     try:
         code = second.wait(20)
     except subprocess.TimeoutExpired:
         stop(second)
-        raise RuntimeError('the second Yapfast kept running; it should have handed over and ended')
+        raise RuntimeError('the second Icebreak kept running; it should have handed over and ended')
     return f'exit {code} after {time.monotonic() - started:.1f} s'
 
 
@@ -199,7 +199,7 @@ def shot(name, *crop):
     shots.mkdir(exist_ok=True)
     path = shots / f'{name}.png'
     time.sleep(.4)
-    with tempfile.TemporaryDirectory(prefix='yapfast-shot-') as folder:
+    with tempfile.TemporaryDirectory(prefix='icebreak-shot-') as folder:
         subprocess.run(['weston-screenshooter'], env=dict(os.environ, XDG_PICTURES_DIR=folder),
                        check=True, timeout=10, capture_output=True)
         picture = next(Path(folder).glob('*.png'))
@@ -425,13 +425,13 @@ def perform(command):
     verb, _, rest = command.partition(' ')
     values = rest.split()
     if verb == 'relaunch':
-        stop(yapfast)
+        stop(icebreak)
         launch(values)
-        return f'pid {yapfast.pid}'
+        return f'pid {icebreak.pid}'
     if verb == 'again':
         return again(values)
     if verb == 'pid':
-        return str(yapfast.pid)
+        return str(icebreak.pid)
     if verb == 'sleep':
         time.sleep(float(rest))
         return ''
@@ -445,8 +445,8 @@ def perform(command):
         return record(rest)
     if verb == 'steps':
         return steps_command(rest)
-    if yapfast.poll() is not None:
-        raise RuntimeError(f'Yapfast exited with {yapfast.returncode}; see {state / "yapfast.log"}, or relaunch')
+    if icebreak.poll() is not None:
+        raise RuntimeError(f'Icebreak exited with {icebreak.returncode}; see {state / "icebreak.log"}, or relaunch')
     if verb == 'click':
         # Then modifiers held down for the click, as shift or ctrl+shift, and
         # glide [SECONDS] to move there as a hand would first.
@@ -547,7 +547,7 @@ def perform(command):
             raise ValueError(f'no file at {path}')
         with window_control.open('a') as window:
             window.write(f'{verb} {path}\n')
-        # Yapfast reads the file every half second.
+        # Icebreak reads the file every half second.
         time.sleep(.8)
     elif verb == 'theme':
         with window_control.open('a') as window:
@@ -597,6 +597,6 @@ try:
 finally:
     stop_recording()
     stop_steps()
-    stop(yapfast)
+    stop(icebreak)
     stop(tray)
     stop(fake)

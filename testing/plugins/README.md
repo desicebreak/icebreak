@@ -7,7 +7,7 @@ anything else wasmtime can parse, and the magic check that refuses a text module
 outside the tests is the same one that refuses it in them.
 
 The helper's end-to-end tests
-(`crates/yapfast-plugin-host/tests/e2e.rs`) load these through the real helper
+(`crates/icebreak-plugin-host/tests/e2e.rs`) load these through the real helper
 and the real Extism runtime. `testing/measure_plugins.py` loads `echo.wasm` to
 measure what the memory budgets buy.
 
@@ -23,7 +23,7 @@ measure what the memory budgets buy.
 | `filter.wat` | Answers `yf_hook` with a draft of its own | `HookDone` carrying that draft, which the send then goes out with |
 | `spin_hook.wat` | Never leaves `yf_hook` | `Fault` of kind `Deadline`, the chain answering without it |
 | `settings_hook.wat` | Reads its setting `signature` with `yf_call` inside `yf_hook` and answers a draft whose body is the value | a `Call` for `settings.get`, and once it is answered, `HookDone` with that value: the guest waited for the answer rather than being told `pending` |
-| `late_input.wat` | Calls `yf_call` with a `voice.go_live` from `yf_input`, then works 10 ms with the answer | A `Call` the test answers 600 ms later, past the input's 250 ms, and no fault: the wait is Yapfast's time, not the guest's |
+| `late_input.wat` | Calls `yf_call` with a `voice.go_live` from `yf_input`, then works 10 ms with the answer | A `Call` the test answers 600 ms later, past the input's 250 ms, and no fault: the wait is Icebreak's time, not the guest's |
 | `stdout.wat` | Asks for WASI and writes "hello" to its stdout on every event | Every later frame still reads, and the helper goes on serving |
 
 Every fixture exports all six of the ABI's functions (`yf_activate`,
@@ -34,7 +34,7 @@ fixture doesn't exercise return status 0 with no answer.
 ## The text is the source, and the module is a record it stays in step with
 
 Assembling a `.wat` needs a WebAssembly toolchain, and the dev shell has none:
-building Yapfast never produces a module, so nine fixtures are not a reason to
+building Icebreak never produces a module, so nine fixtures are not a reason to
 put one in every build. The compiled module is therefore committed beside its
 text, and what keeps the pair from going stale is a hash record beside them,
 `fixtures.sha256`, which pins each `.wat` *and the `.wasm` assembled from it*.
@@ -92,7 +92,7 @@ plugin: Back, Pause or Play, and Next in the voice panel (`spotify.previous`,
 `spotify.pause` or `spotify.play`, `spotify.next`), the middle label following
 `spotify_state`; the same three as keybind actions, which Settings → Keybinds
 offers as *Controls: …*; a composer button that sends its own `logo` asset
-with `messages.attach`; its `beep` in place of Yapfast's message sound; and
+with `messages.attach`; its `beep` in place of Icebreak's message sound; and
 `/controls-activity`, `/controls-clear` and `/controls-now` for `activity.set`,
 `activity.clear` and `spotify.now`. Its record is `controls/plugin.wasm.sha256`,
 and the helper's end-to-end test drives its buttons, keys and event.

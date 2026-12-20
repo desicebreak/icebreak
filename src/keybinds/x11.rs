@@ -15,6 +15,10 @@ use std::{
 };
 
 use anyhow::{Result, bail};
+use icebreak_core::{
+    i18n::tr,
+    keybinds::{MOUSE_4, MOUSE_5},
+};
 use x11rb::{
     connection::Connection as _,
     protocol::{
@@ -23,10 +27,6 @@ use x11rb::{
         xproto::{self, ConnectionExt as _},
     },
     rust_connection::RustConnection,
-};
-use yapfast_core::{
-    i18n::tr,
-    keybinds::{MOUSE_4, MOUSE_5},
 };
 
 use super::{
@@ -48,7 +48,7 @@ pub(super) fn start(matcher: Matcher, report: Report, sink: Sink) -> Option<Box<
         Err(error) => {
             tracing::info!(error = format!("{error:#}"), "no global keybinds on X11");
             report(focused_only(tr(
-                "Yapfast couldn't watch keys in other apps",
+                "Icebreak couldn't watch keys in other apps",
             )));
             None
         }
@@ -131,7 +131,7 @@ impl Events {
         let stop = Arc::new(AtomicBool::new(false));
         let (waiting, stopped) = (connection.clone(), stop.clone());
         std::thread::Builder::new()
-            .name("yapfast-keybinds".into())
+            .name("icebreak-keybinds".into())
             .spawn(move || {
                 let out = &mut |action, down| sink.act(action, down);
                 while !stopped.load(Ordering::Relaxed) {
@@ -143,7 +143,7 @@ impl Events {
                         }
                         Err(error) => {
                             tracing::warn!(%error, "lost the X server's keys");
-                            report(focused_only(tr("Yapfast lost the X server's keys")));
+                            report(focused_only(tr("Icebreak lost the X server's keys")));
                             break;
                         }
                     }

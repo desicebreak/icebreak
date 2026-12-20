@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Icebreak
+GenericName=Chat
+Comment=Chat and voice for Matrix and Discord
+Exec=icebreak --open-link %u
+Icon=io.github.desicebreak.Icebreak
+Terminal=false
+Categories=Network;InstantMessaging;Chat;
+MimeType=x-scheme-handler/icebreak;
+Keywords=Matrix;Discord;Voice;
+StartupWMClass=io.github.desicebreak.Icebreak

@@ -2,14 +2,14 @@
   <img src="assets/icons/app/icon.svg" width="96" height="96" alt="">
 </p>
 
-<h1 align="center">Yapfast</h1>
+<h1 align="center">Icebreak</h1>
 
 <p align="center">
-  <a href="https://github.com/yapfast/yapfast/releases/latest"><img src="https://img.shields.io/github/v/release/yapfast/yapfast?label=beta&color=f0b232" alt="The latest release, a beta"></a>
+  <a href="https://github.com/desicebreak/icebreak/releases/latest"><img src="https://img.shields.io/github/v/release/desicebreak/icebreak?label=beta&color=f0b232" alt="The latest release, a beta"></a>
   <a href="#get-started"><img src="https://img.shields.io/badge/Windows%20%7C%20Linux-0078D4" alt="Windows and Linux"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/yapfast/yapfast?color=blue" alt="License: GPL 3.0"></a>
-  <a href="https://yapfast.com/discord-invite"><img src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white" alt="Join the Yapfast Discord server"></a>
-  <a href="https://github.com/sponsors/yapfast"><img src="https://img.shields.io/badge/Sponsor-db61a2?logo=githubsponsors&logoColor=white" alt="Sponsor Yapfast on GitHub"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/desicebreak/icebreak?color=blue" alt="License: GPL 3.0"></a>
+  <a href="https://yapfast.com/discord-invite"><img src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white" alt="Join the Icebreak Discord server"></a>
+  <a href="https://github.com/sponsors/yapfast"><img src="https://img.shields.io/badge/Sponsor-db61a2?logo=githubsponsors&logoColor=white" alt="Sponsor Icebreak on GitHub"></a>
 </p>
 
 <p align="center">
@@ -30,8 +30,8 @@
 </p>
 
 <p align="center">
-  <img src="assets/images/yapfast.png" alt="Yapfast showing a group DM, with the server list on the left, the conversation in the middle and its members on the right"><br>
-  <sub>A test account on a fake Discord server. Nobody in there said any of this, or endorses Yapfast (sadly).</sub>
+  <img src="assets/images/icebreak.png" alt="Icebreak showing a group DM, with the server list on the left, the conversation in the middle and its members on the right"><br>
+  <sub>A test account on a fake Discord server. Nobody in there said any of this, or endorses Icebreak (sadly).</sub>
 </p>
 
 ## Why?
@@ -40,25 +40,25 @@ Discord's desktop app is a whole ass Chromium running Discord's website, and it
 sits at about 720 MB of RAM doing nothing (insane, I know right?!?). That
 annoyed me enough to write my own in Rust.
 
-Yapfast does the same job (doing nothing) in about 30 MB. There's no browser
+Icebreak does the same job (doing nothing) in about 30 MB. There's no browser
 engine anywhere in it or near it: it talks to Discord's API itself and draws its
 own window with [Rune](https://github.com/anomalyco/rune), like a game would. Your
 servers, DMs, friends, voice and GIFs are all there, and if you know Discord,
 you already know where everything is.
 
 It opens fast af, too. I timed both, from clicking the icon to reading my
-messages: Discord took 8 seconds on my Windows PC, Yapfast took 0.22 seconds,
+messages: Discord took 8 seconds on my Windows PC, Icebreak took 0.22 seconds,
 because it shows the messages it saved last time and catches up while you read.
 
 ## Measured against Discord
 
 <table>
-  <tr><th></th><th>Vesktop memory</th><th>Yapfast memory</th><th>Vesktop CPU</th><th>Yapfast CPU</th></tr>
+  <tr><th></th><th>Vesktop memory</th><th>Icebreak memory</th><th>Vesktop CPU</th><th>Icebreak CPU</th></tr>
   <tr><td>Idle</td><td>724 MB</td><td>30 MB (−96%)</td><td>0.11%</td><td>0.015% (−86%)</td></tr>
   <tr><td>Image-heavy channel</td><td>706 MB</td><td>41 MB (−94%)</td><td>0.17%</td><td>0.008% (−95%)</td></tr>
   <tr><td>In a call</td><td>888 MB</td><td>44 MB (−95%)</td><td>0.46%</td><td>0.33% (−28%)</td></tr>
   <tr><td>Sharing your screen¹</td><td>1,013 MB</td><td>113 MB (−89%)</td><td>2.15%</td><td>1.1% (−48%)</td></tr>
-  <tr><th></th><th colspan="2">Discord</th><th colspan="2">Yapfast</th></tr>
+  <tr><th></th><th colspan="2">Discord</th><th colspan="2">Icebreak</th></tr>
   <tr><td>Opening the app²</td><td colspan="2" align="center">8 s</td><td colspan="2" align="center">0.22 s (36× faster)</td></tr>
 </table>
 
@@ -72,12 +72,12 @@ Electron, with Vencord on top. So its numbers stand in for Discord's. CPU counts
 the whole processor as 100%.
 
 ¹ Sharing a 1920×1080 monitor at 30 frames a second, while in the call.
-Yapfast encodes on the graphics card when it has an encoder, here an NVIDIA
+Icebreak encodes on the graphics card when it has an encoder, here an NVIDIA
 RTX 3090 sending H264. Encoding on the processor with x264 instead, it takes
 2.5%, a little more than Vesktop.
 
 ² From clicking the icon to reading your messages, against Discord's own app
-rather than Vesktop, timed on my Windows PC. Yapfast shows the messages it saved
+rather than Vesktop, timed on my Windows PC. Icebreak shows the messages it saved
 last time and catches up while you read.
 
 Memory and CPU measured on 25 October 2026, and screen sharing on 27 October,
@@ -149,13 +149,13 @@ macOS, Steam's and Wine's included, and on Linux and Windows the Rich Presence
 games send, with details, elapsed time, images and buttons.
 
 **Settings → Game activity** turns sharing on and off as Discord's own setting
-does, names games Yapfast doesn't know, and lists programs it never shows as a
+does, names games Icebreak doesn't know, and lists programs it never shows as a
 game. See
 [game detection](docs/discord/people.md#game-detection) and
 [Rich Presence](docs/discord/people.md#rich-presence).
 
 What your linked Spotify account plays shows as "Listening to Spotify" with only
-Yapfast open, from any player, as Discord's own "Display Spotify as your status"
+Icebreak open, from any player, as Discord's own "Display Spotify as your status"
 setting says. See [Spotify](docs/discord/people.md#listening-to-spotify).
 
 **Settings → Connected Apps** lists the accounts linked to yours, links more
@@ -175,7 +175,7 @@ Make and edit channels and categories, invite people, hand out roles, change
 nicknames, time out, kick and ban. In voice, server mute, deafen and move people
 to another channel, from their menu or by dragging them there. Edit your server
 profile, and leave. Join a server by invite, from the + under your servers or a
-link in chat: the invite opens in Discord in your browser for now, and Yapfast
+link in chat: the invite opens in Discord in your browser for now, and Icebreak
 takes over once you're in, with the server's onboarding and rules. Open a scheduled event from its link to mark yourself
 interested. Folders show up as they do in Discord.
 
@@ -196,7 +196,7 @@ interested. Folders show up as they do in Discord.
   `/`, pick one and fill in its options, files and autocomplete included; an
   app's answer says who used which command. Apps' message and user commands
   are under Apps in a message's or a person's menu. Discord's own links to servers, channels, messages and profiles open in
-  Yapfast, including one handed to it by the desktop.
+  Icebreak, including one handed to it by the desktop.
 - **Threads**: start one from a message, browse a channel's threads, join or
   leave one, and read it beside its channel.
 - **Search** a whole server with Discord's filters, and browse a channel's pins.
@@ -222,7 +222,7 @@ interested. Folders show up as they do in Discord.
 - Activities.
 - Making and changing server folders.
 - Captchas, sort of. If Discord asks for one while you link or join a server,
-  Yapfast opens it in your browser, but I haven't hit one against real
+  Icebreak opens it in your browser, but I haven't hit one against real
   Discord yet, so who knows..
 
 Use Discord in a browser for these until then; it has all of it, and you have a
@@ -231,14 +231,14 @@ order I'm working on it.
 
 It's a beta, and it's what I use for Discord every day, so it had better
 be usable. Still, there are rough edges; when you hit one,
-[open an issue](https://github.com/yapfast/yapfast/issues) and I'll fix it, or
-come hang out on the [Yapfast Discord server](https://yapfast.com/discord-invite)
+[open an issue](https://github.com/desicebreak/icebreak/issues) and I'll fix it, or
+come hang out on the [Icebreak Discord server](https://yapfast.com/discord-invite)
 and tell me there.
 
 ### Not for you?
 
 - [Vesktop](https://vesktop.dev) if you want Vencord's plugin set as it is.
-  Yapfast's plugins are its own: WebAssembly modules installed from a git URL,
+  Icebreak's plugins are its own: WebAssembly modules installed from a git URL,
   each with a permission list you agree to at install. See
   [plugins](docs/plugins/README.md).
 - [Ripcord](https://cancel.fm/ripcord/) if you want something even plainer.
@@ -247,25 +247,25 @@ and tell me there.
 ## Will Discord ban me?
 
 > [!WARNING]
-> Probably not, but I can't promise it. Third-party clients, Yapfast included,
+> Probably not, but I can't promise it. Third-party clients, Icebreak included,
 > are against Discord's Terms of Service. In practice Discord rarely bans anyone
 > for using one; the accounts that get banned are almost always spamming or
-> running automation. Yapfast only does what you click, and keeps to the same
+> running automation. Icebreak only does what you click, and keeps to the same
 > limits Discord's own app does.
 >
 > If losing your account would be a disaster, don't use any third-party client,
 > this one or another. And don't post screenshots of it in a server whose
-> moderators might ban you for it. Yapfast tells you all this again before it
+> moderators might ban you for it. Icebreak tells you all this again before it
 > shows the sign-in code.
 
 ## Where your messages go
 
 Straight from your PC to Discord, or to your Matrix server. I don't run a
-Yapfast server, so nothing in between could keep a copy (I'd have to pay for
+Icebreak server, so nothing in between could keep a copy (I'd have to pay for
 servers just to snoop on your DMs, and no thanks :D).
 
 - You link your account by scanning a QR code with Discord's phone app, so
-  Yapfast never sees your password.
+  Icebreak never sees your password.
 - The login token stays in your system's credential store, and only ever goes
   to Discord. Unlinking deletes it, and signs out the session the QR code
   made. A pasted token's session stays, as it's the app you copied it from.
@@ -281,19 +281,19 @@ Don't want to take my word for it? Fair, the code's all right here.
 
 ### Windows 10 and 11
 
-1. Download `Yapfast-…-windows-x64-setup.exe` from the
-   [latest release](https://github.com/yapfast/yapfast/releases/latest).
+1. Download `Icebreak-…-windows-x64-setup.exe` from the
+   [latest release](https://github.com/desicebreak/icebreak/releases/latest).
 2. Run it. It installs just for you, with no administrator prompt. The
    installer isn't signed yet, so SmartScreen may get nervous: choose **More
    info**, then **Run anyway**.
-3. Yapfast shows a QR code. On your phone, open Discord, go to **Settings →
+3. Icebreak shows a QR code. On your phone, open Discord, go to **Settings →
    Scan QR Code**, and point the camera at it.
 
 Rather skip the installer? The release has a portable ZIP too: extract it and
-double-click `yapfast.exe`. On an ARM64 PC, such as a Snapdragon laptop, the
+double-click `icebreak.exe`. On an ARM64 PC, such as a Snapdragon laptop, the
 portable ZIP for ARM64 is in the nightly builds for now; releases are x64 only.
 
-Yapfast starts with Windows and waits in the tray, so messages and calls still
+Icebreak starts with Windows and waits in the tray, so messages and calls still
 reach you. Untick that in the installer, or turn it off later in **Settings →
 Advanced**.
 
@@ -301,14 +301,14 @@ Advanced**.
 
 It runs great on both X11 and Wayland, screen sharing too (Hyprland here).
 Every release has two packages, on the
-[latest release](https://github.com/yapfast/yapfast/releases/latest):
+[latest release](https://github.com/desicebreak/icebreak/releases/latest):
 
-- **AppImage**, `Yapfast-…-x86_64.AppImage`, for any distro with glibc 2.39
+- **AppImage**, `Icebreak-…-x86_64.AppImage`, for any distro with glibc 2.39
   or newer, like Ubuntu 24.04, Fedora 40 or Debian 13. Make it executable
   (`chmod +x`, or "Allow executing" in its properties) and run it. It adds
   itself to your app menu, and uses your own graphics driver, Mesa or NVIDIA.
   The aarch64 AppImage, for ARM64, is in the nightly builds for now.
-- **Arch package**, `yapfast-…-x86_64.pkg.tar.zst`. Install it with
+- **Arch package**, `icebreak-…-x86_64.pkg.tar.zst`. Install it with
   `sudo pacman -U` and the file or its link. Rather build it yourself? The
   [PKGBUILD](packaging/arch/PKGBUILD) builds the release's tag from source.
 
@@ -323,7 +323,7 @@ It's one command (pretty sure, anyway :D), and you get the same Discord-only
 app the releases ship, in your launcher:
 
 ```sh
-nix profile add github:yapfast/yapfast#yapfast
+nix profile add github:desicebreak/icebreak#icebreak
 ```
 
 It compiles from source, so give it a few minutes. An older glibc and no Nix?
@@ -333,10 +333,10 @@ Then [build it yourself](#build-it-yourself).
 
 ### Updates
 
-Turn on **Check for updates** in **Settings → About**, and Yapfast tells you
+Turn on **Check for updates** in **Settings → About**, and Icebreak tells you
 when a new release is out. The Windows installer's copy and the AppImage can
 then update themselves with **Update and restart**; they install only a
-release signed with Yapfast's key. Update the portable ZIP and the Arch
+release signed with Icebreak's key. Update the portable ZIP and the Arch
 package the way you installed them.
 
 ### macOS
@@ -351,11 +351,11 @@ test it on.
 
 Want what's on `main` right now, without waiting for a release or building it
 yourself? Every now and then I put out a nightly build of the Discord-only app.
-They're on the [releases page](https://github.com/yapfast/yapfast/releases),
+They're on the [releases page](https://github.com/desicebreak/icebreak/releases),
 marked **Pre-release**, newest first, each with a list of what changed:
 
 - **Windows:** the installer, or the portable ZIP for x64 or ARM64. Extract
-  the ZIP and double-click `yapfast.exe`.
+  the ZIP and double-click `icebreak.exe`.
 - **Linux:** the AppImage for x86_64 or aarch64. `chmod +x` it and run it.
 - **Arch Linux:** the `.pkg.tar.zst`. Install it with `sudo pacman -U` and the
   file or its link.
@@ -371,7 +371,7 @@ They're untested between releases, so expect the odd rough edge.
 
 <br>
 
-Yapfast started as a [Matrix](https://matrix.org) client, and Matrix still
+Icebreak started as a [Matrix](https://matrix.org) client, and Matrix still
 works: encrypted rooms, Spaces as servers, and voice channels over MatrixRTC, in
 the same window as Discord. The release is Discord-only for now, so
 [build it yourself](#build-it-yourself) to get both.
@@ -408,8 +408,8 @@ that.
 
 <br>
 
-Nope. They need a JavaScript runtime, and Yapfast's insides look nothing like
-what they expect. Yapfast's own plugins are WebAssembly modules installed from a
+Nope. They need a JavaScript runtime, and Icebreak's insides look nothing like
+what they expect. Icebreak's own plugins are WebAssembly modules installed from a
 git URL, with a small JSON API and a permission list shown at install; see
 [plugins](docs/plugins/README.md). An open source Vencord plugin could be ported
 to one.
@@ -422,7 +422,7 @@ to one.
 <br>
 
 Serein draws with wgpu, which costs more memory before you've opened a single
-channel. Yapfast draws with Rune, on the GPU by default or the processor if you
+channel. Icebreak draws with Rune, on the GPU by default or the processor if you
 ask (Settings, Advanced, Render with the GPU). It also does Matrix (from source, for now), DeepFilterNet
 noise suppression on top of RNNoise, voice gates, and the cached GIF picker.
 It's still missing a few things, like activities and making server folders.
@@ -494,7 +494,7 @@ the same libwebrtc archive the Nix shell pins.
 | [Contributing](CONTRIBUTING.md) | Planning a change, preparing a pull request, and reporting checks |
 | [Code style](docs/code-style.md) | Rust design principles and formatting tools |
 | [Development](docs/development.md) | Day-to-day work: the preview, local Matrix and LiveKit servers, voice tests |
-| [Architecture](docs/architecture.md) | How `yapfast-core` and the window fit together |
+| [Architecture](docs/architecture.md) | How `icebreak-core` and the window fit together |
 | [Building](docs/building.md) | Toolchain, Cargo features, checks, releases |
 | [Discord](docs/discord/README.md) | What's done, what's next, and the fake server the tests use |
 | [Voice](docs/voice.md) | Calls, devices and audio processing |
@@ -504,14 +504,14 @@ the same libwebrtc archive the Nix shell pins.
 
 ## License
 
-Yapfast is free software under the [GNU General Public License](LICENSE),
+Icebreak is free software under the [GNU General Public License](LICENSE),
 version 3 or later. Builds with Matrix also include MatrixRTC libraries under
 the AGPL. Every release carries its dependencies' own licenses. Take it, I
 don't even care, baka.
 
 ## Thanks
 
-Yapfast speaks to Discord the way its own apps do, as documented by
+Icebreak speaks to Discord the way its own apps do, as documented by
 [Discord Userdoccers](https://docs.discord.food), a community effort to
 document the user side of Discord's API. Thanks to everyone who writes it <3
 
@@ -520,5 +520,5 @@ It stands on [Rune](https://github.com/anomalyco/rune), [LiveKit](https://liveki
 [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet). My patches to
 the libraries it uses live in [`vendor/`](vendor), with the rest of the code.
 
-<sub>Yapfast isn't affiliated with or endorsed by Discord Inc. Discord is a
+<sub>Icebreak isn't affiliated with or endorsed by Discord Inc. Discord is a
 trademark of Discord Inc.</sub>

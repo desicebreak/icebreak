@@ -1,4 +1,4 @@
-# Discord in Yapfast
+# Discord in Icebreak
 
 | Area | Works on Linux | Open |
 | --- | --- | --- |
@@ -20,11 +20,11 @@ authentication, and [DMs, friends and profiles](people.md) with presence, game
 detection and Spotify. The [later list](#later) has what's left to do, and
 [adding a feature](adding-a-feature.md) walks a new one through each layer.
 
-Yapfast connects to Discord directly, so a person who links their Discord account
-doesn't need the Discord desktop app. Yapfast joins Discord voice as that person,
-shows their servers, channels and DMs, and sends and receives messages. Yapfast must still be complete without Discord: nothing
+Icebreak connects to Discord directly, so a person who links their Discord account
+doesn't need the Discord desktop app. Icebreak joins Discord voice as that person,
+shows their servers, channels and DMs, and sends and receives messages. Icebreak must still be complete without Discord: nothing
 Discord-related appears until someone links an account, and Discord work doesn't
-replace beta features of Yapfast itself.
+replace beta features of Icebreak itself.
 
 Protocol references: Discord doesn't document what its own client sends. The
 community's
@@ -39,43 +39,43 @@ The settings protobuf is in
 
 Discord's terms don't allow third-party clients to use personal accounts.
 Bans are uncommon, but they happen, and Discord can change its protocol and
-break Yapfast at any time. Linking is opt-in per person. Yapfast shows this warning
+break Icebreak at any time. Linking is opt-in per person. Icebreak shows this warning
 before linking, and each person decides for their own account.
 
 Behave like the official client to keep the risk low. Respect rate limits,
 never act without a user action behind it, and don't poll. Keep all Discord code
-in one crate, so a protocol change breaks only that part and Yapfast can disable it
+in one crate, so a protocol change breaks only that part and Icebreak can disable it
 without affecting Matrix.
 
 ### Staying within Discord's limits
 
-Yapfast follows the rules Discord documents for every client:
+Icebreak follows the rules Discord documents for every client:
 
 - **HTTP rate limits.** Each request's route maps to the bucket Discord names in
   `X-RateLimit-Bucket`. Discord counts a bucket apart for each major ID, the
-  channel, server or webhook, so Yapfast keys its count by both: sending in one
-  channel doesn't hold back another. Yapfast waits for an empty bucket to reset
+  channel, server or webhook, so Icebreak keys its count by both: sending in one
+  channel doesn't hold back another. Icebreak waits for an empty bucket to reset
   before it asks again. It also waits after a global 429, marked so in the
-  headers or the body. If Discord still answers 429, Yapfast waits the body's
+  headers or the body. If Discord still answers 429, Icebreak waits the body's
   `retry_after`, or `Retry-After`, or a second when Discord names neither, and
   tries once more. A wait longer than a minute fails at once, with a message to
   try again later.
 - **Invalid requests.** Discord bans an IP that sends 10,000 requests in a
-  10-minute window answered 401, 403 or 429. Yapfast doesn't ask for what it knows
+  10-minute window answered 401, 403 or 429. Icebreak doesn't ask for what it knows
   will be refused: a channel the account's roles hide shows a notice instead
   of fetching messages.
-- **Gateway resume.** When the connection drops, Yapfast resumes the session at
+- **Gateway resume.** When the connection drops, Icebreak resumes the session at
   READY's `resume_gateway_url` with op 6 and the last sequence number, and
-  Discord replays what was missed. Yapfast also resumes after op 7, after op 9
+  Discord replays what was missed. Icebreak also resumes after op 7, after op 9
   with `d: true`, and when a heartbeat goes unacknowledged. It identifies again
   only when Discord won't resume: op 9 with `d: false`, close codes 4007 and
   4009, or three failed attempts. After op 9 it waits a random one to five
   seconds first, or longer when sessions keep ending. Opening a connection,
   Discord's HELLO and each send give up after 10 seconds, so a dead connection
-  fails rather than hangs. Yapfast drops a connection without a close frame,
+  fails rather than hangs. Icebreak drops a connection without a close frame,
   because a close with 1000 or 1001 ends the session.
 - **Cached READY state.** Beside the saved account snapshot in
-  `discord-account.json`, Yapfast keeps each server's version from the last
+  `discord-account.json`, Icebreak keeps each server's version from the last
   READY along with `highest_last_message_id`, `read_state_version`,
   `user_guild_settings_version`, `api_code_version` and the cached unread and
   notification state. When identifying with a local cache, it sends those
@@ -87,23 +87,23 @@ Yapfast follows the rules Discord documents for every client:
   partial guild with `unable_to_sync_deletes` loses its version, so the next
   READY brings it in full; Discord's client asks for its deleted ids instead.
 - **Gateway send limit.** A connection may send 120 commands a minute and is
-  closed with 4008 past that. Yapfast holds commands back at 110, so heartbeats
+  closed with 4008 past that. Icebreak holds commands back at 110, so heartbeats
   always fit. The connection runs in a task of its own, so heartbeats go on
   time while commands wait.
 - **Backoff.** Reconnects back off from 2 to 60 seconds, and start over only
   once a session has stayed up for a minute. Each wait is a random 50% to 100%
-  of the step, so clients cut off together don't return together. Yapfast sends
+  of the step, so clients cut off together don't return together. Icebreak sends
   at most 10 IDENTIFYs an hour: an account that keeps identifying gets flagged,
-  so past that Yapfast stops reconnecting and says so until it restarts. The first
+  so past that Icebreak stops reconnecting and says so until it restarts. The first
   heartbeat comes after a random part of the interval, as Discord asks.
 - **Typing.** Mention search waits 300 ms after the last key before it asks
   Discord for members, so typing a name sends one search, not one per letter.
-- **Cookies.** Yapfast keeps the cookies Discord's servers set and sends them
+- **Cookies.** Icebreak keeps the cookies Discord's servers set and sends them
   back where they apply, as any HTTP client with a cookie jar does. These are
   Discord's device cookies and Cloudflare's rate limiting and bot management
   cookies. One jar serves the whole process. Persistent cookies are saved,
   readable only by the user, in `discord-cookies.json` in the data directory,
-  so Yapfast stays the same device across restarts. Yapfast can't pass a Cloudflare
+  so Icebreak stays the same device across restarts. Icebreak can't pass a Cloudflare
   challenge or captcha, so it never has a `cf_clearance` cookie.
 - **Headers.** Every API request carries what the web client's carry:
   `X-Super-Properties`, the same description of the client as the gateway's
@@ -136,18 +136,18 @@ calls.
 
 A Discord bot relaying voice into a Matrix room, like
 [matrix-discord-voice-bridge](https://github.com/lukacsi/matrix-discord-voice-bridge),
-follows Discord's rules. But Discord users would hear every Yapfast user as one bot,
+follows Discord's rules. But Discord users would hear every Icebreak user as one bot,
 it only works in servers that install the bot, and bots can't join DM calls.
 
 ## Account linking
 
-Link by QR code, the method mautrix-discord uses. Yapfast shows a code from
+Link by QR code, the method mautrix-discord uses. Icebreak shows a code from
 Discord's remote login service, and the person scans it with the Discord phone
 app. "Use a token" takes a token copied from another app or a browser
 instead, once `GET /users/@me` accepts it; email/password login isn't
 offered. A build with Matrix links from Settings, under Discord; one without
 Matrix links on its sign-in screen, and signing out there unlinks. Either way,
-Yapfast first says that Discord doesn't allow third-party clients, so linking
+Icebreak first says that Discord doesn't allow third-party clients, so linking
 puts the account at risk, and shows the code only when asked. It also says
 that a pasted token can make Discord sign the app it came from out, as the
 same session suddenly speaks as another client, and that the code is the
@@ -156,30 +156,30 @@ safe way.
 HTTPS requests and WebSockets alike trust the certificates the system trusts,
 through `rustls-platform-verifier`, so a reverse proxy whose CA is in the
 system's store works. The WebSockets share one TLS setup,
-`yapfast_discord::websocket`.
+`icebreak_discord::websocket`.
 
 The remote login gateway (`wss://remote-auth-gateway.discord.gg/?v=2`, with
 Discord's web origin) works as Discord's own login page does,
-`yapfast_discord::remote_auth`:
+`icebreak_discord::remote_auth`:
 
-1. Yapfast makes a 2048-bit RSA key and sends its public half, as base64 DER.
-2. Discord sends a nonce encrypted to it (RSA-OAEP with SHA-256), and Yapfast
+1. Icebreak makes a 2048-bit RSA key and sends its public half, as base64 DER.
+2. Discord sends a nonce encrypted to it (RSA-OAEP with SHA-256), and Icebreak
    answers with the SHA-256 of the nonce, base64url, which proves it holds the
    key.
 3. Discord sends a fingerprint, and the code carries
    `https://discord.com/ra/{fingerprint}`.
 4. Scanning it sends who scanned (`id:discriminator:avatar:username`, encrypted
-   to the key), and Yapfast shows "Confirm on your phone".
+   to the key), and Icebreak shows "Confirm on your phone".
 5. Confirming sends a ticket, which `POST /users/@me/remote-auth/login` trades
    for the login, encrypted to the key again.
 
-The gateway closes the connection when the QR session times out, and Yapfast
+The gateway closes the connection when the QR session times out, and Icebreak
 connects again for a new code while the code is on screen. Saying no on
 the phone stops linking, with "Try again". The key lives only in memory for the
 one attempt. Linking connects Discord at
 once, without restarting: voice reaches it through a slot the chat backend
-fills. When Discord can't start then, or as Yapfast starts, such as when the
-credential store can't be read, Yapfast says why. What waits on Discord, such as
+fills. When Discord can't start then, or as Icebreak starts, such as when the
+credential store can't be read, Icebreak says why. What waits on Discord, such as
 a friend request, the custom status or a profile, fails with that reason
 rather than waiting, as it does when the chat backend stops.
 
@@ -187,13 +187,13 @@ Discord may ask for a captcha when trading the ticket, as it does of logins
 from devices it doesn't know ([captcha
 handling](https://docs.discord.food/topics/captcha-handling)): a 400 with
 `captcha_key`, an hCaptcha site key that changes, and often `captcha_rqdata`,
-`captcha_rqtoken` and `captcha_session_id`. Yapfast has no web view, so
+`captcha_rqtoken` and `captcha_session_id`. Icebreak has no web view, so
 `captcha.rs` serves a page with the challenge on `127.0.0.1`, at a random path,
 and opens it in the browser; the dialog says so and can open it again. The page
 loads hCaptcha's `api.js` with `host=discord.com`, as hCaptcha's mobile SDKs
 name the host they stand for, sets the rqdata, and posts the solution back.
-Yapfast trades the ticket again with `X-Captcha-Key`, `X-Captcha-Rqtoken` and
-`X-Captcha-Session-Id`. While a challenge is open, Yapfast sends heartbeats if
+Icebreak trades the ticket again with `X-Captcha-Key`, `X-Captcha-Rqtoken` and
+`X-Captcha-Session-Id`. While a challenge is open, Icebreak sends heartbeats if
 the gateway is still connected. It shows up to three challenges per attempt. The
 listener lives only while the page waits, so nothing stays loaded afterwards.
 It serves browser requests independently so an idle connection can't delay the
@@ -203,7 +203,7 @@ relay and points `endpoint`, `assethost`, `imghost` and `reportapi` there, with
 Sentry and private state tokens off, so the browser reaches only `127.0.0.1`.
 The relay knows hCaptcha's five hosts (`js`, `newassets`, `api`, `imgs` and
 `accounts`), sends along only the headers that say what the browser wants, and
-gives the origin as hCaptcha's frames'. If Discord rejects the ticket with code 20042, Yapfast asks you to
+gives the origin as hCaptcha's frames'. If Discord rejects the ticket with code 20042, Icebreak asks you to
 start again with a new QR code. [Joining by invite](servers.md#joining-by-invite-and-creating-a-server)
 shows Discord's captchas the same way. Other Discord API requests (such as
 friend requests, opening DMs, or sending messages) also open the challenge page
@@ -215,22 +215,22 @@ The token gives full control of the account, so it never goes into Matrix, not
 even encrypted. A device that links by QR code appears in Discord as its own
 session. Each account keeps how it was linked (`qr` or `pasted`) with its
 token (see Several accounts below); a refreshed login keeps it. An account
-without it, linked before Yapfast kept it, counts as pasted.
+without it, linked before Icebreak kept it, counts as pasted.
 
 Logging out, from Settings or by signing out of a build without Matrix, leaves
 any Discord call and deletes the account's token; with other accounts linked,
 the next one connects in its place (see below). For a QR login it also ends
 the session with `POST /auth/logout`. A pasted token's session is the app or
-browser it came from, which that would sign out, so Yapfast only forgets it,
+browser it came from, which that would sign out, so Icebreak only forgets it,
 and when no account is left, says the other app stays signed in.
 
 ### Several accounts
 
 A device links several accounts, as Discord's apps do. The account's popover
-(`crates/yapfast-rune/src/view/status/`) has Switch Accounts: pointing at it
+(`crates/icebreak-rune/src/view/status/`) has Switch Accounts: pointing at it
 opens a list beside the card, each account with its picture and username, a
 check on the active one, and Manage Accounts; pressing it opens Manage
-Accounts. That dialog (`crates/yapfast-rune/src/view/accounts.rs`) has a row for
+Accounts. That dialog (`crates/icebreak-rune/src/view/accounts.rs`) has a row for
 each account, with "Active account" under the one in use, Switch on the
 others and a menu with Log out on each, and "Add an account", which links
 another by the same QR code or token as the first. Adding an account switches
@@ -245,14 +245,14 @@ first time it's read, with how it was linked from `discord-token-origin` (`qr`
 or `pasted` and the SHA-256 of the token it's for), which goes too; without
 one, or with one for another token, it counts as pasted. The name and picture each row shows are kept with the
 account once it has connected, so the list is complete without connecting
-every account. `crates/yapfast-discord/src/token.rs` holds all of it; a login
+every account. `crates/icebreak-discord/src/token.rs` holds all of it; a login
 Discord refreshes (`auth_token` in READY) goes to the account it belongs to,
 whichever is active by then.
 
 Only the active account is connected. Switching drops its session and starts
 the other's, and the chat actor (`DiscordCommand::SwitchAccount` in
-`crates/yapfast-core/src/chat.rs`) drops the old session before the new one
-starts, so the old one saves what it kept under its own login. What Yapfast
+`crates/icebreak-core/src/chat.rs`) drops the old session before the new one
+starts, so the old one saves what it kept under its own login. What Icebreak
 keeps to show while it connects holds one account at a time, labelled by its
 login: after a switch the other account's files are deleted, and the first
 connect fills them again. Logging out of the account in use ends its session
@@ -263,7 +263,7 @@ unlinking.
 
 A switch goes Home, to the friends list, and drops the way back to the other
 account's places. Discord's client goes to the new account's last channel when
-it knows one, else Home; Yapfast keeps no last channel per account, so it goes
+it knows one, else Home; Icebreak keeps no last channel per account, so it goes
 Home. Drafts, replies, files waiting to send and an edit under way in
 Discord's rooms go with it, so none of them is sent as the new account.
 
@@ -283,8 +283,8 @@ In rough order. The browser covers these until then.
 - Discord's voice settings beyond those above.
 - Activities, and the rest of a server's settings.
 - [Mirroring into Matrix](#mirroring-into-matrix).
-- A custom status's end while Yapfast is closed, or set from a device whose
-  clock is off: Yapfast trusts the time Discord gives.
+- A custom status's end while Icebreak is closed, or set from a device whose
+  clock is off: Icebreak trusts the time Discord gives.
 - Opening embed pictures from a card in the viewer with their neighbours.
 
 ## Mirroring into Matrix
@@ -300,7 +300,7 @@ be encrypted, so the homeserver sees only counts, sizes and timing.
 ## Memory
 
 The Discord connection and its server state count towards the same targets as
-the rest of Yapfast: under 250 MiB settled idle and under 400 MiB in a ten-person
+the rest of Icebreak: under 250 MiB settled idle and under 400 MiB in a ten-person
 call. Large servers carry big member lists, so request members only for the
 channel on screen. Measure settled idle and a Discord call with the method in
 [measurements](../measurements/README.md).
@@ -308,27 +308,27 @@ channel on screen. Measure settled idle and a Discord call with the method in
 ## Testing
 
 `testing/fake_discord.ts` is a local Discord: the gateway, the parts of the
-HTTP API Yapfast uses, a voice server that answers the handshake without DAVE,
+HTTP API Icebreak uses, a voice server that answers the handshake without DAVE,
 Go Live signalling, and the remote login gateway. Set
-`YAPFAST_DISCORD_TEST_SERVER` to it, and Yapfast uses a test token instead of
-the linked account, kept in memory. `YAPFAST_DISCORD_TEST_SECOND_ACCOUNT=1`
+`ICEBREAK_DISCORD_TEST_SERVER` to it, and Icebreak uses a test token instead of
+the linked account, kept in memory. `ICEBREAK_DISCORD_TEST_SECOND_ACCOUNT=1`
 links a second one, Bea, whose login the fake takes beside Alice's and answers
-as hers, to show the account switcher. With `YAPFAST_DISCORD_TEST_UNLINKED=1` too,
-Yapfast starts unlinked and links against the fake, whose controls scan and
-confirm the code. `YAPFAST_DISCORD_TEST_NO_KEYRING=1` beside it refuses the
+as hers, to show the account switcher. With `ICEBREAK_DISCORD_TEST_UNLINKED=1` too,
+Icebreak starts unlinked and links against the fake, whose controls scan and
+confirm the code. `ICEBREAK_DISCORD_TEST_NO_KEYRING=1` beside it refuses the
 link as a Linux desktop without a keyring does, until Keep it in a file is
 pressed. The fake resumes a dropped gateway session, replaying what it
-missed, and can send op 7. The tests in `crates/yapfast-discord/tests/fake_server/`
+missed, and can send op 7. The tests in `crates/icebreak-discord/tests/fake_server/`
 run against it, each test on a fake of its own; `scripts/test-fake-discord
 FILTER` runs one area, such as `forum`. With `--env PATH`, the fake serves an environment's content in
 place of its fixture, for demos and screenshots; see
 [building](../building.md#networks) and `testing/fake_discord_env.ts`.
-`crates/yapfast-discord/tests/fake_env.rs` runs against
+`crates/icebreak-discord/tests/fake_env.rs` runs against
 `testing/envs/example.json`. It counts the audio a call sends, which the
 ignored `discord_audio` test `a_call_sends_what_the_microphone_hears` checks:
-Yapfast joins the Lounge, unmutes and beeps into a microphone that hears its
+Icebreak joins the Lounge, unmutes and beeps into a microphone that hears its
 speakers, as a private PulseAudio of null sinks does, named by `PULSE_SERVER`
-with `YAPFAST_TEST_AUDIO=1` set. What the fake can't show,
+with `ICEBREAK_TEST_AUDIO=1` set. What the fake can't show,
 such as media and DAVE with Discord's servers, needs real Discord. Use a
 separate test account, which the owner provides, in a private test server. Run
 these tests by hand, never in CI: repeated automated logins are what gets
@@ -337,6 +337,6 @@ credential store, like any other Discord login.
 
 ## Licences
 
-davey is permissive, so closed-source Yapfast can use it. GPL clients
+davey is permissive, so closed-source Icebreak can use it. GPL clients
 such as [Abaddon](https://github.com/uowuo/abaddon) are reference
 material only.

@@ -52,7 +52,7 @@ version = "1.0"
 version = "1.0"
 
 [dependencies.zip]
-# Yapfast backport for the pinned native archive. See README.yapfast.md.
+# Icebreak backport for the pinned native archive. See README.icebreak.md.
 version = "9.0.5"
 features = ["deflate-flate2-zlib-rs"]
 default-features = false

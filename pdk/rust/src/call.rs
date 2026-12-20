@@ -101,14 +101,14 @@ pub fn value(method: &str, answer: HostReturn) -> Result<Value, Error> {
     match answer {
         HostReturn::Ok(value) => Ok(value),
         HostReturn::Unsupported => Err(Error::msg(format!(
-            "this Yapfast doesn't have `{method}`; it may need to be enabled in the plugin's manifest"
+            "this Icebreak doesn't have `{method}`; it may need to be enabled in the plugin's manifest"
         ))),
         HostReturn::Denied { reason } => {
             Err(Error::msg(format!("`{method}` was refused: {reason}")))
         }
         HostReturn::Pending { tag } => Err(Error::msg(format!(
             "`{method}` wasn't answered within this call's deadline, and its answer comes \
-             later, under `{tag}`; Yapfast was busy, so ask again"
+             later, under `{tag}`; Icebreak was busy, so ask again"
         ))),
         HostReturn::Error { message } => Err(Error::msg(format!("`{method}` failed: {message}"))),
     }

@@ -16,7 +16,7 @@ import {
   pdkCommand,
 } from "../../assembly/index";
 
-// The five exports Yapfast calls: AssemblyScript exports this file's functions,
+// The five exports Icebreak calls: AssemblyScript exports this file's functions,
 // so each one names the PDK's.
 export function yf_activate(): void {
   pdkActivate();
@@ -35,7 +35,7 @@ export function yf_command(): void {
 }
 
 class Shout extends Plugin {
-  /// The command the manifest declares. Yapfast checked `text` against the
+  /// The command the manifest declares. Icebreak checked `text` against the
   /// manifest before calling, so it is a string and it is there.
   command(invocation: string): string {
     const found = text(path(invocation, "options.text"));
@@ -47,7 +47,7 @@ class Shout extends Plugin {
     // A send is answered later, on this instance's next event, so `pending` is
     // success here and anything else is worth telling the person about.
     if (answer.indexOf('"pending"') >= 0 || answer.indexOf('"ok"') >= 0) return '"none"';
-    return '{"failed":{"message":"Yapfast wouldn\'t send that"}}';
+    return '{"failed":{"message":"Icebreak wouldn\'t send that"}}';
   }
 }
 

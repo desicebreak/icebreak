@@ -10,11 +10,11 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 # The crates that compile for Android. Add one here when it does.
-packages=(yapfast-core yapfast-discord yapfast-rune yapfast-mobile)
+packages=(icebreak-core icebreak-discord icebreak-rune icebreak-mobile)
 package_arguments=()
 for package in "${packages[@]}"; do package_arguments+=(-p "$package"); done
 
-if [[ -z "${YAPFAST_ANDROID_WEBRTC_AARCH64:-}" ]]; then
+if [[ -z "${ICEBREAK_ANDROID_WEBRTC_AARCH64:-}" ]]; then
   exec nix develop path:./nix#android --command "$0" "$@"
 fi
 
@@ -23,8 +23,8 @@ architectures=("$@")
 
 for architecture in "${architectures[@]}"; do
   case $architecture in
-    aarch64) webrtc=$YAPFAST_ANDROID_WEBRTC_AARCH64 ;;
-    x86_64) webrtc=$YAPFAST_ANDROID_WEBRTC_X86_64 ;;
+    aarch64) webrtc=$ICEBREAK_ANDROID_WEBRTC_AARCH64 ;;
+    x86_64) webrtc=$ICEBREAK_ANDROID_WEBRTC_X86_64 ;;
     *) echo "usage: scripts/check-android [aarch64|x86_64]..." >&2; exit 2 ;;
   esac
   triple=$architecture-linux-android

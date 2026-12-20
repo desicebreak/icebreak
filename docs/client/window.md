@@ -2,11 +2,11 @@
 
 ## Building and running
 
-A plain build makes the `yapfast` executable: the Rune window with Discord.
+A plain build makes the `icebreak` executable: the Rune window with Discord.
 
 ```sh
 nix develop path:./nix --command cargo build --profile fast
-target/fast/yapfast --preview
+target/fast/icebreak --preview
 ```
 
 With `--features matrix` it carries Matrix too, and signs in with Matrix
@@ -16,42 +16,42 @@ instead of linking Discord. `--data-dir`, `--preview`, `--stream-worker`,
 The window draws on the GPU and falls back to Rune's CPU painter by itself
 when no GPU starts. Settings → Advanced → Render with the GPU turns the GPU
 off from the next start (`software_rendering` in `layout.toml`), which
-Advanced's Restart Yapfast makes, and `--renderer gpu|software` chooses for
+Advanced's Restart Icebreak makes, and `--renderer gpu|software` chooses for
 one start over the setting. With software chosen, only the CPU painter
 draws. `RUNE_CPU_FIRST` overrides both, for debugging. The window has no
 banner for a failed GPU start: it opens on the CPU painter and hands over to
 the GPU.
 
 Under the private test display, `scripts/ui-session start --bin
-target/fast/yapfast` runs a built binary on the preview, and with
+target/fast/icebreak` runs a built binary on the preview, and with
 `--discord` against the fake Discord. It reads the
-window-control file (`YAPFAST_UI_TEST_CONTROL`, `control_file.rs`):
+window-control file (`ICEBREAK_UI_TEST_CONTROL`, `control_file.rs`):
 `stats` logs the allocator's figures, `trim` gives back
 free heap, `hide` and `show` hide and show the window, `close` and `quit`
 end it, `destroy` drops the window without giving its memory back,
-`open` and `create` open it as the tray's Open Yapfast does, `theme ID`
+`open` and `create` open it as the tray's Open Icebreak does, `theme ID`
 chooses a theme and keeps it, and `stage`, `stage-aside` and `pick` go to
 the core. The window runs only lines written after it started, so a
-Yapfast that restarts itself in place (the tray's Restart) doesn't run the
+Icebreak that restarts itself in place (the tray's Restart) doesn't run the
 session's earlier commands again.
 
 ## The window and the desktop
 
 The client lives without a window: closing to the tray drops the window and
 every picture made to draw (`pictures::Pictures`), and the tray's Open
-Yapfast makes a new one. Rune keeps running while it's closed
+Icebreak makes a new one. Rune keeps running while it's closed
 (`App::keep_running`).
 `src/desktop.rs` fills in the window's desktop with what Rune doesn't give:
 starting at sign-in, Discord's links, the window's icon and updates, through
-`yapfast_core::desktop::Desktop`. The tray, notifications, the single
+`icebreak_core::desktop::Desktop`. The tray, notifications, the single
 instance, the clipboard, files dragged over the window, the colour scheme
-and reduced motion are Rune's own (`crates/yapfast-rune/src/desktop.rs`,
+and reduced motion are Rune's own (`crates/icebreak-rune/src/desktop.rs`,
 `tray.rs`, `notify.rs`, `clipboard.rs`, `instance.rs`, `appearance.rs`). The
 desktop tells the window what it hears through a `Tell`, from threads of its
 own, which the window's pump hands to Rune as events; nothing polls.
 
 - The tray (`tray.rs`): its icon, with the unread dot for a mention or an
-  unread DM, and Disconnect in its menu during a call; Open Yapfast, and a
+  unread DM, and Disconnect in its menu during a call; Open Icebreak, and a
   click on it, brings the window back with the click's activation token.
   Closing the window goes to the tray when Close to tray is on and a tray
   shows the icon, and quits otherwise; with the tray gone, a closed window
@@ -59,21 +59,21 @@ own, which the window's pump hands to Rune as events; nothing polls.
   starting at sign-in does, unless there's no tray to start in or the
   start brings a link to open.
 - The window's focus: the core hears each time it's gained or lost, and
-  that there's none while Yapfast is in the tray. The open conversation
+  that there's none while Icebreak is in the tray. The open conversation
   counts as read only with its newest message in view and the window in
-  front, so what comes while Yapfast is behind stays unread.
+  front, so what comes while Icebreak is behind stays unread.
 - New messages (`notify.rs`): a sound unless it's the conversation in front;
-  while Yapfast isn't in front a notification shows, as the settings allow.
+  while Icebreak isn't in front a notification shows, as the settings allow.
   A click on the notification opens its conversation, closing Settings, and
   brings the window back.
   The launcher's badge counts the mentions and unread DMs that trigger the
   tray dot (`rune::taskbar::set_app_badge`): 1–9, or 9+ for ten or more, and
   an unread unmuted DM with no message count contributes one. On Linux,
-  Yapfast also sends the same unread total through the session bus using
+  Icebreak also sends the same unread total through the session bus using
   Unity LauncherEntry. KDE Plasma, Ubuntu Dock and other compatible panels
-  draw the count on Yapfast's launcher and hide it when it reaches zero. The
-  count stays up to date while Yapfast is in the tray.
-- A later start of Yapfast on the same data folder hands over to the
+  draw the count on Icebreak's launcher and hide it when it reaches zero. The
+  count stays up to date while Icebreak is in the tray.
+- A later start of Icebreak on the same data folder hands over to the
   running one and ends: the window comes forward with that start's token,
   and a Discord link it brought (a `LINK` on its command line, or a
   `discord://` link the desktop opened) opens once Discord is online and
@@ -105,7 +105,7 @@ own, which the window's pump hands to Rune as events; nothing polls.
   sections. A look nobody asked for tells of a newer release once in a
   notification that opens About.
 
-Its title bar is Yapfast's own, drawn across the top, where the desktop draws none (the default on Windows and on a Linux desktop not known to frame windows, such as a tiling compositor) or Appearance's "Use the system title bar" is off: Back and Forward through the conversations visited, the place, the Inbox and Help, and the window's buttons, which Rune draws (`view/title_bar.rs`). Alt+Left and Alt+Right go back and forward too. Appearance's "Show Discord's bar" puts Discord's bar under the desktop's title bar, or in Yapfast's own; off, the Inbox and Help are in the conversation's header and an own frame is a slim band holding only the window's buttons. The choice of frame applies from the next start; Discord's bar at once.
+Its title bar is Icebreak's own, drawn across the top, where the desktop draws none (the default on Windows and on a Linux desktop not known to frame windows, such as a tiling compositor) or Appearance's "Use the system title bar" is off: Back and Forward through the conversations visited, the place, the Inbox and Help, and the window's buttons, which Rune draws (`view/title_bar.rs`). Alt+Left and Alt+Right go back and forward too. Appearance's "Show Discord's bar" puts Discord's bar under the desktop's title bar, or in Icebreak's own; off, the Inbox and Help are in the conversation's header and an own frame is a slim band holding only the window's buttons. The choice of frame applies from the next start; Discord's bar at once.
 
 ## Display
 
@@ -149,7 +149,7 @@ flags of this run.
 
 `look.rs` turns a theme's colours into the colours the views draw with: a
 built-in theme, one of the person's own (`custom_themes`), or an installed
-package resolved to its colours (`yapfast_core::theme`, see
+package resolved to its colours (`icebreak_core::theme`, see
 [themes](../themes.md)). Views read them through `Look`; nothing else in the
 window names a colour, but for Discord's own (the crown, blurple, role and
 name colours, the nameplates' two grounds).

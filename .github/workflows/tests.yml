@@ -45,7 +45,7 @@ jobs:
         shell: bash
         run: |
           nix develop path:./nix --command cargo test --locked --profile fast \
-            -p yapfast-core --no-default-features --features plugins \
+            -p icebreak-core --no-default-features --features plugins \
             --test plugins_gate -- --ignored --exact \
             a_real_name_resolves_to_addresses_the_gate_accepts 2>&1 |
             tee "$RUNNER_TEMP/plugins_gate.log"

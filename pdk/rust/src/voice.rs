@@ -56,7 +56,7 @@ pub fn decline(room: &str) -> Result<bool> {
 }
 
 /// `voice.ignore_call`, with `voice.control`: `room`'s calls neither ring
-/// nor notify on this device while Yapfast runs (`ignore`), or do again. The
+/// nor notify on this device while Icebreak runs (`ignore`), or do again. The
 /// room still shows its call and `call_incoming` is still told.
 pub fn ignore_call(room: &str, ignore: bool) -> Result<bool> {
     Ok(call::ok(

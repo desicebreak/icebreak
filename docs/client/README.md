@@ -1,8 +1,8 @@
 # The client
 
-Yapfast's window is `crates/yapfast-rune`, written in
+Icebreak's window is `crates/icebreak-rune`, written in
 [Rune](https://github.com/anomalyco/rune), a GPU-rendered Rust UI framework with
-its own layout, text and windowing. It drives `yapfast-core` through `Action`s,
+its own layout, text and windowing. It drives `icebreak-core` through `Action`s,
 `AppState`, effects and the backend's events ([architecture](../architecture.md)),
 so drafts, sending, the member list and voice are the core's and the window
 draws them. It draws on the GPU, or on the CPU when Settings → Advanced →

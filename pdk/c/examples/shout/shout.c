@@ -4,7 +4,7 @@
 //! three things every plugin does — read what it was given, do something through
 //! the host, and say what the person should see.
 
-#include "../../yapfast.h"
+#include "../../icebreak.h"
 
 #ifndef YF_ANSWER_MAX
 #define YF_ANSWER_MAX 4096
@@ -12,7 +12,7 @@
 
 static char answer_payload[YF_ANSWER_MAX];
 
-void yapfast_command(yf_str invocation, yf_buf *answer) {
+void icebreak_command(yf_str invocation, yf_buf *answer) {
     // The composer checked `text` against the manifest before the plugin was
     // called, so it is there and it is a string; the failure below is what a
     // person sees if it somehow isn't.
@@ -53,7 +53,7 @@ void yapfast_command(yf_str invocation, yf_buf *answer) {
                               reply,
                               sizeof(reply));
     if (got < 0) {
-        yf_failed(answer, YF_STR("Yapfast didn't answer the send"));
+        yf_failed(answer, YF_STR("Icebreak didn't answer the send"));
         return;
     }
     yf_str handed;
@@ -62,5 +62,5 @@ void yapfast_command(yf_str invocation, yf_buf *answer) {
         yf_none(answer);
         return;
     }
-    yf_failed(answer, YF_STR("Yapfast wouldn't send that"));
+    yf_failed(answer, YF_STR("Icebreak wouldn't send that"));
 }

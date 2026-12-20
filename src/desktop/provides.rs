@@ -1,12 +1,12 @@
 //! The desktop's parts that the Rune window takes from the root crate
-//! (`yapfast_core::desktop::Desktop`): the tray's icons' artwork, keybinds,
+//! (`icebreak_core::desktop::Desktop`): the tray's icons' artwork, keybinds,
 //! idle time on Linux and updates. The tray, notifications, the single
 //! instance, starting at sign-in, Discord's links, the clipboard, files
 //! dropped, the colour scheme and reduced motion are Rune's own.
 
 use std::path::Path;
 
-use yapfast_core::{
+use icebreak_core::{
     desktop::{IconChoice, IconTarget, Tell},
     runtime::BackgroundRuntime,
 };
@@ -14,7 +14,7 @@ use yapfast_core::{
 use super::{Shell, release_memory};
 use crate::{icon::Artwork, keybinds};
 
-impl yapfast_core::desktop::Desktop for Shell {
+impl icebreak_core::desktop::Desktop for Shell {
     fn app_id(&self) -> &'static str {
         crate::APP_ID
     }
@@ -86,7 +86,7 @@ impl yapfast_core::desktop::Desktop for Shell {
         &self,
         watched: Vec<keybinds::Watched>,
         runtime: &BackgroundRuntime,
-        toggled: yapfast_core::desktop::Toggled,
+        toggled: icebreak_core::desktop::Toggled,
         told: Box<dyn Fn(keybinds::Status) + Send + Sync>,
     ) -> Option<Box<dyn std::any::Any>> {
         if watched.is_empty() {
@@ -107,7 +107,7 @@ impl yapfast_core::desktop::Desktop for Shell {
         keybinds::window_key(scancode, pressed);
     }
 
-    fn updates(&self) -> Option<&dyn yapfast_core::desktop::Updates> {
+    fn updates(&self) -> Option<&dyn icebreak_core::desktop::Updates> {
         Some(self)
     }
 }

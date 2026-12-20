@@ -7,7 +7,7 @@ use serde::Serialize;
 use crate::Result;
 use crate::call::{self, method};
 
-/// Each field left `None` stays as Yapfast has it.
+/// Each field left `None` stays as Icebreak has it.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Options {
     /// The viewer zooms with the wheel and pans with a drag.
@@ -39,7 +39,7 @@ pub fn options(options: &Options) -> Result<()> {
 
 /// The patterns a message's time shows in on its author line, by its day,
 /// in moment.js's tokens (`ui.time_options`, with `ui.modify`); a day left
-/// `None` keeps Yapfast's own words, and all `None` takes them back.
+/// `None` keeps Icebreak's own words, and all `None` takes them back.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct TimeOptions {
     #[serde(skip_serializing_if = "Option::is_none")]

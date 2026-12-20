@@ -2,14 +2,14 @@
 ;; the account's own abilities, through the real helper.
 ;;
 ;;   voice.panel     Back, Pause or Play, and Next while in a call, each
-;;                   with Yapfast's own icon (`previous`, `pause`/`play`, `next`):
+;;                   with Icebreak's own icon (`previous`, `pause`/`play`, `next`):
 ;;                   `spotify.previous`, `spotify.pause`/`spotify.play`,
 ;;                   `spotify.next`, with the label following `spotify_state`
 ;;   keybinds        `back`, `toggle` and `next`, which Settings → Keybinds
 ;;                   offers as "Controls: …"; the plugin hears the action only
 ;;   composer        Share logo: `messages.attach` with the package's own
 ;;                   `logo` asset, in the conversation the button is under
-;;   sounds          the package's `beep` in place of Yapfast's message sound
+;;   sounds          the package's `beep` in place of Icebreak's message sound
 ;;   /controls-activity  `activity.set`: "Listening to Controls sample"
 ;;   /controls-clear     `activity.clear`
 ;;   /controls-now       `spotify.now`, answered as the command's value
@@ -46,7 +46,7 @@
   ;; now: 24 bytes
   (data (i32.const 712) "{\"method\":\"spotify.now\"}")
   ;; activity: 196 bytes
-  (data (i32.const 744) "{\"method\":\"activity.set\",\"payload\":{\"kind\":\"listening\",\"name\":\"Controls sample\",\"details\":\"Skipping songs from Yapfast\",\"buttons\":[{\"label\":\"Yapfast\",\"url\":\"https://github.com/yapfast/yapfast\"}]}}")
+  (data (i32.const 744) "{\"method\":\"activity.set\",\"payload\":{\"kind\":\"listening\",\"name\":\"Controls sample\",\"details\":\"Skipping songs from Icebreak\",\"buttons\":[{\"label\":\"Icebreak\",\"url\":\"https://github.com/desicebreak/icebreak\"}]}}")
   ;; clear: 27 bytes
   (data (i32.const 944) "{\"method\":\"activity.clear\"}")
   ;; attach_head: 47 bytes

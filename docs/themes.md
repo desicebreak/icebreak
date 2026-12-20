@@ -1,7 +1,7 @@
 # Themes
 
-Settings → Appearance offers the themes Yapfast comes with and the person's
-own as quick choices. The built-in tiles are grouped under Yapfast, Catppuccin
+Settings → Appearance offers the themes Icebreak comes with and the person's
+own as quick choices. The built-in tiles are grouped under Icebreak, Catppuccin
 and Classic palettes. Custom themes have their own group. Each group is
 sorted by name, with Yap pinned first.
 All, Dark and Light filter the groups and hide any that are empty. The current
@@ -16,30 +16,30 @@ not persist anything until Install. An
 installed theme shown in Appearance links
 back to that page. Built-in and custom
 themes are a full set of the colours of `Theme` in
-`yapfast_core::theme` (`crates/yapfast-core/src/theme.rs`), plus whether it's
+`icebreak_core::theme` (`crates/icebreak-core/src/theme.rs`), plus whether it's
 dark, which sets the scrollbars' shade and the colours worked out from the
 others. The core holds the built-in ones as `BUILT_IN` and reads custom
-themes and hex colours; `crates/yapfast-rune/src/look.rs` reads the chosen
+themes and hex colours; `crates/icebreak-rune/src/look.rs` reads the chosen
 one into the colours (`Look`) which every
 widget paints with. An installed package is read from the core theme store,
 resolved with `Package::resolve_with`, and converted at that same boundary;
 see [the client's theme](client/window.md#theme). The
 choice is kept in `layout.toml` as `theme`, the theme's id, and applied
 before the window's first frame, and again to a window made anew. With none
-kept, the window shows Bonfire. An id Yapfast doesn't know, or a deleted
+kept, the window shows Bonfire. An id Icebreak doesn't know, or a deleted
 theme's, shows Yap. The window-control command `theme ID` chooses and keeps
 one as Appearance and Themes do.
 
 ## Installed themes
 
-What the window draws of an installed package is its colours (`crates/yapfast-rune/src/look.rs`); its
+What the window draws of an installed package is its colours (`crates/icebreak-rune/src/look.rs`); its
 art, glass, fonts, sounds and motion, and the performance and transition
 choices that govern them, are resolved and kept by the core and the Themes
 page, and the window does not draw them yet. The sections below describe the
 package as the core resolves it.
 
 Settings → Themes reads installed packages from `<data>/themes` through
-`yapfast_core::themes::install::Themes`. Their layout ids are
+`icebreak_core::themes::install::Themes`. Their layout ids are
 `installed:<package-id>`, keeping them separate from built-in and `custom:`
 ids. The page reads as the other settings pages: a title, what themes are,
 and underlined tabs (Installed, Marketplace, Add from URL, Create). Installed
@@ -65,13 +65,13 @@ target intact, and restoring a theme after Turn off consumes that target.
 colour-only theme stays as it is), held keys counting once, and is
 handled above settings and other overlays, and while a field such as the
 composer has the keys, so a problematic package cannot trap the person
-behind themed UI. Sign-in, a link's confirmation (leaving Yapfast, an app's
+behind themed UI. Sign-in, a link's confirmation (leaving Icebreak, an app's
 authorization, a gift) and a theme's review always show the whole window in
 the stock look, with no theme's colours, faces, icons, art, overlays, tint or
 particles, so a theme can't dress up or draw over what it asks the person to
 judge. Removing the theme on trial ends the trial. Themes can't set the
 danger colours; danger text is darkened or lightened, keeping its hue, until
-it reads at 4.5:1 on the theme's chat. Started with `--default-theme`, Yapfast shows the default
+it reads at 4.5:1 on the theme's chat. Started with `--default-theme`, Icebreak shows the default
 look for that run only, keeping the theme chosen (Back offers it). A package missing its preferred dark
 variant uses its light variant. A dual-variant package's Auto choice follows
 the system's live light/dark mode without changing its persisted package id: on
@@ -93,7 +93,7 @@ folder (its files' digest, so one never goes stale); a start reads those,
 making any missing ones side by side, and drops those of removed packages.
 
 Installed rows identify the package's authors, version, available dark/light
-modes and description, and name any package fields this Yapfast left out.
+modes and description, and name any package fields this Icebreak left out.
 An entry whose stored manifest is missing, changed or otherwise refused by
 the core remains visible under **Themes that couldn't be opened**, together
 with the verification error; it is never silently treated as uninstalled.
@@ -291,38 +291,38 @@ pattern.
 ## Making a theme
 
 A theme is a folder: `theme.toml` and the files it names. Four commands work
-on one with no window (`crates/yapfast-rune/src/theme_cli.rs`):
+on one with no window (`crates/icebreak-rune/src/theme_cli.rs`):
 
-- `yapfast theme new NAME [--light] [--from THEME] [--author NAME] [--id ID]
+- `icebreak theme new NAME [--light] [--from THEME] [--author NAME] [--id ID]
   [--dir FOLDER] [--data-dir PATH]` makes `NAME`'s folder from `assets/themes/template/`, or with
   `--from` from a built-in theme, one of the person's own or an installed
   one, checks it and says what to do next.
-- `yapfast --theme-dev FOLDER` shows the theme in `FOLDER` over the theme
+- `icebreak --theme-dev FOLDER` shows the theme in `FOLDER` over the theme
   chosen and shows it again each time a file in it is saved (looked at twice
   a second, two folders deep). What fails the checks
   is logged and the look before stays, and the folder isn't checked again
   until the next save. Ctrl+Shift+T turns the dev theme off for the rest of
   the run.
-- `yapfast theme check FOLDER [--marketplace]` prints the checks an install
+- `icebreak theme check FOLDER [--marketplace]` prints the checks an install
   runs, and with `--marketplace` those for a listing, and on a pass the
   `sha256` a catalog entry pins. A theme gets into the marketplace with a pull
   request adding its entry to `catalog.toml` in
   [yapfast/themes](https://github.com/yapfast/themes), whose README says how.
-- `yapfast theme install FOLDER [--data-dir PATH]` installs a checked local
+- `icebreak theme install FOLDER [--data-dir PATH]` installs a checked local
   folder into the store, as Add from URL does a repository's.
-- `yapfast theme export CUSTOM-THEME FOLDER [--author NAME] [--data-dir PATH]`
+- `icebreak theme export CUSTOM-THEME FOLDER [--author NAME] [--data-dir PATH]`
   writes one of
   the person's own themes as a package, as the creator's Export does, only
   into a folder that's empty or not there yet.
 
 On Windows the commands print into the PowerShell or cmd window they're run
-from. Yapfast is a window program there, so the prompt may come back before
-the output; piping it (`yapfast theme check .\mytheme | Out-Host`) waits for
+from. Icebreak is a window program there, so the prompt may come back before
+the output; piping it (`icebreak theme check .\mytheme | Out-Host`) waits for
 it.
 
 A theme can make the window see-through with a `window` layer, at the top
 level for every variant or in a variant, whose keys win
-(`yapfast_core::themes::window`):
+(`icebreak_core::themes::window`):
 
 ```json
 "window": { "see_through": 40, "look": "frosted", "frost": 40,
@@ -351,7 +351,7 @@ fills the settings frame: a bar with the name, Undo, Start over, Cancel and
 Save; the steps; the controls scrolling beside a live preview of the window
 (above them where the frame is narrow); Export and Delete.
 Its Start, Colours, Shape, Fonts and Advanced steps derive the package through
-`yapfast_core::themes::creator`: accent, light/dark or a chosen picture,
+`icebreak_core::themes::creator`: accent, light/dark or a chosen picture,
 picture blur and dim, message layout, corners, density, outlines, glass,
 the window's see-through look (Shape's Window: see-through, clear, blurred or
 frosted, frost, glass edges, grain and per-pane frost, written as the
@@ -403,27 +403,27 @@ editor lists them after the other colours; while one isn't set, its field
 shows the colour it follows and moves with it, so a new chat moves the
 header and a new text the pills. `layout.toml` keeps one only once it's
 set, so a theme saved before they existed, or one that never set them,
-draws as before. Exported (`yapfast theme export`), and in a theme's
+draws as before. Exported (`icebreak theme export`), and in a theme's
 folder, they're written by those package names, over any the folder gives.
 
 `base` is the built-in theme the first copy came from (a copy of a custom
-theme takes its base). Yapfast writes every colour, but a colour that's missing,
+theme takes its base). Icebreak writes every colour, but a colour that's missing,
 such as one added in a later version, or that isn't a colour, takes the
-base's value, and a name Yapfast doesn't know is ignored, so themes survive new
+base's value, and a name Icebreak doesn't know is ignored, so themes survive new
 colours. Guided themes additionally keep their `creator` recipe and a relative
 `folder` containing their package assets. Ids are `custom:` and a number, and no built-in id has a colon, so
-they can't collide; on reading, Yapfast gives a fresh one to any custom theme
+they can't collide; on reading, Icebreak gives a fresh one to any custom theme
 whose id isn't of that form or repeats another's. The editor's temporary fields
 exist only while it's open.
 
-At startup, a missing folder under Yapfast's exact managed
+At startup, a missing folder under Icebreak's exact managed
 `themes/creator/<id>` path can be regenerated from its saved creator recipe
 when it uses only reproducible built-in assets. Arbitrary custom folder paths,
 and recipes whose imported font or picture bytes are gone, are never rewritten.
 
 | Theme | Id | Dark | Accent | From |
 | --- | --- | --- | --- | --- |
-| Yap | `yap` | yes | marigold | Yapfast's own |
+| Yap | `yap` | yes | marigold | Icebreak's own |
 | Bonfire | `bonfire` | yes | blurple | Discord's Dark theme, the default |
 | Catppuccin Frappé | `catppuccin-frappe` | yes | mauve | [Catppuccin](https://catppuccin.com/palette/) |
 | Catppuccin Macchiato | `catppuccin-macchiato` | yes | mauve | [Catppuccin](https://catppuccin.com/palette/) |
@@ -440,7 +440,7 @@ and recipes whose imported font or picture bytes are gone, are never rewritten.
 | Void | `void` | yes | blurple | Inspired by Discord's near-black Onyx theme |
 | Catppuccin Latte | `catppuccin-latte` | no | mauve | [Catppuccin](https://github.com/catppuccin/catppuccin) |
 | Rosé Pine Dawn | `rose-pine-dawn` | no | rose | [Rosé Pine](https://rosepinetheme.com/palette/) |
-| Sakura | `sakura` | no | blossom pink | Yapfast's own |
+| Sakura | `sakura` | no | blossom pink | Icebreak's own |
 | Solarized Light | `solarized-light` | no | cyan | [Solarized](https://ethanschoonover.com/solarized/) |
 | One Light | `one-light` | no | blue | [Atom One Light](https://github.com/atom/one-light-syntax) |
 | Lavender | `lavender` | no | blurple | Inspired by Discord's white and light-grey appearance |
@@ -452,7 +452,7 @@ and ship with the release packages. For Tokyo
 Night, some intermediate shades also come from folke's tokyonight.nvim
 (bg_highlight, fg_gutter, dark3, dark5). Its
 [Apache 2.0 notice](../assets/licenses/LICENSE-tokyonight.nvim.txt) ships
-alongside the MIT notice. Yapfast assigns the palette colours to its own UI:
+alongside the MIT notice. Icebreak assigns the palette colours to its own UI:
 
 - The ground steps go rail, sidebar, chat from the deepest to the one text
   sits on, with raised surfaces (popovers, reactions, stage tiles) and the
@@ -494,7 +494,7 @@ custom theme made from Bonfire keeps them while its link colour is
 Bonfire's; every other theme draws those from its own colours.
 
 Discord role colours stay as servers set them, and some read faintly on a
-light theme; Yapfast doesn't adjust them yet.
+light theme; Icebreak doesn't adjust them yet.
 
 ## Sharing themes
 
@@ -508,19 +508,19 @@ can be shared in a chat message. A line under the title says how each went,
 or why a file wasn't taken.
 
 This is the colours alone. A theme from the creator, with its pictures, fonts
-and shapes, is shared as a package instead (its Export, or `yapfast theme
+and shapes, is shared as a package instead (its Export, or `icebreak theme
 export`). The editor owns the window's colours while it is open, so a file
 picked meanwhile (the picker can outlast opening the editor) is turned away
 with a note.
 
 A theme file is JSON, the format `layout.toml` already uses for a custom
 theme, so there is nothing new to learn or parse, and people can edit one in
-any text editor. It is named after the theme, `Plum.yapfast-theme.toml`; the
+any text editor. It is named after the theme, `Plum.icebreak-theme.toml`; the
 picker lists every `.json` file, so a renamed file loads as well.
 
 ```json
 {
-  "format": "yapfast-theme",
+  "format": "icebreak-theme",
   "version": 1,
   "name": "Plum",
   "base": "yap",
@@ -530,22 +530,22 @@ picker lists every `.json` file, so a renamed file loads as well.
 ```
 
 It differs from a custom theme in `layout.toml` in two ways. `format` and
-`version` come first: a file without `"format": "yapfast-theme"` is turned
+`version` come first: a file without `"format": "icebreak-theme"` is turned
 away, so that no other JSON, `layout.toml`'s own entries included, loads as
 a theme by accident, and one with a higher `version` than the app knows is
 turned away with a note to update. `version` grows only for a change an older
-Yapfast would read wrongly; a colour added later doesn't need it, as a missing
-colour takes the base's. And there is no `id`: Yapfast gives the imported
+Icebreak would read wrongly; a colour added later doesn't need it, as a missing
+colour takes the base's. And there is no `id`: Icebreak gives the imported
 theme the next free `custom:` id, so importing a file twice makes two themes
 and a shared file never collides with the reader's.
 
 Reading follows the same rules as `layout.toml`. A colour that is missing or
-isn't a colour takes the base's value, and a name Yapfast doesn't know is
+isn't a colour takes the base's value, and a name Icebreak doesn't know is
 ignored, so a file from a newer or older version loads; the note after the
 import counts the colours that weren't colours. A `pill` or `header` the
 file names is the theme's own part, as in `layout.toml`; one it doesn't name
 follows the theme's colour. A file with no colour name
-Yapfast knows isn't a theme, and is turned away. The name loses control
+Icebreak knows isn't a theme, and is turned away. The name loses control
 characters and stops at 48 characters; a file without one imports as
 "Imported theme". A file over 64 KiB (a theme is about 2 KiB) isn't read. A
 theme's colours are the only data in it, and nothing in a file is run or
@@ -553,7 +553,7 @@ fetched.
 
 ## Fonts
 
-Settings → Appearance has a Font card for drawing all of Yapfast in the
+Settings → Appearance has a Font card for drawing all of Icebreak in the
 person's own font. Choose font files opens the system's file dialog, which
 takes several files at once; the list shows each file by name with the faces
 it gave ("Regular, Bold Italic") and a Remove button. Choosing again adds to
@@ -563,7 +563,7 @@ to DM Sans. The monospace code font and the emoji font are not changed.
 The files are read on a thread and registered with Rune (`Tx::add_font`), then
 put in front of Rune's sans family (`Tx::set_font_families`, ending in DM
 Sans for the glyphs a file lacks), so the whole window changes at once,
-with no restart (`crates/yapfast-rune/src/apply.rs`).
+with no restart (`crates/icebreak-rune/src/apply.rs`).
 
 The formats are TrueType and OpenType (TTF, OTF), collections (TTC) and WOFF.
 WOFF2 isn't supported, and says so in the list. A file is told by its first

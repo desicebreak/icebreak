@@ -1,8 +1,8 @@
 //! `/hello`: the smallest whole plugin, and the shape to start from.
 //!
-//! Yapfast calls five exports on every plugin, and this file names them; what
+//! Icebreak calls five exports on every plugin, and this file names them; what
 //! the plugin *does* is the class below them. Copy this folder, rename the
-//! command in `yapfast-plugin.json`, and write `command`.
+//! command in `icebreak-plugin.json`, and write `command`.
 
 import { path, text, quote } from "../assembly/json";
 import {
@@ -32,7 +32,7 @@ export function yf_command(): void {
 }
 
 class Hello extends Plugin {
-  /// The command the manifest declares. Yapfast checked the options against the
+  /// The command the manifest declares. Icebreak checked the options against the
   /// manifest before calling, so an option that is there is the type it says.
   command(invocation: string): string {
     const found = text(path(invocation, "options.name"));

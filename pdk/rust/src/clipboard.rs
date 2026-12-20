@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use crate::call::{self, method};
 use crate::{Error, Result};
 
-/// The most text one write takes: 1 MiB, what one frame to Yapfast carries
+/// The most text one write takes: 1 MiB, what one frame to Icebreak carries
 /// (a little less in practice, since the frame also holds the call's JSON).
 /// Longer text is refused whole, never cut, so it's refused here before the
 /// call is made.

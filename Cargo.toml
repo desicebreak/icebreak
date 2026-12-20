@@ -1,6 +1,6 @@
 [package]
-name = "yapfast"
-default-run = "yapfast"
+name = "icebreak"
+default-run = "icebreak"
 version = "0.5.1"
 edition = "2024"
 rust-version = "1.100"
@@ -8,10 +8,10 @@ publish = false
 license = "GPL-3.0-or-later"
 
 [workspace]
-members = ["crates/yapfast-core", "crates/yapfast-discord", "crates/yapfast-rune", "crates/yapfast-mobile", "crates/yapfast-plugin-api", "crates/yapfast-plugin-host", "crates/yapfast-plugins", "testing/hosts"]
-default-members = [".", "crates/yapfast-plugin-host"]
+members = ["crates/icebreak-core", "crates/icebreak-discord", "crates/icebreak-rune", "crates/icebreak-mobile", "crates/icebreak-plugin-api", "crates/icebreak-plugin-host", "crates/icebreak-plugins", "testing/hosts"]
+default-members = [".", "crates/icebreak-plugin-host"]
 exclude = ["vendor/matrix-rtc-livekit", "vendor/webrtc-sys", "vendor/webrtc-sys-build", "vendor/davey", "vendor/deep_filter", "vendor/x264-src", "vendor/ffmpeg-src", "vendor/rune-text-fonts", "pdk"]
-# yapfast-plugin-host links Extism, wasmtime and gix, 17.6 MiB and 11.4 MiB of
+# icebreak-plugin-host links Extism, wasmtime and gix, 17.6 MiB and 11.4 MiB of
 # binary for a helper that only runs while a plugin does. It is a default member
 # because the plugin system is on by default: a build without the helper has the
 # feature and can't run a plugin through it.
@@ -54,30 +54,30 @@ workspace = true
 # The release's features: the window, with Discord. Matrix is optional beside
 # it; scripts/check --matrix checks the builds with Matrix.
 default = ["desktop", "discord", "plugins"]
-matrix = ["yapfast-core/matrix", "yapfast-rune?/matrix"]
-# yapfast-core/default too, though it adds only discord: --workspace selects
-# yapfast-core with its default features, and without them here a plain
-# cargo build would have a feature set of its own and compile yapfast-core,
+matrix = ["icebreak-core/matrix", "icebreak-rune?/matrix"]
+# icebreak-core/default too, though it adds only discord: --workspace selects
+# icebreak-core with its default features, and without them here a plain
+# cargo build would have a feature set of its own and compile icebreak-core,
 # the window and the binary again beside scripts/check's build.
-discord = ["yapfast-core/discord", "yapfast-core/default"]
-# The window (crates/yapfast-rune, which shows Discord in every build) and
+discord = ["icebreak-core/discord", "icebreak-core/default"]
+# The window (crates/icebreak-rune, which shows Discord in every build) and
 # what the desktop gives it that Rune doesn't: links, starting at sign-in,
 # updates, the icons' artwork, idle time on Linux and keybinds. Without it
 # the program has only the commands that need no window.
-desktop = ["discord", "dep:yapfast-rune", "dep:resvg", "dep:zbus", "dep:windows-sys", "dep:reqwest", "dep:rustls", "dep:sha2", "dep:minisign-verify", "dep:semver", "dep:wayland-client", "dep:wayland-protocols", "dep:image", "dep:tempfile", "dep:x11rb", "dep:ashpd", "dep:futures-util", "dep:handy-keys", "dep:rune-window", "dep:xdg", "dep:freedesktop-desktop-entry"]
+desktop = ["discord", "dep:icebreak-rune", "dep:resvg", "dep:zbus", "dep:windows-sys", "dep:reqwest", "dep:rustls", "dep:sha2", "dep:minisign-verify", "dep:semver", "dep:wayland-client", "dep:wayland-protocols", "dep:image", "dep:tempfile", "dep:x11rb", "dep:ashpd", "dep:futures-util", "dep:handy-keys", "dep:rune-window", "dep:xdg", "dep:freedesktop-desktop-entry"]
 # The plugin system, on by default: the registry, the permissions and the
-# network gate, the bridge to the `yapfast-plugins` helper, and the window's
+# network gate, the bridge to the `icebreak-plugins` helper, and the window's
 # plugins and plugin-settings screens. `--no-plugins` turns it off for one run,
 # and a build with the feature off carries none of it.
-plugins = ["yapfast-core/plugins", "yapfast-rune?/plugins"]
+plugins = ["icebreak-core/plugins", "icebreak-rune?/plugins"]
 
 [dependencies]
 anyhow.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true
-yapfast-core = { path = "crates/yapfast-core", default-features = false }
-yapfast-rune = { path = "crates/yapfast-rune", optional = true }
+icebreak-core = { path = "crates/icebreak-core", default-features = false }
+icebreak-rune = { path = "crates/icebreak-rune", optional = true }
 # Its scan code tables, which keybinds heard in other apps are named by, as
 # the window records them: the same crate and rev the window's own is.
 rune-window = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", optional = true }
@@ -96,7 +96,7 @@ minisign-verify = { version = "0.3", optional = true }
 # Versions, and which of them is newer.
 semver = { version = "1", optional = true }
 # The tray's and the window's icons drawn from their SVGs; the version
-# yapfast-core already builds, without text.
+# icebreak-core already builds, without text.
 resvg = { version = "0.51", default-features = false, optional = true }
 
 # The session bus the keyring already uses: what the keybinds' portal crate
@@ -122,7 +122,7 @@ xdg = { version = "3", optional = true }
 freedesktop-desktop-entry = { version = "0.8", default-features = false, optional = true }
 
 # Giving memory back while the window is closed, the console, and letting go
-# of the raw input that keeps the keybind hooks quiet while Yapfast has the
+# of the raw input that keeps the keybind hooks quiet while Icebreak has the
 # focus.
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Console", "Win32_System_Memory", "Win32_System_Threading", "Win32_UI_Input"], optional = true }
@@ -134,7 +134,7 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_
 handy-keys = { version = "0.3.6", optional = true }
 
 [dev-dependencies]
-yapfast-core = { path = "crates/yapfast-core", default-features = false, features = ["test-fixtures"] }
+icebreak-core = { path = "crates/icebreak-core", default-features = false, features = ["test-fixtures"] }
 tempfile.workspace = true
 
 # The key mapping the Windows and macOS hooks use is tested here too, on the
@@ -163,7 +163,7 @@ rustls = { version = "0.23", features = ["aws_lc_rs"] }
 # memory.
 extism = { version = "=1.42.0", default-features = false, features = ["register-filesystem"] }
 # Shallow git fetches for plugin installs, in the helper's `fetch` subcommand.
-# reqwest over rustls matches the TLS stack the rest of Yapfast uses.
+# reqwest over rustls matches the TLS stack the rest of Icebreak uses.
 gix = { version = "0.91", default-features = false, features = ["blocking-http-transport-reqwest-rust-tls", "revision", "sha1"] }
 sha2 = "0.11"
 # Embedded pure-Rust LSM-tree KV database for caches, plugin storage, and retained messages.
@@ -187,7 +187,7 @@ davey = { path = "vendor/davey" }
 tungstenite = { path = "vendor/tungstenite" }
 const_panic = { git = "https://github.com/jplatte/const_panic", rev = "e0b317a9a7bde2d48a7d15b6a60d70e4a41d3b5f" }
 
-# Yapfast reads Rune's system fonts from /nix/store through a mapping (README.yapfast.md).
+# Icebreak reads Rune's system fonts from /nix/store through a mapping (README.icebreak.md).
 [patch."https://github.com/anomalyco/rune"]
 rune-text-fonts = { path = "vendor/rune-text-fonts" }
 

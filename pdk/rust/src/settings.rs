@@ -1,6 +1,6 @@
-//! A plugin's settings: the values the person set in Yapfast's plugin page.
+//! A plugin's settings: the values the person set in Icebreak's plugin page.
 //!
-//! A setting's key and type are declared in the plugin's manifest, and Yapfast
+//! A setting's key and type are declared in the plugin's manifest, and Icebreak
 //! draws the form, checks it and stores it, so a plugin reads a setting the
 //! same way whatever a person typed into it. [`set`] writes one of the
 //! plugin's own, checked as the page checks the person's typing; something
@@ -16,7 +16,7 @@ use crate::wire;
 ///
 /// `None` when the person left it unset, which is not the same as a setting
 /// whose declared default is falsy: the manifest's default is what an unset
-/// setting reads as once Yapfast fills it in, so a plugin can treat `None` as
+/// setting reads as once Icebreak fills it in, so a plugin can treat `None` as
 /// "off".
 pub fn get<T: DeserializeOwned>(key: &str) -> Result<Option<T>> {
     let value = call::ok(

@@ -3,7 +3,7 @@
 //! - `link_open` (`links.offer`): a Spotify or Steam store link offers to open
 //!   in its app, beside the leaving dialog's Visit site.
 //! - `switcher_rank` (`switcher.rank`): direct messages come first in the
-//!   quick switcher, each group in Yapfast's own order.
+//!   quick switcher, each group in Icebreak's own order.
 //! - `startup_timing` (`app.timing`) and `window.set_title` (`window.title`):
 //!   the title says how long this start took to be ready.
 //! - `relationship_*` (`relationships.read`): a toast when a friend is added,
@@ -13,8 +13,8 @@
 //!   renamed and moved, with the message gap and the channel rows' height,
 //!   all from the manifest.
 
-use yapfast_pdk::json::json;
-use yapfast_pdk::prelude::*;
+use icebreak_pdk::json::json;
+use icebreak_pdk::prelude::*;
 
 #[derive(Default)]
 struct Extras;
@@ -85,7 +85,7 @@ impl Plugin for Extras {
                 toast(format!("{person} sent you a friend request"))?;
             }
             "room_selected" => {
-                // The welcome names the channel, as Yapfast's own does.
+                // The welcome names the channel, as Icebreak's own does.
                 let heading = match envelope.payload["name"].as_str() {
                     Some(name) if !name.is_empty() => format!("Welcome to #{name}"),
                     _ => "Welcome".to_owned(),
@@ -101,7 +101,7 @@ impl Plugin for Extras {
                                 "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/47/PNG_transparency_demonstration_1.png/330px-PNG_transparency_demonstration_1.png",
                                 "text": "Dice, from Wikimedia Commons"
                             }] },
-                            { "cells": [{ "kind": "text", "text": "This welcome is the Extras plugin's, in place of Yapfast's." }] }
+                            { "cells": [{ "kind": "text", "text": "This welcome is the Extras plugin's, in place of Icebreak's." }] }
                         ] }
                     }),
                 )?;
@@ -112,7 +112,7 @@ impl Plugin for Extras {
     }
 }
 
-yapfast_plugin!(Extras);
+icebreak_plugin!(Extras);
 
 #[cfg(test)]
 mod tests {

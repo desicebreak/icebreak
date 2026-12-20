@@ -1,9 +1,9 @@
-//! Yapfast's own interface, as a plugin may mark and move it: the channel
+//! Icebreak's own interface, as a plugin may mark and move it: the channel
 //! list's rows, and the panel beside the conversation.
 //!
 //! A plugin's own surfaces (slots, notices, dialogs) are drawn with
 //! `ui.set_slot` and the rest of [`method`]; this module is for the calls
-//! that act on what Yapfast draws.
+//! that act on what Icebreak draws.
 
 use serde::{Deserialize, Serialize};
 
@@ -225,7 +225,7 @@ pub fn link_options(ask_masked: Option<bool>) -> Result<()> {
     Ok(())
 }
 
-/// Opens one of Yapfast's own pages, as a click on it does: `friends`,
+/// Opens one of Icebreak's own pages, as a click on it does: `friends`,
 /// `requests`, `dms`, `favorites`, `settings` or `settings/<section>`
 /// (`account`, `voice`, `messages`, `accessibility`, `notifications`,
 /// `discord`, `sounds`, `advanced`, `appearance`, `themes`, `games`,
@@ -253,7 +253,7 @@ pub fn hide_parts(parts: &[&str]) -> Result<()> {
 /// `ui.modify`: tokens as a manifest's `ui.colors` names them (`accent`,
 /// `chat`, `text`, ...) to `#rgb`, `#rrggbb` or `#rrggbbaa`, in place of the
 /// last set; an empty set takes them back. A colour that would leave text
-/// hard to read is left out, and a token Yapfast has no colour by, a locked
+/// hard to read is left out, and a token Icebreak has no colour by, a locked
 /// one or a value that isn't a colour is an error.
 pub fn set_colors(colors: &[(&str, &str)]) -> Result<()> {
     let colors: serde_json::Map<String, serde_json::Value> = colors

@@ -1,8 +1,8 @@
 {
-  description = "Yapfast, a native Discord client";
+  description = "Icebreak, a native Discord client";
 
   # Development happens in nix/flake.nix's shells; this flake only builds the
-  # app, so `nix profile add github:yapfast/yapfast` needs no checkout.
+  # app, so `nix profile add github:desicebreak/icebreak` needs no checkout.
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     rust-overlay = {
@@ -14,7 +14,7 @@
   outputs = { self, nixpkgs, rust-overlay, ... }:
     let
       # The commit and its day, which the build can't ask Git for in Nix's
-      # sandbox; Settings and `yapfast --version` show them. A dirty tree has
+      # sandbox; Settings and `icebreak --version` show them. A dirty tree has
       # no `rev`, and a release is built from one after scripts/set-version,
       # so its `dirtyRev` names the commit as well. Both are empty outside a
       # Git checkout.
@@ -28,12 +28,12 @@
       packages = nixpkgs.lib.genAttrs [ "x86_64-linux" "aarch64-linux" ] (system:
         let pkgs = import nixpkgs { inherit system; overlays = [ rust-overlay.overlays.default ]; };
         in rec {
-          yapfast = build { inherit pkgs commit date; };
+          icebreak = build { inherit pkgs commit date; };
           # The AppImage holds the build with release identification enabled.
           release = build { inherit pkgs commit date; release = true; };
           # The AppDir and runtime scripts/package-linux.py packs into the AppImage.
-          appdir = import ./nix/appimage.nix { inherit pkgs; yapfast = release; };
-          default = yapfast;
+          appdir = import ./nix/appimage.nix { inherit pkgs; icebreak = release; };
+          default = icebreak;
         });
     };
 }

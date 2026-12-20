@@ -1,4 +1,4 @@
-//! Yapfast plugins in AssemblyScript.
+//! Icebreak plugins in AssemblyScript.
 //!
 //! The ABI is five exports and two imports around JSON, and this file is the
 //! whole of the AssemblyScript side of it: marshalling through Extism's kernel,

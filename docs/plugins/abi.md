@@ -1,10 +1,10 @@
 # The ABI
 
-There are two boundaries. Yapfast and the helper speak a frame protocol over the
+There are two boundaries. Icebreak and the helper speak a frame protocol over the
 helper's stdin and stdout; the helper and a guest speak JSON through five exports
 and two imports of the ABI's own, on top of the ones Extism supplies to a guest.
 Both boundaries are described by
-[`crates/yapfast-plugin-api`](../../crates/yapfast-plugin-api), which carries
+[`crates/icebreak-plugin-api`](../../crates/icebreak-plugin-api), which carries
 `serde` and nothing else, because both processes build it.
 
 ## Frames on the pipe
@@ -42,7 +42,7 @@ is an error, and so is a kind this build doesn't know.
 | `Log` | 6 | One line of a plugin's log, ring-buffered by the parent |
 | `Bye` | 7 | The helper is going away, and why |
 
-### Yapfast to the helper
+### Icebreak to the helper
 
 Every payload is a JSON object with a `t` naming the variant. The first is
 `Hello`, and the helper answers `Ready` with its own version.
@@ -85,12 +85,12 @@ first compile of a module all come out of the same 100 ms. A chain that has
 spent its budget before the helper has it is answered unchanged rather than
 given a fresh one.
 
-### The helper to Yapfast
+### The helper to Icebreak
 
 | `t` | Fields | Meaning |
 | --- | --- | --- |
 | `ready` | `api`, `version` | The answer to `hello` |
-| `call` | `plugin`, `call`, `request` | A guest wants something from Yapfast: its own number for the call, and the method with its payload. The answer is a `return` frame with that number |
+| `call` | `plugin`, `call`, `request` | A guest wants something from Icebreak: its own number for the call, and the method with its payload. The answer is a `return` frame with that number |
 | `activated` | `plugin`, `state`, `memory_pages` | The instance is up, with what the last `yf_deactivate` handed on |
 | `deactivated` | `plugin`, `state` | The instance is gone, with its hand-off |
 | `hook_done` | `outcome`, `failures`, `by` | A chain's final answer, the plugins that failed on the way, and the plugin whose answer it is |
@@ -126,7 +126,7 @@ surface. The method is a name inside the payload, an unknown method answers
 | | `yf_event` | A batch of events and of finished host calls |
 | | `yf_hook` | A hook, for a plugin that intercepts |
 | | `yf_command` | A command the person typed |
-| Host import | `yf_call(request) -> answer` | Ask Yapfast something, and get its answer |
+| Host import | `yf_call(request) -> answer` | Ask Icebreak something, and get its answer |
 | | `yf_post(message)` | Say something and don't wait |
 
 A guest that doesn't export one of those five is a `bad_module` fault at
@@ -199,7 +199,7 @@ request, hook and answer sends that one, whichever surface it came from: a
 person read from the timeline is the same id as the one a live message event,
 a member row or a menu names. A plugin compares ids as they come. A call takes
 the one shape and, for a plugin that kept an older one, the others listed
-([`shapes.rs`](../../crates/yapfast-plugin-api/src/shapes.rs)):
+([`shapes.rs`](../../crates/icebreak-plugin-api/src/shapes.rs)):
 
 | Kind | Sent as | A call also takes |
 | --- | --- | --- |
@@ -234,7 +234,7 @@ A message has one id everywhere: `d:<id>` for Discord, in a message event,
 Discord id is still read as its `d:` form). A message's payload is the message as `messages.get` answers it, each file in
 `attachments` with its name, size, type and `media`, the address `media.get`
 reads. `message_delete`'s is `{ "id": … }`, with `"message"` too, the message as
-it was, when a conversation Yapfast holds had it loaded, which is what a logger
+it was, when a conversation Icebreak holds had it loaded, which is what a logger
 keeps.
 
 An event with a `room` whose payload is an object also carries `room_name`, the
@@ -262,7 +262,7 @@ one call with several events rather than one call each.
 | Event | Payload | Tapped where |
 | --- | --- | --- |
 | `typing` | `{ "name": … }` | Discord's gateway, for any channel the account may read |
-| `presence` | `{ "person": …, "name": …, "presence": "online"\|"idle"\|"dnd"\|"offline", "friend"? }` | The open room's member list, once per person whose presence moved; the first list of a conversation says nothing, and someone who left is not reported. A friend's presence comes too, wherever they are, with no room and `"friend": true`, from the friends list Yapfast keeps |
+| `presence` | `{ "person": …, "name": …, "presence": "online"\|"idle"\|"dnd"\|"offline", "friend"? }` | The open room's member list, once per person whose presence moved; the first list of a conversation says nothing, and someone who left is not reported. A friend's presence comes too, wherever they are, with no room and `"friend": true`, from the friends list Icebreak keeps |
 | `speaking` | `{ "person": …, "speaking": true\|false }` | The call's own voice state, once per person whose voice started or stopped, which is what `discord_audio` hears in its frames |
 | `profile_open` | `{ "person": …, "server"?: …, "large": …, "beside_dm": … }` | A person's profile opened: the card, the full profile (`large`) or the one beside a DM (`beside_dm`), with the server it shows them in; once each time it opens, with `people.read`. Draw `profile.badges` and `profile.section` for them with `ui.set_slot`'s `person` |
 | `member_join` | `{ "person": …, "name": … }` | The open room's member list, once per person who appeared in it since its last list; the first list of a conversation says nothing |
@@ -272,12 +272,12 @@ one call with several events rather than one call each.
 | `voice_leave` | `{ "person": …, "room": … }` | `voice.read`, opt-in and coalesced. Someone left one |
 | `folders_change` | `{ "entries": … }`, as `servers.folders` answers | `servers.read`. The rail's server list changed, here or on another client; the first lists after the plugin starts say nothing |
 | `beside_change` | `{ "room": …\|null, "split": …, "open": …\|null }` | `servers.read`. The panel beside the conversation showed a room (`split` when a plugin's `ui.open_beside` put it there, else a thread), or closed (`room` null); `open` is the conversation it is beside. Once a change |
-| `composer_change` | `{ "room": …, "text": … }` | `drafts.read`. A composer's text after each edit the person makes, as the draft Yapfast keeps for that conversation; a burst of keys is one call |
+| `composer_change` | `{ "room": …, "text": … }` | `drafts.read`. A composer's text after each edit the person makes, as the draft Icebreak keeps for that conversation; a burst of keys is one call |
 | `expression_pick` | `{ "kind": "emoji"\|"sticker"\|"gif", "id": …, "name": …, "url"?: …, "inserted": … }` | `drafts.read`. The person picked an emoji, a sticker or a GIF in the picker or the `:` suggestions, in the room the event names: `id` an emoji's picker key (the emoji, or `name:id`), a sticker's or GIF's id, `url` a sticker's or GIF's address, and `inserted` whether it went into the composer rather than being sent or reacted with. A gesture for the plugins told |
 | `media_open` | `{ "kind": "image"\|"video"\|"audio"\|"voice", "message": …, "index": …, "name"?: …, "url"?: …, "width"?: …, "height"?: … }` | `media.read`. A message's picture opened in the viewer, or its video, sound file or voice message started playing (a voice message from its start), `index` the attachment's place in the message and `url` its address |
 | `message_click` | `{ "message": …, "clicks": 1\|2, "own": …, "ctrl": …, "shift": …, "alt": …, "meta": … }` | `messages.read`. The person clicked a message's row (`clicks` 1, as the button comes up) or double-clicked it (2, sent as the second button comes up, then that release as a 1 again: 1, 2, 1), on its text too, with the keys they held, `own` when it is theirs. A gesture for the plugins told, so a double-click may start an edit or a reply. The timeline listens only while a plugin does, and a click on a link, a button or a picture is that one's own |
 | `message_click` | `{ "message": …, "clicks": 1\|2, "own": …, "ctrl": …, "shift": …, "alt": …, "meta": … }` | `messages.read`. The person clicked a message's row (`clicks` 1, as the button comes up) or double-clicked it (2), with the keys they held, `own` when it is theirs. A gesture for the plugins told, so a double-click may start an edit or a reply. The timeline listens only while a plugin does, and a click on a link, a button or a picture is that one's own |
-| `idle_change` | `{ "idle": true\|false, "since_ms": … }` | `presence.write`. Nobody has used Yapfast since `since_ms` (Unix milliseconds), or someone is using it again (`idle` false, `since_ms` null), as Discord is told of it: once as the absence starts and once as it ends; an absence `presence.idle_options` keeps past the return ends at `presence.wake` |  |
+| `idle_change` | `{ "idle": true\|false, "since_ms": … }` | `presence.write`. Nobody has used Icebreak since `since_ms` (Unix milliseconds), or someone is using it again (`idle` false, `since_ms` null), as Discord is told of it: once as the absence starts and once as it ends; an absence `presence.idle_options` keeps past the return ends at `presence.wake` |  |
 | `call_incoming` | `{ "room": …, "caller": "<user id>", "caller_name": …, "group": true\|false }` | A DM's or group DM's call started ringing this account; told once per call, whether or not Do Not Disturb or `voice.ignore_call` keeps it quiet, so a plugin may `voice.decline` it. `voice.read` |  |
 | `message_click` | `{ "message": …, "clicks": 1\|2, "own": …, "ctrl": …, "shift": …, "alt": …, "meta": … }` | `messages.read`. The person clicked a message's row (`clicks` 1, as the button comes up) or double-clicked it (2), with the keys they held, `own` when it is theirs. A gesture for the plugins told, so a double-click may start an edit or a reply. The timeline listens only while a plugin does, and a click on a link, a button or a picture is that one's own |
 | `pane_fold` | `{ "pane": "sidebar"\|"members", "open": …, "pinned": … }` | `servers.read`. A pane a plugin folds (`ui.fold_panes`) unrolled, folded, was pinned or unpinned, by the pointer, the pin at its top or `ui.pin_pane`: told as it happens, so a plugin keeps the person's pin across restarts and gives it back with the fold's `pinned` |
@@ -298,17 +298,17 @@ These are sent as they happen:
 | Event | Payload | Needs, and tapped where |
 | --- | --- | --- |
 | `startup_timing` | `{ "window_ms": …, "ready_ms": … }` | `app.timing`. Once a session, when Discord's gateway first says the account is online: milliseconds from the process starting to its window being built and to that moment, each `null` when it wasn't measured. Time spent signing in counts, so a start that waited on a person reads long |
-| `relationship_add` | `{ "person": …, "name": … }` | `relationships.read`. The friends list Yapfast keeps from Discord's `RELATIONSHIP_ADD`, `UPDATE` and `REMOVE` (`yapfast-discord/src/service/tracker.rs`), once per person who became a friend, an accepted request included |
+| `relationship_add` | `{ "person": …, "name": … }` | `relationships.read`. The friends list Icebreak keeps from Discord's `RELATIONSHIP_ADD`, `UPDATE` and `REMOVE` (`icebreak-discord/src/service/tracker.rs`), once per person who became a friend, an accepted request included |
 | `relationship_remove` | `{ "person": …, "name": …, "was": "friend"\|"request" }` | The same lists, once per friend or request that went |
 | `relationship_request` | `{ "person": …, "name": …, "incoming": true\|false }` | The same lists, once per friend request that arrived or was sent |
 | `room_selected` | The room, as `rooms.get` answers it, and `start: true` when it is the room that was open as the plugin started | `servers.read`. The person opened a conversation, or the same one again to retry it; a plugin that starts (turned on, restarted, woken by a menu row or a keybind) with one open hears of it first |
 | `account_ready` | `{ "account": …, "trusted": … }` | The account signed in and its lists are here; `account` its person id, once Discord has said it |
-| `server_join` | `{ "server": …, "name": … }` | `servers.read`. The server list Yapfast keeps from Discord (`GUILD_CREATE` for a server joined, docs.discord.food, gateway events), once per Discord server that appeared in it while Discord was online |
+| `server_join` | `{ "server": …, "name": … }` | `servers.read`. The server list Icebreak keeps from Discord (`GUILD_CREATE` for a server joined, docs.discord.food, gateway events), once per Discord server that appeared in it while Discord was online |
 | `server_remove` | `{ "server": …, "name": … }` | The same list, once per server that left it: left, kicked, banned or deleted (`GUILD_DELETE` without `unavailable`). An outage keeps the server listed as unavailable, so it says nothing, and neither does signing in or a reconnect |
 | `group_dm_remove` | `{ "room": …, "name": … }` | `servers.read`. The DM list, once per group DM that left it: left, removed or deleted |
-| `game_start` | `{ "name": …, "started_ms": … }` | `activity.read`. The game Yapfast sees this account playing (its own game detection and Discord's), once per game that started, `started_ms` when the game says; whether the game is shared on the profile doesn't matter |
+| `game_start` | `{ "name": …, "started_ms": … }` | `activity.read`. The game Icebreak sees this account playing (its own game detection and Discord's), once per game that started, `started_ms` when the game says; whether the game is shared on the profile doesn't matter |
 | `game_stop` | `{ "name": … }` | The same, once per game that stopped; one game changing to another is a stop and a start |
-| `key_down` | `{ "code": …, "key"?: …, "repeat": … }` | `keys.read`. A key went down while a Yapfast window had the keyboard, wherever the focus was in it, a text field that took the key included, as a web page's `keydown` listener on `document` hears it. `code` is the physical key as the web's `KeyboardEvent.code` names it (`KeyA`, `Digit1`, `Backspace`, `CapsLock`, `Enter`, `ArrowUp`, `ShiftLeft`, `MetaLeft`, `Space`, ...; `Unidentified` for one the system can't name); `key` is the web's `KeyboardEvent.key`, only for a key that types nothing (`Shift`, `CapsLock`, `Enter`, `ArrowUp`, `AudioVolumeUp`, ...), and left out for a key that types a character, Space included: the character typed is never told. `repeat` is the key held down repeating. Never told while Yapfast is in the background, and nothing pressed in another app reaches it. Not a gesture |
+| `key_down` | `{ "code": …, "key"?: …, "repeat": … }` | `keys.read`. A key went down while an Icebreak window had the keyboard, wherever the focus was in it, a text field that took the key included, as a web page's `keydown` listener on `document` hears it. `code` is the physical key as the web's `KeyboardEvent.code` names it (`KeyA`, `Digit1`, `Backspace`, `CapsLock`, `Enter`, `ArrowUp`, `ShiftLeft`, `MetaLeft`, `Space`, ...; `Unidentified` for one the system can't name); `key` is the web's `KeyboardEvent.key`, only for a key that types nothing (`Shift`, `CapsLock`, `Enter`, `ArrowUp`, `AudioVolumeUp`, ...), and left out for a key that types a character, Space included: the character typed is never told. `repeat` is the key held down repeating. Never told while Icebreak is in the background, and nothing pressed in another app reaches it. Not a gesture |
 | `key_up` | `{ "code": …, "key"?: …, "repeat": false }` | `keys.read`. That key came up, named as `key_down` names it. A key let go while another app had the keyboard is not told, as the web's `keyup` isn't, so a plugin that keeps the keys held down should expect a down without its up |
 
 The relationship events compare the friends list and the requests when the
@@ -316,7 +316,7 @@ people lists change, and nothing while no plugin listens; the first read after a
 plugin starts listening says nothing, as the member list's does. The server, group
 and game events work the same way on the server list, the DM list and the game.
 
-`member_join` and `member_leave` read the member list Yapfast holds for the
+`member_join` and `member_leave` read the member list Icebreak holds for the
 conversation on screen: in a DM, a group or a small server that is everyone in
 it, and in a large server it is the part of the list Discord has sent, so a
 plugin should read them as "appeared in" and "left" the list rather than as a
@@ -344,7 +344,7 @@ sees, or `block` with a reason. A `block` stops the message only from a plugin
 whose manifest says `"on_failure": "block"`, which needs `messages.intercept`;
 from any other it is the fail-open answer and the message goes as it was.
 
-A draft may say more, all of it Yapfast's (an answer can't change it), while a
+A draft may say more, all of it Icebreak's (an answer can't change it), while a
 plugin asked the picker to offer what this account can't use
 (`ui.picker_options` `locked_emoji`, `locked_stickers`, with
 `messages.intercept`): `locked_emoji`, the custom emoji in `body` it can't use
@@ -396,10 +396,10 @@ characters on one line and whose scheme the manifest's `schemes` lists. The
 leaving dialog shows at once and the offer joins it beside Visit site, under the
 plugin's name; an offer about another link, or later than that, isn't shown.
 `switcher_rank` is asked of the first plugin with `switcher.rank` for each
-search, with the first 50 places in Yapfast's order: the answer is `changed`
+search, with the first 50 places in Icebreak's order: the answer is `changed`
 with the same `query` and the places in its own order, any left out being
 hidden. One that adds a place or names one twice is ignored, and the list keeps
-Yapfast's order until the answer comes, within 60 ms.
+Icebreak's order until the answer comes, within 60 ms.
 
 `notification_pre_show` is asked, with `notifications.intercept`, before a
 notification about a message shows, the chain's plugins in turn within 150 ms,
@@ -415,22 +415,22 @@ and in Do Not Disturb too:
 ```
 
 `status` is the account's status on Discord (`online`, `idle`, `dnd`,
-`invisible`, or empty when Yapfast doesn't know it), `silent` says the message
+`invisible`, or empty when Icebreak doesn't know it), `silent` says the message
 was sent @silent, and `reply_author` and `reply_author_name` name who the
 message it replies to is by, by their name where it was sent (empty for no
 reply, or one whose original Discord didn't send). The answer is `unchanged`
-(it shows as Yapfast would, and not in Do Not Disturb), `changed` with the
+(it shows as Icebreak would, and not in Do Not Disturb), `changed` with the
 notification as it should be (its `title` and `body` as they should read, an
 empty one blank; `avatar`: `false` leaves the author's picture out; `show`:
 `false` keeps it from showing, `true` shows it through Do Not Disturb, `quiet`: `true`
 shows it without its sound, and `volume`, 0 to 100, plays its sound at that
 percent of how loud the settings would, as NotificationVolume does; and
-`buttons`, up to 3 `{ id, label }` after Yapfast's own Open, checked as
+`buttons`, up to 3 `{ id, label }` after Icebreak's own Open, checked as
 `notify.send`'s are, their words up to 32 characters), or
 `block` to keep it from showing. A chain that
-runs late shows it as Yapfast would. A button's press hands the plugin whose
+runs late shows it as Icebreak would. A button's press hands the plugin whose
 answer added it `clicked { from: "notification", id }`, its gesture, and opens
-no room; a click on the notification itself still opens its room, as Yapfast's
+no room; a click on the notification itself still opens its room, as Icebreak's
 own does. Buttons that fail the check are left off and the rest of the answer
 stands. Linux's notifications draw them as actions; Windows' toasts keep Open
 alone.
@@ -568,7 +568,7 @@ An annotation is one line of at most 280 characters in `normal`, `muted`,
 `accent`, `success` or `warning`; a mark names 1 to 200 characters of the text
 and one of `bold`, `italic`, `strike` or `highlight`, and a message takes 16. The
 parent checks both where they arrive and drops what doesn't check out, keeping
-the rest. What they can't reach — the author, the time, Yapfast's badges — and
+the rest. What they can't reach — the author, the time, Icebreak's badges — and
 how the answers are kept per message and per plugin version is in
 [the interface](interface.md#decorating-messages). `hide` takes the whole row out of view and `hide_media` takes its pictures
 and files and leaves its text: both are display only, nothing is deleted and
@@ -609,7 +609,7 @@ the answer is a description of a person and not of a row:
 ```
 
 Every field of the answer is optional: a plugin that changes only the name
-answers only the name, and the rest stays as Yapfast had it. `null`, or an
+answers only the name, and the rest stays as Icebreak had it. `null`, or an
 answer with nothing in it, says nobody changed this person, which the parent
 keeps as an answer so it isn't asked again. A name, a pronoun line or a badge
 is one line of at most 64 characters, there are at most 8 badges, a colour is
@@ -618,7 +618,7 @@ card's theme, in place of theirs, as FakeProfileThemes decodes from a bio), and
 a picture address is `https` and at most 2048 characters: a field that isn't
 is dropped, and the rest of the answer still applies.
 
-An answer applies wherever Yapfast draws the person unless it says where:
+An answer applies wherever Icebreak draws the person unless it says where:
 `places` lists them (`message`, the author line and its badges; `mention`;
 `member_list`; `voice`; `typing`; `profile`), and `name_places`,
 `colour_places` and `avatar_places` each say it for one field in place of
@@ -671,7 +671,7 @@ input of a widget one of its settings draws when that was what the person used.
 | --- | --- |
 | `{ "ok": … }` | The method ran, and the payload is the method's own answer |
 | `"unsupported"` | This build doesn't have this method, so a plugin can feature-detect |
-| `{ "denied": { "reason": … } }` | Yapfast refused: a missing capability, a host not granted, or a cap reached |
+| `{ "denied": { "reason": … } }` | Icebreak refused: a missing capability, a host not granted, or a cap reached |
 | `{ "pending": { "tag": … } }` | The answer is coming as a later event tagged with that value |
 | `{ "error": { "message": … } }` | The call was understood and failed |
 
@@ -696,7 +696,7 @@ so nothing waits on a person:
 | `media.get` | `{ url }` | The bytes of an attachment, an avatar or an emoji the picture store already keeps; `{ "bytes": 1234, "bytes_base64": "…" }`, and never a fetch |
 
 The curated actions named `discord.*` are the same kind of call: each wraps
-something Yapfast already does for the person, so the token, the rate limiter and
+something Icebreak already does for the person, so the token, the rate limiter and
 the account's own permissions stay here. A plugin names what it wants and never
 reaches REST.
 
@@ -737,11 +737,11 @@ reaches REST.
 | `ui.open_invite` | `{ code }` | `true` | Opens the invite as a click on its link does: the server for a member, else Join a Server showing it; the person joins, never the plugin. A recent click |
 
 A room, server or message the person can't see is an `error`, not a silent
-nothing: Yapfast answers about what it holds. A server action the person has no
+nothing: Icebreak answers about what it holds. A server action the person has no
 permission for is an `error` too — `servers.manage` is what lets a plugin ask,
 and the person's own roles are what lets it happen.
 
-A plugin with `startup.open` may call `discord.open_room` or `ui.open_beside` once without a click, in the first minute after Yapfast starts, so a plugin that keeps the last channel, or opens a start page, can open it; after that, or a second time, it needs a click as any plugin does.
+A plugin with `startup.open` may call `discord.open_room` or `ui.open_beside` once without a click, in the first minute after Icebreak starts, so a plugin that keeps the last channel, or opens a start page, can open it; after that, or a second time, it needs a click as any plugin does.
 
 `discord.open_room`, `ui.open_profile`, `ui.open_role_settings`, `ui.open_beside`, `ui.swap_beside`, `start_reply` and `start_edit` need no capability and do
 need a recent user gesture: a plugin can't move the window or write the composer
@@ -751,7 +751,7 @@ while nobody is there. Without one they answer `denied`.
 
 | Call | Payload | Answer | Does |
 | --- | --- | --- | --- |
-| `audio.play` | `{ sound_base64, volume? }`, `{ asset, volume? }`, `{ body, volume? }` or `{ sound, volume? }` | `true` | Plays a sound file on the speakers, at `volume` percent: one the call carries, one of the package's sound assets by name, a kept body (`http.fetch`'s `body_id` for an answer too large to come back inside one, `files.open`'s `body`), which stays in Yapfast, or a sound `audio.load` answered, by its `sound` |
+| `audio.play` | `{ sound_base64, volume? }`, `{ asset, volume? }`, `{ body, volume? }` or `{ sound, volume? }` | `true` | Plays a sound file on the speakers, at `volume` percent: one the call carries, one of the package's sound assets by name, a kept body (`http.fetch`'s `body_id` for an answer too large to come back inside one, `files.open`'s `body`), which stays in Icebreak, or a sound `audio.load` answered, by its `sound` |
 | `audio.load` | `{ sound_base64 }`, `{ asset }` or `{ body }` | `{ sound, duration_ms }` | Decodes a sound file once and keeps it, as a browser's `Audio` with `preload` loads its file before it plays: `sound` names it to `audio.play`, which then carries no bytes and decodes nothing. A file that isn't a sound read here is an `error` now rather than at the first play. `duration_ms` is how long it plays, at most 10 s. The plugin's loaded sounds go when it stops; past 64 MiB of decoded sound in all, the least lately played go first, and a `sound` that went is an `error` naming it, to load again. Needs `audio.play` |
 | `audio.speak` | `{ text, voice?, rate?, volume? }` | `true` | Says up to 1000 characters in the OS's speech: `voice` one of its voices by name (spd-say `-y`, `say -v`, SAPI `SelectVoice`), `rate` percent of its own pace from 50 to 200, `volume` 0 to 100 |
 | `audio.play_builtin` | `{ sound, volume? }` | `true` | Plays one of the app's own sounds as the app plays it (the person's sound set, the theme's sounds, a plugin's `sounds.replace`, Settings > Sounds' volume, quiet while deafened or while streamer mode silences sounds), at `volume` percent of that, 0 to 100. `sound` is an event (`join`, `leave`, `mute`, `unmute`, `deafen`, `undeafen`, `message`, `mention`, `viewer_join`, `viewer_leave`, `stream_start`, `stream_stop`) or Discord's own name for one, as `SoundUtils.playSound` takes it: `user_join`, `user_leave`, `disconnect`, `mute`, `unmute`, `deafen`, `undeafen`, `message1` to `message3`, `mention1` to `mention3`, `stream_user_joined`, `stream_user_left`, `stream_started`, `stream_ended`, with their `halloween_` and `winter_` forms. Discord's other sounds have none here and are an `error` naming those |
@@ -807,18 +807,18 @@ answer says the voice was asked to speak, not that it finished.
 | `voice.join` | `{ room, video? }` | `true`: the call is joining, as a click on a voice channel or a DM's call button does, with the camera on once connected for `video`; in another call already, the person is asked to switch. An error for a room with no call to join now | `voice.control`, and a recent click; `video` needs `voice.camera` too, asked about the first time |
 | `voice.leave` | none | `true`, or `false` outside a call | `voice.control` |
 | `voice.set` | any of `{ input_volume?, output_volume?, microphone?, speaker?, noise_suppression?, muted?, deafened? }`, a device by an id from `voice.settings`; `muted` and `deafened` are this account's own Mute and Deafen buttons (unmuting undeafens, deafening mutes, each with its sound in a call), in or out of a call | `true`: changed as the person changing it on the page would, kept for next time, shown on the page | `voice.control` |
-| `voice.set_person_volume` | `{ person, stream?, percent }`, with `voice.control` | `true`: how loud a person sounds in calls, or their stream's sound with `stream`, on Yapfast's own slider's scale, 0 to 400 percent and 100 as they come; their slider in the call shows it, and it lasts until Yapfast closes, a plugin keeping its own choices to set again |
+| `voice.set_person_volume` | `{ person, stream?, percent }`, with `voice.control` | `true`: how loud a person sounds in calls, or their stream's sound with `stream`, on Icebreak's own slider's scale, 0 to 400 percent and 100 as they come; their slider in the call shows it, and it lasts until Icebreak closes, a plugin keeping its own choices to set again |
 | `voice.person_volume` | `{ person, stream? }`, with `voice.read` | `{ percent, muted }` gives the slider value and local mute state for their voice, or for their stream audio when `stream` is true |
 | `voice.set_camera` | `{ on }`: `on: true` with `voice.camera`, asked about the first time; `on: false` with `voice.camera` or `voice.control` | `true`: this account's camera on or off in the call it is in; an error out of one |
 | `voice.go_live` | `{ resolution?, fps?, source?: { kind, id?, name? }, audio? }`, with `voice.screen`, or `voice.camera` for a `camera` source; either is asked about the first time, whatever picks the screen | `true`: shares in the call, `resolution` `480`, `720`, `1080`, `1440` or `source` and `fps` 1 to 120, as the encoder takes them, each left out the person's last. `source` is what: `kind` `screen`, `window` or `camera`, and which by the `id` Go Live's menu lists it with or a `name` its title (a window's, or its program's) or a camera's name holds, any case; a screen with neither is the whole screen, a camera the first. Left out, the screen or window picked last; in a Wayland session the system's dialog picks a screen or window whatever is named. `audio` is the share's sound, `all`, `off` or `window` (the shared window's program's, only with a window source), remembered as Go Live's menu remembers it; left out, the one chosen last. An error, and nothing starts, for a source that isn't there |
 | `voice.stop_live` | `{}`, with `voice.screen` or `voice.control` | `true`: stops sharing |
 | `privacy.request` | `{ on?, reason? }`: `on: true` with `ui.modify`, `on: false` with `privacy.override` | `true`: the plugin's say in streamer mode while it runs. `true` holds it on as a capture app running does; `false` keeps it off even while the screen is shared, a capture app runs or other plugins hold it on (the person's own switch still turns it on); `{}` takes the say back, as the plugin stopping does. `reason` (at most 120 characters, trimmed) shows in Settings > Streamer Mode as why. Each call takes the place of the plugin's last; `privacy_change` tells what came of it |
 | `privacy.state` | `{}`, no capability | `{ on, why, level, surfaces, sounds_silenced, notifications_silenced }`: `on`, `why` (any of `hand`, `sharing`, `capture_app`, `plugin`), `level` the default 1 Soft, 2 Strong, 3 Hidden or 4 Redacted, `surfaces` each covered detail's level by name (`usernames`, `display_names`, `avatars`, `messages`, `profiles`, `statuses`, `account`, `invites`, `servers`, `dm_previews`, `notifications`, `plugins`; one it leaves alone is absent, all are while it is off), and whether it silences sounds and notifications |
-| `presence.idle_options` | `{ after_minutes?, stay? }`, with `presence.write` | `true`: how the account goes idle while the plugin runs, as CustomIdle has it. `after_minutes` is how long after the person's last input Discord shows them idle (Discord's client: 10; `0` never shows idle; up to 1440; left out keeps Yapfast's), and `stay` keeps them shown idle once they're back until the plugin calls `presence.wake` (or its options go: the plugin off, or `{}`). Each call takes the place of the plugin's last, and Discord hears the absence again under the new options at once; `{}` takes them back. The first plugin that asked wins while two do |
+| `presence.idle_options` | `{ after_minutes?, stay? }`, with `presence.write` | `true`: how the account goes idle while the plugin runs, as CustomIdle has it. `after_minutes` is how long after the person's last input Discord shows them idle (Discord's client: 10; `0` never shows idle; up to 1440; left out keeps Icebreak's), and `stay` keeps them shown idle once they're back until the plugin calls `presence.wake` (or its options go: the plugin off, or `{}`). Each call takes the place of the plugin's last, and Discord hears the absence again under the new options at once; `{}` takes them back. The first plugin that asked wins while two do |
 | `presence.wake` | `{}`, with `presence.write` | `true`: the account stops showing idle as `stay` kept it, and shows as the window sees the person (also `true` when nothing was kept) |
 | `voice.hide_video` | `{ all?, people? }`, with `voice.control` | `true`: other people's cameras in the call stop showing and stop coming while the plugin runs, everyone's with `all`, else those of the `people` listed by id (bare or `discord:`, at most 256); they show as with their camera off. Each call takes the place of the plugin's last; `{}` shows them again, as turning the plugin off does. This account's own camera and screen shares stay |
 | `voice.decline` | `{ "room": … }`, a room `call_incoming` named, with `voice.control` | `true`: declined as the Decline button does; an error when nothing rings there |
-| `voice.ignore_call` | `{ "room": …, "ignore": true\|false }` (`true` when left out), with `voice.control` | `true`: the room's calls neither ring nor notify on this device while Yapfast runs (the room still shows the call, `call_incoming` is still told); `false` takes it back. The list is the plugin's to keep across runs |
+| `voice.ignore_call` | `{ "room": …, "ignore": true\|false }` (`true` when left out), with `voice.control` | `true`: the room's calls neither ring nor notify on this device while Icebreak runs (the room still shows the call, `call_incoming` is still told); `false` takes it back. The list is the plugin's to keep across runs |
 | `voice.soundboard_play` | `{ sound, server? }`: the sound's bare id, and its own server's (absent for Discord's own, or for whichever the call offers) | `true` once it is sent: it plays into the call as the soundboard's button plays it, for everyone there and here. An error out of a call, while deafened or muted by the server, in a call with no soundboard for this account, and for a sound the soundboard doesn't offer in it (Discord's own; the call's server's; with Nitro and Use External Sounds the account's other servers'); Discord's own refusal later shows as the soundboard's does | `voice.soundboard` |
 | `files.save` | `{ name, text }` or `{ name, bytes_base64 }` | `pending`, then `{ saved, name? }` | `files.save`, and a recent user gesture |
 | `files.open` | `{ title?, extensions? }` | `pending`, then `{ opened, body?, name?, bytes?, type? }` | `files.open`, and a recent user gesture |
@@ -833,7 +833,7 @@ read-only: nothing in it mutes, moves or hears anyone, and no audio, picture or
 device leaves through it. The `voice_state` event carries the same object.
 
 `window.set_title` puts up to 32 characters on one line after the window's
-title, after a dot: *(3) Yapfast · ready in 1.2 s*. One plugin's words show at
+title, after a dot: *(3) Icebreak · ready in 1.2 s*. One plugin's words show at
 a time, the first to set them keeping the title until it takes them away or
 stops.
 
@@ -889,9 +889,9 @@ for that answer and then goes on, or is `denied` with the person's no.
 
 A plugin with `microphone` records it, after the person said yes the first
 time, in the dialog the powerful tier's first use opens (without its switch),
-and for as long as a recording runs Yapfast shows a red bar at the top of the
+and for as long as a recording runs Icebreak shows a red bar at the top of the
 window naming the plugin, with how long it has run and Stop. The bar is
-Yapfast's own, over everything a plugin draws; no `ui.modify` reaches it.
+Icebreak's own, over everything a plugin draws; no `ui.modify` reaches it.
 
 | Call | Payload | Answer |
 | --- | --- | --- |
@@ -931,7 +931,7 @@ place of the token Discord lends (`spotify.control`).
 | `oauth.token` | `{ provider }` | `pending`, then the same shape: the kept token, renewed first when it has less than a minute left |
 | `oauth.logout` | `{ provider }` | Whether a sign-in was kept |
 
-`oauth.login` stands behind a click of the person's. Yapfast runs
+`oauth.login` stands behind a click of the person's. Icebreak runs
 Authorization Code with PKCE (RFC 7636), the flow for an app with no secret:
 it listens for one request on `http://127.0.0.1:PORT/callback`, the leaving
 dialog shows the service's page with the plugin named, the browser opens it on
@@ -951,9 +951,9 @@ dialog shows `authorize` with `client_id`, `response_type=code`, that
 app's secret and trades the code. Its token comes back one of two ways:
 
 - the server sends the browser on to
-  `yapfast://plugin-oauth/<plugin id>?provider=<provider>&state=<state>&token=<token>`
+  `icebreak://plugin-oauth/<plugin id>?provider=<provider>&state=<state>&token=<token>`
   (`access_token` and `expires_in` are read too, and `error` ends the
-  sign-in), which Yapfast takes only with the sign-in's own `state`; or
+  sign-in), which Icebreak takes only with the sign-in's own `state`; or
 - the person pastes what the page shows into the small dialog the sign-in
   waits in, named for the plugin and the service: the page's JSON with a
   `token` or `access_token` in it (ReviewDB's and Decor's answers), the
@@ -995,7 +995,7 @@ the services' own, and the sources).
 | `settings.set` | `{ key, value }` | `true`: writes one of the plugin's own settings, checked as the page checks the person's typing, a select by its option's value; a list or widget setting isn't written whole. The page shows it and `settings.on_change` hears of it |
 | `people.profile` | `{ person, server? }`, with `people.read` | `{ id, name, username, pronouns?, bio?, banner?, accent?, theme_colours?, created_ms, joined_ms?, friend_since_ms?, role_names, mutual_servers: [{ id, nick? }], mutual_friends, connections: [{ kind, name, verified, url? }], activities: [{ kind, name, details?, state?, start_ms?, end_ms?, url?, large_image?, application_id? }] }`, answered later. Activities are the open member list's; Discord sends other people's activity buttons as labels only, so no button address is there to give |
 | `servers.list` | `{}`, with `servers.read` | `[{ id, name, icon?, muted, muted_channels, permissions, unread?, mentions? }]`: the account's servers, each icon's address, whether the account muted it, its channels and categories muted now, what the account may do there (Discord's bit field as a decimal string, its roles' together, every bit for the owner or an administrator, none while timed out), and what its rail icon would count unmuted: `unread` channels (1 each, threads too) and the `mentions` in them, each left out at none and counted whether or not the server is muted, so a plugin can badge a muted server's icon (`ui.mark_place`) as MutedServersActivityBadge does |
-| `people.members` | `{}`, with `people.read` | `[{ person, server?, roles, presence?, colour?, activity?, timed_out_until? }]`, the open conversation's member list as Yapfast made it, `server` the id of the server it is (none in a DM or a group), answered at once |
+| `people.members` | `{}`, with `people.read` | `[{ person, server?, roles, presence?, colour?, activity?, timed_out_until? }]`, the open conversation's member list as Icebreak made it, `server` the id of the server it is (none in a DM or a group), answered at once |
 | `people.friends`, `people.blocked` | `{}`, with `people.read` | `[{ id, name, username?, avatar, since? }]`: the account's friends, or those it blocked; a friend's `since` is when the friendship began, in Unix milliseconds, from Discord's relationship `since` when it sent one |
 | `relationships.add` | `{ person }` or `{ username }`, with `relationships.write` and a click | `true`: a friend request to them, or accepting theirs, as the Add Friend page and a profile do |
 | `relationships.remove` | `{ person }`, with `relationships.write` and a click | `true`: ends the friendship, or ignores a request to the account or cancels one it sent |
@@ -1005,7 +1005,7 @@ the services' own, and the sources).
 | `rooms.hidden` | `{ server }`, with `servers.read` | `[{ room, name, kind, parent?, position, voice }]`, later: the server's channels the account can't see, which its channel list leaves out; Discord sends some with no name, which reads empty |
 | `gifs.favourites` | `{}`, with `media.read` | `[{ url, src, video, width, height }]`, the account's favourite GIFs in their order |
 | `people.badges` | `{ person, server? }`, with `people.read` | `[{ id, description, icon, link? }]`: the person's Discord badges, from their profile in that server or outside any, as Discord's profile gives them |
-| `people.platforms` | `{ people: [id] }` (at most 200), with `people.read` | `[{ id, platforms: { desktop?, mobile?, web?, embedded?, vr? } }]`, later: where each person is signed in, each client with their status there (`online`, `idle` or `dnd`), as the last presence Discord sent about them said; `{}` for someone offline or whom no presence named (a friend, a DM's person, or a member list's row Yapfast has shown). Nothing is asked of Discord, and a change of client alone sends no `presence` event |
+| `people.platforms` | `{ people: [id] }` (at most 200), with `people.read` | `[{ id, platforms: { desktop?, mobile?, web?, embedded?, vr? } }]`, later: where each person is signed in, each client with their status there (`online`, `idle` or `dnd`), as the last presence Discord sent about them said; `{}` for someone offline or whom no presence named (a friend, a DM's person, or a member list's row Icebreak has shown). Nothing is asked of Discord, and a change of client alone sends no `presence` event |
 | `relationships.affinities` | `{ of?: "users" \| "servers", detailed? }`, or none for the people | `{ users: [{ person, affinity, is_friend?, user_segment?, other_user_segment?, dm_probability?, dm_rank?, vc_probability?, vc_rank?, server_message_probability?, server_message_rank?, communication_probability?, communication_rank? }] }` or `{ servers: [{ server, affinity }] }`, highest first |
 | `spotify.now` | none | `{ playing, track?, artists, album?, album_art?, uri?, duration_ms?, position_ms?, shuffle?, repeat?, volume?, device? }`, or `null` |
 | `spotify.play`, `pause`, `next`, `previous` | none | `true` |
@@ -1017,7 +1017,7 @@ the services' own, and the sources).
 An attachment is `{ name, bytes_base64 }`, `{ name, asset }` or `{ name, body }`,
 exactly one of them, and `spoiler: true` covers it until clicked. `body` is the
 `body_id` `http.fetch` answered for a file too large for one answer: it goes from
-where Yapfast keeps it, never through the plugin, the plugin's own body only and
+where Icebreak keeps it, never through the plugin, the plugin's own body only and
 at most 10 MiB, and stays kept for `http.read` after. A fetched file small
 enough to come back as `body_base64` goes as `bytes_base64`. `messages.send` takes `attachments` as
 well, with `messages.attach` declared. `place` is a room's id or a server's, and
@@ -1048,7 +1048,7 @@ the `ui` calls, `media.get`, the application's own actions (`messages.send`,
 `clipboard.write` and `open.url`), the `discord` ones, the `audio` ones,
 `voice.state`, `files.save`, `assets.list` and `assets.get`, the account's own
 calls (`crate::account`), and the `plugin` group. A name this build doesn't have answers `unsupported` rather than
-failing to link, which is how a plugin feature-detects what the Yapfast in front
+failing to link, which is how a plugin feature-detects what the Icebreak in front
 of it can do.
 
 ### Calls between plugins
@@ -1134,13 +1134,13 @@ answers the category itself, `category: true` with its name and server (the id
 the `category` menu target names it with) and `collapsed` when it is folded
 shut here (the fold is the window's, not Discord's; the rooms are published
 again, and `rooms.list` changes, whenever one is toggled); `messages.get` and `messages.history` the
-conversation on screen from the timeline Yapfast keeps, and any other Discord
+conversation on screen from the timeline Icebreak keeps, and any other Discord
 conversation the account can read by asking Discord as its client asks (a page
 of at most 100, `before` a message's id), answered later; `messages.history`
 with `after` a message's id (not with `before`) pages forward from it, oldest
 first, always asked of Discord, and `after: "0"` reads a conversation's first
 messages, as Jump to Top does; and
-`people.get` and `people.member` the account, the open room's members and, for `people.get`, the friends. A person (`PersonView`, in these answers, `people.members` and a message's `author`) carries `avatar`, their avatar's Discord CDN `https` address when Yapfast has one, which an image cell shows as it is. `rooms.selected` names the conversation that is open. Each read needs the capability
+`people.get` and `people.member` the account, the open room's members and, for `people.get`, the friends. A person (`PersonView`, in these answers, `people.members` and a message's `author`) carries `avatar`, their avatar's Discord CDN `https` address when Icebreak has one, which an image cell shows as it is. `rooms.selected` names the conversation that is open. Each read needs the capability
 [`permissions.md`](permissions.md) gives it, and one answer is one frame: a page
 stops at 1 MiB rather than being cut.
 
@@ -1151,10 +1151,10 @@ The `ui` calls take a widget tree, the rows of cells
 | --- | --- | --- |
 | `ui.set_slot` | `{ "slot": "banner", "tree": { … } }`, and `"part": "now-playing"` for one of the names the manifest's `parts` gives that slot | `{ "drawn": true }`, or `{ "drawn": false, "reason": … }` for a slot this build has no place for, a tree over its cap, one that isn't a tree, or a part the manifest doesn't give that slot |
 | `ui.clear_slot` | `{ "slot": "banner" }` | `{ "drawn": true }` |
-| `ui.mark_row` | `{ room, person?, badges?, tooltip?, hidden?, buttons?, order?, name?, line? }`: a channel list row or a DM's row on the DM home, or with `person` someone's row under a voice channel; `order` sorts a DM's row before the DMs no plugin orders, lowest first, and `name` (up to 100 characters, one line) shows in place of a room's or, by the category's id, a category's name in the list (both need `ui.modify`); `line` (up to 128 characters) is said under a DM's name in place of what the person is up to; `colour` (`#rrggbb`) draws the name in that colour and `section` (up to 32 characters) groups a DM under a heading of that name (both `ui.modify`), `section_colour` (`#rrggbb`) draws that heading in a colour, and Yapfast moves its own "Direct Messages" heading under the sections while any DM has one; `muted` draws the row as a muted channel's; up to 3 `badges` in a member badge's shape, a `tooltip` of up to 200 characters on 4 lines, `hidden` to keep the row out of the list (an open room, and the call this account is in, still show), up to 3 `buttons` `{ id, icon?, label? }` shown under the pointer; nothing at all takes the plugin's mark away. `channels.decorate` | `{ "drawn": true }`, or an `error` saying what can't be used, refused whole |
+| `ui.mark_row` | `{ room, person?, badges?, tooltip?, hidden?, buttons?, order?, name?, line? }`: a channel list row or a DM's row on the DM home, or with `person` someone's row under a voice channel; `order` sorts a DM's row before the DMs no plugin orders, lowest first, and `name` (up to 100 characters, one line) shows in place of a room's or, by the category's id, a category's name in the list (both need `ui.modify`); `line` (up to 128 characters) is said under a DM's name in place of what the person is up to; `colour` (`#rrggbb`) draws the name in that colour and `section` (up to 32 characters) groups a DM under a heading of that name (both `ui.modify`), `section_colour` (`#rrggbb`) draws that heading in a colour, and Icebreak moves its own "Direct Messages" heading under the sections while any DM has one; `muted` draws the row as a muted channel's; up to 3 `badges` in a member badge's shape, a `tooltip` of up to 200 characters on 4 lines, `hidden` to keep the row out of the list (an open room, and the call this account is in, still show), up to 3 `buttons` `{ id, icon?, label? }` shown under the pointer; nothing at all takes the plugin's mark away. `channels.decorate` | `{ "drawn": true }`, or an `error` saying what can't be used, refused whole |
 | `ui.clear_rows` | `{ room? }`: what the plugin marked on that room's rows and the people under it, or on every row | `{ "drawn": true }` |
-| `ui.notice` | `{ "text": "…", "icon"? }`, markdown; `icon` one of Yapfast's icons (`ui::ICONS`), which leads the line in the notice mark's place | `{ "drawn": true }`; an empty line is an error |
-| `ui.toast` | `{ "text": "…", "title"?, "from"?, "avatar"?, "person"?, "icon"?, "room"?, "message"?, "id"?, "timeout_ms"?, "sticky"?, "key"? }`, plain text | `{ "drawn": true }`; each call adds a card of its own in the window's corner (one with the `key` of a toast still showing changes that one). `title` is bold over the words, `from` small and muted under it (left out with a `room`, the room's place: "Server › #channel", a group's name or "Direct message"), `avatar` (an `https://` address or an asset) or `person` (an id: their avatar, and their name for a missing title) the round picture, `icon` one of Yapfast's icons in its place. It goes after the person's chosen time (6 s unless changed), held while the pointer is on the toasts; `timeout_ms` (at most 60000) or `sticky` replaces that. With `room` or `id`, a click on the toast (not on its X) opens `room` (at `message`) while this account can see it, takes the toast away, is the person's gesture for the plugin and arrives as `{ "kind": "clicked", "from": "toast", "id": … }`. The plugin hears `{ "kind": "dismissed", "slot": "toast" }` once its last toast has gone. A `ui.notice` with any of a toast's fields is an error |
+| `ui.notice` | `{ "text": "…", "icon"? }`, markdown; `icon` one of Icebreak's icons (`ui::ICONS`), which leads the line in the notice mark's place | `{ "drawn": true }`; an empty line is an error |
+| `ui.toast` | `{ "text": "…", "title"?, "from"?, "avatar"?, "person"?, "icon"?, "room"?, "message"?, "id"?, "timeout_ms"?, "sticky"?, "key"? }`, plain text | `{ "drawn": true }`; each call adds a card of its own in the window's corner (one with the `key` of a toast still showing changes that one). `title` is bold over the words, `from` small and muted under it (left out with a `room`, the room's place: "Server › #channel", a group's name or "Direct message"), `avatar` (an `https://` address or an asset) or `person` (an id: their avatar, and their name for a missing title) the round picture, `icon` one of Icebreak's icons in its place. It goes after the person's chosen time (6 s unless changed), held while the pointer is on the toasts; `timeout_ms` (at most 60000) or `sticky` replaces that. With `room` or `id`, a click on the toast (not on its X) opens `room` (at `message`) while this account can see it, takes the toast away, is the person's gesture for the plugin and arrives as `{ "kind": "clicked", "from": "toast", "id": … }`. The plugin hears `{ "kind": "dismissed", "slot": "toast" }` once its last toast has gone. A `ui.notice` with any of a toast's fields is an error |
 | `ui.open_dialog` | `{ "tree": { … }, "subject"?, "lock"? }`, `subject` what the dialog is about (a message or person a menu row asked about), which its widgets' inputs name; the open conversation when left out. `lock: true`, with `ui.lock`, is a dialog the person can't close: no close button, Escape and a click outside do nothing, until `ui.clear_slot { "slot": "dialog" }` or the plugin is turned off | `{ "drawn": true }`; a second dialog from one plugin replaces the first; `lock` without `ui.lock` is denied. A dialog is modal, so one the person closed can't come straight back: for 3 seconds after they close it, and for the rest of the session once they have closed three of the plugin's inside a minute, opening another answers `denied` unless a click of theirs on the plugin's own widget, menu row or command stands behind it |
 | `overlay.set` | `{ sprites: [{ id, image, x, y, width?, height?, crop?, opacity?, clickable? }], fps?, pointer? }`, with `overlay` | `true`; frames arrive at `yf_input` as `overlay_frame` ([the overlay](interface.md#the-overlay)), and with `pointer` also each time the pointer moves, at any pace, 0 included |
 | `overlay.picture` | `{ bytes_base64 }`, with `overlay` | `{ image: "held:<n>" }`, the name a sprite's `image` uses: a PNG, JPEG, GIF or WebP the plugin holds (a sheet the person chose, one it fetched), at most 8 MiB, 16 held and the oldest let go past that |
@@ -1167,12 +1167,12 @@ The `ui` calls take a widget tree, the rows of cells
 | `ui.clear_places` | `{ place?, id? }` | `true`: its marks on one place, one list, or everywhere, gone |
 | `ui.picker_options` | `{ gif_pick?, sticker_pick?, hide_unavailable?, hide_servers?, suggest?, favourites_first?, gif_tab?, locked_emoji?, locked_stickers? }`, with `ui.modify` (`locked_emoji` and `locked_stickers` with `messages.intercept`) | `true`: how the expression picker and the `:` suggestions behave while it runs, in place of its last; `{}` takes them back ([the picker](interface.md#the-expression-picker-and-the-suggestions)) |
 | `ui.set_suggestions` | `{ items: [{ name, insert, detail? }] }` | `true`: its own suggestions after `:`, among the emoji, in place of its last list; at most 512 |
-| `ui.time_options` | `{ same_day?, last_day?, last_week?, other? }`, with `ui.modify` | `true`: a message's time on its author line in the plugin's own pattern, by its day (the same day, the one before, the six before that, any other), in moment.js's tokens: `YYYY`, `YY`, `MMMM`, `MMM`, `MM`, `M`, `DD`, `D`, `Do`, `dddd`, `ddd`, `HH`, `H`, `hh`, `h`, `mm`, `m`, `ss`, `s`, `A`, `a`, and words in `[brackets]` as written; a day left out keeps Yapfast's words, `{}` takes them back, and the first plugin to give patterns wins. The reply line's time and Discord's `<t:…>` stamps aren't these yet |
+| `ui.time_options` | `{ same_day?, last_day?, last_week?, other? }`, with `ui.modify` | `true`: a message's time on its author line in the plugin's own pattern, by its day (the same day, the one before, the six before that, any other), in moment.js's tokens: `YYYY`, `YY`, `MMMM`, `MMM`, `MM`, `M`, `DD`, `D`, `Do`, `dddd`, `ddd`, `HH`, `H`, `hh`, `h`, `mm`, `m`, `ss`, `s`, `A`, `a`, and words in `[brackets]` as written; a day left out keeps Icebreak's words, `{}` takes them back, and the first plugin to give patterns wins. The reply line's time and Discord's `<t:…>` stamps aren't these yet |
 | `ui.media_options` | `{ viewer_zoom?, zoom_speed?, max_zoom?, invert_scroll?, video_loop?, voice_loop?, voice_speed? }`, with `ui.modify` | `true`: how the picture viewer and the players behave while it runs, in place of its last; `{}` takes them back ([the viewer and the players](interface.md#the-picture-viewer-and-the-players)) |
 | `ui.link_options` | `{ ask_masked? }`, with `ui.modify` | `true`: with `ask_masked: false` a masked link opens at once instead of asking first, while the plugin runs ([how links open](interface.md#how-links-open)); `{}` takes it back |
-| `ui.open_page` | `{ "page": "friends" \| "requests" \| "dms" \| "favorites" \| "settings" \| "settings/<section>" }`, a section one of `account`, `voice`, `messages`, `accessibility`, `notifications`, `discord`, `sounds`, `advanced`, `appearance`, `themes`, `games`, `keybinds`, `plugins`, `about`; behind a click as `discord.open_room` is, or once in the first minute with `startup.open` | `true`: opened as its own button opens it; an error for a page Yapfast has none of (there is no Discover, Shop or Quests page) |
+| `ui.open_page` | `{ "page": "friends" \| "requests" \| "dms" \| "favorites" \| "settings" \| "settings/<section>" }`, a section one of `account`, `voice`, `messages`, `accessibility`, `notifications`, `discord`, `sounds`, `advanced`, `appearance`, `themes`, `games`, `keybinds`, `plugins`, `about`; behind a click as `discord.open_room` is, or once in the first minute with `startup.open` | `true`: opened as its own button opens it; an error for a page Icebreak has none of (there is no Discover, Shop or Quests page) |
 | `ui.hide_parts` | `{ parts: [id] }`, with `ui.modify`; the ids a manifest's `ui.parts.hide` takes (`composer.gif`, `composer.sticker`, `composer.emoji`, `composer.plus`, `timeline.typing`, `sidebar.banner`, `message.actions.reply`, `message.actions.react`, `message.actions.more`, and the panes `rail`, `sidebar`, `header`, `account.panel`), at most 64 | `true`: those parts hidden while the plugin runs, in place of its last list ([parts](interface.md#hiding-parts-and-colouring-the-window-while-running)); `{}` shows them again; an id that isn't a part, or one no plugin may hide (`composer.send`, `call.*`), is an error naming it and changes nothing |
-| `ui.set_colors` | `{ colors: { token: "#rrggbb" } }`, with `ui.modify`; the tokens a manifest's `ui.colors` takes, as `#rgb`, `#rrggbb` or `#rrggbbaa` | `true`: those colours over the person's theme while the plugin runs, in place of its last; `{}` takes them back; a token Yapfast has none of, a locked one (`danger`, `danger-hover`, `on-danger`) or a value that isn't a colour is an error naming it and changes nothing. One that would leave text hard to read is left out as a manifest's is, a manifest's colour keeps over a call's, and the protected screens keep the person's own |
+| `ui.set_colors` | `{ colors: { token: "#rrggbb" } }`, with `ui.modify`; the tokens a manifest's `ui.colors` takes, as `#rgb`, `#rrggbb` or `#rrggbbaa` | `true`: those colours over the person's theme while the plugin runs, in place of its last; `{}` takes them back; a token Icebreak has none of, a locked one (`danger`, `danger-hover`, `on-danger`) or a value that isn't a colour is an error naming it and changes nothing. One that would leave text hard to read is left out as a manifest's is, a manifest's colour keeps over a call's, and the protected screens keep the person's own |
 | `ui.colors` | `{}` | The person's theme's colours by token, each `#rrggbb` (`#rrggbbaa` with an alpha), as the theme has them without any plugin's over it; no capability |
 | `ui.set_tabs` | `{ tabs: [tab], bookmarks?: [tab], position?: "top" \| "bottom", add_button?, close_buttons?, numbers?: "none" \| "left" \| "right", opens_rooms?, width_percent? }`, with `ui.modify`; a tab is `{ id, label?, room?, icon?, unread?, mentions?, compact?, active?, closable?, tooltip?, colour? }` (at most 64 of each, ids unique, labels 64 characters) | `true`: the plugin's tab strip over the conversation (or under it), drawn by the window ([the tab strip](interface.md#the-tab-strip)); the person's clicks come back as `tab_select`, `tab_close`, `tab_reorder` and `tab_add` inputs, a right click opens the plugin's `tab` menu rows |
 | `ui.clear_tabs` | `{}`, with `ui.modify` | `true`: the strip goes |
@@ -1232,7 +1232,7 @@ plugin's settings, and its storage when it declares `storage` and keeps less
 than half a frame, before its module and again on every change of a setting.
 `settings.get`, `storage.get` and `storage.list` are answered from that copy in
 the same call, with no round trip, so they never come back `pending`, however
-busy Yapfast is. A plugin's own `storage.set`, `storage.delete` and
+busy Icebreak is. A plugin's own `storage.set`, `storage.delete` and
 `storage.clear` still go to the parent, which owns the file and the quota, and
 the copy follows each one the parent took or will take (`pending`); a refusal
 leaves it as it was.
@@ -1245,8 +1245,8 @@ hook as anywhere else. The wait is at most 250 ms and never past the deadline of
 the export it is in, less 3 ms for the guest to use the answer (a
 `message_pre_send` hook has 25 ms), and an answer that hasn't come by then makes
 the call `pending` after all, finished the way below. A plugin should still handle
-`pending` from such a call, which means Yapfast was busy. The time a guest spends
-waiting is Yapfast's, not its own: the deadline of the export it is in moves
+`pending` from such a call, which means Icebreak was busy. The time a guest spends
+waiting is Icebreak's, not its own: the deadline of the export it is in moves
 later by it, so a late answer never faults a plugin (a wait can't end to the
 millisecond: on Windows a waiting thread wakes on the 15.6 ms timer tick). What
 the guest does with the answer is its own time again.
@@ -1289,7 +1289,7 @@ and is not evicted under it.
 ## How the ABI changes
 
 A change in
-[`yapfast-plugin-api`](../../crates/yapfast-plugin-api) is a change to the plugin
+[`icebreak-plugin-api`](../../crates/icebreak-plugin-api) is a change to the plugin
 ABI, so it follows two rules.
 
 Additive changes keep `API_VERSION`, which is 1. A new host method is a name in

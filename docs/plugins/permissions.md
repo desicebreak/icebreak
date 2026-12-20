@@ -1,7 +1,7 @@
 # Permissions
 
 A manifest declares what a plugin means to do, the review dialog shows that at
-install, and both Yapfast and the helper refuse anything the manifest didn't
+install, and both Icebreak and the helper refuse anything the manifest didn't
 declare. A capability is a group of calls, not a person or a token: every call
 the parent answers is checked again where it runs, whether the guest asked for
 it directly or arrived through a hook, an event or a timer. There is one place a
@@ -49,15 +49,15 @@ audio capabilities, which share one line.
 | `microphone` | Record the microphone as Ogg Opus or PCM, asked about the first time, with a red bar while it does | Records your microphone when it asks: you're asked the first time, and a red bar shows while it does, with Stop |
 | `notifications` | OS notifications | Shows notifications |
 | `clipboard.write` | Write text to the clipboard, up to 1 MB, on a gesture | Copy text to your clipboard when you click something in it. |
-| `ui.modify` | Change, hide or replace named parts of the interface, and hide, rename, picture, dot, tint or reorder the rail's places and the friends page's rows (`ui.mark_place`), how the expression picker and the `:` suggestions behave (`ui.picker_options`), how the picture viewer and the players do (`ui.media_options`), the pattern messages' times show in (`ui.time_options`), and the channel and member lists folded to a sliver that unrolls under the pointer, and pinned open (`ui.fold_panes`, `ui.pin_pane`) | Can change Yapfast's interface |
+| `ui.modify` | Change, hide or replace named parts of the interface, and hide, rename, picture, dot, tint or reorder the rail's places and the friends page's rows (`ui.mark_place`), how the expression picker and the `:` suggestions behave (`ui.picker_options`), how the picture viewer and the players do (`ui.media_options`), the pattern messages' times show in (`ui.time_options`), and the channel and member lists folded to a sliver that unrolls under the pointer, and pinned open (`ui.fold_panes`, `ui.pin_pane`) | Can change Icebreak's interface |
 | `network` | HTTPS to the hosts the manifest lists, and to no other; and `discord.unfurl`, Discord's servers opening links on those hosts as the account | Connects to the sites it lists, and can have Discord open links to them as you |
 | `network.local` | One exact loopback port, which the manifest names | Connects to an app on this computer |
 | `open.app` | Open other applications through listed URI schemes | Opens other apps |
 | `messages.attach` | Send files it made, fetched, or its own assets, with the messages it sends | Sends files it makes with the messages it sends, as you |
 | `activity.set` | An activity of its own on the account's presence | Shows an activity of its own on your profile, which everyone who sees you on Discord sees |
 | `profile.write` | The bio, the pronouns and the custom status, asked about the first time | Can change your bio, pronouns and custom status; you're asked the first time |
-| `keybinds` | Named actions the person binds to keys in Settings → Keybinds, everywhere the desktop lets Yapfast watch keys or, with a keybind's `"scope": "window"`, only inside Yapfast's window (and with `when`, only while a room shows in split view), so it may suggest keys every app uses | Offers actions you can bind to keys; it never sees your keys |
-| `sounds.replace` | Its own sound assets in place of Yapfast's sound events, from the manifest's `sounds`, and `sounds.replace` and `sounds.clear` while it runs: a file of its own or the person's, another of Yapfast's sounds, and a volume for each | Replaces Yapfast's sounds with its own, and sets how loud they play |
+| `keybinds` | Named actions the person binds to keys in Settings → Keybinds, everywhere the desktop lets Icebreak watch keys or, with a keybind's `"scope": "window"`, only inside Icebreak's window (and with `when`, only while a room shows in split view), so it may suggest keys every app uses | Offers actions you can bind to keys; it never sees your keys |
+| `sounds.replace` | Its own sound assets in place of Icebreak's sound events, from the manifest's `sounds`, and `sounds.replace` and `sounds.clear` while it runs: a file of its own or the person's, another of Icebreak's sounds, and a volume for each | Replaces Icebreak's sounds with its own, and sets how loud they play |
 | `messages.search` | Discord's search, as the search box asks it | Searches your messages through Discord's search, as the search box does |
 | `drafts.read` | The drafts the person left unsent, and `composer_change` as they type | Reads what you type before you send it, and the drafts you left |
 | `account.sessions` | The devices signed in to the account, read-only | Sees the devices signed in to your account and where they are |
@@ -65,21 +65,21 @@ audio capabilities, which share one line.
 | `links.offer` | Be asked about a link the person clicks on one of the `link-hosts` it lists, and offer an app to open it in, through one of its `schemes` | Offers to open links you click in other apps |
 | `window.title` | A few words after the window's title | Adds a few words to the window's title |
 | `switcher.rank` | See the quick switcher's search and what it found, and reorder or leave out places | Sees what you search in the quick switcher, and can reorder it |
-| `app.timing` | `startup_timing`, once a session | Reads how long Yapfast took to start |
+| `app.timing` | `startup_timing`, once a session | Reads how long Icebreak took to start |
 | `relationships.read` | `relationship_add`, `relationship_remove`, `relationship_request` and `relationships.affinities` | Sees friends being added and removed, friend requests, and who Discord ranks you closest to |
 | `images.web` | Pictures from the HTTPS hosts in `network`, in what it draws | Shows pictures from the sites it lists |
-| `overlay` | A layer of its own pictures over the window, which clicks go through, and frames at the pace it asks | Draws moving pictures over Yapfast's window; clicks go through them |
+| `overlay` | A layer of its own pictures over the window, which clicks go through, and frames at the pace it asks | Draws moving pictures over Icebreak's window; clicks go through them |
 | `oauth.login` | Sign the person in to the services its `oauth` names, in their browser, with its own app, and use the account through `http.fetch` | Asks you to sign in to another site in your browser, and uses that account |
-| `activity.read` | `game_start` and `game_stop`, the game Yapfast sees this account playing | Sees which game you're playing, even when you hide it |
+| `activity.read` | `game_start` and `game_stop`, the game Icebreak sees this account playing | Sees which game you're playing, even when you hide it |
 | `notifications.intercept` | The `notification_pre_show` hook: each notification about a message, its author and text, before it shows, to retitle, rewrite, add up to 3 buttons of its own to, keep back or show through Do Not Disturb; and `toast_pre_show`, the same for other plugins' toasts and notifications | Sees your notifications about messages and other plugins' toasts, and can change them, add buttons to them, keep them back or show them through Do Not Disturb |
 | `relationships.write` | Send, accept, ignore and cancel friend requests, end friendships, and make, list and revoke friend invites, each behind a click | Adds and removes friends, answers friend requests and makes friend invites |
-| `startup.open` | `discord.open_room`, `ui.open_beside` or `ui.open_page` once without a click, in the first minute after Yapfast starts | Opens a conversation or page of its choice when Yapfast starts |
-| `ui.lock` | `ui.open_dialog` with `lock`: a dialog with no close button that Escape and a click outside don't close, until the plugin clears it or is turned off; a passcode lock, say. Shown in the warning tone: the review says plainly that Settings > Plugins always gets the person out | Can cover Yapfast with a dialog you can't close until it lets you (turning the plugin off in Settings > Plugins always does) |
+| `startup.open` | `discord.open_room`, `ui.open_beside` or `ui.open_page` once without a click, in the first minute after Icebreak starts | Opens a conversation or page of its choice when Icebreak starts |
+| `ui.lock` | `ui.open_dialog` with `lock`: a dialog with no close button that Escape and a click outside don't close, until the plugin clears it or is turned off; a passcode lock, say. Shown in the warning tone: the review says plainly that Settings > Plugins always gets the person out | Can cover Icebreak with a dialog you can't close until it lets you (turning the plugin off in Settings > Plugins always does) |
 | `servers.arrange` | `servers.arrange`: move servers, and make, rename, recolour and take apart folders, in the server list every client of the account shows | Can rearrange your server list and its folders, on every device you use |
 | `channels.decorate` | `ui.mark_beside`, a dot by the name of the room in split view; the manifest's `row_drags`, the channel, thread and DM rows dragged onto the conversation's right half it hears as `row_drop`; `ui.mark_row` and `ui.clear_rows`: badges, a tooltip and buttons on the channel list's rows and on the people under a voice channel, and rows kept out of the list; and the manifest's `row_clicks`, the Ctrl, Shift, Alt and middle clicks on a channel or DM row it takes in place of the room opening | Marks, explains or hides rows in your channel list, the people in voice channels and the room in split view, and hears rows you drag beside the conversation |
 | `privacy.override` | `privacy.request` with `on: false`: streamer mode kept off while the screen is shared, a capture app runs or another plugin holds it on, so what it covers shows on stream | Can keep streamer mode off, even while you share your screen |
 | `voice.soundboard` | `voice.soundboard_play`: a soundboard sound into the call the account is in, and the `voice_pre_leave` hook to play one as the person leaves, as the soundboard's button plays it, which everyone there hears; and `http.fetch` of a soundboard sound's file on Discord's CDN, `https://cdn.discordapp.com/soundboard-sounds/<id>`, the one form the soundboard downloads it in, to play here (Discord's ExitSounds previews a sound so). Shown in the danger tone: others hear it | Plays soundboard sounds into your calls, which everyone in the call hears |
-| `keys.read` | `key_down` and `key_up`: every key pressed and let go while a Yapfast window has the keyboard, wherever the focus is in it, named as the web's `KeyboardEvent.code` (and `KeyboardEvent.key` for a key that types nothing), never the character typed; nothing pressed in another app. Shown in the danger tone: what is typed in Yapfast could be spelled out from the keys | Sees which keys you press anywhere in Yapfast (not what you type into other apps) |
+| `keys.read` | `key_down` and `key_up`: every key pressed and let go while an Icebreak window has the keyboard, wherever the focus is in it, named as the web's `KeyboardEvent.code` (and `KeyboardEvent.key` for a key that types nothing), never the character typed; nothing pressed in another app. Shown in the danger tone: what is typed in Icebreak could be spelled out from the keys | Sees which keys you press anywhere in Icebreak (not what you type into other apps) |
 
 Six of those sentences are shown in the dialog's danger tone, red and heavier:
 `messages.send.background`, the one that lets a plugin act as the person without
@@ -96,7 +96,7 @@ bold: `messages.read`, `messages.intercept`, `messages.send`, `messages.retain`,
 
 `messages.send` covers a send a person asked for. `messages.send.background`
 covers everything else, and it is a deliberate exception to the rule the rest of
-Yapfast keeps, in [the Discord notes](../discord/README.md#staying-within-discords-limits):
+Icebreak keeps, in [the Discord notes](../discord/README.md#staying-within-discords-limits):
 never act without a user action behind it. A plugin's own consent is what pays for
 that exception, which is why the capability is the one the dialog shows in its
 danger tone.
@@ -109,7 +109,7 @@ gesture or `messages.send.background`.
 
 ## The powerful tier
 
-Yapfast's maintainers decided that some plugins worth having need more than
+Icebreak's maintainers decided that some plugins worth having need more than
 the sandbox gives: an MCP plugin that lets a local Claude read channels and send
 for you, or a media picker over your own folders. Those abilities are a tier of
 their own, and every one of them is behind four things at once:
@@ -173,7 +173,7 @@ would mean punching a hole in that sandbox per plugin and restarting the helper
 whenever a folder changes. The parent reads and writes on the plugin's behalf
 instead, through `fs.list`, `fs.stat`, `fs.read`, `fs.write` and
 `fs.thumbnail` ([the ABI](abi.md#the-powerful-tiers-calls)), and every path goes
-through one resolver (`yapfast-plugins/src/files.rs`):
+through one resolver (`icebreak-plugins/src/files.rs`):
 
 - a path is plain parts joined by `/`; `..`, a root, a drive, a backslash or a
   NUL is refused before anything is opened;
@@ -206,7 +206,7 @@ through a browser. One request a connection, a head of 16 KiB, a body of 1 MiB,
 eight at a time, an answer in 30 seconds or a 504.
 
 `net.socket` opens a connection for the plugin in the parent
-([`socket.rs`](../../crates/yapfast-plugins/src/socket.rs)): `net.connect
+([`socket.rs`](../../crates/icebreak-plugins/src/socket.rs)): `net.connect
 { host, port, tls?, websocket? }` is answered `pending`, and every answer after
 that is the connection's news, `connected`, `data`, `text` (a WebSocket's text
 message) and `closed` with its reason, which always comes last. `net.send
@@ -218,16 +218,16 @@ The tier's rule is that a plugin is free to do what it declared and the person
 is warned rather than the plugin capped: so `net.socket` puts no limit on how
 much a connection carries, how fast or for how long. The red install box says the
 plugin can open raw connections to any server, and with `socket-local` that it
-reaches apps on this computer too. What stays is what keeps Yapfast standing or
+reaches apps on this computer too. What stays is what keeps Icebreak standing or
 is part of the tier's line:
 
 - every address a name resolves to is checked before any is dialled, and
   loopback, a private network, link-local and the rest of the gate's list
   (above) are reached only with `"socket-local": true` in the manifest;
 - Discord's own hosts are refused, as the gate refuses them, since Discord is
-  reached through Yapfast;
+  reached through Icebreak;
 - 64 connections a plugin at once (`limits::MAX_SOCKETS`), each a task and a
-  buffer in Yapfast; 48 KiB a piece and 512 KiB a WebSocket message, so a piece
+  buffer in Icebreak; 48 KiB a piece and 512 KiB a WebSocket message, so a piece
   fits one answer on the pipe; 30 seconds to open, after which its task is let
   go.
 
@@ -246,12 +246,12 @@ strip over the conversation says *MCP Bridge is sending messages for you,
 without you pressing a key*, with **Stop**, which takes the capability back at
 once; it stays for two minutes after the last send. Every message any plugin
 sends says so under it — *Sent by MCP Bridge, a plugin, not typed by you* —
-drawn by Yapfast and not by the plugin.
+drawn by Icebreak and not by the plugin.
 
 ### Still never
 
 Even in this tier, a plugin never gets the Discord token, never sees or
-rewrites the traffic between Yapfast and Discord, and never runs native code.
+rewrites the traffic between Icebreak and Discord, and never runs native code.
 Those are the three things that would put the account itself, the person's
 standing with Discord, or the computer outside every wall at once, and no
 dialog makes them safe: a token can be copied once and used forever, a
@@ -297,7 +297,7 @@ A read is the same: what it answers is what the capability names.
 
 | Call | Needs |
 | --- | --- |
-| `app.version`, `app.locale`, `app.theme_mode`, `account.me` | Nothing: they say what Yapfast and the person's own account are, and no other person's data |
+| `app.version`, `app.locale`, `app.theme_mode`, `account.me` | Nothing: they say what Icebreak and the person's own account are, and no other person's data |
 | `rooms.selected`, `rooms.get`, `rooms.list` | `servers.read` |
 | `messages.get`, `messages.history` | `messages.read` |
 | `people.get`, `people.member` | `people.read` |
@@ -322,7 +322,7 @@ than a frame carries is `denied` with its size and the cap in the sentence.
 
 A subscription's own filter, which room and whether the account's own messages
 count, applies in the parent before the helper is woken, so an event nobody wants
-is never serialized and its contents never leave Yapfast. That filter and the
+is never serialized and its contents never leave Icebreak. That filter and the
 capability are two separate gates.
 
 ## Sending
@@ -417,25 +417,25 @@ using another plugin's button, is no gesture for this one.
 | `ui.fold_panes` | `ui.modify` |
 | `ui.pin_pane` | `ui.modify`, and a recent user gesture |
 
-A curated action wraps something Yapfast already does, so the capability is the
+A curated action wraps something Icebreak already does, so the capability is the
 first of two gates and the person's own permissions are the second: a plugin may
 ask a server to pause its invites, and it happens only if this account has Manage
-Server there. Yapfast never acts with anything a plugin didn't declare.
+Server there. Icebreak never acts with anything a plugin didn't declare.
 
 ## The account's own calls
 
 These calls change or read the account itself, so each has a capability the
 review shows in words a person reads, and nothing past it: the only limits are
-the ones Discord and Spotify keep themselves, and the ones that keep Yapfast
+the ones Discord and Spotify keep themselves, and the ones that keep Icebreak
 running. A plugin meets what the service would refuse anyway, and nothing
-Yapfast made up; the review line is the warning. Each source below was read
+Icebreak made up; the review line is the warning. Each source below was read
 when this was written (November 2026).
 
 **Files with a message.** `messages.attach` sends the plugin's own bytes, or
 its assets by name, with a message, as a person's attached files go: the send
 needs a click of the person's behind it or `messages.send.background`, it
 shares the five sends in ten seconds, and the message says *Sent by* the
-plugin under it, drawn by Yapfast. A message carries ten files, as Discord
+plugin under it, drawn by Icebreak. A message carries ten files, as Discord
 takes them, and each up to Discord's 10 MiB for an account without Nitro.
 Bytes arrive inside the call's frame, so one call carries at most 1 MiB of
 them; an asset is read from the store and isn't in the frame. A file's name is
@@ -455,8 +455,8 @@ in `application_id`: a web address becomes an `mp:` key through
 `POST /applications/{id}/external-assets`, Discord's media proxy, as the Rich
 Presence bridge does it for a game, and any other name is looked up in that
 application's assets. How often it changes is Discord's: the gateway takes
-five presence updates in twenty seconds and Yapfast's gateway already holds
-the rest back to the latest (`yapfast-discord/src/gateway.rs`). While the
+five presence updates in twenty seconds and Icebreak's gateway already holds
+the rest back to the latest (`icebreak-discord/src/gateway.rs`). While the
 account is invisible no plugin activity is sent, as no song is. One plugin's
 activity shows at a time. Settings → Plugins shows the owner and name once
 the Discord session accepts the change. A failed replacement leaves the
@@ -468,7 +468,7 @@ Discord shows buttons on an activity with no `application_id`.
 **The profile.** `profile.set` changes the bio (at most 190 characters) and the
 pronouns (at most 40) with `PATCH /users/@me/profile`
 ([docs.discord.food, user](https://docs.discord.food/resources/user#modify-user-profile)),
-the request Yapfast's own profile editor makes, and the custom status the way
+the request Icebreak's own profile editor makes, and the custom status the way
 the status menu sets it. It is asked about the first time each plugin uses it,
 in the dialog the powerful tier's first use opens, without waiting for that
 tier's switch, and the first call waits for the answer as the tier's do; the
@@ -484,7 +484,7 @@ up to 50, and never signs any out.
 **Affinities.** `relationships.affinities`, under `relationships.read`, reads
 Discord's own scores of who the account is closest to, the ones
 ImplicitRelationships sorts by, read-only and asked of Discord each time
-(Yapfast keeps none): `GET /users/@me/affinities/users` (`{ user_id, affinity }`
+(Icebreak keeps none): `GET /users/@me/affinities/users` (`{ user_id, affinity }`
 each), `GET /users/@me/affinities/v2/users` for `"detailed": true` (the DM,
 call, server-message and overall probabilities and ranks, `is_friend` and the
 two segments), and `GET /users/@me/affinities/guilds` for `"of": "servers"`
@@ -493,11 +493,11 @@ People are named by their Discord user id, as the relationship events name
 them, and servers as `rooms.list` does; each list is highest first.
 
 **Spotify.** Discord lends the account's linked Spotify an access token
-(`GET /users/@me/connections/spotify/{id}/access-token`), which is how Yapfast
-already shows "Listening to Spotify" (`yapfast-discord/src/spotify.rs`) and how
-Vencord's SpotifyControls controls playback. Yapfast makes the requests to
+(`GET /users/@me/connections/spotify/{id}/access-token`), which is how Icebreak
+already shows "Listening to Spotify" (`icebreak-discord/src/spotify.rs`) and how
+Vencord's SpotifyControls controls playback. Icebreak makes the requests to
 `api.spotify.com/v1/me/player` itself, and the token never leaves
-`yapfast-discord`: a plugin names what it wants. Spotify's reference says of
+`icebreak-discord`: a plugin names what it wants. Spotify's reference says of
 every control, "This API only works for users who have Spotify Premium"
 ([developer.spotify.com](https://developer.spotify.com/documentation/web-api/reference/start-a-users-playback));
 a free account's call is answered with an error saying Premium is needed
@@ -512,8 +512,8 @@ song the session already shares, so it needs no request and is quiet while
 keys to them in Settings → Keybinds, where each shows as *Plugin: action*.
 Keys another keybind or push to talk already use are refused for a plugin's
 action, and the plugin is told only that its action ran. A sound the manifest
-names replaces Yapfast's for that event, at the volume and on the speakers
-Yapfast's own would play; themes have no sound packs in this build, so this is
+names replaces Icebreak's for that event, at the volume and on the speakers
+Icebreak's own would play; themes have no sound packs in this build, so this is
 the one path a sound is replaced by.
 
 ## The network gate
@@ -527,7 +527,7 @@ point a request at a private address as a plugin is.
 - **HTTPS only.** A plain `http` URL, and any other scheme, is refused.
 - **Discord's own hosts.** `discord.com`, `discordapp.com`, `discordapp.net`,
   `discord.gg`, `discord.dev` and `discord.media`, plus the gateway, voice and
-  CDN names under them. A plugin reaches Discord through Yapfast's curated
+  CDN names under them. A plugin reaches Discord through Icebreak's curated
   actions and `media.get`, never with the account's credentials. One address
   is let through: a soundboard sound's file,
   `https://cdn.discordapp.com/soundboard-sounds/<id>` with a numeric id and no
@@ -557,9 +557,9 @@ inside one frame. A response body above 752 KiB is written to
 `<data>/plugins-http/` as it arrives rather than carried in the answer.
 
 The gate is handed a transport by the application,
-[`transport.rs`](../../crates/yapfast-plugins/src/transport.rs), because
-`yapfast-plugins` has no HTTP client and no trust roots of its own:
-[`network.rs`](../../crates/yapfast-plugins/src/network.rs) defines `Transport`
+[`transport.rs`](../../crates/icebreak-plugins/src/transport.rs), because
+`icebreak-plugins` has no HTTP client and no trust roots of its own:
+[`network.rs`](../../crates/icebreak-plugins/src/network.rs) defines `Transport`
 and `Resolver` and leaves them to the crate that owns the client.
 A successful response too large to fit inline carries a `body_id` and its length
 in `bytes`. The plugin can read up to 512 KiB at a time with `http.read` and
@@ -572,16 +572,16 @@ ask a server for a tunnel and `TRACE` would echo the request back.
 Loopback is the one deliberate exception, and it is its own capability: a plugin
 that declared `network.local` and named one port in `local-port` may reach that
 port on this computer and nothing else, which is how a plugin talks to a program
-someone runs beside Yapfast. Every address the name resolves to must be
+someone runs beside Icebreak. Every address the name resolves to must be
 loopback, and the port must be the one named.
 
-Nothing of Yapfast's travels with the request. The `User-Agent` is the fixed line
-`Yapfast-Plugin/1`, never Discord's client, and a plugin can't set `host`,
+Nothing of Icebreak's travels with the request. The `User-Agent` is the fixed line
+`Icebreak-Plugin/1`, never Discord's client, and a plugin can't set `host`,
 `user-agent`, the connection-level headers, `cookie` or `proxy-authorization`:
 those are the transport's, and a plugin holds no session for them to belong to.
 `Authorization` is sent only if the plugin wrote it. One connection is opened per
 request, with no cookie jar, no pool and no proxy, so a plugin can't touch
-Yapfast's Discord session or another plugin's.
+Icebreak's Discord session or another plugin's.
 
 What a plugin does reach through the gate is what it declared and what was
 agreed to. Installing a plugin from a git URL is not a review: the dialog says so,
@@ -619,7 +619,7 @@ waits, counting down (*If you don't answer, it's denied in 42 s, for this time
 only.*). A plugin's request never waits on a person who walked away, and a yes is
 never given for them. The question belongs to the application and not to the
 Settings page, so it is asked wherever the person is and survives the page
-closing. It is drawn in Yapfast's own look whatever colours plugins set.
+closing. It is drawn in Icebreak's own look whatever colours plugins set.
 
 ### What the plugin sees
 
@@ -633,7 +633,7 @@ answer: every check runs a second time, and the second run is the one that
 reaches a server.
 
 A request let go because nothing will answer it any more — the plugin was turned
-off or removed, the helper stopped, Yapfast is exiting, or the host's grant was
+off or removed, the helper stopped, Icebreak is exiting, or the host's grant was
 taken back — is refused with the reason saying so, so none waits forever.
 
 ### Asking is bounded

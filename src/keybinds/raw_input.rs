@@ -1,8 +1,8 @@
 //! Windows calls no low-level hook of a process registered for raw keyboard
 //! and mouse input while one of its windows has the focus, and Rune's event
 //! loop registers the process, as winit's did, for device events nothing in
-//! Yapfast reads. Without letting go of that, keybinds worked in every app
-//! but Yapfast itself (issue #249).
+//! Icebreak reads. Without letting go of that, keybinds worked in every app
+//! but Icebreak itself (issue #249).
 
 use std::ptr;
 
@@ -51,6 +51,6 @@ pub(super) fn drop_it() {
     tracing::info!(
         ?usages,
         dropped,
-        "raw input let go, so the keybind hooks hear keys with Yapfast focused"
+        "raw input let go, so the keybind hooks hear keys with Icebreak focused"
     );
 }

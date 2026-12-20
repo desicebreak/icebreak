@@ -1,5 +1,5 @@
 {
-  description = "Yapfast native desktop development environment";
+  description = "Icebreak native desktop development environment";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -36,8 +36,8 @@
           CXX = "clang++";
           PROTOC = "${pkgs.protobuf}/bin/protoc";
           LK_CUSTOM_WEBRTC = "${webrtc}";
-          YAPFAST_WINDOWS_ARCH = arch;
-          YAPFAST_WEBRTC_ARCHIVE_HASH = sha256;
+          ICEBREAK_WINDOWS_ARCH = arch;
+          ICEBREAK_WEBRTC_ARCHIVE_HASH = sha256;
           LIBCLANG_PATH = "${llvmPackages.libclang.lib}/lib";
         };
       # The Android shell; with `emulator`, also the emulator and its x86_64
@@ -119,15 +119,15 @@
           ANDROID_NDK_LATEST_HOME = ndkRoot;
           JAVA_HOME = "${pkgs.jdk17}";
           KOTLIN_HOME = "${pkgs.kotlin}";
-          YAPFAST_ANDROID_WEBRTC_AARCH64 = "${webrtcArm64}";
-          YAPFAST_ANDROID_WEBRTC_X86_64 = "${webrtcX64}";
+          ICEBREAK_ANDROID_WEBRTC_AARCH64 = "${webrtcArm64}";
+          ICEBREAK_ANDROID_WEBRTC_X86_64 = "${webrtcX64}";
           shellHook = ''
             # The Rust standard library of each Android target; rustup skips
             # what the toolchain already has.
             rustup target add aarch64-linux-android x86_64-linux-android >/dev/null 2>&1 ||
               echo "could not add the Android Rust targets: run rustup target add aarch64-linux-android x86_64-linux-android" >&2
             export PATH="${sdkRoot}/platform-tools:${sdkRoot}/emulator:$PATH"
-            [ -t 1 ] && echo "Yapfast Android shell. Run scripts/check-android."
+            [ -t 1 ] && echo "Icebreak Android shell. Run scripts/check-android."
           '';
         } // targetEnv "aarch64-linux-android" // targetEnv "x86_64-linux-android");
     in {
@@ -150,7 +150,7 @@
           nasm
         ] ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isAarch64 [ llvmPackages.lld ];
         buildInputs = libraries;
-        # The libraries Yapfast opens at run time, such as the Vulkan loader,
+        # The libraries Icebreak opens at run time, such as the Vulkan loader,
         # which no runpath names.
         LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath (runtimeLibraries ++ [ pkgs.stdenv.cc.cc.lib ]);
         CC = "clang";
@@ -162,11 +162,11 @@
         shellHook = ''
           export LD_LIBRARY_PATH="/run/opengl-driver/lib:$LD_LIBRARY_PATH"
           # Only people see the greeting; commands run through the shell don't.
-          [ -t 1 ] && echo "Yapfast dev shell. Run scripts/check --fast or cargo run --profile fast."
+          [ -t 1 ] && echo "Icebreak dev shell. Run scripts/check --fast or cargo run --profile fast."
         '';
       } // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
         # The Nix ld wrapper adds the libraries' runpath for builds run outside the shell.
-        CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER = pkgs.writeShellScript "yapfast-linker" ''
+        CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER = pkgs.writeShellScript "icebreak-linker" ''
           exec ${llvmPackages.clang}/bin/clang --ld-path=${pkgs.mold}/bin/ld.mold "$@"
         '';
       });

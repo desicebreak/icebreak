@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 # Edition 2024's floor. The PDK asks for no more than this.
 rust-version = "1.85"
-description = "{{project-name}} for Yapfast"
+description = "{{project-name}} for Icebreak"
 license = "GPL-3.0-or-later"
 publish = false
 
@@ -14,6 +14,6 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-yapfast-pdk = { path = ".." }
+icebreak-pdk = { path = ".." }
 
 [workspace]

@@ -9,8 +9,8 @@
 //! again. Clicking it makes it jump. Nothing it draws takes a click but the
 //! cat.
 
-use yapfast_pdk::overlay::{self, Sprite};
-use yapfast_pdk::prelude::*;
+use icebreak_pdk::overlay::{self, Sprite};
+use icebreak_pdk::prelude::*;
 
 /// One frame of the sheet is 32 pixels square; it is drawn at twice that.
 const CELL: u32 = 32;
@@ -124,4 +124,4 @@ impl Plugin for PointerPal {
     }
 }
 
-yapfast_plugin!(PointerPal);
+icebreak_plugin!(PointerPal);

@@ -1,5 +1,5 @@
 @echo off
-rem Builds this plugin into plugin.wasm, which is what yapfast-plugin.json
+rem Builds this plugin into plugin.wasm, which is what icebreak-plugin.json
 rem names. The Windows twin of build.sh.
 rem
 rem asc is run through bun rather than through node_modules\.bin\asc, because

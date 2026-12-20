@@ -9,7 +9,7 @@
 //! It is deliberately strict about what it accepts and lenient about what it
 //! ignores: an object it can't follow is a field it doesn't have, never a crash.
 
-#include "yapfast.h"
+#include "icebreak.h"
 
 static bool is_space(char c) {
     return c == ' ' || c == '\t' || c == '\n' || c == '\r';

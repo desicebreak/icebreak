@@ -1,4 +1,4 @@
-//! `/ping`: the first Yapfast plugin, and the smallest one that does something.
+//! `/ping`: the first Icebreak plugin, and the smallest one that does something.
 //!
 //! It adds one command. Someone types `/ping`, and the answer they see is
 //! `pong` — in the room they typed in, and only to them: a command's answer is
@@ -7,7 +7,7 @@
 //!
 //! It also declares a context-menu row, which is the part of the API this
 //! plugin was written to exercise. The manifest carries it (`menus` in
-//! `yapfast-plugin.json`), and it is the declaration that a plugin's presence
+//! `icebreak-plugin.json`), and it is the declaration that a plugin's presence
 //! in a menu is meant to be: the interface can list it without loading any
 //! WebAssembly. The row is drawn, and a click on it is dispatched as
 //! `Input::Menu`, which the application delivers with `yf_input`. The PDK
@@ -15,7 +15,7 @@
 //! does nothing, so the click is heard and ignored; the handler below answers
 //! the command, which is what this plugin is for.
 
-use yapfast_pdk::prelude::*;
+use icebreak_pdk::prelude::*;
 
 /// The plugin's handlers. A plugin is one type, created once per instance.
 #[derive(Default)]
@@ -41,4 +41,4 @@ impl Plugin for Ping {
 // Exports `yf_activate`, `yf_deactivate`, `yf_event`, `yf_hook` and
 // `yf_command`; the four handlers not written above do nothing, since this
 // plugin answers one command and nothing else.
-yapfast_plugin!(Ping);
+icebreak_plugin!(Ping);

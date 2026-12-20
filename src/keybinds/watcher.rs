@@ -3,7 +3,7 @@
 
 use std::{any::Any, collections::HashMap, sync::Arc};
 
-use yapfast_core::{
+use icebreak_core::{
     keybinds::{Reach, Status, Watched},
     runtime::BackgroundRuntime,
 };
@@ -13,7 +13,7 @@ use super::{Sink, Toggled, focused, matcher::Matcher};
 /// Tells where keybinds work, whenever that changes; from any thread.
 pub(super) type Report = Arc<dyn Fn(Status) + Send + Sync>;
 
-/// A status of keybinds working only in Yapfast's window, for `why`.
+/// A status of keybinds working only in Icebreak's window, for `why`.
 pub(super) fn focused_only(why: &'static str) -> Status {
     Status {
         reach: Reach::Focused(why),
@@ -72,8 +72,8 @@ impl Drop for Watcher {
         // What hears keys stops first, so nothing holds a key after this.
         drop(self.global.take());
         focused::remove();
-        yapfast_core::push_to_talk::hold(false);
-        yapfast_core::push_to_talk::hold_mute(false);
+        icebreak_core::push_to_talk::hold(false);
+        icebreak_core::push_to_talk::hold_mute(false);
     }
 }
 
@@ -110,8 +110,8 @@ fn start_global(
     report: Report,
     _sink: Sink,
 ) -> Option<Box<dyn Any>> {
-    report(focused_only(yapfast_core::i18n::tr(
-        "Yapfast can't watch keys in other apps on this system yet",
+    report(focused_only(icebreak_core::i18n::tr(
+        "Icebreak can't watch keys in other apps on this system yet",
     )));
     None
 }

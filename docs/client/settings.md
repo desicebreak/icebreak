@@ -1,6 +1,6 @@
 # Settings
 
-Settings (`crates/yapfast-rune/src/view/settings/`) is a card over the window dimmed by 70%, 72 px in
+Settings (`crates/icebreak-rune/src/view/settings/`) is a card over the window dimmed by 70%, 72 px in
 from its
 edges and at most 1400 px wide, centred; on its left, on the chat's ground, the account with Edit Profile,
 a search (see [Search](#search)), the sections under
@@ -211,7 +211,7 @@ place leads to the page and no further.
   picks one. English defaults to month first with a 12-hour clock and day
   first with a 24-hour clock. Changes apply immediately.
 - Accessibility, laid out as Discord's page
-  with the parts Yapfast has: a preview of two messages at the text size,
+  with the parts Icebreak has: a preview of two messages at the text size,
   then the Reading card's text size in chat, a slider that stops only at
   Discord's sizes (12, 14, 15, 16, 18, 20 and 24 px, labelled under it),
   which the timeline's text and names take, their lines 1.3 times the
@@ -246,7 +246,7 @@ place leads to the page and no further.
   it takes the focus; turning it off keeps what the desktop said, and
   choosing reduced motion stops it. The Moving pictures card's Play
   animations dropdown sets playback
-  to while Yapfast is focused, always, never, or while the pointer is over
+  to while Icebreak is focused, always, never, or while the pointer is over
   the image in a focused window (`animate`). On hover shows a still frame outside the image.
   GIFs, stickers, emoji and other images (such as avatars and profile banners)
   have independent switches, all enabled by default. Timed profile effects
@@ -254,7 +254,7 @@ place leads to the page and no further.
   Contrast, Always underline links and Minimum notification duration aren't
   there; its Display Name Styles is Appearance's Show name styles.
 - Notifications: desktop notifications, what they show of a message and,
-  on Windows, the taskbar's flash (`native.rs`: it starts when a message arrives while Yapfast isn't in front, and stops when the window is focused).
+  on Windows, the taskbar's flash (`native.rs`: it starts when a message arrives while Icebreak isn't in front, and stops when the window is focused).
 - Sounds has a dropdown for the sound set (which
   plays a sound when chosen), Event volume, each sound's own volume with
   its play button, and Custom sound set, off until turned on. With it on,
@@ -271,15 +271,15 @@ place leads to the page and no further.
   Discord for its sounds.
 - Advanced. Performance has the renderer's switch (Render with the GPU):
   while it differs from the renderer drawing, when it takes effect and
-  Restart Yapfast. Network, folded, for places where Discord is blocked,
+  Restart Icebreak. Network, folded, for places where Discord is blocked,
   says first that it's off Discord's own path: sending packets before
   joining a call, as Discord Drover does (the packets in hex, a packet of
   the person's own, and the wait, applying from the next call), and a
   proxy for Discord's HTTPS, WebSockets and captchas (`http://`,
   `socks5://` or `socks5h://`, kept as `network` in `layout.toml`), which
-  takes a restart and shows Restart Yapfast until then; see
+  takes a restart and shows Restart Icebreak until then; see
   [Voice](../discord/voice.md) and [linking](../discord/README.md#account-linking).
-  Developer has Developer Mode, Open Discord links in Yapfast (outside
+  Developer has Developer Mode, Open Discord links in Icebreak (outside
   the preview) and the log's level; the Log card under it shows the log
   with Copy and Clear.
 - Appearance: each theme as a small window in its own
@@ -306,7 +306,7 @@ place leads to the page and no further.
   that isn't a font is left out with the reason under the list, and Reset to
   default goes back to the default font. The paths are kept as `ui_font_files` in
   `layout.toml` and loaded at startup. The Font smoothing list offers None, Grayscale
-  (the default) and Subpixel. Changes take effect after restarting Yapfast.
+  (the default) and Subpixel. Changes take effect after restarting Icebreak.
   Subpixel samples each colour a third of a pixel apart in RGB order, for
   panels with red, green and blue stripes left to right. It works in
   software and on GPUs that support dual-source blending. Unsupported GPUs
@@ -328,7 +328,7 @@ place leads to the page and no further.
   told of. The last, "Show connections on profile cards" (off by
   default), is the window's alone: the floating card lists the
   connections the profile already carries.
-- Window: what the desktop sees of Yapfast. Icons
+- Window: what the desktop sees of Icebreak. Icons
  : Application
   icon shows the colours of the built-in themes as preview tiles, with Yap
   selected by default. The custom image is the last tile in the grid. The tray uses the application icon's selection by
@@ -339,18 +339,18 @@ place leads to the page and no further.
   The tile below the presets imports an image or selects the saved one.
   Point at a saved custom tile to show Replace. Imports accept PNG, ICO,
   JPEG or WebP files up to 8 MiB and 4096 × 4096 pixels.
-  Yapfast keeps a 256 × 256 PNG copy in its data folder, preserving aspect
+  Icebreak keeps a 256 × 256 PNG copy in its data folder, preserving aspect
   ratio and adding transparent padding where needed.
   The running window and tray update as soon as a choice is made. On Linux,
   the window icon applies where the desktop uses X11 window icons. Desktops
   that use the application's desktop entry show the launcher icon there.
   The icon grids are made as the page shows and let go as it's left.
-  Title bar: the system title bar's switch, where Yapfast can draw its
+  Title bar: the system title bar's switch, where Icebreak can draw its
   own, and Discord's bar. Transparency: the see-through window (see
   [The window and the desktop](window.md)). Starting and closing:
   Discord's two startup switches on Windows and Linux outside the
-  preview, Automatically open Yapfast when your computer starts up, and
-  Start Yapfast minimized (to the tray), off until chosen and resting,
+  preview, Automatically open Icebreak when your computer starts up, and
+  Start Icebreak minimized (to the tray), off until chosen and resting,
   shown off, while the first is off; Close to tray, saying where there's
   no tray; and Allow multiple windows.
 - Discord: linking, as the sign-in screen's panel, while none is linked;
@@ -388,4 +388,4 @@ A setting that came with an update has a NEW tag after its name, and its
 page's row in the list one too, until Settings leaves that page; what was
 seen is kept in `layout.toml` (`seen_new`), with the version a fresh
 install has met (`first_version`). Which settings are tagged and when one
-is new is the core's (`yapfast_core::new_tags`).
+is new is the core's (`icebreak_core::new_tags`).

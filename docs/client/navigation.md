@@ -105,7 +105,7 @@ voice channel lists who is in it (the call this
 account is in, in the call's order: this account first; this account in
 the call from another client dimmed until pointed at, without its marks,
 its tooltip "Connected on another client"; anyone else's, made only under the
-pointer, "In voice for 12m" when Yapfast saw them join) and how long the
+pointer, "In voice for 12m" when Icebreak saw them join) and how long the
 call has gone on, which a timer set for the next whole minute brings up
 to date only while one shows (the same timer as open polls', the
 Activity panel's cards' and Active Now's); under the pointer, a card beside its row names who is there
@@ -172,7 +172,7 @@ and output menus, and a muted
 or deafened one sits on a dark ground with a faint seam before its caret. Settings
 open on the section they last showed, My
 Account at first. While
-Yapfast is offline (not in the preview), Reconnect stands before Settings
+Icebreak is offline (not in the preview), Reconnect stands before Settings
 and connects again at once (`Action::RetrySync`), greyed while a sync
 runs. The call's
 dock sits above the card while this account is in a call (see
@@ -190,7 +190,7 @@ is drawn over them.
 Open folders, folded categories and Developer Mode (which shows Copy ID)
 are kept in the data folder's `layout.toml`. Each change sets its one key
 in the file, written through a file beside it renamed over it
-(`yapfast_core::layout_file`), and a key that doesn't read loses only itself.
+(`icebreak_core::layout_file`), and a key that doesn't read loses only itself.
 
 A link, a mention or any other way into a conversation in another server
 or the DMs shows that conversation at once, as Discord's client goes
@@ -208,7 +208,7 @@ click on the row ticks it or clears it, unless its category follows it.
 
 ## The rail in Rune
 
-`crates/yapfast-rune/src/rail.rs` works out the rail's rows from the core
+`crates/icebreak-rune/src/rail.rs` works out the rail's rows from the core
 (the DM home's marks, the unread DMs, Favorites, each server and each
 folder with its servers while it's open, Add and Discover) only when what
 they're made from changes: one hash of the core's list version, the open

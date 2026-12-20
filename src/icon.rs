@@ -5,11 +5,11 @@ use std::{
     path::Path,
 };
 
-use image::{ImageFormat, ImageReader, RgbaImage, imageops};
-use yapfast_core::{
+use icebreak_core::{
     desktop::{IconChoice, IconTarget},
     theme::{self, Theme},
 };
+use image::{ImageFormat, ImageReader, RgbaImage, imageops};
 
 /// A picture as straight (not premultiplied) RGBA, four bytes a pixel.
 pub struct Rgba {
@@ -31,11 +31,11 @@ pub fn window_png(artwork: &Artwork) -> Option<Vec<u8>> {
     Some(png.into_inner())
 }
 
-/// The 256-pixel picture in Yapfast's icon file, which is stored as a PNG:
+/// The 256-pixel picture in Icebreak's icon file, which is stored as a PNG:
 /// the icon Windows shows on its notifications.
 #[cfg(any(windows, test))]
 pub fn notification_png() -> Option<&'static [u8]> {
-    const ICON: &[u8] = include_bytes!("../assets/icons/app/yapfast.ico");
+    const ICON: &[u8] = include_bytes!("../assets/icons/app/icebreak.ico");
     let count = u16::from_le_bytes(ICON.get(4..6)?.try_into().ok()?);
     (0..usize::from(count)).find_map(|index| {
         let entry = ICON.get(6 + index * 16..)?.get(..16)?;
@@ -113,7 +113,7 @@ pub fn prepare(path: &Path) -> Result<Vec<u8>, String> {
 
 /// Replaces the saved copy only once the new file is complete.
 pub fn save(root: &Path, target: IconTarget, png: &[u8]) -> Result<(), String> {
-    let save = "Could not save the icon in Yapfast’s data folder.";
+    let save = "Could not save the icon in Icebreak’s data folder.";
     std::fs::create_dir_all(root).map_err(|_| save)?;
     let mut file = tempfile::NamedTempFile::new_in(root).map_err(|_| save)?;
     file.write_all(png).map_err(|_| save)?;

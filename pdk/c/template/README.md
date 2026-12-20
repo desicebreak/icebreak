@@ -10,7 +10,7 @@ but `clang`.
 
 | File | What it is for |
 | --- | --- |
-| `yapfast-plugin.json` | The manifest: the plugin's id, version, permissions and the command the composer lists |
+| `icebreak-plugin.json` | The manifest: the plugin's id, version, permissions and the command the composer lists |
 | `plugin.c` | The five handlers, all of them stubs but the command; delete the ones you don't need and the PDK's defaults take over |
 | `build.sh` / `build.cmd` | The build, for a Unix shell and for Windows: makes `plugin.wasm`, which is what the manifest names |
 | `plugin.wasm` | Not here yet: the build makes it |
@@ -22,7 +22,7 @@ cd pdk/c/template && sh build.sh    # writes plugin.wasm beside the manifest
 ```
 
 That is plain `clang` with `--target=wasm32-unknown-unknown -nostdlib`, linking
-this plugin with `yapfast.c`, `json.c` and `freestanding.c` from the folder
+this plugin with `icebreak.c`, `json.c` and `freestanding.c` from the folder
 above. No SDK, no WASI, nothing to install.
 
 On Windows, `build.cmd` is the same build with `clang` from LLVM on `PATH`.

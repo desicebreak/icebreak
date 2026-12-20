@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Yapfast's translations: finds the interface's texts, keeps each language's
+"""Icebreak's translations: finds the interface's texts, keeps each language's
 `.po` file in step with them, and checks the files.
 
-  scripts/i18n extract        write assets/translations/yapfast-ui.pot from the code
+  scripts/i18n extract        write assets/translations/icebreak-ui.pot from the code
   scripts/i18n update [LANG]  add new texts to each language's file (or LANG's),
                               drop the ones the code no longer has
   scripts/i18n check          what is translated, and what is wrong in it
@@ -18,11 +18,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TRANSLATIONS = ROOT / "assets" / "translations"
-POT = TRANSLATIONS / "yapfast-ui.pot"
-DOMAIN = "yapfast-ui"
+POT = TRANSLATIONS / "icebreak-ui.pot"
+DOMAIN = "icebreak-ui"
 
 # The forms of each language's counted texts: Plural-Forms of its file, and how
-# many forms it has. Must match `Plural::index` in crates/yapfast-core/src/i18n.rs.
+# many forms it has. Must match `Plural::index` in crates/icebreak-core/src/i18n.rs.
 PLURALS = {
     "single": ("nplurals=1; plural=0;", 1),
     "one-other": ("nplurals=2; plural=(n != 1);", 2),
@@ -94,7 +94,7 @@ RUST_CALLS = [
     (re.compile(r"\btrn_in\(\s*[^,()]+(?:\([^()]*\))?\s*,\s*" + LITERAL + r"\s*,\s*" + LITERAL), lambda m: (None, m[1], m[2])),
     (re.compile(r"\btr_ctx\(\s*" + LITERAL + r"\s*,\s*" + LITERAL + r"\s*,?\s*\)"), lambda m: (m[1], m[2], None)),
 ]
-# A text said through a helper of crates/yapfast-core/src/clock.rs.
+# A text said through a helper of crates/icebreak-core/src/clock.rs.
 CLOCK_SAYS = re.compile(r"\b(?:say|phrase\([^,()]+(?:\([^()]*\))?,\s*)\(?\s*" + LITERAL)
 CTX_IN = re.compile(r"\btr_ctx_in\(")
 
@@ -248,7 +248,7 @@ def header_for(code, plural_key):
     plural, _ = PLURALS[plural_key]
     return (
         'msgid ""\nmsgstr ""\n'
-        f'"Project-Id-Version: yapfast\\n"\n'
+        f'"Project-Id-Version: icebreak\\n"\n'
         f'"Language: {code}\\n"\n'
         '"MIME-Version: 1.0\\n"\n'
         '"Content-Type: text/plain; charset=UTF-8\\n"\n'

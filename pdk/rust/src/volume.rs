@@ -1,5 +1,5 @@
 //! How loud each person sounds in calls, and their stream's sound, on
-//! Yapfast's own volume slider's scale: 0 to 400 percent, 100 as they come.
+//! Icebreak's own volume slider's scale: 0 to 400 percent, 100 as they come.
 //! Setting needs `voice.control`, reading `voice.read`. The camera and the
 //! screen share are here too: turning the camera on needs `voice.camera`,
 //! sharing a screen or a window `voice.screen` (a camera `voice.camera`), each

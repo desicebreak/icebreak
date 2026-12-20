@@ -55,13 +55,13 @@ It has four tabs at the top:
   ([below](#a-plugins-own-page)); and **Details**, its page: its settings, drawn
   from its manifest's `settings` ([below](#a-plugins-own-settings)), what it can
   do and the hosts it may reach, each with Revoke, the changes it makes to
-  Yapfast's look with the switch that turns them off
+  Icebreak's look with the switch that turns them off
   ([interface](interface.md#in-the-window)), its source, commit and license,
   Restart, Update and Roll back, its recent log lines, its devtools while they
   are on ([below](#devtools)), and Uninstall, which asks whether to delete its
   data too. Below the rows, the memory the plugins use while the helper runs.
 - **Add from URL**: a git repository's address and *Find plugin*. Progress and
-  errors are said plainly, as *That repository has no yapfast-plugin.toml.*
+  errors are said plainly, as *That repository has no icebreak-plugin.toml.*
 - **Advanced**: local plugin installation, development folders, the memory
   budget and idle eviction, and **Skip the review for plugins that ask for
   nothing risky** (off; `plugin_skip_review`): a marketplace plugin that asks
@@ -169,7 +169,7 @@ store's `lock.toml` is what remembers that the person turned it on.
 
 A manifest's `settings` array declares a plugin's settings, which its page
 draws as a form.
-[`plugins/settings.rs`](../../crates/yapfast-plugins/src/settings.rs)
+[`plugins/settings.rs`](../../crates/icebreak-plugins/src/settings.rs)
 checks it as the manifest is read, into a `Schema`: a setting that can't be
 used refuses the whole manifest, with the reason, as
 `setting "mode": option "x" is there twice`. The plugin's page and its own
@@ -220,7 +220,7 @@ match; an empty value always may be, so a list's new row can start empty.
 It runs in the `regex` crate, in time linear in the text, whatever the
 pattern. A plugin has at most 64 settings.
 
-A picker holds Yapfast's ids: a person's Discord id, a channel's room id
+A picker holds Icebreak's ids: a person's Discord id, a channel's room id
 (`discord:<server>:<channel>`), a server's (`discord:<server>`), a role as
 `discord:<server>:<role>`; one picked is a string (empty for none), and
 `multiple` makes it an array of up to 256. A list's field may be a `color` or
@@ -244,7 +244,7 @@ it a widget tree, the form shows *The plugin draws this while it runs.*
 values as an object by key, a list as an array of objects, which is what
 `settings.toml` holds and `settings.get` will give the plugin. Each plugin's
 values are kept in `data/<id>/settings.toml` under the plugins' folder,
-`<data>/plugins`, where `<data>` is Yapfast's data folder or `--data-dir`.
+`<data>/plugins`, where `<data>` is Icebreak's data folder or `--data-dir`.
 
 `settings::load` reads one plugin's file, of up to 1 MiB, and keeps each
 value the schema takes: a key it doesn't have, a value it refuses, a row of
@@ -291,7 +291,7 @@ restarts, and nothing is kept for an instance that isn't running: the next one
 reads the values with `settings.get`, which answers what the person set.
 Uninstalling with *delete its data* removes the file with the plugin's storage.
 
-In the [window](../../crates/yapfast-rune/src/view/settings/plugins/detail.rs),
+In the [window](../../crates/icebreak-rune/src/view/settings/plugins/detail.rs),
 a plugin's form draws its settings and widget settings. A list, a pick and a
 heading show *Managed via plugin* in place of a field. A
 refused value stays in the field with the reason below it, and the plugin keeps
@@ -318,7 +318,7 @@ cells. Opening it tells the plugin, as an `Input::Widget` on that slot whose id 
 `#opened` (no cell's id can start with `#`), which wakes it to draw; until it has
 drawn the page shows its `settings` form instead, saying so.
 
-The values are Yapfast's, not the plugin's: **a cell whose id is one of its
+The values are Icebreak's, not the plugin's: **a cell whose id is one of its
 settings' keys is that setting.** It shows the saved value (`Local::bound`), and
 using it changes the setting exactly as the form does (`Request::Setting`), so
 it is checked, kept in `settings.toml`, refused with the reason under the page,
@@ -344,7 +344,7 @@ Every plugin's row on the Installed tab says what it costs now, once it has run
 this session: its share of one processor core over the last ten seconds and the
 memory its instance holds (*0.4% processor · 3.3 MiB*). **Sort by** beside the
 count orders each group (on, then off) by name, by processor time in the last
-ten seconds, by memory, or by processor time since Yapfast started, the most
+ten seconds, by memory, or by processor time since Icebreak started, the most
 first; the choice is kept in `layout.toml` (`plugin_sort`). A plugin over either
 mark is **HEAVY** on its row, in the warning tone, with what it took, and the
 count says how many are ("12 installed · 1 heavy"). The marks are the Advanced
@@ -353,17 +353,17 @@ steps or *Never* (`plugin_heavy_cpu`, `plugin_heavy_memory`). Nothing is capped
 by them: a heavy plugin runs as it did, and the person decides.
 
 A plugin's page has *Usage*: the last ten seconds (processor time, the share of
-a core and the calls into its code), the same since Yapfast started, its memory
+a core and the calls into its code), the same since Icebreak started, its memory
 now against its cap and the most it held at once. The tab and the page are read
 again each second while they show.
 
 The numbers are the helper's
-([`usage.rs`](../../crates/yapfast-plugins/src/usage.rs) keeps them in the
+([`usage.rs`](../../crates/icebreak-plugins/src/usage.rs) keeps them in the
 parent). It reads the worker thread's own clock around every call into a plugin
 (`CLOCK_THREAD_CPUTIME_ID` on Linux, the wall clock elsewhere) and counts the
 call, which is two clock reads and an add. The memory is counted where wasmtime
 makes it: on Linux the helper hands wasmtime the code that makes every linear
-memory ([`runtime/memory.rs`](../../crates/yapfast-plugin-host/src/runtime/memory.rs)),
+memory ([`runtime/memory.rs`](../../crates/icebreak-plugin-host/src/runtime/memory.rs)),
 one address-space reservation each that opens as the guest grows, and each
 keeps a counter that belongs to its plugin, so a plugin's size is one atomic
 read and growing is one atomic add. Elsewhere wasmtime makes its own memories
@@ -395,7 +395,7 @@ plugin that sends to a channel it's off in still sends, as the person allowed.
 
 The choice is kept in `plugins/scopes.json` beside the lock file, one entry
 per plugin that isn't everywhere
-([`scopes.rs`](../../crates/yapfast-plugins/src/scopes.rs)): `only` says what
+([`scopes.rs`](../../crates/icebreak-plugins/src/scopes.rs)): `only` says what
 happens in a place the lists don't name, and the lists are the exceptions, so a
 server joined later follows `only`. Switching *Servers you join later* keeps
 every listed place as it is. A file this build can't read is left alone and
@@ -406,18 +406,18 @@ plugins off differ, when the window's plugin changes are built again.
 
 ## Discord's rate limits
 
-Every Discord request Yapfast makes for a plugin (a call it made, and what that
+Every Discord request Icebreak makes for a plugin (a call it made, and what that
 call starts) is counted against the plugin
-([`rates.rs`](../../crates/yapfast-plugins/src/rates.rs)): the bridge marks the
+([`rates.rs`](../../crates/icebreak-plugins/src/rates.rs)): the bridge marks the
 command (`DiscordCommand::ForPlugin`), and the Discord client carries it out
 with a copy of the account's API that shares its login and its limits and tells
-the plugin how each request met them: how long Yapfast held it to stay inside a
+the plugin how each request met them: how long Icebreak held it to stay inside a
 limit, what Discord said is left of the route's bucket, and whether Discord
-refused it as too many (`yapfast_discord::limits::RateNote`).
+refused it as too many (`icebreak_discord::limits::RateNote`).
 
 When a route of a plugin's has a fifth of its bucket left or less, runs out,
 has a request held, or is refused, a strip over the conversation says so, as
-Yapfast's other notices do, its mark in the warning tone (*A plugin is close to
+Icebreak's other notices do, its mark in the warning tone (*A plugin is close to
 Discord's rate limit*, *reached*, *Discord refused a plugin's requests*): the
 plugin, the route with its channel or server by name, how many requests it made
 on it in the last minute, and **Open its page**. It says so again for the same
@@ -433,7 +433,7 @@ session's and isn't counted.
 
 ## Naming the plugin
 
-What a plugin draws looks as Yapfast's own does: no caption over it. Each
+What a plugin draws looks as Icebreak's own does: no caption over it. Each
 surface names its plugin on hover instead ([the interface](interface.md#slots)).
 Settings → Plugins → Advanced → Look has **Name the plugin over what it draws**,
 off until turned on and kept in `layout.toml` (`plugin_credits`): on, a small
@@ -459,10 +459,10 @@ shows, under *Devtools*:
   kinds and its named part, and whether it waits because the slot is full;
 - **Calls**: each host call with its time, method, the bytes sent and answered,
   how long the answer took and whether it was `ok`, `denied`, `error` or
-  `pending`, and what Yapfast handed it (events, clicks, decorations, hooks)
+  `pending`, and what Icebreak handed it (events, clicks, decorations, hooks)
   with their size, the newest first.
 
-[`devtools.rs`](../../crates/yapfast-plugins/src/devtools.rs) keeps them: the
+[`devtools.rs`](../../crates/icebreak-plugins/src/devtools.rs) keeps them: the
 last 200 records a plugin, from the bridge as a call arrives and is answered and
 as a request is written to the helper. Nothing is recorded while the devtools are
 off, which costs one atomic load per call, and turning them off forgets
@@ -474,17 +474,17 @@ clock elsewhere) and reports each plugin's total at most once a second
 
 ## Where it lives
 
-`crates/yapfast-plugins/src/page.rs` holds what the page shows, `View`,
+`crates/icebreak-plugins/src/page.rs` holds what the page shows, `View`,
 what it asks for, `Request`, and the plain words for capabilities, statuses
-and fetch errors. `crates/yapfast-rune/src/view/settings/plugins/` draws the
+and fetch errors. `crates/icebreak-rune/src/view/settings/plugins/` draws the
 page from a `View` and turns the page's buttons into requests, which the
 window sends to the application (`Client::plugins_page_request`); the window
 keeps a fresh `View` whenever one moves, which redraws the page if it's open.
 
-The `View` itself is built in `crates/yapfast-plugins/src/view.rs` from the
+The `View` itself is built in `crates/icebreak-plugins/src/view.rs` from the
 registry, the store's lock file and the grant file: a copy, taken when the page
 draws, so a page that is closed holds nothing and holds no lock while it is
-open. `crates/yapfast-core/src/application/plugins/page.rs` answers the page's requests: each request
+open. `crates/icebreak-core/src/application/plugins/page.rs` answers the page's requests: each request
 is an `application::Action`, `Effect::Plugin` carries a status back to it, and
 `Effect::Plugin(Effect::Page)` redraws it once the runtime has applied a change.
 
@@ -500,11 +500,11 @@ empties the page's models. The catalog is asked for when Marketplace shows.
 ## Tests
 
 `cargo test --profile fast --features plugins plugin_settings` runs the page's
-tests, `cargo test --profile fast -p yapfast-core --features plugins page`
-the wording's, `-p yapfast-core --features plugins plugins::settings` the
+tests, `cargo test --profile fast -p icebreak-core --features plugins page`
+the wording's, `-p icebreak-core --features plugins plugins::settings` the
 settings schema's, values' and store's, and `... tweaks` the setting
 points'. `scripts/check` runs all of them: the default build has the `plugins`
-feature, and its plugin steps run Clippy and the tests on `yapfast-core` with the
+feature, and its plugin steps run Clippy and the tests on `icebreak-core` with the
 feature named.
 
 ## Safe mode
@@ -530,15 +530,15 @@ At the next start, an unlocked record means a run didn't close properly
 (a panic, a kill or a hang the person gave up on). A locked record belongs
 to another window on the same folder and is left alone.
 
-The next start then asks over the conversation, as Yapfast's own notices are
-drawn: *Yapfast didn't close properly.*, what the evidence says (*The last
+The next start then asks over the conversation, as Icebreak's own notices are
+drawn: *Icebreak didn't close properly.*, what the evidence says (*The last
 plugin you turned on was Clear URLs.*, *It stopped responding for 9 s while it
 handled Clear URLs.*), how to start once with no plugin (`--no-plugins`), and
 **Turn Clear URLs off**, **Turn all plugins off** and **Keep them**. A plugin is
 named only on evidence, strongest first: a hang or a panic while handling it,
 then the last one changed in that run that was still on, then the last one the
 helper reported failing. While one is named, the plugins that were on stay off
-until the person answers, so a plugin that crashes Yapfast as it starts can't
+until the person answers, so a plugin that crashes Icebreak as it starts can't
 do it again before the question is read. With no evidence and plugins on, they
 run as usual and the question offers them all off. With no plugin on, nothing
 is asked. The question waits in the lock file (`safe_mode.crash`) until it is
@@ -548,7 +548,7 @@ this.
 ## Plugin settings in Settings' search
 
 The search at the top of Settings' column finds the installed plugins'
-settings as well as Yapfast's sections: every word typed must be in a
+settings as well as Icebreak's sections: every word typed must be in a
 setting's label or description, ignoring case. Each plugin's results are listed
 under its name as their section, the plugins that are on first; a plugin that
 is off is listed in the faint ink with *off* after its name, since its settings

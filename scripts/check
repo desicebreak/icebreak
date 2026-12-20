@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Formatting, doc links, Clippy, tests and a smoke run of the default build,
-# the window with Discord and plugins. Also check yapfast-core with just the
+# the window with Discord and plugins. Also check icebreak-core with just the
 # features that plugins require. --matrix adds the builds with Matrix.
 # Usage: scripts/check [--fast] [--matrix]
 # --fast builds with the `fast` profile, which local work uses. Each step
@@ -65,9 +65,9 @@ run test cargo test --locked "${profile[@]}" --workspace
 run build cargo build --locked "${profile[@]}" --workspace
 
 # The binary the build step made: `cargo run` would resolve the dependencies'
-# features for yapfast alone, not the workspace, and compile it again.
+# features for icebreak alone, not the workspace, and compile it again.
 if [[ "$(cat "$logs/build.rc")" == 0 ]]; then
-  run smoke "target/$profile_dir/yapfast" --smoke-test
+  run smoke "target/$profile_dir/icebreak" --smoke-test
 else
   echo "=== smoke: skipped, as the build failed"
 fi
@@ -76,8 +76,8 @@ fi
 # includes Discord. The workspace tests above also build and run the real
 # helper, so this configuration only needs to compile the tests. The Matrix
 # and headless combinations below cover builds with plugins switched off.
-run clippy-plugins "${clippy[@]}" -p yapfast-core --no-default-features --features plugins -- -D warnings
-run test-plugins cargo test --locked "${profile[@]}" -p yapfast-core --no-default-features --features plugins --no-run
+run clippy-plugins "${clippy[@]}" -p icebreak-core --no-default-features --features plugins -- -D warnings
+run test-plugins cargo test --locked "${profile[@]}" -p icebreak-core --no-default-features --features plugins --no-run
 steps+=(clippy-plugins test-plugins)
 
 # The builds with Matrix: Matrix beside Discord in the window, with its
@@ -87,14 +87,14 @@ steps+=(clippy-plugins test-plugins)
 # after the steps above, not beside them: two compiles at once ran the
 # machine out of memory.
 if [[ $matrix ]]; then
-  full=(--workspace --features yapfast/matrix,yapfast-core/matrix)
+  full=(--workspace --features icebreak/matrix,icebreak-core/matrix)
   run clippy-matrix "${clippy[@]}" "${full[@]}" -- -D warnings
   run test-matrix cargo test --locked "${profile[@]}" "${full[@]}"
   export CARGO_TARGET_DIR=target/check-combinations
-  run clippy-matrix-only "${clippy[@]}" -p yapfast -p yapfast-core \
-    --no-default-features --features yapfast/matrix,yapfast-core/matrix -- -D warnings
-  run clippy-headless "${clippy[@]}" -p yapfast --no-default-features --features matrix,discord -- -D warnings
-  run smoke-headless cargo run --locked -p yapfast "${profile[@]}" --no-default-features --features matrix,discord -- --smoke-test
+  run clippy-matrix-only "${clippy[@]}" -p icebreak -p icebreak-core \
+    --no-default-features --features icebreak/matrix,icebreak-core/matrix -- -D warnings
+  run clippy-headless "${clippy[@]}" -p icebreak --no-default-features --features matrix,discord -- -D warnings
+  run smoke-headless cargo run --locked -p icebreak "${profile[@]}" --no-default-features --features matrix,discord -- --smoke-test
   steps+=(clippy-matrix test-matrix clippy-matrix-only clippy-headless smoke-headless)
 fi
 

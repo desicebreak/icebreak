@@ -1,5 +1,5 @@
 name: Performance
-description: Tell us when Yapfast feels slow or uses too much CPU, GPU, RAM, Network.
+description: Tell us when Icebreak feels slow or uses too much CPU, GPU, RAM, Network.
 title: "[Performance]: "
 labels: ["bug"]
 body:
@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         > [!TIP]
-        > If you can, compare resource usage while Yapfast is idle and while the problem is happening.
+        > If you can, compare resource usage while Icebreak is idle and while the problem is happening.
 
         > [!CAUTION]
         > Check logs and screenshots for tokens, email addresses, and private messages before attaching them.
@@ -29,7 +29,7 @@ body:
     id: setup
     attributes:
       label: System and installation
-      description: Share your OS, CPU, GPU, RAM, and Yapfast version. You can copy the version from **Settings → About → Copy version** or run `yapfast --version`.
+      description: Share your OS, CPU, GPU, RAM, and Icebreak version. You can copy the version from **Settings → About → Copy version** or run `icebreak --version`.
   - type: textarea
     id: measurements
     attributes:

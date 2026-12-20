@@ -29,7 +29,7 @@ As in Discord's client, a new reference goes at the top level after every entry
 (categories and their channels included), adding one shows Favorites on the rail
 again if they were hidden, and adding stops at Discord's limits: three channels
 and DMs without Nitro (Nitro Basic too), and 200 entries in all, categories
-included. Saved references Yapfast can't see count against them, where Discord's
+included. Saved references Icebreak can't see count against them, where Discord's
 client would drop those first. The service serializes local edits,
 GETs `/users/@me/settings-proto/1`, and PATCHes only the complete Favorites field.
 It preserves the other entries, categories, unknown fields and mute. Malformed settings abort the write. A fresh GET reconciles the result;

@@ -1,8 +1,8 @@
-# yapfast-pdk
+# icebreak-pdk
 
-Write Yapfast plugins in Rust, compiled to WebAssembly.
+Write Icebreak plugins in Rust, compiled to WebAssembly.
 
-A Yapfast plugin is a WebAssembly module. Yapfast runs it inside a small helper
+An Icebreak plugin is a WebAssembly module. Icebreak runs it inside a small helper
 process of its own, so a plugin that is idle costs nothing, and a plugin that
 misbehaves costs its process and not the app. The module exports one function
 per kind of call and imports two host functions; everything that crosses is
@@ -10,7 +10,7 @@ JSON. This crate writes both ends of that for you: the exports are generated
 from a trait, the host functions are typed, and no plugin writes JSON by hand.
 
 ```rust
-use yapfast_pdk::prelude::*;
+use icebreak_pdk::prelude::*;
 
 #[derive(Default)]
 struct Shout;
@@ -22,12 +22,12 @@ impl Plugin for Shout {
     }
 }
 
-yapfast_plugin!(Shout);
+icebreak_plugin!(Shout);
 ```
 
 ## A plugin is two files
 
-`yapfast-plugin.json`, written by hand, and `plugin.wasm`, made by `cargo
+`icebreak-plugin.json`, written by hand, and `plugin.wasm`, made by `cargo
 build`. The manifest names the module beside it and says what the person is
 asked to allow:
 
@@ -57,7 +57,7 @@ to; a host reached over HTTPS is named under `permissions.network` as well.
 
 ## Writing a plugin
 
-Generate a standalone project from the Yapfast checkout. It includes this
+Generate a standalone project from the Icebreak checkout. It includes this
 crate and uses it as a path dependency.
 
 ```sh
@@ -73,11 +73,11 @@ A plugin is one type with a handler per kind of call, all of them optional:
 | `activate` | The instance was created, first thing, and after every eviction |
 | `deactivate` | The instance is about to be dropped; it may hand a string to the next `activate` |
 | `answered` | Answers to calls the plugin left pending arrived, before that call's events |
-| `event` | Something happened in Yapfast: a message, a reaction, a room was opened |
+| `event` | Something happened in Icebreak: a message, a reaction, a room was opened |
 | `hook` | A message, an edit, a typing indicator, an upload or an activity is about to go out |
 | `command` | Someone typed one of the plugin's commands |
 
-`yapfast_plugin!(Type)` generates the five exports the helper calls. Handlers
+`icebreak_plugin!(Type)` generates the five exports the helper calls. Handlers
 nobody implements are no-ops, so a plugin that only adds a command is the
 command.
 
@@ -87,7 +87,7 @@ each and return a typed answer, or an error with a reason a person can read.
 
 ## The instance may vanish
 
-A plugin's instance is a cache and nothing else. Yapfast drops idle instances
+A plugin's instance is a cache and nothing else. Icebreak drops idle instances
 to give memory back, so an instance may disappear between any two calls, and
 `activate` is the only notice a plugin gets that it did. Fields are gone when
 that happens; anything that must be there next time goes in `storage`, which
@@ -123,7 +123,7 @@ worth running on the module you ship.
 
 ## What this crate is not
 
-It is not Yapfast. The plugin ABI is defined by Yapfast, and the wire types in
+It is not Icebreak. The plugin ABI is defined by Icebreak, and the wire types in
 `src/wire.rs` are this crate's copy of it, so a plugin depends on the PDK alone
 and not on the app. A copy that drifts is a bug in the PDK: the shapes are
 byte-compatible with the app's, field for field. The ABI version in a manifest

@@ -72,9 +72,9 @@ Recording takes the keys pressed together, up to four, and ends once they're
 all up again; Escape, pressed first, stops without changing anything.
 While anything records, keybinds don't fire, so pressing a toggle's keys to
 record them doesn't toggle it; ones held already go on until their keys come
-up. `crates/yapfast-rune/src/view/settings/keybinds.rs` has the page, and
-`crates/yapfast-rune/src/keybinds/` records the keys with the core's
-`Recorder` (`yapfast_core::keybinds`) and starts the watcher, which is the
+up. `crates/icebreak-rune/src/view/settings/keybinds.rs` has the page, and
+`crates/icebreak-rune/src/keybinds/` records the keys with the core's
+`Recorder` (`icebreak_core::keybinds`) and starts the watcher, which is the
 root crate's (`src/keybinds/`; [rune.md](client/rune.md)). Recording takes
 keys only: no mouse buttons, though a bound Mouse 4 or 5 is heard.
 
@@ -82,7 +82,7 @@ A plugin with the `keybinds` capability adds its own actions to the list,
 each as *Plugin name: label* after Discord's ([its manifest](plugins/manifest.md#keybinds-and-sounds)).
 Choosing one and recording keys binds them; keys another keybind or push to
 talk already uses are refused, with a note saying so, so a plugin never takes a
-key Yapfast uses. A press tells the plugin that its action ran and nothing
+key Icebreak uses. A press tells the plugin that its action ran and nothing
 about the keys; a binding whose plugin is off or gone does nothing and says so.
 Keys a manifest suggests (`keybinds[].default`) are bound once, when the plugin
 is first on, as a keybind of the page's own; `plugin_keybind_defaults` in
@@ -123,7 +123,7 @@ others are removed; the Voice page's is `push-to-talk`, as before.
 
 What a keybind is (its keys, its action, what `layout.toml` keeps, the
 recorder and the notes on where keybinds work) is the core's
-(`yapfast_core::keybinds`), which both clients read. `src/keybinds/matcher.rs`
+(`icebreak_core::keybinds`), which both clients read. `src/keybinds/matcher.rs`
 turns key events into keybinds on whichever thread hears
 them, looking through the few keys bound; it allocates only when the
 keybinds change. It is plain state with no system behind it, which its tests
@@ -144,7 +144,7 @@ gives way, two holders, and keys let go.
 - Losing the keys, as when the window loses the focus or the X server goes,
   lets everything go.
 
-Push to talk and push to mute set `yapfast_core::push_to_talk`'s atomics
+Push to talk and push to mute set `icebreak_core::push_to_talk`'s atomics
 from that thread, so the microphone never waits on the window. Toggles go to
 the window's event loop and run as its mute and deafen buttons do, sounds
 included; Toggle VAD changes the Voice page's input mode.
@@ -160,7 +160,7 @@ Windows workaround.
 | Wayland | `ashpd` | The xdg-desktop-portal GlobalShortcuts portal: one session binds a shortcut for each keybind, described by its action and offering its keys as the preferred trigger in the shortcuts specification's words (`CTRL+SHIFT+m`), and runs it from Activated to Deactivated. The desktop matches the keys, may ask to allow each shortcut or give it others, and the page says what it gave each. KDE Plasma, Hyprland and GNOME from 48 have the portal | What the desktop lets a shortcut be | Against a stand-in portal on a private bus (`the_portal_binds_the_keybinds_and_runs_them`); not on a real desktop |
 | X11 | `x11rb` | XInput 2's raw key and button events on the root window, which come whatever window has the focus and leave the keys to it. The keys' mask is selected only when a keybind uses a key, the buttons' only when one uses a mouse button | Every key, Mouse 4 and 5 (buttons 8 and 9) | Under Xvfb, with xdotool typing and clicking (`x11_hears_the_keys_whatever_has_the_focus`) |
 | Windows | `handy-keys` | Its low-level keyboard hook, and mouse hook for the side buttons, on a thread of their own; they see releases, unlike `RegisterHotKey`, and pass every event on | Keys the crate names, Mouse 4 and 5 | Type-checked for `x86_64-pc-windows-msvc`; key mapping in unit tests; not run on Windows |
-| macOS | `handy-keys` | Its event tap, which needs Accessibility to be allowed to Yapfast in System Settings, under Privacy & Security; the page says so when it isn't | Keys the crate names, Mouse 4 and 5 | Type-checked for `x86_64-apple-darwin`; key mapping in unit tests; not run on macOS |
+| macOS | `handy-keys` | Its event tap, which needs Accessibility to be allowed to Icebreak in System Settings, under Privacy & Security; the page says so when it isn't | Keys the crate names, Mouse 4 and 5 | Type-checked for `x86_64-apple-darwin`; key mapping in unit tests; not run on macOS |
 
 Rune's own global shortcuts weren't used: they hold a modifier and one key,
 grab the key from other apps on X11 and Windows, take no mouse buttons, and
@@ -175,14 +175,14 @@ The crate puts its hooks back if the system drops them and reads the
 modifiers it holds, so a Shift let go while a hook was away doesn't stay held;
 the matcher lets go of a modifier the crate no longer reports held.
 
-If the hooks stop, the keys are let go, the page says "Yapfast lost the keys
+If the hooks stop, the keys are let go, the page says "Icebreak lost the keys
 of other apps", and the window's own keys stand in.
 
-The hooks heard nothing while Yapfast's own window had the focus, in every
+The hooks heard nothing while Icebreak's own window had the focus, in every
 release up to 0.4.1 (issue #249): keybinds worked with another app in front
-and stopped as Yapfast came to the front. The window registers the process for
+and stopped as Icebreak came to the front. The window registers the process for
 raw keyboard and mouse input as its event loop starts, for device events
-Yapfast never reads, and Windows calls no low-level hook of a process
+Icebreak never reads, and Windows calls no low-level hook of a process
 registered so while one of its windows has the focus. So the hook's start
 removes that registration (`RIDEV_REMOVE`, in `src/keybinds/raw_input.rs`),
 and logs it. This comes from other programs' reports of the same symptom, not
@@ -191,7 +191,7 @@ hook's thread, as they once did.
 
 Where none of these works, as on a wlroots desktop such as Sway, which has no
 GlobalShortcuts, the window's own key events stand in (`window_key`), so
-keybinds work while Yapfast is in front, and settings say so, as Discord's
+keybinds work while Icebreak is in front, and settings say so, as Discord's
 browser client does. The watcher runs while any keybind is set, in calls or
 not, and with the window closed to the tray: a thread blocked on the X server
 or on the hooks' events, or the portal's task on the network runtime. Changing

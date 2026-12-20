@@ -1,4 +1,4 @@
-//! Log lines a person can read in Yapfast's plugin page.
+//! Log lines a person can read in Icebreak's plugin page.
 //!
 //! A plugin's WebAssembly has no stdout worth reading, so a line is a host call
 //! like any other: it lands in the plugin's own ring buffer, the person can see

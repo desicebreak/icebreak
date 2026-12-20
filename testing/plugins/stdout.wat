@@ -1,5 +1,5 @@
 ;; A plugin that writes to its standard output. The helper's own stdout is the
-;; frame stream to Yapfast, so a guest's write reaching it would corrupt every
+;; frame stream to Icebreak, so a guest's write reaching it would corrupt every
 ;; frame after it (PLAN.md 14: "guest stdout can't reach the pipe"). It asks
 ;; for WASI, the only way a guest has a stdout at all, and on every event calls
 ;; `fd_write(1, ...)` with "hello\n"; the end-to-end test checks that the next
