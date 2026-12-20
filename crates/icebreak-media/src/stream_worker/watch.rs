@@ -1,14 +1,12 @@
-use std::path::PathBuf;
-
-use super::{gpu_watch::GpuWatch, *};
+use super::{gpu_watch::GpuWatch, types::GpuTarget, *};
 
 /// What a watched stream shows, and where it decodes.
 pub(super) struct Shows {
     /// The largest picture the frames file takes.
     pub(super) bounds: (u32, u32),
-    /// The render node to decode on in hardware, when the window handed
-    /// the worker its socket for GPU pictures.
-    pub(super) gpu: Option<PathBuf>,
+    /// The GPU to decode on in hardware, when the window handed the
+    /// worker its socket for GPU pictures.
+    pub(super) gpu: Option<GpuTarget>,
     /// No video at all: the window draws on the CPU.
     pub(super) sound_only: bool,
 }
@@ -27,7 +25,7 @@ pub(super) fn watch(
 ) -> Result<()> {
     let (max_width, max_height) = shows.bounds;
     let mut gpu = match shows.gpu {
-        Some(node) if !shows.sound_only => GpuWatch::open(&node),
+        Some(target) if !shows.sound_only => GpuWatch::open(&target),
         _ => None,
     };
     let decodes = match &gpu {

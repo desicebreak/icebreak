@@ -43,11 +43,11 @@ pub enum Job {
         /// How loud its sound plays; see [`icebreak_audio::volume`].
         #[serde(default = "as_it_comes")]
         volume: f32,
-        /// The render node to decode on in hardware, sending each picture
-        /// as a DMA-BUF over the socket the window handed the worker; none
+        /// The GPU to decode on in hardware, sending each picture as a
+        /// DMA-BUF over the socket the window handed the worker; none
         /// decodes on the CPU into the frames file.
         #[serde(default)]
-        gpu: Option<PathBuf>,
+        gpu: Option<GpuTarget>,
         /// Only the sound: the window draws on the CPU, which shows no
         /// video.
         #[serde(default)]
@@ -101,6 +101,17 @@ impl Job {
             | Self::Glance { width, height, .. } => (width, height),
         }
     }
+}
+
+/// The GPU the window draws on, for a watched stream to decode on.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GpuTarget {
+    /// Its render node, such as `/dev/dri/renderD128`.
+    pub node: PathBuf,
+    /// The `(fourcc, modifier)` pairs the window imports; the GPU's
+    /// pictures go to it only in one of these. Empty when it didn't say.
+    #[serde(default)]
+    pub importable: Vec<(u32, u64)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

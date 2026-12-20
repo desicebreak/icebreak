@@ -2,7 +2,7 @@
 //! sent to the window as a DMA-BUF over the socket it handed the worker.
 //! See docs/client/video.md.
 
-use std::path::Path;
+use super::types::GpuTarget;
 
 use icebreak_media_hw::{
     Capabilities, Direction, GpuFrame, HwDecoder, VideoCodec,
@@ -28,15 +28,17 @@ pub(super) struct GpuWatch {
 }
 
 impl GpuWatch {
-    /// Decodes on the GPU at `node` if the window handed this worker its
-    /// socket and the GPU decodes H264 there, or one of the codecs above.
-    pub(super) fn open(node: &Path) -> Option<Self> {
-        Self::sending(RenderNode::at(node), FrameSender::from_env()?)
+    /// Decodes on the GPU `target` names if the window handed this worker
+    /// its socket, the GPU decodes one of the codecs above, and the window
+    /// imports its pictures.
+    pub(super) fn open(target: &GpuTarget) -> Option<Self> {
+        let node = RenderNode::at(&target.node);
+        Self::sending(node, &target.importable, FrameSender::from_env()?)
     }
 
     /// As [`Self::open`], sending pictures with `sender`.
-    fn sending(node: RenderNode, sender: FrameSender) -> Option<Self> {
-        let capabilities = icebreak_media_hw::probe(&node);
+    fn sending(node: RenderNode, importable: &[(u32, u64)], sender: FrameSender) -> Option<Self> {
+        let capabilities = icebreak_media_hw::probe(&node, importable);
         let decodes = capabilities.codecs(Direction::Decode);
         tracing::info!(gpu = capabilities.gpu, ?decodes, "the GPU's video decoders");
         CODECS
@@ -160,7 +162,10 @@ mod tests {
     /// names. Passes untested on a machine without one.
     #[test]
     fn watched_frames_reach_the_window_as_dmabufs() {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testing/fixtures/stream-h264.h264");
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../testing/fixtures/stream-h264.h264"
+        );
         let file = std::fs::read(path).unwrap();
         // Access units, split before each delimiter NAL unit.
         let starts: Vec<_> = file
@@ -170,14 +175,17 @@ mod tests {
             .map(|(at, _)| at)
             .chain([file.len()])
             .collect();
-        let units: Vec<_> = starts.windows(2).map(|pair| &file[pair[0]..pair[1]]).collect();
+        let units: Vec<_> = starts
+            .windows(2)
+            .map(|pair| &file[pair[0]..pair[1]])
+            .collect();
         let named = std::env::var("LIBVA_DRIVER_NAME").ok();
         for node in render_nodes() {
             if node.va_driver().is_none() || node.va_driver() != named.as_deref() {
                 continue;
             }
             let (receiver, worker_end) = channel::pair().unwrap();
-            let Some(mut watch) = GpuWatch::sending(node, FrameSender::new(worker_end)) else {
+            let Some(mut watch) = GpuWatch::sending(node, &[], FrameSender::new(worker_end)) else {
                 continue;
             };
             if !watch.takes(Codec::H264) {
@@ -185,7 +193,9 @@ mod tests {
             }
             let mut shown = 0;
             for unit in &units {
-                let made = watch.decode(Codec::H264, unit, Orientation::default(), true).unwrap();
+                let made = watch
+                    .decode(Codec::H264, unit, Orientation::default(), true)
+                    .unwrap();
                 if made.is_some()
                     && let Some(frame) = receiver.take().unwrap()
                 {

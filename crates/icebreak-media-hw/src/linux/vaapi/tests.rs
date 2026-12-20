@@ -70,7 +70,7 @@ fn gpus() -> Vec<(RenderNode, Capabilities)> {
             }
             !mismatch
         })
-        .filter_map(|node| match probe(&node) {
+        .filter_map(|node| match probe(&node, &[]) {
             Ok(capabilities) => Some((node, capabilities)),
             Err(error) => {
                 eprintln!("skipping {}: {error:#}", node.label());

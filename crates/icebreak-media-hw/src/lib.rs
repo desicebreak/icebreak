@@ -20,10 +20,12 @@ pub use frame::GpuFrame;
 pub use traits::{Decoded, HwDecoder, HwEncoder};
 
 /// What the GPU at `node` does in hardware, through the backends this build
-/// has; nothing where none opens.
+/// has; nothing where none opens. Decoding counts only into pictures the
+/// window imports, by its `(fourcc, modifier)` pairs in `importable`, when
+/// it lists them.
 #[cfg(all(target_os = "linux", feature = "vaapi"))]
-pub fn probe(node: &linux::RenderNode) -> Capabilities {
-    linux::vaapi::probe(node).unwrap_or_else(|error| {
+pub fn probe(node: &linux::RenderNode, importable: &[(u32, u64)]) -> Capabilities {
+    linux::vaapi::probe(node, importable).unwrap_or_else(|error| {
         tracing::info!(
             gpu = node.label(),
             error = format!("{error:#}"),

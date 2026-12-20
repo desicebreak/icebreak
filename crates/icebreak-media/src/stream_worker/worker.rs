@@ -110,16 +110,20 @@ impl Worker {
         let sound_only = cfg!(target_os = "linux") && display.as_ref().is_some_and(|d| !d.gpu);
         #[cfg(target_os = "linux")]
         let gpu = display
-            .and_then(|display| display.render_node)
             .filter(|_| !sound_only)
-            .map(|node| -> Result<_> {
+            .and_then(|display| Some((display.render_node?, display.formats)))
+            .map(|(node, importable)| -> Result<_> {
                 let (receiver, worker_end) = icebreak_media_hw::linux::channel::pair()?;
                 frames.set_gpu(receiver);
-                Ok((node, worker_end))
+                let target = GpuTarget {
+                    node: node.into(),
+                    importable,
+                };
+                Ok((target, worker_end))
             })
             .transpose()?;
         #[cfg(not(target_os = "linux"))]
-        let gpu = None::<(String, ())>;
+        let gpu = None::<(GpuTarget, ())>;
         let job = Job::Watch {
             server: server.clone(),
             frames: frames.path().context("the video frames file has no name")?,
@@ -128,13 +132,13 @@ impl Worker {
             speakers,
             deafened,
             volume,
-            gpu: gpu.as_ref().map(|(node, _)| PathBuf::from(node)),
+            gpu: gpu.as_ref().map(|(target, _)| target.clone()),
             sound_only,
         };
         let (worker, reports) = Self::start_with(&job, |command| {
             #[cfg(target_os = "linux")]
-            if let Some((node, worker_end)) = gpu {
-                let node = icebreak_media_hw::linux::RenderNode::at(node);
+            if let Some((target, worker_end)) = gpu {
+                let node = icebreak_media_hw::linux::RenderNode::at(target.node);
                 // libva picks its driver by this, which a host may set for
                 // another GPU.
                 if let Some(driver) = node.va_driver() {

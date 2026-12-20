@@ -1,6 +1,6 @@
 //! Where streams don't decode on the GPU yet: the CPU decodes them all.
 
-use std::{convert::Infallible, path::Path};
+use std::convert::Infallible;
 
 use super::*;
 use icebreak_discord::rtp::Orientation;
@@ -8,7 +8,7 @@ use icebreak_discord::rtp::Orientation;
 pub(super) struct GpuWatch(Infallible);
 
 impl GpuWatch {
-    pub(super) fn open(_node: &Path) -> Option<Self> {
+    pub(super) fn open(_target: &super::types::GpuTarget) -> Option<Self> {
         None
     }
 

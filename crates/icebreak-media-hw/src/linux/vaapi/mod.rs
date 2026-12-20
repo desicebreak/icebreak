@@ -45,9 +45,10 @@ pub fn open(node: &RenderNode) -> Result<Rc<Display>> {
 
 /// What `node`'s VA-API driver decodes and encodes in hardware. A codec
 /// counts as decoded only if a picture exported from the driver imports
-/// back into it, as the decoder's buffers do: some drivers decode only
-/// into memory of their own.
-pub fn probe(node: &RenderNode) -> Result<Capabilities> {
+/// back into it, as the decoder's buffers do (some drivers decode only
+/// into memory of their own), and, when `importable` lists the window's
+/// `(fourcc, modifier)` pairs, only if the window imports that picture.
+pub fn probe(node: &RenderNode, importable: &[(u32, u64)]) -> Result<Capabilities> {
     let display = open(node)?;
     let profiles = display
         .query_config_profiles()
@@ -80,7 +81,17 @@ pub fn probe(node: &RenderNode) -> Result<Capabilities> {
     {
         return Ok(capabilities);
     }
-    if let Err(error) = round_trip(&display) {
+    let shown = round_trip(&display).and_then(|format| {
+        if importable.is_empty() || importable.contains(&format) {
+            Ok(())
+        } else {
+            bail!(
+                "the window can't import its NV12 with modifier {:#x}",
+                format.1
+            )
+        }
+    });
+    if let Err(error) = shown {
         tracing::warn!(
             gpu = capabilities.gpu,
             error = format!("{error:#}"),
@@ -96,14 +107,15 @@ pub fn probe(node: &RenderNode) -> Result<Capabilities> {
 }
 
 /// Makes a small NV12 surface, exports it as a DMA-BUF and imports that
-/// back, as the decoder's pool does with every buffer.
-fn round_trip(display: &Rc<Display>) -> Result<()> {
-    let (frame, _) = pool::exported(display, (64, 64), (64, 64), 0)?;
+/// back, as the decoder's pool does with every buffer. Its fourcc and
+/// modifier, which the decoder's buffers share.
+fn round_trip(display: &Rc<Display>) -> Result<(u32, u64)> {
+    let (frame, buffer) = pool::exported(display, (64, 64), (64, 64), 0)?;
     use cros_codecs::video_frame::VideoFrame;
     if let Err(error) = frame.to_native_handle(display) {
         bail!("{error}");
     }
-    Ok(())
+    Ok((buffer.fourcc, buffer.modifier))
 }
 
 /// A VA surface of `width` by `height` NV12 pixels for the decoder to write.

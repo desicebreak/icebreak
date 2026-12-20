@@ -27,7 +27,8 @@ tied to a service:
 1. The window says what it draws with. `run` records the CPU renderer
    (`call_video::note_renderer`); with the GPU, `gpu_pictures::note_display`
    records the render node Rune's Vulkan device imports DMA-BUFs on
-   (`rune::native_surface::linux::import_target`) once Rune has made it.
+   (`rune::native_surface::linux::import_target`), and the formats and
+   modifiers it imports, once Rune has made it.
 2. `Worker::watch` starts the stream worker. Under the CPU renderer the
    worker plays only the stream's sound and declares no video codec, and
    the stream's tile says "Video needs the GPU renderer" with where to turn
@@ -40,7 +41,9 @@ tied to a service:
    gets pictures the CPU decodes.
 3. The worker probes the node (`probe`: the driver's profiles and
    entrypoints, VLD to decode and EncSlice to encode, then a test surface
-   exported as a DMA-BUF; a driver that can't export decodes nothing). If
+   exported as a DMA-BUF; a driver that can't export decodes nothing, and
+   one whose NV12 modifier the window doesn't import decodes nothing for
+   it). If
    it decodes AV1, H265 or H264, the worker tells Discord it decodes those
    it has, most wanted first, then VP8; otherwise it declares the CPU's
    list as before.

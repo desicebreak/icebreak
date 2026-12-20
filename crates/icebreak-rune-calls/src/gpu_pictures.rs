@@ -41,9 +41,15 @@ pub fn show(frame: DmabufFrame, stream: &mut GpuStream) -> bool {
         .buffers
         .retain(|_, buffer| buffer.source.strong_count() > 0);
     match push(frame, stream) {
-        Ok(()) => true,
+        Ok(()) => {
+            stream.failing = false;
+            true
+        }
         Err(error) => {
-            tracing::warn!(%error, "could not show a GPU picture");
+            // Once a run, not for every picture of it.
+            if !std::mem::replace(&mut stream.failing, true) {
+                tracing::warn!(%error, "could not show a GPU picture");
+            }
             false
         }
     }

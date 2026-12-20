@@ -43,6 +43,8 @@ pub struct GpuStream {
     pub surface: NativeSurface,
     /// The pictures pushed, which number each.
     pub pushed: u64,
+    /// The last picture couldn't be shown, which the log has said.
+    pub failing: bool,
     /// Rune's view of each buffer, by the worker's id, while the worker
     /// keeps it.
     #[cfg(target_os = "linux")]
