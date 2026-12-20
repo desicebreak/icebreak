@@ -2,13 +2,13 @@
 //! the buttons over it (Watch stream, Stop watching, zoom, full screen).
 
 use icebreak_app_state::Action;
-use icebreak_model::voice::{Command, SharePhase};
-use icebreak_model::voice::{Participant, Watching};
-use icebreak_text::i18n::{self, tr};
 use icebreak_media_hw::{
     Direction, VideoCodec,
     display::{self, Unavailable},
 };
+use icebreak_model::voice::{Command, SharePhase};
+use icebreak_model::voice::{Participant, Watching};
+use icebreak_text::i18n::{self, tr};
 use rune::{El, PointerPress, SurfaceFit, col, el, row, text};
 
 use super::{
