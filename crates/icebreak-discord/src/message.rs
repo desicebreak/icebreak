@@ -2417,73 +2417,35 @@ impl Names {
     /// Discord Markdown for Icebreak: mentions, custom emoji and timestamps
     /// become text.
     pub fn render(&self, server: Option<&Server>, content: &str) -> String {
-        self.render_tags(server, content, |_, _, _| {})
+        self.render_tags(server, content)
     }
 
-    /// [`Names::render`], with the users and roles the message mentions:
-    /// each with the text it shows for them and where that text starts, each
-    /// time, as Discord's client draws a mention where its tag was, and
-    /// where `@everyone` or `@here` is.
-    pub fn render_mentions(
-        &self,
-        server: Option<&Server>,
-        content: &str,
-    ) -> (String, Vec<Mention>) {
-        let mut mentions: Vec<Mention> = Vec::new();
-        let rendered = self.render_tags(server, content, |tag, at, text| {
-            let target = if tag == "@everyone" || tag == "@here" {
-                MentionTarget::Everyone
-            } else if let Some(id) = tag.strip_prefix("@&") {
-                MentionTarget::Role(id.to_owned())
-            } else if let Some(id) = tag.strip_prefix("@!").or_else(|| tag.strip_prefix('@')) {
-                MentionTarget::User(id.to_owned())
-            } else if let Some(id) = tag.strip_prefix('#') {
-                // One the server doesn't list shows as `#channel`, and opens nothing.
-                if server.is_none_or(|server| server.channel_name(id).is_none()) {
-                    return;
-                }
-                MentionTarget::Channel(id.to_owned())
-            } else {
-                return;
-            };
-            match mentions
-                .iter_mut()
-                .find(|known| known.target == target && known.text == text)
-            {
-                Some(known) => known.at.push(at),
-                None => mentions.push(Mention {
-                    text: text.to_owned(),
-                    target,
-                    at: vec![at],
-                }),
-            }
-        });
-        (rendered, mentions)
+    /// What a tag shows as, when the client knows how: `tag` is what is between
+    /// the angle brackets of a mention, an emoji, a time, a command or a place
+    /// in a server, or `@everyone` or `@here`. A tag the client can't place
+    /// shows as it was written, so none.
+    pub fn tag_text(&self, server: Option<&Server>, tag: &str) -> Option<String> {
+        if tag == "@everyone" || tag == "@here" {
+            return Some(tag.to_owned());
+        }
+        let guild = server.map_or("", |server| server.id.as_str());
+        self.tag(server, guild, tag)
     }
 
-    /// [`Names::render`], telling `rendered` of each tag shown as text: the
-    /// tag, where its text starts and the text. `@everyone` and `@here` are
-    /// tags of their own, as Discord's client finds them anywhere but after
-    /// a backslash.
-    fn render_tags(
-        &self,
-        server: Option<&Server>,
-        content: &str,
-        mut rendered_tag: impl FnMut(&str, usize, &str),
-    ) -> String {
+    /// [`Names::render`], with each tag shown as text: in order, with the
+    /// text between them as it was typed.
+    fn render_tags(&self, server: Option<&Server>, content: &str) -> String {
         let guild = server.map_or("", |server| server.id.as_str());
         let mut rendered = String::with_capacity(content.len());
         let mut rest = content;
         while let Some(start) = rest.find('<') {
-            push_text(&mut rendered, &rest[..start], &mut rendered_tag);
+            rendered.push_str(&rest[..start]);
             rest = &rest[start..];
             let Some(end) = rest.find('>') else {
                 break;
             };
-            let tag = &rest[1..end];
-            match self.tag(server, guild, tag) {
+            match self.tag(server, guild, &rest[1..end]) {
                 Some(text) => {
-                    rendered_tag(tag, rendered.len(), &text);
                     rendered.push_str(&text);
                     rest = &rest[end + 1..];
                 }
@@ -2493,7 +2455,7 @@ impl Names {
                 }
             }
         }
-        push_text(&mut rendered, rest, &mut rendered_tag);
+        rendered.push_str(rest);
         rendered
     }
 
@@ -2508,81 +2470,33 @@ impl Names {
             digits(id).then(|| format!("@{}", self.name(guild, id).unwrap_or("Discord user")))
         } else if let Some(id) = tag.strip_prefix('#') {
             digits(id).then(|| {
-                // Anyone who may start a thread names it, and the name
-                // shows inside others' Markdown: it's escaped to show as
-                // typed.
                 let name = server.and_then(|server| server.channel_name(id));
-                format!("#{}", escape_markdown(name.unwrap_or("channel")))
+                format!("#{}", name.unwrap_or("channel"))
             })
         } else if let Some(emoji) = tag.strip_prefix("a:").or_else(|| tag.strip_prefix(':')) {
             let (name, id) = emoji.split_once(':')?;
             (digits(id) && !name.is_empty()).then(|| format!(":{name}:"))
         } else if let Some(time) = tag.strip_prefix("t:") {
             timestamp_tag(time)
+        } else if let Some(command) = tag.strip_prefix('/') {
+            let (name, id) = command.rsplit_once(':')?;
+            (digits(id) && !name.is_empty()).then(|| format!("/{name}"))
         } else {
-            None
+            let (guild, place) = tag.split_once(':')?;
+            (guild == "id" || digits(guild)).then_some(())?;
+            Some(
+                match place.split(':').next()? {
+                    "customize" => "Customize Community",
+                    "browse" => "Browse Channels",
+                    "guide" => "Server Guide",
+                    "home" => "Server Home",
+                    "linked-roles" => "Linked Roles",
+                    _ => return None,
+                }
+                .to_owned(),
+            )
         }
     }
-}
-
-/// Pushes text outside tags onto `rendered`, telling `rendered_tag` of each
-/// `@everyone` and `@here` in it that no backslash escapes.
-fn push_text(rendered: &mut String, text: &str, rendered_tag: &mut impl FnMut(&str, usize, &str)) {
-    for (at, _) in text.match_indices('@') {
-        let escaped = text[..at]
-            .bytes()
-            .rev()
-            .take_while(|&byte| byte == b'\\')
-            .count()
-            % 2
-            == 1;
-        let group = ["@everyone", "@here"]
-            .into_iter()
-            .find(|group| text[at..].starts_with(group));
-        if let Some(group) = group
-            && !escaped
-        {
-            rendered_tag(group, rendered.len() + at, group);
-        }
-    }
-    rendered.push_str(text);
-}
-
-/// Someone or something a message mentions, as [`Names::render_mentions`]
-/// finds them.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Mention {
-    /// The text the message shows for them, such as `@Ann`.
-    pub text: String,
-    pub target: MentionTarget,
-    /// Where the text starts in the rendered message, a byte offset each
-    /// time it mentions them.
-    pub at: Vec<usize>,
-}
-
-/// Who a [`Mention`] is of.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum MentionTarget {
-    /// A user, by id.
-    User(String),
-    /// A role, by id.
-    Role(String),
-    /// A channel of the server the message is in, by id.
-    Channel(String),
-    /// `@everyone` or `@here`.
-    Everyone,
-}
-
-/// `text` with Markdown's punctuation escaped by backslashes.
-fn escape_markdown(text: &str) -> String {
-    let mut escaped = String::with_capacity(text.len() + 8);
-    for character in text.chars() {
-        if character.is_ascii_punctuation() {
-            escaped.push('\\');
-        }
-        escaped.push(character);
-    }
-    escaped
 }
 
 /// `text` with each `<t:SECONDS>` or `<t:SECONDS:STYLE>` written as the
@@ -3729,45 +3643,25 @@ mod tests {
             ]
         );
         assert!(names.knows_member("10", "2") && !names.knows_member("10", "1"));
-        let mention = |text: &str, target, at: &[usize]| Mention {
-            text: text.into(),
-            target,
-            at: at.to_vec(),
-        };
+        let text = |tag: &str| names.tag_text(Some(&server), tag);
+        assert_eq!(text("@2").as_deref(), Some("@Annie"));
+        assert_eq!(text("@&30").as_deref(), Some("@Mods"));
+        assert_eq!(text("#11").as_deref(), Some("#general"));
+        // A channel the server doesn't list shows as a channel, and opens nothing.
+        assert_eq!(text("#99").as_deref(), Some("#channel"));
+        assert_eq!(text("@everyone").as_deref(), Some("@everyone"));
         assert_eq!(
-            names.render_mentions(Some(&server), "<@2> and <@!2>, <@&30>, <#11> <@x"),
-            (
-                "@Annie and @Annie, @Mods, #general <@x".to_owned(),
-                vec![
-                    mention("@Annie", MentionTarget::User("2".into()), &[0, 11]),
-                    mention("@Mods", MentionTarget::Role("30".into()), &[19]),
-                    mention("#general", MentionTarget::Channel("11".into()), &[26])
-                ]
-            )
-        );
-        // A channel the server doesn't list isn't a mention of anything.
-        assert_eq!(
-            names.render_mentions(Some(&server), "<#99>"),
-            ("#channel".to_owned(), vec![])
+            text("/airhorn:816437322781949972").as_deref(),
+            Some("/airhorn")
         );
         assert_eq!(
-            names.render_mentions(None, "<#11>"),
-            ("#channel".to_owned(), vec![])
+            text("/airhorn sub:816437322781949972").as_deref(),
+            Some("/airhorn sub")
         );
-        assert_eq!(
-            names.render_mentions(
-                Some(&server),
-                "@here <@2>@everyone x@everyones \\@here @heresy"
-            ),
-            (
-                "@here @Annie@everyone x@everyones \\@here @heresy".to_owned(),
-                vec![
-                    mention("@here", MentionTarget::Everyone, &[0, 41]),
-                    mention("@Annie", MentionTarget::User("2".into()), &[6]),
-                    mention("@everyone", MentionTarget::Everyone, &[12, 23]),
-                ]
-            )
-        );
+        assert_eq!(text("id:customize").as_deref(), Some("Customize Community"));
+        assert_eq!(text("id:linked-roles:5").as_deref(), Some("Linked Roles"));
+        assert_eq!(text("id:nothing"), None);
+        assert_eq!(text("@x"), None);
         names.learn_member("10", &json!({"user_id": "2", "roles": ["30"]}));
         names.learn_member("10", &json!({"user_id": "3", "roles": ["31"]}));
         assert_eq!(names.members_with_role("10", "30"), ["2"]);

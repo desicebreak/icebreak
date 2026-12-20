@@ -17,9 +17,10 @@ use crate::chat::SendOptions;
 use super::{
     channels::SharedPreviews,
     render::{
-        chat_card, chat_embed, chat_notice, chat_poll, chat_voice, custom_emoji, rendered,
-        reply_snippet, sent_id, system_body, used_command,
+        chat_card, chat_embed, chat_notice, chat_poll, chat_voice, custom_emoji, reply_snippet,
+        sent_id, system_body, used_command,
     },
+    rendered::{Rendered, rendered},
     *,
 };
 
@@ -1725,7 +1726,12 @@ impl OpenChannel {
         let me_gradient = server.and_then(|server| discord.gradient(server, &me));
         let me_tag = discord::server_tag(discord.server_tag(&me));
         for pending in pending {
-            let (body, mentions) = rendered(discord, server.map(|server| &**server), &pending.body);
+            let Rendered {
+                body,
+                mentions,
+                marks,
+                emoji,
+            } = rendered(discord, server.map(|server| &**server), &pending.body);
             rows.push(Arc::new(ChatMessage {
                 id: format!("n:{}", pending.nonce),
                 item: format!("n:{}", pending.nonce),
@@ -1741,6 +1747,8 @@ impl OpenChannel {
                 // Sent with its mentions in Discord's form, shown with their names.
                 body,
                 mentions,
+                marks,
+                emoji,
                 formatted: true,
                 own: true,
                 delivery: if pending.failed {
@@ -1811,7 +1819,12 @@ impl OpenChannel {
         let (author, avatar) = discord.message_author(Some(&self.guild), message);
         let marks = server.map(|server| &*server.marks);
         let server = server.map(|server| &*server.server);
-        let (body, mentions) = rendered(discord, server, &message.content);
+        let Rendered {
+            body,
+            mentions,
+            marks: text_marks,
+            ..
+        } = rendered(discord, server, &message.content);
         let guild = (self.guild != icebreak_discord::ready::PRIVATE).then_some(self.guild.as_str());
         let notice = chat_notice(discord, guild, server, message);
         let body = match notice
@@ -2028,6 +2041,7 @@ impl OpenChannel {
             embeds,
             cards,
             mentions,
+            marks: text_marks,
             emoji: custom_emoji(message),
             left_out: message.left_out.clone().unwrap_or_default(),
             linked: message.linked.clone(),

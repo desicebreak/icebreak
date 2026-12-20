@@ -168,6 +168,7 @@ fn custom_emoji_reaction_uses_loaded_picture_and_group_dm_shows_composite_avatar
 
 #[test]
 fn inline_and_jumbo_custom_emoji_render_in_message_bodies() {
+    crate::pictures::install();
     let mut rt = preview();
     let emoji_url = "https://cdn.discordapp.com/emojis/99999.png".to_owned();
     let state = &mut rt.state.client.app.state;
@@ -179,6 +180,7 @@ fn inline_and_jumbo_custom_emoji_render_in_message_bodies() {
     let m0 = Arc::make_mut(&mut messages[0]);
     let item0 = m0.item.clone();
     m0.body = "hello :party: world".into();
+    m0.formatted = true;
     m0.emoji.push(CustomEmoji {
         text: ":party:".into(),
         id: "99999".into(),
@@ -186,9 +188,13 @@ fn inline_and_jumbo_custom_emoji_render_in_message_bodies() {
         usable: true,
         picture: emoji_url,
     });
+    m0.marks.push(icebreak_core::rich::Mark {
+        at: 6,
+        len: 7,
+        what: icebreak_core::rich::Marked::Emoji(0),
+    });
     rt.invalidate();
     rt.frame(1.0 / 60.0);
 
-    assert!(rt.find(&format!("emoji-body/{item0}")).is_some());
-    assert!(rt.find(&format!("inline-emoji/{item0}/1")).is_some());
+    assert!(rt.find(&format!("inline-emoji/{item0}/6")).is_some());
 }

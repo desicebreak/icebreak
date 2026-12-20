@@ -5105,14 +5105,9 @@ impl Discord {
         server.gradient(self.read_names().roles(&server.id, user))
     }
 
-    /// [`Discord::render`], with the users and roles the message mentions and
-    /// where.
-    pub fn render_mentions(
-        &self,
-        server: Option<&Server>,
-        content: &str,
-    ) -> (String, Vec<message::Mention>) {
-        self.read_names().render_mentions(server, content)
+    /// What a tag in a message shows as, when the names known say.
+    pub fn tag_text(&self, server: Option<&Server>, tag: &str) -> Option<String> {
+        self.read_names().tag_text(server, tag)
     }
 
     /// The members known to hold `role` in a server, by user id.

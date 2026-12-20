@@ -313,9 +313,13 @@ slash command, where one may write, is written in the composer
   the domain its text shows (`icebreak:leave-as/DOMAIN/ADDRESS`, `LEAVE_AS`
   in `links.rs`) so the question can say so. Every web link asks first,
   with no trusted domains: Go back, or Visit site.
-  The text, and its embeds', is laid out once per message (`markdown.rs`):
-the core's blocks (headings, subtext, quotes, fenced code) apart, and in
-each the inline styles as runs from the shared [inline parser](../../crates/icebreak-core/src/inline.rs), with mentions of people, roles and
+  The text, and its embeds', is read once per message by the core's
+  [Discord Markdown parser](../../crates/icebreak-core/src/discord_markdown/mod.rs)
+  (Matrix's by `matrix_markdown.rs`) and laid out by `markdown.rs` and
+  `rich_text.rs`: its blocks (headings, subtext, quotes, lists, fenced code)
+  apart, and in each the inline styles as runs, with a table in its own
+  sideways scroll (`message_table.rs`), a task's box read only, a swatch beside
+  a colour's code, mentions of people, roles and
 everyone on pills of their colour (a channel's and a notice's coloured text
 in its colour alone),
 links, and spoilers covered until clicked. A web address opens the browser; a

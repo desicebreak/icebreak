@@ -6,13 +6,12 @@
 //! never changed, and Copy gives it as typed.
 //!
 //! The message view hands over a fence's language and text ([`block`]) and
-//! the text between `$$` ([`math_pieces`]); everything else stays here. Colours
+//! a formula ([`formula`]); everything else stays here. Colours
 //! are made for blocks as they are built, which are the rows on screen;
 //! diagrams are made on a thread of their own and drawn when they arrive
 //! (docs/discord/messages.md has the limits).
 
 mod chrome;
-pub mod fence;
 mod guess;
 mod highlight;
 mod jobs;
@@ -24,7 +23,6 @@ use std::cell::RefCell;
 
 use rune::{Color, El, Span, Waker, el, rich};
 
-pub use self::math::Piece;
 use self::{jobs::Status, palette::Palette};
 use crate::{look::Look, window::Window};
 
@@ -103,15 +101,6 @@ pub fn block(w: &Window, item: &str, at: usize, ink: Color, lang: Option<&str>, 
     }
     let language = chrome::language(lang, text);
     chrome::block(w, &id, ink, language.as_ref(), &palette, text)
-}
-
-/// A message's text apart around the formulas between `$$`, or none when
-/// there are none, or Extra formatting is off.
-pub fn math_pieces<'a>(w: &Window, text: &'a str) -> Option<Vec<Piece<'a>>> {
-    if !enabled(w) {
-        return None;
-    }
-    math::pieces(text)
 }
 
 /// The formula `tex`, as display math.
