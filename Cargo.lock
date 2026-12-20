@@ -4393,6 +4393,7 @@ dependencies = [
  "gif",
  "icebreak-audio",
  "icebreak-discord",
+ "icebreak-media-hw",
  "icebreak-model",
  "image",
  "livekit",
@@ -4448,6 +4449,7 @@ dependencies = [
  "cc",
  "emojis",
  "futures-util",
+ "icebreak-media-hw",
  "icebreak-text",
  "memmap2",
  "pulldown-cmark",
@@ -4625,6 +4627,7 @@ name = "icebreak-rune-calls"
 version = "0.1.0"
 dependencies = [
  "icebreak-core",
+ "icebreak-media-hw",
  "icebreak-rune-kit",
  "icebreak-rune-plugins-ui",
  "rune",
@@ -4648,6 +4651,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "icebreak-core",
+ "icebreak-media-hw",
  "icebreak-plugin-api",
  "icebreak-themes",
  "mermaid-rs-renderer",

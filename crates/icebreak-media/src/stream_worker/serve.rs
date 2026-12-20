@@ -161,6 +161,8 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
             speakers,
             deafened,
             volume,
+            gpu,
+            sound_only,
         } => {
             let writer = Writer::open(&frames)?;
             report(Report::Ready);
@@ -171,7 +173,12 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
                 volume: Arc::new(stream_audio::Volume::new(volume)),
                 controls: received,
             };
-            watch(server, writer, (width, height), sound, &stop, report)
+            let shows = Shows {
+                bounds: (width, height),
+                gpu,
+                sound_only,
+            };
+            watch(server, writer, shows, sound, &stop, report)
         }
         Job::Play {
             file,

@@ -43,6 +43,15 @@ pub enum Job {
         /// How loud its sound plays; see [`icebreak_audio::volume`].
         #[serde(default = "as_it_comes")]
         volume: f32,
+        /// The render node to decode on in hardware, sending each picture
+        /// as a DMA-BUF over the socket the window handed the worker; none
+        /// decodes on the CPU into the frames file.
+        #[serde(default)]
+        gpu: Option<PathBuf>,
+        /// Only the sound: the window draws on the CPU, which shows no
+        /// video.
+        #[serde(default)]
+        sound_only: bool,
     },
     /// Plays the video file at `file`, which may still be downloading,
     /// writing pictures that fit `width` by `height` to the frames file at

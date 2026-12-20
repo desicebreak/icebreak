@@ -3,7 +3,14 @@
 //! for each picture; the window imports the same files to show it. A buffer
 //! is free again once neither the decoder nor the window holds it.
 
-use std::{fs::File, rc::Rc, sync::Arc};
+use std::{
+    fs::File,
+    rc::Rc,
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
+};
 
 use anyhow::{Context, Result, bail};
 use cros_codecs::{
@@ -137,11 +144,14 @@ pub(super) fn exported(
     Ok((frame, Arc::new(buffer)))
 }
 
+/// Buffer ids, unique in the process: a new decoder's buffers never take
+/// the id of one the window may still know.
+static NEXT: AtomicU64 = AtomicU64::new(1);
+
 /// The decoder's buffers, all of one size.
 pub(super) struct Pool {
     display: Rc<Display>,
     slots: Vec<Arc<Slot>>,
-    next: u64,
 }
 
 impl Pool {
@@ -149,7 +159,6 @@ impl Pool {
         Self {
             display,
             slots: vec![],
-            next: 0,
         }
     }
 
@@ -161,16 +170,20 @@ impl Pool {
         let shown = info.display_resolution;
         let coded = info.coded_resolution;
         for _ in 0..info.min_num_frames + held {
-            self.next += 1;
             let (frame, buffer) = exported(
                 &self.display,
                 (coded.width, coded.height),
                 (shown.width, shown.height),
-                self.next,
+                NEXT.fetch_add(1, Ordering::Relaxed),
             )?;
             self.slots.push(Arc::new(Slot { frame, buffer }));
         }
         Ok(gone)
+    }
+
+    /// The ids of its buffers.
+    pub(super) fn ids(&self) -> impl Iterator<Item = u64> + '_ {
+        self.slots.iter().map(|slot| slot.buffer.id)
     }
 
     /// A free buffer, if any: one only the pool holds.

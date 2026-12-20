@@ -63,7 +63,7 @@ pub use serve::{Host, run, set_host};
 use sink::{REST_AFTER, Sink, Sound, is_black, retry_first_picture, show_stream_picture};
 use types::picked;
 pub use types::{Control, Job, Report, Shareable, Source, pick, portal_picks, shareable};
-use watch::{next_frame, test_pattern, watch};
+use watch::{Shows, next_frame, test_pattern, watch};
 pub use worker::{Worker, set_enhanced_preview, set_hardware_encoding, set_hide_cursor};
 
 #[cfg_attr(
@@ -75,6 +75,13 @@ pub use worker::{Worker, set_enhanced_preview, set_hardware_encoding, set_hide_c
     path = "stream_worker/unsupported_capture.rs"
 )]
 mod desktop_capture;
+
+#[cfg_attr(target_os = "linux", path = "stream_worker/gpu_watch.rs")]
+#[cfg_attr(
+    not(target_os = "linux"),
+    path = "stream_worker/unsupported_gpu_watch.rs"
+)]
+mod gpu_watch;
 
 /// The argument that starts Icebreak as a stream worker.
 pub const ARGUMENT: &str = "--stream-worker";

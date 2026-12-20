@@ -17,7 +17,7 @@ doctest = false
 [features]
 # Go Live's codecs, the video player and the stream worker, and Discord's
 # Lottie stickers.
-discord = ["icebreak-audio/discord", "icebreak-model/discord", "dep:icebreak-discord", "dep:base64", "dep:x264-src", "dep:ffmpeg-src", "dep:thorvg-sys"]
+discord = ["icebreak-audio/discord", "icebreak-model/discord", "dep:icebreak-discord", "dep:base64", "dep:x264-src", "dep:ffmpeg-src", "dep:thorvg-sys", "icebreak-media-hw/vaapi"]
 # The decoders Matrix's pictures use.
 matrix = []
 
@@ -38,6 +38,8 @@ resvg = { version = "0.51", default-features = false }
 gif = "0.14"
 icebreak-audio = { path = "../icebreak-audio" }
 icebreak-model = { path = "../icebreak-model" }
+# Decodes watched streams on the GPU, where it can; see docs/client/video.md.
+icebreak-media-hw = { path = "../icebreak-media-hw" }
 icebreak-discord = { path = "../icebreak-discord", optional = true }
 livekit.workspace = true
 # The stream worker hands video frames to the UI through a shared mapping.

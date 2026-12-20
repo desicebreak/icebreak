@@ -1,0 +1,204 @@
+//! A watched stream decoded on the GPU the window draws on, each picture
+//! sent to the window as a DMA-BUF over the socket it handed the worker.
+//! See docs/client/video.md.
+
+use std::path::Path;
+
+use icebreak_media_hw::{
+    Capabilities, Direction, GpuFrame, HwDecoder, VideoCodec,
+    frame::Orientation as Turned,
+    linux::{FrameSender, RenderNode, vaapi::VaapiDecoder},
+};
+
+use super::*;
+use icebreak_discord::rtp::Orientation;
+
+/// The codecs a stream can come in, most wanted first, as the GPU's.
+const CODECS: [(Codec, VideoCodec); 3] = [
+    (Codec::Av1, VideoCodec::Av1),
+    (Codec::H265, VideoCodec::H265),
+    (Codec::H264, VideoCodec::H264),
+];
+
+pub(super) struct GpuWatch {
+    node: RenderNode,
+    capabilities: Capabilities,
+    sender: FrameSender,
+    decoder: Option<VaapiDecoder>,
+}
+
+impl GpuWatch {
+    /// Decodes on the GPU at `node` if the window handed this worker its
+    /// socket and the GPU decodes H264 there, or one of the codecs above.
+    pub(super) fn open(node: &Path) -> Option<Self> {
+        Self::sending(RenderNode::at(node), FrameSender::from_env()?)
+    }
+
+    /// As [`Self::open`], sending pictures with `sender`.
+    fn sending(node: RenderNode, sender: FrameSender) -> Option<Self> {
+        let capabilities = icebreak_media_hw::probe(&node);
+        let decodes = capabilities.codecs(Direction::Decode);
+        tracing::info!(gpu = capabilities.gpu, ?decodes, "the GPU's video decoders");
+        CODECS
+            .iter()
+            .any(|&(_, codec)| capabilities.has(codec, Direction::Decode))
+            .then_some(Self {
+                node,
+                capabilities,
+                sender,
+                decoder: None,
+            })
+    }
+
+    /// What this viewer decodes: the GPU's codecs, then VP8, which only
+    /// the CPU decodes.
+    pub(super) fn decodes(&self) -> Vec<Codec> {
+        CODECS
+            .iter()
+            .filter(|&&(_, codec)| self.capabilities.has(codec, Direction::Decode))
+            .map(|&(codec, _)| codec)
+            .chain([Codec::Vp8])
+            .collect()
+    }
+
+    /// Whether this GPU decodes `codec`; the CPU decodes what it doesn't.
+    pub(super) fn takes(&self, codec: Codec) -> bool {
+        hardware(codec).is_some_and(|codec| self.capabilities.has(codec, Direction::Decode))
+    }
+
+    pub(super) fn engine(&self) -> &str {
+        self.decoder.as_ref().map_or("", |decoder| decoder.engine())
+    }
+
+    /// Whether the window has left its pictures untaken for a while.
+    pub(super) fn unseen(&self) -> bool {
+        self.sender.unseen()
+    }
+
+    /// Decodes `data`, and sends its picture to the window if `show`. The
+    /// picture's size, if the frame made one.
+    pub(super) fn decode(
+        &mut self,
+        codec: Codec,
+        data: &[u8],
+        orientation: Orientation,
+        show: bool,
+    ) -> Result<Option<(u32, u32)>> {
+        let hardware = hardware(codec).context("not a GPU codec")?;
+        if self
+            .decoder
+            .as_ref()
+            .is_none_or(|decoder| decoder.codec() != hardware)
+        {
+            self.forget_all()?;
+            self.decoder = Some(VaapiDecoder::new(&self.node, hardware)?);
+        }
+        let Some(decoder) = self.decoder.as_mut() else {
+            return Ok(None);
+        };
+        let turned = Turned {
+            turns: orientation.turns,
+            flip: orientation.flip,
+        };
+        let decoded = decoder.decode(data, turned);
+        for id in decoder.take_forgotten() {
+            self.sender.forget(id)?;
+        }
+        let decoded = match decoded {
+            Ok(decoded) => decoded,
+            Err(error) => {
+                // Its state may be broken; the next keyframe starts afresh.
+                self.forget_all()?;
+                return Err(error);
+            }
+        };
+        let Some(decoded) = decoded else {
+            return Ok(None);
+        };
+        let size = (decoded.width, decoded.height);
+        if show {
+            let GpuFrame::Dmabuf(frame) = decoded.frame else {
+                bail!("VA-API made a picture that isn't a DMA-BUF");
+            };
+            if self.sender.send(frame)? {
+                icebreak_model::frames::tell();
+            }
+        }
+        Ok(Some(size))
+    }
+
+    /// Lets the decoder go, and the window its buffers.
+    fn forget_all(&mut self) -> Result<()> {
+        if let Some(mut decoder) = self.decoder.take() {
+            let ids = decoder
+                .take_forgotten()
+                .into_iter()
+                .chain(decoder.buffers());
+            for id in ids {
+                self.sender.forget(id)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+fn hardware(codec: Codec) -> Option<VideoCodec> {
+    CODECS
+        .iter()
+        .find(|&&(rtp, _)| rtp == codec)
+        .map(|&(_, codec)| codec)
+}
+
+#[cfg(test)]
+mod tests {
+    use icebreak_media_hw::linux::{channel, render_nodes};
+
+    use super::*;
+
+    /// The H264 recording's frames, through the GPU and over the socket
+    /// to the window's side, on each GPU whose driver `LIBVA_DRIVER_NAME`
+    /// names. Passes untested on a machine without one.
+    #[test]
+    fn watched_frames_reach_the_window_as_dmabufs() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testing/fixtures/stream-h264.h264");
+        let file = std::fs::read(path).unwrap();
+        // Access units, split before each delimiter NAL unit.
+        let starts: Vec<_> = file
+            .windows(5)
+            .enumerate()
+            .filter(|(_, bytes)| bytes == &[0, 0, 0, 1, 9])
+            .map(|(at, _)| at)
+            .chain([file.len()])
+            .collect();
+        let units: Vec<_> = starts.windows(2).map(|pair| &file[pair[0]..pair[1]]).collect();
+        let named = std::env::var("LIBVA_DRIVER_NAME").ok();
+        for node in render_nodes() {
+            if node.va_driver().is_none() || node.va_driver() != named.as_deref() {
+                continue;
+            }
+            let (receiver, worker_end) = channel::pair().unwrap();
+            let Some(mut watch) = GpuWatch::sending(node, FrameSender::new(worker_end)) else {
+                continue;
+            };
+            if !watch.takes(Codec::H264) {
+                continue;
+            }
+            let mut shown = 0;
+            for unit in &units {
+                let made = watch.decode(Codec::H264, unit, Orientation::default(), true).unwrap();
+                if made.is_some()
+                    && let Some(frame) = receiver.take().unwrap()
+                {
+                    assert_eq!((frame.buffer.width, frame.buffer.height), (320, 180));
+                    assert_eq!(frame.buffer.planes.len(), 2);
+                    shown += 1;
+                    // The window draws it and lets it go.
+                    drop(frame);
+                }
+            }
+            eprintln!("{}: {shown} pictures reached the window", watch.engine());
+            assert!(shown > units.len() / 2, "{shown} of {} shown", units.len());
+            assert!(!watch.unseen(), "the window took them all");
+        }
+    }
+}

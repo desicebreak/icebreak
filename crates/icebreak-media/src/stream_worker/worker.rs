@@ -104,6 +104,22 @@ impl Worker {
         volume: f32,
     ) -> Result<(Self, Frames, mpsc::UnboundedReceiver<Report>)> {
         let frames = Frames::create(WATCH_WIDTH, WATCH_HEIGHT)?;
+        let display = icebreak_media_hw::display::get();
+        // A window that said it draws on the CPU shows no video; one that
+        // hasn't said, as in tests, gets the CPU's pictures.
+        let sound_only = cfg!(target_os = "linux") && display.as_ref().is_some_and(|d| !d.gpu);
+        #[cfg(target_os = "linux")]
+        let gpu = display
+            .and_then(|display| display.render_node)
+            .filter(|_| !sound_only)
+            .map(|node| -> Result<_> {
+                let (receiver, worker_end) = icebreak_media_hw::linux::channel::pair()?;
+                frames.set_gpu(receiver);
+                Ok((node, worker_end))
+            })
+            .transpose()?;
+        #[cfg(not(target_os = "linux"))]
+        let gpu = None::<(String, ())>;
         let job = Job::Watch {
             server: server.clone(),
             frames: frames.path().context("the video frames file has no name")?,
@@ -112,8 +128,23 @@ impl Worker {
             speakers,
             deafened,
             volume,
+            gpu: gpu.as_ref().map(|(node, _)| PathBuf::from(node)),
+            sound_only,
         };
-        let (worker, reports) = Self::start(&job)?;
+        let (worker, reports) = Self::start_with(&job, |command| {
+            #[cfg(target_os = "linux")]
+            if let Some((node, worker_end)) = gpu {
+                let node = icebreak_media_hw::linux::RenderNode::at(node);
+                // libva picks its driver by this, which a host may set for
+                // another GPU.
+                if let Some(driver) = node.va_driver() {
+                    command.env("LIBVA_DRIVER_NAME", driver);
+                }
+                icebreak_media_hw::linux::channel::hand_to_child(command, worker_end);
+            }
+            #[cfg(not(target_os = "linux"))]
+            let _ = (command, gpu);
+        })?;
         Ok((worker, frames, reports))
     }
 
@@ -183,6 +214,14 @@ impl Worker {
     }
 
     pub(super) fn start(job: &Job) -> Result<(Self, mpsc::UnboundedReceiver<Report>)> {
+        Self::start_with(job, |_| {})
+    }
+
+    /// As [`Self::start`], with `configure` adding to the worker's command.
+    fn start_with(
+        job: &Job,
+        configure: impl FnOnce(&mut Command),
+    ) -> Result<(Self, mpsc::UnboundedReceiver<Report>)> {
         // Tests run from their own binary, so they name Icebreak's.
         let program = match std::env::var_os("ICEBREAK_STREAM_WORKER") {
             Some(program) => PathBuf::from(program),
@@ -199,9 +238,11 @@ impl Worker {
         if icebreak_model::picture::wakes_for_frames() {
             command.env(FRAME_LINES, "1");
         }
-        let mut child = command
-            .spawn()
-            .context("could not start the stream worker")?;
+        configure(&mut command);
+        let spawned = command.spawn();
+        // The worker's ends of anything handed over close here with it.
+        drop(command);
+        let mut child = spawned.context("could not start the stream worker")?;
         let mut stdin = child.stdin.take();
         let stdout = child.stdout.take();
         if let Some(stderr) = child.stderr.take()

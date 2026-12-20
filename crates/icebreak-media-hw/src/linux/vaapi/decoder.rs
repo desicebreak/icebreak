@@ -82,6 +82,12 @@ impl VaapiDecoder {
         std::mem::take(&mut self.forgotten)
     }
 
+    /// The ids of the buffers it decodes into now, for the window to
+    /// forget once it lets the decoder go.
+    pub fn buffers(&self) -> Vec<u64> {
+        self.pool.ids().collect()
+    }
+
     /// Handles what the decoder says: a picture ready, kept if it's the
     /// newest, or a new stream format, which the pool is made again for.
     /// Whether there was anything.
