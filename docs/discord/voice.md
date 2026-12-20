@@ -92,17 +92,27 @@ run on Icebreak's own voice connection, the one Go Live uses, rather than
 [songbird](https://github.com/serenity-rs/songbird); [How calls carry
 video](#how-calls-carry-video) says why.
 
-Icebreak's current audio path runs inside LiveKit's libwebrtc. Discord voice
+Matrix calls' audio runs inside LiveKit's libwebrtc. Discord voice
 needs its own Opus encoding and decoding plus the same audio processing.
 libwebrtc's device module can't be reused outside a LiveKit room: it hands
-captured audio straight to WebRTC and only plays remote WebRTC streams. Its
-audio processing module can, through
-`livekit::webrtc::native::apm::AudioProcessingModule`. So Discord voice gets a
-small path of its own: `audio_io.rs` for the microphone and speakers at 48 kHz,
-the processing module for echo cancellation and gain (noise suppression is
+captured audio straight to WebRTC and only plays remote WebRTC streams. So
+Discord voice gets a small path of its own, with no libwebrtc in it:
+`audio_io.rs` for the microphone and speakers at 48 kHz, WebRTC's audio
+processing in [sonora](https://crates.io/crates/sonora)'s Rust port
+(`discord_audio/apm.rs`) for echo cancellation and gain (noise suppression is
 DeepFilterNet; see [Microphone](#microphone)), then Icebreak's voice connection
 for Opus and DAVE. Feed the speaker mix to the processing module's reverse
 stream so echo cancellation has its reference.
+
+sonora is configured as LiveKit's `AudioProcessingModule` configured
+libwebrtc's before it, with the defaults of the libwebrtc Icebreak links
+(`webrtc-51ef663`): AEC3 and the high-pass filter in one module, AGC2's
+adaptive digital controller alone in another, processing at up to 32 kHz,
+the speakers' stereo mixed to mono. `discord_audio::apm`'s A/B test,
+against LiveKit's module, plays a spoken sentence back into the microphone
+through a made-up room, then talks over it: both take 39 dB of echo out
+(ERLE), keep the near voice about as well in double talk, and raise a
+-50 dBFS voice to within 1 dB of each other.
 
 Opus is [ropus](https://crates.io/crates/ropus) (`icebreak_discord::opus`), a
 Rust port of libopus that encodes and decodes bit-exactly as libopus's
@@ -831,7 +841,7 @@ processor; LocalVQE does at 16 kHz.
 synthetic rooms (a direct sound, then a decaying diffuse tail) and the whole
 microphone.
 
-Echo cancellation is WebRTC's AEC3 with its defaults, fed the speakers' mix
+Echo cancellation is WebRTC's AEC3 (sonora's) with its defaults, fed the speakers' mix
 as it's written to PulseAudio. It takes no echo out with the speakers 600 ms
 or more behind, past what its delay search covers. A room reverberating for
 0.65 s or more leaves enough of the echo for the gate to send some of it,

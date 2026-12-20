@@ -1,10 +1,10 @@
 //! Discord voice's audio on this machine. LiveKit's device module only serves
 //! its own calls, so Discord voice opens the chosen microphone and speakers
 //! itself, through [`crate::audio_io`]. The microphone goes through WebRTC's
-//! echo cancellation, DeepFilterNet's noise suppression (or RNNoise's), WebRTC's
-//! gain control, Icebreak's leveling and the microphone's volume, and a gate
-//! that speech opens; or, raw, as it comes, in mono or stereo
-//! ([`crate::voice_modules`]).
+//! echo cancellation, DeepFilterNet's noise suppression (or RNNoise's),
+//! WebRTC's gain control (both WebRTC's in sonora's Rust port; see [`apm`]),
+//! Icebreak's leveling and the microphone's volume, and a gate that speech
+//! opens; or, raw, as it comes, in mono or stereo ([`crate::voice_modules`]).
 use std::{
     collections::VecDeque,
     sync::{
@@ -19,6 +19,7 @@ use std::{
 use anyhow::{Context, Result, anyhow};
 use icebreak_discord_voice_net::voice::{CHANNELS, Microphone, SAMPLE_RATE, Surplus, Track};
 
+mod apm;
 mod devices;
 mod gate;
 mod processing;
@@ -30,8 +31,8 @@ use devices::{CaptureRequest, MeterShared};
 use gate::{BEFORE_OPENING, Gate};
 #[cfg(test)]
 use icebreak_discord_voice_net::voice::{FRAME, Listener};
-use livekit::webrtc::native::apm::AudioProcessingModule;
 pub use processing::capture;
+use apm::Apm;
 use processing::{Processing, Raw, boost, measure};
 use request::open_microphone;
 pub use speakers::speakers;
