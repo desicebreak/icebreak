@@ -4,10 +4,6 @@
 //! and after every handler, which is where the backend's events and the
 //! composer's text meet the core.
 
-use crate::areas::nav::discover::WindowDiscover;
-#[cfg(feature = "plugins")]
-use crate::areas::nav::plugins::fold::WindowPluginsFold;
-use crate::areas::nav::switcher::WindowSwitcher;
 use crate::areas::timeline::actions::WindowActions;
 use crate::areas::timeline::forum::WindowForum;
 use crate::areas::timeline::interactions::WindowInteractions;
@@ -21,6 +17,10 @@ use icebreak_rune_composer::composer_tools::WindowComposerTools;
 use icebreak_rune_composer::forward::WindowForward;
 use icebreak_rune_composer::picker::WindowPicker;
 use icebreak_rune_kit::threads::WindowThreads;
+use icebreak_rune_nav::discover::WindowDiscover;
+#[cfg(feature = "plugins")]
+use icebreak_rune_nav::plugins::fold::WindowPluginsFold;
+use icebreak_rune_nav::switcher::WindowSwitcher;
 use icebreak_rune_people::person_dialog::WindowPersonDialog;
 use icebreak_rune_people::profile::WindowProfile;
 use icebreak_rune_plugins_ui::WindowPlugins;

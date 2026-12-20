@@ -2,7 +2,7 @@
 //! server or folder being dragged to another place.
 
 #[cfg(feature = "plugins")]
-use crate::areas::nav::plugins::column::WindowPluginsColumn;
+use crate::plugins::column::WindowPluginsColumn;
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 use std::collections::BTreeSet;
@@ -14,12 +14,12 @@ use icebreak_rune_kit::layer::Layer;
 use icebreak_rune_kit::window::Window;
 
 /// The rail has no Escape of its own: Rune cancels a drag by itself.
-pub(crate) fn escape(_w: &mut Window, _layer: Layer) -> bool {
+pub fn escape(_w: &mut Window, _layer: Layer) -> bool {
     false
 }
 
 /// True when the rail's rows changed.
-pub(crate) fn sync(w: &mut Window, _tx: &mut Tx) -> bool {
+pub fn sync(w: &mut Window, _tx: &mut Tx) -> bool {
     if !std::mem::replace(&mut w.areas.rail.started, true)
         && let Some(open) = w.prefs.value::<BTreeSet<String>>("open_folders")
         && !open.is_empty()
@@ -44,4 +44,4 @@ pub(crate) fn sync(w: &mut Window, _tx: &mut Tx) -> bool {
     changed
 }
 
-pub(crate) fn overlays(_w: &Window, _out: &mut Vec<El>) {}
+pub fn overlays(_w: &Window, _out: &mut Vec<El>) {}

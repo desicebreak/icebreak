@@ -16,7 +16,7 @@ use icebreak_core::{
 use rune::{Curve, Easing, El, Shadow, el, row};
 
 use super::sliver;
-use crate::areas::nav::channels;
+use crate::channels;
 pub use icebreak_rune_kit::ui::plugins_parts::State;
 use icebreak_rune_kit::{look::Look, window::Window};
 use icebreak_rune_people::members;
@@ -72,7 +72,7 @@ fn curve(fold: &Fold) -> Curve {
     }
 }
 
-pub(crate) trait WindowPluginsFold {
+pub trait WindowPluginsFold {
     /// Takes in what plugins ask of the panes' pins, and tells them what
     /// changed of each fold (`pane_fold`), once each change.
     fn sync_folds(&mut self);
@@ -138,7 +138,7 @@ impl WindowPluginsFold for Window {
             }
         }
         for (pane, (open, pinned)) in changed {
-            #[cfg(test)]
+            #[cfg(any(test, feature = "testing"))]
             self.plugins_ui
                 .folds
                 .said

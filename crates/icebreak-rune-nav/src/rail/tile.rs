@@ -1,7 +1,7 @@
 //! One tile of the rail: its face, pill, badges and menus.
 
 #[cfg(feature = "plugins")]
-use crate::areas::nav::plugins::column::WindowPluginsColumn;
+use crate::plugins::column::WindowPluginsColumn;
 use icebreak_rune_people::menu::place::WindowMenuPlace;
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;

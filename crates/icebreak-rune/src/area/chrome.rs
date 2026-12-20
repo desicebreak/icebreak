@@ -70,9 +70,9 @@ pub(super) fn sync(w: &mut Window, _tx: &mut Tx) -> bool {
 
 /// Pushes this area's overlays over the workspace.
 pub(super) fn overlays(w: &Window, out: &mut Vec<El>) {
-    use crate::areas::nav::chrome::unreads;
+    use icebreak_rune_nav::chrome::unreads;
     if let Some(room) = &w.areas.chrome.bell
-        && let Some(bell) = crate::areas::nav::chrome::bell::bell(w, room)
+        && let Some(bell) = icebreak_rune_nav::chrome::bell::bell(w, room)
     {
         out.push(bell);
     }

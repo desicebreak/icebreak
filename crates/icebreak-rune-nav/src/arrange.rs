@@ -115,7 +115,7 @@ fn over(w: &Window, item: El, drag: &Arranging, place: usize) -> El {
     )
 }
 
-pub(crate) trait WindowArrange {
+pub trait WindowArrange {
     /// Drops the place `dragged` on the place `onto`, if it may land there.
     fn drop_channel(&mut self, dragged: usize, onto: usize);
 }

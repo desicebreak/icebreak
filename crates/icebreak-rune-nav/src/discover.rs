@@ -20,7 +20,7 @@ const CATEGORIES: &[(u32, &str)] = &[
     (6, later("Education")),
 ];
 
-pub(crate) trait WindowDiscover {
+pub trait WindowDiscover {
     fn sync_discover(&mut self);
 }
 

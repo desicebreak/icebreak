@@ -7,9 +7,9 @@ pub mod chrome;
 pub mod display;
 pub mod titlebar;
 
-use crate::areas::nav::area::rail;
 use crate::areas::timeline::area::{messages, search};
 use icebreak_rune_calls::area::calls;
+use icebreak_rune_nav::area::rail;
 use icebreak_rune_people::area::menus;
 use icebreak_rune_server_admin::area::{server_admin, servers};
 use icebreak_rune_settings::area::{profile, settings, themes};
@@ -48,7 +48,7 @@ pub(crate) fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     changed |= profile::sync(w, tx);
     changed |= search::sync(w, tx);
     changed |= server_admin::sync(w, tx);
-    changed |= crate::areas::nav::peek::sync(w, tx);
+    changed |= icebreak_rune_nav::peek::sync(w, tx);
     changed |= servers::sync(w, tx);
     changed |= settings::sync(w, tx);
     changed |= themes::sync(w, tx);
@@ -60,7 +60,7 @@ pub(crate) fn overlays(w: &Window) -> Vec<El> {
     let mut out = Vec::new();
     servers::overlays(w, &mut out);
     server_admin::overlays(w, &mut out);
-    out.extend(crate::areas::nav::peek::view(w));
+    out.extend(icebreak_rune_nav::peek::view(w));
     profile::overlays(w, &mut out);
     search::overlays(w, &mut out);
     settings::overlays(w, &mut out);

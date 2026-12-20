@@ -1,15 +1,15 @@
 //! Navigation: the rail, the sidebar and its channels, the inbox, the switcher and browsing.
 
-pub(crate) mod account;
-pub(crate) mod area;
-pub(crate) mod arrange;
-pub(crate) mod browse;
-pub(crate) mod channels;
-pub(crate) mod chrome;
-pub(crate) mod discover;
-pub(crate) mod inbox;
-pub(crate) mod peek;
-pub(crate) mod plugins;
-pub(crate) mod rail;
-pub(crate) mod sidebar_top;
-pub(crate) mod switcher;
+pub mod account;
+pub mod area;
+pub mod arrange;
+pub mod browse;
+pub mod channels;
+pub mod chrome;
+pub mod discover;
+pub mod inbox;
+pub mod peek;
+pub mod plugins;
+pub mod rail;
+pub mod sidebar_top;
+pub mod switcher;

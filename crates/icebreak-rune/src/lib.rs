@@ -9,10 +9,10 @@
 
 use crate::area::display::WindowAreaDisplay;
 use crate::area::display::WindowAreaDisplay2;
-use crate::areas::nav::peek::WindowPeek;
 use crate::desktop::WindowDesktop;
 use crate::window::WindowWindow;
 use crate::window::keys::WindowKeys;
+use icebreak_rune_nav::peek::WindowPeek;
 use icebreak_rune_settings::updates::WindowUpdates;
 mod area;
 mod areas;

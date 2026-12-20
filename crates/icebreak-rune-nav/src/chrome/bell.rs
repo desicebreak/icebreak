@@ -16,7 +16,7 @@ use icebreak_rune_kit::{
 };
 
 /// A room's notification settings: its level and its mute.
-pub(crate) fn bell(w: &Window, room: &str) -> Option<El> {
+pub fn bell(w: &Window, room: &str) -> Option<El> {
     let settings = w.client.app.notifications(room)?;
     let look = &w.look;
     let place = room.to_owned();

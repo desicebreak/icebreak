@@ -2,14 +2,14 @@
 //! arrows, and Escape closing the topmost layer.
 
 use crate::area::display::WindowAreaDisplay2;
-use crate::areas::nav::inbox::WindowInbox;
-use crate::areas::nav::switcher::WindowSwitcher;
 use crate::areas::timeline::message_keys::WindowMessageKeys;
 use crate::areas::timeline::message_menu::WindowMessageMenu2;
 use crate::keybinds_heard::WindowKeybindsHeard;
 use icebreak_core::application::Action;
 use icebreak_rune_calls::playback::WindowPlayback;
 use icebreak_rune_composer::picker::WindowPicker;
+use icebreak_rune_nav::inbox::WindowInbox;
+use icebreak_rune_nav::switcher::WindowSwitcher;
 use icebreak_rune_people::profile::WindowProfile;
 use icebreak_rune_plugins_ui::WindowPlugins;
 use icebreak_rune_server_admin::channel_settings::WindowChannelSettings;

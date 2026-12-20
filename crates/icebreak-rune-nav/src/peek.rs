@@ -68,7 +68,7 @@ pub fn track(w: &Window, item: El, room: &str) -> El {
     })
 }
 
-pub(crate) trait WindowPeek {
+pub trait WindowPeek {
     /// The modifier keys changed: Alt held alone opens a peek, letting go
     /// closes it.
     fn on_modifiers(&mut self, mods: Mods, tx: &mut Tx);
@@ -136,7 +136,7 @@ impl WindowPeek for Window {
 /// After the core's events or a wake: asks for the room once the pointer has
 /// settled on it, and for the pictures of what came. True when the view has
 /// something new.
-pub(crate) fn sync(w: &mut Window, tx: &mut Tx) -> bool {
+pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     if std::mem::take(&mut w.areas.server_admin.peek.dirty) {
         w.peek_follow(tx);
     }

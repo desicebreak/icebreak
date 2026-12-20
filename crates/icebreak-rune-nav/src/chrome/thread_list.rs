@@ -19,7 +19,7 @@ use icebreak_rune_kit::{
 
 const PANEL_WIDTH: f32 = 340.0;
 
-pub(crate) fn panel(w: &Window, list: &ThreadList) -> El {
+pub fn panel(w: &Window, list: &ThreadList) -> El {
     let look = &w.look;
     let sections = w.client.app.thread_sections().unwrap_or_default();
     let can_create = w.client.app.can_start_threads();

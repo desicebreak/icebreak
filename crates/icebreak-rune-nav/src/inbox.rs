@@ -11,7 +11,7 @@ pub use icebreak_rune_kit::ui::inbox::InboxTab;
 use icebreak_rune_kit::widgets::{Kind, line, small_button};
 use icebreak_rune_kit::{look::type_, window::Window};
 
-pub(crate) trait WindowInbox {
+pub trait WindowInbox {
     fn toggle_inbox(&mut self);
     fn close_inbox(&mut self);
     fn switch_inbox_tab(&mut self, tab: InboxTab);

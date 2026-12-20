@@ -5,7 +5,8 @@
 
 use rune::El;
 
-use crate::{areas::nav::channels, window::Window};
+use crate::window::Window;
+use icebreak_rune_nav::channels;
 use icebreak_rune_people::members;
 
 pub(crate) trait WindowPluginsFold {

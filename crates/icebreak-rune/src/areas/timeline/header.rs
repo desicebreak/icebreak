@@ -3,7 +3,6 @@
 //! help. Each button's name is its label and its tooltip, as Discord's
 //! toolbar words them.
 
-use crate::areas::nav::inbox::WindowInbox;
 use crate::areas::timeline::search_filters::pick::WindowSearchFiltersPick;
 use icebreak_core::{
     application::{Action, MenuChoice},
@@ -11,6 +10,7 @@ use icebreak_core::{
     i18n::{self, tr},
 };
 use icebreak_rune_kit::theme_art::WindowThemeArt;
+use icebreak_rune_nav::inbox::WindowInbox;
 use icebreak_rune_people::profile::WindowProfile;
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;

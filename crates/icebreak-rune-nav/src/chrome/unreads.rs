@@ -2,7 +2,7 @@
 //! waiting, in Discord's order, with its place, bell, Mark As Read and fold,
 //! and "You're all caught up!" when nothing is.
 
-use crate::areas::nav::inbox::WindowInbox;
+use crate::inbox::WindowInbox;
 use icebreak_core::application::prelude::*;
 use icebreak_core::{
     application::Action,
@@ -33,7 +33,7 @@ enum Order {
     NoNotifications,
 }
 
-pub(crate) struct Block<'a> {
+pub struct Block<'a> {
     pub room: &'a ChatRoom,
     server: Option<&'a ChatServer>,
     order: Order,
@@ -53,7 +53,7 @@ fn listed(room: &ChatRoom) -> bool {
 
 /// The rooms with something waiting: a muted one never, a DM only with a
 /// mention.
-pub(crate) fn blocks(w: &Window) -> Vec<Block<'_>> {
+pub fn blocks(w: &Window) -> Vec<Block<'_>> {
     let state = w.client.state();
     let mut blocks: Vec<Block<'_>> = state
         .rooms
@@ -107,7 +107,7 @@ pub(crate) fn blocks(w: &Window) -> Vec<Block<'_>> {
 }
 
 /// The rooms whose messages the tab asks for as it opens.
-pub(crate) fn first_ids(w: &Window) -> Vec<String> {
+pub fn first_ids(w: &Window) -> Vec<String> {
     blocks(w)
         .iter()
         .filter(|block| !block.room.forum)
@@ -357,7 +357,7 @@ fn messages(w: &Window, room: &ChatRoom) -> El {
 }
 
 /// The Unreads tab's body.
-pub(crate) fn body(w: &Window) -> El {
+pub fn body(w: &Window) -> El {
     let look = &w.look;
     let blocks = blocks(w);
     if blocks.is_empty() {
@@ -426,7 +426,7 @@ fn mark_all(w: &mut Window) {
 }
 
 /// Mark all as read's question over the window.
-pub(crate) fn confirm_all(w: &Window) -> El {
+pub fn confirm_all(w: &Window) -> El {
     let panel = modal::panel(
         w,
         "inbox/confirm-all",
@@ -452,7 +452,7 @@ pub(crate) fn confirm_all(w: &Window) -> El {
 }
 
 /// What the Mentions tab says with nothing to list.
-pub(crate) fn made_it_through(w: &Window) -> El {
+pub fn made_it_through(w: &Window) -> El {
     let look = &w.look;
     col()
         .key("inbox/mentions-empty")
@@ -476,7 +476,7 @@ pub(crate) fn made_it_through(w: &Window) -> El {
 }
 
 /// Rooms with mentions but no message kept, as rows under the pings.
-pub(crate) fn more_with_mentions(w: &Window) -> Vec<El> {
+pub fn more_with_mentions(w: &Window) -> Vec<El> {
     let look = &w.look;
     let state = w.client.state();
     state
@@ -518,7 +518,7 @@ pub(crate) fn more_with_mentions(w: &Window) -> Vec<El> {
         .collect()
 }
 
-pub(crate) trait WindowChromeUnreads {
+pub trait WindowChromeUnreads {
     /// Ctrl+Shift+E, as Discord's: the Unreads tab's top room that isn't
     /// folded is marked read, while the tab shows.
     fn mark_top_unread(&mut self);
@@ -526,7 +526,7 @@ pub(crate) trait WindowChromeUnreads {
 
 impl WindowChromeUnreads for Window {
     fn mark_top_unread(&mut self) {
-        if !self.inbox_ui.open || self.inbox_ui.tab != crate::areas::nav::inbox::InboxTab::Unreads {
+        if !self.inbox_ui.open || self.inbox_ui.tab != crate::inbox::InboxTab::Unreads {
             return;
         }
         let top = blocks(self)

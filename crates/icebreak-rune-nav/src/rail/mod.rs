@@ -7,7 +7,7 @@
 //! folder is dragged to another place (`drag.rs`).
 
 #[cfg(feature = "plugins")]
-use crate::areas::nav::plugins::column::WindowPluginsColumn;
+use crate::plugins::column::WindowPluginsColumn;
 use icebreak_rune_kit::rail_folders::WindowAreaRail;
 use icebreak_rune_kit::theme_art::WindowThemeArt;
 #[cfg(not(feature = "plugins"))]
@@ -69,7 +69,7 @@ pub fn view(w: &Window) -> El {
 /// Adds `items` to `list` as tiles: the lines between them and an open
 /// folder's servers on its tinted strip. A plugin's column draws the same,
 /// its tiles telling the plugin of a click (`column`).
-pub(crate) fn tiles(w: &Window, mut list: El, items: &[Item], column: bool) -> El {
+pub fn tiles(w: &Window, mut list: El, items: &[Item], column: bool) -> El {
     let look = &w.look;
     let mut items = items.iter().peekable();
     let mut first = true;

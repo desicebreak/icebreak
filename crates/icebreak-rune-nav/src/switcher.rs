@@ -65,7 +65,7 @@ fn collect_entries(state: &AppState) -> Vec<Entry> {
     entries
 }
 
-pub(crate) trait WindowSwitcher {
+pub trait WindowSwitcher {
     fn sync_switcher(&mut self);
     fn step_switcher(&mut self, delta: isize);
     fn go_switcher(&mut self);

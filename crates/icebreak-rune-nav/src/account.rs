@@ -104,7 +104,7 @@ fn caret(w: &Window, key: &str, label: &str, input: bool) -> El {
 
 /// Out of a call, the toggles mute or deafen the next one, or stop doing
 /// so. Unmuting undeafens, as in a call.
-pub(crate) fn toggle_on_join(w: &mut Window, deafen: bool) {
+pub fn toggle_on_join(w: &mut Window, deafen: bool) {
     if deafen {
         let next = !w.prefs.deafen_on_join;
         w.prefs.set_deafen_on_join(next);

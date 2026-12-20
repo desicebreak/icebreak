@@ -15,7 +15,7 @@ use icebreak_core::plugins::{
 };
 use rune::{El, ScrollSpec, col};
 
-use crate::areas::nav::rail::{WIDTH, tiles};
+use crate::rail::{WIDTH, tiles};
 pub use icebreak_rune_kit::ui::plugins_parts::Column;
 use icebreak_rune_kit::{
     rail,
@@ -124,7 +124,7 @@ fn rows(w: &Window, column: &SideColumn, taken: &BTreeSet<String>) -> Vec<Item> 
     items
 }
 
-pub(crate) trait WindowPluginsColumn {
+pub trait WindowPluginsColumn {
     /// The folders the column lists, which the rail draws closed.
     fn plugin_taken_folders(&self) -> &BTreeSet<String>;
     /// Follows what plugins ask of the rail's folders (`ui.open_folder`),
