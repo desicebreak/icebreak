@@ -1,6 +1,6 @@
 //! Custom sound files for Yapfast's sounds, stored decoded in
 //! `<root>/custom-sounds/<slot>.pcm` (48 kHz interleaved stereo i16), matching
-//! `yapfast-iced`'s on-disk format and `layout.json` keys.
+//! `yapfast-iced`'s on-disk format and `layout.toml` keys.
 
 use std::{
     collections::BTreeMap,

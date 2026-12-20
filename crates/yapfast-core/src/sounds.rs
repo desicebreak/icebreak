@@ -41,7 +41,7 @@ pub enum SoundSet {
 }
 
 impl SoundSet {
-    /// In the order Settings lists them, which `layout.json` doesn't depend on.
+    /// In the order Settings lists them, which `layout.toml` doesn't depend on.
     pub const ALL: [Self; 6] = [
         Self::NewKalimba,
         Self::Felt,

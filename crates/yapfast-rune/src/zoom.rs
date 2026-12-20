@@ -2,7 +2,7 @@
 //! through the core's levels (`yapfast_core::zoom`), Ctrl+0 returns to 100%,
 //! and Ctrl with the wheel steps as well. The level is Rune's `Cx::zoom`,
 //! which lays the view out in a window `1 / level` as many points across and
-//! draws it at `level` times the window's scale; it's kept in `layout.json`
+//! draws it at `level` times the window's scale; it's kept in `layout.toml`
 //! as `zoom`, as the iced window kept it.
 
 use std::{

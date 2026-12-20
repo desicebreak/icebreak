@@ -1,5 +1,5 @@
 //! The window's colours as data: a full set of them, the themes Yapfast
-//! comes with, and the person's own as `layout.json` keeps them. The window
+//! comes with, and the person's own as `layout.toml` keeps them. The window
 //! paints with them in its own colour type; see docs/themes.md.
 
 /// A colour as `0xaarrggbb`.
@@ -83,11 +83,11 @@ macro_rules! theme {
         }
 
         impl Theme {
-            /// Each colour's name, as `layout.json` has it but with `_` for
+            /// Each colour's name, as `layout.toml` has it but with `_` for
             /// `-`, in the order of [`Self::colour`].
             pub const NAMES: &[&str] = &[$(stringify!($name),)*];
 
-            /// Each colour's name as `layout.json` and a theme package's
+            /// Each colour's name as `layout.toml` and a theme package's
             /// `theme.json` write it (`row-hover`), in the order of
             /// [`Self::colour`]: [`Self::NAMES`] with `-` for `_`.
             pub const TOKENS: &[&str] = &[$({
@@ -1202,18 +1202,18 @@ pub fn chosen<'a>(id: Option<&str>, custom: &'a [Custom]) -> (&'a str, Theme, Pa
         .unwrap_or((YAP_BUILT_IN.id, YAP, Parts::default()))
 }
 
-/// A colour's name as `layout.json` has it.
+/// A colour's name as `layout.toml` has it.
 pub fn token(name: &str) -> String {
     name.replace('_', "-")
 }
 
-/// Where a colour named as `layout.json` has it is in [`Theme::colour`].
+/// Where a colour named as `layout.toml` has it is in [`Theme::colour`].
 pub fn token_index(token: &str) -> Option<usize> {
     Theme::TOKENS.iter().position(|known| *known == token)
 }
 
 impl Theme {
-    /// A colour by its name as `layout.json` has it, such as `row-hover`.
+    /// A colour by its name as `layout.toml` has it, such as `row-hover`.
     pub fn by_token(&self, token: &str) -> Option<Colour> {
         self.colour(token_index(token)?)
     }
@@ -1260,7 +1260,7 @@ pub struct Parts {
 }
 
 impl Parts {
-    /// Each part's name as `layout.json` writes it, in the order of
+    /// Each part's name as `layout.toml` writes it, in the order of
     /// [`Self::own`].
     pub const TOKENS: [&str; 2] = ["pill", "header"];
 
@@ -1307,7 +1307,7 @@ pub struct Custom {
     pub folder: Option<String>,
 }
 
-/// A custom theme in `layout.json`: each colour as text, by its name as
+/// A custom theme in `layout.toml`: each colour as text, by its name as
 /// [`token`] gives it.
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
@@ -1429,7 +1429,7 @@ pub const FILE_LIMIT: u64 = 64 * 1024;
 /// The longest name a theme taken from a file keeps, in characters.
 const NAME_LIMIT: usize = 48;
 
-/// A theme as shared in a file: the same fields as `layout.json` keeps, but
+/// A theme as shared in a file: the same fields as `layout.toml` keeps, but
 /// no id, which is the reader's to give, and the format and version first.
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Shared {
@@ -1575,7 +1575,7 @@ pub fn new_id(custom: &[Custom]) -> String {
     format!("custom:{}", last + 1)
 }
 
-/// Gives a new id to each custom theme from `layout.json` whose id Yapfast
+/// Gives a new id to each custom theme from `layout.toml` whose id Yapfast
 /// wouldn't have given, or that another has, so that ids stay apart from
 /// the built-in ones and from each other.
 pub fn tidy(custom: &mut [Custom]) {
@@ -1624,7 +1624,7 @@ pub fn starts(custom: &[Custom]) -> impl Iterator<Item = Start<'_>> {
 /// Plugins' colours over whichever theme is chosen, and whether a dialog
 /// no plugin may restyle is open, which shows the theme as it is. A window
 /// asks [`shown`] for the theme it draws with, so the overlay is applied
-/// where the theme is read, not to the theme `layout.json` keeps.
+/// where the theme is read, not to the theme `layout.toml` keeps.
 #[cfg(feature = "plugins")]
 pub mod overlay {
     use std::cell::{Cell, RefCell};
@@ -1632,7 +1632,7 @@ pub mod overlay {
     use super::{Colour, Theme, token_index};
 
     thread_local! {
-        /// Each colour a plugin sets, by its name as `layout.json` has it.
+        /// Each colour a plugin sets, by its name as `layout.toml` has it.
         static COLOURS: RefCell<Vec<(&'static str, u32)>> = const { RefCell::new(Vec::new()) };
         static PROTECTED: Cell<bool> = const { Cell::new(false) };
     }

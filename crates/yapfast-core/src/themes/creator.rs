@@ -81,7 +81,7 @@ pub struct ImportedFont {
     pub partial: bool,
 }
 
-/// Everything the creator asks, as `layout.json` keeps it with the custom
+/// Everything the creator asks, as `layout.toml` keeps it with the custom
 /// theme it made.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]

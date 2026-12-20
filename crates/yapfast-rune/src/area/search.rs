@@ -31,7 +31,7 @@ pub struct Ui {
     /// The box's words and focus last frame.
     told: String,
     was_focused: bool,
-    /// `history` was read from `layout.json`.
+    /// `history` was read from `layout.toml`.
     loaded: bool,
     /// The search last kept in `history`.
     recorded: Option<(String, String, SearchSort, u32)>,

@@ -1,6 +1,6 @@
 //! Keybinds' keys and what they do, as the window keeps, shows and records
 //! them: a [`Shortcut`] of up to [`MOST_KEYS`] keys, the [`Action`] it
-//! does, the [`Binding`]s `layout.json` keeps, the [`Recorder`] that takes
+//! does, the [`Binding`]s `layout.toml` keeps, the [`Recorder`] that takes
 //! a new one from the keys pressed, and the [`Status`] of where they work.
 //! The root crate's watcher watches them in every app.
 
@@ -182,7 +182,7 @@ pub enum Action {
     /// the plugin hears that it ran, and never which keys.
     Plugin,
     /// A plugin binding as it is watched: the binding's [`Binding::id`], so a
-    /// press finds which plugin action it runs. Never kept in `layout.json`.
+    /// press finds which plugin action it runs. Never kept in `layout.toml`.
     #[serde(skip)]
     PluginBinding(u32),
     /// Does nothing, as a keybind just added; an action from a later
@@ -259,7 +259,7 @@ impl Action {
     }
 }
 
-/// A keybind in settings, as `layout.json` keeps them.
+/// A keybind in settings, as `layout.toml` keeps them.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Binding {
     /// Its own number, which the desktop's shortcut for it is named after,

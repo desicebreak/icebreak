@@ -521,7 +521,7 @@ Yapfast is back, rather than showing an error.
     text), task lists (`- [ ]`, `- [x]`, read only boxes), a swatch of the
     colour beside `#rgb` and `#rrggbb` in inline code, and formulas between
     `$$`. Settings > Messages > Extra formatting turns them off
-    (`extra_formatting` in `layout.json`, on by default, the setting below),
+    (`extra_formatting` in `layout.toml`, on by default, the setting below),
     and the window then shows them as Discord does. While the
     draft in a Discord conversation uses one, a small note under the
     composer says it shows as plain text in Discord's app. Images,
