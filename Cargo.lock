@@ -4009,6 +4009,7 @@ dependencies = [
  "futures-util",
  "gif",
  "icebreak-discord",
+ "icebreak-model",
  "icebreak-plugin-api",
  "icebreak-plugin-types",
  "icebreak-plugins",
@@ -4034,7 +4035,6 @@ dependencies = [
  "ndk-context",
  "nnnoiseless",
  "png",
- "pulldown-cmark",
  "rand 0.10.5",
  "realfft",
  "resvg",
@@ -4168,6 +4168,26 @@ dependencies = [
  "rune-notify",
  "rustls-platform-verifier",
  "tracing",
+]
+
+[[package]]
+name = "icebreak-model"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "cc",
+ "emojis",
+ "futures-util",
+ "icebreak-discord",
+ "icebreak-text",
+ "memmap2",
+ "pulldown-cmark",
+ "serde",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "webrtc-sys",
+ "webrtc-sys-build",
 ]
 
 [[package]]

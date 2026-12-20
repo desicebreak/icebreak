@@ -13,7 +13,7 @@ use std::{
 
 /// A picture's planes as native code lays them out; see `native/picture.c`.
 #[repr(C)]
-pub(crate) struct RawPicture {
+pub struct RawPicture {
     pub width: c_int,
     pub height: c_int,
     pub y: *const c_uchar,
@@ -54,7 +54,7 @@ impl<'a> I420<'a> {
     /// `raw`'s planes must hold its height in rows of luma and half as many
     /// of each chroma plane, at its strides, for `'a`.
     #[cfg(any(target_os = "linux", windows))]
-    pub(crate) unsafe fn from_raw(raw: &RawPicture) -> Option<Self> {
+    pub unsafe fn from_raw(raw: &RawPicture) -> Option<Self> {
         if raw.width <= 0
             || raw.height <= 0
             || raw.y_stride <= 0
@@ -130,7 +130,7 @@ impl<'a> I420<'a> {
 
     /// Scales to the upright dimensions, turns, then optionally flips.
     /// Both temporary buffers are reused across frames.
-    pub(crate) fn to_rgba_turned(
+    pub fn to_rgba_turned(
         self,
         scratch: &mut Vec<u8>,
         turned: &mut Vec<u8>,
@@ -267,12 +267,12 @@ pub fn set_frame_wake(wake: fn()) {
     not(feature = "discord"),
     allow(dead_code, reason = "only Discord uses it")
 )]
-pub(crate) fn wakes_for_frames() -> bool {
+pub fn wakes_for_frames() -> bool {
     FRAME_WAKE.get().is_some()
 }
 
 /// Tells the UI a frame is there to take, if it asked.
-pub(crate) fn frame_made() {
+pub fn frame_made() {
     if let Some(wake) = FRAME_WAKE.get() {
         wake();
     }

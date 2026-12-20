@@ -1,6 +1,6 @@
 //! Which network a room is on, and what that network lets Icebreak do there.
 //! A room's id names its network: Discord's ids are built in
-//! [`crate::discord`], and every other id is a Matrix room's. Code that has
+//! `icebreak-core`'s `discord`, and every other id is a Matrix room's. Code that has
 //! only an id reads it with [`Network::of`]; a [`crate::chat::ChatRoom`]
 //! carries its network and capabilities, which the backend sets.
 

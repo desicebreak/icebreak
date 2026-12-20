@@ -10,6 +10,9 @@
 #[cfg(feature = "discord")]
 pub use icebreak_discord;
 
+/// The chat model, ids, voice types and pictures live in `icebreak-model`, and
+/// keep their paths here.
+pub use icebreak_model::{call_details, emoji, frames, ids, network, picture, voice_roster};
 /// The text modules live in `icebreak-text`, and keep their paths here.
 pub use icebreak_text::{
     clock_format, discord_markdown, i18n, link_host, links, matrix_markdown, mention, new_tags,
@@ -24,7 +27,6 @@ pub use audio_io::RATE as SAMPLE_RATE;
 pub use audio_io::initialize_android;
 pub use audio_io::{set_windows_effects, silence_audio};
 pub mod backend;
-pub mod call_details;
 #[cfg(feature = "matrix")]
 pub mod calls;
 pub mod camera;
@@ -56,15 +58,12 @@ mod discord_video;
 #[cfg(feature = "discord")]
 mod discord_voice;
 pub mod dominant_colour;
-pub mod emoji;
 #[cfg(feature = "discord")]
 pub mod encode;
 #[cfg(feature = "matrix")]
 pub mod experiment;
-pub mod frames;
 #[cfg(feature = "discord")]
 mod hearing;
-pub mod ids;
 
 pub mod keybinds;
 pub mod layout_file;
@@ -82,9 +81,7 @@ mod matrix_video;
 #[cfg(feature = "matrix")]
 mod matrix_voice;
 pub mod meter;
-pub mod network;
 pub mod noise;
-pub mod picture;
 #[cfg(feature = "discord")]
 pub mod playback;
 #[cfg(feature = "plugins")]
@@ -118,7 +115,6 @@ mod voice_message;
 pub mod voice_modules;
 #[cfg(feature = "discord")]
 pub(crate) mod voice_recorder;
-pub mod voice_roster;
 pub mod volume;
 pub mod zoom;
 

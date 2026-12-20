@@ -1,6 +1,6 @@
 //! Pictures decoded for the timeline: stills, animations, SVG and Lottie, each
 //! shrunk to fit and kept within its limits.
-use super::model::*;
+use icebreak_model::chat::*;
 
 /// Decode an image with dimension and allocation limits, then shrink it for the timeline.
 #[cfg(any(feature = "matrix", test))]

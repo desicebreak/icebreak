@@ -7,7 +7,7 @@ use crate::network::{Capabilities, Network};
 /// The text limit Icebreak enforces before queueing a message or an edit.
 pub const MAX_MESSAGE_BYTES: usize = 16_000;
 /// Larger downloads only get a file card, never an inline preview.
-pub(crate) const MAX_PREVIEW_DOWNLOAD_BYTES: usize = 20 * 1024 * 1024;
+pub const MAX_PREVIEW_DOWNLOAD_BYTES: usize = 20 * 1024 * 1024;
 pub const PREVIEW_WIDTH: u32 = 550;
 pub const PREVIEW_HEIGHT: u32 = 400;
 /// The pictures a pinned message's or a search result's card shows at
@@ -1607,9 +1607,9 @@ pub enum Searched {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Topic {
     pub body: String,
-    pub mentions: Vec<crate::mention::Mentioned>,
+    pub mentions: Vec<icebreak_text::mention::Mentioned>,
     /// Where the body shows mentions, emoji and times in place of tags.
-    pub marks: Vec<crate::rich::Mark>,
+    pub marks: Vec<icebreak_text::rich::Mark>,
     pub emoji: Vec<CustomEmoji>,
 }
 
@@ -2366,10 +2366,10 @@ pub struct ChatMessage {
     /// components, all it shows.
     pub cards: Vec<Card>,
     /// Who and what the body mentions, which it links to.
-    pub mentions: Vec<crate::mention::Mentioned>,
+    pub mentions: Vec<icebreak_text::mention::Mentioned>,
     /// Where the body shows a mention, an emoji or a time in place of the tag
-    /// the network wrote; see [`crate::rich::Mark`].
-    pub marks: Vec<crate::rich::Mark>,
+    /// the network wrote; see [`icebreak_text::rich::Mark`].
+    pub marks: Vec<icebreak_text::rich::Mark>,
     /// The Discord custom emoji its body and reactions show.
     pub emoji: Vec<CustomEmoji>,
     pub can_reply: bool,

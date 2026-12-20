@@ -4,7 +4,7 @@ use std::{collections::HashMap, path::PathBuf, sync::Arc};
 
 use crate::{network::Network, voice};
 
-use super::model::*;
+use icebreak_model::chat::*;
 
 /// How loading history ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

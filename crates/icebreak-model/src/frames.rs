@@ -65,7 +65,7 @@ const _: () = assert!(size_of::<Header>() <= HEADER);
     not(feature = "discord"),
     allow(dead_code, reason = "only Discord uses it")
 )]
-pub(crate) const FRAME_LINE: &str = "\"frame\"";
+pub const FRAME_LINE: &str = "\"frame\"";
 
 static TELL: OnceLock<fn()> = OnceLock::new();
 
@@ -75,7 +75,7 @@ static TELL: OnceLock<fn()> = OnceLock::new();
     not(feature = "discord"),
     allow(dead_code, reason = "only Discord uses it")
 )]
-pub(crate) fn tell_each_frame(tell: fn()) {
+pub fn tell_each_frame(tell: fn()) {
     let _ = TELL.set(tell);
 }
 
@@ -347,7 +347,7 @@ impl Writer {
 
     /// Whether to skip preparing the local share preview.
     #[cfg(feature = "discord")]
-    pub(crate) fn preview_paused(&self) -> bool {
+    pub fn preview_paused(&self) -> bool {
         self.mapping.header().preview_paused.load(Ordering::Relaxed) != 0
     }
 

@@ -7,10 +7,18 @@ window. The root `icebreak` package is the executable: the command-line entry
 point and what the desktop gives the window that Rune doesn't (links, starting
 at sign-in, keybinds, updates, the icons' artwork).
 [`crates/icebreak-core`](../crates/icebreak-core) holds application behavior and the
-(../crates/icebreak-text) is the text the app reads and writes, a leaf
-below core: Discord's and Matrix's Markdown, links and mentions, the clock and the
-translated strings, with the build step that compiles the catalogues. Core
-(../crates/icebreak-plugin-types) is what the chat
+native Matrix, Discord and voice backend. It re-exports the crates cut out of it
+under their old module paths, so the window and the other crates name
+`icebreak_core::chat::X` wherever the type lives.
+[`crates/icebreak-text`](../crates/icebreak-text) is the text the app reads and writes, a
+leaf below core: Discord's and Matrix's Markdown, links and mentions, the clock and
+the translated strings, with the build step that compiles the catalogues.
+[`crates/icebreak-model`](../crates/icebreak-model) is what the window shows and the
+networks fill in: rooms, servers, members, messages, pictures, the people in a
+call, and the ids that name a network's rooms. It sits above the text crate and
+below the commands and events that carry it, and builds the one C file the
+pictures need (`native/picture.c`, libyuv's scaling and conversion).
+[`crates/icebreak-plugin-types`](../crates/icebreak-plugin-types) is what the chat
 protocol and the Discord text service name of the plugin system (`MoreCall`,
 `Output`, `Note`, `News`, and the helpers that build an event), so neither
 reaches into the plugin crates' modules; it re-exports the three that are
@@ -214,7 +222,7 @@ WebRTC's device ids naming its endpoints; see [Sound backends](voice.md#sound-ba
 Each `ChatRoom` carries its `network` and its `capabilities`, such as
 whether its messages can be forwarded or its channels sit under
 categories, which its backend sets
-([`network.rs`](../crates/icebreak-core/src/network.rs)). The application and
+([`network.rs`](../crates/icebreak-model/src/network.rs)). The application and
 the UI ask a room for these rather than reading its id; code that holds
 only an id reads its network with `Network::of`.
 

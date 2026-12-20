@@ -10,7 +10,7 @@
 use std::collections::HashMap;
 
 use crate::chat::{CustomEmoji, EmojiSet};
-use crate::i18n::later;
+use icebreak_text::i18n::later;
 
 pub mod names;
 

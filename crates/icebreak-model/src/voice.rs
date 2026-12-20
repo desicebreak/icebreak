@@ -24,7 +24,7 @@ pub struct Participant {
     pub id: String,
     pub user: String,
     /// Who they are across calls, by Discord user id or Matrix user id, as
-    /// [`crate::volume`] remembers them.
+    /// `volume` remembers them.
     pub person: String,
     pub local: bool,
     pub muted: bool,

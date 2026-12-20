@@ -9,7 +9,7 @@ pub const PREFIX: &str = "discord:";
 pub const DM_GUILD: &str = "@me";
 
 /// The start of a Discord folder's [`crate::chat::ServerFolder::id`].
-pub(crate) const FOLDER_PREFIX: &str = "discord-folder:";
+pub const FOLDER_PREFIX: &str = "discord-folder:";
 
 /// The Discord folder a rail tile names.
 pub fn parse_folder(id: &str) -> Option<&str> {

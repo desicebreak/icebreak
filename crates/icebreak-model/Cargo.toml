@@ -1,0 +1,51 @@
+[package]
+name = "icebreak-model"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+license = "GPL-3.0-or-later"
+
+[lints]
+workspace = true
+
+[lib]
+# No documentation examples run as tests: rustdoc would read the whole
+# crate on every `cargo test` for none.
+doctest = false
+
+[features]
+# Discord's own types, which the model re-exports and the pictures kept on
+# disk are read through; see docs/discord/README.md.
+discord = ["dep:icebreak-discord"]
+
+# What the window shows and the networks fill in: rooms, servers, members,
+# messages, pictures, who is in a call. No commands and no events: those are
+# `icebreak-protocol`, which changes with every feature where this changes
+# rarely.
+[dependencies]
+icebreak-text = { path = "../icebreak-text" }
+icebreak-discord = { path = "../icebreak-discord", optional = true }
+# Plain-text reply snippets, from the CommonMark the SDK formats messages with.
+pulldown-cmark = { version = "0.13", default-features = false }
+serde.workspace = true
+tokio.workspace = true
+tempfile.workspace = true
+tracing.workspace = true
+anyhow.workspace = true
+# Unicode's emoji, their names and shortcodes: what `:name` finds and the
+# names Discord's settings keep emoji by (`emoji.rs`).
+emojis = "0.9"
+# The stream worker hands video frames to the UI through a shared mapping.
+memmap2 = "0.9"
+
+[dev-dependencies]
+futures-util.workspace = true
+# The picture converter's libyuv is in libwebrtc's archive, which this crate's tests
+# link as the programs that use it do, through webrtc-sys.
+webrtc-sys = "=0.3.35"
+
+[build-dependencies]
+# The converter compiles against the libyuv headers in libwebrtc's archive.
+cc = "1"
+webrtc-sys-build = "=0.3.18"

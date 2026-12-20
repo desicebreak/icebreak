@@ -34,8 +34,6 @@ use crate::{
 };
 
 #[cfg(feature = "discord")]
-mod conversions;
-
 // The ids moved to `ids`; these keep the old path working.
 #[cfg(feature = "discord")]
 use crate::ids::FOLDER_PREFIX;
