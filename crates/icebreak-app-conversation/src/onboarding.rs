@@ -4,11 +4,11 @@
 //! this flow natively in place of the conversation so they can answer the
 //! questions, accept the rules, and start talking without leaving the app.
 
-use crate::application::state::onboarding::OnboardingScreen;
-use crate::application::*;
-use crate::chat::{
+use crate::*;
+use icebreak_app_state::chat::{
     OnboardingData, OnboardingPrompt, OnboardingSubmission, VerificationAnswer, VerificationKind,
 };
+use icebreak_app_state::state::onboarding::OnboardingScreen;
 use std::collections::HashMap;
 
 #[doc(hidden)]
@@ -142,7 +142,7 @@ impl OnboardingActions for Application {
                     self.state.onboarding = None;
                     return;
                 }
-                screen.record_seen(crate::clock::now_ms());
+                screen.record_seen(icebreak_app_state::clock::now_ms());
             }
             Err(error) => {
                 screen.error = Some(error);
@@ -192,7 +192,7 @@ impl OnboardingActions for Application {
         }
         screen.step += 1;
         screen.error = None;
-        screen.record_seen(crate::clock::now_ms());
+        screen.record_seen(icebreak_app_state::clock::now_ms());
         vec![]
     }
 
@@ -259,7 +259,7 @@ impl OnboardingActions for Application {
         if !screen.can_advance() {
             return vec![];
         }
-        let now = crate::clock::now_ms();
+        let now = icebreak_app_state::clock::now_ms();
         for prompt in &screen.prompts {
             screen.prompts_seen.entry(prompt.id.clone()).or_insert(now);
             for option in &prompt.options {

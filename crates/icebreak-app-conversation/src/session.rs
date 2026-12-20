@@ -1,6 +1,6 @@
 //! Signing in, restoring and recovering a session, and signing out.
 
-use crate::application::*;
+use crate::*;
 
 #[doc(hidden)]
 pub trait SessionActions {

@@ -1,7 +1,7 @@
 //! Peeking at a room's newest messages from the channel list, without
 //! opening it or marking it read.
 
-use crate::application::*;
+use crate::*;
 
 #[doc(hidden)]
 pub trait PeekActions {
@@ -31,7 +31,9 @@ impl PeekActions for Application {
         }
         if self.state.preview {
             let messages = self.samples.get(&room).map(|samples| {
-                let newest = &samples[samples.len().saturating_sub(crate::chat::PEEK_MESSAGES)..];
+                let newest = &samples[samples
+                    .len()
+                    .saturating_sub(icebreak_app_state::chat::PEEK_MESSAGES)..];
                 Ok(newest.iter().map(|message| (**message).clone()).collect())
             });
             self.state.peek = messages.map(|messages| Peek {

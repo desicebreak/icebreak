@@ -3991,6 +3991,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "icebreak-app-conversation"
+version = "0.1.0"
+dependencies = [
+ "emojis",
+ "icebreak-app-state",
+ "icebreak-discord",
+ "icebreak-plugin-api",
+ "serde_json",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "icebreak-app-state"
 version = "0.1.0"
 dependencies = [
@@ -4063,6 +4076,7 @@ dependencies = [
  "emojis",
  "fjall",
  "futures-util",
+ "icebreak-app-conversation",
  "icebreak-app-state",
  "icebreak-audio",
  "icebreak-discord",

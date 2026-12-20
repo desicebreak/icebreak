@@ -6,19 +6,20 @@
 //! An emoji in a text is a link ([`unicode_link`], [`custom_link`]) that
 //! [`target`] reads back.
 
+use crate::prelude::*;
+use icebreak_app_state::Application;
 #[cfg(test)]
-use crate::application::state::emoji_card::CardServer;
+use icebreak_app_state::state::emoji_card::CardServer;
 #[cfg(test)]
-use crate::application::state::emoji_card::DISCOVERABLE;
-use crate::application::state::emoji_card::LINK;
-pub use crate::application::state::emoji_card::grouped;
+use icebreak_app_state::state::emoji_card::DISCOVERABLE;
+use icebreak_app_state::state::emoji_card::LINK;
+pub use icebreak_app_state::state::emoji_card::grouped;
 #[cfg(test)]
-use crate::application::state::emoji_card::target;
-use crate::application::state::emoji_card::{
+use icebreak_app_state::state::emoji_card::target;
+use icebreak_app_state::state::emoji_card::{
     Card, HERE_STICKER, HERE_STICKER_NO_NITRO, OTHER_STICKER, SERVER_STICKER,
     SERVER_STICKER_NO_NITRO, Target, card_server, emoji,
 };
-use crate::application::{Application, prelude::*};
 
 /// The link that opens the card of the emoji with these code points.
 pub fn unicode_link(emoji: &str) -> String {
@@ -75,8 +76,8 @@ pub fn sticker(app: &Application, item: &str, index: usize) -> Option<Card> {
             let here = state
                 .selected
                 .as_deref()
-                .and_then(crate::ids::parse_room)
-                .is_some_and(|(guild, _)| crate::ids::server_id(guild) == server.id);
+                .and_then(icebreak_app_state::ids::parse_room)
+                .is_some_and(|(guild, _)| icebreak_app_state::ids::server_id(guild) == server.id);
             match (here, app.discord_nitro()) {
                 (true, true) => HERE_STICKER,
                 (true, false) => HERE_STICKER_NO_NITRO,

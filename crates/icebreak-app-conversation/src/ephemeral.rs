@@ -4,8 +4,8 @@
 //! channel lets go of it, and none is ever kept on disk
 //! (`discord_text/open_channel.rs`).
 
-use crate::application::state::ephemeral::EPHEMERAL;
-use crate::application::*;
+use crate::*;
+use icebreak_app_state::state::ephemeral::EPHEMERAL;
 
 #[doc(hidden)]
 pub trait EphemeralActions {

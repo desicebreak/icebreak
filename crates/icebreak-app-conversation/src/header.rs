@@ -2,9 +2,9 @@
 //! DM's messages or a whole server's, and the picker that adds friends to a
 //! DM.
 
-use crate::application::conversation::prelude::*;
-use crate::application::state::header::MAX_LENGTH;
-use crate::application::*;
+use crate::prelude::*;
+use crate::*;
+use icebreak_app_state::state::header::MAX_LENGTH;
 #[cfg(feature = "discord")]
 use icebreak_discord::search::asks_anything;
 

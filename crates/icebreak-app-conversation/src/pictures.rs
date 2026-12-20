@@ -1,8 +1,8 @@
 //! Which pictures the window has asked for and which it may let go of: the ones on screen,
 //! the ones around them and the emoji in use.
 
-use crate::application::conversation::prelude::*;
-use crate::application::state::prelude::*;
+use crate::prelude::*;
+use icebreak_app_state::state::prelude::*;
 
 /// What the window asks of this area.
 pub trait PicturesQueries {

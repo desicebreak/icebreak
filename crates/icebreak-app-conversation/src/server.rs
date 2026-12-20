@@ -3,15 +3,15 @@
 //! Each looks at the server the latest snapshot shares, rather than copying
 //! roles and settings into every room or member.
 
+use crate::*;
 #[cfg(feature = "discord")]
-use crate::application::state::server::place;
-use crate::application::*;
-#[cfg(feature = "discord")]
-use crate::chat::NotifyLevel;
-use crate::chat::{
+use icebreak_app_state::chat::NotifyLevel;
+use icebreak_app_state::chat::{
     DiscordCommand, NotificationChange, Notifications, Permission, ServerNotifications,
     ServerPreview, ServerRole, TagServerAnswer,
 };
+#[cfg(feature = "discord")]
+use icebreak_app_state::state::server::place;
 #[cfg(feature = "discord")]
 use icebreak_discord::{notifications::Level, ready::permission};
 
@@ -244,7 +244,7 @@ impl ServerQueries for Application {
         #[cfg(feature = "discord")]
         if let Some((server, channel, _)) = self.discord_place(place) {
             let settings = &server.marks.notifications;
-            let now = crate::clock::now_ms();
+            let now = icebreak_app_state::clock::now_ms();
             let server_level = settings.level.unwrap_or(server.default_level);
             return Some(match channel {
                 Some(channel) => {
@@ -400,7 +400,7 @@ impl ServerQueries for Application {
                 .rooms
                 .iter()
                 .filter(|room| {
-                    inside.contains(&room.id) && crate::application::state::rooms::unread(room)
+                    inside.contains(&room.id) && icebreak_app_state::state::rooms::unread(room)
                 })
                 .map(|room| room.id.clone())
                 .collect();

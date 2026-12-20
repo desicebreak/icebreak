@@ -4,14 +4,12 @@
 //! snapshot shares, and the member's roles and timeout from the service's
 //! names, only when a menu opens or a choice is made.
 
-use crate::application::conversation::prelude::*;
-use crate::application::state::members::RoleChoice;
-use crate::application::*;
-use crate::chat::MemberChange;
+use crate::prelude::*;
+use crate::*;
+use icebreak_app_state::chat::MemberChange;
 #[cfg(feature = "discord")]
-use crate::chat::Permission;
-#[cfg(all(feature = "discord", any(test, feature = "test-fixtures")))]
-pub use fixture::{member_server, with_clubs};
+use icebreak_app_state::chat::Permission;
+use icebreak_app_state::state::members::RoleChoice;
 
 /// What the window asks of this area.
 pub trait MembersQueries {
@@ -30,7 +28,11 @@ pub trait MembersQueries {
     #[cfg(feature = "discord")]
     fn member_place(&self, user: &str) -> Option<&str>;
     /// Someone in the voice channel `place`, as its list shows them.
-    fn voice_person(&self, place: &str, user: &str) -> Option<&crate::chat::VoicePerson>;
+    fn voice_person(
+        &self,
+        place: &str,
+        user: &str,
+    ) -> Option<&icebreak_app_state::chat::VoicePerson>;
     /// The voice channels someone in the voice channel `place` may be moved
     /// to, by room id and name, in the channel list's order, as Discord's
     /// Move to offers them: for this account, those it may join, which it
@@ -61,7 +63,11 @@ pub trait MembersActions {
     fn can_manage_group_member(&self, user: &str) -> bool;
     /// Someone as the open Members of a server's settings lists them.
     #[cfg(feature = "discord")]
-    fn listed_member(&self, place: &str, user: &str) -> Option<&crate::chat::ListedMember>;
+    fn listed_member(
+        &self,
+        place: &str,
+        user: &str,
+    ) -> Option<&icebreak_app_state::chat::ListedMember>;
     /// Puts `@Name ` in the open channel's draft, after what's there.
     fn mention_person(&mut self, user: String) -> Vec<Effect>;
     /// Opens the DM with someone and starts its call, or starts a DM with
@@ -187,7 +193,11 @@ impl MembersQueries for Application {
         (self.state.discord_server_open() && self.is_member_place(place, user)).then_some(place)
     }
 
-    fn voice_person(&self, place: &str, user: &str) -> Option<&crate::chat::VoicePerson> {
+    fn voice_person(
+        &self,
+        place: &str,
+        user: &str,
+    ) -> Option<&icebreak_app_state::chat::VoicePerson> {
         self.state
             .rooms
             .iter()
@@ -308,7 +318,11 @@ impl MembersActions for Application {
     }
 
     #[cfg(feature = "discord")]
-    fn listed_member(&self, place: &str, user: &str) -> Option<&crate::chat::ListedMember> {
+    fn listed_member(
+        &self,
+        place: &str,
+        user: &str,
+    ) -> Option<&icebreak_app_state::chat::ListedMember> {
         let settings = self.state.server_settings.as_ref()?;
         let Some(SettingsPage::Members(page)) = settings.page.as_ref() else {
             return None;
@@ -626,7 +640,7 @@ impl MembersHelpers for Application {
                 self.listed_member(place, user)
                     .map(|member| member.timed_out_until)
             });
-        until.is_some_and(|until| until > crate::clock::now_ms())
+        until.is_some_and(|until| until > icebreak_app_state::clock::now_ms())
     }
 
     #[cfg(feature = "discord")]
@@ -653,8 +667,3 @@ impl MembersHelpers for Application {
         }
     }
 }
-
-#[cfg(all(feature = "discord", any(test, feature = "test-fixtures")))]
-mod fixture;
-#[cfg(all(test, feature = "discord"))]
-mod tests;

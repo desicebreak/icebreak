@@ -1,7 +1,8 @@
 use super::{
-    fixture::{member_server as server, with_clubs},
+    member_fixture::{member_server as server, with_clubs},
     *,
 };
+use crate::chat::MemberChange;
 use MenuChoice::*;
 
 const SERVER: &str = "discord:10";
@@ -239,7 +240,7 @@ fn moderation_asks_first_with_a_reason() {
         ask: PersonAsk::Timeout,
     });
     app.dispatch(Action::ChoosePersonOption(3));
-    let before = crate::clock::now_ms();
+    let before = icebreak_app_state::clock::now_ms();
     let MemberChange::Timeout {
         until_ms: Some(until),
         reason,

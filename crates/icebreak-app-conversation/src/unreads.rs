@@ -1,7 +1,7 @@
 //! The inbox's Unreads tab: each listed room's unread messages, asked for
 //! as the tab shows the room, without opening it or marking it read.
 
-use crate::application::*;
+use crate::*;
 
 #[doc(hidden)]
 pub trait UnreadsActions {

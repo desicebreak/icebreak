@@ -10,12 +10,12 @@
 //! its member list: a name, whether it's private, and the first message,
 //! which Icebreak sends once the thread opens beside the channel.
 
-use crate::application::conversation::prelude::*;
-use crate::application::state::threads::{
+use crate::prelude::*;
+use crate::*;
+use icebreak_app_state::chat::ListedThread;
+use icebreak_app_state::state::threads::{
     DEFAULT_NAME, NewThread, THREAD_NAME_LIMIT, ThreadFrom, ThreadList, ThreadSections,
 };
-use crate::application::*;
-use crate::chat::ListedThread;
 
 /// What the window asks of this area.
 pub trait ThreadsQueries {

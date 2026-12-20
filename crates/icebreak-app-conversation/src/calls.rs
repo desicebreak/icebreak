@@ -1,9 +1,9 @@
 //! Joining and switching calls, and answering them, and the sounds they make.
 
-use crate::application::conversation::prelude::*;
-use crate::application::*;
-use crate::sounds::Sound;
-use crate::voice::ShareAudio;
+use crate::prelude::*;
+use crate::*;
+use icebreak_app_state::sounds::Sound;
+use icebreak_app_state::voice::ShareAudio;
 
 #[doc(hidden)]
 pub trait CallsActions {
@@ -43,7 +43,7 @@ pub trait CallsActions {
 /// or, while it's there, someone else connecting or going, or starting or
 /// stopping a stream. People arriving together make one sound. Reconnecting makes none,
 /// and nor do those a DM call is still ringing, until they answer.
-pub(crate) fn call_sounds(before: &voice::State, after: &voice::State) -> Vec<Effect> {
+pub fn call_sounds(before: &voice::State, after: &voice::State) -> Vec<Effect> {
     let here = |state: &voice::State| matches!(state.phase, Phase::Connected | Phase::Reconnecting);
     let others = |state: &voice::State| -> HashSet<String> {
         state
@@ -382,7 +382,7 @@ impl CallsActions for Application {
                 }
             }
             voice::Command::Video(on) if self.state.voice.active() => {
-                let feed = on.then(crate::picture::Feed::new);
+                let feed = on.then(icebreak_app_state::picture::Feed::new);
                 for person in &mut self.state.voice.participants {
                     if person.local {
                         person.video.clone_from(&feed);

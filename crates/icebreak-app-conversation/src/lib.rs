@@ -1,6 +1,8 @@
 //! The conversation area: what the person does in a conversation, the rooms around it and
 //! what the application keeps of them.
 
+use icebreak_app_state::prelude::*;
+
 pub mod activity_panel;
 pub mod aside;
 pub mod browse;
@@ -30,15 +32,12 @@ pub mod slash;
 pub mod threads;
 pub mod unreads;
 
-pub(crate) use calls::call_sounds;
-pub(crate) use compose::has_markdown;
+pub use calls::call_sounds;
+pub use compose::has_markdown;
 pub use emoji_card::{custom_link, emoji_for, pack_sticker, sticker, unicode_link};
-#[cfg(all(feature = "discord", any(test, feature = "test-fixtures")))]
-pub use members::{member_server, with_clubs};
 
-pub(crate) use preview::{preview_members, sample_actions};
-#[cfg(test)]
-pub(crate) use remembered::shelved;
+pub use preview::{preview_members, sample_actions};
+pub use remembered::shelved;
 pub use threads::default_thread_name;
 
 /// The area's traits.
@@ -53,7 +52,7 @@ pub mod traits {
     pub use super::ephemeral::EphemeralActions;
     pub use super::forum::{ForumActions, ForumQueries};
     pub use super::header::HeaderActions;
-    pub use super::interactions::InteractionsActions;
+    pub use super::interactions::{InteractionsActions, InteractionsHelpers};
     pub use super::members::{MembersActions, MembersQueries};
     pub use super::messages::{MessagesActions, MessagesQueries};
     pub use super::new_post::{NewPostActions, NewPostQueries};
@@ -72,6 +71,6 @@ pub mod traits {
 }
 
 /// What this area's behaviour may call: its own traits, the lowest layer above the state.
-pub(crate) mod prelude {
+pub mod prelude {
     pub use super::traits::*;
 }

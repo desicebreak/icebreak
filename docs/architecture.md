@@ -194,7 +194,7 @@ The code is in layers, each seeing only the layers under it:
 | Layer | Where | Holds |
 |---|---|---|
 | State | `crates/icebreak-app-state/src/{state,action}/` | `Application`, `AppState` and its accessors, `Action`, `Effect`, every area's state types and constants, and the hook tables (`state/hooks.rs`) |
-| Conversation | `application/conversation/` | the open conversation and what surrounds it: `compose` holds the composer, `aside` shows a Discord thread beside the open channel, `rooms`, `messages`, `members`, `calls`, `threads`, `forum`, `slash`, `session` |
+| Conversation | `crates/icebreak-app-conversation/src/` | the open conversation and what surrounds it: `compose` holds the composer, `aside` shows a Discord thread beside the open channel, `rooms`, `messages`, `members`, `calls`, `threads`, `forum`, `slash`, `session` |
 | Admin, account, expressions | `application/{admin,account,expressions}/` | server and channel settings and `places`, which builds the menus of Discord servers, categories and channels (admin); profiles, joining, MFA and OAuth (account); GIFs, stickers, polls and reactions (expressions) |
 | Plugins | `application/plugins/`, and `icebreak-app-state/src/plugins/` for the session | the application's side of the plugin system |
 | Assembler | `application/{dispatch,discord_account.rs}` | `dispatch` and `apply`, which route each action and event to the area that handles it, and the sync of the Discord snapshot |

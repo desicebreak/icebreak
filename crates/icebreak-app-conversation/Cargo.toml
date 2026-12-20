@@ -1,0 +1,33 @@
+[package]
+name = "icebreak-app-conversation"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+license = "GPL-3.0-or-later"
+
+[lints]
+workspace = true
+
+[lib]
+# No documentation examples run as tests: rustdoc would read the whole
+# crate on every `cargo test` for none.
+doctest = false
+
+[features]
+discord = ["icebreak-app-state/discord", "dep:icebreak-discord"]
+plugins = ["discord", "icebreak-app-state/plugins"]
+# Sample states other crates' tests start from.
+test-fixtures = ["icebreak-app-state/test-fixtures"]
+
+# The conversation area: what the person does in a conversation, the rooms around
+# it and what the application keeps of them, as extension traits on `Application`.
+[dependencies]
+icebreak-app-state = { path = "../icebreak-app-state" }
+icebreak-discord = { path = "../icebreak-discord", optional = true }
+icebreak-plugin-api = { path = "../icebreak-plugin-api" }
+# Unicode's emoji, their names and shortcodes.
+emojis = "0.9"
+serde_json.workspace = true
+tracing.workspace = true
+uuid.workspace = true

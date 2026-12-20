@@ -1,7 +1,7 @@
 //! The composer: drafts, replies and edits, mentions, files and sending.
 
-use crate::application::conversation::prelude::*;
-use crate::application::*;
+use crate::prelude::*;
+use crate::*;
 
 /// What the window asks of this area.
 pub trait ComposeQueries {
@@ -101,12 +101,15 @@ impl ComposeQueries for Application {
     fn can_record_voice_messages(&self) -> bool {
         !self.state.preview
             && self.state.conversation_that(|_| true).is_some_and(|room| {
-                room.network == crate::network::Network::Discord
+                room.network == icebreak_app_state::network::Network::Discord
                     && self.state.discord_online
                     && self.state.forum().is_none()
                     && self.state.can_write_in(&room.id)
                     && (room.direct
-                        || self.may(&room.id, crate::chat::Permission::SendVoiceMessages))
+                        || self.may(
+                            &room.id,
+                            icebreak_app_state::chat::Permission::SendVoiceMessages,
+                        ))
             })
     }
 }
@@ -417,7 +420,7 @@ impl ComposeActions for Application {
 
     fn outgoing_body(&self, room: &str, text: &str, kept: Vec<Candidate>) -> String {
         let text = if self.state.strip_tracking {
-            crate::links::without_tracking(text)
+            icebreak_app_state::links::without_tracking(text)
         } else {
             std::borrow::Cow::Borrowed(text)
         };
@@ -492,7 +495,10 @@ impl ComposeActions for Application {
     }
 
     fn slowmode_holds(&mut self, room: &str) -> bool {
-        let held = self.state.slowmode_wait(room, crate::clock::now_ms()) > 0;
+        let held = self
+            .state
+            .slowmode_wait(room, icebreak_app_state::clock::now_ms())
+            > 0;
         if held {
             self.state.slowmode_held += 1;
         }
@@ -507,9 +513,9 @@ impl ComposeActions for Application {
             .find(|listed| listed.id == room && listed.slowed)
             .map_or(0, |listed| listed.slowmode);
         if slowmode > 0 {
-            let until = crate::clock::now_ms()
+            let until = icebreak_app_state::clock::now_ms()
                 + u64::from(slowmode) * 1000
-                + crate::application::SLOWMODE_MARGIN_MS;
+                + icebreak_app_state::SLOWMODE_MARGIN_MS;
             self.state.slowmode_until.insert(room.to_owned(), until);
         }
     }
@@ -784,7 +790,7 @@ impl ComposeHelpers for Application {
 }
 
 /// Preview messages render as Markdown when they contain its punctuation.
-pub(crate) fn has_markdown(body: &str) -> bool {
+pub fn has_markdown(body: &str) -> bool {
     body.contains(['*', '_', '`', '~', '['])
 }
 

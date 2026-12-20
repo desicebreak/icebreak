@@ -8,13 +8,13 @@
 //! pages and a search's results bring their own. All of it is kept only
 //! while the forum shows.
 
-use crate::application::conversation::prelude::*;
-use crate::application::state::forum::{
+use crate::prelude::*;
+use crate::*;
+use icebreak_app_state::chat::{ListedThread, PostStarters};
+use icebreak_app_state::state::forum::{
     CARDS, ForumInfo, ForumPost, ForumPosts, ForumView, STARTERS_PER_ASK,
 };
-use crate::application::state::threads::ThreadList;
-use crate::application::*;
-use crate::chat::{ListedThread, PostStarters};
+use icebreak_app_state::state::threads::ThreadList;
 
 /// What the window asks of this area.
 pub trait ForumQueries {

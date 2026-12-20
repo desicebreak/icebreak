@@ -1,7 +1,7 @@
 //! Acting on messages: reactions, deleting, forwarding, retrying, attachments and the image viewer, and loading history.
 
-use crate::application::conversation::prelude::*;
-use crate::application::*;
+use crate::prelude::*;
+use crate::*;
 
 /// What the window asks of this area.
 pub trait MessagesQueries {
@@ -1154,7 +1154,7 @@ impl MessagesHelpers for Application {
             message.formatted,
             message.attachments.clone(),
             true,
-            Some(crate::chat::ForwardOrigin {
+            Some(icebreak_app_state::chat::ForwardOrigin {
                 room: forwarding.room.clone(),
                 item: forwarding.item.clone(),
                 timestamp: message.timestamp,

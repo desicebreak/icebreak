@@ -1,9 +1,9 @@
 //! Moving between servers, DMs and rooms, and starting DMs.
 
-use crate::application::conversation::prelude::*;
-use crate::application::state::rooms::MenuChoice;
-use crate::application::*;
-use crate::chat::Muting;
+use crate::prelude::*;
+use crate::*;
+use icebreak_app_state::chat::Muting;
+use icebreak_app_state::state::rooms::MenuChoice;
 
 #[doc(hidden)]
 pub trait RoomsActions {
@@ -718,7 +718,9 @@ impl RoomsHelpers for Application {
         self.state.pending_watch.take_if(|(room, _)| *room != id);
         // Discord's client counts each conversation opened.
         if self.state.selected.as_ref() != Some(&id) {
-            self.state.places_used.visit(&id, crate::clock::now_ms());
+            self.state
+                .places_used
+                .visit(&id, icebreak_app_state::clock::now_ms());
         }
         self.state.selected = Some(id.clone());
         self.state.voice_chat = chat;

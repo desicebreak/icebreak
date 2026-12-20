@@ -10,21 +10,21 @@
 //! the search.
 
 #[cfg(test)]
-use crate::application::PlacesUsed;
+use icebreak_app_state::PlacesUsed;
 #[cfg(test)]
-use crate::application::state::place_search::DAY_MS;
+use icebreak_app_state::chat::PlaceUses;
+use icebreak_app_state::chat::{Command, DiscordCommand};
 #[cfg(test)]
-use crate::application::state::place_search::SAMPLES;
+use icebreak_app_state::state::place_search::DAY_MS;
 #[cfg(test)]
-use crate::application::state::place_search::frecency;
+use icebreak_app_state::state::place_search::SAMPLES;
 #[cfg(test)]
-use crate::application::state::place_search::name_score;
+use icebreak_app_state::state::place_search::frecency;
 #[cfg(test)]
-use crate::application::state::place_search::person_score;
-use crate::application::{Application, Effect};
+use icebreak_app_state::state::place_search::name_score;
 #[cfg(test)]
-use crate::chat::PlaceUses;
-use crate::chat::{Command, DiscordCommand};
+use icebreak_app_state::state::place_search::person_score;
+use icebreak_app_state::{Application, Effect};
 
 #[doc(hidden)]
 pub trait PlaceSearchActions {

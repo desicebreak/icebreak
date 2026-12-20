@@ -2,8 +2,8 @@
 
 use super::pictures::visible_range;
 #[cfg(feature = "discord")]
-use crate::application::conversation::prelude::*;
-use crate::application::state::prelude::*;
+use crate::prelude::*;
+use icebreak_app_state::state::prelude::*;
 
 /// What the window asks of this area.
 pub trait EmojiQueries {
@@ -303,15 +303,16 @@ impl EmojiQueries for Application {
             .map(|emoji| (emoji.id.as_str(), emoji))
             .collect();
         let synced = synced.iter().filter_map(|name| {
-            crate::emoji::discord_key(name, &by_id)
+            icebreak_app_state::emoji::discord_key(name, &by_id)
                 .filter(|(_, usable)| *usable)
                 .map(|(key, _)| key)
         });
         let usable = |key: &String| match key.rsplit_once(':') {
             Some((_, id)) => by_id.get(id).is_some_and(|emoji| emoji.usable),
             None => {
-                crate::emoji::regional_indicator(key).is_some()
-                    || emojis::get(key).is_some_and(|emoji| crate::emoji::offered(emoji, |_| true))
+                icebreak_app_state::emoji::regional_indicator(key).is_some()
+                    || emojis::get(key)
+                        .is_some_and(|emoji| icebreak_app_state::emoji::offered(emoji, |_| true))
             }
         };
         let mut frequent: Vec<String> = Vec::with_capacity(count);

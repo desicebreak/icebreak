@@ -13,12 +13,12 @@
 //! running a command (application/slash.rs) build on it, and the "Apps"
 //! submenus of a message's and a person's menu run theirs here.
 
-use crate::application::conversation::prelude::*;
-use crate::application::state::commands::{CommandTarget, SlashCommand};
-use crate::application::*;
+use crate::prelude::*;
+use crate::*;
 #[cfg(feature = "discord")]
-use crate::chat::CommandIndex;
-use crate::chat::CommandRun;
+use icebreak_app_state::chat::CommandIndex;
+use icebreak_app_state::chat::CommandRun;
+use icebreak_app_state::state::commands::{CommandTarget, SlashCommand};
 
 /// What the window asks of this area.
 pub trait CommandsQueries {

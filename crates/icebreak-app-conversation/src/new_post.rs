@@ -4,10 +4,10 @@
 //! show, and shows again with its forum; the files are the forum's staged
 //! ones. Once Discord makes the post, it opens beside the forum.
 
-use crate::application::conversation::prelude::*;
-use crate::application::state::new_post::{NewPost, POST_TAGS, POST_TITLE_LIMIT};
-use crate::application::*;
-use crate::chat::ForumTag;
+use crate::prelude::*;
+use crate::*;
+use icebreak_app_state::chat::ForumTag;
+use icebreak_app_state::state::new_post::{NewPost, POST_TAGS, POST_TITLE_LIMIT};
 
 /// What the window asks of this area.
 pub trait NewPostQueries {

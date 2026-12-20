@@ -1,7 +1,7 @@
 //! The preview, which shows Icebreak with sample rooms and no account.
 
-use crate::application::conversation::prelude::*;
-use crate::application::*;
+use crate::prelude::*;
+use crate::*;
 
 #[doc(hidden)]
 pub trait PreviewActions {
@@ -187,7 +187,7 @@ impl PreviewActions for Application {
     }
 }
 
-pub(crate) fn preview_room(id: &str, name: &str, direct: bool, members: u64) -> ChatRoom {
+pub fn preview_room(id: &str, name: &str, direct: bool, members: u64) -> ChatRoom {
     ChatRoom {
         id: id.into(),
         network: Network::of(id),
@@ -242,7 +242,7 @@ pub(crate) fn preview_room(id: &str, name: &str, direct: bool, members: u64) -> 
 }
 
 /// Sample members whose names match the preview's messages.
-pub(crate) fn preview_members(room: &str) -> Vec<ChatMember> {
+pub fn preview_members(room: &str) -> Vec<ChatMember> {
     use Role::{Admin, Member, Moderator};
     let people: &[(&str, Role)] = match room {
         "announcements" | "looking-for-group" => {
@@ -289,7 +289,7 @@ pub(crate) fn preview_members(room: &str) -> Vec<ChatMember> {
 }
 
 /// Preview messages support every local action; sent ones are also editable.
-pub(crate) fn sample_actions() -> ChatMessage {
+pub fn sample_actions() -> ChatMessage {
     ChatMessage {
         can_reply: true,
         can_edit: true,

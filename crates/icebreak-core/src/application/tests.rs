@@ -290,6 +290,8 @@ fn change_marks(
 }
 
 #[cfg(feature = "discord")]
+mod activity_panel;
+#[cfg(feature = "discord")]
 mod arrange;
 #[cfg(feature = "discord")]
 mod audit_log;
@@ -308,10 +310,14 @@ mod discord_account;
 #[cfg(feature = "discord")]
 mod expressions;
 mod forwarding;
+#[cfg(feature = "discord")]
+mod interactions;
 mod kept_pictures;
 #[cfg(feature = "discord")]
 mod links;
 mod media;
+#[cfg(feature = "discord")]
+mod member_menus;
 mod mentions;
 mod menus;
 #[cfg(feature = "discord")]

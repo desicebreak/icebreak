@@ -7,11 +7,11 @@
 //! off; with none followed yet, every box shows ticked, and clearing one
 //! follows all the others. The rows are kept only while it shows.
 
-use crate::application::conversation::prelude::*;
+use crate::prelude::*;
+use crate::*;
 #[cfg(feature = "discord")]
-use crate::application::state::browse::BrowsedKind;
-use crate::application::state::browse::{BrowseChannels, BrowsedChannel};
-use crate::application::*;
+use icebreak_app_state::state::browse::BrowsedKind;
+use icebreak_app_state::state::browse::{BrowseChannels, BrowsedChannel};
 
 #[doc(hidden)]
 pub trait BrowseActions {

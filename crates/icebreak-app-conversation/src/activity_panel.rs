@@ -4,11 +4,11 @@
 //! not out of focus, disconnected or long idle, nor with the cards hidden and
 //! a feed held.
 
-use crate::application::conversation::prelude::*;
+use crate::prelude::*;
+use crate::*;
 #[cfg(feature = "discord")]
-use crate::application::state::activity_panel::FEED_IDLE_MS;
-use crate::application::state::activity_panel::FeedAsks;
-use crate::application::*;
+use icebreak_app_state::state::activity_panel::FEED_IDLE_MS;
+use icebreak_app_state::state::activity_panel::FeedAsks;
 use std::sync::Arc;
 
 #[doc(hidden)]
@@ -25,9 +25,16 @@ pub trait ActivityPanelActions {
         )
     )]
     fn ask_activity(&mut self) -> Vec<Effect>;
-    fn show_activity_feed(&mut self, entries: Arc<[crate::chat::FeedEntry]>) -> Vec<Effect>;
+    fn show_activity_feed(
+        &mut self,
+        entries: Arc<[icebreak_app_state::chat::FeedEntry]>,
+    ) -> Vec<Effect>;
     fn activity_feed_due(&mut self) -> Vec<Effect>;
-    fn show_activity_people(&mut self, room: String, people: Arc<[crate::chat::FeedPerson]>);
+    fn show_activity_people(
+        &mut self,
+        room: String,
+        people: Arc<[icebreak_app_state::chat::FeedPerson]>,
+    );
     fn window_focused(&mut self, focused: bool) -> Vec<Effect>;
     /// Input stopped, or came again after stopping.
     fn feed_quiet_since(&mut self, since: Option<u64>) -> Vec<Effect>;
@@ -68,9 +75,9 @@ impl ActivityPanelActions for Application {
                 },
             )));
         }
-        let idle = asks
-            .quiet_since
-            .is_some_and(|since| crate::clock::now_ms().saturating_sub(since) > FEED_IDLE_MS);
+        let idle = asks.quiet_since.is_some_and(|since| {
+            icebreak_app_state::clock::now_ms().saturating_sub(since) > FEED_IDLE_MS
+        });
         let hidden_and_held = self.state.activity_cards_hidden && asks.held;
         if asks.due && !asks.fetching && asks.focused && !idle && !hidden_and_held {
             asks.due = false;
@@ -94,7 +101,10 @@ impl ActivityPanelActions for Application {
         vec![]
     }
 
-    fn show_activity_feed(&mut self, entries: Arc<[crate::chat::FeedEntry]>) -> Vec<Effect> {
+    fn show_activity_feed(
+        &mut self,
+        entries: Arc<[icebreak_app_state::chat::FeedEntry]>,
+    ) -> Vec<Effect> {
         // One asked for before signing out isn't this account's.
         if !self.feed_asks.fetching {
             return vec![];
@@ -111,7 +121,11 @@ impl ActivityPanelActions for Application {
         self.ask_activity()
     }
 
-    fn show_activity_people(&mut self, room: String, people: Arc<[crate::chat::FeedPerson]>) {
+    fn show_activity_people(
+        &mut self,
+        room: String,
+        people: Arc<[icebreak_app_state::chat::FeedPerson]>,
+    ) {
         if self.state.selected.as_deref() == Some(&room) {
             self.state.activity_people = Some((room, people));
         }
@@ -150,6 +164,3 @@ impl ActivityPanelActions for Application {
         self.state.activity_people = None;
     }
 }
-
-#[cfg(all(test, feature = "discord"))]
-mod tests;

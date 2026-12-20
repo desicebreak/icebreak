@@ -1,7 +1,7 @@
 //! What the application keeps of a conversation while the person is in another, and which
 //! channel each server was left in.
 
-use crate::application::state::prelude::*;
+use icebreak_app_state::state::prelude::*;
 
 /// What the window asks of this area.
 pub trait RememberedQueries {
@@ -98,7 +98,7 @@ impl RememberedActions for Application {
 /// A closed channel's recent message metadata, ready to show on reopening.
 /// Preview ownership stays in the backend's shared byte-bounded cache.
 /// Rows without previews stay shared with the timeline.
-pub(crate) fn shelved(messages: &[Arc<ChatMessage>]) -> Vec<Arc<ChatMessage>> {
+pub fn shelved(messages: &[Arc<ChatMessage>]) -> Vec<Arc<ChatMessage>> {
     let mut kept = messages[messages.len().saturating_sub(discord::KEPT_MESSAGES)..].to_vec();
     for message in &mut kept {
         if message

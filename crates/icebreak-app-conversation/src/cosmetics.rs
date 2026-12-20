@@ -5,7 +5,7 @@
 //! decoded. Nameplates have their own switch, `AppState::hide_nameplates`.
 
 #[cfg(test)]
-use crate::application::state::cosmetics::Cosmetics;
+use icebreak_app_state::state::cosmetics::Cosmetics;
 
 #[cfg(test)]
 mod tests {

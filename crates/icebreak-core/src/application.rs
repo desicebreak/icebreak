@@ -2,7 +2,7 @@
 
 mod account;
 mod admin;
-mod conversation;
+use icebreak_app_conversation as conversation;
 mod discord_account;
 mod dispatch;
 mod expressions;
@@ -20,16 +20,18 @@ pub use admin::{
     arrange, channel_groups, channel_permission, channel_settings, emoji_name, places,
     server_settings,
 };
+pub(crate) use conversation::call_sounds;
 pub use conversation::{
     activity_panel, aside, browse, calls, commands, compose, cosmetics, custom_link,
     default_thread_name, emoji, emoji_card, emoji_for, ephemeral, forum, header, interactions,
     members, messages, new_post, onboarding, pack_sticker, peek, pictures, place_search, preview,
     remembered, rooms, server, session, slash, sticker, threads, unicode_link, unreads,
 };
-pub(crate) use conversation::{call_sounds, has_markdown, preview_members, sample_actions};
 #[cfg(all(feature = "discord", any(test, feature = "test-fixtures")))]
-pub use conversation::{member_server, with_clubs};
+mod member_fixture;
 pub use expressions::{gifs, polls, reactions, stickers};
+#[cfg(all(feature = "discord", any(test, feature = "test-fixtures")))]
+pub use member_fixture::{member_server, with_clubs};
 pub use state::*;
 
 /// The traits of every area: what a caller needs in scope to call the application's methods.

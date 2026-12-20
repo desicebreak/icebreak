@@ -14,14 +14,14 @@
 //! may use; autocomplete only on a keystroke in an option that has it; a
 //! command runs only on Enter, or from a menu's "Apps" (application/commands.rs).
 
-use crate::application::conversation::prelude::*;
-use crate::application::state::slash::{
+use crate::prelude::*;
+use crate::*;
+use icebreak_app_state::chat::CommandRun;
+use icebreak_app_state::state::slash::{
     ANSWERS_KEPT, ATTACHMENT, CHANNEL, CommandDraft, CommandRow, MENTIONABLE, OPTION_SUGGESTIONS,
     OptionDraft, SENT_COMMAND, SUB_COMMAND, SUB_COMMAND_GROUP, SentCommand, Suggestion, USER, kind,
     list, mention_id, text,
 };
-use crate::application::*;
-use crate::chat::CommandRun;
 use serde_json::{Value, json};
 use std::cell::OnceCell;
 
@@ -334,7 +334,7 @@ impl SlashActions for Application {
             // A command isn't a message: its text leaves the composer.
             let mut effects = self.set_draft_in(room, String::new());
             effects.extend(self.dispatch(Action::Plugin(
-                crate::application::state::plugins::Action::Command {
+                icebreak_app_state::state::plugins::Action::Command {
                     plugin,
                     invocation: icebreak_plugin_api::call::CommandInvocation {
                         name: command.name,
@@ -613,13 +613,10 @@ impl SlashHelpers for Application {
         if let Some(plugins) = self.state.plugins.as_deref() {
             let query = query.to_ascii_lowercase();
             // A plugin turned off where the composer is offers nothing there.
-            let place = self
-                .state
-                .selected
-                .as_deref()
-                .map_or(crate::plugins::scopes::Place::Unscoped, |room| {
-                    crate::plugins::scopes::Place::of_room(room)
-                });
+            let place = self.state.selected.as_deref().map_or(
+                icebreak_app_state::plugins::scopes::Place::Unscoped,
+                |room| icebreak_app_state::plugins::scopes::Place::of_room(room),
+            );
             return plugins
                 .commands_named()
                 .into_iter()

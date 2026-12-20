@@ -19,11 +19,11 @@ default = ["discord"]
 # Matrix: sign-in, encrypted rooms and MatrixRTC voice, in `icebreak-matrix`.
 matrix = ["icebreak-app-state/matrix", "icebreak-media/matrix", "dep:icebreak-matrix"]
 # Discord through the account linked on this device; see docs/discord/README.md.
-discord = ["icebreak-app-state/discord", "icebreak-audio/discord", "icebreak-media/discord", "icebreak-model/discord", "icebreak-protocol/discord", "dep:icebreak-discord", "dep:icebreak-discord-text", "dep:icebreak-discord-voice", "dep:rand", "dep:base64"]
+discord = ["icebreak-app-conversation/discord", "icebreak-app-state/discord", "icebreak-audio/discord", "icebreak-media/discord", "icebreak-model/discord", "icebreak-protocol/discord", "dep:icebreak-discord", "dep:icebreak-discord-text", "dep:icebreak-discord-voice", "dep:rand", "dep:base64"]
 # Sample states other crates' tests start from, such as a Discord server
 # whose member menu they check; and meters that open no microphone, so the
 # window's tests never read the one of whoever runs them.
-test-fixtures = ["icebreak-app-state/test-fixtures", "icebreak-audio/test-fixtures", "icebreak-discord-voice?/test-fixtures"]
+test-fixtures = ["icebreak-app-conversation/test-fixtures", "icebreak-app-state/test-fixtures", "icebreak-audio/test-fixtures", "icebreak-discord-voice?/test-fixtures"]
 # The plugin system's state: manifests, the changes they make to the
 # interface and their settings (docs/plugins/interface.md), the registry of
 # what is enabled, the permissions and network gate in front of it, and the
@@ -40,7 +40,7 @@ test-fixtures = ["icebreak-app-state/test-fixtures", "icebreak-audio/test-fixtur
 # plugin reaches — a message, a member, a sticker, a sound — is a Discord type,
 # so a build with plugins and without Discord is not a build this repository
 # checks or ships.
-plugins = ["discord", "icebreak-app-state/plugins", "icebreak-audio/plugins", "icebreak-protocol/plugins", "icebreak-plugin-types/plugins", "icebreak-discord-text/plugins", "dep:icebreak-plugins", "dep:fjall", "dep:rmp-serde"]
+plugins = ["discord", "icebreak-app-conversation/plugins", "icebreak-app-state/plugins", "icebreak-audio/plugins", "icebreak-protocol/plugins", "icebreak-plugin-types/plugins", "icebreak-discord-text/plugins", "dep:icebreak-plugins", "dep:fjall", "dep:rmp-serde"]
 
 [dependencies]
 anyhow.workspace = true
@@ -61,6 +61,8 @@ serde.workspace = true
 # The application's state: `Application`, `AppState`, actions and effects, and the
 # hook tables this crate fills; see `crates/icebreak-app-state`.
 icebreak-app-state = { path = "../icebreak-app-state" }
+# The conversation area of the application; see `crates/icebreak-app-conversation`.
+icebreak-app-conversation = { path = "../icebreak-app-conversation" }
 # The text the app reads and writes: Markdown, links, the clock and the
 # translated strings; see `crates/icebreak-text`.
 icebreak-text = { path = "../icebreak-text" }
