@@ -16,7 +16,7 @@ use icebreak_core::plugins::{
 use rune::{El, ScrollSpec, col};
 
 use crate::areas::nav::rail::{WIDTH, tiles};
-use crate::areas::plugins_ui::tabs::send_input;
+use icebreak_rune_plugins_ui::tabs::send_input;
 pub use icebreak_rune_kit::ui::plugins_parts::Column;
 use icebreak_rune_kit::{
     rail,

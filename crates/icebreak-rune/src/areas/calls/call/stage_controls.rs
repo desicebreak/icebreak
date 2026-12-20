@@ -130,7 +130,7 @@ pub fn controls(w: &Window) -> El {
         w.areas.calls.popup == Some(Popup::MoreOptions),
         pressing(|w| open(w, Popup::MoreOptions)),
     ));
-    if let Some(extra) = crate::areas::plugins_ui::plugin_call_actions(w) {
+    if let Some(extra) = icebreak_rune_plugins_ui::plugin_call_actions(w) {
         controls = controls.child(extra);
     }
     controls.child(button(

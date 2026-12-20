@@ -11,7 +11,7 @@ macro_rules! kit {
     ($($name:literal => $file:literal),* $(,)?) => {
         /// Every icon a plugin may name, by its manifest name.
         static KIT: &[Icon] = &[
-            $(Icon::svg($name, include_str!(concat!("../../../../../assets/icons/ui/", $file)))),*
+            $(Icon::svg($name, include_str!(concat!("../../../assets/icons/ui/", $file)))),*
         ];
     };
 }
@@ -97,7 +97,7 @@ kit! {
 
 /// A button drawn as the kit icon `icon`, as `small_button` draws a label:
 /// `label` is what a screen reader and the tip say.
-pub(crate) fn icon_button(
+pub fn icon_button(
     look: &Look,
     key: String,
     icon: &'static Icon,
@@ -126,7 +126,7 @@ pub(crate) fn icon_button(
 }
 
 /// The kit icon a plugin names `name` (`ui::ICONS`), if Icebreak has it.
-pub(crate) fn kit_icon(name: &str) -> Option<&'static Icon> {
+pub fn kit_icon(name: &str) -> Option<&'static Icon> {
     KIT.iter().find(|icon| icon.name == name)
 }
 

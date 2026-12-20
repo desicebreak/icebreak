@@ -2,11 +2,11 @@
 //! save the file, copy or open its link.
 
 #[cfg(not(feature = "plugins"))]
-use crate::areas::plugins_ui::look::WindowPluginsLook;
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::look::on::WindowPluginsLookOn;
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 #[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::look::surfaces::WindowPluginsLookSurfaces2;
+use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces2;
 use icebreak_core::{application::Action, chat::Attachment, i18n::tr};
 use rune::{Align, El, Side, Tx, col, el, row, text};
 

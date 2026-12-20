@@ -4,7 +4,7 @@
 use crate::areas::nav::plugins::column::WindowPluginsColumn;
 use crate::areas::people::menu::place::WindowMenuPlace;
 #[cfg(not(feature = "plugins"))]
-use crate::areas::plugins_ui::look::WindowPluginsLook;
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 use rune::{Color, El, col, el, row, text};
 
 use icebreak_core::i18n::{self, tr};

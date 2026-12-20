@@ -5,9 +5,9 @@
 //! sits under it without their name again.
 
 #[cfg(not(feature = "plugins"))]
-use crate::areas::plugins_ui::look::WindowPluginsLook;
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::look::surfaces::WindowPluginsLookSurfaces4;
+use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces4;
 use icebreak_rune_kit::times::WindowTimes;
 use std::sync::Arc;
 
@@ -15,7 +15,7 @@ use icebreak_core::{application::Action, chat::ChatMessage, i18n::tr};
 use rune::{El, GrowthSpec, ScrollSpec, col, el, row, text};
 
 use super::{message_cards, message_extras, timeline_edges};
-use crate::areas::plugins_ui::look::Sized;
+use icebreak_rune_plugins_ui::look::Sized;
 use icebreak_rune_kit::widgets::initials;
 use icebreak_rune_kit::{look::rgb, window::Window};
 
@@ -228,7 +228,7 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool) -> El {
     if let Some(cards) = super::interactions::message_cards(w, message) {
         body = body.child(cards);
     }
-    if let Some(extra) = crate::areas::plugins_ui::plugin_message(w, &message.item) {
+    if let Some(extra) = icebreak_rune_plugins_ui::plugin_message(w, &message.item) {
         body = body.child(extra);
     }
     if !message.reactions.is_empty() {

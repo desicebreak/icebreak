@@ -3,9 +3,9 @@
 use crate::areas::people::menu::activity::WindowMenuActivity;
 use crate::areas::people::menu::person::WindowMenuPerson;
 #[cfg(not(feature = "plugins"))]
-use crate::areas::plugins_ui::look::WindowPluginsLook;
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::look::on::WindowPluginsLookOn;
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 use icebreak_core::{
     application::{Action, ChannelAsk, MenuChoice, network_id, network_link},
     chat::{ChannelKind, MemberChange, NotificationChange},

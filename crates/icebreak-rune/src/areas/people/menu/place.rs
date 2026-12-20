@@ -8,9 +8,9 @@
 //! choices.
 
 #[cfg(not(feature = "plugins"))]
-use crate::areas::plugins_ui::look::WindowPluginsLook;
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::look::on::WindowPluginsLookOn;
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 use icebreak_core::{
     application::MenuChoice,
     chat::{Muting, NotificationChange},
@@ -26,7 +26,7 @@ use super::{
     },
     person,
 };
-use crate::areas::plugins_ui::look::PlaceKind;
+use icebreak_rune_plugins_ui::look::PlaceKind;
 use icebreak_rune_kit::window::Window;
 
 #[allow(

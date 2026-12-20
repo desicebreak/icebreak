@@ -16,7 +16,7 @@ use icebreak_rune_kit::{
 
 const MAX_VISIBLE: usize = 3;
 
-pub(crate) fn has_visible(w: &Window) -> bool {
+pub fn has_visible(w: &Window) -> bool {
     let Some(slots) = w.client.state().plugin_slots.as_deref() else {
         return false;
     };
@@ -44,7 +44,7 @@ fn toast_key(
     format!("{plugin}:{title}:{first_text}")
 }
 
-pub(crate) fn status_bars(w: &Window) -> Option<El> {
+pub fn status_bars(w: &Window) -> Option<El> {
     let state = w.client.state();
     let look = &w.look;
     let mut bars = col().w(340.0).gap(6.0);
@@ -173,7 +173,7 @@ pub(crate) fn status_bars(w: &Window) -> Option<El> {
     })
 }
 
-pub(crate) fn layer(w: &Window) -> Option<El> {
+pub fn layer(w: &Window) -> Option<El> {
     let slots = w.client.state().plugin_slots.as_deref()?;
     let look = &w.look;
     let visible: Vec<_> = slots

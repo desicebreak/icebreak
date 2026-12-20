@@ -4379,6 +4379,7 @@ dependencies = [
  "icebreak-core",
  "icebreak-plugin-api",
  "icebreak-rune-kit",
+ "icebreak-rune-plugins-ui",
  "icebreak-themes",
  "rune",
  "rune-el",
@@ -4415,6 +4416,17 @@ dependencies = [
  "toml",
  "tracing",
  "x11rb",
+]
+
+[[package]]
+name = "icebreak-rune-plugins-ui"
+version = "0.1.0"
+dependencies = [
+ "icebreak-core",
+ "icebreak-plugin-api",
+ "icebreak-rune-kit",
+ "rune",
+ "tracing",
 ]
 
 [[package]]

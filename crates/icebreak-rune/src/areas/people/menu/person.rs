@@ -5,9 +5,9 @@
 //! Roles, Invite to server, Mute and Apps open submenus beside their rows.
 
 #[cfg(not(feature = "plugins"))]
-use crate::areas::plugins_ui::look::WindowPluginsLook;
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::look::on::WindowPluginsLookOn;
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 use icebreak_core::{
     application::{
         Action, Application, CommandTarget, MenuChoice, OwnershipInput, PersonAsk, network_id,

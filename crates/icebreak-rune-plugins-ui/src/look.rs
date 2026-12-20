@@ -9,17 +9,17 @@
 //! (`Effect::Interface`). Without the `plugins` feature nothing changes.
 
 #[cfg(feature = "plugins")]
-pub(crate) mod dress;
+pub mod dress;
 #[cfg(feature = "plugins")]
-pub(crate) mod on;
+pub mod on;
 #[cfg(feature = "plugins")]
 mod rows;
 #[cfg(feature = "plugins")]
-pub(crate) mod surfaces;
+pub mod surfaces;
 
 /// A part of the window a plugin may hide (`ui.hide_parts`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Part {
+pub enum Part {
     TimelineTyping,
     MessageReply,
     MessageReact,
@@ -43,7 +43,7 @@ pub(crate) enum Part {
     not(feature = "plugins"),
     allow(dead_code, reason = "a build without plugins adds no row")
 )]
-pub(crate) enum Surface {
+pub enum Surface {
     Composer,
     Attach,
     Image,
@@ -59,7 +59,7 @@ use icebreak_rune_kit::ui::menu::Row;
 use icebreak_rune_kit::window::Window;
 
 #[cfg(not(feature = "plugins"))]
-pub(crate) trait WindowPluginsLook {
+pub trait WindowPluginsLook {
     fn plugin_hides(&self, _: Part) -> bool;
     fn plugin_rail_buttons(&self, _: f32) -> Vec<rune::El>;
     fn plugin_header_buttons(&self) -> Vec<rune::El>;
@@ -174,7 +174,7 @@ impl WindowPluginsLook for Window {
 
 /// Which of the menus plugins name a place's menu is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum PlaceKind {
+pub enum PlaceKind {
     Folder,
     Category,
     Server,
@@ -185,12 +185,12 @@ pub(crate) enum PlaceKind {
     Channel,
 }
 
-pub(crate) use icebreak_rune_kit::ui::plugins::Sized;
+pub use icebreak_rune_kit::ui::plugins::Sized;
 
 /// What a menu's row lets a plugin do to it, so the place, person and
 /// message menus, each with a row type of its own, share one pass over their
 /// rows (`rows::edit_rows`).
-pub(crate) trait Editable {
+pub trait Editable {
     /// The name a manifest gives this built-in row (`ui::EDITABLE_ROWS`), when
     /// it is one a plugin may change.
     fn name(&self) -> Option<&'static str>;

@@ -68,7 +68,7 @@ pub(super) fn added_rows(
                 key,
                 icon: added
                     .icon
-                    .and_then(crate::areas::plugins_ui::kit_icons::kit_icon),
+                    .and_then(crate::kit_icons::kit_icon),
                 ..Row::plain(Act::Plugin, added.label.clone())
             })
         })
@@ -79,7 +79,7 @@ pub(super) fn added_rows(
 /// relabelled (its plugin named under it, so no row passes for Icebreak's own
 /// words), or moved before or after another. Only the rows in
 /// `ui::EDITABLE_ROWS` are touched.
-pub(crate) fn edit_rows<R: Editable>(
+pub fn edit_rows<R: Editable>(
     overrides: &UiOverrides,
     target: Target,
     subject: &Subject<'_>,

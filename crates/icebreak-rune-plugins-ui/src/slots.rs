@@ -56,7 +56,7 @@ fn render_slot_for(w: &Window, slot: Slot, subject: &str, horizontal: bool) -> O
     Some(wrap)
 }
 
-pub(crate) fn banner(w: &Window) -> Option<El> {
+pub fn banner(w: &Window) -> Option<El> {
     let inner = render_slot(w, Slot::Banner, false)?;
     Some(
         el().key("plugin-slot/banner")
@@ -69,7 +69,7 @@ pub(crate) fn banner(w: &Window) -> Option<El> {
     )
 }
 
-pub(crate) fn composer(w: &Window) -> Option<El> {
+pub fn composer(w: &Window) -> Option<El> {
     let inner = render_slot(w, Slot::Composer, true)?;
     Some(
         row()
@@ -83,43 +83,43 @@ pub(crate) fn composer(w: &Window) -> Option<El> {
     )
 }
 
-pub(crate) fn call_actions(w: &Window) -> Option<El> {
+pub fn call_actions(w: &Window) -> Option<El> {
     let inner = render_slot(w, Slot::CallActions, true)?;
     Some(row().key("plugin-slot/call-actions").gap(6.0).child(inner))
 }
 
-pub(crate) fn voice_panel(w: &Window) -> Option<El> {
+pub fn voice_panel(w: &Window) -> Option<El> {
     let inner = render_slot(w, Slot::VoicePanel, true)?;
     Some(row().key("plugin-slot/voice-panel").gap(6.0).child(inner))
 }
 
-pub(crate) fn profile_badges(w: &Window, user_id: &str) -> Option<El> {
+pub fn profile_badges(w: &Window, user_id: &str) -> Option<El> {
     render_slot_for(w, Slot::ProfileBadges, user_id, true)
 }
 
-pub(crate) fn profile_section(w: &Window, user_id: &str) -> Option<El> {
+pub fn profile_section(w: &Window, user_id: &str) -> Option<El> {
     render_slot_for(w, Slot::ProfileSection, user_id, false)
 }
 
-pub(crate) fn message(w: &Window, message_id: &str) -> Option<El> {
+pub fn message(w: &Window, message_id: &str) -> Option<El> {
     render_slot_for(w, Slot::Message, message_id, false)
 }
 
-pub(crate) fn sidebar_banner(w: &Window) -> Option<El> {
+pub fn sidebar_banner(w: &Window) -> Option<El> {
     render_slot(w, Slot::SidebarBanner, false)
 }
 
-pub(crate) fn account_identity(w: &Window) -> Option<El> {
+pub fn account_identity(w: &Window) -> Option<El> {
     render_slot(w, Slot::AccountIdentity, true)
 }
 
-pub(crate) fn settings_page(w: &Window, plugin_id: &str) -> Option<El> {
+pub fn settings_page(w: &Window, plugin_id: &str) -> Option<El> {
     let slots = w.client.state().plugin_slots.as_deref()?;
     let drawn = slots.drawn_by(plugin_id, Slot::SettingsPage)?;
     Some(tree::render(w, plugin_id, Slot::SettingsPage, &drawn.tree))
 }
 
-pub(crate) fn has_dialog(w: &Window) -> bool {
+pub fn has_dialog(w: &Window) -> bool {
     w.client
         .state()
         .plugin_slots
@@ -127,7 +127,7 @@ pub(crate) fn has_dialog(w: &Window) -> bool {
         .is_some_and(|s| s.any(Slot::Dialog))
 }
 
-pub(crate) fn dismiss_dialog(w: &mut Window) -> bool {
+pub fn dismiss_dialog(w: &mut Window) -> bool {
     let info = w.client.state().plugin_slots.as_deref().and_then(|slots| {
         let drawn = slots.drawn(Slot::Dialog).next()?;
         let plugin = slots.names().get(drawn.plugin)?.id.clone();
@@ -144,7 +144,7 @@ pub(crate) fn dismiss_dialog(w: &mut Window) -> bool {
     true
 }
 
-pub(crate) fn dialog(w: &Window) -> Option<El> {
+pub fn dialog(w: &Window) -> Option<El> {
     let slots = w.client.state().plugin_slots.as_deref()?;
     let drawn = slots.drawn(Slot::Dialog).next()?;
     let plugin_name = slots.names().get(drawn.plugin)?;

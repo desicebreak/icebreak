@@ -8,7 +8,7 @@ use rune::{El, el, text};
 
 use icebreak_rune_kit::{look::type_, window::Window};
 
-pub(crate) fn has_any(w: &Window) -> bool {
+pub fn has_any(w: &Window) -> bool {
     w.client
         .state()
         .plugin_overlays
@@ -16,7 +16,7 @@ pub(crate) fn has_any(w: &Window) -> bool {
         .any(|set| !set.sprites.is_empty())
 }
 
-pub(crate) fn layer(w: &Window) -> Option<El> {
+pub fn layer(w: &Window) -> Option<El> {
     if !has_any(w) {
         return None;
     }

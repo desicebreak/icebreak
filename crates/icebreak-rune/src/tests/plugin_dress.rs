@@ -3,7 +3,7 @@
 //! kept off the screens no plugin may restyle.
 
 #[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::look::on::WindowPluginsLookOnTests;
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOnTests;
 use rune::Runtime;
 
 use super::{preview, settled};

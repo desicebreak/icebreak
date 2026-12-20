@@ -5,11 +5,11 @@
 use crate::areas::composer::chrome::emoji_suggest::WindowChromeEmojiSuggest;
 use crate::areas::composer::picker::WindowPicker;
 #[cfg(not(feature = "plugins"))]
-use crate::areas::plugins_ui::look::WindowPluginsLook;
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::look::on::WindowPluginsLookOn;
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 #[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::look::surfaces::WindowPluginsLookSurfaces3;
+use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces3;
 use icebreak_core::{
     application::{Action, AppState},
     chat::ChatRoom,
@@ -19,7 +19,8 @@ use icebreak_core::{
 };
 use rune::{Align, El, col, el, row, text, text_input};
 
-use crate::areas::{composer::composer_tools, plugins_ui::look::Part};
+use crate::areas::composer::composer_tools;
+use icebreak_rune_plugins_ui::look::Part;
 use icebreak_rune_kit::{
     look::type_,
     widgets::{Kind, button, small_button},
@@ -343,7 +344,7 @@ pub(crate) fn view(w: &Window, room: &ChatRoom) -> El {
     if let Some(tray) = icebreak_rune_kit::uploads::tray(w) {
         frame = frame.child(tray);
     }
-    if let Some(extra) = crate::areas::plugins_ui::plugin_composer(w) {
+    if let Some(extra) = icebreak_rune_plugins_ui::plugin_composer(w) {
         frame = frame.child(extra);
     }
     let typing: String = if w.plugin_hides(Part::TimelineTyping) {

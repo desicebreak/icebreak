@@ -2,7 +2,7 @@
 //! toggle, local `.luau` install, update-all, powerful capabilities switch,
 //! and drill-down into [`detail`].
 
-use crate::areas::plugins_ui::WindowPlugins;
+use icebreak_rune_plugins_ui::WindowPlugins;
 mod detail;
 
 use icebreak_core::{

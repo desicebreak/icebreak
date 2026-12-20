@@ -2,9 +2,9 @@
 //! pending deletion and edit. Rune's edit field is separate from the draft.
 
 #[cfg(not(feature = "plugins"))]
-use crate::areas::plugins_ui::look::WindowPluginsLook;
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::look::on::WindowPluginsLookOn;
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 use crate::areas::timeline::message_menu::WindowMessageMenu;
 use icebreak_core::{
     application::{Action, Compose},
@@ -13,7 +13,7 @@ use icebreak_core::{
 };
 use rune::{El, TextEdit, Tx, col, row, text, text_input};
 
-use crate::areas::plugins_ui::look::Part;
+use icebreak_rune_plugins_ui::look::Part;
 use icebreak_rune_kit::widgets::{Kind, button};
 use icebreak_rune_kit::{look::type_, window::Window};
 

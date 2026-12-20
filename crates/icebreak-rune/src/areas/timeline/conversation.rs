@@ -2,19 +2,19 @@
 //! composer (docs/client/timeline.md, docs/client/writing.md).
 
 #[cfg(not(feature = "plugins"))]
-use crate::areas::plugins_ui::look::WindowPluginsLook;
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::look::on::WindowPluginsLookOn;
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 #[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::row_drag::WindowPluginsRowDrag;
+use icebreak_rune_plugins_ui::row_drag::WindowPluginsRowDrag;
 #[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::tabs::WindowPluginsTabs;
+use icebreak_rune_plugins_ui::tabs::WindowPluginsTabs;
 use icebreak_core::i18n::tr;
 use icebreak_rune_kit::theme_art::WindowThemeArt;
 use rune::{El, col, el, row, text};
 
 use super::timeline;
-use crate::areas::plugins_ui::look::Part;
+use icebreak_rune_plugins_ui::look::Part;
 use icebreak_rune_kit::widgets::line;
 use icebreak_rune_kit::{look::type_, window::Window};
 
@@ -67,7 +67,7 @@ pub fn view(w: &Window, members: bool) -> El {
     if let Some(banner) = crate::areas::server_admin::onboarding::banner(w) {
         conversation = conversation.child(banner);
     }
-    if let Some(banner) = crate::areas::plugins_ui::plugin_banner(w) {
+    if let Some(banner) = icebreak_rune_plugins_ui::plugin_banner(w) {
         conversation = conversation.child(banner);
     }
     if state.preview {

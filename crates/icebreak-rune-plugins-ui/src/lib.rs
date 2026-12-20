@@ -5,26 +5,26 @@
 //! indicators, web-named key forwarding, and the declarative `Tree` renderer.
 
 #[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::look::on::WindowPluginsLookOn;
+use crate::look::on::WindowPluginsLookOn;
 #[cfg(feature = "plugins")]
-pub(crate) mod keys;
+pub mod keys;
 #[cfg(feature = "plugins")]
-pub(crate) mod kit_icons;
-pub(crate) mod look;
+pub mod kit_icons;
+pub mod look;
 #[cfg(feature = "plugins")]
-pub(crate) mod overlay;
+pub mod overlay;
 #[cfg(feature = "plugins")]
-pub(crate) mod row_drag;
+pub mod row_drag;
 #[cfg(feature = "plugins")]
-pub(crate) mod safe_mode;
+pub mod safe_mode;
 #[cfg(feature = "plugins")]
-pub(crate) mod slots;
+pub mod slots;
 #[cfg(feature = "plugins")]
-pub(crate) mod tabs;
+pub mod tabs;
 #[cfg(feature = "plugins")]
-pub(crate) mod toasts;
+pub mod toasts;
 #[cfg(feature = "plugins")]
-pub(crate) mod tree;
+pub mod tree;
 
 #[cfg(feature = "plugins")]
 use icebreak_core::{
@@ -37,7 +37,7 @@ use rune::{El, TextEdit};
 use icebreak_rune_kit::window::Window;
 
 #[cfg(feature = "plugins")]
-pub(crate) trait WindowPlugins {
+pub trait WindowPlugins {
     fn sync_plugins(&mut self, tx: &mut rune::Tx);
     fn open_plugin_page(&mut self);
     fn refresh_plugin_page(&mut self);
@@ -257,47 +257,47 @@ impl WindowPlugins for Window {
 }
 
 #[cfg(feature = "plugins")]
-pub(crate) fn plugin_banner(w: &Window) -> Option<El> {
+pub fn plugin_banner(w: &Window) -> Option<El> {
     slots::banner(w)
 }
 
 #[cfg(feature = "plugins")]
-pub(crate) fn plugin_composer(w: &Window) -> Option<El> {
+pub fn plugin_composer(w: &Window) -> Option<El> {
     slots::composer(w)
 }
 
 #[cfg(feature = "plugins")]
-pub(crate) fn plugin_call_actions(w: &Window) -> Option<El> {
+pub fn plugin_call_actions(w: &Window) -> Option<El> {
     slots::call_actions(w)
 }
 
 #[cfg(feature = "plugins")]
-pub(crate) fn plugin_voice_panel(w: &Window) -> Option<El> {
+pub fn plugin_voice_panel(w: &Window) -> Option<El> {
     slots::voice_panel(w)
 }
 
 #[cfg(feature = "plugins")]
-pub(crate) fn plugin_profile_badges(w: &Window, user_id: &str) -> Option<El> {
+pub fn plugin_profile_badges(w: &Window, user_id: &str) -> Option<El> {
     slots::profile_badges(w, user_id)
 }
 
 #[cfg(feature = "plugins")]
-pub(crate) fn plugin_profile_section(w: &Window, user_id: &str) -> Option<El> {
+pub fn plugin_profile_section(w: &Window, user_id: &str) -> Option<El> {
     slots::profile_section(w, user_id)
 }
 
 #[cfg(feature = "plugins")]
-pub(crate) fn plugin_message(w: &Window, message_id: &str) -> Option<El> {
+pub fn plugin_message(w: &Window, message_id: &str) -> Option<El> {
     slots::message(w, message_id)
 }
 
 #[cfg(feature = "plugins")]
-pub(crate) fn plugin_sidebar_banner(w: &Window) -> Option<El> {
+pub fn plugin_sidebar_banner(w: &Window) -> Option<El> {
     slots::sidebar_banner(w)
 }
 
 #[cfg(feature = "plugins")]
-pub(crate) fn plugin_account_identity(w: &Window) -> Option<El> {
+pub fn plugin_account_identity(w: &Window) -> Option<El> {
     slots::account_identity(w)
 }
 
@@ -306,7 +306,7 @@ pub(crate) fn plugin_account_identity(w: &Window) -> Option<El> {
     clippy::needless_pass_by_ref_mut,
     reason = "the stand-ins have the plugin build's signatures"
 )]
-pub(crate) trait WindowPlugins {
+pub trait WindowPlugins {
     fn sync_plugins(&mut self, _: &mut rune::Tx);
     fn plugin_escape(&mut self) -> bool;
     fn plugin_has_overlay(&self) -> bool;
@@ -331,46 +331,46 @@ impl WindowPlugins for Window {
 }
 
 #[cfg(not(feature = "plugins"))]
-pub(crate) fn plugin_banner(_: &Window) -> Option<rune::El> {
+pub fn plugin_banner(_: &Window) -> Option<rune::El> {
     None
 }
 
 #[cfg(not(feature = "plugins"))]
-pub(crate) fn plugin_composer(_: &Window) -> Option<rune::El> {
+pub fn plugin_composer(_: &Window) -> Option<rune::El> {
     None
 }
 
 #[cfg(not(feature = "plugins"))]
-pub(crate) fn plugin_call_actions(_: &Window) -> Option<rune::El> {
+pub fn plugin_call_actions(_: &Window) -> Option<rune::El> {
     None
 }
 
 #[cfg(not(feature = "plugins"))]
-pub(crate) fn plugin_voice_panel(_: &Window) -> Option<rune::El> {
+pub fn plugin_voice_panel(_: &Window) -> Option<rune::El> {
     None
 }
 
 #[cfg(not(feature = "plugins"))]
-pub(crate) fn plugin_profile_badges(_: &Window, _: &str) -> Option<rune::El> {
+pub fn plugin_profile_badges(_: &Window, _: &str) -> Option<rune::El> {
     None
 }
 
 #[cfg(not(feature = "plugins"))]
-pub(crate) fn plugin_profile_section(_: &Window, _: &str) -> Option<rune::El> {
+pub fn plugin_profile_section(_: &Window, _: &str) -> Option<rune::El> {
     None
 }
 
 #[cfg(not(feature = "plugins"))]
-pub(crate) fn plugin_message(_: &Window, _: &str) -> Option<rune::El> {
+pub fn plugin_message(_: &Window, _: &str) -> Option<rune::El> {
     None
 }
 
 #[cfg(not(feature = "plugins"))]
-pub(crate) fn plugin_sidebar_banner(_: &Window) -> Option<rune::El> {
+pub fn plugin_sidebar_banner(_: &Window) -> Option<rune::El> {
     None
 }
 
 #[cfg(not(feature = "plugins"))]
-pub(crate) fn plugin_account_identity(_: &Window) -> Option<rune::El> {
+pub fn plugin_account_identity(_: &Window) -> Option<rune::El> {
     None
 }

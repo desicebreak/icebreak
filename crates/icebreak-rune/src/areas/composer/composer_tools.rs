@@ -3,11 +3,11 @@
 
 use crate::areas::composer::picker::WindowPicker;
 #[cfg(not(feature = "plugins"))]
-use crate::areas::plugins_ui::look::WindowPluginsLook;
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::look::on::WindowPluginsLookOn;
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 #[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::look::surfaces::WindowPluginsLookSurfaces;
+use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces;
 use icebreak_core::{
     application::{Action, POLL_HOURS, PollDraft, PollEdit, ThreadFrom},
     i18n::tr,
@@ -15,7 +15,7 @@ use icebreak_core::{
 };
 use rune::{Align, El, ScrollSpec, TextEdit, Tx, col, el, row, text, text_input};
 
-use crate::areas::plugins_ui::look::Surface;
+use icebreak_rune_plugins_ui::look::Surface;
 use icebreak_rune_kit::widgets::{Kind, button, line, small_button};
 use icebreak_rune_kit::{
     look::{rgb, type_},

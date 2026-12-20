@@ -162,7 +162,7 @@ pub fn view(w: &Window) -> Option<El> {
     if active {
         dock = dock.child(devices_row(w, ok)).child(buttons(w, ok));
     }
-    if let Some(extra) = crate::areas::plugins_ui::plugin_voice_panel(w) {
+    if let Some(extra) = icebreak_rune_plugins_ui::plugin_voice_panel(w) {
         dock = dock.child(extra);
     }
     let note = |words: &str, ink| text(words).font(type_::SMALL).color(ink).w_full().wrap();

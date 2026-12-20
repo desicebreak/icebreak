@@ -4,11 +4,11 @@
 
 use crate::areas::composer::picker::WindowPicker2;
 #[cfg(not(feature = "plugins"))]
-use crate::areas::plugins_ui::look::WindowPluginsLook;
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::look::on::WindowPluginsLookOn;
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 #[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::look::surfaces::WindowPluginsLookSurfaces;
+use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces;
 use crate::areas::timeline::message_quick::WindowMessageQuick;
 use std::borrow::Cow;
 
@@ -79,7 +79,7 @@ fn row_of(act: Act, key: &'static str, label: &'static str, shortcut: Option<&'s
     }
 }
 
-impl crate::areas::plugins_ui::look::Editable for Row {
+impl icebreak_rune_plugins_ui::look::Editable for Row {
     fn name(&self) -> Option<&'static str> {
         match self.act {
             Act::Pin => Some("pin"),

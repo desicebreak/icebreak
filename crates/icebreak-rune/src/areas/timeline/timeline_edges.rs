@@ -5,9 +5,9 @@
 //! and an empty conversation's opening.
 
 #[cfg(not(feature = "plugins"))]
-use crate::areas::plugins_ui::look::WindowPluginsLook;
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::look::on::WindowPluginsLookOn;
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 use icebreak_core::{
     application::{Action, AppState, PersonAsk, Relation},
     chat::ChatMessage,
@@ -16,7 +16,7 @@ use icebreak_core::{
 };
 use rune::{El, col, el, row, text};
 
-use crate::areas::plugins_ui::look::Part;
+use icebreak_rune_plugins_ui::look::Part;
 use icebreak_rune_kit::widgets::{Kind, initials, small_button};
 use icebreak_rune_kit::{look::type_, window::Window};
 

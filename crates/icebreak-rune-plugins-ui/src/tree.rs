@@ -18,7 +18,7 @@ use icebreak_rune_kit::{
     window::Window,
 };
 
-pub(crate) fn render(w: &Window, plugin: &str, slot: Slot, tree: &Tree) -> El {
+pub fn render(w: &Window, plugin: &str, slot: Slot, tree: &Tree) -> El {
     let subject = tree.subject.as_deref().unwrap_or("");
     render_rows(w, plugin, slot, subject, &tree.rows, 0)
 }

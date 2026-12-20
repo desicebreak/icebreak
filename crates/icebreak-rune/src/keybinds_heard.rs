@@ -44,7 +44,7 @@ impl WindowKeybindsHeard for Window {
         if self.keybinds.recording.is_none()
             && let Some(code) = tx.physical_key()
         {
-            crate::areas::plugins_ui::keys::forward(self, event, Some(code), true, repeat);
+            icebreak_rune_plugins_ui::keys::forward(self, event, Some(code), true, repeat);
         }
         if repeat {
             return self.keybinds.recording.is_some();
@@ -130,7 +130,7 @@ impl WindowKeybindsHeard for Window {
         if self.keybinds.recording.is_none()
             && let Some(code) = tx.physical_key()
         {
-            crate::areas::plugins_ui::keys::forward(self, event, Some(code), false, false);
+            icebreak_rune_plugins_ui::keys::forward(self, event, Some(code), false, false);
         }
         self.keybind_key(tx.physical_key(), None, false)
     }

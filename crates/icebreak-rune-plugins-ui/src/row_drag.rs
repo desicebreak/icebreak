@@ -20,7 +20,7 @@ const BESIDE: &str = "beside";
 #[derive(Clone)]
 struct Dragged(String);
 
-pub(crate) trait WindowPluginsRowDrag {
+pub trait WindowPluginsRowDrag {
     /// The enabled plugin that takes rows dragged beside the conversation,
     /// and isn't turned off here.
     fn row_drag_taker(&self) -> Option<String>;
@@ -44,7 +44,7 @@ pub(crate) trait WindowPluginsRowDrag {
 
 impl WindowPluginsRowDrag for Window {
     fn row_drag_taker(&self) -> Option<String> {
-        #[cfg(test)]
+        #[cfg(any(test, feature = "testing"))]
         if let Some(taker) = &self.plugins_ui.rows.taker {
             return Some(taker.clone());
         }
@@ -70,7 +70,7 @@ impl WindowPluginsRowDrag for Window {
     }
 
     fn row_can_show_beside(&self, room: &str) -> bool {
-        #[cfg(test)]
+        #[cfg(any(test, feature = "testing"))]
         if self.plugins_ui.rows.taker.is_some() {
             return self.client.state().selected.as_deref() != Some(room);
         }

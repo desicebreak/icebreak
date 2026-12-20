@@ -12,7 +12,7 @@ use icebreak_core::{
 };
 use rune::{El, GrowthSpec, ScrollSpec, col, el, row, text};
 
-use crate::areas::plugins_ui::look::Sized;
+use icebreak_rune_plugins_ui::look::Sized;
 pub use icebreak_rune_kit::ui::members::Line;
 pub use icebreak_rune_kit::ui::members::people;
 use icebreak_rune_kit::widgets::{Kind, avatar, small_button};

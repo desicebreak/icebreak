@@ -2,9 +2,9 @@
 //! the initial member details with the service's profile when it arrives.
 
 #[cfg(not(feature = "plugins"))]
-use crate::areas::plugins_ui::look::WindowPluginsLook;
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::look::surfaces::WindowPluginsLookSurfaces5;
+use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces5;
 use icebreak_core::{
     application::{Action, Navigation, ProfileView},
     chat::Profile,
@@ -69,7 +69,7 @@ pub(super) fn parts(w: &Window, view: &ProfileView) -> (El, El) {
         }
         details = details.child(badges);
     }
-    if let Some(extra_badges) = crate::areas::plugins_ui::plugin_profile_badges(w, &profile.id) {
+    if let Some(extra_badges) = icebreak_rune_plugins_ui::plugin_profile_badges(w, &profile.id) {
         details = details.child(
             row()
                 .key("plugin-slot/profile-badges")
@@ -106,7 +106,7 @@ pub(super) fn parts(w: &Window, view: &ProfileView) -> (El, El) {
         details = body(w, profile, view, details);
     }
     details = relations(w, profile, details);
-    if let Some(extra_section) = crate::areas::plugins_ui::plugin_profile_section(w, &profile.id) {
+    if let Some(extra_section) = icebreak_rune_plugins_ui::plugin_profile_section(w, &profile.id) {
         details = details.child(
             col()
                 .key("plugin-slot/profile-section")

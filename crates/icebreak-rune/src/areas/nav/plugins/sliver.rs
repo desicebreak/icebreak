@@ -11,8 +11,8 @@ use icebreak_core::{
 };
 use rune::{El, GrowthSpec, ScrollSpec, col, el, row};
 
-use crate::areas::plugins_ui::kit_icons::kit_icon;
-use crate::areas::plugins_ui::look::Sized;
+use icebreak_rune_plugins_ui::kit_icons::kit_icon;
+use icebreak_rune_plugins_ui::look::Sized;
 use icebreak_rune_kit::{
     lists::Row,
     widgets::{count_pill, initials},

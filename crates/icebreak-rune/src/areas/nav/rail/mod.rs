@@ -9,9 +9,9 @@
 #[cfg(feature = "plugins")]
 use crate::areas::nav::plugins::column::WindowPluginsColumn;
 #[cfg(not(feature = "plugins"))]
-use crate::areas::plugins_ui::look::WindowPluginsLook;
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::look::on::WindowPluginsLookOn;
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 use icebreak_rune_kit::rail_folders::WindowAreaRail;
 use icebreak_rune_kit::theme_art::WindowThemeArt;
 mod drag;
@@ -21,7 +21,7 @@ use icebreak_core::application::{Action, DmScreen, Navigation};
 use icebreak_themes::themes::package::art::ArtSurface;
 use rune::{El, ScrollSpec, col, el};
 
-use crate::areas::plugins_ui::look::Part;
+use icebreak_rune_plugins_ui::look::Part;
 use icebreak_rune_kit::widgets::line;
 use icebreak_rune_kit::{
     rail::{Item, Kind},

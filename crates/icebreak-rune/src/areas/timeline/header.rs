@@ -6,9 +6,9 @@
 use crate::areas::nav::inbox::WindowInbox;
 use crate::areas::people::profile::WindowProfile;
 #[cfg(not(feature = "plugins"))]
-use crate::areas::plugins_ui::look::WindowPluginsLook;
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::look::on::WindowPluginsLookOn;
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 use crate::areas::timeline::search_filters::pick::WindowSearchFiltersPick;
 use icebreak_core::{
     application::{Action, MenuChoice},

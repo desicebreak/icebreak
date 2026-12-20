@@ -119,7 +119,7 @@ fn target(kind: PlaceKind) -> Target {
     }
 }
 
-pub(crate) trait WindowPluginsLookOn {
+pub trait WindowPluginsLookOn {
     /// Builds what the enabled plugins ask of the window again, after one was
     /// turned on or off, installed, updated or removed: their changes to the
     /// interface, and their names in the slots, which is what lets their
@@ -381,7 +381,7 @@ impl WindowPluginsLookOn for Window {
                 let face = match button
                     .icon
                     .as_deref()
-                    .and_then(crate::areas::plugins_ui::kit_icons::kit_icon)
+                    .and_then(crate::kit_icons::kit_icon)
                 {
                     Some(icon) => rune::icon(icon, side * 0.5).color(look.text),
                     None => {
@@ -422,7 +422,7 @@ impl WindowPluginsLookOn for Window {
                 let face = match button
                     .icon
                     .as_deref()
-                    .and_then(crate::areas::plugins_ui::kit_icons::kit_icon)
+                    .and_then(crate::kit_icons::kit_icon)
                 {
                     Some(icon) => rune::icon(icon, 16.0).color(look.secondary),
                     None => text(button.label.clone())
@@ -465,14 +465,14 @@ fn credit(overrides: &UiOverrides, plugin: usize, label: &str) -> String {
     }
 }
 
-#[cfg(test)]
-pub(crate) trait WindowPluginsLookOnTests {
+#[cfg(any(test, feature = "testing"))]
+pub trait WindowPluginsLookOnTests {
     /// Takes `manifests` as the enabled plugins' interface changes, as
     /// `refresh_plugins` does with the ones it finds.
     fn use_plugin_manifests(&mut self, manifests: &[Manifest]);
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 impl WindowPluginsLookOnTests for Window {
     fn use_plugin_manifests(&mut self, manifests: &[Manifest]) {
         self.plugins_ui.look.overrides = overrides(manifests);

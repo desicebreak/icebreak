@@ -1,7 +1,7 @@
 //! Plugin detail view inside Settings → Plugins: lifecycle buttons,
 //! capabilities/host grants, per-place scopes, settings form, and logs.
 
-use crate::areas::plugins_ui::WindowPlugins;
+use icebreak_rune_plugins_ui::WindowPlugins;
 use icebreak_core::{
     application::{Action, plugins::Action as PluginAction},
     i18n::tr,
@@ -196,7 +196,7 @@ pub(super) fn view(w: &Window, plugin: &Installed) -> El {
     out = out.child(scope_section(w, plugin));
 
     // Plugin's custom SettingsPage slot
-    if let Some(custom) = crate::areas::plugins_ui::slots::settings_page(w, &plugin.id) {
+    if let Some(custom) = icebreak_rune_plugins_ui::slots::settings_page(w, &plugin.id) {
         out = out.child(line(look)).child(custom);
     }
 
@@ -398,7 +398,7 @@ fn render_setting(w: &Window, plugin: &Installed, setting: &Setting, enabled: bo
         SettingKind::Widget => {
             if let Some(tree) = plugin.settings.widgets.get(&key) {
                 return col().w_full().gap(6.0).child(info).child(
-                    crate::areas::plugins_ui::tree::render(
+                    icebreak_rune_plugins_ui::tree::render(
                         w,
                         &plugin_id,
                         icebreak_core::plugins::slots::Slot::SettingsPage,

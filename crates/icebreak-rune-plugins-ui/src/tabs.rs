@@ -7,7 +7,7 @@
 //! opens the plugin's rows on the `tab` menu target.
 
 #[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::look::surfaces::WindowPluginsLookSurfaces;
+use crate::look::surfaces::WindowPluginsLookSurfaces;
 use icebreak_core::{
     application::Action,
     chat::ChatRoom,
@@ -155,8 +155,8 @@ fn tell(w: &mut Window, act: TabAct) {
 }
 
 /// Hands the plugin runtime what the person did; the tests read it back.
-pub(crate) fn send_input(w: &mut Window, input: Input) {
-    #[cfg(test)]
+pub fn send_input(w: &mut Window, input: Input) {
+    #[cfg(any(test, feature = "testing"))]
     w.plugins_ui.strip.told.push(input.clone());
     w.dispatch(Action::PluginInput(input));
 }
@@ -364,7 +364,7 @@ fn bookmark_view(w: &Window, bookmark: &Tab) -> El {
         })
 }
 
-pub(crate) trait WindowPluginsTabs {
+pub trait WindowPluginsTabs {
     /// The strip at the top (or the bottom) of the conversation, or
     /// nothing: the tabs' row, scrolling sideways when they outgrow the
     /// window, with the plus button after them, and the bookmarks' row under

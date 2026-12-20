@@ -7,7 +7,7 @@ use crate::areas::composer::picker::WindowPicker;
 use crate::areas::nav::inbox::WindowInbox;
 use crate::areas::nav::switcher::WindowSwitcher;
 use crate::areas::people::profile::WindowProfile;
-use crate::areas::plugins_ui::WindowPlugins;
+use icebreak_rune_plugins_ui::WindowPlugins;
 use crate::areas::server_admin::channel_settings::WindowChannelSettings;
 use crate::areas::server_admin::server_settings::state::WindowServerSettingsState;
 use crate::areas::settings::settings::WindowSettings;

@@ -15,11 +15,11 @@ use crate::areas::nav::plugins::fold::WindowPluginsFold;
 use crate::areas::nav::switcher::WindowSwitcher;
 use crate::areas::people::person_dialog::WindowPersonDialog;
 use crate::areas::people::profile::WindowProfile;
-use crate::areas::plugins_ui::WindowPlugins;
+use icebreak_rune_plugins_ui::WindowPlugins;
 #[cfg(not(feature = "plugins"))]
-use crate::areas::plugins_ui::look::WindowPluginsLook;
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::look::dress::WindowPluginsLookDress;
+use icebreak_rune_plugins_ui::look::dress::WindowPluginsLookDress;
 use crate::areas::server_admin::channel_settings::WindowChannelSettings;
 use crate::areas::server_admin::server_settings::state::WindowServerSettingsState;
 use crate::areas::server_admin::servers::WindowServers;

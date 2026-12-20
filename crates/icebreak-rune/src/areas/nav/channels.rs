@@ -5,11 +5,11 @@
 
 use crate::areas::people::menu::place::WindowMenuPlace;
 #[cfg(not(feature = "plugins"))]
-use crate::areas::plugins_ui::look::WindowPluginsLook;
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::look::on::WindowPluginsLookOn;
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 #[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::row_drag::WindowPluginsRowDrag;
+use icebreak_rune_plugins_ui::row_drag::WindowPluginsRowDrag;
 use icebreak_core::{
     application::{Action, Navigation},
     chat::ChatRoom,
@@ -19,7 +19,7 @@ use icebreak_core::{
 use icebreak_rune_kit::theme_art::WindowThemeArt;
 use rune::{El, GrowthSpec, ScrollSpec, col, el, row, text};
 
-use crate::areas::plugins_ui::look::{Part, Sized};
+use icebreak_rune_plugins_ui::look::{Part, Sized};
 use icebreak_rune_kit::widgets::{count_pill, initials, line};
 use icebreak_rune_kit::{
     lists::Row,
@@ -154,7 +154,7 @@ pub fn view(w: &Window) -> El {
         .children(w.art_under(icebreak_themes::themes::package::art::ArtSurface::Sidebar))
         .child(header)
         .child(line(look));
-    if let Some(banner) = crate::areas::plugins_ui::plugin_sidebar_banner(w) {
+    if let Some(banner) = icebreak_rune_plugins_ui::plugin_sidebar_banner(w) {
         sidebar = sidebar.child(
             col()
                 .key("plugin-slot/sidebar-banner")

@@ -36,7 +36,7 @@ fn dialog_frame(look: &Look, key: &'static str, body: El) -> El {
         )
 }
 
-pub(crate) fn active_dialog(w: &Window) -> Option<El> {
+pub fn active_dialog(w: &Window) -> Option<El> {
     if let Some((url, plugin)) = &w.plugins_ui.confirm_open {
         return Some(confirm_open_dialog(w, url, plugin));
     }

@@ -5,16 +5,16 @@
 
 use crate::areas::people::status::WindowStatus;
 #[cfg(not(feature = "plugins"))]
-use crate::areas::plugins_ui::look::WindowPluginsLook;
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::look::on::WindowPluginsLookOn;
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 use crate::areas::settings::settings::WindowSettings;
 use icebreak_core::{application::Action, i18n::tr, voice};
 use icebreak_rune_kit::device_menu::WindowDeviceMenu;
 use rune::{El, col, el, row, text};
 
 use crate::areas::people::status::{dot, presence_label};
-use crate::areas::plugins_ui::look::Part;
+use icebreak_rune_plugins_ui::look::Part;
 use icebreak_rune_kit::widgets::avatar;
 use icebreak_rune_kit::{look::type_, window::Window};
 
@@ -291,7 +291,7 @@ pub fn bar(w: &Window) -> El {
         |w| w.toggle_settings(),
     ));
 
-    let identity = if let Some(custom) = crate::areas::plugins_ui::plugin_account_identity(w) {
+    let identity = if let Some(custom) = icebreak_rune_plugins_ui::plugin_account_identity(w) {
         row()
             .key("plugin-slot/account-identity")
             .grow(1.0)

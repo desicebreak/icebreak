@@ -8,7 +8,7 @@
 //! plugin away, or showing a screen no plugin may restyle, brings it back.
 
 #[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::tabs::WindowPluginsTabs;
+use crate::tabs::WindowPluginsTabs;
 use icebreak_core::{
     application::Action,
     plugins::ui::{self, UiOverrides},
@@ -52,7 +52,7 @@ fn field<'a>(look: &'a mut Look, token: &str) -> Option<&'a mut Color> {
 
 /// The theme's colours by the names plugins use, as `0xaarrggbb`, for
 /// `Action::ThemeColours`: the ones Rune draws with.
-pub(crate) fn stock_colours(look: &Look) -> Vec<(String, u32)> {
+pub fn stock_colours(look: &Look) -> Vec<(String, u32)> {
     let mut copy = *look;
     ui::COLOURS
         .iter()
@@ -64,7 +64,7 @@ pub(crate) fn stock_colours(look: &Look) -> Vec<(String, u32)> {
 
 /// `stock` with the plugins' colours laid over it, leaving out any that would
 /// make text hard to read on it, and those refused, with why, for the log.
-pub(crate) fn dressed(
+pub fn dressed(
     stock: &Look,
     overrides: &UiOverrides,
 ) -> (Look, Vec<(&'static str, String)>) {
@@ -92,7 +92,7 @@ pub(crate) fn dressed(
     (shown, refused)
 }
 
-pub(crate) trait WindowPluginsLookDress {
+pub trait WindowPluginsLookDress {
     /// Whether what shows is a screen no plugin may restyle: signing in and
     /// its security question, a plugin's question about a site, the question
     /// before leaving for a link, and Settings → Plugins itself, where a

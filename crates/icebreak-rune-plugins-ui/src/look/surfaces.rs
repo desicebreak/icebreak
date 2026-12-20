@@ -3,7 +3,7 @@
 //! an emoji's and a role's, and the edits they make to a message's own rows.
 
 #[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::look::on::WindowPluginsLookOn;
+use crate::look::on::WindowPluginsLookOn;
 use icebreak_core::{
     chat::ChatMessage,
     plugins::ui::{NetworkName, Subject, Target},
@@ -27,7 +27,7 @@ fn target(surface: Surface) -> Target {
     }
 }
 
-pub(crate) trait WindowPluginsLookSurfaces {
+pub trait WindowPluginsLookSurfaces {
     /// The subject of a menu that is about where it is: the open room, with
     /// nothing said of a message or a person.
     fn plugin_room_subject<'a>(&self, granted: &'a [&'static str]) -> Subject<'a>;
@@ -141,7 +141,7 @@ impl WindowPluginsLookSurfaces for Window {
     }
 }
 
-pub(crate) trait WindowPluginsLookSurfaces2 {
+pub trait WindowPluginsLookSurfaces2 {
     /// The rows plugins add to the menu of a message's picture
     /// (`<message>:<index>`), or of its sticker (by the sticker's id); none
     /// for a video.
@@ -177,7 +177,7 @@ impl WindowPluginsLookSurfaces2 for Window {
 /// builds from ids.
 const FIELD_ROW: &str = "plugin:";
 
-pub(crate) trait WindowPluginsLookSurfaces3 {
+pub trait WindowPluginsLookSurfaces3 {
     /// The composer's own menu with the rows plugins add to it, after a line.
     fn plugin_field_menu(&self, menu: rune::PopupMenu) -> rune::PopupMenu;
     /// An item of the composer's menu was picked: a plugin's row tells its
@@ -212,7 +212,7 @@ impl WindowPluginsLookSurfaces3 for Window {
     }
 }
 
-pub(crate) trait WindowPluginsLookSurfaces4 {
+pub trait WindowPluginsLookSurfaces4 {
     /// Whether any plugin adds rows to `surface`'s menu, which is a cheap test
     /// for a view that would otherwise build them for every element.
     fn plugin_adds_to(&self, surface: Surface) -> bool;
@@ -247,7 +247,7 @@ impl WindowPluginsLookSurfaces4 for Window {
     }
 }
 
-pub(crate) trait WindowPluginsLookSurfaces5 {
+pub trait WindowPluginsLookSurfaces5 {
     /// `line`, a role in a profile, with a right click that opens the rows
     /// plugins add to a role's menu, when any do. A role is named
     /// `<server>:<role>`, the server the open conversation is in, so a plugin

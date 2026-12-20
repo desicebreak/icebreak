@@ -3,7 +3,7 @@
 //! core preference and voice-device actions immediately.
 
 #[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::WindowPlugins;
+use icebreak_rune_plugins_ui::WindowPlugins;
 use crate::areas::settings::settings::desktop::WindowSettingsDesktop;
 mod about;
 mod accessibility;

@@ -5,11 +5,11 @@
 
 #[cfg(feature = "plugins")]
 use crate::areas::nav::plugins::fold::WindowPluginsFold;
-use crate::areas::plugins_ui::WindowPlugins;
+use icebreak_rune_plugins_ui::WindowPlugins;
 #[cfg(not(feature = "plugins"))]
-use crate::areas::plugins_ui::look::WindowPluginsLook;
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::look::on::WindowPluginsLookOn;
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 #[cfg(not(feature = "plugins"))]
 use crate::fold_off::WindowPluginsFold;
 mod title_bar;
@@ -27,7 +27,8 @@ use icebreak_core::application::{DmScreen, Navigation};
 use icebreak_rune_kit::{mobile, uploads};
 use rune::{Cx, El, el, row};
 
-use crate::{areas::plugins_ui::look::Part, window::Window};
+use crate::window::Window;
+use icebreak_rune_plugins_ui::look::Part;
 
 /// The window: the page under the title bar, where there is one.
 pub fn view(w: &Window, cx: &mut Cx<Window>) -> El {

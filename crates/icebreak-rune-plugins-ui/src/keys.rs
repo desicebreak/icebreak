@@ -6,7 +6,7 @@ use rune::{Key, KeyEvent, Modifier, PhysicalKeyCode as Code};
 use icebreak_rune_kit::window::Window;
 
 /// Forwards a key-down or key-up event while focused and a plugin listens.
-pub(crate) fn forward(
+pub fn forward(
     w: &mut Window,
     event: &KeyEvent,
     code: Option<Code>,
@@ -23,7 +23,7 @@ pub(crate) fn forward(
         .plugins_key(down, &code_name, key_name.as_deref(), down && repeat);
 }
 
-pub(crate) fn web_code(code: Code) -> String {
+pub fn web_code(code: Code) -> String {
     match code {
         Code::SuperLeft => "MetaLeft".to_owned(),
         Code::SuperRight => "MetaRight".to_owned(),
@@ -31,7 +31,7 @@ pub(crate) fn web_code(code: Code) -> String {
     }
 }
 
-pub(crate) fn web_key(key: &Key) -> Option<String> {
+pub fn web_key(key: &Key) -> Option<String> {
     match key {
         Key::Text(_) => None,
         Key::Modifier { modifier, .. } => Some(

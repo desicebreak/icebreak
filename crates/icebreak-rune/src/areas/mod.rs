@@ -6,7 +6,6 @@ pub(crate) mod calls;
 pub(crate) mod composer;
 pub(crate) mod nav;
 pub(crate) mod people;
-pub(crate) mod plugins_ui;
 pub(crate) mod server_admin;
 pub(crate) mod settings;
 pub(crate) mod timeline;

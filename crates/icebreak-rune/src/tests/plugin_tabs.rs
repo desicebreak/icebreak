@@ -3,7 +3,7 @@
 //! given the plugin's rows on a right click.
 
 #[cfg(feature = "plugins")]
-use crate::areas::plugins_ui::look::on::WindowPluginsLookOnTests;
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOnTests;
 use icebreak_core::plugins::{
     Input, TabAct,
     prefs::{Numbers, Pref, StripPlace, Tab, TabStrip},

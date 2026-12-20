@@ -16,7 +16,7 @@ use icebreak_core::{
 use rune::{Curve, Easing, El, Shadow, el, row};
 
 use super::sliver;
-use crate::areas::plugins_ui::kit_icons::kit_icon;
+use icebreak_rune_plugins_ui::kit_icons::kit_icon;
 use crate::areas::{nav::channels, people::members};
 pub use icebreak_rune_kit::ui::plugins_parts::State;
 use icebreak_rune_kit::{look::Look, window::Window};
@@ -40,11 +40,11 @@ fn asked(w: &Window, pane: FoldPane) -> Option<&Fold> {
 fn full_width(w: &Window, pane: FoldPane) -> f32 {
     match pane {
         FoldPane::Sidebar => w.sidebar_width(
-            w.plugin_size(crate::areas::plugins_ui::look::Sized::SidebarWidth)
+            w.plugin_size(icebreak_rune_plugins_ui::look::Sized::SidebarWidth)
                 .unwrap_or(channels::WIDTH),
         ),
         FoldPane::Members => w.side(
-            w.plugin_size(crate::areas::plugins_ui::look::Sized::MembersWidth)
+            w.plugin_size(icebreak_rune_plugins_ui::look::Sized::MembersWidth)
                 .unwrap_or(members::WIDTH),
         ),
     }

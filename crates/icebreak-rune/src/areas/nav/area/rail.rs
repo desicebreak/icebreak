@@ -4,7 +4,7 @@
 #[cfg(feature = "plugins")]
 use crate::areas::nav::plugins::column::WindowPluginsColumn;
 #[cfg(not(feature = "plugins"))]
-use crate::areas::plugins_ui::look::WindowPluginsLook;
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 use std::collections::BTreeSet;
 
 use icebreak_core::application::Action;
