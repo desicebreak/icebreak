@@ -504,9 +504,7 @@ async fn messages(
             let id = bare(&id);
             match discord.history(guild, channel, Span::Around(&id)).await {
                 Ok(page) => match page.messages.iter().find(|message| message.id == id) {
-                    Some(found) => {
-                        listed(super::plugin_view::message_view(discord, room, found).0)
-                    }
+                    Some(found) => listed(super::plugin_view::message_view(discord, room, found).0),
                     None => HostReturn::Ok(serde_json::Value::Null),
                 },
                 Err(error) => failed(&error),
@@ -535,9 +533,7 @@ async fn messages(
                         .iter()
                         .skip(skip)
                         .take(limit)
-                        .map(|message| {
-                            super::plugin_view::message_view(discord, room, message).0
-                        })
+                        .map(|message| super::plugin_view::message_view(discord, room, message).0)
                         .collect();
                     listed(views)
                 }

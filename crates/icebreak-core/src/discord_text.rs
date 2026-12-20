@@ -849,8 +849,7 @@ pub fn plugins_observed(
             });
             let (payload, author, own) = match kept {
                 Some(message) => {
-                    let (view, own) =
-                        self::plugin_view::message_view(discord, &room, message);
+                    let (view, own) = self::plugin_view::message_view(discord, &room, message);
                     let author = view.author.id.clone();
                     (
                         serde_json::json!({ "id": format!("d:{id}"), "message": view }),
