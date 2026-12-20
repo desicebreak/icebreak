@@ -638,7 +638,7 @@ impl Session {
     /// Answers a guest's host call.
     ///
     /// `call` is the guest's own number for it, which the runtime handed out
-    /// when `yf_call` answered `pending`: the answer goes back under it, and the
+    /// when `ib_call` answered `pending`: the answer goes back under it, and the
     /// runtime delivers it to the guest in its next event batch.
     ///
     /// `http.fetch` goes beside the conversation instead of inside it: a plugin

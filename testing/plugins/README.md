@@ -12,16 +12,16 @@ isolation — so the tests prove the real helper and Luau VM enforce every limit
 | Fixture | What it does | What a test expects |
 | --- | --- | --- |
 | `echo.luau` | Activates, accepts events, answers hooks `"unchanged"`, answers `/echo` with its input | `Activated`, `EventDone` with no fault, and the same instance answers hooks and commands |
-| `spin.luau` | Loops forever in `yf_activate` | `Fault` of kind `Deadline`, and a helper still running |
+| `spin.luau` | Loops forever in `ib_activate` | `Fault` of kind `Deadline`, and a helper still running |
 | `hog.luau` | Allocates until Luau's heap limit refuses | `Fault` of kind `OutOfMemory` |
-| `trap.luau` | Raises `error(...)` in `yf_activate` | `Fault` of kind `Trap` |
-| `bad_activate.luau` | Returns `false` from `yf_activate` | `Fault` of kind `ActivateFailed` |
-| `bad_answer.luau` | Answers `yf_hook` with malformed/invalid data | `Fault` of kind `BadAnswer`, and the hook fails open |
-| `slow_host.luau` | Calls `yf_call` with an `http.fetch` the parent answers later | A `Call` frame to the parent, then a `Return` that leaves the worker free |
-| `filter.luau` | Answers `yf_hook` with a rewritten draft | `HookDone` carrying that draft, which the send then goes out with |
-| `spin_hook.luau` | Loops forever in `yf_hook` | `Fault` of kind `Deadline`, the chain answering without it |
-| `settings_hook.luau` | Reads its setting `signature` with `yf_call` inside `yf_hook` and answers a draft whose body is the value | A `Call` for `settings.get`, and once answered, `HookDone` with that value |
-| `late_input.luau` | Calls `yf_call` with a `voice.go_live` from `yf_input` | A `Call` answered 600 ms later, past the input's 250 ms, with no fault: host-call wait is Icebreak's time, not guest CPU |
+| `trap.luau` | Raises `error(...)` in `ib_activate` | `Fault` of kind `Trap` |
+| `bad_activate.luau` | Returns `false` from `ib_activate` | `Fault` of kind `ActivateFailed` |
+| `bad_answer.luau` | Answers `ib_hook` with malformed/invalid data | `Fault` of kind `BadAnswer`, and the hook fails open |
+| `slow_host.luau` | Calls `ib_call` with an `http.fetch` the parent answers later | A `Call` frame to the parent, then a `Return` that leaves the worker free |
+| `filter.luau` | Answers `ib_hook` with a rewritten draft | `HookDone` carrying that draft, which the send then goes out with |
+| `spin_hook.luau` | Loops forever in `ib_hook` | `Fault` of kind `Deadline`, the chain answering without it |
+| `settings_hook.luau` | Reads its setting `signature` with `ib_call` inside `ib_hook` and answers a draft whose body is the value | A `Call` for `settings.get`, and once answered, `HookDone` with that value |
+| `late_input.luau` | Calls `ib_call` with a `voice.go_live` from `ib_input` | A `Call` answered 600 ms later, past the input's 250 ms, with no fault: host-call wait is Icebreak's time, not guest CPU |
 | `stdout.luau` | Calls `print("hello")` on every event | Output is routed to the plugin's log channel; every later pipe frame still reads |
 
 ## Folder plugins
@@ -50,8 +50,8 @@ and CI) verifies that:
 ## Writing a fixture
 
 A Luau plugin module returns a table of exported handler functions (any subset
-of `yf_activate`, `yf_deactivate`, `yf_event`, `yf_hook`, `yf_command`,
-`yf_input`, `yf_decorate`, `yf_member_decorate`, `yf_identity`,
-`yf_code_block`). Globals available in the sandbox are `yf_call(json)`,
-`yf_post(json)`, `yf_json_decode(text)`, `yf_json_encode(val)`, and `print(...)`.
+of `ib_activate`, `ib_deactivate`, `ib_event`, `ib_hook`, `ib_command`,
+`ib_input`, `ib_decorate`, `ib_member_decorate`, `ib_identity`,
+`ib_code_block`). Globals available in the sandbox are `ib_call(json)`,
+`ib_post(json)`, `ib_json_decode(text)`, `ib_json_encode(val)`, and `print(...)`.
 See [`docs/plugins/abi.md`](../../docs/plugins/abi.md) for the full contract.

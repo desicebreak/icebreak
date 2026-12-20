@@ -994,7 +994,7 @@ mod tests {
         use std::io::Write;
         let executable = std::env::current_exe().unwrap();
         let directory = tempfile::tempdir_in(executable.parent().unwrap()).unwrap();
-        let game = directory.path().join("yf_exec_game");
+        let game = directory.path().join("ib_exec_game");
         std::fs::hard_link(&executable, &game).unwrap();
         let mut child = Child(
             // exec from a single-threaded shell, as real launch scripts do.
@@ -1015,7 +1015,7 @@ mod tests {
         let rules = directory.path().join("rules.json");
         std::fs::write(
             &rules,
-            r#"[{"name":"Exec Game","executables":[{"os":"linux","name":"yf_exec_game"}]}]"#,
+            r#"[{"name":"Exec Game","executables":[{"os":"linux","name":"ib_exec_game"}]}]"#,
         )
         .unwrap();
         let mut detector = Detector::new(Catalog::read(&rules).unwrap(), Vec::new());

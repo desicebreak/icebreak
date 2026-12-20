@@ -325,7 +325,7 @@ fn cut_payload(payload: &mut serde_json::Value) {
 
 /// One `plugin.publish`, as a plugin that subscribed to its topic receives it.
 ///
-/// A topic event travels in the same `yf_event` batch as events, under
+/// A topic event travels in the same `ib_event` batch as events, under
 /// `topics`, but it is not one of [`EventKind`]: a plugin subscribes to a
 /// topic by name from its own code, so the set of topics is the plugins' own
 /// and not the ABI's.

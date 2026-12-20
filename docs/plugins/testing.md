@@ -22,20 +22,20 @@ in memory at load, and calls each export function in the returned table.
 
 | Fixture | What it does | What a test expects |
 | --- | --- | --- |
-| `echo.luau` | `yf_activate` succeeds and does nothing; `yf_event` returns; `yf_hook` answers `"unchanged"` | The bytes a test sent cross the pipe, the scheduler, the runtime and the guest VM |
-| `spin.luau` | Never leaves `yf_activate` | A `deadline` fault, and a helper still serving afterwards |
+| `echo.luau` | `ib_activate` succeeds and does nothing; `ib_event` returns; `ib_hook` answers `"unchanged"` | The bytes a test sent cross the pipe, the scheduler, the runtime and the guest VM |
+| `spin.luau` | Never leaves `ib_activate` | A `deadline` fault, and a helper still serving afterwards |
 | `hog.luau` | Allocates tables/strings until `set_memory_limit` refuses | An `out_of_memory` fault, with the instance loaded under a small page limit |
-| `trap.luau` | Calls `error(...)` in `yf_activate` | A `trap` fault, a strike, and the helper carrying on with other plugins |
-| `bad_activate.luau` | Errors in `yf_activate` | An `activate_failed` fault, and a helper that is still running |
+| `trap.luau` | Calls `error(...)` in `ib_activate` | A `trap` fault, a strike, and the helper carrying on with other plugins |
+| `bad_activate.luau` | Errors in `ib_activate` | An `activate_failed` fault, and a helper that is still running |
 | `bad_answer.luau` | Answers its own question where a `HookOutcome` belongs | A `bad_answer` fault, the message going out as it was, and the rest of the chain still running |
-| `slow_host.luau` | Asks for `http.fetch` in `yf_event` and returns | The call arriving at the parent, its answer arriving as a later event, and another plugin still running while it waits |
-| `filter.luau` | Answers `yf_hook` with a draft of its own: another room, other text | The chain carrying that draft, and the send going out with it — M4's first exit criterion |
-| `spin_hook.luau` | Activates, then never leaves `yf_hook` | A `deadline` fault, the chain answering without it, and a helper still serving — M4's second |
+| `slow_host.luau` | Asks for `http.fetch` in `ib_event` and returns | The call arriving at the parent, its answer arriving as a later event, and another plugin still running while it waits |
+| `filter.luau` | Answers `ib_hook` with a draft of its own: another room, other text | The chain carrying that draft, and the send going out with it — M4's first exit criterion |
+| `spin_hook.luau` | Activates, then never leaves `ib_hook` | A `deadline` fault, the chain answering without it, and a helper still serving — M4's second |
 
 `testing/plugins/showcase/` is a plugin to install whole, from a folder:
 `plugin.luau`, `icebreak-plugin.toml`, and a sound and a picture under `assets`.
 Its commands send `audio.play` with its own asset, `files.save`, `voice.state`
-and `assets.list`, and its `yf_decorate` answers a line, two marks and a card.
+and `assets.list`, and its `ib_decorate` answers a line, two marks and a card.
 `e2e.rs` runs it through the real helper
 (`the_showcase_decorates_and_its_new_calls_reach_the_parent`), and
 `scripts/check-plugin-fixtures` validates every fixture and bundled plugin.

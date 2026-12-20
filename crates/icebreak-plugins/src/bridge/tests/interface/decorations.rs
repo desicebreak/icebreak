@@ -192,7 +192,7 @@ fn hiding_a_row_and_its_media_requires_messages_filter() {
 ///
 /// The row was drawn from the manifest, so the click had somewhere to happen;
 /// this is the other half, which for a while was a log line: the session turns
-/// the interface's `Input` into a request the helper answers with `yf_input`.
+/// the interface's `Input` into a request the helper answers with `ib_input`.
 /// Nothing comes back, so there is no answer to wait for — only the frame that
 /// says it was handed over.
 #[test]

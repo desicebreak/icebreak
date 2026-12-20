@@ -61,7 +61,7 @@ pub const MAX_TOPIC_NAME_BYTES: usize = 128;
 /// belongs in storage, not in one frame each way.
 pub const MAX_CALL_BYTES: usize = 256 << 10;
 
-/// State handed from `yf_deactivate` to the next `yf_activate`.
+/// State handed from `ib_deactivate` to the next `ib_activate`.
 pub const MAX_HANDOFF_BYTES: usize = 256 << 10;
 
 /// The helper's own total cap, before it evicts or refuses an instance: the

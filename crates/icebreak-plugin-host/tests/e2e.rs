@@ -243,7 +243,7 @@ fn the_sample_plugin_answers_every_kind_of_hook() {
 }
 
 /// A plugin reads one of its settings inside a hook and gets the value, not
-/// `pending`: the guest's `yf_call` waits for the parent's answer within the
+/// `pending`: the guest's `ib_call` waits for the parent's answer within the
 /// hook's own deadline. Before, every forwarded call answered `pending` and a
 /// PDK's `settings::get` could never return.
 #[test]
@@ -339,7 +339,7 @@ fn a_plugin_that_refuses_to_activate_is_a_fault() {
 fn a_guest_call_reaches_the_parent_and_is_answered() {
     let mut helper = Helper::start("call");
     let slow = plugin("slow-host");
-    // A plugin whose `yf_event` answers nothing, which is what the ABI says an
+    // A plugin whose `ib_event` answers nothing, which is what the ABI says an
     // event call answers: `echo.luau` copies its batch back, and the runtime
     // refuses that as an answer an event doesn't take, so it would fault while
     // this test waited for its `EventDone`.
@@ -793,7 +793,7 @@ fn a_hung_hook_is_cancelled_and_the_chain_answers_without_it() {
 }
 
 /// Limitless Screenshare on test12, Windows: every Go live faulted the plugin
-/// with "yf_input: timeout". Its input handler calls `voice.go_live`, which
+/// with "ib_input: timeout". Its input handler calls `voice.go_live`, which
 /// the guest waits for; Icebreak answered late (a person answering the screen
 /// question, a busy window), so the wait ran to 3 ms before the input's 250 ms
 /// deadline, and a Windows timer wakes a waiting thread on its 15.6 ms tick:
@@ -969,12 +969,12 @@ fn fixtures() -> PathBuf {
         .expect("the fixture folder is in the repository")
 }
 
-/// Writes a small Luau module whose `yf_event` sends `request` via `yf_call`.
+/// Writes a small Luau module whose `ib_event` sends `request` via `ib_call`.
 fn asking_for(folder: &TempDir, request: &str) -> PathBuf {
     let source = format!(
         "local M = {{}}\n\
-         function M.yf_activate() end\n\
-         function M.yf_event() yf_call([==[{request}]==]) end\n\
+         function M.ib_activate() end\n\
+         function M.ib_event() ib_call([==[{request}]==]) end\n\
          return M\n"
     );
     let module = folder.path().join("request.luau");

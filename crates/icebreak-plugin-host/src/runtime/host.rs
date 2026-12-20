@@ -1,16 +1,16 @@
-//! The two host functions a guest may call (`yf_call` and `yf_post`), and
+//! The two host functions a guest may call (`ib_call` and `ib_post`), and
 //! where their requests go.
 //!
 //! Everything a call can reach — storage, the network gate, a timer, a consent
-//! dialog — belongs to the parent. `yf_call` waits for the parent's answer
+//! dialog — belongs to the parent. `ib_call` waits for the parent's answer
 //! when it is one the parent gives at once, up to the deadline of the export
 //! it is in (see `backend::answers`), so a plain read returns its value; a
 //! call whose answer waits on the network, a person or another plugin answers
 //! `HostReturn::Pending` at once and lets the parent answer later, because
 //! waiting for it would hold a worker for as long as a person takes to
-//! decide. `yf_post` asks for nothing back.
+//! decide. `ib_post` asks for nothing back.
 //!
-//! Both take a JSON string of a [`HostCall`], and `yf_call` returns a JSON
+//! Both take a JSON string of a [`HostCall`], and `ib_call` returns a JSON
 //! string of a [`HostReturn`]. The outbox is an unbounded channel, so sending
 //! never blocks; a call that waits for its answer waits on a channel of its
 //! own that the pipe's reader fills, never on a lock the reader or the

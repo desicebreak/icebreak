@@ -195,8 +195,8 @@ impl Backend for LuauBackend {
         if loaded.instance.is_none() {
             return Ok(None);
         }
-        let answer = if loaded.exports.contains("yf_deactivate") {
-            loaded.call::<DeactivatePayload>("yf_deactivate", &[], &self.live)
+        let answer = if loaded.exports.contains("ib_deactivate") {
+            loaded.call::<DeactivatePayload>("ib_deactivate", &[], &self.live)
         } else {
             Ok(None)
         };
@@ -218,11 +218,11 @@ impl Backend for LuauBackend {
             loaded.channel.ticked();
         }
         loaded.ensure(&self.live)?;
-        if !loaded.exports.contains("yf_event") {
+        if !loaded.exports.contains("ib_event") {
             return Ok(());
         }
         loaded
-            .call::<serde_json::Value>("yf_event", &bytes, &self.live)
+            .call::<serde_json::Value>("ib_event", &bytes, &self.live)
             .map(|_| ())
     }
 
@@ -232,11 +232,11 @@ impl Backend for LuauBackend {
         let slot = self.slot(plugin).ok_or_else(|| not_loaded(plugin))?;
         let mut loaded = slot.lock().unwrap_or_else(PoisonError::into_inner);
         loaded.ensure(&self.live)?;
-        if !loaded.exports.contains("yf_hook") {
+        if !loaded.exports.contains("ib_hook") {
             return Ok(HookOutcome::Unchanged);
         }
         Ok(loaded
-            .call_within::<HookOutcome>("yf_hook", &bytes, cap, &self.live)?
+            .call_within::<HookOutcome>("ib_hook", &bytes, cap, &self.live)?
             .unwrap_or(HookOutcome::Unchanged))
     }
 
@@ -249,17 +249,17 @@ impl Backend for LuauBackend {
         let slot = self.slot(plugin).ok_or_else(|| not_loaded(plugin))?;
         let mut loaded = slot.lock().unwrap_or_else(PoisonError::into_inner);
         loaded.ensure(&self.live)?;
-        if !loaded.exports.contains("yf_command") {
+        if !loaded.exports.contains("ib_command") {
             return Err(Fault {
                 kind: FaultKind::BadAnswer,
-                reason: format!("`{plugin}`'s yf_command answered nothing"),
+                reason: format!("`{plugin}`'s ib_command answered nothing"),
             });
         }
         loaded
-            .call::<CommandOutcome>("yf_command", &bytes, &self.live)?
+            .call::<CommandOutcome>("ib_command", &bytes, &self.live)?
             .ok_or_else(|| Fault {
                 kind: FaultKind::BadAnswer,
-                reason: format!("`{plugin}`'s yf_command answered nothing"),
+                reason: format!("`{plugin}`'s ib_command answered nothing"),
             })
     }
 
@@ -300,11 +300,11 @@ impl Backend for LuauBackend {
                 topics: &[],
             })?
         };
-        if !loaded.exports.contains("yf_event") {
+        if !loaded.exports.contains("ib_event") {
             return Ok(());
         }
         loaded
-            .call::<serde_json::Value>("yf_event", &bytes, &self.live)
+            .call::<serde_json::Value>("ib_event", &bytes, &self.live)
             .map(|_| ())
     }
 
@@ -424,7 +424,7 @@ impl Loaded {
             cancel,
         });
 
-        if !self.exports.contains("yf_activate") {
+        if !self.exports.contains("ib_activate") {
             return Ok(());
         }
         let payload = ActivatePayload {
@@ -433,7 +433,7 @@ impl Loaded {
             state: self.state.clone(),
         };
         let bytes = encode(&payload)?;
-        match self.call::<serde_json::Value>("yf_activate", &bytes, live) {
+        match self.call::<serde_json::Value>("ib_activate", &bytes, live) {
             Ok(Some(serde_json::Value::Bool(false))) => {
                 self.drop_instance(live);
                 Err(Fault {
@@ -466,7 +466,7 @@ impl Loaded {
                 };
                 Err(Fault {
                     kind,
-                    reason: format!("yf_activate: {}", fault.reason),
+                    reason: format!("ib_activate: {}", fault.reason),
                 })
             }
         }

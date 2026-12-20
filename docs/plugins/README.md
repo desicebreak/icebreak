@@ -322,9 +322,9 @@ build hears the microphone for a plugin.
 
 The hooks are `message.pre_send`, `message.pre_edit`, `typing.pre_send`,
 `attachment.pre_upload`, and the two the interface asks, `link_open` and
-`switcher_rank`; `message.decorate` draws through `yf_decorate`,
-`identity.decorate` answers through `yf_identity` once per (person, server), and
-`code_block.render` through `yf_code_block` once per block — and a plugin's
+`switcher_rank`; `message.decorate` draws through `ib_decorate`,
+`identity.decorate` answers through `ib_identity` once per (person, server), and
+`code_block.render` through `ib_code_block` once per block — and a plugin's
 colours for a block are kept, though nothing draws them yet.
 `activity.pre_publish` runs before the Discord session publishes the account's
 activities: the session asks a filter the application installs

@@ -8,7 +8,7 @@
 //! folder outside the test's own:
 //!
 //! ```text
-//! set ICEBREAK_PLUGINS=C:\yf-target\debug\icebreak-plugins.exe
+//! set ICEBREAK_PLUGINS=C:\icebreak-target\debug\icebreak-plugins.exe
 //! set ICEBREAK_TEST_DATA_DIR=C:\icebreak-test
 //! cargo test -p icebreak-plugins --test sandbox_check_text -- --ignored --nocapture
 //! ```

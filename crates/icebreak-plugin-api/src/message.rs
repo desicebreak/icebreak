@@ -48,7 +48,7 @@ pub enum FaultKind {
     Deadline,
     /// The module didn't compile or initialize.
     BadModule,
-    /// `yf_activate` failed or ran late.
+    /// `ib_activate` failed or ran late.
     ActivateFailed,
     /// Its answers weren't the shape the ABI says.
     BadAnswer,
@@ -88,7 +88,7 @@ pub enum LogLevel {
 pub struct Activation {
     pub entry: PathBuf,
     pub memory_pages: u32,
-    /// What the plugin's last `yf_deactivate` handed on, when it is being
+    /// What the plugin's last `ib_deactivate` handed on, when it is being
     /// replaced rather than loaded for the first time: the state crosses the
     /// swap, so an update doesn't cost the plugin's memory of where it was.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -96,7 +96,7 @@ pub struct Activation {
     /// Whether the plugin sits in a hook chain (`message.pre_send` and the
     /// rest): its instance is then kept rather than evicted as idle, because a
     /// hook answers inside tens of milliseconds and a fresh instance, its
-    /// `yf_activate` and its reads of its settings would spend them.
+    /// `ib_activate` and its reads of its settings would spend them.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub hooks: bool,
 }
@@ -139,7 +139,7 @@ pub enum ToHelper {
         storage: Option<std::collections::BTreeMap<String, serde_json::Value>>,
     },
     /// Load this plugin's module if the helper hasn't been given it, then call
-    /// `yf_activate`: one request for the whole phase.
+    /// `ib_activate`: one request for the whole phase.
     ///
     /// It is one request and not a `Load` followed by an `Activate` because the
     /// two are one phase. Between them the helper holds a module with no
@@ -152,7 +152,7 @@ pub enum ToHelper {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         load: Option<Activation>,
     },
-    /// Call `yf_deactivate`, which may hand state to the next activation.
+    /// Call `ib_deactivate`, which may hand state to the next activation.
     Deactivate { plugin: PluginId },
     /// Run an instance again with nothing new: an eviction clock's trigger.
     Kick {
@@ -167,7 +167,7 @@ pub enum ToHelper {
         plugin: PluginId,
         events: Vec<EventEnvelope>,
         /// What other plugins published to this one's topics, in the same call:
-        /// a subscriber handles both in one `yf_event`.
+        /// a subscriber handles both in one `ib_event`.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         topics: Vec<TopicEvent>,
     },
@@ -200,7 +200,7 @@ pub enum ToHelper {
         args_base64: String,
     },
     /// Ask a plugin to draw under a message it is on screen for, with
-    /// `yf_decorate`: the answer is a widget tree, or nothing.
+    /// `ib_decorate`: the answer is a widget tree, or nothing.
     ///
     /// It is a request rather than a guest call because the parent doesn't ask
     /// the guest anything: the plugin's instance lives here, and the drawing is
@@ -209,7 +209,7 @@ pub enum ToHelper {
         plugin: PluginId,
         request: DecorateRequest,
     },
-    /// Ask a plugin how one person should look, with `yf_identity`: the answer
+    /// Ask a plugin how one person should look, with `ib_identity`: the answer
     /// is one [`Identity`], or nothing.
     ///
     /// It is one request per (person, server) and not per message: the parent
@@ -219,7 +219,7 @@ pub enum ToHelper {
         plugin: PluginId,
         request: IdentityRequest,
     },
-    /// Ask a plugin to colour one code block on screen, with `yf_code_block`:
+    /// Ask a plugin to colour one code block on screen, with `ib_code_block`:
     /// the answer is spans that spell the block again.
     CodeBlock {
         plugin: PluginId,
@@ -230,7 +230,7 @@ pub enum ToHelper {
         request: DecorateMemberRequest,
     },
     /// Something the person did with what this plugin drew, for its
-    /// `yf_input`: a menu row it added, a widget it drew in a slot, a notice of
+    /// `ib_input`: a menu row it added, a widget it drew in a slot, a notice of
     /// its that was closed.
     ///
     /// There is no answer. A plugin that wants the person to see something says
@@ -252,7 +252,7 @@ pub enum ToHelper {
     Shutdown,
 }
 
-/// What the person did with something a plugin drew, as `yf_input` is given it.
+/// What the person did with something a plugin drew, as `ib_input` is given it.
 ///
 /// The names and values are the interface's own: `slot` is a slot's id, `id` is
 /// a widget's, `target` is what a menu row was clicked on, and `subject` is what
@@ -362,7 +362,7 @@ pub enum InputEvent {
     ColumnClick { entry: String, id: String },
 }
 
-/// What `yf_decorate` may answer: what to draw under a message, a line beside
+/// What `ib_decorate` may answer: what to draw under a message, a line beside
 /// it, styles over words it already says, and whether the message or its media
 /// should be hidden from view.
 ///
@@ -1565,7 +1565,7 @@ pub struct DecorateRequest {
     pub first_of_group: bool,
 }
 
-/// What `yf_member_decorate` is given: someone in the open room's member list,
+/// What `ib_member_decorate` is given: someone in the open room's member list,
 /// with what decides whether a plugin badges them.
 ///
 /// It is one person's place in the list and no more: a plugin that wants the
@@ -1674,11 +1674,11 @@ pub enum FromHelper {
     Call {
         plugin: PluginId,
         /// The guest's own number for this call, which it was told to expect
-        /// the answer under when `yf_call` answered `pending`.
+        /// the answer under when `ib_call` answered `pending`.
         call: u64,
         request: HostCall,
     },
-    /// The instance is up; `state` is what the last `yf_deactivate` handed on.
+    /// The instance is up; `state` is what the last `ib_deactivate` handed on.
     Activated {
         plugin: PluginId,
         state: Option<String>,
@@ -1712,7 +1712,7 @@ pub enum FromHelper {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         fault: Option<Fault>,
     },
-    /// What a plugin drew under a message, as `yf_decorate` answered: a widget
+    /// What a plugin drew under a message, as `ib_decorate` answered: a widget
     /// tree, or nothing when it drew none. The parent checks the tree before
     /// anything shows it.
     Decorated {
@@ -1769,7 +1769,7 @@ pub enum FromHelper {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         sticker_links: Option<serde_json::Value>,
     },
-    /// How a plugin answered about one person, as `yf_identity` returned it, or
+    /// How a plugin answered about one person, as `ib_identity` returned it, or
     /// nothing when it said nothing. The parent checks the answer, and keeps it
     /// under the pair it was asked about.
     Identity {
@@ -1782,7 +1782,7 @@ pub enum FromHelper {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         identity: Option<Identity>,
     },
-    /// What a plugin coloured one code block, as `yf_code_block` answered: the
+    /// What a plugin coloured one code block, as `ib_code_block` answered: the
     /// spans, or nothing when it drew none. The parent checks that they spell
     /// the block before anything shows them.
     CodeBlock {
@@ -1793,7 +1793,7 @@ pub enum FromHelper {
         spans: Option<Vec<crate::code::Span>>,
     },
     /// What a plugin badges a person in the member list with, as
-    /// `yf_member_decorate` answered: unchecked, so the parent checks it.
+    /// `ib_member_decorate` answered: unchecked, so the parent checks it.
     MemberDecorated {
         plugin: PluginId,
         member: String,
@@ -1834,22 +1834,22 @@ pub enum FromHelper {
 /// The guest exports the helper requires, in the order a PDK generates them.
 ///
 /// A guest that doesn't export one gets [`FaultKind::BadModule`] at activation,
-/// so a PDK that forgets `yf_event` fails early and clearly rather than on the
-/// first message. `yf_decorate` is not here: drawing beside a row is the
+/// so a PDK that forgets `ib_event` fails early and clearly rather than on the
+/// first message. `ib_decorate` is not here: drawing beside a row is the
 /// interface half of the API, which doesn't exist yet.
 pub const EXPORTS: [&str; 5] = [
-    "yf_activate",
-    "yf_deactivate",
-    "yf_event",
-    "yf_hook",
-    "yf_command",
+    "ib_activate",
+    "ib_deactivate",
+    "ib_event",
+    "ib_hook",
+    "ib_command",
 ];
 
 /// The host functions a guest imports.
 ///
-/// `yf_call` is a request with an answer; `yf_post` is fire and forget, so a
+/// `ib_call` is a request with an answer; `ib_post` is fire and forget, so a
 /// plugin can log or publish without waiting.
-pub const IMPORTS: [&str; 2] = ["yf_call", "yf_post"];
+pub const IMPORTS: [&str; 2] = ["ib_call", "ib_post"];
 
 #[cfg(test)]
 mod tests {

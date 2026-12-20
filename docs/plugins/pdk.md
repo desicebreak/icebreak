@@ -59,7 +59,7 @@ Four bundled plugins live under [`plugins/`](../../plugins):
   shows a picture from the web; its manifest also renames and moves two menu
   rows and sets `message-gap` and `channel-row-height`.
 - [`pointer-pal`](../../plugins/pointer-pal): an overlay sprite drawn over the
-  window, paced by `yf_input` `overlay_frame` ticks.
+  window, paced by `ib_input` `overlay_frame` ticks.
 - [`socket-echo`](../../plugins/socket-echo): demonstrates `net.socket`
   (`/socket-echo <port>` connects to a local port, says hello, and logs the
   answer after the red first-use dialog).
@@ -67,45 +67,45 @@ Four bundled plugins live under [`plugins/`](../../plugins):
 ## A plugin end to end
 
 A Luau plugin returns a table of exported handler functions. The five required
-exports are `yf_activate`, `yf_deactivate`, `yf_event`, `yf_hook`, and
-`yf_command`; optional UI exports are `yf_input`, `yf_decorate`,
-`yf_member_decorate`, `yf_identity`, and `yf_code_block`.
+exports are `ib_activate`, `ib_deactivate`, `ib_event`, `ib_hook`, and
+`ib_command`; optional UI exports are `ib_input`, `ib_decorate`,
+`ib_member_decorate`, `ib_identity`, and `ib_code_block`.
 
 ```lua
 -- plugin.luau
 local M = {}
 
-function M.yf_activate(_payload)
+function M.ib_activate(_payload)
     -- Called when the instance starts or returns from eviction.
 end
 
-function M.yf_deactivate()
+function M.ib_deactivate()
     -- Optional hand-off state (capped at 256 KiB).
     return nil
 end
 
-function M.yf_event(_batch_json)
+function M.ib_event(_batch_json)
     -- Events, pending host-call results, timers, and published topics.
 end
 
-function M.yf_hook(_request_json)
+function M.ib_hook(_request_json)
     return '"unchanged"'
 end
 
-function M.yf_command(invocation_json)
-    local invocation = yf_json_decode(invocation_json)
+function M.ib_command(invocation_json)
+    local invocation = ib_json_decode(invocation_json)
     local text = invocation.options and invocation.options.text
     if type(text) ~= "string" or text == "" then
-        return yf_json_encode({ failed = "say what to shout" })
+        return ib_json_encode({ failed = "say what to shout" })
     end
-    local reply = yf_json_decode(yf_call(yf_json_encode({
+    local reply = ib_json_decode(ib_call(ib_json_encode({
         method = "messages.send",
         payload = { body = string.upper(text), reply = true },
     })))
     if reply.ok ~= nil then
         return '"none"'
     end
-    return yf_json_encode({ failed = reply.denied or reply.failed or "send failed" })
+    return ib_json_encode({ failed = reply.denied or reply.failed or "send failed" })
 end
 
 return M
@@ -121,10 +121,10 @@ the environment:
 
 | Global | Purpose |
 | --- | --- |
-| `yf_call(request_json)` | Synchronous host call (`{ method, payload }`) returning JSON `HostReturn` (`{ ok }`, `{ pending }`, `{ denied }`, `{ failed }`, or `"unsupported"`) |
-| `yf_post(request_json)` | Fire-and-forget host call (`log.*` or actions whose answer isn't needed) |
-| `yf_json_decode(text)` | Parse JSON using the host's `serde_json` |
-| `yf_json_encode(value)` | Serialize a Luau value to JSON (empty table `{}` serializes as `{}`) |
+| `ib_call(request_json)` | Synchronous host call (`{ method, payload }`) returning JSON `HostReturn` (`{ ok }`, `{ pending }`, `{ denied }`, `{ failed }`, or `"unsupported"`) |
+| `ib_post(request_json)` | Fire-and-forget host call (`log.*` or actions whose answer isn't needed) |
+| `ib_json_decode(text)` | Parse JSON using the host's `serde_json` |
+| `ib_json_encode(value)` | Serialize a Luau value to JSON (empty table `{}` serializes as `{}`) |
 
 `print(...)` is wired to the plugin's own log ring (visible on its Plugins page)
 and never touches the helper's stdout pipe.
@@ -133,26 +133,26 @@ and never touches the helper's stdout pipe.
 
 | Export | Called when | An error means |
 | --- | --- | --- |
-| `yf_activate` | The instance is new, or was evicted and came back | The activation failed: a fault, and the plugin is retried on its next trigger |
-| `yf_deactivate` | The instance is going away | The hand-off is dropped; the instance goes anyway |
-| `yf_event` | A batch of events, finished host calls (`results`), fired `timers`, or `topics` arrives | Logged / faulted depending on error; rest of helper continues |
-| `yf_hook` | Before an outgoing message, edit, typing indicator, upload, link open, switcher rank, notification, toast, voice leave, or activity publish | The message goes as it was: hooks fail open unless `"on_failure": "block"` |
-| `yf_command` | A person typed one of the plugin's commands | Shown to them as the command's failure |
-| `yf_input` | Optional: a menu row, widget button, overlay frame/click, keybind, or sidebar drag/click fired | Logged |
-| `yf_decorate` | Optional: decorates a visible message row | Row draws plain |
-| `yf_member_decorate` | Optional: marks a member list row | Row draws plain |
-| `yf_identity` | Optional: styles a person's name/badge per server | Draws plain |
-| `yf_code_block` | Optional: colours a code block | Draws plain |
+| `ib_activate` | The instance is new, or was evicted and came back | The activation failed: a fault, and the plugin is retried on its next trigger |
+| `ib_deactivate` | The instance is going away | The hand-off is dropped; the instance goes anyway |
+| `ib_event` | A batch of events, finished host calls (`results`), fired `timers`, or `topics` arrives | Logged / faulted depending on error; rest of helper continues |
+| `ib_hook` | Before an outgoing message, edit, typing indicator, upload, link open, switcher rank, notification, toast, voice leave, or activity publish | The message goes as it was: hooks fail open unless `"on_failure": "block"` |
+| `ib_command` | A person typed one of the plugin's commands | Shown to them as the command's failure |
+| `ib_input` | Optional: a menu row, widget button, overlay frame/click, keybind, or sidebar drag/click fired | Logged |
+| `ib_decorate` | Optional: decorates a visible message row | Row draws plain |
+| `ib_member_decorate` | Optional: marks a member list row | Row draws plain |
+| `ib_identity` | Optional: styles a person's name/badge per server | Draws plain |
+| `ib_code_block` | Optional: colours a code block | Draws plain |
 
-`yf_activate` runs once per instance and before anything else, so it is where a
+`ib_activate` runs once per instance and before anything else, so it is where a
 plugin reads its storage, asks for its timers, and checks its settings. A
-handler that answers with data rather than acting, `yf_hook`, has its answer
+handler that answers with data rather than acting, `ib_hook`, has its answer
 checked before it is believed: a `changed` subject replaces the whole subject,
 so a plugin that changes one field copies the rest from what it was given.
 
 ## Host calls
 
-A plugin acts by calling `yf_call(yf_json_encode({ method = "...", payload = ... }))`.
+A plugin acts by calling `ib_call(ib_json_encode({ method = "...", payload = ... }))`.
 Every method group and payload shape is documented in [the ABI](abi.md):
 
 - `storage.get`, `storage.set`, `storage.delete`, `storage.list`, `storage.clear`
@@ -171,18 +171,18 @@ feature-detects before relying on a newer capability.
 ### A call that answers later
 
 Most reads (`settings.get`, `storage.get`, `rooms.get`, `messages.get`) answer
-inline in the same `yf_call`. Calls that wait on the network, a consent dialog,
+inline in the same `ib_call`. Calls that wait on the network, a consent dialog,
 or another plugin (`http.fetch`, `plugin.call`, `settings.on_change`,
 `files.save`, `net.listen`, `net.connect`, and account calls) return
 `{ "pending": { "call": 7 } }` immediately. The worker is released, and when the
-answer arrives, the helper delivers it in the next `yf_event` batch under
+answer arrives, the helper delivers it in the next `ib_event` batch under
 `batch.results`:
 
 ```lua
 local waiting_call = nil
 
-function M.yf_event(batch_json)
-    local batch = yf_json_decode(batch_json)
+function M.ib_event(batch_json)
+    local batch = ib_json_decode(batch_json)
     for _, res in ipairs(batch.results or {}) do
         if res.call == waiting_call then
             waiting_call = nil
@@ -193,7 +193,7 @@ function M.yf_event(batch_json)
     end
     for _, ev in ipairs(batch.events or {}) do
         if ev.kind == "message_create" and ev.room == "room-1" then
-            local ans = yf_json_decode(yf_call(yf_json_encode({
+            local ans = ib_json_decode(ib_call(ib_json_encode({
                 method = "http.fetch",
                 payload = { method = "GET", url = "https://api.example.com/now" },
             })))
@@ -214,12 +214,12 @@ memory budget is full. Nothing tells a plugin it is about to go.
 Three things follow, and they shape a plugin more than the API does:
 
 - **Module locals are a cache.** Anything that must survive across calls goes in
-  `storage`, and a plugin reads it back in `yf_activate`, which is the only
+  `storage`, and a plugin reads it back in `ib_activate`, which is the only
   notice it gets that it was evicted.
-- **`yf_deactivate` is a convenience, not a lifeline.** Its answer is handed to
-  the next `yf_activate`, and it is capped at 256 KiB, which is far below what
+- **`ib_deactivate` is a convenience, not a lifeline.** Its answer is handed to
+  the next `ib_activate`, and it is capped at 256 KiB, which is far below what
   storage holds. An eviction after a fault or deadline never runs
-  `yf_deactivate`.
+  `ib_deactivate`.
 - **Timers and requests keep an instance alive.** A plugin holding a timer or a
   request in flight isn't idle and isn't evicted under it. The timer belongs to
   the helper rather than the instance, so a repeating one survives eviction and

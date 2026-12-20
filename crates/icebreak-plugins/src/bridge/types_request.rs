@@ -46,7 +46,7 @@ pub(super) enum Request {
         plugin: PluginId,
         request: icebreak_plugin_api::message::DecorateMemberRequest,
     },
-    /// Something the person did with what a plugin drew, for its `yf_input`.
+    /// Something the person did with what a plugin drew, for its `ib_input`.
     ///
     /// Nothing comes back: a plugin that wants to be seen says so with a host
     /// call or by drawing again, and the interface has already changed.

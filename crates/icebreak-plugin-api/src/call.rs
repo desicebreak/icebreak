@@ -1,7 +1,7 @@
 //! Calls a guest makes to Icebreak, and the answers it gets.
 //!
-//! The guest has one host function, `yf_call`, and one fire-and-forget
-//! `yf_post`; the method is a name inside the payload. A method this build
+//! The guest has one host function, `ib_call`, and one fire-and-forget
+//! `ib_post`; the method is a name inside the payload. A method this build
 //! doesn't know answers [`HostReturn::Unsupported`], so a plugin can feature-
 //! detect instead of failing to link, and adding a method never changes the
 //! ABI.
@@ -983,7 +983,7 @@ pub struct PluginPublish {
 }
 
 /// `plugin.subscribe`: start or stop hearing a topic, as a topic event in the
-/// next `yf_event` batch.
+/// next `ib_event` batch.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PluginSubscribe {
     pub topic: String,

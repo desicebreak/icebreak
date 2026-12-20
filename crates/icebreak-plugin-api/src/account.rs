@@ -762,7 +762,7 @@ pub struct SpotifyNow {
 
 /// A keybind action a manifest names: what the person binds a key to in
 /// Settings → Keybinds, where it shows as "<plugin>: <label>". The plugin is
-/// told the `action` ran, through `yf_input`, and nothing about the key.
+/// told the `action` ran, through `ib_input`, and nothing about the key.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct KeybindDecl {

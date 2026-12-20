@@ -2,7 +2,7 @@ use super::*;
 
 impl Session {
     /// Hands a plugin what the person did with something it drew, with
-    /// `yf_input`: a menu row it added, a widget it drew, a notice of its that
+    /// `ib_input`: a menu row it added, a widget it drew, a notice of its that
     /// was closed.
     ///
     /// Nothing answers this, so it goes the way a timer's tick goes: with no id

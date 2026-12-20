@@ -313,7 +313,7 @@ impl Powerful {
             return Ok(token);
         }
         let token = format!(
-            "yf_{}{}",
+            "ib_{}{}",
             uuid::Uuid::new_v4().simple(),
             uuid::Uuid::new_v4().simple()
         );

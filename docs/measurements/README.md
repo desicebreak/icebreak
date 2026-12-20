@@ -330,7 +330,7 @@ adding only if JSON is over a fifth of a hook's time. It isn't:
 | The JSON in it | 2.0–2.8 µs | |
 
 Measured on 11 November 2026 on the same PC, with a `fast` build of the helper
-and `testing/plugins/echo.wasm`, whose `yf_hook` answers `"unchanged"`: 200
+and `testing/plugins/echo.wasm`, whose `ib_hook` answers `"unchanged"`: 200
 sequential hook exchanges, each waited for, from the frame leaving the parent to
 `HookDone` arriving; and 200 encode-and-decode pairs of the same two messages,
 a `ToHelper::Hook` and a `FromHelper::HookDone`, in the helper's own test
@@ -366,9 +366,9 @@ taken on: compare these numbers with each other, not with those.
 
 The memory section is the request a module makes before a line of its code
 runs, and it is exactly what the page limit governs. The ABI-shaped Go module
-here is 74 lines, most of them comments: five exports (`yf_activate`,
-`yf_deactivate`, `yf_event`,
-`yf_command`, `yf_hook`, each `func() int32`) and five imports from
+here is 74 lines, most of them comments: five exports (`ib_activate`,
+`ib_deactivate`, `ib_event`,
+`ib_command`, `ib_hook`, each `func() int32`) and five imports from
 `extism:host/env` (`input_length`, `input_load_u8`, `alloc`, `store_u8`,
 `output_set`), which is the whole of what the Extism guest ABI needs to read an
 input and set an answer.
@@ -466,7 +466,7 @@ itself rather than trapping somewhere unexplained:
 | --- | --- |
 | ABI shape, input read per event, default `GOGC` | `out_of_memory` on event 2,891 |
 | ABI shape + 1 MiB slice and map, default `GOGC` | `out_of_memory` on event 1,379 |
-| ABI shape, `SetGCPercent(10)` + `SetMemoryLimit(3 MiB)` in `yf_activate` | ran all 10,000, 11.41 → 13.16 MiB |
+| ABI shape, `SetGCPercent(10)` + `SetMemoryLimit(3 MiB)` in `ib_activate` | ran all 10,000, 11.41 → 13.16 MiB |
 | ABI shape + slice and map, the same two calls | ran all 10,000, 11.41 → 14.38 MiB |
 | The five exports only, no imports (nothing allocated per event) | ran all 10,000, 9.61 → 9.68 MiB |
 
@@ -475,7 +475,7 @@ The two rows that matter are the first and the last: a plugin that allocates
 sits at 9.68 MiB the whole way. So the runtime's knobs do work under `wasip1` —
 choosing them by hand takes the default from "doesn't fit half the default page
 limit" to "fits 4 MiB with 1 MiB of data besides" — but what is being fixed is
-Go's own garbage, not a plugin's data, and the fix is two calls in `yf_activate`
+Go's own garbage, not a plugin's data, and the fix is two calls in `ib_activate`
 that nothing in the ABI asks for.
 
 <details>
@@ -657,8 +657,8 @@ they answer different questions:
   same one the Go rows used). This is what `DEFAULT_MEMORY_PAGES` governs.
 * **What a live instance costs** — `/tmp/tinygo-measure/rss.py`, a wasmtime
   host that provides the five Extism imports and stubs everything else, then
-  reads `VmRSS` at instantiate, at `_initialize`, and after `yf_activate` and
-  one `yf_event`. The helper is the real harness, and its own rest is measured
+  reads `VmRSS` at instantiate, at `_initialize`, and after `ib_activate` and
+  one `ib_event`. The helper is the real harness, and its own rest is measured
   above; this one is smaller, so compare the columns between modules and the
   bars against `instantiate + init + run`, not against the helper's absolute
   numbers. Instantiation alone is 552–628 KiB for the host's own bookkeeping,
@@ -675,7 +675,7 @@ they answer different questions:
 | C, the ABI shape alone, `-O2` / `-Oz` | **0.7 KiB** | 2 pages, 128 KiB | 2 pages | ~0.7 MiB | under all three |
 | Zig PDK, `examples/shout` (0.17.1, `ReleaseSmall`) | 56.4 KiB | 17 pages, 1,088 KiB | 19 pages | ~0.64 MiB | under all three |
 | Zig, the ABI shape alone, `ReleaseSmall` | **0.4 KiB** | 17 pages | 17 pages | ~0.7 MiB | under all three |
-| Javy 9.1.0, reads its input and answers | 1,328.1 KiB | 22 pages, 1,408 KiB | 22 pages | ~0.6 MiB (no `yf_*` export to call) | over on size, 2.6× |
+| Javy 9.1.0, reads its input and answers | 1,328.1 KiB | 22 pages, 1,408 KiB | 22 pages | ~0.6 MiB (no `ib_*` export to call) | over on size, 2.6× |
 | Extism JS PDK 1.6.1 (`extism-js`, QuickJS-ng + Wizer) | 2,425.9 KiB | 38 pages, 2,432 KiB | **100 pages, 6,400 KiB** | **~5.9 MiB** | over on size (4.7×), memory (1.6×) and resident (1.5×) |
 | quickjs-ng 0.18.0 reactor — the engine floor, not a PDK | 1,523.6 KiB | 34 pages | — | — | over on size alone |
 | .NET 8, `WasmSingleFileBundle`, Mono interpreter | **24,567.4 KiB** | **800 pages, 51,200 KiB** | — | — | refused: 3.0× `MAX_WASM_BYTES`, 3.1× `DEFAULT_MEMORY_PAGES` |
@@ -726,7 +726,7 @@ snapshot — is 2,425.9 KiB, 4.7× the size bar; it asks 38 pages at load and
 **grows to 100 pages (6.4 MiB) on the first event**, 1.6× the steady-state bar;
 and that event costs 5.4 MiB of resident memory, 1.5× the resident bar. Javy is
 cheaper on disk and memory (1,328 KiB, 22 pages) but cannot serve this ABI
-without `-C wit`, which renames the exports to kebab case (`yf-activate`), so
+without `-C wit`, which renames the exports to kebab case (`ib-activate`), so
 it would need a different ABI rather than a PDK; and the `quickjs-emscripten`
 module that looks cheapest at 491.3 KiB is not a floor at all — it *imports* its
 memory and asks the host for 256 pages, the entire default budget, with a 2 GiB
@@ -813,7 +813,7 @@ All four standalone host binaries were built with Icebreak's `[profile.release]`
 `mallopt(M_MMAP_THRESHOLD, 128 KiB)` + `malloc_trim(0)` (`RAYON_NUM_THREADS=2`).
 Every guest implemented the exact same six workloads: no-op hook, 20-word
 filter + Spotify link rewrite hook, 1 KiB `message_create` event parser, 10×
-`yf_call` host round trips, 20 ms 48 kHz mono audio biquad + soft-clipper
+`ib_call` host round trips, 20 ms 48 kHz mono audio biquad + soft-clipper
 (960 `f32` samples), and 128×128 RGBA alpha blend, plus a 4 MiB spike test,
 25 ms infinite-loop cancellation, and 16 MiB OOM enforcement.
 
@@ -857,7 +857,7 @@ failing because `"runtime": "stub"` never frees memory) and brought `as-gc`
 | Chat hook — clean filter (3,000 iters) | 2.42 native / 3.33 JSON | **2.02** native / 2.82 JSON | 7.19 | 21.15 (57.61 shipped) |
 | Chat hook — Spotify rewrite (3,000 iters) | 2.97 native / 4.52 JSON | **2.62** native / 3.71 JSON | 7.11 | 27.26 (41.51 shipped) |
 | 1 KiB `message_create` event (2,000 iters) | 2.32 native / 3.09 JSON | **2.30** native / 3.10 JSON | 5.94 | 43.92 (331.59 shipped) |
-| 10× `yf_call` host crossings (1,000 iters) | 2.74 JSON / 5.10 native | **2.60** JSON / 4.94 native | 19.49 | 28.46 |
+| 10× `ib_call` host crossings (1,000 iters) | 2.74 JSON / 5.10 native | **2.60** JSON / 4.94 native | 19.49 | 28.46 |
 | Audio DSP 20 ms frame (960 `f32`, 2,000 µs cap) | 47.87 (42× under cap) | **4.90** (5.5× vs Rust) | 26.99 | 18.20 |
 | 128×128 RGBA alpha blend (200 iters) | 2,476.3 | 294.7 | 538.3 | **165.2** |
 | 25 ms infinite-loop cancel | 25.23 ms (`set_interrupt`) | 25.27 ms | 25.34 ms | 25.20 ms |

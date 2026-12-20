@@ -38,7 +38,7 @@ impl Session {
             Some(Activation {
                 entry: module.path,
                 memory_pages: module.memory_pages,
-                // What its last `yf_deactivate` handed on: the module may be a
+                // What its last `ib_deactivate` handed on: the module may be a
                 // new version, and the state is what crosses that change.
                 state: self.handoff.remove(plugin).flatten(),
                 hooks: in_a_hook_chain(shared, plugin),

@@ -146,7 +146,7 @@ pub(super) struct Session {
     pub(super) dialog_dismissed: BTreeMap<PluginId, VecDeque<Instant>>,
     /// Commands that arrived before the hello was answered.
     pub(super) queued: VecDeque<Request>,
-    /// What a plugin's last `yf_deactivate` handed on, waiting for the swap that
+    /// What a plugin's last `ib_deactivate` handed on, waiting for the swap that
     /// will load its replacement: the state crosses the version change, so an
     /// update doesn't cost the plugin its memory of where it was.
     pub(super) handoff: BTreeMap<PluginId, Option<String>>,
@@ -218,7 +218,7 @@ pub(super) enum Purpose {
     Invocation {
         /// The plugin that made the call.
         caller: PluginId,
-        /// The number its `yf_call` answered `pending` with.
+        /// The number its `ib_call` answered `pending` with.
         call: u64,
         /// The export, for the sentence a timeout writes.
         function: String,

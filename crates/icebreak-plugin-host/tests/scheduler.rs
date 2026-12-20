@@ -246,7 +246,7 @@ fn a_call_that_runs_late_is_cancelled_and_faulted() {
 }
 
 /// Limitless Screenshare on test12, Windows: Go live faulted it with
-/// "yf_input: timeout". Its input waited on `voice.go_live`, Icebreak answered
+/// "ib_input: timeout". Its input waited on `voice.go_live`, Icebreak answered
 /// late, and the wait woke on Windows' timer tick after the input's 250 ms
 /// deadline; the watchdog cancelled a guest that had only waited.
 ///
@@ -271,7 +271,7 @@ fn a_guest_held_past_its_deadline_by_a_host_call_is_not_faulted() {
             subject: String::new(),
         },
     });
-    harness.wait_log("invoke:com.example.a:yf_input");
+    harness.wait_log("invoke:com.example.a:ib_input");
     harness.held_by_host(Duration::ZERO);
     // Queued behind the input in the plugin's own mailbox, so its answer
     // comes once the input is done.
@@ -426,8 +426,8 @@ fn a_plugin_is_asked_how_a_person_looks_through_its_own_export() {
     });
 
     // The question reaches the plugin's own export, not a host call: only the
-    // helper holds the instance, so `yf_identity` is the answer.
-    harness.wait_log("invoke:com.example.a:yf_identity");
+    // helper holds the instance, so `ib_identity` is the answer.
+    harness.wait_log("invoke:com.example.a:ib_identity");
     let reports = harness.wait_until(|reports| {
         reports
             .iter()
@@ -797,7 +797,7 @@ fn deactivation_releases_the_old_instances_waits() {
 }
 
 /// Answers that arrive while the plugin is busy go to the guest together, in
-/// one `yf_event`, rather than one guest call each.
+/// one `ib_event`, rather than one guest call each.
 #[test]
 fn answers_queued_while_the_plugin_is_busy_arrive_in_one_call() {
     let harness = Harness::new(config(1));
@@ -2080,7 +2080,7 @@ struct FakeLog {
     /// How long each call takes, to run past a deadline.
     sleep: Mutex<Duration>,
     /// How long each call is held by a host call it waits on, before its own
-    /// `sleep`: what a guest's `yf_call` does while Icebreak is slow to answer.
+    /// `sleep`: what a guest's `ib_call` does while Icebreak is slow to answer.
     held: Mutex<Duration>,
     /// Where the runtime would report a guest's waits; the scheduler installs
     /// it, and a test writes through it the way a guest's host call does.
@@ -2373,7 +2373,7 @@ fn what_a_person_clicked_reaches_the_plugin_that_drew_it() {
 
     // The export is the plugin's own, like a decoration's: only the helper has
     // the instance. Nothing is answered, so this is the whole of it.
-    harness.wait_log("invoke:com.example.a:yf_input");
+    harness.wait_log("invoke:com.example.a:ib_input");
 }
 
 #[test]
@@ -2404,7 +2404,7 @@ fn a_plugin_that_didnt_write_yf_input_is_not_called_for_one() {
     });
     harness.wait_log("activate:com.example.a");
     assert!(
-        !harness.saw_log("invoke:com.example.a:yf_input"),
+        !harness.saw_log("invoke:com.example.a:ib_input"),
         "a plugin without the export is not called: {:?}",
         harness.log()
     );
@@ -2414,9 +2414,9 @@ fn a_plugin_that_didnt_write_yf_input_is_not_called_for_one() {
 fn plugin_call_refuses_the_exports_the_host_drives() {
     use icebreak_plugin_host::scheduler::callable;
     for function in [
-        "yf_event",
-        "yf_activate",
-        "yf_deactivate",
+        "ib_event",
+        "ib_activate",
+        "ib_deactivate",
         "_start",
         "_initialize",
         "",

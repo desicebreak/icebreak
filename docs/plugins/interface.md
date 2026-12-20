@@ -218,7 +218,7 @@ application, and a change applies where Icebreak already builds that part:
   the row's target and its action. No `Effect` carries it back: `plugin_input`
   in [`application.rs`](../../crates/icebreak-core/src/application.rs) hands it
   to `PluginState::deliver`, which sends `Request::Input` down the pipe, and
-  the helper activates the plugin if it was evicted, then calls `yf_input`
+  the helper activates the plugin if it was evicted, then calls `ib_input`
   with it ([the ABI](abi.md)). Nothing answers, so nothing waits on it: a
   plugin that wants to be seen draws again or calls a host method.
 - **Parts.** [`ui.rs`](../../crates/icebreak-plugins/src/ui.rs) names the parts
@@ -469,7 +469,7 @@ activation:
 ```
 
 When a row comes on screen, the parent asks the plugin for that row with
-`yf_decorate`, naming its author by id (`author`, the person id every other
+`ib_decorate`, naming its author by id (`author`, the person id every other
 surface sends) and by the name the row shows (`author_name`), with its text as
 the row shows it (`body`) and as Discord holds it (`body_raw`), with the row
 above it (`previous_message`, `previous_author`, empty for the first row kept or
@@ -562,7 +562,7 @@ and needs `people.read`:
   "permissions": { "capabilities": ["people.read"] } }
 ```
 
-The parent asks with `yf_identity` **once per (person, server)** and not once
+The parent asks with `ib_identity` **once per (person, server)** and not once
 per message, because a channel shows one author twenty times and a member list
 shows a hundred people. What comes back is a description of a person: a display
 name, a name colour, an avatar, a banner, a decoration, a pronouns line,
@@ -642,7 +642,7 @@ beside a name in a list it already shows.
 { "activation": { "on": ["member.decorate"] } }
 ```
 
-The parent asks with `yf_member_decorate` for the rows the list is showing as it
+The parent asks with `ib_member_decorate` for the rows the list is showing as it
 scrolls, one person at a time, and what comes back is a few characters and a
 tone — a mark rather than a tree, with the author badge's `look` and `icon`
 (an icon alone needs no text). [`plugins/slots.rs`](../../crates/icebreak-plugins/src/slots.rs)
@@ -823,7 +823,7 @@ The merge is one pass over the messages already in memory, and nothing at all
 while no plugin declares the capability. A plugin stores what a message said from
 the `message_delete` event it is already sent, and draws it as a decoration.
 
-A plugin that declares `messages.filter` may answer a `yf_decorate` question with
+A plugin that declares `messages.filter` may answer a `ib_decorate` question with
 `hide` or `hide_media`, which keeps the row, or its pictures and files, out of
 view. `Slots::hidden(message)` says what is hidden for one message across every
 plugin that asked: a row any of them hides is hidden.
@@ -850,7 +850,7 @@ A plugin that colours code blocks declares `code` in its activation, and needs
   "permissions": { "capabilities": ["messages.read"] } }
 ```
 
-The parent asks with `yf_code_block` for **one block at a time**, named by the
+The parent asks with `ib_code_block` for **one block at a time**, named by the
 hash of its content and language, and only for the blocks of the messages on
 screen. That is what "on-screen blocks only" means here: the same action that
 reports the visible rows is the one that reads their markdown for fences
@@ -1290,7 +1290,7 @@ a colour; nothing for a button) and its subject: the message a widget is drawn
 on or a message menu's row is about, the person of a person menu or a profile,
 the call's channel for a voice panel or call button, or the open conversation. Closing a notice, a toast or a dialog sends
 `Input::Dismissed`, which takes it away at once and then reaches the plugin.
-Both go to `yf_input` the way a menu row's choice does, and neither comes back.
+Both go to `ib_input` the way a menu row's choice does, and neither comes back.
 
 ## The overlay
 
@@ -1307,7 +1307,7 @@ asked for, up to 60.
       "width": 32, "height": 32 } ] }
 ```
 
-Each frame comes to `yf_input` as `{ "kind": "overlay_frame", "at_ms": …,
+Each frame comes to `ib_input` as `{ "kind": "overlay_frame", "at_ms": …,
 "pointer": [x, y], "width": …, "height": … }`, the pointer left out while it is
 outside the window, and the plugin answers it with its next `overlay.set`. A
 frame isn't sent while the one before is unanswered (for a second at most), so

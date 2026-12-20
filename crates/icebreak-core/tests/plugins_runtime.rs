@@ -108,7 +108,7 @@ fn a_message_reaches_an_installed_plugin_and_disabling_it_ends_the_helper() {
     state.shutdown();
 }
 
-/// A plugin that traps in `yf_activate` is **faulted**, not suspended: it stays
+/// A plugin that traps in `ib_activate` is **faulted**, not suspended: it stays
 /// on and the runtime tries it again on its next trigger, and both halves of the
 /// page say why — the row carries the runtime's own sentence and the line it
 /// logged is the same sentence. Calling this "suspended" was wrong and told a
@@ -163,7 +163,7 @@ fn a_plugin_that_traps_says_why_in_its_status_and_its_log() {
 
 /// A plugin that draws under messages is asked about the rows on screen, and
 /// one that draws nothing leaves the row plain: `echo.luau` exports
-/// `yf_decorate` and answers nothing, which is the "no decoration" answer.
+/// `ib_decorate` and answers nothing, which is the "no decoration" answer.
 #[test]
 fn a_decorator_is_asked_and_drawing_nothing_leaves_the_row_plain() {
     let _environment = helper();
@@ -768,7 +768,7 @@ fn a_filter_rewrites_the_text_a_send_goes_out_with() {
     state.shutdown();
 }
 
-/// M4's other exit criterion: a plugin that never returns from `yf_hook` can't
+/// M4's other exit criterion: a plugin that never returns from `ib_hook` can't
 /// delay a send by more than the chain's 100 ms, and the message goes out as it
 /// was written.
 ///
@@ -806,7 +806,7 @@ fn a_plugin_that_hangs_in_a_hook_costs_the_chain_s_budget_and_not_the_send() {
 
 /// A plugin that only subscribes to messages, and hand it one.
 ///
-/// `bad_answer.luau` is the fixture whose `yf_event` returns nothing, which is
+/// `bad_answer.luau` is the fixture whose `ib_event` returns nothing, which is
 /// what the ABI says an event call answers; `bad_answer` misbehaves in its
 /// hook, which this test never runs.
 fn manifest() -> String {

@@ -80,12 +80,12 @@ fn slack(budget: Duration) -> Duration {
     budget * factor
 }
 
-/// How long one plugin's `yf_decorate` may run. A row is on screen and its
+/// How long one plugin's `ib_decorate` may run. A row is on screen and its
 /// decoration is a nicety: it gets the plan's 16 ms, and a plugin that misses
 /// it leaves the row plain until it is asked again.
 const DECORATE_BUDGET: Duration = Duration::from_millis(16);
 
-/// How long a plugin's `yf_input` may run.
+/// How long a plugin's `ib_input` may run.
 ///
 /// The person already clicked, so nothing waits on the answer; what this bounds
 /// is how long one stuck instance blocks the lane it is in. A quarter of a
@@ -97,23 +97,23 @@ const DECORATE_BUDGET: Duration = Duration::from_millis(16);
 /// never faults the plugin for Icebreak's lateness.
 const INPUT_BUDGET: Duration = Duration::from_millis(250);
 
-/// How long one plugin's `yf_identity` may run. The answer is kept and used by
+/// How long one plugin's `ib_identity` may run. The answer is kept and used by
 /// every surface that shows that person, so it is asked once and not per row;
 /// it still runs in the background lane, and the person is drawn as Icebreak
 /// already knows them until it comes.
 const IDENTITY_BUDGET: Duration = Duration::from_millis(16);
 
-/// How long one plugin's `yf_code_block` may run. A block is on screen and its
+/// How long one plugin's `ib_code_block` may run. A block is on screen and its
 /// colours are a nicety, like a decoration's: it gets the plan's 16 ms, and a
 /// block that misses it is drawn plain, which is what it looked like anyway.
 const CODE_BLOCK_BUDGET: Duration = Duration::from_millis(16);
 
-/// How long `yf_deactivate` may take. Its answer is a convenience handed to the
+/// How long `ib_deactivate` may take. Its answer is a convenience handed to the
 /// next activation, so it gets long enough to write that and no longer: an
 /// instance going away must not hold the helper.
 const DEACTIVATE_BUDGET: Duration = Duration::from_millis(100);
 
-/// How long instantiating a module and its `yf_activate` may take, and how long
+/// How long instantiating a module and its `ib_activate` may take, and how long
 /// compiling one may take: both are slow on a cold cache and neither is a
 /// plugin misbehaving.
 const START_BUDGET: Duration = Duration::from_secs(2);
@@ -192,7 +192,7 @@ pub enum Message {
     /// Drop a module and its instance, keeping nothing.
     Unload { plugin: PluginId },
     /// Load the module first when `load` is there, then instantiate and call
-    /// `yf_activate`; answered with [`FromHelper::Activated`].
+    /// `ib_activate`; answered with [`FromHelper::Activated`].
     ///
     /// The two jobs are queued back to back in the plugin's own mailbox, so its
     /// module is loaded and its instance started as one step of the phase, while
@@ -202,7 +202,7 @@ pub enum Message {
         plugin: PluginId,
         load: Option<LoadSpec>,
     },
-    /// Call `yf_deactivate`; answered with [`FromHelper::Deactivated`].
+    /// Call `ib_deactivate`; answered with [`FromHelper::Deactivated`].
     Deactivate { id: u64, plugin: PluginId },
     /// Run the instance again with nothing new: a repeat timer's trigger.
     /// Nothing answers it, because the clock that sent it isn't waiting.
@@ -243,7 +243,7 @@ pub enum Message {
         args_base64: String,
     },
     /// What a plugin draws under a message, answered with
-    /// [`FromHelper::Decorated`]: `yf_decorate`'s export, with the row.
+    /// [`FromHelper::Decorated`]: `ib_decorate`'s export, with the row.
     Decorate {
         id: u64,
         plugin: PluginId,
@@ -251,14 +251,14 @@ pub enum Message {
         request: icebreak_plugin_api::message::DecorateRequest,
     },
     /// How a plugin says one person looks, answered with
-    /// [`FromHelper::Identity`]: `yf_identity`'s export, with the pair.
+    /// [`FromHelper::Identity`]: `ib_identity`'s export, with the pair.
     Identity {
         id: u64,
         plugin: PluginId,
         request: icebreak_plugin_api::identity::IdentityRequest,
     },
     /// What a plugin makes of one code block, answered with
-    /// [`FromHelper::CodeBlock`]: `yf_code_block`'s export, with the block.
+    /// [`FromHelper::CodeBlock`]: `ib_code_block`'s export, with the block.
     CodeBlock {
         id: u64,
         plugin: PluginId,
@@ -797,7 +797,7 @@ impl<B: Backend + 'static> Shared<B> {
                 };
                 let result = CallResult { call, answer };
                 // Answers that arrive while the plugin is busy ride together:
-                // one `yf_event` carries them all, rather than one guest call
+                // one `ib_event` carries them all, rather than one guest call
                 // each. Only an answer at the back of the lane is joined, so
                 // nothing queued between two answers is overtaken.
                 let joined = state.slots[slot]
@@ -931,7 +931,7 @@ impl<B: Backend + 'static> Shared<B> {
         }
     }
 
-    /// Runs a plugin's `yf_input`: what the person did with something it drew.
+    /// Runs a plugin's `ib_input`: what the person did with something it drew.
     ///
     /// Nothing is answered, so nothing is waited for. A plugin that doesn't
     /// write the export is skipped rather than called: the call would answer a
@@ -943,14 +943,14 @@ impl<B: Backend + 'static> Shared<B> {
         if self.ensure_active(slot).is_none() {
             return;
         }
-        if !self.backend.has_export(&plugin, "yf_input") {
+        if !self.backend.has_export(&plugin, "ib_input") {
             return;
         }
         let Ok(bytes) = serde_json::to_vec(input) else {
             return;
         };
         let (result, late) = self.call(&[slot], slack(INPUT_BUDGET), |backend| {
-            backend.invoke(&plugin, "yf_input", &bytes)
+            backend.invoke(&plugin, "ib_input", &bytes)
         });
         match result {
             Ok(_) if late => self.discard(
@@ -983,7 +983,7 @@ impl<B: Backend + 'static> Shared<B> {
         self.check_empty();
     }
 
-    /// Instantiates and calls `yf_activate`, answering the parent's request.
+    /// Instantiates and calls `ib_activate`, answering the parent's request.
     fn activate(&self, slot: usize, id: u64) {
         // Before anything else: a parent that asks for an activation is a person
         // turning the plugin on again, and that is the one thing that lifts a
@@ -1022,7 +1022,7 @@ impl<B: Backend + 'static> Shared<B> {
         }
     }
 
-    /// Calls `yf_deactivate` and drops the instance, keeping its hand-off.
+    /// Calls `ib_deactivate` and drops the instance, keeping its hand-off.
     fn deactivate(&self, slot: usize, id: u64) {
         let plugin = self.id(slot);
         let live = self.is_live(slot);
@@ -1312,7 +1312,7 @@ impl<B: Backend + 'static> Shared<B> {
         }
         // An optional export: a plugin that doesn't write it answers nothing,
         // rather than trapping and taking a strike for not listening.
-        if !self.backend.has_export(&plugin, "yf_decorate") {
+        if !self.backend.has_export(&plugin, "ib_decorate") {
             let _ = self.reply(task.id, &nothing());
             return;
         }
@@ -1321,7 +1321,7 @@ impl<B: Backend + 'static> Shared<B> {
             return;
         };
         let (result, late) = self.call(&[slot], slack(DECORATE_BUDGET), |backend| {
-            backend.invoke(&plugin, "yf_decorate", &bytes)
+            backend.invoke(&plugin, "ib_decorate", &bytes)
         });
         let decoration = match &result {
             // An export that answered nothing, or answered `null`, draws
@@ -1391,7 +1391,7 @@ impl<B: Backend + 'static> Shared<B> {
         }
         // An optional export: a plugin that doesn't write it answers nothing,
         // rather than trapping and taking a strike for not listening.
-        if !self.backend.has_export(&plugin, "yf_identity") {
+        if !self.backend.has_export(&plugin, "ib_identity") {
             let _ = self.reply(task.id, &nothing());
             return;
         }
@@ -1400,7 +1400,7 @@ impl<B: Backend + 'static> Shared<B> {
             return;
         };
         let (result, late) = self.call(&[slot], slack(IDENTITY_BUDGET), |backend| {
-            backend.invoke(&plugin, "yf_identity", &bytes)
+            backend.invoke(&plugin, "ib_identity", &bytes)
         });
         let identity = match &result {
             // An export that said nothing, or answered `null`, changes nothing:
@@ -1446,7 +1446,7 @@ impl<B: Backend + 'static> Shared<B> {
         }
         // An optional export: a plugin that doesn't write it answers nothing,
         // rather than trapping and taking a strike for not listening.
-        if !self.backend.has_export(&plugin, "yf_code_block") {
+        if !self.backend.has_export(&plugin, "ib_code_block") {
             let _ = self.reply(task.id, &nothing());
             return;
         }
@@ -1455,7 +1455,7 @@ impl<B: Backend + 'static> Shared<B> {
             return;
         };
         let (result, late) = self.call(&[slot], slack(CODE_BLOCK_BUDGET), |backend| {
-            backend.invoke(&plugin, "yf_code_block", &bytes)
+            backend.invoke(&plugin, "ib_code_block", &bytes)
         });
         let spans = match &result {
             // An export that answered nothing, or answered `null`, colours
@@ -1497,7 +1497,7 @@ impl<B: Backend + 'static> Shared<B> {
         }
         // An optional export: a plugin that doesn't write it answers nothing,
         // rather than trapping and taking a strike for not listening.
-        if !self.backend.has_export(&plugin, "yf_member_decorate") {
+        if !self.backend.has_export(&plugin, "ib_member_decorate") {
             let _ = self.reply(task.id, &nothing());
             return;
         }
@@ -1506,7 +1506,7 @@ impl<B: Backend + 'static> Shared<B> {
             return;
         };
         let (result, late) = self.call(&[slot], slack(DECORATE_BUDGET), |backend| {
-            backend.invoke(&plugin, "yf_member_decorate", &bytes)
+            backend.invoke(&plugin, "ib_member_decorate", &bytes)
         });
         let badge = match &result {
             // An export that answered nothing draws no badge, which is what a
@@ -1537,8 +1537,8 @@ impl<B: Backend + 'static> Shared<B> {
     fn invoke(&self, task: &Task, function: &str, args_base64: &str) {
         let slot = task.owner();
         // The ABI's own exports are the host's to call. A dependent calling
-        // `yf_event` could hand the callee forged host answers, and one
-        // calling `yf_activate` or `_start` could run its setup again.
+        // `ib_event` could hand the callee forged host answers, and one
+        // calling `ib_activate` or `_start` could run its setup again.
         if !callable(function) {
             let _ = self.reply(
                 task.id,
@@ -1634,7 +1634,7 @@ impl<B: Backend + 'static> Shared<B> {
     // Instances, admissions and evictions.
 
     /// Instantiates the plugin if it isn't up; `Some(state)` is the hand-off the
-    /// last `yf_deactivate` left, and `None` means it can't be run.
+    /// last `ib_deactivate` left, and `None` means it can't be run.
     fn ensure_active(&self, slot: usize) -> Option<Option<String>> {
         let (plugin, suspended, live, loaded) = {
             let state = lock(&self.state);
@@ -2894,5 +2894,5 @@ impl State {
 /// Whether one plugin may call `function` on another through `plugin.call`:
 /// anything but the exports the host drives and the module's start-up code.
 pub fn callable(function: &str) -> bool {
-    !(function.is_empty() || function.starts_with("yf_") || function.starts_with('_'))
+    !(function.is_empty() || function.starts_with("ib_") || function.starts_with('_'))
 }
