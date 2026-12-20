@@ -104,10 +104,18 @@ DeepFilterNet; see [Microphone](#microphone)), then Icebreak's voice connection
 for Opus and DAVE. Feed the speaker mix to the processing module's reverse
 stream so echo cancellation has its reference.
 
-Opus comes from the libopus inside Icebreak's libwebrtc archive, called directly
-(`icebreak_discord::opus`), not from a crate such as `opus2` that builds a
-libopus of its own: two copies of the same symbols risk a clash when
-linking, particularly with MSVC on Windows.
+Opus is [ropus](https://crates.io/crates/ropus) (`icebreak_discord::opus`), a
+Rust port of libopus that encodes and decodes bit-exactly as libopus's
+fixed-point build does and takes libopus's controls, so the wrapper sets
+the same ones (bitrate, variable bitrate, and FEC with a 5% loss estimate
+for voice). It was picked over opus-rs, the other Rust Opus with an encoder,
+for that conformance claim, a tenth of the `unsafe`, and an API that is
+libopus's own, including decoding into 16-bit samples, FEC from the next
+packet and concealment. `opus::libopus_ab` compares it with the libopus in
+libwebrtc's archive, which Discord voice used before and the crate's tests
+still link: on a spoken sentence at a call's settings it comes within
+0.6 dB of libopus's signal-to-noise ratio, spends the same bytes to
+within 1%, and each decodes the other's packets as its own.
 
 ## How long a channel's call has gone on
 
@@ -301,7 +309,7 @@ Calls run on the connection Go Live uses (`voice_connection/`, shared by
 added. Video in songbird would have meant patching most of its driver, which
 speaks version 4 of the voice gateway and has DAVE for Opus only, and keeping
 those patches through its releases, while Icebreak already had a version 8
-connection carrying video with DAVE. It also leaves one libopus, libwebrtc's.
+connection carrying video with DAVE.
 `icebreak_core` drives a call through `Call`, `Microphone`, `Track` and
 `Listener`, and the fake voice server exchanges audio both ways to test it.
 

@@ -110,9 +110,8 @@ pub async fn check_build() {
     }
 }
 
-/// Encodes a tone with Opus and decodes it again. Discord calls' Opus is the
-/// libopus inside libwebrtc's archive, called directly, so this checks it
-/// links and works on each platform.
+/// Encodes a tone with Opus and decodes it again, so each platform's build
+/// checks that Discord calls' Opus (ropus) works there.
 #[cfg(feature = "discord")]
 fn check_opus() {
     const RATE: u32 = 48_000;

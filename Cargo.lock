@@ -4201,6 +4201,7 @@ dependencies = [
  "openmls_rust_crypto",
  "rand 0.10.5",
  "reqwest 0.13.5",
+ "ropus",
  "serde",
  "serde_json",
  "serenity-voice-model",
@@ -8319,6 +8320,16 @@ checksum = "72f81bee8c8ef9b577d1681a70ebbc962c232461e397b22c208c43c04b67a155"
 dependencies = [
  "rmp",
  "serde",
+]
+
+[[package]]
+name = "ropus"
+version = "0.13.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9bd1567d2fae297e53d9c78e33f60169ad56a99479433a41fdb1cc8e3b78e4f9"
+dependencies = [
+ "cc",
+ "wide",
 ]
 
 [[package]]
