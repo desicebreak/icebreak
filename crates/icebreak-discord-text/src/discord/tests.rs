@@ -10,6 +10,7 @@ use icebreak_discord_proto::{
 
 use super::*;
 
+mod allowed;
 mod dm_lists;
 mod picture_loads;
 mod room_lists;

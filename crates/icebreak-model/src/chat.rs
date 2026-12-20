@@ -58,8 +58,8 @@ pub use search::{
 };
 pub use servers::{
     ChannelKind, ChannelPlacement, ChannelSettings, ChatServer, Muting, NotificationChange,
-    Notifications, NotifyLevel, Permission, Role, ServerEvent, ServerFolder, ServerNotifications,
-    ServerPrivacy, ServerRole, ThreadEdit, VoicePerson, VoiceRegion,
+    Notifications, NotifyLevel, Permission, Permissions, Role, ServerEvent, ServerFolder,
+    ServerNotifications, ServerPrivacy, ServerRole, ThreadEdit, VoicePerson, VoiceRegion,
 };
 pub use snippets::{notification_text, plain_snippet, reply_snippet, sort_members};
 pub use threads::{

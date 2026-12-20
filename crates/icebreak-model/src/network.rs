@@ -293,5 +293,6 @@ mod tests {
         assert_eq!(size_of::<ServerCapabilities>(), 2);
         assert_eq!(size_of::<AccountCapabilities>(), 2);
         assert_eq!(size_of::<CallCapabilities>(), 1);
+        assert_eq!(size_of::<crate::chat::Permissions>(), 8);
     }
 }

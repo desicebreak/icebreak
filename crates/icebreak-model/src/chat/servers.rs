@@ -1,3 +1,5 @@
+use enumset::{EnumSet, EnumSetType};
+
 use super::*;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
@@ -88,6 +90,16 @@ pub struct ChatServer {
     /// How many boosts it has, whether or not its progress bar shows,
     /// which the Server Boosts row's dialog counts.
     pub boost_count: u32,
+    /// What this account may do in it as a whole, as its roles say; none
+    /// for a Matrix space. See [`ChatRoom::allowed`].
+    pub allowed: Permissions,
+    /// What Icebreak can do in it, within its network's
+    /// [`NetworkInfo::servers`](crate::network::NetworkInfo::servers).
+    pub capabilities: crate::capability::ServerCapabilities,
+    /// What this account may do in each of its categories, by the
+    /// category's room id, which its channels' [`ChatRoom::category_id`]
+    /// share; empty where it has none.
+    pub category_allowed: Vec<(Arc<str>, Permissions)>,
 }
 
 /// A Discord server's scheduled event, as its events list shows it.
@@ -130,8 +142,10 @@ pub struct ServerRole {
 }
 
 /// What a Discord server's roles may let this account do, as Discord names
-/// it: `Application::may` asks.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// it: `Application::may` asks. A room's or server's [`Permissions`] hold
+/// those this account has there.
+#[derive(Debug, Hash, EnumSetType)]
+#[enumset(repr = "u64")]
 pub enum Permission {
     CreateInvite,
     Kick,
@@ -191,6 +205,10 @@ pub enum Permission {
     /// Managing a server's webhooks, which opens Integrations in Server Settings.
     ManageWebhooks,
 }
+
+/// What this account may do in a room or a server, as its network works it
+/// out when it lists it: one bit per [`Permission`].
+pub type Permissions = EnumSet<Permission>;
 
 /// Which messages notify, in a Discord server or channel.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

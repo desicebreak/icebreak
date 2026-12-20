@@ -215,7 +215,7 @@ fn encrypted_chat_restore_send_retry_and_security_gates() {
             .await
             .unwrap();
         session.synchronize().await.unwrap();
-        let index = room_index(&session.client).await;
+        let index = room_index(&session.client, &mut Powers::watch(&session.client)).await;
         assert_eq!(index.servers.len(), 3);
         assert!(index.rooms.iter().all(|room| {
             ![&first_server, &second_server, &nested]

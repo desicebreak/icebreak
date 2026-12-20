@@ -125,6 +125,13 @@ pub struct ChatRoom {
     /// When the session of a Discord voice channel with people in it
     /// started, in Unix seconds, as Discord says; its row counts from it.
     pub voice_started: Option<u64>,
+    /// What this account may do here, worked out by its network as it
+    /// lists the room: a Discord channel's or thread's from its server's
+    /// roles, the channel's overwrites and a timeout, and a Matrix room's
+    /// from its power levels. None in a Discord DM, which has no
+    /// permissions: what it allows is in `read_only`, `can_attach` and
+    /// `reacts`. A bit test, kept up to date as the room is listed again.
+    pub allowed: Permissions,
 }
 
 impl ChatRoom {

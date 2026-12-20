@@ -21,6 +21,20 @@ permissions hide. Members' roles are learned with their names; member list rows 
 `ChatMember::roles` share each member's list with them rather than copying
 it.
 
+The same answers are worked out once as the rooms are listed, in
+`icebreak-discord-text`'s `discord::rooms`, and kept as `Permissions`:
+each channel's and thread's on its `ChatRoom::allowed`, the server's on
+`ChatServer::allowed` and each category's, by its room id, on
+`ChatServer::category_allowed` (`discord::permissions` maps the bits).
+Before the account is known, and in a DM, they hold nothing, as `may`
+answers. `Index::update` makes a server's rooms again whenever its server
+or this account's marks in it change, or the account does. A change to a
+role, to the account's roles, pending state or timeout, or to a channel's
+overwrites gives the snapshot a new server or new marks, since the
+tracker changes its server with `Arc::make_mut` while the published
+snapshot shares it, so the sets follow; the tests in `discord::tests::allowed`
+and the fake's `application::tests::permission_sets` check it.
+
 ## A server member's menu
 
 Right-clicking someone in a server channel's member list, or a message's

@@ -238,6 +238,7 @@ pub fn preview_room(id: &str, name: &str, direct: bool, members: u64) -> ChatRoo
         empty: false,
         preview: None,
         voice_started: None,
+        allowed: Default::default(),
     }
 }
 

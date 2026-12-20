@@ -319,6 +319,23 @@ categories, which its backend sets
 the UI ask a room for these rather than reading its id; code that holds
 only an id reads its network with `Network::of`.
 
+Each network's static facts are a `NetworkInfo` (`Network::info`): its
+stable id, the name and icon shown, the prefix of its ids, its markup, and
+the most its accounts, rooms, servers and calls can do, as `EnumSet`s of
+[`capability.rs`](../crates/icebreak-model/src/capability.rs). A
+`ChatServer` carries its own `ServerCapabilities`. What this account may
+do is worked out by the backend as it lists a room, and kept on it as
+`Permissions`, one bit per `chat::Permission`: `ChatRoom::allowed`,
+`ChatServer::allowed`, and for each of a server's categories
+`ChatServer::category_allowed`. Discord's come from its roles, overwrites
+and a timeout ([Servers](discord/servers.md#permissions-and-roles)),
+Matrix's from a room's power levels
+([`power.rs`](../crates/icebreak-matrix/src/chat/power.rs)), read once per
+room and again when an `m.room.power_levels` event changes them. A Discord
+DM and a Matrix space hold none. `Application::may` still works its answer out
+from the snapshot; the sets answer the same, as
+`application::tests::permission_sets` checks.
+
 ## Plugins
 
 Plugins are behind the `plugins` Cargo feature, and their code sits on both

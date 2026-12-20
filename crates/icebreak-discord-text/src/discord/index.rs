@@ -80,7 +80,7 @@ pub fn index(snapshot: &Snapshot, show_hidden: bool) -> (Vec<Arc<ChatRoom>>, Vec
 }
 
 /// [`index`], kept between snapshots: each server's rooms are made again
-/// only when the server, this account's marks in it, who is in its voice
+/// only when the server, this account or its marks in it, who is in its voice
 /// channels or its listed member count changed, so a large account's
 /// thousands of channels aren't remade for every change. Rooms and servers
 /// that come out the same as before are kept, so the application's lists go
@@ -220,6 +220,11 @@ impl Index {
             .as_ref()
             .map_or(0, |account| account.premium_type);
         let me = snapshot.user_id.as_deref().unwrap_or_default();
+        // What a server's rooms allow is this account's: another's, or
+        // the account becoming known, makes them again.
+        if self.me != me {
+            self.servers.clear();
+        }
         let mut kept: std::collections::HashMap<String, Indexed> =
             std::mem::take(&mut self.servers)
                 .into_iter()

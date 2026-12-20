@@ -220,7 +220,7 @@ pub(super) fn load_members(open: &mut OpenRoom, events: &UnboundedSender<Event>)
     }));
 }
 
-pub(super) async fn room_index(client: &Client) -> RoomIndex {
+pub(super) async fn room_index(client: &Client, powers: &mut Powers) -> RoomIndex {
     let mut result = Vec::new();
     let mut servers = Vec::new();
     let mut children = HashMap::new();
@@ -335,6 +335,7 @@ pub(super) async fn room_index(client: &Client) -> RoomIndex {
             empty: false,
             preview: None,
             voice_started: None,
+            allowed: powers.of(&room).await,
         });
     }
     result.sort_by(|a, b| {
@@ -344,6 +345,7 @@ pub(super) async fn room_index(client: &Client) -> RoomIndex {
             .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
     });
     let joined: HashSet<_> = result.iter().map(|room| room.id.as_str()).collect();
+    powers.keep(&joined);
     for server in &mut servers {
         let mut visited = HashSet::new();
         let mut pending = vec![server.id.clone()];

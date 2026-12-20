@@ -26,7 +26,7 @@ use tokio::{
 };
 
 use crate::{
-    chat::{self, ChatRoom, ChatServer, Event, Reacts, VoicePerson},
+    chat::{self, ChatRoom, ChatServer, Event, Permissions, Reacts, VoicePerson},
     network::Network,
 };
 
@@ -39,6 +39,7 @@ pub use crate::ids::{
 
 mod index;
 mod links;
+pub mod permissions;
 mod pictures;
 mod rooms;
 mod threads;
@@ -49,6 +50,7 @@ use index::{in_voice, voice_person, voice_started};
 pub use links::{
     discord_link, discord_route, emoji_markup, emoji_picture, invite_codes, status_parts,
 };
+use permissions::allowed;
 pub(crate) use pictures::{Pictures, read_kept};
 use rooms::{dm_room, server_rooms};
 pub use threads::{

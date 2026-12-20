@@ -201,6 +201,8 @@ pub enum Wake {
     QueueError(Result<SendQueueRoomError, broadcast::error::RecvError>),
     RetryQueue,
     Sync(State),
+    /// A room's power levels changed.
+    Powers(OwnedRoomId),
 }
 
 /// The signed-in Matrix account: sync, the room list, the open room and the
@@ -228,12 +230,14 @@ pub struct Matrix {
     online: bool,
     restart_sync: bool,
     stale_voice_checked: bool,
+    powers: Powers,
 }
 
 mod attachments;
 mod command;
 mod items;
 mod lifecycle;
+mod power;
 mod room;
 mod sending;
 #[cfg(test)]
@@ -243,6 +247,7 @@ mod timeline;
 use attachments::*;
 pub use items::item_key;
 use items::*;
+use power::*;
 use room::*;
 use sending::*;
 use timeline::*;

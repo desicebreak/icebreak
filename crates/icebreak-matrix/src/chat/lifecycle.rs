@@ -73,7 +73,8 @@ impl Matrix {
             })
             .await;
         let (media_sender, media) = tokio::sync::mpsc::unbounded_channel();
-        let _ = events.send(Event::Rooms(room_index(&client).await));
+        let mut powers = Powers::watch(&client);
+        let _ = events.send(Event::Rooms(room_index(&client, &mut powers).await));
         Self {
             session,
             client,
@@ -96,6 +97,7 @@ impl Matrix {
             online: false,
             restart_sync: true,
             stale_voice_checked: false,
+            powers,
         }
     }
 
@@ -131,6 +133,7 @@ impl Matrix {
             error = self.queue_errors.recv() => Wake::QueueError(error),
             _ = tokio::time::sleep_until(retry_at.unwrap_or_else(Instant::now)), if retry_at.is_some() => Wake::RetryQueue,
             Some(state) = self.sync_states.next() => Wake::Sync(state),
+            Some(room) = self.powers.changed() => Wake::Powers(room),
             else => std::future::pending().await,
         }
     }
@@ -144,7 +147,11 @@ impl Matrix {
         let client = &self.client;
         match wake {
             Wake::Rooms => {
-                let _ = events.send(Event::Rooms(room_index(client).await));
+                let _ = events.send(Event::Rooms(room_index(client, &mut self.powers).await));
+            }
+            Wake::Powers(room) => {
+                self.powers.forget(&room);
+                let _ = events.send(Event::Rooms(room_index(client, &mut self.powers).await));
             }
             Wake::Members(room) => {
                 if let Some(active) = &mut self.open
@@ -231,5 +238,6 @@ impl Matrix {
         }
         self.client.remove_event_handler(self.space_handler);
         self.client.remove_event_handler(self.member_handler);
+        self.powers.stop(&self.client);
     }
 }
