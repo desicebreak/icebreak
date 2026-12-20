@@ -98,7 +98,7 @@ second line.
 The plugin system is behind the `plugins` feature, so these tests only exist in a
 build that has it. They cover the network gate, permissions, grants, the store,
 the registry and the crash counter. The gate's tests are the security ones, in
-`crates/icebreak-core/tests/plugins_gate.rs`, one per rule, each refused with a
+`crates/icebreak-core/tests/plugins_gate/`, one per rule, each refused with a
 sentence rather than a status code:
 
 - a request to a name that resolves to a private address, and a redirect that
@@ -125,7 +125,7 @@ a `deadline` fault against it and the helper still serving afterwards. The same
 file times 200 hook exchanges against `echo.luau` and 200 JSON round trips of the
 same messages, and prints the share JSON is of a hook;
 [the measurements](../measurements/README.md#a-hooks-json) record the number and
-what it means for MessagePack. In the parent, `plugins_runtime.rs` runs both M4
+what it means for MessagePack. In the parent, `plugins_runtime/` runs both M4
 scenarios through the real helper: `filter.luau` rewrites the text and the
 rewritten draft is the answer the send goes out with, and `spin_hook.luau` holds
 a send for no longer than its budget while the message goes out as it was
@@ -136,7 +136,7 @@ that asked for `settings.on_change` is answered `pending` and then told of a
 change, while one that never asked is told nothing.
 
 What the parent answers itself needs no `.luau` fixture, because the helper only
-carries the call: `plugins/world.rs`'s own tests publish an account, a room list
+carries the call: `plugins/world/tests.rs`'s tests publish an account, a room list
 and a timeline and check the answers, the frame cap and that publishing what
 hasn't changed replaces nothing, and `icebreak-plugins`' `bridge/` drives a fake session
 to check that a read answers and that a read without its capability is refused
@@ -156,7 +156,7 @@ for test in plugins_runtime plugins_install plugins_marketplace; do
 done
 ```
 
-`plugins_runtime.rs` is the runtime's: a plugin installed in a store receives
+`plugins_runtime/` is the runtime's: a plugin installed in a store receives
 `message_create` from the helper, and disabling it ends the helper.
 `plugins_install.rs` is the install's: a repository made in a temporary
 directory is fetched through a `file://` URL, reviewed, installed, rolled back

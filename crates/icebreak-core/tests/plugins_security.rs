@@ -1,5 +1,5 @@
 //! Check safe mode, UI cleanup on disable, and rejection of symbolic links
-//! using the real application state. Network checks live in `plugins_gate.rs`.
+//! using the real application state. Network checks live in `plugins_gate/`.
 
 #![cfg(feature = "plugins")]
 
@@ -32,7 +32,7 @@ const ONE: &str = "dev.local.one";
 const TWO: &str = "dev.local.two";
 
 /// How long the control is given to start the helper: a process, a pipe and the
-/// module loaded into it, as `plugins_runtime.rs` allows for the same start.
+/// module loaded into it, as `plugins_runtime/` allows for the same start.
 const START: Duration = Duration::from_secs(30);
 
 /// `--no-plugins` reads nothing and starts nothing: the flag is taken out of the

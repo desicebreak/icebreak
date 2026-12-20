@@ -468,7 +468,7 @@ sharing in another channel joins it first, once asked, and watches once the
 call is connected; Discord drops a watch sent before. The stream's sound, Opus
 on the streamer's audio SSRC, is DAVE-decrypted as audio and played by the
 worker through `audio_io.rs` on the call's speakers (`stream_audio::Player`),
-about 100 ms queued there. Before that a playout (`stream_audio/player.rs`)
+about 100 ms queued there. Before that a playout (`stream_audio/player/playout.rs`)
 puts the frames in sequence order, starting once 60 ms waits (or 100 ms after a
 lone frame), and plays 20 ms a turn: a missing packet is waited for 60 ms, then
 made up from the next packet's forward error correction or Opus's concealment,

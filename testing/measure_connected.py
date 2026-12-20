@@ -100,7 +100,7 @@ executable = str(args.load_executable.resolve()) if args.load_executable else te
 fixture = provision()
 print(f'Fixture {fixture}', flush=True)
 if args.seed:
-    subprocess.run([executable, '--exact', 'chat::tests::fixture_conversation', '--ignored'], check=True, cwd=ROOT,
+    subprocess.run([executable, '--exact', 'chat::tests::fixture::fixture_conversation', '--ignored'], check=True, cwd=ROOT,
                    env=dict(os.environ, ICEBREAK_TEST_VOICE_ROOT=str(fixture)), capture_output=True)
 try:
     load = LoadParticipants(executable, fixture, args.extra)

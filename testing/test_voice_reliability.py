@@ -68,7 +68,7 @@ exec "$@"
 
 
 class Participant:
-    def __init__(self, name, executable, fixture, environment, isolated, test='voice::tests::scripted_participant'):
+    def __init__(self, name, executable, fixture, environment, isolated, test='voice::tests::participants::scripted_participant'):
         self.name = name
         self.fixture = fixture
         self.commands = fixture / f'{name}.commands'
@@ -336,7 +336,7 @@ try:
         # A peer whose device is not cross-signed gets no media key under the
         # identity-based policy. Alice must say so, without muting herself.
         unverified = Participant('unverified', executable, fixture, dict(environment, ICEBREAK_TEST_LOGIN_USER=bob_id),
-                                 isolated=False, test='voice::tests::unverified_participant')
+                                 isolated=False, test='voice::tests::participants::unverified_participant')
         participants.append(unverified)
         unverified.wait('joined', lambda state: state['phase'] == 'Connected', 90)
         warned = alice.wait('warns about the unverified device',

@@ -226,7 +226,7 @@ load = discord = None
 executable = str(args.load_executable.resolve()) if args.load_executable else test_binary()
 fixture = provision(builds['combined'])
 print(f'Fixture {fixture}', flush=True)
-subprocess.run([executable, '--exact', 'chat::tests::fixture_conversation', '--ignored'], check=True,
+subprocess.run([executable, '--exact', 'chat::tests::fixture::fixture_conversation', '--ignored'], check=True,
                cwd=ROOT, capture_output=True,
                env=dict(os.environ, ICEBREAK_TEST_VOICE_ROOT=str(fixture), ICEBREAK_TEST_EXTRA_MESSAGES=str(EXTRA_MESSAGES)))
 try:
