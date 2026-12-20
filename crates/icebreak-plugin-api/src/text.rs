@@ -128,13 +128,14 @@ pub const NAME_CHARS: usize = 48;
 /// Whether `name` is one a plugin may not take, because it would read as
 /// Icebreak's own: any name that spells "icebreak", ignoring case, spaces and
 /// punctuation, such as `Icebreak`, `Icebreak Security` or `Ice-break Update`.
+/// The name the project had before stays reserved too (`crate::legacy`).
 pub fn reserved(name: &str) -> bool {
     let letters: String = name
         .chars()
         .filter(|c| c.is_alphanumeric())
         .flat_map(char::to_lowercase)
         .collect();
-    letters.contains("icebreak")
+    letters.contains("icebreak") || crate::legacy::reserved(&letters)
 }
 
 #[cfg(test)]

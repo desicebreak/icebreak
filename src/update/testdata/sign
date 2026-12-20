@@ -12,10 +12,11 @@ if [[ ${1:-} == new-keys ]]; then
   done
 fi
 sum() { printf '%s' "$1" | sha256sum | cut -d' ' -f1; }
-# NAME KEY TAG TEXT: TEXT signed with KEY for TAG's release, as NAME.minisig.
+# NAME KEY TAG TEXT [PREFIX]: TEXT signed with KEY for TAG's release, as NAME.minisig,
+# its trusted comment starting with PREFIX, which is the product's name.
 sign() {
   printf '%s' "$4" > "$1"
-  minisign -S -s "$2.key" -m "$1" -x "$1.minisig" -t "icebreak $3 SHA256SUMS.txt" -c "signature from the $2 test key"
+  minisign -S -s "$2.key" -m "$1" -x "$1.minisig" -t "${5:-icebreak} $3 SHA256SUMS.txt" -c "signature from the $2 test key"
   rm "$1"
 }
 setup=Icebreak-0.4.1-windows-x64-setup.exe appimage=Icebreak-0.4.1-x86_64.AppImage
@@ -31,3 +32,6 @@ printf '%s' "$sums" > sums.txt
 sign stable stable v0.4.1 "$sums"
 sign nightly nightly v0.5.0-nightly.20261114.3 "$sums"
 sign nightly-as-stable nightly v0.4.1 "$sums"
+# What installs from before the rename check: the old name in the comment.
+# keep-yapfast
+sign stable-legacy stable v0.4.1 "$sums" yapfast

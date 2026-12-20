@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "description": "Adds /ping, which answers pong to the person who typed it.",
   "license": "GPL-3.0-or-later",
-  "wasm": "plugin.wasm",
+  "entry": "plugin.luau",
   "limits": { "memory_pages": 128 },
   "activation": { "on": ["command", "menu"] },
   "permissions": { "capabilities": [], "network": [] },

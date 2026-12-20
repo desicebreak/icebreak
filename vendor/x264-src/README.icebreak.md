@@ -8,10 +8,11 @@ only those a library build for 8-bit 4:2:0 video uses are kept: `x264.h`,
 command-line tool, its filters and the other processors' code are left out.
 
 `build.rs` stands in for x264's configure and Makefile. It writes the
-`config.h` and `x264_config.h` configure would for Linux and Windows,
+`config.h` and `x264_config.h` configure would for Linux, Windows and macOS,
 compiles the C files with the compiler `cc` picks (clang, or clang-cl for
 Windows), and assembles the x86-64 assembly with nasm (`$NASM`, or `nasm` on
-the PATH). On other processors it builds the plain C code, without assembly.
+the PATH; as Mach-O, with `-DPREFIX`, on macOS). On other processors it builds
+the plain C code, without assembly.
 Two settings differ from configure's: the stack alignment is 16 bytes on every
 compiler, which x264's assembly realigns for, and transparent huge pages stay
 off, which would round x264's large buffers up to 2 MiB pages.

@@ -641,9 +641,8 @@ stays what the numbers above say it is. The ABI description also stays as it
 is, so a Go author can build against Extism's Go PDK directly if their plugin
 fits, and these three bars give them a way to check before they ship it.
 
-For someone writing a plugin rather than maintaining this one, the same verdict
-and bars are in [writing a plugin](../plugins/pdk.md#go); the numbers stay
-here.
+These numbers are kept as the historical Wasm evaluation; Icebreak later moved
+plugins to Luau ([writing a plugin](../plugins/pdk.md), [Extism and Luau](#extism-rust-assemblyscript-and-luau)).
 
 ## The other collected languages, measured the same way
 
@@ -797,3 +796,80 @@ instantiate it in turn. `measure.py` needs nothing but Python; `rss.py` needs
 vendored `asc` 0.27.37, Javy 9.1.0 and `extism-js` 1.6.1 from their release
 binaries with Binaryen 133 on `PATH`, .NET SDK 8.0.404 with the
 `wasi-experimental` workload, and GHC 9.12 via `ghc-wasm-meta`.
+
+## Extism (Rust, AssemblyScript) and Luau
+
+**The question.** Keep Extism (with AssemblyScript or Rust PDKs) or migrate
+the plugin helper to [Luau](../plugins/luau.md), given that multi-language
+Wasm PDKs add little value when plugins are authored with LLMs and every
+guest pays Wasmtime's embed size, thread count, and non-shrinkable linear
+memory?
+
+Measured on 18 December 2026 on an Intel Core i7-14700K (20 cores, 28 threads),
+Linux `7.3.8-cachyos` x86_64, `rustc 1.99.1`, `extism 1.42.0` + `wasmtime 50.0.5`,
+`mlua 0.12.2` (Luau VM and Luau Native Codegen), and `assemblyscript 0.27.37`.
+All four standalone host binaries were built with Icebreak's `[profile.release]`
+(`codegen-units = 1`, `lto = "thin"`, `strip = true`) and applied Icebreak's
+`mallopt(M_MMAP_THRESHOLD, 128 KiB)` + `malloc_trim(0)` (`RAYON_NUM_THREADS=2`).
+Every guest implemented the exact same six workloads: no-op hook, 20-word
+filter + Spotify link rewrite hook, 1 KiB `message_create` event parser, 10×
+`yf_call` host round trips, 20 ms 48 kHz mono audio biquad + soft-clipper
+(960 `f32` samples), and 128×128 RGBA alpha blend, plus a 4 MiB spike test,
+25 ms infinite-loop cancellation, and 16 MiB OOM enforcement.
+
+### Embed size and compile time
+
+| Host binary (stripped release) | Raw size | Runtime delta | gzip -9 | Cold build |
+| --- | --- | --- | --- | --- |
+| Baseline skeleton (no runtime) | 0.34 MiB | — | 0.16 MiB | 5.2 s |
+| **Luau VM (no JIT, ACG-safe)** | **2.42 MiB** | **+2.09 MiB** | **1.06 MiB** | **49.0 s** |
+| Luau VM + Native Codegen (`luau-jit`) | 3.19 MiB | +2.86 MiB | 1.40 MiB | ~50 s (19.9 s warm) |
+| Extism 1.42 + Wasmtime 50 | 15.57 MiB | +15.23 MiB (7.3×) | 5.61 MiB | 4m 31.9 s (5.5×) |
+
+### Plugin payload, cold start, memory and threads (30 active plugins, 16 MiB cap each)
+
+| Runtime / plugin | Payload | Cold 1 / 30 | Warm 1 / 30 | 1 active `RssAnon` | 30 active `RssAnon` | Threads (30) | 10k × 1 KiB events | 4 MiB spike retained |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **Luau VM (shared VM, sandboxed envs)** | 4.6 KiB | 0.50 ms / 12.0 ms | — (no cache) | 0.67 MiB | **1.02 MiB** (12.6 KiB/ea) | **1** | — | — |
+| **Luau VM (30 isolated VMs)** | 4.6 KiB | 0.50 ms / 17.2 ms | — (no cache) | 0.65 MiB | **9.55 MiB** (314 KiB/ea) | **1** | **10k ok (38.4 ms)** | **+0.00 MiB** |
+| Luau JIT (shared VM, sandboxed envs) | 4.6 KiB | 1.74 ms / 41.4 ms | — (no cache) | 2.68 MiB | 3.13 MiB (15.9 KiB/ea) | 1 | — | — |
+| Luau JIT (30 isolated VMs)¹ | 4.6 KiB | 1.74 ms / 59.1 ms | — (no cache) | 0.71 MiB | 37.7–45.5 MiB¹ | 1 | 10k ok (50.9 ms) | +0.00 MiB |
+| Extism + `echo.wasm` (331 B floor) | 0.3 KiB | 7.1 ms / 212.5 ms | 0.4 ms / 12.8 ms | 0.63 MiB | 4.17 MiB (125 KiB/ea) | 32 | 10k ok (46.8 ms) | — |
+| Extism + AS (`--runtime stub`, shipped default) | 19.6 KiB | ~5 ms / 645.0 ms | ~0.5 ms / 26.1 ms | 0.72 MiB | 6.76 MiB (213 KiB/ea) | 32 | **OOM @ #19** (1,482²) | +4.00 MiB stuck |
+| Extism + AS (`--runtime incremental`, GC) | 27.1 KiB | 5.52 ms / 870.6 ms | 0.55 ms / 24.5 ms | 0.76 MiB | 8.01 MiB (256 KiB/ea) | 32 | 10k ok (4,682 ms²) | +4.00 MiB stuck |
+| Extism + Rust PDK (`opt-level="z"`, LTO) | 132.2 KiB | 85.5 ms / 2,633 ms | 1.79 ms / 52.7 ms | 1.08 MiB | 17.77 MiB (589 KiB/ea) | 32 | 10k ok (71.7 ms) | +4.00 MiB stuck |
+
+¹ Under Linux `transparent_hugepage=always`, each JIT-enabled VM's 4 MiB
+`CodeAllocator` mmap triggers 2 MiB THP promotions past ~15 VMs (15 VMs held
+5.99 MiB, 20 jumped to 47.3 MiB). Pure Luau VM allocates no JIT arena.
+
+² Shipped `pdk/assemblyscript/assembly/json.ts` builds strings via
+`out += value.charAt(at)` ($O(N^2)$). Patching `text()` to slice unescaped
+strings moved `as-stub` from OOM at event #19 to OOM at event #1,482 (still
+failing because `"runtime": "stub"` never frees memory) and brought `as-gc`
+1 KiB event latency from 331.6 µs down to 43.9 µs.
+
+### Execution latency (p50 median, µs — lower is better)
+
+| Workload | Luau VM (no JIT) | Luau JIT | Extism + Rust PDK | Extism + AS (GC, fixed `json.ts`) |
+| --- | --- | --- | --- | --- |
+| No-op FFI call (5,000 iters) | **0.07** | 0.08 | 4.55 | 3.19 |
+| Chat hook — clean filter (3,000 iters) | 2.42 native / 3.33 JSON | **2.02** native / 2.82 JSON | 7.19 | 21.15 (57.61 shipped) |
+| Chat hook — Spotify rewrite (3,000 iters) | 2.97 native / 4.52 JSON | **2.62** native / 3.71 JSON | 7.11 | 27.26 (41.51 shipped) |
+| 1 KiB `message_create` event (2,000 iters) | 2.32 native / 3.09 JSON | **2.30** native / 3.10 JSON | 5.94 | 43.92 (331.59 shipped) |
+| 10× `yf_call` host crossings (1,000 iters) | 2.74 JSON / 5.10 native | **2.60** JSON / 4.94 native | 19.49 | 28.46 |
+| Audio DSP 20 ms frame (960 `f32`, 2,000 µs cap) | 47.87 (42× under cap) | **4.90** (5.5× vs Rust) | 26.99 | 18.20 |
+| 128×128 RGBA alpha blend (200 iters) | 2,476.3 | 294.7 | 538.3 | **165.2** |
+| 25 ms infinite-loop cancel | 25.23 ms (`set_interrupt`) | 25.27 ms | 25.34 ms | 25.20 ms |
+| 16 MiB OOM enforcement | Caught cleanly | Caught cleanly | Caught cleanly | Caught cleanly |
+
+### Takeaway
+
+Pure Luau VM wins on embed size (7.3× smaller delta), build time (5.5× faster),
+thread count (1 vs 32), cold start (0.50 ms, no compile cache), in-place memory
+reclamation (+0.00 MiB vs +4.00 MiB permanently retained in Wasm), Windows ACG
+compatibility, and all chat/host-call latencies (2.6–65× faster). Pure Luau VM
+only trails Wasm on dense per-pixel loops (2.48 ms vs 0.17–0.54 ms), which
+either belong in host Rust image primitives or a single selectively JIT-enabled
+VM if real-time DSP/pixel workloads ever need it.
+

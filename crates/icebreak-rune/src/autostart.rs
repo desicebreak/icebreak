@@ -92,7 +92,26 @@ impl Window {
             LoginItemStatus::Enabled => Some(self.entry_mode()),
             // Turned off in Task Manager or macOS' settings.
             LoginItemStatus::Disabled | LoginItemStatus::RequiresApproval => Some(Autostart::Off),
+            // An entry the old name made is the setting until Icebreak's own
+            // replaces it (`refresh_autostart`).
+            LoginItemStatus::NotFound if crate::legacy::autostart_exists() => {
+                Some(self.legacy_entry_mode())
+            }
             LoginItemStatus::NotFound | LoginItemStatus::Unsupported => None,
+        }
+    }
+
+    /// How the entry the old name made starts Icebreak, as `layout.json` says
+    /// or else as the entry does.
+    fn legacy_entry_mode(&mut self) -> Autostart {
+        let tray = self
+            .prefs
+            .autostart_tray
+            .unwrap_or_else(|| legacy::mode(crate::legacy::autostart_name()) == Autostart::Tray);
+        if tray {
+            Autostart::Tray
+        } else {
+            Autostart::Window
         }
     }
 
@@ -123,6 +142,7 @@ impl Window {
         };
         match result {
             Ok(_) => {
+                crate::legacy::remove_autostart();
                 windows_approval(entry_name(self.around.desktop().app_id()));
                 if mode != Autostart::Off {
                     self.prefs.set_autostart_tray(mode == Autostart::Tray);
@@ -138,14 +158,21 @@ impl Window {
         if !self.around.has_window() || self.client.state().preview {
             return;
         }
-        if login_item::status_with(&self.autostart_options(Autostart::Window))
-            != LoginItemStatus::Enabled
-        {
+        let status = login_item::status_with(&self.autostart_options(Autostart::Window));
+        let old = status == LoginItemStatus::NotFound && crate::legacy::autostart_exists();
+        if status != LoginItemStatus::Enabled && !old {
             return;
         }
-        let mode = self.entry_mode();
+        let mode = if old {
+            self.legacy_entry_mode()
+        } else {
+            self.entry_mode()
+        };
         if let Err(error) = login_item::enable_with(&self.autostart_options(mode)) {
             tracing::warn!(%error, "could not update starting at sign-in");
+        } else {
+            // Icebreak's entry replaces the one the old name made.
+            crate::legacy::remove_autostart();
         }
     }
 }

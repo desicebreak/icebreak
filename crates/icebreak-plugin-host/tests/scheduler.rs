@@ -1859,9 +1859,8 @@ impl Harness {
         self.send(Message::Load {
             spec: LoadSpec {
                 plugin: plugin.clone(),
-                wasm: PathBuf::from("/dev/null"),
+                entry: PathBuf::from("/dev/null"),
                 memory_pages,
-                wasi: false,
                 state: None,
                 hooks,
             },
@@ -2283,9 +2282,8 @@ fn the_helper_finishes_once_the_last_instance_is_gone() {
     scheduler.send(Message::Load {
         spec: LoadSpec {
             plugin: plugin.clone(),
-            wasm: PathBuf::from("/dev/null"),
+            entry: PathBuf::from("/dev/null"),
             memory_pages: 256,
-            wasi: false,
             state: None,
             hooks: false,
         },

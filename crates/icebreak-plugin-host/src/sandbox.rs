@@ -1,12 +1,12 @@
 //! The operating system's half of the helper's sandbox (PLAN.md §9.5).
 //!
-//! Wasmtime is the first wall: a guest has no filesystem, no sockets and no
-//! host function that reaches either. This is the second, for the day a
-//! wasmtime or Cranelift bug lets guest code run as the helper itself. `run`
-//! needs no network and reads only the plugin store, writing only its compile
-//! cache, so that is all it keeps:
+//! Luau's VM sandbox is the first wall: a guest has no filesystem, no sockets
+//! and no host function that reaches either. This is the second, for the day a
+//! VM bug lets guest code run as the helper itself. `run` needs no network and
+//! reads only the plugin store, writing only its scratch cache directory if
+//! given one, so that is all it keeps:
 //!
-//! * **Landlock** limits the filesystem to the store (read), the compile cache
+//! * **Landlock** limits the filesystem to the store (read), the cache folder
 //!   (read and write) and the system's library folders (read). On a kernel with
 //!   Landlock ABI 4 it also refuses every TCP bind and connect, and from ABI 6
 //!   it can't signal processes outside itself or reach abstract Unix sockets.
@@ -22,8 +22,8 @@
 //!
 //! A part that can't be applied (an old kernel, an architecture without a
 //! filter here, a store that isn't there) is left out and named in the
-//! [`Report`]; the helper still runs under wasmtime's sandbox, and the
-//! Plugins page says what is missing.
+//! [`Report`]; the helper still runs under Luau's sandbox, and the Plugins page
+//! says what is missing.
 //!
 //! Windows has no call a process confines itself with, so there the strong
 //! walls (an AppContainer token, a job object with a memory ceiling that ends
@@ -511,18 +511,20 @@ pub fn canary(store: &Path) -> Result<(), (std::io::Error, PathBuf)> {
 /// The tests run it in a process of its own, because a sandbox can't be taken
 /// off the test runner again.
 ///
-/// `WASM`, a module inside `STORE`, is compiled last the way `run` compiles
-/// one, through the compile cache in `CACHE`, and `compile=` says `ok` or why
-/// not: the sandbox must not cost a plugin its start.
+/// `ENTRY`, a module inside `STORE`, is compiled last the way `run` compiles
+/// one, and `compile=` says `ok` or why not: the sandbox must not cost a
+/// plugin its start.
 pub fn check(arguments: Vec<String>) -> i32 {
-    let (store, cache, outside, send_to, wasm) = match arguments.as_slice() {
+    let (store, cache, outside, send_to, entry) = match arguments.as_slice() {
         [store, cache, outside] => (store, cache, outside, "127.0.0.1:9", None),
         [store, cache, outside, send_to] => (store, cache, outside, send_to.as_str(), None),
-        [store, cache, outside, send_to, wasm] => {
-            (store, cache, outside, send_to.as_str(), Some(wasm))
+        [store, cache, outside, send_to, entry] => {
+            (store, cache, outside, send_to.as_str(), Some(entry))
         }
         _ => {
-            eprintln!("usage: icebreak-plugins sandbox-check STORE CACHE OUTSIDE [SEND_TO [WASM]]");
+            eprintln!(
+                "usage: icebreak-plugins sandbox-check STORE CACHE OUTSIDE [SEND_TO [ENTRY]]"
+            );
             return 2;
         }
     };
@@ -581,29 +583,22 @@ pub fn check(arguments: Vec<String>) -> i32 {
     println!("sent={sent}");
     println!("exec={exec}");
     println!("thread={thread}");
-    if let Some(wasm) = wasm {
-        println!(
-            "compile={}",
-            compile_probe(Path::new(cache), Path::new(wasm))
-        );
+    if let Some(entry) = entry {
+        println!("compile={}", compile_probe(Path::new(entry)));
     }
     0
 }
 
-/// Compiles `wasm` as `run` would, through the cache under `cache`.
-fn compile_probe(cache: &Path, wasm: &Path) -> String {
+/// Compiles `entry` as `run` would, in the Luau runtime.
+fn compile_probe(entry: &Path) -> String {
     use crate::backend::{Backend, LoadSpec};
     let (outbox, _inbox) = std::sync::mpsc::channel();
-    let backend = match crate::runtime::ExtismBackend::new(cache, outbox) {
-        Ok(backend) => backend,
-        Err(error) => return format!("{error:#}"),
-    };
+    let backend = crate::runtime::LuauBackend::new(outbox);
     let spec = LoadSpec {
         plugin: icebreak_plugin_api::PluginId::parse("com.example.sandbox-check")
             .expect("a valid plugin id"),
-        wasm: wasm.to_path_buf(),
+        entry: entry.to_path_buf(),
         memory_pages: 256,
-        wasi: false,
         state: None,
         hooks: false,
     };

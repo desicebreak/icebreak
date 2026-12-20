@@ -7,7 +7,7 @@ use super::*;
 fn plugin_folder(manifest: &str, module: &[u8]) -> tempfile::TempDir {
     let folder = tempfile::tempdir().expect("a folder");
     std::fs::write(folder.path().join("icebreak-plugin.json"), manifest).expect("a manifest");
-    std::fs::write(folder.path().join("plugin.wasm"), module).expect("a module");
+    std::fs::write(folder.path().join("plugin.luau"), module).expect("a module");
     folder
 }
 
@@ -41,8 +41,8 @@ fn a_fifth_fetch_does_not_cancel_an_earlier_result() {
 fn a_folder_installs_once_and_reloads_when_its_module_changes() {
     let directory = tempfile::tempdir().expect("a data directory");
     let folder = plugin_folder(
-        r#"{"api":1,"id":"dev.local.base","name":"Base","version":"0.1.0","wasm":"plugin.wasm"}"#,
-        b"\0asm first",
+        r#"{"api":1,"id":"dev.local.base","name":"Base","version":"0.1.0","entry":"plugin.luau"}"#,
+        b"-- first\nreturn {}",
     );
     let (wake, _notices) = notice_channel();
     let mut bridge = bridge(directory.path(), wake);
@@ -76,7 +76,11 @@ fn a_folder_installs_once_and_reloads_when_its_module_changes() {
     );
 
     // A save: a new module, and the poll that comes a second later.
-    std::fs::write(folder.path().join("plugin.wasm"), b"\0asm second, longer").expect("a save");
+    std::fs::write(
+        folder.path().join("plugin.luau"),
+        b"-- second, longer\nreturn {}",
+    )
+    .expect("a save");
     let watch = session.dev.get_mut(&plugin).expect("a folder watch");
     assert_eq!(watch.folder, folder.path());
     watch.due = Instant::now() - Duration::from_millis(1);
@@ -119,7 +123,7 @@ fn a_folder_installs_once_and_reloads_when_its_module_changes() {
         .and_then(|entry| entry.module.clone())
         .expect("a module");
     assert_eq!(
-        load.wasm, installed.path,
+        load.entry, installed.path,
         "what runs is the file the folder holds now"
     );
 }
@@ -138,7 +142,7 @@ fn capture_requests(bridge: &mut Bridge) -> tokio::sync::mpsc::UnboundedReceiver
 
 /// A plugin that may reach one host, which it declares.
 const FOLDER_FETCHER: &str = r#"{"api":1,"id":"dev.local.fetcher","name":"Fetcher","version":"0.1.0",
-        "wasm":"plugin.wasm","permissions":{"capabilities":["network"],"network":["api.example.com"]}}"#;
+        "entry":"plugin.luau","permissions":{"capabilities":["network"],"network":["api.example.com"]}}"#;
 
 /// Settings' Load folder turns the plugin on, and on means its manifest's
 /// hosts are declared to the gate: its first request goes, rather than being
@@ -146,7 +150,7 @@ const FOLDER_FETCHER: &str = r#"{"api":1,"id":"dev.local.fetcher","name":"Fetche
 #[test]
 fn a_plugin_loaded_from_a_folder_may_reach_its_hosts_at_once() {
     let directory = tempfile::tempdir().expect("a data directory");
-    let folder = plugin_folder(FOLDER_FETCHER, b"\0asm");
+    let folder = plugin_folder(FOLDER_FETCHER, b"return {}");
     let (wake, _notices) = notice_channel();
     let mut bridge = bridge(directory.path(), wake);
     let _requests = capture_requests(&mut bridge);

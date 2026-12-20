@@ -4,7 +4,7 @@ use icebreak_plugin_api::message::InputEvent;
 
 /// A plugin that draws in the beside pane's head.
 const SPLITTER: &str = r#"{"api":1,"id":"com.example.split","name":"Split","version":"1.0.0",
-    "wasm":"plugin.wasm","permissions":{"capabilities":["channels.decorate","servers.read"]}}"#;
+    "entry":"plugin.luau","permissions":{"capabilities":["channels.decorate","servers.read"]}}"#;
 
 /// `aside.header` is a slot of icon buttons in the head of a room in split
 /// view, which `ui.set_slot` takes like the composer's, and Swap sides'
@@ -142,7 +142,7 @@ fn a_keybind_may_work_in_the_window_alone_while_a_split_shows() {
     let manifest = |keybinds: &str| {
         icebreak_plugin_api::PluginManifest::parse(&format!(
             r#"{{"api":1,"id":"com.example.split","name":"Split","version":"1.0.0",
-                "wasm":"plugin.wasm","keybinds":{keybinds},
+                "entry":"plugin.luau","keybinds":{keybinds},
                 "permissions":{{"capabilities":["keybinds"]}}}}"#
         ))
     };
@@ -171,7 +171,7 @@ fn a_keybind_may_work_in_the_window_alone_while_a_split_shows() {
     installed(
         directory.path(),
         r#"{"api":1,"id":"com.example.split","name":"Split","version":"1.0.0",
-            "wasm":"plugin.wasm","keybinds":[
+            "entry":"plugin.luau","keybinds":[
                 {"action":"other","label":"Other side","default":"Ctrl+Tab",
                  "scope":"window","when":{"beside":"split"}},
                 {"action":"close","label":"Close","default":"Ctrl+W","scope":"window"},
@@ -204,7 +204,7 @@ fn a_row_drop_is_taken_only_by_a_plugin_that_names_its_zone() {
     let plugin = installed(
         directory.path(),
         r#"{"api":1,"id":"com.example.split","name":"Split","version":"1.0.0",
-            "wasm":"plugin.wasm","row_drags":["beside"],
+            "entry":"plugin.luau","row_drags":["beside"],
             "permissions":{"capabilities":["channels.decorate"]}}"#,
     );
     let (wake, _notices) = notice_channel();
@@ -214,7 +214,7 @@ fn a_row_drop_is_taken_only_by_a_plugin_that_names_its_zone() {
     let parse = |more: &str| {
         icebreak_plugin_api::PluginManifest::parse(&format!(
             r#"{{"api":1,"id":"com.example.split","name":"Split","version":"1.0.0",
-                "wasm":"plugin.wasm",{more}}}"#
+                "entry":"plugin.luau",{more}}}"#
         ))
     };
     assert!(
@@ -244,7 +244,7 @@ fn a_row_click_is_taken_only_by_a_plugin_that_names_it() {
     let plugin = installed(
         directory.path(),
         r#"{"api":1,"id":"com.example.split","name":"Split","version":"1.0.0",
-            "wasm":"plugin.wasm","row_clicks":["ctrl","middle"],
+            "entry":"plugin.luau","row_clicks":["ctrl","middle"],
             "permissions":{"capabilities":["channels.decorate"]}}"#,
     );
     let (wake, _notices) = notice_channel();
@@ -256,7 +256,7 @@ fn a_row_click_is_taken_only_by_a_plugin_that_names_it() {
     assert!(
         icebreak_plugin_api::PluginManifest::parse(
             r#"{"api":1,"id":"com.example.split","name":"Split","version":"1.0.0",
-                "wasm":"plugin.wasm","row_clicks":["ctrl"],
+                "entry":"plugin.luau","row_clicks":["ctrl"],
                 "permissions":{"capabilities":[]}}"#
         )
         .is_err(),
@@ -265,7 +265,7 @@ fn a_row_click_is_taken_only_by_a_plugin_that_names_it() {
     assert!(
         icebreak_plugin_api::PluginManifest::parse(
             r#"{"api":1,"id":"com.example.split","name":"Split","version":"1.0.0",
-                "wasm":"plugin.wasm","row_clicks":["left"],
+                "entry":"plugin.luau","row_clicks":["left"],
                 "permissions":{"capabilities":["channels.decorate"]}}"#
         )
         .is_err(),

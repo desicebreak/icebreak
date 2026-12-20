@@ -41,8 +41,12 @@ PE_MACHINES = {"x64": 0x8664, "arm64": 0xAA64}
 
 
 def digest(path):
+    # Not hashlib.file_digest: the macOS build runs this under Xcode's Python 3.9.
+    checksum = hashlib.sha256()
     with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
+        for block in iter(lambda: stream.read(1 << 20), b""):
+            checksum.update(block)
+    return checksum.hexdigest()
 
 
 def check_windows_executable(executable, arch):

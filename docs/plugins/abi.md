@@ -2,7 +2,8 @@
 
 There are two boundaries. Icebreak and the helper speak a frame protocol over the
 helper's stdin and stdout; the helper and a guest speak JSON through five exports
-and two imports of the ABI's own, on top of the ones Extism supplies to a guest.
+and two host globals (`yf_call` and `yf_post`) of the ABI's own, alongside
+`yf_json_decode`, `yf_json_encode`, and `print`.
 Both boundaries are described by
 [`crates/icebreak-plugin-api`](../../crates/icebreak-plugin-api), which carries
 `serde` and nothing else, because both processes build it.
@@ -51,7 +52,7 @@ Every payload is a JSON object with a `t` naming the variant. The first is
 | --- | --- | --- |
 | `hello` | `api` | Which API the parent speaks |
 | `limits` | `memory_mib`, `idle_minutes` | What the person allows the helper: the whole memory budget in MiB and the idle timeout in minutes, 256 and five by default. Sent right after `Ready` and again whenever the person changes one, with id `0` and no answer; a number that isn't an offered step is snapped to the nearest one |
-| `load` | `plugin`, `wasm`, `memory_pages`, `wasi` | Load a module and its limits, without activating it |
+| `load` | `plugin`, `entry`, `memory_pages` | Load a Luau module and its limits, without activating it |
 | `unload` | `plugin` | Drop an instance, keeping nothing |
 | `activate` | `plugin`, `load` | Load the module when `load` is there, then instantiate and call `yf_activate`: one request for the whole phase, so the helper is never between a module and its instance. A `load` that replaces a running version carries the hand-off its `yf_deactivate` left, which is how a plugin's state crosses an update |
 | `deactivate` | `plugin` | Call `yf_deactivate`, which may hand state to the next activation |
@@ -103,7 +104,7 @@ given a fresh one.
 | `status` | `plugin`, `status` | A plugin's state changed, for the page and the registry |
 | `fault` | `plugin`, `fault` | An instance was discarded, and why |
 | `log` | `plugin`, `record` | One line of a plugin's log |
-| `usage` | `plugin`, `cpu_micros`, `calls`, `memory_bytes`? | The processor time a plugin's code has taken since the helper started, how many calls into it ran, and the linear memory its instances hold now (Linux only; left out elsewhere), for its page and the devtools; at most once a second a plugin, and once more within a second of its last call or of its instance going |
+| `usage` | `plugin`, `cpu_micros`, `calls`, `memory_bytes`? | The processor time a plugin's code has taken since the helper started, how many calls into it ran, and the exact VM memory its instance holds now (`lua.used_memory()`), for its page and the devtools; at most once a second a plugin, and once more within a second of its last call or of its instance going |
 | `bye` | `reason` | The helper is exiting, and why |
 
 `status` is one of `installed`, `enabled`, `active`,
@@ -126,25 +127,26 @@ surface. The method is a name inside the payload, an unknown method answers
 | | `yf_event` | A batch of events and of finished host calls |
 | | `yf_hook` | A hook, for a plugin that intercepts |
 | | `yf_command` | A command the person typed |
-| Host import | `yf_call(request) -> answer` | Ask Icebreak something, and get its answer |
+| Host global | `yf_call(request) -> answer` | Ask Icebreak something, and get its answer |
 | | `yf_post(message)` | Say something and don't wait |
 
-A guest that doesn't export one of those five is a `bad_module` fault at
-activation, so a PDK that forgets `yf_event` fails early and clearly rather than
-on the first message. Five more exports are the interface's half of the API, and
-optional: `yf_decorate` draws under a message, `yf_member_decorate` marks people
-in the member list, `yf_identity` says how one person looks, `yf_code_block`
-colours one block, and `yf_input` is told what the person did with something the
-plugin drew. A module that declares one is asked for it and one that doesn't is
-left alone — the helper reads the export section and calls only what is there,
-so a missing one is a plugin that chose not to listen rather than a fault — so a
+A guest that doesn't export one of those five in its returned table is a
+`bad_module` fault at activation, so a module that forgets `yf_event` fails
+early and clearly rather than on the first message. Five more exports are the
+interface's half of the API, and optional: `yf_decorate` draws under a message,
+`yf_member_decorate` marks people in the member list, `yf_identity` says how
+one person looks, `yf_code_block` colours one block, and `yf_input` is told
+what the person did with something the plugin drew. A module that includes one
+in its returned table is asked for it and one that doesn't is left alone — a
+missing one is a plugin that chose not to listen rather than a fault — so a
 plugin that draws nothing, marks nobody, says nothing about how people look,
 colours no code and ignores clicks exports none of the five.
 
 ### The payloads
 
-Every one is JSON, because every PDK language has it and a payload can be read in
-a log.
+Every one is JSON, parsed and encoded through the host-provided
+`yf_json_decode` and `yf_json_encode` globals, so payloads stay readable in
+logs.
 
 | Call | Argument | Answer |
 | --- | --- | --- |
@@ -219,13 +221,11 @@ Text has two shapes, and every message carries both: `body` is what the
 timeline shows (names for mentions, `:name:` for a custom emoji, a time as its
 date), and `body_raw` is Discord's (`<@id>`, `<@&role>`, `<#channel>`,
 `<:name:id>`, `<a:name:id>`); a `<t:…>` time of a message read from the room on
-screen is its date in both, since the timeline keeps no other. A plugin that
-writes Discord's text from ids uses the PDK's `discord` helpers
-(`user_mention`, `channel_mention`, `role_mention`, `message_link`,
-`Emoji::markup`, `timestamp`) rather than its own. A plugin that starts while
-a conversation is open is told which with a `room_selected` whose payload says
-`start: true`, before whatever started it, and a menu row's input names the
-open room too.
+screen is its date in both, since the timeline keeps no other. A plugin that writes Discord's text from ids formats mentions (`<@id>`,
+`<#channel>`, `<@&role>`), custom emoji (`<:name:id>` / `<a:name:id>`), and
+timestamps (`<t:…>`) directly. A plugin that starts while a conversation is
+open is told which with a `room_selected` whose payload says `start: true`,
+before whatever started it, and a menu row's input names the open room too.
 
 A message has one id everywhere: `d:<id>` for Discord, in a message event,
 `message_delete`, a reaction event's `message`, `reply_to`, `messages.get` and

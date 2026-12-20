@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Starts the x64 Windows build with --smoke-test under Wine, with no display:
+# the executable from the portable ZIP and, when there is one, the one the Setup
+# EXE installs (silently, into a prefix of its own). Run it in the x64 Windows
+# shell, which has Wine:
+#
+#   nix develop path:./nix#windows --command scripts/smoke-windows-wine ZIP [SETUP.exe]
+#
+# Wine is not Windows: this finds a build that doesn't start, not one that
+# misbehaves on a real PC.
+set -euo pipefail
+if (($# < 1 || $# > 2)); then
+  echo "usage: scripts/smoke-windows-wine ZIP [SETUP.exe]" >&2
+  exit 2
+fi
+archive=$(realpath "$1")
+setup=${2:+$(realpath "$2")}
+
+work=$(mktemp -d)
+cleanup() {
+  WINEPREFIX=$work/prefix wineserver -k 2> /dev/null || true
+  rm -rf "$work"
+}
+trap cleanup EXIT
+export WINEPREFIX=$work/prefix WINEDEBUG=-all
+unset DISPLAY WAYLAND_DISPLAY
+
+# The prefix is made with no display first; see inno_setup() in
+# scripts/package-windows.py.
+wine wineboot --init
+wineserver -w
+
+unzip -q "$archive" -d "$work/zip"
+executable=$(echo "$work"/zip/*/icebreak.exe)
+echo "Starting $executable"
+wine "$executable" --smoke-test
+
+if [[ -n $setup ]]; then
+  # The installer opens a window even when silent.
+  xvfb-run --auto-servernum \
+    wine "$setup" /SP- /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS= '/DIR=C:\Icebreak' '/LOG=C:\setup.log' \
+    || { cat "$WINEPREFIX/drive_c/setup.log" >&2; exit 1; }
+  wineserver -w
+  echo "Starting the installed icebreak.exe"
+  wine 'C:\Icebreak\icebreak.exe' --smoke-test
+fi

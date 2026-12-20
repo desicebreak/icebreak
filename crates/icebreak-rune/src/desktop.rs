@@ -264,6 +264,7 @@ impl Window {
         self.around.custom_sounds = crate::custom_sounds::load(self.client.root());
         crate::view::settings::apply_rings(self);
         desktop.start(tell.clone());
+        crate::legacy::retarget_defaults(&format!("{}.desktop", desktop.app_id()));
         self.read_discord_links();
         self.refresh_autostart();
         let root = self.client.root();

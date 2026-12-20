@@ -2,7 +2,7 @@ use super::*;
 
 /// Only a plugin that declares this policy can block a send.
 const BLOCKING_HOOK_MANIFEST: &str = r#"{"api":1,"id":"com.example.block","name":"Block","version":"1.0.0",
-        "wasm":"plugin.wasm",
+        "entry":"plugin.luau",
         "on_failure":"block",
         "permissions":{"capabilities":["messages.intercept"]},
         "activation":{"on":["event:typing"]}}"#;

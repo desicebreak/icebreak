@@ -308,12 +308,12 @@ mod tests {
         let manifest = format!(
             r#"{{
             "api": 1, "id": "{id}", "name": "{name}", "version": "0.1.0",
-            "wasm": "plugin.wasm", "limits": {{ "memory_pages": 64 }},
+            "entry": "plugin.luau", "limits": {{ "memory_pages": 64 }},
             "permissions": {{ "capabilities": [], "network": [] }}
         }}"#
         );
         let module = std::fs::read(
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testing/plugins/bad_answer.wasm"),
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testing/plugins/bad_answer.luau"),
         )
         .expect("a module");
         let mut store = Store::open(directory).expect("a store");

@@ -20,7 +20,7 @@ case "$icebreak_release_target" in
     icebreak_rust=(-Ctarget-feature=+crt-static "${icebreak_rust[@]}")
     # cargo-xwin compiles C with clang-cl, which takes Clang's flags this way.
     icebreak_c=("${icebreak_c[@]/#//clang:}") ;;
-  x86_64-unknown-linux-gnu) ;;
+  x86_64-unknown-linux-gnu|x86_64-apple-darwin|aarch64-apple-darwin) ;;
   aarch64-unknown-linux-gnu)
     icebreak_rust+=("-Clink-arg=-fuse-ld=lld") ;;
   *) echo "scripts/release-env: no flags known for $icebreak_release_target" >&2; return 2 ;;

@@ -4,7 +4,7 @@ use icebreak_plugin_api::message::InputEvent;
 
 /// A plugin that may change Icebreak's layout.
 const STRIPPER: &str = r#"{"api":1,"id":"com.example.strip","name":"Strip","version":"1.0.0",
-    "wasm":"plugin.wasm","permissions":{"capabilities":["ui.modify"]}}"#;
+    "entry":"plugin.luau","permissions":{"capabilities":["ui.modify"]}}"#;
 
 fn tabs(payload: serde_json::Value) -> Result<MoreCall, HostReturn> {
     let request = HostCall::new(call::method::UI_SET_TABS, payload).expect("a call");

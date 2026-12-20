@@ -1,3 +1,12 @@
+# Pull requests and pushes to main, on the self-hosted runners alone: the
+# repository's Actions policy allows only actions from the repository itself,
+# so no job uses one, and the checkout is plain git. Each job is a fresh VM
+# with no cache, and only two Linux VMs run at once, so the small checks share
+# one job, and Clippy and the tests, which compile, get one each. A job builds
+# in the Nix dev shell, which brings the toolchain's native libraries, Bun,
+# nextest and FFmpeg. A pull request from a fork waits for a maintainer's
+# approval before it runs here; nothing in this workflow uses
+# pull_request_target. See docs/packaging.md, Nightly releases, for the pools.
 name: CI
 
 on:
@@ -19,23 +28,45 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  CARGO_INCREMENTAL: 0 # incremental builds only bloat the CI cache
+  CARGO_INCREMENTAL: 0 # every VM starts empty, so incremental builds only cost time
+  # Nix fetches its flake inputs from GitHub; the token lifts the limit for
+  # requests without one, which the runners share.
+  NIX_CONFIG: access-tokens = github.com=${{ github.token }}
+
 jobs:
-  sources:
-    name: documentation and plugin fixtures
-    runs-on: ubuntu-26.04
-    timeout-minutes: 5
+  # Documentation, translations, plugin fixtures, formatting and dependencies:
+  # each takes minutes, so they share one VM. The first three decide whether
+  # the build jobs run at all.
+  lint:
+    name: documentation, formatting and dependencies
+    runs-on: [self-hosted, Linux, X64, ci-icebreak-x64]
+    timeout-minutes: 30
     outputs:
       skip-build: ${{ steps.changes.outputs.skip-build }}
+      sources-ok: ${{ steps.sources.outputs.ok }}
     steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          fetch-depth: 2
+      # The guest's job service PATH leaves out the system profile, where nix is.
+      - name: Put nix on PATH
+        run: echo /run/current-system/sw/bin >> "$GITHUB_PATH"
+
+      # Plain git. A depth of 2 holds a pull request's merge commit and both
+      # its parents, or a push's commit and its parent.
+      - name: Check out the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init -q .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
+          git -c "http.extraheader=Authorization: basic $auth" fetch -q --depth=2 origin "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+
       # Check links and fixture hashes even on docs-only and media-only PRs.
-      - run: scripts/check-doc-links
-      - run: scripts/i18n check
-      - run: scripts/check-plugin-fixtures
+      - run: nix develop path:./nix --command scripts/check-doc-links
+      - run: nix develop path:./nix --command scripts/i18n check
+      - run: nix develop path:./nix --command scripts/check-plugin-fixtures
+      - id: sources
+        run: echo "ok=true" >> "$GITHUB_OUTPUT"
       - id: changes
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -48,147 +79,85 @@ jobs:
             echo "skip-build=true" >> "$GITHUB_OUTPUT"
           fi
 
-  formatting:
-    needs: sources
-    if: needs.sources.outputs.skip-build != 'true'
-    name: formatting
-    runs-on: ubuntu-26.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: j178/prek-action@ffc18817213fd6a7359ef0c4a8f3bcbc1590bee2 # v3.1.2
-        with:
-          prek-version: "0.6.0"
-  dependencies:
-    needs: sources
-    if: needs.sources.outputs.skip-build != 'true'
-    name: dependencies (${{ matrix.tool }})
-    runs-on: ubuntu-26.04
-    timeout-minutes: 5
-    strategy:
-      fail-fast: false # let both tools report even if one fails
-      matrix:
-        include:
-          - tool: cargo-audit # audits dependencies & vulnerabilities
-            run: cargo audit --deny warnings
-          - tool: cargo-machete
-            run: cargo machete # finds unused dependencies
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
-        with:
-          tool: ${{ matrix.tool }}
-      - run: ${{ matrix.run }}
+      # Docs-only and media-only changes skip these, as they skipped the build.
+      - name: Formatting (prek, with rustfmt)
+        if: steps.changes.outputs.skip-build != 'true'
+        run: nix develop path:./nix --command nix run nixpkgs#prek -- run --all-files --show-diff-on-failure
+      # Both tools run to the end even if one fails, as they did as two jobs.
+      - name: Dependencies (cargo audit)
+        if: ${{ !cancelled() && steps.changes.outputs.skip-build != 'true' }}
+        run: nix develop path:./nix --command nix run nixpkgs#cargo-audit -- audit --deny warnings
+      - name: Dependencies (cargo machete)
+        if: ${{ !cancelled() && steps.changes.outputs.skip-build != 'true' }}
+        run: nix develop path:./nix --command nix run nixpkgs#cargo-machete
 
-  linux:
-    needs: sources
-    if: needs.sources.outputs.skip-build != 'true'
-    name: ${{ matrix.name }}
-    runs-on: ubuntu-26.04
-    timeout-minutes: 40 # a cold build must finish, or main never saves a cache
-    strategy:
-      fail-fast: false # let both report even if one fails
-      matrix:
-        include:
-          - name: clippy
-            run: cargo clippy --locked --profile fast --workspace --all-targets -- -D warnings
-          - name: tests
-            run: cargo nextest run --locked --cargo-profile fast --workspace --no-fail-fast
+  clippy:
+    needs: lint
+    # The sources checks gate the build, as they always did; the other lint
+    # steps don't.
+    if: ${{ !cancelled() && needs.lint.outputs.sources-ok == 'true' && needs.lint.outputs.skip-build != 'true' }}
+    name: clippy
+    runs-on: [self-hosted, Linux, X64, ci-icebreak-x64]
+    # A cold build, on 4 vCPUs.
+    timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - name: packaging font notices test
-        if: ${{ matrix.name == 'tests' }}
-        run: python3 -B testing/test_font_notices.py
-      - name: install native build dependencies
+      - name: Put nix on PATH
+        run: echo /run/current-system/sw/bin >> "$GITHUB_PATH"
+
+      - name: Check out the commit
         env:
-          JOB_NAME: ${{ matrix.name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          extra_packages=()
-          if [[ "$JOB_NAME" == tests ]]; then
-            # Fake Discord probes and converts video fixtures.
-            extra_packages+=(ffmpeg)
-          fi
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            nasm protobuf-compiler libasound2-dev libpulse-dev \
-            libfontconfig1-dev libfreetype6-dev libglib2.0-dev libxkbcommon-dev \
-            libxkbcommon-x11-dev libssl-dev libwayland-dev libgl1-mesa-dev \
-            libx11-dev libxcursor-dev libxi-dev libxrandr-dev libxcb1-dev \
-            libpipewire-0.3-dev libdrm-dev libgbm-dev libxfixes-dev \
-            libxdamage-dev libxcomposite-dev libxext-dev "${extra_packages[@]}"
-      # kache caches every crate's compile, ours included, so a PR rebuilds
-      # only the crates it changes. Its files live in one directory, saved
-      # with actions/cache below.
-      - uses: kunobi-ninja/kache-action@061011817fd04b0e460f79d6bb3c115b1fc8f029 # v1
-        with:
-          version: 2.4.0
-          cache-dir: ${{ runner.temp }}/kache
-          max-size: 6GiB
-          # The action's own cache keeps one entry per Cargo.lock and never
-          # replaces it, so main's later builds would never reach PRs.
-          github-cache: false
-          pr-comment: false # needs pull-requests: write
-      - id: restore
-        uses: actions/cache/restore@v6
-        with:
-          path: |
-            ${{ runner.temp }}/kache
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-          key: kache-${{ matrix.name }}-${{ hashFiles('rust-toolchain.toml') }}-${{ github.run_id }}
-          restore-keys: kache-${{ matrix.name }}-${{ hashFiles('rust-toolchain.toml') }}-
-      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
-        if: ${{ matrix.name == 'tests' }}
-        with:
-          tool: cargo-nextest@0.9.152
-      - name: cargo ${{ matrix.name }}
-        run: ${{ matrix.run }}
+          git init -q .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
+          git -c "http.extraheader=Authorization: basic $auth" fetch -q --depth=1 origin "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+
+      - name: cargo clippy
+        run: nix develop path:./nix --command cargo clippy --locked --profile fast --workspace --all-targets -- -D warnings
       # The workspace unifies features from other crates and their test
       # dependencies. Check the standalone core on the shorter Clippy job.
       - name: Clippy for the standalone plugin core
-        if: matrix.name == 'clippy'
-        run: cargo clippy --locked --profile fast --all-targets -p icebreak-core --no-default-features --features plugins -- -D warnings
+        run: nix develop path:./nix --command cargo clippy --locked --profile fast --all-targets -p icebreak-core --no-default-features --features plugins -- -D warnings
       - name: Link standalone core tests
-        if: matrix.name == 'clippy'
-        run: cargo test --locked --profile fast -p icebreak-core --no-default-features --features plugins --no-run
-      # The tests job then runs the Discord tests against the fake Discord
-      # (testing/fake_discord.ts), on top of the build above.
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        if: ${{ matrix.name == 'tests' }}
-        with:
-          bun-version: 1.4.5
+        run: nix develop path:./nix --command cargo test --locked --profile fast -p icebreak-core --no-default-features --features plugins --no-run
+
+  tests:
+    needs: lint
+    if: ${{ !cancelled() && needs.lint.outputs.sources-ok == 'true' && needs.lint.outputs.skip-build != 'true' }}
+    name: tests
+    runs-on: [self-hosted, Linux, X64, ci-icebreak-x64]
+    timeout-minutes: 90
+    steps:
+      - name: Put nix on PATH
+        run: echo /run/current-system/sw/bin >> "$GITHUB_PATH"
+
+      - name: Check out the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init -q .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
+          git -c "http.extraheader=Authorization: basic $auth" fetch -q --depth=1 origin "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+
+      - name: packaging font notices test
+        run: nix develop path:./nix --command python3 -B testing/test_font_notices.py
+      - name: cargo tests
+        run: nix develop path:./nix --command cargo nextest run --locked --cargo-profile fast --workspace --no-fail-fast
+      # The Discord tests against the fake Discord (testing/fake_discord.ts),
+      # on top of the build above.
       - name: fake Discord tests
-        if: ${{ matrix.name == 'tests' }}
-        run: scripts/test-fake-discord
+        run: nix develop path:./nix --command scripts/test-fake-discord
         env:
           NEXTEST_PROFILE: ci
       # Build after all tests so the default binaries replace the
       # test-feature binaries only once. Reuse this runner's target directory.
       - name: Build and smoke-test the desktop app
-        if: matrix.name == 'tests'
         run: |
-          cargo build --locked --profile fast --workspace
-          target/fast/icebreak --smoke-test
-      # Only main writes the cache; PRs just read it. Each run saves a new
-      # entry and GitHub drops the oldest past the repo's 10 GB.
-      - name: trim the kache store to max-size and stop writing to it
-        if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
-        run: |
-          kache gc
-          kache daemon stop || true
-      - uses: actions/cache/save@v6
-        if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
-        with:
-          path: |
-            ${{ runner.temp }}/kache
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-          key: ${{ steps.restore.outputs.cache-primary-key }}
+          nix develop path:./nix --command bash -euo pipefail -c '
+            cargo build --locked --profile fast --workspace
+            target/fast/icebreak --smoke-test
+          '

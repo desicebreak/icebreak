@@ -1,0 +1,490 @@
+#!/bin/sh
+"exec" "$(command -v python3 || command -v python3.13 || command -v python3.12 || command -v python3.11 || echo python3)" "-I" "$0" "$@"
+# The line above is both a shell command and a Python string: it finds a Python 3.
+# keep-yapfast-file: this script names the old name on purpose, so it never rewrites itself.
+
+DOC = """
+scripts/rename-to-icebreak: renames Yapfast to Icebreak across a checkout of this repository.
+
+  nix develop path:./nix --command scripts/rename-to-icebreak [--dry-run] [--commit]
+                     [--allow-dirty] [--no-fmt] [--no-lock] [--no-fixtures] [--wrap CMD]
+
+Inside the dev shell (or with any Python 3 on PATH) it runs as scripts/rename-to-icebreak.
+A branch that predates the rename runs it before merging main (docs/legacy.md):
+it isn't on that branch, so take a copy from main and run that, from the branch's root:
+  git show origin/main:scripts/rename-to-icebreak > /tmp/rename-to-icebreak
+  chmod +x /tmp/rename-to-icebreak
+  nix develop path:./nix --command /tmp/rename-to-icebreak --commit
+
+Run it from anywhere inside the checkout, on any branch. It is idempotent: once
+nothing is named yapfast any more, it changes nothing. With --commit it makes the
+commit `refactor: rename Yapfast to Icebreak`, its message holding the invocation.
+
+What it does, in order:
+ 1. `git mv` of every tracked file whose path holds "yapfast" (crates/yapfast-core ->
+    crates/icebreak-core, packaging/windows/yapfast.iss -> icebreak.iss, ...).
+    It stops, changing nothing, if a target path already exists.
+ 2. Rewrites the text of every tracked text file, case-aware:
+        YAPFAST -> ICEBREAK    Yapfast -> Icebreak    yapfast -> icebreak
+    (so yapfast_core -> icebreak_core, yapfast-plugin.json -> icebreak-plugin.json,
+    YAPFAST_LOG -> ICEBREAK_LOG, "yapfast:" links -> "icebreak:"), then "a Icebreak" ->
+    "an Icebreak" outside the translations. Special cases, applied first:
+        io.github.yapfast.Yapfast  -> io.github.desicebreak.Icebreak (app, AUMID, keyring id)
+        github.com/yapfast/yapfast, blockgameentity/yapfast, the AppImage's
+        gh-releases-zsync|yapfast|yapfast| -> desicebreak/icebreak
+ 3. Leaves alone, on purpose (see KEEP below): things that aren't ours or whose new
+    name isn't known yet, and anything marked for the compatibility code.
+ 4. Small hand fixes the generic rule can't make (FIXUPS below).
+ 5. Re-signs the update tests' signatures (src/update/testdata/sign, which needs
+    nix for minisign: the trusted comment they carry holds the name), re-records the plugin fixtures' hashes (scripts/check-plugin-fixtures --update
+    --artifact-unchanged), re-sorts the translations (`scripts/i18n extract`, `update`), runs `cargo fmt --all` (the name is a letter longer, so
+    some lines move), and regenerates Cargo.lock with `cargo update --workspace
+    --offline`. The root Cargo.lock's text is never rewritten by this script; the
+    plugins' own lock files are, and then put back in Cargo's order.
+
+Kept under the old name (KEEP):
+  - yapfast.com and its URLs (the website's new address isn't decided),
+  - github.com/yapfast/themes, /plugins and /sponsors/yapfast (other projects'
+    repositories and accounts), and `github: yapfast` in .github/FUNDING.yml,
+  - Cargo.lock (regenerated) and *.minisig (signatures; the update tests' are made
+    again by src/update/testdata/sign), binary files (reported at the end: the plugin
+    .wasm samples carry texts of the old name until they are rebuilt),
+  - any line containing `keep-yapfast` (and the line after it), anything between
+    `keep-yapfast-start` and `keep-yapfast-end`, any file containing
+    `keep-yapfast-file`. The compatibility code for existing installs uses these.
+
+--wrap CMD runs every cargo command behind CMD (a build-slot limiter, say).
+Needs: git, Python 3; for the last steps, cargo (inside `nix develop path:./nix`
+when nix is installed, as AGENTS.md has it) and scripts/check-plugin-fixtures.
+"""
+
+import argparse
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+OLD = "yapfast"
+KEEP_LINE = "keep-" + OLD
+KEEP_START = KEEP_LINE + "-start"
+KEEP_END = KEEP_LINE + "-end"
+KEEP_FILE = KEEP_LINE + "-file"
+COMMIT_SUBJECT = "refactor: rename Yapfast to Icebreak"
+
+# --- Rules -----------------------------------------------------------------------
+
+# Applied first, in this order, each protected from the generic rule below.
+SPECIAL = [
+    (re.compile(r"io\.github\.yapfast\.Yapfast", re.I), "io.github.desicebreak.Icebreak"),
+    (re.compile(r"io/github/yapfast/Yapfast", re.I), "io/github/desicebreak/Icebreak"),
+    (re.compile(r"io\.github\.yapfast(?![\w-])", re.I), "io.github.desicebreak"),
+    (re.compile(r"blockgameentity/yapfast(?![\w-])", re.I), "desicebreak/icebreak"),
+    (
+        re.compile(
+            r"(?<=github\.com/)yapfast/yapfast(?![\w-])"
+            r"|(?<=github\.com:)yapfast/yapfast(?![\w-])"
+            r"|(?<=repos/)yapfast/yapfast(?![\w-])"
+            r"|(?<=github:)yapfast/yapfast(?![\w-])"
+            r"|(?<=githubusercontent\.com/)yapfast/yapfast(?![\w-])"
+            r"|(?<=github/release/)yapfast/yapfast(?![\w-])"
+            r"|(?<=github/v/release/)yapfast/yapfast(?![\w-])"
+            r"|(?<=github/license/)yapfast/yapfast(?![\w-])"
+            r"|(?<=gh-releases-zsync\|)yapfast\|yapfast(?![\w-])",
+            re.I,
+        ),
+        None,  # computed: the org/repo pair, written the way it was separated
+    ),
+]
+
+# Never rewritten: not ours, or no new name yet.
+KEEP = [
+    re.compile(r"yapfast\.com", re.I),
+    re.compile(r"github\.com/sponsors/yapfast", re.I),
+    re.compile(r"\byapfast/(?:themes|plugins)\b", re.I),
+    re.compile(r"(?m)^github: yapfast$"),
+]
+
+GENERIC = [("YAPFAST", "ICEBREAK"), ("Yapfast", "Icebreak"), ("yapfast", "icebreak")]
+ARTICLE = re.compile(r"(?<![\w'`/.-])([aA]) (?=(?:[Ii]cebreak|ICEBREAK)(?![\w]))")
+
+# Contents never rewritten at all (paths relative to the root).
+SKIP_CONTENT = {"Cargo.lock"}
+# Signatures cover their text, so a signature's file is made again by
+# src/update/testdata/sign, never edited.
+SKIP_SUFFIXES = (".minisig",)
+TRANSLATIONS = "assets/translations/"
+
+# Hand fixes, as (file after the rename, old text, new text). Each is applied
+# when the old text is there, so they cost nothing on a branch without it.
+FIXUPS = [
+    # The plugin-name guard: names that spell the product's own name are reserved.
+    ("crates/icebreak-plugin-api/src/text.rs", "`Yap-fast Update`", "`Ice-break Update`"),
+    ("crates/icebreak-plugin-api/src/text.rs", '"Yap-Fast Update"', '"Ice-Break Update"'),
+    ("crates/icebreak-plugin-api/src/text.rs", '"YAP FAST"', '"ICE BREAK"'),
+    ("crates/icebreak-plugin-api/src/text.rs", '"Yap\\u{200B}fast"', '"Ice\\u{200B}break"'),
+    # The name is a letter longer, so rustfmt moves this call's `;` out of the
+    # block, which clippy::semicolon_if_nothing_returned flags; keep it inside.
+    (
+        "crates/icebreak-core/src/encode.rs",
+        "unsafe { icebreak_hwenc_error(written as c_int, report.as_mut_ptr(), report.len()) };",
+        "unsafe { icebreak_hwenc_error(written as c_int, report.as_mut_ptr(), report.len()); }",
+    ),
+]
+
+PLACE = "{}"
+PLACE_RE = re.compile("(\\d+)")
+
+
+def convert(text, grammar=True):
+    """The renamed text, for one line or one path."""
+    if OLD not in text.lower():
+        return text
+    held = []
+
+    def hold(value):
+        held.append(value)
+        return PLACE.format(len(held) - 1)
+
+    for pattern in KEEP:
+        text = pattern.sub(lambda m: hold(m.group(0)), text)
+    for pattern, new in SPECIAL:
+        if new is None:
+            text = pattern.sub(
+                lambda m: hold(m.group(0).lower().replace("yapfast", "desicebreak", 1).replace(
+                    "yapfast", "icebreak", 1)), text)
+        else:
+            text = pattern.sub(lambda m, new=new: hold(new), text)
+    for old, new in GENERIC:
+        text = text.replace(old, new)
+    if grammar:
+        text = ARTICLE.sub(lambda m: m.group(1) + "n ", text)
+    return PLACE_RE.sub(lambda m: held[int(m.group(1))], text)
+
+
+def convert_text(text, grammar=True):
+    """A file's text, line by line, honouring the keep markers."""
+    if KEEP_FILE in text:
+        return text
+    if KEEP_LINE not in text:
+        return "".join(convert(line, grammar) for line in text.splitlines(keepends=True))
+    out = []
+    block = False
+    keep_next = False
+    for line in text.splitlines(keepends=True):
+        if block:
+            out.append(line)
+            block = KEEP_END not in line
+            continue
+        if KEEP_START in line:
+            out.append(line)
+            block = True
+            keep_next = False
+        elif KEEP_LINE in line:
+            out.append(line)
+            keep_next = True
+        elif keep_next:
+            out.append(line)
+            keep_next = False
+        else:
+            out.append(convert(line, grammar))
+    return "".join(out)
+
+
+# --- Helpers ---------------------------------------------------------------------
+
+
+def run(*command, check=True, capture=False, env=None):
+    result = subprocess.run(
+        command, check=check, text=True, capture_output=capture, env=env
+    )
+    return result.stdout if capture else result
+
+
+def git(*args, check=True):
+    return run("git", *args, check=check, capture=True).rstrip("\n")
+
+
+def tracked():
+    out = subprocess.run(["git", "ls-files", "-z"], capture_output=True, check=True).stdout
+    return [p for p in out.decode("utf-8", "surrogateescape").split("\0") if p]
+
+
+def say(message=""):
+    print(message, flush=True)
+
+
+def cargo_command(args, *command):
+    """`command` run the way AGENTS.md has cargo run, behind --wrap if given."""
+    prefix = [args.wrap] if args.wrap else []
+    if shutil.which("nix") and Path("nix/flake.nix").exists():
+        return prefix + ["nix", "develop", "path:./nix", "--command", *command]
+    return prefix + list(command)
+
+
+def step(name):
+    say(f"\n== {name}")
+
+
+# --- Steps -----------------------------------------------------------------------
+
+
+def plan_moves(files):
+    existing = set(files)
+    moves = {}
+    for path in files:
+        new = convert(path, grammar=False)
+        if new != path:
+            moves[path] = new
+    targets = {}
+    problems = []
+    for old, new in moves.items():
+        if new in existing and new not in moves:
+            problems.append(f"{new} already exists (from {old})")
+        if new in targets:
+            problems.append(f"{old} and {targets[new]} both become {new}")
+        targets[new] = old
+        parent = Path(new).parent
+        while str(parent) != ".":
+            if str(parent) in existing:
+                problems.append(f"{new}: {parent} is a file")
+            parent = parent.parent
+    return moves, problems
+
+
+def move_files(moves):
+    for old, new in sorted(moves.items()):
+        Path(new).parent.mkdir(parents=True, exist_ok=True)
+        run("git", "mv", "--", old, new)
+    # Folders the moves emptied; whatever else is left in an old folder is
+    # untracked or ignored, and is reported, not moved or deleted.
+    old_roots = sorted({Path(old).parts[0] for old in moves} | {
+        str(parent) for old in moves for parent in Path(old).parents if str(parent) != "."
+    }, key=len, reverse=True)
+    leftovers = []
+    for folder in old_roots:
+        path = Path(folder)
+        if not path.is_dir() or OLD not in folder.lower():
+            continue
+        for sub, _dirs, _names in os.walk(path, topdown=False):
+            try:
+                os.rmdir(sub)
+            except OSError:
+                pass
+        if path.exists():
+            leftovers.append(folder)
+    return leftovers
+
+
+def rewrite_contents(dry):
+    out = subprocess.run(
+        ["git", "grep", "-I", "-l", "-i", "-z", "-e", OLD], capture_output=True
+    ).stdout
+    changed = []
+    for path in sorted(p for p in out.decode("utf-8", "surrogateescape").split("\0") if p):
+        if path in SKIP_CONTENT or path.endswith(SKIP_SUFFIXES) or os.path.islink(path):
+            continue
+        raw = Path(path).read_bytes()
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            say(f"  not UTF-8, left alone: {path}")
+            continue
+        new = convert_text(text, grammar=not path.startswith(TRANSLATIONS))
+        if new != text:
+            changed.append(path)
+            if not dry:
+                Path(path).write_bytes(new.encode("utf-8"))
+    return changed
+
+
+def apply_fixups(dry):
+    done = []
+    for path, old, new in FIXUPS:
+        file = Path(path)
+        if not file.is_file():
+            continue
+        text = file.read_text(encoding="utf-8")
+        if old in text:
+            done.append(path)
+            if not dry:
+                file.write_text(text.replace(old, new), encoding="utf-8")
+    return done
+
+
+def binary_leftovers():
+    every = subprocess.run(
+        ["git", "grep", "-l", "-a", "-i", "-z", "-e", OLD], capture_output=True
+    ).stdout.decode("utf-8", "surrogateescape").split("\0")
+    text = subprocess.run(
+        ["git", "grep", "-I", "-l", "-i", "-z", "-e", OLD], capture_output=True
+    ).stdout.decode("utf-8", "surrogateescape").split("\0")
+    return sorted(set(p for p in every if p) - set(p for p in text if p))
+
+
+def sort_lock(path):
+    """Puts a Cargo.lock's packages and dependency lists back in Cargo's order."""
+    text = Path(path).read_text(encoding="utf-8")
+    head, *blocks = re.split(r"(?m)^(?=\[\[package\]\]$)", text)
+    if not blocks:
+        return False
+    fixed = []
+    for block in blocks:
+        block = block.rstrip("\n")
+        match = re.search(r"dependencies = \[\n((?:  \".*\",\n)+)\]", block)
+        if match:
+            items = sorted(match.group(1).splitlines(), key=dep_key)
+            block = block.replace(match.group(1), "\n".join(items) + "\n")
+        fixed.append(block)
+
+    def key(block):
+        name = re.search(r'^name = "(.*)"', block, re.M).group(1)
+        version = re.search(r'^version = "(.*)"', block, re.M).group(1)
+        return (name, tuple(int(p) if p.isdigit() else 0 for p in re.split(r"[.+-]", version)))
+
+    fixed.sort(key=key)
+    new = head + "\n\n".join(fixed) + "\n"
+    if new != text:
+        Path(path).write_text(new, encoding="utf-8")
+        return True
+    return False
+
+
+def dep_key(line):
+    item = line.strip().strip(",").strip('"')
+    return tuple(item.split(" "))
+
+
+# --- Main ------------------------------------------------------------------------
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Rename Yapfast to Icebreak.", add_help=True)
+    parser.add_argument("--dry-run", action="store_true", help="say what would change; change nothing")
+    parser.add_argument("--commit", action="store_true", help=f"commit as `{COMMIT_SUBJECT}`")
+    parser.add_argument("--allow-dirty", action="store_true", help="run on a tree with uncommitted changes")
+    parser.add_argument("--no-fmt", action="store_true", help="skip cargo fmt")
+    parser.add_argument("--no-lock", action="store_true", help="skip regenerating Cargo.lock")
+    parser.add_argument("--no-fixtures", action="store_true", help="skip re-recording the plugin fixture hashes")
+    parser.add_argument("--wrap", help="run cargo behind this command (a build-slot limiter)")
+    parser.add_argument("--doc", action="store_true", help="print the full description")
+    args = parser.parse_args()
+    if args.doc:
+        say(DOC)
+        return 0
+
+    root = git("rev-parse", "--show-toplevel")
+    os.chdir(root)
+    say(f"repository: {root}\nbranch: {git('rev-parse', '--abbrev-ref', 'HEAD', check=False)}")
+    if not args.allow_dirty and not args.dry_run and git("status", "--porcelain", "--untracked-files=no"):
+        say("The working tree has uncommitted changes; commit or stash them, or pass --allow-dirty.")
+        return 1
+
+    files = tracked()
+    moves, problems = plan_moves(files)
+    if problems:
+        say("Not renaming; paths clash:")
+        for problem in problems:
+            say(f"  {problem}")
+        return 1
+
+    # The translations are re-sorted after the rename (the product name moves
+    # texts in their order), but only where they were in step with the code
+    # before it: otherwise `scripts/i18n update` would add the branch's own new
+    # texts too, which isn't this script's to do.
+    catalogs_in_step = False
+    if not args.dry_run and Path("scripts/i18n").exists():
+        run(sys.executable, "-I", "scripts/i18n", "extract", check=False, capture=True)
+        catalogs_in_step = not git("status", "--porcelain", "--", "assets/translations")
+        git("checkout", "--", "assets/translations", check=False)
+
+    step(f"paths: {len(moves)} to move")
+    if args.dry_run:
+        for old, new in list(moves.items())[:10]:
+            say(f"  {old} -> {new}")
+    leftovers = [] if args.dry_run else move_files(moves)
+    for folder in leftovers:
+        say(f"  left in place (untracked or ignored files inside): {folder}")
+
+    step("contents")
+    changed = rewrite_contents(args.dry_run)
+    say(f"  {len(changed)} files {'would change' if args.dry_run else 'rewritten'}")
+    if args.dry_run:
+        for path in changed[:50]:
+            say(f"    {path}")
+    fixed = apply_fixups(args.dry_run)
+    if fixed:
+        say(f"  hand fixes in {', '.join(sorted(set(fixed)))}")
+
+    if args.dry_run:
+        return 0
+
+    for lock in sorted(p for p in tracked() if p.endswith("/Cargo.lock")):
+        if sort_lock(lock):
+            say(f"  reordered {lock}")
+
+    if Path("src/update/testdata/sign").exists():
+        step("test signatures (their signed comment holds the product name)")
+        if run("bash", "src/update/testdata/sign", check=False).returncode != 0:
+            say("  WARNING: src/update/testdata/sign failed; the update tests' signatures are stale")
+
+    if not args.no_fixtures and Path("scripts/check-plugin-fixtures").exists():
+        step("plugin fixture hashes")
+        python = sys.executable
+        run(python, "-I", "scripts/check-plugin-fixtures", "--update", "--artifact-unchanged", check=False)
+        if run(python, "-I", "scripts/check-plugin-fixtures", check=False).returncode != 0:
+            say("  WARNING: scripts/check-plugin-fixtures still fails")
+
+    if Path("scripts/i18n").exists():
+        step("translations (the product name moved the sort order of their texts)")
+        if not catalogs_in_step:
+            say("  WARNING: the catalogs weren't in step with the code before the rename,")
+            say("  so they are not re-sorted; run `scripts/i18n update` when you bring them up to date")
+        else:
+            for sub in ("extract", "update"):
+                if run(sys.executable, "-I", "scripts/i18n", sub, check=False).returncode != 0:
+                    say(f"  WARNING: scripts/i18n {sub} failed")
+
+    if not args.no_fmt:
+        step("cargo fmt")
+        if run(*cargo_command(args, "cargo", "fmt", "--all"), check=False).returncode != 0:
+            say("  WARNING: cargo fmt failed; run it by hand")
+
+    if not args.no_lock and Path("Cargo.lock").exists():
+        step("Cargo.lock")
+        result = run(*cargo_command(args, "cargo", "update", "--workspace", "--offline"), check=False)
+        if result.returncode != 0:
+            say("  WARNING: cargo update --workspace --offline failed; regenerate Cargo.lock by hand")
+
+    run("git", "add", "-u")
+    step("left with the old name")
+    left = subprocess.run(
+        ["git", "grep", "-I", "-n", "-i", "-e", OLD], capture_output=True, text=True
+    ).stdout.splitlines()
+    say(f"  {len(left)} lines in text files (the kept ones above, and keep-markers)")
+    for line in left[:40]:
+        say("   " + line[:160])
+    binaries = binary_leftovers()
+    if binaries:
+        say("  binary files that still hold the name (rebuild them where it matters):")
+        for path in binaries:
+            say(f"   {path}")
+
+    if args.commit:
+        # Always the script's name in the repository, wherever this copy runs from.
+        invocation = " ".join(["scripts/rename-to-icebreak", *(shlex.quote(a) for a in sys.argv[1:])])
+        message = (
+            f"{COMMIT_SUBJECT}\n\nGenerated, not hand-written: review the script, not the diff.\n"
+            "Run it again on a branch from before the rename to bring it over (docs/legacy.md).\n\n"
+            f"    cd <repository root> && {invocation}\n\n"
+            "inside `nix develop path:./nix`, or with any Python 3 on PATH.\n"
+        )
+        run("git", "commit", "-q", "-m", message)
+        say(f"\ncommitted {git('rev-parse', '--short', 'HEAD')}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

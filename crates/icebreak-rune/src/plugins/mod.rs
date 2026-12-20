@@ -156,8 +156,8 @@ impl Window {
         self.follow();
     }
 
-    pub(crate) fn pick_plugin_wasm(&mut self) {
-        self.ask(crate::dialogs::Ask::PluginWasm);
+    pub(crate) fn pick_plugin_file(&mut self) {
+        self.ask(crate::dialogs::Ask::PluginFile);
     }
 
     pub(crate) fn plugin_saved(
@@ -186,8 +186,8 @@ impl Window {
         }));
     }
 
-    pub(crate) fn plugin_wasm(&mut self, path: std::path::PathBuf) {
-        self.plugin_request(Request::InstallWasm(path));
+    pub(crate) fn plugin_file(&mut self, path: std::path::PathBuf) {
+        self.plugin_request(Request::InstallFile(path));
     }
 
     fn open_settings_section_by_name(&mut self, name: &str) {

@@ -36,10 +36,10 @@ fn a_message_reaches_an_installed_plugin_and_disabling_it_ends_the_helper() {
 
     let directory = tempfile::tempdir().expect("a temporary directory");
     let manifest = manifest();
-    let wasm = wasm();
+    let module = module();
     let mut store = Store::open(directory.path()).expect("a store");
     let id = PluginId::parse("dev.local.echo").expect("a plugin id");
-    install(&mut store, &manifest, &wasm);
+    install(&mut store, &manifest, &module);
     store.set_enabled(&id, true).expect("the plugin is on");
 
     let statuses = Arc::new(std::sync::Mutex::new(Vec::new()));
@@ -120,7 +120,7 @@ fn a_plugin_that_traps_says_why_in_its_status_and_its_log() {
     let directory = tempfile::tempdir().expect("a temporary directory");
     let store = Store::open(directory.path()).expect("a store");
     let mut store = store;
-    install_named(&mut store, "dev.local.trap", "trap.wasm");
+    install_named(&mut store, "dev.local.trap", "trap.luau");
     let id = PluginId::parse("dev.local.trap").expect("a plugin id");
     store.set_enabled(&id, true).expect("the plugin is on");
 
@@ -162,7 +162,7 @@ fn a_plugin_that_traps_says_why_in_its_status_and_its_log() {
 }
 
 /// A plugin that draws under messages is asked about the rows on screen, and
-/// one that draws nothing leaves the row plain: `echo.wasm` exports
+/// one that draws nothing leaves the row plain: `echo.luau` exports
 /// `yf_decorate` and answers nothing, which is the "no decoration" answer.
 #[test]
 fn a_decorator_is_asked_and_drawing_nothing_leaves_the_row_plain() {
@@ -170,7 +170,7 @@ fn a_decorator_is_asked_and_drawing_nothing_leaves_the_row_plain() {
 
     let directory = tempfile::tempdir().expect("a temporary directory");
     let mut store = Store::open(directory.path()).expect("a store");
-    install_named(&mut store, "dev.local.decorator", "echo.wasm");
+    install_named(&mut store, "dev.local.decorator", "echo.luau");
     let id = PluginId::parse("dev.local.decorator").expect("a plugin id");
     store.set_enabled(&id, true).expect("the plugin is on");
 
@@ -310,7 +310,7 @@ fn measure_plugin_parent() {
             let mut store = Store::open(directory.path()).unwrap();
             for index in 0..count {
                 let id = format!("dev.local.echo{index}");
-                install_named(&mut store, &id, "echo.wasm");
+                install_named(&mut store, &id, "echo.luau");
                 store
                     .set_enabled(&PluginId::parse(&id).unwrap(), true)
                     .unwrap();
@@ -333,14 +333,14 @@ fn measure_plugin_parent() {
 /// Installs one fixture module as a plugin of its own.
 fn install_named(store: &mut Store, id: &str, fixture: &str) {
     let path = plugin_support::fixture(fixture);
-    let wasm = std::fs::read(&path).expect("the fixture");
+    let module = std::fs::read(&path).expect("the fixture");
     let manifest = format!(
         r#"{{
   "api": 1,
   "id": "{id}",
   "name": "Trap",
   "version": "0.1.0",
-  "wasm": "plugin.wasm",
+  "entry": "plugin.luau",
   "limits": {{ "memory_pages": 64 }},
   "activation": {{ "on": ["event:message_create", "decorate"] }},
   "permissions": {{ "capabilities": ["messages.read"], "network": [] }}
@@ -355,7 +355,7 @@ fn install_named(store: &mut Store, id: &str, fixture: &str) {
             reference: "main".to_owned(),
             rev: "0".repeat(40),
             manifest,
-            module: wasm,
+            module,
             icon: None,
             assets: Vec::new(),
         })
@@ -374,8 +374,8 @@ fn the_sample_ping_plugin_loads_and_declares_its_command() {
     let _environment = helper();
 
     let directory = tempfile::tempdir().expect("a temporary directory");
-    let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/ping/plugin.wasm");
-    let fetched = installing::from_wasm(&sample).expect("the sample reads");
+    let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/ping/plugin.luau");
+    let fetched = installing::from_file(&sample).expect("the sample reads");
     assert_eq!(fetched.id.to_string(), "com.example.ping");
     assert_eq!(
         fetched.review().capabilities,
@@ -456,8 +456,8 @@ fn an_enabled_plugin_answers_its_command_after_a_start() {
     let _environment = helper();
 
     let directory = tempfile::tempdir().expect("a temporary directory");
-    let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/ping/plugin.wasm");
-    let fetched = installing::from_wasm(&sample).expect("the sample reads");
+    let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/ping/plugin.luau");
+    let fetched = installing::from_file(&sample).expect("the sample reads");
     let id = fetched.id.clone();
     let mut store = Store::open(directory.path()).expect("a store");
     store.install(&fetched.into_package()).expect("it installs");
@@ -544,7 +544,7 @@ fn a_startup_plugin_runs_when_the_app_starts() {
     let directory = tempfile::tempdir().expect("a temporary directory");
     let mut store = Store::open(directory.path()).expect("a store");
     let id = PluginId::parse("dev.local.startup").expect("a plugin id");
-    install_named(&mut store, "dev.local.startup", "bad_answer.wasm");
+    install_named(&mut store, "dev.local.startup", "bad_answer.luau");
     // Its manifest asks to run at startup, which is the one trigger nothing has
     // to use by hand.
     let entry = {
@@ -565,7 +565,7 @@ fn a_startup_plugin_runs_when_the_app_starts() {
             reference: "main".to_owned(),
             rev: "0".repeat(40),
             manifest: text,
-            module: std::fs::read(fixture("bad_answer.wasm")).expect("the fixture"),
+            module: std::fs::read(fixture("bad_answer.luau")).expect("the fixture"),
             icon: None,
             assets: Vec::new(),
         })
@@ -615,7 +615,7 @@ fn install_interceptor(store: &mut Store, id: &str, fixture: &str) -> PluginId {
   "id": "{id}",
   "name": "Interceptor",
   "version": "0.1.0",
-  "wasm": "plugin.wasm",
+  "entry": "plugin.luau",
   "limits": {{ "memory_pages": 64 }},
   "permissions": {{ "capabilities": ["messages.intercept"], "network": [] }}
 }}
@@ -737,7 +737,7 @@ fn a_filter_rewrites_the_text_a_send_goes_out_with() {
 
     let directory = tempfile::tempdir().expect("a temporary directory");
     let mut store = Store::open(directory.path()).expect("a store");
-    let plugin = install_interceptor(&mut store, "dev.local.filter", "filter.wasm");
+    let plugin = install_interceptor(&mut store, "dev.local.filter", "filter.luau");
     drop(store);
 
     let (mut state, notices) = open_started(directory.path());
@@ -774,7 +774,7 @@ fn a_plugin_that_hangs_in_a_hook_costs_the_chain_s_budget_and_not_the_send() {
 
     let directory = tempfile::tempdir().expect("a temporary directory");
     let mut store = Store::open(directory.path()).expect("a store");
-    let plugin = install_interceptor(&mut store, "dev.local.spin", "spin_hook.wasm");
+    let plugin = install_interceptor(&mut store, "dev.local.spin", "spin_hook.luau");
     drop(store);
 
     let (mut state, notices) = open_started(directory.path());
@@ -798,9 +798,9 @@ fn a_plugin_that_hangs_in_a_hook_costs_the_chain_s_budget_and_not_the_send() {
 
 /// A plugin that only subscribes to messages, and hand it one.
 ///
-/// `bad_answer.wasm` is the fixture whose `yf_event` returns 0 and answers
-/// nothing, which is what the ABI says an event call answers; `bad_answer`
-/// misbehaves in its hook, which this test never runs.
+/// `bad_answer.luau` is the fixture whose `yf_event` returns nothing, which is
+/// what the ABI says an event call answers; `bad_answer` misbehaves in its
+/// hook, which this test never runs.
 fn manifest() -> String {
     r#"{
   "api": 1,
@@ -809,7 +809,7 @@ fn manifest() -> String {
   "version": "0.1.0",
   "description": "Answers every message with what it read.",
   "license": "MIT",
-  "wasm": "plugin.wasm",
+  "entry": "plugin.luau",
   "limits": { "memory_pages": 64 },
   "activation": { "on": ["event:message_create"] },
   "permissions": { "capabilities": ["messages.read"], "network": [] }
@@ -818,12 +818,12 @@ fn manifest() -> String {
     .to_owned()
 }
 
-fn wasm() -> Vec<u8> {
-    let path = fixture("bad_answer.wasm");
+fn module() -> Vec<u8> {
+    let path = fixture("bad_answer.luau");
     std::fs::read(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
 }
 
-fn install(store: &mut Store, manifest: &str, wasm: &[u8]) {
+fn install(store: &mut Store, manifest: &str, module: &[u8]) {
     store
         .install(&Package {
             id: PluginId::parse("dev.local.echo").expect("a plugin id"),
@@ -832,7 +832,7 @@ fn install(store: &mut Store, manifest: &str, wasm: &[u8]) {
             reference: "main".to_owned(),
             rev: "0".repeat(40),
             manifest: manifest.to_owned(),
-            module: wasm.to_vec(),
+            module: module.to_vec(),
             icon: None,
             assets: Vec::new(),
         })

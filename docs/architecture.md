@@ -200,9 +200,9 @@ contract: the frames, the payloads a guest's exports and imports carry, the
 manifest, the capabilities and the limits, with `serde` and no other dependency
 because both processes build it. [`icebreak-plugin-host`](../crates/icebreak-plugin-host)
 is the helper: `host.rs` is its main loop, `scheduler.rs` its mailboxes, lanes and
-deadlines, `runtime.rs` the Extism and wasmtime side, `pipe.rs` the frames on
+deadlines, `runtime/` the Luau (`mlua`) side, `pipe.rs` the frames on
 stdin and stdout, `logging.rs` the rule that the helper's own lines go to stderr,
-and `fetch/` the git install. The helper links Extism, wasmtime and `gix`
+and `fetch/` the git install. The helper links `mlua` (Luau) and `gix`
 and runs only when needed.
 
 The parent's half is two crates. `crates/icebreak-plugins/` is what the plugin
@@ -241,7 +241,7 @@ A change to what a plugin can do usually touches each of these steps:
    checks the capability in `permissions.rs` beside it and, for a request, the
    host in `network.rs` before doing any work.
 3. **Helper.** What the guest's call becomes in the sandbox is
-   `icebreak-plugin-host`'s `runtime.rs`, and when it runs is the scheduler's.
+   `icebreak-plugin-host`'s `runtime/`, and when it runs is the scheduler's.
 4. **Application.** An `Action` goes to `application/plugins/`, which decides
    what the effect is and hands it to the bridge; the answer comes back as an
    event, so a hook that looks synchronous is held in the application rather
@@ -284,14 +284,14 @@ behavior without claiming the native backend already runs on the web or Android.
 
 `icebreak-plugins` is a second executable, built from
 [`crates/icebreak-plugin-host`](../crates/icebreak-plugin-host). Plugins run in it
-rather than in Icebreak's process, so wasmtime, Cranelift and a guest's memory are
-not Icebreak's to carry; [plugins](plugins/README.md) has the lifecycle and the
+rather than in Icebreak's process, so Luau VMs and guest memory are not
+Icebreak's to carry; [plugins](plugins/README.md) has the lifecycle and the
 reasoning behind the split.
 
 Inside, the pipe owns the frames, the scheduler owns when and in what order a
-plugin runs, and `runtime` is Extism behind both. A module's file is checked for
-the `\0asm` magic, version 1 and its imports and exports before it is compiled.
-The frames, envelopes and manifest are in
+plugin runs, and `runtime/` is Luau (`mlua`) behind both. A module's file is
+checked for valid NUL-free UTF-8 and compiled to Luau bytecode without running
+guest code at install time. The frames, envelopes and manifest are in
 [`crates/icebreak-plugin-api`](../crates/icebreak-plugin-api), which both
 processes build; [the ABI](plugins/abi.md) describes them.
 
@@ -326,9 +326,9 @@ implement their own drafts, send handling or voice lifecycle.
 ## Checks and packaging
 
 `scripts/check` checks the whole workspace, including the headless build
-(`--no-default-features --features matrix,discord`), and then builds and tests
-the plugin helper with Extism on, assembles its fixtures and runs the
-measurement harness's tests; see [building](building.md#checks). Ignored chat
+(`--no-default-features --features matrix,discord`), checks the plugin fixtures,
+and builds and tests the plugin helper with Luau; see
+[building](building.md#checks). Ignored chat
 and voice tests belong to `icebreak-core`, so select them with
 `cargo test -p icebreak-core`.
 

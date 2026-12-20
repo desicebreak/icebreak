@@ -249,7 +249,7 @@ mod tests {
     }
 
     #[test]
-    fn a_manifest_without_wasm_sets_points_by_name() {
+    fn a_manifest_without_entry_sets_points_by_name() {
         assert_eq!(Sample::POINTS[1].doc, "How many messages a group holds.");
         let checked = plugin(
             "a",

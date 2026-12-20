@@ -587,7 +587,7 @@ pub struct UiRow {
 pub struct UiParts {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hide: Vec<String>,
-    /// Replacing one needs the plugin's `wasm` to draw what takes its place.
+    /// Replacing one needs the plugin's `entry` module to draw what takes its place.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub replace: Vec<String>,
 }
@@ -841,17 +841,21 @@ pub struct PluginManifest {
     /// Where the source that was reviewed lives.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    // keep-yapfast-start
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        alias = "min_yapfast"
+    )]
+    // keep-yapfast-end
     pub min_icebreak: Option<Version>,
 
-    /// The WebAssembly module, relative to the manifest. Absent for a plugin
+    /// The Luau module, relative to the manifest. Absent for a plugin
     /// that only sets named points or changes the interface.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub wasm: Option<PathBuf>,
+    pub entry: Option<PathBuf>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<PathBuf>,
-    #[serde(default)]
-    pub wasi: bool,
     /// The pictures and sounds it carries, by the name the plugin uses for
     /// each and its path inside the plugin's folder. Read, measured and sniffed
     /// at install ([`crate::assets`]), and handed to the plugin by name only.
@@ -969,7 +973,7 @@ impl PluginManifest {
                 ours: API_VERSION,
             });
         }
-        check_relative_path(self.wasm.as_deref(), "wasm")?;
+        check_relative_path(self.entry.as_deref(), "entry")?;
         check_relative_path(self.icon.as_deref(), "icon")?;
         if self.assets.len() > crate::assets::MAX_ASSETS {
             return Err(ManifestError::TooMany { field: "assets" });
@@ -983,7 +987,7 @@ impl PluginManifest {
             check_relative_path(Some(path), "assets")?;
         }
         self.check_words()?;
-        if self.wasm.is_none()
+        if self.entry.is_none()
             && self.commands.is_empty()
             && self.menus.is_empty()
             && self.rail_items.is_empty()
@@ -1422,7 +1426,7 @@ impl PluginManifest {
         for component in path.components() {
             match component {
                 Component::Normal(part) => out.push(part),
-                // `./plugin.wasm` reads the same file; anything else is refused.
+                // `./plugin.luau` reads the same file; anything else is refused.
                 Component::CurDir => {}
                 Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
                     return None;
@@ -1555,7 +1559,7 @@ impl fmt::Display for ManifestError {
                 write!(f, "`{field}` must be a path inside the plugin's directory")
             }
             ManifestError::DoesNothing => f.write_str(
-                "this plugin has no `wasm` and adds no command, menu row, button, setting, tweak \
+                "this plugin has no `entry` and adds no command, menu row, button, setting, tweak \
                  or change to the interface",
             ),
             ManifestError::MemoryPages { asked } => write!(
@@ -1622,7 +1626,7 @@ mod tests {
         "id": "com.example.word-filter",
         "name": "Word Filter",
         "version": "1.4.0",
-        "wasm": "plugin.wasm",
+        "entry": "plugin.luau",
         "limits": { "memory_pages": 128 },
         "activation": { "on": ["event:message_create", "command"] },
         "permissions": {
@@ -1722,7 +1726,7 @@ mod tests {
     fn a_powerful_field_goes_with_its_capability_and_says_something_agreeable() {
         let with = |permissions: &str| {
             PluginManifest::parse(&format!(
-                r#"{{"api":1,"id":"com.example.p","name":"P","version":"1.0.0","wasm":"p.wasm",
+                r#"{{"api":1,"id":"com.example.p","name":"P","version":"1.0.0","entry":"p.luau",
                     "permissions":{permissions}}}"#
             ))
         };
@@ -1790,7 +1794,7 @@ mod tests {
     fn an_offer_names_its_link_hosts_and_schemes_and_web_pictures_their_hosts() {
         let with = |permissions: &str| {
             PluginManifest::parse(&format!(
-                r#"{{"api":1,"id":"com.example.p","name":"P","version":"1.0.0","wasm":"p.wasm",
+                r#"{{"api":1,"id":"com.example.p","name":"P","version":"1.0.0","entry":"p.luau",
                     "permissions":{permissions}}}"#
             ))
         };
@@ -1831,14 +1835,14 @@ mod tests {
 
     #[test]
     fn refuses_a_path_out_of_the_plugin() {
-        for wasm in ["../plugin.wasm", "/plugin.wasm", "a/../../plugin.wasm"] {
-            let text = WORD_FILTER.replace("\"plugin.wasm\"", &format!("\"{wasm}\""));
+        for entry in ["../plugin.luau", "/plugin.luau", "a/../../plugin.luau"] {
+            let text = WORD_FILTER.replace("\"plugin.luau\"", &format!("\"{entry}\""));
             assert!(
                 matches!(
                     PluginManifest::parse(&text),
-                    Err(ManifestError::Path { field: "wasm" })
+                    Err(ManifestError::Path { field: "entry" })
                 ),
-                "{wasm} should be refused"
+                "{entry} should be refused"
             );
         }
     }
@@ -2033,7 +2037,7 @@ mod tests {
             "tweaks": { "messages.attachments.mosaic": false }
         }"#;
         let manifest = PluginManifest::parse(text).unwrap();
-        assert!(manifest.wasm.is_none());
+        assert!(manifest.entry.is_none());
         assert_eq!(manifest.limits.memory_pages, limits::DEFAULT_MEMORY_PAGES);
     }
 
@@ -2075,7 +2079,7 @@ mod tests {
     fn an_oauth_service_needs_its_capability_and_addresses_icebreak_can_use() {
         let with = |capabilities: &str, oauth: &str| {
             PluginManifest::parse(&format!(
-                r#"{{"api":1,"id":"com.example.o","name":"O","version":"1.0.0","wasm":"o.wasm",
+                r#"{{"api":1,"id":"com.example.o","name":"O","version":"1.0.0","entry":"o.luau",
                     "permissions":{{"capabilities":[{capabilities}]}},"oauth":{oauth}}}"#
             ))
         };
@@ -2126,7 +2130,7 @@ mod tests {
         }
         // The person's own app, from a string setting.
         let own = PluginManifest::parse(
-            r#"{"api":1,"id":"com.example.o","name":"O","version":"1.0.0","wasm":"o.wasm",
+            r#"{"api":1,"id":"com.example.o","name":"O","version":"1.0.0","entry":"o.luau",
                 "permissions":{"capabilities":["oauth.login"]},
                 "settings":[{"key":"app","type":"string","label":"Your Spotify app's client id"}],
                 "oauth":[{"provider":"spotify","client_id_setting":"app"}]}"#,
@@ -2139,7 +2143,7 @@ mod tests {
     fn keybinds_and_sounds_need_their_capability_and_their_names() {
         let with = |permissions: &str, rest: &str| {
             PluginManifest::parse(&format!(
-                r#"{{"api":1,"id":"com.example.k","name":"K","version":"1.0.0","wasm":"k.wasm",
+                r#"{{"api":1,"id":"com.example.k","name":"K","version":"1.0.0","entry":"k.luau",
                     "assets":{{"ding":"ding.wav"}},"permissions":{permissions},{rest}}}"#
             ))
         };

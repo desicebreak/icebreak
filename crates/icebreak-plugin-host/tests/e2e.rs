@@ -1,13 +1,13 @@
 //! End-to-end runs of the helper, as the parent runs it: the real binary, the
-//! real pipe and the real Extism runtime, driven by the frames in
+//! real pipe and the real Luau runtime, driven by the frames in
 //! [`icebreak_plugin_api::frame`] and [`icebreak_plugin_api::message`].
 //!
 //! Every test starts `icebreak-plugins run` itself, so a scenario that hangs is
 //! that test's problem alone: each wait has a budget, and the child is killed
 //! when the test ends, whether it passed or not.
 //!
-//! The modules are the text fixtures in `testing/plugins/`, which wasmtime
-//! compiles at load, so nothing here needs a WebAssembly toolchain.
+//! The modules are the Luau source fixtures in `testing/plugins/`, which the
+//! helper compiles to Luau bytecode at load.
 
 use std::io::BufReader;
 use std::path::{Path, PathBuf};
@@ -29,8 +29,8 @@ use tempfile::TempDir;
 /// How long one scenario may take to say the next thing it must say.
 ///
 /// The slowest step is a deadline being noticed, and the helper's own start
-/// budget for that is seconds; compiling a module from cold takes tens of
-/// milliseconds. This is generous beside both and still bounds a hung helper.
+/// budget for that is seconds; compiling a module from source takes a couple
+/// of milliseconds. This is generous beside both and still bounds a hung helper.
 const BUDGET: Duration = Duration::from_secs(20);
 
 /// The pages a plugin gets unless its scenario needs another number.
@@ -52,15 +52,15 @@ fn the_handshake_is_answered_with_ready() {
 }
 
 /// PLAN.md 14: a guest's standard output can't reach the pipe. The helper's
-/// stdout is the frame stream, so a WASI guest's write landing there would turn
+/// stdout is the frame stream, so a guest `print(...)` landing there would turn
 /// every later frame into garbage; each frame still reads as a `FromHelper`,
 /// which `wait_for` checks, and the helper goes on serving.
 #[test]
 fn a_guests_stdout_never_reaches_the_pipe() {
     let mut helper = Helper::start("stdout");
     let talker = plugin("stdout");
-    let wasm = fixtures().join("stdout.wasm");
-    helper.activate_with(&talker, &wasm, PAGES, true);
+    let entry = fixtures().join("stdout.luau");
+    helper.activate_module(&talker, &entry, PAGES);
     helper.wait_for(BUDGET, "Activated", |message| {
         matches!(message, FromHelper::Activated { .. })
     });
@@ -71,7 +71,7 @@ fn a_guests_stdout_never_reaches_the_pipe() {
         });
     }
     let echo = plugin("echo");
-    helper.activate(&echo, "echo.wat", PAGES);
+    helper.activate(&echo, "echo", PAGES);
     helper.wait_for(
         BUDGET,
         "Activated",
@@ -83,7 +83,7 @@ fn a_guests_stdout_never_reaches_the_pipe() {
 fn a_plugin_activates_and_runs_an_event() {
     let mut helper = Helper::start("activate");
     let echo = plugin("echo");
-    helper.activate(&echo, "echo.wat", PAGES);
+    helper.activate(&echo, "echo", PAGES);
     match helper.wait_for(BUDGET, "Activated", |message| {
         matches!(message, FromHelper::Activated { .. })
     }) {
@@ -148,7 +148,7 @@ fn a_plugin_activates_and_runs_an_event() {
 fn a_plugins_calls_and_memory_are_told_to_the_parent() {
     let mut helper = Helper::start("usage");
     let echo = plugin("echo");
-    helper.activate(&echo, "echo.wat", PAGES);
+    helper.activate(&echo, "echo", PAGES);
     helper.wait_for(BUDGET, "Activated", |message| {
         matches!(message, FromHelper::Activated { .. })
     });
@@ -183,17 +183,15 @@ fn a_plugins_calls_and_memory_are_told_to_the_parent() {
     }
 }
 
-/// The repository's sample plugin, built with the PDK, answers every hook the
-/// parent can put it in front of without trapping. A module built from an
-/// older PDK traps on a subject it doesn't know, which is how a stale
-/// `plugin.wasm` showed itself: its `yf_hook` refused `typing`.
+/// The repository's sample plugin answers every hook the parent can put it in
+/// front of without trapping, including `typing`.
 #[test]
 fn the_sample_plugin_answers_every_kind_of_hook() {
     use icebreak_plugin_api::hook::{AttachmentPending, TypingPending};
     let mut helper = Helper::start("ping-hooks");
     let ping = plugin("ping");
-    let wasm = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/ping/plugin.wasm");
-    helper.activate_module(&ping, &wasm, PAGES);
+    let entry = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/ping/plugin.luau");
+    helper.activate_module(&ping, &entry, PAGES);
     helper.wait_for(BUDGET, "Activated", |message| {
         matches!(message, FromHelper::Activated { .. })
     });
@@ -267,7 +265,7 @@ fn a_setting_read_inside_a_hook_is_answered_in_the_same_call() {
             storage: None,
         },
     );
-    helper.activate(&signer, "settings_hook.wat", PAGES);
+    helper.activate(&signer, "settings_hook", PAGES);
     helper.wait_for(BUDGET, "Activated", |message| {
         matches!(message, FromHelper::Activated { .. })
     });
@@ -304,7 +302,7 @@ fn a_setting_read_inside_a_hook_is_answered_in_the_same_call() {
 fn a_spinning_activation_is_cancelled() {
     let mut helper = Helper::start("spin");
     let spin = plugin("spin");
-    helper.activate(&spin, "spin.wat", PAGES);
+    helper.activate(&spin, "spin", PAGES);
     let fault = helper.wait_for_fault(BUDGET, FaultKind::Deadline);
     assert_eq!(fault.kind, FaultKind::Deadline);
 }
@@ -314,7 +312,7 @@ fn an_allocation_past_the_page_limit_is_an_out_of_memory_fault() {
     let mut helper = Helper::start("hog");
     let hog = plugin("hog");
     // 64 pages is 4 MiB, and the fixture grows past whatever it is given.
-    helper.activate(&hog, "hog.wat", 64);
+    helper.activate(&hog, "hog", 64);
     let fault = helper.wait_for_fault(BUDGET, FaultKind::OutOfMemory);
     assert_eq!(fault.kind, FaultKind::OutOfMemory);
 }
@@ -323,7 +321,7 @@ fn an_allocation_past_the_page_limit_is_an_out_of_memory_fault() {
 fn a_trap_is_a_trap_fault() {
     let mut helper = Helper::start("trap");
     let trapped = plugin("trap");
-    helper.activate(&trapped, "trap.wat", PAGES);
+    helper.activate(&trapped, "trap", PAGES);
     let fault = helper.wait_for_fault(BUDGET, FaultKind::Trap);
     assert_eq!(fault.kind, FaultKind::Trap);
 }
@@ -332,7 +330,7 @@ fn a_trap_is_a_trap_fault() {
 fn a_plugin_that_refuses_to_activate_is_a_fault() {
     let mut helper = Helper::start("bad-activate");
     let bad = plugin("bad-activate");
-    helper.activate(&bad, "bad_activate.wat", PAGES);
+    helper.activate(&bad, "bad_activate", PAGES);
     let fault = helper.wait_for_fault(BUDGET, FaultKind::ActivateFailed);
     assert_eq!(fault.kind, FaultKind::ActivateFailed);
 }
@@ -342,12 +340,12 @@ fn a_guest_call_reaches_the_parent_and_is_answered() {
     let mut helper = Helper::start("call");
     let slow = plugin("slow-host");
     // A plugin whose `yf_event` answers nothing, which is what the ABI says an
-    // event call answers: `echo.wat` copies its batch back, and the runtime
+    // event call answers: `echo.luau` copies its batch back, and the runtime
     // refuses that as an answer an event doesn't take, so it would fault while
     // this test waited for its `EventDone`.
     let other = plugin("other");
-    helper.activate(&slow, "slow_host.wat", PAGES);
-    helper.activate(&other, "bad_answer.wat", PAGES);
+    helper.activate(&slow, "slow_host", PAGES);
+    helper.activate(&other, "bad_answer", PAGES);
     for _ in [&slow, &other] {
         helper.wait_for(BUDGET, "Activated", |message| {
             matches!(message, FromHelper::Activated { .. })
@@ -475,7 +473,7 @@ fn a_ui_call_reaches_the_parent_rather_than_answering_unsupported() {
 fn the_showcase_decorates_and_its_new_calls_reach_the_parent() {
     let mut helper = Helper::start("showcase");
     let showcase = plugin("showcase");
-    let module = fixtures().join("showcase").join("plugin.wasm");
+    let module = fixtures().join("showcase").join("plugin.luau");
     helper.activate_module(&showcase, &module, PAGES);
     helper.wait_for(BUDGET, "Activated", |message| {
         matches!(message, FromHelper::Activated { .. })
@@ -577,7 +575,7 @@ fn the_showcase_decorates_and_its_new_calls_reach_the_parent() {
 fn the_controls_sample_turns_keys_and_buttons_into_its_calls() {
     let mut helper = Helper::start("controls");
     let controls = plugin("controls");
-    let module = fixtures().join("controls").join("plugin.wasm");
+    let module = fixtures().join("controls").join("plugin.luau");
     helper.activate_module(&controls, &module, PAGES);
     let mut drawn = Vec::new();
     for _ in 0..2 {
@@ -688,7 +686,7 @@ fn the_controls_sample_turns_keys_and_buttons_into_its_calls() {
 fn a_hook_that_answers_nonsense_fails_open() {
     let mut helper = Helper::start("bad-answer");
     let bad = plugin("bad-answer");
-    helper.activate(&bad, "bad_answer.wat", PAGES);
+    helper.activate(&bad, "bad_answer", PAGES);
     helper.wait_for(BUDGET, "Activated", |message| {
         matches!(message, FromHelper::Activated { .. })
     });
@@ -739,7 +737,7 @@ fn a_hook_that_answers_nonsense_fails_open() {
 fn a_hung_hook_is_cancelled_and_the_chain_answers_without_it() {
     let mut helper = Helper::start("hung-hook");
     let hung = plugin("hung-hook");
-    helper.activate(&hung, "spin_hook.wat", PAGES);
+    helper.activate(&hung, "spin_hook", PAGES);
     helper.wait_for(BUDGET, "Activated", |message| {
         matches!(message, FromHelper::Activated { .. })
     });
@@ -811,7 +809,7 @@ fn a_late_host_answer_never_faults_the_input_waiting_for_it() {
     // Unstretched: the 250 ms an input gets is what this is about.
     let mut helper = Helper::start_with_slack("late-input", 1);
     let late = plugin("late-input");
-    helper.activate(&late, "late_input.wat", PAGES);
+    helper.activate(&late, "late_input", PAGES);
     helper.wait_for(BUDGET, "Activated", |message| {
         matches!(message, FromHelper::Activated { .. })
     });
@@ -860,7 +858,7 @@ fn a_late_host_answer_never_faults_the_input_waiting_for_it() {
 }
 
 /// What JSON costs a hook round trip, for plan §10.2: the exchange through the
-/// pipe, the scheduler and Extism, against encoding and decoding the same two
+/// pipe, the scheduler and Luau, against encoding and decoding the same two
 /// messages. MessagePack is only worth adding if JSON is over a fifth of it.
 ///
 /// It is a test rather than a benchmark so that it runs where the rest do: the
@@ -872,7 +870,7 @@ fn the_json_in_a_hook_is_a_small_part_of_the_round_trip() {
 
     let mut helper = Helper::start("json-cost");
     let echo = plugin("json-cost");
-    helper.activate(&echo, "echo.wat", PAGES);
+    helper.activate(&echo, "echo", PAGES);
     helper.wait_for(BUDGET, "Activated", |message| {
         matches!(message, FromHelper::Activated { .. })
     });
@@ -971,35 +969,16 @@ fn fixtures() -> PathBuf {
         .expect("the fixture folder is in the repository")
 }
 
-/// A module that asks the parent for `request`, made from the fixture that asks
-/// it for an `http.fetch`.
-///
-/// A fixture of its own would need a WebAssembly toolchain, and the helper loads
-/// compiled modules only, so a test that wants a guest to name another method
-/// rewrites the request in the one that already makes a call: it is a data
-/// segment, the module copies a fixed count of its own bytes into an
-/// allocation, and the replacement is padded to that count with spaces, which
-/// JSON reads as the end of the value.
+/// Writes a small Luau module whose `yf_event` sends `request` via `yf_call`.
 fn asking_for(folder: &TempDir, request: &str) -> PathBuf {
-    /// The request `slow_host.wat` carries, as its data segment holds it.
-    const ASKED: &str = r#"{"method":"http.fetch","payload":{"method":"GET","url":"https://api.example.com/version"}}"#;
-    assert!(
-        request.len() <= ASKED.len(),
-        "a rewritten request has to fit the {} bytes the fixture copies, and this one is {}",
-        ASKED.len(),
-        request.len()
+    let source = format!(
+        "local M = {{}}\n\
+         function M.yf_activate() end\n\
+         function M.yf_event() yf_call([==[{request}]==]) end\n\
+         return M\n"
     );
-    let mut bytes = std::fs::read(fixtures().join("slow_host.wasm"))
-        .expect("the fixture module is in the repository");
-    let at = bytes
-        .windows(ASKED.len())
-        .position(|window| window == ASKED.as_bytes())
-        .expect("`slow_host.wasm` holds the request it copies");
-    let mut padded = request.to_owned();
-    padded.push_str(&" ".repeat(ASKED.len() - request.len()));
-    bytes[at..at + ASKED.len()].copy_from_slice(padded.as_bytes());
-    let module = folder.path().join("request.wasm");
-    std::fs::write(&module, bytes).expect("the rewritten module is written");
+    let module = folder.path().join("request.luau");
+    std::fs::write(&module, source).expect("the rewritten module is written");
     module
 }
 
@@ -1118,9 +1097,8 @@ impl Helper {
             id,
             &ToHelper::Load {
                 plugin: plugin.clone(),
-                wasm: fixtures().join(fixture).with_extension("wasm"),
+                entry: fixtures().join(fixture).with_extension("luau"),
                 memory_pages,
-                wasi: false,
             },
         );
     }
@@ -1130,12 +1108,7 @@ impl Helper {
     ///
     /// Loading and activating are one phase, which is why the request carries
     /// both.
-    fn activate_module(&mut self, plugin: &PluginId, wasm: &Path, memory_pages: u32) {
-        self.activate_with(plugin, wasm, memory_pages, false);
-    }
-
-    /// The same, saying whether the module asked for WASI.
-    fn activate_with(&mut self, plugin: &PluginId, wasm: &Path, memory_pages: u32, wasi: bool) {
+    fn activate_module(&mut self, plugin: &PluginId, entry: &Path, memory_pages: u32) {
         let id = self.next_id();
         self.send(
             FrameKind::Request,
@@ -1143,9 +1116,8 @@ impl Helper {
             &ToHelper::Activate {
                 plugin: plugin.clone(),
                 load: Some(Activation {
-                    wasm: wasm.to_path_buf(),
+                    entry: entry.to_path_buf(),
                     memory_pages,
-                    wasi,
                     state: None,
                     hooks: false,
                 }),
@@ -1155,8 +1127,8 @@ impl Helper {
 
     /// Activates one of the fixtures, giving it its module in the same request.
     fn activate(&mut self, plugin: &PluginId, fixture: &str, memory_pages: u32) {
-        let wasm = fixtures().join(fixture).with_extension("wasm");
-        self.activate_module(plugin, &wasm, memory_pages);
+        let entry = fixtures().join(fixture).with_extension("luau");
+        self.activate_module(plugin, &entry, memory_pages);
     }
 
     /// Activates a plugin whose module the helper was given earlier, by a `load`.
@@ -1372,7 +1344,7 @@ impl Drop for Helper {
 fn a_load_that_waits_a_moment_for_its_activation_is_not_the_end() {
     let mut helper = Helper::start("slow-load");
     let plugin = plugin("echo");
-    helper.load(&plugin, "bad_answer.wat", PAGES);
+    helper.load(&plugin, "bad_answer", PAGES);
     // Longer than the helper's own grace, so this proves the slot is counted as
     // work in progress rather than the exit merely being late.
     std::thread::sleep(Duration::from_secs(3));
@@ -1390,7 +1362,7 @@ fn a_load_that_waits_a_moment_for_its_activation_is_not_the_end() {
 fn the_split_sample_marks_a_row_and_answers_its_clicks() {
     let mut helper = Helper::start("split");
     let split = plugin("split");
-    let module = fixtures().join("split").join("plugin.wasm");
+    let module = fixtures().join("split").join("plugin.luau");
     helper.activate_module(&split, &module, PAGES);
     let FromHelper::Call { request, .. } = helper.wait_for(BUDGET, "ui.mark_row", |message| {
         matches!(message, FromHelper::Call { .. })

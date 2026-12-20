@@ -179,8 +179,8 @@ fn refused(error: &keyring::Error, what: &'static str) -> anyhow::Error {
     }
 }
 
-fn named(account: &str) -> Result<Entry> {
-    Entry::new(SERVICE, account)
+fn named(service: &str, account: &str) -> Result<Entry> {
+    Entry::new(service, account)
         .map_err(|error| refused(&error, "could not access the OS credential store"))
 }
 
@@ -202,7 +202,7 @@ pub fn check() -> Result<()> {
     }
     match InFile::chosen() {
         Some(file) => file.items().map(drop),
-        None => named(INDEX).map(drop),
+        None => named(SERVICE, INDEX).map(drop),
     }
 }
 
@@ -343,12 +343,14 @@ impl Vault for Installed {
     }
 }
 
-/// The OS credential store.
-struct Os;
+mod carried;
+
+/// The OS credential store, under one service name.
+struct Os(&'static str);
 
 impl Vault for Os {
     fn read(&self, name: &str) -> Result<Option<String>> {
-        match named(name)?.get_password() {
+        match named(self.0, name)?.get_password() {
             Ok(value) => Ok(Some(value)),
             Err(keyring::Error::NoEntry) => Ok(None),
             Err(error) => Err(refused(
@@ -359,7 +361,7 @@ impl Vault for Os {
     }
 
     fn write(&self, name: &str, value: &str) -> Result<()> {
-        named(name)?.set_password(value).map_err(|error| {
+        named(self.0, name)?.set_password(value).map_err(|error| {
             refused(
                 &error,
                 "could not save the login in the OS credential store",
@@ -368,7 +370,7 @@ impl Vault for Os {
     }
 
     fn delete(&self, name: &str) -> Result<()> {
-        match named(name)?.delete_credential() {
+        match named(self.0, name)?.delete_credential() {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
             Err(error) => Err(refused(
                 &error,
@@ -465,7 +467,10 @@ fn with_vault<T>(run: impl FnOnce(&dyn Vault) -> Result<T>) -> Result<T> {
     } else if let Some(file) = InFile::chosen() {
         run(&file)
     } else {
-        run(&Os)
+        run(&carried::Carried::new(
+            Os(SERVICE),
+            Os(crate::legacy::KEYRING_SERVICE),
+        ))
     }
 }
 
@@ -861,7 +866,9 @@ pub(crate) fn cache_key() -> Result<crate::cache::Key> {
             Ok(key)
         });
     }
-    let entry = named(CACHE_KEY)?;
+    // A key kept under the name an earlier version used moves to this one first.
+    let _ = carried::Carried::new(Os(SERVICE), Os(crate::legacy::KEYRING_SERVICE)).read(CACHE_KEY);
+    let entry = named(SERVICE, CACHE_KEY)?;
     match entry.get_password() {
         Ok(hex) => {
             if let Some(key) = crate::cache::read_key(&hex) {

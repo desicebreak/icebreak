@@ -60,6 +60,7 @@ pub mod i18n;
 pub mod inline;
 pub mod keybinds;
 pub mod layout_file;
+pub mod legacy;
 pub mod leveling;
 pub mod link_host;
 pub mod links;

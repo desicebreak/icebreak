@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Uploads a nightly build's files to the draft pre-release the workflow's
+# `version` job made, for scripts/ci-publish-nightly to collect. Every job
+# uploads only its own files, once it has passed its checks.
+#
+#   scripts/ci-upload TAG LABEL FILE...
+#
+# A `*-source.zip` is the same in every build that makes one. The upload keeps
+# each as `ci-source-LABEL.zip`, so that the publisher can check that they
+# match before it publishes one under the real name. GH_TOKEN and GH_REPO
+# name the credentials and the repository, as for `gh`.
+set -euo pipefail
+if (($# < 3)); then
+  echo "usage: scripts/ci-upload TAG LABEL FILE..." >&2
+  exit 2
+fi
+tag=$1 label=$2
+shift 2
+
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+for file in "$@"; do
+  [[ -f $file ]] || { echo "scripts/ci-upload: no $file" >&2; exit 1; }
+  case $(basename "$file") in
+    *-source.zip) ln -s "$(realpath "$file")" "$stage/ci-source-$label.zip" ;;
+    *) ln -s "$(realpath "$file")" "$stage/$(basename "$file")" ;;
+  esac
+done
+
+# The runners share a rate-limited connection, and GitHub drops an upload now
+# and then; --clobber makes a retry replace what the failed one left.
+for attempt in 1 2 3 4; do
+  if gh release upload "$tag" "$stage"/* --clobber; then
+    exit 0
+  fi
+  echo "scripts/ci-upload: attempt $attempt failed" >&2
+  sleep $((attempt * 15))
+done
+echo "scripts/ci-upload: giving up" >&2
+exit 1

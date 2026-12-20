@@ -6,10 +6,10 @@
 //! ```text
 //! lock.json            what is installed, and which plugins are on
 //! grants.json          what the person allowed; read by `permissions`
-//! store/<sha256>/      manifest.json and plugin.wasm, content-addressed; the
+//! store/<sha256>/      manifest.json and plugin.luau, content-addressed; the
 //!                      current version and the one a roll back returns to
 //! data/<id>/           a plugin's storage and settings
-//! cache/               the helper's compile cache; safe to delete
+//! cache/               reserved for helper scratch; safe to delete
 //! ```
 //!
 //! Nothing here runs a plugin. A module is hashed against the digest the lock
@@ -40,7 +40,7 @@ const LOCK: &str = "lock.json";
 /// Where content-addressed plugin files sit, inside the plugin directory.
 const STORE: &str = "store";
 /// Where a module and an icon go when the manifest names neither.
-const MODULE_FILE: &str = "plugin.wasm";
+const MODULE_FILE: &str = "plugin.luau";
 const ICON_FILE: &str = "icon.png";
 /// Where a version's assets go, one file per name the manifest gives.
 const ASSETS: &str = "assets";
@@ -72,7 +72,7 @@ pub struct Package {
     pub rev: String,
     /// The manifest's text, written as `manifest.json`.
     pub manifest: String,
-    /// The module, written as `plugin.wasm`.
+    /// The module, written as `plugin.luau`.
     pub module: Vec<u8>,
     /// `icon.png`, when the manifest names one.
     pub icon: Option<Vec<u8>>,
@@ -154,7 +154,7 @@ impl Store {
         let id = package.id.as_str();
         // Digests are read through a borrow: a module is up to 64 MiB, and this
         // is the one pass over it that isn't the write itself.
-        let wasm_sha256 = sha256(&package.module);
+        let module_sha256 = sha256(&package.module);
         let manifest_sha256 = sha256(package.manifest.as_bytes());
         // The directory a version lives in is named after both, because both
         // decide what runs. Naming it after the module alone would let a
@@ -167,7 +167,7 @@ impl Store {
         let assets_sha256 = assets_digest(&package.assets);
         let address = {
             let mut digest = Sha256::new();
-            digest.update(wasm_sha256.as_bytes());
+            digest.update(module_sha256.as_bytes());
             digest.update(b":");
             digest.update(manifest_sha256.as_bytes());
             if let Some(assets) = &assets_sha256 {
@@ -207,7 +207,7 @@ impl Store {
             "rev": package.rev,
             "origin": "url",
             "store": address,
-            "wasm_sha256": wasm_sha256,
+            "module_sha256": module_sha256,
             "manifest_sha256": manifest_sha256,
             "enabled": enabled,
         });
@@ -330,8 +330,8 @@ impl Store {
             .with_context(|| format!("could not create {}", store.display()))?;
         let directory = store.join(address);
         // At the names its manifest gives them, not names of this side's
-        // choosing: `module` reads `manifest.wasm` beside `manifest.json`, so a
-        // plugin whose module is `ping.wasm` has to find a `ping.wasm` there.
+        // choosing: `module` reads `manifest.entry` beside `manifest.json`, so a
+        // plugin whose module is `ping.luau` has to find a `ping.luau` there.
         let (module_name, icon_name) = names(package);
         if directory.join("manifest.json").is_file()
             && directory.join(&module_name).is_file()
@@ -541,7 +541,7 @@ impl Store {
         // guessing: the address is over the module and manifest together, and
         // one digest alone doesn't give it. The digests stay as a fallback for
         // lock files written before the address was recorded.
-        let candidates = [&entry.store, &entry.wasm_sha256, &entry.manifest_sha256];
+        let candidates = [&entry.store, &entry.module_sha256, &entry.manifest_sha256];
         candidates
             .into_iter()
             .filter(|sha| !sha.is_empty())
@@ -556,10 +556,10 @@ impl Store {
     /// module, or anything else that changed it, is caught before the helper
     /// ever opens it.
     pub fn module(&self, entry: &LockEntry, manifest: &PluginManifest) -> Result<Module, String> {
-        let Some(wasm) = manifest.wasm.as_deref() else {
+        let Some(entry_path) = manifest.entry.as_deref() else {
             return Err("it has no module to run".to_owned());
         };
-        if entry.wasm_sha256.is_empty() {
+        if entry.module_sha256.is_empty() {
             // Without a recorded digest there is nothing to check the file
             // against, and an unchecked module is one this build doesn't run.
             return Err("the lock file records no digest for its module".to_owned());
@@ -568,15 +568,14 @@ impl Store {
             .store_dir(entry)
             .ok_or_else(|| "its files are missing from the plugin store".to_owned())?;
         let relative = manifest
-            .resolve(wasm)
+            .resolve(entry_path)
             .ok_or_else(|| "its module is named outside its own directory".to_owned())?;
-        let expected = entry.wasm_sha256.to_ascii_lowercase();
+        let expected = entry.module_sha256.to_ascii_lowercase();
         let path = directory.join(relative);
         let mut module = Module {
             path,
             sha: expected.clone(),
             memory_pages: manifest.limits.memory_pages,
-            wasi: manifest.wasi,
             stamp: Stamp::default(),
         };
         module.stamp = Stamp::of(&module.path)?;
@@ -838,7 +837,6 @@ pub struct Module {
     pub sha: String,
     /// Pages of guest memory, 64 KiB each.
     pub memory_pages: u32,
-    pub wasi: bool,
     /// The file as it was when it was hashed, so a check before each load is a
     /// stat rather than another pass over 8 MiB.
     stamp: Stamp,
@@ -852,7 +850,6 @@ impl Module {
             path: PathBuf::new(),
             sha: String::new(),
             memory_pages: 0,
-            wasi: false,
             stamp: Stamp::default(),
         }
     }
@@ -878,7 +875,7 @@ impl Stamp {
 }
 
 /// The SHA-256 of some bytes, in lowercase hex: what the lock file records as
-/// `wasm_sha256`, and what a registry's entry pins.
+/// `module_sha256`, and what a registry's entry pins.
 pub fn sha256(bytes: &[u8]) -> String {
     hex(Sha256::digest(bytes).as_slice())
 }
@@ -978,9 +975,9 @@ fn names(package: &Package) -> (PathBuf, PathBuf) {
         Err(_) => return (PathBuf::from(MODULE_FILE), PathBuf::from(ICON_FILE)),
     };
     let module = manifest
-        .wasm
+        .entry
         .as_ref()
-        .and_then(|wasm| manifest.resolve(wasm))
+        .and_then(|entry| manifest.resolve(entry))
         .unwrap_or_else(|| PathBuf::from(MODULE_FILE));
     let icon = manifest
         .icon
@@ -1046,7 +1043,7 @@ fn lock_dirs(root: &Path, lock: &Value) -> Vec<PathBuf> {
         .flat_map(|plugins| plugins.values());
     for entry in entries {
         for named in [Some(entry), entry.get("previous")].into_iter().flatten() {
-            for key in ["store", "wasm_sha256", "manifest_sha256"] {
+            for key in ["store", "module_sha256", "manifest_sha256"] {
                 let sha = named.get(key).and_then(Value::as_str).unwrap_or("");
                 if sha.is_empty() {
                     continue;
@@ -1111,7 +1108,7 @@ pub struct LockEntry {
     pub store: String,
     /// The SHA-256 of the module that runs.
     #[serde(default)]
-    pub wasm_sha256: String,
+    pub module_sha256: String,
     /// The SHA-256 of the manifest the module was reviewed with.
     #[serde(default)]
     pub manifest_sha256: String,
@@ -1150,7 +1147,7 @@ mod tests {
             reference: "main".to_owned(),
             rev: version.to_owned(),
             manifest: format!(
-                r#"{{"api":1,"id":"{id_text}","name":"M","version":"{version}","wasm":"plugin.wasm"}}"#
+                r#"{{"api":1,"id":"{id_text}","name":"M","version":"{version}","entry":"plugin.luau"}}"#
             ),
             module: module.to_vec(),
             icon: None,
@@ -1257,46 +1254,46 @@ mod tests {
     }
 
     /// A module is stored at the name its manifest uses, because that is the
-    /// name the registry reads it back by: a plugin installed from `Ping.wasm`
-    /// declares `ping.wasm`, and writing `plugin.wasm` left it installed and
+    /// name the registry reads it back by: a plugin installed from `Ping.luau`
+    /// declares `ping.luau`, and writing `plugin.luau` left it installed and
     /// unable to run.
     #[test]
     fn a_module_keeps_the_name_its_manifest_gives_it() {
         let (_directory, mut store) = store();
-        let mut package = package("local.ping", "0.1.0", b"module one");
-        package.manifest = package.manifest.replace("\"plugin.wasm\"", "\"ping.wasm\"");
+        let mut package = package("local.ping", "0.1.0", b"return {}");
+        package.manifest = package.manifest.replace("\"plugin.luau\"", "\"ping.luau\"");
         store.install(&package).expect("it installs");
 
         let entry = entry(&store, &package.id);
         let directory = store.root().join(STORE).join(&entry.store);
         assert!(
-            directory.join("ping.wasm").is_file(),
+            directory.join("ping.luau").is_file(),
             "{:?}",
             versions(&store)
         );
-        assert!(!directory.join("plugin.wasm").exists());
+        assert!(!directory.join("plugin.luau").exists());
         // And what the registry reads is there, which is what enabling needs.
         let module = store.module(&entry, &store.manifest(&entry).expect("its manifest"));
         assert!(module.is_ok(), "{module:?}");
     }
 
     /// A version a build wrote with the wrong file names is rewritten rather
-    /// than kept: installing the same `.wasm` again is how a person fixes the
+    /// than kept: installing the same `.luau` again is how a person fixes the
     /// plugin that kept crashing, and the bytes are the same either way.
     #[test]
     fn installing_again_repairs_a_version_missing_its_named_module() {
         let (_directory, mut store) = store();
-        let mut package = package("local.ping", "0.1.0", b"module one");
-        package.manifest = package.manifest.replace("\"plugin.wasm\"", "\"ping.wasm\"");
+        let mut package = package("local.ping", "0.1.0", b"return {}");
+        package.manifest = package.manifest.replace("\"plugin.luau\"", "\"ping.luau\"");
         store.install(&package).expect("it installs");
         let entry = entry(&store, &package.id);
         let directory = store.root().join(STORE).join(&entry.store);
-        // What the build that named every module `plugin.wasm` left behind.
-        fs::remove_file(directory.join("ping.wasm")).expect("its module");
-        fs::write(directory.join("plugin.wasm"), b"module one").expect("the old name");
+        // What the build that named every module `plugin.luau` left behind.
+        fs::remove_file(directory.join("ping.luau")).expect("its module");
+        fs::write(directory.join("plugin.luau"), b"return {}").expect("the old name");
 
         store.install(&package).expect("it installs again");
-        assert!(directory.join("ping.wasm").is_file(), "named again");
+        assert!(directory.join("ping.luau").is_file(), "named again");
         assert!(
             store
                 .module(&entry, &store.manifest(&entry).expect("its manifest"))
@@ -1308,18 +1305,18 @@ mod tests {
     #[test]
     fn an_install_writes_its_files_under_one_content_addressed_name() {
         let (_directory, mut store) = store();
-        let mut package = package("com.example.install", "1.0.0", b"module one");
+        let mut package = package("com.example.install", "1.0.0", b"return {}");
         package.icon = Some(b"png".to_vec());
         store.install(&package).expect("it installs");
 
         // The name covers the module and the manifest together: a manifest that
         // changed with the module unchanged must not share a directory.
         let address = entry(&store, &package.id).store;
-        let wasm = hex(&Sha256::digest(&package.module));
-        assert_ne!(address, wasm, "the manifest is part of the name");
+        let digest = hex(&Sha256::digest(&package.module));
+        assert_ne!(address, digest, "the manifest is part of the name");
         let directory = store.root().join(STORE).join(&address);
         assert_eq!(
-            fs::read(directory.join("plugin.wasm")).expect("the module"),
+            fs::read(directory.join("plugin.luau")).expect("the module"),
             package.module
         );
         assert_eq!(
@@ -1339,7 +1336,7 @@ mod tests {
         assert_eq!(installed.reference, "main");
         assert_eq!(installed.rev, "1.0.0");
         assert_eq!(installed.store, address);
-        assert_eq!(installed.wasm_sha256, wasm);
+        assert_eq!(installed.module_sha256, digest);
         assert_eq!(
             installed.manifest_sha256,
             hex(&Sha256::digest(package.manifest.as_bytes()))
@@ -1597,13 +1594,13 @@ mod tests {
         let directory = directory.path().join("plugins").join(STORE).join("aa");
         fs::create_dir_all(&directory).expect("a store directory");
         fs::write(directory.join("manifest.json"), "{}").expect("a manifest");
-        fs::write(directory.join("plugin.wasm"), b"not the module").expect("a module");
+        fs::write(directory.join("plugin.luau"), b"not the module").expect("a module");
         let entry = LockEntry {
-            wasm_sha256: "aa".to_owned(),
+            module_sha256: "aa".to_owned(),
             ..LockEntry::default()
         };
         let manifest = PluginManifest::parse(
-            r#"{"api":1,"id":"com.example.module","name":"M","version":"1.0.0","wasm":"plugin.wasm"}"#,
+            r#"{"api":1,"id":"com.example.module","name":"M","version":"1.0.0","entry":"plugin.luau"}"#,
         )
         .expect("a manifest");
         let error = store.module(&entry, &manifest).expect_err("a mismatch");
@@ -1616,8 +1613,8 @@ mod tests {
     #[test]
     fn assets_are_stored_by_name_and_checked_again_when_read() {
         let (_directory, mut store) = store();
-        let mut with_assets = package("dev.local.sounds", "1.0.0", b"\0asm");
-        with_assets.manifest = r#"{"api":1,"id":"dev.local.sounds","name":"Sounds","version":"1.0.0","wasm":"plugin.wasm","assets":{"beep":"sounds/beep.wav","logo":"logo.png"}}"#.to_owned();
+        let mut with_assets = package("dev.local.sounds", "1.0.0", b"return {}");
+        with_assets.manifest = r#"{"api":1,"id":"dev.local.sounds","name":"Sounds","version":"1.0.0","entry":"plugin.luau","assets":{"beep":"sounds/beep.wav","logo":"logo.png"}}"#.to_owned();
         with_assets.assets = vec![
             ("beep".to_owned(), b"RIFF\0\0\0\0WAVEfmt ".to_vec()),
             ("logo".to_owned(), b"\x89PNG\r\n\x1a\nIHDR".to_vec()),
@@ -1645,7 +1642,7 @@ mod tests {
         fs::write(directory.join(ASSETS).join("logo"), b"<svg/>").expect("a write");
         assert!(store.asset(entry, &manifest, "logo").is_err());
         // The same module and manifest with other assets is another version.
-        let mut changed = package("dev.local.sounds", "1.0.0", b"\0asm");
+        let mut changed = package("dev.local.sounds", "1.0.0", b"return {}");
         changed.manifest = with_assets.manifest.clone();
         changed.assets = vec![
             ("beep".to_owned(), b"OggS\0".to_vec()),

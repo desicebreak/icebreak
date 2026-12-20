@@ -1201,7 +1201,7 @@ mod tests {
     fn a_tampered_commit_or_hash_is_refused() {
         let catalog = registry(&["com.example.word-filter"]);
         let entry = catalog.entry("com.example.word-filter").expect("an entry");
-        let module = b"\0asm\x01\0\0\0".to_vec();
+        let module = b"return {}".to_vec();
         let honest = Fetched {
             id: PluginId::parse("com.example.word-filter").expect("an id"),
             source: entry.repo.clone(),

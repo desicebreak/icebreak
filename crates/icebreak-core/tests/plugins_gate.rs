@@ -679,7 +679,7 @@ fn a_bare_wildcard_is_refused_by_the_manifest() {
         "id": "com.example.anywhere",
         "name": "Anywhere",
         "version": "1.0.0",
-        "wasm": "plugin.wasm",
+        "entry": "plugin.luau",
         "permissions": { "capabilities": ["network"], "network": ["*"] }
     }"#;
     assert!(

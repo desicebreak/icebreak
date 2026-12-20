@@ -11,9 +11,9 @@
 //!   -p icebreak-plugin-host --test perf -- --ignored --nocapture --test-threads 1
 //! ```
 //!
-//! `echo.wasm` and `filter.wasm` are hand-written fixtures that answer at once,
-//! so a number for them is the helper's own overhead. `plugins/ping` is a Rust
-//! plugin built with the PDK, which parses what it is given as a real guest
+//! `echo.luau` and `filter.luau` are minimal fixtures that answer at once, so
+//! a number for them is the helper's own overhead. `plugins/ping` is the
+//! bundled sample Luau plugin, which parses what it is given as a real guest
 //! does.
 
 use std::io::{BufReader, BufWriter, Write};
@@ -60,13 +60,13 @@ fn perf_helper() {
     // Activation of the PDK plugin: cold, then from the compile cache in a new
     // helper.
     let ping = plugin("ping");
-    let ping_wasm = repository().join("plugins/ping/plugin.wasm");
+    let ping_entry = repository().join("plugins/ping/plugin.luau");
     let mut cold = Vec::new();
     let mut warm = Vec::new();
     for round in 0..6 {
         let mut helper = Helper::start_with_cache(&cache);
         let started = Instant::now();
-        helper.activate(&ping, &ping_wasm);
+        helper.activate(&ping, &ping_entry);
         helper.wait(|message| matches!(message, FromHelper::Activated { .. }));
         if round == 0 {
             cold.push(started.elapsed());
@@ -74,20 +74,20 @@ fn perf_helper() {
             warm.push(started.elapsed());
         }
     }
-    table.row("activate ping (cold compile)", &mut cold);
-    table.row("activate ping (compile cache)", &mut warm);
+    table.row("activate ping (first)", &mut cold);
+    table.row("activate ping (subsequent)", &mut warm);
 
     let mut helper = Helper::start_with_cache(&cache);
     helper.send(FrameKind::Hello, 1, &ToHelper::Hello { api: API_VERSION });
     helper.wait(|message| matches!(message, FromHelper::Ready { .. }));
     let echo = plugin("echo");
     let filter = plugin("filter");
-    for (id, wasm) in [
-        (&echo, fixtures().join("echo.wasm")),
-        (&filter, fixtures().join("filter.wasm")),
-        (&ping, ping_wasm),
+    for (id, entry) in [
+        (&echo, fixtures().join("echo.luau")),
+        (&filter, fixtures().join("filter.luau")),
+        (&ping, ping_entry),
     ] {
-        helper.activate(id, &wasm);
+        helper.activate(id, &entry);
         helper.wait(|message| matches!(message, FromHelper::Activated { .. }));
     }
 
@@ -489,7 +489,7 @@ impl Helper {
         write_frame(&mut self.stdin, &Frame::new(kind, id, payload)).expect("the pipe takes it");
     }
 
-    fn activate(&mut self, plugin: &PluginId, wasm: &Path) {
+    fn activate(&mut self, plugin: &PluginId, entry: &Path) {
         let id = self.next_id();
         self.send(
             FrameKind::Request,
@@ -497,9 +497,8 @@ impl Helper {
             &ToHelper::Activate {
                 plugin: plugin.clone(),
                 load: Some(Activation {
-                    wasm: wasm.to_path_buf(),
+                    entry: entry.to_path_buf(),
                     memory_pages: PAGES,
-                    wasi: false,
                     state: None,
                     hooks: false,
                 }),
@@ -579,7 +578,7 @@ impl Drop for Helper {
 
 /// What many plugins cost: 200 instances activated together (a start with a
 /// catalog's worth installed and on), one message decorated by 50 plugins at
-/// once, and the helper's idle cost with the 200 up. `echo.wasm` answers at
+/// once, and the helper's idle cost with the 200 up. `echo.luau` answers at
 /// once, so every number is the helper's own overhead per plugin.
 ///
 /// ```sh
@@ -595,7 +594,7 @@ fn perf_many_plugins() {
     println!("load average: {}", load.trim());
     let cache = std::env::temp_dir().join("icebreak-plugins-perf/many-cache");
     let _ = std::fs::remove_dir_all(&cache);
-    let echo_wasm = fixtures().join("echo.wasm");
+    let echo_entry = fixtures().join("echo.luau");
     let ids: Vec<PluginId> = (0..MANY)
         .map(|index| plugin(&format!("echo-{index:03}")))
         .collect();
@@ -627,7 +626,7 @@ fn perf_many_plugins() {
         );
         let started = Instant::now();
         for id in &ids {
-            helper.activate(id, &echo_wasm);
+            helper.activate(id, &echo_entry);
         }
         let (mut activated, mut faults, mut evicted) = (0usize, 0usize, 0usize);
         let deadline = Instant::now() + Duration::from_secs(120);

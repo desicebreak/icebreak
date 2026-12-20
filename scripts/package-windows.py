@@ -87,6 +87,16 @@ def inno_setup():
         return prefix
     installer = prefix.parent / f"innosetup-{INNO_SETUP_VERSION}-x64.exe"
     download_inno_setup(installer)
+    # Wine makes the prefix first, with no display: made inside the private X
+    # server below, its setup stalls (on this machine) and leaves the
+    # 32-bit half (syswow64) empty, so no 32-bit program starts in it.
+    subprocess.run(
+        ["wine", "wineboot", "--init"],
+        env=wine_environment(prefix),
+        check=True,
+        timeout=600,
+    )
+    subprocess.run(["wineserver", "-w"], env=wine_environment(prefix), check=True, timeout=300)
     # Its installer opens windows even when silent, so it gets a private X server.
     environment = dict(os.environ, WINEPREFIX=str(prefix), WINEDEBUG="-all")
     environment.pop("WAYLAND_DISPLAY", None)
@@ -157,7 +167,8 @@ def compile_installer(package, version, flavour, output, iscc=None):
 
 
 def package_installer_from_zip(archive_path, output, flavour):
-    """Build the per-user installer on a native Windows runner."""
+    """Build the per-user installer from the x64 ZIP: on Windows with Inno Setup's own
+    installer, unpacked into a temporary folder, elsewhere with Inno Setup under Wine."""
     with tempfile.TemporaryDirectory(prefix="icebreak-inno-") as temporary:
         temporary = Path(temporary)
         with zipfile.ZipFile(archive_path) as archive:
@@ -172,6 +183,12 @@ def package_installer_from_zip(archive_path, output, flavour):
         check_windows_executable(executable, "x64")
         if digest(executable) != build["executable_sha256"]:
             raise SystemExit("Windows executable does not match BUILD.json")
+        if os.name != "nt":
+            output.mkdir(parents=True, exist_ok=True)
+            destination = compile_installer(payload, version, flavour, output)
+            update_checksums(output, [destination])
+            print(f"Packaged {destination}")
+            return
         installer = temporary / f"innosetup-{INNO_SETUP_VERSION}-x64.exe"
         download_inno_setup(installer)
         compiler_dir = temporary / "compiler"
@@ -204,7 +221,7 @@ def main():
     binary.add_argument(
         "--installer-from-zip",
         type=Path,
-        help="build an x64 Setup EXE from the portable ZIP on Windows",
+        help="build an x64 Setup EXE from the portable ZIP, on Windows or with Wine",
     )
     parser.add_argument(
         "--flavour",
@@ -218,10 +235,8 @@ def main():
     )
     args = parser.parse_args()
     if args.installer_from_zip:
-        if os.name != "nt" or args.no_installer:
-            parser.error(
-                "--installer-from-zip requires Windows and cannot be used with --no-installer"
-            )
+        if args.no_installer:
+            parser.error("--installer-from-zip cannot be used with --no-installer")
         output = (args.output or args.installer_from_zip.parent).resolve()
         package_installer_from_zip(args.installer_from_zip, output, args.flavour)
         return

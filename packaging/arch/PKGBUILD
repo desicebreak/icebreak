@@ -13,6 +13,11 @@ pkgdesc='Native Discord client that stays light on memory'
 arch=(x86_64)
 url='https://github.com/desicebreak/icebreak'
 license=(GPL-3.0-or-later)
+# The package this one replaces, from before the project was renamed.
+# keep-yapfast
+replaces=(yapfast)
+# keep-yapfast
+conflicts=(yapfast)
 # The binary links glib2, libpulse, alsa-lib (cpal's ALSA host), libstdc++, libgcc and glibc. Its one ld-linux entry is real: it imports
 # __tls_get_addr from the loader, which namcap reports as an unused library.
 # The rest is loaded at runtime with dlopen, so namcap reports it as "may not be needed": wayland and libxkbcommon

@@ -275,17 +275,17 @@ fn a_symbolic_link_in_a_repository_is_refused() {
     let source = tempfile::tempdir().expect("a repository's directory");
     // Where a plugin's module should be.
     let echo = source.path().join("plugins/echo");
-    write_plugin(&echo, "dev.local.echo", "plugin.wasm");
-    std::os::unix::fs::symlink("../../../outside.wasm", echo.join("plugin.wasm"))
+    write_plugin(&echo, "dev.local.echo", "plugin.luau");
+    std::os::unix::fs::symlink("../../../outside.luau", echo.join("plugin.luau"))
         .expect("a symbolic link where the module should be");
     // And a folder in the path its manifest names.
     let linked = source.path().join("plugins/linked");
-    write_plugin(&linked, "dev.local.linked", "sub/plugin.wasm");
+    write_plugin(&linked, "dev.local.linked", "sub/plugin.luau");
     std::os::unix::fs::symlink("../../../outside", linked.join("sub"))
         .expect("a symbolic link where a folder should be");
     git::commit(source.path());
 
-    for (path, named) in [("plugins/echo", "plugin.wasm"), ("plugins/linked", "`sub`")] {
+    for (path, named) in [("plugins/echo", "plugin.luau"), ("plugins/linked", "`sub`")] {
         let url = format!("file://{}#path={path}", source.path().display());
         let error = installing::fetch(&url).expect_err("the link is refused, not read");
         assert!(error.contains("symbolic link"), "{path}: {error}");
@@ -354,14 +354,14 @@ fn install_startup(directory: &Path) {
   "id": "{ONE}",
   "name": "One",
   "version": "0.1.0",
-  "wasm": "plugin.wasm",
+  "entry": "plugin.luau",
   "limits": {{ "memory_pages": 64 }},
   "activation": {{ "on": ["startup"] }},
   "permissions": {{ "capabilities": [], "network": [] }}
 }}
 "#
     );
-    let module = std::fs::read(fixture("bad_answer.wasm")).expect("the fixture");
+    let module = std::fs::read(fixture("bad_answer.luau")).expect("the fixture");
     let id = PluginId::parse(ONE).expect("a plugin id");
     let mut store = Store::open(directory).expect("a store");
     store
@@ -380,10 +380,10 @@ fn install_startup(directory: &Path) {
     store.set_enabled(&id, true).expect("it is on");
 }
 
-/// Writes a plugin's folder: a manifest naming `wasm` as its module, and no
+/// Writes a plugin's folder: a manifest naming `entry` as its module, and no
 /// module of its own, which is what the links below stand in for.
 #[cfg(unix)]
-fn write_plugin(folder: &Path, id: &str, wasm: &str) {
+fn write_plugin(folder: &Path, id: &str, entry: &str) {
     std::fs::create_dir_all(folder).expect("the plugin's folder");
     let manifest = format!(
         r#"{{
@@ -391,7 +391,7 @@ fn write_plugin(folder: &Path, id: &str, wasm: &str) {
   "id": "{id}",
   "name": "Echo",
   "version": "0.1.0",
-  "wasm": "{wasm}",
+  "entry": "{entry}",
   "permissions": {{ "capabilities": [], "network": [] }}
 }}
 "#

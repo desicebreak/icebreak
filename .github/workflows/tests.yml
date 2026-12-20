@@ -5,39 +5,36 @@ on: workflow_dispatch
 permissions:
   contents: read
 
+env:
+  # Every VM starts empty, so incremental compilation only costs time.
+  CARGO_INCREMENTAL: 0
+  # Nix fetches its flake inputs from GitHub; the token lifts the limit for
+  # requests without one, which the runners share.
+  NIX_CONFIG: access-tokens = github.com=${{ github.token }}
+
 jobs:
+  # On the self-hosted runners, like every workflow here: the repository's
+  # Actions policy allows only its own actions, so the checkout is plain git
+  # and a failed run's logs go to the job's output, not to an artifact.
   matrix:
     name: Matrix builds and live DNS test
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, ci-icebreak-x64]
     timeout-minutes: 120
-    env:
-      CARGO_INCREMENTAL: 0
     steps:
-      - name: Free disk space
+      # The guest's job service PATH leaves out the system profile, where nix is.
+      - name: Put nix on PATH
+        run: echo /run/current-system/sw/bin >> "$GITHUB_PATH"
+
+      - name: Check out the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android \
-            /opt/ghc /opt/hostedtoolcache/CodeQL
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: cachix/install-nix-action@d698718aa798980d17dd749f03beae0b51183399 # v31
-        with:
-          github_access_token: ${{ github.token }}
-      - uses: kunobi-ninja/kache-action@061011817fd04b0e460f79d6bb3c115b1fc8f029 # v1
-        with:
-          version: 2.4.0
-          max-size: 2GiB
-          pr-comment: false
-      - uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-            ~/.rustup/toolchains
-            ~/.rustup/downloads
-          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
-          restore-keys: cargo-${{ runner.os }}-
+          git init -q .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
+          git -c "http.extraheader=Authorization: basic $auth" fetch -q --depth=1 origin "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+
       - run: nix develop path:./nix --command scripts/check --fast --matrix
       # A renamed test must fail this check, even though libtest exits
       # successfully when an exact name matches zero tests.
@@ -50,9 +47,13 @@ jobs:
             a_real_name_resolves_to_addresses_the_gate_accepts 2>&1 |
             tee "$RUNNER_TEMP/plugins_gate.log"
           grep -q 'test result: ok\. 1 passed' "$RUNNER_TEMP/plugins_gate.log"
-      - if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: check-logs-matrix
-          path: target/check/*.log
-          if-no-files-found: ignore
+      # Each step's log, where the first lines scripts/check prints leave off.
+      - name: Show the check logs
+        if: failure()
+        run: |
+          for log in target/check/*.log; do
+            [ -f "$log" ] || continue
+            echo "::group::$log"
+            tail -n 300 "$log"
+            echo "::endgroup::"
+          done

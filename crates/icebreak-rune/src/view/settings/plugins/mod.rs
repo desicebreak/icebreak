@@ -1,5 +1,5 @@
 //! Settings → Plugins page: installed plugin list, search, safe-mode bulk
-//! toggle, local `.wasm` install, update-all, powerful capabilities switch,
+//! toggle, local `.luau` install, update-all, powerful capabilities switch,
 //! and drill-down into [`detail`].
 
 mod detail;
@@ -47,10 +47,10 @@ pub(in crate::view::settings) fn plugins_page(w: &Window) -> El {
     let mut actions = row().w_full().gap(8.0).items_center();
     actions = actions.child(small_button(
         look,
-        "settings/plugins/install-wasm",
-        tr("Install .wasm…"),
+        "settings/plugins/install-file",
+        tr("Install .luau…"),
         Kind::Primary,
-        |w| w.pick_plugin_wasm(),
+        |w| w.pick_plugin_file(),
     ));
     if updatable > 0 {
         actions = actions.child(small_button(
@@ -153,7 +153,7 @@ pub(in crate::view::settings) fn plugins_page(w: &Window) -> El {
     if view.advanced.sandbox_unavailable {
         out = out.child(
             text(tr(
-                "OS sandbox is unavailable here; plugins run under wasmtime isolation only.",
+                "OS sandbox is unavailable here; plugins run under Luau isolation only.",
             ))
             .font(type_::SMALL)
             .color(look.danger)

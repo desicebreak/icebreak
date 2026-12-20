@@ -1123,7 +1123,7 @@ pub struct Package {
 }
 
 /// The top-level keys of `theme.json`.
-const TOP_KEYS: [&str; 17] = [
+const TOP_KEYS: [&str; 18] = [
     "theme_api",
     "id",
     "name",
@@ -1134,6 +1134,7 @@ const TOP_KEYS: [&str; 17] = [
     "source",
     "based_on",
     "min_icebreak",
+    crate::legacy::THEME_MIN_VERSION_KEY,
     "preview",
     "icon",
     "variants",
@@ -1356,7 +1357,10 @@ impl Package {
             license,
             source,
             based_on,
-            min_icebreak: string(top, "min_icebreak")?,
+            min_icebreak: match string(top, "min_icebreak")? {
+                Some(version) => Some(version),
+                None => string(top, crate::legacy::THEME_MIN_VERSION_KEY)?,
+            },
             preview,
             icon,
             dark,

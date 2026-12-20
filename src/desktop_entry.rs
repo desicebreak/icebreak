@@ -54,6 +54,7 @@ fn install_in(data: &Path, system: &[PathBuf], image: &Path) -> io::Result<bool>
         .to_str()
         .filter(|image| !image.contains(['\n', '\r']))
         .ok_or_else(|| io::Error::other("the AppImage's path can't go in a desktop entry"))?;
+    crate::legacy::remove_appimage_entry(data, image);
     let name = format!("{APP_ID}.desktop");
     let applications = data.join("applications");
     let path = applications.join(&name);
@@ -171,7 +172,10 @@ mod tests {
         assert!(text.contains(&format!(
             "\nTryExec={IMAGE}\nExec=\"{IMAGE}\" --open-link %u\n"
         )));
-        assert!(text.contains("\nMimeType=x-scheme-handler/icebreak;\n"));
+        // The old name's links open it too.
+        // keep-yapfast-start
+        assert!(text.contains("\nMimeType=x-scheme-handler/icebreak;x-scheme-handler/yapfast;\n"));
+        // keep-yapfast-end
         assert!(text.contains(&format!("\nIcon={APP_ID}\n")));
         let icon = data
             .path()
@@ -182,6 +186,24 @@ mod tests {
         assert_eq!(mode & 0o777, 0o644);
         // The next start finds both in place.
         assert!(!install_in(data.path(), &[], Path::new(IMAGE)).unwrap());
+    }
+
+    #[test]
+    fn the_entry_of_the_old_name_is_replaced_not_shown_twice() {
+        let data = tempfile::tempdir().unwrap();
+        // keep-yapfast-start
+        let old = data
+            .path()
+            .join("applications/io.github.yapfast.Yapfast.desktop");
+        // keep-yapfast-end
+        write(
+            &old,
+            format!("[Desktop Entry]\nExec=\"{IMAGE}\" --open-link %u\n").as_bytes(),
+        )
+        .unwrap();
+        assert!(install_in(data.path(), &[], Path::new(IMAGE)).unwrap());
+        assert!(!old.exists());
+        assert!(entry_in(data.path()).contains("TryExec="));
     }
 
     #[test]

@@ -19,6 +19,7 @@ use semver::{BuildMetadata, Prerelease};
 use crate::build_info::Channel;
 
 pub mod install;
+mod legacy;
 mod notes;
 pub mod signature;
 mod source;

@@ -179,10 +179,10 @@ pub struct Manifest {
     pub name: String,
     #[serde(default)]
     pub version: String,
-    /// The module, if the plugin runs code; a plugin without one only changes
-    /// what its manifest names.
+    /// The Luau module, if the plugin runs code; a plugin without one only
+    /// changes what its manifest names.
     #[serde(default)]
-    pub wasm: Option<String>,
+    pub entry: Option<String>,
     #[serde(default)]
     pub permissions: Permissions,
     /// Rows the plugin adds to menus.
@@ -443,7 +443,7 @@ pub fn load_folder(folder: &Path) -> Vec<Found> {
         Ok(entries) => entries
             .filter_map(Result::ok)
             .map(|entry| entry.path())
-            .filter(|path| path.join(MANIFEST).is_file())
+            .filter(|path| icebreak_plugin_api::legacy::manifest_in(path, MANIFEST).is_file())
             .collect(),
         Err(error) => {
             tracing::warn!(folder = %folder.display(), %error, "could not read the plugins folder");
@@ -453,7 +453,7 @@ pub fn load_folder(folder: &Path) -> Vec<Found> {
     folders.sort();
     let mut found: Vec<Found> = Vec::new();
     for folder in folders {
-        let path = folder.join(MANIFEST);
+        let path = icebreak_plugin_api::legacy::manifest_in(&folder, MANIFEST);
         let read = std::fs::read_to_string(&path).map_err(|error| error.to_string());
         match read.and_then(|text| Manifest::parse(&text)) {
             Ok(manifest) if found.iter().any(|other| other.manifest.id == manifest.id) => {

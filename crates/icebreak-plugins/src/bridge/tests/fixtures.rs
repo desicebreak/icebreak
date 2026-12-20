@@ -4,18 +4,18 @@ use crate::bridge::more_calls::{self, MoreCall};
 /// A manifest for a plugin that intercepts sends, keeps storage and listens
 /// to typing.
 pub(super) const HOOK_MANIFEST: &str = r#"{"api":1,"id":"com.example.hook","name":"Hook","version":"1.0.0",
-        "wasm":"plugin.wasm",
+        "entry":"plugin.luau",
         "permissions":{"capabilities":["messages.intercept","storage","messages.read"]},
         "activation":{"on":["event:typing"]}}"#;
 
 /// A manifest that may read what the application knows.
 pub(super) const READ_MANIFEST: &str = r#"{"api":1,"id":"com.example.reader","name":"Reader",
-        "version":"1.0.0","wasm":"plugin.wasm",
+        "version":"1.0.0","entry":"plugin.luau",
         "permissions":{"capabilities":["messages.read","people.read","servers.read"]}}"#;
 
 /// A plugin allowed to modify the interface.
 pub(super) const PAINTER_MANIFEST: &str = r#"{"api":1,"id":"com.example.painter","name":"Painter",
-        "version":"1.0.0","wasm":"plugin.wasm",
+        "version":"1.0.0","entry":"plugin.luau",
         "permissions":{"capabilities":["ui.modify"]}}"#;
 
 /// One `ui.set_slot` call, as the helper hands one over.
@@ -33,7 +33,7 @@ pub(super) fn text_tree(text: &str) -> serde_json::Value {
 }
 
 pub(super) const UPLOAD_MANIFEST: &str = r#"{"api":1,"id":"com.example.upload","name":"Upload","version":"1.0.0",
-        "wasm":"plugin.wasm",
+        "entry":"plugin.luau",
         "permissions":{"capabilities":["uploads.intercept"]}}"#;
 
 /// The reply a chain sends for the request it was handed: the helper's own
@@ -87,7 +87,7 @@ pub(super) fn action_manifest(capabilities: &[&str]) -> String {
     let declared = serde_json::json!(capabilities);
     format!(
         r#"{{"api":1,"id":"com.example.actions","name":"Actions","version":"1.0.0",
-                "wasm":"plugin.wasm",
+                "entry":"plugin.luau",
                 "permissions":{{"capabilities":{declared}}}}}"#,
     )
 }
@@ -183,7 +183,7 @@ pub(super) fn installed_with_assets(directory: &Path, capabilities: &[&str]) -> 
     let declared = serde_json::json!(capabilities);
     let manifest = format!(
         r#"{{"api":1,"id":"com.example.showcase","name":"Showcase","version":"1.0.0",
-            "wasm":"plugin.wasm","assets":{{"beep":"beep.wav","logo":"logo.png"}},
+            "entry":"plugin.luau","assets":{{"beep":"beep.wav","logo":"logo.png"}},
             "activation":{{"on":["decorate"]}},
             "permissions":{{"capabilities":{declared}}}}}"#,
     );

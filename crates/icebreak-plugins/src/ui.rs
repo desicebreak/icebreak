@@ -1037,8 +1037,11 @@ pub fn check(manifest: &Manifest) -> Checked {
                 refuse(what, "this part can't be replaced");
                 continue;
             }
-            if manifest.wasm.is_none() {
-                refuse(what, "replacing a part needs the plugin's wasm to draw it");
+            if manifest.entry.is_none() {
+                refuse(
+                    what,
+                    "replacing a part needs the plugin's module to draw it",
+                );
                 continue;
             }
             Change::ReplacePart(part)
@@ -2301,7 +2304,7 @@ mod tests {
     #[test]
     fn a_tree_is_the_part_its_manifest_names_for_its_slot() {
         let named = manifest(
-            r#"{ "api": 1, "id": "com.example.player", "name": "Player", "wasm": "p.wasm",
+            r#"{ "api": 1, "id": "com.example.player", "name": "Player", "entry": "p.luau",
                 "parts": [{ "name": "now-playing", "slot": "banner" },
                           { "name": "lyrics", "slot": "dialog" },
                           { "name": "confirm", "slot": "dialog" }] }"#,
@@ -2335,7 +2338,7 @@ mod tests {
         // A slot this build doesn't have is refused on the plugin's page, and a
         // name a theme couldn't address refuses the manifest.
         let elsewhere = manifest(
-            r#"{ "api": 1, "id": "a.b", "name": "x", "wasm": "p.wasm",
+            r#"{ "api": 1, "id": "a.b", "name": "x", "entry": "p.luau",
                 "parts": [{ "name": "side", "slot": "panel" }] }"#,
         );
         assert_eq!(
@@ -2469,15 +2472,15 @@ mod tests {
                 "this part no longer exists",
                 "this part can't be hidden",
                 "the plugin changes it twice",
-                "replacing a part needs the plugin's wasm to draw it",
+                "replacing a part needs the plugin's module to draw it",
             ]
         );
-        let with_wasm = manifest(
-            r#"{ "api": 1, "id": "a.b", "name": "x", "wasm": "plugin.wasm",
+        let with_entry = manifest(
+            r#"{ "api": 1, "id": "a.b", "name": "x", "entry": "plugin.luau",
                 "permissions": { "capabilities": ["ui.modify"] },
                 "ui": { "parts": { "replace": ["account.identity", "timeline.typing"] } } }"#,
         );
-        let checked = check(&with_wasm);
+        let checked = check(&with_entry);
         assert_eq!(
             checked.changes,
             [Change::ReplacePart(Part::AccountIdentity)]

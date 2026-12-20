@@ -50,7 +50,7 @@ fn notifications_are_held_to_ten_in_ten_seconds() {
     let plugin = installed(
         directory.path(),
         r#"{"api":1,"id":"com.example.alerts","name":"Alerts","version":"1.0.0",
-            "wasm":"plugin.wasm","permissions":{"capabilities":["notifications"]}}"#,
+            "entry":"plugin.luau","permissions":{"capabilities":["notifications"]}}"#,
     );
     let (wake, notices) = notice_channel();
     let shared = shared(directory.path(), wake);
@@ -102,7 +102,7 @@ fn a_notification_answer_adds_the_plugins_buttons() {
     use icebreak_plugin_api::call::NotifyButton;
     use icebreak_plugin_api::hook::NotificationPending;
     const GATE: &str = r#"{"api":1,"id":"com.example.gate","name":"Gate",
-        "version":"1.0.0","wasm":"plugin.wasm",
+        "version":"1.0.0","entry":"plugin.luau",
         "activation":{"on":["event:app_focus"]},
         "permissions":{"capabilities":["notifications.intercept"]}}"#;
     let pending = NotificationPending {
@@ -164,7 +164,7 @@ fn a_notification_is_rewritten_shown_or_kept_back() {
     use crate::bridge::more_calls::{MoreNotice, Shown};
     use icebreak_plugin_api::hook::NotificationPending;
     const GATE: &str = r#"{"api":1,"id":"com.example.gate","name":"Gate",
-        "version":"1.0.0","wasm":"plugin.wasm",
+        "version":"1.0.0","entry":"plugin.luau",
         "activation":{"on":["event:app_focus"]},
         "permissions":{"capabilities":["notifications.intercept"]}}"#;
     let pending = NotificationPending {
@@ -230,9 +230,9 @@ fn a_notification_is_rewritten_shown_or_kept_back() {
 fn another_plugins_toast_waits_on_the_plugin_that_gates_toasts() {
     use icebreak_plugin_api::hook::ToastPending;
     const TIMER: &str = r#"{"api":1,"id":"com.example.timer","name":"Timer","version":"1.0.0",
-        "wasm":"plugin.wasm","permissions":{"capabilities":[]}}"#;
+        "entry":"plugin.luau","permissions":{"capabilities":[]}}"#;
     const GATE: &str = r#"{"api":1,"id":"com.example.gate","name":"Gate","version":"1.0.0",
-        "wasm":"plugin.wasm","activation":{"on":["event:app_focus"]},
+        "entry":"plugin.luau","activation":{"on":["event:app_focus"]},
         "permissions":{"capabilities":["notifications.intercept"]}}"#;
     let directory = tempfile::tempdir().expect("a temporary directory");
     let [timer, gate]: [PluginId; 2] = install_all(directory.path(), &[TIMER, GATE])
@@ -413,7 +413,7 @@ fn a_plugins_notification_is_rewritten_dropped_or_shown_as_posted() {
     use crate::bridge::more_calls::{MoreNotice, ToastShown};
     use icebreak_plugin_api::hook::ToastPending;
     const GATE: &str = r#"{"api":1,"id":"com.example.gate","name":"Gate","version":"1.0.0",
-        "wasm":"plugin.wasm","activation":{"on":["event:app_focus"]},
+        "entry":"plugin.luau","activation":{"on":["event:app_focus"]},
         "permissions":{"capabilities":["notifications.intercept"]}}"#;
     let pending = ToastPending {
         plugin: "com.example.timer".into(),

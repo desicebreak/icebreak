@@ -343,7 +343,7 @@ fn leaving_a_call_goes_on_whatever_voice_pre_leave_answers() {
     use crate::bridge::more_calls::MoreNotice;
     use icebreak_plugin_api::hook::VoiceLeavePending;
     const EXIT: &str = r#"{"api":1,"id":"com.example.exit","name":"Exit","version":"1.0.0",
-        "wasm":"plugin.wasm","activation":{"on":["event:app_focus"]},
+        "entry":"plugin.luau","activation":{"on":["event:app_focus"]},
         "permissions":{"capabilities":["voice.soundboard"]}}"#;
     let leaving = || {
         HookSubject::VoiceLeave(VoiceLeavePending {

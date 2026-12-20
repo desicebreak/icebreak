@@ -7,7 +7,7 @@ use super::*;
 fn embeds_are_suppressed_behind_a_click_and_links_unfurled() {
     use crate::bridge::more_calls::MoreCall;
     const EMBEDDER: &str = r#"{"api":1,"id":"com.example.embeds","name":"Embeds",
-        "version":"1.0.0","wasm":"plugin.wasm",
+        "version":"1.0.0","entry":"plugin.luau",
         "permissions":{"capabilities":["messages.send","messages.read","network"],
             "network":["example.com"]}}"#;
     let (_directory, plugin, shared, notices) = setup(EMBEDDER);
@@ -68,7 +68,7 @@ fn embeds_are_suppressed_behind_a_click_and_links_unfurled() {
 fn spoilers_are_shown_and_a_pin_waits_for_a_click() {
     use crate::bridge::more_calls::MoreCall;
     const PINNER: &str = r#"{"api":1,"id":"com.example.pinner","name":"Pinner",
-        "version":"1.0.0","wasm":"plugin.wasm",
+        "version":"1.0.0","entry":"plugin.luau",
         "permissions":{"capabilities":["messages.send"]}}"#;
     let (_directory, plugin, shared, notices) = setup(PINNER);
     let mut session = session_stub().0;
@@ -106,7 +106,7 @@ fn spoilers_are_shown_and_a_pin_waits_for_a_click() {
 fn who_reacted_is_asked_of_discord() {
     use crate::bridge::more_calls::MoreCall;
     const READER: &str = r#"{"api":1,"id":"com.example.reactions","name":"Reactions",
-        "version":"1.0.0","wasm":"plugin.wasm",
+        "version":"1.0.0","entry":"plugin.luau",
         "permissions":{"capabilities":["messages.read"]}}"#;
     let (_directory, plugin, shared, notices) = setup(READER);
     let asked =
@@ -147,7 +147,7 @@ fn who_reacted_is_asked_of_discord() {
 #[test]
 fn time_patterns_are_checked() {
     const TIMES: &str = r#"{"api":1,"id":"com.example.times","name":"Times",
-        "version":"1.0.0","wasm":"plugin.wasm",
+        "version":"1.0.0","entry":"plugin.luau",
         "permissions":{"capabilities":["ui.modify"]}}"#;
     let (_directory, plugin, shared, notices) = setup(TIMES);
     let mut session = session_stub().0;
@@ -211,14 +211,14 @@ fn the_reply_bars_at_is_set_with_messages_intercept() {
 #[test]
 fn an_unfurl_reaches_only_the_hosts_a_fetch_would() {
     const READER: &str = r#"{"api":1,"id":"com.example.reader","name":"Reader",
-        "version":"1.0.0","wasm":"plugin.wasm",
+        "version":"1.0.0","entry":"plugin.luau",
         "permissions":{"capabilities":["messages.read"]}}"#;
     const LISTED: &str = r#"{"api":1,"id":"com.example.listed","name":"Listed",
-        "version":"1.0.0","wasm":"plugin.wasm",
+        "version":"1.0.0","entry":"plugin.luau",
         "permissions":{"capabilities":["network"],
             "network":["example.com","*.cdn.example.com"]}}"#;
     const ANYWHERE: &str = r#"{"api":1,"id":"com.example.anywhere","name":"Anywhere",
-        "version":"1.0.0","wasm":"plugin.wasm",
+        "version":"1.0.0","entry":"plugin.luau",
         "permissions":{"capabilities":["net.any"]}}"#;
     let unfurl = |urls: &[&str]| serde_json::json!({ "urls": urls });
     let directory = tempfile::tempdir().expect("a temporary directory");

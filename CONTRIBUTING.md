@@ -200,8 +200,13 @@ hashes on every pull request and push to `main`. Changes confined to docs,
 Markdown or the listed media types skip the build when the base commit is
 available. Starting CI manually runs all jobs.
 
-Linux jobs use Ubuntu and the toolchain in `rust-toolchain.toml`. Two runners
-share the work, each with its own compiler cache.
+Every job runs on the project's self-hosted Linux runners, in the Nix dev shell
+and with the toolchain in `rust-toolchain.toml`, and none uses an action: the
+repository's Actions policy allows only its own. A pull request from a fork
+waits for a maintainer's approval before it runs. Each job is a fresh VM with
+4 vCPUs, 10 GiB and no cache, and two run at once, so a cold build is slow and
+the small checks share one job. See
+[Nightly releases](docs/packaging.md#nightly-releases) for the pools.
 
 - The Clippy job checks the workspace, then lints and links the tests for
   `icebreak-core` with only the `plugins` feature and its dependencies.
@@ -209,8 +214,10 @@ share the work, each with its own compiler cache.
   `cargo nextest` and runs `scripts/test-fake-discord`. It then builds the
   default workspace binaries and runs `icebreak --smoke-test`.
 
-The other jobs run prek (including rustfmt), `cargo audit --deny warnings`
-with the exceptions in `.cargo/audit.toml`, and `cargo machete`. Use
+The lint job runs the documentation, translation and fixture checks, then prek
+(including rustfmt), `cargo audit --deny warnings` with the exceptions in
+`.cargo/audit.toml`, and `cargo machete`; the Clippy and tests jobs wait for
+its first three checks. Use
 **Actions → Matrix and plugin DNS → Run workflow** for the extended checks.
 That workflow needs network access for the live DNS test.
 

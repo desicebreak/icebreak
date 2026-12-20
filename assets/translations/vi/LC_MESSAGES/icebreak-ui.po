@@ -101,6 +101,10 @@ msgstr "(đã chỉnh sửa)"
 msgid "(empty)"
 msgstr "(trống)"
 
+#: crates/icebreak-rune/src/view/code/chrome.rs
+msgid "(guessed)"
+msgstr ""
+
 #: crates/icebreak-rune/src/view/profile_editor/card.rs
 msgid "+  Add Connection"
 msgstr "+ Thêm kết nối"
@@ -1285,7 +1289,7 @@ msgstr "Câu trả lời"
 msgid "Any changes you made will be lost if you exit now."
 msgstr "Những thay đổi bạn đã thực hiện sẽ bị mất nếu bạn thoát lúc này."
 
-#: crates/icebreak-rune/src/view/signin.rs
+#: crates/icebreak-rune/src/view/signin.rs crates/icebreak-rune/src/view/signin_compact.rs
 msgid "Anyone with your token can use your account. Paste it only here, and never share it."
 msgstr "Bất kỳ ai có mã token của bạn đều có thể dùng tài khoản của bạn. Chỉ dán mã vào đây và tuyệt đối không chia sẻ với ai."
 
@@ -2069,6 +2073,10 @@ msgstr "Màu sắc và hiệu ứng không hiển thị trên các server, và c
 msgid "Colours, fonts, shapes and spacing only: no theme animation, effect or motion."
 msgstr "Màu sắc, font, hình dạng và khoảng cách chỉ: không có hiệu ứng, chuyển động hay hoạt động chủ đề."
 
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Colours, language labels and a Copy button on code; diagrams in mermaid blocks; math in math blocks and between $$."
+msgstr ""
+
 #: crates/icebreak-rune/src/view/server_settings/template.rs
 msgid "Community Template"
 msgstr "Mẫu cộng đồng"
@@ -2145,7 +2153,7 @@ msgstr "Tốc độ bitrate không đổi"
 msgid "Continue"
 msgstr "Tiếp tục"
 
-#: crates/icebreak-rune/src/view/call/details.rs crates/icebreak-rune/src/view/link_dialogs.rs crates/icebreak-rune/src/view/server_dialogs/invite.rs crates/icebreak-rune/src/view/settings/about.rs
+#: crates/icebreak-rune/src/view/call/details.rs crates/icebreak-rune/src/view/code/chrome.rs crates/icebreak-rune/src/view/link_dialogs.rs crates/icebreak-rune/src/view/server_dialogs/invite.rs crates/icebreak-rune/src/view/settings/about.rs
 msgid "Copied"
 msgstr "Đã sao chép"
 
@@ -2153,9 +2161,13 @@ msgstr "Đã sao chép"
 msgid "Copied the theme to the clipboard."
 msgstr "Đã sao chép chủ đề vào bộ nhớ tạm."
 
-#: crates/icebreak-rune/src/area/chrome.rs crates/icebreak-rune/src/view/call/details.rs crates/icebreak-rune/src/view/link_dialogs.rs crates/icebreak-rune/src/view/server_dialogs/invite.rs crates/icebreak-rune/src/view/server_settings/template.rs crates/icebreak-rune/src/view/settings/advanced.rs crates/icebreak-rune/src/view/settings/theme/editor.rs
+#: crates/icebreak-rune/src/area/chrome.rs crates/icebreak-rune/src/view/call/details.rs crates/icebreak-rune/src/view/code/chrome.rs crates/icebreak-rune/src/view/link_dialogs.rs crates/icebreak-rune/src/view/server_dialogs/invite.rs crates/icebreak-rune/src/view/server_settings/template.rs crates/icebreak-rune/src/view/settings/advanced.rs crates/icebreak-rune/src/view/settings/theme/editor.rs
 msgid "Copy"
 msgstr "Sao chép"
+
+#: crates/icebreak-rune/src/view/code/chrome.rs
+msgid "Copy code"
+msgstr ""
 
 #: crates/icebreak-rune/src/view/call/details.rs
 msgid "Copy diagnostics"
@@ -2821,7 +2833,7 @@ msgstr "Discord yêu cầu giải captcha trước. Giải ở trình duyệt c�
 msgid "Discord asks for a passkey or security key, which Icebreak can't use. Confirm in Discord's app, then try again."
 msgstr "Discord yêu cầu một khóa truy cập hoặc thiết bị bảo mật, mà Icebreak không thể sử dụng. Xác nhận trong ứng dụng Discord, sau đó thử lại."
 
-#: crates/icebreak-rune/src/view/signin.rs
+#: crates/icebreak-rune/src/view/signin.rs crates/icebreak-rune/src/view/signin_compact.rs
 msgid "Discord doesn't allow apps like Icebreak on personal accounts. Linking puts your account at some risk of being suspended."
 msgstr "Discord không cho phép dùng các ứng dụng như Icebreak với tài khoản cá nhân. Nếu liên kết, tài khoản của bạn có thể bị đình chỉ."
 
@@ -2845,11 +2857,15 @@ msgstr "Discord không còn tin tưởng liên kết này. Xóa nó và liên k�
 msgid "Discord shows"
 msgstr "Hiển thị trên Discord"
 
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Discord shows all of it as the text typed. Off shows code as Discord does."
+msgstr ""
+
 #: crates/icebreak-rune/src/view/chrome/composer.rs
 msgid "Discord thinks {} may be spam"
 msgstr "Discord cho rằng {} có thể là spam"
 
-#: crates/icebreak-rune/src/view/signin.rs
+#: crates/icebreak-rune/src/view/signin.rs crates/icebreak-rune/src/view/signin_compact.rs
 msgid "Discord token"
 msgstr "Token Discord"
 
@@ -3347,7 +3363,7 @@ msgstr[0] "hết hạn sau {n} giờ"
 msgid "Explore communities"
 msgstr "Khám phá các cộng đồng"
 
-#: crates/icebreak-rune/src/view/signin.rs
+#: crates/icebreak-rune/src/view/signin.rs crates/icebreak-rune/src/view/signin_compact.rs
 msgid "Explore local preview"
 msgstr "Khám phá bản xem trước địa phương"
 
@@ -3366,6 +3382,10 @@ msgstr "Đã xuất ra {}."
 #: crates/icebreak-rune/src/view/server_settings/mod.rs
 msgid "EXPRESSION"
 msgstr "Biểu Cảm"
+
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Extra formatting"
+msgstr ""
 
 #: crates/icebreak-rune/src/rail.rs crates/icebreak-rune/src/sidebar_rows.rs crates/icebreak-rune/src/view/channels.rs crates/icebreak-rune/src/view/picker/emoji.rs crates/icebreak-rune/src/view/picker/gifs.rs crates/icebreak-rune/src/view/title_bar.rs
 msgid "Favorites"
@@ -3719,7 +3739,7 @@ msgstr "Cạnh kính"
 msgid "Glow"
 msgstr "Phát sáng"
 
-#: crates/icebreak-rune/src/view/conversation.rs
+#: crates/icebreak-rune/src/view/link_tip.rs
 msgid "Go back"
 msgstr "Quay lại"
 
@@ -3916,6 +3936,10 @@ msgid "How much data your voice takes. Icebreak sends 128 kbps unless changed."
 msgstr "Lượng dữ liệu giọng nói của bạn. Icebreak gửi 128 kbps trừ khi thay đổi."
 
 #: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "How much Icebreak writes to its log."
+msgstr "Lượng dữ liệu Icebreak ghi vào nhật ký."
+
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
 msgid "How much of an installed theme runs: every animation, the light ones, or none."
 msgstr "Lượng chủ đề đã cài đặt hoạt động: tất cả các hiệu ứng, những hiệu ứng nhẹ, hoặc không có."
 
@@ -3931,10 +3955,6 @@ msgstr "Lượng phần bàn làm việc hiển thị qua nền cửa sổ."
 msgid "How much of your desktop shows through the window's background. Text, menus and popouts stay solid. 0% is the solid window."
 msgstr "Tỷ lệ phần desktop hiển thị qua nền cửa sổ. Văn bản, menu và cửa sổ bật lên vẫn rõ ràng. 0% là cửa sổ rắn."
 
-#: crates/icebreak-rune/src/view/settings/catalog/table.rs
-msgid "How much Icebreak writes to its log."
-msgstr "Lượng dữ liệu Icebreak ghi vào nhật ký."
-
 #: crates/icebreak-rune/src/view/server_settings/ownership.rs
 msgid "I acknowledge that by transferring ownership of this server to {}, it officially belongs to them."
 msgstr "Tôi xác nhận rằng bằng cách chuyển quyền sở hữu server này cho {}, nó chính thức thuộc về họ."
@@ -3942,6 +3962,122 @@ msgstr "Tôi xác nhận rằng bằng cách chuyển quyền sở hữu server 
 #: crates/icebreak-rune/src/view/onboarding.rs
 msgid "I have read and agree to the rules"
 msgstr "Tôi đã đọc và đồng ý với các quy định"
+
+#: crates/icebreak-rune/src/view/interaction_modals.rs
+msgid "Icebreak can't fill this part yet."
+msgstr "Icebreak chưa thể điền phần này."
+
+#: crates/icebreak-rune/src/view/settings/voice/meter.rs
+msgid "Icebreak can't play your voice back."
+msgstr "Icebreak không thể phát lại giọng nói của bạn."
+
+#: crates/icebreak-rune/src/view/settings/voice/meter.rs
+msgid "Icebreak can't read this microphone."
+msgstr "Icebreak không thể đọc micro của bạn."
+
+#: crates/icebreak-rune/src/view/call/popups/device.rs crates/icebreak-rune/src/view/settings/voice/meter.rs
+msgid "Icebreak can't read this microphone. Check that it's connected, or choose another."
+msgstr "Icebreak không thể đọc micro này. Kiểm tra việc kết nối hoặc chọn thiết bị khác."
+
+#: crates/icebreak-rune/src/view/interactions.rs
+msgid "Icebreak can't show this part of the message yet."
+msgstr "Icebreak chưa thể hiển thị phần này của tin nhắn."
+
+#: src/keybinds/watcher.rs
+msgid "Icebreak can't watch keys in other apps on this system yet"
+msgstr "Icebreak hiện chưa thể theo dõi các phím trong các ứng dụng khác trên hệ thống này"
+
+#: src/update/install.rs
+msgid "Icebreak can't write to its own folder."
+msgstr "Icebreak không thể ghi vào thư mục của chính nó."
+
+#: src/update/install.rs
+msgid "Icebreak can't write to the AppImage's folder."
+msgstr "Icebreak không thể ghi vào thư mục của AppImage."
+
+#: src/keybinds/hooks.rs
+msgid "Icebreak couldn't watch keys in other apps"
+msgstr "Icebreak không thể theo dõi các phím trong các ứng dụng khác"
+
+#: crates/icebreak-rune/src/plugins/safe_mode.rs
+msgid "Icebreak didn't close properly"
+msgstr "Icebreak đã không đóng đúng cách"
+
+#: crates/icebreak-rune/src/view/settings/desktop.rs
+msgid "Icebreak doesn't open when your computer starts."
+msgstr "Icebreak không khởi động khi máy tính bạn khởi động."
+
+#: crates/icebreak-rune/src/view/settings/advanced.rs
+msgid "Icebreak draws with the CPU."
+msgstr "Icebreak vẽ bằng CPU."
+
+#: crates/icebreak-rune/src/view/settings/advanced.rs
+msgid "Icebreak draws with the GPU, and with the CPU if no GPU starts."
+msgstr "Icebreak vẽ bằng GPU, và bằng CPU nếu không có GPU nào khởi động."
+
+#: src/update/install.rs
+msgid "Icebreak has no folder."
+msgstr "Icebreak không có thư mục nào."
+
+#: crates/icebreak-rune/src/view/info_cards.rs
+msgid "Icebreak hasn't seen anyone with this role yet."
+msgstr "Icebreak chưa thấy ai có vai trò này"
+
+#: crates/icebreak-rune/src/view/settings/account.rs
+msgid "Icebreak is offline"
+msgstr "Icebreak đang không online"
+
+#: crates/icebreak-rune/src/view/settings/voice/meter.rs
+msgid "Icebreak isn't detecting any input from your mic."
+msgstr "Icebreak không phát hiện được đầu vào từ micro của bạn."
+
+#: crates/icebreak-rune/src/view/signin.rs
+msgid "Icebreak keeps your login in the system keyring, and none is running. It can keep it in a file that only your user can read instead."
+msgstr "Icebreak lưu đăng nhập vào kho chìa khóa hệ thống, và không có phiên nào đang chạy. Nó có thể lưu trữ trong một tệp chỉ người dùng của bạn mới có thể đọc."
+
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Icebreak looks for games among the programs running, and on Linux takes the Rich Presence games send."
+msgstr "Icebreak tìm các trò chơi đang chạy trên hệ thống, và trên Linux sẽ lấy các trò chơi Rich Presence để gửi."
+
+#: src/keybinds/hooks.rs
+msgid "Icebreak lost the keys of other apps"
+msgstr ""
+
+#: crates/icebreak-rune/src/view/settings/voice/mod.rs
+msgid "Icebreak sends your microphone only while you hold a key."
+msgstr "Icebreak chỉ gửi micro của bạn khi bạn nhấn phím."
+
+#: crates/icebreak-rune/src/view/settings/voice/mod.rs
+msgid "Icebreak sends your voice when it hears you speak."
+msgstr "Icebreak gửi giọng nói của bạn khi nghe bạn nói."
+
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Icebreak sends your voice when it's louder than the handle."
+msgstr "Icebreak gửi giọng nói của bạn khi nó lớn hơn mức độ âm lượng của tay cầm."
+
+#: crates/icebreak-rune/src/view/settings/advanced.rs
+msgid "Icebreak switches to the GPU when it restarts. Restarting leaves any call."
+msgstr "Icebreak chuyển sang GPU khi khởi động lại. Khởi động lại sẽ hủy bỏ mọi cuộc gọi."
+
+#: crates/icebreak-rune/src/view/settings/advanced.rs
+msgid "Icebreak switches to the processor when it restarts. Restarting leaves any call."
+msgstr "Icebreak chuyển sang bộ xử lý khi khởi động lại. Khởi động lại sẽ hủy bỏ mọi cuộc gọi."
+
+#: crates/icebreak-rune/src/view/settings/theme/appearance.rs crates/icebreak-rune/src/view/settings/theme/editor.rs
+msgid "Icebreak theme"
+msgstr "Chủ đề Icebreak"
+
+#: crates/icebreak-rune/src/updates.rs
+msgid "Icebreak {} is available"
+msgstr "Icebreak {} sẵn sàng"
+
+#: crates/icebreak-rune/src/view/settings/about.rs
+msgid "Icebreak {} is available."
+msgstr "Icebreak {} đã sẵn sàng."
+
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Icebreak's voice processing hears one channel, so stereo goes out raw. Others hear stereo in Discord's desktop app and Icebreak. The browser and phones may play it as mono."
+msgstr "Icebreak xử lý âm thanh chỉ một kênh, nên âm thanh stereo sẽ được phát nguyên bản. Các thiết bị khác sẽ nghe stereo qua ứng dụng desktop của Discord và Icebreak. Trình duyệt và điện thoại có thể phát âm thanh mono."
 
 #: crates/icebreak-rune/src/view/server_settings/general.rs
 msgid "ICON"
@@ -4088,8 +4224,8 @@ msgid "Input sensitivity"
 msgstr "Độ Nhạy Đầu Vào"
 
 #: crates/icebreak-rune/src/view/settings/plugins/mod.rs
-msgid "Install .wasm…"
-msgstr "Cài đặt .wasm…"
+msgid "Install .luau…"
+msgstr ""
 
 #: crates/icebreak-rune/src/view/settings/catalog/mod.rs
 msgid "Install a theme from its GitHub repository."
@@ -4307,7 +4443,7 @@ msgstr "Chuyển"
 msgid "Jump to present"
 msgstr "Chuyển đến hiện tại"
 
-#: crates/icebreak-rune/src/view/signin.rs
+#: crates/icebreak-rune/src/view/signin.rs crates/icebreak-rune/src/view/signin_compact.rs
 msgid "Just looking?"
 msgstr "Chỉ đang xem?"
 
@@ -4443,13 +4579,13 @@ msgstr "Thoát {}"
 msgid "Leaves them out entirely, rather than showing a line you can open."
 msgstr "Bỏ qua hoàn toàn, thay vì hiển thị một dòng bạn có thể mở."
 
+#: crates/icebreak-rune/src/view/link_tip.rs
+msgid "Leaving Icebreak"
+msgstr "Đang rời khỏi Icebreak"
+
 #: crates/icebreak-rune/src/view/call/dock.rs
 msgid "Leaving voice..."
 msgstr "Đang rời khỏi âm thanh..."
-
-#: crates/icebreak-rune/src/view/conversation.rs
-msgid "Leaving Icebreak"
-msgstr "Đang rời khỏi Icebreak"
 
 #: crates/icebreak-rune/src/view/settings/connected_apps.rs crates/icebreak-rune/src/view/settings/form.rs
 msgid "Less"
@@ -4503,7 +4639,11 @@ msgstr "Cấp độ {}"
 msgid "Light"
 msgstr "Sáng"
 
-#: crates/icebreak-rune/src/view/signin.rs
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Line numbers beside code blocks of more than three lines. Copy leaves them out."
+msgstr ""
+
+#: crates/icebreak-rune/src/view/signin.rs crates/icebreak-rune/src/view/signin_compact.rs
 msgid "Link"
 msgstr "Liên kết"
 
@@ -5763,6 +5903,10 @@ msgstr "Đã tắt thông báo"
 msgid "Number keys for quick reactions"
 msgstr "Phím số để phản ứng nhanh"
 
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Number the lines of code"
+msgstr ""
+
 #: crates/icebreak-core/src/emoji.rs
 msgid "Objects"
 msgstr "Các đối tượng"
@@ -5951,6 +6095,10 @@ msgstr "Mở liên kết Discord trong Icebreak"
 msgid "Open GIF picker"
 msgstr "Mở trình chọn ảnh GIF"
 
+#: crates/icebreak-rune/src/tray.rs
+msgid "Open Icebreak"
+msgstr "Mở Icebreak"
+
 #: crates/icebreak-rune/src/view/interactions.rs
 msgid "Open in Discord"
 msgstr "Mở trong Discord"
@@ -5958,6 +6106,10 @@ msgstr "Mở trong Discord"
 #: crates/icebreak-rune/src/view/menu/labels.rs
 msgid "Open in full view"
 msgstr "Mở ở chế độ Toàn Màn Hình"
+
+#: crates/icebreak-rune/src/plugins/row_drag.rs
+msgid "Open in split view"
+msgstr ""
 
 #: crates/icebreak-rune/src/view/signin.rs
 msgid "Open it again"
@@ -6003,10 +6155,6 @@ msgstr "Mở để đọc tin nhắn của họ"
 msgid "Open Voice"
 msgstr "Mở Thoại"
 
-#: crates/icebreak-rune/src/tray.rs
-msgid "Open Icebreak"
-msgstr "Mở Icebreak"
-
 #: crates/icebreak-rune/src/view/server_settings/soundboard.rs
 msgid "Optional emoji"
 msgstr "Biểu tượng tùy chọn"
@@ -6016,8 +6164,8 @@ msgid "Original message was deleted"
 msgstr "Tin nhắn gốc đã bị xóa"
 
 #: crates/icebreak-rune/src/view/settings/plugins/mod.rs
-msgid "OS sandbox is unavailable here; plugins run under wasmtime isolation only."
-msgstr "Sandbox của hệ điều hành không khả dụng ở đây; plugin chỉ chạy dưới cơ chế cách ly wasmtime."
+msgid "OS sandbox is unavailable here; plugins run under Luau isolation only."
+msgstr ""
 
 #: crates/icebreak-rune/src/view/settings/catalog/mod.rs
 msgid "Other people's profiles"
@@ -7508,7 +7656,7 @@ msgstr "Rút gọn"
 msgid "Show it"
 msgstr "Hiển thị"
 
-#: crates/icebreak-rune/src/view/fold.rs crates/icebreak-rune/src/view/profile_tabs.rs
+#: crates/icebreak-rune/src/view/code/chrome.rs crates/icebreak-rune/src/view/fold.rs crates/icebreak-rune/src/view/profile_tabs.rs
 msgid "Show less"
 msgstr "Rút gọn"
 
@@ -7528,7 +7676,7 @@ msgstr "Hiện Danh sách thành viên"
 msgid "Show Members"
 msgstr "Hiện Thành Viên"
 
-#: crates/icebreak-rune/src/view/fold.rs crates/icebreak-rune/src/view/profile_tabs.rs
+#: crates/icebreak-rune/src/view/code/chrome.rs crates/icebreak-rune/src/view/fold.rs crates/icebreak-rune/src/view/profile_tabs.rs
 msgid "Show more"
 msgstr "Hiện thêm"
 
@@ -7580,7 +7728,7 @@ msgstr "Hiển thị nhãn server"
 msgid "Show Styles"
 msgstr "Hiện Phong Cách"
 
-#: crates/icebreak-rune/src/view/signin.rs
+#: crates/icebreak-rune/src/view/signin.rs crates/icebreak-rune/src/view/signin_compact.rs
 msgid "Show the code"
 msgstr "Hiển thị mã"
 
@@ -7868,6 +8016,14 @@ msgstr "Bắt Đầu Cuộc Gọi"
 msgid "START FROM"
 msgstr "BẮT ĐẦU TỪ"
 
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Start Icebreak in the background, out of your way."
+msgstr "Bắt đầu Icebreak ở nền, không làm phiền bạn."
+
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Start Icebreak minimized"
+msgstr "Bắt đầu Icebreak ở chế độ thu nhỏ"
+
 #: crates/icebreak-core/src/application/server_settings/audit_log.rs
 msgid "Start Stage"
 msgstr "Bắt đầu Sân Khấu"
@@ -7884,14 +8040,6 @@ msgstr "Bắt Đầu Cuộc Gọi Thoại"
 msgid "Start watching multiple streams"
 msgstr "Bắt đầu xem nhiều stream khác nhau"
 
-#: crates/icebreak-rune/src/view/settings/catalog/table.rs
-msgid "Start Icebreak in the background, out of your way."
-msgstr "Bắt đầu Icebreak ở nền, không làm phiền bạn."
-
-#: crates/icebreak-rune/src/view/settings/catalog/table.rs
-msgid "Start Icebreak minimized"
-msgstr "Bắt đầu Icebreak ở chế độ thu nhỏ"
-
 #: crates/icebreak-rune/src/view/chrome/thread_list.rs
 msgid "Started by "
 msgstr "Bắt đầu bởi "
@@ -7904,13 +8052,13 @@ msgstr "Bắt đầu và đóng"
 msgid "Starting camera..."
 msgstr "Đang bật camera..."
 
-#: crates/icebreak-rune/src/view/new_dm.rs
-msgid "Starting the conversation..."
-msgstr "Đang bắt đầu cuộc trò chuyện..."
-
 #: crates/icebreak-rune/src/view/settings/catalog/table.rs
 msgid "Starting Icebreak while it runs opens another Icebreak, with its own window and tray icon."
 msgstr "Khi bắt đầu Icebreak trong khi nó đang chạy, sẽ mở một phiên bản khác của Icebreak, với cửa sổ và biểu tượng thanh hệ thống riêng."
+
+#: crates/icebreak-rune/src/view/new_dm.rs
+msgid "Starting the conversation..."
+msgstr "Đang bắt đầu cuộc trò chuyện..."
 
 #: crates/icebreak-rune/src/view/settings/voice/video.rs
 msgid "Starting your camera..."
@@ -8332,7 +8480,7 @@ msgstr "Tin nhắn bạn vừa thêm sẽ không được gửi vào kênh có c
 msgid "The message you added will not be sent to slowmode channels: {}."
 msgstr "Tin nhắn bạn đã thêm sẽ không được gửi vào các kênh có chế độ chậm: {}."
 
-#: src/update.rs
+#: src/update/source.rs
 msgid "the Microsoft Store"
 msgstr "Cửa hàng Microsoft"
 
@@ -8407,6 +8555,10 @@ msgstr "Viền mờ mà chủ đề áp dụng cho văn bản."
 #: crates/icebreak-rune/src/view/settings/catalog/table.rs
 msgid "The tag and its badge beside people's names."
 msgstr "Biểu tượng và huy hiệu bên cạnh tên người dùng."
+
+#: crates/icebreak-rune/src/view/link_tip.rs
+msgid "The text says {0}, but the link goes to {1}."
+msgstr ""
 
 #: crates/icebreak-rune/src/view/settings/catalog/table.rs
 msgid "The theme's art, colours and layout stay."
@@ -8544,6 +8696,10 @@ msgstr "Thảo luận hợp tác sau 9 giờ, nếu mọi người có hứng th
 msgid "This action will remove the link between your Discord account and {}"
 msgstr "Hành động này sẽ xóa kết nối giữa tài khoản Discord của bạn và {}"
 
+#: crates/icebreak-rune/src/view/link_tip.rs
+msgid "This address mixes alphabets, as sites imitating another do."
+msgstr ""
+
 #: crates/icebreak-rune/src/view/panels.rs
 msgid "This channel doesn't have any pinned messages yet."
 msgstr "Kênh này chưa có tin nhắn được cố định."
@@ -8616,7 +8772,7 @@ msgstr "Đây là bắt đầu của cuộc thảo luận #{}. Chưa có tin nh�
 msgid "This is the start of {}."
 msgstr "Đây là phần bắt đầu của {}."
 
-#: crates/icebreak-rune/src/view/conversation.rs
+#: crates/icebreak-rune/src/view/link_tip.rs
 msgid "This link goes to"
 msgstr "Liên kết này dẫn đến"
 
@@ -8768,7 +8924,7 @@ msgstr "Hôm nay"
 msgid "Today at {time}"
 msgstr "Hôm nay lúc {time}"
 
-#: crates/icebreak-rune/src/view/signin.rs
+#: crates/icebreak-rune/src/view/signin.rs crates/icebreak-rune/src/view/signin_compact.rs
 msgid "TOKEN"
 msgstr "TOKEN"
 
@@ -8824,7 +8980,7 @@ msgstr "Biểu tượng thanh hệ thống"
 msgid "Trending GIFs"
 msgstr "Các ảnh GIF đang là xu hướng"
 
-#: crates/icebreak-rune/src/view/settings/connected_apps.rs crates/icebreak-rune/src/view/signin.rs
+#: crates/icebreak-rune/src/view/settings/connected_apps.rs crates/icebreak-rune/src/view/signin.rs crates/icebreak-rune/src/view/signin_compact.rs
 msgid "Try again"
 msgstr "Thử lại"
 
@@ -8832,7 +8988,7 @@ msgstr "Thử lại"
 msgid "Try sending a new invite"
 msgstr "Hãy thử gửi một lời mời mới"
 
-#: crates/icebreak-rune/src/view/signin.rs
+#: crates/icebreak-rune/src/view/signin.rs crates/icebreak-rune/src/view/signin_compact.rs
 msgid "Try the layout with sample conversations. Nothing leaves this computer."
 msgstr "Thử bố cục với các cuộc trò chuyện mẫu. Không có gì rời khỏi máy này."
 
@@ -9496,7 +9652,7 @@ msgstr "Xem Thống Kê Gói Đăng Ký Máy Chủ"
 msgid "View Thread"
 msgstr "Xem Chủ Đề"
 
-#: crates/icebreak-rune/src/view/conversation.rs
+#: crates/icebreak-rune/src/view/link_tip.rs
 msgid "Visit site"
 msgstr "Truy cập trang web"
 
@@ -9784,122 +9940,6 @@ msgstr "Viết phản hồi"
 msgid "Write your answer..."
 msgstr "Viết câu trả lời của bạn..."
 
-#: crates/icebreak-rune/src/view/interaction_modals.rs
-msgid "Icebreak can't fill this part yet."
-msgstr "Icebreak chưa thể điền phần này."
-
-#: crates/icebreak-rune/src/view/settings/voice/meter.rs
-msgid "Icebreak can't play your voice back."
-msgstr "Icebreak không thể phát lại giọng nói của bạn."
-
-#: crates/icebreak-rune/src/view/settings/voice/meter.rs
-msgid "Icebreak can't read this microphone."
-msgstr "Icebreak không thể đọc micro của bạn."
-
-#: crates/icebreak-rune/src/view/call/popups/device.rs crates/icebreak-rune/src/view/settings/voice/meter.rs
-msgid "Icebreak can't read this microphone. Check that it's connected, or choose another."
-msgstr "Icebreak không thể đọc micro này. Kiểm tra việc kết nối hoặc chọn thiết bị khác."
-
-#: crates/icebreak-rune/src/view/interactions.rs
-msgid "Icebreak can't show this part of the message yet."
-msgstr "Icebreak chưa thể hiển thị phần này của tin nhắn."
-
-#: src/keybinds/watcher.rs
-msgid "Icebreak can't watch keys in other apps on this system yet"
-msgstr "Icebreak hiện chưa thể theo dõi các phím trong các ứng dụng khác trên hệ thống này"
-
-#: src/update/install.rs
-msgid "Icebreak can't write to its own folder."
-msgstr "Icebreak không thể ghi vào thư mục của chính nó."
-
-#: src/update/install.rs
-msgid "Icebreak can't write to the AppImage's folder."
-msgstr "Icebreak không thể ghi vào thư mục của AppImage."
-
-#: src/keybinds/hooks.rs
-msgid "Icebreak couldn't watch keys in other apps"
-msgstr "Icebreak không thể theo dõi các phím trong các ứng dụng khác"
-
-#: crates/icebreak-rune/src/plugins/safe_mode.rs
-msgid "Icebreak didn't close properly"
-msgstr "Icebreak đã không đóng đúng cách"
-
-#: crates/icebreak-rune/src/view/settings/desktop.rs
-msgid "Icebreak doesn't open when your computer starts."
-msgstr "Icebreak không khởi động khi máy tính bạn khởi động."
-
-#: crates/icebreak-rune/src/view/settings/advanced.rs
-msgid "Icebreak draws with the CPU."
-msgstr "Icebreak vẽ bằng CPU."
-
-#: crates/icebreak-rune/src/view/settings/advanced.rs
-msgid "Icebreak draws with the GPU, and with the CPU if no GPU starts."
-msgstr "Icebreak vẽ bằng GPU, và bằng CPU nếu không có GPU nào khởi động."
-
-#: src/update/install.rs
-msgid "Icebreak has no folder."
-msgstr "Icebreak không có thư mục nào."
-
-#: crates/icebreak-rune/src/view/info_cards.rs
-msgid "Icebreak hasn't seen anyone with this role yet."
-msgstr "Icebreak chưa thấy ai có vai trò này"
-
-#: crates/icebreak-rune/src/view/settings/account.rs
-msgid "Icebreak is offline"
-msgstr "Icebreak đang không online"
-
-#: crates/icebreak-rune/src/view/settings/voice/meter.rs
-msgid "Icebreak isn't detecting any input from your mic."
-msgstr "Icebreak không phát hiện được đầu vào từ micro của bạn."
-
-#: crates/icebreak-rune/src/view/signin.rs
-msgid "Icebreak keeps your login in the system keyring, and none is running. It can keep it in a file that only your user can read instead."
-msgstr "Icebreak lưu đăng nhập vào kho chìa khóa hệ thống, và không có phiên nào đang chạy. Nó có thể lưu trữ trong một tệp chỉ người dùng của bạn mới có thể đọc."
-
-#: crates/icebreak-rune/src/view/settings/catalog/table.rs
-msgid "Icebreak looks for games among the programs running, and on Linux takes the Rich Presence games send."
-msgstr "Icebreak tìm các trò chơi đang chạy trên hệ thống, và trên Linux sẽ lấy các trò chơi Rich Presence để gửi."
-
-#: src/keybinds/hooks.rs
-msgid "Icebreak lost the keys of other apps"
-msgstr ""
-
-#: crates/icebreak-rune/src/view/settings/voice/mod.rs
-msgid "Icebreak sends your microphone only while you hold a key."
-msgstr "Icebreak chỉ gửi micro của bạn khi bạn nhấn phím."
-
-#: crates/icebreak-rune/src/view/settings/voice/mod.rs
-msgid "Icebreak sends your voice when it hears you speak."
-msgstr "Icebreak gửi giọng nói của bạn khi nghe bạn nói."
-
-#: crates/icebreak-rune/src/view/settings/catalog/table.rs
-msgid "Icebreak sends your voice when it's louder than the handle."
-msgstr "Icebreak gửi giọng nói của bạn khi nó lớn hơn mức độ âm lượng của tay cầm."
-
-#: crates/icebreak-rune/src/view/settings/advanced.rs
-msgid "Icebreak switches to the GPU when it restarts. Restarting leaves any call."
-msgstr "Icebreak chuyển sang GPU khi khởi động lại. Khởi động lại sẽ hủy bỏ mọi cuộc gọi."
-
-#: crates/icebreak-rune/src/view/settings/advanced.rs
-msgid "Icebreak switches to the processor when it restarts. Restarting leaves any call."
-msgstr "Icebreak chuyển sang bộ xử lý khi khởi động lại. Khởi động lại sẽ hủy bỏ mọi cuộc gọi."
-
-#: crates/icebreak-rune/src/view/settings/theme/appearance.rs crates/icebreak-rune/src/view/settings/theme/editor.rs
-msgid "Icebreak theme"
-msgstr "Chủ đề Icebreak"
-
-#: crates/icebreak-rune/src/updates.rs
-msgid "Icebreak {} is available"
-msgstr "Icebreak {} sẵn sàng"
-
-#: crates/icebreak-rune/src/view/settings/about.rs
-msgid "Icebreak {} is available."
-msgstr "Icebreak {} đã sẵn sàng."
-
-#: crates/icebreak-rune/src/view/settings/catalog/table.rs
-msgid "Icebreak's voice processing hears one channel, so stereo goes out raw. Others hear stereo in Discord's desktop app and Icebreak. The browser and phones may play it as mono."
-msgstr "Icebreak xử lý âm thanh chỉ một kênh, nên âm thanh stereo sẽ được phát nguyên bản. Các thiết bị khác sẽ nghe stereo qua ứng dụng desktop của Discord và Icebreak. Trình duyệt và điện thoại có thể phát âm thanh mono."
-
 #: crates/icebreak-rune/src/view/settings/language_time.rs
 msgid "Year-Month-Day"
 msgstr "Năm-Tháng-Ngày"
@@ -10133,7 +10173,7 @@ msgstr "Độ to của loa vẫn áp dụng sau đó. Một mức tăng vượt 
 msgid "Your own font"
 msgstr "Font chữ của bạn"
 
-#: src/update.rs
+#: src/update/source.rs
 msgid "your package manager"
 msgstr "Quản lý gói của bạn"
 

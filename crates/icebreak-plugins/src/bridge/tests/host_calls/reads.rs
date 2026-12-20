@@ -2,7 +2,7 @@ use super::*;
 
 /// A plugin that may read pictures, and nothing else.
 const READER_MANIFEST: &str = r#"{"api":1,"id":"com.example.reader","name":"Reader",
-        "version":"1.0.0","wasm":"plugin.wasm",
+        "version":"1.0.0","entry":"plugin.luau",
         "permissions":{"capabilities":["media.read"]}}"#;
 
 /// A picture store with one picture in it, which is what `media.get` reads.
@@ -203,7 +203,7 @@ fn a_read_without_its_capability_is_denied_by_the_name_of_what_it_needs() {
     use serde_json::json;
 
     let manifest = r#"{"api":1,"id":"com.example.plain","name":"Plain","version":"1.0.0",
-            "wasm":"plugin.wasm"}"#;
+            "entry":"plugin.luau"}"#;
     let (_directory, plugin, shared, notices) = setup(manifest);
     let (mut session, written, _inbound) = session_stub();
 

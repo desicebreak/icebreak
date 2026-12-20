@@ -17,7 +17,7 @@ use std::process::Command;
 
 fn check() -> (BTreeMap<String, String>, Vec<String>) {
     let store = tempfile::tempdir().expect("a store");
-    std::fs::write(store.path().join("plugin.wasm"), b"\0asm").expect("a module");
+    std::fs::write(store.path().join("plugin.luau"), b"return {}").expect("a module");
     let cache = tempfile::tempdir().expect("a cache");
     #[cfg(windows)]
     {
@@ -167,7 +167,7 @@ fn under_the_drive_root_the_store_still_reads_at_low() {
     std::fs::create_dir_all(&cache).expect("a cache under C:\\");
     own_dacl(&store);
     own_dacl(&cache);
-    std::fs::write(store.join("plugin.wasm"), b"\0asm").expect("a module");
+    std::fs::write(store.join("plugin.luau"), b"return {}").expect("a module");
     std::fs::write(store.join(".canary"), b"icebreak canary\n").expect("a canary");
     let secret = root.join("token");
     std::fs::write(&secret, b"secret").expect("a secret");

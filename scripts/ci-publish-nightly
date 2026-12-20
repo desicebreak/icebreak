@@ -1,0 +1,145 @@
+#!/usr/bin/env bash
+# Publishes the nightly pre-release the workflow's jobs filled: collects the
+# files they uploaded to the draft, drops any build that didn't finish, adds
+# the source ZIP, SHA256SUMS.txt and the notes, publishes the draft, and
+# prunes the older nightlies.
+#
+#   scripts/ci-publish-nightly VERSION COMMIT
+#
+# GH_TOKEN and GH_REPO are for `gh`. The workflow's GITHUB_SERVER_URL,
+# GITHUB_REPOSITORY and GITHUB_RUN_ID name the run in the notes. KEEP_NIGHTLIES
+# (14) is how many nightly pre-releases stay.
+set -euo pipefail
+if (($# != 2)); then
+  echo "usage: scripts/ci-publish-nightly VERSION COMMIT" >&2
+  exit 2
+fi
+version=$1 commit=$2
+tag=v$version
+keep=${KEEP_NIGHTLIES:-14}
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/dist" "$work/release"
+
+# What each build uploads: a target is published only if every one of its
+# files arrived, since a job that failed after an upload began left some.
+pkgver=${version/-/}
+targets=(
+  "Linux x86_64|Icebreak-$version-x86_64.AppImage Icebreak-$version-x86_64.AppImage.zsync icebreak-$pkgver-1-x86_64.pkg.tar.zst"
+  "Windows x64|Icebreak-$version-windows-x64.zip"
+  "Windows x64 Setup EXE|Icebreak-$version-windows-x64-setup.exe"
+  "Windows ARM64|Icebreak-$version-windows-arm64.zip"
+  "macOS|Icebreak-$version-macos-universal.zip"
+)
+
+gh release download "$tag" --dir "$work/dist" || true
+ls -l "$work/dist"
+
+missing=""
+for entry in "${targets[@]}"; do
+  name=${entry%%|*}
+  read -r -a files <<< "${entry#*|}"
+  complete=1
+  for file in "${files[@]}"; do
+    [[ -f $work/dist/$file ]] || complete=0
+  done
+  if ((complete)); then
+    for file in "${files[@]}"; do
+      mv "$work/dist/$file" "$work/release/"
+    done
+  else
+    missing="$missing, $name"
+    # Left in the draft, a half-uploaded build would be published with it.
+    for file in "${files[@]}"; do
+      if [[ -f $work/dist/$file ]]; then
+        gh release delete-asset "$tag" "$file" --yes
+      fi
+    done
+  fi
+done
+missing=${missing#, }
+if [[ -z $(ls "$work/release") ]]; then
+  echo "scripts/ci-publish-nightly: no target built, so there is nothing to publish" >&2
+  gh release delete "$tag" --yes
+  exit 1
+fi
+
+# The builds zip the same commit's source, and SOURCE.txt and each BUILD.json
+# name the one file the release carries: keep one, once it is checked that the
+# others are the same.
+source_zip=Icebreak-$version-source.zip
+kept=""
+for candidate in "$work"/dist/ci-source-*.zip; do
+  [[ -f $candidate ]] || continue
+  if [[ -z $kept ]]; then
+    kept=$candidate
+  else
+    cmp "$kept" "$candidate"
+  fi
+done
+if [[ -n $kept ]]; then
+  cp "$kept" "$work/release/$source_zip"
+  gh release upload "$tag" "$work/release/$source_zip" --clobber
+fi
+for candidate in "$work"/dist/ci-source-*.zip; do
+  [[ -f $candidate ]] || continue
+  gh release delete-asset "$tag" "$(basename "$candidate")" --yes
+done
+
+(cd "$work/release" && sha256sum -- * > SHA256SUMS.txt)
+cat "$work/release/SHA256SUMS.txt"
+gh release upload "$tag" "$work/release/SHA256SUMS.txt" --clobber
+
+# The newest nightly, or before the first one the latest release.
+previous=$(gh release list --exclude-drafts --limit 100 --json tagName \
+  --jq '[.[].tagName | select(contains("-nightly."))][0] // empty')
+if [[ -z $previous ]]; then
+  previous=$(gh release view --json tagName --jq .tagName || true)
+fi
+{
+  echo "A nightly build of Icebreak, for testing what is coming in the next release. Expect rough edges."
+  echo
+  if [[ -n $previous ]]; then
+    echo "## Changes since $previous"
+    echo
+    # The API lists at most 250 commits; the link below has them all.
+    gh api "repos/$GH_REPO/compare/$previous...$commit" | jq -r -f "$root/.github/nightly-notes.jq"
+    echo "All changes: ${GITHUB_SERVER_URL:-https://github.com}/$GH_REPO/compare/$previous...$commit"
+    echo
+  fi
+  echo "On Windows, the x64 Setup EXE installs just for you; the portable ZIPs are for x64 and ARM64 PCs. On Linux, pick the x86_64 AppImage."
+  echo
+  echo "On Arch Linux, install the .pkg.tar.zst with \`sudo pacman -U\` and its link."
+  echo
+  echo "On macOS, unzip the universal ZIP (Intel and Apple silicon) and move Icebreak.app to Applications. It is not notarized, so macOS says it is damaged or from an unidentified developer: run \`xattr -dr com.apple.quarantine /Applications/Icebreak.app\` once."
+  echo
+  echo "Nightlies are not signed, so the in-app updater does not install them: download them from this page. AppImage updaters take the AppImage to the latest stable release, not to newer nightlies. \`SHA256SUMS.txt\` lists the checksum of every file."
+  echo
+  echo "What these builds did not get: there is no aarch64 AppImage in a nightly, since the runners are x86-64 and the build is not set up to cross-compile it. The Windows x64 ZIP and Setup EXE were started with \`--smoke-test\` under Wine, not on Windows, and the ARM64 ZIP was not started at all."
+  if [[ -n $missing ]]; then
+    echo
+    echo "**Missing from this build (it failed):** $missing. See the workflow run:"
+    echo "${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY:-$GH_REPO}/actions/runs/${GITHUB_RUN_ID:-0}"
+  fi
+} > "$work/notes.md"
+
+gh release edit "$tag" --notes-file "$work/notes.md" --draft=false --prerelease --latest=false
+
+# Only the newest nightlies stay, with their tags; so do no drafts of
+# earlier cancelled runs.
+gh release list --limit 200 --json tagName,isDraft,isPrerelease,createdAt \
+  --jq "[.[] | select(.tagName | contains(\"-nightly.\"))
+              | select((.isDraft or .isPrerelease) and .tagName != \"$tag\")]
+        | sort_by(.createdAt) | reverse
+        | (map(select(.isDraft)) + (map(select(.isDraft | not)) | .[$((keep - 1)):]))
+        | .[] | \"\\(.isDraft)\\t\\(.tagName)\"" \
+  | while IFS=$'\t' read -r draft old; do
+      # A draft has no tag to clean up.
+      if [[ $draft == true ]]; then
+        gh release delete "$old" --yes
+      else
+        gh release delete "$old" --cleanup-tag --yes
+      fi
+    done

@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "description": "Adds /socket-echo, which opens a raw connection to a port on this computer, says hello, and logs what comes back.",
   "license": "GPL-3.0-or-later",
-  "wasm": "plugin.wasm",
+  "entry": "plugin.luau",
   "limits": { "memory_pages": 128 },
   "activation": { "on": ["command"] },
   "permissions": {

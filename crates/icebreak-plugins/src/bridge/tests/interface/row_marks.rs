@@ -2,11 +2,11 @@ use super::*;
 
 /// A plugin that marks rows in the channel list.
 const MARKER: &str = r#"{"api":1,"id":"com.example.marker","name":"Marker","version":"1.0.0",
-    "wasm":"plugin.wasm","permissions":{"capabilities":["channels.decorate"]}}"#;
+    "entry":"plugin.luau","permissions":{"capabilities":["channels.decorate"]}}"#;
 
 /// The same plugin, without the capability.
 const UNMARKED: &str = r#"{"api":1,"id":"com.example.marker","name":"Marker","version":"1.0.0",
-    "wasm":"plugin.wasm","permissions":{"capabilities":[]}}"#;
+    "entry":"plugin.luau","permissions":{"capabilities":[]}}"#;
 
 fn mark(payload: serde_json::Value) -> HostCall {
     HostCall {
@@ -164,7 +164,7 @@ fn a_plugin_marks_a_channel_row_and_a_voice_persons_row() {
 }
 
 const ROWS_MODIFY: &str = r#"{"api":1,"id":"com.example.rows","name":"Rows","version":"1.0.0",
-    "wasm":"plugin.wasm","permissions":{"capabilities":["channels.decorate","ui.modify"]}}"#;
+    "entry":"plugin.luau","permissions":{"capabilities":["channels.decorate","ui.modify"]}}"#;
 
 /// The mark the interface is handed for a `ui.mark_row` call.
 fn marked(

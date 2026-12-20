@@ -283,7 +283,7 @@ impl Window {
                     opened,
                 } => self.plugin_opened(plugin, call, opened),
                 #[cfg(feature = "plugins")]
-                Inbound::PluginWasm(path) => self.plugin_wasm(path),
+                Inbound::PluginFile(path) => self.plugin_file(path),
             }
             self.follow();
         }

@@ -22,10 +22,12 @@ pub fn set_default_directory(directory: PathBuf) -> Result<(), PathBuf> {
 }
 
 /// Where Icebreak keeps its sessions and local settings unless given --data-dir.
+/// An install from before the rename has them in the folder the old name gave,
+/// which the first start takes over ([`crate::legacy`]).
 pub fn default_directory() -> anyhow::Result<PathBuf> {
     data_directory(CHOSEN.get().map(PathBuf::as_path), || {
         directories::ProjectDirs::from("io.github", "icebreak", "Icebreak")
-            .map(|dirs| dirs.data_local_dir().to_owned())
+            .map(|dirs| crate::legacy::adopt_directory(dirs.data_local_dir().to_owned()))
     })
 }
 

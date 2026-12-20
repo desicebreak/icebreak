@@ -5,21 +5,19 @@
 //! are all idle pays neither its memory nor its threads, and one that crashed
 //! can be replaced by a fresh process rather than repaired.
 //!
-//! It is started with an empty environment. Extism reads `EXTISM_*` variables
-//! and one of them sends guest stdout to the helper's stdout, which is the pipe
-//! frames travel on; an inherited environment would also hand the helper the
-//! Discord token Icebreak was started with, which the design says it never sees.
-//! Only what the helper needs is passed: its thread count, and the log level so
-//! its warnings land in the same log as the app's. On Windows `SystemRoot` is
-//! kept too, because parts of Win32 (Winsock's providers, some of the DLLs the
-//! loader finds by it) look for it and fail without it.
+//! It is started with an empty environment so an inherited environment never
+//! hands the helper the Discord token Icebreak was started with, which the
+//! design says it never sees. Only what the helper needs is passed: its log
+//! level so its warnings land in the same log as the app's. On Windows
+//! `SystemRoot` is kept too, because parts of Win32 (Winsock's providers, some
+//! of the DLLs the loader finds by it) look for it and fail without it.
 //!
 //! On Linux the helper confines itself (`icebreak-plugin-host`'s `sandbox`), so
 //! it is started like any process. Windows has no call a process
 //! confines itself with, so there the parent builds the walls before the first
 //! instruction runs ([`windows`]): the helper is created suspended inside an
 //! **AppContainer**, a token that reaches only the files its SID is granted (the
-//! store to read, the compile cache to write, the helper's own folder to run
+//! store to read, the cache directory to write, the helper's own folder to run
 //! from) and no network, and inside a **job object** that ends with Icebreak's
 //! handle to it, allows one process, refuses the desktop, and caps committed
 //! memory at the plugin budget plus [`JOB_HEADROOM_BYTES`]; then it is resumed.
@@ -52,9 +50,9 @@ const PROGRAM: &str = if cfg!(windows) {
 };
 
 /// What the job object's commit limit allows the helper above the plugin
-/// budget: wasmtime's compiled code, its runtime, the pipe's buffers and the
-/// helper's own heap. 256 MiB, which a helper running 128 plugins stays well
-/// under; the budget itself counts only the guests' linear memories.
+/// budget: the Luau runtime, the pipe's buffers and the helper's own heap.
+/// 256 MiB, which a helper running 128 plugins stays well under; the budget
+/// itself counts only the guests' heaps.
 pub const JOB_HEADROOM_BYTES: u64 = 256 << 20;
 
 /// The job's commit limit for a plugin budget.
@@ -632,8 +630,8 @@ fn selftest(program: &Path, confine: &Confine, start: Start) -> Result<SelfTestR
 
 /// The helper's environment: nothing of the parent's but what it needs.
 pub fn environment() -> Vec<(OsString, OsString)> {
-    // Wasmtime's compile pool would otherwise size itself to the machine:
-    // plugins are a side feature and must not take every core.
+    // Keep any background worker pool small: plugins are a side feature and
+    // must not take every core.
     let mut pairs = vec![(OsString::from("RAYON_NUM_THREADS"), OsString::from("2"))];
     if let Some(level) = std::env::var_os("ICEBREAK_LOG") {
         pairs.push((OsString::from("ICEBREAK_LOG"), level));

@@ -1,7 +1,7 @@
-//! What the scheduler asks of a WebAssembly runtime, and nothing more.
+//! What the scheduler asks of a plugin runtime, and nothing more.
 //!
 //! The scheduler decides *when* and *in what order* plugins run: its own lanes,
-//! mailboxes and deadlines. What runs them is a [`Backend`], which the Extism
+//! mailboxes and deadlines. What runs them is a [`Backend`], which the Luau
 //! implementation in `runtime` provides and which needs no knowledge of
 //! priorities. Keeping the two apart is also what lets the scheduler's tests
 //! drive it with a fake backend that traps or sleeps on cue.
@@ -142,12 +142,10 @@ pub type Waits = Arc<dyn Fn(&PluginId, Wait) + Send + Sync>;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LoadSpec {
     pub plugin: PluginId,
-    /// The `.wasm` in the content store, already hash-checked by the caller.
-    pub wasm: PathBuf,
-    /// Pages of guest memory, 64 KiB each.
+    /// The `.luau` entry module in the content store, already hash-checked by the caller.
+    pub entry: PathBuf,
+    /// Memory cap in 64 KiB pages.
     pub memory_pages: u32,
-    /// Whether the guest needs WASI, as Go and JavaScript builds do.
-    pub wasi: bool,
     /// The hand-off its last `yf_deactivate` left, when this load replaces a
     /// running version: the state crosses the swap, so an update doesn't cost
     /// the plugin its memory of where it was.

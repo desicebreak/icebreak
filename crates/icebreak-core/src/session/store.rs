@@ -86,6 +86,12 @@ impl SessionStore {
         if active.version != 1 {
             bail!("this session was written by an unsupported Icebreak version")
         }
+        if matches!(active.storage, SecretStorage::Keyring) {
+            // Logins saved before the rename move to Icebreak's own entries.
+            use crate::legacy::matrix_keyring::{Kind, carry};
+            carry(SERVICE, &active.id.to_string(), Kind::Secret);
+            carry(SERVICE, &format!("{}-store-key", active.id), Kind::Password);
+        }
         let bytes = match active.storage {
             SecretStorage::Keyring => entry(active.id)?.get_secret().map_err(|_| anyhow::anyhow!("session credentials are unavailable in the OS credential store; unlock it and retry"))?,
             SecretStorage::PrivateFile => {

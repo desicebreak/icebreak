@@ -3,7 +3,7 @@ use crate::bridge::more_calls::{self, MoreCall};
 use icebreak_plugin_api::hook::LinkOffer;
 
 const OFFER_MANIFEST: &str = r#"{"api":1,"id":"com.example.openinapp","name":"Open In App",
-        "version":"1.0.0","wasm":"plugin.wasm",
+        "version":"1.0.0","entry":"plugin.luau",
         "activation":{"on":["event:app_focus"]},
         "permissions":{"capabilities":["links.offer"],"link-hosts":["open.spotify.com"],
                        "schemes":["spotify"]}}"#;
@@ -114,7 +114,7 @@ fn link_options_need_ui_modify() {
 }
 
 const SPOTIFY_MANIFEST: &str = r#"{"api":1,"id":"com.example.spotify","name":"Spot","version":"1.0.0",
-    "wasm":"plugin.wasm","permissions":{"capabilities":["oauth.login"],"network":["api.spotify.com"]},
+    "entry":"plugin.luau","permissions":{"capabilities":["oauth.login"],"network":["api.spotify.com"]},
     "oauth":[{"provider":"spotify","client_id":"abc123","scopes":["user-read-playback-state"]}]}"#;
 
 fn oauth_call(shared: &Arc<Shared>, plugin: &PluginId, method: &str, provider: &str) -> HostReturn {

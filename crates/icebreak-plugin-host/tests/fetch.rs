@@ -6,7 +6,7 @@
 //! `PATH`: they fail with git's own words rather than quietly testing nothing
 //! when it isn't there.
 //!
-//! The modules are `testing/plugins/echo.wasm`, the fixture the rest of the
+//! The modules are `testing/plugins/echo.luau`, the fixture the rest of the
 //! plugin tests use, so what is fetched is a module this build would load.
 
 use std::path::{Path, PathBuf};
@@ -16,18 +16,18 @@ use icebreak_plugin_host::fetch::{self, Report};
 
 /// The module a fixture plugin carries.
 fn echo() -> Vec<u8> {
-    std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testing/plugins/echo.wasm"))
+    std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testing/plugins/echo.luau"))
         .expect("the echo fixture is in the repository")
 }
 
 /// A manifest for a plugin of one module, and an icon when it names one.
-fn manifest(wasm: &str, icon: Option<&str>) -> String {
+fn manifest(entry: &str, icon: Option<&str>) -> String {
     let icon = match icon {
         Some(icon) => format!(r#","icon":"{icon}""#),
         None => String::new(),
     };
     format!(
-        r#"{{"api":1,"id":"com.example.echo","name":"Echo","version":"1.0.0","wasm":"{wasm}"{icon}}}"#
+        r#"{{"api":1,"id":"com.example.echo","name":"Echo","version":"1.0.0","entry":"{entry}"{icon}}}"#
     )
 }
 
@@ -107,7 +107,7 @@ fn plugin(report: &Report) -> (&str, &str, &str, &str, &str, Option<&str>, Optio
             reference,
             rev,
             manifest,
-            wasm,
+            entry,
             icon,
             ..
         } => (
@@ -116,7 +116,7 @@ fn plugin(report: &Report) -> (&str, &str, &str, &str, &str, Option<&str>, Optio
             reference,
             rev,
             manifest,
-            wasm.as_deref(),
+            entry.as_deref(),
             icon.as_deref(),
         ),
         other => panic!("expected a plugin, got {other:?}"),
@@ -126,17 +126,17 @@ fn plugin(report: &Report) -> (&str, &str, &str, &str, &str, Option<&str>, Optio
 #[test]
 fn a_plugin_in_a_folder_of_a_repository() {
     let repository = Repository::new();
-    let text = manifest("plugin.wasm", None);
+    let text = manifest("plugin.luau", None);
     let commit = repository.commit(
         &[
             ("plugins/foo/icebreak-plugin.json", text.as_bytes()),
-            ("plugins/foo/plugin.wasm", &echo()),
+            ("plugins/foo/plugin.luau", &echo()),
         ],
         "a plugin in a folder",
     );
 
     let fetched = fetch::fetch(&repository.url("#path=plugins/foo")).expect("the plugin is read");
-    let (source, path, reference, rev, read, wasm, icon) = plugin(&fetched.report);
+    let (source, path, reference, rev, read, entry, icon) = plugin(&fetched.report);
     assert_eq!(
         source,
         &repository.url(""),
@@ -148,13 +148,16 @@ fn a_plugin_in_a_folder_of_a_repository() {
     assert_eq!(read, text);
     assert!(icon.is_none(), "this plugin brings no icon");
 
-    let wasm = PathBuf::from(wasm.expect("a module"));
+    let entry = PathBuf::from(entry.expect("a module"));
     assert_eq!(
-        std::fs::read(&wasm).expect("the module was written"),
+        std::fs::read(&entry).expect("the module was written"),
         echo(),
         "the bytes are the ones the repository holds"
     );
-    let directory = wasm.parent().expect("a directory of its own").to_path_buf();
+    let directory = entry
+        .parent()
+        .expect("a directory of its own")
+        .to_path_buf();
     drop(fetched);
     assert!(
         !directory.exists(),
@@ -165,31 +168,31 @@ fn a_plugin_in_a_folder_of_a_repository() {
 #[test]
 fn a_plugin_at_the_root_of_a_repository() {
     let repository = Repository::new();
-    let text = manifest("echo.wasm", None);
+    let text = manifest("echo.luau", None);
     repository.commit(
         &[
             ("icebreak-plugin.json", text.as_bytes()),
-            ("echo.wasm", &echo()),
+            ("echo.luau", &echo()),
         ],
         "a plugin at the root",
     );
 
     let fetched = fetch::fetch(&repository.url("")).expect("the plugin is read");
-    let (_, path, _, _, read, wasm, _) = plugin(&fetched.report);
+    let (_, path, _, _, read, entry, _) = plugin(&fetched.report);
     assert_eq!(path, "", "a plugin at the root has an empty folder");
     assert_eq!(read, text);
-    assert!(wasm.is_some());
+    assert!(entry.is_some());
 }
 
 #[test]
 fn an_icon_is_written_beside_the_module() {
     let repository = Repository::new();
-    let text = manifest("plugin.wasm", Some("icons/icon.png"));
+    let text = manifest("plugin.luau", Some("icons/icon.png"));
     let picture = b"\x89PNG\r\n\x1a\nnot really a picture".to_vec();
     repository.commit(
         &[
             ("icebreak-plugin.json", text.as_bytes()),
-            ("plugin.wasm", &echo()),
+            ("plugin.luau", &echo()),
             ("icons/icon.png", &picture),
         ],
         "a plugin with an icon",
@@ -213,12 +216,12 @@ fn an_icon_is_written_beside_the_module() {
 #[test]
 fn an_icon_over_64_kib_is_refused() {
     let repository = Repository::new();
-    let text = manifest("plugin.wasm", Some("icon.png"));
+    let text = manifest("plugin.luau", Some("icon.png"));
     let picture = vec![0x89u8; (64 << 10) + 1];
     repository.commit(
         &[
             ("icebreak-plugin.json", text.as_bytes()),
-            ("plugin.wasm", &echo()),
+            ("plugin.luau", &echo()),
             ("icon.png", &picture),
         ],
         "an icon over the cap",
@@ -235,14 +238,14 @@ fn an_icon_over_64_kib_is_refused() {
 fn the_index_of_a_repository_that_holds_several_plugins() {
     let repository = Repository::new();
     let index = br#"{"api":1,"plugins":["plugins/one","plugins/two"]}"#;
-    let text = manifest("plugin.wasm", None);
+    let text = manifest("plugin.luau", None);
     repository.commit(
         &[
             ("icebreak-plugins.json", index),
             ("plugins/one/icebreak-plugin.json", text.as_bytes()),
-            ("plugins/one/plugin.wasm", &echo()),
+            ("plugins/one/plugin.luau", &echo()),
             ("plugins/two/icebreak-plugin.json", text.as_bytes()),
-            ("plugins/two/plugin.wasm", &echo()),
+            ("plugins/two/plugin.luau", &echo()),
         ],
         "a repository of several plugins",
     );
@@ -275,10 +278,10 @@ fn a_folder_that_has_no_manifest_says_so() {
         &[
             (
                 "plugins/one/icebreak-plugin.json",
-                manifest("plugin.wasm", None).as_bytes(),
+                manifest("plugin.luau", None).as_bytes(),
             ),
-            ("plugins/one/plugin.wasm", &echo()),
-            ("plugins/two/plugin.wasm", &echo()),
+            ("plugins/one/plugin.luau", &echo()),
+            ("plugins/two/plugin.luau", &echo()),
         ],
         "one folder without a manifest",
     );
@@ -297,9 +300,9 @@ fn a_module_that_is_a_git_lfs_pointer_says_to_check_it_in() {
         &[
             (
                 "icebreak-plugin.json",
-                manifest("plugin.wasm", None).as_bytes(),
+                manifest("plugin.luau", None).as_bytes(),
             ),
-            ("plugin.wasm", pointer),
+            ("plugin.luau", pointer),
         ],
         "a pointer instead of the module",
     );
@@ -317,10 +320,10 @@ fn a_module_named_outside_the_plugin_is_refused() {
         &[
             (
                 "icebreak-plugin.json",
-                manifest("../outside.wasm", None).as_bytes(),
+                manifest("../outside.luau", None).as_bytes(),
             ),
-            ("outside.wasm", &echo()),
-            ("plugins/foo/plugin.wasm", &echo()),
+            ("outside.luau", &echo()),
+            ("plugins/foo/plugin.luau", &echo()),
         ],
         "a module above the folder",
     );
@@ -329,7 +332,7 @@ fn a_module_named_outside_the_plugin_is_refused() {
     let text = error.to_string();
     assert!(text.contains("can't be used"), "{text}");
     assert!(
-        text.contains("`wasm` must be a path inside the plugin's directory"),
+        text.contains("`entry` must be a path inside the plugin's directory"),
         "{text}"
     );
 }
@@ -341,9 +344,9 @@ fn the_helper_prints_one_json_object() {
         &[
             (
                 "icebreak-plugin.json",
-                manifest("plugin.wasm", None).as_bytes(),
+                manifest("plugin.luau", None).as_bytes(),
             ),
-            ("plugin.wasm", &echo()),
+            ("plugin.luau", &echo()),
         ],
         "a plugin the helper can print",
     );
@@ -369,13 +372,13 @@ fn the_helper_prints_one_json_object() {
     assert_eq!(json["path"], "");
     assert_eq!(json["reference"], "HEAD");
     assert_eq!(json["icon"], serde_json::Value::Null);
-    assert_eq!(json["manifest"], manifest("plugin.wasm", None));
+    assert_eq!(json["manifest"], manifest("plugin.luau", None));
 
     // The parent copies the module and deletes the directory; this test is the
     // parent, so it does the same.
-    let wasm = PathBuf::from(json["wasm"].as_str().expect("a path to the module"));
-    assert_eq!(std::fs::read(&wasm).expect("the module is there"), echo());
-    let directory = wasm
+    let entry = PathBuf::from(json["entry"].as_str().expect("a path to the module"));
+    assert_eq!(std::fs::read(&entry).expect("the module is there"), echo());
+    let directory = entry
         .parent()
         .expect("the directory the helper left")
         .to_path_buf();

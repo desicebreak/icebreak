@@ -484,9 +484,9 @@ impl LowFolder {
 /// high-entropy ASLR; strict handle checks (a bad handle is an exception, not
 /// a silent success); no extension points (AppInit DLLs, IMEs, Winsock
 /// providers); images from the system only (no remote, no Low-labelled,
-/// System32 first); no fonts. Not here: win32k lockdown and Microsoft-signed
-/// images only, which the helper sets on itself once its own startup is past
-/// (`sandbox/windows.rs`), and dynamic code, which wasmtime's JIT needs.
+/// System32 first); no dynamic code (Luau runs bytecode with no JIT); no fonts.
+/// Not here: win32k lockdown and Microsoft-signed images only, which the helper
+/// sets on itself once its own startup is past (`sandbox/windows.rs`).
 pub const CREATION_MITIGATIONS: u64 = DEP_ENABLE
     | SEHOP_ENABLE
     | HEAP_TERMINATE_ALWAYS_ON
@@ -494,6 +494,7 @@ pub const CREATION_MITIGATIONS: u64 = DEP_ENABLE
     | HIGH_ENTROPY_ASLR_ALWAYS_ON
     | STRICT_HANDLE_CHECKS_ALWAYS_ON
     | EXTENSION_POINT_DISABLE_ALWAYS_ON
+    | PROHIBIT_DYNAMIC_CODE_ALWAYS_ON
     | FONT_DISABLE_ALWAYS_ON
     | IMAGE_LOAD_NO_REMOTE_ALWAYS_ON
     | IMAGE_LOAD_NO_LOW_LABEL_ALWAYS_ON
@@ -1969,7 +1970,7 @@ mod tests {
     }
 
     #[test]
-    fn the_creation_mitigations_leave_the_jit_and_startup_alone() {
+    fn the_creation_mitigations_prohibit_dynamic_code_and_leave_startup_alone() {
         let on = CREATION_MITIGATIONS;
         for bit in [
             DEP_ENABLE,
@@ -1979,6 +1980,7 @@ mod tests {
             HIGH_ENTROPY_ASLR_ALWAYS_ON,
             STRICT_HANDLE_CHECKS_ALWAYS_ON,
             EXTENSION_POINT_DISABLE_ALWAYS_ON,
+            PROHIBIT_DYNAMIC_CODE_ALWAYS_ON,
             FONT_DISABLE_ALWAYS_ON,
             IMAGE_LOAD_NO_REMOTE_ALWAYS_ON,
             IMAGE_LOAD_NO_LOW_LABEL_ALWAYS_ON,
@@ -1986,11 +1988,6 @@ mod tests {
         ] {
             assert_ne!(on & bit, 0, "{bit:#x}");
         }
-        assert_eq!(
-            on & PROHIBIT_DYNAMIC_CODE_ALWAYS_ON,
-            0,
-            "Cranelift writes code"
-        );
         assert_eq!(
             on & WIN32K_SYSTEM_CALL_DISABLE_ALWAYS_ON,
             0,

@@ -40,14 +40,13 @@ pub enum PluginStatus {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FaultKind {
-    /// WebAssembly trapped.
+    /// The guest raised an unhandled runtime error.
     Trap,
-    /// It went past its page limit, which traps as `oom`; the instance can't
-    /// shrink, so it's discarded.
+    /// It went past its memory limit, so the instance is discarded.
     OutOfMemory,
     /// It ran past its deadline and was cancelled.
     Deadline,
-    /// The module didn't instantiate.
+    /// The module didn't compile or initialize.
     BadModule,
     /// `yf_activate` failed or ran late.
     ActivateFailed,
@@ -87,9 +86,8 @@ pub enum LogLevel {
 /// carries, for the one request that both loads and activates.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Activation {
-    pub wasm: PathBuf,
+    pub entry: PathBuf,
     pub memory_pages: u32,
-    pub wasi: bool,
     /// What the plugin's last `yf_deactivate` handed on, when it is being
     /// replaced rather than loaded for the first time: the state crosses the
     /// swap, so an update doesn't cost the plugin's memory of where it was.
@@ -123,9 +121,8 @@ pub enum ToHelper {
     /// Load a module and its limits, without activating it.
     Load {
         plugin: PluginId,
-        wasm: PathBuf,
+        entry: PathBuf,
         memory_pages: u32,
-        wasi: bool,
     },
     /// Drop an instance, keeping nothing.
     Unload { plugin: PluginId },

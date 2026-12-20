@@ -70,10 +70,11 @@ fn route(url: &Url) -> Option<Route> {
         return None;
     }
     let mut segments = segments(url)?;
+    let scheme = crate::legacy::own_scheme(url.scheme());
     if matches!(
         segments.as_slice(),
         ["oauth2", "authorize"] | ["api", "oauth2", "authorize"]
-    ) && matches!(url.scheme(), "http" | "https" | "discord" | "icebreak")
+    ) && matches!(scheme, "http" | "https" | "discord" | "icebreak")
     {
         if matches!(url.scheme(), "http" | "https") && !web_host(url) {
             return None;
@@ -83,7 +84,7 @@ fn route(url: &Url) -> Option<Route> {
             query: query.to_owned(),
         });
     }
-    if url.scheme() == "icebreak" && url.host_str() == Some("plugin-oauth") {
+    if scheme == "icebreak" && url.host_str() == Some("plugin-oauth") {
         return match segments.as_slice() {
             [plugin] if plugin.len() <= 128 => Some(Route::PluginSignIn {
                 plugin: (*plugin).to_owned(),
@@ -92,7 +93,7 @@ fn route(url: &Url) -> Option<Route> {
             _ => None,
         };
     }
-    match url.scheme() {
+    match scheme {
         "http" | "https" => {
             let host = url.host_str()?;
             let host = host.strip_prefix("www.").unwrap_or(host);

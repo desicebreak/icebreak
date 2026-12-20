@@ -606,7 +606,7 @@ pub struct Advanced {
     /// Minutes without calls before an instance is evicted.
     pub idle_minutes: u32,
     /// The helper can't apply the OS sandbox here, and runs under
-    /// wasmtime's alone.
+    /// Luau's alone.
     pub sandbox_unavailable: bool,
     /// What the helper reported of its sandbox, written out as lines, for the
     /// Sandbox check. Empty while no helper has started this session.
@@ -733,12 +733,11 @@ pub enum Request {
         id: String,
         value: String,
     },
-    /// Install a `.wasm` file the person picked, with the manifest beside it
-    /// when there is one and a manifest made from its name when there isn't. It
-    /// shows up installed and off: enabling it is the person's next choice.
-    InstallWasm(PathBuf),
+    /// Install a `.luau` file the person picked, with the manifest beside it.
+    /// It shows up installed and off: enabling it is the person's next choice.
+    InstallFile(PathBuf),
     /// Load a plugin from a folder, and reload it when its files change. The
-    /// development loop, for writing one; the page offers `InstallWasm` instead.
+    /// development loop, for writing one; the page offers `InstallFile` instead.
     LoadFolder(PathBuf),
     SetMemoryBudget(u32),
     SetIdleMinutes(u32),
@@ -1670,7 +1669,7 @@ impl Fixture {
             return Err(FetchError::NoManifest);
         }
         if tail.ends_with("/lfs") {
-            return Err(FetchError::LfsPointer("plugin.wasm".into()));
+            return Err(FetchError::LfsPointer("plugin.luau".into()));
         }
         if tail.ends_with("/huge") {
             return Err(FetchError::TooLarge);
@@ -1887,7 +1886,7 @@ impl Source for Fixture {
             Request::SettingWidget { .. } => {}
             // The fixture has no store to install into: what a picked file
             // becomes is the runtime's to say.
-            Request::InstallWasm(_) => {}
+            Request::InstallFile(_) => {}
             Request::LoadFolder(folder) => {
                 let name = folder
                     .file_name()
@@ -2307,8 +2306,8 @@ mod tests {
             "That repository has no icebreak-plugin.json."
         );
         assert_eq!(
-            FetchError::LfsPointer("plugin.wasm".into()).text(),
-            "plugin.wasm is a Git LFS pointer; check in the file itself."
+            FetchError::LfsPointer("plugin.luau".into()).text(),
+            "plugin.luau is a Git LFS pointer; check in the file itself."
         );
         assert_eq!(
             memory(256),

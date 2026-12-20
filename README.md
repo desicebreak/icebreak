@@ -323,10 +323,13 @@ It's one command (pretty sure, anyway :D), and you get the same Discord-only
 app the releases ship, in your launcher:
 
 ```sh
-nix profile add github:desicebreak/icebreak#icebreak
+nix profile add github:blockgameentity/pkgs#icebreak
 ```
 
-It compiles from source, so give it a few minutes. An older glibc and no Nix?
+Nix offers the binary cache at nix.desu.re; say yes and it downloads a
+prebuilt build, updated daily. To build this repository's `main` from source
+instead (a few minutes): `nix profile add github:desicebreak/icebreak#icebreak`.
+An older glibc and no Nix?
 Then [build it yourself](#build-it-yourself).
 
 </details>
@@ -500,6 +503,7 @@ the same libwebrtc archive the Nix shell pins.
 | [Voice](docs/voice.md) | Calls, devices and audio processing |
 | [Languages](docs/i18n.md) | How texts are translated, adding a language, what stays English |
 | [Windows](docs/windows-beta.md) | Packaging, the installer and Windows checks |
+| [Before the rename](docs/legacy.md) | What carries an install from the old name over, and how to remove it |
 | [Measurements](docs/measurements/README.md) | How memory and CPU are measured |
 
 ## License

@@ -4,7 +4,7 @@ use super::*;
 /// lengths, which a save changes and a build changes again.
 pub(super) fn dev_stamp(folder: &Path) -> String {
     let mut stamp = String::new();
-    for name in [crate::MANIFEST, "plugin.wasm"] {
+    for name in [crate::MANIFEST, "plugin.luau"] {
         let path = folder.join(name);
         let (length, at) = match std::fs::metadata(&path) {
             Ok(metadata) => {

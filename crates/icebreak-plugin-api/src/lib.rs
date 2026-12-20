@@ -24,6 +24,7 @@ pub mod hook;
 pub mod identity;
 pub mod ids;
 pub mod keys;
+pub mod legacy;
 pub mod limits;
 pub mod manifest;
 pub mod marketplace;

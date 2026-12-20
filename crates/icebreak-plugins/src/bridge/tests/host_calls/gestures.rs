@@ -3,7 +3,7 @@ use super::*;
 
 /// A plugin that may send messages, and may write the composer.
 const SENDER_MANIFEST: &str = r#"{"api":1,"id":"com.example.sender","name":"Sender",
-        "version":"1.0.0","wasm":"plugin.wasm",
+        "version":"1.0.0","entry":"plugin.luau",
         "permissions":{"capabilities":["messages.send"]}}"#;
 
 fn send(body: &str) -> HostCall {

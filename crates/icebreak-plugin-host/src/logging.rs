@@ -1,11 +1,12 @@
 //! Logs, without touching stdout.
 //!
 //! The helper's own lines go to stderr, which the parent reads into its log.
-//! A plugin's lines are its own: [`GuestLogs`] takes the lines Extism's guest
-//! logging turns into tracing events, files each under the plugin the runtime
-//! stamps on it and sends it to the parent as a frame, which keeps the ring, so the Plugins page can show a plugin's recent lines without a log
-//! file of its own. Nothing a guest says is written to stderr, where it would
-//! be indistinguishable from the helper's own diagnostics.
+//! A plugin's lines are its own: [`GuestLogs`] takes the lines the Luau
+//! runtime's guest logging turns into tracing events, files each under the
+//! plugin the runtime stamps on it and sends it to the parent as a frame,
+//! which keeps the ring, so the Plugins page can show a plugin's recent lines
+//! without a log file of its own. Nothing a guest says is written to stderr,
+//! where it would be indistinguishable from the helper's own diagnostics.
 //!
 //! `ICEBREAK_LOG` is the variable Icebreak itself reads, and the only one: the
 //! helper started from the app inherits it, so one setting turns up the detail
@@ -57,18 +58,10 @@ pub(crate) fn capped(mut message: String) -> String {
 ///
 /// The helper's standard output is the pipe, so a line written there would
 /// corrupt a frame. Dependencies stay at their configured level even when
-/// `ICEBREAK_LOG` asks for debug: wasmtime's and Extism's own traces are large
-/// and say nothing about Icebreak.
+/// `ICEBREAK_LOG` asks for debug.
 pub fn init(reports: Sender<FromHelper>) {
     *REPORTS.lock().unwrap_or_else(PoisonError::into_inner) = Some(reports);
     // Several tests in one process may call this; the first subscriber stays.
-    //
-    // Set as the default rather than with `try_init`, which would also install
-    // a bridge from the `log` crate. Nothing here reads a `log` record: the
-    // stderr layer shows this crate's lines and the guest layer Extism's, and
-    // both are `tracing`. The bridge only raised `log`'s level to trace, so
-    // every trace line wasmtime writes on a call was built and offered to both
-    // filters to be refused; without it the macro stops at one load of a level.
     let subscriber = tracing_subscriber::registry()
         .with(
             tracing_subscriber::fmt::layer()
@@ -79,18 +72,10 @@ pub fn init(reports: Sender<FromHelper>) {
     let _ = tracing::subscriber::set_global_default(subscriber);
 }
 
-/// The targets a plugin's line can come from: Extism's guest logging, and the
-/// helper's own lines that name a plugin.
-///
-/// Without a filter of its own this layer was interested in everything, which
-/// turned every trace line wasmtime, Cranelift and Extism write on every call
-/// into a formatted record that [`GuestLogs`] then threw away for having no
-/// plugin: a third of the helper's time on a hook. Filtered, a callsite outside
-/// these targets is never enabled, so its arguments are never formatted.
+/// The targets a plugin's line can come from: the helper's own lines that name
+/// a plugin.
 fn guest_targets() -> Targets {
-    Targets::new()
-        .with_target("icebreak_plugin_host", LevelFilter::TRACE)
-        .with_target("extism::pdk", LevelFilter::TRACE)
+    Targets::new().with_target("icebreak_plugin_host", LevelFilter::TRACE)
 }
 
 /// Lets go of the report channel.
@@ -120,8 +105,8 @@ fn filter() -> Targets {
 
 /// Files a guest's log lines under the plugin that wrote them.
 ///
-/// Extism's guest logging reaches only tracing, so this layer reads the
-/// `plugin` field the runtime stamps on those events and sends the line to the
+/// The runtime emits guest log lines as tracing events stamped with a
+/// `plugin` field; this layer reads that field and sends the line to the
 /// parent, which keeps the ring that outlives this process. An event without
 /// that field is the helper's own and is left to the stderr layer: the two are
 /// never mixed, because one of them belongs to a plugin's page and the other to

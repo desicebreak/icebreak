@@ -155,7 +155,7 @@ impl Bridge {
                 // What the helper said in its `Ready` (PLAN.md 9.5): a part of
                 // the OS sandbox it couldn't apply, on this system, is named in
                 // the log, and here the dialog says the plugins run under
-                // wasmtime's sandbox alone.
+                // Luau's sandbox alone.
                 sandbox_unavailable: self.shared().sandbox_unavailable(),
                 sandbox_report: self.shared().sandbox_report(),
                 powerful: self.shared().powerful.enabled(),

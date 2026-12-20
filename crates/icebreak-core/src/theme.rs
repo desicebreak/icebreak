@@ -1501,7 +1501,7 @@ pub fn import(bytes: &[u8]) -> Result<Imported, ImportError> {
         return Err(ImportError::TooLarge);
     }
     let shared: Shared = serde_json::from_slice(bytes).map_err(|_| ImportError::NotATheme)?;
-    if shared.format != FILE_FORMAT {
+    if shared.format != FILE_FORMAT && shared.format != crate::legacy::THEME_FORMAT {
         return Err(ImportError::NotATheme);
     }
     if shared.version > FILE_VERSION {

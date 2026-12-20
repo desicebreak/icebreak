@@ -94,7 +94,7 @@ pub struct Entry {
     pub enabled: bool,
     pub status: PluginStatus,
     pub subscriptions: Subscriptions,
-    /// Its verified module, or nothing when it has no `.wasm` or the file didn't
+    /// Its verified module, or nothing when it has no `.luau` or the file didn't
     /// check out. An entry without one contributes no events and no hooks: there
     /// is nothing to hand them to.
     pub module: Option<Module>,
@@ -227,7 +227,7 @@ impl Registry {
             let module = match store.module(installed, &manifest) {
                 Ok(module) => Some(module),
                 Err(reason) => {
-                    if manifest.wasm.is_some() {
+                    if manifest.entry.is_some() {
                         tracing::warn!(%plugin, %reason, "a plugin's module isn't usable");
                     }
                     None
@@ -764,7 +764,7 @@ mod tests {
     #[test]
     fn a_manifest_subscribes_through_its_event_triggers() {
         let one = entry(
-            r#"{"api":1,"id":"com.example.events","name":"E","version":"1.0.0","wasm":"plugin.wasm",
+            r#"{"api":1,"id":"com.example.events","name":"E","version":"1.0.0","entry":"plugin.luau",
                 "activation":{"on":["event:message_create","event:typing","command"]}}"#,
         );
         assert!(one.subscriptions.wants(EventKind::MessageCreate));
@@ -775,7 +775,7 @@ mod tests {
     #[test]
     fn the_summary_says_whether_an_event_has_any_subscriber() {
         let registry = registry(&[
-            r#"{"api":1,"id":"com.example.a","name":"A","version":"1.0.0","wasm":"plugin.wasm",
+            r#"{"api":1,"id":"com.example.a","name":"A","version":"1.0.0","entry":"plugin.luau",
                 "permissions":{"capabilities":["messages.read"]},
                 "activation":{"on":["event:message_create"]}}"#,
         ]);
@@ -794,7 +794,7 @@ mod tests {
     #[test]
     fn a_plugin_off_in_a_server_hears_nothing_from_it_and_holds_no_send_there() {
         let mut registry = registry(&[
-            r#"{"api":1,"id":"com.example.a","name":"A","version":"1.0.0","wasm":"plugin.wasm",
+            r#"{"api":1,"id":"com.example.a","name":"A","version":"1.0.0","entry":"plugin.luau",
                 "permissions":{"capabilities":["messages.read","messages.intercept"]},
                 "activation":{"on":["event:message_create"]}}"#,
         ]);
@@ -826,7 +826,7 @@ mod tests {
         // Reading what people say is `messages.read`; a plugin that subscribed
         // without it must not make the parent serialize a single message.
         let registry = registry(&[
-            r#"{"api":1,"id":"com.example.blind","name":"B","version":"1.0.0","wasm":"plugin.wasm",
+            r#"{"api":1,"id":"com.example.blind","name":"B","version":"1.0.0","entry":"plugin.luau",
                 "activation":{"on":["event:message_create"]}}"#,
         ]);
         assert_eq!(
@@ -843,19 +843,19 @@ mod tests {
     #[test]
     fn only_a_plugin_that_may_read_people_is_asked_how_they_look() {
         let faces = registry(&[
-            r#"{"api":1,"id":"com.example.faces","name":"F","version":"1.0.0","wasm":"plugin.wasm",
+            r#"{"api":1,"id":"com.example.faces","name":"F","version":"1.0.0","entry":"plugin.luau",
                 "activation":{"on":["identity"]},
                 "permissions":{"capabilities":["people.read"]}}"#,
             // The trigger without the capability: a plugin that says how people
             // look reads profiles, so it is not asked at all.
-            r#"{"api":1,"id":"com.example.blind","name":"B","version":"1.0.0","wasm":"plugin.wasm",
+            r#"{"api":1,"id":"com.example.blind","name":"B","version":"1.0.0","entry":"plugin.luau",
                 "activation":{"on":["identity"]}}"#,
         ]);
         assert_eq!(faces.identities(), vec![id("com.example.faces")]);
         assert!(faces.summary().identifies);
 
         let asked_nobody = registry(&[
-            r#"{"api":1,"id":"com.example.blind","name":"B","version":"1.0.0","wasm":"plugin.wasm",
+            r#"{"api":1,"id":"com.example.blind","name":"B","version":"1.0.0","entry":"plugin.luau",
                 "activation":{"on":["identity"]}}"#,
         ]);
         assert!(asked_nobody.identities().is_empty());
@@ -865,12 +865,12 @@ mod tests {
     #[test]
     fn a_chain_runs_dependencies_first_and_only_interceptors() {
         let plugged = registry(&[
-            r#"{"api":1,"id":"com.example.top","name":"T","version":"1.0.0","wasm":"plugin.wasm",
+            r#"{"api":1,"id":"com.example.top","name":"T","version":"1.0.0","entry":"plugin.luau",
                 "permissions":{"capabilities":["messages.intercept"]},
                 "dependencies":{"com.example.base":"^1"}}"#,
-            r#"{"api":1,"id":"com.example.base","name":"B","version":"1.2.0","wasm":"plugin.wasm",
+            r#"{"api":1,"id":"com.example.base","name":"B","version":"1.2.0","entry":"plugin.luau",
                 "permissions":{"capabilities":["messages.intercept"]}}"#,
-            r#"{"api":1,"id":"com.example.quiet","name":"Q","version":"1.0.0","wasm":"plugin.wasm",
+            r#"{"api":1,"id":"com.example.quiet","name":"Q","version":"1.0.0","entry":"plugin.luau",
                 "activation":{"on":["event:message_create"]}}"#,
         ]);
         assert_eq!(
@@ -883,12 +883,12 @@ mod tests {
         // still runs after `zed`, which it depends on. Within a layer the chain
         // is by id, so `mid` sits between them.
         let ordered = registry(&[
-            r#"{"api":1,"id":"com.example.aardvark","name":"A","version":"1.0.0","wasm":"plugin.wasm",
+            r#"{"api":1,"id":"com.example.aardvark","name":"A","version":"1.0.0","entry":"plugin.luau",
                 "permissions":{"capabilities":["messages.intercept"]},
                 "dependencies":{"com.example.zed":"^1"}}"#,
-            r#"{"api":1,"id":"com.example.zed","name":"Z","version":"1.2.0","wasm":"plugin.wasm",
+            r#"{"api":1,"id":"com.example.zed","name":"Z","version":"1.2.0","entry":"plugin.luau",
                 "permissions":{"capabilities":["messages.intercept"]}}"#,
-            r#"{"api":1,"id":"com.example.mid","name":"M","version":"1.0.0","wasm":"plugin.wasm",
+            r#"{"api":1,"id":"com.example.mid","name":"M","version":"1.0.0","entry":"plugin.luau",
                 "permissions":{"capabilities":["messages.intercept"]}}"#,
         ]);
         assert_eq!(
@@ -905,7 +905,7 @@ mod tests {
     #[test]
     fn only_subscribers_of_a_wanted_kind_are_woken() {
         let registry = registry(&[
-            r#"{"api":1,"id":"com.example.typing","name":"T","version":"1.0.0","wasm":"plugin.wasm",
+            r#"{"api":1,"id":"com.example.typing","name":"T","version":"1.0.0","entry":"plugin.luau",
                 "permissions":{"capabilities":["messages.read"]},
                 "activation":{"on":["event:typing"]}}"#,
         ]);
@@ -923,7 +923,7 @@ mod tests {
     #[test]
     fn a_disabled_plugin_is_woken_by_nothing() {
         let mut registry = registry(&[
-            r#"{"api":1,"id":"com.example.off","name":"O","version":"1.0.0","wasm":"plugin.wasm",
+            r#"{"api":1,"id":"com.example.off","name":"O","version":"1.0.0","entry":"plugin.luau",
                 "activation":{"on":["event:message_create"]},
                 "permissions":{"capabilities":["messages.intercept"]}}"#,
         ]);
@@ -946,7 +946,7 @@ mod tests {
     #[test]
     fn the_log_ring_forgets_the_oldest_line() {
         let mut registry = registry(&[
-            r#"{"api":1,"id":"com.example.log","name":"L","version":"1.0.0","wasm":"plugin.wasm"}"#,
+            r#"{"api":1,"id":"com.example.log","name":"L","version":"1.0.0","entry":"plugin.luau"}"#,
         ]);
         let plugin = id("com.example.log");
         for index in 0..(LOG_RING + 5) {
@@ -977,12 +977,12 @@ mod tests {
     #[test]
     fn dependents_come_outermost_first_and_the_reverse_starts_them() {
         let registry = ordered(&[
-            r#"{"api":1,"id":"b.base","name":"B","version":"1.0.0","wasm":"plugin.wasm"}"#,
-            r#"{"api":1,"id":"c.mid","name":"C","version":"1.0.0","wasm":"plugin.wasm",
+            r#"{"api":1,"id":"b.base","name":"B","version":"1.0.0","entry":"plugin.luau"}"#,
+            r#"{"api":1,"id":"c.mid","name":"C","version":"1.0.0","entry":"plugin.luau",
                 "dependencies":{"b.base":"^1"}}"#,
-            r#"{"api":1,"id":"z.top","name":"Z","version":"1.0.0","wasm":"plugin.wasm",
+            r#"{"api":1,"id":"z.top","name":"Z","version":"1.0.0","entry":"plugin.luau",
                 "dependencies":{"c.mid":"^1"}}"#,
-            r#"{"api":1,"id":"d.other","name":"D","version":"1.0.0","wasm":"plugin.wasm"}"#,
+            r#"{"api":1,"id":"d.other","name":"D","version":"1.0.0","entry":"plugin.luau"}"#,
         ]);
         assert_eq!(
             registry.dependents(&id("b.base")),
@@ -995,8 +995,8 @@ mod tests {
     #[test]
     fn a_plugin_declares_its_dependencies_and_only_those() {
         let registry = ordered(&[
-            r#"{"api":1,"id":"b.base","name":"B","version":"1.0.0","wasm":"plugin.wasm"}"#,
-            r#"{"api":1,"id":"c.mid","name":"C","version":"1.0.0","wasm":"plugin.wasm",
+            r#"{"api":1,"id":"b.base","name":"B","version":"1.0.0","entry":"plugin.luau"}"#,
+            r#"{"api":1,"id":"c.mid","name":"C","version":"1.0.0","entry":"plugin.luau",
                 "optional_dependencies":{"b.base":"^1"}}"#,
         ]);
         assert!(registry.declares(&id("c.mid"), &id("b.base")));
@@ -1010,8 +1010,8 @@ mod tests {
     #[test]
     fn a_topic_reaches_whoever_asked_for_it_and_not_the_publisher() {
         let mut registry = ordered(&[
-            r#"{"api":1,"id":"b.base","name":"B","version":"1.0.0","wasm":"plugin.wasm"}"#,
-            r#"{"api":1,"id":"c.mid","name":"C","version":"1.0.0","wasm":"plugin.wasm"}"#,
+            r#"{"api":1,"id":"b.base","name":"B","version":"1.0.0","entry":"plugin.luau"}"#,
+            r#"{"api":1,"id":"c.mid","name":"C","version":"1.0.0","entry":"plugin.luau"}"#,
         ]);
         registry
             .subscribe(&id("b.base"), "notes", true)
@@ -1033,7 +1033,7 @@ mod tests {
     #[test]
     fn a_topic_costs_a_name_of_its_own_shape() {
         let mut registry = ordered(&[
-            r#"{"api":1,"id":"b.base","name":"B","version":"1.0.0","wasm":"plugin.wasm"}"#,
+            r#"{"api":1,"id":"b.base","name":"B","version":"1.0.0","entry":"plugin.luau"}"#,
         ]);
         assert!(registry.subscribe(&id("b.base"), "", true).is_err());
         assert!(

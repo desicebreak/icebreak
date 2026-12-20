@@ -1,22 +1,18 @@
 //! Giving the allocator's free pages back once the helper settles.
 //!
-//! A cold compile is the helper's biggest burst of memory: Cranelift works on
-//! wasmtime's compile threads and frees it all again, but glibc keeps what each
+//! Compiling and loading Luau modules and dropping VM instances allocates on
+//! the helper's worker threads and frees it again, but glibc keeps what each
 //! thread freed in that thread's own arena for reuse. With nothing to reuse it
-//! for, the helper stayed tens of MiB above what it holds: 67.5 MiB of
-//! `RssAnon` with five plugins just compiled against 20.2 MiB for the same five
-//! read from the compile cache. Instantiating and dropping instances leave the
-//! same kind of free pages behind, in smaller amounts.
+//! for, the helper would stay above what it actually holds after a burst of
+//! loads or unloads.
 //!
 //! So each of those jobs is a [`Settle::job`], and when the last one running
-//! ends, `malloc_trim` hands every arena's free pages back: the five just
-//! compiled then hold 41.9 MiB. A job that ends while another runs leaves the
-//! trim to that one, and a helper doing nothing heavy never trims. A trim took
-//! at most 3 ms after a cold compile and under 0.1 ms after a cached load, on
-//! a worker, never on Icebreak's side of the pipe. On Windows it is
-//! `HeapCompact` on the process heap, which Rust allocates from, as Icebreak
-//! itself does when its window closes (`docs/tray.md`); that hasn't been
-//! measured on Windows. Elsewhere it does nothing.
+//! ends, `malloc_trim` hands every arena's free pages back. A job that ends
+//! while another runs leaves the trim to that one, and a helper doing nothing
+//! heavy never trims. A trim runs on a worker, never on Icebreak's side of the
+//! pipe. On Windows it is `HeapCompact` on the process heap, which Rust
+//! allocates from, as Icebreak itself does when its window closes
+//! (`docs/tray.md`). Elsewhere it does nothing.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 

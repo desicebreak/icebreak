@@ -4,9 +4,8 @@
   "name": "{{project-name}}",
   "version": "0.1.0",
   "description": "{{project-name}} for Icebreak",
-  "wasm": "{{language}}/template/plugin.wasm",
-{% if language == "tinygo" %}  "wasi": true,
-{% endif %}  "activation": {
+  "entry": "plugin.luau",
+  "activation": {
     "on": ["command"]
   },
   "permissions": {

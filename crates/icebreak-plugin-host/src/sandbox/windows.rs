@@ -27,9 +27,9 @@
 //! * **Mitigation policies**: no child process (seccomp's `execve` refusal), no
 //!   extension points (AppInit DLLs, IMEs, Winsock providers), image loading
 //!   from the system only (no remote, no Low-labelled DLLs), Microsoft-signed
-//!   images only, and no win32k system calls (the helper has no window and
-//!   no console). Dynamic code (ACG) is the one policy left off: Cranelift
-//!   writes the machine code wasmtime runs, and ACG would refuse it.
+//!   images only, no dynamic code (ACG — Luau runs as a pure bytecode VM with
+//!   no JIT), and no win32k system calls (the helper has no window and no
+//!   console).
 //!
 //! Memory is the job's: the parent sets `JOB_OBJECT_LIMIT_JOB_MEMORY` to the
 //! budget it was given plus headroom, and moves it when the budget changes.
@@ -158,6 +158,12 @@ pub(super) const MITIGATIONS: &[Mitigation] = &[
     Mitigation {
         name: "signed images only",
         policy: 8,
+        flags: 1,
+    },
+    // ProcessDynamicCodePolicy: ProhibitDynamicCode (ACG).
+    Mitigation {
+        name: "no dynamic code",
+        policy: 2,
         flags: 1,
     },
     // ProcessSystemCallDisablePolicy: DisallowWin32kSystemCalls.
@@ -1496,7 +1502,7 @@ mod tests {
         }
         // The classes, from winnt.h's PROCESS_MITIGATION_POLICY.
         let classes: Vec<i32> = MITIGATIONS.iter().map(|m| m.policy).collect();
-        assert_eq!(classes, [13, 6, 10, 8, 4]);
+        assert_eq!(classes, [13, 6, 10, 8, 2, 4]);
     }
 
     #[test]

@@ -105,6 +105,10 @@ msgstr "(edytowane)"
 msgid "(empty)"
 msgstr "(puste)"
 
+#: crates/icebreak-rune/src/view/code/chrome.rs
+msgid "(guessed)"
+msgstr ""
+
 #: crates/icebreak-rune/src/view/profile_editor/card.rs
 msgid "+  Add Connection"
 msgstr "+ Dodaj połączenie"
@@ -1289,7 +1293,7 @@ msgstr "Odpowiedzi"
 msgid "Any changes you made will be lost if you exit now."
 msgstr "Wszelkie wprowadzone zmiany zostaną utracone, jeśli teraz wyjdziesz."
 
-#: crates/icebreak-rune/src/view/signin.rs
+#: crates/icebreak-rune/src/view/signin.rs crates/icebreak-rune/src/view/signin_compact.rs
 msgid "Anyone with your token can use your account. Paste it only here, and never share it."
 msgstr "Każdy, kto ma Twój token, może korzystać z Twojego konta. Wklej go tylko tutaj i nigdy nikomu go nie udostępniaj."
 
@@ -2073,6 +2077,10 @@ msgstr "Kolory i efekty nie są widoczne w serwerach i mogą wyglądać inaczej 
 msgid "Colours, fonts, shapes and spacing only: no theme animation, effect or motion."
 msgstr "Kolory, czcionki, kształty i odstępy: bez animacji, efektów ani ruchu."
 
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Colours, language labels and a Copy button on code; diagrams in mermaid blocks; math in math blocks and between $$."
+msgstr ""
+
 #: crates/icebreak-rune/src/view/server_settings/template.rs
 msgid "Community Template"
 msgstr "Szablon społeczności"
@@ -2149,7 +2157,7 @@ msgstr "Stały przepływ bitów"
 msgid "Continue"
 msgstr "Kontynuuj"
 
-#: crates/icebreak-rune/src/view/call/details.rs crates/icebreak-rune/src/view/link_dialogs.rs crates/icebreak-rune/src/view/server_dialogs/invite.rs crates/icebreak-rune/src/view/settings/about.rs
+#: crates/icebreak-rune/src/view/call/details.rs crates/icebreak-rune/src/view/code/chrome.rs crates/icebreak-rune/src/view/link_dialogs.rs crates/icebreak-rune/src/view/server_dialogs/invite.rs crates/icebreak-rune/src/view/settings/about.rs
 msgid "Copied"
 msgstr "Skopiowano"
 
@@ -2157,9 +2165,13 @@ msgstr "Skopiowano"
 msgid "Copied the theme to the clipboard."
 msgstr "Skopiowano motyw do schowka."
 
-#: crates/icebreak-rune/src/area/chrome.rs crates/icebreak-rune/src/view/call/details.rs crates/icebreak-rune/src/view/link_dialogs.rs crates/icebreak-rune/src/view/server_dialogs/invite.rs crates/icebreak-rune/src/view/server_settings/template.rs crates/icebreak-rune/src/view/settings/advanced.rs crates/icebreak-rune/src/view/settings/theme/editor.rs
+#: crates/icebreak-rune/src/area/chrome.rs crates/icebreak-rune/src/view/call/details.rs crates/icebreak-rune/src/view/code/chrome.rs crates/icebreak-rune/src/view/link_dialogs.rs crates/icebreak-rune/src/view/server_dialogs/invite.rs crates/icebreak-rune/src/view/server_settings/template.rs crates/icebreak-rune/src/view/settings/advanced.rs crates/icebreak-rune/src/view/settings/theme/editor.rs
 msgid "Copy"
 msgstr "Kopiuj"
+
+#: crates/icebreak-rune/src/view/code/chrome.rs
+msgid "Copy code"
+msgstr ""
 
 #: crates/icebreak-rune/src/view/call/details.rs
 msgid "Copy diagnostics"
@@ -2825,7 +2837,7 @@ msgstr "Discord żąda najpierw captcha. Rozwiąż to w przeglądarce."
 msgid "Discord asks for a passkey or security key, which Icebreak can't use. Confirm in Discord's app, then try again."
 msgstr "Discord żąda klucza dostępu lub klucza bezpieczeństwa, który nie może być użyty przez Icebreak. Potwierdź w aplikacji Discord, potem spróbuj ponownie."
 
-#: crates/icebreak-rune/src/view/signin.rs
+#: crates/icebreak-rune/src/view/signin.rs crates/icebreak-rune/src/view/signin_compact.rs
 msgid "Discord doesn't allow apps like Icebreak on personal accounts. Linking puts your account at some risk of being suspended."
 msgstr "Discord nie zezwala na używanie aplikacji takich jak Icebreak na kontach osobistych. Połączenie konta wiąże się z ryzykiem jego zawieszenia."
 
@@ -2849,11 +2861,15 @@ msgstr "Discord nie ufaje temu linkowi. Usuń go i ponownie połącz konto."
 msgid "Discord shows"
 msgstr "Discord pokazuje"
 
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Discord shows all of it as the text typed. Off shows code as Discord does."
+msgstr ""
+
 #: crates/icebreak-rune/src/view/chrome/composer.rs
 msgid "Discord thinks {} may be spam"
 msgstr "Discord uważa, że {} może być spamem"
 
-#: crates/icebreak-rune/src/view/signin.rs
+#: crates/icebreak-rune/src/view/signin.rs crates/icebreak-rune/src/view/signin_compact.rs
 msgid "Discord token"
 msgstr "Token Discord"
 
@@ -3355,7 +3371,7 @@ msgstr[2] "wygasa za {n} godzin"
 msgid "Explore communities"
 msgstr "Odkrywaj społeczności"
 
-#: crates/icebreak-rune/src/view/signin.rs
+#: crates/icebreak-rune/src/view/signin.rs crates/icebreak-rune/src/view/signin_compact.rs
 msgid "Explore local preview"
 msgstr "Przeglądaj lokalny przewiew"
 
@@ -3374,6 +3390,10 @@ msgstr "Eksportowano do {}."
 #: crates/icebreak-rune/src/view/server_settings/mod.rs
 msgid "EXPRESSION"
 msgstr "Nastrój"
+
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Extra formatting"
+msgstr ""
 
 #: crates/icebreak-rune/src/rail.rs crates/icebreak-rune/src/sidebar_rows.rs crates/icebreak-rune/src/view/channels.rs crates/icebreak-rune/src/view/picker/emoji.rs crates/icebreak-rune/src/view/picker/gifs.rs crates/icebreak-rune/src/view/title_bar.rs
 msgid "Favorites"
@@ -3727,7 +3747,7 @@ msgstr "Krawędzie szkła"
 msgid "Glow"
 msgstr "Promieniowanie"
 
-#: crates/icebreak-rune/src/view/conversation.rs
+#: crates/icebreak-rune/src/view/link_tip.rs
 msgid "Go back"
 msgstr "Wróć"
 
@@ -3924,6 +3944,10 @@ msgid "How much data your voice takes. Icebreak sends 128 kbps unless changed."
 msgstr "Ile danych zużywa Twój głos. Icebreak wysyła 128 kbps chyba że ustawione inaczej"
 
 #: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "How much Icebreak writes to its log."
+msgstr "Ile danych zapisuje Icebreak do logów"
+
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
 msgid "How much of an installed theme runs: every animation, the light ones, or none."
 msgstr "Ile funkcji motywu działa: wszystkie animacje, tylko lżejsze, czy żadne"
 
@@ -3939,10 +3963,6 @@ msgstr "Ile ekranu komputera pokazuje przez tło okna"
 msgid "How much of your desktop shows through the window's background. Text, menus and popouts stay solid. 0% is the solid window."
 msgstr "Ile części Twojego pulpitu pokazuje się za tłem okna. Tekst, menu i okna wyrzucane pozostają jasne. 0% to całkowicie jasne okno."
 
-#: crates/icebreak-rune/src/view/settings/catalog/table.rs
-msgid "How much Icebreak writes to its log."
-msgstr "Ile danych zapisuje Icebreak do logów"
-
 #: crates/icebreak-rune/src/view/server_settings/ownership.rs
 msgid "I acknowledge that by transferring ownership of this server to {}, it officially belongs to them."
 msgstr "Potwierdzam, że przekazując właściciela tego serwera do {}, on oficjalnie staje się właścicielem."
@@ -3950,6 +3970,122 @@ msgstr "Potwierdzam, że przekazując właściciela tego serwera do {}, on oficj
 #: crates/icebreak-rune/src/view/onboarding.rs
 msgid "I have read and agree to the rules"
 msgstr "Przeczytałem(-łam) zasady i wyrażam na nie zgodę"
+
+#: crates/icebreak-rune/src/view/interaction_modals.rs
+msgid "Icebreak can't fill this part yet."
+msgstr "Icebreak nie może wypełnić tego pola jeszcze."
+
+#: crates/icebreak-rune/src/view/settings/voice/meter.rs
+msgid "Icebreak can't play your voice back."
+msgstr "Icebreak nie może odtworzyć dźwięku z mikrofonu."
+
+#: crates/icebreak-rune/src/view/settings/voice/meter.rs
+msgid "Icebreak can't read this microphone."
+msgstr "Icebreak nie może odczytać mikrofonu."
+
+#: crates/icebreak-rune/src/view/call/popups/device.rs crates/icebreak-rune/src/view/settings/voice/meter.rs
+msgid "Icebreak can't read this microphone. Check that it's connected, or choose another."
+msgstr "Icebreak nie może odczytać tego mikrofonu. Sprawdź, czy jest podłączony, albo wybierz inny."
+
+#: crates/icebreak-rune/src/view/interactions.rs
+msgid "Icebreak can't show this part of the message yet."
+msgstr "Icebreak nie może pokazać tej części wiadomości jeszcze."
+
+#: src/keybinds/watcher.rs
+msgid "Icebreak can't watch keys in other apps on this system yet"
+msgstr "Icebreak nie może obserwować klawiszy w innych aplikacjach na tym systemie"
+
+#: src/update/install.rs
+msgid "Icebreak can't write to its own folder."
+msgstr "Icebreak nie może zapisywać do swojego własnego folderu."
+
+#: src/update/install.rs
+msgid "Icebreak can't write to the AppImage's folder."
+msgstr "Icebreak nie może zapisywać do folderu AppImage."
+
+#: src/keybinds/hooks.rs
+msgid "Icebreak couldn't watch keys in other apps"
+msgstr "Icebreak nie mógł obserwować klawiszy w innych aplikacjach"
+
+#: crates/icebreak-rune/src/plugins/safe_mode.rs
+msgid "Icebreak didn't close properly"
+msgstr "Icebreak nie został poprawnie zamknięty"
+
+#: crates/icebreak-rune/src/view/settings/desktop.rs
+msgid "Icebreak doesn't open when your computer starts."
+msgstr "Icebreak nie otwiera się podczas uruchamiania komputera"
+
+#: crates/icebreak-rune/src/view/settings/advanced.rs
+msgid "Icebreak draws with the CPU."
+msgstr "Icebreak rysuje za pomocą CPU."
+
+#: crates/icebreak-rune/src/view/settings/advanced.rs
+msgid "Icebreak draws with the GPU, and with the CPU if no GPU starts."
+msgstr "Icebreak rysuje za pomocą GPU, a jeśli GPU się nie uruchomi, za pomocą CPU."
+
+#: src/update/install.rs
+msgid "Icebreak has no folder."
+msgstr "Icebreak nie ma folderu."
+
+#: crates/icebreak-rune/src/view/info_cards.rs
+msgid "Icebreak hasn't seen anyone with this role yet."
+msgstr "Icebreak jeszcze nie widział nikogo z tej roli"
+
+#: crates/icebreak-rune/src/view/settings/account.rs
+msgid "Icebreak is offline"
+msgstr "Icebreak jest offline"
+
+#: crates/icebreak-rune/src/view/settings/voice/meter.rs
+msgid "Icebreak isn't detecting any input from your mic."
+msgstr "Icebreak nie wykrywa żadnych danych z mikrofonu."
+
+#: crates/icebreak-rune/src/view/signin.rs
+msgid "Icebreak keeps your login in the system keyring, and none is running. It can keep it in a file that only your user can read instead."
+msgstr "Icebreak zachowuje logowanie w systemowym kluczu, i żaden nie działa. Może go przechowywać w pliku, który tylko użytkownik może odczytywać."
+
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Icebreak looks for games among the programs running, and on Linux takes the Rich Presence games send."
+msgstr "Icebreak szuka gier wśród uruchomionych programów, a na Linuxie pobiera gry z Rich Presence."
+
+#: src/keybinds/hooks.rs
+msgid "Icebreak lost the keys of other apps"
+msgstr ""
+
+#: crates/icebreak-rune/src/view/settings/voice/mod.rs
+msgid "Icebreak sends your microphone only while you hold a key."
+msgstr "Icebreak wysyła dźwięk z mikrofonu tylko podczas naciśnięcia klawisza."
+
+#: crates/icebreak-rune/src/view/settings/voice/mod.rs
+msgid "Icebreak sends your voice when it hears you speak."
+msgstr "Icebreak wysyła dźwięk, gdy słyszy, że mówisz."
+
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Icebreak sends your voice when it's louder than the handle."
+msgstr "Icebreak wysyła dźwięk, gdy jest głośniejszy niż poziom głosu."
+
+#: crates/icebreak-rune/src/view/settings/advanced.rs
+msgid "Icebreak switches to the GPU when it restarts. Restarting leaves any call."
+msgstr "Icebreak przełącza się na GPU podczas ponownego uruchomienia. Ponowne uruchomienie przerwuje wszystkie połączenia."
+
+#: crates/icebreak-rune/src/view/settings/advanced.rs
+msgid "Icebreak switches to the processor when it restarts. Restarting leaves any call."
+msgstr "Icebreak przełącza się na procesor podczas ponownego uruchomienia. Ponowne uruchomienie przerwuje wszystkie połączenia."
+
+#: crates/icebreak-rune/src/view/settings/theme/appearance.rs crates/icebreak-rune/src/view/settings/theme/editor.rs
+msgid "Icebreak theme"
+msgstr "Temat Icebreak"
+
+#: crates/icebreak-rune/src/updates.rs
+msgid "Icebreak {} is available"
+msgstr "Icebreak {} jest dostępny"
+
+#: crates/icebreak-rune/src/view/settings/about.rs
+msgid "Icebreak {} is available."
+msgstr "Icebreak {} jest dostępny."
+
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Icebreak's voice processing hears one channel, so stereo goes out raw. Others hear stereo in Discord's desktop app and Icebreak. The browser and phones may play it as mono."
+msgstr "Przetwarzanie dźwięku Icebreak działa w jednym kanałach, więc stereo wyjście jest w oryginalnej formie. Inni słyszą stereo w aplikacji Discord na komputerze i w Icebreak. W przeglądarce i na telefonach może być odtwarzane jako mono."
 
 #: crates/icebreak-rune/src/view/server_settings/general.rs
 msgid "ICON"
@@ -4096,8 +4232,8 @@ msgid "Input sensitivity"
 msgstr "Czułość wejściowa"
 
 #: crates/icebreak-rune/src/view/settings/plugins/mod.rs
-msgid "Install .wasm…"
-msgstr "Zainstaluj .wasm…"
+msgid "Install .luau…"
+msgstr ""
 
 #: crates/icebreak-rune/src/view/settings/catalog/mod.rs
 msgid "Install a theme from its GitHub repository."
@@ -4315,7 +4451,7 @@ msgstr "Skocz"
 msgid "Jump to present"
 msgstr "Skocz do najnowszych"
 
-#: crates/icebreak-rune/src/view/signin.rs
+#: crates/icebreak-rune/src/view/signin.rs crates/icebreak-rune/src/view/signin_compact.rs
 msgid "Just looking?"
 msgstr "Tylko przeglądasz?"
 
@@ -4451,13 +4587,13 @@ msgstr "Odesłaj {}"
 msgid "Leaves them out entirely, rather than showing a line you can open."
 msgstr "Nie pokazuje ich całkowicie, tylko wyświetla linię, którą można otworzyć"
 
+#: crates/icebreak-rune/src/view/link_tip.rs
+msgid "Leaving Icebreak"
+msgstr "Odmawiam Icebreak"
+
 #: crates/icebreak-rune/src/view/call/dock.rs
 msgid "Leaving voice..."
 msgstr "Odmawianie głosu..."
-
-#: crates/icebreak-rune/src/view/conversation.rs
-msgid "Leaving Icebreak"
-msgstr "Odmawiam Icebreak"
 
 #: crates/icebreak-rune/src/view/settings/connected_apps.rs crates/icebreak-rune/src/view/settings/form.rs
 msgid "Less"
@@ -4511,7 +4647,11 @@ msgstr "Poziom {}"
 msgid "Light"
 msgstr "Jasny"
 
-#: crates/icebreak-rune/src/view/signin.rs
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Line numbers beside code blocks of more than three lines. Copy leaves them out."
+msgstr ""
+
+#: crates/icebreak-rune/src/view/signin.rs crates/icebreak-rune/src/view/signin_compact.rs
 msgid "Link"
 msgstr "Połącz"
 
@@ -5771,6 +5911,10 @@ msgstr "Powiadomienia wyłączone"
 msgid "Number keys for quick reactions"
 msgstr "Liczby do szybkiego reakcji"
 
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Number the lines of code"
+msgstr ""
+
 #: crates/icebreak-core/src/emoji.rs
 msgid "Objects"
 msgstr "Rzeczy"
@@ -5959,6 +6103,10 @@ msgstr "Otwieraj linki Discord w Icebreak"
 msgid "Open GIF picker"
 msgstr "Otwórz wybieranie GIF-ów"
 
+#: crates/icebreak-rune/src/tray.rs
+msgid "Open Icebreak"
+msgstr "Otwórz Icebreak"
+
 #: crates/icebreak-rune/src/view/interactions.rs
 msgid "Open in Discord"
 msgstr "Otwórz w Discordzie"
@@ -5966,6 +6114,10 @@ msgstr "Otwórz w Discordzie"
 #: crates/icebreak-rune/src/view/menu/labels.rs
 msgid "Open in full view"
 msgstr "Otwórz w pełnym widoku"
+
+#: crates/icebreak-rune/src/plugins/row_drag.rs
+msgid "Open in split view"
+msgstr ""
 
 #: crates/icebreak-rune/src/view/signin.rs
 msgid "Open it again"
@@ -6011,10 +6163,6 @@ msgstr "Otwórz, aby przeczytać wiadomość"
 msgid "Open Voice"
 msgstr "Otwórz kanał głosowy"
 
-#: crates/icebreak-rune/src/tray.rs
-msgid "Open Icebreak"
-msgstr "Otwórz Icebreak"
-
 #: crates/icebreak-rune/src/view/server_settings/soundboard.rs
 msgid "Optional emoji"
 msgstr "Opcjonalny emoji"
@@ -6024,8 +6172,8 @@ msgid "Original message was deleted"
 msgstr "Oryginalna wiadomość została usunięta"
 
 #: crates/icebreak-rune/src/view/settings/plugins/mod.rs
-msgid "OS sandbox is unavailable here; plugins run under wasmtime isolation only."
-msgstr "Piaskownica systemu operacyjnego jest tu niedostępna; wtyczki działają wyłącznie w izolacji wasmtime."
+msgid "OS sandbox is unavailable here; plugins run under Luau isolation only."
+msgstr ""
 
 #: crates/icebreak-rune/src/view/settings/catalog/mod.rs
 msgid "Other people's profiles"
@@ -7518,7 +7666,7 @@ msgstr "Pokaż mniej"
 msgid "Show it"
 msgstr "Pokaż to"
 
-#: crates/icebreak-rune/src/view/fold.rs crates/icebreak-rune/src/view/profile_tabs.rs
+#: crates/icebreak-rune/src/view/code/chrome.rs crates/icebreak-rune/src/view/fold.rs crates/icebreak-rune/src/view/profile_tabs.rs
 msgid "Show less"
 msgstr "Pokaż mniej"
 
@@ -7538,7 +7686,7 @@ msgstr "Pokaż listę członków"
 msgid "Show Members"
 msgstr "Pokaż członków"
 
-#: crates/icebreak-rune/src/view/fold.rs crates/icebreak-rune/src/view/profile_tabs.rs
+#: crates/icebreak-rune/src/view/code/chrome.rs crates/icebreak-rune/src/view/fold.rs crates/icebreak-rune/src/view/profile_tabs.rs
 msgid "Show more"
 msgstr "Pokaż więcej"
 
@@ -7590,7 +7738,7 @@ msgstr "Pokaż tagi serwera"
 msgid "Show Styles"
 msgstr "Pokaż style"
 
-#: crates/icebreak-rune/src/view/signin.rs
+#: crates/icebreak-rune/src/view/signin.rs crates/icebreak-rune/src/view/signin_compact.rs
 msgid "Show the code"
 msgstr "Pokaż kod"
 
@@ -7878,6 +8026,14 @@ msgstr "Rozpocznij rozmowę"
 msgid "START FROM"
 msgstr "ZACZNIJ OD"
 
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Start Icebreak in the background, out of your way."
+msgstr "Uruchom Icebreak w tle, poza widocznością"
+
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Start Icebreak minimized"
+msgstr "Uruchom Icebreak w trybie minimalizowanym"
+
 #: crates/icebreak-core/src/application/server_settings/audit_log.rs
 msgid "Start Stage"
 msgstr "Zainicjuj podium"
@@ -7894,14 +8050,6 @@ msgstr "Rozpocznij połączenie głosowe"
 msgid "Start watching multiple streams"
 msgstr "Zacznij oglądać wiele streamów"
 
-#: crates/icebreak-rune/src/view/settings/catalog/table.rs
-msgid "Start Icebreak in the background, out of your way."
-msgstr "Uruchom Icebreak w tle, poza widocznością"
-
-#: crates/icebreak-rune/src/view/settings/catalog/table.rs
-msgid "Start Icebreak minimized"
-msgstr "Uruchom Icebreak w trybie minimalizowanym"
-
 #: crates/icebreak-rune/src/view/chrome/thread_list.rs
 msgid "Started by "
 msgstr "Zaczęto od "
@@ -7914,13 +8062,13 @@ msgstr "Rozpoczynanie i zamykanie"
 msgid "Starting camera..."
 msgstr "Rozpoczyna się kamerę..."
 
-#: crates/icebreak-rune/src/view/new_dm.rs
-msgid "Starting the conversation..."
-msgstr "Rozpoczynam rozmowę..."
-
 #: crates/icebreak-rune/src/view/settings/catalog/table.rs
 msgid "Starting Icebreak while it runs opens another Icebreak, with its own window and tray icon."
 msgstr "Rozpoczęcie Icebreak podczas działania otwiera nowe Icebreak z własnym oknem i ikoną w pasku zadań."
+
+#: crates/icebreak-rune/src/view/new_dm.rs
+msgid "Starting the conversation..."
+msgstr "Rozpoczynam rozmowę..."
 
 #: crates/icebreak-rune/src/view/settings/voice/video.rs
 msgid "Starting your camera..."
@@ -8342,7 +8490,7 @@ msgstr "Dodane wiadomość nie będzie wysyłana do kanału z ograniczeniem prę
 msgid "The message you added will not be sent to slowmode channels: {}."
 msgstr "Dodane wiadomość nie będzie wysyłana do kanałów z ograniczeniem prędkości: {}."
 
-#: src/update.rs
+#: src/update/source.rs
 msgid "the Microsoft Store"
 msgstr "Microsoft Store"
 
@@ -8417,6 +8565,10 @@ msgstr "Odpowiedni krawędź tematu wokół tekstu."
 #: crates/icebreak-rune/src/view/settings/catalog/table.rs
 msgid "The tag and its badge beside people's names."
 msgstr "Tag i jego pasek obok imion użytkowników"
+
+#: crates/icebreak-rune/src/view/link_tip.rs
+msgid "The text says {0}, but the link goes to {1}."
+msgstr ""
 
 #: crates/icebreak-rune/src/view/settings/catalog/table.rs
 msgid "The theme's art, colours and layout stay."
@@ -8554,6 +8706,10 @@ msgstr "Myślimy o współpracy po dziewiątej, jeśli ludzie będą chcieli."
 msgid "This action will remove the link between your Discord account and {}"
 msgstr "Ta czynność usunie powiązanie między Twoim kontem Discorda a aplikacją {}."
 
+#: crates/icebreak-rune/src/view/link_tip.rs
+msgid "This address mixes alphabets, as sites imitating another do."
+msgstr ""
+
 #: crates/icebreak-rune/src/view/panels.rs
 msgid "This channel doesn't have any pinned messages yet."
 msgstr "Ten kanał nie ma jeszcze załadowanych wiadomości."
@@ -8626,7 +8782,7 @@ msgstr "To początek dyskusji o {}. Tutaj jeszcze nie ma wiadomości."
 msgid "This is the start of {}."
 msgstr "To początek {}"
 
-#: crates/icebreak-rune/src/view/conversation.rs
+#: crates/icebreak-rune/src/view/link_tip.rs
 msgid "This link goes to"
 msgstr "Ten link prowadzi do"
 
@@ -8778,7 +8934,7 @@ msgstr "Dzisiaj"
 msgid "Today at {time}"
 msgstr "Dzisiaj o {time}"
 
-#: crates/icebreak-rune/src/view/signin.rs
+#: crates/icebreak-rune/src/view/signin.rs crates/icebreak-rune/src/view/signin_compact.rs
 msgid "TOKEN"
 msgstr "TOKEN"
 
@@ -8834,7 +8990,7 @@ msgstr "Ikona w pasku zadań"
 msgid "Trending GIFs"
 msgstr "Najpopularniejsze GIF-y"
 
-#: crates/icebreak-rune/src/view/settings/connected_apps.rs crates/icebreak-rune/src/view/signin.rs
+#: crates/icebreak-rune/src/view/settings/connected_apps.rs crates/icebreak-rune/src/view/signin.rs crates/icebreak-rune/src/view/signin_compact.rs
 msgid "Try again"
 msgstr "Spróbuj ponownie"
 
@@ -8842,7 +8998,7 @@ msgstr "Spróbuj ponownie"
 msgid "Try sending a new invite"
 msgstr "Spróbuj wysłać nowe zaproszenie"
 
-#: crates/icebreak-rune/src/view/signin.rs
+#: crates/icebreak-rune/src/view/signin.rs crates/icebreak-rune/src/view/signin_compact.rs
 msgid "Try the layout with sample conversations. Nothing leaves this computer."
 msgstr "Spróbuj układu z przykładowymi rozmowami. Nic nie opuszcza tego komputera."
 
@@ -9506,7 +9662,7 @@ msgstr "Wyświetl statystyki subskrypcji serwerów"
 msgid "View Thread"
 msgstr "Wyświetl wątek"
 
-#: crates/icebreak-rune/src/view/conversation.rs
+#: crates/icebreak-rune/src/view/link_tip.rs
 msgid "Visit site"
 msgstr "Odwiedź stronę"
 
@@ -9794,122 +9950,6 @@ msgstr "Napisz odpowiedź"
 msgid "Write your answer..."
 msgstr "Napisz swoją odpowiedź..."
 
-#: crates/icebreak-rune/src/view/interaction_modals.rs
-msgid "Icebreak can't fill this part yet."
-msgstr "Icebreak nie może wypełnić tego pola jeszcze."
-
-#: crates/icebreak-rune/src/view/settings/voice/meter.rs
-msgid "Icebreak can't play your voice back."
-msgstr "Icebreak nie może odtworzyć dźwięku z mikrofonu."
-
-#: crates/icebreak-rune/src/view/settings/voice/meter.rs
-msgid "Icebreak can't read this microphone."
-msgstr "Icebreak nie może odczytać mikrofonu."
-
-#: crates/icebreak-rune/src/view/call/popups/device.rs crates/icebreak-rune/src/view/settings/voice/meter.rs
-msgid "Icebreak can't read this microphone. Check that it's connected, or choose another."
-msgstr "Icebreak nie może odczytać tego mikrofonu. Sprawdź, czy jest podłączony, albo wybierz inny."
-
-#: crates/icebreak-rune/src/view/interactions.rs
-msgid "Icebreak can't show this part of the message yet."
-msgstr "Icebreak nie może pokazać tej części wiadomości jeszcze."
-
-#: src/keybinds/watcher.rs
-msgid "Icebreak can't watch keys in other apps on this system yet"
-msgstr "Icebreak nie może obserwować klawiszy w innych aplikacjach na tym systemie"
-
-#: src/update/install.rs
-msgid "Icebreak can't write to its own folder."
-msgstr "Icebreak nie może zapisywać do swojego własnego folderu."
-
-#: src/update/install.rs
-msgid "Icebreak can't write to the AppImage's folder."
-msgstr "Icebreak nie może zapisywać do folderu AppImage."
-
-#: src/keybinds/hooks.rs
-msgid "Icebreak couldn't watch keys in other apps"
-msgstr "Icebreak nie mógł obserwować klawiszy w innych aplikacjach"
-
-#: crates/icebreak-rune/src/plugins/safe_mode.rs
-msgid "Icebreak didn't close properly"
-msgstr "Icebreak nie został poprawnie zamknięty"
-
-#: crates/icebreak-rune/src/view/settings/desktop.rs
-msgid "Icebreak doesn't open when your computer starts."
-msgstr "Icebreak nie otwiera się podczas uruchamiania komputera"
-
-#: crates/icebreak-rune/src/view/settings/advanced.rs
-msgid "Icebreak draws with the CPU."
-msgstr "Icebreak rysuje za pomocą CPU."
-
-#: crates/icebreak-rune/src/view/settings/advanced.rs
-msgid "Icebreak draws with the GPU, and with the CPU if no GPU starts."
-msgstr "Icebreak rysuje za pomocą GPU, a jeśli GPU się nie uruchomi, za pomocą CPU."
-
-#: src/update/install.rs
-msgid "Icebreak has no folder."
-msgstr "Icebreak nie ma folderu."
-
-#: crates/icebreak-rune/src/view/info_cards.rs
-msgid "Icebreak hasn't seen anyone with this role yet."
-msgstr "Icebreak jeszcze nie widział nikogo z tej roli"
-
-#: crates/icebreak-rune/src/view/settings/account.rs
-msgid "Icebreak is offline"
-msgstr "Icebreak jest offline"
-
-#: crates/icebreak-rune/src/view/settings/voice/meter.rs
-msgid "Icebreak isn't detecting any input from your mic."
-msgstr "Icebreak nie wykrywa żadnych danych z mikrofonu."
-
-#: crates/icebreak-rune/src/view/signin.rs
-msgid "Icebreak keeps your login in the system keyring, and none is running. It can keep it in a file that only your user can read instead."
-msgstr "Icebreak zachowuje logowanie w systemowym kluczu, i żaden nie działa. Może go przechowywać w pliku, który tylko użytkownik może odczytywać."
-
-#: crates/icebreak-rune/src/view/settings/catalog/table.rs
-msgid "Icebreak looks for games among the programs running, and on Linux takes the Rich Presence games send."
-msgstr "Icebreak szuka gier wśród uruchomionych programów, a na Linuxie pobiera gry z Rich Presence."
-
-#: src/keybinds/hooks.rs
-msgid "Icebreak lost the keys of other apps"
-msgstr ""
-
-#: crates/icebreak-rune/src/view/settings/voice/mod.rs
-msgid "Icebreak sends your microphone only while you hold a key."
-msgstr "Icebreak wysyła dźwięk z mikrofonu tylko podczas naciśnięcia klawisza."
-
-#: crates/icebreak-rune/src/view/settings/voice/mod.rs
-msgid "Icebreak sends your voice when it hears you speak."
-msgstr "Icebreak wysyła dźwięk, gdy słyszy, że mówisz."
-
-#: crates/icebreak-rune/src/view/settings/catalog/table.rs
-msgid "Icebreak sends your voice when it's louder than the handle."
-msgstr "Icebreak wysyła dźwięk, gdy jest głośniejszy niż poziom głosu."
-
-#: crates/icebreak-rune/src/view/settings/advanced.rs
-msgid "Icebreak switches to the GPU when it restarts. Restarting leaves any call."
-msgstr "Icebreak przełącza się na GPU podczas ponownego uruchomienia. Ponowne uruchomienie przerwuje wszystkie połączenia."
-
-#: crates/icebreak-rune/src/view/settings/advanced.rs
-msgid "Icebreak switches to the processor when it restarts. Restarting leaves any call."
-msgstr "Icebreak przełącza się na procesor podczas ponownego uruchomienia. Ponowne uruchomienie przerwuje wszystkie połączenia."
-
-#: crates/icebreak-rune/src/view/settings/theme/appearance.rs crates/icebreak-rune/src/view/settings/theme/editor.rs
-msgid "Icebreak theme"
-msgstr "Temat Icebreak"
-
-#: crates/icebreak-rune/src/updates.rs
-msgid "Icebreak {} is available"
-msgstr "Icebreak {} jest dostępny"
-
-#: crates/icebreak-rune/src/view/settings/about.rs
-msgid "Icebreak {} is available."
-msgstr "Icebreak {} jest dostępny."
-
-#: crates/icebreak-rune/src/view/settings/catalog/table.rs
-msgid "Icebreak's voice processing hears one channel, so stereo goes out raw. Others hear stereo in Discord's desktop app and Icebreak. The browser and phones may play it as mono."
-msgstr "Przetwarzanie dźwięku Icebreak działa w jednym kanałach, więc stereo wyjście jest w oryginalnej formie. Inni słyszą stereo w aplikacji Discord na komputerze i w Icebreak. W przeglądarce i na telefonach może być odtwarzane jako mono."
-
 #: crates/icebreak-rune/src/view/settings/language_time.rs
 msgid "Year-Month-Day"
 msgstr "Rok-miesiąc-dzień"
@@ -10145,7 +10185,7 @@ msgstr "Głośność mikrofonu nadal działa. Zwiększenie głośności przekrac
 msgid "Your own font"
 msgstr "Twoja czcionka"
 
-#: src/update.rs
+#: src/update/source.rs
 msgid "your package manager"
 msgstr "Twój menedżer pakietów"
 

@@ -1,7 +1,7 @@
 use super::*;
 
 const VOICE_MANIFEST: &str = r#"{"api":1,"id":"com.example.voice","name":"Voice Messages","version":"1.0.0",
-    "wasm":"plugin.wasm","permissions":{"capabilities":["microphone","messages.send"]}}"#;
+    "entry":"plugin.luau","permissions":{"capabilities":["microphone","messages.send"]}}"#;
 
 /// The microphone is asked about the first time, in the dialog the powerful
 /// tier's first use opens, and a recording starts only once the person said
@@ -86,12 +86,12 @@ fn a_recording_is_sent_as_a_voice_message() {
 
 /// A plugin that may control the call.
 const CAMERAS: &str = r#"{"api":1,"id":"com.example.cameras","name":"Cameras",
-    "version":"1.0.0","wasm":"plugin.wasm",
+    "version":"1.0.0","entry":"plugin.luau",
     "permissions":{"capabilities":["voice.control"]}}"#;
 
 /// The same, without `voice.control`.
 const NO_CAMERAS: &str = r#"{"api":1,"id":"com.example.nocameras","name":"No cameras",
-    "version":"1.0.0","wasm":"plugin.wasm"}"#;
+    "version":"1.0.0","entry":"plugin.luau"}"#;
 
 /// `voice.hide_video` takes everyone or people by id, bare or `discord:`,
 /// checks them, needs `voice.control`, and `{}` takes it back.
@@ -221,12 +221,12 @@ fn a_share_names_its_source_and_its_sound() {
 
 /// A plugin written before the split: `voice.control` alone.
 const VOICE_ONLY: &str = r#"{"api":1,"id":"com.example.voiceonly","name":"Voice only",
-    "version":"1.0.0","wasm":"plugin.wasm",
+    "version":"1.0.0","entry":"plugin.luau",
     "permissions":{"capabilities":["voice.control"]}}"#;
 
 /// The same plugin, updated to declare the camera and the screen.
 const CAMERA_AND_SCREEN: &str = r#"{"api":1,"id":"com.example.camera","name":"Camera",
-    "version":"1.1.0","wasm":"plugin.wasm",
+    "version":"1.1.0","entry":"plugin.luau",
     "permissions":{"capabilities":["voice.control","voice.camera","voice.screen"]}}"#;
 
 /// With `voice.control` alone, a plugin no longer turns the camera on or

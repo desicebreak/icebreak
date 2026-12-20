@@ -1,5 +1,5 @@
 //! Native file dialogs for plugins (`files.save`, `files.open`, and
-//! installing a local `.wasm` file), shown through Rune's `Tx` as the other
+//! installing a local `.luau` file), shown through Rune's `Tx` as the other
 //! dialogs are (`dialogs.rs`).
 
 use icebreak_core::application::plugins::{OpenAsk, SaveAsk, hold_opened};
@@ -31,11 +31,11 @@ pub(crate) fn show_open(ask: OpenAsk, tx: &mut Tx) {
     });
 }
 
-/// A file picker for a local `.wasm` plugin file.
-pub(crate) fn show_wasm(tx: &mut Tx) {
-    let options = options("Install plugin (.wasm)").filter("WebAssembly plugin", &["wasm"]);
+/// A file picker for a local `.luau` plugin file.
+pub(crate) fn show_file(tx: &mut Tx) {
+    let options = options("Install plugin (.luau)").filter("Luau plugin", &["luau"]);
     tx.pick_file(options, |w: &mut Window, result, _| {
-        w.picked_one(result, Inbound::PluginWasm);
+        w.picked_one(result, Inbound::PluginFile);
     });
 }
 

@@ -57,7 +57,7 @@ pub(crate) enum Ask {
     #[cfg(feature = "plugins")]
     PluginOpen(icebreak_core::application::plugins::OpenAsk),
     #[cfg(feature = "plugins")]
-    PluginWasm,
+    PluginFile,
 }
 
 impl Ask {
@@ -66,7 +66,7 @@ impl Ask {
     fn is_plugin(&self) -> bool {
         match self {
             #[cfg(feature = "plugins")]
-            Ask::PluginSave(_) | Ask::PluginOpen(_) | Ask::PluginWasm => true,
+            Ask::PluginSave(_) | Ask::PluginOpen(_) | Ask::PluginFile => true,
             _ => false,
         }
     }
@@ -162,7 +162,7 @@ impl Ask {
             #[cfg(feature = "plugins")]
             Ask::PluginOpen(ask) => crate::plugins::files::show_open(ask, tx),
             #[cfg(feature = "plugins")]
-            Ask::PluginWasm => crate::plugins::files::show_wasm(tx),
+            Ask::PluginFile => crate::plugins::files::show_file(tx),
         }
     }
 }

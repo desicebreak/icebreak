@@ -5,7 +5,7 @@
   "version": "0.1.0",
   "description": "Lets an MCP client on this computer, such as Claude, read the conversations you can see and send messages for you, behind a token you copy from this page.",
   "license": "GPL-3.0-or-later",
-  "wasm": "plugin.wasm",
+  "entry": "plugin.luau",
   "activation": { "on": ["startup"] },
   "permissions": {
     "capabilities": [

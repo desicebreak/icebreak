@@ -235,21 +235,21 @@ fn install_three(store: &mut Store) -> (PluginId, PluginId) {
     let filter = install(
         store,
         "dev.local.filter",
-        "filter.wasm",
+        "filter.luau",
         r#"{ "capabilities": ["messages.intercept"], "network": [] }"#,
         None,
     );
     let _typing = install(
         store,
         "dev.local.typing",
-        "echo.wasm",
+        "echo.luau",
         r#"{ "capabilities": ["typing.intercept"], "network": [] }"#,
         None,
     );
     let reader = install(
         store,
         "dev.local.reader",
-        "bad_answer.wasm",
+        "bad_answer.luau",
         r#"{ "capabilities": ["messages.read"], "network": [] }"#,
         Some(r#"{ "on": ["event:message_create", "decorate"] }"#),
     );
@@ -378,7 +378,7 @@ fn install(
   "id": "{id}",
   "name": "Perf",
   "version": "0.1.0",
-  "wasm": "plugin.wasm",
+  "entry": "plugin.luau",
   "limits": {{ "memory_pages": 64 }},
   {activation}
   "permissions": {permissions}

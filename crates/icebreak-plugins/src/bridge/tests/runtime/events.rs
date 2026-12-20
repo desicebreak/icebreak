@@ -3,7 +3,7 @@ use super::*;
 /// A plugin that watches who is around and who is talking, which is what
 /// the two coalesced taps are for.
 const WATCHER_MANIFEST: &str = r#"{"api":1,"id":"com.example.watcher","name":"Watcher",
-        "version":"1.0.0","wasm":"plugin.wasm",
+        "version":"1.0.0","entry":"plugin.luau",
         "permissions":{"capabilities":["people.read","voice.read"]},
         "activation":{"on":["event:presence","event:speaking"]}}"#;
 
@@ -107,13 +107,13 @@ fn messages_and_keys_reach_the_helper_without_waiting_for_a_tick() {
 
 /// A plugin that hears keys, as Keyboard Sounds does.
 const KEYS_MANIFEST: &str = r#"{"api":1,"id":"com.example.keys","name":"Keys","version":"1.0.0",
-        "wasm":"plugin.wasm",
+        "entry":"plugin.luau",
         "permissions":{"capabilities":["keys.read","audio.play"]},
         "activation":{"on":["event:key_down","event:key_up"]}}"#;
 
 /// The same subscription without the capability it needs.
 const DEAF_MANIFEST: &str = r#"{"api":1,"id":"com.example.deaf","name":"Deaf","version":"1.0.0",
-        "wasm":"plugin.wasm",
+        "entry":"plugin.luau",
         "permissions":{"capabilities":["audio.play"]},
         "activation":{"on":["event:key_down"]}}"#;
 

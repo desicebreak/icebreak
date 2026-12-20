@@ -17,6 +17,8 @@ mod icon;
 mod idle;
 #[cfg(feature = "desktop")]
 mod keybinds;
+#[cfg(all(feature = "desktop", target_os = "linux"))]
+mod legacy;
 #[cfg(feature = "desktop")]
 mod relaunch;
 #[cfg(feature = "desktop")]
@@ -60,6 +62,8 @@ fn fix_mmap_threshold() {
 fn main() -> Result<()> {
     icebreak_core::startup::began();
     fix_mmap_threshold();
+    // SAFETY: this runs first in main, before Icebreak starts any other thread.
+    unsafe { icebreak_core::legacy::adopt_environment() };
     // A stream worker starts nothing else: no UI, runtime or TLS.
     #[cfg(feature = "discord")]
     if std::env::args().nth(1).as_deref() == Some(icebreak_core::stream_worker::ARGUMENT) {
@@ -447,13 +451,15 @@ fn handed_link(arguments: &mut Vec<String>) -> Result<Option<String>, usize> {
 }
 
 /// Links given as arguments, taking them out of `arguments`: anything
-/// under `discord:` or `icebreak:`, whether or not Icebreak has a place for
+/// under `discord:` or `icebreak:` (or the scheme from before the rename), whether or not Icebreak has a place for
 /// it, and Discord's web links that it has.
 fn link_arguments(arguments: &mut Vec<String>) -> Vec<String> {
     arguments
         .extract_if(.., |argument| {
             argument.split_once(':').is_some_and(|(scheme, _)| {
-                scheme.eq_ignore_ascii_case("discord") || scheme.eq_ignore_ascii_case("icebreak")
+                scheme.eq_ignore_ascii_case("discord")
+                    || scheme.eq_ignore_ascii_case("icebreak")
+                    || icebreak_core::legacy::is_scheme(scheme)
             }) || written_link(argument).is_some()
         })
         .collect()

@@ -443,8 +443,7 @@ fn verify_theme(entry: &Entry, snapshot: &Snapshot) -> anyhow::Result<String> {
 /// A plugin's half: its manifest, the module it names, and what the row copies
 /// from the manifest.
 fn verify_plugin(entry: &Entry, snapshot: &Snapshot) -> anyhow::Result<String> {
-    let manifest_text = snapshot
-        .file(Path::new(MANIFEST_FILE), MANIFEST_CAP)?
+    let manifest_text = super::legacy::manifest(snapshot, Path::new(""))?
         .with_context(|| format!("`{}` holds no `{MANIFEST_FILE}` at this commit", entry.repo))?;
     let manifest_text = String::from_utf8(manifest_text)
         .map_err(|_| anyhow::anyhow!("`{MANIFEST_FILE}` isn't UTF-8 text"))?;
@@ -505,7 +504,7 @@ fn verify_plugin(entry: &Entry, snapshot: &Snapshot) -> anyhow::Result<String> {
     }
 
     // The module the entry pins, hashed as the parent hashes what it installs.
-    let Some(named) = &manifest.wasm else {
+    let Some(named) = &manifest.entry else {
         bail!("a listed plugin has a module, and this manifest names none");
     };
     let relative = manifest.resolve(named).with_context(|| {
@@ -529,8 +528,8 @@ fn verify_plugin(entry: &Entry, snapshot: &Snapshot) -> anyhow::Result<String> {
             entry.sha256
         );
     }
-    // The imports are checked the same way an install checks them.
-    super::imports::check(&module, &named.display().to_string(), manifest.wasi)?;
+    // The module syntax is checked the same way an install checks it.
+    super::module::check(&module, &named.display().to_string())?;
     Ok(sha256)
 }
 

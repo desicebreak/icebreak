@@ -423,7 +423,7 @@ impl Application {
                 delete_data,
             } => self.plugins_remove(&plugin, delete_data),
             Request::RollBack { plugin } => self.plugins_roll_back(&plugin),
-            Request::InstallWasm(path) => self.plugins_install_wasm(&path),
+            Request::InstallFile(path) => self.plugins_install_file(&path),
             // Taking something back from a plugin's page takes effect on its
             // next request, not on the next start: the gate asks every time.
             Request::Revoke { plugin, permission } => self.plugins_revoke(&plugin, &permission),
@@ -1578,12 +1578,12 @@ impl Application {
         vec![AppEffect::Plugin(crate::application::plugins::Effect::Page)]
     }
 
-    /// Writes a `.wasm` file the person picked into the store.
+    /// Writes a `.luau` file the person picked into the store.
     ///
     /// The plugin it becomes is installed and off: nothing runs until they
     /// enable it, which is the choice the row offers next.
-    fn plugins_install_wasm(&mut self, path: &std::path::Path) -> Vec<AppEffect> {
-        let fetched = match installing::from_wasm(path) {
+    fn plugins_install_file(&mut self, path: &std::path::Path) -> Vec<AppEffect> {
+        let fetched = match installing::from_file(path) {
             Ok(fetched) => fetched,
             Err(error) => {
                 self.state.notice = Some(error);
@@ -1686,16 +1686,16 @@ mod tests {
         assert!(matches!(view.helper, Helper::Stopped | Helper::Missing));
     }
 
-    /// A picked `.wasm` becomes a row: installed, not enabled, and drawn again
+    /// A picked `.luau` becomes a row: installed, not enabled, and drawn again
     /// at once.
     #[test]
     fn a_picked_file_shows_up_installed_and_off() {
         let directory = tempfile::tempdir().expect("a data directory");
         let source = tempfile::tempdir().expect("a folder to pick from");
-        let module = source.path().join("echo.wasm");
+        let module = source.path().join("echo.luau");
         std::fs::copy(
             std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../../testing/plugins/bad_answer.wasm"),
+                .join("../../testing/plugins/bad_answer.luau"),
             &module,
         )
         .expect("a module");
@@ -1705,7 +1705,7 @@ mod tests {
             source.path().join("icebreak-plugin.json"),
             r#"{
                 "api": 1, "id": "local.echo", "name": "Echo", "version": "0.1.0",
-                "wasm": "echo.wasm", "limits": { "memory_pages": 64 },
+                "entry": "echo.luau", "limits": { "memory_pages": 64 },
                 "permissions": { "capabilities": [], "network": [] }
             }"#,
         )
@@ -1715,7 +1715,7 @@ mod tests {
         let (events, _received) = tokio::sync::mpsc::unbounded_channel();
         app.open_plugins(directory.path(), "0.3.0", events);
 
-        let effects = app.plugins_page_request(Request::InstallWasm(module));
+        let effects = app.plugins_page_request(Request::InstallFile(module));
         assert_eq!(effects.len(), 1, "the page draws itself again");
 
         let view = app.plugins_page();
@@ -1835,7 +1835,7 @@ mod tests {
     fn settings_plugin() -> installing::Fetched {
         let manifest = r#"{
             "api": 1, "id": "local.settings", "name": "Settings", "version": "0.1.0",
-            "wasm": "plugin.wasm", "limits": { "memory_pages": 64 },
+            "entry": "plugin.luau", "limits": { "memory_pages": 64 },
             "permissions": { "capabilities": [], "network": [] },
             "settings": [
                 { "key": "mode", "type": "select", "label": "When a word matches",
@@ -1995,7 +1995,7 @@ mod tests {
                 "revision" => fetched.rev = "b".repeat(40),
                 "module" => {
                     fetched.module =
-                        Some(include_bytes!("../../../../../testing/plugins/echo.wasm").to_vec());
+                        Some(include_bytes!("../../../../../testing/plugins/echo.luau").to_vec());
                 }
                 "permissions" | "powerful" => {
                     fetched.manifest = fetched
@@ -2256,8 +2256,8 @@ mod tests {
         let source = tempfile::tempdir().expect("a folder");
         std::fs::copy(
             std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../../testing/plugins/bad_answer.wasm"),
-            source.path().join("plugin.wasm"),
+                .join("../../testing/plugins/bad_answer.luau"),
+            source.path().join("plugin.luau"),
         )
         .expect("a module");
         let capabilities = serde_json::json!(capabilities);
@@ -2265,7 +2265,7 @@ mod tests {
             source.path().join("icebreak-plugin.json"),
             serde_json::json!({
                 "api": 1, "id": id, "name": name, "version": "1.0.0",
-                "wasm": "plugin.wasm", "limits": { "memory_pages": 64 },
+                "entry": "plugin.luau", "limits": { "memory_pages": 64 },
                 "permissions": { "capabilities": capabilities, "network": [] }
             })
             .to_string(),

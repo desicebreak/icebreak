@@ -176,7 +176,7 @@ fn plugins_settings_lists_filters_opens_detail_and_confirms_uninstall() {
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);
 
-    assert!(runtime.find("settings/plugins/install-wasm").is_some());
+    assert!(runtime.find("settings/plugins/install-file").is_some());
     assert!(
         runtime
             .find("settings/plugins/row/com.example.alpha")

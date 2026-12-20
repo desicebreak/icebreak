@@ -16,8 +16,14 @@ if ! [[ $version =~ ^$number\.$number\.$number(-$part(\.$part)*)?$ ]]; then
   exit 2
 fi
 # The package's version is the manifest's first; the lockfile's follows its name.
-sed -i "0,/^version = /s/^version = .*/version = \"$version\"/" Cargo.toml
-sed -i "/^name = \"icebreak\"$/{n;s/^version = .*/version = \"$version\"/}" Cargo.lock
+# POSIX sed only, with no -i: the nightly's macOS build runs this too, with
+# BSD sed.
+edit() {
+  local file=$1; shift
+  sed "$@" "$file" > "$file.new" && mv "$file.new" "$file"
+}
+edit Cargo.toml "1,/^version = /s/^version = .*/version = \"$version\"/"
+edit Cargo.lock -e '/^name = "icebreak"$/{' -e n -e "s/^version = .*/version = \"$version\"/" -e '}'
 # A pkgver can't hold a prerelease's "-", and nightlies don't build from a tag.
 if [[ $version != *-* ]]; then
   sed -i -e "s/^pkgver=.*/pkgver=$version/" -e "s/^pkgrel=.*/pkgrel=1/" packaging/arch/PKGBUILD

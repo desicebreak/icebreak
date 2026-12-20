@@ -8,7 +8,7 @@ fn account_plugin(directory: &Path, capabilities: &[&str]) -> PluginId {
     let sounds = capabilities.contains(&"sounds.replace");
     let manifest = format!(
         r#"{{"api":1,"id":"com.example.account","name":"Account","version":"1.0.0",
-            "wasm":"plugin.wasm","assets":{{"beep":"beep.wav","logo":"logo.png"}},
+            "entry":"plugin.luau","assets":{{"beep":"beep.wav","logo":"logo.png"}},
             {}{}
             "permissions":{{"capabilities":{declared}}}}}"#,
         if keybinds {

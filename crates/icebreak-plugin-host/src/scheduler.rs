@@ -122,21 +122,21 @@ const START_BUDGET: Duration = Duration::from_secs(2);
 ///
 /// A cancel reaches a guest only while the runtime is holding the call it is
 /// for: one aimed at a worker still on its way into the backend, or at a call
-/// extism hasn't started, is dropped there. So a missed deadline is fired again
-/// at this pace for as long as its call is out, which is well inside the
+/// the runtime hasn't started, is dropped there. So a missed deadline is fired
+/// again at this pace for as long as its call is out, which is well inside the
 /// budgets a person waits on and far inside the 30 s backstop.
 const RE_FIRE: Duration = Duration::from_millis(1);
 
 /// The slowest the watchdog re-fires a deadline that is long past.
 ///
-/// A call that ignores its cancel for good, such as a compile, which wasmtime
-/// can't interrupt, would otherwise wake the watchdog a thousand times a second
-/// for as long as it runs. The pace backs off with how late the call is: a
-/// quarter of the lateness, from [`RE_FIRE`] up to this.
+/// A call that ignores its cancel for good, such as a load still compiling
+/// bytecode, would otherwise wake the watchdog a thousand times a second for
+/// as long as it runs. The pace backs off with how late the call is: a quarter
+/// of the lateness, from [`RE_FIRE`] up to this.
 const RE_FIRE_MAX: Duration = Duration::from_millis(50);
 
-/// How long loading a module may take: a cold compile of a large module on a
-/// slow machine, which no cancel can stop, so this only decides when a load
+/// How long loading a module may take: reading and compiling a large script on
+/// a slow machine, which no cancel can stop, so this only decides when a load
 /// that is still going counts as a fault.
 const LOAD_BUDGET: Duration = Duration::from_secs(20);
 

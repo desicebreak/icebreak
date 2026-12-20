@@ -10,8 +10,8 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-/// A `.wasm` file larger than this is refused before it is compiled.
-pub const MAX_WASM_BYTES: u64 = 8 << 20;
+/// A Luau module larger than this is refused before it is compiled.
+pub const MAX_MODULE_BYTES: u64 = 8 << 20;
 
 /// The most one event or hook payload carries. An event's payload over it is
 /// truncated and flagged rather than refused, so a plugin still sees the event;

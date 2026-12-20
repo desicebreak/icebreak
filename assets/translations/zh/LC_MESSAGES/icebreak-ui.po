@@ -101,6 +101,10 @@ msgstr "（已编辑）"
 msgid "(empty)"
 msgstr "（空）"
 
+#: crates/icebreak-rune/src/view/code/chrome.rs
+msgid "(guessed)"
+msgstr ""
+
 #: crates/icebreak-rune/src/view/profile_editor/card.rs
 msgid "+  Add Connection"
 msgstr "+ 添加连接"
@@ -1285,7 +1289,7 @@ msgstr "回答"
 msgid "Any changes you made will be lost if you exit now."
 msgstr "若现在退出，您所做的任何更改都将丢失。"
 
-#: crates/icebreak-rune/src/view/signin.rs
+#: crates/icebreak-rune/src/view/signin.rs crates/icebreak-rune/src/view/signin_compact.rs
 msgid "Anyone with your token can use your account. Paste it only here, and never share it."
 msgstr "任何获得你令牌的人都能使用你的账号。请仅在此处粘贴令牌，切勿与他人分享。"
 
@@ -2069,6 +2073,10 @@ msgstr "颜色和效果在服务器中不会显示，且在 Discord 中可能显
 msgid "Colours, fonts, shapes and spacing only: no theme animation, effect or motion."
 msgstr "颜色、字体、形状和间距：不包含主题动画、特效或运动"
 
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Colours, language labels and a Copy button on code; diagrams in mermaid blocks; math in math blocks and between $$."
+msgstr ""
+
 #: crates/icebreak-rune/src/view/server_settings/template.rs
 msgid "Community Template"
 msgstr "社区模板"
@@ -2145,7 +2153,7 @@ msgstr "恒定比特率"
 msgid "Continue"
 msgstr "继续"
 
-#: crates/icebreak-rune/src/view/call/details.rs crates/icebreak-rune/src/view/link_dialogs.rs crates/icebreak-rune/src/view/server_dialogs/invite.rs crates/icebreak-rune/src/view/settings/about.rs
+#: crates/icebreak-rune/src/view/call/details.rs crates/icebreak-rune/src/view/code/chrome.rs crates/icebreak-rune/src/view/link_dialogs.rs crates/icebreak-rune/src/view/server_dialogs/invite.rs crates/icebreak-rune/src/view/settings/about.rs
 msgid "Copied"
 msgstr "已复制"
 
@@ -2153,9 +2161,13 @@ msgstr "已复制"
 msgid "Copied the theme to the clipboard."
 msgstr "已将主题复制到剪贴板。"
 
-#: crates/icebreak-rune/src/area/chrome.rs crates/icebreak-rune/src/view/call/details.rs crates/icebreak-rune/src/view/link_dialogs.rs crates/icebreak-rune/src/view/server_dialogs/invite.rs crates/icebreak-rune/src/view/server_settings/template.rs crates/icebreak-rune/src/view/settings/advanced.rs crates/icebreak-rune/src/view/settings/theme/editor.rs
+#: crates/icebreak-rune/src/area/chrome.rs crates/icebreak-rune/src/view/call/details.rs crates/icebreak-rune/src/view/code/chrome.rs crates/icebreak-rune/src/view/link_dialogs.rs crates/icebreak-rune/src/view/server_dialogs/invite.rs crates/icebreak-rune/src/view/server_settings/template.rs crates/icebreak-rune/src/view/settings/advanced.rs crates/icebreak-rune/src/view/settings/theme/editor.rs
 msgid "Copy"
 msgstr "复制"
+
+#: crates/icebreak-rune/src/view/code/chrome.rs
+msgid "Copy code"
+msgstr ""
 
 #: crates/icebreak-rune/src/view/call/details.rs
 msgid "Copy diagnostics"
@@ -2821,7 +2833,7 @@ msgstr "Discord 需要先验证验证码，请在浏览器中解决。"
 msgid "Discord asks for a passkey or security key, which Icebreak can't use. Confirm in Discord's app, then try again."
 msgstr "Discord要求输入密码键或安全密钥，Icebreak无法使用。请在Discord应用中确认，然后重新尝试。"
 
-#: crates/icebreak-rune/src/view/signin.rs
+#: crates/icebreak-rune/src/view/signin.rs crates/icebreak-rune/src/view/signin_compact.rs
 msgid "Discord doesn't allow apps like Icebreak on personal accounts. Linking puts your account at some risk of being suspended."
 msgstr "Discord 不允许个人账号使用 Icebreak 这类应用。关联账号可能导致账号被停用。"
 
@@ -2845,11 +2857,15 @@ msgstr "Discord 不再信任此链接。请移除并重新链接账户。"
 msgid "Discord shows"
 msgstr "仅 Discord 显示"
 
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Discord shows all of it as the text typed. Off shows code as Discord does."
+msgstr ""
+
 #: crates/icebreak-rune/src/view/chrome/composer.rs
 msgid "Discord thinks {} may be spam"
 msgstr "Discord认为{}可能是垃圾信息"
 
-#: crates/icebreak-rune/src/view/signin.rs
+#: crates/icebreak-rune/src/view/signin.rs crates/icebreak-rune/src/view/signin_compact.rs
 msgid "Discord token"
 msgstr "Discord 令牌"
 
@@ -3347,7 +3363,7 @@ msgstr[0] "{n} 小时后过期"
 msgid "Explore communities"
 msgstr "探索社区"
 
-#: crates/icebreak-rune/src/view/signin.rs
+#: crates/icebreak-rune/src/view/signin.rs crates/icebreak-rune/src/view/signin_compact.rs
 msgid "Explore local preview"
 msgstr "本地预览"
 
@@ -3366,6 +3382,10 @@ msgstr "已导出至 {}。"
 #: crates/icebreak-rune/src/view/server_settings/mod.rs
 msgid "EXPRESSION"
 msgstr "表情和特效"
+
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Extra formatting"
+msgstr ""
 
 #: crates/icebreak-rune/src/rail.rs crates/icebreak-rune/src/sidebar_rows.rs crates/icebreak-rune/src/view/channels.rs crates/icebreak-rune/src/view/picker/emoji.rs crates/icebreak-rune/src/view/picker/gifs.rs crates/icebreak-rune/src/view/title_bar.rs
 msgid "Favorites"
@@ -3719,7 +3739,7 @@ msgstr "玻璃边缘"
 msgid "Glow"
 msgstr "发光"
 
-#: crates/icebreak-rune/src/view/conversation.rs
+#: crates/icebreak-rune/src/view/link_tip.rs
 msgid "Go back"
 msgstr "返回"
 
@@ -3916,6 +3936,10 @@ msgid "How much data your voice takes. Icebreak sends 128 kbps unless changed."
 msgstr "你的语音占用的数据量。Icebreak 默认为 128 kbps，除非更改。"
 
 #: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "How much Icebreak writes to its log."
+msgstr "Icebreak 写入日志的详细程度。"
+
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
 msgid "How much of an installed theme runs: every animation, the light ones, or none."
 msgstr "使用的主题包含哪些内容：所有动画、轻量级动画，还是无。"
 
@@ -3931,10 +3955,6 @@ msgstr "窗口背景中显示的桌面比例。"
 msgid "How much of your desktop shows through the window's background. Text, menus and popouts stay solid. 0% is the solid window."
 msgstr "窗口背景显示桌面的比例。文字、菜单和弹出窗口保持实色。0% 为实色窗口。"
 
-#: crates/icebreak-rune/src/view/settings/catalog/table.rs
-msgid "How much Icebreak writes to its log."
-msgstr "Icebreak 写入日志的详细程度。"
-
 #: crates/icebreak-rune/src/view/server_settings/ownership.rs
 msgid "I acknowledge that by transferring ownership of this server to {}, it officially belongs to them."
 msgstr "我确认将本服务器的所有权转让给 {}，该服务器自此正式归属他们。"
@@ -3942,6 +3962,122 @@ msgstr "我确认将本服务器的所有权转让给 {}，该服务器自此正
 #: crates/icebreak-rune/src/view/onboarding.rs
 msgid "I have read and agree to the rules"
 msgstr "我已阅读并同意规则"
+
+#: crates/icebreak-rune/src/view/interaction_modals.rs
+msgid "Icebreak can't fill this part yet."
+msgstr "Icebreak目前无法填写此部分。"
+
+#: crates/icebreak-rune/src/view/settings/voice/meter.rs
+msgid "Icebreak can't play your voice back."
+msgstr "Icebreak 无法回放你的声音。"
+
+#: crates/icebreak-rune/src/view/settings/voice/meter.rs
+msgid "Icebreak can't read this microphone."
+msgstr "Icebreak 无法读取该麦克风。"
+
+#: crates/icebreak-rune/src/view/call/popups/device.rs crates/icebreak-rune/src/view/settings/voice/meter.rs
+msgid "Icebreak can't read this microphone. Check that it's connected, or choose another."
+msgstr "Icebreak 无法读取此麦克风。请检查连接状态，或选择其他设备。"
+
+#: crates/icebreak-rune/src/view/interactions.rs
+msgid "Icebreak can't show this part of the message yet."
+msgstr "Icebreak目前无法显示该消息部分"
+
+#: src/keybinds/watcher.rs
+msgid "Icebreak can't watch keys in other apps on this system yet"
+msgstr "Icebreak 当前尚无法监控本系统中其他应用的键盘输入"
+
+#: src/update/install.rs
+msgid "Icebreak can't write to its own folder."
+msgstr "Icebreak 无法写入其自身文件夹。"
+
+#: src/update/install.rs
+msgid "Icebreak can't write to the AppImage's folder."
+msgstr "Icebreak 无法写入 AppImage 文件夹。"
+
+#: src/keybinds/hooks.rs
+msgid "Icebreak couldn't watch keys in other apps"
+msgstr "Icebreak 无法监控其他应用的键盘输入"
+
+#: crates/icebreak-rune/src/plugins/safe_mode.rs
+msgid "Icebreak didn't close properly"
+msgstr "Icebreak 未正常关闭"
+
+#: crates/icebreak-rune/src/view/settings/desktop.rs
+msgid "Icebreak doesn't open when your computer starts."
+msgstr "启动时Icebreak无法打开"
+
+#: crates/icebreak-rune/src/view/settings/advanced.rs
+msgid "Icebreak draws with the CPU."
+msgstr "Icebreak 使用 CPU 绘制。"
+
+#: crates/icebreak-rune/src/view/settings/advanced.rs
+msgid "Icebreak draws with the GPU, and with the CPU if no GPU starts."
+msgstr "Icebreak 使用 GPU 绘制，如果没有 GPU 启动则使用 CPU。"
+
+#: src/update/install.rs
+msgid "Icebreak has no folder."
+msgstr "Icebreak 没有文件夹。"
+
+#: crates/icebreak-rune/src/view/info_cards.rs
+msgid "Icebreak hasn't seen anyone with this role yet."
+msgstr "Icebreak 尚未看到拥有此角色的人。"
+
+#: crates/icebreak-rune/src/view/settings/account.rs
+msgid "Icebreak is offline"
+msgstr "Icebreak 已离线"
+
+#: crates/icebreak-rune/src/view/settings/voice/meter.rs
+msgid "Icebreak isn't detecting any input from your mic."
+msgstr "Icebreak 未检测到麦克风输入。"
+
+#: crates/icebreak-rune/src/view/signin.rs
+msgid "Icebreak keeps your login in the system keyring, and none is running. It can keep it in a file that only your user can read instead."
+msgstr "Icebreak 会将您的登录信息保存在系统密钥环中，且当前无其他实例运行。它也可以将信息保存在仅您用户可读的文件中。"
+
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Icebreak looks for games among the programs running, and on Linux takes the Rich Presence games send."
+msgstr "Icebreak 会查找正在运行的程序中的游戏，并在 Linux 系统上获取富状态游戏的发送内容。"
+
+#: src/keybinds/hooks.rs
+msgid "Icebreak lost the keys of other apps"
+msgstr ""
+
+#: crates/icebreak-rune/src/view/settings/voice/mod.rs
+msgid "Icebreak sends your microphone only while you hold a key."
+msgstr "Icebreak 仅在你按住按键时发送麦克风输入。"
+
+#: crates/icebreak-rune/src/view/settings/voice/mod.rs
+msgid "Icebreak sends your voice when it hears you speak."
+msgstr "Icebreak 在你说话时会发送你的语音。"
+
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Icebreak sends your voice when it's louder than the handle."
+msgstr "当声音超过音量阈值时，Icebreak 会发送你的语音。"
+
+#: crates/icebreak-rune/src/view/settings/advanced.rs
+msgid "Icebreak switches to the GPU when it restarts. Restarting leaves any call."
+msgstr "Icebreak 重启时会切换到 GPU。重启将中断当前连接。"
+
+#: crates/icebreak-rune/src/view/settings/advanced.rs
+msgid "Icebreak switches to the processor when it restarts. Restarting leaves any call."
+msgstr "Icebreak 重启时会切换到 CPU。重启将中断当前连接。"
+
+#: crates/icebreak-rune/src/view/settings/theme/appearance.rs crates/icebreak-rune/src/view/settings/theme/editor.rs
+msgid "Icebreak theme"
+msgstr "Icebreak 主题"
+
+#: crates/icebreak-rune/src/updates.rs
+msgid "Icebreak {} is available"
+msgstr "Icebreak {} 可用"
+
+#: crates/icebreak-rune/src/view/settings/about.rs
+msgid "Icebreak {} is available."
+msgstr "Icebreak {} 已可用。"
+
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Icebreak's voice processing hears one channel, so stereo goes out raw. Others hear stereo in Discord's desktop app and Icebreak. The browser and phones may play it as mono."
+msgstr "Icebreak 的语音处理仅识别一个声道，因此立体声会以原始状态输出。其他设备在 Discord 桌面客户端和 Icebreak 中听到立体声，浏览器和手机可能以单声道播放。"
 
 #: crates/icebreak-rune/src/view/server_settings/general.rs
 msgid "ICON"
@@ -4088,8 +4224,8 @@ msgid "Input sensitivity"
 msgstr "输入灵敏度"
 
 #: crates/icebreak-rune/src/view/settings/plugins/mod.rs
-msgid "Install .wasm…"
-msgstr "安装 .wasm…"
+msgid "Install .luau…"
+msgstr ""
 
 #: crates/icebreak-rune/src/view/settings/catalog/mod.rs
 msgid "Install a theme from its GitHub repository."
@@ -4307,7 +4443,7 @@ msgstr "跳到"
 msgid "Jump to present"
 msgstr "跳转至当前"
 
-#: crates/icebreak-rune/src/view/signin.rs
+#: crates/icebreak-rune/src/view/signin.rs crates/icebreak-rune/src/view/signin_compact.rs
 msgid "Just looking?"
 msgstr "仅仅浏览吗？"
 
@@ -4443,13 +4579,13 @@ msgstr "离开 {}"
 msgid "Leaves them out entirely, rather than showing a line you can open."
 msgstr "完全不显示，而是不显示可点击的线条。"
 
+#: crates/icebreak-rune/src/view/link_tip.rs
+msgid "Leaving Icebreak"
+msgstr "离开 Icebreak"
+
 #: crates/icebreak-rune/src/view/call/dock.rs
 msgid "Leaving voice..."
 msgstr "正在离开语音..."
-
-#: crates/icebreak-rune/src/view/conversation.rs
-msgid "Leaving Icebreak"
-msgstr "离开 Icebreak"
 
 #: crates/icebreak-rune/src/view/settings/connected_apps.rs crates/icebreak-rune/src/view/settings/form.rs
 msgid "Less"
@@ -4503,7 +4639,11 @@ msgstr "等级 {}"
 msgid "Light"
 msgstr "明亮"
 
-#: crates/icebreak-rune/src/view/signin.rs
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Line numbers beside code blocks of more than three lines. Copy leaves them out."
+msgstr ""
+
+#: crates/icebreak-rune/src/view/signin.rs crates/icebreak-rune/src/view/signin_compact.rs
 msgid "Link"
 msgstr "链接"
 
@@ -5763,6 +5903,10 @@ msgstr "通知已关闭"
 msgid "Number keys for quick reactions"
 msgstr "数字键快速反应"
 
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Number the lines of code"
+msgstr ""
+
 #: crates/icebreak-core/src/emoji.rs
 msgid "Objects"
 msgstr "物品"
@@ -5951,6 +6095,10 @@ msgstr "在 Icebreak 中打开 Discord 链接"
 msgid "Open GIF picker"
 msgstr "打开 GIF 选取器"
 
+#: crates/icebreak-rune/src/tray.rs
+msgid "Open Icebreak"
+msgstr "打开 Icebreak"
+
 #: crates/icebreak-rune/src/view/interactions.rs
 msgid "Open in Discord"
 msgstr "在Discord中打开"
@@ -5958,6 +6106,10 @@ msgstr "在Discord中打开"
 #: crates/icebreak-rune/src/view/menu/labels.rs
 msgid "Open in full view"
 msgstr "在完整视图中打开"
+
+#: crates/icebreak-rune/src/plugins/row_drag.rs
+msgid "Open in split view"
+msgstr ""
 
 #: crates/icebreak-rune/src/view/signin.rs
 msgid "Open it again"
@@ -6003,10 +6155,6 @@ msgstr "打开以阅读他们的消息"
 msgid "Open Voice"
 msgstr "打开语音"
 
-#: crates/icebreak-rune/src/tray.rs
-msgid "Open Icebreak"
-msgstr "打开 Icebreak"
-
 #: crates/icebreak-rune/src/view/server_settings/soundboard.rs
 msgid "Optional emoji"
 msgstr "可选表情"
@@ -6016,8 +6164,8 @@ msgid "Original message was deleted"
 msgstr "原始消息已删除"
 
 #: crates/icebreak-rune/src/view/settings/plugins/mod.rs
-msgid "OS sandbox is unavailable here; plugins run under wasmtime isolation only."
-msgstr "此处无法使用操作系统沙盒；插件仅在 wasmtime 隔离下运行。"
+msgid "OS sandbox is unavailable here; plugins run under Luau isolation only."
+msgstr ""
 
 #: crates/icebreak-rune/src/view/settings/catalog/mod.rs
 msgid "Other people's profiles"
@@ -7508,7 +7656,7 @@ msgstr "显示更少"
 msgid "Show it"
 msgstr "显示它"
 
-#: crates/icebreak-rune/src/view/fold.rs crates/icebreak-rune/src/view/profile_tabs.rs
+#: crates/icebreak-rune/src/view/code/chrome.rs crates/icebreak-rune/src/view/fold.rs crates/icebreak-rune/src/view/profile_tabs.rs
 msgid "Show less"
 msgstr "显示更少"
 
@@ -7528,7 +7676,7 @@ msgstr "显示成员名单"
 msgid "Show Members"
 msgstr "显示成员"
 
-#: crates/icebreak-rune/src/view/fold.rs crates/icebreak-rune/src/view/profile_tabs.rs
+#: crates/icebreak-rune/src/view/code/chrome.rs crates/icebreak-rune/src/view/fold.rs crates/icebreak-rune/src/view/profile_tabs.rs
 msgid "Show more"
 msgstr "显示更多"
 
@@ -7580,7 +7728,7 @@ msgstr "显示服务器标签"
 msgid "Show Styles"
 msgstr "显示样式"
 
-#: crates/icebreak-rune/src/view/signin.rs
+#: crates/icebreak-rune/src/view/signin.rs crates/icebreak-rune/src/view/signin_compact.rs
 msgid "Show the code"
 msgstr "显示代码"
 
@@ -7868,6 +8016,14 @@ msgstr "开始通话"
 msgid "START FROM"
 msgstr "从这里开始"
 
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Start Icebreak in the background, out of your way."
+msgstr "在后台启动 Icebreak，保持在角落。"
+
+#: crates/icebreak-rune/src/view/settings/catalog/table.rs
+msgid "Start Icebreak minimized"
+msgstr "启动时最小化 Icebreak"
+
 #: crates/icebreak-core/src/application/server_settings/audit_log.rs
 msgid "Start Stage"
 msgstr "开始讲堂"
@@ -7884,14 +8040,6 @@ msgstr "开始语音通话"
 msgid "Start watching multiple streams"
 msgstr "开始观看多个直播"
 
-#: crates/icebreak-rune/src/view/settings/catalog/table.rs
-msgid "Start Icebreak in the background, out of your way."
-msgstr "在后台启动 Icebreak，保持在角落。"
-
-#: crates/icebreak-rune/src/view/settings/catalog/table.rs
-msgid "Start Icebreak minimized"
-msgstr "启动时最小化 Icebreak"
-
 #: crates/icebreak-rune/src/view/chrome/thread_list.rs
 msgid "Started by "
 msgstr "由以下用户发起 "
@@ -7904,13 +8052,13 @@ msgstr "启动与关闭"
 msgid "Starting camera..."
 msgstr "正在启动摄像头..."
 
-#: crates/icebreak-rune/src/view/new_dm.rs
-msgid "Starting the conversation..."
-msgstr "正在开始对话..."
-
 #: crates/icebreak-rune/src/view/settings/catalog/table.rs
 msgid "Starting Icebreak while it runs opens another Icebreak, with its own window and tray icon."
 msgstr "在Icebreak运行时启动会打开另一个Icebreak，拥有独立窗口和托盘图标。"
+
+#: crates/icebreak-rune/src/view/new_dm.rs
+msgid "Starting the conversation..."
+msgstr "正在开始对话..."
 
 #: crates/icebreak-rune/src/view/settings/voice/video.rs
 msgid "Starting your camera..."
@@ -8332,7 +8480,7 @@ msgstr "你添加的消息将不会发送到限流频道：{}"
 msgid "The message you added will not be sent to slowmode channels: {}."
 msgstr "你添加的消息不会发送到慢速模式频道：{}。"
 
-#: src/update.rs
+#: src/update/source.rs
 msgid "the Microsoft Store"
 msgstr "Microsoft Store"
 
@@ -8407,6 +8555,10 @@ msgstr "主题为文本添加的柔和边缘"
 #: crates/icebreak-rune/src/view/settings/catalog/table.rs
 msgid "The tag and its badge beside people's names."
 msgstr "人员姓名旁的标签及其徽章"
+
+#: crates/icebreak-rune/src/view/link_tip.rs
+msgid "The text says {0}, but the link goes to {1}."
+msgstr ""
 
 #: crates/icebreak-rune/src/view/settings/catalog/table.rs
 msgid "The theme's art, colours and layout stay."
@@ -8544,6 +8696,10 @@ msgstr "晚上九点后考虑合作，如果大家有兴趣的话。"
 msgid "This action will remove the link between your Discord account and {}"
 msgstr "此操作将移除您的 Discord 账号与 {} 的关联"
 
+#: crates/icebreak-rune/src/view/link_tip.rs
+msgid "This address mixes alphabets, as sites imitating another do."
+msgstr ""
+
 #: crates/icebreak-rune/src/view/panels.rs
 msgid "This channel doesn't have any pinned messages yet."
 msgstr "该频道暂无已置顶消息。"
@@ -8616,7 +8772,7 @@ msgstr "这是 {} 讨论区的开始。目前还没有消息。"
 msgid "This is the start of {}."
 msgstr "这是 {} 的开始。"
 
-#: crates/icebreak-rune/src/view/conversation.rs
+#: crates/icebreak-rune/src/view/link_tip.rs
 msgid "This link goes to"
 msgstr "此链接跳转至"
 
@@ -8768,7 +8924,7 @@ msgstr "今天"
 msgid "Today at {time}"
 msgstr "今天 {time}"
 
-#: crates/icebreak-rune/src/view/signin.rs
+#: crates/icebreak-rune/src/view/signin.rs crates/icebreak-rune/src/view/signin_compact.rs
 msgid "TOKEN"
 msgstr "TOKEN"
 
@@ -8824,7 +8980,7 @@ msgstr "系统托盘图标"
 msgid "Trending GIFs"
 msgstr "热门 GIF"
 
-#: crates/icebreak-rune/src/view/settings/connected_apps.rs crates/icebreak-rune/src/view/signin.rs
+#: crates/icebreak-rune/src/view/settings/connected_apps.rs crates/icebreak-rune/src/view/signin.rs crates/icebreak-rune/src/view/signin_compact.rs
 msgid "Try again"
 msgstr "重试"
 
@@ -8832,7 +8988,7 @@ msgstr "重试"
 msgid "Try sending a new invite"
 msgstr "尝试发送一个新邀请"
 
-#: crates/icebreak-rune/src/view/signin.rs
+#: crates/icebreak-rune/src/view/signin.rs crates/icebreak-rune/src/view/signin_compact.rs
 msgid "Try the layout with sample conversations. Nothing leaves this computer."
 msgstr "使用示例对话体验布局。此设备不会留下任何痕迹"
 
@@ -9496,7 +9652,7 @@ msgstr "查看服务器订阅分析"
 msgid "View Thread"
 msgstr "显示子区"
 
-#: crates/icebreak-rune/src/view/conversation.rs
+#: crates/icebreak-rune/src/view/link_tip.rs
 msgid "Visit site"
 msgstr "访问网站"
 
@@ -9784,122 +9940,6 @@ msgstr "发送回复"
 msgid "Write your answer..."
 msgstr "请输入你的答案..."
 
-#: crates/icebreak-rune/src/view/interaction_modals.rs
-msgid "Icebreak can't fill this part yet."
-msgstr "Icebreak目前无法填写此部分。"
-
-#: crates/icebreak-rune/src/view/settings/voice/meter.rs
-msgid "Icebreak can't play your voice back."
-msgstr "Icebreak 无法回放你的声音。"
-
-#: crates/icebreak-rune/src/view/settings/voice/meter.rs
-msgid "Icebreak can't read this microphone."
-msgstr "Icebreak 无法读取该麦克风。"
-
-#: crates/icebreak-rune/src/view/call/popups/device.rs crates/icebreak-rune/src/view/settings/voice/meter.rs
-msgid "Icebreak can't read this microphone. Check that it's connected, or choose another."
-msgstr "Icebreak 无法读取此麦克风。请检查连接状态，或选择其他设备。"
-
-#: crates/icebreak-rune/src/view/interactions.rs
-msgid "Icebreak can't show this part of the message yet."
-msgstr "Icebreak目前无法显示该消息部分"
-
-#: src/keybinds/watcher.rs
-msgid "Icebreak can't watch keys in other apps on this system yet"
-msgstr "Icebreak 当前尚无法监控本系统中其他应用的键盘输入"
-
-#: src/update/install.rs
-msgid "Icebreak can't write to its own folder."
-msgstr "Icebreak 无法写入其自身文件夹。"
-
-#: src/update/install.rs
-msgid "Icebreak can't write to the AppImage's folder."
-msgstr "Icebreak 无法写入 AppImage 文件夹。"
-
-#: src/keybinds/hooks.rs
-msgid "Icebreak couldn't watch keys in other apps"
-msgstr "Icebreak 无法监控其他应用的键盘输入"
-
-#: crates/icebreak-rune/src/plugins/safe_mode.rs
-msgid "Icebreak didn't close properly"
-msgstr "Icebreak 未正常关闭"
-
-#: crates/icebreak-rune/src/view/settings/desktop.rs
-msgid "Icebreak doesn't open when your computer starts."
-msgstr "启动时Icebreak无法打开"
-
-#: crates/icebreak-rune/src/view/settings/advanced.rs
-msgid "Icebreak draws with the CPU."
-msgstr "Icebreak 使用 CPU 绘制。"
-
-#: crates/icebreak-rune/src/view/settings/advanced.rs
-msgid "Icebreak draws with the GPU, and with the CPU if no GPU starts."
-msgstr "Icebreak 使用 GPU 绘制，如果没有 GPU 启动则使用 CPU。"
-
-#: src/update/install.rs
-msgid "Icebreak has no folder."
-msgstr "Icebreak 没有文件夹。"
-
-#: crates/icebreak-rune/src/view/info_cards.rs
-msgid "Icebreak hasn't seen anyone with this role yet."
-msgstr "Icebreak 尚未看到拥有此角色的人。"
-
-#: crates/icebreak-rune/src/view/settings/account.rs
-msgid "Icebreak is offline"
-msgstr "Icebreak 已离线"
-
-#: crates/icebreak-rune/src/view/settings/voice/meter.rs
-msgid "Icebreak isn't detecting any input from your mic."
-msgstr "Icebreak 未检测到麦克风输入。"
-
-#: crates/icebreak-rune/src/view/signin.rs
-msgid "Icebreak keeps your login in the system keyring, and none is running. It can keep it in a file that only your user can read instead."
-msgstr "Icebreak 会将您的登录信息保存在系统密钥环中，且当前无其他实例运行。它也可以将信息保存在仅您用户可读的文件中。"
-
-#: crates/icebreak-rune/src/view/settings/catalog/table.rs
-msgid "Icebreak looks for games among the programs running, and on Linux takes the Rich Presence games send."
-msgstr "Icebreak 会查找正在运行的程序中的游戏，并在 Linux 系统上获取富状态游戏的发送内容。"
-
-#: src/keybinds/hooks.rs
-msgid "Icebreak lost the keys of other apps"
-msgstr ""
-
-#: crates/icebreak-rune/src/view/settings/voice/mod.rs
-msgid "Icebreak sends your microphone only while you hold a key."
-msgstr "Icebreak 仅在你按住按键时发送麦克风输入。"
-
-#: crates/icebreak-rune/src/view/settings/voice/mod.rs
-msgid "Icebreak sends your voice when it hears you speak."
-msgstr "Icebreak 在你说话时会发送你的语音。"
-
-#: crates/icebreak-rune/src/view/settings/catalog/table.rs
-msgid "Icebreak sends your voice when it's louder than the handle."
-msgstr "当声音超过音量阈值时，Icebreak 会发送你的语音。"
-
-#: crates/icebreak-rune/src/view/settings/advanced.rs
-msgid "Icebreak switches to the GPU when it restarts. Restarting leaves any call."
-msgstr "Icebreak 重启时会切换到 GPU。重启将中断当前连接。"
-
-#: crates/icebreak-rune/src/view/settings/advanced.rs
-msgid "Icebreak switches to the processor when it restarts. Restarting leaves any call."
-msgstr "Icebreak 重启时会切换到 CPU。重启将中断当前连接。"
-
-#: crates/icebreak-rune/src/view/settings/theme/appearance.rs crates/icebreak-rune/src/view/settings/theme/editor.rs
-msgid "Icebreak theme"
-msgstr "Icebreak 主题"
-
-#: crates/icebreak-rune/src/updates.rs
-msgid "Icebreak {} is available"
-msgstr "Icebreak {} 可用"
-
-#: crates/icebreak-rune/src/view/settings/about.rs
-msgid "Icebreak {} is available."
-msgstr "Icebreak {} 已可用。"
-
-#: crates/icebreak-rune/src/view/settings/catalog/table.rs
-msgid "Icebreak's voice processing hears one channel, so stereo goes out raw. Others hear stereo in Discord's desktop app and Icebreak. The browser and phones may play it as mono."
-msgstr "Icebreak 的语音处理仅识别一个声道，因此立体声会以原始状态输出。其他设备在 Discord 桌面客户端和 Icebreak 中听到立体声，浏览器和手机可能以单声道播放。"
-
 #: crates/icebreak-rune/src/view/settings/language_time.rs
 msgid "Year-Month-Day"
 msgstr "年-月-日"
@@ -10133,7 +10173,7 @@ msgstr "你的麦克风音量设置仍生效。音量放大超过麦克风可达
 msgid "Your own font"
 msgstr "你的字体"
 
-#: src/update.rs
+#: src/update/source.rs
 msgid "your package manager"
 msgstr "你的包管理器"
 

@@ -88,7 +88,7 @@ pub enum Inbound {
         opened: Result<Option<icebreak_core::application::plugins::OpenedFile>, String>,
     },
     #[cfg(feature = "plugins")]
-    PluginWasm(PathBuf),
+    PluginFile(PathBuf),
 }
 
 pub struct Pump {
@@ -321,7 +321,7 @@ impl Pump {
                 #[cfg(feature = "plugins")]
                 Inbound::PluginSaved { .. }
                 | Inbound::PluginOpened { .. }
-                | Inbound::PluginWasm(_) => {
+                | Inbound::PluginFile(_) => {
                     return Some(inbound);
                 }
                 Inbound::Events(_) | Inbound::Stopped => self.generation,

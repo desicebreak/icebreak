@@ -11,6 +11,9 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 usage="usage: scripts/sign-release DIR TAG"
 dir=${1:?$usage} tag=${2:?$usage}
 key=${ICEBREAK_SIGNING_KEY:-$HOME/.minisign/icebreak-stable.key}
+# The key made before the rename is under its old name until it is moved.
+# keep-yapfast
+[[ -f $key || -n ${ICEBREAK_SIGNING_KEY:-} ]] || key=$HOME/.minisign/yapfast-stable.key
 if [[ $tag != v* || $tag == *-nightly.* ]]; then
   echo "scripts/sign-release: $tag isn't the tag of a release the stable key signs" >&2
   exit 2
@@ -21,7 +24,12 @@ minisign() {
   if type -P minisign > /dev/null; then command minisign "$@"
   else nix shell nixpkgs#minisign -c minisign "$@"; fi
 }
-comment="icebreak $tag SHA256SUMS.txt"
+# Installs from before the rename check for the old name in the signed comment,
+# and refuse a release that has another; this Icebreak takes either. Sign with
+# the old name until nobody updates from such an install (docs/legacy.md), then
+# with `icebreak`.
+# keep-yapfast
+comment="yapfast $tag SHA256SUMS.txt"
 minisign -S -s "$key" -m "$sums" -t "$comment" -c "Icebreak $tag"
 for public in packaging/keys/stable.pub packaging/keys/stable-backup.pub; do
   if [[ $(minisign -V -p "$public" -m "$sums" -Q 2> /dev/null) == "$comment" ]]; then

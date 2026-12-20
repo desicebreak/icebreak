@@ -163,7 +163,7 @@ fn a_plugins_settings_go_to_the_helper_before_its_module() {
 
 /// A plugin with one switch, on unless the person turns it off.
 const SWITCHED: &str = r#"{"api":1,"id":"com.example.switched","name":"Switched","version":"1.0.0",
-        "wasm":"plugin.wasm",
+        "entry":"plugin.luau",
         "settings":[{"key":"bar","type":"bool","label":"Bar","default":true}]}"#;
 
 /// The file is written half a second after a save; an edit in that time reads

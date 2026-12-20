@@ -1,4 +1,5 @@
-//! The two host functions a guest may import, and where their requests go.
+//! The two host functions a guest may call (`yf_call` and `yf_post`), and
+//! where their requests go.
 //!
 //! Everything a call can reach — storage, the network gate, a timer, a consent
 //! dialog — belongs to the parent. `yf_call` waits for the parent's answer
@@ -9,17 +10,11 @@
 //! waiting for it would hold a worker for as long as a person takes to
 //! decide. `yf_post` asks for nothing back.
 //!
-//! Both take one Extism memory handle, and `yf_call` returns one: the payload
-//! is JSON of a host call and the answer is JSON of a host return, written into
-//! the guest's own memory for it to read and free. The handle is Extism's usual
-//! packing of an offset and a length into one `i64`, which is what a PDK's
-//! `Memory` type already holds, so passing one is one store instruction. The
-//! handle a guest passes is taken rather than borrowed, as Extism's own kernel
-//! functions take one, so neither side has to remember who frees what.
-//!
-//! The outbox is an unbounded channel, so sending never blocks; a call that
-//! waits for its answer waits on a channel of its own that the pipe's reader
-//! fills, never on a lock the reader or the scheduler needs.
+//! Both take a JSON string of a [`HostCall`], and `yf_call` returns a JSON
+//! string of a [`HostReturn`]. The outbox is an unbounded channel, so sending
+//! never blocks; a call that waits for its answer waits on a channel of its
+//! own that the pipe's reader fills, never on a lock the reader or the
+//! scheduler needs.
 //!
 //! A call the parent will answer, and a timer the guest set, outlive the call
 //! that made them: the guest returns and only the answer, or the clock, resumes
@@ -29,10 +24,10 @@
 //! idle.
 
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, mpsc};
+use std::sync::{Mutex, MutexGuard, mpsc};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use extism::{CurrentPlugin, Error, Function, PTR, UserData, Val};
+use anyhow::Error;
 use serde::Deserialize;
 
 use icebreak_plugin_api::PluginId;
@@ -45,7 +40,7 @@ use crate::backend::{Wait, Waits, answers};
 // Shared across loads so replies can never match a new instance's waiter.
 static NEXT_CALL: AtomicU64 = AtomicU64::new(1);
 
-pub(super) fn first_unissued_call() -> u64 {
+pub(crate) fn first_unissued_call() -> u64 {
     NEXT_CALL.load(Ordering::Relaxed)
 }
 
@@ -91,7 +86,7 @@ impl Channel {
     }
 
     /// Counts one host call or post, refusing it past the plugin's rate.
-    fn admit(&self) -> Result<(), Error> {
+    pub(crate) fn admit(&self) -> Result<(), Error> {
         let mut recent = lock(&self.recent);
         let now = Instant::now();
         if now.duration_since(recent.0) >= Duration::from_secs(1) {
@@ -222,7 +217,7 @@ impl Channel {
     /// plugin holding both keeps the hold, which is the safe side — a hold kept
     /// too long costs an eviction that never happens, and one let go too early
     /// drops an instance with a timer still pending.
-    pub(super) fn ticked(&self) {
+    pub(crate) fn ticked(&self) {
         let spent = {
             let mut timers = lock(&self.timers);
             if timers.iter().any(|timer| timer.1) {
@@ -326,85 +321,34 @@ fn forwards(name: &str) -> bool {
 
 /// The method a plugin posts a log line with.
 ///
-/// Extism's own guest logging goes through a global `tracing` subscriber that
-/// this process already installs for its own lines, so the runtime cannot give
-/// one plugin's lines to one plugin's ring buffer. The seam is a post: a PDK's
-/// `log` call arrives here and is turned into a log record instead of a host
-/// call, which is the only route that keeps a line attributable to its plugin.
+/// Posting `log` turns the payload into a per-plugin [`LogRecord`] sent over
+/// the parent pipe rather than forwarding a host call, keeping each plugin's
+/// lines attributable to its own ring buffer.
 const LOG_METHOD: &str = "log";
 
-/// The host functions to compile a plugin with.
-pub fn functions(channel: Arc<Channel>) -> [Function; 2] {
-    [
-        Function::new(
-            "yf_call",
-            [PTR],
-            [PTR],
-            UserData::new(channel.clone()),
-            yf_call,
-        ),
-        Function::new("yf_post", [PTR], [], UserData::new(channel), yf_post),
-    ]
-}
-
-/// A request and its answer: sent to the parent, and answered to the guest
-/// with the parent's answer, or `pending` when that comes later.
-fn yf_call(
-    plugin: &mut CurrentPlugin,
-    inputs: &[Val],
-    outputs: &mut [Val],
-    user_data: UserData<Arc<Channel>>,
-) -> Result<(), Error> {
-    let channel = channel(&user_data)?;
-    channel.admit()?;
-    let call = read_call(plugin, inputs, "yf_call")?;
-    let answer = if let Some(answer) = super::kept::read(&channel.plugin, &call) {
-        // A settings or storage read this process holds the answer to.
-        answer
-    } else if forwards(&call.method) {
-        let method = call.method.clone();
-        let write = matches!(
-            method.as_str(),
-            method::STORAGE_SET | method::STORAGE_DELETE | method::STORAGE_CLEAR
-        )
-        .then(|| call.clone());
-        let answer = channel.request(call)?;
-        if let Some(write) = write {
-            super::kept::wrote(&channel.plugin, &write, &answer);
-        }
-        answer
-    } else {
-        HostReturn::Unsupported
-    };
-    write_answer(plugin, outputs, &answer)
-}
-
-/// Fire and forget: a log line, or something the plugin wants published without
-/// waiting for an answer.
-fn yf_post(
-    plugin: &mut CurrentPlugin,
-    inputs: &[Val],
-    _outputs: &mut [Val],
-    user_data: UserData<Arc<Channel>>,
-) -> Result<(), Error> {
-    let channel = channel(&user_data)?;
-    channel.admit()?;
-    let post = read_call(plugin, inputs, "yf_post")?;
-    posted(&channel, post)
+/// Dispatches one parsed host call through `kept`, forwarding, or `unsupported`.
+pub(crate) fn called(channel: &Channel, call: HostCall) -> Result<HostReturn, Error> {
+    if let Some(answer) = super::kept::read(&channel.plugin, &call) {
+        return Ok(answer);
+    }
+    if !forwards(&call.method) {
+        return Ok(HostReturn::Unsupported);
+    }
+    let write = matches!(
+        call.method.as_str(),
+        method::STORAGE_SET | method::STORAGE_DELETE | method::STORAGE_CLEAR
+    )
+    .then(|| call.clone());
+    let answer = channel.request(call)?;
+    if let Some(write) = write {
+        super::kept::wrote(&channel.plugin, &write, &answer);
+    }
+    Ok(answer)
 }
 
 /// Where a post goes: into a log record, to the parent, or, for a name this
 /// build doesn't forward, nowhere.
-///
-/// A post is never answered, so a name this build doesn't know can't be told
-/// `unsupported` the way a call is told it. Sending it would only make the
-/// parent answer a call nobody waits for, so the same table that decides what
-/// `yf_call` sends decides this too, and a post outside it is dropped without a
-/// word — the guest learns the name is missing by calling it.
-///
-/// It is a function of its own because this is the part worth a test, and
-/// nothing reaches it without a guest: no fixture posts.
-fn posted(channel: &Channel, post: HostCall) -> Result<(), Error> {
+pub(crate) fn posted(channel: &Channel, post: HostCall) -> Result<(), Error> {
     if post.method == LOG_METHOD
         && let Some(record) = log_record(&post.payload)
     {
@@ -426,6 +370,20 @@ fn posted(channel: &Channel, post: HostCall) -> Result<(), Error> {
         plugin: channel.plugin.clone(),
         call: id,
         request: post,
+    })
+}
+
+/// Routes a guest's `print(...)` line into the plugin's log ring buffer so it
+/// never writes to the helper process's stdout pipe.
+pub(crate) fn log_print(channel: &Channel, message: String) -> Result<(), Error> {
+    channel.send(FromHelper::Log {
+        plugin: channel.plugin.clone(),
+        record: LogRecord {
+            level: LogLevel::Info,
+            target: "print".to_owned(),
+            message: crate::logging::capped(message),
+            at: now_ms(),
+        },
     })
 }
 
@@ -466,15 +424,6 @@ fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
-fn channel(user_data: &UserData<Arc<Channel>>) -> Result<Arc<Channel>, Error> {
-    let shared = user_data.get()?;
-    let channel = shared
-        .lock()
-        .map_err(|_| Error::msg("the host call channel was poisoned"))?
-        .clone();
-    Ok(channel)
-}
-
 /// Takes a lock, ignoring poisoning: a guest's bookkeeping is worth less than
 /// the helper carrying on.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -486,57 +435,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 /// The most one host call may carry: it travels to the parent in one frame,
 /// with room left for the envelope, and one that can't fit is refused here
 /// rather than decoded, queued and then dropped by the pipe.
-const MAX_HOST_CALL_BYTES: usize = icebreak_plugin_api::frame::MAX_FRAME - (16 << 10);
-
-/// The host call a guest passed as its one argument.
-///
-/// The guest hands over its allocation, the way Extism's own kernel functions
-/// take one: this frees the handle once it has read it, so a host call costs
-/// the guest no bookkeeping and leaks nothing over a long session. A PDK must
-/// therefore pass the offset `Memory::new` answered and not free it again.
-fn read_call(plugin: &mut CurrentPlugin, inputs: &[Val], name: &str) -> Result<HostCall, Error> {
-    let payload = inputs
-        .first()
-        .ok_or_else(|| Error::msg(format!("{name} was called without a payload")))?;
-    let handle = payload
-        .i64()
-        .and_then(|offset| plugin.memory_handle(offset as u64))
-        .ok_or_else(|| {
-            Error::msg(format!(
-                "{name} was given a payload that isn't in guest memory"
-            ))
-        })?;
-    let call = {
-        let bytes = plugin.memory_bytes(handle)?;
-        if bytes.len() > MAX_HOST_CALL_BYTES {
-            let size = bytes.len();
-            plugin.memory_free(handle)?;
-            return Err(Error::msg(format!(
-                "{name} was given {size} bytes, and a host call is at most {MAX_HOST_CALL_BYTES}"
-            )));
-        }
-        serde_json::from_slice(bytes)
-    };
-    plugin.memory_free(handle)?;
-    call.map_err(|error| {
-        Error::msg(format!(
-            "{name} was given something that is not a host call: {error}"
-        ))
-    })
-}
-
-/// Writes an answer into the guest's memory and hands back its handle.
-fn write_answer(
-    plugin: &mut CurrentPlugin,
-    outputs: &mut [Val],
-    answer: &HostReturn,
-) -> Result<(), Error> {
-    let Some(slot) = outputs.first_mut() else {
-        return Ok(());
-    };
-    let text = serde_json::to_vec(answer)?;
-    plugin.memory_set_val(slot, text.as_slice())
-}
+pub(crate) const MAX_HOST_CALL_BYTES: usize = icebreak_plugin_api::frame::MAX_FRAME - (16 << 10);
 
 #[cfg(test)]
 mod tests {

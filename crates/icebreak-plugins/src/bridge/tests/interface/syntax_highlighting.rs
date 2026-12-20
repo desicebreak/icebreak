@@ -2,7 +2,7 @@ use super::*;
 
 /// A plugin that colours code blocks, which needs `messages.read`.
 const COLOURER_MANIFEST: &str = r#"{"api":1,"id":"com.example.colourer","name":"Colour",
-        "version":"1.0.0","wasm":"plugin.wasm",
+        "version":"1.0.0","entry":"plugin.luau",
         "activation":{"on":["code"]},
         "permissions":{"capabilities":["messages.read"]}}"#;
 

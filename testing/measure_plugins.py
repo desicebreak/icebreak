@@ -29,7 +29,7 @@ numbers say; it exits non-zero only when one could not be.
     testing/measure_plugins.py \\
         --parent target/measure/icebreak \\
         --helper target/measure/icebreak-plugins \\
-        --plugin testing/plugins/echo.wasm \\
+        --plugin testing/plugins/echo.luau \\
         --plugin-dir testing/plugins
 """
 import argparse
@@ -126,10 +126,10 @@ class Helper:
         self.send(HELLO, 0, {'t': 'hello', 'api': 1})
         self.wait(lambda m: m.get('t') == 'ready', 60, 'Ready')
 
-    def activate(self, plugin, wasm, pages):
+    def activate(self, plugin, entry, pages):
         """Loads and activates one plugin, and waits until it is up."""
-        self.send(REQUEST, 0, {'t': 'load', 'plugin': plugin, 'wasm': str(wasm),
-                               'memory_pages': pages, 'wasi': False})
+        self.send(REQUEST, 0, {'t': 'load', 'plugin': plugin, 'entry': str(entry),
+                               'memory_pages': pages})
         self.next += 1
         id = self.next
         self.send(REQUEST, id, {'t': 'activate', 'plugin': plugin})

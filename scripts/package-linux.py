@@ -187,7 +187,15 @@ def main():
         timeout=600,
         stdout=subprocess.DEVNULL,
     )
-    hashes = update_checksums(output, [image, zsync, source_path])
+    # keep-yapfast-start
+    # AppImages from before the rename look for `Yapfast-*-ARCH.AppImage.zsync` in
+    # the latest release (their update information), and the file's contents
+    # point at the new AppImage by name, so a copy under the old name updates
+    # them. Drop it once nobody updates from such an AppImage (docs/legacy.md).
+    legacy_zsync = output / f"{image.name.replace('Icebreak-', 'Yapfast-', 1)}.zsync"
+    # keep-yapfast-end
+    shutil.copyfile(zsync, legacy_zsync)
+    hashes = update_checksums(output, [image, zsync, legacy_zsync, source_path])
     print(f"Packaged {image} ({image.stat().st_size / 1024 / 1024:.1f} MiB)")
     print(f"Update file: {zsync}")
     print(f"Source snapshot: {source_path}")
