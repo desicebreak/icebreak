@@ -19,8 +19,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use icebreak_livekit::{
-    ConnectOptions, EncodedFrame, KeyRing, RemoteVideoTrack, Room as RustRoom, RoomEvent, RoomEvents,
-    VideoCodec,
+    ConnectOptions, EncodedFrame, KeyRing, RemoteVideoTrack, Room as RustRoom, RoomEvent,
+    RoomEvents, VideoCodec,
 };
 use livekit::e2ee::key_provider::{KeyDerivationAlgorithm, KeyProvider, KeyProviderOptions};
 use livekit::e2ee::{E2eeOptions, EncryptionType};
@@ -123,7 +123,10 @@ async fn rust_engine_unsubscribes_and_subscribes_a_screen_share() {
     again.set_view(Some((0, 0))).await;
     let mut frames = again.frames();
     assert!(next(&mut frames, Duration::from_secs(10)).await.keyframe);
-    println!("subscribed again: first frame after {:?}", started.elapsed());
+    println!(
+        "subscribed again: first frame after {:?}",
+        started.elapsed()
+    );
     bytes_per_second(&mut frames).await;
 
     filming.abort();

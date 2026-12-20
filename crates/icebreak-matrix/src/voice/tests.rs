@@ -481,10 +481,10 @@ fn persistent_encrypted_voice_and_native_audio() {
     });
 }
 
-#[cfg(feature = "matrix-rust-webrtc")]
-mod video;
 mod participants;
 mod stress;
+#[cfg(feature = "matrix-rust-webrtc")]
+mod video;
 
 /// A tone isn't speech, but it's loud enough to open the gate with the
 /// suppressor off, which would take a steady tone out. On the pure-Rust

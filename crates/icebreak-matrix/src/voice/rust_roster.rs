@@ -244,7 +244,10 @@ mod tests {
         // Bob's membership without his client ever connecting goes later.
         let mut roster = Roster::new();
         roster.update(&people, &Remote::default(), start);
-        assert_eq!(shown(&roster, start + ABSENT_FOR - Duration::from_millis(1)).len(), 2);
+        assert_eq!(
+            shown(&roster, start + ABSENT_FOR - Duration::from_millis(1)).len(),
+            2
+        );
         assert_eq!(shown(&roster, start + ABSENT_FOR).len(), 1);
     }
 }

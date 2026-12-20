@@ -262,7 +262,10 @@ fn rust_engine_watches_a_screen_share() {
             })
             .await
             .expect("a picture within 20 s");
-            println!("{round}: first picture after {:?}, {size:?}", started.elapsed());
+            println!(
+                "{round}: first picture after {:?}, {size:?}",
+                started.elapsed()
+            );
             assert_eq!(size, (WIDTH, HEIGHT));
             wait(&mut controller, |state| {
                 state.watching.iter().any(|watching| !watching.opening)

@@ -66,7 +66,8 @@ impl Screens {
             .watched
             .iter()
             .filter(|(member, screen)| {
-                !listed(member) || !remote.is_published(&screen.identity, MediaStreamKind::ScreenShare)
+                !listed(member)
+                    || !remote.is_published(&screen.identity, MediaStreamKind::ScreenShare)
             })
             .map(|(member, _)| member.clone())
             .collect();
@@ -121,7 +122,10 @@ impl Screens {
     /// Follows the transport: decodes each watched share it receives.
     pub(super) fn refresh(&mut self) {
         for (_, screen) in &mut self.watched {
-            let Some(track) = self.remote.get(&screen.identity, MediaStreamKind::ScreenShare) else {
+            let Some(track) = self
+                .remote
+                .get(&screen.identity, MediaStreamKind::ScreenShare)
+            else {
                 screen.sid = None;
                 continue;
             };
@@ -137,7 +141,10 @@ impl Screens {
             let writer = match writer {
                 Ok(writer) => writer,
                 Err(error) => {
-                    tracing::warn!(error = format!("{error:#}"), "could not show a screen share");
+                    tracing::warn!(
+                        error = format!("{error:#}"),
+                        "could not show a screen share"
+                    );
                     continue;
                 }
             };
@@ -170,7 +177,10 @@ impl Screens {
 
 /// Turns `member`'s share and its sound on or off.
 fn set_watched(call: &Call, member: &str, watched: bool) {
-    for kind in [MediaStreamKind::ScreenShare, MediaStreamKind::ScreenShareAudio] {
+    for kind in [
+        MediaStreamKind::ScreenShare,
+        MediaStreamKind::ScreenShareAudio,
+    ] {
         call.set_constraints(
             member,
             kind,
@@ -199,9 +209,11 @@ fn show(
             return;
         }
         let picture = picture.i420();
-        let most = writer.wanted().map_or((WATCH_WIDTH, WATCH_HEIGHT), |(width, height)| {
-            (width.min(WATCH_WIDTH), height.min(WATCH_HEIGHT))
-        });
+        let most = writer
+            .wanted()
+            .map_or((WATCH_WIDTH, WATCH_HEIGHT), |(width, height)| {
+                (width.min(WATCH_WIDTH), height.min(WATCH_HEIGHT))
+            });
         let (width, height) = icebreak_model::picture::fit(picture.width, picture.height, most);
         writer.write(width, height, |pixels| {
             picture.to_rgba(&mut scratch, pixels, width, height);

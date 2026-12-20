@@ -70,7 +70,12 @@ impl Remote {
     }
 
     pub(super) fn remove(&self, identity: &str, kind: MediaStreamKind) {
-        if self.locked().tracks.remove(&(identity.to_owned(), kind)).is_some() {
+        if self
+            .locked()
+            .tracks
+            .remove(&(identity.to_owned(), kind))
+            .is_some()
+        {
             self.changed.notify_one();
         }
     }
@@ -111,7 +116,12 @@ impl Remote {
     /// Records whether the program wants `identity`'s stream of `kind`.
     /// Returns its track's sid when that changed and it's published: the
     /// track to subscribe or unsubscribe.
-    pub(super) fn want(&self, identity: &str, kind: MediaStreamKind, wanted: bool) -> Option<String> {
+    pub(super) fn want(
+        &self,
+        identity: &str,
+        kind: MediaStreamKind,
+        wanted: bool,
+    ) -> Option<String> {
         let mut received = self.locked();
         let key = (identity.to_owned(), kind);
         let changed = if wanted {
@@ -119,7 +129,9 @@ impl Remote {
         } else {
             received.declined.insert(key.clone())
         };
-        changed.then(|| received.published.get(&key).cloned()).flatten()
+        changed
+            .then(|| received.published.get(&key).cloned())
+            .flatten()
     }
 
     /// Whether `identity` is in the SFU's room.
