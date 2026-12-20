@@ -342,9 +342,13 @@ rather than rely on the defaults. The Matrix tools, such as `--voice-demo`,
 `--features matrix`. Measure with the release's features.
 
 A Discord-only build signs in by linking Discord by QR code, and connects with
-the account linked on the device from then on. Voice calls
-still need LiveKit's libwebrtc, which provides the audio processing and the
-device list for both networks. A build without `desktop`, such as
+the account linked on the device from then on. Its voice needs no
+libwebrtc: Opus is ropus, echo cancellation and gain control are sonora, and
+devices are listed and opened by `audio_io` (cpal, libpulse, WASAPI). The
+build still links libwebrtc for `icebreak-media` (see [Media
+libraries](#media-libraries)) until the media work replaces it. Matrix's
+calls use libwebrtc whole, and a build with Matrix lists devices through
+LiveKit, as its calls choose them. A build without `desktop`, such as
 `--no-default-features --features matrix,discord`, has no window: it runs only
 the commands that need none.
 

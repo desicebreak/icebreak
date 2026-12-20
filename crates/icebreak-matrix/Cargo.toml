@@ -24,7 +24,7 @@ doctest = false
 [dependencies]
 anyhow.workspace = true
 futures-util.workspace = true
-icebreak-audio = { path = "../icebreak-audio" }
+icebreak-audio = { path = "../icebreak-audio", features = ["livekit"] }
 # The decoders Matrix's pictures use.
 icebreak-media = { path = "../icebreak-media", features = ["matrix"] }
 icebreak-model = { path = "../icebreak-model" }
@@ -62,4 +62,4 @@ rustls.workspace = true
 tracing-subscriber = { workspace = true, features = ["env-filter"] }
 # Tests start with Icebreak's own audio streams silenced, as `cfg!(test)` does
 # in the crate itself; the calls' sound goes through LiveKit's devices.
-icebreak-audio = { path = "../icebreak-audio", features = ["test-fixtures"] }
+icebreak-audio = { path = "../icebreak-audio", features = ["livekit", "test-fixtures"] }

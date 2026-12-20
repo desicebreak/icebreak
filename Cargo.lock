@@ -4060,7 +4060,6 @@ dependencies = [
  "icebreak-protocol",
  "icebreak-text",
  "libc",
- "livekit",
  "png",
  "rand 0.10.5",
  "rmp-serde",

@@ -323,21 +323,24 @@ stays in the platform module on Linux and Windows: hearing other
 applications' sound for Go Live (`others`, `playback_apps`, Windows'
 `window_audio`), and raising audio threads' priority.
 
-A device is named by the id LiveKit lists. cpal's PulseAudio host describes
+A device is named by the id `audio_io::listing` lists: cpal's, as `name:` and
+the server's description on Linux and the endpoint's id on Windows, the ids
+libwebrtc gives the same devices; or, in a build with Matrix (`icebreak-audio`'s
+`livekit` feature), LiveKit's own, which its calls choose by, with cpal's
+where LiveKit can't list. cpal's PulseAudio host describes
 a sink or source by the server's description, which is what `name:` ids
 carry, so one name finds the same device on both; an id that is an
 endpoint's own, as on Windows, matches cpal's device id. cpal's streams stay
 on the device they opened on, so on Linux the endpoint that
 `LastingOutput` and `LastingInput` follow is the device's id, the default's
-while none is chosen, and a stream moves when the default does. When
-LiveKit can't list devices, `voice::list_devices` lists cpal's, as
-`name:` and its description.
+while none is chosen, and a stream moves when the default does.
 
 LiveKit's calls (Matrix) still choose their devices in libwebrtc's own audio
 device module, which also holds the echo canceller; feeding cpal's frames to
 and from LiveKit instead would be a separate change. On Android, `icebreak_core::initialize_android` gives
 cpal the Java VM and the application's context from the app's entry point, which
-Rune's own JNI layer doesn't, and libwebrtc the same for its Java classes; on iOS the app configures its `AVAudioSession`
+Rune's own JNI layer doesn't, and, in a build with Matrix, libwebrtc the same
+for its Java classes; on iOS the app configures its `AVAudioSession`
 (play and record) before a stream opens.
 
 ## Run the local demo

@@ -13,15 +13,13 @@ use anyhow::{Context, bail};
 
 /// List native audio devices without creating or publishing a microphone track.
 pub fn audio_devices() -> Result<()> {
-    let audio = livekit::PlatformAudio::new().map_err(|_| {
-        anyhow::anyhow!("audio devices unavailable; check audio service and permissions")
-    })?;
+    let devices = icebreak_audio::audio_io::listing::list_devices()?;
     println!("Microphones:");
-    for device in audio.recording_devices() {
+    for device in devices.microphones {
         println!("{}", device.name);
     }
     println!("Speakers:");
-    for device in audio.playout_devices() {
+    for device in devices.speakers {
         println!("{}", device.name);
     }
     println!("Cameras:");
