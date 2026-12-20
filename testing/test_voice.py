@@ -10,10 +10,14 @@ import sys
 import tempfile
 import wave
 
+import livekit_ready
+
 for tool in ("pactl", "pw-play", "parec", "cargo"):
     if not shutil.which(tool):
         raise SystemExit(f"{tool} is required. Run inside the development shell on a Linux desktop with PipeWire.")
 
+# The stack's health checks pass before LiveKit takes a join.
+livekit_ready.wait()
 modules = []
 tone = None
 try:

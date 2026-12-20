@@ -61,6 +61,19 @@ async fn output_energy() -> f64 {
     real.hypot(imaginary) * 2.0 / samples.len() as f64
 }
 
+/// Measures until `enough` holds, for up to `within`, and returns the last
+/// measurement: audio that takes a while to start, on a cold SFU or a busy
+/// machine, is waited for rather than failing the check.
+async fn energy_until(enough: impl Fn(f64) -> bool, within: Duration) -> f64 {
+    let deadline = tokio::time::Instant::now() + within;
+    loop {
+        let energy = output_energy().await;
+        if enough(energy) || tokio::time::Instant::now() >= deadline {
+            return energy;
+        }
+    }
+}
+
 async fn virtual_devices(controller: &mut Controller) {
     let state = controller.states.borrow().clone();
     let microphone = state
@@ -357,7 +370,9 @@ fn persistent_encrypted_voice_and_native_audio() {
         wait(&mut first, |state| state.participants.len() == 2).await;
         first.command(Command::Mute(false));
         wait(&mut first, |state| !state.muted).await;
-        tokio::time::sleep(Duration::from_secs(2)).await;
+        // The first audio may take a few seconds to get through; the
+        // reference is a whole window once it does.
+        energy_until(|energy| energy > 50.0, Duration::from_secs(20)).await;
         let signal = output_energy().await;
         assert!(
             signal > 50.0,
@@ -368,15 +383,17 @@ fn persistent_encrypted_voice_and_native_audio() {
             // The whole chain runs: DeepFilterNet takes the steady tone out
             // as noise and hears no speech in it, so the gate shuts.
             icebreak_audio::noise::set(icebreak_audio::noise::Suppressor::DeepFilterNet);
-            tokio::time::sleep(Duration::from_secs(2)).await;
-            let suppressed = output_energy().await;
+            let suppressed =
+                energy_until(|energy| energy < signal * 0.05, Duration::from_secs(10)).await;
             assert!(
                 suppressed < signal * 0.05,
                 "DeepFilterNet and the gate let the tone through: {suppressed} vs {signal}"
             );
+            // The gain control and leveling, which raised the silence, take
+            // a moment to bring the tone back down.
             a_tone_opens_the_gate();
-            tokio::time::sleep(Duration::from_secs(1)).await;
-            let reopened = output_energy().await;
+            let reopened =
+                energy_until(|energy| energy > signal * 0.25, Duration::from_secs(10)).await;
             assert!(
                 reopened > signal * 0.25,
                 "the gate didn't open again: {reopened} vs {signal}"

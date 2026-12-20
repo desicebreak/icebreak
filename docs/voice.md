@@ -409,6 +409,13 @@ rotation don't carry stale key indices. The call experiment
 key rotation. Release performance remains unverified.
 `scripts/test-voice --matrix-rust-webrtc` runs the same test on the pure-Rust
 engine ([Matrix calls on a pure-Rust WebRTC stack](matrix/rust-webrtc.md)).
+Before it starts, `testing/livekit_ready.py` waits until LiveKit takes a
+join: it creates a room through LiveKit's room API, joins it over the signal
+WebSocket until the join response comes, and deletes it, as the stack's health
+checks pass earlier. The test then waits up to 20 seconds for the tone to
+reach the other side's speakers before it takes it as the reference, and
+waits for the gate to shut and open again too, so audio that's slow to start
+on a busy machine is waited for rather than failing the first check.
 
 Continue manual checks with the [Windows package](windows-beta.md) and two verified
 accounts in the same encrypted channel:
