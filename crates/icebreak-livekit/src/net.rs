@@ -3,7 +3,8 @@
 //!
 //! - a UDP socket on the interface towards the server: the host candidate,
 //!   and the server-reflexive one a STUN server reports;
-//! - a relayed candidate from a TURN server, over that same socket;
+//! - a relayed candidate from a TURN server, over that same socket, or over
+//!   TCP or TLS to the server where the join response offers it;
 //! - an active ICE-TCP candidate (RFC 6544): a TCP connection, opened when
 //!   ICE first checks a server's passive candidate, framed as RFC 4571 has it.
 //!
@@ -24,7 +25,8 @@ use tracing::{debug, trace};
 
 use crate::Error;
 use crate::signal::local_address_towards;
-use crate::turn::{self, Turn, TurnEvent};
+use crate::turn::{self, Transport, Turn, TurnEvent};
+use crate::turn_link;
 
 /// Which ways a peer connection may reach the server. All of them by
 /// default; turning some off tests the others.
@@ -35,7 +37,8 @@ pub struct Connectivity {
     pub udp: bool,
     /// ICE over TCP, to the server's passive TCP candidates.
     pub tcp: bool,
-    /// UDP through the TURN servers LiveKit names in the join response.
+    /// The TURN servers LiveKit names in the join response, over UDP, TCP
+    /// or TLS as each URL says.
     pub relay: bool,
 }
 
@@ -49,9 +52,9 @@ impl Default for Connectivity {
     }
 }
 
-/// A STUN or TURN server: `stun:host[:port]` or
-/// `turn:host[:port][?transport=udp]` URLs, with a TURN server's
-/// credentials. TURN over TCP or TLS isn't supported yet.
+/// A STUN or TURN server: `stun:host[:port]`,
+/// `turn:host[:port][?transport=udp|tcp]` or `turns:host[:port]` (TLS) URLs,
+/// with a TURN server's credentials.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct IceServer {
     pub urls: Vec<String>,
@@ -90,6 +93,7 @@ pub(crate) enum NetEvent {
 enum Arrived {
     Udp(std::io::Result<(usize, SocketAddr)>),
     Tcp(TcpReceived),
+    Turn(turn_link::Received),
 }
 
 /// What a TCP connection's reader hands back.
@@ -109,6 +113,9 @@ pub(crate) struct Net {
     tcp_receiver: mpsc::Receiver<TcpReceived>,
     /// One STUN or TURN client per server.
     turns: Vec<Turn>,
+    /// The connection to each TCP or TLS server, beside its client.
+    links: Vec<Option<mpsc::Sender<Vec<u8>>>>,
+    turn_receiver: mpsc::Receiver<turn_link::Received>,
     connectivity: Connectivity,
     pending: VecDeque<NetEvent>,
     buffer: Vec<u8>,
@@ -140,12 +147,30 @@ impl Net {
                 .build();
             pending.push_back(NetEvent::Candidate(candidate(active)?));
         }
-        let turns = turn::resolve(ice_servers, host)
-            .await
-            .iter()
-            .filter(|server| connectivity.udp || (connectivity.relay && server.turn.is_some()))
-            .filter_map(|server| Turn::new(server, host))
-            .collect();
+        let (turn_sender, turn_receiver) = mpsc::channel(turn_link::QUEUE);
+        let (mut turns, mut links) = (Vec::new(), Vec::new());
+        for server in turn::resolve(ice_servers, host).await {
+            // STUN only finds the UDP socket's address; a TURN server over
+            // UDP finds it too, but one over a stream only relays.
+            let wanted = match (server.transport, &server.turn) {
+                (_, None) => connectivity.udp,
+                (Transport::Udp, Some(_)) => connectivity.udp || connectivity.relay,
+                (Transport::Tcp | Transport::Tls, Some(_)) => connectivity.relay,
+            };
+            let Some(client) = wanted.then(|| Turn::new(&server, host)).flatten() else {
+                continue;
+            };
+            let stream = match server.transport {
+                Transport::Udp => None,
+                Transport::Tcp => Some(turn_link::Stream::Tcp),
+                Transport::Tls => Some(turn_link::Stream::Tls { name: server.host }),
+            };
+            let link = stream.map(|stream| {
+                turn_link::open(server.address, stream, turns.len(), turn_sender.clone())
+            });
+            turns.push(client);
+            links.push(link);
+        }
         Ok(Self {
             udp,
             host,
@@ -154,6 +179,8 @@ impl Net {
             tcp_sender,
             tcp_receiver,
             turns,
+            links,
+            turn_receiver,
             connectivity,
             pending,
             buffer: vec![0; 2_048],
@@ -178,10 +205,15 @@ impl Net {
             let arrived = tokio::select! {
                 received = self.udp.recv_from(&mut self.buffer) => Arrived::Udp(received),
                 Some(received) = self.tcp_receiver.recv() => Arrived::Tcp(received),
+                Some(received) = self.turn_receiver.recv() => Arrived::Turn(received),
             };
             match arrived {
                 Arrived::Udp(Ok((length, source))) => self.arrived_udp(length, source),
                 Arrived::Udp(Err(error)) => debug!(%error, "UDP receive failed"),
+                Arrived::Turn(received) => {
+                    self.turns[received.turn].receive(Instant::now(), &received.data);
+                    self.flush_turns();
+                }
                 Arrived::Tcp(received) => {
                     return NetEvent::Receive {
                         proto: Protocol::Tcp,
@@ -197,7 +229,11 @@ impl Net {
     fn arrived_udp(&mut self, length: usize, source: SocketAddr) {
         let now = Instant::now();
         let data = &self.buffer[..length];
-        let Some(turn) = self.turns.iter_mut().find(|turn| turn.server() == source) else {
+        let Some(turn) = self
+            .turns
+            .iter_mut()
+            .find(|turn| turn.transport() == Transport::Udp && turn.server() == source)
+        else {
             if self.connectivity.udp {
                 self.pending.push_back(NetEvent::Receive {
                     proto: Protocol::Udp,
@@ -294,9 +330,17 @@ impl Net {
 
     /// Sends what the TURN clients wrote, and queues what they learned.
     fn flush_turns(&mut self) {
-        for turn in &mut self.turns {
+        for (turn, link) in self.turns.iter_mut().zip(&self.links) {
             while let Some((destination, data)) = turn.transmit() {
-                if let Err(error) = self.udp.try_send_to(&data, destination) {
+                let sent = match link {
+                    Some(link) => link
+                        .try_send(data.to_vec())
+                        .map_err(|error| error.to_string()),
+                    None => (self.udp.try_send_to(&data, destination))
+                        .map(drop)
+                        .map_err(|error| error.to_string()),
+                };
+                if let Err(error) = sent {
                     trace!(%error, "send to the TURN server failed");
                 }
             }

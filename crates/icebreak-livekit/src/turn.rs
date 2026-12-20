@@ -1,8 +1,9 @@
 //! The ICE servers LiveKit names in its join response, and a TURN client
 //! for them: webrtc-rs's sans-I/O `rtc-turn`, driven beside str0m on the
-//! peer's UDP socket. It asks for this side's server-reflexive address
-//! (a STUN Binding) and allocates a relayed address, then carries the
-//! relayed candidate's traffic as Send indications or ChannelData.
+//! peer's UDP socket, or over TCP or TLS to the server (`turn_link`). It
+//! asks for this side's server-reflexive address (a STUN Binding, over UDP)
+//! and allocates a relayed address, then carries the relayed candidate's
+//! traffic as Send indications or ChannelData.
 
 use std::collections::VecDeque;
 use std::net::SocketAddr;
@@ -15,35 +16,68 @@ use rtc_turn::client::{Client, ClientConfig, Event};
 use sansio::Protocol as _;
 use tracing::{debug, warn};
 
+/// How a client reaches its server.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Transport {
+    Udp,
+    Tcp,
+    Tls,
+}
+
 /// One server from the join response, resolved.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct IceServer {
     pub(crate) address: SocketAddr,
+    pub(crate) transport: Transport,
+    /// The host the URL named, which TLS checks the certificate against.
+    pub(crate) host: String,
     /// TURN, with its credentials; otherwise STUN only.
     pub(crate) turn: Option<(String, String)>,
 }
 
-/// What a URL from the join response names, before resolving its host:
-/// `stun:host[:port]`, or `turn:host[:port][?transport=udp]` with the
-/// server's credentials. TURN over TCP or TLS (`turns:`) isn't supported.
-pub(crate) fn parse_url(url: &str) -> Option<(String, bool)> {
+/// What a URL from the join response names, before resolving its host.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Url {
+    pub(crate) host: String,
+    pub(crate) port: u16,
+    pub(crate) transport: Transport,
+    pub(crate) turn: bool,
+}
+
+/// Reads `stun:host[:port]`, `turn:host[:port][?transport=udp|tcp]` or
+/// `turns:host[:port][?transport=tcp]` (TURN over TLS). STUN and TURN listen
+/// on 3478 unless the URL says otherwise, TLS on 5349. TURN over DTLS isn't
+/// supported.
+pub(crate) fn parse_url(url: &str) -> Option<Url> {
     let (scheme, rest) = url.split_once(':')?;
     let (host_port, query) = rest.split_once('?').unwrap_or((rest, ""));
-    let turn = match scheme {
-        "stun" => false,
-        "turn" if !query.contains("transport=tcp") => true,
+    let tcp = query
+        .split('&')
+        .any(|parameter| parameter.eq_ignore_ascii_case("transport=tcp"));
+    let udp = query
+        .split('&')
+        .any(|parameter| parameter.eq_ignore_ascii_case("transport=udp"));
+    let (transport, turn, default_port) = match scheme {
+        "stun" => (Transport::Udp, false, 3478),
+        "turn" if tcp => (Transport::Tcp, true, 3478),
+        "turn" => (Transport::Udp, true, 3478),
+        "turns" if !udp => (Transport::Tls, true, 5349),
         _ => return None,
     };
-    let host_port = if host_port
-        .rsplit_once(':')
-        .is_some_and(|(_, port)| port.parse::<u16>().is_ok())
-        && !host_port.ends_with(']')
-    {
-        host_port.to_owned()
-    } else {
-        format!("{host_port}:3478")
+    let (host, port) = match host_port.rsplit_once(':') {
+        Some((host, port)) if !host_port.ends_with(']') => (host, port.parse().ok()?),
+        _ => (host_port, default_port),
     };
-    Some((host_port, turn))
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    if host.is_empty() {
+        return None;
+    }
+    Some(Url {
+        host: host.to_owned(),
+        port,
+        transport,
+        turn,
+    })
 }
 
 /// Resolves the join response's servers, preferring addresses of the same
@@ -52,20 +86,28 @@ pub(crate) async fn resolve(servers: &[proto::IceServer], local: SocketAddr) -> 
     let mut resolved = Vec::new();
     for server in servers {
         for url in &server.urls {
-            let Some((host_port, turn)) = parse_url(url) else {
+            let Some(parsed) = parse_url(url) else {
                 debug!(url, "ICE server not supported");
                 continue;
             };
-            let Ok(mut addresses) = tokio::net::lookup_host(&host_port).await else {
+            let Ok(addresses) = tokio::net::lookup_host((parsed.host.clone(), parsed.port)).await
+            else {
                 debug!(url, "ICE server didn't resolve");
                 continue;
             };
-            let Some(address) = addresses.find(|address| address.is_ipv4() == local.is_ipv4())
+            let Some(address) = { addresses }.find(|address| address.is_ipv4() == local.is_ipv4())
             else {
                 continue;
             };
-            let turn = turn.then(|| (server.username.clone(), server.credential.clone()));
-            let server = IceServer { address, turn };
+            let turn = parsed
+                .turn
+                .then(|| (server.username.clone(), server.credential.clone()));
+            let server = IceServer {
+                address,
+                transport: parsed.transport,
+                host: parsed.host,
+                turn,
+            };
             if !resolved.contains(&server) {
                 resolved.push(server);
             }
@@ -88,6 +130,7 @@ pub(crate) enum TurnEvent {
 pub(crate) struct Turn {
     client: Client,
     server: SocketAddr,
+    transport: Transport,
     local: SocketAddr,
     relayed: Option<SocketAddr>,
     /// Whether to allocate, or only ask for the reflexive address.
@@ -99,6 +142,7 @@ impl Turn {
     pub(crate) fn new(server: &IceServer, local: SocketAddr) -> Option<Self> {
         let (username, password) = server.turn.clone().unwrap_or_default();
         let address = server.address.to_string();
+        let protocol = protocol(server.transport);
         let config = ClientConfig {
             stun_serv_addr: address.clone(),
             turn_serv_addr: if server.turn.is_some() {
@@ -107,7 +151,7 @@ impl Turn {
                 String::new()
             },
             local_addr: local,
-            transport_protocol: TransportProtocol::UDP,
+            transport_protocol: protocol,
             username,
             password,
             ..ClientConfig::default()
@@ -121,6 +165,7 @@ impl Turn {
         Some(Self {
             client,
             server: server.address,
+            transport: server.transport,
             local,
             relayed: None,
             allocate: server.turn.is_some(),
@@ -132,13 +177,21 @@ impl Turn {
         self.server
     }
 
+    pub(crate) fn transport(&self) -> Transport {
+        self.transport
+    }
+
     pub(crate) fn relayed(&self) -> Option<SocketAddr> {
         self.relayed
     }
 
-    /// Asks for the reflexive address and, from a TURN server, an allocation.
+    /// Asks for the reflexive address over UDP and, from a TURN server, an
+    /// allocation. What a server sees over TCP isn't an address UDP comes
+    /// from.
     pub(crate) fn start(&mut self, now: Instant) {
-        if let Err(error) = self.client.send_binding_request(now) {
+        if self.transport == Transport::Udp
+            && let Err(error) = self.client.send_binding_request(now)
+        {
             debug!(%error, "STUN binding request failed");
         }
         if self.allocate
@@ -148,7 +201,7 @@ impl Turn {
         }
     }
 
-    /// Takes a datagram from the server.
+    /// Takes a datagram, or a message read from the stream, from the server.
     pub(crate) fn receive(&mut self, now: Instant, data: &[u8]) {
         let message = TransportMessage {
             now,
@@ -189,7 +242,7 @@ impl Turn {
         self.collect();
     }
 
-    /// The next datagram to send to the server.
+    /// The next datagram or message to send to the server.
     pub(crate) fn transmit(&mut self) -> Option<(SocketAddr, BytesMut)> {
         self.client
             .poll_write()
@@ -204,7 +257,7 @@ impl Turn {
         TransportContext {
             local_addr: self.local,
             peer_addr: self.server,
-            transport_protocol: TransportProtocol::UDP,
+            transport_protocol: protocol(self.transport),
             ecn: None,
         }
     }
@@ -235,25 +288,58 @@ impl Turn {
     }
 }
 
+fn protocol(transport: Transport) -> TransportProtocol {
+    match transport {
+        Transport::Udp => TransportProtocol::UDP,
+        Transport::Tcp | Transport::Tls => TransportProtocol::TCP,
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::parse_url;
+    use super::{Transport, Url, parse_url};
+
+    fn url(host: &str, port: u16, transport: Transport, turn: bool) -> Option<Url> {
+        Some(Url {
+            host: host.to_owned(),
+            port,
+            transport,
+            turn,
+        })
+    }
 
     #[test]
     fn reads_livekit_ice_urls() {
         assert_eq!(
             parse_url("turn:turn.example.com:3478?transport=udp"),
-            Some(("turn.example.com:3478".to_owned(), true))
+            url("turn.example.com", 3478, Transport::Udp, true)
         );
         assert_eq!(
             parse_url("stun:127.0.0.1:3478"),
-            Some(("127.0.0.1:3478".to_owned(), false))
+            url("127.0.0.1", 3478, Transport::Udp, false)
         );
         assert_eq!(
             parse_url("stun:stun.example.com"),
-            Some(("stun.example.com:3478".to_owned(), false))
+            url("stun.example.com", 3478, Transport::Udp, false)
         );
-        assert_eq!(parse_url("turn:turn.example.com:443?transport=tcp"), None);
-        assert_eq!(parse_url("turns:turn.example.com:5349?transport=tcp"), None);
+        assert_eq!(
+            parse_url("turn:turn.example.com:443?transport=tcp"),
+            url("turn.example.com", 443, Transport::Tcp, true)
+        );
+        // LiveKit's own TURN over TLS, as its join response names it.
+        assert_eq!(
+            parse_url("turns:turn.example.com:443?transport=tcp"),
+            url("turn.example.com", 443, Transport::Tls, true)
+        );
+        assert_eq!(
+            parse_url("turns:turn.example.com"),
+            url("turn.example.com", 5349, Transport::Tls, true)
+        );
+        assert_eq!(
+            parse_url("turn:[::1]:3479"),
+            url("::1", 3479, Transport::Udp, true)
+        );
+        assert_eq!(parse_url("turns:turn.example.com?transport=udp"), None);
+        assert_eq!(parse_url("http://example.com"), None);
     }
 }

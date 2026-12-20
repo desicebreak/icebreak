@@ -79,10 +79,17 @@ wait for them:
   server (`signal.rs`), preferring IPv4;
 - **server-reflexive**: the address a STUN Binding to each server in the join
   response reports, from that socket;
-- **relayed**: an allocation on each TURN server in the join response (UDP
-  only), over that socket. webrtc-rs's sans-I/O `rtc-turn` speaks TURN
-  beside str0m, which has no client: Send indications, then ChannelData once
-  a channel is bound, with permissions asked for as ICE first checks a peer;
+- **relayed**: an allocation on each TURN server in the join response, over
+  that socket for `turn:` URLs, or over TCP (`?transport=tcp`) or TLS
+  (`turns:`) to the server for networks that block UDP (`turn_link.rs`).
+  The relay beyond the server is UDP either way, so the candidate is too.
+  On a stream, STUN messages and ChannelData go back to back, each read by
+  the length in its header, ChannelData padded to four bytes. TLS checks
+  the server's certificate against the URL's host with what the system
+  trusts (rustls' platform verifier, as Discord's WebSockets do). webrtc-rs's
+  sans-I/O `rtc-turn` speaks TURN beside str0m, which has no client: Send
+  indications, then ChannelData once a channel is bound, with permissions
+  asked for as ICE first checks a peer;
 - **ICE over TCP**: an active TCP candidate (RFC 6544). When ICE checks one of
   the server's passive TCP candidates, the peer opens a connection to it and
   frames each packet with its length (RFC 4571). LiveKit's TCP mux files a
@@ -261,8 +268,7 @@ streams report that this engine has no video yet.
 - **Video**: the hardware layer above, H264 simulcast (three layers, one
   encode each), dynacast, `UpdateTrackSettings` from constraints, and
   keyframe requests both ways.
-- **Connectivity**: host candidates on one interface; no TURN over TCP or
-  TLS (`turns:`).
+- **Connectivity**: host candidates on one interface; TURN over DTLS.
 - **Single peer connection mode**, which saves the second ICE and DTLS
   handshake and about a second of joining.
 - **Stats**: only packets received per track.
@@ -271,24 +277,38 @@ streams report that this engine has no video yet.
 ## Tests
 
 The live tests need the local stack (`scripts/test-stack up`), and the TURN
-one a TURN server that relays to loopback peers. LiveKit's own TURN server
-doesn't relay to the SFU inside the stack's container, for libwebrtc either,
-so the test uses coturn on the host:
+ones a TURN server that relays to loopback peers, over UDP, TCP and TLS.
+LiveKit's own TURN server doesn't relay to the SFU inside the stack's
+container, for libwebrtc either, so the tests use coturn in a container on
+the host's network, with a certificate for `localhost` from a throwaway
+authority that `SSL_CERT_FILE` names for the TLS test:
 
 ```sh
-nix shell nixpkgs#coturn --command turnserver -n --listening-ip=127.0.0.1 \
-  --listening-port=3479 --relay-ip=127.0.0.1 --allow-loopback-peers \
-  --lt-cred-mech --user=icebreak:icebreak --realm=icebreak --no-tls --no-dtls \
-  --min-port=50200 --max-port=50250 --no-cli
+dir=$(mktemp -d) && cd "$dir"
+openssl req -x509 -newkey rsa:2048 -nodes -days 2 -keyout ca.key -out ca.crt \
+  -subj /CN=icebreak-test-ca -addext basicConstraints=critical,CA:TRUE \
+  -addext keyUsage=critical,keyCertSign
+openssl req -newkey rsa:2048 -nodes -keyout server.key -out server.csr -subj /CN=localhost
+printf 'subjectAltName=DNS:localhost\nextendedKeyUsage=serverAuth\n' > ext
+openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
+  -days 2 -out server.crt -extfile ext && chmod 644 server.key
+podman run -d --rm --name icebreak-test-coturn --network host -v "$dir:/certs:ro" \
+  docker.io/coturn/coturn@sha256:a00afb5b4890de4df22bbe70379c6b316685dffee297d53cac1271dcb91fab93 \
+  -n --listening-ip=127.0.0.1 --listening-port=3479 --tls-listening-port=5349 \
+  --relay-ip=127.0.0.1 --allow-loopback-peers --lt-cred-mech \
+  --user=icebreak:icebreak --realm=icebreak --cert=/certs/server.crt \
+  --pkey=/certs/server.key --no-dtls --min-port=50200 --max-port=50250 --no-cli
+export SSL_CERT_FILE="$dir/ca.crt"
+# Afterwards: podman stop icebreak-test-coturn; rm -r "$dir"
 ```
 
 ```sh
 # The engine and the libwebrtc path (the `livekit` crate) in one room:
 # each sends a tone and must hear the other's: in the clear, encrypted under
-# a shared key, over ICE-TCP alone, through TURN alone, and again after the
-# engine's signal connection dropped and the session resumed, over UDP and
-# over ICE-TCP, and after its publisher broke too, so it joined again
-# (encrypted).
+# a shared key, over ICE-TCP alone, through TURN alone over UDP, TCP and
+# TLS, and again after the engine's signal connection dropped and the
+# session resumed, over UDP and over ICE-TCP, and after its publisher broke
+# too, so it joined again (encrypted).
 cargo test --profile fast -p icebreak-livekit --test live_libwebrtc -- --ignored --nocapture
 # Two disposable Matrix accounts through RustLiveKitTransport, with SFU tokens
 # from the authorisation service and media under per-participant keys; and

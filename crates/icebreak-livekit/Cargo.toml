@@ -38,6 +38,10 @@ livekit-protocol = "=0.7.9"
 # aws-lc-rs, which rustls links here already, for its HMAC and MD5.
 rtc-shared = { version = "0.21.4", default-features = false }
 rtc-turn = { version = "0.21.4", default-features = false, features = ["crypto-aws-lc-rs"] }
+# TURN over TLS (`turns:`), trusting what the system trusts, as Discord's
+# WebSockets do; all three are in the tree already.
+rustls.workspace = true
+rustls-platform-verifier = "0.7"
 sansio = "1"
 serde.workspace = true
 serde_json.workspace = true
@@ -45,6 +49,7 @@ sha2.workspace = true
 str0m = { version = "0.26", default-features = false, features = ["rust-crypto"] }
 thiserror = "2"
 tokio = { workspace = true, features = ["macros"] }
+tokio-rustls = { version = "0.26", default-features = false }
 tracing.workspace = true
 uuid.workspace = true
 

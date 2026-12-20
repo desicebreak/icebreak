@@ -15,9 +15,12 @@
 //! signal connection mid-call, over UDP and over ICE-TCP, and both must
 //! hear each other again once the session resumed; another also breaks its
 //! publisher's connection beyond an ICE restart, so resuming fails and the
-//! Rust side joins the room again and publishes anew. The TURN test needs a TURN server
-//! with loopback peers allowed (`ICEBREAK_TURN_URL`, `_USER`, `_PASSWORD`);
-//! docs/matrix/rust-webrtc.md gives a coturn command.
+//! Rust side joins the room again and publishes anew. The TURN tests need a
+//! TURN server with loopback peers allowed, reached over UDP, TCP and TLS
+//! (`ICEBREAK_TURN_URL`, `_TCP_URL`, `ICEBREAK_TURNS_URL`, and
+//! `ICEBREAK_TURN_USER`, `_PASSWORD`), and for TLS `SSL_CERT_FILE` naming
+//! the certificate authority that signed its certificate;
+//! docs/matrix/rust-webrtc.md gives a coturn container.
 //! `ICEBREAK_LIVEKIT_URL`, `_KEY` and `_SECRET` point it at another server.
 
 use std::sync::Arc;
@@ -194,18 +197,63 @@ async fn rust_engine_resumes_over_ice_tcp() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "needs a LiveKit server and a TURN server: docs/matrix/rust-webrtc.md"]
 async fn rust_engine_and_libwebrtc_hear_each_other_through_turn() {
-    let relay_only = Connectivity {
-        udp: false,
-        tcp: false,
-        relay: true,
-    };
     Call {
         name: "turn",
-        connectivity: relay_only,
+        connectivity: RELAY_ONLY,
         ..Call::default()
     }
     .run()
     .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs a LiveKit server and a TURN server: docs/matrix/rust-webrtc.md"]
+async fn rust_engine_and_libwebrtc_hear_each_other_through_turn_over_tcp() {
+    Call {
+        name: "turn-tcp",
+        connectivity: RELAY_ONLY,
+        turn: Relay::Tcp,
+        ..Call::default()
+    }
+    .run()
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs a LiveKit server and a TURN server over TLS: docs/matrix/rust-webrtc.md"]
+async fn rust_engine_and_libwebrtc_hear_each_other_through_turn_over_tls() {
+    Call {
+        name: "turn-tls",
+        connectivity: RELAY_ONLY,
+        turn: Relay::Tls,
+        ..Call::default()
+    }
+    .run()
+    .await;
+}
+
+const RELAY_ONLY: Connectivity = Connectivity {
+    udp: false,
+    tcp: false,
+    relay: true,
+};
+
+/// How the Rust side reaches the TURN server when it's limited to relays.
+#[derive(Clone, Copy)]
+enum Relay {
+    Udp,
+    Tcp,
+    Tls,
+}
+
+impl Relay {
+    fn url(self) -> String {
+        match self {
+            Self::Udp => setting("ICEBREAK_TURN_URL", "turn:127.0.0.1:3479?transport=udp"),
+            Self::Tcp => setting("ICEBREAK_TURN_TCP_URL", "turn:127.0.0.1:3479?transport=tcp"),
+            Self::Tls => setting("ICEBREAK_TURNS_URL", "turns:localhost:5349?transport=tcp"),
+        }
+    }
 }
 
 /// One call between the two sides.
@@ -213,6 +261,7 @@ struct Call {
     name: &'static str,
     encrypted: bool,
     connectivity: Connectivity,
+    turn: Relay,
     /// What breaks on the Rust side once both hear each other; both
     /// listen again after it recovered.
     fault: Option<Fault>,
@@ -233,6 +282,7 @@ impl Default for Call {
             name: "clear",
             encrypted: false,
             connectivity: Connectivity::default(),
+            turn: Relay::Udp,
             fault: None,
         }
     }
@@ -259,6 +309,7 @@ async fn hear_each_other(call: Call) {
         name,
         encrypted,
         connectivity,
+        turn,
         fault,
     } = call;
     let _ = tracing_subscriber::fmt()
@@ -290,10 +341,7 @@ async fn hear_each_other(call: Call) {
         Arc::new(keys)
     });
     let turn = IceServer {
-        urls: vec![setting(
-            "ICEBREAK_TURN_URL",
-            "turn:127.0.0.1:3479?transport=udp",
-        )],
+        urls: vec![turn.url()],
         username: setting("ICEBREAK_TURN_USER", "icebreak"),
         credential: setting("ICEBREAK_TURN_PASSWORD", "icebreak"),
     };
