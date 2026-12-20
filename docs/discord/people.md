@@ -516,7 +516,7 @@ only then, with
 (`0` for an activity without an application), by the activity's
 `session_id`. Discord answers the activity's metadata, `button_urls` among
 it, or 204 with nothing. The answer is kept per person and activity
-(`crates/icebreak-app-account/src/profiles.rs`): Discord's client keeps it by person
+(`crates/icebreak-app-account/src/profiles/mod.rs`): Discord's client keeps it by person
 (`getActivityMetadata(userId)`) and forgets it on every change of that
 person's presence, so here it's kept with the activity's session and
 application, and another activity of the same person's is asked about
