@@ -100,6 +100,21 @@ gives a frame, it replaces the first. If the dialog is cancelled, the first
 one goes on. The encoder takes the new size on the same connection.
 `ICEBREAK_STREAM_TEST_PATTERN=1` shares moving colour bars instead of a screen.
 
+On Linux, with "Encode streams with the GPU" on, a screen the portal picks
+is shared on the GPU the window draws on, where its VA-API driver encodes
+H264 (`stream_worker::gpu_share`): the worker asks the screen cast portal
+itself (ashpd), takes the pictures from PipeWire as DMA-BUFs, and converts,
+scales and encodes them on that GPU, with no picture on the CPU; see
+[video on the GPU](../client/video.md#capturing-the-screen-on-linux). The
+window previews the same buffers, sent to it over the socket it hands the
+worker, as a watched stream's are; Discord's preview is the one picture
+read back, scaled down on the GPU first, every five minutes. It offers
+Discord H264 alone, and resends the newest picture when a viewer asks for a
+keyframe or the screen has been still for a second, since PipeWire sends
+nothing while a screen doesn't change. A switch opens the dialog again on a
+thread of its own while the first screen goes on. A GPU whose driver doesn't
+encode H264, such as NVIDIA's, shares through libwebrtc as above.
+
 A camera can be shared too, such as OBS's virtual camera (v4l2loopback on
 Linux, its DirectShow filter on Windows). The share menu lists the cameras
 [the call's camera](voice.md#camera-video) lists, under CAMERAS, after the

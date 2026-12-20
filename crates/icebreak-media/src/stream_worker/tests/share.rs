@@ -15,6 +15,7 @@ fn live_stream_quality_changes_the_size_of_a_running_test_pattern() {
         hardware: false,
         gpu_effort: Effort::Light,
         enhanced_preview: false,
+        gpu: None,
     };
     let (input, mut feed) = std::io::pipe().unwrap();
     writeln!(feed, "{}", serde_json::to_string(&job).unwrap()).unwrap();
@@ -89,6 +90,7 @@ fn shares_a_camera_until_stopped() {
         hardware: false,
         gpu_effort: Effort::Light,
         enhanced_preview: false,
+        gpu: None,
     };
     let (input, mut feed) = std::io::pipe().unwrap();
     writeln!(feed, "{}", serde_json::to_string(&job).unwrap()).unwrap();
@@ -308,6 +310,7 @@ fn shares_a_listed_screen_and_window() {
             hardware: false,
             gpu_effort: Effort::Light,
             enhanced_preview: false,
+            gpu: None,
         };
         let (input, mut feed) = std::io::pipe().unwrap();
         writeln!(feed, "{}", serde_json::to_string(&job).unwrap()).unwrap();
@@ -369,6 +372,7 @@ fn shares_a_listed_screen_and_window() {
         hardware: false,
         gpu_effort: Effort::Light,
         enhanced_preview: false,
+        gpu: None,
     };
     let (input, mut feed) = std::io::pipe().unwrap();
     writeln!(feed, "{}", serde_json::to_string(&job).unwrap()).unwrap();
@@ -408,6 +412,7 @@ fn shares_a_listed_screen_and_window() {
         hardware: false,
         gpu_effort: Effort::Light,
         enhanced_preview: false,
+        gpu: None,
     };
     let mut reports = Vec::new();
     let input = format!("{}\n", serde_json::to_string(&gone).unwrap());

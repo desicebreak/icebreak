@@ -2,95 +2,14 @@
 //! picture in four colours, exported by VA-API as a compositor would share
 //! it, converted, scaled and encoded, then decoded again on the same GPU.
 
-use std::sync::Arc;
-
-use cros_codecs::libva::{self, Image, UsageHint};
+use cros_codecs::libva::Image;
 
 use super::*;
 use crate::{
     GpuFrame, HwEncoder,
     frame::{DRM_FORMAT_XRGB8888, DmabufFrame, Hold},
+    linux::test_screen::{self, HEIGHT, QUARTERS, WIDTH, YUV, quarter},
 };
-
-pub(super) const WIDTH: u32 = 320;
-pub(super) const HEIGHT: u32 = 180;
-
-/// The picture's quarters, clockwise from the top left, as B, G, R.
-const QUARTERS: [[u8; 3]; 4] = [[0, 0, 255], [0, 255, 0], [255, 0, 0], [255, 255, 255]];
-
-/// Their Y, U and V in BT.709 of video's range.
-const YUV: [[u8; 3]; 4] = [
-    [63, 102, 240],
-    [173, 42, 26],
-    [32, 240, 118],
-    [235, 128, 128],
-];
-
-/// Which quarter `x`, `y` of a `width` by `height` picture is in.
-fn quarter(x: u32, y: u32, width: u32, height: u32) -> usize {
-    match (x < width / 2, y < height / 2) {
-        (true, true) => 0,
-        (false, true) => 1,
-        (false, false) => 2,
-        (true, false) => 3,
-    }
-}
-
-/// A BGRx picture in four colours, in a surface VA-API made and exported as
-/// a DMA-BUF of one plane.
-pub(super) fn captured(
-    display: &Rc<Display>,
-) -> (libva::Surface<()>, Arc<crate::frame::DmabufBuffer>) {
-    let surface = display
-        .create_surfaces(
-            libva::VA_RT_FORMAT_RGB32,
-            Some(libva::VA_FOURCC_BGRX),
-            WIDTH,
-            HEIGHT,
-            Some(UsageHint::USAGE_HINT_EXPORT | UsageHint::USAGE_HINT_VPP_READ),
-            vec![()],
-        )
-        .unwrap()
-        .pop()
-        .unwrap();
-    let format = display
-        .query_image_formats()
-        .unwrap()
-        .into_iter()
-        .find(|format| format.fourcc == libva::VA_FOURCC_BGRX)
-        .unwrap();
-    {
-        let mut image =
-            Image::create_from(&surface, format, (WIDTH, HEIGHT), (WIDTH, HEIGHT)).unwrap();
-        let (pitch, offset) = (image.image().pitches[0], image.image().offsets[0]);
-        let bytes = image.as_mut();
-        for y in 0..HEIGHT {
-            for x in 0..WIDTH {
-                let at = (offset + y * pitch + x * 4) as usize;
-                let [b, g, r] = QUARTERS[quarter(x, y, WIDTH, HEIGHT)];
-                bytes[at..at + 4].copy_from_slice(&[b, g, r, 255]);
-            }
-        }
-    }
-    surface.sync().unwrap();
-    let prime = surface.export_prime().unwrap();
-    let layer = &prime.layers[0];
-    let object = &prime.objects[usize::from(layer.object_index[0])];
-    assert_eq!(layer.drm_format, DRM_FORMAT_XRGB8888);
-    let buffer = crate::frame::DmabufBuffer {
-        id: 1,
-        fourcc: layer.drm_format,
-        modifier: object.drm_format_modifier,
-        width: WIDTH,
-        height: HEIGHT,
-        planes: vec![crate::frame::DmabufPlane {
-            fd: object.fd.try_clone().unwrap(),
-            offset: layer.offset[0],
-            stride: layer.pitch[0],
-        }],
-    };
-    (surface, Arc::new(buffer))
-}
 
 /// The Y, U and V at `x`, `y` of the decoder's picture in buffer `id`.
 fn yuv_at(decoder: &VaapiDecoder, id: u64, x: u32, y: u32) -> [u8; 3] {
@@ -121,7 +40,7 @@ fn encodes(codec: VideoCodec, size: (u32, u32)) {
             continue;
         }
         let display = open(&node).unwrap();
-        let (_source, buffer) = captured(&display);
+        let (_source, buffer) = test_screen::picture(&display);
         let mut encoder = VaapiEncoder::new(&node, codec, size, 30, 2000).unwrap();
         let mut decoder = VaapiDecoder::new(&node, codec, &[]).unwrap();
         let (mut out, mut newest) = (Vec::new(), None);

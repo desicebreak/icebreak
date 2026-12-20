@@ -221,6 +221,16 @@ impl HwEncoder for VaapiEncoder {
 }
 
 impl VaapiEncoder {
+    /// A `size` copy of a captured buffer as RGBA, scaled on the GPU: the
+    /// one picture of a stream read back to the CPU, for Discord's preview.
+    pub fn snapshot(
+        &mut self,
+        buffer: &std::sync::Arc<crate::frame::DmabufBuffer>,
+        size: (u32, u32),
+    ) -> Result<Vec<u8>> {
+        self.convert.snapshot(buffer, size)
+    }
+
     /// Encodes a picture in shared memory, from a compositor that gives no
     /// DMA-BUFs: copied to the GPU once, then as [`HwEncoder::encode`].
     pub fn encode_shared(

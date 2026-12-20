@@ -40,9 +40,9 @@ pub(super) struct Video {
     pub(super) encoder: Option<Encoder>,
     /// Whether this share has had a GPU encoder: x264 after one is a
     /// fallback the voice panel warns about, x264 from the start is not.
-    gpu_used: bool,
+    pub(super) gpu_used: bool,
     /// Whether the voice panel was last told the stream fell back to x264.
-    cpu_fallback: bool,
+    pub(super) cpu_fallback: bool,
     /// Other applications' sound, while sharing a screen.
     pub(super) sound: Option<stream_audio::Capture>,
     /// When the stream last reported how it goes out, and the bytes it had
@@ -59,27 +59,43 @@ impl Video {
         captured: Option<(&'static str, u32, u32)>,
     ) -> Option<StreamStats> {
         let encoder = self.encoder.as_ref()?;
+        let running = (
+            encoder.engine().to_owned(),
+            encoder.codec(),
+            encoder.size(),
+            encoder.bitrate(),
+        );
+        Some(self.stats(fps, captured, running))
+    }
+
+    /// How the stream goes out from an encoder of this engine and codec,
+    /// at this size and bitrate.
+    pub(super) fn stats(
+        &mut self,
+        fps: u32,
+        captured: Option<(&'static str, u32, u32)>,
+        (engine, codec, (width, height), target_kbps): (String, Codec, (u32, u32), u32),
+    ) -> StreamStats {
         let sent = self.sender.sent();
         let (since, before) = self.measured;
         let bits = sent.video_bytes.saturating_sub(before) * 8;
         let milliseconds = since.elapsed().as_millis().max(1) as u64;
         self.measured = (Instant::now(), sent.video_bytes);
-        let (width, height) = encoder.size();
-        Some(StreamStats {
-            engine: encoder.engine().to_owned(),
-            codec: encoder.codec().name().to_owned(),
+        StreamStats {
+            engine,
+            codec: codec.name().to_owned(),
             captured: captured.map_or_else(String::new, |(what, width, height)| {
                 format!("{width}×{height} {what}")
             }),
             width,
             height,
             fps,
-            target_kbps: encoder.bitrate(),
+            target_kbps,
             sent_kbps: (bits / milliseconds) as u32,
             keyframe_requests: sent.keyframe_requests,
             packets: sent.video_packets,
             resent: sent.resent,
-        })
+        }
     }
 }
 
@@ -99,6 +115,19 @@ pub(super) fn log_encoder(encoder: &Encoder) {
 }
 
 impl Sink {
+    /// Other applications' sound for `sender`'s stream, as the share asks.
+    pub(super) fn stream_sound(&mut self, sender: &StreamSender) -> Option<stream_audio::Capture> {
+        if self.sound == StreamAudio::Off {
+            return None;
+        }
+        stream_audio::Capture::start(sender.sound(), self.sound.clone())
+            .inspect_err(|error| {
+                self.audio_error = Some(format!("Could not share stream audio: {error:#}"));
+                tracing::warn!(error = format!("{error:#}"), "sharing without sound");
+            })
+            .ok()
+    }
+
     /// Standard previews need at most 30 frames a second, even on 60 fps streams.
     pub(super) fn local_preview_due(&mut self, now: Instant) -> bool {
         if self.writer.preview_paused() || self.writer.unseen() {
@@ -161,16 +190,7 @@ impl Sink {
             }
             let (offers, encoder) = self.offers(width, height)?;
             let sender = StreamSender::start(server, width, height, self.fps, offers)?;
-            let sound = if self.sound != StreamAudio::Off {
-                stream_audio::Capture::start(sender.sound(), self.sound.clone())
-                    .inspect_err(|error| {
-                        self.audio_error = Some(format!("Could not share stream audio: {error:#}"));
-                        tracing::warn!(error = format!("{error:#}"), "sharing without sound");
-                    })
-                    .ok()
-            } else {
-                None
-            };
+            let sound = self.stream_sound(&sender);
             let gpu_used =
                 encoder.hardware() || self.video.as_ref().is_some_and(|video| video.gpu_used);
             self.video = Some(Video {

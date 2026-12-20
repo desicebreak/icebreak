@@ -51,6 +51,8 @@ use crate::{
 };
 
 mod capture;
+#[cfg(target_os = "linux")]
+mod gpu_share;
 mod serve;
 mod sink;
 mod types;

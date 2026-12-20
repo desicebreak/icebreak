@@ -5,6 +5,8 @@ pub mod channel;
 pub mod nodes;
 #[cfg(feature = "screencast")]
 pub mod screencast;
+#[cfg(all(any(test, feature = "fixtures"), feature = "vaapi"))]
+pub mod test_screen;
 #[cfg(feature = "vaapi")]
 pub mod vaapi;
 

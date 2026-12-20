@@ -17,7 +17,7 @@ doctest = false
 [features]
 # Go Live's codecs, the video player and the stream worker, and Discord's
 # Lottie stickers.
-discord = ["icebreak-audio/discord", "icebreak-model/discord", "dep:icebreak-discord", "dep:base64", "dep:x264-src", "dep:ffmpeg-src", "dep:thorvg-sys", "icebreak-media-hw/vaapi"]
+discord = ["icebreak-audio/discord", "icebreak-model/discord", "dep:icebreak-discord", "dep:base64", "dep:x264-src", "dep:ffmpeg-src", "dep:thorvg-sys", "icebreak-media-hw/vaapi", "icebreak-media-hw/screencast"]
 # The decoders Matrix's pictures use.
 matrix = []
 
@@ -79,3 +79,7 @@ windows = { version = "0.62", features = [
 tracing-subscriber = { workspace = true, features = ["env-filter"] }
 # Animated PNGs to read frame timings from, the version the image crate uses.
 png = "0.18"
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+# The test screen a GPU share captures, through PipeWire.
+icebreak-media-hw = { path = "../icebreak-media-hw", features = ["fixtures"] }

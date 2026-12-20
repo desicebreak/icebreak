@@ -46,6 +46,10 @@ impl Worker {
         let frames = Frames::create(preview_width, preview_height)?;
         frames.set_preview_paused(true);
         let hardware = HARDWARE.load(Ordering::Relaxed);
+        // The window's GPU captures and encodes a screen where it can, and
+        // the window previews the same pictures.
+        let display = icebreak_media_hw::display::get().filter(|display| hardware && display.gpu);
+        let gpu = window_gpu(display, &frames)?;
         // The menu shows the checkbox of the encoding Settings chose, so
         // x264 standing in for a GPU without an encoder follows the GPU's.
         let high_quality = if hardware {
@@ -73,8 +77,9 @@ impl Worker {
                 Effort::Light
             },
             enhanced_preview,
+            gpu: gpu.as_ref().map(|(target, _)| target.clone()),
         };
-        let (worker, reports) = Self::start(&job)?;
+        let (worker, reports) = Self::start_with(&job, |command| hand_gpu(command, gpu))?;
         Ok((worker, frames, reports))
     }
 
@@ -108,22 +113,7 @@ impl Worker {
         // A window that said it draws on the CPU shows no video; one that
         // hasn't said, as in tests, gets the CPU's pictures.
         let sound_only = cfg!(target_os = "linux") && display.as_ref().is_some_and(|d| !d.gpu);
-        #[cfg(target_os = "linux")]
-        let gpu = display
-            .filter(|_| !sound_only)
-            .and_then(|display| Some((display.render_node?, display.formats)))
-            .map(|(node, importable)| -> Result<_> {
-                let (receiver, worker_end) = icebreak_media_hw::linux::channel::pair()?;
-                frames.set_gpu(receiver);
-                let target = GpuTarget {
-                    node: node.into(),
-                    importable,
-                };
-                Ok((target, worker_end))
-            })
-            .transpose()?;
-        #[cfg(not(target_os = "linux"))]
-        let gpu = None::<(GpuTarget, ())>;
+        let gpu = window_gpu(display.filter(|_| !sound_only), &frames)?;
         let job = Job::Watch {
             server: server.clone(),
             frames: frames.path().context("the video frames file has no name")?,
@@ -135,20 +125,7 @@ impl Worker {
             gpu: gpu.as_ref().map(|(target, _)| target.clone()),
             sound_only,
         };
-        let (worker, reports) = Self::start_with(&job, |command| {
-            #[cfg(target_os = "linux")]
-            if let Some((target, worker_end)) = gpu {
-                let node = icebreak_media_hw::linux::RenderNode::at(target.node);
-                // libva picks its driver by this, which a host may set for
-                // another GPU.
-                if let Some(driver) = node.va_driver() {
-                    command.env("LIBVA_DRIVER_NAME", driver);
-                }
-                icebreak_media_hw::linux::channel::hand_to_child(command, worker_end);
-            }
-            #[cfg(not(target_os = "linux"))]
-            let _ = (command, gpu);
-        })?;
+        let (worker, reports) = Self::start_with(&job, |command| hand_gpu(command, gpu))?;
         Ok((worker, frames, reports))
     }
 
@@ -467,3 +444,50 @@ impl Drop for Worker {
         let _ = child.wait();
     }
 }
+
+/// The window's GPU, for a worker to decode or encode on, and the end of
+/// the socket the worker sends the window its pictures over; none where
+/// the window hasn't named its GPU, and off Linux.
+#[cfg(target_os = "linux")]
+fn window_gpu(
+    display: Option<icebreak_media_hw::display::Display>,
+    frames: &Frames,
+) -> Result<Option<(GpuTarget, std::os::fd::OwnedFd)>> {
+    display
+        .and_then(|display| Some((display.render_node?, display.formats)))
+        .map(|(node, importable)| {
+            let (receiver, worker_end) = icebreak_media_hw::linux::channel::pair()?;
+            frames.set_gpu(receiver);
+            let target = GpuTarget {
+                node: node.into(),
+                importable,
+            };
+            Ok((target, worker_end))
+        })
+        .transpose()
+}
+
+#[cfg(not(target_os = "linux"))]
+fn window_gpu(
+    _: Option<icebreak_media_hw::display::Display>,
+    _: &Frames,
+) -> Result<Option<(GpuTarget, ())>> {
+    Ok(None)
+}
+
+/// Hands the worker the window's GPU [`window_gpu`] found: names its libva
+/// driver, which a host may set for another GPU, and gives it its end of
+/// the socket.
+#[cfg(target_os = "linux")]
+fn hand_gpu(command: &mut Command, gpu: Option<(GpuTarget, std::os::fd::OwnedFd)>) {
+    if let Some((target, worker_end)) = gpu {
+        let node = icebreak_media_hw::linux::RenderNode::at(target.node);
+        if let Some(driver) = node.va_driver() {
+            command.env("LIBVA_DRIVER_NAME", driver);
+        }
+        icebreak_media_hw::linux::channel::hand_to_child(command, worker_end);
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn hand_gpu(_: &mut Command, _: Option<(GpuTarget, ())>) {}

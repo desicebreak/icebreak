@@ -25,6 +25,11 @@ pub enum Job {
         gpu_effort: Effort,
         #[serde(default)]
         enhanced_preview: bool,
+        /// The GPU the window draws on, which captures and encodes a screen
+        /// the portal picks where it encodes H264, and the window previews
+        /// its pictures over the socket it handed the worker.
+        #[serde(default)]
+        gpu: Option<GpuTarget>,
     },
     /// Receives and decodes the stream at `server`, writing pictures that
     /// fit `width` by `height` to the frames file at `frames`.

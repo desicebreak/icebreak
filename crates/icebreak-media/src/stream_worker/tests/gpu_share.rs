@@ -1,0 +1,127 @@
+//! Sharing on the GPU, with the test screen's PipeWire source in place of
+//! the portal: the share reports the screen's size, and the window gets its
+//! DMA-BUF to preview. Passes without testing where no GPU encodes H264
+//! through VA-API or no PipeWire runs.
+
+use icebreak_media_hw::{
+    Direction, VideoCodec,
+    frame::DRM_FORMAT_XRGB8888,
+    linux::{
+        FrameSender, channel, render_nodes,
+        screencast::{Offer, Stream},
+        test_screen::{self, HEIGHT, Producer, WIDTH},
+        vaapi,
+    },
+};
+
+use std::sync::mpsc as channel_sender;
+
+use super::*;
+use crate::stream_worker::gpu_share::{Casting, GpuShare, load_pipewire};
+
+/// A share's sink with nothing to send to yet, its preview in the frames
+/// file at `frames`.
+fn sink(frames: &std::path::Path) -> (Sink, channel_sender::Sender<Control>) {
+    let (controls, received) = channel_sender::channel();
+    let sink = Sink {
+        writer: Writer::open(frames).unwrap(),
+        controls: received,
+        server: None,
+        sound: StreamAudio::Off,
+        audio_error: None,
+        video: None,
+        bounds: (1920, 1080),
+        fps: 30,
+        effort: Effort::Light,
+        hardware: Some(Effort::Light),
+        enhanced_preview: false,
+        next_local_preview: None,
+        preview_scratch: Vec::new(),
+        started: Instant::now(),
+        streaming: false,
+        preview_due: None,
+        thumbnail: None,
+        lost: None,
+        captured: None,
+    };
+    (sink, controls)
+}
+
+#[test]
+fn shares_the_test_screen_on_the_gpu_and_previews_it() {
+    let named = std::env::var("LIBVA_DRIVER_NAME").ok();
+    let Some(node) = render_nodes().into_iter().find(|node| {
+        named
+            .as_deref()
+            .is_none_or(|named| node.va_driver() == Some(named))
+            && vaapi::probe(node, &[])
+                .is_ok_and(|found| found.has(VideoCodec::H264, Direction::Encode))
+    }) else {
+        eprintln!("no GPU encodes H264 through VA-API: GPU share not tested");
+        return;
+    };
+    if !test_screen::pipewire_runs() {
+        eprintln!("no PipeWire daemon: GPU share not tested");
+        return;
+    }
+    icebreak_media_hw::linux::screencast::set_loader(load_pipewire);
+    let frames = Frames::create(PREVIEW_WIDTH, PREVIEW_HEIGHT).unwrap();
+    let (window, worker_end) = channel::pair().unwrap();
+    let stop = Arc::new(AtomicBool::new(false));
+    let (reports, reported) = channel_sender::channel();
+    let sharing = std::thread::spawn({
+        let (stop, path) = (stop.clone(), frames.path().unwrap());
+        move || {
+            let display = vaapi::open(&node).unwrap();
+            let (_surface, buffer) = test_screen::picture(&display);
+            let modifier = buffer.modifier;
+            let producer = Producer::start(buffer).unwrap();
+            let offer = Offer {
+                formats: vaapi::capture_formats(&display),
+            };
+            let casting = Casting {
+                capture: Stream::connect(None, producer.node, offer.clone()).unwrap(),
+                _portal: None,
+                offer,
+            };
+            let (sink, _controls) = sink(&path);
+            let preview = (
+                FrameSender::new(worker_end),
+                vec![(DRM_FORMAT_XRGB8888, modifier)],
+            );
+            GpuShare::new(node, sink, Some(preview)).run(casting, true, &stop, &mut |report| {
+                let _ = reports.send(report);
+            })
+        }
+    });
+    let wait = Duration::from_secs(5);
+    assert_eq!(
+        reported.recv_timeout(wait).unwrap(),
+        Report::Sharing {
+            width: WIDTH,
+            height: HEIGHT
+        }
+    );
+    assert_eq!(
+        reported.recv_timeout(wait).unwrap(),
+        Report::SourceSize {
+            width: WIDTH,
+            height: HEIGHT
+        }
+    );
+    let deadline = Instant::now() + wait;
+    let shown = loop {
+        if let Some(frame) = window.take().unwrap() {
+            break frame;
+        }
+        assert!(Instant::now() < deadline, "the window got no preview");
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    assert_eq!(
+        (shown.buffer.fourcc, shown.buffer.width, shown.buffer.height),
+        (DRM_FORMAT_XRGB8888, WIDTH, HEIGHT)
+    );
+    drop(shown);
+    stop.store(true, Ordering::Relaxed);
+    sharing.join().unwrap().unwrap();
+}

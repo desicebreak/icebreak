@@ -4249,6 +4249,7 @@ dependencies = [
  "icebreak-discord-api",
  "icebreak-discord-proto",
  "icebreak-discord-voice-net",
+ "icebreak-media-hw",
  "reqwest 0.13.5",
  "serde_json",
  "tempfile",

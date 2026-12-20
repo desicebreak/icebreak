@@ -6,7 +6,7 @@ use std::{rc::Rc, sync::Arc, sync::Weak};
 
 use anyhow::{Context as _, Result};
 use cros_codecs::libva::{
-    self, BufferType, COLOUR_STANDARD_BT709, COLOUR_STANDARD_SRGB, Colour, Context, Display, Image,
+    self, BufferType, COLOUR_STANDARD_BT601, COLOUR_STANDARD_SRGB, Colour, Context, Display, Image,
     Picture, ProcPipelineParameterBuffer, Rectangle, Surface, UsageHint, VAEntrypoint, VAProfile,
     VASurfaceID,
 };
@@ -22,6 +22,20 @@ pub struct Shared<'a> {
     pub stride: u32,
     pub bytes: &'a [u8],
 }
+
+/// What a screen is in: sRGB of the full range.
+const SRGB: Colour = Colour {
+    standard: COLOUR_STANDARD_SRGB,
+    full_range: true,
+};
+
+/// What the encoder takes: BT.601 of video's range, which a viewer takes a
+/// stream that doesn't say to be, as Discord's client does and libyuv
+/// converts captures to for x264.
+const VIDEO: Colour = Colour {
+    standard: COLOUR_STANDARD_BT601,
+    full_range: false,
+};
 
 /// How many captured buffers stay imported: a capture cycles a few.
 const IMPORTED: usize = 8;
@@ -83,7 +97,7 @@ impl Converter {
     }
 
     /// Draws all of `buffer` into the top left `size` of `target`, as
-    /// BT.709 NV12 of video's range, and waits until it's there.
+    /// BT.601 NV12 of video's range, and waits until it's there.
     pub fn convert(
         &mut self,
         buffer: &Arc<DmabufBuffer>,
@@ -92,7 +106,7 @@ impl Converter {
     ) -> Result<()> {
         let source = self.source(buffer)?;
         let source = self.imported[source].1.id();
-        self.process(source, target, size)
+        self.process(source, target, size, VIDEO)
     }
 
     /// Copies a picture in shared memory, `stride` bytes a row, to the GPU,
@@ -151,7 +165,45 @@ impl Converter {
             }
         }
         let source = surface.id();
-        self.process(source, target, size)
+        self.process(source, target, size, VIDEO)
+    }
+
+    /// A small copy of `buffer`, scaled to `size` on the GPU and read back
+    /// as RGBA: Discord's preview of the stream, once every five minutes.
+    pub fn snapshot(&mut self, buffer: &Arc<DmabufBuffer>, size: (u32, u32)) -> Result<Vec<u8>> {
+        let source = self.source(buffer)?;
+        let source = self.imported[source].1.id();
+        let target = self
+            .display
+            .create_surfaces(
+                libva::VA_RT_FORMAT_RGB32,
+                Some(libva::VA_FOURCC_BGRX),
+                size.0,
+                size.1,
+                Some(UsageHint::USAGE_HINT_VPP_WRITE),
+                vec![()],
+            )
+            .context("VA-API made no surface for the preview")?
+            .pop()
+            .context("VA-API made no surface for the preview")?;
+        self.process(source, &target, size, SRGB)?;
+        let format = self
+            .display
+            .query_image_formats()?
+            .into_iter()
+            .find(|format| format.fourcc == libva::VA_FOURCC_BGRX)
+            .context("VA-API reads back no BGRx")?;
+        let image = Image::create_from(&target, format, size, size)?;
+        let (pitch, offset) = (image.image().pitches[0], image.image().offsets[0]);
+        let bytes = image.as_ref();
+        let mut rgba = Vec::with_capacity(size.0 as usize * size.1 as usize * 4);
+        for y in 0..size.1 {
+            let at = (offset + y * pitch) as usize;
+            for [b, g, r, _] in bytes[at..at + size.0 as usize * 4].as_chunks::<4>().0 {
+                rgba.extend_from_slice(&[*r, *g, *b, 255]);
+            }
+        }
+        Ok(rgba)
     }
 
     fn process(
@@ -159,24 +211,19 @@ impl Converter {
         source: VASurfaceID,
         target: &Surface<()>,
         size: (u32, u32),
+        output: Colour,
     ) -> Result<()> {
         let params = ProcPipelineParameterBuffer::new(
             source,
             None,
-            Colour {
-                standard: COLOUR_STANDARD_SRGB,
-                full_range: true,
-            },
+            SRGB,
             Some(Rectangle {
                 x: 0,
                 y: 0,
                 width: u16::try_from(size.0)?,
                 height: u16::try_from(size.1)?,
             }),
-            Colour {
-                standard: COLOUR_STANDARD_BT709,
-                full_range: false,
-            },
+            output,
         );
         self.pictures += 1;
         let mut picture = Picture::new(self.pictures, self.context.clone(), target);

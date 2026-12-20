@@ -5,6 +5,8 @@ use super::*;
 mod calls_and_goes_live;
 mod calls_in_dms;
 mod dropping;
+#[cfg(target_os = "linux")]
+mod goes_live_from_the_gpu;
 mod streams_av1_with_viewer;
 mod streams_gpu_codec_until;
 

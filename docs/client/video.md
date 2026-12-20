@@ -118,8 +118,9 @@ GPU's VA-API driver, with no pixel on the CPU:
    surface: one plane of XRGB8888, ARGB8888, XBGR8888 or ABGR8888 with an
    explicit modifier, imported once per buffer (`Converter` keeps the last
    eight a capture cycles through).
-2. Video processing (VideoProc, `Converter::convert`) turns it into BT.709
-   NV12 of video's range, scaled to the stream's size, in the top left of
+2. Video processing (VideoProc, `Converter::convert`) turns it into BT.601
+   NV12 of video's range (what a viewer takes a stream that doesn't say to
+   be, and what libyuv gives x264), scaled to the stream's size, in the top left of
    a surface of the encoder's pool, whose size is the stream's rounded up
    to whole 16-pixel blocks.
 3. cros-codecs' stateless encoder ([vendored](../building.md#dependency-sources))
@@ -129,7 +130,10 @@ GPU's VA-API driver, with no pixel on the CPU:
    decoder needs.
 
 Intel's iHD encodes H264 and H265, but not AV1; NVIDIA's VA-API driver
-encodes nothing. Go Live doesn't use the capture or the encoder yet.
+encodes nothing. Go Live shares a screen the portal picks this way where
+the window's GPU encodes H264 ([Go Live](../discord/go-live.md)); the fake
+Discord decodes the first keyframe it receives, which
+`goes_live_from_the_gpu` checks the colours of.
 
 ## Still on the CPU
 
@@ -138,7 +142,9 @@ encodes nothing. Go Live doesn't use the capture or the encoder yet.
   dav1d and FFmpeg and FFmpeg's HEVC decoder as before, until those paths
   go. VP8 always does.
 - Cameras in calls, Go Live's capture and encoders (x264 and FFmpeg's
-  GPU encoders), and video files.
+  GPU encoders) where the GPU path above doesn't run: off Linux, outside
+  Wayland, on a GPU whose VA-API driver doesn't encode H264, or in AV1 and
+  H265, which it doesn't encode yet; and video files.
 - Windows, macOS, Android and iOS, which have no GPU decoding yet.
 
 ## Known gaps

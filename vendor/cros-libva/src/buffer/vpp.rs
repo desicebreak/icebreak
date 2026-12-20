@@ -33,6 +33,9 @@ pub const COLOUR_STANDARD_SRGB: ColourStandard =
 /// BT.709, as HD video is.
 pub const COLOUR_STANDARD_BT709: ColourStandard =
     bindings::_VAProcColorStandardType_VAProcColorStandardBT709;
+/// BT.601, as video that doesn't say otherwise is taken to be.
+pub const COLOUR_STANDARD_BT601: ColourStandard =
+    bindings::_VAProcColorStandardType_VAProcColorStandardBT601;
 
 /// How the samples of a surface code colour: its matrix and range.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -120,7 +120,10 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
             hardware,
             gpu_effort,
             enhanced_preview,
+            gpu,
         } => {
+            #[cfg(not(target_os = "linux"))]
+            let _ = &gpu;
             let fps = share_fps(fps);
             let sink = Sink {
                 writer: Writer::open(&frames)?,
@@ -150,6 +153,13 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
             report(Report::Ready);
             match source {
                 Source::TestPattern => test_pattern(sink, &stop, report),
+                #[cfg(target_os = "linux")]
+                Source::Screen
+                    if portal_picks()
+                        && let Some(gpu) = gpu.as_ref().filter(|gpu| gpu_share::encodes(gpu)) =>
+                {
+                    gpu_share::share(gpu, sink, hide_cursor, &stop, report)
+                }
                 source => capture_screen(source, sink, hide_cursor, &stop, report),
             }
         }

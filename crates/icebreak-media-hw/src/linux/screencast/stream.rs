@@ -8,7 +8,11 @@ use std::{
     collections::HashMap,
     os::fd::{BorrowedFd, OwnedFd},
     rc::Rc,
-    sync::{Arc, Condvar, Mutex, mpsc},
+    sync::{
+        Arc, Condvar, Mutex,
+        atomic::{AtomicU64, Ordering},
+        mpsc,
+    },
     thread::JoinHandle,
     time::{Duration, Instant},
 };
@@ -64,6 +68,9 @@ struct Latest {
     picture: Option<Picture>,
     size: Option<(u32, u32)>,
     ended: Option<String>,
+    /// The DMA-BUFs the compositor took back, by id, for whoever imported
+    /// them to forget.
+    removed: Vec<u64>,
 }
 
 #[derive(Default)]
@@ -103,6 +110,7 @@ impl Stream {
     /// Captures `node`, on the PipeWire remote `remote` opens (the portal's)
     /// or the user's own, in the formats `offer` lists.
     pub fn connect(remote: Option<OwnedFd>, node: u32, offer: Offer) -> Result<Self> {
+        super::load()?;
         let shared = Arc::new(Shared::default());
         let (control, receiver) = pw::channel::channel();
         let (started, start) = mpsc::channel();
@@ -156,6 +164,12 @@ impl Stream {
         self.shared.lock().size
     }
 
+    /// The ids of the DMA-BUFs the compositor took back since this was
+    /// last asked.
+    pub fn take_removed(&self) -> Vec<u64> {
+        std::mem::take(&mut self.shared.lock().removed)
+    }
+
     /// Why the capture stopped, once it has.
     pub fn ended(&self) -> Option<String> {
         self.shared.lock().ended.clone()
@@ -171,11 +185,13 @@ impl Drop for Stream {
     }
 }
 
+/// The next id a captured buffer gets.
+static NEXT_BUFFER: AtomicU64 = AtomicU64::new(1);
+
 /// The buffers the compositor gave, by address: the id each was added with
 /// and, once seen, the DMA-BUF it is.
 #[derive(Default)]
 struct Buffers {
-    next: u64,
     added: HashMap<usize, (u64, Option<Arc<DmabufBuffer>>)>,
 }
 
@@ -231,12 +247,16 @@ fn run(
         .param_changed(param_changed)
         .add_buffer(|_, state, buffer| {
             let mut buffers = state.buffers.borrow_mut();
-            buffers.next += 1;
-            let id = buffers.next;
+            // Unique in the process, so the window never mistakes one
+            // capture's buffer for another's.
+            let id = NEXT_BUFFER.fetch_add(1, Ordering::Relaxed);
             buffers.added.insert(buffer as usize, (id, None));
         })
         .remove_buffer(|_, state, buffer| {
-            state.buffers.borrow_mut().added.remove(&(buffer as usize));
+            let removed = state.buffers.borrow_mut().added.remove(&(buffer as usize));
+            if let Some((id, Some(_))) = removed {
+                state.shared.lock().removed.push(id);
+            }
         })
         .process(process)
         .register()?;
