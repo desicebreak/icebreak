@@ -1,6 +1,8 @@
 //! The open conversation: its header, its messages, who is typing and the
 //! composer (docs/client/timeline.md, docs/client/writing.md).
 
+use icebreak_core::i18n::tr;
+use icebreak_rune_kit::theme_art::WindowThemeArt;
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
@@ -9,14 +11,12 @@ use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 use icebreak_rune_plugins_ui::row_drag::WindowPluginsRowDrag;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::tabs::WindowPluginsTabs;
-use icebreak_core::i18n::tr;
-use icebreak_rune_kit::theme_art::WindowThemeArt;
 use rune::{El, col, el, row, text};
 
 use super::timeline;
-use icebreak_rune_plugins_ui::look::Part;
 use icebreak_rune_kit::widgets::line;
 use icebreak_rune_kit::{look::type_, window::Window};
+use icebreak_rune_plugins_ui::look::Part;
 
 pub fn view(w: &Window, members: bool) -> El {
     let look = &w.look;

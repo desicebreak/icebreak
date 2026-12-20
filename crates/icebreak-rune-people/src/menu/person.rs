@@ -4,10 +4,6 @@
 //! question and a server's moderation ask first in the person dialog.
 //! Roles, Invite to server, Mute and Apps open submenus beside their rows.
 
-#[cfg(not(feature = "plugins"))]
-use icebreak_rune_plugins_ui::look::WindowPluginsLook;
-#[cfg(feature = "plugins")]
-use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 use icebreak_core::{
     application::{
         Action, Application, CommandTarget, MenuChoice, OwnershipInput, PersonAsk, network_id,
@@ -17,6 +13,10 @@ use icebreak_core::{
     i18n::tr,
 };
 pub use icebreak_rune_kit::ui::menu::CONTEXT_MENU;
+#[cfg(not(feature = "plugins"))]
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 
 use super::{
     Act, Check, Menu, Row,
@@ -125,7 +125,7 @@ pub fn submenu(
     };
 }
 
-pub(crate) trait WindowMenuPerson {
+pub trait WindowMenuPerson {
     /// Opens `user`'s menu at `at`, said to come from `location`.
     fn open_person_menu(&mut self, user: &str, at: (f32, f32), location: &'static str);
     /// A row of someone's menu was chosen; `ticked` is a checkbox row's

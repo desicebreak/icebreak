@@ -13,13 +13,13 @@ use icebreak_core::{
 use rune::{Align, El, col, el, row, text, text_input};
 
 use super::Drop;
-use crate::areas::people::person_dialog;
 use icebreak_rune_kit::form;
 use icebreak_rune_kit::{
     look::{rgb, type_},
     widgets::{Kind, avatar, small_button},
     window::Window,
 };
+use icebreak_rune_people::person_dialog;
 
 /// When Discord's ids start, in Unix milliseconds.
 const DISCORD_EPOCH: u64 = 1_420_070_400_000;

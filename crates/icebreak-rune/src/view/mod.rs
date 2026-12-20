@@ -5,26 +5,26 @@
 
 #[cfg(feature = "plugins")]
 use crate::areas::nav::plugins::fold::WindowPluginsFold;
+#[cfg(not(feature = "plugins"))]
+use crate::fold_off::WindowPluginsFold;
 use icebreak_rune_plugins_ui::WindowPlugins;
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
-#[cfg(not(feature = "plugins"))]
-use crate::fold_off::WindowPluginsFold;
 mod title_bar;
 
 use crate::areas::{
     calls::{playback, voice},
     composer::{composer_tools, forward, new_thread, picker},
     nav::{account, browse, chrome::thread_list, discover, inbox, rail, switcher},
-    people::{chrome::active_now, friends, new_dm, person_dialog, profile},
     server_admin::{channel_settings, onboarding, server_dialogs, server_settings, servers},
     settings::{mfa, settings, signin},
     timeline::{aside, conversation, interaction_modals, panels, viewer},
 };
 use icebreak_core::application::{DmScreen, Navigation};
 use icebreak_rune_kit::{mobile, uploads};
+use icebreak_rune_people::{chrome::active_now, friends, new_dm, person_dialog, profile};
 use rune::{Cx, El, el, row};
 
 use crate::window::Window;

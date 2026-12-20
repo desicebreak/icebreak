@@ -181,14 +181,14 @@ fn on_page(state: &icebreak_core::application::AppState) -> bool {
 
 /// Whether the Add Friend dialog is open: the form is asked for off the
 /// friends list.
-pub(crate) fn dialog_open(w: &Window) -> bool {
+pub fn dialog_open(w: &Window) -> bool {
     let state = w.client.state();
     state.add_friend.is_some() && !on_page(state)
 }
 
 /// The dialog that adds a Discord friend by username, anywhere but the
 /// friends list.
-pub(crate) fn dialog(w: &Window) -> Option<rune::El> {
+pub fn dialog(w: &Window) -> Option<rune::El> {
     if !dialog_open(w) {
         return None;
     }

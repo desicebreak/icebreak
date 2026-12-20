@@ -11,13 +11,13 @@ use icebreak_core::{
 };
 use rune::{El, GrowthSpec, ScrollSpec, col, el, row};
 
-use icebreak_rune_plugins_ui::kit_icons::kit_icon;
-use icebreak_rune_plugins_ui::look::Sized;
 use icebreak_rune_kit::{
     lists::Row,
     widgets::{count_pill, initials},
     window::Window,
 };
+use icebreak_rune_plugins_ui::kit_icons::kit_icon;
+use icebreak_rune_plugins_ui::look::Sized;
 
 /// The channel list's header height, which the sliver's head takes.
 const HEAD: f32 = 48.0;
@@ -176,5 +176,5 @@ fn tile(w: &Window, room: &ChatRoom, fold: &Fold, row_h: f32) -> El {
 
 /// The sliver of the member list: its faces.
 pub(super) fn members(w: &Window) -> El {
-    crate::areas::people::members::sliver(w)
+    icebreak_rune_people::members::sliver(w)
 }

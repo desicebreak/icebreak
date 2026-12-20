@@ -1,21 +1,21 @@
 //! Message actions live on the row they affect. The core owns the reply,
 //! pending deletion and edit. Rune's edit field is separate from the draft.
 
-#[cfg(not(feature = "plugins"))]
-use icebreak_rune_plugins_ui::look::WindowPluginsLook;
-#[cfg(feature = "plugins")]
-use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 use crate::areas::timeline::message_menu::WindowMessageMenu;
 use icebreak_core::{
     application::{Action, Compose},
     chat::ChatMessage,
     i18n::{self, tr},
 };
+#[cfg(not(feature = "plugins"))]
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 use rune::{El, TextEdit, Tx, col, row, text, text_input};
 
-use icebreak_rune_plugins_ui::look::Part;
 use icebreak_rune_kit::widgets::{Kind, button};
 use icebreak_rune_kit::{look::type_, window::Window};
+use icebreak_rune_plugins_ui::look::Part;
 
 pub fn message(w: &Window, message: &ChatMessage, mut body: El, row_el: El) -> El {
     let state = w.client.state();

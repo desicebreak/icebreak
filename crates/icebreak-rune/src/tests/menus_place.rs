@@ -1,14 +1,12 @@
 //! Headless tests for the right-click menus of places and people.
 
-use crate::areas::people::menu::person::WindowMenuPerson;
-use crate::areas::people::menu::place::WindowMenuPlace;
+use icebreak_rune_people::menu::person::WindowMenuPerson;
+use icebreak_rune_people::menu::place::WindowMenuPlace;
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::{press, preview};
-use crate::{
-    areas::people::menu::{Act, Check, Menu, Row},
-    window::Window,
-};
+use crate::window::Window;
+use icebreak_rune_people::menu::{Act, Check, Menu, Row};
 
 /// The preview signed in as an account, so a place's menu has what it
 /// offers an account (Mark as read).
@@ -145,7 +143,7 @@ fn a_person_menu_lists_what_the_core_offers() {
     runtime.state.open_person_menu(
         &user,
         (300.0, 200.0),
-        crate::areas::people::menu::CONTEXT_MENU,
+        icebreak_rune_people::menu::CONTEXT_MENU,
     );
     settle(&mut runtime);
     if runtime.state.areas.menus.menu.is_some() {

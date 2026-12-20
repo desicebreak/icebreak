@@ -16,13 +16,13 @@ use icebreak_core::plugins::{
 use rune::{El, ScrollSpec, col};
 
 use crate::areas::nav::rail::{WIDTH, tiles};
-use icebreak_rune_plugins_ui::tabs::send_input;
 pub use icebreak_rune_kit::ui::plugins_parts::Column;
 use icebreak_rune_kit::{
     rail,
     rail::{Folders, Item, Kind, PLUGIN_ITEM},
     window::Window,
 };
+use icebreak_rune_plugins_ui::tabs::send_input;
 
 /// The column a plugin set, when one shows, with its plugin.
 fn column(w: &Window) -> Option<(&PluginName, &SideColumn)> {

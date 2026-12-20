@@ -3,7 +3,7 @@
 //! text and picture sits under its heading, a locked one with Nitro's
 //! offer, as Discord's own Profiles page has them.
 
-use crate::areas::people::profile_editor::WindowProfileEditor;
+use crate::profile_editor::WindowProfileEditor;
 use icebreak_core::{
     application::{Action, BIO_LIMIT, ProfileEditor, ProfileText},
     chat::ProfilePicture,
@@ -477,7 +477,7 @@ pub(super) fn bar(w: &Window, key: &str) -> Option<El> {
 }
 
 /// Settings' Profiles page: the tabs, over the form and its preview.
-pub(crate) fn page(w: &Window) -> El {
+pub fn page(w: &Window) -> El {
     let look = &w.look;
     let tab = shown(w);
     let tabs = row()

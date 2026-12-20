@@ -2,9 +2,9 @@
 //! Persists window preferences to `layout.toml` via `Prefs` and dispatches
 //! core preference and voice-device actions immediately.
 
+use crate::areas::settings::settings::desktop::WindowSettingsDesktop;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::WindowPlugins;
-use crate::areas::settings::settings::desktop::WindowSettingsDesktop;
 mod about;
 mod accessibility;
 pub(crate) mod account;

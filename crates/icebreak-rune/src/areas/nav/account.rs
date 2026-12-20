@@ -3,20 +3,20 @@
 //! headphones, Reconnect while offline and Settings. Its popover is
 //! `status`, and the device menus the carets open are `device_menu`.
 
-use crate::areas::people::status::WindowStatus;
+use crate::areas::settings::settings::WindowSettings;
+use icebreak_core::{application::Action, i18n::tr, voice};
+use icebreak_rune_kit::device_menu::WindowDeviceMenu;
+use icebreak_rune_people::status::WindowStatus;
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
-use crate::areas::settings::settings::WindowSettings;
-use icebreak_core::{application::Action, i18n::tr, voice};
-use icebreak_rune_kit::device_menu::WindowDeviceMenu;
 use rune::{El, col, el, row, text};
 
-use crate::areas::people::status::{dot, presence_label};
-use icebreak_rune_plugins_ui::look::Part;
 use icebreak_rune_kit::widgets::avatar;
 use icebreak_rune_kit::{look::type_, window::Window};
+use icebreak_rune_people::status::{dot, presence_label};
+use icebreak_rune_plugins_ui::look::Part;
 
 /// What the account says it's up to, under its name.
 fn words(w: &Window) -> String {
@@ -316,4 +316,4 @@ pub fn bar(w: &Window) -> El {
         .child(tools)
 }
 
-pub use crate::areas::people::status::popover;
+pub use icebreak_rune_people::status::popover;

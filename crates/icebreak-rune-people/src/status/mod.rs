@@ -5,7 +5,7 @@
 //! to choose the account to use or go on to Manage Accounts. The custom
 //! status's dialog is in `editor`.
 
-pub(crate) mod editor;
+pub mod editor;
 
 use icebreak_core::{
     application::Action,
@@ -62,7 +62,7 @@ pub fn dot(status: Option<AccountPresence>, preview: bool) -> Presence {
     }
 }
 
-pub(crate) trait WindowStatus {
+pub trait WindowStatus {
     /// The popover opens, or closes, over the account card.
     fn toggle_account_popover(&mut self);
 }

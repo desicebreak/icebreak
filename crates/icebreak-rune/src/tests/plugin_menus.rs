@@ -2,6 +2,7 @@
 //! picture, sticker, emoji and role menus, and the edits they make to a
 //! message's own rows.
 
+use crate::areas::timeline::message_menu::WindowMessageMenu;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 #[cfg(feature = "plugins")]
@@ -12,7 +13,6 @@ use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces;
 use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces2;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces3;
-use crate::areas::timeline::message_menu::WindowMessageMenu;
 use std::sync::Arc;
 
 use icebreak_core::chat::Attachment;
@@ -54,7 +54,7 @@ fn last_item(runtime: &mut Runtime<Window>) -> String {
         .clone()
 }
 
-fn labels(rows: &[crate::areas::people::menu::Row]) -> Vec<String> {
+fn labels(rows: &[icebreak_rune_people::menu::Row]) -> Vec<String> {
     rows.iter().map(|row| row.label.to_string()).collect()
 }
 

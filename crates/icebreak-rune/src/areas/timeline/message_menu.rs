@@ -3,13 +3,13 @@
 //! the emoji picker for it; View Reactions, who reacted.
 
 use crate::areas::composer::picker::WindowPicker2;
+use crate::areas::timeline::message_quick::WindowMessageQuick;
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces;
-use crate::areas::timeline::message_quick::WindowMessageQuick;
 use std::borrow::Cow;
 
 use icebreak_core::{

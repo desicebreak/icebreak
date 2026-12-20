@@ -1,7 +1,7 @@
 //! The buttons of a profile: Message, the friendship it offers, Remove
 //! friend, Block, and More actions.
 
-use crate::areas::people::profile::WindowProfile;
+use crate::profile::WindowProfile;
 use icebreak_core::{
     application::{Action, MenuChoice, ProfileView},
     chat::{Profile, RelationshipChange},

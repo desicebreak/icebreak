@@ -9,7 +9,7 @@ use icebreak_core::{
 use rune::{El, col, row, text};
 
 use super::EditorUi;
-use crate::areas::people::profile_tabs::{activity_cards, board_cards, note, wishlist_cards};
+use crate::profile_tabs::{activity_cards, board_cards, note, wishlist_cards};
 use icebreak_rune_kit::{
     look::{Look, type_},
     profile_look::{Tab, wishlist_note},

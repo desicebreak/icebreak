@@ -1,15 +1,15 @@
 //! Compact profile beside the conversation or friends screen. The core fills
 //! the initial member details with the service's profile when it arrives.
 
-#[cfg(not(feature = "plugins"))]
-use icebreak_rune_plugins_ui::look::WindowPluginsLook;
-#[cfg(feature = "plugins")]
-use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces5;
 use icebreak_core::{
     application::{Action, Navigation, ProfileView},
     chat::Profile,
     i18n::{self, tr},
 };
+#[cfg(not(feature = "plugins"))]
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces5;
 use rune::{El, ScrollSpec, TextEdit, col, el, row, text, text_input};
 
 use super::{
@@ -392,7 +392,7 @@ fn note_editor(w: &Window, user: &str, details: El) -> El {
         ))
 }
 
-pub(crate) trait WindowProfile {
+pub trait WindowProfile {
     fn sync_profile_note(&mut self);
     fn save_profile_note(&mut self);
 }

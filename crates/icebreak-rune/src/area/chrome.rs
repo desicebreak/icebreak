@@ -11,7 +11,7 @@ use icebreak_rune_kit::layer::Layer;
 
 /// True when this area closed something at `layer`.
 pub(super) fn escape(w: &mut Window, layer: Layer) -> bool {
-    if layer == Layer::Dialog && crate::areas::people::friends_extra::dialog_open(w) {
+    if layer == Layer::Dialog && icebreak_rune_people::friends_extra::dialog_open(w) {
         w.dispatch(icebreak_core::application::Action::CloseAddFriend);
         return true;
     }
@@ -86,5 +86,5 @@ pub(super) fn overlays(w: &Window, out: &mut Vec<El>) {
         out.push(icebreak_rune_kit::chrome::tag_card::overlay(w, shown));
     }
     out.extend(crate::areas::composer::link_dialogs::view(w));
-    out.extend(crate::areas::people::friends_extra::dialog(w));
+    out.extend(icebreak_rune_people::friends_extra::dialog(w));
 }

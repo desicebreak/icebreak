@@ -66,9 +66,7 @@ pub(super) fn added_rows(
                 // Whose row it is, so no plugin's row passes for Icebreak's own.
                 subtitle: Some(plugin.name.clone()),
                 key,
-                icon: added
-                    .icon
-                    .and_then(crate::kit_icons::kit_icon),
+                icon: added.icon.and_then(crate::kit_icons::kit_icon),
                 ..Row::plain(Act::Plugin, added.label.clone())
             })
         })

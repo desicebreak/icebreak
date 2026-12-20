@@ -7,7 +7,7 @@ use icebreak_core::{application::Action, i18n::tr};
 use super::{Act, Menu, Row};
 use icebreak_rune_kit::{profile_look::Tab, ui::settings::Section, window::Window};
 
-pub(crate) trait WindowMenuActivity {
+pub trait WindowMenuActivity {
     /// The menu at `at` on the card of `user`; `privacy` adds Manage Privacy.
     fn open_activity_menu(&mut self, user: &str, privacy: bool, at: (f32, f32));
     /// View All Activity: the full profile, on its Activity tab.
@@ -26,7 +26,7 @@ impl WindowMenuActivity for Window {
     }
 
     fn show_all_activity(&mut self) {
-        crate::areas::people::profile_actions::enlarge(self, Some(Tab::Activity));
+        crate::profile_actions::enlarge(self, Some(Tab::Activity));
     }
 
     fn show_activity_privacy(&mut self) {

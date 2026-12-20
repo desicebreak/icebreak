@@ -4,12 +4,6 @@
 
 use crate::areas::composer::chrome::emoji_suggest::WindowChromeEmojiSuggest;
 use crate::areas::composer::picker::WindowPicker;
-#[cfg(not(feature = "plugins"))]
-use icebreak_rune_plugins_ui::look::WindowPluginsLook;
-#[cfg(feature = "plugins")]
-use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
-#[cfg(feature = "plugins")]
-use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces3;
 use icebreak_core::{
     application::{Action, AppState},
     chat::ChatRoom,
@@ -17,15 +11,21 @@ use icebreak_core::{
     i18n::{self, tr},
     network::Network,
 };
+#[cfg(not(feature = "plugins"))]
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
+#[cfg(feature = "plugins")]
+use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces3;
 use rune::{Align, El, col, el, row, text, text_input};
 
 use crate::areas::composer::composer_tools;
-use icebreak_rune_plugins_ui::look::Part;
 use icebreak_rune_kit::{
     look::type_,
     widgets::{Kind, button, small_button},
     window::Window,
 };
+use icebreak_rune_plugins_ui::look::Part;
 
 /// What the composer shows for the open room .
 pub(crate) struct Look {

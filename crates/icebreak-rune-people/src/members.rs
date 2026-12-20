@@ -1,7 +1,7 @@
 //! Member positions come from Discord for a partial list. For a complete
 //! list, cache only the extra heading positions, never copies of members.
 
-use crate::areas::people::menu::person::WindowMenuPerson;
+use crate::menu::person::WindowMenuPerson;
 use icebreak_rune_kit::theme_art::WindowThemeArt;
 use std::ops::Range;
 
@@ -12,7 +12,6 @@ use icebreak_core::{
 };
 use rune::{El, GrowthSpec, ScrollSpec, col, el, row, text};
 
-use icebreak_rune_plugins_ui::look::Sized;
 pub use icebreak_rune_kit::ui::members::Line;
 pub use icebreak_rune_kit::ui::members::people;
 use icebreak_rune_kit::widgets::{Kind, avatar, small_button};
@@ -20,6 +19,7 @@ use icebreak_rune_kit::{
     look::{rgb, type_},
     window::Window,
 };
+use icebreak_rune_plugins_ui::look::Sized;
 
 pub const WIDTH: f32 = 226.0;
 const HEIGHT: f32 = 44.0;
@@ -309,7 +309,7 @@ fn person(w: &Window, member: &ChatMember) -> El {
 /// What a plugin's folded member list shows while only its sliver does
 /// (`ui.fold_panes`): each person's face, one under another, with a gap where
 /// a heading was.
-pub(crate) fn sliver(w: &Window) -> El {
+pub fn sliver(w: &Window) -> El {
     let look = &w.look;
     let count = w.roster.len(w.client.state());
     let rows = col()

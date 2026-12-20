@@ -3,13 +3,6 @@
 //! (docs/client/navigation.md). Rows are virtualized, so a server with
 //! hundreds of channels builds only those in view.
 
-use crate::areas::people::menu::place::WindowMenuPlace;
-#[cfg(not(feature = "plugins"))]
-use icebreak_rune_plugins_ui::look::WindowPluginsLook;
-#[cfg(feature = "plugins")]
-use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
-#[cfg(feature = "plugins")]
-use icebreak_rune_plugins_ui::row_drag::WindowPluginsRowDrag;
 use icebreak_core::{
     application::{Action, Navigation},
     chat::ChatRoom,
@@ -17,15 +10,22 @@ use icebreak_core::{
     network::Network,
 };
 use icebreak_rune_kit::theme_art::WindowThemeArt;
+use icebreak_rune_people::menu::place::WindowMenuPlace;
+#[cfg(not(feature = "plugins"))]
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
+#[cfg(feature = "plugins")]
+use icebreak_rune_plugins_ui::row_drag::WindowPluginsRowDrag;
 use rune::{El, GrowthSpec, ScrollSpec, col, el, row, text};
 
-use icebreak_rune_plugins_ui::look::{Part, Sized};
 use icebreak_rune_kit::widgets::{count_pill, initials, line};
 use icebreak_rune_kit::{
     lists::Row,
     look::{Look, type_},
     window::Window,
 };
+use icebreak_rune_plugins_ui::look::{Part, Sized};
 
 pub const WIDTH: f32 = 240.0;
 pub(super) const ROW: f32 = 34.0;
@@ -205,7 +205,7 @@ pub fn view(w: &Window) -> El {
             .is_none()
             .then_some(state.dm_screen)
             .flatten();
-        let pending = crate::areas::people::requests::waiting(state) as u64;
+        let pending = icebreak_rune_people::requests::waiting(state) as u64;
         let nav_row =
             |key: &str, label: &str, target: icebreak_core::application::DmScreen, badge: u64| {
                 let active = screen == Some(target);

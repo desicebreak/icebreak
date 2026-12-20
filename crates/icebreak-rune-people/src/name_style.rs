@@ -61,7 +61,7 @@ const EFFECTS: [(u8, &str); 7] = [
 ];
 
 /// Opens the window on the style the core's editor has.
-pub(crate) fn open(w: &mut Window) {
+pub fn open(w: &mut Window) {
     let Some(core) = w.client.state().profile_editor.as_ref() else {
         return;
     };
@@ -79,7 +79,7 @@ pub(crate) fn open(w: &mut Window) {
 }
 
 /// Takes the typed code into the colour it's for. True when it changed.
-pub(crate) fn sync(w: &mut Window) -> bool {
+pub fn sync(w: &mut Window) -> bool {
     let ui = &mut w.areas.profile.editor;
     let Some(draft) = ui.style.as_mut() else {
         return false;
@@ -137,7 +137,7 @@ fn apply(w: &mut Window) {
 }
 
 /// Escape ends the window.
-pub(crate) fn escape(w: &mut Window) -> bool {
+pub fn escape(w: &mut Window) -> bool {
     w.areas.profile.editor.style.take().is_some()
 }
 
@@ -208,7 +208,7 @@ fn label(look: &Look, words: &str) -> El {
 }
 
 /// The window over the editor, while it's open.
-pub(crate) fn window(w: &Window) -> Option<El> {
+pub fn window(w: &Window) -> Option<El> {
     let draft = w.areas.profile.editor.style.as_ref()?;
     let look = &w.look;
     let faces = FACES.iter().map(|&(font, name)| {

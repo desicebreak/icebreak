@@ -4,21 +4,21 @@
 //! a window of older ones, the NEW marker over the first unread message,
 //! and an empty conversation's opening.
 
-#[cfg(not(feature = "plugins"))]
-use icebreak_rune_plugins_ui::look::WindowPluginsLook;
-#[cfg(feature = "plugins")]
-use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 use icebreak_core::{
     application::{Action, AppState, PersonAsk, Relation},
     chat::ChatMessage,
     i18n::{self, tr},
     network::Network,
 };
+#[cfg(not(feature = "plugins"))]
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 use rune::{El, col, el, row, text};
 
-use icebreak_rune_plugins_ui::look::Part;
 use icebreak_rune_kit::widgets::{Kind, initials, small_button};
 use icebreak_rune_kit::{look::type_, window::Window};
+use icebreak_rune_plugins_ui::look::Part;
 
 /// What the unread banner says: how many new messages (more when the window
 /// is older ones), since when.

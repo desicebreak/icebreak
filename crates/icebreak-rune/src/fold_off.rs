@@ -5,10 +5,8 @@
 
 use rune::El;
 
-use crate::{
-    areas::{nav::channels, people::members},
-    window::Window,
-};
+use crate::{areas::nav::channels, window::Window};
+use icebreak_rune_people::members;
 
 pub(crate) trait WindowPluginsFold {
     fn plugin_sidebar(&self) -> El;

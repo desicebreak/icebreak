@@ -1,13 +1,13 @@
 //! The right-click menu of a message's picture or video: copy the picture,
 //! save the file, copy or open its link.
 
+use icebreak_core::{application::Action, chat::Attachment, i18n::tr};
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces2;
-use icebreak_core::{application::Action, chat::Attachment, i18n::tr};
 use rune::{Align, El, Side, Tx, col, el, row, text};
 
 pub use icebreak_rune_kit::ui::media_menu::Menu;

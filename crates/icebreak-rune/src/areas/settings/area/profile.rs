@@ -2,15 +2,13 @@
 
 use rune::{El, Tx};
 
-use crate::areas::{
-    people::{profile_editor, profile_full, status::editor as status_editor},
-    settings::{
-        accounts,
-        settings::{account as account_page, connected_apps},
-    },
+use crate::areas::settings::{
+    accounts,
+    settings::{account as account_page, connected_apps},
 };
 use icebreak_rune_kit::layer::Layer;
 use icebreak_rune_kit::{device_menu, window::Window};
+use icebreak_rune_people::{profile_editor, profile_full, status::editor as status_editor};
 
 /// True when this area closed something at `layer`.
 pub(crate) fn escape(w: &mut Window, layer: Layer) -> bool {

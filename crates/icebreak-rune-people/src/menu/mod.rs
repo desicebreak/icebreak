@@ -5,17 +5,17 @@
 //! mute times and notification levels both offer, `labels.rs` the words,
 //! and `choose.rs` carries out the row chosen (docs/client/menus.md).
 
-pub(crate) mod activity;
+pub mod activity;
 mod choose;
 mod fold;
 mod labels;
 mod notify;
-pub(crate) mod person;
-pub(crate) mod place;
+pub mod person;
+pub mod place;
 
 use rune::{Align, El, ScrollSpec, Side, col, el, row, text};
 
-pub(crate) use person::CONTEXT_MENU;
+pub use person::CONTEXT_MENU;
 
 pub use icebreak_rune_kit::ui::menu::Act;
 pub use icebreak_rune_kit::ui::menu::Check;

@@ -64,10 +64,7 @@ pub fn stock_colours(look: &Look) -> Vec<(String, u32)> {
 
 /// `stock` with the plugins' colours laid over it, leaving out any that would
 /// make text hard to read on it, and those refused, with why, for the log.
-pub fn dressed(
-    stock: &Look,
-    overrides: &UiOverrides,
-) -> (Look, Vec<(&'static str, String)>) {
+pub fn dressed(stock: &Look, overrides: &UiOverrides) -> (Look, Vec<(&'static str, String)>) {
     let overlay: Vec<(&'static str, u32)> = overrides
         .colours
         .iter()

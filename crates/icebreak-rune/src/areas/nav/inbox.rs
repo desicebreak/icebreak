@@ -307,7 +307,7 @@ fn head_buttons(w: &Window, tab: InboxTab) -> El {
             );
         }
     }
-    let waiting = crate::areas::people::requests::waiting(w.client.state()) as u64;
+    let waiting = icebreak_rune_people::requests::waiting(w.client.state()) as u64;
     let mut friends = row()
         .key("inbox/friend-requests")
         .role("button")

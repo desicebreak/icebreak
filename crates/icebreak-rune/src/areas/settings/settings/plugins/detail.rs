@@ -1,7 +1,6 @@
 //! Plugin detail view inside Settings → Plugins: lifecycle buttons,
 //! capabilities/host grants, per-place scopes, settings form, and logs.
 
-use icebreak_rune_plugins_ui::WindowPlugins;
 use icebreak_core::{
     application::{Action, plugins::Action as PluginAction},
     i18n::tr,
@@ -11,6 +10,7 @@ use icebreak_core::{
     },
 };
 use icebreak_plugin_api::PluginId;
+use icebreak_rune_plugins_ui::WindowPlugins;
 use rune::{El, col, el, row, text, text_input};
 
 use super::status_color;

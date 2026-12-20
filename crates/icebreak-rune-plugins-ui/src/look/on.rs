@@ -378,11 +378,7 @@ impl WindowPluginsLookOn for Window {
             .map(|(at, (button, plugin))| {
                 let credit = credit(overrides, *plugin, &button.label);
                 let id = UiOverrides::row_id(*plugin, &button.action);
-                let face = match button
-                    .icon
-                    .as_deref()
-                    .and_then(crate::kit_icons::kit_icon)
-                {
+                let face = match button.icon.as_deref().and_then(crate::kit_icons::kit_icon) {
                     Some(icon) => rune::icon(icon, side * 0.5).color(look.text),
                     None => {
                         let initial: String = button.label.chars().take(1).collect();
@@ -419,11 +415,7 @@ impl WindowPluginsLookOn for Window {
                 let credit = credit(overrides, *plugin, &button.label);
                 let id = UiOverrides::row_id(*plugin, &button.action);
                 // One of the kit's icons takes the label's place.
-                let face = match button
-                    .icon
-                    .as_deref()
-                    .and_then(crate::kit_icons::kit_icon)
-                {
+                let face = match button.icon.as_deref().and_then(crate::kit_icons::kit_icon) {
                     Some(icon) => rune::icon(icon, 16.0).color(look.secondary),
                     None => text(button.label.clone())
                         .font(type_::SMALL)

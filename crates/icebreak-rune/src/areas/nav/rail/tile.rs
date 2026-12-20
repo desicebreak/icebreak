@@ -2,7 +2,7 @@
 
 #[cfg(feature = "plugins")]
 use crate::areas::nav::plugins::column::WindowPluginsColumn;
-use crate::areas::people::menu::place::WindowMenuPlace;
+use icebreak_rune_people::menu::place::WindowMenuPlace;
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 use rune::{Color, El, col, el, row, text};

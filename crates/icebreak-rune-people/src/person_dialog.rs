@@ -21,7 +21,7 @@ use icebreak_rune_kit::{
     window::Window,
 };
 
-pub(crate) trait WindowPersonDialog {
+pub trait WindowPersonDialog {
     /// A new dialog's field holds what the core has (the note, once it
     /// came), and goes as the dialog does.
     fn sync_person_dialog(&mut self);

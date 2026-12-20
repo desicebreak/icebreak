@@ -3,12 +3,12 @@
 use icebreak_rune_kit::info_cards::WindowInfoCards;
 use rune::{El, Tx};
 
-use crate::areas::people::menu;
+use crate::menu;
 use icebreak_rune_kit::layer::Layer;
 use icebreak_rune_kit::window::Window;
 
 /// True when this area closed something at `layer`.
-pub(crate) fn escape(w: &mut Window, layer: Layer) -> bool {
+pub fn escape(w: &mut Window, layer: Layer) -> bool {
     // A submenu on a phone is a page of the sheet: Back leaves it first.
     if layer == Layer::Overlay
         && w.compact()
@@ -22,7 +22,7 @@ pub(crate) fn escape(w: &mut Window, layer: Layer) -> bool {
 }
 
 /// True when this area changed what the view shows.
-pub(crate) fn sync(w: &mut Window, tx: &mut Tx) -> bool {
+pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     if !w.areas.menus.told_skip {
         w.areas.menus.told_skip = true;
         if w.prefs.skip_call_prompt() {
@@ -46,7 +46,7 @@ pub(crate) fn sync(w: &mut Window, tx: &mut Tx) -> bool {
 }
 
 /// Pushes this area's overlays over the workspace.
-pub(crate) fn overlays(w: &Window, out: &mut Vec<El>) {
+pub fn overlays(w: &Window, out: &mut Vec<El>) {
     icebreak_rune_kit::info_cards::overlays(w, out);
     if let Some(open) = &w.areas.menus.menu {
         out.push(menu::view(w, open));

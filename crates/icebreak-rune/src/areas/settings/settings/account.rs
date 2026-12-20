@@ -4,7 +4,6 @@
 use icebreak_core::{application::Action, i18n::tr};
 use rune::{El, TextEdit, col, row, text};
 
-use crate::areas::people::status::dot;
 pub use icebreak_rune_kit::ui::settings::UsernameDraft;
 use icebreak_rune_kit::{
     form,
@@ -13,6 +12,7 @@ use icebreak_rune_kit::{
     widgets::{Kind, avatar, small_button},
     window::Window,
 };
+use icebreak_rune_people::status::dot;
 
 /// The username dialog closes once Discord took the name it sent.
 pub fn sync(w: &mut Window) -> bool {

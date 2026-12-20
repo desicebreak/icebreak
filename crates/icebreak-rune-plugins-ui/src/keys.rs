@@ -6,13 +6,7 @@ use rune::{Key, KeyEvent, Modifier, PhysicalKeyCode as Code};
 use icebreak_rune_kit::window::Window;
 
 /// Forwards a key-down or key-up event while focused and a plugin listens.
-pub fn forward(
-    w: &mut Window,
-    event: &KeyEvent,
-    code: Option<Code>,
-    down: bool,
-    repeat: bool,
-) {
+pub fn forward(w: &mut Window, event: &KeyEvent, code: Option<Code>, down: bool, repeat: bool) {
     if !w.around.focused || !w.client.app.plugins_hear_keys() {
         return;
     }

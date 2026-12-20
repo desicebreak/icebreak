@@ -4,20 +4,20 @@
 //! message from the one who wrote the message before, within a few minutes,
 //! sits under it without their name again.
 
+use icebreak_rune_kit::times::WindowTimes;
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces4;
-use icebreak_rune_kit::times::WindowTimes;
 use std::sync::Arc;
 
 use icebreak_core::{application::Action, chat::ChatMessage, i18n::tr};
 use rune::{El, GrowthSpec, ScrollSpec, col, el, row, text};
 
 use super::{message_cards, message_extras, timeline_edges};
-use icebreak_rune_plugins_ui::look::Sized;
 use icebreak_rune_kit::widgets::initials;
 use icebreak_rune_kit::{look::rgb, window::Window};
+use icebreak_rune_plugins_ui::look::Sized;
 
 const AVATAR: f32 = 40.0;
 pub(super) const GUTTER: f32 = 16.0;

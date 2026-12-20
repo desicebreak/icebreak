@@ -13,13 +13,6 @@ use crate::areas::nav::discover::WindowDiscover;
 #[cfg(feature = "plugins")]
 use crate::areas::nav::plugins::fold::WindowPluginsFold;
 use crate::areas::nav::switcher::WindowSwitcher;
-use crate::areas::people::person_dialog::WindowPersonDialog;
-use crate::areas::people::profile::WindowProfile;
-use icebreak_rune_plugins_ui::WindowPlugins;
-#[cfg(not(feature = "plugins"))]
-use icebreak_rune_plugins_ui::look::WindowPluginsLook;
-#[cfg(feature = "plugins")]
-use icebreak_rune_plugins_ui::look::dress::WindowPluginsLookDress;
 use crate::areas::server_admin::channel_settings::WindowChannelSettings;
 use crate::areas::server_admin::server_settings::state::WindowServerSettingsState;
 use crate::areas::server_admin::servers::WindowServers;
@@ -35,6 +28,13 @@ use crate::desktop::WindowDesktop;
 use crate::theme_art::WindowThemeArt;
 use crate::window::control::WindowControl;
 use icebreak_rune_kit::threads::WindowThreads;
+use icebreak_rune_people::person_dialog::WindowPersonDialog;
+use icebreak_rune_people::profile::WindowProfile;
+use icebreak_rune_plugins_ui::WindowPlugins;
+#[cfg(not(feature = "plugins"))]
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use icebreak_rune_plugins_ui::look::dress::WindowPluginsLookDress;
 mod control;
 pub(crate) mod keys;
 pub use icebreak_rune_kit::window::Window;

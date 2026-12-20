@@ -7,15 +7,15 @@
 //! switches tick. The header's bell opens the open channel's notification
 //! choices.
 
-#[cfg(not(feature = "plugins"))]
-use icebreak_rune_plugins_ui::look::WindowPluginsLook;
-#[cfg(feature = "plugins")]
-use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 use icebreak_core::{
     application::MenuChoice,
     chat::{Muting, NotificationChange},
     i18n::tr,
 };
+#[cfg(not(feature = "plugins"))]
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 
 use super::{
     Act, Check, Menu, Row,
@@ -26,14 +26,14 @@ use super::{
     },
     person,
 };
-use icebreak_rune_plugins_ui::look::PlaceKind;
 use icebreak_rune_kit::window::Window;
+use icebreak_rune_plugins_ui::look::PlaceKind;
 
 #[allow(
     dead_code,
     reason = "the header, thread and events triggers open these as their areas port"
 )]
-pub(crate) trait WindowMenuPlace {
+pub trait WindowMenuPlace {
     /// Opens the menu of the place `id` at `at`: the server's header menu
     /// when `header`.
     fn open_place_menu(&mut self, id: &str, at: (f32, f32), header: bool);

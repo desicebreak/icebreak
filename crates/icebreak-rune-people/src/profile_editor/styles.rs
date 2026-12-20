@@ -1,7 +1,7 @@
 //! What the editor customizes beside the card: the avatar, decoration,
 //! effect, nameplate and banner tiles, the theme, and the name's styles.
 
-use crate::areas::people::profile_editor::WindowProfileEditor;
+use crate::profile_editor::WindowProfileEditor;
 use icebreak_core::{
     application::{ProfileEditor, ProfileText},
     chat::ProfilePicture,
@@ -10,7 +10,7 @@ use icebreak_core::{
 use rune::{El, ScrollSpec, col, el, row, text};
 
 use super::{card::SHOP, parse_colour};
-use crate::areas::people::name_style;
+use crate::name_style;
 use icebreak_rune_kit::{
     look::{Look, rgb, type_},
     widgets::line,

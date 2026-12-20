@@ -20,7 +20,7 @@ use icebreak_core::{
 };
 use rune::El;
 
-pub(crate) use form::page;
+pub use form::page;
 
 pub use icebreak_rune_kit::ui::profile_editor::EditorUi;
 pub use icebreak_rune_kit::ui::profile_editor::Pop;
@@ -36,13 +36,13 @@ fn core(w: &Window) -> Option<&ProfileEditor> {
 }
 
 /// The page's editor in the core, if it has one open.
-pub(crate) fn page_editor(w: &Window) -> Option<&ProfileEditor> {
+pub fn page_editor(w: &Window) -> Option<&ProfileEditor> {
     core(w).filter(|core| core.page)
 }
 
 /// Whether leaving the page's editor would lose what was written, or what's
 /// being saved.
-pub(crate) fn unsaved(w: &Window) -> bool {
+pub fn unsaved(w: &Window) -> bool {
     page_editor(w).is_some_and(|core| core.change().is_some() || core.saving)
 }
 
@@ -71,7 +71,7 @@ fn written(core: &ProfileEditor, field: ProfileText) -> &str {
 /// something changed.
 pub fn sync(w: &mut Window) -> bool {
     let mut changed = follow_page(w);
-    changed |= crate::areas::people::name_style::sync(w);
+    changed |= crate::name_style::sync(w);
     let Some(core) = core(w) else {
         let ui = &mut w.areas.profile.editor;
         for field in FIELDS {
@@ -133,7 +133,7 @@ fn pictures(w: &Window) -> Vec<String> {
     .into_iter()
     .flatten()
     .map(str::to_owned)
-    .chain(crate::areas::people::profile_tabs::pictures(own).map(str::to_owned))
+    .chain(crate::profile_tabs::pictures(own).map(str::to_owned))
     .chain(own.badges.iter().map(|badge| badge.icon.clone()))
     .collect()
 }
@@ -171,7 +171,7 @@ fn follow_page(w: &mut Window) -> bool {
 
 /// Escape ends what is open on the card, then the card.
 pub fn escape(w: &mut Window) -> bool {
-    if crate::areas::people::name_style::escape(w) {
+    if crate::name_style::escape(w) {
         return true;
     }
     let ui = &mut w.areas.profile.editor;
@@ -189,10 +189,10 @@ pub fn escape(w: &mut Window) -> bool {
 /// The card, and the name style's window over it.
 pub fn overlays(w: &Window, out: &mut Vec<El>) {
     out.extend(card::view(w));
-    out.extend(crate::areas::people::name_style::window(w));
+    out.extend(crate::name_style::window(w));
 }
 
-pub(crate) trait WindowProfileEditor {
+pub trait WindowProfileEditor {
     /// The system's file dialog for the avatar or banner; what's chosen
     /// goes to the editor through the pump.
     fn pick_profile_picture(&mut self, kind: ProfilePicture);

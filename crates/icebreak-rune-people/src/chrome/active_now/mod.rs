@@ -25,7 +25,7 @@ const MAX_WIDTH: f32 = 420.0;
 
 /// `main`, the friends list, with Active Now beside it when the window is
 /// wide enough.
-pub(crate) fn beside(w: &Window, main: El, window_width: f32) -> El {
+pub fn beside(w: &Window, main: El, window_width: f32) -> El {
     if window_width <= WINDOW {
         return main;
     }

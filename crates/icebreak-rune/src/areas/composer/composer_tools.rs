@@ -2,25 +2,25 @@
 //! dialog, New DM dialog, and the quick-insert composer tools strip.
 
 use crate::areas::composer::picker::WindowPicker;
+use icebreak_core::{
+    application::{Action, POLL_HOURS, PollDraft, PollEdit, ThreadFrom},
+    i18n::tr,
+    mention::{self, Candidate},
+};
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces;
-use icebreak_core::{
-    application::{Action, POLL_HOURS, PollDraft, PollEdit, ThreadFrom},
-    i18n::tr,
-    mention::{self, Candidate},
-};
 use rune::{Align, El, ScrollSpec, TextEdit, Tx, col, el, row, text, text_input};
 
-use icebreak_rune_plugins_ui::look::Surface;
 use icebreak_rune_kit::widgets::{Kind, button, line, small_button};
 use icebreak_rune_kit::{
     look::{rgb, type_},
     window::Window,
 };
+use icebreak_rune_plugins_ui::look::Surface;
 
 const QUICK_EMOJI: &[&str] = &["👍", "❤️", "😂", "🔥", "🎉", "👀", "🙏", "✅"];
 

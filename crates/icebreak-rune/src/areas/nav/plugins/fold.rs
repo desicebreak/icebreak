@@ -16,10 +16,11 @@ use icebreak_core::{
 use rune::{Curve, Easing, El, Shadow, el, row};
 
 use super::sliver;
-use icebreak_rune_plugins_ui::kit_icons::kit_icon;
-use crate::areas::{nav::channels, people::members};
+use crate::areas::nav::channels;
 pub use icebreak_rune_kit::ui::plugins_parts::State;
 use icebreak_rune_kit::{look::Look, window::Window};
+use icebreak_rune_people::members;
+use icebreak_rune_plugins_ui::kit_icons::kit_icon;
 
 const PANES: [FoldPane; 2] = [FoldPane::Sidebar, FoldPane::Members];
 

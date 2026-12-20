@@ -4,11 +4,6 @@
 //! toolbar words them.
 
 use crate::areas::nav::inbox::WindowInbox;
-use crate::areas::people::profile::WindowProfile;
-#[cfg(not(feature = "plugins"))]
-use icebreak_rune_plugins_ui::look::WindowPluginsLook;
-#[cfg(feature = "plugins")]
-use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 use crate::areas::timeline::search_filters::pick::WindowSearchFiltersPick;
 use icebreak_core::{
     application::{Action, MenuChoice},
@@ -16,6 +11,11 @@ use icebreak_core::{
     i18n::{self, tr},
 };
 use icebreak_rune_kit::theme_art::WindowThemeArt;
+use icebreak_rune_people::profile::WindowProfile;
+#[cfg(not(feature = "plugins"))]
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 use rune::{Align, El, Tx, el, row, text, text_input};
 
 use icebreak_rune_kit::{look::type_, window::Window};
