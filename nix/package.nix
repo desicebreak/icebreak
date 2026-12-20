@@ -80,6 +80,10 @@ rustPlatform.buildRustPackage {
     CXX = "clang++";
     PROTOC = "${pkgs.protobuf}/bin/protoc";
     LK_CUSTOM_WEBRTC = "${native.webrtc}";
+    # cros-libva binds libva's headers and links it; see nix/flake.nix.
+    CROS_LIBVA_H_PATH = "${pkgs.libva.dev}/include";
+    CROS_LIBVA_LIB_PATH = "${pkgs.libva.out}/lib";
+    LIBRARY_PATH = "${pkgs.libva.out}/lib";
   }
   // lib.optionalAttrs isAarch64 {
     # The Cargo build hook selects GCC's cc. Ask it to use lld for the
