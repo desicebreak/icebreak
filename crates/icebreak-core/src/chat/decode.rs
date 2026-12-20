@@ -362,34 +362,6 @@ fn apng_plays(data: &[u8]) -> u32 {
     0
 }
 
-#[cfg(test)]
-mod apng_plays_tests {
-    use super::apng_plays;
-
-    #[test]
-    fn an_animated_png_says_how_many_times_it_plays() {
-        let chunk = |name: &[u8; 4], body: &[u8]| {
-            let mut bytes = (body.len() as u32).to_be_bytes().to_vec();
-            bytes.extend_from_slice(name);
-            bytes.extend_from_slice(body);
-            bytes.extend_from_slice(&[0; 4]);
-            bytes
-        };
-        let png = |plays: u32| {
-            let mut data = b"\x89PNG\r\n\x1a\n".to_vec();
-            data.extend(chunk(b"IHDR", &[0; 13]));
-            let mut control = 2u32.to_be_bytes().to_vec();
-            control.extend_from_slice(&plays.to_be_bytes());
-            data.extend(chunk(b"acTL", &control));
-            data.extend(chunk(b"IDAT", &[0]));
-            data
-        };
-        assert_eq!(apng_plays(&png(1)), 1);
-        assert_eq!(apng_plays(&png(0)), 0, "for ever");
-        assert_eq!(apng_plays(b"not a picture"), 0);
-    }
-}
-
 /// An animated WebP's frames' durations, in milliseconds, from their `ANMF`
 /// chunks.
 fn webp_delays(data: &[u8]) -> Option<Vec<u32>> {
@@ -480,4 +452,32 @@ pub fn fit(width: u32, height: u32, max_width: u32, max_height: u32) -> (u32, u3
     );
     let side = |side: u32| ((f64::from(side) * scale).round() as u32).max(1);
     (side(width), side(height))
+}
+
+#[cfg(test)]
+mod apng_plays_tests {
+    use super::apng_plays;
+
+    #[test]
+    fn an_animated_png_says_how_many_times_it_plays() {
+        let chunk = |name: &[u8; 4], body: &[u8]| {
+            let mut bytes = (body.len() as u32).to_be_bytes().to_vec();
+            bytes.extend_from_slice(name);
+            bytes.extend_from_slice(body);
+            bytes.extend_from_slice(&[0; 4]);
+            bytes
+        };
+        let png = |plays: u32| {
+            let mut data = b"\x89PNG\r\n\x1a\n".to_vec();
+            data.extend(chunk(b"IHDR", &[0; 13]));
+            let mut control = 2u32.to_be_bytes().to_vec();
+            control.extend_from_slice(&plays.to_be_bytes());
+            data.extend(chunk(b"acTL", &control));
+            data.extend(chunk(b"IDAT", &[0]));
+            data
+        };
+        assert_eq!(apng_plays(&png(1)), 1);
+        assert_eq!(apng_plays(&png(0)), 0, "for ever");
+        assert_eq!(apng_plays(b"not a picture"), 0);
+    }
 }

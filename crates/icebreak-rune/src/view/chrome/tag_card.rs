@@ -66,7 +66,10 @@ fn card(shown: &Shown, state: &AppState) -> Card {
     let count = |count: Option<u64>, one: &str, many: &str| {
         count.map(|count| {
             let words = if count == 1 { one } else { many };
-            format!("{} {words}", icebreak_core::application::emoji_card::grouped(count))
+            format!(
+                "{} {words}",
+                icebreak_core::application::emoji_card::grouped(count)
+            )
         })
     };
     Card {
