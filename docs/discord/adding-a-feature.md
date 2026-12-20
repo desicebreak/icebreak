@@ -45,7 +45,7 @@ whole path.
    its area's file in `application/tests/`, which drive `Application` with
    snapshots and actions; `application/tests.rs` has what they share.
 6. **A menu item, if it's one.** The variant and which menus offer it are
-   in `crates/icebreak-app-conversation/src/rooms.rs`, tested by
+   in `crates/icebreak-app-conversation/src/rooms/mod.rs`, tested by
    `menus_offer_what_fits_their_conversation_or_server` in
    `application/tests/menus.rs`. In `crates/icebreak-rune-people/src/menu`, a new
    `MenuChoice` needs its group for the lines between groups (`group_of`), its
