@@ -762,7 +762,7 @@ async fn join(
 }
 
 /// The file in Icebreak's data folder that remembers the chosen devices.
-pub const DEVICES: &str = "devices.json";
+pub const DEVICES: &str = "devices.toml";
 
 /// The devices, stream quality and stream audio chosen on this machine,
 /// kept beside its other local files.
@@ -773,9 +773,9 @@ pub(crate) struct Chosen {
     #[serde(default)]
     camera: Option<String>,
     #[serde(default)]
-    quality: StreamQuality,
-    #[serde(default)]
     audio: ChosenAudio,
+    #[serde(default)]
+    quality: StreamQuality,
 }
 
 /// Keep Linux playback identities and Windows program names across restarts.
@@ -815,9 +815,9 @@ impl ChosenAudio {
 
 impl Chosen {
     pub(crate) fn read(path: &Path) -> Self {
-        std::fs::read(path)
+        std::fs::read_to_string(path)
             .ok()
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .and_then(|text| toml::from_str(&text).ok())
             .unwrap_or_default()
     }
 
@@ -827,12 +827,12 @@ impl Chosen {
             microphone: state.microphone.clone(),
             speaker: state.speaker.clone(),
             camera: state.camera.clone(),
-            quality: state.quality,
             audio: ChosenAudio::of(state),
+            quality: state.quality,
         };
-        let result = serde_json::to_vec_pretty(&chosen)
+        let result = toml::to_string_pretty(&chosen)
             .map_err(std::io::Error::other)
-            .and_then(|bytes| std::fs::write(path, bytes));
+            .and_then(|text| std::fs::write(path, text));
         if let Err(error) = result {
             tracing::warn!(%error, "could not remember the chosen devices and stream choices");
         }
@@ -940,17 +940,13 @@ mod tests {
         assert_eq!(chosen.quality, state.quality);
         // Choices saved before there was a quality or audio to choose still
         // load.
-        std::fs::write(
-            &path,
-            br#"{"microphone": null, "speaker": "name:Null Output"}"#,
-        )
-        .unwrap();
+        std::fs::write(&path, b"speaker = \"name:Null Output\"\n").unwrap();
         assert_eq!(Chosen::read(&path).quality, StreamQuality::default());
         assert_eq!(Chosen::read(&path).audio, ChosenAudio::All);
         let before_gpu: StreamQuality =
-            serde_json::from_str(r#"{"resolution":"p1080","fps":30,"high_quality":true}"#).unwrap();
+            toml::from_str("resolution = \"p1080\"\nfps = 30\nhigh_quality = true\n").unwrap();
         assert!(before_gpu.high_quality && !before_gpu.gpu_high_quality);
-        std::fs::write(&path, b"not json").unwrap();
+        std::fs::write(&path, b"not = [toml").unwrap();
         assert!(Chosen::read(&path).speaker.is_none());
     }
 

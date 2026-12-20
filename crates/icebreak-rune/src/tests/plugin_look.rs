@@ -1,7 +1,7 @@
 //! Headless tests for what plugins change in the window's own interface:
 //! buttons on the rail and in the header, rows in a menu, parts hidden.
 
-use icebreak_core::{application::MenuChoice, plugins::Manifest};
+use icebreak_core::application::MenuChoice;
 use rune::Runtime;
 
 use super::{preview, settled};
@@ -25,7 +25,7 @@ const PLUGIN: &str = r##"{
 
 fn with_plugin(text: &str) -> Runtime<Window> {
     let mut runtime = preview();
-    let manifest = Manifest::parse(text).expect("a manifest");
+    let manifest = super::manifest_json(text);
     runtime.state.use_plugin_manifests(&[manifest]);
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);

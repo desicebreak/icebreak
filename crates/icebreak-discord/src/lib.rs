@@ -17,6 +17,7 @@ pub mod congestion;
 pub mod connected_apps;
 pub mod cookies;
 mod dave;
+pub(crate) mod db;
 pub mod embed;
 pub mod event;
 pub mod favorites;

@@ -1,4 +1,4 @@
-//! Writing one of the plugin system's JSON files, whole.
+//! Writing one of the plugin system's TOML files, whole.
 //!
 //! Each file is written beside its destination and renamed over it so a
 //! crash mid-write leaves the previous file whole.

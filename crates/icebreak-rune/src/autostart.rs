@@ -13,7 +13,7 @@
 //! `--data-dir`, as before.
 //!
 //! Rune says whether an entry is there, not which arguments it has, so
-//! whether it starts in the tray is kept in `layout.json` (`autostart_tray`);
+//! whether it starts in the tray is kept in `layout.toml` (`autostart_tray`);
 //! an entry that has no such note yet (the installer's, which starts in the
 //! tray) is read once from its command (`legacy`).
 //!

@@ -13,7 +13,7 @@ the sign-in screen) and hands Rune an `AppSpec`: the view (`view::view`),
 `Window::setup`, `Window::poll` and `Window::on_key`. `Window`
 (`window/mod.rs`) is the whole of the window's state: the `Client`
 (`client.rs`, the loop between the core and the backend), `Prefs`
-(`prefs.rs`, what `layout.json` keeps), `Look` (`look.rs`, the theme's
+(`prefs.rs`, what `layout.toml` keeps), `Look` (`look.rs`, the theme's
 colours and type sizes), the pump, the desktop's `Around` and a struct for
 each area of its own.
 

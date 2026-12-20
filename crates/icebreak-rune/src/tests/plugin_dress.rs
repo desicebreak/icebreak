@@ -2,18 +2,16 @@
 //! `ui.sizes`): laid over the person's theme, taken off with the plugin, and
 //! kept off the screens no plugin may restyle.
 
-use icebreak_core::plugins::Manifest;
 use rune::Runtime;
 
 use super::{preview, settled};
 use crate::{look::Look, window::Window};
 
-fn manifest(ui: &str) -> Manifest {
-    Manifest::parse(&format!(
+fn manifest(ui: &str) -> icebreak_core::plugins::Manifest {
+    super::manifest_json(&format!(
         r##"{{ "api": 1, "id": "com.example.dress", "name": "Dresser",
             "permissions": {{ "capabilities": ["ui.modify"] }}, "ui": {ui} }}"##
     ))
-    .expect("a manifest")
 }
 
 fn dressed(ui: &str) -> Runtime<Window> {

@@ -1219,29 +1219,52 @@ mod tests {
 
     fn theme(chrome: &str) -> Result<Package, Error> {
         Package::parse(&format!(
-            r#"{{ "theme_api": 1, "id": "com.example.chrome", "name": "Chrome", "version": "1.0.0",
-                "chrome": {chrome},
-                "variants": {{ "dark": {{ "base": "yap" }} }} }}"#
+            "theme_api = 1\nid = \"com.example.chrome\"\nname = \"Chrome\"\nversion = \"1.0.0\"\n\n[chrome]\n{chrome}\n\n[variants.dark]\nbase = \"yap\"\n"
         ))
     }
 
     #[test]
     fn reads_every_chrome_field() {
         let package = theme(
-            r##"{
-                "labels": { "members_title": "$ who", "members_group": "{role} ({n})",
-                    "composer": "$ {channel}", "new": "-- new --", "typing": "{name} typing ({n})",
-                    "rail_footer": "~ $ cd {server}", "reaction": "(+{n})" },
-                "prefix": { "channel": "./", "author": "<" },
-                "suffix": { "author": ">", "server": "/" },
-                "time": "[HH:MM]",
-                "hide": ["member-avatars", "header-buttons", "reaction-chips"],
-                "rail": { "mode": "text", "width": 150 },
-                "composer": { "caret": "block", "prompt": "$" },
-                "members": { "columns": { "online": "pts/{n}", "idle": "idle" } },
-                "tree": { "lists": ["channels", "members", "replies"], "colour": "faint" },
-                "folders": { "closed": ">" }
-            }"##,
+            r##"time = "[HH:MM]"
+hide = ["member-avatars", "header-buttons", "reaction-chips"]
+
+[chrome.labels]
+members_title = "$ who"
+members_group = "{role} ({n})"
+composer = "$ {channel}"
+new = "-- new --"
+typing = "{name} typing ({n})"
+rail_footer = "~ $ cd {server}"
+reaction = "(+{n})"
+
+[chrome.prefix]
+channel = "./"
+author = "<"
+
+[chrome.suffix]
+author = ">"
+server = "/"
+
+[chrome.rail]
+mode = "text"
+width = 150
+
+[chrome.composer]
+caret = "block"
+prompt = "$"
+
+[chrome.members.columns]
+online = "pts/{n}"
+idle = "idle"
+
+[chrome.tree]
+lists = ["channels", "members", "replies"]
+colour = "faint"
+
+[chrome.folders]
+closed = ">"
+"##,
         )
         .unwrap();
         assert!(package.notes.is_empty(), "{:?}", package.notes);
@@ -1272,32 +1295,32 @@ mod tests {
 
     #[test]
     fn a_theme_names_the_slider_its_text_rail_edge_drags() {
-        let package = theme(r#"{ "rail": { "mode": "text", "resize": "width" } }"#).unwrap();
+        let package = theme(r#"rail = { mode = "text", resize = "width" }"#).unwrap();
         assert!(package.notes.is_empty(), "{:?}", package.notes);
         let chrome = package.resolve(Mode::Dark).unwrap().chrome;
         assert_eq!(chrome.rail_resize.as_deref(), Some("width"));
-        let stock = theme(r#"{ "rail": { "mode": "text" } }"#).unwrap();
+        let stock = theme(r#"rail = { mode = "text" }"#).unwrap();
         assert_eq!(stock.resolve(Mode::Dark).unwrap().chrome.rail_resize, None);
-        assert!(theme(r#"{ "rail": { "resize": true } }"#).is_err());
+        assert!(theme(r#"rail = { resize = true }"#).is_err());
     }
 
     #[test]
     fn refuses_unknown_placeholders_markup_breaks_and_long_text() {
-        let error = theme(r#"{ "labels": { "new": "{n} new" } }"#).unwrap_err();
+        let error = theme(r#"labels = { new = "{n} new" }"#).unwrap_err();
         assert!(
             error.0.contains("chrome.labels.new") && error.0.contains("none"),
             "{error}"
         );
-        let error = theme(r#"{ "labels": { "composer": "{server}" } }"#).unwrap_err();
+        let error = theme(r#"labels = { composer = "{server}" }"#).unwrap_err();
         assert!(error.0.contains("{channel}"), "{error}");
-        assert!(theme(r#"{ "labels": { "new": "a\nb" } }"#).is_err());
-        assert!(theme("{ \"prefix\": { \"author\": \"\\u202e<\" } }").is_err());
-        assert!(theme(r#"{ "prefix": { "author": "123456789" } }"#).is_err());
-        assert!(theme(r#"{ "time": "[HH]" }"#).is_err());
-        assert!(theme(r#"{ "rail": { "width": 40 } }"#).is_err());
-        assert!(theme(r#"{ "composer": { "prompt": "user@host $" } }"#).is_err());
-        assert!(theme(r#"{ "tree": { "colour": "glow" } }"#).is_err());
-        let hex = theme(r##"{ "tree": { "lists": ["rail"], "colour": "#2E7D45" } }"##).unwrap();
+        assert!(theme(r#"labels = { new = "a\nb" }"#).is_err());
+        assert!(theme("prefix = { author = \"\\u202e<\" }").is_err());
+        assert!(theme(r#"prefix = { author = "123456789" }"#).is_err());
+        assert!(theme(r#"time = "[HH]""#).is_err());
+        assert!(theme(r#"rail = { width = 40 }"#).is_err());
+        assert!(theme(r#"composer = { prompt = "user@host $" }"#).is_err());
+        assert!(theme(r#"tree = { colour = "glow" }"#).is_err());
+        let hex = theme(r##"tree = { lists = ["rail"], colour = "#2E7D45" }"##).unwrap();
         assert_eq!(
             hex.resolve(Mode::Dark).unwrap().chrome.tree_colour,
             Some(0xff2e7d45)
@@ -1306,21 +1329,20 @@ mod tests {
 
     #[test]
     fn a_hybrid_rail_is_a_text_rail_with_icons() {
-        let package = theme(r#"{ "rail": { "mode": "hybrid" } }"#).unwrap();
+        let package = theme(r#"rail = { mode = "hybrid" }"#).unwrap();
         assert!(package.notes.is_empty(), "{:?}", package.notes);
         let chrome = package.resolve(Mode::Dark).unwrap().chrome;
         assert!(chrome.rail_text() && chrome.rail_hybrid());
         assert!(chrome.summary().contains(&"hybrid rail".to_owned()));
         assert!(!chrome.summary().contains(&"text rail".to_owned()));
-        let text = theme(r#"{ "rail": { "mode": "text" } }"#).unwrap();
+        let text = theme(r#"rail = { mode = "text" }"#).unwrap();
         let chrome = text.resolve(Mode::Dark).unwrap().chrome;
         assert!(chrome.rail_text() && !chrome.rail_hybrid());
     }
 
     #[test]
     fn hiding_server_icons_keeps_text_rows_even_in_hybrid_mode() {
-        let package =
-            theme(r#"{ "hide": ["server-icons"], "rail": { "mode": "hybrid" } }"#).unwrap();
+        let package = theme("hide = [\"server-icons\"]\nrail = { mode = \"hybrid\" }").unwrap();
         let chrome = package.resolve(Mode::Dark).unwrap().chrome;
         assert!(chrome.rail_text() && !chrome.rail_hybrid());
     }
@@ -1329,10 +1351,7 @@ mod tests {
     fn rail_tiles_conflict_only_with_explicit_text_or_hybrid_modes() {
         let with_tiles = |mode: &str| {
             Package::parse(&format!(
-                r#"{{ "theme_api": 1, "id": "com.example.rail", "name": "Rail", "version": "1.0.0",
-                    "chrome": {{ "hide": ["server-icons"], "rail": {{ "mode": "{mode}" }} }},
-                    "layout": {{ "rail_tiles": {{}} }},
-                    "variants": {{ "dark": {{ "base": "yap" }} }} }}"#
+                "theme_api = 1\nid = \"com.example.rail\"\nname = \"Rail\"\nversion = \"1.0.0\"\n\n[chrome]\nhide = [\"server-icons\"]\nrail = {{ mode = \"{mode}\" }}\n\n[layout.rail_tiles]\n\n[variants.dark]\nbase = \"yap\"\n"
             ))
         };
         with_tiles("icons").unwrap();
@@ -1343,8 +1362,19 @@ mod tests {
     #[test]
     fn a_theme_sizes_the_text_rail_rows_within_range() {
         let package = theme(
-            r#"{ "rail": { "mode": "hybrid", "rows": { "height": 34, "radius": 17, "gap": 4,
-                 "padding": 9, "spacing": 8, "icon": 16, "text": 14, "selected": "neutral" } } }"#,
+            r#"[chrome.rail]
+mode = "hybrid"
+
+[chrome.rail.rows]
+height = 34
+radius = 17
+gap = 4
+padding = 9
+spacing = 8
+icon = 16
+text = 14
+selected = "neutral"
+"#,
         )
         .unwrap();
         assert!(package.notes.is_empty(), "{:?}", package.notes);
@@ -1362,16 +1392,16 @@ mod tests {
                 selected: Some(RailSelected::Neutral),
             }
         );
-        assert!(theme(r#"{ "rail": { "rows": { "height": 60 } } }"#).is_err());
-        assert!(theme(r#"{ "rail": { "rows": { "selected": "glow" } } }"#).is_err());
-        let noted = theme(r#"{ "rail": { "rows": { "shadow": 2 } } }"#).unwrap();
+        assert!(theme(r#"rail = { rows = { height = 60 } }"#).is_err());
+        assert!(theme(r#"rail = { rows = { selected = "glow" } }"#).is_err());
+        let noted = theme(r#"rail = { rows = { shadow = 2 } }"#).unwrap();
         assert_eq!(noted.notes.len(), 1, "{:?}", noted.notes);
     }
 
     #[test]
     fn unknown_names_are_noted() {
         let package = theme(
-            r#"{ "labels": { "footer": "x" }, "prefix": { "emoji": "x" }, "hide": ["everything"], "sparkle": 1 }"#,
+            "labels = { footer = \"x\" }\nprefix = { emoji = \"x\" }\nhide = [\"everything\"]\nsparkle = 1",
         )
         .unwrap();
         assert_eq!(package.notes.len(), 4, "{:?}", package.notes);
@@ -1381,9 +1411,23 @@ mod tests {
     #[test]
     fn a_variant_adds_to_the_shared_chrome() {
         let package = Package::parse(
-            r##"{ "theme_api": 1, "id": "com.example.chrome", "name": "Chrome", "version": "1.0.0",
-                "chrome": { "prefix": { "channel": "#" }, "labels": { "new": "new" } },
-                "variants": { "dark": { "base": "yap", "chrome": { "prefix": { "channel": "./" } } } } }"##,
+            r##"theme_api = 1
+id = "com.example.chrome"
+name = "Chrome"
+version = "1.0.0"
+
+[chrome.prefix]
+channel = "#"
+
+[chrome.labels]
+new = "new"
+
+[variants.dark]
+base = "yap"
+
+[variants.dark.chrome.prefix]
+channel = "./"
+"##,
         )
         .unwrap();
         let chrome = package.resolve(Mode::Dark).unwrap().chrome;
@@ -1394,14 +1438,27 @@ mod tests {
     #[test]
     fn reads_the_top_bar_the_console_and_the_face() {
         let package = theme(
-            r##"{
-                "font": "code",
-                "topbar": { "workspaces": 6, "from": "folders", "centre": "{name}@{server}",
-                            "right": "{now_playing}  {time}", "height": 24, "size": 11,
-                            "underline": "#9e263b", "effect": "decrypt" },
-                "composer": { "style": "console", "prompt": "guest@hurt:~$", "caret": "block",
-                              "caret_colour": "#9e263b", "focus_line": "#9e263b", "draw": 300, "typing": 40 }
-            }"##,
+            r##"font = "code"
+
+[chrome.topbar]
+workspaces = 6
+from = "folders"
+centre = "{name}@{server}"
+right = "{now_playing}  {time}"
+height = 24
+size = 11
+underline = "#9e263b"
+effect = "decrypt"
+
+[chrome.composer]
+style = "console"
+prompt = "guest@hurt:~$"
+caret = "block"
+caret_colour = "#9e263b"
+focus_line = "#9e263b"
+draw = 300
+typing = 40
+"##,
         )
         .unwrap();
         assert!(package.notes.is_empty(), "{:?}", package.notes);
@@ -1427,13 +1484,13 @@ mod tests {
 
     #[test]
     fn refuses_a_long_prompt_without_the_console_and_bad_bars() {
-        assert!(theme(r#"{ "composer": { "prompt": "guest@hurt:~$" } }"#).is_err());
-        assert!(theme(r##"{ "composer": { "focus_line": "#fff" } }"##).is_err());
-        assert!(theme(r#"{ "composer": { "style": "pill" } }"#).is_err());
-        assert!(theme(r#"{ "topbar": { "workspaces": 12 } }"#).is_err());
-        let error = theme(r#"{ "topbar": { "centre": "{topic}" } }"#).unwrap_err();
+        assert!(theme(r#"composer = { prompt = "guest@hurt:~$" }"#).is_err());
+        assert!(theme(r##"composer = { focus_line = "#fff" }"##).is_err());
+        assert!(theme(r#"composer = { style = "pill" }"#).is_err());
+        assert!(theme(r#"topbar = { workspaces = 12 }"#).is_err());
+        let error = theme(r#"topbar = { centre = "{topic}" }"#).unwrap_err();
         assert!(error.0.contains("{now_playing}"), "{error}");
-        assert!(theme(r#"{ "font": "fraktur" } "#).is_err());
+        assert!(theme(r#"font = "fraktur""#).is_err());
     }
 
     #[test]
@@ -1458,11 +1515,18 @@ mod tests {
     #[test]
     fn reads_box_frames_and_counts() {
         let package = theme(
-            r##"{
-                "box": { "chars": "++++-|", "title": "[ {name} ]", "titles": { "members": "[ who: {n} ]" },
-                         "panes": ["chat", "members"], "colour": "#2E7D45", "size": 16 },
-                "tree": { "lists": ["channels"], "counts": { "mentions": "[{n}!]", "unread": "(*)", "colour": "loud" } }
-            }"##,
+            r##"[chrome.box]
+chars = "++++-|"
+title = "[ {name} ]"
+titles = { members = "[ who: {n} ]" }
+panes = ["chat", "members"]
+colour = "#2E7D45"
+size = 16
+
+[chrome.tree]
+lists = ["channels"]
+counts = { mentions = "[{n}!]", unread = "(*)", colour = "loud" }
+"##,
         )
         .unwrap();
         assert!(package.notes.is_empty(), "{:?}", package.notes);
@@ -1486,7 +1550,7 @@ mod tests {
         );
         assert!(chrome.summary().iter().any(|part| part == "row counts"));
         // Left out, every pane is framed in the stock characters.
-        let plain = theme(r#"{ "box": {} }"#).unwrap();
+        let plain = theme("box = {}").unwrap();
         let frame = plain.resolve(Mode::Dark).unwrap().chrome.box_frame.unwrap();
         assert_eq!(frame.chars, BOX_CHARS);
         assert_eq!(frame.panes.len(), 3);
@@ -1498,25 +1562,23 @@ mod tests {
 
     #[test]
     fn refuses_bad_box_frames_and_counts() {
-        assert!(theme(r#"{ "box": { "chars": "┌┐└┘─" } }"#).is_err());
-        assert!(theme(r#"{ "box": { "chars": "┌┐└┘ │" } }"#).is_err());
-        assert!(theme(r#"{ "box": { "title": "[ {channel} ]" } }"#).is_err());
-        assert!(theme(r#"{ "box": { "size": 40 } }"#).is_err());
-        assert!(theme(r#"{ "box": { "colour": "glow" } }"#).is_err());
-        assert!(theme(r#"{ "tree": { "counts": { "mentions": "(!)" } } }"#).is_err());
-        assert!(theme(r#"{ "tree": { "counts": { "unread": "{n} new" } } }"#).is_err());
-        assert!(
-            theme(r#"{ "tree": { "counts": { "mentions": "[{n} mentions here]" } } }"#).is_err()
-        );
-        assert!(theme(r#"{ "tree": { "counts": { "colour": "pink" } } }"#).is_err());
-        let noted = theme(r#"{ "box": { "panes": ["rail"], "glow": 1 } }"#).unwrap();
+        assert!(theme(r#"box = { chars = "┌┐└┘─" }"#).is_err());
+        assert!(theme(r#"box = { chars = "┌┐└┘ │" }"#).is_err());
+        assert!(theme(r#"box = { title = "[ {channel} ]" }"#).is_err());
+        assert!(theme(r#"box = { size = 40 }"#).is_err());
+        assert!(theme(r#"box = { colour = "glow" }"#).is_err());
+        assert!(theme(r#"tree = { counts = { mentions = "(!)" } }"#).is_err());
+        assert!(theme(r#"tree = { counts = { unread = "{n} new" } }"#).is_err());
+        assert!(theme(r#"tree = { counts = { mentions = "[{n} mentions here]" } }"#).is_err());
+        assert!(theme(r#"tree = { counts = { colour = "pink" } }"#).is_err());
+        let noted = theme(r#"box = { panes = ["rail"], glow = 1 }"#).unwrap();
         assert_eq!(noted.notes.len(), 2, "{:?}", noted.notes);
     }
 
     #[test]
     fn the_template_reads_without_notes() {
         let package = Package::parse(include_str!(
-            "../../../../assets/themes/template/theme.json"
+            "../../../../assets/themes/template/theme.toml"
         ))
         .unwrap();
         assert!(package.notes.is_empty(), "{:?}", package.notes);

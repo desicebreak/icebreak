@@ -2630,7 +2630,7 @@ mod tests {
             );
             drop(room);
             restored.logout().await.unwrap();
-            assert!(!root.path().join("first/active.json").exists());
+            assert!(!root.path().join("first/active.toml").exists());
         });
     }
 

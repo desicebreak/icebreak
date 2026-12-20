@@ -276,7 +276,7 @@ revoking the session; failed logout retains the account. Dropping the backend on
 the client thread cancels its work without revoking saved credentials.
 
 The core has no UI-framework dependency. Its native services still
-depend on Tokio, SQLite, OS credential storage and libwebrtc. A browser client
+depend on Tokio, fjall, OS credential storage and libwebrtc. A browser client
 will need platform implementations for those services. This split shares app
 behavior without claiming the native backend already runs on the web or Android.
 

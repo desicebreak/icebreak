@@ -4,7 +4,7 @@ A minimal sample plugin that registers `/ping` and replies `pong`.
 
 ## Files
 
-- [`icebreak-plugin.json`](icebreak-plugin.json) — manifest declaring `com.example.ping`,
+- [`icebreak-plugin.toml`](icebreak-plugin.toml) — manifest declaring `com.example.ping`,
   `entry: "plugin.luau"`, lazy activation on `command`, and the `/ping` command.
 - [`plugin.luau`](plugin.luau) — Luau source module exporting `yf_command`.
 

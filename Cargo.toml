@@ -75,6 +75,7 @@ plugins = ["icebreak-core/plugins", "icebreak-rune?/plugins"]
 anyhow.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+toml.workspace = true
 icebreak-core = { path = "crates/icebreak-core", default-features = false }
 icebreak-rune = { path = "crates/icebreak-rune", optional = true }
 # Its scan code tables, which keybinds heard in other apps are named by, as
@@ -163,8 +164,12 @@ mlua = { version = "0.12.2", default-features = false, features = ["luau", "serd
 # reqwest over rustls matches the TLS stack the rest of Icebreak uses.
 gix = { version = "0.91", default-features = false, features = ["blocking-http-transport-reqwest-rust-tls", "revision", "sha1"] }
 sha2 = "0.11"
+# Embedded pure-Rust LSM-tree KV database for caches, plugin storage, and retained messages.
+fjall = "3"
+rmp-serde = "1"
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
+toml = "1"
 tempfile = "3"
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "net"] }
 tracing = { version = "0.1", default-features = false, features = ["std"] }

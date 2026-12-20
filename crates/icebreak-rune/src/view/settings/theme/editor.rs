@@ -21,7 +21,7 @@ use crate::{
     window::Window,
 };
 
-/// A colour's field: its name as `layout.json` has it, its text, the text
+/// A colour's field: its name as `layout.toml` has it, its text, the text
 /// last read, and whether that's a colour.
 pub struct Field {
     token: String,

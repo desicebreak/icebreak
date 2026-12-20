@@ -102,7 +102,7 @@ pub(super) fn notifications_page(w: &Window) -> El {
     form::card(w, Card::Notifications, rows)
 }
 
-/// A switch kept under its `layout.json` key alone.
+/// A switch kept under its `layout.toml` key alone.
 pub(super) fn flag_switch(w: &Window, id: &str, key: Key) -> El {
     let (name, default) = plain_flag(key).unwrap_or(("", false));
     form::switch(w, id, key, w.prefs.flag(name, default), move |w| {

@@ -338,7 +338,7 @@ hours while it runs, with one request for the list of releases
 (`api.github.com/repos/desicebreak/icebreak/releases`) that carries only
 `Icebreak/VERSION` as its user agent and no account or identifier. A look nobody
 asked for tells of a newer release in a notification, once for each release
-(`announced_update` in `layout.json`), unless notifications are off or the
+(`announced_update` in `layout.toml`), unless notifications are off or the
 release was skipped; clicking it opens About. Check now looks once, whatever
 the switch says, and doesn't notify. Nightlies count as newer only with
 Include nightly builds, so a stable install isn't offered one. A build from
@@ -352,7 +352,7 @@ what to offer, in functions the tests call without a network;
 `crates/icebreak-rune/src/updates.rs` asks for a look on its timer and shows
 what was found, which About draws (`crates/icebreak-rune/src/view/settings/about.rs`).
 The saved choices are `check_for_updates`,
-`update_nightlies` and `skipped_update` in `layout.json`.
+`update_nightlies` and `skipped_update` in `layout.toml`.
 
 It also works out how Icebreak was installed, from the program's path and the
 `APPIMAGE` and `FLATPAK_ID` variables: Scoop, Chocolatey, WinGet, the Microsoft
@@ -425,7 +425,7 @@ page, and so does its section's entry in the list
 (`crates/icebreak-core/src/new_tags.rs`). Each tagged setting is listed there,
 in `NEW`, with the release it first shipped in.
 A setting is new when that release is newer than the version the person's
-`layout.json` counts as having met (`first_version`) and they haven't left its
+`layout.toml` counts as having met (`first_version`) and they haven't left its
 section since; leaving the section or closing Settings saves it as seen
 (`seen_new`). A fresh install has met every setting that exists, so it sees no
 tags until an update brings a setting; a layout from before the tags existed

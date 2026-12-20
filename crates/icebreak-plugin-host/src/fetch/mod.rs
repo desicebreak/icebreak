@@ -16,7 +16,7 @@
 //!  "rev":"051b765b…","manifest":"{…}","entry":"/tmp/.icebreak-plugin-1-0/plugin.luau",
 //!  "icon":null}
 //! {"kind":"index","source":"…","paths":["plugins/foo","plugins/quiet-hours"]}
-//! {"kind":"error","error":"That repository has no icebreak-plugin.json at its root."}
+//! {"kind":"error","error":"That repository has no icebreak-plugin.toml at its root."}
 //! ```
 //!
 //! The module and the icon are written to a temporary directory under the
@@ -53,11 +53,11 @@ use git::Cap;
 use url::Source;
 
 /// The manifest a plugin's folder holds.
-pub const MANIFEST_FILE: &str = "icebreak-plugin.json";
+pub const MANIFEST_FILE: &str = "icebreak-plugin.toml";
 
 /// The index a repository's root may hold, so a URL that names no folder can
 /// still offer what the repository carries.
-pub const INDEX_FILE: &str = "icebreak-plugins.json";
+pub const INDEX_FILE: &str = "icebreak-plugins.toml";
 
 /// The largest manifest read: a manifest is metadata, which runs to kilobytes.
 const MANIFEST_CAP: Cap = Cap {
@@ -109,7 +109,7 @@ pub enum Report {
         reference: String,
         /// The full id of the commit that was read.
         rev: String,
-        /// `icebreak-plugin.json`'s text, exactly as the repository holds it.
+        /// `icebreak-plugin.toml`'s text, exactly as the repository holds it.
         manifest: String,
         /// The Luau entry module, written under the temporary directory; `null`
         /// for a plugin that only sets tweaks, commands or settings.
@@ -126,7 +126,7 @@ pub enum Report {
     Index {
         /// The repository's address, as the lock file records it.
         source: String,
-        /// The folders the index lists, each holding a `icebreak-plugin.json`.
+        /// The folders the index lists, each holding a `icebreak-plugin.toml`.
         paths: Vec<String>,
     },
     /// Why there is nothing to install, as one sentence a person reads.
@@ -307,7 +307,7 @@ fn index_or_nothing(source: &Source, snapshot: &git::Snapshot) -> anyhow::Result
 /// The index's folders, each checked to be a folder of this commit that holds a
 /// plugin.
 fn index_paths(snapshot: &git::Snapshot, text: &str) -> anyhow::Result<Vec<String>> {
-    let index: IndexText = serde_json::from_str(text).map_err(|error| {
+    let index: IndexText = toml::from_str(text).map_err(|error| {
         anyhow::anyhow!("`{INDEX_FILE}` isn't an index Icebreak reads: {error}")
     })?;
     if index.api != API_VERSION {
@@ -588,14 +588,14 @@ mod tests {
     #[test]
     fn an_error_report_is_a_sentence() {
         let report = Report::Error {
-            error: "That repository has no icebreak-plugin.json.".into(),
+            error: "That repository has no icebreak-plugin.toml.".into(),
         };
         let json: serde_json::Value =
             serde_json::from_str(&serde_json::to_string(&report).expect("a report")).expect("JSON");
         assert_eq!(json["kind"], "error");
         assert_eq!(
             json["error"],
-            "That repository has no icebreak-plugin.json."
+            "That repository has no icebreak-plugin.toml."
         );
     }
 

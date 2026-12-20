@@ -1,5 +1,5 @@
 //! Where the window was left: its place, its size and whether it was
-//! maximized, kept in `layout.json` as `placement` (the key, and the shape,
+//! maximized, kept in `layout.toml` as `placement` (the key, and the shape,
 //! the iced window kept it in) and put back at the next start. Rune does the
 //! monitor-aware part itself: `App::window_placement` drops a saved position
 //! that none of the connected displays shows a grabbable strip of (a monitor
@@ -203,19 +203,18 @@ mod tests {
 
     #[test]
     fn a_placement_the_iced_window_kept_reads_as_it_did() {
-        let kept: Placement = serde_json::from_str(
-            r#"{"width":1120,"height":760,"position":[10,20],"maximized":true}"#,
-        )
-        .unwrap();
+        let kept: Placement =
+            toml::from_str("width = 1120\nheight = 760\nposition = [10, 20]\nmaximized = true\n")
+                .unwrap();
         assert_eq!(kept.scale, 1.0);
         assert_eq!(kept.position, Some([10, 20]));
-        let again = serde_json::to_string(&kept).unwrap();
+        let again = toml::to_string(&kept).unwrap();
         assert!(
             !again.contains("scale"),
             "a scale of 1 isn't written: {again}"
         );
         let no_place: Placement =
-            serde_json::from_str(r#"{"width":900,"height":600,"maximized":false}"#).unwrap();
+            toml::from_str("width = 900\nheight = 600\nmaximized = false\n").unwrap();
         assert_eq!(no_place.position, None);
     }
 

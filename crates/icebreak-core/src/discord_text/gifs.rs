@@ -960,7 +960,7 @@ mod tests {
     #[test]
     fn keeps_a_favourites_thumbnail_as_vp9_unless_small() {
         let directory = tempfile::tempdir().unwrap();
-        icebreak_discord::cache::keep_in(directory.path().join("discord-account.json"));
+        icebreak_discord::cache::keep_in(directory.path().to_path_buf());
         let download = |url: &str, data: &[u8]| {
             let (path, mut file) = icebreak_discord::cache::gif_download(url).unwrap();
             std::io::Write::write_all(&mut file, data).unwrap();

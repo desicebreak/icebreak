@@ -5,7 +5,7 @@
 //! [`NEW`] lists the tagged settings: each one's key, the Settings page it
 //! is on and the release it first shipped in (`since`). A setting is new
 //! to a person when it is newer than the version their layout counts as
-//! having met (`first_version` in `layout.json`) and they haven't left its
+//! having met (`first_version` in `layout.toml`) and they haven't left its
 //! page since (`seen_new`). Leaving the page (or closing Settings) keeps
 //! its keys as seen ([`leave`]), so the mark never comes back.
 //!

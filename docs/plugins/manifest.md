@@ -1,9 +1,9 @@
 # The manifest
 
-`icebreak-plugin.json` says what a plugin is, what it needs, and everything it
-puts on screen before it runs. It is strict JSON, read with the `serde_json`
+`icebreak-plugin.toml` says what a plugin is, what it needs, and everything it
+puts on screen before it runs. It is strict TOML, read with the `toml` crate
 Icebreak already depends on, so the plugin system adds no format parser of its
-own. Comments and trailing commas aren't allowed, and a field Icebreak doesn't
+own. Comments are allowed, and a field Icebreak doesn't
 know is an error rather than something ignored: a misspelled `permission` that
 silently granted nothing would be worse than a refused install.
 
@@ -12,51 +12,52 @@ The types are in
 
 ## A complete example
 
-```json
-{
-  "api": 1,
-  "id": "com.example.word-filter",
-  "name": "Word Filter",
-  "version": "1.4.0",
-  "description": "Hides words you'd rather not read.",
-  "authors": ["Ada <ada@example.com>"],
-  "license": "MIT",
-  "homepage": "https://example.com/word-filter",
-  "source": "https://codeberg.org/ada/word-filter",
-  "min_icebreak": "0.5.0",
+```toml
+api = 1
+id = "com.example.word-filter"
+name = "Word Filter"
+version = "1.4.0"
+description = "Hides words you'd rather not read."
+authors = ["Ada <ada@example.com>"]
+license = "MIT"
+homepage = "https://example.com/word-filter"
+source = "https://codeberg.org/ada/word-filter"
+min_icebreak = "0.5.0"
 
-  "entry": "plugin.luau",
-  "icon": "icon.png",
+entry = "plugin.luau"
+icon = "icon.png"
 
-  "limits": { "memory_pages": 128, "storage_bytes": 262144 },
-  "activation": { "on": ["event:message_create", "command", "menu"] },
-  "permissions": {
-    "capabilities": ["messages.read", "storage"],
-    "network": ["api.example.com", "*.cdn.example.com"]
-  },
+limits = { memory_pages = 128, storage_bytes = 262144 }
+activation = { on = ["event:message_create", "command", "menu"] }
+tweaks = { "messages.attachments.mosaic" = false }
 
-  "commands": [
-    {
-      "name": "filter",
-      "description": "Add a word to the filter",
-      "options": [{ "name": "word", "type": "string", "required": true }]
-    }
-  ],
-  "menus": [
-    {
-      "target": "message",
-      "label": "Filter this word",
-      "icon": "assets/filter.png",
-      "action": "filter_selected",
-      "when": { "network": "discord", "own": false }
-    }
-  ],
-  "settings": [
-    { "key": "replacement", "type": "string", "label": "Replacement text", "default": "***" },
-    { "key": "strict", "type": "bool", "label": "Match inside words", "default": false }
-  ],
-  "tweaks": { "messages.attachments.mosaic": false }
-}
+[permissions]
+capabilities = ["messages.read", "storage"]
+network = ["api.example.com", "*.cdn.example.com"]
+
+[[commands]]
+name = "filter"
+description = "Add a word to the filter"
+options = [{ name = "word", type = "string", required = true }]
+
+[[menus]]
+target = "message"
+label = "Filter this word"
+icon = "assets/filter.png"
+action = "filter_selected"
+when = { network = "discord", own = false }
+
+[[settings]]
+key = "replacement"
+type = "string"
+label = "Replacement text"
+default = "***"
+
+[[settings]]
+key = "strict"
+type = "bool"
+label = "Match inside words"
+default = false
 ```
 
 The `tweaks` line is refused in this build, though the rest of that manifest is
@@ -105,8 +106,8 @@ A plugin may carry its own pictures and sounds, the way a theme package carries
 its pictures. They are named in `assets`, each by a key the plugin uses at run
 time and a path inside the plugin's folder:
 
-```json
-{ "assets": { "beep": "sounds/beep.wav", "logo": "logo.png" } }
+```toml
+assets = { beep = "sounds/beep.wav", logo = "logo.png" }
 ```
 
 | Rule | Why |
@@ -149,8 +150,8 @@ answer may carry rather than what the helper holds.
 
 ## Activation
 
-```json
-{ "activation": { "on": ["event:message_create", "command"] } }
+```toml
+activation = { on = ["event:message_create", "command"] }
 ```
 
 `on` names what wakes the plugin, and nothing else does: a plugin nothing has
@@ -188,8 +189,8 @@ failing the install.
 is `fail_open` unless the manifest writes it, and the only other value is
 `block`:
 
-```json
-{ "on_failure": "block" }
+```toml
+on_failure = "block"
 ```
 
 `block` needs `messages.intercept`, and a manifest that asks for it without that
@@ -207,15 +208,14 @@ non-empty description: the description is what tells a person what it does, so
 an empty one is refused. A command's options are parsed and checked in the
 composer before the plugin is called.
 
-```json
-{
-  "name": "filter",
-  "description": "Add a word to the filter",
-  "options": [
-    { "name": "word", "type": "string", "required": true },
-    { "name": "scope", "type": "choice", "description": "Where it applies" }
-  ]
-}
+```toml
+[[commands]]
+name = "filter"
+description = "Add a word to the filter"
+options = [
+  { name = "word", type = "string", required = true },
+  { name = "scope", type = "choice", description = "Where it applies" },
+]
 ```
 
 The types are `string`, `integer`, `number`, `bool`, `choice`, `person` and
@@ -290,9 +290,9 @@ A plugin can put a button where Icebreak draws a row of its own: at the foot of
 the server rail, and in a conversation's header. Both are data like a menu row,
 so they show for a plugin that has never run, and both take the same fields:
 
-```json
-{ "rail_items": [{ "label": "Notes", "action": "notes" }],
-  "header_buttons": [{ "label": "Summarise", "action": "summarise", "icon": "sparkles" }] }
+```toml
+rail_items = [{ label = "Notes", action = "notes" }]
+header_buttons = [{ label = "Summarise", action = "summarise", icon = "sparkles" }]
 ```
 
 | Field | Meaning |
@@ -310,9 +310,9 @@ about them waits for the plugin to run.
 
 ## Keybinds and sounds
 
-```json
-"keybinds": [{ "action": "next", "label": "Next song", "default": "Ctrl+Shift+N" }],
-"sounds": { "message": "beep", "mention": "beep" }
+```toml
+keybinds = [{ action = "next", label = "Next song", default = "Ctrl+Shift+N" }]
+sounds = { message = "beep", mention = "beep" }
 ```
 
 `keybinds`, with the `keybinds` capability, names actions the person may bind
@@ -330,9 +330,9 @@ keybind of the page's own, which the person changes, turns off or removes as
 any other; it isn't bound again once removed, and keys another keybind or push
 to talk has are left for the person to choose.
 
-```json
-"keybinds": [{ "action": "other_side", "label": "Move typing to the other side",
-  "default": "Ctrl+Tab", "scope": "window", "when": { "beside": "split" } }]
+```toml
+keybinds = [{ action = "other_side", label = "Move typing to the other side",
+  default = "Ctrl+Tab", scope = "window", when = { beside = "split" } }]
 ```
 
 `scope` says where its keys work: `global` (left out) wherever the desktop
@@ -353,8 +353,8 @@ sound.
 
 ## Clicks on the channel list
 
-```json
-"row_clicks": ["ctrl", "middle"]
+```toml
+row_clicks = ["ctrl", "middle"]
 ```
 
 `row_clicks`, with `channels.decorate`, names the clicks on the sidebar's
@@ -367,8 +367,8 @@ and is the person's gesture, so the plugin may answer it with
 enabled plugins name the same click, the first in the plugin list takes it; a
 plugin turned off where the person is takes none there.
 
-```json
-"row_drags": ["beside"]
+```toml
+row_drags = ["beside"]
 ```
 
 `row_drags`, with `channels.decorate`, names where the sidebar's channel,
@@ -385,9 +385,9 @@ plugin in the plugin list that names a zone takes it.
 
 ## Signing in to a service
 
-```json
-"oauth": [{ "provider": "spotify", "client_id": "your-app-id",
-            "scopes": ["user-read-playback-state", "user-modify-playback-state"] }]
+```toml
+oauth = [{ provider = "spotify", client_id = "your-app-id",
+           scopes = ["user-read-playback-state", "user-modify-playback-state"] }]
 ```
 
 `oauth`, with `oauth.login`, names each service the plugin signs the person in
@@ -410,11 +410,11 @@ A service whose app sends the browser back to its own server, as ReviewDB's
 and Decor's Discord apps do, gives that address as `redirect` (`https`, as the
 app registered it) beside `authorize`, and no `token` or `redirect_port`:
 
-```json
-"oauth": [{ "provider": "reviewdb", "client_id": "915703782174752809",
-            "scopes": ["identify"],
-            "authorize": "https://discord.com/oauth2/authorize",
-            "redirect": "https://manti.vendicated.dev/api/reviewdb/auth" }]
+```toml
+oauth = [{ provider = "reviewdb", client_id = "915703782174752809",
+           scopes = ["identify"],
+           authorize = "https://discord.com/oauth2/authorize",
+           redirect = "https://manti.vendicated.dev/api/reviewdb/auth" }]
 ```
 
 The server trades the code itself and gives a token back
@@ -426,10 +426,12 @@ A plugin can name what it draws in a slot, so Icebreak knows which of its parts
 is on screen and a theme can style one by name. `parts` declares each name
 with the slot it is drawn in:
 
-```json
-{ "parts": [{ "name": "now-playing", "slot": "banner" },
-            { "name": "lyrics", "slot": "dialog" },
-            { "name": "confirm", "slot": "dialog" }] }
+```toml
+parts = [
+  { name = "now-playing", slot = "banner" },
+  { name = "lyrics", slot = "dialog" },
+  { name = "confirm", slot = "dialog" },
+]
 ```
 
 | Field | Meaning |
@@ -454,12 +456,12 @@ manifest; a slot this build doesn't have is refused on the plugin's page, as a
 `ui` names changes to Icebreak's own interface, and needs the `ui.modify`
 capability; without it nothing in the section applies. Its four parts:
 
-```json
-{ "ui": {
-    "menu": [{ "target": "user", "row": "profile", "label": "Wave at", "before": "mention" }],
-    "parts": { "hide": ["timeline.typing"] },
-    "colors": { "accent": "#7aa2ff" },
-    "sizes": { "message-group-gap": 8 } } }
+```toml
+[ui]
+menu = [{ target = "user", row = "profile", label = "Wave at", before = "mention" }]
+parts = { hide = ["timeline.typing"] }
+colors = { accent = "#7aa2ff" }
+sizes = { message-group-gap = 8 }
 ```
 
 | Field | What it changes |
@@ -482,8 +484,12 @@ plugin's page.
 The plugin's page draws a setting from its declaration, so the page exists
 before the plugin has ever run:
 
-```json
-{ "key": "replacement", "type": "string", "label": "Replacement text", "default": "***" }
+```toml
+[[settings]]
+key = "replacement"
+type = "string"
+label = "Replacement text"
+default = "***"
 ```
 
 | Field | Meaning |
@@ -502,11 +508,9 @@ the plugin draws while it runs, and it holds no value of its own.
 
 ## Dependencies
 
-```json
-{
-  "dependencies": { "com.example.base": "^1.2" },
-  "optional_dependencies": { "com.example.theme": "~0.4.0" }
-}
+```toml
+dependencies = { "com.example.base" = "^1.2" }
+optional_dependencies = { "com.example.theme" = "~0.4.0" }
 ```
 
 A requirement is `*`, `^1.2`, `~1.4.0` or `=1.4.0`. `^` admits the same major
@@ -546,7 +550,7 @@ in the window changes.
 
 | Refusal | The manifest's fault |
 | --- | --- |
-| Not JSON, or not this shape | A syntax error, an unknown field, an id or host pattern that isn't one |
+| Not TOML, or not this shape | A syntax error, an unknown field, an id or host pattern that isn't one |
 | Another API | `api` isn't 1 |
 | A path outside the plugin | `entry`, `icon` or an asset's path is absolute, empty, or climbs out |
 | An asset that isn't one | More than 32, a name that isn't a plain key, a file over 512 KiB or all of them over 4 MiB, or a file that isn't a picture or a sound Icebreak reads (checked at install) |

@@ -11,7 +11,7 @@ use icebreak_core::{
 use super::catalog::{Card, Key, keys};
 use crate::window::Window;
 
-/// A switch kept under its `layout.json` key, with its default, for the
+/// A switch kept under its `layout.toml` key, with its default, for the
 /// settings that need no field of their own.
 pub(super) fn plain_flag(key: Key) -> Option<(&'static str, bool)> {
     Some(match key {

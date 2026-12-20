@@ -1,6 +1,6 @@
-//! What the window applies from `layout.json`, read as the settings stand:
+//! What the window applies from `layout.toml`, read as the settings stand:
 //! the text size in chat, the scroll speed, the font files and smoothing,
-//! and how animated pictures play. They are read when `layout.json`'s
+//! and how animated pictures play. They are read when `layout.toml`'s
 //! revision moves (`crate::applied`), never each frame, and the keys are the
 //! iced window's, so both read the same file.
 
@@ -107,48 +107,48 @@ impl Prefs {
 mod tests {
     use super::*;
 
-    fn with(json: &str) -> Prefs {
+    fn with(text: &str) -> Prefs {
         let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join(icebreak_core::layout_file::LAYOUT), json).unwrap();
+        std::fs::write(dir.path().join(icebreak_core::layout_file::LAYOUT), text).unwrap();
         Prefs::load(dir.path())
     }
 
     #[test]
     fn the_text_size_snaps_and_carries_over_from_older_versions() {
-        assert_eq!(with("{}").chat_text_px(), 15);
-        assert_eq!(with(r#"{"text_size": 0}"#).chat_text_px(), 14);
-        assert_eq!(with(r#"{"text_size": 2}"#).chat_text_px(), 18);
+        assert_eq!(with("").chat_text_px(), 15);
+        assert_eq!(with("text_size = 0").chat_text_px(), 14);
+        assert_eq!(with("text_size = 2").chat_text_px(), 18);
         assert_eq!(
-            with(r#"{"text_size": 2, "chat_text_size": 20}"#).chat_text_px(),
+            with("text_size = 2\nchat_text_size = 20").chat_text_px(),
             20
         );
-        assert_eq!(with(r#"{"chat_text_size": 22}"#).chat_text_px(), 20);
-        assert_eq!(with(r#"{"chat_text_size": 1}"#).chat_text_px(), 12);
+        assert_eq!(with("chat_text_size = 22").chat_text_px(), 20);
+        assert_eq!(with("chat_text_size = 1").chat_text_px(), 12);
     }
 
     #[test]
     fn the_scroll_speed_is_one_of_those_offered() {
-        assert_eq!(with("{}").scroll_speed(), 100);
-        assert_eq!(with(r#"{"scroll_speed": 200}"#).scroll_speed(), 200);
-        assert_eq!(with(r#"{"scroll_speed": 77}"#).scroll_speed(), 100);
+        assert_eq!(with("").scroll_speed(), 100);
+        assert_eq!(with("scroll_speed = 200").scroll_speed(), 200);
+        assert_eq!(with("scroll_speed = 77").scroll_speed(), 100);
     }
 
     #[test]
     fn smoothing_reads_existing_layouts() {
-        assert_eq!(with("{}").font_smoothing(), FontSmoothing::WindfoilChromium);
+        assert_eq!(with("").font_smoothing(), FontSmoothing::WindfoilChromium);
         assert_eq!(
-            with(r#"{"font_antialiasing": false}"#).font_smoothing(),
+            with("font_antialiasing = false").font_smoothing(),
             FontSmoothing::Hinted
         );
         assert_eq!(
-            with(r#"{"font_antialiasing": false, "font_smoothing": "subpixel"}"#).font_smoothing(),
+            with("font_antialiasing = false\nfont_smoothing = \"subpixel\"").font_smoothing(),
             FontSmoothing::WindfoilRgb
         );
     }
 
     #[test]
     fn a_kept_change_moves_the_revision_and_the_derived_fields() {
-        let mut prefs = with("{}");
+        let mut prefs = with("");
         let before = prefs.revision();
         prefs.put(
             "see_through",

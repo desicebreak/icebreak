@@ -369,16 +369,16 @@ fn launch(
     start: Start<'_>,
     link_notice: (Option<usize>, bool),
 ) -> Result<()> {
-    let config = std::fs::read(root.join("layout.json"))
+    let config = std::fs::read_to_string(root.join("layout.toml"))
         .ok()
-        .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok());
+        .and_then(|text| toml::from_str::<toml::Table>(&text).ok());
     let multiple_windows = config
         .as_ref()
         .and_then(|layout| layout.get("multiple_windows")?.as_bool())
         .unwrap_or(false);
     let log_level = config
-        .and_then(|mut layout| layout.as_object_mut()?.remove("log_level"))
-        .and_then(|level| serde_json::from_value(level).ok());
+        .and_then(|mut layout| layout.remove("log_level"))
+        .and_then(|level| level.try_into().ok());
     // Before the single-instance check, so what it says is kept.
     logging::init_desktop(&root, start.console, log_level);
     log_link_notice(link_notice);

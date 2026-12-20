@@ -43,7 +43,7 @@ rustPlatform.buildRustPackage {
       ../Cargo.toml ../Cargo.lock ../build.rs ../src ../crates ../vendor ../packaging
       ../assets/fonts ../assets/icons ../assets/translations ../assets/keybinds ../assets/sounds ../assets/themes
       # The plugins page's preview fixture.
-      ../testing/plugins/word-filter/icebreak-plugin.json
+      ../testing/plugins/word-filter/icebreak-plugin.toml
       # A workspace member, which cargo reads even though the build leaves it out.
       ../testing/hosts/Cargo.toml ../testing/tray_host.rs ../testing/record_host.rs
     ];

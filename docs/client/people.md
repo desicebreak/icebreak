@@ -20,7 +20,7 @@ member list and the DMs build on it.
   or while their card is open. Over the list, a server's Activity panel
   shows the first three cards of Discord's activity feed (what each person
   plays, listens to or watches, and since when); its eye hides the cards,
-  kept in `layout.json`, and its arrow opens the whole feed. Under it a
+  kept in `layout.toml`, and its arrow opens the whole feed. Under it a
   note and placeholder rows show while the list loads. The rows fade into
   the roster when it arrives. The note also reports a failure or an empty
   roster. A Discord server channel's list is sized to everyone in it, a
@@ -109,7 +109,7 @@ member list and the DMs build on it.
   the mutual line that the profile is private and a friend would see more;
   its Member Since has no Discord logo and its mutual line is the faded
   ink; the header's profile button shows or
-  hides it, kept in `layout.json`. Activities' times and a song's bar
+  hides it, kept in `layout.toml`. Activities' times and a song's bar
   move each second as they're drawn. A profile's effect
   lies over the card, the docked one and the full
   profile's left: its still at rest, and while the pointer is on the card
@@ -224,7 +224,7 @@ Without a saved account the window opens on the sign-in screen
 (`view/signin.rs`): on the
 left the network's sign-in, on the right "Just looking?" with the preview.
 It starts on a saved account when the core can restore one (a Discord
-login without Matrix, Matrix's `active.json` with it), so no notice shows
+login without Matrix, Matrix's `active.toml` with it), so no notice shows
 for one it can't. While that account is restored the window shows only
 the core's notice ("Connecting to Discord..."), not the card: the card
 would show for a moment at each start, and its

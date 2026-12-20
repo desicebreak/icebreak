@@ -8,7 +8,7 @@ artifact to drift out of sync with its source. This script verifies:
 - Every top-level `testing/plugins/*.luau` fixture is non-empty valid UTF-8
   without NUL bytes and is not committed with executable permissions.
 - Every folder plugin under `testing/plugins/*/` and `plugins/*/` with a
-  `icebreak-plugin.json` has valid JSON, matches `API_VERSION`, and its declared
+  `icebreak-plugin.toml` has valid TOML, matches `API_VERSION`, and its declared
   `entry`, `icon`, and `assets` exist and are valid.
 - `plugins/ping` still declares `id == "com.example.ping"` and
   `entry == "plugin.luau"`.
@@ -18,10 +18,10 @@ alone, or as the `fixtures` step of `scripts/check`.
 """
 
 from pathlib import Path
-import json
 import os
 import re
 import sys
+import tomllib
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "testing" / "plugins"
@@ -79,10 +79,10 @@ def check_stray_wasm(problems):
 
 def check_folder_plugin(folder, speaking, problems):
     """Validate one folder plugin's manifest, entry module, icon, and assets."""
-    manifest_path = folder / "icebreak-plugin.json"
+    manifest_path = folder / "icebreak-plugin.toml"
     label = manifest_path.relative_to(ROOT)
     try:
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest = tomllib.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
         problems.append(f"error: {label} does not read: {error}")
         return
@@ -135,7 +135,7 @@ def verify():
         p.parent
         for base in (FIXTURES, BUNDLED)
         if base.exists()
-        for p in base.glob("*/icebreak-plugin.json")
+        for p in base.glob("*/icebreak-plugin.toml")
     )
     for folder in folders:
         check_folder_plugin(folder, speaking, problems)

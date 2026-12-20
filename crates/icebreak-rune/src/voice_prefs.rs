@@ -1,4 +1,4 @@
-//! Voice's settings and the keybinds in `layout.json`, under the keys the
+//! Voice's settings and the keybinds in `layout.toml`, under the keys the
 //! iced window writes: what calls send and play, which the core is told of
 //! as the window opens ([`VoicePrefs::apply`]), and the keys watched for
 //! push to talk and the Keybinds page's toggles.
@@ -10,7 +10,7 @@ use icebreak_core::{
     noise, push_to_talk, voice_modules, volume,
 };
 use serde::Deserialize;
-use serde_json::{Map, Value};
+use toml::Table;
 
 /// How calls decide when to send the microphone, as Discord's Input Mode.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, serde::Serialize)]
@@ -53,16 +53,16 @@ pub struct VoicePrefs {
 }
 
 impl VoicePrefs {
-    /// Read from the top of `layout.json`, where iced flattens them; a value
+    /// Read from the top of `layout.toml`, where iced flattens them; a value
     /// that doesn't read leaves them all at their defaults, as iced does.
-    pub fn read(raw: &Map<String, Value>) -> Self {
+    pub fn read(raw: &Table) -> Self {
         let mut prefs = Self::default();
-        let field = |key: &str| raw.get(key).filter(|value| !value.is_null());
+        let field = |key: &str| raw.get(key);
         // Each on its own, so one bad value doesn't lose the rest.
         macro_rules! read {
             ($($name:ident),* $(,)?) => {$(
                 if let Some(value) = field(stringify!($name))
-                    && let Ok(read) = Deserialize::deserialize(value)
+                    && let Ok(read) = Deserialize::deserialize(value.clone())
                 {
                     prefs.$name = read;
                 }
@@ -185,20 +185,19 @@ mod tests {
 
     #[test]
     fn push_to_talk_is_watched_only_in_push_to_talk() {
-        let raw = serde_json::json!({
-            "input_mode": "push_to_talk",
-            "push_to_talk_key": {"scancode": 47, "name": "V", "trigger": "v"},
-            "keybinds": [
-                {"id": 1, "action": "toggle_mute", "keys": {"scancode": 50, "name": "M"}},
-                {"id": 2, "action": "toggle_deafen", "enabled": false,
-                 "keys": {"scancode": 32, "name": "D"}},
-                {"id": 3, "action": "toggle_mute"}
-            ],
-            "speaker_volume": "loud"
-        });
-        let Value::Object(raw) = raw else {
-            unreachable!()
-        };
+        let raw: Table = toml::from_str(
+            r#"
+input_mode = "push_to_talk"
+speaker_volume = "loud"
+push_to_talk_key = { scancode = 47, name = "V", trigger = "v" }
+keybinds = [
+  { id = 1, action = "toggle_mute", keys = { scancode = 50, name = "M" } },
+  { id = 2, action = "toggle_deafen", enabled = false, keys = { scancode = 32, name = "D" } },
+  { id = 3, action = "toggle_mute" },
+]
+"#,
+        )
+        .unwrap();
         let mut prefs = VoicePrefs::read(&raw);
         assert_eq!(prefs.speaker_volume, None, "a bad value is let go alone");
         let actions: Vec<Action> = prefs.watched().iter().map(|w| w.action).collect();

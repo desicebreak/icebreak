@@ -26,7 +26,7 @@ pub struct Source {
     pub repo: String,
     /// The branch, tag or commit to read; `None` means the remote's `HEAD`.
     pub reference: Option<String>,
-    /// The directory inside the repository that holds `icebreak-plugin.json`.
+    /// The directory inside the repository that holds `icebreak-plugin.toml`.
     pub path: Option<String>,
     /// What the person typed, kept verbatim in the lock file.
     pub original: String,

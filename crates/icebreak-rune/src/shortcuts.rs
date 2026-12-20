@@ -1,5 +1,5 @@
 //! The window's built-in shortcuts, from the keymap the Keybinds page lists
-//! (`assets/keybinds/default.json`), as the iced window heard them: Ctrl or
+//! (`assets/keybinds/default.toml`), as the iced window heard them: Ctrl or
 //! Ctrl+Shift or Ctrl+Alt with a letter, a punctuation mark, Enter or an
 //! arrow, wherever the keys are, a field's too. Voice controls work while a
 //! dialog is open, like the account buttons; the rest wait for it.
@@ -86,8 +86,8 @@ enum Named {
 }
 
 static KEYMAP: LazyLock<Keymap> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("../../../assets/keybinds/default.json"))
-        .expect("assets/keybinds/default.json holds the built-in keymap")
+    toml::from_str(include_str!("../../../assets/keybinds/default.toml"))
+        .expect("assets/keybinds/default.toml holds the built-in keymap")
 });
 
 impl Bound {

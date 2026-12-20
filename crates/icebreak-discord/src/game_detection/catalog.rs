@@ -1,31 +1,45 @@
-//! The games Discord detects, from its /games/detectable, kept on disk as a
-//! compact list of this platform's executables and Steam ids. Memory holds
-//! only a hash of each executable's file name: a process whose name has one
-//! has the list read again for that name's rules, which are kept after.
+//! The games Discord detects, from its `/games/detectable`, kept on disk in
+//! `fjall` as a compact index of this platform's executables and Steam IDs.
+//! Memory holds only sorted hashes of known executable file names; when a
+//! scan encounters a matching process, its rules are point-read from `fjall`.
 
-use crate::api::{Api, GameList};
-use anyhow::{Context, Result, ensure};
-use serde::{Deserialize, Serialize};
+#[cfg(test)]
+mod tests;
+
 use std::{
     cell::RefCell,
     collections::{HashMap, HashSet, hash_map::DefaultHasher},
     fs::File,
     hash::{Hash, Hasher},
-    io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write},
+    io::{BufReader, Read},
     path::{Path, PathBuf},
-    sync::Arc,
-    time::{Duration, SystemTime},
+    sync::{Arc, Mutex, Weak},
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
+
+use anyhow::{Context, Result, ensure};
+use fjall::{Database, Keyspace, PersistMode};
+use serde::{Deserialize, Serialize};
+
+use crate::{
+    api::{Api, GameList},
+    db::{DiscordDb, open_standalone_games_db},
 };
 
 const MAX_FILE: u64 = 32 * 1024 * 1024;
 /// How often the list is asked for again. An unchanged list costs only an
 /// answer that it's the same.
 pub(super) const MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
-/// The most file names whose rules are kept. Few running programs have a
-/// name the list knows; past this many, the kept rules start over.
+/// The most file names whose rules are kept in memory.
 const KEPT_NAMES: usize = 256;
 
-#[derive(Debug, Deserialize, Serialize)]
+const KEY_META: &[u8] = b"meta";
+const PREFIX_RULE: &[u8] = b"r:";
+const PREFIX_STEAM: &[u8] = b"s:";
+
+static STANDALONE_STORES: Mutex<Option<HashMap<PathBuf, Weak<GameStore>>>> = Mutex::new(None);
+
+#[derive(Debug, Deserialize)]
 struct Game {
     #[serde(default)]
     id: Option<String>,
@@ -36,7 +50,7 @@ struct Game {
     third_party_skus: Vec<Sku>,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Deserialize)]
 struct Executable {
     name: String,
     os: String,
@@ -46,10 +60,43 @@ struct Executable {
     arguments: Option<String>,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Deserialize)]
 struct Sku {
     distributor: String,
     id: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct TomlCatalog {
+    games: Vec<Game>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct CatalogMeta {
+    names: Vec<u64>,
+    with_arguments: Vec<u64>,
+    rules: usize,
+    updated_secs: u64,
+    #[serde(default)]
+    etag: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct StoredRule {
+    suffix: String,
+    windows: bool,
+    #[serde(default)]
+    arguments: Option<String>,
+    #[serde(default)]
+    game_id: Option<u64>,
+    game_name: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct StoredGame {
+    #[serde(default)]
+    id: Option<u64>,
+    name: String,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -65,6 +112,13 @@ impl GameInfo {
             name: game.name.clone(),
         })
     }
+
+    fn from_stored(stored: StoredGame) -> Arc<Self> {
+        Arc::new(Self {
+            id: stored.id,
+            name: stored.name.into_boxed_str(),
+        })
+    }
 }
 
 struct Rule {
@@ -72,6 +126,20 @@ struct Rule {
     windows: bool,
     arguments: Option<Box<str>>,
     game: Arc<GameInfo>,
+}
+
+impl Rule {
+    fn from_stored(stored: StoredRule) -> Self {
+        Self {
+            suffix: stored.suffix.into_boxed_str(),
+            windows: stored.windows,
+            arguments: stored.arguments.map(String::into_boxed_str),
+            game: Arc::new(GameInfo {
+                id: stored.game_id,
+                name: stored.game_name.into_boxed_str(),
+            }),
+        }
+    }
 }
 
 impl Executable {
@@ -88,24 +156,155 @@ impl Executable {
     }
 }
 
-/// What a read of the list found: rules by file name hash, and games by
-/// Steam id.
+#[derive(Clone)]
+pub(super) enum StoreTarget {
+    Shared,
+    Standalone(PathBuf),
+}
+
+pub(super) enum GameStore {
+    Shared(Arc<DiscordDb>),
+    Standalone { db: Database, games: Keyspace },
+}
+
+impl GameStore {
+    fn open(target: &StoreTarget) -> Result<Option<Arc<Self>>> {
+        match target {
+            StoreTarget::Shared => Ok(crate::cache::db().map(|db| Arc::new(Self::Shared(db)))),
+            StoreTarget::Standalone(path) => Ok(Some(Self::open_standalone(path)?)),
+        }
+    }
+
+    pub(super) fn open_standalone(path: &Path) -> Result<Arc<Self>> {
+        let mut guard = STANDALONE_STORES
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let map = guard.get_or_insert_with(HashMap::new);
+        if let Some(existing) = map.get(path).and_then(Weak::upgrade) {
+            return Ok(existing);
+        }
+        let (db, games) = open_standalone_games_db(path)?;
+        let store = Arc::new(Self::Standalone { db, games });
+        map.retain(|_, weak| weak.strong_count() > 0);
+        map.insert(path.to_path_buf(), Arc::downgrade(&store));
+        Ok(store)
+    }
+
+    fn keyspace(&self) -> &Keyspace {
+        match self {
+            Self::Shared(db) => &db.games,
+            Self::Standalone { games, .. } => games,
+        }
+    }
+
+    fn batch(&self) -> fjall::OwnedWriteBatch {
+        match self {
+            Self::Shared(db) => db.batch(),
+            Self::Standalone { db, .. } => db.batch(),
+        }
+    }
+
+    fn persist(&self) {
+        match self {
+            Self::Shared(db) => db.persist(),
+            Self::Standalone { db, .. } => {
+                if let Err(error) = db.persist(PersistMode::SyncAll) {
+                    tracing::warn!(%error, "could not persist game catalogue database");
+                }
+            }
+        }
+    }
+
+    fn read_meta(&self) -> Option<CatalogMeta> {
+        let slice = self.keyspace().get(KEY_META).ok()??;
+        rmp_serde::from_slice(&slice).ok()
+    }
+
+    fn write_meta(&self, meta: &CatalogMeta) -> Result<()> {
+        let encoded = rmp_serde::to_vec_named(meta)?;
+        self.keyspace().insert(KEY_META, encoded)?;
+        self.persist();
+        Ok(())
+    }
+
+    fn read_rules(&self, hash: u64) -> Option<Vec<Rule>> {
+        let slice = self.keyspace().get(rule_key(hash)).ok()??;
+        let stored: Vec<StoredRule> = rmp_serde::from_slice(&slice).ok()?;
+        Some(stored.into_iter().map(Rule::from_stored).collect())
+    }
+
+    fn read_steam(&self, id: u64) -> Option<Arc<GameInfo>> {
+        let slice = self.keyspace().get(steam_key(id)).ok()??;
+        let stored: StoredGame = rmp_serde::from_slice(&slice).ok()?;
+        Some(GameInfo::from_stored(stored))
+    }
+
+    fn replace_all(
+        &self,
+        meta: &CatalogMeta,
+        rules: &HashMap<u64, Vec<StoredRule>>,
+        steam: &HashMap<u64, StoredGame>,
+    ) -> Result<()> {
+        let ks = self.keyspace();
+        let mut batch = self.batch();
+        for guard in ks.prefix(PREFIX_RULE) {
+            if let Ok(key) = guard.key()
+                && key
+                    .get(PREFIX_RULE.len()..)
+                    .and_then(|bytes| <[u8; 8]>::try_from(bytes).ok())
+                    .map(u64::from_be_bytes)
+                    .is_none_or(|hash| !rules.contains_key(&hash))
+            {
+                batch.remove(ks, key);
+            }
+        }
+        for guard in ks.prefix(PREFIX_STEAM) {
+            if let Ok(key) = guard.key()
+                && key
+                    .get(PREFIX_STEAM.len()..)
+                    .and_then(|bytes| <[u8; 8]>::try_from(bytes).ok())
+                    .map(u64::from_be_bytes)
+                    .is_none_or(|id| !steam.contains_key(&id))
+            {
+                batch.remove(ks, key);
+            }
+        }
+        for (&hash, entries) in rules {
+            batch.insert(ks, rule_key(hash), rmp_serde::to_vec_named(entries)?);
+        }
+        for (&id, game) in steam {
+            batch.insert(ks, steam_key(id), rmp_serde::to_vec_named(game)?);
+        }
+        batch.insert(ks, KEY_META, rmp_serde::to_vec_named(meta)?);
+        batch.commit()?;
+        self.persist();
+        Ok(())
+    }
+}
+
 #[derive(Default)]
-struct Found {
+struct MemoryIndex {
     rules: HashMap<u64, Vec<Rule>>,
     steam: HashMap<u64, Arc<GameInfo>>,
 }
 
 #[derive(Default)]
+enum Backing {
+    #[default]
+    None,
+    Db(Arc<GameStore>),
+    Memory(Arc<MemoryIndex>),
+}
+
+#[derive(Default)]
 pub(super) struct Catalog {
-    /// The compact list, read again for the names a scan finds.
-    file: Option<File>,
-    /// Hashes of the lowercase file names the list has rules for, and of
-    /// those whose rules need the command line; both sorted.
+    backing: Backing,
+    /// Hashes of lowercase executable file names known to the catalogue, and
+    /// of those whose rules need command-line arguments; both sorted.
     names: Vec<u64>,
     with_arguments: Vec<u64>,
     rules: usize,
-    /// The rules read for a file name, by its hash: none if it has none.
+    /// Rules cached in memory per file-name hash.
     kept: RefCell<HashMap<u64, Box<[Rule]>>>,
 }
 
@@ -125,7 +324,46 @@ fn name_hash(file: &str) -> u64 {
     hash.finish()
 }
 
-fn read_games(reader: impl Read, visit: impl FnMut(Game) -> Result<()>) -> Result<usize> {
+fn rule_key(hash: u64) -> [u8; 10] {
+    let mut key = [0_u8; 10];
+    key[..2].copy_from_slice(PREFIX_RULE);
+    key[2..].copy_from_slice(&hash.to_be_bytes());
+    key
+}
+
+fn steam_key(id: u64) -> [u8; 10] {
+    let mut key = [0_u8; 10];
+    key[..2].copy_from_slice(PREFIX_STEAM);
+    key[2..].copy_from_slice(&id.to_be_bytes());
+    key
+}
+
+fn now_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|since| since.as_secs())
+        .unwrap_or_default()
+}
+
+fn filter_game(mut game: Game) -> Option<Game> {
+    game.executables.retain(|exe| {
+        !exe.is_launcher
+            && !exe.name.is_empty()
+            && (exe.os == host_os() || (cfg!(target_os = "linux") && exe.os == "win32"))
+    });
+    game.third_party_skus
+        .retain(|sku| sku.distributor == "steam" && sku.id.is_some());
+    let valid = !game.name.trim().is_empty()
+        && game.name.chars().count() <= 128
+        && game
+            .id
+            .as_deref()
+            .is_none_or(|id| id.parse::<u64>().is_ok_and(|n| n > 0))
+        && (!game.executables.is_empty() || !game.third_party_skus.is_empty());
+    valid.then_some(game)
+}
+
+fn read_json_games(reader: impl Read, visit: impl FnMut(Game) -> Result<()>) -> Result<usize> {
     // Filter each entry as it is read. Keeping all platforms/SKUs until the
     // complete 13+ MiB response is parsed needlessly doubles peak allocations.
     struct Games<F>(F);
@@ -139,22 +377,8 @@ fn read_games(reader: impl Read, visit: impl FnMut(Game) -> Result<()>) -> Resul
             mut seq: A,
         ) -> std::result::Result<Self::Value, A::Error> {
             let mut count = 0;
-            while let Some(mut game) = seq.next_element::<Game>()? {
-                game.executables.retain(|exe| {
-                    !exe.is_launcher
-                        && !exe.name.is_empty()
-                        && (exe.os == host_os() || (cfg!(target_os = "linux") && exe.os == "win32"))
-                });
-                game.third_party_skus
-                    .retain(|sku| sku.distributor == "steam" && sku.id.is_some());
-                if !game.name.trim().is_empty()
-                    && game.name.chars().count() <= 128
-                    && game
-                        .id
-                        .as_deref()
-                        .is_none_or(|id| id.parse::<u64>().is_ok_and(|n| n > 0))
-                    && (!game.executables.is_empty() || !game.third_party_skus.is_empty())
-                {
+            while let Some(game) = seq.next_element::<Game>()? {
+                if let Some(game) = filter_game(game) {
                     (self.0)(game).map_err(serde::de::Error::custom)?;
                     count += 1;
                 }
@@ -169,8 +393,20 @@ fn read_games(reader: impl Read, visit: impl FnMut(Game) -> Result<()>) -> Resul
     Ok(count)
 }
 
-/// Opens a list, refusing one too big to be Discord's.
-fn open(path: &Path) -> Result<File> {
+fn read_toml_games(text: &str, mut visit: impl FnMut(Game) -> Result<()>) -> Result<usize> {
+    let parsed: TomlCatalog = toml::from_str(text)?;
+    let mut count = 0;
+    for game in parsed.games {
+        if let Some(game) = filter_game(game) {
+            visit(game)?;
+            count += 1;
+        }
+    }
+    Ok(count)
+}
+
+/// Opens a list file, refusing one too big to be Discord's.
+fn open_file(path: &Path) -> Result<File> {
     let file = File::open(path)?;
     ensure!(
         file.metadata()?.len() <= MAX_FILE,
@@ -179,74 +415,58 @@ fn open(path: &Path) -> Result<File> {
     Ok(file)
 }
 
-#[cfg(windows)]
-fn snapshot(mut file: &File) -> std::io::Result<File> {
-    // Windows cannot replace an open cache with MoveFileExW. Keep the index
-    // paired with its own copy so lookups can continue during refresh.
-    let mut snapshot = tempfile::tempfile()?;
-    file.rewind()?;
-    std::io::copy(&mut file, &mut snapshot)?;
-    snapshot.rewind()?;
-    Ok(snapshot)
+/// Inspects a standalone `fjall` game cache directory (used by integration tests).
+pub fn inspect_cache(path: &Path) -> Option<(usize, Option<String>)> {
+    let store = GameStore::open_standalone(path).ok()?;
+    let meta = store.read_meta()?;
+    Some((meta.rules, meta.etag))
 }
 
 impl Catalog {
+    /// Opens an existing `fjall`-backed catalogue and returns its age.
+    pub(super) fn load_store(target: &StoreTarget) -> Option<(Self, Option<Duration>)> {
+        let store = GameStore::open(target).ok()??;
+        let meta = store.read_meta()?;
+        let age = SystemTime::now()
+            .duration_since(UNIX_EPOCH + Duration::from_secs(meta.updated_secs))
+            .ok();
+        let catalog = Self {
+            backing: Backing::Db(store),
+            names: meta.names,
+            with_arguments: meta.with_arguments,
+            rules: meta.rules,
+            kept: RefCell::new(HashMap::new()),
+        };
+        Some((catalog, age))
+    }
+
+    /// Reads a catalogue from a `fjall` directory, a TOML file (`[[games]]`),
+    /// or a Discord JSON catalogue file.
     pub(super) fn read(path: &Path) -> Result<Self> {
-        let file = open(path)?;
-        #[cfg(windows)]
-        let file = {
-            let copy = snapshot(&file)?;
-            drop(file);
-            copy
-        };
-        let mut catalog = Self::default();
-        read_games(&file, |game| {
-            catalog.learn(&game);
-            Ok(())
-        })?;
-        catalog.finish(file);
-        Ok(catalog)
-    }
-
-    fn learn(&mut self, game: &Game) {
-        for exe in &game.executables {
-            let Some((_, file)) = exe.rule() else {
-                continue;
-            };
-            let hash = name_hash(&file);
-            self.names.push(hash);
-            if exe.arguments.is_some() {
-                self.with_arguments.push(hash);
-            }
-            self.rules += 1;
+        if path.is_dir() {
+            let store = GameStore::open_standalone(path)?;
+            let meta = store
+                .read_meta()
+                .context("game catalogue database has no metadata")?;
+            return Ok(Self {
+                backing: Backing::Db(store),
+                names: meta.names,
+                with_arguments: meta.with_arguments,
+                rules: meta.rules,
+                kept: RefCell::new(HashMap::new()),
+            });
         }
-    }
-
-    fn finish(&mut self, file: File) {
-        for hashes in [&mut self.names, &mut self.with_arguments] {
-            hashes.sort_unstable();
-            hashes.dedup();
-            hashes.shrink_to_fit();
-        }
-        self.file = Some(file);
-    }
-
-    /// Reads the list once, for the rules of these file names and the games
-    /// of these Steam ids.
-    fn look_up(&self, names: &HashSet<u64>, steam: &HashSet<u64>) -> Result<Found> {
-        let mut found = Found::default();
-        let Some(mut file) = self.file.as_ref() else {
-            return Ok(found);
-        };
-        file.seek(SeekFrom::Start(0))?;
-        read_games(file, |game| {
+        let file = open_file(path)?;
+        let mut names = Vec::new();
+        let mut with_arguments = Vec::new();
+        let mut rule_count = 0;
+        let mut index = MemoryIndex::default();
+        let collect = |game: Game| -> Result<()> {
             let mut info = None;
             for sku in &game.third_party_skus {
-                if let Some(id) = sku.id.as_deref().and_then(|id| id.parse().ok())
-                    && steam.contains(&id)
-                {
+                if let Some(id) = sku.id.as_deref().and_then(|id| id.parse().ok()) {
                     let info = info.get_or_insert_with(|| GameInfo::of(&game));
-                    found.steam.entry(id).or_insert_with(|| info.clone());
+                    index.steam.entry(id).or_insert_with(|| info.clone());
                 }
             }
             for exe in &game.executables {
@@ -254,22 +474,37 @@ impl Catalog {
                     continue;
                 };
                 let hash = name_hash(&file);
-                if names.contains(&hash) {
-                    found.rules.entry(hash).or_default().push(Rule {
-                        suffix: suffix.into_boxed_str(),
-                        windows: exe.os == "win32",
-                        arguments: exe.arguments.as_deref().map(Into::into),
-                        game: info.get_or_insert_with(|| GameInfo::of(&game)).clone(),
-                    });
+                names.push(hash);
+                if exe.arguments.is_some() {
+                    with_arguments.push(hash);
                 }
+                rule_count += 1;
+                index.rules.entry(hash).or_default().push(Rule {
+                    suffix: suffix.into_boxed_str(),
+                    windows: exe.os == "win32",
+                    arguments: exe.arguments.as_deref().map(Into::into),
+                    game: info.get_or_insert_with(|| GameInfo::of(&game)).clone(),
+                });
             }
             Ok(())
-        })?;
-        Ok(found)
+        };
+        if path.extension().and_then(|e| e.to_str()) == Some("toml") {
+            let text = std::fs::read_to_string(path)?;
+            read_toml_games(&text, collect)?;
+        } else {
+            read_json_games(file, collect)?;
+        }
+        dedup_sorted(&mut names);
+        dedup_sorted(&mut with_arguments);
+        Ok(Self {
+            backing: Backing::Memory(Arc::new(index)),
+            names,
+            with_arguments,
+            rules: rule_count,
+            kept: RefCell::new(HashMap::new()),
+        })
     }
 
-    /// Has the rules for the file names of these paths read, all at once,
-    /// so matching them doesn't read the list once for each.
     pub(super) fn prepare<'a>(&self, paths: impl IntoIterator<Item = (&'a str, bool)>) {
         let kept = self.kept.borrow();
         let wanted: HashSet<u64> = paths
@@ -285,35 +520,47 @@ impl Catalog {
     }
 
     fn keep(&self, wanted: HashSet<u64>) {
-        let mut rules = match self.look_up(&wanted, &HashSet::new()) {
-            Ok(found) => found.rules,
-            Err(error) => {
-                tracing::debug!(%error, "could not read the game catalogue again");
-                HashMap::new()
-            }
-        };
         let mut kept = self.kept.borrow_mut();
         if kept.len() + wanted.len() > KEPT_NAMES {
             kept.clear();
         }
         for hash in wanted {
-            let found = rules.remove(&hash).unwrap_or_default();
+            let found = match &self.backing {
+                Backing::None => Vec::new(),
+                Backing::Db(store) => store.read_rules(hash).unwrap_or_default(),
+                Backing::Memory(index) => index
+                    .rules
+                    .get(&hash)
+                    .map(|rules| {
+                        rules
+                            .iter()
+                            .map(|rule| Rule {
+                                suffix: rule.suffix.clone(),
+                                windows: rule.windows,
+                                arguments: rule.arguments.clone(),
+                                game: rule.game.clone(),
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+            };
             kept.insert(hash, found.into_boxed_slice());
         }
     }
 
-    /// The games of these Steam ids, from one read of the list.
     pub(super) fn steam_games(&self, ids: &HashSet<u64>) -> HashMap<u64, Arc<GameInfo>> {
-        if ids.is_empty() {
-            return HashMap::new();
-        }
-        match self.look_up(&HashSet::new(), ids) {
-            Ok(found) => found.steam,
-            Err(error) => {
-                tracing::debug!(%error, "could not read the game catalogue for Steam");
-                HashMap::new()
+        let mut found = HashMap::new();
+        for &id in ids {
+            let game = match &self.backing {
+                Backing::None => None,
+                Backing::Db(store) => store.read_steam(id),
+                Backing::Memory(index) => index.steam.get(&id).cloned(),
+            };
+            if let Some(game) = game {
+                found.insert(id, game);
             }
         }
+        found
     }
 
     pub(super) fn matches(
@@ -332,8 +579,6 @@ impl Catalog {
     fn matches_macos(&self, path: &str, args: &[std::ffi::OsString]) -> Option<Arc<GameInfo>> {
         let path = normalize(path, true);
         self.match_path(&path, args, false).or_else(|| {
-            // Discord names macOS app bundles, while sysinfo supplies the
-            // executable inside App.app/Contents/MacOS/. Match the outer app.
             let end = path.find(".app/")? + 4;
             self.match_path(&path[..end], args, false)
         })
@@ -379,8 +624,12 @@ impl Catalog {
     }
 }
 
-/// The lowercase file names a path may match by: on macOS, also its app
-/// bundle's.
+fn dedup_sorted(hashes: &mut Vec<u64>) {
+    hashes.sort_unstable();
+    hashes.dedup();
+    hashes.shrink_to_fit();
+}
+
 fn file_names(path: &str, windows: bool) -> impl Iterator<Item = String> {
     let path = normalize(path, windows || cfg!(target_os = "macos"));
     let bundle = (cfg!(target_os = "macos") && !windows)
@@ -434,46 +683,32 @@ fn arguments_match(args: &[std::ffi::OsString], expected: &str) -> bool {
     command.contains(expected)
 }
 
-/// How long ago the list at `path` was fetched, or found unchanged.
-pub(super) fn age(path: &Path) -> Option<Duration> {
-    let modified = std::fs::metadata(path).and_then(|m| m.modified()).ok()?;
-    SystemTime::now().duration_since(modified).ok()
-}
-
-/// Where the CDN's version of the list at `cache` is kept.
-fn etag_file(cache: &Path) -> PathBuf {
-    cache.with_extension("etag")
-}
-
 /// What asking for the list again found.
 pub(super) enum Refreshed {
     Unchanged,
     New(Catalog),
 }
 
-/// Downloads and compacts the list off the runtime, replacing the cache only
-/// once the whole answer proved valid; a failure leaves the earlier list.
-/// With `revalidate`, the cache holds the list the CDN's version kept
-/// beside it names, and an unchanged list isn't downloaded again.
+/// Downloads and compacts Discord's `/games/detectable` response into `fjall`,
+/// replacing the stored index only once the whole download proves valid.
 pub(super) async fn refresh(
     api: &Api,
-    cache: Option<PathBuf>,
+    target: Option<StoreTarget>,
     revalidate: bool,
 ) -> Result<Refreshed> {
-    let (temp, cache, etag) = tokio::task::spawn_blocking(move || -> Result<_> {
-        let temp = match cache.as_ref().and_then(|p| p.parent()) {
-            Some(parent) => {
-                std::fs::create_dir_all(parent)?;
-                tempfile::NamedTempFile::new_in(parent)?
-            }
-            None => tempfile::NamedTempFile::new()?,
+    let (temp, target, etag) = tokio::task::spawn_blocking(move || -> Result<_> {
+        let temp = tempfile::NamedTempFile::new()?;
+        let etag = if revalidate {
+            target
+                .as_ref()
+                .and_then(|t| GameStore::open(t).ok().flatten())
+                .and_then(|store| store.read_meta())
+                .and_then(|meta| meta.etag)
+                .filter(|etag| etag.len() <= 256)
+        } else {
+            None
         };
-        let etag = cache
-            .as_deref()
-            .filter(|_| revalidate)
-            .and_then(|cache| std::fs::read_to_string(etag_file(cache)).ok())
-            .filter(|etag| etag.len() <= 256);
-        Ok((temp, cache, etag))
+        Ok((temp, target, etag))
     })
     .await??;
     let answer = tokio::time::timeout(
@@ -484,33 +719,17 @@ pub(super) async fn refresh(
     tokio::task::spawn_blocking(move || -> Result<_> {
         match answer {
             GameList::Unchanged => {
-                // Its age says when to ask again.
-                if let Some(cache) = &cache {
-                    File::options()
-                        .write(true)
-                        .open(cache)?
-                        .set_modified(SystemTime::now())?;
+                if let Some(target) = &target
+                    && let Some(store) = GameStore::open(target)?
+                    && let Some(mut meta) = store.read_meta()
+                {
+                    meta.updated_secs = now_secs();
+                    store.write_meta(&meta)?;
                 }
                 Ok(Refreshed::Unchanged)
             }
             GameList::Written(etag) => {
-                let catalog = compact(temp.path(), cache.as_deref())?;
-                if let Some(cache) = &cache {
-                    let file = etag_file(cache);
-                    let kept = match etag {
-                        Some(etag) => std::fs::write(file, etag),
-                        None => std::fs::remove_file(file).or_else(|error| {
-                            if error.kind() == std::io::ErrorKind::NotFound {
-                                Ok(())
-                            } else {
-                                Err(error)
-                            }
-                        }),
-                    };
-                    if let Err(error) = kept {
-                        tracing::debug!(%error, "could not keep the game list's version");
-                    }
-                }
+                let catalog = compact(temp.path(), target.as_ref(), etag)?;
                 Ok(Refreshed::New(catalog))
             }
         }
@@ -518,227 +737,82 @@ pub(super) async fn refresh(
     .await?
 }
 
-/// Writes the compact list from a download and learns its names, one game
-/// at a time. The download stays readable until validation finishes, and a
-/// bad response never replaces the cache. Without a cache file, the list
-/// goes to a file that's gone once the catalogue is.
-fn compact(source: &Path, cache: Option<&Path>) -> Result<Catalog> {
-    let mut output = match cache {
-        Some(path) => Output::Named(tempfile::NamedTempFile::new_in(
-            path.parent().unwrap_or_else(|| Path::new(".")),
-        )?),
-        None => Output::Unnamed(tempfile::tempfile()?),
-    };
-    let mut writer = BufWriter::new(output.file());
-    writer.write_all(b"[")?;
-    let mut catalog = Catalog::default();
-    let mut first = true;
-    let count = read_games(open(source)?, |game| {
-        if !first {
-            writer.write_all(b",")?;
+fn compact(source: &Path, target: Option<&StoreTarget>, etag: Option<String>) -> Result<Catalog> {
+    let mut names = Vec::new();
+    let mut with_arguments = Vec::new();
+    let mut rule_count = 0;
+    let mut rules_by_hash: HashMap<u64, Vec<StoredRule>> = HashMap::new();
+    let mut steam_by_id: HashMap<u64, StoredGame> = HashMap::new();
+    let count = read_json_games(open_file(source)?, |game| {
+        let game_id = game.id.as_deref().and_then(|id| id.parse().ok());
+        for sku in &game.third_party_skus {
+            if let Some(id) = sku.id.as_deref().and_then(|id| id.parse().ok()) {
+                steam_by_id.entry(id).or_insert_with(|| StoredGame {
+                    id: game_id,
+                    name: game.name.to_string(),
+                });
+            }
         }
-        serde_json::to_writer(&mut writer, &game)?;
-        first = false;
-        catalog.learn(&game);
+        for exe in &game.executables {
+            let Some((suffix, file)) = exe.rule() else {
+                continue;
+            };
+            let hash = name_hash(&file);
+            names.push(hash);
+            if exe.arguments.is_some() {
+                with_arguments.push(hash);
+            }
+            rule_count += 1;
+            rules_by_hash.entry(hash).or_default().push(StoredRule {
+                suffix,
+                windows: exe.os == "win32",
+                arguments: exe.arguments.clone(),
+                game_id,
+                game_name: game.name.to_string(),
+            });
+        }
         Ok(())
     })
     .context("invalid game catalogue")?;
     ensure!(count > 0, "game catalogue contains no supported games");
-    writer.write_all(b"]")?;
-    writer.flush()?;
-    drop(writer);
-    let file = match (output, cache) {
-        (Output::Named(file), Some(path)) => {
-            #[cfg(windows)]
-            {
-                let copy = snapshot(file.as_file())?;
-                file.persist(path)?;
-                copy
-            }
-            #[cfg(not(windows))]
-            {
-                file.persist(path)?
-            }
-        }
-        (Output::Named(file), None) => file.into_file(),
-        (Output::Unnamed(file), _) => file,
+    dedup_sorted(&mut names);
+    dedup_sorted(&mut with_arguments);
+
+    if let Some(target) = target
+        && let Some(store) = GameStore::open(target)?
+    {
+        let meta = CatalogMeta {
+            names: names.clone(),
+            with_arguments: with_arguments.clone(),
+            rules: rule_count,
+            updated_secs: now_secs(),
+            etag,
+        };
+        store.replace_all(&meta, &rules_by_hash, &steam_by_id)?;
+        return Ok(Catalog {
+            backing: Backing::Db(store),
+            names,
+            with_arguments,
+            rules: rule_count,
+            kept: RefCell::new(HashMap::new()),
+        });
+    }
+
+    let index = MemoryIndex {
+        rules: rules_by_hash
+            .into_iter()
+            .map(|(h, v)| (h, v.into_iter().map(Rule::from_stored).collect()))
+            .collect(),
+        steam: steam_by_id
+            .into_iter()
+            .map(|(id, g)| (id, GameInfo::from_stored(g)))
+            .collect(),
     };
-    catalog.finish(file);
-    Ok(catalog)
-}
-
-enum Output {
-    Named(tempfile::NamedTempFile),
-    Unnamed(File),
-}
-
-impl Output {
-    fn file(&mut self) -> &mut File {
-        match self {
-            Self::Named(file) => file.as_file_mut(),
-            Self::Unnamed(file) => file,
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    fn catalog(games: serde_json::Value) -> (tempfile::NamedTempFile, Catalog) {
-        let file = tempfile::NamedTempFile::new().unwrap();
-        std::fs::write(file.path(), serde_json::to_vec(&games).unwrap()).unwrap();
-        let catalog = Catalog::read(file.path()).unwrap();
-        (file, catalog)
-    }
-
-    #[test]
-    fn compact_cache_streams_supported_entries_and_preserves_old_cache_on_error() {
-        let directory = tempfile::tempdir().unwrap();
-        let source = directory.path().join("download.json");
-        let cache = directory.path().join("cache.json");
-        let game = json!({"id":"42","name":"Game","description":"discard this", "executables":[{"os":host_os(),"name":"game"}]});
-        std::fs::write(&source, serde_json::to_vec(&[game]).unwrap()).unwrap();
-        let indexed = compact(&source, Some(&cache)).unwrap();
-        assert_eq!(indexed.rule_count(), 1);
-        assert!(
-            indexed
-                .matches("/opt/game", &[], cfg!(target_os = "windows"))
-                .is_some(),
-            "the catalogue reads the cache it wrote"
-        );
-        let loaded = Catalog::read(&cache).unwrap();
-        assert_eq!(loaded.rule_count(), 1);
-        let value: serde_json::Value =
-            serde_json::from_slice(&std::fs::read(&cache).unwrap()).unwrap();
-        assert!(value[0].get("description").is_none());
-        let replacement = json!([{"id":"43","name":"New Game","executables":[{"os":host_os(),"name":"new-game"}]}]);
-        std::fs::write(&source, serde_json::to_vec(&replacement).unwrap()).unwrap();
-        let refreshed = compact(&source, Some(&cache)).unwrap();
-        let windows = cfg!(target_os = "windows");
-        assert!(refreshed.matches("/opt/new-game", &[], windows).is_some());
-        assert!(loaded.matches("/opt/game", &[], windows).is_some());
-        let saved = std::fs::read(&cache).unwrap();
-        let mut invalid = std::fs::read(&source).unwrap();
-        invalid.extend_from_slice(b" trailing invalid data");
-        std::fs::write(&source, invalid).unwrap();
-        assert!(compact(&source, Some(&cache)).is_err());
-        assert_eq!(std::fs::read(&cache).unwrap(), saved);
-        std::fs::write(&source, b"[]").unwrap();
-        assert!(compact(&source, Some(&cache)).is_err());
-        assert_eq!(std::fs::read(&cache).unwrap(), saved);
-        // Without a cache, the list lives as long as the catalogue.
-        std::fs::write(&source, &saved).unwrap();
-        let unnamed = compact(&source, None).unwrap();
-        std::fs::remove_file(&source).unwrap();
-        assert!(unnamed.matches("/opt/new-game", &[], windows).is_some());
-    }
-
-    #[test]
-    fn reads_public_nullable_skus_and_discards_launchers_and_other_platforms() {
-        let (file, catalog) = catalog(json!([
-            {"id":"42", "name":"Verified Steam Game", "third_party_skus":[
-                {"distributor":"battlenet", "id":null}, {"distributor":"steam", "id":"123"}],
-                "executables":[{"name":"launcher", "os":host_os(), "is_launcher":true}]},
-            {"id":"43", "name":"Game", "executables":[{"name":"native_game", "os":host_os()}]}
-        ]));
-        let steam = catalog.steam_games(&HashSet::from([123, 124]));
-        assert_eq!(&*steam[&123].name, "Verified Steam Game");
-        assert_eq!(steam[&123].id, Some(42));
-        assert!(!steam.contains_key(&124));
-        assert!(
-            catalog
-                .matches("/games/launcher", &[], cfg!(target_os = "windows"))
-                .is_none()
-        );
-        assert!(
-            catalog
-                .matches("/games/native_game", &[], cfg!(target_os = "windows"))
-                .is_some()
-        );
-        std::fs::write(file.path(), "[] trailing invalid data").unwrap();
-        assert!(Catalog::read(file.path()).is_err());
-    }
-
-    #[test]
-    #[cfg(target_os = "linux")]
-    fn keeps_only_name_hashes_and_reads_rules_once_per_name() {
-        let (_file, catalog) = catalog(json!([
-            {"id":"42","name":"Game","executables":[{"os":"win32","name":"game.exe"},{"os":"linux","name":"game"}]},
-            {"id":"43","name":"Other","executables":[{"os":"linux","name":"other"}]}
-        ]));
-        assert!(
-            catalog.kept.borrow().is_empty(),
-            "no rules until a name is seen"
-        );
-        catalog.prepare([("/opt/game", false), ("/opt/unknown", false)]);
-        assert_eq!(catalog.kept.borrow().len(), 1, "only names the list has");
-        assert!(catalog.matches("/opt/game", &[], false).is_some());
-        assert!(catalog.matches("C:/game.exe", &[], true).is_some());
-        assert_eq!(catalog.kept.borrow().len(), 2, "game.exe and game differ");
-        assert!(catalog.matches("/opt/other", &[], false).is_some());
-        assert_eq!(catalog.kept.borrow().len(), 3);
-    }
-
-    // Linux keeps Windows rules too, for Wine.
-    #[test]
-    #[cfg(target_os = "linux")]
-    fn matches_paths_on_component_boundaries_and_windows_case() {
-        let (_file, catalog) = catalog(json!([{"id":"42","name":"Game","executables":[
-            {"os":"win32","name":"Game/Game.EXE"},
-            {"os":"linux","name":"game"}]}]));
-        assert!(
-            catalog
-                .matches("C:\\Games\\GAME\\game.exe", &[], true)
-                .is_some()
-        );
-        assert!(
-            catalog
-                .matches("C:/AnotherGame/game.exe", &[], true)
-                .is_none()
-        );
-        assert!(catalog.matches("/opt/game", &[], false).is_some());
-        assert!(catalog.matches("/opt/notgame", &[], false).is_none());
-        assert!(catalog.match_path("/opt/GAME", &[], false).is_none());
-    }
-
-    #[test]
-    #[cfg(target_os = "macos")]
-    fn macos_recognizes_the_app_bundle_instead_of_the_inner_executable() {
-        let (_file, catalog) = catalog(json!([{
-            "id":"42", "name":"Mac Game", "executables":[{"os":"darwin", "name":"game.app"}]
-        }]));
-        assert_eq!(
-            &*catalog
-                .matches_macos("/Applications/Game.app/Contents/MacOS/Game", &[])
-                .unwrap()
-                .name,
-            "Mac Game"
-        );
-        assert!(
-            catalog
-                .matches_macos("/Applications/OtherGame.app/Contents/MacOS/Game", &[])
-                .is_none()
-        );
-    }
-
-    #[test]
-    #[cfg(any(target_os = "linux", target_os = "windows"))]
-    fn windows_handles_verbatim_paths_and_rules_with_multiple_arguments() {
-        assert_eq!(normalize(r"\\?\C:\Games\Fixture", true), "c:/games/fixture");
-        assert_eq!(normalize(r"\\?\UNC\server\Games", true), "//server/games");
-        let (_file, catalog) = catalog(json!([{
-            "name":"Runtime Game", "executables":[{"os":"win32", "name":"java.exe", "arguments":"--game fixture"}]
-        }]));
-        assert!(catalog.needs_arguments("C:/Runtime/java.exe"));
-        assert!(!catalog.needs_arguments("C:/Runtime/game.exe"));
-        assert!(catalog.matches("C:/Runtime/java.exe", &[], true).is_none());
-        let args = ["java.exe", "--game", "fixture"].map(std::ffi::OsString::from);
-        assert!(
-            catalog
-                .matches("C:/Runtime/java.exe", &args, true)
-                .is_some()
-        );
-    }
+    Ok(Catalog {
+        backing: Backing::Memory(Arc::new(index)),
+        names,
+        with_arguments,
+        rules: rule_count,
+        kept: RefCell::new(HashMap::new()),
+    })
 }
