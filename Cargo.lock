@@ -3968,6 +3968,7 @@ dependencies = [
  "handy-keys",
  "icebreak-core",
  "icebreak-rune",
+ "icebreak-themes",
  "image",
  "minisign-verify",
  "reqwest 0.13.5",

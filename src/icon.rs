@@ -5,10 +5,8 @@ use std::{
     path::Path,
 };
 
-use icebreak_core::{
-    desktop::{IconChoice, IconTarget},
-    theme::{self, Theme},
-};
+use icebreak_core::desktop::{IconChoice, IconTarget};
+use icebreak_themes::theme::{self, Theme};
 use image::{ImageFormat, ImageReader, RgbaImage, imageops};
 
 /// A picture as straight (not premultiplied) RGBA, four bytes a pixel.
