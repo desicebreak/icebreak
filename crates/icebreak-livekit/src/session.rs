@@ -23,7 +23,20 @@ use crate::net::IceServer;
 use crate::peer::{Command, Peer, PeerEvent, Role};
 use crate::room::{ConnectOptions, Shared, lock};
 use crate::signal::server_address;
-use crate::track::{LocalAudioTrack, LocalInner};
+
+/// A published track, audio or video, which a full reconnect publishes
+/// again.
+pub(crate) trait Republish: Send + Sync {
+    /// Unpublished by its owner: nothing to publish again.
+    fn unpublished(&self) -> bool;
+
+    /// Publishes the track on a rejoined session, and sends its frames
+    /// there from then on.
+    fn republish<'a>(self: Arc<Self>, shared: &'a Arc<Shared>) -> Republishing<'a>;
+}
+
+/// [`Republish::republish`]'s future.
+pub(crate) type Republishing<'a> = Pin<Box<dyn Future<Output = Result<(), Error>> + Send + 'a>>;
 
 /// Where a full reconnect gets a token for the same room and identity.
 /// Without one, it rejoins with the token the server last refreshed.
@@ -45,7 +58,7 @@ pub(crate) struct Current {
     /// Set by `Room::close`: the signal closing then isn't a fault.
     pub(crate) closed: Arc<AtomicBool>,
     /// The published tracks, which a full reconnect publishes again.
-    tracks: Mutex<Vec<Weak<LocalInner>>>,
+    tracks: Mutex<Vec<Weak<dyn Republish>>>,
 }
 
 impl Current {
@@ -65,16 +78,17 @@ impl Current {
         self.closed.load(Ordering::Acquire)
     }
 
-    pub(crate) fn add_track(&self, track: &LocalAudioTrack) {
+    pub(crate) fn add_track(&self, track: Weak<dyn Republish>) {
         let mut tracks = lock(&self.tracks);
         tracks.retain(|track| track.strong_count() > 0);
-        tracks.push(track.downgrade());
+        tracks.push(track);
     }
 
-    fn live_tracks(&self) -> Vec<LocalAudioTrack> {
+    fn live_tracks(&self) -> Vec<Arc<dyn Republish>> {
         lock(&self.tracks)
             .iter()
-            .filter_map(LocalAudioTrack::upgrade)
+            .filter_map(Weak::upgrade)
+            .filter(|track| !track.unpublished())
             .collect()
     }
 }

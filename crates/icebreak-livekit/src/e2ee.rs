@@ -17,7 +17,7 @@ use aes_gcm::{Aes128Gcm, Nonce};
 use crate::room::lock;
 
 mod video;
-pub(crate) use video::decrypt_video;
+pub(crate) use video::{decrypt_video, encrypts};
 
 const SALT: &[u8] = b"LKFrameEncryptionKey";
 const IV_LENGTH: usize = 12;
@@ -121,13 +121,31 @@ impl FrameEncryptor {
         timestamp: u32,
         frame: &[u8],
     ) -> Option<Vec<u8>> {
-        let clear = AUDIO_CLEAR_BYTES.min(frame.len());
-        let (header, payload) = frame.split_at(clear);
+        let iv = self.iv(timestamp);
+        self.seal(keys, frame, AUDIO_CLEAR_BYTES.min(frame.len()), iv)
+    }
+
+    /// The next frame's IV, as libwebrtc's cryptor makes it: the stream,
+    /// the RTP time, and the RTP time less a count.
+    fn iv(&self, timestamp: u32) -> [u8; IV_LENGTH] {
         let count = self.count.fetch_add(1, Ordering::Relaxed);
         let mut iv = [0; IV_LENGTH];
         iv[..4].copy_from_slice(&self.stream.to_be_bytes());
         iv[4..8].copy_from_slice(&timestamp.to_be_bytes());
         iv[8..].copy_from_slice(&timestamp.wrapping_sub(count % 0xFFFF).to_be_bytes());
+        iv
+    }
+
+    /// Encrypts all but the first `clear` bytes of a frame, which the
+    /// ciphertext authenticates, and appends the trailer.
+    fn seal(
+        &self,
+        keys: &KeyRing,
+        frame: &[u8],
+        clear: usize,
+        iv: [u8; IV_LENGTH],
+    ) -> Option<Vec<u8>> {
+        let (header, payload) = frame.split_at(clear);
         let index = keys.local_index.load(Ordering::Acquire);
         let identity = lock(&keys.local_identity).clone();
         let sealed = keys.with_key(&identity, index, |key| {

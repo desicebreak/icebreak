@@ -3,12 +3,92 @@
 //! frame: H264 keeps everything up to and including the first slice's NAL
 //! header and one byte more, and escapes its ciphertext as RBSP so no start
 //! code appears in it; AV1 keeps nothing.
+//!
+//! Receivers authenticate the clear part as their depacketizer hands it
+//! over, which isn't byte for byte what an encoder wrote: each NAL unit
+//! comes after a four-byte start code, and access unit delimiters are gone.
+//! So the frame takes that form before it's encrypted, as libwebrtc's
+//! encoders write it already.
+//!
+//! This side encrypts only H264: str0m's AV1 packetizer reads each frame's
+//! OBU headers, which an encrypted AV1 frame keeps none of, and LiveKit's
+//! cryptor names no clear bytes for H265.
 
-use super::{KeyRing, open};
+use super::{FrameEncryptor, IV_LENGTH, KeyRing, TRAILER, open};
 use crate::video::VideoCodec;
 
 /// H264's coded slices: an IDR picture's, and any other's.
 const H264_SLICES: [u8; 2] = [5, 1];
+/// H264's access unit delimiter, which packetizers drop.
+const H264_DELIMITER: u8 = 9;
+const START_CODE: [u8; 4] = [0, 0, 0, 1];
+/// IVs to try for a frame: see [`FrameEncryptor::encrypt_video`].
+const SEAL_ATTEMPTS: usize = 16;
+
+/// Whether this side encrypts frames in `codec`.
+pub(crate) fn encrypts(codec: VideoCodec) -> bool {
+    codec == VideoCodec::H264
+}
+
+impl FrameEncryptor {
+    /// Encrypts an H264 frame sent at RTP time `timestamp`, as LiveKit's
+    /// cryptor does: in the clear up to the first slice's header and a byte
+    /// more, and everything after escaped as RBSP. `None` while there's no
+    /// key, or for a codec this side doesn't encrypt: the frame is dropped,
+    /// not sent in the clear.
+    pub(crate) fn encrypt_video(
+        &self,
+        keys: &KeyRing,
+        codec: VideoCodec,
+        timestamp: u32,
+        frame: &[u8],
+    ) -> Option<Vec<u8>> {
+        if !encrypts(codec) {
+            return None;
+        }
+        let frame = &as_received(frame)?;
+        let clear = h264_clear_bytes(frame);
+        // An IV must leave the frame readable: receivers read the IV and
+        // trailer at the frame's end before they unescape, so they must come
+        // out of escaping as they went in, and no start code may straddle
+        // the clear part's end. And libwebrtc's depacketizer reads the first
+        // slice's first three header fields, which an x264 keyframe's
+        // doesn't fit in the one clear byte: its PPS id must still read
+        // right through the ciphertext, or libwebrtc drops the keyframe.
+        // Receivers take any IV, so a random one is tried until all hold:
+        // about two for a keyframe, one for anything else.
+        let header = slice_header(&frame[clear - 1..]);
+        let mut readable = None;
+        for attempt in 0..SEAL_ATTEMPTS {
+            let iv = if attempt == 0 {
+                self.iv(timestamp)
+            } else {
+                let mut iv = [0; IV_LENGTH];
+                iv.copy_from_slice(&uuid::Uuid::new_v4().as_bytes()[..IV_LENGTH]);
+                iv
+            };
+            let sealed = self.seal(keys, frame, clear, iv)?;
+            let escaped = escape(&sealed[clear..]);
+            if escaped[escaped.len() - TRAILER..] != sealed[sealed.len() - TRAILER..] {
+                continue;
+            }
+            let mut out = Vec::with_capacity(clear + escaped.len());
+            out.extend_from_slice(&sealed[..clear]);
+            out.extend_from_slice(&escaped);
+            if out[clear - 2..(clear + 2).min(out.len())]
+                .windows(3)
+                .any(|window| window == [0, 0, 1])
+            {
+                continue;
+            }
+            if slice_header(&out[clear - 1..]) == header {
+                return Some(out);
+            }
+            readable = Some(out);
+        }
+        readable
+    }
+}
 
 /// Decrypts a video frame from `identity`. `None` when it isn't one this
 /// side can decrypt. LiveKit's cryptor names no clear bytes for H265, so
@@ -24,6 +104,54 @@ pub(crate) fn decrypt_video(
         VideoCodec::Av1 => open(keys, identity, frame, 0, false),
         VideoCodec::H265 => None,
     }
+}
+
+/// An H264 frame as a depacketizer gives it back, up to its first slice and
+/// as it is from there: each NAL unit after a four-byte start code, any
+/// zeros before the start code gone, delimiters dropped. `None` for a frame
+/// without a slice.
+fn as_received(frame: &[u8]) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(frame.len() + 16);
+    for (start, end) in nal_units(frame) {
+        let Some(&header) = frame.get(start).filter(|_| start < end) else {
+            continue;
+        };
+        let kind = header & 0x1F;
+        if kind == H264_DELIMITER {
+            continue;
+        }
+        out.extend_from_slice(&START_CODE);
+        if H264_SLICES.contains(&kind) {
+            out.extend_from_slice(&frame[start..]);
+            return Some(out);
+        }
+        out.extend_from_slice(&frame[start..end]);
+    }
+    None
+}
+
+/// Each NAL unit's payload, from its header to the zeros of the next start
+/// code, as str0m's packetizer splits a frame.
+fn nal_units(frame: &[u8]) -> Vec<(usize, usize)> {
+    let mut units = Vec::new();
+    let (mut zeros, mut start) = (0, None);
+    for (at, &byte) in frame.iter().enumerate() {
+        if byte == 0 {
+            zeros += 1;
+            continue;
+        }
+        if byte == 1 && zeros >= 2 {
+            if let Some(start) = start {
+                units.push((start, at - zeros));
+            }
+            start = Some(at + 1);
+        }
+        zeros = 0;
+    }
+    if let Some(start) = start {
+        units.push((start, frame.len()));
+    }
+    units
 }
 
 /// The first slice NAL unit's payload offset plus two, or nothing if the
@@ -42,6 +170,61 @@ fn nal_payloads(frame: &[u8]) -> impl Iterator<Item = usize> + '_ {
         .filter(|(_, window)| *window == [0, 0, 1])
         .map(|(at, _)| at + 3)
         .filter(move |&start| start < frame.len())
+}
+
+/// What libwebrtc's depacketizer reads of an H264 slice's header, from just
+/// past its NAL header: `first_mb_in_slice`, `slice_type` and
+/// `pic_parameter_set_id`.
+fn slice_header(data: &[u8]) -> Option<[u32; 3]> {
+    let rbsp = unescape(&data[..data.len().min(16)]);
+    let mut bits = Bits { data: &rbsp, at: 0 };
+    Some([bits.golomb()?, bits.golomb()?, bits.golomb()?])
+}
+
+/// Reads a bitstream, most significant bit first.
+struct Bits<'a> {
+    data: &'a [u8],
+    at: usize,
+}
+
+impl Bits<'_> {
+    fn bit(&mut self) -> Option<u32> {
+        let byte = *self.data.get(self.at / 8)?;
+        self.at += 1;
+        Some(u32::from((byte >> (7 - (self.at - 1) % 8)) & 1))
+    }
+
+    /// An unsigned Exp-Golomb value, `ue(v)`.
+    fn golomb(&mut self) -> Option<u32> {
+        let mut zeros = 0;
+        while self.bit()? == 0 {
+            zeros += 1;
+            if zeros > 31 {
+                return None;
+            }
+        }
+        let mut value = 0u32;
+        for _ in 0..zeros {
+            value = (value << 1) | self.bit()?;
+        }
+        Some((1u32 << zeros) - 1 + value)
+    }
+}
+
+/// `data` escaped as RBSP: `03` after any two zeros that a byte up to
+/// `03` follows, so no start code appears in it.
+fn escape(data: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(data.len() + data.len() / 64);
+    let mut zeros = 0;
+    for &byte in data {
+        if zeros >= 2 && byte <= 3 {
+            out.push(3);
+            zeros = 0;
+        }
+        out.push(byte);
+        zeros = if byte == 0 { zeros + 1 } else { 0 };
+    }
+    out
 }
 
 /// Whether `data` holds an emulation prevention sequence, `00 00 03`.
@@ -80,9 +263,76 @@ mod tests {
     }
 
     #[test]
+    fn h264_round_trips_without_start_codes_in_the_ciphertext() {
+        let keys = KeyRing::default();
+        keys.set_local_identity("alice");
+        keys.set_key("alice", 0, b"alice's key material");
+        let encryptor = FrameEncryptor::new();
+        // SPS, then an IDR slice whose body is mostly zeros, which
+        // ciphertext and escaping must keep free of start codes.
+        let mut frame = vec![0, 0, 0, 1, 0x67, 0x4D, 0, 0, 0, 1, 0x65, 0x88];
+        frame.extend((0..4000).map(|at| if at % 7 == 0 { 1 } else { 0 }));
+        for timestamp in 0..50 {
+            let sealed = encryptor
+                .encrypt_video(&keys, VideoCodec::H264, timestamp * 3000, &frame)
+                .unwrap();
+            assert_eq!(&sealed[..12], &frame[..12], "the slice header stays clear");
+            assert!(
+                !sealed[12..].windows(3).any(|window| window == [0, 0, 1]),
+                "no start code in the ciphertext"
+            );
+            let opened = decrypt_video(&keys, "alice", VideoCodec::H264, &sealed).unwrap();
+            assert_eq!(opened, frame);
+        }
+        assert!(
+            encryptor
+                .encrypt_video(&keys, VideoCodec::Av1, 0, &frame)
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn keyframes_keep_their_pps_id_readable() {
+        let keys = KeyRing::default();
+        keys.set_local_identity("alice");
+        keys.set_key("alice", 0, b"alice's key material");
+        let encryptor = FrameEncryptor::new();
+        // An IDR slice as x264 writes it: first_mb_in_slice 0 (1),
+        // slice_type 7 (0001000), then pic_parameter_set_id 0 (1), which
+        // falls past the clear byte.
+        let mut frame = vec![0, 0, 0, 1, 0x65, 0b1000_1000, 0b1000_0000];
+        frame.extend((0..1000).map(|at| (at * 31 % 251) as u8 | 1));
+        assert_eq!(slice_header(&frame[5..]), Some([0, 7, 0]));
+        for timestamp in 0..20 {
+            let sealed = encryptor
+                .encrypt_video(&keys, VideoCodec::H264, timestamp, &frame)
+                .unwrap();
+            assert_eq!(slice_header(&sealed[5..]), Some([0, 7, 0]));
+        }
+    }
+
+    #[test]
+    fn frames_take_the_form_receivers_see() {
+        // A delimiter, SPS with a three-byte start code and a trailing
+        // zero, PPS, then a slice.
+        let frame = [
+            0, 0, 0, 1, 9, 0xF0, 0, 0, 1, 0x67, 0x4D, 0, 0, 0, 0, 1, 0x68, 0xCE, 0, 0, 1, 0x65,
+            0x88, 0, 0, 1, 0x41,
+        ];
+        let expected = [
+            0, 0, 0, 1, 0x67, 0x4D, 0, 0, 0, 1, 0x68, 0xCE, 0, 0, 0, 1, 0x65, 0x88, 0, 0, 1, 0x41,
+        ];
+        assert_eq!(as_received(&frame).unwrap(), expected);
+        assert!(as_received(&[0, 0, 1, 0x67, 0x4D]).is_none());
+    }
+
+    #[test]
     fn unescapes_rbsp() {
         assert!(needs_unescaping(&[1, 0, 0, 3, 1]));
         assert!(!needs_unescaping(&[1, 0, 0, 2, 1]));
         assert_eq!(unescape(&[1, 0, 0, 3, 1, 0, 0, 3]), [1, 0, 0, 1, 0, 0]);
+        let data = [0, 0, 0, 0, 1, 0, 0, 2, 0, 0, 4];
+        assert_eq!(escape(&data), [0, 0, 3, 0, 0, 3, 1, 0, 0, 3, 2, 0, 0, 4]);
+        assert_eq!(unescape(&escape(&data)), data);
     }
 }

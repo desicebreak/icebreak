@@ -12,9 +12,7 @@ use std::time::Instant;
 
 use livekit_protocol as proto;
 use str0m::change::{SdpAnswer, SdpOffer, SdpPendingOffer};
-use str0m::channel::{ChannelConfig, Reliability};
-use str0m::format::Codec;
-use str0m::media::{Direction, Frequency, MediaKind, MediaTime, Mid};
+use str0m::media::{Direction, Mid, Rid};
 use str0m::net::{Protocol, Receive};
 use str0m::{Candidate, Event, IceConnectionState, Input, Output, Rtc, RtcConfig};
 use tokio::sync::{mpsc, oneshot, watch};
@@ -24,6 +22,8 @@ use crate::Error;
 use crate::net::{Connectivity, Net, NetEvent};
 use crate::sdp;
 use crate::video::VideoCodec;
+
+mod send;
 
 /// Which of the two LiveKit connections a peer is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,6 +58,13 @@ pub(crate) enum Command {
         stereo: bool,
         reply: oneshot::Sender<Result<(String, Mid), Error>>,
     },
+    /// Offer a new sending video m-line, with a simulcast layer for each
+    /// of `rids`, or one stream without any.
+    OfferVideo {
+        track_id: String,
+        rids: Vec<Rid>,
+        reply: oneshot::Sender<Result<(String, Mid), Error>>,
+    },
     /// Offer to stop sending an m-line.
     OfferStop {
         mid: Mid,
@@ -79,6 +86,15 @@ pub(crate) enum Command {
         mid: Mid,
         rtp_time: u64,
         level: i8,
+        data: Arc<[u8]>,
+    },
+    /// Send one encoded video frame of a layer (by its rid). `rtp_time`
+    /// counts 90 kHz ticks.
+    WriteVideo {
+        mid: Mid,
+        rid: Option<Rid>,
+        codec: VideoCodec,
+        rtp_time: u32,
         data: Arc<[u8]>,
     },
     /// Ask the sender of a received video m-line for a keyframe.
@@ -109,6 +125,12 @@ pub(crate) enum PeerEvent {
     /// The remote side stopped sending on an m-line.
     MediaRemoved {
         mid: Mid,
+    },
+    /// A receiver of a sent video m-line, or its layer `rid`, asked for a
+    /// keyframe (PLI or FIR).
+    KeyframeRequested {
+        mid: Mid,
+        rid: Option<Rid>,
     },
     /// A frame on an m-line was lost: what follows may need a keyframe.
     MediaLost {
@@ -385,6 +407,10 @@ impl Driver {
                     video,
                 }
             }
+            Event::KeyframeRequest(request) => PeerEvent::KeyframeRequested {
+                mid: request.mid,
+                rid: request.rid,
+            },
             Event::ChannelOpen(_, label) => {
                 debug!(?role, label, "data channel open");
                 return;
@@ -416,6 +442,13 @@ impl Driver {
                 reply,
             } => {
                 let _ = reply.send(self.offer_audio(track_id, stereo));
+            }
+            Command::OfferVideo {
+                track_id,
+                rids,
+                reply,
+            } => {
+                let _ = reply.send(self.offer_video(track_id, &rids));
             }
             Command::OfferStop { mid, reply } => {
                 let mut api = self.rtc.sdp_api();
@@ -449,6 +482,13 @@ impl Driver {
                 level,
                 data,
             } => self.write_audio(mid, rtp_time, level, data),
+            Command::WriteVideo {
+                mid,
+                rid,
+                codec,
+                rtp_time,
+                data,
+            } => self.write_video((mid, rid), codec, rtp_time, data),
             Command::RequestKeyframe { mid } => self.request_keyframe(mid),
         }
     }
@@ -506,37 +546,6 @@ impl Driver {
         }
     }
 
-    fn offer_audio(&mut self, track_id: String, stereo: bool) -> Result<(String, Mid), Error> {
-        let mut api = self.rtc.sdp_api();
-        if !self.channels_opened {
-            // LiveKit's clients open these two on the publisher; the server
-            // forwards data packets on them.
-            api.add_channel("_reliable".to_owned());
-            api.add_channel_with_config(ChannelConfig {
-                label: "_lossy".to_owned(),
-                ordered: false,
-                reliability: Reliability::MaxRetransmits { retransmits: 0 },
-                ..ChannelConfig::default()
-            });
-            self.channels_opened = true;
-        }
-        let mid = api.add_media(
-            MediaKind::Audio,
-            Direction::SendOnly,
-            None,
-            Some(track_id),
-            None,
-        );
-        let (offer, pending) = api
-            .apply()
-            .ok_or_else(|| Error::Protocol("nothing to offer".to_owned()))?;
-        self.pending = Some(pending);
-        if stereo {
-            self.stereo.insert(mid);
-        }
-        Ok((sdp::mark_stereo(&offer.to_sdp_string(), &self.stereo), mid))
-    }
-
     fn accept_answer(&mut self, sdp: &str) -> Result<(), Error> {
         let pending = self
             .pending
@@ -545,29 +554,6 @@ impl Driver {
         let answer = SdpAnswer::from_sdp_string(sdp).map_err(sdp_error)?;
         self.rtc.sdp_api().accept_answer(pending, answer)?;
         Ok(())
-    }
-
-    fn write_audio(&mut self, mid: Mid, rtp_time: u64, level: i8, data: Arc<[u8]>) {
-        let Some(writer) = self.rtc.writer(mid) else {
-            trace!(%mid, "no writer yet; frame dropped");
-            return;
-        };
-        let Some(pt) = writer
-            .payload_params()
-            .find(|params| params.spec().codec == Codec::Opus)
-            .map(|params| params.pt())
-        else {
-            trace!(%mid, "Opus not negotiated; frame dropped");
-            return;
-        };
-        let time = MediaTime::new(rtp_time, Frequency::FORTY_EIGHT_KHZ);
-        if let Err(error) =
-            writer
-                .audio_level(level, level > -50)
-                .write(pt, Instant::now(), time, data)
-        {
-            debug!(%mid, %error, "audio frame refused");
-        }
     }
 }
 

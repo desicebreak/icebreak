@@ -212,6 +212,24 @@ switches the key our frames go out under. While the ring has no key for us,
 frames are dropped, never sent in the clear; a frame that doesn't decrypt is
 dropped too. RustCrypto's `aes-gcm`, `hkdf` and `sha2` do the cryptography.
 
+Sent video is encrypted in H264 only, as LiveKit's cryptor does it: in the
+clear up to the first slice's NAL header and one byte more, the rest
+ciphertext, tag, IV and trailer escaped as RBSP so no start code appears in
+them. Receivers authenticate the clear part as their depacketizer gives it
+back, so a frame first takes that form: four-byte start codes, the zeros
+before them gone, access unit delimiters dropped, as libwebrtc's encoders
+write it already. Receivers read any IV from the frame, so the IV is
+chosen to keep the frame readable: the IV and trailer must come out of
+escaping unchanged, no start code may straddle the clear part's end, and
+the first slice's first three header fields must read the same through the
+ciphertext. That last is libwebrtc's: its depacketizer reads the slice's
+`pic_parameter_set_id`, which in an x264 keyframe falls past the clear byte
+(its `slice_type` 7 takes seven bits), and drops a keyframe whose PPS it
+doesn't know. The first IV is libwebrtc's (stream, RTP time, count); the
+next random ones, about two tries for a keyframe and one otherwise. AV1
+isn't sent encrypted, since str0m's packetizer reads the OBU headers it
+would hide, nor H265, which LiveKit's cryptor names no clear bytes for.
+
 ## Receiving video
 
 The subscriber takes H264, H265 and AV1, not VP8 or VP9: str0m depacketizes
@@ -236,6 +254,33 @@ LiveKit's cryptor makes them: H264 keeps everything up to its first slice's
 NAL header and one byte more in the clear, and RBSP-escapes the ciphertext,
 which is unescaped before decrypting; AV1 keeps nothing. Encrypted H265
 isn't decrypted: LiveKit's cryptor names no clear bytes for it.
+
+## Sending video
+
+`Room::publish_video` publishes a track of one to three layers, largest
+first, in H264, H265 or AV1, and returns a `LocalVideoTrack` and the
+`VideoRequests` its receivers make of the encoder. Layers are LiveKit's:
+with simulcast, each a stream of its own under the rids `f`, `h` and `q`
+(qualities high, medium and low, the smallest `q`), two layers being `h`
+and `q` as LiveKit's clients make them; one layer is one stream without a
+rid, announced as high quality, as the server expects. `AddTrack` carries
+the layers' sizes and bitrates, and `simulcast_codecs` for more than one;
+the offer's m-line sends one stream per rid (`a=simulcast`), with RTX.
+`send(layer, frame, rtp_time)` takes each layer's encoded frame of a picture
+at the same 90 kHz time; H264 goes under a negotiated payload type in
+packetization mode 1, Main profile where offered, which Icebreak's
+encoders make. It never waits: a frame the publisher's queue has no room
+for is dropped, and the layer's next must be a keyframe. While muted,
+frames are dropped; unmuting asks every layer for a keyframe.
+
+What receivers ask comes as `VideoRequest`s: `Keyframe { layer }` for a
+PLI or FIR on the layer's stream, and `Layers` with a flag per layer when
+LiveKit's `SubscribedQualityUpdate` (dynacast) changes which qualities
+anyone watches, so an encoder skips the rest; a layer wanted again asks
+for a keyframe. A one-layer track is wanted whenever any quality is.
+A rejoin publishes the track again and asks every layer for a keyframe.
+str0m sends each frame's packets at once: the engine has no pacer or
+bandwidth estimate yet.
 
 ## Video: the interface to the hardware layer
 
@@ -346,11 +391,11 @@ engine. The tests' publisher shares in simulcast layers.
 
 ## What is missing
 
-- **Frame encryption for sent video**, and for received H265. Key
+- **Frame encryption** for received H265, and for sent AV1 and H265. Key
   ratcheting on decryption failure, which LiveKit's shared-key mode can use
   and MatrixRTC doesn't, isn't implemented.
-- **Publishing video**: the hardware layer above, H264 simulcast (three
-  layers, one encode each), dynacast, and answering keyframe requests.
+- **Pacing and bandwidth estimation** for sent video: a layer's bitrate is
+  its ceiling, and a keyframe's packets go out at once.
 - **Connectivity**: host candidates on one interface; TURN over DTLS.
 - **Single peer connection mode**, which saves the second ICE and DTLS
   handshake. The stack's server (livekit-server 1.10.1) serves it at

@@ -316,6 +316,9 @@ impl Engine {
                 };
             }
             Response::Mute(mute) => debug!(sid = mute.sid, muted = mute.muted, "server mute"),
+            Response::SubscribedQualityUpdate(update) => {
+                crate::local_video::qualities_wanted(&self.shared, &update);
+            }
             // The signal client keeps the token itself; neither it nor the
             // room's TURN password belongs in a log.
             Response::RefreshToken(_) | Response::RoomUpdate(_) | Response::PongResp(_) => {}

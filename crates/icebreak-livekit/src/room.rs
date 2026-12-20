@@ -15,6 +15,7 @@ use crate::Error;
 use crate::audio::{AudioCodecs, Ropus};
 use crate::e2ee::KeyRing;
 use crate::engine::Engine;
+use crate::local_video::{LocalVideoTrack, VideoPublishOptions, VideoRequests};
 use crate::net::{Connectivity, IceServer};
 use crate::peer::{Command, Peer, Role};
 use crate::session::{self, Current, TokenSource};
@@ -179,7 +180,7 @@ pub(crate) struct Shared {
     pub(crate) signal: Arc<SignalClient>,
     pub(crate) publisher: Peer,
     /// One publisher offer at a time.
-    negotiation: tokio::sync::Mutex<()>,
+    pub(crate) negotiation: tokio::sync::Mutex<()>,
     /// Waits for the publisher to take the server's answer to its offer.
     pub(crate) answer: Mutex<Option<oneshot::Sender<Result<(), Error>>>>,
     /// Waits for `TrackPublished`, by the track's `cid`.
@@ -196,6 +197,8 @@ pub(crate) struct Shared {
     /// The tracks this side unsubscribed from, though it subscribes to
     /// everything, which resuming reports back.
     pub(crate) declined: Mutex<std::collections::HashSet<String>>,
+    /// The video tracks published on this session, for what receivers ask.
+    pub(crate) videos: crate::local_video::Videos,
     /// Set by [`Room::close`], for every session the room has: the signal
     /// closing then isn't a fault.
     closed: Arc<AtomicBool>,
@@ -228,6 +231,7 @@ impl Shared {
             tracks: Mutex::new(Vec::new()),
             auto_subscribe,
             declined: Mutex::default(),
+            videos: Mutex::default(),
             closed,
         }
     }
@@ -295,7 +299,7 @@ impl Shared {
 
     /// Sends the publisher's offer and waits until the engine had the
     /// publisher take the answer. The caller holds the negotiation lock.
-    async fn negotiate(&self, sdp: String) -> Result<(), Error> {
+    pub(crate) async fn negotiate(&self, sdp: String) -> Result<(), Error> {
         let (reply, answer) = oneshot::channel();
         *lock(&self.answer) = Some(reply);
         let id = self.offer_id.fetch_add(1, Ordering::Relaxed) + 1;
@@ -468,8 +472,17 @@ impl Room {
             &self.options,
             muted,
         );
-        self.current.add_track(&track);
+        self.current.add_track(track.downgrade());
         Ok(track)
+    }
+
+    /// Publishes a video track, fed with [`LocalVideoTrack::send`], and
+    /// what its receivers ask of the encoder.
+    pub async fn publish_video(
+        &self,
+        options: VideoPublishOptions,
+    ) -> Result<(LocalVideoTrack, VideoRequests), Error> {
+        LocalVideoTrack::publish(&self.current, &self.options, options).await
     }
 
     /// Subscribes to a published track, or unsubscribes from it, by its
@@ -533,7 +546,7 @@ impl Room {
 }
 
 /// Waits for an answer from the server, for as long as it may take.
-async fn within<T>(answer: oneshot::Receiver<T>) -> Result<T, Error> {
+pub(crate) async fn within<T>(answer: oneshot::Receiver<T>) -> Result<T, Error> {
     match tokio::time::timeout(ANSWER_TIMEOUT, answer).await {
         Ok(Ok(value)) => Ok(value),
         Ok(Err(_)) => Err(Error::Closed),

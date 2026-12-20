@@ -19,6 +19,7 @@ mod audio;
 mod e2ee;
 mod engine;
 mod error;
+mod local_video;
 mod net;
 mod peer;
 mod resume;
@@ -34,6 +35,9 @@ mod video;
 pub use audio::{AudioCodecs, AudioEncoder, Ropus};
 pub use e2ee::KeyRing;
 pub use error::Error;
+pub use local_video::{
+    LocalVideoTrack, VideoLayer, VideoPublishOptions, VideoRequest, VideoRequests,
+};
 pub use net::{Connectivity, IceServer};
 pub use room::{ConnectOptions, Room, RoomEvent, RoomEvents, Speaker};
 pub use session::TokenSource;

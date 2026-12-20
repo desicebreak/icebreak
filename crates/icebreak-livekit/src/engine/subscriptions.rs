@@ -33,6 +33,9 @@ impl Engine {
     pub(super) fn peer(&mut self, role: Role, event: PeerEvent) -> Next {
         match (role, event) {
             (_, PeerEvent::LocalCandidate(_)) => {}
+            (role, PeerEvent::KeyframeRequested { mid, rid }) => {
+                crate::local_video::keyframe_requested(&self.shared, (role, mid, rid));
+            }
             (Role::Subscriber, PeerEvent::Connected) => self.emit(RoomEvent::Connected),
             (role, PeerEvent::Connected) => debug!(?role, "connected"),
             (_, PeerEvent::Disconnected) => {}
