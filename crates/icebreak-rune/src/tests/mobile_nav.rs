@@ -1,7 +1,8 @@
 //! The compact (phone) layout at 390×844: Home, the Conversation page, a
 //! panel over it, and Back through Escape's own path.
 
-use icebreak_core::{application::Navigation, i18n::tr};
+use icebreak_app_state::Navigation;
+use icebreak_text::i18n::tr;
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::{press, preview, signed_out};
