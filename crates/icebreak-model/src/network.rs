@@ -92,6 +92,10 @@ impl PartialEq for NetworkInfo {
 
 impl Eq for NetworkInfo {}
 
+/// Every network Icebreak knows, for code that asks each in turn, such as
+/// [`crate::ids`] reading an id's prefix.
+pub static NETWORKS: [&NetworkInfo; 2] = [&DISCORD, &MATRIX];
+
 pub static DISCORD: NetworkInfo = NetworkInfo {
     id: "discord",
     name: "Discord",
@@ -110,6 +114,8 @@ pub static DISCORD: NetworkInfo = NetworkInfo {
             | AccountCapability::LinkedAccounts
             | AccountCapability::Mfa
             | AccountCapability::SavedAccounts
+            | AccountCapability::Profiles
+            | AccountCapability::PlacesUsed
     ),
     // Everything but end-to-end encrypted messages and read receipts.
     rooms: enum_set!(
@@ -131,6 +137,14 @@ pub static DISCORD: NetworkInfo = NetworkInfo {
             | Capability::Edit
             | Capability::DeleteForEveryone
             | Capability::Typing
+            | Capability::Silent
+            | Capability::MarkUnread
+            | Capability::Commands
+            | Capability::Gifs
+            | Capability::Beside
+            | Capability::Favorites
+            | Capability::Notifications
+            | Capability::RemoveReactions
     ),
     servers: ServerCapabilities::all(),
     // Its calls are end-to-end encrypted by DAVE.

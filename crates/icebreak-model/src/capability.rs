@@ -8,6 +8,8 @@
 
 use enumset::{EnumSet, EnumSetType};
 
+use crate::chat::Permission;
+
 /// What Icebreak can do in a room of a network. A room answers for its
 /// server and account too (categories, DM calls, group DMs), so the UI asks
 /// the room alone.
@@ -48,6 +50,24 @@ pub enum Capability {
     /// Others see how far this account read.
     ReadReceipts,
     Typing,
+    /// A message can be sent without notifying anyone: `@silent` at its start.
+    Silent,
+    /// A message can be marked unread, so reading starts there again.
+    MarkUnread,
+    /// Its apps' slash commands can be run from the composer.
+    Commands,
+    /// The composer's GIF picker searches its network's GIFs.
+    Gifs,
+    /// Its messages can show beside the open room's.
+    Beside,
+    /// It can go in the account's Favorites, which its network keeps.
+    Favorites,
+    /// How it notifies this account can be changed, and its network keeps
+    /// it.
+    Notifications,
+    /// Another's reaction can be taken off a message, by those who manage
+    /// its messages.
+    RemoveReactions,
 }
 
 /// What Icebreak can do in a server of a network.
@@ -93,6 +113,12 @@ pub enum AccountCapability {
     SavedAccounts,
     /// Devices verify each other, and keys come back from a recovery key.
     Verification,
+    /// A person's profile is fetched from the network, with their username,
+    /// roles and bio, rather than made from what a room knows.
+    Profiles,
+    /// Its settings count how much each place is used, which ranks places
+    /// to go and to forward to.
+    PlacesUsed,
 }
 
 /// What a call on a network can do.
@@ -113,3 +139,104 @@ pub type RoomCapabilities = EnumSet<Capability>;
 pub type ServerCapabilities = EnumSet<ServerCapability>;
 pub type AccountCapabilities = EnumSet<AccountCapability>;
 pub type CallCapabilities = EnumSet<CallCapability>;
+
+/// What a network must do for Icebreak to act on a permission there.
+/// Matrix's power levels let a moderator kick, say, but Icebreak kicks only
+/// in servers with roles, so the answer there stays no.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Needs {
+    Nothing,
+    Room(Capability),
+    Server(ServerCapability),
+}
+
+impl Permission {
+    /// What a network must do for this permission to mean anything there.
+    pub const fn needs(self) -> Needs {
+        use Permission as P;
+        match self {
+            P::ViewChannel
+            | P::SendMessages
+            | P::ReadHistory
+            | P::AttachFiles
+            | P::EmbedLinks
+            | P::ManageMessages
+            | P::Connect
+            | P::UseExternalEmojis => Needs::Nothing,
+            P::SendPolls => Needs::Room(Capability::Polls),
+            P::SendVoiceMessages => Needs::Room(Capability::VoiceMessages),
+            P::CreatePublicThreads | P::CreatePrivateThreads | P::ManageThreads => {
+                Needs::Room(Capability::Threads)
+            }
+            P::UseExternalStickers => Needs::Room(Capability::Stickers),
+            P::CreateInvite => Needs::Server(ServerCapability::Invites),
+            P::Ban => Needs::Server(ServerCapability::Bans),
+            P::Kick
+            | P::Moderate
+            | P::ManageRoles
+            | P::ChangeNickname
+            | P::ManageNicknames
+            | P::MuteMembers
+            | P::DeafenMembers
+            | P::MoveMembers
+            | P::Settings
+            | P::ManageServer
+            | P::Administrator => Needs::Server(ServerCapability::Roles),
+            P::ManageChannels => Needs::Server(ServerCapability::Categories),
+            P::ViewAuditLog => Needs::Server(ServerCapability::AuditLog),
+            P::ManageExpressions | P::CreateExpressions => {
+                Needs::Server(ServerCapability::Expressions)
+            }
+            P::CreateEvents => Needs::Server(ServerCapability::ScheduledEvents),
+            P::ManageWebhooks => Needs::Server(ServerCapability::Webhooks),
+        }
+    }
+
+    /// Whether a place whose room and server can do `rooms` and `servers`
+    /// gives this permission a use.
+    pub fn offered(self, rooms: RoomCapabilities, servers: ServerCapabilities) -> bool {
+        match self.needs() {
+            Needs::Nothing => true,
+            Needs::Room(capability) => rooms.contains(capability),
+            Needs::Server(capability) => servers.contains(capability),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{chat::Permissions, network::Network};
+
+    #[test]
+    fn discord_offers_every_permission() {
+        let discord = Network::Discord.info();
+        for permission in Permissions::all() {
+            assert!(
+                permission.offered(discord.rooms, discord.servers),
+                "{permission:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn matrix_offers_what_its_rooms_do() {
+        let matrix = Network::Matrix.info();
+        let offered: Permissions = Permissions::all()
+            .iter()
+            .filter(|permission| permission.offered(matrix.rooms, matrix.servers))
+            .collect();
+        use Permission as P;
+        assert_eq!(
+            offered,
+            P::ViewChannel
+                | P::SendMessages
+                | P::ReadHistory
+                | P::AttachFiles
+                | P::EmbedLinks
+                | P::ManageMessages
+                | P::Connect
+                | P::UseExternalEmojis
+        );
+    }
+}
