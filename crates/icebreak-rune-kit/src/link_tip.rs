@@ -17,7 +17,7 @@ use crate::{look::type_, window::Window};
 const DELAY: f64 = 0.15;
 
 /// What to say about a link.
-pub(crate) struct Report {
+pub struct Report {
     /// The host: punycode, and its Unicode form when it has one to trust.
     pub host: String,
     /// The address, for a masked link, cut to fit a tooltip.
@@ -29,7 +29,7 @@ pub(crate) struct Report {
 /// The facts about the link `id` leads to: a web address or one a masked
 /// link from `links::mark_masked` carries, with the domain its text shows
 /// when that isn't the one it goes to. `None` for anything else.
-pub(crate) fn report(id: &str) -> Option<Report> {
+pub fn report(id: &str) -> Option<Report> {
     let masked = links::masked(id);
     let address = masked.or_else(|| links::openable(id).then_some(id))?;
     let destination = link_host::destination(address)?;
@@ -71,13 +71,13 @@ fn tip(id: &str) -> Option<String> {
 }
 
 /// The tooltip over the link `id` in text at `range`.
-pub(crate) fn help(range: std::ops::Range<usize>, id: &str) -> Option<TextHelp> {
+pub fn help(range: std::ops::Range<usize>, id: &str) -> Option<TextHelp> {
     tip(id).map(|tip| TextHelp::new(range, tip).delay(DELAY))
 }
 
 /// `address` as a link from a title that may name another site, in the
 /// form `report` and the question before leaving read.
-pub(crate) fn titled(title: &str, address: &str) -> String {
+pub fn titled(title: &str, address: &str) -> String {
     match link_host::mismatch(title, address) {
         Some(mismatch) => format!("{}{}/{address}", links::LEAVE_AS, mismatch.shown),
         None => address.to_owned(),
@@ -85,14 +85,14 @@ pub(crate) fn titled(title: &str, address: &str) -> String {
 }
 
 /// The tooltip for an element that is one link, such as an embed's title.
-pub(crate) fn element_tip(id: &str) -> String {
+pub fn element_tip(id: &str) -> String {
     tip(id).unwrap_or_else(|| id.to_owned())
 }
 
 /// The question before leaving Icebreak for a web address: where it goes,
 /// in the host's own form, with a warning that stands out when its text
 /// showed another site or its host mixes alphabets.
-pub(crate) fn leaving(w: &Window, id: &str) -> El {
+pub fn leaving(w: &Window, id: &str) -> El {
     use crate::widgets::{Kind, button};
     let look = &w.look;
     let address = links::masked(id).unwrap_or(id);

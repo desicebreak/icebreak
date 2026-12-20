@@ -6,6 +6,7 @@
 //! keeps only whether the server list is open and the address last copied
 //! ([`LinkUi`]). Escape or a click outside closes each.
 
+use crate::view::times::WindowTimes;
 use icebreak_core::{application::Action, i18n::tr};
 use rune::{El, Tx, col, row, text};
 
@@ -27,10 +28,14 @@ fn twelve(w: &Window) -> bool {
     w.twelve_hour()
 }
 
-impl Window {
+pub(crate) trait WindowLinkDialogs {
     /// The open dialog's picture, to ask for; and the dialogs' own state
     /// reset once none is open.
-    pub(crate) fn sync_link_dialogs(&mut self) -> bool {
+    fn sync_link_dialogs(&mut self) -> bool;
+}
+
+impl WindowLinkDialogs for Window {
+    fn sync_link_dialogs(&mut self) -> bool {
         if !is_open(self) {
             let ui = &mut self.areas.chrome.link;
             let changed = ui.guild_menu || ui.copied.is_some();

@@ -1,6 +1,9 @@
 //! Keybinds: recording push to talk's keys and a keybind's, the Keybinds
 //! page, and the desktop's watcher hearing a toggle.
 
+use crate::keybinds::WindowKeybinds;
+use crate::keybinds::heard::WindowKeybindsHeard;
+use crate::view::settings::WindowSettings;
 use std::sync::{Arc, Mutex};
 
 use icebreak_core::{

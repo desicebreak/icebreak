@@ -16,10 +16,24 @@ pub use crate::ui::server_settings::ServerSettingsUi;
 pub use crate::ui::server_settings::Typed;
 use crate::window::Window;
 
-impl Window {
+pub(crate) trait WindowServerSettingsState {
     /// Follows the core's settings: fresh fields as they open (or open on
     /// another server), typing to the core, the core's texts to the fields.
-    pub(crate) fn sync_server_settings(&mut self) {
+    fn sync_server_settings(&mut self);
+    /// Escape in the settings: an open dropdown closes, then a dialog over
+    /// the page, then the settings (unless they have changes, which nudges
+    /// the bar). False when they aren't open.
+    fn escape_server_settings(&mut self) -> bool;
+    /// The system's file dialog for one of the server's pictures; what's
+    /// chosen comes back through the pump.
+    fn pick_server_picture(&mut self, kind: ServerPicture);
+    /// The system's file dialog for a soundboard audio file; what's chosen
+    /// comes back through the pump.
+    fn pick_server_sound(&mut self);
+}
+
+impl WindowServerSettingsState for Window {
+    fn sync_server_settings(&mut self) {
         let Some(core) = self.client.state().server_settings.as_ref() else {
             if self.server_settings_ui.server.is_some() {
                 self.server_settings_ui = ServerSettingsUi::default();
@@ -189,10 +203,7 @@ impl Window {
         self.load(urls);
     }
 
-    /// Escape in the settings: an open dropdown closes, then a dialog over
-    /// the page, then the settings (unless they have changes, which nudges
-    /// the bar). False when they aren't open.
-    pub(crate) fn escape_server_settings(&mut self) -> bool {
+    fn escape_server_settings(&mut self) -> bool {
         let Some(core) = self.client.state().server_settings.as_ref() else {
             return false;
         };
@@ -208,15 +219,11 @@ impl Window {
         true
     }
 
-    /// The system's file dialog for one of the server's pictures; what's
-    /// chosen comes back through the pump.
-    pub(crate) fn pick_server_picture(&mut self, kind: ServerPicture) {
+    fn pick_server_picture(&mut self, kind: ServerPicture) {
         self.ask(crate::dialogs::Ask::Picture(kind));
     }
 
-    /// The system's file dialog for a soundboard audio file; what's chosen
-    /// comes back through the pump.
-    pub(crate) fn pick_server_sound(&mut self) {
+    fn pick_server_sound(&mut self) {
         self.ask(crate::dialogs::Ask::Sound);
     }
 }

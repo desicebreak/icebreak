@@ -1,6 +1,7 @@
 //! Headless tests for the rail: folders opening and closing, the unread DMs,
 //! and a server dragged onto another.
 
+use crate::area::rail::WindowAreaRail;
 use std::sync::Arc;
 
 use icebreak_core::chat::ServerFolder;

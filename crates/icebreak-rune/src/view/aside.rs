@@ -1,6 +1,8 @@
 //! Side panel displaying an open Discord thread (`AppState::aside`) alongside
 //! the current channel, with its timeline, history loader, and composer.
 
+use crate::view::threads::WindowThreads;
+use crate::view::times::WindowTimes;
 use icebreak_core::{
     application::{Action, Compose},
     chat::ChatMessage,

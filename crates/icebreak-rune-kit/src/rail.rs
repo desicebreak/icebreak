@@ -99,7 +99,7 @@ pub struct Item {
 }
 
 impl Item {
-    pub(crate) fn new(id: impl Into<String>, name: impl Into<String>, kind: Kind) -> Self {
+    pub fn new(id: impl Into<String>, name: impl Into<String>, kind: Kind) -> Self {
         Self {
             id: id.into(),
             name: name.into(),
@@ -169,7 +169,7 @@ impl Model {
 
 /// What the rail is made from, as one number, so that a frame in which
 /// nothing changed compares and allocates nothing.
-pub(crate) fn key(state: &AppState, plain: bool, shut: &BTreeSet<String>) -> u64 {
+pub fn key(state: &AppState, plain: bool, shut: &BTreeSet<String>) -> u64 {
     let mut hasher = std::hash::DefaultHasher::new();
     shut.hash(&mut hasher);
     (
@@ -281,7 +281,7 @@ struct Marks {
     media: Option<Media>,
 }
 
-pub(crate) fn items(state: &AppState, plain: bool, folders: Folders<'_>) -> Vec<Item> {
+pub fn items(state: &AppState, plain: bool, folders: Folders<'_>) -> Vec<Item> {
     let rooms: HashMap<&str, &Arc<ChatRoom>> = state
         .rooms
         .iter()
@@ -500,6 +500,9 @@ fn favorites(state: &AppState) -> Item {
     }
 }
 
+/// The rail's width, which the compact layout's channel list shares Home with.
+pub const WIDTH: f32 = 72.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -511,6 +514,3 @@ mod tests {
         assert_eq!(server_initials(""), "?");
     }
 }
-
-/// The rail's width, which the compact layout's channel list shares Home with.
-pub const WIDTH: f32 = 72.0;

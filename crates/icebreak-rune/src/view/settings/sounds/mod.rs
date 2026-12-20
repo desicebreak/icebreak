@@ -1,6 +1,7 @@
 //! Sounds: the sound set, volumes and the user's own sound files, and
 //! with Discord linked the soundboard's volume and entrance sounds.
 
+use crate::desktop::WindowDesktop;
 mod board;
 mod streamer;
 

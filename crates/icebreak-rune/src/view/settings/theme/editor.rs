@@ -3,6 +3,7 @@
 //! colour as text. The window shows each change as it's made; Save keeps
 //! it and Cancel puts the theme from before back.
 
+use crate::view::settings::WindowSettings2;
 use std::path::Path;
 
 use icebreak_core::{

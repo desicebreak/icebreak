@@ -14,8 +14,12 @@ use crate::{
     window::Window,
 };
 
-impl Window {
-    pub(crate) fn sync_interactions(&mut self) {
+pub(crate) trait WindowInteractions {
+    fn sync_interactions(&mut self);
+}
+
+impl WindowInteractions for Window {
+    fn sync_interactions(&mut self) {
         let select_state = self
             .client
             .state()

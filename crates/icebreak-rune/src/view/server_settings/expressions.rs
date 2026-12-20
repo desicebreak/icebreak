@@ -2,6 +2,7 @@
 //! animated emoji in a table each, with the uploader, inline rename and
 //! delete, and the upload dialog.
 
+use crate::view::server_settings::state::WindowServerSettingsState;
 use icebreak_core::{
     application::{Action, EmojiInput, EmojiPage, ExpressionRules, ServerSettings},
     chat::{ServerEmoji, ServerPicture},

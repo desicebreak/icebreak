@@ -32,7 +32,7 @@ const COPY_LIMIT: u32 = 8192;
 
 /// Looks at what the clipboard offers and, when it isn't text alone,
 /// reads it: the files or the picture go on to `place`'s composer.
-pub(crate) fn read_paste(place: Place, tx: &mut Tx) {
+pub fn read_paste(place: Place, tx: &mut Tx) {
     tx.clipboard_formats(move |_: &mut Window, formats: Vec<String>, tx: &mut Tx| {
         if worth_reading(&formats) {
             tx.read_clipboard(move |w: &mut Window, content, tx| {
@@ -100,7 +100,7 @@ impl Window {
 
     /// Puts a picture, as it was downloaded, on the clipboard: its first
     /// frame as a PNG, made off the window's thread.
-    pub(crate) fn copy_picture(&self, file: Vec<u8>) {
+    pub fn copy_picture(&self, file: Vec<u8>) {
         let Some(send) = self.pump.sender() else {
             return;
         };
@@ -140,7 +140,7 @@ fn worth_reading(formats: &[String]) -> bool {
 /// clipboard: the words become `[words](address)`, as in Discord's own
 /// composer. One edit, so one undo brings the plain selection back. Returns
 /// whether it pasted; otherwise the field pastes as always.
-pub(crate) fn mask_paste(edit: &mut TextEdit, content: &ClipboardContent) -> bool {
+pub fn mask_paste(edit: &mut TextEdit, content: &ClipboardContent) -> bool {
     let Some(masked) = paste_link::mask_selection(edit.selected(), content.text()) else {
         return false;
     };

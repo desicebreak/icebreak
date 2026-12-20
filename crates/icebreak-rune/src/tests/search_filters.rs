@@ -1,5 +1,6 @@
 //! The search box's popout and the Filters dialog: open, act and close.
 
+use crate::view::search_filters::WindowSearchFilters;
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use std::sync::Arc;

@@ -7,9 +7,6 @@ use icebreak_core::{
     application::Action,
     chat::{ProfilePicture, ServerPicture},
 };
-use rune::Tx;
-
-use crate::{look::Look, window::Window};
 
 const EVERY: Duration = Duration::from_millis(500);
 
@@ -148,37 +145,6 @@ pub fn allocator_stats() {
         }
         // SAFETY: malloc_stats only reads the allocator's own counters.
         unsafe { malloc_stats() };
-    }
-}
-
-impl Window {
-    pub(crate) fn run_control(&mut self, command: &str, tx: &mut Tx) {
-        tracing::info!(command, "test window control");
-        match parse(command) {
-            Command::Stats => allocator_stats(),
-            Command::Trim => trim(),
-            Command::Quit => {
-                self.around.quit();
-                tx.quit();
-            }
-            Command::Close | Command::Destroy => {
-                let _ = self.on_close_request(tx);
-                self.around.close_window();
-            }
-            Command::Open | Command::Show => self.around.open_window(),
-            Command::Hide => self.around.close_window(),
-            Command::Act(action) => self.dispatch(action),
-            Command::Theme(id) => {
-                let (resolved, look) = Look::from_id(Some(&id));
-                if resolved == id {
-                    self.prefs.set_theme(resolved);
-                    self.look = look;
-                } else {
-                    tracing::warn!(id, "no such theme");
-                }
-            }
-            Command::Unknown => tracing::warn!(command, "unknown window control"),
-        }
     }
 }
 

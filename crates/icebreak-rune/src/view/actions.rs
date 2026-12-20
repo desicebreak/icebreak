@@ -1,6 +1,11 @@
 //! Message actions live on the row they affect. The core owns the reply,
 //! pending deletion and edit. Rune's edit field is separate from the draft.
 
+#[cfg(not(feature = "plugins"))]
+use crate::plugins::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use crate::plugins::look::on::WindowPluginsLookOn;
+use crate::view::message_menu::WindowMessageMenu;
 use icebreak_core::{
     application::{Action, Compose},
     chat::ChatMessage,
@@ -283,8 +288,12 @@ fn save(w: &mut Window) {
     w.dispatch(Action::SaveEdit);
 }
 
-impl Window {
-    pub fn sync_editor(&mut self) {
+pub(crate) trait WindowActions {
+    fn sync_editor(&mut self);
+}
+
+impl WindowActions for Window {
+    fn sync_editor(&mut self) {
         let edit = self.client.state().edit();
         if self.editing.as_ref() != edit.map(|e| &e.item) {
             self.editing = edit.map(|e| e.item.clone());

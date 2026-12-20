@@ -7,6 +7,10 @@
 //! switches tick. The header's bell opens the open channel's notification
 //! choices.
 
+#[cfg(not(feature = "plugins"))]
+use crate::plugins::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use crate::plugins::look::on::WindowPluginsLookOn;
 use icebreak_core::{
     application::MenuChoice,
     chat::{Muting, NotificationChange},
@@ -28,10 +32,28 @@ use crate::{plugins::look::PlaceKind, window::Window};
     dead_code,
     reason = "the header, thread and events triggers open these as their areas port"
 )]
-impl Window {
+pub(crate) trait WindowMenuPlace {
     /// Opens the menu of the place `id` at `at`: the server's header menu
     /// when `header`.
-    pub fn open_place_menu(&mut self, id: &str, at: (f32, f32), header: bool) {
+    fn open_place_menu(&mut self, id: &str, at: (f32, f32), header: bool);
+    /// A thread's header's More: its menu without Mark as read, with Open
+    /// in full view while it's in the side panel, and Search and Pins where
+    /// its history may be read.
+    fn open_thread_more(&mut self, room: &str, at: (f32, f32));
+    fn place_menu(&mut self, id: &str, at: (f32, f32), header: bool, choices: Vec<MenuChoice>);
+    /// The header's bell: the open channel's mute and levels.
+    fn open_bell(&mut self, at: (f32, f32));
+    /// A channel's mute and levels at `at`, as the header's bell and the
+    /// inbox's Notification Settings open them.
+    fn open_bell_for(&mut self, room: &str, at: (f32, f32));
+    /// The server's scheduled events, under its events row: each one's
+    /// name, with when it starts (or "Happening now") and where under it;
+    /// "No upcoming events", greyed, for a server with none.
+    fn open_events_menu(&mut self, server: &str, at: (f32, f32));
+}
+
+impl WindowMenuPlace for Window {
+    fn open_place_menu(&mut self, id: &str, at: (f32, f32), header: bool) {
         let core = &self.client.app;
         let choices = if header {
             core.header_choices(id)
@@ -41,10 +63,7 @@ impl Window {
         self.place_menu(id, at, header, choices);
     }
 
-    /// A thread's header's More: its menu without Mark as read, with Open
-    /// in full view while it's in the side panel, and Search and Pins where
-    /// its history may be read.
-    pub fn open_thread_more(&mut self, room: &str, at: (f32, f32)) {
+    fn open_thread_more(&mut self, room: &str, at: (f32, f32)) {
         let core = &self.client.app;
         let mut choices = core.thread_more_choices(room);
         if core
@@ -271,17 +290,14 @@ impl Window {
         self.areas.menus.menu = Some(Menu::new(at, id, rows));
     }
 
-    /// The header's bell: the open channel's mute and levels.
-    pub fn open_bell(&mut self, at: (f32, f32)) {
+    fn open_bell(&mut self, at: (f32, f32)) {
         let Some(room) = self.client.state().selected.clone() else {
             return;
         };
         self.open_bell_for(&room, at);
     }
 
-    /// A channel's mute and levels at `at`, as the header's bell and the
-    /// inbox's Notification Settings open them.
-    pub fn open_bell_for(&mut self, room: &str, at: (f32, f32)) {
+    fn open_bell_for(&mut self, room: &str, at: (f32, f32)) {
         let core = &self.client.app;
         let Some(settings) = core.notifications(room) else {
             return;
@@ -301,10 +317,7 @@ impl Window {
         self.areas.menus.menu = Some(Menu::new(at, room, rows));
     }
 
-    /// The server's scheduled events, under its events row: each one's
-    /// name, with when it starts (or "Happening now") and where under it;
-    /// "No upcoming events", greyed, for a server with none.
-    pub fn open_events_menu(&mut self, server: &str, at: (f32, f32)) {
+    fn open_events_menu(&mut self, server: &str, at: (f32, f32)) {
         let mut rows: Vec<Row> = self
             .client
             .state()

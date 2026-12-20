@@ -22,14 +22,22 @@ use crate::{
     window::Window,
 };
 
-impl Window {
-    pub(crate) fn sync_forum(&mut self) {
+pub(crate) trait WindowForum {
+    fn sync_forum(&mut self);
+    /// Clearing the search box shows the posts again.
+    fn sync_forum_search(&mut self);
+    fn sync_forum_form(&mut self);
+    /// Asks for the pictures the cards and tags show, when the posts changed.
+    fn forum_pictures(&mut self);
+}
+
+impl WindowForum for Window {
+    fn sync_forum(&mut self) {
         self.sync_forum_search();
         self.sync_forum_form();
         self.forum_pictures();
     }
 
-    /// Clearing the search box shows the posts again.
     fn sync_forum_search(&mut self) {
         let ui = &mut self.forum_ui;
         if ui.search.text != ui.told_search {
@@ -97,7 +105,6 @@ impl Window {
         }
     }
 
-    /// Asks for the pictures the cards and tags show, when the posts changed.
     fn forum_pictures(&mut self) {
         let Some(forum) = self.client.state().forum() else {
             self.forum_ui.pictures_for = usize::MAX;

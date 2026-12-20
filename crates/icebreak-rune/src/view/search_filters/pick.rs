@@ -1,6 +1,7 @@
 //! What a popout row does when taken, and the keys that step through the
 //! rows: the box's words and caret change, a search runs, a place opens.
 
+use crate::view::search_filters::WindowSearchFilters;
 use chrono::NaiveDate;
 use icebreak_core::{application::Action, icebreak_discord::search};
 use rune::{KeyEvent, Tx};
@@ -8,9 +9,24 @@ use rune::{KeyEvent, Tx};
 use super::popout::{Row, Shown, first_lit, flat, shown};
 use crate::window::Window;
 
-impl Window {
+pub(crate) trait WindowSearchFiltersPick {
     /// What the popout shows now.
-    pub(crate) fn popout(&self) -> Option<Shown> {
+    fn popout(&self) -> Option<Shown>;
+    /// Puts `before` and `after` in the box, the caret between them.
+    fn put_search(&mut self, before: String, after: &str);
+    /// The box's search runs, and the popout steps aside until the words
+    /// change.
+    fn run_search(&mut self, text: String);
+    /// A row taken, by its place among them all.
+    fn pick_search_row(&mut self, index: usize, tx: &mut Tx);
+    /// A day of the calendar, put in the box in place of what's typed.
+    fn pick_search_day(&mut self, day: NaiveDate);
+    /// Up, Down, Enter and Escape in the box while the popout has rows.
+    fn search_key(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool;
+}
+
+impl WindowSearchFiltersPick for Window {
+    fn popout(&self) -> Option<Shown> {
         let ui = &self.areas.search;
         if !ui.open {
             return None;
@@ -28,7 +44,6 @@ impl Window {
         )
     }
 
-    /// Puts `before` and `after` in the box, the caret between them.
     fn put_search(&mut self, before: String, after: &str) {
         let text: String = format!("{before}{after}")
             .chars()
@@ -40,9 +55,7 @@ impl Window {
         self.search_input.focus = caret;
     }
 
-    /// The box's search runs, and the popout steps aside until the words
-    /// change.
-    pub(crate) fn run_search(&mut self, text: String) {
+    fn run_search(&mut self, text: String) {
         let ui = &mut self.areas.search;
         ui.hidden = true;
         ui.lit = None;
@@ -58,8 +71,7 @@ impl Window {
         self.dispatch(Action::Search(query));
     }
 
-    /// A row taken, by its place among them all.
-    pub(super) fn pick_search_row(&mut self, index: usize, tx: &mut Tx) {
+    fn pick_search_row(&mut self, index: usize, tx: &mut Tx) {
         tx.focus_when_shown("search/input", false);
         let Some(shown) = self.popout() else { return };
         let Some(row) = flat(&shown).get(index).map(|row| (*row).clone()) else {
@@ -130,8 +142,7 @@ impl Window {
         }
     }
 
-    /// A day of the calendar, put in the box in place of what's typed.
-    pub(super) fn pick_search_day(&mut self, day: NaiveDate) {
+    fn pick_search_day(&mut self, day: NaiveDate) {
         let Some(Shown::Calendar { at }) = self.popout() else {
             return;
         };
@@ -142,8 +153,7 @@ impl Window {
         self.run_search(text);
     }
 
-    /// Up, Down, Enter and Escape in the box while the popout has rows.
-    pub(crate) fn search_key(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool {
+    fn search_key(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool {
         use rune::Key;
         let Some(shown) = self.popout() else {
             return false;

@@ -168,7 +168,7 @@ impl Ask {
     }
 }
 
-pub(crate) fn options(title: &str) -> FileDialogOptions {
+pub fn options(title: &str) -> FileDialogOptions {
     FileDialogOptions {
         title: title.to_owned(),
         ..FileDialogOptions::default()
@@ -193,13 +193,13 @@ pub struct Dialogs {
     /// A dialog is showing: Rune shows one at a time.
     open: bool,
     /// Ctrl+V asked for a paste into this composer.
-    pub(crate) paste: Option<Place>,
-    pub(crate) staging: Arc<Staging>,
+    pub paste: Option<Place>,
+    pub staging: Arc<Staging>,
 }
 
 impl Window {
     /// Asks for a dialog; it shows once the handler's frame is done.
-    pub(crate) fn ask(&mut self, ask: Ask) {
+    pub fn ask(&mut self, ask: Ask) {
         if !ask.is_plugin() {
             self.dialogs.asked.retain(Ask::is_plugin);
         }
@@ -208,7 +208,7 @@ impl Window {
 
     /// Shows the next dialog asked for, and starts a paste asked for, with
     /// the `Tx` `poll` has.
-    pub(crate) fn run_dialogs(&mut self, tx: &mut Tx) {
+    pub fn run_dialogs(&mut self, tx: &mut Tx) {
         if let Some(place) = self.dialogs.paste.take() {
             crate::clipboard::read_paste(place, tx);
         }
@@ -222,12 +222,12 @@ impl Window {
     }
 
     /// A dialog was answered or never showed.
-    pub(crate) fn answered(&mut self) {
+    pub fn answered(&mut self) {
         self.dialogs.open = false;
     }
 
     /// The one file chosen, as `make` has it by its local path.
-    pub(crate) fn picked_one(
+    pub fn picked_one(
         &mut self,
         result: FileHandleResult,
         make: impl FnOnce(PathBuf) -> Inbound + Send + 'static,
@@ -243,7 +243,7 @@ impl Window {
     }
 
     /// The files chosen, as `make` has them by their local paths.
-    pub(crate) fn picked_many(
+    pub fn picked_many(
         &mut self,
         result: FileHandlesResult,
         make: impl FnOnce(Vec<PathBuf>) -> Inbound + Send + 'static,
@@ -282,7 +282,7 @@ impl Window {
     /// what `then` makes of the paths to the window. Off the window's thread:
     /// a copy streams a whole file. A handle that can't be read is left out,
     /// and logged.
-    pub(crate) fn local_files(
+    pub fn local_files(
         &self,
         handles: Vec<FileHandle>,
         then: impl FnOnce(Vec<PathBuf>) -> Option<Inbound> + Send + 'static,
@@ -294,7 +294,7 @@ impl Window {
     }
 
     /// [`Self::local_files`] for a caller that answers a failed copy too.
-    pub(crate) fn local_results(
+    pub fn local_results(
         &self,
         handles: Vec<FileHandle>,
         then: impl FnOnce(Vec<Result<PathBuf, String>>) -> Option<Inbound> + Send + 'static,

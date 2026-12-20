@@ -17,8 +17,12 @@ use crate::{
     window::Window,
 };
 
-impl Window {
-    pub(crate) fn sync_mfa(&mut self) {
+pub(crate) trait WindowMfa {
+    fn sync_mfa(&mut self);
+}
+
+impl WindowMfa for Window {
+    fn sync_mfa(&mut self) {
         let active = self
             .client
             .state()

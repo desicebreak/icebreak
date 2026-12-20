@@ -65,8 +65,14 @@ fn collect_entries(state: &AppState) -> Vec<Entry> {
     entries
 }
 
-impl Window {
-    pub fn sync_switcher(&mut self) {
+pub(crate) trait WindowSwitcher {
+    fn sync_switcher(&mut self);
+    fn step_switcher(&mut self, delta: isize);
+    fn go_switcher(&mut self);
+}
+
+impl WindowSwitcher for Window {
+    fn sync_switcher(&mut self) {
         let Some(query) = self.client.state().switcher.as_ref() else {
             if self.switcher.open {
                 self.switcher.open = false;
@@ -93,7 +99,7 @@ impl Window {
         }
     }
 
-    pub fn step_switcher(&mut self, delta: isize) {
+    fn step_switcher(&mut self, delta: isize) {
         let state = self.client.state();
         let count = state.switcher_places().len() + state.switcher_mentions().len();
         if count == 0 {
@@ -104,7 +110,7 @@ impl Window {
         self.switcher.chosen = next as usize;
     }
 
-    pub fn go_switcher(&mut self) {
+    fn go_switcher(&mut self) {
         let state = self.client.state();
         let mut places = state.switcher_places();
         places.extend(state.switcher_mentions().into_iter().map(Place::Room));

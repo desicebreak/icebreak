@@ -2,6 +2,7 @@
 //! someone is in, their activities and what they did lately, their board's
 //! widgets with its games, and their wishlist.
 
+use crate::view::menu::activity::WindowMenuActivity;
 use std::{collections::HashSet, sync::Arc};
 
 use icebreak_core::{

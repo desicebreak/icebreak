@@ -76,10 +76,17 @@ fn read(root: &std::path::Path, id: &str, choices: &Choices) -> Art {
     art
 }
 
-impl Window {
+pub(crate) trait WindowThemeArt {
     /// Reads the applied theme's pictures again when the theme or its
     /// options changed; true then.
-    pub(crate) fn sync_art(&mut self) -> bool {
+    fn sync_art(&mut self) -> bool;
+    /// The pictures of `surface`, to be the first child of its pane: they
+    /// fill it, over its own ground and under the rest of its content.
+    fn art_under(&self, surface: ArtSurface) -> Option<El>;
+}
+
+impl WindowThemeArt for Window {
+    fn sync_art(&mut self) -> bool {
         let revision = self.prefs.revision();
         if self.art.read_at == Some(revision) {
             return false;
@@ -107,9 +114,7 @@ impl Window {
         changed
     }
 
-    /// The pictures of `surface`, to be the first child of its pane: they
-    /// fill it, over its own ground and under the rest of its content.
-    pub(crate) fn art_under(&self, surface: ArtSurface) -> Option<El> {
+    fn art_under(&self, surface: ArtSurface) -> Option<El> {
         let layers = self.art.art.surfaces.get(&surface)?;
         let mut stack = el()
             .key(format!("art/{}", surface.name()))

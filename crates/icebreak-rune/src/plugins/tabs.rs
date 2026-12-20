@@ -6,6 +6,8 @@
 //! (`tab_select`, `tab_close`, `tab_reorder`, `tab_add`). A right click
 //! opens the plugin's rows on the `tab` menu target.
 
+#[cfg(feature = "plugins")]
+use crate::plugins::look::surfaces::WindowPluginsLookSurfaces;
 use icebreak_core::{
     application::Action,
     chat::ChatRoom,
@@ -362,13 +364,20 @@ fn bookmark_view(w: &Window, bookmark: &Tab) -> El {
         })
 }
 
-impl Window {
+pub(crate) trait WindowPluginsTabs {
     /// The strip at the top (or the bottom) of the conversation, or
     /// nothing: the tabs' row, scrolling sideways when they outgrow the
     /// window, with the plus button after them, and the bookmarks' row under
     /// it, on the chat's ground with the header's line between it and the
     /// conversation.
-    pub(crate) fn plugin_strip(&self, bottom: bool) -> Option<El> {
+    fn plugin_strip(&self, bottom: bool) -> Option<El>;
+    /// Asks for the pictures from Discord's CDN the strip names (a plugin's
+    /// tab icon), which the picture store keeps while the strip shows them.
+    fn load_strip_pictures(&mut self);
+}
+
+impl WindowPluginsTabs for Window {
+    fn plugin_strip(&self, bottom: bool) -> Option<El> {
         let (plugin, strip) = strip(self)?;
         if (strip.place == StripPlace::Bottom) != bottom {
             return None;
@@ -437,9 +446,7 @@ impl Window {
         })
     }
 
-    /// Asks for the pictures from Discord's CDN the strip names (a plugin's
-    /// tab icon), which the picture store keeps while the strip shows them.
-    pub(crate) fn load_strip_pictures(&mut self) {
+    fn load_strip_pictures(&mut self) {
         let Some(slots) = self.client.state().plugin_slots.as_deref() else {
             return;
         };

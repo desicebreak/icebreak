@@ -6,9 +6,13 @@ use rune::{El, ScrollSpec, col, el, row, text};
 
 use crate::{look::type_, window::Window};
 
-impl Window {
+pub(crate) trait WindowDeviceMenu {
     /// The input or output menu opens, or closes when it's open.
-    pub fn toggle_device_menu(&mut self, input: bool) {
+    fn toggle_device_menu(&mut self, input: bool);
+}
+
+impl WindowDeviceMenu for Window {
+    fn toggle_device_menu(&mut self, input: bool) {
         let open = self.areas.profile.device_menu == Some(input);
         self.areas.profile.device_menu = (!open).then_some(input);
         if !open {

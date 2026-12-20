@@ -98,7 +98,7 @@ impl Window {
 
     /// A press that opens a conversation or the screen beside it pushes the
     /// Conversation page. Called before the action reaches the core.
-    pub(crate) fn mobile_enter(&mut self, action: &Action) {
+    pub fn mobile_enter(&mut self, action: &Action) {
         let state = self.client.state();
         let enters = match action {
             Action::SelectRoom(_)
@@ -122,7 +122,7 @@ impl Window {
     /// Each frame: a wide window keeps its conversation for a later narrow
     /// one, and the "more" sheet goes once what it opened shows. True when
     /// the view has something new to show.
-    pub(crate) fn mobile_sync(&mut self) -> bool {
+    pub fn mobile_sync(&mut self) -> bool {
         let layout = self.mobile.layout();
         if !layout.known {
             return false;
@@ -152,7 +152,7 @@ impl Window {
     /// The end of Escape's chain, after every dialog, menu and panel: the
     /// members page, the "more" sheet, then the Conversation page. True when
     /// one closed; false on Home, where Back leaves the app to the system.
-    pub(crate) fn mobile_escape(&mut self) -> bool {
+    pub fn mobile_escape(&mut self) -> bool {
         if !self.compact() {
             return false;
         }
@@ -172,7 +172,7 @@ impl Window {
     }
 
     /// Back from a settings screen's section to its list of sections.
-    pub(crate) fn mobile_detail_back(&mut self) -> bool {
+    pub fn mobile_detail_back(&mut self) -> bool {
         let back = self.compact() && self.mobile.detail;
         self.mobile.detail = false;
         back

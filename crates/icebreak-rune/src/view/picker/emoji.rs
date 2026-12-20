@@ -2,6 +2,7 @@
 //! Used, each server's custom emoji grid (using `AppState::pictures` bitmaps),
 //! and Unicode emoji groups.
 
+use crate::view::picker::WindowPicker2;
 use icebreak_core::{
     application::Action,
     chat::{CustomEmoji, EmojiSet},

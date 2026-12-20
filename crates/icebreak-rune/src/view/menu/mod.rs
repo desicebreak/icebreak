@@ -5,13 +5,13 @@
 //! mute times and notification levels both offer, `labels.rs` the words,
 //! and `choose.rs` carries out the row chosen (docs/client/menus.md).
 
-mod activity;
+pub(crate) mod activity;
 mod choose;
 mod fold;
 mod labels;
 mod notify;
-mod person;
-mod place;
+pub(crate) mod person;
+pub(crate) mod place;
 
 use rune::{Align, El, ScrollSpec, Side, col, el, row, text};
 

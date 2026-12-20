@@ -17,11 +17,20 @@ const MOST: usize = 10;
 /// A suggested emoji's picture, in its slot.
 const SIDE: f32 = 20.0;
 
-impl Window {
+pub(crate) trait WindowChromeEmojiSuggest {
     /// The caret moved or the composer's words changed: the `:name` word at
     /// it is found, unless Escape closed its suggestions. True when what
     /// shows changed.
-    pub(crate) fn sync_emoji(&mut self) -> bool {
+    fn sync_emoji(&mut self) -> bool;
+    /// The emoji at `index` written in the composer in place of its word.
+    fn insert_emoji(&mut self, index: usize);
+    /// The composer's keys while the bar shows: arrows light a row, Tab and
+    /// Enter take it, Escape closes the bar.
+    fn emoji_key(&mut self, event: &KeyEvent, _: &mut Tx) -> bool;
+}
+
+impl WindowChromeEmojiSuggest for Window {
+    fn sync_emoji(&mut self) -> bool {
         let cursor = self.composer.focus.min(self.composer.text.len());
         let word = emoji::query(&self.composer.text, cursor);
         let ui = &mut self.areas.chrome.emoji;
@@ -59,8 +68,7 @@ impl Window {
         true
     }
 
-    /// The emoji at `index` written in the composer in place of its word.
-    pub(crate) fn insert_emoji(&mut self, index: usize) {
+    fn insert_emoji(&mut self, index: usize) {
         let ui = &mut self.areas.chrome.emoji;
         let Some((at, name)) = ui.word.clone() else {
             return;
@@ -82,9 +90,7 @@ impl Window {
         self.composer.focus = caret;
     }
 
-    /// The composer's keys while the bar shows: arrows light a row, Tab and
-    /// Enter take it, Escape closes the bar.
-    pub(crate) fn emoji_key(&mut self, event: &KeyEvent, _: &mut Tx) -> bool {
+    fn emoji_key(&mut self, event: &KeyEvent, _: &mut Tx) -> bool {
         let ui = &mut self.areas.chrome.emoji;
         if !ui.shown() {
             return false;

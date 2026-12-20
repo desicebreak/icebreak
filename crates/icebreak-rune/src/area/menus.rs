@@ -1,5 +1,6 @@
 //! Menus: place menus, context menus, the header and its popovers, the switcher, unreads and the timeline's actions.
 
+use crate::view::info_cards::WindowInfoCards;
 use rune::{El, Tx};
 
 use super::Layer;

@@ -80,8 +80,17 @@ pub fn room(drawn: Drawn, content: El) -> El {
         })
 }
 
-impl Window {
+pub(crate) trait WindowViewerZoom {
     /// The shown picture's place and natural size.
+    fn viewer_picture(&self) -> Option<(String, usize, [f32; 2])>;
+    /// The bar's toggle: in about the picture's middle, or out.
+    fn viewer_toggle(&mut self);
+    fn viewer_drag(&mut self, drag: &Drag);
+    /// The wheel moves a zoomed picture about; a picture that fits takes none.
+    fn viewer_wheel(&mut self, event: &WheelEvent) -> bool;
+}
+
+impl WindowViewerZoom for Window {
     fn viewer_picture(&self) -> Option<(String, usize, [f32; 2])> {
         let viewer = self.client.state().viewer.as_ref()?;
         let state = self.client.state();
@@ -101,8 +110,7 @@ impl Window {
         ))
     }
 
-    /// The bar's toggle: in about the picture's middle, or out.
-    pub(super) fn viewer_toggle(&mut self) {
+    fn viewer_toggle(&mut self) {
         let Some((item, index, _)) = self.viewer_picture() else {
             return;
         };
@@ -156,7 +164,6 @@ impl Window {
         }
     }
 
-    /// The wheel moves a zoomed picture about; a picture that fits takes none.
     fn viewer_wheel(&mut self, event: &WheelEvent) -> bool {
         let Some((item, index, natural)) = self.viewer_picture() else {
             return false;

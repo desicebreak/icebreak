@@ -7,13 +7,16 @@
 //! The look the person chose, the stock, is kept apart so that taking a
 //! plugin away, or showing a screen no plugin may restyle, brings it back.
 
+#[cfg(feature = "plugins")]
+use crate::plugins::fold::WindowPluginsFold;
+#[cfg(feature = "plugins")]
+use crate::plugins::tabs::WindowPluginsTabs;
 use icebreak_core::{
     application::Action,
-    plugins::ui::{self, Size, UiOverrides},
+    plugins::ui::{self, UiOverrides},
 };
 use rune::Color;
 
-use super::Sized;
 pub use crate::ui::plugins::Worn;
 use crate::{
     look::{Chat, Look},
@@ -91,37 +94,19 @@ pub(crate) fn dressed(
     (shown, refused)
 }
 
-impl Window {
-    /// What a plugin sets of `size`, while one does.
-    pub(crate) fn plugin_size(&self, size: Sized) -> Option<f32> {
-        let size = match size {
-            Sized::Text => Size::TextSize,
-            Sized::SidebarWidth => Size::SidebarWidth,
-            Sized::MembersWidth => Size::MembersWidth,
-            Sized::ChannelRow => Size::ChannelRowHeight,
-            Sized::MessageGap => Size::MessageGap,
-            Sized::GroupGap => Size::MessageGroupGap,
-        };
-        self.plugins_ui
-            .look
-            .overrides
-            .as_deref()
-            .and_then(|overrides| overrides.size(size))
-    }
-
-    /// Messages' type: a plugin's text size while one sets it (`text-size`),
-    /// else what Accessibility chose.
-    pub(crate) fn shown_chat(&self, chosen: Chat) -> Chat {
-        match self.plugin_size(Sized::Text) {
-            Some(px) => Chat::new(px.round().clamp(1.0, 64.0) as u8),
-            None => chosen,
-        }
-    }
-
+pub(crate) trait WindowPluginsLookDress {
     /// Whether what shows is a screen no plugin may restyle: signing in and
     /// its security question, a plugin's question about a site, the question
     /// before leaving for a link, and Settings → Plugins itself, where a
     /// plugin is turned off. These show the theme as the person chose it.
+    fn plugin_protected(&self) -> bool;
+    /// Lays the plugins' colours over the look, or takes them off, and tells
+    /// the core the person's own colours when they changed. True when the
+    /// look changed.
+    fn sync_look(&mut self) -> bool;
+}
+
+impl WindowPluginsLookDress for Window {
     fn plugin_protected(&self) -> bool {
         let state = self.client.state();
         !(state.preview || state.account.is_some())
@@ -133,10 +118,7 @@ impl Window {
                 && self.settings.section == crate::view::settings::Section::Plugins)
     }
 
-    /// Lays the plugins' colours over the look, or takes them off, and tells
-    /// the core the person's own colours when they changed. True when the
-    /// look changed.
-    pub(crate) fn sync_look(&mut self) -> bool {
+    fn sync_look(&mut self) -> bool {
         self.load_strip_pictures();
         self.sync_folds();
         let version = self.plugins_ui.look.version;

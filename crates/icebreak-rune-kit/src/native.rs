@@ -20,7 +20,7 @@ mod x11_blur;
 impl Window {
     /// Rune made the window, again after a Wayland close or a GPU release:
     /// keep its handle, and give a new X11 window the blur it should have.
-    pub(crate) fn window_made(&mut self, window: WindowHandle) {
+    pub fn window_made(&mut self, window: WindowHandle) {
         self.around.window = Some(window);
         if matches!(self.around.backdrop.1, WindowBackdrop::Blur) {
             self.sync_x11_blur();
@@ -29,7 +29,7 @@ impl Window {
 
     /// Flashes the taskbar button for a message that arrived while Icebreak
     /// isn't in front, where the person asked for it.
-    pub(crate) fn flash_taskbar(&self) {
+    pub fn flash_taskbar(&self) {
         if cfg!(windows)
             && !self.around.focused
             && self.prefs.flag("flash_taskbar", true)
@@ -40,7 +40,7 @@ impl Window {
     }
 
     /// The window has the focus: the flashing is answered.
-    pub(crate) fn stop_flashing(&self) {
+    pub fn stop_flashing(&self) {
         if cfg!(windows)
             && let Some(window) = &self.around.window
         {
@@ -50,7 +50,7 @@ impl Window {
 
     /// Puts KWin's blur property on the window, or takes it off, as the
     /// backdrop last asked says; nothing on any other window system.
-    pub(crate) fn sync_x11_blur(&self) {
+    pub fn sync_x11_blur(&self) {
         #[cfg(target_os = "linux")]
         if let Some(window) = &self.around.window {
             let on = matches!(self.around.backdrop.1, WindowBackdrop::Blur);

@@ -100,7 +100,6 @@ pub struct Window {
 }
 
 impl Window {
-    #[cfg(test)]
     pub fn new(client: Client) -> Self {
         let prefs = Prefs::load(client.root());
         Self::with_prefs(client, prefs, true)

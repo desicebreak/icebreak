@@ -20,8 +20,12 @@ const CATEGORIES: &[(u32, &str)] = &[
     (6, later("Education")),
 ];
 
-impl Window {
-    pub(crate) fn sync_discover(&mut self) {
+pub(crate) trait WindowDiscover {
+    fn sync_discover(&mut self);
+}
+
+impl WindowDiscover for Window {
+    fn sync_discover(&mut self) {
         if self.client.state().discover.is_some()
             && self.discover_ui.query.text != self.discover_ui.told_query
         {

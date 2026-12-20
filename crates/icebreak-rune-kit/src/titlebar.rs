@@ -8,6 +8,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::prefs::Prefs;
 
+/// Whether this is a headless test of the window (this crate's own, or
+/// `icebreak-rune`'s, which turn on the `testing` feature): the window is laid
+/// out without a title bar wherever they run.
+const TESTING: bool = cfg!(any(test, feature = "testing"));
+
 /// Discord's bar: the Back and Forward arrows, the place, the Inbox and Help.
 pub const HEIGHT: f32 = 32.0;
 /// Icebreak's own bar without Discord's parts: only the window's buttons.
@@ -54,8 +59,8 @@ pub const fn offered() -> bool {
 /// give windows one, it's none at all. The tests lay the window out without
 /// a bar wherever they run.
 fn system_by_default() -> bool {
-    if cfg!(test) || cfg!(windows) {
-        return cfg!(test);
+    if TESTING || cfg!(windows) {
+        return TESTING;
     }
     std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|desktops| framed(&desktops))
 }
@@ -70,7 +75,7 @@ pub fn system(prefs: &Prefs) -> bool {
 /// Whether Discord's bar shows, in Icebreak's own frame or under the desktop's.
 /// The tests lay the window out without it until one asks.
 pub fn discord(prefs: &Prefs) -> bool {
-    prefs.flag("discord_bar", !cfg!(test))
+    prefs.flag("discord_bar", !TESTING)
 }
 
 /// Whether the window opens without the desktop's frame, for Icebreak's own.

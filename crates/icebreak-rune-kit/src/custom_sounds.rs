@@ -16,7 +16,7 @@ use icebreak_core::{
     themes::media::{self, SoundSlot},
 };
 
-pub(crate) type CustomSounds = BTreeMap<SoundSlot, Arc<[i16]>>;
+pub type CustomSounds = BTreeMap<SoundSlot, Arc<[i16]>>;
 
 /// What a sound plays while the custom sound set is enabled.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
@@ -32,7 +32,7 @@ fn path(root: &Path, slot: SoundSlot) -> PathBuf {
         .join(format!("{}.pcm", slot.name()))
 }
 
-pub(crate) fn decode(slot: SoundSlot, file: &Path) -> Result<Arc<[i16]>, String> {
+pub fn decode(slot: SoundSlot, file: &Path) -> Result<Arc<[i16]>, String> {
     let bytes = read(file, media::MAX_SOUND_BYTES)
         .map_err(|error| fill(tr("Couldn't read the selected file. {}"), &[&error]))?;
     let samples = media::decode_sound(file, &bytes)
@@ -44,7 +44,7 @@ pub(crate) fn decode(slot: SoundSlot, file: &Path) -> Result<Arc<[i16]>, String>
     Ok(samples.into())
 }
 
-pub(crate) fn load(root: &Path) -> CustomSounds {
+pub fn load(root: &Path) -> CustomSounds {
     let mut sounds = CustomSounds::new();
     for slot in Sound::ALL.map(SoundSlot::of_sound) {
         let max_bytes = (slot.longest() * RATE as f32) as u64 * 4;
@@ -63,7 +63,7 @@ pub(crate) fn load(root: &Path) -> CustomSounds {
     sounds
 }
 
-pub(crate) fn save(root: &Path, slot: SoundSlot, samples: &[i16]) -> io::Result<()> {
+pub fn save(root: &Path, slot: SoundSlot, samples: &[i16]) -> io::Result<()> {
     let target = path(root, slot);
     let folder = target.parent().expect("a custom sound has a folder");
     fs::create_dir_all(folder)?;
@@ -80,7 +80,7 @@ pub(crate) fn save(root: &Path, slot: SoundSlot, samples: &[i16]) -> io::Result<
     Ok(())
 }
 
-pub(crate) fn remove(root: &Path, slot: SoundSlot) -> io::Result<()> {
+pub fn remove(root: &Path, slot: SoundSlot) -> io::Result<()> {
     match fs::remove_file(path(root, slot)) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
         result => result,

@@ -1,5 +1,12 @@
 //! A row chosen: what each act sends the core.
 
+use crate::area::rail::WindowAreaRail;
+#[cfg(not(feature = "plugins"))]
+use crate::plugins::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use crate::plugins::look::on::WindowPluginsLookOn;
+use crate::view::menu::activity::WindowMenuActivity;
+use crate::view::menu::person::WindowMenuPerson;
 use icebreak_core::{
     application::{Action, ChannelAsk, MenuChoice, network_id, network_link},
     chat::{ChannelKind, MemberChange, NotificationChange},
@@ -236,8 +243,12 @@ fn choose_place(w: &mut Window, place: String, choice: MenuChoice) {
     w.dispatch(action);
 }
 
-impl Window {
+pub(crate) trait WindowMenuChoose {
     /// The server's icon at the size the viewer shows, in the browser.
+    fn view_server_icon(&mut self, server: &str);
+}
+
+impl WindowMenuChoose for Window {
     fn view_server_icon(&mut self, server: &str) {
         let icon = self
             .client

@@ -21,7 +21,7 @@ pub const SANS: &str = "DM Sans";
 /// draw emoji clusters with.
 pub const TWEMOJI: &str = "Twemoji Mozilla";
 
-pub(crate) const DM_SANS: &[u8] = include_bytes!(concat!(
+pub const DM_SANS: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../assets/fonts/dm-sans/DMSans[opsz,wght].ttf"
 ));

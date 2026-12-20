@@ -3,6 +3,13 @@
 //! headphones, Reconnect while offline and Settings. Its popover is
 //! `status`, and the device menus the carets open are `device_menu`.
 
+#[cfg(not(feature = "plugins"))]
+use crate::plugins::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use crate::plugins::look::on::WindowPluginsLookOn;
+use crate::view::device_menu::WindowDeviceMenu;
+use crate::view::settings::WindowSettings;
+use crate::view::status::WindowStatus;
 use icebreak_core::{application::Action, i18n::tr, voice};
 use rune::{El, col, el, row, text};
 

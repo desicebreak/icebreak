@@ -72,7 +72,7 @@ impl Default for Look {
     }
 }
 
-pub(crate) fn colour(colour: Colour) -> Color {
+pub fn colour(colour: Colour) -> Color {
     Color::srgba_u8(colour.red(), colour.green(), colour.blue(), colour.alpha())
 }
 

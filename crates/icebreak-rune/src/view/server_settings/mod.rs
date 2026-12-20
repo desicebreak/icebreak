@@ -11,7 +11,7 @@
 
 mod audit;
 mod expressions;
-pub(crate) use crate::kit::form;
+pub(crate) use icebreak_rune_kit::form;
 mod general;
 mod integrations;
 mod invites;
@@ -20,7 +20,7 @@ mod ownership;
 mod people;
 mod roles;
 mod soundboard;
-mod state;
+pub(crate) mod state;
 mod stickers;
 mod template;
 

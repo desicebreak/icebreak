@@ -251,10 +251,16 @@ fn person(w: &Window, index: usize) -> El {
     line
 }
 
-impl Window {
+pub(crate) trait WindowReactions {
     /// The list of people neared its end: the next page comes, as in
     /// Discord's client.
-    pub(crate) fn reactors_visible(&mut self, range: Range<usize>) -> bool {
+    fn reactors_visible(&mut self, range: Range<usize>) -> bool;
+    /// Asks for the pictures of the people and emoji the window shows.
+    fn reactions_pictures(&mut self);
+}
+
+impl WindowReactions for Window {
+    fn reactors_visible(&mut self, range: Range<usize>) -> bool {
         let state = self.client.state();
         let Some(window) = &state.reactions else {
             return false;
@@ -266,8 +272,7 @@ impl Window {
         false
     }
 
-    /// Asks for the pictures of the people and emoji the window shows.
-    pub(crate) fn reactions_pictures(&mut self) {
+    fn reactions_pictures(&mut self) {
         let state = self.client.state();
         let Some(window) = &state.reactions else {
             return;

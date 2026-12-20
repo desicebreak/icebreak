@@ -14,7 +14,6 @@ pub struct Accounts {
 
 impl Accounts {
     /// Add Account's step shows.
-    #[cfg(test)]
     pub fn adding(&self) -> bool {
         self.adding
     }

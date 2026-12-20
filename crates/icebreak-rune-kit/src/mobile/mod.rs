@@ -16,9 +16,9 @@ mod sheet;
 
 use rune::{Cx, El, col, el};
 
-use crate::window::{
-    Window,
-    mobile::{Layout, Pane, is_compact},
+use crate::{
+    window::Window,
+    window_mobile::{Layout, Pane, is_compact},
 };
 
 pub use bar::{TAP, back, header, tools};

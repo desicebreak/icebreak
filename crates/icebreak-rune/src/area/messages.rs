@@ -2,6 +2,9 @@
 //! voted), the reaction picker, the timeline's lines around the rows, and
 //! what the header's bell and add-friends buttons open.
 
+use crate::view::message_keys::WindowMessageKeys;
+use crate::view::reactions::WindowReactions;
+use crate::view::times::WindowTimes2;
 use icebreak_core::application::Action;
 use rune::{El, TextEdit, Tx};
 

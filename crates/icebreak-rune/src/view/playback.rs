@@ -21,9 +21,16 @@ const MAX_VIDEO_W: f32 = 400.0;
 const MAX_VIDEO_H: f32 = 300.0;
 const TRACK_SEGMENTS: usize = 24;
 
-impl Window {
+pub(crate) trait WindowPlayback {
     /// Exits video fullscreen on Escape if active.
-    pub(crate) fn escape_video_fullscreen(&mut self) -> bool {
+    fn escape_video_fullscreen(&mut self) -> bool;
+    /// Pulls any newly decoded frame from the active video into `self.playback`.
+    /// Returns true when a new frame arrived so Rune redraws.
+    fn sync_video(&mut self) -> bool;
+}
+
+impl WindowPlayback for Window {
+    fn escape_video_fullscreen(&mut self) -> bool {
         if self.playback.fullscreen {
             self.playback.fullscreen = false;
             return true;
@@ -31,9 +38,7 @@ impl Window {
         false
     }
 
-    /// Pulls any newly decoded frame from the active video into `self.playback`.
-    /// Returns true when a new frame arrived so Rune redraws.
-    pub(crate) fn sync_video(&mut self) -> bool {
+    fn sync_video(&mut self) -> bool {
         let Some(video) = self.client.state().video.as_ref() else {
             self.playback.fullscreen = false;
             let had = self.playback.frame.take().is_some();

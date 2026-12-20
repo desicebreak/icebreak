@@ -139,7 +139,7 @@ impl Window {
     }
 
     /// Prune stale staged thumbnails and start decoding previews for new staged images.
-    pub(crate) fn sync_uploads(&mut self) {
+    pub fn sync_uploads(&mut self) {
         let state = self.client.state();
         let staged = state.staged();
         let aside = state.aside_staged();
@@ -170,13 +170,13 @@ impl Window {
         }
     }
 
-    pub(crate) fn upload_preview(&mut self, path: PathBuf, picture: Option<Arc<Picture>>) {
+    pub fn upload_preview(&mut self, path: PathBuf, picture: Option<Arc<Picture>>) {
         if let Some(slot) = self.uploads.thumbnails.get_mut(&path) {
             *slot = picture;
         }
     }
 
-    pub(crate) fn can_attach_at(&self, place: Place) -> bool {
+    pub fn can_attach_at(&self, place: Place) -> bool {
         let state = self.client.state();
         match place {
             Place::Channel => state.can_attach(),

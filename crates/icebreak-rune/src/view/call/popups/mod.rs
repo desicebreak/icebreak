@@ -3,6 +3,7 @@
 //! menu, the soundboard and its volume, More Options, and the connection's
 //! details; someone's volumes are `person.rs`.
 
+use crate::view::settings::WindowSettings;
 use icebreak_core::{
     application::{Action, MenuChoice},
     i18n::tr,

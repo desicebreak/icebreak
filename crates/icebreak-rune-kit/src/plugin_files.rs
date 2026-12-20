@@ -10,7 +10,7 @@ use crate::{dialogs::options, pump::Inbound, window::Window};
 /// A save dialog for `ask`: the bytes are written where chosen, and
 /// `Inbound::PluginSaved` reports back. Only the file's name ever returns to
 /// core.
-pub(crate) fn show_save(ask: SaveAsk, tx: &mut Tx) {
+pub fn show_save(ask: SaveAsk, tx: &mut Tx) {
     let mut options = options(&format!("Save file from {}", ask.plugin_name));
     options.file_name = Some(ask.name.clone());
     tx.pick_save_file(options, move |w: &mut Window, result, _| {
@@ -20,7 +20,7 @@ pub(crate) fn show_save(ask: SaveAsk, tx: &mut Tx) {
 
 /// A file picker for `ask`: the picked file is copied into `ask.hold`
 /// within `ask.max_bytes`, and `Inbound::PluginOpened` reports back.
-pub(crate) fn show_open(ask: OpenAsk, tx: &mut Tx) {
+pub fn show_open(ask: OpenAsk, tx: &mut Tx) {
     let mut options = options(&ask.dialog_title());
     if !ask.extensions.is_empty() {
         let extensions: Vec<&str> = ask.extensions.iter().map(String::as_str).collect();
@@ -32,7 +32,7 @@ pub(crate) fn show_open(ask: OpenAsk, tx: &mut Tx) {
 }
 
 /// A file picker for a local `.luau` plugin file.
-pub(crate) fn show_file(tx: &mut Tx) {
+pub fn show_file(tx: &mut Tx) {
     let options = options("Install plugin (.luau)").filter("Luau plugin", &["luau"]);
     tx.pick_file(options, |w: &mut Window, result, _| {
         w.picked_one(result, Inbound::PluginFile);

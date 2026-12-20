@@ -3,9 +3,16 @@
 //! the window takes in, and keeps what didn't change (keyed elements,
 //! virtualized rows), so a view only reads.
 
+use crate::plugins::WindowPlugins;
+#[cfg(feature = "plugins")]
+use crate::plugins::fold::WindowPluginsFold;
+#[cfg(not(feature = "plugins"))]
+use crate::plugins::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use crate::plugins::look::on::WindowPluginsLookOn;
 pub(crate) mod account;
 pub(crate) mod accounts;
-mod actions;
+pub(crate) mod actions;
 mod activity;
 pub(crate) mod arrange;
 mod aside;
@@ -17,7 +24,7 @@ pub(crate) mod call_video;
 pub(crate) mod channel_settings;
 pub(crate) mod channels;
 pub(crate) mod chrome;
-mod commands;
+pub(crate) mod commands;
 pub(crate) mod composer_tools;
 mod conversation;
 pub(crate) mod device_menu;
@@ -25,7 +32,7 @@ pub(crate) mod discover;
 mod embed;
 mod fold;
 pub(crate) mod forum;
-mod forward;
+pub(crate) mod forward;
 pub(crate) mod friends;
 pub(crate) mod friends_extra;
 pub(crate) mod header;
@@ -55,7 +62,7 @@ pub(crate) mod person_dialog;
 pub(crate) mod picker;
 pub(crate) mod playback;
 mod poll;
-mod profile;
+pub(crate) mod profile;
 pub(crate) mod profile_actions;
 pub(crate) mod profile_editor;
 pub(crate) mod profile_full;
@@ -87,7 +94,7 @@ mod voice;
 mod voice_message;
 
 // Shared modules now in `kit/`, at the paths the views use.
-pub(crate) use crate::kit::{
+pub(crate) use icebreak_rune_kit::{
     code, link_tip, markdown, mobile, profile_kit, profile_look, uploads, widgets as kit,
 };
 

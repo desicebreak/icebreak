@@ -11,6 +11,7 @@
 //! The state is the `search` area's ([`crate::area::search`]); the dialog's
 //! view is [`dialog`], the popout's [`popout`].
 
+use crate::view::search_filters::pick::WindowSearchFiltersPick;
 use chrono::{Datelike, NaiveDate};
 use icebreak_core::{
     application::AppState,
@@ -23,7 +24,7 @@ use crate::window::Window;
 mod calendar;
 mod dialog;
 mod dialog_fields;
-mod pick;
+pub(crate) mod pick;
 mod popout;
 mod popout_view;
 pub use crate::ui::search_suggest as suggest;
@@ -74,9 +75,18 @@ pub enum Event {
     Back,
 }
 
-impl Window {
+pub(crate) trait WindowSearchFilters {
     /// The dialog opens on what the box holds.
-    pub(crate) fn open_filters(&mut self) {
+    fn open_filters(&mut self);
+    /// Applies what the dialog's control did.
+    fn filters_event(&mut self, event: Event);
+    /// Apply Filters: the box takes what the dialog wrote, and searches;
+    /// with nothing left the results close, as Discord's dialog does.
+    fn apply_filters(&mut self);
+}
+
+impl WindowSearchFilters for Window {
+    fn open_filters(&mut self) {
         let filters = Filters::of(&self.search_input.text, self.client.state());
         let ui = &mut self.areas.search;
         ui.filters = Some(filters);
@@ -84,8 +94,7 @@ impl Window {
         ui.open = false;
     }
 
-    /// Applies what the dialog's control did.
-    pub(crate) fn filters_event(&mut self, event: Event) {
+    fn filters_event(&mut self, event: Event) {
         let state = self.client.state();
         let server = server_of(state);
         let ui = &mut self.areas.search;
@@ -192,9 +201,7 @@ impl Window {
         }
     }
 
-    /// Apply Filters: the box takes what the dialog wrote, and searches;
-    /// with nothing left the results close, as Discord's dialog does.
-    pub(crate) fn apply_filters(&mut self) {
+    fn apply_filters(&mut self) {
         let server = server_of(self.client.state()).is_some();
         let Some(filters) = self.areas.search.filters.take() else {
             return;

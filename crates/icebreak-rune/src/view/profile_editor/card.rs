@@ -3,6 +3,7 @@
 //! says which), what the main profile wears down its left, and Discord's
 //! bar asking to save once something changed.
 
+use crate::view::profile_editor::WindowProfileEditor;
 use icebreak_core::{
     application::{Action, BIO_LIMIT, PersonAsk, ProfileEditor, ProfileText},
     chat::ProfilePicture,

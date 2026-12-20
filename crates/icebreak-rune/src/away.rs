@@ -67,11 +67,16 @@ fn judge(quiet_since: Option<u64>, last: u64, now_ms: u64) -> Verdict {
     }
 }
 
-impl Window {
+pub(crate) trait WindowAway {
     /// Checks `rune::power::system_idle_time()` and window activity, updating
     /// `Action::Inactive` when the idle state flips. Only runs when a real OS
     /// window exists so headless tests stay deterministic and never spin.
-    pub(crate) fn poll_away(&mut self, now: f64, tx: &mut Tx) {
+    fn poll_away(&mut self, now: f64, tx: &mut Tx);
+    fn set_inactive(&mut self, inactive: bool, since: u64, now: f64, tx: &mut Tx);
+}
+
+impl WindowAway for Window {
+    fn poll_away(&mut self, now: f64, tx: &mut Tx) {
         if !self.around.has_window() {
             return;
         }

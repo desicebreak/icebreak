@@ -4,6 +4,11 @@
 //! arrow, wherever the keys are, a field's too. Voice controls work while a
 //! dialog is open, like the account buttons; the rest wait for it.
 
+use crate::view::chrome::unreads::WindowChromeUnreads;
+use crate::view::inbox::WindowInbox;
+use crate::view::picker::WindowPicker;
+use crate::view::settings::WindowSettings;
+use crate::window::keys::WindowKeys;
 use std::sync::LazyLock;
 
 use icebreak_core::application::{Action, Navigation, network_link};
@@ -39,9 +44,23 @@ pub fn pressed(event: &KeyEvent) -> Option<Shortcut> {
         .map(|binding| binding.action)
 }
 
-impl Window {
+pub(crate) trait WindowShortcuts {
     /// Runs the shortcut `event` is, when it is one; true when it did.
-    pub fn shortcut_key(&mut self, event: &KeyEvent) -> bool {
+    fn shortcut_key(&mut self, event: &KeyEvent) -> bool;
+    fn shortcut(&mut self, shortcut: Shortcut);
+    /// Whether a dialog, menu or the switcher is over the workspace, which
+    /// the shortcuts that act on it leave alone.
+    fn shielded(&self) -> bool;
+    /// Mute or deafen: in a call, the call's; out of one, what the next
+    /// joins do.
+    fn shortcut_voice(&mut self, deafen: bool);
+    /// The server before or after the open one, the DM home at either end,
+    /// as Discord's Ctrl+Alt+Up and Down step.
+    fn step_server(&mut self, forward: bool);
+}
+
+impl WindowShortcuts for Window {
+    fn shortcut_key(&mut self, event: &KeyEvent) -> bool {
         let state = self.client.state();
         if !(state.preview || state.account.is_some()) || self.keybinds.recording.is_some() {
             return false;
@@ -124,8 +143,6 @@ impl Window {
         }
     }
 
-    /// Whether a dialog, menu or the switcher is over the workspace, which
-    /// the shortcuts that act on it leave alone.
     fn shielded(&self) -> bool {
         let state = self.client.state();
         self.settings.open
@@ -137,8 +154,6 @@ impl Window {
             || self.escape_modal_action().is_some()
     }
 
-    /// Mute or deafen: in a call, the call's; out of one, what the next
-    /// joins do.
     fn shortcut_voice(&mut self, deafen: bool) {
         use icebreak_core::voice::{Command, Phase};
         let voice = &self.client.state().voice;
@@ -159,8 +174,6 @@ impl Window {
         self.dispatch(Action::Voice(command));
     }
 
-    /// The server before or after the open one, the DM home at either end,
-    /// as Discord's Ctrl+Alt+Up and Down step.
     fn step_server(&mut self, forward: bool) {
         let state = self.client.state();
         let count = state.servers.len();

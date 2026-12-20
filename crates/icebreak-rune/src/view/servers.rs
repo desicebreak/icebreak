@@ -8,8 +8,12 @@ use rune::{El, TextEdit, col, el, row, text};
 use super::kit::line;
 use crate::{look::type_, window::Window};
 
-impl Window {
-    pub(crate) fn sync_servers(&mut self) {
+pub(crate) trait WindowServers {
+    fn sync_servers(&mut self);
+}
+
+impl WindowServers for Window {
+    fn sync_servers(&mut self) {
         let create = self
             .client
             .state()

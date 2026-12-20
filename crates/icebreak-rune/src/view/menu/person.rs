@@ -4,6 +4,10 @@
 //! question and a server's moderation ask first in the person dialog.
 //! Roles, Invite to server, Mute and Apps open submenus beside their rows.
 
+#[cfg(not(feature = "plugins"))]
+use crate::plugins::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use crate::plugins::look::on::WindowPluginsLookOn;
 pub use crate::ui::menu::CONTEXT_MENU;
 use icebreak_core::{
     application::{
@@ -121,9 +125,16 @@ pub fn submenu(
     };
 }
 
-impl Window {
+pub(crate) trait WindowMenuPerson {
     /// Opens `user`'s menu at `at`, said to come from `location`.
-    pub fn open_person_menu(&mut self, user: &str, at: (f32, f32), location: &'static str) {
+    fn open_person_menu(&mut self, user: &str, at: (f32, f32), location: &'static str);
+    /// A row of someone's menu was chosen; `ticked` is a checkbox row's
+    /// new state where the menu showed one.
+    fn choose_person(&mut self, user: String, location: &'static str, choice: MenuChoice);
+}
+
+impl WindowMenuPerson for Window {
+    fn open_person_menu(&mut self, user: &str, at: (f32, f32), location: &'static str) {
         let core = &self.client.app;
         let state = &core.state;
         let mut choices = core.person_choices(user);
@@ -180,9 +191,7 @@ impl Window {
         self.client.dispatch(Action::AskAppCommands);
     }
 
-    /// A row of someone's menu was chosen; `ticked` is a checkbox row's
-    /// new state where the menu showed one.
-    pub fn choose_person(&mut self, user: String, location: &'static str, choice: MenuChoice) {
+    fn choose_person(&mut self, user: String, location: &'static str, choice: MenuChoice) {
         let state = self.client.state();
         // Their DM, for what acts on the conversation.
         let room = state

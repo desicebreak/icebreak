@@ -62,7 +62,7 @@ impl Kind {
     const ALL: [Kind; 4] = [Kind::Gif, Kind::Sticker, Kind::Emoji, Kind::Other];
 
     /// The key `layout.toml` keeps whether this kind plays under.
-    pub(crate) fn pref(self) -> &'static str {
+    pub fn pref(self) -> &'static str {
         match self {
             Kind::Gif => "animate_gifs",
             Kind::Sticker => "animate_stickers",
@@ -81,12 +81,12 @@ thread_local! {
 
 /// Takes in which kinds of picture Settings lets play. Called once per
 /// change to the prefs, never in the view.
-pub(crate) fn set_playing(prefs: &crate::prefs::Prefs) {
+pub fn set_playing(prefs: &crate::prefs::Prefs) {
     PLAYS.with(|plays| plays.set(Kind::ALL.map(|kind| prefs.flag(kind.pref(), true))));
 }
 
 /// Whether a picture of this kind may move.
-pub(crate) fn plays(kind: Kind) -> bool {
+pub fn plays(kind: Kind) -> bool {
     PLAYS.with(|plays| plays.get()[kind as usize])
 }
 
@@ -326,7 +326,7 @@ impl Window {
         false
     }
 
-    pub(crate) fn missing<'a>(&self, addresses: impl Iterator<Item = &'a str>) -> Vec<String> {
+    pub fn missing<'a>(&self, addresses: impl Iterator<Item = &'a str>) -> Vec<String> {
         let app = &self.client.app;
         let mut urls = Vec::new();
         for url in addresses {
@@ -340,7 +340,7 @@ impl Window {
         urls
     }
 
-    pub(crate) fn load(&mut self, urls: Vec<String>) {
+    pub fn load(&mut self, urls: Vec<String>) {
         if !urls.is_empty() {
             self.dispatch(Action::LoadPictures(urls));
         }

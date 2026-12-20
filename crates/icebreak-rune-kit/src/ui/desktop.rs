@@ -104,7 +104,6 @@ impl Around {
     }
 
     /// The desktop alone, without a window to open: the tests'.
-    #[cfg(test)]
     pub fn for_tests(desktop: Arc<dyn Desktop>) -> Self {
         Self {
             desktop,

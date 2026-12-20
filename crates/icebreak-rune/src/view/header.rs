@@ -3,6 +3,14 @@
 //! help. Each button's name is its label and its tooltip, as Discord's
 //! toolbar words them.
 
+#[cfg(not(feature = "plugins"))]
+use crate::plugins::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use crate::plugins::look::on::WindowPluginsLookOn;
+use crate::theme_art::WindowThemeArt;
+use crate::view::inbox::WindowInbox;
+use crate::view::profile::WindowProfile;
+use crate::view::search_filters::pick::WindowSearchFiltersPick;
 use icebreak_core::{
     application::{Action, MenuChoice},
     chat::ChatRoom,

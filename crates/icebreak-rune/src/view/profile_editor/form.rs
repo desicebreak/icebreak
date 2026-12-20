@@ -3,6 +3,7 @@
 //! text and picture sits under its heading, a locked one with Nitro's
 //! offer, as Discord's own Profiles page has them.
 
+use crate::view::profile_editor::WindowProfileEditor;
 use icebreak_core::{
     application::{Action, BIO_LIMIT, ProfileEditor, ProfileText},
     chat::ProfilePicture,

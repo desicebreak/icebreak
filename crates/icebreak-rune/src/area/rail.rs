@@ -1,6 +1,10 @@
 //! The server rail: what it lists (`rail.rs`), the folders' opening and a
 //! server or folder being dragged to another place.
 
+#[cfg(feature = "plugins")]
+use crate::plugins::column::WindowPluginsColumn;
+#[cfg(not(feature = "plugins"))]
+use crate::plugins::look::WindowPluginsLook;
 use std::collections::BTreeSet;
 
 use icebreak_core::application::Action;
@@ -42,10 +46,15 @@ pub(super) fn sync(w: &mut Window, _tx: &mut Tx) -> bool {
 
 pub(super) fn overlays(_w: &Window, _out: &mut Vec<El>) {}
 
-impl Window {
+pub(crate) trait WindowAreaRail {
     /// Opens a folder or closes it, and keeps which are open for the next
     /// start, as the iced window does in `layout.toml`.
-    pub(crate) fn toggle_folder(&mut self, id: &str) {
+    fn toggle_folder(&mut self, id: &str);
+    fn keep_folders(&mut self, open: BTreeSet<String>);
+}
+
+impl WindowAreaRail for Window {
+    fn toggle_folder(&mut self, id: &str) {
         let mut open = self.client.state().open_folders.clone();
         if !open.remove(id) {
             open.insert(id.to_owned());
@@ -53,7 +62,7 @@ impl Window {
         self.keep_folders(open);
     }
 
-    pub(crate) fn keep_folders(&mut self, open: BTreeSet<String>) {
+    fn keep_folders(&mut self, open: BTreeSet<String>) {
         self.prefs.set_value("open_folders", &open);
         self.dispatch(Action::OpenFolders(open.into_iter().collect()));
     }

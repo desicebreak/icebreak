@@ -1,6 +1,7 @@
 //! The parts of the Friends screen around its list: the Add Friend page,
 //! the note about blocked accounts, and the empty states.
 
+use crate::view::settings::WindowSettings;
 use icebreak_core::{
     application::{Action, AddFriend},
     i18n::{self, tr},

@@ -1,5 +1,6 @@
 //! Search: the popout under the header's box and the Filters dialog.
 
+use crate::view::search_filters::pick::WindowSearchFiltersPick;
 use rune::{El, Tx};
 
 use super::Layer;
@@ -44,9 +45,13 @@ pub(super) fn overlays(w: &Window, out: &mut Vec<El>) {
     out.extend(search_filters::dialog_view(w));
 }
 
-impl Window {
+pub(crate) trait WindowAreaSearch {
     /// The popout opens and closes with the box's keys, and each search that
     /// starts is kept in its place's history.
+    fn sync_search(&mut self, tx: &Tx) -> bool;
+}
+
+impl WindowAreaSearch for Window {
     fn sync_search(&mut self, tx: &Tx) -> bool {
         if !self.areas.search.loaded {
             self.areas.search.loaded = true;

@@ -1,6 +1,7 @@
 //! What the editor customizes beside the card: the avatar, decoration,
 //! effect, nameplate and banner tiles, the theme, and the name's styles.
 
+use crate::view::profile_editor::WindowProfileEditor;
 use icebreak_core::{
     application::{ProfileEditor, ProfileText},
     chat::ProfilePicture,

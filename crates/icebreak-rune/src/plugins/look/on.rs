@@ -119,7 +119,7 @@ fn target(kind: PlaceKind) -> Target {
     }
 }
 
-impl Window {
+pub(crate) trait WindowPluginsLookOn {
     /// Builds what the enabled plugins ask of the window again, after one was
     /// turned on or off, installed, updated or removed: their changes to the
     /// interface, and their names in the slots, which is what lets their
@@ -129,7 +129,34 @@ impl Window {
     /// first, then the store's enabled ones; a plugin in both is the
     /// folder's. A plugin turned off keeps its place in the slots with
     /// nothing drawn, so what the others drew stays theirs.
-    pub(crate) fn refresh_plugins(&mut self) {
+    fn refresh_plugins(&mut self);
+    /// Whether the plugins hide `part`.
+    fn plugin_hides(&self, hidden: Part) -> bool;
+    /// The Discord permissions this account holds at `place` (a server, or a
+    /// channel of one), by the names a menu row's `when.permission` uses.
+    fn plugin_granted(&self, place: &str) -> Vec<&'static str>;
+    /// A place's menu with the plugins' changes: its built-in rows hidden,
+    /// relabelled or moved, and the rows they add after them.
+    fn plugin_edit_place_rows(&self, kind: PlaceKind, id: &str, rows: &mut Vec<Row>);
+    /// Someone's menu with the plugins' changes, and the rows they add to a
+    /// profile's own menu when `profile` is where it opened.
+    fn plugin_edit_person_rows(&self, user: &str, profile: bool, rows: &mut Vec<Row>);
+    /// A plugin's added menu row was chosen: its plugin is told, with what the
+    /// menu was about.
+    fn plugin_menu_row(&mut self, key: &str);
+    /// The buttons plugins add at the foot of the server rail: a `side` tile
+    /// each, named by its label and its plugin on hover, so none passes for
+    /// Icebreak's own.
+    fn plugin_rail_buttons(&self, side: f32) -> Vec<El>;
+    /// The buttons plugins add at the end of a conversation's header.
+    fn plugin_header_buttons(&self) -> Vec<El>;
+    /// A rail item or header button was pressed: its plugin is told, with the
+    /// open conversation as its target, as a menu row's is.
+    fn plugin_button(&mut self, id: &str);
+}
+
+impl WindowPluginsLookOn for Window {
+    fn refresh_plugins(&mut self) {
         let found = icebreak_core::plugins::load_from_environment();
         // What a development folder's `slots.json` shows, once: a stand-in
         // for what its module would draw, for trying the widgets.
@@ -201,8 +228,7 @@ impl Window {
         }
     }
 
-    /// Whether the plugins hide `part`.
-    pub(crate) fn plugin_hides(&self, hidden: Part) -> bool {
+    fn plugin_hides(&self, hidden: Part) -> bool {
         self.plugins_ui
             .look
             .overrides
@@ -210,9 +236,7 @@ impl Window {
             .is_some_and(|overrides| overrides.hides(part(hidden)))
     }
 
-    /// The Discord permissions this account holds at `place` (a server, or a
-    /// channel of one), by the names a menu row's `when.permission` uses.
-    pub(super) fn plugin_granted(&self, place: &str) -> Vec<&'static str> {
+    fn plugin_granted(&self, place: &str) -> Vec<&'static str> {
         const NAMED: [(&str, Permission); 21] = [
             ("create_instant_invite", Permission::CreateInvite),
             ("kick_members", Permission::Kick),
@@ -252,9 +276,7 @@ impl Window {
         granted
     }
 
-    /// A place's menu with the plugins' changes: its built-in rows hidden,
-    /// relabelled or moved, and the rows they add after them.
-    pub(crate) fn plugin_edit_place_rows(&self, kind: PlaceKind, id: &str, rows: &mut Vec<Row>) {
+    fn plugin_edit_place_rows(&self, kind: PlaceKind, id: &str, rows: &mut Vec<Row>) {
         let Some(overrides) = self.plugins_ui.look.overrides.clone() else {
             return;
         };
@@ -287,9 +309,7 @@ impl Window {
         rows.extend(added_rows(&overrides, target, &subject, named));
     }
 
-    /// Someone's menu with the plugins' changes, and the rows they add to a
-    /// profile's own menu when `profile` is where it opened.
-    pub(crate) fn plugin_edit_person_rows(&self, user: &str, profile: bool, rows: &mut Vec<Row>) {
+    fn plugin_edit_person_rows(&self, user: &str, profile: bool, rows: &mut Vec<Row>) {
         let Some(overrides) = self.plugins_ui.look.overrides.clone() else {
             return;
         };
@@ -324,9 +344,7 @@ impl Window {
         }
     }
 
-    /// A plugin's added menu row was chosen: its plugin is told, with what the
-    /// menu was about.
-    pub(crate) fn plugin_menu_row(&mut self, key: &str) {
+    fn plugin_menu_row(&mut self, key: &str) {
         let mut parts = key.split(SEPARATOR);
         let (Some(id), Some(about)) = (parts.next(), parts.next()) else {
             return;
@@ -348,10 +366,7 @@ impl Window {
         }
     }
 
-    /// The buttons plugins add at the foot of the server rail: a `side` tile
-    /// each, named by its label and its plugin on hover, so none passes for
-    /// Icebreak's own.
-    pub(crate) fn plugin_rail_buttons(&self, side: f32) -> Vec<El> {
+    fn plugin_rail_buttons(&self, side: f32) -> Vec<El> {
         let Some(overrides) = self.plugins_ui.look.overrides.as_deref() else {
             return Vec::new();
         };
@@ -391,8 +406,7 @@ impl Window {
             .collect()
     }
 
-    /// The buttons plugins add at the end of a conversation's header.
-    pub(crate) fn plugin_header_buttons(&self) -> Vec<El> {
+    fn plugin_header_buttons(&self) -> Vec<El> {
         let Some(overrides) = self.plugins_ui.look.overrides.as_deref() else {
             return Vec::new();
         };
@@ -433,8 +447,6 @@ impl Window {
             .collect()
     }
 
-    /// A rail item or header button was pressed: its plugin is told, with the
-    /// open conversation as its target, as a menu row's is.
     fn plugin_button(&mut self, id: &str) {
         let target = self
             .client
@@ -454,10 +466,15 @@ fn credit(overrides: &UiOverrides, plugin: usize, label: &str) -> String {
 }
 
 #[cfg(test)]
-impl Window {
+pub(crate) trait WindowPluginsLookOnTests {
     /// Takes `manifests` as the enabled plugins' interface changes, as
     /// `refresh_plugins` does with the ones it finds.
-    pub(crate) fn use_plugin_manifests(&mut self, manifests: &[Manifest]) {
+    fn use_plugin_manifests(&mut self, manifests: &[Manifest]);
+}
+
+#[cfg(test)]
+impl WindowPluginsLookOnTests for Window {
+    fn use_plugin_manifests(&mut self, manifests: &[Manifest]) {
         self.plugins_ui.look.overrides = overrides(manifests);
         self.plugins_ui.look.version += 1;
     }

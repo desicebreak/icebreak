@@ -3,6 +3,14 @@
 //! (docs/client/navigation.md). Rows are virtualized, so a server with
 //! hundreds of channels builds only those in view.
 
+#[cfg(not(feature = "plugins"))]
+use crate::plugins::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use crate::plugins::look::on::WindowPluginsLookOn;
+#[cfg(feature = "plugins")]
+use crate::plugins::row_drag::WindowPluginsRowDrag;
+use crate::theme_art::WindowThemeArt;
+use crate::view::menu::place::WindowMenuPlace;
 use icebreak_core::{
     application::{Action, Navigation},
     chat::ChatRoom,

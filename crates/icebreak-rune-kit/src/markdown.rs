@@ -17,7 +17,7 @@ use crate::rich_text::{Ctx, draw};
 use crate::window::Window;
 
 /// The switch in Settings → Messages for tables, task lists and swatches.
-pub(crate) fn extras(w: &Window) -> bool {
+pub fn extras(w: &Window) -> bool {
     crate::code::enabled(w)
 }
 

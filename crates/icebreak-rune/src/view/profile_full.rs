@@ -3,6 +3,7 @@
 //! while it's empty and rows the shape of what's coming while Discord
 //! hasn't said.
 
+use crate::view::profile::WindowProfile;
 use icebreak_core::{
     application::{Action, Navigation, ProfileTab, ProfileView},
     chat::{Presence, Profile, Wishlist},

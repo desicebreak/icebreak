@@ -1,6 +1,8 @@
 //! Headless tests for account popover, Quick Switcher (Ctrl+K), Settings modal,
 //! and layout.toml preference persistence.
 
+use crate::keybinds::WindowKeybinds;
+use crate::view::settings::WindowSettings;
 use icebreak_core::theme::BUILT_IN;
 use rune::{Key, KeyEvent, Mods};
 

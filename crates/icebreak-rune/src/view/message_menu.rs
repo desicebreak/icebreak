@@ -2,6 +2,14 @@
 //! lists it, with the keys that do each from the menu. Add reaction opens
 //! the emoji picker for it; View Reactions, who reacted.
 
+#[cfg(not(feature = "plugins"))]
+use crate::plugins::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use crate::plugins::look::on::WindowPluginsLookOn;
+#[cfg(feature = "plugins")]
+use crate::plugins::look::surfaces::WindowPluginsLookSurfaces;
+use crate::view::message_quick::WindowMessageQuick;
+use crate::view::picker::WindowPicker2;
 use std::borrow::Cow;
 
 use icebreak_core::{
@@ -91,9 +99,13 @@ impl crate::plugins::look::Editable for Row {
     }
 }
 
-impl Window {
+pub(crate) trait WindowMessageMenu {
     /// Opens the menu of the message `item`, at the pointer's place.
-    pub fn open_message_menu(&mut self, item: &str, at: (f32, f32)) {
+    fn open_message_menu(&mut self, item: &str, at: (f32, f32));
+}
+
+impl WindowMessageMenu for Window {
+    fn open_message_menu(&mut self, item: &str, at: (f32, f32)) {
         self.menu = None;
         let mut menu = Menu::new(item.to_owned(), at, self.areas.messages.selected.clone());
         menu.quick = self.quick_reactions(item);
@@ -460,10 +472,17 @@ fn run(w: &mut Window, tx: &mut Tx, act: Act, item: &str) {
     }
 }
 
-impl Window {
+pub(crate) trait WindowMessageMenu2 {
     /// A key pressed while a message's menu is open does its row's shortcut:
     /// a letter, or Delete or Backspace for Delete message. True when it did.
-    pub(crate) fn message_menu_key(&mut self, event: &rune::KeyEvent, tx: &mut Tx) -> bool {
+    fn message_menu_key(&mut self, event: &rune::KeyEvent, tx: &mut Tx) -> bool;
+    /// Does the row of `item`'s menu whose key is `wanted`, as the menu's
+    /// letter does, open or not. True when there was one.
+    fn message_key_act(&mut self, item: &str, wanted: &str, tx: &mut Tx) -> bool;
+}
+
+impl WindowMessageMenu2 for Window {
+    fn message_menu_key(&mut self, event: &rune::KeyEvent, tx: &mut Tx) -> bool {
         let Some(menu) = &self.areas.messages.menu else {
             return false;
         };
@@ -486,9 +505,7 @@ impl Window {
         self.message_key_act(&item, &wanted, tx)
     }
 
-    /// Does the row of `item`'s menu whose key is `wanted`, as the menu's
-    /// letter does, open or not. True when there was one.
-    pub(crate) fn message_key_act(&mut self, item: &str, wanted: &str, tx: &mut Tx) -> bool {
+    fn message_key_act(&mut self, item: &str, wanted: &str, tx: &mut Tx) -> bool {
         let Some(message) = self.client.state().message(item) else {
             return false;
         };

@@ -19,7 +19,7 @@ themes are a full set of the colours of `Theme` in
 `icebreak_core::theme` (`crates/icebreak-core/src/theme.rs`), plus whether it's
 dark, which sets the scrollbars' shade and the colours worked out from the
 others. The core holds the built-in ones as `BUILT_IN` and reads custom
-themes and hex colours; `crates/icebreak-rune/src/look.rs` reads the chosen
+themes and hex colours; `crates/icebreak-rune-kit/src/look.rs` reads the chosen
 one into the colours (`Look`) which every
 widget paints with. An installed package is read from the core theme store,
 resolved with `Package::resolve_with`, and converted at that same boundary;
@@ -32,7 +32,7 @@ one as Appearance and Themes do.
 
 ## Installed themes
 
-What the window draws of an installed package is its colours (`crates/icebreak-rune/src/look.rs`); its
+What the window draws of an installed package is its colours (`crates/icebreak-rune-kit/src/look.rs`); its
 art, glass, fonts, sounds and motion, and the performance and transition
 choices that govern them, are resolved and kept by the core and the Themes
 page, and the window does not draw them yet. The sections below describe the
@@ -563,7 +563,7 @@ to DM Sans. The monospace code font and the emoji font are not changed.
 The files are read on a thread and registered with Rune (`Tx::add_font`), then
 put in front of Rune's sans family (`Tx::set_font_families`, ending in DM
 Sans for the glyphs a file lacks), so the whole window changes at once,
-with no restart (`crates/icebreak-rune/src/apply.rs`).
+with no restart (`crates/icebreak-rune-kit/src/apply.rs`).
 
 The formats are TrueType and OpenType (TTF, OTF), collections (TTC) and WOFF.
 WOFF2 isn't supported, and says so in the list. A file is told by its first

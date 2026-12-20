@@ -84,9 +84,18 @@ pub(super) fn sync(w: &mut Window, _tx: &mut Tx) -> bool {
     changed | w.sync_group_edit()
 }
 
-impl Window {
+pub(crate) trait WindowAreaServers {
     /// The sign-in screen: whether a saved Matrix session can be tried
     /// again, and Discord's token field closing once linked.
+    fn sync_sign_in(&mut self) -> bool;
+    /// Edit Group's name field: it starts as the dialog opens, and what's
+    /// typed goes to the core. True when the field was set.
+    fn sync_group_edit(&mut self) -> bool;
+    /// The system's file dialog for a new server's or a group's icon.
+    fn pick_dialog_icon(&mut self, target: crate::pump::DialogIcon);
+}
+
+impl WindowAreaServers for Window {
     fn sync_sign_in(&mut self) -> bool {
         let state = self.client.state();
         let signed = state.preview || state.account.is_some();
@@ -106,9 +115,7 @@ impl Window {
         false
     }
 
-    /// Edit Group's name field: it starts as the dialog opens, and what's
-    /// typed goes to the core. True when the field was set.
-    pub(crate) fn sync_group_edit(&mut self) -> bool {
+    fn sync_group_edit(&mut self) -> bool {
         let name = self
             .client
             .state()
@@ -142,8 +149,7 @@ impl Window {
         }
     }
 
-    /// The system's file dialog for a new server's or a group's icon.
-    pub(crate) fn pick_dialog_icon(&mut self, target: crate::pump::DialogIcon) {
+    fn pick_dialog_icon(&mut self, target: crate::pump::DialogIcon) {
         self.ask(crate::dialogs::Ask::DialogIcon(target));
     }
 }

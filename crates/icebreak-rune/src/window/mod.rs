@@ -4,17 +4,52 @@
 //! and after every handler, which is where the backend's events and the
 //! composer's text meet the core.
 
+use crate::away::WindowAway;
+use crate::desktop::WindowDesktop;
+use crate::keybinds::WindowKeybinds;
+use crate::plugins::WindowPlugins;
+#[cfg(not(feature = "plugins"))]
+use crate::plugins::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use crate::plugins::look::dress::WindowPluginsLookDress;
+use crate::theme_art::WindowThemeArt;
+use crate::updates::WindowUpdates;
+use crate::view::actions::WindowActions;
+use crate::view::call_video::WindowCallVideo;
+use crate::view::channel_settings::WindowChannelSettings;
+use crate::view::composer_tools::WindowComposerTools;
+use crate::view::discover::WindowDiscover;
+use crate::view::forum::WindowForum;
+use crate::view::forward::WindowForward;
+use crate::view::interactions::WindowInteractions;
+use crate::view::mfa::WindowMfa;
+use crate::view::person_dialog::WindowPersonDialog;
+use crate::view::picker::WindowPicker;
+use crate::view::playback::WindowPlayback;
+use crate::view::profile::WindowProfile;
+use crate::view::server_settings::state::WindowServerSettingsState;
+use crate::view::servers::WindowServers;
+use crate::view::switcher::WindowSwitcher;
+use crate::view::threads::WindowThreads;
+use crate::window::control::WindowControl;
+mod control;
 pub(crate) mod keys;
-pub use crate::kit::window::Window;
-pub use crate::kit::window_mobile as mobile;
+pub use icebreak_rune_kit::window::Window;
+#[cfg(test)]
+pub use icebreak_rune_kit::window_mobile as mobile;
 
 use icebreak_core::application::{Action, DiscordLink};
 use rune::{TextEdit, Tx};
 
 use crate::pump::Inbound;
 
-impl Window {
-    pub fn setup(&mut self, waker: rune::Waker) {
+pub(crate) trait WindowWindow {
+    fn setup(&mut self, waker: rune::Waker);
+    fn poll(&mut self, now: f64, tx: &mut Tx) -> bool;
+}
+
+impl WindowWindow for Window {
+    fn setup(&mut self, waker: rune::Waker) {
         crate::view::code::set_waker(waker.clone());
         self.pump.set_waker(waker);
         self.pump.watch_control(self.client.runtime());
@@ -24,7 +59,7 @@ impl Window {
         self.follow();
     }
 
-    pub fn poll(&mut self, now: f64, tx: &mut Tx) -> bool {
+    fn poll(&mut self, now: f64, tx: &mut Tx) -> bool {
         let mut changed = false;
         self.ask_notifications();
         while let Some(inbound) = self.pump.next() {

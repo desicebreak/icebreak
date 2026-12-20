@@ -191,10 +191,14 @@ pub fn overlays(w: &Window, out: &mut Vec<El>) {
     out.extend(crate::view::name_style::window(w));
 }
 
-impl Window {
+pub(crate) trait WindowProfileEditor {
     /// The system's file dialog for the avatar or banner; what's chosen
     /// goes to the editor through the pump.
-    pub(crate) fn pick_profile_picture(&mut self, kind: ProfilePicture) {
+    fn pick_profile_picture(&mut self, kind: ProfilePicture);
+}
+
+impl WindowProfileEditor for Window {
+    fn pick_profile_picture(&mut self, kind: ProfilePicture) {
         self.ask(crate::dialogs::Ask::ProfilePicture(kind));
     }
 }

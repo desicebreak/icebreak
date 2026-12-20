@@ -20,9 +20,29 @@ const BESIDE: &str = "beside";
 #[derive(Clone)]
 struct Dragged(String);
 
-impl Window {
+pub(crate) trait WindowPluginsRowDrag {
     /// The enabled plugin that takes rows dragged beside the conversation,
     /// and isn't turned off here.
+    fn row_drag_taker(&self) -> Option<String>;
+    /// Whether a room's row may be dragged beside: a Discord channel, thread
+    /// or DM that can show beside the open room, or the open room itself
+    /// (which the plugin moves beside); not the one that shows beside
+    /// already.
+    fn row_draggable(&self, room: &str) -> bool;
+    fn row_can_show_beside(&self, room: &str) -> bool;
+    /// `item`, a room's row of the sidebar, made draggable onto the
+    /// conversation's right half when a plugin takes rows there.
+    fn plugin_row_drag(&self, item: El, room: &str) -> El;
+    /// The drop zone over the conversation's right half, while a row is
+    /// dragged: lit while the pointer is on it. A layer the size of the
+    /// conversation, which lets everything through but the zone.
+    fn plugin_row_zone(&self) -> Option<El>;
+    /// A room let go on the drop zone: the plugin that takes row drags
+    /// hears it, its gesture.
+    fn plugin_row_dropped(&mut self, room: String);
+}
+
+impl WindowPluginsRowDrag for Window {
     fn row_drag_taker(&self) -> Option<String> {
         #[cfg(test)]
         if let Some(taker) = &self.plugins_ui.rows.taker {
@@ -40,10 +60,6 @@ impl Window {
         Some(taker.to_string())
     }
 
-    /// Whether a room's row may be dragged beside: a Discord channel, thread
-    /// or DM that can show beside the open room, or the open room itself
-    /// (which the plugin moves beside); not the one that shows beside
-    /// already.
     fn row_draggable(&self, room: &str) -> bool {
         let state = self.client.state();
         let beside = state
@@ -61,9 +77,7 @@ impl Window {
         self.client.state().can_show_beside(room)
     }
 
-    /// `item`, a room's row of the sidebar, made draggable onto the
-    /// conversation's right half when a plugin takes rows there.
-    pub(crate) fn plugin_row_drag(&self, item: El, room: &str) -> El {
+    fn plugin_row_drag(&self, item: El, room: &str) -> El {
         if self.compact() || self.row_drag_taker().is_none() || !self.row_draggable(room) {
             return item;
         }
@@ -77,10 +91,7 @@ impl Window {
             })
     }
 
-    /// The drop zone over the conversation's right half, while a row is
-    /// dragged: lit while the pointer is on it. A layer the size of the
-    /// conversation, which lets everything through but the zone.
-    pub(crate) fn plugin_row_zone(&self) -> Option<El> {
+    fn plugin_row_zone(&self) -> Option<El> {
         let rows = &self.plugins_ui.rows;
         rows.dragging.as_ref()?;
         let look = &self.look;
@@ -133,8 +144,6 @@ impl Window {
         )
     }
 
-    /// A room let go on the drop zone: the plugin that takes row drags
-    /// hears it, its gesture.
     fn plugin_row_dropped(&mut self, room: String) {
         if let Some(plugin) = self.row_drag_taker() {
             send_input(

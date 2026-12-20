@@ -1,6 +1,7 @@
 //! The device menus: the device to use, its volume, and on the input side
 //! the microphone's level and noise suppression.
 
+use crate::view::settings::WindowSettings;
 use icebreak_core::{
     application::Action,
     i18n::{self, tr},
@@ -17,8 +18,6 @@ use crate::{
     view::{call::slider, kit::line, settings::Section},
     window::Window,
 };
-
-/// The device menus' width.
 
 /// A device menu's rows before its list scrolls.
 const DEVICES_SHOWN: usize = 5;

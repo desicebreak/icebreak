@@ -21,10 +21,15 @@ use crate::{
     window::Window,
 };
 
-impl Window {
+pub(crate) trait WindowPersonDialog {
     /// A new dialog's field holds what the core has (the note, once it
     /// came), and goes as the dialog does.
-    pub(crate) fn sync_person_dialog(&mut self) {
+    fn sync_person_dialog(&mut self);
+    fn answer_person(&mut self);
+}
+
+impl WindowPersonDialog for Window {
+    fn sync_person_dialog(&mut self) {
         let Some(dialog) = self.client.state().person_dialog.as_ref() else {
             if self.person_text.made_for.is_some() {
                 self.person_text = PersonText::default();

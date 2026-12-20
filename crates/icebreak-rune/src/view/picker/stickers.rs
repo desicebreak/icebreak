@@ -2,6 +2,7 @@
 //! (Frequently Used, Favorites, server stickers, default packs), locked
 //! indicators for unavailable external stickers, and starring.
 
+use crate::view::picker::WindowPicker;
 use icebreak_core::{
     application::{Action, AppState, StickerPicture},
     i18n::tr,

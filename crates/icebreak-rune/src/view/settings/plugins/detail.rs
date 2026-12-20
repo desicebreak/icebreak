@@ -1,6 +1,7 @@
 //! Plugin detail view inside Settings → Plugins: lifecycle buttons,
 //! capabilities/host grants, per-place scopes, settings form, and logs.
 
+use crate::plugins::WindowPlugins;
 use icebreak_core::{
     application::{Action, plugins::Action as PluginAction},
     i18n::tr,

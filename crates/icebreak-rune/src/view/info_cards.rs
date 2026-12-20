@@ -23,28 +23,42 @@ const SERVER_WIDTH: f32 = 300.0;
 const SERVER_BANNER: f32 = 90.0;
 const SERVER_ICON: f32 = 64.0;
 
-impl Window {
+pub(crate) trait WindowInfoCards {
     /// A role mention clicked at `at`: its card there.
     #[allow(
         dead_code,
         reason = "a role mention in a message opens it as the timeline ports"
     )]
-    pub fn show_role(&mut self, role: String, at: (f32, f32)) {
-        self.dispatch(Action::ShowRole(role));
-        self.areas.menus.role_at = Some((at.0 + 8.0, at.1 - 8.0));
-    }
-
+    fn show_role(&mut self, role: String, at: (f32, f32));
     /// A mutual server of the open profile clicked at `at`: its card there.
     #[allow(
         dead_code,
         reason = "the profile's mutual servers open it as they port"
     )]
-    pub fn show_server_card(&mut self, server: String, at: (f32, f32)) {
+    fn show_server_card(&mut self, server: String, at: (f32, f32));
+    /// Lets go of the cards whose subject went, so they don't hold the keys.
+    fn sync_info_cards(&mut self) -> bool;
+}
+
+impl WindowInfoCards for Window {
+    #[allow(
+        dead_code,
+        reason = "a role mention in a message opens it as the timeline ports"
+    )]
+    fn show_role(&mut self, role: String, at: (f32, f32)) {
+        self.dispatch(Action::ShowRole(role));
+        self.areas.menus.role_at = Some((at.0 + 8.0, at.1 - 8.0));
+    }
+
+    #[allow(
+        dead_code,
+        reason = "the profile's mutual servers open it as they port"
+    )]
+    fn show_server_card(&mut self, server: String, at: (f32, f32)) {
         self.areas.menus.server_card = Some((server, (at.0 + 8.0, at.1 - 8.0)));
     }
 
-    /// Lets go of the cards whose subject went, so they don't hold the keys.
-    pub(crate) fn sync_info_cards(&mut self) -> bool {
+    fn sync_info_cards(&mut self) -> bool {
         let state = self.client.state();
         let ui = &mut self.areas.menus;
         let mut changed = false;

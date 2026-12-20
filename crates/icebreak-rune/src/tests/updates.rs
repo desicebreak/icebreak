@@ -2,6 +2,8 @@
 //! from the tray, the release told of once in a notification that opens
 //! About, About's buttons, and the window ending once an update is ready.
 
+use crate::desktop::WindowDesktop;
+use crate::view::settings::WindowSettings;
 use std::{
     path::Path,
     sync::{Arc, Mutex},

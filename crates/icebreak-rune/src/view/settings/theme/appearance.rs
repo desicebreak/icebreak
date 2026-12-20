@@ -2,6 +2,7 @@
 //! Browse themes, Import and New theme), the font, text, menus, the
 //! sidebar and people's profiles.
 
+use crate::view::settings::WindowSettings2;
 use std::path::PathBuf;
 
 use icebreak_core::{

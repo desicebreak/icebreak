@@ -114,9 +114,13 @@ fn over(w: &Window, item: El, drag: &Arranging, place: usize) -> El {
     )
 }
 
-impl Window {
+pub(crate) trait WindowArrange {
     /// Drops the place `dragged` on the place `onto`, if it may land there.
-    pub(crate) fn drop_channel(&mut self, dragged: usize, onto: usize) {
+    fn drop_channel(&mut self, dragged: usize, onto: usize);
+}
+
+impl WindowArrange for Window {
+    fn drop_channel(&mut self, dragged: usize, onto: usize) {
         let ids = &self.lists.places.ids;
         let (Some(room), true) = (ids.get(dragged), onto != dragged) else {
             return;

@@ -39,7 +39,7 @@ const WHEEL_LINE: f32 = if cfg!(target_os = "linux") {
 };
 
 /// What the window last told Rune and the desktop.
-pub(crate) struct Applied {
+pub struct Applied {
     /// The prefs revision looked at; none until the first look.
     revision: Option<u64>,
     chat: Chat,
@@ -88,20 +88,20 @@ impl Applied {
 /// How a start asks Rune to scroll: the line the wheel moves, if the speed
 /// isn't the desktop's own. `wheel_line` has no `Tx` form, so a change shows
 /// from the next start.
-pub(crate) fn wheel_line(prefs: &Prefs) -> Option<f32> {
+pub fn wheel_line(prefs: &Prefs) -> Option<f32> {
     let speed = prefs.scroll_speed();
     (speed != 100).then(|| WHEEL_LINE * f32::from(speed) / 100.0)
 }
 
 /// A font file read off the window's thread: its path, and its bytes or why
 /// not.
-pub(crate) type FontFile = (String, Result<Arc<[u8]>, String>);
+pub type FontFile = (String, Result<Arc<[u8]>, String>);
 
 impl Window {
     /// Applies what changed in Settings since it was last looked at, and
     /// notes the text size onto the look (which a theme's own colours
     /// replace). True when the view has something new to show.
-    pub(crate) fn sync_prefs(&mut self, tx: &mut Tx) -> bool {
+    pub fn sync_prefs(&mut self, tx: &mut Tx) -> bool {
         let mut changed = false;
         let chat = self.shown_chat(self.applied.chat);
         if self.look.size != chat {
@@ -134,7 +134,7 @@ impl Window {
 
     /// Whether motion is reduced: the desktop's wish while Settings follows
     /// it, the person's choice otherwise.
-    pub(crate) fn motion_reduced(&self) -> bool {
+    pub fn motion_reduced(&self) -> bool {
         if self.applied.sync_motion {
             self.around.reduced_motion()
         } else {
@@ -145,7 +145,7 @@ impl Window {
     /// Whether animated pictures hold their first frame: motion is reduced,
     /// or they were turned off. (Moving only under the pointer isn't Rune's
     /// to do yet, so On hover is held still too.)
-    pub(crate) fn pictures_still(&self) -> bool {
+    pub fn pictures_still(&self) -> bool {
         self.motion_reduced() || matches!(self.applied.animate, Animate::Never | Animate::Hover)
     }
 
@@ -159,7 +159,7 @@ impl Window {
     /// Holds the animated pictures, or lets them play: still while motion is
     /// reduced or they're off, and under "while Icebreak is focused" only
     /// with the focus. Called as the window gains or loses it too.
-    pub(crate) fn sync_images(&mut self, tx: &mut Tx) {
+    pub fn sync_images(&mut self, tx: &mut Tx) {
         let unfocused = self.applied.animate == Animate::Focused && !self.around.focused;
         let hold = self.pictures_still() || unfocused;
         if self.applied.still != Some(hold) {
@@ -229,7 +229,7 @@ impl Window {
     /// The files read: registers them with Rune's text system and puts them
     /// in front of its sans family, or notes which weren't fonts. An answer
     /// to an older choice is dropped.
-    pub(crate) fn fonts_loaded(&mut self, load: u64, files: Vec<FontFile>, tx: &mut Tx) {
+    pub fn fonts_loaded(&mut self, load: u64, files: Vec<FontFile>, tx: &mut Tx) {
         if load != self.applied.font_load {
             return;
         }
@@ -274,14 +274,12 @@ impl Window {
     }
 
     /// The smoothing last asked of Rune.
-    #[cfg(test)]
-    pub(crate) fn smoothing(&self) -> FontSmoothing {
+    pub fn smoothing(&self) -> FontSmoothing {
         self.applied.smoothing
     }
 
     /// The family list the sans slot holds.
-    #[cfg(test)]
-    pub(crate) fn sans_slot(&self) -> &str {
+    pub fn sans_slot(&self) -> &str {
         &self.applied.sans
     }
 }

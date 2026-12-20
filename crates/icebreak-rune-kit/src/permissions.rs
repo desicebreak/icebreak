@@ -31,7 +31,7 @@ impl Window {
 
     /// `action`, or none if it waits for the microphone's permission, which
     /// is asked for now.
-    pub(crate) fn gate_microphone(&mut self, action: Action) -> Option<Action> {
+    pub fn gate_microphone(&mut self, action: Action) -> Option<Action> {
         if !self.opens_microphone(&action) || self.around.desktop().microphone_allowed() {
             return Some(action);
         }
@@ -42,7 +42,7 @@ impl Window {
     }
 
     /// The prompt was answered: what waited goes ahead.
-    pub(crate) fn microphone_answered(&mut self) {
+    pub fn microphone_answered(&mut self) {
         if let Some(action) = self.around.permissions.action.take() {
             self.dispatch_now(action);
         }
@@ -50,7 +50,7 @@ impl Window {
 
     /// Asks for notifications once an account is linked, where the system
     /// wants asking.
-    pub(crate) fn ask_notifications(&mut self) {
+    pub fn ask_notifications(&mut self) {
         let state = self.client.state();
         if self.around.permissions.notifications_asked || state.account.is_none() {
             return;

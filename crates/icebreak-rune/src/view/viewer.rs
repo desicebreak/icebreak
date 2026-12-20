@@ -1,5 +1,6 @@
 //! Full-window image viewer overlay for `AppState::viewer`.
 
+use crate::view::viewer_zoom::WindowViewerZoom;
 use icebreak_core::{
     application::{Action, Viewer},
     i18n::tr,

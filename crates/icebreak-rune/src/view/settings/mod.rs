@@ -2,13 +2,16 @@
 //! Persists window preferences to `layout.toml` via `Prefs` and dispatches
 //! core preference and voice-device actions immediately.
 
+#[cfg(feature = "plugins")]
+use crate::plugins::WindowPlugins;
+use crate::view::settings::desktop::WindowSettingsDesktop;
 mod about;
 mod accessibility;
 pub(crate) mod account;
 mod advanced;
 mod catalog;
 pub(crate) mod connected_apps;
-mod desktop;
+pub(crate) mod desktop;
 mod discord;
 mod form;
 mod games;
@@ -42,21 +45,27 @@ use super::kit::{Kind, button, line};
 pub use crate::ui::settings::Section;
 use crate::{look::type_, window::Window};
 
-impl Window {
-    pub fn open_settings(&mut self) {
+pub(crate) trait WindowSettings {
+    fn open_settings(&mut self);
+    /// Settings, open on `section`, as a notification of a release opens
+    /// About.
+    fn open_settings_on(&mut self, section: Section);
+    fn toggle_settings(&mut self);
+}
+
+impl WindowSettings for Window {
+    fn open_settings(&mut self) {
         self.settings.open = true;
         self.read_platform();
         self.dispatch(Action::Voice(icebreak_core::voice::Command::Devices));
     }
 
-    /// Settings, open on `section`, as a notification of a release opens
-    /// About.
-    pub fn open_settings_on(&mut self, section: Section) {
+    fn open_settings_on(&mut self, section: Section) {
         self.open_settings();
         self.show_section(section);
     }
 
-    pub fn toggle_settings(&mut self) {
+    fn toggle_settings(&mut self) {
         if self.settings.open {
             self.settings.open = false;
         } else {
@@ -65,10 +74,14 @@ impl Window {
     }
 }
 
-impl Window {
+pub(crate) trait WindowSettings2 {
     /// Shows `section`, as its row in the list does: what it reads as it
     /// opens is read again.
-    pub(crate) fn show_section(&mut self, section: Section) {
+    fn show_section(&mut self, section: Section);
+}
+
+impl WindowSettings2 for Window {
+    fn show_section(&mut self, section: Section) {
         self.mobile.detail = true;
         let left = self.settings.section;
         self.settings.section = section;

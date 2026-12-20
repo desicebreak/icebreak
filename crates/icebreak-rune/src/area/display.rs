@@ -31,10 +31,14 @@ const NOTE: WakeKey = WakeKey::new(0x7a6f_6f6d);
 const KEEP: WakeKey = WakeKey::new(0x706c_6163);
 const DEV: WakeKey = WakeKey::new(0x7468_656d);
 
-impl Window {
+pub(crate) trait WindowAreaDisplay {
     /// The window with this run's theme flags, and the zoom kept in
     /// `layout.toml`: before the first frame.
-    pub fn with_display(mut self, mut theme: Run) -> Self {
+    fn with_display(self, theme: Run) -> Self;
+}
+
+impl WindowAreaDisplay for Window {
+    fn with_display(mut self, mut theme: Run) -> Self {
         let size = self.look.size;
         if theme.default_theme {
             if let Some(chosen) = self.prefs.theme.take() {
@@ -82,8 +86,21 @@ pub(crate) fn view(w: &Window, cx: &mut Cx<Window>) -> El {
     })
 }
 
-impl Window {
+pub(crate) trait WindowAreaDisplay2 {
     /// Steps the zoom a level, and keeps it.
+    fn zoom_by(&mut self, step: Step, tx: &mut Tx);
+    /// The keys of this area: Ctrl with + or - or 0 zooms, and Ctrl+Shift+T
+    /// turns the theme off, the way back from one that makes the window hard
+    /// to use. True when one was taken.
+    fn display_key(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool;
+    /// Hears where the window is (`App::on_placement`): kept a moment after
+    /// it stops moving, not at every step of a drag.
+    fn placed(&mut self, seen: WindowPlacement, tx: &mut Tx) -> bool;
+    /// Keeps the place that was waiting to be kept, as the window closes.
+    fn keep_placement(&mut self);
+}
+
+impl WindowAreaDisplay2 for Window {
     fn zoom_by(&mut self, step: Step, tx: &mut Tx) {
         let ui = &mut self.areas.display;
         let changed = ui.zoom.step(step);
@@ -93,10 +110,7 @@ impl Window {
         }
     }
 
-    /// The keys of this area: Ctrl with + or - or 0 zooms, and Ctrl+Shift+T
-    /// turns the theme off, the way back from one that makes the window hard
-    /// to use. True when one was taken.
-    pub(crate) fn display_key(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool {
+    fn display_key(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool {
         if let Some(step) = zoom::key_step(event) {
             self.zoom_by(step, tx);
             return true;
@@ -109,9 +123,7 @@ impl Window {
         false
     }
 
-    /// Hears where the window is (`App::on_placement`): kept a moment after
-    /// it stops moving, not at every step of a drag.
-    pub(crate) fn placed(&mut self, seen: WindowPlacement, tx: &mut Tx) -> bool {
+    fn placed(&mut self, seen: WindowPlacement, tx: &mut Tx) -> bool {
         let ui = &mut self.areas.display;
         ui.placed = true;
         let before = ui
@@ -128,8 +140,7 @@ impl Window {
         false
     }
 
-    /// Keeps the place that was waiting to be kept, as the window closes.
-    pub(crate) fn keep_placement(&mut self) {
+    fn keep_placement(&mut self) {
         if let Some((_, placement)) = self.areas.display.keeping.take() {
             self.prefs.put(PLACEMENT, &placement);
         }

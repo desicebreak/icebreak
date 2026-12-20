@@ -1,5 +1,6 @@
 //! Calls: the stage, the dock, call details, device and share popups, DM calls and the pop-out.
 
+use crate::view::call::popout_window::WindowCallPopoutWindow;
 use std::{collections::BTreeSet, time::Duration};
 
 use rune::{El, Tx, WakeKey};

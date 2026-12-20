@@ -1,6 +1,12 @@
 //! The right-click menu of a message's picture or video: copy the picture,
 //! save the file, copy or open its link.
 
+#[cfg(not(feature = "plugins"))]
+use crate::plugins::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use crate::plugins::look::on::WindowPluginsLookOn;
+#[cfg(feature = "plugins")]
+use crate::plugins::look::surfaces::WindowPluginsLookSurfaces2;
 use icebreak_core::{application::Action, chat::Attachment, i18n::tr};
 use rune::{Align, El, Side, Tx, col, el, row, text};
 

@@ -2,6 +2,7 @@
 //! toggle, local `.luau` install, update-all, powerful capabilities switch,
 //! and drill-down into [`detail`].
 
+use crate::plugins::WindowPlugins;
 mod detail;
 
 use icebreak_core::{

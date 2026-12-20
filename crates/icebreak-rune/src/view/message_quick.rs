@@ -16,10 +16,16 @@ pub(super) const QUICK: usize = 4;
 const SIDE: f32 = 40.0;
 const FACE: f32 = 24.0;
 
-impl Window {
+pub(crate) trait WindowMessageQuick {
     /// The reactions to offer on `item`'s menu, if it may be reacted to with
     /// any, with their pictures asked for.
-    pub(super) fn quick_reactions(&mut self, item: &str) -> Vec<Quick> {
+    fn quick_reactions(&mut self, item: &str) -> Vec<Quick>;
+    /// The quick reaction a digit key picks, when digits are on.
+    fn quick_for_digit<'a>(&self, quick: &'a [Quick], text: &str) -> Option<&'a Quick>;
+}
+
+impl WindowMessageQuick for Window {
+    fn quick_reactions(&mut self, item: &str) -> Vec<Quick> {
         let state = self.client.state();
         let Some(room) = state.selected.clone() else {
             return Vec::new();
@@ -51,8 +57,7 @@ impl Window {
         quick
     }
 
-    /// The quick reaction a digit key picks, when digits are on.
-    pub(super) fn quick_for_digit<'a>(&self, quick: &'a [Quick], text: &str) -> Option<&'a Quick> {
+    fn quick_for_digit<'a>(&self, quick: &'a [Quick], text: &str) -> Option<&'a Quick> {
         if !self.prefs.flag("reaction_digits", false) {
             return None;
         }

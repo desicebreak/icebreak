@@ -3,6 +3,8 @@
 //! `keybinds/record.rs` takes), whether it's on, and where keybinds work
 //! as the desktop said.
 
+use crate::keybinds::WindowKeybinds;
+use crate::keybinds::record::WindowKeybindsRecord;
 use std::sync::LazyLock;
 
 use icebreak_core::{

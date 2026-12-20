@@ -7,7 +7,6 @@ pub struct Day {
     pub armed: Option<chrono::NaiveDate>,
 }
 
-#[cfg(test)]
 impl Day {
     pub fn armed(&self) -> Option<chrono::NaiveDate> {
         self.armed

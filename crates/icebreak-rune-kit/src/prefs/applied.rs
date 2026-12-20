@@ -9,16 +9,16 @@ use rune::FontSmoothing;
 use super::Prefs;
 
 /// Discord's text sizes in chat, from 12 px to 24 px.
-pub(crate) const TEXT_SIZES: [u8; 7] = [12, 14, 15, 16, 18, 20, 24];
-pub(crate) const DEFAULT_TEXT_SIZE: u8 = 15;
+pub const TEXT_SIZES: [u8; 7] = [12, 14, 15, 16, 18, 20, 24];
+pub const DEFAULT_TEXT_SIZE: u8 = 15;
 /// The scroll speeds offered, in percent.
-pub(crate) const SCROLL_SPEEDS: [u16; 7] = [25, 50, 100, 150, 200, 250, 300];
+pub const SCROLL_SPEEDS: [u16; 7] = [25, 50, 100, 150, 200, 250, 300];
 /// Space Between Message Groups' marks, in pixels.
-pub(crate) const GROUP_SPACINGS: [u8; 5] = [0, 4, 8, 16, 24];
+pub const GROUP_SPACINGS: [u8; 5] = [0, 4, 8, 16, 24];
 
 /// When animated pictures play, as `animate` keeps it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) enum Animate {
+pub enum Animate {
     /// While the window has the focus.
     #[default]
     Focused,

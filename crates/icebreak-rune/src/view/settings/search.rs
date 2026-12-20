@@ -2,6 +2,7 @@
 //! and what a search found, which shows in place of a page: each setting
 //! that matches opens its page at it, and each place opens its page.
 
+use crate::view::settings::WindowSettings2;
 use icebreak_core::i18n::{self, later, tr};
 use rune::{El, col, row, text, text_input};
 

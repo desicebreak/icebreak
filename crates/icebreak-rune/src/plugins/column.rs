@@ -5,6 +5,7 @@
 //! folder listed here stays closed in the rail. A click does what the rail's
 //! does, and the plugin hears `column_click`.
 
+use crate::area::rail::WindowAreaRail;
 use std::collections::BTreeSet;
 
 use icebreak_core::plugins::{
@@ -122,16 +123,25 @@ fn rows(w: &Window, column: &SideColumn, taken: &BTreeSet<String>) -> Vec<Item> 
     items
 }
 
-impl Window {
+pub(crate) trait WindowPluginsColumn {
     /// The folders the column lists, which the rail draws closed.
-    pub(crate) fn plugin_taken_folders(&self) -> &BTreeSet<String> {
-        &self.plugins_ui.column.taken
-    }
-
+    fn plugin_taken_folders(&self) -> &BTreeSet<String>;
     /// Follows what plugins ask of the rail's folders (`ui.open_folder`),
     /// and brings the column up to what the plugin set and the rail is made
     /// from; true when its rows changed.
-    pub(crate) fn follow_column(&mut self) -> bool {
+    fn follow_column(&mut self) -> bool;
+    /// The column, as wide as the rail and on the rail's ground, or nothing.
+    fn plugin_column_view(&self) -> Option<El>;
+    /// Hands the plugin a click on one of its column's tiles.
+    fn plugin_column_click(&mut self, item: &Item, in_column: bool);
+}
+
+impl WindowPluginsColumn for Window {
+    fn plugin_taken_folders(&self) -> &BTreeSet<String> {
+        &self.plugins_ui.column.taken
+    }
+
+    fn follow_column(&mut self) -> bool {
         let acts = self
             .client
             .app
@@ -181,8 +191,7 @@ impl Window {
         changed
     }
 
-    /// The column, as wide as the rail and on the rail's ground, or nothing.
-    pub(crate) fn plugin_column_view(&self) -> Option<El> {
+    fn plugin_column_view(&self) -> Option<El> {
         column(self)?;
         let list = col()
             .key("column/list")
@@ -208,8 +217,7 @@ impl Window {
         )
     }
 
-    /// Hands the plugin a click on one of its column's tiles.
-    pub(crate) fn plugin_column_click(&mut self, item: &Item, in_column: bool) {
+    fn plugin_column_click(&mut self, item: &Item, in_column: bool) {
         if !in_column {
             return;
         }

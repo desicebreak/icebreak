@@ -20,7 +20,7 @@ use icebreak_core::keybinds::{Action as KeybindAction, Binding, Shortcut};
 
 use crate::voice_prefs::{InputMode, VoicePrefs};
 
-pub(crate) mod applied;
+pub mod applied;
 mod more;
 mod voice_set;
 
@@ -429,11 +429,11 @@ impl Prefs {
     }
 
     /// A `layout.toml` key's value, as iced's layout wrote it, if it reads.
-    pub(crate) fn value<T: serde::de::DeserializeOwned>(&self, key: &str) -> Option<T> {
+    pub fn value<T: serde::de::DeserializeOwned>(&self, key: &str) -> Option<T> {
         parsed(&self.raw, key)
     }
 
-    pub(crate) fn set_value(&mut self, key: &str, value: &impl serde::Serialize) {
+    pub fn set_value(&mut self, key: &str, value: &impl serde::Serialize) {
         match Value::try_from(value) {
             Ok(value) => {
                 self.raw.insert(key.into(), value);

@@ -1,6 +1,8 @@
 //! Member positions come from Discord for a partial list. For a complete
 //! list, cache only the extra heading positions, never copies of members.
 
+use crate::theme_art::WindowThemeArt;
+use crate::view::menu::person::WindowMenuPerson;
 use std::ops::Range;
 
 use icebreak_core::{

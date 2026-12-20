@@ -30,18 +30,6 @@ pub fn invites(w: &Window, own: bool, body: &str) -> Vec<El> {
         .collect()
 }
 
-/// The invite codes of `body` the core hasn't looked up yet.
-pub fn unresolved(w: &Window, body: &str) -> Vec<String> {
-    if !w.prefs.link_previews {
-        return Vec::new();
-    }
-    let known = &w.client.state().inline_invites;
-    icebreak_core::discord::invite_codes(body)
-        .into_iter()
-        .filter(|code| !known.contains_key(code))
-        .collect()
-}
-
 /// An invite card: Resolving Invite while it's looked up, the server it's
 /// to with Join (Joined in a server this account is in), or Invalid
 /// Invite. None for an invite to a friend or a group DM.
@@ -290,22 +278,5 @@ fn ago(at_ms: u64, now_ms: u64) -> String {
         _ if seconds < 30 * DAY => i18n::fill(tr("{}d ago"), &[&(seconds / DAY)]),
         _ if seconds < 360 * DAY => tr(">30d ago").into(),
         _ => icebreak_core::clock::day(at_ms / 1000),
-    }
-}
-
-impl Window {
-    /// Asks the core to look up the invites that messages `range` of the
-    /// open conversation link, for their cards.
-    pub(crate) fn resolve_invites(&mut self, range: std::ops::Range<usize>) {
-        let messages = &self.client.state().messages;
-        let end = range.end.min(messages.len());
-        let codes: Vec<String> = messages[range.start.min(end)..end]
-            .iter()
-            .filter(|message| !message.deleted)
-            .flat_map(|message| unresolved(self, &message.body))
-            .collect();
-        for code in codes {
-            self.dispatch(Action::ResolveInlineInvite(code));
-        }
     }
 }

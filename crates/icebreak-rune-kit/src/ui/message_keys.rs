@@ -10,3 +10,10 @@ pub struct Keys {
     /// How many rows the list shows, for Page Up and Down.
     pub page: usize,
 }
+
+impl crate::window::Window {
+    /// Keeps `page` as the list reports its rows.
+    pub fn note_page(&mut self, rows: usize) {
+        self.areas.messages.keys.page = rows;
+    }
+}

@@ -1,6 +1,8 @@
 //! Chrome: the composer's strip and bars, the dialogs and panels around the
 //! timeline, search, the activity panel and the server tag card.
 
+use crate::view::chrome::emoji_suggest::WindowChromeEmojiSuggest;
+use crate::view::link_dialogs::WindowLinkDialogs;
 use icebreak_core::i18n::tr;
 use rune::{El, Tx};
 

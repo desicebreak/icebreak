@@ -35,7 +35,6 @@ pub struct Held {
 
 impl Held {
     /// The surfaces that have art, for the tests.
-    #[cfg(test)]
     pub fn surfaces(&self) -> Vec<ArtSurface> {
         self.art.surfaces.keys().copied().collect()
     }

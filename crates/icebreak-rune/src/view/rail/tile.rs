@@ -1,5 +1,10 @@
 //! One tile of the rail: its face, pill, badges and menus.
 
+#[cfg(feature = "plugins")]
+use crate::plugins::column::WindowPluginsColumn;
+#[cfg(not(feature = "plugins"))]
+use crate::plugins::look::WindowPluginsLook;
+use crate::view::menu::place::WindowMenuPlace;
 use rune::{Color, El, col, el, row, text};
 
 use icebreak_core::i18n::{self, tr};

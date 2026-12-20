@@ -70,7 +70,7 @@ impl Window {
     /// Asks Rune to make the window transparent and the desktop to blur
     /// behind it, or to stop, when See-through says something other than it
     /// last did.
-    pub(crate) fn sync_backdrop(&mut self, tx: &mut Tx) {
+    pub fn sync_backdrop(&mut self, tx: &mut Tx) {
         let wanted = self.prefs.see_through.wanted(self.gpu);
         if self.around.backdrop == wanted {
             return;

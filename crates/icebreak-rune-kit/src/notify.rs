@@ -156,7 +156,7 @@ fn body(alert: &Alert, text: bool) -> String {
 /// The conversation a notification's activation link opens (and the plugin
 /// button pressed, as [`opened`] writes it), for a link a Windows toast made
 /// that started Icebreak or reached it: none for any other link.
-pub(crate) fn room_of_link(link: &str) -> Option<String> {
+pub fn room_of_link(link: &str) -> Option<String> {
     opened(&rune_notify::click_from_url_with_scheme(link, ACTIVATION)?)
 }
 

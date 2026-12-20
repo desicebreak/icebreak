@@ -1,9 +1,11 @@
 //! State the window keeps between frames for `plugins`, `plugins/look`.
 
+#[cfg(feature = "plugins")]
 use icebreak_core::plugins::page::View as PluginPageView;
+#[cfg(feature = "plugins")]
 use rune::TextEdit;
-use std::collections::BTreeMap;
-use std::collections::HashSet;
+#[cfg(feature = "plugins")]
+use std::collections::{BTreeMap, HashSet};
 
 /// Window-local state for the plugin UI.
 #[derive(Default)]
@@ -81,4 +83,52 @@ pub struct Worn {
     pub shown: crate::look::Look,
     /// Which asks of the plugins `shown` was made from.
     pub version: u64,
+}
+
+/// A size a plugin may set (`ui.sizes`), as the views name it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sized {
+    /// Messages' text.
+    Text,
+    SidebarWidth,
+    MembersWidth,
+    ChannelRow,
+    MessageGap,
+    GroupGap,
+}
+
+impl crate::window::Window {
+    /// What a plugin sets of `size`, while one does.
+    #[cfg(feature = "plugins")]
+    pub fn plugin_size(&self, size: Sized) -> Option<f32> {
+        use icebreak_core::plugins::ui::Size;
+        let size = match size {
+            Sized::Text => Size::TextSize,
+            Sized::SidebarWidth => Size::SidebarWidth,
+            Sized::MembersWidth => Size::MembersWidth,
+            Sized::ChannelRow => Size::ChannelRowHeight,
+            Sized::MessageGap => Size::MessageGap,
+            Sized::GroupGap => Size::MessageGroupGap,
+        };
+        self.plugins_ui
+            .look
+            .overrides
+            .as_deref()
+            .and_then(|overrides| overrides.size(size))
+    }
+
+    /// What a plugin sets of `size`: nothing in a build without plugins.
+    #[cfg(not(feature = "plugins"))]
+    pub fn plugin_size(&self, _: Sized) -> Option<f32> {
+        None
+    }
+
+    /// Messages' type: a plugin's text size while one sets it (`text-size`),
+    /// else what Accessibility chose.
+    pub fn shown_chat(&self, chosen: crate::look::Chat) -> crate::look::Chat {
+        match self.plugin_size(Sized::Text) {
+            Some(px) => crate::look::Chat::new(px.round().clamp(1.0, 64.0) as u8),
+            None => chosen,
+        }
+    }
 }

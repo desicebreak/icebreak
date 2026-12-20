@@ -1,6 +1,8 @@
 //! The popout's view: its rows under their headings, or a date filter's
 //! calendar, under the header's box.
 
+use crate::view::search_filters::WindowSearchFilters;
+use crate::view::search_filters::pick::WindowSearchFiltersPick;
 use icebreak_core::i18n::tr;
 use rune::{Align, El, ScrollSpec, Side, Tx, col, el, row, text};
 

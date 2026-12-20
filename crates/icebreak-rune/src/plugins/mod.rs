@@ -5,6 +5,10 @@
 //! indicators, web-named key forwarding, and the declarative `Tree` renderer.
 
 #[cfg(feature = "plugins")]
+use crate::plugins::look::on::WindowPluginsLookOn;
+#[cfg(feature = "plugins")]
+use crate::view::settings::WindowSettings;
+#[cfg(feature = "plugins")]
 pub(crate) mod column;
 #[cfg(feature = "plugins")]
 pub(crate) mod fold;
@@ -41,8 +45,34 @@ use rune::{El, TextEdit};
 use crate::window::Window;
 
 #[cfg(feature = "plugins")]
-impl Window {
-    pub(crate) fn sync_plugins(&mut self, tx: &mut rune::Tx) {
+pub(crate) trait WindowPlugins {
+    fn sync_plugins(&mut self, tx: &mut rune::Tx);
+    fn open_plugin_page(&mut self);
+    fn refresh_plugin_page(&mut self);
+    fn plugin_request(&mut self, request: Request);
+    fn pick_plugin_file(&mut self);
+    fn plugin_saved(
+        &mut self,
+        plugin: icebreak_plugin_api::PluginId,
+        call: u64,
+        saved: Result<Option<String>, String>,
+    );
+    fn plugin_opened(
+        &mut self,
+        plugin: icebreak_plugin_api::PluginId,
+        call: u64,
+        opened: Result<Option<icebreak_core::application::plugins::OpenedFile>, String>,
+    );
+    fn plugin_file(&mut self, path: std::path::PathBuf);
+    fn open_settings_section_by_name(&mut self, name: &str);
+    fn plugin_escape(&mut self) -> bool;
+    fn plugin_has_overlay(&self) -> bool;
+    fn plugin_overlays(&self, root: El) -> El;
+}
+
+#[cfg(feature = "plugins")]
+impl WindowPlugins for Window {
+    fn sync_plugins(&mut self, tx: &mut rune::Tx) {
         if self.client.take_plugin_interface() {
             self.refresh_plugins();
         }
@@ -87,27 +117,27 @@ impl Window {
         }
     }
 
-    pub(crate) fn open_plugin_page(&mut self) {
+    fn open_plugin_page(&mut self) {
         self.client.plugins_page_request(Request::Open);
         self.refresh_plugin_page();
     }
 
-    pub(crate) fn refresh_plugin_page(&mut self) {
+    fn refresh_plugin_page(&mut self) {
         let _ = self.client.take_plugin_page_dirty();
         self.plugins_ui.page = Some(self.client.app.plugins_page());
     }
 
-    pub(crate) fn plugin_request(&mut self, request: Request) {
+    fn plugin_request(&mut self, request: Request) {
         self.client.plugins_page_request(request);
         self.refresh_plugin_page();
         self.follow();
     }
 
-    pub(crate) fn pick_plugin_file(&mut self) {
+    fn pick_plugin_file(&mut self) {
         self.ask(crate::dialogs::Ask::PluginFile);
     }
 
-    pub(crate) fn plugin_saved(
+    fn plugin_saved(
         &mut self,
         plugin: icebreak_plugin_api::PluginId,
         call: u64,
@@ -120,7 +150,7 @@ impl Window {
         }));
     }
 
-    pub(crate) fn plugin_opened(
+    fn plugin_opened(
         &mut self,
         plugin: icebreak_plugin_api::PluginId,
         call: u64,
@@ -133,7 +163,7 @@ impl Window {
         }));
     }
 
-    pub(crate) fn plugin_file(&mut self, path: std::path::PathBuf) {
+    fn plugin_file(&mut self, path: std::path::PathBuf) {
         self.plugin_request(Request::InstallFile(path));
     }
 
@@ -156,7 +186,7 @@ impl Window {
         self.open_settings_on(section);
     }
 
-    pub(crate) fn plugin_escape(&mut self) -> bool {
+    fn plugin_escape(&mut self) -> bool {
         if self.plugins_ui.confirm_open.take().is_some() {
             return true;
         }
@@ -198,7 +228,7 @@ impl Window {
         false
     }
 
-    pub(crate) fn plugin_has_overlay(&self) -> bool {
+    fn plugin_has_overlay(&self) -> bool {
         let state = self.client.state();
         self.plugins_ui.confirm_open.is_some()
             || (state.plugin_crash.is_some() && !self.plugins_ui.crash_later)
@@ -214,7 +244,7 @@ impl Window {
             || toasts::has_visible(self)
     }
 
-    pub(crate) fn plugin_overlays(&self, mut root: El) -> El {
+    fn plugin_overlays(&self, mut root: El) -> El {
         if let Some(bar) = toasts::status_bars(self) {
             root = root.child(bar);
         }
@@ -284,15 +314,26 @@ pub(crate) fn plugin_account_identity(w: &Window) -> Option<El> {
     clippy::needless_pass_by_ref_mut,
     reason = "the stand-ins have the plugin build's signatures"
 )]
-impl Window {
-    pub(crate) fn sync_plugins(&mut self, _: &mut rune::Tx) {}
-    pub(crate) fn plugin_escape(&mut self) -> bool {
+pub(crate) trait WindowPlugins {
+    fn sync_plugins(&mut self, _: &mut rune::Tx);
+    fn plugin_escape(&mut self) -> bool;
+    fn plugin_has_overlay(&self) -> bool;
+    fn plugin_overlays(&self, root: rune::El) -> rune::El;
+}
+
+#[cfg(not(feature = "plugins"))]
+impl WindowPlugins for Window {
+    fn sync_plugins(&mut self, _: &mut rune::Tx) {}
+
+    fn plugin_escape(&mut self) -> bool {
         false
     }
-    pub(crate) fn plugin_has_overlay(&self) -> bool {
+
+    fn plugin_has_overlay(&self) -> bool {
         false
     }
-    pub(crate) fn plugin_overlays(&self, root: rune::El) -> rune::El {
+
+    fn plugin_overlays(&self, root: rune::El) -> rune::El {
         root
     }
 }

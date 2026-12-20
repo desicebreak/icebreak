@@ -51,11 +51,15 @@ pub(crate) fn take_feed_frame(feed: &Feed) -> Option<Pixels> {
     .flatten()
 }
 
-impl Window {
+pub(crate) trait WindowCallVideo {
     /// Handles queued device-listing and camera-preview effects from the core
     /// and pulls any newly arrived camera/stream frames. Returns true when a
     /// new frame arrived.
-    pub(crate) fn sync_call_video(&mut self) -> bool {
+    fn sync_call_video(&mut self) -> bool;
+}
+
+impl WindowCallVideo for Window {
+    fn sync_call_video(&mut self) -> bool {
         if self.client.take_list_devices() {
             let runtime = self.client.runtime().clone();
             self.pump.list_devices(&runtime);

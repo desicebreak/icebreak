@@ -1,6 +1,13 @@
 //! Composer tools and modals: mention/channel autocomplete bar, Create Poll
 //! dialog, New DM dialog, and the quick-insert composer tools strip.
 
+#[cfg(not(feature = "plugins"))]
+use crate::plugins::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use crate::plugins::look::on::WindowPluginsLookOn;
+#[cfg(feature = "plugins")]
+use crate::plugins::look::surfaces::WindowPluginsLookSurfaces;
+use crate::view::picker::WindowPicker;
 use icebreak_core::{
     application::{Action, POLL_HOURS, PollDraft, PollEdit, ThreadFrom},
     i18n::tr,
@@ -17,8 +24,17 @@ use crate::{
 
 const QUICK_EMOJI: &[&str] = &["👍", "❤️", "😂", "🔥", "🎉", "👀", "🙏", "✅"];
 
-impl Window {
-    pub(crate) fn sync_composer_tools(&mut self) {
+pub(crate) trait WindowComposerTools {
+    fn sync_composer_tools(&mut self);
+    fn sync_poll_draft(&mut self);
+    fn sync_new_dm(&mut self);
+    fn sync_mention_query(&mut self);
+    /// Replace the active `@` or `#` query in the composer with `candidate`.
+    fn insert_mention(&mut self, candidate: &Candidate);
+}
+
+impl WindowComposerTools for Window {
+    fn sync_composer_tools(&mut self) {
         self.sync_poll_draft();
         self.sync_new_dm();
         self.sync_mention_query();
@@ -132,8 +148,7 @@ impl Window {
         }
     }
 
-    /// Replace the active `@` or `#` query in the composer with `candidate`.
-    pub fn insert_mention(&mut self, candidate: &Candidate) {
+    fn insert_mention(&mut self, candidate: &Candidate) {
         let cursor = self.composer.focus.min(self.composer.text.len());
         let Some((start, sigil, _)) = mention::query(&self.composer.text, cursor) else {
             return;

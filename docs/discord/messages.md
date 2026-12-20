@@ -535,7 +535,7 @@ Icebreak is back, rather than showing an error.
   what Discord shows as plain text more richly. Nothing typed is hidden or
   changed, Copy gives the code as typed, and Discord's users still read the
   raw text. Off, code is plain monospace as Discord draws it. The code is
-  `crates/icebreak-rune/src/view/code/`, which `rich_text.rs` hands a fence's
+  `crates/icebreak-rune-kit/src/code/`, which `rich_text.rs` hands a fence's
   language and text (the parser reads the language from the fence) and the
   text between `$$`, which the parser keeps apart as a formula when Extra
   formatting is on. The tables, task lists and colour swatches below are in

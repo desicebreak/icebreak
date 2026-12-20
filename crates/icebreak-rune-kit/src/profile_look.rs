@@ -243,25 +243,6 @@ pub fn voice_spot<'a>(state: &'a AppState, person: &str) -> Option<(&'a str, &'a
     spot
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn words_for_parties_tags_and_timers() {
-        assert_eq!(game_tag("looking_for_tips"), "Looking for tips");
-        assert_eq!(timer(65), "1:05");
-        assert_eq!(timer(3725), "1:02:05");
-        assert_eq!(
-            party_line(Some("In a match"), Some((2, 4))).as_deref(),
-            Some("In a match (2 of 4)")
-        );
-        assert_eq!(party_line(None, Some((3, 0))).as_deref(), Some("3"));
-        assert!(friend_found("an", "Anna"));
-        assert!(!friend_found("zz", "Anna"));
-    }
-}
-
 /// The addresses of the pictures the tabs show: the board's games, the
 /// wishlist's items and what was done lately.
 pub fn pictures(profile: &Profile) -> impl Iterator<Item = &str> {
@@ -280,4 +261,23 @@ pub fn pictures(profile: &Profile) -> impl Iterator<Item = &str> {
                 .iter()
                 .filter_map(|entry| entry.picture.as_deref()),
         )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn words_for_parties_tags_and_timers() {
+        assert_eq!(game_tag("looking_for_tips"), "Looking for tips");
+        assert_eq!(timer(65), "1:05");
+        assert_eq!(timer(3725), "1:02:05");
+        assert_eq!(
+            party_line(Some("In a match"), Some((2, 4))).as_deref(),
+            Some("In a match (2 of 4)")
+        );
+        assert_eq!(party_line(None, Some((3, 0))).as_deref(), Some("3"));
+        assert!(friend_found("an", "Anna"));
+        assert!(!friend_found("zz", "Anna"));
+    }
 }

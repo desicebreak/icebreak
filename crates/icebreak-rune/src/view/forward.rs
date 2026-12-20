@@ -199,8 +199,12 @@ fn send(w: &mut Window) {
     w.dispatch(Action::Forward(note));
 }
 
-impl Window {
-    pub fn sync_forward(&mut self) {
+pub(crate) trait WindowForward {
+    fn sync_forward(&mut self);
+}
+
+impl WindowForward for Window {
+    fn sync_forward(&mut self) {
         let Some(fwd) = self.client.state().forwarding.as_ref() else {
             if self.forward_open {
                 self.forward_open = false;
