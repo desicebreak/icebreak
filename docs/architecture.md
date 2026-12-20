@@ -159,7 +159,7 @@ friends and settings current from gateway events, `publisher.rs` sends out
 snapshots of it, and `member_lists.rs` keeps the member lists beside
 channels. The service publishes an `Arc<Snapshot>` on a watch channel;
 `crates/icebreak-discord-text/src/discord_text.rs` receives it and passes it on as
-`Event::Discord`, which `show_snapshot` in `application/discord_account.rs`
+`Event::Discord`, which `show_snapshot` in `application/discord_account/snapshot.rs`
 applies. `discord.rs` turns a snapshot into rooms and servers, making again
 only those that changed. `ids.rs` holds the room, server and sender id helpers
 (`room_id`, `parse_room`, `DM_GUILD`…) that the other modules share; `discord.rs`
@@ -212,7 +212,7 @@ The code is in layers, each seeing only the layers under it:
 | Conversation | `crates/icebreak-app-conversation/src/` | the open conversation and what surrounds it: `compose` holds the composer, `aside` shows a Discord thread beside the open channel, `rooms`, `messages`, `members`, `calls`, `threads`, `forum`, `slash`, `session` |
 | Admin, account, expressions | `crates/icebreak-app-{admin,account,expressions}/src/` | server and channel settings and `places`, which builds the menus of Discord servers, categories and channels (admin); profiles, joining, MFA and OAuth (account); GIFs, stickers, polls and reactions (expressions) |
 | Plugins | `crates/icebreak-app-plugins/src/`, and `crates/icebreak-app-state/src/plugins/` for the session | the application's side of the plugin system |
-| Assembler | `application/{dispatch,discord_account.rs}` | `dispatch` and `apply`, which route each action and event to the area that handles it, and the sync of the Discord snapshot |
+| Assembler | `application/{dispatch,discord_account}` | `dispatch` and `apply`, which route each action and event to the area that handles it, and the sync of the Discord snapshot |
 
 An area's behaviour is a pair of extension traits on `Application`
 (`XQueries` for what the window reads, `XActions` for the rest); its types
@@ -223,8 +223,13 @@ menus of the admin area, the plugins' taps) go through the function-pointer
 tables of `state/hooks.rs` that `application::install()` fills; a program makes its `Application` with `application::new_application()`, which calls it; `application.rs` lists the
 modules and holds the `prelude` a caller imports to use the traits.
 
+`application/dispatch/actions/mod.rs` and `dispatch/events/mod.rs` hold the `match` over every
+action and event. It sends each variant to the file of its group (`overlays.rs`, `messages.rs`,
+`session.rs` and so on), where its arm is.
+
 A test that dispatches or applies needs the assembler, so it is in `icebreak-core`'s
-`application/tests/` (the member menus, bots' forms, the plugin calls and the rest); an area
+`application/tests/` (the member menus, bots' forms, the plugin calls and the rest; an area
+that outgrows one file becomes a folder: `mod.rs` holds its fixtures, and a file per topic holds its tests); an area
 crate's own tests are the ones that touch no hook table.
 
 The window ([`crates/icebreak-rune`](../crates/icebreak-rune)) owns input fields,

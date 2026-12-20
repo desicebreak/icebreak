@@ -39,7 +39,7 @@ pub mod prelude {
     pub use super::account::traits::*;
     pub use super::admin::traits::*;
     pub use super::conversation::traits::*;
-    pub use super::discord_account::DiscordAccountActions;
+    pub use super::discord_account::traits::*;
     pub use super::dispatch::*;
     pub use super::expressions::traits::*;
     #[cfg(feature = "plugins")]
