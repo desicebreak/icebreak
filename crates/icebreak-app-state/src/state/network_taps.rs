@@ -12,7 +12,7 @@ use std::path::Path;
 use std::sync::OnceLock;
 
 use icebreak_model::network::{Network, NetworkInfo};
-use icebreak_protocol::backend::SignInFlow;
+use icebreak_protocol::backend::{SettingSpec, SettingValue, SignInFlow};
 
 #[cfg(feature = "plugins")]
 use icebreak_protocol::chat::PickedPicture;
@@ -23,6 +23,10 @@ pub struct NetworkTaps {
     pub networks: &'static [&'static NetworkInfo],
     /// How a network adds an account, as the sign-in screen draws it.
     pub sign_in: fn(Network) -> Option<&'static SignInFlow>,
+    /// What a network lets the person set, for Settings → Networks.
+    pub settings: fn(Network) -> &'static [SettingSpec],
+    /// Applies a network's setting; why it can't be used, if it can't.
+    pub apply_setting: fn(Network, &str, &SettingValue) -> Result<(), String>,
     /// The invite code in what someone typed or pasted into Join a Server.
     pub invite_code: fn(&str) -> Option<&str>,
     /// Whether an invite lookup's error says the invite is to a friend or a
@@ -74,6 +78,8 @@ pub trait VoiceEncoder: Send {
 pub const NO_NETWORK_TAPS: NetworkTaps = NetworkTaps {
     networks: &[],
     sign_in: |_| None,
+    settings: |_| &[],
+    apply_setting: |_, _, _| Ok(()),
     invite_code: |_| None,
     not_a_server: |_| false,
     on_network_site: |_| false,

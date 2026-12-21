@@ -106,10 +106,6 @@ catalog! {
         later("Raises a quiet microphone before anything else hears it."),
         later("Your microphone's volume still applies after. A boost goes past what the microphone can reach, so loud sounds clip."),
         "gain db quiet";
-    PacketPriority in VoiceAdvanced: later("Quality of Service high packet priority"),
-        later("Hints to your router that voice packets are high priority."),
-        later("Some routers or internet service providers may misbehave when this is set. Takes effect when you rejoin the call."),
-        "qos dscp router";
     WindowsEffects in VoiceAdvanced: later("Let Windows process your microphone"),
         later("Runs the effects Windows and your sound driver add to the microphone."),
         later("Such as their own noise suppression. Off, Icebreak skips them, as they can muffle your voice on top of Icebreak's. Turn it on if your microphone sounds worse without them, as some laptop microphones can."),
@@ -289,13 +285,6 @@ catalog! {
     GpuRendering in Performance: later("Render with the GPU"),
         later("Hardware acceleration. Off, Icebreak draws on the processor, which uses about half the memory."),
         "", "graphics card";
-    VoicePrime in Network: later("Send packets before joining a call"),
-        later("Some networks that block calls let them through after a few small packets."),
-        later("Before a call connects, sends a few small packets to the voice server, then waits, as Discord Drover does. Joining a call takes the wait longer."),
-        "drover blocked censorship";
-    Proxy in Network: later("Proxy"), later("For Discord's messages, pictures, captchas and the connections calls start with."),
-        later("A call's sound and video don't go through it. Use only a proxy you trust. socks5h:// lets the proxy look up Discord's addresses, where your network's lookups are blocked."),
-        "socks5 http blocked";
     DeveloperMode in Developer: later("Developer Mode"),
         later("Menus offer Copy ID for servers, channels and people."),
         later("Which helps when you write apps that use the Discord API."), "copy id";

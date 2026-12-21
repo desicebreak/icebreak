@@ -305,10 +305,6 @@ msgstr "@ Включено"
 msgid "@you:matrix.org"
 msgstr "@you:matrix.org"
 
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "A call's sound and video don't go through it. Use only a proxy you trust. socks5h:// lets the proxy look up Discord's addresses, where your network's lookups are blocked."
-msgstr "Звук и видео звонка не проходят через него. Используйте только доверенный прокси. socks5h:// позволяет прокси искать адреса Discord, где запросы вашей сети заблокированы."
-
 #: crates/icebreak-rune-timeline/src/embed.rs
 msgid "A card, \"{}\", hidden while link previews are off."
 msgstr "Карточка \"{}\", скрытая при отключённых предварительных просмотрах ссылок."
@@ -356,6 +352,10 @@ msgstr "При присоединении или выходе из звонка 
 #: crates/icebreak-rune-people/src/profile_editor/mod.rs
 msgid "A nickname can be up to {} characters."
 msgstr "Нickname может содержать до {} символов."
+
+#: crates/icebreak-discord-text/src/network/settings.rs
+msgid "A packet of your own"
+msgstr ""
 
 #: crates/icebreak-app-admin/src/server_settings/saving.rs
 msgid "A role icon can't be animated."
@@ -1325,7 +1325,7 @@ msgstr "Иконка приложения"
 msgid "Applied theme"
 msgstr "Применённая тема"
 
-#: crates/icebreak-rune-people/src/name_style.rs crates/icebreak-rune-settings/src/settings/plugins/detail.rs
+#: crates/icebreak-rune-people/src/name_style.rs crates/icebreak-rune-settings/src/settings/network.rs crates/icebreak-rune-settings/src/settings/plugins/detail.rs
 msgid "Apply"
 msgstr "Применить"
 
@@ -1532,10 +1532,6 @@ msgstr "Баны"
 #: crates/icebreak-rune-server-admin/src/server_settings/moderation.rs
 msgid "Bans by default are by account and IP.\nA user can circumvent an IP ban by using a proxy.\nBan circumvention can be made very hard by enabling phone verification in Safety Setup."
 msgstr "Запреты по умолчанию применяются к аккаунту и IP-адресу."
-
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "Before a call connects, sends a few small packets to the voice server, then waits, as Discord Drover does. Joining a call takes the wait longer."
-msgstr "Перед началом звонка отправляет несколько маленьких пакетов на голосовой сервер, затем ждёт, как делает Discord Drover. Присоединение к звонку занимает больше времени."
 
 #: crates/icebreak-rune-server-admin/src/server_settings/people.rs
 msgid "Before searching, we need to index this server. Give us a bit."
@@ -3555,9 +3551,9 @@ msgstr "Для микрофона, обработанного с помощью 
 msgid "For a mic you process with Equalizer APO and the like. Turns off echo cancellation, noise suppression, automatic gain, evening out your voice and the voice gate, so voice activity sends all the time. Push to talk still works. Turning it on also lets Windows' effects run, which Equalizer APO needs."
 msgstr "Для микрофона, обработанного с помощью Equalizer APO и подобных. Отключает отмену эха, подавление шума, автоматическое усиление, равномерное усиление голоса и ворота голоса, поэтому активность голоса передаётся постоянно. Режим \"нажимай-говори\" продолжает работать. Включение также позволяет запускать эффекты Windows, которые необходимы Equalizer APO."
 
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "For Discord's messages, pictures, captchas and the connections calls start with."
-msgstr "Для сообщений, изображений, каптч и вызовов подключения в Discord начинается с."
+#: crates/icebreak-discord-text/src/network/settings.rs
+msgid "For Discord's messages, pictures, captchas and the connections calls start with: http://, socks5:// or socks5h://, with a login if it needs one. A call's sound and video don't go through it. Use only a proxy you trust. socks5h:// lets the proxy look up Discord's addresses, where your network's lookups are blocked. Empty connects directly."
+msgstr ""
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "For new messages while Icebreak isn't in front. Clicking one opens the conversation."
@@ -3883,9 +3879,9 @@ msgstr "Высокое качество"
 msgid "Highest"
 msgstr "Самый высокий"
 
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "Hints to your router that voice packets are high priority."
-msgstr "Указания роутера, что пакеты голоса имеют приоритет."
+#: crates/icebreak-discord-text/src/network/settings.rs
+msgid "Hints to your router that voice packets are high priority. Some routers or internet service providers may misbehave when this is set. Takes effect when you rejoin the call."
+msgstr ""
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Hold Alt over a channel or DM to see its newest messages without opening it."
@@ -4154,6 +4150,18 @@ msgstr "Импортировано {}"
 #: crates/icebreak-rune-people/src/chrome/active_now/cards.rs
 msgid "In a Voice Channel"
 msgstr "В голосовом канале"
+
+#: crates/icebreak-discord-text/src/network/settings.rs
+msgid "In hex, each set apart by a comma. Empty sends 00, 01, as Drover does."
+msgstr ""
+
+#: crates/icebreak-discord-text/src/network/settings.rs
+msgid "In hex, sent before the packets above."
+msgstr ""
+
+#: crates/icebreak-discord-text/src/network/settings.rs
+msgid "In milliseconds, at most 500. Empty waits 50, as Drover does."
+msgstr ""
 
 #: crates/icebreak-rune-server-admin/src/server_settings/moderation.rs
 msgid "In order to change this setting, you must have 2FA enabled on your account."
@@ -5392,8 +5400,8 @@ msgid "Neon"
 msgstr "Нейлон"
 
 #: crates/icebreak-rune-kit/src/ui/settings.rs
-msgid "Network"
-msgstr "Соединение"
+msgid "Networks"
+msgstr ""
 
 #: crates/icebreak-rune-people/src/status/editor.rs crates/icebreak-rune-server-admin/src/server_dialogs/invite.rs crates/icebreak-rune-settings/src/settings/accessibility.rs
 msgid "Never"
@@ -6207,6 +6215,10 @@ msgstr "Настройки вывода"
 msgid "Overview"
 msgstr "Обзор"
 
+#: crates/icebreak-discord-text/src/network/settings.rs
+msgid "Packets"
+msgstr ""
+
 #: crates/icebreak-rune-kit/src/form.rs
 msgid "Page {0} of {1}"
 msgstr "Страница {0} из {1}"
@@ -6614,7 +6626,7 @@ msgstr "Подсказка:"
 msgid "Protip: "
 msgstr "Подсказка "
 
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+#: crates/icebreak-discord-text/src/network/settings.rs
 msgid "Proxy"
 msgstr "Прокси"
 
@@ -6646,7 +6658,7 @@ msgstr "Горячая клавиша для режима рации"
 msgid "Push to talk release delay"
 msgstr "Задержка отключения в режиме рации"
 
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+#: crates/icebreak-discord-text/src/network/settings.rs
 msgid "Quality of Service high packet priority"
 msgstr "Высокий приоритет пакетов в обслуживании"
 
@@ -7382,7 +7394,7 @@ msgstr "Отправлять сообщения в ветках"
 msgid "Send Messages in Threads and Posts"
 msgstr "Отправлять сообщения в ветках и публикациях"
 
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+#: crates/icebreak-discord-text/src/network/settings.rs
 msgid "Send packets before joining a call"
 msgstr "Отправлять пакеты до входа в звонок"
 
@@ -7858,17 +7870,13 @@ msgstr "Одноцветный"
 msgid "Solve the captcha in your browser"
 msgstr "Решите капчу в браузере"
 
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "Some networks that block calls let them through after a few small packets."
-msgstr "Некоторые сети, блокирующие звонки, позволяют им пройти после нескольких маленьких пакетов."
+#: crates/icebreak-discord-text/src/network/settings.rs
+msgid "Some networks that block calls let them through after a few small packets. Before a call connects, sends the packets below to the voice server, then waits, as Discord Drover does. Joining a call takes the wait longer."
+msgstr ""
 
 #: crates/icebreak-rune-settings/src/settings/games.rs
 msgid "Some programs Icebreak takes for games aren't. Name one by its executable, a file name or a full path (Browse finds one), or by the name shown after Playing, and it isn't shown as the game you play."
 msgstr "Некоторые программы, которые Icebreak считает играми, на самом деле не являются таковыми. Укажите один из них по имени исполняемого файла, имени файла или полному пути (поиск по каталогу находит его), или по названию, которое отображается после «Играет», и он не будет отображаться как игра, которую вы играете."
-
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "Some routers or internet service providers may misbehave when this is set. Takes effect when you rejoin the call."
-msgstr "Некоторые роутеры или интернет-провайдеры могут вести себя неправильно, если включить это. Вступает в силу при повторном присоединении к звонку."
 
 #: crates/icebreak-rune-calls/src/call/dm.rs
 msgid "someone"
@@ -8838,6 +8846,10 @@ msgstr "Этот сервер имеет все бонусы."
 msgid "This setting has been automatically disabled because of your Reduced Motion setting."
 msgstr "Настройка была автоматически отключена из-за настройки Уменьшенного движения."
 
+#: crates/icebreak-rune-settings/src/settings/network.rs
+msgid "This takes effect when Icebreak starts again."
+msgstr ""
+
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
 msgid "This theme doesn't set a window look, so yours shows."
 msgstr "Эта тема не устанавливает внешний вид окна, поэтому отображается ваш внешний вид."
@@ -9753,6 +9765,10 @@ msgstr "Проголосовать"
 #: crates/icebreak-rune-timeline/src/reactions.rs
 msgid "Votes"
 msgstr "Голоса"
+
+#: crates/icebreak-discord-text/src/network/settings.rs
+msgid "Wait before the call finds its address"
+msgstr ""
 
 #: crates/icebreak-rune-calls/src/call/tile_view.rs
 msgid "Waiting for stream..."

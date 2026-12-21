@@ -40,12 +40,6 @@ impl Prefs {
         self.set_bool("reduce_room_echo", on);
     }
 
-    pub fn set_voice_qos(&mut self, on: bool) {
-        self.voice.discord_voice_qos = on;
-        icebreak_discord_text::discord_network::set_voice_priority(on);
-        self.set_bool("discord_voice_qos", on);
-    }
-
     pub fn set_windows_effects(&mut self, on: bool) {
         self.voice.windows_microphone_effects = on;
         icebreak_audio::audio_io::set_windows_effects(on);

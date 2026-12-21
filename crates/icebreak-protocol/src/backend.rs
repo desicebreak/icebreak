@@ -22,9 +22,11 @@ use crate::{
 };
 
 mod calls;
+mod settings;
 mod sign_in;
 
 pub use calls::{CallContext, CallOffer, CallProvider, CallRegistry, LocalBoxFuture, VoiceHandle};
+pub use settings::{SettingKind, SettingSpec, SettingValue};
 pub use sign_in::{
     FieldKind, IN_FILE, QR, SignInAnswers, SignInField, SignInFlow, SignInProgress, SignInStep,
 };
@@ -39,6 +41,17 @@ pub trait Network: Send + Sync + 'static {
     fn saved(&self, root: &Path) -> Vec<SavedAccount>;
     /// How to add an account, as data the window draws.
     fn sign_in(&self) -> &'static SignInFlow;
+    /// What the person can set for this network, as data the window draws
+    /// under Settings → Networks.
+    fn settings(&self) -> &'static [SettingSpec] {
+        &[]
+    }
+    /// Applies a setting's value, as Icebreak starts and as the person
+    /// changes it; the reason, in English, when it can't be used.
+    fn apply(&self, key: &str, value: &SettingValue) -> Result<(), String> {
+        let _ = (key, value);
+        Ok(())
+    }
     /// Starts a session for the saved account or the one signing in, on
     /// `context.runtime`. It runs until its commands end or it signs out.
     fn start(&self, context: SessionContext, which: Which) -> anyhow::Result<Session>;

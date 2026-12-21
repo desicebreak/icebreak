@@ -492,7 +492,9 @@ the permissions, the helper and how to write and test a plugin.
 
 A network is a `Network` (`crates/icebreak-protocol/src/backend.rs`): what it
 is (`info`), the accounts saved on the device (`saved`), and a session it
-`start`s on the backend's runtime. Discord's is `DiscordNetwork` in
+`start`s on the backend's runtime, with how to add an account (`sign_in`) and
+what the person can set for it (`settings`, as data, which `apply` takes as
+Icebreak starts and as it changes). Discord's is `DiscordNetwork` in
 `icebreak-discord-text` (`network/`), Matrix's `MatrixNetwork` in
 `icebreak-matrix` (`chat/network.rs`). The root and `icebreak-mobile` register
 the networks their features carry, once, as they start

@@ -6,7 +6,9 @@ use std::sync::OnceLock;
 
 use icebreak_app_state::state::NetworkTaps;
 use icebreak_model::network::{Network, NetworkInfo};
-use icebreak_protocol::backend::SignInFlow;
+use icebreak_protocol::backend::{
+    Network as BackendNetwork, SettingSpec, SettingValue, SignInFlow,
+};
 
 /// The networks a build lists when no program registered any, as in tests:
 /// Discord, where core has it, and in tests those `ICEBREAK_TEST_NETWORKS`
@@ -48,26 +50,42 @@ fn networks() -> &'static [&'static NetworkInfo] {
     })
 }
 
-/// How the registered network adds an account; in tests, which register
-/// none, Discord's where core has it, and a stand-in form for the others.
-fn sign_in(network: Network) -> Option<&'static SignInFlow> {
+/// Asks the registered network, or in tests, which register none, Discord
+/// where core has it.
+fn with_network<T>(network: Network, ask: impl FnOnce(&dyn BackendNetwork) -> T) -> Option<T> {
     let registered = crate::chat::registered();
     if let Some(found) = registered
         .iter()
         .find(|found| found.info() == network.info())
     {
-        return Some(found.sign_in());
+        return Some(ask(found.as_ref()));
     }
     #[cfg(feature = "discord")]
     if registered.is_empty() && network == Network::Discord {
-        use icebreak_protocol::backend::Network as _;
-        return Some(icebreak_discord_text::network::DiscordNetwork.sign_in());
-    }
-    #[cfg(any(test, feature = "test-fixtures"))]
-    if registered.is_empty() {
-        return Some(&stand_in::FORM);
+        return Some(ask(&icebreak_discord_text::network::DiscordNetwork));
     }
     None
+}
+
+/// How the network adds an account; in tests, which register none, a
+/// stand-in form for the networks core can't name.
+fn sign_in(network: Network) -> Option<&'static SignInFlow> {
+    let found = with_network(network, |found| found.sign_in());
+    #[cfg(any(test, feature = "test-fixtures"))]
+    if found.is_none() && crate::chat::registered().is_empty() {
+        return Some(&stand_in::FORM);
+    }
+    found
+}
+
+/// What the network lets the person set.
+fn settings(network: Network) -> &'static [SettingSpec] {
+    with_network(network, |found| found.settings()).unwrap_or(&[])
+}
+
+/// Applies one of the network's settings.
+fn apply_setting(network: Network, key: &str, value: &SettingValue) -> Result<(), String> {
+    with_network(network, |found| found.apply(key, value)).unwrap_or(Ok(()))
 }
 
 /// The sign-in tests give a network core can't name: a form shaped like
@@ -118,6 +136,8 @@ pub(crate) fn network_taps() -> NetworkTaps {
     return NetworkTaps {
         networks: networks(),
         sign_in,
+        settings,
+        apply_setting,
         invite_code: icebreak_discord_proto::invite::typed_code,
         not_a_server: |error| error == icebreak_discord_proto::invite::NOT_A_SERVER,
         on_network_site: icebreak_discord_proto::link::on_discord,
@@ -128,6 +148,8 @@ pub(crate) fn network_taps() -> NetworkTaps {
     NetworkTaps {
         networks: networks(),
         sign_in,
+        settings,
+        apply_setting,
         ..icebreak_app_state::state::NO_NETWORK_TAPS
     }
 }

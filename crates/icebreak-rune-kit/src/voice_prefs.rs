@@ -29,7 +29,6 @@ pub struct VoicePrefs {
     pub reduce_room_echo: bool,
     pub windows_microphone_effects: bool,
     pub voice_modules: voice_modules::Modules,
-    pub discord_voice_qos: bool,
     /// The quietest speech Discord calls send, in dBFS.
     pub input_sensitivity: Option<i32>,
     pub input_mode: InputMode,
@@ -73,7 +72,6 @@ impl VoicePrefs {
             reduce_room_echo,
             windows_microphone_effects,
             voice_modules,
-            discord_voice_qos,
             input_sensitivity,
             input_mode,
             push_to_talk_key,
@@ -106,7 +104,6 @@ impl VoicePrefs {
         noise::set_dereverb(self.reduce_room_echo);
         icebreak_audio::audio_io::set_windows_effects(self.windows_microphone_effects);
         voice_modules::set(self.voice_modules);
-        icebreak_discord_text::discord_network::set_voice_priority(self.discord_voice_qos);
         let sensitivity = self
             .input_sensitivity
             .unwrap_or(noise::DEFAULT_SENSITIVITY as i32)

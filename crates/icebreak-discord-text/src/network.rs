@@ -7,13 +7,14 @@ use std::path::Path;
 
 use icebreak_model::network::NetworkInfo;
 use icebreak_protocol::backend::{
-    Network, SavedAccount, Session, SessionContext, SignInFlow, Which,
+    Network, SavedAccount, Session, SessionContext, SettingSpec, SettingValue, SignInFlow, Which,
 };
 
 mod accounts;
 mod checks;
 mod linking;
 mod session;
+mod settings;
 
 pub use linking::login_storage;
 
@@ -65,6 +66,14 @@ impl Network for DiscordNetwork {
         let runtime = context.runtime.clone();
         let task = runtime.spawn(session::run(context, which, receiver));
         Ok(Session { commands, task })
+    }
+
+    fn settings(&self) -> &'static [SettingSpec] {
+        settings::SETTINGS
+    }
+
+    fn apply(&self, key: &str, value: &SettingValue) -> Result<(), String> {
+        settings::apply(key, value)
     }
 
     fn prepare(&self, root: &Path) {

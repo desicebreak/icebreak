@@ -48,7 +48,10 @@ pub(super) const GROUPS: [(&str, &[Section]); 4] = [
             Section::Plugins,
         ],
     ),
-    (later("System"), &[Section::Advanced, Section::About]),
+    (
+        later("System"),
+        &[Section::Networks, Section::Advanced, Section::About],
+    ),
 ];
 
 /// The search, as typed.
@@ -126,7 +129,6 @@ pub(super) fn offers(w: &Window, key: Key) -> bool {
         | Key::SyncReads
         | Key::ShowIdle
         | Key::HideBlocked => linked,
-        Key::PacketPriority => linked && cfg!(any(windows, target_os = "linux")),
         Key::WindowsEffects => linked && cfg!(windows),
         Key::MicTest => icebreak_discord_voice::discord_audio::AVAILABLE,
         Key::FlashTaskbar => cfg!(windows),

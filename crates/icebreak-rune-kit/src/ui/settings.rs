@@ -5,6 +5,7 @@ use crate::prefs::Prefs;
 pub use crate::ui::settings_ask::{Filters, Purpose, SettingsAsk};
 use crate::window::Window;
 use icebreak_audio::ring::Ringer;
+use icebreak_model::network::Network;
 use icebreak_protocol::desktop::Autostart;
 use icebreak_text::i18n::later;
 use icebreak_text::i18n::tr;
@@ -32,6 +33,7 @@ pub enum Section {
     Notifications,
     Discord,
     Sounds,
+    Networks,
     Advanced,
     Appearance,
     Themes,
@@ -57,6 +59,7 @@ impl Section {
             Self::Notifications => "notifications",
             Self::Discord => "discord",
             Self::Sounds => "sounds",
+            Self::Networks => "networks",
             Self::Advanced => "advanced",
             Self::Appearance => "appearance",
             Self::Themes => "themes",
@@ -82,6 +85,7 @@ impl Section {
             Self::Notifications => tr("Notifications"),
             Self::Discord => "Discord",
             Self::Sounds => tr("Sounds"),
+            Self::Networks => tr("Networks"),
             Self::Advanced => tr("Advanced"),
             Self::Appearance => tr("Appearance"),
             Self::Themes => tr("Themes"),
@@ -103,6 +107,14 @@ impl Section {
         match self {
             // A phone has no keys to bind and no window to close to a tray.
             Self::Keybinds | Self::Window => !w.compact(),
+            // Only a network that has something to set.
+            Self::Networks => icebreak_app_state::state::network_taps()
+                .networks
+                .iter()
+                .any(|info| {
+                    !(icebreak_app_state::state::network_taps().settings)(Network::of_info(info))
+                        .is_empty()
+                }),
             Self::Discord | Self::Games | Self::ConnectedApps => !state.preview,
             Self::Profiles => {
                 !state.preview
@@ -158,7 +170,6 @@ pub enum Card {
     SeeThrough,
     Startup,
     Performance,
-    Network,
     Developer,
     DiscordSync,
     Games,
@@ -174,7 +185,6 @@ impl Card {
             Card::Processing => later("Voice processing"),
             Card::Video => later("Video and streams"),
             Card::VoiceAdvanced => later("Advanced"),
-            Card::Network => later("Network"),
             Card::Sounds => later("Sounds"),
             Card::Soundboard => later("Soundboard"),
             Card::MessageDisplay => later("Display"),
@@ -227,7 +237,7 @@ impl Card {
             }
             Card::ThemeApplied | Card::ThemeMotion => Section::Themes,
             Card::AppIcon | Card::TitleBar | Card::SeeThrough | Card::Startup => Section::Window,
-            Card::Performance | Card::Network | Card::Developer => Section::Advanced,
+            Card::Performance | Card::Developer => Section::Advanced,
             Card::DiscordSync => Section::Discord,
             Card::Games => Section::Games,
             Card::Updates => Section::About,
@@ -236,7 +246,7 @@ impl Card {
 
     /// Folded until opened: the settings few people change.
     pub fn folds(self) -> bool {
-        matches!(self, Card::VoiceAdvanced | Card::Network)
+        matches!(self, Card::VoiceAdvanced)
     }
 }
 

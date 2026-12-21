@@ -190,3 +190,37 @@ fn language_and_time_keep_their_formats() {
     tap(&mut runtime, "settings/reset/datetime");
     assert_eq!(runtime.state.prefs.get::<bool>("twelve_hour_clock"), None);
 }
+
+#[test]
+fn networks_draws_each_networks_settings_and_keeps_what_it_takes() {
+    let mut runtime = preview();
+    open(&mut runtime, "networks");
+    assert_eq!(runtime.state.settings.section, Section::Networks);
+
+    // A switch: kept under the network's own table, and turned back.
+    tap(&mut runtime, "settings/network/discord.voice_prime");
+    let kept = Prefs::load(runtime.state.client.root());
+    let saved: serde_json::Value = kept.get("networks").unwrap();
+    assert_eq!(saved["discord"]["voice_prime"], true);
+    tap(&mut runtime, "settings/network/discord.voice_prime");
+    let kept = Prefs::load(runtime.state.client.root());
+    let saved: serde_json::Value = kept.get("networks").unwrap();
+    assert_eq!(saved["discord"]["voice_prime"], false);
+
+    // A line the network can't use is said, and not kept.
+    tap(&mut runtime, "settings/network/discord.proxy/input");
+    runtime.paste("bogus");
+    tap(&mut runtime, "settings/network/discord.proxy/apply");
+    assert!(
+        runtime
+            .state
+            .areas
+            .settings
+            .network_errors
+            .contains_key("discord.proxy"),
+    );
+    let kept = Prefs::load(runtime.state.client.root());
+    let saved: serde_json::Value = kept.get("networks").unwrap();
+    assert!(saved["discord"].get("proxy").is_none());
+    assert!(runtime.find("settings/restart").is_none());
+}
