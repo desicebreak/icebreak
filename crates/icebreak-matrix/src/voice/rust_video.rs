@@ -103,7 +103,7 @@ impl Cameras {
     pub(super) fn constrain_all(&self, call: &Call, members: &HashMap<String, String>) {
         for (identity, camera) in &self.shown {
             if let Some(member) = members.get(identity) {
-                crate::video::constrain(call, member, &camera.feed);
+                super::constrain(call, member, &camera.feed);
             }
         }
     }

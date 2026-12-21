@@ -3,8 +3,8 @@
 //!
 //! cpal lists them (`portable::list`), named as libwebrtc names
 //! PulseAudio's, unless LiveKit's calls are built in (the `livekit` feature,
-//! which Matrix turns on): then LiveKit lists them, as its calls choose them,
-//! and cpal only where LiveKit can't.
+//! which only Matrix's `matrix-libwebrtc` engine turns on): then LiveKit lists
+//! them, as its calls choose them, and cpal only where LiveKit can't.
 
 use anyhow::Result;
 #[cfg(feature = "livekit")]

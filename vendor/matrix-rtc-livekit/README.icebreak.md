@@ -52,5 +52,14 @@ expose the LiveKit SDK's room, so they panic on a backend call (`events` gets a
 channel that never yields); the generic `publish`, `remote_track` and
 `subscribe_call_events` work on both. Without a backend nothing changes.
 
+`livekit` (with Android's `jni`) is optional, behind this crate's own
+`livekit` feature, which only Icebreak's `matrix-libwebrtc` turns on. Without
+it the crate builds `Call`, its memberships, keys and backends, but none of
+the LiveKit SDK transport: `media`, `session`, `transport_impl`, the MSC4195
+key provider in `keys.rs`, `connect`, `connect_e2ee`, `Call::session`,
+`Call::events` and `publish_audio_track`. A `Call` without a
+`media_backend` then fails to join with a signalling error, so the default
+build links no libwebrtc through this crate.
+
 Keep the remaining MatrixRTC crates and Matrix SDK revision pinned. Remove this
 copy when an upstream native publication API provides the same key-index handling and partial-join cleanup.

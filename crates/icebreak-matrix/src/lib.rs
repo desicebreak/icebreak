@@ -14,6 +14,12 @@ mod media;
 #[cfg(feature = "matrix-rust-webrtc")]
 pub mod rust_webrtc;
 pub mod session;
+// The voice tests' participants film with it too.
+#[cfg(any(test, feature = "matrix-libwebrtc"))]
+#[cfg_attr(
+    not(feature = "matrix-libwebrtc"),
+    allow(dead_code, reason = "tests use only its camera")
+)]
 mod video;
 pub mod voice;
 pub mod voice_demo;

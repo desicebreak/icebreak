@@ -197,6 +197,16 @@ pub async fn resume(root: PathBuf) -> Result<()> {
     run_calls(&sessions, &room_id).await
 }
 
+/// The calls' part, which runs on libwebrtc's engine; the Rust engine's
+/// own live tests stand for it without (docs/matrix/rust-webrtc.md).
+#[cfg(not(feature = "matrix-libwebrtc"))]
+async fn run_calls(_: &[Session], _: &matrix_sdk::ruma::RoomId) -> Result<()> {
+    anyhow::bail!(
+        "The call experiment's audio runs on libwebrtc: build with the matrix-libwebrtc feature."
+    )
+}
+
+#[cfg(feature = "matrix-libwebrtc")]
 async fn run_calls(sessions: &[Session], room_id: &matrix_sdk::ruma::RoomId) -> Result<()> {
     let mut sync_tasks = Vec::new();
     for session in sessions {
@@ -212,7 +222,7 @@ async fn run_calls(sessions: &[Session], room_id: &matrix_sdk::ruma::RoomId) -> 
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "matrix-libwebrtc"))]
 mod tests {
     use super::*;
     #[test]

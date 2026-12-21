@@ -95,7 +95,7 @@ async fn run(
     let mut volumes = icebreak_audio::volume::changes();
     let mut keys = super::rust_keys::KeyProblems::default();
     let mut encryption_fault = false;
-    let mut checks = tokio::time::interval(super::connected::KEY_CHECK_INTERVAL);
+    let mut checks = tokio::time::interval(super::trust::KEY_CHECK_INTERVAL);
     checks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     let deafened = Arc::new(AtomicBool::new(state.deafened));
     let mut playback = Some(Playback::start(

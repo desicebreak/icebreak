@@ -32,9 +32,10 @@ plugins = ["discord"]
 # the start, so no test of a crate that turns this on reads the microphone or
 # plays on the speakers of whoever runs it.
 test-fixtures = []
-# LiveKit's calls (Matrix): its device list, which those calls choose by,
-# Icebreak's leveling installed in what its libwebrtc captures, and, on
-# Android, its Java classes. Discord voice needs none of it.
+# Matrix's libwebrtc engine (`matrix-libwebrtc` only): LiveKit's device list,
+# which those calls choose by, Icebreak's leveling installed in what its
+# libwebrtc captures, and, on Android, its Java classes. Discord voice and
+# Matrix's default engine need none of it.
 livekit = ["dep:livekit", "dep:webrtc-sys", "dep:jni"]
 
 # Everything with a thread of its own for audio, and nothing that knows a

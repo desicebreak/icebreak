@@ -1,11 +1,10 @@
 //! Matrix voice: a MatrixRTC call over LiveKit, from joining until leaving.
-use std::{
-    collections::{HashMap, HashSet},
-    path::Path,
-    time::Duration,
-};
+#[cfg(feature = "matrix-libwebrtc")]
+use std::collections::HashMap;
+use std::{collections::HashSet, path::Path, time::Duration};
 
 use anyhow::{Context, Result, bail, ensure};
+#[cfg(feature = "matrix-libwebrtc")]
 use livekit::{
     PlatformAudio, RoomEvent,
     options::TrackPublishOptions,
@@ -13,29 +12,34 @@ use livekit::{
     rtc_engine::lk_runtime::LkRuntime,
     webrtc::peer_connection_factory::native::PeerConnectionFactoryExt,
 };
-use matrix_rtc_livekit::{Call, CallOptions, compat::ElementCallCompat};
+#[cfg(feature = "matrix-libwebrtc")]
+use matrix_rtc_livekit::compat::ElementCallCompat;
+use matrix_rtc_livekit::{Call, CallOptions};
 use matrix_rtc_media::{CallEvent, MediaStreamKind};
 use matrix_sdk::{
     Client, Room,
     ruma::{OwnedRoomId, api::client::state::get_state_event_for_key},
 };
-use tokio::{
-    sync::{mpsc, watch},
-    time::Instant,
-};
+use tokio::sync::{mpsc, watch};
+#[cfg(feature = "matrix-libwebrtc")]
+use tokio::time::Instant;
 
+#[cfg(feature = "matrix-libwebrtc")]
 use icebreak_audio::audio_io::listing::{audio, collect_devices, device_id};
 use icebreak_media::{
     camera::{self, Opening},
     voice_devices::{Chosen, ShareAudio, devices},
 };
-use icebreak_model::voice::{CameraPhase, Command, Participant, Phase, State, said};
+#[cfg(feature = "matrix-libwebrtc")]
+use icebreak_model::voice::Participant;
+use icebreak_model::voice::{CameraPhase, Command, Phase, State, said};
 
-use crate::{
-    calls::require_trusted_encrypted_room,
-    session::SessionLease,
-    video::{Filming, Watching},
-};
+#[cfg(feature = "matrix-libwebrtc")]
+use crate::video::{Filming, Watching};
+use crate::{calls::require_trusted_encrypted_room, session::SessionLease};
+
+#[cfg(not(any(feature = "matrix-rust-webrtc", feature = "matrix-libwebrtc")))]
+compile_error!("Matrix calls need an engine: matrix-rust-webrtc or matrix-libwebrtc");
 
 /// The MatrixRTC slot every Icebreak voice channel uses.
 const SLOT: &str = "m.call#ROOM";
@@ -60,6 +64,7 @@ pub async fn call(
             rust_engine::connected(call, media, client, state, commands, snapshots, remembered)
                 .await
         }
+        #[cfg(feature = "matrix-libwebrtc")]
         Some((call, Media::Libwebrtc(audio))) => {
             connected(
                 call,
@@ -123,7 +128,10 @@ async fn joining(
                 options.media_backend = Some(backend);
                 media
             }
+            #[cfg(feature = "matrix-libwebrtc")]
             None => Media::Libwebrtc(audio()?),
+            #[cfg(not(feature = "matrix-libwebrtc"))]
+            None => bail!("This build has no engine for calls."),
         };
         // A membership left by a crash would otherwise appear beside the new one.
         leave_stale_memberships(&session.client, &room).await;
@@ -134,6 +142,7 @@ async fn joining(
             return Ok(None);
         };
         // The Rust engine always encrypts, with the call's key ring.
+        #[cfg(feature = "matrix-libwebrtc")]
         if matches!(media, Media::Libwebrtc(_)) && !call.session().room().e2ee_manager().enabled() {
             let _ = tokio::time::timeout(Duration::from_secs(10), call.leave()).await;
             bail!("Voice encryption is unavailable. This connection was refused.");
@@ -270,9 +279,27 @@ fn call_options(room: &Room) -> Result<CallOptions> {
     })
 }
 
+/// Asks for `member`'s camera at the size its feed shows, or pauses it.
+pub(crate) fn constrain(call: &Call, member: &str, feed: &icebreak_model::picture::Feed) {
+    use matrix_rtc_media::{Dimensions, MediaConstraints, VideoDetail};
+    let shown = feed.shown_at();
+    call.set_constraints(
+        member,
+        MediaStreamKind::Camera,
+        MediaConstraints {
+            visible: shown.is_some(),
+            detail: shown.map_or(VideoDetail::Auto, |(width, height)| {
+                VideoDetail::Dimensions(Dimensions { width, height })
+            }),
+            ..MediaConstraints::default()
+        },
+    );
+}
+
 /// What carries a joined call's media.
 enum Media {
     /// libwebrtc, through its audio device module.
+    #[cfg(feature = "matrix-libwebrtc")]
     Libwebrtc(PlatformAudio),
     /// The pure-Rust engine, and the video it receives.
     #[cfg(feature = "matrix-rust-webrtc")]
@@ -300,6 +327,7 @@ fn media_backend() -> Option<(Backend, Media)> {
 }
 
 /// Chooses a microphone by Icebreak's device id, reopening capture if it was running.
+#[cfg(feature = "matrix-libwebrtc")]
 fn use_microphone(audio: &PlatformAudio, id: &str) -> Result<()> {
     let index = audio
         .recording_devices()
@@ -319,6 +347,7 @@ fn use_microphone(audio: &PlatformAudio, id: &str) -> Result<()> {
 }
 
 /// Chooses speakers by Icebreak's device id, reopening playout if it was running.
+#[cfg(feature = "matrix-libwebrtc")]
 fn use_speakers(audio: &PlatformAudio, id: &str) -> Result<()> {
     let index = audio
         .playout_devices()
@@ -337,7 +366,9 @@ fn use_speakers(audio: &PlatformAudio, id: &str) -> Result<()> {
     Ok(())
 }
 
+#[cfg(feature = "matrix-libwebrtc")]
 mod connected;
+#[cfg(feature = "matrix-libwebrtc")]
 mod controls;
 #[cfg(feature = "matrix-rust-webrtc")]
 mod rust_audio;
@@ -358,5 +389,11 @@ mod rust_video;
 #[cfg(all(test, target_os = "linux"))]
 mod tests;
 
+mod stale;
+mod trust;
+
+#[cfg(feature = "matrix-libwebrtc")]
 use connected::*;
+#[cfg(feature = "matrix-libwebrtc")]
 use controls::*;
+use stale::leave_stale_memberships;

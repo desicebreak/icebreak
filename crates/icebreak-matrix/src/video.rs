@@ -5,6 +5,7 @@
 
 use std::{collections::HashMap, sync::Arc, time::Instant};
 
+use crate::voice::constrain;
 use anyhow::{Context, Result};
 use futures_util::StreamExt;
 use livekit::{
@@ -17,7 +18,6 @@ use livekit::{
     },
 };
 use matrix_rtc_livekit::Call;
-use matrix_rtc_media::{Dimensions, MediaConstraints, MediaStreamKind, VideoDetail};
 use tokio::{sync::Notify, task::JoinHandle};
 
 use icebreak_media::camera::{self, Camera};
@@ -222,20 +222,4 @@ impl Drop for Watching {
             receiving.abort();
         }
     }
-}
-
-/// Asks for `member`'s camera at the size its feed shows, or pauses it.
-pub(crate) fn constrain(call: &Call, member: &str, feed: &Feed) {
-    let shown = feed.shown_at();
-    call.set_constraints(
-        member,
-        MediaStreamKind::Camera,
-        MediaConstraints {
-            visible: shown.is_some(),
-            detail: shown.map_or(VideoDetail::Auto, |(width, height)| {
-                VideoDetail::Dimensions(Dimensions { width, height })
-            }),
-            ..MediaConstraints::default()
-        },
-    );
 }

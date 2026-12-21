@@ -27,8 +27,10 @@ default = ["matrix-rust-webrtc"]
 matrix-rust-webrtc = ["dep:icebreak-livekit", "dep:async-trait", "dep:reqwest", "icebreak-audio/processing", "icebreak-media/discord", "dep:icebreak-discord-voice-net"]
 # Calls on libwebrtc's LiveKit SDK instead, as before the pure-Rust engine:
 # kept while that engine is proven, then removed as docs/matrix/rust-webrtc.md
-# lists.
-matrix-libwebrtc = []
+# lists. Only it brings libwebrtc: the SDK, its bindings, the vendored
+# MatrixRTC crate's transport over it, and icebreak-audio's device list and
+# leveling inside libwebrtc's capture.
+matrix-libwebrtc = ["dep:livekit", "dep:webrtc-sys", "dep:cxx", "icebreak-audio/livekit", "matrix-rtc-livekit/livekit"]
 
 # Matrix: sign-in, encrypted rooms and MatrixRTC voice. The Matrix SDK, the
 # MatrixRTC crates and the LiveKit bindings they sit on are compiled here and
@@ -37,7 +39,7 @@ matrix-libwebrtc = []
 anyhow.workspace = true
 async-trait = { version = "0.1", optional = true }
 futures-util.workspace = true
-icebreak-audio = { path = "../icebreak-audio", features = ["livekit"] }
+icebreak-audio = { path = "../icebreak-audio" }
 icebreak-discord-voice-net = { path = "../icebreak-discord-voice-net", optional = true }
 icebreak-livekit = { path = "../icebreak-livekit", optional = true }
 # The decoders Matrix's pictures use.
@@ -47,7 +49,7 @@ icebreak-protocol = { path = "../icebreak-protocol" }
 icebreak-text = { path = "../icebreak-text" }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 keyring.workspace = true
-livekit.workspace = true
+livekit = { workspace = true, optional = true }
 # LiveKit 0.7.48 needs the matching API and generated protocol types.
 livekit-api = "=0.5.3"
 livekit-protocol = "=0.7.9"
@@ -70,13 +72,19 @@ uuid.workspace = true
 url.workspace = true
 # Levels the voice in LiveKit's calls, and sends the camera from pooled
 # buffers, through Icebreak's patch to its WebRTC bindings.
-webrtc-sys = "=0.3.35"
+webrtc-sys = { version = "=0.3.35", optional = true }
 # Holds the camera's video source from those bindings.
-cxx = "1"
+cxx = { version = "1", optional = true }
 
 [dev-dependencies]
+# The voice tests' other side, and libwebrtc watching what the Rust engine
+# sends, on the LiveKit SDK.
+livekit.workspace = true
+matrix-rtc-livekit = { workspace = true, features = ["livekit"] }
+webrtc-sys = "=0.3.35"
+cxx = "1"
 rustls.workspace = true
 tracing-subscriber = { workspace = true, features = ["env-filter"] }
 # Tests start with Icebreak's own audio streams silenced, as `cfg!(test)` does
-# in the crate itself; the calls' sound goes through LiveKit's devices.
-icebreak-audio = { path = "../icebreak-audio", features = ["livekit", "test-fixtures"] }
+# in the crate itself.
+icebreak-audio = { path = "../icebreak-audio", features = ["test-fixtures"] }

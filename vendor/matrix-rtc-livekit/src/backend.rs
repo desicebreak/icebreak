@@ -11,7 +11,8 @@
 //! OpenID token source, identity mapper, token endpoint). Everything else
 //! about the call, membership, keys and the media engine, stays as it is;
 //! only the LiveKit-SDK accessors (`session`, `events`,
-//! `publish_audio_track`) have nothing to offer such a call.
+//! `publish_audio_track`) have nothing to offer such a call. Without the
+//! `livekit` feature a backend is the only way a call connects.
 
 use std::fmt::Debug;
 use std::sync::Arc;
@@ -24,7 +25,9 @@ use matrix_rtc_media::{
 };
 use tokio::sync::Mutex;
 
+#[cfg(feature = "livekit")]
 use crate::session::LiveKitSession;
+#[cfg(feature = "livekit")]
 use crate::transport_impl::LiveKitTransportConnection;
 use crate::{MediaKeyBridge, OpenIdTokenSource, TokenEndpoint};
 
@@ -56,6 +59,7 @@ pub struct ExternalMedia {
 /// The call's connection to its own focus.
 #[derive(Clone)]
 pub(crate) enum OwnConnection {
+    #[cfg(feature = "livekit")]
     LiveKit(LiveKitTransportConnection),
     External {
         connection: SharedConnection,
@@ -67,6 +71,7 @@ impl OwnConnection {
     /// A handle for the media engine.
     pub(crate) fn boxed(&self) -> Box<dyn TransportConnection> {
         match self {
+            #[cfg(feature = "livekit")]
             Self::LiveKit(connection) => Box::new(connection.clone()),
             Self::External { connection, .. } => Box::new(connection.clone()),
         }
@@ -74,6 +79,7 @@ impl OwnConnection {
 
     pub(crate) fn set_local_key_index(&self, key_index: u8) {
         match self {
+            #[cfg(feature = "livekit")]
             Self::LiveKit(connection) => connection.set_local_key_index(key_index),
             Self::External {
                 set_local_key_index,
@@ -85,6 +91,7 @@ impl OwnConnection {
     /// The LiveKit-SDK connection's own re-keying after a republish; an
     /// external transport keeps its index across publications itself.
     pub(crate) fn reassert_local_key_index(&self) {
+        #[cfg(feature = "livekit")]
         if let Self::LiveKit(connection) = self {
             connection.reassert_local_key_index();
         }
@@ -95,6 +102,7 @@ impl OwnConnection {
     /// # Panics
     ///
     /// On a call joined with a [`MediaBackend`], which has none.
+    #[cfg(feature = "livekit")]
     pub(crate) fn session(&self) -> &LiveKitSession {
         match self {
             Self::LiveKit(connection) => connection.session(),
@@ -106,6 +114,7 @@ impl OwnConnection {
 
     pub(crate) async fn close(&self) -> Result<(), TransportError> {
         match self {
+            #[cfg(feature = "livekit")]
             Self::LiveKit(connection) => connection.close().await,
             Self::External { connection, .. } => connection.close().await,
         }

@@ -325,9 +325,9 @@ applications' sound for Go Live (`others`, `playback_apps`, Windows'
 
 A device is named by the id `audio_io::listing` lists: cpal's, as `name:` and
 the server's description on Linux and the endpoint's id on Windows, the ids
-libwebrtc gives the same devices; or, in a build with Matrix (`icebreak-audio`'s
-`livekit` feature), LiveKit's own, which its calls choose by, with cpal's
-where LiveKit can't list. cpal's PulseAudio host describes
+libwebrtc gives the same devices; or, in a build with `matrix-libwebrtc`
+(`icebreak-audio`'s `livekit` feature), LiveKit's own, which its calls choose
+by, with cpal's where LiveKit can't list. cpal's PulseAudio host describes
 a sink or source by the server's description, which is what `name:` ids
 carry, so one name finds the same device on both; an id that is an
 endpoint's own, as on Windows, matches cpal's device id. cpal's streams stay
@@ -340,8 +340,8 @@ as Discord's do, with the same processing chain. Only a build with
 `matrix-libwebrtc` still chooses them in libwebrtc's own audio device module,
 which then also holds the echo canceller. On Android, `icebreak_core::initialize_android` gives
 cpal the Java VM and the application's context from the app's entry point, which
-Rune's own JNI layer doesn't, and, in a build with Matrix, libwebrtc the same
-for its Java classes; on iOS the app configures its `AVAudioSession`
+Rune's own JNI layer doesn't, and, in a build with `matrix-libwebrtc`,
+libwebrtc the same for its Java classes; on iOS the app configures its `AVAudioSession`
 (play and record) before a stream opens.
 
 ## Run the local demo

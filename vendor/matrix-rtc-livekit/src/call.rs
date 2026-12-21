@@ -38,6 +38,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+#[cfg(feature = "livekit")]
 use livekit::RoomEvent;
 use matrix_sdk::deserialized_responses::{EncryptionInfo, VerificationLevel, VerificationState};
 use matrix_sdk::event_handler::EventHandlerDropGuard;
@@ -70,11 +71,13 @@ use matrix_rtc_media::{
 };
 
 use crate::backend::{ExternalMedia, MediaBackend, MediaSetup, OwnConnection, SharedConnection};
+#[cfg(feature = "livekit")]
 use crate::session::LiveKitSession;
+#[cfg(feature = "livekit")]
 use crate::transport_impl::LiveKitMediaTransport;
-use crate::{
-    MediaKeyBridge, TokenEndpoint, identity_mapper, msc4195_key_provider, msc4195_media_key_bridge,
-};
+use crate::{MediaKeyBridge, TokenEndpoint, identity_mapper};
+#[cfg(feature = "livekit")]
+use crate::{msc4195_key_provider, msc4195_media_key_bridge};
 
 type Manager = Arc<Mutex<RtcSessionManager<SdkCommandSender>>>;
 
@@ -270,8 +273,10 @@ pub struct Call {
     manager: Manager,
     engine: CallEngine,
     connection: OwnConnection,
+    #[cfg(feature = "livekit")]
     raw_events: UnboundedReceiver<RoomEvent>,
     /// Keeps `raw_events` open on an external backend, which sends none.
+    #[cfg(feature = "livekit")]
     _raw_sender: Option<UnboundedSender<RoomEvent>>,
     bridge: Arc<MediaKeyBridge>,
     own_identity: String,
@@ -372,6 +377,13 @@ impl Call {
         options: CallOptions,
         cleanup: Option<Arc<std::sync::Mutex<Option<Manager>>>>,
     ) -> Result<Call, CallError> {
+        // Icebreak patch: without the LiveKit SDK, a backend carries media.
+        #[cfg(not(feature = "livekit"))]
+        if options.media_backend.is_none() {
+            return Err(CallError::Signalling(
+                "no media backend, and no LiveKit SDK transport in this build".into(),
+            ));
+        }
         let client = room.client();
         let user_id = client
             .user_id()
@@ -445,6 +457,7 @@ impl Call {
         // LiveKit room (which encrypts our frames and decrypts peers') and the
         // MediaKeyBridge (which imports every key the core signals). MSC4195
         // per-participant HKDF mode.
+        #[cfg(feature = "livekit")]
         let provider = msc4195_key_provider();
         // Icebreak patch: another transport brings its own key ring.
         let external: Option<ExternalMedia> = options.media_backend.as_ref().map(|backend| {
@@ -458,7 +471,10 @@ impl Call {
         });
         let bridge = match &external {
             Some(external) => external.keys.clone(),
+            #[cfg(feature = "livekit")]
             None => Arc::new(msc4195_media_key_bridge(provider.clone())),
+            #[cfg(not(feature = "livekit"))]
+            None => unreachable!("a backend is checked for on entry"),
         };
 
         // Receive path: peers distribute their media keys as Olm-encrypted
@@ -607,10 +623,12 @@ impl Call {
         // The media layer: a LiveKit transport sharing the E2EE key provider,
         // and the engine reconciling memberships with connection events. The
         // client is the OpenID token source for the MSC4195 token exchange.
+        #[cfg(feature = "livekit")]
         let http = match options.http {
             Some(http) => http,
             None => reqwest::Client::new(),
         };
+        #[cfg(feature = "livekit")]
         let livekit_transport = Arc::new(
             LiveKitMediaTransport::new(http, Arc::new(client.clone()), provider)
                 .with_auto_subscribe(options.auto_subscribe)
@@ -621,7 +639,10 @@ impl Call {
         );
         let transport: Arc<dyn MediaTransport> = match &external {
             Some(external) => external.transport.clone(),
+            #[cfg(feature = "livekit")]
             None => livekit_transport.clone(),
+            #[cfg(not(feature = "livekit"))]
+            None => unreachable!("a backend is checked for on entry"),
         };
         let ctx = ConnectionContext {
             room_id: room_id.clone(),
@@ -692,6 +713,9 @@ impl Call {
         );
         let url = &livekit.livekit_service_url;
         let connected = match &external {
+            #[cfg(not(feature = "livekit"))]
+            None => unreachable!("a backend is checked for on entry"),
+            #[cfg(feature = "livekit")]
             None => livekit_transport
                 .connect_livekit(url, &ctx)
                 .await
@@ -762,6 +786,7 @@ impl Call {
 
         // Transition-period raw stream; subscribed immediately after connect,
         // so only events racing the connect itself can be missed here.
+        #[cfg(feature = "livekit")]
         let (raw_events, raw_sender) = match &connection {
             OwnConnection::LiveKit(livekit) => (livekit.session().room().subscribe(), None),
             OwnConnection::External { .. } => {
@@ -774,7 +799,9 @@ impl Call {
             manager,
             engine,
             connection,
+            #[cfg(feature = "livekit")]
             raw_events,
+            #[cfg(feature = "livekit")]
             _raw_sender: raw_sender,
             bridge,
             own_identity,
@@ -898,6 +925,7 @@ impl Call {
     /// Publish native device audio while applying the currently active media
     /// key index. Raw LiveKit publication otherwise starts at index zero even
     /// when this call has already rotated its key while waiting alone.
+    #[cfg(feature = "livekit")]
     pub async fn publish_audio_track(
         &self,
         track: livekit::prelude::LocalAudioTrack,
@@ -946,6 +974,7 @@ impl Call {
     /// events) and do not end the stream. There is no built-in deadline:
     /// waiting for an event that may never come (e.g. a track from a peer who
     /// never publishes) should be wrapped in a timeout by the caller.
+    #[cfg(feature = "livekit")]
     pub fn events(&mut self) -> &mut UnboundedReceiver<RoomEvent> {
         &mut self.raw_events
     }
@@ -960,6 +989,7 @@ impl Call {
     /// On a call joined with `CallOptions::media_backend` (Icebreak patch),
     /// which has no LiveKit SDK session; so does
     /// [`Call::publish_audio_track`]. [`Call::events`] never yields there.
+    #[cfg(feature = "livekit")]
     pub fn session(&self) -> &LiveKitSession {
         self.connection.session()
     }

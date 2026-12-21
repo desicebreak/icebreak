@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::{session::Session, test_support::Controller};
+use tokio::time::Instant;
 
 async fn wait(controller: &mut Controller, matches: impl Fn(&State) -> bool) -> State {
     tokio::time::timeout(Duration::from_secs(25), async {

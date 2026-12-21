@@ -7,7 +7,8 @@ into matrix-rust-rtc as a second `MediaTransport` beside the vendored
 `matrix-rtc-livekit` one over libwebrtc (the `livekit` crate and LiveKit's
 C++ WebRTC build). A build with `matrix-libwebrtc` (`cargo build --features
 matrix-libwebrtc` for the app) puts calls back on libwebrtc while the engine
-is proven. The default build, without Matrix, compiles neither. This page
+is proven; only that build compiles libwebrtc for calls. The default build,
+without Matrix, compiles neither engine. This page
 describes the engine, what it still lacks, and what removing libwebrtc
 takes ([Removing libwebrtc](#removing-libwebrtc)).
 
@@ -641,24 +642,30 @@ What still links libwebrtc (the `livekit` crate, `webrtc-sys` and
 lacks for each:
 
 - **Matrix's libwebrtc engine** (`icebreak-matrix`, behind
-  `matrix-libwebrtc` at run time): `voice/connected.rs` and
+  `matrix-libwebrtc`, which alone compiles it): `voice/connected.rs` and
   `voice/controls.rs` (the call, device switching through libwebrtc's audio
   device module, per-person volume through `webrtc-sys`), `video.rs`
   (cameras through libwebrtc tracks, sent from pooled `webrtc-sys`
-  buffers), the libwebrtc half of `voice.rs`, and `calls.rs`, the call
-  experiment (`--call-experiment`) and its frame cryptor. The engine lacks,
+  buffers), the libwebrtc half of `voice.rs`, and `calls/native.rs`, the
+  call experiment's calls (`--call-experiment`) and its frame cryptor. The
+  voice tests use its tone helpers. The engine lacks,
   of what this does: **sharing the screen**, which waits for #17's GPU
   share path, and **receiving VP8**, the owner's decision. It does more than libwebrtc's here: watching
   screen shares, and dropping a crashed participant's tile.
 - **The vendored `matrix-rtc-livekit`**: `Call` (memberships, keys, the
   SFU's token) and its own transport over the LiveKit SDK (`session.rs`,
-  `media.rs`, `transport_impl.rs`, `keys.rs`), with `livekit` a plain
-  dependency; `Call::session()` hands out the SDK's room. The engine uses
-  only `Call`'s signalling and keys, through `media_backend`. Nothing is
-  missing on the Rust side; the crate has to build without its transport.
-- **`icebreak-matrix`'s own dependencies**: `livekit`, `webrtc-sys` and
-  `icebreak-audio`'s `livekit` feature, for the libwebrtc engine only.
-  `livekit-api` and `livekit-protocol` stay: the engine signals with them.
+  `media.rs`, `transport_impl.rs`, the provider half of `keys.rs`), behind
+  its `livekit` feature, which only `matrix-libwebrtc` turns on;
+  `Call::session()` hands out the SDK's room. The engine uses only `Call`'s
+  signalling and keys, through `media_backend`, and builds without the
+  feature.
+- **`icebreak-matrix`'s own dependencies**: `livekit`, `webrtc-sys`, `cxx`
+  and `icebreak-audio`'s `livekit` feature, optional and turned on only by
+  `matrix-libwebrtc`; the voice tests keep `livekit`, `webrtc-sys` and the
+  vendored crate's `livekit` as dev-dependencies. `livekit-api` and
+  `livekit-protocol` stay: the engine signals with them. With the default
+  features, `cargo tree -e normal -i webrtc-sys` reaches the app only
+  through `icebreak-media`.
 - **The audio processing (APM)**: none at run time. Discord's calls and
   the engine run sonora's port of WebRTC's processing (`icebreak-audio`'s
   `processing`). `icebreak-audio`'s `livekit` feature serves only Matrix's
@@ -686,15 +693,13 @@ The deletion steps, in order:
 1. Settle VP8 (receive it in the engine, or not), and land the screen
    share on #17's path.
 2. In `icebreak-matrix`, delete the libwebrtc engine: `matrix-libwebrtc`,
-   `voice/connected.rs`, `voice/controls.rs`, `video.rs`, `calls.rs` and
-   the call experiment, the libwebrtc half of `voice.rs`; make the engine's
+   `voice/connected.rs`, `voice/controls.rs`, `video.rs`, `calls/native.rs`
+   and the call experiment's calls, the libwebrtc half of `voice.rs`; make the engine's
    code unconditional (no `matrix-rust-webrtc` feature); drop `livekit`,
    `webrtc-sys` and `icebreak-audio/livekit`; move the voice tests' helper
    processes onto the engine, or keep the SDK as a dev-dependency.
-3. Give the vendored `matrix-rtc-livekit` a feature for its LiveKit SDK
-   transport, off in Icebreak, so `Call` builds without `livekit`, and note
-   the patch in its README.icebreak.md (or move to `matrix-rtc-core` and
-   `matrix-rtc-media` directly).
+3. Drop the vendored `matrix-rtc-livekit`'s `livekit` feature and its
+   transport (or move to `matrix-rtc-core` and `matrix-rtc-media` directly).
 4. Remove `icebreak-audio`'s `livekit` feature; turn the APM and libopus
    A/B tests into tests against recorded results, or drop them.
 5. With #16 and #17, replace what `icebreak-media` and `icebreak-model`

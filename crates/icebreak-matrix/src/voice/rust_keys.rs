@@ -1,6 +1,6 @@
 //! Why someone in a call on the pure-Rust engine may not hear this account,
 //! or it them, as the libwebrtc engine tells: their device isn't trusted
-//! (`connected::device_problem`), their frames don't decrypt with the key
+//! (`trust::device_problem`), their frames don't decrypt with the key
 //! that came, or their media key hasn't arrived once the usual exchange
 //! should have brought it.
 
@@ -11,8 +11,8 @@ use matrix_rtc_media::{FrameEncryptionState, Participant as Member};
 use matrix_sdk::Client;
 use tokio::time::Instant;
 
-use super::connected::{KEY_GRACE, device_problem};
 use super::rust_roster::Roster;
+use super::trust::{KEY_GRACE, device_problem};
 use icebreak_model::voice::State;
 
 #[derive(Default)]
