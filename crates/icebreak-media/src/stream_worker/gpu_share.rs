@@ -1,18 +1,20 @@
 //! Sharing a screen on Linux on the GPU: the screen cast portal picks it,
-//! PipeWire hands its pictures over as DMA-BUFs, and VA-API converts, scales
-//! and encodes them on the GPU the window draws on. The window previews the
-//! same buffers, and Discord's preview is the one picture read back, every
-//! five minutes. See docs/client/video.md.
+//! PipeWire hands its pictures over as DMA-BUFs, and Vulkan Video or VA-API
+//! converts, scales and encodes them, on the GPU the window draws on where
+//! it can (see [`share::engines`]). The window previews the same buffers,
+//! and Discord's preview is the one picture read back, every five minutes.
+//! Nothing encodes on the CPU. See docs/client/video.md.
 
 use icebreak_media_hw::{
-    Direction, GpuFrame, HwEncoder, VideoCodec,
-    frame::{DmabufBuffer, DmabufFrame, Hold, Orientation},
+    GpuFrame, HwEncoder, VideoCodec,
+    frame::{DmabufBuffer, DmabufFrame, Hold, Orientation, Shared},
     linux::{
         FrameSender, RenderNode,
         screencast::{self, MemoryFrame, Offer, Picked, Picture, Portal, Stream},
-        vaapi::{self, Shared, VaapiEncoder},
+        share::{self, Engine, ShareEncoder},
     },
 };
+use icebreak_model::voice::NO_HARDWARE_ENCODING;
 
 use super::{sink::Video, *};
 
@@ -35,31 +37,48 @@ pub(super) fn load_pipewire() -> bool {
     unsafe { webrtc_initialize_pipewire() }
 }
 
-/// Whether `gpu` encodes a stream: H264 through VA-API, from captured
-/// DMA-BUFs.
-pub(super) fn encodes(gpu: &GpuTarget) -> bool {
-    let node = RenderNode::at(&gpu.node);
-    vaapi::probe(&node, &[]).is_ok_and(|found| found.has(VideoCodec::H264, Direction::Encode))
+/// The codecs a share may send, most wanted first, as Discord and the
+/// GPU's encoders name them.
+const CODECS: [(Codec, VideoCodec); 3] = [
+    (Codec::Av1, VideoCodec::Av1),
+    (Codec::H265, VideoCodec::H265),
+    (Codec::H264, VideoCodec::H264),
+];
+
+/// What encodes a share, in the order to try: the GPU the window draws on
+/// (`gpu`) first. An error the voice panel shows when nothing encodes.
+pub(super) fn engines(gpu: Option<&GpuTarget>) -> Result<Vec<Engine>> {
+    let window = gpu.map(|gpu| RenderNode::at(&gpu.node));
+    let importable = gpu.map(|gpu| gpu.importable.as_slice()).unwrap_or_default();
+    let engines = share::engines(window.as_ref(), importable);
+    if engines.is_empty() {
+        tracing::warn!("no GPU encodes a share");
+        bail!(NO_HARDWARE_ENCODING);
+    }
+    let order: Vec<String> = engines.iter().map(Engine::label).collect();
+    tracing::info!(?order, "encoders for the share");
+    Ok(engines)
 }
 
-/// Shares the screen or window the portal's dialog picks, on `gpu`.
+/// Shares the screen or window the portal's dialog picks, encoding it with
+/// the first of `engines` that opens.
 pub(super) fn share(
-    gpu: &GpuTarget,
+    gpu: Option<&GpuTarget>,
+    engines: Vec<Engine>,
     sink: Sink,
     hide_cursor: bool,
     stop: &AtomicBool,
     report: &mut dyn FnMut(Report),
 ) -> Result<()> {
     screencast::set_loader(load_pipewire);
-    let node = RenderNode::at(&gpu.node);
     let offer = Offer {
-        formats: vaapi::capture_formats(&*vaapi::open(&node)?),
+        formats: share::offer(&engines),
     };
     let picked = Portal::pick(!hide_cursor)
         .context("Screen sharing was cancelled, or this desktop has no screen sharing dialog.")?;
     let casting = Casting::connect(picked, offer)?;
-    let preview = FrameSender::from_env().map(|sender| (sender, gpu.importable.clone()));
-    GpuShare::new(node, sink, preview).run(casting, !hide_cursor, stop, report)
+    let preview = gpu.and_then(|gpu| Some((FrameSender::from_env()?, gpu.importable.clone())));
+    GpuShare::new(engines, sink, preview).run(casting, !hide_cursor, stop, report)
 }
 
 /// A screen or window being captured, and the portal session that keeps
@@ -93,9 +112,11 @@ enum Last {
 }
 
 pub(super) struct GpuShare {
-    node: RenderNode,
+    /// What may encode, in the order to try.
+    engines: Vec<Engine>,
     sink: Sink,
-    encoder: Option<(VaapiEncoder, (u32, u32), u32)>,
+    /// The encoder, the size and rate it was opened for, and its bitrate.
+    encoder: Option<(ShareEncoder, (u32, u32, u32), u32)>,
     /// The window's end for previews, and what it imports.
     preview: Option<(FrameSender, Vec<(u32, u64)>)>,
     last: Option<Last>,
@@ -106,12 +127,12 @@ pub(super) struct GpuShare {
 
 impl GpuShare {
     pub(super) fn new(
-        node: RenderNode,
+        engines: Vec<Engine>,
         sink: Sink,
         preview: Option<(FrameSender, Vec<(u32, u64)>)>,
     ) -> Self {
         Self {
-            node,
+            engines,
             sink,
             encoder: None,
             preview,
@@ -176,8 +197,11 @@ impl GpuShare {
                 _ => {}
             }
             let capture = &casting.capture;
-            if let Some((sender, _)) = &mut self.preview {
-                for id in capture.take_removed() {
+            for id in capture.take_removed() {
+                if let Some((encoder, _, _)) = &mut self.encoder {
+                    encoder.forget(id);
+                }
+                if let Some((sender, _)) = &mut self.preview {
                     self.shown.remove(&id);
                     sender.forget(id)?;
                 }
@@ -228,18 +252,21 @@ impl GpuShare {
     }
 
     /// Hands the newest picture to the window, where it imports its buffer
-    /// and has taken the last.
+    /// and has taken the last; reads a small copy back where it doesn't.
     fn show(&mut self) {
-        let (Some((sender, importable)), Some(Last::Gpu(buffer, hold))) =
-            (&mut self.preview, &self.last)
-        else {
+        let Some(Last::Gpu(buffer, hold)) = &self.last else {
             return;
         };
         let wanted = (buffer.fourcc, buffer.modifier);
-        if !importable.contains(&wanted)
-            || sender.held() > 0
-            || !self.sink.local_preview_due(Instant::now())
-        {
+        let Some((sender, _)) = self
+            .preview
+            .as_mut()
+            .filter(|(_, importable)| importable.contains(&wanted))
+        else {
+            self.read_back();
+            return;
+        };
+        if sender.held() > 0 || !self.sink.local_preview_due(Instant::now()) {
             return;
         }
         let hold = hold.clone();
@@ -259,6 +286,27 @@ impl GpuShare {
                 tracing::warn!(error = format!("{error:#}"), "the window takes no preview");
                 self.preview = None;
             }
+        }
+    }
+
+    /// The newest picture, scaled on the GPU to the size the window draws
+    /// it and read back, for a window that draws on the CPU or doesn't
+    /// import the buffer.
+    fn read_back(&mut self) {
+        let (Some((encoder, _, _)), Some(Last::Gpu(buffer, _))) = (&mut self.encoder, &self.last)
+        else {
+            return;
+        };
+        if !self.sink.local_preview_due(Instant::now()) {
+            return;
+        }
+        let size = self.sink.preview_size(buffer.width, buffer.height);
+        match encoder.snapshot(buffer, size) {
+            Ok(rgba) => self
+                .sink
+                .writer
+                .write(size.0, size.1, |pixels| pixels.copy_from_slice(&rgba)),
+            Err(error) => tracing::warn!(error = format!("{error:#}"), "no preview read back"),
         }
     }
 
@@ -306,7 +354,17 @@ impl GpuShare {
     fn send(&mut self, size: (u32, u32), fresh: bool) -> Result<()> {
         if let Some(server) = self.sink.server.take() {
             self.encoder = None;
-            let offers = vec![stream_connection::SEND_CODEC];
+            // Each codec an engine encodes; Discord picks the first every
+            // viewer decodes.
+            let offers: Vec<Codec> = CODECS
+                .iter()
+                .filter(|(_, codec)| {
+                    self.engines
+                        .iter()
+                        .any(|engine| engine.codecs.contains(codec))
+                })
+                .map(|&(offer, _)| offer)
+                .collect();
             let sender = StreamSender::start(server, size.0, size.1, self.sink.fps, offers)?;
             let sound = self.sink.stream_sound(&sender);
             self.sink.video = Some(Video {
@@ -325,27 +383,29 @@ impl GpuShare {
         let Some(codec) = video.sender.codec() else {
             return Ok(());
         };
-        if codec != stream_connection::SEND_CODEC {
-            // VA-API encodes only H264 here so far.
+        let Some(&(_, wanted)) = CODECS.iter().find(|(offer, _)| *offer == codec) else {
             video.sender.withdraw(codec);
             return Ok(());
-        }
+        };
         let cap = stream_connection::max_bitrate(size.1);
         let kbps = (video.sender.target().min(cap.into()) / 1000) as u32;
-        if self
-            .encoder
-            .as_ref()
-            .is_none_or(|(_, running, rate)| (*running, *rate) != (size, fps))
-        {
+        if self.encoder.as_ref().is_none_or(|(encoder, running, _)| {
+            (encoder.codec(), *running) != (wanted, (size.0, size.1, fps))
+        }) {
             self.encoder = None;
-            let encoder = VaapiEncoder::new(&self.node, VideoCodec::H264, size, fps, kbps)?;
-            tracing::info!(
-                engine = encoder.engine(),
-                width = size.0,
-                height = size.1,
-                "encoding the stream"
-            );
-            self.encoder = Some((encoder, size, kbps));
+            let format = match self.last.as_ref().expect("a picture") {
+                Last::Gpu(buffer, _) => Some((buffer.fourcc, buffer.modifier)),
+                Last::Memory(_) => None,
+            };
+            let Some(encoder) = share::open(&self.engines, format, wanted, size, fps, kbps) else {
+                if codec == stream_connection::SEND_CODEC {
+                    bail!(NO_HARDWARE_ENCODING);
+                }
+                // Discord picks another, H264 at last.
+                video.sender.withdraw(codec);
+                return Ok(());
+            };
+            self.encoder = Some((encoder, (size.0, size.1, fps), kbps));
         }
         let (encoder, _, aimed) = self.encoder.as_mut().expect("opened above");
         if kbps.abs_diff(*aimed) > *aimed / 10 {
@@ -397,19 +457,18 @@ impl GpuShare {
     /// Says how the stream goes out, every second while it streams.
     fn stats(&mut self, report: &mut dyn FnMut(Report)) {
         let (fps, captured, streaming) = (self.sink.fps, self.sink.captured, self.sink.streaming);
-        let (Some(video), Some((encoder, size, kbps))) = (self.sink.video.as_mut(), &self.encoder)
+        let (Some(video), Some((encoder, (width, height, _), kbps))) =
+            (self.sink.video.as_mut(), &self.encoder)
         else {
             return;
         };
         if !streaming || video.measured.0.elapsed() < SENDING_EVERY {
             return;
         }
-        let running = (
-            encoder.engine().to_owned(),
-            stream_connection::SEND_CODEC,
-            *size,
-            *kbps,
-        );
+        let Some(&(codec, _)) = CODECS.iter().find(|(_, codec)| *codec == encoder.codec()) else {
+            return;
+        };
+        let running = (encoder.engine().to_owned(), codec, (*width, *height), *kbps);
         report(Report::Sending(video.stats(fps, captured, running)));
     }
 }

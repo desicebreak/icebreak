@@ -116,6 +116,37 @@ compositor without DMA-BUFs leaves.
 
 ## Encoding on Linux
 
+A share encodes on a GPU, through Vulkan Video or VA-API, or not at all:
+nothing encodes a screen on the CPU. `share::engines` lists the encoders
+that can, in the order a share tries them:
+
+1. Vulkan Video on the GPU the window draws on;
+2. VA-API on that GPU;
+3. Vulkan Video, then VA-API, on each other GPU, which imports the
+   capture's buffers in a format both GPUs take: one the window imports,
+   or rows when the window didn't say, which every GPU makes. An
+   integrated GPU doesn't encode for a discrete one, whose memory it can't
+   read (`vulkan::integrated`, below).
+
+With no window GPU (the window draws on the CPU, or "Encode streams with
+the GPU" is off), every GPU is tried in turn. Each engine says which
+codecs it encodes and which formats and modifiers it imports. The capture
+offers the compositor the first engine's formats, and the share opens the
+first engine that takes the format the compositor chose and the codec
+Discord picked (`share::open`), logging each that fails. The log says the
+order (`encoders for the share`), each GPU or API left out and why, and
+the one that opened (`encoding the share`, with its engine and codec); the
+Stream tab names the engine, such as `Vulkan Video (renderD129, NVIDIA
+GeForce RTX 4090)`. With none, the share ends saying hardware video
+encoding isn't available. A window that can't import the buffers the
+share encodes previews a copy the encoder scales on the GPU and reads back.
+
+Go Live shares a screen the portal picks this way
+([Go Live](../discord/go-live.md)); the fake Discord decodes the first
+keyframe it receives, which `goes_live_from_the_gpu` checks the colours of.
+
+### VA-API
+
 `VaapiEncoder` encodes H264 from a screen capture's DMA-BUF through the
 GPU's VA-API driver, with no pixel on the CPU:
 
@@ -134,18 +165,15 @@ GPU's VA-API driver, with no pixel on the CPU:
    PPS, and each start code four bytes long, which cros-codecs' own
    decoder needs.
 
-Intel's iHD encodes H264 and H265, but not AV1; NVIDIA's VA-API driver
-encodes nothing. Go Live shares a screen the portal picks this way where
-the window's GPU encodes H264 ([Go Live](../discord/go-live.md)); the fake
-Discord decodes the first keyframe it receives, which
-`goes_live_from_the_gpu` checks the colours of.
+Intel's iHD encodes H264 and H265, but not AV1, and a share drives H264
+through it; NVIDIA's VA-API driver encodes nothing.
 
 ### Vulkan Video
 
 `VulkanEncoder`, behind `icebreak-media-hw`'s `vulkan` feature, encodes
 H264 with `VK_KHR_video_encode_h264` through vulkanalia's bindings (ash's
 last release predates AV1 encode), on the Vulkan device whose render node
-is the GPU's (`VK_EXT_physical_device_drm`). Go Live doesn't use it yet.
+is the GPU's (`VK_EXT_physical_device_drm`).
 
 1. Each captured buffer is imported once as an image of its DRM modifier
    (`VK_EXT_image_drm_format_modifier`, `VK_EXT_external_memory_dma_buf`),
@@ -176,7 +204,7 @@ only with `ANV_DEBUG=video-encode` set. An integrated GPU can't read a
 buffer a discrete GPU made in its own memory: the import succeeds, but the
 kernel refuses the first submission that reads it, after retrying for
 seconds, and the device is lost, so `vulkan::integrated` tells such a pair
-apart before a GPU is asked to encode another's buffers.
+apart for `share::engines`.
 `encodes_h264_from_each_gpu` encodes the test screen on each GPU whose
 Vulkan driver encodes H264, from a picture made on each GPU, and decodes
 it with ffmpeg to check its colours.
@@ -187,10 +215,9 @@ it with ffmpeg to check its colours.
   in hardware, or whose driver fails the probe, decodes with libwebrtc's
   dav1d and FFmpeg and FFmpeg's HEVC decoder as before, until those paths
   go. VP8 always does.
-- Cameras in calls, Go Live's capture and encoders (x264 and FFmpeg's
-  GPU encoders) where the GPU path above doesn't run: off Linux, outside
-  Wayland, on a GPU whose VA-API driver doesn't encode H264, or in AV1 and
-  H265, which it doesn't encode yet; and video files.
+- Cameras in calls, and Go Live's capture and encoders (x264 and FFmpeg's
+  GPU encoders) where the portal doesn't pick the screen: off Linux and
+  outside Wayland; and video files.
 - Windows, macOS, Android and iOS, which have no GPU decoding yet.
 
 ## Known gaps

@@ -93,9 +93,14 @@ fn shares_the_test_screen_on_the_gpu_and_previews_it() {
                 FrameSender::new(worker_end),
                 vec![(DRM_FORMAT_XRGB8888, modifier)],
             );
-            GpuShare::new(node, sink, Some(preview)).run(casting, true, &stop, &mut |report| {
-                let _ = reports.send(report);
-            })
+            GpuShare::new(Vec::new(), sink, Some(preview)).run(
+                casting,
+                true,
+                &stop,
+                &mut |report| {
+                    let _ = reports.send(report);
+                },
+            )
         }
     });
     let wait = Duration::from_secs(5);

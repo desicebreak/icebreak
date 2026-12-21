@@ -3,6 +3,13 @@
 //! and drives a call is `runner`.
 use std::sync::Arc;
 
+use icebreak_text::i18n::later;
+
+/// Why a screen share ended where no GPU encodes it: the stream worker says
+/// it, and the voice panel shows it translated.
+pub const NO_HARDWARE_ENCODING: &str =
+    later("Screen sharing needs hardware video encoding, which isn't available on this computer.");
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Phase {
     #[default]

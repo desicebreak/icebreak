@@ -73,22 +73,20 @@ encoder's `engine` and `codec` from the last stats a share reported, and the
 picture `size` (or "up to" the job's bounds before one was reported).
 `a_worker_that_dies_says_how` runs a worker script that kills itself, through
 `ICEBREAK_STREAM_WORKER`, which names the program to start instead of Icebreak.
-In a Wayland session, libwebrtc's capturer asks the screen sharing portal what
-to share. The portal answers over D-Bus through GLib, so the worker runs GLib's main
-context while it waits for the dialog and for frames. Icebreak tells Discord it's
-live only once frames flow, so a cancelled dialog shares nothing. Windows has
-no such dialog, and libwebrtc uses the portal only on Wayland, so elsewhere,
+In a Wayland session, the worker asks the screen sharing portal what to share
+itself, and shares it on a GPU (below). Icebreak tells Discord it's live only
+once frames flow, so a cancelled dialog shares nothing. Windows has no such
+dialog, and the portal is only on Wayland, so elsewhere,
 as on Windows and in an X11 session such as XFCE's, the share menu lists the
 screens and windows libwebrtc's capturers find (`stream_worker::shareable`),
 and the worker captures the one picked by its id; see the
 [Windows guide](../windows-beta.md#go-live-on-windows). On X11 the capturers
 read the X server, and Icebreak's own windows are listed too. Libwebrtc
 composites the X11 cursor into the video when it is over the shared source.
-On Wayland, libwebrtc composites the cursor from PipeWire stream metadata.
-With Hide cursor when sharing enabled in Settings → Voice & Video, the
-worker asks libwebrtc to omit the pointer instead. The worker takes this
+On Wayland, the portal draws the cursor into the pictures, or leaves it out
+with Hide cursor when sharing enabled in Settings → Voice & Video. The worker takes this
 setting when the stream starts and keeps it across source switches.
-`stream_worker::portal_picks` makes the choice as libwebrtc does:
+`stream_worker::portal_picks` makes the choice as libwebrtc did:
 `XDG_SESSION_TYPE` starting with `wayland` and `WAYLAND_DISPLAY` set. The
 ignored `glances_at_the_listed_screens` and `shares_a_listed_screen_and_window`
 list, picture, share and switch between a screen and a window, under Xvfb on
@@ -100,20 +98,24 @@ gives a frame, it replaces the first. If the dialog is cancelled, the first
 one goes on. The encoder takes the new size on the same connection.
 `ICEBREAK_STREAM_TEST_PATTERN=1` shares moving colour bars instead of a screen.
 
-On Linux, with "Encode streams with the GPU" on, a screen the portal picks
-is shared on the GPU the window draws on, where its VA-API driver encodes
-H264 (`stream_worker::gpu_share`): the worker asks the screen cast portal
-itself (ashpd), takes the pictures from PipeWire as DMA-BUFs, and converts,
-scales and encodes them on that GPU, with no picture on the CPU; see
-[video on the GPU](../client/video.md#capturing-the-screen-on-linux). The
-window previews the same buffers, sent to it over the socket it hands the
-worker, as a watched stream's are; Discord's preview is the one picture
-read back, scaled down on the GPU first, every five minutes. It offers
-Discord H264 alone, and resends the newest picture when a viewer asks for a
-keyframe or the screen has been still for a second, since PipeWire sends
+On Linux in a Wayland session, a screen the portal picks is shared on a GPU
+(`stream_worker::gpu_share`), whether or not "Encode streams with the GPU"
+is on: the worker asks the screen cast portal itself (ashpd), takes the
+pictures from PipeWire as DMA-BUFs, and converts, scales and encodes them on
+a GPU, with no picture on the CPU. It tries Vulkan Video, then VA-API, on the
+GPU the window draws on, then on another GPU; see
+[encoding on Linux](../client/video.md#encoding-on-linux), which also says
+how the log names the encoder chosen. Nothing encodes it on the CPU: where
+no GPU encodes, the share ends with "Screen sharing needs hardware video
+encoding, which isn't available on this computer." The window previews the
+same buffers, sent to it over the socket it hands the worker, as a watched
+stream's are, or a small copy read back where it can't import them;
+Discord's preview is the one picture read back, scaled down on the GPU
+first, every five minutes. It offers Discord each codec an encoder there
+encodes, H264 so far, and resends the newest picture when a viewer asks for
+a keyframe or the screen has been still for a second, since PipeWire sends
 nothing while a screen doesn't change. A switch opens the dialog again on a
-thread of its own while the first screen goes on. A GPU whose driver doesn't
-encode H264, such as NVIDIA's, shares through libwebrtc as above.
+thread of its own while the first screen goes on.
 
 A camera can be shared too, such as OBS's virtual camera (v4l2loopback on
 Linux, its DirectShow filter on Windows). The share menu lists the cameras
@@ -529,6 +531,8 @@ With "Encode streams with the GPU" in Settings, Voice & Video, on unless turned 
 a stream's H264 goes to the graphics card's encoder where it has one:
 `native/hwenc.c` opens FFmpeg's NVENC encoder, then on Windows its AMF one
 (AMD) and on Linux its VA-API one (AMD and Intel), and x264 when none opens.
+A screen the portal picks on Wayland doesn't come here: it encodes on a GPU
+whatever the setting says, as above.
 It's on by default because it takes almost no processor time and looks better
 than x264 at low bitrates. Intel graphics encode with x264 on Windows so far.
 The setting lives in `layout.toml` and reaches the worker with each

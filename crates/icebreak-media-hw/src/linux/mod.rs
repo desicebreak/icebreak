@@ -7,6 +7,8 @@ pub mod cuda;
 pub mod nodes;
 #[cfg(feature = "screencast")]
 pub mod screencast;
+#[cfg(all(feature = "vaapi", feature = "vulkan"))]
+pub mod share;
 #[cfg(all(any(test, feature = "fixtures"), feature = "vaapi"))]
 pub mod test_screen;
 #[cfg(feature = "vaapi")]

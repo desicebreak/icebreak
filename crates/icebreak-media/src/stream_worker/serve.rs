@@ -153,12 +153,11 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
             report(Report::Ready);
             match source {
                 Source::TestPattern => test_pattern(sink, &stop, report),
+                // Through the portal, a share encodes on a GPU, or not at all.
                 #[cfg(target_os = "linux")]
-                Source::Screen
-                    if portal_picks()
-                        && let Some(gpu) = gpu.as_ref().filter(|gpu| gpu_share::encodes(gpu)) =>
-                {
-                    gpu_share::share(gpu, sink, hide_cursor, &stop, report)
+                Source::Screen if portal_picks() => {
+                    let engines = gpu_share::engines(gpu.as_ref())?;
+                    gpu_share::share(gpu.as_ref(), engines, sink, hide_cursor, &stop, report)
                 }
                 source => capture_screen(source, sink, hide_cursor, &stop, report),
             }

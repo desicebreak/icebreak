@@ -146,29 +146,33 @@ impl Sink {
         true
     }
 
+    /// The size a `width` by `height` picture's local preview is drawn at:
+    /// at most 720p, or the stream's own size for the enhanced preview.
+    pub(super) fn preview_size(&self, width: u32, height: u32) -> (u32, u32) {
+        match self.writer.wanted() {
+            Some(wanted) if self.enhanced_preview => fit(width, height, wanted),
+            None if self.enhanced_preview => (width, height),
+            wanted => {
+                let (wanted_width, wanted_height) =
+                    wanted.unwrap_or((PREVIEW_WIDTH, PREVIEW_HEIGHT));
+                fit(
+                    width,
+                    height,
+                    (
+                        wanted_width.min(PREVIEW_WIDTH),
+                        wanted_height.min(PREVIEW_HEIGHT),
+                    ),
+                )
+            }
+        }
+    }
+
     /// Shows a local preview while the window takes frames and sends the
     /// original frame to Discord once the stream has a server.
     pub(super) fn frame(&mut self, picture: &I420Buffer) -> Result<()> {
         let (width, height) = (picture.width(), picture.height());
         if self.local_preview_due(Instant::now()) {
-            // At the size the window draws it: at most 720p, or the
-            // stream's own size for the enhanced preview.
-            let (w, h) = match self.writer.wanted() {
-                Some(wanted) if self.enhanced_preview => fit(width, height, wanted),
-                None if self.enhanced_preview => (width, height),
-                wanted => {
-                    let (wanted_width, wanted_height) =
-                        wanted.unwrap_or((PREVIEW_WIDTH, PREVIEW_HEIGHT));
-                    fit(
-                        width,
-                        height,
-                        (
-                            wanted_width.min(PREVIEW_WIDTH),
-                            wanted_height.min(PREVIEW_HEIGHT),
-                        ),
-                    )
-                }
-            };
+            let (w, h) = self.preview_size(width, height);
             self.writer.write(w, h, |pixels| {
                 i420(picture).to_rgba(&mut self.preview_scratch, pixels, w, h);
             });

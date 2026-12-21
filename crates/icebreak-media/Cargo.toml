@@ -17,7 +17,7 @@ doctest = false
 [features]
 # Go Live's codecs, the video player and the stream worker, and Discord's
 # Lottie stickers.
-discord = ["icebreak-audio/discord", "icebreak-model/discord", "dep:icebreak-discord-api", "dep:icebreak-discord-proto", "dep:icebreak-discord-voice-net", "dep:base64", "dep:x264-src", "dep:ffmpeg-src", "dep:thorvg-sys", "icebreak-media-hw/vaapi", "icebreak-media-hw/screencast"]
+discord = ["icebreak-audio/discord", "icebreak-model/discord", "dep:icebreak-discord-api", "dep:icebreak-discord-proto", "dep:icebreak-discord-voice-net", "dep:base64", "dep:x264-src", "dep:ffmpeg-src", "dep:thorvg-sys", "icebreak-media-hw/vaapi", "icebreak-media-hw/screencast", "icebreak-media-hw/vulkan"]
 # The decoders Matrix's pictures use.
 matrix = []
 
