@@ -497,10 +497,11 @@ engine. The tests' publisher shares in simulcast layers.
 - **Frame encryption** for received H265, and for sent AV1 and H265. Key
   ratcheting on decryption failure, which LiveKit's shared-key mode can use
   and MatrixRTC doesn't, isn't implemented.
-- **Quicker layer switches on a link that narrows**: when the link drops
-  below what's sent, pictures nearly stop for some seconds while the
-  bottleneck's queue drains and the server switches viewers to a smaller
-  layer, which needs a keyframe through the same narrow link.
+- **Layer switches under a second on a link that narrows**: when the link
+  drops below what's sent, pictures stop for about a second: the estimate
+  takes a moment to fall, the bottleneck's queue drains, LiveKit's tracker
+  sees the paused layer stop only at the end of its 500 ms cycle, and the
+  smaller layer's keyframe comes through the same narrow link.
 - **Connectivity**: host candidates on one interface; TURN over DTLS.
 - **Single peer connection mode**, which saves the second ICE and DTLS
   handshake. The stack's server (livekit-server 1.10.1) serves it at
