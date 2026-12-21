@@ -179,7 +179,9 @@ fn a_discord_servers_menu_and_header_offer_its_notifications() {
     // Discord takes no changes while it's away, so they aren't offered.
     app.apply(discord_event(icebreak_discord_api::service::Snapshot {
         status: icebreak_discord_api::service::Status::Connecting,
-        ..icebreak_discord_api::service::Snapshot::clone(app.discord_snapshot().unwrap())
+        ..icebreak_discord_api::service::Snapshot::clone(
+            &crate::application::discord_snapshot(&app).unwrap(),
+        )
     }));
     assert_eq!(app.menu_choices("discord:10"), [MarkRead, CopyLink, CopyId]);
     assert_eq!(
@@ -409,7 +411,9 @@ fn leaving_a_discord_server_asks_first_and_is_not_for_its_owner() {
     // Its GUILD_DELETE takes it out of the list, and Icebreak back to the DMs.
     app.apply(discord_event(icebreak_discord_api::service::Snapshot {
         servers: vec![],
-        ..icebreak_discord_api::service::Snapshot::clone(app.discord_snapshot().unwrap())
+        ..icebreak_discord_api::service::Snapshot::clone(
+            &crate::application::discord_snapshot(&app).unwrap(),
+        )
     }));
     assert_eq!(app.state.navigation, Navigation::DirectMessages);
     assert!(app.state.servers.iter().all(|known| known.id != server));
@@ -435,8 +439,9 @@ fn server_privacy_reads_saves_and_reverts_on_failure() {
 
     let mut app = discord_server();
     let server = "discord:10".to_owned();
-    let mut snapshot =
-        icebreak_discord_api::service::Snapshot::clone(app.discord_snapshot().unwrap());
+    let mut snapshot = icebreak_discord_api::service::Snapshot::clone(
+        &crate::application::discord_snapshot(&app).unwrap(),
+    );
     snapshot.privacy = Arc::new(PrivacySettings {
         restricted_guilds: vec!["10".into()],
         ..Default::default()

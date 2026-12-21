@@ -18,14 +18,30 @@ thread_local! {
     /// The views made so far on this test's thread, as the Discord
     /// session keeps them: each test runs on a thread of its own.
     static VIEWS: RefCell<icebreak_discord_text::discord::Views> = RefCell::default();
+    /// The snapshots those views were made of, which a test reads back.
+    static MADE: RefCell<Vec<Arc<Snapshot>>> = RefCell::default();
 }
 
 /// The view the Discord session makes of `snapshot`, sharing what didn't
 /// change with the views of the snapshots before it on this thread, as
 /// the event that brings it.
 pub fn discord_view(snapshot: Snapshot) -> Event {
-    let view = VIEWS.with_borrow_mut(|views| views.build(Arc::new(snapshot)));
+    let snapshot = Arc::new(snapshot);
+    MADE.with_borrow_mut(|made| made.push(snapshot.clone()));
+    let view = VIEWS.with_borrow_mut(|views| views.build(snapshot));
     Event::Account(AccountEvent::View(view))
+}
+
+/// The snapshot the Discord account's view in `app` was made of on this
+/// thread: the view's directory is the snapshot itself.
+pub fn discord_snapshot(app: &Application) -> Option<Arc<Snapshot>> {
+    let view = app.state.view(Network::Discord)?;
+    let directory = Arc::as_ptr(&view.directory).cast::<()>();
+    MADE.with_borrow(|made| {
+        made.iter()
+            .find(|snapshot| Arc::as_ptr(snapshot).cast::<()>() == directory)
+            .cloned()
+    })
 }
 
 /// The view of the last snapshot again, listed by the preference to show
@@ -233,7 +249,7 @@ pub fn with_clubs(app: &mut Application) {
             {"id": "60", "type": 0, "allow": bits(permission::CREATE_INSTANT_INVITE), "deny": "0"}]}],
     }))
     .unwrap();
-    let mut snapshot = Snapshot::clone(app.discord_snapshot().unwrap());
+    let mut snapshot = Snapshot::clone(&crate::application::discord_snapshot(&app).unwrap());
     let mut test = ready::Server::clone(&snapshot.servers[0]);
     test.put_role(&json!({"id": "10", "name": "@everyone", "position": 0,
         "permissions": bits(permission::VIEW_CHANNEL | permission::SEND_MESSAGES

@@ -130,8 +130,9 @@ fn safety_setup_saves_each_choice_as_its_made_and_puts_it_back_if_refused() {
     assert!(choose(&mut app, SafetyChoice::RequireMfa(true)).is_empty());
     change_server(&mut app, |server| server.owner_id = Some("1".into()));
     assert_eq!(app.mfa_rule(SERVER), MfaRule::OwnerWithoutMfa);
-    let mut snapshot =
-        icebreak_discord_api::service::Snapshot::clone(app.discord_snapshot().unwrap());
+    let mut snapshot = icebreak_discord_api::service::Snapshot::clone(
+        &crate::application::discord_snapshot(&app).unwrap(),
+    );
     snapshot.account = Some(icebreak_discord_api::service::Account {
         username: String::new(),
         name: "Alice".into(),

@@ -22,8 +22,6 @@ mod people;
 mod servers;
 mod threads;
 
-use std::any::Any;
-
 pub use apps::Apps;
 pub use channels::Channels;
 pub use expressions::{Expressions, ListToken};
@@ -40,14 +38,13 @@ pub mod prelude {
 }
 
 /// What an account knows of the people and places it can see, asked when
-/// a menu or a dialog needs it.
+/// a menu or a dialog needs it: every area's answers.
 pub trait Directory:
-    Apps + Channels + Expressions + People + Servers + Threads + Any + Send + Sync
+    Apps + Channels + Expressions + People + Servers + Threads + Send + Sync
 {
-    /// The records themselves, for the code that still reads a network's
-    /// own types until they move into the network's crates.
-    fn as_any(&self) -> &dyn Any;
 }
+
+impl<T: Apps + Channels + Expressions + People + Servers + Threads + Send + Sync> Directory for T {}
 
 /// A directory that knows nothing, for a network that keeps no records of
 /// its own, and before an account has said anything.
@@ -60,9 +57,3 @@ impl Expressions for NoDirectory {}
 impl People for NoDirectory {}
 impl Servers for NoDirectory {}
 impl Threads for NoDirectory {}
-
-impl Directory for NoDirectory {
-    fn as_any(&self) -> &dyn Any {
-        self
-    }
-}

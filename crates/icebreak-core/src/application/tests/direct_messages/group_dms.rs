@@ -52,7 +52,9 @@ fn friends_added_to_a_dm_make_a_group_that_opens() {
         people: 3,
         ..Default::default()
     };
-    let snapshot = discord_dms(vec![group]).discord_snapshot().unwrap().clone();
+    let snapshot = icebreak_discord_api::service::Snapshot::clone(
+        &crate::application::discord_snapshot(&discord_dms(vec![group])).unwrap(),
+    );
     app.apply(discord_event(snapshot));
     assert_eq!(app.state.selected.as_deref(), Some("discord:@me:50"));
 }

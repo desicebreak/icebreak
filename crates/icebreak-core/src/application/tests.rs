@@ -264,8 +264,9 @@ fn change_server(
     app: &mut Application,
     change: impl FnOnce(&mut icebreak_discord_proto::ready::Server),
 ) {
-    let mut snapshot =
-        icebreak_discord_api::service::Snapshot::clone(app.discord_snapshot().unwrap());
+    let mut snapshot = icebreak_discord_api::service::Snapshot::clone(
+        &crate::application::discord_snapshot(&app).unwrap(),
+    );
     let listed = &mut snapshot.servers[0];
     // Each channel keeps its marks, wherever the change puts it.
     let was: HashMap<String, ChannelMarks> = listed
@@ -302,8 +303,9 @@ fn change_marks(
     app: &mut Application,
     change: impl FnOnce(&icebreak_discord_proto::ready::Server, &mut ServerMarks),
 ) {
-    let mut snapshot =
-        icebreak_discord_api::service::Snapshot::clone(app.discord_snapshot().unwrap());
+    let mut snapshot = icebreak_discord_api::service::Snapshot::clone(
+        &crate::application::discord_snapshot(&app).unwrap(),
+    );
     let listed = &mut snapshot.servers[0];
     change(&listed.server, Arc::make_mut(&mut listed.marks));
     app.apply(discord_event(snapshot));

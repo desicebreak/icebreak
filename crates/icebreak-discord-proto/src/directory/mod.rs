@@ -1,4 +1,4 @@
-//! The snapshot is the Discord account's [`Directory`]: an account's view
+//! The snapshot is the Discord account's [`Directory`](icebreak_model::directory::Directory): an account's view
 //! shares the snapshot it was built from, so the app's rare questions about
 //! people and places read the service's own records and copy nothing. Each
 //! area's answers are in a file of their own, as the model splits them.
@@ -10,17 +10,9 @@ mod people;
 mod servers;
 mod threads;
 
-use std::any::Any;
-
-use icebreak_model::{directory::Directory, ids};
+use icebreak_model::ids;
 
 use crate::{marked::MarkedServer, snapshot::Snapshot};
-
-impl Directory for Snapshot {
-    fn as_any(&self) -> &dyn Any {
-        self
-    }
-}
 
 impl Snapshot {
     /// The server a server id or a room id is in, the channel a room id

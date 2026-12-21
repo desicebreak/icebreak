@@ -273,7 +273,9 @@ fn discord_channels_and_categories_are_made_changed_and_deleted_from_their_menus
     // Discord takes no changes while it's away.
     app.apply(discord_event(icebreak_discord_api::service::Snapshot {
         status: icebreak_discord_api::service::Status::Connecting,
-        ..icebreak_discord_api::service::Snapshot::clone(app.discord_snapshot().unwrap())
+        ..icebreak_discord_api::service::Snapshot::clone(
+            &crate::application::discord_snapshot(&app).unwrap(),
+        )
     }));
     assert!(!app.menu_choices("discord:10:11").contains(&EditChannel));
 }

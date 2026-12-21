@@ -153,10 +153,9 @@ network. A list the app caches by the network's copy of it, such as a
 server's stickers fetched ahead, is held as a `ListToken`, which is the same
 while the network shares the same list. Pictures kept on disk are found
 through `icebreak-model`'s `kept::kept_picture`, which the network that keeps
-them (Discord's cache, as it opens) fills in. Code that still
-reads Discord's own types reaches the snapshot through
-`Application::discord_snapshot` until those types move into the Discord
-crates.
+them (Discord's cache, as it opens) fills in. No app crate reads a
+network's own types: what it needs of them is a `Directory` answer, a field
+of the view, or a network tap (below).
 
 `AppState::accounts` holds an `AccountState` for each network the build
 signs in to (`icebreak-app-state`'s `state/accounts.rs`): the account's

@@ -296,7 +296,9 @@ fn a_draft_waits_while_discord_reconnects() {
     let snapshot = |app: &Application, status| {
         discord_event(icebreak_discord_api::service::Snapshot {
             status,
-            ..icebreak_discord_api::service::Snapshot::clone(app.discord_snapshot().unwrap())
+            ..icebreak_discord_api::service::Snapshot::clone(
+                &crate::application::discord_snapshot(&app).unwrap(),
+            )
         })
     };
     let away = snapshot(&app, icebreak_discord_api::service::Status::Connecting);

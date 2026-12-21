@@ -132,9 +132,8 @@ impl DiscordViews for Application {
 impl DiscordAccountHelpers for Application {
     fn prefetch_server_icons(&mut self) -> Option<Effect> {
         let view = self.state.view(Network::Discord)?.clone();
-        let snapshot = icebreak_app_state::discord_snapshot(&view)?;
         let prefetched = &mut self.server_icons_prefetched;
-        let icons: Vec<String> = snapshot
+        let icons: Vec<String> = view
             .servers
             .iter()
             .filter_map(|server| server.icon.as_ref())

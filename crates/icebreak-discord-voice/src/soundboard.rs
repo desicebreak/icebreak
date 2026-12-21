@@ -511,6 +511,36 @@ mod tests {
         assert!(decode(b"not a sound").is_err());
     }
 
+    /// The osu! pack's MP3s carry a LAME tag of 576 samples of encoder
+    /// delay and some padding. A browser (and FFmpeg) drops those and the
+    /// decoder's own 529, so the key's attack is the sound's first
+    /// millisecond, not its 25th; Icebreak plays the same samples.
+    #[test]
+    fn the_osu_packs_mp3_is_trimmed_as_a_browser_trims_it() {
+        // 29 frames of 1,152 samples, less 576 + 529 at the start and 614 at
+        // the end: 32,218 at 44.1 kHz, 35,067 at 48 kHz.
+        for (name, frames) in [
+            ("osu-key-press-1.mp3", 32_218),
+            ("osu-key-delete.mp3", 11_728),
+        ] {
+            let decoded = decode(&fixture(&format!("keyboard-sounds/{name}"))).unwrap();
+            let expected = frames * 48_000 / 44_100;
+            assert!(
+                (decoded.len() / 2).abs_diff(expected) <= 2,
+                "{name}: {} frames, {expected} expected",
+                decoded.len() / 2
+            );
+            let first = decoded
+                .iter()
+                .position(|sample| sample.unsigned_abs() > 100);
+            assert!(
+                first.is_some_and(|at| at / 2 < 48),
+                "{name}: first sound at frame {:?}",
+                first.map(|at| at / 2)
+            );
+        }
+    }
+
     #[test]
     fn keeps_the_latest_files_up_to_their_size() {
         let mut files = Files::default();

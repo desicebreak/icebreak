@@ -11,7 +11,9 @@ pub use dispatch::{install, new_application};
 #[cfg(all(feature = "discord", any(test, feature = "test-fixtures")))]
 mod member_fixture;
 #[cfg(all(feature = "discord", any(test, feature = "test-fixtures")))]
-pub use member_fixture::{discord_hidden, discord_view, member_server, with_clubs};
+pub use member_fixture::{
+    discord_hidden, discord_snapshot, discord_view, member_server, with_clubs,
+};
 
 /// The traits this crate defines on `Application`: the linked Discord account's methods and
 /// the dispatcher's. The areas' traits come from their crates' preludes.

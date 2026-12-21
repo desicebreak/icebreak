@@ -320,31 +320,6 @@ pub const KEPT_PICTURES: usize = 400;
 pub const PICTURED_AROUND: usize = 30;
 
 impl Application {
-    /// The Discord account's snapshot, which its view shares as its
-    /// directory: for the code that reads Discord's own types, until they
-    /// move into the Discord crates.
-    #[cfg(feature = "discord")]
-    pub fn discord_snapshot(&self) -> Option<&icebreak_discord_api::service::Snapshot> {
-        discord_snapshot(self.state.view(Network::Discord)?)
-    }
-
-    #[cfg(feature = "discord")]
-    pub fn discord_place<'a>(
-        &'a self,
-        at: &'a str,
-    ) -> Option<(
-        &'a icebreak_discord_proto::marked::MarkedServer,
-        Option<&'a str>,
-        &'a str,
-    )> {
-        let snapshot = self.discord_snapshot()?;
-        let (guild, channel) = ids::split_place(at)?;
-        let server = snapshot.servers.iter().find(|server| server.id == guild)?;
-        Some((server, channel, snapshot.user_id.as_deref()?))
-    }
-}
-
-impl Application {
     pub fn alert(&self, notification: Notification) -> Alert {
         let Notification {
             room,
@@ -395,13 +370,4 @@ impl Application {
             .status_emoji(name)
             .ok_or("None of your servers has that emoji.")
     }
-}
-
-/// The snapshot a Discord account's view shares as its directory; see
-/// [`Application::discord_snapshot`].
-#[cfg(feature = "discord")]
-pub fn discord_snapshot(
-    view: &icebreak_protocol::chat::AccountView,
-) -> Option<&icebreak_discord_api::service::Snapshot> {
-    view.directory.as_any().downcast_ref()
 }

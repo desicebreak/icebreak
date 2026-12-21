@@ -155,13 +155,14 @@ fn hidden_channels_list_again_on_request() {
 #[test]
 fn a_view_answers_from_its_snapshot() {
     let mut views = Views::default();
-    let view = views.build(Arc::new(snapshot()));
+    let made = Arc::new(snapshot());
+    let view = views.build(made.clone());
     let directory = &*view.directory;
     assert!(directory.is_bot("8") && !directory.is_bot("4"));
     let privacy = directory.server_privacy("discord:10").expect("a server's");
     assert!(!privacy.direct_messages && privacy.message_requests);
     assert!(
-        directory.as_any().downcast_ref::<Snapshot>().is_some(),
+        std::ptr::addr_eq(Arc::as_ptr(&view.directory), Arc::as_ptr(&made)),
         "the view shares the snapshot"
     );
 }

@@ -557,8 +557,22 @@ mod tests {
     /// A recording of the silent stand-in microphone the tests use: it runs
     /// to its length, is an Ogg Opus file with a waveform of silence, and
     /// says how long it ran.
+    /// Writes each frame as a three-byte packet: the container and the
+    /// waveform are this file's, the encoding the network crate's.
+    struct Stand;
+
+    impl crate::state::VoiceEncoder for Stand {
+        fn encode_float(&mut self, _frame: &[f32], packet: &mut [u8]) -> Result<usize> {
+            packet[..3].copy_from_slice(&[0xf8, 0xff, 0xfe]);
+            Ok(3)
+        }
+    }
+
     #[test]
     fn a_recording_runs_to_its_length_as_ogg_opus() {
+        let mut taps = crate::state::NO_NETWORK_TAPS;
+        taps.plugins.opus_encoder = Some(|_| Ok(Box::new(Stand)));
+        crate::state::install_network_taps(taps);
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("a.ogg");
         let stop = AtomicU8::new(RUNNING);
