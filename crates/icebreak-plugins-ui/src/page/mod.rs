@@ -138,6 +138,8 @@ pub enum Helper {
 /// An installed plugin.
 #[derive(Clone, Debug, Default)]
 pub struct Installed {
+    /// Stable network IDs declared by the manifest. None supports any network.
+    pub networks: Option<Vec<String>>,
     /// Reverse-DNS, stable forever, as `com.example.word-filter`.
     pub id: String,
     pub name: String,

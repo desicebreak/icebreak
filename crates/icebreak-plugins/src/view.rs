@@ -200,6 +200,7 @@ impl Bridge {
                 let (icon, settings, settings_refused) =
                     cache.plugin(&store, id, &listed.manifest, &entry);
                 Installed {
+                    networks: listed.manifest.networks.clone(),
                     id: id.to_string(),
                     name: listed.manifest.name.clone(),
                     description: listed.manifest.description.clone().unwrap_or_default(),

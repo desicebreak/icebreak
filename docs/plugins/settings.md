@@ -4,6 +4,11 @@ Settings → Plugins is section 10 of the settings screen. It exists only in a
 build of the `plugins` Cargo feature, which is on by default: without it,
 Settings doesn't list the page.
 
+The installed list and plugin details show the networks each plugin supports.
+A plugin with no matching linked account shows as unavailable. Linking an
+account makes it available without changing its enabled switch. Plugins
+without a network list show **All networks**.
+
 The plugin system opens itself: a session starting opens it, and so does any
 request from the page, so installing a plugin with nothing running installs it
 rather than answering that the system isn't there. A run started with
