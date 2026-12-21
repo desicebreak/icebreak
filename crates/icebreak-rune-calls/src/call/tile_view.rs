@@ -1,12 +1,13 @@
 //! A tile of the call's stage: its picture or avatar, name chip, marks, and
-//! the buttons over it (Watch stream, Stop watching, zoom, full screen).
+//! the buttons over it (Watch stream, Stop watching, zoom, full screen), as
+//! icons on a tile too narrow for their labels.
 
 use icebreak_core::{
     application::Action,
     i18n::{self, tr},
     voice::{self, Command, SharePhase},
 };
-use rune::{El, PointerPress, SurfaceFit, col, el, row, text};
+use rune::{Color, El, Icon, PointerPress, SurfaceFit, col, el, row, text};
 
 use super::{
     popups::person,
@@ -19,7 +20,7 @@ use icebreak_rune_kit::{
 };
 
 /// A pill over a tile's picture.
-pub fn pill(text_: &str, ground: rune::Color, ink: rune::Color) -> El {
+pub fn pill(text_: &str, ground: Color, ink: Color) -> El {
     el().px(8.0)
         .py(2.0)
         .radius(10.0)
@@ -40,6 +41,48 @@ pub fn glass_with(
     press: impl Fn(&mut Window, &mut rune::Tx) + 'static,
 ) -> El {
     glass_face(look, key, label).on_press(press)
+}
+
+macro_rules! icons {
+    ($($name:ident => $file:literal),* $(,)?) => {
+        $(static $name: Icon = Icon::svg($file, include_str!(concat!("../../../../assets/icons/ui/", $file, ".svg")));)*
+    };
+}
+
+// The buttons over a tile too narrow for their labels.
+icons! {
+    WATCH => "eye",
+    WATCH_ALONGSIDE => "eye-plus",
+    STOP_WATCHING => "eye-off",
+    POP_OUT => "external-link",
+}
+
+/// A button over a tile drawn as an icon, its label its tooltip.
+fn icon_face(key: String, icon: &'static Icon, label: &str, ground: Color, ink: Color) -> El {
+    row()
+        .key(key)
+        .role("button")
+        .label(label)
+        .help(label)
+        .focusable(true)
+        .size(26.0, 26.0)
+        .center()
+        .radius(6.0)
+        .fill(ground)
+        .hover(ground.alpha(1.0))
+        .child(rune::icon(icon, 16.0).color(ink))
+}
+
+/// A [`glass`] button drawn as an icon.
+fn glass_icon(look: &Look, key: String, icon: &'static Icon, label: &str) -> El {
+    icon_face(key, icon, label, rgb(0x111214).alpha(0.7), look.text)
+}
+
+/// About how wide a pill or [`glass`] button with this label is: the small
+/// type's average letter and the 8 px each side. Translations change the
+/// labels' lengths, so the tile estimates rather than fixes its threshold.
+fn label_width(label: &str) -> f32 {
+    label.chars().count() as f32 * 6.5 + 16.0
 }
 
 fn glass_face(look: &Look, key: String, label: &str) -> El {
@@ -292,46 +335,78 @@ pub fn tile(
         }
     }
     tile = tile.child(bottom);
+    let alongside = watch.is_some() && !voice.watching.is_empty();
+    let pop_out = (width >= 160.0).then(|| stage.tile_of(slot));
+    // Labelled while the labels fit across the tile; else icons, named by
+    // their tooltips.
+    let labels = [
+        watch.as_ref().map(|_| tr("Watch stream")),
+        stop.as_ref().map(|_| tr("Stop watching")),
+        pop_out.as_ref().map(|tile| super::popout::label(w, tile)),
+    ];
+    let wanted = labels
+        .iter()
+        .flatten()
+        .map(|label| label_width(label) + 6.0)
+        .sum::<f32>()
+        + if alongside { 32.0 } else { 0.0 };
+    let compact = wanted > width - 16.0;
     let mut top = row()
         .absolute(8.0, 8.0)
         .w(width - 16.0)
         .gap(6.0)
+        .items_center()
         .justify_end();
     let mut any = false;
     if let Some(id) = &watch {
-        let others = !voice.watching.is_empty();
         any = true;
-        if others {
+        if alongside {
             let alongside = id.clone();
-            top = top.child(glass(
-                look,
-                format!("voice/watch-alongside/{id}"),
-                tr("Start watching multiple streams"),
-                move |w| w.dispatch(Action::WatchAlongside(alongside.clone())),
-            ));
+            top = top.child(
+                glass_icon(
+                    look,
+                    format!("voice/watch-alongside/{id}"),
+                    &WATCH_ALONGSIDE,
+                    tr("Start watching multiple streams"),
+                )
+                .on_press(move |w: &mut Window| {
+                    w.dispatch(Action::WatchAlongside(alongside.clone()));
+                }),
+            );
         }
         let user = id.clone();
-        top = top.child(
+        let button = if compact {
+            icon_face(
+                format!("voice/watch/{id}"),
+                &WATCH,
+                tr("Watch stream"),
+                look.danger,
+                look.on_danger,
+            )
+        } else {
             pill(tr("Watch stream"), look.danger, look.on_danger)
                 .key(format!("voice/watch/{id}"))
                 .role("button")
                 .label(tr("Watch stream"))
                 .focusable(true)
-                .on_press(move |w: &mut Window| {
-                    w.areas.calls.focus = Some(Focus::Stream(user.clone()));
-                    w.dispatch(Action::Voice(Command::Watch(user.clone())));
-                }),
-        );
+        };
+        top = top.child(button.on_press(move |w: &mut Window| {
+            w.areas.calls.focus = Some(Focus::Stream(user.clone()));
+            w.dispatch(Action::Voice(Command::Watch(user.clone())));
+        }));
     }
     if let Some(id) = &stop {
         any = true;
         let user = id.clone();
-        top = top.child(glass(
-            look,
-            format!("voice/stop-watch/{id}"),
-            tr("Stop watching"),
-            move |w| w.dispatch(Action::Voice(Command::StopWatching(user.clone()))),
-        ));
+        let key = format!("voice/stop-watch/{id}");
+        let button = if compact {
+            glass_icon(look, key, &STOP_WATCHING, tr("Stop watching"))
+        } else {
+            glass_face(look, key, tr("Stop watching"))
+        };
+        top = top.child(button.on_press(move |w: &mut Window| {
+            w.dispatch(Action::Voice(Command::StopWatching(user.clone())));
+        }));
     }
     if large && zooms {
         any = true;
@@ -360,15 +435,18 @@ pub fn tile(
             },
         ));
     }
-    if width >= 160.0 {
+    if let Some(tile_focus) = pop_out {
         any = true;
-        let tile_focus = stage.tile_of(slot);
-        top = top.child(glass_with(
-            look,
-            format!("stage/pop-out/{place}"),
-            super::popout::label(w, &tile_focus),
-            move |w: &mut Window, tx: &mut rune::Tx| super::popout::pop(w, tx, tile_focus.clone()),
-        ));
+        let key = format!("stage/pop-out/{place}");
+        let label = super::popout::label(w, &tile_focus);
+        let button = if compact {
+            glass_icon(look, key, &POP_OUT, label)
+        } else {
+            glass_face(look, key, label)
+        };
+        top = top.child(button.on_press(move |w: &mut Window, tx: &mut rune::Tx| {
+            super::popout::pop(w, tx, tile_focus.clone());
+        }));
     }
     if any {
         tile = tile.child(top);

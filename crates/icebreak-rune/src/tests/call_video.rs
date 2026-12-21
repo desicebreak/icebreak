@@ -193,3 +193,58 @@ fn the_members_pill_keeps_off_the_tiles() {
         "Show Members {pill:?} over {large:?}"
     );
 }
+
+fn inside(inner: [f32; 4], outer: [f32; 4]) -> bool {
+    inner[0] >= outer[0]
+        && inner[1] >= outer[1]
+        && inner[0] + inner[2] <= outer[0] + outer[2]
+        && inner[1] + inner[3] <= outer[1] + outer[3]
+}
+
+/// A tile's buttons (Watch stream, the plus beside it while another
+/// stream is watched, Stop watching, Pop Out) stay on the tile, on the grid
+/// and in the strip, where they turn into icons.
+#[test]
+fn a_tiles_buttons_stay_on_it() {
+    let mut rt = stage_watching_alice();
+    settle(&mut rt);
+    let check = |rt: &rune::Runtime<icebreak_rune_kit::window::Window>, layout: &str, icons| {
+        let keyed: Vec<_> = rt
+            .elements()
+            .iter()
+            .filter_map(|e| Some((e.key.as_deref()?.to_owned(), e.rect)))
+            .collect();
+        let tiles: Vec<_> = keyed
+            .iter()
+            .filter(|(key, _)| {
+                ["voice/video/", "voice/watching/", "voice/tile/"]
+                    .iter()
+                    .any(|tile| key.starts_with(tile))
+            })
+            .collect();
+        let alongside = rect(rt, "voice/watch-alongside/u2");
+        let bob = rect(rt, "voice/video/u2");
+        assert!(
+            inside(alongside, bob),
+            "{layout}: the plus {alongside:?} off Bob's tile {bob:?}"
+        );
+        let watch = rect(rt, "voice/watch/u2");
+        assert_eq!(watch[2] == 26.0, icons, "{layout}: Watch stream {watch:?}");
+        let buttons = keyed.iter().filter(|(key, _)| {
+            ["voice/watch", "voice/stop-watch/", "stage/pop-out/"]
+                .iter()
+                .any(|button| key.starts_with(button))
+                && !key.starts_with("voice/watching/")
+        });
+        for (key, at) in buttons {
+            assert!(
+                tiles.iter().any(|(_, tile)| inside(*at, *tile)),
+                "{layout}: {key} {at:?} on no tile"
+            );
+        }
+    };
+    check(&rt, "grid", false);
+    press(&mut rt, "voice/watching/u1");
+    settle(&mut rt);
+    check(&rt, "strip", true);
+}
