@@ -2,11 +2,13 @@
 //!
 //! The test narrows the sender's link to the server with `tc` and widens it
 //! again, and prints each second what each layer aims for, as str0m's
-//! estimate shares it out, and what reaches a viewer watching at full size.
+//! estimate shares it out, and what reaches a viewer watching at full size;
+//! then, for the 10 s after the link narrowed, each change of the layers'
+//! aims and of the viewer's picture, and the longest it went without one.
 //! It runs inside the stack's network namespace, where `tc` works without
-//! root, and shapes only what goes to the server's media port, 50100, on
-//! `lo`: the sender's media; what the server sends the viewer isn't held
-//! back.
+//! root, and shapes only what the sender's sockets send to the server's
+//! media port, 50100, on `lo`: its media. Neither what the server sends the
+//! viewer nor the viewer's feedback is held back.
 //!
 //! ```sh
 //! scripts/test-stack up
@@ -18,9 +20,10 @@
 //!   env ICEBREAK_TC="$tc" <test binary> link_tests --ignored --nocapture
 //! ```
 
+use std::collections::HashSet;
 use std::process::Command;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use icebreak_discord_voice_net::rtp::Codec;
@@ -58,14 +61,22 @@ fn tc(args: &str) {
 struct Link;
 
 impl Link {
-    fn shape() -> Self {
+    /// Shapes what goes from the UDP ports `from` to the server.
+    fn shape<'a>(from: impl Iterator<Item = &'a u16>) -> Self {
         let _ = Command::new(std::env::var("ICEBREAK_TC").unwrap_or_default())
             .args(["qdisc", "del", "dev", "lo", "root"])
             .status();
         tc("qdisc add dev lo root handle 1: prio");
         tc("qdisc add dev lo parent 1:3 handle 30: netem delay 10ms limit 1000");
-        tc("filter add dev lo parent 1: protocol ip prio 1 u32 \
-            match ip protocol 17 0xff match ip dport 50100 0xffff flowid 1:3");
+        let mut any = false;
+        for port in from {
+            any = true;
+            tc(&format!(
+                "filter add dev lo parent 1: protocol ip prio 1 u32 match ip protocol 17 0xff \
+                 match ip sport {port} 0xffff match ip dport 50100 0xffff flowid 1:3"
+            ));
+        }
+        assert!(any, "the sender has a UDP socket");
         Self
     }
 
@@ -90,7 +101,7 @@ impl Drop for Link {
 #[ignore = "needs the local stack and its network namespace: see the module doc"]
 async fn rust_engine_follows_a_narrow_link() {
     crate::test_support::logging();
-    let link = Link::shape();
+    let before = udp_ports();
     let room = format!("rust-webrtc-link-{}", std::process::id());
     RoomClient::with_api_key(&URL.replacen("ws", "http", 1), KEY, SECRET)
         .create_room(&room, CreateRoomOptions::default())
@@ -100,6 +111,7 @@ async fn rust_engine_follows_a_narrow_link() {
         Room::connect(URL, &token(&room, "sender"), ConnectOptions::default())
             .await
             .expect("the sender joins");
+    let link = Link::shape(udp_ports().difference(&before));
     let source = Layered::new(camera_layers(WIDTH, HEIGHT));
     let sources = VideoSources::default();
     sources.set(MediaStreamKind::Camera, source.clone());
@@ -120,12 +132,17 @@ async fn rust_engine_follows_a_narrow_link() {
     remote.set_view(Some((0, 0))).await;
     let seen = Arc::new(Counts::default());
     let watching = tokio::spawn(watch(remote.frames(), Arc::clone(&seen)));
+    let aiming = tokio::spawn(aims(source.clone(), Arc::clone(&seen)));
 
     let started = Instant::now();
+    let mut narrowed = started;
     let phases = [(None, 15), (Some(NARROW), 25), (None, 25)];
     let mut ends = Vec::new();
     for (rate, seconds) in phases {
         link.rate(rate);
+        if rate.is_some() {
+            narrowed = Instant::now();
+        }
         println!(
             "{:>5.1} s: link {}",
             started.elapsed().as_secs_f32(),
@@ -143,6 +160,8 @@ async fn rust_engine_follows_a_narrow_link() {
         }
         ends.push(samples);
     }
+
+    let stall = seen.narrowing(narrowed, started);
 
     // Open: the largest layer sends.
     assert!(
@@ -167,6 +186,14 @@ async fn rust_engine_follows_a_narrow_link() {
         ends[2][20..].iter().all(|sample| sample.aims[0].is_some()),
         "the largest layer comes back"
     );
+    // About a second when the estimate falls at once: what the link still
+    // holds of the largest layer, LiveKit's stream tracker seeing it stop,
+    // and a keyframe on the smaller one through the full link. More when
+    // the estimate falls late, or the link drops part of that keyframe.
+    assert!(
+        stall < Duration::from_millis(2500),
+        "the viewer waits {stall:?} for a smaller picture"
+    );
     let last = ends[2].last().unwrap();
     assert_eq!(
         last.seen.height, HEIGHT,
@@ -174,10 +201,22 @@ async fn rust_engine_follows_a_narrow_link() {
     );
 
     watching.abort();
+    aiming.abort();
     viewer.close().await;
     track.unpublish().await.expect("the camera is unpublished");
     filming.store(true, Ordering::Relaxed);
     sender.close().await;
+}
+
+/// The UDP ports bound in this network namespace.
+fn udp_ports() -> HashSet<u16> {
+    let table = std::fs::read_to_string("/proc/net/udp").expect("the UDP sockets");
+    table
+        .lines()
+        .skip(1)
+        .filter_map(|line| line.split_whitespace().nth(1)?.split(':').nth(1))
+        .filter_map(|port| u16::from_str_radix(port, 16).ok())
+        .collect()
 }
 
 /// What reached the viewer in a second.
@@ -188,11 +227,62 @@ struct Seen {
     height: u32,
 }
 
-/// What reaches the viewer: bytes, frames and the last picture's height.
+/// What reaches the viewer: bytes, frames and the last picture's height;
+/// and when each frame came, and each change in what the layers aim for.
 #[derive(Default)]
-struct Counts([AtomicU64; 3]);
+struct Counts([AtomicU64; 3], Mutex<Timeline>);
+
+#[derive(Default)]
+struct Timeline {
+    /// When, the picture's height, and whether it's a keyframe.
+    frames: Vec<(Instant, u32, bool)>,
+    aims: Vec<(Instant, Vec<Option<u32>>)>,
+}
 
 impl Counts {
+    /// Prints what happened in the 10 s after the link narrowed at `at`:
+    /// the layers' aims and the viewer's pauses and changes of size. Returns
+    /// the longest the viewer went without a picture.
+    fn narrowing(&self, at: Instant, started: Instant) -> Duration {
+        let timeline = self.1.lock().unwrap();
+        let since = |when: Instant| when.saturating_duration_since(started).as_secs_f32();
+        let window = at..at + Duration::from_secs(10);
+        let mut events: Vec<(Instant, String)> = timeline
+            .aims
+            .iter()
+            .filter(|(when, _)| window.contains(when))
+            .map(|(when, aims)| (*when, format!("layers aim for {aims:?}")))
+            .collect();
+        let mut longest = Duration::ZERO;
+        let mut last: Option<(Instant, u32)> = None;
+        for &(when, height, keyframe) in timeline.frames.iter().filter(|(when, ..)| *when >= at) {
+            if let Some((before, rows)) = last {
+                let gap = when - before;
+                if when < window.end || before < window.end {
+                    longest = longest.max(gap);
+                }
+                if window.contains(&when) && (gap > Duration::from_millis(150) || rows != height) {
+                    events.push((
+                        when,
+                        format!("viewer: {height} rows after {gap:?}, keyframe {keyframe}"),
+                    ));
+                }
+            }
+            last = Some((when, height));
+        }
+        events.sort_by_key(|(when, _)| *when);
+        println!("narrowed at {:.2} s:", since(at));
+        for (when, event) in events {
+            println!(
+                "  {:>6.2} s (+{:>4} ms): {event}",
+                since(when),
+                (when - at).as_millis()
+            );
+        }
+        println!("  longest without a picture: {longest:?}");
+        longest
+    }
+
     /// What came since the last time, and the height now.
     fn take(&self) -> Seen {
         let [bytes, frames, height] = &self.0;
@@ -242,6 +332,27 @@ async fn watch(
         if let Ok(Some(picture)) = decoder.decode(&frame.data) {
             height.store(u64::from(picture.i420().height), Ordering::Relaxed);
         }
+        let rows = height.load(Ordering::Relaxed) as u32;
+        let mut timeline = counts.1.lock().unwrap();
+        timeline.frames.push((Instant::now(), rows, frame.keyframe));
+    }
+}
+
+/// Notes each change in what the sender's layers aim for.
+async fn aims(source: Arc<Layered>, counts: Arc<Counts>) {
+    let mut last = Vec::new();
+    loop {
+        let aims = source.aims();
+        if aims != last {
+            counts
+                .1
+                .lock()
+                .unwrap()
+                .aims
+                .push((Instant::now(), aims.clone()));
+            last = aims;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
     }
 }
 

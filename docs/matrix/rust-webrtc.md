@@ -276,10 +276,10 @@ frames are dropped; unmuting asks every layer for a keyframe.
 
 What the encoder must do comes as `VideoRequest`s: `Keyframe { layer }`
 for a PLI or FIR on the layer's stream, and `Bitrates` with each layer's
-bitrate, or `None` to pause it, whenever which layers send or a bitrate
-changes by an eighth or more. A layer that starts again asks for a
-keyframe. A rejoin publishes the track again and asks every layer for a
-keyframe.
+bitrate, or `None` to pause it, whenever which layers send, a bitrate
+falls, or one rises by an eighth or more. A layer that starts again asks
+for a keyframe, and so does the largest still sending when one pauses. A
+rejoin publishes the track again and asks every layer for a keyframe.
 
 The bitrates come from what anyone watches and what the link carries. The
 publisher's peer runs str0m's bandwidth estimate, Google's congestion
@@ -289,20 +289,38 @@ server its feedback. The estimate is shared as libwebrtc's simulcast
 allocator does (`local_video/bitrates.rs`):
 
 1. 64 kbit/s is set aside for sound.
-2. Each track's layers that LiveKit's `SubscribedQualityUpdate` (dynacast)
-   says anyone watches take their least, a quarter of their ceiling,
-   smallest first. A one-layer track is watched whenever any quality is.
-3. A layer the rest can't start is paused, with every larger one, though
-   a track's smallest watched layer always sends. A paused layer starts
-   again only with a fifth more than its least to spare.
-4. What's left tops the sending layers up to their ceilings, smallest
+2. Each track's smallest layer that LiveKit's `SubscribedQualityUpdate`
+   (dynacast) says anyone watches is held its least, a quarter of its
+   ceiling: it always sends. A one-layer track is watched whenever any
+   quality is.
+3. Each track's watched layers, smallest first, are filled to their
+   target, three quarters of their ceiling, as libwebrtc's are. A larger
+   one sends only once those below it have their target and its own least
+   fits, and is paused, with every larger one, as soon as it doesn't. A
+   paused layer starts again only with a fifth more than its least to
+   spare. The largest sending takes what's left up to its target.
+4. Anything more tops the sending layers up to their ceilings, smallest
    first.
 
-Screen shares go before cameras. The estimate is told what every watched
+Screen shares go before cameras. When the estimate drops, the largest
+layer stops at once, and so do the resends of what it sent, which str0m
+would otherwise keep answering the server's NACKs with: LiveKit moves a
+viewer to a smaller layer only once its stream tracker sees the larger one
+stop (a 500 ms cycle without five packets) and a keyframe then comes on the
+smaller one, which it asks for, and anything still arriving of the larger
+layer holds the viewer on it. LiveKit ignores the deprecated
+`UpdateVideoLayers`, so stopping the layer is the signal. The estimate is told what every watched
 layer would send, so it probes for that. The estimate grows only with
 what's sent, so while a layer is paused the publisher pads its media, as
-str0m advises an SFU to, up to what would start that layer again, within
-the estimate.
+str0m advises an SFU to, up to what would start that layer again (every
+layer before it at its target), within the estimate.
+
+What a layer sent before the estimate fell waits in the narrowed link's
+own queue, not str0m's pacer, which holds a few frames, and reaches the
+server after the layer paused. The smaller layers then about fill what the
+link carries, so the keyframe LiveKit asks for waits behind that queue
+too, and a drop-tail queue may lose part of it: LiveKit asks again after
+twice the round trip, at most a second.
 
 ## Video: the interface to the hardware layer
 

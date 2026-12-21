@@ -110,6 +110,13 @@ pub(crate) enum Command {
         minimum: u64,
         desired: u64,
     },
+    /// Forget what a paused layer sent, so it isn't sent again for the
+    /// server's late NACKs: resends would keep the layer alive at the server
+    /// after it stopped, and its viewers on it.
+    DropResends {
+        mid: Mid,
+        rid: Option<Rid>,
+    },
     /// Ask the sender of a received video m-line for a keyframe.
     RequestKeyframe {
         mid: Mid,
@@ -509,6 +516,7 @@ impl Driver {
                 let (minimum, desired) = (Bitrate::bps(minimum), Bitrate::bps(desired));
                 self.rtc.bwe().set_bitrate(minimum, desired);
             }
+            Command::DropResends { mid, rid } => self.drop_resends(mid, rid),
             Command::RequestKeyframe { mid } => self.request_keyframe(mid),
         }
     }

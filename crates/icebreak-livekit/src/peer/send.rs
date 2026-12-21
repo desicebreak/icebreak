@@ -1,7 +1,7 @@
 //! The publisher's sending m-lines: offering them, and writing frames.
 
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use str0m::channel::{ChannelConfig, Reliability};
 use str0m::format::{Codec, PayloadParams};
@@ -119,6 +119,14 @@ impl Driver {
                 .write(pt, Instant::now(), time, data)
         {
             debug!(%mid, %error, "audio frame refused");
+        }
+    }
+
+    /// Empties the resend cache of the layer `rid` of `mid`: a new cache,
+    /// as str0m's default, replaces the one that held what it sent.
+    pub(super) fn drop_resends(&mut self, mid: Mid, rid: Option<Rid>) {
+        if let Some(stream) = self.rtc.direct_api().stream_tx_by_mid(mid, rid) {
+            stream.set_rtx_cache(1024, Duration::from_secs(3), Some(0.15));
         }
     }
 
