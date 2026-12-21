@@ -1,4 +1,4 @@
-//! Discord's own links, opened in Icebreak rather than the browser: a link
+//! A network's own links, opened in Icebreak rather than the browser: a link
 //! clicked in a message, and one a later start of Icebreak or the system
 //! handed over (`discord:` links the desktop registered, `--open-link`),
 //! which Rune brings to `hear_links`' hooks once `instance::claim_instance`
@@ -6,9 +6,10 @@
 
 use std::ffi::OsString;
 
-use crate::discord::{self, DiscordRoute};
 use icebreak_app_state::{Action, AppState, Navigation, OverlayAction, PlaceAction};
-use icebreak_core::application::discord_account::traits::DiscordLinks;
+use icebreak_core::application::discord_account::traits::OpenLinks;
+use icebreak_model::ids;
+use icebreak_protocol::backend::LinkTarget;
 use icebreak_text::links;
 use rune::{App, LaunchArgs, Tx};
 
@@ -26,11 +27,12 @@ pub fn hear_links(app: App<Window>) -> App<Window> {
         .on_reopen(Window::reopened)
 }
 
-/// A link Icebreak can open from outside: one of Discord's, written as one
-/// word, or the link a Windows notification's click opens (`notify`), as it
+/// A link Icebreak can open from outside: one of a network's, written as
+/// one word, or the link a Windows notification's click opens (`notify`), as it
 /// came. None for any other.
 pub fn link_to_open(link: &str) -> Option<String> {
-    discord::discord_link(link)
+    icebreak_core::chat::link(link)
+        .map(|linked| linked.written)
         .or_else(|| crate::notify::room_of_link(link).map(|_| link.to_owned()))
 }
 
@@ -82,38 +84,31 @@ impl Window {
     }
 }
 
-/// What one of Discord's own links does here; none for a link the core
+/// What one of a network's own links does here; none for a link the core
 /// can't open now, which goes to the browser instead.
-pub fn discord_action(state: &AppState, link: &str) -> Option<Action> {
-    let route = discord::discord_route(links::masked(link).unwrap_or(link))
-        .filter(|route| state.opens_discord_route(route))?;
-    Some(match route {
-        DiscordRoute::Invite { code } => Action::Place(PlaceAction::OpenInviteLink(code)),
-        DiscordRoute::DirectMessages => {
+pub fn link_action(state: &AppState, link: &str) -> Option<Action> {
+    let target = icebreak_core::chat::link(links::masked(link).unwrap_or(link))?.target;
+    if !state.opens_link(&target) {
+        return None;
+    }
+    Some(match target {
+        LinkTarget::Invite(code) => Action::Place(PlaceAction::OpenInviteLink(code)),
+        LinkTarget::DirectMessages => {
             Action::Overlay(OverlayAction::Navigate(Navigation::DirectMessages))
         }
-        DiscordRoute::Server { guild } => Action::Overlay(OverlayAction::Navigate(
-            Navigation::Server(discord::server_id(&guild)),
-        )),
-        DiscordRoute::Channel { guild, channel } => {
-            Action::Open(discord::room_id(&guild, &channel))
-        }
-        DiscordRoute::Message {
-            guild,
-            channel,
-            message,
-        } => Action::JumpInRoom {
-            room: discord::room_id(&guild, &channel),
-            item: format!("d:{message}"),
-        },
-        DiscordRoute::User { user } => Action::ShowProfile { user, large: false },
-        DiscordRoute::Authorize { query } => Action::Place(PlaceAction::OpenOAuthLink(query)),
-        DiscordRoute::Gift { code } => Action::Place(PlaceAction::OpenGiftLink(code)),
-        DiscordRoute::Event { guild, event } => {
-            Action::Place(PlaceAction::OpenEventLink { guild, event })
-        }
-        // Plugins aren't in the Rune window yet.
-        DiscordRoute::PluginSignIn { .. } => return None,
+        LinkTarget::Server(id) => Action::Overlay(OverlayAction::Navigate(Navigation::Server(id))),
+        LinkTarget::Room { id, item: None } => Action::Open(id),
+        LinkTarget::Room {
+            id,
+            item: Some(item),
+        } => Action::JumpInRoom { room: id, item },
+        LinkTarget::Profile(user) => Action::ShowProfile { user, large: false },
+        LinkTarget::OAuth(query) => Action::Place(PlaceAction::OpenOAuthLink(query)),
+        LinkTarget::Gift(code) => Action::Place(PlaceAction::OpenGiftLink(code)),
+        LinkTarget::Event { server, event } => Action::Place(PlaceAction::OpenEventLink {
+            guild: ids::split_server(&server).unwrap_or(&server).to_owned(),
+            event,
+        }),
     })
 }
 
@@ -128,7 +123,7 @@ mod tests {
     #[test]
     fn a_link_the_core_cannot_open_goes_to_the_browser() {
         let state = AppState::default();
-        assert!(discord_action(&state, "https://example.com/").is_none());
+        assert!(link_action(&state, "https://example.com/").is_none());
     }
 
     #[test]

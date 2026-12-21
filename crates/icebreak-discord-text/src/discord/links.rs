@@ -1,16 +1,4 @@
-use super::*;
 use icebreak_model::chat::{CustomEmoji, EMOJI_PICTURE_SIZE};
-
-/// The Discord route a link names, when Icebreak can open it itself.
-pub fn discord_route(link: &str) -> Option<DiscordRoute> {
-    icebreak_discord_proto::link::parse(link)
-}
-
-/// A link Icebreak can open itself, written as one word, as
-/// [`icebreak_discord_proto::link::parse_written`] writes it.
-pub fn discord_link(link: &str) -> Option<String> {
-    icebreak_discord_proto::link::parse_written(link).map(|(_, link)| link)
-}
 
 /// How many coded links Discord's client takes from one message.
 pub(super) const CODED_LINKS: usize = 10;
@@ -67,7 +55,7 @@ pub fn invite_codes(body: &str) -> Vec<String> {
             } else {
                 link.to_owned()
             };
-            if let Some((DiscordRoute::Invite { code }, _)) =
+            if let Some((icebreak_discord_proto::link::Route::Invite { code }, _)) =
                 icebreak_discord_proto::link::parse_written(&link)
                 && !codes.contains(&code)
             {

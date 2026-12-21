@@ -22,10 +22,12 @@ use crate::{
 };
 
 mod calls;
+mod link;
 mod settings;
 mod sign_in;
 
 pub use calls::{CallContext, CallOffer, CallProvider, CallRegistry, LocalBoxFuture, VoiceHandle};
+pub use link::{LinkTarget, Linked};
 pub use settings::{SettingKind, SettingSpec, SettingValue};
 pub use sign_in::{
     FieldKind, IN_FILE, QR, SignInAnswers, SignInField, SignInFlow, SignInProgress, SignInStep,
@@ -51,6 +53,17 @@ pub trait Network: Send + Sync + 'static {
     fn apply(&self, key: &str, value: &SettingValue) -> Result<(), String> {
         let _ = (key, value);
         Ok(())
+    }
+    /// The URL schemes the desktop hands to Icebreak for this network's
+    /// links, without the colon.
+    fn schemes(&self) -> &'static [&'static str] {
+        &[]
+    }
+    /// What one of this network's links names, when Icebreak can open it
+    /// itself; none for any other, which the browser opens.
+    fn link(&self, link: &str) -> Option<Linked> {
+        let _ = link;
+        None
     }
     /// Starts a session for the saved account or the one signing in, on
     /// `context.runtime`. It runs until its commands end or it signs out.

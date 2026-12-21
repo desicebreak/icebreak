@@ -270,7 +270,7 @@ impl WindowDesktop for Window {
             self.heard(Heard::Opened(room));
             return;
         }
-        match icebreak_rune_kit::links::discord_action(self.client.state(), &link) {
+        match icebreak_rune_kit::links::link_action(self.client.state(), &link) {
             Some(action) => self.dispatch(action),
             None => tracing::warn!("a later start handed Icebreak a link it can't open"),
         }

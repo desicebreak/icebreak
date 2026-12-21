@@ -24,6 +24,44 @@ pub type Networks = Arc<[Arc<dyn Network>]>;
 
 static REGISTERED: OnceLock<Networks> = OnceLock::new();
 
+/// What one of the registered networks' links names, when Icebreak can open
+/// it itself; the first network that knows the link answers. Links are read
+/// as Icebreak starts, before the application exists, so this asks the
+/// networks and not the application's table.
+pub fn link(link: &str) -> Option<icebreak_protocol::backend::Linked> {
+    let registered = registered();
+    if let Some(found) = registered.iter().find_map(|network| network.link(link)) {
+        return Some(found);
+    }
+    // Tests register none, and ask as Discord's build does.
+    #[cfg(feature = "discord")]
+    if registered.is_empty() {
+        return icebreak_discord_text::network::DiscordNetwork.link(link);
+    }
+    None
+}
+
+/// The URL schemes the desktop hands to Icebreak for the registered
+/// networks' links, without the colon, made once and kept for the
+/// program's life. Icebreak's own scheme is no network's.
+pub fn link_schemes() -> &'static [&'static str] {
+    static ALL: OnceLock<&'static [&'static str]> = OnceLock::new();
+    ALL.get_or_init(|| {
+        let registered = registered();
+        #[allow(unused_mut, reason = "a build without Discord has none to add")]
+        let mut all: Vec<&'static str> = registered
+            .iter()
+            .flat_map(|network| network.schemes().iter().copied())
+            .collect();
+        // Tests register none, and ask as Discord's build does.
+        #[cfg(feature = "discord")]
+        if registered.is_empty() {
+            all.extend(icebreak_discord_text::network::DiscordNetwork.schemes());
+        }
+        Box::leak(all.into_boxed_slice())
+    })
+}
+
 /// Registers the networks this program carries, once, as it starts.
 pub fn register(networks: Networks) {
     let _ = REGISTERED.set(networks);

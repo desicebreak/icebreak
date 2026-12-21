@@ -14,9 +14,13 @@ use rune::{AppHandle, UrlSchemeRestore, UrlSchemeRestoreToken};
 
 use icebreak_rune_kit::window::Window;
 
-/// What the switch claims: Discord's links, and Icebreak's own, which
+/// What the switch claims: the networks' links, and Icebreak's own, which
 /// another app may have been chosen for.
-pub const SCHEMES: [&str; 2] = ["discord", "icebreak"];
+pub fn schemes() -> Vec<&'static str> {
+    let mut all = icebreak_core::chat::link_schemes().to_vec();
+    all.push("icebreak");
+    all
+}
 
 /// In the data folder: each claimed scheme, a space and what Rune keeps to
 /// give its previous handler back.
@@ -68,7 +72,7 @@ impl WindowDesktopScheme for Window {
 /// Whether this app is the default for `discord:`, none where it can't be.
 async fn current(handle: &AppHandle<Window>) -> Option<bool> {
     let status = handle
-        .url_scheme_status(SCHEMES[0])
+        .url_scheme_status(schemes()[0])
         .await
         .inspect_err(|error| tracing::debug!(%error, "could not read Discord's link handler"))
         .ok()?;
@@ -81,7 +85,7 @@ async fn current(handle: &AppHandle<Window>) -> Option<bool> {
 /// of the one it takes it from; a scheme claimed before keeps its first.
 async fn claim(handle: &AppHandle<Window>, root: &Path) {
     let mut kept = read_kept(root);
-    for scheme in SCHEMES {
+    for scheme in schemes() {
         let ours = handle
             .url_scheme_status(scheme)
             .await
@@ -106,7 +110,7 @@ async fn claim(handle: &AppHandle<Window>, root: &Path) {
 /// claim with nothing kept (one an older build made) is only taken off.
 async fn give_back(handle: &AppHandle<Window>, root: &Path) {
     let kept = read_kept(root);
-    for scheme in SCHEMES {
+    for scheme in schemes() {
         let token = kept
             .iter()
             .find(|(kept, _)| kept == scheme)
@@ -187,6 +191,11 @@ mod tests {
         let text = kept_text(&[("discord".to_owned(), token.clone())]);
         assert_eq!(parse_kept(&text), [("discord".to_owned(), token)]);
         assert!(parse_kept("discord not-a-token\n\nnonsense").is_empty());
+    }
+
+    #[test]
+    fn the_switch_claims_each_networks_schemes_and_icebreaks_own() {
+        assert_eq!(schemes(), ["discord", "icebreak"]);
     }
 
     #[test]

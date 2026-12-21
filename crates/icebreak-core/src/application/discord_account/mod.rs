@@ -11,7 +11,7 @@ pub mod traits {
     pub use super::friends::DiscordFriends;
     pub use super::linking::DiscordLinking;
     #[cfg(feature = "discord")]
-    pub use super::links::DiscordLinks;
+    pub use super::links::OpenLinks;
     #[cfg(feature = "discord")]
     pub use super::view::DiscordViews;
 }

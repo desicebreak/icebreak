@@ -132,7 +132,7 @@ pub fn follow(w: &mut Window, id: &str) {
             mention::Target::User(user) => w.dispatch(Action::ShowProfile { user, large: false }),
             _ => {}
         }
-    } else if let Some(action) = crate::links::discord_action(w.client.state(), id) {
+    } else if let Some(action) = crate::links::link_action(w.client.state(), id) {
         w.dispatch(action);
     } else if links::masked(id).is_some() || links::openable(id) {
         // Kept as the link says it, so the question can warn about its text.

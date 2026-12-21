@@ -494,7 +494,10 @@ A network is a `Network` (`crates/icebreak-protocol/src/backend.rs`): what it
 is (`info`), the accounts saved on the device (`saved`), and a session it
 `start`s on the backend's runtime, with how to add an account (`sign_in`) and
 what the person can set for it (`settings`, as data, which `apply` takes as
-Icebreak starts and as it changes). Discord's is `DiscordNetwork` in
+Icebreak starts and as it changes), the URL schemes the desktop hands it
+(`schemes`) and what one of its links names (`link`, a `LinkTarget` such as a
+room with an item, a server, an invite or a profile), which the window opens
+without knowing the network. Discord's is `DiscordNetwork` in
 `icebreak-discord-text` (`network/`), Matrix's `MatrixNetwork` in
 `icebreak-matrix` (`chat/network.rs`). The root and `icebreak-mobile` register
 the networks their features carry, once, as they start

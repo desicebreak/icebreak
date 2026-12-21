@@ -53,9 +53,7 @@ pub use icebreak_discord_proto::threads::{
 use icebreak_discord_proto::threads::{one_line, read_item};
 pub use index::{Index, index, presence, server_tag};
 use index::{in_voice, voice_person, voice_started};
-pub use links::{
-    discord_link, discord_route, emoji_markup, emoji_picture, invite_codes, status_parts,
-};
+pub use links::{emoji_markup, emoji_picture, invite_codes, status_parts};
 use permissions::allowed;
 pub(crate) use pictures::{Pictures, read_kept};
 use rooms::{dm_room, server_rooms};
@@ -131,9 +129,6 @@ const PICTURE_TRIES: u32 = 6;
 /// How long downloads wait after a failure, doubling with each one after.
 const FIRST_WAIT: Duration = Duration::from_secs(10);
 const LAST_WAIT: Duration = Duration::from_secs(5 * 60);
-
-/// A place in Discord named by one of Discord's own links.
-pub use icebreak_discord_proto::link::Route as DiscordRoute;
 
 #[cfg(test)]
 mod tests;

@@ -346,8 +346,9 @@ Icebreak is back, rather than showing an error.
   look-alike stays an ordinary web link. Discord pages Icebreak has no screen for, such
   as the shop and server templates, still open in the browser, as does a
   link Icebreak can't show: to a server the account isn't in, or any while
-  Discord is offline (`opens_discord_route`, core's
-  `discord_account/links.rs`).
+  Discord is offline (`opens_link`, core's
+  `discord_account/links.rs`, on the `LinkTarget` that `DiscordNetwork::link`
+  reads from the link, `network/links.rs`).
 - An authorization link (`/oauth2/authorize`) shows what the application
   asks for, in the words of Discord's page, and authorizes it only on the
   click, in the server picked (`link.rs`, `oauth.rs`). A red line warns of
