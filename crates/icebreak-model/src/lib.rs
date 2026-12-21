@@ -26,6 +26,7 @@ pub mod network;
 pub mod permission;
 pub mod picture;
 pub mod voice;
+pub mod voice_link;
 pub mod voice_roster;
 
 // libwebrtc's archive, where libyuv is, for the tests of the converter.
