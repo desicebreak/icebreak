@@ -205,6 +205,17 @@ pub(super) fn next_frame(due: &mut Instant, fps: u32, stop: &AtomicBool) -> bool
     !stop.load(Ordering::Relaxed)
 }
 
+/// The test pattern's red, green and blue at (`x`, `y`) in picture `frame`
+/// of a pattern `size` large: eight bars that move left, darker below.
+pub(super) fn bars(x: u32, y: u32, frame: u64, (width, height): (u32, u32)) -> [u8; 3] {
+    let shift = (frame * 4) as u32;
+    let bar = ((x + shift) * 8 / width) % 8;
+    let level = 255 - (y * 128 / height) as u8;
+    let on = |bit: u32| if bar & bit != 0 { level } else { 32 };
+    [on(4), on(2), on(1)]
+}
+
+/// The test pattern, encoded on the CPU: where no GPU encodes a share.
 pub(super) fn test_pattern(
     mut sink: Sink,
     stop: &AtomicBool,
@@ -217,13 +228,10 @@ pub(super) fn test_pattern(
     let mut rgba = vec![0; (width * height * 4) as usize];
     let mut picture = I420Buffer::new(width, height);
     while next_frame(&mut due, sink.fps, stop) {
-        let shift = (frame * 4) as u32;
         for (index, pixel) in rgba.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let (x, y) = (index as u32 % width, index as u32 / width);
-            let bar = ((x + shift) * 8 / width) % 8;
-            let level = 255 - (y * 128 / height) as u8;
-            let on = |bit: u32| if bar & bit != 0 { level } else { 32 };
-            pixel.copy_from_slice(&[on(4), on(2), on(1), 255]);
+            let [red, green, blue] = bars(x, y, frame, (width, height));
+            *pixel = [red, green, blue, 255];
         }
         let (y_stride, u_stride, v_stride) = picture.strides();
         let (y, u, v) = picture.data_mut();

@@ -1,5 +1,9 @@
 use super::*;
 
+/// The test pattern, on a GPU where one encodes and on the CPU where none
+/// does, is sent smaller or larger as the stream's quality says. On the
+/// CPU the window previews it at that size too; on a GPU it previews once
+/// there's a stream to encode for, which this has none of.
 #[test]
 fn live_stream_quality_changes_the_size_of_a_running_test_pattern() {
     let frames = Frames::create(PREVIEW_WIDTH, PREVIEW_HEIGHT).unwrap();
@@ -27,8 +31,14 @@ fn live_stream_quality_changes_the_size_of_a_running_test_pattern() {
         });
     });
     assert_eq!(reports.recv().unwrap(), Report::Ready);
+    // What a GPU share found to encode with, where one does.
+    let mut first = reports.recv().unwrap();
+    let on_gpu = matches!(first, Report::Engines(_));
+    if on_gpu {
+        first = reports.recv().unwrap();
+    }
     assert_eq!(
-        reports.recv().unwrap(),
+        first,
         Report::Sharing {
             width: 320,
             height: 180
@@ -54,19 +64,22 @@ fn live_stream_quality_changes_the_size_of_a_running_test_pattern() {
         }
     );
     let deadline = Instant::now() + Duration::from_secs(5);
-    let size = loop {
-        if let Some(size) = frames.take(|width, height, pixels| (width, height, pixels.len()))
-            && size.0 == 640
-        {
-            break size;
-        }
+    // On the CPU only; see above.
+    let previewed = || {
+        frames
+            .take(|width, height, pixels| (width, height, pixels.len()))
+            .filter(|size| size.0 == 640)
+    };
+    while !on_gpu && previewed().is_none_or(|size| size != (640, 360, 640 * 360 * 4)) {
         assert!(Instant::now() < deadline, "no resized frame arrived");
         std::thread::sleep(Duration::from_millis(5));
-    };
-    assert_eq!(size, (640, 360, 640 * 360 * 4));
+    }
     writeln!(feed, "stop").unwrap();
     serving.join().unwrap();
-    assert_eq!(reports.recv().unwrap(), Report::Ended { error: None });
+    let ended = reports
+        .iter()
+        .find(|report| matches!(report, Report::Ended { .. }));
+    assert_eq!(ended, Some(Report::Ended { error: None }));
 }
 
 #[test]
@@ -279,10 +292,8 @@ fn glances_at_the_listed_screens() {
 
 /// Lists what there is to share, shares the first screen and the first
 /// window for a moment each, then switches from the screen to the window.
-/// Under Xvfb, as above, it needs a window with a title, and the
-/// `WM_STATE` and `_NET_WM_WINDOW_TYPE` a window manager would give it:
-/// without them libwebrtc's X11 capturer lists no window, or asks for a
-/// property X doesn't know and Xlib ends the process.
+/// Under Xvfb, as above, it needs a window with a title that a window
+/// manager lists (`_NET_CLIENT_LIST`), and a GPU that encodes a share.
 #[test]
 #[ignore = "needs a desktop where Icebreak lists what to share"]
 fn shares_a_listed_screen_and_window() {
@@ -324,34 +335,12 @@ fn shares_a_listed_screen_and_window() {
             });
         });
         assert_eq!(reports.recv().unwrap(), Report::Ready);
-        let sharing = reports.recv_timeout(Duration::from_secs(10)).unwrap();
+        let sharing = reports
+            .iter()
+            .find(|report| !matches!(report, Report::Engines(_)))
+            .unwrap();
         eprintln!("{source:?}: {sharing:?}");
         assert!(matches!(sharing, Report::Sharing { .. }), "{sharing:?}");
-        // How much of the last picture isn't black, a second and a half
-        // in: what's shared may still be drawing at first.
-        let deadline = Instant::now() + Duration::from_millis(1500);
-        let mut last = None;
-        while Instant::now() < deadline {
-            let taken = frames.take(|width, height, pixels| {
-                let lit = pixels
-                    .as_chunks::<4>()
-                    .0
-                    .iter()
-                    .filter(|pixel| pixel[..3] != [0; 3]);
-                (
-                    width,
-                    height,
-                    lit.count() as f32 / (pixels.len() / 4).max(1) as f32,
-                )
-            });
-            last = taken.or(last);
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        let (width, height, lit) = last.expect("no frame arrived");
-        eprintln!(
-            "{source:?}: {width}x{height}, {:.0}% of it isn't black",
-            lit * 100.0
-        );
         writeln!(feed, "stop").unwrap();
         serving.join().unwrap();
         // The size may change as capture settles.
@@ -387,7 +376,10 @@ fn shares_a_listed_screen_and_window() {
         });
     });
     assert_eq!(reports.recv().unwrap(), Report::Ready);
-    let shared = reports.recv_timeout(Duration::from_secs(10)).unwrap();
+    let shared = reports
+        .iter()
+        .find(|report| !matches!(report, Report::Engines(_)))
+        .unwrap();
     let switch = Control::Switch(window.clone());
     writeln!(feed, "{}", serde_json::to_string(&switch).unwrap()).unwrap();
     // The screen's size may still settle first.
@@ -422,14 +414,16 @@ fn shares_a_listed_screen_and_window() {
     let mut reports = Vec::new();
     let input = format!("{}\n", serde_json::to_string(&gone).unwrap());
     serve(Box::new(std::io::Cursor::new(input)), &mut |report| {
-        reports.push(report);
+        if !matches!(report, Report::Engines(_)) {
+            reports.push(report);
+        }
     });
     assert_eq!(
         reports,
         [
             Report::Ready,
             Report::Ended {
-                error: Some("That screen or window is gone.".into())
+                error: Some("That window is gone.".into())
             }
         ]
     );

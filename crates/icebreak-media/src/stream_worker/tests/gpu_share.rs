@@ -17,7 +17,7 @@ use icebreak_media_hw::{
 use std::sync::mpsc as channel_sender;
 
 use super::*;
-use crate::stream_worker::gpu_share::{Casting, GpuShare};
+use crate::stream_worker::gpu_share::{Capture, Casting, GpuShare};
 
 /// A share's sink with nothing to send to yet, its preview in the frames
 /// file at `frames`.
@@ -85,9 +85,9 @@ fn shares_the_test_screen_on_the_gpu_and_previews_it() {
                 camera: None,
             };
             let casting = Casting {
-                capture: Stream::connect(None, producer.node, offer.clone()).unwrap(),
+                capture: Capture::PipeWire(Stream::connect(None, producer.node, offer).unwrap()),
                 _portal: None,
-                offer,
+                what: "screen",
                 title: None,
             };
             let (sink, _controls) = sink(&path);
@@ -206,4 +206,65 @@ fn a_cpu_share_switched_to_a_camera_goes_on_on_the_gpu() {
     serving.join().unwrap();
     let ended = reports.iter().last();
     assert_eq!(ended, Some(Report::Ended { error: None }));
+}
+
+/// An X11 screen, outside Wayland, shares on the GPU from the pictures
+/// MIT-SHM gives: the share reports the screen's size, and the window
+/// that previews it a picture. Passes without testing where there's no
+/// Xvfb or no GPU encodes a share.
+#[test]
+fn shares_an_x11_screen_on_the_gpu() {
+    use icebreak_media_hw::linux::x11::{
+        Target, X11Capture, screens,
+        test_server::{Xvfb, show_window},
+    };
+    let _limit = TimeLimit::new("shares_an_x11_screen_on_the_gpu", Duration::from_secs(30));
+    let Some(xvfb) = Xvfb::start() else {
+        eprintln!("no Xvfb: an X11 share not tested");
+        return;
+    };
+    let engines = icebreak_media_hw::linux::share::engines(None, &[]);
+    if engines.is_empty() {
+        eprintln!("no GPU encodes a share: an X11 share not tested");
+        return;
+    }
+    let display = Some(xvfb.display.as_str());
+    let _shown = show_window(&xvfb.display, "Shared");
+    let screen = screens(display).unwrap()[0].id;
+    let frames = Frames::create(PREVIEW_WIDTH, PREVIEW_HEIGHT).unwrap();
+    let stop = Arc::new(AtomicBool::new(false));
+    let (reports, reported) = channel_sender::channel();
+    let casting = Casting {
+        capture: Capture::X11(Box::new(
+            X11Capture::open(display, Target::Screen(screen), true).unwrap(),
+        )),
+        _portal: None,
+        what: "screen",
+        title: Some("Entire screen".into()),
+    };
+    let sharing = std::thread::spawn({
+        let (stop, path) = (stop.clone(), frames.path().unwrap());
+        move || {
+            let (sink, _controls) = sink(&path);
+            GpuShare::new(engines, sink, None).run(casting, true, &stop, &mut |report| {
+                let _ = reports.send(report);
+            })
+        }
+    });
+    let wait = Duration::from_secs(5);
+    let size = |width, height| {
+        [
+            Report::Sharing { width, height },
+            Report::SourceSize { width, height },
+        ]
+    };
+    let [sharing_size, source_size] = size(320, 240);
+    assert_eq!(reported.recv_timeout(wait).unwrap(), sharing_size);
+    assert_eq!(reported.recv_timeout(wait).unwrap(), source_size);
+    assert_eq!(
+        reported.recv_timeout(wait).unwrap(),
+        Report::SourceTitle("Entire screen".into())
+    );
+    stop.store(true, Ordering::Relaxed);
+    sharing.join().unwrap().unwrap();
 }

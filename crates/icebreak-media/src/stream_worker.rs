@@ -60,7 +60,7 @@ mod worker;
 use capture::{Captured, capture_screen, glance, i420};
 use serve::HOST;
 pub use serve::{Host, run, set_host};
-use sink::{REST_AFTER, Sink, Sound, is_black, retry_first_picture};
+use sink::{REST_AFTER, Sink, Sound, retry_first_picture};
 use types::picked;
 pub use types::{
     Control, Engines, GpuTarget, Job, Report, Shareable, Source, pick, portal_picks, shareable,
@@ -68,8 +68,9 @@ pub use types::{
 use watch::{Shows, next_frame, test_pattern, watch};
 pub use worker::{Worker, set_enhanced_preview, set_hardware_encoding, set_hide_cursor};
 
+#[cfg_attr(target_os = "linux", path = "stream_worker/x11_capture.rs")]
 #[cfg_attr(
-    not(any(target_os = "android", target_os = "ios")),
+    not(any(target_os = "linux", target_os = "android", target_os = "ios")),
     path = "stream_worker/desktop_capture.rs"
 )]
 #[cfg_attr(

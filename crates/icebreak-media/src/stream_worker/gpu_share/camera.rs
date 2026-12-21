@@ -1,29 +1,9 @@
-//! Going live with a camera on Linux: its PipeWire node takes the portal's
-//! place, its pictures come in shared memory, and each is uploaded once to
-//! the GPU that encodes it. The window's preview and Discord's are read
-//! back from that upload, scaled on the GPU.
+//! Going live from shared memory on Linux: a camera's PipeWire node, an X11
+//! server or the test pattern gives each picture there, and it's uploaded
+//! once to the GPU that encodes it. The window's preview and Discord's are
+//! read back from that upload, scaled on the GPU.
 
 use super::*;
-
-/// Shares the camera `id`, encoding it with the first of `engines` that
-/// opens, on `vulkan`'s instance where it's Vulkan Video.
-pub(in crate::stream_worker) fn share(
-    id: &str,
-    gpu: Option<&GpuTarget>,
-    engines: Vec<Engine>,
-    vulkan: Option<vulkan::Keep>,
-    sink: Sink,
-    stop: &AtomicBool,
-    report: &mut dyn FnMut(Report),
-) -> Result<()> {
-    let order: Vec<String> = engines.iter().map(Engine::label).collect();
-    tracing::info!(?order, "encoders for the camera");
-    let casting = Casting::camera(id, &sink)?;
-    let preview = gpu.and_then(|gpu| Some((FrameSender::from_env()?, gpu.importable.clone())));
-    let mut share = GpuShare::new(engines, sink, preview);
-    share.vulkan = vulkan;
-    share.run(casting, false, stop, report)
-}
 
 impl Casting {
     /// The camera `id`, filming at most the share's size and rate.
@@ -31,9 +11,9 @@ impl Casting {
         let size = (sink.bounds.0, sink.bounds.1, sink.fps);
         let (capture, name) = crate::camera::pipewire::connect(id, size)?;
         Ok(Self {
-            capture,
+            capture: Capture::PipeWire(capture),
             _portal: None,
-            offer: crate::camera::pipewire::offer(size),
+            what: "camera",
             title: Some(name),
         })
     }

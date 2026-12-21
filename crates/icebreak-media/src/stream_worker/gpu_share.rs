@@ -1,9 +1,12 @@
-//! Sharing a screen on Linux on the GPU: the screen cast portal picks it,
-//! PipeWire hands its pictures over as DMA-BUFs, and Vulkan Video or VA-API
-//! converts, scales and encodes them, on the GPU the window draws on where
-//! it can (see [`share::engines`]). The window previews the same buffers,
-//! and Discord's preview is the one picture read back, every five minutes.
-//! Nothing encodes on the CPU. See docs/client/video.md.
+//! Sharing on Linux on the GPU. What's shared comes as DMA-BUFs from
+//! PipeWire, the screen cast portal's pick, or in shared memory: from a
+//! camera's PipeWire node, an X11 server outside Wayland, or the test
+//! pattern, copied to the GPU once. Vulkan Video or VA-API converts, scales
+//! and encodes the pictures, on the GPU the window draws on where it can
+//! (see [`share::engines`]). The window previews the same buffers, and
+//! Discord's preview is the one picture read back, every five minutes.
+//! Nothing encodes on the CPU, but the test pattern where no GPU encodes.
+//! See docs/client/video.md.
 
 use icebreak_media_hw::{
     GpuFrame, HwEncoder, VideoCodec,
@@ -20,7 +23,8 @@ use icebreak_model::voice::NO_HARDWARE_ENCODING;
 use super::{sink::Video, *};
 
 mod camera;
-use camera::share as share_camera;
+mod casting;
+pub(super) use casting::{Capture, Casting};
 
 /// The longest a still screen goes without a frame sent: PipeWire sends
 /// none while nothing on it changes.
@@ -52,18 +56,18 @@ pub(super) fn engines(gpu: Option<&GpuTarget>) -> Result<Vec<Engine>> {
     Ok(engines)
 }
 
-/// Whether a GPU share takes `source`: a screen the portal picks, or a
-/// camera's PipeWire node. The rest is captured on the CPU.
+/// Whether a GPU share takes `source`: all but the test pattern camera,
+/// which films on the CPU.
 pub(super) fn takes(source: &Source) -> bool {
     match source {
-        Source::Screen => portal_picks(),
         Source::Camera(id) => id != crate::camera::TEST_PATTERN,
-        _ => false,
+        _ => true,
     }
 }
 
 /// Shares `source`, which [`takes`] says a GPU share takes, with the
-/// engines the window found before, or those found now.
+/// engines the window found before, or those found now, encoding it with
+/// the first that opens, on `vulkan`'s instance where it's Vulkan Video.
 pub(super) fn start(
     source: Source,
     found_before: Option<Vec<Engine>>,
@@ -76,15 +80,23 @@ pub(super) fn start(
     // One Vulkan instance for the probes and the encoder.
     let vulkan = vulkan::keep();
     let engines = found(found_before, gpu, report)?;
-    match source {
-        Source::Camera(id) => share_camera(&id, gpu, engines, vulkan, sink, stop, report),
-        _ => share(gpu, engines, vulkan, sink, hide_cursor, stop, report),
-    }
+    let order: Vec<String> = engines.iter().map(Engine::label).collect();
+    tracing::info!(?order, ?source, "encoders for the share");
+    let cursor = !hide_cursor;
+    let casting = match &source {
+        Source::Camera(id) => Casting::camera(id, &sink)?,
+        Source::Screen if portal_picks() => portal(&engines, cursor)?,
+        source => Casting::open(source, cursor)?,
+    };
+    let preview = gpu.and_then(|gpu| Some((FrameSender::from_env()?, gpu.importable.clone())));
+    let mut share = GpuShare::new(engines, sink, preview);
+    share.vulkan = vulkan;
+    share.run(casting, cursor, stop, report)
 }
 
 /// The engines the window found before, or found now and reported, so the
 /// next share starts without asking the GPUs again.
-fn found(
+pub(super) fn found(
     found: Option<Vec<Engine>>,
     gpu: Option<&GpuTarget>,
     report: &mut dyn FnMut(Report),
@@ -97,69 +109,30 @@ fn found(
     Ok(found)
 }
 
-/// Shares the screen or window the portal's dialog picks, encoding it with
-/// the first of `engines` that opens, on `vulkan`'s instance where it's
-/// Vulkan Video.
-fn share(
-    gpu: Option<&GpuTarget>,
-    engines: Vec<Engine>,
-    vulkan: Option<vulkan::Keep>,
-    sink: Sink,
-    hide_cursor: bool,
-    stop: &AtomicBool,
-    report: &mut dyn FnMut(Report),
-) -> Result<()> {
-    let order: Vec<String> = engines.iter().map(Engine::label).collect();
-    tracing::info!(?order, "encoders for the share");
+/// The screen or window the portal's dialog picks, in buffers `engines`
+/// import.
+fn portal(engines: &[Engine], cursor: bool) -> Result<Casting> {
     crate::pipewire::ready();
     let offer = Offer {
-        formats: share::offer(&engines),
+        formats: share::offer(engines),
         camera: None,
     };
-    let casting = match std::env::var(SHARE_NODE)
+    match std::env::var(SHARE_NODE)
         .ok()
         .and_then(|node| node.parse().ok())
     {
-        Some(node) => Casting {
-            capture: Stream::connect(None, node, offer.clone())?,
+        Some(node) => Ok(Casting {
+            capture: Capture::PipeWire(Stream::connect(None, node, offer)?),
             _portal: None,
-            offer,
+            what: "screen",
             title: None,
-        },
+        }),
         None => {
-            let picked = Portal::pick(!hide_cursor).context(
+            let picked = Portal::pick(cursor).context(
                 "Screen sharing was cancelled, or this desktop has no screen sharing dialog.",
             )?;
-            Casting::connect(picked, offer)?
+            Casting::connect(picked, offer)
         }
-    };
-    let preview = gpu.and_then(|gpu| Some((FrameSender::from_env()?, gpu.importable.clone())));
-    let mut share = GpuShare::new(engines, sink, preview);
-    share.vulkan = vulkan;
-    share.run(casting, !hide_cursor, stop, report)
-}
-
-/// A screen or window being captured, and the portal session that keeps
-/// it shared, which tests do without.
-pub(super) struct Casting {
-    pub(super) capture: Stream,
-    /// Kept until what's cast is replaced or the share ends, which ends
-    /// the session.
-    pub(super) _portal: Option<Portal>,
-    pub(super) offer: Offer,
-    /// What the window calls it, where the capture says: a camera's name.
-    pub(super) title: Option<String>,
-}
-
-impl Casting {
-    fn connect((portal, picked): (Portal, Picked), offer: Offer) -> Result<Self> {
-        let capture = Stream::connect(Some(picked.remote), picked.node, offer.clone())?;
-        Ok(Self {
-            capture,
-            _portal: Some(portal),
-            offer,
-            title: None,
-        })
     }
 }
 
@@ -229,13 +202,16 @@ impl GpuShare {
             }
             let mut next = None;
             match switch {
-                Some(Source::Screen) if switching.is_none() => {
-                    let (picked, picking) = channel::channel();
-                    std::thread::spawn(move || picked.send(Portal::pick(cursor)));
-                    switching = Some(picking);
+                Some(Source::Screen) if portal_picks() => {
+                    if switching.is_none() {
+                        let (picked, picking) = channel::channel();
+                        std::thread::spawn(move || picked.send(Portal::pick(cursor)));
+                        switching = Some(picking);
+                    }
                 }
                 Some(Source::Camera(id)) => next = Some(Casting::camera(&id, &self.sink)),
-                _ => {}
+                Some(source) => next = Some(Casting::open(&source, cursor)),
+                None => {}
             }
             match switching.as_ref().map(channel::Receiver::try_recv) {
                 Some(Ok(Ok(picked))) => {
@@ -272,7 +248,7 @@ impl GpuShare {
                 ),
                 None => {}
             }
-            let capture = &casting.capture;
+            let capture = &mut casting.capture;
             for id in capture.take_removed() {
                 if let Some((encoder, _, _)) = &mut self.encoder {
                     encoder.forget(id);
@@ -285,7 +261,10 @@ impl GpuShare {
             if let Some(ended) = capture.ended() {
                 bail!(ended);
             }
-            let picture = capture.take(Duration::ZERO);
+            if capture.retakes() {
+                self.last = None;
+            }
+            let picture = capture.take()?;
             let fresh = picture.is_some();
             if let Some(picture) = picture {
                 self.keep(picture);
@@ -305,11 +284,7 @@ impl GpuShare {
             if let Some(title) = casting.title.take() {
                 report(Report::SourceTitle(title));
             }
-            let what = if casting.offer.camera.is_some() {
-                "camera"
-            } else {
-                "screen"
-            };
+            let what = casting.what;
             self.sink.captured = Some((what, width, height));
             if fresh {
                 self.show();

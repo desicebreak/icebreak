@@ -17,7 +17,7 @@ doctest = false
 [features]
 # Go Live's codecs, the video player and the stream worker, and Discord's
 # Lottie stickers.
-discord = ["icebreak-audio/discord", "icebreak-model/discord", "dep:icebreak-discord-api", "dep:icebreak-discord-proto", "dep:icebreak-discord-voice-net", "dep:base64", "dep:x264-src", "dep:ffmpeg-src", "dep:thorvg-sys", "icebreak-media-hw/vaapi", "icebreak-media-hw/screencast", "icebreak-media-hw/vulkan"]
+discord = ["icebreak-audio/discord", "icebreak-model/discord", "dep:icebreak-discord-api", "dep:icebreak-discord-proto", "dep:icebreak-discord-voice-net", "dep:base64", "dep:x264-src", "dep:ffmpeg-src", "dep:thorvg-sys", "icebreak-media-hw/vaapi", "icebreak-media-hw/screencast", "icebreak-media-hw/vulkan", "icebreak-media-hw/x11"]
 # The decoders Matrix's pictures use.
 matrix = []
 
@@ -87,7 +87,8 @@ tracing-subscriber = { workspace = true, features = ["env-filter"] }
 png = "0.18"
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
-# The test screen a GPU share captures, through PipeWire.
+# The test screen a GPU share captures, through PipeWire, and an X server of
+# a test's own.
 icebreak-media-hw = { path = "../icebreak-media-hw", features = ["fixtures"] }
 # Ends a test binary that a hung test holds up, without exit handlers.
 libc = "0.2.191"

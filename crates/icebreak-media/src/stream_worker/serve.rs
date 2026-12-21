@@ -153,9 +153,21 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
             };
             report(Report::Ready);
             match source {
+                // On Linux the test pattern encodes on a GPU where one
+                // encodes, and on the CPU, with x264, where none does.
+                #[cfg(target_os = "linux")]
+                Source::TestPattern => match gpu_share::found(found, gpu.as_ref(), report) {
+                    Ok(engines) => {
+                        let gpu = gpu.as_ref();
+                        let found = Some(engines);
+                        gpu_share::start(source, found, gpu, sink, hide_cursor, &stop, report)
+                    }
+                    Err(_) => test_pattern(sink, &stop, report),
+                },
+                #[cfg(not(target_os = "linux"))]
                 Source::TestPattern => test_pattern(sink, &stop, report),
-                // Through the portal, a share encodes on a GPU, or not at all.
-                // So does a camera, but the test pattern.
+                // On Linux every screen, window and camera encodes on a GPU,
+                // or not at all, but the test pattern camera.
                 #[cfg(target_os = "linux")]
                 source if gpu_share::takes(&source) => {
                     let gpu = gpu.as_ref();

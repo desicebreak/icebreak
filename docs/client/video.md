@@ -96,8 +96,10 @@ tied to a service:
 
 ## Capturing the screen on Linux
 
-The `screencast` feature of `icebreak-media-hw` takes a screen or window
-through the system's own APIs, without libwebrtc:
+In a Wayland session the `screencast` feature of `icebreak-media-hw` takes
+a screen or window through the system's own APIs, without libwebrtc
+(outside one, X11 gives it: see
+[X11 and the test pattern](#x11-and-the-test-pattern)):
 
 1. `Portal::pick` asks the screen cast portal (ashpd, over D-Bus) for one
    screen or window, the cursor drawn in or left out; the portal's dialog
@@ -274,7 +276,7 @@ size and encoded there, and the self-view is the same upload scaled to its
 tile and read back, mirrored. The test pattern goes the same way, as I420.
 
 Go Live from a camera takes the portal's place in the GPU share
-(`gpu_share::share_camera`): the camera's stream is what's cast, its
+(`gpu_share::Casting::camera`): the camera's stream is what's cast, its
 pictures are encoded as a compositor's in shared memory are, and both the
 window's preview and Discord's are read back from the upload. A share
 switches between a camera and a screen without ending.
@@ -284,14 +286,28 @@ YUY2 and NV12 to it on the CPU (`pipewire::to_i420`).
 `a_call_camera_encodes_on_a_gpu` films a PipeWire test camera in each
 format through the call's encoder.
 
+## X11 and the test pattern
+
+Outside Wayland a share takes the X server's pictures (`linux::x11`): the
+server writes each into memory shared with it (MIT-SHM, a memfd handed
+over with `shm_attach_fd`), a window's from Composite's copy of it, and the
+cursor is drawn in from XFixes' image. The share lets go of each picture
+before it takes the next, since X11 gives it again when asked, so one
+segment of the screen's size does; a picture still held keeps its segment
+unwritten, and the next goes into another. The share
+(`gpu_share::Casting::open`) encodes those pictures as a camera's,
+uploaded once to the GPU, as XRGB8888. The test pattern is made the same
+way, in memory, and encoded on a GPU; only where no GPU encodes a share
+does it go to x264 on the CPU. DRI3, which would give the server's
+pictures as DMA-BUFs, isn't used yet.
+
 ## Still on the CPU
 
 - Off Linux, watched streams decode with libwebrtc's dav1d and FFmpeg,
   FFmpeg's HEVC decoder and libvpx VP8 (`stream_worker/cpu_watch.rs`).
 - Cameras in calls off Linux, and Go Live's capture and encoders (x264 and
-  FFmpeg's GPU encoders) where neither the portal nor a camera's PipeWire
-  node gives the pictures: off Linux, outside Wayland, the test pattern,
-  and video files.
+  FFmpeg's GPU encoders) off Linux; on Linux, the test pattern camera's and
+  the test pattern's where no GPU encodes, and video files.
 - A Matrix call's camera, converted to I420 for LiveKit.
 - Windows, macOS, Android and iOS, which have no GPU decoding yet.
 

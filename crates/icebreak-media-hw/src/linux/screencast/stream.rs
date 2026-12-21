@@ -56,9 +56,35 @@ pub struct MemoryFrame {
 unsafe impl Send for MemoryFrame {}
 
 impl MemoryFrame {
+    /// A picture in `bytes`, from another capture than PipeWire's: an X11
+    /// server's, or the test pattern. It holds them until it drops.
+    ///
+    /// # Safety
+    ///
+    /// `bytes.as_ref()` gives the same memory for as long as `bytes` lives,
+    /// and nothing writes it while the frame holds it.
+    pub unsafe fn kept<B: AsRef<[u8]> + Send + Sync + 'static>(
+        fourcc: u32,
+        (width, height): (u32, u32),
+        stride: u32,
+        bytes: Arc<B>,
+    ) -> Self {
+        let slice = (*bytes).as_ref();
+        let (data, len) = (slice.as_ptr(), slice.len());
+        Self {
+            fourcc,
+            width,
+            height,
+            stride,
+            data,
+            len,
+            hold: Hold::new(move || drop(bytes)),
+        }
+    }
+
     pub fn bytes(&self) -> &[u8] {
-        // SAFETY: PipeWire mapped `len` bytes there, kept until the hold
-        // drops.
+        // SAFETY: PipeWire mapped `len` bytes there, or `kept`'s bytes lie
+        // there, kept until the hold drops.
         unsafe { std::slice::from_raw_parts(self.data, self.len) }
     }
 }
