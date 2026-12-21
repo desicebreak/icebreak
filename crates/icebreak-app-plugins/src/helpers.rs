@@ -70,10 +70,9 @@ impl PluginsHelpers for Application {
     }
 
     fn watch_gateway(&self, watching: bool) {
-        #[cfg(feature = "discord")]
-        icebreak_discord_text::discord_text::watch_messages(watching, self.plugin_kinds());
-        #[cfg(not(feature = "discord"))]
-        let _ = watching;
+        (icebreak_app_state::state::network_taps()
+            .plugins
+            .watch_messages)(watching, self.plugin_kinds());
     }
 
     #[cfg(feature = "discord")]

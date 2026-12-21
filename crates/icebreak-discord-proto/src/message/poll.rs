@@ -401,13 +401,7 @@ pub fn iso_ms(text: &str) -> Option<u64> {
 }
 
 /// A nonce like the official client's: a snowflake for the current time.
-pub fn nonce() -> String {
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis() as u64;
-    ((now.saturating_sub(DISCORD_EPOCH_MS)) << 22).to_string()
-}
+pub use icebreak_model::commands::nonce;
 
 /// How long a call lasted, as Discord says it.
 pub(super) fn lasted(ms: u64) -> String {

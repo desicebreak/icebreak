@@ -6,6 +6,7 @@
 mod account_view;
 pub mod discord_account;
 mod dispatch;
+mod network_taps;
 pub use dispatch::{install, new_application};
 #[cfg(all(feature = "discord", any(test, feature = "test-fixtures")))]
 mod member_fixture;

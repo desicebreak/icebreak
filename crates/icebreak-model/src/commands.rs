@@ -11,6 +11,19 @@ use serde::{Deserialize, Serialize};
 
 use serde_json::{Number, Value};
 
+/// The nonce an interaction or a message is sent with, which its echo
+/// carries back: a snowflake for now, as Discord's client makes one, so it
+/// sorts by time and no two this client makes in different milliseconds
+/// match.
+pub fn nonce() -> String {
+    const DISCORD_EPOCH_MS: u64 = 1_420_070_400_000;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64;
+    (now.saturating_sub(DISCORD_EPOCH_MS) << 22).to_string()
+}
+
 /// The bits of Discord's permissions a command is checked against, as
 /// `icebreak-discord-proto`'s `ready::permission` has them all.
 pub(crate) mod permission {

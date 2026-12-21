@@ -468,7 +468,7 @@ impl PluginsAccountActions for Application {
 pub fn invite_code(given: &str) -> Option<String> {
     #[cfg(feature = "discord")]
     {
-        icebreak_discord_proto::invite::typed_code(given.trim()).map(str::to_owned)
+        (icebreak_app_state::state::network_taps().invite_code)(given.trim()).map(str::to_owned)
     }
     #[cfg(not(feature = "discord"))]
     {

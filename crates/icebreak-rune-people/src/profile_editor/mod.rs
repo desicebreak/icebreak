@@ -315,7 +315,7 @@ pub(super) fn preview(w: &Window, core: &ProfileEditor, width: f32) -> El {
     }
     if !bio.is_empty() {
         details = details.child(
-            text(icebreak_app_state::timestamps::render_timestamps(&bio))
+            text(crate::timestamps::render_timestamps(&bio))
                 .font(type_::ROW)
                 .color(look.text)
                 .wrap(),

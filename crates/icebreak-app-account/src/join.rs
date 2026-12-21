@@ -534,26 +534,10 @@ impl JoinHelpers for Application {
 
 /// The lookup's error says the invite is to a friend or a group DM.
 fn not_a_server(error: &str) -> bool {
-    #[cfg(feature = "discord")]
-    {
-        error == icebreak_discord_proto::invite::NOT_A_SERVER
-    }
-    #[cfg(not(feature = "discord"))]
-    {
-        let _ = error;
-        false
-    }
+    (network_taps().not_a_server)(error)
 }
 
-/// The invite code in what someone typed, as Discord reads it.
+/// The invite code in what someone typed, as the network reads it.
 fn typed_code(typed: &str) -> Option<String> {
-    #[cfg(feature = "discord")]
-    {
-        icebreak_discord_proto::invite::typed_code(typed).map(str::to_owned)
-    }
-    #[cfg(not(feature = "discord"))]
-    {
-        let _ = typed;
-        None
-    }
+    (network_taps().invite_code)(typed).map(str::to_owned)
 }

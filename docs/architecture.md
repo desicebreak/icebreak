@@ -267,7 +267,12 @@ are in `icebreak-app-state/src/state/<area>.rs`. Each layer's `prelude` holds th
 layers under it and its own, so an area that calls one above it doesn't compile.
 The few calls that must go up (`dispatch` and `apply` from inside an area, the
 menus of the admin area, the plugins' taps) go through the function-pointer
-tables of `state/hooks.rs` that `application::install()` fills; a program makes its
+tables of `state/hooks.rs` that `application::install()` fills. So does what an
+area asks of a network's crates that no account answers (how an invite or a
+link of the network reads, and with plugins, the Opus encoder, the sound
+decoder and the plugins' message feed): `state/network_taps.rs` holds the
+table, and core's `application/network_taps.rs` fills it from the networks the
+build has. A program makes its
 `Application` with `application::new_application()`, which calls it; core's
 `application.rs` lists the modules and holds the `prelude` a caller imports to
 use the traits.

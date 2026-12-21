@@ -24,6 +24,7 @@ pub fn install() {
     use icebreak_app_state::state::{AdminTaps, Driver, install_hooks};
     #[cfg(feature = "plugins")]
     icebreak_app_state::plugins::set_log_file(crate::logging::log_file);
+    icebreak_app_state::state::install_network_taps(super::network_taps::network_taps());
     install_hooks(
         Driver {
             dispatch: |app, action| app.drive(action),
