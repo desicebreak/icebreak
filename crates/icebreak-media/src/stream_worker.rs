@@ -41,14 +41,11 @@ use livekit::webrtc::{
 use icebreak_audio::stream_audio;
 use icebreak_model::{
     frames::{Frames, Writer},
-    picture::{I420, Turn, fit},
+    picture::{I420, fit},
     voice::{Resolution, StreamAudio, StreamQuality, StreamStats, WatchStats},
 };
 
-use crate::{
-    decode::Decoder,
-    encode::{self, Effort, Encoder},
-};
+use crate::encode::{self, Effort, Encoder};
 
 mod capture;
 mod engines;
@@ -63,7 +60,7 @@ mod worker;
 use capture::{Captured, capture_screen, glance, i420};
 use serve::HOST;
 pub use serve::{Host, run, set_host};
-use sink::{REST_AFTER, Sink, Sound, is_black, retry_first_picture, show_stream_picture};
+use sink::{REST_AFTER, Sink, Sound, is_black, retry_first_picture};
 use types::picked;
 pub use types::{
     Control, Engines, GpuTarget, Job, Report, Shareable, Source, pick, portal_picks, shareable,
@@ -87,6 +84,10 @@ mod desktop_capture;
     path = "stream_worker/unsupported_gpu_watch.rs"
 )]
 mod gpu_watch;
+
+#[cfg_attr(target_os = "linux", path = "stream_worker/no_cpu_watch.rs")]
+#[cfg_attr(not(target_os = "linux"), path = "stream_worker/cpu_watch.rs")]
+mod cpu_watch;
 
 /// The argument that starts Icebreak as a stream worker.
 pub const ARGUMENT: &str = "--stream-worker";

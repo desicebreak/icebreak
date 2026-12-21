@@ -2,10 +2,11 @@
 
 Video is meant to stay on the GPU from decoder to screen, and from capture
 to encoder: AV1, H265 and H264 decoded and encoded only in hardware, a GPU
-without a codec not offering it, VP9 decoded in hardware where the GPU has
-it, and VP8, which has no hardware path, on the CPU. On Linux, watched Go
-Live streams decode that way today; what still runs on the CPU is listed
-under [Still on the CPU](#still-on-the-cpu).
+without a codec not offering it, and VP9 decoded in hardware where the GPU
+has it. On Linux, watched Go Live streams decode that way today, and
+nothing decodes them on the CPU: a stream no GPU here decodes plays only
+its sound. What still runs on the CPU is listed under
+[Still on the CPU](#still-on-the-cpu).
 
 [`crates/icebreak-media-hw`](../../crates/icebreak-media-hw) holds what isn't
 tied to a service:
@@ -38,14 +39,16 @@ tied to a service:
    It sets `LIBVA_DRIVER_NAME` for that node's kernel driver (`i915`/`xe`
    → `iHD`, `amdgpu` → `radeonsi`, `nvidia` → `nvidia`), so a host default
    for another GPU doesn't apply. A window that never said, as in tests,
-   gets pictures the CPU decodes.
+   has no decoder: see step 3.
 3. The worker probes the node (`probe`: the driver's profiles and
    entrypoints, VLD to decode and EncSlice to encode, then a 256×256 and a
    256×64 test surface exported as DMA-BUFs; a driver that can't export
    decodes nothing, and one whose NV12 modifiers the window doesn't import
-   decodes nothing for it). If it decodes AV1, H265, H264 or VP9, the
-   worker tells Discord it decodes those it has, most wanted first, then
-   VP8; otherwise it declares the CPU's list as before. Intel's iHD decodes
+   decodes nothing for it). The worker tells Discord it decodes those of
+   AV1, H265, H264 and VP9 the GPU has, most wanted first. With none, or
+   no GPU to probe, it declares no video codec, plays only the sound, and
+   reports `Undecodable`: the tile says "This stream's video can't be
+   decoded on this computer" (`tile_view::watch_status`). Intel's iHD decodes
    all four, and NVIDIA's nvidia-vaapi-driver all but VP9: it parses each
    VP9 frame's header again, with one GStreamer parser for the whole
    process, for what NVDEC wants beside VA-API's parameters, and its
@@ -69,15 +72,14 @@ tied to a service:
    unsized, as DAVE leaves them, and get their sizes back before
    cros-codecs' parser takes them. A frame that panics the parser is an
    error: the worker starts a new decoder and asks for a keyframe. A
-   picture the window can't import (`Unshowable`) makes the worker decode
-   the stream on the CPU from its next keyframe.
+   picture the window can't import (`Unshowable`) stops the GPU decoding,
+   and the worker reports `Undecodable` as in step 3.
 5. The worker sends each buffer's descriptors once over `SCM_RIGHTS`, then
    only its id per picture, and writes the frame line that wakes the
    window. It holds back once three pictures are out, and counts the window
-   as not looking, so decoding rests as it does for the CPU's pictures,
-   when they've all been out for 250 ms. A decoder let go, or a stream
-   that changes size, makes the worker tell the window to forget its
-   buffers.
+   as not looking, so decoding rests, when they've all been out for
+   250 ms. A decoder let go, or a stream that changes size, makes the
+   worker tell the window to forget its buffers.
 6. `sync_call_video` takes the newest picture (`Frames::take_gpu`), imports
    its buffer into Rune once (`DmabufBuffer::from_planes`), and pushes it
    to the stream's `NativeSurface`, turned as the sender says. Rune
@@ -284,10 +286,8 @@ format through the call's encoder.
 
 ## Still on the CPU
 
-- Video in a GPU-drawn window whose GPU doesn't decode the stream's codec
-  in hardware, or whose driver fails the probe, decodes with libwebrtc's
-  dav1d and FFmpeg and FFmpeg's HEVC decoder as before, until those paths
-  go. VP8 always does.
+- Off Linux, watched streams decode with libwebrtc's dav1d and FFmpeg,
+  FFmpeg's HEVC decoder and libvpx VP8 (`stream_worker/cpu_watch.rs`).
 - Cameras in calls off Linux, and Go Live's capture and encoders (x264 and
   FFmpeg's GPU encoders) where neither the portal nor a camera's PipeWire
   node gives the pictures: off Linux, outside Wayland, the test pattern,

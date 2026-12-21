@@ -417,11 +417,13 @@ keyframe through RTCP.
 Watching works the same way in reverse. Clicking someone's LIVE badge, or their
 tile in the call, sends op 20 and starts a worker with a watch job, one for
 each stream. The worker
-connects as a viewer, offers AV1, H265, H264 and VP8 for decoding only (H265
-only where it's built with its assembly, on Windows and Linux x86-64), and asks for video with op 15.
-On Linux, a worker whose window draws on a GPU that decodes in hardware
-offers that GPU's AV1, H265, H264 and VP9, then VP8, and one whose window draws
-on the CPU offers no video ([video on the GPU](../client/video.md)). It
+connects as a viewer, offers the codecs it decodes, and asks for video with
+op 15. On Linux these are the AV1, H265, H264 and VP9 of the GPU the window
+draws on, decoded in hardware; a worker with none, or whose window draws on
+the CPU, offers no video and plays only the sound, and the tile says why
+([video on the GPU](../client/video.md)). Off Linux it offers AV1, H265,
+H264 and VP8, decoded on the CPU (H265 only where it's built with its
+assembly, on Windows x86-64). It
 learns the streamer's SSRCs and codec from op 12 and op 14, taking the RTX
 SSRC from the entry in `streams` that matches the advertised video SSRC.
 The first media packet starts the sequence. Padding can't start it, and

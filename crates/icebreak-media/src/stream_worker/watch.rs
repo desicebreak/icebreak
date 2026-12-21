@@ -1,4 +1,4 @@
-use super::{gpu_watch::GpuWatch, types::GpuTarget, *};
+use super::{cpu_watch::CpuWatch, gpu_watch::GpuWatch, types::GpuTarget, *};
 
 /// What a watched stream shows, and where it decodes.
 pub(super) struct Shows {
@@ -12,9 +12,10 @@ pub(super) struct Shows {
 }
 
 /// Shows someone's stream: whole frames from the connection, decoded on
-/// the GPU the window draws on where it can and sent there as they are, or
+/// the GPU the window draws on and sent there as they are, or off Linux
 /// decoded on the CPU and scaled down if they don't fit; and plays its
-/// sound.
+/// sound. A stream nothing here decodes plays only its sound, and the
+/// window says so.
 pub(super) fn watch(
     server: StreamServer,
     mut writer: Writer,
@@ -23,21 +24,29 @@ pub(super) fn watch(
     stop: &AtomicBool,
     report: &mut dyn FnMut(Report),
 ) -> Result<()> {
-    let (max_width, max_height) = shows.bounds;
     let mut gpu = match shows.gpu {
         Some(target) if !shows.sound_only => GpuWatch::open(&target),
         _ => None,
     };
-    let decodes = match &gpu {
+    let mut cpu = CpuWatch::open();
+    let decodes = match (&gpu, &cpu) {
         _ if shows.sound_only => {
             tracing::info!(
                 "the window draws on the CPU, which shows no video: only the sound plays"
             );
             vec![]
         }
-        Some(gpu) => gpu.decodes(),
-        None => crate::decode::DECODES.to_vec(),
+        (Some(gpu), _) => gpu.decodes(),
+        (None, Some(cpu)) => cpu.decodes(),
+        (None, None) => vec![],
     };
+    // Whether the window was told no decoder here takes the video.
+    let mut undecodable = false;
+    if decodes.is_empty() && !shows.sound_only {
+        tracing::warn!("no GPU here decodes video: only the sound plays");
+        report(Report::Undecodable);
+        undecodable = true;
+    }
     let mut receiver = StreamReceiver::start(server, decodes)?;
     let _player = receiver.take_sounds().and_then(|sounds| {
         stream_audio::Player::start(
@@ -49,11 +58,8 @@ pub(super) fn watch(
         .inspect_err(|error| tracing::warn!(error = format!("{error:#}"), "watching without sound"))
         .ok()
     });
-    let mut decoder: Option<Decoder> = None;
-    // A frame that doesn't fit scales through this, a picture of the size
-    // shown; one that does goes straight into the shared frame.
-    let (mut scratch, mut turned) = (vec![], vec![]);
-    let mut waiting = Some(Instant::now());
+    // Until the first picture shows; asks for keyframes meanwhile.
+    let mut waiting = (!undecodable).then(Instant::now);
     let mut failures = 0u64;
     // Since when nothing has shown the pictures, and whether the decoder
     // rests meanwhile, with when it last asked for the keyframe to wake on.
@@ -81,7 +87,7 @@ pub(super) fn watch(
             report(Report::Receiving(WatchStats {
                 decoder: match (last, &gpu) {
                     (Some((_, true)), Some(gpu)) => gpu.engine(),
-                    _ => decoder.as_ref().map_or("", Decoder::engine),
+                    _ => cpu.as_ref().map_or("", CpuWatch::engine),
                 }
                 .to_owned(),
                 codec: last.map_or("", |(codec, _)| codec.name()).to_owned(),
@@ -134,43 +140,21 @@ pub(super) fn watch(
         // after it build on it, but not shown while nothing shows them.
         let show = waiting.is_some() || !unseen(&writer, gpu.as_ref());
         let on_gpu = gpu.as_ref().is_some_and(|gpu| gpu.takes(frame.codec));
-        let made = match gpu.as_mut() {
-            Some(gpu) if on_gpu => gpu.decode(frame.codec, &frame.data, frame.orientation, show),
+        let made = match (gpu.as_mut(), cpu.as_mut()) {
+            (Some(gpu), _) if on_gpu => {
+                gpu.decode(frame.codec, &frame.data, frame.orientation, show)
+            }
+            (_, Some(cpu)) if cpu.takes(frame.codec) => {
+                cpu.decode(&frame, &mut writer, shows.bounds, show)
+            }
             _ => {
-                if decoder
-                    .as_ref()
-                    .is_none_or(|decoder| decoder.codec() != frame.codec)
-                {
-                    decoder = Some(Decoder::new(frame.codec)?);
+                if !undecodable {
+                    tracing::warn!(codec = ?frame.codec, "nothing here decodes the stream's video");
+                    report(Report::Undecodable);
+                    undecodable = true;
+                    waiting = None;
                 }
-                let Some(decoder) = decoder.as_mut() else {
-                    continue;
-                };
-                // At the size the window draws it, which is mostly smaller
-                // than the stream's: scaling the picture before it's made
-                // RGBA costs less than the window scaling the RGBA.
-                let most = match writer.wanted() {
-                    Some((width, height)) => (width.min(max_width), height.min(max_height)),
-                    None => (max_width, max_height),
-                };
-                decoder.decode(&frame.data).map(|picture| {
-                    picture.map(|picture| {
-                        if show {
-                            show_stream_picture(
-                                &mut writer,
-                                picture.i420(),
-                                Turn {
-                                    turns: frame.orientation.turns,
-                                    flip: frame.orientation.flip,
-                                },
-                                most,
-                                &mut scratch,
-                                &mut turned,
-                            );
-                        }
-                        (picture.width, picture.height)
-                    })
-                })
+                continue;
             }
         };
         match made {
@@ -207,7 +191,7 @@ pub(super) fn watch(
 }
 
 /// Whether nothing has taken the stream's pictures for a while, those the
-/// CPU decodes or those the GPU does.
+/// CPU decodes off Linux or those the GPU does.
 fn unseen(writer: &Writer, gpu: Option<&GpuWatch>) -> bool {
     writer.unseen() || gpu.is_some_and(GpuWatch::unseen)
 }

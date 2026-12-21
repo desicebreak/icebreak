@@ -65,6 +65,9 @@ pub fn watch_status(watching: &Watching) -> String {
     if watching.frames.is_none() {
         return tr("Waiting for stream...").to_owned();
     }
+    if watching.undecodable {
+        return tr("This stream's video can't be decoded on this computer.").to_owned();
+    }
     if watching.opening {
         i18n::fill(tr("Connecting to {}'s stream..."), &[&watching.name])
     } else if let Some(why) = video_unavailable() {

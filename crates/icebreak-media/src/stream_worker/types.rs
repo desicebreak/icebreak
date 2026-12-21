@@ -54,7 +54,8 @@ pub enum Job {
         volume: f32,
         /// The GPU to decode on in hardware, sending each picture as a
         /// DMA-BUF over the socket the window handed the worker; none
-        /// decodes on the CPU into the frames file.
+        /// decodes on the CPU into the frames file off Linux, and nothing on
+        /// Linux.
         #[serde(default)]
         gpu: Option<GpuTarget>,
         /// Only the sound: the window draws on the CPU, which shows no
@@ -285,6 +286,9 @@ pub enum Report {
     Sending(StreamStats),
     /// Watching: how the stream comes in and shows, once a second.
     Receiving(WatchStats),
+    /// Watching: no decoder here takes the stream's video, which only its
+    /// sound plays without. On Linux video decodes only on the GPU.
+    Undecodable,
     /// Sharing: a preview of the stream for Discord to show, a JPEG as a
     /// data URI. The first comes once a picture isn't black, then one every
     /// 5 minutes, as Discord's client sends them.

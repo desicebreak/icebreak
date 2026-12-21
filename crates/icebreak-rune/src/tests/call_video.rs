@@ -79,6 +79,7 @@ fn voice_stage_renders_video_tiles_watch_button_and_share_controls() {
         user: "u1".into(),
         name: "Alice".into(),
         opening: false,
+        undecodable: false,
         frames: None,
         viewers: vec![],
     }];
@@ -197,4 +198,62 @@ fn the_own_streams_preview_runs_only_while_it_shows() {
         "the corner shows the stream"
     );
     assert!(!worker.preview_paused(), "shown in the corner");
+}
+
+/// A stream whose video nothing here decodes says so in its tile, where
+/// its picture would be.
+#[test]
+fn a_stream_nothing_here_decodes_says_so() {
+    let mut rt = preview();
+    let room = rt
+        .state
+        .client
+        .state()
+        .rooms
+        .iter()
+        .find(|r| r.voice)
+        .expect("a voice room")
+        .id
+        .clone();
+    rt.state.dispatch(Action::Open(room.clone()));
+    let voice = &mut rt.state.client.app.state.voice;
+    voice.phase = Phase::Connected;
+    voice.room = Some(room);
+    voice.participants = vec![Participant {
+        id: "u1".into(),
+        user: "Alice".into(),
+        person: "u1".into(),
+        local: false,
+        muted: false,
+        deafened: false,
+        server_muted: false,
+        speaking_blocked: false,
+        server_deafened: false,
+        speaking: false,
+        connected: true,
+        problem: None,
+        streaming: true,
+        video: None,
+        avatar: None,
+    }];
+    voice.watching = vec![Watching {
+        user: "u1".into(),
+        name: "Alice".into(),
+        opening: false,
+        undecodable: true,
+        frames: Some(std::sync::Arc::new(
+            icebreak_model::frames::Frames::create(64, 36).unwrap(),
+        )),
+        viewers: vec![],
+    }];
+    rt.invalidate();
+    rt.frame(1.0 / 60.0);
+
+    let words = "This stream's video can't be decoded on this computer.";
+    assert!(
+        rt.elements()
+            .iter()
+            .any(|e| e.text.as_deref() == Some(words) && !e.exiting),
+        "the tile says the video can't be decoded"
+    );
 }

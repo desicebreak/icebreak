@@ -457,26 +457,6 @@ pub(super) struct Sound {
     pub(super) controls: channel::Receiver<Control>,
 }
 
-pub(super) fn show_stream_picture(
-    writer: &mut Writer,
-    picture: I420<'_>,
-    turn: Turn,
-    maximum: (u32, u32),
-    scratch: &mut Vec<u8>,
-    turned: &mut Vec<u8>,
-) -> (u32, u32) {
-    let (width, height) = turn.upright(picture.width, picture.height);
-    let size = if writer.fits(width, height) && width <= maximum.0 && height <= maximum.1 {
-        (width, height)
-    } else {
-        fit(width, height, maximum)
-    };
-    writer.write(size.0, size.1, |pixels| {
-        picture.to_rgba_turned(scratch, turned, pixels, size, turn);
-    });
-    size
-}
-
 /// How long a watched stream goes unseen before its frames are no longer
 /// decoded: long enough that a tile scrolled past, or a glance at another
 /// window, costs the streamer no keyframe.
