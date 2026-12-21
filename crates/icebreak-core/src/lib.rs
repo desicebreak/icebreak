@@ -4,7 +4,13 @@
 // Matrix sync's encrypted-event futures exceed rustc's default trait depth.
 #![recursion_limit = "256"]
 // A build without networks only runs the preview and device checks.
-#![cfg_attr(not(feature = "discord"), allow(dead_code))]
+#![cfg_attr(
+    not(feature = "discord"),
+    allow(
+        dead_code,
+        reason = "a build without networks keeps only the preview and device checks"
+    )
+)]
 
 pub mod application;
 pub mod backend;

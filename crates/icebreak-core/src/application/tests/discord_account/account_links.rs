@@ -60,7 +60,7 @@ fn adds_a_discord_account_by_qr_code_and_unlinks_it() {
     ));
     assert_eq!(
         app.state.discord().sign_in,
-        Some(SignInPhase::Captcha(page.clone()))
+        Some(SignInPhase::Captcha(page))
     );
     // Linked, the session connects it; nothing more is asked of it.
     assert!(progress(&mut app, SignInProgress::Done).is_empty());
