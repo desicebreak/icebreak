@@ -2,7 +2,8 @@
 //! thread, which reads it through Discord's microphone chain 10 ms at a time
 //! into the published track, and the speakers' thread, which mixes every
 //! remote microphone's frames, and each watched share's sound, which the
-//! engine has already put in order and concealed.
+//! engine has already put in order and concealed, each at the volume chosen
+//! for its person.
 use std::{
     collections::{HashMap, VecDeque},
     sync::{
@@ -41,6 +42,8 @@ const STREAM_NAME: &str = "Icebreak voice";
 /// and kind, waiting to be mixed.
 pub(super) type Voices = Arc<Mutex<HashMap<Heard, VecDeque<i16>>>>;
 pub(super) type Heard = (String, MediaStreamKind);
+/// The gain each is mixed at, where it isn't 1.
+pub(super) type Gains = Arc<Mutex<HashMap<Heard, f32>>>;
 /// What mixes each into the speakers.
 pub(super) type Listening = HashMap<Heard, tokio::task::JoinHandle<()>>;
 /// What the speakers played, 20 ms a frame, for the microphone's echo
@@ -73,6 +76,25 @@ pub(super) fn hears((member, kind): &Heard, screens: &super::rust_screens::Scree
         MediaStreamKind::ScreenShareAudio => screens.is_watched(member),
         _ => false,
     }
+}
+
+/// Sets the gain each person's sound is mixed at: their voice's volume,
+/// and their share's, as chosen for them.
+pub(super) fn set_gains(gains: &Gains, people: &[matrix_rtc_media::Participant]) {
+    use icebreak_audio::volume::{Kind, heard};
+    let mut set = HashMap::new();
+    for person in people.iter().filter(|person| !person.is_local) {
+        for (kind, volume) in [
+            (MediaStreamKind::Microphone, Kind::Voice),
+            (MediaStreamKind::ScreenShareAudio, Kind::Stream),
+        ] {
+            let gain = heard(volume, &person.user_id);
+            if gain != 1.0 {
+                set.insert((person.member_id.clone(), kind), gain);
+            }
+        }
+    }
+    *locked(gains) = set;
 }
 
 /// Stops mixing `heard`.
@@ -239,7 +261,7 @@ pub(super) struct Playback {
 impl Playback {
     pub(super) fn start(
         device: Option<String>,
-        voices: Voices,
+        (voices, gains): (Voices, Gains),
         deafened: Arc<AtomicBool>,
         played: SyncSender<Vec<i16>>,
     ) -> Self {
@@ -269,10 +291,15 @@ impl Playback {
                     mix.fill(0);
                     {
                         let mut voices = locked(&voices);
-                        for waiting in voices.values_mut() {
+                        let gains = locked(&gains);
+                        for (heard, waiting) in voices.iter_mut() {
                             let take = waiting.len().min(FRAME);
-                            for (sum, sample) in mix.iter_mut().zip(waiting.drain(..take)) {
-                                *sum += i32::from(sample);
+                            let samples = mix.iter_mut().zip(waiting.drain(..take));
+                            match gains.get(heard) {
+                                None => samples.for_each(|(sum, sample)| *sum += i32::from(sample)),
+                                Some(&gain) => samples.for_each(|(sum, sample)| {
+                                    *sum += (f32::from(sample) * gain) as i32;
+                                }),
                             }
                         }
                     }
@@ -303,5 +330,41 @@ impl Drop for Playback {
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_person_is_mixed_at_their_volume() {
+        use icebreak_audio::volume::{Kind, set};
+        let person = |member: &str, user: &str| matrix_rtc_media::Participant {
+            member_id: member.into(),
+            user_id: user.into(),
+            device_id: None,
+            is_local: false,
+            reachable: true,
+            streams: Vec::new(),
+            hand_raised_at_ms: None,
+            joined_at_ms: None,
+        };
+        let quiet = "@quiet-rust-engine-test:example.org";
+        set(Kind::Voice, quiet, 0.5);
+        let gains: Gains = Arc::default();
+        let people = [
+            person("m1", quiet),
+            person("m2", "@as-is-rust-engine-test:example.org"),
+        ];
+        set_gains(&gains, &people);
+        let gains = locked(&gains);
+        let voice = |member: &str| gains.get(&(member.to_owned(), MediaStreamKind::Microphone));
+        assert_eq!(voice("m1"), Some(&0.5));
+        // Voices as they come aren't scaled; a share's sound starts quieter,
+        // as Discord's does.
+        assert_eq!(voice("m2"), None);
+        let share = gains.get(&("m2".to_owned(), MediaStreamKind::ScreenShareAudio));
+        assert_eq!(share, Some(&Kind::Stream.default_gain()));
     }
 }

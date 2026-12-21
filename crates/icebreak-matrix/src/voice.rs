@@ -56,7 +56,9 @@ pub async fn call(
         // The pure-Rust engine brings its own audio, not libwebrtc's.
         #[cfg(feature = "matrix-rust-webrtc")]
         Some((call, Media::Rust(media))) => {
-            rust_engine::connected(call, media, state, commands, snapshots, remembered).await
+            let client = &session.client;
+            rust_engine::connected(call, media, client, state, commands, snapshots, remembered)
+                .await
         }
         Some((call, Media::Libwebrtc(audio))) => {
             connected(
@@ -339,6 +341,8 @@ mod rust_audio;
 mod rust_engine;
 #[cfg(feature = "matrix-rust-webrtc")]
 pub(crate) mod rust_filming;
+#[cfg(feature = "matrix-rust-webrtc")]
+mod rust_keys;
 #[cfg(feature = "matrix-rust-webrtc")]
 mod rust_roster;
 #[cfg(feature = "matrix-rust-webrtc")]

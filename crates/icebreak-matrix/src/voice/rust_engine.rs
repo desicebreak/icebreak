@@ -11,7 +11,8 @@
 //! and the voice gate or the push-to-talk keys. While the gate is shut the
 //! track sends silence, so its RTP clock and the listeners' buffers keep
 //! running. Those threads are `rust_audio`'s. Who has a tile is
-//! `rust_roster`'s; everyone else's cameras show through `rust_video`, and
+//! `rust_roster`'s, and why someone may not hear this account or it them,
+//! `rust_keys`'s; everyone else's cameras show through `rust_video`, and
 //! their screen shares through `rust_screens`; this account's camera goes
 //! through `rust_filming`. Sharing the screen isn't available here yet.
 use std::sync::{
@@ -26,7 +27,8 @@ use matrix_rtc_media::{
 };
 
 use super::rust_audio::{
-    Capture, Listening, PLAYED_WAITING, Playback, Played, RATE, Voices, attach, detach, hears,
+    Capture, Gains, Listening, PLAYED_WAITING, Playback, Played, RATE, Voices, attach, detach,
+    hears, set_gains,
 };
 use super::rust_filming::Filming;
 use super::*;
@@ -38,12 +40,21 @@ pub(super) type Media = (crate::rust_webrtc::Remote, VideoSources);
 pub(super) async fn connected(
     call: Call,
     media: Media,
+    client: &Client,
     state: &mut State,
     commands: &mut mpsc::UnboundedReceiver<Command>,
     snapshots: &watch::Sender<State>,
     remembered: Option<&Path>,
 ) -> Result<()> {
-    let result = run(&call, media, state, commands, snapshots, remembered).await;
+    let result = run(
+        (&call, client),
+        media,
+        state,
+        commands,
+        snapshots,
+        remembered,
+    )
+    .await;
     state.phase = Phase::Leaving;
     snapshots.send_replace(state.clone());
     let departure = tokio::time::timeout(Duration::from_secs(10), call.leave()).await;
@@ -56,7 +67,7 @@ pub(super) async fn connected(
 }
 
 async fn run(
-    call: &Call,
+    (call, client): (&Call, &Client),
     (remote, sources): Media,
     state: &mut State,
     commands: &mut mpsc::UnboundedReceiver<Command>,
@@ -66,6 +77,7 @@ async fn run(
     if let Err(error) = audio_devices(state) {
         tracing::warn!(%error, "couldn't list audio devices");
     }
+    state.cameras = icebreak_media::camera::list();
     Chosen::write(remembered, state);
     let mut published = voice_modules::get().channels();
     let mut microphone = publish(call, published, state.muted).await?;
@@ -79,10 +91,15 @@ async fn run(
         None,
     ));
     let voices: Voices = Arc::default();
+    let gains: Gains = Arc::default();
+    let mut volumes = icebreak_audio::volume::changes();
+    let mut keys = super::rust_keys::KeyProblems::default();
+    let mut checks = tokio::time::interval(super::connected::KEY_CHECK_INTERVAL);
+    checks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     let deafened = Arc::new(AtomicBool::new(state.deafened));
     let mut playback = Some(Playback::start(
         state.speaker.clone(),
-        Arc::clone(&voices),
+        (Arc::clone(&voices), Arc::clone(&gains)),
         Arc::clone(&deafened),
         playing.clone(),
     ));
@@ -113,12 +130,15 @@ async fn run(
                 }
             }
         }
+        set_gains(&gains, &people);
         let now = tokio::time::Instant::now();
+        keys.update(client, &people, now).await;
         if shown.update(&people, &remote, now) {
             cameras.constrain_all(call, &shown.members());
         }
         state.participants =
             shown.participants(&people, state, &speaking, (&cameras, &remote), now);
+        keys.mark(call, &shown, state, now);
         filming.show(state);
         state.watching = screens.watching(&state.participants);
         let departure = shown.next_departure(now);
@@ -134,6 +154,11 @@ async fn run(
             }
             // A watched share showed its first picture.
             () = screen_shown.notified() => {}
+            // Someone's volume changed: the next turn mixes them at it.
+            Ok(()) = volumes.changed() => {}
+            // Device trust can change during a call, as after verifying
+            // someone in another client; and a key's grace runs out.
+            _ = checks.tick() => keys.recheck(),
             result = camera::opened(&mut opening) => {
                 opening = None;
                 match async { filming.opened(call, result?).await }.await {
@@ -182,6 +207,12 @@ async fn run(
                     speaking = speakers.into_iter().map(|speaker| speaker.member_id).collect();
                 }
                 Ok(CallEvent::Ended { reason }) => break Some(reason),
+                Ok(CallEvent::MediaConnectionState { degraded }) => {
+                    state.phase = if degraded { Phase::Reconnecting } else { Phase::Connected };
+                }
+                Ok(CallEvent::KeyDiscarded { .. }) => {
+                    state.error = Some("A participant's audio key was refused. They may need to verify their device.".into());
+                }
                 Ok(_) | Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => break None,
             },
@@ -211,6 +242,11 @@ async fn run(
                     if let Err(error) = audio_devices(state) {
                         tracing::warn!(%error, "couldn't list audio devices");
                     }
+                    state.cameras = icebreak_media::camera::list();
+                }
+                Some(Command::StreamAudio(audio)) => {
+                    state.share_audio(audio);
+                    Chosen::write(remembered, state);
                 }
                 Some(Command::Microphone(id)) => {
                     state.microphone = Some(id);
@@ -222,7 +258,7 @@ async fn run(
                 Some(Command::Speaker(id)) => {
                     state.speaker = Some(id);
                     drop(playback.take());
-                    playback = Some(Playback::start(state.speaker.clone(), Arc::clone(&voices), Arc::clone(&deafened), playing.clone()));
+                    playback = Some(Playback::start(state.speaker.clone(), (Arc::clone(&voices), Arc::clone(&gains)), Arc::clone(&deafened), playing.clone()));
                     Chosen::write(remembered, state);
                 }
                 Some(Command::Camera(id)) => {

@@ -394,7 +394,15 @@ microphone opens again in the new channels and the track is published
 again in them. The suppressor is kept when the microphone changes. The
 speakers' thread mixes every remote microphone's frames, already in order
 and concealed, a stereo voice averaged down to one channel, 20 ms at a
-time, keeping at most 100 ms of each person waiting.
+time, keeping at most 100 ms of each person waiting, each at the volume
+chosen for that person: their voice's, and for a share's sound their
+stream's, which starts at Discord's default for a stream.
+A participant's tile warns, as on libwebrtc (`voice/rust_keys.rs`), when
+their device isn't cross-signed or their identity changed since it was
+verified, both checked again every 5 seconds, or when their media key
+hasn't arrived 10 seconds after they appeared; the first warning is the
+call's. A refused key is an error, and a link the engine is re-establishing
+shows the call reconnecting.
 A member gets a tile while the SFU has them in its room, or for ten seconds
 after their membership arrives while they connect: a client that crashed
 keeps its membership for up to an hour, but the SFU lets it go within about
@@ -445,6 +453,12 @@ engine. The tests' publisher shares in simulcast layers.
 - **Frame encryption** for received H265, and for sent AV1 and H265. Key
   ratcheting on decryption failure, which LiveKit's shared-key mode can use
   and MatrixRTC doesn't, isn't implemented.
+- **Decryption verdicts**: libwebrtc's frame cryptor reports whether each
+  person's frames decrypt, so its tiles also warn when someone's key is
+  there but their audio doesn't decrypt, and a failure to encrypt this
+  account's own audio mutes it with an error. The engine drops a frame
+  that doesn't decrypt, and sends nothing it can't encrypt, but reports
+  neither to the transport yet.
 - **Quicker layer switches on a link that narrows**: when the link drops
   below what's sent, pictures nearly stop for some seconds while the
   bottleneck's queue drains and the server switches viewers to a smaller
