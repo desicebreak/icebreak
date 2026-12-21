@@ -75,21 +75,8 @@ use icebreak_protocol::backend::Which;
 
 use crate::{
     media,
-    session::{Session, SessionLease, SessionSync},
+    session::{Session, SessionSync},
 };
-
-/// The voice worker the chat actor drives: what Matrix asks of it while the
-/// account signs in and out, recovers its keys and checks its trust.
-pub trait VoiceControl {
-    /// Sends `command` to the worker, which says whether it is still running.
-    fn command(&self, command: voice::Command) -> bool;
-    /// Whether a call is joined or joining.
-    fn active(&self) -> bool;
-    /// Waits for the worker to leave its call and end.
-    fn stop(&mut self) -> impl Future<Output = ()>;
-    /// Starts the worker again after `stop`, as after a failed sign-out.
-    fn restart(&mut self, session: SessionLease);
-}
 
 /// Synapse's default upload limit; the send queue holds the whole file in memory.
 const MAX_ATTACHMENT_BYTES: u64 = 50 * 1024 * 1024;
@@ -255,6 +242,7 @@ mod sending;
 #[cfg(test)]
 mod tests;
 mod timeline;
+mod voice_control;
 
 use attachments::*;
 pub use items::item_key;
@@ -263,3 +251,4 @@ use power::*;
 use room::*;
 use sending::*;
 use timeline::*;
+pub use voice_control::{MatrixCalls, MatrixVoice, VoiceControl};

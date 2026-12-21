@@ -1,51 +1,31 @@
-//! Runs one voice call at a time on a native thread, on the network the
-//! channel is from, and remembers the devices chosen.
+//! Runs one voice call at a time on a native thread, on the account whose
+//! call it is, and remembers the devices chosen.
 use std::{
     path::{Path, PathBuf},
     thread,
 };
 
 use anyhow::{Context, Result};
-#[cfg(feature = "discord")]
-use icebreak_discord_api::service::Discord;
-#[cfg(feature = "matrix")]
-use icebreak_matrix::session::SessionLease;
-
 use tokio::sync::{mpsc, watch};
 
 use icebreak_media::voice_devices::{Chosen, ShareAudio, devices, trim_after_call};
-use icebreak_model::voice::{Command, Phase, State, said};
-
-/// The networks whose voice channels can be joined, one call at a time.
-pub(crate) struct Calls {
-    /// The session lease holds the SDK store lock until native departure finishes.
-    #[cfg(feature = "matrix")]
-    pub session: SessionLease,
-    /// The linked Discord account, which linking or unlinking changes while
-    /// Icebreak runs.
-    #[cfg(feature = "discord")]
-    pub discord: watch::Receiver<Option<Discord>>,
-}
+use icebreak_model::{
+    network::Network,
+    voice::{Command, Phase, State, said},
+};
+use icebreak_protocol::backend::{CallContext, CallRegistry, VoiceHandle};
 
 pub struct Controller {
-    commands: Option<mpsc::UnboundedSender<Command>>,
+    voice: VoiceHandle,
     pub states: watch::Receiver<State>,
     thread: Option<thread::JoinHandle<()>>,
-    // What `restart` starts again with.
-    #[cfg(feature = "matrix")]
-    devices: Option<PathBuf>,
-    #[cfg(all(feature = "matrix", feature = "discord"))]
-    discord: watch::Receiver<Option<Discord>>,
 }
 
 impl Controller {
     /// Starts with the devices chosen earlier on this machine, and saves each
-    /// new choice to `devices`, a file that never leaves it.
-    pub(crate) fn start_remembering(calls: Calls, devices: Option<PathBuf>) -> Result<Self> {
-        #[cfg(all(feature = "matrix", feature = "discord"))]
-        let discord = calls.discord.clone();
-        #[cfg(feature = "matrix")]
-        let remembered = devices.clone();
+    /// new choice to `devices`, a file that never leaves it. A call is
+    /// joined with the account in `calls` whose call it is.
+    pub(crate) fn start_remembering(calls: CallRegistry, devices: Option<PathBuf>) -> Result<Self> {
         let (commands, receiver) = mpsc::unbounded_channel();
         let mut initial = State::default();
         if let Some(path) = &devices {
@@ -79,67 +59,35 @@ impl Controller {
             })
             .context("could not start voice worker")?;
         Ok(Self {
-            commands: Some(commands),
+            voice: VoiceHandle::new(commands, snapshots.clone()),
             states: snapshots,
             thread: Some(worker),
-            #[cfg(feature = "matrix")]
-            devices: remembered,
-            #[cfg(all(feature = "matrix", feature = "discord"))]
-            discord,
         })
     }
 
-    /// Starts the worker again after `stop`, as after a failed sign-out.
-    #[cfg(feature = "matrix")]
-    pub(crate) fn restart(&mut self, session: SessionLease) {
-        let calls = Calls {
-            session,
-            #[cfg(feature = "discord")]
-            discord: self.discord.clone(),
-        };
-        if let Ok(controller) = Self::start_remembering(calls, self.devices.clone()) {
-            *self = controller;
-        }
+    /// The thread, as a session drives it.
+    pub fn handle(&self) -> VoiceHandle {
+        self.voice.clone()
     }
 
     pub fn command(&self, command: Command) -> bool {
-        self.commands
-            .as_ref()
-            .is_some_and(|sender| sender.send(command).is_ok())
+        self.voice.command(command)
     }
 
+    /// Leaves the call and ends the thread, whoever still holds a handle.
     pub async fn stop(&mut self) {
-        self.commands.take();
+        self.voice.close();
         if let Some(worker) = self.thread.take() {
             let _ = tokio::task::spawn_blocking(move || worker.join()).await;
         }
     }
 }
 
-#[cfg(feature = "matrix")]
-impl icebreak_matrix::chat::VoiceControl for Controller {
-    fn command(&self, command: Command) -> bool {
-        Self::command(self, command)
-    }
-
-    fn active(&self) -> bool {
-        self.states.borrow().active()
-    }
-
-    async fn stop(&mut self) {
-        Self::stop(self).await;
-    }
-
-    fn restart(&mut self, session: SessionLease) {
-        Self::restart(self, session);
-    }
-}
-
 impl Drop for Controller {
     fn drop(&mut self) {
-        self.commands.take();
+        self.voice.close();
         // Shutdown is bounded by the join and departure deadlines. Keep the
-        // process alive long enough to leave Matrix and release audio devices.
+        // process alive long enough to leave the call and release audio devices.
         if let Some(worker) = self.thread.take() {
             let _ = worker.join();
         }
@@ -147,7 +95,7 @@ impl Drop for Controller {
 }
 
 async fn worker(
-    calls: Calls,
+    calls: CallRegistry,
     mut commands: mpsc::UnboundedReceiver<Command>,
     snapshots: watch::Sender<State>,
     mut state: State,
@@ -200,57 +148,42 @@ async fn worker(
                 state.camera = Some(id);
                 Chosen::write(remembered.as_deref(), &state);
             }
-            #[cfg(feature = "matrix")]
-            Command::LeaveStale => icebreak_matrix::voice::leave_stale(&calls.session).await,
+            Command::LeaveStale => {
+                for provider in calls.providers() {
+                    provider.leave_stale().await;
+                }
+            }
             _ => {}
         }
         snapshots.send_replace(state.clone());
     }
 }
 
-/// One call, from joining until leaving, on the network the channel is from.
-#[allow(
-    unused_variables,
-    reason = "a build without one of the networks leaves some unused"
-)]
+/// One call, from joining until leaving, with the account whose call it is.
 async fn join(
-    calls: &Calls,
+    calls: &CallRegistry,
     id: String,
     state: &mut State,
     commands: &mut mpsc::UnboundedReceiver<Command>,
     snapshots: &watch::Sender<State>,
     remembered: Option<&Path>,
 ) -> Result<()> {
-    #[cfg(feature = "discord")]
-    if icebreak_model::network::Network::of(&id) == icebreak_model::network::Network::Discord {
-        let discord = calls.discord.borrow().clone();
-        return match (discord, icebreak_discord_text::discord::parse_room(&id)) {
-            (Some(discord), Some((guild, channel))) => {
-                icebreak_discord_voice::discord_voice::call(
-                    &discord, guild, channel, state, commands, snapshots, remembered,
-                )
-                .await
-            }
-            _ => Err(anyhow::anyhow!("Discord isn't linked on this device.")),
-        };
-    }
-    #[cfg(feature = "matrix")]
-    return icebreak_matrix::voice::call(
-        &calls.session,
-        id,
+    let Some(provider) = calls.owner(&id) else {
+        anyhow::bail!(
+            "{} isn't signed in on this device.",
+            Network::of(&id).info().name
+        );
+    };
+    let context = CallContext {
         state,
         commands,
         snapshots,
         remembered,
-    )
-    .await;
-    #[cfg(not(feature = "matrix"))]
-    Err(anyhow::anyhow!(
-        "This build of Icebreak has no Matrix voice."
-    ))
+    };
+    provider.call(&id, context).await
 }
 
-#[cfg(all(test, feature = "discord", not(feature = "matrix")))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use icebreak_media::voice_devices::DEVICES;
@@ -262,12 +195,8 @@ mod tests {
     fn the_streams_audio_chosen_is_there_after_a_restart() {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join(DEVICES);
-        let start = || {
-            let calls = Calls {
-                discord: watch::channel(None).1,
-            };
-            Controller::start_remembering(calls, Some(path.clone())).unwrap()
-        };
+        let start =
+            || Controller::start_remembering(CallRegistry::default(), Some(path.clone())).unwrap();
         // Dropped, the worker ends once it has done what it was told.
         let stop = |voice: Controller| drop(voice);
         let voice = start();

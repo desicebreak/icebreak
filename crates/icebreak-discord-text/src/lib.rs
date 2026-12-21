@@ -9,3 +9,4 @@ pub mod discord;
 pub mod discord_link;
 pub mod discord_network;
 pub mod discord_text;
+pub mod network;
