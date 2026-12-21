@@ -192,7 +192,7 @@ fn history_start_shows_a_welcome() {
 fn header_buttons_carry_discords_names() {
     let mut runtime = preview();
     settle(&mut runtime);
-    assert!(runtime.find("help/open").is_some());
+    assert!(runtime.find("help/open").is_none());
     assert!(runtime.find("inbox/toggle").is_some());
     assert!(
         runtime.elements().iter().any(|e| {

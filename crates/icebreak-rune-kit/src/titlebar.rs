@@ -13,7 +13,7 @@ use crate::prefs::Prefs;
 /// out without a title bar wherever they run.
 const TESTING: bool = cfg!(any(test, feature = "testing"));
 
-/// Discord's bar: the Back and Forward arrows, the place, the Inbox and Help.
+/// Discord's bar: the Back and Forward arrows, the place, the Inbox.
 pub const HEIGHT: f32 = 32.0;
 /// Icebreak's own bar without Discord's parts: only the window's buttons.
 pub const SLIM: f32 = 22.0;

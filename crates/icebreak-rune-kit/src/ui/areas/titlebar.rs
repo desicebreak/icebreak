@@ -5,7 +5,7 @@ use std::cell::Cell;
 pub struct Ui {
     /// Icebreak's own frame is the window's.
     pub own: bool,
-    /// The bar shown this frame holds the Inbox and Help.
+    /// The bar shown this frame holds the Inbox.
     pub parts: Cell<bool>,
 }
 

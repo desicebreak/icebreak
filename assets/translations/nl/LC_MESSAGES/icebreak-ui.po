@@ -1472,8 +1472,8 @@ msgid "Back"
 msgstr "Terug"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "Back and Forward, where you are, the Inbox and Help, as Discord's app shows them."
-msgstr "Terug en Vooruit, waar je bent, de Inbox en Help, zoals Discord de knoppen toont"
+msgid "Back and Forward, where you are, and the Inbox, as Discord's app shows them."
+msgstr "Terug en Vooruit, waar je bent, de Inbox, zoals Discord de knoppen toont"
 
 #: crates/icebreak-rune-kit/src/leave_ask.rs crates/icebreak-rune-timeline/src/search_filters/dialog.rs
 msgid "Back to editing"
@@ -3807,10 +3807,6 @@ msgstr "Kopje slaan"
 msgid "Heavy animations stay still, the rest run at up to 30 frames a second and pause while Icebreak isn't focused."
 msgstr "Zware animaties blijven stil, de rest loopt tot 30 kader per seconde en pauzeert wanneer Icebreak niet gefocust is."
 
-#: crates/icebreak-rune-timeline/src/header.rs
-msgid "Help"
-msgstr "Hulp"
-
 #: crates/icebreak-rune-settings/src/settings/accessibility.rs
 msgid "here's a link "
 msgstr "hier is een link "
@@ -5944,8 +5940,8 @@ msgid "Off, a menu's lists open and fold at once."
 msgstr "Uitgeschakeld, een menu's lijsten openen en sluiten direct."
 
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
-msgid "Off, a slim bar keeps only the window's buttons, and the Inbox and Help go to the channel's header."
-msgstr "Uit, een dunne balk met alleen de knoppen van het venster, en Inbox en Help in het kopje van de channel."
+msgid "Off, a slim bar keeps only the window's buttons, and the Inbox goes to the channel's header."
+msgstr "Uit, een dunne balk met alleen de knoppen van het venster, en Inbox in het kopje van de channel."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Off, everyone's pictures, colours and profiles show as they made them."
@@ -5968,12 +5964,12 @@ msgid "Off, text keeps its shadow and outline and takes less drawing."
 msgstr "Uit, tekst houdt zijn schaduw en rand, en gebruikt minder tekenen."
 
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
-msgid "Off, the desktop's title bar alone, and the Inbox and Help in the channel's header."
-msgstr "Uit, alleen de titelbalk van het bureaublad, en Inbox en Help in het kopje van de channel."
+msgid "Off, the desktop's title bar alone, and the Inbox in the channel's header."
+msgstr "Uit, alleen de titelbalk van het bureaublad, en Inbox in het kopje van de channel."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "Off, the Inbox and Help go to the channel's header."
-msgstr "Uit, de Inbox en Help verschijnen in het hoofd van de channel."
+msgid "Off, the Inbox goes to the channel's header."
+msgstr "Uit, de Inbox verschijnt in het hoofd van de channel."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Off, the name keeps the role's first colour."
