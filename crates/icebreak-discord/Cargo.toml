@@ -32,4 +32,4 @@ tempfile.workspace = true
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 # Go Live from the GPU: the test screen's PipeWire source, captured and
 # encoded on VA-API, for the fake to decode.
-icebreak-media-hw = { path = "../icebreak-media-hw", features = ["vaapi", "screencast", "fixtures"] }
+icebreak-media-hw = { path = "../icebreak-media-hw", features = ["vaapi", "screencast", "vulkan", "fixtures"] }

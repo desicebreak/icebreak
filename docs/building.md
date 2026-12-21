@@ -339,6 +339,10 @@ LIBVA_DRIVERS_PATH=$ICEBREAK_IHD_DRIVERS LIBVA_DRIVER_NAME=iHD \
   cargo test --profile fast -p icebreak-media-hw --features vaapi -- --nocapture
 ```
 
+The Vulkan Video tests (`--features vaapi,vulkan`) encode on each GPU whose
+Vulkan driver encodes; on Intel, ANV offers its encoder with
+`ANV_DEBUG=video-encode`.
+
 `icebreak-rune-calls`' colour tests (`colour`) decode the same recordings
 there, draw them as the window does on a Vulkan device of the same GPU, and
 check the colour bars, so a GPU whose pictures Rune imports wrongly fails.

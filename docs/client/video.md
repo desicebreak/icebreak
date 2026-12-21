@@ -144,6 +144,10 @@ share encodes previews a copy the encoder scales on the GPU and reads back.
 Go Live shares a screen the portal picks this way
 ([Go Live](../discord/go-live.md)); the fake Discord decodes the first
 keyframe it receives, which `goes_live_from_the_gpu` checks the colours of.
+`scripts/test-fake-discord` runs it once for each GPU, with the VA-API
+driver its kernel driver goes with and ANV's encoder on, and fails unless
+that GPU encodes a share; `ICEBREAK_TEST_GPUS` names the render nodes to
+test instead.
 
 ### VA-API
 
