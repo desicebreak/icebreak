@@ -245,7 +245,7 @@ async fn libwebrtc_watches(room: &str, encrypted: bool) {
 
 /// Films a moving picture into `source` at 30 frames a second, on a thread
 /// as a camera's, until the flag returned is set.
-fn film(source: Arc<Layered>) -> Arc<AtomicBool> {
+pub(super) fn film(source: Arc<Layered>) -> Arc<AtomicBool> {
     let stop = Arc::new(AtomicBool::new(false));
     let stopping = Arc::clone(&stop);
     std::thread::spawn(move || {
@@ -293,7 +293,7 @@ pub(super) async fn subscribed(events: &mut RoomEvents) -> RemoteVideoTrack {
 }
 
 /// The size of the picture decoding from `keyframe` on gives.
-async fn picture_size(
+pub(super) async fn picture_size(
     keyframe: &EncodedFrame,
     frames: &mut broadcast::Receiver<EncodedFrame>,
 ) -> (u32, u32) {

@@ -4,7 +4,9 @@
 //! the camera track once the camera has opened, at the size its first
 //! picture came at. Turning the camera off mutes the track and closes the
 //! camera, rather than unpublishing it, as the libwebrtc engine and Element
-//! do: turning it on again unmutes it.
+//! do: turning it on again unmutes it. A camera of another size needs other
+//! layers, which a published track can't change, so it's published anew:
+//! the old layers take no pictures of the new size meanwhile.
 
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -19,7 +21,21 @@ use matrix_rtc_media::{LocalTrackHandle, MediaStreamKind, PublishOptions, VideoS
 use super::rust_simulcast::{Layered, Simulcast, camera_layers};
 use crate::rust_webrtc::video::VideoSources;
 
-pub(super) struct Filming {
+/// Where the camera track goes: the call, or a test's room.
+pub(crate) trait Publishes {
+    fn publish_track(
+        &self,
+        options: PublishOptions,
+    ) -> impl Future<Output = Result<Arc<dyn LocalTrackHandle>>> + Send;
+}
+
+impl Publishes for Call {
+    async fn publish_track(&self, options: PublishOptions) -> Result<Arc<dyn LocalTrackHandle>> {
+        Ok(self.publish(options).await?)
+    }
+}
+
+pub(crate) struct Filming {
     /// What the self-view shows.
     pub feed: Feed,
     camera: Option<Camera>,
@@ -36,7 +52,7 @@ pub(super) struct Filming {
 
 impl Filming {
     /// A camera, which publishes from `sources` once it films.
-    pub fn new(sources: &VideoSources) -> Self {
+    pub(crate) fn new(sources: &VideoSources) -> Self {
         Self {
             feed: Feed::new(),
             camera: None,
@@ -55,20 +71,35 @@ impl Filming {
         Camera::start(self.camera.take(), id.map(str::to_owned), self.sink())
     }
 
-    /// Keeps the camera [`Self::open`] opened, and sends the track:
-    /// published the first time, and unmuted after.
-    pub async fn opened(&mut self, call: &Call, camera: Camera) -> Result<()> {
+    /// Keeps the camera [`Self::open`] opened, and sends the track.
+    pub async fn opened(&mut self, call: &impl Publishes, camera: Camera) -> Result<()> {
         self.camera = Some(camera);
-        if let Some(track) = &self.track {
-            let _ = track.set_muted(false);
-            return Ok(());
-        }
+        self.send(call).await
+    }
+
+    /// Sends the camera's track at the size of its last picture: published
+    /// the first time, unmuted after, and published anew at another size.
+    pub(crate) async fn send(&mut self, call: &impl Publishes) -> Result<()> {
         let (width, height) = *lock(&self.size);
+        let published = lock(&self.source).as_ref().map(|source| source.size());
+        if let Some(track) = &self.track {
+            if published == Some((width, height)) {
+                let _ = track.set_muted(false);
+                return Ok(());
+            }
+            tracing::debug!(
+                width,
+                height,
+                "the camera's size changed; publishing it anew"
+            );
+            let _ = track.unpublish().await;
+            self.track = None;
+        }
         let source = Layered::new(camera_layers(width, height));
         self.sources.set(MediaStreamKind::Camera, source.clone());
         *lock(&self.source) = Some(source);
         let track = call
-            .publish(PublishOptions::camera(VideoSourceConfig { width, height }))
+            .publish_track(PublishOptions::camera(VideoSourceConfig { width, height }))
             .await
             .map_err(|_| {
                 anyhow!("Could not send your camera. Check your connection and try again.")
@@ -105,19 +136,26 @@ impl Filming {
     }
 
     /// Where a camera's pictures go: mirrored into the self-view, and
-    /// encoded into the track's layers.
-    fn sink(&self) -> camera::Sink {
+    /// encoded into the track's layers when they're the layers' size.
+    pub(crate) fn sink(&self) -> camera::Sink {
         let mut view = self.feed.mirrored_sink();
         let (source, size, started) = (self.source.clone(), self.size.clone(), self.started);
         let mut layers: Option<Simulcast> = None;
         Box::new(move |picture: &I420<'_>| {
             view(picture);
             *lock(&size) = (picture.width, picture.height);
-            if layers.is_none() {
-                let published = lock(&source).clone();
+            let published = lock(&source).clone();
+            let current = layers.as_ref().map(Simulcast::source);
+            let same = match (&published, current) {
+                (Some(published), Some(current)) => Arc::ptr_eq(published, current),
+                (published, current) => published.is_none() && current.is_none(),
+            };
+            if !same {
                 layers = published.map(|source| Simulcast::new(source, camera::FPS, started));
             }
-            if let Some(layers) = &mut layers {
+            if let Some(layers) = &mut layers
+                && layers.source().size() == (picture.width, picture.height)
+            {
                 layers.encode(picture);
             }
         })

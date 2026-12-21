@@ -81,6 +81,11 @@ impl Layered {
         })
     }
 
+    /// The largest layer's size, the pictures'.
+    pub(crate) fn size(&self) -> (u32, u32) {
+        (self.layers[0].width, self.layers[0].height)
+    }
+
     fn sender(&self) -> Option<mpsc::Sender<EncodedFrame>> {
         lock(&self.frames).clone()
     }
@@ -162,6 +167,11 @@ impl Simulcast {
             fps,
             started,
         }
+    }
+
+    /// The source the layers go to.
+    pub(crate) fn source(&self) -> &Arc<Layered> {
+        &self.source
     }
 
     /// Encodes `picture` for every layer someone watches, and sends the

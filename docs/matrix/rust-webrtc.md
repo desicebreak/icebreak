@@ -426,7 +426,12 @@ mirrored, and into the camera source. The camera track is published once
 the camera's first picture has come, at that picture's size, and from then
 on muted when the camera is turned off and unmuted when it's turned on
 again, as the libwebrtc engine and Element do; the camera closes while
-off. Sharing the screen says it works in Discord calls for now, as on
+off. A camera whose first picture is another size than the track's, as
+when another camera is chosen, needs other layers, which a track can't
+change once negotiated, so the camera is published anew: the old track
+is unpublished, and a new one with layers for the new size takes its
+place. Until then, pictures of the new size go only to the self-view.
+Sharing the screen says it works in Discord calls for now, as on
 libwebrtc.
 
 The LiveKit SDK's libwebrtc publisher, which Matrix calls run with
@@ -462,8 +467,6 @@ engine. The tests' publisher shares in simulcast layers.
   `icebreak-media`'s stream worker, which sends only to Discord's stream
   servers. The transport publishes a screen share from any source, as the
   tests do.
-- **A camera of another size** after the first keeps the first one's
-  layers until the call is joined again.
 - **VP8**: Element Call and the LiveKit SDK publish cameras in VP8 unless
   told otherwise, and this engine receives no VP8, so those cameras don't
   show.
@@ -561,6 +564,12 @@ cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc a_cra
 # (`watching_participant`), decrypts it under her MatrixRTC key and shows
 # it at 640×360.
 cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc rust_engine_sends_its_camera -- --ignored --nocapture
+# The program's camera code with pictures fed in: a 640×360 camera, then a
+# 1280×720 one, which must come as a new track in three layers (the
+# 320×180 view decodes 320×180); and a camera whose sender's session
+# breaks beyond resuming, which must show again, at full size, to a viewer
+# that stayed.
+cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc camera_tests -- --ignored --nocapture --test-threads 1
 ```
 
 `scripts/check --matrix` runs Clippy on `icebreak-matrix` with the feature.

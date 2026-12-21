@@ -11,6 +11,8 @@
 //! ([`video`]). See `docs/matrix/rust-webrtc.md`.
 
 mod backend;
+#[cfg(test)]
+mod camera_tests;
 mod keys;
 #[cfg(test)]
 mod link_tests;

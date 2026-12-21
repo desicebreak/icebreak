@@ -338,7 +338,7 @@ mod rust_audio;
 #[cfg(feature = "matrix-rust-webrtc")]
 mod rust_engine;
 #[cfg(feature = "matrix-rust-webrtc")]
-mod rust_filming;
+pub(crate) mod rust_filming;
 #[cfg(feature = "matrix-rust-webrtc")]
 mod rust_roster;
 #[cfg(feature = "matrix-rust-webrtc")]
