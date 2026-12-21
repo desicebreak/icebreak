@@ -30,8 +30,6 @@ The first build compiles every dependency in the Nix sandbox; packing takes
 about 10 seconds after that.
 
 `nix/package.nix` builds the Discord-only release binary.
-On aarch64, Nix's Cargo build hook uses GCC as the linker driver. The package
-passes `-fuse-ld=lld` to link the ARM64 WebRTC archive with LLD.
 
 `nix/appimage.nix` puts the binary in an AppDir with the desktop file, the icons and
 the AppStream metainfo, `packaging/linux/io.github.desicebreak.Icebreak.metainfo.xml`.
@@ -41,10 +39,10 @@ runs on the host's loader, glibc and libstdc++, as
 one built on a distribution would. That's what lets the host's GPU driver,
 Mesa or NVIDIA's, load into it: a driver needs the glibc it was built for, and
 NVIDIA's must match the kernel module, so neither can come in the AppImage.
-Nothing else is bundled either. Besides the C and C++ runtimes, the binary
-links only GLib, PulseAudio's client and ALSA's library (cpal's ALSA host links it),
-which every desktop has, and it
-loads EGL, Vulkan, Wayland, X11 and PipeWire at runtime.
+The AppDir bundles libvpx, dav1d, libyuv and its JPEG dependency alongside
+the binary. FFmpeg is statically linked. The host supplies GLib, PulseAudio,
+ALSA, PipeWire and libva, including libva-drm. EGL, Vulkan, Wayland and X11
+are loaded at runtime.
 
 The derivation fails if the binary links anything else, or asks for a glibc
 newer than 2.39 or a libstdc++ newer than GCC 14's. That covers Ubuntu 24.04,
@@ -158,7 +156,7 @@ Arch's toolchain, as `nix/package.nix` builds it: `cd packaging/arch && makepkg
 -si`. It clones the tag of its `pkgver`, which `scripts/set-version` sets to a
 stable version, so run `scripts/set-version 0.2.0` before committing and
 tagging `v0.2.0`. The tag's commit holds the PKGBUILD, which can't hold its own
-checksum, so that source has none; the libwebrtc archive keeps its own.
+checksum, so that source has none.
 Nothing builds this PKGBUILD automatically: build it in a clean
 `archlinux:base-devel` container before a release, about 6 minutes from cold.
 

@@ -340,8 +340,7 @@ pictures as DMA-BUFs, isn't used yet.
   FFmpeg's HEVC decoder and libvpx VP8 (`stream_worker/cpu_watch.rs`).
 - Off Linux, cameras in calls, and Go Live's capture and encoders (x264 and
   FFmpeg's GPU encoders, `stream_worker/cpu_share.rs`).
-- Everyone else's camera in a Discord call, on Linux too: libwebrtc's
-  FFmpeg H264, libvpx VP8 and dav1d (`icebreak-discord-voice`'s
+- Everyone else's camera in a Discord call, on Linux too: FFmpeg H264, libvpx VP8 and dav1d (`icebreak-discord-voice`'s
   `discord_video.rs`).
 - Video files (`native/video.c`).
 - A Matrix call's camera on the libwebrtc engine, converted to I420 for

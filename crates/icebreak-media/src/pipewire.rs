@@ -1,8 +1,7 @@
-//! PipeWire in a binary that links libwebrtc: libwebrtc defines weak stubs
-//! of the `pw_*` functions, which the linker takes over libpipewire's own,
-//! and which call nothing until libwebrtc has loaded libpipewire. Cameras
-//! and screen shares ready them here before they call PipeWire.
+//! The standard Linux build links PipeWire directly. The optional legacy Matrix
+//! backend links libwebrtc, whose weak pw_* stubs need a loader before use.
 
+#[cfg(feature = "legacy-pipewire")]
 unsafe extern "C" {
     /// libwebrtc's `webrtc::InitializePipeWire()`, which loads libpipewire
     /// for the `pw_*` stubs libwebrtc defines in its place, once.
@@ -12,13 +11,16 @@ unsafe extern "C" {
 
 /// Loads libpipewire for libwebrtc's stubs; see
 /// [`icebreak_media_hw::linux::screencast::set_loader`].
+#[cfg(feature = "legacy-pipewire")]
 pub(crate) fn load() -> bool {
     // SAFETY: takes nothing, and loads the library once however often
     // it's called.
     unsafe { webrtc_initialize_pipewire() }
 }
 
-/// Names [`load`] as what readies PipeWire, before anything calls it.
+/// Only the legacy Matrix backend needs a loader for PipeWire's symbols.
+/// The standard Linux build links PipeWire directly.
 pub fn ready() {
+    #[cfg(feature = "legacy-pipewire")]
     icebreak_media_hw::linux::screencast::set_loader(load);
 }

@@ -1,5 +1,5 @@
 /* Decoding Go Live video someone else streams: VP8 through libvpx and H264
- * through FFmpeg, both inside Icebreak's libwebrtc archive. Pictures come out
+ * through FFmpeg. Pictures come out
  * as I420 planes that stay valid until the next call on the decoder. */
 #include <limits.h>
 #include <stdlib.h>

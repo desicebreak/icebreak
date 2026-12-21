@@ -124,7 +124,21 @@ fn main() {
 
     println!("cargo:rustc-link-search=native={}", webrtc_lib.to_str().unwrap());
 
-    for (key, value) in webrtc_sys_build::webrtc_defines() {
+    // Give native consumers the same headers and camera ABI as this build.
+    println!("cargo:include={}", webrtc_include.display());
+    let defines = webrtc_sys_build::webrtc_defines();
+    if target_os == "windows" {
+        let header = path::PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("camera_defines.h");
+        let mut content = String::new();
+        for (key, value) in &defines {
+            if key != "_LIBCPP_HARDENING_MODE" {
+                content.push_str(&format!("#define {key} {}\n", value.as_deref().unwrap_or("1")));
+            }
+        }
+        std::fs::write(&header, content).unwrap();
+        println!("cargo:camera_defines={}", header.display());
+    }
+    for (key, value) in defines {
         let value = value.as_deref();
         builder.define(key.as_str(), value);
     }

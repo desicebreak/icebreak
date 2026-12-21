@@ -30,7 +30,7 @@ matrix-rust-webrtc = ["dep:icebreak-livekit", "dep:async-trait", "dep:reqwest", 
 # lists. Only it brings libwebrtc: the SDK, its bindings, the vendored
 # MatrixRTC crate's transport over it, and icebreak-audio's device list and
 # leveling inside libwebrtc's capture.
-matrix-libwebrtc = ["dep:livekit", "dep:webrtc-sys", "dep:cxx", "icebreak-audio/livekit", "matrix-rtc-livekit/livekit"]
+matrix-libwebrtc = ["icebreak-media/legacy-pipewire", "dep:livekit", "dep:webrtc-sys", "dep:cxx", "icebreak-audio/livekit", "matrix-rtc-livekit/livekit"]
 
 # Matrix: sign-in, encrypted rooms and MatrixRTC voice. The Matrix SDK, the
 # MatrixRTC crates and the LiveKit bindings they sit on are compiled here and

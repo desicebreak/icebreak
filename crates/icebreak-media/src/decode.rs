@@ -1,5 +1,5 @@
 //! Decoding a watched Go Live stream: VP8 with libvpx and H264 with FFmpeg,
-//! both inside libwebrtc, through native/decode.c; AV1 with libwebrtc's
+//! through native/decode.c; AV1 with
 //! dav1d, through native/av1.c; and H265 with the HEVC decoder of
 //! vendor/ffmpeg-src's FFmpeg, through native/hevc.c, where it's built.
 
@@ -7,7 +7,6 @@ use std::ffi::{c_int, c_uchar, c_uint};
 
 use anyhow::{Result, bail};
 use icebreak_discord_voice_net::rtp::Codec;
-use livekit::webrtc::native::yuv_helper;
 
 #[repr(C)]
 struct Raw {
@@ -226,19 +225,8 @@ impl Picture<'_> {
 
     /// Writes the picture as RGBA, `width * 4` bytes a row.
     pub fn to_rgba(&self, out: &mut [u8]) {
-        // libyuv's ABGR is R, G, B, A in memory.
-        yuv_helper::i420_to_abgr(
-            self.y,
-            self.strides[0],
-            self.u,
-            self.strides[1],
-            self.v,
-            self.strides[2],
-            out,
-            self.width * 4,
-            self.width as i32,
-            self.height as i32,
-        );
+        self.i420()
+            .to_rgba(&mut Vec::new(), out, self.width, self.height);
     }
 }
 
