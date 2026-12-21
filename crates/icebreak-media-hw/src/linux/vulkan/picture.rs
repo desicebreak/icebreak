@@ -84,7 +84,6 @@ impl TestPicture {
                 buffer: Arc::new(DmabufBuffer {
                     id: 1,
                     fourcc: DRM_FORMAT_XRGB8888,
-                    modifier: 0,
                     width,
                     height,
                     planes: Vec::new(),
@@ -126,13 +125,13 @@ impl TestPicture {
             picture.buffer = Arc::new(DmabufBuffer {
                 id: 1,
                 fourcc: DRM_FORMAT_XRGB8888,
-                modifier: chosen.drm_format_modifier,
                 width,
                 height,
                 planes: vec![DmabufPlane {
                     fd,
                     offset: u32::try_from(layout.offset)?,
                     stride: u32::try_from(layout.row_pitch)?,
+                    modifier: chosen.drm_format_modifier,
                 }],
             });
             Ok(picture)

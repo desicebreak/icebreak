@@ -19,7 +19,7 @@
 //! - **Per-plane zero-copy (Icebreak):** two-plane `NV12` with an NVIDIA block-linear modifier is
 //!   imported as two direct-sampled images, `R8` luma and `RG8` chroma, each from its plane's
 //!   file, offset, pitch and modifier (`planes.rs`): NVIDIA reads the chroma of a one-image import
-//!   wrong.
+//!   wrong, and tiles a short picture's chroma in shorter blocks than its luma.
 //!
 //! Once Rune's GPU has finished reading the frame (and, for direct-sampled frames, once the frame
 //! is no longer retained by the surface), [`on_read`](Dmabuf::on_read) runs with `Ok`, and the
@@ -82,7 +82,8 @@ impl DmabufBuffer {
     }
 
     /// A `1..=4` plane `size` (`[width, height]`) buffer of DRM format `fourcc`. All planes must
-    /// share one explicit DRM modifier (never [`DRM_FORMAT_MOD_INVALID`]); the plane count is
+    /// share one explicit DRM modifier (never [`DRM_FORMAT_MOD_INVALID`]), but for NVIDIA's `NV12`,
+    /// whose planes may each have their own; the plane count is
     /// verified against the device's `drmFormatModifierPlaneCount` at import time.
     #[allow(unsafe_code)]
     pub fn from_planes(planes: Vec<DmabufPlane>, size: [u32; 2], fourcc: u32) -> Result<Self, String> {

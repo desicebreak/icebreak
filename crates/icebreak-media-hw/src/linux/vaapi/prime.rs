@@ -123,7 +123,7 @@ pub fn import(display: &Rc<Display>, buffer: &DmabufBuffer) -> Result<Surface<Pr
         size: u32::try_from(size).context("a DMA-BUF over 4 GiB")?,
         fourcc,
         drm_format: buffer.fourcc,
-        modifier: buffer.modifier,
+        modifier: buffer.modifier(),
         offset: plane.offset,
         pitch: plane.stride,
         width: buffer.width,

@@ -345,7 +345,7 @@ impl GpuShare {
         let Some(Last::Gpu(buffer, hold)) = &self.last else {
             return;
         };
-        let wanted = (buffer.fourcc, buffer.modifier);
+        let wanted = (buffer.fourcc, buffer.modifier());
         let Some((sender, _)) = self
             .preview
             .as_mut()
@@ -486,7 +486,7 @@ impl GpuShare {
         }) {
             self.encoder = None;
             let format = match self.last.as_ref().expect("a picture") {
-                Last::Gpu(buffer, _) => Some((buffer.fourcc, buffer.modifier)),
+                Last::Gpu(buffer, _) => Some((buffer.fourcc, buffer.modifier())),
                 Last::Memory(_) => None,
             };
             let Some(encoder) = share::open(&self.engines, format, wanted, size, fps, kbps) else {

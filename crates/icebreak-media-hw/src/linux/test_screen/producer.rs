@@ -135,7 +135,7 @@ fn produce(buffer: Arc<DmabufBuffer>, node: mpsc::Sender<u32>, quit: pw::channel
         },
     )
     .unwrap();
-    let (modifier, stride) = (buffer.modifier, buffer.planes[0].stride);
+    let (modifier, stride) = (buffer.modifier(), buffer.planes[0].stride);
     let size = (buffer.width, buffer.height);
     let _listener = stream
         .add_local_listener_with_user_data(buffer)

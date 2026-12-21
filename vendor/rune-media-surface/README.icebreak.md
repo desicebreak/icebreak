@@ -22,7 +22,13 @@ Changes, marked `Icebreak:` in the source:
   modifier (vendor byte `0x03`) is imported as two images, R8 luma and RG8
   chroma, each from its plane's file, offset, pitch and modifier, when the
   device samples both formats with that modifier as one-plane images. Each
-  image has its own dedicated memory, as NVIDIA requires.
+  image has its own dedicated memory, as NVIDIA requires. Each plane is
+  checked at its own modifier: the driver tiles the chroma of a picture up to
+  about 160 rows tall in shorter blocks than its luma.
+- `src/native_surface/dmabuf_format/import.rs`: `validate_buffer_planes`
+  takes such NV12's planes at differing NVIDIA modifiers
+  (`DRM_FORMAT_MOD_VENDOR_NVIDIA` in `dmabuf_format.rs`), with a case in
+  `dmabuf_format_tests.rs`.
 - `src/native_surface/linux/importer.rs`: such buffers skip `plan_import` and
   are sampled directly, as the copy fallback's two textures are: no copy. The
   direct-sample cache entry holds two textures and two images.

@@ -68,7 +68,7 @@ fn push(frame: DmabufFrame, stream: &mut GpuStream) -> Result<(), String> {
                     fd: plane.fd,
                     offset: plane.offset,
                     stride: plane.stride,
-                    modifier: source.modifier,
+                    modifier: plane.modifier,
                 })
                 .collect();
             let imported = Arc::new(DmabufBuffer::from_planes(

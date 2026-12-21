@@ -1,16 +1,26 @@
-//! The 320×180 test recordings in `testing/fixtures`, split into the units
-//! a decoder takes, for this crate's tests and the window's.
+//! The test recordings in `testing/fixtures`, split into the units a
+//! decoder takes, for this crate's tests and the window's. See
+//! `testing/fixtures/streams.md`.
 
 use crate::VideoCodec;
 
-/// The recording of `codec`'s stream, read whole.
+/// The 320×180 recording of `codec`'s stream, read whole.
 pub fn recording(codec: VideoCodec) -> Vec<u8> {
-    let name = match codec {
+    read(match codec {
         VideoCodec::H264 => "stream-h264.h264",
         VideoCodec::H265 => "stream-h265.h265",
         VideoCodec::Av1 => "stream-av1.obu",
         other => panic!("no {other:?} recording"),
-    };
+    })
+}
+
+/// A 320×128 H264 recording, the 320×180 one's lower part: NVIDIA's VA-API
+/// driver tiles so short a picture's chroma in shorter blocks than its luma.
+pub fn short_recording() -> Vec<u8> {
+    read("stream-h264-short.h264")
+}
+
+fn read(name: &str) -> Vec<u8> {
     std::fs::read(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../testing/fixtures")

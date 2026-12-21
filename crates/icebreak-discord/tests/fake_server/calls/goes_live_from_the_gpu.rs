@@ -67,7 +67,7 @@ fn encode(
     sender: &StreamSender,
 ) {
     let piped = test_screen::pipewire_runs().then(|| {
-        let modifier = buffer.modifier;
+        let modifier = buffer.modifier();
         let producer = Producer::start(buffer.clone()).unwrap();
         let offer = Offer {
             formats: vec![(DRM_FORMAT_XRGB8888, vec![modifier])],

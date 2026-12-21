@@ -78,7 +78,7 @@ fn shares_the_test_screen_on_the_gpu_and_previews_it() {
         move || {
             let display = vaapi::open(&node).unwrap();
             let (_surface, buffer) = test_screen::picture(&display);
-            let modifier = buffer.modifier;
+            let modifier = buffer.modifier();
             let producer = Producer::start(buffer).unwrap();
             let offer = Offer {
                 formats: vaapi::capture_formats(&display),

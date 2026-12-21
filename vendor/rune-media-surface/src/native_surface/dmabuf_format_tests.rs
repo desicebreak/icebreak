@@ -236,6 +236,13 @@ fn explicit_nonlinear_and_multiplane_modifiers_validate_properly() {
     ];
     let err = validate_buffer_planes(&mismatch, [64, 64], DRM_FORMAT_ABGR8888).unwrap_err();
     assert!(err.contains("doesn't match plane 0 modifier"), "unexpected error: {err}");
+    // Icebreak: NVIDIA's short NV12, its chroma in shorter blocks than its luma.
+    let nvidia = [
+        plane(0, 320, 0x0300_0000_0060_6014, 65536, Some((1, 90))),
+        plane(0, 320, 0x0300_0000_0060_6013, 32768, Some((1, 91))),
+    ];
+    assert!(validate_buffer_planes(&nvidia, [320, 128], DRM_FORMAT_NV12).is_ok());
+    assert!(validate_buffer_planes(&mismatch, [64, 64], DRM_FORMAT_NV12).is_err());
 
     assert!(validate_buffer_planes(&[], [64, 64], DRM_FORMAT_ABGR8888).is_err());
     let five = vec![plane(0, 64, MOD_AMD_GFX11_TILED, 4096, Some((1, 81))); MAX_DMABUF_PLANES + 1];

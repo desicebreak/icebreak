@@ -56,15 +56,16 @@ tied to a service:
    ([vendored](../building.md#dependency-sources)) into surfaces its pool
    keeps: the decoder's reference pictures plus four for the window, of
    the stream's coded size. Each is exported once, with its first picture,
-   as NV12 with an explicit modifier, each plane a layer of its own; a
-   picture the window holds stays out of the pool. Each frame gives its
-   picture as soon as it's decoded: H264 and H265 frames end with an
-   access unit delimiter, which finishes the picture, and H264 pictures
-   leave the DPB once more wait than the stream reorders. AV1 frames come
-   from the RTP receiver with their last OBU unsized, as DAVE leaves them,
-   and get their sizes back before cros-codecs' parser takes them. A frame
-   that panics the parser is an error: the worker starts a new decoder and
-   asks for a keyframe. A picture the window can't import (`Unshowable`)
+   as NV12, each plane a layer of its own at its own explicit modifier:
+   NVIDIA's driver tiles the chroma of a picture up to about 160 rows tall
+   in shorter blocks than its luma. A picture the window holds stays out
+   of the pool. Each frame gives its picture as soon as it's decoded: H264
+   and H265 frames end with an access unit delimiter, which finishes the
+   picture, and H264 pictures leave the DPB once more wait than the stream
+   reorders. AV1 frames come from the RTP receiver with their last OBU
+   unsized, as DAVE leaves them, and get their sizes back before
+   cros-codecs' parser takes them. A frame that panics the parser is an
+   error: the worker starts a new decoder and asks for a keyframe. A picture the window can't import (`Unshowable`)
    makes the worker decode the stream on the CPU from its next keyframe.
 5. The worker sends each buffer's descriptors once over `SCM_RIGHTS`, then
    only its id per picture, and writes the frame line that wakes the
@@ -80,12 +81,12 @@ tied to a service:
    two planes as an R8 and an RG8 texture: on Intel it imports the buffer
    as one NV12 image and copies each plane out on the GPU; on NVIDIA,
    whose one-image import reads the chroma wrongly, it imports each plane
-   as an image of its own and samples them where they are. It converts
-   NV12 to RGB and scales it on the GPU as it draws the tile
-   (`El::native_surface`). Once Rune has read the picture, or dropped it
-   unread for a newer one, the window tells the worker, which gives the
-   buffer back to the decoder. The Stream tab names the engine, such as
-   `VA-API (renderD128 (iHD))`.
+   as an image of its own, at its own modifier, and samples them where
+   they are. It converts NV12 to RGB and scales it on the GPU as it draws
+   the tile (`El::native_surface`). Once Rune has read the picture, or
+   dropped it unread for a newer one, the window tells the worker, which
+   gives the buffer back to the decoder. The Stream tab names the engine,
+   such as `VA-API (renderD128 (iHD))`.
 
 ## Capturing the screen on Linux
 
@@ -292,10 +293,5 @@ format through the call's encoder.
 
 ## Known gaps
 
-- nvidia-vaapi-driver tiles the two planes of a picture up to about 144
-  rows tall differently, which the window can't import as one picture, so
-  such a stream decodes on the CPU on NVIDIA. A taller surface doesn't
-  help: the driver copies each picture's chroma from as far down as the
-  surface is tall.
 - On a machine with two GPUs, video decodes on the one the window draws
   on; one whose GPU decodes nothing doesn't borrow the other's decoder.

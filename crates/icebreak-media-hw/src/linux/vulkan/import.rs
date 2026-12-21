@@ -108,7 +108,7 @@ fn import(context: &Arc<Context>, buffer: &DmabufBuffer) -> Result<Imported> {
             depth_pitch: 0,
         }];
         let mut modifier = vk::ImageDrmFormatModifierExplicitCreateInfoEXT::builder()
-            .drm_format_modifier(buffer.modifier)
+            .drm_format_modifier(buffer.modifier())
             .plane_layouts(&layouts);
         let mut external = vk::ExternalMemoryImageCreateInfo::builder()
             .handle_types(vk::ExternalMemoryHandleTypeFlags::DMA_BUF_EXT);

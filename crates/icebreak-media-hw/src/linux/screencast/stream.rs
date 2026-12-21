@@ -419,6 +419,7 @@ unsafe fn picture(state: &State, buffer: *mut pw::sys::pw_buffer) -> Option<Pict
                         fd,
                         offset,
                         stride: stride as u32,
+                        modifier,
                     })
                 })
                 .collect::<std::io::Result<Vec<_>>>()
@@ -426,7 +427,6 @@ unsafe fn picture(state: &State, buffer: *mut pw::sys::pw_buffer) -> Option<Pict
             *known = Some(Arc::new(DmabufBuffer {
                 id,
                 fourcc: format.fourcc,
-                modifier,
                 width: format.width,
                 height: format.height,
                 planes,

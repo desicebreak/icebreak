@@ -53,12 +53,14 @@ mod linux {
     /// A modifier no one may import by: Rune refuses it.
     pub const DRM_FORMAT_MOD_INVALID: u64 = 0x00ff_ffff_ffff_ffff;
 
-    /// Where one plane of a [`DmabufBuffer`] is, in which file.
+    /// Where one plane of a [`DmabufBuffer`] is, in which file, and how
+    /// it is laid out there: its explicit DRM modifier.
     #[derive(Debug)]
     pub struct DmabufPlane {
         pub fd: OwnedFd,
         pub offset: u32,
         pub stride: u32,
+        pub modifier: u64,
     }
 
     /// One GPU buffer pictures are made in, again and again: exported once,
@@ -68,8 +70,6 @@ mod linux {
         /// The producer's name for it, unique while it lives.
         pub id: u64,
         pub fourcc: u32,
-        /// The explicit DRM modifier every plane shares.
-        pub modifier: u64,
         /// The picture's size in pixels; the buffer may be larger, as a
         /// decoder's coded size is.
         pub width: u32,
@@ -132,6 +132,15 @@ mod linux {
     }
 
     impl DmabufBuffer {
+        /// The first plane's modifier, which every plane shares but in
+        /// the short pictures NVIDIA's VA-API driver decodes: it tiles
+        /// their chroma in shorter blocks than their luma.
+        pub fn modifier(&self) -> u64 {
+            self.planes
+                .first()
+                .map_or(DRM_FORMAT_MOD_INVALID, |plane| plane.modifier)
+        }
+
         /// Each plane's file again, as an importer that takes ownership of
         /// them wants; the buffer keeps its own.
         pub fn dup_planes(&self) -> std::io::Result<Vec<DmabufPlane>> {
@@ -142,6 +151,7 @@ mod linux {
                         fd: plane.fd.try_clone()?,
                         offset: plane.offset,
                         stride: plane.stride,
+                        modifier: plane.modifier,
                     })
                 })
                 .collect()

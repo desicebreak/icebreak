@@ -195,7 +195,8 @@ dependency in Cargo.toml:
 - `rune-gpu`: Rune's GPU backends at the window's rev, whose Vulkan backend
   offers NV12 and copies NV12's planes, for the DMA-BUFs video decodes into.
 - `rune-media-surface`: Rune's video surfaces at the window's rev, importing
-  NVIDIA's NV12 DMA-BUFs one plane per image, whose chroma Rune read as zeros.
+  NVIDIA's NV12 DMA-BUFs one plane per image, whose chroma Rune read as zeros,
+  each plane at its own modifier.
 - `cros-codecs`: cros-codecs 0.0.6, decoding on NVIDIA's VA-API driver,
   showing each H264 and H265 picture once it's decoded, failing on an AV1
   frame that would have panicked its parser, and making an IDR picture when
