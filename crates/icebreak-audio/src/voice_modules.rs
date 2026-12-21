@@ -76,7 +76,7 @@ impl Modules {
         10f32.powf(decibels / 20.0)
     }
 
-    /// The bitrate in bit/s, for libopus.
+    /// The bitrate in bit/s, for Opus.
     pub fn bitrate(&self) -> i32 {
         self.bitrate_kbps.clamp(LEAST_KBPS, MOST_KBPS) as i32 * 1000
     }

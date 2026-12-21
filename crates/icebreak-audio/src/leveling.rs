@@ -20,6 +20,7 @@ pub fn enabled() -> bool {
 
 /// Levels the microphone in LiveKit's calls too, which WebRTC captures itself,
 /// and sets its volume.
+#[cfg(feature = "livekit")]
 pub fn install() {
     static INSTALL: std::sync::Once = std::sync::Once::new();
     INSTALL.call_once(|| {
@@ -27,8 +28,10 @@ pub fn install() {
     });
 }
 
+#[cfg(feature = "livekit")]
 struct Capture(Leveler);
 
+#[cfg(feature = "livekit")]
 impl webrtc_sys::capture::CaptureProcessor for Capture {
     fn ramp(&mut self, samples: &[f32], sample_rate: u32) -> (f32, f32) {
         self.0

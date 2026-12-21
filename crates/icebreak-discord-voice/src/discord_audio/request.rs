@@ -66,8 +66,8 @@ impl CaptureRequest {
                     stream.read(block);
                     let read = Instant::now();
                     boost(block, gain);
-                    while let Ok(mut played) = reverse.try_recv() {
-                        processing.played(&mut played);
+                    while let Ok(played) = reverse.try_recv() {
+                        processing.played(&played);
                         recycle(played);
                     }
                     processing.hear(block);
@@ -180,7 +180,7 @@ fn processes_a_recording() {
         .map(|path| std::fs::read(path).unwrap());
     icebreak_audio::push_to_talk::set_on(keys.is_some());
     // The same echo cancellation alone, to hear what it leaves.
-    let mut echo = AudioProcessingModule::new(true, false, true, false);
+    let mut echo = Apm::echo();
     let mut echoed = Vec::new();
     let mut processing = Processing::new(None);
     let (mut processed, mut sent) = (Vec::new(), Vec::new());
@@ -206,14 +206,14 @@ fn processes_a_recording() {
                     .flat_map(|sample| [*sample, *sample])
                     .collect();
                 frame.resize(FRAME * 2, 0);
-                processing.played(&mut frame.clone());
-                let _ = echo.process_reverse_stream(&mut frame, SAMPLE_RATE as i32, 2);
+                processing.played(&frame);
+                echo.render(&frame);
                 let mut alone = *block;
-                let _ = echo.process_stream(&mut alone, SAMPLE_RATE as i32, 1);
+                echo.capture(&mut alone);
                 echoed.extend(alone);
             } else if far.is_some() {
                 let mut alone = *block;
-                let _ = echo.process_stream(&mut alone, SAMPLE_RATE as i32, 1);
+                echo.capture(&mut alone);
                 echoed.extend(alone);
             }
             processing.hear(block);

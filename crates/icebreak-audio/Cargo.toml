@@ -24,6 +24,10 @@ plugins = ["discord"]
 # the start, so no test of a crate that turns this on reads the microphone or
 # plays on the speakers of whoever runs it.
 test-fixtures = []
+# LiveKit's calls (Matrix): its device list, which those calls choose by,
+# Icebreak's leveling installed in what its libwebrtc captures, and, on
+# Android, its Java classes. Discord voice needs none of it.
+livekit = ["dep:livekit", "dep:webrtc-sys", "dep:jni"]
 
 # Everything with a thread of its own for audio, and nothing that knows a
 # network: the devices and what plays through them, the sounds, and the
@@ -35,7 +39,8 @@ bytemuck = "1"
 icebreak-model = { path = "../icebreak-model" }
 icebreak-discord-voice-net = { path = "../icebreak-discord-voice-net", optional = true }
 tracing.workspace = true
-tokio.workspace = true
+# `push_to_talk::changed` waits with `select!`.
+tokio = { workspace = true, features = ["macros"] }
 serde.workspace = true
 # The digests that name a plugin's sounds once decoded.
 sha2 = { workspace = true }
@@ -53,10 +58,10 @@ realfft = "3.5"
 nnnoiseless = { version = "0.5.2", default-features = false, optional = true }
 rand = { version = "0.10", optional = true }
 # Lists the devices LiveKit's calls use.
-livekit.workspace = true
+livekit = { workspace = true, optional = true }
 # Levels the voice in LiveKit's calls, through Icebreak's patch to its WebRTC
 # bindings.
-webrtc-sys = "=0.3.35"
+webrtc-sys = { version = "=0.3.35", optional = true }
 # Icebreak's own sound on Linux, macOS, iOS and Android, and Windows's second
 # choice: ALSA, WASAPI, CoreAudio and AAudio behind one API; see
 # `audio_io/portable.rs`.
@@ -79,7 +84,7 @@ libpulse-simple-binding = { version = "2", default-features = false }
 # finds its Java classes through them; `audio_io` hands both.
 ndk-context = "0.1"
 # LiveKit's libwebrtc takes the VM and context as these, the version it uses.
-jni = "0.21"
+jni = { version = "0.21", optional = true }
 
 [target.'cfg(windows)'.dependencies]
 # Icebreak's own sound goes through WASAPI. sysinfo already builds this

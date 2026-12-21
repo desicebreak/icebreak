@@ -365,7 +365,7 @@ impl Speaker {
         };
         match decoded {
             Ok(samples) if samples > 0 => Some(samples),
-            // A packet libopus can't read, or one that decodes to nothing,
+            // A packet Opus can't read, or one that decodes to nothing,
             // is a missing frame like any other: Opus conceals 20 ms on from
             // the last frame that played, so the mix hears the sound carry on
             // rather than a hole where a word was. A stream's playout

@@ -47,7 +47,6 @@ anyhow.workspace = true
 chrono.workspace = true
 directories.workspace = true
 futures-util.workspace = true
-livekit.workspace = true
 rustls.workspace = true
 serde.workspace = true
 # The application's state: `Application`, `AppState`, actions and effects, and the

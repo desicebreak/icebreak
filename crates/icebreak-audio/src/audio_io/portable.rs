@@ -348,17 +348,30 @@ impl Input {
 }
 
 /// Gives cpal the Java VM and the context it opens AAudio through, which
-/// Rune's own JNI layer doesn't, and LiveKit's libwebrtc the same, for its Java
-/// classes: call it once from the app's entry point before any sound or
-/// call. `vm` is the `JavaVM`, and `context` a global reference to the
-/// application's `Context`.
+/// Rune's own JNI layer doesn't, and, with LiveKit's calls built in, gives
+/// LiveKit's libwebrtc the same, for its Java classes: call it once from the
+/// app's entry point before any sound or call. `vm` is the `JavaVM`, and
+/// `context` a global reference to the application's `Context`.
 ///
 /// # Safety
 /// Both must be valid for as long as the process runs.
 #[cfg(target_os = "android")]
 pub unsafe fn initialize_android(vm: *mut std::ffi::c_void, context: *mut std::ffi::c_void) {
     // SAFETY: as the caller promises.
-    unsafe { ndk_context::initialize_android_context(vm, context) }
+    unsafe { ndk_context::initialize_android_context(vm, context) };
+    // SAFETY: as the caller promises.
+    #[cfg(feature = "livekit")]
+    unsafe {
+        initialize_livekit(vm, context)
+    };
+}
+
+/// [`initialize_android`]'s part for LiveKit's libwebrtc.
+///
+/// # Safety
+/// As for [`initialize_android`].
+#[cfg(all(target_os = "android", feature = "livekit"))]
+unsafe fn initialize_livekit(vm: *mut std::ffi::c_void, context: *mut std::ffi::c_void) {
     // SAFETY: as the caller promises; the context lives as long as the
     // process, so the borrowed `JObject` never outlives it.
     unsafe {

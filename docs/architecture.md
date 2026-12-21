@@ -322,7 +322,7 @@ Icebreak's own sound outside LiveKit's calls goes through
 [`audio_io.rs`](../crates/icebreak-audio/src/audio_io.rs): Discord voice, the input
 meter, ringing, Icebreak's sounds, a watched stream's or a video's sound, and what
 other applications play for Go Live. It opens a microphone or speakers by the
-device id LiveKit lists, `None` being the system's default, and reads or writes
+device id `audio_io::listing` lists, `None` being the system's default, and reads or writes
 on the caller's thread in the caller's own buffers. That's libpulse on Linux
 (PulseAudio, or PipeWire's PulseAudio server), cpal on macOS, iOS and
 Android, and WASAPI in shared mode on Windows, with
