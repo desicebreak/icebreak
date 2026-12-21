@@ -15,7 +15,9 @@
 use crate::prelude::*;
 use crate::*;
 use icebreak_app_state::state::stickers::*;
-use icebreak_model::chat::{Permission, PlaceUses, Sticker, StickerCollection};
+use icebreak_model::chat::{
+    MOST_FAVORITE_STICKERS, Permission, PlaceUses, Sticker, StickerCollection,
+};
 
 /// What the window asks of this area.
 pub trait StickersQueries {
@@ -43,15 +45,6 @@ pub trait StickersActions {
     -> Vec<Effect>;
     /// The default packs as Icebreak kept them, shown until Discord's come.
     fn kept_sticker_packs_came(&mut self, packs: Vec<StickerCollection>) -> Vec<Effect>;
-    /// Takes the server's stickers as a change gave them, when the picker
-    /// lists that server.
-    #[cfg_attr(
-        not(feature = "discord"),
-        allow(
-            clippy::needless_pass_by_ref_mut,
-            reason = "builds with Discord change it"
-        )
-    )]
     /// Fetches the pictures of every sticker the picker offers into the disk
     /// cache, ahead of it showing them, once a collection: nothing is decoded
     /// or held, and a tile then reads its picture from the disk.
@@ -71,7 +64,7 @@ pub trait StickersActions {
     /// A sticker's star: keeps it among the favorites, or lets it go. With a
     /// Discord account the star is the account's, shared with its other
     /// clients as an emoji's is, and refused past
-    /// [`icebreak_discord_proto::frecency::MOST_FAVORITE_STICKERS`] as Discord's
+    /// [`MOST_FAVORITE_STICKERS`] as Discord's
     /// client refuses it; without one it is this device's.
     fn favorite_sticker(&mut self, id: String) -> Vec<Effect>;
     /// A sticker was sent, or why it couldn't be.
@@ -85,15 +78,9 @@ pub trait StickersActions {
 trait StickersHelpers {
     /// Every server this account is in, its name and the stickers the
     /// snapshot gave it that its boosts cover, by id.
-    #[cfg(feature = "discord")]
-    fn snapshot_stickers(&self) -> Vec<(String, String, Vec<Sticker>)>;
-    #[cfg(not(feature = "discord"))]
-    fn snapshot_stickers(&self) -> Vec<(String, String, Vec<Sticker>)>;
+    fn snapshot_stickers(&self) -> Vec<ServerStickers>;
     /// The servers' stickers their boosts no longer cover, by id, while a
     /// plugin has them offered; none otherwise, as none are listed.
-    #[cfg(feature = "discord")]
-    fn snapshot_unavailable_stickers(&self) -> HashSet<String>;
-    #[cfg(not(feature = "discord"))]
     fn snapshot_unavailable_stickers(&self) -> HashSet<String>;
 }
 
@@ -142,11 +129,7 @@ impl StickersActions for Application {
         }
         self.state.stickers.unlocked = self.unlocks_stickers();
         self.state.stickers.unavailable = self.snapshot_unavailable_stickers();
-        self.state.stickers.servers = self
-            .snapshot_stickers()
-            .into_iter()
-            .map(|(id, name, stickers)| ServerStickers { id, name, stickers })
-            .collect();
+        self.state.stickers.servers = self.snapshot_stickers();
     }
 
     fn load_sticker_packs(&mut self) -> Vec<Effect> {
@@ -191,15 +174,7 @@ impl StickersActions for Application {
         self.prefetch_stickers()
     }
 
-    #[cfg_attr(
-        not(feature = "discord"),
-        allow(
-            clippy::needless_pass_by_ref_mut,
-            reason = "builds with Discord change it"
-        )
-    )]
     fn prefetch_stickers(&mut self) -> Vec<Effect> {
-        #[cfg(feature = "discord")]
         let view = self.state.view(Network::Discord).cloned();
         let picker = &mut self.state.stickers;
         let mut wanted = vec![];
@@ -209,32 +184,15 @@ impl StickersActions for Application {
             }
         }
         // Each server's list once, and again once it changed.
-        #[cfg(feature = "discord")]
-        for server in (view.as_deref())
-            .and_then(icebreak_app_state::discord_snapshot)
-            .into_iter()
-            .flat_map(|snapshot| &snapshot.servers)
-        {
-            let fetched = picker.prefetched_servers.get(&server.id);
-            if fetched.is_some_and(|fetched| Arc::ptr_eq(fetched, &server.stickers)) {
-                continue;
+        if let Some(view) = view.as_deref() {
+            for (server, list) in view.directory.sticker_lists() {
+                let fetched = picker.prefetched_servers.get(&server);
+                if fetched.is_some_and(|fetched| fetched.same(&list)) {
+                    continue;
+                }
+                wanted.extend(view.directory.sticker_pictures(&server));
+                picker.prefetched_servers.insert(server, list);
             }
-            picker
-                .prefetched_servers
-                .insert(server.id.clone(), server.stickers.clone());
-            wanted.extend(
-                server
-                    .stickers
-                    .iter()
-                    .filter(|sticker| !sticker.unavailable)
-                    .map(|sticker| {
-                        icebreak_discord_proto::ready::sticker_at(
-                            &sticker.id,
-                            sticker.format,
-                            icebreak_discord_proto::stickers::TILE_SIZE,
-                        )
-                    }),
-            );
         }
         for sticker in &picker.favorites {
             if picker.prefetched.insert(format!("favorite:{}", sticker.id)) {
@@ -243,8 +201,7 @@ impl StickersActions for Application {
         }
         // What the disk already holds needs no download: the check is a stat,
         // and keeps a cache that lost a picture from staying short one.
-        #[cfg(feature = "discord")]
-        wanted.retain(|url| !icebreak_discord_api::cache::picture_is_kept(url));
+        wanted.retain(|url| icebreak_model::kept::kept_picture(url).is_none());
         (!wanted.is_empty())
             .then_some(Effect::Backend(Command::Media(
                 MediaCommand::PrefetchPictures(wanted),
@@ -401,10 +358,7 @@ impl StickersActions for Application {
     }
 
     fn favorite_sticker(&mut self, id: String) -> Vec<Effect> {
-        #[cfg(feature = "discord")]
-        let account = !self.state.preview && self.discord_snapshot().is_some();
-        #[cfg(not(feature = "discord"))]
-        let account = false;
+        let account = !self.state.preview && self.state.view(Network::Discord).is_some();
         let picker = &mut self.state.stickers;
         if picker.is_favorite_sticker(&id) {
             picker.favorites.retain(|sticker| sticker.id != id);
@@ -426,18 +380,13 @@ impl StickersActions for Application {
                 self.state.stickers.favorites.push(sticker);
                 return vec![];
             }
-            #[cfg(feature = "discord")]
-            {
-                let most = icebreak_discord_proto::frecency::MOST_FAVORITE_STICKERS;
-                if self.state.stickers.discord_favorites.len() >= most {
-                    self.state.notice =
-                        Some(format!("You can have up to {most} favourite stickers."));
-                    return vec![];
-                }
-                self.state.stickers.discord_favorites.push(id);
+            let most = MOST_FAVORITE_STICKERS;
+            if self.state.stickers.discord_favorites.len() >= most {
+                self.state.notice = Some(format!("You can have up to {most} favourite stickers."));
+                return vec![];
             }
+            self.state.stickers.discord_favorites.push(id);
         }
-        #[cfg(feature = "discord")]
         if account {
             return vec![Effect::Backend(Command::Expressions(
                 ExpressionCommand::SetFavoriteStickers(
@@ -490,59 +439,19 @@ impl StickersActions for Application {
 }
 
 impl StickersHelpers for Application {
-    #[cfg(feature = "discord")]
-    fn snapshot_stickers(&self) -> Vec<(String, String, Vec<Sticker>)> {
-        let Some(snapshot) = self.discord_snapshot() else {
-            return vec![];
-        };
-        snapshot
-            .servers
-            .iter()
-            .map(|server| {
-                let stickers = server
-                    .stickers
-                    .iter()
-                    .filter(|sticker| !sticker.unavailable || self.state.stickers.unlocked)
-                    .map(|sticker| Sticker {
-                        picture: icebreak_discord_proto::ready::sticker_at(
-                            &sticker.id,
-                            sticker.format,
-                            icebreak_discord_proto::stickers::TILE_SIZE,
-                        ),
-                        id: sticker.id.clone(),
-                        name: sticker.name.clone(),
-                        format: sticker.format,
-                        usable: true,
-                        tags: sticker.tags.clone(),
-                    })
-                    .collect();
-                (server.id.clone(), server.name.clone(), stickers)
-            })
-            .collect()
+    fn snapshot_stickers(&self) -> Vec<ServerStickers> {
+        self.state
+            .directory(Network::Discord)
+            .server_stickers(self.state.stickers.unlocked)
     }
 
-    #[cfg(not(feature = "discord"))]
-    fn snapshot_stickers(&self) -> Vec<(String, String, Vec<Sticker>)> {
-        vec![]
-    }
-
-    #[cfg(feature = "discord")]
     fn snapshot_unavailable_stickers(&self) -> HashSet<String> {
-        match self.discord_snapshot() {
-            Some(snapshot) if self.state.stickers.unlocked => snapshot
-                .servers
-                .iter()
-                .flat_map(|server| server.stickers.iter())
-                .filter(|sticker| sticker.unavailable)
-                .map(|sticker| sticker.id.clone())
-                .collect(),
-            _ => HashSet::new(),
+        if !self.state.stickers.unlocked {
+            return HashSet::new();
         }
-    }
-
-    #[cfg(not(feature = "discord"))]
-    fn snapshot_unavailable_stickers(&self) -> HashSet<String> {
-        HashSet::new()
+        self.state
+            .directory(Network::Discord)
+            .unavailable_stickers()
     }
 }
 

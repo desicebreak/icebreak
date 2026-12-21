@@ -92,6 +92,10 @@ pub struct Topic {
 /// a doubled display, and for a message of nothing but emoji.
 pub const EMOJI_PICTURE_SIZE: u32 = 64;
 
+/// The most emoji an account keeps among its favourites, as Discord's
+/// client allows.
+pub const MOST_FAVORITE_EMOJIS: usize = 250;
+
 /// A server's custom emoji that this account may use where it's writing.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EmojiSet {

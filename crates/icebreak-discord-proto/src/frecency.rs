@@ -208,7 +208,7 @@ pub fn read_emojis(encoded: &str) -> Option<Emojis> {
 }
 
 /// The most favourite stickers Discord's client keeps.
-pub const MOST_FAVORITE_STICKERS: usize = 250;
+pub const MOST_FAVORITE_STICKERS: usize = icebreak_model::chat::MOST_FAVORITE_STICKERS;
 
 /// The favourite stickers' ids, as base64 `FrecencyUserSettings` holding only
 /// them, which a PATCH of `/users/@me/settings-proto/2` puts in place of the
@@ -228,7 +228,7 @@ pub fn write_favorite_stickers(favorites: &[String]) -> String {
 }
 
 /// The most favourite emoji Discord's client keeps.
-pub const MOST_FAVORITE_EMOJIS: usize = 250;
+pub const MOST_FAVORITE_EMOJIS: usize = icebreak_model::chat::MOST_FAVORITE_EMOJIS;
 
 /// The favourite emoji, each a custom emoji's id or a Unicode emoji's Discord
 /// name, as base64 `FrecencyUserSettings` holding only them, which a PATCH of

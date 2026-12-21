@@ -71,6 +71,7 @@ impl RoleRules {
 /// What a server says of itself that its menus and dialogs ask.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ServerInfo {
+    pub name: String,
     /// The user id of its owner.
     pub owner: Option<String>,
     /// Its moderators need two-factor authentication.

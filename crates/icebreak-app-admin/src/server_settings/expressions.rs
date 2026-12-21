@@ -183,15 +183,11 @@ impl ServerSettingsExpressionsActions for Application {
         if self.settings_server().as_deref() != Some(&server) {
             return;
         }
-        #[cfg(feature = "discord")]
-        let seen = self
-            .discord_place(&server)
-            .map(|(known, _, _)| known.emojis.clone());
+        let seen = self.state.directory_of(&server).emoji_list(&server);
         let mut error = None;
         let Some(page) = self.emoji_page() else {
             return;
         };
-        #[cfg(feature = "discord")]
         if emojis.is_some() {
             page.seen = seen;
         }
@@ -356,19 +352,13 @@ impl ServerSettingsExpressionsActions for Application {
         let Some(server) = self.settings_server() else {
             return vec![];
         };
-        let Some(now) = self
-            .discord_place(&server)
-            .map(|(known, _, _)| known.emojis.clone())
-        else {
+        let Some(now) = self.state.directory_of(&server).emoji_list(&server) else {
             return vec![];
         };
         let Some(page) = self.emoji_page() else {
             return vec![];
         };
-        let changed = page
-            .seen
-            .as_ref()
-            .is_some_and(|seen| !Arc::ptr_eq(seen, &now));
+        let changed = page.seen.as_ref().is_some_and(|seen| !seen.same(&now));
         if page.seen.is_none() || page.pending > 0 {
             page.seen = Some(now);
             return vec![];

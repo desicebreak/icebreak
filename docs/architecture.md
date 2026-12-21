@@ -145,10 +145,15 @@ roles let this account do or how it notifies it, go to the view's
 `Directory` (`icebreak-model`'s `directory/`, a trait per area: `People`,
 `Servers`, `Channels` for the channel list's layout, follows and
 overwrites, `Threads` for threads and forums, `Apps` for where commands
-are used). Discord's snapshot itself answers them
+are used, `Expressions` for the servers' emoji and stickers and whether
+the account may use them). Discord's snapshot itself answers them
 (`icebreak-discord-proto`'s `directory/`), so publishing it copies nothing,
 and the app asks `AppState::directory_of(place)` without naming the
-network. Code that still
+network. A list the app caches by the network's copy of it, such as a
+server's stickers fetched ahead, is held as a `ListToken`, which is the same
+while the network shares the same list. Pictures kept on disk are found
+through `icebreak-model`'s `kept::kept_picture`, which the network that keeps
+them (Discord's cache, as it opens) fills in. Code that still
 reads Discord's own types reaches the snapshot through
 `Application::discord_snapshot` until those types move into the Discord
 crates.

@@ -34,6 +34,7 @@ impl Servers for Snapshot {
     fn server_info(&self, place: &str) -> Option<ServerInfo> {
         let (server, _, _) = self.place(place)?;
         Some(ServerInfo {
+            name: server.name.clone(),
             owner: server.owner_id.clone(),
             mfa_required: server.mfa_level != 0,
             verified: server.verified,

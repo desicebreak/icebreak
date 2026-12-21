@@ -5,6 +5,7 @@
 
 mod apps;
 mod channels;
+mod expressions;
 mod people;
 mod servers;
 mod threads;

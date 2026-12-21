@@ -1,8 +1,6 @@
 //! `Application`: the state plus what the areas keep between actions.
 
 use super::*;
-#[cfg(feature = "discord")]
-use icebreak_model::chat::EMOJI_PICTURE_SIZE;
 use icebreak_model::chat::{CustomEmoji, Staged};
 use icebreak_protocol::chat::{Alert, Notification};
 
@@ -387,39 +385,15 @@ impl Application {
 
 impl Application {
     pub fn status_emoji(&self, name: &str) -> Result<CustomEmoji, &'static str> {
-        #[cfg(feature = "discord")]
-        if let Some(snapshot) = self.discord_snapshot() {
-            if !snapshot
-                .account
-                .as_ref()
-                .is_some_and(|account| account.premium_type > 0)
-            {
-                return Err("A custom emoji in a status needs Discord Nitro.");
-            }
-            return snapshot
-                .servers
-                .iter()
-                .flat_map(|server| server.emojis.iter())
-                .find(|emoji| {
-                    emoji.available
-                        && (format!(":{}:", emoji.name) == name
-                            || format!("{}:{}", emoji.name, emoji.id) == name)
-                })
-                .map(|emoji| CustomEmoji {
-                    text: format!(":{}:", emoji.name),
-                    id: emoji.id.clone(),
-                    animated: emoji.animated,
-                    usable: true,
-                    picture: icebreak_discord_proto::ready::custom_emoji(
-                        &emoji.id,
-                        emoji.animated,
-                        EMOJI_PICTURE_SIZE,
-                    ),
-                })
-                .ok_or("None of your servers has that emoji.");
+        let Some(view) = self.state.view(Network::Discord) else {
+            return Err("Discord isn't linked on this device.");
+        };
+        if !view.directory.nitro() {
+            return Err("A custom emoji in a status needs Discord Nitro.");
         }
-        let _ = name;
-        Err("Discord isn't linked on this device.")
+        view.directory
+            .status_emoji(name)
+            .ok_or("None of your servers has that emoji.")
     }
 }
 

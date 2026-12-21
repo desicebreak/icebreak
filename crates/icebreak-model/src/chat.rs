@@ -26,7 +26,8 @@ pub use channels::{
 };
 pub use discovery::{
     DiscordEmojis, DiscoverableServer, DiscoveryPage, FavoriteGif, Gif, GifCategory, InvitePreview,
-    JoinedServer, PlaceUses, ServerPreview, Sticker, StickerCollection, TagServer, TagServerAnswer,
+    JoinedServer, MOST_FAVORITE_STICKERS, PlaceUses, STICKER_TILE_SIZE, ServerPreview,
+    ServerStickers, Sticker, StickerCollection, TagServer, TagServerAnswer,
 };
 pub use embeds::{
     Beside, ButtonStyle, Card, CardButton, CardOption, CardRow, Embed, EmbedField, ForwardOrigin,
@@ -59,8 +60,8 @@ pub use rooms::{
     MarkKind, Playing, Reacts, RequestPreview,
 };
 pub use search::{
-    EMOJI_PICTURE_SIZE, EmojiSet, MentionsQuery, Reaction, Reactor, SearchHit, SearchSort,
-    Searched, Topic, UnreadPage, wire_emoji,
+    EMOJI_PICTURE_SIZE, EmojiSet, MOST_FAVORITE_EMOJIS, MentionsQuery, Reaction, Reactor,
+    SearchHit, SearchSort, Searched, Topic, UnreadPage, wire_emoji,
 };
 pub use servers::{
     ChannelFavorite, ChannelKind, ChannelPlacement, ChannelSettings, ChatServer, ListedCategory,

@@ -1,8 +1,6 @@
 //! Emoji and Stickers, as Discord's server settings have them: the
 //! (the behaviour is in the admin area; this file holds the types)
 
-#[cfg(feature = "discord")]
-use super::*;
 use icebreak_protocol::chat::{
     GuildSettings, PickedPicture, ServerEmoji, ServerSticker, StickerForm,
 };
@@ -83,10 +81,9 @@ pub struct EmojiPage {
     /// Requests sent whose answers haven't come: the list waits for the
     /// last, so one answer doesn't undo another's change.
     pub pending: usize,
-    /// The snapshot's emoji when the list came: a new list means
+    /// The account's emoji list when the page's came: a new list means
     /// GUILD_EMOJIS_UPDATE, and the page asks again, as Discord's does.
-    #[cfg(feature = "discord")]
-    pub seen: Option<Arc<Vec<icebreak_discord_proto::ready::Emoji>>>,
+    pub seen: Option<icebreak_model::directory::ListToken>,
 }
 
 impl EmojiPage {
@@ -96,7 +93,6 @@ impl EmojiPage {
             settings,
             upload: None,
             pending: 0,
-            #[cfg(feature = "discord")]
             seen: None,
         }
     }

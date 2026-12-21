@@ -26,13 +26,7 @@ pub const FREQUENT_STICKERS: usize = 20;
 /// as Discord's client ranks them, under no heading.
 pub const SEARCH_RESULTS: &str = "results";
 
-/// A server's own stickers, by its id.
-#[derive(Clone, Debug, Default)]
-pub struct ServerStickers {
-    pub id: String,
-    pub name: String,
-    pub stickers: Vec<Sticker>,
-}
+pub use icebreak_model::chat::ServerStickers;
 
 #[derive(Clone, Debug, Default)]
 pub struct StickerPicker {
@@ -70,9 +64,8 @@ pub struct StickerPicker {
     /// The packs and favourites whose pictures were fetched ahead, by id.
     pub prefetched: HashSet<String>,
     /// Each server's list of stickers whose pictures were fetched ahead, by
-    /// its id: the snapshot shares a list until it changes.
-    #[cfg(feature = "discord")]
-    pub prefetched_servers: HashMap<String, Arc<Vec<icebreak_discord_proto::stickers::Sticker>>>,
+    /// its own id: the account shares a list until it changes.
+    pub prefetched_servers: HashMap<String, icebreak_model::directory::ListToken>,
     /// Discord was asked for the packs, so a snapshot doesn't ask again;
     /// opening the picker does, which retries what failed.
     pub asked: bool,
@@ -394,53 +387,40 @@ impl Application {
         server: &str,
         stickers: &[icebreak_protocol::chat::ServerSticker],
     ) {
-        #[cfg(feature = "discord")]
-        {
-            let Some(guild) = server.strip_prefix("discord:") else {
-                return;
-            };
-            // A closed picker lists the snapshot's as it opens.
-            if !self.state.stickers.open {
-                return;
-            }
-            let stickers: Vec<Sticker> = stickers
-                .iter()
-                .filter(|sticker| sticker.available)
-                .map(|sticker| Sticker {
-                    picture: icebreak_discord_proto::ready::sticker_at(
-                        &sticker.id,
-                        sticker.format.into(),
-                        icebreak_discord_proto::stickers::TILE_SIZE,
-                    ),
-                    id: sticker.id.clone(),
-                    name: sticker.form.name.clone(),
-                    format: sticker.format.into(),
-                    usable: true,
-                    tags: sticker.form.tags.clone(),
-                })
-                .collect();
-            let name = self.server_name(guild);
-            let picker = &mut self.state.stickers;
-            match picker.servers.iter_mut().find(|known| known.id == guild) {
-                Some(known) => known.stickers = stickers,
-                None => picker.servers.push(ServerStickers {
-                    id: guild.to_owned(),
-                    name,
-                    stickers,
-                }),
-            }
+        let Some(guild) = ids::split_server(server) else {
+            return;
+        };
+        // A closed picker lists the snapshot's as it opens.
+        if !self.state.stickers.open {
+            return;
         }
-        #[cfg(not(feature = "discord"))]
-        let _ = (server, stickers);
-    }
-}
-
-impl Application {
-    #[cfg(feature = "discord")]
-    pub fn server_name(&self, id: &str) -> String {
-        self.discord_snapshot()
-            .and_then(|snapshot| snapshot.servers.iter().find(|server| server.id == id))
-            .map(|server| server.name.clone())
-            .unwrap_or_default()
+        let directory = self.state.directory_of(server);
+        let stickers: Vec<Sticker> = stickers
+            .iter()
+            .filter(|sticker| sticker.available)
+            .map(|sticker| Sticker {
+                picture: directory
+                    .sticker_picture(&sticker.id, sticker.format.into())
+                    .unwrap_or_default(),
+                id: sticker.id.clone(),
+                name: sticker.form.name.clone(),
+                format: sticker.format.into(),
+                usable: true,
+                tags: sticker.form.tags.clone(),
+            })
+            .collect();
+        let name = directory
+            .server_info(server)
+            .map(|info| info.name)
+            .unwrap_or_default();
+        let picker = &mut self.state.stickers;
+        match picker.servers.iter_mut().find(|known| known.id == guild) {
+            Some(known) => known.stickers = stickers,
+            None => picker.servers.push(ServerStickers {
+                id: guild.to_owned(),
+                name,
+                stickers,
+            }),
+        }
     }
 }

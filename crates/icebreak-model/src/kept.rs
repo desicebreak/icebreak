@@ -33,3 +33,20 @@ impl PartialEq for dyn KeptFile {
 }
 
 impl Eq for dyn KeptFile {}
+
+/// How the network that keeps pictures on disk finds one by its address.
+pub type FindKept = fn(&str) -> Option<Box<dyn KeptFile>>;
+
+static STORE: std::sync::OnceLock<FindKept> = std::sync::OnceLock::new();
+
+/// Names where kept pictures are found, as the network that keeps them
+/// opens its cache; the first call wins. Until then nothing is kept.
+pub fn keep_pictures_with(find: FindKept) {
+    let _ = STORE.set(find);
+}
+
+/// The picture kept on disk for `url`, if one is: what a plugin's
+/// `media.get` reads, and a prefetch needs no download for.
+pub fn kept_picture(url: &str) -> Option<Box<dyn KeptFile>> {
+    STORE.get().and_then(|find| find(url))
+}

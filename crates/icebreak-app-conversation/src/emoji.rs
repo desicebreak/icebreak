@@ -1,11 +1,9 @@
 //! The emoji and stickers this account may use, where, and the ones it uses most.
 
 use super::pictures::visible_range;
-#[cfg(feature = "discord")]
 use crate::prelude::*;
 use icebreak_app_state::state::prelude::*;
-#[cfg(feature = "discord")]
-use icebreak_model::chat::{EMOJI_PICTURE_SIZE, Permission};
+use icebreak_model::chat::{MOST_FAVORITE_EMOJIS, Permission};
 
 /// What the window asks of this area.
 pub trait EmojiQueries {
@@ -92,20 +90,9 @@ pub trait EmojiActions {
         room: Option<&str>,
         unlock: bool,
     ) -> Vec<icebreak_model::chat::EmojiSet>;
-    /// Whether this account may use a server's custom emoji in `room`, as
-    /// Discord's client has it: one its server's boosts no longer cover
-    /// never; the room's own server's without Nitro if it is still; another
-    /// server's with Nitro, and in a server's channel Use External Emojis
-    /// too.
-    #[cfg(feature = "discord")]
-    fn emoji_rule(
-        &self,
-        room: Option<&str>,
-    ) -> impl Fn(&str, &icebreak_discord_proto::ready::Emoji) -> bool;
     /// An emoji's star: puts it among the Discord account's favourites, last,
     /// or takes it out, as Discord's client does, which keeps at most
-    /// [`icebreak_discord_proto::frecency::MOST_FAVORITE_EMOJIS`]; every client of the
-    /// account shares them.
+    /// [`MOST_FAVORITE_EMOJIS`]; every client of the account shares them.
     #[cfg(feature = "discord")]
     fn favorite_emoji(&mut self, name: String) -> Vec<Effect>;
     #[cfg(not(feature = "discord"))]
@@ -130,42 +117,15 @@ trait EmojiHelpers {
 
 impl EmojiQueries for Application {
     fn discord_nitro(&self) -> bool {
-        #[cfg(feature = "discord")]
-        if let Some(snapshot) = self.discord_snapshot() {
-            return snapshot
-                .account
-                .as_ref()
-                .is_some_and(|account| account.premium_type > 0);
-        }
-        false
+        self.state.directory(Network::Discord).nitro()
     }
 
     fn emoji_server(&self, id: &str) -> Option<String> {
-        #[cfg(feature = "discord")]
-        if let Some(snapshot) = self.discord_snapshot() {
-            return snapshot
-                .servers
-                .iter()
-                .find(|server| server.emojis.iter().any(|emoji| emoji.id == id))
-                .map(|server| discord::server_id(&server.id));
-        }
-        #[cfg(not(feature = "discord"))]
-        let _ = id;
-        None
+        self.state.directory(Network::Discord).emoji_server(id)
     }
 
     fn sticker_server(&self, id: &str) -> Option<String> {
-        #[cfg(feature = "discord")]
-        if let Some(snapshot) = self.discord_snapshot() {
-            return snapshot
-                .servers
-                .iter()
-                .find(|server| server.stickers.iter().any(|sticker| sticker.id == id))
-                .map(|server| discord::server_id(&server.id));
-        }
-        #[cfg(not(feature = "discord"))]
-        let _ = id;
-        None
+        self.state.directory(Network::Discord).sticker_server(id)
     }
 
     fn emoji_sets(&self) -> Vec<icebreak_model::chat::EmojiSet> {
@@ -230,51 +190,13 @@ impl EmojiQueries for Application {
         room: Option<&str>,
         ids: &HashSet<&str>,
     ) -> Vec<icebreak_model::chat::CustomEmoji> {
-        #[cfg(feature = "discord")]
-        if let Some(snapshot) = self.discord_snapshot() {
-            if ids.is_empty() {
-                return Vec::new();
-            }
-            let here = room.and_then(ids::split_room).map(|(guild, _)| guild);
-            let nitro = snapshot
-                .account
-                .as_ref()
-                .is_some_and(|account| account.premium_type > 0);
-            let external = nitro && self.may_use_external_in(room, Permission::UseExternalEmojis);
-            return snapshot
-                .servers
-                .iter()
-                .flat_map(|server| {
-                    let ours = Some(server.id.as_str()) == here;
-                    server
-                        .emojis
-                        .iter()
-                        .filter(|emoji| emoji.available && ids.contains(emoji.id.as_str()))
-                        .map(move |emoji| {
-                            let usable = if ours {
-                                nitro || !emoji.animated
-                            } else {
-                                external
-                            };
-                            (emoji, usable)
-                        })
-                })
-                .map(|(emoji, usable)| icebreak_model::chat::CustomEmoji {
-                    text: format!(":{}:", emoji.name),
-                    id: emoji.id.clone(),
-                    animated: emoji.animated,
-                    usable,
-                    picture: icebreak_discord_proto::ready::custom_emoji(
-                        &emoji.id,
-                        emoji.animated,
-                        EMOJI_PICTURE_SIZE,
-                    ),
-                })
-                .collect();
+        if ids.is_empty() {
+            return Vec::new();
         }
-        #[cfg(not(feature = "discord"))]
-        let _ = (room, ids);
-        Vec::new()
+        let directory = self.state.directory(Network::Discord);
+        let external =
+            directory.nitro() && self.may_use_external_in(room, Permission::UseExternalEmojis);
+        directory.emoji_by_id(room, external, ids)
     }
 
     fn usable_emoji(&self) -> Vec<icebreak_model::chat::EmojiSet> {
@@ -356,61 +278,10 @@ impl EmojiActions for Application {
         room: Option<&str>,
         unlock: bool,
     ) -> Vec<icebreak_model::chat::EmojiSet> {
-        #[cfg(feature = "discord")]
-        if let Some(snapshot) = self.discord_snapshot() {
-            let usable = self.emoji_rule(room);
-            let here = room.and_then(ids::split_room).map(|(guild, _)| guild);
-            let mut servers: Vec<_> = snapshot.servers.iter().collect();
-            servers.sort_by_key(|server| Some(server.id.as_str()) != here);
-            return servers
-                .into_iter()
-                .map(|server| icebreak_model::chat::EmojiSet {
-                    id: server.id.clone(),
-                    server: server.name.clone(),
-                    icon: server.icon.clone(),
-                    emoji: server
-                        .emojis
-                        .iter()
-                        .filter(|emoji| emoji.available || unlock)
-                        .map(|emoji| icebreak_model::chat::CustomEmoji {
-                            text: format!(":{}:", emoji.name),
-                            id: emoji.id.clone(),
-                            animated: emoji.animated,
-                            usable: usable(&server.id, emoji),
-                            picture: icebreak_discord_proto::ready::custom_emoji(
-                                &emoji.id,
-                                emoji.animated,
-                                EMOJI_PICTURE_SIZE,
-                            ),
-                        })
-                        .collect(),
-                })
-                .filter(|set| !set.emoji.is_empty())
-                .collect();
-        }
-        #[cfg(not(feature = "discord"))]
-        let _ = (room, unlock);
-        vec![]
-    }
-
-    #[cfg(feature = "discord")]
-    fn emoji_rule(
-        &self,
-        room: Option<&str>,
-    ) -> impl Fn(&str, &icebreak_discord_proto::ready::Emoji) -> bool {
-        let here = room
-            .and_then(ids::split_room)
-            .map(|(guild, _)| guild.to_owned());
-        let nitro = self.discord_nitro();
-        let external = nitro && self.may_use_external_in(room, Permission::UseExternalEmojis);
-        move |server: &str, emoji: &icebreak_discord_proto::ready::Emoji| {
-            emoji.available
-                && if here.as_deref() == Some(server) {
-                    nitro || !emoji.animated
-                } else {
-                    external
-                }
-        }
+        let directory = self.state.directory(Network::Discord);
+        let external =
+            directory.nitro() && self.may_use_external_in(room, Permission::UseExternalEmojis);
+        directory.emoji_sets(room, external, unlock)
     }
 
     #[cfg(feature = "discord")]
@@ -423,10 +294,9 @@ impl EmojiActions for Application {
             Some(index) => {
                 favorites.remove(index);
             }
-            None if favorites.len() >= icebreak_discord_proto::frecency::MOST_FAVORITE_EMOJIS => {
+            None if favorites.len() >= MOST_FAVORITE_EMOJIS => {
                 self.state.notice = Some(format!(
-                    "You can have up to {} favourite emoji.",
-                    icebreak_discord_proto::frecency::MOST_FAVORITE_EMOJIS
+                    "You can have up to {MOST_FAVORITE_EMOJIS} favourite emoji."
                 ));
                 return vec![];
             }

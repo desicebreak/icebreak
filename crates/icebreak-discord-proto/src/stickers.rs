@@ -5,7 +5,7 @@ use serde_json::Value;
 
 /// The size the picker's tiles show a sticker at, which is a sticker's own
 /// size as Discord draws it there.
-pub const TILE_SIZE: u32 = 96;
+pub const TILE_SIZE: u32 = icebreak_model::chat::STICKER_TILE_SIZE;
 
 /// The size Discord shows a sticker at in a message.
 pub const MESSAGE_SIZE: u32 = 160;
