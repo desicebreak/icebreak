@@ -1,15 +1,17 @@
 //! Headless tests for what plugins change in the window's own interface:
 //! buttons on the rail and in the header, rows in a menu, parts hidden.
 
-use icebreak_core::application::MenuChoice;
+use icebreak_app_state::MenuChoice;
+#[cfg(feature = "plugins")]
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
+#[cfg(feature = "plugins")]
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOnTests;
 use rune::Runtime;
 
 use super::{preview, settled};
-use crate::{
-    plugins::look::PlaceKind,
-    view::menu::{Act, Row},
-    window::Window,
-};
+use crate::window::Window;
+use icebreak_rune_people::menu::{Act, Row};
+use icebreak_rune_plugins_ui::look::PlaceKind;
 
 const PLUGIN: &str = r##"{
     "api": 1, "id": "com.example.t", "name": "Tester",

@@ -23,7 +23,7 @@ use serde_json::value::RawValue;
 /// the guest reads the same JSON. Decoding each payload into a tree here only to
 /// write it out again was a third of what an event cost the helper, so the two
 /// arrays are kept as they arrived and [`Events::batch`] wraps them in the
-/// object `yf_event` takes.
+/// object `ib_event` takes.
 #[derive(Clone, Debug)]
 pub struct Events {
     events: Box<RawValue>,
@@ -76,7 +76,7 @@ impl Events {
         serde_json::from_str(self.events.get()).unwrap_or_default()
     }
 
-    /// The payload `yf_event` takes: `{"events":[…],"results":[],"topics":[…]}`,
+    /// The payload `ib_event` takes: `{"events":[…],"results":[],"topics":[…]}`,
     /// the arrays copied in as they are.
     pub fn batch(&self) -> Vec<u8> {
         let events = self.events.get();
@@ -146,7 +146,7 @@ pub struct LoadSpec {
     pub entry: PathBuf,
     /// Memory cap in 64 KiB pages.
     pub memory_pages: u32,
-    /// The hand-off its last `yf_deactivate` left, when this load replaces a
+    /// The hand-off its last `ib_deactivate` left, when this load replaces a
     /// running version: the state crosses the swap, so an update doesn't cost
     /// the plugin its memory of where it was.
     pub state: Option<String>,
@@ -168,8 +168,8 @@ pub trait Backend: Send + Sync {
     /// Drops a module, and any instance of it.
     fn unload(&self, plugin: &PluginId);
 
-    /// Instantiates if needed and calls `yf_activate`. `Ok` is the state the
-    /// last `yf_deactivate` handed on, if any.
+    /// Instantiates if needed and calls `ib_activate`. `Ok` is the state the
+    /// last `ib_deactivate` handed on, if any.
     fn activate(&self, plugin: &PluginId) -> Result<Option<String>, Fault>;
 
     /// Whether this plugin's module writes that export.
@@ -179,11 +179,11 @@ pub trait Backend: Send + Sync {
     /// a trap, and discarding a good instance over it would be wrong.
     fn has_export(&self, plugin: &PluginId, export: &str) -> bool;
 
-    /// Calls `yf_deactivate`, and drops the instance. The answer is its
+    /// Calls `ib_deactivate`, and drops the instance. The answer is its
     /// hand-off for the next activation, cut to the limit.
     fn deactivate(&self, plugin: &PluginId) -> Result<Option<String>, Fault>;
 
-    /// One batch of events, as `yf_event`, with what other plugins published to
+    /// One batch of events, as `ib_event`, with what other plugins published to
     /// this one's topics, which arrives in the same call.
     fn event(&self, plugin: &PluginId, events: &Events) -> Result<(), Fault>;
 
@@ -195,7 +195,7 @@ pub trait Backend: Send + Sync {
     /// gets, so a call here is always one plugin's own budget.
     fn hook(&self, plugin: &PluginId, request: &HookRequest) -> Result<HookOutcome, Fault>;
 
-    /// One command, as `yf_command`.
+    /// One command, as `ib_command`.
     fn command(
         &self,
         plugin: &PluginId,
@@ -215,7 +215,7 @@ pub trait Backend: Send + Sync {
     ) -> Result<Option<Vec<u8>>, Fault>;
 
     /// Answers host calls a guest left pending, in the order the parent sent
-    /// them: every answer queued for the plugin goes in one `yf_event`, so K
+    /// them: every answer queued for the plugin goes in one `ib_event`, so K
     /// answers cost one guest call rather than K.
     fn answer(&self, plugin: &PluginId, results: &[CallResult]) -> Result<(), Fault>;
 
@@ -278,8 +278,8 @@ impl HookRun {
 
 /// Host calls answered while the guest waits for them.
 ///
-/// A guest's `yf_call` used to answer `pending` for everything, with the real
-/// answer only in the next `yf_event` batch, which left a PDK's plain reads —
+/// A guest's `ib_call` used to answer `pending` for everything, with the real
+/// answer only in the next `ib_event` batch, which left a plugin kit's plain reads —
 /// a setting, a stored value, the open room — unable to return anything.
 /// Most calls are answered by the parent in well under a millisecond, so the
 /// thread running the guest now waits for the answer, up to [`SYNC_WAIT`] and
@@ -294,7 +294,7 @@ impl HookRun {
 /// a thread waiting on Windows wakes on the system's timer tick, up to 15.6 ms
 /// late, so a wait that gave up 3 ms before the deadline left the guest back
 /// in its own code after it, and the watchdog cancelled a plugin that had done
-/// nothing but wait for Icebreak ("yf_input: timeout").
+/// nothing but wait for Icebreak ("ib_input: timeout").
 pub mod answers {
     use std::cell::{Cell, RefCell};
     use std::collections::HashMap;

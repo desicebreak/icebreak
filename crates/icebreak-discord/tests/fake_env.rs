@@ -7,15 +7,15 @@
 
 use std::{sync::Arc, time::Duration};
 
-use icebreak_discord::{
+use icebreak_discord_api::{
     api::Span,
-    client,
-    member_list::Presence,
-    rtp::Codec,
     service::{Discord, Live, Status},
-    stream,
-    stream_connection::StreamReceiver,
     token,
+};
+use icebreak_discord_proto::{client, member_list::Presence, stream};
+use icebreak_discord_voice_net::{
+    rtp::Codec,
+    stream_connection::StreamReceiver,
     voice::{Call, Listener},
 };
 use tokio::time::timeout;

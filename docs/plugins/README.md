@@ -28,7 +28,7 @@ Luau nor `gix`, and carries no plugin state.
 | [`examples/mcp-bridge`](../../examples/mcp-bridge/README.md), [`examples/media-picker`](../../examples/media-picker/README.md) | Two plugins the powerful tier was made for, as manifests and designs |
 | [`audio-processing.md`](audio-processing.md) | The microphone stage a voice changer or a soundboard would use: a design, not yet built |
 | [`marketplace.md`](marketplace.md) | The registry repository: entries, icons, review and CI, browsing and updates |
-| [`pdk.md`](pdk.md) | Writing a plugin: Luau starter, type declarations, exports, host calls and eviction contract |
+| [`plugin-kit.md`](plugin-kit.md) | Writing a plugin: Luau starter, type declarations, exports, host calls and eviction contract |
 | [`luau.md`](luau.md) | The Luau runtime architecture and guest module contract |
 | [`testing.md`](testing.md) | Fixtures, fake Discord, and the measurements |
 
@@ -127,7 +127,7 @@ follow from them.
 | Where the marketplace lives | A repository in the Icebreak organization, merged by a maintainer who read the source ([the marketplace](marketplace.md)) |
 | What a listing promises | An OSI-approved license and a public `source` link; a URL install promises neither |
 | Which network first | Discord's events. Every payload carries its network, so Matrix can follow without changing the ABI |
-| Which language | [Luau](luau.md): single-file `.luau` source compiled in-memory by the pure VM (no JIT, no build toolchain, tiny embed, fast crossings, in-place GC reclamation — [writing a plugin](pdk.md), [the numbers](../measurements/README.md#extism-rust-assemblyscript-and-luau)) |
+| Which language | [Luau](luau.md): single-file `.luau` source compiled in-memory by the pure VM (no JIT, no build toolchain, tiny embed, fast crossings, in-place GC reclamation — [writing a plugin](plugin-kit.md), [the numbers](../measurements/README.md#extism-rust-assemblyscript-and-luau)) |
 | Which platforms | Linux and Windows. The macOS code paths are written and no macOS build ships: nobody has an Apple machine to test one on ([the README](../../README.md#macos)) |
 | A hook that fails or runs late | The message goes as it was, unless the manifest asked to block it ([fail-open hooks](host.md#fail-open-hooks)) |
 | Updates | Asked for, never taken: a URL install always, a marketplace one until someone builds the setting ([the marketplace](marketplace.md#what-is-not-there-yet)) |
@@ -273,7 +273,7 @@ before.
 | [ABI](abi.md) | The pipe frames, the guest's exports and host globals, and the JSON each one carries |
 | [Permissions](permissions.md) | Every capability and its sentence, the network gate, grants and revoking them |
 | [The helper](host.md) | The helper's threads, lanes, deadlines, faults, eviction, sandbox and crashes |
-| [Writing a plugin](pdk.md) | The Luau starter, type declarations, a plugin end to end, and the eviction contract |
+| [Writing a plugin](plugin-kit.md) | The Luau starter, type declarations, a plugin end to end, and the eviction contract |
 | [Testing](testing.md) | The `.luau` fixtures, the helper and gate tests, and measuring memory |
 
 ## What isn't wired yet
@@ -322,13 +322,13 @@ build hears the microphone for a plugin.
 
 The hooks are `message.pre_send`, `message.pre_edit`, `typing.pre_send`,
 `attachment.pre_upload`, and the two the interface asks, `link_open` and
-`switcher_rank`; `message.decorate` draws through `yf_decorate`,
-`identity.decorate` answers through `yf_identity` once per (person, server), and
-`code_block.render` through `yf_code_block` once per block — and a plugin's
+`switcher_rank`; `message.decorate` draws through `ib_decorate`,
+`identity.decorate` answers through `ib_identity` once per (person, server), and
+`code_block.render` through `ib_code_block` once per block — and a plugin's
 colours for a block are kept, though nothing draws them yet.
 `activity.pre_publish` runs before the Discord session publishes the account's
 activities: the session asks a filter the application installs
-(`icebreak-discord/src/presence_filter.rs`), which runs the chain and answers
+(`icebreak-discord-api/src/presence_filter.rs`), which runs the chain and answers
 within 150 ms. `media.get`
 reads the picture store — what a conversation has already shown — and never
 fetches anything. `messages.retain` keeps a row the backend dropped, flagged

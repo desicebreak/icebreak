@@ -3,12 +3,13 @@
 //! one opening its conversation, the tray told only of changes, and the
 //! Notifications and Window pages.
 
+use crate::desktop::WindowDesktop;
 use std::{
     path::Path,
     sync::{Arc, Mutex},
 };
 
-use icebreak_core::{
+use icebreak_protocol::{
     chat::Alert,
     desktop::{Desktop, Heard, IconChoice, IconTarget, Notifier, Tell, Tray},
 };
@@ -169,6 +170,6 @@ fn notifications_and_closing_into_the_tray_are_kept() {
         "a desktop that can't start Icebreak at sign-in offers no switch"
     );
 
-    let kept = crate::prefs::Prefs::load(runtime.state.client.root());
+    let kept = icebreak_rune_kit::prefs::Prefs::load(runtime.state.client.root());
     assert!(!kept.notifications && !kept.notification_text && !kept.close_to_tray);
 }

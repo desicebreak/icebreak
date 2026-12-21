@@ -8,7 +8,7 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-use icebreak_core::application::Action;
+use icebreak_app_state::Action;
 use rune::{Tx, WakeKey};
 
 use crate::window::Window;
@@ -26,15 +26,6 @@ const AWAY_WAKE: WakeKey = WakeKey::new(0x6177_6179_636b);
 
 /// When the user last interacted with the window, in Unix milliseconds.
 static LAST_USE: AtomicU64 = AtomicU64::new(0);
-
-#[derive(Default)]
-pub(crate) struct Away {
-    pub inactive: bool,
-    since: u64,
-    next_check: Option<f64>,
-    /// The desktop's own reading, where Rune has none.
-    fallback: crate::idle::Fallback,
-}
 
 fn unix_ms() -> u64 {
     SystemTime::now()
@@ -76,11 +67,16 @@ fn judge(quiet_since: Option<u64>, last: u64, now_ms: u64) -> Verdict {
     }
 }
 
-impl Window {
+pub(crate) trait WindowAway {
     /// Checks `rune::power::system_idle_time()` and window activity, updating
     /// `Action::Inactive` when the idle state flips. Only runs when a real OS
     /// window exists so headless tests stay deterministic and never spin.
-    pub(crate) fn poll_away(&mut self, now: f64, tx: &mut Tx) {
+    fn poll_away(&mut self, now: f64, tx: &mut Tx);
+    fn set_inactive(&mut self, inactive: bool, since: u64, now: f64, tx: &mut Tx);
+}
+
+impl WindowAway for Window {
+    fn poll_away(&mut self, now: f64, tx: &mut Tx) {
         if !self.around.has_window() {
             return;
         }
@@ -105,14 +101,14 @@ impl Window {
             return;
         }
         let mut system = crate::shell::system_idle_time();
-        if system.is_none() && crate::idle::APPLIES {
+        if system.is_none() && icebreak_rune_kit::idle::APPLIES {
             let desktop = self.around.shared();
             match self.away.fallback.read(desktop, self.client.runtime()) {
-                crate::idle::Reading::Pending => {
-                    tx.wake_at_key(AWAY_WAKE, now + crate::idle::AGAIN);
+                icebreak_rune_kit::idle::Reading::Pending => {
+                    tx.wake_at_key(AWAY_WAKE, now + icebreak_rune_kit::idle::AGAIN);
                     return;
                 }
-                crate::idle::Reading::Idle(idle) => system = idle,
+                icebreak_rune_kit::idle::Reading::Idle(idle) => system = idle,
             }
         }
         let last = last_input(last_win, system, now_ms);

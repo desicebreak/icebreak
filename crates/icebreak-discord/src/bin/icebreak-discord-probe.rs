@@ -12,12 +12,14 @@ use std::{
 };
 
 use anyhow::{Context, Result, bail};
-use icebreak_discord::{
+use icebreak_discord_api::{
     api::Api,
-    ready::Access,
     service::{Discord, Snapshot, Status},
     token,
-    voice::{CHANNELS, Call, FRAME, Listener, SAMPLE_RATE, live_microphone},
+};
+use icebreak_discord_proto::ready::Access;
+use icebreak_discord_voice_net::voice::{
+    CHANNELS, Call, FRAME, Listener, SAMPLE_RATE, live_microphone,
 };
 
 const USAGE: &str = "usage: icebreak-discord-probe <command>
@@ -120,7 +122,11 @@ async fn messages(channel_id: &str) -> Result<()> {
         .find(|server| server.text_channels.iter().any(|c| c.id == channel_id))
         .context("no text channel with that id; run servers to list them")?;
     let messages = discord
-        .history(&server.id, channel_id, icebreak_discord::api::Span::Latest)
+        .history(
+            &server.id,
+            channel_id,
+            icebreak_discord_api::api::Span::Latest,
+        )
         .await?
         .messages;
     // Give the member request a moment, so nicknames show.

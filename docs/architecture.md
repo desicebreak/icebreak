@@ -1,32 +1,104 @@
 # Application core and client UI
 
-Icebreak's Cargo workspace has nine packages: the executable and the crates that
-build into its process, the three that make up the plugin system, one of which
-is a binary of its own, and the stand-ins the test display runs beside the
-window. The root `icebreak` package is the executable: the command-line entry
-point and what the desktop gives the window that Rune doesn't (links, starting
-at sign-in, keybinds, updates, the icons' artwork).
-[`crates/icebreak-core`](../crates/icebreak-core) holds application behavior and the
-native Matrix, Discord and voice backend.
-[`crates/icebreak-discord`](../crates/icebreak-discord) holds the Discord protocol:
-login, the gateway, the HTTP API and voice.
-[`crates/icebreak-rune`](../crates/icebreak-rune) is the window, written in
-[Rune](https://github.com/anomalyco/rune); see [the client](client/README.md).
-[`crates/icebreak-mobile`](../crates/icebreak-mobile) is that window on a phone: the
-entry point Android loads, with Discord and no desktop around it, and the
-Kotlin activity that hands it the app's folder; see
-[Android](building.md#android).
-[`crates/icebreak-plugin-api`](../crates/icebreak-plugin-api) holds the wire types
-Icebreak and the plugin helper both build,
-[`crates/icebreak-plugins`](../crates/icebreak-plugins) holds the plugin system's
-own knowledge — manifests, the store and marketplace, permissions, the network
-gate and what the Plugins page shows — and
-[`crates/icebreak-plugin-host`](../crates/icebreak-plugin-host) is the last: it
-builds `icebreak-plugins`, a process that runs plugins and nothing else, as
-[plugins](plugins/README.md) describes.
-[`testing/hosts`](../testing/hosts) builds the stand-ins `scripts/ui-session`
-runs beside Icebreak: a tray and a recorder of its test display.
+Icebreak's Cargo workspace is the root `icebreak` package, 38 crates under
+`crates/`, and `testing/hosts`. The root package is the executable: the
+command-line entry point and what the desktop gives the window that Rune doesn't
+(links, starting at sign-in, keybinds, updates, the icons' artwork).
+`testing/hosts` builds the stand-ins `scripts/ui-session` runs beside it, a tray
+and a recorder of its test display. Every crate is named `icebreak-<name>`;
+below, the name is shortened to what follows the prefix.
 
+## The crates
+
+The crates are in layers, bottom to top. A crate depends only on crates in its
+own layer or below it, with the exceptions listed under the table. `cargo tree
+-p icebreak-<name> -e normal --depth 1` lists what a crate uses, and
+`scripts/crate-graph` prints the whole graph by depth.
+
+| Layer | Crate | Holds |
+|---|---|---|
+| Data | [`text`](../crates/icebreak-text) | the text the app reads and writes: Discord's and Matrix's Markdown, links and mentions, the clock and the translated strings, with the build step that compiles the catalogues |
+| | [`plugin-api`](../crates/icebreak-plugin-api) | the wire types the app and the plugin helper both build: frames, manifest, capabilities, limits; no workspace crate below it |
+| | [`model`](../crates/icebreak-model) | what the window shows and the networks fill in: rooms, servers, members, messages, pictures, the people in a call, the ids that name a network's rooms; with `discord`, the data types Discord's payloads become (activities, apps' commands, permission bits). It builds `native/picture.c`, libyuv's scaling and conversion |
+| | [`discord-proto`](../crates/icebreak-discord-proto) | what Discord says: payload types and their reading from JSON, the HTTP client's setup, the gateway's WebSocket, and the account's `Snapshot` |
+| | [`plugin-types`](../crates/icebreak-plugin-types) | what the protocol and Discord's text service name of the plugin system (`MoreCall`, `Output`, `Note`, `News`, `envelope`), so neither names the plugin crates' modules; with `plugins` |
+| | [`protocol`](../crates/icebreak-protocol) | what the window and the networks say to each other: `Command` and `Event` with their payloads (`chat/`), the `Desktop` trait the window asks the desktop through, the keybinds both read, and the background runtime |
+| Services | [`plugins-spawn`](../crates/icebreak-plugins-spawn), [`plugins-store`](../crates/icebreak-plugins-store), [`plugins-ui`](../crates/icebreak-plugins-ui), [`plugins`](../crates/icebreak-plugins) | the plugin system's own half, in that order: finding the helper and building its sandbox; manifests, the registry, permissions, the network gate and the store; what the Plugins page and a plugin's widgets show; and `bridge/`, which owns the helper's pipes |
+| | [`discord-voice-net`](../crates/icebreak-discord-voice-net) | voice's transport: RTP, congestion control, DAVE, Opus; it knows no account |
+| | [`discord-api`](../crates/icebreak-discord-api) | the session: sign-in, the gateway, the HTTP API, the cache on disk, Rich Presence and the service that publishes the snapshot |
+| | [`audio`](../crates/icebreak-audio) | everything with a thread of its own for sound and no network: the devices (`audio_io`), the sounds, a stream's sound and the microphone's processing (noise suppression, de-reverb, levelling, push to talk) |
+| | [`media`](../crates/icebreak-media) | what turns bytes into pictures and video: the decoders, Go Live's encoders, the camera, the video player and the stream worker; `voice_devices`, which every network's calls share. It builds the C in `native/`, a slow build that rarely changes |
+| | [`matrix`](../crates/icebreak-matrix) | Matrix: sign-in and the session store, encrypted rooms and their timelines, and MatrixRTC calls over LiveKit, with the Matrix SDK that nothing else waits for |
+| | [`discord-voice`](../crates/icebreak-discord-voice) | Discord's calls (`discord_voice`, `discord_audio`, `discord_video`), the soundboard, voice messages and their recorder |
+| | [`discord-text`](../crates/icebreak-discord-text) | Discord's text chat: the service that answers the window's commands (`discord_text`), the rooms and servers it lists (`discord`), linking the account and the network settings |
+| | [`themes`](../crates/icebreak-themes) | the window's colours as data, themes as packages and the template `icebreak theme new` writes |
+| | [`discord`](../crates/icebreak-discord) | no library: the fake-server tests and the probes (`icebreak-discord-probe`) that run the Discord crates against Discord or its fake |
+| | [`plugin-host`](../crates/icebreak-plugin-host) | the helper binary, built as `icebreak-plugins`: a process that runs plugins and nothing else |
+| App | [`app-state`](../crates/icebreak-app-state) | the application's state: `Application`, `AppState`, `Action`, `Effect`, every area's state types and what reads them, the hook tables (`Driver`, `AdminTaps`, `PluginTaps`) and, with plugins, the session's plugin state |
+| | [`app-conversation`](../crates/icebreak-app-conversation) | the conversation area's `XQueries` and `XActions` traits and their impls on `Application` |
+| | [`app-admin`](../crates/icebreak-app-admin), [`app-account`](../crates/icebreak-app-account), [`app-expressions`](../crates/icebreak-app-expressions) | the same for server and channel settings and places (admin), profiles, joining, MFA and OAuth (account), and GIFs, stickers, polls and reactions (expressions); side by side, each over `app-conversation` |
+| | [`app-plugins`](../crates/icebreak-app-plugins) | the application's side of the plugin system, over all the areas; with `plugins` |
+| Core | [`core`](../crates/icebreak-core) | the assembler: `dispatch` and `apply`, the sync of the Discord snapshot, the backend and its runners, `install`, start-up code (`cli`, `logging`, `legacy`) and the tests that drive the whole |
+| Window | [`rune-kit`](../crates/icebreak-rune-kit) | what the window's areas share: `Window` and the state each area keeps, the client and pump under it, the preferences and the look, the widgets every screen is built from |
+| | [`rune-plugins-ui`](../crates/icebreak-rune-plugins-ui), [`-people`](../crates/icebreak-rune-people), [`-calls`](../crates/icebreak-rune-calls), [`-composer`](../crates/icebreak-rune-composer), [`-server-admin`](../crates/icebreak-rune-server-admin), [`-settings`](../crates/icebreak-rune-settings), [`-nav`](../crates/icebreak-rune-nav), [`-timeline`](../crates/icebreak-rune-timeline) | the screens, one crate for each group of areas, in the order each only names the ones before it; [how the client is built](client/structure.md#the-areas-order) lists what is in each |
+| | [`rune`](../crates/icebreak-rune) | the assembler of the window, written in [Rune](https://github.com/anomalyco/rune): `view`, `setup` and `poll`, the desktop around it, and the Escape chain, sync and overlays of every area; see [the client](client/README.md) |
+| Programs | root `icebreak`, [`mobile`](../crates/icebreak-mobile) | the executable; and that window on a phone, the entry point Android loads, with Discord and no desktop around it (see [Android](building.md#android)) |
+
+The rules `scripts/crate-graph --check` enforces on every edge, `scripts/check`
+runs it, and each says what to do instead:
+
+- A data crate (`text`, `model`, `plugin-api`, `plugin-types`, `protocol`,
+  `discord-proto`) depends on no app, core or window crate. The only service
+  crates one names are the ones its features need: `protocol` names
+  `discord-api` for `Event::Discord`'s snapshot, and `plugin-types` re-exports
+  from the plugin crates that define its types. `text`, `model` and
+  `discord-proto` name no service.
+- A service crate (the Discord, plugin, audio, media, Matrix and themes crates
+  and the helper) depends on no `icebreak-app-*`, `icebreak-core` or
+  `icebreak-rune*` crate. Discord's text and voice crates build on the other
+  Discord crates, the audio, media and protocol crates, and depend on no core;
+  core's runners start them directly.
+- An `icebreak-app-*` crate depends on no core or window crate. An area that
+  must call upward goes through the hook tables of `app-state`.
+- Core depends on no window crate.
+- A window crate depends on `icebreak-core` only where
+  [the window's edges](client/structure.md#what-the-window-takes-from-core)
+  list it: the kit, calls, settings, server-admin and `rune`. The
+  list is `WINDOW_CORE_EDGES` in the script, so a new edge to core fails; a
+  type the window needs goes below core.
+- Only the root and `mobile` depend on `icebreak-rune`.
+
+An edit rebuilds the crate and every crate above it, so what changes often sits
+high and what many crates use stays small. An edit to a screen rebuilds its
+group crate, the groups over it and `rune`; one to `Command`, `Event` or a
+state type rebuilds everything above it.
+
+### Features
+
+- `discord` is Discord through the account linked on the device; the crates
+  that have code for it turn it on in their dependencies, and `desktop` turns it
+  on in the root, so the window shows Discord in every build.
+- `matrix` is Matrix beside Discord. The root turns it on in `icebreak-core`,
+  `icebreak-matrix` and `icebreak-rune`, which forward it down the window's
+  crates; no crate waits for the Matrix SDK unless it is on.
+- `plugins` is the plugin system's state, the bridge to the helper and the
+  window's plugin screens. It requires `discord`: what a plugin reaches is a
+  Discord type. The root defaults to it, and the crates above the plugin crates
+  forward it.
+- `test-fixtures` is what other crates' tests start from: sample states, and
+  audio streams that open no device (`icebreak-audio`, `icebreak-core`, the
+  `icebreak-app-*` crates, `icebreak-discord-voice`). A crate whose tests play
+  or record audio turns on `icebreak-audio/test-fixtures` in its
+  `[dev-dependencies]`, as `cfg(test)` doesn't reach a dependency.
+- `testing` is on the window crates: the hooks and items `icebreak-rune`'s
+  headless tests read. `icebreak-rune`'s dev-dependencies turn it on.
+- `desktop` is the root's window and what the desktop gives it; `tooling` is
+  Rune's headless flags (`--snap`, `--tree`, `--script`) in a release build.
+
+LiveKit is a plain dependency of the audio, media, Matrix and Discord voice
+crates, not a feature. [Building](building.md#networks) has the builds' feature
+sets, and [building](building.md#building-and-testing-one-crate) how to build
+and test one crate.
 
 ```mermaid
 flowchart LR
@@ -40,52 +112,93 @@ flowchart LR
 
 ## Where things live
 
-The window is `crates/icebreak-rune/src`: `view/` has a module or folder per
-screen (`timeline.rs`, `conversation.rs`, `channels.rs`, `call/`,
-`settings/` and so on), `area/` the areas that keep state of their own, and
-`tests/` the window run headless; [how the client is built](client/structure.md)
-lists them. The menus a right click opens are in `view/menu/`. The primitives
-screens are built from are `view/kit.rs`. The root crate's `src/` holds
-`main.rs` and one module per part of the desktop that Rune doesn't give,
-which `desktop.rs` hands the window as its desktop:
-`icebreak_core::desktop::Desktop`.
+The window is `crates/icebreak-rune/src` on top of `crates/icebreak-rune-kit/src`
+and a crate for each group of screens; `area/` in `icebreak-rune` is the order
+the areas hook in, and `tests/` the window run headless. [How the client is
+built](client/structure.md) lists what is in each. The menus a right click
+opens are in `crates/icebreak-rune-people/src/menu/`, and the primitives screens
+are built from are `crates/icebreak-rune-kit/src/widgets.rs`. The root crate's
+`src/` holds `main.rs` and one module per part of the desktop that Rune doesn't
+give, which `desktop.rs` hands the window as its desktop:
+`icebreak_protocol::desktop::Desktop`.
 
-The Discord connection is `crates/icebreak-discord/src/service.rs`, with its
-parts in `service/`: `tracker.rs` keeps the account's servers, voice, DMs,
+The Discord connection is `crates/icebreak-discord-api/src/service/mod.rs`, with
+its parts in `service/`: `tracker/` keeps the account's servers, voice, DMs,
 friends and settings current from gateway events, `publisher.rs` sends out
-snapshots of it, and `member_lists.rs` keeps the member lists beside
-channels. The service publishes an `Arc<Snapshot>` on a watch channel;
-`crates/icebreak-core/src/discord_text.rs` receives it and passes it on as
-`Event::Discord`, which `show_snapshot` in `application/discord_account.rs`
-applies. `discord.rs` turns a snapshot into rooms and servers, making again
-only those that changed.
+snapshots of it, and `member_lists/` keeps the member lists beside channels. The
+service publishes an `Arc<Snapshot>` (the type is in `icebreak-discord-proto`) on
+a watch channel; `crates/icebreak-discord-text/src/discord_text.rs` receives it
+and passes it on as `Event::Discord`, which `show_snapshot` in
+`crates/icebreak-core/src/application/discord_account/snapshot.rs` applies.
+`discord.rs` in the text crate turns a snapshot into rooms and servers, making
+again only those that changed. `ids.rs` in `icebreak-model` holds the room,
+server and sender id helpers (`room_id`, `parse_room`, `DM_GUILD`…) that the
+other modules share; `discord.rs` re-exports them.
 
-Media in `crates/icebreak-core/src/`: `playback.rs` is the video playing in
+Media is in `crates/icebreak-media/src/`: `playback.rs` is the video playing in
 the conversation view, which `video_player.rs` plays in the stream worker.
 `stream_worker.rs` runs Go Live and video playback in a child process,
-`icebreak --stream-worker`, so their memory goes when they stop. `video.rs`
-reads video files, `encode.rs` encodes Go Live and the camera, and
-`decode.rs` decodes a watched stream, each through C in `native/*.c`.
-`audio_io.rs` and `audio_io/` are Icebreak's own sound devices.
+`icebreak --stream-worker`, so their memory goes when they stop; it asks the
+application above it for its TLS provider and log through
+`stream_worker::set_host`, which `crates/icebreak-core/src/stream_worker.rs`
+supplies. `video.rs` reads video files, `encode.rs` encodes Go Live and the
+camera, and `decode.rs` decodes a watched stream, each through C in `native/*.c`.
+`voice_devices.rs` is what every network's calls share: the device lists, the
+choices kept in `devices.toml` and sharing a window's sound. `audio_io.rs` and
+`audio_io/` in `crates/icebreak-audio/src/` are Icebreak's own sound devices;
+core installs the decoder for plugin sounds into `sounds::decoded::set_decoder`.
 
 `vendor/` holds patched copies of webrtc-sys, matrix-rtc-livekit, davey and
 tungstenite, plus x264's and FFmpeg's C source; see
 [dependency sources](building.md#dependency-sources). LiveKit itself comes
 from crates.io, not `vendor/`.
 
-Plugins, behind the `plugins` feature, are the plugin system's own half in
-`crates/icebreak-plugins/` and the application's in
-`crates/icebreak-core/src/plugins.rs` and `plugins/`, with `crates/icebreak-rune/src/plugins/`
+Plugins, behind the `plugins` feature, are the plugin system's own half in the
+four plugin crates (`crates/icebreak-plugins*`) and the application's in
+`crates/icebreak-app-state/src/plugins.rs` and `plugins/` and
+`crates/icebreak-app-plugins/src/`, with `crates/icebreak-rune-plugins-ui/src/`
 drawing them; see [plugins](plugins/README.md).
 
 Two experiments stay in the tree: `experiment.rs` behind `--call-experiment`
-and `voice_demo.rs` behind `--voice-demo`, both in icebreak-core and
+and `voice_demo.rs` behind `--voice-demo`, both in `icebreak-matrix` and
 dispatched from `src/main.rs`.
+
+### Where new code goes
+
+Put it in the lowest crate that can hold it, and in the layer its kind belongs
+to; `scripts/crate-graph --check` refuses an edge the layers don't allow.
+
+- **A type the window shows or a network fills in** goes in `icebreak-model`;
+  **a command, event or payload** in `icebreak-protocol` (`chat/`, in the file
+  of its area). Adding to either is a wide edit: everything above it rebuilds.
+- **A field of the application's state, an `Action` or an `Effect`** goes in
+  `icebreak-app-state` (`state/<area>.rs`, `action/`).
+- **An area's behaviour** is a method of one of that area's extension traits in
+  its `icebreak-app-*` crate (`XQueries` to read, `XActions` to act); a new area
+  is a new crate beside the others only if it can't be a module of one.
+  `dispatch` and `apply` route to it from `icebreak-core`
+  (`application/dispatch/`).
+- **A screen, a dialog or a panel** is a module of the group crate whose areas
+  it belongs to: [adding a screen](client/structure.md#adding-a-screen). A
+  new group of areas is a new `icebreak-rune-<group>` crate in the order
+  [the client's doc](client/structure.md#the-areas-order) gives.
+- **A Discord feature** goes through its layers, bottom to top: the payload in
+  `icebreak-discord-proto`, the request in `icebreak-discord-api`, the
+  command and event in `icebreak-protocol` and the text service in
+  `icebreak-discord-text` (or the call in `icebreak-discord-voice`), the state
+  and behaviour in `icebreak-app-*`, the screen in a window crate, and the
+  fake in `testing/fake_discord/`;
+  [Adding a Discord feature](discord/adding-a-feature.md) goes through it.
+- **A Matrix feature** is in `icebreak-matrix`, behind `matrix`.
+- **A new crate** goes under `crates/`, which the workspace's `members`
+  globs; give it a kind in `scripts/crate-graph`, workspace dependencies where
+  the root has them, and only the dependencies it uses (`cargo machete`).
 
 ## Shared application behavior
 
-[`application.rs`](../crates/icebreak-core/src/application.rs) owns navigation,
-remembered channels, per-room drafts, replies, the message being edited, delete confirmation,
+The application (`icebreak-app-state` and the `icebreak-app-*` area crates,
+assembled in [`application/`](../crates/icebreak-core/src/application) of core)
+owns navigation, remembered channels, per-room drafts, replies, the message being edited, delete confirmation,
 selected timelines, account and trust status, history loading, call controls and
 voice-switch confirmation. The backend saves drafts in the encrypted session
 store and sends through the SDK's persistent send queue, which owns retries.
@@ -97,12 +210,37 @@ or sending a backend command. `AppState` supplies ordinary Rust data for renderi
 including shared timeline storage through `Arc<Vec<Arc<ChatMessage>>>`, whose
 rows a backend sends again unchanged when they didn't change. Its rooms and
 servers are `Arc`s shared with each network's own lists, which keep a room
-or server while it stays the same. `dispatch`
-routes each action to a method in the module for its area, under
-[`application/`](../crates/icebreak-core/src/application); the `mod` lines at
-the top of `application.rs` list them. For example, `compose` holds the
-composer, `aside` shows a Discord thread beside the open channel, and
-`places` builds the menus of Discord servers, categories and channels.
+or server while it stays the same.
+
+The application's crates are in layers, each seeing only the layers under it:
+
+| Layer | Where | Holds |
+|---|---|---|
+| State | `crates/icebreak-app-state/src/{state,action}/` | `Application`, `AppState` and its accessors, `Action`, `Effect`, every area's state types and constants, and the hook tables (`state/hooks.rs`) |
+| Conversation | `crates/icebreak-app-conversation/src/` | the open conversation and what surrounds it: `compose` holds the composer, `aside` shows a Discord thread beside the open channel, `rooms`, `messages`, `members`, `calls`, `threads`, `forum`, `slash`, `session` |
+| Admin, account, expressions | `crates/icebreak-app-{admin,account,expressions}/src/` | server and channel settings and `places`, which builds the menus of Discord servers, categories and channels (admin); profiles, joining, MFA and OAuth (account); GIFs, stickers, polls and reactions (expressions) |
+| Plugins | `crates/icebreak-app-plugins/src/`, and `crates/icebreak-app-state/src/plugins/` for the session | the application's side of the plugin system |
+| Assembler | `application/{dispatch,discord_account}` | `dispatch` and `apply`, which route each action and event to the area that handles it, and the sync of the Discord snapshot |
+
+An area's behaviour is a pair of extension traits on `Application`
+(`XQueries` for what the window reads, `XActions` for the rest); its types
+are in `icebreak-app-state/src/state/<area>.rs`. Each layer's `prelude` holds the traits of the
+layers under it and its own, so an area that calls one above it doesn't compile.
+The few calls that must go up (`dispatch` and `apply` from inside an area, the
+menus of the admin area, the plugins' taps) go through the function-pointer
+tables of `state/hooks.rs` that `application::install()` fills; a program makes its
+`Application` with `application::new_application()`, which calls it; core's
+`application.rs` lists the modules and holds the `prelude` a caller imports to
+use the traits.
+
+`application/dispatch/actions/mod.rs` and `dispatch/events/mod.rs` hold the `match` over every
+action and event. It sends each variant to the file of its group (`overlays.rs`, `messages.rs`,
+`session.rs` and so on), where its arm is.
+
+A test that dispatches or applies needs the assembler, so it is in `icebreak-core`'s
+`application/tests/` (the member menus, bots' forms, the plugin calls and the rest; an area
+that outgrows one file becomes a folder: `mod.rs` holds its fixtures, and a file per topic holds its tests); an area
+crate's own tests are the ones that touch no hook table.
 
 The window ([`crates/icebreak-rune`](../crates/icebreak-rune)) owns input fields,
 password masking, focus, filtering, scroll position, list virtualization,
@@ -138,9 +276,9 @@ images outside the cache budget.
 Virtualized server, DM, member, friend and message rows carry avatar URLs.
 The window asks for a picture as a row that shows it is built
 (`pictures.rs` in the client), and missing pictures are fetched in one batch.
-icebreak-core decodes pictures into the renderer's own format
-(`set_pixel_buffers`), so the window draws a picture from the core's pixels
-rather than a copy. A one-second timer releases animation decoders and their
+`icebreak-media` decodes pictures into the renderer's own format (the window
+installs the buffers' maker with `set_pixel_buffers`, from `icebreak-model`), so
+the window draws a picture from the decoder's pixels rather than a copy. A one-second timer releases animation decoders and their
 last frames after they stop being used, and stops itself when no decoders
 need checking.
 
@@ -149,8 +287,8 @@ need checking.
 A visible change usually touches each of these steps:
 
 1. **View.** Each screen of the window is a module of
-   `crates/icebreak-rune/src/view` with a free function that draws it from the
-   state (`AppState`, through `&Window`) with `view/kit.rs`'s primitives.
+   `crates/icebreak-rune-<group>/src` (its group's crate) with a free function that draws it from the
+   state (`AppState`, through `&Window`) with `widgets.rs`'s primitives (the kit's).
    Rune builds the view again after each change and keeps what didn't change,
    so a view only reads. Colours come from the theme (`Window::look`). [How the client is built](client/structure.md) has the
    rules, and [adding a screen](client/structure.md#adding-a-screen) the
@@ -159,24 +297,29 @@ A visible change usually touches each of these steps:
    `&mut Window` and Rune's `Tx`.
 3. **Application.** The handler turns the input into an `Action` and
    dispatches it through `Window::dispatch`, which calls the `Client`'s
-   `Application::dispatch` and executes the returned effects. `Action` and `dispatch` are in
-   `crates/icebreak-core/src/application.rs`, which routes each action to the
-   module for its area in `crates/icebreak-core/src/application/`.
+   `Application::dispatch` and executes the returned effects. `Action` is in
+   `crates/icebreak-app-state/src/action/`; `dispatch` is in
+   `crates/icebreak-core/src/application/dispatch/`, which routes each action to the
+   area that handles it.
 4. **Backend.** An `Effect::Backend(Command)` goes through `Backend::send` to
-   the chat actor in `crates/icebreak-core/src/chat.rs`, which routes it to the
-   network its room id names, or to voice. Matrix lives
-   in `matrix_chat.rs` and `matrix_voice.rs`; Discord in `discord.rs`,
-   `discord_text.rs` with its modules in `discord_text/`, `discord_voice.rs`,
-   `discord_audio.rs` and `discord_link.rs`, all under
-   `crates/icebreak-core/src/`. The Discord protocol itself is in
-   `crates/icebreak-discord`, and `src/event.rs` there names the gateway's
-   events. Backend events come back through `Application::apply`.
+   the chat actor in `crates/icebreak-core/src/chat/runner.rs`, which routes it to the
+   network its room id names, or to voice. `icebreak-model`'s `voice.rs` holds what a
+   call is made of and core's `voice/runner.rs` drives one; `audio_io/listing.rs`
+   in `icebreak-audio` lists the audio devices. Matrix lives
+   in `crates/icebreak-matrix` (`chat.rs`, `voice.rs`); Discord in
+   `discord.rs`, `discord_text.rs` with its modules in `discord_text/` and
+   `discord_link.rs`, in `crates/icebreak-discord-text/src/`, and `discord_voice.rs`
+   with its modules in `discord_voice/`, `discord_audio.rs` and `discord_video.rs`,
+   in `crates/icebreak-discord-voice/src/`. The Discord protocol itself is in
+   `crates/icebreak-discord-api` (payloads in `crates/icebreak-discord-proto`,
+   whose `src/event.rs` names the gateway's events; voice's transport in
+   `crates/icebreak-discord-voice-net`). Backend events come back through `Application::apply`.
 5. **State to window.** After a dispatch or a batch of events, `Window::poll`
    takes in what changed (the core counts changes to its rooms, servers and
    people lists, and shares messages by `Arc`), and the next view draws it.
 
 Icebreak's own sound outside LiveKit's calls goes through
-[`audio_io.rs`](../crates/icebreak-core/src/audio_io.rs): Discord voice, the input
+[`audio_io.rs`](../crates/icebreak-audio/src/audio_io.rs): Discord voice, the input
 meter, ringing, Icebreak's sounds, a watched stream's or a video's sound, and what
 other applications play for Go Live. It opens a microphone or speakers by the
 device id LiveKit lists, `None` being the system's default, and reads or writes
@@ -188,7 +331,7 @@ WebRTC's device ids naming its endpoints; see [Sound backends](voice.md#sound-ba
 Each `ChatRoom` carries its `network` and its `capabilities`, such as
 whether its messages can be forwarded or its channels sit under
 categories, which its backend sets
-([`network.rs`](../crates/icebreak-core/src/network.rs)). The application and
+([`network.rs`](../crates/icebreak-model/src/network.rs)). The application and
 the UI ask a room for these rather than reading its id; code that holds
 only an id reads its network with `Network::of`.
 
@@ -197,36 +340,41 @@ only an id reads its network with `Network::of`.
 Plugins are behind the `plugins` Cargo feature, and their code sits on both
 sides of a pipe. [`icebreak-plugin-api`](../crates/icebreak-plugin-api) is the
 contract: the frames, the payloads a guest's exports and imports carry, the
-manifest, the capabilities and the limits, with `serde` and no other dependency
-because both processes build it. [`icebreak-plugin-host`](../crates/icebreak-plugin-host)
-is the helper: `host.rs` is its main loop, `scheduler.rs` its mailboxes, lanes and
+manifest, the capabilities and the limits, with `serde` and no workspace
+crate below it, because both processes build it. [`icebreak-plugin-host`](../crates/icebreak-plugin-host)
+is the helper: `host.rs` is its main loop, `scheduler/` its mailboxes, lanes and
 deadlines, `runtime/` the Luau (`mlua`) side, `pipe.rs` the frames on
 stdin and stdout, `logging.rs` the rule that the helper's own lines go to stderr,
 and `fetch/` the git install. The helper links `mlua` (Luau) and `gix`
 and runs only when needed.
 
-The parent's half is two crates. `crates/icebreak-plugins/` is what the plugin
-system knows: `lib.rs` reads a manifest, `registry.rs` holds what is enabled,
-`permissions.rs` checks each call against the manifest and `grants.rs` keeps the
-hosts a person allowed, `network.rs` is the gate a fetch goes through, `store.rs`
-reads the content-addressed store and its lock file, `marketplace.rs` and
-`installing.rs` take a plugin in, `settings.rs`, `page.rs`, `slots.rs` and `ui.rs`
-say what its page and its widgets show, and `spawn.rs` finds the helper's binary.
-`bridge/` is also the crate's: it owns the helper's pipes as one Tokio task and
+The parent's half is the four plugin crates, the application's plugin state
+and `icebreak-app-plugins`.
+What the plugin system knows is in `crates/icebreak-plugins-store/`
+(`registry.rs` holds what is enabled, `permissions.rs` checks each call against
+the manifest and `grants.rs` keeps the hosts a person allowed, `network/` is
+the gate a fetch goes through, `store/` reads the content-addressed store and
+its lock file, `installing.rs` takes a plugin in, `safe_mode.rs` keeps what a
+crash asks), `crates/icebreak-plugins-ui/` (`lib.rs` reads a manifest,
+`marketplace.rs`, `settings.rs`, `page.rs`, `slots.rs` and `ui.rs` say what its
+page and its widgets show) and `crates/icebreak-plugins-spawn/` (it finds the
+helper's binary and builds its sandbox, with the Windows AppContainer code). The
+ui crate builds on the store; neither names the other back.
+`crates/icebreak-plugins/` holds `bridge/` and `view.rs`: it owns the helper's pipes as one Tokio task and
 turns frames into events, because what crosses the pipe is a plugin's business.
 The two things it can't give itself are the application's, and it asks for them
 by trait: `bridge/tasks.rs` is the runtime its work runs on, `bridge/world.rs` the
 application's state as the wire carries it, and `bridge/messages.rs` the answers it
-hands back. `crates/icebreak-core/src/plugins/` is what only this application can
+hands back. `crates/icebreak-app-state/src/plugins/` is what only this application can
 do: `state.rs` holds a session's plugins, `world.rs` publishes the application's
 own state into the shape the wire carries and implements that trait, `audio.rs`
 gives a plugin its sounds and recordings, `tasks.rs` the runtime behind
 `bridge/tasks.rs`, and `identity.rs`, `presence.rs` and `retention.rs` the people
 and messages it filters. The application's side is
-`crates/icebreak-core/src/application/plugins/`: `mod.rs` turns the system on and
-off, `calls.rs` does what a plugin asks the application to do, `compose.rs` holds
-the send path's taps, `events.rs` what the system reports back, and `page.rs`
-Settings → Plugins. The interface's is `crates/icebreak-rune/src/plugins/`.
+`crates/icebreak-app-plugins/src/`: `lib.rs` turns the system on and
+off, `calls/` does what a plugin asks the application to do, `compose/` holds
+the send path's taps, `events/` what the system reports back, and `page.rs`
+Settings → Plugins. The interface's is `crates/icebreak-rune-plugins-ui/src/`.
 
 Nothing of it runs while no plugin is enabled: `AppState` carries no plugin
 state, the helper process doesn't exist, and the taps in the send path, the event
@@ -238,16 +386,16 @@ A change to what a plugin can do usually touches each of these steps:
    `icebreak-plugin-api`. Adding one keeps `API_VERSION`; changing what an
    existing one means raises it. See [the ABI](plugins/abi.md).
 2. **Parent.** A host method is answered in `icebreak-plugins`' `bridge/`, which
-   checks the capability in `permissions.rs` beside it and, for a request, the
-   host in `network.rs` before doing any work.
+   checks the capability in `icebreak-plugins-store`'s `permissions.rs` and, for a
+   request, the host in its `network/` before doing any work.
 3. **Helper.** What the guest's call becomes in the sandbox is
    `icebreak-plugin-host`'s `runtime/`, and when it runs is the scheduler's.
-4. **Application.** An `Action` goes to `application/plugins/`, which decides
+4. **Application.** An `Action` goes to `crates/icebreak-app-plugins/src/`, which decides
    what the effect is and hands it to the bridge; the answer comes back as an
    event, so a hook that looks synchronous is held in the application rather
    than in a thread.
 5. **Interface.** Rows a plugin contributes are data the window draws with its
-   own elements (`crates/icebreak-rune/src/plugins/`): a plugin sends data and
+   own elements (`crates/icebreak-rune-plugins-ui/src/`): a plugin sends data and
    never an element, and the window decides how it looks. The
    consent dialog's lines are the manifest's capabilities, in the order
    `Capability::ALL` gives them, so the dialog and the plugin's page can't
@@ -299,18 +447,20 @@ The app and helper are both default workspace members. `cargo run` selects
 the app, which asks Cargo to build the helper beside it during
 [development](development.md#the-development-shell). Packaged builds ship both.
 
-`crates/icebreak-plugins/` is the plugin system's own half — manifests, the store,
-permissions and the network gate, the marketplace and what the Plugins page shows
-— and `crates/icebreak-core/src/plugins/` is the application's: the bridge that
-starts the helper and answers a guest's calls, the session's plugin state, and the
-application's own data in the shapes the wire carries. Nothing in the second half
-runs while no plugin is enabled. The interface's half is `crates/icebreak-rune/src/plugins/`, behind the same
-feature; see
+The plugin crates are the plugin system's own half — manifests, the store,
+permissions and the network gate, the marketplace, what the Plugins page shows
+and the bridge that starts the helper and answers a guest's calls. The
+application's half is `crates/icebreak-app-state/src/plugins/` (the session's
+plugin state and the application's own data in the shapes the wire carries) and
+`icebreak-app-plugins`; neither runs while no plugin is enabled. The interface's
+half is `crates/icebreak-rune-plugins-ui/src/`, behind the same feature; see
 [plugins](plugins/README.md).
 
 ## Adding another native UI
 
-1. Depend on `icebreak-core` and render its `AppState`.
+1. Depend on `icebreak-core` for `new_application` and `Backend`, and on
+   `icebreak-app-state` and the area crates' preludes to render and query
+   `AppState`.
 2. Dispatch user actions and execute returned effects. For a start effect, retain
    the `Backend` handle and receive its events. For a command effect, call `send`.
 3. Feed rejected commands to `Application::backend_failed` and closed event streams
@@ -326,8 +476,9 @@ implement their own drafts, send handling or voice lifecycle.
 ## Checks and packaging
 
 `scripts/check` checks the whole workspace, including the headless build
-(`--no-default-features --features matrix,discord`), checks the plugin fixtures,
-and builds and tests the plugin helper with Luau; see
+(`--no-default-features --features matrix,discord`), checks the plugin fixtures
+and the crate graph (`scripts/crate-graph --check`; the rules are under
+[the crates](#the-crates)), and builds and tests the plugin helper with Luau; see
 [building](building.md#checks). Ignored chat
 and voice tests belong to `icebreak-core`, so select them with
 `cargo test -p icebreak-core`.

@@ -2,7 +2,7 @@
 """Measure joining a voice channel as it fills, with one process per person.
 
 Alice runs the given Icebreak build and joins muted first. Every other person is a
-separate headless participant process (matrix_voice::tests::stress_participant) using
+separate headless participant process (voice::tests::stress::stress_participant) using
 the same voice stack: it publishes a tone in turn with the others, with digital
 silence and Opus DTX otherwise, and decodes every stream it receives.
 
@@ -37,7 +37,7 @@ INPUT['require_private_display']()
 parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 parser.add_argument('--exe', type=Path, default=ROOT / 'target/measure/icebreak')
 parser.add_argument('--participant-executable', type=Path, required=True,
-                    help='icebreak-core test binary, preferably built with --release')
+                    help='icebreak-matrix test binary, preferably built with --release')
 parser.add_argument('--people', type=int, default=20, help='people in the full call, including Alice')
 parser.add_argument('--gap', type=float, default=12, help='seconds between joins')
 parser.add_argument('--rejoins', type=int, default=3, help='leave and rejoin cycles at full size')
@@ -149,7 +149,7 @@ try:
     count = args.people - 1
     (fixture / 'load.commands').write_text('exit\n')
     with (fixture / 'load.log').open('ab') as log:
-        subprocess.run([str(args.participant_executable.resolve()), '--exact', 'matrix_voice::tests::load_participants',
+        subprocess.run([str(args.participant_executable.resolve()), '--exact', 'voice::tests::participants::load_participants',
                         '--ignored', '--nocapture'], cwd=ROOT, stdout=log, stderr=log, check=True, timeout=1200,
                        env=dict(os.environ, ICEBREAK_TEST_VOICE_ROOT=str(fixture),
                                 ICEBREAK_TEST_EXTRA_ACCOUNTS=str(count - 1)))

@@ -5,124 +5,19 @@
 // A build without networks only runs the preview and device checks.
 #![cfg_attr(not(any(feature = "matrix", feature = "discord")), allow(dead_code))]
 
-/// The Discord protocol, for clients that hand the application Discord's
-/// state themselves, as the UI's tests do.
-#[cfg(feature = "discord")]
-pub use icebreak_discord;
-
 pub mod application;
-mod audio_io;
-#[cfg(target_os = "android")]
-pub use audio_io::initialize_android;
-pub use audio_io::{set_windows_effects, silence_audio};
 pub mod backend;
-pub mod call_details;
-#[cfg(feature = "matrix")]
-pub mod calls;
-pub mod camera;
 pub mod chat;
 pub mod cli;
-#[cfg(feature = "discord")]
-pub mod clip;
-pub mod clock;
-pub mod clock_format;
 mod data_directory;
-pub mod discord_markdown;
+pub use application::{install, new_application};
 pub use data_directory::{default_directory, pictures_directory, set_default_directory};
-#[cfg(feature = "discord")]
-mod declick;
-#[cfg(feature = "discord")]
-pub mod decode;
-#[cfg(feature = "discord")]
-mod dereverb;
-pub mod desktop;
-pub mod discord;
-#[cfg(feature = "discord")]
-pub mod discord_audio;
-#[cfg(feature = "discord")]
-pub mod discord_link;
-#[cfg(feature = "discord")]
-pub mod discord_network;
-#[cfg(feature = "discord")]
-pub mod discord_text;
-#[cfg(feature = "discord")]
-mod discord_video;
-#[cfg(feature = "discord")]
-mod discord_voice;
-pub mod dominant_colour;
-pub mod emoji;
-#[cfg(feature = "discord")]
-pub mod encode;
-#[cfg(feature = "matrix")]
-pub mod experiment;
-pub mod frames;
-pub mod i18n;
-
-pub mod keybinds;
 pub mod layout_file;
 pub mod legacy;
-pub mod leveling;
-pub mod link_host;
-pub mod links;
 pub mod logging;
 #[cfg(feature = "discord")]
-mod lottie;
-#[cfg(feature = "matrix")]
-mod matrix_chat;
-pub mod matrix_markdown;
-#[cfg(feature = "matrix")]
-mod matrix_media;
-#[cfg(feature = "matrix")]
-mod matrix_video;
-#[cfg(feature = "matrix")]
-mod matrix_voice;
-pub mod mention;
-pub mod meter;
-pub mod network;
-pub mod new_tags;
-pub mod noise;
-pub mod paste_link;
-pub mod picture;
-#[cfg(feature = "discord")]
-pub mod playback;
-#[cfg(feature = "plugins")]
-pub mod plugins;
-pub mod push_to_talk;
-pub mod rich;
-#[cfg(feature = "discord")]
-pub mod ring;
-pub mod runtime;
-pub mod search_words;
-#[cfg(feature = "matrix")]
-pub mod session;
-#[cfg(feature = "discord")]
-pub mod soundboard;
-pub mod sounds;
-pub mod spoiler;
-pub mod startup;
-#[cfg(feature = "discord")]
-pub mod stream_audio;
-#[cfg(feature = "discord")]
 pub mod stream_worker;
-pub mod theme;
-#[cfg(feature = "plugins")]
-pub use icebreak_plugins::tweaks;
-
-pub mod themes;
-#[cfg(feature = "discord")]
-pub mod video;
-#[cfg(feature = "discord")]
-pub mod video_player;
 pub mod voice;
-#[cfg(feature = "matrix")]
-pub mod voice_demo;
-#[cfg(feature = "discord")]
-mod voice_message;
-pub mod voice_modules;
-#[cfg(feature = "discord")]
-pub(crate) mod voice_recorder;
-pub mod voice_roster;
-pub mod volume;
 pub mod zoom;
 
 /// Install the TLS provider before starting Matrix or calling services.
@@ -145,21 +40,18 @@ pub fn keep_discord_files(root: &std::path::Path) {
     if let Err(error) = folder.create(root) {
         tracing::warn!(%error, "could not create the data folder");
     }
-    icebreak_discord::cache::keep_in(root.to_path_buf());
-    icebreak_discord::cookies::keep_in_cache();
+    icebreak_discord_api::cache::keep_in(root.to_path_buf());
+    icebreak_discord_api::cookies::keep_in_cache();
 }
 
 /// Check linked native services without a session, network request or audio device.
 pub async fn check_build() {
     tokio::time::sleep(std::time::Duration::from_millis(10)).await;
     #[cfg(feature = "matrix")]
-    {
-        calls::check_native_build();
-        let _ = matrix_sdk::Client::builder();
-    }
+    icebreak_matrix::check_build();
     #[cfg(feature = "discord")]
     {
-        let _ = icebreak_discord::voice::live_microphone();
+        let _ = icebreak_discord_voice_net::voice::live_microphone();
         check_opus();
     }
 }
@@ -177,13 +69,13 @@ fn check_opus() {
             [sample, sample]
         })
         .collect();
-    let mut encoder = icebreak_discord::opus::Encoder::new(
+    let mut encoder = icebreak_discord_voice_net::opus::Encoder::new(
         2,
-        icebreak_discord::opus::Application::Audio,
+        icebreak_discord_voice_net::opus::Application::Audio,
         128_000,
     )
     .expect("an Opus encoder");
-    let mut decoder = icebreak_discord::opus::Decoder::new(2).expect("an Opus decoder");
+    let mut decoder = icebreak_discord_voice_net::opus::Decoder::new(2).expect("an Opus decoder");
     let mut packet = [0u8; 4000];
     let mut decoded = vec![0i16; FRAME * 2];
     // The first frames are mostly the encoder's lookahead.
@@ -200,12 +92,4 @@ fn check_opus() {
         peak.max(f32::from(sample).abs() / 32_768.0)
     });
     assert!(peak > 0.3, "Opus lost the tone: its peak is {peak}");
-}
-
-/// Cargo runs library tests from the crate directory; retain workspace-local fixtures.
-#[cfg(all(test, feature = "matrix"))]
-fn test_data_directory() -> std::path::PathBuf {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(".local")
 }

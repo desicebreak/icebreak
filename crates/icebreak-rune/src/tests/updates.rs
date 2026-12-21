@@ -2,12 +2,13 @@
 //! from the tray, the release told of once in a notification that opens
 //! About, About's buttons, and the window ending once an update is ready.
 
+use crate::desktop::WindowDesktop;
 use std::{
     path::Path,
     sync::{Arc, Mutex},
 };
 
-use icebreak_core::{
+use icebreak_protocol::{
     chat::Alert,
     desktop::{
         ABOUT, Desktop, Heard, Notifier, Offered, Tell, TrayChoice, UpdateChoices, UpdateStatus,
@@ -16,12 +17,11 @@ use icebreak_core::{
 };
 
 use super::{press, preview};
-use crate::{
-    desktop::Around,
-    prefs::Prefs,
+use crate::{desktop::Around, window::Window};
+use icebreak_rune_kit::prefs::Prefs;
+use icebreak_rune_settings::{
+    settings::Section,
     updates::{self, Exit},
-    view::settings::Section,
-    window::Window,
 };
 
 #[derive(Default)]

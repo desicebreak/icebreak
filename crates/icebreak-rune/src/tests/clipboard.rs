@@ -5,7 +5,7 @@
 
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
-use icebreak_core::chat::Staged;
+use icebreak_model::chat::Staged;
 use rune::{ClipboardContent, FileHandle, Key, KeyEvent, Mods, Runtime};
 
 use super::{press, preview};

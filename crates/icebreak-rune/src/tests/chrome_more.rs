@@ -3,14 +3,13 @@
 
 use std::{num::NonZeroU64, sync::Arc};
 
-use icebreak_core::{
-    application::{Pins, Search},
-    chat::{ChatMessage, Notice, NoticeKind, ServerTag},
-};
+use icebreak_app_state::{Pins, Search};
+use icebreak_model::chat::{ChatMessage, Notice, NoticeKind, ServerTag};
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::{press, preview};
-use crate::{view::chrome::search, window::Window};
+use crate::window::Window;
+use icebreak_rune_timeline::chrome::search;
 
 fn settle(runtime: &mut Runtime<Window>) {
     runtime.invalidate();

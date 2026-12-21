@@ -38,7 +38,7 @@ impl Session {
             Some(Activation {
                 entry: module.path,
                 memory_pages: module.memory_pages,
-                // What its last `yf_deactivate` handed on: the module may be a
+                // What its last `ib_deactivate` handed on: the module may be a
                 // new version, and the state is what crosses that change.
                 state: self.handoff.remove(plugin).flatten(),
                 hooks: in_a_hook_chain(shared, plugin),
@@ -118,7 +118,7 @@ impl Session {
             serde_json::Value::Object(settings) => settings,
             _ => serde_json::Map::new(),
         };
-        let storage = if crate::permissions::check(
+        let storage = if icebreak_plugins_store::permissions::check(
             &manifest.permissions,
             icebreak_plugin_api::capability::Capability::Storage,
         )

@@ -4,15 +4,15 @@
 -- as it was and the rest of the chain still runs.
 local M = {}
 
-function M.yf_activate(_payload: string) end
-function M.yf_deactivate() end
-function M.yf_event(_payload: string) end
+function M.ib_activate(_payload: string) end
+function M.ib_deactivate() end
+function M.ib_event(_payload: string) end
 
-function M.yf_hook(payload: string): string
+function M.ib_hook(payload: string): string
 	return payload
 end
 
-function M.yf_command(_payload: string) end
-function M.yf_decorate(_payload: string) end
+function M.ib_command(_payload: string) end
+function M.ib_decorate(_payload: string) end
 
 return M

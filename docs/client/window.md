@@ -96,7 +96,7 @@ own, which the window's pump hands to Rune as events; nothing polls.
 - Scrolling, the scroll bars and the middle-click autoscroll are Rune's. A
   wheel notch moves a list by Rune's `wheel_line`, which Settings' scroll
   speed sets at the next start.
-- Updates (`updates.rs`, which runs with Settings closed; About shows
+- Updates (`crates/icebreak-rune-settings/src/updates.rs`, which runs with Settings closed; About shows
   it): with the check on, a look at the releases at start and every six
   hours, and Check now on About; a newer release shows in About with its
   notes, Update and restart (which downloads and checks it, its progress
@@ -149,7 +149,7 @@ flags of this run.
 
 `look.rs` turns a theme's colours into the colours the views draw with: a
 built-in theme, one of the person's own (`custom_themes`), or an installed
-package resolved to its colours (`icebreak_core::theme`, see
+package resolved to its colours (`icebreak_themes::theme`, see
 [themes](../themes.md)). Views read them through `Look`; nothing else in the
 window names a colour, but for Discord's own (the crown, blurple, role and
 name colours, the nameplates' two grounds).

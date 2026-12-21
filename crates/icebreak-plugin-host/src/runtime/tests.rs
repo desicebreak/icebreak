@@ -56,16 +56,16 @@ fn lifecycle_exports_and_handoff_round_trip() {
         r#"
 local seen = "none"
 return {
-    yf_activate = function(raw)
-        local payload = yf_json_decode(raw)
+    ib_activate = function(raw)
+        local payload = ib_json_decode(raw)
         if payload.state ~= nil then
             seen = payload.state
         end
     end,
-    yf_deactivate = function(_raw)
-        return yf_json_encode({ state = seen .. "+1" })
+    ib_deactivate = function(_raw)
+        return ib_json_encode({ state = seen .. "+1" })
     end,
-    yf_decorate = function(_raw)
+    ib_decorate = function(_raw)
         return nil
     end,
     read_seen = function(_raw)
@@ -81,8 +81,8 @@ return {
     let id = load_spec.plugin.clone();
 
     backend.load(load_spec).expect("load succeeds");
-    assert!(backend.has_export(&id, "yf_decorate"));
-    assert!(!backend.has_export(&id, "yf_input"));
+    assert!(backend.has_export(&id, "ib_decorate"));
+    assert!(!backend.has_export(&id, "ib_input"));
     assert!(backend.memory_pages(&id).is_none());
 
     assert_eq!(backend.activate(&id).expect("first activate"), None);
@@ -110,7 +110,7 @@ return {
     );
 
     backend.unload(&id);
-    assert!(!backend.has_export(&id, "yf_decorate"));
+    assert!(!backend.has_export(&id, "ib_decorate"));
 }
 
 #[test]
@@ -121,22 +121,22 @@ fn hooks_commands_and_invoke_work() {
         "hooks.luau",
         r#"
 return {
-    yf_hook = function(raw)
-        local req = yf_json_decode(raw)
+    ib_hook = function(raw)
+        local req = ib_json_decode(raw)
         if req.hook == "message_pre_send" then
             local draft = req.subject.draft
             if draft.body == "forbidden" then
-                return yf_json_encode({ block = { reason = "nope" } })
+                return ib_json_encode({ block = { reason = "nope" } })
             elseif draft.body == "hello" then
                 draft.body = "HELLO!"
-                return yf_json_encode({ changed = { draft = draft } })
+                return ib_json_encode({ changed = { draft = draft } })
             end
         end
         return nil
     end,
-    yf_command = function(raw)
-        local cmd = yf_json_decode(raw)
-        return yf_json_encode({ notice = { text = "ran " .. cmd.name } })
+    ib_command = function(raw)
+        local cmd = ib_json_decode(raw)
+        return ib_json_encode({ notice = { text = "ran " .. cmd.name } })
     end,
     echo_bytes = function(raw)
         return "echo:" .. raw
@@ -224,33 +224,33 @@ fn host_calls_posts_events_and_answers_flow_through_shared_channel() {
         r#"
 local delivered = {}
 return {
-    yf_event = function(raw)
-        local batch = yf_json_decode(raw)
+    ib_event = function(raw)
+        local batch = ib_json_decode(raw)
         for _, ev in ipairs(batch.events or {}) do
             table.insert(delivered, ev.kind)
         end
         for _, res in ipairs(batch.results or {}) do
             table.insert(delivered, "ans:" .. tostring(res.call))
         end
-        yf_post(yf_json_encode({
+        ib_post(ib_json_encode({
             method = "log",
             payload = { level = "info", target = "test", message = "handled" },
         }))
     end,
     call_sync = function(_raw)
-        return yf_call(yf_json_encode({
+        return ib_call(ib_json_encode({
             method = "app.version",
             payload = {},
         }))
     end,
     call_unknown = function(_raw)
-        return yf_call(yf_json_encode({
+        return ib_call(ib_json_encode({
             method = "no.such.method",
             payload = {},
         }))
     end,
     snapshot = function(_raw)
-        return yf_json_encode(delivered)
+        return ib_json_encode(delivered)
     end,
 }
 "#,
@@ -268,7 +268,7 @@ return {
     assert_eq!(unknown_ret, HostReturn::Unsupported);
     assert!(rx.try_recv().is_err());
 
-    // Event batch + yf_post log.
+    // Event batch + ib_post log.
     let envelope = EventEnvelope {
         kind: EventKind::MessageCreate,
         network: Network::Discord,
@@ -312,7 +312,7 @@ return {
     let sync_ret: HostReturn = serde_json::from_slice(&sync_bytes).unwrap();
     assert_eq!(sync_ret, HostReturn::Ok(json!("0.5.1")));
 
-    // Async answer delivered into yf_event.
+    // Async answer delivered into ib_event.
     backend
         .answer(
             &id,
@@ -376,7 +376,7 @@ fn activate_refusal_reports_activate_failed() {
         "refuse.luau",
         r#"
 return {
-    yf_activate = function(_raw)
+    ib_activate = function(_raw)
         return { error = "missing config" }
     end,
 }

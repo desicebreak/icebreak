@@ -32,7 +32,7 @@ pub(super) fn session_stub() -> (
     (
         Session {
             child: child.into(),
-            job: spawn::Job::none(),
+            job: icebreak_plugins_spawn::Job::none(),
             writer,
             inbound,
             reader: None,
@@ -101,7 +101,7 @@ pub(super) fn install_all(directory: &Path, manifests: &[&str]) -> Vec<PluginId>
     for &manifest in manifests {
         let module = manifest.as_bytes();
         let plugin = PluginManifest::parse(manifest).expect("a manifest").id;
-        let sha = crate::store::sha256(module);
+        let sha = icebreak_plugins_store::store::sha256(module);
         let stored = root.join("store").join(&sha);
         std::fs::create_dir_all(&stored).expect("a store directory");
         std::fs::write(stored.join("manifest.toml"), manifest).expect("a manifest");
@@ -188,7 +188,7 @@ impl Spawn for TestTasks {
 pub(super) fn host() -> Host {
     Host {
         tasks: Arc::new(TestTasks(runtime())),
-        stderr: || spawn::Stderr::Null,
+        stderr: || icebreak_plugins_spawn::Stderr::Null,
     }
 }
 

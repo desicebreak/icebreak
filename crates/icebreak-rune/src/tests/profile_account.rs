@@ -1,10 +1,8 @@
 //! The account's popover, the custom status dialog, Manage Accounts and
 //! My Account's username dialog.
 
-use icebreak_core::{
-    application::{ManageAccounts, StatusEditor},
-    chat::DiscordAccount,
-};
+use icebreak_app_state::{ManageAccounts, StatusEditor};
+use icebreak_protocol::chat::DiscordAccount;
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::{press, preview};
@@ -141,7 +139,7 @@ fn the_mic_toggles_how_the_next_call_joins() {
 
 #[test]
 fn connected_apps_lists_links_and_confirms_before_unlinking() {
-    use icebreak_core::chat::{AuthorizedApp, LinkedAccount};
+    use icebreak_protocol::chat::{AuthorizedApp, LinkedAccount};
     let mut runtime = preview();
     {
         let state = &mut runtime.state.client.app.state;
@@ -164,7 +162,7 @@ fn connected_apps_lists_links_and_confirms_before_unlinking() {
     }
     runtime
         .state
-        .open_settings_on(crate::view::settings::Section::ConnectedApps);
+        .open_settings_on(icebreak_rune_settings::settings::Section::ConnectedApps);
     settle(&mut runtime);
     assert!(runtime.find("settings").is_some(), "settings");
     assert!(

@@ -1,0 +1,243 @@
+use super::*;
+
+#[test]
+fn stream_start_retries_until_the_decoder_outputs_a_picture() {
+    let start = Instant::now();
+    let mut waiting = Some(start);
+    // The decoder can consume a whole run of frames without a picture
+    // or an error. Receiving frames must not postpone the next request.
+    let requests: Vec<_> = (0..=1200)
+        .step_by(10)
+        .filter(|&ms| retry_first_picture(&mut waiting, start + Duration::from_millis(ms)))
+        .collect();
+    assert_eq!(requests, [500, 1000]);
+    waiting = None;
+    assert!(!retry_first_picture(
+        &mut waiting,
+        start + Duration::from_secs(2)
+    ));
+}
+
+/// A plugin's share at 90 or 120 frames a second runs at that rate, not
+/// at the 60 Icebreak's menu stops at; what the encoder can't take is
+/// brought into 1 to 120.
+#[test]
+fn a_share_keeps_the_frame_rate_asked_up_to_the_encoders_most() {
+    for fps in [1, 5, 15, 30, 60, 90, 120] {
+        assert_eq!(share_fps(fps), fps);
+    }
+    assert_eq!(share_fps(0), 1);
+    assert_eq!(share_fps(144), MOST_FPS);
+}
+
+#[test]
+fn shows_mobile_streams_upright_when_the_phone_turns() {
+    // Left half dark, right half light, sent as landscape pixels.
+    let y: Vec<_> = (0..32)
+        .map(|index| if index % 8 < 4 { 16 } else { 235 })
+        .collect();
+    let (u, v) = ([128; 8], [128; 8]);
+    let picture = I420 {
+        width: 8,
+        height: 4,
+        y: &y,
+        u: &u,
+        v: &v,
+        strides: [8, 4, 4],
+    };
+    for maximum in [(8, 8), (8, 4)] {
+        let frames = Frames::create(maximum.0, maximum.1).unwrap();
+        let mut writer = Writer::open(&frames.path().unwrap()).unwrap();
+        let (mut scratch, mut turned) = (vec![], vec![]);
+        // Landscape, both portrait directions, upside down, then back.
+        for turns in [0, 1, 3, 2, 0] {
+            let size = show_stream_picture(
+                &mut writer,
+                picture,
+                Turn { turns, flip: false },
+                maximum,
+                &mut scratch,
+                &mut turned,
+            );
+            let expected = if turns % 2 == 1 {
+                if maximum.1 == 4 { (2, 4) } else { (4, 8) }
+            } else {
+                (8, 4)
+            };
+            assert_eq!(size, expected);
+            let shown = frames
+                .take(|width, height, rgba| {
+                    ((width, height), rgba[0] > 128, rgba[rgba.len() - 4] > 128)
+                })
+                .unwrap();
+            assert_eq!(shown, (expected, turns >= 2, turns < 2));
+        }
+    }
+}
+
+/// A worker that dies without a [`Report::Ended`] logs a warning with
+/// how it ended and the job it had, and the UI still gets the popup's
+/// error.
+#[cfg(unix)]
+#[test]
+fn a_worker_that_dies_says_how() {
+    use std::os::unix::fs::PermissionsExt;
+    let directory = tempfile::tempdir().unwrap();
+    let died = |script: &str| {
+        let worker = directory.path().join("worker");
+        std::fs::write(&worker, format!("#!/bin/sh\nread job\n{script}\n")).unwrap();
+        std::fs::set_permissions(&worker, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let logged = Arc::new(Mutex::new(Vec::new()));
+        let writer = logged.clone();
+        let logger = tracing_subscriber::fmt()
+            .with_ansi(false)
+            .with_writer(move || Logged(writer.clone()))
+            .finish();
+        let _logging = tracing::subscriber::set_default(logger);
+        // SAFETY: only this test starts a worker and reads the variable,
+        // and no test running beside it changes the environment.
+        unsafe { std::env::set_var("ICEBREAK_STREAM_WORKER", &worker) };
+        let (worker, mut reports) = start_written(&Job::Glance {
+            screens: vec![],
+            windows: vec![],
+            width: 320,
+            height: 180,
+        });
+        assert_eq!(
+            reports.blocking_recv(),
+            Some(Report::Ended {
+                error: Some("Screen sharing stopped unexpectedly.".into())
+            })
+        );
+        drop(worker);
+        String::from_utf8(logged.lock().unwrap().clone()).unwrap()
+    };
+
+    // No core file: the shell's would be in the way.
+    let log = died("ulimit -c 0; kill -SEGV $$");
+    assert!(log.contains("WARN"), "{log}");
+    assert!(
+        log.contains("the stream worker ended without saying why"),
+        "{log}"
+    );
+    assert!(log.contains("exit=\"signal=11 (SIGSEGV"), "{log}");
+    assert!(log.contains("job=\"glance\""), "{log}");
+    assert!(log.contains("size=\"up to 320x180\""), "{log}");
+    assert!(log.contains("engine=\"unknown\""), "{log}");
+
+    let log = died("exit 3");
+    assert!(log.contains("exit=\"code=3\""), "{log}");
+}
+
+/// Starts a worker from a script the test has just written. A process
+/// that another test forks at that moment holds the script open for
+/// writing until it execs, and running the script then fails with "Text
+/// file busy" (ETXTBSY), so this tries again until the fork lets go.
+#[cfg(unix)]
+fn start_written(job: &Job) -> (Worker, mpsc::UnboundedReceiver<Report>) {
+    const TEXT_FILE_BUSY: i32 = 26;
+    for _ in 0..200 {
+        match Worker::start(job) {
+            Ok(started) => return started,
+            Err(error)
+                if error
+                    .root_cause()
+                    .downcast_ref::<std::io::Error>()
+                    .and_then(std::io::Error::raw_os_error)
+                    == Some(TEXT_FILE_BUSY) =>
+            {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            Err(error) => panic!("{error:#}"),
+        }
+    }
+    panic!("the worker's script stayed busy for a second");
+}
+
+/// Collects a test's log.
+#[cfg(unix)]
+pub(super) struct Logged(Arc<Mutex<Vec<u8>>>);
+
+#[cfg(unix)]
+impl Write for Logged {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn says_which_signal_ended_it() {
+    use std::os::unix::process::ExitStatusExt;
+    assert_eq!(how(ExitStatus::from_raw(11)), "signal=11 (SIGSEGV)");
+    assert_eq!(
+        how(ExitStatus::from_raw(6 | 0x80)),
+        "signal=6 (SIGABRT, core dumped)"
+    );
+    assert_eq!(how(ExitStatus::from_raw(1 << 8)), "code=1");
+}
+
+#[test]
+fn the_worker_is_the_running_icebreak() {
+    // Here that's the test binary, which lists its tests and exits.
+    let program = running_icebreak().unwrap();
+    let status = std::process::Command::new(program)
+        .args(["--list", "--format", "terse"])
+        .stdout(std::process::Stdio::null())
+        .status()
+        .unwrap();
+    assert!(status.success());
+}
+
+#[test]
+fn fits_frames_with_even_sizes() {
+    assert_eq!(fit(1920, 1080, (1280, 720)), (1280, 720));
+    assert_eq!(fit(3440, 1440, (1280, 720)), (1280, 534));
+    assert_eq!(fit(801, 601, (1280, 720)), (800, 600), "never larger");
+}
+
+/// With the GPU, AV1 and H265 before H264 where they open, and an
+/// encoder for the first; without it, H264 alone, on x264.
+#[test]
+fn offers_the_gpus_codecs_first() {
+    let frames = Frames::create(PREVIEW_WIDTH, PREVIEW_HEIGHT).unwrap();
+    let (_controls, received) = channel::channel();
+    let mut sink = Sink {
+        writer: Writer::open(&frames.path().unwrap()).unwrap(),
+        controls: received,
+        server: None,
+        sound: StreamAudio::Off,
+        audio_error: None,
+        video: None,
+        bounds: Resolution::Source.bounds(),
+        fps: 30,
+        effort: Effort::Light,
+        hardware: Some(Effort::Light),
+        enhanced_preview: false,
+        next_local_preview: None,
+        preview_scratch: Vec::new(),
+        started: Instant::now(),
+        streaming: false,
+        preview_due: None,
+        thumbnail: None,
+        lost: None,
+        captured: None,
+    };
+    let (offers, encoder) = sink.offers(320, 180).unwrap();
+    eprintln!("offering {offers:?}, encoding with {}", encoder.engine());
+    assert_eq!(offers.last(), Some(&Codec::H264));
+    let mut order = [Codec::Av1, Codec::H265, Codec::H264].iter();
+    assert!(
+        offers.iter().all(|codec| order.any(|next| next == codec)),
+        "in order"
+    );
+    assert_eq!(encoder.codec(), offers[0]);
+    sink.hardware = None;
+    let (offers, encoder) = sink.offers(320, 180).unwrap();
+    assert_eq!((offers, encoder.engine()), (vec![Codec::H264], "x264"));
+}

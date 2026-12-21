@@ -187,7 +187,7 @@ pub(super) fn install_assets(directory: &Path, manifest: &str) -> PluginId {
     let plugin = installed(directory, manifest);
     let assets = directory
         .join("plugins/store")
-        .join(crate::store::sha256(manifest.as_bytes()))
+        .join(icebreak_plugins_store::store::sha256(manifest.as_bytes()))
         .join("assets");
     std::fs::create_dir_all(&assets).expect("an assets directory");
     std::fs::write(assets.join("beep"), BEEP).expect("a sound");

@@ -201,7 +201,7 @@ pub(super) fn invoke_export(
     }
 }
 
-/// Registers `yf_call`, `yf_post`, `yf_json_decode`, `yf_json_encode`, and a
+/// Registers `ib_call`, `ib_post`, `ib_json_decode`, `ib_json_encode`, and a
 /// pipe-safe `print` on the global table before [`Lua::sandbox`] freezes `_G`.
 fn register_globals(
     lua: &Lua,
@@ -213,11 +213,11 @@ fn register_globals(
     let call_channel = Arc::clone(channel);
     let call_memory = Arc::clone(memory);
     globals.set(
-        "yf_call",
+        "ib_call",
         lua.create_function(move |lua, payload: LuaString| {
             call_memory.store(lua.used_memory() as u64, Ordering::Relaxed);
             call_channel.admit().map_err(mlua::Error::external)?;
-            let call = parse_host_call(&payload.as_bytes(), "yf_call")?;
+            let call = parse_host_call(&payload.as_bytes(), "ib_call")?;
             let answer = host::called(&call_channel, call).map_err(mlua::Error::external)?;
             serde_json::to_string(&answer).map_err(mlua::Error::external)
         })?,
@@ -226,17 +226,17 @@ fn register_globals(
     let post_channel = Arc::clone(channel);
     let post_memory = Arc::clone(memory);
     globals.set(
-        "yf_post",
+        "ib_post",
         lua.create_function(move |lua, payload: LuaString| {
             post_memory.store(lua.used_memory() as u64, Ordering::Relaxed);
             post_channel.admit().map_err(mlua::Error::external)?;
-            let post = parse_host_call(&payload.as_bytes(), "yf_post")?;
+            let post = parse_host_call(&payload.as_bytes(), "ib_post")?;
             host::posted(&post_channel, post).map_err(mlua::Error::external)
         })?,
     )?;
 
     globals.set(
-        "yf_json_decode",
+        "ib_json_decode",
         lua.create_function(|lua, text: LuaString| {
             let value: serde_json::Value =
                 serde_json::from_slice(&text.as_bytes()).map_err(mlua::Error::external)?;
@@ -245,7 +245,7 @@ fn register_globals(
     )?;
 
     globals.set(
-        "yf_json_encode",
+        "ib_json_encode",
         lua.create_function(|_lua, value: Value| {
             serde_json::to_string(&value).map_err(mlua::Error::external)
         })?,

@@ -16,10 +16,10 @@ not persist anything until Install. An
 installed theme shown in Appearance links
 back to that page. Built-in and custom
 themes are a full set of the colours of `Theme` in
-`icebreak_core::theme` (`crates/icebreak-core/src/theme.rs`), plus whether it's
+`icebreak_themes::theme` (`crates/icebreak-themes/src/theme/mod.rs`), plus whether it's
 dark, which sets the scrollbars' shade and the colours worked out from the
-others. The core holds the built-in ones as `BUILT_IN` and reads custom
-themes and hex colours; `crates/icebreak-rune/src/look.rs` reads the chosen
+others. `icebreak-themes` holds the built-in ones as `BUILT_IN` and reads custom
+themes and hex colours; `crates/icebreak-rune-kit/src/look.rs` reads the chosen
 one into the colours (`Look`) which every
 widget paints with. An installed package is read from the core theme store,
 resolved with `Package::resolve_with`, and converted at that same boundary;
@@ -32,14 +32,14 @@ one as Appearance and Themes do.
 
 ## Installed themes
 
-What the window draws of an installed package is its colours (`crates/icebreak-rune/src/look.rs`); its
+What the window draws of an installed package is its colours (`crates/icebreak-rune-kit/src/look.rs`); its
 art, glass, fonts, sounds and motion, and the performance and transition
 choices that govern them, are resolved and kept by the core and the Themes
 page, and the window does not draw them yet. The sections below describe the
 package as the core resolves it.
 
 Settings → Themes reads installed packages from `<data>/themes` through
-`icebreak_core::themes::install::Themes`. Their layout ids are
+`icebreak_themes::themes::install::Themes`. Their layout ids are
 `installed:<package-id>`, keeping them separate from built-in and `custom:`
 ids. The page reads as the other settings pages: a title, what themes are,
 and underlined tabs (Installed, Marketplace, Add from URL, Create). Installed
@@ -322,11 +322,16 @@ it.
 
 A theme can make the window see-through with a `window` layer, at the top
 level for every variant or in a variant, whose keys win
-(`icebreak_core::themes::window`):
+(`icebreak_themes::themes::window`):
 
-```json
-"window": { "see_through": 40, "look": "frosted", "frost": 40,
-            "edges": true, "grain": true, "each_pane": true }
+```toml
+[window]
+see_through = 40
+look = "frosted"
+frost = 40
+edges = true
+grain = true
+each_pane = true
 ```
 
 `see_through` is how much of the desktop shows through the window's grounds,
@@ -351,7 +356,7 @@ fills the settings frame: a bar with the name, Undo, Start over, Cancel and
 Save; the steps; the controls scrolling beside a live preview of the window
 (above them where the frame is narrow); Export and Delete.
 Its Start, Colours, Shape, Fonts and Advanced steps derive the package through
-`icebreak_core::themes::creator`: accent, light/dark or a chosen picture,
+`icebreak_themes::themes::creator`: accent, light/dark or a chosen picture,
 picture blur and dim, message layout, corners, density, outlines, glass,
 the window's see-through look (Shape's Window: see-through, clear, blurred or
 frosted, frost, glass edges, grain and per-pane frost, written as the
@@ -513,25 +518,29 @@ export`). The editor owns the window's colours while it is open, so a file
 picked meanwhile (the picker can outlast opening the editor) is turned away
 with a note.
 
-A theme file is JSON, the format `layout.toml` already uses for a custom
-theme, so there is nothing new to learn or parse, and people can edit one in
-any text editor. It is named after the theme, `Plum.icebreak-theme.toml`; the
-picker lists every `.json` file, so a renamed file loads as well.
+A theme file is TOML, the format `theme.toml` uses, so there is nothing new
+to learn or parse, and people can edit one in any text editor. It is named
+after the theme, `Plum.icebreak-theme.toml`; the picker lists every `.toml`
+file, so a renamed file loads as well. Text in the old JSON form (a Yapfast
+theme file) isn't read: it is turned away like any other file that isn't a
+theme.
 
-```json
-{
-  "format": "icebreak-theme",
-  "version": 1,
-  "name": "Plum",
-  "base": "yap",
-  "dark": true,
-  "colours": { "rail": "#111215", "chat": "#2a1a3a", "row-hover": "#1a1b20" }
-}
+```toml
+format = "icebreak-theme"
+version = 1
+name = "Plum"
+base = "yap"
+dark = true
+
+[colours]
+rail = "#111215"
+chat = "#2a1a3a"
+row-hover = "#1a1b20"
 ```
 
 It differs from a custom theme in `layout.toml` in two ways. `format` and
-`version` come first: a file without `"format": "icebreak-theme"` is turned
-away, so that no other JSON, `layout.toml`'s own entries included, loads as
+`version` come first: a file without `format = "icebreak-theme"` is turned
+away, so that no other TOML, `layout.toml`'s own entries included, loads as
 a theme by accident, and one with a higher `version` than the app knows is
 turned away with a note to update. `version` grows only for a change an older
 Icebreak would read wrongly; a colour added later doesn't need it, as a missing
@@ -563,7 +572,7 @@ to DM Sans. The monospace code font and the emoji font are not changed.
 The files are read on a thread and registered with Rune (`Tx::add_font`), then
 put in front of Rune's sans family (`Tx::set_font_families`, ending in DM
 Sans for the glyphs a file lacks), so the whole window changes at once,
-with no restart (`crates/icebreak-rune/src/apply.rs`).
+with no restart (`crates/icebreak-rune-kit/src/apply.rs`).
 
 The formats are TrueType and OpenType (TTF, OTF), collections (TTC) and WOFF.
 WOFF2 isn't supported, and says so in the list. A file is told by its first

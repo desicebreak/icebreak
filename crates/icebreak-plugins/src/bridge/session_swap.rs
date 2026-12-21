@@ -174,7 +174,7 @@ impl Session {
         }
     }
 
-    /// Asks the helper to`yf_deactivate` a plugin, and answers with the frame that
+    /// Asks the helper to`ib_deactivate` a plugin, and answers with the frame that
     /// will say it is gone.
     pub(super) fn deactivate_asking(&mut self, plugin: &PluginId) -> Option<u64> {
         self.forget_timers(plugin);

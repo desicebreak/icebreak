@@ -6,7 +6,7 @@ ones for AMD and Intel, for H264, HEVC and AV1; and its HEVC decoder, for
 watching H265 streams and video attachments, which libwebrtc's FFmpeg can't decode, with its
 x86-64 assembly. Nothing else of FFmpeg is built: no other decoders,
 formats or filters.
-`crates/icebreak-core/native/hwenc.c` drives the encoders and
+`crates/icebreak-media/native/hwenc.c` drives the encoders and
 `native/hevc.c` the stream decoder and `native/video_hevc.c` the file decoder.
 
 `update.sh` makes everything here except `src/` and `patches/`. It downloads

@@ -3966,8 +3966,15 @@ dependencies = [
  "freedesktop-desktop-entry",
  "futures-util",
  "handy-keys",
+ "icebreak-app-state",
+ "icebreak-audio",
  "icebreak-core",
+ "icebreak-matrix",
+ "icebreak-protocol",
  "icebreak-rune",
+ "icebreak-rune-kit",
+ "icebreak-text",
+ "icebreak-themes",
  "image",
  "minisign-verify",
  "reqwest 0.13.5",
@@ -3990,35 +3997,366 @@ dependencies = [
 ]
 
 [[package]]
-name = "icebreak-core"
+name = "icebreak-app-account"
+version = "0.1.0"
+dependencies = [
+ "icebreak-app-conversation",
+ "icebreak-app-state",
+ "icebreak-discord-proto",
+ "icebreak-model",
+ "icebreak-protocol",
+ "icebreak-text",
+ "tracing",
+]
+
+[[package]]
+name = "icebreak-app-admin"
+version = "0.1.0"
+dependencies = [
+ "icebreak-app-conversation",
+ "icebreak-app-state",
+ "icebreak-discord-proto",
+ "icebreak-model",
+ "icebreak-protocol",
+ "icebreak-text",
+]
+
+[[package]]
+name = "icebreak-app-conversation"
+version = "0.1.0"
+dependencies = [
+ "emojis",
+ "icebreak-app-state",
+ "icebreak-audio",
+ "icebreak-discord-api",
+ "icebreak-discord-proto",
+ "icebreak-media",
+ "icebreak-model",
+ "icebreak-plugin-api",
+ "icebreak-plugins-store",
+ "icebreak-protocol",
+ "icebreak-text",
+ "serde_json",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "icebreak-app-expressions"
+version = "0.1.0"
+dependencies = [
+ "icebreak-app-conversation",
+ "icebreak-app-state",
+ "icebreak-discord-api",
+ "icebreak-discord-proto",
+ "icebreak-model",
+ "icebreak-plugin-api",
+ "icebreak-protocol",
+ "icebreak-text",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "icebreak-app-plugins"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "icebreak-app-account",
+ "icebreak-app-admin",
+ "icebreak-app-conversation",
+ "icebreak-app-state",
+ "icebreak-audio",
+ "icebreak-discord-proto",
+ "icebreak-discord-text",
+ "icebreak-media",
+ "icebreak-model",
+ "icebreak-plugin-api",
+ "icebreak-plugin-types",
+ "icebreak-plugins",
+ "icebreak-plugins-spawn",
+ "icebreak-plugins-store",
+ "icebreak-plugins-ui",
+ "icebreak-protocol",
+ "icebreak-text",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "icebreak-app-state"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
- "bytemuck",
- "cc",
  "chrono",
- "cpal",
- "cxx",
- "deep_filter",
- "directories",
- "emojis",
- "ffmpeg-src",
  "fjall",
- "flate2",
- "futures-util",
- "gif",
- "icebreak-discord",
+ "icebreak-audio",
+ "icebreak-discord-api",
+ "icebreak-discord-proto",
+ "icebreak-discord-text",
+ "icebreak-discord-voice",
+ "icebreak-discord-voice-net",
+ "icebreak-model",
  "icebreak-plugin-api",
+ "icebreak-plugin-types",
  "icebreak-plugins",
- "icu_properties",
- "idna",
- "image",
+ "icebreak-plugins-spawn",
+ "icebreak-plugins-store",
+ "icebreak-plugins-ui",
+ "icebreak-protocol",
+ "icebreak-text",
+ "libc",
+ "rand 0.10.5",
+ "rmp-serde",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "icebreak-audio"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "cpal",
+ "deep_filter",
+ "icebreak-discord-voice-net",
+ "icebreak-model",
+ "icebreak-plugin-api",
  "jni 0.21.1",
- "keyring",
  "libc",
  "libpulse-binding",
  "libpulse-simple-binding",
+ "livekit",
+ "ndarray",
+ "ndk-context",
+ "nnnoiseless",
+ "rand 0.10.5",
+ "realfft",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "webrtc-sys",
+ "windows 0.62.2",
+ "windows-core 0.62.2",
+]
+
+[[package]]
+name = "icebreak-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "directories",
+ "futures-util",
+ "icebreak-app-account",
+ "icebreak-app-admin",
+ "icebreak-app-conversation",
+ "icebreak-app-expressions",
+ "icebreak-app-plugins",
+ "icebreak-app-state",
+ "icebreak-audio",
+ "icebreak-discord-api",
+ "icebreak-discord-proto",
+ "icebreak-discord-text",
+ "icebreak-discord-voice",
+ "icebreak-discord-voice-net",
+ "icebreak-matrix",
+ "icebreak-media",
+ "icebreak-model",
+ "icebreak-plugin-api",
+ "icebreak-plugins",
+ "icebreak-plugins-store",
+ "icebreak-plugins-ui",
+ "icebreak-protocol",
+ "icebreak-text",
+ "libc",
+ "livekit",
+ "png",
+ "rustls",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "toml",
+ "tracing",
+ "tracing-subscriber",
+ "windows 0.62.2",
+]
+
+[[package]]
+name = "icebreak-discord"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64 0.23.1",
+ "futures-util",
+ "icebreak-discord-api",
+ "icebreak-discord-proto",
+ "icebreak-discord-voice-net",
+ "reqwest 0.13.5",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "icebreak-discord-api"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64 0.23.1",
+ "chacha20poly1305 0.10.1",
+ "chrono",
+ "cookie_store",
+ "fjall",
+ "flate2",
+ "futures-util",
+ "getrandom 0.4.4",
+ "icebreak-discord-proto",
+ "icebreak-discord-voice-net",
+ "icebreak-model",
+ "keyring",
+ "libc",
+ "rand 0.10.5",
+ "reqwest 0.13.5",
+ "rmp-serde",
+ "rsa",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "sysinfo",
+ "tempfile",
+ "tokio",
+ "tokio-tungstenite 0.26.2",
+ "toml",
+ "tracing",
+ "url",
+]
+
+[[package]]
+name = "icebreak-discord-proto"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64 0.23.1",
+ "chrono",
+ "iana-time-zone",
+ "icebreak-model",
+ "rand 0.10.5",
+ "reqwest 0.13.5",
+ "rustls",
+ "rustls-platform-verifier",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite 0.26.2",
+ "tracing",
+ "url",
+]
+
+[[package]]
+name = "icebreak-discord-text"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64 0.23.1",
+ "chrono",
+ "futures-util",
+ "icebreak-discord-api",
+ "icebreak-discord-proto",
+ "icebreak-discord-voice",
+ "icebreak-discord-voice-net",
+ "icebreak-media",
+ "icebreak-model",
+ "icebreak-plugin-api",
+ "icebreak-plugin-types",
+ "icebreak-protocol",
+ "icebreak-text",
+ "image",
+ "memmap2",
+ "rand 0.10.5",
+ "rustls",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "icebreak-discord-voice"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "icebreak-audio",
+ "icebreak-discord-api",
+ "icebreak-discord-proto",
+ "icebreak-discord-voice-net",
+ "icebreak-media",
+ "icebreak-model",
+ "icebreak-protocol",
+ "livekit",
+ "rand 0.10.5",
+ "rustls",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "icebreak-discord-voice-net"
+version = "0.1.0"
+dependencies = [
+ "aes-gcm",
+ "anyhow",
+ "chacha20poly1305 0.10.1",
+ "davey",
+ "futures-util",
+ "icebreak-discord-proto",
+ "libc",
+ "openmls",
+ "openmls_basic_credential",
+ "openmls_rust_crypto",
+ "rand 0.10.5",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "serenity-voice-model",
+ "tokio",
+ "tokio-tungstenite 0.26.2",
+ "tracing",
+ "url",
+ "webrtc-sys",
+]
+
+[[package]]
+name = "icebreak-matrix"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "cxx",
+ "futures-util",
+ "icebreak-audio",
+ "icebreak-media",
+ "icebreak-model",
+ "icebreak-protocol",
+ "icebreak-text",
+ "image",
+ "keyring",
  "livekit",
  "livekit-api",
  "livekit-protocol",
@@ -4028,81 +4366,52 @@ dependencies = [
  "matrix-sdk",
  "matrix-sdk-crypto",
  "matrix-sdk-ui",
- "memmap2",
  "mime",
- "ndarray",
- "ndk-context",
- "nnnoiseless",
- "png",
- "psl",
- "pulldown-cmark",
- "rand 0.10.5",
- "realfft",
- "resvg",
- "rmp-serde",
  "rustls",
  "serde",
  "serde_json",
- "sha2 0.11.3",
- "sys-locale",
- "tar",
+ "tempfile",
+ "tokio",
+ "toml",
+ "tracing",
+ "tracing-subscriber",
+ "url",
+ "uuid",
+ "webrtc-sys",
+]
+
+[[package]]
+name = "icebreak-media"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64 0.23.1",
+ "cc",
+ "ffmpeg-src",
+ "futures-util",
+ "gif",
+ "icebreak-audio",
+ "icebreak-discord-api",
+ "icebreak-discord-proto",
+ "icebreak-discord-voice-net",
+ "icebreak-model",
+ "image",
+ "livekit",
+ "memmap2",
+ "png",
+ "resvg",
+ "serde",
+ "serde_json",
  "tempfile",
  "thorvg-sys",
  "tokio",
  "toml",
  "tracing",
  "tracing-subscriber",
- "ttf-parser",
- "url",
- "uuid",
  "webrtc-sys",
  "webrtc-sys-build",
  "windows 0.62.2",
- "windows-core 0.62.2",
- "winnow",
  "x264-src",
-]
-
-[[package]]
-name = "icebreak-discord"
-version = "0.1.0"
-dependencies = [
- "aes-gcm",
- "anyhow",
- "base64 0.23.1",
- "chacha20poly1305 0.10.1",
- "chrono",
- "cookie_store",
- "davey",
- "fjall",
- "flate2",
- "futures-util",
- "getrandom 0.4.4",
- "iana-time-zone",
- "keyring",
- "libc",
- "openmls",
- "openmls_basic_credential",
- "openmls_rust_crypto",
- "rand 0.10.5",
- "reqwest 0.13.5",
- "rmp-serde",
- "rsa",
- "rustls",
- "rustls-platform-verifier",
- "serde",
- "serde_json",
- "serenity-voice-model",
- "sha2 0.11.3",
- "sysinfo",
- "tempfile",
- "tokio",
- "tokio-tungstenite 0.26.2",
- "toml",
- "tracing",
- "tracing-subscriber",
- "url",
- "webrtc-sys",
 ]
 
 [[package]]
@@ -4110,7 +4419,10 @@ name = "icebreak-mobile"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "icebreak-audio",
  "icebreak-core",
+ "icebreak-discord-api",
+ "icebreak-protocol",
  "icebreak-rune",
  "jni 0.21.1",
  "jni 0.22.4",
@@ -4118,6 +4430,26 @@ dependencies = [
  "rune-notify",
  "rustls-platform-verifier",
  "tracing",
+]
+
+[[package]]
+name = "icebreak-model"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "cc",
+ "emojis",
+ "futures-util",
+ "icebreak-text",
+ "memmap2",
+ "pulldown-cmark",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "webrtc-sys",
+ "webrtc-sys-build",
 ]
 
 [[package]]
@@ -4149,7 +4481,50 @@ dependencies = [
 ]
 
 [[package]]
+name = "icebreak-plugin-types"
+version = "0.1.0"
+dependencies = [
+ "icebreak-plugin-api",
+ "icebreak-plugins",
+ "icebreak-plugins-store",
+ "icebreak-plugins-ui",
+ "icebreak-text",
+ "serde_json",
+]
+
+[[package]]
 name = "icebreak-plugins"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64 0.23.1",
+ "futures-util",
+ "icebreak-plugin-api",
+ "icebreak-plugins-spawn",
+ "icebreak-plugins-store",
+ "icebreak-plugins-ui",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "toml",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "icebreak-plugins-spawn"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "icebreak-plugin-api",
+ "tempfile",
+ "tracing",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "icebreak-plugins-store"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -4157,8 +4532,8 @@ dependencies = [
  "fjall",
  "futures-util",
  "icebreak-plugin-api",
+ "icebreak-plugins-spawn",
  "image",
- "regex",
  "reqwest 0.13.5",
  "rmp-serde",
  "rustls",
@@ -4174,7 +4549,41 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
- "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "icebreak-plugins-ui"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "fjall",
+ "icebreak-plugin-api",
+ "icebreak-plugins-spawn",
+ "icebreak-plugins-store",
+ "image",
+ "regex",
+ "rmp-serde",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "icebreak-protocol"
+version = "0.1.0"
+dependencies = [
+ "icebreak-discord-api",
+ "icebreak-discord-proto",
+ "icebreak-model",
+ "icebreak-plugin-api",
+ "icebreak-plugin-types",
+ "image",
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]
@@ -4183,28 +4592,238 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "chrono",
- "directories",
- "freedesktop-desktop-entry",
+ "icebreak-app-account",
+ "icebreak-app-plugins",
+ "icebreak-app-state",
+ "icebreak-audio",
  "icebreak-core",
+ "icebreak-discord-api",
+ "icebreak-discord-proto",
+ "icebreak-media",
+ "icebreak-model",
  "icebreak-plugin-api",
+ "icebreak-plugins-store",
+ "icebreak-plugins-ui",
+ "icebreak-protocol",
+ "icebreak-rune-calls",
+ "icebreak-rune-composer",
+ "icebreak-rune-kit",
+ "icebreak-rune-nav",
+ "icebreak-rune-people",
+ "icebreak-rune-plugins-ui",
+ "icebreak-rune-server-admin",
+ "icebreak-rune-settings",
+ "icebreak-rune-timeline",
+ "icebreak-text",
+ "icebreak-themes",
+ "rune",
+ "rune-el",
+ "rune-shell",
+ "rune-window",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml",
+ "tracing",
+]
+
+[[package]]
+name = "icebreak-rune-calls"
+version = "0.1.0"
+dependencies = [
+ "icebreak-app-admin",
+ "icebreak-app-state",
+ "icebreak-audio",
+ "icebreak-core",
+ "icebreak-model",
+ "icebreak-rune-kit",
+ "icebreak-rune-plugins-ui",
+ "icebreak-text",
+ "rune",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "icebreak-rune-composer"
+version = "0.1.0"
+dependencies = [
+ "icebreak-app-account",
+ "icebreak-app-expressions",
+ "icebreak-app-state",
+ "icebreak-model",
+ "icebreak-rune-kit",
+ "icebreak-rune-plugins-ui",
+ "icebreak-text",
+ "rune",
+]
+
+[[package]]
+name = "icebreak-rune-kit"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "icebreak-app-account",
+ "icebreak-app-conversation",
+ "icebreak-app-plugins",
+ "icebreak-app-state",
+ "icebreak-audio",
+ "icebreak-core",
+ "icebreak-discord-proto",
+ "icebreak-discord-text",
+ "icebreak-discord-voice",
+ "icebreak-media",
+ "icebreak-model",
+ "icebreak-plugin-api",
+ "icebreak-plugins-ui",
+ "icebreak-protocol",
+ "icebreak-text",
+ "icebreak-themes",
  "mermaid-rs-renderer",
  "qrcode",
  "rune",
- "rune-el",
  "rune-highlights",
  "rune-kit-core",
  "rune-notify",
- "rune-shell",
- "rune-window",
  "serde",
  "serde_json",
  "tempfile",
  "tokio",
  "toml",
  "tracing",
- "windows-registry",
  "x11rb",
+]
+
+[[package]]
+name = "icebreak-rune-nav"
+version = "0.1.0"
+dependencies = [
+ "icebreak-app-account",
+ "icebreak-app-admin",
+ "icebreak-app-state",
+ "icebreak-model",
+ "icebreak-plugin-api",
+ "icebreak-plugins-ui",
+ "icebreak-rune-calls",
+ "icebreak-rune-kit",
+ "icebreak-rune-people",
+ "icebreak-rune-plugins-ui",
+ "icebreak-rune-server-admin",
+ "icebreak-rune-settings",
+ "icebreak-text",
+ "icebreak-themes",
+ "rune",
+]
+
+[[package]]
+name = "icebreak-rune-people"
+version = "0.1.0"
+dependencies = [
+ "icebreak-app-account",
+ "icebreak-app-admin",
+ "icebreak-app-state",
+ "icebreak-discord-proto",
+ "icebreak-model",
+ "icebreak-protocol",
+ "icebreak-rune-kit",
+ "icebreak-rune-plugins-ui",
+ "icebreak-text",
+ "icebreak-themes",
+ "rune",
+ "tracing",
+]
+
+[[package]]
+name = "icebreak-rune-plugins-ui"
+version = "0.1.0"
+dependencies = [
+ "icebreak-app-account",
+ "icebreak-app-plugins",
+ "icebreak-app-state",
+ "icebreak-model",
+ "icebreak-plugin-api",
+ "icebreak-plugins-store",
+ "icebreak-plugins-ui",
+ "icebreak-protocol",
+ "icebreak-rune-kit",
+ "icebreak-text",
+ "rune",
+ "tracing",
+]
+
+[[package]]
+name = "icebreak-rune-server-admin"
+version = "0.1.0"
+dependencies = [
+ "icebreak-app-account",
+ "icebreak-app-admin",
+ "icebreak-app-state",
+ "icebreak-core",
+ "icebreak-model",
+ "icebreak-protocol",
+ "icebreak-rune-kit",
+ "icebreak-rune-people",
+ "icebreak-text",
+ "rune",
+]
+
+[[package]]
+name = "icebreak-rune-settings"
+version = "0.1.0"
+dependencies = [
+ "directories",
+ "freedesktop-desktop-entry",
+ "icebreak-app-account",
+ "icebreak-app-plugins",
+ "icebreak-app-state",
+ "icebreak-audio",
+ "icebreak-core",
+ "icebreak-discord-voice",
+ "icebreak-media",
+ "icebreak-model",
+ "icebreak-plugin-api",
+ "icebreak-plugins-ui",
+ "icebreak-protocol",
+ "icebreak-rune-calls",
+ "icebreak-rune-kit",
+ "icebreak-rune-people",
+ "icebreak-rune-plugins-ui",
+ "icebreak-text",
+ "icebreak-themes",
+ "rune",
+ "rune-window",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml",
+ "tracing",
+ "windows-registry",
  "xkeysym",
+]
+
+[[package]]
+name = "icebreak-rune-timeline"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "icebreak-app-account",
+ "icebreak-app-admin",
+ "icebreak-app-conversation",
+ "icebreak-app-state",
+ "icebreak-discord-proto",
+ "icebreak-model",
+ "icebreak-protocol",
+ "icebreak-rune-calls",
+ "icebreak-rune-composer",
+ "icebreak-rune-kit",
+ "icebreak-rune-nav",
+ "icebreak-rune-people",
+ "icebreak-rune-plugins-ui",
+ "icebreak-rune-server-admin",
+ "icebreak-rune-settings",
+ "icebreak-text",
+ "icebreak-themes",
+ "rune",
 ]
 
 [[package]]
@@ -4218,6 +4837,41 @@ dependencies = [
  "wayland-client",
  "wayland-scanner",
  "zbus",
+]
+
+[[package]]
+name = "icebreak-text"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "icu_properties",
+ "idna",
+ "psl",
+ "pulldown-cmark",
+ "sys-locale",
+ "url",
+ "winnow",
+]
+
+[[package]]
+name = "icebreak-themes"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "flate2",
+ "icebreak-audio",
+ "icebreak-discord-voice",
+ "icebreak-plugins-ui",
+ "image",
+ "resvg",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tar",
+ "tempfile",
+ "toml",
+ "tracing",
+ "ttf-parser",
 ]
 
 [[package]]

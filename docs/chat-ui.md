@@ -6,15 +6,15 @@ For the client modules and UI tests, start with
 
 The chat window for Matrix and Discord, laid out after Discord's client.
 Matrix messages are sent through the SDK's Markdown feature. Each message is
-read once into the neutral `RichText` of `crates/icebreak-core/src/rich.rs`:
+read once into the neutral `RichText` of `crates/icebreak-text/src/rich.rs`:
 Discord's Markdown by the `winnow` parser in `discord_markdown/` (one pass,
 its text borrowing the message), Matrix's CommonMark by `matrix_markdown.rs`
 on `pulldown-cmark`. The window draws `RichText` itself
-(`crates/icebreak-rune/src/view/markdown.rs`, `rich_text.rs`,
+(`crates/icebreak-rune-kit/src/markdown.rs`, `rich_text.rs`,
 `message_table.rs`). `pulldown-cmark` is also read for reply snippets and
-notification text (`chat.rs`); `links.rs` holds the address rules.
+notification text (`icebreak-model`'s `chat.rs`); `links.rs` holds the address rules.
 `image` decodes pictures within bounds, and the native file
-dialogs are Rune's (`crates/icebreak-rune/src/dialogs.rs`).
+dialogs are Rune's (`crates/icebreak-rune-kit/src/dialogs.rs`).
 
 ## Try it
 
@@ -138,7 +138,7 @@ errors make it taller than the minimum window. SSO and OAuth are still pending.
 - Write Markdown. Messages with formatting render bold, italic, strikethrough,
   inline code, lists and links as runs of styled text, and headings, subtext,
   quotes and fenced code as blocks, all read by one parser built on Discord's
-  rules (`crates/icebreak-core/src/discord_markdown/`; `view/markdown.rs` lays
+  rules (`crates/icebreak-text/src/discord_markdown/`; `view/markdown.rs` lays
   them out); see [Discord](discord/README.md) for the details. Message text,
   authors and times are selectable across messages: Rune keeps the
   selection; Ctrl+C or the menu's Copy
@@ -209,7 +209,7 @@ errors make it taller than the minimum window. SSO and OAuth are still pending.
   or View Thread, Copy text, Copy selection, Pin or Unpin, Mark Unread and
   Copy Message Link on a Discord message, and Delete, with Copy Image, Save
   Image, Copy Link and Open Link on a picture or link, then Copy Message ID
-  last on a Discord message (`crates/icebreak-rune/src/view/message_menu.rs`; see
+  last on a Discord message (`crates/icebreak-rune-timeline/src/message_menu.rs`; see
   [Discord](discord/messages.md#mark-unread-and-message-links)). View Reactions appears once a message has reactions,
   Copy selection while text is selected, and Edit on your own messages only.
   Delete appears on your own messages, and on anyone's for a Discord moderator
@@ -621,9 +621,9 @@ The window follows Discord's arrangement:
   Duplicating asks for the copy's name. Deleting asks first, in red. Text
   channel names become lower case with dashes, as Discord makes them, and
   a text channel made opens. The dialogs are in
-  `crates/icebreak-rune/src/view/server_dialogs/`, and editing in
-  `crates/icebreak-rune/src/view/channel_settings/`.
-- Menus (`crates/icebreak-rune/src/view/menu/`) are as wide as their rows'
+  `crates/icebreak-rune-server-admin/src/server_dialogs/`, and editing in
+  `crates/icebreak-rune-server-admin/src/channel_settings/`.
+- Menus (`crates/icebreak-rune-people/src/menu/`) are as wide as their rows'
   text needs, 224px at least, and each row may open a submenu of its own,
   beside the menu, or on its left near the window's right edge. A row can
   carry a second line under its text, such as the level a notification
@@ -631,7 +631,7 @@ The window follows Discord's arrangement:
   or a box to tick. Ticking leaves the menu open. A row can show greyed, as a
   role this account may not give does, and can't be chosen. A menu or
   submenu taller than the window scrolls, and the keys keep their row in
-  sight. `view/menu/` builds a menu's rows with each row's submenu, and ticks a box when it's chosen.
+  sight. `crates/icebreak-rune-people/src/menu/` builds a menu's rows with each row's submenu, and ticks a box when it's chosen.
 - A dock across the rail and sidebar: the voice panel, whose signal icon
   and status show a Discord call's ping on hover and its connection details
   on a click (see [Connection details](discord/voice.md#connection-details)),
@@ -717,22 +717,24 @@ messages remain later work.
 
 ## Validation
 
-The Matrix chat integration tests in `crates/icebreak-core/src/matrix_chat.rs`
+The Matrix chat integration tests in `crates/icebreak-matrix/src/chat/tests.rs` and `chat/tests/`
 create disposable accounts and cover restoration, encryption and its gates,
 Spaces, Markdown, replies, reactions, edits, deletion, attachments, drafts,
 offline sending across a restart, and messages missed while a room was
 closed. Run them after `scripts/test-stack up`:
 
 ```sh
-nix develop path:./nix --command cargo test --locked --profile fast -p icebreak-core \
-  --features matrix matrix_chat::tests -- --ignored --test-threads=1 \
-  --skip fixture_conversation --skip opening_a_discord_channel_leaves_the_matrix_room_unread
+nix develop path:./nix --command cargo test --locked --profile fast -p icebreak-matrix \
+  chat::tests -- --ignored --test-threads=1 \
+  --skip fixture_conversation
 ```
 
-The cross-network test also needs [fake Discord](../CONTRIBUTING.md#build-and-test).
-With both services running and `ICEBREAK_DISCORD_TEST_SERVER` set, replace
-`matrix_chat::tests` and the two `--skip` options with the individual test
-filter `opening_a_discord_channel_leaves_the_matrix_room_unread` before `--`.
+The cross-network test, `opening_a_discord_channel_leaves_the_matrix_room_unread`,
+lives in `icebreak-core` (`chat/live_tests.rs`) and also needs
+[fake Discord](../CONTRIBUTING.md#build-and-test). With both services running and
+`ICEBREAK_DISCORD_TEST_SERVER` set, run it with
+`cargo test --locked --profile fast -p icebreak-core --features matrix
+opening_a_discord_channel_leaves_the_matrix_room_unread -- --ignored`.
 
 To check the window by hand, see [Seeing the app](building.md#seeing-the-app).
 The native file dialogs need an XDG portal, which `scripts/ui-session` doesn't
@@ -740,4 +742,4 @@ run, so Attach and Save are checked only through the integration test.
 
 The window's text is set in DM Sans, the window's sans family, with the font files
 chosen in Settings → Appearance in front of it; code is set in the mono slot
-and emoji in Twemoji (`fonts.rs`) (`crates/icebreak-rune/src/apply.rs`).
+and emoji in Twemoji (`fonts.rs`) (`crates/icebreak-rune-kit/src/apply.rs`).

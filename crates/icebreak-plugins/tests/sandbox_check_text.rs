@@ -1,6 +1,6 @@
 //! Prints the Sandbox check text (Settings > Plugins > Advanced) for a real
 //! start of the helper on a data folder of the tester's choosing, without
-//! building or opening the app: the same `spawn::start` a session calls (the
+//! building or opening the app: the same `icebreak_plugins_spawn::start` a session calls (the
 //! cache's Low label, the start-up self-test, the AppContainer launch), the
 //! hello, the helper's `Ready`, and the same text the page shows.
 //!
@@ -8,7 +8,7 @@
 //! folder outside the test's own:
 //!
 //! ```text
-//! set ICEBREAK_PLUGINS=C:\yf-target\debug\icebreak-plugins.exe
+//! set ICEBREAK_PLUGINS=C:\icebreak-target\debug\icebreak-plugins.exe
 //! set ICEBREAK_TEST_DATA_DIR=C:\icebreak-test
 //! cargo test -p icebreak-plugins --test sandbox_check_text -- --ignored --nocapture
 //! ```
@@ -21,7 +21,7 @@ use icebreak_plugin_api::API_VERSION;
 use icebreak_plugin_api::frame::{Frame, FrameKind, read_frame, write_frame};
 use icebreak_plugin_api::message::{FromHelper, ToHelper};
 use icebreak_plugins::bridge::sandbox_check_text;
-use icebreak_plugins::spawn::{self, Stderr};
+use icebreak_plugins_spawn::{self as spawn, Stderr};
 
 #[test]
 #[ignore = "starts the real helper on the folder ICEBREAK_TEST_DATA_DIR names"]
@@ -36,7 +36,8 @@ fn print_the_sandbox_check_text() {
     );
     std::fs::create_dir_all(&data_dir).expect("the data folder");
     let started = std::time::Instant::now();
-    let mut helper = spawn::start(&data_dir, Stderr::Inherit, 2 << 30).expect("the helper starts");
+    let mut helper = icebreak_plugins_spawn::start(&data_dir, Stderr::Inherit, 2 << 30)
+        .expect("the helper starts");
     let hello = serde_json::to_vec(&ToHelper::Hello { api: API_VERSION }).expect("a hello");
     write_frame(&mut helper.stdin, &Frame::new(FrameKind::Hello, 0, hello)).expect("sent");
     let frame = read_frame(&mut helper.stdout)

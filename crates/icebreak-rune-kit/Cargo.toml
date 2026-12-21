@@ -1,0 +1,83 @@
+[package]
+name = "icebreak-rune-kit"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+license = "GPL-3.0-or-later"
+description = "What the window's areas share: Window, its state, the client, the look, the widgets; see docs/client/structure.md"
+
+[lints]
+workspace = true
+
+[lib]
+doctest = false
+
+[features]
+default = ["plugins"]
+# Matrix beside Discord, as icebreak-iced's feature of the same name.
+matrix = ["icebreak-core/matrix", "icebreak-app-state/matrix"]
+# The plugin system's screens, slots, overlays, toasts, and keybinds.
+plugins = ["icebreak-core/plugins", "icebreak-app-account/plugins", "icebreak-app-conversation/plugins", "icebreak-app-state/plugins", "icebreak-audio/plugins", "icebreak-discord-text/plugins", "icebreak-protocol/plugins", "icebreak-themes/plugins", "dep:icebreak-app-plugins", "dep:icebreak-plugins-ui", "dep:icebreak-plugin-api"]
+# The headless tests of the window lay it out without a title bar
+# (`titlebar.rs`); `icebreak-rune`'s dev-dependency turns it on.
+testing = []
+
+[dependencies]
+icebreak-app-account = { path = "../icebreak-app-account", features = ["discord"] }
+icebreak-app-conversation = { path = "../icebreak-app-conversation", features = ["discord"] }
+icebreak-app-plugins = { path = "../icebreak-app-plugins", optional = true }
+icebreak-app-state = { path = "../icebreak-app-state", features = ["discord"] }
+icebreak-audio = { path = "../icebreak-audio", features = ["discord"] }
+icebreak-discord-proto = { path = "../icebreak-discord-proto" }
+icebreak-discord-text = { path = "../icebreak-discord-text" }
+icebreak-discord-voice = { path = "../icebreak-discord-voice" }
+icebreak-media = { path = "../icebreak-media", features = ["discord"] }
+icebreak-model = { path = "../icebreak-model", features = ["discord"] }
+icebreak-plugins-ui = { path = "../icebreak-plugins-ui", optional = true }
+icebreak-protocol = { path = "../icebreak-protocol", features = ["discord"] }
+icebreak-text = { path = "../icebreak-text" }
+# Every Rune line names the same URL and rev (Rune's README, "Depending on
+# Rune"); bump them together.
+# Notifications, as Rune posts them on each platform; the same rev as above.
+rune-notify = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d" }
+icebreak-core = { path = "../icebreak-core", default-features = false, features = ["discord"] }
+icebreak-themes = { path = "../icebreak-themes", default-features = false, features = ["discord"] }
+icebreak-plugin-api = { path = "../icebreak-plugin-api", optional = true }
+tokio.workspace = true
+# The days Search's Filters dialog dates and its calendar shows.
+chrono.workspace = true
+# Code blocks' extras (docs/discord/messages.md): Highlights' lexers colour them,
+# TOML tells a fence with no language what it holds, and Mermaid draws diagrams.
+# Pure Rust; the diagrams without the crate's CLI and PNG output.
+rune-highlights = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d" }
+mermaid-rs-renderer = { version = "0.3.1", default-features = false }
+# Display math, run in the sandbox Rune gives it (a RaTeX module in wasmi, with its own
+# limits), only when a formula is drawn.
+rune-kit-core = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", default-features = false, features = ["markdown", "math"] }
+tracing.workspace = true
+toml.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# The code Discord's phone app scans to link an account, as icebreak-iced
+# makes it.
+qrcode = { version = "0.15", default-features = false }
+# The folder files with no path of their own (a document provider's, a
+# pasted picture) are copied to before they're uploaded.
+tempfile.workspace = true
+
+# `rune` itself differs between desktop and phone: a phone has no X11 or
+# Wayland, browser, spell checker or devtools, and the lean set below leaves
+# them out. It keeps `desktop-shell`, since Rune's Android Keystore credential
+# store (icebreak-mobile's `secrets`) is part of it. icebreak-mobile names the
+# same set, because Cargo takes the union of every crate's features.
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+# `svg-text` draws a diagram's labels from the fonts handed to it, never the system's.
+rune = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", features = ["svg-text"] }
+
+[target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", default-features = false, features = ["a11y-tree", "accessibility", "animated", "bmp", "cpu-boot", "desktop-shell", "embedded-fonts", "full-runtime", "gif", "icc", "ico", "icons", "jpeg", "json", "layer-effects", "media", "partial-damage", "png", "retained-paint", "svg", "svg-raster", "svg-text", "text-edit", "text-full", "text-selection", "uber-shaders", "virtual-list", "webp", "wgsl-compiler"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# KWin's blur property on an X11 window (`native/x11_blur.rs`).
+x11rb = { version = "0.14", default-features = false }

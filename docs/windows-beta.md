@@ -81,7 +81,7 @@ With Alice signed in on Linux and Bob on Windows:
 
 Discord voice, the input meter and the Discord input sensitivity meter,
 ringing, Icebreak's sounds, and a watched stream's or a video's sound use WASAPI
-on Windows, in `crates/icebreak-core/src/audio_io/wasapi.rs`. Each stream is
+on Windows, in `crates/icebreak-audio/src/audio_io/wasapi.rs`. Each stream is
 shared-mode and event-driven: the audio engine converts between Icebreak's 48 kHz
 and the device's format, and reading or writing waits for its event on the
 thread that already did the reading or writing on Linux, copying straight
@@ -154,7 +154,7 @@ Icebreak. Where Windows refuses process loopback, Icebreak shares without sound 
 logs why, as it does on Linux without a PulseAudio server.
 
 The stream's H264 goes to NVIDIA's NVENC, then AMD's AMF, through FFmpeg in
-`crates/icebreak-core/native/hwenc.c`, while "Encode streams with the GPU" is
+`crates/icebreak-media/native/hwenc.c`, while "Encode streams with the GPU" is
 on, and to x264 when neither opens or the setting is off. Intel graphics
 encode with x264 on Windows. Where the card encodes AV1 or H265, the stream
 offers those first, in the same way. The camera always uses x264. AMF has
@@ -200,7 +200,7 @@ Windows a click anywhere else closes it.
 ## Notifications on Windows
 
 Desktop notifications are WinRT toasts, posted through `rune-notify` from a
-thread of its own (`crates/icebreak-rune/src/notify.rs`). Windows shows a toast
+thread of its own (`crates/icebreak-rune-kit/src/notify.rs`). Windows shows a toast
 only from an app ID it knows. Setting one on the process would also have to go
 on the Start menu shortcut, or the taskbar would group the window apart from
 it, and a portable copy has no shortcut. So each start registers

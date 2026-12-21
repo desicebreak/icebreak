@@ -1,6 +1,6 @@
 # Calls
 
-The call's views and what they do are in `crates/icebreak-rune/src/view/call/`.
+The call's views and what they do are in `crates/icebreak-rune-calls/src/call/`.
 
 - A voice channel this account isn't in shows its name, who is there and
   Join voice (Switch voice channel while in another call), or why it can't
@@ -149,14 +149,16 @@ The call's views and what they do are in `crates/icebreak-rune/src/view/call/`.
   to save, or select it with Up or Down and adjust with Left or Right.
 - The dock (`dock.rs`) at the sidebar's foot: the connection's state
   and the call's time, the channel line (underlined under the pointer)
-  that shows the call, noise suppression's toggle, which turns back on the
-  kind last used, leave; with Voice & video's switch on (`dock_people`, off
-  by default), who else is in the call, up to eight rows then "and N more",
-  each a click from their card and a right click from their voice menu
-  (Icebreak's own list, not Discord's; see `docs/discord/voice.md`);
-  while sharing its state with a stop; the soundboard, camera and Go Live
-  buttons; an error with Dismiss. In a narrow sidebar the connection's
-  status ends in an ellipsis so the full call time stays visible.
+  that shows the call, and leave; with Voice & video's switch on
+  (`dock_people`, off by default), who else is in the call, up to eight rows
+  then "and N more", each a click from their card and a right click from
+  their voice menu (Icebreak's own list, not Discord's; see
+  `docs/discord/voice.md`); while sharing its state with a stop; in Discord
+  calls noise suppression's toggle, which turns back on the kind last used,
+  then the soundboard, camera and Go Live buttons, wrapping onto a second
+  line rather than running past the sidebar; an error with Dismiss. In a
+  narrow sidebar the connection's status ends in an ellipsis so the full
+  call time stays visible.
 - More Options (…) switches between Grid View and a large tile, opens
   Voice & Video Settings and toggles the local camera tile and the tiles
   of participants without video. Both are shown by default. Hiding those
@@ -204,7 +206,7 @@ The call's views and what they do are in `crates/icebreak-rune/src/view/call/`.
   sounds are the window's own: it hears the key through
   `icebreak_core::push_to_talk::changes` only during a push-to-talk call.
 - Push to talk and the other keybinds (the root `src/keybinds/`,
-  started by `crates/icebreak-rune/src/keybinds/`, which runs with Settings closed): the
+  started by `crates/icebreak-rune-settings/src/keybinds/`, which runs with Settings closed): the
   keybinds kept in `layout.toml` are watched through the
   desktop portal's global shortcuts, X11, or `handy-keys` on Windows and macOS, beside the
   window. In a call, unmuted, the last key of a push to talk keybind
@@ -213,7 +215,7 @@ The call's views and what they do are in `crates/icebreak-rune/src/view/call/`.
 
 ## Files
 
-`crates/icebreak-rune/src/view/call/` draws the call; `area/calls.rs` holds
+`crates/icebreak-rune-calls/src/call/` draws the call; `crates/icebreak-rune-calls/src/area/calls.rs` holds
 its state (`Ui`) and the hooks the window calls: `escape` (a popup closes
 with Escape, the person menu and the share-side list first), `sync` (the
 dock's clock, the incoming ring and its pulse, the share listing and its

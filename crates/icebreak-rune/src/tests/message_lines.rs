@@ -1,12 +1,12 @@
 //! Headless tests for the lines around a message's text, its right-click
 //! menu, the reaction picker and the poll card's own state.
 
+use icebreak_rune_composer::picker::WindowPicker2;
+use icebreak_rune_timeline::message_menu::WindowMessageMenu;
 use std::sync::Arc;
 
-use icebreak_core::{
-    application::Action,
-    chat::{ChatMessage, Delivery, Poll, PollAnswer},
-};
+use icebreak_app_state::Action;
+use icebreak_model::chat::{ChatMessage, Delivery, Poll, PollAnswer};
 use rune::{Key, KeyEvent, Mods};
 
 use super::{press, preview};
@@ -63,7 +63,7 @@ fn a_message_still_to_come_says_the_app_is_thinking() {
     let mut runtime = preview();
     let message = last(&mut runtime);
     message.flags = 1 << 7;
-    message.timestamp = icebreak_core::clock::now_ms() / 1000;
+    message.timestamp = icebreak_text::clock::now_ms() / 1000;
     let author = message.author.clone();
     settle(&mut runtime);
     assert!(shows(&runtime, &format!("{author} is thinking…")));
@@ -116,7 +116,7 @@ fn add_reaction_opens_the_emoji_picker_and_a_pick_reacts() {
     settle(&mut runtime);
     runtime
         .state
-        .open_emoji_picker_for(crate::view::picker::PickerTarget::React(item));
+        .open_emoji_picker_for(icebreak_rune_composer::picker::PickerTarget::React(item));
     settle(&mut runtime);
     assert!(runtime.state.picker.open);
     assert!(shows(&runtime, "Pick an emoji to react with."));
@@ -146,7 +146,7 @@ fn a_poll_picks_before_it_votes_and_shows_results_on_ask() {
                 mine: false,
             },
         ],
-        expiry: Some(icebreak_core::clock::now_ms() / 1000 + 3 * 3600 + 5),
+        expiry: Some(icebreak_text::clock::now_ms() / 1000 + 3 * 3600 + 5),
         finalized: false,
         multiselect: false,
         can_end: false,
@@ -221,7 +221,7 @@ fn the_bell_popover_opens_and_closes_with_its_button() {
 
 #[test]
 fn a_pictures_menu_offers_copy_save_and_links() {
-    use icebreak_core::chat::{Attachment, Placement};
+    use icebreak_model::chat::{Attachment, Placement};
     let mut runtime = preview();
     let message = last(&mut runtime);
     message.attachments = vec![Attachment {
@@ -241,7 +241,7 @@ fn a_pictures_menu_offers_copy_save_and_links() {
         description: None,
     }];
     let item = message.item.clone();
-    runtime.state.areas.messages.media = Some(crate::view::media_menu::Menu {
+    runtime.state.areas.messages.media = Some(icebreak_rune_timeline::media_menu::Menu {
         item,
         index: 0,
         at: (300.0, 300.0),
@@ -265,7 +265,7 @@ fn hovering_a_reaction_asks_for_who_reacted() {
     let mut runtime = preview();
     let message = last(&mut runtime);
     message.can_react = true;
-    message.reactions = vec![icebreak_core::chat::Reaction {
+    message.reactions = vec![icebreak_model::chat::Reaction {
         key: "🎉".into(),
         count: 2,
         mine: false,
@@ -285,7 +285,7 @@ fn hovering_a_reaction_asks_for_who_reacted() {
 
 #[test]
 fn a_tooltip_names_who_reacted() {
-    use crate::view::reaction_tip::words;
+    use icebreak_rune_timeline::reaction_tip::words;
     let names = vec!["Ann".to_owned(), "Bo".to_owned()];
     assert_eq!(words(":tada:", &names, 2), ":tada: reacted by Ann and Bo");
     assert_eq!(

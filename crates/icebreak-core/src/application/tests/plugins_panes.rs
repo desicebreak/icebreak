@@ -2,22 +2,23 @@
 //! plugin's buttons, the beside pane's focus and dot, and the lists that fold.
 
 use super::*;
+use icebreak_protocol::chat::{Alert, PluginAlert};
 
 /// A plugin's buttons on Icebreak's own notification (`notification_pre_show`)
 /// ride on it as that plugin's, the notification still Icebreak's own: its
 /// room, its picture, a click on it opening the room.
 #[test]
 fn a_gating_plugins_buttons_go_on_icebreaks_own_notification() {
-    use crate::plugins::bridge::more_calls::{MoreNotice, Shown};
     use icebreak_plugin_api::hook::NotificationPending;
+    use icebreak_plugins::bridge::more_calls::{MoreNotice, Shown};
     let data = tempfile::tempdir().expect("a data folder");
     let mut app = connected();
-    let wake: std::sync::Arc<dyn Fn(crate::plugins::state::Notice) + Send + Sync> =
+    let wake: std::sync::Arc<dyn Fn(icebreak_app_state::plugins::state::Notice) + Send + Sync> =
         std::sync::Arc::new(|_| {});
-    let plugins =
-        crate::plugins::state::PluginState::open(data.path(), "0.1.0", wake).expect("plugins");
+    let plugins = icebreak_app_state::plugins::state::PluginState::open(data.path(), "0.1.0", wake)
+        .expect("plugins");
     app.state.plugins = Some(Box::new(plugins));
-    let alert = chat::Alert {
+    let alert = Alert {
         room: "dm".into(),
         title: "Ann".into(),
         body: "hi".into(),
@@ -53,7 +54,7 @@ fn a_gating_plugins_buttons_go_on_icebreaks_own_notification() {
     assert_eq!(shown.room, "dm", "its own room");
     assert_eq!(
         shown.plugin,
-        Some(chat::PluginAlert {
+        Some(PluginAlert {
             plugin: "com.example.split".into(),
             click: true,
             id: String::new(),
@@ -65,7 +66,7 @@ fn a_gating_plugins_buttons_go_on_icebreaks_own_notification() {
 }
 
 fn with_plugin(id: &str) -> (Application, icebreak_plugin_api::PluginId) {
-    use crate::plugins::{slots::Slots, ui::PluginName};
+    use icebreak_plugins_ui::{slots::Slots, ui::PluginName};
     let plugin = icebreak_plugin_api::PluginId::parse(id).expect("an id");
     let mut app = connected();
     app.state.plugin_slots = Some(Box::new(Slots::new(vec![PluginName {
@@ -76,7 +77,7 @@ fn with_plugin(id: &str) -> (Application, icebreak_plugin_api::PluginId) {
 }
 
 fn split_beside(app: &mut Application) {
-    app.state.aside = Some(crate::application::aside::Aside {
+    app.state.aside = Some(icebreak_app_state::state::aside::Aside {
         room: "beside".into(),
         split: true,
         ..Default::default()
@@ -88,8 +89,8 @@ fn split_beside(app: &mut Application) {
 /// while the plugin runs, which goes with it.
 #[test]
 fn focus_and_the_dot_go_to_the_window_while_a_split_shows() {
-    use crate::plugins::bridge::more_calls::MoreCall;
     use icebreak_plugin_api::call::{HostReturn, UiFocusBeside, UiMarkBeside};
+    use icebreak_plugins::bridge::more_calls::MoreCall;
     let (mut app, plugin) = with_plugin("com.example.split");
     let focus = |app: &mut Application, to: &str| {
         app.plugins_more_call(
@@ -134,9 +135,9 @@ fn focus_and_the_dot_go_to_the_window_while_a_split_shows() {
 /// otherwise.
 #[test]
 fn a_fold_is_filled_in_refused_by_the_theme_and_pinned() {
-    use crate::plugins::bridge::more_calls::MoreCall;
-    use crate::plugins::prefs::FoldPane;
     use icebreak_plugin_api::call::{FoldSliver, HostReturn, PaneFoldAsk, UiFoldPanes, UiPinPane};
+    use icebreak_plugins::bridge::more_calls::MoreCall;
+    use icebreak_plugins_ui::prefs::FoldPane;
     let (mut app, plugin) = with_plugin("com.example.fold");
     let pin = |app: &mut Application, pane: &str| {
         app.plugins_more_call(

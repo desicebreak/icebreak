@@ -72,8 +72,8 @@ Recording takes the keys pressed together, up to four, and ends once they're
 all up again; Escape, pressed first, stops without changing anything.
 While anything records, keybinds don't fire, so pressing a toggle's keys to
 record them doesn't toggle it; ones held already go on until their keys come
-up. `crates/icebreak-rune/src/view/settings/keybinds.rs` has the page, and
-`crates/icebreak-rune/src/keybinds/` records the keys with the core's
+up. `crates/icebreak-rune-settings/src/settings/keybinds.rs` has the page, and
+`crates/icebreak-rune-settings/src/keybinds/` records the keys with the core's
 `Recorder` (`icebreak_core::keybinds`) and starts the watcher, which is the
 root crate's (`src/keybinds/`; [rune.md](client/rune.md)). Recording takes
 keys only: no mouse buttons, though a bound Mouse 4 or 5 is heard.

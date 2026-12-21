@@ -1,0 +1,109 @@
+[package]
+name = "icebreak-audio"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+license = "GPL-3.0-or-later"
+
+[lints]
+workspace = true
+
+[lib]
+# No documentation examples run as tests: rustdoc would read the whole
+# crate on every `cargo test` for none.
+doctest = false
+
+[features]
+# Discord's voice: the sound it needs (noise suppression, the soundboard,
+# streams' sound, voice messages), and its encoder's settings.
+discord = ["icebreak-model/discord", "dep:icebreak-discord-voice-net", "dep:nnnoiseless", "dep:df", "dep:ndarray", "dep:rand"]
+# Sounds plugins carry in place of the built-in ones.
+plugins = ["discord"]
+# Meters that open no microphone, and every stream a silent stand-in from
+# the start, so no test of a crate that turns this on reads the microphone or
+# plays on the speakers of whoever runs it.
+test-fixtures = []
+
+# Everything with a thread of its own for audio, and nothing that knows a
+# network: the devices and what plays through them, the sounds, and the
+# microphone's processing. Heavy native dependencies and two vendored
+# crates, rarely edited.
+[dependencies]
+anyhow.workspace = true
+bytemuck = "1"
+icebreak-model = { path = "../icebreak-model" }
+icebreak-discord-voice-net = { path = "../icebreak-discord-voice-net", optional = true }
+tracing.workspace = true
+tokio.workspace = true
+serde.workspace = true
+# The digests that name a plugin's sounds once decoded.
+sha2 = { workspace = true }
+# DeepFilterNet 3, through its Rust implementation libDF on tract: Discord
+# voice's noise suppression. The repository's last commit, ported to tract
+# 0.23; see vendor/deep_filter/README.icebreak.md. `default-model` builds the
+# model's weights (MIT/Apache-2.0, 8 MB) into Icebreak.
+df = { package = "deep_filter", path = "../../vendor/deep_filter", default-features = false, features = ["tract", "default-model"], optional = true }
+# libDF's frames, at the version it uses.
+ndarray = { version = "0.17", optional = true }
+# The FFT for taking room reverb out of the Discord microphone, and for the
+# room around Icebreak's own sounds; libDF uses it too.
+realfft = "3.5"
+# RNNoise, a Rust port: Discord voice's other noise suppressor, to compare.
+nnnoiseless = { version = "0.5.2", default-features = false, optional = true }
+rand = { version = "0.10", optional = true }
+# Lists the devices LiveKit's calls use.
+livekit.workspace = true
+# Levels the voice in LiveKit's calls, through Icebreak's patch to its WebRTC
+# bindings.
+webrtc-sys = "=0.3.35"
+# Icebreak's own sound on Linux, macOS, iOS and Android, and Windows's second
+# choice: ALSA, WASAPI, CoreAudio and AAudio behind one API; see
+# `audio_io/portable.rs`.
+cpal = { version = "0.18", default-features = false }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# cpal's PulseAudio host, a client of the sound server that needs no libpulse,
+# and talks to PipeWire's PulseAudio server too; devices go by the server's
+# descriptions, as LiveKit's do.
+cpal = { version = "0.18", default-features = false, features = ["pulseaudio"] }
+# Real-time priority for the audio threads.
+libc = "0.2"
+# The input meter reads the microphone locally through PulseAudio, the sound
+# server WebRTC already uses on Linux, without involving a call.
+libpulse-binding = { version = "2", default-features = false }
+libpulse-simple-binding = { version = "2", default-features = false }
+
+[target.'cfg(target_os = "android")'.dependencies]
+# cpal opens AAudio through the Java VM and a context, and libwebrtc
+# finds its Java classes through them; `audio_io` hands both.
+ndk-context = "0.1"
+# LiveKit's libwebrtc takes the VM and context as these, the version it uses.
+jni = "0.21"
+
+[target.'cfg(windows)'.dependencies]
+# Icebreak's own sound goes through WASAPI. sysinfo already builds this
+# version of the crate for Windows.
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Media_Audio",
+    "Win32_Media_KernelStreaming",
+    "Win32_Media_Multimedia",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Console",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_UI_HiDpi",
+    "Win32_UI_WindowsAndMessaging",
+] }
+# What `#[implement]` expands to names it.
+windows-core = "0.62"
+
+[dev-dependencies]
+tracing-subscriber = { workspace = true, features = ["env-filter"] }
+icebreak-plugin-api = { path = "../icebreak-plugin-api" }
+serde_json.workspace = true

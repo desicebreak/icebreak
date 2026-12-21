@@ -1,0 +1,519 @@
+//! A right click on a message: what one may do with it, as Discord's menu
+//! lists it, with the keys that do each from the menu. Add reaction opens
+//! the emoji picker for it; View Reactions, who reacted.
+
+use crate::message_quick::WindowMessageQuick;
+use icebreak_app_account::prelude::*;
+use icebreak_rune_composer::picker::WindowPicker2;
+#[cfg(not(feature = "plugins"))]
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
+#[cfg(feature = "plugins")]
+use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces;
+use std::borrow::Cow;
+
+use icebreak_app_state::{Action, CommandTarget, ThreadFrom};
+use icebreak_model::chat::{ChatMessage, Delivery, Reacts};
+use icebreak_text::i18n::tr;
+use rune::{Align, El, Side, Tx, col, el, row, text};
+
+use super::message_extras::{EPHEMERAL, LOADING};
+use icebreak_rune_composer::picker::PickerTarget;
+pub use icebreak_rune_kit::ui::message_menu::Menu;
+use icebreak_rune_kit::{look::type_, window::Window};
+
+const WIDTH: f32 = 232.0;
+
+/// What a row does.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Act {
+    AddReaction,
+    ViewReactions,
+    Edit,
+    Reply,
+    Forward,
+    NewThread,
+    ViewThread,
+    CopyText,
+    CopySelection,
+    EndPoll,
+    Pin,
+    Apps,
+    MarkUnread,
+    CopyLink,
+    Delete,
+    CopyId,
+    /// A row a plugin adds.
+    Plugin,
+}
+
+struct Row {
+    act: Act,
+    key: Cow<'static, str>,
+    label: Cow<'static, str>,
+    /// Whose row a plugin's is, or what a changed one was.
+    subtitle: Option<String>,
+    /// What a plugin's row tells its plugin (`Window::plugin_menu_row`).
+    plugin: String,
+    /// One of the kit's icons a plugin's row is drawn with.
+    icon: Option<&'static rune::Icon>,
+    /// The letter, or "Del", that does it from the menu.
+    shortcut: Option<&'static str>,
+    danger: bool,
+    separated: bool,
+}
+
+fn row_of(act: Act, key: &'static str, label: &'static str, shortcut: Option<&'static str>) -> Row {
+    Row {
+        act,
+        key: key.into(),
+        label: label.into(),
+        subtitle: None,
+        plugin: String::new(),
+        icon: None,
+        shortcut,
+        danger: false,
+        separated: false,
+    }
+}
+
+impl icebreak_rune_plugins_ui::look::Editable for Row {
+    fn name(&self) -> Option<&'static str> {
+        match self.act {
+            Act::Pin => Some("pin"),
+            Act::CopyLink => Some("copy-link"),
+            Act::CopyId => Some("copy-id"),
+            _ => None,
+        }
+    }
+
+    fn relabel(&mut self, label: &str, credit: String) {
+        self.label = Cow::Owned(label.to_owned());
+        if self.subtitle.is_none() {
+            self.subtitle = Some(credit);
+        }
+    }
+}
+
+pub trait WindowMessageMenu {
+    /// Opens the menu of the message `item`, at the pointer's place.
+    fn open_message_menu(&mut self, item: &str, at: (f32, f32));
+}
+
+impl WindowMessageMenu for Window {
+    fn open_message_menu(&mut self, item: &str, at: (f32, f32)) {
+        self.menu = None;
+        let mut menu = Menu::new(item.to_owned(), at, self.areas.messages.selected.clone());
+        menu.quick = self.quick_reactions(item);
+        self.areas.messages.menu = Some(menu);
+        // Its Apps follow the permissions as they are now.
+        self.dispatch(Action::AskAppCommands);
+    }
+}
+
+/// What one may do with `message`, as Discord's menu lists it.
+fn rows(w: &Window, message: &ChatMessage) -> Vec<Row> {
+    let state = w.client.state();
+    let sent = message.delivery == Delivery::default();
+    let room = state.selected.as_deref();
+    let writes = true;
+    let mut rows = Vec::new();
+    if message.deleted {
+        return rows;
+    }
+    if message.can_react && room.is_some_and(|room| state.reacts_in(room) == Reacts::Any) {
+        rows.push(row_of(
+            Act::AddReaction,
+            "add-reaction",
+            tr("Add reaction"),
+            Some("A"),
+        ));
+    }
+    if !message.reactions.is_empty() {
+        rows.push(row_of(
+            Act::ViewReactions,
+            "view-reactions",
+            tr("View Reactions"),
+            None,
+        ));
+    }
+    if message.can_edit && writes {
+        rows.push(row_of(Act::Edit, "edit", tr("Edit message"), Some("E")));
+    }
+    if message.can_reply && writes {
+        rows.push(row_of(Act::Reply, "reply", tr("Reply"), Some("R")));
+    }
+    if message.can_forward {
+        rows.push(row_of(Act::Forward, "forward", tr("Forward"), Some("F")));
+    }
+    // A message someone wrote starts a thread, or leads to its own.
+    if w.client.app.can_start_threads() && message.can_reply && sent && message.thread.is_none() {
+        rows.push(row_of(
+            Act::NewThread,
+            "new-thread",
+            tr("Create Thread"),
+            Some("T"),
+        ));
+    }
+    if message.can_reply && message.thread.is_some() {
+        rows.push(row_of(
+            Act::ViewThread,
+            "view-thread",
+            tr("View Thread"),
+            Some("T"),
+        ));
+    }
+    if !message.body.is_empty() {
+        rows.push(row_of(
+            Act::CopyText,
+            "copy-text",
+            tr("Copy text"),
+            Some("C"),
+        ));
+    }
+    if w.areas
+        .messages
+        .menu
+        .as_ref()
+        .is_some_and(|menu| menu.selected.is_some())
+    {
+        rows.push(row_of(
+            Act::CopySelection,
+            "copy-selection",
+            tr("Copy selection"),
+            None,
+        ));
+    }
+    if message.poll.as_ref().is_some_and(|poll| poll.can_end) {
+        rows.push(row_of(Act::EndPoll, "end-poll", tr("End Poll Now"), None));
+    }
+    if message.can_pin && sent {
+        rows.push(row_of(
+            Act::Pin,
+            "pin",
+            if message.pinned {
+                tr("Unpin message")
+            } else {
+                tr("Pin message")
+            },
+            Some("P"),
+        ));
+    }
+    // The apps' message commands, beside it as Discord's are; not on an
+    // answer only this account sees or one still to come.
+    if sent
+        && message.flags & (EPHEMERAL | LOADING) == 0
+        && room.is_some_and(|room| !apps(w, room).is_empty())
+    {
+        rows.push(row_of(Act::Apps, "apps", tr("Apps"), None));
+    }
+    if w.client.app.marks_unread(&message.item) {
+        rows.push(row_of(
+            Act::MarkUnread,
+            "mark-unread",
+            tr("Mark Unread"),
+            Some("U"),
+        ));
+    }
+    let link = state.message_link(&message.item).is_some();
+    if link {
+        rows.push(row_of(
+            Act::CopyLink,
+            "copy-link",
+            tr("Copy Message Link"),
+            Some("L"),
+        ));
+    }
+    if message.can_delete && writes {
+        rows.push(Row {
+            danger: true,
+            separated: true,
+            ..row_of(Act::Delete, "delete", tr("Delete message"), Some(tr("Del")))
+        });
+    }
+    // Last, as Discord's client puts it.
+    if link {
+        rows.push(Row {
+            separated: true,
+            ..row_of(Act::CopyId, "copy-id", tr("Copy Message ID"), None)
+        });
+    }
+    // What plugins change in it, and the rows they add, under a line.
+    if !rows.is_empty() {
+        let added = w.plugin_edit_message_rows(message, &mut rows);
+        for (at, added) in added.into_iter().enumerate() {
+            rows.push(Row {
+                key: Cow::Owned(format!("plugin/{at}")),
+                label: added.label,
+                subtitle: added.subtitle,
+                plugin: added.key,
+                icon: added.icon,
+                separated: added.separated,
+                ..row_of(Act::Plugin, "", "", None)
+            });
+        }
+    }
+    rows
+}
+
+/// The open room's apps' message commands, as (command, name, app).
+fn apps(w: &Window, room: &str) -> Vec<(String, String, String)> {
+    w.client
+        .app
+        .commands_for_target(room, CommandTarget::Message)
+        .into_iter()
+        .map(|command| (command.command, command.name, command.app_name))
+        .collect()
+}
+
+pub fn view(w: &Window, menu: &Menu) -> El {
+    let look = &w.look;
+    let state = w.client.state();
+    let Some(message) = state.message(&menu.item) else {
+        return el();
+    };
+    let mut list = col()
+        .key("message-menu")
+        .w(WIDTH)
+        .padding(6.0)
+        .gap(2.0)
+        .radius(8.0)
+        .fill(look.sidebar)
+        .border(1.0, look.line);
+    if let Some(quick) = super::message_quick::view(w, &menu.item, &menu.quick) {
+        list = list.child(quick);
+    }
+    for entry in rows(w, message) {
+        if entry.separated {
+            list = list.child(el().w_full().h(1.0).my(4.0).fill(look.line));
+        }
+        let (act, item) = (entry.act, menu.item.clone());
+        let plugin = entry.plugin.clone();
+        let ink = if entry.danger { look.danger } else { look.text };
+        let mut line = row()
+            .key(format!("message-menu/{}", entry.key))
+            .role("menuitem")
+            .label(entry.label.as_ref())
+            .focusable(true)
+            .w_full()
+            .h(32.0)
+            .px(8.0)
+            .items_center()
+            .radius(4.0)
+            .hover(if entry.danger {
+                look.danger.alpha(0.15)
+            } else {
+                look.hover
+            })
+            .gap(8.0)
+            .children(entry.icon.map(|icon| rune::icon(icon, 16.0).color(ink)))
+            .child(
+                col()
+                    .grow(1.0)
+                    .min_w(0.0)
+                    .child(
+                        text(entry.label.to_string())
+                            .font(type_::ROW)
+                            .color(ink)
+                            .truncate(),
+                    )
+                    .children(entry.subtitle.as_ref().map(|credit| {
+                        text(credit.clone())
+                            .font(type_::SMALL)
+                            .color(look.muted)
+                            .truncate()
+                    })),
+            );
+        if let Some(shortcut) = entry.shortcut {
+            line = line.child(text(shortcut).font(type_::SMALL).color(look.muted));
+        }
+        list = list.child(line.on_press(move |w: &mut Window, tx: &mut Tx| {
+            if act == Act::Plugin {
+                w.areas.messages.menu = None;
+                w.plugin_menu_row(&plugin);
+            } else {
+                run(w, tx, act, &item);
+            }
+        }));
+        if act == Act::Apps && menu.apps {
+            list = list.child(app_rows(w, &menu.item));
+        }
+    }
+    // Where it was opened, kept inside the window.
+    let at = menu.at;
+    el().w_full()
+        .h_full()
+        .absolute(0.0, 0.0)
+        .child(
+            el().key("message-menu/backdrop")
+                .w_full()
+                .h_full()
+                .absolute(0.0, 0.0)
+                .on_press(|w: &mut Window| w.areas.messages.menu = None)
+                .on_secondary_press(|w: &mut Window, _, _| w.areas.messages.menu = None),
+        )
+        .child(list.anchored_rect_fit([at.0, at.1, 0.0, 0.0], Side::Bottom, Align::Start, 0.0))
+}
+
+/// The apps' commands, under the Apps row.
+fn app_rows(w: &Window, item: &str) -> El {
+    let look = &w.look;
+    let mut list = col().w_full().pl(12.0).gap(2.0);
+    let Some(room) = w.client.state().selected.as_deref() else {
+        return list;
+    };
+    for (command, name, app) in apps(w, room) {
+        let target = item.to_owned();
+        let key = command.clone();
+        list = list.child(
+            row()
+                .key(format!("message-menu/app/{command}"))
+                .role("menuitem")
+                .label(&name)
+                .focusable(true)
+                .w_full()
+                .h(32.0)
+                .px(8.0)
+                .gap(8.0)
+                .items_center()
+                .radius(4.0)
+                .hover(look.hover)
+                .child(text(name).font(type_::ROW).color(look.text).truncate())
+                .child(text(app).font(type_::SMALL).color(look.muted).truncate())
+                .on_press(move |w: &mut Window| {
+                    w.areas.messages.menu = None;
+                    w.dispatch(Action::RunAppCommand {
+                        command: key.clone(),
+                        target: Some(target.clone()),
+                    });
+                }),
+        );
+    }
+    list
+}
+
+/// A row was pressed, or its key.
+fn run(w: &mut Window, tx: &mut Tx, act: Act, item: &str) {
+    if act == Act::Apps {
+        if let Some(menu) = &mut w.areas.messages.menu {
+            menu.apps = !menu.apps;
+        }
+        return;
+    }
+    let selected = w
+        .areas
+        .messages
+        .menu
+        .as_mut()
+        .and_then(|menu| menu.selected.take());
+    w.areas.messages.menu = None;
+    let state = w.client.state();
+    let Some(message) = state.message(item) else {
+        return;
+    };
+    let link = state.message_link(item);
+    let (body, thread) = (
+        message.body.clone(),
+        message.thread.as_ref().map(|t| t.room.clone()),
+    );
+    let item = item.to_owned();
+    match act {
+        Act::AddReaction => w.open_emoji_picker_for(PickerTarget::React(item)),
+        Act::ViewReactions => w.dispatch(Action::ShowReactions { item, key: None }),
+        Act::Edit => {
+            w.dispatch(Action::Edit(item));
+            tx.focus_when_shown("edit/field", false);
+        }
+        Act::Reply => {
+            w.dispatch(Action::Reply(item));
+            tx.focus_when_shown("composer", false);
+        }
+        Act::Forward => {
+            w.dispatch(Action::StartForward(item));
+            tx.focus_when_shown("forward/search", false);
+        }
+        Act::NewThread => {
+            w.dispatch(Action::NewThread {
+                message: Some(item),
+                from: ThreadFrom::Message,
+            });
+            tx.focus_when_shown("new-thread/name", false);
+        }
+        Act::ViewThread => {
+            if let Some(room) = thread {
+                w.dispatch(Action::OpenAside(room));
+            }
+        }
+        Act::CopyText => tx.copy(&body),
+        Act::CopySelection => {
+            if let Some(selected) = selected {
+                tx.copy(&selected);
+            }
+        }
+        Act::EndPoll => w.dispatch(Action::AskEndPoll(item)),
+        Act::Pin => w.dispatch(Action::PinMessage(item)),
+        Act::MarkUnread => w.dispatch(Action::MarkUnread(item)),
+        Act::CopyLink => {
+            if let Some((link, _)) = link {
+                tx.copy(&link);
+            }
+        }
+        Act::CopyId => {
+            if let Some((_, id)) = link {
+                tx.copy(&id);
+            }
+        }
+        Act::Delete => w.dispatch(Action::RequestDelete(item)),
+        Act::Apps | Act::Plugin => {}
+    }
+}
+
+pub trait WindowMessageMenu2 {
+    /// A key pressed while a message's menu is open does its row's shortcut:
+    /// a letter, or Delete or Backspace for Delete message. True when it did.
+    fn message_menu_key(&mut self, event: &rune::KeyEvent, tx: &mut Tx) -> bool;
+    /// Does the row of `item`'s menu whose key is `wanted`, as the menu's
+    /// letter does, open or not. True when there was one.
+    fn message_key_act(&mut self, item: &str, wanted: &str, tx: &mut Tx) -> bool;
+}
+
+impl WindowMessageMenu2 for Window {
+    fn message_menu_key(&mut self, event: &rune::KeyEvent, tx: &mut Tx) -> bool {
+        let Some(menu) = &self.areas.messages.menu else {
+            return false;
+        };
+        if event.mods.primary() || event.mods.alt {
+            return false;
+        }
+        if let rune::Key::Text(text) = &event.key
+            && let Some(quick) = self.quick_for_digit(&menu.quick, text)
+        {
+            let (item, key) = (menu.item.clone(), quick.key.clone());
+            super::message_quick::react(self, tx, &item, &key);
+            return true;
+        }
+        let wanted = match &event.key {
+            rune::Key::Text(text) => text.to_uppercase(),
+            rune::Key::Delete | rune::Key::Backspace => "Del".to_owned(),
+            _ => return false,
+        };
+        let item = menu.item.clone();
+        self.message_key_act(&item, &wanted, tx)
+    }
+
+    fn message_key_act(&mut self, item: &str, wanted: &str, tx: &mut Tx) -> bool {
+        let Some(message) = self.client.state().message(item) else {
+            return false;
+        };
+        let Some(act) = rows(self, message)
+            .into_iter()
+            .find(|row| row.shortcut == Some(wanted))
+            .map(|row| row.act)
+        else {
+            return false;
+        };
+        run(self, tx, act, item);
+        true
+    }
+}

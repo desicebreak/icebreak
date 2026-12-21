@@ -172,7 +172,7 @@ says Discord didn't send one instead of loading on, and the header says
 account's name, avatar and connection in the bottom-left panel.
 
 Icebreak starts from Discord as it last saw it, kept in the data directory by
-`icebreak_discord::cache`, and Discord's answers replace it as they arrive:
+`icebreak_discord_api::cache`, and Discord's answers replace it as they arrive:
 
 - `discord-account.json` holds the account's name and avatar, its servers
   with their channels, roles and emoji, its DMs, friends, friend requests and
@@ -474,7 +474,7 @@ Icebreak is back, rather than showing an error.
   `waveform`.
 - Markdown shows as Discord's client shows it, which is not CommonMark.
   One parser reads a message once, in one pass, into the neutral `RichText`
-  of `crates/icebreak-core/src/rich.rs`: `discord_markdown/` in `icebreak-core`
+  of `crates/icebreak-text/src/rich.rs`: `discord_markdown/` in `icebreak-text`
   (built on `winnow`; `mod.rs` has the rules, `block.rs`, `inline.rs`,
   `rules.rs`, `table.rs` and `tag.rs` the parts), kept apart from the window
   and from other networks so it can move to `icebreak-discord`. Each piece of
@@ -535,7 +535,7 @@ Icebreak is back, rather than showing an error.
   what Discord shows as plain text more richly. Nothing typed is hidden or
   changed, Copy gives the code as typed, and Discord's users still read the
   raw text. Off, code is plain monospace as Discord draws it. The code is
-  `crates/icebreak-rune/src/view/code/`, which `rich_text.rs` hands a fence's
+  `crates/icebreak-rune-kit/src/code/`, which `rich_text.rs` hands a fence's
   language and text (the parser reads the language from the fence) and the
   text between `$$`, which the parser keeps apart as a formula when Extra
   formatting is on. The tables, task lists and colour swatches below are in
@@ -631,7 +631,7 @@ Icebreak is back, rather than showing an error.
   place's. This computer's reaction counts follow them. The settings name a
   custom emoji by its id, shown greyed if it's locked here and not at all if
   the account has left its server, and a Unicode emoji by Discord's name, such
-  as `slight_smile`; `crates/icebreak-core/src/emoji/names.rs`, which
+  as `slight_smile`; `crates/icebreak-model/src/emoji/names.rs` and its `names/` parts, which
   `scripts/discord-emoji-names` writes from emojibase-data (MIT, whose licence
   packages carry), holds those that differ from GitHub's shortcodes, which the
   `emojis` crate knows. A flag comes from its country's two letters. Icebreak
@@ -1431,7 +1431,7 @@ Mentions and custom emoji in the message added go as typed.
 Discord keeps the account's notification settings per server, and one set
 for DMs: READY lists them in `user_guild_settings`, and
 USER_GUILD_SETTINGS_UPDATE replaces a server's
-(`icebreak_discord::notifications`). Each holds the server's mute, with
+(`icebreak_discord_proto::notifications`). Each holds the server's mute, with
 `mute_config`'s `end_time` when it ends, its level (every message, mentions
 only, nothing, or the server's own default, `default_message_notifications`),
 whether @everyone and @here, and role mentions, call on the account, whether
@@ -1458,7 +1458,7 @@ server's switches. A server's menu and its header's dropdown offer the
 server's own.
 
 A server text channel and a category offer their own mute and level, as
-Discord's do, built alike in `crates/icebreak-rune/src/view/menu/notify.rs`:
+Discord's do, built alike in `crates/icebreak-rune-people/src/menu/notify.rs`:
 
 - The bell in the channel's header opens a menu of "Mute channel", whose
   submenu mutes for 15 minutes, 1, 3, 8 or 24 hours, or until unmuted, or

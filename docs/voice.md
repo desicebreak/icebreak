@@ -80,7 +80,7 @@ gives way to the first one listed until it returns, as audio devices do.
 `--audio-devices` lists cameras too.
 
 Icebreak films through libwebrtc's own capture module, which its libwebrtc
-archive already holds (`crates/icebreak-core/native/camera.cc`), through V4L2 on
+archive already holds (`crates/icebreak-media/native/camera.cc`), through V4L2 on
 Linux and DirectShow on Windows. The module reads the device on a thread of its
 own. Icebreak registers for the device's raw frames, so the module hands over
 the driver's buffer without converting it, and libyuv converts each one (YUY2,
@@ -111,12 +111,12 @@ beneath; a click beside it shows the grid again. [Several streams
 watched](discord/go-live.md) each keep their own tile in it. The large tile goes full
 screen from its button or a double click, over the whole window, until
 Escape. The window keeps which tile is large (`Focus` in
-`crates/icebreak-rune/src/view/call/stage_layout.rs`), by whose it is, so it
+`crates/icebreak-rune-calls/src/call/stage_layout.rs`), by whose it is, so it
 stays as people come and go. A call whose window is closed to the tray makes
 no pictures and keeps no buffers. While the call is off screen, one camera
-shows in the corner (`crates/icebreak-rune/src/view/call/corner.rs`): the
+shows in the corner (`crates/icebreak-rune-calls/src/call/corner.rs`): the
 large tile's, or else, with no stream to show there, the first of someone
-else's. Frames come from the core's feeds (`crates/icebreak-core/src/video.rs`;
+else's. Frames come from the core's feeds (`crates/icebreak-media/src/video.rs`;
 see [calls](client/calls.md)). Preview, Matrix and Discord calls carry video.
 
 A camera takes a moment to open, and longer to send its first picture, so it

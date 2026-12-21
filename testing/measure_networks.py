@@ -15,15 +15,15 @@ Start the local stack (scripts/test-stack up). Copy target/measure/icebreak, bui
 with each feature set, into --builds (target/networks) as icebreak-discord
 and icebreak-combined; docs/measurements/README.md gives the builds.
 The desktop feature always includes Discord, so there is no Matrix-only window.
-Find the icebreak-core test binary with
-`nix develop path:./nix --command cargo test --profile fast --locked -p icebreak-core --features matrix --no-run --message-format short`
+Find the icebreak-matrix test binary with
+`nix develop path:./nix --command cargo test --profile fast --locked -p icebreak-matrix --no-run --message-format short`
 (its "Executable unittests src/lib.rs" line), then run from the repository root:
 
     nix-shell --impure testing/display/shell.nix --run 'scripts/run-framework-isolated
         --audio --no-services --alsa-plugins "$ICEBREAK_FRAMEWORK_ALSA_PLUGINS"
         --compositor-log .local/networks.weston.log --
         python3 testing/measure_networks.py --output .local/measure-networks
-        --load-executable target/fast/deps/icebreak_core-HASH'
+        --load-executable target/fast/deps/icebreak_matrix-HASH'
 
 (one line). Without --load-executable it runs `cargo test --no-run` itself,
 with the `fast` profile, inside the private session. This script starts
@@ -56,7 +56,7 @@ parser.add_argument('--renderer', default='software', choices=['gpu', 'software'
 parser.add_argument('--warmup', type=int, default=20, help='seconds before each sample')
 parser.add_argument('--seconds', type=int, default=30, help='sample length')
 parser.add_argument('--output', type=Path, required=True)
-parser.add_argument('--load-executable', type=Path, help='prebuilt icebreak-core test binary for the Matrix load process')
+parser.add_argument('--load-executable', type=Path, help='prebuilt icebreak-matrix test binary for the Matrix load process')
 args = parser.parse_args()
 profiles = args.profile or ['discord', 'combined-discord', 'combined-matrix']
 args.output.mkdir(parents=True, exist_ok=True)
@@ -226,7 +226,7 @@ load = discord = None
 executable = str(args.load_executable.resolve()) if args.load_executable else test_binary()
 fixture = provision(builds['combined'])
 print(f'Fixture {fixture}', flush=True)
-subprocess.run([executable, '--exact', 'matrix_chat::tests::fixture_conversation', '--ignored'], check=True,
+subprocess.run([executable, '--exact', 'chat::tests::fixture::fixture_conversation', '--ignored'], check=True,
                cwd=ROOT, capture_output=True,
                env=dict(os.environ, ICEBREAK_TEST_VOICE_ROOT=str(fixture), ICEBREAK_TEST_EXTRA_MESSAGES=str(EXTRA_MESSAGES)))
 try:

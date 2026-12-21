@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Writes crates/icebreak-core/src/emoji/names.rs: the Unicode emoji Discord names
-differently from GitHub's shortcodes, which the `emojis` crate knows.
+"""Writes crates/icebreak-model/src/emoji/names.rs and the parts of its rows in
+`names/`: the Unicode emoji Discord names differently from GitHub's shortcodes, which
+the `emojis` crate knows.
 
 Discord's settings name a favourite or used Unicode emoji by its short name,
 such as `slight_smile`, which follows JoyPixels' shortcodes; the `emojis`
@@ -15,7 +16,8 @@ from pathlib import Path
 
 VERSION = '15.3.0'
 BASE = f'https://cdn.jsdelivr.net/npm/emojibase-data@{VERSION}/en'
-OUT = Path(__file__).resolve().parent.parent / "crates" / "icebreak-core" / "src" / "emoji" / "names.rs"
+OUT = Path(__file__).resolve().parent.parent / "crates" / "icebreak-model" / "src" / "emoji" / "names.rs"
+PARTS = OUT.with_suffix('')
 
 
 def fetch(name):
@@ -70,22 +72,72 @@ first = {glyph: name.replace('-', '_') if '-' in name.strip('-') else name
 for name, glyph in OVERRIDES.items():
     first[glyph] = name
 
-rows = ''.join(f'    ({json.dumps(name)}, {json.dumps(glyph, ensure_ascii=False)}),\n'
-               for name, glyph in sorted(table.items()))
-first_rows = ''.join(f'    ({json.dumps(glyph, ensure_ascii=False)}, {json.dumps(name)}),\n'
-                     for glyph, name in sorted(first.items()))
-OUT.write_text(f'''//! The Unicode emoji Discord names differently from GitHub's shortcodes, by
-//! Discord's name, sorted. Written by `scripts/discord-emoji-names` from
-//! emojibase-data {VERSION} (MIT); see there.
+ROWS_PER_PART = 500
 
-#[rustfmt::skip]
-pub const NAMES: &[(&str, &str)] = &[
-{rows}];
+
+def row_lines(rows):
+    return [f'    ({json.dumps(a, ensure_ascii=False)}, {json.dumps(b, ensure_ascii=False)}),\n'
+            for a, b in rows]
+
+
+def write_parts(prefix, doc, rows):
+    """Writes `rows` as `names/<prefix>_N.rs` files of at most ROWS_PER_PART rows, to
+    keep each file under the repository's 600-line cap; returns their module names."""
+    lines = row_lines(rows)
+    parts = [lines[at:at + ROWS_PER_PART] for at in range(0, len(lines), ROWS_PER_PART)]
+    for number, part in enumerate(parts):
+        (PARTS / f'{prefix}_{number}.rs').write_text(
+            f'{doc}\n#[rustfmt::skip]\npub(super) const ROWS: &[(&str, &str)] = &[\n{"".join(part)}];\n')
+    return [f'{prefix}_{number}' for number in range(len(parts))]
+
+
+def write_output(table, first):
+    PARTS.mkdir(exist_ok=True)
+    for old in PARTS.glob('*.rs'):
+        old.unlink()
+    name_parts = write_parts('names', "//! A part of [`super::NAMES`].\n", sorted(table.items()))
+    first_parts = write_parts('first', "//! A part of [`super::FIRST`].\n",
+                              sorted(first.items()))
+    mods = ''.join(f'mod {part};\n' for part in sorted(name_parts + first_parts))
+
+    def joined(parts):
+        length = ' + '.join(f'{part}::ROWS.len()' for part in parts)
+        listed = ', '.join(f'{part}::ROWS' for part in parts)
+        return f'&join::<{{ {length} }}>(&[{listed}])'
+
+    OUT.write_text(f'''//! The Unicode emoji Discord names differently from GitHub's shortcodes, by
+//! Discord's name, sorted. Written by `scripts/discord-emoji-names` from
+//! emojibase-data {VERSION} (MIT); see there. The rows sit in `names/`, in parts
+//! that keep each file short, and are joined here.
+
+{mods}
+type Rows = &'static [(&'static str, &'static str)];
+
+/// The rows of every part, in order, as one array.
+const fn join<const LEN: usize>(parts: &[Rows]) -> [(&'static str, &'static str); LEN] {{
+    let mut joined = [("", ""); LEN];
+    let (mut at, mut part) = (0, 0);
+    while part < parts.len() {{
+        let rows = parts[part];
+        let mut row = 0;
+        while row < rows.len() {{
+            joined[at] = rows[row];
+            at += 1;
+            row += 1;
+        }}
+        part += 1;
+    }}
+    assert!(at == LEN);
+    joined
+}}
+
+pub const NAMES: Rows = {joined(name_parts)};
 
 /// Each emoji's first name, by the emoji, sorted, where it isn't GitHub's
 /// first shortcode: the one Discord's settings keep a favourite by.
-#[rustfmt::skip]
-pub const FIRST: &[(&str, &str)] = &[
-{first_rows}];
+pub const FIRST: Rows = {joined(first_parts)};
 ''')
-print(f'{len(table)} names, {len(first)} first names in {OUT.relative_to(OUT.parent.parent)}')
+    print(f'{len(table)} names, {len(first)} first names in {OUT.name} and {PARTS.name}/')
+
+
+write_output(table, first)

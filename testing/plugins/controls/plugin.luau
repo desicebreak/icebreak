@@ -10,17 +10,17 @@ local COMPOSER = '{"method":"ui.set_slot","payload":{"slot":"composer","tree":{"
 local ACTIVITY_SET = '{"method":"activity.set","payload":{"kind":"listening","name":"Controls sample","details":"Skipping songs from Icebreak","buttons":[{"label":"Icebreak","url":"https://github.com/desicebreak/icebreak"}]}}'
 
 local function update_panel()
-	yf_call(if playing then PANEL_PAUSE else PANEL_PLAY)
+	ib_call(if playing then PANEL_PAUSE else PANEL_PLAY)
 end
 
-function M.yf_activate(_payload: string)
+function M.ib_activate(_payload: string)
 	update_panel()
-	yf_call(COMPOSER)
+	ib_call(COMPOSER)
 end
 
-function M.yf_deactivate() end
+function M.ib_deactivate() end
 
-function M.yf_event(payload: string)
+function M.ib_event(payload: string)
 	if string.find(payload, '"playing":true', 1, true) then
 		playing = true
 		update_panel()
@@ -30,46 +30,46 @@ function M.yf_event(payload: string)
 	end
 end
 
-function M.yf_hook(_payload: string) end
-function M.yf_decorate(_payload: string) end
+function M.ib_hook(_payload: string) end
+function M.ib_decorate(_payload: string) end
 
-function M.yf_input(payload: string)
-	local input = yf_json_decode(payload)
+function M.ib_input(payload: string)
+	local input = ib_json_decode(payload)
 	if type(input) ~= "table" then
 		return
 	end
 	local action = input.id or input.action
 	if action == "back" then
-		yf_call('{"method":"spotify.previous"}')
+		ib_call('{"method":"spotify.previous"}')
 	elseif action == "next" then
-		yf_call('{"method":"spotify.next"}')
+		ib_call('{"method":"spotify.next"}')
 	elseif action == "toggle" then
 		if playing then
-			yf_call('{"method":"spotify.pause"}')
+			ib_call('{"method":"spotify.pause"}')
 			playing = false
 		else
-			yf_call('{"method":"spotify.play"}')
+			ib_call('{"method":"spotify.play"}')
 			playing = true
 		end
 		update_panel()
 	elseif action == "share" and type(input.subject) == "string" then
-		yf_call(
+		ib_call(
 			'{"method":"messages.attach","payload":{"room":'
-				.. yf_json_encode(input.subject)
+				.. ib_json_encode(input.subject)
 				.. ',"body":"Sent with the Controls sample","attachments":[{"name":"logo.png","asset":"logo"}]}}'
 		)
 	end
 end
 
-function M.yf_command(payload: string): string?
-	local cmd = yf_json_decode(payload)
+function M.ib_command(payload: string): string?
+	local cmd = ib_json_decode(payload)
 	local name = if type(cmd) == "table" then cmd.name else nil
 	if name == "controls-activity" then
-		return '{"value":' .. yf_call(ACTIVITY_SET) .. "}"
+		return '{"value":' .. ib_call(ACTIVITY_SET) .. "}"
 	elseif name == "controls-clear" then
-		return '{"value":' .. yf_call('{"method":"activity.clear"}') .. "}"
+		return '{"value":' .. ib_call('{"method":"activity.clear"}') .. "}"
 	elseif name == "controls-now" then
-		return '{"value":' .. yf_call('{"method":"spotify.now"}') .. "}"
+		return '{"value":' .. ib_call('{"method":"spotify.now"}') .. "}"
 	end
 	return nil
 end

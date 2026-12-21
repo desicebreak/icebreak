@@ -1,18 +1,14 @@
 //! Headless tests for Plugin Slice 1: safe-mode crash dialog, host consent,
 //! link confirmation, floating toast cards, tree renderer, and settings route.
 
-use icebreak_core::{
-    application::{
-        Effect,
-        plugins::{ConsentAsk, Effect as PluginEffect},
-    },
-    plugins::{
-        safe_mode::{Crash, Why},
-        slots::{Slot, Slots},
-        ui::{Cell, Kind, PluginName, Row, ToastCard, Tree},
-    },
-};
+use icebreak_app_plugins::{ConsentAsk, Effect as PluginEffect};
+use icebreak_app_state::Effect;
 use icebreak_plugin_api::PluginId;
+use icebreak_plugins_store::safe_mode::{Crash, Why};
+use icebreak_plugins_ui::{
+    slots::{Slot, Slots},
+    ui::{Cell, Kind, PluginName, Row, ToastCard, Tree},
+};
 use rune::{Key, KeyEvent, Mods};
 
 use super::{press, preview};
@@ -143,7 +139,7 @@ fn open_settings_plugin_effect_opens_plugins_section() {
     runtime.state.client.app.state.plugin_slots = None;
     runtime
         .state
-        .open_settings_on(crate::view::settings::Section::Plugins);
+        .open_settings_on(icebreak_rune_settings::settings::Section::Plugins);
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);
     assert!(runtime.state.settings.open);
@@ -152,12 +148,12 @@ fn open_settings_plugin_effect_opens_plugins_section() {
 
 #[test]
 fn plugins_settings_lists_filters_opens_detail_and_confirms_uninstall() {
-    use icebreak_core::plugins::page::{Installed, Origin, Status, View as PageView};
+    use icebreak_plugins_ui::page::{Installed, Origin, Status, View as PageView};
 
     let mut runtime = preview();
     runtime
         .state
-        .open_settings_on(crate::view::settings::Section::Plugins);
+        .open_settings_on(icebreak_rune_settings::settings::Section::Plugins);
     let _ = runtime.state.client.take_plugin_page_dirty();
     runtime.state.plugins_ui.page = Some(PageView {
         installed: vec![Installed {
@@ -214,7 +210,7 @@ fn plugins_settings_lists_filters_opens_detail_and_confirms_uninstall() {
 
 #[test]
 fn plugin_slots_render_and_dialog_dismisses_on_escape() {
-    use icebreak_core::plugins::page::{Installed, Origin, Status, View as PageView};
+    use icebreak_plugins_ui::page::{Installed, Origin, Status, View as PageView};
 
     let mut runtime = preview();
     let mut slots = Slots::new(vec![PluginName {
@@ -278,7 +274,7 @@ fn plugin_slots_render_and_dialog_dismisses_on_escape() {
     // Open plugin detail view and verify Slot::SettingsPage renders.
     runtime
         .state
-        .open_settings_on(crate::view::settings::Section::Plugins);
+        .open_settings_on(icebreak_rune_settings::settings::Section::Plugins);
     let _ = runtime.state.client.take_plugin_page_dirty();
     runtime.state.plugins_ui.page = Some(PageView {
         installed: vec![Installed {

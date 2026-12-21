@@ -1,0 +1,67 @@
+[package]
+name = "icebreak-rune-settings"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+license = "GPL-3.0-or-later"
+description = "Settings, signing in, accounts and the desktop settings it changes: keybinds, autostart, updates; see docs/client/structure.md"
+
+[lints]
+workspace = true
+
+[lib]
+doctest = false
+
+[features]
+default = ["plugins"]
+# Matrix beside Discord, as icebreak-rune's feature of the same name.
+matrix = ["icebreak-core/matrix", "icebreak-app-state/matrix", "icebreak-rune-kit/matrix", "icebreak-rune-plugins-ui/matrix", "icebreak-rune-people/matrix", "icebreak-rune-calls/matrix"]
+# The plugin system's screens, slots, overlays, toasts, and keybinds.
+plugins = ["icebreak-core/plugins", "icebreak-app-account/plugins", "icebreak-app-state/plugins", "icebreak-audio/plugins", "icebreak-protocol/plugins", "icebreak-themes/plugins", "dep:icebreak-app-plugins", "dep:icebreak-plugins-ui", "dep:icebreak-plugin-api", "icebreak-rune-kit/plugins", "icebreak-rune-plugins-ui/plugins", "icebreak-rune-people/plugins", "icebreak-rune-calls/plugins"]
+# The headless tests lay the window out without a title bar, as the kit's do.
+testing = ["icebreak-rune-kit/testing", "icebreak-rune-plugins-ui/testing", "icebreak-rune-people/testing", "icebreak-rune-calls/testing"]
+
+[dependencies]
+icebreak-app-account = { path = "../icebreak-app-account", features = ["discord"] }
+icebreak-app-plugins = { path = "../icebreak-app-plugins", optional = true }
+icebreak-app-state = { path = "../icebreak-app-state", features = ["discord"] }
+icebreak-audio = { path = "../icebreak-audio", features = ["discord"] }
+icebreak-discord-voice = { path = "../icebreak-discord-voice" }
+icebreak-media = { path = "../icebreak-media", features = ["discord"] }
+icebreak-model = { path = "../icebreak-model", features = ["discord"] }
+icebreak-plugins-ui = { path = "../icebreak-plugins-ui", optional = true }
+icebreak-protocol = { path = "../icebreak-protocol", features = ["discord"] }
+icebreak-text = { path = "../icebreak-text" }
+# Every Rune line names the same URL and rev (Rune's README, "Depending on
+# Rune"); bump them together. The kit picks Rune's features by platform, and
+# Cargo takes the union.
+rune = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", default-features = false }
+icebreak-core = { path = "../icebreak-core", default-features = false, features = ["discord"] }
+icebreak-rune-kit = { path = "../icebreak-rune-kit", default-features = false }
+icebreak-themes = { path = "../icebreak-themes", default-features = false, features = ["discord"] }
+icebreak-plugin-api = { path = "../icebreak-plugin-api", optional = true }
+icebreak-rune-plugins-ui = { path = "../icebreak-rune-plugins-ui", default-features = false }
+icebreak-rune-people = { path = "../icebreak-rune-people", default-features = false }
+icebreak-rune-calls = { path = "../icebreak-rune-calls", default-features = false }
+tracing.workspace = true
+toml.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# The folder files with no path of their own are copied to before they're uploaded.
+tempfile.workspace = true
+# Its scan code tables, for the keys keybinds hold in the window: the same
+# crate Rune's own windowing is, at the same rev.
+rune-window = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d" }
+# Keysyms for keybinds' keys, which the desktop portal takes; the version
+# icebreak-iced records keys with.
+xkeysym = "0.2.1"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Where the autostart entry is, and what its command says.
+directories.workspace = true
+freedesktop-desktop-entry = { version = "0.8", default-features = false }
+
+# The Run value's command, and Task Manager's note on it.
+[target.'cfg(windows)'.dependencies]
+windows-registry = "0.101"

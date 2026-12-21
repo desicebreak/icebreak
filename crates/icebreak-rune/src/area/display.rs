@@ -6,20 +6,19 @@
 //! window's place through `App::on_placement`, which the window keeps a
 //! moment after it stops changing.
 
-use std::{
-    cell::Cell,
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
 use icebreak_core::zoom::Step;
 use rune::{Align, Cx, El, KeyEvent, Tx, WakeKey, WheelEvent, WindowPlacement, col, row, text};
 
-use super::Layer;
 use crate::{
-    look::type_,
-    placement::Placement,
     theme_run::{self, Run},
     window::Window,
+};
+use icebreak_rune_kit::layer::Layer;
+use icebreak_rune_kit::{
+    look::type_,
+    placement::Placement,
     zoom::{self, Zoom},
 };
 
@@ -34,40 +33,23 @@ const NOTE: WakeKey = WakeKey::new(0x7a6f_6f6d);
 const KEEP: WakeKey = WakeKey::new(0x706c_6163);
 const DEV: WakeKey = WakeKey::new(0x7468_656d);
 
-/// What this area keeps between frames.
-#[derive(Default)]
-pub struct Ui {
-    pub zoom: Zoom,
-    pub theme: Run,
-    /// The place waiting to be kept, and when.
-    keeping: Option<(Instant, Placement)>,
-    /// Rune told the window's place: where it doesn't (Wayland), the size
-    /// the view was laid out in is what's kept.
-    placed: bool,
-    seen: Seen,
-}
-
-/// What the view saw of the window as it was laid out.
-#[derive(Default)]
-struct Seen {
-    /// Physical pixels to each point, the zoom left out.
-    scale: Cell<f64>,
-    maximized: Cell<bool>,
-}
-
-impl Window {
+pub(crate) trait WindowAreaDisplay {
     /// The window with this run's theme flags, and the zoom kept in
     /// `layout.toml`: before the first frame.
-    pub fn with_display(mut self, mut theme: Run) -> Self {
+    fn with_display(self, theme: Run) -> Self;
+}
+
+impl WindowAreaDisplay for Window {
+    fn with_display(mut self, mut theme: Run) -> Self {
         let size = self.look.size;
         if theme.default_theme {
             if let Some(chosen) = self.prefs.theme.take() {
                 self.prefs.put("previous_theme", &chosen);
             }
-            self.look = crate::look::Look::from_id(None).1;
+            self.look = icebreak_rune_kit::look::Look::from_id(None).1;
         }
         if let Some(theme) = theme.start() {
-            self.look = crate::look::Look::of(&theme);
+            self.look = icebreak_rune_kit::look::Look::of(&theme);
         }
         self.look.size = size;
         self.areas.display.theme = theme;
@@ -106,8 +88,21 @@ pub(crate) fn view(w: &Window, cx: &mut Cx<Window>) -> El {
     })
 }
 
-impl Window {
+pub(crate) trait WindowAreaDisplay2 {
     /// Steps the zoom a level, and keeps it.
+    fn zoom_by(&mut self, step: Step, tx: &mut Tx);
+    /// The keys of this area: Ctrl with + or - or 0 zooms, and Ctrl+Shift+T
+    /// turns the theme off, the way back from one that makes the window hard
+    /// to use. True when one was taken.
+    fn display_key(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool;
+    /// Hears where the window is (`App::on_placement`): kept a moment after
+    /// it stops moving, not at every step of a drag.
+    fn placed(&mut self, seen: WindowPlacement, tx: &mut Tx) -> bool;
+    /// Keeps the place that was waiting to be kept, as the window closes.
+    fn keep_placement(&mut self);
+}
+
+impl WindowAreaDisplay2 for Window {
     fn zoom_by(&mut self, step: Step, tx: &mut Tx) {
         let ui = &mut self.areas.display;
         let changed = ui.zoom.step(step);
@@ -117,25 +112,20 @@ impl Window {
         }
     }
 
-    /// The keys of this area: Ctrl with + or - or 0 zooms, and Ctrl+Shift+T
-    /// turns the theme off, the way back from one that makes the window hard
-    /// to use. True when one was taken.
-    pub(crate) fn display_key(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool {
+    fn display_key(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool {
         if let Some(step) = zoom::key_step(event) {
             self.zoom_by(step, tx);
             return true;
         }
         if event.is_command('t') && event.mods.primary() && event.mods.shift && !event.mods.alt {
             self.areas.display.theme.turn_off();
-            crate::view::settings::turn_off_theme(self);
+            icebreak_rune_settings::settings::turn_off_theme(self);
             return true;
         }
         false
     }
 
-    /// Hears where the window is (`App::on_placement`): kept a moment after
-    /// it stops moving, not at every step of a drag.
-    pub(crate) fn placed(&mut self, seen: WindowPlacement, tx: &mut Tx) -> bool {
+    fn placed(&mut self, seen: WindowPlacement, tx: &mut Tx) -> bool {
         let ui = &mut self.areas.display;
         ui.placed = true;
         let before = ui
@@ -152,8 +142,7 @@ impl Window {
         false
     }
 
-    /// Keeps the place that was waiting to be kept, as the window closes.
-    pub(crate) fn keep_placement(&mut self) {
+    fn keep_placement(&mut self) {
         if let Some((_, placement)) = self.areas.display.keeping.take() {
             self.prefs.put(PLACEMENT, &placement);
         }
@@ -161,7 +150,7 @@ impl Window {
 }
 
 /// The place the window opens at, if one was kept.
-pub fn kept(prefs: &crate::prefs::Prefs) -> Option<Placement> {
+pub fn kept(prefs: &icebreak_rune_kit::prefs::Prefs) -> Option<Placement> {
     prefs.get(PLACEMENT)
 }
 
@@ -186,7 +175,7 @@ pub(super) fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     if w.areas.display.theme.watching() {
         if let Some(theme) = w.areas.display.theme.saved(now) {
             let size = w.look.size;
-            w.look = crate::look::Look::of(&theme);
+            w.look = icebreak_rune_kit::look::Look::of(&theme);
             w.look.size = size;
             changed = true;
         }

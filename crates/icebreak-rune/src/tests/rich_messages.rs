@@ -3,7 +3,8 @@
 
 use std::sync::Arc;
 
-use icebreak_core::{chat::ChatMessage, spoiler};
+use icebreak_model::chat::ChatMessage;
+use icebreak_text::spoiler;
 
 use super::{press, preview};
 use crate::window::Window;
@@ -83,7 +84,7 @@ fn markdown_in_a_custom_emoji_message_still_applies() {
 
 #[test]
 fn the_composer_says_when_a_discord_message_uses_an_extra() {
-    use icebreak_core::network::Network;
+    use icebreak_model::network::Network;
     let mut runtime = preview();
     let state = &mut runtime.state.client.app.state;
     let selected = state.selected.clone();

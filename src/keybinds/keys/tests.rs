@@ -1,5 +1,5 @@
 use handy_keys::{Key, KeyEvent, Modifiers};
-use icebreak_core::keybinds::{Action, MOUSE_4, MOUSE_5, Shortcut, Watched};
+use icebreak_protocol::keybinds::{Action, MOUSE_4, MOUSE_5, Shortcut, Watched};
 use rune_window::keyboard::{KeyCode, PhysicalKey, PhysicalKeyExtScancode};
 
 use super::*;
@@ -74,7 +74,7 @@ fn watched(action: Action, keys: &[u32]) -> Watched {
         action,
         keys: Shortcut::new(
             keys.iter()
-                .map(|&scancode| icebreak_core::keybinds::Key {
+                .map(|&scancode| icebreak_protocol::keybinds::Key {
                     scancode,
                     name: scancode.to_string(),
                     trigger: None,

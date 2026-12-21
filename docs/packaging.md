@@ -349,8 +349,8 @@ release that follows it.
 `src/update.rs` compares versions with the `semver` crate and decides from the list
 what to offer, in functions the tests call without a network;
 `src/desktop.rs` keeps the last list for the session (its `Updates`), and
-`crates/icebreak-rune/src/updates.rs` asks for a look on its timer and shows
-what was found, which About draws (`crates/icebreak-rune/src/view/settings/about.rs`).
+`crates/icebreak-rune-settings/src/updates.rs` asks for a look on its timer and shows
+what was found, which About draws (`crates/icebreak-rune-settings/src/settings/about.rs`).
 The saved choices are `check_for_updates`,
 `update_nightlies` and `skipped_update` in `layout.toml`.
 
@@ -422,7 +422,7 @@ local HTTP server, and on Unix start a script as the AppImage.
 
 A setting added by an update shows a NEW tag until the person has been on its
 page, and so does its section's entry in the list
-(`crates/icebreak-core/src/new_tags.rs`). Each tagged setting is listed there,
+(`crates/icebreak-text/src/new_tags.rs`). Each tagged setting is listed there,
 in `NEW`, with the release it first shipped in.
 A setting is new when that release is newer than the version the person's
 `layout.toml` counts as having met (`first_version`) and they haven't left its

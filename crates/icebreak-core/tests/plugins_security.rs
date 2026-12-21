@@ -1,5 +1,5 @@
 //! Check safe mode, UI cleanup on disable, and rejection of symbolic links
-//! using the real application state. Network checks live in `plugins_gate.rs`.
+//! using the real application state. Network checks live in `plugins_gate/`.
 
 #![cfg(feature = "plugins")]
 
@@ -7,31 +7,34 @@
 #[path = "plugin_support/git.rs"]
 mod git;
 mod plugin_support;
+#[cfg(feature = "plugins")]
+use icebreak_app_plugins::prelude::*;
+use icebreak_app_state::plugins::{PluginState, safe_mode};
 use plugin_support::{fixture, helper};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use icebreak_core::application::Application;
-use icebreak_core::application::Effect as AppEffect;
-use icebreak_core::application::plugins::{Effect as PluginEffect, News};
-use icebreak_core::chat::Event;
+use icebreak_app_plugins::{Effect as PluginEffect, News};
+use icebreak_app_state::Application;
+use icebreak_app_state::Effect as AppEffect;
+use icebreak_app_state::plugins::state::Notice;
+use icebreak_core::application::new_application;
 use icebreak_core::cli;
-use icebreak_core::plugins;
-use icebreak_core::plugins::bridge::HelperState;
-#[cfg(unix)]
-use icebreak_core::plugins::installing;
-use icebreak_core::plugins::slots::{Badge, Hidden, Output, Slot};
-use icebreak_core::plugins::state::Notice;
-use icebreak_core::plugins::store::{Package, Store};
-use icebreak_core::plugins::ui::{PluginName, Tree};
 use icebreak_plugin_api::PluginId;
+use icebreak_plugins::bridge::HelperState;
+#[cfg(unix)]
+use icebreak_plugins_store::installing;
+use icebreak_plugins_store::store::{Package, Store};
+use icebreak_plugins_ui::slots::{Badge, Hidden, Output, Slot};
+use icebreak_plugins_ui::ui::{PluginName, Tree};
+use icebreak_protocol::chat::Event;
 
 /// The two plugins the interface is told about, as the page lists them.
 const ONE: &str = "dev.local.one";
 const TWO: &str = "dev.local.two";
 
 /// How long the control is given to start the helper: a process, a pipe and the
-/// module loaded into it, as `plugins_runtime.rs` allows for the same start.
+/// module loaded into it, as `plugins_runtime/` allows for the same start.
 const START: Duration = Duration::from_secs(30);
 
 /// `--no-plugins` reads nothing and starts nothing: the flag is taken out of the
@@ -61,13 +64,10 @@ fn a_run_started_with_no_plugins_starts_nothing() {
     );
     assert_eq!(arguments, ["icebreak".to_owned()], "nothing else changed");
     assert!(!cli::plugins_allowed());
-    assert!(
-        plugins::safe_mode(),
-        "the interface's half of the same answer"
-    );
+    assert!(safe_mode(), "the interface's half of the same answer");
 
     let (events, _listener) = tokio::sync::mpsc::unbounded_channel();
-    let mut app = Application::default();
+    let mut app = new_application();
     let effects = app.open_plugins(directory.path(), "0.3.0", events);
     assert!(
         effects.is_empty(),
@@ -86,7 +86,7 @@ fn a_run_started_with_no_plugins_starts_nothing() {
     assert!(!cli::parse_no_plugins(&mut Vec::<String>::new()));
     assert!(cli::plugins_allowed());
     let (events, _listener) = tokio::sync::mpsc::unbounded_channel();
-    let mut app = Application::default();
+    let mut app = new_application();
     app.open_plugins(directory.path(), "0.3.0", events);
     let state = app
         .state
@@ -106,7 +106,7 @@ fn a_run_started_with_no_plugins_starts_nothing() {
 /// back — takes everything away, and says so once.
 #[test]
 fn disabling_a_plugin_takes_away_every_part_it_changed() {
-    let mut app = Application::default();
+    let mut app = new_application();
     app.enable_plugins(names());
     draw(&mut app, ONE);
     draw(&mut app, TWO);
@@ -182,7 +182,7 @@ fn disabling_a_plugin_takes_away_every_part_it_changed() {
 /// it. Another plugin's overlay and trees stay.
 #[test]
 fn turning_a_plugin_off_clears_its_overlay_toasts_menu_rows_and_buttons() {
-    let mut app = Application::default();
+    let mut app = new_application();
     app.enable_plugins(names());
     let tree = |words: &str| {
         Tree::parse(&format!(
@@ -411,7 +411,7 @@ network = []
 /// `Missing` ends the wait at once: nothing will put a process behind a state
 /// that says the binary isn't there, so the thirty seconds would only say the
 /// same thing later.
-fn wait_running(state: &plugins::PluginState) {
+fn wait_running(state: &PluginState) {
     let started = Instant::now();
     loop {
         match state.helper() {

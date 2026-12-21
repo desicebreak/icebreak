@@ -40,6 +40,8 @@ pub fn init_desktop(root: &Path, console: bool, level: Option<LogLevel>) {
     };
     let error = desktop.open().err();
     let _ = DESKTOP_LOG.set(Mutex::new(desktop));
+    #[cfg(feature = "discord")]
+    crate::stream_worker::install();
     let (layer, handle) =
         tracing_subscriber::reload::Layer::new(level.map_or_else(filter, LogLevel::targets));
     if tracing_subscriber::registry()

@@ -1,14 +1,14 @@
 //! Headless tests for video call tiles, camera preview, screen sharing,
 //! watched remote streams, and audio/camera device lists in settings.
 
-use icebreak_core::{
-    application::Action,
+use icebreak_app_state::Action;
+use icebreak_model::{
     picture::Feed,
     voice::{Device, Participant, Phase, Watching},
 };
 
 use super::{press, preview};
-use crate::view::settings::Section;
+use icebreak_rune_settings::settings::Section;
 
 #[test]
 fn voice_stage_renders_video_tiles_watch_button_and_share_controls() {

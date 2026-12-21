@@ -34,7 +34,7 @@ mod tests {
     fn valid_luau_module_is_accepted() {
         let source = br#"
 local M = {}
-function M.yf_activate(payload: string): string
+function M.ib_activate(payload: string): string
     return '{"ok":true}'
 end
 return M

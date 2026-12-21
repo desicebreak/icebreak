@@ -84,6 +84,20 @@ way or a voice state of its own session.
 Camera video works in server voice channels and DM calls; see
 [Camera video](#camera-video). Go Live is in [go-live.md](go-live.md).
 
+A call is `crates/icebreak-discord-voice/src/discord_voice.rs` and its modules
+in `discord_voice/`. `discord_voice::call` joins (`join.rs`: asking Discord,
+then connecting, with commands answered meanwhile), then runs a `CallSession`
+(`session.rs`), which holds everything the call keeps. Its loop brings the
+call up to date with Discord's snapshot, waits on one `select!`, and hands
+what happened to a method in the module for that part of the call: commands
+and the camera in `commands.rs`, going live in `streams.rs`, watching streams
+in `watching.rs`, ringing a DM call in `ringing.rs`, the soundboard in
+`sounds.rs`, and the gateway's events in `live.rs`. A method that can end the
+call returns a `Flow`, `Leave` when the user or Discord ended it; one that
+fails returns the error the call ends with. Either way `CallSession::leave`
+then waits briefly for soundboard sounds still being sent, stops sharing,
+watching and the camera, and leaves the voice server and Discord.
+
 Since March 2026, Discord voice requires its end-to-end encryption, DAVE, and
 [rejects clients without
 it](https://support.discord.com/hc/en-us/articles/38749827197591-A-V-E2EE-Enforcement-for-Non-Stage-Voice-Calls).
@@ -105,7 +119,7 @@ for Opus and DAVE. Feed the speaker mix to the processing module's reverse
 stream so echo cancellation has its reference.
 
 Opus comes from the libopus inside Icebreak's libwebrtc archive, called directly
-(`icebreak_discord::opus`), not from a crate such as `opus2` that builds a
+(`icebreak_discord_voice_net::opus`), not from a crate such as `opus2` that builds a
 libopus of its own: two copies of the same symbols risk a clash when
 linking, particularly with MSVC on Windows.
 
@@ -256,7 +270,7 @@ and unknown until two reports came. The grades are Discord's: bad past
 500 ms or 10% lost, average past 250 ms or 5%, fine below; the icon is
 grey until the first ping.
 
-The call's thread writes these into `icebreak_discord::call_stats::CallStats`.
+The call's thread writes these into `icebreak_discord_voice_net::call_stats::CallStats`.
 Icebreak copies the pings out only when the tooltip opens and each second while
 the popout is open. The state the UI refreshes from changes only when the
 grade or the encryption does. `talks_to_the_fake_server` checks the ping and
@@ -296,8 +310,8 @@ to run every few seconds for a graph. A Matrix call's detail line says
 
 ## How calls carry video
 
-Calls run on the connection Go Live uses (`voice_connection.rs`, shared by
-`stream_connection.rs` and `call_connection.rs`), not on songbird with video
+Calls run on the connection Go Live uses (`voice_connection/`, shared by
+`stream_connection/` and `call_connection/`), not on songbird with video
 added. Video in songbird would have meant patching most of its driver, which
 speaks version 4 of the voice gateway and has DAVE for Opus only, and keeping
 those patches through its releases, while Icebreak already had a version 8
@@ -342,9 +356,9 @@ marks the packets with DSCP 46. The call continues normally if the OS
 rejects the request. Network equipment decides whether to honor the priority.
 
 Received audio waits in a jitter buffer per speaker (`Speaker` in
-`call_connection.rs`). Playing starts once 60 ms has arrived, and each 20 ms
+`call_connection/`). Playing starts once 60 ms has arrived, and each 20 ms
 tick of the call's thread decodes one frame from everyone and mixes them
-(`Hearing` in `discord_audio.rs`). A packet that hasn't come yet plays as
+(`Hearing` in `hearing.rs`). A packet that hasn't come yet plays as
 Opus's loss concealment, and the packet itself plays next when it comes, so
 nothing is cut; a packet lost while the next has come is rebuilt from the
 next one's forward error correction. A packet that has come but that Opus
@@ -553,7 +567,7 @@ Discord never hears of, as its client's `sendBotMessage` makes one: "It
 appears you've been by yourself in this call for more than 3 minutes. The
 bandwidth patrol has asked me to disconnect you to save bandwidth. That stuff
 doesn't grow on trees!" It stays until dismissed or Icebreak closes. The
-timer is in `discord_voice.rs`, the note `Discord::bot_message`;
+timer is in `discord_voice/session.rs`, the note `Discord::bot_message`;
 `a_dm_call_left_alone_ends_with_a_note` checks both against the fake with a
 shorter wait.
 
@@ -657,7 +671,7 @@ own effects unless asked; see [Windows](../windows-beta.md#discord-voice-on-wind
 
 Echo cancellation takes each block as it's read, between what the speakers
 played before and after it; the rest takes the blocks two at a time, a call's
-20 ms frame (`PAIR` in `noise.rs`). DeepFilterNet runs its networks once for
+20 ms frame (`PAIR` in `noise/denoise.rs`). DeepFilterNet runs its networks once for
 both, which took it from 188 µs to 143 µs per 10 ms on a Ryzen 9 9900X, and
 each block comes out as it would alone. The call sends only whole 20 ms
 frames, so the first block waited for the second anyway, and what's sent is
@@ -736,7 +750,7 @@ mix of the input it lines up with, a block earlier. Below 20 dB, typing that
 DeepFilterNet left got past the gate's level after gain control, so there's no
 lighter step.
 
-A quiet microphone is lifted for DeepFilterNet (`Lift` in `noise.rs`). The
+A quiet microphone is lifted for DeepFilterNet (`Lift` in `noise/denoise.rs`). The
 network goes by the level itself, not only by how far speech is above the
 noise: it does best with speech between -32 and -26 dBFS, takes the first
 words after a pause for noise when they're quieter, and from about -46 dBFS
@@ -792,7 +806,7 @@ such as an "h" isn't cut off; speech goes out that much later until the gate
 closes. It stays shut for the first 200 ms after the microphone opens, while
 the suppressor learns the noise.
 
-The declicker (`crates/icebreak-core/src/declick.rs`, on unless
+The declicker (`crates/icebreak-audio/src/declick.rs`, on unless
 `noise::set_declick` turns it off) takes out what DeepFilterNet leaves of mouse
 clicks while someone speaks. A click is a burst above 4 kHz whose band above
 12 kHz jumps at least 25 dB within half a millisecond and comes within 15 dB of
@@ -809,7 +823,7 @@ turned on) is for a voice that sounds far away in a bare room: the reverb the
 room puts on it, which echo cancellation doesn't touch, since that only takes
 out what the speakers play. It's online weighted prediction error (WPE;
 Yoshioka and Nakatani 2012, in Caroselli et al.'s 2017 recursive least squares
-form), in `crates/icebreak-core/src/dereverb.rs`: in each band up to 5 kHz, the
+form), in `crates/icebreak-audio/src/dereverb.rs`: in each band up to 5 kHz, the
 reverb in a 20 ms frame is predicted from the 200 ms of frames starting 20 ms
 before it, and subtracted. The first 20 ms of the room, which the voice needs
 to sound whole, stay. It puts the voice 10 ms later. DeepFilterNet takes some
@@ -859,7 +873,7 @@ format and as long, is what the speakers played, for echo cancellation;
 
 Settings > Voice & video has a group like the voice modules people patch into
 Discord's app: one `voice_modules` object in `layout.toml`
-(`crates/icebreak-core/src/voice_modules.rs`), so anything reading Icebreak's
+(`crates/icebreak-audio/src/voice_modules.rs`), so anything reading Icebreak's
 settings finds them in one place.
 
 - Raw microphone (`raw`) sends the microphone as it comes. None of the
@@ -885,7 +899,7 @@ settings finds them in one place.
   sends. Patched voice modules send up to 510 or 512; Icebreak stops at 384,
   so Discord's servers never see more than its own app sends. A bitrate
   kept past 384 by an earlier build reads as 384, and
-  `icebreak_discord::voice::set_bitrate` holds the encoder within 8 to 384
+  `icebreak_discord_voice_net::voice::set_bitrate` holds the encoder within 8 to 384
   too.
 - Microphone boost (`boost_db`, 0 to 40 dB) raises the microphone as it's
   read, before anything else hears it, clipping at full scale.
@@ -920,15 +934,15 @@ release sound plays as the key comes up, before the release delay ends. The
 window plays them (`call::push_to_talk`), listening to the core's changes
 only during a push-to-talk call.
 
-`crates/icebreak-core/src/push_to_talk.rs` keeps the mode, whether push to talk
+`crates/icebreak-audio/src/push_to_talk.rs` keeps the mode, whether push to talk
 or push to mute is held, and the delay in atomics. The microphone reads them
 for each pair of 10 ms blocks, allocating nothing, and counts the delay in
 blocks. Matrix
 calls take them too, though their microphone is LiveKit's device module rather
 than this processing: while nothing is to be sent their track is disabled,
 which sends silence without showing others a mute, so LiveKit's active
-speakers, which ring the account, leave it out. `matrix_voice`'s
-`persistent_encrypted_voice_and_native_audio` checks it between two processes
+speakers, which ring the account, leave it out. `icebreak-matrix`'s
+voice test `persistent_encrypted_voice_and_native_audio` checks it between two processes
 on the local stack. `push_to_talk_sends_only_while_the_key_is_held`, against
 the fake Discord, checks that beeps with the key up send nothing and with it
 held do; it's ignored, and runs by hand (see its comment).
@@ -954,7 +968,7 @@ The log says for each thread whether it was raised: "an audio thread raised
 its priority" or "an audio thread stays at normal priority", with the
 reason.
 
-With `ICEBREAK_LOG=icebreak_discord::call_connection=debug`, the call's thread
+With `ICEBREAK_LOG=icebreak_discord_voice_net::call_connection=debug`, the call's thread
 sums up its audio every 5 s in one line, "the call's audio over the last
 5 s", counted as it goes without logging anything else: `ticks`;
 `mic_frames`, ticks that played the microphone, of which `mic_underfilled`

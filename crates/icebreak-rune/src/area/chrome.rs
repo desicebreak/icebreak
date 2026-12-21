@@ -1,46 +1,21 @@
 //! Chrome: the composer's strip and bars, the dialogs and panels around the
 //! timeline, search, the activity panel and the server tag card.
 
-use icebreak_core::i18n::tr;
+use icebreak_rune_composer::chrome::emoji_suggest::WindowChromeEmojiSuggest;
+use icebreak_rune_composer::link_dialogs::WindowLinkDialogs;
+use icebreak_text::i18n::tr;
 use rune::{El, Tx};
 
-use super::Layer;
 use crate::window::Window;
-
-/// What this area keeps between frames.
-#[derive(Default)]
-pub struct Ui {
-    /// The draft's formatting preview shows over the composer.
-    pub preview: bool,
-    labels: bool,
-    /// Rooms of the Unreads tab folded to their header.
-    pub folded: std::collections::HashSet<String>,
-    /// Mark All as Read asks first.
-    pub confirm_all: bool,
-    /// A room whose notification settings show.
-    pub bell: Option<String>,
-    /// The Mentions tab's filter shows.
-    pub filter_open: bool,
-    /// A message whose embeds Remove All Embeds asks about.
-    pub suppressing: Option<String>,
-    /// Rooms marked read here, with their read mark then: they stay out of
-    /// the Unreads tab until Discord's mark moves.
-    pub read: std::collections::HashMap<String, Option<String>>,
-    /// A server tag whose card shows.
-    pub tag: Option<crate::view::chrome::tag_card::Shown>,
-    /// The composer's `:name` word and the emoji it suggests.
-    pub emoji: crate::view::chrome::emoji_suggest::Suggest,
-    /// The link dialogs' server list and the address last copied.
-    pub link: crate::view::link_dialogs::LinkUi,
-}
+use icebreak_rune_kit::layer::Layer;
 
 /// True when this area closed something at `layer`.
 pub(super) fn escape(w: &mut Window, layer: Layer) -> bool {
-    if layer == Layer::Dialog && crate::view::friends_extra::dialog_open(w) {
-        w.dispatch(icebreak_core::application::Action::CloseAddFriend);
+    if layer == Layer::Dialog && icebreak_rune_people::friends_extra::dialog_open(w) {
+        w.dispatch(icebreak_app_state::Action::CloseAddFriend);
         return true;
     }
-    if layer == Layer::Dialog && crate::view::link_dialogs::escape(w) {
+    if layer == Layer::Dialog && icebreak_rune_composer::link_dialogs::escape(w) {
         return true;
     }
     let ui = &mut w.areas.chrome;
@@ -95,9 +70,9 @@ pub(super) fn sync(w: &mut Window, _tx: &mut Tx) -> bool {
 
 /// Pushes this area's overlays over the workspace.
 pub(super) fn overlays(w: &Window, out: &mut Vec<El>) {
-    use crate::view::chrome::unreads;
+    use icebreak_rune_nav::chrome::unreads;
     if let Some(room) = &w.areas.chrome.bell
-        && let Some(bell) = crate::view::chrome::bell::bell(w, room)
+        && let Some(bell) = icebreak_rune_nav::chrome::bell::bell(w, room)
     {
         out.push(bell);
     }
@@ -105,11 +80,11 @@ pub(super) fn overlays(w: &Window, out: &mut Vec<El>) {
         out.push(unreads::confirm_all(w));
     }
     if w.areas.chrome.suppressing.is_some() {
-        out.push(crate::view::chrome::dialogs::suppress(w));
+        out.push(icebreak_rune_kit::chrome::dialogs::suppress(w));
     }
     if let Some(shown) = &w.areas.chrome.tag {
-        out.push(crate::view::chrome::tag_card::overlay(w, shown));
+        out.push(icebreak_rune_kit::chrome::tag_card::overlay(w, shown));
     }
-    out.extend(crate::view::link_dialogs::view(w));
-    out.extend(crate::view::friends_extra::dialog(w));
+    out.extend(icebreak_rune_composer::link_dialogs::view(w));
+    out.extend(icebreak_rune_people::friends_extra::dialog(w));
 }

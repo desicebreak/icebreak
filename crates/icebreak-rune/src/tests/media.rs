@@ -3,8 +3,8 @@
 
 use std::sync::Arc;
 
-use icebreak_core::{
-    application::Navigation,
+use icebreak_app_state::Navigation;
+use icebreak_model::{
     chat::{Attachment, CustomEmoji, GroupAvatar, Picture, Pixels, Reaction, Video},
     network::Network,
 };
@@ -13,7 +13,7 @@ use super::{press, preview};
 
 fn tiny_picture(color: [u8; 4]) -> Arc<Picture> {
     // Each test may run in its own process. Install before Pixels::new.
-    crate::pictures::install();
+    icebreak_rune_kit::pictures::install();
     Arc::new(Picture {
         width: 2,
         height: 2,
@@ -189,10 +189,10 @@ fn inline_and_jumbo_custom_emoji_render_in_message_bodies() {
         usable: true,
         picture: emoji_url,
     });
-    m0.marks.push(icebreak_core::rich::Mark {
+    m0.marks.push(icebreak_text::rich::Mark {
         at: 6,
         len: 7,
-        what: icebreak_core::rich::Marked::Emoji(0),
+        what: icebreak_text::rich::Marked::Emoji(0),
     });
     rt.invalidate();
     rt.frame(1.0 / 60.0);

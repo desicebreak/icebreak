@@ -1,0 +1,387 @@
+use super::*;
+
+/// The time in the video, which runs while it plays.
+#[derive(Clone, Copy)]
+pub(super) struct Clock {
+    pub(super) at_ms: u64,
+    pub(super) since: Option<Instant>,
+}
+
+impl Clock {
+    pub(super) fn now(&self) -> u64 {
+        self.at_ms
+            + self
+                .since
+                .map_or(0, |since| since.elapsed().as_millis() as u64)
+    }
+
+    pub(super) fn run(&mut self, running: bool) {
+        if running != self.since.is_some() {
+            self.at_ms = self.now();
+            self.since = running.then(Instant::now);
+        }
+    }
+
+    pub(super) fn set(&mut self, at_ms: u64) {
+        self.at_ms = at_ms;
+        if self.since.is_some() {
+            self.since = Some(Instant::now());
+        }
+    }
+}
+
+pub(super) struct Picture {
+    pub(super) time: u64,
+    pub(super) width: u32,
+    pub(super) height: u32,
+    pub(super) rgba: Vec<u8>,
+}
+
+/// Sound at [`RATE`] in [`CHANNELS`], from `time`; `at` frames of it played.
+pub(super) struct Sound {
+    pub(super) time: u64,
+    pub(super) samples: Vec<f32>,
+    pub(super) at: usize,
+}
+
+impl Sound {
+    /// When its next frame plays.
+    pub(super) fn next_time(&self) -> u64 {
+        self.time + (self.at / CHANNELS) as u64 * 1000 / u64::from(RATE)
+    }
+
+    pub(super) fn frames_left(&self) -> usize {
+        (self.samples.len() - self.at) / CHANNELS
+    }
+}
+
+/// What the file is, once the decoder opened it.
+pub(super) struct Opened {
+    pub(super) duration_ms: Option<u64>,
+    pub(super) width: u32,
+    pub(super) height: u32,
+    pub(super) sound: bool,
+}
+
+pub(super) struct State {
+    /// Bumped by each move, so what was queued before it goes.
+    pub(super) generation: u64,
+    pub(super) pictures: VecDeque<Picture>,
+    pub(super) sound: VecDeque<Sound>,
+    /// Frames of sound queued.
+    pub(super) sound_frames: usize,
+    /// The decoder reached the end of the file.
+    pub(super) ended: bool,
+    /// A move the decoder hasn't made yet.
+    pub(super) seek: Option<u64>,
+    /// After a move, the next picture shows even while paused.
+    show_next: bool,
+    /// The largest pictures are drawn.
+    pub(super) size: (u32, u32),
+    /// When the picture showing shows in the file.
+    pub(super) shown: Option<u64>,
+    pub(super) playing: bool,
+    pub(super) clock: Clock,
+    pub(super) volume: f32,
+    pub(super) stop: bool,
+    pub(super) opened: Option<Opened>,
+    pub(super) failed: Option<String>,
+}
+
+pub(super) struct Shared {
+    pub(super) state: Mutex<State>,
+    pub(super) changed: Condvar,
+    pub(super) interrupt: Arc<AtomicBool>,
+}
+
+impl Shared {
+    pub(super) fn new(size: (u32, u32), volume: f32, interrupt: Arc<AtomicBool>) -> Self {
+        Self {
+            state: Mutex::new(State {
+                generation: 0,
+                pictures: VecDeque::new(),
+                sound: VecDeque::new(),
+                sound_frames: 0,
+                ended: false,
+                seek: None,
+                show_next: true,
+                size,
+                shown: None,
+                playing: true,
+                clock: Clock {
+                    at_ms: 0,
+                    since: None,
+                },
+                volume,
+                stop: false,
+                opened: None,
+                failed: None,
+            }),
+            changed: Condvar::new(),
+            interrupt,
+        }
+    }
+
+    pub(super) fn lock(&self) -> MutexGuard<'_, State> {
+        self.state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+}
+
+/// What the job needs besides its file.
+pub struct Playing {
+    pub path: std::path::PathBuf,
+    /// The file's size, when Icebreak knows it before it's downloaded.
+    pub size: Option<u64>,
+    /// Pictures are drawn to fit this.
+    pub width: u32,
+    pub height: u32,
+    /// Whether to play its sound, on these speakers or the default ones.
+    pub sound: bool,
+    /// A sound file, with no pictures: it plays only with speakers.
+    pub audio: bool,
+    pub speakers: Option<String>,
+    pub volume: f32,
+}
+
+/// Plays the video until Icebreak stops it, reporting what it does.
+pub fn play(
+    job: Playing,
+    mut writer: Writer,
+    controls: channel::Receiver<Control>,
+    stop: &AtomicBool,
+    report: &mut dyn FnMut(Report),
+) -> Result<()> {
+    let progress = Arc::new(Progress::new(job.size));
+    let interrupt = Arc::new(AtomicBool::new(false));
+    let download = Download {
+        file: File::open(&job.path).context("could not open the video")?,
+        at: 0,
+        progress: progress.clone(),
+        interrupt: interrupt.clone(),
+    };
+    let shared = Arc::new(Shared::new((job.width, job.height), job.volume, interrupt));
+    let audio = job.audio;
+    let speaker = (job.sound || audio)
+        .then(|| {
+            // About 100 ms queued: enough to ride out a busy moment.
+            Output::<f32>::open_or_default(
+                job.speakers.as_deref(),
+                "Video",
+                RATE,
+                CHANNELS as u16,
+                Some(Duration::from_millis(100)),
+            )
+            .context("could not open the speakers")
+            .inspect_err(|error| {
+                tracing::warn!(error = format!("{error:#}"), "playing the video silently");
+            })
+            .ok()
+        })
+        .flatten();
+    if audio && speaker.is_none() {
+        anyhow::bail!("Icebreak couldn't open the speakers.");
+    }
+    let decoder = {
+        let shared = shared.clone();
+        let sound = speaker.is_some();
+        std::thread::Builder::new()
+            .name("icebreak-video-decoder".into())
+            .spawn(move || decode(download, sound, audio, &shared))
+            .context("could not start decoding the video")?
+    };
+    let speaker = match speaker {
+        Some(output) => {
+            let shared = shared.clone();
+            Some(
+                std::thread::Builder::new()
+                    .name("icebreak-video-sound".into())
+                    .spawn(move || play_sound(output, &shared))
+                    .context("could not start the video's sound")?,
+            )
+        }
+        None => None,
+    };
+    let result = show(
+        &shared,
+        &mut writer,
+        &controls,
+        &progress,
+        audio,
+        stop,
+        report,
+    );
+    shared.lock().stop = true;
+    shared.interrupt.store(true, Ordering::Relaxed);
+    shared.changed.notify_all();
+    let _ = decoder.join();
+    if let Some(speaker) = speaker {
+        let _ = speaker.join();
+    }
+    result
+}
+
+/// The job's own thread: shows pictures as the clock reaches them, or for
+/// a sound file (`audio`) reports its time, and takes Icebreak's controls,
+/// until it stops.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the shared state, where pictures go, and the job's controls and reports"
+)]
+fn show(
+    shared: &Shared,
+    writer: &mut Writer,
+    controls: &channel::Receiver<Control>,
+    progress: &Progress,
+    audio: bool,
+    stop: &AtomicBool,
+    report: &mut dyn FnMut(Report),
+) -> Result<()> {
+    let mut opened = false;
+    let mut finished = false;
+    // The sound file's time last reported.
+    let mut played = None;
+    while !stop.load(Ordering::Relaxed) {
+        let wait = {
+            let state = shared.lock();
+            match state.pictures.front() {
+                _ if !state.playing => Duration::from_millis(100),
+                Some(picture) => Duration::from_millis(
+                    picture.time.saturating_sub(state.clock.now()).clamp(1, 20),
+                ),
+                None if audio => Duration::from_millis(50),
+                None => Duration::from_millis(10),
+            }
+        };
+        match controls.recv_timeout(wait) {
+            Ok(control) => {
+                finished &= !matches!(control, Control::Seek(_) | Control::Play);
+                take(shared, progress, control);
+            }
+            Err(channel::RecvTimeoutError::Timeout) => {}
+            Err(channel::RecvTimeoutError::Disconnected) => break,
+        }
+        let mut state = shared.lock();
+        if let Some(error) = state.failed.take() {
+            anyhow::bail!(error);
+        }
+        if let Some(at) = progress.needed() {
+            report(Report::Needs { at });
+        }
+        if !opened && let Some(file) = &state.opened {
+            opened = true;
+            report(Report::Opened {
+                duration_ms: file.duration_ms,
+                width: file.width,
+                height: file.height,
+                sound: file.sound,
+            });
+        }
+        // The clock waits while there's nothing to play.
+        let now = state.clock.now();
+        let waiting = state.pictures.is_empty()
+            && !state.ended
+            && !state.sound.iter().any(|sound| sound.next_time() >= now);
+        let running = state.playing && !waiting;
+        state.clock.run(running);
+        let now = state.clock.now();
+        if audio
+            && opened
+            && played.is_none_or(|played: u64| {
+                now.abs_diff(played) >= PLAYED_EVERY_MS || (!running && now != played)
+            })
+        {
+            played = Some(now);
+            report(Report::Played { time_ms: now });
+        }
+        let mut shown = false;
+        while let Some(picture) = state.pictures.front() {
+            let due = state.show_next || (state.playing && picture.time <= now);
+            if !due {
+                break;
+            }
+            // A picture whose successor is due too came too late to show.
+            let late =
+                !state.show_next && state.pictures.get(1).is_some_and(|next| next.time <= now);
+            let picture = state.pictures.pop_front().expect("a picture");
+            shown = true;
+            if !late && writer.fits(picture.width, picture.height) {
+                state.show_next = false;
+                state.shown = Some(picture.time);
+                writer.write_timed(picture.width, picture.height, picture.time, |pixels| {
+                    pixels.copy_from_slice(&picture.rgba);
+                });
+            }
+        }
+        if shown {
+            shared.changed.notify_all();
+        }
+        if state.ended && state.pictures.is_empty() && state.sound.is_empty() && state.playing {
+            state.playing = false;
+            state.clock.run(false);
+            shared.changed.notify_all();
+            if !finished {
+                finished = true;
+                report(Report::Finished);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Applies one of Icebreak's controls.
+pub(super) fn take(shared: &Shared, progress: &Progress, control: Control) {
+    let mut state = shared.lock();
+    match control {
+        Control::Play => {
+            if state.ended && state.pictures.is_empty() && state.sound.is_empty() {
+                move_to(shared, &mut state, 0);
+            }
+            state.playing = true;
+        }
+        Control::Pause => {
+            state.playing = false;
+            state.clock.run(false);
+        }
+        Control::Seek(time_ms) => move_to(shared, &mut state, time_ms),
+        Control::Volume(volume) => state.volume = volume,
+        Control::Size { width, height } => {
+            if state.size != (width, height) {
+                state.size = (width, height);
+                // A still picture is drawn again at the new size. Playing,
+                // the next pictures come at it: moving back to the one
+                // showing would decode again from the keyframe before it on
+                // each change, holding the video while the window resizes.
+                if let Some(shown) = state.shown.filter(|_| !state.playing || state.ended) {
+                    move_to(shared, &mut state, shown);
+                }
+            }
+        }
+        Control::Arrived { from, to, size } => progress.arrived(from, to, size),
+        Control::Downloaded { size } => match size {
+            Some(size) => progress.downloaded(size),
+            None => progress.failed(),
+        },
+        Control::Send(_)
+        | Control::Switch(_)
+        | Control::Audio(_)
+        | Control::Quality { .. }
+        | Control::Hear(_) => {}
+    }
+    shared.changed.notify_all();
+}
+
+/// Moves to `time_ms`: what's queued goes, and the decoder starts again from
+/// the keyframe before it.
+pub(super) fn move_to(shared: &Shared, state: &mut State, time_ms: u64) {
+    state.generation += 1;
+    state.seek = Some(time_ms);
+    state.pictures.clear();
+    state.sound.clear();
+    state.sound_frames = 0;
+    state.ended = false;
+    state.show_next = true;
+    state.clock.set(time_ms);
+    shared.interrupt.store(true, Ordering::Relaxed);
+}

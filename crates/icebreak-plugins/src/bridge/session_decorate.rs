@@ -122,7 +122,7 @@ impl Session {
         plugin: &PluginId,
         message: &str,
         tree: Option<serde_json::Value>,
-        mut hide: crate::slots::Hidden,
+        mut hide: icebreak_plugins_ui::slots::Hidden,
         said: Said,
     ) {
         let Said {
@@ -141,13 +141,13 @@ impl Session {
         let tree = match tree {
             Some(value) => match serde_json::to_string(&value)
                 .map_err(|error| error.to_string())
-                .and_then(|text| crate::ui::Tree::parse(&text))
+                .and_then(|text| icebreak_plugins_ui::ui::Tree::parse(&text))
             {
                 Ok(mut tree) => {
                     // A decoration is the part its manifest names for the
                     // `message` slot, if it names one.
                     tree.part = shared.registry().entry(plugin).and_then(|entry| {
-                        crate::ui::part_id(
+                        icebreak_plugins_ui::ui::part_id(
                             plugin.as_str(),
                             &entry.manifest.parts,
                             Slot::Message,
@@ -184,7 +184,7 @@ impl Session {
                 %plugin,
                 "a plugin asked to hide a message or its media without `messages.filter`"
             );
-            hide = crate::slots::Hidden::default();
+            hide = icebreak_plugins_ui::slots::Hidden::default();
         }
         // A line under the text and styles over its words are about what the
         // message says, which is `messages.read`'s: a plugin without it was
@@ -192,7 +192,7 @@ impl Session {
         // An annotation is a line of the plugin's own under the text, as a
         // tree is: a plugin that read no words can still say "2 more
         // hidden" under a row, so it takes `decorate` alone.
-        let mut inline = crate::slots::Inline {
+        let mut inline = icebreak_plugins_ui::slots::Inline {
             annotation: annotation.and_then(|value| {
                 icebreak_plugin_api::message::Annotation::check(&value)
                     .inspect_err(|refusal| {
@@ -314,7 +314,7 @@ impl Session {
         // A placeholder is for a hidden row.
         hide.collapse &= hide.row;
         let output = (tree.is_some() || !hide.none() || !inline.is_empty()).then(|| {
-            crate::slots::Output::Decorate {
+            icebreak_plugins_ui::slots::Output::Decorate {
                 plugin: plugin.to_string(),
                 message: message.to_owned(),
                 tree,
@@ -335,13 +335,15 @@ impl Session {
             // Asked again (after a setting, `ui.redecorate`), a plugin that now
             // draws nothing on a row it drew on takes that back: the empty
             // answer is what clears the row.
-            None if took_back => shared.announce(Notice::Slot(crate::slots::Output::Decorate {
-                plugin: plugin.to_string(),
-                message: message.to_owned(),
-                tree: None,
-                hide: crate::slots::Hidden::default(),
-                inline: crate::slots::Inline::default(),
-            })),
+            None if took_back => {
+                shared.announce(Notice::Slot(icebreak_plugins_ui::slots::Output::Decorate {
+                    plugin: plugin.to_string(),
+                    message: message.to_owned(),
+                    tree: None,
+                    hide: icebreak_plugins_ui::slots::Hidden::default(),
+                    inline: icebreak_plugins_ui::slots::Inline::default(),
+                }));
+            }
             None => {}
         }
     }
@@ -413,7 +415,7 @@ impl Session {
         badge: Option<serde_json::Value>,
     ) {
         let badge = match badge {
-            Some(value) => match crate::slots::Badge::parse(&value) {
+            Some(value) => match icebreak_plugins_ui::slots::Badge::parse(&value) {
                 Ok(badge) => Some(badge),
                 Err(refusal) => {
                     tracing::warn!(%plugin, %refusal, "a plugin answered with a member badge Icebreak refused");
@@ -424,11 +426,13 @@ impl Session {
             // scrolling back to them asks nothing again.
             None => None,
         };
-        shared.announce(Notice::Slot(crate::slots::Output::MemberBadge {
-            plugin: plugin.to_string(),
-            member: member.to_owned(),
-            badge,
-        }));
+        shared.announce(Notice::Slot(
+            icebreak_plugins_ui::slots::Output::MemberBadge {
+                plugin: plugin.to_string(),
+                member: member.to_owned(),
+                badge,
+            },
+        ));
     }
 }
 

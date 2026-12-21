@@ -5,17 +5,19 @@
 //! frame, with no restart (the wheel's line, which Rune takes at the start,
 //! is the exception).
 
+use crate::desktop::WindowDesktop;
 use std::{
     path::Path,
     sync::{Arc, Mutex},
     time::Duration,
 };
 
-use icebreak_core::desktop::{Desktop, IconChoice, IconTarget, Tell, Tray};
+use icebreak_protocol::desktop::{Desktop, IconChoice, IconTarget, Tell, Tray};
 use rune::{FontSmoothing, Runtime, WindowBackdrop};
 
 use super::preview;
-use crate::{desktop::Around, look::Look, window::Window};
+use crate::{desktop::Around, window::Window};
+use icebreak_rune_kit::look::Look;
 
 const FONT: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),

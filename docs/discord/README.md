@@ -156,11 +156,11 @@ safe way.
 HTTPS requests and WebSockets alike trust the certificates the system trusts,
 through `rustls-platform-verifier`, so a reverse proxy whose CA is in the
 system's store works. The WebSockets share one TLS setup,
-`icebreak_discord::websocket`.
+`icebreak_discord_proto::websocket`.
 
 The remote login gateway (`wss://remote-auth-gateway.discord.gg/?v=2`, with
 Discord's web origin) works as Discord's own login page does,
-`icebreak_discord::remote_auth`:
+`icebreak_discord_api::remote_auth`:
 
 1. Icebreak makes a 2048-bit RSA key and sends its public half, as base64 DER.
 2. Discord sends a nonce encrypted to it (RSA-OAEP with SHA-256), and Icebreak
@@ -227,10 +227,10 @@ and when no account is left, says the other app stays signed in.
 ### Several accounts
 
 A device links several accounts, as Discord's apps do. The account's popover
-(`crates/icebreak-rune/src/view/status/`) has Switch Accounts: pointing at it
+(`crates/icebreak-rune-people/src/status/`) has Switch Accounts: pointing at it
 opens a list beside the card, each account with its picture and username, a
 check on the active one, and Manage Accounts; pressing it opens Manage
-Accounts. That dialog (`crates/icebreak-rune/src/view/accounts.rs`) has a row for
+Accounts. That dialog (`crates/icebreak-rune-settings/src/accounts.rs`) has a row for
 each account, with "Active account" under the one in use, Switch on the
 others and a menu with Log out on each, and "Add an account", which links
 another by the same QR code or token as the first. Adding an account switches
@@ -245,13 +245,13 @@ first time it's read, with how it was linked from `discord-token-origin` (`qr`
 or `pasted` and the SHA-256 of the token it's for), which goes too; without
 one, or with one for another token, it counts as pasted. The name and picture each row shows are kept with the
 account once it has connected, so the list is complete without connecting
-every account. `crates/icebreak-discord/src/token.rs` holds all of it; a login
+every account. `crates/icebreak-discord-api/src/token/mod.rs` holds all of it; a login
 Discord refreshes (`auth_token` in READY) goes to the account it belongs to,
 whichever is active by then.
 
 Only the active account is connected. Switching drops its session and starts
 the other's, and the chat actor (`DiscordCommand::SwitchAccount` in
-`crates/icebreak-core/src/chat.rs`) drops the old session before the new one
+`crates/icebreak-core/src/chat/runner.rs`) drops the old session before the new one
 starts, so the old one saves what it kept under its own login. What Icebreak
 keeps to show while it connects holds one account at a time, labelled by its
 login: after a switch the other account's files are deleted, and the first
@@ -307,7 +307,8 @@ channel on screen. Measure settled idle and a Discord call with the method in
 
 ## Testing
 
-`testing/fake_discord.ts` is a local Discord: the gateway, the parts of the
+`testing/fake_discord.ts` is a local Discord (its code is in
+`testing/fake_discord/`, laid out in [the fake](fake.md)): the gateway, the parts of the
 HTTP API Icebreak uses, a voice server that answers the handshake without DAVE,
 Go Live signalling, and the remote login gateway. Set
 `ICEBREAK_DISCORD_TEST_SERVER` to it, and Icebreak uses a test token instead of

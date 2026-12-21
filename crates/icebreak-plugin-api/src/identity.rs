@@ -20,7 +20,7 @@ pub const MAX_BADGES: usize = 8;
 /// The longest address an answer may name for a picture.
 pub const MAX_URL: usize = 2048;
 
-/// What `yf_identity` is given: one person, in one server.
+/// What `ib_identity` is given: one person, in one server.
 ///
 /// It is the summary a plugin needs to decide, and no more: it carries no
 /// token and no message. A plugin that wants the whole member reads it with

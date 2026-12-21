@@ -69,7 +69,7 @@ consent prompt are all requests the parent answers later, and a guest that wants
 to wait returns instead, getting its answer in a later batch. A worker is
 therefore never asleep inside a guest's call. Answers that arrive while the
 plugin is busy ride together: they join the answer already queued at the back of
-its interactive lane, so K answers cost one `yf_event` rather than K.
+its interactive lane, so K answers cost one `ib_event` rather than K.
 
 ## Deadlines
 
@@ -92,7 +92,7 @@ now rather than from the last look.
 | A batch of events | Background | 250 ms |
 | A command | Interactive | 2 s |
 | Loading a module | Interactive | 20 s |
-| `yf_activate`, `yf_deactivate` | Interactive | 2 s |
+| `ib_activate`, `ib_deactivate` | Interactive | 2 s |
 
 A hook's chain is run one plugin at a time, and each plugin has its own
 deadline as well as the chain having one: the plugin gets the smaller of its own
@@ -169,7 +169,7 @@ guards as the person wrote it.
 ## Faults and strikes
 
 An instance is discarded when it traps, goes past its page limit, misses a
-deadline, fails to instantiate, fails or is late in `yf_activate`, or answers
+deadline, fails to instantiate, fails or is late in `ib_activate`, or answers
 something that isn't the ABI's shape. Each of those is a fault with a kind and a
 sentence for a person to read, such as `ran out of its 16 MiB`.
 
@@ -209,7 +209,7 @@ A plugin holding a timer or a request in flight isn't idle and isn't evicted
 under it, and neither is one whose manifest puts it in a hook chain (any of the
 capabilities `message_pre_send`, `typing_pre_send`, `attachment_pre_upload`,
 `link_open` or `switcher_rank` run for): a hook has tens of milliseconds, which
-a fresh instance, its `yf_activate` and its first reads would spend, so its
+a fresh instance, its `ib_activate` and its first reads would spend, so its
 instance is kept for as long as it is enabled and only the memory budget, the
 window closing to the tray, or turning it off takes it away; one that is busy, waiting on an answer or holding a timer is never the
 instance a lowered budget gives up either. Shortening the idle timeout takes
@@ -411,7 +411,7 @@ running against nothing. `Bridge::refresh` works out the dependents from the
 registry that is running now, reads the store again, and sends one `Swap`:
 
 1. every dependent is stopped, outermost first;
-2. the plugin's own `yf_deactivate` says what it hands on, and its module is
+2. the plugin's own `ib_deactivate` says what it hands on, and its module is
    forgotten;
 3. the new module is loaded and activated with that hand-off, so a plugin's
    state crosses the version change as it crosses an eviction;

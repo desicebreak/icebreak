@@ -8,7 +8,7 @@ know is an error rather than something ignored: a misspelled `permission` that
 silently granted nothing would be worse than a refused install.
 
 The types are in
-[`crates/icebreak-plugin-api/src/manifest.rs`](../../crates/icebreak-plugin-api/src/manifest.rs).
+[`crates/icebreak-plugin-api/src/manifest/mod.rs`](../../crates/icebreak-plugin-api/src/manifest/mod.rs).
 
 ## A complete example
 
@@ -139,7 +139,7 @@ names a path, and never reaches another plugin's assets.
 A page is 64 KiB of guest memory. The limit is a ceiling and not a
 reservation, so only pages the guest touches cost anything, and the default is
 about half of Icebreak's own idle memory: one ordinary plugin shouldn't be able
-to dominate the app. Below 32 pages there is no room for a Rust PDK plugin's
+to dominate the app. Below 32 pages there is no room for a Rust plugin kit plugin's
 stack and its input, and above 1024 the review dialog's memory line stops
 meaning anything. Asking for more than the default is a request someone
 approves, and the dialog states the amount.
@@ -318,7 +318,7 @@ sounds = { message = "beep", mention = "beep" }
 `keybinds`, with the `keybinds` capability, names actions the person may bind
 keys to in Settings → Keybinds, where each is listed as *Plugin name: label*.
 An action is a plain name, one of a kind per manifest; the plugin is told the
-action ran, through `yf_input`, and never which keys
+action ran, through `ib_input`, and never which keys
 ([the ABI](abi.md#the-accounts-own-calls)). `default` suggests its keys, such
 as `Ctrl+Shift+N`: the modifiers `Ctrl`, `Shift`, `Alt` and `Super`, then one
 key (`A` to `Z`, `0` to `9`, `F1` to `F24`, `Up`, `Down`, `Left`, `Right`,
@@ -361,7 +361,7 @@ row_clicks = ["ctrl", "middle"]
 channel and DM rows the plugin takes in place of the room opening: `ctrl`
 (Cmd on a Mac), `shift`, `alt`, `ctrl+shift` and `middle`. A plain click always
 opens the room, so no plugin can stop the list working. A click it takes
-arrives at `yf_input` as `{ "kind": "row_click", "room": …, "click": "ctrl" }`
+arrives at `ib_input` as `{ "kind": "row_click", "room": …, "click": "ctrl" }`
 and is the person's gesture, so the plugin may answer it with
 `ui.open_beside`, `discord.open_room` or anything else a click allows. When two
 enabled plugins name the same click, the first in the plugin list takes it; a
@@ -377,7 +377,7 @@ conversation's right half. While it's enabled, a row's press arms a drag the
 window draws (a faint copy of the row under the pointer once it has moved
 8 px, and a drop zone over the right half, lit while the pointer is on it);
 let go there and the plugin hears `{ "kind": "row_drop", "room": …, "zone":
-"beside" }` at `yf_input`, the person's gesture, so it may answer with
+"beside" }` at `ib_input`, the person's gesture, so it may answer with
 `ui.open_beside`. Let go anywhere else, or Escape, and nothing happens; a
 plain click still opens the room. A channel dragged to rearrange the list
 hands over to the zone once the pointer leaves the list. The first enabled
@@ -542,7 +542,7 @@ order, swaps the version, and starts them again in dependency order.
 `messages.attachments.mosaic`. A plugin may set them without holding a
 capability, because each one is a behaviour Icebreak already has. No part offers
 one yet: the registry in
-[`tweaks.rs`](../../crates/icebreak-plugins/src/tweaks.rs) is empty, so every point a
+[`tweaks.rs`](../../crates/icebreak-plugins-ui/src/tweaks.rs) is empty, so every point a
 manifest names comes back refused as one this Icebreak doesn't have, and nothing
 in the window changes.
 

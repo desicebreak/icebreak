@@ -38,11 +38,11 @@ local function app_link(url: string): (string?, string?)
 	return nil, nil
 end
 
-function M.yf_activate(_payload: string) end
-function M.yf_deactivate() end
+function M.ib_activate(_payload: string) end
+function M.ib_deactivate() end
 
-function M.yf_hook(payload: string): string
-	local req = yf_json_decode(payload)
+function M.ib_hook(payload: string): string
+	local req = ib_json_decode(payload)
 	if type(req) ~= "table" or type(req.subject) ~= "table" then
 		return '"unchanged"'
 	end
@@ -50,7 +50,7 @@ function M.yf_hook(payload: string): string
 	if type(subject.link) == "table" and type(subject.link.url) == "string" then
 		local label, uri = app_link(subject.link.url)
 		if label and uri then
-			return yf_json_encode({
+			return ib_json_encode({
 				changed = {
 					link = {
 						url = subject.link.url,
@@ -73,7 +73,7 @@ function M.yf_hook(payload: string): string
 				table.insert(ranked, place)
 			end
 		end
-		return yf_json_encode({
+		return ib_json_encode({
 			changed = {
 				switcher = {
 					query = subject.switcher.query,
@@ -86,11 +86,11 @@ function M.yf_hook(payload: string): string
 end
 
 local function toast(text: string)
-	yf_post(yf_json_encode({ method = "ui.toast", payload = { text = text } }))
+	ib_post(ib_json_encode({ method = "ui.toast", payload = { text = text } }))
 end
 
-function M.yf_event(payload: string)
-	local batch = yf_json_decode(payload)
+function M.ib_event(payload: string)
+	local batch = ib_json_decode(payload)
 	if type(batch) ~= "table" or type(batch.events) ~= "table" then
 		return
 	end
@@ -100,7 +100,7 @@ function M.yf_event(payload: string)
 		local person = if type(body.person) == "string" then body.person else "someone"
 		if kind == "startup_timing" and type(body.ready_ms) == "number" then
 			local suffix = string.format("ready in %.1f s", body.ready_ms / 1000.0)
-			yf_post(yf_json_encode({ method = "window.set_title", payload = { suffix = suffix } }))
+			ib_post(ib_json_encode({ method = "window.set_title", payload = { suffix = suffix } }))
 		elseif kind == "relationship_add" then
 			toast(`{person} is your friend now`)
 		elseif kind == "relationship_remove" and body.was == "friend" then
@@ -111,7 +111,7 @@ function M.yf_event(payload: string)
 			local heading = if type(body.name) == "string" and #body.name > 0
 				then `Welcome to #{body.name}`
 				else "Welcome"
-			yf_post(yf_json_encode({
+			ib_post(ib_json_encode({
 				method = "ui.set_slot",
 				payload = {
 					slot = "timeline.intro",

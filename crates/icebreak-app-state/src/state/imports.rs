@@ -1,0 +1,19 @@
+//! What the state's files and the areas' behaviour import in common: the types of the chat
+//! layer they name. The areas' crates reach them through `prelude`.
+
+pub use crate::discord;
+pub use icebreak_model::{
+    chat::{
+        AccountPresence, ChatMember, ChatMessage, ChatRoom, ChatServer, Contact, MemberRows,
+        MentionGroup, Picture, Profile, ProfileRole, Reaction, Reacts, Reply, Role,
+    },
+    network::Network,
+    voice::{JoinSound, Phase},
+};
+pub use icebreak_protocol::chat::{Command, DiscordCommand, Event, ForwardFailure};
+pub use icebreak_text::mention::{self, Candidate, Target};
+pub use std::{
+    collections::{HashMap, HashSet},
+    path::PathBuf,
+    sync::Arc,
+};

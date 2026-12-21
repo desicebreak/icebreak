@@ -67,12 +67,12 @@ file being there is the choice, so it stays in use after a keyring is
 installed, until the file is deleted.
 On Android the store is Rune's: the Android Keystore holds an AES-GCM key the
 app can use but not read, and the values, encrypted with it, are in the app's
-private preferences. `icebreak-mobile` hands it to `icebreak_discord::token_store`
+private preferences. `icebreak-mobile` hands it to `icebreak_discord_api::token_store`
 before anything reads a login, so the file and `keyring` aren't used there. The key then sits beside the files it
 encrypts, so they are only as private as that file. What Icebreak keeps is the
 account, recent messages, profiles, favourite GIFs and the previews of
 attachments and links, each file encrypted with XChaCha20-Poly1305
-(`crates/icebreak-discord/src/cache/sealed.rs`). The names of the messages'
+(`crates/icebreak-discord-api/src/cache/sealed.rs`). The names of the messages'
 and profiles' files carry channel and user ids. Avatars, emoji and other
 pictures public on Discord's CDN are kept plain, as is the video playing,
 deleted once it stops. Unlinking deletes the files and the key. With several

@@ -1,11 +1,24 @@
 //! The window's keys: global shortcuts, the switcher's and the viewer's
 //! arrows, and Escape closing the topmost layer.
 
-use icebreak_core::application::Action;
+use crate::area::display::WindowAreaDisplay2;
+use crate::keybinds_heard::WindowKeybindsHeard;
+use icebreak_app_state::Action;
+use icebreak_rune_calls::playback::WindowPlayback;
+use icebreak_rune_composer::picker::WindowPicker;
+use icebreak_rune_nav::inbox::WindowInbox;
+use icebreak_rune_nav::switcher::WindowSwitcher;
+use icebreak_rune_people::profile::WindowProfile;
+use icebreak_rune_plugins_ui::WindowPlugins;
+use icebreak_rune_server_admin::channel_settings::WindowChannelSettings;
+use icebreak_rune_server_admin::server_settings::state::WindowServerSettingsState;
+use icebreak_rune_settings::settings::WindowSettings;
+use icebreak_rune_timeline::message_keys::WindowMessageKeys;
+use icebreak_rune_timeline::message_menu::WindowMessageMenu2;
 use rune::{Key, KeyEvent, Tx};
 
 use super::Window;
-use crate::area::Layer;
+use icebreak_rune_kit::layer::Layer;
 
 /// Whether `event` types `typed`: Rune delivers a Ctrl (Cmd on macOS) chord
 /// as `Key::Command(c)`, with the letter lowercased, and only some layouts
@@ -18,11 +31,24 @@ pub(crate) fn chord(event: &KeyEvent, typed: &str) -> bool {
     }
 }
 
-impl Window {
+pub(crate) trait WindowKeys {
     /// Global key shortcuts: Ctrl+K (quick switcher), Ctrl+, (settings),
     /// viewer/switcher navigation, Escape dismissing the topmost layer, and
     /// lone modifier keys for keybinds.
-    pub fn on_key(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool {
+    fn on_key(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool;
+    /// Escape closes the topmost layer: a dialog over everything first, then
+    /// the overlays, the menus, the composer's states and the side panels.
+    fn escape_layers(&mut self) -> bool;
+    /// The dialogs Escape cancels before anything under them.
+    fn escape_dialog_action(&self) -> Option<Action>;
+    /// The core's modals, topmost first.
+    fn escape_modal_action(&self) -> Option<Action>;
+    /// The composer's states and the side panels, innermost first.
+    fn escape_composer_action(&self) -> Option<Action>;
+}
+
+impl WindowKeys for Window {
+    fn on_key(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool {
         if self.modifier_key(event, tx) {
             return true;
         }
@@ -103,19 +129,17 @@ impl Window {
         if self.message_keys(event, tx) {
             return true;
         }
-        event.key == Key::Escape && self.escape()
+        event.key == Key::Escape && self.escape_layers()
     }
 
-    /// Escape closes the topmost layer: a dialog over everything first, then
-    /// the overlays, the menus, the composer's states and the side panels.
-    pub(crate) fn escape(&mut self) -> bool {
+    fn escape_layers(&mut self) -> bool {
         if self.plugin_escape() || self.escape_video_fullscreen() {
             return true;
         }
         if self.uploads.refusal.take().is_some() {
             return true;
         }
-        if self.areas_escape(Layer::Dialog) {
+        if crate::area::escape(self, Layer::Dialog) {
             return true;
         }
         if let Some(action) = self.escape_dialog_action() {
@@ -133,7 +157,7 @@ impl Window {
             self.close_picker();
             return true;
         }
-        if self.areas_escape(Layer::Overlay) {
+        if crate::area::escape(self, Layer::Overlay) {
             return true;
         }
         if self.settings.open && self.mobile_detail_back() {
@@ -161,7 +185,7 @@ impl Window {
         if self.menu.take().is_some() || self.member_menu.take().is_some() {
             return true;
         }
-        if self.areas_escape(Layer::Menu) {
+        if crate::area::escape(self, Layer::Menu) {
             return true;
         }
         if let Some(action) = self.escape_composer_action() {
@@ -188,8 +212,7 @@ impl Window {
         self.mobile_escape()
     }
 
-    /// The dialogs Escape cancels before anything under them.
-    pub(crate) fn escape_dialog_action(&self) -> Option<Action> {
+    fn escape_dialog_action(&self) -> Option<Action> {
         let state = self.client.state();
         if !state.mfa.is_empty() {
             Some(Action::CancelMfa)
@@ -200,8 +223,7 @@ impl Window {
         }
     }
 
-    /// The core's modals, topmost first.
-    pub(crate) fn escape_modal_action(&self) -> Option<Action> {
+    fn escape_modal_action(&self) -> Option<Action> {
         let state = self.client.state();
         let action = if state.select_menu.is_some() {
             Action::CloseSelect
@@ -231,7 +253,6 @@ impl Window {
         Some(action)
     }
 
-    /// The composer's states and the side panels, innermost first.
     fn escape_composer_action(&self) -> Option<Action> {
         let state = self.client.state();
         let action = if state.command_draft().is_some() || state.slash_query().is_some() {

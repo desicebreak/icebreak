@@ -3,104 +3,32 @@
 //! the window takes in, and keeps what didn't change (keyed elements,
 //! virtualized rows), so a view only reads.
 
-pub(crate) mod account;
-pub(crate) mod accounts;
-mod actions;
-mod activity;
-pub(crate) mod arrange;
-mod aside;
-mod attachment;
-pub(crate) mod boosts;
-mod browse;
-pub(crate) mod call;
-pub(crate) mod call_video;
-pub(crate) mod channel_settings;
-pub(crate) mod channels;
-pub(crate) mod chrome;
-pub(crate) mod code;
-mod commands;
-pub(crate) mod composer_tools;
-mod conversation;
-pub(crate) mod device_menu;
-pub(crate) mod discover;
-mod embed;
-mod fold;
-pub(crate) mod forum;
-mod forward;
-pub(crate) mod friends;
-pub(crate) mod friends_extra;
-pub(crate) mod header;
-pub(crate) mod header_popovers;
-pub(crate) mod inbox;
-pub(crate) mod info_cards;
-mod interaction_modals;
-pub(crate) mod interactions;
-pub(crate) mod kit;
-mod leave_ask;
-pub(crate) mod link_dialogs;
-mod link_tip;
-mod markdown;
-pub(crate) mod media_menu;
-pub(crate) mod members;
-pub(crate) mod menu;
-mod message_cards;
-mod message_extras;
-pub(crate) mod message_keys;
-pub(crate) mod message_menu;
-mod message_quick;
-mod message_table;
-pub(crate) mod mfa;
-pub(crate) mod mobile;
-pub(crate) mod name_style;
-mod new_dm;
-mod new_thread;
-pub(crate) mod onboarding;
-mod panels;
-pub(crate) mod peek;
-pub(crate) mod person_dialog;
-pub(crate) mod picker;
-pub(crate) mod playback;
-mod poll;
-mod profile;
-pub(crate) mod profile_actions;
-pub(crate) mod profile_editor;
-pub(crate) mod profile_full;
-pub(crate) mod profile_kit;
-pub(crate) mod profile_look;
-pub(crate) mod profile_tabs;
-pub mod qr;
-pub(crate) mod rail;
-pub(crate) mod reaction_tip;
-pub(crate) mod reactions;
-mod requests;
-mod rich_text;
-pub(crate) mod search_filters;
-pub(crate) mod server_dialogs;
-pub(crate) mod server_settings;
-pub(crate) mod servers;
-pub(crate) mod settings;
-mod sheet;
-mod sidebar_top;
-pub(crate) mod signin;
-mod signin_compact;
-pub(crate) mod signin_matrix;
-pub(crate) mod status;
-pub(crate) mod switcher;
-pub(crate) mod threads;
-mod timeline;
-mod timeline_edges;
-pub(crate) mod times;
+#[cfg(not(feature = "plugins"))]
+use crate::fold_off::WindowPluginsFold;
+#[cfg(feature = "plugins")]
+use icebreak_rune_nav::plugins::fold::WindowPluginsFold;
+use icebreak_rune_plugins_ui::WindowPlugins;
+#[cfg(not(feature = "plugins"))]
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 mod title_bar;
-pub(crate) mod uploads;
-mod viewer;
-pub(crate) mod viewer_zoom;
-mod voice;
-mod voice_message;
 
-use icebreak_core::application::{DmScreen, Navigation};
+use icebreak_app_state::{DmScreen, Navigation};
+use icebreak_rune_calls::{playback, voice};
+use icebreak_rune_composer::{composer_tools, forward, new_thread, picker};
+use icebreak_rune_kit::{mobile, uploads};
+use icebreak_rune_nav::{account, browse, chrome::thread_list, discover, inbox, rail, switcher};
+use icebreak_rune_people::{chrome::active_now, friends, new_dm, person_dialog, profile};
+use icebreak_rune_server_admin::{
+    channel_settings, onboarding, server_dialogs, server_settings, servers,
+};
+use icebreak_rune_settings::{mfa, settings, signin};
+use icebreak_rune_timeline::{aside, conversation, interaction_modals, panels, viewer};
 use rune::{Cx, El, el, row};
 
-use crate::{plugins::look::Part, window::Window};
+use crate::window::Window;
+use icebreak_rune_plugins_ui::look::Part;
 
 /// The window: the page under the title bar, where there is one.
 pub fn view(w: &Window, cx: &mut Cx<Window>) -> El {
@@ -140,7 +68,7 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
     } else if let Some(screen) = dm_screen {
         let page = friends::view(w, screen);
         if screen == DmScreen::Friends {
-            chrome::active_now::beside(w, page, cx.window_size().0)
+            active_now::beside(w, page, cx.window_size().0)
         } else {
             page
         }
@@ -178,7 +106,7 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
     } else if state.aside.is_some() {
         workspace = workspace.child(aside::panel(w));
     } else if let Some(list) = state.thread_list() {
-        workspace = workspace.child(chrome::thread_list::panel(w, list));
+        workspace = workspace.child(thread_list::panel(w, list));
     } else if members {
         workspace = workspace.child(w.plugin_members());
     }
@@ -193,7 +121,7 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
         });
     let drop_card = uploads::drop_overlay(w);
     let video_full = playback::fullscreen_overlay(w);
-    let area_overlays = w.areas_overlays();
+    let area_overlays = crate::area::overlays(w);
     let has_overlay = drop_card.is_some()
         || video_full.is_some()
         || !area_overlays.is_empty()

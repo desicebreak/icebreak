@@ -167,7 +167,7 @@ store's `lock.toml` is what remembers that the person turned it on.
 
 A manifest's `settings` array declares a plugin's settings, which its page
 draws as a form.
-[`plugins/settings.rs`](../../crates/icebreak-plugins/src/settings.rs)
+[`plugins/settings.rs`](../../crates/icebreak-plugins-ui/src/settings/mod.rs)
 checks it as the manifest is read, into a `Schema`: a setting that can't be
 used refuses the whole manifest, with the reason, as
 `setting "mode": option "x" is there twice`. The plugin's page and its own
@@ -289,7 +289,7 @@ restarts, and nothing is kept for an instance that isn't running: the next one
 reads the values with `settings.get`, which answers what the person set.
 Uninstalling with *delete its data* removes the file with the plugin's storage.
 
-In the [window](../../crates/icebreak-rune/src/view/settings/plugins/detail.rs),
+In the [window](../../crates/icebreak-rune-settings/src/settings/plugins/detail.rs),
 a plugin's form draws its settings and widget settings. A list, a pick and a
 heading show *Managed via plugin* in place of a field. A
 refused value stays in the field with the reason below it, and the plugin keeps
@@ -356,7 +356,7 @@ now against its cap and the most it held at once. The tab and the page are read
 again each second while they show.
 
 The numbers are the helper's
-([`usage.rs`](../../crates/icebreak-plugins/src/usage.rs) keeps them in the
+([`usage.rs`](../../crates/icebreak-plugins-store/src/usage.rs) keeps them in the
 parent). It reads the worker thread's own clock around every call into a plugin
 (`CLOCK_THREAD_CPUTIME_ID` on Linux, the wall clock elsewhere) and counts the
 call, which is two clock reads and an add. Memory is reported directly from
@@ -389,7 +389,7 @@ plugin that sends to a channel it's off in still sends, as the person allowed.
 
 The choice is kept in `plugins/scopes.json` beside the lock file, one entry
 per plugin that isn't everywhere
-([`scopes.rs`](../../crates/icebreak-plugins/src/scopes.rs)): `only` says what
+([`scopes.rs`](../../crates/icebreak-plugins-store/src/scopes.rs)): `only` says what
 happens in a place the lists don't name, and the lists are the exceptions, so a
 server joined later follows `only`. Switching *Servers you join later* keeps
 every listed place as it is. A file this build can't read is left alone and
@@ -402,12 +402,12 @@ plugins off differ, when the window's plugin changes are built again.
 
 Every Discord request Icebreak makes for a plugin (a call it made, and what that
 call starts) is counted against the plugin
-([`rates.rs`](../../crates/icebreak-plugins/src/rates.rs)): the bridge marks the
+([`rates.rs`](../../crates/icebreak-plugins-store/src/rates.rs)): the bridge marks the
 command (`DiscordCommand::ForPlugin`), and the Discord client carries it out
 with a copy of the account's API that shares its login and its limits and tells
 the plugin how each request met them: how long Icebreak held it to stay inside a
 limit, what Discord said is left of the route's bucket, and whether Discord
-refused it as too many (`icebreak_discord::limits::RateNote`).
+refused it as too many (`icebreak_discord_proto::limits::RateNote`).
 
 When a route of a plugin's has a fifth of its bucket left or less, runs out,
 has a request held, or is refused, a strip over the conversation says so, as
@@ -456,7 +456,7 @@ shows, under *Devtools*:
   `pending`, and what Icebreak handed it (events, clicks, decorations, hooks)
   with their size, the newest first.
 
-[`devtools.rs`](../../crates/icebreak-plugins/src/devtools.rs) keeps them: the
+[`devtools.rs`](../../crates/icebreak-plugins-store/src/devtools.rs) keeps them: the
 last 200 records a plugin, from the bridge as a call arrives and is answered and
 as a request is written to the helper. Nothing is recorded while the devtools are
 off, which costs one atomic load per call, and turning them off forgets
@@ -468,9 +468,9 @@ clock elsewhere) and reports each plugin's total at most once a second
 
 ## Where it lives
 
-`crates/icebreak-plugins/src/page.rs` holds what the page shows, `View`,
+`crates/icebreak-plugins-ui/src/page.rs` holds what the page shows, `View`,
 what it asks for, `Request`, and the plain words for capabilities, statuses
-and fetch errors. `crates/icebreak-rune/src/view/settings/plugins/` draws the
+and fetch errors. `crates/icebreak-rune-settings/src/settings/plugins/` draws the
 page from a `View` and turns the page's buttons into requests, which the
 window sends to the application (`Client::plugins_page_request`); the window
 keeps a fresh `View` whenever one moves, which redraws the page if it's open.
@@ -478,7 +478,7 @@ keeps a fresh `View` whenever one moves, which redraws the page if it's open.
 The `View` itself is built in `crates/icebreak-plugins/src/view.rs` from the
 registry, the store's lock file and the grant file: a copy, taken when the page
 draws, so a page that is closed holds nothing and holds no lock while it is
-open. `crates/icebreak-core/src/application/plugins/page.rs` answers the page's requests: each request
+open. `crates/icebreak-app-plugins/src/page/mod.rs` answers the page's requests: each request
 is an `application::Action`, `Effect::Plugin` carries a status back to it, and
 `Effect::Plugin(Effect::Page)` redraws it once the runtime has applied a change.
 

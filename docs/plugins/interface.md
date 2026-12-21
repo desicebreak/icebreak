@@ -53,7 +53,7 @@ hidden and replaced parts, relabelled and moved menu rows, sizes) are read,
 checked and kept by the core, and the window doesn't apply them yet; the
 sections below describe them as the core takes them.
 
-[`crates/icebreak-plugins/src/lib.rs`](../../crates/icebreak-plugins/src/lib.rs)
+[`crates/icebreak-plugins-ui/src/lib.rs`](../../crates/icebreak-plugins-ui/src/lib.rs)
 reads a manifest, `icebreak-plugin.toml`. It's strict TOML, and must name
 `"api": 1`, a reverse-DNS `id` and a `name` of up to 48 characters, on one
 line, with no character that hides or turns text around, and not spelling
@@ -87,7 +87,7 @@ without it only changes what its manifest names. Its own settings, the
 }
 ```
 
-[`plugins/ui.rs`](../../crates/icebreak-plugins/src/ui.rs) checks each
+[`plugins/ui.rs`](../../crates/icebreak-plugins-ui/src/ui/mod.rs) checks each
 change with `check`, which keeps what applies and says why it refused the
 rest, in words a plugin's page can show:
 
@@ -96,9 +96,9 @@ rest, in words a plugin's page can show:
   `header_buttons` need no capability.
 - **Rail items and header buttons** are the plugin's own: a `label` of 1 to 64
   characters and an `action`, drawn at the foot of the server rail
-  ([`rail/mod.rs`](../../crates/icebreak-rune/src/view/rail/mod.rs)) once the window
+  ([`rail/mod.rs`](../../crates/icebreak-rune-nav/src/rail/mod.rs)) once the window
   draws them, and at the end of the conversation's header
-  ([`header.rs`](../../crates/icebreak-rune/src/view/header.rs)). Choosing one is a
+  ([`header.rs`](../../crates/icebreak-rune-timeline/src/header.rs)). Choosing one is a
   menu row's path exactly: the action goes to the runtime as `Input::Menu`,
   with the open conversation as its target.
 - **Menu rows** are named by `target` and the row's id. `target` is a closed
@@ -144,7 +144,7 @@ rest, in words a plugin's page can show:
   is skipped with *this part no longer exists*; one naming something no
   plugin can touch, such as `composer.send` or anything under `call.`, is
   refused as such.
-- **Colours** are the token names of `COLOURS` in `crates/icebreak-plugins/src/ui.rs`.
+- **Colours** are the token names of `COLOURS` in `crates/icebreak-plugins-ui/src/ui/mod.rs`.
   `danger`, `danger-hover` and `on-danger` can't be set, and a text colour
   must be opaque. Readability depends on the theme, so it's checked when
   the colours are laid over one; see [Colours](#colours).
@@ -166,7 +166,7 @@ other changes. Nothing stores those choices yet; `grants.toml` will.
 
 A setting point is a behaviour of Icebreak a manifest switches by name, in
 `tweaks`, with no code: `{ "tweaks": { "messages.attachments.mosaic": false } }`.
-[`tweaks.rs`](../../crates/icebreak-plugins/src/tweaks.rs) is their registry: the
+[`tweaks.rs`](../../crates/icebreak-plugins-ui/src/tweaks.rs) is their registry: the
 `points!` list in it declares each point once, as a field of `Tweaks` with
 its type (`bool`, or a whole number in a range), its default and a doc
 line, and the point's name. Code reads the field where the behaviour
@@ -188,13 +188,13 @@ unknown.
 
 ## In the window
 
-[`state.rs`](../../crates/icebreak-core/src/plugins/state.rs) holds a session's
+[`state.rs`](../../crates/icebreak-app-state/src/plugins/state.rs) holds a session's
 plugins as `Option<Box<PluginState>>`: `None` without any, so no model, timer
 or thread exists for them. The window reads what they want through the
 application, and a change applies where Icebreak already builds that part:
 
 - **Menus.** A menu is built in
-  [`view/menu/`](../../crates/icebreak-rune/src/view/menu) as rows, then the
+  [`view/menu/`](../../crates/icebreak-rune-people/src/menu) as rows, then the
   manifests' edits hide, relabel and move the rows they name. A row is found by `row_name`, which names only the rows in
   `EDITABLE_ROWS`, so a danger row, a call row or a friend row is never
   touched; a relabelled row says *Renamed by the Name plugin* under its label,
@@ -216,12 +216,12 @@ application, and a change applies where Icebreak already builds that part:
 - **Choosing a plugin's row.** `choose` checks for the `plugin/` prefix
   before anything else and sends `Action::PluginInput(Input::Menu)`, carrying
   the row's target and its action. No `Effect` carries it back: `plugin_input`
-  in [`application.rs`](../../crates/icebreak-core/src/application.rs) hands it
+  in [`dispatch/actions/overlays.rs`](../../crates/icebreak-core/src/application/dispatch/actions/overlays.rs) hands it
   to `PluginState::deliver`, which sends `Request::Input` down the pipe, and
-  the helper activates the plugin if it was evicted, then calls `yf_input`
+  the helper activates the plugin if it was evicted, then calls `ib_input`
   with it ([the ABI](abi.md)). Nothing answers, so nothing waits on it: a
   plugin that wants to be seen draws again or calls a host method.
-- **Parts.** [`ui.rs`](../../crates/icebreak-plugins/src/ui.rs) names the parts
+- **Parts.** [`ui.rs`](../../crates/icebreak-plugins-ui/src/ui/mod.rs) names the parts
   that can be hidden, and each is drawn behind a test of
   `plugins_ui::hides`: the server banner over the channel list (the header is
   then as tall as without one), who's typing, and the hover bar's Reply, Add
@@ -430,7 +430,7 @@ through a link out of it (`plugin_slots::read_picture`). A picture from the web
 is not fetched by the window: its cell keeps its room and shows its `text`.
 
 **What the window keeps.** A drawing's local state
-([`tree.rs`](../../crates/icebreak-rune/src/plugins/tree.rs))
+([`tree.rs`](../../crates/icebreak-rune-plugins-ui/src/tree.rs))
 is what the window holds of it between the plugin's draws, by plugin and slot:
 what was typed into a field, a text area's editor, which tab shows, whether a
 section is open and whether a drop-down is. A field shows what was typed at
@@ -469,7 +469,7 @@ activation:
 ```
 
 When a row comes on screen, the parent asks the plugin for that row with
-`yf_decorate`, naming its author by id (`author`, the person id every other
+`ib_decorate`, naming its author by id (`author`, the person id every other
 surface sends) and by the name the row shows (`author_name`), with its text as
 the row shows it (`body`) and as Discord holds it (`body_raw`), with the row
 above it (`previous_message`, `previous_author`, empty for the first row kept or
@@ -562,7 +562,7 @@ and needs `people.read`:
   "permissions": { "capabilities": ["people.read"] } }
 ```
 
-The parent asks with `yf_identity` **once per (person, server)** and not once
+The parent asks with `ib_identity` **once per (person, server)** and not once
 per message, because a channel shows one author twenty times and a member list
 shows a hundred people. What comes back is a description of a person: a display
 name, a name colour, an avatar, a banner, a decoration, a pronouns line,
@@ -571,7 +571,7 @@ optional. The fields and their caps are in
 [`abi.md`](abi.md#the-payloads); a field Icebreak won't draw is dropped and the
 rest of the answer still applies.
 
-[`plugins/identity.rs`](../../crates/icebreak-core/src/plugins/identity.rs)
+[`plugins/identity.rs`](../../crates/icebreak-app-state/src/plugins/identity.rs)
 keeps the answers, and is the whole cost of the feature when nothing is drawn
 from it:
 
@@ -603,7 +603,7 @@ from it:
 - **The timeline**: each message's author line and avatar (name, colour, avatar,
   decoration) and the people it mentions (a mention says `@` and the plugin's
   name in the plugin's colour), from
-  [`plugins/dress.rs`](../../crates/icebreak-core/src/plugins/dress.rs), which
+  [`plugins/dress.rs`](../../crates/icebreak-app-state/src/plugins/dress.rs), which
   copies only the rows a plugin changed.
 - **The member list's rows**, the **voice list** and the **typing strip**: the
   same name, colour, avatar and decoration.
@@ -642,10 +642,10 @@ beside a name in a list it already shows.
 { "activation": { "on": ["member.decorate"] } }
 ```
 
-The parent asks with `yf_member_decorate` for the rows the list is showing as it
+The parent asks with `ib_member_decorate` for the rows the list is showing as it
 scrolls, one person at a time, and what comes back is a few characters and a
 tone — a mark rather than a tree, with the author badge's `look` and `icon`
-(an icon alone needs no text). [`plugins/slots.rs`](../../crates/icebreak-plugins/src/slots.rs)
+(an icon alone needs no text). [`plugins/slots.rs`](../../crates/icebreak-plugins-ui/src/slots/mod.rs)
 keeps them under `BADGES`: at most 640 people, 3 badges a person and 16
 characters a badge, so a name stays a name. A badge may carry a `tooltip`
 (its words on hover, before the plugin's name) and `also`, up to five more
@@ -664,7 +664,7 @@ no longer hold.
 
 A plugin marks a place Icebreak lists with `ui.mark_place`, pushed rather than
 asked for, so a rail nobody marks pays one test while it draws
-([`places.rs`](../../crates/icebreak-plugins/src/places.rs)):
+([`places.rs`](../../crates/icebreak-plugins-ui/src/places.rs)):
 
 ```json
 { "place": "server", "id": "1", "badges": [{ "text": "3", "tone": "accent" }],
@@ -809,7 +809,7 @@ A plugin's marks are its own, as its slots are: they stay while it is evicted
 for being idle, go when it is turned off, and don't show where it is turned
 off ([where it runs](settings.md)). The window keeps at most 4,096 marks from
 all plugins together; past that a new one waits until one goes.
-[`slots.rs`](../../crates/icebreak-plugins/src/slots.rs) keeps them by room,
+[`slots.rs`](../../crates/icebreak-plugins-ui/src/slots/mod.rs) keeps them by room,
 and the sidebar reads them as it draws a row.
 
 ## Keeping a deleted row, and hiding one
@@ -818,19 +818,19 @@ A plugin that declares `messages.retain` keeps a deleted row on screen. When a
 backend's timeline no longer holds a message the timeline had, the parent keeps
 the row it had, in place, flagged `deleted`, with its text and without its
 reactions or its actions
-([`plugins/retention.rs`](../../crates/icebreak-core/src/plugins/retention.rs)).
+([`plugins/retention.rs`](../../crates/icebreak-app-state/src/plugins/retention.rs)).
 The merge is one pass over the messages already in memory, and nothing at all
 while no plugin declares the capability. A plugin stores what a message said from
 the `message_delete` event it is already sent, and draws it as a decoration.
 
-A plugin that declares `messages.filter` may answer a `yf_decorate` question with
+A plugin that declares `messages.filter` may answer a `ib_decorate` question with
 `hide` or `hide_media`, which keeps the row, or its pictures and files, out of
 view. `Slots::hidden(message)` says what is hidden for one message across every
 plugin that asked: a row any of them hides is hidden.
 
 **Which surfaces draw it.** The kept row is drawn by the timeline like any other,
 with the `deleted` flag the row already had. What a plugin hides is kept in
-[`plugins/slots.rs`](../../crates/icebreak-plugins/src/slots.rs) and consumed
+[`plugins/slots.rs`](../../crates/icebreak-plugins-ui/src/slots/mod.rs) and consumed
 where the channel's timeline is built. A hidden row is filtered out of every
 message whose `hidden(message).row` is set, for the list the window shows and
 for the one it compares against, so a hidden row takes its place away rather
@@ -850,14 +850,14 @@ A plugin that colours code blocks declares `code` in its activation, and needs
   "permissions": { "capabilities": ["messages.read"] } }
 ```
 
-The parent asks with `yf_code_block` for **one block at a time**, named by the
+The parent asks with `ib_code_block` for **one block at a time**, named by the
 hash of its content and language, and only for the blocks of the messages on
 screen. That is what "on-screen blocks only" means here: the same action that
 reports the visible rows is the one that reads their markdown for fences
 (`code_block::fences`), and a block whose answer is already kept is never asked
 about again.
 
-[`plugins/code_block.rs`](../../crates/icebreak-plugins/src/code_block.rs)
+[`plugins/code_block.rs`](../../crates/icebreak-plugins-store/src/code_block.rs)
 keeps the answers:
 
 - **Keyed by the content hash**, language included, so a block never goes stale
@@ -1104,7 +1104,7 @@ button staying.
 
 ## Slots
 
-[`plugins/slots.rs`](../../crates/icebreak-plugins/src/slots.rs) keeps what
+[`plugins/slots.rs`](../../crates/icebreak-plugins-ui/src/slots/mod.rs) keeps what
 plugins draw, in `AppState::plugins`, which is `None` with no plugin enabled.
 The plugin runtime changes it by sending `Event::PluginSlot` with an `Output`:
 `SetSlot` and `ClearSlot` for a slot, and `Decorate` for what a plugin draws
@@ -1243,17 +1243,17 @@ at all: the thread's rows are built from their own timeline, which nothing asks
 the runtime about.
 
 Settings → Plugins is
-[`view/settings/plugins/`](../../crates/icebreak-rune/src/view/settings/plugins): the
+[`view/settings/plugins/`](../../crates/icebreak-rune-settings/src/settings/plugins): the
 helper's state, a row per installed plugin and the switch that runs it, from
 `Application::plugins_page` and back as a `page::Request`. The window draws
 a plugin's settings form and page and its slots
-([`plugins/slots.rs`](../../crates/icebreak-rune/src/plugins/slots.rs), drawn
-with [`plugins/tree.rs`](../../crates/icebreak-rune/src/plugins/tree.rs)); its
+([`plugins/slots.rs`](../../crates/icebreak-rune-plugins-ui/src/slots.rs), drawn
+with [`plugins/tree.rs`](../../crates/icebreak-rune-plugins-ui/src/tree.rs)); its
 rail items, header buttons and menu rows aren't drawn yet. The
 colours it gives code blocks are drawn in its tones (above). The core keeps what
 they all draw in
-[`slots.rs`](../../crates/icebreak-plugins/src/slots.rs) and
-[`ui.rs`](../../crates/icebreak-plugins/src/ui.rs).
+[`slots.rs`](../../crates/icebreak-plugins-ui/src/slots/mod.rs) and
+[`ui.rs`](../../crates/icebreak-plugins-ui/src/ui/mod.rs).
 
 **Pictures that are buttons, frames and pixel art.** An `image` or a `tile`
 takes `crop: [x, y, width, height]`, the part of its picture shown in the
@@ -1290,7 +1290,7 @@ a colour; nothing for a button) and its subject: the message a widget is drawn
 on or a message menu's row is about, the person of a person menu or a profile,
 the call's channel for a voice panel or call button, or the open conversation. Closing a notice, a toast or a dialog sends
 `Input::Dismissed`, which takes it away at once and then reaches the plugin.
-Both go to `yf_input` the way a menu row's choice does, and neither comes back.
+Both go to `ib_input` the way a menu row's choice does, and neither comes back.
 
 ## The overlay
 
@@ -1307,7 +1307,7 @@ asked for, up to 60.
       "width": 32, "height": 32 } ] }
 ```
 
-Each frame comes to `yf_input` as `{ "kind": "overlay_frame", "at_ms": …,
+Each frame comes to `ib_input` as `{ "kind": "overlay_frame", "at_ms": …,
 "pointer": [x, y], "width": …, "height": … }`, the pointer left out while it is
 outside the window, and the plugin answers it with its next `overlay.set`. A
 frame isn't sent while the one before is unanswered (for a second at most), so

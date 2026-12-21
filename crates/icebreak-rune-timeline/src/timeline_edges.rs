@@ -1,0 +1,465 @@
+//! What the timeline shows around its messages: the unread banner over
+//! them, the history's edge above (Discord's welcome at a channel's start,
+//! where a conversation starts, or Earlier messages), Newer messages under
+//! a window of older ones, the NEW marker over the first unread message,
+//! and an empty conversation's opening.
+
+use icebreak_app_state::{Action, AppState, PersonAsk, Relation};
+use icebreak_model::{chat::ChatMessage, network::Network};
+#[cfg(not(feature = "plugins"))]
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
+use icebreak_text::i18n::{self, tr};
+use rune::{El, col, el, row, text};
+
+use icebreak_rune_kit::widgets::{Kind, initials, small_button};
+use icebreak_rune_kit::{look::type_, window::Window};
+use icebreak_rune_plugins_ui::look::Part;
+
+/// What the unread banner says: how many new messages (more when the window
+/// is older ones), since when.
+fn unread_label(unread: &[std::sync::Arc<ChatMessage>], more: bool) -> String {
+    let count = unread.iter().filter(|message| !message.own).count();
+    let count = if more {
+        format!("{count}+")
+    } else {
+        count.to_string()
+    };
+    let new = if count == "1" {
+        i18n::fill(tr("{} new message"), &[&count])
+    } else {
+        i18n::fill(tr("{} new messages"), &[&count])
+    };
+    let Some(first) = unread.first().filter(|first| first.time.contains(':')) else {
+        return new;
+    };
+    let on = icebreak_text::clock::day(first.timestamp);
+    if on.is_empty() || on == icebreak_text::clock::day(icebreak_text::clock::now_ms() / 1000) {
+        i18n::fill(tr("{0} since {1}"), &[&new, &first.time])
+    } else {
+        i18n::fill(tr("{0} since {1} on {2}"), &[&new, &first.time, &on])
+    }
+}
+
+/// Until the newest message is read, Discord's banner across the top: how
+/// much is new and since when, which jumps to the first on a click, and Mark
+/// as read at its right end.
+pub fn unread_bar(w: &Window) -> Option<El> {
+    let look = &w.look;
+    let state = w.client.state();
+    if state.caught_up {
+        return None;
+    }
+    let first = state.first_unread.as_deref()?;
+    let label = match state
+        .messages
+        .iter()
+        .position(|message| message.item == first)
+    {
+        Some(index) => unread_label(&state.messages[index..], state.detached),
+        // The divider is above what's loaded.
+        None => unread_label(&state.messages, true),
+    };
+    Some(
+        row()
+            .key("timeline/unread")
+            .w_full()
+            .h(34.0)
+            .fill(look.accent)
+            .items_center()
+            .child(
+                row()
+                    .key("timeline/unread/jump")
+                    .role("button")
+                    .label(&label)
+                    .focusable(true)
+                    .grow(1.0)
+                    .h(34.0)
+                    .pl(21.0)
+                    .items_center()
+                    .child(text(label).font(type_::NAME).color(look.on_accent))
+                    .on_press(|w: &mut Window| w.dispatch(Action::JumpToUnread)),
+            )
+            .child(
+                row()
+                    .key("timeline/unread/mark")
+                    .role("button")
+                    .label(tr("Mark as read"))
+                    .focusable(true)
+                    .h(34.0)
+                    .px(16.0)
+                    .items_center()
+                    .child(
+                        text(tr("Mark as read"))
+                            .font(type_::NAME)
+                            .color(look.on_accent),
+                    )
+                    .on_press(|w: &mut Window| {
+                        if let Some(room) = w.client.state().selected.clone() {
+                            w.dispatch(Action::MarkRead(room));
+                        }
+                    }),
+            ),
+    )
+}
+
+/// The NEW marker over the first unread message: a red line across the
+/// row, ending in a red tag.
+pub fn new_marker(w: &Window) -> El {
+    let look = &w.look;
+    row()
+        .key("timeline/new")
+        .w_full()
+        .px(16.0)
+        .pt(8.0)
+        .items_center()
+        .child(el().grow(1.0).h(1.0).fill(look.danger))
+        .child(
+            el().px(4.0)
+                .h(13.0)
+                .radius(3.0)
+                .fill(look.danger)
+                .center()
+                .child(text(tr("NEW")).font(type_::SMALL).color(look.on_danger)),
+        )
+}
+
+/// Earlier messages, or with `newer` Newer messages, as a pill that loads
+/// them: loading, or failed and offering a retry.
+fn edge_button(w: &Window, key: &str, newer: bool, loading: bool, failed: bool) -> El {
+    let look = &w.look;
+    let words = if loading {
+        if newer {
+            tr("Loading newer messages...")
+        } else {
+            tr("Loading earlier messages...")
+        }
+    } else if failed {
+        if newer {
+            tr("Couldn't load newer messages. Retry")
+        } else {
+            tr("Couldn't load earlier messages. Retry")
+        }
+    } else if newer {
+        tr("Newer messages")
+    } else {
+        tr("Earlier messages")
+    };
+    let enabled = !loading && !w.client.state().preview;
+    let ink = if failed { look.danger } else { look.secondary };
+    let mut pill = row()
+        .key(key)
+        .role("button")
+        .label(words)
+        .h(32.0)
+        .px(14.0)
+        .center()
+        .radius(16.0)
+        .fill(look.raised)
+        .child(text(words).font(type_::ROW).color(ink));
+    if enabled {
+        pill = pill
+            .focusable(true)
+            .hover(look.active)
+            .on_press(move |w: &mut Window| {
+                w.dispatch(if newer {
+                    Action::Later
+                } else {
+                    Action::Earlier
+                });
+            });
+    }
+    row().w_full().justify_center().py(8.0).child(pill)
+}
+
+/// The history's edge above the first message: Discord's welcome at a
+/// server channel's start, a line where another conversation starts, else
+/// the Earlier messages button.
+pub fn history_edge(w: &Window) -> El {
+    let state = w.client.state();
+    if !state.history_start {
+        return edge_button(
+            w,
+            "timeline/earlier",
+            false,
+            state.loading_history,
+            state.history_failed,
+        );
+    }
+    let look = &w.look;
+    let room = state.selected_room();
+    let name = room.map(|room| room.name.clone()).unwrap_or_default();
+    if let Some(welcome) = welcome(w, &name) {
+        return welcome;
+    }
+    let words = if room.is_some_and(|room| room.direct) {
+        i18n::fill(
+            tr("This is the beginning of your messages with {}."),
+            &[&name],
+        )
+    } else if room.is_some_and(|room| room.parent.is_some()) {
+        i18n::fill(tr("This is the start of the {} thread."), &[&name])
+    } else {
+        i18n::fill(tr("This is the start of #{}."), &[&name])
+    };
+    row()
+        .w_full()
+        .justify_center()
+        .py(8.0)
+        .child(text(words).font(type_::ROW).color(look.muted))
+}
+
+/// Newer messages under a window of older ones.
+pub fn newer_edge(w: &Window) -> Option<El> {
+    let state = w.client.state();
+    (state.detached).then(|| {
+        edge_button(
+            w,
+            "timeline/newer",
+            true,
+            state.loading_later,
+            state.later_failed,
+        )
+    })
+}
+
+/// Discord's welcome at the start of a server channel's history, and a
+/// one-to-one DM's opening with the other person.
+fn welcome(w: &Window, name: &str) -> Option<El> {
+    if w.plugin_hides(Part::TimelineIntro) {
+        return None;
+    }
+    let look = &w.look;
+    let state = w.client.state();
+    let room = state.selected_room()?;
+    if room.network != Network::Discord {
+        return None;
+    }
+    if room.direct && room.person.is_some() && room.capabilities.dm_calls {
+        return Some(direct_welcome(w, name));
+    }
+    if room.direct || room.voice || room.parent.is_some() {
+        return None;
+    }
+    let icebreak_app_state::Navigation::Server(id) = &state.navigation else {
+        return None;
+    };
+    let server = state.servers.iter().find(|server| &server.id == id);
+    let first = server.is_some_and(|server| {
+        server
+            .channels
+            .iter()
+            .filter_map(|channel| state.rooms.iter().find(|room| &room.id == channel))
+            .find(|room| !room.voice && room.parent.is_none() && !room.forum)
+            .is_some_and(|first| first.id == room.id)
+    });
+    let mut block = col()
+        .key("timeline/welcome")
+        .w_full()
+        .items_center()
+        .px(16.0)
+        .pt(32.0)
+        .pb(12.0)
+        .gap(6.0);
+    match server {
+        Some(server) if first => {
+            block = block
+                .child(text(tr("Welcome to")).font(type_::HERO).color(look.text))
+                .child(text(server.name.clone()).font(type_::HERO).color(look.text))
+                .child(
+                    text(tr("This is the beginning of this server."))
+                        .font(type_::ROW)
+                        .color(look.secondary),
+                );
+        }
+        _ => {
+            block = block
+                .child(
+                    el().size(68.0, 68.0)
+                        .radius(34.0)
+                        .fill(look.field)
+                        .center()
+                        .child(text("#").font(type_::HERO).color(look.text)),
+                )
+                .child(
+                    text(i18n::fill(tr("Welcome to #{}!"), &[&name]))
+                        .font(type_::HERO)
+                        .color(look.text),
+                )
+                .child(
+                    text(i18n::fill(
+                        tr("This is the start of the #{} channel."),
+                        &[&name],
+                    ))
+                    .font(type_::ROW)
+                    .color(look.secondary),
+                );
+        }
+    }
+    Some(block)
+}
+
+/// A one-to-one DM's opening, as Discord's: the other person's avatar and
+/// name, what this is, and what to do about them: Add Friend, Accept or
+/// Ignore their request, Remove Friend, Block, or Unblock.
+fn direct_welcome(w: &Window, name: &str) -> El {
+    let look = &w.look;
+    let state = w.client.state();
+    let room = state.selected_room();
+    let face = w
+        .icon(room.and_then(|room| room.avatar.as_deref()), 80.0, 40.0)
+        .unwrap_or_else(|| initials(look, name, 80.0));
+    let mut block = col()
+        .key("timeline/welcome")
+        .w_full()
+        .px(16.0)
+        .pt(16.0)
+        .pb(12.0)
+        .gap(8.0)
+        .child(face)
+        .child(text(name.to_owned()).font(type_::HERO).color(look.text))
+        .child(
+            text(i18n::fill(
+                tr("This is the beginning of your messages with {}."),
+                &[&name],
+            ))
+            .font(type_::ROW)
+            .color(look.secondary)
+            .wrap(),
+        );
+    if let Some(person) = room.and_then(|room| room.person.clone()) {
+        block = block.child(relation_buttons(w, state, &person));
+    }
+    block
+}
+
+fn relation_buttons(w: &Window, state: &AppState, person: &str) -> El {
+    let look = &w.look;
+    let user = || person.to_owned();
+    let mut actions = row().gap(8.0).items_center();
+    let ask = |ask: PersonAsk| {
+        let user = user();
+        move |w: &mut Window| {
+            w.dispatch(Action::AskPerson {
+                user: user.clone(),
+                ask,
+                location: "ContextMenu",
+            });
+        }
+    };
+    if state.is_blocked(person) {
+        let user = user();
+        return actions.child(small_button(
+            look,
+            "welcome/unblock",
+            tr("Unblock"),
+            Kind::Plain,
+            move |w| {
+                w.dispatch(Action::ChangeRelationship {
+                    user: user.clone(),
+                    change: icebreak_protocol::chat::RelationshipChange::Unblock,
+                    location: "ContextMenu",
+                });
+            },
+        ));
+    }
+    match state.relation(person) {
+        Relation::Stranger => {
+            let user = user();
+            actions = actions.child(small_button(
+                look,
+                "welcome/add-friend",
+                tr("Add Friend"),
+                Kind::Primary,
+                move |w| w.dispatch(Action::Befriend(user.clone())),
+            ));
+        }
+        Relation::Incoming => {
+            let (accept, ignore) = (user(), user());
+            actions = actions
+                .child(small_button(
+                    look,
+                    "welcome/accept",
+                    tr("Accept Request"),
+                    Kind::Primary,
+                    move |w| w.dispatch(Action::Befriend(accept.clone())),
+                ))
+                .child(small_button(
+                    look,
+                    "welcome/ignore",
+                    tr("Ignore Request"),
+                    Kind::Plain,
+                    move |w| w.dispatch(Action::RemoveFriendRequest(ignore.clone())),
+                ));
+        }
+        Relation::Outgoing => {
+            actions = actions.child(
+                text(tr("Friend Request Sent"))
+                    .font(type_::SMALL)
+                    .color(look.muted),
+            );
+        }
+        Relation::Friend => {
+            actions = actions.child(small_button(
+                look,
+                "welcome/remove-friend",
+                tr("Remove Friend"),
+                Kind::Plain,
+                ask(PersonAsk::Unfriend),
+            ));
+        }
+        Relation::Bot | Relation::Me => {}
+    }
+    actions.child(small_button(
+        look,
+        "welcome/block",
+        tr("Block"),
+        Kind::Plain,
+        ask(PersonAsk::Block),
+    ))
+}
+
+/// An empty conversation's opening; while it loads, its title.
+pub fn conversation_start(w: &Window) -> El {
+    let look = &w.look;
+    let state = w.client.state();
+    let room = state.selected_room();
+    let name = room.map(|room| room.name.clone()).unwrap_or_default();
+    let direct = room.is_some_and(|room| room.direct);
+    let thread = room.is_some_and(|room| room.parent.is_some());
+    let ready = state.room_ready;
+    let title = if !ready {
+        tr("Loading conversation...").to_owned()
+    } else if direct || thread {
+        name.clone()
+    } else {
+        i18n::fill(tr("Welcome to #{}"), &[&name])
+    };
+    let mut start = col()
+        .key("timeline/start")
+        .w_full()
+        .padding(24.0)
+        .gap(8.0)
+        .child(text(title).font(type_::HERO).color(look.text));
+    if ready {
+        let words = if direct {
+            i18n::fill(
+                tr("This is the beginning of your messages with {}."),
+                &[&name],
+            )
+        } else if thread {
+            i18n::fill(
+                tr("This is the start of the {} thread. No messages here yet."),
+                &[&name],
+            )
+        } else {
+            i18n::fill(
+                tr("This is the start of #{}. No messages here yet."),
+                &[&name],
+            )
+        };
+        start = start.child(text(words).font(type_::BODY).color(look.secondary).wrap());
+    }
+    start
+}

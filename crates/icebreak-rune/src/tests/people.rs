@@ -2,10 +2,8 @@
 
 use std::sync::Arc;
 
-use icebreak_core::{
-    application::{Action, DmScreen, Navigation},
-    chat::{Blocked, Friend, FriendRequest, MemberRows, Presence},
-};
+use icebreak_app_state::{Action, DmScreen, Navigation};
+use icebreak_model::chat::{Blocked, Friend, FriendRequest, MemberRows, Presence};
 
 use super::{press, preview};
 
@@ -233,8 +231,7 @@ fn profile_block_requires_confirmation_before_acting() {
 #[test]
 fn add_friend_is_a_dialog_off_the_friends_list_and_escape_closes_it() {
     let mut runtime = preview();
-    runtime.state.client.app.state.add_friend =
-        Some(icebreak_core::application::AddFriend::default());
+    runtime.state.client.app.state.add_friend = Some(icebreak_app_state::AddFriend::default());
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);
     // The preview opens on a server: the form comes as a dialog.

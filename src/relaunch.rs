@@ -18,7 +18,7 @@ pub fn relaunch_program(program: &std::path::Path, arguments: &[String]) -> Resu
     let mut command = std::process::Command::new(program);
     command.args(arguments);
     #[cfg(feature = "plugins")]
-    if icebreak_core::plugins::safe_mode() {
+    if icebreak_app_state::plugins::safe_mode() {
         command.arg(crate::NO_PLUGINS);
     }
     #[cfg(unix)]

@@ -1,9 +1,10 @@
 //! Headless tests for a tile popped out of the stage, the corner and the
 //! sidebar's voice card.
 
+use icebreak_rune_calls::call::popout_window::WindowCallPopoutWindow;
 use std::sync::Arc;
 
-use icebreak_core::application::Action;
+use icebreak_app_state::Action;
 use rune::Runtime;
 
 use super::{press, preview};
@@ -19,7 +20,7 @@ fn in_call() -> Runtime<Window> {
             .iter_mut()
             .find(|r| r.voice)
             .expect("preview has a voice channel");
-        Arc::make_mut(room).network = icebreak_core::network::Network::Discord;
+        Arc::make_mut(room).network = icebreak_model::network::Network::Discord;
         room.id.clone()
     };
     runtime.state.dispatch(Action::Open(room));
@@ -58,6 +59,6 @@ fn a_tile_pops_out_into_a_window_of_its_own_and_returns() {
 fn the_corner_picks_the_stream_or_camera_and_settles_widths() {
     let runtime = in_call();
     // Nothing is shared or filmed in the preview's call.
-    assert!(crate::view::call::corner::pip(&runtime.state).is_none());
+    assert!(icebreak_rune_calls::call::corner::pip(&runtime.state).is_none());
     assert!(runtime.find("voice/corner").is_none());
 }

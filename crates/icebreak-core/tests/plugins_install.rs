@@ -9,10 +9,10 @@ mod plugin_support;
 use plugin_support::{fixture, helper};
 use std::path::Path;
 
-use icebreak_core::plugins::installing;
-use icebreak_core::plugins::registry::Registry;
-use icebreak_core::plugins::store::Store;
 use icebreak_plugin_api::PluginId;
+use icebreak_plugins_store::installing;
+use icebreak_plugins_store::registry::Registry;
+use icebreak_plugins_store::store::Store;
 
 /// A repository holding one plugin, and the URL that selects it.
 fn repository(directory: &Path, path: &str) -> String {

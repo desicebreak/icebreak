@@ -4,7 +4,7 @@ use super::*;
 
 #[test]
 fn clicked_mentions_show_people_and_roles() {
-    use crate::mention::{Mentioned, Target};
+    use icebreak_text::mention::{Mentioned, Target};
     let mut app = connected();
     app.apply(Event::Timeline {
         room: "dm".into(),
@@ -138,10 +138,8 @@ fn local_substrings_leave_room_for_server_prefixes() {
 #[test]
 #[cfg(feature = "discord")]
 fn discord_mentions_search_the_server_and_name_roles() {
-    use icebreak_discord::{
-        ready::{Channel, Emoji, Server},
-        service::{Account, Snapshot, Status},
-    };
+    use icebreak_discord_api::service::{Account, Snapshot, Status};
+    use icebreak_discord_proto::ready::{Channel, Emoji, Server};
     let mut app = connected();
     let emoji = |id: &str, name: &str, animated| Emoji {
         id: id.into(),

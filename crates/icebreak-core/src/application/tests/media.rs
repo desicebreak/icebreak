@@ -1,18 +1,22 @@
 //! Videos, voice messages, the image viewer, and the pictures asked for.
 
 use super::*;
+use icebreak_model::chat::{
+    Attachment, Pixels, Placement, VIEW_AVATAR, Video, VideoCommand, VoiceMessage, VoicePlayback,
+    VoiceTuning,
+};
 
 #[test]
 fn videos_play_in_the_open_room_until_it_closes() {
     let mut app = connected();
-    let file = |name: &str, video: bool| chat::Attachment {
+    let file = |name: &str, video: bool| Attachment {
         name: name.into(),
         size: None,
         image: false,
         dimensions: None,
         preview: None,
         preview_failed: false,
-        placement: chat::Placement::Message,
+        placement: Placement::Message,
         from_embed: false,
         gif: None,
         spoiler: false,
@@ -52,7 +56,7 @@ fn videos_play_in_the_open_room_until_it_closes() {
         ),
         "a sound file plays as a video does"
     );
-    let video = |room: &str| chat::Video {
+    let video = |room: &str| Video {
         room: room.into(),
         item: "e:m".into(),
         index: 1,
@@ -77,11 +81,10 @@ fn videos_play_in_the_open_room_until_it_closes() {
     app.apply(Event::Video(Some(video("dm"))));
     assert!(app.state.video.as_ref().is_some_and(|video| video.playing));
     assert!(matches!(
-        app.dispatch(Action::Video(chat::VideoCommand::Pause))
-            .as_slice(),
-        [Effect::Backend(Command::Video(chat::VideoCommand::Pause))]
+        app.dispatch(Action::Video(VideoCommand::Pause)).as_slice(),
+        [Effect::Backend(Command::Video(VideoCommand::Pause))]
     ));
-    app.state.aside = Some(aside::Aside {
+    app.state.aside = Some(icebreak_app_state::state::aside::Aside {
         room: "thread".into(),
         ..Default::default()
     });
@@ -104,7 +107,7 @@ fn a_voice_message_plays_and_pauses_one_at_a_time() {
         Arc::new(ChatMessage {
             id: id.into(),
             item: format!("d:{id}"),
-            voice: voice.then(|| chat::VoiceMessage {
+            voice: voice.then(|| VoiceMessage {
                 duration_ms: 5000,
                 waveform: [0, 128, 255].into(),
             }),
@@ -128,7 +131,7 @@ fn a_voice_message_plays_and_pauses_one_at_a_time() {
     ));
     let playing = app.state.voice_message.clone().unwrap();
     assert!(playing.playing && playing.loading);
-    app.apply(Event::VoiceMessage(Some(chat::VoicePlayback {
+    app.apply(Event::VoiceMessage(Some(VoicePlayback {
         loading: false,
         position_ms: 1200,
         ..playing
@@ -179,7 +182,7 @@ fn a_voice_message_plays_and_pauses_one_at_a_time() {
     assert!(matches!(
         app.dispatch(Action::VoiceMessageVolume(0.5)).as_slice(),
         [Effect::Backend(Command::TuneVoiceMessage(tuning))]
-            if *tuning == chat::VoiceTuning { speed: 1.5, volume: 0.5, muted: false }
+            if *tuning == VoiceTuning { speed: 1.5, volume: 0.5, muted: false }
     ));
     // Muting keeps its volume to unmute to; the slider at 0 mutes it too.
     app.dispatch(Action::MuteVoiceMessages(true));
@@ -196,7 +199,7 @@ fn a_voice_message_plays_and_pauses_one_at_a_time() {
     assert_eq!(app.state.voice_tuning.speed, 2.0);
     app.dispatch(Action::CycleVoiceMessageSpeed);
     assert_eq!(app.state.voice_tuning.speed, 1.0);
-    app.apply(Event::VoiceMessage(Some(chat::VoicePlayback {
+    app.apply(Event::VoiceMessage(Some(VoicePlayback {
         room: "elsewhere".into(),
         ..other
     })));
@@ -209,14 +212,14 @@ fn a_voice_message_plays_and_pauses_one_at_a_time() {
 #[test]
 fn the_viewer_steps_through_a_messages_images() {
     let mut app = connected();
-    let file = |name: &str, image: bool| chat::Attachment {
+    let file = |name: &str, image: bool| Attachment {
         name: name.into(),
         size: None,
         image,
         dimensions: None,
         preview: None,
         preview_failed: false,
-        placement: chat::Placement::Message,
+        placement: Placement::Message,
         from_embed: false,
         gif: None,
         spoiler: false,
@@ -294,14 +297,14 @@ fn the_viewer_steps_through_a_messages_images() {
 #[test]
 fn a_picture_with_an_address_is_copied_to_the_clipboard() {
     let mut app = connected();
-    let file = |url: Option<&str>| chat::Attachment {
+    let file = |url: Option<&str>| Attachment {
         name: "cat.png".into(),
         size: None,
         image: true,
         dimensions: None,
         preview: None,
         preview_failed: false,
-        placement: chat::Placement::Message,
+        placement: Placement::Message,
         from_embed: false,
         gif: None,
         spoiler: false,
@@ -347,10 +350,8 @@ fn a_picture_with_an_address_is_copied_to_the_clipboard() {
 #[test]
 #[cfg(feature = "discord")]
 fn asks_once_for_the_pictures_on_screen() {
-    use icebreak_discord::{
-        ready::{Channel, Server},
-        service::{Snapshot, Status, VoiceMember},
-    };
+    use icebreak_discord_api::service::{Snapshot, Status, VoiceMember};
+    use icebreak_discord_proto::ready::{Channel, Server};
     let snapshot = |member: &str| Snapshot {
         status: Status::Online,
         servers: vec![MarkedServer::from(Server {
@@ -419,7 +420,7 @@ fn asks_once_for_the_pictures_on_screen() {
         picture: Arc::new(Picture {
             width: 1,
             height: 1,
-            rgba: crate::chat::Pixels::new(1, 1, vec![0; 4]),
+            rgba: icebreak_model::chat::Pixels::new(1, 1, vec![0; 4]),
             ..Default::default()
         }),
     });
@@ -432,12 +433,12 @@ fn a_closed_avatar_viewer_releases_its_picture_and_ignores_late_downloads() {
     let mut app = connected();
     let url = format!(
         "https://cdn.discordapp.com/avatars/42/example.png?size=512{}",
-        chat::VIEW_AVATAR
+        VIEW_AVATAR
     );
     let picture = Arc::new(Picture {
         width: 1,
         height: 1,
-        rgba: chat::Pixels::new(1, 1, vec![0; 4]),
+        rgba: Pixels::new(1, 1, vec![0; 4]),
         ..Default::default()
     });
     let result = || Event::Picture {
@@ -456,10 +457,8 @@ fn a_closed_avatar_viewer_releases_its_picture_and_ignores_late_downloads() {
 #[test]
 #[cfg(feature = "discord")]
 fn voice_recording_starts_tracks_progress_cancels_and_sends() {
-    use icebreak_discord::{
-        ready::{self, permission},
-        service::{Snapshot, Status},
-    };
+    use icebreak_discord_api::service::{Snapshot, Status};
+    use icebreak_discord_proto::ready::{self, permission};
     let bits = |bits: u64| bits.to_string();
     // Send Voice Messages is asked in a server's channels, as Discord's
     // client asks it; Attach Files isn't.
@@ -476,7 +475,7 @@ fn voice_recording_starts_tracks_progress_cancels_and_sends() {
         ],
     }))
     .unwrap();
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(Event::Discord(Arc::new(Snapshot {
         status: Status::Online,
         user_id: Some("1".into()),

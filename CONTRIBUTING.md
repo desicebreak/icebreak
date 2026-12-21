@@ -62,8 +62,9 @@ The configuration files linked there define the rules.
 ### Build checks
 
 [Development](docs/development.md) covers running the app, and
-[Architecture](docs/architecture.md) shows where code lives and how a UI change
-flows from the window to `application/`.
+[Architecture](docs/architecture.md) lists the workspace's crates by layer,
+says [where new code goes](docs/architecture.md#where-new-code-goes) and shows
+how a UI change flows from the window to the application.
 
 On Linux, `nix develop path:./nix` gives you the pinned toolchain and
 libraries; run the Cargo commands below inside that shell. Nix is optional:
@@ -83,15 +84,35 @@ On Linux, run this once before you ask for a review:
 scripts/check --fast
 ```
 
-`scripts/check` runs formatting, doc links, Clippy, the tests and a smoke run of
-the default build. It enters the dev shell when Nix is installed, and uses your
+`scripts/check` runs formatting, doc links, the crate graph, Clippy, the tests
+and a smoke run of the default build. It enters the dev shell when Nix is installed, and uses your
 own tools otherwise. Its steps run one after another, as two compiles at once
 can run a machine out of memory. Add `--matrix` when you change code that
 Matrix shares.
 
+While you work, build and test the crate you changed, not the workspace:
+`cargo test --locked --profile fast -p icebreak-app-admin`, or with a name
+filter, `-p icebreak-core history`. A crate that doesn't default to the
+`discord` or `plugins` feature needs it named, as `--features discord`; see
+[Building and testing one crate](docs/building.md#building-and-testing-one-crate)
+for the features.
+
+`scripts/crate-graph` prints the workspace's crates by depth, and
+`scripts/crate-graph --check`, which `scripts/check` runs, fails when a
+dependency edge breaks the layers: a data crate depending on an app, core or
+window crate, a service depending on an app, core or window crate, an
+`icebreak-app-*` crate depending on core or the window, a window crate
+depending on `icebreak-core` where [the window's edges](docs/client/structure.md#what-the-window-takes-from-core)
+don't allow it, or anything but the root and `icebreak-mobile` depending on
+`icebreak-rune`. It reads `cargo metadata --no-deps --offline`, so it needs no
+build. Fix a failure by moving the type below the crate that needs it; a new
+crate under `crates/` is given its kind in the script, and an edge the layers
+should allow changes the script's allowlists and
+[the architecture doc](docs/architecture.md#the-crates) together.
+
 `scripts/test-fake-discord` runs the Discord service tests against
 `testing/fake_discord.ts`, and needs Bun, Python and curl. Run it when you change
-`crates/icebreak-discord`, `discord_text` or the fake; while you work, name the
+`crates/icebreak-discord*` or the fake; while you work, name the
 area you changed, as `scripts/test-fake-discord forum`.
 
 On Windows, run the checks directly through Cargo. Say which additional
@@ -112,7 +133,8 @@ For a Discord feature, follow
 it layer by layer. Look up the endpoint, payload or gateway event on
 https://docs.discord.food, and give the fake the same shape.
 
-The window (`crates/icebreak-rune`) is laid out in
+The window (`crates/icebreak-rune`, over `crates/icebreak-rune-kit` and a
+`crates/icebreak-rune-<group>` crate for each group of areas) is laid out in
 [How the client is built](docs/client/structure.md): a state, a view that
 only reads it, and a module per area with its own state and events. A
 new screen or dialog follows

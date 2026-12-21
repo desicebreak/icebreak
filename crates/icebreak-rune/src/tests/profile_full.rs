@@ -2,10 +2,8 @@
 
 use std::sync::Arc;
 
-use icebreak_core::{
-    application::ProfileView,
-    chat::{Profile, ProfileFriend, ProfileGame, ProfileServer, ProfileWidget},
-};
+use icebreak_app_state::ProfileView;
+use icebreak_model::chat::{Profile, ProfileFriend, ProfileGame, ProfileServer, ProfileWidget};
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::{press, preview};
@@ -124,7 +122,7 @@ fn more_actions_offers_copying_the_user_id() {
 
 #[test]
 fn an_activitys_menu_shows_all_activity_or_its_privacy() {
-    use icebreak_core::icebreak_discord::activity::{Activity, Kind};
+    use icebreak_discord_proto::activity::{Activity, Kind};
     let mut runtime = preview();
     let mut profile = person();
     profile.activities = vec![Activity::new(Kind::Playing, "Chess")].into();
@@ -139,7 +137,7 @@ fn an_activitys_menu_shows_all_activity_or_its_privacy() {
     assert!(view.large, "the full profile");
     assert_eq!(
         runtime.state.areas.profile.full.tab,
-        Some(crate::view::profile_look::Tab::Activity)
+        Some(icebreak_rune_kit::profile_look::Tab::Activity)
     );
     // One's own game offers its privacy too, which opens Settings.
     profile.id = "1".into();
@@ -152,6 +150,6 @@ fn an_activitys_menu_shows_all_activity_or_its_privacy() {
     assert!(runtime.state.client.app.state.profile.is_none());
     assert_eq!(
         runtime.state.settings.section,
-        crate::view::settings::Section::Games
+        icebreak_rune_settings::settings::Section::Games
     );
 }

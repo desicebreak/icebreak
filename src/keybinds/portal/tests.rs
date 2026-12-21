@@ -4,7 +4,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use icebreak_core::{
+use icebreak_protocol::{
     keybinds::{Action, Key, Reach, Shortcut, Status, TALK_SHORTCUT, Watched},
     runtime::BackgroundRuntime,
 };
@@ -213,7 +213,7 @@ fn the_portal_binds_the_keybinds_and_runs_them() {
     let runtime = BackgroundRuntime::new().unwrap();
     let _watching = start(&keybinds, &runtime, report, sink);
     wait(5, "the shortcut wasn't held", || {
-        icebreak_core::push_to_talk::held()
+        icebreak_audio::push_to_talk::held()
     });
     assert_eq!(
         *bound.lock().unwrap(),
@@ -240,7 +240,7 @@ fn the_portal_binds_the_keybinds_and_runs_them() {
         "Deactivated",
     ));
     wait(2, "the key wasn't let go", || {
-        !icebreak_core::push_to_talk::held()
+        !icebreak_audio::push_to_talk::held()
     });
     zbus::block_on(press(server.inner(), &session, "keybind-3", "Activated"));
     zbus::block_on(press(server.inner(), &session, "keybind-3", "Deactivated"));

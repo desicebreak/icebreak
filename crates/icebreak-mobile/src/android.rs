@@ -115,7 +115,7 @@ pub extern "system" fn Java_dev_icebreak_IcebreakActivity_initialize<'local>(
     // SAFETY: the VM and the global reference, which is never dropped, are
     // valid for as long as the process runs.
     unsafe {
-        icebreak_core::initialize_android(
+        icebreak_audio::audio_io::initialize_android(
             vm.get_java_vm_pointer().cast(),
             context.as_obj().as_raw().cast(),
         );

@@ -1,0 +1,49 @@
+//! State the window keeps between frames for `area/settings`.
+
+use crate::ui::settings::Card;
+use crate::ui::settings_catalog::Key;
+use icebreak_discord_voice::discord_audio::GateMeter;
+use icebreak_media::camera::Camera;
+use icebreak_model::picture::Feed;
+use rune::Pixels;
+use rune::TextEdit;
+
+/// What this area keeps between frames.
+#[derive(Default)]
+pub struct Ui {
+    /// The search over the sections; a page shows while it's empty.
+    pub query: TextEdit,
+    /// The setting whose info button is open.
+    pub more: Option<Key>,
+    /// The setting a search led to, outlined on its page.
+    pub found: Option<Key>,
+    /// The cards that fold, opened.
+    pub unfolded: Vec<Card>,
+    /// Voice: the Discord gate's meter while the page shows, which plays
+    /// the microphone back while the mic test runs.
+    pub gate: Option<GateMeter>,
+    pub mic_test: MicTest,
+    /// Voice: the camera being tried, its last picture, and why it
+    /// couldn't start.
+    pub camera: Option<(Camera, Feed)>,
+    pub camera_frame: Option<Pixels>,
+    pub camera_note: String,
+    /// Advanced: the log as last read, or why it couldn't be.
+    pub logs: Option<Result<String, String>>,
+    /// Game Activity's editors and what they last said.
+    pub games: crate::ui::settings::GamesUi,
+    /// The Sounds page's call tone preview and entrance sound chooser.
+    pub sounds: crate::ui::settings::SoundsUi,
+    /// The Discord page's lists of accounts, opened past their first few.
+    pub blocked_open: bool,
+    pub ignored_open: bool,
+}
+
+/// The mic test, as Discord's: whether it runs, whether it deafened the
+/// call (to undeafen as it ends), and the call as it last saw it.
+#[derive(Default)]
+pub struct MicTest {
+    pub testing: bool,
+    pub deafened: bool,
+    pub saw: (bool, bool),
+}

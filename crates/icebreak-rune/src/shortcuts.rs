@@ -4,107 +4,33 @@
 //! arrow, wherever the keys are, a field's too. Voice controls work while a
 //! dialog is open, like the account buttons; the rest wait for it.
 
+use crate::window::keys::WindowKeys;
+use icebreak_rune_composer::picker::WindowPicker;
+use icebreak_rune_nav::chrome::unreads::WindowChromeUnreads;
+use icebreak_rune_nav::inbox::WindowInbox;
 use std::sync::LazyLock;
 
-use icebreak_core::application::{Action, Navigation, network_link};
-use rune::{Key, KeyEvent, Mods};
+use icebreak_app_state::{Action, Navigation, network_link};
+use rune::{Key, KeyEvent};
 use serde::Deserialize;
 
-use crate::{
-    view::{account, header, picker::PickerTab, settings::Section},
-    window::Window,
-};
-
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum Shortcut {
-    Help,
-    Mute,
-    Deafen,
-    Pins,
-    Inbox,
-    MarkTopInbox,
-    Members,
-    Emoji,
-    Stickers,
-    Upload,
-    CopyLink,
-    JoinServer,
-    CurrentCall,
-    Answer,
-    StartCall,
-    PreviousServer,
-    NextServer,
-}
+use crate::window::Window;
+use icebreak_rune_composer::picker::PickerTab;
+pub use icebreak_rune_kit::ui::shortcuts::Binding;
+pub use icebreak_rune_kit::ui::shortcuts::Shortcut;
+use icebreak_rune_nav::account;
+use icebreak_rune_settings::settings::Section;
+use icebreak_rune_timeline::header;
 
 #[derive(Deserialize)]
 struct Keymap {
     bindings: Vec<Binding>,
 }
 
-#[derive(Deserialize)]
-struct Binding {
-    modifiers: Chord,
-    key: Bound,
-    action: Shortcut,
-}
-
-#[derive(Clone, Copy, Deserialize)]
-#[serde(rename_all = "snake_case")]
-enum Chord {
-    Ctrl,
-    CtrlShift,
-    CtrlAlt,
-    CtrlAltShift,
-}
-
-impl Chord {
-    fn held(self, mods: Mods) -> bool {
-        let (shift, alt) = match self {
-            Self::Ctrl => (false, false),
-            Self::CtrlShift => (true, false),
-            Self::CtrlAlt => (false, true),
-            Self::CtrlAltShift => (true, true),
-        };
-        mods.primary() && !mods.logo && mods.shift == shift && mods.alt == alt
-    }
-}
-
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum Bound {
-    Character(char),
-    Named(Named),
-}
-
-#[derive(Clone, Copy, Deserialize)]
-#[serde(rename_all = "snake_case")]
-enum Named {
-    Enter,
-    ArrowUp,
-    ArrowDown,
-}
-
 static KEYMAP: LazyLock<Keymap> = LazyLock::new(|| {
     toml::from_str(include_str!("../../../assets/keybinds/default.toml"))
         .expect("assets/keybinds/default.toml holds the built-in keymap")
 });
-
-impl Bound {
-    fn matches(&self, key: &Key) -> bool {
-        match (self, key) {
-            (Self::Character(want), Key::Command(got)) => got.eq_ignore_ascii_case(want),
-            (Self::Character(want), Key::Text(got)) => {
-                got.chars().eq(std::iter::once(*want))
-                    || (want.is_ascii_alphabetic() && got.eq_ignore_ascii_case(&want.to_string()))
-            }
-            (Self::Named(Named::Enter), Key::Enter) => true,
-            (Self::Named(Named::ArrowUp), Key::Up) => true,
-            (Self::Named(Named::ArrowDown), Key::Down) => true,
-            _ => false,
-        }
-    }
-}
 
 /// The shortcut `event` is, if it is one.
 pub fn pressed(event: &KeyEvent) -> Option<Shortcut> {
@@ -118,9 +44,23 @@ pub fn pressed(event: &KeyEvent) -> Option<Shortcut> {
         .map(|binding| binding.action)
 }
 
-impl Window {
+pub(crate) trait WindowShortcuts {
     /// Runs the shortcut `event` is, when it is one; true when it did.
-    pub fn shortcut_key(&mut self, event: &KeyEvent) -> bool {
+    fn shortcut_key(&mut self, event: &KeyEvent) -> bool;
+    fn shortcut(&mut self, shortcut: Shortcut);
+    /// Whether a dialog, menu or the switcher is over the workspace, which
+    /// the shortcuts that act on it leave alone.
+    fn shielded(&self) -> bool;
+    /// Mute or deafen: in a call, the call's; out of one, what the next
+    /// joins do.
+    fn shortcut_voice(&mut self, deafen: bool);
+    /// The server before or after the open one, the DM home at either end,
+    /// as Discord's Ctrl+Alt+Up and Down step.
+    fn step_server(&mut self, forward: bool);
+}
+
+impl WindowShortcuts for Window {
+    fn shortcut_key(&mut self, event: &KeyEvent) -> bool {
         let state = self.client.state();
         if !(state.preview || state.account.is_some()) || self.keybinds.recording.is_some() {
             return false;
@@ -174,7 +114,7 @@ impl Window {
             }
             Emoji if state.selected.is_some() => self.open_picker(PickerTab::Emoji),
             Stickers if state.can_pick_stickers() => self.open_picker(PickerTab::Stickers),
-            Upload => self.attach_files(crate::view::uploads::Place::Channel),
+            Upload => self.attach_files(icebreak_rune_kit::uploads::Place::Channel),
             CopyLink => {
                 if let Some(place) = state.selected.clone() {
                     self.areas.menus.copy = Some(network_link(&place));
@@ -183,7 +123,7 @@ impl Window {
             JoinServer => self.dispatch(Action::OpenJoinServer),
             CurrentCall if state.voice.active() => self.dispatch(Action::GoToCall),
             Answer => {
-                let ringing = crate::view::call::dm::ringing(state)
+                let ringing = icebreak_rune_calls::call::dm::ringing(state)
                     .next()
                     .map(|room| room.id.clone());
                 if let Some(room) = ringing {
@@ -203,8 +143,6 @@ impl Window {
         }
     }
 
-    /// Whether a dialog, menu or the switcher is over the workspace, which
-    /// the shortcuts that act on it leave alone.
     fn shielded(&self) -> bool {
         let state = self.client.state();
         self.settings.open
@@ -216,10 +154,8 @@ impl Window {
             || self.escape_modal_action().is_some()
     }
 
-    /// Mute or deafen: in a call, the call's; out of one, what the next
-    /// joins do.
     fn shortcut_voice(&mut self, deafen: bool) {
-        use icebreak_core::voice::{Command, Phase};
+        use icebreak_model::voice::{Command, Phase};
         let voice = &self.client.state().voice;
         if !voice.active() {
             account::toggle_on_join(self, deafen);
@@ -238,8 +174,6 @@ impl Window {
         self.dispatch(Action::Voice(command));
     }
 
-    /// The server before or after the open one, the DM home at either end,
-    /// as Discord's Ctrl+Alt+Up and Down step.
     fn step_server(&mut self, forward: bool) {
         let state = self.client.state();
         let count = state.servers.len();
@@ -263,6 +197,8 @@ impl Window {
 
 #[cfg(test)]
 mod tests {
+    use rune::Mods;
+
     use super::*;
 
     fn press(key: Key, mods: Mods) -> Option<Shortcut> {

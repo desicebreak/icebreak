@@ -1,0 +1,38 @@
+[package]
+name = "icebreak-rune-server-admin"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+license = "GPL-3.0-or-later"
+description = "Server and channel settings, the server dialogs, boosts and onboarding in the window; see docs/client/structure.md"
+
+[lints]
+workspace = true
+
+[lib]
+doctest = false
+
+[features]
+default = ["plugins"]
+# Matrix beside Discord, as icebreak-rune's feature of the same name.
+matrix = ["icebreak-core/matrix", "icebreak-app-state/matrix", "icebreak-rune-kit/matrix", "icebreak-rune-people/matrix"]
+# The plugin system's screens, slots, overlays, toasts, and keybinds.
+plugins = ["icebreak-core/plugins", "icebreak-app-account/plugins", "icebreak-app-admin/plugins", "icebreak-app-state/plugins", "icebreak-protocol/plugins", "icebreak-rune-kit/plugins", "icebreak-rune-people/plugins"]
+# The headless tests lay the window out without a title bar, as the kit's do.
+testing = ["icebreak-rune-kit/testing", "icebreak-rune-people/testing"]
+
+[dependencies]
+icebreak-app-account = { path = "../icebreak-app-account", features = ["discord"] }
+icebreak-app-admin = { path = "../icebreak-app-admin", features = ["discord"] }
+icebreak-app-state = { path = "../icebreak-app-state", features = ["discord"] }
+icebreak-model = { path = "../icebreak-model", features = ["discord"] }
+icebreak-protocol = { path = "../icebreak-protocol", features = ["discord"] }
+icebreak-text = { path = "../icebreak-text" }
+# Every Rune line names the same URL and rev (Rune's README, "Depending on
+# Rune"); bump them together. The kit picks Rune's features by platform, and
+# Cargo takes the union.
+rune = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", default-features = false }
+icebreak-core = { path = "../icebreak-core", default-features = false, features = ["discord"] }
+icebreak-rune-kit = { path = "../icebreak-rune-kit", default-features = false }
+icebreak-rune-people = { path = "../icebreak-rune-people", default-features = false }

@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use icebreak_core::application::Action;
+use icebreak_app_state::Action;
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::{press, preview};
@@ -19,7 +19,7 @@ fn in_call() -> Runtime<Window> {
             .iter_mut()
             .find(|r| r.voice)
             .expect("preview has a voice channel");
-        Arc::make_mut(room).network = icebreak_core::network::Network::Discord;
+        Arc::make_mut(room).network = icebreak_model::network::Network::Discord;
         room.id.clone()
     };
     runtime.state.dispatch(Action::Open(room));
@@ -74,9 +74,9 @@ fn the_dock_toggles_noise_suppression_and_lists_people() {
     let mut runtime = in_call();
     let before = runtime.state.prefs.voice.noise_suppression;
     // The dock's button shows only in a Discord call; its toggle is the same.
-    crate::view::call::popups::device::toggle_noise(&mut runtime.state);
+    icebreak_rune_calls::call::popups::device::toggle_noise(&mut runtime.state);
     assert_ne!(runtime.state.prefs.voice.noise_suppression, before);
-    crate::view::call::popups::device::toggle_noise(&mut runtime.state);
+    icebreak_rune_calls::call::popups::device::toggle_noise(&mut runtime.state);
     assert_eq!(runtime.state.prefs.voice.noise_suppression, before);
     runtime.state.prefs.set_value("dock_people", &true);
     runtime.invalidate();

@@ -13,7 +13,7 @@ use rune::{UrlSchemeError, UrlSchemeRestore, UrlSchemeRestoreToken};
 use rune_el::open_url::scheme::{Slot, poll_slot};
 use rune_shell::open_url::scheme::{Reply, Request, dispatch_native};
 
-use super::scheme::{KEPT, SCHEMES, read_kept};
+use icebreak_rune_settings::desktop_scheme::{KEPT, SCHEMES, read_kept};
 
 /// Puts each scheme's previous handler back where Icebreak still has it,
 /// and forgets what was kept. A scheme with nothing kept is only taken off.

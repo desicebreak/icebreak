@@ -192,7 +192,7 @@ fn hiding_a_row_and_its_media_requires_messages_filter() {
 ///
 /// The row was drawn from the manifest, so the click had somewhere to happen;
 /// this is the other half, which for a while was a log line: the session turns
-/// the interface's `Input` into a request the helper answers with `yf_input`.
+/// the interface's `Input` into a request the helper answers with `ib_input`.
 /// Nothing comes back, so there is no answer to wait for — only the frame that
 /// says it was handed over.
 #[test]
@@ -285,7 +285,7 @@ fn a_decoration_the_plugin_takes_back_leaves_the_row() {
     );
 
     // As the interface applies them: hidden, then shown again.
-    let mut drawn = slots::Slots::new(vec![crate::ui::PluginName {
+    let mut drawn = slots::Slots::new(vec![icebreak_plugins_ui::ui::PluginName {
         id: plugin.to_string(),
         name: "Filter".into(),
     }]);

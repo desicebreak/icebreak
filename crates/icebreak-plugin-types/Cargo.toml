@@ -1,0 +1,29 @@
+[package]
+name = "icebreak-plugin-types"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+license = "GPL-3.0-or-later"
+
+[lints]
+workspace = true
+
+[lib]
+doctest = false
+
+# What the chat protocol and the Discord text service name of the plugin
+# system: the calls a plugin makes of Discord, what it draws, how its requests
+# met Discord's limits, and the news the bridge brings. The plugin system
+# itself is `icebreak-plugins`; its parts come in with the `plugins` feature,
+# which `icebreak-core`'s feature turns on.
+[features]
+plugins = ["dep:icebreak-plugin-api", "dep:icebreak-plugins", "dep:icebreak-plugins-store", "dep:icebreak-plugins-ui", "dep:icebreak-text", "dep:serde_json"]
+
+[dependencies]
+icebreak-plugin-api = { path = "../icebreak-plugin-api", optional = true }
+icebreak-plugins = { path = "../icebreak-plugins", optional = true }
+icebreak-plugins-store = { path = "../icebreak-plugins-store", optional = true }
+icebreak-plugins-ui = { path = "../icebreak-plugins-ui", optional = true }
+icebreak-text = { path = "../icebreak-text", optional = true }
+serde_json = { workspace = true, optional = true }

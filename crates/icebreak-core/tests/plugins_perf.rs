@@ -24,13 +24,13 @@ use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use icebreak_core::plugins::PluginState;
-use icebreak_core::plugins::bridge::HelperState;
-use icebreak_core::plugins::state::{Notice, PreSend};
-use icebreak_core::plugins::store::{Package, Store};
+use icebreak_app_state::plugins::PluginState;
+use icebreak_app_state::plugins::state::{Notice, PreSend};
 use icebreak_plugin_api::PluginId;
 use icebreak_plugin_api::event::{EventEnvelope, EventKind, Network};
 use icebreak_plugin_api::message::{DecorateRequest, PluginStatus};
+use icebreak_plugins::bridge::HelperState;
+use icebreak_plugins_store::store::{Package, Store};
 
 const WAIT: Duration = Duration::from_secs(30);
 

@@ -1,0 +1,289 @@
+//! What the editor customizes beside the card: the avatar, decoration,
+//! effect, nameplate and banner tiles, the theme, and the name's styles.
+
+use crate::profile_editor::WindowProfileEditor;
+use icebreak_app_state::{ProfileEditor, ProfileText};
+use icebreak_protocol::chat::ProfilePicture;
+use icebreak_text::i18n::tr;
+use rune::{El, ScrollSpec, col, el, row, text};
+
+use super::{card::SHOP, parse_colour};
+use crate::name_style;
+use icebreak_rune_kit::{
+    look::{Look, rgb, type_},
+    widgets::line,
+    window::Window,
+};
+
+/// The styles column's width.
+pub(super) const SIDE: f32 = 241.0;
+/// A tile's width, two to a row.
+const TILE: f32 = (SIDE - 32.0 - 8.0) / 2.0;
+
+/// What a tile does when pressed.
+type Press = Box<dyn Fn(&mut Window, &mut rune::Tx)>;
+
+/// A tile of the column: raised, lit under the pointer while it does
+/// something, filled with a colour where it has one.
+fn cell(
+    look: &Look,
+    key: &str,
+    label: &str,
+    content: El,
+    height: f32,
+    fill: Option<rune::Color>,
+    press: Option<Press>,
+) -> El {
+    let mut cell = row()
+        .key(key.to_owned())
+        .w_full()
+        .h(height)
+        .center()
+        .radius(6.0)
+        .fill(fill.unwrap_or(look.raised))
+        .child(content);
+    if let Some(press) = press {
+        cell = cell
+            .role("button")
+            .label(label)
+            .focusable(true)
+            .hover(look.hover)
+            .on_press(move |w: &mut Window, tx: &mut rune::Tx| press(w, tx));
+    }
+    cell
+}
+
+fn plus(look: &Look) -> El {
+    text("+").font(type_::TITLE).color(look.text)
+}
+
+fn shop() -> Option<Press> {
+    Some(Box::new(|_, tx| {
+        let _ = tx.open_url(SHOP);
+    }))
+}
+
+fn group(look: &Look, title: &str, body: El) -> El {
+    col()
+        .w_full()
+        .gap(8.0)
+        .child(text(title.to_owned()).font(type_::NAME).color(look.text))
+        .child(body)
+}
+
+/// What the main profile wears, down the card's left, in the order
+/// Discord's editor has it; what only Discord's shop sets opens it.
+pub(super) fn column(w: &Window, core: &ProfileEditor) -> El {
+    let look = &w.look;
+    let ready = !core.loading() && !core.saving && core.reading.is_none();
+    let own = core.profile.as_ref().map(|profile| &profile.fallback);
+    let name = if core.name.trim().is_empty() {
+        own.map(|own| own.name.clone()).unwrap_or_default()
+    } else {
+        core.name.clone()
+    };
+    let avatar_enabled = ready && core.may_picture(ProfilePicture::Avatar);
+    let banner_enabled = ready && core.may_picture(ProfilePicture::Banner);
+    let look_enabled = core.may_write(ProfileText::ThemeTop);
+    let face = |side: f32| {
+        super::picture(w, core, ProfilePicture::Avatar, (side, side), side / 2.0)
+            .unwrap_or_else(|| icebreak_rune_kit::widgets::initials(look, &name, side))
+    };
+    let nameplate = cell(
+        look,
+        "profile-editor/nameplate",
+        tr("Nameplate"),
+        row()
+            .gap(8.0)
+            .px(8.0)
+            .items_center()
+            .child(face(26.0))
+            .child(plus(look)),
+        42.0,
+        None,
+        shop(),
+    );
+    let avatar = cell(
+        look,
+        "profile-editor/tile-avatar",
+        tr("Change Avatar"),
+        face(64.0),
+        100.0,
+        None,
+        avatar_enabled.then(|| {
+            Box::new(|w: &mut Window, _: &mut rune::Tx| {
+                w.pick_profile_picture(ProfilePicture::Avatar);
+            }) as Press
+        }),
+    );
+    let decoration = cell(
+        look,
+        "profile-editor/tile-decoration",
+        tr("Avatar & Decoration"),
+        plus(look),
+        100.0,
+        None,
+        shop(),
+    );
+    let ink = core
+        .name_style()
+        .and_then(|style| style.colors().first().copied())
+        .map_or(look.text, rgb);
+    let style = cell(
+        look,
+        "profile-editor/tile-style",
+        tr("Display Name Style"),
+        text(name.clone()).font(type_::NAME).color(ink).truncate(),
+        42.0,
+        None,
+        look_enabled.then(|| {
+            Box::new(|w: &mut Window, tx: &mut rune::Tx| {
+                icebreak_rune_kit::fonts::name_fonts(tx);
+                name_style::open(w);
+            }) as Press
+        }),
+    );
+    let theme_fill = core
+        .theme()
+        .ok()
+        .flatten()
+        .map(|theme| rgb(theme[0]))
+        .or_else(|| parse_colour(&core.theme_top).map(rgb));
+    let theme = cell(
+        look,
+        "profile-editor/tile-theme",
+        tr("Theme & Banner"),
+        el(),
+        100.0,
+        theme_fill,
+        None,
+    );
+    let accent = core
+        .accent()
+        .ok()
+        .flatten()
+        .or_else(|| core.profile.as_ref().and_then(|profile| profile.accent))
+        .or_else(|| own.and_then(|own| own.accent))
+        .map(rgb);
+    let banner_face = match super::picture(w, core, ProfilePicture::Banner, (TILE, 100.0), 6.0) {
+        Some(picture) => picture,
+        None if accent.is_none() => text(tr("No banner")).font(type_::SMALL).color(look.muted),
+        None => el(),
+    };
+    let banner = cell(
+        look,
+        "profile-editor/tile-banner",
+        tr("Change Banner"),
+        banner_face,
+        100.0,
+        accent,
+        banner_enabled.then(|| {
+            Box::new(|w: &mut Window, _: &mut rune::Tx| {
+                w.pick_profile_picture(ProfilePicture::Banner);
+            }) as Press
+        }),
+    );
+    let effect = cell(
+        look,
+        "profile-editor/tile-effect",
+        tr("Profile Effect & Frame"),
+        if own.is_some_and(|own| own.effect.is_some()) {
+            text(tr("Effect on")).font(type_::SMALL).color(look.text)
+        } else {
+            plus(look)
+        },
+        100.0,
+        None,
+        shop(),
+    );
+    let frame = cell(
+        look,
+        "profile-editor/tile-frame",
+        tr("Profile Effect & Frame"),
+        plus(look),
+        100.0,
+        None,
+        shop(),
+    );
+    let tiles = |a: El, b: El| row().w_full().gap(8.0).child(a).child(b);
+    let list = col()
+        .w_full()
+        .padding(16.0)
+        .gap(16.0)
+        .child(group(look, tr("Nameplate"), nameplate))
+        .child(group(
+            look,
+            tr("Avatar & Decoration"),
+            tiles(avatar, decoration),
+        ))
+        .child(group(look, tr("Display Name Style"), style))
+        .child(group(look, tr("Theme & Banner"), tiles(theme, banner)))
+        .child(group(
+            look,
+            tr("Profile Effect & Frame"),
+            tiles(effect, frame),
+        ));
+    col()
+        .key("profile-editor/styles")
+        .w(SIDE)
+        .h_full()
+        .min_h(0.0)
+        .fill(look.sidebar)
+        .child(
+            row()
+                .w_full()
+                .h(50.0)
+                .pl(16.0)
+                .pr(8.0)
+                .items_center()
+                .child(
+                    text(tr("Main Profile"))
+                        .font(type_::NAME)
+                        .color(look.text)
+                        .grow(1.0),
+                )
+                .child(
+                    row()
+                        .key("profile-editor/hide-styles")
+                        .role("button")
+                        .label(tr("Hide Styles"))
+                        .focusable(true)
+                        .size(30.0, 30.0)
+                        .center()
+                        .radius(6.0)
+                        .hover(look.hover)
+                        .on_press(|w: &mut Window| w.areas.profile.editor.side = false)
+                        .child(text("»").font(type_::TITLE).color(look.secondary)),
+                ),
+        )
+        .child(line(look))
+        .child(
+            col()
+                .key("profile-editor/styles-scroll")
+                .w_full()
+                .grow(1.0)
+                .min_h(0.0)
+                .scroll(ScrollSpec {
+                    stick_bottom: false,
+                })
+                .child(list),
+        )
+}
+
+/// Show Styles: a tab on the card's edge once the column has gone.
+pub(super) fn show(w: &Window) -> El {
+    let look = &w.look;
+    row()
+        .key("profile-editor/show-styles")
+        .role("button")
+        .label(tr("Show Styles"))
+        .focusable(true)
+        .w(30.0)
+        .h(36.0)
+        .center()
+        .radius(6.0)
+        .fill(look.sidebar)
+        .hover(look.hover)
+        .on_press(|w: &mut Window| w.areas.profile.editor.side = true)
+        .child(text("🖌").font(type_::ROW).color(look.text))
+}

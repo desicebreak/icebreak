@@ -1,6 +1,6 @@
 # Header and timeline
 
-The header (`view/header.rs`) shows a DM's avatar and
+The header (`crates/icebreak-rune-timeline/src/header.rs`) shows a DM's avatar and
 presence or a channel's icon, a thread's channel (which leads back to it),
 the name, a channel's topic on one line after a dot (ending in an
 ellipsis where it is wider than the room the buttons leave it), what a DM's person is
@@ -30,7 +30,7 @@ Edit Group, a dialog (see [dialogs](dialogs.md)) rather than a popover.
 A thread open in its place has the header's More, its menu as the
 sidebar's.
 
-The search box (`area/search.rs`, `view/search_filters/`) is Discord's 244 by 32 px, in the
+The search box (`crates/icebreak-rune-timeline/src/area/search.rs`, `crates/icebreak-rune-timeline/src/search_filters/`) is Discord's 244 by 32 px, in the
 dark theme's measured inks; it names where it looks, widens
 while it holds something and clears with its X; Enter searches the DM, or
 the channel's server. What it found shows beside the conversation in the
@@ -148,7 +148,7 @@ slash command, where one may write, is written in the composer
   message's pictures, Zoom In, Save and Close above, round buttons
   and the arrow keys stepping through them, and a note while the full one
   loads or why it can't. Escape, Close or a click outside closes it, and
-  the core lets go of it. Zoom is Discord's one toggle (`view/viewer_zoom.rs`: `El::scale` and `El::offset` inside a clipped room): Zoom In, or a click on the
+  the core lets go of it. Zoom is Discord's one toggle (`crates/icebreak-rune-timeline/src/viewer_zoom.rs`: `El::scale` and `El::offset` inside a clipped room): Zoom In, or a click on the
   picture, grows it to 2.5 times its fitted size (about the point clicked),
   over as much of the room as it then covers; a drag or the wheel moves it
   there, and a click without a drag or Zoom Out fits it back. Stepping to
@@ -169,7 +169,7 @@ slash command, where one may write, is written in the composer
   over the mute button under the pointer, the wheel over either turning it
   5 % a step (a touchpad by the part of a step it moved, a turn sideways
   not at all), and the last button shows it full screen in the viewer
-  (`view/viewer.rs`), its name, Save and Exit full screen above it and the
+  (`crates/icebreak-rune-timeline/src/viewer.rs`), its name, Save and Exit full screen above it and the
   same bar below. Its frames follow the viewer's size as the window
   layout changes. In full screen it takes the keys
  : Space plays or pauses, Left and
@@ -191,7 +191,7 @@ slash command, where one may write, is written in the composer
   shares showing, a click on an answer opens the Reactions window on who
   voted for it ("Votes", the answers down its left), and
   one on the votes so far opens it on the first answer. In a found card
-  (`view/poll.rs`) the poll is the same card that nothing is done
+  (`crates/icebreak-rune-kit/src/poll.rs`) the poll is the same card that nothing is done
   in: its shares show once this account voted or it closed, and its foot
   says "View original message to interact", or the votes and "Poll
   closed"; a click on it goes to the card.
@@ -225,7 +225,7 @@ slash command, where one may write, is written in the composer
   option sends the one clicked, one of several what changed when it
   closes, by a press outside or Escape.
 - With `collapse_long` in `layout.toml`, a long message folds to its first
-  lines with Show more. Rune measures the body as it is laid out (`view/fold.rs`):
+  lines with Show more. Rune measures the body as it is laid out (`crates/icebreak-rune-timeline/src/fold.rs`):
   one over fifteen lines tall is cut to twelve at the next frame, Show less once it
   is shown whole.
 - Under the pointer a message shows its hover bar: the three reactions
@@ -314,7 +314,7 @@ slash command, where one may write, is written in the composer
   in `links.rs`) so the question can say so. Every web link asks first,
   with no trusted domains: Go back, or Visit site.
   The text, and its embeds', is read once per message by the core's
-  [Discord Markdown parser](../../crates/icebreak-core/src/discord_markdown/mod.rs)
+  [Discord Markdown parser](../../crates/icebreak-text/src/discord_markdown/mod.rs)
   (Matrix's by `matrix_markdown.rs`) and laid out by `markdown.rs` and
   `rich_text.rs`: its blocks (headings, subtext, quotes, lists, fenced code)
   apart, and in each the inline styles as runs, with a table in its own
@@ -324,14 +324,14 @@ everyone on pills of their colour (a channel's and a notice's coloured text
 in its colour alone),
 links, and spoilers covered until clicked. A web address opens the browser; a
 mention or a notice's name opens the person's card, and a role's mention
-the role's card beside it (`view/info_cards.rs`):
+the role's card beside it (`crates/icebreak-rune-kit/src/info_cards.rs`):
 the role in its colour, then who Icebreak has seen with it, each opening
 their card over it, or "Loading..." until Discord answers; Escape or a
 click outside closes their card first, then the role's. An emoji in a
 message's text is a link too (a shortcode sent unexpanded, such as
 `:sob:`, shows as its emoji), and a click on it, or on a message's
 sticker, opens its card 4 px under it, or above it without room (worked
-out by the core's `emoji::card`): the emoji or sticker at 48 px,
+out by the core's `application::emoji_card`): the emoji or sticker at 48 px,
 its name and what it is, and for one of a server's this account can reach
 the server it's from, whose card asks Discord how many are online there
 and what Discover says of it; a click on the server goes there. An emoji

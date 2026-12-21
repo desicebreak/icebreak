@@ -1,11 +1,13 @@
 //! The search box's popout and the Filters dialog: open, act and close.
 
+use icebreak_rune_timeline::search_filters::WindowSearchFilters;
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use std::sync::Arc;
 
 use super::{press, preview as preview_runtime, settled};
-use crate::{view::search_filters::Event, window::Window};
+use crate::window::Window;
+use icebreak_rune_timeline::search_filters::Event;
 
 fn settle(runtime: &mut Runtime<Window>) {
     runtime.invalidate();
@@ -171,7 +173,8 @@ fn a_filter_past_the_longest_search_asks_to_go_back() {
 
 #[test]
 fn the_results_filters_button_opens_the_dialog_on_the_search() {
-    use icebreak_core::{application::Search, chat::SearchSort};
+    use icebreak_app_state::Search;
+    use icebreak_model::chat::SearchSort;
     let mut runtime = preview();
     let place = runtime
         .state

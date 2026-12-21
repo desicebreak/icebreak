@@ -25,7 +25,7 @@ events, and host-call crossings **2.6–65×** faster.
   `AtomicBool` flag with the scheduler's `CancelToken`; the watchdog sets the
   flag on expiry and the VM aborts at the next loop backedge or call within
   ~0.25 ms.
-- **Host-call channel**. `yf_call` and `yf_post` route through the helper's
+- **Host-call channel**. `ib_call` and `ib_post` route through the helper's
   host-call rate limiter, synchronous answer waiter, timer tracker, and `kept`
   read cache for settings and storage.
 
@@ -33,15 +33,15 @@ events, and host-call crossings **2.6–65×** faster.
 
 A Luau plugin is a single `.luau` source file (referenced by `"entry"` in
 `icebreak-plugin.toml`) returning a table of handler functions matching the ABI
-names (`yf_activate`, `yf_deactivate`, `yf_event`, `yf_hook`, `yf_command`, and
-optionally `yf_input`, `yf_decorate`, `yf_member_decorate`, `yf_identity`,
-`yf_code_block`, plus any export called via `plugin.call`).
+names (`ib_activate`, `ib_deactivate`, `ib_event`, `ib_hook`, `ib_command`, and
+optionally `ib_input`, `ib_decorate`, `ib_member_decorate`, `ib_identity`,
+`ib_code_block`, plus any export called via `plugin.call`).
 
 Host globals exposed inside the sandbox:
 
-- `yf_call(request_json)` → `answer_json` (rate-limited, synchronous or `pending`)
-- `yf_post(request_json)` (fire-and-forget log or action)
-- `yf_json_decode(text)` / `yf_json_encode(value)` (host `serde_json` helpers)
+- `ib_call(request_json)` → `answer_json` (rate-limited, synchronous or `pending`)
+- `ib_post(request_json)` (fire-and-forget log or action)
+- `ib_json_decode(text)` / `ib_json_encode(value)` (host `serde_json` helpers)
 - `print(...)` (routed to the plugin's log ring, never to helper stdout)
 
 Empty Luau tables (`{}`) serialize as JSON objects (`{}`).

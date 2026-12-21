@@ -1,11 +1,11 @@
 //! Members and Invites in a Discord server's settings.
 
 use super::*;
-use crate::chat::{
+use icebreak_discord_proto::ready::permission;
+use icebreak_protocol::chat::{
     GuildSettings, InvitesAction, JoinMethod, ListedMember, MembersQuery, RoleMember, ServerInvite,
     ServerSettingsPage, SettingsSection,
 };
-use icebreak_discord::ready::permission;
 
 const SERVER: &str = "discord:10";
 
@@ -329,7 +329,7 @@ fn invites_list_by_inviter_and_revoke_at_once() {
 
 #[test]
 fn security_actions_pause_invites_and_dms_for_some_hours() {
-    let now = crate::clock::now_ms() / 1000;
+    let now = icebreak_text::clock::now_ms() / 1000;
     let mut app = invites_open(GuildSettings {
         dms_paused_until: Some(now + 600),
         ..GuildSettings::default()

@@ -1,9 +1,11 @@
 //! The window run headless on the core's preview: Rune's `Runtime` lays it
 //! out and takes pointer and key input as a person's, with no display.
 
+use icebreak_rune_nav::peek::WindowPeek;
 use std::sync::Arc;
 
-use icebreak_core::{application::Action, runtime::BackgroundRuntime};
+use icebreak_app_state::Action;
+use icebreak_protocol::runtime::BackgroundRuntime;
 use rune::{App, Env, Key, KeyEvent, Mods, Runtime};
 
 mod animate_kinds;
@@ -34,6 +36,8 @@ mod messages;
 mod mobile_nav;
 mod mobile_pages;
 mod mobile_settings;
+// The Matrix build asks for a Matrix ID first, with no token field.
+#[cfg(not(feature = "matrix"))]
 mod mobile_signin;
 mod peek;
 mod people;
@@ -78,7 +82,8 @@ mod uploads;
 mod viewer_zoom;
 mod voice;
 
-use crate::{client::Client, window::Window};
+use crate::window::Window;
+use icebreak_rune_kit::client::Client;
 
 fn preview() -> Runtime<Window> {
     let mut runtime = signed_out();
@@ -99,7 +104,7 @@ fn signed_out_in(root: std::path::PathBuf) -> Runtime<Window> {
     let runtime = Arc::new(BackgroundRuntime::new().expect("a Tokio runtime"));
     let client = Client::new(runtime, root);
     let spec = crate::app_spec();
-    let mut runtime = crate::keybinds::hear_keys(App::new(spec))
+    let mut runtime = crate::keybinds_heard::hear_keys(App::new(spec))
         .on_modifiers(Window::on_modifiers)
         .init(move || Window::new(client))
         .headless_runtime(
@@ -205,6 +210,7 @@ fn another_room_shows_its_own_draft() {
 }
 
 #[test]
+#[cfg(not(feature = "matrix"))]
 fn entering_preview_discards_the_pasted_token() {
     let mut runtime = signed_out();
     press(&mut runtime, "signin/use-token");
@@ -219,7 +225,7 @@ fn entering_preview_discards_the_pasted_token() {
 
 #[test]
 fn an_attachment_stays_covered_until_pressed_and_is_covered_again_on_room_change() {
-    use icebreak_core::chat::Attachment;
+    use icebreak_model::chat::Attachment;
     let mut runtime = preview();
     let state = &mut runtime.state.client.app.state;
     let other = state
@@ -268,12 +274,12 @@ fn pressing_a_spoiler_reveals_only_that_span() {
     let item = message.item.clone();
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);
-    press(&mut runtime, &icebreak_core::spoiler::link(&item, 0));
+    press(&mut runtime, &icebreak_text::spoiler::link(&item, 0));
     assert!(
         runtime
             .state
             .revealed
-            .contains(&icebreak_core::spoiler::link(&item, 0))
+            .contains(&icebreak_text::spoiler::link(&item, 0))
     );
     assert_eq!(runtime.state.revealed.len(), 1);
     let elements = runtime.elements();
@@ -390,12 +396,12 @@ fn masked_links_show_the_real_destination_and_cancel_preserves_the_draft() {
         &mut runtime,
         &format!(
             "{}example.net/https://example.org/docs",
-            icebreak_core::links::LEAVE_AS
+            icebreak_text::links::LEAVE_AS
         ),
     );
     // The text shows another site than the link goes to: the question says so.
     assert!(runtime.state.leaving.as_deref().is_some_and(|id| {
-        icebreak_core::links::masked(id) == Some("https://example.org/docs")
+        icebreak_text::links::masked(id) == Some("https://example.org/docs")
     }));
     assert!(runtime.find("leaving/warning/0").is_some());
     press(&mut runtime, "leaving/cancel");
@@ -426,7 +432,7 @@ fn blocked_messages_require_an_explicit_reveal() {
 
 #[test]
 fn an_embed_renders_its_fields_and_asks_before_leaving() {
-    use icebreak_core::chat::{Embed, EmbedField};
+    use icebreak_model::chat::{Embed, EmbedField};
     let mut runtime = preview();
     let message =
         Arc::make_mut(&mut Arc::make_mut(&mut runtime.state.client.app.state.messages)[0]);
@@ -459,7 +465,7 @@ fn an_embed_renders_its_fields_and_asks_before_leaving() {
 
 #[test]
 fn a_linked_channel_mention_selects_its_room() {
-    use icebreak_core::mention::{Mentioned, Target};
+    use icebreak_text::mention::{Mentioned, Target};
     let mut runtime = preview();
     let state = &mut runtime.state.client.app.state;
     let room = state
@@ -473,17 +479,17 @@ fn a_linked_channel_mention_selects_its_room() {
     message.formatted = true;
     message.body = "See #games".into();
     let target = Target::Channel(room.clone());
-    let key = icebreak_core::mention::link(&target);
+    let key = icebreak_text::mention::link(&target);
     message.mentions.push(Mentioned {
         target,
         at: vec![4],
         text: "#games".into(),
         color: None,
     });
-    message.marks.push(icebreak_core::rich::Mark {
+    message.marks.push(icebreak_text::rich::Mark {
         at: 4,
         len: 6,
-        what: icebreak_core::rich::Marked::Mention(0),
+        what: icebreak_text::rich::Marked::Mention(0),
     });
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);
@@ -494,8 +500,8 @@ fn a_linked_channel_mention_selects_its_room() {
 /// A plugin manifest the test wrote as JSON, which is shorter to write
 /// inline, read as the TOML Icebreak keeps them in.
 #[cfg(feature = "plugins")]
-pub(crate) fn manifest_json(json: &str) -> icebreak_core::plugins::Manifest {
+pub(crate) fn manifest_json(json: &str) -> icebreak_plugins_ui::Manifest {
     let value: serde_json::Value = serde_json::from_str(json).expect("JSON");
     let text = toml::to_string(&value).expect("TOML");
-    icebreak_core::plugins::Manifest::parse(&text).expect("a manifest")
+    icebreak_plugins_ui::Manifest::parse(&text).expect("a manifest")
 }

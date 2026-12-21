@@ -1,6 +1,6 @@
 # Menus in the Rune window
 
-A right click opens a menu at the pointer (`view/menu/`). `area/menus.rs`
+A right click opens a menu at the pointer (`crates/icebreak-rune-people/src/menu/`). `crates/icebreak-rune-people/src/area/menus.rs`
 keeps the open one (`Ui::menu`), draws it over the window with a backdrop
 that closes it, and closes it on Escape.
 
@@ -46,7 +46,7 @@ Not ported: icons in the rows, plugin rows in the message, composer, picture
 and emoji menus, the boosts dialog behind Server Boost, and a menu staying open to tick several switches (a chosen row closes
 the menu).
 
-Beside the menus, `view/info_cards.rs` has the role card (who has the role)
+Beside the menus, `crates/icebreak-rune-kit/src/info_cards.rs` has the role card (who has the role)
 and the mutual server card (what it is, and Go to server), and
-`view/browse.rs` Browse Channels, with its search, Follow category switches
+`crates/icebreak-rune-nav/src/browse.rs` Browse Channels, with its search, Follow category switches
 and a button on each channel.

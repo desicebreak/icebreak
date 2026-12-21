@@ -6,7 +6,7 @@
 //! feature-detect rather than fail to link, and `api` in the manifest changes
 //! only for a breaking change.
 //!
-//! All of it is JSON in the first version, because every PDK language has it
+//! All of it is JSON in the first version, because every plugin kit language has it
 //! and a payload can be read in a log.
 
 use serde::{Deserialize, Serialize};
@@ -15,18 +15,18 @@ use crate::call::HostReturn;
 use crate::event::{EventEnvelope, TopicEvent};
 use crate::ids::PluginId;
 
-/// What `yf_activate` is given.
+/// What `ib_activate` is given.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ActivatePayload {
     /// The API version the helper speaks.
     pub api: u32,
     pub plugin: PluginId,
-    /// What the last `yf_deactivate` handed on, if anything.
+    /// What the last `ib_deactivate` handed on, if anything.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub state: Option<String>,
 }
 
-/// What `yf_deactivate` returns, as JSON: its hand-off, or `null`.
+/// What `ib_deactivate` returns, as JSON: its hand-off, or `null`.
 ///
 /// A guest that returns nothing is the same as `null`. The hand-off is cut to
 /// `limits::MAX_HANDOFF_BYTES`, and anything durable belongs in storage, since
@@ -37,11 +37,11 @@ pub struct DeactivatePayload {
     pub state: Option<String>,
 }
 
-/// What `yf_event` is given, in one call.
+/// What `ib_event` is given, in one call.
 ///
 /// Events are batched, so a burst of typing is one call. Results of host calls
 /// the guest made that were answered later travel in the same call, keyed by
-/// the id `yf_call` answered with `pending`. Topics the plugin subscribed to
+/// the id `ib_call` answered with `pending`. Topics the plugin subscribed to
 /// arrive here too, under `topics`.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct EventBatch {

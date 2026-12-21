@@ -16,8 +16,10 @@ impl Bridge {
         let registry = Registry::load(&store);
         // What the person allows the helper, from the last run: every helper
         // is told the pair right after its `Ready`.
-        let limits = crate::budget::load(store.root());
-        let powerful = Arc::new(crate::powerful::Powerful::load(store.root()));
+        let limits = icebreak_plugins_store::budget::load(store.root());
+        let powerful = Arc::new(icebreak_plugins_store::powerful::Powerful::load(
+            store.root(),
+        ));
         let shared = Arc::new(Shared {
             registry: RwLock::new(registry),
             store: Mutex::new(store),
@@ -38,9 +40,9 @@ impl Bridge {
             next_socket: AtomicU64::new(1),
             answers: Mutex::new(BTreeMap::new()),
             agent_sends: Mutex::new(BTreeMap::new()),
-            gestures: crate::permissions::Gestures::default(),
+            gestures: icebreak_plugins_store::permissions::Gestures::default(),
             startup_opens: Mutex::new((Instant::now(), Vec::new())),
-            sent_through: crate::permissions::Gestures::default(),
+            sent_through: icebreak_plugins_store::permissions::Gestures::default(),
             sends: Mutex::new(BTreeMap::new()),
             alerts: Mutex::new(BTreeMap::new()),
             off: Mutex::new(None),
@@ -48,13 +50,13 @@ impl Bridge {
             pictures: Mutex::new(None),
             held: Mutex::new(BTreeMap::new()),
             // Asked once: a file beside the app doesn't appear while it runs.
-            helper_installed: spawn::program().is_ok(),
+            helper_installed: icebreak_plugins_spawn::program().is_ok(),
             helper: AtomicU32::new(0),
             sandbox: std::sync::atomic::AtomicU8::new(0),
             sandbox_report: Mutex::new(String::new()),
             limits: Mutex::new(limits),
             world,
-            uploads: Mutex::new(crate::uploads::Uploads::new(
+            uploads: Mutex::new(icebreak_plugins_store::uploads::Uploads::new(
                 data_dir.join("plugins-attach").join("uploads"),
             )),
             toasts: Mutex::new(BTreeMap::new()),
@@ -65,7 +67,7 @@ impl Bridge {
             overlay_pictures: Mutex::new(BTreeMap::new()),
             runtime_sounds: Mutex::new(BTreeMap::new()),
             next_body: AtomicU64::new(0),
-            oauth_returns: crate::oauth::Returns::default(),
+            oauth_returns: icebreak_plugins_store::oauth::Returns::default(),
             usage: Mutex::default(),
             rates: Mutex::default(),
             wake,
@@ -87,7 +89,7 @@ impl Bridge {
     }
 
     /// The plugins on now, by id, with their names: what safe mode writes
-    /// down for the next start (`crate::safe_mode`).
+    /// down for the next start (`icebreak_plugins_store::safe_mode`).
     pub fn on_named(&self) -> std::collections::BTreeMap<String, String> {
         let registry = self.shared.registry();
         registry
@@ -155,7 +157,7 @@ impl Bridge {
         }
         for request in people.iter().take(MAX_IDENTITIES) {
             // A person shown outside any server is shown in DMs.
-            let place = crate::scopes::Place::of_server(request.server.as_deref());
+            let place = icebreak_plugins_store::scopes::Place::of_server(request.server.as_deref());
             for plugin in &plugins {
                 if scopes
                     .as_ref()
@@ -196,7 +198,7 @@ impl Bridge {
     ) {
         let plugins = {
             let registry = self.shared.registry();
-            let place = crate::scopes::Place::of_room(room);
+            let place = icebreak_plugins_store::scopes::Place::of_room(room);
             let mut plugins = registry.code_colourers();
             plugins.retain(|plugin| registry.scopes().allows(plugin, &place));
             plugins

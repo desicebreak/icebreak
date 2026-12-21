@@ -2,7 +2,7 @@
 //! keybinds, which every source of key events feeds. It allocates only when
 //! made: each event looks through the few keys bound.
 
-use icebreak_core::keybinds::{Action, MOUSE_4, MOUSE_5, Watched, modifier};
+use icebreak_protocol::keybinds::{Action, MOUSE_4, MOUSE_5, Watched, modifier};
 
 use super::paused;
 

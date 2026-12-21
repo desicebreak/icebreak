@@ -68,7 +68,7 @@ makes doesn't open it again.
 
 Settings → Advanced → "Open Discord links in Icebreak" claims `discord://`
 for this Icebreak, and its own `icebreak://` with it; turning it off gives each
-back as it was (`crates/icebreak-rune/src/desktop/scheme.rs`, on Rune's
+back as it was (`crates/icebreak-rune-settings/src/desktop_scheme.rs`, on Rune's
 `AppHandle::claim_url_scheme` and `restore_url_scheme`). Showing the switch
 asks Rune, which reads a file or the registry and starts no process. Rune
 returns an opaque token for what was there before; the tokens wait in
@@ -90,16 +90,19 @@ off.
   the claim works, and without a Discord app installed the desktop doesn't
   fall back to Icebreak for Discord's links.
 
-A claim an older, iced-window build made kept its own backup (the registry
-key `Software\Icebreak\DiscordProtocol`, or `discord-protocol-previous` in the
-data folder); this build no longer reads them, so releasing such a claim takes
-Icebreak's handler off without naming a successor.
+A claim an older, iced-window build made kept its own backup. On Windows (the
+registry key `Software\Icebreak\DiscordProtocol`, or the one of the old name
+before the rename) the first start turns it into the `discord` line of
+`url-scheme-previous` (`docs/legacy.md`), so releasing that claim gives the links
+back as before. On Linux (`discord-protocol-previous` in the data folder) this
+build no longer reads it, so releasing such a claim takes Icebreak's handler off
+without naming a successor.
 
 ## Starting at sign-in
 
 Settings → Window has Discord's two switches: "Automatically open Icebreak
 when your computer starts up" starts Icebreak when the person signs in to their
-computer (`crates/icebreak-rune/src/autostart.rs`, on Rune's `rune::login_item`), and "Start Icebreak minimized", greyed out while
+computer (`crates/icebreak-rune-settings/src/autostart.rs`, on Rune's `rune::login_item`), and "Start Icebreak minimized", greyed out while
 the first is off, adds `--background`. The entry is the setting, not
 `layout.toml`: on Windows a value named
 `Icebreak` in `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, on Linux

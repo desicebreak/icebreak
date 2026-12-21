@@ -8,7 +8,7 @@ running Icebreak. Everything runs in the dev shell, with the `fast` profile, as
 
 ## Standalone starter
 
-From a checkout, run `cargo generate --path pdk --name greeter --define
+From a checkout, run `cargo generate --path plugin-kit --name greeter --define
 plugin_id=com.example.greeter --no-workspace` with an output directory outside
 Icebreak. Follow the generated README. Check that the root manifest names
 `plugin.luau` under `"entry"`. Install the project root, then try `/hello name:
@@ -22,20 +22,20 @@ in memory at load, and calls each export function in the returned table.
 
 | Fixture | What it does | What a test expects |
 | --- | --- | --- |
-| `echo.luau` | `yf_activate` succeeds and does nothing; `yf_event` returns; `yf_hook` answers `"unchanged"` | The bytes a test sent cross the pipe, the scheduler, the runtime and the guest VM |
-| `spin.luau` | Never leaves `yf_activate` | A `deadline` fault, and a helper still serving afterwards |
+| `echo.luau` | `ib_activate` succeeds and does nothing; `ib_event` returns; `ib_hook` answers `"unchanged"` | The bytes a test sent cross the pipe, the scheduler, the runtime and the guest VM |
+| `spin.luau` | Never leaves `ib_activate` | A `deadline` fault, and a helper still serving afterwards |
 | `hog.luau` | Allocates tables/strings until `set_memory_limit` refuses | An `out_of_memory` fault, with the instance loaded under a small page limit |
-| `trap.luau` | Calls `error(...)` in `yf_activate` | A `trap` fault, a strike, and the helper carrying on with other plugins |
-| `bad_activate.luau` | Errors in `yf_activate` | An `activate_failed` fault, and a helper that is still running |
+| `trap.luau` | Calls `error(...)` in `ib_activate` | A `trap` fault, a strike, and the helper carrying on with other plugins |
+| `bad_activate.luau` | Errors in `ib_activate` | An `activate_failed` fault, and a helper that is still running |
 | `bad_answer.luau` | Answers its own question where a `HookOutcome` belongs | A `bad_answer` fault, the message going out as it was, and the rest of the chain still running |
-| `slow_host.luau` | Asks for `http.fetch` in `yf_event` and returns | The call arriving at the parent, its answer arriving as a later event, and another plugin still running while it waits |
-| `filter.luau` | Answers `yf_hook` with a draft of its own: another room, other text | The chain carrying that draft, and the send going out with it — M4's first exit criterion |
-| `spin_hook.luau` | Activates, then never leaves `yf_hook` | A `deadline` fault, the chain answering without it, and a helper still serving — M4's second |
+| `slow_host.luau` | Asks for `http.fetch` in `ib_event` and returns | The call arriving at the parent, its answer arriving as a later event, and another plugin still running while it waits |
+| `filter.luau` | Answers `ib_hook` with a draft of its own: another room, other text | The chain carrying that draft, and the send going out with it — M4's first exit criterion |
+| `spin_hook.luau` | Activates, then never leaves `ib_hook` | A `deadline` fault, the chain answering without it, and a helper still serving — M4's second |
 
 `testing/plugins/showcase/` is a plugin to install whole, from a folder:
 `plugin.luau`, `icebreak-plugin.toml`, and a sound and a picture under `assets`.
 Its commands send `audio.play` with its own asset, `files.save`, `voice.state`
-and `assets.list`, and its `yf_decorate` answers a line, two marks and a card.
+and `assets.list`, and its `ib_decorate` answers a line, two marks and a card.
 `e2e.rs` runs it through the real helper
 (`the_showcase_decorates_and_its_new_calls_reach_the_parent`), and
 `scripts/check-plugin-fixtures` validates every fixture and bundled plugin.
@@ -76,7 +76,7 @@ admission against the helper's budget are tested without loading a module. That
 separation is why `backend.rs` exists: the scheduler decides when and in what
 order, and knows nothing about Luau.
 
-The fixtures are what `crates/icebreak-plugin-host/tests/e2e.rs` drives: it starts
+The fixtures are what `crates/icebreak-plugin-host/tests/e2e/main.rs` drives: it starts
 `icebreak-plugins run` on a pair of pipes, says `hello`, loads a fixture, and reads
 the frames back, checking the fault kinds and statuses in the table above. Each
 test starts its own helper and kills it when it ends, so a scenario that hangs is
@@ -98,7 +98,7 @@ second line.
 The plugin system is behind the `plugins` feature, so these tests only exist in a
 build that has it. They cover the network gate, permissions, grants, the store,
 the registry and the crash counter. The gate's tests are the security ones, in
-`crates/icebreak-core/tests/plugins_gate.rs`, one per rule, each refused with a
+`crates/icebreak-core/tests/plugins_gate/`, one per rule, each refused with a
 sentence rather than a status code:
 
 - a request to a name that resolves to a private address, and a redirect that
@@ -118,14 +118,14 @@ plugin goes out once, in order, and a chain that fails or runs late lets it go
 unchanged.
 
 A hook's budgets are tested where they are enforced, which is two places. In the
-helper, `crates/icebreak-plugin-host/tests/e2e.rs` sends a chain to
+helper, `crates/icebreak-plugin-host/tests/e2e/main.rs` sends a chain to
 `spin_hook.luau` and measures the whole thing from the frame to `HookDone`: the
 plugin's own 25 ms, not the chain's 100 and not an activation's two seconds, with
 a `deadline` fault against it and the helper still serving afterwards. The same
 file times 200 hook exchanges against `echo.luau` and 200 JSON round trips of the
 same messages, and prints the share JSON is of a hook;
 [the measurements](../measurements/README.md#a-hooks-json) record the number and
-what it means for MessagePack. In the parent, `plugins_runtime.rs` runs both M4
+what it means for MessagePack. In the parent, `plugins_runtime/` runs both M4
 scenarios through the real helper: `filter.luau` rewrites the text and the
 rewritten draft is the answer the send goes out with, and `spin_hook.luau` holds
 a send for no longer than its budget while the message goes out as it was
@@ -136,7 +136,7 @@ that asked for `settings.on_change` is answered `pending` and then told of a
 change, while one that never asked is told nothing.
 
 What the parent answers itself needs no `.luau` fixture, because the helper only
-carries the call: `plugins/world.rs`'s own tests publish an account, a room list
+carries the call: `plugins/world/tests.rs`'s tests publish an account, a room list
 and a timeline and check the answers, the frame cap and that publishing what
 hasn't changed replaces nothing, and `icebreak-plugins`' `bridge/` drives a fake session
 to check that a read answers and that a read without its capability is refused
@@ -156,7 +156,7 @@ for test in plugins_runtime plugins_install plugins_marketplace; do
 done
 ```
 
-`plugins_runtime.rs` is the runtime's: a plugin installed in a store receives
+`plugins_runtime/` is the runtime's: a plugin installed in a store receives
 `message_create` from the helper, and disabling it ends the helper.
 `plugins_install.rs` is the install's: a repository made in a temporary
 directory is fetched through a `file://` URL, reviewed, installed, rolled back
@@ -219,7 +219,7 @@ python3 testing/measure_plugins.py --helper target/measure/icebreak-plugins \
 
 ## Speed
 
-`crates/icebreak-plugin-host/tests/perf.rs` measures what a plugin costs in
+`crates/icebreak-plugin-host/tests/perf/main.rs` measures what a plugin costs in
 time, on the real helper with the OS sandbox on: the start to `Ready`, an
 activation, a send hook, a typing hook, a
 decoration and a 1 KiB event one at a time at p50 and p99, a thousand of them written

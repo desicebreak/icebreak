@@ -52,7 +52,7 @@ JSON, no frame on the pipe, no allocation per block. The parent's audio thread
 writes a frame and reads the frame from four frames ago, so the stage adds a
 fixed 20 ms of latency, not a variable one.
 
-**How the guest runs.** One export, `yf_audio(frame_ptr, samples) -> i32`, in
+**How the guest runs.** One export, `ib_audio(frame_ptr, samples) -> i32`, in
 place on a buffer in the guest's linear memory, called on a real-time thread of
 the helper's own, outside the two lanes. One plugin at a time holds the stage:
 two voice changers in a chain is two budgets in a row, and the stage is the
@@ -75,7 +75,7 @@ way.
 and only while they would send it; it doesn't record through the stage (a
 recording is `microphone.start`'s, with its own bar); it can't send audio while the person is muted; it never sees what
 others in the call say. A soundboard that mixes its own asset into the voice
-does it inside `yf_audio`, with its asset's samples, under the same budget.
+does it inside `ib_audio`, with its asset's samples, under the same budget.
 
 ## Consent, and the indicator
 

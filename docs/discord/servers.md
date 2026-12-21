@@ -34,7 +34,7 @@ Discord's `GuildChannelUserContextMenu`. In a voice channel it has more; see
 [Someone's menu in a voice channel](#someones-menu-in-a-voice-channel).
 What shows depends on this account's permissions and on its
 highest role against theirs, checked when the menu opens
-(`application/members.rs`). The member's roles and timeout come from the
+(`crates/icebreak-app-conversation/src/members/mod.rs`). The member's roles and timeout come from the
 service's names, which each snapshot shares as `SharedNames` rather than
 copying them.
 
@@ -243,7 +243,7 @@ refusal in the dialog.
 
 The in-app join stays in the code, unreached: `POST /invites/{code}` with
 `{"session_id": ...}` and Discord's `X-Context-Properties`, its captcha,
-and its refusals (`application/join.rs`, `invite.rs`).
+and its refusals (`crates/icebreak-app-account/src/join.rs`, `invite.rs`).
 
 ## Server onboarding and membership verification
 
@@ -255,8 +255,8 @@ member from before the server turned it on has neither), or when its
 member record is still
 `pending` under `MEMBER_VERIFICATION_GATE_ENABLED`, opening the server opens
 the onboarding and membership verification flow in place of the conversation
-(`icebreak-discord/src/onboarding.rs`, `application/onboarding.rs`,
-`icebreak-rune/src/view/onboarding.rs`).
+(`icebreak-discord-proto/src/onboarding.rs`, `crates/icebreak-app-conversation/src/onboarding.rs`,
+`icebreak-rune-server-admin/src/onboarding.rs`).
 
 - `GET /guilds/{id}/onboarding` loads the server's prompts and options;
   `POST /guilds/{id}/onboarding-responses` submits initial answers (or `PUT`
@@ -279,7 +279,7 @@ happens, who made it, how many are interested and what it says, with
 Discord's Interested button, which becomes Remove interest once pressed. A
 link to one occurrence of a recurring event, with a third id, shows the
 whole series, and interest in it is for the series (`link.rs`,
-`application/scheduled_event.rs`). Links to a server the account isn't in,
+`crates/icebreak-app-account/src/scheduled_event.rs`). Links to a server the account isn't in,
 the guildless `/events/{event}`, and any while Discord is offline open in
 the browser.
 
@@ -427,7 +427,7 @@ pins with `PATCH /users/@me/guilds/settings` and a body of
 `OPT_IN_ENABLED`, `1 << 12`, too if it wasn't. Unpinning sends the flags
 with `FAVORITED` cleared and the rest as they were. Discord answers with
 each server's settings, and USER_GUILD_SETTINGS_UPDATE tells every session.
-`icebreak_discord::notifications` reads the flags with each override and
+`icebreak_discord_proto::notifications` reads the flags with each override and
 writes the body (`Override::pin_flags`, `flags_body`); Icebreak changes the
 list when the update comes, as it does for a mute.
 
@@ -608,7 +608,7 @@ it.
 The Threads button comes first in a text or announcement channel's header,
 and in a thread's for its channel, as in Discord's client, which no
 permission hides. It opens the channel's threads under it, as Discord's
-popout does (`application/threads.rs`, `ThreadsPopover`): "N joined
+popout does (`crates/icebreak-app-conversation/src/threads.rs`, `ThreadsPopover`): "N joined
 threads", the active ones the account is in, then "N other active
 threads", then "Older threads", the archived ones, each section with the
 newest message first. An active thread's row shows its newest message, its
@@ -654,8 +654,8 @@ A thread starts as in Discord's client, from three places: Create Thread in
 a message's menu, the list of threads' Create button (which uses the
 channel named by the list, and its empty list's Create Thread), and Create Thread in the composer's + menu, which
 then also holds Upload a File. Each opens Discord's "New Thread" form beside
-the channel, in place of its member list (`application/threads.rs`,
-`crates/icebreak-rune/src/view/new_thread.rs`): Thread Name, up
+the channel, in place of its member list (`crates/icebreak-app-conversation/src/threads.rs`,
+`crates/icebreak-rune-composer/src/new_thread.rs`): Thread Name, up
 to 100 characters;
 Private Thread, "Only people you invite and moderators can see"; and the
 first message, "Enter a message to start the conversation!", which takes
@@ -690,7 +690,7 @@ ordinary message in it.
 
 A forum (type 15) lists among the text channels, by its position, with its
 own icon, and shows its posts in place of messages, as Discord's client
-does (`application/forum.rs`, `forum.rs`). A media channel (type 16) has
+does (`crates/icebreak-app-conversation/src/forum.rs`, `forum.rs`). A media channel (type 16) has
 a forum's fields and is one here, with its own icon, always in gallery layout.
 Its posts are public threads
 whose parent is the forum, so everything above holds for them: the forum's row
@@ -763,7 +763,7 @@ a button that copies the post's link.
 
 New Post, beside the search, opens the form for a post in place of the
 list, as Discord's client opens it at the top of a forum
-(`application/new_post.rs`, `NewPostForm`). Discord's client offers it
+(`crates/icebreak-app-conversation/src/new_post.rs`, `NewPostForm`). Discord's client offers it
 with Send Messages on the forum, which is all posting takes. The form has
 a title of at most 100 characters; up to five of the forum's tags, its
 moderated ones only with Manage Threads; the forum's topic as its "Post
@@ -810,7 +810,7 @@ Discord's client sends a settings group whole; Discord broadcasts
 ## Server Discovery
 
 The Discover tile at the foot of the server rail opens Discord's public server
-directory (`DmScreen::Discover`, `application/join.rs`, `discover.rs`). It
+directory (`DmScreen::Discover`, `crates/icebreak-app-account/src/join.rs`, `discover.rs`). It
 fetches discoverable communities from `GET /discoverable-guilds` and searches
 with `GET /discoverable-guilds/search`, paging through results with `offset`
 and `limit`. As Discord's client does, the directory takes the category as

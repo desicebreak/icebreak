@@ -2,13 +2,25 @@
 //! picture, sticker, emoji and role menus, and the edits they make to a
 //! message's own rows.
 
+#[cfg(feature = "plugins")]
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
+#[cfg(feature = "plugins")]
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOnTests;
+#[cfg(feature = "plugins")]
+use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces;
+#[cfg(feature = "plugins")]
+use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces2;
+#[cfg(feature = "plugins")]
+use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces3;
+use icebreak_rune_timeline::message_menu::WindowMessageMenu;
 use std::sync::Arc;
 
-use icebreak_core::chat::Attachment;
+use icebreak_model::chat::Attachment;
 use rune::Runtime;
 
 use super::{press, preview, settled};
-use crate::{plugins::look::Surface, window::Window};
+use crate::window::Window;
+use icebreak_rune_plugins_ui::look::Surface;
 
 const PLUGIN: &str = r##"{
     "api": 1, "id": "com.example.menus", "name": "Menus",
@@ -42,7 +54,7 @@ fn last_item(runtime: &mut Runtime<Window>) -> String {
         .clone()
 }
 
-fn labels(rows: &[crate::view::menu::Row]) -> Vec<String> {
+fn labels(rows: &[icebreak_rune_people::menu::Row]) -> Vec<String> {
     rows.iter().map(|row| row.label.to_string()).collect()
 }
 
@@ -137,7 +149,7 @@ fn a_picture_a_sticker_an_emoji_and_a_role_have_the_plugins_rows() {
     ));
     message.attachments.push(file(
         "sticker.png",
-        icebreak_core::chat::Placement::Sticker,
+        icebreak_model::chat::Placement::Sticker,
         "https://media.discordapp.net/stickers/123456789.png",
     ));
     runtime.invalidate();
@@ -222,7 +234,7 @@ fn a_plugins_kit_icons_draw_in_its_buttons_rows_and_cells() {
     let server = runtime.state.client.state().servers[0].id.clone();
     let mut rows = Vec::new();
     runtime.state.plugin_edit_place_rows(
-        crate::plugins::look::PlaceKind::Server,
+        icebreak_rune_plugins_ui::look::PlaceKind::Server,
         &server,
         &mut rows,
     );

@@ -1,0 +1,36 @@
+[package]
+name = "icebreak-rune-composer"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+license = "GPL-3.0-or-later"
+description = "The composer in the window: its chrome, the pickers, slash commands, link dialogs, forwarding and new threads; see docs/client/structure.md"
+
+[lints]
+workspace = true
+
+[lib]
+doctest = false
+
+[features]
+default = ["plugins"]
+# Matrix beside Discord, as icebreak-rune's feature of the same name.
+matrix = ["icebreak-app-state/matrix", "icebreak-rune-kit/matrix", "icebreak-rune-plugins-ui/matrix"]
+# The plugin system's screens, slots, overlays, toasts, and keybinds.
+plugins = ["icebreak-app-account/plugins", "icebreak-app-expressions/plugins", "icebreak-app-state/plugins", "icebreak-rune-kit/plugins", "icebreak-rune-plugins-ui/plugins"]
+# The headless tests lay the window out without a title bar, as the kit's do.
+testing = ["icebreak-rune-kit/testing", "icebreak-rune-plugins-ui/testing"]
+
+[dependencies]
+icebreak-app-account = { path = "../icebreak-app-account", features = ["discord"] }
+icebreak-app-expressions = { path = "../icebreak-app-expressions", features = ["discord"] }
+icebreak-app-state = { path = "../icebreak-app-state", features = ["discord"] }
+icebreak-model = { path = "../icebreak-model", features = ["discord"] }
+icebreak-text = { path = "../icebreak-text" }
+# Every Rune line names the same URL and rev (Rune's README, "Depending on
+# Rune"); bump them together. The kit picks Rune's features by platform, and
+# Cargo takes the union.
+rune = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", default-features = false }
+icebreak-rune-kit = { path = "../icebreak-rune-kit", default-features = false }
+icebreak-rune-plugins-ui = { path = "../icebreak-rune-plugins-ui", default-features = false }

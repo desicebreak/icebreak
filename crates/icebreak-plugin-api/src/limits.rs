@@ -26,7 +26,7 @@ pub const MAX_CLIPBOARD_BYTES: usize = 1 << 20;
 
 /// Pages of guest memory an instance gets when its manifest doesn't say: 16 MiB.
 pub const DEFAULT_MEMORY_PAGES: u32 = 256;
-/// Fewer pages than this can't hold a Rust PDK plugin and its input.
+/// Fewer pages than this can't hold a Rust plugin kit plugin and its input.
 pub const MIN_MEMORY_PAGES: u32 = 32;
 /// The most a manifest may ask for, with visible consent: 64 MiB.
 pub const MAX_MEMORY_PAGES: u32 = 1024;
@@ -61,7 +61,7 @@ pub const MAX_TOPIC_NAME_BYTES: usize = 128;
 /// belongs in storage, not in one frame each way.
 pub const MAX_CALL_BYTES: usize = 256 << 10;
 
-/// State handed from `yf_deactivate` to the next `yf_activate`.
+/// State handed from `ib_deactivate` to the next `ib_activate`.
 pub const MAX_HANDOFF_BYTES: usize = 256 << 10;
 
 /// The helper's own total cap, before it evicts or refuses an instance: the

@@ -6,10 +6,6 @@ rust-version = "1.100"
 publish = false
 license = "GPL-3.0-or-later"
 
-[package.metadata.cargo-machete]
-# Exact version constraints for LiveKit's API and generated protocol types.
-ignored = ["livekit-api", "livekit-protocol"]
-
 [lints]
 workspace = true
 
@@ -20,14 +16,14 @@ doctest = false
 
 [features]
 default = ["discord"]
-# Matrix: sign-in, encrypted rooms and MatrixRTC voice.
-matrix = ["dep:keyring", "dep:matrix-sdk", "dep:matrix-sdk-ui", "dep:matrix-sdk-crypto", "dep:matrix-rtc-livekit", "dep:matrix-rtc-core", "dep:matrix-rtc-media", "dep:mime"]
+# Matrix: sign-in, encrypted rooms and MatrixRTC voice, in `icebreak-matrix`.
+matrix = ["icebreak-app-state/matrix", "icebreak-media/matrix", "dep:icebreak-matrix"]
 # Discord through the account linked on this device; see docs/discord/README.md.
-discord = ["dep:icebreak-discord", "dep:rand", "dep:base64", "dep:nnnoiseless", "dep:df", "dep:ndarray", "dep:x264-src", "dep:ffmpeg-src", "dep:thorvg-sys"]
+discord = ["icebreak-app-account/discord", "icebreak-app-admin/discord", "icebreak-app-conversation/discord", "icebreak-app-expressions/discord", "icebreak-app-state/discord", "icebreak-audio/discord", "icebreak-media/discord", "icebreak-model/discord", "icebreak-protocol/discord", "dep:icebreak-discord-api", "dep:icebreak-discord-proto", "dep:icebreak-discord-text", "dep:icebreak-discord-voice", "dep:icebreak-discord-voice-net"]
 # Sample states other crates' tests start from, such as a Discord server
 # whose member menu they check; and meters that open no microphone, so the
 # window's tests never read the one of whoever runs them.
-test-fixtures = []
+test-fixtures = ["icebreak-app-account/test-fixtures", "icebreak-app-admin/test-fixtures", "icebreak-app-conversation/test-fixtures", "icebreak-app-expressions/test-fixtures", "icebreak-app-plugins?/test-fixtures", "icebreak-app-state/test-fixtures", "icebreak-audio/test-fixtures", "icebreak-discord-voice?/test-fixtures"]
 # The plugin system's state: manifests, the changes they make to the
 # interface and their settings (docs/plugins/interface.md), the registry of
 # what is enabled, the permissions and network gate in front of it, and the
@@ -44,63 +40,42 @@ test-fixtures = []
 # plugin reaches — a message, a member, a sticker, a sound — is a Discord type,
 # so a build with plugins and without Discord is not a build this repository
 # checks or ships.
-plugins = ["discord", "dep:icebreak-plugins", "dep:fjall", "dep:rmp-serde"]
+plugins = ["discord", "dep:icebreak-app-plugins", "icebreak-app-account/plugins", "icebreak-app-admin/plugins", "icebreak-app-conversation/plugins", "icebreak-app-expressions/plugins", "icebreak-app-state/plugins", "icebreak-audio/plugins", "icebreak-protocol/plugins", "icebreak-discord-text/plugins", "dep:icebreak-plugins", "dep:icebreak-plugins-store", "dep:icebreak-plugins-ui"]
 
 [dependencies]
 anyhow.workspace = true
-bytemuck = "1"
 chrono.workspace = true
-# A Go Live stream's preview goes to Discord as a data URI.
-base64 = { version = "0.23", optional = true }
-# DeepFilterNet 3, through its Rust implementation libDF on tract: Discord
-# voice's noise suppression. The repository's last commit, ported to tract
-# 0.23; see vendor/deep_filter/README.icebreak.md. `default-model` builds the
-# model's weights (MIT/Apache-2.0, 8 MB) into Icebreak.
-df = { package = "deep_filter", path = "../../vendor/deep_filter", default-features = false, features = ["tract", "default-model"], optional = true }
 directories.workspace = true
-# Unicode's emoji, their names and shortcodes: what `:name` finds and the
-# names Discord's settings keep emoji by (`emoji.rs`).
-emojis = "0.9"
-fjall = { workspace = true, optional = true }
 futures-util.workspace = true
-# Decode received images with bounded dimensions before the UI sees them.
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
-# Discord's large badge pictures are SVGs; the window's kit builds it too.
-resvg = { version = "0.51", default-features = false }
-# An animated GIF's frame timings, read without decoding its pictures; the
-# version the image crate decodes with.
-gif = "0.14"
-keyring = { workspace = true, optional = true }
 livekit.workspace = true
-# LiveKit 0.7.48 needs the matching API and generated protocol types.
-livekit-api = "=0.5.3"
-livekit-protocol = "=0.7.9"
-# libDF's frames, at the version it uses.
-ndarray = { version = "0.17", optional = true }
-# The FFT for taking room reverb out of the Discord microphone, and for the
-# room around Icebreak's own sounds; libDF uses it too.
-realfft = "3.5"
-# RNNoise, a Rust port: Discord voice's other noise suppressor, to compare.
-nnnoiseless = { version = "0.5.2", default-features = false, optional = true }
-rand = { version = "0.10", optional = true }
-# The stream worker hands video frames to the UI through a shared mapping.
-memmap2 = "0.9"
-# The system's language, to start in it.
-sys-locale = "0.3"
-matrix-sdk = { workspace = true, optional = true }
-matrix-sdk-ui = { workspace = true, optional = true }
-matrix-sdk-crypto = { workspace = true, optional = true }
-matrix-rtc-livekit = { workspace = true, optional = true }
-matrix-rtc-core = { workspace = true, optional = true }
-matrix-rtc-media = { workspace = true, optional = true }
-mime = { version = "0.3", optional = true }
-# Plain-text reply snippets and Matrix's CommonMark; the SDK already uses it to format messages.
-pulldown-cmark = { version = "0.13", default-features = false }
-# The parser combinators Discord's Markdown rules are written with.
-winnow = { version = "1", default-features = false, features = ["std"] }
-rmp-serde = { workspace = true, optional = true }
 rustls.workspace = true
 serde.workspace = true
+# The application's state: `Application`, `AppState`, actions and effects, and the
+# hook tables this crate fills; see `crates/icebreak-app-state`.
+icebreak-app-state = { path = "../icebreak-app-state" }
+# The areas of the application above the state: the conversation, and the admin, account and
+# expressions beside each other; see `crates/icebreak-app-conversation` and the crates beside it.
+icebreak-app-account = { path = "../icebreak-app-account" }
+icebreak-app-admin = { path = "../icebreak-app-admin" }
+icebreak-app-conversation = { path = "../icebreak-app-conversation" }
+icebreak-app-expressions = { path = "../icebreak-app-expressions" }
+# The application's side of the plugin system, in a build with plugins.
+icebreak-app-plugins = { path = "../icebreak-app-plugins", optional = true }
+# The text the app reads and writes: Markdown, links, the clock and the
+# translated strings; see `crates/icebreak-text`.
+icebreak-text = { path = "../icebreak-text" }
+# The chat model, ids, voice types and pictures; see `crates/icebreak-model`.
+icebreak-model = { path = "../icebreak-model" }
+# What the window and the networks say to each other; see `crates/icebreak-protocol`.
+icebreak-protocol = { path = "../icebreak-protocol" }
+# Icebreak's sound: the devices, the sounds and the microphone's processing; see
+# `crates/icebreak-audio`.
+icebreak-audio = { path = "../icebreak-audio" }
+# The video and picture decoders, the codecs and the stream worker, with the C
+# sources they build; see `crates/icebreak-media`.
+icebreak-media = { path = "../icebreak-media" }
+# Matrix: sign-in, encrypted rooms and MatrixRTC voice; see `crates/icebreak-matrix`.
+icebreak-matrix = { path = "../icebreak-matrix", optional = true }
 # The wire types the plugin helper speaks, and the ones plugin code behind the
 # feature names: serde and serde_json over plain data, small enough to compile
 # in every build, so that the code outside `plugins` needn't be gated to name
@@ -109,71 +84,25 @@ icebreak-plugin-api = { path = "../icebreak-plugin-api" }
 # The plugin system's knowledge: manifests, the store, permissions and the
 # gate in front of them; see `crates/icebreak-plugins`.
 icebreak-plugins = { path = "../icebreak-plugins", optional = true }
-# The digests that name installed themes' files and check plugin modules.
-sha2 = { workspace = true }
+icebreak-plugins-store = { path = "../icebreak-plugins-store", optional = true }
+icebreak-plugins-ui = { path = "../icebreak-plugins-ui", optional = true }
 serde_json.workspace = true
 toml.workspace = true
-icebreak-discord = { path = "../icebreak-discord", optional = true }
-# Go Live's and the camera's H264 encoder, built from source; see native/h264.c.
-x264-src = { path = "../../vendor/x264-src", optional = true }
-# Go Live's hardware encoders, FFmpeg's, built from source; see native/hwenc.c.
-ffmpeg-src = { path = "../../vendor/ffmpeg-src", optional = true }
+icebreak-discord-api = { path = "../icebreak-discord-api", optional = true }
+icebreak-discord-proto = { path = "../icebreak-discord-proto", optional = true }
+icebreak-discord-voice-net = { path = "../icebreak-discord-voice-net", optional = true }
+# Discord's text chat and its voice, which the backend runner starts; see
+# `crates/icebreak-discord-text` and `crates/icebreak-discord-voice`.
+icebreak-discord-text = { path = "../icebreak-discord-text", optional = true }
+icebreak-discord-voice = { path = "../icebreak-discord-voice", optional = true }
 tempfile.workspace = true
-# A theme from GitHub comes as the .tar.gz archive of one commit; both are
-# versions Icebreak's dependencies already build.
-flate2 = "1"
-tar = { version = "0.4", default-features = false }
-# A theme's fonts are parsed whole before anything draws with them; the
-# version Icebreak's dependencies already build.
-ttf-parser = "0.25"
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
-# CPU rendering of Discord's Lottie stickers, without file access or expressions.
-thorvg-sys = { version = "0.4", default-features = false, features = ["vendored", "lottie", "threads"], optional = true }
-uuid.workspace = true
-# Where a link really goes: the address parsed (and an internationalised host
-# turned to punycode) by `url`, its registrable domain by the Public Suffix
-# List compiled in by `psl`, its scripts by the Unicode tables `idna` already
-# carries (`icu_properties`); see `link_host.rs`.
-url.workspace = true
-psl = "2"
-icu_properties = "2"
-idna = "1"
-# Icebreak's own sound on Linux, macOS, iOS and Android, and Windows's second
-# choice: ALSA, WASAPI, CoreAudio and AAudio behind one API; see
-# `audio_io/portable.rs`.
-cpal = { version = "0.18", default-features = false }
-# Levels the voice in LiveKit's calls, and sends the camera from pooled
-# buffers, through Icebreak's patch to its WebRTC bindings.
-webrtc-sys = "=0.3.35"
-# Holds the camera's video source from those bindings.
-cxx = "1"
-
-[build-dependencies]
-# The Go Live codec shims compile against the libvpx, OpenH264 and FFmpeg
-# headers in libwebrtc's archive.
-cc = "1"
-webrtc-sys-build = "=0.3.18"
 
 [target.'cfg(target_os = "linux")'.dependencies]
-# cpal's PulseAudio host, a client of the sound server that needs no libpulse,
-# and talks to PipeWire's PulseAudio server too; devices go by the server's
-# descriptions, as LiveKit's do.
-cpal = { version = "0.18", default-features = false, features = ["pulseaudio"] }
 # Real-time priority for the audio threads.
 libc = "0.2"
-# The input meter reads the microphone locally through PulseAudio, the sound
-# server WebRTC already uses on Linux, without involving a call.
-libpulse-binding = { version = "2", default-features = false }
-libpulse-simple-binding = { version = "2", default-features = false }
-
-[target.'cfg(target_os = "android")'.dependencies]
-# cpal opens AAudio through the Java VM and a context, and libwebrtc
-# finds its Java classes through them; `audio_io` hands both.
-ndk-context = "0.1"
-# LiveKit's libwebrtc takes the VM and context as these, the version it uses.
-jni = "0.21"
 
 [target.'cfg(windows)'.dependencies]
 # Icebreak's own sound goes through WASAPI. sysinfo already builds this
@@ -194,10 +123,11 @@ windows = { version = "0.62", features = [
     "Win32_UI_HiDpi",
     "Win32_UI_WindowsAndMessaging",
 ] }
-# What `#[implement]` expands to names it.
-windows-core = "0.62"
 
 [dev-dependencies]
+# Core's tests keep audio off the system's devices, as this crate's own tests
+# did when audio lived here.
+icebreak-audio = { path = "../icebreak-audio", features = ["test-fixtures"] }
 tracing-subscriber = { workspace = true, features = ["env-filter"] }
 # Animated PNGs to read frame timings from, the version the image crate uses.
 png = "0.18"

@@ -1,6 +1,7 @@
 //! Moving between conversations, servers and screens, and back and forward.
 
 use super::*;
+use icebreak_protocol::chat::Notification;
 
 #[test]
 fn the_requests_screen_stands_in_for_a_conversation() {
@@ -40,7 +41,7 @@ fn the_requests_screen_stands_in_for_a_conversation() {
 
 #[test]
 fn locked_channels_show_without_asking_for_their_messages() {
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(Event::Connected {
         user: "@alice:test".into(),
         trusted: true,
@@ -82,7 +83,7 @@ fn locked_channels_show_without_asking_for_their_messages() {
 fn notifications_name_the_place_and_open_it() {
     let mut app = connected();
     let notify = |app: &mut Application, room: &str| {
-        let effects = app.apply(Event::Notify(chat::Notification {
+        let effects = app.apply(Event::Notify(Notification {
             room: room.into(),
             author: "Sam".into(),
             body: "Thinking co-op".into(),
@@ -165,7 +166,7 @@ fn the_quick_switcher_finds_places_as_discords_does() {
                 ..preview_room("staff", "staff", false, 3)
             },
             ChatRoom {
-                category: crate::discord::REQUESTS.into(),
+                category: icebreak_app_state::discord::REQUESTS.into(),
                 request: true,
                 ..preview_room("request", "Ronja", true, 2)
             },
@@ -271,10 +272,8 @@ fn rooms_and_servers_link_and_name_themselves_as_their_networks_do() {
 #[test]
 #[cfg(feature = "discord")]
 fn discord_channels_join_unless_locked_and_hidden_ones_show_on_request() {
-    use icebreak_discord::{
-        ready::{Access, Channel, Server},
-        service::{Snapshot, Status},
-    };
+    use icebreak_discord_api::service::{Snapshot, Status};
+    use icebreak_discord_proto::ready::{Access, Channel, Server};
     let mut app = connected();
     app.apply(discord_event(Snapshot {
         status: Status::Online,
@@ -330,7 +329,7 @@ fn discord_channels_join_unless_locked_and_hidden_ones_show_on_request() {
     let effects = app.dispatch(Action::RequestJoinVoice("discord:10:11".into()));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Voice(voice::Command::Join(id)))] if id == "discord:10:11"
+        [Effect::Backend(Command::Voice(icebreak_model::voice::Command::Join(id)))] if id == "discord:10:11"
     ));
 }
 

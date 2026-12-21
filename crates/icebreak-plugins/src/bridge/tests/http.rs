@@ -1,7 +1,7 @@
 use super::*;
-use crate::network::{ConnectPlan, Resolver, Served, Transport};
 use futures_util::future::BoxFuture;
 use futures_util::stream::{self, StreamExt};
+use icebreak_plugins_store::network::{ConnectPlan, Resolver, Served, Transport};
 use std::net::IpAddr;
 
 /// A transport that answers 200 with one piece of body and no socket.

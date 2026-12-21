@@ -1,0 +1,61 @@
+//! State the window keeps between frames for `view/picker`.
+
+use rune::TextEdit;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PickerTab {
+    #[default]
+    Emoji,
+    Gifs,
+    Stickers,
+}
+
+/// What the picker gives an emoji to: the composer, a message to react to,
+/// or the custom status.
+#[allow(
+    dead_code,
+    reason = "the profile page opens it for the status emoji once it has one"
+)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum PickerTarget {
+    #[default]
+    Composer,
+    React(String),
+    Status,
+}
+
+/// Window-local state for the Expression Picker modal.
+pub struct PickerUi {
+    pub open: bool,
+    pub target: PickerTarget,
+    /// The emoji the picker gave the custom status.
+    pub status_emoji: Option<String>,
+    pub tab: PickerTab,
+    pub emoji_query: TextEdit,
+    pub gif_query: TextEdit,
+    pub told_gif_query: String,
+    pub sticker_query: TextEdit,
+    pub told_sticker_query: String,
+    pub kept_emoji: Vec<String>,
+    pub shown_gifs: Vec<(String, u32, u32)>,
+    pub shown_stickers: Vec<String>,
+}
+
+impl Default for PickerUi {
+    fn default() -> Self {
+        Self {
+            open: false,
+            target: PickerTarget::Composer,
+            status_emoji: None,
+            tab: PickerTab::Emoji,
+            emoji_query: TextEdit::new(""),
+            gif_query: TextEdit::new(""),
+            told_gif_query: String::new(),
+            sticker_query: TextEdit::new(""),
+            told_sticker_query: String::new(),
+            kept_emoji: Vec::new(),
+            shown_gifs: Vec::new(),
+            shown_stickers: Vec::new(),
+        }
+    }
+}

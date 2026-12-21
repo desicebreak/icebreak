@@ -172,7 +172,7 @@ and keeping it that way avoids punching holes in that sandbox per plugin or
 restarting the helper whenever a folder changes. The parent reads and writes on
 the plugin's behalf instead, through `fs.list`, `fs.stat`, `fs.read`, `fs.write` and
 `fs.thumbnail` ([the ABI](abi.md#the-powerful-tiers-calls)), and every path goes
-through one resolver (`icebreak-plugins/src/files.rs`):
+through one resolver (`icebreak-plugins-store/src/files.rs`):
 
 - a path is plain parts joined by `/`; `..`, a root, a drive, a backslash or a
   NUL is refused before anything is opened;
@@ -205,7 +205,7 @@ through a browser. One request a connection, a head of 16 KiB, a body of 1 MiB,
 eight at a time, an answer in 30 seconds or a 504.
 
 `net.socket` opens a connection for the plugin in the parent
-([`socket.rs`](../../crates/icebreak-plugins/src/socket.rs)): `net.connect
+([`socket.rs`](../../crates/icebreak-plugins-store/src/socket.rs)): `net.connect
 { host, port, tls?, websocket? }` is answered `pending`, and every answer after
 that is the connection's news, `connected`, `data`, `text` (a WebSocket's text
 message) and `closed` with its reason, which always comes last. `net.send
@@ -455,7 +455,7 @@ in `application_id`: a web address becomes an `mp:` key through
 Presence bridge does it for a game, and any other name is looked up in that
 application's assets. How often it changes is Discord's: the gateway takes
 five presence updates in twenty seconds and Icebreak's gateway already holds
-the rest back to the latest (`icebreak-discord/src/gateway.rs`). While the
+the rest back to the latest (`icebreak-discord-api/src/gateway/mod.rs`). While the
 account is invisible no plugin activity is sent, as no song is. One plugin's
 activity shows at a time. Settings → Plugins shows the owner and name once
 the Discord session accepts the change. A failed replacement leaves the
@@ -493,7 +493,7 @@ them, and servers as `rooms.list` does; each list is highest first.
 
 **Spotify.** Discord lends the account's linked Spotify an access token
 (`GET /users/@me/connections/spotify/{id}/access-token`), which is how Icebreak
-already shows "Listening to Spotify" (`icebreak-discord/src/spotify.rs`) and how
+already shows "Listening to Spotify" (`icebreak-discord-api/src/spotify.rs`) and how
 Vencord's SpotifyControls controls playback. Icebreak makes the requests to
 `api.spotify.com/v1/me/player` itself, and the token never leaves
 `icebreak-discord`: a plugin names what it wants. Spotify's reference says of
@@ -556,9 +556,9 @@ inside one frame. A response body above 752 KiB is written to
 `<data>/plugins-http/` as it arrives rather than carried in the answer.
 
 The gate is handed a transport by the application,
-[`transport.rs`](../../crates/icebreak-plugins/src/transport.rs), because
+[`transport.rs`](../../crates/icebreak-plugins-store/src/transport.rs), because
 `icebreak-plugins` has no HTTP client and no trust roots of its own:
-[`network.rs`](../../crates/icebreak-plugins/src/network.rs) defines `Transport`
+[`network.rs`](../../crates/icebreak-plugins-store/src/network/mod.rs) defines `Transport`
 and `Resolver` and leaves them to the crate that owns the client.
 A successful response too large to fit inline carries a `body_id` and its length
 in `bytes`. The plugin can read up to 512 KiB at a time with `http.read` and

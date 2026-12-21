@@ -26,7 +26,7 @@ local state = {
 local function draw()
 	local cell = if state.jump > 0 then 4 elseif state.asleep then 3 else state.frame
 	local fps = if state.asleep then ASLEEP_FPS else AWAKE_FPS
-	local answer = yf_call(yf_json_encode({
+	local answer = ib_call(ib_json_encode({
 		method = "overlay.set",
 		payload = {
 			sprites = {
@@ -44,9 +44,9 @@ local function draw()
 			fps = fps,
 		},
 	}))
-	local parsed = yf_json_decode(answer)
+	local parsed = ib_json_decode(answer)
 	if type(parsed) == "table" and parsed.error ~= nil then
-		yf_post(yf_json_encode({
+		ib_post(ib_json_encode({
 			method = "log",
 			payload = { level = "error", message = `the cat couldn't be drawn: {parsed.error}` },
 		}))
@@ -90,16 +90,16 @@ local function step(at_ms: number, px: number?, py: number?, width: number, heig
 	end
 end
 
-function M.yf_activate(_payload: string)
+function M.ib_activate(_payload: string)
 	state.x = -SHOWN
 	state.y = -SHOWN
 	draw()
 end
 
-function M.yf_deactivate() end
+function M.ib_deactivate() end
 
-function M.yf_input(payload: string)
-	local input = yf_json_decode(payload)
+function M.ib_input(payload: string)
+	local input = ib_json_decode(payload)
 	if type(input) ~= "table" then
 		return
 	end

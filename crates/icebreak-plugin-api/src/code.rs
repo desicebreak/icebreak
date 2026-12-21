@@ -58,7 +58,7 @@ impl Span {
     }
 }
 
-/// What `yf_code_block` is given: one block, named by its content hash.
+/// What `ib_code_block` is given: one block, named by its content hash.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CodeBlockRequest {
     /// The block, by the content hash the parent files the answer under.
