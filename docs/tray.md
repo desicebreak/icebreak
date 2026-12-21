@@ -144,7 +144,7 @@ which the window's pages would otherwise stay in; they come back from the
 standby list if touched.
 
 Closing to the tray also drops the shared cache of decoded Discord
-previews and dismisses an open profile card. 
+previews and dismisses an open profile card.
 The core's state stays, and so does each area's own (the rail, the sidebar,
 the timeline, the composer), so a new window shows them without asking the
 core again.
