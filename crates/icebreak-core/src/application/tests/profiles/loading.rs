@@ -193,7 +193,7 @@ fn decorations_and_nameplates_reach_profiles_and_the_account() {
         (4, 3, &[0x00ff00][..])
     );
     // Without Matrix the account is Discord's, and its card has both.
-    if cfg!(not(feature = "matrix")) {
+    if !icebreak_app_state::signs_in(Network::Matrix) {
         assert_eq!(app.state.discord().decoration.as_deref(), Some("mine.png"));
         let plate = app.state.discord().nameplate.as_ref().unwrap();
         assert_eq!(
@@ -295,7 +295,7 @@ fn profile_switches_that_are_off_ask_for_nothing() {
         "the effect, the frame and the badge levels are asked about"
     );
     assert!(app.requested_pictures.contains("ring.png"));
-    if cfg!(not(feature = "matrix")) {
+    if !icebreak_app_state::signs_in(Network::Matrix) {
         assert!(app.requested_pictures.contains("mine.png"));
         assert!(app.requested_pictures.contains("plate.png"));
     }

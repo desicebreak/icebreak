@@ -90,16 +90,25 @@ fn the_code_panel_follows_the_sessions_progress() {
     assert_eq!(runtime.state.client.state().discord().sign_in, None);
 }
 
+/// Whether the tests list Matrix beside Discord (`ICEBREAK_TEST_NETWORKS`).
+fn with_matrix() -> bool {
+    icebreak_app_state::signs_in(Network::Matrix)
+}
+
 #[test]
-#[cfg(not(feature = "matrix"))]
 fn one_network_needs_no_choice() {
+    if with_matrix() {
+        return;
+    }
     let runtime = signed_out();
     assert!(runtime.find("signin/networks").is_none());
 }
 
 #[test]
-#[cfg(feature = "matrix")]
 fn the_chooser_switches_between_each_networks_way_in() {
+    if !with_matrix() {
+        return;
+    }
     let mut runtime = signed_out();
     assert!(runtime.find("signin/network/matrix").is_some());
     // Matrix's form, its first field holding the flow's first value.

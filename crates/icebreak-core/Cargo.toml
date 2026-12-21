@@ -16,10 +16,6 @@ doctest = false
 
 [features]
 default = ["discord"]
-# Lists Matrix among the networks a build signs in to where no program
-# registered its networks, as in the window's tests; it pulls in no crate.
-# A program registers `icebreak-matrix`'s network itself (`chat::register`).
-matrix = []
 # Discord through the account linked on this device; see docs/discord/README.md.
 discord = ["icebreak-audio/discord", "icebreak-media/discord", "dep:icebreak-discord-api", "dep:icebreak-discord-proto", "dep:icebreak-discord-text", "dep:icebreak-discord-voice", "dep:icebreak-discord-voice-net"]
 # Sample states other crates' tests start from, such as a Discord server

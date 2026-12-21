@@ -150,7 +150,7 @@ The features:
 |---|---|---|
 | `desktop` | root | the window, the desktop around it and `discord` |
 | `discord` | root, core, audio, media, themes | Discord's code; the window shows it in every build |
-| `matrix` | root, core, media, window crates | Matrix beside Discord (`icebreak-matrix`) |
+| `matrix` | root, media | Matrix beside Discord (`icebreak-matrix`); the window and core ask the networks registered, and take no feature for it |
 | `plugins` | root, core, `icebreak-app-*`, audio, discord-text, plugin-types, protocol, themes, window crates | the plugin system; requires `discord` |
 | `test-fixtures` | core, `icebreak-app-*`, audio, discord-voice | sample states, and audio that opens no device; turn it on in `[dev-dependencies]` |
 | `testing` | window crates | the hooks and items the headless tests read; `icebreak-rune`'s dev-dependencies turn it on |
@@ -282,8 +282,10 @@ the tests with Matrix beside Discord; then, in `target/check-combinations/`
 so their binary doesn't replace the desktop one, the builds without the
 window: Clippy with Matrix alone, in the program and the core, and the
 headless build's Clippy and smoke test with both networks. Run it before a
-release and after a change to code that Matrix shares, such as
-`#[cfg(feature = "matrix")]` branches in `icebreak-core` and the app. Each
+release and after a change to code that Matrix shares. Its tests run with
+`ICEBREAK_TEST_NETWORKS=discord,matrix`: where no program registers its
+networks, as in core's and the window's tests, the tests list the networks
+it names by id, and Discord alone without it. Each
 step prints `=== step` and `rc=N` when it ends, with Rust's errors when it
 fails, and keeps its full log under `target/check/`. The script runs every
 step and exits non-zero if any failed.

@@ -89,8 +89,11 @@ fn security_gates_are_shared_by_every_ui_adapter() {
 /// A form's answers start the backend, trimmed but for the password; one
 /// left empty asks for it.
 #[test]
-#[cfg(feature = "matrix")]
 fn signs_in_with_a_forms_answers() {
+    // Only where the tests list Matrix (`ICEBREAK_TEST_NETWORKS`).
+    if !icebreak_app_state::signs_in(Network::Matrix) {
+        return;
+    }
     let form = |homeserver: &str, username: &str, password: &str| {
         Action::SignInAnswer(icebreak_protocol::backend::SignInAnswers {
             network: Network::Matrix,

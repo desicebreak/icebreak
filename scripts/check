@@ -90,12 +90,14 @@ steps+=(clippy-plugins test-plugins)
 # after the steps above, not beside them: two compiles at once ran the
 # machine out of memory.
 if [[ $matrix ]]; then
-  full=(--workspace --features icebreak/matrix,icebreak-core/matrix)
+  full=(--workspace --features icebreak/matrix)
   run clippy-matrix "${clippy[@]}" "${full[@]}" -- -D warnings
-  run test-matrix cargo test --locked "${profile[@]}" "${full[@]}"
+  # The tests list Matrix beside Discord where no program registers networks.
+  run test-matrix env ICEBREAK_TEST_NETWORKS=discord,matrix \
+    cargo test --locked "${profile[@]}" "${full[@]}"
   export CARGO_TARGET_DIR=target/check-combinations
   run clippy-matrix-only "${clippy[@]}" -p icebreak -p icebreak-core \
-    --no-default-features --features icebreak/matrix,icebreak-core/matrix -- -D warnings
+    --no-default-features --features icebreak/matrix -- -D warnings
   run clippy-headless "${clippy[@]}" -p icebreak --no-default-features --features matrix,discord -- -D warnings
   run smoke-headless cargo run --locked -p icebreak "${profile[@]}" --no-default-features --features matrix,discord -- --smoke-test
   steps+=(clippy-matrix test-matrix clippy-matrix-only clippy-headless smoke-headless)

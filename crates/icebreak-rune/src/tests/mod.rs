@@ -36,8 +36,6 @@ mod messages;
 mod mobile_nav;
 mod mobile_pages;
 mod mobile_settings;
-// The Matrix build asks for a Matrix ID first, with no token field.
-#[cfg(not(feature = "matrix"))]
 mod mobile_signin;
 mod peek;
 mod people;

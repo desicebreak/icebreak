@@ -8,22 +8,37 @@ use icebreak_app_state::state::NetworkTaps;
 use icebreak_model::network::{Network, NetworkInfo};
 use icebreak_protocol::backend::SignInFlow;
 
-/// The networks a build carries when no program registered any, as in
-/// tests: core's features name them for those.
-static BUILT: &[&NetworkInfo] = &[
-    #[cfg(feature = "discord")]
-    &icebreak_model::network::DISCORD,
-    #[cfg(feature = "matrix")]
-    &icebreak_model::network::MATRIX,
-];
+/// The networks a build lists when no program registered any, as in tests:
+/// Discord, where core has it, and in tests those `ICEBREAK_TEST_NETWORKS`
+/// names by id, such as `discord,matrix`, as `scripts/check --matrix` runs
+/// them.
+fn unregistered() -> &'static [&'static NetworkInfo] {
+    static LISTED: OnceLock<&'static [&'static NetworkInfo]> = OnceLock::new();
+    LISTED.get_or_init(|| {
+        #[cfg(any(test, feature = "test-fixtures"))]
+        if let Ok(ids) = std::env::var("ICEBREAK_TEST_NETWORKS") {
+            let listed: Box<[&'static NetworkInfo]> = icebreak_model::network::NETWORKS
+                .iter()
+                .copied()
+                .filter(|info| ids.split(',').any(|id| id.trim() == info.id))
+                .collect();
+            return Box::leak(listed);
+        }
+        static BUILT: &[&NetworkInfo] = &[
+            #[cfg(feature = "discord")]
+            &icebreak_model::network::DISCORD,
+        ];
+        BUILT
+    })
+}
 
 /// The networks this build signs in to: those the program registered, or
-/// the ones its tests are built with.
+/// the ones its tests list.
 fn networks() -> &'static [&'static NetworkInfo] {
     static REGISTERED: OnceLock<&'static [&'static NetworkInfo]> = OnceLock::new();
     let registered = crate::chat::registered();
     if registered.is_empty() {
-        return BUILT;
+        return unregistered();
     }
     // Made once, and kept for the program's life, as the taps are.
     REGISTERED.get_or_init(|| {

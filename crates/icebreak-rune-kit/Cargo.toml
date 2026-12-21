@@ -15,8 +15,6 @@ doctest = false
 
 [features]
 default = ["plugins"]
-# Matrix beside Discord, as icebreak-iced's feature of the same name.
-matrix = ["icebreak-core/matrix"]
 # The plugin system's screens, slots, overlays, toasts, and keybinds.
 plugins = ["icebreak-core/plugins", "icebreak-app-account/plugins", "icebreak-app-conversation/plugins", "icebreak-app-state/plugins", "icebreak-audio/plugins", "icebreak-discord-text/plugins", "icebreak-protocol/plugins", "icebreak-themes/plugins", "dep:icebreak-app-plugins", "dep:icebreak-plugins-ui", "dep:icebreak-plugin-api"]
 # The headless tests of the window lay it out without a title bar

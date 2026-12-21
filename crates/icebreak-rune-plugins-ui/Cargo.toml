@@ -15,8 +15,6 @@ doctest = false
 
 [features]
 default = ["plugins"]
-# Matrix beside Discord, as icebreak-rune's feature of the same name.
-matrix = ["icebreak-rune-kit/matrix"]
 # The plugin system's screens, slots, overlays, toasts, and keybinds.
 plugins = ["icebreak-app-account/plugins", "icebreak-app-state/plugins", "icebreak-protocol/plugins", "dep:icebreak-app-plugins", "dep:icebreak-plugins-store", "dep:icebreak-plugins-ui", "dep:icebreak-plugin-api", "icebreak-rune-kit/plugins"]
 # The headless tests lay the window out without a title bar, as the kit's do.
