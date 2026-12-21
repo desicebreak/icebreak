@@ -105,6 +105,7 @@ pub enum Route {
     Voice,
     Matrix,
     Discord,
+    Fluxer,
     /// Every network, each for its own rooms.
     Every,
 }
@@ -119,6 +120,7 @@ impl Route {
         match network {
             Network::Discord => Self::Discord,
             Network::Matrix => Self::Matrix,
+            Network::Fluxer => Self::Fluxer,
         }
     }
 }

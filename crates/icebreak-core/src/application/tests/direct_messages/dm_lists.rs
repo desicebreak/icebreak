@@ -436,3 +436,26 @@ fn discord_message_requests_are_answered_not_written_to() {
         "only requests are answered"
     );
 }
+
+#[test]
+fn fluxer_writes_use_the_fluxer_connection_without_bypassing_matrix_trust() {
+    let mut app = connected();
+    let mut room = preview_room("f:@me:account.72", "Rune", true, 2);
+    room.encrypted = false;
+    room.reacts = icebreak_model::chat::Reacts::None;
+    app.state.primary_mut().trusted = false;
+    assert!(!app.state.writable(&room));
+    app.apply(
+        ViewBuilder::new(Network::Fluxer)
+            .rooms([room.clone()])
+            .event(),
+    );
+    assert!(app.state.writable(&room));
+    assert_eq!(
+        app.state.reactable(&room),
+        icebreak_model::chat::Reacts::None
+    );
+    assert!(!app.state.writable(&preview_room("dm", "Matrix", true, 2)));
+    room.read_only = true;
+    assert!(!app.state.writable(&room));
+}

@@ -7,7 +7,9 @@
 
 use icebreak_app_state::prelude::*;
 use icebreak_app_state::state::network_taps;
-use icebreak_protocol::backend::{FieldKind, QR, SignInAnswers, SignInProgress, Which};
+use icebreak_protocol::backend::{
+    AUTHENTICATOR, FieldKind, QR, SignInAnswers, SignInProgress, Which,
+};
 
 #[doc(hidden)]
 pub trait SigningIn {
@@ -48,6 +50,13 @@ impl SigningIn for Application {
         let Some(flow) = (network_taps().sign_in)(network) else {
             return vec![];
         };
+        let code = matches!(answers.answers.as_slice(), [(AUTHENTICATOR, _)]);
+        let phase = self.state.account_on(network).sign_in.as_ref();
+        if matches!(phase, Some(SignInPhase::CheckingAuthenticator))
+            || code != matches!(phase, Some(SignInPhase::Authenticator(_)))
+        {
+            return vec![];
+        }
         // What was typed, as it's sent: a password as it is.
         for (key, answer) in &mut answers.answers {
             if flow.kind(key) != Some(FieldKind::Password) {
@@ -68,7 +77,9 @@ impl SigningIn for Application {
                 .any(|account| account.signed_in.is_some());
         let account = self.state.account_on_mut(network);
         account.session_kept = false;
-        account.sign_in = Some(if answers.has(QR) {
+        account.sign_in = Some(if code {
+            SignInPhase::CheckingAuthenticator
+        } else if answers.has(QR) {
             SignInPhase::Starting
         } else {
             SignInPhase::Checking
@@ -122,6 +133,7 @@ impl SigningIn for Application {
         }
         let account = self.state.account_on_mut(network);
         let phase = match progress {
+            SignInProgress::Authenticator(error) => SignInPhase::Authenticator(error),
             SignInProgress::Code(address) => SignInPhase::Code(address),
             SignInProgress::Scanned(name) => SignInPhase::Scanned(name),
             // The browser shows the captcha; the screen says so and can

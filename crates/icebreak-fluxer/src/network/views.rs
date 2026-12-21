@@ -1,0 +1,134 @@
+//! Translate only the channel kinds this session can open.
+use super::Login;
+use crate::model::{Channel, ChannelKind, Message};
+use icebreak_model::{
+    chat::{ChatMessage, ChatRoom, ChatServer, Reacts},
+    network::Network,
+};
+use icebreak_protocol::chat::{AccountView, Connection, OwnAccount, SignedIn};
+use std::sync::Arc;
+
+impl Login {
+    pub(super) fn view(&mut self, name: String) -> anyhow::Result<AccountView> {
+        let mut view = AccountView::new(Network::Fluxer);
+        view.status = Connection::Online;
+        view.user = Some(self.user.clone());
+        view.account = Some(OwnAccount {
+            name: name.clone(),
+            ..Default::default()
+        });
+        view.signed_in = Some(SignedIn {
+            user: name,
+            trusted: false,
+            storage: "Memory only",
+        });
+        let mut rooms = Vec::new();
+        let mut servers = Vec::new();
+        for channel in self.account.direct_messages(&self.http)? {
+            if matches!(channel.kind, ChannelKind::Dm | ChannelKind::GroupDm) {
+                rooms.push(room(
+                    format!("f:@me:{}.{}", self.id, channel.id.0),
+                    &channel,
+                    true,
+                ));
+            }
+        }
+        for guild in self.account.guilds(&self.http)? {
+            let mut server = ChatServer {
+                id: format!("f:{}.{}", self.id, guild.id.0),
+                name: guild.name,
+                ..Default::default()
+            };
+            for channel in self.account.channels(&self.http, &guild.id)? {
+                if channel.kind != ChannelKind::Text {
+                    continue;
+                }
+                let id = format!("{}:{}", server.id, channel.id.0);
+                server.channels.push(id.clone());
+                rooms.push(room(id, &channel, false));
+            }
+            servers.push(Arc::new(server));
+        }
+        view.rooms = rooms.into();
+        view.servers = servers.into();
+        Ok(view)
+    }
+}
+
+fn room(id: String, channel: &Channel, direct: bool) -> Arc<ChatRoom> {
+    Arc::new(ChatRoom {
+        id,
+        network: Network::Fluxer,
+        capabilities: Default::default(),
+        name: channel.display_name(),
+        direct,
+        voice: false,
+        voice_limit: None,
+        encrypted: false,
+        members: 0,
+        unread: 0,
+        mentions: 0,
+        muted: false,
+        last_read: None,
+        locked: false,
+        join_locked: false,
+        read_only: false,
+        can_attach: false,
+        reacts: Reacts::None,
+        slowmode: 0,
+        slowed: false,
+        timed_out_until: None,
+        category: String::new(),
+        category_id: None,
+        request: false,
+        person: None,
+        people: vec![],
+        ringing: vec![],
+        recipients: vec![],
+        call_region: None,
+        incoming: false,
+        avatar: None,
+        group_avatars: None,
+        named: false,
+        decoration: None,
+        nameplate: None,
+        style: None,
+        upload_limit: 0,
+        presence: None,
+        activity: None,
+        activities: Default::default(),
+        parent: None,
+        forum: false,
+        mark: Default::default(),
+        unlisted: false,
+        tag: None,
+        official: false,
+        empty: false,
+        preview: None,
+        voice_started: None,
+        allowed: Default::default(),
+    })
+}
+
+pub(super) fn message(message: Message, user: &str) -> ChatMessage {
+    let timestamp = message
+        .timestamp
+        .as_deref()
+        .and_then(|text| chrono::DateTime::parse_from_rfc3339(text).ok())
+        .and_then(|date| u64::try_from(date.timestamp()).ok())
+        .unwrap_or_default();
+    ChatMessage {
+        id: format!("f:{}", message.id.0),
+        item: message.id.0,
+        author: message.author.display_name().to_owned(),
+        own: message.author.id.as_str() == user,
+        sender: format!("f:{}", message.author.id.0),
+        bot: message.author.bot,
+        body: message.content,
+        formatted: true,
+        edited: message.edited_timestamp.is_some(),
+        timestamp,
+        time: icebreak_text::clock::time(timestamp),
+        ..Default::default()
+    }
+}

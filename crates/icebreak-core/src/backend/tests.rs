@@ -168,3 +168,28 @@ fn a_sign_in_to_a_network_the_build_lacks_is_refused() {
         assert!(next(&mut events).await.is_none());
     });
 }
+
+#[test]
+fn closing_the_window_closes_every_session_command_stream() {
+    let runtime = Arc::new(BackgroundRuntime::new().unwrap());
+    let directory = tempfile::tempdir().unwrap();
+    let (networks, _taken) = networks(&DISCORD, false);
+    let (commands, receiver) = mpsc::unbounded_channel();
+    let (events, _events) = mpsc::unbounded_channel();
+    drop(commands);
+    runtime.block_on(async {
+        tokio::time::timeout(
+            Duration::from_secs(3),
+            run(
+                runtime.clone(),
+                directory.path().into(),
+                networks,
+                Which::Saved,
+                receiver,
+                events,
+            ),
+        )
+        .await
+        .expect("no command sender should keep the sessions alive");
+    });
+}

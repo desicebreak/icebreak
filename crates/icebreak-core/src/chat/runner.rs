@@ -175,28 +175,26 @@ pub async fn run(
     }
     // A network signing out leaves the others running; the backend ends
     // once every session has, signed out or failed.
-    let open: Vec<_> = sessions
-        .iter()
-        .map(|session| session.commands.clone())
-        .collect();
-    let all_ended = async move {
-        for commands in &open {
-            commands.closed().await;
-        }
-    };
-    tokio::pin!(all_ended);
-    loop {
-        tokio::select! {
-            command = commands.recv() => match command {
-                None => break,
-                Some(command) => route(command, &sessions, &voice),
-            },
-            changed = voice.states.changed(), if voice.states.has_changed().is_ok() => {
-                if changed.is_ok() {
-                    let _ = events.send(Event::Voice(voice.states.borrow_and_update().clone()));
-                }
+    {
+        let all_ended = async {
+            for session in &sessions {
+                session.commands.closed().await;
             }
-            () = &mut all_ended => break,
+        };
+        tokio::pin!(all_ended);
+        loop {
+            tokio::select! {
+                command = commands.recv() => match command {
+                    None => break,
+                    Some(command) => route(command, &sessions, &voice),
+                },
+                changed = voice.states.changed(), if voice.states.has_changed().is_ok() => {
+                    if changed.is_ok() {
+                        let _ = events.send(Event::Voice(voice.states.borrow_and_update().clone()));
+                    }
+                }
+                () = &mut all_ended => break,
+            }
         }
     }
     // Each session stops as its commands end, and leaves its call first.
@@ -226,6 +224,7 @@ fn route(command: Command, sessions: &[Running], voice: &Controller) {
         }
         Route::Discord => &network::DISCORD,
         Route::Matrix => &network::MATRIX,
+        Route::Fluxer => &network::FLUXER,
     };
     if let Some(session) = sessions.iter().find(|session| session.network == network) {
         let _ = session.commands.send(command);

@@ -60,6 +60,16 @@ impl Fields {
         }
     }
 
+    /// Keep a masked editor only while this network is waiting for a code.
+    pub fn challenge(&mut self, network: Network, waiting: bool) {
+        use icebreak_protocol::backend::AUTHENTICATOR;
+        if waiting {
+            self.add(network, AUTHENTICATOR, true, "");
+        } else if let Some(at) = self.find(network, AUTHENTICATOR) {
+            self.answers.swap_remove(at);
+        }
+    }
+
     fn add(&mut self, network: Network, key: &'static str, secret: bool, initial: &str) {
         if self.find(network, key).is_some() {
             return;

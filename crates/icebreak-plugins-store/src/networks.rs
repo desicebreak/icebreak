@@ -82,6 +82,8 @@ mod tests {
         )]));
         assert!(limits.allows(&plugin("a.b"), "discord:1:2"));
         assert!(!limits.allows(&plugin("a.b"), "!room:matrix.org"));
+        assert!(!limits.allows(&plugin("a.b"), "f:account.1:2"));
+        assert_eq!(id_of("f:@me:account.2"), "fluxer");
         assert!(limits.allows(&plugin("c.d"), "!room:matrix.org"));
     }
 }

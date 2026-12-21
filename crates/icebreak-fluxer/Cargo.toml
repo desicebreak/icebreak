@@ -1,0 +1,51 @@
+[package]
+name = "icebreak-fluxer"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+license = "GPL-3.0-or-later"
+description = "Fluxer: its protocol (discovery, sign-in, HTTP, Gateway, voice grants) and per-account workers; see docs/fluxer/README.md"
+
+[lints]
+workspace = true
+
+[lib]
+# No documentation examples run as tests: rustdoc would read the whole
+# crate on every `cargo test` for none.
+doctest = false
+
+[dependencies]
+anyhow.workspace = true
+chrono.workspace = true
+icebreak-model = { path = "../icebreak-model" }
+icebreak-protocol = { path = "../icebreak-protocol" }
+icebreak-text = { path = "../icebreak-text" }
+# The key derivation an ALTCHA challenge is solved with: thousands of rounds per
+# counter, so this is the one the TLS stack already links rather than one
+# written here: the same C a browser runs, and on hardware.
+aws-lc-rs = "1.19"
+reqwest = { version = "0.13", default-features = false, features = ["http2", "rustls-no-provider", "json", "stream", "gzip", "deflate", "zstd"] }
+futures-util.workspace = true
+rustls.workspace = true
+# The Gateway's socket, and its per-connection zstd stream; the same
+# WebSocket crate and certificate checks Discord's use.
+tokio-tungstenite = { version = "0.26", default-features = false, features = ["connect", "__rustls-tls"] }
+rustls-platform-verifier = "0.7"
+zstd = "0.13"
+serde.workspace = true
+serde_json.workspace = true
+# Instance origins, endpoint URLs and query strings.
+url.workspace = true
+# The account's channels, and cancellable waits for a bucket; `macros` is for
+# `select!`, which is how a wait is cancelled.
+tokio = { workspace = true, features = ["macros"] }
+uuid = { workspace = true, features = ["v5"] }
+# Base64 and hex, for the ALTCHA answer and a security key's challenge, and the
+# percent-encoding of a path segment.
+base64 = "0.23"
+hex = "0.4"
+percent-encoding = "2"
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt", "time"] }

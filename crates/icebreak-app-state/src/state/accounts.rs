@@ -169,7 +169,7 @@ pub struct Accounts(SmallVec<[AccountState; 2]>);
 
 impl Default for Accounts {
     fn default() -> Self {
-        let order = [Network::Matrix, Network::Discord];
+        let order = [Network::Matrix, Network::Discord, Network::Fluxer];
         let networks = order
             .into_iter()
             .filter(|network| crate::signs_in(*network));

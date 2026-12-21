@@ -23,6 +23,7 @@ pub enum Network {
     #[default]
     Matrix,
     Discord,
+    Fluxer,
 }
 
 impl Network {
@@ -31,6 +32,8 @@ impl Network {
     pub fn of(id: &str) -> Self {
         if DISCORD.prefix.is_some_and(|prefix| id.starts_with(prefix)) {
             Self::Discord
+        } else if FLUXER.prefix.is_some_and(|prefix| id.starts_with(prefix)) {
+            Self::Fluxer
         } else {
             Self::Matrix
         }
@@ -38,7 +41,9 @@ impl Network {
 
     /// The network these facts are of.
     pub fn of_info(info: &NetworkInfo) -> Self {
-        if *info == DISCORD {
+        if *info == FLUXER {
+            Self::Fluxer
+        } else if *info == DISCORD {
             Self::Discord
         } else {
             Self::Matrix
@@ -50,6 +55,7 @@ impl Network {
         match self {
             Self::Matrix => &MATRIX,
             Self::Discord => &DISCORD,
+            Self::Fluxer => &FLUXER,
         }
     }
 
@@ -75,7 +81,7 @@ pub enum Markup {
 /// same network when their ids are.
 #[derive(Debug)]
 pub struct NetworkInfo {
-    /// Stable, and kept in files: `discord`, `matrix`.
+    /// Stable, and kept in files: `discord`, `matrix`, `fluxer`.
     pub id: &'static str,
     /// Its name as shown.
     pub name: &'static str,
@@ -106,7 +112,26 @@ impl Eq for NetworkInfo {}
 
 /// Every network Icebreak knows, for code that asks each in turn, such as
 /// [`crate::ids`] reading an id's prefix.
-pub static NETWORKS: [&NetworkInfo; 2] = [&DISCORD, &MATRIX];
+pub static NETWORKS: [&NetworkInfo; 3] = [&DISCORD, &MATRIX, &FLUXER];
+
+pub static FLUXER: NetworkInfo = NetworkInfo {
+    id: "fluxer",
+    name: "Fluxer",
+    icon: "fluxer",
+    prefix: Some("f:"),
+    folder_prefix: None,
+    markup: Markup::ChatMarkdown,
+    accounts: enum_set!(AccountCapability::DirectMessages | AccountCapability::Mfa),
+    rooms: enum_set!(
+        Capability::Reactions
+            | Capability::Edit
+            | Capability::DeleteForEveryone
+            | Capability::Typing
+            | Capability::Search
+    ),
+    servers: ServerCapabilities::empty(),
+    calls: CallCapabilities::empty(),
+};
 
 pub static DISCORD: NetworkInfo = NetworkInfo {
     id: "discord",
@@ -223,6 +248,16 @@ mod tests {
             Network::Discord
         );
         assert_eq!(Network::of(""), Network::Matrix);
+    }
+
+    #[test]
+    fn fluxer_channels_keep_their_account_and_guild() {
+        let room = "f:account.12:34";
+        assert_eq!(Network::of(room), Network::Fluxer);
+        assert_eq!(Network::of_info(&FLUXER), Network::Fluxer);
+        assert_eq!(crate::ids::server_of(room), Some("f:account.12"));
+        assert!(crate::ids::is_dm("f:@me:account.34"));
+        assert_eq!(crate::ids::server_of("f:@me:account.34"), None);
     }
 
     #[test]

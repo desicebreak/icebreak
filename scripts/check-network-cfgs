@@ -8,7 +8,7 @@
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-found=$(grep -rnE --include='*.rs' --exclude-dir=target 'feature = "(discord|matrix)"' \
+found=$(grep -rnE --include='*.rs' --exclude-dir=target 'feature = "(discord|matrix|fluxer)"' \
   crates/icebreak-app-* crates/icebreak-model crates/icebreak-protocol crates/icebreak-rune*)
 if [[ -n $found ]]; then
   printf '%s\n' "$found"
