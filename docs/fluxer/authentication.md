@@ -12,6 +12,8 @@ The result distinguishes a challenge, a failure and a signed-in session.
 
 The Rune form starts a password session with the selected instance. The
 adapter keeps the token in memory and requests logout when you unlink the
-account. A two-factor challenge stops the form with an error. The local integration
-test `a_second_factor_is_a_ticket_and_a_code` exercises the challenge
+account. When the instance asks for a second factor, Rune shows a masked code
+field. The session keeps the ticket and accepts another code after a typo
+without resending the password. Cancelling discards the ticket. The local
+test `the_network_retries_a_second_factor_without_the_password` exercises this
 against the [fake service](../../testing/fake_fluxer.ts).

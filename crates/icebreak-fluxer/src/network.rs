@@ -14,8 +14,8 @@ use crate::{
 use icebreak_model::network::{FLUXER, Network, NetworkInfo};
 use icebreak_protocol::{
     backend::{
-        FieldKind, SavedAccount, Session, SessionContext, SignInAnswers, SignInField, SignInFlow,
-        SignInProgress, SignInStep, Which,
+        AUTHENTICATOR, FieldKind, SavedAccount, Session, SessionContext, SignInAnswers,
+        SignInField, SignInFlow, SignInProgress, SignInStep, Which,
     },
     chat::{
         AccountCommand, AccountEvent, Command, Direction, Event, History, RoomCommand, RoomEvent,
@@ -58,9 +58,7 @@ static FLOW: SignInFlow = SignInFlow {
             },
         ],
         submit: later("Sign in"),
-        note: Some(later(
-            "This session lasts until you close Icebreak. Two-factor sign-in is unavailable.",
-        )),
+        note: Some(later("This session lasts until you close Icebreak.")),
     }],
 };
 
@@ -90,9 +88,27 @@ struct Login {
     opened: Option<String>,
 }
 
-type SignedIn = anyhow::Result<(Login, icebreak_protocol::chat::AccountView)>;
+struct Challenge {
+    flow: SignIn,
+    http: Http,
+}
 
-fn login(answers: SignInAnswers) -> SignedIn {
+enum Outcome {
+    Ready(Box<(Login, icebreak_protocol::chat::AccountView)>),
+    Waiting(Box<Challenge>, Option<String>),
+}
+type ResultOfLogin = anyhow::Result<Outcome>;
+
+fn login(answers: SignInAnswers, waiting: Option<Box<Challenge>>) -> ResultOfLogin {
+    if let [(AUTHENTICATOR, code)] = answers.answers.as_slice() {
+        let Some(mut challenge) = waiting else {
+            anyhow::bail!("Start sign-in again to request a new code.");
+        };
+        let step = challenge
+            .flow
+            .spend_code(Secret::new(code), &challenge.http)?;
+        return finish(*challenge, step);
+    }
     let origin = answers.get("instance");
     let local = std::env::var("ICEBREAK_FLUXER_TEST_SERVER").is_ok_and(|server| {
         server == origin
@@ -108,18 +124,30 @@ fn login(answers: SignInAnswers) -> SignedIn {
         &instance::Bounds::default(),
     )
     .map_err(|why| anyhow::anyhow!("{why}"))?;
-    let mut signed = match flow.spend(
+    let step = flow.spend(
         Secret::new(answers.get("password")),
         answers.get("identity"),
         None,
         None,
         &http,
-    )? {
+    )?;
+    finish(Challenge { flow, http }, step)
+}
+
+fn finish(challenge: Challenge, step: Step) -> ResultOfLogin {
+    let mut signed = match step {
+        Step::Mfa(_) if challenge.flow.wants_code() => {
+            return Ok(Outcome::Waiting(Box::new(challenge), None));
+        }
+        Step::Failed(reason) if challenge.flow.wants_code() => {
+            return Ok(Outcome::Waiting(Box::new(challenge), Some(reason)));
+        }
         Step::SignedIn(signed) => signed,
         Step::Failed(reason) => anyhow::bail!("{reason}"),
         Step::Mfa(_) => anyhow::bail!("This account requires a second factor."),
         Step::Ready { .. } => anyhow::bail!("Fluxer did not complete sign-in."),
     };
+    let Challenge { mut flow, http } = challenge;
     flow.name_itself(&http, &mut signed)?;
     let id = FluxerAccountId::new();
     let account = Account::new(Parts {
@@ -147,15 +175,19 @@ fn login(answers: SignInAnswers) -> SignedIn {
     let view = login.view(signed.name).inspect_err(|_| {
         let _ = login.account.logout(&login.http);
     })?;
-    Ok((login, view))
+    Ok(Outcome::Ready(Box::new((login, view))))
 }
 
 /// Dropping the receiver cancels publication even if discovery or login is
 /// still waiting on HTTP. Revoke a session the window no longer wants.
-fn attempt(answers: SignInAnswers) -> tokio::sync::oneshot::Receiver<SignedIn> {
+fn attempt(
+    answers: SignInAnswers,
+    waiting: Option<Box<Challenge>>,
+) -> tokio::sync::oneshot::Receiver<ResultOfLogin> {
     let (sender, receiver) = tokio::sync::oneshot::channel();
     tokio::task::spawn_blocking(move || {
-        if let Err(Ok((mut login, _))) = sender.send(login(answers)) {
+        if let Err(Ok(Outcome::Ready(ready))) = sender.send(login(answers, waiting)) {
+            let (mut login, _) = *ready;
             let _ = login.account.logout(&login.http);
         }
     });
@@ -169,9 +201,10 @@ async fn run(
 ) {
     let account = |event| Event::Account(Network::Fluxer, event);
     let mut current: Option<Login> = None;
+    let mut waiting = None;
     let mut pending = match which {
         Which::Saved => None,
-        Which::SignIn(answers) => Some(attempt(answers)),
+        Which::SignIn(answers) => Some(attempt(answers, None)),
     };
     loop {
         let command = tokio::select! {
@@ -183,7 +216,12 @@ async fn run(
             result = async { pending.as_mut().expect("pending sign-in").await }, if pending.is_some() => {
                 pending = None;
                 match result.map_err(anyhow::Error::from).and_then(|result| result) {
-                    Ok((login, view)) => {
+                    Ok(Outcome::Waiting(challenge, error)) => {
+                        waiting = Some(challenge);
+                        let _ = events.send(account(AccountEvent::SignIn(SignInProgress::Authenticator(error))));
+                    }
+                    Ok(Outcome::Ready(ready)) => {
+                        let (login, view) = *ready;
                         if let Some(mut old) = current.replace(login) {
                             let _ = old.account.logout(&old.http);
                         }
@@ -203,10 +241,14 @@ async fn run(
             Command::Account(AccountCommand::SignIn(answers))
                 if answers.network == Network::Fluxer =>
             {
-                pending = Some(attempt(answers));
+                pending = Some(attempt(answers, waiting.take()));
             }
-            Command::Account(AccountCommand::CancelSignIn(Network::Fluxer)) => pending = None,
+            Command::Account(AccountCommand::CancelSignIn(Network::Fluxer)) => {
+                pending = None;
+                waiting = None;
+            }
             Command::Account(AccountCommand::Logout(Network::Fluxer)) => {
+                waiting = None;
                 pending = None;
                 if let Some(mut login) = current.take() {
                     if let Err(error) = login.account.logout(&login.http) {

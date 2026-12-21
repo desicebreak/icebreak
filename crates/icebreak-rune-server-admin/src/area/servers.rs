@@ -106,6 +106,13 @@ impl WindowAreaServers for Window {
             let network = icebreak_model::network::Network::of_info(info);
             if let Some(flow) = (taps.sign_in)(network) {
                 fields.follow(network, flow);
+                fields.challenge(
+                    network,
+                    matches!(
+                        state.account_on(network).sign_in,
+                        Some(icebreak_app_state::SignInPhase::Authenticator(_))
+                    ),
+                );
             }
         }
         // What was typed goes once it's used: an account signed in or

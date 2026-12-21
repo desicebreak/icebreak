@@ -94,6 +94,9 @@ pub enum FieldKind {
     Url,
 }
 
+/// Only this answer is sent when a session requests an authenticator code.
+pub const AUTHENTICATOR: &str = "authenticator";
+
 /// The answer a [`SignInStep::Qr`] button sends.
 pub const QR: (&str, &str) = ("method", "qr");
 
@@ -103,10 +106,19 @@ pub const IN_FILE: (&str, &str) = ("storage", "file");
 
 /// What the person gave a network's sign-in, by the keys its flow asked
 /// for.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct SignInAnswers {
     pub network: Network,
     pub answers: Vec<(&'static str, String)>,
+}
+
+impl std::fmt::Debug for SignInAnswers {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("SignInAnswers")
+            .field("network", &self.network)
+            .finish_non_exhaustive()
+    }
 }
 
 impl SignInAnswers {
@@ -127,6 +139,8 @@ impl SignInAnswers {
 /// How a sign-in under way goes, as the session reports it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SignInProgress {
+    /// The session holds a ticket. An optional error explains a refused code.
+    Authenticator(Option<String>),
     /// The code to show, as the address it carries.
     Code(String),
     /// Someone scanned it, by their name, and confirms on their device.

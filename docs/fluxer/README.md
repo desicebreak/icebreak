@@ -9,14 +9,15 @@ nix develop path:./nix --command cargo run --locked --profile fast -p icebreak -
 ```
 
 Select Fluxer, check the instance address and enter your email or username
-and password. The session stays in memory. You can open guild text channels
+and password. Enter your authenticator code if prompted. The session stays
+in memory. You can open guild text channels
 and direct messages, send text and scroll back through history in pages of 50.
 The newest page refreshes when you open a room or send a message. The
-window does not yet subscribe to Gateway events or support uploads, calls
-or two-factor sign-in.
+window does not yet subscribe to Gateway events or support uploads or calls.
 
 See the [default sign-in screen](../images/fluxer-default.webp), the
-[Fluxer form](../images/fluxer-signin.webp) and a
+[Fluxer form](../images/fluxer-signin.webp), the
+[verification prompt](../images/fluxer-code.webp) and a
 [conversation with the fake service](../images/fluxer-chat.webp).
 
 Guild rooms use `f:<account>.<guild>:<channel>` and direct messages use

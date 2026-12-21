@@ -5,6 +5,8 @@
 //! same panel to add an account beside those signed in. The words are in
 //! the catalogs under their English text.
 
+mod authenticator;
+
 use icebreak_app_state::{Action, SettingsAction, SignInPhase, state::network_taps};
 use icebreak_model::network::Network;
 use icebreak_protocol::backend::{IN_FILE, QR, SignInAnswers, SignInField, SignInFlow, SignInStep};
@@ -159,6 +161,8 @@ pub fn panel(w: &Window, network: Network) -> El {
         return el();
     };
     match state.account_on(network).sign_in.as_ref() {
+        Some(SignInPhase::Authenticator(error)) => authenticator::panel(w, network, error.as_deref()),
+        Some(SignInPhase::CheckingAuthenticator) => words(look, tr("Checking the code...")),
         Some(SignInPhase::NoKeyring) => col()
             .gap(8.0)
             .child(heading(look, tr("No keyring is running")))
@@ -518,7 +522,13 @@ fn submit_form(w: &mut Window, network: Network) {
     let answers = form_answers(w, network);
     let busy = w.client.state().busy;
     answer(w, network, answers);
-    if !busy && w.client.state().busy {
+    if !busy
+        && (w.client.state().busy
+            || matches!(
+                w.client.state().account_on(network).sign_in,
+                Some(SignInPhase::Checking)
+            ))
+    {
         w.areas.servers.sign_in.drop_secrets();
     }
 }
