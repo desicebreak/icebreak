@@ -276,21 +276,25 @@ enum Media {
     Libwebrtc(PlatformAudio),
     /// The pure-Rust engine, and the video it receives.
     #[cfg(feature = "matrix-rust-webrtc")]
+    #[cfg_attr(
+        feature = "matrix-libwebrtc",
+        expect(dead_code, reason = "the build runs calls on libwebrtc")
+    )]
     Rust(rust_engine::Media),
 }
 
 type Backend = std::sync::Arc<dyn matrix_rtc_livekit::backend::MediaBackend>;
 
 /// The media engine other than libwebrtc a call runs on: the pure-Rust one,
-/// in builds with `matrix-rust-webrtc`.
-#[cfg(feature = "matrix-rust-webrtc")]
+/// unless the build asks for libwebrtc's (`matrix-libwebrtc`).
+#[cfg(all(feature = "matrix-rust-webrtc", not(feature = "matrix-libwebrtc")))]
 fn media_backend() -> Option<(Backend, Media)> {
     let backend = crate::rust_webrtc::RustBackend::default();
     let media = Media::Rust((backend.remote.clone(), backend.sources.clone()));
     Some((std::sync::Arc::new(backend), media))
 }
 
-#[cfg(not(feature = "matrix-rust-webrtc"))]
+#[cfg(not(all(feature = "matrix-rust-webrtc", not(feature = "matrix-libwebrtc"))))]
 fn media_backend() -> Option<(Backend, Media)> {
     None
 }

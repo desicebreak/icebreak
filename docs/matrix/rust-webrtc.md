@@ -1,14 +1,15 @@
 # Matrix calls on a pure-Rust WebRTC stack
 
-Matrix calls (MatrixRTC over a LiveKit SFU) go through libwebrtc by default:
-the `livekit` crate, LiveKit's C++ WebRTC build and the vendored
-`matrix-rtc-livekit` transport. Beside it, `crates/icebreak-livekit` is
-LiveKit's client side in Rust alone, and `icebreak-matrix`'s
-`matrix-rust-webrtc` feature plugs it into matrix-rust-rtc as a second
-`MediaTransport`, on which a build with the feature (`cargo build
---features matrix-rust-webrtc` for the app) makes Matrix calls' audio. The
-default build doesn't compile either. This page describes that engine and
-what it still lacks before it replaces libwebrtc.
+Matrix calls (MatrixRTC over a LiveKit SFU) run on a pure-Rust engine:
+`crates/icebreak-livekit` is LiveKit's client side in Rust alone, and
+`icebreak-matrix`'s `matrix-rust-webrtc` feature, on by default, plugs it
+into matrix-rust-rtc as a second `MediaTransport` beside the vendored
+`matrix-rtc-livekit` one over libwebrtc (the `livekit` crate and LiveKit's
+C++ WebRTC build). A build with `matrix-libwebrtc` (`cargo build --features
+matrix-libwebrtc` for the app) puts calls back on libwebrtc while the engine
+is proven. The default build, without Matrix, compiles neither. This page
+describes the engine, what it still lacks, and what removing libwebrtc
+takes ([Removing libwebrtc](#removing-libwebrtc)).
 
 ## The stack: str0m
 
@@ -368,8 +369,9 @@ one's removal when the server only sends it afterwards.
 
 `RustBackend` hands this transport and key handler to the vendored `Call`
 through its `media_backend` option, a small patch described in
-vendor/matrix-rtc-livekit/README.icebreak.md. With the feature on,
-`icebreak-matrix`'s voice worker sets it on every join and runs the call in
+vendor/matrix-rtc-livekit/README.icebreak.md. Unless the build asks for
+libwebrtc (`matrix-libwebrtc`), `icebreak-matrix`'s voice worker sets it on
+every join and runs the call in
 `voice/rust_engine.rs` rather than through the LiveKit SDK's room: it
 publishes the microphone, reads it with Icebreak's own audio streams
 (`icebreak-audio`) and runs it through Discord's whole microphone chain, the
@@ -534,7 +536,7 @@ cargo test --profile fast -p icebreak-livekit --test live_stereo -- --ignored --
 # Two disposable Matrix accounts through RustLiveKitTransport, with SFU tokens
 # from the authorisation service and media under per-participant keys; and
 # the token source a rejoin uses, which joins as the same participant.
-cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc rust_webrtc -- --ignored --nocapture
+cargo test --profile fast -p icebreak-matrix rust_webrtc -- --ignored --nocapture
 # The engine sends video the program's encoder makes, through the
 # transport's publication: a camera in three layers, in the clear and
 # encrypted under a shared key, and a screen share in one. Another engine
@@ -542,14 +544,14 @@ cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc rust_
 # 320×180), the first frame a keyframe, and a listener joining later a
 # keyframe within a second (only a request makes one so soon); libwebrtc
 # must show the full picture.
-cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc send_tests -- --ignored --nocapture --test-threads 1
+cargo test --profile fast -p icebreak-matrix send_tests -- --ignored --nocapture --test-threads 1
 # The camera on a link that narrows to 700 kbit/s and opens again, inside
 # the stack's network namespace, where `tc` works without root and shapes
 # only what goes to the server's media port. Each second it prints each
 # layer's bitrate and what reaches a viewer at full size; the largest
 # layer must pause within 15 s with the rest under 700 kbit/s, and come
 # back within 20 s of the link opening.
-cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc link_tests --no-run
+cargo test --profile fast -p icebreak-matrix link_tests --no-run
 ns=$(podman inspect icebreak-test-livekit-1 --format '{{.NetworkSettings.SandboxKey}}')
 tc=$(nix build --no-link --print-out-paths "nixpkgs#iproute2^out")/bin/tc
 nix develop path:./nix --command podman unshare nsenter --net="$ns" \
@@ -560,33 +562,109 @@ nix develop path:./nix --command podman unshare nsenter --net="$ns" \
 # The program's voice worker on the engine, both accounts in their own
 # process, through virtual PulseAudio devices: encrypted audio both ways,
 # mute, deafen, push to talk, a cancelled join and leaving.
-scripts/test-voice --fast --matrix-rust-webrtc
+scripts/test-voice --fast
 # A remote camera on the engine: Bob, on libwebrtc in his own process
 # (`filming_participant`, filming for ICEBREAK_TEST_FILM_SECONDS), publishes
 # an encrypted H264 camera; Alice's voice worker shows it in Bob's tile,
 # decoded at most 320×180 once the tile is that size.
-cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc rust_engine_shows_a_remote_camera -- --ignored --nocapture
+cargo test --profile fast -p icebreak-matrix rust_engine_shows_a_remote_camera -- --ignored --nocapture
 # Bob shares his screen instead (ICEBREAK_TEST_FILM_SOURCE=screen): Alice's
 # voice worker offers it, unsubscribed, shows it once she watches, and
 # again after she stops and watches again.
-cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc rust_engine_watches_a_screen_share -- --ignored --nocapture
+cargo test --profile fast -p icebreak-matrix rust_engine_watches_a_screen_share -- --ignored --nocapture
 # Bob's process killed mid-call: his tile goes once the SFU lets him go,
 # though his membership stands.
-cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc a_crashed_participant_loses_their_tile -- --ignored --nocapture
+cargo test --profile fast -p icebreak-matrix a_crashed_participant_loses_their_tile -- --ignored --nocapture
 # Alice's voice worker turns her camera on (the test pattern), off and on
 # again: a self-view each time; Bob, on libwebrtc in his own process
 # (`watching_participant`), decrypts it under her MatrixRTC key and shows
 # it at 640×360.
-cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc rust_engine_sends_its_camera -- --ignored --nocapture
+cargo test --profile fast -p icebreak-matrix rust_engine_sends_its_camera -- --ignored --nocapture
 # The program's camera code with pictures fed in: a 640×360 camera, then a
 # 1280×720 one, which must come as a new track in three layers (the
 # 320×180 view decodes 320×180); and a camera whose sender's session
 # breaks beyond resuming, which must show again, at full size, to a viewer
 # that stayed.
-cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc camera_tests -- --ignored --nocapture --test-threads 1
+cargo test --profile fast -p icebreak-matrix camera_tests -- --ignored --nocapture --test-threads 1
 ```
 
-`scripts/check --matrix` runs Clippy on `icebreak-matrix` with the feature.
+`scripts/check --matrix` runs Clippy and the tests on the builds with
+Matrix, which have the engine, and Clippy on `icebreak-matrix` with
+`matrix-libwebrtc`. `scripts/test-voice --matrix-libwebrtc` runs the voice
+test on libwebrtc.
+
+## Removing libwebrtc
+
+What still links libwebrtc (the `livekit` crate, `webrtc-sys` and
+`webrtc-sys-build`, with LiveKit's prebuilt archive), and what the Rust side
+lacks for each:
+
+- **Matrix's libwebrtc engine** (`icebreak-matrix`, behind
+  `matrix-libwebrtc` at run time): `voice/connected.rs` and
+  `voice/controls.rs` (the call, device switching through libwebrtc's audio
+  device module, per-person volume through `webrtc-sys`), `video.rs`
+  (cameras through libwebrtc tracks, sent from pooled `webrtc-sys`
+  buffers), the libwebrtc half of `voice.rs`, and `calls.rs`, the call
+  experiment (`--call-experiment`) and its frame cryptor. The engine lacks,
+  of what this does: **decryption verdicts** (see What is missing), **sharing
+  the screen**, which waits for #17's GPU share path, and **receiving
+  VP8**, the owner's decision. It does more than libwebrtc's here: watching
+  screen shares, and dropping a crashed participant's tile.
+- **The vendored `matrix-rtc-livekit`**: `Call` (memberships, keys, the
+  SFU's token) and its own transport over the LiveKit SDK (`session.rs`,
+  `media.rs`, `transport_impl.rs`, `keys.rs`), with `livekit` a plain
+  dependency; `Call::session()` hands out the SDK's room. The engine uses
+  only `Call`'s signalling and keys, through `media_backend`. Nothing is
+  missing on the Rust side; the crate has to build without its transport.
+- **`icebreak-matrix`'s own dependencies**: `livekit`, `webrtc-sys` and
+  `icebreak-audio`'s `livekit` feature, for the libwebrtc engine only.
+  `livekit-api` and `livekit-protocol` stay: the engine signals with them.
+- **The audio processing (APM)**: none at run time. Discord's calls and
+  the engine run sonora's port of WebRTC's processing (`icebreak-audio`'s
+  `processing`). `icebreak-audio`'s `livekit` feature serves only Matrix's
+  libwebrtc engine: its device list (`audio_io/listing.rs`, named as
+  libwebrtc names them), Icebreak's leveling inside libwebrtc's capture
+  (`leveling.rs`) and libwebrtc's Java classes on Android. Its tests A/B
+  sonora against libwebrtc's APM (`apm/tests.rs`), and `icebreak-opus`'s
+  ropus against the archive's libopus (`libopus_ab.rs`): dev-dependencies.
+- **Discord's media** (`icebreak-media` and `icebreak-model`, in every
+  build, #16 and #17's crates): the C shims build against the archive's
+  headers and link its code: libvpx (VP8 for Go Live and cameras, VP9 for
+  GIF thumbnails), its FFmpeg (H264 decoding, the video file reader),
+  dav1d (AV1 decoding) and libyuv (`yuv_helper`, the picture converter);
+  libwebrtc's capture module for cameras (`native/camera.cc`, V4L2 and
+  DirectShow) and its desktop capturer for Go Live (PipeWire's portal, X11,
+  Windows). These need their own builds or Rust crates; nothing in the
+  engine replaces them.
+- **Interop tests**: `icebreak-livekit`'s live tests and the voice tests'
+  helper processes (Bob in `voice/tests/`) use the LiveKit SDK as the other
+  side, as dev-dependencies.
+- `icebreak-discord-voice-net` names libwebrtc only in comments.
+
+The deletion steps, in order:
+
+1. Settle VP8 (receive it in the engine, or not), land the screen share on
+   #17's path, and report decryption verdicts from `icebreak-livekit` to the
+   transport (`EncryptionStateChanged`), with the own-encryption failure.
+2. In `icebreak-matrix`, delete the libwebrtc engine: `matrix-libwebrtc`,
+   `voice/connected.rs`, `voice/controls.rs`, `video.rs`, `calls.rs` and
+   the call experiment, the libwebrtc half of `voice.rs`; make the engine's
+   code unconditional (no `matrix-rust-webrtc` feature); drop `livekit`,
+   `webrtc-sys` and `icebreak-audio/livekit`; move the voice tests' helper
+   processes onto the engine, or keep the SDK as a dev-dependency.
+3. Give the vendored `matrix-rtc-livekit` a feature for its LiveKit SDK
+   transport, off in Icebreak, so `Call` builds without `livekit`, and note
+   the patch in its README.icebreak.md (or move to `matrix-rtc-core` and
+   `matrix-rtc-media` directly).
+4. Remove `icebreak-audio`'s `livekit` feature; turn the APM and libopus
+   A/B tests into tests against recorded results, or drop them.
+5. With #16 and #17, replace what `icebreak-media` and `icebreak-model`
+   take from the archive (codecs, libyuv, camera and desktop capture).
+6. Remove `livekit`, `webrtc-sys` and `webrtc-sys-build` from the workspace,
+   `vendor/webrtc-sys` and `vendor/webrtc-sys-build` with their
+   `[patch.crates-io]` entries, and the build's libwebrtc notes
+   ([building](../building.md)); run `cargo machete` and `cargo audit`.
+   Until the interop tests move, a test build still compiles the SDK.
 
 ## Licences
 

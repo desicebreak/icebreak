@@ -56,9 +56,9 @@ workspace = true
 # it; scripts/check --matrix checks the builds with Matrix.
 default = ["desktop", "discord", "plugins"]
 matrix = ["icebreak-core/matrix", "icebreak-rune?/matrix"]
-# Matrix, with calls' audio on the pure-Rust WebRTC engine rather than
-# libwebrtc (docs/matrix/rust-webrtc.md). Not a release feature yet.
-matrix-rust-webrtc = ["matrix", "icebreak-core/matrix-rust-webrtc"]
+# Matrix, with calls on libwebrtc rather than the pure-Rust WebRTC engine
+# they run on by default (docs/matrix/rust-webrtc.md). Going away.
+matrix-libwebrtc = ["matrix", "icebreak-core/matrix-libwebrtc"]
 # icebreak-core/default too, though it adds only discord: --workspace selects
 # icebreak-core with its default features, and without them here a plain
 # cargo build would have a feature set of its own and compile icebreak-core,

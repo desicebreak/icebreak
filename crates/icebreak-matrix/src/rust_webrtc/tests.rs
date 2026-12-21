@@ -4,7 +4,7 @@
 //! encrypted under per-participant keys as MSC4195 has it.
 //!
 //! ```sh
-//! cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc \
+//! cargo test --profile fast -p icebreak-matrix \
 //!   rust_webrtc -- --ignored --nocapture
 //! ```
 

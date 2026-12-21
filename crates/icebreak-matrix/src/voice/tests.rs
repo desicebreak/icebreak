@@ -378,7 +378,7 @@ fn persistent_encrypted_voice_and_native_audio() {
             signal > 50.0,
             "native encrypted microphone did not reach virtual speakers: {signal}"
         );
-        #[cfg(feature = "matrix-rust-webrtc")]
+        #[cfg(all(feature = "matrix-rust-webrtc", not(feature = "matrix-libwebrtc")))]
         {
             // The whole chain runs: DeepFilterNet takes the steady tone out
             // as noise and hears no speech in it, so the gate shuts.
@@ -482,10 +482,10 @@ fn persistent_encrypted_voice_and_native_audio() {
 }
 
 mod participants;
-#[cfg(feature = "matrix-rust-webrtc")]
+#[cfg(all(feature = "matrix-rust-webrtc", not(feature = "matrix-libwebrtc")))]
 mod sending;
 mod stress;
-#[cfg(feature = "matrix-rust-webrtc")]
+#[cfg(all(feature = "matrix-rust-webrtc", not(feature = "matrix-libwebrtc")))]
 mod video;
 
 /// A tone isn't speech, but it's loud enough to open the gate with the

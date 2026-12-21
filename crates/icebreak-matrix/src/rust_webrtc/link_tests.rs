@@ -10,7 +10,7 @@
 //!
 //! ```sh
 //! scripts/test-stack up
-//! cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc \
+//! cargo test --profile fast -p icebreak-matrix \
 //!   link_tests --no-run   # prints the test binary
 //! ns=$(podman inspect icebreak-test-livekit-1 --format '{{.NetworkSettings.SandboxKey}}')
 //! tc=$(nix build --no-link --print-out-paths "nixpkgs#iproute2^out")/bin/tc

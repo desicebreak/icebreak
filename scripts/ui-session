@@ -2,7 +2,7 @@
 """Run Icebreak on a private Weston display and drive it, for screenshots and UI checks.
 
   scripts/ui-session start [--discord [--fake-args '--servers 3 --dms 50']]
-                           [--matrix [libwebrtc|rust-webrtc]]
+                           [--matrix [rust-webrtc|libwebrtc]]
                            [--size 1120x760] [--renderer software|gpu] [--tray]
                            [--cursor [SIZE]] [--desktop] [--profile fast|measure]
                            [--refresh 60]
@@ -19,8 +19,8 @@ start builds Icebreak with the `fast` profile and runs a copy of it, so later
 builds don't disturb it: with --discord against testing/fake_discord.ts, which
 it starts on a free port; with --matrix signed in to the local Matrix stack
 (scripts/test-stack up) as a disposable account; and otherwise with --preview.
---matrix builds with Matrix, its calls on libwebrtc or, with rust-webrtc, on the
-pure-Rust engine (docs/matrix/rust-webrtc.md). Icebreak's own --voice-demo makes
+--matrix builds with Matrix, its calls on the pure-Rust engine or, with
+libwebrtc, on libwebrtc's (docs/matrix/rust-webrtc.md). Icebreak's own --voice-demo makes
 the accounts, Alice and Bob, with a Space, "Icebreak voice test", holding a text
 room and the voice room Lounge; the session signs in as Alice. It runs with no
 session bus, so the credentials go to a private file in the session's data
@@ -134,7 +134,7 @@ def tail(path, lines=20):
 
 
 # Icebreak's features for each --matrix.
-MATRIX_FEATURES = {'libwebrtc': 'icebreak/matrix', 'rust-webrtc': 'icebreak/matrix-rust-webrtc'}
+MATRIX_FEATURES = {'rust-webrtc': 'icebreak/matrix', 'libwebrtc': 'icebreak/matrix-libwebrtc'}
 
 
 def build(profile, icebreak=True, tray=False, record=False, matrix=None):
@@ -311,7 +311,7 @@ actions = parser.add_subparsers(dest='action', required=True)
 starting = actions.add_parser('start')
 starting.add_argument('--discord', action='store_true', help='run against the fake Discord, not the preview')
 starting.add_argument('--fake-args', default='', help="arguments for testing/fake_discord.ts, such as '--dms 50'")
-starting.add_argument('--matrix', nargs='?', const='libwebrtc', choices=sorted(MATRIX_FEATURES),
+starting.add_argument('--matrix', nargs='?', const='rust-webrtc', choices=sorted(MATRIX_FEATURES),
                       help='sign in to the local Matrix stack as a disposable account; see above')
 starting.add_argument('--size', default='1120x760')
 starting.add_argument('--renderer', choices=['software', 'gpu'], default='software')

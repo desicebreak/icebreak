@@ -335,9 +335,10 @@ on the device they opened on, so on Linux the endpoint that
 `LastingOutput` and `LastingInput` follow is the device's id, the default's
 while none is chosen, and a stream moves when the default does.
 
-LiveKit's calls (Matrix) still choose their devices in libwebrtc's own audio
-device module, which also holds the echo canceller; feeding cpal's frames to
-and from LiveKit instead would be a separate change. On Android, `icebreak_core::initialize_android` gives
+Matrix calls on the default pure-Rust engine open their devices through cpal
+as Discord's do, with the same processing chain. Only a build with
+`matrix-libwebrtc` still chooses them in libwebrtc's own audio device module,
+which then also holds the echo canceller. On Android, `icebreak_core::initialize_android` gives
 cpal the Java VM and the application's context from the app's entry point, which
 Rune's own JNI layer doesn't, and, in a build with Matrix, libwebrtc the same
 for its Java classes; on iOS the app configures its `AVAudioSession`
@@ -407,8 +408,9 @@ SDK's active-index handling, so native tracks first published after a key
 rotation don't carry stale key indices. The call experiment
 (`--call-experiment`) separately covers recovery, invalid keys and departure
 key rotation. Release performance remains unverified.
-`scripts/test-voice --matrix-rust-webrtc` runs the same test on the pure-Rust
-engine ([Matrix calls on a pure-Rust WebRTC stack](matrix/rust-webrtc.md)).
+Calls run on the pure-Rust engine
+([Matrix calls on a pure-Rust WebRTC stack](matrix/rust-webrtc.md));
+`scripts/test-voice --matrix-libwebrtc` runs the same test on libwebrtc.
 Before it starts, `testing/livekit_ready.py` waits until LiveKit takes a
 join: it creates a room through LiveKit's room API, joins it over the signal
 WebSocket until the join response comes, and deletes it, as the stack's health

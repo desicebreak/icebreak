@@ -6,7 +6,7 @@
 //! Needs the local stack (`scripts/test-stack up`), then:
 //!
 //! ```sh
-//! cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc \
+//! cargo test --profile fast -p icebreak-matrix \
 //!   send_tests -- --ignored --nocapture --test-threads 1
 //! ```
 //!

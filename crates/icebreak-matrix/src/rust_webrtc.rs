@@ -1,6 +1,6 @@
 //! MatrixRTC media on the pure-Rust LiveKit engine (`icebreak-livekit`),
-//! behind the `matrix-rust-webrtc` feature, beside the libwebrtc transport
-//! the calls use by default.
+//! behind the default `matrix-rust-webrtc` feature: the transport calls run
+//! on unless the build asks for libwebrtc's (`matrix-libwebrtc`).
 //!
 //! [`RustLiveKitTransport`] implements matrix-rust-rtc's `MediaTransport`
 //! the way the vendored `LiveKitMediaTransport` does: the same token
