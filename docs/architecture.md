@@ -143,7 +143,9 @@ in and as its room list changes. The rare questions about people and
 places, such as a member's roles, whether someone is a bot, what a server's
 roles let this account do or how it notifies it, go to the view's
 `Directory` (`icebreak-model`'s `directory/`, a trait per area: `People`,
-`Servers`). Discord's snapshot itself answers them
+`Servers`, `Channels` for the channel list's layout, follows and
+overwrites, `Threads` for threads and forums, `Apps` for where commands
+are used). Discord's snapshot itself answers them
 (`icebreak-discord-proto`'s `directory/`), so publishing it copies nothing,
 and the app asks `AppState::directory_of(place)` without naming the
 network. Code that still

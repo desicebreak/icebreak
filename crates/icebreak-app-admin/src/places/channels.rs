@@ -111,10 +111,8 @@ impl PlacesChannelActions for Application {
             .invite_servers(&user)
             .iter()
             .any(|listed| listed.id == server)
-            && let Some(channel) = self.person_invite_channel(&server)
-            && let Some(guild) = ids::split_server(&server)
+            && let Some(room) = self.state.directory_of(&server).invite_channel(&server)
         {
-            let room = discord::room_id(guild, &channel.id);
             return vec![Effect::Backend(Command::Server(
                 ServerCommand::SendInvite { user, room },
             ))];
@@ -195,13 +193,13 @@ impl PlacesChannelActions for Application {
         }
         let kind = self.channel_kind(&room);
         let name = self.channel_title(&room);
-        #[cfg(feature = "discord")]
-        let name = if self.is_thread(&room) {
-            self.discord_place(&room)
-                .and_then(|(server, id, _)| server.server.channel(id?))
-                .map_or(name, |channel| channel.name.clone())
-        } else {
-            name
+        let name = match ids::split_room(&room) {
+            Some((_, id)) if self.is_thread(&room) => self
+                .state
+                .directory_of(&room)
+                .channel_name(&room, id)
+                .map_or(name, |(name, _)| name),
+            _ => name,
         };
         let settings = ChannelSettings {
             name: if matches!(ask, ChannelAsk::Delete(_)) {

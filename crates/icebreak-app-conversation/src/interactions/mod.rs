@@ -144,25 +144,12 @@ impl InteractionsActions for Application {
         if types.is_empty() {
             return None;
         }
-        #[cfg(feature = "discord")]
-        if let Some((server, _, _)) = self.discord_place(room) {
-            return Some(
-                server
-                    .text_channels
-                    .iter()
-                    .chain(&server.voice_channels)
-                    .chain(server.threads.iter())
-                    .filter(|channel| {
-                        channel
-                            .channel_type
-                            .is_some_and(|kind| types.contains(&u64::from(kind)))
-                    })
-                    .map(|channel| channel.id.as_str())
-                    .collect(),
-            );
-        }
-        let _ = room;
-        Some(HashSet::new())
+        Some(
+            self.state
+                .directory_of(room)
+                .channels_of_types(room, types)
+                .unwrap_or_default(),
+        )
     }
 
     fn search_select(&mut self, query: String) -> Vec<Effect> {

@@ -3,8 +3,11 @@
 //! people and places read the service's own records and copy nothing. Each
 //! area's answers are in a file of their own, as the model splits them.
 
+mod apps;
+mod channels;
 mod people;
 mod servers;
+mod threads;
 
 use std::any::Any;
 
@@ -22,10 +25,10 @@ impl Snapshot {
     /// The server a server id or a room id is in, the channel a room id
     /// names, and this account's user id; none until the account is known,
     /// and for a place of no server it's in.
-    pub fn place<'a>(
+    pub fn place<'a, 'b>(
         &'a self,
-        at: &'a str,
-    ) -> Option<(&'a MarkedServer, Option<&'a str>, &'a str)> {
+        at: &'b str,
+    ) -> Option<(&'a MarkedServer, Option<&'b str>, &'a str)> {
         let (guild, channel) = ids::split_place(at)?;
         let server = self.servers.iter().find(|server| server.id == guild)?;
         Some((server, channel, self.user_id.as_deref()?))

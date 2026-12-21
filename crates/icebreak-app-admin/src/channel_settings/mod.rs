@@ -7,7 +7,6 @@
 
 use crate::prelude::*;
 use crate::*;
-#[cfg(feature = "discord")]
 use icebreak_app_state::state::channel_settings::MANAGE_ROLES;
 use icebreak_app_state::state::channel_settings::overwrites::{
     OverwriteConfirm, OverwriteRules, Overwrites,
@@ -97,11 +96,13 @@ impl ChannelSettingsQueries for Application {
     }
 
     fn overwrite_rules(&self, room: &str) -> OverwriteRules {
-        #[cfg(feature = "discord")]
-        if let Some((server, Some(_), me)) = self.discord_place(room) {
-            use icebreak_discord_proto::ready::permission;
-            let roles = &server.marks.roles;
-            let held = server.server_permissions(me, roles);
+        let directory = self.state.directory_of(room);
+        if ids::in_server(room)
+            && let Some(me) = directory.own_id()
+            && let Some(held) = directory.held_bits(room)
+        {
+            let roles = directory.my_roles(room).unwrap_or_default();
+            let everyone = self.everyone_of(room);
             // Manage Permissions as the channel's own overwrites give it,
             // without the server's.
             let overwrites = self.snapshot_overwrites(room).unwrap_or_default();
@@ -111,7 +112,7 @@ impl ChannelSettingsQueries for Application {
             };
             if let Some(everyone) = overwrites
                 .iter()
-                .find(|known| !known.member && known.id == server.id)
+                .find(|known| !known.member && known.id == everyone)
             {
                 apply(everyone);
             }
@@ -134,7 +135,8 @@ impl ChannelSettingsQueries for Application {
             }
             return OverwriteRules {
                 me: me.to_owned(),
-                all: held == permission::ALL,
+                // Every bit: the owner, or an administrator.
+                all: held == u64::MAX,
                 granted: given & (1 << MANAGE_ROLES) != 0,
                 held,
             };
@@ -227,20 +229,10 @@ impl ChannelSettingsHelpers for Application {
 
     fn keeps(&self, room: &str, overwrites: &[ChannelOverwrite], bit: u32) -> bool {
         #[cfg(feature = "discord")]
-        if let Some((server, Some(_), me)) = self.discord_place(room) {
-            let overwrites: Vec<_> = overwrites
-                .iter()
-                .map(|overwrite| icebreak_discord_proto::ready::Overwrite {
-                    id: overwrite.id.clone(),
-                    member: overwrite.member,
-                    allow: overwrite.allow,
-                    deny: overwrite.deny,
-                })
-                .collect();
-            return server.overwritten(&overwrites, me, &server.marks.roles) & (1 << bit) != 0;
-        }
-        let _ = (room, overwrites, bit);
-        true
+        self.state
+            .directory_of(room)
+            .overwritten(room, overwrites)
+            .is_none_or(|held| held & (1 << bit) != 0)
     }
 
     fn delete_from_channel_settings(&mut self, room: String) -> Vec<Effect> {

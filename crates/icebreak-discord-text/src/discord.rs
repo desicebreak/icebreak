@@ -17,7 +17,7 @@ use std::{
 use futures_util::future::{AbortHandle, AbortRegistration, Abortable};
 use icebreak_discord_api::service::{Conversation, Discord, Snapshot, VoiceMember};
 use icebreak_discord_proto::{
-    marked::{ChannelMarks, MarkedChannel, MarkedServer},
+    marked::{MarkedChannel, MarkedServer},
     ready::{Access, PRIVATE},
 };
 use tokio::{
@@ -43,10 +43,13 @@ mod links;
 pub use icebreak_discord_proto::ready::allowed as permissions;
 mod pictures;
 mod rooms;
-mod threads;
 mod turns;
 mod view;
 
+pub use icebreak_discord_proto::threads::{
+    forum_tags, listed_thread, post_starter, recent_message, shown_emoji, snowflake_ms,
+};
+use icebreak_discord_proto::threads::{one_line, read_item};
 pub use index::{Index, index, presence, server_tag};
 use index::{in_voice, voice_person, voice_started};
 pub use links::{
@@ -55,10 +58,6 @@ pub use links::{
 use permissions::allowed;
 pub(crate) use pictures::{Pictures, read_kept};
 use rooms::{dm_room, server_rooms};
-pub use threads::{
-    forum_tags, listed_thread, post_starter, recent_message, shown_emoji, snowflake_ms,
-};
-use threads::{one_line, read_item};
 use turns::{Backoff, Turn, Turns, locked};
 pub use view::Views;
 

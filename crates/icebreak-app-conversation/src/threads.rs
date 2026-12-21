@@ -143,12 +143,11 @@ impl ThreadsQueries for Application {
     }
 
     fn thread_starts(&self, room: &str) -> (bool, bool) {
-        #[cfg(feature = "discord")]
-        if let Some((server, Some(channel), _)) = self.discord_place(room)
-            && let Some(channel) = server
-                .text_channels
-                .iter()
-                .find(|known| known.id == channel)
+        if let Some(channel) = self
+            .state
+            .directory_of(room)
+            .channel_facts(room)
+            .filter(|facts| facts.text)
         {
             let public = self.may(room, Permission::CreatePublicThreads)
                 && self.may(room, Permission::ReadHistory);
@@ -475,23 +474,6 @@ impl ThreadsActions for Application {
 
 impl ThreadsHelpers for Application {
     fn known_threads(&self, room: &str) -> Vec<ListedThread> {
-        #[cfg(feature = "discord")]
-        if let Some((server, Some(channel), _)) = self.discord_place(room)
-            && let Some(snapshot) = self.discord_snapshot()
-        {
-            let names = snapshot.names.read();
-            return server
-                .threads()
-                .filter(|thread| {
-                    thread.parent.as_deref() == Some(channel)
-                        && thread.marks.access != icebreak_discord_proto::ready::Access::Hidden
-                })
-                .filter_map(|thread| {
-                    discord::listed_thread(server, &names, thread.channel, thread.marks)
-                })
-                .collect();
-        }
-        let _ = room;
-        vec![]
+        self.state.directory_of(room).known_threads(room)
     }
 }

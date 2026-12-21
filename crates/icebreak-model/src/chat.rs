@@ -4,6 +4,7 @@ use std::{fmt::Write as _, num::NonZeroU64, path::PathBuf, sync::Arc};
 
 use crate::{capability::RoomCapabilities, network::Network};
 
+mod channels;
 mod discovery;
 mod embeds;
 mod media;
@@ -19,6 +20,10 @@ mod snippets;
 mod threads;
 mod uploads;
 
+pub use channels::{
+    BrowsedChannel, BrowsedKind, ChannelFacts, ChannelLayout, ChannelOverwrite, FollowChange,
+    ForumInfo, LayoutEntry, LayoutKind, ListFollow, ReadMarks, ThreadRights,
+};
 pub use discovery::{
     DiscordEmojis, DiscoverableServer, DiscoveryPage, FavoriteGif, Gif, GifCategory, InvitePreview,
     JoinedServer, PlaceUses, ServerPreview, Sticker, StickerCollection, TagServer, TagServerAnswer,

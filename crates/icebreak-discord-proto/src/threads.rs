@@ -1,18 +1,26 @@
-use super::*;
-use icebreak_model::chat::{
-    ForumTag, ListedThread, PostStarter, RecentMessage, ShownEmoji, ThreadPerson, notification_text,
+//! Threads and forum posts as the app's lists and cards show them, made
+//! from a server's records.
+
+use icebreak_model::{
+    chat::{
+        ForumTag, ListedThread, PostStarter, RecentMessage, ServerTag, ShownEmoji, ThreadPerson,
+        notification_text,
+    },
+    ids::room_id,
 };
 
+use crate::marked::ChannelMarks;
+
 /// Discord's epoch, in Unix milliseconds, from which snowflakes count.
-pub(super) const DISCORD_EPOCH: u64 = 1_420_070_400_000;
+pub const DISCORD_EPOCH: u64 = 1_420_070_400_000;
 
 /// A thread of `server` with its `marks` as a list of its threads shows
 /// it, naming people as `names` knows them; none for a channel that isn't a
 /// thread.
 pub fn listed_thread(
-    server: &icebreak_discord_proto::ready::Server,
-    names: &icebreak_discord_proto::message::Names,
-    thread: &icebreak_discord_proto::ready::Channel,
+    server: &crate::ready::Server,
+    names: &crate::message::Names,
+    thread: &crate::ready::Channel,
     marks: ChannelMarks,
 ) -> Option<ListedThread> {
     let details = thread.thread.as_deref()?;
@@ -63,9 +71,9 @@ pub fn snowflake_ms(snowflake: u64) -> u64 {
 /// A thread's newest message in `server`, naming its author as `names`
 /// knows them.
 pub fn recent_message(
-    server: &icebreak_discord_proto::ready::Server,
-    names: &icebreak_discord_proto::message::Names,
-    recent: &icebreak_discord_proto::ready::Recent,
+    server: &crate::ready::Server,
+    names: &crate::message::Names,
+    recent: &crate::ready::Recent,
 ) -> RecentMessage {
     RecentMessage {
         author: thread_person(server, names, &recent.author),
@@ -78,9 +86,9 @@ pub fn recent_message(
 
 /// Someone a forum's card or a list of threads names, as `names` knows
 /// them in `server`; "Unknown" for someone it doesn't.
-pub(super) fn thread_person(
-    server: &icebreak_discord_proto::ready::Server,
-    names: &icebreak_discord_proto::message::Names,
+pub fn thread_person(
+    server: &crate::ready::Server,
+    names: &crate::message::Names,
     user: &str,
 ) -> ThreadPerson {
     ThreadPerson {
@@ -92,9 +100,9 @@ pub(super) fn thread_person(
 
 /// A forum post's first message, as its card shows it.
 pub fn post_starter(
-    server: &icebreak_discord_proto::ready::Server,
-    names: &icebreak_discord_proto::message::Names,
-    starter: &icebreak_discord_proto::forum::Starter,
+    server: &crate::ready::Server,
+    names: &crate::message::Names,
+    starter: &crate::forum::Starter,
 ) -> PostStarter {
     PostStarter {
         author: thread_person(server, names, &starter.author),
@@ -111,13 +119,13 @@ pub fn post_starter(
 }
 
 /// Text on one line, its runs of space as one.
-pub(super) fn one_line(text: &str) -> String {
+pub fn one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// A forum's emoji as a tag or a card shows it.
-pub fn shown_emoji(emoji: &icebreak_discord_proto::forum::Emoji) -> ShownEmoji {
-    use icebreak_discord_proto::forum::Emoji;
+pub fn shown_emoji(emoji: &crate::forum::Emoji) -> ShownEmoji {
+    use crate::forum::Emoji;
     match emoji {
         Emoji::Unicode(text) => ShownEmoji {
             text: text.clone(),
@@ -125,13 +133,13 @@ pub fn shown_emoji(emoji: &icebreak_discord_proto::forum::Emoji) -> ShownEmoji {
         },
         Emoji::Custom { id, name } => ShownEmoji {
             text: format!(":{name}:"),
-            picture: Some(icebreak_discord_proto::ready::custom_emoji(id, false, 48)),
+            picture: Some(crate::ready::custom_emoji(id, false, 48)),
         },
     }
 }
 
 /// The tags a forum's posts may take, in its order.
-pub fn forum_tags(forum: &icebreak_discord_proto::forum::Forum) -> Vec<ForumTag> {
+pub fn forum_tags(forum: &crate::forum::Forum) -> Vec<ForumTag> {
     forum
         .tags
         .iter()
@@ -145,6 +153,16 @@ pub fn forum_tags(forum: &icebreak_discord_proto::forum::Forum) -> Vec<ForumTag>
 }
 
 /// The item of the last message read in a channel, from its snowflake.
-pub(super) fn read_item(last_read: u64) -> Option<String> {
+pub fn read_item(last_read: u64) -> Option<String> {
     (last_read != 0).then(|| format!("d:{last_read}"))
+}
+
+/// A server tag as Icebreak's chat shows it.
+pub fn server_tag(tag: Option<crate::message::Tag>) -> Option<ServerTag> {
+    let tag = tag?;
+    Some(ServerTag {
+        text: tag.text,
+        badge: tag.badge,
+        guild: tag.guild,
+    })
 }

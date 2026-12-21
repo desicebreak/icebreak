@@ -9,11 +9,8 @@
 
 use crate::prelude::*;
 use crate::*;
-#[cfg(feature = "discord")]
-use icebreak_app_state::state::browse::BrowsedKind;
 use icebreak_app_state::state::browse::{BrowseChannels, BrowsedChannel};
-#[cfg(feature = "discord")]
-use icebreak_model::chat::plain_snippet;
+use icebreak_model::chat::FollowChange;
 
 #[doc(hidden)]
 pub trait BrowseActions {
@@ -100,126 +97,31 @@ impl BrowseActions for Application {
         if row.followed == follow || row.by_category || !self.state.discord().online {
             return vec![];
         }
-        #[cfg(feature = "discord")]
-        if let Some((known, Some(channel), _)) = self.discord_place(&room) {
-            use icebreak_discord_proto::ready::Access;
-            let settings = &known.marks.notifications;
-            if settings.follows_only() {
-                let flags = settings.of(channel).follow_flags(follow);
-                return vec![Effect::Backend(Command::Room(RoomCommand::FollowChannel {
+        let server = ids::server_of(&room).map(str::to_owned);
+        match self.state.directory_of(&room).browse_follow(&room, follow) {
+            Some(FollowChange::Channel(flags)) => {
+                vec![Effect::Backend(Command::Room(RoomCommand::FollowChannel {
                     room,
                     flags,
-                }))];
+                }))]
             }
-            let follow: Vec<(String, u64)> = if settings.follows_any() {
-                vec![(
-                    channel.to_owned(),
-                    settings.of(channel).follow_flags(follow),
-                )]
-            } else {
-                // Follow the visible channels outside the cleared channel
-                // or category.
-                known
-                    .text_channels()
-                    .chain(known.voice_channels())
-                    .filter(|known| {
-                        known.marks.access != Access::Hidden
-                            && known.id != channel
-                            && (follow || known.parent.as_deref() != Some(channel))
-                    })
-                    .map(|known| known.channel.id.as_str())
-                    .chain(follow.then_some(channel))
-                    .map(|id| (id.to_owned(), settings.of(id).follow_flags(true)))
-                    .collect()
-            };
-            return vec![Effect::Backend(Command::Server(
-                ServerCommand::ShowAllChannels {
-                    server: discord::server_id(&known.id),
-                    flags: settings.show_all_flags(false),
-                    follow,
-                },
-            ))];
+            Some(FollowChange::Server { flags, follow }) => match server {
+                Some(server) => vec![Effect::Backend(Command::Server(
+                    ServerCommand::ShowAllChannels {
+                        server,
+                        flags,
+                        follow,
+                    },
+                ))],
+                None => vec![],
+            },
+            None => vec![],
         }
-        vec![]
     }
 }
 
 impl BrowseHelpers for Application {
     fn browse_rows(&self, server: &str) -> Option<Vec<BrowsedChannel>> {
-        #[cfg(feature = "discord")]
-        {
-            use icebreak_discord_proto::ready::Access;
-            let (known, None, _) = self.discord_place(server)? else {
-                return None;
-            };
-            let settings = &known.marks.notifications;
-            let names = self.discord_snapshot()?.names.read();
-            // Show All Channels on with none followed: Discord's client
-            // shows every box ticked, as turning it off would follow them.
-            let all = !settings.follows_only() && !settings.follows_any();
-            let mut channels: Vec<_> = known
-                .text_channels()
-                .map(|channel| (false, channel))
-                .chain(known.voice_channels().map(|channel| (true, channel)))
-                .filter(|(_, channel)| channel.marks.access != Access::Hidden)
-                .map(|(voice, channel)| (voice, channel.channel))
-                .collect();
-            channels.sort_by_cached_key(|(voice, channel)| {
-                (
-                    known.category_order(channel),
-                    *voice,
-                    channel.position,
-                    channel.id.clone(),
-                )
-            });
-            let mut rows = Vec::with_capacity(channels.len());
-            let mut heading: Option<&str> = None;
-            for (voice, channel) in channels {
-                let category = channel
-                    .parent
-                    .as_deref()
-                    .filter(|parent| known.categories.contains_key(*parent));
-                let by_category = category.is_some_and(|category| settings.of(category).followed());
-                if let Some(category) = category
-                    && heading != Some(category)
-                {
-                    heading = Some(category);
-                    rows.push(BrowsedChannel {
-                        id: discord::room_id(&known.id, category),
-                        name: known.categories[category].name.clone(),
-                        topic: String::new(),
-                        kind: BrowsedKind::Category,
-                        followed: all || by_category,
-                        by_category: false,
-                    });
-                }
-                rows.push(BrowsedChannel {
-                    id: discord::room_id(&known.id, &channel.id),
-                    name: channel.name.clone(),
-                    topic: channel
-                        .topic
-                        .as_deref()
-                        .map(|topic| plain_snippet(&names.render(Some(known), topic)))
-                        .unwrap_or_default(),
-                    kind: if voice {
-                        BrowsedKind::Voice
-                    } else if channel.forum.is_some() {
-                        BrowsedKind::Forum
-                    } else if channel.announcement {
-                        BrowsedKind::Announcement
-                    } else {
-                        BrowsedKind::Text
-                    },
-                    followed: all || by_category || settings.of(&channel.id).followed(),
-                    by_category,
-                });
-            }
-            Some(rows)
-        }
-        #[cfg(not(feature = "discord"))]
-        {
-            let _ = server;
-            None
-        }
+        self.state.directory_of(server).browse_rows(server)
     }
 }

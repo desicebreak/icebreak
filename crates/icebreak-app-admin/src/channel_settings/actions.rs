@@ -121,26 +121,7 @@ impl ChannelSettingsActions for Application {
     }
 
     fn snapshot_overwrites(&self, room: &str) -> Option<Vec<ChannelOverwrite>> {
-        #[cfg(feature = "discord")]
-        if let Some((server, Some(id), _)) = self.discord_place(room) {
-            let overwrites = match server.server.channel(id) {
-                Some(channel) => &channel.overwrites,
-                None => &server.categories.get(id)?.overwrites,
-            };
-            return Some(
-                overwrites
-                    .iter()
-                    .map(|overwrite| ChannelOverwrite {
-                        id: overwrite.id.clone(),
-                        member: overwrite.member,
-                        allow: overwrite.allow,
-                        deny: overwrite.deny,
-                    })
-                    .collect(),
-            );
-        }
-        let _ = room;
-        None
+        self.state.directory_of(room).overwrites(room)
     }
 
     fn same_overwrites(&self, room: &str, other: &str) -> bool {

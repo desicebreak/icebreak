@@ -42,6 +42,7 @@ pub mod snapshot;
 pub mod soundboard;
 pub mod stickers;
 pub mod stream;
+pub mod threads;
 pub mod unread;
 pub mod websocket;
 pub mod widgets;

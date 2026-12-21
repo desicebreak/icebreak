@@ -13,32 +13,7 @@ pub struct BrowseChannels {
     pub rows: Vec<BrowsedChannel>,
 }
 
-/// A channel or a category's heading in Browse Channels.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
-pub struct BrowsedChannel {
-    /// Its room id.
-    pub id: String,
-    pub name: String,
-    /// What the channel is for, its first line as plain text, with whom and
-    /// what it mentions by name.
-    pub topic: String,
-    pub kind: BrowsedKind,
-    /// Its box is ticked, or a category's switch on.
-    pub followed: bool,
-    /// Followed through its category, which only unfollowing the category
-    /// changes.
-    pub by_category: bool,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum BrowsedKind {
-    Category,
-    #[default]
-    Text,
-    Announcement,
-    Forum,
-    Voice,
-}
+pub use icebreak_model::chat::{BrowsedChannel, BrowsedKind};
 
 impl AppState {
     /// Whether a server's channel list opens Browse Channels: a Community

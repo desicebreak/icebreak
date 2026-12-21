@@ -209,9 +209,7 @@ impl PlacesActions for Application {
         if self.list_choice(&room) != Some(choice) {
             return vec![];
         }
-        #[cfg(feature = "discord")]
-        if let Some((server, Some(channel), _)) = self.discord_place(&room) {
-            let flags = server.marks.notifications.of(channel).follow_flags(follow);
+        if let Some(flags) = self.state.directory_of(&room).follow_flags(&room, follow) {
             return vec![Effect::Backend(Command::Room(RoomCommand::FollowChannel {
                 room,
                 flags,
@@ -231,25 +229,11 @@ impl PlacesActions for Application {
         {
             return vec![];
         }
-        #[cfg(feature = "discord")]
-        if let Some((known, None, _)) = self.discord_place(&server) {
-            let settings = &known.marks.notifications;
-            let flags = settings.show_all_flags(show);
-            let follow = if show || settings.follows_any() {
-                vec![]
-            } else {
-                known
-                    .text_channels()
-                    .chain(known.voice_channels())
-                    .filter(|channel| {
-                        channel.marks.access != icebreak_discord_proto::ready::Access::Hidden
-                    })
-                    .map(|channel| {
-                        let flags = settings.of(&channel.id).follow_flags(true);
-                        (channel.id.clone(), flags)
-                    })
-                    .collect()
-            };
+        if let Some((flags, follow)) = self
+            .state
+            .directory_of(&server)
+            .show_all_change(&server, show)
+        {
             return vec![Effect::Backend(Command::Server(
                 ServerCommand::ShowAllChannels {
                     server,
@@ -270,9 +254,7 @@ impl PlacesActions for Application {
         if !self.menu_choices(&room).contains(&choice) {
             return vec![];
         }
-        #[cfg(feature = "discord")]
-        if let Some((server, Some(channel), _)) = self.discord_place(&room) {
-            let flags = server.marks.notifications.of(channel).pin_flags(pin);
+        if let Some(flags) = self.state.directory_of(&room).pin_flags(&room, pin) {
             return vec![Effect::Backend(Command::Room(RoomCommand::PinChannel {
                 room,
                 flags,

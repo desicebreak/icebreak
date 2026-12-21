@@ -1,7 +1,7 @@
 use super::*;
 #[cfg(test)]
 use icebreak_model::chat::sync_list;
-use icebreak_model::chat::{ServerFolder, ServerTag, share_list};
+use icebreak_model::chat::{ServerFolder, share_list};
 
 /// When the session of a voice channel with people in it started; none
 /// once it's empty, though Discord's word that it ended may lag.
@@ -25,15 +25,7 @@ pub(super) fn in_voice(snapshot: &Snapshot, channel: &str) -> Vec<VoicePerson> {
         .collect()
 }
 
-/// A server tag as Icebreak's chat shows it.
-pub fn server_tag(tag: Option<icebreak_discord_proto::message::Tag>) -> Option<ServerTag> {
-    let tag = tag?;
-    Some(ServerTag {
-        text: tag.text,
-        badge: tag.badge,
-        guild: tag.guild,
-    })
-}
+pub use icebreak_discord_proto::threads::server_tag;
 
 /// Discord's presence as Icebreak's chat names it.
 pub fn presence(

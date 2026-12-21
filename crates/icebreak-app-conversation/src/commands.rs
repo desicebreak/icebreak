@@ -85,10 +85,7 @@ trait CommandsHelpers {
     /// in a server's age-restricted channel or in an age-restricted server,
     /// and in DMs when its settings offer them.
     #[cfg(feature = "discord")]
-    fn command_place<'a>(
-        &'a self,
-        room: &'a str,
-    ) -> Option<icebreak_discord_api::commands::Place<'a>>;
+    fn command_place<'a>(&'a self, room: &'a str) -> Option<icebreak_model::commands::Place<'a>>;
 }
 
 impl CommandsQueries for Application {
@@ -106,7 +103,8 @@ impl CommandsQueries for Application {
         if let Some(index) = self.state.app_commands.index(room)
             && let Some(place) = self.command_place(room)
         {
-            use icebreak_discord_api::commands::{MESSAGE, USER};
+            use icebreak_model::commands::{MESSAGE, USER};
+            let directory = self.state.directory_of(room);
             let kind = match target {
                 CommandTarget::Message => MESSAGE,
                 CommandTarget::User => USER,
@@ -123,12 +121,8 @@ impl CommandsQueries for Application {
                         description: command.description.clone(),
                         app: command.application_id.clone(),
                         app_name: app.map(|app| app.name.clone()).unwrap_or_default(),
-                        app_icon: app.and_then(|app| {
-                            let icon = app.icon.as_deref()?;
-                            Some(icebreak_discord_proto::ready::application_icon(
-                                &app.id, icon,
-                            ))
-                        }),
+                        app_icon: app
+                            .and_then(|app| directory.app_icon(&app.id, app.icon.as_deref()?)),
                     }
                 })
                 .collect();
@@ -367,10 +361,11 @@ impl CommandsHelpers for Application {
         index: &CommandIndex,
         query: &str,
     ) -> Vec<SlashCommand> {
-        use icebreak_discord_api::commands::CHAT_INPUT;
+        use icebreak_model::commands::CHAT_INPUT;
         let Some(place) = self.command_place(room) else {
             return vec![];
         };
+        let directory = self.state.directory_of(room);
         let query = query.trim().to_lowercase();
         let fits = |name: &str| {
             let name = name.to_lowercase();
@@ -396,12 +391,8 @@ impl CommandsHelpers for Application {
                         description: variant.description.to_owned(),
                         app: command.application_id.clone(),
                         app_name: app.map(|app| app.name.clone()).unwrap_or_default(),
-                        app_icon: app.and_then(|app| {
-                            let icon = app.icon.as_deref()?;
-                            Some(icebreak_discord_proto::ready::application_icon(
-                                &app.id, icon,
-                            ))
-                        }),
+                        app_icon: app
+                            .and_then(|app| directory.app_icon(&app.id, app.icon.as_deref()?)),
                     })
                     .collect::<Vec<_>>()
             })
@@ -409,48 +400,8 @@ impl CommandsHelpers for Application {
     }
 
     #[cfg(feature = "discord")]
-    fn command_place<'a>(
-        &'a self,
-        room: &'a str,
-    ) -> Option<icebreak_discord_api::commands::Place<'a>> {
-        use icebreak_discord_api::commands::Place;
-        let (guild, channel) = ids::split_room(room)?;
-        let snapshot = self.discord_snapshot()?;
-        let account = snapshot.account.as_ref();
-        let adult = account.is_some_and(|account| account.nsfw_allowed);
-        if guild == ids::DM {
-            let dm = snapshot.conversations.iter().find(|dm| dm.id == channel)?;
-            return Some(Place {
-                guild: None,
-                channel,
-                parent: None,
-                recipient: if dm.group { None } else { dm.person.as_deref() },
-                permissions: 0,
-                roles: &[],
-                nsfw: adult && account.is_some_and(|account| account.nsfw_commands_in_dms),
-            });
-        }
-        let (server, _, me) = self.discord_place(room)?;
-        let found = server.server.channel(channel)?;
-        // A thread takes its channel's command permissions, and whether
-        // it's age-restricted.
-        let parent = found.thread.as_ref().and(found.parent.as_deref());
-        let nsfw = match parent {
-            Some(parent) => server
-                .server
-                .channel(parent)
-                .is_some_and(|parent| parent.nsfw),
-            None => found.nsfw,
-        };
-        Some(Place {
-            guild: Some(guild),
-            channel,
-            parent,
-            recipient: None,
-            permissions: server.channel_permissions(found, me, &server.marks.roles),
-            roles: &server.marks.roles,
-            nsfw: adult && (nsfw || server.server.age_restricted),
-        })
+    fn command_place<'a>(&'a self, room: &'a str) -> Option<icebreak_model::commands::Place<'a>> {
+        self.state.directory_of(room).command_place(room)
     }
 }
 

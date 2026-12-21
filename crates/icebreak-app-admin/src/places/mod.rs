@@ -146,37 +146,19 @@ impl PlacesQueries for Application {
     }
 
     fn is_forum_post(&self, room: &str) -> bool {
-        #[cfg(feature = "discord")]
-        if let Some((server, Some(id), _)) = self.discord_place(room)
-            && let Some(thread) = server
-                .server
-                .channel(id)
-                .filter(|channel| channel.thread.is_some())
-        {
-            return server
-                .parent(thread)
-                .is_some_and(|parent| parent.forum.is_some());
-        }
-        let _ = room;
-        false
+        let directory = self.state.directory_of(room);
+        directory
+            .channel_facts(room)
+            .filter(|facts| facts.thread_tags.is_some())
+            .and_then(|facts| facts.parent)
+            .and_then(|parent| directory.channel_facts(&parent))
+            .is_some_and(|parent| parent.text && parent.forum)
     }
 
     fn thread_tags(&self, room: &str) -> Option<(ForumInfo, Vec<String>)> {
-        #[cfg(feature = "discord")]
-        {
-            let (server, Some(id), _) = self.discord_place(room)? else {
-                return None;
-            };
-            let channel = server.server.channel(id)?;
-            let forum =
-                self.forum_info(&discord::room_id(&server.id, channel.parent.as_deref()?))?;
-            Some((forum, channel.thread.as_ref()?.tags.clone()))
-        }
-        #[cfg(not(feature = "discord"))]
-        {
-            let _ = room;
-            None
-        }
+        let facts = self.state.directory_of(room).channel_facts(room)?;
+        let forum = self.forum_info(facts.parent.as_deref()?)?;
+        Some((forum, facts.thread_tags?))
     }
 
     fn thread_followed(&self, room: &str) -> Option<bool> {
@@ -271,7 +253,12 @@ impl PlacesQueries for Application {
                 .filter(|server| server.discord && !server.unavailable)
                 .filter(|server| ids::split_server(&server.id) != shown_in)
                 .filter(|server| self.may(&server.id, Permission::CreateInvite))
-                .filter(|server| self.person_invite_channel(&server.id).is_some())
+                .filter(|server| {
+                    self.state
+                        .directory_of(&server.id)
+                        .invite_channel(&server.id)
+                        .is_some()
+                })
                 .collect()
         }
         #[cfg(not(feature = "discord"))]

@@ -128,10 +128,7 @@ impl ForumQueries for Application {
         older.sort_by_key(|post| std::cmp::Reverse(order(post)));
         let found = forum.list.search.as_ref().map(|search| {
             let found = search.found.as_ref()?;
-            #[cfg(feature = "discord")]
-            let server = self
-                .discord_place(&forum.list.room)
-                .map(|(server, _, _)| server);
+            let directory = self.state.directory_of(&forum.list.room);
             Some(found.as_ref().map_err(String::clone).map(|found| {
                 found
                     .iter()
@@ -139,15 +136,11 @@ impl ForumQueries for Application {
                         let post = post(thread);
                         // Search pages carry no read marks. Use the current snapshot
                         // so opening a result updates its card without another search.
-                        #[cfg(feature = "discord")]
-                        if let Some(known) = server.and_then(|server| {
-                            let (_, id) = ids::split_room(&thread.room)?;
-                            server.channel(id)
-                        }) {
+                        if let Some(marks) = directory.read_marks(&thread.room) {
                             let mut post = post;
-                            post.thread.opened = known.marks.opened;
-                            post.thread.unread = known.marks.opened && known.marks.unread;
-                            post.new &= !known.marks.opened;
+                            post.thread.opened = marks.opened;
+                            post.thread.unread = marks.opened && marks.unread;
+                            post.new &= !marks.opened;
                             return post;
                         }
                         post
@@ -163,23 +156,7 @@ impl ForumQueries for Application {
     }
 
     fn forum_info(&self, room: &str) -> Option<ForumInfo> {
-        #[cfg(feature = "discord")]
-        if let Some((server, Some(channel), _)) = self.discord_place(room)
-            && let Some(channel) = server.server.channel(channel)
-            && let Some(forum) = channel.forum.as_deref()
-        {
-            return Some(ForumInfo {
-                tags: discord::forum_tags(forum),
-                by_creation: forum.by_creation,
-                gallery: forum.gallery || channel.media,
-                media: channel.media,
-                match_all: forum.match_all,
-                require_tag: forum.require_tag,
-                reaction: forum.reaction.as_ref().map(discord::shown_emoji),
-            });
-        }
-        let _ = room;
-        None
+        self.state.directory_of(room).forum_info(room)
     }
 }
 
@@ -380,14 +357,10 @@ impl ForumHelpers for Application {
     }
 
     fn forum_read(&self, room: &str) -> u64 {
-        #[cfg(feature = "discord")]
-        if let Some((server, Some(channel), _)) = self.discord_place(room)
-            && let Some(channel) = server.channel(channel)
-        {
-            return channel.marks.last_read;
-        }
-        let _ = room;
-        0
+        self.state
+            .directory_of(room)
+            .read_marks(room)
+            .map_or(0, |marks| marks.last_read)
     }
 }
 

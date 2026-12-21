@@ -4,7 +4,7 @@ use super::{
     turns::TurnWaiter,
 };
 use icebreak_discord_proto::{
-    marked::ServerMarks,
+    marked::{ChannelMarks, ServerMarks},
     ready::{Channel, Server},
 };
 

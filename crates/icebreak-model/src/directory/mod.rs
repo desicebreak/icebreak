@@ -15,22 +15,28 @@
 //! Ids are the app's ([`crate::ids`]): a server's or a room's as its list
 //! has it, a person's as their sender id without the prefix.
 
+mod apps;
+mod channels;
 mod people;
 mod servers;
+mod threads;
 
 use std::any::Any;
 
+pub use apps::Apps;
+pub use channels::Channels;
 pub use people::People;
 pub use servers::Servers;
+pub use threads::Threads;
 
 /// The area traits, to call a directory's answers through.
 pub mod prelude {
-    pub use super::{Directory, People as _, Servers as _};
+    pub use super::{Apps as _, Channels as _, Directory, People as _, Servers as _, Threads as _};
 }
 
 /// What an account knows of the people and places it can see, asked when
 /// a menu or a dialog needs it.
-pub trait Directory: People + Servers + Any + Send + Sync {
+pub trait Directory: Apps + Channels + People + Servers + Threads + Any + Send + Sync {
     /// The records themselves, for the code that still reads a network's
     /// own types until they move into the network's crates.
     fn as_any(&self) -> &dyn Any;
@@ -41,8 +47,11 @@ pub trait Directory: People + Servers + Any + Send + Sync {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct NoDirectory;
 
+impl Apps for NoDirectory {}
+impl Channels for NoDirectory {}
 impl People for NoDirectory {}
 impl Servers for NoDirectory {}
+impl Threads for NoDirectory {}
 
 impl Directory for NoDirectory {
     fn as_any(&self) -> &dyn Any {

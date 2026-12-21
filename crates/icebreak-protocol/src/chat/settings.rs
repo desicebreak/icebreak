@@ -271,16 +271,7 @@ pub struct RoleChange {
     pub unicode_emoji: Option<String>,
 }
 
-/// A Discord channel's or category's change to what a role or member may
-/// do there: the bits it allows and those it denies, over the server's.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct ChannelOverwrite {
-    /// The role's id, the server's for @everyone, or the member's user id.
-    pub id: String,
-    pub member: bool,
-    pub allow: u64,
-    pub deny: u64,
-}
+pub use icebreak_model::chat::ChannelOverwrite;
 
 /// What Channel Permissions has Discord do with a channel's overwrites.
 #[derive(Clone, Debug, PartialEq, Eq)]
