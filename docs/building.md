@@ -242,6 +242,8 @@ the short form of the revision pinned in Cargo.toml. libwebrtc's headers are in
 Three libraries decode and encode media, each for its own formats. The C
 files named here are in `crates/icebreak-media/native/`.
 
+- On Linux the model builds its picture converter against standalone libyuv
+  through pkg-config. The Nix shell and package supply it.
 - LiveKit's libwebrtc archive, `$LK_CUSTOM_WEBRTC` in the development shell,
   holds libvpx, dav1d, libyuv and Chromium's FFmpeg, which has H264 and
   common audio codecs but no HEVC decoder. `decode.c` decodes others'

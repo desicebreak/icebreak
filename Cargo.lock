@@ -4994,6 +4994,7 @@ dependencies = [
  "icebreak-media-hw",
  "icebreak-text",
  "memmap2",
+ "pkg-config",
  "pulldown-cmark",
  "serde",
  "serde_json",

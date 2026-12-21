@@ -20,7 +20,7 @@ rec {
   '';
   libraries = with pkgs; [
     alsa-lib libpulseaudio fontconfig freetype glib libxkbcommon openssl
-    wayland libGL
+    wayland libGL libyuv
     libx11 libxcursor libxi libxrandr libxcb
     # libwebrtc's screen capture loads these at runtime: PipeWire and GBM
     # for the screen sharing portal, the X extensions on X11.
