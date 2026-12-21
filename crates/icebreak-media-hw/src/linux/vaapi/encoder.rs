@@ -45,7 +45,7 @@ pub struct VaapiEncoder {
     size: (u32, u32),
     coded: Resolution,
     fps: u32,
-    convert: Converter,
+    pub(super) convert: Converter,
     pool: VaSurfacePool<()>,
     encoder: Box<dyn VideoEncoder<Input>>,
     frames: u64,
@@ -57,6 +57,20 @@ impl VaapiEncoder {
     pub fn new(
         node: &RenderNode,
         codec: VideoCodec,
+        size: (u32, u32),
+        fps: u32,
+        kbps: u32,
+    ) -> Result<Self> {
+        Self::on(&super::open(node)?, node, codec, size, fps, kbps)
+    }
+
+    /// As [`Self::new`], on a display already open on `node`: simulcast's
+    /// layers share one, and so the picture uploaded to it
+    /// ([`super::VaapiLayers`]).
+    pub(super) fn on(
+        display: &Rc<Display>,
+        node: &RenderNode,
+        codec: VideoCodec,
         (width, height): (u32, u32),
         fps: u32,
         kbps: u32,
@@ -64,7 +78,6 @@ impl VaapiEncoder {
         if width == 0 || height == 0 || width % 2 != 0 || height % 2 != 0 {
             bail!("{codec:?} pictures need an even size, not {width}x{height}");
         }
-        let display = super::open(node)?;
         let coded = Resolution {
             width: width.next_multiple_of(16),
             height: height.next_multiple_of(16),
@@ -72,7 +85,7 @@ impl VaapiEncoder {
         let tunings = tunings(kbps, fps);
         let encoder: Box<dyn VideoEncoder<Input>> = match codec {
             VideoCodec::H264 => {
-                let low_power = low_power(&display, VAProfile::VAProfileH264Main)?;
+                let low_power = low_power(display, VAProfile::VAProfileH264Main)?;
                 let config = EncoderConfig {
                     resolution: Resolution { width, height },
                     profile: Profile::Main,
@@ -114,7 +127,7 @@ impl VaapiEncoder {
             size: (width, height),
             coded,
             fps,
-            convert: Converter::new(&display)?,
+            convert: Converter::new(display)?,
             pool,
             encoder,
             frames: 0,
@@ -255,13 +268,13 @@ impl VaapiEncoder {
         self.encode_input(input, keyframe, out)
     }
 
-    fn input(&mut self) -> Result<PooledVaSurface<()>> {
+    pub(super) fn input(&mut self) -> Result<PooledVaSurface<()>> {
         self.pool
             .get_surface()
             .context("the encoder holds every surface it has")
     }
 
-    fn encode_input(
+    pub(super) fn encode_input(
         &mut self,
         input: PooledVaSurface<()>,
         keyframe: bool,

@@ -20,12 +20,14 @@ mod convert;
 mod decoder;
 mod encoder;
 mod export;
+mod layers;
 mod obus;
 mod pool;
 mod prime;
 
 pub use decoder::{Unshowable, VaapiDecoder};
 pub use encoder::VaapiEncoder;
+pub use layers::VaapiLayers;
 pub use prime::{CAPTURED_FORMATS, capture_formats};
 
 /// The 8-bit 4:2:0 profiles each codec decodes and encodes in: what

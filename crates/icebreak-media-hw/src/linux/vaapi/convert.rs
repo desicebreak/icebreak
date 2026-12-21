@@ -117,16 +117,33 @@ impl Converter {
         target: &Surface<()>,
         size: (u32, u32),
     ) -> Result<()> {
+        self.put(picture)?;
+        self.convert_uploaded(target, size)
+    }
+
+    /// Converts the picture [`Self::put`] copied last into the top left
+    /// `size` of `target`, as [`Self::convert`] does, without copying it
+    /// again: each simulcast layer from one upload.
+    pub fn convert_uploaded(&mut self, target: &Surface<()>, size: (u32, u32)) -> Result<()> {
+        let ((fourcc, ..), surface) = self.uploaded.as_ref().context("nothing uploaded")?;
+        let source = (surface.id(), colour_of(*fourcc));
+        self.process(source, target, size, VIDEO)
+    }
+
+    /// Copies a picture in shared memory, `stride` bytes a row, to the GPU,
+    /// where [`Self::convert_uploaded`] and [`Self::preview_uploaded`] read it:
+    /// RGB from a compositor without DMA-BUFs, or a camera's YUY2, NV12 or
+    /// I420.
+    pub fn put(&mut self, picture: &Shared<'_>) -> Result<()> {
         let (width, height, stride) = (picture.width, picture.height, picture.stride);
         let (half_width, half_height) = (width.div_ceil(2), height.div_ceil(2));
         // The format, each plane's bytes a row, rows and stride in the
         // picture, and its colours.
-        let (fourcc, rt_format, planes, colour) = match picture.fourcc {
+        let (fourcc, rt_format, planes) = match picture.fourcc {
             DRM_FORMAT_YUYV => (
                 libva::VA_FOURCC_YUY2,
                 libva::VA_RT_FORMAT_YUV422,
                 vec![(width * 2, height, stride)],
-                VIDEO,
             ),
             DRM_FORMAT_NV12 => (
                 libva::VA_FOURCC_NV12,
@@ -135,7 +152,6 @@ impl Converter {
                     (width, height, stride),
                     (half_width * 2, half_height, stride),
                 ],
-                VIDEO,
             ),
             // Chroma rows half as long as luma's, as V4L2 and PipeWire lay
             // them.
@@ -147,13 +163,11 @@ impl Converter {
                     (half_width, half_height, stride / 2),
                     (half_width, half_height, stride / 2),
                 ],
-                VIDEO,
             ),
             drm => (
                 prime::va_fourcc(drm).context("not a format VA-API reads")?,
                 libva::VA_RT_FORMAT_RGB32,
                 vec![(width * 4, height, stride)],
-                SRGB,
             ),
         };
         // Where each plane starts in the picture's bytes, one after another.
@@ -217,8 +231,7 @@ impl Converter {
                 }
             }
         }
-        let source = surface.id();
-        self.process((source, colour), target, size, VIDEO)
+        Ok(())
     }
 
     /// A small copy of `buffer`, scaled to `size` on the GPU and read back
@@ -240,10 +253,7 @@ impl Converter {
         take: &mut dyn FnMut(&[u8]),
     ) -> Result<()> {
         let ((fourcc, ..), surface) = self.uploaded.as_ref().context("nothing uploaded")?;
-        let colour = match *fourcc {
-            libva::VA_FOURCC_YUY2 | libva::VA_FOURCC_NV12 | libva::VA_FOURCC_I420 => VIDEO,
-            _ => SRGB,
-        };
+        let colour = colour_of(*fourcc);
         let source = surface.id();
         let target = match self.preview.take() {
             Some((kept, target)) if kept == size => target,
@@ -339,5 +349,14 @@ impl Converter {
             .map_err(|(error, _)| error)
             .context("VA-API didn't finish converting the capture")?;
         Ok(())
+    }
+}
+
+/// The colours of an uploaded picture of VA-API's `fourcc`: a camera's
+/// video range, or a screen's RGB.
+fn colour_of(fourcc: u32) -> Colour {
+    match fourcc {
+        libva::VA_FOURCC_YUY2 | libva::VA_FOURCC_NV12 | libva::VA_FOURCC_I420 => VIDEO,
+        _ => SRGB,
     }
 }
