@@ -91,7 +91,7 @@ pub fn source<'a>(w: &'a Window, tile: &Focus, corner: bool) -> Option<Source<'a
                 _ => tr("Your screen").to_owned(),
             };
             Some(Source {
-                picture: frames.share_frame.as_ref().map(Shown::Pixels),
+                picture: frames.share_frame.as_ref().map(Shown::Stream),
                 title,
                 status: share_status(voice).to_owned(),
                 live: sharing.phase == SharePhase::Live,

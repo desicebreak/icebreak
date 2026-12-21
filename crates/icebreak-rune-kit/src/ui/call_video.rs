@@ -11,16 +11,17 @@ pub struct CallVideoUi {
     pub preview_frame: Option<Pixels>,
     /// Live camera frames keyed by participant ID.
     pub participant_frames: HashMap<String, Pixels>,
-    /// Live preview frame of this account's shared screen.
-    pub share_frame: Option<Pixels>,
+    /// Live preview of this account's shared screen.
+    pub share_frame: Option<StreamPicture>,
     /// Live frames of watched remote streams keyed by participant ID.
     pub watching_frames: HashMap<String, StreamPicture>,
     /// The GPU the window draws on, once told to the stream workers.
     pub display_noted: bool,
 }
 
-/// A watched stream's newest picture: RGBA the CPU decoded, or the GPU's
-/// own, pushed to a surface Rune samples on the GPU.
+/// A watched stream's newest picture, or the shared screen's: RGBA the CPU
+/// decoded or read back, or the GPU's own, pushed to a surface Rune samples
+/// on the GPU.
 pub enum StreamPicture {
     Pixels(Pixels),
     Gpu(GpuStream),

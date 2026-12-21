@@ -119,14 +119,7 @@ impl WindowCallVideo for Window {
         }
 
         if let Some(sharing) = &voice.sharing {
-            sharing.frames.want(640, 360);
-            if let Some(pixels) = sharing
-                .frames
-                .take(|w, h, rgba| Pixels::from_rgba(w, h, rgba.to_vec()))
-            {
-                self.call_video.share_frame = Some(pixels);
-                changed = true;
-            }
+            changed |= take_stream(&sharing.frames, &mut self.call_video.share_frame);
         } else if self.call_video.share_frame.take().is_some() {
             changed = true;
         }
@@ -137,28 +130,12 @@ impl WindowCallVideo for Window {
             .retain(|id, _| watching_ids.contains(id));
         for stream in &voice.watching {
             if let Some(frames) = &stream.frames {
-                frames.want(640, 360);
-                #[cfg(target_os = "linux")]
-                if let Some(frame) = frames.take_gpu() {
-                    let picture = self
-                        .call_video
-                        .watching_frames
-                        .entry(stream.user.clone())
-                        .or_insert_with(|| StreamPicture::Gpu(GpuStream::default()));
-                    if !matches!(picture, StreamPicture::Gpu(_)) {
-                        *picture = StreamPicture::Gpu(GpuStream::default());
-                    }
-                    if let StreamPicture::Gpu(gpu) = picture {
-                        changed |= crate::gpu_pictures::show(frame, gpu);
-                    }
-                }
-                if let Some(pixels) =
-                    frames.take(|w, h, rgba| Pixels::from_rgba(w, h, rgba.to_vec()))
-                {
-                    self.call_video
-                        .watching_frames
-                        .insert(stream.user.clone(), StreamPicture::Pixels(pixels));
-                    changed = true;
+                // Its key goes back as it was, so no frame allocates one.
+                let watching = &mut self.call_video.watching_frames;
+                let (user, mut picture) = watching.remove_entry(&stream.user).unzip();
+                changed |= take_stream(frames, &mut picture);
+                if let Some(picture) = picture {
+                    watching.insert(user.unwrap_or_else(|| stream.user.clone()), picture);
                 }
             }
         }
@@ -173,6 +150,30 @@ pub fn note_renderer(gpu: bool) {
     if !gpu {
         icebreak_media_hw::display::set(icebreak_media_hw::display::Display::default());
     }
+}
+
+/// Takes a stream's newest picture into `picture`: a DMA-BUF the GPU shows
+/// as it is, or RGBA. True when it changed.
+fn take_stream(
+    frames: &icebreak_model::frames::Frames,
+    picture: &mut Option<StreamPicture>,
+) -> bool {
+    frames.want(640, 360);
+    let mut changed = false;
+    #[cfg(target_os = "linux")]
+    if let Some(frame) = frames.take_gpu() {
+        if !matches!(picture, Some(StreamPicture::Gpu(_))) {
+            *picture = Some(StreamPicture::Gpu(GpuStream::default()));
+        }
+        if let Some(StreamPicture::Gpu(gpu)) = picture {
+            changed |= crate::gpu_pictures::show(frame, gpu);
+        }
+    }
+    if let Some(pixels) = frames.take(|w, h, rgba| Pixels::from_rgba(w, h, rgba.to_vec())) {
+        *picture = Some(StreamPicture::Pixels(pixels));
+        changed = true;
+    }
+    changed
 }
 
 /// Tells the stream workers the GPU the window draws on, once there is one.

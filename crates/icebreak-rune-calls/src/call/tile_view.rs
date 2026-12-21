@@ -212,9 +212,9 @@ pub fn tile(
                 .find(|p| p.local)
                 .map(|p| p.id.clone());
             let content = match &w.call_video.share_frame {
-                Some(pixels) => {
+                Some(picture) => {
                     zooms = true;
-                    let framed = frame(pixels);
+                    let framed = stream_frame(picture);
                     if live && !w.around.focused {
                         el().size(width, height).child(framed).child(
                             col()
