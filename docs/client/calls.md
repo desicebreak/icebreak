@@ -149,10 +149,12 @@ The call's views and what they do are in `crates/icebreak-rune-calls/src/call/`.
   to save, or select it with Up or Down and adjust with Left or Right.
 - The dock (`dock.rs`) at the sidebar's foot, drawn with Icebreak's icons
   as the iced dock was: the signal (its bars by the link's quality, a
-  speaker until the call measures it), the connection's state and the
-  call's time, the channel line (underlined under the pointer) that shows
-  the call, then in Discord calls noise suppression's noise bars (red while
-  off; it turns back on the kind last used) and leave's phone; with Voice & video's switch on
+  speaker until the call measures it) and the connection's state, then in
+  Discord calls noise suppression's noise bars (red while off; it turns back
+  on the kind last used) and leave's phone, on one line; under it the
+  channel line (underlined under the pointer, which shows the call) and the
+  call's time, so that at the default sidebar width neither is cut with an
+  ellipsis (the dock test checks it); with Voice & video's switch on
   (`dock_people`, off by default), who else is in the call, up to eight rows
   then "and N more", each a click from their card and a right click from
   their voice menu (Icebreak's own list, not Discord's; see
@@ -161,8 +163,7 @@ The call's views and what they do are in `crates/icebreak-rune-calls/src/call/`.
   (an eye, lit while it's on), each saying what it does as its tip; an
   error with Dismiss. Mute and deafen, with their device menus, are the
   account card's (`docs/client/navigation.md`). In a
-  narrow sidebar the connection's status ends in an ellipsis so the full
-  call time stays visible.
+  narrower sidebar the state and the line end in an ellipsis, not the time.
 - More Options (…) switches between Grid View and a large tile, opens
   Voice & Video Settings and toggles the local camera tile and the tiles
   of participants without video. Both are shown by default. Hiding those

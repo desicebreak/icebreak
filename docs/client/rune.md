@@ -62,13 +62,12 @@ on the core’s preview
 
 Controls are drawn with Icebreak's own SVG icons (`crates/icebreak-rune-kit/src/icons.rs`: one
 static `rune::Icon` for each file in `assets/icons/ui`, named as the iced window named
-them, with `draw`, `icon_button`, `ghost_button` and `checkbox`), never with a Unicode
+them, with `draw`, `icon_button`, `ghost_button`, `checkbox` and `radio`), never with a Unicode
 glyph or an emoji standing in for one. A button says what it does as its screen-reader
 label and its tip. Rune keys an icon's raster by the static's address, so each is parsed
 and rasterised once per size and tinted as it is painted; use the statics, not `const`s
 or copies. What stays text: real emoji (the picker, reactions, messages), typographic
-characters (bullets, the ellipsis, ∞, −, ‹ › in a text), a single-choice poll's ◉/○ (the
-iced kit drew no radio), the plugin widget tree's text cells and collapse markers (a
+characters (bullets, the ellipsis, ∞, −, ‹ › in a text), the plugin widget tree's text cells and collapse markers (a
 plugin's own words), a "☑ I have read the rules" button's mark, and the placeholder
 emoji of a role or a soundboard sound.
 

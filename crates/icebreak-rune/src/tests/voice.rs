@@ -205,6 +205,16 @@ fn the_dock_keeps_its_buttons_inside_it_in_a_discord_call() {
     for _ in 0..10 {
         runtime.frame(1.0 / 60.0);
     }
+    // As a real Discord call, whose status and room line are the longer words.
+    {
+        let state = &mut runtime.state.client.app.state;
+        state.preview = false;
+        state.account = Some("me".into());
+    }
+    runtime.invalidate();
+    for _ in 0..10 {
+        runtime.frame(1.0 / 60.0);
+    }
 
     let rect = |key: &str| {
         runtime
@@ -236,6 +246,36 @@ fn the_dock_keeps_its_buttons_inside_it_in_a_discord_call() {
         status[2] >= 60.0,
         "the status has room to say what the call is doing: {status:?}"
     );
+    // Nothing the dock says is cut with an ellipsis at the default sidebar
+    // width: not the state, the time, nor the room's line.
+    let dock_path = runtime
+        .elements()
+        .iter()
+        .find(|e| e.key.as_deref() == Some("voice/dock"))
+        .map(|e| e.path.clone())
+        .expect("the dock");
+    let elements = runtime.elements();
+    let words: Vec<_> = elements
+        .iter()
+        .filter(|e| e.path.starts_with(&dock_path) && e.text.is_some())
+        .collect();
+    assert!(words.len() >= 3, "state, room and time: {words:?}");
+    let said = |part: &str| {
+        words
+            .iter()
+            .any(|e| e.text.as_deref().is_some_and(|text| text.contains(part)))
+    };
+    assert!(
+        said("Voice connected") && said("Secure connection"),
+        "the state and the room's line: {words:?}"
+    );
+    for word in words {
+        assert!(
+            !word.text_cut,
+            "the dock cuts {:?} short at the sidebar's width",
+            word.text
+        );
+    }
     // The dock's icon buttons share their line equally.
     let (camera, streamer) = (rect("voice/camera"), rect("voice/streamer"));
     assert!(

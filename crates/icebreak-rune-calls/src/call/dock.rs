@@ -1,7 +1,8 @@
 //! The call's dock above the account's card, drawn with Icebreak's icons as
-//! the iced dock was: the signal, what the connection is doing and for how
-//! long, its channel's line (which opens the call), noise suppression and
-//! leaving; who's in the call, with their marks, when Settings turn the list
+//! the iced dock was: the signal, what the connection is doing, noise
+//! suppression and leaving on one line, then the channel's line (which opens
+//! the call) and for how long, which fit the default sidebar's width; who's
+//! in the call, with their marks, when Settings turn the list
 //! on; while sharing, that it's live; a line of soundboard, camera, share
 //! and streamer mode buttons; and what went wrong, with a way to dismiss it.
 //! Mute and deafen are the account card's.
@@ -12,7 +13,7 @@ use std::time::{Duration, Instant};
 use icebreak_app_state::Action;
 use icebreak_model::voice::{CameraPhase, Command, Phase, Quality};
 use icebreak_text::i18n::{self, tr};
-use rune::{Color, El, Icon, PointerPress, col, el, row, text};
+use rune::{Color, El, Icon, PointerPress, col, row, text};
 
 use super::{
     Press,
@@ -86,41 +87,29 @@ pub fn view(w: &Window) -> Option<El> {
         Phase::Disconnected => look.danger,
         _ => look.accent,
     };
-    let mut head = row().w_full().gap(6.0).items_center().child(
-        text(status(w))
-            .font(type_::NAME)
-            .color(tone)
-            .grow(1.0)
-            .min_w(0.0)
-            .truncate(),
-    );
-    if let Some((_, since)) = &w.areas.calls.since {
-        head = head.child(
-            text(elapsed(since.elapsed()))
-                .font(type_::SMALL)
-                .color(look.muted),
-        );
-    }
     // The status, as the signal before it, opens the connection's details.
     let measured = super::details::measured(w);
     let lead = if measured {
         let (icon, ink) = signal(look, voice.link_quality);
-        icons::draw(icon, 24.0, ink)
+        icons::draw(icon, 20.0, ink)
     } else {
-        icons::draw(&icons::VOLUME, 24.0, tone)
+        icons::draw(&icons::VOLUME, 20.0, tone)
     };
-    let mut words = col().grow(1.0).min_w(0.0).child(head);
-    if active {
-        words = words.child(detail_line(w));
-    }
     let mut status = row()
         .key("voice/status")
         .grow(1.0)
         .min_w(0.0)
-        .gap(8.0)
+        .gap(6.0)
         .items_center()
-        .child(el().size(28.0, 28.0).center().child(lead))
-        .child(words);
+        .child(lead)
+        .child(
+            text(status(w))
+                .font(type_::NAME)
+                .color(tone)
+                .grow(1.0)
+                .min_w(0.0)
+                .truncate(),
+        );
     if measured {
         status = status
             .role("button")
@@ -130,7 +119,7 @@ pub fn view(w: &Window) -> Option<El> {
     }
     // The status, then noise suppression and Leave voice as icons, as the
     // iced dock had them.
-    let mut top = row().w_full().gap(2.0).items_center().child(status);
+    let mut top = row().w_full().items_center().child(status);
     if active && discord(w) {
         let on = w.prefs.voice.noise_suppression != icebreak_audio::noise::Suppressor::Off;
         // Off shows red, so it isn't forgotten.
@@ -176,6 +165,23 @@ pub fn view(w: &Window) -> Option<El> {
         dock = dock.child(sharing_line(w, sharing));
     }
     dock = dock.child(top);
+    if active {
+        // The room's line and the call's time, under the status.
+        let mut meta = row()
+            .w_full()
+            .pl(26.0)
+            .gap(6.0)
+            .items_center()
+            .child(detail_line(w).grow(1.0).min_w(0.0));
+        if let Some((_, since)) = &w.areas.calls.since {
+            meta = meta.child(
+                text(elapsed(since.elapsed()))
+                    .font(type_::SMALL)
+                    .color(look.muted),
+            );
+        }
+        dock = dock.child(meta);
+    }
     if active
         && w.prefs.value::<bool>("dock_people").unwrap_or(false)
         && let Some(people) = people(w)
