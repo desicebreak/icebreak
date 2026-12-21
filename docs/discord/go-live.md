@@ -420,7 +420,7 @@ each stream. The worker
 connects as a viewer, offers AV1, H265, H264 and VP8 for decoding only (H265
 only where it's built with its assembly, on Windows and Linux x86-64), and asks for video with op 15.
 On Linux, a worker whose window draws on a GPU that decodes in hardware
-offers that GPU's AV1, H265 and H264, then VP8, and one whose window draws
+offers that GPU's AV1, H265, H264 and VP9, then VP8, and one whose window draws
 on the CPU offers no video ([video on the GPU](../client/video.md)). It
 learns the streamer's SSRCs and codec from op 12 and op 14, taking the RTX
 SSRC from the entry in `streams` that matches the advertised video SSRC.
@@ -430,7 +430,8 @@ whole frame, if two consecutive media packets precede that start, the
 viewer starts again from the pair. This keeps a stray first packet from
 making the rest of the stream look late. The viewer puts RTP packets back
 in order (`rtp::Reorder`) and together into frames
-(`rtp::Assembler`: VP8 descriptors, H264 single units, STAP-A and FU-A, and
+(`rtp::Assembler`: VP8 descriptors, VP9's (RFC 9628, keeping the lowest
+spatial layer), H264 single units, STAP-A and FU-A, and
 H265 single units, aggregation and fragmentation units, as Annex B; AV1's
 OBU elements as OBUs, the last without its size, as DAVE's decryptor needs
 it and dav1d takes it). As

@@ -497,6 +497,7 @@ fn open_software(
             "{} encodes only on a GPU, and this one has no encoder for it",
             codec.name()
         ),
+        Codec::Vp9 => bail!("Icebreak doesn't send VP9"),
     };
     if opened.0.is_null() {
         bail!("could not start the {codec:?} encoder");
@@ -518,7 +519,7 @@ fn open_hardware(
         Codec::H264 => 0,
         Codec::H265 => 1,
         Codec::Av1 => 2,
-        Codec::Vp8 => return None,
+        Codec::Vp8 | Codec::Vp9 => return None,
     };
     // NVENC, the first encoder the shim tries, starts CUDA, which can hang
     // beside a VA-API display opening on NVIDIA's driver unless it's

@@ -139,6 +139,10 @@ fn keeps_colours(codec: VideoCodec, file: &[u8], height: u32, row: u32) {
         if named.as_deref().is_some_and(|named| named != driver) {
             continue;
         }
+        if !icebreak_media_hw::probe(&node, &[]).has(codec, icebreak_media_hw::Direction::Decode) {
+            eprintln!("{}: decodes no {codec:?}", node.label());
+            continue;
+        }
         let (Some(vendor), Ok(mut decoder)) =
             (vendor(driver), VaapiDecoder::new(&node, codec, &[]))
         else {
@@ -190,6 +194,11 @@ fn h265_keeps_its_colours() {
 #[test]
 fn av1_keeps_its_colours() {
     keeps_colours(VideoCodec::Av1, &recording(VideoCodec::Av1), 180, 157);
+}
+
+#[test]
+fn vp9_keeps_its_colours() {
+    keeps_colours(VideoCodec::Vp9, &recording(VideoCodec::Vp9), 180, 157);
 }
 
 /// NVIDIA tiles a short picture's chroma in shorter blocks than its luma.

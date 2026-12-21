@@ -5,6 +5,7 @@ use crate::congestion::PACE;
 mod an_audio_packet_takes;
 mod describes_receiver;
 mod reads_the_video;
+mod reads_vp9;
 
 #[test]
 fn reads_report_blocks() {

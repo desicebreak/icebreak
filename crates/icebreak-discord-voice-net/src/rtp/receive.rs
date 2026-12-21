@@ -137,6 +137,7 @@ impl Assembler {
         let first = self.frame.is_empty();
         match self.codec {
             Codec::Vp8 => self.vp8(packet.payload, first),
+            Codec::Vp9 => self.vp9(packet.payload, first),
             Codec::H264 => self.h264(packet.payload),
             Codec::H265 => self.h265(packet.payload),
             Codec::Av1 => self.av1(packet.payload),
@@ -219,6 +220,65 @@ impl Assembler {
         if first {
             // A keyframe's frame tag has bit 0 clear.
             self.keyframe = data.first().is_some_and(|tag| tag & 1 == 0);
+        }
+        self.frame.extend_from_slice(data);
+    }
+
+    /// RFC 9628's payload descriptor, then the frame's bytes. Only the
+    /// lowest spatial layer is kept: a decoder takes one frame a picture.
+    /// A frame that doesn't predict from an earlier picture is a keyframe.
+    fn vp9(&mut self, payload: &[u8], first: bool) {
+        let Some(&descriptor) = payload.first() else {
+            self.damaged = true;
+            return;
+        };
+        let flag = |bit: u8| descriptor & (0x80 >> bit) != 0;
+        let (picture_id, predicted, layers, flexible) = (flag(0), flag(1), flag(2), flag(3));
+        let (start, structure) = (flag(4), flag(6));
+        let mut at = 1;
+        if picture_id {
+            // M: a 15-bit picture ID.
+            at += if payload.get(at).is_some_and(|byte| byte & 0x80 != 0) {
+                2
+            } else {
+                1
+            };
+        }
+        let mut spatial = 0;
+        if layers {
+            spatial = payload.get(at).map_or(0, |byte| (byte >> 1) & 0x07);
+            at += if flexible { 1 } else { 2 };
+        }
+        if predicted && flexible {
+            // Up to three reference differences, each saying whether
+            // another follows.
+            for _ in 0..3 {
+                let more = payload.get(at).is_some_and(|byte| byte & 0x01 != 0);
+                at += 1;
+                if !more {
+                    break;
+                }
+            }
+        }
+        if structure {
+            let Some(skipped) = scalability_structure(payload.get(at..).unwrap_or_default()) else {
+                self.damaged = true;
+                return;
+            };
+            at += skipped;
+        }
+        let Some(data) = payload.get(at..) else {
+            self.damaged = true;
+            return;
+        };
+        if spatial != 0 {
+            return;
+        }
+        if first != start {
+            self.damaged = true;
+        }
+        if first {
+            self.keyframe = !predicted;
         }
         self.frame.extend_from_slice(data);
     }
@@ -400,4 +460,26 @@ pub fn picture_loss(sender: u32, media: u32) -> Vec<u8> {
     packet.extend_from_slice(&sender.to_be_bytes());
     packet.extend_from_slice(&media.to_be_bytes());
     packet
+}
+
+/// How long RFC 9628's scalability structure at the start of `bytes` is,
+/// or None if it's cut short: N_S, Y and G, each spatial layer's size if
+/// Y, and the picture group if G.
+fn scalability_structure(bytes: &[u8]) -> Option<usize> {
+    let &header = bytes.first()?;
+    let layers = usize::from(header >> 5) + 1;
+    let mut at = 1;
+    if header & 0x10 != 0 {
+        at += 4 * layers;
+    }
+    if header & 0x08 != 0 {
+        let groups = *bytes.get(at)?;
+        at += 1;
+        for _ in 0..groups {
+            // TID, U, then R reference differences of a byte each.
+            let &picture = bytes.get(at)?;
+            at += 1 + usize::from((picture >> 2) & 0x03);
+        }
+    }
+    (at <= bytes.len()).then_some(at)
 }

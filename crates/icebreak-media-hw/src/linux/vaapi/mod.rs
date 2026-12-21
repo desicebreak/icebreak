@@ -82,6 +82,12 @@ pub fn probe(node: &RenderNode, importable: &[(u32, u64)]) -> Result<Capabilitie
             });
         }
     }
+    // nvidia-vaapi-driver parses each VP9 frame's header again with one
+    // GStreamer parser for the whole process, for what NVDEC wants beside
+    // VA-API's parameters; its pictures drift from the first inter frame.
+    if node.va_driver() == Some("nvidia") {
+        capabilities.vp9.decode = false;
+    }
     if !capabilities
         .declared()
         .iter()

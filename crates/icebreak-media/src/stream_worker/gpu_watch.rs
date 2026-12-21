@@ -17,10 +17,11 @@ use super::*;
 use icebreak_discord_voice_net::rtp::Orientation;
 
 /// The codecs a stream can come in, most wanted first, as the GPU's.
-const CODECS: [(Codec, VideoCodec); 3] = [
+const CODECS: [(Codec, VideoCodec); 4] = [
     (Codec::Av1, VideoCodec::Av1),
     (Codec::H265, VideoCodec::H265),
     (Codec::H264, VideoCodec::H264),
+    (Codec::Vp9, VideoCodec::Vp9),
 ];
 
 pub(super) struct GpuWatch {

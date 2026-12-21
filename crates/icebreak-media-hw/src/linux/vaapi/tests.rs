@@ -151,6 +151,17 @@ fn decodes_h265_on_the_gpu() {
     );
 }
 
+#[test]
+fn decodes_vp9_on_the_gpu() {
+    let file = recording(VideoCodec::Vp9);
+    decodes(
+        VideoCodec::Vp9,
+        180,
+        &units(VideoCodec::Vp9, &file),
+        0xe19c_3ec4_2001_d3f7,
+    );
+}
+
 /// NVIDIA's driver tiles so short a picture's chroma in shorter blocks
 /// than its luma: each plane goes to the window at its own modifier.
 #[test]

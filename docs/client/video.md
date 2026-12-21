@@ -40,13 +40,16 @@ tied to a service:
    for another GPU doesn't apply. A window that never said, as in tests,
    gets pictures the CPU decodes.
 3. The worker probes the node (`probe`: the driver's profiles and
-   entrypoints, VLD to decode and EncSlice to encode, then a 256×256 test
-   surface exported as a DMA-BUF; a driver that can't export decodes
-   nothing, and one whose NV12 modifier the window doesn't import decodes
-   nothing for it). If it decodes AV1, H265 or H264, the worker tells
-   Discord it decodes those it has, most wanted first, then VP8; otherwise
-   it declares the CPU's list as before. Intel's iHD and NVIDIA's
-   nvidia-vaapi-driver decode all three. Before a display opens on
+   entrypoints, VLD to decode and EncSlice to encode, then a 256×256 and a
+   256×64 test surface exported as DMA-BUFs; a driver that can't export
+   decodes nothing, and one whose NV12 modifiers the window doesn't import
+   decodes nothing for it). If it decodes AV1, H265, H264 or VP9, the
+   worker tells Discord it decodes those it has, most wanted first, then
+   VP8; otherwise it declares the CPU's list as before. Intel's iHD decodes
+   all four, and NVIDIA's nvidia-vaapi-driver all but VP9: it parses each
+   VP9 frame's header again, with one GStreamer parser for the whole
+   process, for what NVDEC wants beside VA-API's parameters, and its
+   pictures drift from the first inter frame. Before a display opens on
    NVIDIA's driver, and before FFmpeg's NVENC opens, `cuda::start_first`
    starts CUDA, once a process: the driver starts it from its ELF
    constructor, under the dynamic loader's lock, and NVENC starting it
@@ -65,8 +68,9 @@ tied to a service:
    reorders. AV1 frames come from the RTP receiver with their last OBU
    unsized, as DAVE leaves them, and get their sizes back before
    cros-codecs' parser takes them. A frame that panics the parser is an
-   error: the worker starts a new decoder and asks for a keyframe. A picture the window can't import (`Unshowable`)
-   makes the worker decode the stream on the CPU from its next keyframe.
+   error: the worker starts a new decoder and asks for a keyframe. A
+   picture the window can't import (`Unshowable`) makes the worker decode
+   the stream on the CPU from its next keyframe.
 5. The worker sends each buffer's descriptors once over `SCM_RIGHTS`, then
    only its id per picture, and writes the frame line that wakes the
    window. It holds back once three pictures are out, and counts the window
@@ -293,5 +297,8 @@ format through the call's encoder.
 
 ## Known gaps
 
+- NVIDIA decodes no VP9: nvidia-vaapi-driver's pictures drift (step 3),
+  and its Vulkan driver's VP9 decoder (`VK_KHR_video_decode_vp9`) isn't
+  used yet. Discord sends such a viewer another codec.
 - On a machine with two GPUs, video decodes on the one the window draws
   on; one whose GPU decodes nothing doesn't borrow the other's decoder.

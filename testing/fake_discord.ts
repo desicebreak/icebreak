@@ -108,8 +108,8 @@
 // live as well, in the channel she's in, and with &stop stop. Watching
 // Bob's stream, or hers, gets testing/fixtures' recording once the viewer asks for video
 // with op 15: VP8 or, after POST /_control/stream-codec with "h264", H264;
-// with "h265" or "av1", that codec to viewers that decode it, and H264 to
-// the rest.
+// with "h265", "av1" or "vp9", that codec to viewers that decode it, and
+// H264 to the rest.
 // Alice has a DM with Bob, whose last two messages she hasn't read, and a
 // group DM, "Weekend plans", with Bob and Carol. POST /_control/dm makes Dave
 // write to her, opening a DM with her the first time, and POST
