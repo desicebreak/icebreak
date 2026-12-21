@@ -7,12 +7,14 @@ use std::path::{Path, PathBuf};
 
 use icebreak_model::network::NetworkInfo;
 use icebreak_protocol::{
-    backend::{CallRegistry, Network, SavedAccount, Session, SessionContext, VoiceHandle, Which},
+    backend::{
+        CallOffer, CallRegistry, Network, SavedAccount, Session, SessionContext, VoiceHandle, Which,
+    },
     chat::{Command, Event},
 };
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
-use super::{Matrix, MatrixVoice, VoiceControl, open};
+use super::{Matrix, MatrixCalls, open};
 
 /// Matrix, with one account saved on this device.
 pub struct MatrixNetwork;
@@ -125,7 +127,8 @@ pub(crate) async fn run(
             return;
         }
     };
-    let mut voice = MatrixVoice::new(voice, calls, session.lease());
+    let mut calls = CallOffer::new(voice, calls);
+    calls.offer(std::sync::Arc::new(MatrixCalls(session.lease())));
     let mut matrix = Matrix::connect(session, &events).await;
     loop {
         matrix.restart_sync(&events).await;
@@ -133,15 +136,15 @@ pub(crate) async fn run(
             command = commands.recv() => match command {
                 None => break,
                 Some(command) => {
-                    if !matrix.command(command, &mut voice, &events).await {
+                    if !matrix.command(command, &mut calls, &events).await {
                         break;
                     }
                 }
             },
-            wake = matrix.wait() => matrix.handle(wake, &voice, &events).await,
+            wake = matrix.wait() => matrix.handle(wake, &calls, &events).await,
         }
     }
     // Its call ends before sync does, as the store it holds goes with it.
-    voice.stop().await;
+    calls.withdraw().await;
     matrix.stop().await;
 }

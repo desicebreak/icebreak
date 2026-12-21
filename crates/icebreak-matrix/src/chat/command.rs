@@ -8,7 +8,7 @@ impl Matrix {
     pub async fn command(
         &mut self,
         command: Command,
-        voice: &mut impl VoiceControl,
+        calls: &mut CallOffer,
         events: &UnboundedSender<Event>,
     ) -> bool {
         let session = &self.session;
@@ -407,7 +407,7 @@ impl Matrix {
                 }
             }
             Command::Account(AccountCommand::Recover(key)) => {
-                if voice.active() {
+                if calls.in_call() {
                     let _ = events.send(Event::Error(
                         "Leave voice before recovering this device.".into(),
                     ));
@@ -433,7 +433,7 @@ impl Matrix {
                 let result = session.device_is_trusted().await;
                 self.trusted = result.as_ref().copied().unwrap_or(false);
                 if !self.trusted {
-                    voice.command(voice::Command::Leave);
+                    calls.leave();
                 }
                 let _ = events.send(Event::Account(Network::Matrix, AccountEvent::Trust {
                     trusted: result.as_ref().copied().unwrap_or(false),
@@ -444,7 +444,7 @@ impl Matrix {
             }
             Command::Account(AccountCommand::RetrySync) => self.restart_sync = true,
             Command::Account(AccountCommand::Logout(_)) => {
-                voice.stop().await;
+                calls.withdraw().await;
                 if let Some(previous) = self.sync.take() {
                     previous.stop().await;
                 }
@@ -455,8 +455,7 @@ impl Matrix {
                         return false;
                     }
                     Err(_) => {
-                        voice.restart(session.lease());
-                        let _ = events.send(Event::Voice(voice::State::default()));
+                        calls.offer(Arc::new(MatrixCalls(session.lease())));
                         let _ = events.send(Event::Error("Sign-out failed. Your session is kept. Check the connection and try again.".into()));
                         self.restart_sync = true;
                     }

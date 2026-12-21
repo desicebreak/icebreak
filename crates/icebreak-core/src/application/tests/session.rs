@@ -130,4 +130,11 @@ fn login_recovery_and_error_state_do_not_depend_on_widgets() {
     }));
     assert!(app.dispatch(Action::Recover("key".into())).is_empty());
     assert!(!app.state.busy);
+    // Another network's call goes on as Matrix recovers.
+    app.apply(Event::Voice(State {
+        phase: Phase::Connected,
+        room: Some("discord:1:2".into()),
+        ..Default::default()
+    }));
+    assert!(!app.dispatch(Action::Recover("key".into())).is_empty());
 }

@@ -6,13 +6,13 @@ use std::sync::Arc;
 
 use tokio::sync::mpsc::UnboundedSender;
 
+use icebreak_discord_voice::discord_voice::DiscordCalls;
 use icebreak_model::network::Network;
 use icebreak_protocol::{
-    backend::{CallProvider, CallRegistry, VoiceHandle},
+    backend::{CallOffer, CallRegistry, VoiceHandle},
     chat::{AccountCommand, AccountEvent, Command, DiscordAccount, Event},
 };
 
-use super::calls::DiscordCalls;
 use crate::discord_text::Chat;
 
 /// The active account's connection, and what outlives it.
@@ -25,10 +25,8 @@ pub(super) struct Accounts {
     /// preference says; the next account connected lists by it too.
     pub(super) show_hidden: bool,
     pub(super) events: UnboundedSender<Event>,
-    voice: VoiceHandle,
-    calls: CallRegistry,
     /// The running account's calls, as the voice thread is offered them.
-    offered: Option<Arc<dyn CallProvider>>,
+    calls: CallOffer,
 }
 
 impl Accounts {
@@ -47,9 +45,7 @@ impl Accounts {
             error,
             show_hidden: false,
             events,
-            voice,
-            calls,
-            offered: None,
+            calls: CallOffer::new(voice, calls),
         };
         accounts.offer_calls();
         accounts
@@ -83,13 +79,9 @@ impl Accounts {
 
     /// Offers the running account's calls, in place of those offered before.
     fn offer_calls(&mut self) {
-        if let Some(offered) = self.offered.take() {
-            self.calls.remove(&offered);
-        }
-        if let Some(chat) = &self.chat {
-            let offered: Arc<dyn CallProvider> = Arc::new(DiscordCalls(chat.service()));
-            self.calls.add(offered.clone());
-            self.offered = Some(offered);
+        match &self.chat {
+            Some(chat) => self.calls.offer(Arc::new(DiscordCalls(chat.service()))),
+            None => self.calls.clear(),
         }
     }
 
@@ -99,13 +91,7 @@ impl Accounts {
     /// from, which stays signed in; says whether it was one. Called before
     /// the account is forgotten, which takes how it was linked.
     pub(super) fn stop(&mut self, log_out: bool) -> bool {
-        if self
-            .voice
-            .room()
-            .is_some_and(|room| Network::of(&room) == Network::Discord)
-        {
-            self.voice.command(icebreak_model::voice::Command::Leave);
-        }
+        self.calls.leave();
         let chat = self.chat.take();
         self.offer_calls();
         let Some(chat) = chat else {
@@ -177,14 +163,6 @@ impl Accounts {
 
     pub(super) fn error(&self, message: &str) {
         let _ = self.events.send(Event::Error(message.into()));
-    }
-}
-
-impl Drop for Accounts {
-    fn drop(&mut self) {
-        if let Some(offered) = self.offered.take() {
-            self.calls.remove(&offered);
-        }
     }
 }
 

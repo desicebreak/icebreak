@@ -71,7 +71,7 @@ use icebreak_protocol::chat::{
     RoomCommand, RoomEvent, SignedIn, ViewChanges,
 };
 
-use icebreak_protocol::backend::Which;
+use icebreak_protocol::backend::{CallOffer, Which};
 
 use crate::{
     media,
@@ -236,6 +236,7 @@ mod attachments;
 mod command;
 mod items;
 mod lifecycle;
+mod matrix_calls;
 pub(crate) mod network;
 mod power;
 mod room;
@@ -243,14 +244,13 @@ mod sending;
 #[cfg(test)]
 mod tests;
 mod timeline;
-mod voice_control;
 
 use attachments::*;
 pub use items::item_key;
 use items::*;
+pub use matrix_calls::MatrixCalls;
 pub use network::MatrixNetwork;
 use power::*;
 use room::*;
 use sending::*;
 use timeline::*;
-pub use voice_control::{MatrixCalls, MatrixVoice, VoiceControl};

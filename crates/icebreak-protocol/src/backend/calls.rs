@@ -1,12 +1,13 @@
 //! The calls the voice thread joins: each session offers its account's as
-//! a [`CallProvider`] in the [`CallRegistry`], and drives the thread
-//! through a [`VoiceHandle`].
+//! a [`CallProvider`] in the [`CallRegistry`] through a [`CallOffer`], and
+//! drives the thread through a [`VoiceHandle`].
 
 use std::{
     future::Future,
     path::Path,
     pin::Pin,
     sync::{Arc, RwLock},
+    time::{Duration, Instant},
 };
 
 use tokio::sync::{mpsc, watch};
@@ -88,6 +89,93 @@ fn same(one: &Arc<dyn CallProvider>, other: &Arc<dyn CallProvider>) -> bool {
     std::ptr::addr_eq(Arc::as_ptr(one), Arc::as_ptr(other))
 }
 
+/// One account's calls, as its session offers them to the voice thread:
+/// in the registry until withdrawn, and withdrawn when dropped. What the
+/// session asks of the thread about its own calls goes through it, so
+/// another network's call is left alone.
+pub struct CallOffer {
+    voice: VoiceHandle,
+    calls: CallRegistry,
+    offered: Option<Arc<dyn CallProvider>>,
+}
+
+/// How long withdrawing waits for the voice thread to let go of the
+/// provider after its call ended: a stale-call sweep may hold it a moment,
+/// and a call's departure is bounded well below.
+const RELEASE: Duration = Duration::from_secs(10);
+
+impl CallOffer {
+    /// Offers nothing yet.
+    pub fn new(voice: VoiceHandle, calls: CallRegistry) -> Self {
+        Self {
+            voice,
+            calls,
+            offered: None,
+        }
+    }
+
+    /// The voice thread, for what concerns every call, such as a sweep of
+    /// stale ones.
+    pub fn voice(&self) -> &VoiceHandle {
+        &self.voice
+    }
+
+    /// Offers `provider`'s calls, in place of those offered before.
+    pub fn offer(&mut self, provider: Arc<dyn CallProvider>) {
+        self.clear();
+        self.calls.add(provider.clone());
+        self.offered = Some(provider);
+    }
+
+    /// Whether the call joined or joining is one this account offered.
+    pub fn in_call(&self) -> bool {
+        self.voice.room().is_some_and(|room| {
+            self.offered
+                .as_ref()
+                .is_some_and(|offered| offered.owns(&room))
+        })
+    }
+
+    /// Leaves the call joined or joining if it's this account's.
+    pub fn leave(&self) {
+        if self.in_call() {
+            self.voice.command(Command::Leave);
+        }
+    }
+
+    /// Stops offering the account's calls at once; a call of theirs still
+    /// running lets go of the provider as it ends.
+    pub fn clear(&mut self) {
+        if let Some(offered) = self.offered.take() {
+            self.calls.remove(&offered);
+        }
+    }
+
+    /// Stops offering the account's calls, leaves the one it's in, and
+    /// waits until the voice thread lets go of what the provider holds.
+    pub async fn withdraw(&mut self) {
+        let in_call = self.in_call();
+        let Some(offered) = self.offered.take() else {
+            return;
+        };
+        self.calls.remove(&offered);
+        if in_call {
+            self.voice.command(Command::Leave);
+            self.voice.idle().await;
+        }
+        let deadline = Instant::now() + RELEASE;
+        while Arc::strong_count(&offered) > 1 && Instant::now() < deadline {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    }
+}
+
+impl Drop for CallOffer {
+    fn drop(&mut self) {
+        self.clear();
+    }
+}
+
 /// The voice thread, as a session drives it: its commands, and the state
 /// it publishes. Every handle stops reaching the thread once it's
 /// [closed](Self::close), so the thread ends whoever still holds one.
@@ -147,3 +235,6 @@ impl VoiceHandle {
         commands.take();
     }
 }
+
+#[cfg(test)]
+mod tests;

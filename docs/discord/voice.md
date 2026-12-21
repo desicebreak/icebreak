@@ -85,8 +85,10 @@ Camera video works in server voice channels and DM calls; see
 [Camera video](#camera-video). Go Live is in [go-live.md](go-live.md).
 
 A call is `crates/icebreak-discord-voice/src/discord_voice.rs` and its modules
-in `discord_voice/`. `discord_voice::call` joins (`join.rs`: asking Discord,
-then connecting, with commands answered meanwhile), then runs a `CallSession`
+in `discord_voice/`. The running account offers the voice thread its calls as
+a `DiscordCalls`, the call provider there. Its `call` joins (`join.rs`: asking
+Discord, then connecting, with commands answered meanwhile), then runs a
+`CallSession`
 (`session.rs`), which holds everything the call keeps. Its loop brings the
 call up to date with Discord's snapshot, waits on one `select!`, and hands
 what happened to a method in the module for that part of the call: commands

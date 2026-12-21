@@ -23,7 +23,7 @@ use crate::{
 
 mod calls;
 
-pub use calls::{CallContext, CallProvider, CallRegistry, LocalBoxFuture, VoiceHandle};
+pub use calls::{CallContext, CallOffer, CallProvider, CallRegistry, LocalBoxFuture, VoiceHandle};
 
 /// One per network a build carries, registered as the program starts and
 /// kept for its life.

@@ -47,7 +47,11 @@ impl SessionActions for Application {
         if self.state.busy || self.state.preview || self.state.primary().signed_in.is_none() {
             return vec![];
         }
-        if self.state.voice.active() {
+        // Recovery restarts sync, which a Matrix call's store goes with;
+        // another network's call stays as it is.
+        let matrix_call = (self.state.voice.room.as_deref())
+            .is_some_and(|room| Network::of(room) == Network::Matrix);
+        if self.state.voice.active() && matrix_call {
             self.state.notice = Some("Leave voice before recovering this device.".into());
             return vec![];
         }

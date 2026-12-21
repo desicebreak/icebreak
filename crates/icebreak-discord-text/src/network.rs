@@ -1,6 +1,6 @@
 //! Discord as one of the networks a program registers: its session, which
 //! runs the linked account and manages the others saved on this device
-//! (`accounts`), and the calls that account offers the voice thread.
+//! (`accounts`) and offers that account's calls to the voice thread.
 
 use std::path::Path;
 
@@ -8,11 +8,8 @@ use icebreak_model::network::NetworkInfo;
 use icebreak_protocol::backend::{Network, SavedAccount, Session, SessionContext, Which};
 
 mod accounts;
-mod calls;
 mod checks;
 mod session;
-
-pub use calls::DiscordCalls;
 
 #[cfg(test)]
 mod tests;

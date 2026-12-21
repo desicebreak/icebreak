@@ -511,8 +511,19 @@ with theirs, idle where none is linked. Each session is a task of its own, with
 its own queue of commands, and sends its events to the window itself; the router
 only hands each command to the session of the network it's for, and every
 network's for the commands all follow. Account events say which network sent
-them. A session offers its account's calls to the voice thread in a
-`CallRegistry`, which joins a call through the session that owns its room.
+them.
+
+The voice thread (`voice/runner.rs`) knows no network. Each session offers its
+account's calls in the `CallRegistry` as a `CallProvider`, through a
+`CallOffer` (`icebreak-protocol`, `backend/calls.rs`); the thread joins a room's
+call through the provider that owns the room. Discord's, `DiscordCalls` in
+`icebreak-discord-voice`, runs a `CallSession` per call; Matrix's,
+`MatrixCalls`, holds the session's lease on its client and store. What a
+session asks of the thread about its own calls goes through its offer: losing
+trust or signing out leaves only that network's call, Matrix refuses to
+recover its keys only during a Matrix call, and withdrawing an offer waits
+until the thread lets go of what the provider holds. Switching a call to
+another network's room is a `Leave`, then a `Join`, which the window sends.
 
 Signing out names a network (`AccountCommand::Logout(network)`), and only
 that network's session signs out: the others run on. In the app

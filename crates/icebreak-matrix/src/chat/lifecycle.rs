@@ -151,12 +151,7 @@ impl Matrix {
         }
     }
 
-    pub async fn handle(
-        &mut self,
-        wake: Wake,
-        voice: &impl VoiceControl,
-        events: &UnboundedSender<Event>,
-    ) {
+    pub async fn handle(&mut self, wake: Wake, calls: &CallOffer, events: &UnboundedSender<Event>) {
         let client = &self.client;
         match wake {
             Wake::Rooms => {
@@ -228,7 +223,7 @@ impl Matrix {
                     // Synced sticky memberships now show whether Icebreak was
                     // killed during a call; remove what this device left.
                     self.stale_voice_checked = true;
-                    voice.command(voice::Command::LeaveStale);
+                    calls.voice().command(voice::Command::LeaveStale);
                 }
                 if self.online {
                     if let Some(user) = client.user_id() {
@@ -237,7 +232,7 @@ impl Matrix {
                     let refreshed = self.session.device_is_trusted().await.unwrap_or(false);
                     if refreshed != self.trusted {
                         if !refreshed {
-                            voice.command(voice::Command::Leave);
+                            calls.leave();
                         }
                         self.trusted = refreshed;
                         let _ = events.send(Event::Account(
