@@ -148,7 +148,7 @@ impl EventsServers for Application {
                 return self.profile_saved(server, result);
             }
             Event::Account(_, AccountEvent::UsernameChanged(result)) => {
-                self.username_changed(result)
+                self.username_changed(result);
             }
             Event::Account(_, AccountEvent::MfaRequired { id, methods }) => {
                 return self.mfa_required(id, methods);
@@ -157,7 +157,7 @@ impl EventsServers for Application {
                 return self.mfa_finished(id, result);
             }
             Event::Account(_, AccountEvent::MfaTexted { id, result }) => {
-                self.mfa_texted(id, result)
+                self.mfa_texted(id, result);
             }
             Event::Server(ServerEvent::ServerSettingsLoaded {
                 server,
