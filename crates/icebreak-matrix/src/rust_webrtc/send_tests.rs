@@ -121,21 +121,37 @@ async fn sends(name: &str, kind: MediaStreamKind, encrypted: bool) {
         .await
         .expect("the video is published");
     let filming = film(source);
+    let at_published = published.elapsed();
 
     let (viewer, mut events) = Room::connect(URL, &token(&room, "viewer"), options())
         .await
         .expect("the Rust viewer joins");
+    let at_joined = published.elapsed();
     let remote = subscribed(&mut events).await;
+    let at_subscribed = published.elapsed();
     remote.set_view(Some((0, 0))).await;
     let mut frames = remote.frames();
     let first = next(&mut frames, Duration::from_secs(10)).await;
-    println!(
-        "{name}: first frame {:?} after publishing, {} bytes",
-        published.elapsed(),
-        first.data.len()
-    );
+    let at_first = published.elapsed();
     assert!(first.keyframe, "the first frame is a keyframe");
-    assert_eq!(picture_size(&first, &mut frames).await, (WIDTH, HEIGHT));
+    // The server may start on a smaller layer whose keyframe came first,
+    // and move up on the next of the full one.
+    let mut keyframe = first.clone();
+    while picture_size(&keyframe, &mut frames).await != (WIDTH, HEIGHT) {
+        keyframe = loop {
+            let frame = next(&mut frames, Duration::from_secs(5)).await;
+            if frame.keyframe {
+                break frame;
+            }
+        };
+    }
+    println!(
+        "{name}: first frame {at_first:?} after publishing, {} bytes, the full picture at {:?}: \
+         published at {at_published:?}, the viewer joined at {at_joined:?} and was subscribed \
+         at {at_subscribed:?}",
+        first.data.len(),
+        published.elapsed(),
+    );
     let full = bytes_per_second(&mut frames).await;
 
     // A listener joining later gets a keyframe soon, which it asks for.

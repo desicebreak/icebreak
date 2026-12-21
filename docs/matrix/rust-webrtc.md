@@ -239,7 +239,11 @@ for H264 and H265, OBUs for AV1. A video track comes as
 `RoomEvent::VideoSubscribed` with a `RemoteVideoTrack`, whose `frames()`
 hands every listener the same `EncodedFrame`s (codec, keyframe flag, 90 kHz
 RTP time, `Arc<[u8]>`) until the track is unsubscribed. A listener starts at
-the next keyframe, which `frames()` asks the sender for. After a gap (lost
+a keyframe: while no one listens, the track holds the latest keyframe and
+up to 30 frames after it, which the next listener gets first; with none
+held, `frames()` asks the sender for one. LiveKit sends its first keyframe
+as soon as it subscribes the track, often before the program's decoder
+listens, and asks the sender for the next only a second later. After a gap (lost
 packets, a frame that didn't fit the track's queue or didn't depacketize, a
 frame that didn't decrypt) the track drops frames until the next keyframe
 and asks for one: PLI, or FIR where the m-line takes only that, at most
@@ -279,7 +283,12 @@ for a PLI or FIR on the layer's stream, and `Bitrates` with each layer's
 bitrate, or `None` to pause it, whenever which layers send, a bitrate
 falls, or one rises by an eighth or more. A layer that starts again asks
 for a keyframe, and so does the largest still sending when one pauses. A
-rejoin publishes the track again and asks every layer for a keyframe.
+`SubscribedQualityUpdate` that doesn't only take layers away asks every
+watched layer for a keyframe: someone new may be watching, and LiveKit's
+own request for one waits behind its last for that layer, up to a second;
+it asked for one on every layer when the sender's connection came up,
+just before the first viewer subscribes. A rejoin publishes the track
+again and asks every layer for a keyframe.
 
 The bitrates come from what anyone watches and what the link carries. The
 publisher's peer runs str0m's bandwidth estimate, Google's congestion
@@ -561,7 +570,8 @@ cargo test --profile fast -p icebreak-matrix rust_webrtc -- --ignored --nocaptur
 # must decode a whole picture of the size it asks for (the full one, then
 # 320×180), the first frame a keyframe, and a listener joining later a
 # keyframe within a second (only a request makes one so soon); libwebrtc
-# must show the full picture.
+# must show the full picture. Each prints when the viewer joined, was
+# subscribed, got its first frame and the full picture.
 cargo test --profile fast -p icebreak-matrix send_tests -- --ignored --nocapture --test-threads 1
 # The camera on a link that narrows to 700 kbit/s and opens again, inside
 # the stack's network namespace, where `tc` works without root and shapes

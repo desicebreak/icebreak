@@ -253,7 +253,10 @@ impl VideoInner {
         }
     }
 
-    /// Takes the server's word on which layers anyone watches.
+    /// Takes the server's word on which layers anyone watches. Unless the
+    /// word only takes layers away, someone new may be watching: the
+    /// wanted layers send keyframes, as the server's own request for one
+    /// can wait a second behind the last it made.
     fn want(&self, update: &proto::SubscribedQualityUpdate) {
         let count = self.options.layers.len();
         let codec = codec_name(self.options.codec);
@@ -284,7 +287,13 @@ impl VideoInner {
                 .collect()
         };
         debug!(sid = update.track_sid, ?wanted, "layers wanted");
-        *lock(&self.wanted) = wanted;
+        let was = std::mem::replace(&mut *lock(&self.wanted), wanted.clone());
+        if was.iter().zip(&wanted).any(|(was, is)| *was && !*is) {
+            return;
+        }
+        for (layer, _) in wanted.iter().enumerate().filter(|(_, wanted)| **wanted) {
+            let _ = self.requests.send(VideoRequest::Keyframe { layer });
+        }
     }
 
     /// The layer a rid names, or the only one.

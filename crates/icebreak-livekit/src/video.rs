@@ -2,6 +2,10 @@
 //! decoder. str0m depacketizes H264, H265 and AV1; VP8 and VP9 aren't
 //! offered, so a publisher sending only those isn't received. A gap in the
 //! stream drops frames until the next keyframe and asks the sender for one.
+//! Until someone listens, the latest keyframe and up to a second of frames
+//! after it wait for them: the server sends its first keyframe as soon as
+//! it subscribes the track, and then asks the sender for the next only a
+//! second later.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -82,7 +86,7 @@ struct Inner {
     keys: Option<Arc<KeyRing>>,
     /// Gone once the track is unsubscribed, which ends every listener's
     /// frames.
-    frames: std::sync::Mutex<Option<broadcast::Sender<EncodedFrame>>>,
+    frames: std::sync::Mutex<Option<Feed>>,
     received: AtomicU64,
     /// The subscriber's peer and the m-line the track arrives on, for
     /// keyframe requests.
@@ -90,6 +94,13 @@ struct Inner {
     mid: Mid,
     signal: Arc<SignalClient>,
     asked: std::sync::Mutex<Option<Instant>>,
+}
+
+struct Feed {
+    sender: broadcast::Sender<EncodedFrame>,
+    /// While nobody listens: the latest keyframe and the frames after it,
+    /// at most [`FRAME_BACKLOG`], for the next listener.
+    held: Vec<EncodedFrame>,
 }
 
 impl std::fmt::Debug for RemoteVideoTrack {
@@ -117,7 +128,10 @@ impl RemoteVideoTrack {
                 participant,
                 source,
                 keys,
-                frames: std::sync::Mutex::new(Some(frames.clone())),
+                frames: std::sync::Mutex::new(Some(Feed {
+                    sender: frames,
+                    held: Vec::new(),
+                })),
                 received: AtomicU64::new(0),
                 peer,
                 mid,
@@ -126,7 +140,7 @@ impl RemoteVideoTrack {
             }),
         };
         let (sender, receiver) = mpsc::channel(INCOMING);
-        tokio::spawn(receive(Arc::clone(&track.inner), frames, receiver));
+        tokio::spawn(receive(Arc::clone(&track.inner), receiver));
         (track, sender)
     }
 
@@ -144,15 +158,24 @@ impl RemoteVideoTrack {
         &self.inner.participant
     }
 
-    /// Frames from the next keyframe on, which this asks the sender for,
-    /// until the track is unsubscribed. A listener that lags skips what it
-    /// missed and should ask again.
+    /// Frames from a keyframe on until the track is unsubscribed: the
+    /// latest, if it came while nobody listened and less than a second ago,
+    /// or else the next, which this asks the sender for. A listener that
+    /// lags skips what it missed and should ask again.
     pub fn frames(&self) -> broadcast::Receiver<EncodedFrame> {
-        let Some(frames) = lock(&self.inner.frames)
-            .as_ref()
-            .map(broadcast::Sender::subscribe)
-        else {
-            return broadcast::channel(1).1;
+        let frames = {
+            let mut feed = lock(&self.inner.frames);
+            let Some(feed) = feed.as_mut() else {
+                return broadcast::channel(1).1;
+            };
+            let frames = feed.sender.subscribe();
+            if !feed.held.is_empty() {
+                for frame in std::mem::take(&mut feed.held) {
+                    let _ = feed.sender.send(frame);
+                }
+                return frames;
+            }
+            frames
         };
         self.request_keyframe();
         frames
@@ -214,23 +237,48 @@ fn request_keyframe(inner: &Inner) {
         .try_send(Command::RequestKeyframe { mid: inner.mid });
 }
 
+/// Whether anyone listens to the track's frames.
+fn listened(inner: &Inner) -> bool {
+    lock(&inner.frames)
+        .as_ref()
+        .is_some_and(|feed| feed.sender.receiver_count() > 0)
+}
+
+/// Passes a frame to the listeners or, with none, holds it for the next.
+/// False when the held frames are full, which drops them: the next
+/// listener waits for a keyframe.
+fn deliver(inner: &Inner, frame: EncodedFrame) -> bool {
+    let mut feed = lock(&inner.frames);
+    let Some(feed) = feed.as_mut() else {
+        return true;
+    };
+    if feed.sender.receiver_count() > 0 {
+        let _ = feed.sender.send(frame);
+        return true;
+    }
+    if frame.keyframe {
+        feed.held.clear();
+    }
+    if feed.held.len() == FRAME_BACKLOG {
+        feed.held = Vec::new();
+        return false;
+    }
+    feed.held.push(frame);
+    true
+}
+
 /// Decrypts and passes on each frame. After a gap, or a frame that doesn't
-/// decrypt, frames wait for the next keyframe, which it asks for.
-async fn receive(
-    inner: Arc<Inner>,
-    frames: broadcast::Sender<EncodedFrame>,
-    mut incoming: mpsc::Receiver<Incoming>,
-) {
+/// decrypt, frames wait for the next keyframe, which it asks for while
+/// someone listens.
+async fn receive(inner: Arc<Inner>, mut incoming: mpsc::Receiver<Incoming>) {
     let mut broken = true;
     while let Some(frame) = incoming.recv().await {
         inner.received.fetch_add(1, Ordering::Relaxed);
-        if frames.receiver_count() == 0 {
-            broken = true;
-            continue;
-        }
         broken |= !frame.contiguous;
         if broken && !frame.keyframe {
-            request_keyframe(&inner);
+            if listened(&inner) {
+                request_keyframe(&inner);
+            }
             continue;
         }
         let data = match &inner.keys {
@@ -240,18 +288,22 @@ async fn receive(
                 None => {
                     debug!(sid = inner.sid, "undecryptable video frame");
                     broken = true;
-                    request_keyframe(&inner);
+                    if listened(&inner) {
+                        request_keyframe(&inner);
+                    }
                     continue;
                 }
             },
         };
-        broken = false;
-        let _ = frames.send(EncodedFrame {
-            codec: frame.codec,
-            keyframe: frame.keyframe,
-            timestamp: frame.timestamp,
-            data,
-        });
+        broken = !deliver(
+            &inner,
+            EncodedFrame {
+                codec: frame.codec,
+                keyframe: frame.keyframe,
+                timestamp: frame.timestamp,
+                data,
+            },
+        );
     }
     lock(&inner.frames).take();
 }
