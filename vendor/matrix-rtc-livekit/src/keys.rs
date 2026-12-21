@@ -15,10 +15,15 @@
 //! [`MediaKeyHandler`]; build one over a provider with
 //! [`msc4195_media_key_bridge`].
 
+#[cfg(feature = "livekit")]
 use async_trait::async_trait;
+#[cfg(feature = "livekit")]
 use livekit::e2ee::key_provider::{KeyDerivationAlgorithm, KeyProvider, KeyProviderOptions};
+#[cfg(feature = "livekit")]
 use livekit::id::ParticipantIdentity;
-use matrix_rtc_media::keys::{FrameKeyRing, MediaKeyHandler};
+#[cfg(feature = "livekit")]
+use matrix_rtc_media::keys::FrameKeyRing;
+use matrix_rtc_media::keys::MediaKeyHandler;
 
 pub use matrix_rtc_media::keys::{
     KeyDiscardListener, KeyImportListener, LocalKeyIndexHook, ParticipantKey,
@@ -40,6 +45,7 @@ pub type MediaKeyBridge = MediaKeyHandler;
 /// boundary — which is exactly what [`FrameKeyRing::ring_size`] exists for.
 pub const NATIVE_KEY_RING_MAX: i32 = 255;
 
+#[cfg(feature = "livekit")]
 /// [`KeyProviderOptions`] for MSC4195 per-participant mode.
 ///
 /// MSC4195 specifies that per-participant keys are "imported as the byte array
@@ -54,6 +60,7 @@ pub fn msc4195_key_provider_options() -> KeyProviderOptions {
     }
 }
 
+#[cfg(feature = "livekit")]
 /// A per-participant (non-shared) [`KeyProvider`] configured for MSC4195.
 ///
 /// Pass the same provider to [`msc4195_media_key_bridge`] and to
@@ -63,9 +70,11 @@ pub fn msc4195_key_provider() -> KeyProvider {
     KeyProvider::new(msc4195_key_provider_options())
 }
 
+#[cfg(feature = "livekit")]
 /// [`FrameKeyRing`] over a LiveKit [`KeyProvider`].
 struct LiveKitKeyRing(KeyProvider);
 
+#[cfg(feature = "livekit")]
 #[async_trait]
 impl FrameKeyRing for LiveKitKeyRing {
     fn ring_size(&self) -> u16 {
@@ -80,6 +89,7 @@ impl FrameKeyRing for LiveKitKeyRing {
     }
 }
 
+#[cfg(feature = "livekit")]
 /// A [`MediaKeyBridge`] that forwards every signalled key into `provider` via
 /// [`KeyProvider::set_key`], keyed by the participant's pseudonymous identity
 /// and the signalled key index.
@@ -91,6 +101,7 @@ pub fn msc4195_media_key_bridge(provider: KeyProvider) -> MediaKeyBridge {
     MediaKeyHandler::with_ring(std::sync::Arc::new(LiveKitKeyRing(provider)))
 }
 
+#[cfg(feature = "livekit")]
 #[cfg(test)]
 mod tests {
     use matrix_rtc_core::{EncryptionKeySignalHandler, KeyMaterialSignal};

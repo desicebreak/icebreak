@@ -1,16 +1,53 @@
-use super::*;
+use super::{cpu_watch::CpuWatch, gpu_watch::GpuWatch, types::GpuTarget, *};
 
-/// Shows someone's stream: whole frames from the connection, decoded, then
-/// scaled down if they don't fit, and plays its sound.
+/// What a watched stream shows, and where it decodes.
+pub(super) struct Shows {
+    /// The largest picture the frames file takes.
+    pub(super) bounds: (u32, u32),
+    /// The GPU to decode on in hardware, when the window handed the
+    /// worker its socket for GPU pictures.
+    pub(super) gpu: Option<GpuTarget>,
+    /// No video at all: the window draws on the CPU.
+    pub(super) sound_only: bool,
+}
+
+/// Shows someone's stream: whole frames from the connection, decoded on
+/// the GPU the window draws on and sent there as they are, or off Linux
+/// decoded on the CPU and scaled down if they don't fit; and plays its
+/// sound. A stream nothing here decodes plays only its sound, and the
+/// window says so.
 pub(super) fn watch(
     server: StreamServer,
     mut writer: Writer,
-    (max_width, max_height): (u32, u32),
+    shows: Shows,
     sound: Sound,
     stop: &AtomicBool,
     report: &mut dyn FnMut(Report),
 ) -> Result<()> {
-    let mut receiver = StreamReceiver::start(server, crate::decode::DECODES.to_vec())?;
+    let mut gpu = match shows.gpu {
+        Some(target) if !shows.sound_only => GpuWatch::open(&target),
+        _ => None,
+    };
+    let mut cpu = CpuWatch::open();
+    let decodes = match (&gpu, &cpu) {
+        _ if shows.sound_only => {
+            tracing::info!(
+                "the window draws on the CPU, which shows no video: only the sound plays"
+            );
+            vec![]
+        }
+        (Some(gpu), _) => gpu.decodes(),
+        (None, Some(cpu)) => cpu.decodes(),
+        (None, None) => vec![],
+    };
+    // Whether the window was told no decoder here takes the video.
+    let mut undecodable = false;
+    if decodes.is_empty() && !shows.sound_only {
+        tracing::warn!("no GPU here decodes video: only the sound plays");
+        report(Report::Undecodable);
+        undecodable = true;
+    }
+    let mut receiver = StreamReceiver::start(server, decodes)?;
     let _player = receiver.take_sounds().and_then(|sounds| {
         stream_audio::Player::start(
             sounds,
@@ -21,11 +58,8 @@ pub(super) fn watch(
         .inspect_err(|error| tracing::warn!(error = format!("{error:#}"), "watching without sound"))
         .ok()
     });
-    let mut decoder: Option<Decoder> = None;
-    // A frame that doesn't fit scales through this, a picture of the size
-    // shown; one that does goes straight into the shared frame.
-    let (mut scratch, mut turned) = (vec![], vec![]);
-    let mut waiting = Some(Instant::now());
+    // Until the first picture shows; asks for keyframes meanwhile.
+    let mut waiting = (!undecodable).then(Instant::now);
     let mut failures = 0u64;
     // Since when nothing has shown the pictures, and whether the decoder
     // rests meanwhile, with when it last asked for the keyframe to wake on.
@@ -34,6 +68,8 @@ pub(super) fn watch(
     // pictures decoded and their size since.
     let mut measured = (Instant::now(), ReceivedSoFar::default());
     let (mut decoded, mut size) = (0u32, (0, 0));
+    // The codec of the last picture, and whether the GPU decoded it.
+    let mut last: Option<(Codec, bool)> = None;
     while !stop.load(Ordering::Relaxed) {
         while let Ok(control) = sound.controls.try_recv() {
             match control {
@@ -49,11 +85,12 @@ pub(super) fn watch(
             let milliseconds = now.duration_since(since).as_millis().max(1) as u64;
             let bits = received.video_bytes.saturating_sub(before.video_bytes) * 8;
             report(Report::Receiving(WatchStats {
-                decoder: decoder.as_ref().map_or("", Decoder::engine).to_owned(),
-                codec: decoder
-                    .as_ref()
-                    .map_or("", |decoder| decoder.codec().name())
-                    .to_owned(),
+                decoder: match (last, &gpu) {
+                    (Some((_, true)), Some(gpu)) => gpu.engine(),
+                    _ => cpu.as_ref().map_or("", CpuWatch::engine),
+                }
+                .to_owned(),
+                codec: last.map_or("", |(codec, _)| codec.name()).to_owned(),
                 width: size.0,
                 height: size.1,
                 fps: (u64::from(decoded) * 1000 / milliseconds) as u32,
@@ -79,7 +116,7 @@ pub(super) fn watch(
         // Once nothing has shown the stream for a while, its frames aren't
         // decoded either. When the window takes its last picture again, the
         // decoder starts again at a keyframe, which it asks for.
-        if waiting.is_none() && writer.unseen() {
+        if waiting.is_none() && unseen(&writer, gpu.as_ref()) {
             let since = *unseen_since.get_or_insert_with(Instant::now);
             if !resting && since.elapsed() >= REST_AFTER {
                 tracing::info!("nothing shows the stream; decoding stops until something does");
@@ -99,20 +136,32 @@ pub(super) fn watch(
             }
             (resting, asked) = (false, None);
         }
-        if decoder
-            .as_ref()
-            .is_none_or(|decoder| decoder.codec() != frame.codec)
-        {
-            decoder = Some(Decoder::new(frame.codec)?);
-        }
-        let Some(decoder) = decoder.as_mut() else {
-            continue;
+        // Decoded all the same until the decoder rests, since the frames
+        // after it build on it, but not shown while nothing shows them.
+        let show = waiting.is_some() || !unseen(&writer, gpu.as_ref());
+        let on_gpu = gpu.as_ref().is_some_and(|gpu| gpu.takes(frame.codec));
+        let made = match (gpu.as_mut(), cpu.as_mut()) {
+            (Some(gpu), _) if on_gpu => {
+                gpu.decode(frame.codec, &frame.data, frame.orientation, show)
+            }
+            (_, Some(cpu)) if cpu.takes(frame.codec) => {
+                cpu.decode(&frame, &mut writer, shows.bounds, show)
+            }
+            _ => {
+                if !undecodable {
+                    tracing::warn!(codec = ?frame.codec, "nothing here decodes the stream's video");
+                    report(Report::Undecodable);
+                    undecodable = true;
+                    waiting = None;
+                }
+                continue;
+            }
         };
-        let picture = match decoder.decode(&frame.data) {
-            Ok(Some(picture)) => {
+        match made {
+            Ok(Some(made)) => {
                 decoded += 1;
-                size = (picture.width, picture.height);
-                picture
+                size = made;
+                last = Some((frame.codec, on_gpu));
             }
             Ok(None) => continue,
             Err(error) => {
@@ -124,42 +173,27 @@ pub(super) fn watch(
                         failures,
                         keyframe = frame.keyframe,
                         size = frame.data.len(),
+                        on_gpu,
                         "a stream frame didn't decode"
                     );
                 }
                 receiver.request_keyframe();
                 continue;
             }
-        };
-        // Decoded all the same until the decoder rests, since the frames
-        // after it build on it, but not made into a picture nothing shows.
-        if waiting.is_none() && writer.unseen() {
-            continue;
         }
-        // At the size the window draws it, which is mostly smaller than the
-        // stream's: scaling the picture before it's made RGBA costs less than
-        // the window scaling the RGBA.
-        let most = match writer.wanted() {
-            Some((width, height)) => (width.min(max_width), height.min(max_height)),
-            None => (max_width, max_height),
-        };
-        let (width, height) = show_stream_picture(
-            &mut writer,
-            picture.i420(),
-            Turn {
-                turns: frame.orientation.turns,
-                flip: frame.orientation.flip,
-            },
-            most,
-            &mut scratch,
-            &mut turned,
-        );
-        if waiting.take().is_some() {
-            tracing::info!(width, height, codec = ?frame.codec, "showing the stream");
+        if show && waiting.take().is_some() {
+            let (width, height) = size;
+            tracing::info!(width, height, codec = ?frame.codec, on_gpu, "showing the stream");
             report(Report::Streaming);
         }
     }
     Ok(())
+}
+
+/// Whether nothing has taken the stream's pictures for a while, those the
+/// CPU decodes off Linux or those the GPU does.
+fn unseen(writer: &Writer, gpu: Option<&GpuWatch>) -> bool {
+    writer.unseen() || gpu.is_some_and(GpuWatch::unseen)
 }
 
 /// Sleeps until the next frame is due, or returns false once told to stop.
@@ -171,63 +205,12 @@ pub(super) fn next_frame(due: &mut Instant, fps: u32, stop: &AtomicBool) -> bool
     !stop.load(Ordering::Relaxed)
 }
 
-pub(super) fn test_pattern(
-    mut sink: Sink,
-    stop: &AtomicBool,
-    report: &mut dyn FnMut(Report),
-) -> Result<()> {
-    let (width, height) = (640, 360);
-    let mut reported = None;
-    let mut due = Instant::now();
-    let mut frame = 0u64;
-    let mut rgba = vec![0; (width * height * 4) as usize];
-    let mut picture = I420Buffer::new(width, height);
-    while next_frame(&mut due, sink.fps, stop) {
-        let shift = (frame * 4) as u32;
-        for (index, pixel) in rgba.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-            let (x, y) = (index as u32 % width, index as u32 / width);
-            let bar = ((x + shift) * 8 / width) % 8;
-            let level = 255 - (y * 128 / height) as u8;
-            let on = |bit: u32| if bar & bit != 0 { level } else { 32 };
-            pixel.copy_from_slice(&[on(4), on(2), on(1), 255]);
-        }
-        let (y_stride, u_stride, v_stride) = picture.strides();
-        let (y, u, v) = picture.data_mut();
-        // libyuv names formats by their order in a little-endian word: its
-        // ABGR is R, G, B, A in memory.
-        yuv_helper::abgr_to_i420(
-            &rgba,
-            width * 4,
-            y,
-            y_stride,
-            u,
-            u_stride,
-            v,
-            v_stride,
-            width as i32,
-            height as i32,
-        );
-        sink.captured = Some(("test pattern", width, height));
-        let (w, h) = fit(width, height, sink.bounds);
-        if reported != Some((w, h)) {
-            report(Report::Sharing {
-                width: w,
-                height: h,
-            });
-            if reported.is_none() {
-                report(Report::SourceSize { width, height });
-            }
-            reported = Some((w, h));
-        }
-        let scaled = ((w, h) != (width, height)).then(|| picture.scale(w as i32, h as i32));
-        sink.frame(scaled.as_ref().unwrap_or(&picture))?;
-        // Colour bars are all it shares.
-        let previous_fps = sink.fps;
-        let _switch = sink.check(report)?;
-        if previous_fps != sink.fps {
-            due = Instant::now() + Duration::from_secs(1) / sink.fps;
-        }
-        frame += 1;
-    }
-    Ok(())
+/// The test pattern's red, green and blue at (`x`, `y`) in picture `frame`
+/// of a pattern `size` large: eight bars that move left, darker below.
+pub(super) fn bars(x: u32, y: u32, frame: u64, (width, height): (u32, u32)) -> [u8; 3] {
+    let shift = (frame * 4) as u32;
+    let bar = ((x + shift) * 8 / width) % 8;
+    let level = 255 - (y * 128 / height) as u8;
+    let on = |bit: u32| if bar & bit != 0 { level } else { 32 };
+    [on(4), on(2), on(1)]
 }

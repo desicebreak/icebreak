@@ -68,6 +68,7 @@ impl Watch {
             user: user.to_owned(),
             name,
             opening: true,
+            undecodable: false,
             frames: None,
             viewers: vec![],
         });
@@ -195,6 +196,12 @@ impl CallSession<'_> {
                     watching.opening = false;
                 }
             }
+            WatchEvent::Report(Some(Report::Undecodable)) => {
+                if let Some(watching) = self.watches[at].shown(self.state) {
+                    watching.undecodable = true;
+                    watching.opening = false;
+                }
+            }
             // The call's details show the first stream watched, rather than
             // whichever reported last.
             WatchEvent::Report(Some(Report::Receiving(stats))) => {
@@ -210,6 +217,7 @@ impl CallSession<'_> {
             WatchEvent::Report(Some(
                 Report::AudioError(_)
                 | Report::GpuEncodingFallback { .. }
+                | Report::Engines(_)
                 | Report::Sharing { .. }
                 | Report::SourceSize { .. }
                 | Report::SourceTitle(_)

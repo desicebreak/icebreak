@@ -133,6 +133,7 @@ impl Decoder {
                 icebreak_av1_decode,
                 icebreak_av1_free,
             ),
+            Codec::Vp9 => bail!("VP9 decodes only on a GPU"),
         };
         if raw.is_null() {
             bail!("could not start the {codec:?} decoder");
@@ -155,6 +156,7 @@ impl Decoder {
             Codec::Vp8 => "libvpx",
             Codec::H264 | Codec::H265 => "FFmpeg",
             Codec::Av1 => "dav1d",
+            Codec::Vp9 => "",
         }
     }
 

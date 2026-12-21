@@ -1,6 +1,6 @@
 //! RTP for Go Live video: packetizing and reassembling VP8 (RFC 7741),
-//! H264 (RFC 6184), H265 (RFC 7798) and AV1 (AOM's RTP payload format)
-//! frames, Discord's "rtpsize" transport encryption, and the
+//! VP9 (RFC 9628), H264 (RFC 6184), H265 (RFC 7798) and AV1 (AOM's RTP
+//! payload format) frames, Discord's "rtpsize" transport encryption, and the
 //! RTCP that goes with them.
 
 use std::fmt::Write as _;
@@ -40,11 +40,16 @@ pub const H265: u8 = 103;
 pub const H265_RTX: u8 = 104;
 pub const AV1: u8 = 107;
 pub const AV1_RTX: u8 = 108;
+/// VP9's, which Discord's documentation leaves to the client: the next
+/// two free numbers.
+pub const VP9: u8 = 109;
+pub const VP9_RTX: u8 = 110;
 
 /// The video codecs Icebreak sends or receives.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Codec {
     Vp8,
+    Vp9,
     H264,
     H265,
     Av1,
@@ -54,6 +59,7 @@ impl Codec {
     pub fn from_payload_type(payload_type: u8) -> Option<Self> {
         match payload_type {
             VP8 => Some(Self::Vp8),
+            VP9 => Some(Self::Vp9),
             H264 => Some(Self::H264),
             H265 => Some(Self::H265),
             AV1 => Some(Self::Av1),
@@ -65,6 +71,7 @@ impl Codec {
     pub fn from_name(name: &str) -> Option<Self> {
         match name {
             "VP8" => Some(Self::Vp8),
+            "VP9" => Some(Self::Vp9),
             "H264" => Some(Self::H264),
             "H265" => Some(Self::H265),
             "AV1" => Some(Self::Av1),
@@ -75,6 +82,7 @@ impl Codec {
     pub fn name(self) -> &'static str {
         match self {
             Self::Vp8 => "VP8",
+            Self::Vp9 => "VP9",
             Self::H264 => "H264",
             Self::H265 => "H265",
             Self::Av1 => "AV1",
@@ -85,6 +93,7 @@ impl Codec {
     pub fn payload_types(self) -> (u8, u8) {
         match self {
             Self::Vp8 => (VP8, VP8_RTX),
+            Self::Vp9 => (VP9, VP9_RTX),
             Self::H264 => (H264, H264_RTX),
             Self::H265 => (H265, H265_RTX),
             Self::Av1 => (AV1, AV1_RTX),

@@ -31,8 +31,6 @@ icebreak-media = { path = "../icebreak-media", features = ["discord"] }
 icebreak-model = { path = "../icebreak-model" }
 icebreak-protocol = { path = "../icebreak-protocol" }
 anyhow.workspace = true
-# Levels the voice in LiveKit's calls through its audio processing module.
-livekit.workspace = true
 rand = "0.10"
 serde_json.workspace = true
 tokio.workspace = true

@@ -17,22 +17,16 @@ impl CaptureRequest {
             }
         };
         // The modules aren't Send, so they live on this thread.
-        let mut processing = Processing::new(denoiser);
+        let mut chain = Chain::new(CHANNELS, denoiser);
         let reverse = self.reverse.lock().unwrap();
         // Drop what played before the microphone opened.
         while let Ok(played) = reverse.try_recv() {
             recycle(played);
         }
-        let mut blocks = [[0i16; BLOCK]; PAIR];
-        let mut pace = Pace::default();
-        let mut lightly = false;
-        let mut raw = Raw::default();
-        let mut raw_pair = Vec::new();
         // The channels last asked for, opened or not, so a microphone that
         // won't open in stereo isn't asked again every block.
         let mut asked = channels;
         let mut sending = false;
-        let mut processed = true;
         while !self.stop.load(Ordering::Relaxed) {
             let modules = icebreak_audio::voice_modules::get();
             if modules.channels() != asked {
@@ -50,65 +44,26 @@ impl CaptureRequest {
                     ),
                 }
             }
-            let gain = modules.boost();
-            // Processing hears one channel; a stereo microphone goes raw.
-            let open = if modules.processed() && channels == 1 {
-                if !processed {
-                    // Back from raw, the gate starts as when the microphone
-                    // opens: what it kept from before going raw, maybe
-                    // minutes old, would go out ahead of the next word.
-                    processing.gate = Gate::default();
-                    processed = true;
-                }
-                let mut times = [(Duration::ZERO, Instant::now()); PAIR];
-                for (block, time) in blocks.iter_mut().zip(&mut times) {
-                    let reading = Instant::now();
-                    stream.read(block);
-                    let read = Instant::now();
-                    boost(block, gain);
-                    while let Ok(mut played) = reverse.try_recv() {
-                        processing.played(&mut played);
+            let sent = chain.pair(
+                channels,
+                |block| stream.read(block),
+                |hear| {
+                    while let Ok(played) = reverse.try_recv() {
+                        hear(&played);
                         recycle(played);
                     }
-                    processing.hear(block);
-                    *time = (read - reading, read);
-                }
-                let sent = processing.pair(&mut blocks, lightly);
-                // The gate sends while it's open.
-                let open = !sent.is_empty();
-                if open && !sending {
-                    self.out.clear();
-                }
-                for samples in sent {
-                    self.out.push(samples);
-                }
-                let [(first_read, first), (second_read, second)] = times;
-                pace.note(first_read, second - first - second_read);
-                lightly = pace.note(second_read, second.elapsed());
-                open
-            } else {
-                processed = false;
-                raw_pair.resize(PAIR * BLOCK * usize::from(channels), 0);
-                for block in raw_pair.chunks_mut(BLOCK * usize::from(channels)) {
-                    stream.read(block);
-                    boost(block, gain);
-                }
-                // What played isn't heard for echo, but mustn't pile up.
-                while let Ok(played) = reverse.try_recv() {
-                    recycle(played);
-                }
-                let sent = raw.take(&raw_pair, false);
-                let open = sent.is_some();
-                if open && !sending {
-                    self.out.clear();
-                }
-                match sent {
-                    Some(samples) if channels == 2 => self.out.push_stereo(samples),
-                    Some(samples) => self.out.push(samples),
-                    None => {}
-                }
-                open
-            };
+                },
+            );
+            // The gate sends while it's open.
+            let open = sent.is_some();
+            if open && !sending {
+                self.out.clear();
+            }
+            match sent {
+                Some(samples) if channels == 2 => self.out.push_stereo(samples),
+                Some(samples) => self.out.push(samples),
+                None => {}
+            }
             if open != sending {
                 sending = open;
                 self.talking.store(open, Ordering::Relaxed);
@@ -121,7 +76,7 @@ impl CaptureRequest {
         }
         self.talking.store(false, Ordering::Relaxed);
         let _ = self.track.pause();
-        Some(processing.denoiser)
+        Some(chain.processing.denoiser)
     }
 }
 
@@ -180,9 +135,9 @@ fn processes_a_recording() {
         .map(|path| std::fs::read(path).unwrap());
     icebreak_audio::push_to_talk::set_on(keys.is_some());
     // The same echo cancellation alone, to hear what it leaves.
-    let mut echo = AudioProcessingModule::new(true, false, true, false);
+    let mut echo = Apm::echo(CHANNELS);
     let mut echoed = Vec::new();
-    let mut processing = Processing::new(None);
+    let mut processing = Processing::new(CHANNELS, None);
     let (mut processed, mut sent) = (Vec::new(), Vec::new());
     let (mut opened, mut blocks, mut was_open) = (0, 0, false);
     let mut took = std::time::Duration::ZERO;
@@ -206,14 +161,14 @@ fn processes_a_recording() {
                     .flat_map(|sample| [*sample, *sample])
                     .collect();
                 frame.resize(FRAME * 2, 0);
-                processing.played(&mut frame.clone());
-                let _ = echo.process_reverse_stream(&mut frame, SAMPLE_RATE as i32, 2);
+                processing.played(&frame);
+                echo.render(&frame);
                 let mut alone = *block;
-                let _ = echo.process_stream(&mut alone, SAMPLE_RATE as i32, 1);
+                echo.capture(&mut alone);
                 echoed.extend(alone);
             } else if far.is_some() {
                 let mut alone = *block;
-                let _ = echo.process_stream(&mut alone, SAMPLE_RATE as i32, 1);
+                echo.capture(&mut alone);
                 echoed.extend(alone);
             }
             processing.hear(block);

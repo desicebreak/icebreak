@@ -62,8 +62,6 @@ rustPlatform.buildRustPackage {
   buildFeatures = features;
   nativeBuildInputs = with pkgs; [
     pkg-config cmake llvmPackages.clang llvmPackages.llvm protobuf
-    # Assembles x264's x86-64 code (vendor/x264-src).
-    nasm
     makeWrapper (rustPlatform.bindgenHook.override { inherit (llvmPackages) clang; })
   ] ++ lib.optionals isAarch64 [ llvmPackages.lld ];
   buildInputs = native.libraries;
@@ -80,6 +78,10 @@ rustPlatform.buildRustPackage {
     CXX = "clang++";
     PROTOC = "${pkgs.protobuf}/bin/protoc";
     LK_CUSTOM_WEBRTC = "${native.webrtc}";
+    # cros-libva binds libva's headers and links it; see nix/flake.nix.
+    CROS_LIBVA_H_PATH = "${pkgs.libva.dev}/include";
+    CROS_LIBVA_LIB_PATH = "${pkgs.libva.out}/lib";
+    LIBRARY_PATH = "${pkgs.libva.out}/lib";
   }
   // lib.optionalAttrs isAarch64 {
     # The Cargo build hook selects GCC's cc. Ask it to use lld for the

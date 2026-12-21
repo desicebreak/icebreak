@@ -34,16 +34,25 @@ pub use matrix_rtc_livekit_proto::identity;
 pub use matrix_rtc_livekit_proto::{LiveKitTransportConfig, TokenEndpoint, identity_mapper};
 
 pub mod keys;
+// Icebreak patch: what follows, through `transport_impl`, is the transport
+// over the LiveKit SDK, behind the `livekit` feature.
 // Audio helpers. Recording a subscribed track and writing WAVs is shipped API
 // (the recording-bot use case); the synthetic-tone generator and frequency
 // detector inside are test utilities gated on `cfg(test)`/the `testing` feature.
+#[cfg(feature = "livekit")]
 pub mod media;
+#[cfg(feature = "livekit")]
 pub mod session;
 pub mod token;
+#[cfg(feature = "livekit")]
 pub mod transport_impl;
 
 #[cfg(feature = "matrix-sdk")]
 pub mod call;
+
+// Icebreak patch: a call on another media transport.
+#[cfg(feature = "matrix-sdk")]
+pub mod backend;
 
 // Interop with MatrixRTC implementations that predate the 2026 MSC4143 rewrite.
 // Scaffolding with a delete-by date; nothing else should depend on it. Lives in
@@ -54,9 +63,11 @@ pub use matrix_rtc_bridge::compat;
 
 pub use keys::{
     KeyDiscardListener, KeyImportListener, LocalKeyIndexHook, MediaKeyBridge, NATIVE_KEY_RING_MAX,
-    ParticipantKey, SwitchCompleteListener, msc4195_key_provider, msc4195_key_provider_options,
-    msc4195_media_key_bridge,
+    ParticipantKey, SwitchCompleteListener,
 };
+#[cfg(feature = "livekit")]
+pub use keys::{msc4195_key_provider, msc4195_key_provider_options, msc4195_media_key_bridge};
+#[cfg(feature = "livekit")]
 pub use session::{LiveKitConnection, LiveKitSession};
 pub use token::{MemberClaims, SfuToken};
 // The OpenID token is a Client-Server API concern, so it belongs to the bridge.
@@ -64,11 +75,12 @@ pub use token::{MemberClaims, SfuToken};
 // these in this crate's own signatures — a host implementing the token source
 // should not need a second dependency to do it.
 pub use matrix_rtc_bridge::{OpenIdToken, OpenIdTokenError, OpenIdTokenSource};
+#[cfg(feature = "livekit")]
 pub use transport_impl::{LiveKitMediaTransport, LiveKitTransportConnection};
 
 /// Android initialisation, re-exported so consumers (e.g. the FFI crate)
 /// don't need a direct `livekit`/`libwebrtc` dependency for it.
-#[cfg(target_os = "android")]
+#[cfg(all(target_os = "android", feature = "livekit"))]
 pub mod android {
     /// Initialise libwebrtc's JVM hooks. Must run before any peer
     /// connection is created — typically from `JNI_OnLoad`.
@@ -88,6 +100,7 @@ pub use matrix_rtc_bridge::{SdkCommandSender, run_membership_bridge};
 ///
 /// The one place the token dialect is chosen, so the two `connect` entry points
 /// cannot drift apart.
+#[cfg(feature = "livekit")]
 async fn acquire_token(
     http: &reqwest::Client,
     config: &LiveKitTransportConfig,
@@ -128,6 +141,7 @@ async fn acquire_token(
 /// Performs the full MSC4195 flow: obtain a Matrix OpenID token from the host
 /// (`token_source`), exchange it for an SFU JWT at the authorisation service,
 /// and connect to the returned SFU URL. The connection is subscribe-only.
+#[cfg(feature = "livekit")]
 pub async fn connect(
     http: &reqwest::Client,
     config: &LiveKitTransportConfig,
@@ -148,6 +162,7 @@ pub async fn connect(
 /// `auto_subscribe` false makes the connection publish-only: peers' tracks are
 /// never subscribed, so no remote media (and no decoder) exists for them. Only
 /// a load generator wants this — a real client leaves it `true`.
+#[cfg(feature = "livekit")]
 pub async fn connect_e2ee(
     http: &reqwest::Client,
     config: &LiveKitTransportConfig,
@@ -194,6 +209,7 @@ pub enum Error {
     OpenIdToken(#[from] OpenIdTokenError),
 
     /// Connecting to or operating the LiveKit SFU room failed.
+    #[cfg(feature = "livekit")]
     #[error("LiveKit room error: {0}")]
     Room(#[from] livekit::RoomError),
 }

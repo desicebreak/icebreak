@@ -31,7 +31,7 @@ use crate::{
     call_video::{self, Camera, Receiving, VideoFrame},
     dave::Dave,
     opus, rtp,
-    voice::{Connected, FRAME, Listener, MOVE_GRACE, Surplus},
+    voice::{Connected, FRAME, Listener, MOVE_GRACE},
     voice_connection::{Closed, Connection, Identity, lock, receive, send_json},
 };
 
@@ -41,6 +41,8 @@ mod speaker;
 
 use media::*;
 use speaker::*;
+
+use crate::opus::Playout;
 
 /// The microphone's bit rate unless changed; it goes in stereo in Opus's
 /// music mode, as songbird sent it when it ran calls.
@@ -66,26 +68,6 @@ const DUCKED: f32 = 0.1;
 /// How often UDP carries a keepalive, so a quiet connection stays open
 /// through NAT, as songbird, which ran calls before, sent one.
 const KEEPALIVE: Duration = Duration::from_secs(5);
-
-/// A speaker's audio starts playing once this many packets wait: 60 ms.
-const START: usize = 3;
-
-/// At most this many packets wait, 400 ms; beyond, the oldest go, so a
-/// stall never turns into lasting delay.
-const MOST: usize = 20;
-
-/// A speaker missing this many packets in a row has stopped: 100 ms.
-const GONE: u8 = 5;
-
-/// A decoded frame quieter than this, in mean square of full scale, can be
-/// skipped unheard: -50 dBFS. The end of a word, such as an "s" or a
-/// vowel dying away, is often quieter than -40 dBFS, and skipping it cut
-/// the word short.
-const QUIET: f32 = 1e-5;
-
-/// A frame skipped fades into the next over this many samples per channel,
-/// 5 ms, so the skip doesn't click.
-const SPLICE: usize = FRAME / 4;
 
 /// At most this many datagrams waiting in the socket are read before a
 /// tick plays: after a stall, several speakers' audio and a camera's video,

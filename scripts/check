@@ -98,12 +98,16 @@ if [[ $matrix ]]; then
   # The tests list Matrix beside Discord where no program registers networks.
   run test-matrix env ICEBREAK_TEST_NETWORKS=discord,matrix \
     cargo test --locked "${profile[@]}" "${full[@]}"
+  # Matrix calls on libwebrtc rather than the pure-Rust engine, until it goes
+  # (docs/matrix/rust-webrtc.md).
+  run clippy-matrix-libwebrtc "${clippy[@]}" -p icebreak-matrix \
+    --features icebreak-matrix/matrix-libwebrtc -- -D warnings
   export CARGO_TARGET_DIR=target/check-combinations
   run clippy-matrix-only "${clippy[@]}" -p icebreak -p icebreak-core \
     --no-default-features --features icebreak/matrix -- -D warnings
   run clippy-headless "${clippy[@]}" -p icebreak --no-default-features --features matrix,discord -- -D warnings
   run smoke-headless cargo run --locked -p icebreak "${profile[@]}" --no-default-features --features matrix,discord -- --smoke-test
-  steps+=(clippy-matrix test-matrix clippy-matrix-only clippy-headless smoke-headless)
+  steps+=(clippy-matrix test-matrix clippy-matrix-libwebrtc clippy-matrix-only clippy-headless smoke-headless)
 fi
 
 failed=()

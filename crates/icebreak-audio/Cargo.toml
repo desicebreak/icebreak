@@ -17,13 +17,26 @@ doctest = false
 [features]
 # Discord's voice: the sound it needs (noise suppression, the soundboard,
 # streams' sound, voice messages), and its encoder's settings.
-discord = ["dep:icebreak-discord-voice-net", "dep:nnnoiseless", "dep:df", "dep:ndarray", "dep:rand"]
+discord = ["processing", "dep:icebreak-discord-voice-net", "dep:rand"]
+# A call's microphone chain (`microphone`): echo and gain (`apm`), reverb,
+# DeepFilterNet's or RNNoise's noise suppression, leveling and the voice
+# gate. Discord's calls and Matrix's on the pure-Rust engine.
+processing = ["apm", "dep:nnnoiseless", "dep:df", "dep:ndarray"]
+# WebRTC's echo cancellation, high-pass filter and gain control on the
+# microphone, in sonora's Rust port (`apm`): Discord's calls and Matrix's on
+# the pure-Rust engine.
+apm = ["dep:sonora"]
 # Sounds plugins carry in place of the built-in ones.
 plugins = ["discord"]
 # Meters that open no microphone, and every stream a silent stand-in from
 # the start, so no test of a crate that turns this on reads the microphone or
 # plays on the speakers of whoever runs it.
 test-fixtures = []
+# Matrix's libwebrtc engine (`matrix-libwebrtc` only): LiveKit's device list,
+# which those calls choose by, Icebreak's leveling installed in what its
+# libwebrtc captures, and, on Android, its Java classes. Discord voice and
+# Matrix's default engine need none of it.
+livekit = ["dep:livekit", "dep:webrtc-sys", "dep:jni"]
 
 # Everything with a thread of its own for audio, and nothing that knows a
 # network: the devices and what plays through them, the sounds, and the
@@ -35,7 +48,8 @@ bytemuck = "1"
 icebreak-model = { path = "../icebreak-model" }
 icebreak-discord-voice-net = { path = "../icebreak-discord-voice-net", optional = true }
 tracing.workspace = true
-tokio.workspace = true
+# `push_to_talk::changed` waits with `select!`.
+tokio = { workspace = true, features = ["macros"] }
 serde.workspace = true
 # The digests that name a plugin's sounds once decoded.
 sha2 = { workspace = true }
@@ -49,14 +63,16 @@ ndarray = { version = "0.17", optional = true }
 # The FFT for taking room reverb out of the Discord microphone, and for the
 # room around Icebreak's own sounds; libDF uses it too.
 realfft = "3.5"
+# WebRTC's echo cancellation and gain control, ported to Rust.
+sonora = { version = "0.3.0", optional = true }
 # RNNoise, a Rust port: Discord voice's other noise suppressor, to compare.
 nnnoiseless = { version = "0.5.2", default-features = false, optional = true }
 rand = { version = "0.10", optional = true }
 # Lists the devices LiveKit's calls use.
-livekit.workspace = true
+livekit = { workspace = true, optional = true }
 # Levels the voice in LiveKit's calls, through Icebreak's patch to its WebRTC
 # bindings.
-webrtc-sys = "=0.3.35"
+webrtc-sys = { version = "=0.3.35", optional = true }
 # Icebreak's own sound on Linux, macOS, iOS and Android, and Windows's second
 # choice: ALSA, WASAPI, CoreAudio and AAudio behind one API; see
 # `audio_io/portable.rs`.
@@ -79,7 +95,7 @@ libpulse-simple-binding = { version = "2", default-features = false }
 # finds its Java classes through them; `audio_io` hands both.
 ndk-context = "0.1"
 # LiveKit's libwebrtc takes the VM and context as these, the version it uses.
-jni = "0.21"
+jni = { version = "0.21", optional = true }
 
 [target.'cfg(windows)'.dependencies]
 # Icebreak's own sound goes through WASAPI. sysinfo already builds this
@@ -104,6 +120,8 @@ windows = { version = "0.62", features = [
 windows-core = "0.62"
 
 [dev-dependencies]
+# libwebrtc's audio processing, which `apm`'s A/B test compares sonora with.
+livekit.workspace = true
 tracing-subscriber = { workspace = true, features = ["env-filter"] }
 icebreak-plugin-api = { path = "../icebreak-plugin-api" }
 serde_json.workspace = true

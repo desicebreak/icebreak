@@ -10,10 +10,10 @@ normal, build or dev dependency and whether or not a feature switches it on.
 Each crate has one kind, from its name (`kind`). The rules, which
 docs/architecture.md describes as the layers:
 
-  leaf     model, protocol, text, plugin-types, plugin-api, discord-proto:
-           depend on no app, core or window crate. Of the service crates they
-           name only those in LEAF_SERVICE_EDGES.
-  service  discord-*, matrix, audio, media, plugins-*, themes and the plugin
+  leaf     model, media-hw, protocol, text, plugin-types, plugin-api,
+           discord-proto: depend on no app, core or window crate. Of the
+           service crates they name only those in LEAF_SERVICE_EDGES.
+  service  discord-*, matrix, livekit, opus, audio, media, plugins-*, themes and the plugin
            helper: depend on no `icebreak-app-*`, `icebreak-core` or
            `icebreak-rune*` crate.
   app      `icebreak-app-*`: depend on no `icebreak-core` or `icebreak-rune*`.
@@ -57,6 +57,7 @@ from pathlib import Path
 
 LEAF = {
     "icebreak-model",
+    "icebreak-media-hw",
     "icebreak-protocol",
     "icebreak-text",
     "icebreak-plugin-types",
@@ -66,6 +67,8 @@ LEAF = {
 SERVICE = {
     "icebreak-discord",
     "icebreak-matrix",
+    "icebreak-livekit",
+    "icebreak-opus",
     "icebreak-audio",
     "icebreak-media",
     "icebreak-themes",

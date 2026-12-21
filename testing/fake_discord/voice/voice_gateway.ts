@@ -113,11 +113,12 @@ export function voiceMessage(ws: Socket, text: string) {
         callAudio.set(ws.data.ssrc, { token: ws.data.voiceToken ?? "", packets: 0, undecryptable: 0, silent: 0, voiced: 0, speaking: [], resumed: 0, lost: 0, rtcpCounter: 1 << 20 });
       }
       const watching = ws.data.stream && !ws.data.stream.endsWith(`:${ALICE}`);
-      // Discord sends a viewer H265 or AV1 only when its client decodes
-      // it, and H264 instead, as it chooses for every viewer of a stream.
+      // Discord sends a viewer H265, AV1 or VP9 only when its client
+      // decodes it, and H264 instead, as it chooses for every viewer of a
+      // stream.
       const decodesIt = ((d.codecs ?? []) as { name: string; decode?: boolean }[])
         .some((codec) => codec.name.toLowerCase() === streamCodec && codec.decode !== false);
-      const watched = (streamCodec === "h265" || streamCodec === "av1") && !decodesIt ? "h264" : streamCodec;
+      const watched = ["h265", "av1", "vp9"].includes(streamCodec) && !decodesIt ? "h264" : streamCodec;
       const codec = watching ? watched : (offered?.name ?? "VP8").toLowerCase();
       reply(4, { mode: d.data?.mode, secret_key: [...key], dave_protocol_version: 0, audio_codec: "opus", video_codec: codec.toUpperCase() });
       if (watching && ws.data.ssrc) {

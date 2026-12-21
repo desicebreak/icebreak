@@ -91,8 +91,8 @@ Updating the upstream helper requires updating the archive URL and checksum in `
 (Linux) and `nix/flake.nix` (Windows) too.
 
 The Linux environment includes ALSA, PulseAudio, fontconfig, FreeType, GLib,
-Wayland, X11, Vulkan, OpenGL, OpenSSL, Clang 23, CMake, pkg-config, Protobuf
-and NASM. It uses the host's graphics driver under `/run/opengl-driver/lib`. A
+Wayland, X11, Vulkan, OpenGL, OpenSSL, Clang 23, CMake, pkg-config and
+Protobuf. It uses the host's graphics driver under `/run/opengl-driver/lib`. A
 real display session is required to open the window. It draws on the GPU by
 default; `--renderer software` or turning off Settings' Render with the GPU
 draws on the CPU, and a GPU that can't start falls back to the CPU by itself.
@@ -192,12 +192,28 @@ dependency in Cargo.toml:
 - `deep_filter`: libDF, DeepFilterNet's Rust implementation, from its
   repository at `d375b2d` (crates.io has only its 0.2.5), with the model it
   builds in, ported from tract 0.21 to tract 0.23.
+- `cros-libva`: cros-libva 0.0.12, the libva bindings cros-codecs drives,
+  building against libva 2.24, whose VP9 encoding parameters gained fields,
+  with handles on surfaces it doesn't own, exports one layer per plane, and
+  video processing, which converts a screen capture for the encoder.
+- `rune-text-fonts`: Rune's fonts crate at the window's rev, mapping system
+  fonts from `/nix/store` instead of reading them into the heap.
+- `rune-gpu`: Rune's GPU backends at the window's rev, whose Vulkan backend
+  offers NV12 and copies NV12's planes, for the DMA-BUFs video decodes into.
+- `rune-media-surface`: Rune's video surfaces at the window's rev, importing
+  NVIDIA's NV12 DMA-BUFs one plane per image, whose chroma Rune read as zeros,
+  each plane at its own modifier.
+- `cros-codecs`: cros-codecs 0.0.6, decoding on NVIDIA's VA-API driver,
+  showing each H264 and H265 picture once it's decoded, failing on an AV1
+  frame that would have panicked its parser, and making an IDR picture when
+  a keyframe is asked for.
 
 `vendor/x264-src` isn't a patched crate but x264's own C source, unchanged and
 trimmed to what an 8-bit encoder library uses, with a build script in place of
-its configure and Makefile. Go Live and the camera encode H264 with it; NASM
-assembles its x86-64 code, so every shell, package and native build needs
-`nasm`.
+its configure and Makefile. Go Live off Linux's GPU paths and the camera off
+Linux encode H264 with it; Linux builds don't build it, and encode H264 on a
+GPU only. NASM assembles its x86-64 code, so every shell, package and native
+build off Linux needs `nasm`.
 
 `vendor/ffmpeg-src` is FFmpeg's source trimmed to its hardware encoders
 (NVENC, AMF on Windows, VA-API on Linux) and its HEVC decoder, with
@@ -205,6 +221,8 @@ nv-codec-headers', AMF's and libva's headers and configure's output for
 Linux and Windows, all made by its `update.sh`, which configures Windows
 with clang-cl against the MSVC runtime and SDK cargo-xwin downloads; three
 patches let NVENC, AMF and VA-API change their bitrate without a keyframe.
+Only builds off Linux use it: its Linux configuration (`gen/linux-*`,
+`src/va.c` and libva's headers) goes unused until `update.sh` drops it.
 Its build script compiles it, and NASM assembles its x86-64 assembly, with
 every symbol prefixed, apart from the FFmpeg in libwebrtc, and it loads
 libva, NVIDIA's driver and AMD's AMF runtime only when an encoder opens.
@@ -226,20 +244,38 @@ files named here are in `crates/icebreak-media/native/`.
 
 - LiveKit's libwebrtc archive, `$LK_CUSTOM_WEBRTC` in the development shell,
   holds libvpx, dav1d, libyuv and Chromium's FFmpeg, which has H264 and
-  common audio codecs but no HEVC decoder. `decode.c` decodes watched VP8
-  and H264 streams with it, and `av1.c` watched AV1 with its dav1d.
+  common audio codecs but no HEVC decoder. `decode.c` decodes others'
+  cameras in calls, and off Linux watched VP8 and H264 streams, with it,
+  and `av1.c` AV1 with its dav1d.
   `video.c` plays video files: libavformat demuxes, libavcodec decodes
   H264 and the sound, libvpx VP8 and VP9, dav1d AV1, and libyuv converts to
   RGBA. It also decodes the soundboard's MP3
   and Ogg sounds, which have no pictures. `vp8.c` and `clip.c` encode VP8 and VP9
-  with libvpx, `picture.c` scales with libyuv, and `camera.cc` captures
-  through libwebrtc's capture module.
-- `vendor/ffmpeg-src` holds only the GPU encoders, which `hwenc.c` drives,
-  and the HEVC decoder for watched H265 streams, in `hevc.c`, and video
-  attachments, in `video_hevc.c`. HEVC file playback is enabled on targets
-  where this library is built (currently Windows, Linux x86-64 and Linux aarch64).
-- `vendor/x264-src` encodes H264 on the CPU, in `h264.c`, for Go Live and
-  the camera.
+  with libvpx, `picture.c` scales with libyuv, and on Windows `camera.cc`
+  captures through libwebrtc's capture module. On Linux, cameras film
+  through PipeWire in Rust, and libyuv converts their pictures to I420 for
+  LiveKit.
+- `vendor/ffmpeg-src`, off Linux, holds only the GPU encoders, which
+  `hwenc.c` drives, and the HEVC decoder for watched H265 streams, in
+  `hevc.c`, and video attachments, in `video_hevc.c`. HEVC file playback is
+  enabled on targets where this library is built (currently Windows).
+- `vendor/x264-src`, off Linux, encodes H264 on the CPU, in `h264.c`, for
+  Go Live and the camera.
+- cros-codecs, a Rust crate on libva, decodes AV1, H265, H264 and VP9 on
+  the GPU into DMA-BUFs, in `crates/icebreak-media-hw` with its `vaapi`
+  feature ([video on the GPU](client/video.md)). It links `libva` and
+  `libva-drm`, which the development shell names with
+  `CROS_LIBVA_H_PATH` and `CROS_LIBVA_LIB_PATH`; libva isn't on
+  `PKG_CONFIG_PATH`, where webrtc-sys's build would find it too.
+- The `pipewire` crate takes screen captures from PipeWire, the OS's API
+  for them, in `crates/icebreak-media-hw` with its `screencast` feature,
+  and `ashpd` asks the screen cast portal over D-Bus. It links
+  `libpipewire-0.3`, found by `pkg-config`; the development shell has it.
+- vulkanalia, Vulkan's API generated from its registry, encodes on the GPU
+  through Vulkan Video in `crates/icebreak-media-hw` with its `vulkan`
+  feature. It loads `libvulkan` when an encoder opens; nothing links it.
+  The feature's build script compiles the encoder's WGSL compute pass to
+  SPIR-V with `rune-wgsl`, at the window's Rune rev.
 
 File demuxing and audio use libwebrtc's FFmpeg; HEVC pictures use the
 separate decoder. Only plain values cross between the two FFmpeg builds,
@@ -303,10 +339,30 @@ originals, and cleans the crates whose sources are in the repository, so those
 build from the worktree's own files. The first check then takes about 3.5
 minutes. Reflinks need a filesystem such as btrfs.
 
-After a change under `vendor/ffmpeg-src` or `vendor/x264-src`, each check
-step compiles it again; Clippy alone takes about 4 minutes. Run Clippy on the
-changed crate first, `cargo clippy --profile fast -p <crate> --all-targets --
--D warnings`, to catch lints in seconds before `scripts/check`.
+`vendor/ffmpeg-src` and `vendor/x264-src` build only off Linux, so
+`scripts/check` doesn't compile them; a change to them is checked with the
+Windows build (`scripts/build-windows`) or on a Mac. After a change to a
+crate, run Clippy on it first, `cargo clippy --profile fast -p <crate>
+--all-targets -- -D warnings`, to catch lints in seconds before
+`scripts/check`.
+
+The GPU decoding tests in `icebreak-media-hw` decode the recordings in
+`testing/fixtures/` on each render node whose libva driver is the one
+`LIBVA_DRIVER_NAME` names, and pass without testing on a machine with none.
+On an Intel GPU, the development shell has Intel's driver:
+
+```sh
+LIBVA_DRIVERS_PATH=$ICEBREAK_IHD_DRIVERS LIBVA_DRIVER_NAME=iHD \
+  cargo test --profile fast -p icebreak-media-hw --features vaapi -- --nocapture
+```
+
+The Vulkan Video tests (`--features vaapi,vulkan`) encode on each GPU whose
+Vulkan driver encodes; on Intel, ANV offers its encoder with
+`ANV_DEBUG=video-encode`.
+
+`icebreak-rune-calls`' colour tests (`colour`) decode the same recordings
+there, draw them as the window does on a Vulkan device of the same GPU, and
+check the colour bars, so a GPU whose pictures Rune imports wrongly fails.
 
 `git config core.hooksPath .githooks` turns on the pre-commit hook, which
 checks formatting only, so commits stay quick.
@@ -343,6 +399,23 @@ and runs a copy of it: on the preview, or with `--discord` against the fake
 Discord. Screenshots go to `.local/ui-session/shots/`, and `scripts/ui-session
 --help` lists every option and command. `start --tray` adds a stand-in tray on
 the session's bus; see [the tray](tray.md#testing).
+
+`start --matrix` builds with Matrix and signs in to the local stack
+(`scripts/test-stack up`) as a disposable account, Alice, which Icebreak's
+`--voice-demo` makes with Bob, a Space ("Icebreak voice test") and its voice
+room Lounge; its calls run on the pure-Rust engine
+([its doc](matrix/rust-webrtc.md)), or with `--matrix libwebrtc` on
+libwebrtc. The accounts are made with no session
+bus, so their credentials go to a private file in the session's data folder,
+never to the desktop's keyring. A call on the engine, for example:
+
+```sh
+scripts/ui-session start --matrix
+scripts/ui-session do 'click 36 101' 'click 141 99' 'sleep 3' 'click 141 99' 'shot call'
+```
+
+Run it outside `nix develop`, whose temporary folder makes Weston's socket
+path too long.
 
 For demo footage, the session records its display at 60 frames a second:
 
@@ -399,12 +472,19 @@ Releases are the Discord-only build: `nix/package.nix` (`buildFeatures`) and
 `scripts/package-linux.py` (`FEATURES`) name its features, `desktop,discord`,
 rather than rely on the defaults. The Matrix tools, such as `--voice-demo`,
 `--call-experiment`, the session commands and `scripts/test-voice`, need
-`--features matrix`. Measure with the release's features.
+`--features matrix`; the call experiment's calls need `matrix-libwebrtc`. Measure with the release's features.
 
 A Discord-only build signs in by linking Discord by QR code, and connects with
-the account linked on the device from then on. Voice calls
-still need LiveKit's libwebrtc, which provides the audio processing and the
-device list for both networks. A build without `desktop`, such as
+the account linked on the device from then on. Its voice needs no
+libwebrtc: Opus is ropus, echo cancellation and gain control are sonora, and
+devices are listed and opened by `audio_io` (cpal, libpulse, WASAPI). The
+build still links libwebrtc for `icebreak-media` (see [Media
+libraries](#media-libraries)) until the media work replaces it, and nothing
+else does: Matrix's calls run on a pure-Rust stack and open devices as
+Discord's do. Only `--features matrix-libwebrtc`, which puts them back on
+libwebrtc, builds the LiveKit SDK into `icebreak-matrix`, the vendored
+`matrix-rtc-livekit` and `icebreak-audio`, and lists devices through LiveKit,
+as those calls choose them. A build without `desktop`, such as
 `--no-default-features --features matrix,discord`, has no window: it runs only
 the commands that need none.
 

@@ -90,7 +90,7 @@ pub fn set_limit(decibels: f32) {
     LIMIT.store(decibels.to_bits(), Ordering::Relaxed);
 }
 
-#[cfg(feature = "discord")]
+#[cfg(feature = "processing")]
 pub fn limit() -> f32 {
     f32::from_bits(LIMIT.load(Ordering::Relaxed))
 }
@@ -101,7 +101,7 @@ pub fn set_sensitivity(decibels: f32) {
     SENSITIVITY.store(decibels.to_bits(), Ordering::Relaxed);
 }
 
-#[cfg(feature = "discord")]
+#[cfg(feature = "processing")]
 pub fn sensitivity() -> f32 {
     f32::from_bits(SENSITIVITY.load(Ordering::Relaxed))
 }
@@ -112,7 +112,7 @@ pub fn set_dereverb(on: bool) {
     DEREVERB.store(on, Ordering::Relaxed);
 }
 
-#[cfg(feature = "discord")]
+#[cfg(feature = "processing")]
 pub fn dereverb() -> bool {
     DEREVERB.load(Ordering::Relaxed)
 }
@@ -124,7 +124,7 @@ pub fn set_declick(on: bool) {
     DECLICK.store(on, Ordering::Relaxed);
 }
 
-#[cfg(feature = "discord")]
+#[cfg(feature = "processing")]
 pub(crate) fn declick() -> bool {
     DECLICK.load(Ordering::Relaxed)
 }
@@ -136,7 +136,7 @@ pub fn set_lifting(on: bool) {
     LIFTING.store(on, Ordering::Relaxed);
 }
 
-#[cfg(feature = "discord")]
+#[cfg(feature = "processing")]
 pub(crate) fn lifting() -> bool {
     LIFTING.load(Ordering::Relaxed)
 }
@@ -154,10 +154,10 @@ pub fn set_lift(decibels: f32) {
     LIFT.store(decibels.max(0.0).to_bits(), Ordering::Relaxed);
 }
 
-#[cfg(feature = "discord")]
+#[cfg(feature = "processing")]
 mod denoise;
-#[cfg(feature = "discord")]
+#[cfg(feature = "processing")]
 pub use denoise::{BLOCK, Denoiser, PAIR, Sent};
 
-#[cfg(all(test, feature = "discord"))]
+#[cfg(all(test, feature = "processing"))]
 mod tests;

@@ -135,7 +135,14 @@ fn layer(w: &Window, tile: &Focus, source: &Source<'_>) -> El {
         .fill(rgb(0x000000))
         .radius(8.0)
         .clip_rounded(8.0)
-        .child(popout::picture(w, source, width, height));
+        .child({
+            let shown = popout::picture(w, source, width, height);
+            if *tile == Focus::OwnScreen {
+                popout::watch_own(w, shown)
+            } else {
+                shown
+            }
+        });
     // The title over a shade along its foot, the pills over its corners.
     picture = picture.child(
         row()
