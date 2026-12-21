@@ -319,7 +319,7 @@ pub fn view(w: &Window, room: &ChatRoom) -> El {
                     true,
                 )
                 .on_press(|w: &mut Window| {
-                    w.attach_files(icebreak_rune_kit::uploads::Place::Channel)
+                    w.attach_files(icebreak_rune_kit::uploads::Place::Channel);
                 }),
             );
         }

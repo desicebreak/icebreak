@@ -106,7 +106,7 @@ fn member_row(w: &Window, look: &Look, member: &RoleMember, can_remove: bool) ->
     let key = format!("server-settings/role-member/{}/remove", member.id);
     r = r.child(if can_remove {
         icons::icon_button(look, key, &icons::X, remove_tip, Kind::Danger, move |w| {
-            w.dispatch(Action::Roles(RoleInput::RemoveMember(id.clone())))
+            w.dispatch(Action::Roles(RoleInput::RemoveMember(id.clone())));
         })
     } else {
         row()

@@ -182,10 +182,8 @@ pub fn view(w: &Window) -> Option<El> {
     {
         dock = dock.child(people);
     }
-    if active {
-        if let Some(buttons) = buttons(w, ok) {
-            dock = dock.child(buttons);
-        }
+    if active && let Some(buttons) = buttons(w, ok) {
+        dock = dock.child(buttons);
     }
     if let Some(extra) = icebreak_rune_plugins_ui::plugin_voice_panel(w) {
         dock = dock.child(extra);
