@@ -1,6 +1,6 @@
 # Application core and client UI
 
-Icebreak's Cargo workspace is the root `icebreak` package, 38 crates under
+Icebreak's Cargo workspace is the root `icebreak` package, 40 crates under
 `crates/`, and `testing/hosts`. The root package is the executable: the
 command-line entry point and what the desktop gives the window that Rune doesn't
 (links, starting at sign-in, keybinds, updates, the icons' artwork).
@@ -25,11 +25,13 @@ own layer or below it, with the exceptions listed under the table. `cargo tree
 | | [`plugin-types`](../crates/icebreak-plugin-types) | what the protocol and Discord's text service name of the plugin system (`MoreCall`, `Output`, `Note`, `News`, `envelope`), so neither names the plugin crates' modules; with `plugins` |
 | | [`protocol`](../crates/icebreak-protocol) | what the window and the networks say to each other: `Command` and `Event` with their payloads (`chat/`), the `Desktop` trait the window asks the desktop through, the keybinds both read, and the background runtime |
 | Services | [`plugins-spawn`](../crates/icebreak-plugins-spawn), [`plugins-store`](../crates/icebreak-plugins-store), [`plugins-ui`](../crates/icebreak-plugins-ui), [`plugins`](../crates/icebreak-plugins) | the plugin system's own half, in that order: finding the helper and building its sandbox; manifests, the registry, permissions, the network gate and the store; what the Plugins page and a plugin's widgets show; and `bridge/`, which owns the helper's pipes |
-| | [`discord-voice-net`](../crates/icebreak-discord-voice-net) | voice's transport: RTP, congestion control, DAVE, Opus; it knows no account |
+| | [`opus`](../crates/icebreak-opus) | Opus in Rust (ropus) and a per-speaker jitter buffer, for Discord's calls and Matrix's on the Rust engine |
+| | [`discord-voice-net`](../crates/icebreak-discord-voice-net) | voice's transport: RTP, congestion control, DAVE; it knows no account, and re-exports `opus` as its `opus` |
+| | [`livekit`](../crates/icebreak-livekit) | LiveKit's client side on a pure-Rust WebRTC stack (str0m), with no libwebrtc: signalling, the publisher and subscriber connections, Opus audio, simulcast video and LiveKit's frame encryption ([Matrix calls on a pure-Rust WebRTC stack](matrix/rust-webrtc.md)) |
 | | [`discord-api`](../crates/icebreak-discord-api) | the session: sign-in, the gateway, the HTTP API, the cache on disk, Rich Presence and the service that publishes the snapshot |
-| | [`audio`](../crates/icebreak-audio) | everything with a thread of its own for sound and no network: the devices (`audio_io`), the sounds, a stream's sound and the microphone's processing (noise suppression, de-reverb, levelling, push to talk) |
+| | [`audio`](../crates/icebreak-audio) | everything with a thread of its own for sound and no network: the devices (`audio_io`), the sounds, a stream's sound and the microphone's processing (echo cancellation and gain control in `apm`, noise suppression, de-reverb, levelling, the voice gate and push to talk, which `microphone` runs in a call's order for Discord's calls and Matrix's on the Rust engine) |
 | | [`media`](../crates/icebreak-media) | what turns bytes into pictures and video: the decoders, Go Live's encoders, the camera, the video player and the stream worker; `voice_devices`, which every network's calls share. It builds the C in `native/`, a slow build that rarely changes |
-| | [`matrix`](../crates/icebreak-matrix) | Matrix: sign-in and the session store, encrypted rooms and their timelines, and MatrixRTC calls over LiveKit, with the Matrix SDK that nothing else waits for |
+| | [`matrix`](../crates/icebreak-matrix) | Matrix: sign-in and the session store, encrypted rooms and their timelines, and MatrixRTC calls over LiveKit, on `livekit` by default (`matrix-rust-webrtc`) or on libwebrtc with `matrix-libwebrtc`, with the Matrix SDK that nothing else waits for |
 | | [`discord-voice`](../crates/icebreak-discord-voice) | Discord's calls (`discord_voice`, `discord_audio`, `discord_video`), the soundboard, voice messages and their recorder |
 | | [`discord-text`](../crates/icebreak-discord-text) | Discord's text chat: the service that answers the window's commands (`discord_text`), the rooms and servers it lists (`discord`), linking the account and the network settings |
 | | [`themes`](../crates/icebreak-themes) | the window's colours as data, themes as packages and the template `icebreak theme new` writes |
@@ -81,7 +83,10 @@ state type rebuilds everything above it.
   on in the root, so the window shows Discord in every build.
 - `matrix` is Matrix beside Discord. The root turns it on in `icebreak-core`,
   `icebreak-matrix` and `icebreak-rune`, which forward it down the window's
-  crates; no crate waits for the Matrix SDK unless it is on.
+  crates; no crate waits for the Matrix SDK unless it is on. Its calls run on
+  `icebreak-livekit` (`icebreak-matrix`'s `matrix-rust-webrtc`, its default);
+  `matrix-libwebrtc` puts them back on libwebrtc, the only build that links
+  libwebrtc outside `icebreak-media`.
 - `plugins` is the plugin system's state, the bridge to the helper and the
   window's plugin screens. It requires `discord`: what a plugin reaches is a
   Discord type. The root defaults to it, and the crates above the plugin crates

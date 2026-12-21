@@ -61,6 +61,36 @@ impl VulkanEncoder {
         kbps: u32,
     ) -> Result<Self> {
         let context = Context::open(node, Want::Encode(Some(codec)))?;
+        let name = node
+            .path
+            .file_name()
+            .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+        let engine = format!("Vulkan Video ({name}, {})", context.name);
+        Self::on(context, engine, codec, size, fps, kbps)
+    }
+
+    /// Another encoder on this one's device, of `size` pictures at `fps`
+    /// and `kbps`: a simulcast layer, which encodes what this one uploads
+    /// ([`super::VulkanLayers`]).
+    pub(super) fn beside(&self, size: (u32, u32), fps: u32, kbps: u32) -> Result<Self> {
+        Self::on(
+            self.context.clone(),
+            self.engine.clone(),
+            self.codec,
+            size,
+            fps,
+            kbps,
+        )
+    }
+
+    fn on(
+        context: Arc<Context>,
+        engine: String,
+        codec: VideoCodec,
+        size: (u32, u32),
+        fps: u32,
+        kbps: u32,
+    ) -> Result<Self> {
         let session = Session::new(context.clone(), codec, size)?;
         let converter = Converter::new(context.clone())?;
         let modes = session.capabilities.encode.rate_control_modes;
@@ -71,13 +101,9 @@ impl VulkanEncoder {
         .into_iter()
         .find(|mode| modes.contains(*mode))
         .unwrap_or(vk::VideoEncodeRateControlModeFlagsKHR::DEFAULT);
-        let name = node
-            .path
-            .file_name()
-            .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
         Ok(Self {
             codec,
-            engine: format!("Vulkan Video ({name}, {})", context.name),
+            engine,
             importer: Importer::new(context.clone()),
             upload: None,
             readback: None,
@@ -112,9 +138,70 @@ impl VulkanEncoder {
         out: &mut Vec<u8>,
     ) -> Result<bool> {
         let upload = Upload::fit(&self.context, self.upload.take(), picture)?;
-        let encoded = self.run(Source::Uploaded(&upload, picture), keyframe, out);
+        let encoded = self.run(Source::Uploaded(&upload, Some(picture)), keyframe, out);
         self.upload = Some(upload);
         encoded
+    }
+
+    /// Copies `picture` to the GPU into this encoder's upload, encoding
+    /// nothing, for [`Self::encode_uploaded`] and the self-view.
+    pub(super) fn upload(&mut self, picture: &Shared<'_>) -> Result<()> {
+        let upload = Upload::fit(&self.context, self.upload.take(), picture)?;
+        let context = &*self.context;
+        let compute = &self.session.held.compute;
+        // SAFETY: the compute commands are idle, as each frame's work is
+        // waited for, and the upload outlives this work, which is waited
+        // for.
+        let copied = unsafe {
+            (|| {
+                context.device.reset_fences(&[compute.done])?;
+                begin(context, compute.buffer)?;
+                upload.record(compute.buffer, picture)?;
+                context.device.end_command_buffer(compute.buffer)?;
+                submit(
+                    context,
+                    context.compute_queue,
+                    compute.buffer,
+                    None,
+                    None,
+                    compute.done,
+                )?;
+                context
+                    .device
+                    .wait_for_fences(&[compute.done], true, u64::MAX)?;
+                Ok::<_, anyhow::Error>(())
+            })()
+        };
+        if copied.is_err() {
+            // SAFETY: waits for the queue; nothing else is asked of it.
+            let _ = unsafe { context.device.queue_wait_idle(context.compute_queue) };
+        }
+        self.upload = Some(upload);
+        copied.context("Vulkan didn't upload the picture")
+    }
+
+    /// Encodes what `upload` holds, uploaded by an encoder on this one's
+    /// device: as [`Self::encode_shared`], without copying it again. The
+    /// upload's images were left for the compute queue every encoder on
+    /// the device submits to, behind a barrier later submissions there
+    /// wait on.
+    pub(super) fn encode_uploaded(
+        &mut self,
+        upload: &Upload,
+        keyframe: bool,
+        out: &mut Vec<u8>,
+    ) -> Result<bool> {
+        self.run(Source::Uploaded(upload, None), keyframe, out)
+    }
+
+    /// What [`Self::upload`] or [`Self::encode_shared`] left, taken out to
+    /// be shared, and given back.
+    pub(super) fn take_upload(&mut self) -> Option<Upload> {
+        self.upload.take()
+    }
+
+    pub(super) fn give_upload(&mut self, upload: Option<Upload>) {
+        self.upload = upload;
     }
 
     /// Lets go of the captured buffer `id`, which the capture has dropped.
@@ -148,7 +235,7 @@ impl VulkanEncoder {
                 if key {
                     out.extend_from_slice(&self.session.headers);
                 }
-                out.extend_from_slice(written);
+                out.extend_from_slice(self.codec.unpadded(written));
             }
             Err(error) => {
                 // Start over with a keyframe, its references laid out again.
@@ -179,7 +266,9 @@ impl VulkanEncoder {
             let (image, sampled, imported) = match source {
                 Source::Imported(image, view) => (image, Sampled::rgb(view), true),
                 Source::Uploaded(upload, picture) => {
-                    upload.record(compute.buffer, picture)?;
+                    if let Some(picture) = picture {
+                        upload.record(compute.buffer, picture)?;
+                    }
                     (vk::Image::null(), upload.sampled(), false)
                 }
             };
@@ -275,8 +364,9 @@ impl VulkanEncoder {
 enum Source<'a> {
     /// A captured DMA-BUF, imported: its image and view.
     Imported(vk::Image, vk::ImageView),
-    /// A picture in shared memory, and where it.s uploaded to.
-    Uploaded(&'a Upload, &'a Shared<'a>),
+    /// Where a picture in shared memory is uploaded to, and the picture
+    /// when it's still to be copied there.
+    Uploaded(&'a Upload, Option<&'a Shared<'a>>),
 }
 
 pub(super) unsafe fn begin(context: &Context, command: vk::CommandBuffer) -> Result<()> {

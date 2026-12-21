@@ -84,4 +84,7 @@ pub fn overlays(w: &Window, out: &mut Vec<El>) {
     call::popups::person::overlay(w, out);
     call::roster::overlay(w, out);
     call::corner::overlay(w, out);
+    if let Some(full) = call::stage_view::full_overlay(w) {
+        out.push(full);
+    }
 }

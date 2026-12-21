@@ -24,6 +24,8 @@ use icebreak_media_hw::{
 };
 
 use super::*;
+// Linked for the symbol below, as the app links it.
+use webrtc_sys as _;
 
 unsafe extern "C" {
     /// libwebrtc's `webrtc::InitializePipeWire()`: this binary links

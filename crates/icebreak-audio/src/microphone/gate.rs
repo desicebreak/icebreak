@@ -1,4 +1,6 @@
-use super::*;
+use std::collections::VecDeque;
+
+use super::BLOCK;
 
 /// The gate opens on a block the suppressor takes for speech that's louder
 /// than the sensitivity, in RMS dBFS after processing, or on any block this
@@ -14,13 +16,13 @@ pub(super) const GATE_HOLD: u32 = 40;
 /// Blocks kept from before the gate opens and sent when it does: a word's
 /// quiet start, such as an "h", comes before it's loud or clear enough to open
 /// it. Speech goes out this much later while the gate stays open.
-pub(super) const BEFORE_OPENING: usize = 10;
+pub const BEFORE_OPENING: usize = 10;
 /// The suppressor takes a few blocks to learn the noise, which passes
 /// meanwhile, so the gate stays shut for this many after the microphone opens.
 pub(super) const WARM_UP: u32 = 20;
 
 /// Sends the microphone only while someone talks, starting a little before.
-pub(super) struct Gate {
+pub struct Gate {
     /// The quietest speech it opens on, in RMS dBFS.
     pub(super) sensitivity: f32,
     pub(super) hold: u32,
@@ -36,7 +38,7 @@ pub(super) struct Gate {
 impl Default for Gate {
     fn default() -> Self {
         Self {
-            sensitivity: icebreak_audio::noise::DEFAULT_SENSITIVITY,
+            sensitivity: crate::noise::DEFAULT_SENSITIVITY,
             hold: 0,
             heard: 0,
             opening: 0,
@@ -47,7 +49,7 @@ impl Default for Gate {
 }
 
 impl Gate {
-    pub(super) fn is_open(&self) -> bool {
+    pub fn is_open(&self) -> bool {
         self.hold > 0
     }
 

@@ -113,7 +113,7 @@ captured audio straight to WebRTC and only plays remote WebRTC streams. So
 Discord voice gets a small path of its own, with no libwebrtc in it:
 `audio_io.rs` for the microphone and speakers at 48 kHz, WebRTC's audio
 processing in [sonora](https://crates.io/crates/sonora)'s Rust port
-(`discord_audio/apm.rs`) for echo cancellation and gain (noise suppression is
+(`icebreak-audio`'s `apm`, which Matrix calls on the Rust engine share) for echo cancellation and gain (noise suppression is
 DeepFilterNet; see [Microphone](#microphone)), then Icebreak's voice connection
 for Opus and DAVE. Feed the speaker mix to the processing module's reverse
 stream so echo cancellation has its reference.
@@ -122,20 +122,21 @@ sonora is configured as LiveKit's `AudioProcessingModule` configured
 libwebrtc's before it, with the defaults of the libwebrtc Icebreak links
 (`webrtc-51ef663`): AEC3 and the high-pass filter in one module, AGC2's
 adaptive digital controller alone in another, processing at up to 32 kHz,
-the speakers' stereo mixed to mono. `discord_audio::apm`'s A/B test,
+the speakers' stereo mixed to mono. `icebreak_audio::apm`'s A/B test,
 against LiveKit's module, plays a spoken sentence back into the microphone
 through a made-up room, then talks over it: both take 39 dB of echo out
 (ERLE), keep the near voice about as well in double talk, and raise a
 -50 dBFS voice to within 1 dB of each other.
 
-Opus is [ropus](https://crates.io/crates/ropus) (`icebreak_discord_voice_net::opus`), a
-Rust port of libopus that encodes and decodes bit-exactly as libopus's
+Opus is [ropus](https://crates.io/crates/ropus) (`crates/icebreak-opus`, re-exported as
+`icebreak_discord_voice_net::opus`, and the Opus of Matrix calls on the Rust
+engine too), a Rust port of libopus that encodes and decodes bit-exactly as libopus's
 fixed-point build does and takes libopus's controls, so the wrapper sets
 the same ones (bitrate, variable bitrate, and FEC with a 5% loss estimate
 for voice). It was picked over opus-rs, the other Rust Opus with an encoder,
 for that conformance claim, a tenth of the `unsafe`, and an API that is
 libopus's own, including decoding into 16-bit samples, FEC from the next
-packet and concealment. `opus::libopus_ab` compares it with the libopus in
+packet and concealment. `icebreak-opus`'s `libopus_ab` compares it with the libopus in
 libwebrtc's archive, which Discord voice used before and the crate's tests
 still link: on a spoken sentence at a call's settings it comes within
 0.6 dB of libopus's signal-to-noise ratio, spends the same bytes to
@@ -374,8 +375,10 @@ when a new call connection opens. Windows uses qWAVE and Linux
 marks the packets with DSCP 46. The call continues normally if the OS
 rejects the request. Network equipment decides whether to honor the priority.
 
-Received audio waits in a jitter buffer per speaker (`Speaker` in
-`call_connection/`). Playing starts once 60 ms has arrived, and each 20 ms
+Received audio waits in a jitter buffer per speaker (`Playout` in
+`crates/icebreak-opus/src/playout.rs`, which Matrix calls on the Rust engine
+play through too; `Speaker` in `call_connection/` adds who and when last
+heard). Playing starts once 60 ms has arrived, and each 20 ms
 tick of the call's thread decodes one frame from everyone and mixes them
 (`Hearing` in `hearing.rs`). A packet that hasn't come yet plays as
 Opus's loss concealment, and the packet itself plays next when it comes, so
@@ -687,7 +690,11 @@ runs, in 10 ms blocks: WebRTC's echo cancellation and high-pass filter; if
 asked, taking the room's echo out; a noise suppressor, which also tells the
 gate which blocks are speech; WebRTC's gain control on what's left; then
 Icebreak's leveling and the microphone's volume, from
-[Settings](../voice.md#sounds). On Windows the microphone skips the system's
+[Settings](../voice.md#sounds); then the gate, or the push-to-talk keys. The
+chain is `icebreak_audio::microphone`, whose `Chain` runs it a pair of blocks
+at a time on the microphone's thread; Matrix calls on the pure-Rust engine run
+the same one ([its doc](../matrix/rust-webrtc.md#the-matrixrtc-transport)).
+On Windows the microphone skips the system's
 own effects unless asked; see [Windows](../windows-beta.md#discord-voice-on-windows).
 
 Echo cancellation takes each block as it's read, between what the speakers
@@ -737,7 +744,7 @@ call going on switches at its next pair, after DeepFilterNet's 60 ms load if
 switching to it.
 
 The microphone's thread keeps an estimate of how much audio waits in the
-microphone's buffer (`Pace` in `discord_audio.rs`): a read that waits found
+microphone's buffer (`Pace` in `icebreak_audio::microphone`): a read that waits found
 it empty, and one that doesn't took a block of what waited while the last
 block was processed. Once 40 ms waits, past what a device's larger packets
 leave, DeepFilterNet runs only its encoder, as in a pause, but passes the

@@ -66,7 +66,9 @@ pub use types::{
     Control, Engines, GpuTarget, Job, Report, Shareable, Source, pick, portal_picks, shareable,
 };
 use watch::{Shows, next_frame, watch};
-pub use worker::{Worker, set_enhanced_preview, set_hardware_encoding, set_hide_cursor};
+pub use worker::{
+    Worker, hides_cursor, set_enhanced_preview, set_hardware_encoding, set_hide_cursor,
+};
 
 #[cfg_attr(target_os = "linux", path = "stream_worker/x11_capture.rs")]
 #[cfg_attr(
@@ -85,6 +87,8 @@ mod desktop_capture;
     path = "stream_worker/unsupported_gpu_watch.rs"
 )]
 mod gpu_watch;
+#[cfg(target_os = "linux")]
+pub use gpu_watch::GpuWatch;
 
 #[cfg_attr(target_os = "linux", path = "stream_worker/no_cpu_watch.rs")]
 #[cfg_attr(not(target_os = "linux"), path = "stream_worker/cpu_watch.rs")]

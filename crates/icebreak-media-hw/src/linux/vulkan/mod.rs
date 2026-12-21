@@ -16,6 +16,7 @@ mod h264;
 mod h265;
 mod import;
 mod instance;
+mod layers;
 mod memory;
 #[cfg(all(any(test, feature = "fixtures"), feature = "vaapi"))]
 mod picture;
@@ -32,6 +33,7 @@ use anyhow::Result;
 pub use context::integrated;
 pub use encoder::VulkanEncoder;
 pub use instance::{Keep, keep};
+pub use layers::VulkanLayers;
 #[cfg(all(any(test, feature = "fixtures"), feature = "vaapi"))]
 pub use picture::TestPicture;
 

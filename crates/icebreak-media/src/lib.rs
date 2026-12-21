@@ -4,6 +4,8 @@
 //! sources in `native/` are built here, against the headers in libwebrtc's
 //! archive. `icebreak-core` re-exports every module at its old path.
 
+#[cfg(all(target_os = "linux", feature = "gpu"))]
+pub mod call_share;
 pub mod camera;
 #[cfg(feature = "discord")]
 pub mod clip;
@@ -16,7 +18,7 @@ pub mod encode;
 #[cfg(feature = "discord")]
 mod lottie;
 #[cfg(target_os = "linux")]
-mod pipewire;
+pub mod pipewire;
 #[cfg(feature = "discord")]
 pub mod playback;
 #[cfg(feature = "discord")]

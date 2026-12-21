@@ -66,13 +66,17 @@ tied to a service:
    in shorter blocks than its luma. A picture the window holds stays out
    of the pool. Each frame gives its picture as soon as it's decoded: H264
    and H265 frames end with an access unit delimiter, which finishes the
-   picture, and H264 pictures leave the DPB once more wait than the stream
-   reorders. AV1 frames come from the RTP receiver with their last OBU
-   unsized, as DAVE leaves them, and get their sizes back before
-   cros-codecs' parser takes them. A frame that panics the parser is an
-   error: the worker starts a new decoder and asks for a keyframe. A
-   picture the window can't import (`Unshowable`) stops the GPU decoding,
-   and the worker reports `Undecodable` as in step 3.
+   picture, and H264 pictures leave the DPB once more wait than the
+   stream reorders. AV1 frames come from the RTP receiver with their last
+   OBU unsized, as DAVE leaves them, and get their sizes back before
+   cros-codecs' parser takes them. H264 and H265 frames lose the zero
+   bytes after their last NAL unit (`VideoCodec::unpadded`), which a
+   constant bitrate pads a still screen's frames with and the parser
+   fails on; the encoders leave them out of what they send for the same
+   reason. A frame that panics the parser is an error: the worker starts
+   a new decoder and asks for a keyframe. A picture the window can't
+   import (`Unshowable`) stops the GPU decoding, and the worker reports
+   `Undecodable` as in step 3.
 5. The worker sends each buffer's descriptors once over `SCM_RIGHTS`, then
    only its id per picture, and writes the frame line that wakes the
    window. It holds back once three pictures are out, and counts the window
@@ -92,6 +96,12 @@ tied to a service:
    dropped it unread for a newer one, the window tells the worker, which
    gives the buffer back to the decoder. The Stream tab names the engine,
    such as `VA-API (renderD128 (iHD))`.
+
+A Matrix call on the Rust engine receives its streams itself, so a watched
+share decodes the same way in the program's own process:
+`GpuWatch::for_window` opens a socket pair whose window end the share's
+`Frames` keeps, and the share's decoding thread sends its pictures over
+the other.
 
 ## Capturing the screen on Linux
 
@@ -125,6 +135,16 @@ shared memory: between half and all of that size at no less than half its rate
 first, then smaller or slower, then any size. A webcam fills its buffers
 from USB in system memory, so the one copy to the GPU is the upload below.
 `TestCamera` films the test picture as such a node.
+
+Discord's share runs this in its stream worker (`stream_worker::gpu_share`),
+which sends to Discord's stream server. A Matrix call on the Rust engine
+sends its own frames, so its share runs it on a thread of the program
+(`call_share` in `icebreak-media`) and hands each frame to the call. Both
+hand the window the captured DMA-BUFs over a socket pair, which the share's
+tile shows as a watched stream's (`call_video::take_stream`), or a small copy
+scaled and read back on the GPU where the window can't import them.
+`shares_the_test_screen_into_the_call_and_previews_it` shares the test
+screen through `call_share`, made on the first GPU that encodes H264.
 
 A DMA-BUF goes to `VaapiEncoder::encode` as it is. A picture in shared
 memory goes to `VaapiEncoder::encode_shared`, which copies it into a VA
@@ -211,6 +231,9 @@ vulkanalia's bindings (ash's last release predates AV1 encode), on the
 Vulkan device whose render node is the GPU's (`VK_EXT_physical_device_drm`).
 `codec.rs` holds what the codecs share; `h264.rs`, `h265.rs` and `av1.rs`
 each fill in its profile, parameters, rate control and picture information.
+Rate control keeps a 500 ms buffer, as x264's VBV does, so a keyframe takes
+at most half a second of the bitrate: one asked for as a link narrows must
+fit the queue in front of it.
 
 1. Each captured buffer is imported once as an image of its DRM modifier
    (`VK_EXT_image_drm_format_modifier`, `VK_EXT_external_memory_dma_buf`),
@@ -280,10 +303,21 @@ pictures are encoded as a compositor's in shared memory are, and both the
 window's preview and Discord's are read back from the upload. A share
 switches between a camera and a screen without ending.
 
-Matrix sends its camera through LiveKit, which takes I420: libyuv converts
-YUY2 and NV12 to it on the CPU (`pipewire::to_i420`).
+A Matrix call on the Rust engine sends its camera in simulcast layers
+(`camera::gpu_layers`): the picture is uploaded once, and each layer
+someone watches is scaled from that upload and encoded on the same GPU, an
+encoder per layer (`linux::simulcast` in `icebreak-media-hw`). On Vulkan
+the encoders share a device and a queue, so the upload's barrier covers
+each layer's scaling; on VA-API they share a display, and VideoProc scales
+the one uploaded surface into each layer's. The self-view is the same
+upload read back. A Matrix call on libwebrtc sends its camera through
+LiveKit, which takes I420: libyuv converts YUY2 and NV12 to it on the CPU
+(`pipewire::to_i420`).
 `a_call_camera_encodes_on_a_gpu` films a PipeWire test camera in each
-format through the call's encoder.
+format through the call's encoder, and
+`a_call_camera_encodes_its_layers_on_a_gpu` through the layered one;
+`encodes_a_cameras_layers_from_one_upload_on_each_gpu` encodes three
+layers from YUY2 and NV12 on each GPU and decodes each with ffmpeg.
 
 ## X11 and the test pattern
 
@@ -310,7 +344,8 @@ pictures as DMA-BUFs, isn't used yet.
   FFmpeg H264, libvpx VP8 and dav1d (`icebreak-discord-voice`'s
   `discord_video.rs`).
 - Video files (`native/video.c`).
-- A Matrix call's camera, converted to I420 for LiveKit.
+- A Matrix call's camera on the libwebrtc engine, converted to I420 for
+  LiveKit.
 - Windows, macOS, Android and iOS, which have no GPU decoding yet.
 
 ## Known gaps

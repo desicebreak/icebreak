@@ -19,6 +19,6 @@ pub(crate) fn load() -> bool {
 }
 
 /// Names [`load`] as what readies PipeWire, before anything calls it.
-pub(crate) fn ready() {
+pub fn ready() {
     icebreak_media_hw::linux::screencast::set_loader(load);
 }

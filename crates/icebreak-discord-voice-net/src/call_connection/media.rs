@@ -144,8 +144,8 @@ impl Diagnostics {
     pub(super) fn log(&mut self, speakers: &mut HashMap<u32, Speaker>) {
         let (mut skipped, mut concealed) = (0, 0);
         for speaker in speakers.values_mut() {
-            skipped += std::mem::take(&mut speaker.skipped);
-            concealed += std::mem::take(&mut speaker.concealed);
+            skipped += std::mem::take(&mut speaker.playout.skipped);
+            concealed += std::mem::take(&mut speaker.playout.concealed);
         }
         tracing::debug!(
             ticks = self.late.iter().sum::<u32>(),

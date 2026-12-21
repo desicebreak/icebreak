@@ -8,8 +8,10 @@
 //! for tests and screenshots on machines without a camera, and
 //! `ICEBREAK_CAMERA_TEST_DELAY_MS` makes it as slow to open as a real one.
 
-#[cfg(all(target_os = "linux", feature = "discord"))]
+#[cfg(all(target_os = "linux", feature = "gpu"))]
 pub mod gpu;
+#[cfg(all(target_os = "linux", feature = "gpu"))]
+pub mod gpu_layers;
 #[cfg(windows)]
 mod native;
 #[cfg(target_os = "linux")]
@@ -26,8 +28,9 @@ use std::{
 };
 
 use anyhow::{Result, bail};
+/// What a [`RawSink`] takes, and the fourcc of an I420 one.
 #[cfg(target_os = "linux")]
-use icebreak_media_hw::frame::{DRM_FORMAT_YUV420, Shared};
+pub use icebreak_media_hw::frame::{DRM_FORMAT_YUV420, Shared};
 
 use icebreak_model::{picture::I420, voice::Device};
 

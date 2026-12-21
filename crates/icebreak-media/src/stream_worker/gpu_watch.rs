@@ -1,6 +1,8 @@
 //! A watched stream decoded on the GPU the window draws on, each picture
-//! sent to the window as a DMA-BUF over the socket it handed the worker.
-//! See docs/client/video.md.
+//! sent to the window as a DMA-BUF over the socket it handed the worker,
+//! or, for a stream a call receives itself (Matrix's on the Rust engine),
+//! over a socket pair the stream's frames keep the other end of. See
+//! docs/client/video.md.
 
 use super::types::GpuTarget;
 
@@ -24,7 +26,7 @@ const CODECS: [(Codec, VideoCodec); 4] = [
     (Codec::Vp9, VideoCodec::Vp9),
 ];
 
-pub(super) struct GpuWatch {
+pub struct GpuWatch {
     node: RenderNode,
     capabilities: Capabilities,
     /// The `(fourcc, modifier)` pairs the window imports.
@@ -40,6 +42,20 @@ impl GpuWatch {
     pub(super) fn open(target: &GpuTarget) -> Option<Self> {
         let node = RenderNode::at(&target.node);
         Self::sending(node, &target.importable, FrameSender::from_env()?)
+    }
+
+    /// Decodes in this process on the GPU the window draws on, sending
+    /// pictures to `frames`, if the window draws on a GPU that decodes one
+    /// of the codecs above.
+    pub fn for_window(frames: &icebreak_model::frames::Frames) -> Option<Self> {
+        let display = icebreak_media_hw::display::get().filter(|display| display.gpu)?;
+        let node = RenderNode::at(display.render_node.as_ref()?);
+        let (receiver, ours) = icebreak_media_hw::linux::channel::pair()
+            .inspect_err(|error| tracing::warn!(error = format!("{error:#}"), "no GPU pictures"))
+            .ok()?;
+        let watch = Self::sending(node, &display.formats, FrameSender::new(ours))?;
+        frames.set_gpu(receiver);
+        Some(watch)
     }
 
     /// As [`Self::open`], sending pictures with `sender`.
@@ -69,22 +85,22 @@ impl GpuWatch {
     }
 
     /// Whether this GPU decodes `codec`.
-    pub(super) fn takes(&self, codec: Codec) -> bool {
+    pub fn takes(&self, codec: Codec) -> bool {
         hardware(codec).is_some_and(|codec| self.capabilities.has(codec, Direction::Decode))
     }
 
-    pub(super) fn engine(&self) -> &str {
+    pub fn engine(&self) -> &str {
         self.decoder.as_ref().map_or("", |decoder| decoder.engine())
     }
 
     /// Whether the window has left its pictures untaken for a while.
-    pub(super) fn unseen(&self) -> bool {
+    pub fn unseen(&self) -> bool {
         self.sender.unseen()
     }
 
     /// Decodes `data`, and sends its picture to the window if `show`. The
     /// picture's size, if the frame made one.
-    pub(super) fn decode(
+    pub fn decode(
         &mut self,
         codec: Codec,
         data: &[u8],

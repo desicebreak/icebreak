@@ -144,7 +144,7 @@ const DELAY: usize = 312;
 
 /// The sentence, at full scale.
 fn speech() -> Vec<f32> {
-    include_bytes!("../../../../testing/fixtures/speech/speech-near.s16")
+    include_bytes!("../../../testing/fixtures/speech/speech-near.s16")
         .as_chunks::<2>()
         .0
         .iter()

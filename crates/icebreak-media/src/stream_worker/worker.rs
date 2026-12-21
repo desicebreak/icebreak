@@ -11,6 +11,11 @@ pub fn set_hide_cursor(hide: bool) {
     HIDE_CURSOR.store(hide, Ordering::Relaxed);
 }
 
+/// Whether shares leave the pointer out, as Settings chose.
+pub fn hides_cursor() -> bool {
+    HIDE_CURSOR.load(Ordering::Relaxed)
+}
+
 pub fn set_enhanced_preview(on: bool) {
     ENHANCED_PREVIEW.store(on, Ordering::Relaxed);
 }

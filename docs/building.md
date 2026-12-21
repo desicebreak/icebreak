@@ -397,6 +397,23 @@ Discord. Screenshots go to `.local/ui-session/shots/`, and `scripts/ui-session
 --help` lists every option and command. `start --tray` adds a stand-in tray on
 the session's bus; see [the tray](tray.md#testing).
 
+`start --matrix` builds with Matrix and signs in to the local stack
+(`scripts/test-stack up`) as a disposable account, Alice, which Icebreak's
+`--voice-demo` makes with Bob, a Space ("Icebreak voice test") and its voice
+room Lounge; its calls run on the pure-Rust engine
+([its doc](matrix/rust-webrtc.md)), or with `--matrix libwebrtc` on
+libwebrtc. The accounts are made with no session
+bus, so their credentials go to a private file in the session's data folder,
+never to the desktop's keyring. A call on the engine, for example:
+
+```sh
+scripts/ui-session start --matrix
+scripts/ui-session do 'click 36 101' 'click 141 99' 'sleep 3' 'click 141 99' 'shot call'
+```
+
+Run it outside `nix develop`, whose temporary folder makes Weston's socket
+path too long.
+
 For demo footage, the session records its display at 60 frames a second:
 
 ```sh
@@ -451,16 +468,19 @@ Releases are the Discord-only build: `nix/package.nix` (`buildFeatures`) and
 `scripts/package-linux.py` (`FEATURES`) name its features, `desktop,discord`,
 rather than rely on the defaults. The Matrix tools, such as `--voice-demo`,
 `--call-experiment`, the session commands and `scripts/test-voice`, need
-`--features matrix`. Measure with the release's features.
+`--features matrix`; the call experiment's calls need `matrix-libwebrtc`. Measure with the release's features.
 
 A Discord-only build signs in by linking Discord by QR code, and connects with
 the account linked on the device from then on. Its voice needs no
 libwebrtc: Opus is ropus, echo cancellation and gain control are sonora, and
 devices are listed and opened by `audio_io` (cpal, libpulse, WASAPI). The
 build still links libwebrtc for `icebreak-media` (see [Media
-libraries](#media-libraries)) until the media work replaces it. Matrix's
-calls use libwebrtc whole, and a build with Matrix lists devices through
-LiveKit, as its calls choose them. A build without `desktop`, such as
+libraries](#media-libraries)) until the media work replaces it, and nothing
+else does: Matrix's calls run on a pure-Rust stack and open devices as
+Discord's do. Only `--features matrix-libwebrtc`, which puts them back on
+libwebrtc, builds the LiveKit SDK into `icebreak-matrix`, the vendored
+`matrix-rtc-livekit` and `icebreak-audio`, and lists devices through LiveKit,
+as those calls choose them. A build without `desktop`, such as
 `--no-default-features --features matrix,discord`, has no window: it runs only
 the commands that need none.
 

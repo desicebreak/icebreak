@@ -18,6 +18,9 @@ doctest = false
 default = ["discord"]
 # Matrix: sign-in, encrypted rooms and MatrixRTC voice, in `icebreak-matrix`.
 matrix = ["icebreak-app-state/matrix", "icebreak-media/matrix", "dep:icebreak-matrix"]
+# Matrix calls on libwebrtc instead of the pure-Rust WebRTC engine they run
+# on by default; going away, see docs/matrix/rust-webrtc.md.
+matrix-libwebrtc = ["matrix", "icebreak-matrix/matrix-libwebrtc"]
 # Discord through the account linked on this device; see docs/discord/README.md.
 discord = ["icebreak-app-account/discord", "icebreak-app-admin/discord", "icebreak-app-conversation/discord", "icebreak-app-expressions/discord", "icebreak-app-state/discord", "icebreak-audio/discord", "icebreak-media/discord", "icebreak-model/discord", "icebreak-protocol/discord", "dep:icebreak-discord-api", "dep:icebreak-discord-proto", "dep:icebreak-discord-text", "dep:icebreak-discord-voice", "dep:icebreak-discord-voice-net"]
 # Sample states other crates' tests start from, such as a Discord server

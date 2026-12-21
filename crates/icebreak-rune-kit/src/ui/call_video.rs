@@ -28,8 +28,9 @@ pub struct CallVideoUi {
     pub display_noted: bool,
 }
 
-/// A watched stream's newest picture: RGBA the CPU decoded, or the GPU's
-/// own, pushed to a surface Rune samples on the GPU.
+/// A watched stream's newest picture, or the shared screen's: RGBA the CPU
+/// decoded or read back, or the GPU's own, pushed to a surface Rune samples
+/// on the GPU.
 pub enum StreamPicture {
     Pixels(Pixels),
     Gpu(GpuStream),
