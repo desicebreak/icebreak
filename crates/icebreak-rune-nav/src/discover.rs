@@ -95,7 +95,7 @@ pub fn discover_view(w: &Window, discover: Option<&DiscoverState>) -> El {
             },
         ));
 
-    let mut cats = row().w_full().px(16.0).py(10.0).gap(6.0).wrap();
+    let mut cats = row().w_full().px(16.0).py(10.0).gap(6.0).flex_wrap();
     for &(id, label) in CATEGORIES {
         cats = cats.child(small_button(
             look,

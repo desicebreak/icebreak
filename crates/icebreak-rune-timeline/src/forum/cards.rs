@@ -168,7 +168,7 @@ pub(super) fn list_view(w: &Window, cards: &[Card]) -> El {
 
 /// The posts as a grid of cards as wide as they fit.
 pub(super) fn gallery(w: &Window, cards: &[Card]) -> El {
-    let mut grid = row().w_full().padding(16.0).gap(12.0).wrap();
+    let mut grid = row().w_full().padding(16.0).gap(12.0).flex_wrap();
     for card in cards {
         grid = grid.child(gallery_card(w, card));
     }

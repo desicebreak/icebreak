@@ -174,7 +174,7 @@ fn card_row(w: &Window, message: &ChatMessage, ci: usize, ri: usize, r: &CardRow
             r
         }
         CardRow::Buttons(buttons) => {
-            let mut r = row().w_full().gap(6.0).wrap();
+            let mut r = row().w_full().gap(6.0).flex_wrap();
             for (bi, btn) in buttons.iter().enumerate() {
                 r = r.child(card_button(
                     w,

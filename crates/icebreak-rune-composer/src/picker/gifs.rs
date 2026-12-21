@@ -89,7 +89,7 @@ pub fn view(w: &Window) -> (El, El) {
 
 fn home_view(look: &Look, state: &AppState) -> El {
     let gifs = &state.gifs;
-    let mut grid = row().w_full().gap(8.0).wrap();
+    let mut grid = row().w_full().gap(8.0).flex_wrap();
     grid = grid.child(category_card(
         look,
         "picker/gif/favorites",
@@ -138,7 +138,7 @@ fn results_view(look: &Look, state: &AppState) -> El {
     let gifs = &state.gifs;
     let mut content = col().w_full().gap(8.0);
     if !gifs.suggestions.is_empty() {
-        let mut chips = row().w_full().gap(6.0).wrap();
+        let mut chips = row().w_full().gap(6.0).flex_wrap();
         for (idx, term) in gifs.suggestions.iter().enumerate() {
             let term_owned = term.clone();
             chips = chips.child(small_button(
@@ -179,7 +179,7 @@ fn results_view(look: &Look, state: &AppState) -> El {
         }
         return content;
     }
-    let mut grid = row().w_full().gap(8.0).wrap();
+    let mut grid = row().w_full().gap(8.0).flex_wrap();
     for (idx, gif) in gifs.results.iter().enumerate() {
         let is_fav = state.is_favorite_gif(&gif.url);
         let pic = gif_pic(state, &gif.src);
@@ -204,7 +204,7 @@ fn favorites_view(look: &Look, state: &AppState) -> El {
         .color(look.muted)
         .wrap();
     }
-    let mut grid = row().w_full().gap(8.0).wrap();
+    let mut grid = row().w_full().gap(8.0).flex_wrap();
     for (idx, fav) in favs.into_iter().enumerate() {
         let pic = gif_pic(state, &fav.src);
         grid = grid.child(gif_tile(look, idx, &fav.url, true, pic));
