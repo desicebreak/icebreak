@@ -52,8 +52,8 @@ impl Popup {
     /// The control the popup opens above.
     pub fn anchor(self) -> &'static str {
         match self {
-            Popup::Input => "voice/input",
-            Popup::Output => "voice/output",
+            Popup::Input => "account/mic-options",
+            Popup::Output => "account/headphones-options",
             Popup::Share => "voice/share",
             Popup::Soundboard | Popup::SoundboardVolume => "voice/soundboard",
             Popup::MoreOptions => "stage/more",

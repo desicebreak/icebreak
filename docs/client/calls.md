@@ -147,16 +147,20 @@ The call's views and what they do are in `crates/icebreak-rune-calls/src/call/`.
   mutes and volumes per person. Both sliders run from 0% to 400% with
   100% in the middle. Drag a slider to hear changes and release
   to save, or select it with Up or Down and adjust with Left or Right.
-- The dock (`dock.rs`) at the sidebar's foot: the connection's state
-  and the call's time, the channel line (underlined under the pointer)
-  that shows the call, and leave; with Voice & video's switch on
+- The dock (`dock.rs`) at the sidebar's foot, drawn with Icebreak's icons
+  as the iced dock was: the signal (its bars by the link's quality, a
+  speaker until the call measures it), the connection's state and the
+  call's time, the channel line (underlined under the pointer) that shows
+  the call, then in Discord calls noise suppression's noise bars (red while
+  off; it turns back on the kind last used) and leave's phone; with Voice & video's switch on
   (`dock_people`, off by default), who else is in the call, up to eight rows
   then "and N more", each a click from their card and a right click from
   their voice menu (Icebreak's own list, not Discord's; see
-  `docs/discord/voice.md`); while sharing its state with a stop; in Discord
-  calls noise suppression's toggle, which turns back on the kind last used,
-  then the soundboard, camera and Go Live buttons, wrapping onto a second
-  line rather than running past the sidebar; an error with Dismiss. In a
+  `docs/discord/voice.md`); while sharing its state with a stop; one line
+  of equal icon buttons, the soundboard, camera, Go Live and streamer mode
+  (an eye, lit while it's on), each saying what it does as its tip; an
+  error with Dismiss. Mute and deafen, with their device menus, are the
+  account card's (`docs/client/navigation.md`). In a
   narrow sidebar the connection's status ends in an ellipsis so the full
   call time stays visible.
 - More Options (…) switches between Grid View and a large tile, opens
@@ -221,8 +225,8 @@ with Escape, the person menu and the share-side list first), `sync` (the
 dock's clock, the incoming ring and its pulse, the share listing and its
 previews, the connection card's stats, the input meter) and `overlays`.
 
-- `dock.rs` is the call's line over the account's card: status, room, the
-  input/output/soundboard/camera/share controls and, with `dock_people` on,
+- `dock.rs` is the call's line over the account's card: signal, status,
+  room, noise and leave, the soundboard/camera/share/streamer mode icons and, with `dock_people` on,
   the people (eight, then "and N more"). `stage_view.rs` is a voice
   channel's Join or its stage; `tile_view.rs` the tiles, `stage_controls.rs`
   the controls under them, and `stage_layout.rs` places tiles without a

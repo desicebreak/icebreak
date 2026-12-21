@@ -156,7 +156,9 @@ voice in a call (without a Discord presence, in the preview or a Matrix
 build, a dot instead: the accent in the preview, green online, grey
 offline), the name and status (the username under the
 pointer), and
-the mic, headphones and Settings. As Discord's, the buttons keep their
+the mic, headphones and Settings, drawn as Icebreak's icons (a crossed
+mic or headphones while muted or deafened, a chevron for each caret, a
+cog). As Discord's, the buttons keep their
 carets at every width and the name and status are cut with "…" to what
 they leave. When Discord is connected and no activity or custom status
 takes the line, it shows the chosen presence, including Invisible.
@@ -168,7 +170,8 @@ opens it directly when an image is available. The mic and headphones mute and
 deafen in a call, greyed while it joins or leaves; out of
 one they set whether the next call starts unmuted or deafened. The carets
 beside the mic and headphones, or a right click on either, open the input
-and output menus, and a muted
+and output menus (in a call the call's, with the mic's level and the
+output's volume), and a muted
 or deafened one sits on a dark ground with a faint seam before its caret. Settings
 open on the section they last showed, My
 Account at first. While

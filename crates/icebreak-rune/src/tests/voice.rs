@@ -42,10 +42,11 @@ fn voice_channel_joins_mutes_deafens_toggles_chat_and_disconnects() {
     assert!(runtime.find("voice/dock").is_some(), "voice dock shows");
 
     let initially_muted = runtime.state.client.state().voice.muted;
-    press(&mut runtime, "voice/mute");
+    // Mute and deafen are the account card's, as in the iced window.
+    press(&mut runtime, "account/mic");
     assert_eq!(runtime.state.client.state().voice.muted, !initially_muted);
 
-    press(&mut runtime, "voice/deafen");
+    press(&mut runtime, "account/headphones");
     assert!(runtime.state.client.state().voice.deafened);
 
     // Toggle voice text chat on and back to voice stage.
@@ -224,10 +225,8 @@ fn the_dock_keeps_its_buttons_inside_it_in_a_discord_call() {
         "voice/status",
         "voice/leave",
         "voice/noise",
-        "voice/mute",
-        "voice/deafen",
-        "voice/output",
         "voice/camera",
+        "voice/streamer",
     ] {
         let at = rect(key);
         assert!(inside(at), "{key} {at:?} runs out of the dock {dock:?}");
@@ -237,4 +236,24 @@ fn the_dock_keeps_its_buttons_inside_it_in_a_discord_call() {
         status[2] >= 60.0,
         "the status has room to say what the call is doing: {status:?}"
     );
+    // The dock's icon buttons share their line equally.
+    let (camera, streamer) = (rect("voice/camera"), rect("voice/streamer"));
+    assert!(
+        (camera[2] - streamer[2]).abs() < 1.0 && camera[1] == streamer[1],
+        "the dock's buttons are one line of equal ones: {camera:?} {streamer:?}"
+    );
+    // Mute, deafen and their menus are on the account's card, under the dock.
+    let card = rect("sidebar/account");
+    for key in [
+        "account/mic",
+        "account/mic-options",
+        "account/headphones",
+        "account/headphones-options",
+    ] {
+        let at = rect(key);
+        assert!(
+            at[1] >= card[1] && at[1] + at[3] <= card[1] + card[3] + 0.5,
+            "{key} {at:?} is on the account card {card:?}"
+        );
+    }
 }

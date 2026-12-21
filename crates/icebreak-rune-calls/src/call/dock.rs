@@ -1,25 +1,27 @@
-//! The call's dock above the account's card: what the connection is doing
-//! and for how long, its channel's line (which opens the call), and
+//! The call's dock above the account's card, drawn with Icebreak's icons as
+//! the iced dock was: the signal, what the connection is doing and for how
+//! long, its channel's line (which opens the call), noise suppression and
 //! leaving; who's in the call, with their marks, when Settings turn the list
-//! on; while sharing, that it's live; noise suppression and the soundboard,
-//! camera and share buttons, which wrap in a narrow sidebar; and what went
-//! wrong, with a way to dismiss it.
+//! on; while sharing, that it's live; a line of soundboard, camera, share
+//! and streamer mode buttons; and what went wrong, with a way to dismiss it.
+//! Mute and deafen are the account card's.
 
 use icebreak_model::voice::{Participant, SharePhase, Sharing};
 use std::time::{Duration, Instant};
 
 use icebreak_app_state::Action;
-use icebreak_model::voice::{CameraPhase, Command, Phase};
+use icebreak_model::voice::{CameraPhase, Command, Phase, Quality};
 use icebreak_text::i18n::{self, tr};
-use rune::{El, PointerPress, col, row, text};
+use rune::{Color, El, Icon, PointerPress, col, el, row, text};
 
 use super::{
-    control,
+    Press,
     popups::{Popup, device, open, person},
     pressing, ready,
 };
 use icebreak_rune_kit::{
-    look::{rgb, type_},
+    icons,
+    look::{Look, rgb, type_},
     widgets::{Kind, avatar, line, small_button},
     window::Window,
 };
@@ -99,9 +101,26 @@ pub fn view(w: &Window) -> Option<El> {
                 .color(look.muted),
         );
     }
-    // The status, as the signal, opens the connection's details.
+    // The status, as the signal before it, opens the connection's details.
     let measured = super::details::measured(w);
-    let mut status = col().key("voice/status").grow(1.0).min_w(0.0).child(head);
+    let lead = if measured {
+        let (icon, ink) = signal(look, voice.link_quality);
+        icons::draw(icon, 24.0, ink)
+    } else {
+        icons::draw(&icons::VOLUME, 24.0, tone)
+    };
+    let mut words = col().grow(1.0).min_w(0.0).child(head);
+    if active {
+        words = words.child(detail_line(w));
+    }
+    let mut status = row()
+        .key("voice/status")
+        .grow(1.0)
+        .min_w(0.0)
+        .gap(8.0)
+        .items_center()
+        .child(el().size(28.0, 28.0).center().child(lead))
+        .child(words);
     if measured {
         status = status
             .role("button")
@@ -109,21 +128,41 @@ pub fn view(w: &Window) -> Option<El> {
             .focusable(true)
             .on_press(|w: &mut Window| open(w, Popup::Link));
     }
-    if active {
-        status = status.child(detail_line(w));
+    // The status, then noise suppression and Leave voice as icons, as the
+    // iced dock had them.
+    let mut top = row().w_full().gap(2.0).items_center().child(status);
+    if active && discord(w) {
+        let on = w.prefs.voice.noise_suppression != icebreak_audio::noise::Suppressor::Off;
+        // Off shows red, so it isn't forgotten.
+        top = top.child(icons::ghost_button(
+            look,
+            "voice/noise",
+            if on {
+                &icons::NOISE_BARS
+            } else {
+                &icons::NOISE_BARS_OFF
+            },
+            if on {
+                tr("Turn off noise suppression")
+            } else {
+                tr("Turn on noise suppression")
+            },
+            (32.0, 20.0),
+            if on { look.secondary } else { look.danger },
+            Some(device::toggle_noise),
+        ));
     }
-    // The status keeps the room beside Leave voice; the noise switch, which
-    // took it all in the sidebar's width, is with the other buttons.
-    let mut top = row().w_full().gap(6.0).items_center().child(status);
     if active {
-        top = top.child(control(
+        let leave = (voice.phase != Phase::Leaving)
+            .then_some(|w: &mut Window| w.dispatch(Action::Voice(Command::Leave)));
+        top = top.child(icons::ghost_button(
             look,
             "voice/leave",
+            &icons::PHONE_OFF,
             tr("Leave voice"),
-            false,
-            (voice.phase != Phase::Leaving)
-                .then(|| pressing(|w| w.dispatch(Action::Voice(Command::Leave))))
-                .flatten(),
+            (32.0, 20.0),
+            look.secondary,
+            leave,
         ));
     }
     let mut dock = col()
@@ -144,7 +183,9 @@ pub fn view(w: &Window) -> Option<El> {
         dock = dock.child(people);
     }
     if active {
-        dock = dock.child(devices_row(w, ok)).child(buttons(w, ok));
+        if let Some(buttons) = buttons(w, ok) {
+            dock = dock.child(buttons);
+        }
     }
     if let Some(extra) = icebreak_rune_plugins_ui::plugin_voice_panel(w) {
         dock = dock.child(extra);
@@ -246,12 +287,14 @@ fn sharing_line(w: &Window, sharing: &Sharing) -> El {
                 )
                 .child(text(words).font(type_::SMALL).color(look.muted).truncate()),
         )
-        .child(control(
+        .child(icons::ghost_button(
             look,
             "voice/stop-sharing",
+            &icons::SCREEN_SHARE_OFF,
             tr("Stop sharing"),
-            false,
-            pressing(|w| w.dispatch(Action::Voice(Command::StopLive))),
+            (32.0, 20.0),
+            look.secondary,
+            Some(|w: &mut Window| w.dispatch(Action::Voice(Command::StopLive))),
         ))
 }
 
@@ -314,18 +357,23 @@ fn person_row(w: &Window, person: &Participant) -> El {
                 .min_w(0.0)
                 .truncate(),
         );
-    let mark = |glyph: &str, server: bool| {
-        text(glyph)
-            .font(type_::SMALL)
-            .color(if server { look.danger } else { look.muted })
+    // The mic and headphone marks, red when a server set them.
+    let mark = |icon: &'static Icon, label: &str, server: bool| {
+        icons::draw(icon, 16.0, if server { look.danger } else { look.muted })
+            .label(label)
+            .help(label)
     };
     if person.speaking_blocked {
-        line = line.child(mark(tr("Speaking restricted"), true));
+        line = line.child(mark(&icons::MIC_OFF, tr("Speaking restricted"), true));
     } else if person.muted || person.deafened {
-        line = line.child(mark(tr("Muted"), person.server_muted));
+        line = line.child(mark(&icons::MIC_OFF, tr("Muted"), person.server_muted));
     }
     if person.deafened {
-        line = line.child(mark(tr("Deafened"), person.server_deafened));
+        line = line.child(mark(
+            &icons::HEADPHONE_OFF,
+            tr("Deafened"),
+            person.server_deafened,
+        ));
     }
     let (user, menu_user) = (person.person.clone(), person.id.clone());
     line.key(format!("dock/person/{}", person.id))
@@ -345,87 +393,41 @@ fn person_row(w: &Window, person: &Participant) -> El {
         })
 }
 
-/// Mute and deafen, each with its device menu; right-clicking deafen opens
-/// the output menu, as Discord's does.
-fn devices_row(w: &Window, ok: bool) -> El {
-    let look = &w.look;
-    let voice = &w.client.state().voice;
-    let (muted, deafened) = (voice.muted, voice.deafened);
-    let when = |f: fn(&mut Window)| ok.then(|| pressing(f)).flatten();
-    row()
-        .w_full()
-        .gap(4.0)
-        .child(
-            control(
-                look,
-                "voice/mute",
-                if muted { tr("Unmute") } else { tr("Mute") },
-                muted,
-                pressing(move |w| w.dispatch(Action::Voice(Command::Mute(!muted)))),
-            )
-            .grow(1.0),
-        )
-        .child(control(
-            look,
-            "voice/input",
-            tr("Input"),
-            w.areas.calls.popup == Some(Popup::Input),
-            when(|w| open(w, Popup::Input)),
-        ))
-        .child(
-            control(
-                look,
-                "voice/deafen",
-                if deafened {
-                    tr("Undeafen")
-                } else {
-                    tr("Deafen")
-                },
-                deafened,
-                pressing(move |w| w.dispatch(Action::Voice(Command::Deafen(!deafened)))),
-            )
-            .grow(1.0)
-            .on_secondary_press(|w: &mut Window, _, _| open(w, Popup::Output)),
-        )
-        .child(control(
-            look,
-            "voice/output",
-            tr("Output"),
-            w.areas.calls.popup == Some(Popup::Output),
-            when(|w| open(w, Popup::Output)),
-        ))
+/// Whether the call is a Discord one, where noise suppression is Icebreak's.
+fn discord(w: &Window) -> bool {
+    w.client.state().voice.room.as_deref().is_some_and(|room| {
+        icebreak_model::network::Network::of(room) == icebreak_model::network::Network::Discord
+    })
 }
 
-/// The noise switch and the soundboard, camera and share buttons. They wrap
-/// onto a second line rather than run past the sidebar's edge.
-fn buttons(w: &Window, ok: bool) -> El {
+/// The signal's bars and colour by the link's quality: grey while unknown.
+fn signal(look: &Look, quality: Quality) -> (&'static Icon, Color) {
+    match quality {
+        Quality::Bad => (&icons::SIGNAL_LOW, look.danger),
+        Quality::Average => (&icons::SIGNAL_MEDIUM, look.accent),
+        Quality::Fine => (&icons::SIGNAL_HIGH, rgb(0x43b581)),
+        Quality::Unknown => (&icons::SIGNAL_HIGH, look.muted),
+    }
+}
+
+/// The soundboard, camera, share and streamer mode buttons, one equal-width
+/// icon each on a line, as the iced dock had them; mute and deafen are the
+/// account card's.
+fn buttons(w: &Window, ok: bool) -> Option<El> {
     let look = &w.look;
     let voice = &w.client.state().voice;
     let can_share = super::can_share(w);
     let sharing = voice.sharing.is_some();
-    let mut buttons = row().key("voice/buttons").w_full().gap(4.0).flex_wrap();
-    let discord = voice.room.as_deref().is_some_and(|room| {
-        icebreak_model::network::Network::of(room) == icebreak_model::network::Network::Discord
-    });
-    if discord {
-        let on = w.prefs.voice.noise_suppression != icebreak_audio::noise::Suppressor::Off;
-        buttons = buttons.child(control(
-            look,
-            "voice/noise",
-            if on {
-                tr("Turn off noise suppression")
-            } else {
-                tr("Turn on noise suppression")
-            },
-            !on,
-            pressing(device::toggle_noise),
-        ));
+    if !(voice.can_film || can_share || sharing || voice.soundboard.is_some()) {
+        return None;
     }
+    let mut buttons = row().key("voice/buttons").w_full().gap(8.0);
     if voice.soundboard.is_some() {
         buttons = buttons.child(
-            control(
+            dock_button(
                 look,
                 "voice/soundboard",
+                &icons::SOUNDBOARD,
                 tr("Open Soundboard"),
                 w.areas.calls.popup == Some(Popup::Soundboard),
                 ok.then(|| pressing(|w| open(w, Popup::Soundboard)))
@@ -443,9 +445,10 @@ fn buttons(w: &Window, ok: bool) -> El {
         } else {
             tr("Turn on camera")
         };
-        buttons = buttons.child(control(
+        buttons = buttons.child(dock_button(
             look,
             "voice/camera",
+            if on { &icons::VIDEO } else { &icons::VIDEO_OFF },
             label,
             on,
             ok.then(|| {
@@ -464,13 +467,74 @@ fn buttons(w: &Window, ok: bool) -> El {
         } else {
             tr("Share your screen")
         };
-        buttons = buttons.child(control(
+        buttons = buttons.child(dock_button(
             look,
             "voice/share",
+            &icons::SCREEN_SHARE,
             label,
             sharing,
             ok.then(|| pressing(|w| open(w, Popup::Share))).flatten(),
         ));
     }
-    buttons
+    // Streamer mode by hand, beside the share that may turn it on by itself;
+    // lit while it's on.
+    let private = w.prefs.streamer.on;
+    Some(buttons.child(dock_button(
+        look,
+        "voice/streamer",
+        if private { &icons::EYE_OFF } else { &icons::EYE },
+        if private {
+            tr("Turn off streamer mode")
+        } else {
+            tr("Turn on streamer mode")
+        },
+        private,
+        pressing(|w| {
+            let on = !w.prefs.streamer.on;
+            w.prefs.set_streamer_on(on);
+        }),
+    )))
+}
+
+/// One of the dock's row of icon buttons: an equal share of the line, 32
+/// points tall, lit while `on`, greyed without `press`; `label` is its tip
+/// and what a screen reader says.
+fn dock_button(
+    look: &Look,
+    key: &str,
+    icon: &'static Icon,
+    label: &str,
+    on: bool,
+    press: Press,
+) -> El {
+    let ground = if on {
+        look.accent.alpha(0.25)
+    } else {
+        look.raised
+    };
+    let enabled = press.is_some();
+    let ink = match (enabled, on) {
+        (false, _) => look.faint,
+        (true, true) => look.text,
+        (true, false) => look.secondary,
+    };
+    let mut button = row()
+        .key(key.to_owned())
+        .role("button")
+        .label(label)
+        .help(label)
+        .focusable(enabled)
+        .grow(1.0)
+        .min_w(0.0)
+        .h(32.0)
+        .center()
+        .radius(8.0)
+        .fill(ground)
+        .child(icons::draw(icon, 20.0, ink));
+    if let Some(press) = press {
+        button = button
+            .hover(ground.mix(look.text, 0.08))
+            .on_press(move |w: &mut Window| press(w));
+    }
+    button
 }

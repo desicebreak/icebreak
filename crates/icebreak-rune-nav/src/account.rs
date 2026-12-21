@@ -1,7 +1,9 @@
 //! Account footer bar at the bottom of the channel sidebar: the avatar with
-//! its presence, the name and what the account is up to, then the mic, the
-//! headphones, Reconnect while offline and Settings. Its popover is
-//! `status`, and the device menus the carets open are `device_menu`.
+//! its presence, the name and what the account is up to, then the mic and the
+//! headphones (which mute and deafen the call, as the iced card did), each
+//! with its caret, Reconnect while offline and Settings, all drawn as
+//! Icebreak's icons. Its popover is `status`; the carets open the call's
+//! device menus in a call and `device_menu` out of one.
 
 use icebreak_app_state::Action;
 use icebreak_model::voice::{Command, Phase};
@@ -13,7 +15,9 @@ use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 use icebreak_rune_settings::settings::WindowSettings;
 use icebreak_text::i18n::tr;
-use rune::{El, col, el, row, text};
+use icebreak_rune_calls::call::popups::{self, Popup};
+use icebreak_rune_kit::icons;
+use rune::{El, Icon, col, el, row, text};
 
 use icebreak_rune_kit::widgets::avatar;
 use icebreak_rune_kit::{look::type_, window::Window};
@@ -61,47 +65,47 @@ fn words(w: &Window) -> String {
     }
 }
 
-/// A round button of the footer: a glyph, its label, and what it does.
+/// A button of the footer, as the iced card's: an icon, its label (the tip
+/// and what a screen reader says), and what it does; red while `danger`.
 fn tool(
     w: &Window,
     key: &str,
     label: &str,
-    glyph: &str,
+    (icon, glyph): (&'static Icon, f32),
     danger: bool,
     press: impl Fn(&mut Window) + 'static,
 ) -> El {
     let look = &w.look;
-    row()
-        .key(key.to_owned())
-        .role("button")
-        .label(label)
-        .focusable(true)
-        .size(30.0, 32.0)
-        .center()
-        .radius(6.0)
-        .hover(look.hover)
-        .on_press(press)
-        .child(text(glyph.to_owned()).font(type_::TITLE).color(if danger {
-            look.danger
-        } else {
-            look.secondary
-        }))
+    let ink = if danger { look.danger } else { look.text };
+    icons::ghost_button(look, key, icon, label, (32.0, glyph), ink, Some(press))
 }
 
-/// The caret of a device's menu, which opens above it.
+/// The caret of a device's menu, which opens above it: in a call the call's
+/// device menu, with the mic's level and the output's volume, and otherwise
+/// the list of devices.
 fn caret(w: &Window, key: &str, label: &str, input: bool) -> El {
     let look = &w.look;
     row()
         .key(key.to_owned())
         .role("button")
         .label(label)
+        .help(label)
         .focusable(true)
         .size(16.0, 32.0)
         .center()
         .radius(4.0)
         .hover(look.hover)
-        .on_press(move |w: &mut Window| w.toggle_device_menu(input))
-        .child(text("⌄").font(type_::SMALL).color(look.muted))
+        .on_press(move |w: &mut Window| device_menu(w, input))
+        .child(icons::draw(&icons::CHEVRON_DOWN, 14.0, look.muted))
+}
+
+/// The input (or output) menu opens, or closes when it's open.
+fn device_menu(w: &mut Window, input: bool) {
+    if w.client.state().voice.active() {
+        popups::open(w, if input { Popup::Input } else { Popup::Output });
+    } else {
+        w.toggle_device_menu(input);
+    }
 }
 
 /// Out of a call, the toggles mute or deafen the next one, or stop doing
@@ -135,10 +139,10 @@ fn devices(w: &Window) -> El {
     let deafened = if in_call { voice.deafened } else { join.1 };
     let toggles = !in_call || ready;
     let (mic, mic_label) = if blocked {
-        ("🎙", tr("Speaking is restricted in this channel"))
+        (&icons::MIC_OFF, tr("Speaking is restricted in this channel"))
     } else if muted {
         (
-            "🔇",
+            &icons::MIC_OFF,
             if in_call {
                 tr("Unmute")
             } else {
@@ -147,7 +151,7 @@ fn devices(w: &Window) -> El {
         )
     } else {
         (
-            "🎙",
+            &icons::MIC,
             if in_call {
                 tr("Mute")
             } else {
@@ -157,7 +161,7 @@ fn devices(w: &Window) -> El {
     };
     let (ear, ear_label) = if deafened {
         (
-            "🔇",
+            &icons::HEADPHONE_OFF,
             if in_call {
                 tr("Undeafen")
             } else {
@@ -166,7 +170,7 @@ fn devices(w: &Window) -> El {
         )
     } else {
         (
-            "🎧",
+            &icons::HEADPHONES,
             if in_call {
                 tr("Deafen")
             } else {
@@ -179,7 +183,7 @@ fn devices(w: &Window) -> El {
     row()
         .gap(2.0)
         .items_center()
-        .child(tool(w, "account/mic", mic_label, mic, muted, move |w| {
+        .child(tool(w, "account/mic", mic_label, (mic, 20.0), muted, move |w| {
             if blocked || !toggles {
                 return;
             }
@@ -188,13 +192,14 @@ fn devices(w: &Window) -> El {
             } else {
                 toggle_on_join(w, false);
             }
-        }))
+        })
+        .on_secondary_press(|w: &mut Window, _, _| device_menu(w, true)))
         .child(caret(w, "account/mic-options", tr("Input options"), true))
         .child(tool(
             w,
             "account/headphones",
             ear_label,
-            ear,
+            (ear, 20.0),
             deafened,
             move |w| {
                 if !toggles {
@@ -206,7 +211,8 @@ fn devices(w: &Window) -> El {
                     toggle_on_join(w, true);
                 }
             },
-        ))
+        )
+        .on_secondary_press(|w: &mut Window, _, _| device_menu(w, false)))
         .child(caret(
             w,
             "account/headphones-options",
@@ -272,7 +278,7 @@ pub fn bar(w: &Window) -> El {
             w,
             "account/reconnect",
             tr("Reconnect"),
-            "⟳",
+            (&icons::REFRESH, 20.0),
             false,
             move |w| {
                 if !busy {
@@ -285,7 +291,7 @@ pub fn bar(w: &Window) -> El {
         w,
         "account/settings",
         tr("Settings"),
-        "⚙",
+        (&icons::SETTINGS, 20.0),
         false,
         |w| w.toggle_settings(),
     ));

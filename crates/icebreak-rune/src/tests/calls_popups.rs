@@ -40,16 +40,16 @@ fn escape(runtime: &mut Runtime<Window>) {
 #[test]
 fn the_input_menu_opens_lists_devices_and_closes_on_escape() {
     let mut runtime = in_call();
-    press(&mut runtime, "voice/input");
+    press(&mut runtime, "account/mic-options");
     assert!(runtime.find("call/popup").is_some(), "the menu opens");
     assert!(runtime.find("call/input-level").is_some());
     press(&mut runtime, "call/device-list");
     assert!(runtime.state.areas.calls.listing);
     escape(&mut runtime);
     assert!(runtime.find("call/popup").is_none(), "Escape closes it");
-    press(&mut runtime, "voice/output");
+    press(&mut runtime, "account/headphones-options");
     assert!(runtime.find("call/output-volume").is_some());
-    press(&mut runtime, "voice/output");
+    press(&mut runtime, "account/headphones-options");
     assert!(
         runtime.find("call/popup").is_none(),
         "a second click closes"
