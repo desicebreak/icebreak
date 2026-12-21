@@ -169,9 +169,9 @@ pub fn tile(
                 .find(|p| p.local)
                 .map(|p| p.id.clone());
             let content = match &w.call_video.share_frame {
-                Some(pixels) => {
+                Some(picture) => {
                     zooms = true;
-                    let framed = frame(pixels);
+                    let framed = stream_frame(picture);
                     if live && !w.around.focused {
                         el().size(width, height).child(framed).child(
                             col()
@@ -196,6 +196,7 @@ pub fn tile(
                 }
                 None => note(super::share_status(voice).to_owned()),
             };
+            let content = super::popout::watch_own(w, content);
             (
                 content,
                 rgb(0x000000),

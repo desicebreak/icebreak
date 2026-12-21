@@ -6,12 +6,16 @@ use icebreak_model::voice::Command;
 use std::any::Any;
 
 use icebreak_app_state::Action;
+use icebreak_model::frames::Frames;
 use icebreak_model::picture::{self, Feed, FrameBuffer};
 use rune::Pixels;
 
 #[cfg(target_os = "linux")]
 use icebreak_rune_kit::ui::call_video::GpuStream;
-use icebreak_rune_kit::{ui::call_video::StreamPicture, window::Window};
+use icebreak_rune_kit::{
+    ui::{call::Focus, call_video::StreamPicture},
+    window::Window,
+};
 
 struct Frame {
     size: (u32, u32),
@@ -119,14 +123,15 @@ impl WindowCallVideo for Window {
         }
 
         if let Some(sharing) = &voice.sharing {
+            // The worker makes the preview only while it shows: drawn and on
+            // screen in a window with the focus, or popped out, which shows
+            // whichever window has it.
+            let popped = self.areas.calls.popped.contains(&Focus::OwnScreen);
+            let seen = self.call_video.own_drawn.get() && self.call_video.own_visible;
+            let shown = popped || (seen && self.around.focused);
+            sharing.frames.set_preview_paused(!shown);
             sharing.frames.want(640, 360);
-            if let Some(pixels) = sharing
-                .frames
-                .take(|w, h, rgba| Pixels::from_rgba(w, h, rgba.to_vec()))
-            {
-                self.call_video.share_frame = Some(pixels);
-                changed = true;
-            }
+            changed |= take_stream(&sharing.frames, &mut self.call_video.share_frame);
         } else if self.call_video.share_frame.take().is_some() {
             changed = true;
         }
@@ -138,32 +143,39 @@ impl WindowCallVideo for Window {
         for stream in &voice.watching {
             if let Some(frames) = &stream.frames {
                 frames.want(640, 360);
-                #[cfg(target_os = "linux")]
-                if let Some(frame) = frames.take_gpu() {
-                    let picture = self
-                        .call_video
-                        .watching_frames
-                        .entry(stream.user.clone())
-                        .or_insert_with(|| StreamPicture::Gpu(GpuStream::default()));
-                    if !matches!(picture, StreamPicture::Gpu(_)) {
-                        *picture = StreamPicture::Gpu(GpuStream::default());
-                    }
-                    if let StreamPicture::Gpu(gpu) = picture {
-                        changed |= crate::gpu_pictures::show(frame, gpu);
-                    }
-                }
-                if let Some(pixels) =
-                    frames.take(|w, h, rgba| Pixels::from_rgba(w, h, rgba.to_vec()))
-                {
-                    self.call_video
-                        .watching_frames
-                        .insert(stream.user.clone(), StreamPicture::Pixels(pixels));
-                    changed = true;
+                let watching = &mut self.call_video.watching_frames;
+                let (key, mut picture) = match watching.remove_entry(&stream.user) {
+                    Some((key, picture)) => (Some(key), Some(picture)),
+                    None => (None, None),
+                };
+                changed |= take_stream(frames, &mut picture);
+                if let Some(picture) = picture {
+                    watching.insert(key.unwrap_or_else(|| stream.user.clone()), picture);
                 }
             }
         }
         changed
     }
+}
+
+/// Takes a stream's newest picture into `picture`: a buffer the GPU made,
+/// shown on the same surface as the last, or RGBA. True when one came.
+fn take_stream(frames: &Frames, picture: &mut Option<StreamPicture>) -> bool {
+    let mut changed = false;
+    #[cfg(target_os = "linux")]
+    if let Some(frame) = frames.take_gpu() {
+        if !matches!(picture, Some(StreamPicture::Gpu(_))) {
+            *picture = Some(StreamPicture::Gpu(GpuStream::default()));
+        }
+        if let Some(StreamPicture::Gpu(gpu)) = picture {
+            changed |= crate::gpu_pictures::show(frame, gpu);
+        }
+    }
+    if let Some(pixels) = frames.take(|w, h, rgba| Pixels::from_rgba(w, h, rgba.to_vec())) {
+        *picture = Some(StreamPicture::Pixels(pixels));
+        changed = true;
+    }
+    changed
 }
 
 /// Records what the window draws with, for the stream workers: with the

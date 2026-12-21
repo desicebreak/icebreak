@@ -237,15 +237,19 @@ trials 1080p30 at 3.5 or 5 Mbit/s for them. The worker converts captured
 frames to I420 with libyuv, scales them with libyuv's filtering scaler, and
 encodes those; the preview is the same picture scaled down to the size the
 window draws it, at most 720p and 30 fps, or up to the stream's size and frame
-rate with "Enhanced live preview quality" in Settings, Voice & Video. The window
-takes preview frames only while the preview is on screen, and once one has
-waited untaken for a quarter of a second the worker makes no more until it's
-taken, so a share hidden behind a game costs no preview. The window also
-pauses it at once when its tile leaves the view, and while the window isn't
-focused, as Discord's client does by default
-(`pauseSelfStreamPreviewWhenUnfocused`): the tile keeps its last picture under
-Discord's "Your stream is still running!" and "We’ve paused this preview to
-save your resources." Discord's thumbnails go on being made.
+rate with "Enhanced live preview quality" in Settings, Voice & Video. The worker
+starts with the preview paused (`Frames::set_preview_paused`), and the window
+un-pauses it only while it shows: while its view draws the stream's picture,
+in its tile or in the corner (`CallVideoUi::own_drawn`), Rune reports that
+picture on screen (`on_visible`, `own_visible`), and the window has the
+focus; or while it's popped out. It pauses it again as soon as the picture
+leaves the view, and while the window isn't focused, as Discord's client does
+by default (`pauseSelfStreamPreviewWhenUnfocused`). Once a frame has waited
+untaken for a quarter of a second the worker also makes no more until it's
+taken. A window that draws on the GPU takes the share's own buffers, as it
+does a watched stream's (`take_stream`). Paused, the tile keeps its last
+picture under Discord's "Your stream is still running!" and "We’ve paused
+this preview to save your resources." Discord's thumbnails go on being made.
 
 Under the cap, the bitrate follows what the sender's uplink carries
 (`icebreak_discord_voice_net::congestion`). Sending more than it carries fills its

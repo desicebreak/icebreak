@@ -123,3 +123,78 @@ fn voice_settings_lists_cameras_preview_card_and_refresh_button() {
     assert!(rt.find("settings/refresh-devices").is_some());
     press(&mut rt, "settings/camera/cam-1");
 }
+
+/// The stream worker makes this account's preview only while the window
+/// shows it: in its tile, in a window with the focus.
+#[test]
+fn the_own_streams_preview_runs_only_while_it_shows() {
+    use icebreak_model::{
+        frames::{Frames, Writer},
+        voice::{Resolution, SharePhase, Sharing},
+    };
+    let mut rt = preview();
+    let room = rt
+        .state
+        .client
+        .state()
+        .rooms
+        .iter()
+        .find(|r| r.voice)
+        .expect("a voice room")
+        .id
+        .clone();
+    rt.state.dispatch(Action::Open(room.clone()));
+    let frames = std::sync::Arc::new(Frames::create(64, 36).unwrap());
+    let worker = Writer::open(&frames.path().unwrap()).unwrap();
+    // As the worker starts it.
+    frames.set_preview_paused(true);
+    let voice = &mut rt.state.client.app.state.voice;
+    voice.phase = Phase::Connected;
+    voice.room = Some(room);
+    voice.sharing = Some(Sharing {
+        phase: SharePhase::Live,
+        resolution: Resolution::default(),
+        source_size: None,
+        source_title: None,
+        gpu_encoding_fallback: false,
+        frames,
+        viewers: vec![],
+    });
+    rt.state.around.focused = true;
+    rt.invalidate();
+    // Drawn, then told it's on screen, then the next pass reads both.
+    for _ in 0..4 {
+        rt.frame(1.0 / 60.0);
+    }
+    assert!(rt.find("voice/sharing").is_some(), "the own tile shows");
+    assert!(!worker.preview_paused(), "shown in a focused window");
+
+    rt.state.around.focused = false;
+    rt.invalidate();
+    rt.frame(1.0 / 60.0);
+    assert!(worker.preview_paused(), "the window lost the focus");
+
+    // In another conversation the corner shows it.
+    let text = rt
+        .state
+        .client
+        .state()
+        .rooms
+        .iter()
+        .find(|r| !r.voice)
+        .expect("a text room")
+        .id
+        .clone();
+    rt.state.dispatch(Action::Open(text));
+    rt.state.around.focused = true;
+    rt.invalidate();
+    for _ in 0..4 {
+        rt.frame(1.0 / 60.0);
+    }
+    assert!(rt.find("voice/sharing").is_none(), "the call is off screen");
+    assert!(
+        rt.find("voice/corner").is_some(),
+        "the corner shows the stream"
+    );
+    assert!(!worker.preview_paused(), "shown in the corner");
+}

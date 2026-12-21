@@ -12,7 +12,16 @@ pub struct CallVideoUi {
     /// Live camera frames keyed by participant ID.
     pub participant_frames: HashMap<String, Pixels>,
     /// Live preview frame of this account's shared screen.
-    pub share_frame: Option<Pixels>,
+    pub share_frame: Option<StreamPicture>,
+    /// Whether the last view drew this account's stream, in its tile or in
+    /// the corner: the view clears it as it starts and sets it as it draws
+    /// the picture. Together with [`Self::own_visible`], it says whether
+    /// the stream worker writes the preview at all.
+    pub own_drawn: std::cell::Cell<bool>,
+    /// Whether this account's stream's picture is on screen, as Rune last
+    /// reported it (`on_visible`). A picture taken out of the view doesn't
+    /// report leaving, which [`Self::own_drawn`] covers.
+    pub own_visible: bool,
     /// Live frames of watched remote streams keyed by participant ID.
     pub watching_frames: HashMap<String, StreamPicture>,
     /// The GPU the window draws on, once told to the stream workers.
