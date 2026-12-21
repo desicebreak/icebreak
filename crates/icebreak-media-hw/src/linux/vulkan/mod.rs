@@ -6,11 +6,14 @@
 //! NVIDIA's driver encodes H264, H265 and AV1 this way; Mesa's ANV offers
 //! H264 and H265 on Intel only when `ANV_DEBUG=video-encode` asks for them.
 
+mod av1;
+mod codec;
 mod context;
 mod convert;
 mod encoder;
 mod formats;
 mod h264;
+mod h265;
 mod import;
 mod instance;
 mod memory;

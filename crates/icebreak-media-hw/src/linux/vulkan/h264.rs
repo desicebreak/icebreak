@@ -12,46 +12,38 @@ use vulkanalia::{
     },
 };
 
-use super::context::Context;
+use super::{
+    codec::{Frame, Targets, info, slot},
+    context::Context,
+};
 
 /// `log2_max_frame_num_minus4`: frame numbers count to 256 and wrap.
 const FRAME_NUM_BITS_MINUS4: u8 = 4;
 
-/// Where a picture is in its group: whether it's the IDR one that starts
-/// it, which IDR it is, and how many pictures came since.
-#[derive(Clone, Copy)]
-pub(super) struct Frame {
-    pub idr: bool,
-    pub idr_id: u16,
-    pub index: u32,
+fn frame_num(frame: &Frame) -> u32 {
+    frame.index % (1 << (FRAME_NUM_BITS_MINUS4 + 4))
 }
 
-impl Frame {
-    fn frame_num(&self) -> u32 {
-        self.index % (1 << (FRAME_NUM_BITS_MINUS4 + 4))
-    }
+fn order(frame: &Frame) -> i32 {
+    2 * frame.index as i32
+}
 
-    fn order(&self) -> i32 {
-        2 * self.index as i32
+fn picture_type(frame: &Frame) -> vk::video::StdVideoH264PictureType {
+    if frame.key {
+        vk::video::STD_VIDEO_H264_PICTURE_TYPE_IDR
+    } else {
+        vk::video::STD_VIDEO_H264_PICTURE_TYPE_P
     }
+}
 
-    fn picture_type(&self) -> vk::video::StdVideoH264PictureType {
-        if self.idr {
-            vk::video::STD_VIDEO_H264_PICTURE_TYPE_IDR
-        } else {
-            vk::video::STD_VIDEO_H264_PICTURE_TYPE_P
-        }
-    }
-
-    /// The picture as a reference, for the slot it's reconstructed into.
-    fn reference(&self) -> vk::video::StdVideoEncodeH264ReferenceInfo {
-        // SAFETY: a plain C struct; all zero is "no flags, nothing set".
-        let mut info: vk::video::StdVideoEncodeH264ReferenceInfo = unsafe { std::mem::zeroed() };
-        info.primary_pic_type = self.picture_type();
-        info.FrameNum = self.frame_num();
-        info.PicOrderCnt = self.order();
-        info
-    }
+/// The picture as a reference, for the slot it's reconstructed into.
+fn reference(frame: &Frame) -> vk::video::StdVideoEncodeH264ReferenceInfo {
+    // SAFETY: a plain C struct; all zero is "no flags, nothing set".
+    let mut info: vk::video::StdVideoEncodeH264ReferenceInfo = unsafe { std::mem::zeroed() };
+    info.primary_pic_type = picture_type(frame);
+    info.FrameNum = frame_num(frame);
+    info.PicOrderCnt = order(frame);
+    info
 }
 
 pub(super) fn profile() -> vk::VideoEncodeH264ProfileInfoKHR {
@@ -150,16 +142,6 @@ pub(super) fn rate_control(gop: u32) -> vk::VideoEncodeH264RateControlInfoKHR {
         .build()
 }
 
-/// The pictures an encode command reads and writes: the input, the slot
-/// the picture is reconstructed into, and the one it predicts from.
-pub(super) struct Targets {
-    pub input: vk::VideoPictureResourceInfoKHR,
-    pub setup: (i32, vk::VideoPictureResourceInfoKHR),
-    pub reference: Option<(i32, vk::VideoPictureResourceInfoKHR)>,
-    pub bitstream: vk::Buffer,
-    pub size: u64,
-}
-
 /// Records the encode of `frame` into `command`, inside a video coding
 /// scope that has `targets`' pictures bound.
 pub(super) unsafe fn encode(
@@ -173,11 +155,6 @@ pub(super) unsafe fn encode(
     // called as the Vulkan spec gives them.
     unsafe {
         use vk::video::*;
-        let previous = Frame {
-            idr: frame.index == 1,
-            index: frame.index.saturating_sub(1),
-            ..frame
-        };
         let mut lists: StdVideoEncodeH264ReferenceListsInfo = std::mem::zeroed();
         lists.RefPicList0 = [STD_VIDEO_H264_NO_REFERENCE_PICTURE as u8; 32];
         lists.RefPicList1 = [STD_VIDEO_H264_NO_REFERENCE_PICTURE as u8; 32];
@@ -185,7 +162,7 @@ pub(super) unsafe fn encode(
             lists.RefPicList0[0] = slot as u8;
         }
         let mut header: StdVideoEncodeH264SliceHeader = std::mem::zeroed();
-        header.slice_type = if frame.idr {
+        header.slice_type = if frame.key {
             STD_VIDEO_H264_SLICE_TYPE_I
         } else {
             STD_VIDEO_H264_SLICE_TYPE_P
@@ -195,13 +172,13 @@ pub(super) unsafe fn encode(
             STD_VIDEO_H264_DISABLE_DEBLOCKING_FILTER_IDC_DISABLED;
         header.flags.set_direct_spatial_mv_pred_flag(1);
         let mut picture: StdVideoEncodeH264PictureInfo = std::mem::zeroed();
-        picture.flags.set_IdrPicFlag(u32::from(frame.idr));
+        picture.flags.set_IdrPicFlag(u32::from(frame.key));
         picture.flags.set_is_reference(1);
-        picture.idr_pic_id = frame.idr_id;
-        picture.primary_pic_type = frame.picture_type();
-        picture.frame_num = frame.frame_num();
-        picture.PicOrderCnt = frame.order();
-        if !frame.idr {
+        picture.idr_pic_id = frame.key_id;
+        picture.primary_pic_type = picture_type(&frame);
+        picture.frame_num = frame_num(&frame);
+        picture.PicOrderCnt = order(&frame);
+        if !frame.key {
             picture.pRefLists = &raw const lists;
         }
         let slices = [vk::VideoEncodeH264NaluSliceInfoKHR::builder()
@@ -212,40 +189,21 @@ pub(super) unsafe fn encode(
             .std_picture_info(&picture)
             .build();
 
-        let setup_reference = frame.reference();
+        let setup_reference = reference(&frame);
         let mut setup_dpb = vk::VideoEncodeH264DpbSlotInfoKHR::builder()
             .std_reference_info(&setup_reference)
             .build();
-        let mut setup = vk::VideoReferenceSlotInfoKHR::builder()
-            .slot_index(targets.setup.0)
-            .picture_resource(&targets.setup.1)
-            .build();
-        setup.next = (&raw mut setup_dpb).cast();
-        let previous_reference = previous.reference();
+        let setup = slot((targets.setup.0, &targets.setup.1), &mut setup_dpb);
+        let previous_reference = reference(&frame.previous());
         let mut previous_dpb = vk::VideoEncodeH264DpbSlotInfoKHR::builder()
             .std_reference_info(&previous_reference)
             .build();
-        let references: Vec<vk::VideoReferenceSlotInfoKHR> = targets
+        let references: Vec<_> = targets
             .reference
             .iter()
-            .map(|(slot, resource)| {
-                let mut reference = vk::VideoReferenceSlotInfoKHR::builder()
-                    .slot_index(*slot)
-                    .picture_resource(resource)
-                    .build();
-                reference.next = (&raw mut previous_dpb).cast();
-                reference
-            })
+            .map(|(index, resource)| slot((*index, resource), &mut previous_dpb))
             .collect();
-        let mut info = vk::VideoEncodeInfoKHR::builder()
-            .dst_buffer(targets.bitstream)
-            .dst_buffer_offset(0)
-            .dst_buffer_range(targets.size)
-            .src_picture_resource(targets.input)
-            .setup_reference_slot(&setup)
-            .reference_slots(&references)
-            .build();
-        info.next = (&raw mut h264).cast();
+        let info = info(targets, &setup, &references, &mut h264);
         context.device.cmd_encode_video_khr(command, &info);
     }
 }

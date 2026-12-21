@@ -9,9 +9,9 @@ use anyhow::{Context as _, Result, bail};
 use vulkanalia::{prelude::v1_3::*, vk};
 
 use super::{
+    codec::Frame,
     context::{Context, Want},
     convert::{Converter, Output},
-    h264,
     import::Importer,
     memory::buffer,
     record::{self, Encode, Rate},
@@ -40,9 +40,9 @@ pub struct VulkanEncoder {
     converter: Converter,
     session: Session,
     context: Arc<Context>,
-    /// Pictures since the last IDR one, and which IDR that was.
+    /// Pictures since the last keyframe, and which keyframe that was.
     index: u32,
-    idr_id: u16,
+    key_id: u16,
     /// The slot the next picture is reconstructed into.
     slot: u32,
     /// Whether the next picture starts over: the first, or the first after
@@ -86,7 +86,7 @@ impl VulkanEncoder {
             session,
             context,
             index: 0,
-            idr_id: 0,
+            key_id: 0,
             slot: 0,
             fresh: true,
             applied: None,
@@ -193,15 +193,15 @@ impl VulkanEncoder {
     }
 
     fn run(&mut self, source: Source<'_>, keyframe: bool, out: &mut Vec<u8>) -> Result<bool> {
-        let idr = keyframe || self.fresh || self.index >= KEYFRAME_EVERY;
-        if idr {
+        let key = keyframe || self.fresh || self.index >= KEYFRAME_EVERY;
+        if key {
             self.index = 0;
-            self.idr_id = self.idr_id.wrapping_add(1);
+            self.key_id = self.key_id.wrapping_add(1);
         }
         let encode = Encode {
-            frame: h264::Frame {
-                idr,
-                idr_id: self.idr_id,
+            frame: Frame {
+                key,
+                key_id: self.key_id,
                 index: self.index,
             },
             slot: self.slot,
@@ -215,7 +215,7 @@ impl VulkanEncoder {
         match unsafe { self.submit(source, &encode) } {
             Ok(written) => {
                 out.clear();
-                if idr {
+                if key {
                     out.extend_from_slice(&self.session.headers);
                 }
                 out.extend_from_slice(written);
@@ -231,7 +231,7 @@ impl VulkanEncoder {
         self.applied = Some(self.wanted);
         self.slot = (self.slot + 1) % SLOTS;
         self.index += 1;
-        Ok(idr)
+        Ok(key)
     }
 
     /// Converts and encodes one picture, and gives back its bitstream.

@@ -144,7 +144,7 @@ pub fn engines(window: Option<&RenderNode>, window_formats: &[(u32, u64)]) -> Ve
 }
 
 /// What `api` on `node` encodes, from a capture's buffers.
-fn probe(api: Api, node: &RenderNode) -> Result<Engine> {
+pub fn probe(api: Api, node: &RenderNode) -> Result<Engine> {
     let (codecs, formats) = match api {
         Api::Vulkan => {
             let found = vulkan::probe(node)?;

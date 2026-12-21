@@ -1,4 +1,4 @@
-//! Encoding the test screen through Vulkan Video on each GPU that does, from
+//! Encoding the test screen in each codec Vulkan Video encodes on each GPU, from
 //! a picture made on each GPU: its own, in a tiling it imports, and
 //! another's, in rows, unless an integrated GPU would read a discrete one's
 //! memory. ffmpeg, where it's installed, decodes the stream to
@@ -27,15 +27,20 @@ fn modifiers(encodes: &Encodes, same: bool) -> Vec<u64> {
         .collect()
 }
 
-/// ffmpeg's first picture of an H264 `stream`, as RGB rows, if ffmpeg is
+/// ffmpeg's first picture of a `codec` `stream`, as RGB rows, if ffmpeg is
 /// installed.
-fn decode(stream: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
+fn decode(codec: VideoCodec, stream: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
+    let format = match codec {
+        VideoCodec::H265 => "hevc",
+        VideoCodec::Av1 => "obu",
+        _ => "h264",
+    };
     let mut ffmpeg = std::process::Command::new("ffmpeg")
         .args([
             "-v",
             "error",
             "-f",
-            "h264",
+            format,
             "-i",
             "pipe:0",
             "-frames:v",
@@ -49,13 +54,51 @@ fn decode(stream: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
     ffmpeg.stdin.take()?.write_all(stream).ok()?;
     let output = ffmpeg.wait_with_output().ok()?;
     assert!(output.status.success(), "ffmpeg didn't decode the stream");
+    // One picture of the stream's size, not the size it was coded at.
+    assert_eq!(
+        output.stdout.len(),
+        (WIDTH * HEIGHT * 3) as usize,
+        "{codec:?}"
+    );
     Some((WIDTH, HEIGHT, output.stdout))
 }
 
-/// Encodes ten frames, keyframes at the first and sixth, and checks them.
-fn encode_from(node: &RenderNode, picture: &TestPicture, label: &str) {
-    let mut encoder =
-        VulkanEncoder::new(node, VideoCodec::H264, (WIDTH, HEIGHT), 30, 2000).unwrap();
+/// The types of the units `codec`'s `stream` starts with: NAL unit types
+/// after start codes, or OBU types.
+fn units(codec: VideoCodec, stream: &[u8]) -> Vec<u8> {
+    match codec {
+        VideoCodec::Av1 => {
+            let mut types = Vec::new();
+            let mut rest = stream;
+            while let [header, after @ ..] = rest {
+                let (mut size, mut used) = (0usize, 0);
+                while let Some(&byte) = after.get(used) {
+                    size |= usize::from(byte & 0x7f) << (7 * used);
+                    used += 1;
+                    if byte & 0x80 == 0 {
+                        break;
+                    }
+                }
+                types.push((header >> 3) & 0xf);
+                rest = after.get(used + size..).unwrap_or_default();
+            }
+            types
+        }
+        _ => stream
+            .windows(4)
+            .filter(|start| start[..3] == [0, 0, 1])
+            .map(|start| match codec {
+                VideoCodec::H265 => (start[3] >> 1) & 0x3f,
+                _ => start[3] & 0x1f,
+            })
+            .collect(),
+    }
+}
+
+/// Encodes ten frames of `codec`, keyframes at the first and sixth, and
+/// checks them.
+fn encode_from(node: &RenderNode, codec: VideoCodec, picture: &TestPicture, label: &str) {
+    let mut encoder = VulkanEncoder::new(node, codec, (WIDTH, HEIGHT), 30, 2000).unwrap();
     let (mut out, mut stream) = (Vec::new(), Vec::new());
     for index in 0..10 {
         let frame = GpuFrame::Dmabuf(DmabufFrame {
@@ -68,16 +111,28 @@ fn encode_from(node: &RenderNode, picture: &TestPicture, label: &str) {
             .unwrap_or_else(|error| panic!("{label}: frame {index}: {error:#}"));
         assert_eq!(keyframe, index % 5 == 0, "{label}: frame {index}");
         assert!(!out.is_empty(), "{label}: frame {index}");
+        if codec == VideoCodec::Av1 {
+            // A temporal delimiter starts each temporal unit in a file,
+            // where RTP leaves them out.
+            stream.extend_from_slice(&[0x12, 0]);
+        }
         stream.extend_from_slice(&out);
     }
-    // A keyframe starts with its parameter sets, then the IDR slice.
-    let units: Vec<u8> = stream
-        .windows(4)
-        .filter(|start| start[..3] == [0, 0, 1])
-        .map(|start| start[3] & 0x1f)
-        .collect();
-    assert_eq!(units[..3], [7, 8, 5], "{label}");
-    let Some((width, height, rgb)) = decode(&stream) else {
+    // A keyframe starts with its parameter sets or sequence header, then
+    // the picture.
+    let units = units(codec, &stream);
+    match codec {
+        VideoCodec::H265 => {
+            assert_eq!(units[..3], [32, 33, 34], "{label}");
+            assert!(matches!(units[3], 19 | 20), "{label}: {units:?}");
+        }
+        VideoCodec::Av1 => {
+            assert_eq!(units[..2], [2, 1], "{label}");
+            assert!(matches!(units[2], 3 | 6), "{label}: {units:?}");
+        }
+        _ => assert_eq!(units[..3], [7, 8, 5], "{label}"),
+    }
+    let Some((width, height, rgb)) = decode(codec, &stream) else {
         eprintln!("no ffmpeg: {label} not decoded");
         return;
     };
@@ -93,20 +148,17 @@ fn encode_from(node: &RenderNode, picture: &TestPicture, label: &str) {
             );
         }
     }
+    eprintln!("{label}: decoded, colours right");
 }
 
 #[test]
-fn encodes_h264_from_each_gpu() {
+fn encodes_each_codec_from_each_gpu() {
     let nodes = render_nodes();
     for node in &nodes {
         let encodes = match probe(node) {
-            Ok(encodes) if encodes.codecs.contains(&VideoCodec::H264) => encodes,
-            found => {
-                eprintln!(
-                    "{} doesn't encode H264 through Vulkan: {:?}",
-                    node.label(),
-                    found.err()
-                );
+            Ok(encodes) => encodes,
+            Err(error) => {
+                eprintln!("{} doesn't encode through Vulkan: {error:#}", node.label());
                 continue;
             }
         };
@@ -117,10 +169,20 @@ fn encodes_h264_from_each_gpu() {
                 continue;
             }
             let modifiers = modifiers(&encodes, same);
-            let label = format!("{} from {}", node.label(), source.label());
-            match TestPicture::new(source, &modifiers) {
-                Ok(picture) => encode_from(node, &picture, &label),
-                Err(error) => eprintln!("{label}: no picture to encode: {error:#}"),
+            let picture = match TestPicture::new(source, &modifiers) {
+                Ok(picture) => picture,
+                Err(error) => {
+                    eprintln!(
+                        "{} from {}: no picture: {error:#}",
+                        node.label(),
+                        source.label()
+                    );
+                    continue;
+                }
+            };
+            for &codec in &encodes.codecs {
+                let label = format!("{codec:?} on {} from {}", node.label(), source.label());
+                encode_from(node, codec, &picture, &label);
             }
         }
     }

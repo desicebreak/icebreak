@@ -11,8 +11,8 @@ use vulkanalia::{
 };
 
 use super::{
+    codec,
     context::Context,
-    h264,
     memory::{Buffer, Commands, Picture, bind_session, buffer, commands, picture},
     profile::{Capabilities, Profile, capabilities, picture_format},
 };
@@ -77,11 +77,15 @@ impl Drop for Held {
 /// One stream's video session and what it codes with.
 pub(super) struct Session {
     pub context: Arc<Context>,
+    pub codec: VideoCodec,
     pub capabilities: Capabilities,
     /// The parameter sets, as the bitstream carries them before a keyframe.
     pub headers: Vec<u8>,
     pub visible: (u32, u32),
     pub coded: (u32, u32),
+    /// The size the encoder codes each picture at: the coded size, which
+    /// H264 and H265 crop to the visible one, or AV1's visible size.
+    pub frame: (u32, u32),
     pub held: Held,
 }
 
@@ -94,9 +98,14 @@ impl Session {
         unsafe {
             let capabilities = capabilities(&context, &profile)?;
             let granularity = capabilities.video.picture_access_granularity;
+            let alignment = capabilities.codec.alignment();
             let coded = (
-                visible.0.next_multiple_of(granularity.width.max(16)),
-                visible.1.next_multiple_of(granularity.height.max(16)),
+                visible
+                    .0
+                    .next_multiple_of(granularity.width.max(alignment.0)),
+                visible
+                    .1
+                    .next_multiple_of(granularity.height.max(alignment.1)),
             );
             let (min, max) = (
                 capabilities.video.min_coded_extent,
@@ -160,14 +169,9 @@ impl Session {
                 .create_video_session_khr(&session_info, None)
                 .context("Vulkan made no video session")?;
             held.session_memory = bind_session(&context, held.session)?;
-            held.parameters = match codec {
-                VideoCodec::H264 => h264::parameters(&context, held.session, visible, coded)?,
-                _ => unreachable!("Profile::new refused it"),
-            };
-            let headers = match codec {
-                VideoCodec::H264 => h264::headers(&context, held.parameters)?,
-                _ => unreachable!("Profile::new refused it"),
-            };
+            held.parameters =
+                codec::parameters(&context, held.session, &capabilities.codec, visible, coded)?;
+            let headers = codec::headers(&context, &capabilities.codec, held.parameters)?;
             let families = [context.compute_family, context.encode_family];
             let shared = if families[0] == families[1] {
                 &families[..1]
@@ -228,12 +232,15 @@ impl Session {
             held.compute = commands(&context, context.compute_family)?;
             held.encode = commands(&context, context.encode_family)?;
             held.converted = device.create_semaphore(&vk::SemaphoreCreateInfo::default(), None)?;
+            let frame = capabilities.codec.frame(visible, coded);
             Ok(Self {
                 context,
+                codec,
                 capabilities,
                 headers,
                 visible,
                 coded,
+                frame,
                 held,
             })
         }

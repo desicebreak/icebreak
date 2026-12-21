@@ -15,7 +15,7 @@ function av1Leb128(bytes: Buffer, at: number): [number, number] | undefined {
 }
 
 /** Parses AV1 RTP aggregation elements, including length-prefixed fragments. */
-function av1RtpElements(payload: Buffer): {
+export function av1RtpElements(payload: Buffer): {
   z: boolean; y: boolean; n: boolean; elements: Buffer[];
 } | undefined {
   if (payload.length < 2 || (payload[0]! & 0x07)) return;

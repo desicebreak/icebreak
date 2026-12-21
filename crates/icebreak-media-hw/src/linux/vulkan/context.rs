@@ -19,11 +19,23 @@ pub(super) const CODECS: [(
     VideoCodec,
     vk::ExtensionName,
     vk::VideoCodecOperationFlagsKHR,
-); 1] = [(
-    VideoCodec::H264,
-    vk::KHR_VIDEO_ENCODE_H264_EXTENSION.name,
-    vk::VideoCodecOperationFlagsKHR::ENCODE_H264,
-)];
+); 3] = [
+    (
+        VideoCodec::Av1,
+        vk::KHR_VIDEO_ENCODE_AV1_EXTENSION.name,
+        vk::VideoCodecOperationFlagsKHR::ENCODE_AV1,
+    ),
+    (
+        VideoCodec::H265,
+        vk::KHR_VIDEO_ENCODE_H265_EXTENSION.name,
+        vk::VideoCodecOperationFlagsKHR::ENCODE_H265,
+    ),
+    (
+        VideoCodec::H264,
+        vk::KHR_VIDEO_ENCODE_H264_EXTENSION.name,
+        vk::VideoCodecOperationFlagsKHR::ENCODE_H264,
+    ),
+];
 
 /// Extensions every context needs, to import and export DMA-BUFs.
 const NEEDED: [vk::ExtensionName; 3] = [
@@ -120,11 +132,18 @@ impl Context {
                 vk::PhysicalDeviceVulkan13Features::builder().synchronization2(true);
             let mut features12 =
                 vk::PhysicalDeviceVulkan12Features::builder().host_query_reset(true);
-            let info = vk::DeviceCreateInfo::builder()
+            // AV1's encoder is a feature to turn on besides its extension.
+            let mut av1 = vk::PhysicalDeviceVideoEncodeAV1FeaturesKHR::builder()
+                .video_encode_av1(true)
+                .build();
+            let mut info = vk::DeviceCreateInfo::builder()
                 .queue_create_infos(&queues)
                 .enabled_extension_names(&extensions)
                 .push_next(&mut features13)
                 .push_next(&mut features12);
+            if found.codecs.contains(&VideoCodec::Av1) {
+                info = info.push_next(&mut av1);
+            }
             let instance = &vulkan.instance;
             let device = match instance.create_device(found.physical, &info, None) {
                 Ok(device) => device,

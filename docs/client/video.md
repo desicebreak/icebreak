@@ -154,7 +154,10 @@ share encodes previews a copy the encoder scales on the GPU and reads back.
 
 Go Live shares a screen the portal picks this way
 ([Go Live](../discord/go-live.md)); the fake Discord decodes the first
-keyframe it receives, which `goes_live_from_the_gpu` checks the colours of.
+keyframe it receives, in H264, H265 or AV1, which `goes_live_from_the_gpu`
+checks the colours of, in each codec each encoder encodes; it adds VA-API
+on a GPU whose Vulkan Video encodes too, which a share asks only when
+Vulkan Video fails.
 `scripts/test-fake-discord` runs it once for each GPU, with the VA-API
 driver its kernel driver goes with and ANV's encoder on, and fails unless
 that GPU encodes a share; `ICEBREAK_TEST_GPUS` names the render nodes to
@@ -185,10 +188,12 @@ through it; NVIDIA's VA-API driver encodes nothing.
 
 ### Vulkan Video
 
-`VulkanEncoder`, behind `icebreak-media-hw`'s `vulkan` feature, encodes
-H264 with `VK_KHR_video_encode_h264` through vulkanalia's bindings (ash's
-last release predates AV1 encode), on the Vulkan device whose render node
-is the GPU's (`VK_EXT_physical_device_drm`).
+`VulkanEncoder`, behind `icebreak-media-hw`'s `vulkan` feature, encodes AV1,
+H265 and H264 with `VK_KHR_video_encode_av1`, `_h265` and `_h264` through
+vulkanalia's bindings (ash's last release predates AV1 encode), on the
+Vulkan device whose render node is the GPU's (`VK_EXT_physical_device_drm`).
+`codec.rs` holds what the codecs share; `h264.rs`, `h265.rs` and `av1.rs`
+each fill in its profile, parameters, rate control and picture information.
 
 1. Each captured buffer is imported once as an image of its DRM modifier
    (`VK_EXT_image_drm_format_modifier`, `VK_EXT_external_memory_dma_buf`),
@@ -203,26 +208,33 @@ is the GPU's (`VK_EXT_physical_device_drm`).
    picture repeating its edge to whole 16-pixel blocks; a copy puts the
    planes in the encoder's input picture. A semaphore hands that to the
    encode queue.
-3. The encode queue encodes it: Main profile, CABAC, one slice, P pictures
-   predicting from the one before, at a constant bitrate (variable where
-   the driver has no constant one), changed on the next frame without a
-   keyframe; an IDR picture every 360 frames and whenever Discord asks,
-   each after its SPS and PPS. A query says where the slice is in the
-   bitstream buffer, the one thing read back.
+3. The encode queue encodes it: Main profile, each picture after a
+   keyframe predicting from the one before, at a constant bitrate
+   (variable where the driver has no constant one), changed on the next
+   frame without a keyframe; a keyframe every 360 frames and whenever
+   Discord asks, each after the parameters the driver writes: H264's SPS
+   and PPS (CABAC, one slice), H265's VPS, SPS and PPS (one slice segment,
+   the largest coding and transform blocks the driver offers, the previous
+   picture named in each slice's short-term reference set), or AV1's
+   sequence header OBU (the previous frame as the first reference name the
+   driver takes for one reference). H264 and H265 code whole 16-pixel
+   blocks and crop them in the SPS; AV1 codes the stream's own size, as
+   decoders show an AV1 frame whole. A query says where the picture is in
+   the bitstream buffer, the one thing read back.
 
 A picture in shared memory is copied into an image once, then converted
 the same way. Discord's preview is the same pass writing RGBA.
 
-NVIDIA's driver encodes H264, H265 and AV1 through Vulkan Video; the
-encoder here drives H264 so far. Mesa's ANV encodes H264 and H265 on Intel
-only with `ANV_DEBUG=video-encode` set. An integrated GPU can't read a
+NVIDIA's driver encodes AV1, H265 and H264 through Vulkan Video (an RTX 4090
+on 620.85.02); Mesa's ANV encodes H265 and H264 on Intel only with
+`ANV_DEBUG=video-encode` set (a UHD 770 on Mesa 26.3). An integrated GPU can't read a
 buffer a discrete GPU made in its own memory: the import succeeds, but the
 kernel refuses the first submission that reads it, after retrying for
 seconds, and the device is lost, so `vulkan::integrated` tells such a pair
 apart for `share::engines`.
-`encodes_h264_from_each_gpu` encodes the test screen on each GPU whose
-Vulkan driver encodes H264, from a picture made on each GPU, and decodes
-it with ffmpeg to check its colours.
+`encodes_each_codec_from_each_gpu` encodes the test screen in each codec
+each GPU's Vulkan driver encodes, from a picture made on each GPU, and
+decodes it with ffmpeg to check its size and colours.
 
 ## Still on the CPU
 

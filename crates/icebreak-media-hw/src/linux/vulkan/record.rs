@@ -7,11 +7,12 @@ use vulkanalia::{
 };
 
 use super::{
+    codec::{self, CodecRate, Frame, Targets},
     context::Context,
     convert::{Converter, Output},
-    h264,
     session::{SLOTS, Session},
 };
+use crate::VideoCodec;
 
 /// An image barrier on the whole of `image`'s `aspect`.
 pub(super) fn image_barrier(
@@ -209,7 +210,7 @@ pub(super) struct Rate {
 
 /// What the encode of one frame needs besides the session.
 pub(super) struct Encode {
-    pub frame: h264::Frame,
+    pub frame: Frame,
     /// The slot the picture is reconstructed into, and the one before.
     pub slot: u32,
     /// Lay the reference pictures out for the encoder first.
@@ -249,8 +250,8 @@ pub(super) unsafe fn encode(session: &Session, command: vk::CommandBuffer, encod
             barriers(context, command, &[laid], &[]);
         }
         let extent = vk::Extent2D {
-            width: session.coded.0,
-            height: session.coded.1,
+            width: session.frame.0,
+            height: session.frame.1,
         };
         let resource = |view| {
             vk::VideoPictureResourceInfoKHR::builder()
@@ -262,7 +263,7 @@ pub(super) unsafe fn encode(session: &Session, command: vk::CommandBuffer, encod
         };
         let setup = resource(held.references.views[encode.slot as usize]);
         let previous = (encode.slot + 1) % SLOTS;
-        let reference = (!encode.frame.idr).then(|| {
+        let reference = (!encode.frame.key).then(|| {
             (
                 previous as i32,
                 resource(held.references.views[previous as usize]),
@@ -289,13 +290,15 @@ pub(super) unsafe fn encode(session: &Session, command: vk::CommandBuffer, encod
             .video_session_parameters(held.parameters)
             .reference_slots(&bound)
             .build();
-        let mut applied = encode.applied.map(RateControl::new);
+        let mut applied = encode
+            .applied
+            .map(|rate| RateControl::new(rate, session.codec));
         if let Some(applied) = &mut applied {
             begin.next = applied.chain();
         }
         device.cmd_begin_video_coding_khr(command, &begin);
         if encode.applied != Some(encode.wanted) {
-            let mut wanted = RateControl::new(encode.wanted);
+            let mut wanted = RateControl::new(encode.wanted, session.codec);
             let mut flags = vk::VideoCodingControlFlagsKHR::ENCODE_RATE_CONTROL;
             if encode.applied.is_none() {
                 flags |= vk::VideoCodingControlFlagsKHR::RESET;
@@ -307,14 +310,21 @@ pub(super) unsafe fn encode(session: &Session, command: vk::CommandBuffer, encod
             device.cmd_control_video_coding_khr(command, &control);
         }
         device.cmd_begin_query(command, held.query, 0, vk::QueryControlFlags::empty());
-        let targets = h264::Targets {
+        let targets = Targets {
             input: resource(held.input.views[0]),
             setup: (encode.slot as i32, setup),
             reference,
             bitstream: held.bitstream.buffer,
             size: held.bitstream.size,
+            visible: session.visible,
         };
-        h264::encode(context, command, encode.frame, &targets);
+        codec::encode(
+            context,
+            command,
+            &session.capabilities.codec,
+            encode.frame,
+            &targets,
+        );
         device.cmd_end_query(command, held.query, 0);
         device.cmd_end_video_coding_khr(command, &vk::VideoEndCodingInfoKHR::default());
     }
@@ -322,24 +332,22 @@ pub(super) unsafe fn encode(session: &Session, command: vk::CommandBuffer, encod
 
 /// A rate control's chain of structures, pinned while a command reads it.
 struct RateControl {
-    h264_layer: vk::VideoEncodeH264RateControlLayerInfoKHR,
+    codec: CodecRate,
     layer: vk::VideoEncodeRateControlLayerInfoKHR,
-    h264: vk::VideoEncodeH264RateControlInfoKHR,
     info: vk::VideoEncodeRateControlInfoKHR,
 }
 
 impl RateControl {
-    fn new(rate: Rate) -> Box<Self> {
+    fn new(rate: Rate, codec: VideoCodec) -> Box<Self> {
         let bits = u64::from(rate.kbps) * 1000;
         Box::new(Self {
-            h264_layer: vk::VideoEncodeH264RateControlLayerInfoKHR::default(),
             layer: vk::VideoEncodeRateControlLayerInfoKHR::builder()
                 .average_bitrate(bits)
                 .max_bitrate(bits)
                 .frame_rate_numerator(rate.fps)
                 .frame_rate_denominator(1)
                 .build(),
-            h264: h264::rate_control(rate.gop),
+            codec: CodecRate::new(codec, rate.gop),
             info: vk::VideoEncodeRateControlInfoKHR::builder()
                 .rate_control_mode(rate.mode)
                 .virtual_buffer_size_in_ms(1000)
@@ -350,10 +358,11 @@ impl RateControl {
 
     /// The chain's head, for a structure's `next`.
     fn chain(self: &mut Box<Self>) -> *const std::ffi::c_void {
-        self.layer.next = (&raw const self.h264_layer).cast();
+        let (codec, layer) = self.codec.heads();
+        self.layer.next = layer;
         self.info.layer_count = 1;
         self.info.layers = &raw const self.layer;
-        self.info.next = (&raw const self.h264).cast();
+        self.info.next = codec;
         (&raw const self.info).cast()
     }
 }

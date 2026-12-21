@@ -112,7 +112,8 @@ same buffers, sent to it over the socket it hands the worker, as a watched
 stream's are, or a small copy read back where it can't import them;
 Discord's preview is the one picture read back, scaled down on the GPU
 first, every five minutes. It offers Discord each codec an encoder there
-encodes, H264 so far, and resends the newest picture when a viewer asks for
+encodes: AV1, H265 and H264 through Vulkan Video where the driver encodes
+them, H264 through VA-API; and resends the newest picture when a viewer asks for
 a keyframe or the screen has been still for a second, since PipeWire sends
 nothing while a screen doesn't change. A switch opens the dialog again on a
 thread of its own while the first screen goes on.
@@ -615,10 +616,12 @@ before those have no AV1 encoder, so the stream offers H265 and H264. On an
 RX 7900 XTX with AMD's driver 32.0.31041.1004 on Windows, `native/hwenc.c`,
 built on its own with FFmpeg's Windows build, encoded with `av1_amf`,
 `h264_amf` and `hevc_amf`, forced keyframes and a bitrate change included,
-and dav1d decoded the AV1; a whole Icebreak hasn't run there yet, nor AV1 on
-Linux, NVIDIA's or Intel's. The packetizer was checked against libaom's AV1
-of the test recording, which dav1d decodes to the same pictures after the
-packets are put back together, and against DAVE, which decrypts it.
+and dav1d decoded the AV1; a whole Icebreak hasn't run there yet. On Linux a
+share the portal picks encodes AV1 through Vulkan Video on NVIDIA's RTX 40
+series, which the fake Discord decodes (see above). The packetizer was
+checked against libaom's AV1 of the test recording, which dav1d decodes to
+the same pictures after the packets are put back together, and against
+DAVE, which decrypts it.
 
 AMD's RX 7000 series codes AV1 in blocks of 64 by 16 pixels, and the
 picture's size rounds up: 320x180 came out as 320x192, and AMD gives

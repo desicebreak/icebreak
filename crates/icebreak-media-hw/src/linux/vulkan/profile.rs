@@ -9,7 +9,10 @@ use vulkanalia::{
     vk::{self, KhrVideoQueueExtensionInstanceCommands as _},
 };
 
-use super::{context::Context, h264};
+use super::{
+    codec::{CodecCapabilities, CodecProfile},
+    context::Context,
+};
 use crate::VideoCodec;
 
 /// A video profile, its codec's part and how it'll be used, chained
@@ -18,18 +21,15 @@ pub(super) struct Profile {
     pub info: vk::VideoProfileInfoKHR,
     pub list: vk::VideoProfileListInfoKHR,
     usage: vk::VideoEncodeUsageInfoKHR,
-    h264: vk::VideoEncodeH264ProfileInfoKHR,
+    codec: CodecProfile,
 }
 
 impl Profile {
     pub fn new(codec: VideoCodec) -> Result<Box<Self>> {
-        let operation = match codec {
-            VideoCodec::H264 => vk::VideoCodecOperationFlagsKHR::ENCODE_H264,
-            _ => bail!("Vulkan Video here doesn't encode {codec:?} yet"),
-        };
+        let codec = CodecProfile::new(codec)?;
         let mut profile = Box::new(Self {
             info: vk::VideoProfileInfoKHR::builder()
-                .video_codec_operation(operation)
+                .video_codec_operation(codec.operation())
                 .chroma_subsampling(vk::VideoChromaSubsamplingFlagsKHR::_420)
                 .luma_bit_depth(vk::VideoComponentBitDepthFlagsKHR::_8)
                 .chroma_bit_depth(vk::VideoComponentBitDepthFlagsKHR::_8)
@@ -40,9 +40,9 @@ impl Profile {
                 .video_content_hints(vk::VideoEncodeContentFlagsKHR::DESKTOP)
                 .tuning_mode(vk::VideoEncodeTuningModeKHR::LOW_LATENCY)
                 .build(),
-            h264: h264::profile(),
+            codec,
         });
-        profile.usage.next = (&raw const profile.h264).cast::<c_void>();
+        profile.usage.next = profile.codec.head();
         profile.info.next = (&raw const profile.usage).cast::<c_void>();
         profile.list.profile_count = 1;
         profile.list.profiles = &raw const profile.info;
@@ -54,6 +54,7 @@ impl Profile {
 pub(super) struct Capabilities {
     pub video: vk::VideoCapabilitiesKHR,
     pub encode: vk::VideoEncodeCapabilitiesKHR,
+    pub codec: CodecCapabilities,
 }
 
 /// `profile`'s capabilities on the context's device.
@@ -62,9 +63,9 @@ pub(super) unsafe fn capabilities(context: &Context, profile: &Profile) -> Resul
     // passes were made on this device and live; the commands are
     // called as the Vulkan spec gives them.
     unsafe {
-        let mut h264 = vk::VideoEncodeH264CapabilitiesKHR::default();
+        let mut codec = CodecCapabilities::asking(&profile.codec);
         let mut encode = vk::VideoEncodeCapabilitiesKHR {
-            next: (&raw mut h264).cast(),
+            next: codec.head(),
             ..Default::default()
         };
         let mut video = vk::VideoCapabilitiesKHR {
@@ -78,7 +79,11 @@ pub(super) unsafe fn capabilities(context: &Context, profile: &Profile) -> Resul
             .context("Vulkan's driver doesn't encode this profile")?;
         video.next = std::ptr::null_mut();
         encode.next = std::ptr::null_mut();
-        Ok(Capabilities { video, encode })
+        Ok(Capabilities {
+            video,
+            encode,
+            codec,
+        })
     }
 }
 

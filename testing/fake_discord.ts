@@ -85,8 +85,8 @@
 // each call connection sent and asked for.
 // A Go Live stream's video is decrypted and its frames and keyframes
 // counted, and AV1's RTP aggregation and OBU framing are checked too; the
-// first H264 keyframe decodes with ffmpeg (`decoded`, voice/h264.ts). GET
-// /_control/video lists what each stream received.
+// first H264, H265 or AV1 keyframe decodes with ffmpeg (`decoded`,
+// voice/keyframes.ts). GET /_control/video lists what each stream received.
 // /_control/voice-move moves Alice's call in the server to another voice
 // server, or with ?channel=ID moves her to that channel on another voice
 // server, as a member who drags her there does; POST /_control/voice-kick

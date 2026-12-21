@@ -1,6 +1,6 @@
 // The voice server's tokens and the records it keeps of what it received.
 import type { Socket } from "../gateway/gateway.ts";
-import type { Decoded } from "./h264.ts";
+import type { Decoded } from "./keyframes.ts";
 
 // --- Voice server -------------------------------------------------------------
 // Discord's voice gateway, version 8, and UDP address discovery. The session

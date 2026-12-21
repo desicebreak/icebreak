@@ -1,9 +1,9 @@
 //! Go Live from the GPU, as a share on Linux runs, with each encoder a
 //! share may use: the test screen, made by Vulkan on each GPU, shared by a
 //! PipeWire source as a compositor would, the capture taking its DMA-BUFs,
-//! the encoder (Vulkan Video or VA-API) encoding them in H264, and the fake
-//! Discord, receiving each stream, decoding its first keyframe and finding
-//! the picture's colours. A picture from another GPU than the encoder's
+//! the encoder (Vulkan Video or VA-API) encoding them in each codec it
+//! encodes of H264, H265 and AV1, and the fake Discord, receiving each
+//! stream, decoding its first keyframe and finding the picture's colours. A picture from another GPU than the encoder's
 //! comes in rows, as a share across GPUs does, unless an integrated GPU
 //! would read a discrete one's memory.
 //!
@@ -17,7 +17,7 @@ use icebreak_media_hw::{
     linux::{
         render_nodes,
         screencast::{Offer, Picture, Stream},
-        share::{self, Engine},
+        share::{self, Api, Engine},
         test_screen::{self, HEIGHT, Producer, QUARTERS, WIDTH},
         vulkan::{self, TestPicture},
     },
@@ -50,9 +50,22 @@ fn modifiers(engine: &Engine, same: bool) -> Vec<u64> {
         .collect()
 }
 
-/// Ten frames of `buffer` encoded by `engine`, taken through PipeWire as a
-/// share takes them where a daemon runs, and as they are where none does.
-fn encode(engine: &Engine, buffer: Arc<DmabufBuffer>, sender: &StreamSender) {
+/// The codecs a share sends, as Discord and the GPU's encoders name them.
+const CODECS: [(Codec, VideoCodec); 3] = [
+    (Codec::Av1, VideoCodec::Av1),
+    (Codec::H265, VideoCodec::H265),
+    (Codec::H264, VideoCodec::H264),
+];
+
+/// Ten frames of `buffer` encoded by `engine` in `codec`, taken through
+/// PipeWire as a share takes them where a daemon runs, and as they are
+/// where none does.
+fn encode(
+    engine: &Engine,
+    (codec, sent): (VideoCodec, Codec),
+    buffer: Arc<DmabufBuffer>,
+    sender: &StreamSender,
+) {
     let piped = test_screen::pipewire_runs().then(|| {
         let modifier = buffer.modifier;
         let producer = Producer::start(buffer.clone()).unwrap();
@@ -62,9 +75,7 @@ fn encode(engine: &Engine, buffer: Arc<DmabufBuffer>, sender: &StreamSender) {
         let capture = Stream::connect(None, producer.node, offer).unwrap();
         (producer, capture)
     });
-    let mut encoder = engine
-        .open(VideoCodec::H264, (WIDTH, HEIGHT), 30, 2000)
-        .unwrap();
+    let mut encoder = engine.open(codec, (WIDTH, HEIGHT), 30, 2000).unwrap();
     let mut data = Vec::new();
     for index in 0..10u32 {
         let frame = match &piped {
@@ -85,7 +96,7 @@ fn encode(engine: &Engine, buffer: Arc<DmabufBuffer>, sender: &StreamSender) {
         sender.send_at(
             Frame {
                 data: std::mem::take(&mut data).into(),
-                codec: SEND_CODEC,
+                codec: sent,
                 timestamp: index * 3000,
                 keyframe,
             },
@@ -137,13 +148,23 @@ async fn decoded(discord: &Discord, server: &str, stream_key: &str, label: &str)
 #[ignore = "starts testing/fake_discord.ts with bun; run scripts/test-fake-discord"]
 pub(super) async fn goes_live_from_the_gpu() {
     let required = std::env::var_os("ICEBREAK_TEST_GPU").map(std::path::PathBuf::from);
-    let engines: Vec<Engine> = share::engines(None, &[])
+    let mut engines = share::engines(None, &[]);
+    // VA-API too where Vulkan Video encodes, which a share asks only when
+    // Vulkan Video fails.
+    for node in render_nodes() {
+        let asked = |engine: &Engine| engine.api == Api::Vaapi && engine.node == node;
+        if !engines.iter().any(asked)
+            && let Ok(engine) = share::probe(Api::Vaapi, &node)
+        {
+            engines.push(engine);
+        }
+    }
+    let engines: Vec<Engine> = engines
         .into_iter()
         .filter(|engine| {
-            engine.codecs.contains(&VideoCodec::H264)
-                && required
-                    .as_ref()
-                    .is_none_or(|required| engine.node.path == *required)
+            required
+                .as_ref()
+                .is_none_or(|required| engine.node.path == *required)
         })
         .collect();
     if engines.is_empty() {
@@ -151,7 +172,7 @@ pub(super) async fn goes_live_from_the_gpu() {
             required.is_none(),
             "{required:?} encodes no share; see the log for why"
         );
-        eprintln!("no GPU encodes H264: Go Live from the GPU not tested");
+        eprintln!("no GPU encodes a share: Go Live from the GPU not tested");
         return;
     }
     icebreak_media_hw::linux::screencast::set_loader(load_pipewire);
@@ -194,26 +215,32 @@ pub(super) async fn goes_live_from_the_gpu() {
                     continue;
                 }
             };
-            // A stream of its own, whose first keyframe the fake decodes.
-            let sender =
-                StreamSender::start(mine.clone(), WIDTH, HEIGHT, 30, vec![SEND_CODEC]).unwrap();
-            timeout(WAIT, async {
-                while sender.codec() != Some(SEND_CODEC) {
-                    tokio::time::sleep(Duration::from_millis(20)).await;
-                }
-            })
-            .await
-            .expect("the stream connected");
-            let (engine, buffer) = (engine.clone(), picture.buffer.clone());
-            let sender = tokio::task::spawn_blocking(move || {
-                encode(&engine, buffer, &sender);
-                sender
-            })
-            .await
-            .unwrap();
-            decoded(&discord, server, &mine.stream_key, &label).await;
-            drop(sender);
-            eprintln!("{label}: decoded");
+            for &(sent, codec) in CODECS
+                .iter()
+                .filter(|(_, codec)| engine.codecs.contains(codec))
+            {
+                let label = format!("{codec:?} on {label}");
+                // A stream of its own, whose first keyframe the fake decodes.
+                let sender =
+                    StreamSender::start(mine.clone(), WIDTH, HEIGHT, 30, vec![sent]).unwrap();
+                timeout(WAIT, async {
+                    while sender.codec() != Some(sent) {
+                        tokio::time::sleep(Duration::from_millis(20)).await;
+                    }
+                })
+                .await
+                .expect("the stream connected");
+                let (engine, buffer) = (engine.clone(), picture.buffer.clone());
+                let sender = tokio::task::spawn_blocking(move || {
+                    encode(&engine, (codec, sent), buffer, &sender);
+                    sender
+                })
+                .await
+                .unwrap();
+                decoded(&discord, server, &mine.stream_key, &label).await;
+                drop(sender);
+                eprintln!("{label}: decoded");
+            }
         }
     }
 }
