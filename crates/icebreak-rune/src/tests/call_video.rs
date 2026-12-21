@@ -150,3 +150,46 @@ fn voice_settings_lists_cameras_preview_card_and_refresh_button() {
     assert!(rt.find("settings/refresh-devices").is_some());
     press(&mut rt, "settings/camera/cam-1");
 }
+
+fn rect(rt: &rune::Runtime<icebreak_rune_kit::window::Window>, key: &str) -> [f32; 4] {
+    rt.elements()
+        .iter()
+        .find(|e| e.key.as_deref() == Some(key))
+        .map(|e| e.rect)
+        .unwrap_or_else(|| panic!("no element {key}"))
+}
+
+/// Lets the tiles' moves finish.
+fn settle(rt: &mut rune::Runtime<icebreak_rune_kit::window::Window>) {
+    for _ in 0..60 {
+        rt.frame(1.0 / 30.0);
+    }
+}
+
+fn overlap(a: [f32; 4], b: [f32; 4]) -> bool {
+    a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]
+}
+
+#[test]
+fn the_members_pill_keeps_off_the_tiles() {
+    let mut rt = stage_watching_alice();
+    press(&mut rt, "voice/watching/u1");
+    settle(&mut rt);
+    let pill = rect(&rt, "voice/members-toggle");
+    for key in ["voice/watching/u1", "voice/video/u1", "voice/video/u2"] {
+        let tile = rect(&rt, key);
+        assert!(
+            !overlap(pill, tile),
+            "Hide Members {pill:?} over {key} {tile:?}"
+        );
+    }
+    // Hidden, the strip's tiles go and the pill sits under the large one.
+    press(&mut rt, "voice/members-toggle");
+    settle(&mut rt);
+    let pill = rect(&rt, "voice/members-toggle");
+    let large = rect(&rt, "voice/watching/u1");
+    assert!(
+        !overlap(pill, large),
+        "Show Members {pill:?} over {large:?}"
+    );
+}
