@@ -26,7 +26,7 @@ use icebreak_rune_kit::{
 };
 use icebreak_rune_plugins_ui::look::{Part, Sized};
 
-pub const WIDTH: f32 = 240.0;
+pub const WIDTH: f32 = 304.0;
 pub(super) const ROW: f32 = 34.0;
 
 /// A row's height: a plugin's while one sets it (`channel-row-height`).

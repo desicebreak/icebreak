@@ -84,6 +84,7 @@ pub fn view(w: &Window) -> El {
                 }
             },
         )
+        .child(el().grow(1.0).min_h(0.0))
         .child(stack)
         .child(rows);
     if let Some(newer) = timeline_edges::newer_edge(w) {

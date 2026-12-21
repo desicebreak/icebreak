@@ -21,7 +21,7 @@ use icebreak_rune_kit::{
 };
 use icebreak_rune_plugins_ui::look::Sized;
 
-pub const WIDTH: f32 = 226.0;
+pub const WIDTH: f32 = 264.0;
 const HEIGHT: f32 = 44.0;
 
 pub fn view(w: &Window) -> El {
@@ -78,16 +78,15 @@ pub fn view(w: &Window) -> El {
         .min_h(0.0)
         .fill(look.sidebar)
         .children(w.art_under(icebreak_themes::themes::package::art::ArtSurface::Members))
-        .child(
+        .children(w.compact().then(|| {
             row()
                 .w_full()
                 .h(48.0)
                 .px(16.0)
                 .items_center()
                 .children(w.back_lead())
-                .child(text(tr("Members")).font(type_::TITLE).color(look.text)),
-        )
-        .child(icebreak_rune_kit::widgets::line(look));
+                .child(text(tr("Members")).font(type_::TITLE).color(look.text))
+        }));
     if let Some(activity) = super::activity::panel(w) {
         panel = panel.child(activity);
     }

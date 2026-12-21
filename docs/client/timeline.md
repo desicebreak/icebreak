@@ -1,5 +1,8 @@
 # Header and timeline
 
+Short timelines sit just above the composer. Its field and controls share a rounded border. Avatars without a picture show
+a white initial on a stable background colour chosen from the name.
+
 The header (`crates/icebreak-rune-timeline/src/header.rs`) shows a DM's avatar and
 presence or a channel's icon, a thread's channel (which leads back to it),
 the name, a channel's topic on one line after a dot (ending in an

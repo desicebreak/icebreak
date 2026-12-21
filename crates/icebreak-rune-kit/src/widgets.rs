@@ -99,9 +99,18 @@ pub fn line(look: &Look) -> El {
     el().w_full().h(1.0).fill(look.line)
 }
 
-/// A round picture's stand-in: the name's first letter on the avatar
-/// ground, until pictures are ported.
-pub fn initials(look: &Look, name: &str, side: f32) -> El {
+/// A white initial on a stable tint while no avatar picture is available.
+pub fn initials(_look: &Look, name: &str, side: f32) -> El {
+    const TINTS: [u32; 8] = [
+        0xc2554d, 0xb86e22, 0x3a9357, 0x2b8a98, 0x4a74c9, 0x7a5fc9, 0xb34f8c, 0x646b7a,
+    ];
+    // Match the Iced palette and FNV-1a name hash without allocating a lowercase name.
+    let mut hash = 0x811c_9dc5_u32;
+    for ch in name.chars().flat_map(char::to_lowercase) {
+        for byte in ch.encode_utf8(&mut [0; 4]).bytes() {
+            hash = (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193);
+        }
+    }
     let letter: String = name
         .chars()
         .find(|c| c.is_alphanumeric())
@@ -109,12 +118,12 @@ pub fn initials(look: &Look, name: &str, side: f32) -> El {
         .collect();
     el().size(side, side)
         .radius(side / 2.0)
-        .fill(look.avatar)
+        .fill(rgb(TINTS[(hash >> 20) as usize % TINTS.len()]))
         .center()
         .child(
             text(letter.to_uppercase())
-                .font(type_::NAME)
-                .color(look.text),
+                .font(rune::TextStyle::new(side * 0.4, 500.0))
+                .color(rgb(0xffffff)),
         )
 }
 

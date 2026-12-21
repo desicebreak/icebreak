@@ -270,7 +270,7 @@ pub fn view(w: &Window, room: &ChatRoom) -> El {
         .grow(1.0)
         .min_w(0.0)
         .min_h(44.0)
-        .px(12.0)
+        .px(4.0)
         .py(12.0)
         .radius(8.0)
         .fill(look.field);
@@ -290,7 +290,15 @@ pub fn view(w: &Window, room: &ChatRoom) -> El {
                 |w: &mut Window, id, _, _| w.plugin_field_picked(id),
             );
     }
-    let mut input_row = row().w_full().gap(8.0).items_center();
+    let mut input_row = row()
+        .w_full()
+        .min_h(58.0)
+        .px(6.0)
+        .gap(2.0)
+        .items_center()
+        .radius(12.0)
+        .fill(look.field)
+        .border(1.0, look.line);
     if !inert {
         let tools_open = w.composer_tools.tools_open;
         let plus = w.client.app.can_start_threads() || w.client.app.can_create_polls();
@@ -367,8 +375,8 @@ pub fn view(w: &Window, room: &ChatRoom) -> El {
     } else {
         state.typing_line().iter().map(|piece| piece.0).collect()
     };
-    frame.child(row().w_full().px(16.0).child(input_row)).child(
-        el().w_full().h(20.0).px(16.0).pb(4.0).child(
+    frame.child(row().w_full().px(8.0).child(input_row)).child(
+        el().w_full().h(16.0).px(16.0).child(
             text(typing)
                 .font(type_::SMALL)
                 .color(look.secondary)
