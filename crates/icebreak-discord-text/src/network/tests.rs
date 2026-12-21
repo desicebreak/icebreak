@@ -95,6 +95,90 @@ fn signing_out_beside_another_network_leaves_the_session_waiting_for_a_link() {
     });
 }
 
+#[test]
+#[ignore = "needs testing/fake_discord.ts and ICEBREAK_DISCORD_TEST_SERVER"]
+fn signs_in_by_qr_code_in_its_session_and_connects() {
+    use icebreak_protocol::backend::{QR, SignInAnswers, SignInProgress};
+    let (runtime, _calls, session, mut events) = start(false);
+    runtime.block_on(async {
+        until(
+            &mut events,
+            |event| matches!(event, Event::Account(_, AccountEvent::View(view)) if view.online()),
+        )
+        .await;
+        let discord = icebreak_model::network::Network::Discord;
+        let logout = Command::Account(AccountCommand::Logout(discord));
+        session.commands.send(logout).unwrap();
+        until(&mut events, |event| {
+            matches!(
+                event,
+                Event::Account(_, AccountEvent::Accounts { accounts, .. }) if accounts.is_empty()
+            )
+        })
+        .await;
+        // Signed out beside another network, the session links again: the
+        // code shows, Alice scans and confirms it, and the account connects.
+        let answers = SignInAnswers {
+            network: discord,
+            answers: vec![(QR.0, QR.1.to_owned())],
+        };
+        session
+            .commands
+            .send(Command::Account(AccountCommand::SignIn(answers)))
+            .unwrap();
+        until(&mut events, |event| {
+            matches!(
+                event,
+                Event::Account(_, AccountEvent::SignIn(SignInProgress::Code(code)))
+                    if code.starts_with("https://discord.com/ra/")
+            )
+        })
+        .await;
+        control("qr-scan").await;
+        until(&mut events, |event| {
+            matches!(
+                event,
+                Event::Account(_, AccountEvent::SignIn(SignInProgress::Scanned(name))) if name == "alice"
+            )
+        })
+        .await;
+        control("qr-confirm").await;
+        until(&mut events, |event| {
+            matches!(
+                event,
+                Event::Account(_, AccountEvent::SignIn(SignInProgress::Done))
+            )
+        })
+        .await;
+        until(
+            &mut events,
+            |event| matches!(event, Event::Account(_, AccountEvent::View(view)) if view.online()),
+        )
+        .await;
+        drop(session.commands);
+        tokio::time::timeout(Duration::from_secs(10), session.task)
+            .await
+            .expect("the session ends")
+            .unwrap();
+    });
+}
+
+/// Asks the fake to act as a phone would: `qr-scan`, `qr-confirm`.
+async fn control(what: &str) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let server = icebreak_discord_proto::client::test_server().unwrap();
+    let address = server.trim_start_matches("http://").trim_end_matches('/');
+    let mut control = tokio::net::TcpStream::connect(address).await.unwrap();
+    let request = format!(
+        "POST /_control/{what} HTTP/1.1\r\nHost: {address}\r\n\
+         Content-Length: 0\r\nConnection: close\r\n\r\n"
+    );
+    control.write_all(request.as_bytes()).await.unwrap();
+    let mut answer = String::new();
+    control.read_to_string(&mut answer).await.unwrap();
+    assert!(answer.contains("200 OK"), "{answer}");
+}
+
 /// Starts Discord's session on the fake's linked account, as the window's
 /// or beside another network's.
 fn start(
