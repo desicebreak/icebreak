@@ -196,12 +196,12 @@ Icebreak starts from Discord as it last saw it, kept in the data directory by
 - `discord-pictures/` holds public avatars, server icons, emoji and stickers.
   Discord gives each version its own address. The decoder maps public
   pictures of 64 KiB or more into memory when loading avatars and icons.
-  The folder is pruned past 64 MiB.
+  The folder is pruned past 384 MiB on desktop and 128 MiB on phones.
 - `discord-previews/` holds the media proxy's encrypted previews of
   attachments and links. The proxy's signature (`ex`, `is` and `hm`)
   isn't part of the key, so a picture signed again is found. Still images
   can be decoded through a reader that decrypts one chunk at a time.
-  The folder is pruned past 192 MiB. Both folders keep pictures up to
+  The folder is pruned past 768 MiB on desktop and 256 MiB on phones. Both folders keep pictures up to
   8 MiB each and drop the least recently shown first.
 - `discord-build-number` holds the web client's build number as its page
   last gave it, which Icebreak sends with every request and the gateway's
@@ -1104,6 +1104,27 @@ wording for a user command's target, and whether its client writes a
 clicked command in the composer, aren't documented; Icebreak's follow the
 docs' fields and Discord's client as remembered.
 
+## Media downloads
+
+On unmetered desktop connections Icebreak warms emoji, stickers, avatars and
+server icons with twelve workers. Phones use three. At least two picture
+download slots stay available for foreground requests. The GIF home and
+favourites each warm up to eight files at once on desktop or two on a phone.
+Around a conversation, the next and previous 20 rows on desktop or four on
+a phone can warm their avatars, emoji and attachment previews on disk.
+This skips blocked and ignored authors, spoiler attachments and audio.
+Only the visible window asks for decoded previews.
+
+Metered connections pause queued media downloads. Visible media still loads
+on demand and transfers already in flight can finish. NetworkManager reports
+the connection cost on Linux, Windows uses the internet connection profile,
+Android follows the default network and Apple devices follow expensive and
+constrained paths. Linux desktops without NetworkManager assume unmetered
+access. Switching networks keeps the disk cache. Public and encrypted picture
+folders are checked at startup and after writing another eighth of their
+respective budgets. When over budget they drop the least recently used
+files down to three quarters of their limit.
+
 ## GIFs
 
 The GIF button left of the emoji button, or Ctrl+G, opens a picker with two
@@ -1129,10 +1150,10 @@ its desktop client does:
 - A favourite's thumbnail is kept in `discord-gifs/`: a video, or a file up to
   256 KiB, as it came, and any other as a VP9 WebM at the tile's width, which
   keeps its frames and timing. One whose GIF is no longer
-  favourited goes when Discord's list comes at a start, and past 200 MiB the
+  favourited goes when Discord's list comes at a start, and past 768 MiB on desktop or 256 MiB on phones the
   least lately shown go.
-- A start fetches ahead, in the background, four at a time, the favourites
-  missing that need no encoding, up to 150 MiB in all: videos up to 8 MiB,
+- On an unmetered connection a start fills three quarters of that budget
+  with missing favourites that need no encoding: videos up to 8 MiB,
   named by their address, and other files up to 256 KiB. Most favourites are
   Discord's media proxy of a file, so these downloads come from Discord, though
   outside its API's rate limits. A larger GIF is left for its tile, which
@@ -1144,7 +1165,7 @@ its desktop client does:
   `discord-gif-home/`, fetched when the home's answer comes and pruned to what it
   then offers, so those tiles animate from the disk. Nothing else of the home is
   kept: the Favorites tile shows a favourite, which `discord-gifs/` holds, and
-  the Trending GIFs tile loads as it shows. The answer itself is kept beside
+  the Trending GIFs tile is cached with the terms. The answer itself is kept beside
   those pictures in `discord-gif-home.json` with the time it came, and a start
   within a day shows it without asking Discord at all, whose trending terms move
   daily. The favourites and the home are asked for once at a start, before the

@@ -4684,6 +4684,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
+ "cc",
  "chacha20poly1305 0.10.1",
  "chrono",
  "cookie_store",
@@ -4711,6 +4712,8 @@ dependencies = [
  "toml",
  "tracing",
  "url",
+ "windows 0.62.2",
+ "zbus",
 ]
 
 [[package]]

@@ -10,8 +10,7 @@ mod favorites;
 mod pictures;
 
 use ahead::{
-    FETCHES_AHEAD, FetchedAhead, fetch_favorite_ahead, keep_home_pictures, kept_gif, kept_home,
-    now_ms, thumbnail,
+    FetchedAhead, fetch_favorite_ahead, keep_home_pictures, kept_gif, kept_home, now_ms, thumbnail,
 };
 pub(crate) use favorites::favorite_gif;
 pub(super) use favorites::favorites;
@@ -109,8 +108,13 @@ pub(super) fn command(
                         categories, preview,
                     )))));
                     if icebreak_discord_api::cache::gif_home_is_fresh(home.fetched) {
-                        let urls = home.terms.iter().map(|term| term.src.clone()).collect();
-                        keep_home_pictures(&discord, urls).await;
+                        let urls = home
+                            .terms
+                            .iter()
+                            .map(|term| term.src.clone())
+                            .chain(home.preview.iter().map(|gif| gif.src.clone()))
+                            .collect();
+                        keep_home_pictures(&discord, urls, &events).await;
                         return;
                     }
                 }
@@ -141,6 +145,7 @@ pub(super) fn command(
                         })
                         .await;
                         let preview = trending.preview.map(gif);
+                        let cover = preview.as_ref().map(|gif| gif.src.clone());
                         let _ = events.send(Event::Expressions(ExpressionEvent::GifCategories(
                             Ok((categories, preview)),
                         )));
@@ -148,8 +153,9 @@ pub(super) fn command(
                             .categories
                             .into_iter()
                             .map(|category| category.src)
+                            .chain(cover)
                             .collect();
-                        keep_home_pictures(&discord, urls).await;
+                        keep_home_pictures(&discord, urls, &events).await;
                     }
                     // A kept home still shows when Discord can't be asked.
                     Err(error) if kept.is_some() => {
@@ -270,8 +276,11 @@ pub(super) fn command(
                     .filter(|url| icebreak_discord_proto::gifs::small_video(url).is_some())
                     .count();
                 let ahead = Arc::new(std::sync::Mutex::new(FetchedAhead::default()));
-                // Four at a time: nobody is waiting on these.
-                let turns = Arc::new(tokio::sync::Semaphore::new(FETCHES_AHEAD));
+                let workers = tokio::select! {
+                    budget = icebreak_discord_api::media_policy::unmetered() => budget.gifs,
+                    _ = events.closed() => return,
+                };
+                let turns = Arc::new(tokio::sync::Semaphore::new(workers));
                 for url in urls {
                     let Ok(turn) = turns.clone().acquire_owned().await else {
                         return;
@@ -287,6 +296,10 @@ pub(super) fn command(
                     if bytes >= room || limited {
                         break;
                     }
+                    tokio::select! {
+                        _ = icebreak_discord_api::media_policy::unmetered() => {}
+                        _ = events.closed() => return,
+                    }
                     let discord = discord.clone();
                     let ahead = ahead.clone();
                     tokio::spawn(async move {
@@ -299,7 +312,7 @@ pub(super) fn command(
                     });
                 }
                 // Every turn back means every download ended.
-                let _ = turns.acquire_many(FETCHES_AHEAD as u32).await;
+                let _ = turns.acquire_many(workers as u32).await;
                 let ahead = ahead
                     .lock()
                     .unwrap_or_else(|poisoned| poisoned.into_inner());

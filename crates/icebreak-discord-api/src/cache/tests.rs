@@ -351,6 +351,11 @@ fn prunes_the_least_lately_used_files() {
     assert_eq!(left(), ["c", "d", "e"]);
     media::prune(directory.path(), u64::MAX, 2);
     assert_eq!(left(), ["e"]);
+    std::fs::write(directory.path().join("f.partial"), [0; 200]).unwrap();
+    media::prune_files(directory.path(), 50, usize::MAX, true);
+    assert_eq!(left(), ["f.partial"]);
+    media::prune(directory.path(), 50, usize::MAX);
+    assert!(left().is_empty());
 }
 
 #[test]

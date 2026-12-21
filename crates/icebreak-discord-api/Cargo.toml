@@ -55,3 +55,10 @@ url.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = "0.2.191"
+zbus = { version = "5.19", default-features = false, features = ["async-io"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Networking_Connectivity"] }
+
+[build-dependencies]
+cc = "1"

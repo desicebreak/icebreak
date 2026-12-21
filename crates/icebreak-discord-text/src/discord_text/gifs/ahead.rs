@@ -1,8 +1,5 @@
 use super::*;
 
-/// How many favourites a start fetches ahead at once.
-pub(super) const FETCHES_AHEAD: usize = 4;
-
 /// What one favourite's fetching ahead came to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Ahead {
@@ -74,6 +71,9 @@ pub(super) async fn fetch_favorite_ahead(discord: &Discord, url: &str) -> Ahead 
     if let Ok(Some(found)) = found {
         return found;
     }
+    if icebreak_discord_api::media_policy::current().gifs == 0 {
+        return Ahead::Skipped;
+    }
     let limit = if names_video(url) {
         KEPT_UNMADE
     } else {
@@ -124,7 +124,11 @@ pub(super) fn is_own_thumbnail(file: &std::path::Path, size: u64) -> bool {
 
 /// Keeps the home's pictures at `urls`, each trending term's first GIF, so its
 /// tiles animate from the disk, and lets go of those it no longer offers.
-pub(super) async fn keep_home_pictures(discord: &Discord, mut urls: Vec<String>) {
+pub(super) async fn keep_home_pictures(
+    discord: &Discord,
+    mut urls: Vec<String>,
+    events: &UnboundedSender<Event>,
+) {
     urls.retain(|url| !url.is_empty());
     urls.sort_unstable();
     urls.dedup();
@@ -136,11 +140,19 @@ pub(super) async fn keep_home_pictures(discord: &Discord, mut urls: Vec<String>)
     else {
         return;
     };
-    let turns = Arc::new(tokio::sync::Semaphore::new(4));
+    let workers = tokio::select! {
+        budget = icebreak_discord_api::media_policy::unmetered() => budget.gifs,
+        _ = events.closed() => return,
+    };
+    let turns = Arc::new(tokio::sync::Semaphore::new(workers));
     for url in urls {
         let Ok(turn) = turns.clone().acquire_owned().await else {
             return;
         };
+        tokio::select! {
+            _ = icebreak_discord_api::media_policy::unmetered() => {}
+            _ = events.closed() => return,
+        }
         let discord = discord.clone();
         tokio::spawn(async move {
             let _turn = turn;
@@ -202,7 +214,7 @@ pub(super) async fn keep_home_picture(discord: &Discord, url: &str) -> Option<()
         tokio::task::spawn_blocking(move || icebreak_discord_api::cache::kept_gif_home(&known))
             .await
             .ok()?;
-    if kept.is_some() {
+    if kept.is_some() || icebreak_discord_api::media_policy::current().gifs == 0 {
         return None;
     }
     let limit = MAX_GIF_BYTES as u64;
