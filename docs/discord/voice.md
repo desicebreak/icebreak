@@ -295,7 +295,8 @@ grade or the encryption does. `talks_to_the_fake_server` checks the ping and
 the loss are measured.
 
 While this account's screen is live, a Stream tab says how it goes out:
-the encoder and where it runs ("NVENC on the GPU", "x264 on the CPU"), the
+the encoder and where it runs ("Vulkan Video on renderD129 (nvidia)", or off
+Linux "NVENC on the GPU" and "x264 on the CPU"), the
 codec Discord chose, what's captured and its size before it's fitted to the
 stream ("2560×1440 screen"), the size and frame rate sent, the bitrate sent
 over the last second beside the one aimed for, which follows what the uplink
@@ -430,7 +431,7 @@ priority, as PipeWire's set them for its group; otherwise they stay as they
 were. The microphone's thread, which runs the noise suppressor, raises its
 priority a step below theirs (`audio_io::raise_capture_priority`): MMCSS's
 "Audio" task on Windows, `SCHED_FIFO` at 9 on Linux. Above every ordinary
-thread, a stream's x264 encoder or a game on a weak processor doesn't hold it
+thread, a stream's x264 encoder off Linux or a game on a weak processor doesn't hold it
 up past the microphone's buffer, which others hear as a robotic voice; see
 [Microphone](#microphone) for how it catches up when it's held up all the
 same. Each thread logs at info level, once as it starts, whether it was
@@ -477,8 +478,10 @@ stream at rid "100", at most 1280×720 and 30 frames a second. Discord's
 clients offer a second layer at quality 50; Icebreak sends one, as its Go Live
 does. Turning it off sends op 12 again with a video SSRC of 0 and no
 streams. Icebreak offers H264 to encode, as for Go Live, and both H264 and VP8 to
-decode. The camera's pictures go to x264 on the camera's own thread, at Go
-Live's lighter effort and 1.5 Mbit/s, and each frame to the call's thread, which encrypts it with DAVE
+decode. The camera's pictures are encoded on the camera's own thread at
+1.5 Mbit/s: on Linux by a GPU, which also scales the self-view, and nothing
+else (see [Cameras on Linux](../client/video.md#cameras-on-linux)); elsewhere
+by x264 at Go Live's lighter effort. Each frame goes to the call's thread, which encrypts it with DAVE
 and sends it as Go Live's packetizer does: sender reports, a resend from RTX
 for each NACK, and a keyframe when someone asks with a PLI. A frame the
 call's thread can't take in time is dropped, and the next one is a keyframe.

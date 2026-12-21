@@ -41,6 +41,10 @@ emojis = "0.9"
 # The stream worker hands video frames to the UI through a shared mapping.
 memmap2 = "0.9"
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# Or, from a worker that decodes in hardware, as DMA-BUFs over a socket.
+icebreak-media-hw = { path = "../icebreak-media-hw" }
+
 [dev-dependencies]
 futures-util.workspace = true
 # The picture converter's libyuv is in libwebrtc's archive, which this crate's tests

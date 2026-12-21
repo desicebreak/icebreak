@@ -28,3 +28,8 @@ futures-util.workspace = true
 # The fake server tests fetch with the HTTP client, as the service does.
 reqwest = { version = "0.13", default-features = false, features = ["cookies", "http2", "rustls-no-provider", "socks", "stream"] }
 tempfile.workspace = true
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+# Go Live from the GPU: the test screen's PipeWire source, captured and
+# encoded on VA-API, for the fake to decode.
+icebreak-media-hw = { path = "../icebreak-media-hw", features = ["vaapi", "screencast", "vulkan", "fixtures"] }

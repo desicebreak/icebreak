@@ -1,0 +1,100 @@
+# Icebreak: workspace = true keys written out from Rune's workspace at this rev; see README.icebreak.md.
+[package]
+name = "rune-media-surface"
+version = "0.0.1"
+edition = "2024"
+license = "MIT"
+description = "Zero-copy native video surfaces (IOSurface, D3D shared textures, Linux dmabufs, AHardwareBuffer, web external textures), refcounted video frame handles, and rational time primitives for Rune."
+
+[features]
+default = ["metal-backend", "web-video", "wgsl-compiler", "rune-gpu/default"]
+# macOS and iOS: interoperate with Rune's native Metal backend (zero-copy CVPixelBuffer import).
+metal-backend = ["rune-gpu/metal-backend"]
+# Web (`wasm32-unknown-unknown`): compile `SurfaceRenderer`, `SurfaceImporter`, `ExternalSurface`,
+# and `video.wgsl` so CPU `ByteFrame` native surfaces render on WebGPU/WebGL2 without browser
+# `<video>` or DOM external-image bindings (`web-video`). No effect on native.
+web-surface = []
+# Web (`wasm32`): upload browser video and external image frames into a pooled `Rgba8Unorm` GPU
+# texture via `Queue::copy_external_image_to_texture` (WebGPU and WebGL2). Implies `web-surface`.
+# Off (for example with `default-features = false`), `web-sys` media bindings are omitted (and
+# without `web-surface`, `SurfaceRenderer` stays uninhabited and `video.wgsl` is omitted).
+web-video = ["web-surface", "dep:js-sys", "dep:wasm-bindgen", "dep:web-sys"]
+# Enable runtime WGSL compilation/validation via `rune-wgsl` and `rune-gpu/wgsl-compiler` (implied by `default`).
+wgsl-compiler = ["dep:rune-wgsl", "rune-gpu/wgsl-compiler"]
+# Deprecated no-op alias (Apple uses direct Metal).
+wgpu-metal-fallback = []
+# Internal test hooks consumed by `rune-media-av`'s `[dev-dependencies]` unit tests.
+test-hooks = []
+
+[dependencies]
+bytemuck = { version = "1.25", features = ["min_const_generics"] }
+rune-core = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", default-features = false }
+rune-gpu = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", default-features = false }
+rune-image = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", default-features = false }
+rune-staging = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d" }
+rune-wgsl = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", optional = true }
+
+[dev-dependencies]
+rune-gpu = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", default-features = false, features = ["test-shader-archives"] }
+
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+js-sys = { version = "0.3", optional = true }
+wasm-bindgen = { version = "0.2", optional = true }
+web-sys = { version = "0.3", optional = true, features = ["CanvasRenderingContext2d", "Document", "Element", "HtmlCanvasElement", "HtmlElement", "HtmlMediaElement", "HtmlVideoElement", "ImageBitmap", "OffscreenCanvas", "VideoFrame", "Window"] }
+
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+# Zero-copy Metal import (`NativeSurface`): CoreFoundation, CoreGraphics, CoreVideo, Foundation,
+# IOSurface, and Metal (no AVFoundation or CoreMedia).
+rune-objc = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", features = ["core-graphics", "core-video", "foundation", "io-surface", "metal"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+# Flat Win32 C types, constants, and functions; COM interfaces for D3D/DXGI live in
+# `rune_gpu::win_com`.
+rune-win32 = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d" }
+
+[target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
+# Raw Vulkan external memory/semaphore interop (`native_surface::linux` dmabufs and
+# `native_surface::android` AHardwareBuffer import) via `rune_gpu::vk`.
+libc = { version = "0.2.191" }
+
+# Icebreak: the workspace's lints, written out; this crate is not in a workspace here.
+[lints.rust]
+# shared-lints begin
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+# shared-lints end
+unsafe_code = "deny" # pure-Rust crates use #![forbid(unsafe_code)]; FFI/SIMD leaf modules opt in locally
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(rune_wasm_split)'] }
+
+[lints.clippy]
+# shared-lints begin
+await_holding_lock = "deny"
+await_holding_refcell_ref = "deny"
+dbg_macro = "deny"
+disallowed_methods = "deny"
+disallowed_types = "deny"
+expect_used = "allow" # explicit .expect(...) documents checked invariants across examples, benches, and helpers
+let_underscore_must_use = "deny"
+todo = "warn"
+undocumented_unsafe_blocks = "deny"
+unwrap_used = "allow" # noisy restriction lint across examples, benches, test helpers, and validated internal invariants
+# shared-lints end
+assertions_on_constants = "allow" # tests use compile-time invariant checks and `assert!(false, ...)`
+chunks_exact_to_as_chunks = "allow" # pixel and buffer loops use `chunks_exact(N)` consistently for fixed and runtime strides
+cloned_ref_to_slice_refs = "allow" # single-element `&[v.clone()]` slice literals read more directly in tests
+collapsible_if = "allow" # nested `if` / `if let` blocks are often split intentionally for readability
+collapsible_match = "allow" # explicit `if` inside `match` arms avoids overly dense match guards
+enum_variant_names = "allow" # shared prefixes/postfixes clarify domain enum variants
+field_reassign_with_default = "allow" # mutating selected fields on `Default::default()` is clearer in builders and tests
+large_enum_variant = "allow" # scene, command, and CLI enums intentionally keep variants unboxed for locality
+len_zero = "allow" # explicit `len() > 0` / `len() >= 1` is clearer in numeric assertions and tests
+manual_is_multiple_of = "allow" # `x % n == 0` is idiomatic and immediately clear
+manual_range_contains = "allow" # explicit `lo <= x && x <= hi` bounds read more directly in math and layout code
+needless_borrows_for_generic_args = "allow" # `&expr` for `impl Into` / `AsRef` generic args is benign style noise
+needless_range_loop = "allow" # parallel-index loops over geometry and frame buffers are clearer by index
+ptr_arg = "allow" # internal helpers sometimes take `&mut Vec<T>` or `&String` directly
+result_large_err = "allow" # pairs with `large_enum_variant` for rich internal error payloads
+single_range_in_vec_init = "allow" # intentional single-range `[a..b]` / `vec![a..b]` fixtures in text and diff tests
+too_many_arguments = "allow" # graphics, shader, and layout helpers pass many geometric and style parameters
+type_complexity = "allow" # UI callbacks, animation tracks, and Lottie parsers use nested generic types
+wrong_self_convention = "allow" # internal `to_*` / `from_*` / `into_*` helpers intentionally borrow `self`

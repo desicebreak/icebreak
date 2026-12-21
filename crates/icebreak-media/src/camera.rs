@@ -1,11 +1,19 @@
 //! Cameras: listing them, and capturing one for a call or a Go Live stream.
-//! Linux and Windows capture with libwebrtc's capture module
-//! (`native/camera.cc`), through V4L2 and DirectShow, which converts each
-//! frame into the same two I420 buffers.
+//! Linux films through PipeWire (`pipewire`): each picture comes as the
+//! camera filmed it, for an encoder that converts it on the GPU, or in I420
+//! for one that wants that. Windows films through libwebrtc's capture module
+//! and DirectShow (`native`), in I420.
 //!
 //! `ICEBREAK_CAMERA_TEST_PATTERN=1` adds a camera that films moving colour bars,
 //! for tests and screenshots on machines without a camera, and
 //! `ICEBREAK_CAMERA_TEST_DELAY_MS` makes it as slow to open as a real one.
+
+#[cfg(all(target_os = "linux", feature = "discord"))]
+pub mod gpu;
+#[cfg(windows)]
+mod native;
+#[cfg(target_os = "linux")]
+pub(crate) mod pipewire;
 
 use std::{
     pin::Pin,
@@ -18,6 +26,8 @@ use std::{
 };
 
 use anyhow::{Result, bail};
+#[cfg(target_os = "linux")]
+use icebreak_media_hw::frame::{DRM_FORMAT_YUV420, Shared};
 
 use icebreak_model::{picture::I420, voice::Device};
 
@@ -28,13 +38,25 @@ pub const WIDTH: u32 = 1280;
 pub const HEIGHT: u32 = 720;
 pub const FPS: u32 = 30;
 
-/// The test pattern's id and name, and its size.
-const TEST_PATTERN: &str = "test-pattern";
+/// The test pattern's id, its name and its size.
+pub(crate) const TEST_PATTERN: &str = "test-pattern";
+pub(crate) const TEST_PATTERN_NAME: &str = "Test pattern";
 const TEST_PATTERN_SIZE: (u32, u32) = (640, 360);
 
 /// What a camera's pictures go to, on the camera's own thread. The planes
 /// last until it returns.
 pub type Sink = Box<dyn FnMut(&I420<'_>) + Send>;
+
+/// What a camera's pictures go to on Linux as it films them, YUY2, NV12
+/// or I420 in shared memory, on its own thread. The bytes last until it
+/// returns.
+#[cfg(target_os = "linux")]
+pub type RawSink = Box<dyn FnMut(&Shared<'_>)>;
+
+/// What makes a [`RawSink`] on the camera's thread, so the sink may hold
+/// what stays on one thread, as VA-API's encoder does.
+#[cfg(target_os = "linux")]
+pub type MakeRawSink = Box<dyn FnOnce() -> RawSink + Send>;
 
 /// The largest picture a camera gives, and how many a second: width,
 /// height, frames.
@@ -62,133 +84,41 @@ pub fn list() -> Vec<Device> {
     if test_pattern() {
         devices.push(Device {
             id: TEST_PATTERN.into(),
-            name: "Test pattern".into(),
+            name: TEST_PATTERN_NAME.into(),
         });
     }
-    #[cfg(any(target_os = "linux", windows))]
+    #[cfg(target_os = "linux")]
+    pipewire::list(&mut devices);
+    #[cfg(windows)]
     native::list(&mut devices);
     devices
 }
 
-/// libwebrtc's capture module, through `native/camera.cc`.
-#[cfg(any(target_os = "linux", windows))]
-mod native {
-    use std::ffi::{CStr, CString, c_char, c_int, c_void};
-
-    use anyhow::{Context, Result, bail};
-
-    use super::{Sink, Size};
-    use icebreak_model::{
-        picture::{I420, RawPicture},
-        voice::Device,
-    };
-
-    #[repr(C)]
-    struct RawCamera {
-        _private: [u8; 0],
+/// The camera `id`, or the first one.
+fn device(id: Option<&str>) -> Result<Device> {
+    let mut devices = list();
+    let found = id.and_then(|id| devices.iter().position(|device| device.id == id));
+    if devices.is_empty() {
+        bail!("No camera found. Connect one and try again.");
     }
+    Ok(devices.swap_remove(found.unwrap_or(0)))
+}
 
-    type RawSink = extern "C" fn(user: *mut c_void, picture: *const RawPicture);
-
-    type RawEach = extern "C" fn(user: *mut c_void, name: *const c_char, id: *const c_char);
-
-    unsafe extern "C" {
-        fn icebreak_camera_list(each: RawEach, user: *mut c_void);
-        fn icebreak_camera_open(
-            id: *const c_char,
-            width: c_int,
-            height: c_int,
-            fps: c_int,
-            frame: RawSink,
-            user: *mut c_void,
-        ) -> *mut RawCamera;
-        fn icebreak_camera_close(camera: *mut RawCamera);
-    }
-
-    extern "C" fn listed(user: *mut c_void, name: *const c_char, id: *const c_char) {
-        // SAFETY: `user` is the list being filled, and both strings are
-        // terminated, for this call.
-        let devices = unsafe { &mut *user.cast::<Vec<Device>>() };
-        let text = |chars| {
-            // SAFETY: both strings are terminated, as above.
-            unsafe { CStr::from_ptr(chars) }
-                .to_string_lossy()
-                .into_owned()
-        };
-        devices.push(Device {
-            id: text(id),
-            name: text(name),
-        });
-    }
-
-    /// Adds each camera, from one look at the devices: each look opens
-    /// every video device the system has.
-    pub(super) fn list(devices: &mut Vec<Device>) {
-        // SAFETY: the list outlives the call, which calls back only during it.
-        unsafe { icebreak_camera_list(listed, std::ptr::from_mut(devices).cast()) };
-    }
-
-    /// A camera filming through the module until dropped.
-    pub(super) struct Camera {
-        raw: *mut RawCamera,
-        /// Where the module sends pictures; it must outlive the camera.
-        _sink: Box<Sink>,
-    }
-
-    // SAFETY: the camera is only opened and closed through this handle, from
-    // whichever thread holds it; pictures arrive on the module's own thread.
-    unsafe impl Send for Camera {}
-
-    extern "C" fn deliver(user: *mut c_void, picture: *const RawPicture) {
-        // SAFETY: `user` is the camera's boxed sink, alive until the camera
-        // closes, which waits for its thread; the planes last for this call.
-        let sink = unsafe { &mut *user.cast::<Sink>() };
-        // SAFETY: the picture and its planes last for this call, as above.
-        if let Some(picture) = unsafe { picture.as_ref().and_then(|raw| I420::from_raw(raw)) } {
-            sink(&picture);
-        }
-    }
-
-    impl Camera {
-        pub(super) fn open(id: &str, (width, height, fps): Size, sink: Sink) -> Result<Self> {
-            let id = CString::new(id).context("not a camera id")?;
-            let mut sink = Box::new(sink);
-            let user = std::ptr::from_mut::<Sink>(sink.as_mut()).cast::<c_void>();
-            // SAFETY: the id is terminated, and `user` stays boxed until the
-            // camera closes.
-            let raw = unsafe {
-                icebreak_camera_open(
-                    id.as_ptr(),
-                    width as c_int,
-                    height as c_int,
-                    fps as c_int,
-                    deliver,
-                    user,
-                )
-            };
-            if raw.is_null() {
-                bail!("Could not start your camera. It may be in use by another app.");
-            }
-            Ok(Self { raw, _sink: sink })
-        }
-    }
-
-    impl Drop for Camera {
-        fn drop(&mut self) {
-            // SAFETY: opened by icebreak_camera_open and closed once; no picture
-            // arrives after this returns, so the sink can go.
-            unsafe { icebreak_camera_close(self.raw) };
-        }
+/// Waits as long as `ICEBREAK_CAMERA_TEST_DELAY_MS` says, as a real camera
+/// takes to open.
+fn delay_test_pattern() {
+    let delay = std::env::var("ICEBREAK_CAMERA_TEST_DELAY_MS").ok();
+    if let Some(delay) = delay.and_then(|delay| delay.parse().ok()) {
+        std::thread::sleep(Duration::from_millis(delay));
     }
 }
 
 /// A camera filming until dropped.
 #[derive(Default)]
 pub struct Camera {
-    #[cfg(target_os = "linux")]
-    _native: Option<native::Camera>,
-    /// The thread that films, told to stop through the flag: the test
-    /// pattern's, or on Windows the one holding the native camera.
+    /// The thread that films, told to stop through the flag: PipeWire's
+    /// reader on Linux, the test pattern's, or on Windows the one holding
+    /// the native camera.
     thread: Option<(Arc<AtomicBool>, JoinHandle<()>)>,
 }
 
@@ -203,22 +133,44 @@ impl Camera {
     /// As [`Self::open`], with pictures at most `size`: a camera filming
     /// larger is scaled down to fit. The test pattern keeps its own size.
     pub fn open_at(id: Option<&str>, size: Size, sink: Sink) -> Result<Self> {
-        let devices = list();
-        let device = match id {
-            Some(id) => devices.iter().find(|device| device.id == id),
-            None => devices.first(),
-        };
-        let Some(device) = device.or_else(|| devices.first()) else {
-            bail!("No camera found. Connect one and try again.");
-        };
-        if device.id == TEST_PATTERN {
-            let delay = std::env::var("ICEBREAK_CAMERA_TEST_DELAY_MS").ok();
-            if let Some(delay) = delay.and_then(|delay| delay.parse().ok()) {
-                std::thread::sleep(Duration::from_millis(delay));
+        #[cfg(target_os = "linux")]
+        return Self::open_raw(id, size, Box::new(move || pipewire::to_i420(sink)));
+        #[cfg(not(target_os = "linux"))]
+        {
+            let device = device(id)?;
+            if device.id == TEST_PATTERN {
+                delay_test_pattern();
+                let mut sink = sink;
+                return Ok(Self::pattern(move || {
+                    move |width, height, bytes: &[u8]| sink(&i420(width, height, bytes))
+                }));
             }
-            return Ok(Self::pattern(sink));
+            Self::native(&device.id, size, sink)
         }
-        Self::native(&device.id, size, sink)
+    }
+
+    /// As [`Self::open_at`], with each picture as the camera films it, in
+    /// shared memory, for an encoder that converts it on the GPU, to the
+    /// sink `make` makes on the camera's thread.
+    #[cfg(target_os = "linux")]
+    pub fn open_raw(id: Option<&str>, size: Size, make: MakeRawSink) -> Result<Self> {
+        let device = device(id)?;
+        if device.id == TEST_PATTERN {
+            delay_test_pattern();
+            return Ok(Self::pattern(move || {
+                let mut sink = make();
+                move |width, height, bytes: &[u8]| {
+                    sink(&Shared {
+                        fourcc: DRM_FORMAT_YUV420,
+                        width,
+                        height,
+                        stride: width,
+                        bytes,
+                    });
+                }
+            }));
+        }
+        pipewire::film(&device.id, size, make)
     }
 
     /// Opens the camera `id`, or the first, as [`Self::open`] does, but on a
@@ -226,30 +178,62 @@ impl Camera {
     /// first picture has gone to `sink`, which can be a while after the
     /// camera opens. Dropped before that, it closes the camera.
     pub async fn start(replaced: Option<Self>, id: Option<String>, mut sink: Sink) -> Result<Self> {
+        Self::filming(replaced, move |mut filmed| {
+            Self::open(
+                id.as_deref(),
+                Box::new(move |picture| {
+                    sink(picture);
+                    filmed();
+                }),
+            )
+        })
+        .await
+    }
+
+    /// As [`Self::start`], at most `size`, with each picture as the camera
+    /// films it, to the sink `make` makes: see [`Self::open_raw`].
+    #[cfg(target_os = "linux")]
+    pub async fn start_raw(
+        replaced: Option<Self>,
+        id: Option<String>,
+        size: Size,
+        make: MakeRawSink,
+    ) -> Result<Self> {
+        Self::filming(replaced, move |mut filmed| {
+            let make: MakeRawSink = Box::new(move || {
+                let mut sink = make();
+                Box::new(move |picture| {
+                    sink(picture);
+                    filmed();
+                })
+            });
+            Self::open_raw(id.as_deref(), size, make)
+        })
+        .await
+    }
+
+    /// Runs `open` on a blocking thread once `replaced` has closed there,
+    /// handing it what its sink calls with each picture, and resolves once
+    /// the first has come.
+    async fn filming(
+        replaced: Option<Self>,
+        open: impl FnOnce(Box<dyn FnMut() + Send>) -> Result<Self> + Send + 'static,
+    ) -> Result<Self> {
         let (first, came) = tokio::sync::oneshot::channel();
         let mut first = Some(first);
-        let sink: Sink = Box::new(move |picture| {
-            sink(picture);
+        let filmed = Box::new(move || {
             if let Some(first) = first.take() {
                 let _ = first.send(());
             }
         });
         let camera = tokio::task::spawn_blocking(move || {
             drop(replaced);
-            Self::open(id.as_deref(), sink)
+            open(filmed)
         })
         .await??;
         // The sink lasts as long as the camera, so this ends with a picture.
         let _ = came.await;
         Ok(camera)
-    }
-
-    #[cfg(target_os = "linux")]
-    fn native(id: &str, size: Size, sink: Sink) -> Result<Self> {
-        Ok(Self {
-            _native: Some(native::Camera::open(id, size, sink)?),
-            thread: None,
-        })
     }
 
     /// DirectShow's objects live in a COM apartment that the module joins
@@ -295,22 +279,19 @@ impl Camera {
             .name("icebreak-camera".into())
             .spawn(move || film(&stopped))?;
         Ok(Self {
-            #[cfg(target_os = "linux")]
-            _native: None,
             thread: Some((stop, thread)),
         })
     }
 
-    /// Films moving colour bars at 30 frames a second.
-    fn pattern(mut sink: Sink) -> Self {
+    /// Films moving colour bars at 30 frames a second, each picture I420 in
+    /// one buffer: luma, then U and V at half size, to the sink `make`
+    /// makes on the pattern's thread.
+    fn pattern<S: FnMut(u32, u32, &[u8])>(make: impl FnOnce() -> S + Send + 'static) -> Self {
         let film = move |stopped: &AtomicBool| {
+            let mut sink = make();
             let (width, height) = TEST_PATTERN_SIZE;
-            let chroma = (width / 2 * height / 2) as usize;
-            let (mut y, u, v) = (
-                vec![0u8; (width * height) as usize],
-                vec![128u8; chroma],
-                vec![128u8; chroma],
-            );
+            let luma = (width * height) as usize;
+            let mut bytes = vec![128u8; luma + luma / 2];
             let started = Instant::now();
             let mut frame = 0u32;
             while !stopped.load(Ordering::Relaxed) {
@@ -320,7 +301,8 @@ impl Camera {
                 }
                 // Grey bars sliding across, with a bright block bouncing
                 // over them, so a still picture shows as one.
-                for (row, line) in y.chunks_exact_mut(width as usize).enumerate() {
+                let rows = bytes[..luma].chunks_exact_mut(width as usize);
+                for (row, line) in rows.enumerate() {
                     for (column, luma) in line.iter_mut().enumerate() {
                         *luma = 40 + (((column as u32 + frame * 4) / 80) % 6 * 30) as u8;
                         let block = (frame * 6) % (width - 80);
@@ -329,19 +311,28 @@ impl Camera {
                         }
                     }
                 }
-                let picture = I420 {
-                    width,
-                    height,
-                    y: &y,
-                    u: &u,
-                    v: &v,
-                    strides: [width, width / 2, width / 2],
-                };
-                sink(&picture);
+                sink(width, height, &bytes);
                 frame += 1;
             }
         };
         Self::spawn(film).unwrap_or_default()
+    }
+}
+
+/// The planes of an I420 picture in one buffer, as the test pattern makes
+/// it.
+#[cfg(not(target_os = "linux"))]
+fn i420(width: u32, height: u32, bytes: &[u8]) -> I420<'_> {
+    let luma = (width * height) as usize;
+    let (y, chroma) = bytes.split_at(luma);
+    let (u, v) = chroma.split_at(luma / 4);
+    I420 {
+        width,
+        height,
+        y,
+        u,
+        v,
+        strides: [width, width / 2, width / 2],
     }
 }
 
@@ -407,9 +398,57 @@ mod tests {
         assert_eq!(received.try_recv(), Ok(TEST_PATTERN_SIZE.0));
     }
 
+    /// A PipeWire camera filming YUY2, NV12 or I420 reaches an I420 sink,
+    /// as LiveKit takes it, in its own colours.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn films_a_pipewire_camera_in_i420() {
+        use icebreak_media_hw::{
+            frame::{DRM_FORMAT_NV12, DRM_FORMAT_YUV420, DRM_FORMAT_YUYV},
+            linux::test_screen::{HEIGHT, TestCamera, WIDTH, YUV, pipewire_runs, quarter},
+        };
+        if !pipewire_runs() {
+            eprintln!("no PipeWire: nothing filmed");
+            return;
+        }
+        crate::pipewire::ready();
+        for fourcc in [DRM_FORMAT_YUYV, DRM_FORMAT_NV12, DRM_FORMAT_YUV420] {
+            let filming = TestCamera::start(fourcc, (WIDTH, HEIGHT)).unwrap();
+            let (pictures, received) = std::sync::mpsc::channel();
+            let camera = Camera::open(
+                Some(&filming.id),
+                Box::new(move |picture| {
+                    let at = |x: u32, y: u32, plane: usize| {
+                        let (bytes, scale) =
+                            [(picture.y, 1), (picture.u, 2), (picture.v, 2)][plane];
+                        bytes[((y / scale) * picture.strides[plane] + x / scale) as usize]
+                    };
+                    let size = (picture.width, picture.height);
+                    let corners = [(40, 20), (280, 20), (280, 160), (40, 160)]
+                        .map(|(x, y)| [at(x, y, 0), at(x, y, 1), at(x, y, 2)]);
+                    let _ = pictures.send((size, corners));
+                }),
+            )
+            .unwrap();
+            let (size, corners) = received.recv_timeout(Duration::from_secs(5)).unwrap();
+            drop(camera);
+            assert_eq!(size, (WIDTH, HEIGHT), "{fourcc:#x}");
+            for (corner, (x, y)) in [(40, 20), (280, 20), (280, 160), (40, 160)]
+                .iter()
+                .enumerate()
+            {
+                assert_eq!(
+                    corners[corner],
+                    YUV[quarter(*x, *y, WIDTH, HEIGHT)],
+                    "{fourcc:#x}: corner {corner}"
+                );
+            }
+        }
+    }
+
     /// Films the first real camera for a second, or the first whose name
-    /// holds `ICEBREAK_TEST_CAMERA`: run with a camera, or a V4L2 loopback
-    /// device something writes to.
+    /// holds `ICEBREAK_TEST_CAMERA`: run with a camera, or a PipeWire node
+    /// such as `TestCamera` or a V4L2 loopback device something writes to.
     #[test]
     #[ignore = "needs a camera"]
     fn films_a_real_camera() {

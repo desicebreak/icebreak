@@ -59,11 +59,13 @@ impl Packetizer {
     }
 
     /// The packets carrying `frame`, unencrypted, with `timestamp` in the
-    /// 90 kHz clock. The last one has the marker bit. AV1 marks a keyframe
-    /// in its first packet; the other codecs' payloads show it themselves.
+    /// 90 kHz clock. The last one has the marker bit. AV1 and VP9 mark a
+    /// keyframe in their packets' headers; the other codecs' payloads show
+    /// it themselves.
     pub fn packets(&mut self, frame: &[u8], timestamp: u32, keyframe: bool) -> Vec<Vec<u8>> {
         let payloads = match self.codec {
             Codec::Vp8 => self.vp8_payloads(frame),
+            Codec::Vp9 => self.vp9_payloads(frame, keyframe),
             Codec::H264 => h264_payloads(frame),
             Codec::H265 => h265_payloads(frame),
             Codec::Av1 => av1_payloads(frame, keyframe),
@@ -158,6 +160,29 @@ impl Packetizer {
             .map(|(index, chunk)| {
                 let start = if index == 0 { 0x10 } else { 0 };
                 let mut payload = vec![0x80 | start, 0x80];
+                payload.extend_from_slice(&(0x8000 | self.picture).to_be_bytes());
+                payload.extend_from_slice(chunk);
+                payload
+            })
+            .collect();
+        self.picture = (self.picture + 1) & 0x7fff;
+        payloads
+    }
+
+    /// RFC 9628's non-flexible mode with one layer: a 15-bit picture ID,
+    /// P on a frame that predicts from earlier pictures, B on the first
+    /// packet and E on the last.
+    fn vp9_payloads(&mut self, frame: &[u8], keyframe: bool) -> Vec<Vec<u8>> {
+        let chunks: Vec<&[u8]> = frame.chunks(CHUNK).collect();
+        let last = chunks.len().saturating_sub(1);
+        let predicted = if keyframe { 0 } else { 0x40 };
+        let payloads = chunks
+            .into_iter()
+            .enumerate()
+            .map(|(index, chunk)| {
+                let start = if index == 0 { 0x08 } else { 0 };
+                let end = if index == last { 0x04 } else { 0 };
+                let mut payload = vec![0x80 | predicted | start | end];
                 payload.extend_from_slice(&(0x8000 | self.picture).to_be_bytes());
                 payload.extend_from_slice(chunk);
                 payload

@@ -19,6 +19,7 @@ own layer or below it, with the exceptions listed under the table. `cargo tree
 |---|---|---|
 | Data | [`text`](../crates/icebreak-text) | the text the app reads and writes: Discord's and Matrix's Markdown, links and mentions, the clock and the translated strings, with the build step that compiles the catalogues |
 | | [`plugin-api`](../crates/icebreak-plugin-api) | the wire types the app and the plugin helper both build: frames, manifest, capabilities, limits; no workspace crate below it |
+| | [`media-hw`](../crates/icebreak-media-hw) | video on the GPU: what each GPU decodes and encodes, frames as GPU buffers between processes, screen capture through the portal and PipeWire, and the hardware codecs that make them; no C of its own and no service knowledge ([video on the GPU](client/video.md)) |
 | | [`model`](../crates/icebreak-model) | what the window shows and the networks fill in: rooms, servers, members, messages, pictures, the people in a call, the ids that name a network's rooms; with `discord`, the data types Discord's payloads become (activities, apps' commands, permission bits). It builds `native/picture.c`, libyuv's scaling and conversion |
 | | [`discord-proto`](../crates/icebreak-discord-proto) | what Discord says: payload types and their reading from JSON, the HTTP client's setup, the gateway's WebSocket, and the account's `Snapshot` |
 | | [`plugin-types`](../crates/icebreak-plugin-types) | what the protocol and Discord's text service name of the plugin system (`MoreCall`, `Output`, `Note`, `News`, `envelope`), so neither names the plugin crates' modules; with `plugins` |
@@ -149,8 +150,8 @@ choices kept in `devices.toml` and sharing a window's sound. `audio_io.rs` and
 core installs the decoder for plugin sounds into `sounds::decoded::set_decoder`.
 
 `vendor/` holds patched copies of webrtc-sys, matrix-rtc-livekit, davey and
-tungstenite, plus x264's and FFmpeg's C source; see
-[dependency sources](building.md#dependency-sources). LiveKit itself comes
+tungstenite, plus x264's and FFmpeg's C source, which only builds off Linux
+use; see [dependency sources](building.md#dependency-sources). LiveKit itself comes
 from crates.io, not `vendor/`.
 
 Plugins, behind the `plugins` feature, are the plugin system's own half in the

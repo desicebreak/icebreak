@@ -73,44 +73,80 @@ encoder's `engine` and `codec` from the last stats a share reported, and the
 picture `size` (or "up to" the job's bounds before one was reported).
 `a_worker_that_dies_says_how` runs a worker script that kills itself, through
 `ICEBREAK_STREAM_WORKER`, which names the program to start instead of Icebreak.
-In a Wayland session, libwebrtc's capturer asks the screen sharing portal what
-to share. The portal answers over D-Bus through GLib, so the worker runs GLib's main
-context while it waits for the dialog and for frames. Icebreak tells Discord it's
-live only once frames flow, so a cancelled dialog shares nothing. Windows has
-no such dialog, and libwebrtc uses the portal only on Wayland, so elsewhere,
-as on Windows and in an X11 session such as XFCE's, the share menu lists the
-screens and windows libwebrtc's capturers find (`stream_worker::shareable`),
-and the worker captures the one picked by its id; see the
-[Windows guide](../windows-beta.md#go-live-on-windows). On X11 the capturers
-read the X server, and Icebreak's own windows are listed too. Libwebrtc
-composites the X11 cursor into the video when it is over the shared source.
-On Wayland, libwebrtc composites the cursor from PipeWire stream metadata.
-With Hide cursor when sharing enabled in Settings → Voice & Video, the
-worker asks libwebrtc to omit the pointer instead. The worker takes this
-setting when the stream starts and keeps it across source switches.
-`stream_worker::portal_picks` makes the choice as libwebrtc does:
-`XDG_SESSION_TYPE` starting with `wayland` and `WAYLAND_DISPLAY` set. The
-ignored `glances_at_the_listed_screens` and `shares_a_listed_screen_and_window`
-list, picture, share and switch between a screen and a window, under Xvfb on
-Linux; the latter's comment says what the window there needs.
+In a Wayland session, the worker asks the screen sharing portal what to share
+itself, and shares it on a GPU (below). Icebreak tells Discord it's live only
+once frames flow, so a cancelled dialog shares nothing. Windows has no such
+dialog, and the portal is only on Wayland, so elsewhere, as on Windows and
+in an X11 session such as XFCE's, the share menu lists the screens and
+windows there are (`stream_worker::shareable`), and the worker captures the
+one picked by its id; see the
+[Windows guide](../windows-beta.md#go-live-on-windows). On Windows and macOS
+libwebrtc's capturers find and capture them. On X11 Icebreak asks the X
+server itself (`icebreak_media_hw::linux::x11`, through x11rb): RandR's
+monitors are the screens, the window manager's clients
+(`_NET_CLIENT_LIST`) the windows, Icebreak's own included, and each picture
+comes through MIT-SHM, a window's from Composite's copy of it so what
+covers it doesn't show, and goes to the GPU share as a picture in shared
+memory. X11 leaves the cursor out of its pictures: XFixes gives its image,
+drawn in where it's over what's shared. On Wayland, the portal draws the
+cursor into the pictures. Hide cursor when sharing, in Settings → Voice &
+Video, leaves it out on both; the worker takes this setting when the
+stream starts and keeps it across source switches.
+`stream_worker::portal_picks` makes the choice as libwebrtc did:
+`XDG_SESSION_TYPE` starting with `wayland` and `WAYLAND_DISPLAY` set.
+`captures_a_screen_and_a_window` and `shares_an_x11_screen_on_the_gpu`
+capture under an Xvfb of their own; the ignored
+`glances_at_the_listed_screens` and `shares_a_listed_screen_and_window`
+list, picture, share and switch between a screen and a window, under Xvfb
+with a window manager; the latter's comment says what the window needs.
 While live, the voice dock's share button switches what's shared without
-ending the stream: the worker starts a second capturer (on Wayland, through
+ending the stream: the worker starts a second capture (on Wayland, through
 the dialog again) and keeps sending the first one's frames. When the second one
 gives a frame, it replaces the first. If the dialog is cancelled, the first
 one goes on. The encoder takes the new size on the same connection.
-`ICEBREAK_STREAM_TEST_PATTERN=1` shares moving colour bars instead of a screen.
+`ICEBREAK_STREAM_TEST_PATTERN=1` shares moving colour bars instead of a
+screen: on Linux, made in memory and encoded on a GPU as an X11 screen is.
+
+On Linux every share is encoded on a GPU (`stream_worker::gpu_share`),
+whether or not "Encode streams with the GPU" is on, the test patterns'
+too: Linux builds have no x264 and no FFmpeg of their own. In a Wayland session
+the worker asks the screen cast portal itself (ashpd) and takes the
+pictures from PipeWire as DMA-BUFs, with no picture on the CPU; on X11 the
+server's pictures in shared memory are copied to the GPU once, as a
+camera's are. The GPU converts, scales and encodes them. It tries Vulkan
+Video, then VA-API, on the GPU the window draws on, then on another GPU;
+see [encoding on Linux](../client/video.md#encoding-on-linux), which also
+says how the log names the encoder chosen. Nothing encodes it on the CPU:
+where no GPU encodes, the share ends with "Screen sharing needs hardware
+video encoding, which isn't available on this computer." The window
+previews the same buffers, sent to it over the socket it hands the worker,
+as a watched stream's are, or a small copy read back where it can't import
+them; Discord's preview is the one picture read back, scaled down on the
+GPU first, every five minutes. It offers Discord each codec an encoder
+there encodes: AV1, H265 and H264 through Vulkan Video where the driver
+encodes them, H264 through VA-API; and resends the newest picture when a
+viewer asks for a keyframe or the screen has been still for a second, since
+PipeWire sends nothing while a screen doesn't change. A switch opens the
+dialog again on a thread of its own while the first screen goes on.
+libwebrtc's own capturers aren't asked on Linux.
 
 A camera can be shared too, such as OBS's virtual camera (v4l2loopback on
 Linux, its DirectShow filter on Windows). The share menu lists the cameras
 [the call's camera](voice.md#camera-video) lists, under CAMERAS, after the
 screens and windows; on Wayland, where the portal picks a screen or window, a
 "Screen or window" choice comes first. The menu stays available while live
-so audio can be changed without opening the portal again. The worker films the camera through the same
-capture module (`camera::Camera::open_at`), asking for the stream's
-resolution and frame rate rather than the call camera's 720p at 30, and
-copies each picture into one buffer it keeps for the next before the encoder
-takes it. Switching between a camera and a screen works as between two
-screens. `ICEBREAK_CAMERA_TEST_PATTERN=1` lists a test pattern camera to share.
+so audio can be changed without opening the portal again. The worker films
+the camera at the stream's resolution and frame rate rather than the call
+camera's 720p at 30. On Linux its PipeWire stream takes the portal's place
+in the GPU share (`gpu_share::Casting::camera`), and each picture is uploaded
+once to the GPU that encodes it ([Cameras on
+Linux](../client/video.md#cameras-on-linux)); elsewhere, and for the test
+pattern, the worker films through the camera's own capture
+(`camera::Camera::open_at`) and copies each picture into one buffer it keeps
+for the next before the encoder takes it. Either way the worker reports the
+camera's name as the stream's title, which its tile shows. Switching between
+a camera and a screen works as between two screens.
+`ICEBREAK_CAMERA_TEST_PATTERN=1` lists a test pattern camera to share.
 
 Once Discord has started the stream, Icebreak unpauses it with op 22, as
 Discord-video-stream does, and the worker gets its server and sends the video
@@ -121,8 +157,8 @@ with one. It identifies with the stream's RTC server and `video: true`,
 discovers its address, then uses `aead_aes256_gcm_rtpsize` transport
 encryption. Icebreak offers H264, and AV1 then H265 before it where the GPU
 encodes them ([Encoding on the GPU](#encoding-on-the-gpu)), and announces its
-size with op 12, again whenever someone connects. H264 frames come from x264 (`vendor/x264-src`,
-built from source) through `native/h264.c`, with a keyframe at least every 3 s
+size with op 12, again whenever someone connects. Off Linux, H264 frames come from x264 (`vendor/x264-src`,
+built from source) through `native/h264.c` where no GPU encodes, with a keyframe at least every 3 s
 and whenever RTCP asks for one, at most one a half second: every viewer who
 lost the same packet asks at once, and a keyframe is many times a frame, so a
 run of them at a rate that just dropped would be lost in its turn; [Choosing the H264
@@ -192,9 +228,10 @@ client keeps for its mobile performance preset. A plugin's `voice.go_live` takes
 frame rate from 1 to 120, and the worker shares at the one asked. A resolution
 taller than the screen picked is disabled, as scaling never enlarges, and a remembered one that is
 shares at Source for that stream. Its "Higher quality" checkbox, which
-Discord's client doesn't have, has the encoder work harder on each frame: x264
-with "Encode streams with the GPU" off, and with it on the GPU's encoder, or
-x264 where the GPU has none. Icebreak remembers the choice, the checkbox apart
+Discord's client doesn't have, has the encoder work harder on each frame off
+Linux: x264 with "Encode streams with the GPU" off, and with it on the GPU's
+encoder, or x264 where the GPU has none. On Linux the GPU's encoders run at
+one effort. Icebreak remembers the choice, the checkbox apart
 for each, beside the chosen audio devices (`devices.toml`), and starts at
 1080p30 with both off.
 The menu lists every screen, window and camera, and is never taller than
@@ -211,15 +248,19 @@ trials 1080p30 at 3.5 or 5 Mbit/s for them. The worker converts captured
 frames to I420 with libyuv, scales them with libyuv's filtering scaler, and
 encodes those; the preview is the same picture scaled down to the size the
 window draws it, at most 720p and 30 fps, or up to the stream's size and frame
-rate with "Enhanced live preview quality" in Settings, Voice & Video. The window
-takes preview frames only while the preview is on screen, and once one has
-waited untaken for a quarter of a second the worker makes no more until it's
-taken, so a share hidden behind a game costs no preview. The window also
-pauses it at once when its tile leaves the view, and while the window isn't
-focused, as Discord's client does by default
-(`pauseSelfStreamPreviewWhenUnfocused`): the tile keeps its last picture under
-Discord's "Your stream is still running!" and "We’ve paused this preview to
-save your resources." Discord's thumbnails go on being made.
+rate with "Enhanced live preview quality" in Settings, Voice & Video. The worker
+starts with the preview paused (`Frames::set_preview_paused`), and the window
+un-pauses it only while it shows: while its view draws the stream's picture,
+in its tile or in the corner (`CallVideoUi::own_drawn`), Rune reports that
+picture on screen (`on_visible`, `own_visible`), and the window has the
+focus; or while it's popped out. It pauses it again as soon as the picture
+leaves the view, and while the window isn't focused, as Discord's client does
+by default (`pauseSelfStreamPreviewWhenUnfocused`). Once a frame has waited
+untaken for a quarter of a second the worker also makes no more until it's
+taken. A window that draws on the GPU takes the share's own buffers, as it
+does a watched stream's (`take_stream`). Paused, the tile keeps its last
+picture under Discord's "Your stream is still running!" and "We’ve paused
+this preview to save your resources." Discord's thumbnails go on being made.
 
 Under the cap, the bitrate follows what the sender's uplink carries
 (`icebreak_discord_voice_net::congestion`). Sending more than it carries fills its
@@ -386,8 +427,13 @@ keyframe through RTCP.
 Watching works the same way in reverse. Clicking someone's LIVE badge, or their
 tile in the call, sends op 20 and starts a worker with a watch job, one for
 each stream. The worker
-connects as a viewer, offers AV1, H265, H264 and VP8 for decoding only (H265
-only where it's built with its assembly, on Windows and Linux x86-64), and asks for video with op 15. It
+connects as a viewer, offers the codecs it decodes, and asks for video with
+op 15. On Linux these are the AV1, H265, H264 and VP9 of the GPU the window
+draws on, decoded in hardware; a worker with none, or whose window draws on
+the CPU, offers no video and plays only the sound, and the tile says why
+([video on the GPU](../client/video.md)). Off Linux it offers AV1, H265,
+H264 and VP8, decoded on the CPU (H265 only where it's built with its
+assembly, on Windows x86-64). It
 learns the streamer's SSRCs and codec from op 12 and op 14, taking the RTX
 SSRC from the entry in `streams` that matches the advertised video SSRC.
 The first media packet starts the sequence. Padding can't start it, and
@@ -396,7 +442,8 @@ whole frame, if two consecutive media packets precede that start, the
 viewer starts again from the pair. This keeps a stray first packet from
 making the rest of the stream look late. The viewer puts RTP packets back
 in order (`rtp::Reorder`) and together into frames
-(`rtp::Assembler`: VP8 descriptors, H264 single units, STAP-A and FU-A, and
+(`rtp::Assembler`: VP8 descriptors, VP9's (RFC 9628, keeping the lowest
+spatial layer), H264 single units, STAP-A and FU-A, and
 H265 single units, aggregation and fragmentation units, as Annex B; AV1's
 OBU elements as OBUs, the last without its size, as DAVE's decryptor needs
 it and dav1d takes it). As
@@ -447,7 +494,9 @@ asked for, the packets that carried a transport-wide sequence number
 came (`extensions`, as bits). Every voice and stream connection logs at
 connect, at the default level, the experiments the server's ready message
 offered and the bandwidth estimation experiment its session description
-picked, if any. The worker decodes with libvpx or with the FFmpeg H264 decoder in
+picked, if any. On Linux, the GPU the window draws on decodes the codecs it
+has and the window draws its pictures as they are
+([video on the GPU](../client/video.md)). Off Linux the worker decodes with libvpx or with the FFmpeg H264 decoder in
 libwebrtc's archive (`native/decode.c`), AV1 with the dav1d in the same
 archive (`native/av1.c`), a picture out for each frame in, or H265 with the
 HEVC decoder of `vendor/ffmpeg-src`'s FFmpeg (`native/hevc.c`), which
@@ -492,7 +541,8 @@ OpenH264, in libwebrtc's archive, doesn't suit Go Live: on anything that moves
 it drops frames rather than lower their quality, and with frame skipping off
 its rate control runs far past the target.
 
-x264 encodes every frame within the bitrate. `native/h264.c` uses its superfast
+Off Linux, x264 encodes every frame within the bitrate; Linux builds have no
+x264, and encode H264 on a GPU only. `native/h264.c` uses its superfast
 preset, or faster with "Higher quality", tuned for zero latency (a frame out
 for each frame in, no B-frames or lookahead, a slice for each of up to four
 threads), in Main profile, which Discord's client sends (profile-level-id
@@ -505,14 +555,18 @@ buffer starved keyframes. Capped CRF ran past Discord's cap.
 
 ## Encoding on the GPU
 
+On Linux every share encodes on a GPU, through Vulkan Video or VA-API in
+`icebreak-media-hw`, whatever the setting says, as above; what follows is
+FFmpeg's encoders off Linux.
+
 With "Encode streams with the GPU" in Settings, Voice & Video, on unless turned off,
 a stream's H264 goes to the graphics card's encoder where it has one:
 `native/hwenc.c` opens FFmpeg's NVENC encoder, then on Windows its AMF one
-(AMD) and on Linux its VA-API one (AMD and Intel), and x264 when none opens.
+(AMD), and x264 when none opens.
 It's on by default because it takes almost no processor time and looks better
 than x264 at low bitrates. Intel graphics encode with x264 on Windows so far.
 The setting lives in `layout.toml` and reaches the worker with each
-`Job::Share`; the camera stays on x264. When the GPU's H264 encoder fails
+`Job::Share`; a camera off Linux stays on x264. When the GPU's H264 encoder fails
 during a stream, x264 takes over from that frame with a keyframe. When a
 stream that had a GPU encoder goes on with x264, the voice panel shows a
 warning while it does; one on x264 from the start, as on Intel graphics on
@@ -522,20 +576,20 @@ logs which encoder each stream got ("encoding the stream", `engine` and
 ("no GPU encoder opened"). The call's Stream tab shows the encoder and the
 codec Discord chose ([Voice](voice.md)).
 
-FFmpeg is built from `vendor/ffmpeg-src` into the one binary, with only its
-hardware encoders and every symbol prefixed so it can't meet the FFmpeg
-inside libwebrtc. NVIDIA's driver, AMD's AMF runtime and libva load only
-when an encoder opens: the binary starts without any of them, and needs
+FFmpeg is built from `vendor/ffmpeg-src` into the one binary off Linux, with
+only its hardware encoders and every symbol prefixed so it can't meet the
+FFmpeg inside libwebrtc. NVIDIA's driver and AMD's AMF runtime load only
+when an encoder opens: the binary starts without either, and needs
 NVIDIA's driver 520 or newer for NVENC, and for AMF an AMD driver with AMF
 1.5.2 or newer, from about May 2026 on; an older one fails to open, and x264
 encodes.
 
-VA-API tries each render node (`/dev/dri/renderD128` on) with the libva
-driver its kernel driver calls for: radeonsi for amdgpu, iHD then i965 for
+On Linux, VA-API tries each render node (`/dev/dri/renderD128` on) with the
+libva driver its kernel driver calls for: radeonsi for amdgpu, iHD for
 Intel's. Naming it overrides `LIBVA_DRIVER_NAME`, which NixOS and others set
 to `nvidia` for browsers, and which would otherwise load NVIDIA's decoding-only
-driver for every GPU, AMD's and Intel's too. NVIDIA's nodes are skipped:
-NVENC encodes there. NixOS keeps libva itself off the library path, so the
+driver for every GPU, AMD's and Intel's too. NVIDIA's nodes encode through
+Vulkan Video. NixOS keeps libva itself off the library path, so the
 Nix package's wrapper and the dev shell put it there (`runtimeLibraries` in
 `nix/native.nix`); it's no build input, or webrtc-sys would build LiveKit's
 own VA-API encoder into libwebrtc. The AppImage takes the system's libva,
@@ -545,11 +599,11 @@ The settings match x264's where they can: low-latency tuning (NVENC's p4
 preset, `ll`; AMF's `lowlatency` usage and balanced preset), no B-frames, a
 frame out for each frame in, Main profile, keyframes every 3 seconds and when
 asked, and variable bitrate capped at the target over half a second, which
-leaves a calm screen below the cap rather than padding it. NVENC, AMF and
-VA-API change their bitrate as they run, without the IDR frame FFmpeg would
+leaves a calm screen below the cap rather than padding it. NVENC and AMF
+change their bitrate as they run, without the IDR frame FFmpeg would
 insert, with a patch to FFmpeg for each (AMF's sets the target, peak and buffer
-on the running encoder). "Higher quality" asks NVENC for p5, AMF for its
-quality preset and VA-API for compression level 1, and opens the usual preset
+on the running encoder). "Higher quality" asks NVENC for p5 and AMF for its
+quality preset, and opens the usual preset
 where that fails. NVENC's slowest preset looked no better than p4; p5 hasn't
 been compared.
 
@@ -583,18 +637,19 @@ falling back to x264. Another Icebreak watching keeps the stream in
 AV1 or H265. Which of Discord's own clients decode H265 and AV1 isn't
 checked yet.
 
-AV1 encodes on NVIDIA's RTX 40 series and newer (`av1_nvenc`), on AMD's
-RX 7000 series and newer and the Radeon 700M graphics, through AMF on
-Windows (`av1_amf`) and through Mesa's radeonsi on Linux (`av1_vaapi`), and
-on Intel's Arc and Core Ultra graphics through VA-API (iHD) on Linux. GPUs
-before those have no AV1 encoder, so the stream offers H265 and H264. On an
+AV1 encodes on NVIDIA's RTX 40 series and newer (`av1_nvenc` off Linux),
+on AMD's RX 7000 series and newer and the Radeon 700M graphics, through AMF
+on Windows (`av1_amf`), and on Linux wherever the GPU's Vulkan driver
+encodes it. GPUs before those have no AV1 encoder, so the stream offers H265 and H264. On an
 RX 7900 XTX with AMD's driver 32.0.31041.1004 on Windows, `native/hwenc.c`,
 built on its own with FFmpeg's Windows build, encoded with `av1_amf`,
 `h264_amf` and `hevc_amf`, forced keyframes and a bitrate change included,
-and dav1d decoded the AV1; a whole Icebreak hasn't run there yet, nor AV1 on
-Linux, NVIDIA's or Intel's. The packetizer was checked against libaom's AV1
-of the test recording, which dav1d decodes to the same pictures after the
-packets are put back together, and against DAVE, which decrypts it.
+and dav1d decoded the AV1; a whole Icebreak hasn't run there yet. On Linux a
+share the portal picks encodes AV1 through Vulkan Video on NVIDIA's RTX 40
+series, which the fake Discord decodes (see above). The packetizer was
+checked against libaom's AV1 of the test recording, which dav1d decodes to
+the same pictures after the packets are put back together, and against
+DAVE, which decrypts it.
 
 AMD's RX 7000 series codes AV1 in blocks of 64 by 16 pixels, and the
 picture's size rounds up: 320x180 came out as 320x192, and AMD gives

@@ -1,0 +1,74 @@
+--- a/crates/rune-gpu/src/vulkan/instance.rs
++++ b/crates/rune-gpu/src/vulkan/instance.rs
+@@ -627,6 +627,8 @@
+             features |= Features::TIMESTAMP_QUERY | Features::TIMESTAMP_QUERY_INSIDE_ENCODERS;
+         }
+         features |= Features::PIPELINE_CACHE;
++        // Icebreak: NV12/P010 for decoded video, which Rune asked for but never offered.
++        features |= biplanar_video_features(&instance.raw, physical_device, device_api_version);
+ 
+         Ok(Some(Self {
+             instance,
+@@ -788,3 +790,38 @@
+     exts
+ }
+ 
++
++/// Icebreak: `TEXTURE_FORMAT_NV12` / `TEXTURE_FORMAT_P010` when `physical` has sampler YCbCr conversion
++/// (core 1.1) and samples and copies the biplanar format with optimal tiling, as Linux dmabuf
++/// imports of decoded video (`native_surface::linux`) need.
++fn biplanar_video_features(raw: &vk::Instance, physical: vk::PhysicalDevice, api: u32) -> Features {
++    let mut features = Features::empty();
++    if api < vk::API_VERSION_1_1 {
++        return features;
++    }
++    let mut ycbcr = vk::PhysicalDeviceSamplerYcbcrConversionFeatures::default();
++    let mut f2 = vk::PhysicalDeviceFeatures2::default();
++    // SAFETY: core 1.1 query on a live physical device; the chained struct outlives the call.
++    unsafe {
++        vk::push_next(&mut f2, &mut ycbcr);
++        raw.get_physical_device_features2(physical, &mut f2);
++    }
++    if ycbcr.sampler_ycbcr_conversion != vk::TRUE {
++        return features;
++    }
++    let usable = |format| {
++        let mut props = vk::FormatProperties2::default();
++        // SAFETY: core 1.1 read-only query on a live physical device.
++        unsafe { raw.get_physical_device_format_properties2(physical, format, &mut props) };
++        props.format_properties.optimal_tiling_features.contains(
++            vk::FormatFeatureFlags::SAMPLED_IMAGE | vk::FormatFeatureFlags::TRANSFER_SRC,
++        )
++    };
++    if usable(vk::Format::G8_B8R8_2PLANE_420_UNORM) {
++        features |= Features::TEXTURE_FORMAT_NV12;
++    }
++    if usable(vk::Format::G10X6_B10X6R10X6_2PLANE_420_UNORM_3PACK16) {
++        features |= Features::TEXTURE_FORMAT_P010;
++    }
++    features
++}
+--- a/crates/rune-gpu/src/vulkan/query.rs
++++ b/crates/rune-gpu/src/vulkan/query.rs
+@@ -257,7 +257,11 @@
+         if src.sample_count() != dst.sample_count() {
+             return Err(VulkanError::InvalidArgument("copy_texture_to_texture sample counts differ"));
+         }
+-        if src.format().remove_srgb_suffix() != dst.format().remove_srgb_suffix() {
++        // Icebreak: a plane of a multi-planar format (NV12's luma or chroma) copies as that plane's own
++        // format, as `vkCmdCopyImage` allows (`VK_IMAGE_ASPECT_PLANE_n_BIT`).
++        let src_format = src.format().aspect_specific_format(src_aspect).unwrap_or(src.format());
++        let dst_format = dst.format().aspect_specific_format(dst_aspect).unwrap_or(dst.format());
++        if src_format.remove_srgb_suffix() != dst_format.remove_srgb_suffix() {
+             return Err(VulkanError::InvalidArgument("copy_texture_to_texture formats are incompatible"));
+         }
+         if src_mip >= src.mip_level_count() || dst_mip >= dst.mip_level_count() {
+@@ -266,7 +270,7 @@
+         if extent.width == 0 || extent.height == 0 || extent.depth_or_array_layers == 0 {
+             return Ok(());
+         }
+-        let (bw, bh) = src.format().block_dimensions();
++        let (bw, bh) = src_format.block_dimensions();
+         if !src_origin.x.is_multiple_of(bw)
+             || !src_origin.y.is_multiple_of(bh)
+             || !dst_origin.x.is_multiple_of(bw)

@@ -30,51 +30,6 @@ fn a_share_keeps_the_frame_rate_asked_up_to_the_encoders_most() {
     assert_eq!(share_fps(144), MOST_FPS);
 }
 
-#[test]
-fn shows_mobile_streams_upright_when_the_phone_turns() {
-    // Left half dark, right half light, sent as landscape pixels.
-    let y: Vec<_> = (0..32)
-        .map(|index| if index % 8 < 4 { 16 } else { 235 })
-        .collect();
-    let (u, v) = ([128; 8], [128; 8]);
-    let picture = I420 {
-        width: 8,
-        height: 4,
-        y: &y,
-        u: &u,
-        v: &v,
-        strides: [8, 4, 4],
-    };
-    for maximum in [(8, 8), (8, 4)] {
-        let frames = Frames::create(maximum.0, maximum.1).unwrap();
-        let mut writer = Writer::open(&frames.path().unwrap()).unwrap();
-        let (mut scratch, mut turned) = (vec![], vec![]);
-        // Landscape, both portrait directions, upside down, then back.
-        for turns in [0, 1, 3, 2, 0] {
-            let size = show_stream_picture(
-                &mut writer,
-                picture,
-                Turn { turns, flip: false },
-                maximum,
-                &mut scratch,
-                &mut turned,
-            );
-            let expected = if turns % 2 == 1 {
-                if maximum.1 == 4 { (2, 4) } else { (4, 8) }
-            } else {
-                (8, 4)
-            };
-            assert_eq!(size, expected);
-            let shown = frames
-                .take(|width, height, rgba| {
-                    ((width, height), rgba[0] > 128, rgba[rgba.len() - 4] > 128)
-                })
-                .unwrap();
-            assert_eq!(shown, (expected, turns >= 2, turns < 2));
-        }
-    }
-}
-
 /// A worker that dies without a [`Report::Ended`] logs a warning with
 /// how it ended and the job it had, and the UI still gets the popup's
 /// error.
@@ -201,8 +156,44 @@ fn fits_frames_with_even_sizes() {
     assert_eq!(fit(801, 601, (1280, 720)), (800, 600), "never larger");
 }
 
+#[test]
+fn switches_to_the_last_source_asked_for() {
+    let frames = Frames::create(PREVIEW_WIDTH, PREVIEW_HEIGHT).unwrap();
+    let (controls, received) = channel::channel();
+    let mut sink = Sink {
+        writer: Writer::open(&frames.path().unwrap()).unwrap(),
+        controls: received,
+        server: None,
+        sound: StreamAudio::Off,
+        audio_error: None,
+        video: None,
+        bounds: Resolution::Source.bounds(),
+        fps: 30,
+        #[cfg(not(target_os = "linux"))]
+        effort: Effort::Light,
+        #[cfg(not(target_os = "linux"))]
+        hardware: None,
+        enhanced_preview: false,
+        next_local_preview: None,
+        preview_scratch: Vec::new(),
+        started: Instant::now(),
+        streaming: false,
+        preview_due: None,
+        thumbnail: None,
+        lost: None,
+        captured: None,
+    };
+    let mut report = |_| {};
+    assert_eq!(sink.check(&mut report).unwrap(), None);
+    controls.send(Control::Switch(Source::Display(1))).unwrap();
+    controls.send(Control::Switch(Source::Window(2))).unwrap();
+    assert_eq!(sink.check(&mut report).unwrap(), Some(Source::Window(2)));
+    assert_eq!(sink.check(&mut report).unwrap(), None);
+}
+
 /// With the GPU, AV1 and H265 before H264 where they open, and an
 /// encoder for the first; without it, H264 alone, on x264.
+#[cfg(not(target_os = "linux"))]
 #[test]
 fn offers_the_gpus_codecs_first() {
     let frames = Frames::create(PREVIEW_WIDTH, PREVIEW_HEIGHT).unwrap();

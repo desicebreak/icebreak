@@ -252,7 +252,7 @@ impl Held {
         if payload.is_empty() {
             return None;
         }
-        let payload_type = [Codec::Vp8, Codec::H264, Codec::H265, Codec::Av1]
+        let payload_type = [Codec::Vp8, Codec::Vp9, Codec::H264, Codec::H265, Codec::Av1]
             .into_iter()
             .map(Codec::payload_types)
             .find(|&(_, rtx)| rtx == packet.payload_type)
