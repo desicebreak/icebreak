@@ -224,7 +224,7 @@ fn tray_of(w: &Window, staged: &[Staged], can_spoil: bool, place: Place) -> Opti
         .px(16.0)
         .pb(8.0)
         .gap(8.0)
-        .wrap();
+        .flex_wrap();
     for (index, file) in staged.iter().enumerate() {
         tiles = tiles.child(staged_tile(w, index, file, can_spoil, place));
     }

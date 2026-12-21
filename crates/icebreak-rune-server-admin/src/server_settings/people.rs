@@ -311,7 +311,7 @@ fn member_row(
     if !open {
         return line;
     }
-    let mut buttons = row().w_full().gap(6.0).wrap().px(48.0).pb(8.0);
+    let mut buttons = row().w_full().gap(6.0).flex_wrap().px(48.0).pb(8.0);
     let moderation = person_dialog::moderation(w, &user);
     if moderation.is_empty() {
         buttons = buttons.child(form::note(look, tr("Nothing you may do here.")));

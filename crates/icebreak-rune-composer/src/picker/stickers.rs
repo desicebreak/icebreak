@@ -73,7 +73,7 @@ pub fn view(w: &Window) -> (El, El) {
     }
 
     for collection in collections {
-        let mut grid = row().w_full().gap(8.0).wrap();
+        let mut grid = row().w_full().gap(8.0).flex_wrap();
         for (sticker, usable) in collection.stickers {
             let pic = match state.stickers.pictures.get(&sticker.picture) {
                 Some(StickerPicture::Shown(picture)) => {

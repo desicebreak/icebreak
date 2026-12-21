@@ -71,7 +71,7 @@ pub(super) fn actions(w: &Window, profile: &Profile) -> Option<El> {
         );
     }
     let choices = w.client.app.person_choices(&profile.id);
-    let mut bar = row().w_full().gap(6.0).wrap();
+    let mut bar = row().w_full().gap(6.0).flex_wrap();
     let mut any = false;
     let id = &profile.id;
     if choices.contains(&MenuChoice::Message) {

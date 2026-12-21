@@ -67,7 +67,7 @@ pub(super) fn view(w: &Window, room: &ChatRoom, form_: &NewPost) -> El {
     let choices = app.post_tags(&room.id);
     if !choices.is_empty() {
         let more = form_.tags.len() < POST_TAGS;
-        let mut chips = row().w_full().gap(6.0).items_center().wrap();
+        let mut chips = row().w_full().gap(6.0).items_center().flex_wrap();
         for id in &form_.tags {
             if let Some(tag) = choices.iter().find(|tag| &tag.id == id) {
                 chips = chips.child(chosen_tag(w, tag, posting));
