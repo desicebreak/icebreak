@@ -30,20 +30,9 @@ fn snapshot_may(snapshot: &Snapshot, place: &str, permission: Permission) -> boo
     held & bits(permission) != 0
 }
 
-/// The snapshot a test made the app's Discord view of.
+/// The snapshot the app's Discord view was made of.
 fn made(app: &Application) -> Arc<Snapshot> {
     crate::application::discord_snapshot(app).expect("a Discord snapshot")
-}
-
-/// The snapshot the backend's Discord session made the app's view of.
-fn served(app: &Application) -> Arc<Snapshot> {
-    let view = app.state.view(Network::Discord).expect("a Discord view");
-    let directory = Arc::into_raw(view.directory.clone()).cast::<Snapshot>();
-    // SAFETY: the session makes each view with `discord::Views::build`,
-    // whose directory is the `Arc<Snapshot>` it was made of, unsized to
-    // `Arc<dyn Directory>`; `from_raw` takes back the count `into_raw`
-    // gave up.
-    unsafe { Arc::from_raw(directory) }
 }
 
 /// Asks `may`, the sets and `snapshot`, the one the app's view was made
@@ -189,7 +178,7 @@ fn the_sets_follow_roles_overwrites_and_timeouts_on_the_fake() {
     until(&mut app, "online with #general", &|app| {
         app.state.discord().online && room(app).is_some()
     });
-    let compared = assert_sets_answer_as_may(&app, &served(&app));
+    let compared = assert_sets_answer_as_may(&app, &made(&app));
     assert!(compared > 3, "only {compared} places compared");
     let open = room(&app).unwrap();
     assert!(!open.read_only && open.allowed.contains(Permission::SendMessages));
@@ -234,7 +223,7 @@ fn the_sets_follow_roles_overwrites_and_timeouts_on_the_fake() {
             .allowed
             .contains(Permission::SendMessages)
     );
-    assert_sets_answer_as_may(&app, &served(&app));
+    assert_sets_answer_as_may(&app, &made(&app));
     changes
         .block_on(discord.delete_overwrite(general, crew))
         .unwrap();
@@ -247,7 +236,7 @@ fn the_sets_follow_roles_overwrites_and_timeouts_on_the_fake() {
             .allowed
             .contains(Permission::SendMessages)
     );
-    assert_sets_answer_as_may(&app, &served(&app));
+    assert_sets_answer_as_may(&app, &made(&app));
 
     // Crew loses its permissions: Alice may no longer manage channels.
     let role = serde_json::json!({"name": "Crew", "permissions": "0", "color": 0,
@@ -259,12 +248,12 @@ fn the_sets_follow_roles_overwrites_and_timeouts_on_the_fake() {
     until(&mut app, "Crew's permissions gone", &|app| {
         server(app).is_some_and(|held| !held.contains(Permission::ManageChannels))
     });
-    assert_sets_answer_as_may(&app, &served(&app));
+    assert_sets_answer_as_may(&app, &made(&app));
     control("/_control/roles-reset", "");
     until(&mut app, "Crew's permissions back", &|app| {
         server(app).is_some_and(|held| held.contains(Permission::ManageChannels))
     });
-    assert_sets_answer_as_may(&app, &served(&app));
+    assert_sets_answer_as_may(&app, &made(&app));
 
     // Alice loses Crew itself.
     changes
@@ -273,12 +262,12 @@ fn the_sets_follow_roles_overwrites_and_timeouts_on_the_fake() {
     until(&mut app, "Alice without Crew", &|app| {
         server(app).is_some_and(|held| !held.contains(Permission::ManageChannels))
     });
-    assert_sets_answer_as_may(&app, &served(&app));
+    assert_sets_answer_as_may(&app, &made(&app));
     control("/_control/members-reset", "");
     until(&mut app, "Alice with Crew again", &|app| {
         server(app).is_some_and(|held| held.contains(Permission::ManageChannels))
     });
-    assert_sets_answer_as_may(&app, &served(&app));
+    assert_sets_answer_as_may(&app, &made(&app));
 
     // Timed out, she may only read: the composer locks, and opens again
     // when the timeout ends.
@@ -288,7 +277,7 @@ fn the_sets_follow_roles_overwrites_and_timeouts_on_the_fake() {
             room.read_only && room.allowed == Permission::ViewChannel | Permission::ReadHistory
         })
     });
-    assert_sets_answer_as_may(&app, &served(&app));
+    assert_sets_answer_as_may(&app, &made(&app));
     control("/_control/timeout-alice", "0");
     until(&mut app, "the timeout over", &|app| {
         room(app).is_some_and(|room| !room.read_only)
@@ -299,5 +288,5 @@ fn the_sets_follow_roles_overwrites_and_timeouts_on_the_fake() {
             .allowed
             .contains(Permission::SendMessages)
     );
-    assert_sets_answer_as_may(&app, &served(&app));
+    assert_sets_answer_as_may(&app, &made(&app));
 }

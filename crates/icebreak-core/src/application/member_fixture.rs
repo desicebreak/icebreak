@@ -18,30 +18,22 @@ thread_local! {
     /// The views made so far on this test's thread, as the Discord
     /// session keeps them: each test runs on a thread of its own.
     static VIEWS: RefCell<icebreak_discord_text::discord::Views> = RefCell::default();
-    /// The snapshots those views were made of, which a test reads back.
-    static MADE: RefCell<Vec<Arc<Snapshot>>> = RefCell::default();
 }
 
 /// The view the Discord session makes of `snapshot`, sharing what didn't
 /// change with the views of the snapshots before it on this thread, as
 /// the event that brings it.
 pub fn discord_view(snapshot: Snapshot) -> Event {
-    let snapshot = Arc::new(snapshot);
-    MADE.with_borrow_mut(|made| made.push(snapshot.clone()));
-    let view = VIEWS.with_borrow_mut(|views| views.build(snapshot));
+    let view = VIEWS.with_borrow_mut(|views| views.build(Arc::new(snapshot)));
     Event::Account(AccountEvent::View(view))
 }
 
-/// The snapshot the Discord account's view in `app` was made of on this
-/// thread: the view's directory is the snapshot itself.
+/// The snapshot the Discord account's view in `app` was made of, by a
+/// test or by the backend's session: the view's directory is the
+/// snapshot itself.
 pub fn discord_snapshot(app: &Application) -> Option<Arc<Snapshot>> {
     let view = app.state.view(Network::Discord)?;
-    let directory = Arc::as_ptr(&view.directory).cast::<()>();
-    MADE.with_borrow(|made| {
-        made.iter()
-            .find(|snapshot| Arc::as_ptr(snapshot).cast::<()>() == directory)
-            .cloned()
-    })
+    view.directory.clone().as_any().downcast().ok()
 }
 
 /// The view of the last snapshot again, listed by the preference to show

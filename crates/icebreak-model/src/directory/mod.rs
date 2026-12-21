@@ -15,6 +15,9 @@
 //! Ids are the app's ([`crate::ids`]): a server's or a room's as its list
 //! has it, a person's as their sender id without the prefix.
 
+use std::any::Any;
+use std::sync::Arc;
+
 mod apps;
 mod channels;
 mod expressions;
@@ -40,11 +43,21 @@ pub mod prelude {
 /// What an account knows of the people and places it can see, asked when
 /// a menu or a dialog needs it: every area's answers.
 pub trait Directory:
-    Apps + Channels + Expressions + People + Servers + Threads + Send + Sync
+    Apps + Channels + Expressions + People + Servers + Threads + Send + Sync + 'static
 {
+    /// The directory as what it is, for a network's own code and its
+    /// tests to take its records back with `Arc::downcast`; the app asks
+    /// through the area traits instead.
+    fn as_any(self: Arc<Self>) -> Arc<dyn Any + Send + Sync>;
 }
 
-impl<T: Apps + Channels + Expressions + People + Servers + Threads + Send + Sync> Directory for T {}
+impl<T: Apps + Channels + Expressions + People + Servers + Threads + Send + Sync + 'static>
+    Directory for T
+{
+    fn as_any(self: Arc<Self>) -> Arc<dyn Any + Send + Sync> {
+        self
+    }
+}
 
 /// A directory that knows nothing, for a network that keeps no records of
 /// its own, and before an account has said anything.
