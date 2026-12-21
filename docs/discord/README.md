@@ -250,8 +250,9 @@ Discord refreshes (`auth_token` in READY) goes to the account it belongs to,
 whichever is active by then.
 
 Only the active account is connected. Switching drops its session and starts
-the other's, and the chat actor (`AccountCommand::SwitchAccount` in
-`crates/icebreak-core/src/chat/runner.rs`) drops the old session before the new one
+the other's, and Discord's session (`AccountCommand::SwitchAccount` in
+`crates/icebreak-discord-text/src/network/session.rs`, with the accounts it
+runs in `network/accounts.rs`) drops the old connection before the new one
 starts, so the old one saves what it kept under its own login. What Icebreak
 keeps to show while it connects holds one account at a time, labelled by its
 login: after a switch the other account's files are deleted, and the first

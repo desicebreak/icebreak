@@ -1,4 +1,4 @@
-//! Matrix in the chat actor: the signed-in session, its rooms and timelines.
+//! Matrix's session: the signed-in account, its rooms and timelines.
 use std::{
     collections::{HashMap, HashSet},
     path::{Path, PathBuf},
@@ -189,7 +189,7 @@ impl Drop for AbortOnDrop {
     }
 }
 
-/// What woke the Matrix side of the chat actor.
+/// What woke Matrix's session.
 pub enum Wake {
     Rooms,
     Members(String),
@@ -203,7 +203,7 @@ pub enum Wake {
 }
 
 /// The signed-in Matrix account: sync, the room list, the open room and the
-/// send queue. The chat actor owns it beside Discord and voice.
+/// send queue. Matrix's session (`network`) owns it.
 pub struct Matrix {
     session: Session,
     client: Client,
@@ -236,6 +236,7 @@ mod attachments;
 mod command;
 mod items;
 mod lifecycle;
+pub(crate) mod network;
 mod power;
 mod room;
 mod sending;
@@ -247,6 +248,7 @@ mod voice_control;
 use attachments::*;
 pub use items::item_key;
 use items::*;
+pub use network::MatrixNetwork;
 use power::*;
 use room::*;
 use sending::*;

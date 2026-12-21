@@ -238,10 +238,14 @@ impl Client {
     fn execute(&mut self, effects: Vec<Effect>) {
         for effect in effects {
             match effect {
-                Effect::Start(start) => {
+                Effect::Start(which) => {
                     self.backend = None;
-                    let (backend, events) =
-                        Backend::start(self.runtime.clone(), self.root.clone(), start);
+                    let (backend, events) = Backend::start(
+                        self.runtime.clone(),
+                        self.root.clone(),
+                        icebreak_core::chat::registered(),
+                        which,
+                    );
                     self.backend = Some(backend);
                     self.events = Some(events);
                 }

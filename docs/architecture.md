@@ -56,7 +56,8 @@ runs it, and each says what to do instead:
   and the helper) depends on no `icebreak-app-*`, `icebreak-core` or
   `icebreak-rune*` crate. Discord's text and voice crates build on the other
   Discord crates, the audio, media and protocol crates, and depend on no core;
-  core's runners start them directly.
+  each network is a `Network` (`icebreak-protocol`'s `backend`) the program
+  registers, and core's backend starts it.
 - An `icebreak-app-*` crate depends on no core or window crate. An area that
   must call upward goes through the hook tables of `app-state`.
 - The `icebreak-app-*` crates, `model` and `protocol` name no network's crate
@@ -359,8 +360,8 @@ A visible change usually touches each of these steps:
    `crates/icebreak-core/src/application/dispatch/`, which routes each action to the
    area that handles it.
 4. **Backend.** An `Effect::Backend(Command)` goes through `Backend::send` to
-   the chat actor in `crates/icebreak-core/src/chat/runner.rs`, which routes it to the
-   network its room id names, or to voice. `icebreak-model`'s `voice.rs` holds what a
+   the router in `crates/icebreak-core/src/chat/runner.rs`, which hands it to the
+   session of the network its room id names, or to voice. `icebreak-model`'s `voice.rs` holds what a
    call is made of and core's `voice/runner.rs` drives one; `audio_io/listing.rs`
    in `icebreak-audio` lists the audio devices. Matrix lives
    in `crates/icebreak-matrix` (`chat.rs`, `voice.rs`); Discord in
@@ -485,19 +486,41 @@ the permissions, the helper and how to write and test a plugin.
 
 ## Native backend ownership
 
-[`backend.rs`](../crates/icebreak-core/src/backend.rs) starts the chat actor and owns
+A network is a `Network` (`crates/icebreak-protocol/src/backend.rs`): what it
+is (`info`), the accounts saved on the device (`saved`), and a session it
+`start`s on the backend's runtime. Discord's is `DiscordNetwork` in
+`icebreak-discord-text` (`network/`), Matrix's `MatrixNetwork` in
+`icebreak-matrix` (`chat/network.rs`). The root and `icebreak-mobile` register
+the networks their features carry, once, as they start
+(`icebreak_core::chat::register`): the root Matrix first, where it has it, then
+Discord; the phone Discord alone. The first is the one the window signs in with
+when it restores; `chat::can_restore` asks whether it has an account saved
+active.
+
+[`backend.rs`](../crates/icebreak-core/src/backend.rs) starts the router and owns
 its command sender, background task and runtime reference. The client retains
 this handle for the session, independently of the selected text or voice channel.
 Incoming events arrive through a Tokio receiver, so each UI framework can choose
 how to wake its event loop.
+
+The router (`chat/runner.rs`) starts the voice thread and a session for each
+network: the window's with the account signing in or the one saved, the others
+with theirs, idle where none is linked. Each session is a task of its own, with
+its own queue of commands, and sends its events to the window itself; the router
+only hands each command to the session of the network it's for, every network's
+for the commands all follow, and signing out to the window's. A session offers
+its account's calls to the voice thread in a `CallRegistry`, which joins a call
+through the session that owns its room. The window's session ending, signed out
+or failed, ends the backend: the other sessions stop, leaving their calls, and
+then the voice thread.
 
 The window takes that receiver's events in batches, through `pump.rs`, which
 wakes Rune's own loop. No timer polls the network or redraws an idle window. The client keeps
 one backend across navigation and drops its event receiver before releasing
 the backend.
 
-The actor owns one Matrix session and its sync service. The voice controller
-leases that same client and encrypted store. Encryption and device trust checks
+Matrix's session owns one Matrix client and its sync service. The calls it
+offers lease that same client and encrypted store. Encryption and device trust checks
 remain authoritative in the backend. Explicit logout stops voice and sync before
 revoking the session; failed logout retains the account. Dropping the backend on
 the client thread cancels its work without revoking saved credentials.

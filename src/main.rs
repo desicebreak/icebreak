@@ -70,6 +70,7 @@ fn main() -> Result<()> {
         logging::init_to_stderr();
         return icebreak_core::stream_worker::run();
     }
+    icebreak_core::chat::register(networks());
     let mut arguments: Vec<_> = std::env::args().skip(1).collect();
     // `icebreak theme check | install | new | export`: a theme's tools, with
     // no window.
@@ -198,6 +199,20 @@ fn main() -> Result<()> {
         }
         _ => bail!("unknown argument; run icebreak --help"),
     }
+}
+
+/// The networks this build carries. The first is the one the window signs
+/// in with when it restores: Matrix where the build has it, as Discord
+/// then runs beside it with the account linked on this device.
+fn networks() -> icebreak_core::chat::Networks {
+    use std::sync::Arc;
+    let networks: Vec<Arc<dyn icebreak_protocol::backend::Network>> = vec![
+        #[cfg(feature = "matrix")]
+        Arc::new(icebreak_matrix::chat::MatrixNetwork),
+        #[cfg(feature = "discord")]
+        Arc::new(icebreak_discord_text::network::DiscordNetwork),
+    ];
+    networks.into()
 }
 
 fn start_runtime() -> Result<icebreak_protocol::runtime::BackgroundRuntime> {

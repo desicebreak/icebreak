@@ -108,7 +108,10 @@ impl WindowAreaServers for Window {
             return was;
         }
         if icebreak_app_state::signs_in(icebreak_model::network::Network::Matrix) {
-            let available = icebreak_core::chat::can_restore(self.client.root());
+            let available = icebreak_core::chat::has_saved(
+                icebreak_model::network::Network::Matrix,
+                self.client.root(),
+            );
             let ui = &mut self.areas.servers;
             let changed = ui.matrix.restore_available != available;
             ui.matrix.restore_available = available;

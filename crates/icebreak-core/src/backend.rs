@@ -1,6 +1,6 @@
-//! Matrix and voice task ownership shared by native UI adapters.
+//! The networks' sessions and voice, owned for the window by one task.
 
-use crate::chat::run;
+use crate::chat::{Networks, run};
 use std::{path::PathBuf, sync::Arc};
 
 use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
@@ -23,14 +23,24 @@ pub struct Backend {
 }
 
 impl Backend {
+    /// Starts a session for each of `networks`, the window's with `which`
+    /// account; see [`crate::chat::run`].
     pub fn start(
         runtime: Arc<BackgroundRuntime>,
         root: PathBuf,
+        networks: Networks,
         which: Which,
     ) -> (Self, UnboundedReceiver<Event>) {
         let (commands, receiver) = mpsc::unbounded_channel();
         let (sender, events) = mpsc::unbounded_channel();
-        let actor = runtime.spawn(run(root, which, receiver, sender));
+        let actor = runtime.spawn(run(
+            runtime.clone(),
+            root,
+            networks,
+            which,
+            receiver,
+            sender,
+        ));
         (
             Self {
                 commands,
@@ -47,28 +57,5 @@ impl Backend {
     }
 }
 
-// Without Matrix, restoring depends on this machine's saved Discord login.
-#[cfg(all(test, feature = "matrix"))]
-mod tests {
-    use super::*;
-    use icebreak_protocol::chat::AccountCommand;
-
-    #[test]
-    fn failed_restore_closes_the_event_stream_and_rejects_commands() {
-        let runtime = Arc::new(BackgroundRuntime::new().unwrap());
-        let directory = tempfile::tempdir().unwrap();
-        let (backend, mut events) =
-            Backend::start(runtime.clone(), directory.path().into(), Which::Saved);
-        runtime.block_on(async {
-            let event = tokio::time::timeout(std::time::Duration::from_secs(2), events.recv())
-                .await
-                .unwrap();
-            assert!(matches!(event, Some(Event::Error(_))));
-            assert!(events.recv().await.is_none());
-        });
-        assert!(matches!(
-            backend.send(Command::Account(AccountCommand::Logout)),
-            Err(Command::Account(AccountCommand::Logout))
-        ));
-    }
-}
+#[cfg(test)]
+mod tests;

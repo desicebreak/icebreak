@@ -36,6 +36,13 @@ pub fn discord_snapshot(app: &Application) -> Option<Arc<Snapshot>> {
     view.directory.clone().as_any().downcast().ok()
 }
 
+/// Discord alone, the networks a test of the backend against the fake
+/// starts.
+pub fn discord_networks() -> crate::chat::Networks {
+    Arc::new([Arc::new(icebreak_discord_text::network::DiscordNetwork)
+        as Arc<dyn icebreak_protocol::backend::Network>])
+}
+
 /// The view of the last snapshot again, listed by the preference to show
 /// the channels hidden from the account, when that changes it.
 pub fn discord_hidden(show: bool) -> Option<Event> {

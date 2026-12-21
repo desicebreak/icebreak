@@ -1,0 +1,108 @@
+//! Matrix as one of the networks a program registers, and its session's
+//! task: it signs in or restores the saved session, then waits on sync,
+//! the room list and the open room, and on the commands the router hands
+//! it, until it signs out or its commands end.
+
+use std::path::{Path, PathBuf};
+
+use icebreak_model::network::NetworkInfo;
+use icebreak_protocol::{
+    backend::{CallRegistry, Network, SavedAccount, Session, SessionContext, VoiceHandle, Which},
+    chat::{Command, Event},
+};
+use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
+
+use super::{Matrix, MatrixVoice, VoiceControl, open};
+
+/// Matrix, with one account saved on this device.
+pub struct MatrixNetwork;
+
+impl Network for MatrixNetwork {
+    fn info(&self) -> &'static NetworkInfo {
+        &icebreak_model::network::MATRIX
+    }
+
+    /// The saved session, if there is one. Its id is behind the session's
+    /// lock, which only a running session takes.
+    fn saved(&self, root: &Path) -> Vec<SavedAccount> {
+        if !root.join("active.toml").exists() {
+            return Vec::new();
+        }
+        vec![SavedAccount {
+            id: String::new(),
+            name: String::new(),
+            active: true,
+        }]
+    }
+
+    fn start(&self, context: SessionContext, which: Which) -> anyhow::Result<Session> {
+        let (commands, receiver) = tokio::sync::mpsc::unbounded_channel();
+        let SessionContext {
+            root,
+            events,
+            voice,
+            calls,
+            runtime,
+            signs_in_window,
+        } = context;
+        let task = runtime.spawn(run(
+            root,
+            events,
+            voice,
+            calls,
+            signs_in_window,
+            which,
+            receiver,
+        ));
+        Ok(Session { commands, task })
+    }
+
+    fn check_build(&self) {
+        crate::check_build();
+    }
+}
+
+/// Runs the session, as [`SessionContext`] says; see the module's
+/// documentation.
+pub(crate) async fn run(
+    root: PathBuf,
+    events: UnboundedSender<Event>,
+    voice: VoiceHandle,
+    calls: CallRegistry,
+    signs_in_window: bool,
+    which: Which,
+    mut commands: UnboundedReceiver<Command>,
+) {
+    let session = match open(root, which).await {
+        Ok(session) => session,
+        // Beside the window's network, Matrix without a session of its
+        // own has nothing to say: the window doesn't show it.
+        Err(error) if !signs_in_window => {
+            tracing::info!(error = format!("{error:#}"), "Matrix isn't signed in");
+            return;
+        }
+        Err(error) => {
+            let _ = events.send(Event::Error(error.to_string()));
+            return;
+        }
+    };
+    let mut voice = MatrixVoice::new(voice, calls, session.lease());
+    let mut matrix = Matrix::connect(session, &events).await;
+    loop {
+        matrix.restart_sync(&events).await;
+        tokio::select! {
+            command = commands.recv() => match command {
+                None => break,
+                Some(command) => {
+                    if !matrix.command(command, &mut voice, &events).await {
+                        break;
+                    }
+                }
+            },
+            wake = matrix.wait() => matrix.handle(wake, &voice, &events).await,
+        }
+    }
+    // Its call ends before sync does, as the store it holds goes with it.
+    voice.stop().await;
+    matrix.stop().await;
+}

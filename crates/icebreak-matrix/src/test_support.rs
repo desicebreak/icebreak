@@ -1,12 +1,13 @@
-//! What the live tests share: logging, the voice worker and the chat actor of
-//! Matrix alone, which `icebreak-core` runs beside Discord in the program.
+//! What the live tests share: logging, the voice worker, and Matrix's
+//! session with it alone, which `icebreak-core`'s backend runs beside
+//! Discord's in the program.
 use std::{path::PathBuf, sync::Arc, thread};
 
 use anyhow::{Context, Result};
 use icebreak_model::voice::{Phase, State, said};
 use icebreak_protocol::{
     backend::{CallContext, CallRegistry, VoiceHandle, Which},
-    chat::{Command, Event, Route},
+    chat::{Command, Event},
 };
 use tokio::sync::{
     mpsc::{self, UnboundedReceiver, UnboundedSender},
@@ -14,7 +15,7 @@ use tokio::sync::{
 };
 
 use crate::{
-    chat::{self, Matrix, MatrixCalls, MatrixVoice},
+    chat::{self, MatrixCalls},
     session::SessionLease,
 };
 
@@ -143,53 +144,52 @@ async fn worker(
     }
 }
 
-/// The chat actor with Matrix and nothing else: it signs in or restores the
-/// saved session, and carries out commands until it signs out or the
-/// commands end.
+/// Matrix's session and the voice thread, and nothing else: as the
+/// program's backend runs them with Matrix signing the window in, it signs
+/// in or restores the saved session, and carries out commands until it
+/// signs out or the commands end.
 pub async fn run(
     root: PathBuf,
     which: Which,
     mut commands: UnboundedReceiver<Command>,
     events: UnboundedSender<Event>,
 ) {
-    let session = match chat::open(root, which).await {
-        Ok(session) => session,
-        Err(error) => {
-            let _ = events.send(Event::Error(error.to_string()));
-            return;
-        }
-    };
     let calls = CallRegistry::default();
     let mut voice = Controller::with_calls(calls.clone()).expect("a voice worker");
-    let mut control = MatrixVoice::new(voice.handle(), calls, session.lease());
-    let mut matrix = Matrix::connect(session, &events).await;
-    loop {
-        matrix.restart_sync(&events).await;
+    let (to_session, receiver) = mpsc::unbounded_channel();
+    let mut session = tokio::spawn(chat::network::run(
+        root,
+        events.clone(),
+        voice.handle(),
+        calls,
+        true,
+        which,
+        receiver,
+    ));
+    let mut ended = false;
+    while !ended {
         tokio::select! {
             command = commands.recv() => match command {
                 None => break,
-                Some(command) => match command.route() {
-                    Route::Voice => {
-                        if let Command::Voice(command) = command {
-                            voice.command(command);
-                        }
-                    }
-                    _ => {
-                        if !matrix.command(command, &mut control, &events).await {
-                            break;
-                        }
-                    }
-                },
+                Some(Command::Voice(command)) => {
+                    voice.command(command);
+                }
+                Some(command) => {
+                    let _ = to_session.send(command);
+                }
             },
             changed = voice.states.changed(), if voice.states.has_changed().is_ok() => {
                 if changed.is_ok() {
                     let _ = events.send(Event::Voice(voice.states.borrow_and_update().clone()));
                 }
             }
-            wake = matrix.wait() => matrix.handle(wake, &control, &events).await,
+            _ = &mut session => ended = true,
         }
     }
-    drop(control);
+    // The session leaves its call and stops sync, then the thread ends.
+    drop(to_session);
+    if !ended {
+        let _ = session.await;
+    }
     voice.stop().await;
-    matrix.stop().await;
 }

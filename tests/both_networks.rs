@@ -1,16 +1,23 @@
-//! Live tests of the chat actor with Matrix and Discord beside each other.
+//! Live tests of the backend with Matrix and Discord beside each other.
 //! They need `scripts/test-stack up`, and the fake Discord for the Discord half.
+#![cfg(all(feature = "matrix", feature = "discord"))]
+// Matrix sync's encrypted-event futures exceed rustc's default trait depth.
+#![recursion_limit = "256"]
+
 use std::{path::Path, sync::Arc, time::Duration};
 
+use icebreak_core::backend::Backend;
 use icebreak_matrix::{
     live_fixtures::{HOMESERVER, PASSWORD, encrypted_room, register, say},
     session::Session,
 };
-use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
-
-use super::*;
 use icebreak_model::chat::*;
-use icebreak_protocol::chat::*;
+use icebreak_protocol::{
+    backend::{Network, Which},
+    chat::*,
+    runtime::BackgroundRuntime,
+};
+use tokio::sync::mpsc::UnboundedReceiver;
 
 async fn receive<T>(
     events: &mut UnboundedReceiver<Event>,
@@ -22,10 +29,10 @@ async fn receive<T>(
                 return value;
             }
         }
-        panic!("chat worker stopped before the expected event");
+        panic!("the backend stopped before the expected event");
     })
     .await
-    .expect("chat event deadline exceeded")
+    .expect("no expected event in time")
 }
 
 /// Wait for a timeline publication whose messages satisfy `check`.
@@ -41,30 +48,28 @@ async fn timeline_where(
     .await
 }
 
-/// Start the chat actor on a saved session and wait until it syncs.
+/// Start the backend with Matrix's saved session first and Discord beside
+/// it, as the window does, and wait until Matrix syncs.
 async fn start(
+    runtime: &Arc<BackgroundRuntime>,
     root: &Path,
-) -> (
-    UnboundedSender<Command>,
-    UnboundedReceiver<Event>,
-    tokio::task::JoinHandle<()>,
-) {
-    let (commands, receiver) = tokio::sync::mpsc::unbounded_channel();
-    let (sender, mut events) = tokio::sync::mpsc::unbounded_channel();
-    let actor = tokio::spawn(run(
-        root.to_owned(),
-        icebreak_protocol::backend::Which::Saved,
-        receiver,
-        sender,
-    ));
+) -> (Backend, UnboundedReceiver<Event>) {
+    let networks: Arc<[Arc<dyn Network>]> = Arc::new([
+        Arc::new(icebreak_matrix::chat::MatrixNetwork),
+        Arc::new(icebreak_discord_text::network::DiscordNetwork),
+    ]);
+    let (backend, mut events) =
+        Backend::start(runtime.clone(), root.to_owned(), networks, Which::Saved);
     let trusted = receive(&mut events, |event| match event {
-        Event::Account(AccountEvent::Connected { trusted, .. }) => Some(trusted),
+        Event::Account(AccountEvent::View(view)) => {
+            view.signed_in.as_ref().map(|signed_in| signed_in.trusted)
+        }
         Event::Error(error) => panic!("{error}"),
         _ => None,
     })
     .await;
     assert!(trusted);
-    (commands, events, actor)
+    (backend, events)
 }
 
 /// Opening a Discord channel closes the Matrix room that was open, so
@@ -75,12 +80,12 @@ async fn start(
 #[ignore = "requires scripts/test-stack up and testing/fake_discord.ts; creates disposable accounts"]
 fn opening_a_discord_channel_leaves_the_matrix_room_unread() {
     assert!(
-        icebreak_discord_proto::client::test_server().is_some(),
+        std::env::var_os("ICEBREAK_DISCORD_TEST_SERVER").is_some(),
         "set ICEBREAK_DISCORD_TEST_SERVER to the fake Discord"
     );
-    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-    crate::logging::init();
-    let runtime = icebreak_protocol::runtime::BackgroundRuntime::new().unwrap();
+    let _ = icebreak_core::init_tls();
+    icebreak_core::logging::init();
+    let runtime = Arc::new(BackgroundRuntime::new().unwrap());
     runtime.block_on(async {
         let root = tempfile::tempdir().unwrap();
         let data = root.path().join("alice");
@@ -108,15 +113,17 @@ fn opening_a_discord_channel_leaves_the_matrix_room_unread() {
         bob.client.join_room_by_id(&encrypted).await.unwrap();
         alice.synchronize().await.unwrap();
         drop(alice);
-        let (commands, mut events, actor) = start(&data).await;
+        let (backend, mut events) = start(&runtime, &data).await;
         receive(&mut events, |event| match event {
             Event::Account(AccountEvent::Sync(true)) => Some(()),
             _ => None,
         })
         .await;
-        commands
-            .send(Command::Room(RoomCommand::Open(encrypted.to_string())))
-            .unwrap();
+        assert!(
+            backend
+                .send(Command::Room(RoomCommand::Open(encrypted.to_string())))
+                .is_ok()
+        );
         timeline_where(&mut events, |_| true).await;
         receive(&mut events, |event| match event {
             Event::Account(AccountEvent::View(view))
@@ -130,9 +137,11 @@ fn opening_a_discord_channel_leaves_the_matrix_room_unread() {
         // The fake's #general.
         let general =
             icebreak_discord_text::discord::room_id("1400000000000000100", "1400000000000000102");
-        commands
-            .send(Command::Room(RoomCommand::Open(general.clone())))
-            .unwrap();
+        assert!(
+            backend
+                .send(Command::Room(RoomCommand::Open(general.clone())))
+                .is_ok()
+        );
         receive(&mut events, |event| match event {
             Event::Room(RoomEvent::Timeline { room, .. }) if room == general => Some(()),
             Event::Room(RoomEvent::RoomError { message, .. }) => panic!("{message}"),
@@ -164,7 +173,7 @@ fn opening_a_discord_channel_leaves_the_matrix_room_unread() {
         loop {
             tokio::select! {
                 () = &mut settle => break,
-                event = events.recv() => match event.expect("the chat actor stopped") {
+                event = events.recv() => match event.expect("the backend stopped") {
                     Event::Room(RoomEvent::Timeline { room, .. }) if room == encrypted.as_str() => {
                         panic!("{shown}")
                     }
@@ -175,10 +184,12 @@ fn opening_a_discord_channel_leaves_the_matrix_room_unread() {
                 },
             }
         }
-        drop(commands);
-        tokio::time::timeout(Duration::from_secs(10), actor)
-            .await
-            .unwrap()
-            .unwrap();
+        // Dropping the backend ends both sessions.
+        drop(backend);
+        tokio::time::timeout(Duration::from_secs(10), async {
+            while events.recv().await.is_some() {}
+        })
+        .await
+        .unwrap();
     });
 }
