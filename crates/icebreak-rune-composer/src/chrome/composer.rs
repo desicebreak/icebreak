@@ -7,7 +7,7 @@ use crate::picker::WindowPicker;
 use icebreak_app_account::prelude::*;
 use icebreak_app_expressions::prelude::*;
 use icebreak_app_state::{Action, AppState, SettingsAction};
-use icebreak_model::{chat::ChatRoom, network::Network};
+use icebreak_model::{capability::Capability, chat::ChatRoom, network::Network};
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
@@ -39,11 +39,13 @@ pub struct Look {
 
 pub(super) fn look(state: &AppState, room: Option<&ChatRoom>) -> Look {
     let discord = room.is_some_and(|room| room.network == Network::Discord);
+    let needs_trust =
+        room.is_some_and(|room| room.network.capabilities().contains(Capability::Encryption));
     let enabled = state.room_ready
         && !state.busy
         && state.shows_text()
         && room.is_some_and(|room| {
-            if discord {
+            if !needs_trust {
                 state.writable(room)
             } else {
                 state.preview || room.encrypted
@@ -79,7 +81,7 @@ pub(super) fn look(state: &AppState, room: Option<&ChatRoom>) -> Look {
         stopped.reason.as_str()
     } else if discord && !state.discord().online {
         tr("Discord is disconnected. Icebreak is reconnecting.")
-    } else if discord {
+    } else if !needs_trust {
         ""
     } else if !state.primary().trusted {
         tr("Sending is locked until this device is verified.")

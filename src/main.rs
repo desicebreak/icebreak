@@ -213,6 +213,8 @@ fn networks() -> icebreak_core::chat::Networks {
         Arc::new(icebreak_matrix::chat::MatrixNetwork),
         #[cfg(feature = "discord")]
         Arc::new(icebreak_discord_text::network::DiscordNetwork),
+        #[cfg(feature = "fluxer")]
+        Arc::new(icebreak_fluxer::network::FluxerNetwork),
     ];
     networks.into()
 }

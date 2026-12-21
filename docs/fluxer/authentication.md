@@ -10,7 +10,8 @@ the password. If the service requests a second factor, keep that sign-in
 and pass the code to `spend_code`. The ticket belongs to that attempt.
 The result distinguishes a challenge, a failure and a signed-in session.
 
-The protocol returns the session to its caller. Icebreak has no Fluxer
-account persistence or Rune credential form yet. The local integration
+The Rune form starts a password session with the selected instance. The
+adapter keeps the token in memory and requests logout when you unlink the
+account. A two-factor challenge stops the form with an error. The local integration
 test `a_second_factor_is_a_ticket_and_a_code` exercises the challenge
 against the [fake service](../../testing/fake_fluxer.ts).

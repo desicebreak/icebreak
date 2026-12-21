@@ -15,6 +15,7 @@ pub mod id;
 pub mod instance;
 pub mod media;
 pub mod model;
+pub mod network;
 pub mod service;
 pub mod transport;
 pub mod upload;

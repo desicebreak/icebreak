@@ -8,6 +8,8 @@
 //! transport is the caller's, which is what lets the conformance tests drive a
 //! whole account against the fake.
 
+mod history;
+
 use std::time::Instant;
 
 use serde_json::{Value, json};
@@ -161,32 +163,6 @@ impl Account {
         let me = crate::model::read::<User>("user", &body)?;
         self.tracker.snapshot.me = Some(me.clone());
         Ok(me)
-    }
-
-    /// A room's messages, newest first, each once.
-    ///
-    /// `pages` bounds the walk, so opening a room with a thousand messages does
-    /// not read all of them; the room's own bound keeps what arrives.
-    pub fn history(
-        &mut self,
-        transport: &dyn Transport,
-        room: &Id,
-        page: &Page,
-        pages: usize,
-    ) -> Result<Vec<Message>, Error> {
-        let operation = named("GET /v1/channels/{channel_id}/messages")?;
-        let items = self
-            .client(transport)
-            .paged(operation, &[room.as_str()], page, pages)?;
-        let messages: Vec<Message> = items
-            .iter()
-            .filter_map(|item| crate::model::read::<Message>("message", item).ok())
-            .collect();
-        self.tracker.snapshot.open_room(room.clone());
-        for message in &messages {
-            self.tracker.snapshot.put_message(message.clone());
-        }
-        Ok(messages)
     }
 
     /// Sends a message, answering with what the instance stored.

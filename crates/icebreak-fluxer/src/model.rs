@@ -39,7 +39,7 @@ pub type Nullable<T> = Option<T>;
 /// The error names the object, never the payload: a message carries a person's
 /// words and a token may sit beside them.
 pub fn read<T: DeserializeOwned>(what: &str, value: &serde_json::Value) -> Result<T, Error> {
-    serde_json::from_value(value.clone())
+    T::deserialize(value)
         .map_err(|err| Error::api(format!("a {what} was not what Fluxer documents: {err}")))
 }
 

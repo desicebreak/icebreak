@@ -16,6 +16,11 @@ workspace = true
 doctest = false
 
 [dependencies]
+anyhow.workspace = true
+chrono.workspace = true
+icebreak-model = { path = "../icebreak-model" }
+icebreak-protocol = { path = "../icebreak-protocol" }
+icebreak-text = { path = "../icebreak-text" }
 # The key derivation an ALTCHA challenge is solved with: thousands of rounds per
 # counter, so this is the one the TLS stack already links rather than one
 # written here: the same C a browser runs, and on hardware.

@@ -2,8 +2,22 @@
 
 The [Fluxer crate](../../crates/icebreak-fluxer) handles instance discovery,
 sign-in, the HTTP API, Gateway sessions, voice grants and per-account state.
-The application does not yet register a Fluxer adapter. Sign-in and chat
-are available to protocol tests only.
+Enable the optional `fluxer` feature to use Fluxer alongside Discord in Rune.
+
+```sh
+nix develop path:./nix --command cargo run --locked --profile fast -p icebreak --features fluxer
+```
+
+Select Fluxer, check the instance address and enter your email or username
+and password. The session stays in memory. You can open guild text channels
+and direct messages, send text and scroll back through history in pages of 50.
+The newest page refreshes when you open a room or send a message. The
+window does not yet subscribe to Gateway events or support uploads, calls
+or two-factor sign-in.
+
+See the [default sign-in screen](../images/fluxer-default.webp), the
+[Fluxer form](../images/fluxer-signin.webp) and a
+[conversation with the fake service](../images/fluxer-chat.webp).
 
 Guild rooms use `f:<account>.<guild>:<channel>` and direct messages use
 `f:@me:<account>.<channel>`. The account UUID makes the same remote channel
@@ -25,7 +39,8 @@ scripts/test-fake-fluxer
 
 The second command starts a local Bun server and runs the integration
 tests serially. It exercises discovery, two accounts with separate sessions,
-MFA, rate limits, search and Gateway identification. The server log is
+MFA, rate limits, search, Gateway identification and a complete adapter
+session from sign-in through sending a message and logging out. The server log is
 `target/fake-fluxer.log`. No Fluxer account is needed.
 
 ## Protocol details

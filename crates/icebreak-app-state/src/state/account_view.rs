@@ -14,14 +14,15 @@ fn fresh<T: ?Sized>(before: Option<&Arc<T>>, now: &Arc<T>) -> bool {
 impl AppState {
     /// Keeps `view` as its account's, and gives back the one it replaces.
     pub fn keep_view(&mut self, view: Arc<AccountView>) -> Option<Arc<AccountView>> {
-        self.account_on_mut(view.network).view.replace(view)
+        let account = self.account_on_mut(view.network);
+        account.online = view.online();
+        account.view.replace(view)
     }
 
     /// What the Discord account's view says of the account and its people,
     /// where it changed since `before`.
     pub fn show_discord_view(&mut self, before: Option<&AccountView>, view: &AccountView) {
         let discord = self.discord_mut();
-        discord.online = view.online();
         discord.stopped = match &view.status {
             Connection::Stopped { reason, relink } => Some(DiscordStopped {
                 reason: reason.clone(),

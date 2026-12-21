@@ -4028,6 +4028,7 @@ dependencies = [
  "icebreak-audio",
  "icebreak-core",
  "icebreak-discord-text",
+ "icebreak-fluxer",
  "icebreak-matrix",
  "icebreak-model",
  "icebreak-protocol",
@@ -4394,10 +4395,15 @@ dependencies = [
 name = "icebreak-fluxer"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "aws-lc-rs",
  "base64 0.23.1",
+ "chrono",
  "futures-util",
  "hex",
+ "icebreak-model",
+ "icebreak-protocol",
+ "icebreak-text",
  "percent-encoding",
  "reqwest 0.13.5",
  "rustls",

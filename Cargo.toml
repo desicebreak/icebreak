@@ -56,6 +56,7 @@ workspace = true
 # it; scripts/check --matrix checks the builds with Matrix.
 default = ["desktop", "discord", "plugins"]
 matrix = ["dep:icebreak-matrix"]
+fluxer = ["dep:icebreak-fluxer"]
 # icebreak-core/default too, though it adds only discord: --workspace selects
 # icebreak-core with its default features, and without them here a plain
 # cargo build would have a feature set of its own and compile icebreak-core,
@@ -84,6 +85,7 @@ icebreak-app-state = { path = "crates/icebreak-app-state" }
 icebreak-discord-text = { path = "crates/icebreak-discord-text", optional = true }
 icebreak-audio = { path = "crates/icebreak-audio" }
 icebreak-matrix = { path = "crates/icebreak-matrix", optional = true }
+icebreak-fluxer = { path = "crates/icebreak-fluxer", optional = true }
 icebreak-protocol = { path = "crates/icebreak-protocol" }
 icebreak-text = { path = "crates/icebreak-text" }
 icebreak-rune = { path = "crates/icebreak-rune", optional = true }

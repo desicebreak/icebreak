@@ -1,6 +1,7 @@
 //! Reading `AppState`: what the window and the areas ask of it.
 
 use super::*;
+use icebreak_model::capability::Capability;
 use icebreak_model::chat::{Delivery, Staged};
 
 impl AppState {
@@ -101,13 +102,12 @@ impl AppState {
     }
 
     /// Whether this device can write to a conversation: an encrypted Matrix
-    /// room from a verified device, or a Discord channel that allows it while
-    /// Discord is connected.
+    /// room from a verified device, or a writable channel on a connected account.
     pub fn writable(&self, room: &ChatRoom) -> bool {
         if !room.has_text() {
             false
-        } else if room.network == Network::Discord {
-            self.discord().online && !room.locked && !room.read_only
+        } else if !room.network.capabilities().contains(Capability::Encryption) {
+            self.account_on(room.network).online && !room.locked && !room.read_only
         } else {
             self.preview || (self.primary().trusted && room.encrypted)
         }
@@ -119,8 +119,8 @@ impl AppState {
     pub fn reactable(&self, room: &ChatRoom) -> Reacts {
         if !room.has_text() {
             Reacts::None
-        } else if room.network == Network::Discord {
-            if self.discord().online && !room.locked {
+        } else if !room.network.capabilities().contains(Capability::Encryption) {
+            if self.account_on(room.network).online && !room.locked {
                 room.reacts
             } else {
                 Reacts::None
@@ -135,8 +135,12 @@ impl AppState {
     /// Text channels and group DMs list their members; voice channels and
     /// one-to-one DMs don't.
     pub fn lists_members(&self) -> bool {
-        self.selected_room()
-            .is_some_and(|room| !room.voice && !room.forum && !(room.direct && room.members <= 2))
+        self.selected_room().is_some_and(|room| {
+            room.network != Network::Fluxer
+                && !room.voice
+                && !room.forum
+                && !(room.direct && room.members <= 2)
+        })
     }
 
     /// The open one-to-one DM, whose other person has a profile.
