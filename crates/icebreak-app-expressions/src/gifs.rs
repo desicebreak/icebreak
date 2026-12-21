@@ -378,10 +378,19 @@ impl GifsActions for Application {
         match result {
             Ok(mut favorites) => {
                 let picker = &mut self.state.gifs;
+                // READY and the settings request can both deliver the same list.
+                // A disk snapshot still needs its first authoritative warmup.
+                let already_fresh = picker.favorites_fresh;
                 picker.favorites_fresh = true;
                 let mut starred = false;
                 for (gif, add) in std::mem::take(&mut picker.starred) {
                     starred |= star(&mut favorites, &gif, add);
+                }
+                if already_fresh
+                    && !starred
+                    && self.state.favorite_gifs.as_ref() == Some(&favorites)
+                {
+                    return Vec::new();
                 }
                 self.state.favorite_gifs = Some(favorites);
                 self.state.favorite_gifs_changed += 1;

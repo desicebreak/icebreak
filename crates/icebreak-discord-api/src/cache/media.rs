@@ -112,13 +112,27 @@ pub fn skip_gif_ahead(url: &str) {
     if let Some(file) = gif_file(url) {
         let mut options = std::fs::OpenOptions::new();
         options.write(true).create(true).truncate(true);
-        let _ = open_in_folder(&options, &file.with_extension("skip"));
+        if let Ok(mut marker) = open_in_folder(&options, &file.with_extension("skip")) {
+            // Empty markers predate the larger desktop download limit.
+            let _ = marker.write_all(&[1]);
+        }
     }
 }
 
 /// Whether [`skip_gif_ahead`] remembers the favourite GIF at `url`.
-pub fn gif_ahead_skipped(url: &str) -> bool {
-    gif_file(url).is_some_and(|file| file.with_extension("skip").is_file())
+pub fn gif_ahead_skipped(url: &str, retries: &std::sync::atomic::AtomicUsize) -> bool {
+    gif_file(url).is_some_and(|file| skip_marker(&file.with_extension("skip"), retries))
+}
+
+pub(super) fn skip_marker(path: &Path, retries: &std::sync::atomic::AtomicUsize) -> bool {
+    use std::sync::atomic::Ordering::Relaxed;
+    let Ok(marker) = path.metadata() else {
+        return false;
+    };
+    marker.len() != 0
+        || retries
+            .try_update(Relaxed, Relaxed, |n| n.checked_sub(1))
+            .is_err()
 }
 
 /// How many more bytes a start may fetch ahead into `discord-gifs/`.
@@ -214,7 +228,10 @@ pub fn keep_gif(url: &str, thumbnail: KeptGif<'_>) -> Option<PathBuf> {
         KeptGif::Bytes(data) => write_bytes(&file, data),
     };
     match kept {
-        Ok(()) => Some(file),
+        Ok(()) => {
+            let _ = std::fs::remove_file(file.with_extension("skip"));
+            Some(file)
+        }
         Err(error) => {
             tracing::warn!(%error, "could not keep a favourite GIF's thumbnail");
             None

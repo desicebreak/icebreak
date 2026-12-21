@@ -106,13 +106,19 @@ fn discords_list_of_favourite_gifs_is_what_is_fetched_ahead() {
         favorite("old", "old.webp"),
     ])));
     assert!(kept.is_empty());
-    // Each picture once.
-    let effects = app.apply(Event::Expressions(ExpressionEvent::FavoriteGifs(Ok(vec![
+    // Each picture once, even when the gateway and settings request agree.
+    let favorites = vec![
         favorite("one", "one.webp"),
         favorite("again", "one.webp"),
         favorite("two", "two.webp"),
         favorite("none", ""),
-    ]))));
+    ];
+    let came = |list| Event::Expressions(ExpressionEvent::FavoriteGifs(Ok(list)));
+    let effects = app.apply(came(favorites.clone()));
+    let version = app.state.favorite_gifs_changed;
+    assert!(app.apply(came(favorites)).is_empty());
+    assert_eq!(app.state.favorite_gifs_changed, version);
+    assert!(!app.apply(came(vec![])).is_empty());
     assert!(matches!(
         effects.as_slice(),
         [Effect::Backend(Command::Expressions(ExpressionCommand::PrefetchFavorites(urls)))]

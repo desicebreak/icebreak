@@ -1147,20 +1147,20 @@ its desktop client does:
   being written, and a search's pick is reported with `POST /gifs/select`
   `{id, q}`. Discord unfurls the URL into a gifv embed, whose picture Icebreak
   plays. Shift and a click puts the URL in the message instead.
-- A favourite's thumbnail is kept in `discord-gifs/`: a video, or a file up to
-  256 KiB, as it came, and any other as a VP9 WebM at the tile's width, which
-  keeps its frames and timing. One whose GIF is no longer
-  favourited goes when Discord's list comes at a start, and past 768 MiB on desktop or 256 MiB on phones the
-  least lately shown go.
-- On an unmetered connection a start fills three quarters of that budget
-  with missing favourites that need no encoding: videos up to 8 MiB,
-  named by their address, and other files up to 256 KiB. Most favourites are
-  Discord's media proxy of a file, so these downloads come from Discord, though
-  outside its API's rate limits. A larger GIF is left for its tile, which
-  downloads and encodes it when it first shows: encoding every favourite at a
-  start would take hundreds of MiB. One too large or gone gets a `.skip` file,
-  so later starts don't ask for it. A host answering 429 ends the fetching until
-  the next start, and the log counts what it came to.
+- Icebreak keeps favourite thumbnails in `discord-gifs/`. When Discord
+  returns the same list through the gateway and the settings request, only
+  the first answer starts a warmup. A saved list from disk cannot start one.
+  Removing a favourite removes its thumbnail on the next refresh. Above
+  768 MiB on desktop or 256 MiB on phones, the oldest unused files go first.
+- On an unmetered connection, startup fills up to three quarters of that
+  budget. Videos up to 8 MiB and other files up to 1 MiB on desktop or
+  256 KiB on phones can be kept directly. On a miss, the first visible tile
+  converts non-video files over 256 KiB to VP9 WebM at the tile's width.
+  This keeps startup free of thumbnail encoding.
+- A file too large or gone gets a `.skip` marker. On desktop up to 48 old
+  empty markers per batch can be tried under the new limit. A successful
+  download clears the marker. HTTP 429 stops further favourite downloads
+  for that batch.
 - The first GIF of each of the home's trending terms is kept in
   `discord-gif-home/`, fetched when the home's answer comes and pruned to what it
   then offers, so those tiles animate from the disk. Nothing else of the home is

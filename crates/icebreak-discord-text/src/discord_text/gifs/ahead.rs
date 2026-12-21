@@ -52,19 +52,26 @@ pub(super) fn names_video(url: &str) -> bool {
     path.ends_with(".mp4") || path.ends_with(".webm")
 }
 
-/// Keeps the favourite whose picture is at `url` if that's cheap. A picture that
-/// isn't a video gives up as soon as it passes [`KEPT_AS_IS`], for a tile to make
-/// its thumbnail when it first shows, since encoding every favourite at a start
-/// would cost far more than waiting. One too large or gone isn't asked for again
-/// at a start.
-pub(super) async fn fetch_favorite_ahead(discord: &Discord, url: &str) -> Ahead {
+/// Keep medium-sized originals on unmetered desktops without starting
+/// an encoder for every favourite. Phone tiles keep the smaller threshold.
+const ORIGINAL_LIMIT: u64 = if icebreak_discord_api::media_policy::PHONE {
+    KEPT_AS_IS
+} else {
+    1024 * 1024
+};
+
+pub(super) async fn fetch_favorite_ahead(
+    discord: &Discord,
+    url: &str,
+    retries: Arc<std::sync::atomic::AtomicUsize>,
+) -> Ahead {
     use icebreak_discord_api::cache::{gif_ahead_skipped, has_gif, skip_gif_ahead};
     let known = url.to_owned();
     let found = tokio::task::spawn_blocking(move || {
         if has_gif(&known) {
             Some(Ahead::AlreadyKept)
         } else {
-            gif_ahead_skipped(&known).then_some(Ahead::Skipped)
+            gif_ahead_skipped(&known, &retries).then_some(Ahead::Skipped)
         }
     })
     .await;
@@ -77,7 +84,7 @@ pub(super) async fn fetch_favorite_ahead(discord: &Discord, url: &str) -> Ahead 
     let limit = if names_video(url) {
         KEPT_UNMADE
     } else {
-        KEPT_AS_IS
+        ORIGINAL_LIMIT
     };
     let download = match download_gif(discord, url, KEPT_UNMADE, limit).await {
         Ok(download) => download,
@@ -95,7 +102,7 @@ pub(super) async fn fetch_favorite_ahead(discord: &Discord, url: &str) -> Ahead 
     let url = url.to_owned();
     tokio::task::spawn_blocking(move || {
         let ahead = match std::fs::metadata(&download).map(|file| file.len()) {
-            Ok(size) if !is_own_thumbnail(&download, size) => {
+            Ok(size) if size > ORIGINAL_LIMIT && !is_own_thumbnail(&download, size) => {
                 skip_gif_ahead(&url);
                 Ahead::LeftForTile
             }

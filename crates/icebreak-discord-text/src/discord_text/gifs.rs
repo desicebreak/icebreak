@@ -271,6 +271,14 @@ pub(super) fn command(
                     return;
                 };
                 let favorites = urls.len();
+                // Revisit old size-based skips gradually, even for large libraries.
+                let retries = Arc::new(std::sync::atomic::AtomicUsize::new(
+                    if icebreak_discord_api::media_policy::PHONE {
+                        0
+                    } else {
+                        48
+                    },
+                ));
                 let tenor = urls
                     .iter()
                     .filter(|url| icebreak_discord_proto::gifs::small_video(url).is_some())
@@ -302,9 +310,10 @@ pub(super) fn command(
                     }
                     let discord = discord.clone();
                     let ahead = ahead.clone();
+                    let retries = retries.clone();
                     tokio::spawn(async move {
                         let _turn = turn;
-                        let fetched = fetch_favorite_ahead(&discord, &url).await;
+                        let fetched = fetch_favorite_ahead(&discord, &url, retries).await;
                         ahead
                             .lock()
                             .unwrap_or_else(|poisoned| poisoned.into_inner())
