@@ -134,9 +134,10 @@ once to the GPU that encodes it ([Cameras on
 Linux](../client/video.md#cameras-on-linux)); elsewhere, and for the test
 pattern, the worker films through the camera's own capture
 (`camera::Camera::open_at`) and copies each picture into one buffer it keeps
-for the next before the encoder takes it. Switching between a camera and a
-screen works as between two screens. `ICEBREAK_CAMERA_TEST_PATTERN=1` lists a
-test pattern camera to share.
+for the next before the encoder takes it. Either way the worker reports the
+camera's name as the stream's title, which its tile shows. Switching between
+a camera and a screen works as between two screens.
+`ICEBREAK_CAMERA_TEST_PATTERN=1` lists a test pattern camera to share.
 
 Once Discord has started the stream, Icebreak unpauses it with op 22, as
 Discord-video-stream does, and the worker gets its server and sends the video

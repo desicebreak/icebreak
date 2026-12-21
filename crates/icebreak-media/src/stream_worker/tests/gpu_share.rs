@@ -88,6 +88,7 @@ fn shares_the_test_screen_on_the_gpu_and_previews_it() {
                 capture: Stream::connect(None, producer.node, offer.clone()).unwrap(),
                 _portal: None,
                 offer,
+                title: None,
             };
             let (sink, _controls) = sink(&path);
             let preview = (

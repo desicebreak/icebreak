@@ -29,10 +29,12 @@ impl Casting {
     /// The camera `id`, filming at most the share's size and rate.
     pub(in crate::stream_worker) fn camera(id: &str, sink: &Sink) -> Result<Self> {
         let size = (sink.bounds.0, sink.bounds.1, sink.fps);
+        let (capture, name) = crate::camera::pipewire::connect(id, size)?;
         Ok(Self {
-            capture: crate::camera::pipewire::connect(id, size)?,
+            capture,
             _portal: None,
             offer: crate::camera::pipewire::offer(size),
+            title: Some(name),
         })
     }
 }

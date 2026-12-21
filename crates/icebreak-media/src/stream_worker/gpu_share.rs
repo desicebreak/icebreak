@@ -124,6 +124,7 @@ fn share(
             capture: Stream::connect(None, node, offer.clone())?,
             _portal: None,
             offer,
+            title: None,
         },
         None => {
             let picked = Portal::pick(!hide_cursor).context(
@@ -146,6 +147,8 @@ pub(super) struct Casting {
     /// the session.
     pub(super) _portal: Option<Portal>,
     pub(super) offer: Offer,
+    /// What the window calls it, where the capture says: a camera's name.
+    pub(super) title: Option<String>,
 }
 
 impl Casting {
@@ -155,6 +158,7 @@ impl Casting {
             capture,
             _portal: Some(portal),
             offer,
+            title: None,
         })
     }
 }
@@ -297,6 +301,9 @@ impl GpuShare {
                 });
                 report(Report::SourceSize { width, height });
                 reported = Some((fitted, (width, height)));
+            }
+            if let Some(title) = casting.title.take() {
+                report(Report::SourceTitle(title));
             }
             let what = if casting.offer.camera.is_some() {
                 "camera"
