@@ -16,6 +16,7 @@ use aes_gcm::{Aes128Gcm, Nonce};
 
 use crate::room::lock;
 
+mod sps;
 mod verdict;
 mod video;
 pub use verdict::EncryptionState;

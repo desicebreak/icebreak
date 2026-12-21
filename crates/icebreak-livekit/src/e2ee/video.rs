@@ -6,14 +6,16 @@
 //!
 //! Receivers authenticate the clear part as their depacketizer hands it
 //! over, which isn't byte for byte what an encoder wrote: each NAL unit
-//! comes after a four-byte start code, and access unit delimiters are gone.
-//! So the frame takes that form before it's encrypted, as libwebrtc's
-//! encoders write it already.
+//! comes after a four-byte start code, access unit delimiters are gone,
+//! and libwebrtc's has rewritten an SPS without a bitstream restriction
+//! (`sps`). So the frame takes that form before it's encrypted, as
+//! libwebrtc's encoders write it already.
 //!
 //! This side encrypts only H264: str0m's AV1 packetizer reads each frame's
 //! OBU headers, which an encrypted AV1 frame keeps none of, and LiveKit's
 //! cryptor names no clear bytes for H265.
 
+use super::sps::{self, Bits};
 use super::{EncryptionState, FrameEncryptor, IV_LENGTH, KeyRing, TRAILER, open};
 use crate::video::VideoCodec;
 
@@ -21,6 +23,8 @@ use crate::video::VideoCodec;
 const H264_SLICES: [u8; 2] = [5, 1];
 /// H264's access unit delimiter, which packetizers drop.
 const H264_DELIMITER: u8 = 9;
+/// H264's sequence parameter set.
+const H264_SPS: u8 = 7;
 const START_CODE: [u8; 4] = [0, 0, 0, 1];
 /// IVs to try for a frame: see [`FrameEncryptor::encrypt_video`].
 const SEAL_ATTEMPTS: usize = 16;
@@ -109,7 +113,8 @@ pub(crate) fn decrypt_video(
 
 /// An H264 frame as a depacketizer gives it back, up to its first slice and
 /// as it is from there: each NAL unit after a four-byte start code, any
-/// zeros before the start code gone, delimiters dropped. `None` for a frame
+/// zeros before the start code gone, delimiters dropped, the SPS as
+/// libwebrtc's leaves it. `None` for a frame
 /// without a slice.
 fn as_received(frame: &[u8]) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(frame.len() + 16);
@@ -126,7 +131,14 @@ fn as_received(frame: &[u8]) -> Option<Vec<u8>> {
             out.extend_from_slice(&frame[start..]);
             return Some(out);
         }
-        out.extend_from_slice(&frame[start..end]);
+        let unit = &frame[start..end];
+        match (kind == H264_SPS)
+            .then(|| sps::as_libwebrtc_reads(unit))
+            .flatten()
+        {
+            Some(rewritten) => out.extend_from_slice(&rewritten),
+            None => out.extend_from_slice(unit),
+        }
     }
     None
 }
@@ -178,43 +190,13 @@ fn nal_payloads(frame: &[u8]) -> impl Iterator<Item = usize> + '_ {
 /// `pic_parameter_set_id`.
 fn slice_header(data: &[u8]) -> Option<[u32; 3]> {
     let rbsp = unescape(&data[..data.len().min(16)]);
-    let mut bits = Bits { data: &rbsp, at: 0 };
+    let mut bits = Bits::new(&rbsp);
     Some([bits.golomb()?, bits.golomb()?, bits.golomb()?])
-}
-
-/// Reads a bitstream, most significant bit first.
-struct Bits<'a> {
-    data: &'a [u8],
-    at: usize,
-}
-
-impl Bits<'_> {
-    fn bit(&mut self) -> Option<u32> {
-        let byte = *self.data.get(self.at / 8)?;
-        self.at += 1;
-        Some(u32::from((byte >> (7 - (self.at - 1) % 8)) & 1))
-    }
-
-    /// An unsigned Exp-Golomb value, `ue(v)`.
-    fn golomb(&mut self) -> Option<u32> {
-        let mut zeros = 0;
-        while self.bit()? == 0 {
-            zeros += 1;
-            if zeros > 31 {
-                return None;
-            }
-        }
-        let mut value = 0u32;
-        for _ in 0..zeros {
-            value = (value << 1) | self.bit()?;
-        }
-        Some((1u32 << zeros) - 1 + value)
-    }
 }
 
 /// `data` escaped as RBSP: `03` after any two zeros that a byte up to
 /// `03` follows, so no start code appears in it.
-fn escape(data: &[u8]) -> Vec<u8> {
+pub(super) fn escape(data: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(data.len() + data.len() / 64);
     let mut zeros = 0;
     for &byte in data {

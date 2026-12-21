@@ -231,7 +231,12 @@ ciphertext, tag, IV and trailer escaped as RBSP so no start code appears in
 them. Receivers authenticate the clear part as their depacketizer gives it
 back, so a frame first takes that form: four-byte start codes, the zeros
 before them gone, access unit delimiters dropped, as libwebrtc's encoders
-write it already. Receivers read any IV from the frame, so the IV is
+write it already. libwebrtc's depacketizer also rewrites an SPS whose VUI
+has no bitstream restriction, adding one with no reordering and as many
+pictures buffered as the stream refers to, so its decoder holds none back;
+the GPUs' encoders write no such restriction, so the SPS is rewritten the
+same way before the frame is encrypted (`e2ee/sps.rs`). x264's needs
+nothing. Receivers read any IV from the frame, so the IV is
 chosen to keep the frame readable: the IV and trailer must come out of
 escaping unchanged, no start code may straddle the clear part's end, and
 the first slice's first three header fields must read the same through the
