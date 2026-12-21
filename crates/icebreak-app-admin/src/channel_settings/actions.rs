@@ -36,7 +36,6 @@ pub trait ChannelSettingsActions {
 
     /// Keeps the open settings to what this account may still change, as
     /// a new snapshot says, and takes overwrites changed elsewhere.
-    #[cfg(feature = "discord")]
     fn follow_channel_settings(&mut self) -> Vec<Effect>;
 }
 impl ChannelSettingsActions for Application {
@@ -229,7 +228,6 @@ impl ChannelSettingsActions for Application {
         true
     }
 
-    #[cfg(feature = "discord")]
     fn follow_channel_settings(&mut self) -> Vec<Effect> {
         // While Discord is away nothing may change, but the draft waits
         // for it rather than closing with the settings.

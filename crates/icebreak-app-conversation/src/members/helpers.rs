@@ -3,22 +3,17 @@
 use super::*;
 pub(super) trait MembersHelpers {
     /// Whether someone's menu in `place` is a Discord server member's.
-    #[cfg(feature = "discord")]
     fn is_member_place(&self, place: &str, user: &str) -> bool;
     /// A server member's menu, in the order of Discord's: who they are and
     /// how to reach them, in a voice channel they're in its mute, their
     /// nickname and how this account stands with them, their roles and
     /// where to move them, moderation in red, then copying their ID. This
     /// account's own leaves out what it can't do to itself.
-    #[cfg(feature = "discord")]
     fn member_choices(&self, place: &str, user: &str) -> Vec<MenuChoice>;
-    #[cfg(feature = "discord")]
     fn voice_mutes(&self, place: &str, me: bool, choices: &mut Vec<MenuChoice>);
-    #[cfg(feature = "discord")]
     fn voice_moderation(&self, place: &str, user: &str, me: bool, choices: &mut Vec<MenuChoice>);
     /// Whether a member's call can start from their menu: their DM's, or a
     /// new DM's. Discord's menu doesn't offer an app a call.
-    #[cfg(feature = "discord")]
     fn can_call(&self, user: &str) -> bool;
     /// Whether a call with someone can start a DM first: Discord's member
     /// menu offers Call for anyone but oneself, an app or someone blocked,
@@ -26,25 +21,20 @@ pub(super) trait MembersHelpers {
     fn may_start_dm_call(&self, user: &str) -> bool;
     /// Whether a member of the Discord server a place names is timed out
     /// now, as far as Icebreak knows.
-    #[cfg(feature = "discord")]
     fn timed_out(&self, place: &str, user: &str) -> bool;
     /// Whether a member is an administrator, or the owner, whom Discord
     /// doesn't let anyone time out.
-    #[cfg(feature = "discord")]
     fn is_admin(&self, place: &str, user: &str) -> bool;
     /// Whether this account may act on another member as `permission`
     /// allows: it holds it and outranks them, which leaves out itself and
     /// the owner.
-    #[cfg(feature = "discord")]
     fn may_moderate(&self, place: &str, user: &str, permission: Permission) -> bool;
     /// Whether this account may change a member's nickname: its own with
     /// Change Nickname, another's with Manage Nicknames over them.
-    #[cfg(feature = "discord")]
     fn may_rename(&self, place: &str, user: &str) -> bool;
 }
 
 impl MembersHelpers for Application {
-    #[cfg(feature = "discord")]
     fn is_member_place(&self, place: &str, user: &str) -> bool {
         let state = &self.state;
         !state.preview
@@ -53,7 +43,6 @@ impl MembersHelpers for Application {
             && state.directory_of(place).knows(place)
     }
 
-    #[cfg(feature = "discord")]
     fn member_choices(&self, place: &str, user: &str) -> Vec<MenuChoice> {
         let state = &self.state;
         let me = state.relation(user) == Relation::Me;
@@ -131,7 +120,6 @@ impl MembersHelpers for Application {
         choices
     }
 
-    #[cfg(feature = "discord")]
     fn voice_mutes(&self, place: &str, me: bool, choices: &mut Vec<MenuChoice>) {
         let voice = &self.state.voice;
         if !me {
@@ -145,7 +133,6 @@ impl MembersHelpers for Application {
         }
     }
 
-    #[cfg(feature = "discord")]
     fn voice_moderation(&self, place: &str, user: &str, me: bool, choices: &mut Vec<MenuChoice>) {
         if !self.move_targets(place, user).is_empty() {
             choices.push(MenuChoice::MoveTo);
@@ -161,7 +148,6 @@ impl MembersHelpers for Application {
         }
     }
 
-    #[cfg(feature = "discord")]
     fn can_call(&self, user: &str) -> bool {
         let state = &self.state;
         if state.relation(user) == Relation::Bot {
@@ -185,7 +171,6 @@ impl MembersHelpers for Application {
             && !state.busy
     }
 
-    #[cfg(feature = "discord")]
     fn timed_out(&self, place: &str, user: &str) -> bool {
         let directory = self.state.directory_of(place);
         if !directory.knows(place) {
@@ -205,7 +190,6 @@ impl MembersHelpers for Application {
         until.is_some_and(|until| until > icebreak_text::clock::now_ms())
     }
 
-    #[cfg(feature = "discord")]
     fn is_admin(&self, place: &str, user: &str) -> bool {
         let roles = self.member_roles(place, user);
         let server = ids::server_of(place).unwrap_or(place);
@@ -214,12 +198,10 @@ impl MembersHelpers for Application {
             .member_may(server, user, &roles, Permission::Administrator)
     }
 
-    #[cfg(feature = "discord")]
     fn may_moderate(&self, place: &str, user: &str, permission: Permission) -> bool {
         self.may(place, permission) && self.outranks(place, user, &self.member_roles(place, user))
     }
 
-    #[cfg(feature = "discord")]
     fn may_rename(&self, place: &str, user: &str) -> bool {
         if self.state.relation(user) == Relation::Me {
             self.may(place, Permission::ChangeNickname)

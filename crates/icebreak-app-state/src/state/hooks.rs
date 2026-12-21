@@ -184,7 +184,7 @@ impl Application {
 impl Application {
     pub fn start(&mut self, start: Start) -> Vec<Effect> {
         self.state.busy = true;
-        self.state.notice = Some(if cfg!(feature = "matrix") {
+        self.state.notice = Some(if crate::signs_in(Network::Matrix) {
             "Connecting to Matrix...".into()
         } else {
             "Connecting to Discord...".into()

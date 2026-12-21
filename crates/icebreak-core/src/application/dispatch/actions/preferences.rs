@@ -22,16 +22,14 @@ impl ActionsPreferences for Application {
                 if self.state.preview || self.state.discord().user.is_none() || server == target {
                     return vec![];
                 }
-                let source_folder = icebreak_discord_text::discord::parse_folder(&server);
+                let source_folder = icebreak_model::ids::split_folder(&server);
                 let Some(server) =
-                    source_folder.or_else(|| icebreak_discord_text::discord::parse_server(&server))
+                    source_folder.or_else(|| icebreak_model::ids::split_server(&server))
                 else {
                     return vec![];
                 };
-                let folder = icebreak_discord_text::discord::parse_folder(&target);
-                let Some(id) =
-                    folder.or_else(|| icebreak_discord_text::discord::parse_server(&target))
-                else {
+                let folder = icebreak_model::ids::split_folder(&target);
+                let Some(id) = folder.or_else(|| icebreak_model::ids::split_server(&target)) else {
                     return vec![];
                 };
                 vec![Effect::Backend(Command::Server(

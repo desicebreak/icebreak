@@ -4057,7 +4057,6 @@ version = "0.1.0"
 dependencies = [
  "icebreak-app-conversation",
  "icebreak-app-state",
- "icebreak-discord-proto",
  "icebreak-model",
  "icebreak-protocol",
  "icebreak-text",
@@ -4070,7 +4069,6 @@ version = "0.1.0"
 dependencies = [
  "icebreak-app-conversation",
  "icebreak-app-state",
- "icebreak-discord-proto",
  "icebreak-model",
  "icebreak-protocol",
  "icebreak-text",
@@ -4083,8 +4081,6 @@ dependencies = [
  "emojis",
  "icebreak-app-state",
  "icebreak-audio",
- "icebreak-discord-api",
- "icebreak-discord-proto",
  "icebreak-media",
  "icebreak-model",
  "icebreak-plugin-api",
@@ -4102,8 +4098,6 @@ version = "0.1.0"
 dependencies = [
  "icebreak-app-conversation",
  "icebreak-app-state",
- "icebreak-discord-api",
- "icebreak-discord-proto",
  "icebreak-model",
  "icebreak-plugin-api",
  "icebreak-protocol",
@@ -4122,8 +4116,6 @@ dependencies = [
  "icebreak-app-conversation",
  "icebreak-app-state",
  "icebreak-audio",
- "icebreak-discord-proto",
- "icebreak-discord-text",
  "icebreak-media",
  "icebreak-model",
  "icebreak-plugin-api",
@@ -4145,15 +4137,9 @@ name = "icebreak-app-state"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "base64 0.23.1",
  "chrono",
  "fjall",
  "icebreak-audio",
- "icebreak-discord-api",
- "icebreak-discord-proto",
- "icebreak-discord-text",
- "icebreak-discord-voice",
- "icebreak-discord-voice-net",
  "icebreak-model",
  "icebreak-plugin-api",
  "icebreak-plugin-types",

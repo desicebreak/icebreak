@@ -297,7 +297,7 @@ fn a_draft_waits_while_discord_reconnects() {
         discord_event(icebreak_discord_api::service::Snapshot {
             status,
             ..icebreak_discord_api::service::Snapshot::clone(
-                &crate::application::discord_snapshot(&app).unwrap(),
+                &crate::application::discord_snapshot(app).unwrap(),
             )
         })
     };

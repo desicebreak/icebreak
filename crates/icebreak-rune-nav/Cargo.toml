@@ -16,16 +16,16 @@ doctest = false
 [features]
 default = ["plugins"]
 # Matrix beside Discord, as icebreak-rune's feature of the same name.
-matrix = ["icebreak-app-state/matrix", "icebreak-rune-kit/matrix", "icebreak-rune-plugins-ui/matrix", "icebreak-rune-people/matrix", "icebreak-rune-calls/matrix", "icebreak-rune-server-admin/matrix", "icebreak-rune-settings/matrix"]
+matrix = ["icebreak-rune-kit/matrix", "icebreak-rune-plugins-ui/matrix", "icebreak-rune-people/matrix", "icebreak-rune-calls/matrix", "icebreak-rune-server-admin/matrix", "icebreak-rune-settings/matrix"]
 # The plugin system's screens, slots, overlays, toasts, and keybinds.
 plugins = ["icebreak-app-account/plugins", "icebreak-app-admin/plugins", "icebreak-app-state/plugins", "icebreak-themes/plugins", "dep:icebreak-plugins-ui", "dep:icebreak-plugin-api", "icebreak-rune-kit/plugins", "icebreak-rune-plugins-ui/plugins", "icebreak-rune-people/plugins", "icebreak-rune-calls/plugins", "icebreak-rune-server-admin/plugins", "icebreak-rune-settings/plugins"]
 # The headless tests lay the window out without a title bar, as the kit's do.
 testing = ["icebreak-rune-kit/testing", "icebreak-rune-plugins-ui/testing", "icebreak-rune-people/testing", "icebreak-rune-calls/testing", "icebreak-rune-server-admin/testing", "icebreak-rune-settings/testing"]
 
 [dependencies]
-icebreak-app-account = { path = "../icebreak-app-account", features = ["discord"] }
-icebreak-app-admin = { path = "../icebreak-app-admin", features = ["discord"] }
-icebreak-app-state = { path = "../icebreak-app-state", features = ["discord"] }
+icebreak-app-account = { path = "../icebreak-app-account" }
+icebreak-app-admin = { path = "../icebreak-app-admin" }
+icebreak-app-state = { path = "../icebreak-app-state" }
 icebreak-model = { path = "../icebreak-model" }
 icebreak-plugins-ui = { path = "../icebreak-plugins-ui", optional = true }
 icebreak-text = { path = "../icebreak-text" }

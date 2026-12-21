@@ -16,16 +16,16 @@ doctest = false
 [features]
 default = ["plugins"]
 # Matrix beside Discord, as icebreak-rune's feature of the same name.
-matrix = ["icebreak-app-state/matrix", "icebreak-rune-kit/matrix", "icebreak-rune-plugins-ui/matrix"]
+matrix = ["icebreak-rune-kit/matrix", "icebreak-rune-plugins-ui/matrix"]
 # The plugin system's screens, slots, overlays, toasts, and keybinds.
 plugins = ["icebreak-app-account/plugins", "icebreak-app-expressions/plugins", "icebreak-app-state/plugins", "icebreak-rune-kit/plugins", "icebreak-rune-plugins-ui/plugins"]
 # The headless tests lay the window out without a title bar, as the kit's do.
 testing = ["icebreak-rune-kit/testing", "icebreak-rune-plugins-ui/testing"]
 
 [dependencies]
-icebreak-app-account = { path = "../icebreak-app-account", features = ["discord"] }
-icebreak-app-expressions = { path = "../icebreak-app-expressions", features = ["discord"] }
-icebreak-app-state = { path = "../icebreak-app-state", features = ["discord"] }
+icebreak-app-account = { path = "../icebreak-app-account" }
+icebreak-app-expressions = { path = "../icebreak-app-expressions" }
+icebreak-app-state = { path = "../icebreak-app-state" }
 icebreak-model = { path = "../icebreak-model" }
 icebreak-text = { path = "../icebreak-text" }
 # Every Rune line names the same URL and rev (Rune's README, "Depending on

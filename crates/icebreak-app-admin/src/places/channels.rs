@@ -106,7 +106,6 @@ impl PlacesChannelActions for Application {
     }
 
     fn invite_to_server(&self, user: String, server: String) -> Vec<Effect> {
-        #[cfg(feature = "discord")]
         if self
             .invite_servers(&user)
             .iter()

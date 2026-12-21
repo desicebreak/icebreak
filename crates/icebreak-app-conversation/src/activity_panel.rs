@@ -6,7 +6,6 @@
 
 use crate::prelude::*;
 use crate::*;
-#[cfg(feature = "discord")]
 use icebreak_app_state::state::activity_panel::FEED_IDLE_MS;
 use icebreak_app_state::state::activity_panel::FeedAsks;
 use std::sync::Arc;
@@ -14,16 +13,6 @@ use std::sync::Arc;
 #[doc(hidden)]
 pub trait ActivityPanelActions {
     /// Asks for what the panel lacks, if it may ask now.
-    #[cfg(feature = "discord")]
-    fn ask_activity(&mut self) -> Vec<Effect>;
-    #[cfg(not(feature = "discord"))]
-    #[cfg_attr(
-        not(feature = "discord"),
-        allow(
-            clippy::needless_pass_by_ref_mut,
-            reason = "builds with Discord change it"
-        )
-    )]
     fn ask_activity(&mut self) -> Vec<Effect>;
     fn show_activity_feed(
         &mut self,
@@ -44,7 +33,6 @@ pub trait ActivityPanelActions {
 }
 
 impl ActivityPanelActions for Application {
-    #[cfg(feature = "discord")]
     fn ask_activity(&mut self) -> Vec<Effect> {
         let Some(room) = self
             .state
@@ -87,18 +75,6 @@ impl ActivityPanelActions for Application {
             )));
         }
         effects
-    }
-
-    #[cfg(not(feature = "discord"))]
-    #[cfg_attr(
-        not(feature = "discord"),
-        allow(
-            clippy::needless_pass_by_ref_mut,
-            reason = "builds with Discord change it"
-        )
-    )]
-    fn ask_activity(&mut self) -> Vec<Effect> {
-        vec![]
     }
 
     fn show_activity_feed(

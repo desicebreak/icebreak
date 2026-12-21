@@ -65,22 +65,13 @@ pub trait PluginsCallsActions {
     ) -> Result<Vec<AppEffect>, String>;
     /// Adds a server's emoji, through the reader a person's own picture goes
     /// through, and then the upload a person's does.
-    #[cfg(feature = "discord")]
     fn plugin_add_emoji(
         &self,
         server: &str,
         name: &str,
         image: &[u8],
     ) -> Result<Vec<AppEffect>, String>;
-    #[cfg(not(feature = "discord"))]
-    fn plugin_add_emoji(
-        &mut self,
-        _server: &str,
-        _name: &str,
-        _image: &[u8],
-    ) -> Result<Vec<AppEffect>, String>;
     /// The same for a server's stickers.
-    #[cfg(feature = "discord")]
     fn plugin_add_sticker(
         &self,
         server: &str,
@@ -88,15 +79,6 @@ pub trait PluginsCallsActions {
         tags: &str,
         description: &str,
         image: &[u8],
-    ) -> Result<Vec<AppEffect>, String>;
-    #[cfg(not(feature = "discord"))]
-    fn plugin_add_sticker(
-        &mut self,
-        _server: &str,
-        _name: &str,
-        _tags: &str,
-        _description: &str,
-        _image: &[u8],
     ) -> Result<Vec<AppEffect>, String>;
     /// Whether this account may add an emoji or a sticker to a server: what
     /// Emoji's and Stickers' own buttons ask for.
@@ -380,7 +362,6 @@ impl PluginsCallsActions for Application {
         ))])
     }
 
-    #[cfg(feature = "discord")]
     fn plugin_add_emoji(
         &self,
         server: &str,
@@ -405,17 +386,6 @@ impl PluginsCallsActions for Application {
         ))])
     }
 
-    #[cfg(not(feature = "discord"))]
-    fn plugin_add_emoji(
-        &mut self,
-        _server: &str,
-        _name: &str,
-        _image: &[u8],
-    ) -> Result<Vec<AppEffect>, String> {
-        Err("this build has no Discord, so it has no emoji to add".to_owned())
-    }
-
-    #[cfg(feature = "discord")]
     fn plugin_add_sticker(
         &self,
         server: &str,
@@ -447,18 +417,6 @@ impl PluginsCallsActions for Application {
                 }),
             },
         ))])
-    }
-
-    #[cfg(not(feature = "discord"))]
-    fn plugin_add_sticker(
-        &mut self,
-        _server: &str,
-        _name: &str,
-        _tags: &str,
-        _description: &str,
-        _image: &[u8],
-    ) -> Result<Vec<AppEffect>, String> {
-        Err("this build has no Discord, so it has no stickers to add".to_owned())
     }
 
     fn may_add_expressions(&self, server: &str) -> Result<(), String> {

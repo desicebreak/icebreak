@@ -150,7 +150,7 @@ pub fn play_recording(path: &std::path::Path, volume: Option<u8>) -> Result<()> 
     let data = std::fs::read(path).context("the recording is gone")?;
     let gain = icebreak_audio::sounds::gain(volume.unwrap_or(100));
     let turn = LISTENING.fetch_add(1, Ordering::Relaxed) + 1;
-    if !data.starts_with(b"RIFF") && !cfg!(feature = "discord") {
+    if !data.starts_with(b"RIFF") && crate::state::network_taps().plugins.sound_stream.is_none() {
         bail!("this build plays back only WAV recordings: it carries no Opus decoder");
     }
     std::thread::Builder::new()

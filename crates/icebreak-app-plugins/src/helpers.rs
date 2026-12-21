@@ -23,7 +23,6 @@ pub trait PluginsHelpers {
     /// event, so the gateway builds a payload for exactly the kinds that would
     /// be handed on. The enabled set is the only thing that changes it, and the
     /// two places that change that call [`Self::watch_gateway`].
-    #[cfg(feature = "discord")]
     fn plugin_kinds(&self) -> u64;
     /// Turns a plugin on or off. The state it settles in comes back as a
     /// [`Notice::Status`], which the page shows, so nothing is guessed here.
@@ -75,7 +74,6 @@ impl PluginsHelpers for Application {
             .watch_messages)(watching, self.plugin_kinds());
     }
 
-    #[cfg(feature = "discord")]
     fn plugin_kinds(&self) -> u64 {
         let Some(plugins) = self.state.plugins.as_deref() else {
             return 0;

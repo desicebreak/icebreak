@@ -44,7 +44,6 @@ pub trait ServerSettingsExpressionsActions {
     /// Emoji asks Discord again once the snapshot's emoji changed, as
     /// GUILD_EMOJIS_UPDATE changes them, unless its own requests will
     /// bring the list anyway. A page just loaded only notes them.
-    #[cfg(feature = "discord")]
     fn follow_emojis(&mut self) -> Vec<Effect>;
     fn settings_server(&self) -> Option<String>;
 }
@@ -347,7 +346,6 @@ impl ServerSettingsExpressionsActions for Application {
         }
     }
 
-    #[cfg(feature = "discord")]
     fn follow_emojis(&mut self) -> Vec<Effect> {
         let Some(server) = self.settings_server() else {
             return vec![];

@@ -15,8 +15,7 @@ workspace = true
 doctest = false
 
 [features]
-discord = ["icebreak-app-state/discord", "dep:icebreak-discord-api", "dep:icebreak-discord-proto"]
-plugins = ["discord", "icebreak-app-state/plugins", "dep:icebreak-plugins-store"]
+plugins = ["icebreak-app-state/plugins", "dep:icebreak-plugins-store"]
 # Sample states other crates' tests start from.
 test-fixtures = ["icebreak-app-state/test-fixtures"]
 
@@ -30,8 +29,6 @@ icebreak-plugins-store = { path = "../icebreak-plugins-store", optional = true }
 icebreak-protocol = { path = "../icebreak-protocol" }
 icebreak-text = { path = "../icebreak-text" }
 icebreak-app-state = { path = "../icebreak-app-state" }
-icebreak-discord-api = { path = "../icebreak-discord-api", optional = true }
-icebreak-discord-proto = { path = "../icebreak-discord-proto", optional = true }
 icebreak-plugin-api = { path = "../icebreak-plugin-api" }
 # Unicode's emoji, their names and shortcodes.
 emojis = "0.9"

@@ -19,7 +19,6 @@ pub trait BrowseActions {
     fn open_browse(&mut self) -> Vec<Effect>;
     /// Shows Discord's latest word on Browse Channels, or closes it when
     /// the server no longer offers it.
-    #[cfg(feature = "discord")]
     fn refresh_browse(&mut self);
     /// Ticks a channel's box in Browse Channels, or a category's switch,
     /// or clears it, as Discord's client does: with Show All Channels on,
@@ -58,7 +57,6 @@ impl BrowseActions for Application {
         effects
     }
 
-    #[cfg(feature = "discord")]
     fn refresh_browse(&mut self) {
         let Some(server) = self
             .state

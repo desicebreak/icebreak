@@ -10,8 +10,6 @@ use super::*;
 use icebreak_app_state::state::server_settings::ownership::{
     DeleteAsk, Ownership, OwnershipInput, TransferAsk,
 };
-#[cfg(not(feature = "discord"))]
-use icebreak_protocol::chat::RoleMember;
 
 /// What the window asks of this area.
 pub trait ServerSettingsOwnershipQueries {
@@ -132,8 +130,7 @@ impl ServerSettingsOwnershipActions for Application {
     }
 
     fn may_transfer_to(&self, place: &str, user: &str) -> bool {
-        #[cfg(feature = "discord")]
-        return self.may_give_up(place)
+        self.may_give_up(place)
             && self
                 .state
                 .directory_of(place)
@@ -141,12 +138,7 @@ impl ServerSettingsOwnershipActions for Application {
                 .is_some_and(|me| me != user)
             && self
                 .listed_member(place, user)
-                .is_some_and(|member| !member.bot);
-        #[cfg(not(feature = "discord"))]
-        {
-            let _ = (place, user);
-            false
-        }
+                .is_some_and(|member| !member.bot)
     }
 }
 
@@ -192,7 +184,6 @@ impl ServerSettingsOwnershipHelpers for Application {
         if !self.may_transfer_to(&server, &user) {
             return vec![];
         }
-        #[cfg(feature = "discord")]
         let (to, verified) = {
             let to = self
                 .listed_member(&server, &user)
@@ -205,8 +196,6 @@ impl ServerSettingsOwnershipHelpers for Application {
                 .is_some_and(|info| info.verified);
             (to, verified)
         };
-        #[cfg(not(feature = "discord"))]
-        let (to, verified) = (RoleMember::default(), false);
         if let Some(settings) = self.state.server_settings.as_mut() {
             settings.ownership = Some(Ownership::Transfer(TransferAsk {
                 to,

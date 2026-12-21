@@ -15,19 +15,12 @@ workspace = true
 doctest = false
 
 [features]
-# Matrix is a different line of the "connecting" notice here, and among the
-# networks `networks()` says this build signs in to; the crate that holds the
-# networks chooses it.
-matrix = []
-# Discord's own types in the state: the snapshot the account's lists are made
-# from, and the names Discord's ids are shown by.
-discord = ["icebreak-audio/discord", "dep:icebreak-discord-api", "dep:icebreak-discord-proto", "dep:icebreak-discord-voice-net", "dep:icebreak-discord-text", "dep:icebreak-discord-voice", "dep:rand", "dep:base64"]
 # Sample states other crates' tests start from, and the sounds that open no
 # device.
 test-fixtures = ["icebreak-audio/test-fixtures"]
 # The plugin session the state holds and the plugin dialogs it shows; see
-# docs/plugins/interface.md. It requires `discord`, as core's `plugins` does.
-plugins = ["discord", "icebreak-audio/plugins", "icebreak-protocol/plugins", "icebreak-plugin-types/plugins", "icebreak-discord-text/plugins", "dep:icebreak-plugins", "dep:icebreak-plugins-spawn", "dep:icebreak-plugins-ui", "dep:fjall", "dep:rmp-serde", "dep:icebreak-plugins-store"]
+# docs/plugins/interface.md.
+plugins = ["icebreak-audio/plugins", "icebreak-protocol/plugins", "icebreak-plugin-types/plugins", "dep:rand", "dep:icebreak-plugins", "dep:icebreak-plugins-spawn", "dep:icebreak-plugins-ui", "dep:fjall", "dep:rmp-serde", "dep:icebreak-plugins-store"]
 
 # The application's state: `Application`, `AppState`, the actions and effects, the
 # state of every area and what reads it, and the hook tables the assembler fills.
@@ -36,7 +29,6 @@ plugins = ["discord", "icebreak-audio/plugins", "icebreak-protocol/plugins", "ic
 icebreak-plugins-store = { path = "../icebreak-plugins-store", optional = true }
 anyhow.workspace = true
 chrono.workspace = true
-base64 = { version = "0.23", optional = true }
 fjall = { workspace = true, optional = true }
 rand = { version = "0.10", optional = true }
 rmp-serde = { workspace = true, optional = true }
@@ -49,11 +41,6 @@ tokio.workspace = true
 tracing.workspace = true
 uuid.workspace = true
 icebreak-audio = { path = "../icebreak-audio" }
-icebreak-discord-api = { path = "../icebreak-discord-api", optional = true }
-icebreak-discord-proto = { path = "../icebreak-discord-proto", optional = true }
-icebreak-discord-voice-net = { path = "../icebreak-discord-voice-net", optional = true }
-icebreak-discord-text = { path = "../icebreak-discord-text", optional = true }
-icebreak-discord-voice = { path = "../icebreak-discord-voice", optional = true }
 icebreak-model = { path = "../icebreak-model" }
 icebreak-plugin-api = { path = "../icebreak-plugin-api" }
 icebreak-plugin-types = { path = "../icebreak-plugin-types" }

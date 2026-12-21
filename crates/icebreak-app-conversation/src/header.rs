@@ -7,7 +7,6 @@ use crate::prelude::*;
 use crate::*;
 use icebreak_app_state::state::header::MAX_LENGTH;
 use icebreak_model::chat::{SearchSort, Searched};
-#[cfg(feature = "discord")]
 use icebreak_model::search::asks_anything;
 use icebreak_protocol::chat::PickedPicture;
 
@@ -55,10 +54,6 @@ pub trait HeaderActions {
     fn group_edited(&mut self, result: Result<(), String>);
 }
 
-#[cfg(not(feature = "discord"))]
-fn asks_anything(_query: &str, _server: bool) -> bool {
-    false
-}
 impl HeaderActions for Application {
     fn show_pins(&mut self, shown: bool) -> Vec<Effect> {
         self.state.pins = None;

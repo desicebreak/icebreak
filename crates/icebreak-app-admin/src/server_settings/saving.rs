@@ -31,7 +31,6 @@ pub trait ServerSettingsSaveActions {
     /// a new snapshot says: they close once it may change nothing, or the
     /// server is gone, and the page follows a name or icon changed
     /// elsewhere that the draft didn't.
-    #[cfg(feature = "discord")]
     fn follow_server_settings(&mut self) -> Vec<Effect>;
 }
 impl ServerSettingsSaveActions for Application {
@@ -346,7 +345,6 @@ impl ServerSettingsSaveActions for Application {
         }
     }
 
-    #[cfg(feature = "discord")]
     fn follow_server_settings(&mut self) -> Vec<Effect> {
         let Some(server) = self
             .state

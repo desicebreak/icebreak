@@ -77,7 +77,6 @@ pub struct GifPicker {
     pub favorites_asked: bool,
     pub favorites_fresh: bool,
     /// This start asked for what the picker fetches ahead.
-    #[cfg(feature = "discord")]
     pub prefetched: bool,
     /// Stars used before Discord's favourites came, each adding a GIF or
     /// taking one out: they show at once and reach Discord's once they come,

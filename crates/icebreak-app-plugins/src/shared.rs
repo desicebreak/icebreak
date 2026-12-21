@@ -233,7 +233,6 @@ pub(crate) fn typed(value: &str, kind: OptionKind) -> Option<Value> {
 /// A plugin's picture where the reader that prepares an emoji or a sticker
 /// takes one: a file, as a person's own picker hands it over, removed as soon
 /// as it's read.
-#[cfg(feature = "discord")]
 pub(crate) fn with_brought_picture<T>(
     image: &[u8],
     read: impl FnOnce(&Path) -> Result<T, String>,

@@ -194,14 +194,11 @@ pub struct Application {
     /// Custom emoji pictures queued for the disk cache this session. Shared by
     /// startup and the picker, so neither repeats the other's work, and emoji
     /// added by a later snapshot are fetched too.
-    #[cfg(feature = "discord")]
     pub emoji_prefetched: HashSet<String>,
     /// The current emoji list was checked: searches and reflows need not
     /// rebuild every server's emoji just to discover there is nothing new.
-    #[cfg(feature = "discord")]
     pub emoji_cache_current: bool,
     /// The server icons fetched ahead, so each is fetched once.
-    #[cfg(feature = "discord")]
     pub server_icons_prefetched: HashSet<String>,
     /// Names searched for in the selected room, lowercased.
     pub searched: HashSet<String>,

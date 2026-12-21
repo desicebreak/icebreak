@@ -95,11 +95,11 @@ fn closed_channels_keep_metadata_without_pinning_previews() {
         }],
         ..message(&format!("e:${index}"), false)
     };
-    let rows: Vec<_> = (0..discord::KEPT_MESSAGES + 50)
+    let rows: Vec<_> = (0..icebreak_model::chat::KEPT_MESSAGES + 50)
         .map(|id| Arc::new(with_picture(id)))
         .collect();
     let kept = shelved(&rows);
-    assert_eq!(kept.len(), discord::KEPT_MESSAGES);
+    assert_eq!(kept.len(), icebreak_model::chat::KEPT_MESSAGES);
     assert_eq!(kept[0].id, "e:$50", "the oldest went");
     let previews: Vec<bool> = kept
         .iter()

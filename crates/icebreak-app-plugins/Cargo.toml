@@ -15,15 +15,14 @@ workspace = true
 doctest = false
 
 [features]
-# The crate exists only in a build with plugins, which requires Discord.
-default = ["discord", "plugins"]
-discord = []
+# The crate exists only in a build with plugins.
+default = ["plugins"]
 plugins = ["dep:icebreak-plugins", "dep:icebreak-plugins-spawn", "dep:icebreak-plugins-store", "dep:icebreak-plugins-ui"]
 test-fixtures = ["icebreak-app-account/test-fixtures", "icebreak-app-admin/test-fixtures", "icebreak-app-conversation/test-fixtures", "icebreak-app-state/test-fixtures"]
 
 # The application's side of the plugin system: what the interface asks the plugins to do,
 # what they report back, and where the events the application sees reach the plugins that
-# subscribed to them. The crate exists only in a build with plugins, which requires Discord.
+# subscribed to them. The crate exists only in a build with plugins.
 [dependencies]
 icebreak-audio = { path = "../icebreak-audio" }
 icebreak-model = { path = "../icebreak-model" }
@@ -38,9 +37,9 @@ icebreak-app-admin = { path = "../icebreak-app-admin", features = ["plugins"] }
 icebreak-app-conversation = { path = "../icebreak-app-conversation", features = ["plugins"] }
 
 icebreak-app-state = { path = "../icebreak-app-state", features = ["plugins"] }
-icebreak-discord-proto = { path = "../icebreak-discord-proto" }
-icebreak-discord-text = { path = "../icebreak-discord-text", features = ["plugins"] }
-icebreak-media = { path = "../icebreak-media" }
+# Go Live's sources, which `voice.go_live` picks: media keeps its capture
+# worker behind the feature still named `discord` (to be renamed with #17).
+icebreak-media = { path = "../icebreak-media", features = ["discord"] }
 icebreak-plugin-api = { path = "../icebreak-plugin-api" }
 icebreak-plugin-types = { path = "../icebreak-plugin-types", features = ["plugins"] }
 anyhow.workspace = true

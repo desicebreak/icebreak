@@ -148,7 +148,6 @@ impl ServerSettingsActions for Application {
             Ok(page) => settings.page = page,
             Err(error) => settings.error = Some(error),
         }
-        #[cfg(feature = "discord")]
         self.follow_emojis();
     }
 

@@ -11,11 +11,15 @@
 use std::path::Path;
 use std::sync::OnceLock;
 
+use icebreak_model::network::NetworkInfo;
+
 #[cfg(feature = "plugins")]
 use icebreak_protocol::chat::PickedPicture;
 
 /// The table; see the module's documentation.
 pub struct NetworkTaps {
+    /// The networks this build signs in to, Discord's first.
+    pub networks: &'static [&'static NetworkInfo],
     /// The invite code in what someone typed or pasted into Join a Server.
     pub invite_code: fn(&str) -> Option<&str>,
     /// Whether an invite lookup's error says the invite is to a friend or a
@@ -28,23 +32,32 @@ pub struct NetworkTaps {
     pub plugins: PluginCodecs,
 }
 
+/// Makes an Opus encoder of one channel at a bitrate, for a recording.
+#[cfg(feature = "plugins")]
+pub type MakeEncoder = fn(i32) -> anyhow::Result<Box<dyn VoiceEncoder>>;
+/// Decodes a whole sound file other than a WAV into 48 kHz interleaved
+/// stereo.
+#[cfg(feature = "plugins")]
+pub type DecodeSound = fn(&[u8]) -> anyhow::Result<Vec<i16>>;
+/// Decodes a sound file other than a WAV into 48 kHz interleaved stereo, a
+/// piece at a time, while `each` says to go on.
+#[cfg(feature = "plugins")]
+pub type StreamSound = fn(&[u8], &mut dyn FnMut(&[i16]) -> bool) -> anyhow::Result<()>;
+/// Reads a picture as an emoji, or as a sticker, the network takes.
+#[cfg(feature = "plugins")]
+pub type ReadPicture = fn(&Path) -> Result<PickedPicture, String>;
+
 /// What a plugin's recordings, sounds and feed use of the networks' crates.
 #[cfg(feature = "plugins")]
 pub struct PluginCodecs {
-    /// An Opus encoder of one channel at a bitrate, for a recording.
-    pub opus_encoder: Option<fn(i32) -> anyhow::Result<Box<dyn VoiceEncoder>>>,
-    /// Decodes a whole sound file other than a WAV into 48 kHz interleaved
-    /// stereo.
-    pub sound_decode: Option<fn(&[u8]) -> anyhow::Result<Vec<i16>>>,
-    /// Decodes a sound file other than a WAV into 48 kHz interleaved
-    /// stereo, a piece at a time, while `each` says to go on.
-    pub sound_stream: Option<fn(&[u8], &mut dyn FnMut(&[i16]) -> bool) -> anyhow::Result<()>>,
+    pub opus_encoder: Option<MakeEncoder>,
+    pub sound_decode: Option<DecodeSound>,
+    pub sound_stream: Option<StreamSound>,
     /// Tells the network whether a plugin watches its messages, and which
     /// kinds.
     pub watch_messages: fn(bool, u64),
-    /// Reads a picture as an emoji, or as a sticker, the network takes.
-    pub read_emoji: Option<fn(&Path) -> Result<PickedPicture, String>>,
-    pub read_sticker: Option<fn(&Path) -> Result<PickedPicture, String>>,
+    pub read_emoji: Option<ReadPicture>,
+    pub read_sticker: Option<ReadPicture>,
 }
 
 /// An audio encoder a recording writes its frames with.
@@ -56,6 +69,7 @@ pub trait VoiceEncoder: Send {
 
 /// The table before the assembler fills it, and in a build without networks.
 pub const NO_NETWORK_TAPS: NetworkTaps = NetworkTaps {
+    networks: &[],
     invite_code: |_| None,
     not_a_server: |_| false,
     on_network_site: |_| false,

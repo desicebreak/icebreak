@@ -59,6 +59,10 @@ runs it, and each says what to do instead:
   core's runners start them directly.
 - An `icebreak-app-*` crate depends on no core or window crate. An area that
   must call upward goes through the hook tables of `app-state`.
+- The `icebreak-app-*` crates, `model` and `protocol` name no network's crate
+  (`icebreak-discord*`, `icebreak-matrix`), not even as a dev-dependency.
+  What an area needs of a network it asks the account's `Directory`, or the
+  network taps of `app-state`, which core fills.
 - Core depends on no window crate.
 - A window crate depends on `icebreak-core` only where
   [the window's edges](client/structure.md#what-the-window-takes-from-core)
@@ -76,7 +80,11 @@ state type rebuilds everything above it.
 
 - `discord` is Discord through the account linked on the device; the crates
   that have code for it turn it on in their dependencies, and `desktop` turns it
-  on in the root, so the window shows Discord in every build.
+  on in the root, so the window shows Discord in every build. The area crates,
+  `icebreak-app-state`, the model and protocol have no network feature and
+  name no network's crate (`scripts/crate-graph --check` fails on one): what a
+  network says reaches them through the account's view, its `Directory` and
+  the tables core fills.
 - `matrix` is Matrix beside Discord. The root turns it on in `icebreak-core`,
   `icebreak-matrix` and `icebreak-rune`, which forward it down the window's
   crates; no crate waits for the Matrix SDK unless it is on.
@@ -271,10 +279,11 @@ The few calls that must go up (`dispatch` and `apply` from inside an area, the
 menus of the admin area, the plugins' taps) go through the function-pointer
 tables of `state/hooks.rs` that `application::install()` fills. So does what an
 area asks of a network's crates that no account answers (how an invite or a
-link of the network reads, and with plugins, the Opus encoder, the sound
-decoder and the plugins' message feed): `state/network_taps.rs` holds the
-table, and core's `application/network_taps.rs` fills it from the networks the
-build has. A program makes its
+link of the network reads, which networks the build signs in to, and with
+plugins, the Opus encoder, the sound decoder and the plugins' message feed):
+`state/network_taps.rs` holds the table, and core's
+`application/network_taps.rs` fills it from the networks the build has. A
+program makes its
 `Application` with `application::new_application()`, which calls it; core's
 `application.rs` lists the modules and holds the `prelude` a caller imports to
 use the traits.

@@ -93,17 +93,7 @@ pub trait EmojiActions {
     /// An emoji's star: puts it among the Discord account's favourites, last,
     /// or takes it out, as Discord's client does, which keeps at most
     /// [`MOST_FAVORITE_EMOJIS`]; every client of the account shares them.
-    #[cfg(feature = "discord")]
     fn favorite_emoji(&mut self, name: String) -> Vec<Effect>;
-    #[cfg(not(feature = "discord"))]
-    #[cfg_attr(
-        not(feature = "discord"),
-        allow(
-            clippy::needless_pass_by_ref_mut,
-            reason = "builds with Discord change it"
-        )
-    )]
-    fn favorite_emoji(&mut self, _name: String) -> Vec<Effect>;
     /// Restore counts kept from [`Self::reaction_uses`], keeping any higher count.
     fn remember_reaction_uses(&mut self, uses: HashMap<String, u32>);
 }
@@ -284,7 +274,6 @@ impl EmojiActions for Application {
         directory.emoji_sets(room, external, unlock)
     }
 
-    #[cfg(feature = "discord")]
     fn favorite_emoji(&mut self, name: String) -> Vec<Effect> {
         if name.is_empty() || self.state.preview {
             return vec![];
@@ -305,18 +294,6 @@ impl EmojiActions for Application {
         vec![Effect::Backend(Command::Expressions(
             ExpressionCommand::SetFavoriteEmojis(favorites.clone()),
         ))]
-    }
-
-    #[cfg(not(feature = "discord"))]
-    #[cfg_attr(
-        not(feature = "discord"),
-        allow(
-            clippy::needless_pass_by_ref_mut,
-            reason = "builds with Discord change it"
-        )
-    )]
-    fn favorite_emoji(&mut self, _name: String) -> Vec<Effect> {
-        vec![]
     }
 
     fn remember_reaction_uses(&mut self, uses: HashMap<String, u32>) {

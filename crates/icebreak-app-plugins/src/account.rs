@@ -462,16 +462,7 @@ impl PluginsAccountActions for Application {
 /// An invite's code from what a plugin gave: the code, or a link or words
 /// holding one, as Join a Server reads them.
 pub fn invite_code(given: &str) -> Option<String> {
-    #[cfg(feature = "discord")]
-    {
-        (icebreak_app_state::state::network_taps().invite_code)(given.trim()).map(str::to_owned)
-    }
-    #[cfg(not(feature = "discord"))]
-    {
-        let code = given.trim();
-        (!code.is_empty() && code.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
-            .then(|| code.to_owned())
-    }
+    (icebreak_app_state::state::network_taps().invite_code)(given.trim()).map(str::to_owned)
 }
 
 /// A `discord.moderate` request, checked before Discord sees it: an action

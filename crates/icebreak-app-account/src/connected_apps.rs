@@ -12,7 +12,6 @@ pub trait ConnectedAppsActions {
     fn load_connected_apps(&mut self) -> Vec<Effect>;
     fn connected_apps_loaded(&mut self, result: Result<ConnectedApps, String>);
     /// Discord said the links changed: the open page lists them again.
-    #[cfg(feature = "discord")]
     fn connections_changed(&mut self, changes: u64) -> Vec<Effect>;
     /// Shows a linked account on the profile or not, or what it does as
     /// the status; the switch moves at once, and back if Discord refuses.
@@ -75,7 +74,6 @@ impl ConnectedAppsActions for Application {
         }
     }
 
-    #[cfg(feature = "discord")]
     fn connections_changed(&mut self, changes: u64) -> Vec<Effect> {
         let page = &mut self.state.connected_apps;
         if page.changes == changes {

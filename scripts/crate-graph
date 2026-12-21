@@ -17,6 +17,10 @@ docs/architecture.md describes as the layers:
            helper: depend on no `icebreak-app-*`, `icebreak-core` or
            `icebreak-rune*` crate.
   app      `icebreak-app-*`: depend on no `icebreak-core` or `icebreak-rune*`.
+
+The app crates, the model and protocol name no network crate
+(`icebreak-discord*`, `icebreak-matrix`), whatever their kind: a network
+reaches them through the model's `Directory` and the tables core fills.
   core     `icebreak-core`: the assembler; depends on no window crate.
   window   `icebreak-rune*`: depend on `icebreak-core` only where
            WINDOW_CORE_EDGES lists it. No window crate depends on
@@ -63,6 +67,17 @@ LEAF_SERVICE_EDGES = {
         "icebreak-plugins-ui",
     },
 }
+
+# The crates above or beside the networks that name none of them; see the
+# docstring.
+NETWORK_FREE = {"icebreak-model", "icebreak-protocol"}
+
+
+def network(name):
+    return name == "icebreak-matrix" or name == "icebreak-discord" or name.startswith(
+        "icebreak-discord-"
+    )
+
 
 # The window crates that take something from `icebreak-core` itself; see
 # "What the window takes from core" in docs/client/structure.md. A new edge
@@ -145,6 +160,8 @@ def violations(graph):
             bad = None
             if theirs is None:
                 bad = "has no kind"
+            elif network(dep) and (mine == "app" or name in NETWORK_FREE):
+                bad = "is a network's crate, which the areas, the model and protocol never name"
             elif dep == "icebreak-rune" and name not in RUNE_USERS:
                 bad = "is the window's assembler, which only the root and mobile use"
             elif mine == "leaf":

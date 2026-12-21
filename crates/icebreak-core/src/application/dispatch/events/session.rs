@@ -161,8 +161,8 @@ impl EventsSession for Application {
                 // and counts only while it's open: Matrix says who types
                 // only there, so a late word for a room closed since would
                 // never be taken back.
-                let direct = match discord::parse_room(&room) {
-                    Some((guild, _)) => guild == discord::DM_GUILD,
+                let direct = match icebreak_model::ids::split_room(&room) {
+                    Some((server, _)) => server == icebreak_model::ids::DM,
                     None => {
                         self.state.selected.as_deref() == Some(room.as_str())
                             && self

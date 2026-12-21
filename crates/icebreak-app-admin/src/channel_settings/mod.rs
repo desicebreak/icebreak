@@ -228,7 +228,6 @@ impl ChannelSettingsHelpers for Application {
     }
 
     fn keeps(&self, room: &str, overwrites: &[ChannelOverwrite], bit: u32) -> bool {
-        #[cfg(feature = "discord")]
         self.state
             .directory_of(room)
             .overwritten(room, overwrites)

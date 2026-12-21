@@ -2,15 +2,11 @@
 //! channel list, as Discord's client has it: who may drag what, where a
 //! drop on a row lands, and the positions Discord is asked for.
 
-#[cfg(feature = "discord")]
 use crate::prelude::*;
 use crate::*;
 use icebreak_app_state::state::arrange::Landing;
-#[cfg(feature = "discord")]
 use icebreak_app_state::state::arrange::MoveSync;
-#[cfg(feature = "discord")]
 use icebreak_model::chat::Permission;
-#[cfg(feature = "discord")]
 use icebreak_model::chat::{ChannelLayout, ChannelPlacement, LayoutKind as Kind};
 
 /// What the window asks of this area.
@@ -42,26 +38,16 @@ pub trait ArrangeActions {
     /// says, as dropping it there in the channel list does. A channel moving
     /// into a category whose permissions it could take asks first, as
     /// Discord's client does; see [`MoveSync`].
-    #[cfg_attr(
-        not(feature = "discord"),
-        allow(
-            clippy::needless_pass_by_ref_mut,
-            reason = "builds with Discord change it"
-        )
-    )]
     fn move_channel(&mut self, room: String, landing: Landing) -> Vec<Effect>;
     /// Answers [`MoveSync`]: the channel moves, taking its new category's
     /// permissions with `sync`; or with none, it stays where it was.
     fn answer_move_sync(&mut self, sync: Option<bool>) -> Vec<Effect>;
 }
 
-#[cfg(feature = "discord")]
 trait ArrangeHelpers {
     /// [`Self::draggable`], by the channel's or category's id in `server`.
-    #[cfg(feature = "discord")]
     fn drags(&self, server: &Layout<'_>, id: &str) -> bool;
     /// [`Self::landing`] in `server`.
-    #[cfg(feature = "discord")]
     fn lands(
         &self,
         server: &Layout<'_>,
@@ -73,13 +59,11 @@ trait ArrangeHelpers {
     /// it where `landing` says: with Manage Channels in the category it
     /// goes in, or in the server outside any, and able to see a category it
     /// moves into.
-    #[cfg(feature = "discord")]
     fn may_land(&self, server: &Layout<'_>, id: &str, landing: &Landing) -> bool;
     /// Whether moving a channel into `category` asks to take its
     /// permissions, as Discord's client asks: when this account may manage
     /// the permissions of both, the channel's differ from the category's,
     /// and they matched its old category's, or it had none.
-    #[cfg(feature = "discord")]
     fn asks_sync(&self, room: &str, category: &str) -> bool;
     /// The server's id and where its channels and categories go once
     /// `room` lands where `landing` says, as Discord's client asks for it:
@@ -87,13 +71,11 @@ trait ArrangeHelpers {
     /// shows, giving those whose position changes, and the dragged
     /// channel's new category. Those in categories this account may not
     /// manage are left out, as Discord's client leaves them.
-    #[cfg(feature = "discord")]
     fn placements(&self, room: &str, landing: &Landing) -> Option<(String, Vec<ChannelPlacement>)>;
 }
 
 /// A row of the channel list as dragging sees it: a channel's or
 /// category's id, and a channel's category.
-#[cfg(feature = "discord")]
 #[derive(Clone, Copy)]
 struct Row<'a> {
     id: &'a str,
@@ -102,7 +84,6 @@ struct Row<'a> {
 }
 impl ArrangeQueries for Application {
     fn draggable(&self, room: &str) -> bool {
-        #[cfg(feature = "discord")]
         if let Some((_, Some(id))) = ids::split_place(room)
             && let Some(layout) = self.state.directory_of(room).channel_layout(room)
         {
@@ -113,7 +94,6 @@ impl ArrangeQueries for Application {
     }
 
     fn droppable(&self, shown: &[String], dragged: usize) -> Vec<bool> {
-        #[cfg(feature = "discord")]
         if let Some(server) = shown.get(dragged).and_then(|room| layout(self, room)) {
             return (0..shown.len())
                 .map(|onto| self.lands(&server, shown, dragged, onto).is_some())
@@ -124,7 +104,6 @@ impl ArrangeQueries for Application {
     }
 
     fn landing(&self, shown: &[String], dragged: usize, onto: usize) -> Option<Landing> {
-        #[cfg(feature = "discord")]
         if let Some(server) = shown.get(dragged).and_then(|room| layout(self, room)) {
             return self.lands(&server, shown, dragged, onto);
         }
@@ -134,15 +113,7 @@ impl ArrangeQueries for Application {
 }
 
 impl ArrangeActions for Application {
-    #[cfg_attr(
-        not(feature = "discord"),
-        allow(
-            clippy::needless_pass_by_ref_mut,
-            reason = "builds with Discord change it"
-        )
-    )]
     fn move_channel(&mut self, room: String, landing: Landing) -> Vec<Effect> {
-        #[cfg(feature = "discord")]
         if let Some((_, Some(id))) = ids::split_place(&room)
             && layout(self, &room).is_some_and(|server| self.may_land(&server, id, &landing))
             && let Some((server, placements)) = self.placements(&room, &landing)
@@ -194,9 +165,7 @@ impl ArrangeActions for Application {
     }
 }
 
-#[cfg(feature = "discord")]
 impl ArrangeHelpers for Application {
-    #[cfg(feature = "discord")]
     fn drags(&self, server: &Layout<'_>, id: &str) -> bool {
         if !self.state.discord().online || server.follows_only || server.pinned.contains(id) {
             return false;
@@ -211,7 +180,6 @@ impl ArrangeHelpers for Application {
         }
     }
 
-    #[cfg(feature = "discord")]
     fn lands(
         &self,
         server: &Layout<'_>,
@@ -235,7 +203,6 @@ impl ArrangeHelpers for Application {
         self.may_land(server, id, &landing).then_some(landing)
     }
 
-    #[cfg(feature = "discord")]
     fn may_land(&self, server: &Layout<'_>, id: &str, landing: &Landing) -> bool {
         let kinds = &server.kinds;
         let Some(&(kind, parent)) = kinds.get(id) else {
@@ -279,7 +246,6 @@ impl ArrangeHelpers for Application {
             && (into == parent || into.is_none() || self.may(&place, Permission::ViewChannel))
     }
 
-    #[cfg(feature = "discord")]
     fn asks_sync(&self, room: &str, category: &str) -> bool {
         self.may(room, Permission::ManageRoles)
             && self.may(category, Permission::ManageRoles)
@@ -289,7 +255,6 @@ impl ArrangeHelpers for Application {
                 .is_none_or(|old| self.same_overwrites(room, &old))
     }
 
-    #[cfg(feature = "discord")]
     fn placements(&self, room: &str, landing: &Landing) -> Option<(String, Vec<ChannelPlacement>)> {
         let (_, Some(dragged)) = ids::split_place(room)? else {
             return None;
@@ -416,7 +381,6 @@ impl ArrangeHelpers for Application {
 
 /// A server's channels and categories as dragging them sees them, made
 /// from its [`ChannelLayout`] for one question.
-#[cfg(feature = "discord")]
 struct Layout<'a> {
     /// The server's own id.
     id: &'a str,
@@ -433,7 +397,6 @@ struct Layout<'a> {
     voice: Vec<(&'a str, Option<&'a str>, i64)>,
 }
 
-#[cfg(feature = "discord")]
 impl<'a> Layout<'a> {
     fn of(layout: ChannelLayout<'a>) -> Self {
         let mut server = Self {
@@ -465,7 +428,6 @@ impl<'a> Layout<'a> {
 }
 
 /// A channel or category whose position, or category, changes.
-#[cfg(feature = "discord")]
 struct Placement {
     id: String,
     position: i64,
@@ -473,7 +435,6 @@ struct Placement {
 }
 
 /// The layout of the server a place is in.
-#[cfg(feature = "discord")]
 fn layout<'a>(app: &'a Application, place: &str) -> Option<Layout<'a>> {
     app.state
         .directory_of(place)
@@ -482,14 +443,12 @@ fn layout<'a>(app: &'a Application, place: &str) -> Option<Layout<'a>> {
 }
 
 /// A channel's or category's id, by its room id.
-#[cfg(feature = "discord")]
 fn raw(room: &str) -> Option<&str> {
     ids::split_room(room).map(|(_, id)| id)
 }
 
 /// Where a channel's category comes as the list orders by it: those
 /// outside any first, then each category by position.
-#[cfg(feature = "discord")]
 fn order<'a>(server: &Layout<'_>, parent: Option<&'a str>) -> (bool, i64, &'a str) {
     match parent.and_then(|id| Some((id, *server.categories.get(id)?))) {
         Some((id, position)) => (true, position, id),
@@ -499,7 +458,6 @@ fn order<'a>(server: &Layout<'_>, parent: Option<&'a str>) -> (bool, i64, &'a st
 
 /// Where Discord's client asks whether this account may manage a channel
 /// in `parent`: the category, or the server for one outside any.
-#[cfg(feature = "discord")]
 fn manager(server: &Layout<'_>, parent: Option<&str>) -> String {
     match parent.filter(|id| server.categories.contains_key(*id)) {
         Some(id) => ids::room_in(Network::Discord, server.id, id),
@@ -509,7 +467,6 @@ fn manager(server: &Layout<'_>, parent: Option<&str>) -> String {
 
 /// Where the row `dragged` lands on the row `onto`, by channel and
 /// category ids rather than room ids; see [`Application::landing`].
-#[cfg(feature = "discord")]
 fn land<'a>(
     row: impl Fn(usize) -> Option<Row<'a>>,
     dragged: usize,

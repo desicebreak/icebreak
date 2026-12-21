@@ -16,7 +16,7 @@ doctest = false
 [features]
 default = ["plugins"]
 # Matrix beside Discord, as icebreak-iced's feature of the same name.
-matrix = ["icebreak-core/matrix", "icebreak-app-state/matrix"]
+matrix = ["icebreak-core/matrix"]
 # The plugin system's screens, slots, overlays, toasts, and keybinds.
 plugins = ["icebreak-core/plugins", "icebreak-app-account/plugins", "icebreak-app-conversation/plugins", "icebreak-app-state/plugins", "icebreak-audio/plugins", "icebreak-discord-text/plugins", "icebreak-protocol/plugins", "icebreak-themes/plugins", "dep:icebreak-app-plugins", "dep:icebreak-plugins-ui", "dep:icebreak-plugin-api"]
 # The headless tests of the window lay it out without a title bar
@@ -24,10 +24,10 @@ plugins = ["icebreak-core/plugins", "icebreak-app-account/plugins", "icebreak-ap
 testing = []
 
 [dependencies]
-icebreak-app-account = { path = "../icebreak-app-account", features = ["discord"] }
-icebreak-app-conversation = { path = "../icebreak-app-conversation", features = ["discord"] }
+icebreak-app-account = { path = "../icebreak-app-account" }
+icebreak-app-conversation = { path = "../icebreak-app-conversation" }
 icebreak-app-plugins = { path = "../icebreak-app-plugins", optional = true }
-icebreak-app-state = { path = "../icebreak-app-state", features = ["discord"] }
+icebreak-app-state = { path = "../icebreak-app-state" }
 icebreak-audio = { path = "../icebreak-audio", features = ["discord"] }
 icebreak-discord-text = { path = "../icebreak-discord-text" }
 icebreak-discord-voice = { path = "../icebreak-discord-voice" }

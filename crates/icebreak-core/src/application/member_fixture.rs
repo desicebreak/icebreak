@@ -249,7 +249,7 @@ pub fn with_clubs(app: &mut Application) {
             {"id": "60", "type": 0, "allow": bits(permission::CREATE_INSTANT_INVITE), "deny": "0"}]}],
     }))
     .unwrap();
-    let mut snapshot = Snapshot::clone(&crate::application::discord_snapshot(&app).unwrap());
+    let mut snapshot = Snapshot::clone(&crate::application::discord_snapshot(app).unwrap());
     let mut test = ready::Server::clone(&snapshot.servers[0]);
     test.put_role(&json!({"id": "10", "name": "@everyone", "position": 0,
         "permissions": bits(permission::VIEW_CHANNEL | permission::SEND_MESSAGES

@@ -16,7 +16,6 @@
 use crate::prelude::*;
 use crate::*;
 use icebreak_app_state::state::commands::{CommandTarget, SlashCommand};
-#[cfg(feature = "discord")]
 use icebreak_model::chat::CommandIndex;
 use icebreak_protocol::chat::CommandRun;
 
@@ -71,7 +70,6 @@ trait CommandsHelpers {
     /// doesn't offer for that kind of target, or a message that isn't one
     /// of Discord's own (sending, or only this account's), runs nothing.
     fn run_menu_command(&mut self, command: &str, target: &str) -> Vec<Effect>;
-    #[cfg(feature = "discord")]
     fn usable_slash_commands(
         &self,
         room: &str,
@@ -84,13 +82,11 @@ trait CommandsHelpers {
     /// decides: only to an account allowed to see age-restricted content,
     /// in a server's age-restricted channel or in an age-restricted server,
     /// and in DMs when its settings offer them.
-    #[cfg(feature = "discord")]
     fn command_place<'a>(&'a self, room: &'a str) -> Option<icebreak_model::commands::Place<'a>>;
 }
 
 impl CommandsQueries for Application {
     fn slash_commands(&self, room: &str, query: &str) -> Vec<SlashCommand> {
-        #[cfg(feature = "discord")]
         if let Some(index) = self.state.app_commands.index(room) {
             return self.usable_slash_commands(room, index, query);
         }
@@ -99,7 +95,6 @@ impl CommandsQueries for Application {
     }
 
     fn commands_for_target(&self, room: &str, target: CommandTarget) -> Vec<SlashCommand> {
-        #[cfg(feature = "discord")]
         if let Some(index) = self.state.app_commands.index(room)
             && let Some(place) = self.command_place(room)
         {
@@ -253,7 +248,6 @@ impl CommandsActions for Application {
         room: &str,
         picked: &SlashCommand,
     ) -> Option<(Arc<serde_json::Value>, Vec<serde_json::Value>)> {
-        #[cfg(feature = "discord")]
         {
             let command = self
                 .state
@@ -271,11 +265,6 @@ impl CommandsActions for Application {
                 .collect();
             Some((Arc::new(command.to_json()), options))
         }
-        #[cfg(not(feature = "discord"))]
-        {
-            let _ = (room, picked);
-            None
-        }
     }
 }
 
@@ -283,15 +272,9 @@ impl CommandsHelpers for Application {
     fn forget_command_index(&mut self, guild: Option<&str>) -> Option<String> {
         let commands = &mut self.state.app_commands;
         let of_guild = |room: &str| {
-            #[cfg(feature = "discord")]
-            return guild.is_none_or(|guild| {
+            guild.is_none_or(|guild| {
                 ids::split_room(room).is_none_or(|(its, _)| its == guild || its == ids::DM)
-            });
-            #[cfg(not(feature = "discord"))]
-            {
-                let _ = (room, guild);
-                true
-            }
+            })
         };
         if commands
             .kept
@@ -354,7 +337,6 @@ impl CommandsHelpers for Application {
         self.start_command(run, found.app_name, found.app_icon)
     }
 
-    #[cfg(feature = "discord")]
     fn usable_slash_commands(
         &self,
         room: &str,
@@ -399,18 +381,11 @@ impl CommandsHelpers for Application {
             .collect()
     }
 
-    #[cfg(feature = "discord")]
     fn command_place<'a>(&'a self, room: &'a str) -> Option<icebreak_model::commands::Place<'a>> {
         self.state.directory_of(room).command_place(room)
     }
 }
 
 fn is_discord_room(room: &str) -> bool {
-    #[cfg(feature = "discord")]
-    return ids::split_room(room).is_some();
-    #[cfg(not(feature = "discord"))]
-    {
-        let _ = room;
-        false
-    }
+    ids::split_room(room).is_some()
 }

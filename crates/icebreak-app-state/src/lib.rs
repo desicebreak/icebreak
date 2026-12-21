@@ -20,17 +20,11 @@ pub mod prelude {
 use icebreak_model::network::{Network, NetworkInfo};
 
 /// The networks this build signs in to, Discord's first: what the window
-/// asks, rather than the features it was built with.
+/// asks, rather than the features it was built with. The assembler names
+/// them as it fills [`state::NetworkTaps`]; none before it does.
 pub fn networks() -> &'static [&'static NetworkInfo] {
-    BUILT
+    state::network_taps().networks
 }
-
-static BUILT: &[&NetworkInfo] = &[
-    #[cfg(feature = "discord")]
-    &icebreak_model::network::DISCORD,
-    #[cfg(feature = "matrix")]
-    &icebreak_model::network::MATRIX,
-];
 
 /// Whether this build signs in to `network`.
 pub fn signs_in(network: Network) -> bool {

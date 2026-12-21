@@ -62,7 +62,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "discord")]
     fn a_change_elsewhere_follows_unless_the_draft_changed_it() {
         let mut page = page();
         page.follow("Crew 2".into(), None);

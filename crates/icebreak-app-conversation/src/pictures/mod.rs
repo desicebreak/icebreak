@@ -44,13 +44,6 @@ pub trait PicturesActions {
     /// startup and when the picker opens. Existing cache entries are read by
     /// the fetcher without a network request; a partially populated cache must
     /// not prevent the rest of the account's emoji from being fetched.
-    #[cfg_attr(
-        not(feature = "discord"),
-        allow(
-            clippy::needless_pass_by_ref_mut,
-            reason = "builds with Discord change it"
-        )
-    )]
     fn cache_emoji_pictures(&mut self) -> Vec<Effect>;
     fn release_pictures(&mut self, urls: Vec<String>) -> Vec<Effect>;
     /// Keeps a picture that arrived, and once more than [`KEPT_PICTURES`]
@@ -149,15 +142,7 @@ impl PicturesActions for Application {
         Self::call_off_pictures(called_off)
     }
 
-    #[cfg_attr(
-        not(feature = "discord"),
-        allow(
-            clippy::needless_pass_by_ref_mut,
-            reason = "builds with Discord change it"
-        )
-    )]
     fn cache_emoji_pictures(&mut self) -> Vec<Effect> {
-        #[cfg(feature = "discord")]
         {
             if self.emoji_cache_current {
                 return Vec::new();

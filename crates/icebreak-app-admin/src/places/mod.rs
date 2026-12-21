@@ -227,7 +227,6 @@ impl PlacesQueries for Application {
     }
 
     fn invite_servers(&self, user: &str) -> Vec<&ChatServer> {
-        #[cfg(feature = "discord")]
         {
             let state = &self.state;
             let listed = |list: &[String]| list.iter().any(|listed| listed == user);
@@ -260,11 +259,6 @@ impl PlacesQueries for Application {
                         .is_some()
                 })
                 .collect()
-        }
-        #[cfg(not(feature = "discord"))]
-        {
-            let _ = user;
-            vec![]
         }
     }
 }
